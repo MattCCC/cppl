@@ -169,7 +169,12 @@ Verdict judge(Policy policy, const Definition& definition) {
         case Coverage::Checked:
             break;
     }
-    Verdict verdict{Outcome::Checked, "every operation it evaluates is checked", false};
+    // A checked definition's reason says what its coverage relies on beyond
+    // its certificate: the termination its verification proved (MEM-060).
+    Verdict verdict{Outcome::Checked,
+                    "every operation it evaluates is checked" +
+                        (definition.reason.empty() ? std::string{} : "; " + definition.reason),
+                    false};
     for (const Dependency& dependency : definition.dependencies) {
         Verdict rests = judge(policy, dependency);
         if (rests.outcome > verdict.outcome) {

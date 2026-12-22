@@ -224,7 +224,7 @@ CPPL_TEST(observations_transfer_nothing_and_grant_nothing) {
     CPPL_CHECK(disjoint.pre.chunks.empty());
     CPPL_CHECK(disjoint.live.empty());
 
-    // At return they have no outcome form in cppl-resource-0.2.0.
+    // At return they have no outcome form in cppl-resource-0.3.0.
     CPPL_CHECK(refused_by(contract({}, {clause(Kind::Alive, {kP})}), "MEM-030"));
     CPPL_CHECK(refused_by(contract({}, {clause(Kind::Aliases, {kP, kQ})}), "MEM-030"));
     CPPL_CHECK(refused_by(contract({}, {clause(Kind::Disjoint, {kP, kQ}, {var(0), var(0)})}), "MEM-030"));

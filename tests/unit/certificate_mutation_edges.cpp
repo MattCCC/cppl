@@ -33,6 +33,46 @@ namespace resource = cppl::resource;
 
 using Certificate = resource::Certificate;
 
+// The atoms a step on a stored leaf names pointed at others, or at none, and
+// what a closed leaf owns changed (MEM-071).
+template <typename Step, typename Bump>
+void stored_retargets(const Step& ghost, const resource::ResourceState& state, const Bump& bump) {
+    for (std::uint32_t other = 0; other <= state.stored.size(); ++other) {
+        if (other != ghost.stored) {
+            bump("pointed at stored leaf " + std::to_string(other),
+                 [other](auto& step) { std::get<Step>(step).stored = other; });
+        }
+    }
+    if constexpr (std::is_same_v<Step, resource::Close>) {
+        const auto choices = [&](const std::optional<std::uint32_t>& current, std::size_t held, const char* what,
+                                 auto member) {
+            for (std::uint32_t other = 0; other <= held; ++other) {
+                if (current != other) {
+                    bump(std::string("closed over ") + what + " " + std::to_string(other),
+                         [other, member](auto& step) { std::get<Step>(step).*member = other; });
+                }
+            }
+            if (current) {
+                bump(std::string("closed over no ") + what,
+                     [member](auto& step) { (std::get<Step>(step).*member).reset(); });
+            }
+        };
+        choices(ghost.chunk, state.chunks.size(), "chunk", &resource::Close::chunk);
+        choices(ghost.token, state.releases.size(), "authority", &resource::Close::token);
+        bump("owning one leaf more", [](auto& step) { ++std::get<Step>(step).owns.leaves; });
+        bump("owning by another form", [](auto& step) {
+            auto& owns = std::get<Step>(step).owns;
+            owns.form = owns.form == resource::ReleaseForm::DeleteScalar ? resource::ReleaseForm::DeleteArray
+                                                                         : resource::ReleaseForm::DeleteScalar;
+        });
+        bump("owning indeterminate objects", [](auto& step) {
+            auto& owns = std::get<Step>(step).owns;
+            owns.state = owns.state == resource::ObjectState::Initialized ? resource::ObjectState::Indeterminate
+                                                                           : resource::ObjectState::Initialized;
+        });
+    }
+}
+
 std::string at(std::size_t function, std::size_t node, std::size_t edge) {
     return "function " + std::to_string(function) + " node " + std::to_string(node) + " edge " + std::to_string(edge);
 }
@@ -264,6 +304,11 @@ class EdgeMutants {
                                  [other](auto& step) { std::get<Step>(step).guarded = other; });
                         }
                     }
+                } else if constexpr (std::is_same_v<Step, resource::Close> || std::is_same_v<Step, resource::Weaken> ||
+                                     std::is_same_v<Step, resource::Unhold>) {
+                    // A stored leaf's step (MEM-071), mutated by its own family
+                    // (certificate_mutation_stored.cpp).
+                    stored_retargets(ghost, state, bump);
                 } else {
                     chunk_choices(ghost.chunk, [](auto& step, std::uint32_t to) { std::get<Step>(step).chunk = to; });
                     if constexpr (std::is_same_v<Step, resource::Revise>) {

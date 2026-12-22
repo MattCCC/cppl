@@ -848,4 +848,121 @@ CPPL_TEST(CallOfACalleeThatMayThrowNeedsItsExceptionalEdge) {
     CPPL_CHECK(producer.refused_by("MEM-019"));
 }
 
+// ---------------------------------------------------------------------------
+// int next(int x) requires x < 10 { return x + 1; }  The definedness of the
+// addition is a `require` of the program, owed where it stands and a member
+// of the context after it (MEM-017, MEM-063). Logical variable 0 is x.
+
+const kernel::IntType kInt32{32, kernel::Signedness::Signed};
+
+kernel::Proposition holds(kernel::PrimOp op, kernel::Term left, kernel::Term right) {
+    return kernel::Proposition::equality(kernel::Type{kernel::kBoolean},
+                                         kernel::Term::primitive(op, kInt32, {std::move(left), std::move(right)}),
+                                         kernel::Term::literal(kernel::kBoolean, 1));
+}
+
+kernel::Proposition below_ten() {
+    return holds(kernel::PrimOp::Less, var(0), kernel::Term::literal(kInt32, 10));
+}
+
+kernel::Proposition fits() {
+    return holds(kernel::PrimOp::AddFits, var(0), kernel::Term::literal(kInt32, 1));
+}
+
+resource::Function required(std::vector<kernel::Proposition> preconditions,
+                            std::vector<kernel::Proposition> requirements) {
+    resource::Function function;
+    function.contract.symbol = "c:@F@next#I#";
+    function.contract.implementation = "sha256:6";
+    function.contract.logical_parameters = {kernel::Type{kInt32}};
+    function.contract.preconditions = std::move(preconditions);
+    function.logical = {kernel::Type{kInt32}};
+    for (auto& requirement : requirements) {
+        const auto next = static_cast<std::uint32_t>(function.nodes.size() + 1);
+        function.nodes.push_back(resource::Node{resource::Require{std::move(requirement)}, {normal(next)}});
+    }
+    function.nodes.push_back(resource::Node{resource::Return{}, {}});
+    return function;
+}
+
+// SPEC: MEM-017
+// SPEC: MEM-020
+CPPL_TEST(RequireIsMetByTheContextOrByEvidenceAndJoinsTheContext) {
+    // The precondition meets the first; the evidence the second; the third,
+    // the second's proposition again, is met by the context the second left.
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(required({below_ten()}, {below_ten(), fits(), fits()})));
+    CPPL_CHECK_EQ(fixture.evidence.obligations.size(), std::size_t{1});
+    const auto& nodes = fixture.certificate.functions[0].nodes;
+    CPPL_CHECK(nodes[0].discharges == std::vector<resource::Discharge>{resource::FromContext{0}});
+    CPPL_CHECK(nodes[1].discharges == std::vector<resource::Discharge>{resource::FromEvidence{0}});
+    CPPL_CHECK(nodes[2].discharges == std::vector<resource::Discharge>{resource::FromContext{2}});
+    CPPL_CHECK(fixture.check().assurance == Assurance::Checked);
+}
+
+// SPEC: MEM-020
+CPPL_TEST(AnUnprovenRequireIsRefused) {
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(producer.produce(required({below_ten()}, {fits()})));
+    CPPL_CHECK(fixture.check().assurance == Assurance::Checked);
+
+    // The kernel did not prove it.
+    Fixture unproven = fixture;
+    unproven.evidence.obligations[0].status = resource::EvidenceEntry::Status::Unproven;
+    CPPL_CHECK(refused_by(unproven.check(), "MEM-020"));
+
+    // Its proof dropped.
+    Fixture dropped = fixture;
+    dropped.certificate.functions[0].nodes[0].discharges.clear();
+    CPPL_CHECK(refused_by(dropped.check(), "MEM-020"));
+
+    // A context member that is another proposition.
+    Fixture other_member = fixture;
+    other_member.certificate.functions[0].nodes[0].discharges = {resource::FromContext{0}};
+    CPPL_CHECK(refused_by(other_member.check(), "MEM-020"));
+
+    // Evidence whose goal is another proposition: a weaker one, and one with
+    // the operands swapped.
+    for (const kernel::Proposition& another :
+         {holds(kernel::PrimOp::AddFits, var(0), kernel::Term::literal(kInt32, 0)),
+          holds(kernel::PrimOp::AddFits, kernel::Term::literal(kInt32, 1), var(0))}) {
+        Fixture forged = fixture;
+        const std::vector<kernel::Proposition> context{below_ten()};
+        forged.evidence.obligations[0].goal =
+            resource::closure(forged.certificate.functions[0].program, context, another);
+        CPPL_CHECK(refused_by(forged.check(), "MEM-020"));
+    }
+
+    // The program's requirement changed after its certificate was made: the
+    // evidence is for the proposition the program no longer requires.
+    Fixture changed = fixture;
+    changed.certificate.functions[0].program.nodes[0].operation =
+        resource::Require{holds(kernel::PrimOp::MulFits, var(0), kernel::Term::literal(kInt32, 2))};
+    CPPL_CHECK(refused_by(changed.check(), "MEM-020"));
+
+    // Without its precondition the requirement is owed under no fact, and
+    // the evidence the producer cites states the closure under that context.
+    Fixture bare = fixture;
+    bare.certificate.functions[0].program.contract.preconditions.clear();
+    CPPL_CHECK(bare.check().assurance != Assurance::Checked);
+}
+
+// SPEC: MEM-017
+CPPL_TEST(ARequireLeavesByOneNormalEdgeOverTheFunctionsVariables) {
+    resource::Function branching = required({}, {below_ten()});
+    branching.nodes[0].edges.push_back(edge(EdgeKind::Exceptional, 1));
+    Fixture fixture;
+    Producer producer{fixture};
+    CPPL_CHECK(!producer.produce(branching));
+    CPPL_CHECK(producer.refused_by("MEM-017"));
+
+    resource::Function foreign = required({}, {holds(kernel::PrimOp::Less, var(1), var(0))});
+    Fixture other;
+    Producer second{other};
+    CPPL_CHECK(!second.produce(foreign));
+    CPPL_CHECK(second.refused_by("variable the function does not have"));
+}
+
 } // namespace

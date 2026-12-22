@@ -166,6 +166,8 @@ inline std::string listing(const cppl::resource::Function& program) {
                     return "release " + p(operation.pointer);
                 } else if constexpr (std::is_same_v<Op, Branch>) {
                     return "branch";
+                } else if constexpr (std::is_same_v<Op, Require>) {
+                    return "require";
                 } else if constexpr (std::is_same_v<Op, Return>) {
                     return operation.logical_results.empty() ? "return" : "return value";
                 } else {

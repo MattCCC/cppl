@@ -74,15 +74,17 @@ CPPL_TEST(a_straight_body_acquires_begins_reads_and_releases_in_reverse) {
                        "4 acquire p4 r2 N5\n"
                        "5 read l0 p1 v1 N6\n"
                        "6 read l2 p3 v3 N7\n"
-                       "7 begin p5 p4 init v5 N8\n"
-                       "8 read l4 p5 v5 N9\n"
-                       "9 end p5 v6 N10\n"
-                       "10 release p4 N11\n"
-                       "11 end p3 v7 N12\n"
-                       "12 release p2 N13\n"
-                       "13 end p1 v8 N14\n"
-                       "14 release p0 N15\n"
-                       "15 return value\n",
+                       "7 require N8\n"
+                       "8 other N9\n"
+                       "9 begin p5 p4 init v5 N10\n"
+                       "10 read l4 p5 v5 N11\n"
+                       "11 end p5 v6 N12\n"
+                       "12 release p4 N13\n"
+                       "13 end p3 v7 N14\n"
+                       "14 release p2 N15\n"
+                       "15 end p1 v8 N16\n"
+                       "16 release p0 N17\n"
+                       "17 return value\n",
                        standard, __LINE__);
         const auto& program = program_of(*lowered, "sum").program;
         const std::vector<kernel::Type> results{kernel::Type{kernel::IntType{32, kernel::Signedness::Signed}}};
@@ -90,9 +92,16 @@ CPPL_TEST(a_straight_body_acquires_begins_reads_and_releases_in_reverse) {
         CPPL_CHECK_EQ(program.pointers, std::uint32_t{6});
         CPPL_CHECK_EQ(program.regions, std::uint32_t{3});
         CPPL_CHECK_EQ(program.versions, std::uint32_t{9});
-        CPPL_CHECK_EQ(program.logical.size(), std::size_t{6});
+        // The reads' six, then the variables naming the contents of `a`, `b`
+        // and `c`, and the one `c`'s assignment saves in (MEM-062).
+        CPPL_CHECK_EQ(program.logical.size(), std::size_t{10});
+        CPPL_CHECK_EQ(program.contents.size(), std::size_t{3});
+        // The sum's definedness is required (MEM-063), then `c`'s contents
+        // are assigned the sum just before it begins.
+        CPPL_CHECK(std::holds_alternative<resource::Require>(program.nodes[7].operation));
+        CPPL_CHECK(std::holds_alternative<resource::Assign>(program.nodes[8].operation));
         // The returned value is the read's.
-        const auto& returned = std::get<resource::Return>(program.nodes[15].operation);
+        const auto& returned = std::get<resource::Return>(program.nodes[17].operation);
         CPPL_CHECK(returned.logical_results == std::vector{kernel::Term::variable(kernel::VarIndex{4})});
     }
 }
@@ -113,18 +122,20 @@ CPPL_TEST(a_default_initialized_local_begins_indeterminate_and_a_write_initializ
                        "0 acquire p0 r0 N1\n"
                        "1 begin p1 p0 indet v1 N2\n"
                        "2 acquire p2 r1 N3\n"
-                       "3 begin p3 p2 init v3 N4\n"
-                       "4 write p1 v4 N5\n"
-                       "5 end p3 v5 N6\n"
-                       "6 release p2 N7\n"
-                       "7 end p1 v6 N8\n"
-                       "8 release p0 N9\n"
-                       "9 return\n",
+                       "3 other N4\n"
+                       "4 begin p3 p2 init v3 N5\n"
+                       "5 other N6\n"
+                       "6 write p1 v4 N7\n"
+                       "7 end p3 v5 N8\n"
+                       "8 release p2 N9\n"
+                       "9 end p1 v6 N10\n"
+                       "10 release p0 N11\n"
+                       "11 return\n",
                        standard, __LINE__);
         const auto& lowered_set = program_of(*lowered, "set");
         // Where `x` is written, it is live and indeterminate; after, initialized.
-        CPPL_CHECK(lowered_set.live[4][0].state == resource::ObjectState::Indeterminate);
-        CPPL_CHECK(lowered_set.live[5][0].state == resource::ObjectState::Initialized);
+        CPPL_CHECK(lowered_set.live[6][0].state == resource::ObjectState::Indeterminate);
+        CPPL_CHECK(lowered_set.live[7][0].state == resource::ObjectState::Initialized);
     }
 }
 
@@ -143,10 +154,12 @@ CPPL_TEST(a_local_read_in_its_own_initializer_is_read_before_it_begins) {
         expect_listing(lowered_itself,
                        "0 acquire p0 r0 N1\n"
                        "1 read l0 p0 v0 N2\n"
-                       "2 begin p1 p0 init v1 N3\n"
-                       "3 end p1 v2 N4\n"
-                       "4 release p0 N5\n"
-                       "5 return value\n",
+                       "2 require N3\n"
+                       "3 other N4\n"
+                       "4 begin p1 p0 init v1 N5\n"
+                       "5 end p1 v2 N6\n"
+                       "6 release p0 N7\n"
+                       "7 return value\n",
                        standard, __LINE__);
         CPPL_CHECK(lowered_itself.live[1][0].state == resource::ObjectState::Absent);
     }
@@ -168,22 +181,29 @@ CPPL_TEST(updates_read_then_write_and_a_discarded_value_reads) {
                        "0 acquire p0 r0 N1\n"
                        "1 begin p1 p0 init v1 N2\n"
                        "2 read l0 p1 v1 N3\n"
-                       "3 write p1 v2 N4\n"
-                       "4 read l2 p1 v2 N5\n"
-                       "5 write p1 v3 N6\n"
-                       "6 read l4 p1 v3 N7\n"
-                       "7 write p1 v4 N8\n"
-                       "8 read l6 p1 v4 N9\n"
-                       "9 end p1 v5 N10\n"
-                       "10 release p0 N11\n"
-                       "11 return\n",
+                       "3 require N4\n"
+                       "4 other N5\n"
+                       "5 write p1 v2 N6\n"
+                       "6 read l2 p1 v2 N7\n"
+                       "7 require N8\n"
+                       "8 other N9\n"
+                       "9 write p1 v3 N10\n"
+                       "10 read l4 p1 v3 N11\n"
+                       "11 require N12\n"
+                       "12 other N13\n"
+                       "13 write p1 v4 N14\n"
+                       "14 read l6 p1 v4 N15\n"
+                       "15 end p1 v5 N16\n"
+                       "16 release p0 N17\n"
+                       "17 return\n",
                        standard, __LINE__);
     }
 }
 
 // Where the arms of an `if` meet, an object written on one arm and not the
 // other, or on both, has a version of the join, which the read after it
-// names: neither arm's.
+// names: neither arm's. Each arm assigns the join's variable what it wrote,
+// just before the meet (MEM-061).
 CPPL_TEST(versions_written_on_different_arms_are_joined) {
     for (const std::string_view standard : kStandards) {
         const auto lowered = lower("verified int pick(int a)\n"
@@ -201,21 +221,28 @@ CPPL_TEST(versions_written_on_different_arms_are_joined) {
                        "0 acquire p0 r0 N1\n"
                        "1 begin p1 p0 init v1 N2\n"
                        "2 acquire p2 r1 N3\n"
-                       "3 begin p3 p2 init v3 N4\n"
-                       "4 read l0 p1 v1 N5\n"
-                       "5 branch T6 F7\n"
-                       "6 write p3 v4 N8\n"
-                       "7 write p3 v5 N8\n"
-                       "8 read l2 p3 v6 N9\n"
-                       "9 end p3 v7 N10\n"
-                       "10 release p2 N11\n"
-                       "11 end p1 v8 N12\n"
-                       "12 release p0 N13\n"
-                       "13 return value\n",
+                       "3 other N4\n"
+                       "4 begin p3 p2 init v3 N5\n"
+                       "5 read l0 p1 v1 N6\n"
+                       "6 branch T7 F9\n"
+                       "7 other N8\n"
+                       "8 write p3 v4 N11\n"
+                       "9 other N10\n"
+                       "10 write p3 v5 N12\n"
+                       "11 other N13\n"
+                       "12 other N13\n"
+                       "13 read l2 p3 v6 N14\n"
+                       "14 end p3 v7 N15\n"
+                       "15 release p2 N16\n"
+                       "16 end p1 v8 N17\n"
+                       "17 release p0 N18\n"
+                       "18 return value\n",
                        standard, __LINE__);
-        CPPL_CHECK(lowered_pick.live[8][1].version == resource::Version{6});
+        CPPL_CHECK(lowered_pick.live[13][1].version == resource::Version{6});
+        CPPL_CHECK(std::holds_alternative<resource::Assign>(lowered_pick.program.nodes[11].operation));
+        CPPL_CHECK(std::holds_alternative<resource::Assign>(lowered_pick.program.nodes[12].operation));
         // The branch tests `a > 0` as `bool`.
-        const auto& branch = std::get<resource::Branch>(lowered_pick.program.nodes[5].operation);
+        const auto& branch = std::get<resource::Branch>(lowered_pick.program.nodes[6].operation);
         const kernel::IntType integer{32, kernel::Signedness::Signed};
         const kernel::Term tested =
             kernel::Term::primitive(kernel::PrimOp::Greater, integer,
@@ -241,7 +268,10 @@ CPPL_TEST(an_object_initialized_on_one_arm_is_indeterminate_at_the_join) {
         check_well_formed(lowered_maybe);
         const std::vector<std::size_t> writes = nodes_holding<resource::Write>(lowered_maybe.program);
         CPPL_CHECK_EQ(writes.size(), std::size_t{2});
-        const std::size_t after = writes[1]; // `a = 0`, where the arms have met
+        // `a = 0`, whose stored value is assigned first (MEM-062), where the
+        // arms have met.
+        const std::size_t after = writes[1] - 1;
+        CPPL_CHECK(std::holds_alternative<resource::Assign>(lowered_maybe.program.nodes[after].operation));
         CPPL_CHECK_EQ(predecessors(lowered_maybe.program, after).size(), std::size_t{2});
         CPPL_CHECK(lowered_maybe.live[after][1].state == resource::ObjectState::Indeterminate);
         CPPL_CHECK(lowered_maybe.live[after][0].version == lowered_maybe.live[writes[0]][0].version);
@@ -319,7 +349,12 @@ CPPL_TEST(a_loop_head_joins_versions_and_jumps_end_the_scopes_they_leave) {
         }
         // Every edge back to the head comes from a node where `t` is no
         // longer live: three objects at most, `n`, `total` and nothing else.
-        for (const auto& [from, kind] : into_head) {
+        // Past the `Assign`s of the head's variables (MEM-061).
+        for (const auto& [into, kind] : into_head) {
+            std::size_t from = into;
+            while (from > head && std::holds_alternative<resource::Assign>(program.nodes[from].operation)) {
+                --from;
+            }
             if (from > head) {
                 CPPL_CHECK(std::holds_alternative<resource::Release>(program.nodes[from].operation));
                 CPPL_CHECK_EQ(lowered_count.live[from].size(), std::size_t{3});
@@ -357,12 +392,15 @@ CPPL_TEST(a_for_loop_scopes_its_init_and_a_missing_condition_is_true) {
         const kernel::Term holds = kernel::Term::literal(kernel::kBoolean, 1);
         CPPL_CHECK(std::get<resource::Branch>(program.nodes[branches[2]].operation).condition ==
                    kernel::Proposition::equality(kernel::Type{kernel::kBoolean}, holds, holds));
-        // The step `++i` is reached from the body's end and from `continue`.
+        // The step `++i` is reached from the body's end and from `continue`:
+        // its read, the requirement of its definedness (MEM-063) and the
+        // naming of what it stores stand before its write.
         std::size_t step_writes = 0;
         for (const std::size_t write : nodes_holding<resource::Write>(program)) {
             if (lowered_spin.live[write].size() == 2 && lowered_spin.live[write][1].name == "i") {
                 ++step_writes;
-                CPPL_CHECK_EQ(predecessors(program, write - 1).size(), std::size_t{2});
+                CPPL_CHECK(std::holds_alternative<resource::Require>(program.nodes[write - 2].operation));
+                CPPL_CHECK_EQ(predecessors(program, write - 3).size(), std::size_t{2});
             }
         }
         CPPL_CHECK_EQ(step_writes, std::size_t{1});
@@ -370,7 +408,8 @@ CPPL_TEST(a_for_loop_scopes_its_init_and_a_missing_condition_is_true) {
 }
 
 // A `do` loop runs its body first, `continue` goes to the condition, and the
-// condition's true edge returns to the body's first node.
+// condition's true edge returns to the body's first node. The entry and the
+// true edge each assign the head's variable first (MEM-061).
 CPPL_TEST(a_do_loop_returns_to_its_body) {
     for (const std::string_view standard : kStandards) {
         const auto lowered = lower("verified void again(int n)\n"
@@ -383,13 +422,17 @@ CPPL_TEST(a_do_loop_returns_to_its_body) {
         expect_listing(program_of(*lowered, "again"),
                        "0 acquire p0 r0 N1\n"
                        "1 begin p1 p0 init v1 N2\n"
-                       "2 read l0 p1 v2 N3\n"
-                       "3 write p1 v3 N4\n"
-                       "4 read l2 p1 v3 N5\n"
-                       "5 branch T2 F6\n"
-                       "6 end p1 v4 N7\n"
-                       "7 release p0 N8\n"
-                       "8 return\n",
+                       "2 other N3\n"
+                       "3 read l0 p1 v2 N4\n"
+                       "4 require N5\n"
+                       "5 other N6\n"
+                       "6 write p1 v3 N7\n"
+                       "7 read l2 p1 v3 N8\n"
+                       "8 branch T9 F10\n"
+                       "9 other N3\n"
+                       "10 end p1 v4 N11\n"
+                       "11 release p0 N12\n"
+                       "12 return\n",
                        standard, __LINE__);
     }
 }

@@ -9,7 +9,7 @@ call is made, never as a kernel proposition (RFC 0014 §10).
 ## Summary
 
 A precondition may state `p == nullptr || writable(p)`, or
-`p != nullptr -> writable(p)`, for a pointer parameter `p`: the function writes
+`p != nullptr ==> writable(p)`, for a pointer parameter `p`: the function writes
 through `p` only where it tested `p` not null. The body holds `writable(p)` on
 the routes a test `p != nullptr` selects, and a caller owes it only of a pointer
 that may not be null.

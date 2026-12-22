@@ -100,9 +100,13 @@ add_library(cppl_driver STATIC
     src/proof_cache_io.cpp
     src/resource_contracts.cpp
     src/resource_gate.cpp
+    src/resource_implicit.cpp
     src/resource_isolation.cpp
+    src/resource_meet_facts.cpp
+    src/resource_references.cpp
     src/scratch.cpp
     src/target.cpp
+    src/termination_evidence.cpp
     src/trust_report.cpp
     src/trust_report_text.cpp
     src/version.cpp

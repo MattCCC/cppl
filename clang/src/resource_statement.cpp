@@ -5,8 +5,10 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "resource_lowering.hpp"
+#include "resource_member_summaries.hpp"
 
 #include <clang-c/Index.h>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -21,6 +23,29 @@ namespace cppl::clangbridge::detail {
 
 void lower_stated_resources(Function& function, CXCursor definition, std::string_view prefix,
                             const std::vector<StatedCapability>* stated) {
+    // A verified constructor, destructor or non-static member function has no
+    // program of the verified slice: no contract form states a capability of
+    // its implicit object, so its program could rest only on the summary the
+    // compile derives of the erased runtime definition (MEM-065, MEM-067).
+    if (resource_implicit_summary(definition) != ImplicitSummary::None) {
+        function.resource_refusal =
+            resource_refusal(definition, "MEM-052",
+                             "a " + resource_kind_name(definition) +
+                                 " is not modeled by the verified slice's resource program: only a function that is "
+                                 "not a member or a static member function; the compile lowers the erased runtime "
+                                 "definition of a member function under MEM-065");
+        return;
+    }
+    // Nor has a function with an lvalue reference parameter: no contract form
+    // states a capability of a reference, so its summary is the one the
+    // compile derives of the erased runtime definition (MEM-069).
+    if (!resource_implicit_references(definition).empty()) {
+        function.resource_refusal =
+            resource_refusal(definition, "MEM-069",
+                             "a function with a reference parameter is not modeled by the verified slice's resource "
+                             "program; the compile lowers its erased runtime definition under MEM-069");
+        return;
+    }
     auto modeled = lower_resource_program(definition, function.usr, prefix);
     if (modeled) {
         function.resource_program = std::move(*modeled);

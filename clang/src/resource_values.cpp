@@ -22,9 +22,10 @@
 // formal core gives C++'s operators (SPEC.md 29): wrapping arithmetic, the
 // total quotient and remainder, the comparisons, `convert` for an integral
 // conversion and `!= 0` for a conversion to `bool`. Whether an operation is
-// defined -- no overflow, no division by zero -- is owed by the function's
-// value lowering, under the same proof (RFC 0031 MSP-050); a defined
-// operation's value is the term's. An operator outside these is refused.
+// defined -- no overflow, no division by zero, a converted value in range --
+// is required by the program before it (resource_definedness.cpp, MEM-063);
+// a defined operation's value is the term's. An operator outside these is
+// refused.
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -99,11 +100,17 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
             return step_pointer(top, operands[0], operands[1],
                                 clang_getCursorBinaryOperatorKind(top) == CXBinaryOperator_SubAssign);
         }
+        // Any other compound assignment computes and stores its value, its
+        // definedness owed first (MEM-063).
+        if (!assigns) {
+            return lower_update(top, operands);
+        }
         // The right operand is sequenced before the left one and the
         // assignment (C++17 [expr.ass]); before C++17 nothing in the right
         // operand writes, so the order of its reads is immaterial.
         // A call stands only as the whole right operand of `=` (MEM-058).
-        if (auto value = assigns ? top_value(operands[1]) : value_of(operands[1], 0); !value) {
+        auto value = assigns ? top_value(operands[1]) : value_of(operands[1], 0);
+        if (!value) {
             return std::unexpected(value.error());
         }
         auto target = place_of(operands[0], 0);
@@ -115,7 +122,8 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
                 return std::unexpected(old.error());
             }
         }
-        return write_place(*target, top);
+        // What `=` stores is its right operand's value (MEM-062).
+        return write_place(*target, top, assigns ? std::optional<Value>(std::move(*value)) : std::nullopt);
     }
     if (kind == CXCursor_UnaryOperator && operands.size() == 1) {
         const CXUnaryOperatorKind op = clang_getCursorUnaryOperatorKind(top);
@@ -125,18 +133,21 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
                 return step_pointer(top, operands[0], std::nullopt,
                                     op == CXUnaryOperator_PreDec || op == CXUnaryOperator_PostDec);
             }
-            auto target = place_of(operands[0], 0);
-            if (!target) {
-                return std::unexpected(target.error());
-            }
-            if (auto old = read_place(*target, top); !old) {
-                return std::unexpected(old.error());
-            }
-            return write_place(*target, top);
+            // Its value is computed and stored, its definedness owed first
+            // (MEM-063).
+            return lower_update(top, operands);
         }
     }
-    // A call as an expression statement, its value discarded (MEM-058).
+    // A call as an expression statement, its value discarded (MEM-058), or
+    // the trivial assignment of a class object (MEM-066).
     if (kind == CXCursor_CallExpr) {
+        auto assigned = assign_object(top);
+        if (!assigned) {
+            return std::unexpected(std::move(assigned.error()));
+        }
+        if (*assigned) {
+            return {};
+        }
         if (auto called = lower_call(top); !called) {
             return std::unexpected(called.error());
         }
@@ -169,6 +180,12 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::value_of(CX
             return literal_value(expression);
         case CXCursor_DeclRefExpr: {
             if (clang_getCursorKind(clang_getCursorReferenced(expression)) == CXCursor_EnumConstantDecl) {
+                if (auto reserved = resource_reserved_name(clang_getCursorReferenced(expression))) { // MEM-052
+                    return std::unexpected(resource_refusal(expression, std::string(kUnmodeled),
+                                                            "an enumerator reserved to the implementation is not "
+                                                            "modeled by the resource program: " +
+                                                                *reserved));
+                }
                 return literal_value(expression);
             }
             auto place = place_of(expression, depth + 1);
@@ -203,7 +220,9 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::value_of(CX
             if (!value) {
                 return value;
             }
-            return converted(std::move(*value), *to);
+            // Its definedness owed first (MEM-063).
+            return convert_value(std::move(*value), clang_getCursorType(operands.front()),
+                                 clang_getCursorType(expression), expression);
         }
         case CXCursor_BinaryOperator:
             return binary_value(expression, depth);
@@ -220,7 +239,8 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::value_of(CX
                 return read_place(*place, expression);
             }
             return unary_value(expression, depth);
-        case CXCursor_ArraySubscriptExpr: { // MEM-057
+        case CXCursor_ArraySubscriptExpr:
+        case CXCursor_MemberRefExpr: { // MEM-057, MEM-066
             auto place = place_of(expression, depth + 1);
             if (!place) {
                 return std::unexpected(place.error());
@@ -332,6 +352,13 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::binary_valu
                                                     "' are not of one modeled type"));
     }
     const kernel::IntType operand_type = left->type;
+    // Arithmetic owes its definedness first (MEM-063).
+    if (!compares) {
+        return arithmetic(op, std::move(*left), std::move(*right),
+                          "'" + take(clang_getBinaryOperatorKindSpelling(op)) + "' of '" +
+                              take(clang_getTypeSpelling(clang_getCursorType(expression))) + "'",
+                          expression);
+    }
     return Value{kernel::Term::primitive(primitive, operand_type, {std::move(left->term), std::move(right->term)}),
                  compares ? kernel::kBoolean : operand_type};
 }
@@ -379,9 +406,8 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::unary_value
         return Value{kernel::Term::primitive(kernel::PrimOp::Not, kernel::kBoolean, {std::move(operand->term)}),
                      kernel::kBoolean};
     }
-    kernel::Term zero = kernel::Term::literal(*type, 0);
-    return Value{kernel::Term::primitive(kernel::PrimOp::SubWrap, *type, {std::move(zero), std::move(operand->term)}),
-                 *type};
+    // Its definedness owed first (MEM-063).
+    return negation(std::move(*operand), expression);
 }
 
 // A literal, or an enumerator, as the value Clang evaluates it to.

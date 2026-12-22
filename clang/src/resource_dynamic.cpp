@@ -259,47 +259,7 @@ struct NewForm {
     resource::ObjectState established = resource::ObjectState::Indeterminate;
 };
 
-// Whether a new-expression allocates an array, however its type is spelled
-// ([expr.new]): a type it names, or the initializer Clang gives it, is of an
-// array type, or its type is spelled in a way the lowering does not see
-// through -- a template specialization, which may name an array type, or a
-// builtin type transformation, a keyword beginning `__`. Clang gives such an
-// array `new` the pointer type of a scalar one.
-bool allocates_array(CXCursor expression) {
-    for (const CXCursor child : children_of(expression)) {
-        const CXCursorKind kind = clang_getCursorKind(child);
-        if (kind == CXCursor_TemplateRef) {
-            return true;
-        }
-        if (kind == CXCursor_TypeRef || clang_isExpression(kind) != 0) {
-            const CXTypeKind type = clang_getCanonicalType(clang_getCursorType(child)).kind;
-            if (type == CXType_ConstantArray || type == CXType_IncompleteArray || type == CXType_VariableArray ||
-                type == CXType_DependentSizedArray) {
-                return true;
-            }
-        }
-    }
-    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(expression);
-    CXToken* tokens = nullptr;
-    unsigned count = 0;
-    clang_tokenize(unit, clang_getCursorExtent(expression), &tokens, &count);
-    bool transformed = false;
-    for (unsigned index = 0; index < count && !transformed; ++index) {
-        transformed = clang_getTokenKind(tokens[index]) == CXToken_Keyword &&
-                      take(clang_getTokenSpelling(unit, tokens[index])).starts_with("__");
-    }
-    if (tokens != nullptr) {
-        clang_disposeTokens(unit, tokens, count);
-    }
-    return transformed;
-}
-
 std::expected<NewForm, ResourceRefusal> new_form(CXCursor expression) {
-    if (allocates_array(expression)) {
-        return std::unexpected(refuse(expression, "a 'new' of an array type named with no '[' -- an alias, a "
-                                                  "template specialization or a builtin type transformation -- is "
-                                                  "not modeled by the resource program"));
-    }
     auto syntax = new_syntax(expression);
     if (!syntax) {
         return std::unexpected(std::move(syntax.error()));
@@ -468,6 +428,9 @@ ResourceLowering::Done ResourceLowering::exit_by_exception(std::vector<OpenEnd> 
 ResourceLowering::Lowered<resource::RegionVar> ResourceLowering::lower_new(CXCursor expression,
                                                                            resource::PointerVar into,
                                                                            const kernel::IntType& type, CXCursor at) {
+    if (resource_new_array(expression)) {
+        return lower_new_array(expression, into, type, at, declares_allocation(expression)); // MEM-064
+    }
     auto form = new_form(expression);
     if (!form) {
         return std::unexpected(std::move(form.error()));
@@ -617,9 +580,7 @@ ResourceLowering::Done ResourceLowering::lower_delete(CXCursor statement) {
         return std::unexpected(
             resource_refusal(statement, std::string(kCorrespondence), "the tokens of this 'delete' could not be read"));
     }
-    if (at + 1 < tokens.size() && tokens[at + 1] == "[") {
-        return std::unexpected(refuse(statement, "an array 'delete[]' is not modeled by the resource program"));
-    }
+    const bool array = at + 1 < tokens.size() && tokens[at + 1] == "["; // MEM-064
     const std::vector<CXCursor> operands = operands_of(statement);
     if (operands.size() != 1) {
         return std::unexpected(resource_refusal(statement, std::string(kCorrespondence),
@@ -644,9 +605,8 @@ ResourceLowering::Done ResourceLowering::lower_delete(CXCursor statement) {
     const resource::PointerVar pointer = *value->pointer;
     const resource::RegionVar region = *value->region;
     const auto release = [&] {
-        emit(resource::End{pointer, 1, fresh_version()}, statement);
-        emit(resource::Release{pointer, resource::ReleaseForm::DeleteScalar, {}}, statement);
-        std::erase_if(state_.unscoped, [&](const Live& object) { return object.object.region == region; });
+        release_dynamic(pointer, region, value->type,
+                        array ? resource::ReleaseForm::DeleteArray : resource::ReleaseForm::DeleteScalar, statement);
     };
     const Live* object = find_dynamic(region);
     if (object == nullptr || !object->guard.has_value()) {

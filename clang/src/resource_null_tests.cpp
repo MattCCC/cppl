@@ -144,11 +144,14 @@ ResourceLowering::Lowered<ResourceLowering::Routes> ResourceLowering::test_point
         }
         const resource::PointerVar begun{program_.pointers++};
         const resource::Version contents = fresh_version();
-        emit(resource::Begin{begun, pointer, 1, 1, *begins, contents}, at);
         LiveObject& object = state_.unscoped[index].object;
+        emit(resource::Begin{begun, pointer, object.leaves, 1, *begins, contents}, at);
         object.pointer = begun;
         object.state = *begins;
         object.version = contents;
+        if (!object.runs.empty()) {
+            object.runs = {LiveRun{0, object.leaves, *begins, contents}}; // MEM-064
+        }
         state_.unscoped[index].begins.reset();
     }
     routes.when_true = std::move(open_);
@@ -241,6 +244,10 @@ ResourceLowering::Done ResourceLowering::meet_dynamic(std::vector<Route>& routes
         if (joined.guard.has_value()) {
             continue;
         }
+        if (!joined.object.runs.empty()) {
+            join_dynamic_runs(routes, index); // MEM-064
+            continue;
+        }
         bool same = true;
         for (std::size_t other = 1; other < routes.size(); ++other) {
             const LiveObject& arriving = routes[other].state.unscoped[index].object;
@@ -307,7 +314,9 @@ bool ResourceLowering::stale_alike(const PathState& arriving, const Live& here, 
 // of its own, as it does an automatic object's (MEM-050).
 void ResourceLowering::rejoin_dynamic() {
     for (Live& object : state_.unscoped) {
-        if (!object.guard.has_value()) {
+        if (!object.guard.has_value() && !object.object.runs.empty()) {
+            collapse_runs(object.object, true); // MEM-064
+        } else if (!object.guard.has_value()) {
             object.object.version = fresh_version();
         }
     }

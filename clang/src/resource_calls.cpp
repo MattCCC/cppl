@@ -76,7 +76,9 @@ std::optional<CXCursor> named_callee(CXCursor callee) {
         return std::nullopt;
     }
     const CXCursor referenced = clang_getCursorReferenced(named);
-    if (clang_getCursorKind(referenced) != CXCursor_FunctionDecl) {
+    // A static member function is a function as any other (MEM-065).
+    const CXCursorKind kind = clang_getCursorKind(referenced);
+    if (kind != CXCursor_FunctionDecl && (kind != CXCursor_CXXMethod || clang_CXXMethod_isStatic(referenced) == 0)) {
         return std::nullopt;
     }
     return referenced;
@@ -98,18 +100,6 @@ bool within(CXSourceRange inner, CXSourceRange outer) {
     clang_getFileLocation(clang_getRangeEnd(outer), nullptr, nullptr, nullptr, &outer_end);
     return inner_file != nullptr && clang_File_isEqual(inner_file, outer_file) != 0 && outer_begin <= inner_begin &&
            inner_end <= outer_end && inner_begin < inner_end;
-}
-
-ResourceLowering::Value converted(ResourceLowering::Value value, const kernel::IntType& to) {
-    if (value.type == to) {
-        return value;
-    }
-    if (to == kernel::kBoolean) {
-        kernel::Term zero = kernel::Term::literal(value.type, 0);
-        return {kernel::Term::primitive(kernel::PrimOp::NotEqual, value.type, {std::move(value.term), std::move(zero)}),
-                kernel::kBoolean};
-    }
-    return {kernel::Term::primitive(kernel::PrimOp::Convert, to, {std::move(value.term)}), to};
 }
 
 } // namespace
@@ -155,7 +145,7 @@ std::optional<std::string> resource_reserved(CXCursor function) {
                                                             })))) {
         return "it is declared in the namespace '" + *outermost + "', which is reserved to the implementation";
     }
-    return std::nullopt;
+    return resource_reserved_name(function); // [extern.names], [lex.name]
 }
 
 // A value that may be a call, possibly converted between scalars; any other
@@ -187,7 +177,10 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::top_value(C
         return std::unexpected(
             refuse(call, "the value of a call of a function returning 'void' could not be resolved"));
     }
-    return to.has_value() ? converted(std::move(**result), *to) : std::move(**result);
+    if (to.has_value()) { // its definedness owed first (MEM-063)
+        return convert_value(std::move(**result), clang_getCursorType(call), clang_getCursorType(inner), inner);
+    }
+    return std::move(**result);
 }
 
 // A direct call: its arguments' values, then one `Call` node whose logical
@@ -195,14 +188,16 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::top_value(C
 ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLowering::lower_call(CXCursor call) {
     const CXCursor referenced = clang_getCursorReferenced(call);
     const CXCursorKind referenced_kind = clang_getCursorKind(referenced);
-    if (referenced_kind == CXCursor_CXXMethod || referenced_kind == CXCursor_Constructor ||
-        referenced_kind == CXCursor_Destructor || referenced_kind == CXCursor_ConversionFunction) {
-        const bool virtual_call = referenced_kind == CXCursor_CXXMethod && clang_CXXMethod_isVirtual(referenced) != 0;
-        return std::unexpected(refuse(call, std::string("a call of a ") + (virtual_call ? "virtual " : "") +
-                                                "member function is not modeled by the resource program yet"));
+    const bool static_member = referenced_kind == CXCursor_CXXMethod && clang_CXXMethod_isStatic(referenced) != 0;
+    if (referenced_kind == CXCursor_CXXMethod && !static_member) {
+        return lower_member_call(call); // MEM-065
+    }
+    if (referenced_kind == CXCursor_Constructor || referenced_kind == CXCursor_Destructor ||
+        referenced_kind == CXCursor_ConversionFunction) {
+        return std::unexpected(refuse(call, "a call of a member function is not modeled by the resource program yet"));
     }
     const std::string name = take(clang_getCursorSpelling(referenced));
-    if (referenced_kind == CXCursor_FunctionDecl && name.starts_with("operator")) {
+    if ((referenced_kind == CXCursor_FunctionDecl || static_member) && name.starts_with("operator")) {
         return std::unexpected(
             refuse(call, "a call of the overloaded operator '" + name + "' is not modeled by the resource program"));
     }
@@ -223,7 +218,8 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
             refuse(call, "a call of a proof-only function in a body is not modeled by the resource program"));
     }
     const CXCursor definition = clang_getCursorDefinition(referenced);
-    if (clang_Cursor_isNull(definition) != 0 || clang_getCursorKind(definition) != CXCursor_FunctionDecl) {
+    if (clang_Cursor_isNull(definition) != 0 || (clang_getCursorKind(definition) != CXCursor_FunctionDecl &&
+                                                 clang_getCursorKind(definition) != CXCursor_CXXMethod)) {
         return std::unexpected(refuse(call, "a call of '" + name +
                                                 "', which this unit does not define, is not modeled by the resource "
                                                 "program"));
@@ -236,6 +232,10 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
     if (const std::optional<std::string> reserved = resource_reserved(definition)) {
         return std::unexpected(refuse(call, "a call of '" + name + "', a function reserved to the implementation (" +
                                                 *reserved + "), is not modeled by the resource program"));
+    }
+    if (const std::optional<std::string> unusable = resource_unusable(definition, true)) {
+        return std::unexpected(
+            refuse(call, "a call of '" + name + "' is not modeled by the resource program: " + *unusable));
     }
     if (clang_Cursor_isVariadic(definition) != 0) {
         return std::unexpected(
@@ -267,6 +267,7 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
     // given, and is passed pointers its summary instantiates (MEM-059).
     const resource::Summary* summary = summary_of(usr);
     std::vector<Passed> passed;
+    std::vector<Bound> bound;
     for (int index = 0; index < count; ++index) {
         const CXCursor argument = clang_Cursor_getArgument(call, static_cast<unsigned>(index));
         const CXCursor parameter = clang_Cursor_getArgument(definition, static_cast<unsigned>(index));
@@ -274,6 +275,23 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
             return std::unexpected(refuse(call, "a call of '" + name +
                                                     "' that uses a default argument is not modeled by the resource "
                                                     "program"));
+        }
+        // A reference parameter binds the object its argument designates
+        // (MEM-069).
+        if (resource_reference_parameter(parameter)) {
+            if (summary == nullptr) {
+                return std::unexpected(resource_refusal(call, "MEM-069",
+                                                        "a call of '" + name +
+                                                            "' binding a reference, whose summary the lowering is "
+                                                            "not given, is not modeled by the resource program"));
+            }
+            auto reference = reference_argument(argument, parameter);
+            if (!reference) {
+                return std::unexpected(std::move(reference.error()));
+            }
+            passed.push_back(reference->passed);
+            bound.push_back(*reference);
+            continue;
         }
         if (summaries_ != nullptr && clang_getCanonicalType(clang_getCursorType(parameter)).kind == CXType_Pointer) {
             if (summary == nullptr) {
@@ -351,7 +369,11 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
             fresh_version();
         }
         program_.regions += summary->regions + summary->fresh_regions;
-        after_call(*summary, passed);
+        if (bound.empty()) {
+            after_call(*summary, passed);
+        } else {
+            after_references(bound); // MEM-069
+        }
     }
     return value;
 }

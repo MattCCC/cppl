@@ -201,13 +201,13 @@ std::optional<ResourceRefusal> validate(const Lowering& lowering, const Resource
     if (postcondition && (clause.kind == Kind::Alive || clause.kind == Kind::Aliases)) {
         return refuse("MEM-030",
                       name + " in a postcondition observes a live object at return, which the resource calculus "
-                             "cppl-resource-0.2.0 has no outcome form for; it is refused until it has one",
+                             "cppl-resource-0.3.0 has no outcome form for; it is refused until it has one",
                       clause.location);
     }
     if (postcondition && clause.kind == Kind::Disjoint && (clause.pointers[0].result || clause.pointers[1].result)) {
         return refuse("MEM-030",
                       "'disjoint' of the returned pointer in a postcondition states a fact the resource calculus "
-                      "cppl-resource-0.2.0 has no outcome form for; it is refused until it has one",
+                      "cppl-resource-0.3.0 has no outcome form for; it is refused until it has one",
                       clause.location);
     }
     return std::nullopt;
@@ -256,7 +256,7 @@ std::optional<ResourceRefusal> designate(Lowering& lowering) {
             return refuse("MEM-030",
                           "'disjoint' in a postcondition of two pointers the precondition does not state to be in "
                           "one allocation, by 'aliases' or 'disjoint', has no outcome form in the resource "
-                          "calculus cppl-resource-0.2.0; it is refused until it has one",
+                          "calculus cppl-resource-0.3.0; it is refused until it has one",
                           clause.location);
         }
     }
@@ -336,7 +336,7 @@ std::optional<kernel::Term> count_of(const ResourceClause& clause) {
 // `readable` is a share of initialized objects, one half by the calculus's
 // convention, which a caller splits from what it holds; `writable` the whole
 // of live objects, which a caller holding initialized ones forgets to
-// indeterminate first (MEM-010; cppl-resource-0.2.0).
+// indeterminate first (MEM-010; cppl-resource-0.3.0).
 Chunk capability_chunk(const Lowering& lowering, const ResourceClause& clause, Version version) {
     const bool readable = clause.kind == Kind::Readable;
     return Chunk{footprint_of(lowering, lowering.slot(clause.pointers.front()), count_of(clause)),
@@ -575,7 +575,7 @@ std::expected<resource::Summary, ResourceRefusal> lower_resource_contract(const 
                         "MEM-030",
                         clause.pointers.front().result
                             ? "'owns(result)' of storage the precondition does not own states authority whose release "
-                              "form no outcome of the resource calculus cppl-resource-0.2.0 can carry; it is refused "
+                              "form no outcome of the resource calculus cppl-resource-0.3.0 can carry; it is refused "
                               "until one can"
                             : "'owns' in the postcondition hands back authority the precondition did not take; a "
                               "postcondition never mints authority",

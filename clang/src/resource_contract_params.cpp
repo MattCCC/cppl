@@ -40,9 +40,25 @@ bool pointer_typed(CXCursor cursor) {
 }
 
 // A chunk of one object at its pointer's offset: `[lo, lo + 1)` of a scalar's
-// one leaf, as an unsized clause states it.
-bool one_object(const resource::Chunk& chunk) {
+// one leaf, as an unsized clause states it, or `[0, n)` of a class object's
+// `n` leaves (MEM-065).
+bool one_object(const resource::Chunk& chunk, std::uint32_t leaves = 1) {
+    if (leaves != 1) {
+        return chunk.footprint.lo == resource::integer(0) && chunk.footprint.hi == resource::integer(leaves);
+    }
     return chunk.footprint.hi == resource::plus(chunk.footprint.lo, resource::integer(1));
+}
+
+// The leaves of the object each region designated by a pointer parameter
+// holds, by region: one, or a class object's (MEM-065).
+std::uint32_t leaves_of(const resource::Summary& summary, resource::RegionVar region,
+                        const std::vector<std::uint32_t>& leaves) {
+    for (const resource::Provenance& fact : summary.pre.provenance) {
+        if (fact.region == region && fact.pointer.value < leaves.size()) {
+            return leaves[fact.pointer.value];
+        }
+    }
+    return 1;
 }
 
 // The region pointer parameter `pointer` designates by the precondition, and
@@ -95,7 +111,7 @@ const resource::Chunk* given_back(const resource::Summary& summary, resource::Re
 
 // Why the lowering does not model a summary, by the form it states; none
 // where it does (MEM-059).
-std::optional<std::string> unmodeled(const resource::Summary& summary) {
+std::optional<std::string> unmodeled(const resource::Summary& summary, const std::vector<std::uint32_t>& leaves) {
     // By-value arguments bind no logical parameter (MEM-058), so nothing may
     // be stated of them; what is stated of the pointers' ghosts the checker
     // owes at each call and the body reads from its context.
@@ -117,14 +133,15 @@ std::optional<std::string> unmodeled(const resource::Summary& summary) {
     if (!summary.normal.state.guarded.empty()) {
         return "a guarded capability in a postcondition";
     }
-    const auto sized = [](const resource::Chunk& chunk) {
-        return !one_object(chunk);
+    const auto sized = [&](const resource::Chunk& chunk) {
+        return !one_object(chunk, leaves_of(summary, chunk.footprint.region, leaves));
     };
     bool any_sized =
         std::ranges::any_of(summary.pre.chunks, sized) || std::ranges::any_of(summary.normal.state.chunks, sized);
     for (const resource::Guarded& guarded : summary.pre.guarded) {
         any_sized = any_sized || guarded.chunks.size() != 1 || std::ranges::any_of(guarded.chunks, sized) ||
-                    !guarded.releases.empty();
+                    !guarded.releases.empty() ||
+                    (guarded.pointer.value < leaves.size() && leaves[guarded.pointer.value] != 1);
     }
     if (any_sized) {
         return "a sized 'readable' or 'writable'";
@@ -194,7 +211,26 @@ ResourceLowering::Done ResourceLowering::lower_contract_parameters(CXCursor defi
     if (pointers.empty() || summary == nullptr) {
         return {};
     }
-    if (const auto refused = unmodeled(*summary)) {
+    // A pointer to an object of a class MEM-066 or MEM-067 lays out
+    // designates its leaves (MEM-065); any other pointee is one leaf.
+    std::vector<std::uint32_t> leaves;
+    std::vector<std::optional<std::size_t>> layouts;
+    for (const CXCursor parameter : pointers) {
+        const CXType pointee = clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(parameter)));
+        std::optional<std::size_t> layout;
+        if (!resource_scalar(pointee) && resource_names_class(pointee)) {
+            auto laid = class_layout(pointee);
+            if (!laid) {
+                return std::unexpected(resource_refusal(parameter, class_rule_,
+                                                        "parameter '" + take(clang_getCursorSpelling(parameter)) +
+                                                            "' is a pointer to " + laid.error()));
+            }
+            layout = *laid;
+        }
+        leaves.push_back(layout.has_value() ? classes_[*layout].leaves : 1);
+        layouts.push_back(layout);
+    }
+    if (const auto refused = unmodeled(*summary, leaves)) {
         return std::unexpected(resource_refusal(definition, std::string(kContracts),
                                                 "a resource contract stating " + *refused +
                                                     " is not modeled by the resource program yet"));
@@ -219,7 +255,7 @@ ResourceLowering::Done ResourceLowering::lower_contract_parameters(CXCursor defi
         const std::string name = take(clang_getCursorSpelling(parameter));
         const auto pointee =
             resource_scalar(clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(parameter))));
-        if (!pointee) {
+        if (!pointee && !layouts[index].has_value()) {
             return std::unexpected(resource_refusal(parameter, std::string(kContracts),
                                                     "parameter '" + name + "' is a pointer to " + pointee.error() +
                                                         ", which the resource program does not model yet"));
@@ -227,7 +263,8 @@ ResourceLowering::Done ResourceLowering::lower_contract_parameters(CXCursor defi
         const resource::PointerVar pointer{index};
         Live alias;
         alias.declaration = parameter;
-        alias.type = *pointee;
+        alias.type = pointee.value_or(kernel::IntType{});
+        alias.layout = layouts[index];
         alias.naming = Naming::Pointer;
         alias.object.name = name;
         alias.alias = pointer;
@@ -241,7 +278,8 @@ ResourceLowering::Done ResourceLowering::lower_contract_parameters(CXCursor defi
             continue;
         }
         Live object;
-        object.type = *pointee;
+        object.type = pointee.value_or(kernel::IntType{});
+        object.layout = layouts[index];
         object.storage = resource::StorageKind::Caller;
         object.object.name = "*" + name;
         object.object.storage = pointer;
@@ -249,6 +287,10 @@ ResourceLowering::Done ResourceLowering::lower_contract_parameters(CXCursor defi
         object.object.region = held->footprint.region;
         object.object.state = held->state;
         object.object.version = held->version;
+        if (layouts[index].has_value()) {
+            object.object.leaves = leaves[index];
+            object.object.runs = {LiveRun{0, leaves[index], held->state, held->version}};
+        }
         if (designated->guarded) {
             object.guard = pointer;
         }
@@ -285,6 +327,9 @@ void ResourceLowering::settle_contract() {
         }
         object.object.state = back->state;
         object.object.version = back->version;
+        if (!object.object.runs.empty()) {
+            object.object.runs = {LiveRun{0, object.object.leaves, back->state, back->version}};
+        }
         return false;
     });
 }

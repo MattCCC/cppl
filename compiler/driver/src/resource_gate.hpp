@@ -45,4 +45,23 @@ struct RuntimeFunction {
     std::span<const RuntimeFunction> functions, std::string_view runtime_digest, std::string_view configuration,
     const DerivedResourceContracts& contracts = {});
 
+// One function's result of `certify_runtime_unit`, and, where it is refused
+// although its program was lowered, because the producer through the
+// checker's rules, the kernel on a proposition the certificate owes, or the
+// independent checker refused it, or it calls a function so refused, the
+// rule of the resource calculus the refusal names. Such a function is
+// modeled and checked, and the check did not establish its memory safety;
+// the calculus is not complete, so that is no finding that it is unsafe. The
+// rule is empty for a function the profile does not model (RFC 0031
+// section 10, SPEC.md MEM-037).
+struct RuntimeJudgment {
+    std::expected<void, std::string> result;
+    std::string rule;
+};
+
+[[nodiscard]] std::vector<RuntimeJudgment> judge_runtime_unit(std::span<const RuntimeFunction> functions,
+                                                              std::string_view runtime_digest,
+                                                              std::string_view configuration,
+                                                              const DerivedResourceContracts& contracts = {});
+
 } // namespace cppl::driver::detail

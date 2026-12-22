@@ -841,6 +841,27 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   the callee's summary (MEM-019), and pointer parameters whose resource
   contract states `readable(p)` or `writable(p)`, guarded or not (MEM-059): an
   executable whose every caller is checked makes a closed Checked claim.
+- Loops whose termination the ordinary verification proves are covered
+  (MEM-060); a loop's head holds each object at one state and version, and a
+  value invariant the certificate producer infers is kept only where the kernel
+  proves every route brings it (MEM-061).
+- The contents of a version are named by a logical variable (MEM-062), so a
+  bound tested on an unchanged object holds where it is read again, as an
+  array index; a write between the test and the use, directly, through a
+  pointer or a reference, leaves the bound unproven (`unit_resource_contents_test`).
+- Signed arithmetic, division, remainder and conversions to a narrower signed
+  type owe their definedness by a `require` node (MEM-063), which the
+  kernel proves from the tests before it; an unproven one names the operation.
+- Dynamic arrays (MEM-064): `new T[N]` in its initializing forms, `new
+  (std::nothrow)` among them, and `delete[] p;`; a `delete` of the other form
+  is refused with MEM-012.
+- Local objects of trivial classes (MEM-066), of classes whose constructors and
+  destructors the unit defines (MEM-067), and calls of their non-static member
+  functions with `this` as a pointer parameter (MEM-065). Owning classes stay
+  refused by name (MEM-068).
+- Lvalue reference parameters `T&` and `const T&` (MEM-069), summarized by
+  type: a `const T&` takes a share of the object, a `T&` the whole object, given
+  back at a new version.
 - A refused access through a pointer names where the access stands and the
   `End` or `Release` that ended what it designates (`TRUST.md` TCB-RES-007);
   the text is diagnostic and decides nothing.
@@ -1301,6 +1322,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   specification expression, where a more local binder hides an outer name as
   section 8 states; the same Law with a type parameter or a premise list
   refuses the binder (`negative_math_declaration_errors`).
+
 - A function named `proves`, `ensures` or `expects` called inside an
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,
   is an ordinary C++ call. It is no longer read as a clause of a declaration

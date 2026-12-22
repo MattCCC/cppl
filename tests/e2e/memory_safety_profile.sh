@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-052, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058, MEM-059
+# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-052, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058, MEM-059, MEM-060, MEM-061, MEM-063, MEM-064, MEM-066, MEM-067, MEM-069
 # RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
 # MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
 #
@@ -393,7 +393,7 @@ check_standard() {
     "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_value.cpp" -o "$out/dynamic.o" \
         --cppl-trust-report > "$out/dynamic.report" 2> "$out/dynamic.err" ||
         fail "an object made by 'new' and deleted was refused under the profile ($standard)"
-    expect_line "$out/dynamic.report" "^    checked: function dynamic_value "
+    expect_line "$out/dynamic.report" "^    checked: function dynamic_value .*it relies on the allocation and deallocation functions that run behaving as C\\+\\+ requires"
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_twice.cpp" \
         -o "$out/twice.o" 2> "$out/twice.err"; then
         fail "an object deleted twice was admitted under the profile ($standard)"
@@ -429,6 +429,40 @@ check_standard() {
     fi
     [ ! -e "$out/past_end.o" ] || fail "a unit reading past the end of an array wrote an object ($standard)"
     expect_line "$out/past_end.err" "arrays_past_end.cpp:12:10: error .*'arrays_past_end' is not covered: the logical kernel refused resource obligation"
+    # MEM-064. An array `new[]` made, read and deleted by `delete[]` is
+    # covered; in plain functions the resource checker refuses the scalar
+    # `delete` of it by its release form and a read past its end by its
+    # bound, and no object is written.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_array.cpp" -o "$out/dynamic_array.o" \
+        --cppl-trust-report > "$out/dynamic_array.report" 2> "$out/dynamic_array.err" ||
+        fail "an array made by 'new[]' and deleted by 'delete[]' was refused under the profile ($standard)"
+    expect_line "$out/dynamic_array.report" "^    checked: function dynamic_array "
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_array_mismatch.cpp" \
+        -o "$out/dynamic_mismatch.o" 2> "$out/dynamic_mismatch.err"; then
+        fail "an array made by 'new[]' and deleted by 'delete' was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/dynamic_mismatch.o" ] || fail "a unit deleting an array by 'delete' wrote an object ($standard)"
+    expect_line "$out/dynamic_mismatch.err" "dynamic_array_mismatch.cpp:12:10: error .*'dynamic_array_mismatch' is not covered: .*MEM-012: .*released by delete without the authority to release it so"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_array_beyond.cpp" \
+        -o "$out/dynamic_beyond.o" 2> "$out/dynamic_beyond.err"; then
+        fail "a read past the end of an array made by 'new[]' was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/dynamic_beyond.o" ] || fail "a unit reading past the end of an array made by 'new[]' wrote an object ($standard)"
+    expect_line "$out/dynamic_beyond.err" "dynamic_array_beyond.cpp:12:10: error .*'dynamic_array_beyond' is not covered: the logical kernel refused resource obligation"
+    # MEM-063. Signed arithmetic, a compound assignment, an increment and a
+    # division in a plain function are covered where the kernel proves each
+    # defined from the tests before it; without the upper bound the
+    # multiplication is not, and the reason names the rule and the operation.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/definedness.cpp" -o "$out/definedness.o" \
+        --cppl-trust-report > "$out/definedness.report" 2> "$out/definedness.err" ||
+        fail "arithmetic proven defined was refused under the profile ($standard)"
+    expect_line "$out/definedness.report" "^    checked: function definedness "
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/definedness_unbounded.cpp" \
+        -o "$out/unbounded.o" 2> "$out/unbounded.err"; then
+        fail "arithmetic not proven defined was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/unbounded.o" ] || fail "a unit with arithmetic not proven defined wrote an object ($standard)"
+    expect_line "$out/unbounded.err" "definedness_unbounded.cpp:11:5: error .*'definedness_unbounded' is not covered: SPEC\\.md MEM-063: the definedness of '\\*' of 'int' at [^ ]*definedness_unbounded.cpp:14:17 is not proven: "
     # MEM-055, MEM-057. The address of an element and the address a
     # reference binds to are covered; the address of the element one past
     # the end owes an element that is not there, and is refused.
@@ -484,6 +518,212 @@ check_standard() {
     expect_line "$out/isolated.err" "calls_isolated.cpp:24:6: error .*'top' is not covered: it calls 'caller', which is not covered: "
     refuse_line "$out/isolated.err" "'unrelated' is not covered|'alone' is not covered|'kept' is not covered"
     expect_line "$out/isolated.err" "3 of 6 runtime-bearing definitions refused"
+    # MEM-052, MEM-058. A function at global namespace scope whose name the C
+    # library declares, with C++ linkage, and one whose name C++ reserves,
+    # defined or called, are refused by name; one of a namespace of the
+    # program's is not.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/reserved_library_names.cpp" \
+        -o "$out/library_names.o" 2> "$out/library_names.err"; then
+        fail "a function named as the C library names one was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/library_names.o" ] || fail "a unit defining a C library name wrote an object ($standard)"
+    expect_line "$out/library_names.err" "reserved_library_names.cpp:14:5: error .*'abs' is not covered: a function reserved to the implementation .*'abs' is one the C standard library declares"
+    expect_line "$out/library_names.err" "reserved_library_names.cpp:19:10: error .*'calls_abs' is not covered: a call of 'abs', a function reserved to the implementation"
+    expect_line "$out/library_names.err" "reserved_library_names.cpp:25:5: error .*'__twice' is not covered: a function reserved to the implementation .*double underscore"
+    refuse_line "$out/library_names.err" "'own::abs' is not covered|'stays' is not covered|'kept' is not covered"
+    expect_line "$out/library_names.err" "3 of 6 runtime-bearing definitions refused"
+    # MEM-052, MEM-058. A function declared `noreturn`, and a call of it, are
+    # refused by name: returning from it is undefined.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/noreturn_calls.cpp" \
+        -o "$out/noreturn.o" 2> "$out/noreturn.err"; then
+        fail "a call of a function declared noreturn was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/noreturn.o" ] || fail "a unit calling a function declared noreturn wrote an object ($standard)"
+    expect_line "$out/noreturn.err" "noreturn_calls.cpp:11:19: error .*'stop' is not covered: .*declared 'noreturn'"
+    expect_line "$out/noreturn.err" "noreturn_calls.cpp:15:10: error .*'calls_stop' is not covered: a call of 'stop' .*declared 'noreturn'"
+    refuse_line "$out/noreturn.err" "'plain' is not covered|'kept' is not covered"
+    expect_line "$out/noreturn.err" "2 of 4 runtime-bearing definitions refused"
+    # RFC 0031 section 10. A function the profile does not model keeps the
+    # note that says so; one the resource calculus refuses, and its caller,
+    # get the note naming the rule, which does not call it unsafe either. The
+    # verdicts are unchanged.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/refusal_classes.cpp" \
+        -o "$out/classes.o" 2> "$out/classes.err"; then
+        fail "a unit with a function deleting twice was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/classes.o" ] || fail "a unit with refused functions wrote an object ($standard)"
+    expect_line "$out/classes.err" "refusal_classes.cpp:13:10: error \\[unsupported-semantics\\]: .*'unmodeled' is not covered: "
+    expect_line "$out/classes.err" '^  .*refusal_classes.cpp:13:10: note: not modeled: the profile does not check this yet, which is not a finding that it is unsafe$'
+    expect_line "$out/classes.err" "refusal_classes.cpp:19:6: error \\[unsupported-semantics\\]: .*'deleted_twice' is not covered: resource certificate production refused: .*MEM-013"
+    expect_line "$out/classes.err" '^  .*refusal_classes.cpp:19:6: note: modeled and checked: the profile could not establish that it is memory-safe under SPEC.md MEM-013; the resource calculus is sound, not complete, so this is not a finding that it is unsafe$'
+    expect_line "$out/classes.err" "refusal_classes.cpp:26:6: error \\[unsupported-semantics\\]: .*'calls_deleted' is not covered: it calls 'deleted_twice', which is not covered: "
+    expect_line "$out/classes.err" '^  .*refusal_classes.cpp:26:6: note: modeled and checked: the profile could not establish that it is memory-safe under SPEC.md MEM-013;'
+    refuse_line "$out/classes.err" 'refusal_classes.cpp:13:10: note: modeled|refusal_classes.cpp:(19|26):6: note: not modeled'
+    expect_line "$out/classes.err" "3 of 4 runtime-bearing definitions refused"
+    # MEM-064. A `new` of an array type spelled through a template
+    # specialization, a builtin type transformation or a macro is refused by
+    # name for what it is; a bound a macro writes, and a scalar type a macro
+    # names, are covered.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_array_spellings.cpp" \
+        -o "$out/spellings.o" 2> "$out/spellings.err"; then
+        fail "a 'new' of an array type spelled with no '[' was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/spellings.o" ] || fail "a unit with a 'new' of an array type spelled with no '[' wrote an object ($standard)"
+    expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:18:6: error .*'library_alias' is not covered: .*with no '\\['.*MEM-064"
+    expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:24:6: error .*'transformed' is not covered: .*builtin type transformation.*MEM-064"
+    expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:30:6: error .*'macro_bare' is not covered: .*spelled by a macro.*MEM-064"
+    expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:36:6: error .*'macro_function' is not covered: .*spelled by a macro.*MEM-064"
+    refuse_line "$out/spellings.err" "'macro_bound' is not covered|'macro_scalar' is not covered|'kept' is not covered|MEM-047"
+    expect_line "$out/spellings.err" "4 of 7 runtime-bearing definitions refused"
+    # MEM-066. Local objects of a trivial class, each member written before
+    # it is read, are covered in a verified body and in another; a read of a
+    # member never written and a read through a pointer to a member of an
+    # ended object are refused by the checker, and no object is written.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/objects.cpp" -o "$out/objects.o" \
+        --cppl-trust-report > "$out/objects.report" 2> "$out/objects.err" ||
+        fail "local objects of a trivial class were refused under the profile ($standard)"
+    expect_line "$out/objects.report" "^    checked: function leaf "
+    expect_line "$out/objects.report" "^    checked: function pairs "
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/objects_unwritten.cpp" \
+        -o "$out/objects_unwritten.o" 2> "$out/objects_unwritten.err"; then
+        fail "a read of a member never written was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/objects_unwritten.o" ] || fail "a unit reading a member never written wrote an object ($standard)"
+    expect_line "$out/objects_unwritten.err" \
+        "objects_unwritten.cpp:17:10: error \\[unsupported-semantics\\]: .*'pairs' is not covered: .*MEM-011"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/objects_dangling.cpp" \
+        -o "$out/objects_dangling.o" 2> "$out/objects_dangling.err"; then
+        fail "a read through a pointer to a member of an ended object was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/objects_dangling.o" ] || fail "a unit reading a member of an ended object wrote an object ($standard)"
+    expect_line "$out/objects_dangling.err" "objects_dangling.cpp:17:10: error .*'member' is not covered: .*the access at [^ ]*objects_dangling.cpp:23:12 designates storage released at [^ ]*objects_dangling.cpp:19:5"
+    # MEM-067. Constructors and destructors the unit defines, in the class,
+    # out of it and defaulted where defined, are covered against the summary
+    # their rule derives, and so are functions constructing objects in nested
+    # scopes left by early returns and allocating after a constructed object;
+    # each is an open entry of the modular claim. The checker refuses a read
+    # after an explicit destructor call and a second destruction; a
+    # constructor it refuses leaves uncovered exactly itself and the functions
+    # constructing its class; forms not modeled are refused by name.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/object_lifetimes.cpp" \
+        -o "$out/object_lifetimes.o" --cppl-trust-report > "$out/object_lifetimes.report" \
+        2> "$out/object_lifetimes.err" || fail "scoped objects with constructors and destructors were refused ($standard)"
+    expect_line "$out/object_lifetimes.report" '^  claim: +Conditional memory safety$'
+    expect_line "$out/object_lifetimes.report" '^  runtime-bearing definitions: 9 \(9 checked, 0 conditional, 0 unchecked, 0 rejected\)$'
+    for function in Counter::Counter Counter::~Counter Outside::Outside Outside::~Outside Late::Late Late::~Late \
+        nested allocated; do
+        expect_line "$out/object_lifetimes.report" "^    checked: function $function "
+        expect_line "$out/object_lifetimes.report" "^    $function, whose memory safety holds only for callers that meet its entry contract\$"
+    done
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/object_destroyed.cpp" \
+        -o "$out/object_destroyed.o" 2> "$out/object_destroyed.err"; then
+        fail "a read after a destructor call and a second destruction were admitted ($standard)"
+    fi
+    [ ! -e "$out/object_destroyed.o" ] || fail "a unit destroying an object twice wrote an object ($standard)"
+    expect_line "$out/object_destroyed.err" "object_destroyed.cpp:19:10: error \\[unsupported-semantics\\]: .*'after_destroyed' is not covered: resource certificate production refused: .*MEM-013"
+    expect_line "$out/object_destroyed.err" "object_destroyed.cpp:25:10: error \\[unsupported-semantics\\]: .*'destroyed_twice' is not covered: resource certificate production refused: MEM-019: the caller does not hold a chunk the callee requires"
+    expect_line "$out/object_destroyed.err" "2 of 5 runtime-bearing definitions refused"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/object_isolated.cpp" \
+        -o "$out/object_isolated.o" 2> "$out/object_isolated.err"; then
+        fail "a constructor reading a member it has not written was admitted ($standard)"
+    fi
+    expect_line "$out/object_isolated.err" "object_isolated.cpp:7:5: error .*'Early::Early' is not covered: resource certificate production refused: .*MEM-011"
+    expect_line "$out/object_isolated.err" "object_isolated.cpp:25:10: error .*'early' is not covered: it calls 'Early::Early', which is not covered: "
+    expect_line "$out/object_isolated.err" "object_isolated.cpp:30:10: error .*'also_early' is not covered: it calls 'Early::Early', which is not covered: "
+    refuse_line "$out/object_isolated.err" "'Early::~Early' is not covered|'Counter::Counter' is not covered|'unrelated' is not covered"
+    expect_line "$out/object_isolated.err" "3 of 8 runtime-bearing definitions refused"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/object_unmodeled.cpp" \
+        -o "$out/object_unmodeled.o" 2> "$out/object_unmodeled.err"; then
+        fail "forms of constructed objects not modeled were admitted ($standard)"
+    fi
+    expect_line "$out/object_unmodeled.err" "object_unmodeled.cpp:19:9: error .*'Copied::Copied' is not covered: a copy or move constructor is not modeled by the resource program \\(SPEC\\.md MEM-067\\)"
+    expect_line "$out/object_unmodeled.err" "object_unmodeled.cpp:27:10: error .*'copied' is not covered: a copy or a move of an object of class 'Counter', .*\\(SPEC\\.md MEM-067\\)"
+    expect_line "$out/object_unmodeled.err" "object_unmodeled.cpp:33:10: error .*'temporary' is not covered: .*a temporary of class type among them, .*\\(SPEC\\.md MEM-066\\)"
+    expect_line "$out/object_unmodeled.err" "object_unmodeled.cpp:37:10: error .*'allocated' is not covered: a pointer to a class object given by a CXXNewExpr .*\\(SPEC\\.md MEM-066\\)"
+    expect_line "$out/object_unmodeled.err" "object_unmodeled.cpp:44:10: error .*'jumped' is not covered: a GotoStmt statement is not modeled .*\\(SPEC\\.md MEM-052\\)"
+    expect_line "$out/object_unmodeled.err" "object_unmodeled.cpp:55:10: error .*'switched' is not covered: a SwitchStmt statement is not modeled .*\\(SPEC\\.md MEM-052\\)"
+    expect_line "$out/object_unmodeled.err" "6 of 10 runtime-bearing definitions refused"
+    # MSP-044. A destructor's summary takes the object initialized whole: in
+    # an executable whose every caller is checked it is covered and the claim
+    # closed and Checked; one an unsafe function may call rests on it, while
+    # the constructor, which takes only storage, does not.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe "$FIXTURES/object_program.cpp" -o "$out/object_program" \
+        --cppl-trust-report > "$out/object_program.report" 2> "$out/object_program.err" ||
+        fail "an executable constructing and destroying checked objects was refused ($standard)"
+    expect_line "$out/object_program.report" '^  claim: +Checked memory safety$'
+    expect_line "$out/object_program.report" '^  closed: +yes$'
+    expect_line "$out/object_program.report" '^  open entry points: +0$'
+    expect_line "$out/object_program.report" '^    checked: function Counter::~Counter '
+    "$out/object_program"
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe "$FIXTURES/object_program_unsafe.cpp" \
+        -o "$out/object_unsafe" --cppl-trust-report > "$out/object_unsafe.report" 2> "$out/object_unsafe.err" ||
+        fail "an executable with an unsafe destroying function was refused under memory-safe ($standard)"
+    expect_line "$out/object_unsafe.report" '^  claim: +Unchecked$'
+    expect_line "$out/object_unsafe.report" "^    conditional: function Counter::~Counter \\(.*object_program_unsafe.cpp:9:5\\), it rests on the unsafe function 'outside'"
+    expect_line "$out/object_unsafe.report" '^    checked: function Counter::Counter '
+    # MEM-060. A loop no iteration of which begins another is covered; its
+    # twin reading through a pointer to an ended object is refused by the
+    # checker, and a loop that may iterate is refused by name at its head.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/loop_once.cpp" -o "$out/loop_once.o" \
+        --cppl-trust-report > "$out/loop_once.report" 2> "$out/loop_once.err" ||
+        fail "a loop that never begins another iteration was refused under the profile ($standard)"
+    expect_line "$out/loop_once.report" "^    checked: function first_read "
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/loop_refused.cpp" \
+        -o "$out/loop_refused.o" 2> "$out/loop_refused.err"; then
+        fail "a stale read in a loop and a loop that may not end were admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/loop_refused.o" ] || fail "a unit with refused loops wrote an object ($standard)"
+    expect_line "$out/loop_refused.err" "loop_refused.cpp:12:5: error .*'stale_read' is not covered: .*the access at [^ ]*loop_refused.cpp:20:13 designates storage released at [^ ]*loop_refused.cpp:16:9"
+    expect_line "$out/loop_refused.err" "loop_refused.cpp:27:10: error .*'counted' is not covered: a loop may begin another iteration at [^ ]*loop_refused.cpp:29:[0-9]+, .*\\(SPEC\\.md MEM-060\\)"
+    # MEM-060. A loop that may begin another iteration is covered where the
+    # ordinary verification proves outright, with no precondition, that each
+    # loop statement of the definition ends, and the report names the loops
+    # it relies on; each twin lacks one condition and is refused by name.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/loop_counted.cpp" -o "$out/loop_counted.o" \
+        --cppl-trust-report > "$out/loop_counted.report" 2> "$out/loop_counted.err" ||
+        fail "loops whose termination the verification proved were refused under the profile ($standard)"
+    expect_line "$out/loop_counted.report" "runtime-bearing definitions: 4 \\(4 checked, "
+    expect_line "$out/loop_counted.report" "^    checked: function counted .*relies on the proof, by the kernel in its verification, that its loop at [^ ]*loop_counted.cpp:15:5 ends \\(SPEC\\.md MEM-060\\)"
+    expect_line "$out/loop_counted.report" "^    checked: function summed .*that its loop at [^ ]*loop_counted.cpp:28:5 ends"
+    expect_line "$out/loop_counted.report" "^    checked: function nested .*that its loops at [^ ]*loop_counted.cpp:41:5, [^ ]*loop_counted.cpp:46:9 end"
+    expect_line "$out/loop_counted.report" "^    checked: function twice .*that its loops at [^ ]*loop_counted.cpp:61:5, [^ ]*loop_counted.cpp:61:[0-9]+ end"
+    local twin
+    for twin in unmeasured precondition assumed nested one_proven overloads internal; do
+        if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/loop_$twin.cpp" \
+            -o "$out/loop_$twin.o" 2> "$out/loop_$twin.err"; then
+            fail "loop_$twin.cpp was admitted under the profile ($standard)"
+        fi
+        [ ! -e "$out/loop_$twin.o" ] || fail "loop_$twin.cpp wrote an object under the profile ($standard)"
+    done
+    local because="error .* is not covered: a loop may begin another iteration at [^ ]*:[0-9]+:[0-9]+, and C\\+\\+ leaves undefined an execution in which such a loop never ends \\(\\[intro\\.progress\\]\\), while"
+    expect_line "$out/loop_unmeasured.err" "loop_unmeasured.cpp:4:19: $because its verification does not prove that its loops end: its loop at [^ ]*loop_unmeasured.cpp:8:5 states no measure \\('decreases'\\)"
+    expect_line "$out/loop_precondition.err" "loop_precondition.cpp:8:19: $because its verification does not prove that its loops end: it states a precondition"
+    expect_line "$out/loop_precondition.err" "loop_precondition.cpp:22:19: $because its verification does not prove that its loops end: it states a precondition"
+    expect_line "$out/loop_assumed.err" "loop_assumed.cpp:14:19: $because its verification does not prove that its loops end: its proof rests on the trusted law 'broken'"
+    expect_line "$out/loop_nested.err" "loop_nested.cpp:4:19: $because its verification does not prove that its loops end: its loop at [^ ]*loop_nested.cpp:13:9 states no measure"
+    expect_line "$out/loop_one_proven.err" "loop_one_proven.cpp:18:10: $because no verification in this compilation of a definition with its identity proves that its loops end"
+    refuse_line "$out/loop_one_proven.err" "'counted' is not covered"
+    expect_line "$out/loop_one_proven.err" "1 of 2 runtime-bearing definitions refused"
+    expect_line "$out/loop_overloads.err" "loop_overloads.cpp:5:19: $because its verification does not prove that its loops end: its loop at [^ ]*loop_overloads.cpp:9:5 states no measure"
+    refuse_line "$out/loop_overloads.err" "loop_overloads.cpp:17:"
+    expect_line "$out/loop_overloads.err" "1 of 2 runtime-bearing definitions refused"
+    expect_line "$out/loop_internal.err" "loop_internal.cpp:6:26: $because no verification in this compilation of a definition with its identity proves that its loops end"
+    # MEM-061, MEM-063. A signed counter's increment is proven defined: the
+    # loop's head names the counter's contents, so the read in `++i` is the
+    # one the condition tested, and the function is covered. A second counter
+    # whose bound only the stated relation `j == 2 * i` gives is not: the
+    # head does not keep a bound of it, and the refusal names the addition,
+    # the loop and the route that did not bring the fact.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/loop_signed.cpp" -o "$out/loop_signed.o" \
+        --cppl-trust-report > "$out/loop_signed.report" 2> "$out/loop_signed.err" ||
+        fail "a signed loop counter bounded by its condition was refused under the profile ($standard)"
+    expect_line "$out/loop_signed.report" "^    checked: function signed_counted .*that its loop at [^ ]*loop_signed.cpp:13:5 ends"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/loop_relation.cpp" \
+        -o "$out/loop_relation.o" 2> "$out/loop_relation.err"; then
+        fail "loop_relation.cpp was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/loop_relation.o" ] || fail "loop_relation.cpp wrote an object under the profile ($standard)"
+    expect_line "$out/loop_relation.err" "loop_relation.cpp:10:14: error .*'doubled' is not covered: SPEC\\.md MEM-063: the definedness of '\\+' of 'int' at [^ ]*loop_relation.cpp:22:[0-9]+ is not proven: .*; the head of the loop at [^ ]*loop_relation.cpp:18:[0-9]+ does not keep .*: the route from [^ ]*loop_relation.cpp:[0-9]+:[0-9]+ does not bring it \\(SPEC\\.md MEM-061\\)"
     # MEM-059. Pointer parameters are covered against the summary each
     # verified contract states, and callers against their callees'; callers
     # holding nothing a contract requires are refused by the checker, and a
@@ -548,6 +788,64 @@ check_standard() {
         fail "an executable with an unsafe caller was admitted under memory-safe-strict ($standard)"
     fi
     expect_line "$out/pointer_strict.err" "pointer_program_unsafe.cpp:7:19: error \\[policy\\]: memory-safe-strict profile: function 'get' is refused: it rests on the unsafe function 'outside'"
+    # MEM-069. Reference parameters are covered against the summary their
+    # types derive: in an object each external one is an open entry of the
+    # Conditional claim and one of internal linkage is not; the nearest twins
+    # are refused by the checker, forms not modeled by name; in an executable
+    # whose every caller is checked the claim is closed and Checked, and one an
+    # unsafe function may call rests on it.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/reference_calls.cpp" \
+        -o "$out/reference_calls.o" --cppl-trust-report > "$out/reference_calls.report" \
+        2> "$out/reference_calls.err" || fail "reference parameters were refused under the profile ($standard)"
+    expect_line "$out/reference_calls.report" '^  claim: +Conditional memory safety$'
+    expect_line "$out/reference_calls.report" '^  runtime-bearing definitions: 9 \(9 checked, 0 conditional, 0 unchecked, 0 rejected\)$'
+    for function in Cell::take Cell::give read write swap_in first callers; do
+        expect_line "$out/reference_calls.report" "^    checked: function $function "
+        expect_line "$out/reference_calls.report" "^    $function, whose memory safety holds only for callers that meet its entry contract\$"
+    done
+    expect_line "$out/reference_calls.report" '^    checked: function twice '
+    refuse_line "$out/reference_calls.report" '^    twice, whose memory safety'
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/reference_misuses.cpp" \
+        -o "$out/reference_misuses.o" 2> "$out/reference_misuses.err"; then
+        fail "misuses of reference parameters were admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/reference_misuses.o" ] || fail "a unit misusing references wrote an object ($standard)"
+    held="resource certificate production refused: MEM-019: the caller does not hold a chunk the callee requires"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:32:10: error .*'same_twice' is not covered: $held"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:39:10: error .*'uninitialized' is not covered: $held"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:45:10: error .*'out_parameter' is not covered: $held"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:52:6: error .*'destroy' is not covered: .*MEM-012: .*released by delete without the authority to release it"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:57:10: error .*'released' is not covered: .*MEM-017: .*names no chunk it holds"
+    expect_line "$out/reference_misuses.err" "5 of 9 runtime-bearing definitions refused"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/reference_unmodeled.cpp" \
+        -o "$out/reference_unmodeled.o" 2> "$out/reference_unmodeled.err"; then
+        fail "reference forms not modeled were admitted under the profile ($standard)"
+    fi
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:20:10: error .*'moved' is not covered: parameter 'r' of 'moved', an rvalue reference of type 'unsigned int &&', is not modeled .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:25:10: error .*'whole' is not covered: parameter 'a' of 'whole', a reference to an array of type .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:30:11: error .*'same' is not covered: a function returning a reference of type 'unsigned int &' is not modeled .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:35:10: error .*'literal' is not covered: an argument for reference parameter 'r' that is a temporary the call materializes .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:41:5: error .*'Made::Made' is not covered: constructor 'Made', whose parameter 'x' is a reference, is not modeled .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:45:6: error .*'mixed' is not covered: function 'mixed', with both a reference parameter and a pointer parameter, is not modeled .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:50:10: error .*'indexed' is not covered: an element at an index that is not a literal within its array, .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "7 of 9 runtime-bearing definitions refused"
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe "$FIXTURES/reference_program.cpp" \
+        -o "$out/reference_program" --cppl-trust-report > "$out/reference_program.report" \
+        2> "$out/reference_program.err" || fail "an executable binding references in checked callers was refused ($standard)"
+    expect_line "$out/reference_program.report" '^  claim: +Checked memory safety$'
+    expect_line "$out/reference_program.report" '^  closed: +yes$'
+    expect_line "$out/reference_program.report" '^  open entry points: +0$'
+    for function in read write swap_in main; do
+        expect_line "$out/reference_program.report" "^    checked: function $function "
+    done
+    "$out/reference_program"
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe "$FIXTURES/reference_program_unsafe.cpp" \
+        -o "$out/reference_unsafe" --cppl-trust-report > "$out/reference_unsafe.report" \
+        2> "$out/reference_unsafe.err" || fail "an executable with an unsafe binding function was refused ($standard)"
+    expect_line "$out/reference_unsafe.report" '^  claim: +Unchecked$'
+    expect_line "$out/reference_unsafe.report" "^    conditional: function write \\(.*reference_program_unsafe.cpp:18:6\\), it rests on the unsafe function 'outside'"
+    expect_line "$out/reference_unsafe.report" '^    checked: function main '
+    refuse_line "$out/reference_unsafe.report" '^    checked: function write '
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -x objective-c++ -c "$FIXTURES/covered_value.cpp" \
         -o "$out/objective.o" 2> "$out/objective.err"; then
         fail "an Objective-C++ definition was admitted under the profile ($standard)"

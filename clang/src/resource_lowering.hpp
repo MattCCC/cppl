@@ -1,6 +1,8 @@
 #pragma once
 
 #include "cppl/clang/resource_program.hpp"
+#include "cppl/clang/runtime_domain.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/resource/program.hpp"
@@ -16,6 +18,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The modeled program of a verified body under the memory safety profile
@@ -45,9 +48,12 @@ using ResourceSummaries = std::map<std::string, resource::Summary, std::less<>>;
 // slice, then use the same resource lowering. No contract is assumed here:
 // the summaries, where given, are the ones the driver derived from what the
 // verified definitions state, and the gate checks each program's own against
-// them (MEM-059).
+// them (MEM-059). A program that may iterate is admitted only where
+// `terminating`, what the ordinary verification established of the unit's
+// loops, names each loop statement of the definition (MEM-060).
 [[nodiscard]] std::expected<ResourceProgram, ResourceRefusal> lower_certifiable_resource_program(
-    CXCursor definition, std::string_view symbol, const ResourceSummaries* summaries = nullptr);
+    CXCursor definition, std::string_view symbol, const ResourceSummaries* summaries = nullptr,
+    const TerminationEvidences* terminating = nullptr);
 
 // As `lower_resource_program`, given the summaries of `definition` and of the
 // functions it calls, so that their pointer parameters are lowered (MEM-059;
@@ -105,6 +111,9 @@ class ResourceLowering {
         // is begun already.
         std::optional<resource::PointerVar> guard = std::nullopt;
         std::optional<resource::ObjectState> begins = std::nullopt;
+        // The class of an object of class type, or of the object a
+        // reference or a pointer designates, among `classes_` (MEM-066).
+        std::optional<std::size_t> layout = std::nullopt;
     };
     // Where an access goes: through `pointer`, to the object of `region`,
     // which is `object` while it is live and none once its lifetime ended;
@@ -116,6 +125,8 @@ class ResourceLowering {
         kernel::IntType type;
         // The element of an array accessed, none for the object's first.
         std::optional<kernel::Term> element = std::nullopt;
+        // A scalar member of a class object, reached by `Member` (MEM-066).
+        bool member = false;
     };
     // A pointer's value: a pointer variable's, and the object it designates,
     // or no variable for `nullptr`.
@@ -125,6 +136,9 @@ class ResourceLowering {
         kernel::IntType type;
         // The element of the object it designates, none for its first.
         std::optional<kernel::Term> element = std::nullopt;
+        // The class of what it points to, for a pointer to a class object
+        // (MEM-066).
+        std::optional<std::size_t> layout = std::nullopt;
     };
     // What the lowering tracks along a path: the live objects, the first
     // declared first, and where each open scope's objects begin among them.
@@ -187,6 +201,11 @@ class ResourceLowering {
     Done lower_do(CXCursor statement, unsigned depth);
     Done lower_for(CXCursor statement, unsigned depth);
     Done lower_loop_body(CXCursor body, unsigned depth);
+    // A loop of the form `form` lowers, with its head rejoined, and lowered
+    // again from its entry with none where no iteration returns to its head,
+    // which is then no meeting of the program (resource_loops.cpp, MEM-060).
+    Done lower_loop(CXCursor statement, unsigned depth, Done (ResourceLowering::*form)(CXCursor, unsigned));
+    void rejoin_head();
     Done lower_jump(CXCursor statement, bool is_break);
     Done lower_return(CXCursor statement);
 
@@ -197,6 +216,21 @@ class ResourceLowering {
     Lowered<Value> unary_value(CXCursor expression, unsigned depth);
     Lowered<Value> literal_value(CXCursor expression);
     Lowered<Routes> condition(CXCursor expression, unsigned depth);
+
+    // Definedness (resource_definedness.cpp, MEM-063). Each states, before
+    // the operation it lowers, what C++ requires of it as a `Require` node,
+    // then gives its value: `arithmetic` of `+`, `-`, `*`, `/` or `%` on two
+    // operands of one type, `what` naming the operation; `negation` of unary
+    // `-`; `convert_value` of a conversion of a value of C++ type `from` to
+    // `to`; and `lower_update` of a compound assignment, an increment or a
+    // decrement standing at the top of a full-expression, whose value it
+    // stores and names (MEM-062). `requirements_` holds what each `Require`
+    // node owes the definedness of, by node, for a reason to name.
+    Lowered<Value> arithmetic(CXBinaryOperatorKind op, Value left, Value right, const std::string& what, CXCursor at);
+    Lowered<Value> negation(Value operand, CXCursor at);
+    Lowered<Value> convert_value(Value value, CXType from, CXType to, CXCursor at);
+    Done lower_update(CXCursor top, const std::vector<CXCursor>& operands);
+    void require(kernel::Proposition proposition, CXCursor at, const std::string& what);
 
     // Calls (resource_calls.cpp, MEM-058). `top_value` is the value of a
     // local's initializer, an assignment's right operand or a `return`
@@ -228,11 +262,29 @@ class ResourceLowering {
                                       const kernel::IntType& type, std::optional<kernel::Term> element = std::nullopt);
     void owe_designated(const Place& place, CXCursor designated, CXCursor at);
     Lowered<Value> read_place(const Place& place, CXCursor at);
-    Done write_place(const Place& place, CXCursor at);
+    Done write_place(const Place& place, CXCursor at, const std::optional<Value>& value = std::nullopt);
+
+    // The contents of a version (resource_contents.cpp, MEM-062): a scalar
+    // automatic object's contents at `version` are named by a variable, which
+    // is assigned `value` first where one is given; versions a call with a
+    // pointer argument instantiates are named by none. The variables are
+    // numbered once the body is lowered, after every other.
+    struct Named {
+        resource::Version version;
+        kernel::IntType type;
+        std::optional<std::uint32_t> assign;
+    };
+    void name_contents(resource::Version version, const kernel::IntType& type, const std::optional<Value>& value,
+                       CXCursor at);
+    void settle_contents();
     Lowered<PointerValue> pointer_value(CXCursor expression, unsigned depth);
     Done lower_alias(CXCursor variable, const std::string& name, std::vector<CXCursor> initializer);
     Done assign_pointer(CXCursor left, CXCursor right, CXCursor at);
     Done agree(const PathState& arriving, const PathState& target, CXCursor at) const;
+
+    // Loops (resource_loops.cpp, MEM-060): the end of an iteration, or a
+    // `continue`, returning to the head lowered in `head`.
+    Done reach_head(const PathState& arriving, const PathState& head, CXCursor at) const;
 
     // Arrays and pointer arithmetic (resource_arrays.cpp, MEM-057).
     Done lower_array(CXCursor variable, const std::string& name, std::vector<CXCursor> initializer);
@@ -246,6 +298,212 @@ class ResourceLowering {
     Done write_element(const Place& place, CXCursor at);
     void join_runs(std::size_t index, const std::vector<Route>& routes);
     void collapse_runs(LiveObject& object, bool renamed);
+
+    // Contents where routes meet (resource_meets.cpp, MEM-061, MEM-062): the
+    // join version a meet or a loop's head gives a scalar object initialized
+    // on every route, which each route's `Assign` of its variable reaches,
+    // that node and the version the route arrives with. `name_meet` follows
+    // `join`, given the first route's state; `name_head` follows a head's
+    // rejoin from `entry`; `arrive_named` follows `reach_head` on the ends of
+    // one route; `settle_joins` names, once the body is lowered, every join
+    // whose routes all bring named contents, as `settle_contents` does.
+    struct Joined {
+        resource::Version version;
+        kernel::IntType type;
+        std::vector<std::pair<std::uint32_t, resource::Version>> arrivals;
+        // The variable, where a loop's head needs it before the body is
+        // lowered: the counter of an array it initializes (MEM-061).
+        std::optional<resource::LogicalVar> variable = std::nullopt;
+    };
+    [[nodiscard]] static bool names_scalar(const Live& live);
+    void assign_joins(const PathState& arriving, const std::vector<std::pair<std::size_t, std::size_t>>& at,
+                      CXCursor where);
+    void name_meet(std::vector<Route>& routes, const PathState& first, CXCursor at);
+    void name_head(const PathState& entry, CXCursor at);
+    void arrive_named(const PathState& arriving, std::vector<OpenEnd>& ends, const PathState& head, CXCursor at);
+    void settle_joins(const std::vector<resource::Version>& passed);
+    std::vector<Joined> joined_;
+
+    // Arrays a loop initializes as its counter advances (resource_advances.cpp,
+    // MEM-057, MEM-061). At the head of a `for` or `while` loop whose condition
+    // is `i < E`, `i` a local scalar counter whose head version is named and
+    // whose value on entry is the literal `S`, and `E` a constant, an array
+    // the body subscripts by `i` and that is not initialized throughout on
+    // entry is planned as its elements below `S` as on entry, `[S, i)`
+    // initialized and `[i, N)` in the state it had, the bound `i` the term of
+    // `@Z` of the head's variable. In the path state the array stands as the
+    // head's rejoin left it, one run, so that every other rule of the lowering
+    // sees what it would see without this; each version that run takes by the
+    // rules below stands for a shape of the plan, which `plan_advancing`
+    // substitutes in each node's plan. A write of `a[i]`, `i` read at its head
+    // version, makes element `i` initialized; where routes meet within the body
+    // the shapes must agree; each back edge must bring element `i` written and
+    // `i` advanced by one; the loop's exit by its condition holds `[S, E)`
+    // initialized. Anything else the array meets fails the advance, and the
+    // function is lowered again with that array rejoined at that head as
+    // MEM-057 states (`lower_advancing`), so a shape this does not model keeps
+    // the lowering it had without it. Nothing here decides anything: the
+    // certificate checker proves every bound each step moves (MEM-018, MEM-020).
+    struct Advance {
+        CXCursor loop = clang_getNullCursor();
+        CXCursor array = clang_getNullCursor();
+        resource::RegionVar region;
+        std::uint32_t leaves = 0;
+        // The counter's object, its head version and the variable naming it.
+        resource::PointerVar counter;
+        resource::Version head;
+        resource::LogicalVar variable;
+        std::uint32_t start = 0;
+        std::optional<std::uint32_t> bound;
+        std::uint32_t head_node = 0;
+        std::optional<std::uint32_t> branch;
+        // The prefix below `start` as on entry, the initialized elements and
+        // the rest, by their versions at the head.
+        std::optional<LiveRun> prefix;
+        resource::Version initialized;
+        resource::Version rest;
+        // The versions the path state's run takes: the head's, and each one
+        // after element `i` is written, with the version of that element.
+        resource::Version entered;
+        std::vector<resource::Version> written;
+        // The offset of a write the next node emitted makes (the plan at it).
+        std::optional<kernel::Term> writing;
+        bool active = true;
+        bool failed = false;
+    };
+    void advance_head(const PathState& entry);
+    void plan_advancing(std::vector<LiveObject>& live);
+    std::optional<Done> advancing_write(const Place& place, CXCursor at);
+    [[nodiscard]] bool advancing_element(const Place& place) const;
+    void collapse_advance(const LiveObject& object);
+    [[nodiscard]] std::vector<LiveObject> advancing_arrivals(std::size_t index, const std::vector<Route>& routes,
+                                                             std::vector<LiveObject> arrivals);
+    void advance_joined(std::size_t index, const std::vector<LiveObject>& arrivals);
+    void advance_back_edge(const PathState& arriving, const std::vector<OpenEnd>& ends);
+    void settle_advances(const std::vector<resource::LogicalVar>& unnamed);
+    void fail_advance(Advance& advance);
+    void record_value(resource::Version version, const kernel::Term& value);
+    [[nodiscard]] std::optional<std::expected<ResourceProgram, ResourceRefusal>> lower_advancing(CXCursor definition);
+    std::vector<Advance> advances_;
+    std::vector<std::pair<resource::Version, kernel::Term>> values_;
+    std::vector<std::pair<CXCursor, CXCursor>> unadvanced_;
+    std::vector<std::pair<CXCursor, CXCursor>> failed_;
+    bool relowering_ = false;
+    bool advancing_ = true;
+    bool advanced_ = false;
+
+    // Class objects (resource_objects.cpp, MEM-066). A trivial class is laid
+    // out once: its leaves in declaration order, each member a leaf interval
+    // at `offset`, an array member its `extent` elements of `scalar`, a member
+    // of class type that class's leaves. An object of one is followed as runs
+    // of its leaves, as an array is. `ObjectPlace` is where a class object or
+    // subobject is: the pointer an access goes through, the leaf offset of the
+    // subobject in what that pointer designates, its first leaf in the region,
+    // and whether it is all the pointer designates.
+    struct ClassField {
+        CXCursor declaration = clang_getNullCursor();
+        std::string name;
+        std::uint32_t offset = 0;
+        std::uint32_t leaves = 1;
+        kernel::IntType scalar;
+        std::uint32_t extent = 0;
+        std::optional<std::size_t> layout = std::nullopt;
+    };
+    struct ClassLayout {
+        CXType type{};
+        std::string name;
+        std::uint32_t leaves = 0;
+        std::vector<ClassField> fields;
+        std::vector<kernel::IntType> leaf_types;
+        // A class that declares a user-provided constructor or destructor
+        // (MEM-067): its destructor's definition, null where it is not
+        // user-provided, and whether a member has a default initializer.
+        bool special = false;
+        CXCursor destructor = clang_getNullCursor();
+        bool initializers = false;
+    };
+    struct ObjectPlace {
+        resource::PointerVar pointer;
+        std::optional<resource::RegionVar> region;
+        Live* object = nullptr;
+        std::size_t layout = 0;
+        std::uint32_t offset = 0;
+        std::uint32_t first = 0;
+        bool whole = true;
+    };
+    std::expected<std::size_t, std::string> class_layout(CXType type, unsigned depth = 0);
+    [[nodiscard]] const ClassField* field_of(std::size_t layout, CXCursor member) const;
+    Done lower_class_variable(CXCursor variable, const std::string& name, std::vector<CXCursor> initializer);
+    Done lower_class_alias(CXCursor variable, const std::string& name, std::vector<CXCursor> initializer);
+    Lowered<resource::ObjectState> initialize_object(CXCursor variable, const std::string& name, std::size_t layout,
+                                                     const std::vector<CXCursor>& initializer);
+    Done aggregate_reads(CXCursor list, std::size_t layout, unsigned depth);
+    Done element_read(CXCursor element, const ClassField& field);
+    Done copy_source(CXCursor source, std::size_t layout);
+    Place leaf_place(const ObjectPlace& place, std::uint32_t leaf, CXCursor at);
+    Lowered<ObjectPlace> object_place(CXCursor expression, unsigned depth);
+    Lowered<ObjectPlace> pointed_object(CXCursor pointer, unsigned depth);
+    Lowered<ObjectPlace> member_base(CXCursor access, unsigned depth);
+    Lowered<Place> member_place(CXCursor access, unsigned depth);
+    Lowered<PointerValue> member_array(CXCursor access, unsigned depth);
+    Lowered<PointerValue> object_pointer(CXCursor expression, unsigned depth);
+    Lowered<bool> assign_object(CXCursor expression);
+
+    // Constructors and destructors (resource_special_members.cpp, MEM-067). A
+    // constructor or destructor being lowered has `special_`: its class, and,
+    // for a constructor, the runs of its normal outcome at the summary's
+    // versions. A constructor is first lowered as a probe, which only meets
+    // the state of each leaf over its returns. The object `this` designates is
+    // the first live object, outside every scope.
+    struct Special {
+        bool constructor = true;
+        std::size_t layout = 0;
+        bool probe = false;
+        bool returned = false;
+        std::vector<resource::ObjectState> leaves;
+        std::vector<LiveRun> outcome;
+        // A non-static member function, `const` or not (MEM-065).
+        bool member = false;
+        bool read_only = false;
+    };
+    Done prepare_special(CXCursor definition);
+    Done open_special(CXCursor definition);
+    Done initialize_member(const ClassField& field, std::optional<CXCursor> initializer, CXCursor at);
+    void settle_special(CXCursor at);
+    Done finish_special(CXCursor definition);
+    Lowered<bool> construct_object(CXCursor variable, const std::string& name, std::size_t layout,
+                                   const std::vector<CXCursor>& initializer);
+    Lowered<bool> destroy_object(std::size_t index, CXCursor at);
+    Lowered<bool> destroy_explicitly(CXCursor call);
+    Lowered<const resource::Summary*> special_summary(CXCursor member, CXCursor at);
+    void call_special(CXCursor member, const resource::Summary& summary, resource::PointerVar object, CXCursor at);
+    [[nodiscard]] Live* self();
+
+    // Member functions (resource_member_functions.cpp, MEM-065). A
+    // non-static member function is lowered as a constructor or destructor
+    // is, its summary of `this` fixed by whether it is `const`; a call of one
+    // passes the object it is called for.
+    Done prepare_member(CXCursor definition);
+    void settle_member();
+    Done finish_member(CXCursor definition);
+    Lowered<std::optional<Value>> lower_member_call(CXCursor call);
+
+    // Reference parameters (resource_references.cpp, MEM-069). Each lvalue
+    // reference parameter is a pointer parameter of the summary, after
+    // `this`, in the one form its type fixes, and the object it designates is
+    // held as the summary takes it, no scope of the function ending it. A
+    // call binds each reference argument to the object it designates: its
+    // pointer, the object's region, the leaf of an element or member, which
+    // is a run of its own, and whether the callee gives it back at a version
+    // of its own.
+    struct Bound {
+        Passed passed;
+        std::optional<std::uint32_t> leaf;
+        bool exclusive = false;
+    };
+    Done lower_reference_parameters(CXCursor definition);
+    Lowered<Bound> reference_argument(CXCursor argument, CXCursor parameter);
+    void after_references(const std::vector<Bound>& bound);
 
     // Dynamic storage, null tests and exits by an exception
     // (resource_dynamic.cpp, MEM-056). `exit_by_exception` lowers the
@@ -277,6 +535,19 @@ class ResourceLowering {
     void forget_guarded(resource::PointerVar pointer);
     void leak_dynamic();
 
+    // Dynamic arrays (resource_dynamic_arrays.cpp, MEM-064). `lower_new_array`
+    // lowers `new T[N]...` into `into` as `lower_new` lowers `new T`, its
+    // region one of `N` leaves released by `delete[]`; `declared` is whether
+    // the unit declares an allocation or deallocation function of its own.
+    // `release_dynamic` ends every element of what `pointer` designates and
+    // releases its storage by `form`, whatever that is. `join_dynamic_runs`
+    // meets the runs of the array at `index` of the objects no scope ends.
+    Lowered<resource::RegionVar> lower_new_array(CXCursor expression, resource::PointerVar into,
+                                                 const kernel::IntType& type, CXCursor at, bool declared);
+    void release_dynamic(resource::PointerVar pointer, resource::RegionVar region, const kernel::IntType& type,
+                         resource::ReleaseForm form, CXCursor at);
+    void join_dynamic_runs(std::vector<Route>& routes, std::size_t index);
+
     std::string symbol_;
     std::string prefix_;
     kernel::IntType result_type_{};
@@ -293,6 +564,25 @@ class ResourceLowering {
     bool at_entry_ = true;
     PathState state_;
     std::vector<Loop> loops_;
+    std::vector<Named> named_;
+    // The heads of the loops being lowered, innermost last: whether the head
+    // is lowered with no rejoin, and the node it is once emitted (MEM-060).
+    struct Head {
+        bool straight = false;
+        std::optional<std::uint32_t> node;
+        // The loop statement, where its entry's `Assign`s stand (MEM-061).
+        CXCursor statement = clang_getNullCursor();
+    };
+    std::vector<Head> heads_;
+    // The trivial classes laid out so far (MEM-066).
+    std::vector<ClassLayout> classes_;
+    // The constructor or destructor being lowered (MEM-067).
+    std::optional<Special> special_;
+    // The rule the last class refused by `class_layout` is refused under:
+    // MEM-066, or MEM-068 for a member that would own or designate storage.
+    std::string class_rule_ = "MEM-066";
+    // What each `Require` node owes the definedness of (MEM-063).
+    std::vector<std::pair<std::uint32_t, std::string>> requirements_;
 };
 
 // A refusal of what `at` is, under `rule` (MEM-052).
@@ -313,12 +603,42 @@ class ResourceLowering {
 // from one, which MEM-057 lowers or refuses.
 [[nodiscard]] bool resource_declares_array(CXCursor variable);
 
-// The new-expression `expression` is, through parentheses and implicit
-// conversions that only add qualifiers to what it points to (MEM-056).
-[[nodiscard]] std::optional<CXCursor> resource_allocation(CXCursor expression);
+// Whether `type` is of class type, or a reference or a pointer to one, which
+// MEM-066 lowers or refuses.
+[[nodiscard]] bool resource_names_class(CXType type);
 
-// The refusal of a `new` that stands where MEM-056 admits none.
-[[nodiscard]] ResourceRefusal resource_misplaced_new(CXCursor expression);
+// A refusal of a form of class type under MEM-066.
+[[nodiscard]] ResourceRefusal resource_class_unmodeled(CXCursor at, std::string what);
+
+// Whether `definition` is a constructor or a destructor, which MEM-067 lowers
+// as a function of its own or refuses.
+[[nodiscard]] bool resource_special_member(CXCursor definition);
+
+// Why the lowering refuses the member function `function` by name, as a
+// definition or as a callee; none where MEM-065 admits its form, or where it
+// is not a non-static member function.
+[[nodiscard]] std::optional<ResourceRefusal> resource_member_refusal(CXCursor function);
+
+// Whether `parameter` is declared a reference, lvalue or rvalue, which
+// MEM-069 lowers or refuses.
+[[nodiscard]] bool resource_reference_parameter(CXCursor parameter);
+
+// Why the lowering refuses the reference parameter `parameter` of `function`
+// by its type, under MEM-069; none where its form is one MEM-069 admits, the
+// class it designates being laid out by the lowering.
+[[nodiscard]] std::optional<ResourceRefusal> resource_reference_refusal(CXCursor function, CXCursor parameter);
+
+// Why the lowering refuses `definition` for returning a reference (MEM-069);
+// none where its result is not a reference.
+[[nodiscard]] std::optional<ResourceRefusal> resource_reference_result(CXCursor definition);
+
+// The implicit summary of each lvalue reference parameter of `definition`, in
+// parameter order, by its type (MEM-069).
+[[nodiscard]] std::vector<ImplicitReference> resource_implicit_references(CXCursor definition);
+
+// Whether `definition` is a constructor or destructor defaulted where it is
+// defined, which MEM-067 lowers as its implicit definition.
+[[nodiscard]] bool resource_defaulted_special(CXCursor definition);
 
 // The refusal of a call that does not stand where MEM-058 admits one.
 [[nodiscard]] ResourceRefusal resource_call_inside(CXCursor call);
@@ -326,9 +646,46 @@ class ResourceLowering {
 // Whether `expression`, without parentheses, is a call.
 [[nodiscard]] bool resource_is_call(CXCursor expression);
 
-// Why the function `function` is reserved to the implementation, which
-// MEM-052 and MEM-058 refuse to define or call: it has C language linkage, or
-// is declared in a namespace C++ reserves. None where it is not.
+// Why the function or special member `function` is reserved to the
+// implementation, which MEM-052 and MEM-058 refuse to define or call: it has
+// C language linkage, or is declared in a namespace C++ reserves. None where
+// it is not.
 [[nodiscard]] std::optional<std::string> resource_reserved(CXCursor function);
+
+// Why the name of `declaration` is reserved to the implementation where it
+// is declared: an identifier C++ reserves ([lex.name]), or at global
+// namespace scope a name of the C standard library ([extern.names]). None
+// where it is not (MEM-052, MEM-058).
+[[nodiscard]] std::optional<std::string> resource_reserved_name(CXCursor declaration);
+
+// Why `function` may not be defined or, where `called`, called as the
+// resource program follows functions: it is declared `noreturn`, or it is
+// `main`, which a program may not use. None where it may (MEM-052, MEM-058).
+[[nodiscard]] std::optional<std::string> resource_unusable(CXCursor function, bool called);
+
+// The new-expression `expression` is, through parentheses and implicit
+// conversions that only add qualifiers to what it points to (MEM-056).
+[[nodiscard]] std::optional<CXCursor> resource_allocation(CXCursor expression);
+
+// The refusal of a `new` that stands where MEM-056 admits none.
+[[nodiscard]] ResourceRefusal resource_misplaced_new(CXCursor expression);
+
+// Whether the new-expression `expression` allocates an array, or may: its
+// type-id writes a bound, or names an array type or a template specialization
+// with none (MEM-064).
+[[nodiscard]] bool resource_new_array(CXCursor expression);
+
+// A node of `program` that an edge returns to on a path from it: the head of
+// a loop that may begin another iteration; none where the program has no
+// cycle (MEM-060).
+[[nodiscard]] std::optional<std::uint32_t> resource_iteration(const resource::Function& program);
+
+// The refusal of a program, lowered from `definition`, with a loop that may
+// begin another iteration, unless `evidence`, what the ordinary verification
+// established of the verified definition with its identity, is of this
+// definition and names every loop statement of it (MEM-060).
+[[nodiscard]] std::expected<void, ResourceRefusal> resource_progress(const ResourceProgram& lowered,
+                                                                     CXCursor definition,
+                                                                     const TerminationEvidence* evidence);
 
 } // namespace cppl::clangbridge::detail

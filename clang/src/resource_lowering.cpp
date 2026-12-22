@@ -140,6 +140,7 @@ std::uint32_t ResourceLowering::emit(resource::Operation operation, CXCursor at)
         }
     }
     plan_dynamic(live);
+    plan_advancing(live); // MEM-061
     live_.push_back(std::move(live));
     open_ = {OpenEnd{index, resource::EdgeKind::Normal}};
     at_entry_ = false;
@@ -196,6 +197,7 @@ ResourceLowering::Done ResourceLowering::join(std::vector<Route> routes, CXCurso
             return agreed;
         }
     }
+    const PathState arrived = routes.front().state; // MEM-062
     state_ = std::move(routes.front().state);
     for (const Route& route : routes) {
         open_.insert(open_.end(), route.ends.begin(), route.ends.end());
@@ -219,6 +221,7 @@ ResourceLowering::Done ResourceLowering::join(std::vector<Route> routes, CXCurso
             joined.version = fresh_version();
         }
     }
+    name_meet(routes, arrived, at);
     return {};
 }
 
@@ -286,6 +289,10 @@ ResourceLowering::Done ResourceLowering::end_object(std::size_t index, CXCursor 
     if (state_.live[index].naming != Naming::Object) {
         return {};
     }
+    // A user-provided destructor ends the object itself (MEM-067).
+    if (auto destroyed = destroy_object(index, at); !destroyed || *destroyed) {
+        return destroyed ? Done{} : Done{std::unexpected(std::move(destroyed.error()))};
+    }
     LiveObject& object = state_.live[index].object;
     collapse_runs(object, false);
     const resource::Version ended = fresh_version();
@@ -303,19 +310,30 @@ ResourceLowering::Done ResourceLowering::end_object(std::size_t index, CXCursor 
 // The function.
 
 std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor definition) {
+    if (auto advanced = lower_advancing(definition)) { // MEM-061
+        return std::move(*advanced);
+    }
     definition_ = definition;
     const std::string kind = resource_kind_name(definition);
-    if (clang_getCursorKind(definition) != CXCursor_FunctionDecl) {
+    if (clang_getCursorKind(definition) != CXCursor_FunctionDecl && !resource_special_member(definition) &&
+        clang_getCursorKind(definition) != CXCursor_CXXMethod) {
         return std::unexpected(resource_refusal(definition, std::string(kUnmodeled),
                                                 "a " + kind +
                                                     " is not modeled by the resource program yet: only a function "
                                                     "that is not a member"));
+    }
+    if (std::optional<ResourceRefusal> refused = resource_member_refusal(definition)) { // MEM-065
+        return std::unexpected(std::move(*refused));
     }
     if (const std::optional<std::string> reserved = resource_reserved(definition)) {
         return std::unexpected(resource_refusal(definition, std::string(kUnmodeled),
                                                 "a function reserved to the implementation is not modeled by the "
                                                 "resource program: " +
                                                     *reserved));
+    }
+    if (const std::optional<std::string> unusable = resource_unusable(definition, false)) {
+        return std::unexpected(resource_refusal(
+            definition, std::string(kUnmodeled), "this function is not modeled by the resource program: " + *unusable));
     }
     // A verified variadic function is ill-formed once projected, so Clang
     // refuses one before this; the refusal stands for any other route here.
@@ -331,6 +349,14 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
     const CXType result = clang_getCursorResultType(definition);
     if (clang_getCanonicalType(result).kind != CXType_Void) {
         const auto scalar = resource_scalar(result);
+        if (std::optional<ResourceRefusal> referenced = resource_reference_result(definition)) { // MEM-069
+            return std::unexpected(std::move(*referenced));
+        }
+        if (!scalar && resource_names_class(result)) {
+            return std::unexpected(resource_class_unmodeled(
+                definition, "a result of class type, whose result object is not modeled, is not modeled by the "
+                            "resource program"));
+        }
         if (!scalar) {
             return std::unexpected(resource_refusal(definition, std::string(kUnmodeled),
                                                     "a function returning " + scalar.error() +
@@ -342,6 +368,9 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
     }
     program_.contract.symbol = symbol_;
     program_.contract.origin = resource::SummaryOrigin::Checked;
+    if (Done prepared = prepare_special(definition); !prepared) { // MEM-067
+        return std::unexpected(prepared.error());
+    }
 
     std::optional<CXCursor> body;
     for (const CXCursor child : children_of(definition)) {
@@ -355,10 +384,14 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
                                                     "a function-try-block is not modeled by the resource program"));
         }
     }
-    if (!body.has_value()) {
+    // A defaulted constructor or destructor runs what its implicit definition
+    // runs, and has no body of its own (MEM-067).
+    const bool defaulted = !body.has_value() && resource_defaulted_special(definition);
+    if (!body.has_value() && !defaulted) {
         return std::unexpected(
             resource_refusal(definition, std::string(kCorrespondence), "the body of this function was not found"));
     }
+    const CXCursor end = body.value_or(definition);
 
     if (Done opened = open_scope(); !opened) {
         return std::unexpected(opened.error());
@@ -366,33 +399,41 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
     if (Done parameters = lower_parameters(definition); !parameters) {
         return std::unexpected(parameters.error());
     }
-    if (Done lowered = lower_statement(*body, 0); !lowered) {
+    if (Done opened = open_special(definition); !opened) { // MEM-067
+        return std::unexpected(opened.error());
+    }
+    if (Done lowered = defaulted ? Done{} : lower_statement(*body, 0); !lowered) {
         return std::unexpected(lowered.error());
     }
     const bool main = clang_getCursorKind(clang_getCursorSemanticParent(definition)) == CXCursor_TranslationUnit &&
                       take(clang_getCursorSpelling(definition)) == "main" &&
                       clang_getCanonicalType(result).kind == CXType_Int;
     if (reachable() && returns_value_ && !main) {
-        return std::unexpected(resource_refusal(*body, std::string(kControl),
-                                                "control may reach the end of a function returning a value"));
+        return std::unexpected(
+            resource_refusal(end, std::string(kControl), "control may reach the end of a function returning a value"));
     }
     if (reachable()) {
-        if (Done left = leave_scopes(0, *body); !left) {
+        if (Done left = leave_scopes(0, end); !left) {
             return std::unexpected(left.error());
         }
         leak_dynamic();
         settle_contract();
+        settle_special(end); // MEM-067
         // C++ [basic.start.main]: reaching the end of main is return 0.
         std::vector<kernel::Term> returned;
         if (main) {
             returned.push_back(kernel::Term::literal(result_type_, 0));
         }
-        emit(resource::Return{std::move(returned), {}}, *body);
+        emit(resource::Return{std::move(returned), {}}, end);
         open_.clear();
     }
     if (Done exits = check_contract_exits(definition); !exits) {
         return std::unexpected(exits.error());
     }
+    if (Done finished = finish_special(definition); !finished) { // MEM-067
+        return std::unexpected(finished.error());
+    }
+    settle_contents(); // MEM-062
     if (program_.nodes.size() > resource::kMaxNodes || program_.logical.size() > resource::kMaxVariables) {
         return std::unexpected(
             resource_refusal(definition, std::string(kCorrespondence),
@@ -401,13 +442,16 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
     for (resource::Node& node : program_.nodes) {
         std::ranges::stable_sort(node.edges, {}, [](const resource::Edge& edge) { return edge_rank(edge.kind); });
     }
-    return ResourceProgram{std::move(program_), std::move(locations_), std::move(live_)};
+    return ResourceProgram{std::move(program_), std::move(locations_), std::move(live_), std::move(requirements_)};
 }
 
 // The objects of a function's parameters, passed by value, are this
 // function's: they are acquired and initialized before its body runs, and
 // ended and released at each of its exits, after the body's own (MEM-048).
 ResourceLowering::Done ResourceLowering::lower_parameters(CXCursor definition) {
+    if (Done referenced = lower_reference_parameters(definition); !referenced) { // MEM-069
+        return referenced;
+    }
     if (Done contracted = lower_contract_parameters(definition); !contracted) {
         return contracted;
     }
@@ -419,6 +463,12 @@ ResourceLowering::Done ResourceLowering::lower_parameters(CXCursor definition) {
             continue;
         }
         const auto scalar = resource_scalar(clang_getCursorType(parameter));
+        if (!scalar && resource_names_class(clang_getCursorType(parameter))) {
+            return std::unexpected(resource_class_unmodeled(
+                parameter, "parameter '" + take(clang_getCursorSpelling(parameter)) +
+                               "' of class type, or a reference or pointer to one, is not modeled by the resource "
+                               "program"));
+        }
         if (!scalar) {
             return std::unexpected(resource_refusal(parameter, std::string(kUnmodeled),
                                                     "parameter '" + take(clang_getCursorSpelling(parameter)) + "' is " +
@@ -445,6 +495,8 @@ ResourceLowering::Done ResourceLowering::lower_parameters(CXCursor definition) {
         const resource::PointerVar object{program_.pointers++};
         const resource::Version contents = fresh_version();
         state_.live.push_back(live);
+        // The argument's value names the contents (MEM-062).
+        name_contents(contents, *scalar, std::nullopt, parameter);
         emit(resource::Begin{object, live.object.storage, 1, 1, resource::ObjectState::Initialized, contents},
              parameter);
         LiveObject& begun = state_.live.back().object;
@@ -477,11 +529,11 @@ ResourceLowering::Done ResourceLowering::lower_statement(CXCursor statement, uns
         case CXCursor_IfStmt:
             return lower_if(statement, depth);
         case CXCursor_WhileStmt:
-            return lower_while(statement, depth);
+            return lower_loop(statement, depth, &ResourceLowering::lower_while);
         case CXCursor_DoStmt:
-            return lower_do(statement, depth);
+            return lower_loop(statement, depth, &ResourceLowering::lower_do);
         case CXCursor_ForStmt:
-            return lower_for(statement, depth);
+            return lower_loop(statement, depth, &ResourceLowering::lower_for);
         case CXCursor_BreakStmt:
             return lower_jump(statement, true);
         case CXCursor_ContinueStmt:
@@ -560,6 +612,9 @@ ResourceLowering::Done ResourceLowering::lower_variable(CXCursor variable) {
     if (resource_declares_array(variable)) {
         return lower_array(variable, name, std::move(initializer));
     }
+    if (resource_names_class(clang_getCursorType(variable))) {
+        return lower_class_variable(variable, name, std::move(initializer)); // MEM-066
+    }
     if (declared == CXType_LValueReference || declared == CXType_Pointer) {
         return lower_alias(variable, name, std::move(initializer));
     }
@@ -606,13 +661,22 @@ ResourceLowering::Done ResourceLowering::lower_variable(CXCursor variable) {
     // The name is in scope in its own initializer (C++ [basic.scope.pdecl]):
     // a read of it there reads storage whose object has not begun.
     state_.live.push_back(live);
+    // An empty braced initializer value-initializes the scalar to zero.
+    std::optional<Value> stored;
     if (!initializer.empty()) {
-        if (auto value = top_value(initializer.front()); !value) {
+        auto value = top_value(initializer.front());
+        if (!value) {
             return std::unexpected(value.error());
         }
+        stored = std::move(*value);
+    } else if (initialized) {
+        stored = Value{kernel::Term::literal(*scalar, 0), *scalar};
     }
     const resource::PointerVar object{program_.pointers++};
     const resource::Version contents = fresh_version();
+    if (stored.has_value()) {
+        name_contents(contents, *scalar, stored, variable); // MEM-062
+    }
     const resource::ObjectState established =
         initialized ? resource::ObjectState::Initialized : resource::ObjectState::Indeterminate;
     emit(resource::Begin{object, state_.live.back().object.storage, 1, 1, established, contents}, variable);
@@ -700,7 +764,7 @@ ResourceLowering::Done ResourceLowering::lower_while(CXCursor statement, unsigne
             resource_refusal(statement, std::string(kUnmodeled),
                              "a 'while' loop with a condition variable is not modeled by the resource program yet"));
     }
-    rejoin_versions();
+    rejoin_head();
     const PathState head_state = state_;
     const auto head = static_cast<std::uint32_t>(program_.nodes.size());
     auto routes = condition(parts[0], depth + 1);
@@ -715,14 +779,16 @@ ResourceLowering::Done ResourceLowering::lower_while(CXCursor statement, unsigne
     }
     Loop loop = std::move(loops_.back());
     loops_.pop_back();
-    if (Done agreed = agree(state_, head_state, statement); reachable() && !agreed) {
+    if (Done agreed = reach_head(state_, head_state, statement); reachable() && !agreed) {
         return agreed;
     }
+    arrive_named(state_, open_, head_state, statement); // MEM-061
     link(open_, head);
-    for (const Route& route : loop.continues) {
-        if (Done agreed = agree(route.state, head_state, statement); !agreed) {
+    for (Route& route : loop.continues) {
+        if (Done agreed = reach_head(route.state, head_state, statement); !agreed) {
             return agreed;
         }
+        arrive_named(route.state, route.ends, head_state, statement); // MEM-061
         link(route.ends, head);
     }
     loop.breaks.push_back(Route{routes->when_false, route_state(*routes, false, head_state)});
@@ -740,7 +806,7 @@ ResourceLowering::Done ResourceLowering::lower_do(CXCursor statement, unsigned d
         return std::unexpected(resource_refusal(statement, std::string(kCorrespondence),
                                                 "the parts of this 'do' loop could not be resolved"));
     }
-    rejoin_versions();
+    rejoin_head();
     const PathState head_state = state_;
     const auto head = static_cast<std::uint32_t>(program_.nodes.size());
     loops_.push_back(Loop{state_.scopes.size(), {}, {}});
@@ -758,9 +824,10 @@ ResourceLowering::Done ResourceLowering::lower_do(CXCursor statement, unsigned d
         if (!routes) {
             return std::unexpected(routes.error());
         }
-        if (Done agreed = agree(route_state(*routes, true, state_), head_state, statement); !agreed) {
+        if (Done agreed = reach_head(route_state(*routes, true, state_), head_state, statement); !agreed) {
             return agreed;
         }
+        arrive_named(route_state(*routes, true, state_), routes->when_true, head_state, statement); // MEM-061
         link(routes->when_true, head);
         loop.breaks.push_back(Route{routes->when_false, route_state(*routes, false, state_)});
     }
@@ -793,7 +860,7 @@ ResourceLowering::Done ResourceLowering::lower_for(CXCursor statement, unsigned 
         }
     }
     if (reachable()) {
-        rejoin_versions();
+        rejoin_head();
         const PathState head_state = state_;
         const auto head = static_cast<std::uint32_t>(program_.nodes.size());
         Routes routes;
@@ -829,9 +896,10 @@ ResourceLowering::Done ResourceLowering::lower_for(CXCursor statement, unsigned 
                 return stepped;
             }
         }
-        if (Done agreed = agree(state_, head_state, statement); reachable() && !agreed) {
+        if (Done agreed = reach_head(state_, head_state, statement); reachable() && !agreed) {
             return agreed;
         }
+        arrive_named(state_, open_, head_state, statement); // MEM-061
         link(open_, head);
         loop.breaks.push_back(Route{routes.when_false, route_state(routes, false, head_state)});
         if (Done joined = join(std::move(loop.breaks), statement); !joined) {
@@ -893,6 +961,7 @@ ResourceLowering::Done ResourceLowering::lower_return(CXCursor statement) {
     }
     leak_dynamic();
     settle_contract();
+    settle_special(statement); // MEM-067
     emit(resource::Return{std::move(returned), {}}, statement);
     open_.clear();
     state_ = kept;

@@ -108,10 +108,18 @@ ResourceLowering::Lowered<ResourceLowering::Place> ResourceLowering::place_of(CX
                                                     "'*' of a null pointer constant is not modeled by the resource "
                                                     "program"));
         }
+        if (pointer->layout.has_value()) {
+            return std::unexpected(resource_class_unmodeled(
+                designated, "a class object used other than by a member access, a reference, '&', a copy or an "
+                            "assignment is not modeled by the resource program"));
+        }
         return place_through(*pointer->pointer, pointer->region, pointer->type, pointer->element);
     }
     if (kind == CXCursor_ArraySubscriptExpr) {
         return subscript_place(designated, depth + 1);
+    }
+    if (kind == CXCursor_MemberRefExpr) {
+        return member_place(designated, depth + 1); // MEM-066
     }
     if (kind != CXCursor_DeclRefExpr) {
         return std::unexpected(resource_refusal(designated, std::string(kUnmodeled),
@@ -124,6 +132,12 @@ ResourceLowering::Lowered<ResourceLowering::Place> ResourceLowering::place_of(CX
                                                 "'" + take(clang_getCursorSpelling(designated)) +
                                                     "' is not an automatic object of this function, which the "
                                                     "resource program does not model yet"));
+    }
+    if (live->layout.has_value()) {
+        return std::unexpected(resource_class_unmodeled(
+            designated, "class object '" + live->object.name +
+                            "' used other than by a member access, a reference, '&', a copy or an assignment is not "
+                            "modeled by the resource program"));
     }
     switch (live->naming) {
         case Naming::Object:
@@ -173,10 +187,15 @@ ResourceLowering::Place ResourceLowering::place_through(resource::PointerVar poi
 // null, invalid or one past the end. A `Member` of the whole element owes
 // that: a chunk the function holds of the pointer's region and generation,
 // and a whole element at its offset within its object (MEM-055). A named
-// object of the function owes nothing more.
+// object of the function, or a member `Member` already reached, owes nothing
+// more.
 void ResourceLowering::owe_designated(const Place& place, CXCursor designated, CXCursor at) {
     const CXCursor named = without_parentheses(designated);
-    if (clang_getCursorKind(named) == CXCursor_DeclRefExpr) {
+    const CXCursorKind kind = clang_getCursorKind(named);
+    if (place.member || kind == CXCursor_MemberRefExpr) {
+        return;
+    }
+    if (kind == CXCursor_DeclRefExpr) {
         const Live* live = find_live(clang_getCursorReferenced(named));
         if (live != nullptr && live->naming == Naming::Object) {
             return;
@@ -203,13 +222,20 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::read_place(
 }
 
 // A write of a place's whole value: its object's contents get a fresh
-// version, and its object is initialized (MEM-049, MEM-055).
-ResourceLowering::Done ResourceLowering::write_place(const Place& place, CXCursor at) {
+// version, and its object is initialized (MEM-049, MEM-055). The value
+// written, where given, names the contents of a scalar automatic object
+// (MEM-062).
+ResourceLowering::Done ResourceLowering::write_place(const Place& place, CXCursor at,
+                                                     const std::optional<Value>& value) {
     if (place.object != nullptr && !place.object->object.runs.empty()) {
         return write_element(place, at);
     }
     const resource::Version written = fresh_version();
     const std::uint32_t leaves = place.object != nullptr ? place.object->object.leaves : 1;
+    if (value.has_value() && place.object != nullptr && leaves == 1 &&
+        place.object->storage == resource::StorageKind::Automatic) {
+        name_contents(written, place.type, value, at);
+    }
     emit(resource::Write{place.pointer, leaves, written}, at);
     if (place.object != nullptr) {
         place.object->object.version = written;
@@ -230,6 +256,9 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
     const CXCursorKind kind = clang_getCursorKind(value);
     if (kind == CXCursor_CXXNewExpr) {
         return std::unexpected(resource_misplaced_new(value));
+    }
+    if (resource_names_class(clang_getCursorType(value))) {
+        return object_pointer(value, depth + 1); // MEM-066
     }
     const std::vector<CXCursor> operands = operands_of(value);
     const auto pointee = pointee_scalar(clang_getCursorType(value));
@@ -273,6 +302,9 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
         const CXType to = clang_getCanonicalType(clang_getCursorType(value));
         if (from.kind == CXType_ConstantArray || from.kind == CXType_IncompleteArray ||
             from.kind == CXType_VariableArray) {
+            if (clang_getCursorKind(operand) == CXCursor_MemberRefExpr) {
+                return member_array(operand, depth + 1); // MEM-066
+            }
             return decayed_pointer(operand);
         }
         if (from.kind == CXType_Pointer) {
@@ -384,7 +416,9 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
         // No operation owes that an element bound to exists, which C++
         // requires of the binding itself ([dcl.ref]): such a binding is
         // refused (MEM-057).
-        if (place->element.has_value() || !place->object->object.runs.empty()) {
+        // A scalar member is reached by `Member`, which owes its object
+        // (MEM-066).
+        if (!place->member && (place->element.has_value() || !place->object->object.runs.empty())) {
             return std::unexpected(resource_refusal(bound, "MEM-057",
                                                     "reference '" + name +
                                                         "' bound to an element of an array is not modeled by the "
@@ -442,7 +476,7 @@ ResourceLowering::Done ResourceLowering::assign_pointer(CXCursor left, CXCursor 
     if (!value) {
         return std::unexpected(value.error());
     }
-    if (!(value->type == live->type)) {
+    if (!(value->type == live->type) || value->layout != live->layout) {
         return std::unexpected(
             resource_refusal(at, std::string(kCorrespondence),
                              "the pointer assigned to '" + live->object.name + "' does not point to its type"));

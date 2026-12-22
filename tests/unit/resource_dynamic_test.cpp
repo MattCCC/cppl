@@ -293,7 +293,8 @@ CPPL_TEST(new_and_delete_lower_to_their_operations) {
 // initializer form, a write before the read of `new int`, `::new` and
 // `::delete`, an assignment of `new` reading the old object, a deletion
 // through a copy, a loop allocating and deleting, the exceptional path of a
-// function with automatic objects and a `noexcept` one.
+// function with automatic objects and a `noexcept` one. Their arithmetic is
+// unsigned, so it owes no definedness (MEM-063).
 CPPL_TEST(new_use_and_delete_are_checked) {
     const char* const source = "#include <new>\n"
                                "verified int made(int a)\n"
@@ -304,14 +305,14 @@ CPPL_TEST(new_use_and_delete_are_checked) {
                                "    delete p;\n"
                                "    return v;\n"
                                "}\n"
-                               "verified int forms(int a)\n"
+                               "verified unsigned forms(unsigned a)\n"
                                "{\n"
-                               "    int* p = new int;\n"
+                               "    unsigned* p = new unsigned;\n"
                                "    *p = a;\n"
-                               "    int* q = new int();\n"
-                               "    int* r = new int{};\n"
+                               "    unsigned* q = new unsigned();\n"
+                               "    unsigned* r = new unsigned{};\n"
                                "    long* s = ::new long{7};\n"
-                               "    int v = *p + *q + *r;\n"
+                               "    unsigned v = *p + *q + *r;\n"
                                "    ::delete s;\n"
                                "    delete r;\n"
                                "    delete q;\n"
@@ -330,13 +331,13 @@ CPPL_TEST(new_use_and_delete_are_checked) {
                                "    delete q;\n"
                                "    return v;\n"
                                "}\n"
-                               "verified void churns(int n)\n"
+                               "verified void churns(unsigned n)\n"
                                "{\n"
-                               "    int i = 0;\n"
+                               "    unsigned i = 0u;\n"
                                "    while (i < n) {\n"
-                               "        int* p = new int(i);\n"
+                               "        unsigned* p = new unsigned(i);\n"
                                "        delete p;\n"
-                               "        i = i + 1;\n"
+                               "        i = i + 1u;\n"
                                "    }\n"
                                "}\n"
                                "verified int quiet(int a) noexcept\n"
@@ -570,7 +571,7 @@ CPPL_TEST(a_certificate_whose_program_was_changed_is_rejected) {
 
 // What MEM-056 does not admit is refused by name, where it stands: among it a
 // `new` of an array type however its type is spelled, which Clang gives the
-// pointer type of a scalar `new`.
+// pointer type of a scalar `new` and MEM-064 refuses where it has no `[`.
 CPPL_TEST(every_form_outside_dynamic_storage_is_refused_by_name) {
     struct Refused {
         std::string_view function;
@@ -579,47 +580,48 @@ CPPL_TEST(every_form_outside_dynamic_storage_is_refused_by_name) {
         std::string_view names;
     };
     const std::vector<Refused> forms{
-        {"arrays", "verified void arrays()\n{\n    int* p = new int[3];\n    delete[] p;\n}\n", "MEM-056",
-         "an array 'new[]'"},
-        {"mismatched", "verified void mismatched()\n{\n    int* p = new int(1);\n    delete[] p;\n}\n", "MEM-056",
-         "an array 'delete[]'"},
+        {"arrays", "verified void arrays(int n)\n{\n    int* p = new int[n];\n    delete[] p;\n}\n", "MEM-064",
+         "whose bound is not a literal"},
+        {"mismatched", "verified void mismatched()\n{\n    int* p = new int[0];\n    delete[] p;\n}\n", "MEM-064",
+         "of zero elements"},
         {"aliased", "using Three = int[3];\nverified void aliased()\n{\n    int* p = new Three();\n    delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
+         "MEM-064", "with no '['"},
         {"aliased_bare",
          "using Three = int[3];\nverified void aliased_bare()\n{\n    int* p = new Three;\n    delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
+         "MEM-064", "with no '['"},
         {"aliased_braced",
          "using Three = int[3];\nverified void aliased_braced()\n{\n    int* p = new Three{};\n    delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
+         "MEM-064", "with no '['"},
         {"aliased_nothrow",
          "using Three = int[3];\nverified void aliased_nothrow()\n{\n    int* p = new (std::nothrow) Three();\n"
          "    if (p != nullptr)\n        delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
+         "MEM-064", "with no '['"},
         {"typedefed", "typedef int Two[2];\nverified void typedefed()\n{\n    int* p = new Two();\n    delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
+         "MEM-064", "with no '['"},
         {"member_alias",
          "struct Holder {\n    using type = int[4];\n};\nverified void member_alias()\n{\n"
          "    int* p = new Holder::type();\n    delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
+         "MEM-064", "with no '['"},
         {"templated",
          "template <class T> using Pair = T[2];\nverified void templated()\n{\n    int* p = new Pair<int>();\n"
          "    delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
+         "MEM-064", "with no '['"},
         {"templated_bare",
          "template <class T> using Pair = T[2];\nverified void templated_bare()\n{\n    int* p = new Pair<int>;\n"
          "    delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
+         "MEM-064", "with no '['"},
         {"library_alias",
          "#include <type_traits>\nverified void library_alias()\n{\n"
          "    int* p = new std::remove_reference_t<int (&)[5]>();\n    delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
+         "MEM-064", "with no '['"},
         {"transformed",
          "verified void transformed()\n{\n    int* p = new __remove_reference_t(int (&)[3])();\n    delete p;\n}\n",
-         "MEM-056", "a 'new' of an array type named with no '['"},
-        // With no initializer Clang gives the new-expression no extent to read.
+         "MEM-064", "builtin type transformation"},
+        // With no initializer Clang gives the new-expression no extent; the
+        // tokens from its location to its last operand name the form.
         {"transformed_bare",
          "verified void transformed_bare()\n{\n    int* p = new __remove_reference_t(int (&)[3]);\n    delete p;\n}\n",
-         "MEM-047", "the tokens of this 'new' could not be read"},
+         "MEM-064", "builtin type transformation"},
         {"places", "verified void places()\n{\n    int x = 0;\n    int* p = new (&x) int(1);\n}\n", "MEM-056",
          "a placement 'new' other than 'new (std::nothrow)'"},
         {"wraps", "verified void wraps()\n{\n    int* p = new (int)(1);\n    delete p;\n}\n", "MEM-056",

@@ -407,7 +407,7 @@ ResourceLowering::Done ResourceLowering::step_pointer(CXCursor statement, CXCurs
 ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::read_element(const Place& place, CXCursor at) {
     LiveObject& object = place.object->object;
     const auto index = resource::integer_value(place.element.value_or(resource::integer(0)));
-    if (!index.has_value()) {
+    if (!index.has_value() && !advancing_element(place)) { // MEM-061
         collapse_runs(object, false);
     }
     const resource::Version version = object.runs[run_holding(object, index.value_or(0))].version;
@@ -423,6 +423,9 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::read_elemen
 // version. At any other index the runs are joined first, and the write leaves
 // their state as it was (MEM-018, MEM-057).
 ResourceLowering::Done ResourceLowering::write_element(const Place& place, CXCursor at) {
+    if (std::optional<Done> advanced = advancing_write(place, at)) { // MEM-061
+        return *advanced;
+    }
     LiveObject& object = place.object->object;
     const auto index = resource::integer_value(place.element.value_or(resource::integer(0)));
     // A literal index outside the array is joined as any other index is; the
@@ -480,6 +483,7 @@ void ResourceLowering::join_runs(std::size_t index, const std::vector<Route>& ro
     for (std::size_t other = 1; other < routes.size(); ++other) {
         arrivals.push_back(routes[other].state.live[index].object);
     }
+    arrivals = advancing_arrivals(index, routes, std::move(arrivals)); // MEM-061
     std::vector<std::uint32_t> cuts;
     for (const LiveObject& arriving : arrivals) {
         for (const LiveRun& run : arriving.runs) {
@@ -517,6 +521,7 @@ void ResourceLowering::join_runs(std::size_t index, const std::vector<Route>& ro
         joined.runs.push_back(piece.run);
     }
     summarize(joined);
+    advance_joined(index, arrivals); // MEM-061
 }
 
 // The runs of an array joined into one, initialized only where every element
@@ -527,6 +532,7 @@ void ResourceLowering::collapse_runs(LiveObject& object, bool renamed) {
     if (object.runs.empty()) {
         return;
     }
+    collapse_advance(object); // MEM-061
     summarize(object);
     const bool agree = std::ranges::all_of(
         object.runs, [&](const LiveRun& run) { return run.version == object.runs.front().version; });
