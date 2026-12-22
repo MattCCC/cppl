@@ -1,6 +1,11 @@
 (* The recursive premise calls of check_under as they are met during a
    run. A site records its environment, the heap, the freshness bound and
-   the exact operand group. No result of the source call is assumed. *)
+   the exact operand group. No result of the source call is assumed.
+
+   No operand of such a group is moved from. The machine therefore moves
+   the counter on once and then evaluates the operands in the order the
+   platform chooses, so each argument order is compared from the counter
+   after the site's. *)
 From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder.
@@ -8,6 +13,7 @@ From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxSemantics Nati
   NativeCxxSimpleCalls NativeKernelProgram NativeKernelEntryOrder NativeKernelCallSites
   NativeKernelRecursivePremiseSites NativeKernelPremiseArguments NativeKernelRecursiveExits
   NativeKernelDirectDepths NativeKernelFloatFactoryResults NativeKernelDirectReplay.
+From CppL Require NativeCxxOrderBridge NativeKernelPremiseTrials.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
@@ -45,60 +51,58 @@ Proof.
   rewrite <- Roles. unfold operands. rewrite Clash. now subst k.
 Qed.
 
-Lemma chain_same : forall A B (m : exec A) (f g : A -> exec B) d s,
-  (forall a t, f a d t = g a d t) -> chain m f d s = chain m g d s.
-Proof. intros * Same. unfold chain. destruct (m d s) as [[t a|t e| |]|];auto. Qed.
-
-Lemma put_length : forall i r (rs : list rv), i <= length rs ->
-  length (put_result i r rs) = S (length rs).
+(* No operand of a premise call is moved from: the machine takes its
+   operands in the order the platform chooses. *)
+Theorem site_free : forall E f env kd M n us k,
+  premise_site E f env kd M n us k -> free false us = true.
 Proof.
-  intros i r rs Le. unfold put_result.
-  rewrite length_app, firstn_length_le by exact Le. cbn [length]. rewrite length_skipn. lia.
-Qed.
-
-Lemma arranged_same : forall A us order (run : evaluation A), arranged A us order run ->
-  forall k h : list rv -> exec A,
-  (forall rs d s, length rs = length us -> k rs d s = h rs d s) ->
-  forall d s, run k d s = run h d s.
-Proof.
-  intros A us order run Plan. induction Plan as [|left u right rest run Step IH];intros k h Same d s.
-  - now apply Same.
-  - apply chain_same. intros r t. apply IH. intros rs j z Len. apply Same.
-    rewrite put_length;rewrite Len,!length_app;cbn [length];lia.
+  intros * (_ & _ & Roles & _ & _ & Setup & _).
+  destruct (NativeKernelPremiseTrials.check_no_moves E (scope_of f) env M kd Setup) as [Clean _].
+  rewrite Roles. exact (proj2 (NativeCxxOrderBridge.free_unspent _) Clean).
 Qed.
 
 Theorem arranged_spread : forall A us order (run : evaluation A), arranged A us order run ->
   forall (k : list rv -> exec A) d s, run (spread us k) d s = run k d s.
 Proof.
-  intros A us order run Plan k d s. apply (arranged_same A us order run Plan).
-  intros rs j z Len. now rewrite spread_applies.
+  intros A us order run Plan k d s.
+  apply (NativeCxxOrderBridge.arranged_lengths A us order run Plan).
+  intros rs t Len. rewrite (spread_applies _ _ _ _ (eq_sym Len)). reflexivity.
 Qed.
 
 (* Every outcome of the source call, including an exception or an
-   undefined step, is the outcome of each argument order and conversely. *)
+   undefined step, is the outcome of each argument order begun where the
+   machine begins the group, and conversely. *)
 Theorem site_orders : forall E f env kd M n us k,
   premise_site E f env kd M n us k ->
   forall order run, arranged rv us order run ->
-  forall o, ends (among E false us k) (State M n) o <-> ends (run k) (State M n) o.
+  forall o, ends (among E false us k) (State M n) o <-> ends (run k) (State M (S n)) o.
 Proof.
   intros * Site order run Plan o. rewrite (site_source _ _ _ _ _ _ _ _ Site).
-  destruct Site as (Owner & Member & Roles & Next & _ & Setup & Fresh & _).
+  pose proof (site_free _ _ _ _ _ _ _ _ Site) as Free.
+  destruct Site as (Owner & Member & Roles & Next & Clash & Setup & Fresh & _).
   assert (Each : forall j, premise_args kd = premise_args j -> check_setup env M j).
   { intros j Eq. now rewrite <- (premise_kind_unique _ _ Eq). }
-  rewrite Roles in Plan.
-  rewrite (premise_site_exits recursive_id f recursive_id (premise_args kd) E env M n
-    Owner Member Each Fresh order run Plan (arrangement_permutation _ _ _ _ Plan) o).
-  subst k. rewrite Roles. split;intros [h Done];exists h;intros d Ge.
-  - rewrite (arranged_spread _ _ _ _ Plan). now apply Done.
-  - rewrite <- (arranged_spread _ _ _ _ Plan). now apply Done.
+  subst us k.
+  pose proof (premise_site_exits recursive_id f recursive_id (premise_args kd) E env M n
+    Owner Member Each Fresh order run Plan (arrangement_permutation _ _ _ _ Plan) o) as Exits.
+  cbv zeta in Exits. rewrite Free in Exits. unfold NativeCxxOrderBridge.begun in Exits.
+  rewrite Clash in Exits.
+  split.
+  - intros Source. destruct (proj1 Exits Source) as [h Done]. exists h. intros d Ge.
+    rewrite (arranged_spread _ _ _ _ Plan). now apply Done.
+  - intros [h Done]. apply (proj2 Exits). exists h. intros d Ge.
+    rewrite <- (arranged_spread _ _ _ _ Plan). now apply Done.
 Qed.
 
 Theorem site_two_runs : forall E f env kd M n us k,
   premise_site E f env kd M n us k ->
-  forall first a second b, arranged rv us first a -> arranged rv us second b ->
-  forall o, ends (a k) (State M n) o <-> ends (b k) (State M n) o.
+  forall order a other b, arranged rv us order a -> arranged rv us other b ->
+  forall o, ends (a k) (State M (S n)) o <-> ends (b k) (State M (S n)) o.
 Proof.
-  intros * Site first a second b Left Right o.
-  rewrite <- (site_orders _ _ _ _ _ _ _ _ Site first a Left o).
-  exact (site_orders _ _ _ _ _ _ _ _ Site second b Right o).
+  intros * Site order a other b Left Right o.
+  pose proof (site_orders _ _ _ _ _ _ _ _ Site order a Left o) as One.
+  pose proof (site_orders _ _ _ _ _ _ _ _ Site other b Right o) as Two.
+  split; intros Run.
+  - exact (proj1 Two (proj2 One Run)).
+  - exact (proj1 One (proj2 Two Run)).
 Qed.
