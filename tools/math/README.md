@@ -1,4 +1,4 @@
-# C++L mathematical laws
+# CPPL Math: mathematical laws
 
 The 45 headers contain 6,232 laws. The C++L driver reconstructs their proofs
 from the declarations, and `cppl-recheck` independently accepts all 6,232

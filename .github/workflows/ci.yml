@@ -1,7 +1,7 @@
 name: CI
 
 # This workflow provisions runners and selects compilers. It does not decide
-# how C++L is built.
+# how CPPL is built.
 #
 # Build type, warning policy, sanitizer selection, binary directories and test
 # configuration all live in CMakePresets.json, so that every job below runs the
