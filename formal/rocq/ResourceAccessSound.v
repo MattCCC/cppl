@@ -186,9 +186,9 @@ Lemma value_moved : forall rho f i,
   value Abs I rho (moved f i) = value Abs I rho (pv_off f) + value Abs I rho i * Z.of_nat (pv_stride f).
 Proof. intros rho f i. unfold moved. rewrite value_plus', value_times', value_integer'. reflexivity. Qed.
 
-Theorem offset_sound : forall G R res p i k f c,
+Theorem offset_sound_k : forall G R res p i k f c,
   prov_for R p f -> through R k f true c -> unguarded R res ->
-  rule_sound I call_defined call_step G R (OOffset res p i)
+  rule_sound_k I call_defined call_step (fun _ => True) G R (OOffset res p i)
     [owe_below (fp_lo (ch_fp c)) (fp_hi (ch_fp c)); owe_at_most (pv_lo f) (moved f i);
      owe_at_most (moved f i) (pv_hi f)]
     [(ENormal, nstate G (add_prov (overwrite R res) (offset_prov res f i)))].
@@ -205,7 +205,7 @@ Proof.
     apply step_offset_inv in S as (-> & -> & b0 & g0 & off0 & lo0 & hi0 & sp0 & P0 & ->).
     rewrite Ptr in P0. injection P0 as E1 E2 E3 E4 E5 E6. subst b0 g0 off0 lo0 hi0 sp0.
     eexists. split; [reflexivity|]. split; [exact SG|]. split; [exact (machine_ok_set_ptr M _ _ Ok)|].
-    exists iota. apply valid_in_repoint; [exact U|exact V|].
+    exists iota. split; [intros ? ?; reflexivity|]. apply valid_in_repoint; [exact U|exact V|].
     unfold prov_holds, offset_prov. cbn [pv_ptr pv_region pv_gen pv_off pv_lo pv_hi pv_stride].
     rewrite set_ptr_same, value_moved. split; [reflexivity|exact (conj O2 O3)].
 Qed.
@@ -213,10 +213,10 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (* Read and ReadPointer (MEM-011, MEM-020).                                  *)
 
-Theorem read_sound : forall G R t sv p n v k f c,
+Theorem read_sound_k : forall G R t sv p n v k f c,
   prov_for R p f -> through R k f true c -> (1 <= n)%nat -> ch_state c = Initialized ->
   t <> sv -> state_mentions R sv = false -> context_mentions G sv = false ->
-  rule_sound I call_defined call_step G R (ORead t sv p n v) (owe_access c f n)
+  rule_sound_k I call_defined call_step (fun _ => True) G R (ORead t sv p n v) (owe_access c f n)
     [(ENormal, nstate (rename_context [(t, sv)] G) (rename_state [(t, sv)] R))].
 Proof.
   intros G R t sv p n v k f c Hf Ht N St Ne Ms Mg iota rho M F Ok V SG OW.
@@ -228,13 +228,13 @@ Proof.
   - intros e rho' M' S. apply step_read_inv in S as (-> & -> & x & ->).
     eexists. split; [reflexivity|]. cbn [ns_context ns_resources].
     split; [apply (proj2 (sat_rename I [(t, sv)] rho _ G (agree_rebind t sv rho x _ Ne Mg))); exact SG|].
-    split; [exact Ok|]. exists iota.
+    split; [exact Ok|]. exists iota. split; [intros ? ?; reflexivity|].
     exact (valid_in_rename I iota [(t, sv)] rho _ M R F (agree_rebind t sv rho x _ Ne Ms) V).
 Qed.
 
-Theorem read_pointer_sound : forall G R t p v k f c,
+Theorem read_pointer_sound_k : forall G R t p v k f c,
   prov_for R p f -> through R k f true c -> ch_state c = Initialized -> unguarded R t ->
-  rule_sound I call_defined call_step G R (OReadPointer t p v) (owe_access c f 1)
+  rule_sound_k I call_defined call_step (fun _ => True) G R (OReadPointer t p v) (owe_access c f 1)
     [(ENormal, nstate G (overwrite R t))].
 Proof.
   intros G R t p v k f c Hf Ht St U iota rho M F Ok V SG OW.
@@ -245,15 +245,15 @@ Proof.
     intros l Hl. rewrite St in Hl. exact Hl.
   - intros e rho' M' S. apply step_read_pointer_inv in S as (-> & -> & x & ->).
     eexists. split; [reflexivity|]. split; [exact SG|]. split; [exact (machine_ok_set_ptr M _ _ Ok)|].
-    exists iota. exact (valid_in_overwrite I iota rho M R F t x U V).
+    exists iota. split; [intros ? ?; reflexivity|]. exact (valid_in_overwrite I iota rho M R F t x U V).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* Write (MEM-011).                                                          *)
 
-Theorem write_sound : forall G R p n v k f c,
+Theorem write_sound_k : forall G R p n v k f c,
   prov_for R p f -> through R k f true c -> (1 <= n)%nat -> ch_perm c = whole -> ch_state c <> Absent ->
-  rule_sound I call_defined call_step G R (OWrite p n v) (owe_access c f n)
+  rule_sound_k I call_defined call_step (fun _ => True) G R (OWrite p n v) (owe_access c f n)
     [(ENormal, nstate G (replace_taken R k (restate c (written c f n) v)))].
 Proof.
   intros G R p n v k f c Hf Ht N W St iota rho M F Ok V SG OW.
@@ -269,7 +269,7 @@ Proof.
     rewrite Ha in A0. injection A0 as <-.
     destruct Ht as (Hk & Reg & _).
     eexists. split; [reflexivity|]. split; [exact SG|].
-    split; [exact (machine_ok_update M _ a _ Ok Ha)|]. exists iota.
+    split; [exact (machine_ok_update M _ a _ Ok Ha)|]. exists iota. split; [intros ? ?; reflexivity|].
     refine (valid_replace_whole iota rho M R F k c (restate c (written c f n) v) _ a _ _ _ V Hk Ha _ W eq_refl _ _ _ eq_refl eq_refl _).
     + unfold ichunk. cbn [cc_block]. rewrite Reg. reflexivity.
     + exact O1.
@@ -292,10 +292,10 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (* Begin and End (MEM-011): lifetimes, by generations.                       *)
 
-Theorem begin_sound : forall G R res p n s est v k f c,
+Theorem begin_sound_k : forall G R res p n s est v k f c,
   prov_for R p f -> through R k f false c -> (1 <= n)%nat ->
   ch_perm c = whole -> ch_state c = Absent -> unguarded R res ->
-  rule_sound I call_defined call_step G R (OBegin res p n s est v)
+  rule_sound_k I call_defined call_step (fun _ => True) G R (OBegin res p n s est v)
     [owe_equal (fp_lo (ch_fp c)) (pv_off f); owe_equal (fp_hi (ch_fp c)) (span f n)]
     [(ENormal, nstate G (add_prov (overwrite (replace_taken R k (restate c est v)) res)
                                   (begin_prov res f c n s)))].
@@ -314,7 +314,7 @@ Proof.
     destruct Ht as (Hk & Reg & _).
     destruct (Lv (value Abs I rho (pv_off f)) ltac:(lia)) as [G0 _].
     eexists. split; [reflexivity|]. split; [exact SG|].
-    split; [exact (machine_ok_set_ptr _ _ _ (machine_ok_update M _ a _ Ok Ha))|]. exists iota.
+    split; [exact (machine_ok_set_ptr _ _ _ (machine_ok_update M _ a _ Ok Ha))|]. exists iota. split; [intros ? ?; reflexivity|].
     apply valid_in_repoint; [exact U| |].
     + refine (valid_replace_whole iota rho M R F k c (restate c est v) _ a _ _ _ V Hk Ha _ W eq_refl _ _ _ eq_refl eq_refl _).
       * unfold ichunk. cbn [cc_block]. rewrite Reg. reflexivity.
@@ -331,9 +331,9 @@ Proof.
       rewrite set_ptr_same, value_span, G0. split; [reflexivity|lia].
 Qed.
 
-Theorem end_sound : forall G R p n v k f c,
+Theorem end_sound_k : forall G R p n v k f c,
   prov_for R p f -> through R k f true c -> (1 <= n)%nat -> ch_perm c = whole -> ch_state c <> Absent ->
-  rule_sound I call_defined call_step G R (OEnd p n v)
+  rule_sound_k I call_defined call_step (fun _ => True) G R (OEnd p n v)
     [owe_equal (fp_lo (ch_fp c)) (pv_off f); owe_equal (fp_hi (ch_fp c)) (span f n);
      owe_at_most (span f n) (pv_hi f)]
     [(ENormal, nstate G (replace_taken R k (ended c v)))].
@@ -351,7 +351,7 @@ Proof.
     rewrite Ha in A0. injection A0 as <-.
     destruct Ht as (Hk & Reg & _).
     eexists. split; [reflexivity|]. split; [exact SG|].
-    split; [exact (machine_ok_update M _ a _ Ok Ha)|]. exists iota.
+    split; [exact (machine_ok_update M _ a _ Ok Ha)|]. exists iota. split; [intros ? ?; reflexivity|].
     refine (valid_replace_whole iota rho M R F k c (ended c v) _ a _ _ _ V Hk Ha _ W eq_refl _ _ _ eq_refl eq_refl _).
     + unfold ichunk. cbn [cc_block]. rewrite Reg. reflexivity.
     + unfold ichunk. cbn [cc_lo]. lia.
@@ -398,9 +398,9 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (* Launder and Member (MEM-013).                                             *)
 
-Theorem launder_sound : forall G R res p n s k f c,
+Theorem launder_sound_k : forall G R res p n s k f c,
   prov_for R p f -> through R k f false c -> (1 <= n)%nat -> ch_state c <> Absent -> unguarded R res ->
-  rule_sound I call_defined call_step G R (OLaunder res p n s)
+  rule_sound_k I call_defined call_step (fun _ => True) G R (OLaunder res p n s)
     [owe_at_most (fp_lo (ch_fp c)) (pv_off f); owe_at_most (span f n) (fp_hi (ch_fp c))]
     [(ENormal, nstate G (add_prov (overwrite R res) (begin_prov res f c n s)))].
 Proof.
@@ -419,14 +419,14 @@ Proof.
     rewrite Ptr in P0. injection P0 as E1 E2 E3 E4 E5 E6. subst b0 g0 off0 lo0 hi0 sp0.
     rewrite Ha in A0. injection A0 as <-.
     eexists. split; [reflexivity|]. split; [exact SG|]. split; [exact (machine_ok_set_ptr M _ _ Ok)|].
-    exists iota. apply valid_in_repoint; [exact U|exact V|].
+    exists iota. split; [intros ? ?; reflexivity|]. apply valid_in_repoint; [exact U|exact V|].
     unfold prov_holds, begin_prov. cbn [pv_ptr pv_region pv_gen pv_off pv_lo pv_hi pv_stride].
     rewrite set_ptr_same, value_span, G0. split; [reflexivity|lia].
 Qed.
 
-Theorem member_sound : forall G R res p lofs n s k f c,
+Theorem member_sound_k : forall G R res p lofs n s k f c,
   prov_for R p f -> through R k f true c -> (lofs + n <= pv_stride f)%nat -> unguarded R res ->
-  rule_sound I call_defined call_step G R (OMember res p lofs n s)
+  rule_sound_k I call_defined call_step (fun _ => True) G R (OMember res p lofs n s)
     [owe_below (fp_lo (ch_fp c)) (fp_hi (ch_fp c));
      owe_at_most (plus (pv_off f) (integer (Z.of_nat (pv_stride f)))) (pv_hi f)]
     [(ENormal, nstate G (add_prov (overwrite R res) (member_prov res f lofs n s)))].
@@ -443,9 +443,72 @@ Proof.
     apply step_member_inv in S as (-> & -> & b0 & g0 & off0 & lo0 & hi0 & sp0 & P0 & ->).
     rewrite Ptr in P0. injection P0 as E1 E2 E3 E4 E5 E6. subst b0 g0 off0 lo0 hi0 sp0.
     eexists. split; [reflexivity|]. split; [exact SG|]. split; [exact (machine_ok_set_ptr M _ _ Ok)|].
-    exists iota. apply valid_in_repoint; [exact U|exact V|].
+    exists iota. split; [intros ? ?; reflexivity|]. apply valid_in_repoint; [exact U|exact V|].
     unfold prov_holds, member_prov, member_base. cbn [pv_ptr pv_region pv_gen pv_off pv_lo pv_hi pv_stride].
     rewrite set_ptr_same, !value_plus', !value_integer'. split; [reflexivity|lia].
 Qed.
+
+(* The lane-5 statements, unchanged: each rule above keeps the whole region
+   interpretation, so it is sound in the plain sense too. *)
+Local Ltac from_k H := intros; eapply rule_sound_k_sound; eapply H; eassumption.
+
+Theorem offset_sound : forall G R res p i k f c,
+  prov_for R p f -> through R k f true c -> unguarded R res ->
+  rule_sound I call_defined call_step G R (OOffset res p i)
+    [owe_below (fp_lo (ch_fp c)) (fp_hi (ch_fp c)); owe_at_most (pv_lo f) (moved f i);
+     owe_at_most (moved f i) (pv_hi f)]
+    [(ENormal, nstate G (add_prov (overwrite R res) (offset_prov res f i)))].
+Proof. from_k offset_sound_k. Qed.
+
+Theorem read_sound : forall G R t sv p n v k f c,
+  prov_for R p f -> through R k f true c -> (1 <= n)%nat -> ch_state c = Initialized ->
+  t <> sv -> state_mentions R sv = false -> context_mentions G sv = false ->
+  rule_sound I call_defined call_step G R (ORead t sv p n v) (owe_access c f n)
+    [(ENormal, nstate (rename_context [(t, sv)] G) (rename_state [(t, sv)] R))].
+Proof. from_k read_sound_k. Qed.
+
+Theorem read_pointer_sound : forall G R t p v k f c,
+  prov_for R p f -> through R k f true c -> ch_state c = Initialized -> unguarded R t ->
+  rule_sound I call_defined call_step G R (OReadPointer t p v) (owe_access c f 1)
+    [(ENormal, nstate G (overwrite R t))].
+Proof. from_k read_pointer_sound_k. Qed.
+
+Theorem write_sound : forall G R p n v k f c,
+  prov_for R p f -> through R k f true c -> (1 <= n)%nat -> ch_perm c = whole -> ch_state c <> Absent ->
+  rule_sound I call_defined call_step G R (OWrite p n v) (owe_access c f n)
+    [(ENormal, nstate G (replace_taken R k (restate c (written c f n) v)))].
+Proof. from_k write_sound_k. Qed.
+
+Theorem begin_sound : forall G R res p n s est v k f c,
+  prov_for R p f -> through R k f false c -> (1 <= n)%nat ->
+  ch_perm c = whole -> ch_state c = Absent -> unguarded R res ->
+  rule_sound I call_defined call_step G R (OBegin res p n s est v)
+    [owe_equal (fp_lo (ch_fp c)) (pv_off f); owe_equal (fp_hi (ch_fp c)) (span f n)]
+    [(ENormal, nstate G (add_prov (overwrite (replace_taken R k (restate c est v)) res)
+                                  (begin_prov res f c n s)))].
+Proof. from_k begin_sound_k. Qed.
+
+Theorem end_sound : forall G R p n v k f c,
+  prov_for R p f -> through R k f true c -> (1 <= n)%nat -> ch_perm c = whole -> ch_state c <> Absent ->
+  rule_sound I call_defined call_step G R (OEnd p n v)
+    [owe_equal (fp_lo (ch_fp c)) (pv_off f); owe_equal (fp_hi (ch_fp c)) (span f n);
+     owe_at_most (span f n) (pv_hi f)]
+    [(ENormal, nstate G (replace_taken R k (ended c v)))].
+Proof. from_k end_sound_k. Qed.
+
+Theorem launder_sound : forall G R res p n s k f c,
+  prov_for R p f -> through R k f false c -> (1 <= n)%nat -> ch_state c <> Absent -> unguarded R res ->
+  rule_sound I call_defined call_step G R (OLaunder res p n s)
+    [owe_at_most (fp_lo (ch_fp c)) (pv_off f); owe_at_most (span f n) (fp_hi (ch_fp c))]
+    [(ENormal, nstate G (add_prov (overwrite R res) (begin_prov res f c n s)))].
+Proof. from_k launder_sound_k. Qed.
+
+Theorem member_sound : forall G R res p lofs n s k f c,
+  prov_for R p f -> through R k f true c -> (lofs + n <= pv_stride f)%nat -> unguarded R res ->
+  rule_sound I call_defined call_step G R (OMember res p lofs n s)
+    [owe_below (fp_lo (ch_fp c)) (fp_hi (ch_fp c));
+     owe_at_most (plus (pv_off f) (integer (Z.of_nat (pv_stride f)))) (pv_hi f)]
+    [(ENormal, nstate G (add_prov (overwrite R res) (member_prov res f lofs n s)))].
+Proof. from_k member_sound_k. Qed.
 
 End Access.

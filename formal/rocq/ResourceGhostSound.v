@@ -197,12 +197,12 @@ Proof.
   rewrite map_app. cbn [map]. rewrite <- app_assoc. apply perm_front1.
 Qed.
 
-Theorem ghost_sound : forall R s ow R', ghost_rule R s ow R' ->
+Theorem ghost_sound : forall tbl R s ow R', ghost_rule tbl R s ow R' ->
   forall iota rho M F, valid_in I iota rho M R F -> owed_all I rho ow -> valid_in I iota rho M R' F.
 Proof.
-  intros R s ow R' H iota rho M F V OW.
-  destruct H as [k m c Hk|i j v c1 c2 v' Ne Hi Hj Hr Hg Hm Hp Hs|k c h Hk Hh|i j c1 c2 t Ne Hi Hj Hf Hs Ht
-                |k c Hk Hin|k c Hk|j t Hj|j g Hj|k c v Hk].
+  intros tbl R s ow R' H iota rho M F V OW.
+  destruct H as [k m c Hk|i j v c1 c2 v' Ne Hi Hj Hr Hg Hm Hp Hs _|k c h Hk Hh|i j c1 c2 t Ne Hi Hj Hf Hs Ht
+                |k c Hk Hin|k c Hk|j t Hj|j g Hj|k c v ow Hk _].
   - (* SplitRange *)
     destruct (owed_2 I rho _ _ OW) as [O1 O2]. apply owe_at_most_value in O1, O2.
     apply valid_with_chunks; [exact (proj2 V)|].
@@ -285,12 +285,12 @@ Proof.
     intros rest ts X. exact X.
 Qed.
 
-Theorem ghosts_sound : forall R ss ow R', ghost_rules R ss ow R' ->
+Theorem ghosts_sound : forall tbl R ss ow R', ghost_rules tbl R ss ow R' ->
   forall iota rho M F, valid_in I iota rho M R F -> owed_all I rho ow -> valid_in I iota rho M R' F.
 Proof.
-  induction 1 as [R|R s ss o os R1 R2 G Gs IH]; intros iota rho M F V OW; [exact V|].
+  intros tbl. induction 1 as [R|R s ss o os R1 R2 G Gs IH]; intros iota rho M F V OW; [exact V|].
   unfold owed_all in OW. apply Forall_app in OW as [O Os].
-  exact (IH iota rho M F (ghost_sound R s o R1 G iota rho M F V O) Os).
+  exact (IH iota rho M F (ghost_sound tbl R s o R1 G iota rho M F V O) Os).
 Qed.
 
 End Ghost.

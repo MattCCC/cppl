@@ -82,7 +82,7 @@ Definition entails (G : list prop) (P : list (val Abs) -> Prop) : Prop :=
    MEM-019; arrive of check_steps.cpp). *)
 Definition edge_proof_sound (fc : function_certificate) (ep : edge_proof) (s : node_state) (t : nat) : Prop :=
   if ep_infeasible ep then entails (ns_context s) (fun _ => False)
-  else exists ow R' np, ghost_rules (ns_resources s) (ep_steps ep) ow R' /\
+  else exists ow R' np, ghost_rules (fn_contents (fc_program fc)) (ns_resources s) (ep_steps ep) ow R' /\
          nth_error (fc_nodes fc) t = Some np /\
          entails (ns_context s) (fun rho => owed_all I rho ow /\ sat I rho (ns_context (np_input np))) /\
          same_linear R' (ns_resources (np_input np)) /\ facts_within (ns_resources (np_input np)) R'.
@@ -101,12 +101,16 @@ Definition certificate_sound (fc : function_certificate) : Prop :=
             edge_proof_sound fc ep s (e_target ed).
 
 (* A finite execution prefix: from node to node along the edge of the kind
-   each transition takes. *)
+   each transition takes. Each write, or initializing lifetime start, at a
+   version the function's contents table names stores the naming variable's
+   value (stores_named: the lowering's correspondence, TCB-RES-008); with an
+   empty table that is no condition. *)
 Inductive exec (p : function) : nat -> list (val Abs) -> machine -> nat -> list (val Abs) -> machine -> Prop :=
 | ExecRefl : forall n rho M, exec p n rho M n rho M
 | ExecStep : forall n rho M nd j ed rho1 M1 n2 rho2 M2,
     nth_error (fn_nodes p) n = Some nd -> nth_error (n_edges nd) j = Some ed ->
     step I call_step rho M (n_op nd) (e_kind ed) rho1 M1 ->
+    stores_named (fn_contents p) rho M (n_op nd) M1 ->
     exec p (e_target ed) rho1 M1 n2 rho2 M2 -> exec p n rho M n2 rho2 M2.
 
 (* What holds at every node an execution reaches. *)
@@ -133,7 +137,7 @@ Proof.
     destruct (Ent rho1 SG1) as [Ow' SGt].
     exists npt. split; [exact Ht|]. split; [exact Ok1|]. split; [|exact SGt].
     exists iota1. apply (valid_in_arrive I iota1 rho1 M1 R' _ F Same Within).
-    exact (ghosts_sound I _ _ _ _ Gs iota1 rho1 M1 F V1 Ow').
+    exact (ghosts_sound I _ _ _ _ _ Gs iota1 rho1 M1 F V1 Ow').
 Qed.
 
 (* MEM-023: every finite prefix of execution from a valid entry state is
@@ -144,7 +148,7 @@ Theorem prefix_sound : forall fc F n0 rho0 M0 n rho M,
   invariant fc F n rho M /\
   forall nd, nth_error (fn_nodes (fc_program fc)) n = Some nd -> defined I call_defined rho M (n_op nd).
 Proof.
-  intros fc F n0 rho0 M0 n rho M C S Inv0 X. induction X as [n rho M|n rho M nd j ed rho1 M1 n2 rho2 M2 Hn Hj St X IH].
+  intros fc F n0 rho0 M0 n rho M C S Inv0 X. induction X as [n rho M|n rho M nd j ed rho1 M1 n2 rho2 M2 Hn Hj St _ X IH].
   - split; [exact Inv0|]. intros nd Hn.
     destruct Inv0 as (np & Hnp & Ok & (iota & V) & SG).
     destruct (S n nd np Hn Hnp) as (ow & outs & RS & D & _).
@@ -165,7 +169,7 @@ Qed.
    Unwind have no transition, so memory safety asks nothing of them. What a
    callee establishes for its caller is the hypothesis `meets` of the call
    rule (ResourceCall.v). *)
-Lemma rule_node_sound : forall G R op ow outs, rule G R op ow outs ->
+Lemma rule_node_sound : forall G R op ow outs, rule [] G R op ow outs ->
   (forall granted boundary, op = OAssume granted boundary -> boundary_holds I R granted) ->
   rule_sound I call_defined call_step G R op ow outs.
 Proof. intros. apply rules_sound; assumption. Qed.

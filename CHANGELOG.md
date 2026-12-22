@@ -865,6 +865,11 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 - A refused access through a pointer names where the access stands and the
   `End` or `Release` that ended what it designates (`TRUST.md` TCB-RES-007);
   the text is diagnostic and decides nothing.
+- The plain Rocq development of the resource calculus proves, with no axiom,
+  the soundness of each operation's rule and ghost step and of their
+  composition over every finite execution prefix, calls of checked functions
+  included (`TRUST.md` TCB-RES-005). The soundness of the checking procedure
+  is not proven, and no claim rests on it.
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

@@ -1,4 +1,4 @@
-(* The operational semantics of the 20 operations of the modeled program
+(* The operational semantics of the 21 operations of the modeled program
    (docs/SPEC.md MEM-011 to MEM-017, MEM-019; RFC 0031 section 5): when an
    operation is memory-defined in a runtime state, and its transitions along
    each edge kind.
@@ -75,6 +75,14 @@ Fixpoint set_ptrs (M : machine) (ps : list pvar) (vs : list pval) : machine :=
   match ps, vs with
   | p :: ps', v :: vs' => set_ptrs (set_ptr M p v) ps' vs'
   | _, _ => M
+  end.
+
+(* The variable naming a version's contents (MEM-062; check_contents.cpp
+   contents_of), by the function's table (fn_contents). *)
+Fixpoint contents_of (tbl : list (version * lvar)) (v : version) : option lvar :=
+  match tbl with
+  | [] => None
+  | (w, c) :: rest => if Nat.eqb w v then Some c else contents_of rest v
   end.
 
 Section Step.
@@ -158,8 +166,35 @@ Definition defined (rho : list (val Abs)) (M : machine) (op : operation) : Prop 
   | OMember _ p lofs n _ => member_ok M p lofs n
   | OCall k args ptrs _ _ _ =>
       call_defined k (map (eval Abs I rho) args) (map (mc_ptr M) ptrs) (mc_mem M) (mc_next M)
+  | ORequire P => holds Abs I rho P
   | OAssign _ _ _ | OBranch _ | OTestNull _ | OCopy _ _ | ONull _
   | OAssume _ _ | OReturn _ _ | OUnwind | OTerminate => True
+  end.
+
+(* What a read of one leaf gives: the value the leaf holds (MEM-062; memory
+   holds integers). A read of several leaves, or through a pointer into no
+   block, gives any value. *)
+Definition read_value (M : machine) (p : pvar) (n : nat) (x : val Abs) : Prop :=
+  n = 1%nat -> forall b g off lo hi s a, mc_ptr M p = PAddr b g off lo hi s -> mc_mem M b = Some a ->
+  x = VZ (lf_value (al_leaf a off)).
+
+(* The value a step stores at the leaf p designates. *)
+Definition stored_at (M : machine) (p : pvar) (M' : machine) (x : val Abs) : Prop :=
+  forall b g off lo hi s a', mc_ptr M p = PAddr b g off lo hi s -> mc_mem M' b = Some a' ->
+    VZ (lf_value (al_leaf a' off)) = x.
+
+(* The lowering's correspondence (MEM-062, TCB-RES-008): a store at a version
+   a variable names stores that variable's value. The program does not carry
+   the value a Write or Begin stores, so this relates the execution to the
+   variable the lowering assigned just before; it is a condition on the
+   executions the theorems speak of (ResourceComposition.exec), and holds of
+   every step of a function whose table names nothing. *)
+Definition stores_named (tbl : list (version * lvar)) (rho : list (val Abs)) (M : machine) (op : operation)
+    (M' : machine) : Prop :=
+  match op with
+  | OWrite p _ v => forall c, contents_of tbl v = Some c -> stored_at M p M' (nth c rho dflt)
+  | OBegin _ p _ _ Initialized v => forall c, contents_of tbl v = Some c -> stored_at M p M' (nth c rho dflt)
+  | _ => True
   end.
 
 (* ------------------------------------------------------------------------ *)
@@ -188,7 +223,7 @@ Inductive step : list (val Abs) -> machine -> operation -> edge_kind -> list (va
     step rho M (OBegin res p n s est v) ENormal rho
       (set_ptr (update_mem M b (write_leaves a off (off + Z.of_nat n) est vals)) res
                (PAddr b (lf_gen (al_leaf a off)) off off (off + Z.of_nat n) s))
-| StepRead : forall rho M t sv p n v x,
+| StepRead : forall rho M t sv p n v x, read_value M p n x ->
     step rho M (ORead t sv p n v) ENormal (rebind rho t sv x) M
 | StepReadPointer : forall rho M t p v x,
     step rho M (OReadPointer t p v) ENormal rho (set_ptr M t x)
@@ -227,7 +262,10 @@ Inductive step : list (val Abs) -> machine -> operation -> edge_kind -> list (va
     call_step k (map (eval Abs I rho) args) (map (mc_ptr M) ptrs) (mc_mem M) (mc_next M)
               EExceptional vs ps mem' next' ->
     step rho M (OCall k args ptrs rs svs prs) EExceptional (save_all rho rs svs) (with_mem M mem' next')
-| StepAssume : forall rho M R b, step rho M (OAssume R b) ENormal rho M.
+| StepAssume : forall rho M R b, step rho M (OAssume R b) ENormal rho M
+(* Require tests nothing at run time and changes nothing; where its
+   proposition does not hold the program is not defined (`defined`). *)
+| StepRequire : forall rho M P, step rho M (ORequire P) ENormal rho M.
 
 (* ------------------------------------------------------------------------ *)
 (* The undefined cases, named (RFC 0031 section 5: an invalid execution is  *)

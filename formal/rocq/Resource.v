@@ -1,4 +1,4 @@
-(* The resource calculus of the memory safety profile, cppl-resource-0.1.0
+(* The resource calculus of the memory safety profile, cppl-resource-0.3.0
    (docs/SPEC.md 32.7, MEM-008 to MEM-022; docs/rfcs/0031 section 5).
 
    Each definition here restates one in resource/include/cppl/resource; the
@@ -19,7 +19,7 @@ Open Scope Z_scope.
 
 (* The calculus this model states. tests/architecture/formal_model.sh requires
    it to be kResourceCalculusVersion in resource/include/cppl/resource/version.hpp. *)
-Definition calculus_version : string := "cppl-resource-0.2.0".
+Definition calculus_version : string := "cppl-resource-0.3.0".
 
 (* ------------------------------------------------------------------------ *)
 (* Identities (state.hpp: RegionVar, PointerVar, LogicalVar, Generation,    *)
@@ -208,7 +208,8 @@ Inductive operation : Type :=
 | OAssume : rstate -> string -> operation
 | OReturn : list term -> list pvar -> operation
 | OUnwind : operation
-| OTerminate : operation.
+| OTerminate : operation
+| ORequire : prop -> operation.                                (* a proposition the program needs here *)
 
 Record node : Type := { n_op : operation; n_edges : list edge }.
 
@@ -221,7 +222,8 @@ Record function : Type := {
   fn_regions : nat;
   fn_versions : nat;
   fn_callees : list callee;
-  fn_nodes : list node
+  fn_nodes : list node;
+  fn_contents : list (version * lvar)   (* MEM-062: a version and the variable naming its contents *)
 }.
 
 (* ------------------------------------------------------------------------ *)
