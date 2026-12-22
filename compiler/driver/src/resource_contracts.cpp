@@ -51,6 +51,17 @@ std::expected<std::vector<Clause>, std::string> verified_clauses(const vir::Func
     return clauses;
 }
 
+// The clauses the bridge recorded of one declaration, in one order whatever
+// order the declaration writes them in.
+std::vector<Clause> stated_clauses(const clangbridge::StatedResourceContract& stated) {
+    std::vector<Clause> clauses;
+    for (const clangbridge::StatedResourceClause& clause : stated.clauses) {
+        clauses.emplace_back(clause.parameter, clause.writable, clause.sized, clause.nullable);
+    }
+    std::ranges::sort(clauses);
+    return clauses;
+}
+
 std::expected<resource::Summary, std::string> derive(const clangbridge::Function& function,
                                                      const clangbridge::StatedResourceContract& stated,
                                                      const vir::Module& module) {
@@ -62,12 +73,7 @@ std::expected<resource::Summary, std::string> derive(const clangbridge::Function
     if (!read) {
         return std::unexpected(std::move(read.error()));
     }
-    std::vector<Clause> recorded;
-    for (const clangbridge::StatedResourceClause& clause : stated.clauses) {
-        recorded.emplace_back(clause.parameter, clause.writable, clause.sized, clause.nullable);
-    }
-    std::ranges::sort(recorded);
-    if (recorded != *read) {
+    if (stated_clauses(stated) != *read) {
         return std::unexpected("the capabilities its contract states are not the ones its verification reads");
     }
 
@@ -125,15 +131,6 @@ std::expected<resource::Summary, std::string> derive(const clangbridge::Function
         return std::unexpected(summary.error().message + " (SPEC.md " + summary.error().rule + ")");
     }
     return std::move(*summary);
-}
-
-std::vector<Clause> stated_clauses(const clangbridge::StatedResourceContract& stated) {
-    std::vector<Clause> clauses;
-    for (const clangbridge::StatedResourceClause& clause : stated.clauses) {
-        clauses.emplace_back(clause.parameter, clause.writable, clause.sized, clause.nullable);
-    }
-    std::ranges::sort(clauses);
-    return clauses;
 }
 
 // Why a second record of one identity is not another verified declaration of
