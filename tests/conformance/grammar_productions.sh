@@ -9,7 +9,7 @@
 # SPEC: SCHEMA-005, SCHEMA-006, SCHEMA-007, SCHEMA-010, SCHEMA-012, SCHEMA-021,
 # SPEC: SCHEMA-023, SCHEMA-024, SCHEMA-027, SCHEMA-028, SCHEMA-034, SCHEMA-035,
 # SPEC: CASE-011, LOOP-004, GHOST-001, UNSAFE-001, PROOF-017, PROOF-018, PROOF-019,
-# SPEC: MEM-028, MEM-031, VERIFIED-038, VERIFIED-046
+# SPEC: MEM-028, MEM-031, VERIFIED-038, VERIFIED-046, CONTRACT-024
 set -euo pipefail
 
 CPPL="$1"
@@ -168,7 +168,8 @@ accept repeated_clauses 3
 
 # GRAMMAR 32, the resource contract of a precondition (MEM-028, MEM-031,
 # VERIFIED-038, VERIFIED-046): sized and unsized `readable`/`writable`
-# conjoined with predicates and inside parentheses, and the guarded capability
+# conjoined with predicates, inside parentheses and in an `expects` clause of
+# its own after another one (CONTRACT-024), and the guarded capability
 # in each spelling of its null test, `p == nullptr ||`, `nullptr == p ||` and
 # `nullptr != p ==>`; callers pass their own capability and `nullptr`. A
 # capability under any other connective is refused by name.
@@ -186,6 +187,12 @@ verified unsigned copy_first(const unsigned* from, unsigned* to, unsigned n)
     to[1u] = first;
     put(to);
     return first;
+}
+verified void fill(unsigned* p, unsigned n)
+    expects (n > 1u)
+    expects (writable(p, n))
+{
+    p[1u] = 5u;
 }
 verified void clear_flag(bool* out)
     expects (out == nullptr || writable(out))
@@ -216,17 +223,19 @@ verified int peek(const int* p)
 int main() {
     unsigned in[2] = {3u, 4u};
     unsigned out[2] = {0u, 0u};
+    unsigned filled[2] = {0u, 0u};
     bool flag = true;
     bool odd = false;
     int v = 5;
     clear_flag(&flag);
     clear_flag(nullptr);
-    const bool copied = copy_first(in, out, 2u) == 3u && out[0] == 7u && out[1] == 3u;
+    fill(filled, 2u);
+    const bool copied = copy_first(in, out, 2u) == 3u && out[0] == 7u && out[1] == 3u && filled[1] == 5u;
     const bool guarded = !flag && odd_into(3, &odd) == 3 && odd && odd_into(2, nullptr) == 2;
     return copied && guarded && peek(&v) == 5 && peek(nullptr) == 0 ? 0 : 1;
 }
 CPP
-accept resource_clauses 15
+accept resource_clauses 18
 cat > resource_nested.cpp <<'CPP'
 verified void put(unsigned* p, bool b)
     expects (b ==> writable(p))
