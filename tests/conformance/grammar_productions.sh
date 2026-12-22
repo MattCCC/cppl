@@ -169,7 +169,8 @@ accept repeated_clauses 3
 # kind of declaration, structure fields, enumeration and chain constructors,
 # a quotient and its lift, every type keyword with levels, indices and type
 # arguments, named and unnamed premises, match arms, the operators from the
-# conditional down to the unary ones, and calls with type and value
+# conditional down to the unary ones, every atom (a lambda and a family as
+# arguments, both quantifiers, `true`, `false`), and calls with type and value
 # arguments (SCHEMA-001 to SCHEMA-007, SCHEMA-010, SCHEMA-012, SCHEMA-016,
 # SCHEMA-018, SCHEMA-021, SCHEMA-023, SCHEMA-024, SCHEMA-027, SCHEMA-028).
 cat > schema_unit.cpp <<'CPP'
@@ -201,9 +202,15 @@ law indexed(@Family(@Type U, @N i){@Type} G, @N k, G(@N, k) y, @Sized<@Z, k + @N
     proves (value(j) < k + @N(1));
 law dependent(@Sigma(@N n){@Sized<@Z,n>} p, @Subtype(@N k){k < @N(3)} q, @Pi(@N k, @Sized<@Z,k> s){@N} g)
     proves (value(q) < @N(3) && size(snd(p)) == fst(p));
+@def apply(@Type T, @Fn<T,T> g, T x) : T = g(x);
+@def first(@Family<@N> F, @N n, F(n) v) : F(n) = v;
+law atoms(@Type T, @Fn<T,T> f, T x)
+    proves (exists (T y) { y == x } && !false && apply(T, lambda (T z){ f(z) }, x) == f(x));
+law families(@N n, @Sized<@N,n> s)
+    proves (first(family (@N k){ @Sized<@N,k> }, n, s) == s);
 int main() { return 0; }
 CPP
-accept schema_unit 16
+accept schema_unit 18
 
 # GRAMMAR 3.1, concrete Laws (SCHEMA-034, SCHEMA-035): every carrier, the
 # concrete product with `/` and `%`, the observations, formal equality of a
