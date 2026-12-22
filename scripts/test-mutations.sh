@@ -2841,6 +2841,7 @@ math-equivalence-chain	compiler/driver/src/math_parser.cpp	if (equivalence && eq
 contract-repeated-ensures-conjoined	compiler/elaboration/src/elaborate_contracts.cpp	ensured = conjoin(std::move(ensured), std::move(parts[index].first));	static_cast<void>(parts[index]);	^e2e_repeated_clauses$
 contract-repeated-premises-conjoined	compiler/elaboration/src/elaborate_contracts.cpp	premise = std::move(both);	static_cast<void>(both);	^(e2e_repeated_clauses|e2e_applied_laws)$
 contract-single-invariant	compiler/frontend/src/recognizer.cpp	kind == ClauseKind::Expects || kind == ClauseKind::Ensures;	kind == ClauseKind::Expects || kind == ClauseKind::Ensures || kind == ClauseKind::Invariant;	^(e2e_repeated_clauses|negative_written_proofs|unit_recognizer_test)$
+clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0;	false;	^e2e_pointer_clauses$
 typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(N{"value", 0, {a}}, N{"value", 0, {b}})	relations.path(N{"value", 0, {a}}, N{"value", 0, {a}})	^(unit_evidence_test|e2e_typed_laws)$
 typed-law-strict-order-numeric	compiler/driver/src/math_typed.cpp	n.tag == "le" || n.tag == "lt" ||	n.tag == "le" ||	^e2e_typed_laws$
 typed-law-boolean-cases	compiler/artifact/src/evidence_inductive.cpp	for (const auto* truth : {"top", "bottom"})	for (const auto* truth : {"top", "top"})	^(unit_evidence_test|e2e_typed_laws)$

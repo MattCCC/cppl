@@ -418,7 +418,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (std::optional<Expr> base = implicit_upcast_value(cursor, inner[0], signature, locals, depth)) {
             return std::move(*base);
         }
-        if (clang_equalTypes(outer, nested) == 0 && !same_modeled_value(converted, original)) {
+        if (!same_read_type(outer, nested) && !same_modeled_value(converted, original)) {
             if (kind == CXCursor_UnexposedExpr && integral(converted) && integral(original)) {
                 return integral_conversion(build_expression(inner[0], signature, locals, depth + 1), converted, cursor,
                                            false);
