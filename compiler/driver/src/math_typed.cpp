@@ -15,6 +15,7 @@
 #include "cppl/source/location.hpp"
 #include "math_elaboration.hpp"
 #include "math_encode.hpp"
+#include "math_notation.hpp"
 #include "math_schema.hpp"
 
 #include <algorithm>
@@ -382,6 +383,9 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
     const auto uses = [&](const auto& self, const Node& n) -> bool {
         if (n.form == Form::Type && n.text == "@Fin")
             return true;
+        // COLLECTION-002. Only a typed Law reads a collection literal.
+        if (collection_literal(n))
+            return true;
         if (n.form == Form::Apply && (definitions.contains(n.text) || n.text == "branch"))
             return true;
         if ((n.form == Form::Name || n.form == Form::Apply) &&
@@ -450,7 +454,8 @@ N applied(const Node& law, const TypedLaws& laws, const Sequent& sequent, const 
     for (const auto& actual : *application.arguments) {
         if (actual.form == Form::Number)
             edge.parts.push_back({"numeral", Encode::numeral(actual)});
-        else if (actual.form == Form::Type || actual.text == "bool" || laws.inductives.contains(actual.text))
+        else if ((actual.form == Form::Type && !collection_literal(actual)) || actual.text == "bool" ||
+                 laws.inductives.contains(actual.text))
             edge.parts.push_back(encoder.type(actual));
         else {
             check(structural(actual), actual, "unsupported mathematical argument");
