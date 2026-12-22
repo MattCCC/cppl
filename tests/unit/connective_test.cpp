@@ -140,6 +140,17 @@ CPPL_TEST(native_tokens_next_to_canonical_connectives_stay_cpp) {
     CPPL_CHECK(native.analysis.contains("(a <=> b) >= 0"));
 }
 
+// SPEC: FORALL-001. A quantifier binds a parameter list that is never empty;
+// the refusal stands at the quantifier word, wherever the quantifier stands.
+CPPL_TEST(an_empty_binder_list_is_refused_at_its_quantifier) {
+    const std::string universal = "law all(unsigned x) proves (x == x ==> forall () { x == x });\n";
+    CPPL_CHECK(refused(project(universal), "forall requires at least one binder", column_of(universal, "forall")));
+    const std::string existential = "law some(unsigned x) proves (exists () { x == x } && x == x);\n";
+    CPPL_CHECK(refused(project(existential), "exists requires at least one binder", column_of(existential, "exists")));
+    const std::string negated = "law none(unsigned x) proves (!(exists () { x == x }));\n";
+    CPPL_CHECK(refused(project(negated), "exists requires at least one binder", column_of(negated, "exists")));
+}
+
 // SPEC: FORALL-002
 CPPL_TEST(arrow_is_member_access_in_every_clause) {
     // With no formal connective the clause is one C++ expression: no
