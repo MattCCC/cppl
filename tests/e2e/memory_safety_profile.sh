@@ -443,6 +443,16 @@ check_standard() {
     fi
     [ ! -e "$out/replaced.o" ] || fail "a unit replacing an allocation function wrote an object ($standard)"
     expect_line "$out/replaced.err" "dynamic_replaced.cpp:15:10: error .*'dynamic_replaced' is not covered: .*declares an allocation or deallocation function of its own .*MEM-056"
+    # MEM-056. In a plain function the resource checker refuses an object
+    # deleted twice and a read after delete; no object is written.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_released.cpp" \
+        -o "$out/released_dynamic.o" 2> "$out/released_dynamic.err"; then
+        fail "a plain function deleting twice was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/released_dynamic.o" ] || fail "a unit deleting twice wrote an object ($standard)"
+    expect_line "$out/released_dynamic.err" "dynamic_released.cpp:14:6: error .*'deleted_twice' is not covered: resource certificate production refused: .*MEM-013"
+    expect_line "$out/released_dynamic.err" "dynamic_released.cpp:21:10: error .*'read_after_delete' is not covered: resource certificate production refused: .*MEM-013"
+    refuse_line "$out/released_dynamic.err" "'kept' is not covered"
     # MEM-052. A function reserved to the implementation, defined or called,
     # is refused by name; one of a namespace of the program's is not.
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/reserved_names.cpp" \

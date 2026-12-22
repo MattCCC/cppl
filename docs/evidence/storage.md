@@ -697,7 +697,9 @@ or uses `new (std::nothrow)` is refused before the profile: `dynamic_value.cpp`
 is covered, and its twin `dynamic_twice.cpp` is refused so
 (`e2e_memory_safety_profile`). In a function of the unit that is not
 `verified`, the resource checker decides at compile level what the admission
-lets through, as in the unit test; no e2e test pins that yet. A class's own allocation
+lets through, as in the unit test: `dynamic_released.cpp`, a plain function
+deleting an object twice and one reading after `delete`, is refused by the
+checker with MEM-013 (`e2e_memory_safety_profile`). A class's own allocation
 and deallocation functions play no part, since a scalar's are looked up in the
 global scope. A replacement of the library's allocation or deallocation
 functions that another translation unit defines is assumed to behave as C++
