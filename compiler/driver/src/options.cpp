@@ -227,7 +227,7 @@ std::optional<std::string> joined_standard(std::string_view argument) {
     return std::nullopt;
 }
 
-// Commands that do not produce a compilation C++L could verify.
+// Commands that do not produce a compilation CPPL could verify.
 constexpr std::array<std::string_view, 11> kPassthroughOptions = {"-E",
                                                                   "-M",
                                                                   "-MM",
@@ -270,12 +270,12 @@ bool overridable_input(std::string_view path) {
     return std::ranges::any_of(kExtensions, [path](std::string_view ext) { return has_extension(path, ext); });
 }
 
-// What Clang's driver compiles an input of this name in, as C++L sees it,
+// What Clang's driver compiles an input of this name in, as CPPL sees it,
 // given the `-x` value in effect where it stands (empty when none is) and
 // whether `-ObjC` or `-ObjC++` was given anywhere, which select a language
-// for every input no `-x` selects one for. Nothing for an input C++L leaves to
+// for every input no `-x` selects one for. Nothing for an input CPPL leaves to
 // Clang alone: an object, a library, C or Objective-C source by its name, or
-// a file of another name compiled in a language C++L does not verify.
+// a file of another name compiled in a language CPPL does not verify.
 std::optional<Input> classify(std::string_view path, std::size_t index, const std::string& type, bool objective_c,
                               bool objective_cpp) {
     const bool named_header = is_header_path(path);
@@ -585,7 +585,7 @@ Options parse(int argc, const char* const* argv) {
                     options.proof_cache = path;
                 }
             } else if (argument.starts_with("--cppl-profile=")) {
-                // Only the `--cppl-` spelling is C++L's. Clang's own
+                // Only the `--cppl-` spelling is CPPL's. Clang's own
                 // `--profile` is an ordinary argument and reaches Clang
                 // unchanged (SPEC.md MEM-034, MEM-035).
                 const std::string name = argument.substr(std::string_view("--cppl-profile=").size());
@@ -607,7 +607,7 @@ Options parse(int argc, const char* const* argv) {
                     options.proof_cache_stats = path;
                 }
             } else {
-                options.errors.push_back("unknown C++L option '" + argument + "'");
+                options.errors.push_back("unknown CPPL option '" + argument + "'");
             }
             continue;
         }
@@ -710,7 +710,7 @@ Options parse(int argc, const char* const* argv) {
 // by the same options parse (RFC 0032 CLI-001, CLI-024): the language the `-x`
 // before it selects, else `-ObjC` or `-ObjC++`, else its name. A name `cppl`
 // reads as no source of its own, such as a `.c` or `.m` file's, is compiled in
-// the language Clang selects by it, which C++L does not verify; it is returned
+// the language Clang selects by it, which CPPL does not verify; it is returned
 // as such, with no `type`.
 Input buffer_language(const std::string& path, const std::vector<std::string>& arguments) {
     std::vector<std::string> words{"cppl", describe(Command::Check)};

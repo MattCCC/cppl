@@ -60,7 +60,7 @@ namespace cppl::driver::detail {
 // programs included, and an option only a link or an output reads is not
 // reported unused. Nothing is changed for `cppl build`. The reason the command
 // cannot be run that way, when it cannot: it compiles nothing, or it names a
-// file C++L would write.
+// file CPPL would write.
 [[nodiscard]] std::optional<std::string> restrict_to_verification(Options& options);
 
 } // namespace cppl::driver::detail

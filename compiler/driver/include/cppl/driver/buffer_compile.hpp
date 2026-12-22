@@ -18,7 +18,7 @@
 
 namespace cppl::driver {
 
-// A request to run the C++L compile pipeline over an in-memory buffer rather
+// A request to run the CPPL compile pipeline over an in-memory buffer rather
 // than a file already sitting on disk with stable content, e.g. a live
 // editor document `cppl-lsp` owns (tools/cppl-lsp/README.md).
 struct BufferCompileRequest {

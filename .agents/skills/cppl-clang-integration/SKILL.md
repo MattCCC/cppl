@@ -1,9 +1,9 @@
 ---
 name: cppl-clang-integration
-description: Integrate C++L with Clang. Use for parsing ordinary C++, AST access, name lookup, overload resolution, templates, concepts, constexpr, conversions, declarations, source locations, layout, ABI information, or other C++ semantic integration.
+description: Integrate CPPL with Clang. Use for parsing ordinary C++, AST access, name lookup, overload resolution, templates, concepts, constexpr, conversions, declarations, source locations, layout, ABI information, or other C++ semantic integration.
 ---
 
-# C++L Clang Integration
+# CPPL Clang Integration
 
 The default is to reuse Clang rather than implement C++ again.
 
@@ -16,10 +16,10 @@ The default is to reuse Clang rather than implement C++ again.
 
 ## Workflow
 
-1. Identify the exact C++ semantic information C++L requires.
+1. Identify the exact C++ semantic information CPPL requires.
 2. Determine whether Clang already computes it.
 3. Consume semantic results rather than reconstructing them from source text.
-4. Preserve source provenance into C++L IR.
+4. Preserve source provenance into CPPL IR.
 5. Translate only proof-relevant information into VIR.
 6. Keep Clang AST details outside the proof kernel.
 7. Add ordinary-C++ conformance tests.

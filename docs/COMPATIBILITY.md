@@ -1,10 +1,10 @@
-# C++L Compatibility
+# CPPL Compatibility
 
-**C++L - Source, Toolchain, ABI and Ecosystem Compatibility**
+**CPPL - Source, Toolchain, ABI and Ecosystem Compatibility**
 
 Status: Normative compatibility specification
 
-This document defines the compatibility contract between C++L and the C++
+This document defines the compatibility contract between CPPL and the C++
 ecosystem.
 
 It specifies:
@@ -63,7 +63,7 @@ MAY
 are normative.
 
 A **compatibility profile** is a complete description of the C++ environment in
-which a C++L compatibility claim is made.
+which a CPPL compatibility claim is made.
 
 A profile includes, as relevant:
 
@@ -93,7 +93,7 @@ profile is incomplete.
 
 `SPEC.md` defines the meaning of C++L programs.
 
-This document defines which C++ environments C++L promises to preserve and how
+This document defines which C++ environments CPPL promises to preserve and how
 compatibility is classified.
 
 When the documents interact:
@@ -164,7 +164,7 @@ are separate compatibility dimensions.
 # 4. What “source-compatible superset” means
 
 Source compatibility does not mean that every program accepted by every C++
-compiler is automatically in the supported C++L profile.
+compiler is automatically in the supported CPPL profile.
 
 The guarantee applies to:
 
@@ -199,7 +199,7 @@ defined by `SPEC.md`.
 
 # 5. Compatibility dimensions
 
-C++L compatibility is multi-dimensional.
+CPPL compatibility is multi-dimensional.
 
 The following dimensions MUST be distinguished.
 
@@ -209,7 +209,7 @@ Can the ordinary C++ source be accepted with its C++ meaning preserved?
 
 ## 5.2 Semantic-analysis compatibility
 
-Does C++L use the same relevant C++ semantic interpretation as the selected C++
+Does CPPL use the same relevant C++ semantic interpretation as the selected C++
 authority?
 
 ## 5.3 Verification compatibility
@@ -223,7 +223,7 @@ Does the erased/runtime projection preserve the runtime semantics verified?
 
 ## 5.5 ABI compatibility
 
-Does C++L preserve the ordinary native ABI promised by `SPEC.md`?
+Does CPPL preserve the ordinary native ABI promised by `SPEC.md`?
 
 ## 5.6 Library link compatibility
 
@@ -231,7 +231,7 @@ Can the generated native code link with an ordinary C/C++ library?
 
 ## 5.7 Formal-library compatibility
 
-Does C++L have a sound formal model/contract for the library behavior being used
+Does CPPL have a sound formal model/contract for the library behavior being used
 by proof?
 
 ## 5.8 Proof-artifact compatibility
@@ -240,7 +240,7 @@ Can a previously produced proof artifact or verification summary be reused?
 
 ## 5.9 Tooling compatibility
 
-Can IDE/build-system tooling interact with the C++L compiler/services?
+Can IDE/build-system tooling interact with the CPPL compiler/services?
 
 These dimensions MUST NOT be collapsed.
 
@@ -325,13 +325,13 @@ no claim about features absent from the selected Clang or standard library.
 
 # 7. Compiler implementation language versus user source language
 
-The implementation language used to build the C++L compiler is independent of
+The implementation language used to build the CPPL compiler is independent of
 the user's selected C++ source mode.
 
 For example:
 
 ```text
-C++L compiler implementation
+CPPL compiler implementation
     built as C++23
 
 user program
@@ -394,11 +394,11 @@ Clang owns ordinary C++ questions including:
 - target-specific type properties;
 - native ABI information.
 
-**[COMPAT-CLANG-001]** C++L MUST NOT maintain a competing interpretation of
+**[COMPAT-CLANG-001]** CPPL MUST NOT maintain a competing interpretation of
 ordinary C++ when the selected Clang semantic authority supplies the authoritative
 answer.
 
-**[COMPAT-CLANG-002]** C++L verification MUST use the resolved C++ operation, not
+**[COMPAT-CLANG-002]** CPPL verification MUST use the resolved C++ operation, not
 a textual approximation.
 
 **[COMPAT-CLANG-003]** A Clang version difference that can change proof-relevant
@@ -408,7 +408,7 @@ A verified member function keeps every C++ property of the member function it
 is: its class's layout, its signature, its qualifiers, its overloading and its
 calling convention are what Clang gives them, and its contract leaves no trace
 in the program (`SPEC.md` CLASS-013). Which member function a call runs, and
-whether it dispatches virtually, is Clang's answer; C++L never chooses a body of a
+whether it dispatches virtually, is Clang's answer; CPPL never chooses a body of a
 virtual one itself, and verifies the call from the contract every override is checked
 against (CLASS-016).
 
@@ -416,7 +416,7 @@ against (CLASS-016).
 
 # 9. Non-reference C++ compilers
 
-GCC, MSVC, AppleClang and other C++ implementations may interoperate with C++L
+GCC, MSVC, AppleClang and other C++ implementations may interoperate with CPPL
 through ordinary C++/ABI boundaries where a declared profile permits it.
 
 They are not automatically interchangeable with the reference semantic authority.
@@ -510,7 +510,7 @@ the host when cross-compiling.
 artifact-key differences.
 
 **[COMPAT-PLATFORM-003]** Platform support means both ordinary C++ compatibility
-and successful execution of the relevant C++L conformance/ABI suites.
+and successful execution of the relevant CPPL conformance/ABI suites.
 
 ---
 
@@ -539,7 +539,7 @@ Such a target is supported only when its release profile defines:
 - proof-relevant target semantics;
 - conformance status.
 
-A target merely being accepted by Clang is insufficient for an official C++L
+A target merely being accepted by Clang is insufficient for an official CPPL
 compatibility claim.
 
 ---
@@ -867,7 +867,7 @@ C++ `constexpr` remains C++ compile-time evaluation semantics.
 
 C++L proof normalization is a different mechanism.
 
-C++L MAY reuse a Clang-resolved constant result when the source semantics and
+CPPL MAY reuse a Clang-resolved constant result when the source semantics and
 formal correspondence justify doing so.
 
 It MUST NOT assume:
@@ -951,7 +951,7 @@ refinement predicates
 proof-only refinement indices
 ```
 
-C++L MUST preserve the ordinary ABI of the erased runtime C++ program.
+CPPL MUST preserve the ordinary ABI of the erased runtime C++ program.
 
 **[COMPAT-ABI-001]** Proof-only parameters MUST NOT appear in native calling
 conventions.
@@ -1062,10 +1062,10 @@ must participate in artifact compatibility where proof-relevant.
 
 # 32. Linking ordinary C++ objects
 
-C++L-generated object files are intended to link with ordinary C/C++ object files
+CPPL-generated object files are intended to link with ordinary C/C++ object files
 under the selected ABI profile.
 
-An ordinary library need not know that its caller was verified by C++L.
+An ordinary library need not know that its caller was verified by CPPL.
 
 Conversely, successful linking says nothing about the truth of formal contracts
 for that library.
@@ -1158,7 +1158,7 @@ It must never be silently ignored.
 **[COMPAT-FLAG-001]** Proof-artifact keys MUST include every option that can
 change proof-relevant C++ semantics.
 
-**[COMPAT-FLAG-002]** A semantic flag accepted by Clang but not modeled by C++L
+**[COMPAT-FLAG-002]** A semantic flag accepted by Clang but not modeled by CPPL
 MUST NOT silently inherit the default C++L formal semantics.
 
 ---
@@ -1169,7 +1169,7 @@ Diagnostic-only warning options do not normally change formal meaning.
 
 They may change build success when combined with policies such as `-Werror`.
 
-C++L should preserve their normal Clang behavior and ordering.
+CPPL should preserve their normal Clang behavior and ordering.
 
 A warning becoming an error is a build-policy effect, not proof evidence.
 
@@ -1181,7 +1181,7 @@ Sanitizers are runtime instrumentation.
 
 They do not replace formal proof and do not become proof evidence.
 
-Where supported, C++L should preserve ordinary sanitizer use such as:
+Where supported, CPPL should preserve ordinary sanitizer use such as:
 
 ```text
 AddressSanitizer
@@ -1200,7 +1200,7 @@ C++L verification semantics.
 
 # 39. Debug information
 
-C++L should preserve ordinary native debug-information generation.
+CPPL should preserve ordinary native debug-information generation.
 
 Proof-only constructs may appear in source-oriented diagnostics/editor tooling but
 need not have runtime debugger objects after erasure.
@@ -1379,12 +1379,12 @@ Objective-C++ and Apple runtime boundaries are classified separately below.
 
 # 49. Standard-library runtime compatibility
 
-C++L is intended to interoperate with the standard library selected by the
+CPPL is intended to interoperate with the standard library selected by the
 compatibility profile.
 
 Runtime library compatibility and formal-model compatibility are distinct.
 
-A runtime library may be usable by ordinary C++ even when C++L has no model for a
+A runtime library may be usable by ordinary C++ even when CPPL has no model for a
 particular facility.
 
 The profile identifies the standard-library family.
@@ -1483,7 +1483,7 @@ std::expected       according to selected C++23 or C++26 library support
 std::array          according to standard mode/library
 ```
 
-Availability is determined by the selected C++ environment, not by C++L
+Availability is determined by the selected C++ environment, not by CPPL
 pretending a missing standard type exists.
 
 ---
@@ -1525,7 +1525,7 @@ A verified caller may rely only on facts justified by the selected boundary.
 
 Header-only libraries participate in ordinary C++ template/inline semantics.
 
-When their implementations are visible, C++L may verify modeled code directly if
+When their implementations are visible, CPPL may verify modeled code directly if
 the required semantics are supported.
 
 Visibility alone does not make a library verified.
@@ -1579,7 +1579,7 @@ the header with its C++L constructs replaced by spaces, keeping every
 declaration, linkage specification, macro, include and conditional directive
 where it stands, and accepted by Clang in each of the four languages that read
 the header (`SPEC.md` 44.1, TU-005 to TU-010). Its declarations carry the
-linkage the header gives, so native callers link with the objects C++L writes.
+linkage the header gives, so native callers link with the objects CPPL writes.
 It states no contract: a native caller is an unchecked caller, and C++L callers
 include the header itself and import the defining unit's verification
 interface. A header is erased for one configuration of macros and options; C++L
@@ -1687,7 +1687,7 @@ C++L does not need one special language rule for every FFI technology.
 
 # 61. WebAssembly
 
-C++L may target WebAssembly wherever an official C++L profile defines a Clang
+CPPL may target WebAssembly wherever an official CPPL profile defines a Clang
 WebAssembly target and runtime/standard-library environment.
 
 Proof semantics remain compile-time.
@@ -1732,7 +1732,7 @@ compile with `-ffreestanding`.
 
 # 63. Build-system compatibility
 
-C++L should integrate through a Clang-compatible compiler-driver interface where
+CPPL should integrate through a Clang-compatible compiler-driver interface where
 practical.
 
 The primary build-system model is:
@@ -1745,7 +1745,7 @@ cppl as C++ compiler driver
 selected Clang/LLVM toolchain
 ```
 
-C++L does not require a proprietary build system.
+CPPL does not require a proprietary build system.
 
 It should interoperate with systems such as:
 
@@ -1784,7 +1784,7 @@ This includes, where supported:
 - LTO;
 - linker inputs/options.
 
-**[COMPAT-ARGS-001]** C++L MUST NOT analyze one effective compiler configuration
+**[COMPAT-ARGS-001]** CPPL MUST NOT analyze one effective compiler configuration
 and generate code under another incompatible configuration.
 
 This implementation preprocesses each C++ source with the build's own
@@ -1822,7 +1822,7 @@ Its options are written on the command line instead. A unit without C++L is
 compiled with them as Clang compiles it.
 
 `--cppl-profile=memory-safe` and `--cppl-profile=memory-safe-strict` select the
-memory safety profile (RFC 0031). They are C++L's own options, removed from
+memory safety profile (RFC 0031). They are CPPL's own options, removed from
 what Clang receives like every `--cppl-` option, and change nothing for a
 build that names neither: such a build compiles, verifies and reports exactly
 as before, its JSON trust report still version 1 (MSP-004). Clang's own
@@ -1839,7 +1839,7 @@ arguments to Clang unread (`TRUST.md` 37.1).
 
 # 65. Argument ordering
 
-Where Clang gives command-line ordering semantic meaning, C++L must preserve that
+Where Clang gives command-line ordering semantic meaning, CPPL must preserve that
 ordering or reproduce the same effective semantics.
 
 Examples include:
@@ -1861,7 +1861,7 @@ analysis and tooling.
 A compilation database entry provides a concrete translation-unit compatibility
 environment.
 
-C++L tooling must still normalize/validate proof-relevant semantic options rather
+CPPL tooling must still normalize/validate proof-relevant semantic options rather
 than treating the raw command string as a proof identity by itself.
 
 ---
@@ -1913,7 +1913,7 @@ the actual semantic token stream.
 
 C++L introduces no mandatory verification runtime.
 
-A C++L-built executable may depend on ordinary runtime libraries because the C++
+A CPPL-built executable may depend on ordinary runtime libraries because the C++
 program itself depends on them.
 
 It must not require:
@@ -2383,7 +2383,7 @@ so.
 
 # 98. Static and dynamic linking
 
-C++L supports both static and dynamic native linking according to the target
+CPPL supports both static and dynamic native linking according to the target
 profile.
 
 Verification metadata transport is logically separate from the linker.
@@ -2403,7 +2403,7 @@ but the proof layer must not require a replacement native linker.
 
 # 99. Package-manager compatibility
 
-C++L does not require a new package-manager ecosystem.
+CPPL does not require a new package-manager ecosystem.
 
 Ordinary C++ dependencies may continue to arrive through existing package
 mechanisms.
@@ -2490,7 +2490,7 @@ the selected toolchain.
 Standard/library feature-test macros remain controlled by the actual C++/library
 environment.
 
-C++L must not falsify these macros merely to make a proof model available.
+CPPL must not falsify these macros merely to make a proof model available.
 
 ---
 
@@ -2509,14 +2509,14 @@ Compiler error recovery is not part of source compatibility.
 
 A malformed program for which Clang creates a recoverable AST is still malformed.
 
-C++L MUST NOT prove through semantically invalid C++ merely because an internal
+CPPL MUST NOT prove through semantically invalid C++ merely because an internal
 frontend representation exists.
 
 ---
 
 # 107. Diagnostic compatibility
 
-C++L should preserve useful underlying C++ diagnostics while adding formal
+CPPL should preserve useful underlying C++ diagnostics while adding formal
 diagnostics.
 
 Exact diagnostic wording is not part of the language compatibility contract.
@@ -2645,7 +2645,7 @@ accepted equivalent execution environment.
 
 # 113. Differential C++ conformance
 
-For source that requests no C++L semantics, C++L should compare against the
+For source that requests no C++L semantics, CPPL should compare against the
 selected Clang profile.
 
 Conceptually:
@@ -2655,7 +2655,7 @@ clang++ <profile> source
 cppl    <profile> source
 ```
 
-must agree on the ordinary C++ program meaning within the guarantees C++L claims.
+must agree on the ordinary C++ program meaning within the guarantees CPPL claims.
 
 Useful comparisons include:
 
@@ -2726,7 +2726,7 @@ own `c++26` model binding under [RFC 0044](rfcs/0044-cxx26-model-configuration.m
 
 # 116. Core platform target matrix
 
-Before C++L 1.0 may claim full production portability, the intended Tier-1
+Before CPPL 1.0 may claim full production portability, the intended Tier-1
 compatibility matrix is:
 
 ```text
@@ -2776,7 +2776,7 @@ specific host/target workflows.
 It is not automatically equivalent to upstream Clang of the same apparent
 language-feature level.
 
-A production C++L profile using AppleClang as semantic authority must be declared
+A production CPPL profile using AppleClang as semantic authority must be declared
 and tested independently.
 
 Using AppleClang only as an external platform tool does not make it the proof
@@ -2849,7 +2849,7 @@ artifact invalidation.
 
 # 123. C runtime and C++ runtime versions
 
-The native C/C++ runtime environment may change independently from C++L.
+The native C/C++ runtime environment may change independently from CPPL.
 
 Where a proof depends only on standard-guaranteed semantics, compatible runtime
 updates need not invalidate the proof.
@@ -3573,7 +3573,7 @@ sequence:
     no  -> runtime/link profile unsupported
     yes -> continue
 
-4. Does C++L have sound formal correspondence for the facts requested by proof?
+4. Does CPPL have sound formal correspondence for the facts requested by proof?
 
     no  -> ordinary/unverified or explicit boundary only
     yes -> continue

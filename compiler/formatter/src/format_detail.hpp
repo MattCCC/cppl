@@ -146,7 +146,7 @@ struct LayoutReading {
     std::unique_ptr<std::string> blanked; // the text `stream` reads, where it is not the request's own
     frontend::TokenStream stream;
     frontend::Syntax syntax;
-    // Each declaration led by macros the file defines as what C++L reads past:
+    // Each declaration led by macros the file defines as what CPPL reads past:
     // its keyword's first byte, and the declaration's own.
     std::unordered_map<std::size_t, std::size_t> declaration_starts;
     // Each declaration led by a macro whose expansion the formatter cannot

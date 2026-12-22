@@ -76,7 +76,7 @@ struct GenerationInputs {
                                         const CaseAutomation& automation = {},
                                         std::vector<ProofTrace>* traces = nullptr);
 
-// Compatibility entry point for the C++L compiler.
+// Compatibility entry point for the CPPL compiler.
 [[nodiscard]] Program generate(const vir::Module& module, const elaboration::Result& elaborated,
                                diagnostics::Engine& engine, const Imports& imports = {},
                                const CaseAutomation& automation = {}, std::vector<ProofTrace>* traces = nullptr);

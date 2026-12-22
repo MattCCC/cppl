@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPEC: SPECEXPR-004, CALL-002, STATUSPROMO-001
 # A Law over a function whose purity was never established must not be proven:
-# an ordinary C++ function is not a mathematical function as far as C++L knows.
+# an ordinary C++ function is not a mathematical function as far as CPPL knows.
 set -euo pipefail
 
 CPPL="$1"

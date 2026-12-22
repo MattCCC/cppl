@@ -84,7 +84,7 @@ class Verdict {
 
     // An assumption the author stated explicitly (SPEC.md 27). This is not a
     // weaker kind of proof: nothing was proved, and the trust report names every
-    // one of these. It exists so that a gap C++L cannot close is recorded where
+    // one of these. It exists so that a gap CPPL cannot close is recorded where
     // it can be audited, instead of being closed silently.
     [[nodiscard]] static Verdict trusted(const Obligation& declaration);
 

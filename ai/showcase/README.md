@@ -1,4 +1,4 @@
-# Bugs C++L refuses
+# Bugs CPPL refuses
 
 Four small functions with a classic defect, written for this page. Each comes as
 ordinary C++ that compiles (`-plain`), as C++L that states what the function
@@ -17,7 +17,7 @@ cppl explain -std=c++20 ai/showcase/withdraw-refused.cpp          # why it is re
 cppl prove -std=c++20 ai/showcase/withdraw-fixed.cpp              # PROVEN
 ```
 
-A precondition moves the duty to the caller: C++L checks it in verified callers, and
+A precondition moves the duty to the caller: CPPL checks it in verified callers, and
 ordinary C++ that calls the function has to check it itself.
 
 `ai/check-examples.sh` checks every file here. The faulty functions are never run.

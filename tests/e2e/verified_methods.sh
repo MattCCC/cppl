@@ -5,7 +5,7 @@
 # Verified member functions: a statically bound member function is a verified
 # callable whose implicit object is storage (`fixtures/verified_methods.cpp`).
 # In every supported standard each contract is proven with nothing unresolved,
-# the program runs as written, and the runtime program C++L hands to Clang is
+# the program runs as written, and the runtime program CPPL hands to Clang is
 # the source with the contracts blanked: every class keeps its members and its
 # member functions, and it compiles as ordinary C++ on its own.
 set -euo pipefail

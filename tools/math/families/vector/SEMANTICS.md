@@ -121,4 +121,4 @@ within the product of the dimensions. Width zero gives an empty range.
 See `Bridges.lean`, `Higher.lean`, `Comparison.lean` and `Effects.lean`
 for the correspondence checks.
 The Lean proofs do not check the implementation of the decoder. Every
-generated declaration needs independent C++L evidence.
+generated declaration needs independent CPPL evidence.

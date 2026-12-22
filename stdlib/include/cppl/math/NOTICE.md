@@ -1,15 +1,15 @@
 # Third-party mathematical declarations
 
-C++L contributors extracted and translated selected statements, including
+CPPL contributors extracted and translated selected statements, including
 their hypotheses, into the accompanying headers. The matching environment
 records in `tools/math/library.ir` identify every source module and name.
 The original implementations and proof terms are not distributed here.
-C++L reconstructs the evidence independently.
+CPPL reconstructs the evidence independently.
 
 The schema selection in `tools/math/ports/release.tsv` links 316 Stdlib
 and 62 Mathematical Components declarations to their C++L names and
 binder roles. The corresponding records, module paths and dependency
-lists are preserved in `tools/math/library.ir`. C++L contributors translated
+lists are preserved in `tools/math/library.ir`. CPPL contributors translated
 the statements into the natural, positive and signed arithmetic headers.
 
 ## Rocq Standard Library
@@ -40,24 +40,24 @@ selections are under the [Apache License 2.0](third_party/Apache-2.0.txt).
 The same license applies to the original nine selected declarations from
 [Batteries](https://github.com/leanprover-community/batteries/tree/8da40b72fece29b7d3fe3d768bac4c8910ce9bee/Batteries/Data),
 pinned by the Mathlib Lake manifest. They come from Batteries.Data.List.Lemmas,
-Batteries.Data.List.Perm and Batteries.Data.Vector.Lemmas. C++L specializes
+Batteries.Data.List.Perm and Batteries.Data.Vector.Lemmas. CPPL specializes
 them to its sequence operations and reconstructs their proofs locally.
 The 577 later typed translations include 509 Lean Init and 64 Mathlib
-statements plus four from Batteries.Data.Nat.Bisect. C++L contributors
+statements plus four from Batteries.Data.Nat.Bisect. CPPL contributors
 translated the types and premises into ASCII declarations and proved
 the resulting statements in C++L. See the [typed module notices](third_party/Lean-typed-notices.txt)
 and the source links in `tools/math/ports/typed-release.tsv`.
 
 The [recovery manifest](../../../../tools/math/ports/recovered.tsv)
 identifies another 125 Stdlib, seven Mathematical Components and 660
-Lean declarations translated by C++L contributors. The Lean selection
+Lean declarations translated by CPPL contributors. The Lean selection
 includes 348 Mathlib records, 310 Lean Init records, one Lean Std record
 and one Batteries record. See the [original module notices](third_party/Lean-recovery-notices.txt).
 The revisions and licenses above also apply to this selection.
 
 The [next batch](../../../../tools/math/ports/accepted.tsv) identifies 69
 Stdlib, nine Mathematical Components and 358 Lean declarations translated
-by C++L contributors. The Lean selection includes 255 Mathlib records,
+by CPPL contributors. The Lean selection includes 255 Mathlib records,
 99 Lean Init records, two Lean Std records and two Batteries records.
 See the [original module notices](third_party/Lean-batch-notices.txt).
 The revisions and licenses above apply to these declarations.

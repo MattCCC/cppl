@@ -151,7 +151,7 @@ FormalScopes formal_scopes(const TokenStream& stream, const Syntax& syntax, cons
     return scopes;
 }
 
-// A directive other than a line marker that C++L cannot keep where it was
+// A directive other than a line marker that CPPL cannot keep where it was
 // written, refused by name (SPEC.md ERASE-017).
 //
 // Erasure keeps every directive in the program exactly where it stands. The

@@ -25,7 +25,7 @@ using bridge::presumed_location;
 // Whether two Clang types denote the same modeled value. Qualifiers are not
 // part of a value, so a read of a `const` local is the value it holds; two
 // spellings that Clang laid out identically are the same machine integer. A
-// type C++L does not model is never "the same" as anything.
+// type CPPL does not model is never "the same" as anything.
 // Whether a value of `type` carries a refinement anywhere in it: its own, or
 // one of a member or an element it is made of (SPEC.md 17.2.1). Past the depth
 // places are tracked to, the answer is yes, which only costs an obligation.

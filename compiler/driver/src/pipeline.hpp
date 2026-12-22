@@ -96,7 +96,7 @@ struct PipelineRequest {
     // A diagnostic a caller wants reported, with an explanatory note, when
     // recognition produces non-empty C++L syntax before projection proceeds.
     // Lets the CLI reject a case recognition alone cannot rule out (a header,
-    // or one compiled in a language C++L does not verify, containing C++L constructs) without recognizing the text a
+    // or one compiled in a language CPPL does not verify, containing C++L constructs) without recognizing the text a
     // second time.
     struct Rejection {
         std::string message;
@@ -251,7 +251,7 @@ struct PipelineOutcome {
 // recognition (compile_unit's existing behaviour, preserved exactly).
 [[nodiscard]] PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine& engine);
 
-// The refusal of a unit that holds C++L and is compiled in a language C++L
+// The refusal of a unit that holds C++L and is compiled in a language CPPL
 // does not verify, as the CLI and the editor both report it (RFC 0032
 // CLI-001, CLI-024). An input with no `type` is a document named as a file
 // the CLI does not read, such as a `.c` or `.m` file, which the editor is

@@ -1,6 +1,6 @@
 # Additional Lean and Mathlib notices
 
-These modules contribute declarations to the C++L headers. The versions,
+These modules contribute declarations to the CPPL headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
 ### Init.Data.SInt.Bitwise

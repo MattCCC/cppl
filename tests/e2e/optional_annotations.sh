@@ -5,7 +5,7 @@
 #
 # SPEC: 3.2 (a macro may expand into C++L syntax), WORD-009
 #
-# Without the switch the file is ordinary C++, by Clang alone or by C++L, and
+# Without the switch the file is ordinary C++, by Clang alone or by CPPL, and
 # nothing is checked: a false contract builds there too. With it, each annotated
 # function is verified, a false contract is refused, and the program runs the
 # same.
@@ -61,14 +61,14 @@ for standard in c++17 c++20; do
         fail "Clang alone refused the false twin in $standard, which it cannot check"
 
     "$CPPL" "-std=$standard" "$run/money.cpp" -o "$run/unswitched" --cppl-trust-report > "$run/unswitched.log" 2>&1 ||
-        fail "C++L without the switch refused ordinary C++ in $standard"
+        fail "CPPL without the switch refused ordinary C++ in $standard"
     grep -Eq '^Function contracts proven: +0$' "$run/unswitched.log" ||
-        fail "C++L without the switch verified something in $standard"
+        fail "CPPL without the switch verified something in $standard"
 
     if ! "$CPPL" "-std=$standard" -DPROJECT_VERIFY "$run/money.cpp" -o "$run/verified" --cppl-trust-report \
         > "$run/verified.log" 2>&1; then
         cat "$run/verified.log" >&2
-        fail "C++L with the switch did not verify in $standard"
+        fail "CPPL with the switch did not verify in $standard"
     fi
     grep -Eq '^Function contracts proven: +1$' "$run/verified.log" || fail "the contract was not proven in $standard"
     grep -Eq '^Unresolved obligations: +0$' "$run/verified.log" || fail "an obligation stayed open in $standard"
@@ -76,7 +76,7 @@ for standard in c++17 c++20; do
 
     if "$CPPL" "-std=$standard" -DPROJECT_VERIFY "$run/money_false.cpp" -o "$run/verified_false" \
         > "$run/false.log" 2>&1; then
-        fail "C++L with the switch accepted a false contract in $standard"
+        fail "CPPL with the switch accepted a false contract in $standard"
     fi
     [ ! -e "$run/verified_false" ] || fail "the false twin produced a program in $standard"
     grep -Fq 'money_false.cpp:9:12: error [kernel-rejection]: return path' "$run/false.log" || {

@@ -200,7 +200,7 @@ revision. The checks below apply to the release commit.
 - [ ] The release archive builds reproducibly from the tagged commit, installs, passes its
   tests and is attested (`make release`, `integration_installed_package`, the workflow
   `Release`; `INSTALL.md`).
-- [ ] C++L has been applied to real projects it was not developed on, at least one of them
+- [ ] CPPL has been applied to real projects it was not developed on, at least one of them
   built by its own build system. The record in `STATUS.md` names for each what was
   verified, what was refused and why, and every defect found is fixed or listed.
 
@@ -349,7 +349,7 @@ and workflow control to the caller.
 
 # 1.9.0 - Industrial Hardening
 
-**Goal.** C++L can be operated by organizations with their own assurance and support
+**Goal.** CPPL can be operated by organizations with their own assurance and support
 requirements.
 
 **Scope.** More platforms, compilers and library implementations, each tested as the first

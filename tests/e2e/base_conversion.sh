@@ -8,7 +8,7 @@
 # argument or by a cast, as its first members, read at the value it had beside
 # a write of the same call that cannot reach it. In every supported standard
 # each contract is proven with nothing unresolved, the program runs as written,
-# and the runtime program C++L hands to Clang is the source with the contracts
+# and the runtime program CPPL hands to Clang is the source with the contracts
 # blanked: every class keeps its base and every cast its spelling, and the
 # program compiles as ordinary C++ on its own. The refused halves are in
 # `negative/base_conversion.sh`.

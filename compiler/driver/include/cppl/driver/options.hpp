@@ -43,7 +43,7 @@ enum class Language : std::uint8_t {
     // Objective-C++: `.mm`, `.M`, `-x objective-c++` or `-ObjC++`. Verified
     // C++ regions in it obey the rules of C++ ones (RFC 0032 CLI-011).
     ObjectiveCpp,
-    // A language C++L does not verify, selected for an input whose name says
+    // A language CPPL does not verify, selected for an input whose name says
     // C++ or Objective-C++: `-x c`, `-ObjC`, `-x cuda`. Such an input is
     // compiled as Clang selects and refused if it holds C++L constructs, never
     // read as C++ (RFC 0032 CLI-001).
@@ -80,9 +80,9 @@ struct Input {
 // What a question about the mode a unit is compiled in is asked in.
 [[nodiscard]] const char* source_type(Language language);
 
-// The command line, split into what C++L consumes and what Clang receives.
+// The command line, split into what CPPL consumes and what Clang receives.
 //
-// Everything C++L does not own is preserved in order and handed to Clang
+// Everything CPPL does not own is preserved in order and handed to Clang
 // unchanged: include paths, defines, warnings, target flags, optimization,
 // linker arguments (ARCHITECTURE.md 80).
 struct Options {
@@ -93,7 +93,7 @@ struct Options {
     std::vector<bool> option_value;
     std::vector<Input> inputs;
     // The position in `arguments` of every input, whatever it is -- a source
-    // C++L reads, another source, an object, a library -- in order: each
+    // CPPL reads, another source, an object, a library -- in order: each
     // argument that is neither an option nor an option's value.
     std::vector<std::size_t> positional;
     // The `-x` value in force at each of them, in the same order: empty where
@@ -175,7 +175,7 @@ struct Options {
 // `--include-directory`, 3 for `-sectcreate`, 0 for a flag, an option with its
 // value joined (`-Ifoo`, `--config=x`) or an input. Taken from the option table
 // of Clang 22, whose libclang makes the analysis and refuses an option it does
-// not know. Every argument list C++L hands on is cut only between one option
+// not know. Every argument list CPPL hands on is cut only between one option
 // with its values and the next, so no option takes another's argument as its
 // value in one command and not in another (SPEC.md ARITH-014).
 [[nodiscard]] std::size_t separate_values(std::string_view argument);

@@ -194,7 +194,7 @@ in_standard() {
     done
 
     # The hand-erased units are ordinary C++: they run the same alone, and each
-    # C++L-compiled unit links with the others' plain C++.
+    # CPPL-compiled unit links with the others' plain C++.
     for unit in text ledger statement; do
         "$CLANG" "-std=$standard" -c "$unit.reference.cpp" -o "$unit-plain-$standard.o"
     done

@@ -12,7 +12,7 @@ namespace cppl::erasure {
 
 // A shared header as Clang reads it in one language mode: the mode, as a
 // diagnostic names it ("C", "Objective-C", "C++", "Objective-C++"), the
-// header preprocessed in it, and the dialect C++L reads it in: Objective-C++
+// header preprocessed in it, and the dialect CPPL reads it in: Objective-C++
 // for Objective-C and Objective-C++, where `@` before an Objective-C keyword
 // is Objective-C's own and `@end` ends a container (RFC 0032 CLI-007).
 struct HeaderReading {
@@ -30,7 +30,7 @@ struct HeaderReading {
 // added, and none of a native declaration is altered.
 //
 // What is C++L is decided where Clang decides what the header means: in each
-// reading, the constructs C++L recognizes in the preprocessed header are traced
+// reading, the constructs CPPL recognizes in the preprocessed header are traced
 // back, token by token, to the bytes the header writes them in. Refused, with a
 // diagnostic and no text, is a header that:
 //

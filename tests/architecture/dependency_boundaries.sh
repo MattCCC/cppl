@@ -55,7 +55,7 @@ for library in "$@"; do
     symbols=$(nm -u -C "$library")
     undefined=$(awk '{ original = $0; gsub(/cppl::kernel::/, "") } /cppl::/ { print original }' <<< "$symbols")
     if [ -n "$undefined" ]; then
-        echo "$library links against other C++L components:" >&2
+        echo "$library links against other CPPL components:" >&2
         echo "$undefined" >&2
         exit 1
     fi

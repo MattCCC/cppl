@@ -3,7 +3,7 @@ name: cppl-cxx-semantics
 description: Model C++ runtime semantics for verification. Use for integers, conversions, pointers, references, ownership, object lifetime, aliasing, moves, destruction, exceptions, undefined behavior, atomics, concurrency, target behavior, or other proof-relevant C++ execution semantics.
 ---
 
-# C++L C++ Semantics
+# CPPL C++ Semantics
 
 Proof semantics must correspond to the C++ that actually executes.
 

@@ -5,7 +5,7 @@
 # name for the local, parameter, implicit object, member or element it is bound
 # to, or, bound to a temporary, an object of its own. In each standard every
 # contract is proven with nothing unresolved, the program runs as written, and
-# the runtime program C++L hands to Clang is the source with the contracts
+# the runtime program CPPL hands to Clang is the source with the contracts
 # blanked. The refused half is in `negative/object_references.sh`.
 set -euo pipefail
 CPPL="$1"

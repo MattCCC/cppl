@@ -40,7 +40,7 @@ if [ -n "$foreign" ]; then
 fi
 
 # 2. The built tool defines the kernel's check and the resource checker's, and
-#    no symbol of any other C++L component but the digest.
+#    no symbol of any other CPPL component but the digest.
 symbols=$(nm -C --defined-only "$RECHECK")
 if grep -Eq 'cppl::kernel::(apply_family|expand_membership|lowering::open_membership|define_recursive)\(' <<< "$symbols"; then
     echo "the rechecker links the derived definition builder" >&2
@@ -58,7 +58,7 @@ others=$(grep -E 'cppl::' <<< "$symbols" |
     grep -vE 'cppl::(kernel|resource|artifact)::|cppl::source::(Digest::|Hasher::|hash_bytes\(|\(anonymous namespace\)::(kRoundConstants|rotate_right\())' ||
     true)
 if [ -n "$others" ]; then
-    echo "the rechecker links C++L components other than the kernel, the resource checker and the formats:" >&2
+    echo "the rechecker links CPPL components other than the kernel, the resource checker and the formats:" >&2
     echo "$others" | head -n 20 >&2
     exit 1
 fi

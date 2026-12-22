@@ -176,7 +176,7 @@ same preprocessed input. Proof-only text is blanked with spaces, preserving
 line breaks and surviving directive lines. A `#pragma pack` inside a Law can
 still affect the layout of a later record. A line marker can affect the
 value of `__builtin_LINE()`. A non-line-marker directive in an expression
-or statement that C++L restates in generated C++ is refused where the rule
+or statement that CPPL restates in generated C++ is refused where the rule
 requires it (ERASE-017).
 
 Ordinary C++ following a replacement keeps its line and column. The

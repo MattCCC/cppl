@@ -44,7 +44,7 @@ value() {
     sed -n "s/^$1: *//p" "$run/first"
 }
 
-for field in 'C++L compiler' 'Source revision' 'Source tag' 'Source tree' 'Built with' 'Verification semantics' \
+for field in 'CPPL compiler' 'Source revision' 'Source tag' 'Source tree' 'Built with' 'Verification semantics' \
     'Verifier-semantics digest' 'Kernel version' 'Formal core version' 'Interface format version' 'Clang' \
     'Clang driver' 'Target' 'C++ mode' 'C++ standard library'; do
     [ "$(grep -c "^$field: " "$run/first")" -eq 1 ] || fail "the record does not state '$field' exactly once"

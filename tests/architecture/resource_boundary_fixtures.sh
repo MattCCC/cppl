@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The repository passing resource_boundary.sh shows only that today's includes
-# pass. Trees built for it show what it must refuse: a header of another C++L
+# pass. Trees built for it show what it must refuse: a header of another CPPL
 # component, whether by its path or by a bare name, and a private header taken
 # from a directory other than the including file's own.
 #

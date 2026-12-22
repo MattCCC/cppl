@@ -33,7 +33,7 @@ reported as resting on it.
 **Can I drop my tests and sanitizers?** No. They cover the code you did not verify, the
 libraries and the toolchain, none of which a contract speaks of.
 
-**Does C++L prove memory safety?** Not of a whole program in this release.
+**Does CPPL prove memory safety?** Not of a whole program in this release.
 [`STATUS.md`](STATUS.md) says what is checked, and under which options.
 
 **Is it ready for production?** [`README.md`](../README.md), "Status", and

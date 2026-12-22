@@ -99,7 +99,7 @@ From the repository root, run `bash tests/support/bounded.sh bash
 tools/math/families/multiset/check-bridges.sh` for both sets of bridges.
 Run `source-check.sh` the same way to replay the public theorems with
 the repository's Lean extractor and compare D1 bytes. Its log records
-upstream dependencies. This step gives no C++L proof status.
+upstream dependencies. This step gives no CPPL proof status.
 
 For a full partition use `bash tools/math/families/multiset/replay.sh
 FAMILY INPUT.ir FRESH_OUTPUT RENDER_DIR`. Supply a render of the existing

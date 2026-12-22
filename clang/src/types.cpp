@@ -538,7 +538,7 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references, const 
         return converted;
 
     // A volatile glvalue is read for its effect, not for a value that is a
-    // function of anything C++L models, so it is not a modeled type at all
+    // function of anything CPPL models, so it is not a modeled type at all
     // (AGENTS.md 11). `const` is not such a qualifier: it constrains writes,
     // and the value read is the ordinary one.
     if (clang_isVolatileQualifiedType(canonical) != 0) {

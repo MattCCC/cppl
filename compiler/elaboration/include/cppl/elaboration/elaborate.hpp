@@ -18,7 +18,7 @@
 
 namespace cppl::elaboration {
 
-// A declaration C++L could not give formal meaning to, and why.
+// A declaration CPPL could not give formal meaning to, and why.
 //
 // The reason is kept rather than discarded so that a law depending on this
 // declaration can explain itself instead of failing anonymously.

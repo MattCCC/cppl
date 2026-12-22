@@ -3,7 +3,7 @@ name: cppl-runtime-validation
 description: Design or modify C++L runtime validation for dynamic external values entering verified domains. Use for refined values from network, files, user input, FFI, environment, deserialization, sensors, or other data unavailable at compile time.
 ---
 
-# C++L Runtime Validation
+# CPPL Runtime Validation
 
 Runtime validation establishes properties of concrete runtime values.
 

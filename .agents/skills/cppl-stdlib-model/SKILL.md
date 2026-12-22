@@ -3,7 +3,7 @@ name: cppl-stdlib-model
 description: Add or change formal models for C++ standard-library facilities. Use for std types, algorithms, iterators, allocators, containers, smart pointers, strings, ranges, concurrency primitives, or other standard-library behavior used by verified C++L.
 ---
 
-# C++L Standard Library Model
+# CPPL Standard Library Model
 
 Keep the formal specification separate from a particular library implementation.
 

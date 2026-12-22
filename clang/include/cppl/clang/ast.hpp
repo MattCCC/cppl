@@ -18,7 +18,7 @@
 
 namespace cppl::clangbridge {
 
-// A narrow, typed mirror of the semantic facts C++L needs from Clang.
+// A narrow, typed mirror of the semantic facts CPPL needs from Clang.
 //
 // Everything here is a *resolved* fact: types are canonical, calls name the
 // overload Clang selected, and references name the declaration Clang bound.
@@ -472,7 +472,7 @@ struct CaseBinder {
     std::uint32_t index = 0;
 };
 
-// A construct Clang resolved but C++L does not model. Carrying the reason
+// A construct Clang resolved but CPPL does not model. Carrying the reason
 // keeps the failure explainable instead of silently dropping the expression.
 // Completion carries the value and the parameter values in the post-state.
 struct ReturnState {

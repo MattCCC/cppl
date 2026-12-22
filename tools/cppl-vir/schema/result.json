@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "C++L portable VIR result v1",
+  "title": "CPPL portable VIR result v1",
   "type": "object",
   "properties": {
     "format": { "const": "cppl-vir-result-1" },

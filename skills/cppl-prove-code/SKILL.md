@@ -17,7 +17,7 @@ specification alone.
    include paths, macros, target, imports and semantic flags. Use the project's
    real compile command as the source of truth.
 2. If supported by the installed version, prepend `check`, `prove` or `explain`
-   to the compiler arguments after `cppl`. Drop artifact-emitting C++L flags for
+   to the compiler arguments after `cppl`. Drop artifact-emitting CPPL flags for
    those read-only commands. For one obligation use
    `cppl explain --cppl-obligation=<id> ...`, with the actual reported ID and
    original source arguments. Capture goal, hypotheses, source location, status,

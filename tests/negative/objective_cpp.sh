@@ -149,7 +149,7 @@ cat "$2/objective_cpp/objective_c.mm" "$other" > "$run/objective_c_and_cppl.mm"
 refuse objective-c-words-and-cppl "$run/objective_c_and_cppl.mm" \
     "error [unsupported-semantics]: '$run/objective_c_and_cppl.mm' contains C++L constructs and is compiled as 'objective-c', selected by '-x objective-c', a language C++L does not verify" \
     -- -x objective-c
-# A native Objective-C unit is the native compiler's: C++L does not read it,
+# A native Objective-C unit is the native compiler's: CPPL does not read it,
 # and Clang refuses its C++L.
 cp "$other" "$run/native.m"
 refuse native-objective-c "$run/native.m" "native.m:7:1: error: unknown type name 'verified'"

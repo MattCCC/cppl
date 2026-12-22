@@ -21,7 +21,7 @@
 #     erased for C and C++, with a warning naming each mode that does not
 #     read it;
 #   - a C caller and a C++ caller compiled by plain Clang against the erased
-#     header link with the object C++L wrote for half.cpp, so the linkage is the
+#     header link with the object CPPL wrote for half.cpp, so the linkage is the
 #     one the header gives, and print what half.cpp computes; the same callers
 #     read as Objective-C and Objective-C++ are accepted;
 #   - a C++L caller relies on half's contract through half.h and half.cpp's
@@ -221,7 +221,7 @@ unread_modes() {
         fail "not_objective.h is refused as Objective-C, but not by its own #error"
 }
 
-# expect_refused <name> <log> <diagnostic> <command...>: the C++L compile is
+# expect_refused <name> <log> <diagnostic> <command...>: the CPPL compile is
 # refused with <diagnostic> and writes no program.
 expect_refused() {
     local name="$1" log="$2" diagnostic="$3"

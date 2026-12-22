@@ -61,7 +61,7 @@ compared() {
             exit 1
         fi
     done
-    # The one warning C++L itself gives: the loop in `count` states no
+    # The one warning CPPL itself gives: the loop in `count` states no
     # measure, so its contract is proven for partial correctness only (SPEC.md
     # CORRECT-002). Anything else on the error stream is Clang's.
     if ! grep -q "warning \[partial-correctness\]: the contract of 'count' is proven for partial correctness only" \

@@ -28,7 +28,7 @@ constexpr std::array kRules = {
          "A construct could not be given formal meaning.",
          "Restate it inside the verified subset (docs/STATUS.md)."},
     Rule{"cppl.compiler.unsupported-semantics", Level::Error, Origin::Compiler, false,
-         "The code, or the build configuration, is outside what C++L models.",
+         "The code, or the build configuration, is outside what CPPL models.",
          "The message and its notes name what is not modeled: change that construct or configuration, or keep "
          "it out of verified code."},
     Rule{"cppl.compiler.proof-failure", Level::Error, Origin::Compiler, false,

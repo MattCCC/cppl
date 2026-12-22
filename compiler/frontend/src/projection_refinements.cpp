@@ -97,7 +97,7 @@ void Projector::project_refinements() {
             parameters += ", ";
         }
         // `self` is an ordinary parameter of the base type, which is what makes
-        // it a name Clang resolves rather than one C++L invents (SPEC.md 17.1).
+        // it a name Clang resolves rather than one CPPL invents (SPEC.md 17.1).
         parameters += spelled_tokens(stream, refinement.base) + " self";
 
         Generated replacement;

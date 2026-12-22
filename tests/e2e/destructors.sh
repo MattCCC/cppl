@@ -8,7 +8,7 @@
 # that leaves it, the latest declared first. Each destruction owes the
 # destructor's precondition. In every supported standard each contract and each
 # such precondition is proven with nothing unresolved, the program runs as
-# written, and the runtime program C++L hands to Clang is the source with the
+# written, and the runtime program CPPL hands to Clang is the source with the
 # contracts blanked: each destructor keeps its body, in the class or out of
 # line, and the program compiles as ordinary C++ on its own. The refused halves
 # are in `negative/destructors.sh`.

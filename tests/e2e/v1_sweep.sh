@@ -394,7 +394,7 @@ CLOSURE
     "$CLANG" stock.runtime.o intake.runtime.o desk.runtime.o -o emitted
     runs_as_stated ./emitted
 
-    # Each C++L-compiled unit links with the others' erasure built by Clang.
+    # Each CPPL-compiled unit links with the others' erasure built by Clang.
     "$CLANG" stock.runtime.o intake.o desk.runtime.o -o mixed
     runs_as_stated ./mixed
 }

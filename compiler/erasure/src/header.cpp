@@ -143,7 +143,7 @@ class WrittenHeader {
     std::map<std::uint32_t, std::vector<std::size_t>> lines_;
 };
 
-// One reading of the header: what C++L recognizes in it, which lines of the
+// One reading of the header: what CPPL recognizes in it, which lines of the
 // header it reads, and which written token each token it reads there is.
 struct Reading {
     std::string_view mode;
@@ -282,7 +282,7 @@ void refuse_undeletable(const Reading& reading, diagnostics::Engine& engine) {
         refused(layout.clause_region,
                 "the contract of '" + layout.function_name +
                     "', which is not 'verified', cannot be erased from a shared header",
-                "C++L checks no contract of a function that is not verified, so nothing says what its clauses mean; "
+                "CPPL checks no contract of a function that is not verified, so nothing says what its clauses mean; "
                 "mark the function 'verified' or remove the clauses (SPEC.md TU-009)");
     }
 }
@@ -606,7 +606,7 @@ bool check_erased_reading(std::string_view path, const HeaderReading& original, 
         forward(after_engine, original.mode, reported, engine);
         refuse(engine, source::SourceLocation{std::string(path), 1, 1},
                "the erased header does not read as ordinary " + mode,
-               "C++L reports an error in it where it reports none in the header (SPEC.md TU-007)");
+               "CPPL reports an error in it where it reports none in the header (SPEC.md TU-007)");
         return false;
     }
 

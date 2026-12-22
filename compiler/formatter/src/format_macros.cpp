@@ -3,7 +3,7 @@
 // macro, so the word before `verified`, `pure` or `unsafe` hides the
 // declaration from the recognizer the compiler reads past once that word is
 // expanded. Such a declaration is read with its macros blanked, and laid out
-// as C++L where the file defines each macro as something C++L reads past;
+// as C++L where the file defines each macro as something CPPL reads past;
 // where the formatter cannot see that, it is left exactly as written.
 
 #include "cppl/diagnostics/diagnostic.hpp"
@@ -32,7 +32,7 @@ using frontend::Token;
 using frontend::TokenKind;
 
 // A `verified`, `pure` or `unsafe` the reading as written does not recognize,
-// preceded by a macro: the macros and what C++L reads past among them, back to
+// preceded by a macro: the macros and what CPPL reads past among them, back to
 // the declaration's first token.
 struct Led {
     std::size_t keyword = 0;             // the keyword's first byte
@@ -74,7 +74,7 @@ std::optional<std::size_t> opening(const std::vector<Token>& tokens, std::size_t
     return std::nullopt;
 }
 
-// The macros before the keyword at `keyword`, walking back over what C++L
+// The macros before the keyword at `keyword`, walking back over what CPPL
 // reads past before one: ordinary specifiers, `extern "C"`, `[[...]]`,
 // `__attribute__((...))` and `__declspec(...)`. Any other word is a macro, and
 // a word with arguments, `API(default)`, is a function-like macro's use.
@@ -214,7 +214,7 @@ class Definitions {
     }
 
     // Whether every definition the file gives `name` is an object-like macro
-    // whose replacement C++L reads past before a declaration's keyword, as it
+    // whose replacement CPPL reads past before a declaration's keyword, as it
     // reads past what precedes `verified` once the macro is expanded. A name
     // the file does not define, as one an included header defines, is not.
     bool read_past(std::string_view name) {

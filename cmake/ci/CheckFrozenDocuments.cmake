@@ -91,7 +91,7 @@ foreach(constant IN ITEMS kKernelVersion kFormalCoreVersion)
 endforeach()
 
 if(problems)
-    message(FATAL_ERROR "Release stability checks for C++L ${version} failed:\n${problems}")
+    message(FATAL_ERROR "Release stability checks for CPPL ${version} failed:\n${problems}")
 endif()
 if(draft)
     message(STATUS "C++L ${version} drafts match the project version. Kernel and core version names agree.")

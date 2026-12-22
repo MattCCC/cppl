@@ -1,7 +1,7 @@
 # Agent benchmark
 
 A small, repeatable comparison of a coding agent with and without the
-[C++L skills](../../skills/README.md). It runs in minutes and complements the
+[CPPL skills](../../skills/README.md). It runs in minutes and complements the
 broader manual protocol in [`skills/EVALS.md`](../../skills/EVALS.md).
 
 `cppl-bench` is built with CPPL and is not installed. It calls no model itself: you

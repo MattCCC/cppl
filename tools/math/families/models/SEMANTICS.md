@@ -61,7 +61,7 @@ Neither order nor repetitions affect occurrence. In particular enumeration
 length cannot serve as set cardinality. Infinite means the negation of
 the corresponding existence statement. The pinned source bridges
 `finiteSet` and `finiteCarrier` retain the dependencies of the Lean
-enumeration proof in `bridges.tsv`. They add no C++L inference rules.
+enumeration proof in `bridges.tsv`. They add no CPPL inference rules.
 
 Images and ranges quantify over the source carrier with a fresh witness.
 Preimages evaluate the checked function at the observed point. Identity
@@ -311,7 +311,7 @@ The tests decode both full partitions and mutate edges in memory.
 Run `bash /path/to/tools/math/families/models/check.sh` from the compiled
 pinned Mathlib checkout with its Lean on PATH. The check compares the
 source theorem assumption closures against `bridges.tsv`. These entries
-grant no authority to the C++L kernel. Use the existing
+grant no authority to the CPPL kernel. Use the existing
 [general replay](../../ports/GENERAL-REPLAY.md) for target proofs.
 
 Keep the [Vector](../vector/NOTICES.md), [Multiset](../multiset/NOTICES.md)

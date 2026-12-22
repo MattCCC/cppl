@@ -148,7 +148,7 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     const bool stop_after_elaboration = request.stop_after_elaboration || !request.unverifiable.empty();
 
     // The language the build compiles the document in. A document compiled as
-    // C, Objective-C or another language C++L does not verify is verified in
+    // C, Objective-C or another language CPPL does not verify is verified in
     // none: its C++L is refused as `cppl` refuses it, and nothing of it is
     // checked as C++ (RFC 0032 CLI-001, CLI-024).
     const bool verifiable = input.language != Language::Unsupported;
