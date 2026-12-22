@@ -1,6 +1,8 @@
-# C++L - Provable C++ for the AI Era
+# CPPL
 
-> C++L extends supported C++ with compile-time Laws, contracts, proofs and refinements. Proof-only information is erased before ordinary native compilation. Verification is explicit, not a guarantee about all C++ code.
+> Formal verification through mathematics, proofs and laws. Starting with C++. Built for multiple programming languages.
+
+CPPL is the verification project and its shared infrastructure. Its C++ language extension, C++L (C++ with Laws), extends supported C++ with compile-time Laws, contracts, proofs and refinements; it is the only supported language today. Support for other languages is a long-term architectural direction, not a current feature. Proof-only information is erased before ordinary native compilation. Verification is explicit, not a guarantee about all C++ code.
 
 Read these files from the same release or source commit as the compiler. This index is a navigation aid, not a specification. Do not infer implemented features from planned syntax. The current kernel and source-to-proof correspondence have documented trust and maturity limits.
 

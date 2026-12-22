@@ -1,8 +1,8 @@
 # Research and acknowledgements
 
-C++L builds on decades of work in logic, type theory, formal verification and C++ systems engineering. It does not claim to have invented those foundations.
+CPPL builds on decades of work in logic, type theory, formal verification and C++ systems engineering. It does not claim to have invented those foundations.
 
-## Ideas that make C++L possible
+## Ideas that make CPPL possible
 
 | Idea | Why it matters |
 | --- | --- |

@@ -1,9 +1,10 @@
 <section class="hero wrap">
 <div class="hero-copy">
-<div class="eyebrow"><span class="dot"></span> OPEN SOURCE <span class="sep">/</span> EXPERIMENTAL LANGUAGE</div>
+<div class="eyebrow"><span class="dot"></span> CPPL <span class="sep">/</span> OPEN SOURCE <span class="sep">/</span> EXPERIMENTAL</div>
 <h1>Don&#39;t just test correctness.<br><em>Prove it.</em>
 </h1>
-<p class="lead">C++ with Laws brings machine-checkable intent to C++. Specify what must hold, verify the evidence, and ship ordinary native code.</p>
+<p class="lead"><strong>Formal verification through mathematics, proofs and laws.</strong><br>Starting with C++. Built for multiple programming languages.</p>
+<p class="sublead">CPPL starts with C++L (C++ with Laws), its C++ language extension, which brings machine-checkable intent to C++. Specify what must hold, verify the evidence, and ship ordinary native code. C++L is the only supported language today; other languages are a long-term direction, not a current feature.</p>
 <div class="actions"><a class="button primary" href="/learn/path/">Start learning <span>→</span></a><a class="button" href="/docs/install/">Get the compiler</a>
 </div>
 <p class="fine">C++ semantics · explicit trust · no runtime proof machinery<br><a href="/docs/language/">Explore the language handbook →</a></p>
@@ -92,6 +93,7 @@
 </div>
 </div>
 <p class="fine">A proof is relative to the language model, declared premises and trusted computing base. Unverified code is not automatically proven.</p>
+<p class="fine">Inside CPPL, resolved C++ behavior is lowered to CPPL VIR, the Verification Intermediate Representation. The CPPL Kernel checks the evidence for the resulting obligations, and CPPL Math provides the shared mathematical library. The long-term direction is for other language frontends, each with its own semantics and refinement obligations, to share this infrastructure. No such frontend exists today.</p>
 </section>
 <section class="wrap section split">
 <div>

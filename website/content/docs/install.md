@@ -1,4 +1,4 @@
-# Install C++L
+# Install CPPL
 
 Get the compiler, formatter and language server running on your machine, then verify a small program.
 

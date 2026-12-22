@@ -20,7 +20,7 @@ export function importSource({ cwd = process.cwd(), env = process.env } = {}) {
   });
   try {
     if (local && realpathSync(repo) !== realpathSync(git(['rev-parse', '--show-toplevel']).toString().trim())) {
-      throw Error('CPPL_SOURCE_DIR must be the root of a C++L checkout');
+      throw Error('CPPL_SOURCE_DIR must be the root of a CPPL checkout');
     }
     if (!local) {
       git(['init', repo], tmp);

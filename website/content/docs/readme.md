@@ -1,6 +1,8 @@
-# Welcome to C++L
+# Welcome to CPPL
 
 Learn how to add mathematical guarantees to C++ without rewriting your application or introducing a new runtime.
+
+CPPL is formal verification through mathematics, proofs and laws. Starting with C++. Built for multiple programming languages. Today it supports one language: C++L (C++ with Laws), its C++ language extension. Support for other languages is a long-term architectural direction, not a current feature.
 
 ## Why another way to write C++?
 

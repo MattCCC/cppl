@@ -1,6 +1,6 @@
-# What C++L can do today
+# What CPPL can do today
 
-C++L is ready for evaluation and for adding proofs alongside existing tests and reviews. It is not yet a replacement for every other assurance technique in production or safety-critical software.
+CPPL and its C++ language extension, C++L, are ready for evaluation and for adding proofs alongside existing tests and reviews. It is not yet a replacement for every other assurance technique in production or safety-critical software.
 
 ## What you can explore
 

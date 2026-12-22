@@ -42,17 +42,17 @@ export async function generate({ snapshot, notices={}, render, preview=false, ou
   }
   add('/learn/path/','C++L learning path','Follow a practical course on verified C++, from first contracts to safe arithmetic and proof review.',learning.index);
   for(const m of learning.entries)add(moduleUrl(m),m.title,m.description,learning.page(m),{article:true,scripts:['reading']});
-  add('/docs/','Language documentation','Practical C++L guides, language handbook, project information and authoritative language references.',ref.docsIndex());
-  add('/docs/repository-sources/','Original repository documents','Source inventory for C++L, maintained in GitHub.',ref.repositoryIndex(),{noindex:true});
+  add('/docs/','Language documentation','Practical C++L guides, the language handbook, CPPL project information and authoritative language references.',ref.docsIndex());
+  add('/docs/repository-sources/','Original repository documents','Source inventory for CPPL, maintained in GitHub.',ref.repositoryIndex(),{noindex:true});
   add('/docs/language/','C++L language handbook','Learn C++L constructs through practical examples, proof walkthroughs and exercises.',lp.index);
   for(const f of features)add(languageUrl(f),f.title,f.description,lp.page(f),{article:true,scripts:['reading']});
   add('/rfcs/','RFC archive','Browse C++L language design requests for comments and their recorded status.',ref.rfcIndex());
-  add('/status/','Implementation status','Understand C++L implementation coverage, platform support, assurance states and experimental release limitations.',ref.status());
+  add('/status/','Implementation status','Understand CPPL implementation coverage, platform support, assurance states and experimental release limitations.',ref.status());
   add('/guides/','C++L developer guides','Practical guides to C++ formal verification, contracts, laws, proofs, arithmetic, trust and adoption.',gp.index);
-  add('/blog/','Blog and release notes','Read C++L release notes and technical articles about formal verification.',gp.blog);
+  add('/blog/','Blog and release notes','Read CPPL release notes and technical articles about formal verification.',gp.blog);
   for(const doc of snapshot.docs){
     const guide=human.get(doc.slug), publicPage=ref.isPublic(doc);
-    const description=guide?.description||(publicPage?doc.description:'Original C++L repository document, maintained on GitHub.');
+    const description=guide?.description||(publicPage?doc.description:'Original CPPL repository document, maintained on GitHub.');
     add(docUrl(doc),guide?.title||doc.title,description,ref.document(doc,render),{noindex:!publicPage,article:!!guide,scripts:guide?['reading']:[]});
   }
   for(const g of guides)add(guideUrl(g),g.title,g.description,gp.guide(g),{article:true,scripts:['reading']});

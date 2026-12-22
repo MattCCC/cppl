@@ -2,8 +2,8 @@
   {
     "route": "/",
     "file": "home.html",
-    "title": "C++L - Provable C++, without replacing C++",
-    "description": "C++ with Laws adds machine-checkable contracts, proofs and explicit trust boundaries to supported C++, with proof erasure before native compilation.",
+    "title": "CPPL - Formal verification through mathematics, proofs and laws",
+    "description": "Formal verification through mathematics, proofs and laws. CPPL starts with C++L (C++ with Laws), which adds machine-checkable contracts, proofs and explicit trust boundaries to supported C++, with proof erasure before native compilation.",
     "noindex": false
   },
   {
@@ -24,7 +24,7 @@
     "route": "/research/",
     "file": "research.html",
     "title": "Formal foundations and research",
-    "description": "Explore C++L proof calculus, constructive evidence, machine semantics and trust model.",
+    "description": "Explore the CPPL proof calculus, constructive evidence, machine semantics and trust model.",
     "noindex": false
   },
   {
@@ -45,20 +45,20 @@
     "route": "/community/",
     "file": "community.html",
     "title": "Community and contributing",
-    "description": "Contribute to C++L, report compiler issues and participate in language design discussions.",
+    "description": "Contribute to CPPL, report compiler issues and participate in C++L language design discussions.",
     "noindex": false
   },
   {
     "route": "/faq/",
     "file": "faq.html",
     "title": "Frequently asked questions",
-    "description": "Answers about C++L, formal verification, C++ compatibility, performance, memory safety, tooling and proof coverage.",
+    "description": "Answers about CPPL, C++L, formal verification, C++ compatibility, performance, memory safety, tooling and proof coverage.",
     "noindex": false
   },
   {
     "route": "/use-cases/",
     "file": "use-cases.html",
-    "title": "C++L use cases",
+    "title": "CPPL use cases",
     "description": "Explore practical formal verification candidates in finance, parsing, protocols, algorithms and AI-assisted development.",
     "noindex": false
   },
@@ -66,7 +66,7 @@
     "route": "/search/",
     "file": "search.html",
     "title": "Search documentation",
-    "description": "Search the C++L reference and RFC archive.",
+    "description": "Search the CPPL documentation, C++L reference and RFC archive.",
     "noindex": true
   }
 ]

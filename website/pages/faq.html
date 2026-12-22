@@ -1,10 +1,16 @@
 <article class="wrap section narrow">
 <div class="eyebrow">REFERENCE / FAQ</div>
 <h1 class="page-title">Frequently asked questions</h1>
-<p class="lead">Straight answers for developers evaluating C++L.</p>
+<p class="lead">Straight answers for developers evaluating CPPL and C++L.</p>
 <div class="stack">
+<details class="doccard faq"><summary>What is CPPL?</summary>
+<p>CPPL is the formal verification project and its shared infrastructure: formal verification through mathematics, proofs and laws. It starts with C++. Its architecture separates language-specific frontends from the Verification Intermediate Representation (CPPL VIR), the verification kernel (CPPL Kernel) and the mathematical library (CPPL Math).</p>
+</details>
+<details class="doccard faq"><summary>Which programming languages are supported?</summary>
+<p>Only C++, through C++L. Support for other languages is a long-term architectural direction, not a current or scheduled feature. Any future frontend would need its own language semantics and refinement obligations.</p>
+</details>
 <details class="doccard faq"><summary>What is C++L?</summary>
-<p>C++ with Laws adds compile-time specifications and checked proof evidence to supported C++. Ordinary runtime computation remains native C++.</p>
+<p>C++L (C++ with Laws) is the C++ language extension of CPPL and its original supported language. It adds compile-time specifications and checked proof evidence to supported C++. Ordinary runtime computation remains native C++.</p>
 </details>
 <details class="doccard faq"><summary>Does it replace C++?</summary>
 <p>No. It is designed for incremental adoption within existing C++ codebases, subject to the supported subset and toolchain.</p>
@@ -28,7 +34,7 @@
 <p>No. Full memory safety requires modeled lifetime, ownership, access and library behavior. The current status and memory-safety RFCs define the scope.</p>
 </details>
 <details class="doccard faq"><summary>Is C++L production-ready?</summary>
-<p>The upstream project currently identifies itself as experimental. Check the release-specific status and trust model before adoption.</p>
+<p>The upstream CPPL project currently identifies itself as experimental. Check the release-specific status and trust model before adoption.</p>
 </details>
 <details class="doccard faq"><summary>Is the browser playground a real compiler?</summary>
 <p>No. It illustrates fixed examples and counterexamples. Use the actual upstream compiler for verification and certificates.</p>

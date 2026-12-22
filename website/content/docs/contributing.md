@@ -1,6 +1,6 @@
-# Contribute to C++L
+# Contribute to CPPL
 
-You can help improve C++L without being an expert in type theory. Clear examples, reproducible bugs, better diagnostics and accurate documentation are valuable contributions.
+You can help improve CPPL without being an expert in type theory. Clear examples, reproducible bugs, better diagnostics and accurate documentation are valuable contributions.
 
 ## Pick a starting point
 
