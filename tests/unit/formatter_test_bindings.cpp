@@ -87,8 +87,8 @@ CPPL_TEST(bindings_in_a_mathematical_law_body_use_every_form) {
 }
 
 // Inside a binding's body and inside an arm a binding gets the same header,
-// and the rest of its line, a trailing comment or a further statement
-// included, stays with it. The statement holding the arms is indented as
+// and a trailing comment stays on its line; a further statement on that line
+// begins a line of its own. The statement holding the arms is indented as
 // every statement of the body is.
 CPPL_TEST(nested_bindings_get_the_same_header_and_keep_their_line) {
     const std::string formatted = formatted_once("proof q(unsigned x) proves(x==x){\n"
@@ -114,7 +114,35 @@ CPPL_TEST(nested_bindings_get_the_same_header_and_keep_their_line) {
                               "            let z : x==x = k(x);\n"
                               "            exact z;\n"
                               "        }\n") != std::string::npos);
-    CPPL_CHECK(formatted.find("            let y = k(x); exact y;\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("            let y = k(x);\n"
+                              "            exact y;\n") != std::string::npos);
+}
+
+// Statements written on one line inside an arm or a binding's body each begin
+// a line of their own; a comment keeps its place, and only whitespace changes.
+CPPL_TEST(statements_on_one_line_in_an_arm_get_a_line_each) {
+    const std::string input = "proof q(unsigned x) proves(x==x){\n"
+                              "  let outer:x==x={ assume h : x==x;   exact h; }\n"
+                              "  induction x {\n"
+                              "    zero=>{ assume z : x==0u; /* base */ refl; }\n"
+                              "    successor(pred)=>{ refl; // step\n"
+                              "    }\n"
+                              "  }\n"
+                              "}\n";
+    const std::string formatted = formatted_once(input);
+    CPPL_CHECK(formatted.find("    let outer : x==x = {\n"
+                              "        assume h : x==x;\n"
+                              "        exact h;\n"
+                              "    }\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("        zero => {\n"
+                              "            assume z : x==0u; /* base */\n"
+                              "            refl;\n"
+                              "        }\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("        successor(pred) => {\n"
+                              "            refl; // step\n"
+                              "        }\n") != std::string::npos);
+    CPPL_CHECK_EQ(without_whitespace(formatted), without_whitespace(input));
+    CPPL_CHECK_EQ(formatted_once(formatted), formatted);
 }
 
 CPPL_TEST(a_statement_holding_arms_is_indented_to_its_depth) {

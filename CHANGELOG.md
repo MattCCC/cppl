@@ -1286,6 +1286,10 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   laid out instead of kept as written, and the connectives of a definition
   body are handed to clang-format as one operator; nine fixtures are respaced
   (`formatter_test`, `format_check`).
+- `cppl-format` kept statements written on one line inside an arm or a
+  binding's body on that line (`{ assume a : A; exact l; }`), where a proof's
+  own body gives each statement a line. Each statement now begins a line of
+  its own there too; comments keep their place (`formatter_test`).
 - The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
   order and a second `proves`, `invariant` or `decreases` name SPEC.md
   CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit
