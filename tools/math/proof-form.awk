@@ -93,7 +93,7 @@ function parse(d,    t,l,r,op,s,e,beginAt){
     if(bad)return 0
     op=tok[pos++]
     if(op==")")return l
-    if(op!="==" && op!="!=" && op!="->" && op!="&&" && op!="||" && op!="?")
+    if(op!="==" && op!="!=" && op!="==>" && op!="&&" && op!="||" && op!="?")
         return fail("operator")
     r=parse(d+1)
     if(op=="?"){
@@ -103,7 +103,7 @@ function parse(d,    t,l,r,op,s,e,beginAt){
     return node(op,l,r,e)
 }
 function readTree(text,   root){
-    gsub(/->|&&|\|\||==|!=|[(),!?:]/," & ",text)
+    gsub(/==>|&&|\|\||==|!=|[(),!?:]/," & ",text)
     n=split(text,tok," ");pos=1
     root=parse(0)
     if(pos!=n+1)return fail("trailing input")
@@ -116,10 +116,10 @@ function emit(i,    op,a,b,l,r){
     a=emit(l)
     if(op=="!")return "(!" a ")"
     b=emit(r)
-    if(op=="&&" && kind[l]=="->" && kind[r]=="->" &&
+    if(op=="&&" && kind[l]=="==>" && kind[r]=="==>" &&
        emit(left[l])==emit(right[r]) && emit(right[l])==emit(left[r]))
         return "(" emit(left[l]) " == " emit(right[l]) ")"
-    if(op=="->")return "((!" a ") || " b ")"
+    if(op=="==>")return "((!" a ") || " b ")"
     if(op=="&&")return "(" a " ? " b " : false)"
     if(op=="||")return "(" a " ? true : " b ")"
     if(op=="?")return "(" a " ? " b " : " emit(third[i]) ")"
@@ -133,7 +133,7 @@ function value(i,bits,    op,a,b){
     if(op=="!")return !a
     b=value(right[i],bits)
     if(op=="?")return a?b:value(third[i],bits)
-    if(op=="->")return !a || b
+    if(op=="==>")return !a || b
     if(op=="&&")return a && b
     if(op=="||")return a || b
     if(op=="==")return a==b

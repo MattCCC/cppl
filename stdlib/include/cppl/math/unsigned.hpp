@@ -8,10 +8,10 @@ law math_BitVec_add_comm(unsigned x2, unsigned x3)
     proves (((x2 + x3) == (x3 + x2)));
 
 law math_BitVec_add_left_eq_self(unsigned x2, unsigned x3)
-    proves (((((x2 + x3) == x3) -> (x2 == 0u)) && ((x2 == 0u) -> ((x2 + x3) == x3))));
+    proves (((((x2 + x3) == x3) ==> (x2 == 0u)) && ((x2 == 0u) ==> ((x2 + x3) == x3))));
 
 law math_BitVec_add_left_inj(unsigned x2, unsigned x3, unsigned x4)
-    proves (((((x2 + x4) == (x3 + x4)) -> (x2 == x3)) && ((x2 == x3) -> ((x2 + x4) == (x3 + x4)))));
+    proves (((((x2 + x4) == (x3 + x4)) ==> (x2 == x3)) && ((x2 == x3) ==> ((x2 + x4) == (x3 + x4)))));
 
 law math_BitVec_add_left_neg(unsigned x2)
     proves ((((0u - x2) + x2) == 0u));
@@ -38,7 +38,7 @@ law math_BitVec_allOnes_and(unsigned x2)
     proves ((((~0u) & x2) == x2));
 
 law math_BitVec_allOnes_le_iff(unsigned x2)
-    proves (((((~0u) <= x2) -> (x2 == (~0u))) && ((x2 == (~0u)) -> ((~0u) <= x2))));
+    proves (((((~0u) <= x2) ==> (x2 == (~0u))) && ((x2 == (~0u)) ==> ((~0u) <= x2))));
 
 law math_BitVec_allOnes_or(unsigned x2)
     proves ((((~0u) | x2) == (~0u)));
@@ -53,7 +53,7 @@ law math_BitVec_and_zero(unsigned x2)
     proves (((x2 & 0u) == 0u));
 
 law math_BitVec_eq_sub_iff_add_eq(unsigned x2, unsigned x3, unsigned x4)
-    proves ((((x2 == (x4 - x3)) -> ((x2 + x3) == x4)) && (((x2 + x3) == x4) -> (x2 == (x4 - x3)))));
+    proves ((((x2 == (x4 - x3)) ==> ((x2 + x3) == x4)) && (((x2 + x3) == x4) ==> (x2 == (x4 - x3)))));
 
 law math_BitVec_le_antisymm(unsigned x2, unsigned x3)
     expects ((x2 <= x3) && (x3 <= x2))
@@ -67,10 +67,10 @@ law math_BitVec_le_trans(unsigned x2, unsigned x3, unsigned x4)
     proves ((x2 <= x4));
 
 law math_BitVec_le_zero_iff(unsigned x2)
-    proves ((((x2 <= 0u) -> (x2 == 0u)) && ((x2 == 0u) -> (x2 <= 0u))));
+    proves ((((x2 <= 0u) ==> (x2 == 0u)) && ((x2 == 0u) ==> (x2 <= 0u))));
 
 law math_BitVec_lt_allOnes_iff(unsigned x2)
-    proves ((((x2 < (~0u)) -> (x2 != (~0u))) && ((x2 != (~0u)) -> (x2 < (~0u)))));
+    proves ((((x2 < (~0u)) ==> (x2 != (~0u))) && ((x2 != (~0u)) ==> (x2 < (~0u)))));
 
 law math_BitVec_lt_trans(unsigned x2, unsigned x3, unsigned x4)
     expects ((x2 < x3) && (x3 < x4))
@@ -110,7 +110,7 @@ law math_BitVec_neg_add_mul_eq_mul_not(unsigned x2, unsigned x3)
     proves (((0u - (x2 + (x2 * x3))) == (x2 * (~x3))));
 
 law math_BitVec_neg_eq_iff_eq_neg(unsigned x2, unsigned x3)
-    proves (((((0u - x2) == x3) -> (x2 == (0u - x3))) && ((x2 == (0u - x3)) -> ((0u - x2) == x3))));
+    proves (((((0u - x2) == x3) ==> (x2 == (0u - x3))) && ((x2 == (0u - x3)) ==> ((0u - x2) == x3))));
 
 law math_BitVec_neg_eq_neg_one_mul(unsigned x2)
     proves (((0u - x2) == ((0u - 1u) * x2)));
@@ -119,10 +119,10 @@ law math_BitVec_neg_eq_not_add(unsigned x2)
     proves (((0u - x2) == ((~x2) + 1u)));
 
 law math_BitVec_neg_eq_zero_iff(unsigned x2)
-    proves (((((0u - x2) == 0u) -> (x2 == 0u)) && ((x2 == 0u) -> ((0u - x2) == 0u))));
+    proves (((((0u - x2) == 0u) ==> (x2 == 0u)) && ((x2 == 0u) ==> ((0u - x2) == 0u))));
 
 law math_BitVec_neg_inj(unsigned x2, unsigned x3)
-    proves (((((0u - x2) == (0u - x3)) -> (x2 == x3)) && ((x2 == x3) -> ((0u - x2) == (0u - x3)))));
+    proves (((((0u - x2) == (0u - x3)) ==> (x2 == x3)) && ((x2 == x3) ==> ((0u - x2) == (0u - x3)))));
 
 law math_BitVec_neg_mul_comm(unsigned x2, unsigned x3)
     proves ((((0u - x2) * x3) == (x2 * (0u - x3))));
@@ -146,19 +146,19 @@ law math_BitVec_not_add_one(unsigned x2)
     proves (((~(x2 + 1u)) == ((~x2) - 1u)));
 
 law math_BitVec_not_eq_comm(unsigned x2, unsigned x3)
-    proves (((((~x2) == x3) -> (x2 == (~x3))) && ((x2 == (~x3)) -> ((~x2) == x3))));
+    proves (((((~x2) == x3) ==> (x2 == (~x3))) && ((x2 == (~x3)) ==> ((~x2) == x3))));
 
 law math_BitVec_not_eq_neg_add(unsigned x2)
     proves (((~x2) == ((0u - x2) - 1u)));
 
 law math_BitVec_not_inj(unsigned x2, unsigned x3)
-    proves (((((~x2) == (~x3)) -> (x2 == x3)) && ((x2 == x3) -> ((~x2) == (~x3)))));
+    proves (((((~x2) == (~x3)) ==> (x2 == x3)) && ((x2 == x3) ==> ((~x2) == (~x3)))));
 
 law math_BitVec_not_le(unsigned x2, unsigned x3)
-    proves ((((!(x2 <= x3)) -> (x3 < x2)) && ((x3 < x2) -> (!(x2 <= x3)))));
+    proves ((((!(x2 <= x3)) ==> (x3 < x2)) && ((x3 < x2) ==> (!(x2 <= x3)))));
 
 law math_BitVec_not_lt(unsigned x2, unsigned x3)
-    proves ((((!(x2 < x3)) -> (x3 <= x2)) && ((x3 <= x2) -> (!(x2 < x3)))));
+    proves ((((!(x2 < x3)) ==> (x3 <= x2)) && ((x3 <= x2) ==> (!(x2 < x3)))));
 
 law math_BitVec_not_neg(unsigned x2)
     proves (((~(0u - x2)) == (x2 - 1u)));
@@ -183,16 +183,16 @@ law math_BitVec_sub_add_cancel(unsigned x2, unsigned x3)
 
 law math_BitVec_sub_le_sub_iff_le(unsigned x2, unsigned x3, unsigned x4)
     expects ((x4 <= x2) && (x4 <= x3))
-    proves (((((x2 - x4) <= (x3 - x4)) -> (x2 <= x3)) && ((x2 <= x3) -> ((x2 - x4) <= (x3 - x4)))));
+    proves (((((x2 - x4) <= (x3 - x4)) ==> (x2 <= x3)) && ((x2 <= x3) ==> ((x2 - x4) <= (x3 - x4)))));
 
 law math_BitVec_sub_left_inj(unsigned x2, unsigned x3, unsigned x4)
-    proves (((((x2 - x4) == (x3 - x4)) -> (x2 == x3)) && ((x2 == x3) -> ((x2 - x4) == (x3 - x4)))));
+    proves (((((x2 - x4) == (x3 - x4)) ==> (x2 == x3)) && ((x2 == x3) ==> ((x2 - x4) == (x3 - x4)))));
 
 law math_BitVec_sub_neg(unsigned x2, unsigned x3)
     proves (((x2 - (0u - x3)) == (x2 + x3)));
 
 law math_BitVec_sub_right_inj(unsigned x2, unsigned x3, unsigned x4)
-    proves (((((x4 - x2) == (x4 - x3)) -> (x2 == x3)) && ((x2 == x3) -> ((x4 - x2) == (x4 - x3)))));
+    proves (((((x4 - x2) == (x4 - x3)) ==> (x2 == x3)) && ((x2 == x3) ==> ((x4 - x2) == (x4 - x3)))));
 
 law math_BitVec_sub_self(unsigned x2)
     proves (((x2 - x2) == 0u));

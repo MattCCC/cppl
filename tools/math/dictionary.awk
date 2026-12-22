@@ -52,7 +52,6 @@ function bin(x,s,y){
     if(s=="&&" && x=="false")return "false"
     if(s=="||" && x=="false")return y
     if(s=="||" && y=="false")return x
-    if(s=="->" && y~/^contains\(/)y="(" y ")"
     return "(" x " " s " " y ")"
 }
 function neg(x){
@@ -63,7 +62,7 @@ function iff(x,y){
     if(y=="true")return x
     if(x=="false")return neg(y)
     if(y=="false")return neg(x)
-    return bin(bin(x,"->",y),"&&",bin(y,"->",x))
+    return bin(bin(x,"==>",y),"&&",bin(y,"==>",x))
 }
 function choose(c,x,y){
     if(c=="true")return x

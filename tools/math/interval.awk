@@ -21,7 +21,7 @@ function both(a,b){
     if(b=="false")return "(!" a ")"
     if(a=="true")return b
     if(b=="true")return a
-    return bin(bin(a,"->",b),"&&",bin(b,"->",a))
+    return bin(bin(a,"==>",b),"&&",bin(b,"==>",a))
 }
 function variable(   k,s){
     s=t[pos++];k=bound-substr(s,3)
@@ -170,7 +170,7 @@ function prop(d,top,    k,f,a,b,x,op,c){
         c=membership(d+1,"z")
         a=c;b=c;gsub(/z/,"x",a);gsub(/z/,"y",b)
         a=bin(bin(a,"&&",b),"&&","((x <= z) && (z <= y))")
-        return "(forall (" sortName " x) { (forall (" sortName " y) { (forall (" sortName " z) { " bin(a,"->",c) " }) }) })"
+        return "(forall (" sortName " x) { (forall (" sortName " y) { (forall (" sortName " z) { " bin(a,"==>",c) " }) }) })"
     }
     if(k=="a:3" && (f=="c:IsMin@[0]" || f=="c:IsMax@[0]")){
         take(natural?"c:Nat c:instLENat":"c:Int c:Int.instLEInt")
@@ -200,7 +200,7 @@ function prop(d,top,    k,f,a,b,x,op,c){
         x=top?"item":"j"
         a=membership(d+1,x);b=membership(d+1,x)
         if(a==b)return fail("reflexive")
-        a=(k=="a:4"?bin(a,"->",b):both(a,b))
+        a=(k=="a:4"?bin(a,"==>",b):both(a,b))
         if(top){args=args ", " sortName " item";return a}
         return "(forall (" sortName " j) { " a " })"
     }

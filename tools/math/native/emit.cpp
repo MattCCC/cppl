@@ -22,8 +22,8 @@ const Ops carriers{{"c:Nat", nat},
                    {"i:Corelib.Init.Datatypes.nat:0", nat},
                    {"i:Corelib.Numbers.BinNums.Z:0", integer},
                    {"i:Corelib.Init.Datatypes.bool:0", boolean}};
-const Ops logicOps{{"c:Iff", "<->"}, {"c:Corelib.Init.Logic.iff", "<->"},  {"c:And", "&&"},
-                   {"c:Or", "||"},   {"i:Corelib.Init.Logic.and:0", "&&"}, {"i:Corelib.Init.Logic.or:0", "||"}};
+const Ops logicOps{{"c:Iff", "<==>"}, {"c:Corelib.Init.Logic.iff", "<==>"}, {"c:And", "&&"},
+                   {"c:Or", "||"},    {"i:Corelib.Init.Logic.and:0", "&&"}, {"i:Corelib.Init.Logic.or:0", "||"}};
 const Ops booleanOps{{"c:Bool.and", "&&"},
                      {"c:Bool.or", "||"},
                      {"c:Bool.xor", "!="},
@@ -191,7 +191,7 @@ class Emitter {
             if (wanted != prop)
                 return stuck("function-type");
             if (premise)
-                return bin(left, "->", right);
+                return bin(left, "==>", right);
             return "(forall (" + (domain.empty() ? unresolved(n[0], "binder-domain") : domain) + " " + id + ") { " +
                    right + " })";
         }

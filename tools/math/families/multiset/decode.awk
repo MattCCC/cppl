@@ -342,11 +342,11 @@ function setRelation(n,d,k,top,    f,x,y){
     if(f=="Ne")return neg(every(k,iff(x,y),0))
     if(f=="HasSubset.Subset"){
         requireOp(arg(n,2),"Finset.instHasSubset")
-        return every(k,bin(x,"->",y),top)
+        return every(k,bin(x,"==>",y),top)
     }
     if(f=="Disjoint"){
         requireOp(arg(n,2),"Finset.partialOrder");requireOp(arg(n,3),"Finset.instOrderBot")
-        return every(k,bin(x,"->",neg(y)),top)
+        return every(k,bin(x,"==>",neg(y)),top)
     }
     if(f=="HasSSubset.SSubset"){
         requireOp(arg(n,2),"Finset.instHasSSubset")
@@ -355,7 +355,7 @@ function setRelation(n,d,k,top,    f,x,y){
     unsupported(n)
 }
 function strictSupport(k,x,y){
-    return bin(every(k,bin(x,"->",y),0),"&&",neg(every(k,bin(y,"->",x),0)))
+    return bin(every(k,bin(x,"==>",y),0),"&&",neg(every(k,bin(y,"==>",x),0)))
 }
 function positive(x){return bin(zero,"<",x)}
 # All enumerations of a finite bag have the same size and predicate
@@ -363,7 +363,7 @@ function positive(x){return bin(zero,"<",x)}
 function prefix(seq,s,p,    bounds,step){
     bounds=bin(bin("size(" s ")","==",bin("size(" seq ")","+",one)),"&&",bin("at(" s ", " zero ")","==",zero))
     step=bin("at(" s ", (j + " one "))","==",bin("at(" s ", j)","+",cond(p,one,zero)))
-    return bin(bounds,"&&",quant("forall","@N","j",bin(bin("j","<","size(" seq ")"),"->",step)))
+    return bin(bounds,"&&",quant("forall","@N","j",bin(bin("j","<","size(" seq ")"),"==>",step)))
 }
 function enumeration(i,    s,c,p){
     s="items" i;c="freq" i
@@ -577,7 +577,7 @@ function maximum(n,d,    k,p,v,key){
     if(key in maxima)return maxima[key]
     v="peak" ++fresh;k="value" fresh;maxima[key]=v
     parameter("@N",v)
-    p=bin(positive(countAt(n,d,k)),"->",bin(k,"<=",v))
+    p=bin(positive(countAt(n,d,k)),"==>",bin(k,"<=",v))
     premise(quant("forall","@N",k,p))
     premise(bin(bin(v,"==",zero),"||",positive(countAt(n,d,v))))
     return v
@@ -627,7 +627,7 @@ function otherProp(n,d,top,    f,x,y,i,k,b){
     if(f=="Function.Injective"){
         i=arg(n,3);x="left" ++fresh;y="right" fresh
         b=bin(transform(i,d,x),"==",transform(i,d,y))
-        return quant("forall","@Z",x,quant("forall","@Z",y,bin(b,"->",bin(x,"==",y))))
+        return quant("forall","@Z",x,quant("forall","@Z",y,bin(b,"==>",bin(x,"==",y))))
     }
     if(f=="Eq" && op[arg(n,1)]=="List"){
         if(op[arg(n,2)]=="Multiset.toList"){
@@ -659,7 +659,7 @@ function otherProp(n,d,top,    f,x,y,i,k,b){
         x=imageCount(last(n,1),d,k,"~");y=imageCount(last(n,0),d,k,"~")
         if(f=="List.Perm" || f=="List.Subperm")return every(k,bin(x,f=="List.Perm"?"==":"<=",y),top)
         if(f=="HasSubset.Subset")requireOp(arg(n,2),"List.instHasSubset")
-        return every(k,bin(positive(x),"->",f=="List.Disjoint"?neg(positive(y)):positive(y)),top)
+        return every(k,bin(positive(x),"==>",f=="List.Disjoint"?neg(positive(y)):positive(y)),top)
     }
     if(f=="var" && ar[n]==1)return predicate(arg(n,0),d,element(arg(n,1),d))
     if(f=="Membership.mem"){
@@ -720,7 +720,7 @@ function otherProp(n,d,top,    f,x,y,i,k,b){
         requireOp(arg(n,2),"Multiset.instHasSubset")
         b=positive(y)
     }
-    return every(k,bin(positive(x),"->",b),top)
+    return every(k,bin(positive(x),"==>",b),top)
 }
 
 # Only the canonical superclass projections of the commutative operations
@@ -934,7 +934,7 @@ function aggregate(n,d,m,g,    f,s,u,id,c,t,x,y,v,b){
             premise(bin("at(" c ", " zero ")","==",u))
             v=plug(g,"at(" t ", j)")
             x=bin("at(" c ", (j + " one "))","==",bin("at(" c ", j)",s,v))
-            premise(quant("forall","@N","j",bin(bin("j","<","size(" t ")"),"->",x)))
+            premise(quant("forall","@N","j",bin(bin("j","<","size(" t ")"),"==>",x)))
         }
         return "at(" aggregates[id] ", size(" t "))"
     }

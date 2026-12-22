@@ -115,11 +115,11 @@ function term(depth,    f,l,r,a,z,first,second,optimal) {
             first="(" boundDivisor(f,"divisor",l) " && " boundDivisor(f,"divisor",r) ")"
             second="(" boundDivisor(f,"divisor",a) " && " boundDivisor(f,"divisor",numeral(term(depth+1),z)) ")"
             if(first==second || length(first)+length(second)>740)return fail("divisor-pair")
-            return "(forall (@" (z?"Z":"N") " divisor) { ((" first " -> " second ") && (" second " -> " first ")) })"
+            return "(forall (@" (z?"Z":"N") " divisor) { ((" first " ==> " second ") && (" second " ==> " first ")) })"
         }
         first=boundDivisor(f,a,l)
         second=boundDivisor(f,a,r)
-        optimal="((" boundDivisor(f,"divisor",l) " && " boundDivisor(f,"divisor",r) ") -> " boundDivisor(f,"divisor",a) ")"
+        optimal="((" boundDivisor(f,"divisor",l) " && " boundDivisor(f,"divisor",r) ") ==> " boundDivisor(f,"divisor",a) ")"
         return "((" (z?"(" a " >= 0) && ":"") first " && " second ") && (forall (@" (z?"Z":"N") " divisor) { " optimal " }))"
     }
     if (f=="dvd") {
@@ -239,7 +239,7 @@ function term(depth,    f,l,r,a,z,first,second,optimal) {
     if ((a=="+" || a=="-" || a=="*") && r~/^[012]$/) l=numeral(l,z)
     if (!z && f=="sub" && saturate)
         return "((" l " < " r ") ? @N(0) : (" l " - " r "))"
-    if (f=="iff") return "((" l " -> " r ") && (" r " -> " l "))"
+    if (f=="iff") return "((" l " ==> " r ") && (" r " ==> " l "))"
     if (l==r && a=="==") return fail("reflexive")
     return "(" l " " a " " r ")"
 }

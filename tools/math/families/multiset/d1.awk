@@ -54,14 +54,13 @@ function requireOp(n,s){if(op[n]!=s)reject("instance")}
 function check(n,s){if(op[n]!=s)reject("type")}
 function wrap(x){if(length(x)>2000)reject("size");return "(" x ")"}
 function bin(x,s,y){
-    if(s=="->" && y~/^contains\(/)y=wrap(y)
     return wrap(x " " s " " y)
 }
 function neg(x){return wrap("!" x)}
 function iff(x,y){
     if(x=="true" || y=="true")return x=="true"?y:x
     if(x=="false" || y=="false")return neg(x=="false"?y:x)
-    return bin(bin(x,"->",y),"&&",bin(y,"->",x))
+    return bin(bin(x,"==>",y),"&&",bin(y,"==>",x))
 }
 function cond(c,x,y){return wrap(c " ? " x " : " y)}
 function minus(x,y){return cond(bin(x,"<",y),zero,bin(x,"-",y))}
@@ -117,12 +116,12 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
         if(k==""){
             x=prop(t,d,0);role[d+1]="proof"
             y=prop(arg(n,2),d+1,top)
-            return bin(x,"->",y)
+            return bin(x,"==>",y)
         }
         if(k~/^(p|f|pf|idx|dep|pair|partial|list|rows|blocks|tuple|pairs|shift|weight|rel)$/ || (k=="m" && withCard))reject("nested-domain")
         guard=constraint;role[d+1]=k
         y=prop(arg(n,2),d+1,top)
-        return quant("forall",sortOf[k],k (d+1),guard?bin(guard,"->",y):y)
+        return quant("forall",sortOf[k],k (d+1),guard?bin(guard,"==>",y):y)
     }
     if(f=="Exists"){
         t=arg(n,1);a=arg(n,2);check(a,"lambda")

@@ -23,7 +23,7 @@ function readForms(path,mode,    key,n,status,fields,kind){
     }
     if(status<0 || !n || close(path)!=0)exit 2
 }
-function splitProp(s,p,    i,c,n,k,op,depth,width){
+function splitProp(s,p,    i,c,n,k,op,found,depth,width){
     n=length(s)
     if(substr(s,1,1)!="(" || substr(s,n,1)!=")")return 0
     for(i=2;i<n;i++){
@@ -33,20 +33,22 @@ function splitProp(s,p,    i,c,n,k,op,depth,width){
         if(depth<0)return 0
         if(depth!=0 || c!=" ")continue
         op=substr(s,i+1,2)
+        if(substr(s,i+1,3)=="==>")op="==>"
         if(op=="? " || op==": ")return 0
-        if(op=="&&" || op=="||" || op=="->" ||
+        if(op=="&&" || op=="||" || op=="==>" ||
            (ordered && (op=="==" || op=="!=" || op=="<=" || op=="< "))){
             if(k)return 0
-            width=op=="< "?3:4
+            width=op=="< "?3:length(op)+2
             if(substr(s,i+width-1,1)!=" ")return 0
             k=i
+            found=op
         }
     }
     if(!k || depth!=0)return 0
-    p[1]=substr(s,2,k-2);p[2]=substr(s,k+1,2);p[3]=substr(s,k+width,n-k-width)
+    p[1]=substr(s,2,k-2);p[2]=found;p[3]=substr(s,k+width,n-k-width)
     return 1
 }
-# ((exists n, P n) && H) -> Q iff forall n, (P n && H) -> Q.
+# ((exists n, P n) && H) ==> Q iff forall n, (P n && H) ==> Q.
 # Only descend the left spine of conjunctions. Never open under negation,
 # implication or another binder. Keep the remaining conjuncts byte-exact.
 function openOffset(line,    start,end,s,p,body,tail,decl,i,c,depth,prefix){
@@ -108,16 +110,16 @@ function convert(s,d,    p,a,b,i){
     a=convert(p[1],d+1);b=convert(p[3],d+1)
     if(quantified || ordered)return "(" a " " p[2] " " b ")"
     if(dual){
-        if(p[2]=="->")return "(!(" a " && (!" b ")))"
+        if(p[2]=="==>")return "(!(" a " && (!" b ")))"
         if(p[2]=="&&")return "(!((!" a ") || (!" b ")))"
         return "(!((!" a ") && (!" b ")))"
     }
-    if(disjunction && p[2]=="->")return "((!" a ") || " b ")"
+    if(disjunction && p[2]=="==>")return "((!" a ") || " b ")"
     if(conditional || disjunction){
-        if(p[2]=="->")return "(" a " ? " b " : true)"
+        if(p[2]=="==>")return "(" a " ? " b " : true)"
         return "(" a " " p[2] " " b ")"
     }
-    if(p[2]=="->")return "((!" a ") || " b ")"
+    if(p[2]=="==>")return "((!" a ") || " b ")"
     if(p[2]=="&&")return "(" a " ? " b " : false)"
     return "(" a " ? true : " b ")"
 }

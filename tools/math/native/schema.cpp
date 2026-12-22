@@ -39,10 +39,10 @@ const std::map<string, std::pair<string, string>> constants{{"c:True", {"true", 
                                                             {"k:Corelib.Numbers.BinNums.Z:0:1", {"@Z(0)", integer}}};
 const std::map<string, string> logic{{"c:And", "&&"},
                                      {"c:Or", "||"},
-                                     {"c:Iff", "<->"},
+                                     {"c:Iff", "<==>"},
                                      {"i:Corelib.Init.Logic.and:0", "&&"},
                                      {"i:Corelib.Init.Logic.or:0", "||"},
-                                     {"c:Corelib.Init.Logic.iff", "<->"}};
+                                     {"c:Corelib.Init.Logic.iff", "<==>"}};
 const Set eq{"c:Eq", "c:Ne", "i:Corelib.Init.Logic.eq:0"};
 const std::map<string, string> structures{
     {"c:LE", "le"}, {"c:LT", "lt"}, {"c:Add", "add"}, {"c:Mul", "mul"}, {"c:Sub", "sub"}};
@@ -555,8 +555,7 @@ class Schema {
                 block("unsaturated-product", i);
             if (premise(n[0])) {
                 const auto p = render(n[0], prop);
-                return "(" + p + (phase >= 5 ? " ==> " : " -> ") +
-                       local({"expects"}, [&] { return render(n[1], prop); }) + ")";
+                return "(" + p + " ==> " + local({"expects"}, [&] { return render(n[1], prop); }) + ")";
             }
             auto ty = type(n[0]);
             return "(forall (" + ty + " " + id + ") { " + local({{}, id, ty}, [&] { return render(n[1], prop); }) +
@@ -765,7 +764,7 @@ class Schema {
             return binary(n[2], sign, n[3], ty);
         }
         if (logic.contains(op) && count == 2)
-            return binary(n[1], phase >= 5 && logic.at(op) == "<->" ? "<==>" : logic.at(op), n[2], prop);
+            return binary(n[1], logic.at(op), n[2], prop);
         if ((op == "c:Not" || op == "c:Corelib.Init.Logic.not") && count == 1)
             return demand("(!" + render(n[1], prop) + ")", prop);
         if ((op == "c:Exists" || op == "i:Corelib.Init.Logic.ex:0") && count == 2 && law[n[2]].kind == "lambda" &&

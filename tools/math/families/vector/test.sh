@@ -17,13 +17,13 @@ cut -f3 math-public.ir | sort > names
 grep -Fq $'List.vector_mem_5frange_27\tVector.mem_range\047' out/origins.tsv
 grep -Fq $'List.vector_mem_5fiff_5fgetElem_3f\tVector.mem_iff_getElem?' out/origins.tsv
 grep -F 'law math_List_vector_lex_5ftoArray(' out/candidates.tsv |
-    grep -qF '(pre1 < lex1) -> (contains(cmp3, at(s5, pre1))'
+    grep -qF '(pre1 < lex1) ==> contains(cmp3, at(s5, pre1))'
 grep -F 'law math_List_vector_any_5fbeq_27(' out/candidates.tsv |
-    grep -qF 'contains(at(cmp4, second1), third1))) -> (contains(cmp4, first1)'
+    grep -qF 'contains(at(cmp4, second1), third1))) ==> contains(cmp4, first1)'
 grep -F 'law math_List_vector_getD_5fmk(' out/candidates.tsv |
     grep -qF '(n5 < n2) ? at(s3, n5) : e6'
 grep -F 'law math_List_vector_map_5finj(' out/candidates.tsv |
-    grep -qF 'forall (@Seq<@Z> input1) { ((size(input1) == n1) ->'
+    grep -qF 'forall (@Seq<@Z> input1) { ((size(input1) == n1) ==>'
 grep -F 'law math_List_vector_get_5ffind_3f_5fmem(' out/candidates.tsv |
     grep -qF '&& (hit2 < n2))) proves'
 grep -F 'law math_List_vector_count_5fattach(' out/candidates.tsv |
@@ -31,7 +31,7 @@ grep -F 'law math_List_vector_count_5fattach(' out/candidates.tsv |
 grep -F 'law math_List_vector_idRun_5ffoldrM(' out/candidates.tsv |
     grep -qF 'at(fold1, @N(0)) == e5'
 grep -F 'law math_List_vector_finRange_5fsucc(' out/candidates.tsv |
-    grep -qF '(pos1 < (n1 + @N(1))) ->'
+    grep -qF '(pos1 < (n1 + @N(1))) ==>'
 grep -F 'law math_List_vector_findM_3f_5ftoList(' out/candidates.tsv |
     grep -qF 'contains(failed6, at(s7, hit2)) || contains(truth6, at(s7, hit2))'
 grep -F 'law math_List_vector_findSomeM_3f_5ftoArray(' out/candidates.tsv |
@@ -45,7 +45,7 @@ grep -F 'law math_List_vector_foldlM_5fappend(' out/candidates.tsv |
 grep -F 'law math_List_vector_foldrM_5fmk(' out/candidates.tsv |
     grep -qF '(contains(state1, j) && (contains(transition6, at(s8, (n4 - (j + @N(1)))))'
 grep -F 'law math_List_vector_foldlM_5fattachWith(' out/candidates.tsv |
-    grep -qF '(at(s6, pos1) == e8)) }) -> (contains(p7, e8))'
+    grep -qF '(at(s6, pos1) == e8)) }) ==> contains(p7, e8))'
 grep -Fq $'Vector.foldrM_append\tdecode\tsize' out/rejected.tsv
 grep -F 'law math_List_vector_contains_5fpush(' out/candidates.tsv |
     grep -qF 'contains(at(cmp3, e6), at(s4, pos2))'
@@ -61,9 +61,9 @@ grep -F 'law math_List_vector_getElem_5fmapFinIdx(' out/candidates.tsv | grep -q
 grep -F 'law math_List_vector_getElem_5fflatten(' out/candidates.tsv | grep -qF 'size(at(rows4, row4)) == n2'
 grep -F 'law math_List_vector_mem_5fzipIdx(' out/candidates.tsv | grep -qF '(at(s5, pairPos1) == e3) && ((n6 + pairPos1) == n4)'
 grep -F 'law math_List_vector_unattach_5fpush(' out/candidates.tsv | grep -qF 'contains(p3, at(s5, sub5))'
-grep -F 'law math_List_vector_find_3f_5fpush(' out/candidates.tsv | grep -qF '(j < hit2) -> (!contains('
+grep -F 'law math_List_vector_find_3f_5fpush(' out/candidates.tsv | grep -qF '(j < hit2) ==> (!contains('
 grep -F 'law math_List_vector_foldl_5fpush(' out/candidates.tsv | grep -qF 'at(fold1, @N(0)) == e5'
-grep -F 'law math_List_vector_lt_5ftrans(' out/candidates.tsv | grep -qF '(pre1 < lex1) -> '
+grep -F 'law math_List_vector_lt_5ftrans(' out/candidates.tsv | grep -qF '(pre1 < lex1) ==> '
 grep -F 'law math_List_vector_isEqv_5fiff_5frel(' out/candidates.tsv |
     grep -qF 'contains(rel5, at(s3, pos1)) && contains(at(rel5, at(s3, pos1)), at(s4, pos1))'
 grep -F 'law math_List_vector_getElem_5fhmul(' out/candidates.tsv | grep -qF '(e6 * at(s7, n8))'
@@ -111,11 +111,11 @@ grep -F 'law math_List_vector_isPrefixOf_2eeq_5f1(' out/candidates.tsv |
 grep -F 'law math_List_vector_decide_5fexists_5fmem(' out/candidates.tsv |
     grep -qF '((pos2 < n2) && contains(p4, at(s3, pos2)))'
 grep -F 'law math_List_vector_flatten_2eeq_5f1(' out/candidates.tsv |
-    grep -qF '(pos1 < (n3 * n2)) -> (at(at(rows4, ((n2 == @N(0)) ? @N(0) : (pos1 / n2)))'
+    grep -qF '(pos1 < (n3 * n2)) ==> (at(at(rows4, ((n2 == @N(0)) ? @N(0) : (pos1 / n2)))'
 grep -F 'law math_List_vector_flatMap_5fmk(' out/candidates.tsv |
-    grep -qF 'contains(blocks5, key5) -> (size(at(blocks5, key5)) == n3)'
+    grep -qF 'contains(blocks5, key5) ==> (size(at(blocks5, key5)) == n3)'
 grep -F 'law math_List_vector_compareLex_5feq_5fcompareLex_5ftoArray(' out/candidates.tsv |
-    grep -qF '(hit1 <= n2)) && ((hit1 < n2) -> ((contains(cmpFn3, at(s4, hit1))'
+    grep -qF '(hit1 <= n2)) && ((hit1 < n2) ==> ((contains(cmpFn3, at(s4, hit1))'
 grep -F 'law math_List_vector_compare_5feq_5fcompare_5ftoList(' out/candidates.tsv |
     grep -qF 'at(at(cmpOrd3, left3), right3) : @N(0)) : @N(0)) < @N(3)'
 grep -F 'law math_List_vector_instReflOrd(' out/candidates.tsv |

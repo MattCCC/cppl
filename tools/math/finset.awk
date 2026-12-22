@@ -73,9 +73,7 @@ function inst(name,eq){
 }
 function bin(a,s,b){
     if(length(a)+length(b)>820) return fail("size")
-    if(s=="->" && (a=="false" || b=="false"))return "((!" a ") || " b ")"
-    # A bare name after the implication is parsed as C++ member access.
-    if(s=="->" && (b=="true" || b~/^contains\(/))b="(" b ")"
+    if(s=="==>" && (a=="false" || b=="false"))return "((!" a ") || " b ")"
     return "(" a " " s " " b ")"
 }
 function iff(a,b){
@@ -83,7 +81,7 @@ function iff(a,b){
     # Avoid C++ member-access parsing when a predicate is next to the arrow.
     if(lattice && (a=="true" || b=="true" || a~/^contains\(/ || b~/^contains\(/))
         return bin(bin("(!" a ")","||",b),"&&",bin("(!" b ")","||",a))
-    return bin(bin(a,"->",b),"&&",bin(b,"->",a))
+    return bin(bin(a,"==>",b),"&&",bin(b,"==>",a))
 }
 function point(a,x){
     if(length(a)>1000 || length(x)>500 || index(x,"&"))return fail("size")
@@ -315,7 +313,7 @@ function setRelation(f,d,top,   m,n,a,b,x,y,agree,inject,onto,maps) {
         x="arg" ++fresh;y="arg" ++fresh
         agree=bin(lookup(m,x),"==",lookup(m,y))
         inject=bin(bin(point(a,x),"&&",point(a,y)),"&&",agree)
-        inject=bin(inject,"->",bin(x,"==",y))
+        inject=bin(inject,"==>",bin(x,"==",y))
         inject="(forall (@Z " x ") { (forall (@Z " y ") { " inject " }) })"
         if(f=="InjOn")return inject
     }
@@ -336,7 +334,7 @@ function setRelation(f,d,top,   m,n,a,b,x,y,agree,inject,onto,maps) {
 function globalRelation(f,   m,x,y,one,onto) {
     carrier();carrier();m=value("m")
     x="arg" ++fresh;y="arg" ++fresh
-    one=bin(bin(lookup(m,x),"==",lookup(m,y)),"->",bin(x,"==",y))
+    one=bin(bin(lookup(m,x),"==",lookup(m,y)),"==>",bin(x,"==",y))
     one="(forall (@Z " x ") { (forall (@Z " y ") { " one " }) })"
     onto="(forall (@Z " y ") { (exists (@Z " x ") { " bin(lookup(m,x),"==",y) " }) })"
     if(f=="c:Function.Injective@[1%2C%201]")return one
@@ -447,7 +445,7 @@ function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
         b=bin(point(a,"i"),"&&",point(a,"j"))
         if(f=="c:" family ".Nontrivial" lo)
             return "(exists (@Z i) { (exists (@Z j) { " bin(b,"&&","(i != j)") " }) })"
-        return "(forall (@Z i) { (forall (@Z j) { " bin(b,"->","(i == j)") " }) })"
+        return "(forall (@Z i) { (forall (@Z j) { " bin(b,"==>","(i == j)") " }) })"
     }
     if(s=="a:4" && (f=="c:HasSSubset.SSubset" lo || (lattice && f=="c:LT.lt" lo))){
         settype()

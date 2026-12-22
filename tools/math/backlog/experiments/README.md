@@ -278,8 +278,8 @@ uses exact source, ID and statement hashes to compare with later runs.
 ## Curried implications
 
 `curried.tsv.gz` records 352 unsuccessful alternatives from the library
-at c2fee6c9. For a conclusion containing `(A && B) -> C` the experiment
-tried `A -> (B -> C)` with the original guard order. Each row gives the
+at c2fee6c9. For a conclusion containing `(A && B) ==> C` the experiment
+tried `A ==> (B ==> C)` with the original guard order. Each row gives the
 source, candidate ID, SHA-256 of the original C++L statement, SHA-256 of
 the alternative statement and the outcome. Both hashes exclude the line
 terminator. No hypotheses were rewritten. The driver rejected 339 rows

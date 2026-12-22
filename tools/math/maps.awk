@@ -10,7 +10,6 @@ function bin(a,s,b){
     if(s=="||" && a=="true")return "true"
     if((s=="||" && b=="false") || (s=="&&" && b=="true"))return a
     if(length(a)+length(b)>820)return fail("size")
-    if(s=="->" && b~/^contains\(/)b="(" b ")"
     return "(" a " " s " " b ")"
 }
 function choose(c,a,b){
@@ -93,7 +92,7 @@ function relation(k,f,top,    i,j,m,n,h,x,y,a,b,opName){
             opName=substr(f,1,index(f,"@")-1)
             if(f!=opName sortPair(i,j))return fail("universe")
             m=mapping(i,j,0)
-            a=bin(bin(apply(m,x),"==",apply(m,y)),"->",bin(x,"==",y))
+            a=bin(bin(apply(m,x),"==",apply(m,y)),"==>",bin(x,"==",y))
             if(top && opName=="c:Function.Injective"){
                 points=", @Z " x ", @Z " y
                 return a
@@ -242,7 +241,7 @@ function proposition(d,top,    k,f,i,a,b,x,op){
         if(a==b)return fail("reflexive")
         if(f=="c:Iff"){
             if(index(a b," ? ") && (a b)!~/\((forall|exists) /)return bin(a,"==",b)
-            return bin(bin(a,"->",b),"&&",bin(b,"->",a))
+            return bin(bin(a,"==>",b),"&&",bin(b,"==>",a))
         }
         return bin(a,(f=="c:And"?"&&":"||"),b)
     }

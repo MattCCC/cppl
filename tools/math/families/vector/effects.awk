@@ -61,7 +61,7 @@ function effectEq(n,d,    typ,a,b,t,p,q){
     p=okEffect[a];q=okEffect[b]
     t=op[t]=="Option"?sameOption(a,b):iff(val[a],val[b])
     if(p=="true" && q=="true")return t
-    return bin(iff(p,q),"&&",bin(bin(p,"&&",q),"->",t))
+    return bin(iff(p,q),"&&",bin(bin(p,"&&",q),"==>",t))
 }
 # A finite map represents the values of an Option computation at each
 # prefix. Missing intermediate states propagate failure through bind.
@@ -148,7 +148,7 @@ function foldValue(n,d,prior,    f,k,b,t,a,s,r,l,c,x,z,p,h){
     p="contains(" c ", j)"
     if(has[k]!="true")p=bin(p,"&&",has[k])
     h=stateAt(c,bin("j","+",one),p,val[k])
-    premise(quant("forall","@N","j",bin(bin("j","<",l),"->",h)))
+    premise(quant("forall","@N","j",bin(bin("j","<",l),"==>",h)))
     has[k]="contains(" c ", " l ")";val[k]="at(" c ", " l ")"
     return k
 }

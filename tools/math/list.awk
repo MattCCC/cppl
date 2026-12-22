@@ -53,8 +53,6 @@ function instanceBinder(   k,f){
 }
 function bin(a,s,b){
     if(length(a)+length(b)>820)return fail("size")
-    # Keep an implication to a call distinct from C++ member access.
-    if(s=="->" && b~/^contains\(/)b="(" b ")"
     return "(" a " " s " " b ")"
 }
 function cond(a,b,c){
@@ -85,8 +83,8 @@ function testAt(a,v,i,operation,   x){
 function firstIndex(a,v,operation,    range,earlier,found){
     range=bin("RESULT","<=",len[a])
     earlier=operation?"(!" testAt(a,v,"j",operation) ")":bin(get(a,"j"),"!=",v)
-    earlier=bin(bin("j","<","RESULT"),"->",earlier)
-    found=bin(bin("RESULT","<",len[a]),"->",testAt(a,v,"RESULT",operation))
+    earlier=bin(bin("j","<","RESULT"),"==>",earlier)
+    found=bin(bin("RESULT","<",len[a]),"==>",testAt(a,v,"RESULT",operation))
     return localValue("@N",bin(range,"&&",bin(found,"&&","(forall (@N j) { " earlier " })")))
 }
 function prefixCounts(a,v,operation,   sizes,initial,step){
@@ -94,7 +92,7 @@ function prefixCounts(a,v,operation,   sizes,initial,step){
     initial=bin("at(RESULT, @N(0))","==","@N(0)")
     step=cond(testAt(a,v,"j",operation),"@N(1)","@N(0)")
     step=bin("at(RESULT, (j + @N(1)))","==",plus("at(RESULT, j)",step))
-    step=bin(bin("j","<",len[a]),"->",step)
+    step=bin(bin("j","<",len[a]),"==>",step)
     return localValue("@Seq<@N>",bin(sizes,"&&",bin(initial,"&&","(forall (@N j) { " step " })")))
 }
 # The rank of a retained element is the number of earlier matches.
@@ -104,7 +102,7 @@ function filtered(a,p,   ranks,size,point,result){
     ranks=prefixCounts(a,p,"predicate")
     size=bin("size(RESULT)","==","at(" ranks ", " len[a] ")")
     point=bin("at(RESULT, at(" ranks ", j))","==",get(a,"j"))
-    point=bin(bin(bin("j","<",len[a]),"&&",testAt(a,p,"j","predicate")),"->",point)
+    point=bin(bin(bin("j","<",len[a]),"&&",testAt(a,p,"j","predicate")),"==>",point)
     result=localValue("@Seq<@Z>",bin(size,"&&","(forall (@N j) { " point " })"))
     return make("size(" result ")","at(" result ", INDEX)")
 }
@@ -539,7 +537,7 @@ function segment(a,b,suffix,top,   c,idx,i,x,y){
     idx=top?"item":"j"
     i=suffix?plus(bin(len[b],"-",len[a]),idx):idx
     x=bin(idx,"<",len[a])
-    y=bin(x,"->",bin(get(a,idx),"==",get(b,i)))
+    y=bin(x,"==>",bin(get(a,idx),"==",get(b,i)))
     if(top)args=args ", @N item"
     else y="(forall (@N j) { " y " })"
     return bin(c,"&&",y)
@@ -553,7 +551,7 @@ function pairs(a,top,r,adjacent,   i,j,x,y){
     x=bin(j,"<",len[a])
     if(!adjacent)x=bin(bin(i,"<",j),"&&",x)
     y=r~/^r/?related(r,get(a,i),get(a,j)):bin(get(a,i),r?r:"!=",get(a,j))
-    y=bin(x,"->",y)
+    y=bin(x,"==>",y)
     if(!top)return "(forall (@N i" (adjacent?"":", @N j") ") { " y " })"
     args=args ", @N first" (adjacent?"":", @N second")
     return y
@@ -561,7 +559,7 @@ function pairs(a,top,r,adjacent,   i,j,x,y){
 function infix(a,b,   fits,point){
     fits=bin(plus("offset",len[a]),"<=",len[b])
     point=bin(get(a,"j"),"==",get(b,plus("offset","j")))
-    point=bin(bin("j","<",len[a]),"->",point)
+    point=bin(bin("j","<",len[a]),"==>",point)
     return "(exists (@N offset) { " bin(fits,"&&","(forall (@N j) { " point " })") " })"
 }
 # An embedding picks a distinct target position for each source position.
@@ -572,9 +570,9 @@ function embedding(a,b,relation,   sizes,bounds,matchAt,distinctAt,positions,bod
     if(relation=="c:List.Perm" lo)sizes=bin(sizes,"&&",bin(len[a],"==",len[b]))
     bounds=bin("at(positions, i)","<",len[b])
     matchAt=bin(get(a,"i"),"==",get(b,"at(positions, i)"))
-    bodyAt=bin(bin("i","<",len[a]),"->",bin(bounds,"&&",matchAt))
+    bodyAt=bin(bin("i","<",len[a]),"==>",bin(bounds,"&&",matchAt))
     distinctAt=bin("at(positions, i)",relation=="c:List.Sublist" lo?"<":"!=","at(positions, j)")
-    positions=bin(bin(bin("i","<","j"),"&&",bin("j","<",len[a])),"->",distinctAt)
+    positions=bin(bin(bin("i","<","j"),"&&",bin("j","<",len[a])),"==>",distinctAt)
     return "(exists (@Seq<@N> positions) { " bin(sizes,"&&",bin("(forall (@N i) { " bodyAt " })","&&",
         "(forall (@N i, @N j) { " positions " })")) " })"
 }
@@ -596,7 +594,7 @@ function boolean(d,    k,f,a,b,start){
         carrier();start=pos;a=seq(d+1);b=value("q")
         if(k=="a:5")fullRange(start,pos-1)
         if(f=="c:List.all" lo || f=="c:Array.all" lo)
-            return "(forall (@N j) { " bin(bin("j","<",len[a]),"->",testAt(a,b,"j","predicate")) " })"
+            return "(forall (@N j) { " bin(bin("j","<",len[a]),"==>",testAt(a,b,"j","predicate")) " })"
         return "(exists (@N j) { " bin(bin("j","<",len[a]),"&&",testAt(a,b,"j","predicate")) " })"
     }
     if(k=="a:1" && f=="c:Bool.not")return "(!" boolean(d+1) ")"
@@ -638,7 +636,7 @@ function prop(d,top,   start,result,rule,name,outer,ty){
     while(!bad && locals>start){
         name="aux" locals;rule=defs[locals]
         gsub(/RESULT/,name,rule)
-        result="(forall (" sorts[locals] " " name ") { " bin(rule,"->",result) " })"
+        result="(forall (" sorts[locals] " " name ") { " bin(rule,"==>",result) " })"
         locals--
     }
     return result
@@ -662,7 +660,7 @@ function quantified(d,exists,   begin,end,k,sort,ty,i,bodyProp,premise){
             role[++bound]="P";proof["P" bound]=""
             bodyProp=prop(d+1,0)
             bound--
-            return bin(premise,"->",bodyProp)
+            return bin(premise,"==>",bodyProp)
         }
         if(exists && exists!="c:Exists" (natList?"@[1]":"@[" universe[ty] "+1]"))return fail("quantifier-type")
         # A quantified element or list could observe an unbounded part
@@ -696,7 +694,7 @@ function readProp(d,top,  k,f,a,b,x,y,sign,start,key,indexKey){
     if(k=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
     if(k=="a:2" && (f=="c:And" || f=="c:Or" || f=="c:Iff")){
         a=prop(d+1,0);b=prop(d+1,0)
-        if(f=="c:Iff")return bin(bin(a,"->",b),"&&",bin(b,"->",a))
+        if(f=="c:Iff")return bin(bin(a,"==>",b),"&&",bin(b,"==>",a))
         return bin(a,(f=="c:And"?"&&":"||"),b)
     }
     if(k=="a:4" && (f=="c:LT.lt@[0]" || f=="c:LE.le@[0]")){
@@ -738,7 +736,7 @@ function readProp(d,top,  k,f,a,b,x,y,sign,start,key,indexKey){
         carrier()
         a=seq(d+1);b=seq(d+1)
         y=member(b,"z")
-        x=bin(member(a,"z"),"->",k=="a:4"?y:"(!" y ")")
+        x=bin(member(a,"z"),"==>",k=="a:4"?y:"(!" y ")")
         if(!top)return "(forall (" elementSort " z) { " x " })"
         args=args ", " elementSort " z"
         return x
@@ -748,7 +746,7 @@ function readProp(d,top,  k,f,a,b,x,y,sign,start,key,indexKey){
         pos++;a=boolean(d+1);b=boolean(d+1)
         if(b=="true")x=a
         else if(b=="false")x="(!" a ")"
-        else x=bin(bin(a,"->",b),"&&",bin(b,"->",a))
+        else x=bin(bin(a,"==>",b),"&&",bin(b,"==>",a))
         return f=="c:Eq@[1]"?x:"(!" x ")"
     }
     if(f=="c:List.Sublist" lo || f=="c:List.Perm" lo || f=="c:List.Subperm" lo){
@@ -793,7 +791,7 @@ function compareLists(a,b,sign,top,   c,idx,x,y){
     idx=top?"item":"j"
     x=bin(idx,"<",len[a])
     if(len[a]!=len[b])x=bin(x,"&&",bin(idx,"<",len[b]))
-    y=bin(x,"->",bin(get(a,idx),"==",get(b,idx)))
+    y=bin(x,"==>",bin(get(a,idx),"==",get(b,idx)))
     if(top)args=args ", @N item"
     else y="(forall (@N j) { " y " })"
     x=len[a]==len[b]?y:bin(c,"&&",y)

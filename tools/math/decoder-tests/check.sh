@@ -17,7 +17,7 @@ awk 'BEGIN {
     print "D1","lean","Set.other","Test",tree,"-","-"
 }' > set.ir
 awk -v rejected=set.err -f "$here/finset.awk" set.ir > set.out
-grep -Fq ' -> (contains(s2, item)))' set.out
+grep -Fq ' ==> contains(s2, item))' set.out
 grep -Fxq 'Set.other type-or-instance' set.err
 [[ $(wc -l < set.out) == 1 ]]
 
@@ -140,7 +140,7 @@ grep -Fq '((@Z(0) >= z) ? @Z(0) : z)' zero.out
 grep -Fq '@Z(((n >= @N(0)) ? n : @N(0)))' zero.out
 grep -Fq 'math_Nat_divide(@N n) proves ((@N(0) == 0));' zero.out
 grep -Fq 'math_Z_modulus(@Z z) proves ((z == (z + 0)));' zero.out
-grep -Fq '((n == 0) -> (n == 0))' zero.out
+grep -Fq '((n == 0) ==> (n == 0))' zero.out
 if grep -Eq '[/%]' zero.out; then exit 1; fi
 
 # Formal application spines. In the first theorem the Nat binder moves
@@ -548,7 +548,7 @@ awk 'BEGIN {
     b=") proves ((size(s) > 0));"
     print a "(" p " && " p ")" b
     print a "(" p " || " p ")" b
-    print a "(" p " -> " p ")" b
+    print a "(" p " ==> " p ")" b
     print a "(!" p ")" b
     print a "(exists (@N offset) { " p " })" b
     print a p ") proves ((startIndex == 1));"

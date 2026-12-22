@@ -2,55 +2,55 @@
 #pragma once
 
 law math_List_vector_allM_5fpure(@N n3, @Set<@Z> p6, @Seq<@Z> s7, @N hit2)
-    expects (((((size(s7) == n3) && (hit2 <= n3)) && ((hit2 < n3) -> (!contains(p6, at(s7, hit2))))) && (forall (@N j) { ((j < hit2) -> (!(!contains(p6, at(s7, j))))) })))
-    proves ((((!(hit2 < n3)) -> (forall (@N pos4) { ((pos4 < n3) -> (contains(p6, at(s7, pos4)))) })) && ((forall (@N pos4) { ((pos4 < n3) -> (contains(p6, at(s7, pos4)))) }) -> (!(hit2 < n3)))));
+    expects (((((size(s7) == n3) && (hit2 <= n3)) && ((hit2 < n3) ==> (!contains(p6, at(s7, hit2))))) && (forall (@N j) { ((j < hit2) ==> (!(!contains(p6, at(s7, j))))) })))
+    proves ((((!(hit2 < n3)) ==> (forall (@N pos4) { ((pos4 < n3) ==> contains(p6, at(s7, pos4))) })) && ((forall (@N pos4) { ((pos4 < n3) ==> contains(p6, at(s7, pos4))) }) ==> (!(hit2 < n3)))));
 
 law math_List_vector_all_5fbne(@N n2, @Z e3, @Seq<@Z> s5, @Map<@Z,@Set<@Z>> cmp4)
     expects ((size(s5) == n2))
-    proves ((((forall (@N pos1) { ((pos1 < n2) -> (!(contains(cmp4, e3) && contains(at(cmp4, e3), at(s5, pos1))))) }) -> (!(exists (@N pos2) { ((pos2 < n2) && (contains(cmp4, e3) && contains(at(cmp4, e3), at(s5, pos2)))) }))) && ((!(exists (@N pos2) { ((pos2 < n2) && (contains(cmp4, e3) && contains(at(cmp4, e3), at(s5, pos2)))) })) -> (forall (@N pos1) { ((pos1 < n2) -> (!(contains(cmp4, e3) && contains(at(cmp4, e3), at(s5, pos1))))) }))));
+    proves ((((forall (@N pos1) { ((pos1 < n2) ==> (!(contains(cmp4, e3) && contains(at(cmp4, e3), at(s5, pos1))))) }) ==> (!(exists (@N pos2) { ((pos2 < n2) && (contains(cmp4, e3) && contains(at(cmp4, e3), at(s5, pos2)))) }))) && ((!(exists (@N pos2) { ((pos2 < n2) && (contains(cmp4, e3) && contains(at(cmp4, e3), at(s5, pos2)))) })) ==> (forall (@N pos1) { ((pos1 < n2) ==> (!(contains(cmp4, e3) && contains(at(cmp4, e3), at(s5, pos1))))) }))));
 
 law math_List_vector_all_5feq_27(@N n2, @Seq<@Z> s3, @Set<@Z> p4)
     expects ((size(s3) == n2))
-    proves ((((forall (@N pos1) { ((pos1 < n2) -> (contains(p4, at(s3, pos1)))) }) -> (forall (@Z e5) { ((exists (@N pos2) { ((pos2 < n2) && (at(s3, pos2) == e5)) }) -> (contains(p4, e5))) })) && ((forall (@Z e5) { ((exists (@N pos2) { ((pos2 < n2) && (at(s3, pos2) == e5)) }) -> (contains(p4, e5))) }) -> (forall (@N pos1) { ((pos1 < n2) -> (contains(p4, at(s3, pos1)))) }))));
+    proves ((((forall (@N pos1) { ((pos1 < n2) ==> contains(p4, at(s3, pos1))) }) ==> (forall (@Z e5) { ((exists (@N pos2) { ((pos2 < n2) && (at(s3, pos2) == e5)) }) ==> contains(p4, e5)) })) && ((forall (@Z e5) { ((exists (@N pos2) { ((pos2 < n2) && (at(s3, pos2) == e5)) }) ==> contains(p4, e5)) }) ==> (forall (@N pos1) { ((pos1 < n2) ==> contains(p4, at(s3, pos1))) }))));
 
 law math_List_vector_all_5feq_5ffalse(@N n2, @Set<@Z> p3, @Seq<@Z> s4)
     expects ((size(s4) == n2))
-    proves ((((!(forall (@N pos1) { ((pos1 < n2) -> (contains(p3, at(s4, pos1)))) })) -> (exists (@N n5) { ((n5 < n2) && (!contains(p3, at(s4, n5)))) })) && ((exists (@N n5) { ((n5 < n2) && (!contains(p3, at(s4, n5)))) }) -> (!(forall (@N pos1) { ((pos1 < n2) -> (contains(p3, at(s4, pos1)))) })))));
+    proves ((((!(forall (@N pos1) { ((pos1 < n2) ==> contains(p3, at(s4, pos1))) })) ==> (exists (@N n5) { ((n5 < n2) && (!contains(p3, at(s4, n5)))) })) && ((exists (@N n5) { ((n5 < n2) && (!contains(p3, at(s4, n5)))) }) ==> (!(forall (@N pos1) { ((pos1 < n2) ==> contains(p3, at(s4, pos1))) })))));
 
 law math_List_vector_all_5fpush(@N n2, @Seq<@Z> s3, @Z e4, @Set<@Z> p5)
     expects ((size(s3) == n2))
-    proves ((((forall (@N pos1) { ((pos1 < (n2 + @N(1))) -> (contains(p5, ((pos1 < n2) ? at(s3, pos1) : e4)))) }) -> ((forall (@N pos2) { ((pos2 < n2) -> (contains(p5, at(s3, pos2)))) }) && contains(p5, e4))) && (((forall (@N pos2) { ((pos2 < n2) -> (contains(p5, at(s3, pos2)))) }) && contains(p5, e4)) -> (forall (@N pos1) { ((pos1 < (n2 + @N(1))) -> (contains(p5, ((pos1 < n2) ? at(s3, pos1) : e4)))) }))));
+    proves ((((forall (@N pos1) { ((pos1 < (n2 + @N(1))) ==> contains(p5, ((pos1 < n2) ? at(s3, pos1) : e4))) }) ==> ((forall (@N pos2) { ((pos2 < n2) ==> contains(p5, at(s3, pos2))) }) && contains(p5, e4))) && (((forall (@N pos2) { ((pos2 < n2) ==> contains(p5, at(s3, pos2))) }) && contains(p5, e4)) ==> (forall (@N pos1) { ((pos1 < (n2 + @N(1))) ==> contains(p5, ((pos1 < n2) ? at(s3, pos1) : e4))) }))));
 
 law math_List_vector_all_5freplicate(@Set<@Z> p2, @N n3, @Z e4)
-    proves ((((forall (@N pos1) { ((pos1 < n3) -> (contains(p2, e4))) }) -> (((n3 == @N(0)) && true) || ((!(n3 == @N(0))) && contains(p2, e4)))) && ((((n3 == @N(0)) && true) || ((!(n3 == @N(0))) && contains(p2, e4))) -> (forall (@N pos1) { ((pos1 < n3) -> (contains(p2, e4))) }))));
+    proves ((((forall (@N pos1) { ((pos1 < n3) ==> contains(p2, e4)) }) ==> (((n3 == @N(0)) && true) || ((!(n3 == @N(0))) && contains(p2, e4)))) && ((((n3 == @N(0)) && true) || ((!(n3 == @N(0))) && contains(p2, e4))) ==> (forall (@N pos1) { ((pos1 < n3) ==> contains(p2, e4)) }))));
 
 law math_List_vector_anyM_5fpure(@N n3, @Set<@Z> p6, @Seq<@Z> s7, @N hit2)
-    expects (((((size(s7) == n3) && (hit2 <= n3)) && ((hit2 < n3) -> (contains(p6, at(s7, hit2))))) && (forall (@N j) { ((j < hit2) -> (!contains(p6, at(s7, j)))) })))
-    proves ((((hit2 < n3) -> (exists (@N pos4) { ((pos4 < n3) && contains(p6, at(s7, pos4))) })) && ((exists (@N pos4) { ((pos4 < n3) && contains(p6, at(s7, pos4))) }) -> (hit2 < n3))));
+    expects (((((size(s7) == n3) && (hit2 <= n3)) && ((hit2 < n3) ==> contains(p6, at(s7, hit2)))) && (forall (@N j) { ((j < hit2) ==> (!contains(p6, at(s7, j)))) })))
+    proves ((((hit2 < n3) ==> (exists (@N pos4) { ((pos4 < n3) && contains(p6, at(s7, pos4))) })) && ((exists (@N pos4) { ((pos4 < n3) && contains(p6, at(s7, pos4))) }) ==> (hit2 < n3))));
 
 law math_List_vector_any_5feq_5ffalse(@N n2, @Set<@Z> p3, @Seq<@Z> s4)
     expects ((size(s4) == n2))
-    proves ((((!(exists (@N pos1) { ((pos1 < n2) && contains(p3, at(s4, pos1))) })) -> (forall (@N n5) { ((n5 < n2) -> (!contains(p3, at(s4, n5)))) })) && ((forall (@N n5) { ((n5 < n2) -> (!contains(p3, at(s4, n5)))) }) -> (!(exists (@N pos1) { ((pos1 < n2) && contains(p3, at(s4, pos1))) })))));
+    proves ((((!(exists (@N pos1) { ((pos1 < n2) && contains(p3, at(s4, pos1))) })) ==> (forall (@N n5) { ((n5 < n2) ==> (!contains(p3, at(s4, n5)))) })) && ((forall (@N n5) { ((n5 < n2) ==> (!contains(p3, at(s4, n5)))) }) ==> (!(exists (@N pos1) { ((pos1 < n2) && contains(p3, at(s4, pos1))) })))));
 
 law math_List_vector_any_5feq_5ffalse_27(@N n2, @Set<@Z> p3, @Seq<@Z> s4)
     expects ((size(s4) == n2))
-    proves ((((!(exists (@N pos1) { ((pos1 < n2) && contains(p3, at(s4, pos1))) })) -> (forall (@Z e5) { ((exists (@N pos2) { ((pos2 < n2) && (at(s4, pos2) == e5)) }) -> (!contains(p3, e5))) })) && ((forall (@Z e5) { ((exists (@N pos2) { ((pos2 < n2) && (at(s4, pos2) == e5)) }) -> (!contains(p3, e5))) }) -> (!(exists (@N pos1) { ((pos1 < n2) && contains(p3, at(s4, pos1))) })))));
+    proves ((((!(exists (@N pos1) { ((pos1 < n2) && contains(p3, at(s4, pos1))) })) ==> (forall (@Z e5) { ((exists (@N pos2) { ((pos2 < n2) && (at(s4, pos2) == e5)) }) ==> (!contains(p3, e5))) })) && ((forall (@Z e5) { ((exists (@N pos2) { ((pos2 < n2) && (at(s4, pos2) == e5)) }) ==> (!contains(p3, e5))) }) ==> (!(exists (@N pos1) { ((pos1 < n2) && contains(p3, at(s4, pos1))) })))));
 
 law math_List_vector_any_5fpush(@N n2, @Seq<@Z> s3, @Z e4, @Set<@Z> p5)
     expects ((size(s3) == n2))
-    proves ((((exists (@N pos1) { ((pos1 < (n2 + @N(1))) && contains(p5, ((pos1 < n2) ? at(s3, pos1) : e4))) }) -> ((exists (@N pos2) { ((pos2 < n2) && contains(p5, at(s3, pos2))) }) || contains(p5, e4))) && (((exists (@N pos2) { ((pos2 < n2) && contains(p5, at(s3, pos2))) }) || contains(p5, e4)) -> (exists (@N pos1) { ((pos1 < (n2 + @N(1))) && contains(p5, ((pos1 < n2) ? at(s3, pos1) : e4))) }))));
+    proves ((((exists (@N pos1) { ((pos1 < (n2 + @N(1))) && contains(p5, ((pos1 < n2) ? at(s3, pos1) : e4))) }) ==> ((exists (@N pos2) { ((pos2 < n2) && contains(p5, at(s3, pos2))) }) || contains(p5, e4))) && (((exists (@N pos2) { ((pos2 < n2) && contains(p5, at(s3, pos2))) }) || contains(p5, e4)) ==> (exists (@N pos1) { ((pos1 < (n2 + @N(1))) && contains(p5, ((pos1 < n2) ? at(s3, pos1) : e4))) }))));
 
 law math_List_vector_append_5freverse(@N n2, @N n3, @Seq<@Z> s4, @Seq<@Z> s5, @N pos1)
     expects (((size(s4) == n2) && (size(s5) == n3)))
-    proves (((pos1 < (n3 + n2)) -> (((pos1 < n3) ? at(s5, ((((n3 < @N(1)) ? @N(0) : (n3 - @N(1))) < pos1) ? @N(0) : (((n3 < @N(1)) ? @N(0) : (n3 - @N(1))) - pos1))) : at(s4, ((((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) < (pos1 - n3)) ? @N(0) : (((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) - (pos1 - n3))))) == (((((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) < pos1) ? @N(0) : ((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) - pos1)) < n2) ? at(s4, (((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) < pos1) ? @N(0) : ((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) - pos1))) : at(s5, ((((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) < pos1) ? @N(0) : ((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) - pos1)) - n2))))));
+    proves (((pos1 < (n3 + n2)) ==> (((pos1 < n3) ? at(s5, ((((n3 < @N(1)) ? @N(0) : (n3 - @N(1))) < pos1) ? @N(0) : (((n3 < @N(1)) ? @N(0) : (n3 - @N(1))) - pos1))) : at(s4, ((((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) < (pos1 - n3)) ? @N(0) : (((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) - (pos1 - n3))))) == (((((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) < pos1) ? @N(0) : ((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) - pos1)) < n2) ? at(s4, (((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) < pos1) ? @N(0) : ((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) - pos1))) : at(s5, ((((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) < pos1) ? @N(0) : ((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) - pos1)) - n2))))));
 
 law math_List_vector_back_3f_5fappend(@N n2, @N n3, @Seq<@Z> s4, @Seq<@Z> s5)
     expects (((size(s4) == n2) && (size(s5) == n3)))
-    proves (((((@N(0) < (n2 + n3)) -> ((@N(0) < n3) || (@N(0) < n2))) && (((@N(0) < n3) || (@N(0) < n2)) -> (@N(0) < (n2 + n3)))) && (((@N(0) < (n2 + n3)) && ((@N(0) < n3) || (@N(0) < n2))) -> ((((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) < n2) ? at(s4, (((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1)))) : at(s5, ((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) - n2))) == ((@N(0) < n3) ? at(s5, ((n3 < @N(1)) ? @N(0) : (n3 - @N(1)))) : at(s4, ((n2 < @N(1)) ? @N(0) : (n2 - @N(1)))))))));
+    proves (((((@N(0) < (n2 + n3)) ==> ((@N(0) < n3) || (@N(0) < n2))) && (((@N(0) < n3) || (@N(0) < n2)) ==> (@N(0) < (n2 + n3)))) && (((@N(0) < (n2 + n3)) && ((@N(0) < n3) || (@N(0) < n2))) ==> ((((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) < n2) ? at(s4, (((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1)))) : at(s5, ((((n2 + n3) < @N(1)) ? @N(0) : ((n2 + n3) - @N(1))) - n2))) == ((@N(0) < n3) ? at(s5, ((n3 < @N(1)) ? @N(0) : (n3 - @N(1)))) : at(s4, ((n2 < @N(1)) ? @N(0) : (n2 - @N(1)))))))));
 
 law math_List_vector_back_3f_5fpop(@N n2, @Seq<@Z> s3)
     expects ((size(s3) == n2))
-    proves (((((@N(0) < ((n2 < @N(1)) ? @N(0) : (n2 - @N(1)))) -> (((n2 <= @N(1)) && false) || ((!(n2 <= @N(1))) && (((n2 < @N(2)) ? @N(0) : (n2 - @N(2))) < n2)))) && ((((n2 <= @N(1)) && false) || ((!(n2 <= @N(1))) && (((n2 < @N(2)) ? @N(0) : (n2 - @N(2))) < n2))) -> (@N(0) < ((n2 < @N(1)) ? @N(0) : (n2 - @N(1)))))) && (((@N(0) < ((n2 < @N(1)) ? @N(0) : (n2 - @N(1)))) && (((n2 <= @N(1)) && false) || ((!(n2 <= @N(1))) && (((n2 < @N(2)) ? @N(0) : (n2 - @N(2))) < n2)))) -> (at(s3, ((((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) < @N(1)) ? @N(0) : (((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) - @N(1)))) == ((n2 <= @N(1)) ? @Z(0) : at(s3, ((n2 < @N(2)) ? @N(0) : (n2 - @N(2)))))))));
+    proves (((((@N(0) < ((n2 < @N(1)) ? @N(0) : (n2 - @N(1)))) ==> (((n2 <= @N(1)) && false) || ((!(n2 <= @N(1))) && (((n2 < @N(2)) ? @N(0) : (n2 - @N(2))) < n2)))) && ((((n2 <= @N(1)) && false) || ((!(n2 <= @N(1))) && (((n2 < @N(2)) ? @N(0) : (n2 - @N(2))) < n2))) ==> (@N(0) < ((n2 < @N(1)) ? @N(0) : (n2 - @N(1)))))) && (((@N(0) < ((n2 < @N(1)) ? @N(0) : (n2 - @N(1)))) && (((n2 <= @N(1)) && false) || ((!(n2 <= @N(1))) && (((n2 < @N(2)) ? @N(0) : (n2 - @N(2))) < n2)))) ==> (at(s3, ((((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) < @N(1)) ? @N(0) : (((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) - @N(1)))) == ((n2 <= @N(1)) ? @Z(0) : at(s3, ((n2 < @N(2)) ? @N(0) : (n2 - @N(2)))))))));
 
 law math_List_vector_back_5fappend_5fleft(@N n2, @Seq<@Z> s3, @Seq<@Z> s4)
     expects ((((size(s3) == n2) && (size(s4) == @N(0))) && (n2 != @N(0))))
@@ -66,78 +66,78 @@ law math_List_vector_back_5fpop(@N n2, @Seq<@Z> s3)
 
 law math_List_vector_beq_5fmk(@N n2, @Seq<@Z> s4, @Seq<@Z> s5, @Map<@Z,@Set<@Z>> cmp3)
     expects (((size(s4) == n2) && (size(s5) == n2)))
-    proves ((((forall (@N pos1) { ((pos1 < n2) -> (contains(cmp3, at(s4, pos1)) && contains(at(cmp3, at(s4, pos1)), at(s5, pos1)))) }) -> ((size(s4) == size(s5)) && (forall (@N pos2) { ((pos2 < size(s4)) -> (contains(cmp3, at(s4, pos2)) && contains(at(cmp3, at(s4, pos2)), at(s5, pos2)))) }))) && (((size(s4) == size(s5)) && (forall (@N pos2) { ((pos2 < size(s4)) -> (contains(cmp3, at(s4, pos2)) && contains(at(cmp3, at(s4, pos2)), at(s5, pos2)))) })) -> (forall (@N pos1) { ((pos1 < n2) -> (contains(cmp3, at(s4, pos1)) && contains(at(cmp3, at(s4, pos1)), at(s5, pos1)))) }))));
+    proves ((((forall (@N pos1) { ((pos1 < n2) ==> (contains(cmp3, at(s4, pos1)) && contains(at(cmp3, at(s4, pos1)), at(s5, pos1)))) }) ==> ((size(s4) == size(s5)) && (forall (@N pos2) { ((pos2 < size(s4)) ==> (contains(cmp3, at(s4, pos2)) && contains(at(cmp3, at(s4, pos2)), at(s5, pos2)))) }))) && (((size(s4) == size(s5)) && (forall (@N pos2) { ((pos2 < size(s4)) ==> (contains(cmp3, at(s4, pos2)) && contains(at(cmp3, at(s4, pos2)), at(s5, pos2)))) })) ==> (forall (@N pos1) { ((pos1 < n2) ==> (contains(cmp3, at(s4, pos1)) && contains(at(cmp3, at(s4, pos1)), at(s5, pos1)))) }))));
 
 law math_List_vector_countP_5fcast(@N n2, @N n3, @Set<@Z> p5, @Seq<@Z> s6, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects (((((n2 == n3) && (size(s6) == n2)) && (((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p5, at(s6, j)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n2 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n2) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p5, at(s6, j)) ? @N(1) : @N(0))))) }))))
+    expects (((((n2 == n3) && (size(s6) == n2)) && (((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p5, at(s6, j)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n2 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n2) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p5, at(s6, j)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, n3) == at(prefix2, n2)));
 
 law math_List_vector_countP_5fle_5fsize(@Set<@Z> p2, @N n3, @Seq<@Z> s4, @Seq<@N> prefix1)
-    expects (((size(s4) == n3) && (((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, at(s4, j)) ? @N(1) : @N(0))))) }))))
+    expects (((size(s4) == n3) && (((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, at(s4, j)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, n3) <= n3));
 
 law math_List_vector_countP_5fmono_5fleft(@Set<@Z> p2, @Set<@Z> p3, @N n4, @Seq<@Z> s5, @Seq<@N> prefix2, @Seq<@N> prefix3)
-    expects (((((size(s5) == n4) && (forall (@Z e6) { ((exists (@N pos1) { ((pos1 < n4) && (at(s5, pos1) == e6)) }) -> (contains(p2, e6) -> (contains(p3, e6)))) })) && (((size(prefix2) == (n4 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p2, at(s5, j)) ? @N(1) : @N(0))))) }))) && (((size(prefix3) == (n4 + @N(1))) && (at(prefix3, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) -> (at(prefix3, (j + @N(1))) == (at(prefix3, j) + (contains(p3, at(s5, j)) ? @N(1) : @N(0))))) }))))
+    expects (((((size(s5) == n4) && (forall (@Z e6) { ((exists (@N pos1) { ((pos1 < n4) && (at(s5, pos1) == e6)) }) ==> (contains(p2, e6) ==> contains(p3, e6))) })) && (((size(prefix2) == (n4 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p2, at(s5, j)) ? @N(1) : @N(0))))) }))) && (((size(prefix3) == (n4 + @N(1))) && (at(prefix3, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) ==> (at(prefix3, (j + @N(1))) == (at(prefix3, j) + (contains(p3, at(s5, j)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix2, n4) <= at(prefix3, n4)));
 
 law math_List_vector_countP_5fpush(@Set<@Z> p2, @N n3, @Z e4, @Seq<@Z> s5, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects ((((size(s5) == n3) && (((size(prefix1) == ((n3 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, ((j < n3) ? at(s5, j) : e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p2, at(s5, j)) ? @N(1) : @N(0))))) }))))
+    expects ((((size(s5) == n3) && (((size(prefix1) == ((n3 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, ((j < n3) ? at(s5, j) : e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p2, at(s5, j)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, (n3 + @N(1))) == (at(prefix2, n3) + (contains(p2, e4) ? @N(1) : @N(0)))));
 
 law math_List_vector_countP_5fpush_5fof_5fneg(@Set<@Z> p2, @N n3, @Z e4, @Seq<@Z> s5, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects (((((size(s5) == n3) && (!contains(p2, e4))) && (((size(prefix1) == ((n3 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, ((j < n3) ? at(s5, j) : e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p2, at(s5, j)) ? @N(1) : @N(0))))) }))))
+    expects (((((size(s5) == n3) && (!contains(p2, e4))) && (((size(prefix1) == ((n3 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, ((j < n3) ? at(s5, j) : e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p2, at(s5, j)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, (n3 + @N(1))) == at(prefix2, n3)));
 
 law math_List_vector_countP_5fpush_5fof_5fpos(@Set<@Z> p2, @N n3, @Z e4, @Seq<@Z> s5, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects (((((size(s5) == n3) && contains(p2, e4)) && (((size(prefix1) == ((n3 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, ((j < n3) ? at(s5, j) : e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p2, at(s5, j)) ? @N(1) : @N(0))))) }))))
+    expects (((((size(s5) == n3) && contains(p2, e4)) && (((size(prefix1) == ((n3 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, ((j < n3) ? at(s5, j) : e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (contains(p2, at(s5, j)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, (n3 + @N(1))) == (at(prefix2, n3) + @N(1))));
 
 law math_List_vector_countP_5freplicate(@Set<@Z> p2, @Z e3, @N n4, @Seq<@N> prefix1)
-    expects ((((size(prefix1) == (n4 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, e3) ? @N(1) : @N(0))))) })))
+    expects ((((size(prefix1) == (n4 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (contains(p2, e3) ? @N(1) : @N(0))))) })))
     proves ((at(prefix1, n4) == (contains(p2, e3) ? n4 : @N(0))));
 
 law math_List_vector_count_5fcast(@N n3, @N n4, @Z e6, @Seq<@Z> s7, @Map<@Z,@Set<@Z>> cmp2, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects (((((n3 == n4) && (size(s7) == n3)) && (((size(prefix1) == (n4 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((contains(cmp2, at(s7, j)) && contains(at(cmp2, at(s7, j)), e6)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((contains(cmp2, at(s7, j)) && contains(at(cmp2, at(s7, j)), e6)) ? @N(1) : @N(0))))) }))))
+    expects (((((n3 == n4) && (size(s7) == n3)) && (((size(prefix1) == (n4 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((contains(cmp2, at(s7, j)) && contains(at(cmp2, at(s7, j)), e6)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((contains(cmp2, at(s7, j)) && contains(at(cmp2, at(s7, j)), e6)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, n4) == at(prefix2, n3)));
 
 law math_List_vector_count_5feq_5fzero_5fof_5fnot_5fmem(@N n4, @Z e5, @Seq<@Z> s6, @Seq<@N> prefix2)
-    expects ((((size(s6) == n4) && (!(exists (@N pos1) { ((pos1 < n4) && (at(s6, pos1) == e5)) }))) && (((size(prefix2) == (n4 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((at(s6, j) == e5) ? @N(1) : @N(0))))) }))))
+    expects ((((size(s6) == n4) && (!(exists (@N pos1) { ((pos1 < n4) && (at(s6, pos1) == e5)) }))) && (((size(prefix2) == (n4 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((at(s6, j) == e5) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix2, n4) == @N(0)));
 
 law math_List_vector_count_5fle_5fcount_5fmap(@N n5, @Seq<@Z> s8, @Map<@Z,@Z> f9, @Z e10, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects ((((size(s8) == n5) && (((size(prefix1) == (n5 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n5) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((at(s8, j) == e10) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n5 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n5) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (((contains(f9, at(s8, j)) ? at(f9, at(s8, j)) : at(s8, j)) == (contains(f9, e10) ? at(f9, e10) : e10)) ? @N(1) : @N(0))))) }))))
+    expects ((((size(s8) == n5) && (((size(prefix1) == (n5 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n5) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((at(s8, j) == e10) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n5 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n5) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + (((contains(f9, at(s8, j)) ? at(f9, at(s8, j)) : at(s8, j)) == (contains(f9, e10) ? at(f9, e10) : e10)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, n5) <= at(prefix2, n5)));
 
 law math_List_vector_count_5fle_5fcount_5fpush(@N n3, @Z e4, @Z e5, @Seq<@Z> s6, @Map<@Z,@Set<@Z>> cmp2, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects ((((size(s6) == n3) && (((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((contains(cmp2, at(s6, j)) && contains(at(cmp2, at(s6, j)), e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == ((n3 + @N(1)) + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((contains(cmp2, ((j < n3) ? at(s6, j) : e5)) && contains(at(cmp2, ((j < n3) ? at(s6, j) : e5)), e4)) ? @N(1) : @N(0))))) }))))
+    expects ((((size(s6) == n3) && (((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((contains(cmp2, at(s6, j)) && contains(at(cmp2, at(s6, j)), e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == ((n3 + @N(1)) + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((contains(cmp2, ((j < n3) ? at(s6, j) : e5)) && contains(at(cmp2, ((j < n3) ? at(s6, j) : e5)), e4)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, n3) <= at(prefix2, (n3 + @N(1)))));
 
 law math_List_vector_count_5fle_5fsize(@N n3, @Z e4, @Seq<@Z> s5, @Map<@Z,@Set<@Z>> cmp2, @Seq<@N> prefix1)
-    expects (((size(s5) == n3) && (((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((contains(cmp2, at(s5, j)) && contains(at(cmp2, at(s5, j)), e4)) ? @N(1) : @N(0))))) }))))
+    expects (((size(s5) == n3) && (((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((contains(cmp2, at(s5, j)) && contains(at(cmp2, at(s5, j)), e4)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, n3) <= n3));
 
 law math_List_vector_count_5fpush(@N n3, @Z e4, @Z e5, @Seq<@Z> s6, @Map<@Z,@Set<@Z>> cmp2, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects ((((size(s6) == n3) && (((size(prefix1) == ((n3 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((contains(cmp2, ((j < n3) ? at(s6, j) : e5)) && contains(at(cmp2, ((j < n3) ? at(s6, j) : e5)), e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((contains(cmp2, at(s6, j)) && contains(at(cmp2, at(s6, j)), e4)) ? @N(1) : @N(0))))) }))))
+    expects ((((size(s6) == n3) && (((size(prefix1) == ((n3 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n3 + @N(1))) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((contains(cmp2, ((j < n3) ? at(s6, j) : e5)) && contains(at(cmp2, ((j < n3) ? at(s6, j) : e5)), e4)) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n3 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((contains(cmp2, at(s6, j)) && contains(at(cmp2, at(s6, j)), e4)) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, (n3 + @N(1))) == (at(prefix2, n3) + ((contains(cmp2, e5) && contains(at(cmp2, e5), e4)) ? @N(1) : @N(0)))));
 
 law math_List_vector_count_5fpush_5fof_5fne(@N n4, @Z e5, @Z e6, @Seq<@Z> s7, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects (((((size(s7) == n4) && (e5 != e6)) && (((size(prefix1) == ((n4 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n4 + @N(1))) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((((j < n4) ? at(s7, j) : e5) == e6) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n4 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((at(s7, j) == e6) ? @N(1) : @N(0))))) }))))
+    expects (((((size(s7) == n4) && (e5 != e6)) && (((size(prefix1) == ((n4 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n4 + @N(1))) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((((j < n4) ? at(s7, j) : e5) == e6) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n4 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((at(s7, j) == e6) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, (n4 + @N(1))) == at(prefix2, n4)));
 
 law math_List_vector_count_5fpush_5fself(@N n4, @Z e5, @Seq<@Z> s6, @Seq<@N> prefix1, @Seq<@N> prefix2)
-    expects ((((size(s6) == n4) && (((size(prefix1) == ((n4 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n4 + @N(1))) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((((j < n4) ? at(s6, j) : e5) == e5) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n4 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) -> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((at(s6, j) == e5) ? @N(1) : @N(0))))) }))))
+    expects ((((size(s6) == n4) && (((size(prefix1) == ((n4 + @N(1)) + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < (n4 + @N(1))) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((((j < n4) ? at(s6, j) : e5) == e5) ? @N(1) : @N(0))))) }))) && (((size(prefix2) == (n4 + @N(1))) && (at(prefix2, @N(0)) == @N(0))) && (forall (@N j) { ((j < n4) ==> (at(prefix2, (j + @N(1))) == (at(prefix2, j) + ((at(s6, j) == e5) ? @N(1) : @N(0))))) }))))
     proves ((at(prefix1, (n4 + @N(1))) == (at(prefix2, n4) + @N(1))));
 
 law math_List_vector_count_5frange(@N n1, @N n2, @Seq<@N> prefix1)
-    expects ((((size(prefix1) == (n2 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n2) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((j == n1) ? @N(1) : @N(0))))) })))
+    expects ((((size(prefix1) == (n2 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n2) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((j == n1) ? @N(1) : @N(0))))) })))
     proves ((at(prefix1, n2) == ((n1 < n2) ? @N(1) : @N(0))));
 
 law math_List_vector_count_5frange_5f1_27(@N n1, @N n2, @N n3, @Seq<@N> prefix1)
-    expects ((((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (((n2 + (@N(1) * j)) == n1) ? @N(1) : @N(0))))) })))
+    expects ((((size(prefix1) == (n3 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n3) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + (((n2 + (@N(1) * j)) == n1) ? @N(1) : @N(0))))) })))
     proves ((at(prefix1, n3) == (((n2 <= n1) && (n1 < (n2 + n3))) ? @N(1) : @N(0))));
 
 law math_List_vector_count_5freplicate(@Z e4, @Z e5, @N n6, @Seq<@N> prefix1)
-    expects ((((size(prefix1) == (n6 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n6) -> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((e5 == e4) ? @N(1) : @N(0))))) })))
+    expects ((((size(prefix1) == (n6 + @N(1))) && (at(prefix1, @N(0)) == @N(0))) && (forall (@N j) { ((j < n6) ==> (at(prefix1, (j + @N(1))) == (at(prefix1, j) + ((e5 == e4) ? @N(1) : @N(0))))) })))
     proves ((at(prefix1, n6) == ((e5 == e4) ? n6 : @N(0))));
 
 law math_List_vector_exists_5fof_5fmem_5fmap(@Map<@Z,@Z> f3, @N n4, @Seq<@Z> s5, @Z e6)
@@ -146,12 +146,12 @@ law math_List_vector_exists_5fof_5fmem_5fmap(@Map<@Z,@Z> f3, @N n4, @Seq<@Z> s5,
 
 law math_List_vector_extract_5fappend(@N n2, @N n3, @Seq<@Z> s4, @Seq<@Z> s5, @N n6, @N n7, @N pos1)
     expects (((size(s4) == n2) && (size(s5) == n3)))
-    proves (((pos1 < ((((n7 < (n2 + n3)) ? n7 : (n2 + n3)) < n6) ? @N(0) : (((n7 < (n2 + n3)) ? n7 : (n2 + n3)) - n6))) -> ((((n6 + pos1) < n2) ? at(s4, (n6 + pos1)) : at(s5, ((n6 + pos1) - n2))) == ((pos1 < ((((n7 < n2) ? n7 : n2) < n6) ? @N(0) : (((n7 < n2) ? n7 : n2) - n6))) ? at(s4, (n6 + pos1)) : at(s5, (((n6 < n2) ? @N(0) : (n6 - n2)) + (pos1 - ((((n7 < n2) ? n7 : n2) < n6) ? @N(0) : (((n7 < n2) ? n7 : n2) - n6)))))))));
+    proves (((pos1 < ((((n7 < (n2 + n3)) ? n7 : (n2 + n3)) < n6) ? @N(0) : (((n7 < (n2 + n3)) ? n7 : (n2 + n3)) - n6))) ==> ((((n6 + pos1) < n2) ? at(s4, (n6 + pos1)) : at(s5, ((n6 + pos1) - n2))) == ((pos1 < ((((n7 < n2) ? n7 : n2) < n6) ? @N(0) : (((n7 < n2) ? n7 : n2) - n6))) ? at(s4, (n6 + pos1)) : at(s5, (((n6 < n2) ? @N(0) : (n6 - n2)) + (pos1 - ((((n7 < n2) ? n7 : n2) < n6) ? @N(0) : (((n7 < n2) ? n7 : n2) - n6)))))))));
 
 law math_List_vector_extract_5freverse(@N n2, @Seq<@Z> s3, @N n4, @N n5, @N pos1)
     expects ((size(s3) == n2))
-    proves (((pos1 < ((((n5 < n2) ? n5 : n2) < n4) ? @N(0) : (((n5 < n2) ? n5 : n2) - n4))) -> (at(s3, ((((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) < (n4 + pos1)) ? @N(0) : (((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) - (n4 + pos1)))) == at(s3, (((n2 < n5) ? @N(0) : (n2 - n5)) + ((((((((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) < ((n2 < n5) ? @N(0) : (n2 - n5))) ? @N(0) : (((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) - ((n2 < n5) ? @N(0) : (n2 - n5)))) < @N(1)) ? @N(0) : (((((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) < ((n2 < n5) ? @N(0) : (n2 - n5))) ? @N(0) : (((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) - ((n2 < n5) ? @N(0) : (n2 - n5)))) - @N(1))) < pos1) ? @N(0) : (((((((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) < ((n2 < n5) ? @N(0) : (n2 - n5))) ? @N(0) : (((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) - ((n2 < n5) ? @N(0) : (n2 - n5)))) < @N(1)) ? @N(0) : (((((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) < ((n2 < n5) ? @N(0) : (n2 - n5))) ? @N(0) : (((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) - ((n2 < n5) ? @N(0) : (n2 - n5)))) - @N(1))) - pos1)))))));
+    proves (((pos1 < ((((n5 < n2) ? n5 : n2) < n4) ? @N(0) : (((n5 < n2) ? n5 : n2) - n4))) ==> (at(s3, ((((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) < (n4 + pos1)) ? @N(0) : (((n2 < @N(1)) ? @N(0) : (n2 - @N(1))) - (n4 + pos1)))) == at(s3, (((n2 < n5) ? @N(0) : (n2 - n5)) + ((((((((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) < ((n2 < n5) ? @N(0) : (n2 - n5))) ? @N(0) : (((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) - ((n2 < n5) ? @N(0) : (n2 - n5)))) < @N(1)) ? @N(0) : (((((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) < ((n2 < n5) ? @N(0) : (n2 - n5))) ? @N(0) : (((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) - ((n2 < n5) ? @N(0) : (n2 - n5)))) - @N(1))) < pos1) ? @N(0) : (((((((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) < ((n2 < n5) ? @N(0) : (n2 - n5))) ? @N(0) : (((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) - ((n2 < n5) ? @N(0) : (n2 - n5)))) < @N(1)) ? @N(0) : (((((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) < ((n2 < n5) ? @N(0) : (n2 - n5))) ? @N(0) : (((((n2 < n4) ? @N(0) : (n2 - n4)) < n2) ? ((n2 < n4) ? @N(0) : (n2 - n4)) : n2) - ((n2 < n5) ? @N(0) : (n2 - n5)))) - @N(1))) - pos1)))))));
 
 law math_List_vector_extract_5fsucc_5fright(@N n2, @Seq<@Z> s3, @N n4, @N n5, @N pos1)
     expects ((((size(s3) == n2) && (n4 < (n5 + @N(1)))) && (n5 < n2)))
-    proves (((pos1 < (((((n5 + @N(1)) < n2) ? (n5 + @N(1)) : n2) < n4) ? @N(0) : ((((n5 + @N(1)) < n2) ? (n5 + @N(1)) : n2) - n4))) -> (at(s3, (n4 + pos1)) == ((pos1 < ((((n5 < n2) ? n5 : n2) < n4) ? @N(0) : (((n5 < n2) ? n5 : n2) - n4))) ? at(s3, (n4 + pos1)) : at(s3, n5)))));
+    proves (((pos1 < (((((n5 + @N(1)) < n2) ? (n5 + @N(1)) : n2) < n4) ? @N(0) : ((((n5 + @N(1)) < n2) ? (n5 + @N(1)) : n2) - n4))) ==> (at(s3, (n4 + pos1)) == ((pos1 < ((((n5 < n2) ? n5 : n2) < n4) ? @N(0) : (((n5 < n2) ? n5 : n2) - n4))) ? at(s3, (n4 + pos1)) : at(s3, n5)))));

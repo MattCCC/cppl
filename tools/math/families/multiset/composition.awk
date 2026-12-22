@@ -64,7 +64,7 @@ function taggedMono(n,d,    f,i,t,a,b,c,r,s,p,src,dst,u,v){
     a=mapValue("smaller","item",zero);b=mapValue("larger","item",zero)
     s=op[n]=="StrictMono"
     p=r?tagRelation(c,c,a,b,s):tagRelation(a,b,c,c,s)
-    return bin(tagRelation(a,b,"","",s),"->",p)
+    return bin(tagRelation(a,b,"","",s),"==>",p)
 }
 function taggedProp(n,d,top,    f,t,k,a,b,l,r,x,y,i,j,p,q,rel){
     f=op[n]
@@ -224,7 +224,7 @@ function histogram(s,k,w,    id,m,c,v,p,t){
         p=bin("size(" c ")","==",bin("size(" s ")","+",one))
         p=bin(p,"&&",bin("at(" c ", " zero ")","==",zero))
         t=bin("at(" c ", (j + " one "))","==",bin("at(" c ", j)","+",w))
-        p=bin(p,"&&",quant("forall","@N","j",bin(bin("j","<","size(" s ")"),"->",t)))
+        p=bin(p,"&&",quant("forall","@N","j",bin(bin("j","<","size(" s ")"),"==>",t)))
         p=bin(p,"&&",bin("at(" c ", size(" s "))","==",mapValue(m,v,zero)))
         parameter("@Map<@Z,@N>",m)
         premise(quant("forall","@Z",v,quant("exists","@Seq<@N>",c,p)))

@@ -60,7 +60,7 @@ function prop(d,    s,f,a,b,sign){
     if(s=="a:2" && (f=="c:Or" || f=="c:And" || f=="c:Iff")){
         a=prop(d+1);b=prop(d+1)
         if(length(a)+length(b)>760) return fail("size")
-        if(f=="c:Iff") return "((" a " -> " b ") && (" b " -> " a "))"
+        if(f=="c:Iff") return "((" a " ==> " b ") && (" b " ==> " a "))"
         return "(" a (f=="c:Or"?" || ":" && ") b ")"
     }
     if(s=="a:3" && (f=="c:Eq@[1]" || f=="c:Ne@[1]")){

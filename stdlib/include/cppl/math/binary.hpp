@@ -14,7 +14,7 @@ law math_BN_double_lt_mono(@N n, @N m)
     proves (((2 * n) < (2 * m)));
 
 law math_BN_ext_Stdlib_dNArith_dBinNat_dN_dDiv0_ddiv_uexact(@N a, @N b)
-    proves ((((a == (b * ((b == 0) ? @N(0) : (a / b)))) -> (((b == 0) ? a : (a % b)) == 0)) && ((((b == 0) ? a : (a % b)) == 0) -> (a == (b * ((b == 0) ? @N(0) : (a / b)))))));
+    proves ((((a == (b * ((b == 0) ? @N(0) : (a / b)))) ==> (((b == 0) ? a : (a % b)) == 0)) && ((((b == 0) ? a : (a % b)) == 0) ==> (a == (b * ((b == 0) ? @N(0) : (a / b)))))));
 
 law math_BN_mod_lt(@N a, @N b)
     expects ((!(b == 0)))

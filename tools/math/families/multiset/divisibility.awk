@@ -45,7 +45,7 @@ function divTest(k,x,   a,b){
 function divBag(n,d,k,   x,y){
     x="value" ++fresh
     y=positive(countAt(n,d,x))
-    return quant("forall","@N",x,bin(y,"->",divTest(k,x)))
+    return quant("forall","@N",x,bin(y,"==>",divTest(k,x)))
 }
 function divView(n,d,k,    f,x,y,t,i){
     f=op[n]
@@ -93,7 +93,7 @@ function divProp(n,d,top,    f,a,b,t,k,x,y){
         return bin(divScalar(a,d),f=="Eq"?"==":"!=",divScalar(b,d))
     k="probe" ++fresh
     x=divView(a,d,k);y=divView(b,d,k)
-    if(f=="Dvd.dvd")return every(k,bin(x,"->",y),top)
+    if(f=="Dvd.dvd")return every(k,bin(x,"==>",y),top)
     if(f=="Ne")return neg(every(k,iff(x,y),0))
     return every(k,iff(x,y),top)
 }
