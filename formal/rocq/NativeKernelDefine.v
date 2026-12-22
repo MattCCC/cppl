@@ -473,29 +473,11 @@ End Core.
 (* ------------------------------------------------------------------------ *)
 (* Revisions.                                                                *)
 
-(* Whether a value holds the shared token k somewhere. *)
-Fixpoint mentions (k : nat) (v : value) : bool :=
-  let all := fix all (vs : list value) := match vs with [] => false | v :: vs => mentions k v || all vs end in
-  let fields := fix fields (fs : list (sym * value)) := match fs with
-    | [] => false | (_, v) :: fs => mentions k v || fields fs end in
-  let rows := fix rows (rs : list (value * value)) := match rs with
-    | [] => false | (a, b) :: rs => mentions k a || mentions k b || rows rs end in
-  match v with
-  | VShared (Some j) => Nat.eqb j k
-  | VObj _ fs => fields fs
-  | VVec _ vs | VInit vs => all vs
-  | VOpt _ (Some v) | VExp _ _ _ v | VUnexpected v | VAlt _ v | VUniq (Some v) => mentions k v
-  | VMap _ _ _ rs => rows rs
-  | _ => false
-  end.
-Definition holds_token (M : heap) (k : nat) : Prop := exists a c, lookup a M = Some c /\ mentions k (contents c) = true.
 (* A revision made from the counter at or after n. The machine makes every
-   token from the counter and moves the counter on, so where the tokens of M
-   are all below n, no object of M holds it. *)
+   token from the counter and moves the counter on, so no object of a store
+   whose tokens are all below n carries it: NativeKernelTokens derives that
+   for the stores the functions of the kernel leave. *)
 Definition fresh_revision (n : nat) (r : option nat) : Prop := exists k, r = Some k /\ n <= k.
-Lemma fresh_not_held : forall n M r k, (forall j, holds_token M j -> j < n) -> fresh_revision n r -> r = Some k ->
-  ~ holds_token M k.
-Proof. intros n M r k H (j & Er & L) E Hk. rewrite E in Er. injection Er as <-. specialize (H k Hk). lia. Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* The theorems.                                                             *)

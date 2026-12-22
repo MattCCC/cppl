@@ -35,6 +35,8 @@ contexts-stay-admitted	coverage	NativeObligations.definition_refinement_suffices
 contexts-exist	coverage	NativeKernelAdmittedContexts.admitted_context_exists	admitted_contexts_exist	-	the context premise of the refinement of check can be met for every Context define builds
 contexts-have-models	endpoint	NativeKernelAdmittedContexts.admitted_context_has_model	admitted_contexts_have_models	NativeKernelDefinitionWitnesses.an_admitted_context	every context define builds has a model, so soundness there says something
 native-sound-admitted	endpoint	NativeKernelAdmittedContexts.source_sound_when_admitted	native_kernel_sound_when_admitted	NativeKernelDefinitionWitnesses.a_published_admitted_call	under a Context define built, what the native kernel publishes holds in a model that exists and is never falsity
+tokens-stay-below	endpoint	NativeKernelTokens.kernel_tokens_below	tokens_stay_below	NativeKernelTokens.a_call_below	every function of the kernel sources leaves the revision tokens of the store below its counter, on every platform, at every depth and on both ways out
+revision-is-new	endpoint	NativeKernelTokens.new_revision_is_new	revision_is_new	NativeKernelTokens.a_new_revision	the revision define issues is carried by no object of the store define was called on
 acceptance-reached	reachability	NativeWitnesses.accepts_somewhere	acceptance_reachable	-	the source accepts, called with values
 acceptance-by-reference	reachability	NativeWitnesses.accepts_by_reference	acceptance_reachable_by_reference	-	and called with places, as C++ callers do
 rejection-reached	reachability	NativeWitnesses.refuses_somewhere	rejection_reachable	-	the source refuses
@@ -60,3 +62,4 @@ goals-apart	integrity	NativeWitnesses.goals_differ_as_objects	goals_are_told_apa
 not-trivial	integrity	NativeWitnesses.acceptance_says_something	truth_is_not_trivial	-	the checker accepts some goal and never falsity
 heap-established	invariant	NativeWitnesses.empty_heap_is_well_formed	NativeRecursiveLifetime.recursive_heap_wf (NativeRecursiveLifetime.mkRecursiveHeap 0 nil)	-	the heap invariant of the recursive-value proofs holds initially
 contexts-begin-admitted	invariant	NativeKernelAdmittedContexts.nothing_admitted	nothing_is_admitted	-	the invariant of contexts holds of the default-constructed Context
+tokens-begin-below	invariant	NativeKernelTokens.start_tokens_below	tokens_start_below	-	the invariant of revision tokens holds of the store the machine starts with
