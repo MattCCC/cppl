@@ -110,6 +110,12 @@ the only assurance for production code (`README.md`, "Status").
 - `__builtin_expect(e, c)` in a verified body or clause is the value of `e`
   (ARITH-019); `c` must be a constant, and the call was refused as an
   unmodeled function before (`e2e_builtin_expect`).
+- `verified` on a friend declaration, `friend verified int f(...)` or
+  `verified friend int f(...)`, is refused by name: the contract stands on the
+  function's declaration in its namespace (SPEC D.5). The first form reached
+  Clang as a type named `verified`, the second as a member function it could
+  not resolve. Contract clauses on every other declarator form are verified
+  in C++17/20/23 (`e2e_clause_placement`).
 - An override that requires more or guarantees less than the function it
   overrides is explained over its own parameter names, `result` and the
   values a written parameter holds after the call, not "binder 1".

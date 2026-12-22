@@ -212,6 +212,18 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
                "(SPEC.md CONTRACT-005, CLASS-008)");
         return false;
     }
+    // A friend declaration declares a function of the enclosing namespace and
+    // grants it access; the function's own declaration there states the
+    // contract (SPEC.md CONTRACT-005, D.5).
+    if (refuse_unsupported && written_between(tokens, specifiers_start(tokens, index), *name, "friend")) {
+        report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
+               "'verified' is applied to a friend declaration, which redeclares a function of the enclosing "
+               "namespace",
+               "state the contract on the function's declaration at namespace scope and befriend it with a "
+               "declaration without 'verified' or clauses; friendship grants access only (SPEC.md CONTRACT-005, "
+               "D.5)");
+        return false;
+    }
 
     // An explicit specialization's declarator is `name<args>(...)`, so the
     // parameter list opens after the arguments rather than after the name, and

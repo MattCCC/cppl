@@ -2975,6 +2975,8 @@ quotient-observation	compiler/artifact/src/evidence_quotient.cpp	if (!admitted)	
 quotient-equality-relation	compiler/artifact/src/evidence_definitions.cpp	n = relation(n.slot, n.parts[0], n.parts[1], context);	n.tag = "eq";	^unit_quotient_reader_test$
 quotient-pair-typed	compiler/artifact/src/evidence_definitions.cpp	(void)pair_type(n.parts[0], context);	(void)context;	^unit_quotient_reader_test$
 converted-booleans-opposite-sense	compiler/automation/src/converted_booleans.cpp	const bool equal = (comparison->op == k::PrimOp::Equal) == (stated->value == 1);	const bool equal = comparison->op == k::PrimOp::Equal;	^unit_arithmetic_test$
+friend-specifier-skipped	compiler/frontend/src/recognizer.cpp	tokens[index - 1].is_identifier("friend")) {	false) {	^e2e_clause_placement$
+friend-verified-refused	compiler/frontend/src/recognizer_state.hpp	if (refuse_unsupported && written_between(tokens, specifiers_start(tokens, index), *name, "friend")) {	if (false) {	^e2e_clause_placement$
 MUTATIONS
 )
 
