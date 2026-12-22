@@ -41,6 +41,11 @@ struct ResourceRefusal {
 // begun as, its region, its leaves, the state of its objects and the version
 // of its contents, as the lowering tracks them along the paths that reach the
 // node (MEM-048). Until the object is begun, `pointer` is `storage`.
+//
+// An object `new` made is listed after every automatic one, as long as it
+// exists; while a non-throwing allocation's resources are guarded by its
+// pointer, it is `guarded`, held by no chunk but under the guard (MEM-014,
+// MEM-056).
 struct LiveObject {
     std::string name;
     resource::PointerVar storage;
@@ -49,6 +54,7 @@ struct LiveObject {
     std::uint32_t leaves = 1;
     resource::ObjectState state = resource::ObjectState::Absent;
     resource::Version version;
+    bool guarded = false;
 
     friend bool operator==(const LiveObject&, const LiveObject&) = default;
 };

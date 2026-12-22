@@ -177,8 +177,8 @@ Done inspect(CXCursor cursor, unsigned depth, std::size_t& remaining) {
         case CXCursor_CXXForRangeStmt:
             return refuse(cursor, "a loop needs a checked resource/control-flow and progress model");
         case CXCursor_CallExpr:
-        case CXCursor_CXXNewExpr:
-        case CXCursor_CXXDeleteExpr:
+        // `new` and `delete` are the lowering's to admit or refuse by name
+        // (MEM-056).
         case CXCursor_CXXThrowExpr:
         case CXCursor_CXXTryStmt:
         case CXCursor_LambdaExpr:

@@ -318,6 +318,12 @@ cppl_add_unit_test(unit_resource_certificate_test unit/resource_certificate_test
 target_link_libraries(unit_resource_certificate_test PRIVATE cppl_analysis cppl_obligations cppl_resource
     cppl_diagnostics)
 
+# Dynamic storage: `new` and `delete` of scalars, null tests and the exits by
+# an exception they add, certified and refused (SPEC.md MEM-056).
+cppl_add_unit_test(unit_resource_dynamic_test unit/resource_dynamic_test.cpp)
+target_link_libraries(unit_resource_dynamic_test PRIVATE cppl_analysis cppl_obligations cppl_resource
+    cppl_diagnostics)
+
 cppl_add_unit_test(unit_resource_terms_test unit/resource_terms_test.cpp)
 target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)
 

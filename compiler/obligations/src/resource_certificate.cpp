@@ -69,6 +69,24 @@ std::optional<resource::RegionVar> region_of(const resource::Operation& operatio
     return fact->region;
 }
 
+// The pointer variable `operation` gives a value, if any.
+std::optional<resource::PointerVar> assigned_pointer(const resource::Operation& operation) {
+    return std::visit(
+        [](const auto& op) -> std::optional<resource::PointerVar> {
+            using Op = std::decay_t<decltype(op)>;
+            if constexpr (requires { op.result; }) {
+                if constexpr (std::is_same_v<std::decay_t<decltype(op.result)>, resource::PointerVar>) {
+                    return op.result;
+                }
+            }
+            if constexpr (std::is_same_v<Op, resource::ReadPointer>) {
+                return op.target;
+            }
+            return std::nullopt;
+        },
+        operation);
+}
+
 class Producer {
   public:
     Producer(resource::Certificate& document, const kernel::Context& definitions, std::size_t function,
@@ -105,6 +123,14 @@ class Producer {
         meets_.resize(count);
         for (std::size_t node = 0; node < count; ++node) {
             meets_[node] = node == 0 || arrivals[node] > 1;
+        }
+        dynamic_.assign(function.regions, false);
+        for (const resource::Node& node : function.nodes) {
+            const auto* acquire = std::get_if<resource::Acquire>(&node.operation);
+            if (acquire != nullptr && acquire->storage == resource::StorageKind::Dynamic &&
+                acquire->region.value < dynamic_.size()) {
+                dynamic_[acquire->region.value] = true;
+            }
         }
         known_.assign(count, std::nullopt);
         known_[0] = NodeState{function.contract.preconditions, function.contract.pre};
@@ -209,6 +235,42 @@ class Producer {
         return std::unexpected(std::move(refusal));
     }
 
+    // The ghost steps by which an edge into `target` gives up dynamic storage
+    // the function acquired: at an exit, every chunk, release authority and
+    // guarded resource of it still held, which is a leak; where `target`
+    // gives a pointer another value, what that pointer guards. A leak is
+    // stated, never hidden (MEM-018, MEM-056).
+    std::vector<resource::GhostStep> drops_into(std::uint32_t target, const resource::ResourceState& state) const {
+        const resource::Operation& operation = program().nodes[target].operation;
+        const bool exits =
+            std::holds_alternative<resource::Return>(operation) || std::holds_alternative<resource::Unwind>(operation);
+        const std::optional<resource::PointerVar> assigned = assigned_pointer(operation);
+        const auto dynamic = [&](resource::RegionVar region) {
+            return region.value < dynamic_.size() && dynamic_[region.value];
+        };
+        std::vector<resource::GhostStep> steps;
+        for (std::size_t index = state.guarded.size(); index-- > 0;) {
+            const resource::Guarded& guarded = state.guarded[index];
+            if (dynamic(guarded.provenance.region) && (exits || (assigned && guarded.pointer == *assigned))) {
+                steps.emplace_back(resource::DropGuarded{static_cast<std::uint32_t>(index)});
+            }
+        }
+        if (!exits) {
+            return steps;
+        }
+        for (std::size_t index = state.chunks.size(); index-- > 0;) {
+            if (dynamic(state.chunks[index].footprint.region)) {
+                steps.emplace_back(resource::DropChunk{static_cast<std::uint32_t>(index)});
+            }
+        }
+        for (std::size_t index = state.releases.size(); index-- > 0;) {
+            if (dynamic(state.releases[index].region)) {
+                steps.emplace_back(resource::DropRelease{static_cast<std::uint32_t>(index)});
+            }
+        }
+        return steps;
+    }
+
     // The input of a node where routes meet: the arriving chunks at the states
     // and versions the plan gives, the same release authority, the facts of
     // the objects live there only, and no context.
@@ -301,8 +363,19 @@ class Producer {
         nodes_[node] = proof;
         const auto& out = function.nodes[node].edges;
         for (std::uint32_t index = 0; index < out.size(); ++index) {
-            const NodeState& left = derived->edges[index];
             const std::uint32_t target = out[index].target;
+            // What the edge gives up is dropped before anything else
+            // (MEM-018, MEM-056).
+            std::vector<resource::GhostStep> drops = drops_into(target, derived->edges[index].resources);
+            NodeState kept = derived->edges[index];
+            if (!drops.empty()) {
+                auto dropped = resource::derive_edge(function, kept, drops);
+                if (!dropped) {
+                    return std::unexpected(std::move(dropped.error()));
+                }
+                kept = std::move(dropped->state);
+            }
+            const NodeState& left = kept;
             if (!known_[target]) {
                 if (meets_[target]) {
                     auto meets = meeting(target, left);
@@ -318,15 +391,15 @@ class Producer {
             if (!reached) {
                 return std::unexpected("no input is known for " + where(target));
             }
-            resource::EdgeProof edge{node, index, false, {}, {}};
+            resource::EdgeProof edge{node, index, false, drops, {}};
             if (meets_[target]) {
                 auto steps = steps_to(left, *reached);
                 if (!steps) {
                     return std::unexpected(std::move(steps.error()));
                 }
-                edge.steps = std::move(*steps);
+                edge.steps.insert(edge.steps.end(), steps->begin(), steps->end());
             }
-            auto stepped = resource::derive_edge(function, left, edge.steps);
+            auto stepped = resource::derive_edge(function, derived->edges[index], edge.steps);
             if (!stepped) {
                 return std::unexpected(std::move(stepped.error()));
             }
@@ -353,6 +426,8 @@ class Producer {
     std::uint32_t first_;
 
     std::vector<bool> meets_;
+    // The regions of dynamic storage the function acquires.
+    std::vector<bool> dynamic_;
     std::vector<std::optional<NodeState>> known_;
     std::vector<resource::NodeProof> nodes_;
     std::vector<std::vector<resource::EdgeProof>> edges_;
