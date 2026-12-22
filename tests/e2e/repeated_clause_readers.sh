@@ -213,7 +213,7 @@ struct Gauge {
         ensures (result <= n) = 0;
 };'
 stronger="override 'Picky::level' requires more than 'Gauge::level', which it overrides"
-reject override_stronger_last 14:9 "$stronger" "to prove: binder 1 < 50" <<CPP
+reject override_stronger_last 14:9 "$stronger" "to prove: n < 50" <<CPP
 $override_base
 
 struct Picky final : Gauge {
@@ -229,7 +229,7 @@ struct Picky final : Gauge {
 };
 } // namespace
 CPP
-reject override_stronger_first 12:9 "$stronger" "to prove: binder 1 < 50" <<CPP
+reject override_stronger_first 12:9 "$stronger" "to prove: n < 50" <<CPP
 $override_base
 
 struct Picky final : Gauge {
@@ -248,7 +248,7 @@ CPP
 # An override that guarantees less than the base's second postcondition is
 # refused, and the clause it misses is what is owed.
 reject override_weaker 13:9 "override 'Loose::level' does not guarantee the postcondition of 'Gauge::level'" \
-    "to prove: binder 2 >= 1 && binder 2 <= binder 1" <<CPP
+    "to prove: result >= 1 && result <= n" <<CPP
 $override_base
 
 struct Loose final : Gauge {

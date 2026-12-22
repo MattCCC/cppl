@@ -50,6 +50,17 @@ Obligation substitution(const Program& program, Origin origin, const vir::Functi
     obligation.range = range;
     obligation.goal = std::move(goal);
     obligation.explanation = {std::move(failure), std::move(reason)};
+    // The goal quantifies over the override's parameters outermost; beneath
+    // them a postcondition's goal binds each written parameter's value after
+    // the call, then the result.
+    for (const auto& parameter : function.parameters)
+        obligation.binder_names.push_back(parameter.name);
+    if (origin == Origin::OverridePostcondition) {
+        for (const auto& parameter : function.parameters)
+            if (source::may_write(parameter.passing))
+                obligation.binder_names.push_back(parameter.name + " (2)");
+        obligation.binder_names.emplace_back("result");
+    }
     source::Hasher hasher;
     hasher.update_field("override-substitution-v1");
     hasher.update_field(base.symbol.usr);
