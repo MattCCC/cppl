@@ -2856,3 +2856,230 @@ Proof.
   - apply IH. apply Forall_app. split; [exact F|].
     constructor; [exact (E g F)|constructor].
 Qed.
+
+(* SCHEMA-076. Guards of short-circuit evaluation as witnesses of reads.
+   A read observes a value only where its condition holds, so its meaning
+   elsewhere is arbitrary. The reader resolves `guard_witness w` to the
+   w-th guard in scope: the second operand of an implication or a
+   conjunction sees the conjuncts of the first, the second operand of a
+   disjunction the conjuncts of the negation of the first (a negation
+   unwrapped), the arms of a choice the condition and its negation, at
+   most `depth` guards in all. The checker below is exactly that scoping;
+   `guard_reads_sound` shows that a certificate it accepts has one truth
+   value for every meaning of the reads outside their conditions. *)
+Section GuardWitnesses.
+  Context {V : Type} (v : nat -> bool) (atom : nat -> list V -> bool).
+
+  Inductive gform : Type :=
+  | GTop | GBot
+  | GCond (c : nat)
+  | GAtom (a : nat) (reads : list (nat * nat * nat))
+  | GImp (p q : gform) | GAnd (p q : gform) | GOr (p q : gform) | GIff (p q : gform)
+  | GChoice (c p q : gform).
+
+  Fixpoint geval (rd : nat -> nat -> V) (f : gform) : bool :=
+    match f with
+    | GTop => true
+    | GBot => false
+    | GCond c => v c
+    | GAtom a rs => atom a (map (fun x => rd (fst (fst x)) (snd x)) rs)
+    | GImp p q => implb (geval rd p) (geval rd q)
+    | GAnd p q => geval rd p && geval rd q
+    | GOr p q => geval rd p || geval rd q
+    | GIff p q => Bool.eqb (geval rd p) (geval rd q)
+    | GChoice c p q => if geval rd c then geval rd p else geval rd q
+    end.
+
+  Fixpoint gconjuncts (g : gform) : list gform :=
+    match g with
+    | GAnd p q => gconjuncts p ++ gconjuncts q
+    | _ => [g]
+    end.
+
+  Definition gnegation (g : gform) : gform :=
+    match g with
+    | GImp p GBot => p
+    | _ => GImp g GBot
+    end.
+
+  Definition genter (depth : nat) (outer : list gform) (g : gform) : list gform :=
+    firstn depth (outer ++ gconjuncts g).
+
+  Definition gwitness (gs : list gform) (x : nat * nat * nat) : bool :=
+    match nth_error gs (snd (fst x)) with
+    | Some (GCond c) => Nat.eqb (fst (fst x)) c
+    | _ => false
+    end.
+
+  Fixpoint gcheck (depth : nat) (gs : list gform) (f : gform) : bool :=
+    match f with
+    | GAtom _ rs => forallb (gwitness gs) rs
+    | GImp p q | GAnd p q => gcheck depth gs p && gcheck depth (genter depth gs p) q
+    | GOr p q => gcheck depth gs p && gcheck depth (genter depth gs (gnegation p)) q
+    | GIff p q => gcheck depth gs p && gcheck depth gs q
+    | GChoice c p q =>
+        gcheck depth gs c && gcheck depth (genter depth gs c) p &&
+        gcheck depth (genter depth gs (gnegation c)) q
+    | _ => true
+    end.
+
+  Definition guards_hold (gs : list gform) :=
+    forall w c, nth_error gs w = Some (GCond c) -> v c = true.
+
+  Lemma gnegation_eval : forall rd g, geval rd (gnegation g) = negb (geval rd g).
+  Proof.
+    assert (D : forall b, implb b false = negb b) by (intros []; reflexivity).
+    intros rd g. destruct g as [ | | c | a rs | p q | p q | p q | p q | c p q ];
+      simpl; try reflexivity; try apply D.
+    destruct q; simpl; try apply D.
+    rewrite D, Bool.negb_involutive. reflexivity.
+  Qed.
+
+  Lemma gconjuncts_hold : forall rd g, geval rd g = true ->
+      forall c, In (GCond c) (gconjuncts g) -> v c = true.
+  Proof.
+    intros rd g. induction g; simpl; intros E k I;
+      try (destruct I as [H|[]]; inversion H; subst; exact E).
+    apply andb_prop in E. destruct E as [E1 E2].
+    apply in_app_or in I. destruct I as [I|I]; [exact (IHg1 E1 k I) | exact (IHg2 E2 k I)].
+  Qed.
+
+  Lemma nth_error_firstn_some : forall (A : Type) k (l : list A) w x,
+      nth_error (firstn k l) w = Some x -> nth_error l w = Some x.
+  Proof.
+    intros A k. induction k as [|k IH]; intros l w x H.
+    - destruct w; discriminate.
+    - destruct l as [|y l]; [destruct w; discriminate|].
+      destruct w; simpl in *; [exact H | exact (IH l w x H)].
+  Qed.
+
+  Lemma nth_error_app_some : forall (A : Type) (l1 l2 : list A) w x,
+      nth_error (l1 ++ l2) w = Some x -> nth_error l1 w = Some x \/ In x l2.
+  Proof.
+    intros A l1. induction l1 as [|y l1 IH]; intros l2 w x H.
+    - right. exact (nth_error_In l2 w H).
+    - destruct w; simpl in *; [left; exact H | exact (IH l2 w x H)].
+  Qed.
+
+  Lemma genter_hold : forall rd depth gs g, guards_hold gs -> geval rd g = true ->
+      guards_hold (genter depth gs g).
+  Proof.
+    intros rd depth gs g H E w c N.
+    apply nth_error_firstn_some in N. apply nth_error_app_some in N.
+    destruct N as [N|N]; [exact (H w c N) | exact (gconjuncts_hold rd g E c N)].
+  Qed.
+
+  Theorem guard_reads_sound : forall (rd1 rd2 : nat -> nat -> V),
+      (forall c r, v c = true -> rd1 c r = rd2 c r) ->
+      forall depth f gs, gcheck depth gs f = true -> guards_hold gs ->
+      geval rd1 f = geval rd2 f.
+  Proof.
+    intros rd1 rd2 A depth f. induction f as [ | | c | a rs | p IHp q IHq | p IHp q IHq
+      | p IHp q IHq | p IHp q IHq | c IHc p IHp q IHq ]; intros gs C H; simpl in *; try reflexivity.
+    - f_equal. apply map_ext_in. intros [[c w] r] I. simpl.
+      pose proof (proj1 (forallb_forall _ _) C _ I) as W. unfold gwitness in W. simpl in W.
+      destruct (nth_error gs w) as [g|] eqn:N; [|discriminate].
+      destruct g; try discriminate. apply Nat.eqb_eq in W. subst. apply A. exact (H _ _ N).
+    - apply andb_prop in C. destruct C as [Cp Cq]. rewrite <- (IHp gs Cp H).
+      destruct (geval rd1 p) eqn:E; simpl; [|reflexivity].
+      exact (IHq _ Cq (genter_hold rd1 depth gs p H E)).
+    - apply andb_prop in C. destruct C as [Cp Cq]. rewrite <- (IHp gs Cp H).
+      destruct (geval rd1 p) eqn:E; simpl; [|reflexivity].
+      exact (IHq _ Cq (genter_hold rd1 depth gs p H E)).
+    - apply andb_prop in C. destruct C as [Cp Cq]. rewrite <- (IHp gs Cp H).
+      destruct (geval rd1 p) eqn:E; simpl; [reflexivity|].
+      apply (IHq _ Cq). apply (genter_hold rd1 depth gs (gnegation p) H).
+      rewrite gnegation_eval, E. reflexivity.
+    - apply andb_prop in C. destruct C as [Cp Cq].
+      rewrite (IHp gs Cp H), (IHq gs Cq H). reflexivity.
+    - apply andb_prop in C. destruct C as [C Cq]. apply andb_prop in C. destruct C as [Cc Cp].
+      rewrite <- (IHc gs Cc H). destruct (geval rd1 c) eqn:E.
+      + exact (IHp _ Cp (genter_hold rd1 depth gs c H E)).
+      + apply (IHq _ Cq). apply (genter_hold rd1 depth gs (gnegation c) H).
+        rewrite gnegation_eval, E. reflexivity.
+  Qed.
+
+  (* The refusals of the reader, as the checker computes them. *)
+  Definition read0 := GAtom 0 [(0, 0, 0)].
+  Theorem guard_scoping_refusals :
+      gcheck 32 [] (GImp (GCond 0) (GAtom 0 [(0, 1, 0)])) = false /\
+      gcheck 32 [] (GAnd (GImp (GCond 0) GTop) (GImp GTop read0)) = false /\
+      gcheck 32 [] (GImp read0 (GCond 0)) = false /\
+      gcheck 32 [] (GImp (GImp read0 GTop) (GCond 0)) = false /\
+      gcheck 32 [] (GOr (GCond 0) read0) = false /\
+      gcheck 32 [] (GImp (GCond 0) read0) = true /\
+      gcheck 32 [] (GOr (GImp (GCond 0) GBot) read0) = true /\
+      gcheck 32 [] (GChoice (GCond 0) read0 GTop) = true /\
+      gcheck 32 [] (GChoice (GCond 0) GTop read0) = false.
+  Proof. repeat split; reflexivity. Qed.
+
+  (* Beyond the depth no further guard enters scope. *)
+  Theorem guard_depth_bound : forall depth gs g, List.length (genter depth gs g) <= depth.
+  Proof. intros. unfold genter. rewrite length_firstn. apply Nat.le_min_l. Qed.
+End GuardWitnesses.
+
+(* SCHEMA-068 (l5). An observation of the bound index under an existential
+   is replaced by a universally quantified value restricted by facts the
+   actual observation satisfies; the witness for every such value is then a
+   witness for the actual call. *)
+Theorem observed_call_witness : forall (I A : Type) (D : I -> Prop) (f : I -> A)
+    (C : I -> A -> Prop) (P : I -> A -> Prop),
+    (forall i, C i (f i)) ->
+    (exists i, D i /\ forall y, C i y -> P i y) -> exists i, D i /\ P i (f i).
+Proof. intros I A D f C P F [i [Di H]]. exists i. split; [exact Di | exact (H _ (F i))]. Qed.
+
+(* SCHEMA-012, SCHEMA-031 (l5). Each distinct call of a function parameter
+   of a quotient Law is a universal slot related to the other calls only by
+   congruence; the actual calls are one instance of those slots. *)
+Definition call_congruent {X Y : Type} (xs : list X) (ys : list Y) :=
+  List.length xs = List.length ys /\
+  forall i j x, nth_error xs i = Some x -> nth_error xs j = Some x -> nth_error ys i = nth_error ys j.
+
+Theorem quotient_call_slots : forall (X Y : Type) (f : X -> Y) (Q : list Y -> Prop) xs,
+    (forall ys, call_congruent xs ys -> Q ys) -> Q (map f xs).
+Proof.
+  intros X Y f Q xs H. apply H. split; [now rewrite length_map|].
+  intros i j x Hi Hj. rewrite !nth_error_map, Hi, Hj. reflexivity.
+Qed.
+
+(* SCHEMA-029 (l5). Equations derived from the premises by reflexivity,
+   symmetry, transitivity and congruence at any type, bounded or not, are
+   true wherever the premises are. *)
+Inductive congruence_derivable (E : forall A : Type, A -> A -> Prop) : forall A : Type, A -> A -> Prop :=
+| CD_premise A x y : E A x y -> congruence_derivable E A x y
+| CD_refl A x : congruence_derivable E A x x
+| CD_sym A x y : congruence_derivable E A x y -> congruence_derivable E A y x
+| CD_trans A x y z : congruence_derivable E A x y -> congruence_derivable E A y z ->
+    congruence_derivable E A x z
+| CD_apply A B (f : A -> B) x y : congruence_derivable E A x y -> congruence_derivable E B (f x) (f y).
+
+Theorem congruence_derivable_sound : forall E, (forall A x y, E A x y -> x = y) ->
+    forall A x y, congruence_derivable E A x y -> x = y.
+Proof.
+  intros E P A x y D. induction D; subst; auto.
+Qed.
+
+Theorem congruence_arguments : forall E (A B C : Type) (g : A -> B -> C) x1 y1 x2 y2,
+    congruence_derivable E A x1 y1 -> congruence_derivable E B x2 y2 ->
+    congruence_derivable E C (g x1 x2) (g y1 y2).
+Proof.
+  intros E A B C g x1 y1 x2 y2 D1 D2.
+  apply (CD_trans E C _ (g y1 x2)).
+  - exact (CD_apply E A C (fun a => g a x2) x1 y1 D1).
+  - exact (CD_apply E B C (g y1) x2 y2 D2).
+Qed.
+
+(* SCHEMA-027 (l5). `@Z(e)` of a natural is the order- and operation-
+   preserving embedding; `@N(e)` of an integer is defined at a nonnegative
+   value only, where it is the inverse. *)
+Theorem integer_conversion_embedding : forall a b : nat,
+    ((a < b)%nat <-> (Z.of_nat a < Z.of_nat b)%Z) /\
+    ((a <= b)%nat <-> (Z.of_nat a <= Z.of_nat b)%Z) /\
+    (a = b <-> Z.of_nat a = Z.of_nat b) /\
+    Z.of_nat (a + b) = (Z.of_nat a + Z.of_nat b)%Z /\
+    Z.of_nat (a * b) = (Z.of_nat a * Z.of_nat b)%Z /\
+    (0 <= Z.of_nat a)%Z.
+Proof. intros a b. repeat split; intros; lia. Qed.
+
+Theorem natural_conversion_inverse : forall z : Z, (0 <= z)%Z -> Z.of_nat (Z.to_nat z) = z.
+Proof. intros z H. lia. Qed.

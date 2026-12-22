@@ -97,6 +97,15 @@ Print Assumptions TypedLawReplay.restricted_finite_by_value.
 Print Assumptions TypedLawReplay.boolean_cases.
 Print Assumptions TypedLawReplay.boolean_decisions.
 Print Assumptions TypedLawReplay.boolean_case_split.
+Print Assumptions TypedLawReplay.guard_reads_sound.
+Print Assumptions TypedLawReplay.guard_scoping_refusals.
+Print Assumptions TypedLawReplay.guard_depth_bound.
+Print Assumptions TypedLawReplay.observed_call_witness.
+Print Assumptions TypedLawReplay.quotient_call_slots.
+Print Assumptions TypedLawReplay.congruence_derivable_sound.
+Print Assumptions TypedLawReplay.congruence_arguments.
+Print Assumptions TypedLawReplay.integer_conversion_embedding.
+Print Assumptions TypedLawReplay.natural_conversion_inverse.
 Print Assumptions TypedLawReplay.natural_witness_projection.
 Print Assumptions TypedLawReplay.transport_checked.
 Print Assumptions TypedLawReplay.second_sized.
