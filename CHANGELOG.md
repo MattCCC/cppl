@@ -95,6 +95,9 @@ the only assurance for production code (`README.md`, "Status").
   Law's premise conjoins all of its `expects` clauses. `invariant`, `proves`
   and `decreases` stay single, and a clause out of order is refused with the
   order named.
+- An override that requires more or guarantees less than the function it
+  overrides is explained over its own parameter names, `result` and the
+  values a written parameter holds after the call, not "binder 1".
 - A clause that reads a `const` pointer parameter, `p == nullptr` or
   `p != nullptr ==> readable(p)` with `const T* const p`, is verified: the
   read that drops the top-level `const` is no longer refused as an implicit
