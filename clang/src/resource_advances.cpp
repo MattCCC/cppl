@@ -533,6 +533,13 @@ std::optional<std::expected<ResourceProgram, ResourceRefusal>> ResourceLowering:
     if (relowering_) {
         return std::nullopt;
     }
+    // The lowering that stands also gives this one what it learned of the
+    // constructor or destructor it lowered: a probe's outcome is read from it
+    // (MEM-067).
+    const auto stands = [&](ResourceLowering& lowering, std::expected<ResourceProgram, ResourceRefusal> lowered) {
+        special_ = std::move(lowering.special_);
+        return lowered;
+    };
     std::vector<std::pair<CXCursor, CXCursor>> excluded;
     for (std::size_t attempt = 0; attempt < kMaxRelowerings; ++attempt) {
         ResourceLowering trial = *this;
@@ -540,7 +547,7 @@ std::optional<std::expected<ResourceProgram, ResourceRefusal>> ResourceLowering:
         trial.unadvanced_ = excluded;
         auto lowered = trial.lower(definition);
         if (!trial.advanced_ || (lowered && trial.failed_.empty())) {
-            return lowered;
+            return stands(trial, std::move(lowered));
         }
         if (!lowered) {
             break;
@@ -563,7 +570,8 @@ std::optional<std::expected<ResourceProgram, ResourceRefusal>> ResourceLowering:
     ResourceLowering plain = *this;
     plain.relowering_ = true;
     plain.advancing_ = false;
-    return plain.lower(definition);
+    auto lowered = plain.lower(definition);
+    return stands(plain, std::move(lowered));
 }
 
 } // namespace cppl::clangbridge::detail
