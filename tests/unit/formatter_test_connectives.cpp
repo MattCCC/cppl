@@ -13,20 +13,6 @@ using namespace formatter_test_detail;
 
 using namespace cppl;
 
-namespace {
-
-// The text with every whitespace byte removed: what formatting may not change.
-std::string without_whitespace(const std::string& text) {
-    std::string out;
-    for (const char c : text) {
-        if (c != ' ' && c != '\n' && c != '\t' && c != '\r')
-            out += c;
-    }
-    return out;
-}
-
-} // namespace
-
 CPPL_TEST(connectives_are_spaced_and_kept_whole_in_a_law) {
     const std::string input = "law swap(bool a,bool b) expects(a||b) proves((a==>b)<==>(!a||b));\n";
     CPPL_CHECK_EQ(format_text(input), "law swap(bool a, bool b)\n"

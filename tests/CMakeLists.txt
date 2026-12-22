@@ -646,7 +646,7 @@ set(CPPL_TEST_WORK "${CMAKE_CURRENT_BINARY_DIR}/work")
 # and, for the idempotency property, against the real fixture corpus above.
 cppl_add_unit_test(formatter_test unit/formatter_test.cpp unit/formatter_test_clauses.cpp unit/formatter_test_macros.cpp
                    unit/formatter_test_proofs.cpp unit/formatter_test_ranges.cpp unit/formatter_test_style.cpp
-                   unit/formatter_test_connectives.cpp)
+                   unit/formatter_test_connectives.cpp unit/formatter_test_bindings.cpp)
 target_link_libraries(formatter_test PRIVATE cppl_formatter)
 target_compile_definitions(formatter_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}")
@@ -794,6 +794,8 @@ cppl_add_script_test(conformance_contextual_identifiers conformance/contextual_i
 cppl_add_script_test(conformance_words_as_cpp conformance/words_as_cpp.sh)
 cppl_add_script_test(conformance_target_standard_isolation conformance/target_standard_isolation.sh)
 cppl_add_script_test(conformance_grammar_productions conformance/grammar_productions.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(conformance_format_bindings format/format_bindings.sh
+                     $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-format>)
 
 # The documented examples are compiled by the compiler they document.
 add_test(NAME conformance_spec_examples

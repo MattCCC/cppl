@@ -126,6 +126,16 @@ inline std::size_t count_occurrences(const std::string& text, const std::string&
     return count;
 }
 
+// The text with every whitespace byte removed: what formatting may not change.
+inline std::string without_whitespace(const std::string& text) {
+    std::string out;
+    for (const char c : text) {
+        if (c != ' ' && c != '\n' && c != '\t' && c != '\r')
+            out += c;
+    }
+    return out;
+}
+
 inline std::string read_file(const std::string& path) {
     std::ifstream stream(path, std::ios::binary);
     if (!stream) {
