@@ -2851,12 +2851,17 @@ math-binding-term-domain	compiler/driver/src/math_proofs.cpp	check(reading.types
 math-binding-named-witness	compiler/driver/src/math_proofs.cpp	if (!premises.at(i).name.empty() && facts.parts[i] == condition)	if (facts.parts[i] == condition)	^e2e_math_proof_bindings$
 math-binding-case-witness	compiler/driver/src/math_proofs.cpp	if (cases[i] == condition)	if (false && cases[i] == condition)	^e2e_math_proof_bindings$
 math-binding-scope-kept	compiler/driver/src/math_typed.cpp	auto restated = artifact::rebase_schema(*premise.established, premise.scope, sequent.binders.size());	auto restated = artifact::rebase_schema(*premise.established, premise.scope, premise.scope);	^e2e_math_proof_bindings$
+collection-guard-disjunction	compiler/artifact/src/evidence_definitions.cpp	enter(n.tag == "or" ? negated : first);	enter(first);	^e2e_collection_notation$
+collection-guard-second-arm	compiler/artifact/src/evidence_definitions.cpp	enter(negated);	enter(first);	^e2e_collection_notation$
 math-application-closed-law	compiler/driver/src/math_typed.cpp	if (std::ranges::any_of(prior.statement.parts.at(0).parts, value))	if (true)	^e2e_math_proof_bindings$
 math-value-type-checked	compiler/driver/src/math_proofs.cpp	check(reading.types.at(0) == reading.sorts.at(0), law,	check(true || reading.types.at(0) == reading.sorts.at(0), law,	^e2e_math_value_bindings$
 math-value-capture-avoided	compiler/driver/src/math_proofs.cpp	if (uses(value, binder))	if (false && uses(value, binder))	^e2e_math_value_bindings$
 math-value-name-fresh	compiler/driver/src/math_proofs.cpp	std::ranges::any_of(definitions, [&](const auto& definition) { return definition.first == name; });	false;	^e2e_math_value_bindings$
 math-value-annotation-kind	compiler/driver/src/math_proofs.cpp	(**binder)[0].text == (applied ? "@Family" : "@Type");	true;	^e2e_math_value_bindings$
 math-value-scope-ended	compiler/driver/src/math_proofs.cpp	~Scope() { definitions.erase(definitions.begin() + static_cast<std::ptrdiff_t>(mark), definitions.end()); }	~Scope() { (void)mark; }	^e2e_math_value_bindings$
+collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
+typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
+typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
 MUTATIONS
 )
 

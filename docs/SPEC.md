@@ -1110,9 +1110,10 @@ property must be an explicit premise or a separately proved goal.
 
 [SCHEMA-005] Named premises bind evidence in subsequent premises and
 the conclusion. An indexed sequence observation requires in-scope
-named evidence of precisely the instantiated strict bound on that
-sequence and index. The evidence comes from an earlier checked premise
-or the active arm of SCHEMA-010. Lowering may erase the evidence name
+evidence of precisely the instantiated strict bound on that sequence
+and index. The evidence comes from an earlier checked named premise,
+the active arm of SCHEMA-010 or an enclosing guard under SCHEMA-076.
+Lowering may erase the evidence name
 only while retaining its condition on that path and the ordinary
 CXXTYPE-006 obligation. Proofs cannot be compared as values or used
 to select runtime control flow.
@@ -1444,6 +1445,8 @@ There is no implicit Boolean, integer, natural or proof coercion.
 | Expression | Preconditions | Result |
 | --- | --- | --- |
 | `@N(n)`, `@Z(n)` | n is an unsigned decimal numeral | The exact value of the indicated type |
+| `@Z(e)` | e of `@N` or `@Z` | The value of e as an integer; of an `@N` it is `toInt(e)`, one operation with one certificate |
+| `@N(e)` | e of `@N`; e of `@Z` owes `@Z(0) <= e` under SCHEMA-032 | The value of e as a natural; a typed Law refuses e of `@Z` by name, having no node for it |
 | `-x`, `x - y` | Integer operands | `@Z` |
 | `x + y`, `x * y` | Both operands of S | S |
 | `x < y`, `x <= y`, `x > y`, `x >= y` | Both operands of S | `@Prop` |
@@ -1532,6 +1535,33 @@ a condition with a different value, domain, key, index or orientation.
 | `up(x,0,j)` | Value x at level zero and positive j | A lifted handle retaining both levels and x's type |
 | `down(y,0,j)` | Matching handle from the same lift | Its underlying value, unchanged |
 | `branch(P,h,x,y)` | Decidable P and a fresh name h | A common value type under h proving P in x and h proving `!P` in y |
+
+[SCHEMA-076] A mathematical collection has a member and index notation
+that is its functional observation, not a second operation: `e[i]` is
+`at(e,i)`, `e[i][j]` and `e[i,j]` are `at(at(e,i),j)`, `e.size()` is
+`size(e)`, `e.contains(x)` is `contains(e,x)` and `e.at(i)` is
+`at(e,i)`, for any postfix receiver e. Both spellings have one meaning,
+one check and one certificate. Only a dictionary binder `d` gives `d.f`
+and `d.f(args)` the field projection of SCHEMA-030's structures. Any
+other member, a member that is not called, a call with the wrong number
+of arguments and an observation of a value that is not of the domain in
+the table above are refused by name. A read written without its witness,
+`at(s,i)`, `at(m,k)` or the notation for them, takes the lexical witness
+whose proposition is exactly `i < size(s)` (`contains(m,k)` for a map):
+the innermost `branch` case that proves it, else the first named premise
+that does, else the innermost enclosing guard that does. A case proves
+its condition in its first arm and the negation in its second. The
+guards are those of short-circuit evaluation: `p` guards `q` in `p ==> q`
+and `p && q`, the negation of `p` guards `q` in `p || q`, and in
+`c ? a : b` the condition guards `a` and its negation guards `b`. A
+negated `p`, `!r`, has the negation `r`, and a conjunctive guard supplies
+each conjunct. At most 32 guards are in scope at a read, the first 32 in
+that order from the outside in. A guard is no evidence: it cannot be named
+or written as a witness, and nothing reads it outside its operand, so
+`p <==> q`, `q ==> p` with the read in `q`, and an operand that the guard
+does not enclose supply none. Without such a witness the read is refused
+by name. The reader resolves an inferred witness exactly like a written
+one and checks it against the read.
 
 [SCHEMA-031] An unrestricted scalar is `bool`, `@N` or `@Z`. A sequence
 element is an unrestricted scalar, a rigid type T or another such sequence.

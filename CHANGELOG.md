@@ -970,6 +970,27 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   extracted checker checks propositional cuts again. Bodies of one `exact`
   keep their certificates (`e2e_typed_laws`, `formal_coq_typed_laws`,
   `unit_evidence_test`).
+- A mathematical Law can write collection observations in member and index
+  notation (SCHEMA-076): `s[i]`, `m[i][j]`, `m[i, j]`, `s.size()`,
+  `S.contains(x)` and `m.at(k)` are `at`, `size` and `contains` on any postfix
+  receiver, with one check and a byte-identical certificate. A read written
+  without its witness, `at(s, i)` or `s[i]`, takes the innermost `branch` case
+  or the first named premise that proves exactly its bound or key membership,
+  and is refused by name without one. A dictionary binder keeps its field
+  projection. No reader, kernel or verification-semantics change
+  (`e2e_collection_notation`).
+- A collection read in a mathematical Law is also well defined under the
+  guards of short-circuit evaluation (SCHEMA-076): `i < size(s) ==> s[i] == x`,
+  `i < size(s) && s[i] == x`, `!(i < size(s)) || s[i] == x` and
+  `i < size(s) ? s[i] : x` take the guard as the read's witness, a conjunctive
+  guard supplies each conjunct, and the reader resolves and checks that guard
+  like any other witness. Laws that verified before keep their certificates
+  (`e2e_collection_notation`).
+- A typed mathematical Law converts the value of any natural or integer
+  expression with `@Z(e)` and `@N(e)` (SCHEMA-027): `@Z` of an `@N` is `toInt`
+  with the same certificate, a conversion into the value's own domain is the
+  value, and `@N` of an `@Z`, which owes `@Z(0) <= e`, is refused by name in a
+  typed Law (`e2e_typed_conversions`).
 - In the body of a mathematical Law, `let s : D = init;` names a term of the
   type written (SCHEMA-078). Later statements read the name as the term, with
   bound variables renamed where the term mentions them; the reader checks the
