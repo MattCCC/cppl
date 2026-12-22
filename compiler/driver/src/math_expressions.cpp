@@ -202,7 +202,7 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
             check(node[0].text.size() <= 18, node, "numeral limit");
             return term(domain, node.text + "(" + node[0].text + ")");
         }
-        // D9, SCHEMA-027. The projected clause states the conversion; `@N`
+        // SCHEMA-027. The projected clause states the conversion; `@N`
         // of an integer owes its nonnegativity there (SCHEMA-032).
         const auto operand = evaluate(node[0], scope);
         check(number(operand->type), node,

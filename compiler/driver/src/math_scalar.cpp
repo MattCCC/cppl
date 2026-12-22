@@ -110,7 +110,7 @@ struct Scalar {
         return {};
     }
 
-    // SCHEMA-027 (D9). `@Z(e)` of a natural is the embedding `toInt(e)`,
+    // SCHEMA-027. `@Z(e)` of a natural is the embedding `toInt(e)`,
     // `@Z(e)` of an integer and `@N(e)` of a natural are `e` itself. The
     // partial `@N(e)` of an integer owes `@Z(0) <= e` (SCHEMA-032); the
     // scalar certificate carries no definedness obligation, so it is refused.
@@ -254,7 +254,7 @@ bool TypedLaws::scalar_declaration(const Node& n, const frontend::ProofDeclarati
     for (const auto& b : n[0].parts)
         binders.emplace(b.text, b[0].text);
     const auto supported = [&](const auto& self, const Node& a) -> bool {
-        // D9. `@Z(e)` of a natural takes the path of `toInt(e)`; the partial
+        // SCHEMA-027. `@Z(e)` of a natural takes the path of `toInt(e)`; the partial
         // `@N(e)` of an integer takes the typed path, which owes its bound.
         if (a.form == Form::Apply && (a.text == "@N" || a.text == "@Z") && a.parts.size() == 1 &&
             a[0].form != Form::Number) {

@@ -43,7 +43,7 @@ struct Encode {
     // `==>`, the left operand of `&&`, the negated left operand of `||` and
     // the condition of `?:` (negated in its second arm).
     std::vector<artifact::SchemaNode> guards;
-    // The type of each slot `bind` introduced, for value conversions (D9).
+    // The type of each slot `bind` introduced, for value conversions.
     std::map<std::size_t, artifact::SchemaNode> slot_types;
     std::map<std::string, std::size_t> parameters;
     std::map<std::string, std::vector<std::string>> families;

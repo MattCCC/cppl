@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: SCHEMA-027 SCHEMA-032
-# D9: `@Z(e)` and `@N(e)` of any natural or integer expression in a typed
+# `@Z(e)` and `@N(e)` of any natural or integer expression in a typed
 # Law are the existing operations, with the certificate of `toInt` or of e.
 set -euo pipefail
 cppl=$1
