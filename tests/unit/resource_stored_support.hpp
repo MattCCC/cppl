@@ -502,7 +502,7 @@ inline resource::Function scope() {
     return function;
 }
 
-inline resource::Instantiation box_at(std::vector<std::uint32_t> versions) {
+inline resource::Instantiation box_at(const std::vector<std::uint32_t>& versions) {
     resource::Instantiation with;
     with.regions = {resource::RegionVar{0}};
     with.generations = {resource::Generation{0}};

@@ -17,12 +17,14 @@
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
-#include "cppl/resource/state.hpp"
 #include "cppl/resource/version.hpp"
 #include "cppl/testing/test.hpp"
 #include "resource_lowering.hpp"
 
 #include <array>
+#include <clang-c/CXDiagnostic.h>
+#include <clang-c/CXErrorCode.h>
+#include <clang-c/CXString.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>

@@ -1,3 +1,4 @@
+#include "cppl/clang/resource_program.hpp"
 #include "places.hpp"
 #include "resource_lowering.hpp"
 

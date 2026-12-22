@@ -1,5 +1,4 @@
 #include "cppl/clang/resource_program.hpp"
-#include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/resource/program.hpp"

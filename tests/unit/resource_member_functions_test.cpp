@@ -28,6 +28,7 @@
 
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/types.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
@@ -37,6 +38,7 @@
 #include "resource_member_summaries.hpp"
 #include "resource_objects_support.hpp"
 
+#include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -44,7 +46,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 using namespace cppl;
@@ -153,16 +154,18 @@ CPPL_TEST(member_functions_are_functions_of_their_own) {
         }
         const resource::Summary& get = document.programs[0].second.program.contract;
         CPPL_CHECK_EQ(get.pointer_parameters, std::uint32_t{1});
-        CPPL_CHECK(get.pre.chunks.size() == 1 && !get.pre.chunks.front().permission.is_whole() &&
-                   get.pre.chunks.front().state == resource::ObjectState::Initialized);
+        CPPL_CHECK(get.pre.chunks.size() == 1);
+        CPPL_CHECK(!get.pre.chunks.front().permission.is_whole());
+        CPPL_CHECK(get.pre.chunks.front().state == resource::ObjectState::Initialized);
         CPPL_CHECK(get.normal.state.chunks == get.pre.chunks);
         CPPL_CHECK_EQ(get.logical_results.size(), std::size_t{1});
         const resource::Summary& set = document.programs[1].second.program.contract;
-        CPPL_CHECK(set.pre.chunks.size() == 1 && set.pre.chunks.front().permission.is_whole() &&
-                   set.pre.chunks.front().state == resource::ObjectState::Initialized);
-        CPPL_CHECK(set.normal.state.chunks.size() == 1 &&
-                   set.normal.state.chunks.front().version == resource::Version{1} &&
-                   set.normal.state.chunks.front().state == resource::ObjectState::Initialized);
+        CPPL_CHECK(set.pre.chunks.size() == 1);
+        CPPL_CHECK(set.pre.chunks.front().permission.is_whole());
+        CPPL_CHECK(set.pre.chunks.front().state == resource::ObjectState::Initialized);
+        CPPL_CHECK(set.normal.state.chunks.size() == 1);
+        CPPL_CHECK(set.normal.state.chunks.front().version == resource::Version{1});
+        CPPL_CHECK(set.normal.state.chunks.front().state == resource::ObjectState::Initialized);
         CPPL_CHECK(set.logical_results.empty());
         // The caller passes the object's pointer to each call, its first
         // pointer, and takes the getter's value.
@@ -170,8 +173,10 @@ CPPL_TEST(member_functions_are_functions_of_their_own) {
         const auto calls = all_of<resource::Call>(caller);
         CPPL_CHECK_EQ(calls.size(), std::size_t{2});
         if (calls.size() == 2) {
-            CPPL_CHECK(calls[0]->pointers.size() == 1 && calls[0]->pointers == calls[1]->pointers);
-            CPPL_CHECK(calls[0]->logical_results.empty() && calls[1]->logical_results.size() == 1);
+            CPPL_CHECK(calls[0]->pointers.size() == 1);
+            CPPL_CHECK(calls[0]->pointers == calls[1]->pointers);
+            CPPL_CHECK(calls[0]->logical_results.empty());
+            CPPL_CHECK(calls[1]->logical_results.size() == 1);
         }
     }
 }
@@ -370,6 +375,7 @@ CPPL_TEST(the_gate_admits_only_the_implicit_forms) {
         CPPL_CHECK(programs[0].implicit == clangbridge::ImplicitSummary::None);
         const auto gate = [&](const std::vector<clangbridge::ResourceProgram>& lowered) {
             std::vector<driver::detail::RuntimeFunction> functions;
+            functions.reserve(names.size());
             for (std::size_t index = 0; index < names.size(); ++index) {
                 functions.push_back(driver::detail::RuntimeFunction{
                     &lowered[index], std::string(names[index]), {}, Unit::usr(unit.definition(names[index])), {}});

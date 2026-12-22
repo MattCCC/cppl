@@ -235,6 +235,13 @@ std::expected<std::size_t, std::string> ResourceLowering::class_layout(CXType ty
         return std::unexpected("an object of class '" + name + "', which has " + why +
                                ", is not a trivial class the resource program models");
     };
+    const auto holds_pointer = [&](const std::string& member) {
+        return std::unexpected("an object of class '" + name + "', whose member '" + member +
+                               "' is a pointer or reference, which would own or designate storage through the "
+                               "object: a pointer stored in an object has no provenance in the resource "
+                               "calculus, so neither an owning class nor one designating other storage is "
+                               "modeled by the resource program");
+    };
     if (depth > kMaxClassDepth) {
         return not_trivial("members of class type nested more deeply than the lowering follows");
     }
@@ -316,11 +323,7 @@ std::expected<std::size_t, std::string> ResourceLowering::class_layout(CXType ty
         if (declared.kind == CXType_Pointer || declared.kind == CXType_LValueReference ||
             declared.kind == CXType_RValueReference || declared.kind == CXType_MemberPointer) {
             class_rule_ = "MEM-068";
-            return std::unexpected("an object of class '" + name + "', whose member '" + member +
-                                   "' is a pointer or reference, which would own or designate storage through the "
-                                   "object: a pointer stored in an object has no provenance in the resource "
-                                   "calculus, so neither an owning class nor one designating other storage is "
-                                   "modeled by the resource program");
+            return holds_pointer(member);
         }
         ClassField made;
         made.declaration = field;

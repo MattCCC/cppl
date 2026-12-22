@@ -36,7 +36,6 @@
 #include "resource_program_test_support.hpp"
 
 #include <cstddef>
-#include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -269,7 +268,9 @@ CPPL_TEST(loops_return_to_their_heads) {
             const resource::Node& test = repeats.nodes[from];
             CPPL_CHECK(std::holds_alternative<resource::Branch>(test.operation));
             CPPL_CHECK(test.edges.front().kind == resource::EdgeKind::True);
-            CPPL_CHECK(test.edges.front().target == repeating[0].second || test.edges.front().target == from + 1);
+            const std::size_t entered = test.edges.front().target;
+            const bool returns_to_the_body = entered == repeating[0].second || entered == from + 1;
+            CPPL_CHECK(returns_to_the_body);
         }
 
         CPPL_CHECK(back_edges(program_of(*lowered, "once").program).empty());

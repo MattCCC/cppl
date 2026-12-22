@@ -40,10 +40,13 @@ template <typename Alternative> struct Throws {
 // construction of the new one throws ([variant.mod]). No alternative here is
 // trivially copyable, so no library keeps the old value instead.
 template <typename Alternative, typename Variant> void interrupt(Variant& node) {
+    bool interrupted = false;
     try {
         node.template emplace<Alternative>(Throws<Alternative>{});
     } catch (const Interrupted&) {
+        interrupted = true;
     }
+    CPPL_CHECK(interrupted);
 }
 
 k::Term zero() {
@@ -88,7 +91,7 @@ template <typename T> void take(k::Box<T>& box) {
     static_cast<void>(taken);
 }
 
-enum class Ending { Accepted, Refused, Escaped };
+enum class Ending : std::uint8_t { Accepted, Refused, Escaped };
 struct Verdict {
     Ending ending = Ending::Escaped;
     k::RejectionKind kind = k::RejectionKind::CoreFailure;
@@ -134,9 +137,8 @@ CPPL_TEST(the_constructed_objects_are_the_incomplete_ones) {
     take(body);
     CPPL_CHECK(body.get_if() == nullptr);
     // A copy of a valueless variant is valueless, so the object can be passed on.
-    const k::Type copied = valueless_type();
-    const k::Type again = copied;
-    CPPL_CHECK(again.node.valueless_by_exception());
+    const k::Type original = valueless_type();
+    CPPL_CHECK(k::Type(original).node.valueless_by_exception());
 }
 
 CPPL_TEST(whole_arguments_are_checked_as_before) {

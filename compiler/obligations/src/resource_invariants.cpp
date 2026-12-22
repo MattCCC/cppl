@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -479,11 +480,11 @@ std::optional<Unkept> needed_fact(const resource::Function& function, const Prod
         }
         // The latest given up first: the candidates a later attempt proposed
         // rather than the facts the entry alone brought.
-        for (auto unkept = produced.unkept.rbegin(); unkept != produced.unkept.rend(); ++unkept) {
+        for (const auto& unkept : std::views::reverse(produced.unkept)) {
             std::vector<kernel::Proposition> assumed = premises;
-            assumed.push_back(unkept->fact);
+            assumed.push_back(unkept.fact);
             if (entails(resource::closure(function, assumed, *at))) {
-                return *unkept;
+                return unkept;
             }
         }
         return std::nullopt;

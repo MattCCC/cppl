@@ -56,10 +56,11 @@ struct TermOperand {
 [[nodiscard]] std::expected<SchemaNode, std::string> sequence_term(SchemaNode element,
                                                                    std::vector<SchemaNode> segments);
 // The set of the values of type `element` at which `predicate` holds.
-[[nodiscard]] SchemaNode set_term(SchemaNode element, SchemaNode predicate);
+[[nodiscard]] SchemaNode set_term(const SchemaNode& element, SchemaNode predicate);
 // The map that holds `body` at each key at which `domain` holds. `body` is
 // written under the conjuncts of `domain` as its guards.
-[[nodiscard]] SchemaNode map_term(SchemaNode key, SchemaNode value, SchemaNode domain, SchemaNode body);
+[[nodiscard]] SchemaNode map_term(const SchemaNode& key, const SchemaNode& value, const SchemaNode& domain,
+                                  SchemaNode body);
 
 // The term a construction of SCHEMA-085 denotes, by its name and operands
 // in source order, or why it denotes none. A sequence operand that is a

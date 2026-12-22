@@ -5,6 +5,7 @@
 #include "places.hpp"
 #include "resource_lowering.hpp"
 
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <expected>

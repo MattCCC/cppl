@@ -27,6 +27,7 @@
 #include "cppl/automation/evidence.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/check.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -231,6 +232,7 @@ void forge_equalities(const Case& base, Tally& tally) {
     const resource::Function& program = function.program;
     const std::vector<bool> live = certificate_mutation::reached(function);
     std::vector<std::optional<std::vector<resource::NodeState>>> out;
+    out.reserve(program.nodes.size());
     for (std::uint32_t node = 0; node < program.nodes.size(); ++node) {
         out.push_back(leaving(base, base.certificate, node));
     }

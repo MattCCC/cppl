@@ -108,12 +108,15 @@ CPPL_TEST(an_equality_of_reads_that_is_decided_still_needs_a_path) {
     // Under `<==>` the equality is required and assumed at once: equal
     // indices would not follow from equal reads.
     const auto decided = numeric(sequences, bounds, N{"iff", 0, {same_reads, eq(ref(3), ref(4))}});
-    CPPL_CHECK(!decided && decided.error() == "unproved non-scalar observation equality");
+    CPPL_CHECK(!decided);
+    CPPL_CHECK(decided.error() == "unproved non-scalar observation equality");
     // The plain scalar reading requires an equation in force.
     const auto plain = numeric(sequences, bounds, same_reads, 0);
-    CPPL_CHECK(!plain && plain.error() == "unproved non-scalar observation equality");
+    CPPL_CHECK(!plain);
+    CPPL_CHECK(plain.error() == "unproved non-scalar observation equality");
     const auto mixed = numeric(sequences, bounds, same_reads, 1);
-    CPPL_CHECK(!mixed && mixed.error() == "unproved non-scalar observation equality");
+    CPPL_CHECK(!mixed);
+    CPPL_CHECK(mixed.error() == "unproved non-scalar observation equality");
     CPPL_CHECK(numeric(sequences, bounds, same_reads, 3).has_value());
     CPPL_CHECK(!numeric(sequences, bounds, same_reads, 4));
 }
@@ -134,7 +137,8 @@ CPPL_TEST(the_congruent_reading_splits_a_conjunction_only_to_reach_a_universal) 
     const N wide{"and", 0, {eq(ref(3), ref(3)), N{"all", 0, {natural, N{"imp", 0, {lt(k, size(ref(1))), deep}}}}}};
     CPPL_CHECK(numeric(sequences, bounds, wide).has_value());
     const auto plain = numeric(sequences, bounds, wide, 0);
-    CPPL_CHECK(!plain && plain.error() == "quantified branch limit");
+    CPPL_CHECK(!plain);
+    CPPL_CHECK(plain.error() == "quantified branch limit");
 }
 
 CPPL_TEST(an_instance_of_a_universal_equation_in_force_relates_its_two_sides) {

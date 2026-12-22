@@ -270,9 +270,13 @@ CPPL_TEST(EveryFormerIsReadBackToTheSameBytes) {
     CPPL_CHECK(over_storage != nullptr && over_storage->stored == 0 &&
                over_storage->chunk == std::optional<std::uint32_t>(1) &&
                over_storage->token == std::optional<std::uint32_t>(0) && over_storage->owns == block);
-    CPPL_CHECK(read->functions[0].edges.size() == 3 && read->functions[0].edges[2].steps.size() == 1);
+    CPPL_CHECK(read->functions[0].edges.size() == 3);
+    CPPL_CHECK(read->functions[0].edges[2].steps.size() == 1);
     const auto* over_nothing = std::get_if<resource::Close>(&read->functions[0].edges[2].steps.front());
-    CPPL_CHECK(over_nothing != nullptr && over_nothing->stored == 1 && !over_nothing->chunk && !over_nothing->token);
+    CPPL_CHECK(over_nothing != nullptr);
+    CPPL_CHECK(over_nothing->stored == 1);
+    CPPL_CHECK(!over_nothing->chunk);
+    CPPL_CHECK(!over_nothing->token);
     // The operations of a stored pointer keep each operand in its place
     // (MEM-070).
     const resource::Store stored{resource::PointerVar{4}, 1, resource::PointerVar{5}, resource::Version{6}};
@@ -280,8 +284,10 @@ CPPL_TEST(EveryFormerIsReadBackToTheSameBytes) {
                                        resource::Version{7}};
     const auto* store = std::get_if<resource::Store>(&read->functions[0].program.nodes[21].operation);
     const auto* stored_read = std::get_if<resource::ReadStored>(&read->functions[0].program.nodes[22].operation);
-    CPPL_CHECK(store != nullptr && *store == stored);
-    CPPL_CHECK(stored_read != nullptr && *stored_read == fetched);
+    CPPL_CHECK(store != nullptr);
+    CPPL_CHECK(*store == stored);
+    CPPL_CHECK(stored_read != nullptr);
+    CPPL_CHECK(*stored_read == fetched);
     // One function per line at least, so a certificate can be read by eye.
     CPPL_CHECK(text.starts_with("(cppl-resource-certificate 1\n(binding "));
     CPPL_CHECK(text.find("\n(node (assign 1 ") != std::string::npos);

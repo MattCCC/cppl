@@ -16,12 +16,12 @@
 
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/resource/program.hpp"
+#include "cppl/resource/state.hpp"
 #include "cppl/testing/test.hpp"
 #include "resource_objects_support.hpp"
 
 #include <cstddef>
 #include <iostream>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -96,7 +96,8 @@ CPPL_TEST(every_scope_exit_destroys_its_objects_in_reverse_order) {
         const std::string destructor = Unit::usr(unit.definition("Counter::~Counter"));
         const auto made = passed_to(lowered->program, constructor);
         const auto ended = passed_to(lowered->program, destructor);
-        CPPL_CHECK(made.size() == 2 && ended.size() == 2);
+        CPPL_CHECK(made.size() == 2);
+        CPPL_CHECK(ended.size() == 2);
         if (made.size() == 2 && ended.size() == 2) {
             CPPL_CHECK(ended[0] == made[1]);
             CPPL_CHECK(ended[1] == made[0]);

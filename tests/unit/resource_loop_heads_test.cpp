@@ -22,7 +22,9 @@
 #include "resource_lowering.hpp"
 #include "resource_objects_support.hpp"
 
+#include <clang-c/Index.h>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>

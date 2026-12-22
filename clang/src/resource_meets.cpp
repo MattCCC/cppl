@@ -11,7 +11,6 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
-#include <variant>
 #include <vector>
 
 // Contents where routes meet (SPEC.md MEM-061, MEM-062). Where routes meet

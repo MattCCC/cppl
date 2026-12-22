@@ -8,7 +8,6 @@
 // change one thing each and are refused by the checker, by name.
 
 #include "cppl/resource/certificate.hpp"
-#include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/testing/test.hpp"
@@ -50,7 +49,7 @@ CPPL_TEST(AStoredPointerOwningItsIntIsChecked) {
 // SPEC: MEM-071
 CPPL_TEST(AStoredLeafThatOwnsIsNotGivenUp) {
     Plan plan = resource_stored::owned_local_plan();
-    plan.steps[{4, 0}].push_back(resource::Unhold{0});
+    plan.steps[{4, 0}].emplace_back(resource::Unhold{0});
     Document document;
     CPPL_CHECK(!document.produce(resource_stored::owned_local(), plan));
     CPPL_CHECK(document.refused_by("MEM-071"));

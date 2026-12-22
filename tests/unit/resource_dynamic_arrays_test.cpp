@@ -40,7 +40,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <expected>
 #include <memory>
 #include <string>
@@ -283,11 +282,14 @@ CPPL_TEST(a_dynamic_array_is_one_region_released_by_the_array_form) {
         if (normal.size() > 4) {
             CPPL_CHECK(std::holds_alternative<resource::Read>(program.nodes[normal[1]].operation));
             const auto* begun = std::get_if<resource::Begin>(&program.nodes[normal[2]].operation);
-            CPPL_CHECK(begun != nullptr && begun->leaves == 3 &&
-                       begun->established == resource::ObjectState::Initialized);
+            CPPL_CHECK(begun != nullptr);
+            CPPL_CHECK(begun->leaves == 3);
+            CPPL_CHECK(begun->established == resource::ObjectState::Initialized);
             CPPL_CHECK(std::holds_alternative<resource::Copy>(program.nodes[normal[3]].operation));
             const auto& planned = made.live[normal[3]];
-            CPPL_CHECK(!planned.empty() && planned.back().leaves == 3 && planned.back().runs.size() == 1);
+            CPPL_CHECK(!planned.empty());
+            CPPL_CHECK(planned.back().leaves == 3);
+            CPPL_CHECK(planned.back().runs.size() == 1);
         }
         const auto ends = all_of_kind<resource::End>(program);
         const auto releases = all_of_kind<resource::Release>(program);
@@ -296,8 +298,8 @@ CPPL_TEST(a_dynamic_array_is_one_region_released_by_the_array_form) {
             const auto& release = std::get<resource::Release>(program.nodes[index].operation);
             if (release.form == resource::ReleaseForm::DeleteArray) {
                 ++arrays;
-                CPPL_CHECK(std::ranges::find(ends, index - 1) != ends.end() &&
-                           std::get<resource::End>(program.nodes[index - 1].operation).leaves == 3);
+                CPPL_CHECK(std::ranges::find(ends, index - 1) != ends.end());
+                CPPL_CHECK(std::get<resource::End>(program.nodes[index - 1].operation).leaves == 3);
             }
         }
         CPPL_CHECK_EQ(arrays, std::size_t{1});
@@ -311,7 +313,8 @@ CPPL_TEST(a_dynamic_array_is_one_region_released_by_the_array_form) {
         CPPL_CHECK_EQ(acquires.size(), std::size_t{1});
         if (acquires.size() == 1) {
             const auto& acquire = std::get<resource::Acquire>(guarded.program.nodes[acquires.front()].operation);
-            CPPL_CHECK(acquire.may_return_null && acquire.form == resource::ReleaseForm::DeleteArray);
+            CPPL_CHECK(acquire.may_return_null);
+            CPPL_CHECK(acquire.form == resource::ReleaseForm::DeleteArray);
             CPPL_CHECK(!has_edge(guarded.program.nodes[acquires.front()], resource::EdgeKind::Exceptional));
         }
         const auto tests = all_of_kind<resource::TestNull>(guarded.program);
@@ -320,7 +323,8 @@ CPPL_TEST(a_dynamic_array_is_one_region_released_by_the_array_form) {
             const resource::Node& test = guarded.program.nodes[tests.front()];
             const auto* begun = std::get_if<resource::Begin>(
                 &guarded.program.nodes[target_of(test, resource::EdgeKind::NotNull)].operation);
-            CPPL_CHECK(begun != nullptr && begun->leaves == 2);
+            CPPL_CHECK(begun != nullptr);
+            CPPL_CHECK(begun->leaves == 2);
         }
     }
 }

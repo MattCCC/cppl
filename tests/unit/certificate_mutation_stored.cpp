@@ -13,10 +13,8 @@
 
 #include "certificate_mutation_test_support.hpp"
 #include "cppl/artifact/certificate.hpp"
-#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/resource/certificate.hpp"
-#include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/version.hpp"

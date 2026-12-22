@@ -163,7 +163,7 @@ bool mutate(N& n, std::size_t kind) {
     else if (n.parts.empty())
         return false;
     else
-        n.parts.push_back(N{n.parts.back()});
+        n.parts.emplace_back(n.parts.back());
     return true;
 }
 
@@ -228,7 +228,7 @@ const std::string unbounded_read = "missing or mismatched index proof";
 CPPL_TEST(a_sequence_term_outside_its_wire_shape_is_refused) {
     const N s = ref(1), x = ref(3);
     const auto good = segment(size(s), 6, read(s, ref(6), 0));
-    CPPL_CHECK_EQ(refusal(sequences, sized(sequence_of(rigid, {good, good}))), std::string{});
+    CPPL_CHECK(refusal(sequences, sized(sequence_of(rigid, {good, good}))).empty());
     const auto with = [&](const std::function<void(N&)>& change) {
         auto part = segment(size(s), 6, x);
         change(part);
@@ -297,7 +297,7 @@ CPPL_TEST(a_set_term_needs_a_decidable_bounded_predicate) {
     const auto member = [&](N term) {
         return refusal(sets, contains(std::move(term), k));
     };
-    CPPL_CHECK_EQ(member(set_of(natural, disj(contains(p, c), eq(c, k)))), std::string{});
+    CPPL_CHECK(member(set_of(natural, disj(contains(p, c), eq(c, k)))).empty());
     const std::string malformed = "malformed set term";
     const auto empty = function(natural, bottom);
     CPPL_CHECK_EQ(member(N{"set_of", 0, {natural}}), malformed);
@@ -343,7 +343,7 @@ CPPL_TEST(a_map_term_needs_a_finite_domain_and_a_guarded_value) {
     };
     const auto known = contains(m, c);
     const auto keys = function(natural, known);
-    CPPL_CHECK_EQ(member(map_of(natural, natural, known, read(m, c, 0))), std::string{});
+    CPPL_CHECK(member(map_of(natural, natural, known, read(m, c, 0))).empty());
     const std::string malformed = "malformed map term";
     CPPL_CHECK_EQ(member(N{"map_of", 0, {natural, natural, keys}}), malformed);
     CPPL_CHECK_EQ(member(N{"map_of", 0, {natural, natural, keys, function(natural, v)}}), malformed);
@@ -351,7 +351,7 @@ CPPL_TEST(a_map_term_needs_a_finite_domain_and_a_guarded_value) {
     CPPL_CHECK_EQ(member(N{"map_of", 0, {natural, natural, function(integer, bottom), function(natural, v)}}),
                   malformed);
     auto doubled = map_of(natural, natural, known, v);
-    doubled.parts.push_back(N{doubled.parts.back()});
+    doubled.parts.emplace_back(doubled.parts.back());
     CPPL_CHECK_EQ(member(doubled), malformed);
     const auto undecided = map_of(natural, natural, conj(known, N{"all", 0, {natural, top}}), v);
     CPPL_CHECK_EQ(member(undecided), std::string("expected a decidable guard"));
@@ -380,14 +380,14 @@ CPPL_TEST(an_observation_is_checked_against_the_term_it_observes) {
     const auto under = [&](N bound, const N& index) {
         return refusal(sequences, imp(std::move(bound), eq(read(repeated(2, 1), index, 0), x)));
     };
-    CPPL_CHECK_EQ(under(lt(i, size(repeated(2, 0))), i), std::string{});
+    CPPL_CHECK(under(lt(i, size(repeated(2, 0))), i).empty());
     CPPL_CHECK_EQ(under(lt(z, size(repeated(2, 0))), z), std::string("expected natural sequence index"));
     // One beyond the size of the term, and the size of one of its parts.
     CPPL_CHECK_EQ(under(lt(i, add(size(repeated(2, 0)), lit(1))), i), unbounded_read);
     CPPL_CHECK_EQ(under(lt(i, size(s)), i), unbounded_read);
     // A term of one segment computes its read only under its own bound.
     const auto constant = sequence_of(rigid, {segment(size(s), 6, x)});
-    CPPL_CHECK_EQ(refusal(sequences, imp(lt(i, size(constant)), eq(read(constant, i, 0), x))), std::string{});
+    CPPL_CHECK(refusal(sequences, imp(lt(i, size(constant)), eq(read(constant, i, 0), x))).empty());
     CPPL_CHECK_EQ(refusal(sequences, imp(lt(i, lit(5)), eq(read(constant, i, 0), x))), unbounded_read);
 
     const N m = ref(0), q = ref(3), c = ref(5);
@@ -397,7 +397,7 @@ CPPL_TEST(an_observation_is_checked_against_the_term_it_observes) {
     const auto value = [&](N guard, const N& key) {
         return refusal(maps, imp(std::move(guard), eq(read(copy(1), key, 0), ref(2))));
     };
-    CPPL_CHECK_EQ(value(contains(copy(0), q), q), std::string{});
+    CPPL_CHECK(value(contains(copy(0), q), q).empty());
     CPPL_CHECK_EQ(value(contains(m, ref(4)), ref(4)), std::string("map key type mismatch"));
     // A fact that implies the domain is not the domain.
     const auto wider = map_of(natural, natural, disj(eq(c, ref(1)), contains(m, c)), ref(2));
@@ -407,7 +407,7 @@ CPPL_TEST(an_observation_is_checked_against_the_term_it_observes) {
     // Nothing is a member of the empty set of naturals, and an integer is
     // not even asked.
     const auto none = set_of(natural, bottom);
-    CPPL_CHECK_EQ(refusal(sets, contains(none, ref(1))), std::string{});
+    CPPL_CHECK(refusal(sets, contains(none, ref(1))).empty());
     CPPL_CHECK_EQ(refusal(sets, contains(none, ref(3))), std::string("membership type mismatch"));
     CPPL_CHECK_EQ(refusal(sets, eq(none, sequence_of(natural, {}))),
                   std::string("equality operands have different types"));
@@ -451,9 +451,11 @@ CPPL_TEST(the_segment_bound_holds_on_the_wire_and_after_normalization) {
     CPPL_CHECK_EQ("schema1" + wire(statement(context, of(64, small))), law(context, of(64, small)));
     CPPL_CHECK(law(context, of(65, small)).empty());
     const auto parsed = a::reduce_schema("schema1" + wire(statement(context, of(65, small))), {});
-    CPPL_CHECK(!parsed && parsed.error() == "invalid typed Law certificate");
+    CPPL_CHECK(!parsed);
+    CPPL_CHECK(parsed.error() == "invalid typed Law certificate");
     const auto unparsed = a::expanded_schema(law(context, top), {}, {sequence_of(natural, std::vector<N>(65, small))});
-    CPPL_CHECK(!unparsed && unparsed.error() == "sequence term segment limit");
+    CPPL_CHECK(!unparsed);
+    CPPL_CHECK(unparsed.error() == "sequence term segment limit");
     // 64 segments of 16 nodes each are more nodes than a certificate has.
     const auto large = segment(lit(1), 1, add(lit(1), add(lit(1), add(lit(1), lit(1)))));
     CPPL_CHECK_EQ(refusal(context, of(64, large)), std::string("malformed or excessive typed Law"));
@@ -470,7 +472,8 @@ CPPL_TEST(the_segment_bound_holds_on_the_wire_and_after_normalization) {
     const auto normal = reads(12);
     CPPL_CHECK(normal && normal->terms[0] == sequence_of(rigid, std::vector<N>(60, segment(size(s), 6, at(s, c)))));
     const auto beyond = reads(13);
-    CPPL_CHECK(!beyond && beyond.error() == "sequence term segment limit");
+    CPPL_CHECK(!beyond);
+    CPPL_CHECK(beyond.error() == "sequence term segment limit");
 }
 
 // Each step of a rule is charged to the expansion budget of the
@@ -481,7 +484,7 @@ CPPL_TEST(the_work_of_reading_a_term_is_bounded) {
     const auto observed = [&](std::size_t count) {
         return refusal(sequences, imp(lt(i, size(repeated(count, 0))), eq(read(repeated(count, 1), i, 0), x)));
     };
-    CPPL_CHECK_EQ(observed(4), std::string{});
+    CPPL_CHECK(observed(4).empty());
     CPPL_CHECK_EQ(observed(24), std::string("definition expansion limit"));
 }
 
@@ -531,7 +534,7 @@ CPPL_TEST(the_encoder_refuses_what_denotes_no_collection_term) {
         return term ? std::string{} : term.error();
     };
     const a::TermScope here{6, 0};
-    CPPL_CHECK_EQ(denied("concat", {s, s}, here), std::string{});
+    CPPL_CHECK(denied("concat", {s, s}, here).empty());
     CPPL_CHECK_EQ(denied("slice", {s, i, i}, here),
                   std::string("'slice' denotes no collection term: it is defined only under facts about its bounds "
                               "(RFC 0068)"));
@@ -563,11 +566,12 @@ CPPL_TEST(the_encoder_refuses_what_denotes_no_collection_term) {
     // The reader lists 32 guards and 64 binders, so the encoder writes no
     // term that needs one more of either.
     const std::string guards = "more than 32 guards are in scope of a collection term (SCHEMA-076)";
-    CPPL_CHECK_EQ(denied("concat", {s, s}, {6, 31}), std::string{});
+    CPPL_CHECK(denied("concat", {s, s}, {6, 31}).empty());
     CPPL_CHECK_EQ(denied("concat", {s, s}, {6, 32}), guards);
     CPPL_CHECK_EQ(denied("reverse", {s}, {6, 31}), guards);
     CPPL_CHECK_EQ(denied("concat", {s, s}, {64, 0}),
                   std::string("a collection term needs one more binder than is in scope"));
     const auto many = a::sequence_term(natural, std::vector<N>(65, segment(lit(1), 1, lit(7))));
-    CPPL_CHECK(!many && many.error() == "a sequence term holds at most 64 segments (COLLTERM-001)");
+    CPPL_CHECK(!many);
+    CPPL_CHECK(many.error() == "a sequence term holds at most 64 segments (COLLTERM-001)");
 }

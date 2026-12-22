@@ -123,7 +123,11 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
             }
         }
         // What `=` stores is its right operand's value (MEM-062).
-        return write_place(*target, top, assigns ? std::optional<Value>(std::move(*value)) : std::nullopt);
+        std::optional<Value> stored;
+        if (assigns) {
+            stored = std::move(*value);
+        }
+        return write_place(*target, top, stored);
     }
     if (kind == CXCursor_UnaryOperator && operands.size() == 1) {
         const CXUnaryOperatorKind op = clang_getCursorUnaryOperatorKind(top);

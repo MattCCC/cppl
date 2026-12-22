@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -542,11 +543,11 @@ std::size_t Body::generalize(const Sequent& declared, const source::SourceRange&
             const auto variable = "value'" + std::to_string(++renamings);
             std::size_t count = 0;
             auto body = abstracted(*frame.goal, subject, variable, count);
-            for (auto premise = frame.premises.rbegin(); premise != frame.premises.rend(); ++premise) {
-                if (premise->proposition == nullptr)
+            for (const auto& premise : std::views::reverse(frame.premises)) {
+                if (premise.proposition == nullptr)
                     continue;
                 std::size_t used = 0;
-                auto stated = abstracted(*premise->proposition, subject, variable, used);
+                auto stated = abstracted(*premise.proposition, subject, variable, used);
                 if (used != 0)
                     body = joined("==>", std::move(stated), std::move(body));
             }

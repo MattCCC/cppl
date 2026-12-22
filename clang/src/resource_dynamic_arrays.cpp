@@ -1,4 +1,3 @@
-#include "cppl/clang/ast.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/resource/program.hpp"
@@ -8,6 +7,8 @@
 #include "resource_lowering.hpp"
 
 #include <algorithm>
+#include <clang-c/CXFile.h>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
