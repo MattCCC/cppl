@@ -2859,6 +2859,8 @@ math-value-capture-avoided	compiler/driver/src/math_proofs.cpp	if (uses(value, b
 math-value-name-fresh	compiler/driver/src/math_proofs.cpp	std::ranges::any_of(definitions, [&](const auto& definition) { return definition.first == name; });	false;	^e2e_math_value_bindings$
 math-value-annotation-kind	compiler/driver/src/math_proofs.cpp	(**binder)[0].text == (applied ? "@Family" : "@Type");	true;	^e2e_math_value_bindings$
 math-value-scope-ended	compiler/driver/src/math_proofs.cpp	~Scope() { definitions.erase(definitions.begin() + static_cast<std::ptrdiff_t>(mark), definitions.end()); }	~Scope() { (void)mark; }	^e2e_math_value_bindings$
+math-binding-guard-witness	compiler/driver/src/math_proofs.cpp	if (guards[i] == condition)	if (false && guards[i] == condition)	^e2e_math_proof_bindings$
+math-binding-guard-negated	compiler/driver/src/math_proofs.cpp	const N guard = n.tag != "or" ? first	const N guard = true ? first	^e2e_math_proof_bindings$
 collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
 typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$

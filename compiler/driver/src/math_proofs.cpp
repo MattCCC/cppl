@@ -146,16 +146,38 @@ Node unfolded(const Node& n, const std::string& name, const Node& value, std::si
 
 // SCHEMA-077. The reader's form of a guarded read holds the condition of the
 // read where the written form names what states it. Stated again, the read
-// names the case of a choice around it, else the named fact in scope, that
-// states exactly that condition. A choice around a read is written as the
-// branch that binds its case.
+// names the case of a choice around it, else the named fact in scope, else
+// the guard around it, that states exactly that condition. A choice around a
+// read is written as the branch that binds its case.
 struct Restated {
     const N& facts;
     const std::vector<Premise>& premises;
     std::vector<N> cases{};
+    // SCHEMA-076. The conjuncts of the guards in scope, as the reader lists them.
+    std::vector<N> guards{};
     bool complete{true};
 
+    void enter(const N& guard) {
+        if (guard.tag == "and" && !guard.slot && guard.parts.size() == 2) {
+            enter(guard.parts[0]);
+            enter(guard.parts[1]);
+        } else if (guards.size() < 32)
+            guards.push_back(guard);
+    }
+
     bool apply(N& n) {
+        if (!n.slot && n.parts.size() == 2 && (n.tag == "imp" || n.tag == "and" || n.tag == "or")) {
+            const auto& first = n.parts[0];
+            const bool negation = first.tag == "imp" && !first.slot && first.parts.size() == 2 &&
+                                  first.parts[1] == N{"bottom"};
+            const N guard = n.tag != "or" ? first : negation ? first.parts[0] : N{"imp", 0, {first, N{"bottom"}}};
+            const bool before = apply(n.parts[0]);
+            const auto outer = guards.size();
+            enter(guard);
+            const bool inside = apply(n.parts[1]);
+            guards.resize(outer);
+            return before || inside;
+        }
         if (n.tag == "choice" && !n.slot && n.parts.size() == 3) {
             auto guard = n.parts[0];
             const bool before = apply(n.parts[0]);
@@ -184,6 +206,9 @@ struct Restated {
         for (std::size_t i = 0; i < facts.parts.size(); ++i)
             if (!premises.at(i).name.empty() && facts.parts[i] == condition)
                 return {"witness", i};
+        for (std::size_t i = guards.size(); i-- > 0;)
+            if (guards[i] == condition)
+                return {"guard_witness", i};
         complete = false;
         return condition;
     }
