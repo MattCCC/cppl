@@ -846,13 +846,20 @@ only in `ensures`, and a guarded capability only in `expects`.
 
 ## 33. Precedence
 
-For a mixed unit, from tightest to loosest, use ordinary C++ operators
-above `&&`, then `&&`, `||`, `==>`, `<==>`. Implication associates to the
-right and the other formal connectives associate to the left. A C++
-conditional used as a single operand of a formal connective needs
-grouping to keep its operators within that C++ operand. Ordinary C++
-expressions follow C++ precedence. Mathematical expressions use
-the complete expression grammar in §3.1, including its choice operator.
+In a proposition written in C++ syntax, from tightest to loosest: the
+ordinary C++ operators that bind more tightly than `&&`, then `&&`, `||`,
+`==>`, `<==>`. `&&` and `||` associate to the left and `==>` to the
+right. `<==>` does not associate: `a <==> b <==> c` is an error at the
+second `<==>` that asks for parentheses. The C++ operators that bind more
+loosely than `||`, the conditional operator and the assignments
+(`=`, `+=`, `>>=` and the others), have no place in this order: when a
+formal connective joins two operands, an operand that holds one of them
+outside brackets is an error at that operator, which asks to parenthesize
+its C++ expression, as in `p ==> (q ? a : b)`. Inside brackets, argument
+lists, lambdas and quantifier bodies they stay C++. A proposition with no
+formal syntax is an ordinary C++ expression with C++ precedence.
+Mathematical expressions use the complete expression grammar in §3.1,
+including its choice operator, which binds more loosely than `<==>`.
 
 ## 34. Evidence references
 

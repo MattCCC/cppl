@@ -96,6 +96,13 @@ the only assurance for production code (`README.md`, "Status").
   are included.
 - The mathematical library renders implication as `==>`. Its Laws and their
   evidence are otherwise unchanged.
+- `<==>` no longer associates: `a <==> b <==> c` is refused at the second
+  `<==>` and needs parentheses, in contracts, Laws and mathematical units
+  alike. When a formal connective joins two operands, an operand holding the
+  C++ conditional operator or an assignment outside brackets is refused at
+  that operator until its C++ expression is parenthesized, because C++ binds
+  those more loosely than `||` and the two readings differ (FORALL-003,
+  GRAMMAR 33). A refused proposition is now reported at the token it is about.
 - Mathematical units read `e[i]`, `m[i][j]`, `m[i, j]`, `e.m` and `e.m(args)`
   on any postfix receiver, and a mathematical Law may write several `expects`
   clauses, whose premises form one list in source order (GRAMMAR 3.1).

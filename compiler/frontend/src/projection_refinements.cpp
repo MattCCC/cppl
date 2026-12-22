@@ -143,7 +143,9 @@ void Projector::project_refinements() {
             diagnostics::Diagnostic diagnostic;
             diagnostic.severity = diagnostics::Severity::Error;
             diagnostic.category = diagnostics::Category::UnsupportedSemantics;
-            diagnostic.location = refinement.predicate_location;
+            diagnostic.location = formula.failure_token && *formula.failure_token < stream.tokens().size()
+                                      ? stream.location_of(stream.tokens()[*formula.failure_token])
+                                      : refinement.predicate_location;
             diagnostic.message = "refinement type '" + refinement.name + "': " + *formula.failure;
             projection.diagnostics.push_back(std::move(diagnostic));
         }

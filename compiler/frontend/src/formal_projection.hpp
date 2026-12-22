@@ -17,6 +17,9 @@ struct FormulaProjection {
     source::ProjectionShape shape;
     std::string expression;
     std::optional<std::string> failure;
+    // The index in the token stream of the token a failure is about, when it
+    // is about one; otherwise the diagnostic names the proposition's start.
+    std::optional<std::size_t> failure_token = std::nullopt;
 };
 
 // Where a proposition stands. Only a contract clause of a unit compiled in the

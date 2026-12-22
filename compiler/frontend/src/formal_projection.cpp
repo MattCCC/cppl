@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -370,6 +371,30 @@ std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t be
     return found;
 }
 
+// The first operator in [begin, end), outside every bracket, of those C++ binds
+// more loosely than `||`: the conditional operator and the assignments. Their
+// order against the formal connectives is not C++'s to give, so an operand of a
+// connective holding one needs parentheses (GRAMMAR.md 33). Returns `end` when
+// there is none.
+std::size_t loose_operator(const std::vector<Token>& tokens, std::size_t begin, std::size_t end) {
+    static constexpr std::array<std::string_view, 12> kLoose{
+        "?", "=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="};
+    for (std::size_t index = begin; index < end; ++index) {
+        const auto token = tokens[index].text;
+        if (token == "(" || token == "{" || token == "[") {
+            index = matching(tokens, index, end);
+            if (index == end)
+                return end;
+        } else if (std::ranges::find(kLoose, token) != kLoose.end()) {
+            // `operator=` names a function; it is no assignment.
+            const bool named = index > begin && tokens[index - 1].is_identifier("operator");
+            if (!named)
+                return index;
+        }
+    }
+    return end;
+}
+
 std::string formal_types(const TokenStream& stream, source::ByteSpan span, const FormulaContext& context,
                          bool preserve_spelling = false) {
     const auto components = collection_arguments(stream, span, context);
@@ -617,7 +642,23 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
     const auto connective_word = [](Kind kind) -> std::string {
         return kind == Kind::Disjunction ? "'||'" : kind == Kind::Implication ? "'->'" : "'<->'";
     };
+    const auto spelled = [](Kind kind) -> std::string {
+        return kind == Kind::Conjunction   ? "'&&'"
+               : kind == Kind::Disjunction ? "'||'"
+               : kind == Kind::Implication ? "'==>'"
+                                           : "'<==>'";
+    };
     const auto paired = [&](Kind kind, std::size_t before, std::size_t after) {
+        for (const auto& [first, last] : {std::pair{begin, before}, std::pair{after, end}}) {
+            if (const std::size_t loose = loose_operator(tokens, first, last); loose != last) {
+                return FormulaProjection{{},
+                                         {},
+                                         "'" + std::string(tokens[loose].text) + "' stands in an operand of " +
+                                             spelled(kind) +
+                                             ": parenthesize the C++ expression it belongs to (GRAMMAR.md 33)",
+                                         loose};
+            }
+        }
         auto left = formula(stream, span_of(tokens, begin, before), depth + 1, context);
         auto right = formula(stream, span_of(tokens, after, end), depth + 1, context);
         if (left.failure)
@@ -712,6 +753,15 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
     if (equivalence == kUnbalanced)
         return {{}, {}, "unbalanced proposition delimiters"};
     if (equivalence != end) {
+        // Equivalence does not associate (SPEC.md FORALL-003).
+        const std::size_t left = context.canonical_arrows ? equivalence : equivalence - 1;
+        if (const std::size_t other =
+                connective_operator(tokens, begin, left, Kind::Equivalence, context.canonical_arrows);
+            other != left && other != kUnbalanced)
+            return {{},
+                    {},
+                    "'<==>' does not associate: parenthesize one side of the chain (SPEC.md FORALL-003)",
+                    context.canonical_arrows ? equivalence : equivalence - 1};
         if (context.canonical_arrows)
             return paired(Kind::Equivalence, equivalence, equivalence + 3);
         return paired(Kind::Equivalence, equivalence - 1, equivalence + 1);
