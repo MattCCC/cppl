@@ -94,9 +94,11 @@ std::string canonical_arm_block(std::string_view text, const frontend::ProofStat
 // canonical arm block. Primitive statements (`refl;`, `exact h;`, ...) and
 // any comment between them are copied byte-for-byte from source, only their
 // line's leading indentation changes (`proof_comments_are_preserved`,
-// `primitive_proof_commands_remain_statements_not_call_syntax`): this layer
-// lays out arms, it does not reflow proof-statement text clang-format never
-// owned in the first place (C++L proof syntax, not C++).
+// `primitive_proof_commands_remain_statements_not_call_syntax`), and each
+// statement begins a line of its own, as a statement of a body clang-format
+// lays out does: this layer lays out arms, it does not reflow proof-statement
+// text clang-format never owned in the first place (C++L proof syntax, not
+// C++).
 std::string canonical_arm_body(std::string_view text, source::ByteSpan block,
                                const std::vector<frontend::ProofStatement>& statements, std::size_t body_column) {
     const std::string indent(body_column, ' ');
@@ -114,6 +116,41 @@ std::string canonical_arm_body(std::string_view text, source::ByteSpan block,
             nested.push_back(&statement);
         }
     }
+
+    // Where the next statement of this body begins after `offset`, or `end`.
+    const std::size_t end = block.end() - 1; // before the block's own '}'
+    const auto next_statement = [&](std::size_t offset) {
+        std::size_t next = end;
+        for (const frontend::ProofStatement& statement : statements) {
+            if (statement.span.offset > offset && statement.span.offset < next) {
+                next = statement.span.offset;
+            }
+        }
+        return next;
+    };
+
+    // The copied source of [from, to) with a line break before every
+    // statement that begins on the line another one stands on; the whitespace
+    // before the break is dropped.
+    const auto statement_lines = [&](std::size_t from, std::size_t to) {
+        std::string lines;
+        std::size_t cursor = from;
+        for (std::size_t start = next_statement(from); start < to; start = next_statement(start)) {
+            const std::size_t newline = text.rfind('\n', start - 1);
+            const std::size_t line = newline == std::string_view::npos || newline < from ? from : newline + 1;
+            if (text.substr(line, start - line).find_first_not_of(" \t\r") == std::string_view::npos) {
+                continue;
+            }
+            lines += text.substr(cursor, start - cursor);
+            while (!lines.empty() && (lines.back() == ' ' || lines.back() == '\t')) {
+                lines.pop_back();
+            }
+            lines += '\n';
+            cursor = start;
+        }
+        lines += text.substr(cursor, to - cursor);
+        return lines;
+    };
 
     // Reindents every non-blank line of a run of copied source to
     // `body_column`: the source's own leading whitespace on each line is
@@ -150,17 +187,15 @@ std::string canonical_arm_body(std::string_view text, source::ByteSpan block,
         return out;
     };
 
-    std::size_t cursor = block.offset + 1;   // past the block's own '{'
-    const std::size_t end = block.end() - 1; // before the block's own '}'
-    for (std::size_t i = 0; i < nested.size(); ++i) {
-        const frontend::ProofStatement* statement = nested[i];
+    std::size_t cursor = block.offset + 1; // past the block's own '{'
+    for (const frontend::ProofStatement* statement : nested) {
         // The nested statement's own `cases <subject> ` header is the tail of
         // the copied run, and `reindent` ends every line it emits with a
         // newline. The substituted block opens with its '{', which belongs on
         // that header's line, so the newline is removed before appending.
         const bool let = statement->kind == frontend::ProofStatementKind::Let;
         const std::size_t header = let ? statement->keyword.offset : nested_block(*statement).offset;
-        std::string leading = reindent(text.substr(cursor, header - cursor));
+        std::string leading = reindent(statement_lines(cursor, header));
         while (!leading.empty() && is_horizontal_or_newline(leading.back())) {
             leading.pop_back();
         }
@@ -174,8 +209,8 @@ std::string canonical_arm_body(std::string_view text, source::ByteSpan block,
         }
         if (nested_block(*statement).length == 0) {
             // The right-hand side through the end of its line, or up to the
-            // next laid-out statement on that line.
-            const std::size_t next = i + 1 < nested.size() ? nested[i + 1]->span.offset : end;
+            // next statement on that line.
+            const std::size_t next = next_statement(statement->span.offset);
             const std::size_t newline = text.find('\n', statement->span.end());
             const std::size_t stop = std::min(newline == std::string_view::npos ? end : newline, std::min(next, end));
             body += text.substr(statement->value.offset, stop - statement->value.offset);
@@ -190,7 +225,7 @@ std::string canonical_arm_body(std::string_view text, source::ByteSpan block,
         body += '\n';
         cursor = nested_block(*statement).end();
     }
-    body += reindent(text.substr(cursor, end - cursor));
+    body += reindent(statement_lines(cursor, end));
 
     while (!body.empty() && is_horizontal_or_newline(body.back())) {
         body.pop_back();
