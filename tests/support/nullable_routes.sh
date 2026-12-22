@@ -5,7 +5,7 @@ nullable_routes() {
     local mode=$1 kind clause test name access on_true next=0 calls=''
     for kind in readable writable; do
         for clause in "p == nullptr || $kind(p)" "nullptr == p || $kind(p)" \
-                      "p != nullptr -> $kind(p)" "nullptr != p -> $kind(p)"; do
+                      "p != nullptr ==> $kind(p)" "nullptr != p ==> $kind(p)"; do
             for test in 'p != nullptr' 'nullptr != p' '!(p == nullptr)' '!(nullptr == p)' \
                         'p == nullptr' 'nullptr == p' '!(p != nullptr)' '!(nullptr != p)'; do
                 name="route_$next"

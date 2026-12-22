@@ -236,8 +236,8 @@ context. This includes, where grammatically applicable:
 Eq<T>(...)
 forall (...)
 exists (...)
-->
-<->
+==>
+<==>
 &&
 ||
 ```
@@ -785,7 +785,7 @@ Nested universal quantifiers follow the same rule from outermost to innermost.
 In specification and proof context:
 
 ```text
-P -> Q
+P ==> Q
 ```
 
 denotes logical implication and is right-associative according to `GRAMMAR.md`.

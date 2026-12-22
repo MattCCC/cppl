@@ -103,7 +103,7 @@ refused returned_and_reads_at_end "$unbounded" <<'CPP'
 #include <cstddef>
 #include <vector>
 verified bool holds_at(const std::vector<int>& v, std::size_t i, int key)
-    ensures (result -> i <= v.size())
+    ensures (result ==> i <= v.size())
 {
     return i <= v.size() && v[i] == key;
 }
@@ -127,7 +127,7 @@ refused returned_or_reads_at_end "$unbounded" <<'CPP'
 #include <cstddef>
 #include <vector>
 verified bool past_or_zero(const std::vector<int>& v, std::size_t i)
-    ensures (i > v.size() -> result)
+    ensures (i > v.size() ==> result)
 {
     return i > v.size() || v[i] == 0;
 }
@@ -249,7 +249,7 @@ verified unsigned saw_positive(unsigned n, unsigned x)
     bool seen = false;
     unsigned i = 0u;
     while (i < n)
-        invariant (x > 0u -> seen)
+        invariant (x > 0u ==> seen)
         decreases (n - i)
     {
         if (x > 0u) {
@@ -265,7 +265,7 @@ CPP
 # Each parenthesized implication of a conjunction is a claim of its own.
 refused parenthesized_implications_one_false "$false_claim" <<'CPP'
 verified unsigned sign_of(unsigned x)
-    ensures ((x == 0u -> result == 0u) && (x > 0u -> result == 2u))
+    ensures ((x == 0u ==> result == 0u) && (x > 0u ==> result == 2u))
 {
     return x == 0u ? 0u : 1u;
 }
@@ -310,7 +310,7 @@ struct Sensor {
 };
 verified bool ready_of(const Sensor* p)
     expects (readable(p))
-    ensures (result -> (p->ready))
+    ensures (result ==> (p->ready))
 {
     return p->ready;
 }
@@ -321,7 +321,7 @@ CPP
 # and never the negation of only one operand.
 refused not_both_claimed_both "$false_claim" <<'CPP'
 verified bool not_both(bool p, bool q)
-    ensures (result <-> (p && q))
+    ensures (result <==> (p && q))
 {
     const bool both = p && q;
     return !both;
@@ -331,7 +331,7 @@ CPP
 
 refused not_both_claimed_not_first "$false_claim" <<'CPP'
 verified bool not_both(bool p, bool q)
-    ensures (result <-> !p)
+    ensures (result <==> !p)
 {
     const bool both = p && q;
     return !both;
@@ -344,7 +344,7 @@ refused declared_and_claimed_true "$false_claim" <<'CPP'
 #include <cstddef>
 #include <vector>
 verified bool found_at(const std::vector<int>& v, std::size_t i, int key)
-    ensures (i < v.size() -> result)
+    ensures (i < v.size() ==> result)
 {
     const bool hit = i < v.size() && v[i] == key;
     return hit;
@@ -357,7 +357,7 @@ refused returned_and_claims_true "$false_claim" <<'CPP'
 #include <cstddef>
 #include <vector>
 verified bool holds_at(const std::vector<int>& v, std::size_t i, int key)
-    ensures (i < v.size() -> result)
+    ensures (i < v.size() ==> result)
 {
     return i < v.size() && v[i] == key;
 }
@@ -369,7 +369,7 @@ CPP
 # The division is evaluated first, whatever the divisor.
 refused and_value_divides_first "division by zero" <<'CPP'
 verified bool divides(unsigned a, unsigned b)
-    ensures (result -> b != 0u)
+    ensures (result ==> b != 0u)
 {
     const bool even = a % b == 0u && b != 0u;
     return even;
@@ -379,7 +379,7 @@ CPP
 
 refused or_value_divides_first "division by zero" <<'CPP'
 verified bool zero_or_divides(unsigned a, unsigned b)
-    ensures (b == 0u -> result)
+    ensures (b == 0u ==> result)
 {
     bool divided = false;
     divided = a % b == 0u || b == 0u;
@@ -391,7 +391,7 @@ CPP
 # `&&` is not `||`.
 refused and_value_claimed_as_or "$false_claim" <<'CPP'
 verified bool ordered(int a, int b, int c)
-    ensures (result <-> (a <= b || b <= c))
+    ensures (result <==> (a <= b || b <= c))
 {
     const bool low = a <= b;
     bool both = low && b <= c;
@@ -403,7 +403,7 @@ CPP
 # `||` is true by its second operand too: 9 % 3 == 0 with 3 != 0.
 refused or_value_claimed_first_only "$false_claim" <<'CPP'
 verified bool zero_or_divides(unsigned a, unsigned b)
-    ensures (result -> b == 0u)
+    ensures (result ==> b == 0u)
 {
     bool divided = false;
     divided = b == 0u || a % b == 0u;
@@ -690,7 +690,7 @@ CPP
 refused implication_premise_false "$false_claim" <<'CPP'
 enum class Event : unsigned char { button, sensor, timeout };
 verified unsigned next_state(unsigned s, Event e)
-    ensures ((s == 0u && e != Event::button) -> result == 0u)
+    ensures ((s == 0u && e != Event::button) ==> result == 0u)
 {
     if (s == 0u) {
         return e == Event::button ? 1u : 0u;
@@ -710,7 +710,7 @@ CPP
 refused implication_premise_unknown "$false_claim" <<'CPP'
 enum class Event : unsigned char { button, sensor, timeout };
 verified unsigned next_state(unsigned s, Event e)
-    ensures ((s == 0u && e != Event::button) -> result == 0u)
+    ensures ((s == 0u && e != Event::button) ==> result == 0u)
 {
     if (s == 0u) {
         return e == Event::button ? 1u : 0u;

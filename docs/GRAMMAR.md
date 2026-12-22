@@ -93,8 +93,8 @@ at-words below are available. Spaces, tabs, CR, LF and `//` through the
 end of the line separate tokens. After ordinary preprocessing no directive, escaped newline, string
 literal, block comment or user-defined operator participates.
 
-Scan contiguous punctuation longest first among `<==>`, `==>`, `<->`, `->`,
-`=>`, `<=`, `>=`, `==`, `!=`, `&&`, `||` and the single-character tokens in the
+Scan contiguous punctuation longest first among `<==>`, `==>`, `=>`,
+`<=`, `>=`, `==`, `!=`, `&&`, `||` and the single-character tokens in the
 productions. Two adjacent `>` characters close nested arguments separately.
 Separate a closing `>` from a following `=` when they must be different
 tokens. A missing delimiter, unrecognized token or trailing token is an
