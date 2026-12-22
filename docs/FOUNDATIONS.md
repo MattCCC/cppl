@@ -1,6 +1,6 @@
-# C++L Mathematical Foundations
+# CPPL Mathematical Foundations
 
-**C++L - Formal Calculus and Mathematical Model**
+**CPPL - Formal Calculus and Mathematical Model for C++L**
 
 Status: Formal foundations reference
 

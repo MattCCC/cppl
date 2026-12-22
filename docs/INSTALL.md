@@ -1,6 +1,6 @@
-# Installing C++L
+# Installing CPPL
 
-This guide covers building, installing and packaging the tools a C++L
+This guide covers building, installing and packaging the CPPL tools a C++L
 user runs, and what an installation depends on. What each tool does is in
 [`README.md`](../README.md), [`tools/cppl-lsp/README.md`](../tools/cppl-lsp/README.md)
 and [`tools/cppl-format/README.md`](../tools/cppl-format/README.md); what the
@@ -40,7 +40,7 @@ short:
 
 ## Requirements
 
-An installed C++L is a client of one LLVM installation, the one it was built
+An installed CPPL is a client of one LLVM installation, the one it was built
 against. It does not ship LLVM:
 
 - `cppl` preprocesses and compiles with that installation's Clang driver, and
@@ -53,7 +53,7 @@ against. It does not ship LLVM:
   on the host.
 
 Moving that LLVM installation, or replacing it with another major version,
-breaks an installation of C++L; installing C++L anywhere, or moving it
+breaks an installation of CPPL; installing CPPL anywhere, or moving it
 afterwards, does not. Where LLVM lives somewhere else, name it:
 
 ```sh

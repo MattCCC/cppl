@@ -1,6 +1,6 @@
-# C++L Trust Model
+# CPPL Trust Model
 
-**C++L - Trusted Computing Base and Assurance Boundaries**
+**CPPL - Trusted Computing Base and Assurance Boundaries for C++L**
 
 Status: Normative trust specification
 
@@ -91,6 +91,8 @@ This document defines the **Trusted Computing Base (TCB)**, trusted-assumption m
 It answers one question:
 
 > What must be correct, and what assumptions must be explicit, for a C++L result reported as `PROVEN` to mean what it claims to mean?
+
+CPPL currently has one language frontend, C++L, and this document covers it. A frontend for another language would need its own correspondence obligations and trust analysis; it would not inherit the C++L correspondence arguments merely by sharing the kernel or VIR ([ARCHITECTURE.md](ARCHITECTURE.md#platform-and-language-frontends)).
 
 This document is normative for trust classification and assurance boundaries. It does **not** redefine C++L source-language semantics, grammar, or the mathematics of the formal calculus.
 

@@ -24,7 +24,25 @@
      tools/math/families adds 2,718 D1 round trips, 2,718 corpus mutations, 106 targeted
      mutations, 58 bridge dependency checks and 6 dictionary cases. -->
 
-# C++L - C++ with Laws
+# CPPL
+
+**Formal verification through mathematics, proofs and laws.**<br>
+**Starting with C++. Built for multiple programming languages.**
+
+CPPL is the formal verification platform and shared infrastructure of this project. Its first and currently only supported language is **C++L (C++ with Laws)**, the C++ language extension described below.
+
+| Name        | What it is                                                                        | Status today                                   |
+| ----------- | --------------------------------------------------------------------------------- | ---------------------------------------------- |
+| CPPL        | The overall project, verification platform and shared tooling                     | In development                                 |
+| C++L        | The C++ language extension: Laws, contracts and proofs over supported C++         | Supported, see [STATUS.md](docs/STATUS.md)     |
+| CPPL VIR    | The Verification Intermediate Representation, designed to be language-independent | Implemented for C++L only                      |
+| CPPL Kernel | The shared proof kernel that independently checks evidence                        | Implemented, see [TRUST.md](docs/TRUST.md)     |
+| CPPL Math   | The shared library of verified mathematical laws                                  | Implemented as C++L headers                    |
+| CPPL Rust   | A possible future Rust verification frontend                                      | Not implemented, not scheduled for any release |
+
+Support for more programming languages is an architectural direction, not a delivered feature or a release commitment. Any future frontend would need its own language-specific semantics, soundness argument and refinement to native execution before CPPL could verify programs in that language. See [ARCHITECTURE.md](docs/ARCHITECTURE.md#platform-and-language-frontends).
+
+## C++L - C++ with Laws
 
 C++L is a source-compatible superset of supported C++ that adds a formal compile-time language for **Laws, contracts, proofs, refinements, quantified propositions, invariants, termination, mathematical models, and explicit trust boundaries**.
 
@@ -55,7 +73,7 @@ The runtime language remains C++. C++L preserves the C++ object model, ABI, temp
 
 ## Language interoperability
 
-C++L connects verified C++ code to the languages and platforms used to build real software. Interoperability uses native interfaces and keeps each foreign-language boundary explicit.
+C++L connects verified C++ code to the languages and platforms used to build real software. Interoperability uses native interfaces and keeps each foreign-language boundary explicit. The table lists ways to call verified C++ code or the CPPL tools from other languages. It does not mean that CPPL verifies programs written in those languages.
 
 | Language or platform | Interoperability path                                                               | Status                                       |
 | -------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -71,7 +89,7 @@ C++L connects verified C++ code to the languages and platforms used to build rea
 
 ## Mathematical assurance. Native performance.
 
-C++L brings machine-checked mathematical reasoning to the world's established systems programming ecosystem.
+CPPL brings machine-checked mathematical reasoning to the world's established systems programming ecosystem, starting with C++ through C++L.
 
 <!-- After make ci-native-kernel, run bash scripts/m7-readme-stats.sh --update. -->
 <!-- Check the formal test count in the pinned image with ctest --test-dir build/ci/formal -R '^formal_' --no-tests=error. -->
@@ -86,15 +104,15 @@ C++L brings machine-checked mathematical reasoning to the world's established sy
 
 A small proof calculus. Extensive mechanized verification. Native C++ execution without a mandatory runtime proof checker.
 
-C++L does not merely verify programs. It formally investigates the correctness of its own verification infrastructure.
+CPPL does not merely verify programs. It formally investigates the correctness of its own verification infrastructure.
 
 Its mathematical proof calculus is mechanized in Rocq, with soundness, consistency, termination and refinement established for the captured checker model.
 
 Unlike approaches that introduce a separate systems programming ecosystem, C++L builds on existing C++ standards, native toolchains and established libraries.
 
-### Our objective is not to replace decades of systems software. It is to make that software mathematically verifiable no matter the language you use.
+### Our objective is not to replace decades of systems software. It is to make that software mathematically verifiable, starting with C++.
 
-## Built-in math library
+## Built-in math library (CPPL Math)
 
 | [**296,619 upstream declarations**](tools/math/NATIVE.md) | [**92,097 draft translations**](tools/math/backlog/general/README.md) | [**6,232 reusable laws**](tools/math/README.md) |
 | :-------------------------------------------------------: | :-------------------------------------------------------------------: | :---------------------------------------------: |
@@ -105,9 +123,9 @@ Use the verified laws in your proofs at zero runtime cost.
 ## Status
 
 > [!NOTE]
-> **Using C++L in production**
+> **Using CPPL in production**
 >
-> You can evaluate C++L today by adding proofs to code you already test and review. For production or safety-critical code, keep those checks in place and do not rely on C++L alone yet.
+> You can evaluate CPPL today by adding C++L proofs to code you already test and review. For production or safety-critical code, keep those checks in place and do not rely on CPPL alone yet.
 >
 > The proof kernel review and broader testing are still underway. The translation from C++ to proof obligations [remains a trusted part of the compiler](docs/TRUST.md).
 
@@ -129,7 +147,7 @@ The project started from a simple chain of thought:
 > Humans and AIs need an ambiguity-free language for specifying what software must do, a mechanically checkable way to prove that an implementation satisfies that intent, and a path to high-performance native execution. Can we do that without creating entirely new language and work with existing tooling?
 > What if these requirements could be part of the C++ language itself rather than remaining in tests, comments, fixtures, and engineering conventions?
 
-C++L is an attempt to answer that question while preserving the C++ runtime, ABI, ecosystem, and Clang/LLVM toolchain. The project was initiated by Mateusz Czapliński equipped with AI, steming from this practical need. The goal is to make a Provable C++.
+C++L is an attempt to answer that question while preserving the C++ runtime, ABI, ecosystem, and Clang/LLVM toolchain. The project was initiated by Mateusz Czapliński equipped with AI, steming from this practical need. The goal is to make a Provable C++. CPPL is the name of the platform that grew around that language.
 
 ---
 
@@ -1019,7 +1037,7 @@ Success by an untrusted search procedure is useful only when it produces evidenc
 
 > **Write verified code in C++L. Consume it from any language that supports a compatible native interface. No C++L runtime required.**
 
-The proofs are checked at compile time and then erased. What remains is an ordinary native object file, with the symbols, calling convention and data layout the native compiler gives it. A function with C linkage can therefore be called from C, Objective-C, Swift, Rust, or anything else with a C foreign-function interface. The caller does not need C++L installed.
+The proofs are checked at compile time and then erased. What remains is an ordinary native object file, with the symbols, calling convention and data layout the native compiler gives it. A function with C linkage can therefore be called from C, Objective-C, Swift, Rust, or anything else with a C foreign-function interface. The caller does not need CPPL installed.
 
 ![A verified function with C linkage exposes a native C ABI to foreign callers](docs/diagrams/native-abi.svg)
 
@@ -1524,7 +1542,7 @@ Not a theorem prover beside C++.
 - [SPEC.md](docs/SPEC.md) — normative C++L language semantics
 - [GRAMMAR.md](docs/GRAMMAR.md) — concrete C++L grammar
 - [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) — practical usage and examples
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md) — compiler structure and data flow
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md) — CPPL platform positioning, compiler structure and data flow
 - [DESIGN.md](docs/DESIGN.md) — design rationale and language/compiler decisions
 - [FOUNDATIONS.md](docs/FOUNDATIONS.md) — mathematical foundations and proof calculus
 - [FORMAL_SEMANTICS.md](docs/FORMAL_SEMANTICS.md) — how Laws and executable code give rise to proof obligations
@@ -1582,6 +1600,7 @@ C++L
 ```
 
 <p align="center">
+  <strong>CPPL: formal verification through mathematics, proofs and laws.</strong><br>
   <strong>C++L is C++ with Laws.</strong><br>
   <strong>State it. Prove it. Erase it. Ship C++.</strong>
 </p>

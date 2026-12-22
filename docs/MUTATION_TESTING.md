@@ -1,4 +1,4 @@
-# C++L Mutation Testing
+# CPPL Mutation Testing
 
 **What the mutation suite measures, how an entry is written, and what counts as
 an equivalent mutant**

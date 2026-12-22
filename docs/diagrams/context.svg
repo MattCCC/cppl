@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="648" viewBox="0 0 720 648" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
-  <title id="title">External tools, C++L services and the native toolchain</title>
+  <title id="title">External tools, CPPL services and the native toolchain</title>
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M0 0 8 4 0 8Z" fill="#627c96"/>
@@ -16,7 +16,7 @@
   <text x="540" y="132" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Build system</text>
   <text x="540" y="155" text-anchor="middle" font-size="15" fill="#dcebf9">CMake, Ninja or another driver</text>
   <rect x="12" y="224" width="696" height="238" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
-  <text x="28" y="249" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">C++L SERVICES</text>
+  <text x="28" y="249" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">CPPL SERVICES</text>
   <path d="M180 172V268" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
   <rect x="160" y="189" width="40" height="22" rx="4" fill="#eff4f9"/>
   <text x="180" y="205" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">LSP</text>

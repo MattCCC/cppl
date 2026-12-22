@@ -1,6 +1,10 @@
-# C++L Roadmap
+# CPPL Roadmap
+
+This roadmap covers CPPL, the verification platform, and C++L (C++ with Laws), its C++ language extension and currently only supported language.
 
 C++L is intended to become a genuine proof-aware C++ superset, not merely an annotation system around C++.
+
+Verification of programs in other languages through separate frontends is a long-term architectural direction ([ARCHITECTURE.md](ARCHITECTURE.md#platform-and-language-frontends)). It is not part of any release below, and nothing in this roadmap commits to it.
 
 The roadmap therefore prioritizes semantic correctness before language breadth.
 

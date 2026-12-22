@@ -25,5 +25,5 @@ lines the refusal does not need ([README](../tools/cppl-dev/README.md)). Read th
 files before you share them: they can hold names, paths and code you did not mean to
 publish.
 
-If C++L accepts a claim that is false, do not open a public issue: follow
+If CPPL accepts a claim that is false, do not open a public issue: follow
 [`SECURITY.md`](../SECURITY.md).

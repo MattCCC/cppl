@@ -1,4 +1,7 @@
-# C++L Status
+# CPPL Status
+
+This page reports the implementation maturity of CPPL for C++L (C++ with
+Laws), its only supported language. No frontend for another language exists.
 
 **1.2.0 is in development.** The [release criteria](#120-release-criteria)
 remain open. The supported profile is the [verified subset](#verified-c-subset-status)
@@ -95,6 +98,8 @@ Until implementation reaches the appropriate status, C++L does **not** claim:
 - integration with external SMT solvers such as cvc5 and Z3
 - a stable ABI
 - a stable proof artifact format
+- verification of programs written in any language other than C++: other
+  frontends, such as a possible CPPL Rust, are an architectural direction only
 
 Documentation of a feature is not evidence that the feature has been implemented.
 
