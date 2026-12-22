@@ -4,6 +4,7 @@
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/frontend/words.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 #include "recognizer_test_support.hpp"
@@ -675,6 +676,50 @@ CPPL_TEST(clause_words_called_inside_expressions_stay_ordinary_calls) {
         CPPL_CHECK_EQ(typed.syntax.unchecked_clauses[i].keyword_location.line, typed_lines[i]);
         CPPL_CHECK_EQ(typed.syntax.unchecked_clauses[i].keyword_location.column, std::uint32_t{1});
     }
+}
+
+// SPEC: WORD-008. No C++L word is reserved (GRAMMAR.md 53): each names a
+// namespace, a function, a parameter, a member, a local, a label and a type of
+// ordinary C++, and a local of a verified body, and none of it is read as C++L.
+CPPL_TEST(every_cppl_word_stays_an_ordinary_cpp_name) {
+    // Each `$` of a pattern spells the word.
+    const auto spelled = [](std::string_view pattern, std::string_view word) {
+        std::string text;
+        for (const char c : pattern) {
+            if (c == '$')
+                text.append(word);
+            else
+                text.push_back(c);
+        }
+        return text;
+    };
+    std::string misread;
+    for (const std::string_view word : cppl::frontend::cppl_words()) {
+        Recognized ordinary;
+        recognize(
+            spelled("namespace $ {\nint $(int $) { return $; }\n}\n"
+                    "struct Holder { int $; int get() const { return $; } };\n"
+                    "int use(int $) {\n    if ($ > 0)\n        goto $;\n    $ = $::$($) + 1;\n$:\n    return $;\n}\n"
+                    "namespace types {\nstruct $ { int v; };\n"
+                    "inline int make() {\n    $ value{1};\n    return value.v;\n}\n}\n",
+                    word),
+            ordinary);
+        if (!ordinary.engine.diagnostics().empty() || !ordinary.syntax.empty())
+            misread.append(" ordinary:").append(word);
+        Recognized verified;
+        recognize(spelled("verified int keep(int a)\n    expects (a > 0 && a < 100)\n    ensures (result == a)\n{\n"
+                          "    int $ = a;\n    $ = $ + 0;\n    return $;\n}\n",
+                          word),
+                  verified);
+        const auto& syntax = verified.syntax;
+        if (!verified.engine.diagnostics().empty() || syntax.verified_functions.size() != 1 || !syntax.laws.empty() ||
+            !syntax.proofs.empty() || !syntax.loops.empty() || !syntax.path_contradictions.empty() ||
+            !syntax.path_splits.empty() || !syntax.unsafe_blocks.empty() || !syntax.ghost_declarations.empty() ||
+            !syntax.validations.empty() || !syntax.unchecked_clauses.empty())
+            misread.append(" verified:").append(word);
+    }
+    if (!misread.empty())
+        cppl::testing::fail(__FILE__, __LINE__, "read as C++L:" + misread);
 }
 
 CPPL_TEST(the_pure_specifier_is_attached_to_its_function) {
