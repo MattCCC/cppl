@@ -1039,6 +1039,14 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   an operation is identified differently from before. No kernel change
   (`e2e_term_short_circuits`, `negative_term_short_circuits`; `docs/TRUST.md`
   section 18).
+- A refinement family indexed by a qualified type, such as GRAMMAR's
+  `type Index(std::size_t n) = std::size_t where (self < n);`, was not symbolic:
+  the type names of its index declaration were taken for indices, so
+  `forall (std::size_t n, Index<n> i) { i < n }` failed as a C++ constant
+  expression. Only the declared index names count now. A base type that does
+  name an index is refused by name at that index, where Clang's error at a
+  column past the end of the line used to stand (REFINE-016, DEP-006, DEP-007,
+  `conformance_grammar_productions`).
 
 ### Checks of each compile
 

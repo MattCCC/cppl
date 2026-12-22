@@ -64,6 +64,26 @@ void Projector::project_refinements() {
             projection.diagnostics.push_back(std::move(diagnostic));
         }
 
+        // The predicate is stated once, over one carrier, for every index; a
+        // base type that names an index has a carrier per index instead
+        // (SPEC.md REFINE-016, DEP-007), which this implementation refuses by name.
+        if (const auto named = detail::carrier_index(stream, refinement)) {
+            const Token& token = stream.tokens()[*named];
+            diagnostics::Diagnostic diagnostic;
+            diagnostic.severity = diagnostics::Severity::Error;
+            diagnostic.category = diagnostics::Category::UnsupportedSemantics;
+            diagnostic.location = stream.location_of(token);
+            diagnostic.message = "refinement type '" + refinement.name + "': its base type names the index '" +
+                                 std::string(token.text) +
+                                 "', and this implementation states a family's predicate over one carrier for "
+                                 "every index (SPEC.md REFINE-016, DEP-007)";
+            diagnostic.notes.push_back(diagnostics::Note{
+                "write a base type that no index names, and state what depends on the index in the predicate",
+                refinement.base_location});
+            projection.diagnostics.push_back(std::move(diagnostic));
+            continue;
+        }
+
         const std::string suffix = std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
         RefinementProbe probe;
         probe.name = refinement.name;
