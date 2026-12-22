@@ -8,6 +8,7 @@
 #include "math_typed.hpp"
 #include "math_typed_quotient.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <map>
@@ -22,6 +23,15 @@ namespace cppl::driver::math {
 namespace {
 using N = artifact::SchemaNode;
 using detail::check;
+
+// A type that names no binder is the same type wherever it is written.
+bool closed(const N& type) {
+    const auto& tag = type.tag;
+    if (tag == "rigid" || tag == "ref" || tag == "call" || tag == "local" || tag == "fiber" || tag == "base" ||
+        tag == "member" || tag == "invoke")
+        return false;
+    return std::ranges::all_of(type.parts, closed);
+}
 } // namespace
 
 N negated(const N& p) {
@@ -236,7 +246,7 @@ N Encode::definition(const Node& n) {
         for (const auto& formal : (*decl)[0].parts)
             context.parts.push_back(local.bind(formal));
         auto result = local.type((*decl)[1]);
-        auto body = boolean_term(local.expr((*decl)[2]), result);
+        auto body = boolean_term(local.expr((*decl)[2], result), result);
         N entry{"definition", 0, {N{"name_" + n.text}, std::move(context), std::move(result), std::move(body)}};
         --helpers->depth;
         helpers->unit.used_definitions.insert(position);
@@ -247,13 +257,18 @@ N Encode::definition(const Node& n) {
     // A copy: encoding an argument may add a definition to the list.
     const auto formals = helpers->declarations.parts[use.slot].parts[1].parts;
     for (const auto& argument : n[0].parts) {
-        if (argument.form == Form::Type || argument.text == "bool" || helpers->unit.inductives.contains(argument.text))
+        // COLLECTION-002. A collection literal is a value, not its type.
+        const bool written_type = argument.form == Form::Type && !collection_literal(argument);
+        if (written_type || argument.text == "bool" || helpers->unit.inductives.contains(argument.text))
             use.parts.push_back(type(argument));
         else if (argument.form == Form::Number)
             use.parts.push_back({"numeral", numeral(argument)});
-        else if (use.parts.size() < formals.size())
-            use.parts.push_back(boolean_term(expr(argument), formals[use.parts.size()]));
-        else
+        else if (use.parts.size() < formals.size()) {
+            // The type of a formal is written in the scope of the
+            // definition: it types `{}` here only where it names no binder.
+            const auto& formal = formals[use.parts.size()];
+            use.parts.push_back(boolean_term(expr(argument, closed(formal) ? formal : N{}), formal));
+        } else
             use.parts.push_back(expr(argument));
     }
     return use;
@@ -268,12 +283,18 @@ N Encode::implicit_witness(const N& collection, const N& key, const Node& n) con
         const auto bound = bound_of(collection, key, n);
         if (auto found = witnessed(bound))
             return std::move(*found);
-        // COLLECTION-002. A numeral below a numeral size needs no fact: the
-        // read is replaced by its case, so the witness never reaches the
-        // certificate.
-        if (bound.tag == "lt" && bound.parts.size() == 2 && bound.parts[0].tag == "nat_lit" &&
-            bound.parts[1].tag == "nat_lit" && bound.parts[0].slot < bound.parts[1].slot)
-            return N{"evident_witness"};
+        // COLLECTION-002. Below a numeral size, a smaller numeral needs no
+        // fact, nor does the value of a finite index of exactly that many
+        // positions (SCHEMA-029). A collection of numeral size is read by
+        // its cases alone, so this witness never reaches the certificate.
+        if (bound.tag == "lt" && bound.parts.size() == 2 && bound.parts[1].tag == "nat_lit") {
+            const auto& index = bound.parts[0];
+            if (index.tag == "nat_lit" && index.slot < bound.parts[1].slot)
+                return N{"evident_witness"};
+            if (index.tag == "value" && index.parts.size() == 1 &&
+                type_of(index.parts[0]) == N{"fin", 0, {bound.parts[1]}})
+                return N{"evident_witness"};
+        }
         detail::reject(n, "this read of a constructed collection needs a proof of its bound in scope: name a "
                           "premise, bind a branch case or guard it with '==>', '&&' or '?:' (SCHEMA-085)");
     }
@@ -333,6 +354,11 @@ N Encode::type_of(const N& value) const {
         return helpers->declarations.parts[value.slot].parts[2];
     if (construction(value))
         return construction_type(value);
+    // RFC 0068. A collection term states its own type.
+    if (!value.slot && (tag == "sequence_of" || tag == "set_of") && !value.parts.empty())
+        return {tag == "set_of" ? "set" : "seq", 0, {value.parts[0]}};
+    if (!value.slot && tag == "map_of" && value.parts.size() >= 2)
+        return {"map", 0, {value.parts[0], value.parts[1]}};
     if ((tag == "at" || tag == "value") && !value.parts.empty()) {
         const auto subject = type_of(value.parts[0]);
         if (tag == "value")
@@ -365,7 +391,7 @@ N Encode::conversion(const Node& n) {
 // SCHEMA-076. The operand that matters only where the guard holds sees
 // each of its conjuncts, left to right, up to the reader's 32 guards in
 // scope, exactly as the reader lists them.
-N Encode::guarded(const Node& n, N guard) {
+N Encode::guarded(const Node& n, N guard, const N& expected) {
     const auto outer = guards.size();
     std::vector<N> pending{std::move(guard)};
     while (!pending.empty()) {
@@ -377,20 +403,16 @@ N Encode::guarded(const Node& n, N guard) {
         } else if (guards.size() < 32)
             guards.push_back(std::move(next));
     }
-    auto result = expr(n);
+    auto result = expr(n, expected);
     guards.resize(outer);
     return result;
 }
 
-// SCHEMA-085. A term in a position that does not observe it, such as an
-// argument of a Law, a lambda body or a definition argument, is never a
-// construction: the reader has no term for it.
+// SCHEMA-085, RFC 0068. A term in a position that does not observe it, such
+// as an argument of a Law, a lambda body or a definition argument, is never
+// a construction: there it is the collection term it denotes.
 N Encode::expr(const Node& n) {
-    auto value = operand(n);
-    check(!construction(value), n,
-          "a collection construction is observed only through size, at, contains and '=='; it is no value of its own "
-          "here, such as an argument of a Law or a function, or a lambda body (SCHEMA-085)");
-    return value;
+    return expr(n, N{});
 }
 
 N Encode::operand(const Node& n) {
@@ -411,8 +433,15 @@ N Encode::encoded(const Node& n) {
         auto otherwise = scoped;
         scoped.facts.insert_or_assign(args[1].text, guard);
         otherwise.facts.insert_or_assign(args[1].text, N{"imp", 0, {guard, N{"bottom"}}});
-        auto yes = scoped.expr(args[2]);
-        auto no = otherwise.expr(args[3]);
+        // COLLECTION-002. `{}` in one arm takes the type of the other.
+        N yes, no;
+        if (args[2].form == Form::List) {
+            no = otherwise.expr(args[3]);
+            yes = scoped.expr(args[2], otherwise.type_of(no));
+        } else {
+            yes = scoped.expr(args[2]);
+            no = otherwise.expr(args[3], scoped.type_of(yes));
+        }
         yes = boolean_term(std::move(yes), otherwise.type_of(no));
         no = boolean_term(std::move(no), scoped.type_of(yes));
         return {"branch", 0, {std::move(guard), std::move(yes), std::move(no)}};
@@ -452,8 +481,15 @@ N Encode::encoded(const Node& n) {
         return definition(n);
     if (n.form == Form::Conditional) {
         auto condition = expr(n[0]);
-        auto yes = guarded(n[1], condition);
-        auto no = guarded(n[2], negated(condition));
+        // COLLECTION-002. `{}` in one arm takes the type of the other.
+        N yes, no;
+        if (n[1].form == Form::List) {
+            no = guarded(n[2], negated(condition));
+            yes = guarded(n[1], condition, type_of(no));
+        } else {
+            yes = guarded(n[1], condition);
+            no = guarded(n[2], negated(condition), type_of(yes));
+        }
         yes = boolean_term(std::move(yes), type_of(no));
         no = boolean_term(std::move(no), type_of(yes));
         return {"choice", 0, {std::move(condition), std::move(yes), std::move(no)}};
@@ -511,9 +547,7 @@ N Encode::encoded(const Node& n) {
     }
     if (n.form == Form::Apply && (n.text == "@N" || n.text == "@Z"))
         return conversion(n);
-    if ((n.form == Form::List && n.text == "{") ||
-        (n.form == Form::Type && (n.text == "@Seq" || n.text == "@Set" || n.text == "@Map") && !n.parts.empty() &&
-         n.parts.back().form == Form::List && n.parts.back().text == "{"))
+    if (collection_literal(n))
         return literal_value(n);
     if (n.form == Form::Apply &&
         (n.text == "value" || n.text == "size" || n.text == "at" || n.text == "transport" ||
@@ -535,15 +569,21 @@ N Encode::encoded(const Node& n) {
         const auto collection = node.parts.empty() ? N{} : type_of(node.parts[0]);
         const bool ordered = collection.tag == "seq" || collection.tag == "sized";
         if ((n.text == "at" || n.text == "contains") && node.parts.size() >= 2 && !collection.parts.empty() &&
-            (collection.tag == "set" || collection.tag == "map" || (ordered && n.text == "contains")))
-            node.parts[1] = boolean_term(std::move(node.parts[1]), collection.parts[0]);
+            (collection.tag == "set" || collection.tag == "map" || (ordered && n.text == "contains"))) {
+            // COLLECTION-002, RFC 0068. A key or an element is a value: `{}`
+            // is the empty collection of its type and a construction the
+            // collection term it denotes.
+            const auto& key = collection.parts[0];
+            node.parts[1] = boolean_term(empty_of(std::move(node.parts[1]), key), key);
+            if (construction(node.parts[1]))
+                node.parts[1] = collection_value(node.parts[1], n[0][1]);
+        }
         const bool constructed = !node.parts.empty() && construction(node.parts[0]);
-        if (n.text == "at" && node.parts.size() >= 2 && !constructed &&
+        // COLLECTION-001. A read whose collection or index reads a
+        // constructed collection, whether or not it reads one itself.
+        if (n.text == "at" && node.parts.size() >= 2 &&
             (reads_construction(node.parts[0]) || reads_construction(node.parts[1])))
             return dependent_read(std::move(node), n);
-        if (n.text == "at" && node.parts.size() >= 2)
-            check(!reads_construction(node.parts[0]) && !reads_construction(node.parts[1]), n,
-                  "the collection and the index of a read read no constructed collection themselves (SCHEMA-085)");
         if (n.text == "at" && node.parts.size() == 2)
             node.parts.push_back(implicit_witness(node.parts[0], node.parts[1], n));
         else if (n.text == "at" && constructed && node.parts.size() == 3) {
@@ -567,14 +607,17 @@ N Encode::encoded(const Node& n) {
     }
     if (n.form == Form::Apply) {
         N call{"call", index(n)};
-        const auto signature = slot_types.find(call.slot);
-        const bool typed = signature != slot_types.end() && signature->second.tag == "fn";
+        // A copy: encoding an argument that binds a variable replaces the
+        // slot types, so no reference into them survives it.
+        const auto found = slot_types.find(call.slot);
+        const N signature = found != slot_types.end() && found->second.tag == "fn" ? found->second : N{};
         for (const auto& arg : n[0].parts) {
-            auto value = expr(arg);
             const auto position = call.parts.size();
-            if (typed && position + 1 < signature->second.parts.size())
-                value = boolean_term(std::move(value), signature->second.parts[position]);
-            call.parts.push_back(std::move(value));
+            if (position + 1 < signature.parts.size()) {
+                const auto& formal = signature.parts[position];
+                call.parts.push_back(boolean_term(expr(arg, formal), formal));
+            } else
+                call.parts.push_back(expr(arg));
         }
         return call;
     }

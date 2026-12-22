@@ -211,10 +211,11 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     }
     if (node.form == Form::Index || (node.form == Form::Member && !dictionary_member(node, scope)))
         return expression(collection_notation(node), scope);
-    // COLLECTION-002. A collection literal is a construction of a typed Law.
-    check(node.text != "{" && !(node.form == Form::Type && !node.parts.empty() && node.parts.back().text == "{"), node,
-          "a collection literal is written in a typed Law, one with a parameter of a collection type or of @Type "
-          "(COLLECTION-002)");
+    // COLLECTION-002. A collection literal is a construction of a typed Law;
+    // a Law that holds one is typed unless another construct of it is not.
+    check(!collection_literal(node), node,
+          "a collection literal is written in a typed Law; this Law holds an operator or a type that a typed Law "
+          "does not read (COLLECTION-002)");
     check(node.form == Form::Name || node.form == Form::Member || node.form == Form::Apply, node,
           "expected expression");
     if (const auto item = scope.find(node.text); item != scope.end()) {
@@ -375,5 +376,12 @@ Node collection_notation(const Node& n) {
     std::vector<Node> actuals{std::move(receiver)};
     actuals.insert(actuals.end(), arguments.begin(), arguments.end());
     return call(name, std::move(actuals), n);
+}
+
+bool collection_literal(const Node& n) {
+    if (n.form == Form::List)
+        return n.text == "{";
+    return n.form == Form::Type && (n.text == "@Seq" || n.text == "@Set" || n.text == "@Map") && !n.parts.empty() &&
+           n.parts.back().form == Form::List && n.parts.back().text == "{";
 }
 } // namespace cppl::driver::math
