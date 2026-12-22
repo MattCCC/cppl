@@ -266,7 +266,7 @@ struct RegionExtent {
 };
 
 // Resources held only where a pointer is not null (MEM-014): the capability
-// a precondition states as `p == nullptr || C(p)` or `p != nullptr -> C(p)`
+// a precondition states as `p == nullptr || C(p)` or `p != nullptr ==> C(p)`
 // (VERIFIED-046, MSP-056), and what a non-throwing allocation returns. Only a
 // test of `pointer` against the null pointer opens it, and only on the route
 // where the pointer is not null; on the other route, and wherever the pointer

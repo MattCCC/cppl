@@ -810,7 +810,7 @@ observation         ::= "alive" "(" expression ")"
                       | "aliases" "(" expression "," expression ")"
                       | "disjoint" "(" expression "," expression ","
                                        expression "," expression ")"
-guarded-capability  ::= null-test "||" capability | non-null-test "->" capability
+guarded-capability  ::= null-test "||" capability | non-null-test "==>" capability
 null-test           ::= identifier "==" "nullptr" | "nullptr" "==" identifier
 non-null-test       ::= identifier "!=" "nullptr" | "nullptr" "!=" identifier
 capability          ::= ("readable" | "writable") "(" identifier ")"

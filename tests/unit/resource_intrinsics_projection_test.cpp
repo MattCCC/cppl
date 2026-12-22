@@ -160,7 +160,7 @@ CPPL_TEST(a_resource_under_any_other_connective_is_refused_by_its_rule) {
     const std::string connective = "states resources, so it stands only as a top-level conjunct of the clause, never "
                                    "under '";
     for (const std::string clause :
-         {"owns(p) || n > 0", "n > 0 -> alive(p)", "(owns(p) && n > 0) || n == 1", "owns(p) <-> alive(p)",
+         {"owns(p) || n > 0", "n > 0 ==> alive(p)", "(owns(p) && n > 0) || n == 1", "owns(p) <==> alive(p)",
           "forall (int i) { alive(p) }", "exists (int i) { owns(p) }"}) {
         CPPL_CHECK(refused_by(clause, connective));
     }
@@ -182,8 +182,8 @@ CPPL_TEST(a_resource_under_any_other_connective_is_refused_by_its_rule) {
 // SPEC: MEM-031
 CPPL_TEST(the_guarded_nullable_capability_is_one_branch_specific_resource) {
     for (const std::string clause :
-         {"p == nullptr || readable(p)", "nullptr == p || writable(p)", "p != nullptr -> readable(p)",
-          "nullptr != p -> writable(p)", "(p == nullptr || writable(p)) && (q == nullptr || readable(q))"}) {
+         {"p == nullptr || readable(p)", "nullptr == p || writable(p)", "p != nullptr ==> readable(p)",
+          "nullptr != p ==> writable(p)", "(p == nullptr || writable(p)) && (q == nullptr || readable(q))"}) {
         const Projected projected = project(unit_with(clause), MemoryProfile::MemorySafe);
         CPPL_CHECK(projected.projection.diagnostics.empty());
         const auto* shape = clause_shape(projected.projection);
@@ -194,15 +194,15 @@ CPPL_TEST(the_guarded_nullable_capability_is_one_branch_specific_resource) {
     // saying which.
     const std::string intrinsic = "under a null test is refused: a guarded capability states only 'readable(p)' or "
                                   "'writable(p)' of one object, until a rule of its own is specified (SPEC.md MEM-031)";
-    for (const std::string clause : {"p == nullptr || owns(p)", "p != nullptr -> alive(p)",
-                                     "p == nullptr || aliases(p, q)", "p != nullptr -> disjoint(p, n, q, n)"}) {
+    for (const std::string clause : {"p == nullptr || owns(p)", "p != nullptr ==> alive(p)",
+                                     "p == nullptr || aliases(p, q)", "p != nullptr ==> disjoint(p, n, q, n)"}) {
         CPPL_CHECK(refused_by(clause, intrinsic));
     }
-    CPPL_CHECK(refused_by("p != nullptr -> borrows(result, p)", intrinsic, true));
+    CPPL_CHECK(refused_by("p != nullptr ==> borrows(result, p)", intrinsic, true));
     const std::string other = "of one object of the pointer its null test tests; a sized range or another pointer "
                               "is refused until a rule of its own is specified (SPEC.md MEM-031)";
     for (const std::string clause :
-         {"p == nullptr || readable(p, n)", "q == nullptr || writable(p)", "p != nullptr -> readable(q)"}) {
+         {"p == nullptr || readable(p, n)", "q == nullptr || writable(p)", "p != nullptr ==> readable(q)"}) {
         CPPL_CHECK(refused_by(clause, other));
     }
     // A guard nested in another one, or under '||', is not a guarded capability.

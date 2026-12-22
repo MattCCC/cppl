@@ -18,7 +18,7 @@ verified void clear_flag(bool* out)
 }
 
 verified int odd_into(int value, bool* odd)
-    expects (odd != nullptr -> writable(odd))
+    expects (odd != nullptr ==> writable(odd))
     ensures (result == value)
 {
     if (nullptr == odd) {

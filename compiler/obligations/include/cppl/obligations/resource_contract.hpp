@@ -58,7 +58,7 @@ struct ResourceClause {
     // Element counts, of `@Z` over the function's logical parameters: one for
     // a sized `readable` or `writable`, two for `disjoint`, none otherwise.
     std::vector<kernel::Term> extents;
-    // `p == nullptr || C(p)` or `p != nullptr -> C(p)` (MEM-031).
+    // `p == nullptr || C(p)` or `p != nullptr ==> C(p)` (MEM-031).
     bool guarded = false;
     source::SourceLocation location;
 };
