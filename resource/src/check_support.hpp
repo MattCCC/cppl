@@ -207,7 +207,7 @@ struct SummaryIndex {
 [[nodiscard]] Checked<void> close_stored(ResourceState& state, const Close& step,
                                          std::vector<kernel::Proposition>& owed);
 [[nodiscard]] Checked<void> weaken_stored(ResourceState& state, const Weaken& step);
-[[nodiscard]] Checked<void> unhold_stored(ResourceState& state, const Unhold& step);
+[[nodiscard]] Checked<void> unhold_stored(const FunctionFacts& facts, ResourceState& state, const Unhold& step);
 // Whether guarded resources hold an authority a stored leaf owned, which no
 // step drops (MEM-071).
 [[nodiscard]] bool holds_owned(const Guarded& guarded);

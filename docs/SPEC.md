@@ -6219,7 +6219,8 @@ close    a leaf open with u: u null -> closed null; else u designates offset 0
          refused while u's resources are guarded
 weaken   a closed leaf, not null or null -> maybe null
 unhold   a leaf open, or closed null -> its holder chunk; refused for a leaf
-         that may own storage
+         that may own storage, and for one whose version names contents
+         (MEM-062): the holder comes back a chunk at that version
 ```
 
 A `read-stored` of a closed leaf that may own storage opens it with `t`: a region mentioned

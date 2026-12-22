@@ -453,7 +453,11 @@ derivation of a node and of an edge, from states written out by hand -- a
 store, a stored read, the close, weaken and unhold steps, the forgetting of a
 chunk and the dropping of an authority: what each accepts and leaves, every
 condition it refuses and under which rule, the propositions it owes the
-kernel, and the shape of a stored leaf a node may start from.
+kernel, and the shape of a stored leaf a node may start from. A leaf is given
+up only at a version whose contents no variable names (MEM-062): no rule gives
+a holder such a version, so the test states one at a node no edge reaches, in
+a certificate checked without the name, and the checker rejects it there, as
+the model's executable check does.
 `unit_resource_stored_properties_test` states what the rules are relied on
 for, one property a test: the leaf is held by its stored leaf alone; it is
 initialized and holds the value of the pointer stored; the value read
