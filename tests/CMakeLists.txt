@@ -297,7 +297,7 @@ target_link_libraries(unit_interface_safety_test PRIVATE cppl_artifact)
 cppl_add_unit_test(unit_evidence_test unit/evidence_test.cpp)
 target_sources(unit_evidence_test PRIVATE unit/evidence_test_typed.cpp unit/evidence_test_symbolic.cpp
                                            unit/evidence_test_proofs.cpp unit/evidence_test_laws.cpp
-                                           unit/evidence_test_witnesses.cpp)
+                                           unit/evidence_test_terminal.cpp unit/evidence_test_witnesses.cpp)
 target_link_libraries(unit_evidence_test PRIVATE cppl_artifact cppl_kernel_derived)
 
 # The resource certificate's text, and its check against the evidence it binds
@@ -494,6 +494,8 @@ cppl_add_unit_test(unit_connective_test unit/connective_test.cpp)
 target_link_libraries(unit_connective_test PRIVATE cppl_frontend cppl_diagnostics)
 cppl_add_unit_test(unit_math_domain_test unit/math_domain_test.cpp)
 target_link_libraries(unit_math_domain_test PRIVATE cppl_artifact cppl_kernel_derived)
+cppl_add_unit_test(unit_quotient_reader_test unit/quotient_reader_test.cpp)
+target_link_libraries(unit_quotient_reader_test PRIVATE cppl_artifact cppl_kernel_derived)
 # RFC 0031 workstream A: the memory safety profile's policy, domain and claim.
 cppl_add_unit_test(unit_memory_safety_test unit/memory_safety_test.cpp)
 target_link_libraries(unit_memory_safety_test PRIVATE cppl_driver)
@@ -1361,10 +1363,15 @@ cppl_add_script_test(e2e_math_schemas e2e/math_schemas.sh
 cppl_add_script_test(e2e_typed_laws e2e/typed_laws.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_domains e2e/math_domains.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_collection_notation e2e/collection_notation.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_collection_constructions e2e/collection_constructions.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_typed_conversions e2e/typed_conversions.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_types e2e/math_types.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_typed_quotients e2e/typed_quotients.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_proof_bindings e2e/math_proof_bindings.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_value_bindings e2e/math_value_bindings.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_math_proof_statements e2e/math_proof_statements.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_math_proof_induction e2e/math_proof_induction.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_math_proof_bool_cases e2e/math_proof_bool_cases.sh $<TARGET_FILE:cppl-recheck>)
 # The abstract algebra and orders of <cppl/algebra.hpp>, proven once and
 # applied at concrete carriers (SPEC.md SCHEMA-067, SCHEMA-070).
 cppl_add_script_test(negative_connectives negative/connectives.sh)

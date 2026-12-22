@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -34,6 +35,10 @@ SchemaNode match_type(const SchemaNode& n, const Telescope& context);
 bool split_requested(const SchemaNode& edge, bool numeric);
 void constructor_cases(const Telescope& context, Telescope& hypotheses, SchemaNode& goal);
 SchemaNode apply_definition(const SchemaNode& definition, const SchemaNode& call, const Telescope& context);
+// SCHEMA-088. The type of `(pair a b)`: the pair of the types of its parts.
+SchemaNode pair_type(const SchemaNode& pair, const Telescope& context);
+// Whether a quotient type or an opened quotient equality occurs in `n`.
+bool mentions_quotient(const SchemaNode& n);
 
 // Witnesses always refer to the current sequent. Case ordinals are
 // disjoint from premise indices and live for exactly one arm.
@@ -59,9 +64,23 @@ class TypedDefinitions {
     std::size_t budget_{4096};
     void charge(const SchemaNode& n, std::size_t depth);
     void eliminate(SchemaNode& n, const Telescope& context);
+    // SCHEMA-086, SCHEMA-087 (RFC 0064). The carrier of each quotient by its
+    // slot, and each definition over a quotient as it was declared.
+    std::map<std::size_t, SchemaNode> quotients_;
+    std::map<std::size_t, SchemaNode> declared_;
+    void read_quotient(SchemaNode& d);
+    SchemaNode carrier(const SchemaNode& type);
+    std::optional<std::size_t> quotient_of(const SchemaNode& term, const Telescope& types) const;
+    void mark(SchemaNode& n, Telescope& types, std::set<std::size_t>& lifts);
+    SchemaNode relation(std::size_t quotient, const SchemaNode& a, const SchemaNode& b, const Telescope& context);
+    SchemaNode opened(const SchemaNode& statement);
+    void require_claims(std::size_t lift, const SchemaNode& law, const std::vector<SchemaClaim>& prefix);
 
   public:
     void read(SchemaNode& declarations);
+    // SCHEMA-086 to SCHEMA-088. Reads a Law over quotients as a Law over
+    // their carriers before anything else reads it (QR6).
+    void open(SchemaNode& law, const std::vector<SchemaClaim>& prefix);
     void reflection(const SchemaNode& premise, const Telescope& context);
     void expand(SchemaNode& n, const Telescope& context);
     void finish() const;

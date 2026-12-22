@@ -401,6 +401,19 @@ subject's storage a new version that no earlier case fact describes (SPEC
 other meaning, and ill-formed in a function that is not verified (SPEC
 `WORD-012`). It erases to an empty statement (SPEC `ERASE-016`).
 
+In the body of a mathematical Law, `cases h` splits a fact whose proposition is
+a disjunction; its labels are `alternative<0>`, `alternative<1>`, ... for the
+operands from left to right, and its arms bind no name. `cases v` splits a
+value of an inductive type; its labels are the qualified constructors
+(`Count::Zero`, `Count::Succ(p)`), and a constructor with a field binds one
+name for it. `decompose h { components(names) => { ... } }` names the
+variables of an existential, then its conjuncts. `rewrite h` takes an equation
+in scope, and `contradiction e` closes any goal. Each is the last statement of
+its block, except `rewrite`, whose following statements prove the rewritten
+goal (SPEC `SCHEMA-079` to `SCHEMA-084`). A `bool` value splits into the
+labels `true` and `false`. `rewrite` also takes an earlier Law at its arguments
+(SPEC `SCHEMA-092`).
+
 ### 5.8 `induction`
 
 ```ebnf
@@ -412,6 +425,12 @@ The short form requests automation for every case. Explicit arms use the
 settled domain labels, including `zero` and `successor(pred)` for unsigned
 machine induction. The principle supplies its range premise and induction
 hypothesis; `assume` names them. A domain needs a well-founded principle.
+
+In the body of a mathematical Law, `induction v` takes a variable of a chain
+inductive type or of `@N`. Its labels are the two constructors as `match`
+writes them (`Zero`, `Succ(k)`), or `zero` and `successor(k)` for `@N`. The
+successor arm binds one name, and its induction hypothesis is an unnamed fact
+that `assume` names (SPEC `SCHEMA-089`, `SCHEMA-090`, RFC 0066).
 
 ### 5.9 Proof arms
 

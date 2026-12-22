@@ -10,6 +10,7 @@
 #include "math_elaboration.hpp"
 #include "math_schema.hpp"
 #include "math_typed.hpp"
+#include "math_typed_quotient.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -213,6 +214,10 @@ bool local(const frontend::Syntax& syntax, std::size_t offset) {
     return false;
 }
 
+bool scalar_relation(const Node& n) {
+    return n.form != Form::Forall && n.form != Form::Exists && std::ranges::all_of(n.parts, scalar_relation);
+}
+
 // The source domain of an operand over scalar binders, as far as it is
 // known before encoding: "@N", "@Z", "bool" or empty.
 std::string source_domain(const Node& a, const std::map<std::string, std::string>& binders) {
@@ -235,8 +240,17 @@ std::string source_domain(const Node& a, const std::map<std::string, std::string
 } // namespace
 
 bool TypedLaws::scalar_declaration(const Node& n, const frontend::ProofDeclaration* proof) const {
-    if (n.form == Form::Quotient || n.form == Form::Lift)
-        return true;
+    // SCHEMA-012, SCHEMA-086. The scalar certificate states a quotient over
+    // one unrestricted scalar with a quantifier-free relation and its lifts;
+    // every other quotient and every lift over one is a typed declaration.
+    if (n.form == Form::Quotient) {
+        const auto scalar = [](const Node& b) {
+            return b[0].text == "@N" || b[0].text == "@Z" || b[0].text == "bool";
+        };
+        return n[0].parts.size() != 2 || (std::ranges::all_of(n[0].parts, scalar) && scalar_relation(n[1]));
+    }
+    if (n.form == Form::Lift)
+        return std::ranges::none_of(n[0].parts, [&](const Node& b) { return typed_quotient(*this, b[0].text); });
     if (n.form != Form::Schema)
         return false;
     if (proof && proof->statements.size() == 1 && scalar_laws.contains(proof->statements.front().reference))

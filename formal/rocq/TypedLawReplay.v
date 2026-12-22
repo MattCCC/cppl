@@ -3481,3 +3481,1259 @@ Proof.
     rewrite <- (index_all_linked_values iv _ xs ys E L).
     exact (proj1 (Forall_forall _ _) F _ I).
 Qed.
+
+(* SCHEMA-089, SCHEMA-091 (RFC 0066). The two terminal edges
+   that the reader closes itself: structural induction over a chain
+   inductive type or @N, and a universal premise in force instantiated at
+   written terms. The statements below are the ones the two edges rest on. *)
+Section TerminalStatements.
+  Context {G D : Type}.
+
+  Theorem chain_induction : forall (H P : G -> nat -> Prop),
+      (forall g, H g 0 -> P g 0) ->
+      (forall g k, (H g k -> P g k) -> H g (S k) -> P g (S k)) ->
+      forall g x, H g x -> P g x.
+  Proof.
+    intros H P B S' g x. induction x as [|k IH]; [apply B|apply S'; exact IH].
+  Qed.
+
+  Theorem induction_edge : forall (B : G -> Prop) (Q : G -> nat -> Prop),
+      (forall g, B g -> Q g 0) ->
+      (forall g, B g -> forall k, Q g k -> Q g (S k)) ->
+      forall g, B g -> forall x, Q g x.
+  Proof.
+    intros B Q base step g b x. induction x as [|k IH]; [exact (base g b)|exact (step g b k IH)].
+  Qed.
+
+  Theorem induction_substitution : forall (H P : G -> nat -> Prop) (s : D -> G) (v : D -> nat),
+      (forall g x, H g x -> P g x) -> forall d, H (s d) (v d) -> P (s d) (v d).
+  Proof. intros H P s v ind d. exact (ind (s d) (v d)). Qed.
+
+  Theorem premise_instance : forall (A : Type) (H : G -> Prop) (Q : G -> A -> Prop) (t : G -> A),
+      (forall g, H g -> forall x, Q g x) -> forall g, H g -> Q g (t g).
+  Proof. intros A H Q t all g h. exact (all g h (t g)). Qed.
+End TerminalStatements.
+
+(* The executable checks. A term or proposition is read with absolute
+   slots, as the reader writes it: the binder of `all` in a context of `c`
+   slots is slot `c`, so a substitution treats every slot alike at any
+   depth. Every node other than a slot is an operation or an atom with a
+   code; the decoder gives equal subtrees without slots equal codes. *)
+Inductive sterm : Type :=
+  | SVar (k : nat)
+  | SOp (code : nat) (kids : list sterm).
+
+Inductive sform : Type :=
+  | STop
+  | SBot
+  | SAnd (a b : sform)
+  | SOr (a b : sform)
+  | SImp (a b : sform)
+  | SIff (a b : sform)
+  | SAll (ty : nat) (body : sform)
+  | SSome (ty : nat) (body : sform)
+  | SAtom (code : nat) (kids : list sterm).
+
+Fixpoint sterm_induction (P : sterm -> Prop) (HV : forall k, P (SVar k))
+    (HO : forall c xs, Forall P xs -> P (SOp c xs)) (t : sterm) {struct t} : P t :=
+  match t with
+  | SVar k => HV k
+  | SOp c xs => HO c xs ((fix go (l : list sterm) : Forall P l :=
+      match l with
+      | [] => Forall_nil P
+      | x :: r => Forall_cons x (sterm_induction P HV HO x) (go r)
+      end) xs)
+  end.
+
+Fixpoint sterm_eqb (s t : sterm) {struct s} : bool :=
+  match s, t with
+  | SVar i, SVar j => Nat.eqb i j
+  | SOp c xs, SOp d ys =>
+      Nat.eqb c d &&
+      (fix go (xs ys : list sterm) {struct xs} : bool :=
+         match xs, ys with
+         | [], [] => true
+         | x :: xs', y :: ys' => sterm_eqb x y && go xs' ys'
+         | _, _ => false
+         end) xs ys
+  | _, _ => false
+  end.
+
+Lemma sterm_eqb_eq : forall s t, sterm_eqb s t = true -> s = t.
+Proof.
+  induction s as [k|c xs IH] using sterm_induction; intros [j|d ys] E; cbn in E; try discriminate.
+  - apply Nat.eqb_eq in E. now subst.
+  - apply andb_true_iff in E as [E1 E2]. apply Nat.eqb_eq in E1. subst d. f_equal.
+    revert ys E2. induction IH as [|x xs' Hx _ IHl]; intros [|y ys] E2; try discriminate; [reflexivity|].
+    apply andb_true_iff in E2 as [E3 E4]. f_equal; [now apply Hx|now apply IHl].
+Qed.
+
+Fixpoint sterms_eqb (xs ys : list sterm) : bool :=
+  match xs, ys with
+  | [], [] => true
+  | x :: xs', y :: ys' => sterm_eqb x y && sterms_eqb xs' ys'
+  | _, _ => false
+  end.
+
+Lemma sterms_eqb_eq : forall xs ys, sterms_eqb xs ys = true -> xs = ys.
+Proof.
+  induction xs as [|x xs IH]; intros [|y ys] E; cbn in E; try discriminate; [reflexivity|].
+  apply andb_true_iff in E as [E1 E2]. f_equal; [now apply sterm_eqb_eq|now apply IH].
+Qed.
+
+Fixpoint sform_eqb (p q : sform) : bool :=
+  match p, q with
+  | STop, STop | SBot, SBot => true
+  | SAnd a b, SAnd c d | SOr a b, SOr c d | SImp a b, SImp c d | SIff a b, SIff c d =>
+      sform_eqb a c && sform_eqb b d
+  | SAll s a, SAll t b | SSome s a, SSome t b => Nat.eqb s t && sform_eqb a b
+  | SAtom c xs, SAtom d ys => Nat.eqb c d && sterms_eqb xs ys
+  | _, _ => false
+  end.
+
+Lemma sform_eqb_eq : forall p q, sform_eqb p q = true -> p = q.
+Proof.
+  induction p; intros [] E; cbn in E; try discriminate; try reflexivity;
+    repeat rewrite andb_true_iff in E; try destruct E as [E1 E2];
+    try (apply Nat.eqb_eq in E1; subst);
+    f_equal; auto using sterms_eqb_eq.
+Qed.
+
+Definition smember (p : sform) (hs : list sform) : bool := existsb (sform_eqb p) hs.
+
+Lemma smember_in : forall p hs, smember p hs = true -> In p hs.
+Proof.
+  intros p hs M. apply existsb_exists in M as [q [I E]]. apply sform_eqb_eq in E. now subst.
+Qed.
+
+Fixpoint tsub (f : nat -> sterm) (t : sterm) : sterm :=
+  match t with
+  | SVar k => f k
+  | SOp c xs => SOp c (map (tsub f) xs)
+  end.
+
+Fixpoint fsub (f : nat -> sterm) (p : sform) : sform :=
+  match p with
+  | STop => STop
+  | SBot => SBot
+  | SAnd a b => SAnd (fsub f a) (fsub f b)
+  | SOr a b => SOr (fsub f a) (fsub f b)
+  | SImp a b => SImp (fsub f a) (fsub f b)
+  | SIff a b => SIff (fsub f a) (fsub f b)
+  | SAll T b => SAll T (fsub f b)
+  | SSome T b => SSome T (fsub f b)
+  | SAtom c xs => SAtom c (map (tsub f) xs)
+  end.
+
+Fixpoint tbelow (n : nat) (t : sterm) : bool :=
+  match t with
+  | SVar k => k <? n
+  | SOp _ xs => forallb (tbelow n) xs
+  end.
+
+Lemma tbelow_weaken : forall n m t, n <= m -> tbelow n t = true -> tbelow m t = true.
+Proof.
+  intros n m t L. induction t as [k|c xs IH] using sterm_induction; cbn; intro B.
+  - apply Nat.ltb_lt in B. apply Nat.ltb_lt. lia.
+  - rewrite forallb_forall in B |- *. rewrite Forall_forall in IH. intros x I. exact (IH x I (B x I)).
+Qed.
+
+(* `rebase(Q, c, c, &t)`: slot `c` reads as `t`, every later slot moves
+   down by one. *)
+Definition slot_inst (c : nat) (t : sterm) (k : nat) : sterm :=
+  if k <? c then SVar k else if k =? c then t else SVar (k - 1).
+(* `rebase(Q, c, c + 1, &u)`: slot `c` reads as `u`, no other slot moves. *)
+Definition slot_retarget (c : nat) (u : sterm) (k : nat) : sterm :=
+  if k =? c then u else SVar k.
+(* `rebase(P, c, c + 1)` of a premise when a binder is introduced at `c`. *)
+Definition slot_lift (c : nat) (k : nat) : sterm :=
+  if k <? c then SVar k else SVar (S k).
+(* A successor written over slot 0, read over slot `c`. *)
+Definition slot_fill (c : nat) (k : nat) : sterm :=
+  if k =? 0 then SVar c else SVar (k + c).
+
+(* The typing of the written terms: a slot has the type of its value
+   binder, an operation the result its signature gives for the types of
+   its arguments. *)
+Definition signature := list (nat * (list nat * nat)).
+
+Fixpoint ttype (ctx : list (option nat)) (sig : signature) (t : sterm) : option nat :=
+  match t with
+  | SVar k => match nth_error ctx k with Some (Some T) => Some T | _ => None end
+  | SOp c xs =>
+      match find (fun e => Nat.eqb (fst e) c) sig with
+      | Some (_, (args, r)) =>
+          if (fix go (args : list nat) (xs : list sterm) {struct xs} : bool :=
+                match args, xs with
+                | [], [] => true
+                | a :: args', x :: xs' =>
+                    match ttype ctx sig x with
+                    | Some b => Nat.eqb a b && go args' xs'
+                    | None => false
+                    end
+                | _, _ => false
+                end) args xs
+          then Some r else None
+      | None => None
+      end
+  end.
+
+Definition induction_check (c : nat) (hs : list sform) (T : nat) (zero step : sterm) (g : sform) : bool :=
+  match g with
+  | SAll T' q =>
+      let next := tsub (slot_fill c) step in
+      Nat.eqb T T' && tbelow 0 zero && tbelow 1 step && tbelow (S c) next &&
+      smember (fsub (slot_inst c zero) q) hs &&
+      smember (SAll T (SImp q (fsub (slot_retarget c next) q))) hs
+  | _ => false
+  end.
+
+Fixpoint instantiate_terms (ctx : list (option nat)) (sig : signature) (f : sform) (ts : list sterm) : option sform :=
+  match ts with
+  | [] => Some f
+  | t :: rest =>
+      match f with
+      | SAll T body =>
+          match ttype ctx sig t with
+          | Some T' =>
+              if Nat.eqb T T' && tbelow (List.length ctx) t
+              then instantiate_terms ctx sig (fsub (slot_inst (List.length ctx) t) body) rest else None
+          | None => None
+          end
+      | _ => None
+      end
+  end.
+
+Definition instance_check (ctx : list (option nat)) (sig : signature) (hs : list sform) (i : nat)
+    (ts : list sterm) (g : sform) : bool :=
+  (0 <? List.length ts) && (List.length ts <=? 64) &&
+  match nth_error hs i with
+  | Some f => match instantiate_terms ctx sig f ts with Some h => sform_eqb h g | None => false end
+  | None => false
+  end.
+
+(* The steps before the edge (SCHEMA-071, SCHEMA-072): an introduction
+   opens the goal's binder or antecedent; a lemma adds the conclusion of
+   an earlier claim stated over exactly this context and these premises. *)
+Inductive sstep : Type :=
+  | StepIntro
+  | StepLemma (ctx : list (option nat)) (hs : list sform) (p : sform).
+
+Fixpoint codes_eqb (xs ys : list (option nat)) : bool :=
+  match xs, ys with
+  | [], [] => true
+  | x :: xs', y :: ys' =>
+      match x, y with
+      | Some a, Some b => Nat.eqb a b
+      | None, None => true
+      | _, _ => false
+      end && codes_eqb xs' ys'
+  | _, _ => false
+  end.
+
+Lemma codes_eqb_eq : forall xs ys, codes_eqb xs ys = true -> xs = ys.
+Proof.
+  induction xs as [|x xs IH]; intros [|y ys] E; cbn in E; try discriminate; [reflexivity|].
+  apply andb_true_iff in E as [E1 E2]. f_equal; [|now apply IH].
+  destruct x, y; try discriminate; [now apply Nat.eqb_eq in E1; subst|reflexivity].
+Qed.
+
+Fixpoint forms_eqb (xs ys : list sform) : bool :=
+  match xs, ys with
+  | [], [] => true
+  | x :: xs', y :: ys' => sform_eqb x y && forms_eqb xs' ys'
+  | _, _ => false
+  end.
+
+Lemma forms_eqb_eq : forall xs ys, forms_eqb xs ys = true -> xs = ys.
+Proof.
+  induction xs as [|x xs IH]; intros [|y ys] E; cbn in E; try discriminate; [reflexivity|].
+  apply andb_true_iff in E as [E1 E2]. f_equal; [now apply sform_eqb_eq|now apply IH].
+Qed.
+
+Fixpoint steps_run (ctx : list (option nat)) (hs : list sform) (g : sform) (steps : list sstep)
+    : option (list (option nat) * list sform * sform) :=
+  match steps with
+  | [] => Some (ctx, hs, g)
+  | StepIntro :: rest =>
+      match g with
+      | SAll T b => steps_run (ctx ++ [Some T]) (map (fsub (slot_lift (List.length ctx))) hs) b rest
+      | SImp a b => steps_run ctx (hs ++ [a]) b rest
+      | _ => None
+      end
+  | StepLemma lctx lhs p :: rest =>
+      if codes_eqb lctx ctx && forms_eqb lhs hs then steps_run ctx (hs ++ [p]) g rest else None
+  end.
+
+Inductive sedge : Type :=
+  | EdgeInduction (T : nat) (zero step : sterm)
+  | EdgeInstance (sig : signature) (i : nat) (ts : list sterm).
+
+Definition terminal_check (ctx : list (option nat)) (hs : list sform) (g : sform) (steps : list sstep)
+    (edge : sedge) : bool :=
+  match steps_run ctx hs g steps with
+  | Some (ctx', hs', g') =>
+      match edge with
+      | EdgeInduction T zero step => induction_check (List.length ctx') hs' T zero step g'
+      | EdgeInstance sig i ts => instance_check ctx' sig hs' i ts g'
+      end
+  | None => false
+  end.
+
+Section TerminalSemantics.
+  Variables (V : Type) (default : V) (op : nat -> list V -> V)
+    (atom : nat -> list V -> Prop) (has_type : nat -> V -> Prop).
+
+  Fixpoint sden (rho : list V) (t : sterm) : V :=
+    match t with
+    | SVar k => nth k rho default
+    | SOp c xs => op c (map (sden rho) xs)
+    end.
+
+  Fixpoint sholds (rho : list V) (p : sform) : Prop :=
+    match p with
+    | STop => True
+    | SBot => False
+    | SAnd a b => sholds rho a /\ sholds rho b
+    | SOr a b => sholds rho a \/ sholds rho b
+    | SImp a b => sholds rho a -> sholds rho b
+    | SIff a b => (sholds rho a <-> sholds rho b)
+    | SAll T b => forall v, has_type T v -> sholds (rho ++ [v]) b
+    | SSome T b => exists v, has_type T v /\ sholds (rho ++ [v]) b
+    | SAtom c xs => atom c (map (sden rho) xs)
+    end.
+
+  (* A substitution is read in a shorter or longer environment: the slots
+     below `List.length r2` read as `r2` does, every later slot keeps its
+     distance to the end. *)
+  Lemma tsub_den : forall f r1 r2 tau t,
+      (forall k tau', k < List.length r2 -> sden (r1 ++ tau') (f k) = nth k r2 default) ->
+      (forall k, List.length r2 <= k -> f k = SVar (k - List.length r2 + List.length r1)) ->
+      sden (r1 ++ tau) (tsub f t) = sden (r2 ++ tau) t.
+  Proof.
+    intros f r1 r2 tau t H1 H2. induction t as [k|c xs IH] using sterm_induction; cbn.
+    - destruct (Nat.lt_ge_cases k (List.length r2)) as [L|L].
+      + rewrite H1 by exact L. now rewrite app_nth1 by exact L.
+      + rewrite H2 by exact L. cbn. rewrite app_nth2 by lia. rewrite app_nth2 by exact L.
+        f_equal. lia.
+    - f_equal. rewrite map_map. apply map_ext_Forall. exact IH.
+  Qed.
+
+  Lemma fsub_holds : forall p f r1 r2 tau,
+      (forall k tau', k < List.length r2 -> sden (r1 ++ tau') (f k) = nth k r2 default) ->
+      (forall k, List.length r2 <= k -> f k = SVar (k - List.length r2 + List.length r1)) ->
+      (sholds (r1 ++ tau) (fsub f p) <-> sholds (r2 ++ tau) p).
+  Proof.
+    induction p as [| |a IHa b IHb|a IHa b IHb|a IHa b IHb|a IHa b IHb|T b IHb|T b IHb|c xs];
+      intros f r1 r2 tau H1 H2; cbn.
+    - tauto.
+    - tauto.
+    - rewrite (IHa f r1 r2 tau H1 H2), (IHb f r1 r2 tau H1 H2). tauto.
+    - rewrite (IHa f r1 r2 tau H1 H2), (IHb f r1 r2 tau H1 H2). tauto.
+    - rewrite (IHa f r1 r2 tau H1 H2), (IHb f r1 r2 tau H1 H2). tauto.
+    - rewrite (IHa f r1 r2 tau H1 H2), (IHb f r1 r2 tau H1 H2). tauto.
+    - split; intros A v Hv; specialize (A v Hv); rewrite <- app_assoc in A |- *;
+        apply (IHb f r1 r2 (tau ++ [v]) H1 H2); exact A.
+    - split; intros [v [Hv A]]; exists v; split; try exact Hv; rewrite <- app_assoc in A |- *;
+        apply (IHb f r1 r2 (tau ++ [v]) H1 H2); exact A.
+    - rewrite map_map, (map_ext _ _ (fun x => tsub_den f r1 r2 tau x H1 H2)). reflexivity.
+  Qed.
+
+  Lemma tbelow_den : forall rho tau t, tbelow (List.length rho) t = true -> sden (rho ++ tau) t = sden rho t.
+  Proof.
+    intros rho tau t. induction t as [k|c xs IH] using sterm_induction; cbn; intro B.
+    - apply Nat.ltb_lt in B. now apply app_nth1.
+    - f_equal. apply map_ext_in. intros x I. rewrite forallb_forall in B.
+      rewrite Forall_forall in IH. exact (IH x I (B x I)).
+  Qed.
+
+  Lemma slot_inst_holds : forall p t rho tau, tbelow (List.length rho) t = true ->
+      (sholds (rho ++ tau) (fsub (slot_inst (List.length rho) t) p) <->
+       sholds ((rho ++ [sden rho t]) ++ tau) p).
+  Proof.
+    intros p t rho tau B. apply fsub_holds.
+    - intros k tau' L. rewrite !length_app in L; cbn in L. unfold slot_inst.
+      destruct (Nat.ltb_spec k (List.length rho)).
+      + cbn. rewrite !app_nth1 by (rewrite ?length_app; cbn; lia). reflexivity.
+      + destruct (Nat.eqb_spec k (List.length rho)); [|lia]. subst k.
+        rewrite (tbelow_den rho tau' t B). rewrite app_nth2 by lia. now rewrite Nat.sub_diag.
+    - intros k L. rewrite !length_app in L |- *; cbn in L |- *. unfold slot_inst.
+      destruct (Nat.ltb_spec k (List.length rho)); [lia|].
+      destruct (Nat.eqb_spec k (List.length rho)); [lia|]. f_equal. lia.
+  Qed.
+
+  Lemma slot_retarget_holds : forall p u rho v tau, tbelow (S (List.length rho)) u = true ->
+      (sholds ((rho ++ [v]) ++ tau) (fsub (slot_retarget (List.length rho) u) p) <->
+       sholds ((rho ++ [sden (rho ++ [v]) u]) ++ tau) p).
+  Proof.
+    intros p u rho v tau B. apply fsub_holds.
+    - intros k tau' L. rewrite !length_app in L; cbn in L. unfold slot_retarget.
+      destruct (Nat.eqb_spec k (List.length rho)).
+      + subst k. rewrite (tbelow_den (rho ++ [v]) tau' u) by (rewrite !length_app; cbn; now rewrite Nat.add_1_r).
+        rewrite app_nth2 by lia. now rewrite Nat.sub_diag.
+      + cbn. rewrite !app_nth1 by (rewrite ?length_app; cbn; lia). reflexivity.
+    - intros k L. rewrite !length_app in L |- *; cbn in L |- *. unfold slot_retarget.
+      destruct (Nat.eqb_spec k (List.length rho)); [lia|]. f_equal. rewrite ?length_app in *. cbn [List.length] in *. lia.
+  Qed.
+
+  Lemma slot_lift_holds : forall p rho v tau,
+      (sholds ((rho ++ [v]) ++ tau) (fsub (slot_lift (List.length rho)) p) <-> sholds (rho ++ tau) p).
+  Proof.
+    intros p rho v tau. apply fsub_holds.
+    - intros k tau' L. unfold slot_lift. destruct (Nat.ltb_spec k (List.length rho)); [|lia].
+      cbn. rewrite !app_nth1 by (rewrite ?length_app; cbn; lia). reflexivity.
+    - intros k L. unfold slot_lift. destruct (Nat.ltb_spec k (List.length rho)); [lia|].
+      rewrite !length_app; cbn. f_equal. lia.
+  Qed.
+
+  Lemma slot_fill_den : forall step rho w,
+      sden (rho ++ [w]) (tsub (slot_fill (List.length rho)) step) = sden [w] step.
+  Proof.
+    intros step rho w.
+    assert (D := tsub_den (slot_fill (List.length rho)) (rho ++ [w]) [w] [] step).
+    rewrite !app_nil_r in D. apply D.
+    - intros k tau' L. cbn in L. assert (k = 0) by lia. subst k. unfold slot_fill. cbn.
+      rewrite app_nth1 by (rewrite !length_app; cbn; lia).
+      rewrite app_nth2 by lia. now rewrite Nat.sub_diag.
+    - intros k L. cbn in L. unfold slot_fill. destruct (Nat.eqb_spec k 0); [lia|].
+      rewrite !length_app; cbn. f_equal. lia.
+  Qed.
+
+  Lemma iter_typed : forall T zero step n, has_type T (sden [] zero) ->
+      (forall v, has_type T v -> has_type T (sden [v] step)) ->
+      has_type T (Nat.iter n (fun w => sden [w] step) (sden [] zero)).
+  Proof.
+    intros T zero step n Z Sx. induction n as [|n IH]; [exact Z|].
+    rewrite Nat.iter_succ. apply Sx. exact IH.
+  Qed.
+
+  (* `T` is generated by its constant and its successor, as `nat` is: the
+     chain inductive types and @N. *)
+  Definition chain_type (T : nat) (zero step : sterm) : Prop :=
+    has_type T (sden [] zero) /\
+    (forall v, has_type T v -> has_type T (sden [v] step)) /\
+    (forall v, has_type T v -> exists n, v = Nat.iter n (fun w => sden [w] step) (sden [] zero)).
+
+  Theorem induction_check_sound : forall rho hs T zero step g,
+      induction_check (List.length rho) hs T zero step g = true ->
+      chain_type T zero step -> Forall (sholds rho) hs -> sholds rho g.
+  Proof.
+    intros rho hs T zero step g C [Z [Sx Gen]] F.
+    destruct g as [| | | | | |T' q| |]; try discriminate. unfold induction_check in C. cbv zeta in C.
+    repeat rewrite andb_true_iff in C.
+    destruct C as [[[[[E Bz] Bs] Bn] Mb] Ms]. apply Nat.eqb_eq in E. subst T'.
+    apply smember_in in Mb, Ms.
+    pose proof (proj1 (Forall_forall _ _) F _ Mb) as Base.
+    pose proof (proj1 (Forall_forall _ _) F _ Ms) as Step. cbn [sholds] in Step.
+    pose proof (tbelow_den [] rho zero Bz) as Dz. cbn in Dz.
+    pose proof (proj1 (slot_inst_holds q zero rho [] (tbelow_weaken 0 _ zero (Nat.le_0_l _) Bz))) as Hb.
+    rewrite !app_nil_r, Dz in Hb. specialize (Hb Base).
+    intros v Hv. destruct (Gen v Hv) as [n ->]. clear Hv.
+    induction n as [|n IH].
+    - exact Hb.
+    - pose proof (iter_typed T zero step n Z Sx) as Tn.
+      set (w := Nat.iter n (fun w => sden [w] step) (sden [] zero)) in *.
+      pose proof (Step w Tn IH) as Sn.
+      pose proof (proj1 (slot_retarget_holds q _ rho w [] Bn)) as Hs.
+      rewrite !app_nil_r, slot_fill_den in Hs. specialize (Hs Sn).
+      rewrite Nat.iter_succ. exact Hs.
+  Qed.
+
+  Definition env_typed (ctx : list (option nat)) (rho : list V) : Prop :=
+    forall k T, nth_error ctx k = Some (Some T) -> has_type T (nth k rho default).
+
+  Definition sig_sound (sig : signature) : Prop :=
+    forall c args r, In (c, (args, r)) sig -> forall vs, Forall2 has_type args vs -> has_type r (op c vs).
+
+  Lemma ttype_sound : forall ctx sig rho, env_typed ctx rho -> sig_sound sig ->
+      forall t T, ttype ctx sig t = Some T -> has_type T (sden rho t).
+  Proof.
+    intros ctx sig rho E Sg t. induction t as [k|c xs IH] using sterm_induction; intros T Y; cbn in Y |- *.
+    - destruct (nth_error ctx k) as [[U|]|] eqn:N; try discriminate. injection Y as <-. exact (E k U N).
+    - destruct (find (fun e => Nat.eqb (fst e) c) sig) as [[c' [args r]]|] eqn:Fd; [|discriminate].
+      apply find_some in Fd as [I Ec]. cbn in Ec. apply Nat.eqb_eq in Ec. subst c'.
+      match type of Y with (if ?b then _ else _) = _ => destruct b eqn:Gs; [|discriminate] end.
+      injection Y as <-. apply (Sg c args r I).
+      clear I. revert args Gs. induction IH as [|x xs' Hx _ IHl]; intros [|a args] Gs; cbn in Gs |- *;
+        try discriminate; [constructor|].
+      destruct (ttype ctx sig x) as [b|] eqn:Tx; [|discriminate].
+      apply andb_true_iff in Gs as [Ea Gs]. apply Nat.eqb_eq in Ea. subst b.
+      constructor; [exact (Hx a eq_refl)|exact (IHl args Gs)].
+  Qed.
+
+  Lemma instantiate_terms_sound : forall ctx sig rho ts f h, List.length rho = List.length ctx ->
+      env_typed ctx rho -> sig_sound sig -> instantiate_terms ctx sig f ts = Some h ->
+      sholds rho f -> sholds rho h.
+  Proof.
+    intros ctx sig rho ts. induction ts as [|t ts IH]; intros f h L E Sg I Hf; cbn in I.
+    - now injection I as <-.
+    - destruct f as [| | | | | |T body| |]; try discriminate.
+      destruct (ttype ctx sig t) as [T'|] eqn:Y; [|discriminate].
+      destruct (Nat.eqb T T' && tbelow (List.length ctx) t) eqn:B; [|discriminate].
+      apply andb_true_iff in B as [ET Bt]. apply Nat.eqb_eq in ET. subst T'.
+      apply (IH _ h L E Sg I). rewrite <- L in Bt |- *.
+      pose proof (proj2 (slot_inst_holds body t rho [] Bt)) as Hi. rewrite !app_nil_r in Hi.
+      apply Hi. exact (Hf _ (ttype_sound ctx sig rho E Sg t T Y)).
+  Qed.
+
+  Theorem instance_check_sound : forall ctx sig hs i ts g rho,
+      instance_check ctx sig hs i ts g = true -> List.length rho = List.length ctx ->
+      env_typed ctx rho -> sig_sound sig -> Forall (sholds rho) hs -> sholds rho g.
+  Proof.
+    intros ctx sig hs i ts g rho C L E Sg F. unfold instance_check in C.
+    repeat rewrite andb_true_iff in C. destruct C as [_ C].
+    destruct (nth_error hs i) as [f|] eqn:N; [|discriminate].
+    destruct (instantiate_terms ctx sig f ts) as [h|] eqn:I; [|discriminate].
+    apply sform_eqb_eq in C. subst h.
+    apply (instantiate_terms_sound ctx sig rho ts f g L E Sg I).
+    exact (proj1 (Forall_forall _ _) F _ (nth_error_In _ _ N)).
+  Qed.
+
+  Definition step_sound (s : sstep) : Prop :=
+    match s with
+    | StepIntro => True
+    | StepLemma lctx lhs p =>
+        forall rho, List.length rho = List.length lctx -> env_typed lctx rho -> Forall (sholds rho) lhs -> sholds rho p
+    end.
+
+  Lemma env_typed_extend : forall ctx rho T v, List.length rho = List.length ctx -> env_typed ctx rho ->
+      has_type T v -> env_typed (ctx ++ [Some T]) (rho ++ [v]).
+  Proof.
+    intros ctx rho T v L E Hv k U N. destruct (Nat.lt_ge_cases k (List.length ctx)) as [K|K].
+    - rewrite nth_error_app1 in N by exact K. rewrite app_nth1 by lia. exact (E k U N).
+    - rewrite nth_error_app2 in N by exact K. destruct (k - List.length ctx) as [|j] eqn:J.
+      + cbn in N. injection N as <-. rewrite app_nth2 by lia. now replace (k - List.length rho) with 0 by lia.
+      + destruct j; discriminate.
+  Qed.
+
+  Lemma steps_run_sound : forall steps ctx hs g ctx' hs' g', steps_run ctx hs g steps = Some (ctx', hs', g') ->
+      Forall step_sound steps ->
+      (forall rho', List.length rho' = List.length ctx' -> env_typed ctx' rho' -> Forall (sholds rho') hs' ->
+         sholds rho' g') ->
+      forall rho, List.length rho = List.length ctx -> env_typed ctx rho -> Forall (sholds rho) hs -> sholds rho g.
+  Proof.
+    induction steps as [|s steps IH]; intros ctx hs g ctx' hs' g' R Ss Final rho L E F; cbn in R.
+    - injection R as <- <- <-. exact (Final rho L E F).
+    - inversion Ss as [|s' steps' Hs Ss']; subst. destruct s as [|lctx lhs p].
+      + destruct g as [| | | |a b| |T b| |]; try discriminate.
+        * cbn. intro A. apply (IH ctx (hs ++ [a]) b ctx' hs' g' R Ss' Final rho L E).
+          apply Forall_app. split; [exact F|constructor; [exact A|constructor]].
+        * cbn. intros v Hv. apply (IH _ _ b ctx' hs' g' R Ss' Final).
+          -- rewrite !length_app. cbn. lia.
+          -- exact (env_typed_extend ctx rho T v L E Hv).
+          -- apply Forall_map. apply Forall_forall. intros h I.
+             pose proof (proj2 (slot_lift_holds h rho v [])) as Hl. rewrite !app_nil_r in Hl.
+             rewrite <- L. apply Hl. exact (proj1 (Forall_forall _ _) F h I).
+      + destruct (codes_eqb lctx ctx && forms_eqb lhs hs) eqn:C; [|discriminate].
+        apply andb_true_iff in C as [C1 C2]. apply codes_eqb_eq in C1. apply forms_eqb_eq in C2.
+        subst lctx lhs. apply (IH ctx (hs ++ [p]) g ctx' hs' g' R Ss' Final rho L E).
+        apply Forall_app. split; [exact F|constructor; [exact (Hs rho L E F)|constructor]].
+  Qed.
+
+  Definition edge_sound (e : sedge) : Prop :=
+    match e with
+    | EdgeInduction T zero step => chain_type T zero step
+    | EdgeInstance sig _ _ => sig_sound sig
+    end.
+
+  Theorem terminal_check_sound : forall ctx hs g steps edge,
+      terminal_check ctx hs g steps edge = true -> Forall step_sound steps -> edge_sound edge ->
+      forall rho, List.length rho = List.length ctx -> env_typed ctx rho -> Forall (sholds rho) hs -> sholds rho g.
+  Proof.
+    intros ctx hs g steps edge C Ss Es. unfold terminal_check in C.
+    destruct (steps_run ctx hs g steps) as [[[ctx' hs'] g']|] eqn:R; [|discriminate].
+    apply (steps_run_sound steps ctx hs g ctx' hs' g' R Ss).
+    intros rho' L' E' F'. destruct edge as [T zero step|sig i ts]; cbn in Es.
+    - rewrite <- L' in C. exact (induction_check_sound rho' hs' T zero step g' C Es F').
+    - exact (instance_check_sound ctx' sig hs' i ts g' rho' C L' E' Es F').
+  Qed.
+End TerminalSemantics.
+
+(* SCHEMA-086 to SCHEMA-088 (RFC 0064). Quotients of typed Law units,
+   decided again over the syntax of the terminal edges. A quotient has the
+   code of its type, of its carrier and of the equality at it, and its
+   relation over the slots 0 and 1. A lift has its code, the types of its
+   parameters and its result type (none for a proposition). A claim is an
+   earlier typed Law: its context, its premises and its conclusion. *)
+Inductive qdecl : Type := QuotientDecl (ty carrier eqc : nat) (rel : sform).
+Inductive ldecl : Type := LiftDecl (code : nat) (params : list nat) (result : option nat).
+
+Definition qfind (qs : list qdecl) (T : nat) : option qdecl :=
+  find (fun q => match q with QuotientDecl t _ _ _ => Nat.eqb t T end) qs.
+Definition qeq_of (qs : list qdecl) (c : nat) : option qdecl :=
+  find (fun q => match q with QuotientDecl _ _ e _ => Nat.eqb e c end) qs.
+Definition lfind (ls : list ldecl) (c : nat) : option ldecl :=
+  find (fun l => match l with LiftDecl f _ _ => Nat.eqb f c end) ls.
+Definition is_quot (qs : list qdecl) (T : nat) : bool :=
+  match qfind qs T with Some _ => true | None => false end.
+
+Definition qslot qs (ctx : list nat) (k : nat) : option nat :=
+  match nth_error ctx k with Some T => if is_quot qs T then Some T else None | None => None end.
+
+Definition qkind qs ls ctx (t : sterm) : option nat :=
+  match t with
+  | SVar k => qslot qs ctx k
+  | SOp c _ =>
+      match lfind ls c with
+      | Some (LiftDecl _ _ (Some r)) => if is_quot qs r then Some r else None
+      | _ => None
+      end
+  end.
+
+Definition plain qs ls ctx (t : sterm) : bool :=
+  match qkind qs ls ctx t with None => true | Some _ => false end.
+
+Definition qarg qs ls ctx (p : nat) (x : sterm) : bool :=
+  match qkind qs ls ctx x with
+  | Some T => Nat.eqb T p
+  | None =>
+      negb (is_quot qs p) &&
+      match x with
+      | SVar k => match nth_error ctx k with Some T => Nat.eqb T p | None => false end
+      | SOp _ _ => false
+      end
+  end.
+
+Fixpoint qargs qs ls ctx (ps : list nat) (xs : list sterm) : bool :=
+  match ps, xs with
+  | [], [] => true
+  | p :: ps', x :: xs' => qarg qs ls ctx p x && qargs qs ls ctx ps' xs'
+  | _, _ => false
+  end.
+
+Fixpoint qterm qs ls ctx (t : sterm) : bool :=
+  match t with
+  | SVar _ => true
+  | SOp c xs =>
+      match lfind ls c with
+      | Some (LiftDecl _ ps (Some _)) => qargs qs ls ctx ps xs
+      | Some (LiftDecl _ _ None) => false
+      | None => forallb (plain qs ls ctx) xs
+      end &&
+      (fix go (xs : list sterm) : bool :=
+         match xs with [] => true | x :: r => qterm qs ls ctx x && go r end) xs
+  end.
+
+Fixpoint qform qs ls (ctx : list nat) (p : sform) : bool :=
+  match p with
+  | STop | SBot => true
+  | SAnd a b | SOr a b | SImp a b | SIff a b => qform qs ls ctx a && qform qs ls ctx b
+  | SAll T b | SSome T b => qform qs ls (ctx ++ [T]) b
+  | SAtom c xs =>
+      forallb (qterm qs ls ctx) xs &&
+      match qeq_of qs c with
+      | Some (QuotientDecl T _ _ _) =>
+          match xs with
+          | [a; b] =>
+              match qkind qs ls ctx a, qkind qs ls ctx b with
+              | Some A, Some B => Nat.eqb A T && Nat.eqb B T
+              | _, _ => false
+              end
+          | _ => false
+          end
+      | None =>
+          match lfind ls c with
+          | Some (LiftDecl _ ps None) => qargs qs ls ctx ps xs
+          | Some (LiftDecl _ _ (Some _)) => false
+          | None => forallb (plain qs ls ctx) xs
+          end
+      end
+  end.
+
+Fixpoint fquot_free qs (p : sform) : bool :=
+  match p with
+  | STop | SBot | SAtom _ _ => true
+  | SAnd a b | SOr a b | SImp a b | SIff a b => fquot_free qs a && fquot_free qs b
+  | SAll T b | SSome T b => negb (is_quot qs T) && fquot_free qs b
+  end.
+
+Definition rel_slot (w : nat) (a b : sterm) (k : nat) : sterm :=
+  if k =? 0 then a else if k =? 1 then b else SVar (k - 2 + w).
+Definition rel_at (R : sform) (w : nat) (a b : sterm) : sform := fsub (rel_slot w a b) R.
+
+Definition claim := (list nat * list sform * sform)%type.
+
+Definition equivalence_claims (q : qdecl) : list claim :=
+  match q with
+  | QuotientDecl _ C _ R =>
+      [([C], [], rel_at R 1 (SVar 0) (SVar 0));
+       ([C; C], [rel_at R 2 (SVar 0) (SVar 1)], rel_at R 2 (SVar 1) (SVar 0));
+       ([C; C; C], [rel_at R 3 (SVar 0) (SVar 1); rel_at R 3 (SVar 1) (SVar 2)], rel_at R 3 (SVar 0) (SVar 2))]
+  end.
+
+Definition eq_code qs (T : nat) : nat :=
+  match qfind qs T with Some (QuotientDecl _ _ e _) => e | None => 0 end.
+
+Definition swapped (n j : nat) : list sterm := map (fun k => if k =? j then SVar n else SVar k) (seq 0 n).
+
+Definition independence_claim qs (eqc : nat) (l : ldecl) (j : nat) : claim :=
+  match l with
+  | LiftDecl f ps r =>
+      let n := List.length ps in
+      let pj := nth j ps 0 in
+      (ps ++ [pj], [SAtom (eq_code qs pj) [SVar j; SVar n]],
+       match r with
+       | Some t =>
+           SAtom (if is_quot qs t then eq_code qs t else eqc) [SOp f (map SVar (seq 0 n)); SOp f (swapped n j)]
+       | None => SIff (SAtom f (map SVar (seq 0 n))) (SAtom f (swapped n j))
+       end)
+  end.
+
+Definition independence_claims qs eqc (l : ldecl) : list claim :=
+  match l with
+  | LiftDecl _ ps _ =>
+      map (independence_claim qs eqc l) (filter (fun j => is_quot qs (nth j ps 0)) (seq 0 (List.length ps)))
+  end.
+
+Definition claim_eqb (c d : claim) : bool :=
+  let '(x, hs, g) := c in
+  let '(y, hs', g') := d in
+  (if list_eq_dec Nat.eq_dec x y then true else false) && forms_eqb hs hs' && sform_eqb g g'.
+Definition claim_in (c : claim) (claims : list claim) : bool := existsb (claim_eqb c) claims.
+
+Definition qconsistent qs (q : qdecl) : bool :=
+  match q with
+  | QuotientDecl T _ E _ =>
+      match qfind qs T, qeq_of qs E with
+      | Some (QuotientDecl _ _ E1 _), Some (QuotientDecl T2 _ _ _) => Nat.eqb E1 E && Nat.eqb T2 T
+      | _, _ => false
+      end
+  end.
+
+Definition quotient_wellformed qs (q : qdecl) : bool :=
+  match q with
+  | QuotientDecl _ C _ R => negb (is_quot qs C) && qform qs [] [C; C] R && fquot_free qs R && qconsistent qs q
+  end.
+
+Definition lift_exempt qs eqc (exemptable : bool) (law : claim) (l : ldecl) : bool :=
+  exemptable && claim_in law (independence_claims qs eqc l).
+
+Definition quotient_check qs ls (eqc : nat) (exemptable : bool) (claims : list claim)
+    (ctx : list nat) (hs : list sform) (g : sform) : bool :=
+  forallb (quotient_wellformed qs) qs &&
+  forallb (fun q => forallb (fun c => claim_in c claims) (equivalence_claims q)) qs &&
+  forallb (qform qs ls ctx) (g :: hs) &&
+  forallb (fun l => lift_exempt qs eqc exemptable (ctx, hs, g) l ||
+                    forallb (fun c => claim_in c claims) (independence_claims qs eqc l)) ls.
+
+Section QuotientSemantics.
+  Variables (V : Type) (default : V) (op : nat -> list V -> V)
+    (atom : nat -> list V -> Prop) (has_type : nat -> V -> Prop).
+  Local Abbreviation den := (sden V default op).
+  Local Abbreviation holds := (sholds V default op atom has_type).
+
+  Definition qrel (qs : list qdecl) (T : nat) (a b : V) : Prop :=
+    match qfind qs T with
+    | Some (QuotientDecl _ _ _ R) => holds [a; b] R
+    | None => a = b
+    end.
+
+  Definition quotient_model qs ls (eqc : nat) : Prop :=
+    (forall T q, qfind qs T = Some q ->
+       match q with QuotientDecl _ C _ _ => forall v, has_type T v <-> has_type C v end) /\
+    (forall c q, qeq_of qs c = Some q ->
+       match q with QuotientDecl T _ _ _ => forall a b, atom c [a; b] <-> qrel qs T a b end) /\
+    (forall a b, atom eqc [a; b] <-> a = b) /\
+    (forall f l, lfind ls f = Some l ->
+       match l with
+       | LiftDecl _ ps (Some r) => forall vs, Forall2 has_type ps vs -> has_type r (op f vs)
+       | LiftDecl _ _ None => True
+       end).
+
+  Definition claim_valid (c : claim) : Prop :=
+    match c with
+    | (x, hs, g) => forall rho, List.length rho = List.length x ->
+        env_typed V default has_type (map Some x) rho -> Forall (holds rho) hs -> holds rho g
+    end.
+
+  Definition equivalence_on (C : V -> Prop) (R : V -> V -> Prop) : Prop :=
+    (forall x, C x -> R x x) /\ (forall x y, C x -> C y -> R x y -> R y x) /\
+    (forall x y z, C x -> C y -> C z -> R x y -> R y z -> R x z).
+
+  Lemma rel_at_holds : forall R rho a b,
+      tbelow (List.length rho) a = true -> tbelow (List.length rho) b = true ->
+      (holds rho (rel_at R (List.length rho) a b) <-> holds [den rho a; den rho b] R).
+  Proof.
+    intros R rho a b Ba Bb.
+    pose proof (fsub_holds V default op atom has_type R (rel_slot (List.length rho) a b)
+                  rho [den rho a; den rho b] []) as H.
+    rewrite !app_nil_r in H. apply H.
+    - intros k tau' L. cbn in L. unfold rel_slot.
+      destruct k as [|[|k]]; cbn; [apply tbelow_den; exact Ba|apply tbelow_den; exact Bb|lia].
+    - intros k L. cbn in L. unfold rel_slot.
+      destruct k as [|[|k]]; [lia|lia|]. cbn. f_equal; lia.
+  Qed.
+
+  Lemma claim_in_valid : forall c claims, claim_in c claims = true -> Forall claim_valid claims -> claim_valid c.
+  Proof.
+    intros c claims I F. apply existsb_exists in I as [d [Id E]].
+    destruct c as [[x hs] g], d as [[y hs'] g']. unfold claim_eqb in E.
+    destruct (list_eq_dec Nat.eq_dec x y) as [->|]; [|discriminate].
+    cbn in E. apply andb_true_iff in E as [E1 E2]. apply forms_eqb_eq in E1. apply sform_eqb_eq in E2. subst.
+    exact (proj1 (Forall_forall _ _) F _ Id).
+  Qed.
+
+  Lemma typed_list : forall (x : list nat) rho,
+      (forall k T, nth_error x k = Some T -> has_type T (nth k rho default)) ->
+      env_typed V default has_type (map Some x) rho.
+  Proof.
+    intros x rho H k T N. rewrite nth_error_map in N.
+    destruct (nth_error x k) eqn:E; cbn in N; [|discriminate].
+    inversion N; subst. exact (H k T E).
+  Qed.
+
+  (* QR2. The three claims of a declaration make its relation an
+     equivalence on the carrier. *)
+  Lemma quotient_equivalence : forall T C E R claims, Forall claim_valid claims ->
+      forallb (fun c => claim_in c claims) (equivalence_claims (QuotientDecl T C E R)) = true ->
+      equivalence_on (has_type C) (fun a b => holds [a; b] R).
+  Proof.
+    intros T C E R claims F A. cbn in A. repeat rewrite andb_true_iff in A.
+    destruct A as [Ar [As [At _]]].
+    pose proof (claim_in_valid _ _ Ar F) as Vr. pose proof (claim_in_valid _ _ As F) as Vs.
+    pose proof (claim_in_valid _ _ At F) as Vt. cbn in Vr, Vs, Vt.
+    split; [|split].
+    - intros x Cx.
+      assert (Ty : env_typed V default has_type (map Some [C]) [x]).
+      { apply typed_list. intros [|k] U N; cbn in N; [inversion N; subst; exact Cx|destruct k; discriminate]. }
+      exact (proj1 (rel_at_holds R [x] (SVar 0) (SVar 0) eq_refl eq_refl) (Vr [x] eq_refl Ty (Forall_nil _))).
+    - intros x y Cx Cy Rxy.
+      assert (Ty : env_typed V default has_type (map Some [C; C]) [x; y]).
+      { apply typed_list. intros [|[|k]] U N; cbn in N; try (inversion N; subst; assumption).
+        destruct k; discriminate. }
+      apply (proj1 (rel_at_holds R [x; y] (SVar 1) (SVar 0) eq_refl eq_refl)).
+      apply (Vs [x; y] eq_refl Ty). constructor; [|constructor].
+      exact (proj2 (rel_at_holds R [x; y] (SVar 0) (SVar 1) eq_refl eq_refl) Rxy).
+    - intros x y z Cx Cy Cz Rxy Ryz.
+      assert (Ty : env_typed V default has_type (map Some [C; C; C]) [x; y; z]).
+      { apply typed_list. intros [|[|[|k]]] U N; cbn in N; try (inversion N; subst; assumption).
+        destruct k; discriminate. }
+      apply (proj1 (rel_at_holds R [x; y; z] (SVar 0) (SVar 2) eq_refl eq_refl)).
+      apply (Vt [x; y; z] eq_refl Ty). constructor; [|constructor; [|constructor]].
+      + exact (proj2 (rel_at_holds R [x; y; z] (SVar 0) (SVar 1) eq_refl eq_refl) Rxy).
+      + exact (proj2 (rel_at_holds R [x; y; z] (SVar 1) (SVar 2) eq_refl eq_refl) Ryz).
+  Qed.
+
+  Definition qequivalences qs : Prop := forall T, equivalence_on (has_type T) (qrel qs T).
+
+  Lemma qfind_in : forall qs T q, qfind qs T = Some q ->
+      In q qs /\ match q with QuotientDecl t _ _ _ => t = T end.
+  Proof.
+    intros qs T q F. apply find_some in F as [I E]. split; [exact I|].
+    destruct q. now apply Nat.eqb_eq in E.
+  Qed.
+
+  Lemma check_equivalences : forall qs ls eqc claims, quotient_model qs ls eqc -> Forall claim_valid claims ->
+      forallb (fun q => forallb (fun c => claim_in c claims) (equivalence_claims q)) qs = true ->
+      qequivalences qs.
+  Proof.
+    intros qs ls eqc claims [Mc _] F A T. unfold qrel.
+    destruct (qfind qs T) as [[T' C E R]|] eqn:Q.
+    - destruct (qfind_in qs T _ Q) as [I _].
+      pose proof (proj1 (forallb_forall _ _) A _ I) as B.
+      destruct (quotient_equivalence T' C E R claims F B) as [Rf [Sy Tr]].
+      pose proof (Mc T _ Q) as Ty. cbn in Ty.
+      split; [|split].
+      + intros x X. apply Rf, Ty, X.
+      + intros x y X Y. apply Sy; apply Ty; assumption.
+      + intros x y z X Y Z. apply Tr; apply Ty; assumption.
+    - split; [|split]; intros; congruence.
+  Qed.
+
+  Lemma nth_map_seq : forall (f : nat -> V) n k, k < n -> nth k (map f (seq 0 n)) default = f k.
+  Proof.
+    intros f n k L. rewrite (nth_indep _ default (f 0)) by (rewrite length_map, length_seq; exact L).
+    rewrite map_nth, seq_nth by exact L. reflexivity.
+  Qed.
+
+  Lemma map_nth_seq_self : forall us : list V, map (fun k => nth k us default) (seq 0 (List.length us)) = us.
+  Proof.
+    intros us. apply nth_ext with (d := default) (d' := default); [now rewrite length_map, length_seq|].
+    intros k L. rewrite length_map, length_seq in L. now rewrite nth_map_seq.
+  Qed.
+
+  Lemma forall2_nth : forall ps us, List.length us = List.length ps ->
+      (forall k, k < List.length ps -> has_type (nth k ps 0) (nth k us default)) -> Forall2 has_type ps us.
+  Proof.
+    induction ps as [|p ps IH]; intros [|u us] L H; cbn in L; try discriminate; constructor.
+    - exact (H 0 (Nat.lt_0_succ _)).
+    - apply IH; [lia|]. intros k K. exact (H (S k) (proj1 (Nat.succ_lt_mono _ _) K)).
+  Qed.
+
+  Definition lift_res qs (r : option nat) (f : nat) (vs ws : list V) : Prop :=
+    match r with
+    | Some t => qrel qs t (op f vs) (op f ws)
+    | None => (atom f vs <-> atom f ws)
+    end.
+
+  Definition args_related qs (ps : list nat) (vs ws : list V) : Prop :=
+    List.length vs = List.length ps /\ List.length ws = List.length ps /\
+    forall k, k < List.length ps ->
+      has_type (nth k ps 0) (nth k vs default) /\ has_type (nth k ps 0) (nth k ws default) /\
+      qrel qs (nth k ps 0) (nth k vs default) (nth k ws default).
+
+  Definition respects qs (l : ldecl) : Prop :=
+    match l with LiftDecl f ps r => forall vs ws, args_related qs ps vs ws -> lift_res qs r f vs ws end.
+
+  Lemma eq_code_holds : forall qs ls eqc T, quotient_model qs ls eqc ->
+      forallb (quotient_wellformed qs) qs = true -> is_quot qs T = true ->
+      forall a b, atom (eq_code qs T) [a; b] <-> qrel qs T a b.
+  Proof.
+    intros qs ls eqc T [_ [Mo _]] W Q a b. unfold is_quot, eq_code in *.
+    destruct (qfind qs T) as [[T1 C1 E1 R1]|] eqn:F; [|discriminate].
+    destruct (qfind_in qs T _ F) as [I ->].
+    pose proof (proj1 (forallb_forall _ _) W _ I) as Wq. cbn in Wq.
+    repeat rewrite andb_true_iff in Wq. destruct Wq as [_ Cq]. unfold qconsistent in Cq.
+    rewrite F in Cq. destruct (qeq_of qs E1) as [[T2 C2 E2 R2]|] eqn:G; [|discriminate].
+    apply andb_true_iff in Cq as [_ Et]. apply Nat.eqb_eq in Et. subst T2.
+    exact (Mo E1 _ G a b).
+  Qed.
+
+  Lemma result_holds : forall qs ls eqc t, quotient_model qs ls eqc ->
+      forallb (quotient_wellformed qs) qs = true ->
+      forall a b, atom (if is_quot qs t then eq_code qs t else eqc) [a; b] <-> qrel qs t a b.
+  Proof.
+    intros qs ls eqc t M W a b. destruct (is_quot qs t) eqn:Q.
+    - exact (eq_code_holds qs ls eqc t M W Q a b).
+    - destruct M as [_ [_ [Me _]]]. rewrite Me. unfold qrel, is_quot in *.
+      destruct (qfind qs t); [discriminate|tauto].
+  Qed.
+
+  Definition replace_at (us : list V) (j : nat) (x : V) : list V :=
+    map (fun k => if k =? j then x else nth k us default) (seq 0 (List.length us)).
+
+  (* QR4. One independence claim: the lift respects the relation of one
+     quotient parameter. *)
+  Lemma independence_one : forall qs ls eqc f ps r j claims, quotient_model qs ls eqc ->
+      forallb (quotient_wellformed qs) qs = true -> Forall claim_valid claims ->
+      claim_in (independence_claim qs eqc (LiftDecl f ps r) j) claims = true ->
+      j < List.length ps -> is_quot qs (nth j ps 0) = true ->
+      forall us x, List.length us = List.length ps ->
+        (forall k, k < List.length ps -> has_type (nth k ps 0) (nth k us default)) ->
+        has_type (nth j ps 0) x -> qrel qs (nth j ps 0) (nth j us default) x ->
+        lift_res qs r f us (replace_at us j x).
+  Proof.
+    intros qs ls eqc f ps r j claims M W F I J Q us x L T Tx Rx.
+    pose proof (claim_in_valid _ _ I F) as Vc. cbn in Vc.
+    set (n := List.length ps) in *.
+    assert (Lr : List.length (us ++ [x]) = List.length (ps ++ [nth j ps 0])) by (rewrite !length_app; cbn; lia).
+    assert (Nr : forall k, k < n -> nth k (us ++ [x]) default = nth k us default)
+      by (intros k K; apply app_nth1; lia).
+    assert (Nx : nth n (us ++ [x]) default = x) by (rewrite app_nth2 by lia; now replace (n - List.length us) with 0 by lia).
+    assert (Ty : env_typed V default has_type (map Some (ps ++ [nth j ps 0])) (us ++ [x])).
+    { apply typed_list. intros k U N. destruct (Nat.lt_ge_cases k n) as [K|K].
+      - rewrite nth_error_app1 in N by exact K. rewrite Nr by exact K.
+        rewrite (nth_error_nth' ps 0 K) in N. inversion N; subst. exact (T k K).
+      - rewrite nth_error_app2 in N by exact K. fold n in N.
+        assert (E : k = n).
+        { destruct (Nat.eq_dec k n) as [E|E]; [exact E|].
+          replace (k - n) with (S (k - n - 1)) in N by lia. destruct (k - n - 1); cbn in N; discriminate. }
+        subst k. rewrite Nat.sub_diag in N. cbn in N. inversion N; subst. rewrite Nx. exact Tx. }
+    assert (Pm : holds (us ++ [x]) (SAtom (eq_code qs (nth j ps 0)) [SVar j; SVar n])).
+    { cbn. rewrite Nr by exact J. rewrite Nx. apply (eq_code_holds qs ls eqc _ M W Q). exact Rx. }
+    specialize (Vc (us ++ [x]) Lr Ty (Forall_cons _ Pm (Forall_nil _))).
+    assert (Left : map (sden V default op (us ++ [x])) (map SVar (seq 0 n)) = us).
+    { rewrite map_map. transitivity (map (fun k => nth k us default) (seq 0 n)).
+      - apply map_ext_in. intros k K. apply in_seq in K. apply Nr. lia.
+      - rewrite <- L. apply map_nth_seq_self. }
+    assert (Right : map (sden V default op (us ++ [x])) (swapped n j) = replace_at us j x).
+    { unfold swapped, replace_at. rewrite map_map, L. apply map_ext_in. intros k K. apply in_seq in K.
+      destruct (k =? j); cbn; [exact Nx|apply Nr; lia]. }
+    destruct r as [t|]; cbn in Vc |- *.
+    - rewrite Left, Right in Vc. exact (proj1 (result_holds qs ls eqc t M W _ _) Vc).
+    - rewrite Left, Right in Vc. exact Vc.
+  Qed.
+
+  Lemma lift_res_refl : forall qs r f vs, qequivalences qs ->
+      (forall t, r = Some t -> has_type t (op f vs)) -> lift_res qs r f vs vs.
+  Proof.
+    intros qs [t|] f vs Eq T; cbn; [|tauto]. exact (proj1 (Eq t) _ (T t eq_refl)).
+  Qed.
+
+  Lemma lift_res_trans : forall qs r f us vs ws, qequivalences qs ->
+      (forall t, r = Some t -> has_type t (op f us) /\ has_type t (op f vs) /\ has_type t (op f ws)) ->
+      lift_res qs r f us vs -> lift_res qs r f vs ws -> lift_res qs r f us ws.
+  Proof.
+    intros qs [t|] f us vs ws Eq T A B; cbn in *; [|tauto].
+    destruct (T t eq_refl) as [Tu [Tv Tw]]. exact (proj2 (proj2 (Eq t)) _ _ _ Tu Tv Tw A B).
+  Qed.
+
+  Definition mix (vs ws : list V) (n i : nat) : list V :=
+    map (fun k => if k <? i then nth k ws default else nth k vs default) (seq 0 n).
+
+  (* QR4. The claims of every quotient parameter, changed one at a time,
+     give independence in all of them together. *)
+  Lemma independence_all : forall qs ls eqc c f ps r claims, quotient_model qs ls eqc ->
+      forallb (quotient_wellformed qs) qs = true -> Forall claim_valid claims -> qequivalences qs ->
+      lfind ls c = Some (LiftDecl f ps r) ->
+      forallb (fun x => claim_in x claims) (independence_claims qs eqc (LiftDecl f ps r)) = true ->
+      respects qs (LiftDecl f ps r).
+  Proof.
+    intros qs ls eqc c f ps r claims M W F Eq Lf A vs ws [Lv [Lw H]].
+    destruct (find_some _ _ Lf) as [_ Ec]. apply Nat.eqb_eq in Ec. subst c.
+    assert (Typed : forall us, List.length us = List.length ps ->
+               (forall k, k < List.length ps -> has_type (nth k ps 0) (nth k us default)) ->
+               forall t, r = Some t -> has_type t (op f us)).
+    { intros us Lu Tu t ->. destruct M as [_ [_ [_ Ml]]]. pose proof (Ml f _ Lf) as Hl. cbn in Hl.
+      apply Hl. apply forall2_nth; assumption. }
+    set (n := List.length ps) in *.
+    assert (Mlen : forall i, List.length (mix vs ws n i) = n)
+      by (intros; unfold mix; now rewrite length_map, length_seq).
+    assert (Mnth : forall i k, k < n ->
+               nth k (mix vs ws n i) default = if k <? i then nth k ws default else nth k vs default)
+      by (intros i k K; unfold mix; now rewrite nth_map_seq).
+    assert (Mtyped : forall i k, k < n -> has_type (nth k ps 0) (nth k (mix vs ws n i) default))
+      by (intros i k K; rewrite Mnth by exact K; destruct (k <? i); apply H; exact K).
+    assert (Rtyped : forall i t, r = Some t -> has_type t (op f (mix vs ws n i)))
+      by (intros i; apply Typed; [apply Mlen|apply Mtyped]).
+    assert (Vtyped : forall t, r = Some t -> has_type t (op f vs))
+      by (apply Typed; [exact Lv|intros k K; apply H; exact K]).
+    assert (Chain : forall i, i <= n -> lift_res qs r f vs (mix vs ws n i)).
+    { induction i as [|i IH]; intros Li.
+      - replace (mix vs ws n 0) with vs; [exact (lift_res_refl qs r f vs Eq Vtyped)|].
+        apply nth_ext with (d := default) (d' := default); [rewrite Mlen; exact Lv|].
+        intros k K. rewrite Mnth by lia. reflexivity.
+      - assert (Step : lift_res qs r f (mix vs ws n i) (mix vs ws n (S i))).
+        { destruct (is_quot qs (nth i ps 0)) eqn:Q.
+          - replace (mix vs ws n (S i)) with (replace_at (mix vs ws n i) i (nth i ws default)).
+            + apply (independence_one qs ls eqc f ps r i claims M W F).
+              * unfold independence_claims in A. rewrite forallb_forall in A. apply A.
+                apply in_map. apply filter_In. split; [apply in_seq; lia|exact Q].
+              * lia.
+              * exact Q.
+              * apply Mlen.
+              * exact (Mtyped i).
+              * apply H. lia.
+              * rewrite Mnth by lia. rewrite Nat.ltb_irrefl. apply H. lia.
+            + apply nth_ext with (d := default) (d' := default).
+              * unfold replace_at. now rewrite length_map, length_seq, !Mlen.
+              * intros k K. unfold replace_at in K |- *. rewrite length_map, length_seq, Mlen in K.
+                rewrite nth_map_seq by (rewrite Mlen; exact K).
+                destruct (Nat.eqb_spec k i) as [->|Ne].
+                -- rewrite Mnth by exact K. now rewrite (proj2 (Nat.ltb_lt i (S i)) (Nat.lt_succ_diag_r i)).
+                -- rewrite !Mnth by exact K.
+                   destruct (Nat.ltb_spec k i), (Nat.ltb_spec k (S i)); try reflexivity; lia.
+          - assert (Same : nth i vs default = nth i ws default).
+            { destruct (H i ltac:(lia)) as [_ [_ Hq]]. unfold qrel, is_quot in Q, Hq.
+              destruct (qfind qs (nth i ps 0)); [discriminate|exact Hq]. }
+            replace (mix vs ws n (S i)) with (mix vs ws n i); [exact (lift_res_refl qs r f _ Eq (Rtyped i))|].
+            apply nth_ext with (d := default) (d' := default); [now rewrite !Mlen|].
+            intros k K. rewrite Mlen in K. rewrite !Mnth by exact K.
+            destruct (Nat.eqb_spec k i) as [->|Ne].
+            + rewrite Nat.ltb_irrefl, (proj2 (Nat.ltb_lt i (S i)) (Nat.lt_succ_diag_r i)). exact Same.
+            + destruct (Nat.ltb_spec k i), (Nat.ltb_spec k (S i)); try reflexivity; lia. }
+        apply (lift_res_trans qs r f vs (mix vs ws n i) (mix vs ws n (S i)) Eq).
+        + intros t E. split; [exact (Vtyped t E)|split; apply Rtyped; exact E].
+        + apply IH. lia.
+        + exact Step. }
+    replace ws with (mix vs ws n n); [apply Chain; lia|].
+    apply nth_ext with (d := default) (d' := default); [rewrite Mlen; symmetry; exact Lw|].
+    intros k K. rewrite Mlen in K. rewrite Mnth by exact K. now rewrite (proj2 (Nat.ltb_lt k n) K).
+  Qed.
+
+  Definition qrelated qs (ctx : list nat) (rho rho' : list V) : Prop :=
+    List.length rho = List.length ctx /\ List.length rho' = List.length ctx /\
+    forall k T, nth_error ctx k = Some T ->
+      has_type T (nth k rho default) /\ has_type T (nth k rho' default) /\
+      qrel qs T (nth k rho default) (nth k rho' default).
+
+  Definition term_related qs (kind : option nat) (a b : V) : Prop :=
+    match kind with
+    | Some T => has_type T a /\ has_type T b /\ qrel qs T a b
+    | None => a = b
+    end.
+
+  Lemma qargs_spec : forall qs ls ctx ps xs, qargs qs ls ctx ps xs = true ->
+      List.length xs = List.length ps /\
+      forall k, k < List.length ps -> qarg qs ls ctx (nth k ps 0) (nth k xs (SVar 0)) = true.
+  Proof.
+    induction ps as [|p ps IH]; intros [|x xs] Q; cbn in Q; try discriminate.
+    - split; [reflexivity|intros k K; cbn in K; lia].
+    - apply andb_true_iff in Q as [Q1 Q2]. destruct (IH xs Q2) as [L Hk]. split; [cbn; lia|].
+      intros [|k] K; [exact Q1|cbn; apply Hk; cbn in K; lia].
+  Qed.
+
+  Lemma lift_args_related : forall qs ls ctx rho rho' ps xs, qrelated qs ctx rho rho' ->
+      (forall x, In x xs -> term_related qs (qkind qs ls ctx x) (den rho x) (den rho' x)) ->
+      qargs qs ls ctx ps xs = true -> args_related qs ps (map (den rho) xs) (map (den rho') xs).
+  Proof.
+    intros qs ls ctx rho rho' ps xs [_ [_ Hr]] Each Q. destruct (qargs_spec qs ls ctx ps xs Q) as [Lx Hx].
+    split; [now rewrite length_map|]. split; [now rewrite length_map|].
+    intros k K. specialize (Hx k K). rewrite <- Lx in K.
+    rewrite (nth_indep (map (den rho) xs) default (den rho (SVar 0))) by (now rewrite length_map).
+    rewrite (nth_indep (map (den rho') xs) default (den rho' (SVar 0))) by (now rewrite length_map).
+    rewrite !map_nth. pose proof (Each _ (nth_In xs (SVar 0) K)) as E. unfold qarg in Hx.
+    destruct (qkind qs ls ctx (nth k xs (SVar 0))) as [T|] eqn:Kx.
+    - apply Nat.eqb_eq in Hx. subst T. exact E.
+    - apply andb_true_iff in Hx as [Np Hv]. cbn in E. revert Hv E.
+      destruct (nth k xs (SVar 0)) as [m|]; intros Hv E; [|discriminate].
+      destruct (nth_error ctx m) as [U|] eqn:Nm; [|discriminate]. apply Nat.eqb_eq in Hv. subst U.
+      cbn in E |- *. destruct (Hr m _ Nm) as [A [B _]]. rewrite <- E.
+      split; [exact A|split; [exact A|]]. unfold qrel. unfold is_quot in Np.
+      destruct (qfind qs (nth k ps 0)); [discriminate|reflexivity].
+  Qed.
+
+  Lemma args_typed : forall qs ps vs ws, args_related qs ps vs ws ->
+      Forall2 has_type ps vs /\ Forall2 has_type ps ws.
+  Proof.
+    intros qs ps vs ws [Lv [Lw H]]. split; apply forall2_nth; try assumption; intros k K; apply H; exact K.
+  Qed.
+
+  Lemma qterm_op : forall qs ls ctx c xs, qterm qs ls ctx (SOp c xs) =
+      (match lfind ls c with
+       | Some (LiftDecl _ ps (Some _)) => qargs qs ls ctx ps xs
+       | Some (LiftDecl _ _ None) => false
+       | None => forallb (plain qs ls ctx) xs
+       end && forallb (qterm qs ls ctx) xs).
+  Proof. reflexivity. Qed.
+
+  Lemma qterm_sound : forall qs ls eqc ctx rho rho', quotient_model qs ls eqc ->
+      (forall c l, lfind ls c = Some l -> respects qs l) -> qrelated qs ctx rho rho' ->
+      forall t, qterm qs ls ctx t = true -> term_related qs (qkind qs ls ctx t) (den rho t) (den rho' t).
+  Proof.
+    intros qs ls eqc ctx rho rho' M Rs Rel t. pose proof Rel as [Lr [Lr' Hr]].
+    induction t as [k|c xs IH] using sterm_induction; intros Q.
+    - cbn. unfold qslot. destruct (nth_error ctx k) as [T|] eqn:N.
+      + destruct (Hr k T N) as [A [B C]]. destruct (is_quot qs T) eqn:Iq; cbn; [tauto|].
+        unfold qrel, is_quot in *. destruct (qfind qs T); [discriminate|exact C].
+      + cbn. apply nth_error_None in N. rewrite !nth_overflow by lia. reflexivity.
+    - rewrite qterm_op in Q. apply andb_true_iff in Q as [Qh Qa].
+      rewrite forallb_forall in Qa. rewrite Forall_forall in IH.
+      assert (Each : forall x, In x xs -> term_related qs (qkind qs ls ctx x) (den rho x) (den rho' x))
+        by (intros x I; exact (IH x I (Qa x I))).
+      cbn [qkind sden]. revert Qh. destruct (lfind ls c) as [[f ps [r|]]|] eqn:Lc; intro Qh.
+      + pose proof (lift_args_related qs ls ctx rho rho' ps xs Rel Each Qh) as Ar.
+        destruct (find_some _ _ Lc) as [_ Ef]. apply Nat.eqb_eq in Ef. subst f.
+        pose proof (Rs c _ Lc _ _ Ar) as Res. cbn in Res.
+        destruct M as [_ [_ [_ Ml]]]. pose proof (Ml c _ Lc) as Tl. cbn in Tl.
+        destruct (args_typed qs ps _ _ Ar) as [Tv Tw].
+        destruct (is_quot qs r) eqn:Iq; cbn.
+        * split; [exact (Tl _ Tv)|split; [exact (Tl _ Tw)|exact Res]].
+        * unfold qrel, is_quot in *. destruct (qfind qs r); [discriminate|exact Res].
+      + discriminate.
+      + cbn. f_equal. apply map_ext_in. intros x I. pose proof (Each x I) as E.
+        rewrite forallb_forall in Qh. pose proof (Qh x I) as P. unfold plain in P.
+        destruct (qkind qs ls ctx x); [discriminate|exact E].
+  Qed.
+
+  Lemma qrelated_extend : forall qs ctx rho rho' T v, qequivalences qs -> qrelated qs ctx rho rho' ->
+      has_type T v -> qrelated qs (ctx ++ [T]) (rho ++ [v]) (rho' ++ [v]).
+  Proof.
+    intros qs ctx rho rho' T v Eq [L [L' H]] Tv.
+    split; [rewrite !length_app; cbn; lia|]. split; [rewrite !length_app; cbn; lia|].
+    intros k U N. destruct (Nat.lt_ge_cases k (List.length ctx)) as [K|K].
+    - rewrite nth_error_app1 in N by exact K. rewrite !app_nth1 by lia. exact (H k U N).
+    - rewrite nth_error_app2 in N by exact K.
+      assert (E : k = List.length ctx).
+      { destruct (Nat.eq_dec k (List.length ctx)) as [E|E]; [exact E|].
+        replace (k - List.length ctx) with (S (k - List.length ctx - 1)) in N by lia.
+        destruct (k - List.length ctx - 1); cbn in N; discriminate. }
+      subst k. rewrite Nat.sub_diag in N. cbn in N. inversion N; subst.
+      rewrite !app_nth2 by lia. rewrite L, L', Nat.sub_diag. cbn.
+      split; [exact Tv|split; [exact Tv|exact (proj1 (Eq U) v Tv)]].
+  Qed.
+
+  (* QR3, QR5, QR6. Under the opening, a formula that observes quotient
+     values only by their equality and their lifts has one truth value for
+     related representatives. *)
+  Lemma qform_sound : forall qs ls eqc, quotient_model qs ls eqc -> qequivalences qs ->
+      (forall c l, lfind ls c = Some l -> respects qs l) ->
+      forall p ctx rho rho', qrelated qs ctx rho rho' -> qform qs ls ctx p = true ->
+      (holds rho p <-> holds rho' p).
+  Proof.
+    intros qs ls eqc M Eq Rs p.
+    induction p as [| |a IHa b IHb|a IHa b IHb|a IHa b IHb|a IHa b IHb|T b IHb|T b IHb|c xs];
+      intros ctx rho rho' Rel Q; cbn in Q |- *.
+    - tauto.
+    - tauto.
+    - apply andb_true_iff in Q as [Qa Qb]. rewrite (IHa _ _ _ Rel Qa), (IHb _ _ _ Rel Qb). tauto.
+    - apply andb_true_iff in Q as [Qa Qb]. rewrite (IHa _ _ _ Rel Qa), (IHb _ _ _ Rel Qb). tauto.
+    - apply andb_true_iff in Q as [Qa Qb]. rewrite (IHa _ _ _ Rel Qa), (IHb _ _ _ Rel Qb). tauto.
+    - apply andb_true_iff in Q as [Qa Qb]. rewrite (IHa _ _ _ Rel Qa), (IHb _ _ _ Rel Qb). tauto.
+    - split; intros A v Tv; specialize (A v Tv);
+        pose proof (IHb (ctx ++ [T]) _ _ (qrelated_extend qs ctx rho rho' T v Eq Rel Tv) Q) as I; tauto.
+    - split; intros [v [Tv A]]; exists v;
+        pose proof (IHb (ctx ++ [T]) _ _ (qrelated_extend qs ctx rho rho' T v Eq Rel Tv) Q) as I; tauto.
+    - apply andb_true_iff in Q as [Qt Qc]. rewrite forallb_forall in Qt.
+      assert (Each : forall x, In x xs -> term_related qs (qkind qs ls ctx x) (den rho x) (den rho' x))
+        by (intros x I; exact (qterm_sound qs ls eqc ctx rho rho' M Rs Rel x (Qt x I))).
+      revert Qc. destruct (qeq_of qs c) as [[T C E R]|] eqn:Qe; intro Qc.
+      + destruct xs as [|a [|b [|]]]; try discriminate.
+        pose proof (Each a (or_introl eq_refl)) as Ra. pose proof (Each b (or_intror (or_introl eq_refl))) as Rb.
+        revert Qc Ra Rb.
+        destruct (qkind qs ls ctx a) as [A|], (qkind qs ls ctx b) as [B|]; intros Qc Ra Rb; try discriminate.
+        apply andb_true_iff in Qc as [Ea Eb]. apply Nat.eqb_eq in Ea, Eb. subst A B.
+        destruct M as [_ [Mo _]]. pose proof (Mo c _ Qe) as O. cbn in O. cbn [map]. rewrite !O.
+        destruct (Eq T) as [_ [Sy Tr]]. destruct Ra as [A1 [A2 A3]], Rb as [B1 [B2 B3]].
+        split; intro Hab.
+        * apply (Tr _ (den rho b) _ A2 B1 B2); [|exact B3].
+          exact (Tr _ (den rho a) _ A2 A1 B1 (Sy _ _ A1 A2 A3) Hab).
+        * apply (Tr _ (den rho' a) _ A1 A2 B1); [exact A3|].
+          exact (Tr _ (den rho' b) _ A2 B2 B1 Hab (Sy _ _ B1 B2 B3)).
+      + revert Qc. destruct (lfind ls c) as [[f ps [r|]]|] eqn:Lc; intro Qc; try discriminate.
+        * pose proof (lift_args_related qs ls ctx rho rho' ps xs Rel Each Qc) as Ar.
+          destruct (find_some _ _ Lc) as [_ Ef]. apply Nat.eqb_eq in Ef. subst f.
+          exact (Rs c _ Lc _ _ Ar).
+        * replace (map (den rho') xs) with (map (den rho) xs); [tauto|].
+          apply map_ext_in. intros x I. pose proof (Each x I) as Ex.
+          rewrite forallb_forall in Qc. pose proof (Qc x I) as P. unfold plain in P.
+          destruct (qkind qs ls ctx x); [discriminate|exact Ex].
+  Qed.
+
+  (* SCHEMA-086 to SCHEMA-088. An accepted quotient Law: every relation is
+     an equivalence, every lift it uses respects the relations of its
+     quotient parameters, and the opened Law has one truth value for every
+     choice of related representatives, so it is a statement about the
+     classes. A Law that is itself an independence claim is read at
+     representatives, which is what QR4 consumes. *)
+  Theorem quotient_check_sound : forall qs ls eqc exemptable claims ctx hs g,
+      quotient_check qs ls eqc exemptable claims ctx hs g = true ->
+      existsb (lift_exempt qs eqc exemptable (ctx, hs, g)) ls = false ->
+      quotient_model qs ls eqc -> Forall claim_valid claims ->
+      qequivalences qs /\
+      (forall rho rho', qrelated qs ctx rho rho' ->
+         (holds rho g <-> holds rho' g) /\ Forall (fun h => holds rho h <-> holds rho' h) hs).
+  Proof.
+    intros qs ls eqc exemptable claims ctx hs g Qc Ex M F.
+    unfold quotient_check in Qc. repeat rewrite andb_true_iff in Qc. destruct Qc as [[[Wf Ev] Fm] Li].
+    pose proof (check_equivalences qs ls eqc claims M F Ev) as Eq. split; [exact Eq|].
+    assert (Rs : forall c l, lfind ls c = Some l -> respects qs l).
+    { intros c [f ps r] Lc. destruct (find_some _ _ Lc) as [I _].
+      pose proof (proj1 (forallb_forall _ _) Li _ I) as Ll.
+      destruct (lift_exempt qs eqc exemptable (ctx, hs, g) (LiftDecl f ps r)) eqn:E.
+      - exfalso. assert (X : existsb (lift_exempt qs eqc exemptable (ctx, hs, g)) ls = true)
+          by (apply existsb_exists; exists (LiftDecl f ps r); auto). congruence.
+      - cbv beta in Ll. rewrite E in Ll. cbn in Ll. exact (independence_all qs ls eqc c f ps r claims M Wf F Eq Lc Ll). }
+    intros rho rho' Rel. cbn in Fm. apply andb_true_iff in Fm as [Fg Fh].
+    split; [exact (qform_sound qs ls eqc M Eq Rs g ctx rho rho' Rel Fg)|].
+    apply Forall_forall. intros h I. rewrite forallb_forall in Fh.
+    exact (qform_sound qs ls eqc M Eq Rs h ctx rho rho' Rel (Fh h I)).
+  Qed.
+End QuotientSemantics.
+
+(* SCHEMA-086 (QR6). The Law at classes: for any type of classes whose
+   class map identifies exactly the related values, a property that
+   related representatives agree on holds of a class through one
+   representative exactly when it holds through all of them. *)
+Theorem class_reading : forall (V K : Type) (cls : V -> K) (C : V -> Prop) (R : V -> V -> Prop) (P : V -> Prop),
+    (forall x y, C x -> C y -> (cls x = cls y <-> R x y)) ->
+    (forall x y, C x -> C y -> R x y -> (P x <-> P y)) ->
+    forall k, (exists x, C x /\ cls x = k) ->
+    ((exists x, C x /\ cls x = k /\ P x) <-> (forall x, C x -> cls x = k -> P x)).
+Proof.
+  intros V K cls C R P Ker Inv k [x0 [C0 E0]]. split.
+  - intros [x [Cx [Ex Px]]] y Cy Ey. apply (Inv x y Cx Cy); [|exact Px].
+    apply (proj1 (Ker x y Cx Cy)). congruence.
+  - intros All. exists x0. auto.
+Qed.
+
+(* SCHEMA-088. A component of a constructed pair is the part it was built
+   from; a pair of ordinary components is a dependent pair whose second
+   type does not depend on the first. *)
+Theorem pair_components : forall (A B : Type) (a : A) (b : B),
+    Datatypes.fst (a, b) = a /\ Datatypes.snd (a, b) = b.
+Proof. split; reflexivity. Qed.
+
+Theorem pair_sigma : forall (A B : Type) (a : A) (b : B),
+    projT1 (existT (fun _ : A => B) a b) = a /\ projT2 (existT (fun _ : A => B) a b) = b.
+Proof. split; reflexivity. Qed.

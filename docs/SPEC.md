@@ -1134,7 +1134,19 @@ one result type. For successor the bound field is the predecessor on that
 branch only. Preserve the tag bound on every universally bound enumeration.
 A `bool` parameter is the enumeration of true and false. A structural
 reading may split it into the decision of True and the decision of False,
-and the claim then holds only when it holds in both cases.
+and the claim then holds only when it holds in both cases. In a typed Law,
+`true` and `false` written where a `bool` value is expected (an argument of
+a `bool` parameter, an operand of `==` or `!=` with a `bool` value, an arm
+of a choice or `branch` with a `bool` arm, the body of a `bool`
+definition, a stored element, set element or map key of type `bool`) are
+`decide(true)` and `decide(false)`, the same values; elsewhere they are the
+propositions True and False. A Law without a written proof whose statement
+needs the cases of a binder of an inductive type gets them whatever else it
+contains: a match on the binder is reduced in each case before it is read
+as an opaque value, an enumeration splits into its constructors, and a
+chain into the arms of `induction` (SCHEMA-090). The cases are tried only
+for the binders the Law reads, so an inductive type the Law does not
+mention changes nothing about its proof.
 
 [SCHEMA-008] Mathematical declarations share the ordinary C++L source
 and preprocessing boundary. Their definitions and binders have no
@@ -1209,7 +1221,8 @@ Only a declared unary lift may inspect a representative. For each lift
 require a concrete Law proving equal results for any two related
 representatives. All such Laws MUST verify as part of the unit before
 success. No auxiliary obligation may become a trusted fact or count as
-an imported theorem.
+an imported theorem. Any other quotient is a typed quotient of
+SCHEMA-086.
 
 [SCHEMA-013] In math units natSub(a,b) denotes max(a−b,0).
 natDiv and natMod denote natural quotient and remainder. truncDiv and
@@ -1571,6 +1584,46 @@ does not enclose supply none. Without such a witness the read is refused
 by name. The reader resolves an inferred witness exactly like a written
 one and checks it against the read.
 
+[SCHEMA-085] A typed Law may construct collections: for sequences
+`concat(s,t)`, `update(s,i,v)`, `reverse(s)` and `transform(s,f)` with a
+function parameter `f : @Fn<T,U>`; for sets `insert(A,x)`, `erase(A,x)`,
+`set_union(A,B)`, `set_intersection(A,B)`, `set_difference(A,B)` and
+`filter(A,p)` with a parameter `p : @Fn<T,bool>` or `@Fn<T,@Prop>`; for
+maps `put(m,k,v)`, `erase(m,k)` and `keys(m)`. A parameter, binder or
+definition of the same name is itself, not a construction. A construction
+is observed only through `size`, `at`, `contains`, their notation and
+`==`/`!=`, and it never reaches the certificate: the compiler writes each
+observation as its meaning over observations of the operands, and the
+reader checks only the observations of SCHEMA-076. `size` of `concat` is
+the sum of the sizes, of `update`, `reverse` and `transform` the size of
+`s`; a set or map has no size here. Membership is that of the operands
+under the usual set laws, of `put` and `insert` the key or the old
+membership, of `keys(m)` that of `m`; a sequence has none. A read
+`at(c,i)` of a construction needs the lexical witness of SCHEMA-076 whose
+proposition is exactly its bound, `i < size(c)` with the size as above,
+or the membership of the key, and that witness must enclose the
+comparison, membership or predicate application that holds the read. The
+compiler writes that proposition `p` as the conjunction, over the cases of
+the construction, of `c ==> p'` where `c` is the condition of the case
+and `p'` reads the operand in its place: for `concat` index `i` of `s`
+under `i < size(s)` and index `i - size(s)` of `t` under its negation and
+the bound in `t`; for `update` and `put` `v` under `i == k` and the old
+read otherwise (for `put` also under the old membership); `reverse` reads
+`size(s) - (i + 1)`, `transform` applies `f` to the read and a map
+`erase` reads `m` under the old membership. Each condition guards its
+case under SCHEMA-076, so each operand read has its guard as witness;
+where the bound holds, exactly the applicable cases remain and the result
+is equivalent to `p`. `==` with a construction is extensional: two
+sequences have equal sizes and equal reads below both sizes, two sets the
+same membership, and two maps the same keys and equal values at every
+common key. Refused by name: a construction in any other position, a read
+of a construction whose bound is not stated exactly in scope or is stated
+inside the comparison that holds it, a read under a binder of that
+comparison, a read whose collection or index reads a construction, `==`
+with a construction whose operands read a construction, `update` or `put`
+storing a construction, operands of the wrong domain or number, and more
+than 32 guards in scope of one read.
+
 [SCHEMA-031] An unrestricted scalar is `bool`, `@N` or `@Z`. A sequence
 element is an unrestricted scalar, a rigid type T or another such sequence.
 An ordinary or sized sequence retains the exact element type and its
@@ -1711,6 +1764,46 @@ equivalence independently of any lift. A lift cannot justify its own
 independence. A failed side obligation prevents success of the unit.
 No implicit canonical representative, section, choice operator or
 assumption of proof irrelevance is available.
+
+[SCHEMA-086] A quotient whose carrier is not one unrestricted scalar, or
+whose relation is not quantifier free, is a typed quotient (RFC 0064).
+Its carrier is an ordinary value type, a dependent pair, a subtype or a
+function type. Its relation is any proposition over two carrier values,
+quantifiers included. The quotient type is admitted only as the type of
+a Law parameter, of a lift parameter, of a quantified variable and of a
+definition result; anywhere else it is refused by name. A typed Law over
+quotients is read as the same Law over their carriers. Equality at a
+quotient compares two values of that quotient and denotes its relation.
+A quotient value is observed only by equality, by a lift at a parameter
+of its quotient and as an arm of a choice that is itself such a value;
+any other observation, such as `fst` of a quotient value, is refused.
+The quotient is usable only after earlier claims of the unit, each
+proven by the kernel, state its relation reflexive, symmetric and
+transitive over carrier values, exactly as SCHEMA-039 displays them.
+The declaration states these claims as Laws of the unit named after it
+with the suffixes `Reflexive`, `Symmetric` and `Transitive`, proven like
+any other Law; a claim that is not proven fails the unit, and a reader
+refuses every Law over the quotient without them. No class is chosen
+and no fact is assumed.
+
+[SCHEMA-087] A definition or lift with a parameter of a typed quotient
+binds values only. Its body sees the carrier value of each quotient
+parameter, and of a quotient result. It is usable only after one earlier
+claim per quotient parameter `x` states, over the definition's
+parameters and one more value `x'` of that quotient, `x == x' ==>
+f(..., x, ...) == f(..., x', ...)`: equality at the result, so the
+result's relation for a quotient result, and `<==>` for a `@Prop`
+result. The declaration states these claims as Laws of the unit, named
+after it with the suffix `Independent` and proven like any other Law; a
+claim that is not proven fails the unit. A Law whose
+statement is exactly such a claim needs no claim for that definition;
+any other Law that uses the definition without the claims is refused.
+
+[SCHEMA-088] `pair(a, b)` constructs a dependent pair. Its type is
+`@Sigma(A x){B}` for the types `A` of `a` and `B` of `b`, both ordinary
+value types; a pair whose second type depends on the first is not
+constructed. `fst(pair(a, b))` is `a` and `snd(pair(a, b))` is `b` once
+the pair is well typed. A definition may return a pair.
 
 ### 10.7.5 Correspondence for imported Laws
 
@@ -2168,6 +2261,137 @@ distinct from every name in scope (SCHEMA-075), and leaves scope with
 the body that binds it. A term is not bound by a proof body. The
 leading quantifiers of the goal are introduced before the binding only
 when `D` or `init` mentions a variable that they bind.
+
+[SCHEMA-079] In the body of a mathematical Law, `contradiction e;`
+closes the goal, whatever it states. The proposition that `e`
+establishes where the statement stands (SCHEMA-077) joins the facts. A
+claim of `false` from the facts follows, and a claim of the goal from
+`false` closes it. Each is a claim of the body (SCHEMA-070). When the
+facts do not prove `false`, the Law is refused (PROOFFAIL-001). No rule
+and no trust is added.
+
+[SCHEMA-080] In the body of a mathematical Law, `rewrite h;` and
+`rewrite h(t...);` take a fact in scope whose written proposition at the
+terms (SCHEMA-081) is an equation `a == b`. Every occurrence of `a` in
+the goal is replaced with `b`, left to right (PROOF-011). An occurrence
+under a binder of a variable that `a` mentions is not replaced, and at
+least one occurrence MUST be replaced. The statements after `rewrite`
+prove the rewritten goal. One claim then carries that proof back to the
+goal. Implications, negations, inequalities, conjunctions, disjunctions
+and universal quantifiers with the same number of binders are taken
+apart first. Each claim therefore compares a proposition with its
+rewritten form where it holds, never under an antecedent. An earlier Law
+at its arguments and a binding whose proposition was inferred give the
+equation as SCHEMA-092 states.
+
+[SCHEMA-081] `rewrite`, `cases` and `decompose` read the proposition of
+a fact as it is written. A fact whose proposition was inferred
+(SCHEMA-077) is read in its written form (SCHEMA-092), and it is refused
+when it has none. The written terms instantiate its leading
+universal binders (SCHEMA-074). Antecedents standing before the part
+that the statement takes are owed where the statement stands
+(PROOF-016). With terms or owed antecedents, a claim proves the instance
+there, and the instance joins the facts.
+
+[SCHEMA-082] In the body of a mathematical Law, `cases h { ... }` with a
+fact `h` whose proposition (SCHEMA-081) is a disjunction splits that
+disjunction. Its cases are the operands of the disjunction, nested
+disjunctions flattened, labelled `alternative<0>`, `alternative<1>`, ...
+from left to right. CASE-004 applies: each case has exactly one arm or
+omission, a label that is not a case is refused, and arms may appear in
+any order. An arm binds no name. Each arm proves the goal with its
+operand as an unnamed fact (CASE-006). The claim of each arm is the
+implication from its operand to the goal. A last claim proves the goal
+from the disjunction and those implications. An omission proves its
+case by its `contradiction` evidence (SCHEMA-079).
+
+[SCHEMA-083] In the body of a mathematical Law, `cases v { ... }` with a
+term `v` of an inductive type splits on its constructors. Each case is
+labelled with the qualified constructor name, `Type::Constructor`. One
+claim states exhaustiveness: every value of the type equals one of its
+constructors applied to the fields that `match` projects from that
+value.
+The automation and the kernel prove it from the declaration. No
+inductive principle is assumed. The arm of a constructor with a field
+binds exactly one name, and the arm of a constant constructor binds
+none. The name reads as the projection `match` of `v` (SCHEMA-078) and
+is distinct from every name in scope (SCHEMA-075). Each arm proves the
+goal with `v` equal to its constructor form as an unnamed fact.
+Coverage, omissions and the closing claim follow SCHEMA-082. A term `b`
+of type `bool` splits into the cases `true` and `false`, and its
+exhaustiveness claim is `b == true || b == false`. A term of any other
+type is refused.
+
+[SCHEMA-084] In the body of a mathematical Law, `decompose h {
+components(names) => { ... } }` takes apart a fact `h` whose proposition
+(SCHEMA-081) is an existential, a conjunction, or an existential of a
+conjunction. `components` names, in order, the variables of the
+existential and then the conjuncts of its body, nested conjunctions
+flattened. The count MUST match. Each name is distinct from every name
+in scope (SCHEMA-075). The arm proves the goal with the variables as
+fresh binders and the conjuncts as named facts. Its claim is the
+universal implication from those conjuncts to the goal. A last claim
+proves the goal from `h` and that claim. A fact of any other form is
+refused. `induction` follows SCHEMA-090.
+
+[SCHEMA-089] The reader checks two terminal edges of a typed claim
+after its steps (SCHEMA-071, SCHEMA-072), in the sequent that the steps
+leave (RFC 0066). `(induction 0)` closes a goal `all(T, Q)` where `T` is
+a chain inductive type (a constant constructor `Z`, then a successor
+`S` with one field of the type itself) or `@N` (`0` and `x + 1`). The
+reader computes the base `Q` at `Z` and the step: for every `x : T`,
+`Q` implies `Q` at `S(x)`. It does so by substitution (SCHEMA-074).
+Both MUST be among the premises, compared as the reader reads them with
+definitions unfolded; otherwise the claim is refused. `(instance i t...)`
+closes a goal that is identical to the premise at position `i`
+instantiated at the written terms. The premise is universally
+quantified over at least as many binders as there are terms, and each
+term has the type of its binder, read in the sequent. Terms of every
+form are admitted, under the checks that `forall_elim` arguments pass.
+Like `assumption`, neither edge owes the kernel anything for the claim
+itself. Each is proven sound in Rocq (`induction_edge`,
+`premise_instance`). Nothing under `kernel/` changes, and no axiom is
+added. SCHEMA-063 is the natural case of `induction`.
+
+[SCHEMA-090] In the body of a mathematical Law, `induction v { ... }`
+and `induction v;` take a variable `v` in scope of a chain inductive
+type or of `@N`. A leading binder of the goal is introduced first. A
+later binder whose type reads `v` refuses the statement. Every named
+fact in force that mentions `v` becomes an antecedent of the motive,
+before the goal, in order. An unnamed fact keeps holding of `v` as it
+is. A named fact whose inferred proposition mentions `v` must be
+written. The arm of the constant constructor (`zero` for `@N`) proves
+the motive at it. The arm of the successor, labelled with its
+constructor and binding one fresh name `k` (`successor(k)` for `@N`),
+proves the motive at `S(k)`. The motive at `k` is an unnamed fact of
+that arm, which `assume` names (PROOF-008). In each arm the facts about
+`v` hold again at the arm's value under their own names, and `v` reads
+as that value. Labels are spelled as in `match`, unqualified. Each
+label has exactly one arm, and the short form proves both arms by the
+automation. The two arm claims and the `induction` edge prove the motive
+for every value. The goal follows from it and the facts. The statement
+stands wherever a statement may close a goal, in an arm of `induction`,
+`cases` or `decompose` and in the body of a binding included, and it
+proves the goal of that place over any variable in scope there, an arm's
+own binder included.
+
+[SCHEMA-091] `exact h(t...);`, `let g = h(t...);` and the instance that
+`rewrite`, `cases` and `decompose` read (SCHEMA-081) state a fact `h`
+at written terms. When the automation does not prove that instance
+from the facts, an `instance` claim (SCHEMA-089) states it, and the
+goal follows from it in a further claim. An antecedent of the instance
+is owed there (PROOF-016). The terms may be of any form, a `match`, a
+constructor, a choice, `at`, a transport or a lambda included.
+
+[SCHEMA-092] A binding without a written proposition (SCHEMA-077)
+has a written form when its evidence has one: a fact with a written
+form at the written terms, or an earlier Law whose conclusion reads no
+type parameter, its value parameters replaced simultaneously by the
+arguments. `rewrite L(a...);` with an earlier Law `L` first claims that
+conclusion through `forall_elim` (SCHEMA-067). The reader refuses the
+claim unless it is exactly the conclusion of `L` at the arguments. The
+written form is used only to locate the rewrite. Every claim built
+from it is checked like any other.
 
 ---
 

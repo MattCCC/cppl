@@ -108,6 +108,17 @@ rules:
   - SCHEMA-076
   - SCHEMA-077
   - SCHEMA-078
+  - SCHEMA-079
+  - SCHEMA-080
+  - SCHEMA-081
+  - SCHEMA-082
+  - SCHEMA-083
+  - SCHEMA-084
+  - SCHEMA-089
+  - SCHEMA-090
+  - SCHEMA-091
+  - SCHEMA-092
+  - SCHEMA-085
 
 depends_on:
   - mathematical-integers
@@ -120,6 +131,8 @@ implementation:
   - compiler/driver/src/math_general.cpp
   - compiler/driver/src/math_typed.cpp
   - compiler/driver/src/math_proofs.cpp
+  - compiler/driver/src/math_proof_statements.cpp
+  - compiler/driver/src/math_proof_induction.cpp
   - compiler/driver/src/math_encode.cpp
   - compiler/driver/src/math_instances.cpp
   - compiler/driver/src/math_witness.cpp
@@ -135,6 +148,9 @@ implementation:
   - compiler/artifact/src/evidence_quantifiers.cpp
   - compiler/artifact/src/evidence_relations.cpp
   - compiler/artifact/src/evidence_scalar.cpp
+  - compiler/artifact/src/evidence_terminal.cpp
+  - compiler/artifact/src/evidence_quotient.cpp
+  - compiler/driver/src/math_typed_quotient.cpp
   - formal/rocq/TypedLawReplay.v
   - tools/cppl-coq-replay/wire.cpp
   - tools/formal/ExtractReplay.v
@@ -147,6 +163,7 @@ implementation:
   - compiler/driver/src/math_inductive.cpp
   - compiler/driver/src/math_dependent.cpp
   - compiler/driver/src/math_quotient.cpp
+  - compiler/driver/src/math_constructions.cpp
   - compiler/frontend/src/formal_projection.cpp
   - tools/math/native/law.cpp
   - tools/math/native/terms.cpp
@@ -158,20 +175,28 @@ tests:
     - tests/unit/evidence_test.cpp
     - tests/unit/evidence_test_typed.cpp
     - tests/unit/evidence_test_witnesses.cpp
+    - tests/unit/evidence_test_terminal.cpp
     - tests/unit/evidence_test_symbolic.cpp
     - tests/unit/evidence_test_proofs.cpp
     - tests/unit/evidence_test_laws.cpp
     - tests/unit/projection_test.cpp
     - tests/unit/math_domain_test.cpp
+    - tests/unit/quotient_reader_test.cpp
   end_to_end:
     - tests/e2e/math_schemas.sh
     - tests/e2e/typed_laws.sh
     - tests/e2e/math_domains.sh
     - tests/e2e/math_types.sh
+    - tests/e2e/typed_quotients.sh
     - tests/e2e/math_proof_bindings.sh
     - tests/e2e/math_value_bindings.sh
+    - tests/e2e/math_proof_statements.sh
+    - tests/e2e/math_proof_induction.sh
+    - tests/e2e/math_proof_bool_cases.sh
     - tests/e2e/math_algebra.sh
     - tests/e2e/math_collection_algebra.sh
+    - tests/e2e/collection_notation.sh
+    - tests/e2e/collection_constructions.sh
     - tests/negative/math_schemas.sh
     - tests/formal/wire-boundary.sh
     - tests/e2e/called_implications.sh

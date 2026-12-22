@@ -188,6 +188,8 @@ N infer(const N& term, const std::vector<N>& context) {
     }
     if (shape(term, "choice", 3))
         return detail::choice_type(term, context);
+    if (shape(term, "pair", 2))
+        return detail::pair_type(term, context);
     const auto& args = term.parts;
     if (args.empty() && (term.tag == "nat_lit" || term.tag == "int_lit"))
         return {term.tag == "nat_lit" ? "natural" : "integer"};

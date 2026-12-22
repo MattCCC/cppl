@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-007 SCHEMA-076
+# SPEC: SCHEMA-007 SCHEMA-076 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-089 SCHEMA-091
 # SCHEMA-007. The extracted checker rebuilds a `bool` split from the Law's
 # source (case_split_check in TypedLawReplay.v): the same valid structural
 # proof is refused once the declaration no longer states the proven cases.
@@ -119,4 +119,120 @@ check "$(document "$identity" "$trivial" "$(direct "$carried" "$(value 2 3) (cal
     0 $'PROVEN 0\nCOMPLETE 1\n'
 check "$(document "$identity" "$trivial" "$(direct "$carried" "$(value 2 2) (call 1 (ref 2))" '(call 1 (ref 3))')")" \
     1 $'REFUSED\n'
+
+# SCHEMA-089, SCHEMA-091. A premise instance and an induction, with the
+# steps before them, are decided again by terminal_check in TypedLawReplay.v.
+closed='(EImpI PFalse (EHyp 0))'
+terminal() { printf 'schema1 (law 0 (context 0 %s) (given 0 %s) %s %s)' "$1" "$2" "$3" "$4"; }
+three='(sort 0) (fn 0 (rigid 0) (rigid 0) (prop 0)) (fn 0 (rigid 0) (rigid 0) (rigid 0)) (rigid 0) (rigid 0) (rigid 0) (natural 0)'
+r() { printf '(call 1 %s %s)' "$1" "$2"; }
+j() { printf '(call 2 %s %s)' "$1" "$2"; }
+stated() { printf '(and 0 %s (imp 0 %s %s))' "$(r "$1" "$2")" "$(r "$1" "$3")" "$(r "$(j "$1" "$2")" "$3")"; }
+fact="(all 0 (rigid 0) (all 0 (rigid 0) (all 0 (rigid 0) $(stated '(ref 7)' '(ref 8)' '(ref 9)'))))"
+x='(ref 3)' y='(ref 4)' z='(ref 5)'
+instance() { check "$(document "$truth" "$closed" "$(terminal "$three" "$fact" "$1" "$2")")" "$3" "$4"; }
+instance "$(stated "$x" "$y" "$z")" "(instance 0 $x $y $z)" 0 $'PROVEN 0\nCOMPLETE 1\n'
+instance "$(stated "$(j "$x" "$y")" "$x" "$z")" "(instance 0 $(j "$x" "$y") $x $z)" 0 $'PROVEN 0\nCOMPLETE 1\n'
+instance "(imp 0 $(r "$x" "$x") $(stated "$x" "$y" "$z"))" "(cut 0 (instance 0 $x $y $z) (intro 0))" 0 \
+    $'PROVEN 0\nCOMPLETE 1\n'
+# Other terms than the goal states, a natural for `T`, more terms than
+# binders, and a kernel goal that is not the closed one.
+instance "$(stated "$x" "$y" "$z")" "(instance 0 $x $z $y)" 1 $'REFUSED\n'
+instance "$(stated "$x" "$y" "$z")" "(instance 0 $x (ref 6) $z)" 1 $'REFUSED\n'
+instance "$(stated "$x" "$y" "$z")" "(instance 0 $x $y $z $x)" 1 $'REFUSED\n'
+instance "(imp 0 $(r "$x" "$x") $(stated "$x" "$y" "$z"))" "(cut 0 (instance 0 $x $z $y) (intro 0))" 1 $'REFUSED\n'
+check "$(document "$identity" "$trivial" "$(terminal "$three" "$fact" "$(stated "$x" "$y" "$z")" "(instance 0 $x $y $z)")")" \
+    1 $'REFUSED\n'
+p() { printf '(call 0 %s)' "$1"; }
+next() { printf '(add 0 %s (nat_lit 1))' "$1"; }
+start="$(p '(nat_lit 0)')"
+onward="(all 0 (natural 0) (imp 0 $(p '(ref 1)') $(p "$(next '(ref 1)')")))"
+every="(all 0 (natural 0) $(p '(ref 1)'))"
+induction() { check "$(document "$truth" "$closed" "$(terminal "$1" "$2" "$3" "$4")")" "$5" "$6"; }
+induction '(fn 0 (natural 0) (prop 0))' "$start $onward" "$every" '(induction 0)' 0 $'PROVEN 0\nCOMPLETE 1\n'
+# The base at one, the converse step, a malformed edge.
+induction '(fn 0 (natural 0) (prop 0))' "$(p '(nat_lit 1)') $onward" "$every" '(induction 0)' 1 $'REFUSED\n'
+backward="(all 0 (natural 0) (imp 0 $(p "$(next '(ref 1)')") $(p '(ref 1)')))"
+induction '(fn 0 (natural 0) (prop 0))' "$start $backward" "$every" '(induction 0)' 1 $'REFUSED\n'
+induction '(fn 0 (natural 0) (prop 0))' "$start $onward" "$every" '(induction 1)' 1 $'REFUSED\n'
+peano='(data 0 (name_Peano 0) (variant 0 (name_Zero 0)) (variant 1 (name_Next 0)))'
+induction "(fn 0 $peano (prop 0))" "$(p "(ctor 0 $peano)") (all 0 $peano (imp 0 $(p '(ref 1)') $(p "(ctor 1 $peano (ref 1))")))" \
+    "(all 0 $peano $(p '(ref 1)'))" '(induction 0)' 0 $'PROVEN 0\nCOMPLETE 1\n'
+induction "(fn 0 $peano (prop 0))" "$(p "(ctor 0 $peano)") (all 0 $peano (imp 0 $(p '(ref 1)') $(p "(ctor 0 $peano)")))" \
+    "(all 0 $peano $(p '(ref 1)'))" '(induction 0)' 1 $'REFUSED\n'
+# An enumeration has no successor.
+bits='(data 0 (name_Bit 0) (variant 0 (name_Low 0)) (variant 0 (name_High 0)))'
+induction "(fn 0 $bits (prop 0))" "$(p "(ctor 0 $bits)")" "(all 0 $bits $(p '(ref 1)'))" '(induction 0)' 1 $'REFUSED\n'
+
+# SCHEMA-086 to SCHEMA-088. A Law over a quotient is decided again by
+# quotient_check in TypedLawReplay.v: earlier claims state that the relation
+# is an equivalence and that each lift the Law uses respects it, and a
+# value of the quotient is observed by nothing but its lifts and equality.
+entry() {
+    printf ' (ReplayObligation %s (L) %s (Some %s) (Schema %s))' \
+        "$(hex "typed:$(printf '%064d' "$1")")" "$identity" "$trivial" "$(hex "schema1 $2")"
+}
+documents() {
+    local entries='' n=0 s
+    for s in "$@"; do entries+=$(entry "$n" "$s"); n=$((n + 1)); done
+    printf '(ReplayDocument %s %s (L) (L%s))' "$k" "$c" "$entries"
+}
+prove() {
+    local expect='' i
+    for ((i = 0; i < $#; i++)); do expect+="PROVEN $i"$'\n'; done
+    check "$(documents "$@")" 0 "${expect}COMPLETE $#"$'\n'
+}
+refuse() { check "$(documents "$@")" 1 $'REFUSED\n'; }
+over() { printf '(law 0 (context 0 %s) (given 0 %s) %s (direct 0)%s)' "$1" "$2" "$3" "$4"; }
+rel() { printf '(eq 0 (add 0 (fst 0 (ref %s)) (snd 0 (ref %s))) (add 0 (fst 0 (ref %s)) (snd 0 (ref %s))))' "$1" "$2" "$2" "$1"; }
+C='(sigma 0 (integer 0) (integer 0))'
+Q="(quotient 0 (name_Diff 0) (context 0) $C $(rel 0 1))"
+amount='(definition 0 (name_amount 0) (context 0 (quot 0)) (integer 0) (sub 0 (fst 0 (ref 0)) (snd 0 (ref 0))))'
+reflexive=$(over "$C" '' "$(rel 0 0)" '')
+symmetric=$(over "$C $C" "$(rel 0 1)" "$(rel 1 0)" '')
+transitive=$(over "$C $C $C" "$(rel 0 1) $(rel 1 2)" "$(rel 0 2)" '')
+diff=" (definitions 0 $Q)"
+swap=$(over '(quot 0) (quot 0)' '(eq 0 (ref 0) (ref 1))' '(eq 0 (ref 1) (ref 0))' "$diff")
+prove "$reflexive" "$symmetric" "$transitive" "$swap"
+# Without any one equivalence claim, with a claim of another relation, or
+# with the claims after the Law.
+refuse "$symmetric" "$transitive" "$swap"
+refuse "$reflexive" "$transitive" "$swap"
+refuse "$reflexive" "$symmetric" "$swap"
+refuse "$(over "$C" '' '(eq 0 (fst 0 (ref 0)) (fst 0 (ref 0)))' '')" "$symmetric" "$transitive" "$swap"
+refuse "$swap" "$reflexive" "$symmetric" "$transitive"
+# A lift is used after its independence claim, which alone may state it
+# first; a named premise makes another statement. The claim counts whatever
+# the order of the definitions block that states it.
+lifted=" (definitions 0 $Q $amount)"
+independent=$(over '(quot 0) (quot 0)' '(eq 0 (ref 0) (ref 1))' '(eq 0 (use 1 (ref 0)) (use 1 (ref 1)))' "$lifted")
+uses=$(over '(quot 0)' '' '(eq 0 (use 1 (ref 0)) (use 1 (ref 0)))' "$lifted")
+prove "$reflexive" "$symmetric" "$transitive" "$independent" "$uses"
+refuse "$reflexive" "$symmetric" "$transitive" "$uses"
+named=$(over '(quot 0) (quot 0)' '(named 0 (eq 0 (ref 0) (ref 1)))' '(eq 0 (use 1 (ref 0)) (use 1 (ref 1)))' "$lifted")
+refuse "$reflexive" "$symmetric" "$transitive" "$named"
+one='(definition 0 (name_one 0) (context 0) (integer 0) (int_lit 1))'
+moved=" (definitions 0 $one $Q ${amount//quot 0/quot 1})"
+prove "$reflexive" "$symmetric" "$transitive" "$independent" "$(over '(quot 1)' '' '(eq 0 (use 2 (ref 0)) (use 0))' "$moved")"
+# Observed by a projection, compared with a representative or by `heq`,
+# inside another type or a closed term, called as a definition, and the
+# reader's own mark written in a certificate, with or without a quotient.
+for law in "$(over '(quot 0) (quot 0)' '(eq 0 (ref 0) (ref 1))' '(eq 0 (fst 0 (ref 0)) (fst 0 (ref 1)))' "$diff")" \
+    "$(over "(quot 0) $C" '' '(eq 0 (ref 0) (ref 1))' "$diff")" \
+    "$(over '(quot 0) (quot 0)' '' '(heq 0 (ref 0) (ref 1))' "$diff")" \
+    "$(over '(seq 0 (quot 0))' '' '(top 0)' "$diff")" \
+    "$(over '(quot 0)' '' '(eq 0 (size 0 (empty 0 (quot 0))) (nat_lit 0))' "$diff")" \
+    "$(over "$C $C" '' '(eq 0 (use 0 (ref 0) (ref 1)) (top 0))' "$diff")" \
+    "$(over "$C $C" '' '(quotient_eq 0 (ref 0) (ref 1))' "$diff")" \
+    "$(over "$C $C" '' '(quotient_eq 0 (ref 0) (ref 1))' '')"; do
+    refuse "$reflexive" "$symmetric" "$transitive" "$law"
+done
+# A relation that quantifies: its bound variable follows the slots of each claim.
+E='(fn 0 (natural 0) (integer 0))'
+pointwise() { printf '(all 0 (natural 0) (eq 0 (call %s (ref %s)) (call %s (ref %s))))' "$1" "$3" "$2" "$3"; }
+head='(definition 0 (name_head 0) (context 0 (quot 0)) (integer 0) (call 0 (nat_lit 0)))'
+prove "$(over "$E" '' "$(pointwise 0 0 1)" '')" "$(over "$E $E" "$(pointwise 0 1 2)" "$(pointwise 1 0 2)" '')" \
+    "$(over "$E $E $E" "$(pointwise 0 1 3) $(pointwise 1 2 3)" "$(pointwise 0 2 3)" '')" \
+    "$(over '(quot 0) (quot 0)' '(eq 0 (ref 0) (ref 1))' '(eq 0 (use 1 (ref 0)) (use 1 (ref 1)))' \
+        " (definitions 0 (quotient 0 (name_Ext 0) (context 0) $E $(pointwise 0 1 2)) $head)")"
 echo "typed replay boundary: $count cases"

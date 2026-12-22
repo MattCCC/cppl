@@ -165,26 +165,51 @@ void TypedDefinitions::read(SchemaNode& declarations) {
         throw Invalid{"invalid typed definitions"};
     std::set<std::string> names;
     for (auto& d : declarations.parts) {
-        if (d.tag != "definition" || d.slot || d.parts.size() != 4 || !d.parts[0].tag.starts_with("name_") ||
-            d.parts[0].tag.size() == 5 || d.parts[0].slot || !d.parts[0].parts.empty() ||
-            !names.insert(d.parts[0].tag).second || d.parts[1].tag != "context" || d.parts[1].slot)
+        if ((d.tag != "definition" && d.tag != "quotient") || d.slot || d.parts.size() != 4 ||
+            !d.parts[0].tag.starts_with("name_") || d.parts[0].tag.size() == 5 || d.parts[0].slot ||
+            !d.parts[0].parts.empty() || !names.insert(d.parts[0].tag).second || d.parts[1].tag != "context" ||
+            d.parts[1].slot)
             throw Invalid{"invalid definition identity"};
+        if (d.tag == "quotient") {
+            read_quotient(d);
+            continue;
+        }
+        // SCHEMA-087. A definition over a quotient sees the carrier of each
+        // quotient parameter and of a quotient result: the representative.
+        auto declared = d;
+        bool lift = false, fixed_seen = false;
         Telescope context;
         bool seen_value = false;
-        for (const auto& formal : d.parts[1].parts) {
-            check_type(formal, context, true);
+        for (auto& formal : d.parts[1].parts) {
+            if (formal.tag == "quot") {
+                formal = carrier(formal);
+                lift = true;
+            } else
+                check_type(formal, context, true);
             const bool fixed = formal.tag == "sort" || formal.tag == "level" || formal.tag == "family" ||
                                formal.tag == "dict" || formal.tag == "prop";
             if (fixed && seen_value && formal.tag != "sort")
                 throw Invalid{"static binder after definition value"};
+            fixed_seen |= fixed;
             seen_value |= !fixed && formal.tag != "fn" && formal.tag != "pi";
             context.push_back(formal);
         }
-        check_type(d.parts[2], context, false);
+        if (lift && fixed_seen)
+            throw Invalid{"a definition over a quotient binds values only (SCHEMA-087)"};
+        const bool closed = d.parts[2].tag == "quot";
+        if (closed)
+            d.parts[2] = carrier(d.parts[2]);
+        if (mentions_quotient(d))
+            throw Invalid{"a quotient type is admitted only as the type of a Law, lift or quantified parameter and "
+                          "of a definition result (SCHEMA-086)"};
+        // SCHEMA-088. A definition may return a constructed pair.
+        check_type(d.parts[2], context, d.parts[2].tag == "sigma");
         expand(d.parts[3], context);
         if (infer_type(d.parts[3], context) != d.parts[2])
             throw Invalid{"definition result type mismatch"};
         charge(d.parts[3], 0);
+        if (lift || closed)
+            declared_.emplace(checked_.size(), std::move(declared));
         checked_.push_back(std::move(d));
     }
 }
@@ -223,7 +248,23 @@ void TypedDefinitions::expand(SchemaNode& n, const Telescope& context) {
         auto actual = std::move(n.parts[0].parts[0]);
         n = std::move(actual);
     }
+    // SCHEMA-088. A component of a constructed pair is the part it was
+    // built from, once the pair itself is well typed.
+    if ((n.tag == "fst" || n.tag == "snd") && !n.slot && n.parts.size() == 1 && n.parts[0].tag == "pair") {
+        (void)pair_type(n.parts[0], context);
+        auto component = std::move(n.parts[0].parts[n.tag == "fst" ? 0 : 1]);
+        n = std::move(component);
+    }
+    // SCHEMA-086. Equality at a quotient, marked by `open`, is its relation
+    // at the expanded operands.
+    if (n.tag == "quotient_eq") {
+        if (n.parts.size() != 2 || !quotients_.contains(n.slot))
+            throw Invalid{"unknown typed node"};
+        n = relation(n.slot, n.parts[0], n.parts[1], context);
+    }
     if (n.tag == "use") {
+        if (quotients_.contains(n.slot))
+            throw Invalid{"a quotient is a type, not a definition (SCHEMA-086)"};
         if (n.slot >= checked_.size())
             throw Invalid{"missing or recursive definition"};
         used_.insert(n.slot);

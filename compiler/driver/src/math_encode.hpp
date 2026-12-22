@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,21 @@ struct EncodeHelpers {
 // `e.at(i)`, as the functional observation it denotes. Both spellings then
 // take one path through checking and encoding.
 [[nodiscard]] Node collection_notation(const Node& n);
+
+// SCHEMA-076. The guard where a proposition fails, without a double negation.
+[[nodiscard]] artifact::SchemaNode negated(const artifact::SchemaNode& p);
+
+// SCHEMA-007. `true` and `false` where a `bool` value is expected are the
+// decisions of `top` and `bottom`, as the reader's Boolean split writes them.
+[[nodiscard]] artifact::SchemaNode boolean_term(artifact::SchemaNode value, const artifact::SchemaNode& type);
+
+// SPEC: SCHEMA-085. A collection construction (`concat`, `update`,
+// `reverse`, `transform`, `insert`, `erase`, `filter`, `keys`, `put`,
+// `set_union`, `set_intersection`, `set_difference`): an encoder node that
+// is observed away and never reaches a statement.
+[[nodiscard]] bool construction(const artifact::SchemaNode& n);
+// A read of a construction occurs somewhere in `n`.
+[[nodiscard]] bool reads_construction(const artifact::SchemaNode& n);
 
 // SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-030.
 // Translates a checked source node into typed slots. Names never reach the
@@ -63,5 +79,22 @@ struct Encode {
     artifact::SchemaNode type_of(const artifact::SchemaNode& value) const;
     artifact::SchemaNode conversion(const Node& n);
     artifact::SchemaNode expr(const Node& n);
+    artifact::SchemaNode encoded(const Node& n);
+
+    // SCHEMA-085 (math_constructions.cpp).
+    std::optional<artifact::SchemaNode> function(const artifact::SchemaNode& f) const;
+    artifact::SchemaNode construct(const Node& n);
+    artifact::SchemaNode construction_type(const artifact::SchemaNode& value) const;
+    artifact::SchemaNode size_of(const artifact::SchemaNode& collection, const Node& n) const;
+    artifact::SchemaNode membership(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
+                                    std::size_t from, std::size_t depth, const Node& n) const;
+    std::optional<artifact::SchemaNode> witnessed(const artifact::SchemaNode& p) const;
+    artifact::SchemaNode bound_of(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
+                                  const Node& n) const;
+    void in_scope(const artifact::SchemaNode& witness, std::size_t base, const Node& n) const;
+    artifact::SchemaNode lift(artifact::SchemaNode p, std::size_t base, const Node& n) const;
+    artifact::SchemaNode extensional(const artifact::SchemaNode& a, const artifact::SchemaNode& b, const Node& n) const;
+    artifact::SchemaNode equality(artifact::SchemaNode a, artifact::SchemaNode b, const Node& n) const;
+    artifact::SchemaNode settled(artifact::SchemaNode value, const Node& n) const;
 };
 } // namespace cppl::driver::math

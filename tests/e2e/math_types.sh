@@ -118,7 +118,9 @@ refuse quotientSequence 'a quotient Law binds bool, @N, @Z, earlier quotients an
 $quotient
 law sequence(Same a,@Seq<@Z> s) proves(shifted(a) == shifted(a));
 CPP
-refuse quotientOverFunctions 'quotient requires one scalar carrier' <<'CPP'
+# SCHEMA-086. A quotient over functions is a typed quotient: its three
+# equivalence claims and the lift's independence claim are Laws of the unit.
+accept quotientOverFunctions 5 <<'CPP'
 @quotient Functions(@Fn<@Z,@Z> x,@Fn<@Z,@Z> y) = true;
 @lift zero(Functions x) : @Z = @Z(0);
 law constant(Functions a) proves(zero(a) == zero(a));

@@ -34,6 +34,7 @@ add_library(cppl_artifact STATIC
     src/evidence_inductive.cpp
     src/evidence_products.cpp
     src/evidence_quantifiers.cpp
+    src/evidence_quotient.cpp
     src/evidence_read.cpp
     src/evidence_read_formers.cpp
     src/evidence_recheck.cpp
@@ -43,6 +44,7 @@ add_library(cppl_artifact STATIC
     src/evidence_schema_io.cpp
     src/evidence_schema_types.cpp
     src/evidence_telescopes.cpp
+    src/evidence_terminal.cpp
     src/evidence_write.cpp
     src/interface.cpp
     src/interface_binding.cpp

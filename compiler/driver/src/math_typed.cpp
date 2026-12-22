@@ -503,23 +503,31 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         check(!stream.spelling(span).contains('#'), law, "directive inside a parametric proof");
     }
     const source::SourceRange range{location, span};
-    const auto position = proof ? std::optional{prove(stream, law, sequent, proof->statements, location, range,
-                                                      obligations)}
-                                : emit(law, sequent, nullptr, false, range, obligations);
+    const auto position =
+        proof ? std::optional{prove(stream, law, sequent, proof->statements, location, range, obligations)}
+              : std::optional{automatic(stream, law, sequent, location, range, obligations)};
     check(position.has_value(), law, "typed Law is not proven");
     check(positions.emplace(law.text, *position).second, law, "ambiguous parametric Law name");
+    written.emplace(law.text, &law);
 }
 
 // SCHEMA-070. The proof of a written body is a cut over claims that were each
 // checked on their own. Its last lemma states the goal that remained.
 std::size_t TypedLaws::conclude(const Node& law, const Sequent& sequent, std::vector<artifact::SchemaNode> steps,
-                                const source::SourceRange& range, std::vector<obligations::Obligation>& obligations) {
+                                const source::SourceRange& range, std::vector<obligations::Obligation>& obligations,
+                                const Terminal* terminal) {
     Encode encoder;
     EncodeHelpers helpers{*this};
     encoder.helpers = &helpers;
     encoder.structures = &structures;
     N context{"context"}, given{"given"}, goal, edge{"cut", 0, {N{"assumption"}}};
     encode_sequent(sequent, encoder, context, given, goal);
+    if (terminal) {
+        N closing{terminal->tag, terminal->slot};
+        for (const auto& term : terminal->terms)
+            closing.parts.push_back(encoder.expr(term));
+        edge = steps.empty() ? std::move(closing) : N{"cut", 0, {std::move(closing)}};
+    }
     obligations::Obligation result;
     result.subject = law.text;
     result.range = range;
@@ -579,7 +587,19 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
     const bool product =
         statement.parts[3].tag == "factors" || (edge.tag == "forall_elim" && claims[edge.slot].statement.tag == "law" &&
                                                 claims[edge.slot].statement.parts[3].tag == "factors");
-    const bool arithmetic = !product && numeric(statement) && !collection_goal(goal, context);
+    // SCHEMA-007, SCHEMA-036. A match on a binder of an inductive type is
+    // opaque to the scalar reading: such a statement is read structurally,
+    // where it gets the cases of that binder (TypedLaws::automatic). The
+    // scalar reading stays the last resort.
+    const auto scrutinizes = [&](const auto& self, const N& n) -> bool {
+        if (n.tag == "match" && !n.parts.empty() && n.parts[0].tag == "ref" && n.parts[0].slot < context.parts.size() &&
+            context.parts[n.parts[0].slot].tag == "data")
+            return true;
+        return std::ranges::any_of(n.parts, [&](const N& part) { return self(self, part); });
+    };
+    const bool opaque = !scalar_matches && (scrutinizes(scrutinizes, given) || scrutinizes(scrutinizes, goal));
+    opaque_matches |= opaque;
+    const bool arithmetic = !product && !opaque && numeric(statement) && !collection_goal(goal, context);
     // A statement that only compares or writes literals is read
     // structurally first. Without a structural proof it turns scalar below.
     if (arithmetic && calculated(statement) && !finite && !conditional(statement)) {
@@ -736,14 +756,31 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
             statement.slot = previous;
         }
     }
-    if (statement.tag == "law" && !result.evidence && edge.tag == "direct" &&
-        (!inductives.empty() ||
-         std::ranges::any_of(context.parts, [](const N& type) { return type.tag == "boolean"; }))) {
+    // SCHEMA-007. Only a binder of an inductive type or `bool` that the
+    // sequent reads, or a leading binder of the goal, is a case subject: a
+    // declaration of the unit that the Law does not mention changes nothing
+    // about its proof.
+    const auto subject = [&](const char* tag) {
+        const auto read = [&](const auto& self, const N& n, std::size_t slot) -> bool {
+            return (n.tag == "ref" && n.slot == slot) ||
+                   std::ranges::any_of(n.parts, [&](const N& part) { return self(self, part, slot); });
+        };
+        for (std::size_t slot = 0; slot < context.parts.size(); ++slot)
+            if (context.parts[slot].tag == tag && (read(read, given, slot) || read(read, goal, slot)))
+                return true;
+        for (const N* leading = &goal; leading->tag == "all" && leading->parts.size() == 2;
+             leading = &leading->parts[1])
+            if (leading->parts[0].tag == tag)
+                return true;
+        return false;
+    };
+    const bool inductive = subject("data");
+    if (statement.tag == "law" && !result.evidence && edge.tag == "direct" && (inductive || subject("boolean"))) {
         // A written exact edge must survive even if case analysis alone
         // could prove the requested conclusion.
         statement.parts[3].tag = "cases";
         // SCHEMA-007. A `bool` parameter alone only offers its two cases.
-        if (!inductives.empty())
+        if (inductive)
             claim = prepare();
         else if (auto split = prepare(true))
             claim = std::move(split);
