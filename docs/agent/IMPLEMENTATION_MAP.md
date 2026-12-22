@@ -1217,6 +1217,16 @@ order (`order_dual`), and `order_lattice`, `order_join_monoid` and
 `order_bounded_lattice` prove the lattice, monoid and bounded lattice of any
 partial order with those bounds once.
 
+`stdlib/include/cppl/collection_algebra.hpp` states collection Laws over the
+observations `size`, `at` and `contains` (CXXTYPE-006, CXXTYPE-016). Set
+union, intersection and difference are `@def` specifications by membership,
+so a Law covers every operation that meets them. Equality comes from the
+extensional reader rule through `set_extensional` and `seq_extensional`,
+invoked at terms. The subset order is a partial order whose join and meet
+are union and intersection. The set lattice, union monoid and subset
+characterizations are the abstract order Laws invoked at that order, and
+distributivity and difference Laws are proven pointwise.
+
 `stdlib/include/cppl/checked.hpp` states the flag and residue using the
 pure overloads in `integer_operations.hpp` (ARITH-015, ERASE-019).
 `arithmetic_premises.cpp` uses `convert_equality` to transport the

@@ -1330,6 +1330,9 @@ cppl_add_script_test(e2e_math_value_bindings e2e/math_value_bindings.sh $<TARGET
 # applied at concrete carriers (SPEC.md SCHEMA-067, SCHEMA-070).
 cppl_add_script_test(negative_connectives negative/connectives.sh)
 cppl_add_script_test(e2e_math_algebra e2e/math_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Set and sequence Laws of <cppl/collection_algebra.hpp> as instances of the
+# abstract order Laws (SPEC.md CXXTYPE-016, SCHEMA-067).
+cppl_add_script_test(e2e_math_collection_algebra e2e/math_collection_algebra.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_math_schemas negative/math_schemas.sh)
 cppl_add_script_test(negative_obsolete_connectives negative/obsolete_connectives.sh)
 cppl_add_script_test(negative_single_syntax_errors negative/single_syntax_errors.sh)

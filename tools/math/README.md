@@ -74,7 +74,18 @@ ordinary call such as
 `group_cancel_left(@Z,lambda(@Z x,@Z y){x+y},@Z(0),lambda(@Z x){@Z(0)-x},a,b,c)`.
 The structure premises are then owed at those operations. Each Law requires
 only the parts of a structure that its proof uses. `e2e_math_algebra`
-checks the header, a client and the refusals.
+checks the header, a client and the refusals. A partial order whose
+operations are least upper and greatest lower bounds (`join_of`, `meet_of`)
+yields its lattice by `order_lattice`, without a second proof.
+
+`<cppl/collection_algebra.hpp>` is also written by hand. It states the
+collection Laws over `size`, `at` and `contains`. Set operations are
+specifications by membership (`union_operation(u)` and the like), so the
+set lattice `set_lattice(i,u)` and the union monoid `set_union_monoid(u,e)`
+hold for every operation that meets them. Both come from the abstract order
+Laws at the subset order. A client invokes `order_transitive` at sets and at
+sequences alike. `e2e_math_collection_algebra` checks the header, a client
+and the refusals.
 
 ## Offline verification
 

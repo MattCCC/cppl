@@ -121,6 +121,14 @@ the only assurance for production code (`README.md`, "Status").
   the identity of the join, and meet Laws are the join Laws of the converse
   order. `order_lattice`, `order_join_monoid` and `order_bounded_lattice` are
   proven once for every carrier.
+- `<cppl/collection_algebra.hpp>` adds collection Laws. Finite sets of
+  integers are equal when they have the same members. The subset order is a
+  partial order, and union, intersection and difference are specified by
+  membership. Any union and intersection form a distributive lattice, and
+  union with the empty set forms a commutative monoid. Both results come from
+  the abstract order Laws. The header also proves difference laws and subset
+  characterizations. Sequences are equal by length and elements. A client
+  reaches set and sequence statements through the same abstract Law.
 - The mathematical library renders implication as `==>`. Its Laws and their
   evidence are otherwise unchanged.
 - `<==>` no longer associates: `a <==> b <==> c` is refused at the second
