@@ -388,7 +388,7 @@ std::optional<FormulaProjection> indexed_quantifier(const TokenStream& stream, s
     for (const auto& [a, b] : *groups) {
         if (b - a < 2 || tokens[b - 1].kind != TokenKind::Identifier ||
             std::ranges::find(names, tokens[b - 1].text) != names.end())
-            return FormulaProjection{{}, {}, "a dependent quantifier requires distinct named binders", b - 1};
+            return FormulaProjection{{}, {}, "a dependent quantifier requires distinct named binders", b - 1, true};
         names.push_back(tokens[b - 1].text);
     }
     FormulaProjection projected = body;
@@ -494,7 +494,7 @@ FormulaProjection negation(const TokenStream& stream, source::ByteSpan operand, 
         if (begin < end && tokens[begin].is_identifier("exists") && quantifier_form(tokens, begin, end) == end) {
             const auto close = matching(tokens, begin + 1, end);
             if (close == begin + 2)
-                return {{}, {}, "exists requires at least one binder", begin};
+                return {{}, {}, "exists requires at least one binder", begin, true};
             auto body = negated(close + 2, end - 1);
             if (body.failure)
                 return body;
@@ -540,7 +540,7 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
     auto [begin, end] = token_range(stream, expression);
     strip_parentheses(tokens, begin, end);
     if (begin == end)
-        return {{}, {}, "a proposition cannot be empty"};
+        return {{}, {}, "a proposition cannot be empty", std::nullopt, true};
     expression = span_of(tokens, begin, end);
 
     // A resource intrinsic travels with the capabilities: it states resources,
@@ -564,7 +564,8 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
                                          "'" + std::string(tokens[loose].text) + "' stands in an operand of " +
                                              spelled(kind) +
                                              ": parenthesize the C++ expression it belongs to (GRAMMAR.md 33)",
-                                         loose};
+                                         loose,
+                                         true};
             }
         }
         auto left = formula(stream, span_of(tokens, begin, before), depth + 1, context);
@@ -659,7 +660,7 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
     // `<==>` arrives as the three tokens `<=`, `=`, `>`; `==>` as `==`, `>`.
     const std::size_t equivalence = connective_operator(tokens, begin, end, Kind::Equivalence);
     if (equivalence == kUnbalanced)
-        return {{}, {}, "unbalanced proposition delimiters"};
+        return {{}, {}, "unbalanced proposition delimiters", std::nullopt, true};
     if (equivalence != end) {
         // Equivalence does not associate (SPEC.md FORALL-003).
         const std::size_t left = equivalence;
@@ -668,14 +669,15 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
             return {{},
                     {},
                     "'<==>' does not associate: parenthesize one side of the chain (SPEC.md FORALL-003)",
-                    equivalence};
+                    equivalence,
+                    true};
         return paired(Kind::Equivalence, equivalence, equivalence + 3);
     }
 
     // Implication is right associative, so the first operator carries the rest.
     const std::size_t arrow = implication_operator(tokens, begin, end);
     if (arrow == kUnbalanced)
-        return {{}, {}, "unbalanced proposition delimiters"};
+        return {{}, {}, "unbalanced proposition delimiters", std::nullopt, true};
     if (arrow != end)
         return paired(Kind::Implication, arrow, arrow + 2);
 
@@ -686,7 +688,8 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
             return {{},
                     {},
                     existential ? "exists requires at least one binder" : "forall requires at least one binder",
-                    begin};
+                    begin,
+                    true};
         auto body = formula(stream, span_of(tokens, close + 2, end - 1), depth + 1, context);
         if (body.failure)
             return body;
