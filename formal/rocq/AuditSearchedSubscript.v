@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSearchedSubscript.
+Print Assumptions NativeKernelSearchedSubscript.held_row_key.
+Print Assumptions NativeKernelSearchedSubscript.searched_subscript_hit.
+Print Assumptions NativeKernelSearchedSubscript.searched_subscript_refusal.
+Print Assumptions NativeKernelSearchedSubscript.searched_subscript_insert.

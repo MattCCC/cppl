@@ -255,6 +255,7 @@ From CppL Require AuditBuffers.
 From CppL Require AuditArgumentOrders.
 From CppL Require AuditQuietOrder.
 From CppL Require AuditStrictOrders.
+From CppL Require AuditSearchedSubscript.
 From CppL Require AuditMapSearch.
 From CppL Require AuditSearch.
 From CppL Require AuditContextAdmission.
