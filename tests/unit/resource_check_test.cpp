@@ -371,6 +371,88 @@ CPPL_TEST(ReadAfterTheLifetimeEndsIsRefused) {
     CPPL_CHECK(producer.refused_by("MEM-013"));
 }
 
+// ---------------------------------------------------------------------------
+// int* p = new int[2]; ... delete[] p;  An empty chunk split off at the
+// region's first leaf outlives its release (MEM-015, MEM-018), so a lifetime
+// begins and ends over at least one leaf (MEM-011).
+
+resource::Function array_of_two(std::vector<resource::Operation> operations) {
+    resource::Function function;
+    function.contract.symbol = "c:@F@array_of_two#";
+    function.contract.implementation = "sha256:5";
+    function.contract.exceptional = resource::Outcome{};
+    function.pointers = 2;
+    function.regions = 1;
+    function.versions = 4;
+    resource::Acquire acquire;
+    acquire.result = kStorage;
+    acquire.region = kRegion;
+    acquire.storage = resource::StorageKind::Dynamic;
+    acquire.form = resource::ReleaseForm::DeleteArray;
+    acquire.leaves = resource::integer(2);
+    const auto unwind = static_cast<std::uint32_t>(operations.size() + 2);
+    function.nodes.push_back(resource::Node{acquire, {normal(1), edge(EdgeKind::Exceptional, unwind)}});
+    for (auto& operation : operations) {
+        const auto next = static_cast<std::uint32_t>(function.nodes.size() + 1);
+        function.nodes.push_back(resource::Node{std::move(operation), {normal(next)}});
+    }
+    function.nodes.push_back(resource::Node{resource::Return{}, {}});
+    function.nodes.push_back(resource::Node{resource::Unwind{}, {}});
+    return function;
+}
+
+// Two splits at the first leaf: the whole chunk first, two empty ones after.
+const std::vector<resource::GhostStep> kEmptyAtFirstLeaf = {resource::SplitRange{0, resource::integer(0)},
+                                                            resource::SplitRange{0, resource::integer(0)}};
+const std::vector<resource::GhostStep> kDropTwo = {resource::DropChunk{0}, resource::DropChunk{0}};
+
+// SPEC: MEM-011
+// SPEC: MEM-018
+CPPL_TEST(ReleaseLeavingAnEmptyChunkIsChecked) {
+    Fixture fixture;
+    Producer producer{fixture};
+    producer.steps[{2, 0}] = kEmptyAtFirstLeaf;
+    producer.steps[{3, 0}] = kDropTwo;
+    CPPL_CHECK(producer.produce(
+        array_of_two({resource::Begin{kObject, kStorage, 2, 1, ObjectState::Initialized, resource::Version{1}},
+                      resource::End{kObject, 2, resource::Version{2}},
+                      resource::Release{kStorage, resource::ReleaseForm::DeleteArray, {}}})));
+    const resource::Verdict verdict = fixture.check();
+    CPPL_CHECK(verdict.assurance == Assurance::Checked);
+    CPPL_CHECK(verdict.assumptions.empty());
+    CPPL_CHECK(fixture.evidence.obligations.empty());
+}
+
+// SPEC: MEM-011
+// SPEC: MEM-015
+CPPL_TEST(BeginOfNoLeafInReleasedStorageIsRefused) {
+    // The empty chunk left by the release would give a pointer a provenance
+    // into the released block.
+    Fixture fixture;
+    Producer producer{fixture};
+    producer.steps[{0, 0}] = kEmptyAtFirstLeaf;
+    producer.steps[{2, 0}] = kDropTwo;
+    CPPL_CHECK(!producer.produce(
+        array_of_two({resource::Release{kStorage, resource::ReleaseForm::DeleteArray, {}},
+                      resource::Begin{kObject, kStorage, 0, 1, ObjectState::Indeterminate, resource::Version{1}}})));
+    CPPL_CHECK(producer.refused_by("MEM-017"));
+    CPPL_CHECK(producer.refused_by("in no leaf"));
+}
+
+// SPEC: MEM-011
+CPPL_TEST(EndOfNoLeafIsRefused) {
+    Fixture fixture;
+    Producer producer{fixture};
+    producer.steps[{1, 0}] = {resource::SplitRange{0, resource::integer(0)}};
+    producer.steps[{2, 0}] = {resource::DropChunk{1}};
+    CPPL_CHECK(!producer.produce(
+        array_of_two({resource::Begin{kObject, kStorage, 2, 1, ObjectState::Initialized, resource::Version{1}},
+                      resource::End{kObject, 0, resource::Version{2}}, resource::End{kObject, 2, resource::Version{3}},
+                      resource::Release{kStorage, resource::ReleaseForm::DeleteArray, {}}})));
+    CPPL_CHECK(producer.refused_by("MEM-017"));
+    CPPL_CHECK(producer.refused_by("ends no leaf"));
+}
+
 // The allocation and lifetime without the deletion: the return follows the
 // end directly.
 resource::Function leak() {
