@@ -7,6 +7,7 @@
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
+#include "resource_call_steps.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -205,6 +206,15 @@ class Producer {
     // with no chunk held, chunk 0 is tried still, so the rule says why.
     std::expected<resource::NodeDerivation, std::string> derive(std::uint32_t node, resource::NodeProof& proof) {
         const resource::Operation& operation = program().nodes[node].operation;
+        // A call states its callee's instantiation from what the caller
+        // holds (MEM-019, MEM-058).
+        if (const auto* call = std::get_if<resource::Call>(&operation)) {
+            auto instantiation = detail::call_instantiation(document_, program(), *call, proof.input.resources);
+            if (!instantiation) {
+                return std::unexpected("at " + where(node) + ": " + instantiation.error());
+            }
+            proof.instantiation = std::move(*instantiation);
+        }
         if (!takes_a_chunk(operation)) {
             return resource::derive_node(document_, definitions_, index_, node, proof);
         }

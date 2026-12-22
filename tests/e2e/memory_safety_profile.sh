@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-053, MEM-054, MEM-057
+# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-053, MEM-054, MEM-057, MEM-058
 # RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
 # MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
 #
@@ -372,6 +372,15 @@ check_standard() {
     # What the profile covers in a C++ unit it does not in an Objective-C++ one.
     "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/covered_value.cpp" -o "$out/covered.o" ||
         fail "a covered definition was refused under the profile ($standard)"
+    # MEM-058. A call is checked against its callee's own certificate in one
+    # document; a caller of a function that is not covered is not covered.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/calls.cpp" -o "$out/calls.o" \
+        2> "$out/calls.err" || fail "a chain of calls was refused under the profile ($standard)"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/calls_uncovered.cpp" \
+        -o "$out/uncovered.o" 2> "$out/uncovered.err"; then
+        fail "a caller of a function that is not covered was admitted under the profile ($standard)"
+    fi
+    expect_line "$out/uncovered.err" "calls_uncovered.cpp:11:14: error \\[unsupported-semantics\\]: memory-safe profile: function 'scaled_once' is not covered: it calls 'scaled', which is not covered: "
     # MEM-056. An object `new` made, read and deleted is covered; deleted
     # twice, the body is refused and no object is written.
     "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_value.cpp" -o "$out/dynamic.o" \

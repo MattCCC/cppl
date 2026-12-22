@@ -291,7 +291,36 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
     }
     const std::string configuration =
         target->effective + ";" + target->language.identity() + ";" + std::string(describe(domain.policy));
-    for (const clangbridge::RuntimeDefinition& found : scanned->definitions) {
+    // Every function of the unit with a modeled program is certified in one
+    // document, since a call is checked against its callee's own certificate
+    // (SPEC.md MEM-058). A successful lowering is not evidence: coverage is
+    // assigned only after independent logical and resource replay, for the
+    // exact runtime bytes and the resolved definition's identity.
+    // A function with no program is given to the gate too, with why, so a
+    // call of it says why its caller is not covered.
+    std::vector<RuntimeFunction> certified;
+    std::vector<std::size_t> certified_of(scanned->definitions.size(), scanned->definitions.size());
+    for (std::size_t index = 0; index < scanned->definitions.size(); ++index) {
+        const clangbridge::RuntimeDefinition& found = scanned->definitions[index];
+        if (!request.certify_runtime || found.kind != clangbridge::RuntimeDefinitionKind::Function ||
+            found.symbol.empty()) {
+            continue;
+        }
+        RuntimeFunction function{nullptr, found.name, found.location, found.symbol, found.reason};
+        if (found.unsafe) {
+            function.refusal = "it is declared unsafe, so its body runs unchecked";
+        } else if (!found.unsafe_blocks.empty()) {
+            function.refusal = "it contains an unsafe block, which runs unchecked";
+        } else if (found.resource_program) {
+            function.program = &*found.resource_program;
+            certified_of[index] = certified.size();
+        }
+        certified.push_back(std::move(function));
+    }
+    const std::vector<std::expected<void, std::string>> judged =
+        certify_runtime_unit(certified, runtime_digest, configuration);
+    for (std::size_t index = 0; index < scanned->definitions.size(); ++index) {
+        const clangbridge::RuntimeDefinition& found = scanned->definitions[index];
         Definition definition;
         definition.kind = convert(found.kind);
         definition.name = found.name;
@@ -301,18 +330,13 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
         definition.reason = found.reason;
         definition.external = found.external;
         definition.main = found.main;
-        if (request.certify_runtime && !found.unsafe && found.unsafe_blocks.empty() && found.resource_program &&
-            found.kind == clangbridge::RuntimeDefinitionKind::Function && !found.symbol.empty()) {
-            // A successful lowering is not evidence. Coverage is assigned
-            // only after independent logical and resource replay, for the
-            // exact runtime bytes and the resolved definition's identity.
-            const auto checked =
-                certify_runtime_function(*found.resource_program, runtime_digest, configuration, found.location);
-            if (checked && found.resource_program->program.contract.symbol == found.symbol) {
+        if (certified_of[index] < judged.size()) {
+            const auto& checked = judged[certified_of[index]];
+            if (checked) {
                 definition.coverage = Coverage::Checked;
                 definition.reason.clear();
             } else {
-                definition.reason = checked ? "the resource program names another definition" : checked.error();
+                definition.reason = checked.error();
             }
         }
         // An unsafe block within a function declared unsafe is part of its

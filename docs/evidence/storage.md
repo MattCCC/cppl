@@ -554,7 +554,7 @@ loop head; and values as terms of the core's primitives
 references and pointers to those objects are followed to the object each
 designates, and an access through one is made to it (MEM-055). Every other form
 is refused by name, among them pointer parameters, pointer arithmetic and arrays other than
-MEM-057 admits, classes, calls,
+MEM-057 admits, classes, calls other than MEM-058 admits,
 `new` and `delete` other than MEM-056 admits, `switch`, `goto`, `try` and `throw`, a modification inside
 an expression and flowing off the end of a function returning a value. Each
 program is given a certificate by the producer in
@@ -567,10 +567,31 @@ left unreleased (`unit_resource_certificate_test`, in C++17, C++20, C++23 and C+
 The compile covers the functions of the standalone slice above by such a
 certificate (MEM-037). Not yet met, and so not
 claimed: pointer parameters and every pointer use MEM-055 refuses, dynamic storage other than
-MEM-056 admits, calls, classes, construction, destruction, RAII and moves, exceptional edges
+MEM-056 admits, calls other than MEM-058 admits, classes, construction, destruction, RAII and
+moves, exceptional edges
 other than an allocation's, loops in the compile's
 own certificates, and
 every verdict (MSP-055).
+
+A direct call of a function the unit defines, by its name, with scalar
+arguments and result, standing as the whole of a local's initializer, of the
+right operand of `=`, of a `return` operand or of an expression statement, is
+one `Call` node naming its callee by USR (MEM-058). The compile certifies every
+function of a unit in one document, each call instantiated from what the caller
+holds and checked against the callee's own certificate. A function calling one
+that is not covered is not covered, and names it. Recursion, direct or through
+others, and a call of a callee that can exit by an exception are refused by
+name, and so are calls through a pointer or reference to a function, of member
+functions, overloaded operators and builtins, of functions the unit does not
+define, and calls using a default argument or standing anywhere else
+(`unit_resource_calls_test`, `e2e_memory_safety_profile`, in C++17, C++20,
+C++23 and C++26). A function whose certificate the producer cannot build or
+whose obligations the kernel does not prove is left out and the document made
+again without it; but where the document exceeds a serialization bound, does
+not read back as written, or the independent checker rejects it, no function
+of the unit is covered, those that call nothing included, each naming that one
+refusal. This fails closed, and is coarser than the certificate of one function
+each that came before.
 
 A local array of scalars with a constant extent, uninitialized or initialized by
 a braced list, is one region of its elements (MEM-057). Subscripts, the array's
