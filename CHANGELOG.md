@@ -1290,6 +1290,14 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   reader takes only exact instances, computed as the `instance` edge computes
   them, and bounds the search for the whole sequent (RFC 0067, SCHEMA-094,
   `e2e_math_sequence_algebra`, `unit_evidence_test`).
+- A Law without a written proof gets the cases of a Boolean term that is
+  no binder, such as a call of a `@Fn<T, bool>` parameter or a read of a
+  `@Seq<bool>`: the statement generalized over the term is a claim that
+  the reader splits like any `bool` binder, and the Law is that claim at
+  the term. Nothing is added to the reader, the kernel or the trusted
+  base. `cases t { ... }` on such a term states its exhaustiveness at the
+  term when the automation does not find it (RFC 0070, SCHEMA-095,
+  `e2e_math_proof_bool_cases`).
 
 ### Fixes
 
