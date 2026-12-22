@@ -85,11 +85,29 @@ struct TypedLaws {
     // SCHEMA-077. What an earlier Law concludes at written arguments in the
     // scope of a sequent, as the reader states it. The sequent's goal is not read.
     artifact::SchemaNode concluded(const Node& law, const Sequent& sequent, const Application& application);
+    // SCHEMA-089, SCHEMA-091. An edge the reader checks in place of
+    // `assumption` after the steps, with written terms of the sequent.
+    struct Terminal {
+        std::string tag;
+        std::size_t slot{};
+        std::vector<Node> terms{};
+    };
+    // RFC 0066. The Laws of the unit as written, by name.
+    std::map<std::string, const Node*> written;
     std::size_t conclude(const Node& law, const Sequent& sequent, std::vector<artifact::SchemaNode> steps,
-                         const source::SourceRange& range, std::vector<obligations::Obligation>& obligations);
+                         const source::SourceRange& range, std::vector<obligations::Obligation>& obligations,
+                         const Terminal* terminal = nullptr);
     std::size_t prove(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
                       const std::vector<frontend::ProofStatement>& statements, source::SourceLocation& location,
                       const source::SourceRange& range, std::vector<obligations::Obligation>& obligations);
+    // SCHEMA-007, SCHEMA-090. The proof of a Law without a body: the
+    // automation, then the cases of a binder of an inductive type, then the
+    // scalar reading of a match on such a binder.
+    bool scalar_matches{true};
+    bool opaque_matches{};
+    std::size_t automatic(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
+                          source::SourceLocation& location, const source::SourceRange& range,
+                          std::vector<obligations::Obligation>& obligations);
     void add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
              source::SourceLocation& location, source::ByteSpan& span,
              std::vector<obligations::Obligation>& obligations);

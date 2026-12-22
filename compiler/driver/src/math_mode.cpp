@@ -11,6 +11,7 @@
 #include "math_elaboration.hpp"
 #include "math_schema.hpp"
 #include "math_typed.hpp"
+#include "math_typed_quotient.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -406,6 +407,13 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
                 checked.add_scalar(i, stream, unit[i], current.proof, location, current.span, typed);
                 if (unit[i].form == Form::Schema)
                     indices.insert(i);
+                continue;
+            }
+            if (typed_quotient_unit(checked, unit[i])) {
+                location = current.location;
+                subject = unit[i].text;
+                add_typed_quotient_unit(checked, i, stream, unit[i], current.proof, location, current.span, typed);
+                indices.insert(i);
                 continue;
             }
             if (unit[i].form == Form::Structure)

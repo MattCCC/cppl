@@ -230,6 +230,13 @@ the only assurance for production code (`README.md`, "Status").
   partial `@N(e)` of an integer is refused there by name, as the scalar
   certificate cannot carry its bound (`e2e_math_types`). The scalar encoder no
   longer maps the withdrawn `->`.
+- Typed Law units declare quotients over pairs, functions and subtypes, and
+  over scalars with a quantified relation (SCHEMA-086 to SCHEMA-088, RFC
+  0064). Equality at a quotient is its relation, a value of it is observed
+  only by equality and its lifts, and the declaration proves the relation an
+  equivalence and each lift independent of the representative as Laws of the
+  unit. `pair(a, b)` constructs a pair (`e2e_typed_quotients`). Verification
+  results change: more Laws are proven.
 - A refusal in a mathematical declaration names a construct without a
   spelling of its own by its kind, such as "at the index expression", instead
   of "at ''".
@@ -266,6 +273,25 @@ the only assurance for production code (`README.md`, "Status").
   `formal_coq_typed_replay_boundary`). Verification results are unchanged;
   the reference checker refuses evidence whose declaration does not state
   what was proven.
+- The evidence reader checks the `induction` and `instance` edges. An
+  induction over `@N` or over an inductive type with one constant and one
+  self-typed successor closes `forall x, P(x)` only from its base case and
+  its step among the premises in force; a premise instance closes the goal
+  only when the premise at the written terms, each of its binder's type, is
+  the goal. The extracted reference checker decides both edges again
+  (`terminal_check`, proven sound in `TypedLawReplay.v`) (SCHEMA-089,
+  SCHEMA-091, `unit_evidence_test`, `formal_coq_typed_replay_boundary`).
+- The extracted reference checker decides a typed Law over a quotient again
+  (`quotient_check`, proven sound in `TypedLawReplay.v` over the reading of a
+  quotient as its carrier). It refuses such a Law unless earlier claims state
+  the relation an equivalence and each lift used independent of the
+  representative, and refuses a quotient value observed other than by
+  equality or a lift, a quotient type inside another type and a written
+  `quotient_eq` (SCHEMA-086 to SCHEMA-088, `formal_coq_typed_replay_boundary`).
+  The evidence reader reads a quotient Law's definitions before its
+  statement and types `pair(a, b)`. Verification results are unchanged.
+  Verification results change: Laws proven by `induction` and by a written
+  instance of a premise are proven.
 - The automation instantiates a universal premise for a conjunct that does
   not read all of its binders: an unread binder takes a parameter of its
   type, and none is invented when no parameter has that type (FORALL-001,
@@ -1109,6 +1135,22 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   guard supplies each conjunct, and the reader resolves and checks that guard
   like any other witness. Laws that verified before keep their certificates
   (`e2e_collection_notation`).
+- A mathematical Law can construct collections (SCHEMA-085): `concat`,
+  `update`, `reverse` and `transform` of sequences, `insert`, `erase`,
+  `set_union`, `set_intersection`, `set_difference` and `filter` of sets, and
+  `put`, `erase` and `keys` of maps. A construction is observed through
+  `size`, `at`, `contains` and an extensional `==`; the compiler writes each
+  observation as its meaning over the operands, so the reader checks only the
+  observations it already knows. A read of a construction needs its bound
+  stated exactly in scope around the comparison that holds it; constructions
+  in any other position are refused by name. No reader, kernel or
+  certificate change (`e2e_collection_constructions`, RFC 0062).
+- In a typed mathematical Law, `true` and `false` written where a `bool` value
+  is expected (an argument of a `bool` parameter, an operand of `==` with a
+  `bool`, an arm, a `bool` definition body, a `bool` element or key) are the
+  values `decide(true)` and `decide(false)`, so `P(true)` with
+  `P : @Fn<bool, @Prop>` is no longer refused as an argument of another type
+  (SCHEMA-007, `e2e_typed_conversions`).
 - A typed mathematical Law converts the value of any natural or integer
   expression with `@Z(e)` and `@N(e)` (SCHEMA-027): `@Z` of an `@N` is `toInt`
   with the same certificate, a conversion into the value's own domain is the
@@ -1131,6 +1173,27 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   that reads an element under the guard of an implication, a conjunction or a
   disjunction: the read names that guard, as the reader resolves it
   (SCHEMA-076, SCHEMA-077, `e2e_math_proof_bindings`).
+- The body of a mathematical Law accepts `contradiction e;`, `rewrite h;`,
+  `cases` on a disjunction in scope (`alternative<i>` arms) or on a value of an
+  inductive type (`Type::Constructor` arms, one name for a field), and
+  `decompose h { components(names) => { ... } }` on a conjunction or an
+  existential. Each is derived from claims and cuts the reader already checks:
+  no reader rule, no trust, no kernel change (SCHEMA-079 to SCHEMA-084,
+  `e2e_math_proof_statements`).
+- The body of a mathematical Law accepts `induction v { Zero => { ... }
+  Succ(k) => { ... } }` over a chain inductive type, and `zero`/`successor(k)`
+  over `@N`, with the hypothesis as a fact of the successor arm; a fact applied
+  at a `match`, a constructor, a choice or an element read; `rewrite` with an
+  earlier Law or an inferred binding; and `cases` on a `bool` value. The
+  typed-evidence reader gains two checked edges, `induction` and `instance`,
+  each with a Rocq soundness theorem; `kernel/` is unchanged (RFC 0066,
+  SCHEMA-089 to SCHEMA-092, `e2e_math_proof_induction`).
+- A mathematical Law without a written proof whose statement needs the cases
+  of a binder of an inductive type gets them whatever else it contains: a
+  `match` on the binder is reduced in each case before it is read as an
+  opaque scalar, an enumeration splits into its constructors and a chain
+  into the arms of `induction`, also beside a `@Prop` parameter or a fact
+  quantified over the successor (SCHEMA-007, `e2e_math_proof_induction`).
 
 ### Fixes
 
@@ -1152,6 +1215,11 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   proof declaration has no 'expects' clause" and "a proof is never trusted",
   instead of reaching Clang; a `let` whose evidence the next statement follows
   without `;` is "a proof statement ends with ';'" (`negative_written_proofs`).
+- An `@inductive` declaration that a mathematical Law does not mention no
+  longer changes how that Law is proven: only a binder the Law reads is a
+  case subject, so a Law over `@Z` or `@Seq` beside an unrelated inductive
+  type is no longer refused with "missing constructor case subject"
+  (SCHEMA-007, `e2e_math_proof_induction`).
 - A function named `proves`, `ensures` or `expects` called inside an
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,
   is an ordinary C++ call. It is no longer read as a clause of a declaration

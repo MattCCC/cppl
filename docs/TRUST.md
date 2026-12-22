@@ -18,6 +18,17 @@ It also splits a `bool` Law over propositions and predicates of `bool`
 values into its cases again, recomputes the guards in scope at every read
 whose witness is a guard, and decides a direct Law over finite indices
 linked by the equations of their values.
+It decides an `induction` or `instance` edge again, after the
+`intro` and Law steps before it, when the context, the premises and
+the terms are in its first-order fragment (`terminal_check`). Outside
+that fragment, such as a term that reads through a witness, the
+native reader alone decides the edge.
+It decides a Law over the quotients of its definitions block again
+(`quotient_check`): the earlier claims of the same kind must state the
+relation an equivalence and each lift used independent of the
+representative, and a quotient value may be observed only by equality
+and its lifts. A lift or relation that it cannot state in its fragment
+leaves the Law to the native reader alone.
 The private decoder and the binding to the original source remain
 part of the correspondence boundary. A typed entry must be
 assumption-free. The reader reconstructs the obligation

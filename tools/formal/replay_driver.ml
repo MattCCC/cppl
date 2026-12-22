@@ -167,11 +167,18 @@ type declaration =
   | Propositions of Big_int_Z.big_int * logical list * logical
   | Congruence of rigid_entry list * equations
 
-let dependency earlier index digest =
+let claimed earlier index digest =
   match Stdlib.Hashtbl.find_opt earlier index with
-  | Some (prior, decl) when Stdlib.String.length digest = 65 && digest.[0] = 'd' &&
-      prior = Stdlib.String.sub digest 1 64 -> decl
+  | Some (prior, decl, statement, _) when Stdlib.String.length digest = 65 && digest.[0] = 'd' &&
+      prior = Stdlib.String.sub digest 1 64 -> (decl, statement)
   | _ -> raise Misaligned
+let dependency earlier index digest = Stdlib.fst (claimed earlier index digest)
+(* The statement of an earlier typed claim as written: its context, its
+   premises and its conclusion. *)
+let stated earlier index digest =
+  match Stdlib.snd (claimed earlier index digest) with
+  | Some s -> s
+  | None -> raise Nonlogical
 
 let reference = function
   | Form [Atom "ref"; i] -> nat i
@@ -383,15 +390,353 @@ let index_identification ctx given conclusion =
     if not (index_check entries hs g) then raise Misaligned
   with Nonlogical -> ()
 
-let check_schema earlier id raw goal =
+let schema_source raw =
   let prefix = "schema1 " in
   if not (Stdlib.String.starts_with ~prefix raw) then bad ();
   let start = Stdlib.String.length prefix in
-  let source = parse ~schema:true 33 (Stdlib.String.sub raw start (Stdlib.String.length raw - start)) in
+  parse ~schema:true 33 (Stdlib.String.sub raw start (Stdlib.String.length raw - start))
+let statement raw =
+  match schema_source raw with
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
+          Form (Atom "given" :: Atom "0" :: given); conclusion; _] -> Some (ctx, given, conclusion)
+  | _ -> None
+
+(* SCHEMA-089, SCHEMA-091. The terminal edges `induction` and `instance`
+   and the steps before them are decided again by the extracted
+   terminal_check. Equal subtrees without slots get equal codes. A node the
+   reader expands, resolves or reads through a witness, and a binder type
+   that mentions a slot, leave the verdict to the reader alone. *)
+let terminal_edge = function
+  | Form (Atom ("induction" | "instance") :: _) -> true
+  | Form (Atom "cut" :: Atom "0" :: Form (Atom ("induction" | "instance") :: _) :: _) -> true
+  | _ -> false
+let rec slotted = function
+  | Form (Atom ("ref" | "call" | "member" | "invoke" | "reapply" | "result_call") :: _) -> true
+  | Form xs -> Stdlib.List.exists slotted xs
+  | Atom _ -> false
+let rec expanded = function
+  | Form (Atom ("use" | "match" | "choice" | "branch" | "quotient_eq" | "witness" | "guard_witness" |
+                "case_witness" | "at" | "transport" | "holds" | "lambda" | "pair" | "fiber") :: _) -> true
+  | Form xs -> Stdlib.List.exists expanded xs
+  | Atom _ -> false
+let terminal earlier ctx premises conclusion edge goal =
+  try
+    if Stdlib.List.exists expanded (edge :: conclusion :: Stdlib.List.append ctx premises) then raise Nonlogical;
+    if goal <> PImp (PFalse, PFalse) then raise Misaligned;
+    let width = Stdlib.List.length ctx in
+    let outer = Big_int_Z.big_int_of_int width in
+    let codes = Stdlib.Hashtbl.create 64 in
+    let intern w =
+      match Stdlib.Hashtbl.find_opt codes w with
+      | Some n -> n
+      | None ->
+          let n = Big_int_Z.big_int_of_int (Stdlib.Hashtbl.length codes) in
+          Stdlib.Hashtbl.add codes w n; n in
+    let head tag s kids = Form [Atom "#op"; Atom tag; s; Atom (Stdlib.string_of_int (Stdlib.List.length kids))] in
+    let below = function
+      | Atom _ as s -> Big_int_Z.lt_big_int (nat s) outer
+      | Form _ -> false in
+    let operations = ["add"; "sub"; "mul"; "toInt"; "size"; "value"; "fst"; "snd"; "natSub"; "natDiv";
+                      "natMod"; "truncDiv"; "truncMod"; "euclidDiv"; "euclidMod"] in
+    let rec term w =
+      if not (slotted w) then SOp (intern (Form [Atom "#leaf"; w]), [])
+      else match w with
+        | Form [Atom "ref"; i] -> SVar (nat i)
+        | Form [Atom "ctor"; s; t; x] when not (slotted t) -> SOp (intern (Form [Atom "#ctor"; s; t]), [term x])
+        | Form (Atom "call" :: s :: kids) when below s ->
+            SOp (intern (head "call" s kids), Stdlib.List.map term kids)
+        | Form (Atom tag :: s :: kids) when Stdlib.List.mem tag operations ->
+            SOp (intern (head tag s kids), Stdlib.List.map term kids)
+        | _ -> raise Nonlogical in
+    let typed t = intern (Form [Atom "#type"; t]) in
+    let rec form w =
+      match w with
+      | Form [Atom "top"; Atom "0"] -> STop
+      | Form [Atom "bottom"; Atom "0"] -> SBot
+      | Form [Atom "and"; Atom "0"; a; b] -> SAnd (form a, form b)
+      | Form [Atom "or"; Atom "0"; a; b] -> SOr (form a, form b)
+      | Form [Atom "imp"; Atom "0"; a; b] -> SImp (form a, form b)
+      | Form [Atom "iff"; Atom "0"; a; b] -> SIff (form a, form b)
+      | Form [Atom "all"; Atom "0"; t; b] when not (slotted t) -> SAll (typed t, form b)
+      | Form [Atom "some"; Atom "0"; t; b] when not (slotted t) -> SSome (typed t, form b)
+      | Form (Atom ("all" | "some") :: _) -> raise Nonlogical
+      | _ when not (slotted w) -> SAtom (intern (Form [Atom "#leaf"; w]), [])
+      | Form (Atom ("eq" | "heq" | "lt" | "le" | "contains" as tag) :: s :: kids) ->
+          SAtom (intern (head tag s kids), Stdlib.List.map term kids)
+      | Form (Atom "call" :: s :: kids) when below s -> SAtom (intern (head "call" s kids), Stdlib.List.map term kids)
+      | _ -> raise Nonlogical in
+    let premise = function
+      | Form [Atom "named"; Atom "0"; p] -> form p
+      | h -> form h in
+    let scope = Stdlib.List.map (fun t -> Some (typed t)) in
+    let inner, written = match edge with
+      | Form (Atom "cut" :: Atom "0" :: inner :: (_ :: _ as written)) -> (inner, written)
+      | Form (Atom "cut" :: _) -> raise Misaligned
+      | inner -> (inner, []) in
+    let step = function
+      | Form [Atom "intro"; Atom "0"] -> StepIntro
+      | Form [Atom "lemma"; Atom index; Form [Atom digest; Atom "0"]] ->
+          let (lctx, lgiven, lconclusion) = stated earlier index digest in
+          if Stdlib.List.exists expanded (lconclusion :: Stdlib.List.append lctx lgiven) then raise Nonlogical;
+          StepLemma (scope lctx, Stdlib.List.map premise lgiven, form lconclusion)
+      | _ -> raise Misaligned in
+    let steps = Stdlib.List.map step written in
+    (* The context and the goal that the steps leave, as the reader moves them. *)
+    let rec walk opened g = function
+      | [] -> (opened, g)
+      | Form [Atom "intro"; Atom "0"] :: rest ->
+          (match g with
+           | Form [Atom "all"; Atom "0"; t; b] -> walk (Stdlib.List.append opened [t]) b rest
+           | Form [Atom "imp"; Atom "0"; _; b] -> walk opened b rest
+           | _ -> raise Misaligned)
+      | _ :: rest -> walk opened g rest in
+    let (opened, last) = walk ctx conclusion written in
+    let sedge = match inner with
+      | Form [Atom "induction"; Atom "0"] ->
+          (match last with
+           | Form [Atom "all"; Atom "0"; (Form [Atom "natural"; Atom "0"] as t); _] ->
+               EdgeInduction (typed t, term (Form [Atom "nat_lit"; Atom "0"]),
+                 term (Form [Atom "add"; Atom "0"; Form [Atom "ref"; Atom "0"]; Form [Atom "nat_lit"; Atom "1"]]))
+           | Form [Atom "all"; Atom "0";
+                   (Form [Atom "data"; Atom "0"; _; Form [Atom "variant"; Atom "0"; _];
+                          Form [Atom "variant"; Atom "1"; _]] as t); _] ->
+               EdgeInduction (typed t, term (Form [Atom "ctor"; Atom "0"; t]),
+                 term (Form [Atom "ctor"; Atom "1"; t; Form [Atom "ref"; Atom "0"]]))
+           | _ -> raise Misaligned)
+      | Form (Atom "instance" :: Atom i :: (_ :: _ as ts)) -> EdgeInstance ([], nat (Atom i), Stdlib.List.map term ts)
+      | _ -> raise Misaligned in
+    let hs = Stdlib.List.map premise premises and g = form conclusion in
+    (* The signature of the codes in use: calls of the function parameters,
+       successors of chain types and the literals. *)
+    let keys = Stdlib.Hashtbl.fold (fun w n acc -> (w, n) :: acc) codes [] in
+    let natural = Form [Atom "natural"; Atom "0"] in
+    let signature = Stdlib.List.filter_map (fun (w, n) ->
+      match w with
+      | Form [Atom "#op"; Atom "call"; s; _] ->
+          (match Stdlib.List.nth_opt opened (Big_int_Z.int_of_big_int (nat s)) with
+           | Some (Form (Atom "fn" :: Atom "0" :: (_ :: _ as signature))) when not (slotted (Form signature)) ->
+               (match Stdlib.List.rev signature with
+                | result :: args -> Some (n, (Stdlib.List.rev_map typed args, typed result))
+                | [] -> None)
+           | _ -> None)
+      | Form [Atom "#ctor"; Atom "1"; t] -> Some (n, ([typed t], typed t))
+      | Form [Atom "#leaf"; Form [Atom "nat_lit"; _]] -> Some (n, ([], typed natural))
+      | Form [Atom "#leaf"; Form [Atom "int_lit"; _]] -> Some (n, ([], typed (Form [Atom "integer"; Atom "0"])))
+      | Form [Atom "#leaf"; Form [Atom "ctor"; Atom "0"; t]] -> Some (n, ([], typed t))
+      | _ -> None) keys in
+    let sedge = match sedge with
+      | EdgeInstance (_, i, ts) ->
+          let final = scope opened in
+          if Stdlib.List.exists (fun t -> ttype final signature t = None) ts then raise Nonlogical;
+          EdgeInstance (signature, i, ts)
+      | e -> e in
+    if not (terminal_check (scope ctx) hs g steps sedge) then raise Misaligned
+  with Nonlogical -> ()
+
+(* SCHEMA-086 to SCHEMA-088 (RFC 0064). A Law over the quotients of its
+   definitions block is decided again by the extracted quotient_check. A
+   quotient, a lift and the relation of a quotient have the code of their
+   declaration with every index of the block resolved, so the codes of a
+   claim and of the Law agree whatever the order of their blocks. Equality
+   at a quotient is the code of its relation; the earlier typed claims of
+   the same kind are the claims a Law may cite. A quotient anywhere but as
+   the type of a parameter or of a bound variable, an equality that is not
+   between two values of one quotient and a written `quotient_eq` refuse
+   the Law; a node the reader expands or resolves, a dependent type and a
+   lift argument that is not a parameter of its exact type leave the
+   verdict to the reader alone. *)
+let rec mentions tag = function
+  | Form (Atom t :: _) when t = tag -> true
+  | Form xs -> Stdlib.List.exists (mentions tag) xs
+  | Atom _ -> false
+let rec opened = function
+  | Form (Atom ("ref" | "call" | "use") :: _) -> true
+  | Form xs -> Stdlib.List.exists opened xs
+  | Atom _ -> false
+let quotient_type = function Form [Atom "quot"; _] -> true | _ -> false
+let rec admitted = function
+  | Form [Atom "quot"; _] -> false
+  | Form [Atom ("all" | "some"); Atom "0"; Form [Atom "quot"; _]; b] -> admitted b
+  | Form xs -> Stdlib.List.for_all admitted xs
+  | Atom _ -> true
+let quotient_operations = ["add"; "sub"; "mul"; "toInt"; "size"; "value"; "fst"; "snd"; "pair"; "natSub";
+                           "natDiv"; "natMod"; "truncDiv"; "truncMod"; "euclidDiv"; "euclidMod"]
+let quotient_law earlier kind ctx given conclusion entries =
+  let codes = Stdlib.Hashtbl.create 64 in
+  let intern w =
+    match Stdlib.Hashtbl.find_opt codes w with
+    | Some n -> n
+    | None ->
+        let n = Big_int_Z.big_int_of_int (Stdlib.Hashtbl.length codes) in
+        Stdlib.Hashtbl.add codes w n; n in
+  let head tag s n = Form [Atom "#op"; Atom tag; s; Atom (Stdlib.string_of_int n)] in
+  let equality = intern (head "eq" (Atom "0") 2) in
+  (* The statement reader of one definitions block, its quotients and the
+     lifts a statement uses. *)
+  let reading entries =
+    let table = Stdlib.Array.of_list entries in
+    let count = Stdlib.Array.length table in
+    let canonical = Stdlib.Array.make count (Atom "0") in
+    let position limit k =
+      let n = nat k in
+      if not (Big_int_Z.lt_big_int n (Big_int_Z.big_int_of_int limit)) then raise Nonlogical;
+      Big_int_Z.int_of_big_int n in
+    let rec resolve limit = function
+      | Form [Atom "quot"; k] ->
+          let j = position limit k in
+          (match table.(j) with Form (Atom "quotient" :: _) -> Form [Atom "#quot"; canonical.(j)] | _ -> raise Misaligned)
+      | Form (Atom "use" :: k :: args) ->
+          let j = position limit k in
+          Form (Atom "#use" :: canonical.(j) :: Stdlib.List.map (resolve limit) args)
+      | Form xs -> Form (Stdlib.List.map (resolve limit) xs)
+      | atom -> atom in
+    Stdlib.Array.iteri (fun i d -> canonical.(i) <- resolve i d) table;
+    let typ t =
+      if slotted t then raise Nonlogical;
+      match resolve count t with
+      | Form [Atom "#quot"; _] as q -> intern q
+      | r when mentions "#quot" r -> raise Misaligned
+      | r -> intern (Form [Atom "#type"; r]) in
+    let relation q = intern (Form [Atom "#relation"; q]) in
+    let code j = intern (Form [Atom "#def"; canonical.(j)]) in
+    let result j = match table.(j) with
+      | Form [Atom "definition"; _; _; Form (Atom "context" :: Atom "0" :: params); r; _] -> Some (params, r)
+      | _ -> None in
+    let lift j = match result j with
+      | Some (params, r) -> Stdlib.List.exists quotient_type (r :: params)
+      | None -> false in
+    let valued env = function
+      | Form [Atom "ref"; i] ->
+          (match Stdlib.List.nth_opt env (position (Stdlib.List.length env) i) with
+           | Some (Form [Atom "quot"; _] as t) -> Some (resolve count t)
+           | _ -> None)
+      | Form (Atom "use" :: k :: _) ->
+          (match result (position count k) with
+           | Some (_, (Form [Atom "quot"; _] as r)) -> Some (resolve count r)
+           | _ -> None)
+      | Form (Atom "choice" :: _) -> raise Nonlogical
+      | _ -> None in
+    let arguments env j kids =
+      match result j with
+      | Some (params, _) when lift j ->
+          if Stdlib.List.length params <> Stdlib.List.length kids then raise Misaligned;
+          Stdlib.List.iter2 (fun p x ->
+            match x with
+            | _ when quotient_type p || valued env x <> None -> ()
+            | Form [Atom "ref"; i] when Stdlib.List.nth_opt env (position (Stdlib.List.length env) i) = Some p -> ()
+            | _ -> raise Nonlogical) params kids
+      | _ -> () in
+    let called j = match table.(j) with
+      | Form (Atom "quotient" :: _) -> raise Misaligned
+      | _ -> raise Nonlogical in
+    let rec term env w =
+      match w with
+      | Form [Atom "ref"; i] -> SVar (nat i)
+      | Form (Atom "call" :: s :: kids) ->
+          SOp (intern (head "#apply" (Atom "0") (Stdlib.List.length kids)), SVar (nat s) :: Stdlib.List.map (term env) kids)
+      | Form (Atom "use" :: k :: kids) ->
+          let j = position count k in
+          (match result j with
+           | Some (_, Form [Atom "prop"; _]) -> raise Nonlogical
+           | None -> called j
+           | Some _ -> arguments env j kids; SOp (code j, Stdlib.List.map (term env) kids))
+      | _ when not (opened w) -> SOp (intern (Form [Atom "#leaf"; w]), [])
+      | Form (Atom tag :: s :: kids) when Stdlib.List.mem tag quotient_operations ->
+          SOp (intern (head tag s (Stdlib.List.length kids)), Stdlib.List.map (term env) kids)
+      | _ -> raise Nonlogical in
+    let rec form env w =
+      match w with
+      | Form [Atom "top"; Atom "0"] -> STop
+      | Form [Atom "bottom"; Atom "0"] -> SBot
+      | Form [Atom "and"; Atom "0"; a; b] -> SAnd (form env a, form env b)
+      | Form [Atom "or"; Atom "0"; a; b] -> SOr (form env a, form env b)
+      | Form [Atom "imp"; Atom "0"; a; b] -> SImp (form env a, form env b)
+      | Form [Atom "iff"; Atom "0"; a; b] -> SIff (form env a, form env b)
+      | Form [Atom ("all" | "some" as q); Atom "0"; t; b] ->
+          let body = form (Stdlib.List.append env [t]) b in
+          if q = "all" then SAll (typ t, body) else SSome (typ t, body)
+      | Form [Atom ("eq" | "heq" as tag); Atom "0"; a; b] ->
+          let operands = [term env a; term env b] in
+          (match valued env a, valued env b with
+           | None, None -> SAtom (intern (head tag (Atom "0") 2), operands)
+           | Some x, Some y when tag = "eq" && x = y -> SAtom (relation x, operands)
+           | _ -> raise Misaligned)
+      | Form (Atom ("lt" | "le" | "contains" as tag) :: s :: kids) ->
+          SAtom (intern (head tag s (Stdlib.List.length kids)), Stdlib.List.map (term env) kids)
+      | Form (Atom "call" :: s :: kids) ->
+          SAtom (intern (head "#holds" (Atom "0") (Stdlib.List.length kids)), SVar (nat s) :: Stdlib.List.map (term env) kids)
+      | Form (Atom "use" :: k :: kids) ->
+          let j = position count k in
+          (match result j with
+           | Some (_, Form [Atom "prop"; _]) -> arguments env j kids; SAtom (code j, Stdlib.List.map (term env) kids)
+           | None -> called j
+           | _ -> raise Nonlogical)
+      | _ when not (opened w) -> SAtom (intern (Form [Atom "#leaf"; w]), [])
+      | _ -> raise Nonlogical in
+    let fact env = function
+      | Form [Atom "named"; Atom "0"; p] -> form env p
+      | h -> form env h in
+    let statement c g q = ((Stdlib.List.map typ c, Stdlib.List.map (fact c) g), form c q) in
+    let quotients = Stdlib.List.filter_map (fun j ->
+      match table.(j) with
+      | Form [Atom "quotient"; Atom "0"; _; Form (Atom "context" :: Atom "0" :: binders); c; r] ->
+          if binders <> [] || Stdlib.List.exists (fun t -> mentions t c || mentions t r) ["quot"; "quotient_eq"]
+          then raise Misaligned;
+          let q = Form [Atom "#quot"; canonical.(j)] in
+          Some (QuotientDecl (intern q, typ c, relation q, form [c; c] r))
+      | Form (Atom "quotient" :: _) -> raise Nonlogical
+      | _ -> None) (Stdlib.List.init count (fun j -> j)) in
+    let rec used found = function
+      | Form (Atom "use" :: k :: kids) ->
+          let j = position count k in
+          Stdlib.List.fold_left used (if lift j && not (Stdlib.List.mem j found) then j :: found else found) kids
+      | Form xs -> Stdlib.List.fold_left used found xs
+      | Atom _ -> found in
+    let lifts parts = Stdlib.List.filter_map (fun j ->
+      match result j with
+      | Some (params, r) ->
+          Some (LiftDecl (code j, Stdlib.List.map typ params,
+                          (match r with Form [Atom "prop"; _] -> None | _ -> Some (typ r))))
+      | None -> None) (Stdlib.List.fold_left used [] parts) in
+    (statement, quotients, lifts) in
+  (* The claims: the earlier typed Laws of the same kind, each read by its
+     own block. One that this reading cannot state is no claim. *)
+  let claims = Stdlib.Hashtbl.fold (fun _ (_, _, _, source) found ->
+    match source with
+    | Form (Atom k :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) :: Form (Atom "given" :: Atom "0" :: g) ::
+            q :: _ :: block) when k = kind ->
+        let declared = match block with [Form (Atom "definitions" :: Atom "0" :: es)] -> es | _ -> [] in
+        (try let (statement, _, _) = reading declared in statement c g q :: found
+         with Nonlogical | Misaligned -> found)
+    | _ -> found) earlier [] in
+  let (statement, quotients, lifts) = reading entries in
+  let ((scope, facts), goal) = statement ctx given conclusion in
+  let exemptable = not (Stdlib.List.exists (function Form (Atom "named" :: _) -> true | _ -> false) given) in
+  if not (quotient_check quotients (lifts (conclusion :: given)) equality exemptable claims scope facts goal)
+  then raise Misaligned
+let quotients earlier = function
+  | Form (Atom kind :: Atom _ :: Form (Atom "context" :: Atom "0" :: ctx) :: Form (Atom "given" :: Atom "0" :: given) ::
+          conclusion :: edge :: block) ->
+      if Stdlib.List.exists (mentions "quotient_eq") (conclusion :: edge :: Stdlib.List.append ctx given) then
+        raise Misaligned;
+      (match block with
+       | [Form (Atom "definitions" :: Atom "0" :: entries)]
+         when Stdlib.List.exists (function Form (Atom "quotient" :: _) -> true | _ -> false) entries ->
+           (* QR3. A quotient is the type of a parameter or of a bound variable. *)
+           if not (Stdlib.List.for_all (fun t -> quotient_type t || admitted t) ctx &&
+                   Stdlib.List.for_all admitted (conclusion :: given) && not (mentions "quot" edge))
+           then raise Misaligned;
+           (try quotient_law earlier kind ctx given conclusion entries with Nonlogical -> ())
+       | _ -> ())
+  | _ -> ()
+
+let check_schema earlier id raw goal =
+  let source = schema_source raw in
   (match source with
    | Form (Atom ("law" | "numeric" | "scalar") :: Atom _ :: Form (Atom "context" :: Atom "0" :: ctx) ::
            Form (Atom "given" :: Atom "0" :: given) :: conclusion :: rest) ->
        guard_scope (Stdlib.List.concat [ctx; given; [conclusion]]);
+       quotients earlier source;
        (match source, rest with
         | Form (Atom "law" :: _), [Form [Atom "direct"; Atom "0"]] -> index_identification ctx given conclusion
         | _ -> ())
@@ -399,6 +744,10 @@ let check_schema earlier id raw goal =
   let scalar = Stdlib.String.starts_with ~prefix:"typed:scalar:" id in
   match source with
   | Form (Atom ("scalar" | "numeric") :: _) when scalar -> None
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
+          Form (Atom "given" :: Atom "0" :: given); conclusion; edge]
+      when not scalar && terminal_edge edge ->
+      terminal earlier ctx given conclusion edge goal; None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
           Form (Atom "given" :: Atom "0" :: given); (Form (Atom "eq" :: _) as conclusion);
           (Form (Atom ("direct" | "forall_elim") :: _) as edge)] when not scalar ->
@@ -469,7 +818,8 @@ let obligation earlier = function
            if Stdlib.String.length id <> base + 64 then bad ();
            let declaration = check_schema earlier id (bytes raw) goal in
            let ordinal = Stdlib.string_of_int (Stdlib.Hashtbl.length earlier) in
-           Stdlib.Hashtbl.add earlier ordinal (Stdlib.String.sub id base 64, declaration)
+           Stdlib.Hashtbl.add earlier ordinal
+             (Stdlib.String.sub id base 64, declaration, statement (bytes raw), schema_source (bytes raw))
        | _ -> bad ());
       ReplayObligation (id, list (pair bytes prop) ps, goal, payload e)
   | _ -> bad ()

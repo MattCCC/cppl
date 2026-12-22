@@ -293,6 +293,33 @@ Print Assumptions case_split_execution_sound.
    conclusion holds at every value of the indices satisfying the premises. *)
 Print Assumptions TypedLawReplay.index_check_sound.
 
+(* SCHEMA-089, SCHEMA-091. The extracted decision of the terminal edges
+   `induction` and `instance` after their steps: the goal holds in every
+   environment of the context that satisfies the premises, given the
+   earlier claims the steps name, the chain of the induction type and the
+   typing of the operations. *)
+Print Assumptions TypedLawReplay.terminal_check_sound.
+Print Assumptions TypedLawReplay.induction_check_sound.
+Print Assumptions TypedLawReplay.instance_check_sound.
+Print Assumptions TypedLawReplay.induction_edge.
+Print Assumptions TypedLawReplay.chain_induction.
+Print Assumptions TypedLawReplay.induction_substitution.
+Print Assumptions TypedLawReplay.premise_instance.
+
+(* SCHEMA-086 to SCHEMA-088. The extracted decision of a Law over typed
+   quotients: the earlier claims make each relation an equivalence and
+   each lift the Law uses independent of the representatives, and the Law
+   observes quotient values only by their equality and their lifts, so the
+   opened Law has one truth value for related representatives and states
+   a property of the classes. A component of a constructed pair is its part. *)
+Print Assumptions TypedLawReplay.quotient_check_sound.
+Print Assumptions TypedLawReplay.quotient_equivalence.
+Print Assumptions TypedLawReplay.independence_all.
+Print Assumptions TypedLawReplay.qform_sound.
+Print Assumptions TypedLawReplay.class_reading.
+Print Assumptions TypedLawReplay.pair_components.
+Print Assumptions TypedLawReplay.pair_sigma.
+
 (* SCHEMA-076. A replayed structural proof over reads witnessed by guards
    states one proposition whatever a read means outside its bound. *)
 Theorem guarded_read_execution_sound : forall (C : Linear.context) (M : Linear.model C)

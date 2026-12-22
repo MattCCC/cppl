@@ -5,6 +5,7 @@
 #include "math_elaboration.hpp"
 #include "math_schema.hpp"
 #include "math_typed.hpp"
+#include "math_typed_quotient.hpp"
 
 #include <charconv>
 #include <cstddef>
@@ -21,13 +22,6 @@ namespace {
 using N = artifact::SchemaNode;
 using detail::check;
 
-// SCHEMA-076. The guard where a proposition fails, without a double negation.
-N negated(const N& p) {
-    if (p.tag == "imp" && !p.slot && p.parts.size() == 2 && p.parts[1] == N{"bottom"})
-        return p.parts[0];
-    return {"imp", 0, {p, N{"bottom"}}};
-}
-
 Node call(std::string name, std::vector<Node> arguments, const Node& at) {
     Node list{Form::List, "", at.line};
     list.offset = at.offset;
@@ -39,6 +33,23 @@ Node call(std::string name, std::vector<Node> arguments, const Node& at) {
     return result;
 }
 } // namespace
+
+N negated(const N& p) {
+    if (p.tag == "imp" && !p.slot && p.parts.size() == 2 && p.parts[1] == N{"bottom"})
+        return p.parts[0];
+    return {"imp", 0, {p, N{"bottom"}}};
+}
+
+N boolean_term(N value, const N& type) {
+    if (type.tag != "boolean")
+        return value;
+    if (value == N{"top"} || value == N{"bottom"})
+        return {"decide", 0, {std::move(value)}};
+    if ((value.tag == "choice" || value.tag == "branch") && !value.slot && value.parts.size() == 3)
+        for (std::size_t arm = 1; arm < 3; ++arm)
+            value.parts[arm] = boolean_term(std::move(value.parts[arm]), type);
+    return value;
+}
 
 Node collection_notation(const Node& n) {
     if (n.form == Form::Index) {
@@ -114,6 +125,8 @@ N Encode::telescope(const Node& params) {
 }
 
 N Encode::type(const Node& n) {
+    if (n.form == Form::Name && helpers && typed_quotient(helpers->unit, n.text))
+        return quotient_type(*this, n);
     if (n.form == Form::Name && helpers && helpers->unit.inductives.contains(n.text)) {
         const auto& [position, decl] = helpers->unit.inductives.at(n.text);
         check(!slots.contains(n.text) && decl->parts.size() <= 128, n, "invalid nominal type");
@@ -262,19 +275,24 @@ N Encode::definition(const Node& n) {
         N context{"context"};
         for (const auto& formal : (*decl)[0].parts)
             context.parts.push_back(local.bind(formal));
-        N entry{
-            "definition", 0, {N{"name_" + n.text}, std::move(context), local.type((*decl)[1]), local.expr((*decl)[2])}};
+        auto result = local.type((*decl)[1]);
+        auto body = boolean_term(local.expr((*decl)[2]), result);
+        N entry{"definition", 0, {N{"name_" + n.text}, std::move(context), std::move(result), std::move(body)}};
         --helpers->depth;
         helpers->unit.used_definitions.insert(position);
         helpers->slots.emplace(n.text, helpers->declarations.parts.size());
         helpers->declarations.parts.push_back(std::move(entry));
     }
     N use{"use", helpers->slots.at(n.text)};
+    // A copy: encoding an argument may add a definition to the list.
+    const auto formals = helpers->declarations.parts[use.slot].parts[1].parts;
     for (const auto& argument : n[0].parts) {
         if (argument.form == Form::Type || argument.text == "bool" || helpers->unit.inductives.contains(argument.text))
             use.parts.push_back(type(argument));
         else if (argument.form == Form::Number)
             use.parts.push_back({"numeral", numeral(argument)});
+        else if (use.parts.size() < formals.size())
+            use.parts.push_back(boolean_term(expr(argument), formals[use.parts.size()]));
         else
             use.parts.push_back(expr(argument));
     }
@@ -286,6 +304,12 @@ N Encode::definition(const Node& n) {
 // or key membership. The reader resolves and checks the chosen witness as
 // if it had been written.
 N Encode::implicit_witness(const N& collection, const N& key, const Node& n) const {
+    if (construction(collection)) {
+        if (auto found = witnessed(bound_of(collection, key, n)))
+            return std::move(*found);
+        detail::reject(n, "this read of a constructed collection needs a proof of its bound in scope: name a "
+                          "premise, bind a branch case or guard it with '==>', '&&' or '?:' (SCHEMA-085)");
+    }
     const N bound{"lt", 0, {key, N{"size", 0, {collection}}}};
     const N member{"contains", 0, {collection, key}};
     const auto proves = [&](const std::string& name) {
@@ -324,8 +348,12 @@ N Encode::type_of(const N& value) const {
         return {"integer"};
     if ((tag == "add" || tag == "sub" || tag == "mul") && !value.parts.empty())
         return type_of(value.parts[0]);
-    if (tag == "choice" && value.parts.size() == 3)
-        return type_of(value.parts[1]);
+    if (tag == "decide")
+        return {"boolean"};
+    if (tag == "choice" && value.parts.size() == 3) {
+        auto first = type_of(value.parts[1]);
+        return first.tag.empty() ? type_of(value.parts[2]) : first;
+    }
     if (tag == "ref" || tag == "call") {
         const auto found = slot_types.find(value.slot);
         if (found == slot_types.end())
@@ -336,6 +364,8 @@ N Encode::type_of(const N& value) const {
     }
     if (tag == "use" && helpers && value.slot < helpers->declarations.parts.size())
         return helpers->declarations.parts[value.slot].parts[2];
+    if (construction(value))
+        return construction_type(value);
     if ((tag == "at" || tag == "value") && !value.parts.empty()) {
         const auto subject = type_of(value.parts[0]);
         if (tag == "value")
@@ -386,8 +416,12 @@ N Encode::guarded(const Node& n, N guard) {
 }
 
 N Encode::expr(const Node& n) {
+    return settled(encoded(n), n);
+}
+
+N Encode::encoded(const Node& n) {
     if (n.form == Form::Index || (n.form == Form::Member && (n.text.empty() || !dictionaries.contains(n.text))))
-        return expr(collection_notation(n));
+        return encoded(collection_notation(n));
     if (n.form == Form::Apply && n.text == "branch") {
         const auto& args = n[0];
         check(!names.contains(n.text) && args.parts.size() == 4 && args[1].form == Form::Name, n,
@@ -399,7 +433,11 @@ N Encode::expr(const Node& n) {
         auto otherwise = scoped;
         scoped.facts.insert_or_assign(args[1].text, guard);
         otherwise.facts.insert_or_assign(args[1].text, N{"imp", 0, {guard, N{"bottom"}}});
-        return {"branch", 0, {std::move(guard), scoped.expr(args[2]), otherwise.expr(args[3])}};
+        auto yes = scoped.expr(args[2]);
+        auto no = otherwise.expr(args[3]);
+        yes = boolean_term(std::move(yes), otherwise.type_of(no));
+        no = boolean_term(std::move(no), scoped.type_of(yes));
+        return {"branch", 0, {std::move(guard), std::move(yes), std::move(no)}};
     }
     if ((n.form == Form::Name || n.form == Form::Apply) && helpers && helpers->unit.constructors.contains(n.text)) {
         const auto& [parent, ordinal] = helpers->unit.constructors.at(n.text);
@@ -438,6 +476,8 @@ N Encode::expr(const Node& n) {
         auto condition = expr(n[0]);
         auto yes = guarded(n[1], condition);
         auto no = guarded(n[2], negated(condition));
+        yes = boolean_term(std::move(yes), type_of(no));
+        no = boolean_term(std::move(no), type_of(yes));
         return {"choice", 0, {std::move(condition), std::move(yes), std::move(no)}};
     }
     if (n.form == Form::Family) {
@@ -496,7 +536,7 @@ N Encode::expr(const Node& n) {
     if (n.form == Form::Apply &&
         (n.text == "value" || n.text == "size" || n.text == "at" || n.text == "transport" ||
          detail::model_operation(n.text) || n.text == "heq" || n.text == "fst" || n.text == "snd" || n.text == "up" ||
-         n.text == "down" || n.text == "holds" || n.text == "decide" || n.text == "toInt")) {
+         n.text == "down" || n.text == "holds" || n.text == "decide" || n.text == "toInt" || n.text == "pair")) {
         check(!slots.contains(n.text) && !parameters.contains(n.text), n, "ambiguous intrinsic");
         N node{n.text};
         for (const auto& arg : n[0].parts) {
@@ -510,10 +550,30 @@ N Encode::expr(const Node& n) {
             else
                 node.parts.push_back(expr(arg));
         }
+        if ((n.text == "at" || n.text == "contains") && node.parts.size() >= 2) {
+            const auto collection = type_of(node.parts[0]);
+            if ((collection.tag == "set" || collection.tag == "map") && !collection.parts.empty())
+                node.parts[1] = boolean_term(std::move(node.parts[1]), collection.parts[0]);
+        }
+        const bool constructed = !node.parts.empty() && construction(node.parts[0]);
+        if (n.text == "at" && node.parts.size() >= 2)
+            check(!reads_construction(node.parts[0]) && !reads_construction(node.parts[1]), n,
+                  "the collection and the index of a read read no constructed collection themselves (SCHEMA-085)");
         if (n.text == "at" && node.parts.size() == 2)
             node.parts.push_back(implicit_witness(node.parts[0], node.parts[1], n));
+        else if (n.text == "at" && constructed && node.parts.size() == 3) {
+            const auto fact = facts.find(n[0][2].text);
+            check(fact != facts.end() && fact->second == bound_of(node.parts[0], node.parts[1], n), n[0][2],
+                  "missing or mismatched proof of the bound of this read (SCHEMA-085)");
+        }
+        if (n.text == "size" && constructed && node.parts.size() == 1)
+            return size_of(node.parts[0], n);
+        if (n.text == "contains" && constructed && node.parts.size() == 2)
+            return membership(node.parts[0], node.parts[1], guards.size(), 0, n);
         return node;
     }
+    if (n.form == Form::Apply && construction(N{n.text}) && !slots.contains(n.text) && !parameters.contains(n.text))
+        return construct(n);
     if (n.form == Form::Apply && structures && structures->contains(n.text)) {
         N record{"record", 0, {N{"name_" + n.text}}};
         for (const auto& arg : n[0].parts)
@@ -522,8 +582,15 @@ N Encode::expr(const Node& n) {
     }
     if (n.form == Form::Apply) {
         N call{"call", index(n)};
-        for (const auto& arg : n[0].parts)
-            call.parts.push_back(expr(arg));
+        const auto signature = slot_types.find(call.slot);
+        const bool typed = signature != slot_types.end() && signature->second.tag == "fn";
+        for (const auto& arg : n[0].parts) {
+            auto value = expr(arg);
+            const auto position = call.parts.size();
+            if (typed && position + 1 < signature->second.parts.size())
+                value = boolean_term(std::move(value), signature->second.parts[position]);
+            call.parts.push_back(std::move(value));
+        }
         return call;
     }
     if (n.form == Form::Unary && n.text == "!")
@@ -535,9 +602,9 @@ N Encode::expr(const Node& n) {
     const bool guard = n.text == "==>" || n.text == "&&" || n.text == "||";
     auto b = !guard ? expr(n[1]) : guarded(n[1], n.text == "||" ? negated(a) : a);
     if (n.text == "!=")
-        return {"imp", 0, {N{"eq", 0, {a, b}}, N{"bottom"}}};
+        return {"imp", 0, {equality(std::move(a), std::move(b), n), N{"bottom"}}};
     if (n.text == "==")
-        return {"eq", 0, {a, b}};
+        return equality(std::move(a), std::move(b), n);
     if (n.text == "<" || n.text == "<=")
         return {n.text == "<" ? "lt" : "le", 0, {a, b}};
     if (n.text == ">" || n.text == ">=")

@@ -2895,15 +2895,64 @@ math-value-type-checked	compiler/driver/src/math_proofs.cpp	check(reading.types.
 math-value-capture-avoided	compiler/driver/src/math_proofs.cpp	if (uses(value, binder))	if (false && uses(value, binder))	^e2e_math_value_bindings$
 math-value-name-fresh	compiler/driver/src/math_proofs.cpp	std::ranges::any_of(definitions, [&](const auto& definition) { return definition.first == name; });	false;	^e2e_math_value_bindings$
 math-value-annotation-kind	compiler/driver/src/math_proofs.cpp	(**binder)[0].text == (applied ? "@Family" : "@Type");	true;	^e2e_math_value_bindings$
-math-value-scope-ended	compiler/driver/src/math_proofs.cpp	~Scope() { definitions.erase(definitions.begin() + static_cast<std::ptrdiff_t>(mark), definitions.end()); }	~Scope() { (void)mark; }	^e2e_math_value_bindings$
+math-value-scope-ended	compiler/driver/src/math_proofs.cpp	definitions.erase(definitions.begin() + static_cast<std::ptrdiff_t>(mark), definitions.end());	(void)mark;	^e2e_math_value_bindings$
 math-binding-guard-witness	compiler/driver/src/math_proofs.cpp	if (guards[i] == condition)	if (false && guards[i] == condition)	^e2e_math_proof_bindings$
 math-binding-guard-negated	compiler/driver/src/math_proofs.cpp	const N guard = n.tag != "or" ? first	const N guard = true ? first	^e2e_math_proof_bindings$
+math-statement-owed-antecedent	compiler/driver/src/math_proof_statements.cpp	while (!wanted(result) && binary(result, "==>")) {	while (false && !wanted(result) && binary(result, "==>")) {	^e2e_math_proof_statements$
+math-statement-rewrite-occurs	compiler/driver/src/math_proof_statements.cpp	check(count != 0, law,	check(true, law,	^e2e_math_proof_statements$
+math-statement-transport-antecedent	compiler/driver/src/math_proof_statements.cpp	if (to && from) {	if (false && to && from) {	^e2e_math_proof_statements$
+math-statement-case-twice	compiler/driver/src/math_proof_statements.cpp	check(slot == nullptr, law,	check(true, law,	^e2e_math_proof_statements$
+math-statement-case-missing	compiler/driver/src/math_proof_statements.cpp	check(arms[k] != nullptr, law,	check(true, law,	^e2e_math_proof_statements$
+math-statement-case-arity	compiler/driver/src/math_proof_statements.cpp	check(arm.omitted || arm.binders.size() == fields, law,	check(true, law,	^e2e_math_proof_statements$
+math-statement-components-count	compiler/driver/src/math_proof_statements.cpp	check(arm.binders.size() == count, law,	check(true, law,	^e2e_math_proof_statements$
+math-induction-chain	compiler/driver/src/math_proof_induction.cpp	check(natural || chain != nullptr || enumeration != nullptr, law,	check(true, law,	^e2e_math_proof_induction$
+math-induction-arm-twice	compiler/driver/src/math_proof_induction.cpp	check(taken == nullptr, law,	check(true, law,	^e2e_math_proof_induction$
+math-induction-arm-missing	compiler/driver/src/math_proof_induction.cpp	check(arms.at(k) != nullptr, law,	check(true, law,	^e2e_math_proof_induction$
+math-induction-arity	compiler/driver/src/math_proof_induction.cpp	check(arms.at(k)->binders.size() == k, law,	check(true, law,	^e2e_math_proof_induction$
+math-induction-generalised	compiler/driver/src/math_proof_induction.cpp	if (!about)	if (true)	^e2e_math_proof_induction$
+math-instance-fallback	compiler/driver/src/math_proofs.cpp	return instantiated(frame, *index, arguments, std::move(whole), exact, range);	return std::nullopt;	^e2e_math_proof_induction$
+math-instance-restated	compiler/driver/src/math_proofs.cpp	restated.apply(whole);	(void)restated;	^e2e_math_proof_induction$
+math-rewrite-law-typed	compiler/driver/src/math_proofs.cpp	if (uses(earlier[2], binder.text))	if (false && uses(earlier[2], binder.text))	^e2e_math_proof_induction$
+math-case-subject-read	compiler/driver/src/math_typed.cpp	const bool inductive = subject("data");	const bool inductive = !inductives.empty();	^e2e_math_proof_induction$
+math-case-subject-leading	compiler/driver/src/math_typed.cpp	if (leading->parts[0].tag == tag)	if (false)	^(e2e_math_proof_statements|e2e_math_proof_induction)$
+math-case-match-opaque	compiler/driver/src/math_typed.cpp	const bool arithmetic = !product && !opaque && numeric(statement)	const bool arithmetic = !product && numeric(statement)	^e2e_math_proof_induction$
+math-case-automatic	compiler/driver/src/math_proofs.cpp	statement.kind = frontend::ProofStatementKind::Induction;	statement.kind = frontend::ProofStatementKind::Reflexivity;	^e2e_math_proof_induction$
+math-case-enumeration	compiler/driver/src/math_proof_induction.cpp	else if (statement.keyword.length == 0 &&	else if (false &&	^e2e_math_proof_induction$
+math-cases-bool	compiler/driver/src/math_proof_statements.cpp	read(frame, {subject}).types.at(0).tag == "boolean")	read(frame, {subject}).types.at(0).tag == "bool")	^e2e_math_proof_bool_cases$
 collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
 typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
+construction-witness-encloses	compiler/driver/src/math_constructions.cpp	const bool inner_guard = witness.tag == "guard_witness" && witness.slot >= base;	const bool inner_guard = false;	^e2e_collection_constructions$
+construction-concat-second-guard	compiler/driver/src/math_constructions.cpp	index(d), length(d)), guard_witness(base + 2));	index(d), length(d)), guard_witness(base + 1));	^e2e_collection_constructions$
+construction-extensional-sizes	compiler/driver/src/math_constructions.cpp	auto lengths = lift(binary("eq", size_of(a, n), size_of(b, n)), from, n);	auto lengths = lift(binary("eq", size_of(a, n), size_of(a, n)), from, n);	^e2e_collection_constructions$
+construction-difference-negates	compiler/driver/src/math_constructions.cpp	second = negated(second);	(void)0;	^e2e_collection_constructions$
+construction-put-member	compiler/driver/src/math_constructions.cpp	if (tag == "insert" || tag == "put") {	if (tag == "insert") {	^e2e_collection_constructions$
+boolean-literal-decided	compiler/driver/src/math_encode.cpp	if (value == N{"top"} || value == N{"bottom"})	if (false)	^e2e_typed_conversions$
+construction-read-nested	compiler/driver/src/math_encode.cpp	check(!reads_construction(node.parts[0]) && !reads_construction(node.parts[1]), n,	check(true, n,	^e2e_collection_constructions$
 typed-law-actual-equality-domain	compiler/artifact/src/evidence_quantifiers.cpp	if (infer_type(actual, context) == domain)	if (true)	^unit_evidence_test$
+terminal-edge-dispatch	compiler/artifact/src/evidence_schema.cpp	const bool terminal = detail::terminal_edge(law.parts[3]);	const bool terminal = false;	^unit_evidence_test$
+terminal-induction-edge-shape	compiler/artifact/src/evidence_terminal.cpp	require(!edge.slot && edge.parts.empty(), "malformed induction edge");	require(true, "malformed induction edge");	^unit_evidence_test$
+terminal-instance-edge-shape	compiler/artifact/src/evidence_terminal.cpp	require(!edge.parts.empty() && edge.parts.size() <= kTerms, "malformed premise instance");	require(edge.parts.size() <= kTerms, "malformed premise instance");	^unit_evidence_test$
+terminal-induction-goal	compiler/artifact/src/evidence_terminal.cpp	require(shape(goal, "all", 2), "induction needs a universally quantified goal");	require(goal.parts.size() == 2, "induction needs a universally quantified goal");	^unit_evidence_test$
+terminal-induction-natural	compiler/artifact/src/evidence_terminal.cpp	if (shape(type, "natural", 0)) {	if (false) {	^unit_evidence_test$
+terminal-induction-chain	compiler/artifact/src/evidence_terminal.cpp	require(chain(type, zero, successor, context), kChain);	require(true, kChain);	^unit_evidence_test$
+terminal-induction-successor-field	compiler/artifact/src/evidence_terminal.cpp	return infer_type(zero, context) == type && infer_type(successor, inner) == type;	return infer_type(zero, context) == type;	^unit_evidence_test$
+terminal-induction-step-scope	compiler/artifact/src/evidence_terminal.cpp	auto next = rebase(motive, c, c + 1, &successor);	auto next = rebase(motive, c, c, &successor);	^unit_evidence_test$
+terminal-induction-expanded	compiler/artifact/src/evidence_terminal.cpp	definitions.expand(claim, context);	(void)definitions;	^unit_evidence_test$
+terminal-induction-base	compiler/artifact/src/evidence_terminal.cpp	require(present(std::move(base)), "induction base case is not among the premises");	require(true, "induction base case is not among the premises");	^unit_evidence_test$
+terminal-induction-step	compiler/artifact/src/evidence_terminal.cpp	require(present(std::move(step)), "induction step is not among the premises");	require(true, "induction step is not among the premises");	^unit_evidence_test$
+terminal-instance-premise	compiler/artifact/src/evidence_terminal.cpp	require(edge.slot < given.size(), "premise instance names no premise in force");	require(edge.slot <= given.size(), "premise instance names no premise in force");	^unit_evidence_test$
+terminal-instance-binders	compiler/artifact/src/evidence_terminal.cpp	require(shape(fact, "all", 2), "premise instance has more terms than its premise has binders");	require(fact.parts.size() == 2, "premise instance has more terms than its premise has binders");	^unit_evidence_test$
+terminal-instance-type	compiler/artifact/src/evidence_terminal.cpp	require(infer_type(term, context) == fact.parts[0], "premise instance term has another type than its binder");	require(true, "premise instance term has another type than its binder");	^unit_evidence_test$
+terminal-instance-goal	compiler/artifact/src/evidence_terminal.cpp	require(fact == goal, "premise instance differs from the goal");	require(true, "premise instance differs from the goal");	^unit_evidence_test$
 instance-unread-binder	compiler/driver/src/math_instances.cpp	(match.complete() || (inputs.empty() && fill(match)))	(match.complete())	^e2e_typed_laws$
 instance-unread-type	compiler/driver/src/math_instances.cpp	N{"ref", static_cast<std::size_t>(found - context->begin())}	N{"ref", 0}	^e2e_typed_laws$
+quotient-equivalence-claims	compiler/artifact/src/evidence_quotient.cpp	if (!proven(reflexive, prefix) || !proven(symmetric, prefix) || !proven(transitive, prefix))	if (!proven(reflexive, prefix) || !proven(symmetric, prefix))	^unit_quotient_reader_test$
+quotient-lift-independence	compiler/artifact/src/evidence_quotient.cpp	if (!proven(opened(statement), prefix))	if (false && !proven(opened(statement), prefix))	^unit_quotient_reader_test$
+quotient-independence-self	compiler/artifact/src/evidence_quotient.cpp	if (statement == law)	if (false)	^unit_quotient_reader_test$
+quotient-observation	compiler/artifact/src/evidence_quotient.cpp	if (!admitted)	if (false && !admitted)	^unit_quotient_reader_test$
+quotient-equality-relation	compiler/artifact/src/evidence_definitions.cpp	n = relation(n.slot, n.parts[0], n.parts[1], context);	n.tag = "eq";	^unit_quotient_reader_test$
+quotient-pair-typed	compiler/artifact/src/evidence_definitions.cpp	(void)pair_type(n.parts[0], context);	(void)context;	^unit_quotient_reader_test$
 converted-booleans-opposite-sense	compiler/automation/src/converted_booleans.cpp	const bool equal = (comparison->op == k::PrimOp::Equal) == (stated->value == 1);	const bool equal = comparison->op == k::PrimOp::Equal;	^unit_arithmetic_test$
 MUTATIONS
 )
@@ -3020,6 +3069,18 @@ replay-guard-disjunction	tools/formal/replay_driver.ml	-> GOr (skeleton a, skele
 replay-guard-read	tools/formal/replay_driver.ml	GAtom (number 0, [((number (condition s i), nat w), number 0)])	GAtom (number 0, [])	^formal_coq_typed_replay_boundary$
 replay-index-check	tools/formal/replay_driver.ml	if not (index_check entries hs g) then	if not (index_check entries hs g || true) then	^formal_coq_typed_replay_boundary$
 replay-index-equation	tools/formal/replay_driver.ml	IndexEq (index_slot a, index_slot b)	IndexEq (index_slot a, index_slot a)	^formal_coq_typed_replay_boundary$
+replay-terminal-check	tools/formal/replay_driver.ml	if not (terminal_check (scope ctx) hs g steps sedge) then	if not (terminal_check (scope ctx) hs g steps sedge || true) then	^formal_coq_typed_replay_boundary$
+replay-terminal-goal	tools/formal/replay_driver.ml	if goal <> PImp (PFalse, PFalse) then raise Misaligned;	if false then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-terminal-successor	tools/formal/replay_driver.ml	Form [Atom "ref"; Atom "0"]; Form [Atom "nat_lit"; Atom "1"]	Form [Atom "ref"; Atom "0"]; Form [Atom "nat_lit"; Atom "0"]	^formal_coq_typed_replay_boundary$
+replay-terminal-chain	tools/formal/replay_driver.ml	Form [Atom "ctor"; Atom "1"; t; Form [Atom "ref"; Atom "0"]]	Form [Atom "ctor"; Atom "0"; t]	^formal_coq_typed_replay_boundary$
+replay-terminal-terms	tools/formal/replay_driver.ml	EdgeInstance ([], nat (Atom i), Stdlib.List.map term ts)	EdgeInstance ([], nat (Atom i), Stdlib.List.rev_map term ts)	^formal_coq_typed_replay_boundary$
+replay-quotient-check	tools/formal/replay_driver.ml	if not (quotient_check quotients	if false && not (quotient_check quotients	^formal_coq_typed_replay_boundary$
+replay-quotient-relation	tools/formal/replay_driver.ml	SAtom (relation x, operands)	SAtom (intern (head tag (Atom "0") 2), operands)	^formal_coq_typed_replay_boundary$
+replay-quotient-lifts	tools/formal/replay_driver.ml	(lifts (conclusion :: given))	[]	^formal_coq_typed_replay_boundary$
+replay-quotient-exempt	tools/formal/replay_driver.ml	let exemptable = not (	let exemptable = true || not (	^formal_coq_typed_replay_boundary$
+replay-quotient-canonical	tools/formal/replay_driver.ml	-> Form [Atom "#quot"; canonical.(j)] |	-> Form [Atom "#quot"; Atom (Stdlib.string_of_int j)] |	^formal_coq_typed_replay_boundary$
+replay-quotient-admitted	tools/formal/replay_driver.ml	Stdlib.List.for_all admitted (conclusion :: given)	true	^formal_coq_typed_replay_boundary$
+replay-quotient-forged	tools/formal/replay_driver.ml	Stdlib.List.exists (mentions "quotient_eq")	Stdlib.List.exists (mentions "#none")	^formal_coq_typed_replay_boundary$
 REPLAY
 )
 

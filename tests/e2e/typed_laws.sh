@@ -2828,7 +2828,7 @@ CPP
 refuse 'different choice arm types' <<'CPP'
 law guardedEq(@Map<@Z,bool> a,@Map<@Z,bool> b)
     expects(forall(@Z i){(contains(a,i) <==> contains(b,i)) &&
-             (branch(contains(b,i),p,at(b,i,p),false)==branch(contains(a,i),q,at(a,i,q),false))})
+             (branch(contains(b,i),p,at(b,i,p),@Z(0))==branch(contains(a,i),q,at(a,i,q),@Z(0)))})
     proves(a==b);
 CPP
 
@@ -3153,8 +3153,9 @@ CPP
 refuse 'this fact is not universally quantified and takes no arguments' <<'CPP'
 law bad(@Type T,@Fn<T,@Prop> P,T x) expects(h : P(x)) proves(P(x)) { exact h(x); }
 CPP
-refuse "'rewrite' is not available in the proof of a mathematical Law" <<'CPP'
-law bad(@Type T,@Fn<T,T> f,T a,T b) expects(h : a==b) proves(f(a)==f(b)) { rewrite h; refl; }
+refuse "'induction' takes a variable of a chain inductive type or of @N, and 'l' is neither" <<'CPP'
+@inductive Light { Stop; Go; }
+law bad(Light l) proves(l==l) { induction l; }
 CPP
 refuse 'refl needs an equality whose sides are definitionally equal' <<'CPP'
 law bad(@Type T,T a,T b) expects(h : a==b) proves(a==b) { refl; }

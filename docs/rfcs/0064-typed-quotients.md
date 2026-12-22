@@ -2,7 +2,18 @@
 
 ## Status and scope
 
-Proposed for C++L 1.2.0; not implemented. The scalar quotient of SCHEMA-012
+Implemented in part for C++L 1.2.0 as SCHEMA-086 to SCHEMA-088, with these
+differences from the design below. The reader finds the equivalence and
+independence claims by comparing each opened statement with the prefix claims,
+and the declaration states them as Laws of the unit, so a claim that is not
+proven fails the unit. `pair(a, b)` is non-dependent: both components have
+ordinary types. Quotients are closed (no static parameters), lifts bind values
+only, and a quotient type inside a function type or a collection is refused.
+A definition may return a dependent pair. The Rocq counterparts of QR2 to QR6
+and of the pair rules are in `TypedLawReplay.v`, so the reference checker
+decides a Law over quotients again. `@Q` and `@R` stay refused.
+
+The original proposal follows. The scalar quotient of SCHEMA-012
 (one unrestricted scalar carrier, a quantifier-free relation, scalar lifts)
 stays as it is and is not extended. This RFC gives typed Law units one
 general quotient mechanism over which the mathematical library defines `@Q`
@@ -174,6 +185,6 @@ bound property, which needs moduli chosen from existence proofs (SCHEMA-040).
 ## Alternatives
 
 - Extending the scalar certificate to tuples and quantified relations
-  duplicates the typed reader and is refused by D8.
+  duplicates the typed reader: two mechanisms would state one meaning.
 - A quotient as an axiomatized type with a projection and a lifting
   principle adds trusted constants; the setoid reading adds none.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-027 SCHEMA-032
+# SPEC: SCHEMA-027 SCHEMA-032 SCHEMA-007
 # `@Z(e)` and `@N(e)` of any natural or integer expression in a typed
 # Law are the existing operations, with the certificate of `toInt` or of e.
 set -euo pipefail
@@ -80,4 +80,83 @@ law bad(@Type T, @Z z) expects (@Z(0) <= z) proves (@N(z) == @N(z));
 CPP
 refuse "'@N(e)' of an integer, which owes '@Z(0) <= e' (SCHEMA-032), has no typed node" <<'CPP'
 law bad(@Type T, @N n) proves (@N(@Z(n)) == n);
+CPP
+
+# SCHEMA-007: `true` and `false` where a `bool` value is expected (an
+# argument, an operand of `==` with a `bool`, an arm, a definition body, a
+# stored or looked-up element) are the decisions `decide(true)` and
+# `decide(false)`, with their certificate; as propositions they stay.
+decided() {
+    mkdir -p "$1"
+    cat > "$1/law.cpp"
+    for std in c++17 c++20 c++23; do
+        (cd "$1" && "$cppl" -std=$std -fsyntax-only law.cpp --cppl-emit-evidence=law.$std.ev)
+        "$recheck" "$1/law.$std.ev" > "$1/report.$std"
+        grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 9 obligations,' \
+            "$1/report.$std"
+    done
+    cmp "$1/law.c++17.ev" "$1/law.c++20.ev"
+    cmp "$1/law.c++20.ev" "$1/law.c++23.ev"
+}
+decided literal <<'CPP'
+law pred(@Type T, @Fn<bool, @Prop> P) expects (P(true)) proves (P(true));
+
+law compared(@Type T, bool x) expects (x == true) proves (true == x);
+
+law called(@Type T, @Fn<bool, bool> f) proves (f(false) == f(false));
+
+@def flip(bool x) : bool = x == true ? false : true;
+law defined(@Type T) proves (flip(true) == false && flip(false) == true);
+
+law split(@Type T, @Fn<bool, @Prop> P, bool b) expects (P(true), P(false)) proves (P(b));
+
+law chosen(@Type T, bool x, @N i) proves ((i < @N(1) ? true : x) == (i < @N(1) ? true : x));
+
+law branched(@Type T, bool x, @N i) proves (branch(i < @N(1), h, false, x) == branch(i < @N(1), h, false, x));
+
+law stored(@Type T, @Seq<bool> s, @N i) expects (h : i < size(s)) proves (update(s, i, true)[i] == true);
+
+law member(@Type T, @Set<bool> a, @Map<bool, @N> m, @N v) proves (contains(insert(a, false), false) && contains(put(m, true, v), true));
+CPP
+decided written <<'CPP'
+law pred(@Type T, @Fn<bool, @Prop> P) expects (P(decide(true))) proves (P(decide(true)));
+
+law compared(@Type T, bool x) expects (x == decide(true)) proves (decide(true) == x);
+
+law called(@Type T, @Fn<bool, bool> f) proves (f(decide(false)) == f(decide(false)));
+
+@def flip(bool x) : bool = x == decide(true) ? decide(false) : decide(true);
+law defined(@Type T) proves (flip(decide(true)) == decide(false) && flip(decide(false)) == decide(true));
+
+law split(@Type T, @Fn<bool, @Prop> P, bool b) expects (P(decide(true)), P(decide(false))) proves (P(b));
+
+law chosen(@Type T, bool x, @N i) proves ((i < @N(1) ? decide(true) : x) == (i < @N(1) ? decide(true) : x));
+
+law branched(@Type T, bool x, @N i) proves (branch(i < @N(1), h, decide(false), x) == branch(i < @N(1), h, decide(false), x));
+
+law stored(@Type T, @Seq<bool> s, @N i) expects (h : i < size(s)) proves (update(s, i, decide(true))[i] == decide(true));
+
+law member(@Type T, @Set<bool> a, @Map<bool, @N> m, @N v) proves (contains(insert(a, decide(false)), decide(false)) && contains(put(m, decide(true), v), decide(true)));
+CPP
+cmp literal/law.c++20.ev written/law.c++20.ev
+# A `false` arm beside a `bool` read is the value false: pointwise
+# evidence with that default proves the equality of two maps.
+cat > arms.cpp <<'CPP'
+law guardedEq(@Map<@Z,bool> a,@Map<@Z,bool> b)
+    expects(forall(@Z i){(contains(a,i) <==> contains(b,i)) &&
+             (branch(contains(b,i),p,at(b,i,p),false)==branch(contains(a,i),q,at(a,i,q),false))})
+    proves(a==b);
+CPP
+for std in c++17 c++20 c++23; do
+    "$cppl" -std=$std -fsyntax-only arms.cpp --cppl-emit-evidence=arms.$std.ev
+    "$recheck" arms.$std.ev > arms.$std
+    grep -Fq '1 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 1 obligations,' \
+        arms.$std
+done
+# The decision keeps its value: true and false stay apart.
+refuse "typed Law is not proven" <<'CPP'
+law bad(@Type T, @Fn<bool, @Prop> P) expects (P(true)) proves (P(false));
+CPP
+refuse "typed Law is not proven" <<'CPP'
+law bad(@Type T, bool x) expects (x == true) proves (x == false);
 CPP

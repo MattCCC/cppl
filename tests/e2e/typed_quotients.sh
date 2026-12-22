@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# SPEC: SCHEMA-086 SCHEMA-087 SCHEMA-088
+# Typed quotients (RFC 0064): a quotient over a pair or function carrier is
+# read as its relation, its equivalence and each lift's independence are
+# proven Laws before any use, and a value of it is observed only by its lifts
+# and by equality. Each accepted unit is checked from source to independent
+# replay and leaves no trace in the projection; each refusal names its rule.
+set -euo pipefail
+cppl=$1
+recheck=$5
+mkdir -p "$3"
+cd "$(mktemp -d "$3/quotients.XXXXXXXX")"
+
+accept() {
+    local name=$1 count=$2
+    cat > "$name.cpp"
+    "$cppl" -std=c++20 -fsyntax-only "$name.cpp" --cppl-emit-evidence="$name.ev" \
+        --cppl-emit-projection="$name.ii"
+    "$recheck" "$name.ev" > "$name.log"
+    grep -Fq "$count proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $count obligations," "$name.log"
+    if grep -Eq '@quotient|@lift|@Sigma|@Fn|pair\(' "$name.ii"; then exit 1; fi
+}
+
+refuse() {
+    local name=$1 reason=$2
+    cat > "$name.cpp"
+    if "$cppl" -std=c++20 -fsyntax-only "$name.cpp" --cppl-emit-evidence="$name.ev" > "$name.out" 2> "$name.err"; then
+        exit 1
+    fi
+    grep -Fq "$reason" "$name.err"
+    test ! -s "$name.ev"
+}
+
+diff='@quotient Diff(@Sigma(@Z n){@Z} p, @Sigma(@Z n){@Z} q) = fst(p) + snd(q) == fst(q) + snd(p);'
+
+# SCHEMA-086, SCHEMA-087, SCHEMA-088. The integers as differences of pairs:
+# three equivalence claims, one independence claim per quotient parameter of
+# each lift, and the four Laws, which read equality as the relation.
+accept difference 11 <<CPP
+$diff
+@lift amount(Diff p) : @Z = fst(p) - snd(p);
+@lift negate(Diff p) : Diff = pair(snd(p), fst(p));
+@lift plus(Diff p, Diff q) : Diff = pair(fst(p) + fst(q), snd(p) + snd(q));
+law same(Diff a, Diff b) expects(a == b) proves(amount(a) == amount(b));
+law commutes(Diff a, Diff b) proves(plus(a, b) == plus(b, a));
+law negation(Diff a) proves(amount(negate(a)) == @Z(0) - amount(a));
+law reflexive(Diff a) proves(a == a);
+CPP
+
+# SCHEMA-086. Functions equal at every argument, over a function carrier.
+accept extensional 5 <<'CPP'
+@quotient Ext(@Fn<@N,@Z> f, @Fn<@N,@Z> g) = forall(@N k){f(k) == g(k)};
+@lift head(Ext f) : @Z = f(@N(0));
+law heads(Ext a, Ext b) expects(a == b) proves(head(a) == head(b));
+CPP
+
+# SCHEMA-012, SCHEMA-086. A scalar carrier with a quantified relation makes
+# a typed quotient, not a scalar one.
+accept pointwise 4 <<'CPP'
+@quotient Pointwise(@Z x, @Z y) = forall(@N k){x + toInt(k) == y + toInt(k)};
+law flipped(Pointwise a, Pointwise b) expects(a == b) proves(b == a);
+CPP
+
+# SCHEMA-086. A value of a quotient is observed only by its lifts and by
+# equality: a projection of its carrier would tell equal values apart.
+refuse observed 'a value of a quotient is observed only by its lifts and by equality (SCHEMA-086)' <<CPP
+$diff
+law leak(Diff a, Diff b) expects(a == b) proves(fst(a) == fst(b));
+CPP
+
+# SCHEMA-087. A lift that does not respect the relation fails its
+# independence claim, which is never assumed.
+refuse dependent "law 'firstIndependent' is not proven" <<CPP
+$diff
+@lift first(Diff p) : @Z = fst(p);
+law leak(Diff a, Diff b) expects(a == b) proves(first(a) == first(b));
+CPP
+
+# SCHEMA-086. A relation that is not transitive is no equivalence.
+refuse near "law 'NearTransitive' is not proven" <<'CPP'
+@quotient Near(@Fn<@N,@Z> f, @Fn<@N,@Z> g) = f(@N(0)) - g(@N(0)) <= @Z(1) && g(@N(0)) - f(@N(0)) <= @Z(1);
+law self(Near a) proves(a == a);
+CPP
+
+# SCHEMA-086. A quotient is a type and appears only where SCHEMA-086 admits it.
+refuse sequence 'a quotient type is admitted only as the type of a Law, lift or quantified parameter and of a definition result (SCHEMA-086)' <<CPP
+$diff
+law sequence(@Seq<Diff> s) proves(s == s);
+CPP
+refuse applied 'a quotient is a type; a value of it is a parameter or the result of a definition or lift (SCHEMA-086)' <<CPP
+$diff
+law applied(@Z x) proves(Diff(x, x) == Diff(x, x));
+CPP
+refuse named "unknown typed Law binder at 'Diff'" <<CPP
+$diff
+law named(@Z x) proves(Diff == Diff);
+CPP
+refuse carriers 'a quotient declares two values of one carrier (SCHEMA-086)' <<'CPP'
+@quotient Mixed(@Fn<@N,@Z> f, @Fn<@Z,@Z> g) = f(@N(0)) == g(@Z(0));
+CPP

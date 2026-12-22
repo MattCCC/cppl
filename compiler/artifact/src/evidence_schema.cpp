@@ -12,6 +12,7 @@
 #include "evidence_quantifiers.hpp"
 #include "evidence_schema_reader.hpp"
 #include "evidence_schema_types.hpp"
+#include "evidence_terminal.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -646,7 +647,7 @@ struct Reduction {
 SchemaNode detail::apply_definition(const SchemaNode& d, const SchemaNode& call, const Telescope& context) {
     auto substitution = arguments(d.parts[1].parts, context, call, 0);
     const auto expected = substitution.apply(d.parts[2]);
-    check_type(expected, context, false);
+    check_type(expected, context, expected.tag == "sigma");
     auto result = substitution.apply(d.parts[3]);
     require(infer_type(result, context) == expected, "instantiated definition type mismatch");
     return result;
@@ -699,6 +700,7 @@ std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, con
             definitions.read(law.parts.back());
             law.parts.pop_back();
         }
+        definitions.open(law, prefix);
         auto& ctx = law.parts[0];
         auto& given = law.parts[1];
         require(ctx.tag == "context" && !ctx.slot && given.tag == "given" && !given.slot &&
@@ -732,6 +734,7 @@ std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, con
                 witnesses.known.emplace(i, premise);
         }
         const auto steps = take_steps(law.parts[3]);
+        const bool terminal = detail::terminal_edge(law.parts[3]);
         const auto plan = detail::unwrap_projection(law.parts[3], !numeric && !decisions);
         witnesses.resolve(law.parts[2]);
         definitions.expand(law.parts[2], context);
@@ -765,6 +768,19 @@ std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, con
         if (concluded) {
             instantiate(law, law.parts[3], prefix, concluded);
             return SchemaClaim{std::move(law), std::string{}, P::falsity()};
+        }
+        // SCHEMA-089, SCHEMA-091. Induction and a premise instance close the
+        // claim here, as `assumption` does.
+        if (terminal) {
+            detail::check_terminal(law.parts[3], context, given.parts, law.parts[2], definitions);
+            if (required)
+                *required = law.parts[2];
+            if (declared) {
+                declared->parts[3] = std::move(law.parts[3]);
+                law = std::move(*declared);
+            }
+            return SchemaClaim{std::move(law), identity.finish().to_hex(),
+                               P::implication(P::falsity(), P::falsity())};
         }
         if (shape(law.parts[3], "assumption", 0)) {
             // SCHEMA-073. The goal that the steps left is one of the premises.

@@ -63,6 +63,7 @@ add_library(cppl_driver STATIC
     src/interface_io.cpp
     src/library_binding.cpp
     src/link_binding.cpp
+    src/math_constructions.cpp
     src/math_dependent.cpp
     src/math_elaboration.cpp
     src/math_encode.cpp
@@ -73,9 +74,12 @@ add_library(cppl_driver STATIC
     src/math_mode.cpp
     src/math_scalar.cpp
     src/math_typed.cpp
+    src/math_typed_quotient.cpp
     src/math_witness.cpp
     src/math_parser.cpp
     src/math_proofs.cpp
+    src/math_proof_statements.cpp
+    src/math_proof_induction.cpp
     src/math_quotient.cpp
     src/memory_safety.cpp
     src/memory_safety_report.cpp
