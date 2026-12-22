@@ -448,9 +448,27 @@ storage or by another form or stride, a destructor's requirement unmet, a box
 ended without its destructor, a destructor that does not delete or deletes
 twice, a summary holding a leaf open, a trusted boundary granting one, and
 owned storage handed to a callee that need not keep it.
+`unit_resource_stored_rules_test` puts each rule alone to the checker's own
+derivation of a node and of an edge, from states written out by hand -- a
+store, a stored read, the close, weaken and unhold steps, the forgetting of a
+chunk and the dropping of an authority: what each accepts and leaves, every
+condition it refuses and under which rule, the propositions it owes the
+kernel, and the shape of a stored leaf a node may start from.
+`unit_resource_stored_properties_test` states what the rules are relied on
+for, one property a test: the leaf is held by its stored leaf alone; it is
+initialized and holds the value of the pointer stored; the value read
+designates what the value stored does; storing and owning conserve whole
+permission; ownership moves with the leaf through a summary; a leaf is null,
+not null or either and opens accordingly; owned storage opens in a region
+mentioned nowhere; it is released by the authority its leaf held; and one
+block is owned by one leaf. Each has a checked certificate, the nearest
+programs the rules refuse, and the checked certificate forged at one node's
+input or one instantiation, which the checker rejects.
 `unit_certificate_mutation_test` puts every mutant of both certificates to
 the checker, each stored leaf of each input forged as well, and reads their
-text back. Not met, and so not claimed: the Rocq statement and soundness of
+text back; `unit_certificate_text_test` reads every former of a stored leaf
+back to the same bytes and refuses each spelling of one the writer would not
+write. Not met, and so not claimed: the Rocq statement and soundness of
 these rules (`TRUST.md` TCB-RES-011), and their production from lowered
 bodies -- a class with a pointer member is refused by name (MEM-068).
 
