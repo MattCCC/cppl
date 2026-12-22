@@ -1,6 +1,7 @@
 #include "termination_evidence.hpp"
 
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/resource_program.hpp"
 #include "cppl/clang/runtime_domain.hpp"
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
@@ -267,17 +268,32 @@ std::expected<std::vector<source::SourceLocation>, std::string> measured_loops(
     return ending;
 }
 
-// The one definition Clang resolved with this identity in the analysis.
+// Where the definition a record carries the body of names the function. Each
+// verified declaration of a function has a record of its own, and the record
+// of a forward declaration stands where that declaration does while its body
+// is the definition's: under the memory safety profile the bridge records the
+// definition's place beside it (`StatedResourceContract::definition`), and
+// that is the place the runtime definition is compared with (MEM-060 (4)).
+const source::SourceLocation& defined_at(const clangbridge::Function& function) {
+    return function.resource_contract.has_value() ? function.resource_contract->definition : function.location;
+}
+
+// The one definition Clang resolved with this identity in the analysis: a
+// record carrying its body, where every such record of the identity carries
+// the body of that same definition, as a verified forward declaration's and
+// its verified definition's do (SPEC.md Annex D.1). Records of two places are
+// two definitions, and the identity then names no one body.
 const clangbridge::Function* defined(const clangbridge::TranslationUnit& unit, const std::string& symbol) {
     const clangbridge::Function* found = nullptr;
     for (const clangbridge::Function& function : unit.functions) {
         if (function.usr != symbol || !function.has_body) {
             continue;
         }
-        if (found != nullptr) {
+        if (found == nullptr) {
+            found = &function;
+        } else if (!(defined_at(*found) == defined_at(function))) {
             return nullptr;
         }
-        found = &function;
     }
     return found;
 }
@@ -301,7 +317,7 @@ clangbridge::TerminationEvidences termination_evidence(const obligations::Progra
         const clangbridge::Function* resolved = defined(unit, contract.symbol);
         const auto claim = claims.find(contract.function.value);
         if (resolved != nullptr) {
-            evidence.definition = resolved->location;
+            evidence.definition = defined_at(*resolved);
         }
         if (function == nullptr || function->defined_elsewhere || !function->returned_value.has_value() ||
             resolved == nullptr) {

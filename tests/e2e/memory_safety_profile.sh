@@ -780,6 +780,27 @@ check_standard() {
     expect_line "$out/bodies.err" "pointer_bodies.cpp:21:19: error .*reading 'q' requires 'readable\\(q\\)', which was not established"
     expect_line "$out/bodies.err" "pointer_bodies.cpp:28:19: error .*reading 'p' requires 'readable\\(p\\)', which the contract states only where 'p' is not null"
     expect_line "$out/bodies.err" "pointer_bodies.cpp:38:5: error .*calling 'put' requires 'writable\\(p\\)', which is not established"
+    # TU-003, MEM-059, MEM-060. A verified function declared before it is
+    # defined is one function with one contract: a caller standing before its
+    # definition is covered, its loop is the one its verification proved to
+    # end, and a pointer parameter is checked against the summary its
+    # declaration and its definition both state. Declarations of one function
+    # stating different capabilities are admitted by no compile.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/declared_first.cpp" -o "$out/declared.o" \
+        --cppl-trust-report > "$out/declared.report" 2> "$out/declared.err" ||
+        fail "verified functions declared before their definitions were refused under the profile ($standard)"
+    expect_line "$out/declared.report" '^  runtime-bearing definitions: 4 \(4 checked, 0 conditional, 0 unchecked, 0 rejected\)$'
+    expect_line "$out/declared.report" "^    checked: function counted .*relies on the proof, by the kernel in its verification, that its loop at [^ ]*declared_first.cpp:25:5 ends \\(SPEC\\.md MEM-060\\)"
+    for function in before put stored; do
+        expect_line "$out/declared.report" "^    checked: function $function "
+    done
+    expect_line "$out/declared.report" "^    put, whose memory safety holds only for callers that meet its entry contract\$"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/declared_otherwise.cpp" \
+        -o "$out/declared_otherwise.o" 2> "$out/declared_otherwise.err"; then
+        fail "declarations of one function stating different capabilities were admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/declared_otherwise.o" ] || fail "declared_otherwise.cpp wrote an object under the profile ($standard)"
+    expect_line "$out/declared_otherwise.err" "declared_otherwise.cpp:[0-9]+:[0-9]+: error .*(this verified declaration of 'put' states a different contract from its earlier one|two verified declarations of it state different capabilities)"
     # MSP-044. In an executable whose callers are all checked, a function
     # with a resource contract is covered and the claim is closed and
     # Checked; one an unsafe function may call rests on it.

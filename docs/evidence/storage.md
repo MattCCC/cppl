@@ -740,7 +740,15 @@ fixtures `tests/fixtures/memory_safety/pointer_*.cpp`, in C++17, C++20, C++23
 and C++26). Refused by name: a sized clause, `readable(p) && writable(p)` of
 one parameter (MEM-029), a pointer to a type MEM-052 does not admit, a returned
 pointer, a contract whose two readings differ, and a runtime definition of the
-identity at another place. Not yet met, and so not claimed: no contract form
+identity at another place. A function declared `verified` before it is defined,
+or more than once, has a record for each declaration, each carrying the body
+of the one definition it resolves to and naming that definition's place
+(`clang/src/resource_statement.cpp`): it has the one summary where every
+declaration states the same capabilities of that definition, and none where
+they state others or name two places (TU-003; `unit_resource_program_test`,
+`unit_resource_contracts_derive_test`, and `declared_first.cpp` with its
+refused twin `declared_otherwise.cpp`). Not yet met, and so not claimed: no
+contract form
 gives a `writable` object back initialized, a guarded parameter with no
 postcondition is consumed by its caller, a share is passed on only as the same
 half, a summary's literal offsets are not folded by the checker, and a guarded
@@ -1095,9 +1103,13 @@ law, unsafe code, imported, library-modeled or runtime-checked contract,
 floating environment or vacuity, and so is every contract it was proven
 through; every obligation of its verification is `PROVEN` with no premise; and
 every loop statement, nested ones included, states a `decreases` measure whose
-descent the kernel proved. The proof is tied to the runtime definition by USR
-and by the presumed position of each loop statement, which erasure keeps
-(ERASE-018); a definition with internal linkage, whose USR names the file
+descent the kernel proved. The proof is tied to the runtime definition by USR,
+by the place of the name of the definition whose body was verified and by the
+presumed position of each loop statement, which erasure keeps (ERASE-018). A
+function declared `verified` before its definition is verified with that
+definition's body, so the place is the definition's whichever declaration is
+read, and records of one identity whose bodies stand at two places establish
+nothing; a definition with internal linkage, whose USR names the file
 compiled, a loop written in a macro's expansion and two loop statements at one
 position are refused by name (`compiler/driver/src/termination_evidence.cpp`,
 `clang/src/resource_loops.cpp`; `unit_termination_evidence_test`,

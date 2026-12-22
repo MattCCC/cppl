@@ -14,6 +14,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -125,11 +127,42 @@ std::expected<resource::Summary, std::string> derive(const clangbridge::Function
     return std::move(*summary);
 }
 
+std::vector<Clause> stated_clauses(const clangbridge::StatedResourceContract& stated) {
+    std::vector<Clause> clauses;
+    for (const clangbridge::StatedResourceClause& clause : stated.clauses) {
+        clauses.emplace_back(clause.parameter, clause.writable, clause.sized, clause.nullable);
+    }
+    std::ranges::sort(clauses);
+    return clauses;
+}
+
+// Why a second record of one identity is not another verified declaration of
+// the first's function, or nothing where it is. Each verified declaration of a
+// function has a record, and each carries the body of the one definition it
+// resolves to (SPEC.md Annex D.1): the records of one function name that
+// definition's place, read the same parameters and result of it, and state the
+// same clauses in any order, since the declarations of one function state one
+// contract (TU-003). Records of two definitions have no summary: it would be
+// neither's.
+std::optional<std::string> conflict(const clangbridge::StatedResourceContract& first,
+                                    const clangbridge::StatedResourceContract& other) {
+    if (!(first.definition == other.definition) || first.parameters != other.parameters ||
+        first.returns != other.returns || first.result != other.result) {
+        return "two verified definitions of the unit have its identity";
+    }
+    if (stated_clauses(first) != stated_clauses(other)) {
+        return "two verified declarations of it state different capabilities (SPEC.md TU-003)";
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 DerivedResourceContracts derive_resource_contracts(const clangbridge::TranslationUnit& unit,
                                                    const vir::Module& module) {
     DerivedResourceContracts derived;
+    // The record a summary was derived from, by identity.
+    std::map<std::string, const clangbridge::StatedResourceContract*, std::less<>> first;
     for (const clangbridge::Function& function : unit.functions) {
         if (!function.resource_contract.has_value() || function.usr.empty()) {
             continue;
@@ -140,12 +173,12 @@ DerivedResourceContracts derive_resource_contracts(const clangbridge::Translatio
         if (!pointers && stated.clauses.empty()) {
             continue;
         }
-        const auto [entry, fresh] =
+        const auto [known, fresh] = first.try_emplace(function.usr, &stated);
+        if (fresh) {
             derived.try_emplace(function.usr, DerivedResourceContract{function.qualified_name, stated.definition,
                                                                       derive(function, stated, module)});
-        if (!fresh) {
-            entry->second.summary =
-                std::unexpected(std::string("two verified definitions of the unit have its identity"));
+        } else if (auto refused = conflict(*known->second, stated)) {
+            derived.find(function.usr)->second.summary = std::unexpected(std::move(*refused));
         }
     }
     return derived;

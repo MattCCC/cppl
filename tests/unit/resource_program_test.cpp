@@ -2,15 +2,18 @@
 // (SPEC.md 32.10): what the bridge lowers a body to, operation by operation,
 // with every scope's objects ended and released on every exit, the versions
 // of contents joined where routes meet, `&&`, `||` and `!` as routes, and
-// nothing lowered at all outside the profile. Each case runs in C++17, C++20,
-// C++23 and C++26. The refusals are in resource_program_test_refusals.cpp.
+// nothing lowered at all outside the profile; and, of a function declared
+// before it is defined, the definition each declaration's record names. Each
+// case runs in C++17, C++20, C++23 and C++26. The refusals are in
+// resource_program_test_refusals.cpp.
 //
 // A program is a description, not evidence: nothing here checks one, and no
 // test here may be read as a memory-safety claim (RFC 0031 MSP-055).
 //
-// SPEC: MEM-047, MEM-048, MEM-049, MEM-050, MEM-051
+// SPEC: MEM-047, MEM-048, MEM-049, MEM-050, MEM-051, MEM-059, MEM-060
 // TRUST.md TCB-MEM-006
 
+#include "cppl/clang/ast.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
@@ -482,5 +485,89 @@ CPPL_TEST(only_verified_definitions_are_lowered) {
             }
         }
         check_well_formed(program_of(*lowered, "used"));
+    }
+}
+
+// Each verified declaration of a function has a record of its own, and each
+// carries the body of the one definition it resolves to. A forward
+// declaration's record stands where the declaration does and names where the
+// definition does, as the definition's own record does, and each states the
+// clauses of its own declaration: the runtime definition is tied to one
+// place, and the function has one contract, whichever record is read (SPEC.md
+// TU-003, MEM-059, MEM-060). A function with a reference parameter names the
+// place and states nothing else, and outside the profile nothing is recorded.
+CPPL_TEST(each_verified_declaration_names_the_definition_its_body_is) {
+    constexpr std::string_view source = "verified int twice(int a);\n"
+                                        "verified void put(int* p)\n"
+                                        "    expects (writable(p));\n"
+                                        "verified int twice(int a)\n"
+                                        "{\n"
+                                        "    return a;\n"
+                                        "}\n"
+                                        "verified void put(int* p)\n"
+                                        "    expects (writable(p))\n"
+                                        "{\n"
+                                        "    *p = 1;\n"
+                                        "}\n"
+                                        "verified int aliases(int& a)\n"
+                                        "{\n"
+                                        "    return a;\n"
+                                        "}\n";
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower(source, standard);
+        const auto records_of = [&](std::string_view name) {
+            std::vector<const clangbridge::Function*> records;
+            for (const auto& function : lowered->unit.functions) {
+                if (function.name == name) {
+                    records.push_back(&function);
+                }
+            }
+            return records;
+        };
+        for (const std::string_view name : {std::string_view("twice"), std::string_view("put")}) {
+            const std::vector<const clangbridge::Function*> records = records_of(name);
+            CPPL_CHECK_EQ(records.size(), std::size_t{2});
+            if (records.size() != 2) {
+                continue;
+            }
+            const bool ordered = records[0]->location.line < records[1]->location.line;
+            const clangbridge::Function& declared = ordered ? *records[0] : *records[1];
+            const clangbridge::Function& defined = ordered ? *records[1] : *records[0];
+            CPPL_CHECK(declared.usr == defined.usr);
+            CPPL_CHECK(declared.has_body && defined.has_body);
+            CPPL_CHECK(declared.location.line < defined.location.line);
+            CPPL_CHECK(declared.resource_contract.has_value() && defined.resource_contract.has_value());
+            if (!declared.resource_contract.has_value() || !defined.resource_contract.has_value()) {
+                continue;
+            }
+            CPPL_CHECK(defined.resource_contract->definition == defined.location);
+            CPPL_CHECK(declared.resource_contract->definition == defined.location);
+            CPPL_CHECK(*declared.resource_contract == *defined.resource_contract);
+        }
+        const std::vector<const clangbridge::Function*> put = records_of("put");
+        if (!put.empty() && put.front()->resource_contract.has_value()) {
+            const clangbridge::StatedResourceContract& stated = *put.front()->resource_contract;
+            CPPL_CHECK_EQ(stated.parameters.size(), std::size_t{1});
+            CPPL_CHECK(!stated.parameters.empty() && stated.parameters.front().pointer);
+            CPPL_CHECK(!stated.returns);
+            CPPL_CHECK(stated.clauses == (std::vector<clangbridge::StatedResourceClause>{{0, true, false, false}}));
+        }
+        const std::vector<const clangbridge::Function*> aliases = records_of("aliases");
+        CPPL_CHECK_EQ(aliases.size(), std::size_t{1});
+        if (aliases.size() == 1) {
+            const clangbridge::Function& function = *aliases.front();
+            CPPL_CHECK(function.resource_refusal.has_value() && function.resource_refusal->rule == "MEM-069");
+            CPPL_CHECK(function.resource_contract.has_value());
+            if (function.resource_contract.has_value()) {
+                CPPL_CHECK(function.resource_contract->definition == function.location);
+                CPPL_CHECK(function.resource_contract->parameters.empty());
+                CPPL_CHECK(function.resource_contract->clauses.empty());
+                CPPL_CHECK(!function.resource_contract->returns);
+            }
+        }
+        const auto ordinary = lower(source, standard, false);
+        for (const auto& function : ordinary->unit.functions) {
+            CPPL_CHECK(!function.resource_contract.has_value());
+        }
     }
 }

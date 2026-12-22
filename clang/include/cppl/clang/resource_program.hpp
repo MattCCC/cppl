@@ -143,6 +143,15 @@ struct StatedResourceClause {
 // which ties it to the runtime definition at the same place with the same
 // identity. A statement, never evidence: whatever the summary says, the
 // resource checker decides whether the body meets it and each call does.
+//
+// Each verified declaration of a function has a record of its own, and each
+// carries the body of the one definition Clang resolves it to: a forward
+// declaration's record names that definition's place here, not its own, so
+// the records of one function agree on it (SPEC.md Annex D.1). Of a member
+// function, static or not, and of a function with a reference parameter, only
+// `definition` is recorded: no summary is derived of their contracts, and
+// those of a non-static member and of a reference parameter are derived of
+// the runtime definition (MEM-065, MEM-067, MEM-069).
 struct StatedResourceContract {
     source::SourceLocation definition;
     // For each parameter, in order: whether it is a pointer, and, where it

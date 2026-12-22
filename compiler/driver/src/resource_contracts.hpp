@@ -29,9 +29,12 @@ using DerivedResourceContracts = std::map<std::string, DerivedResourceContract, 
 // Every verified definition of `unit` with a pointer parameter or a resource
 // clause: the clauses the bridge recorded for its body's lowering, checked to
 // be the capabilities the verification of `module` reads of the same contract,
-// lowered by `obligations::lower_resource_contract`. Nothing here is evidence:
-// the summary is what the contract states, and the resource checker decides
-// whether the body and every call meet it.
+// lowered by `obligations::lower_resource_contract`. A function declared
+// verified more than once, as a forward declaration and its definition are,
+// has the one summary where its declarations state the same capabilities of
+// the same definition (TU-003), and none where they do not. Nothing here is
+// evidence: the summary is what the contract states, and the resource checker
+// decides whether the body and every call meet it.
 [[nodiscard]] DerivedResourceContracts derive_resource_contracts(const clangbridge::TranslationUnit& unit,
                                                                  const vir::Module& module);
 
