@@ -297,7 +297,8 @@ target_link_libraries(unit_interface_safety_test PRIVATE cppl_artifact)
 cppl_add_unit_test(unit_evidence_test unit/evidence_test.cpp)
 target_sources(unit_evidence_test PRIVATE unit/evidence_test_typed.cpp unit/evidence_test_symbolic.cpp
                                            unit/evidence_test_proofs.cpp unit/evidence_test_laws.cpp
-                                           unit/evidence_test_terminal.cpp unit/evidence_test_witnesses.cpp)
+                                           unit/evidence_test_terminal.cpp unit/evidence_test_witnesses.cpp
+                                           unit/evidence_test_reads.cpp)
 target_link_libraries(unit_evidence_test PRIVATE cppl_artifact cppl_kernel_derived)
 
 # The resource certificate's text, and its check against the evidence it binds

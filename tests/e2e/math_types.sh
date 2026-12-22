@@ -193,8 +193,61 @@ refuse unnamedConstruct 'expected scalar expression at the index expression' <<'
 @quotient Indexed(@Z x,@Z y) = x[@N(0)] == y;
 CPP
 if grep -Fq "at ''" unnamedConstruct.err; then exit 1; fi
-# GRAMMAR 29. The legacy spelling of implication is no connective of a
-# mathematical unit; only `==>` is.
+# GRAMMAR 3.1, 50. `->` is no token of a mathematical unit; implication is
+# written `==>`.
 refuse legacyArrow "expected name before '>'" <<'CPP'
 law legacy(@N a,@N b) proves(natDiv(a,b) == natDiv(a,b) -> true);
+CPP
+
+# SCHEMA-032, SCHEMA-068. In the scalar reading a choice selects by its
+# decided guard, also where the lambda of a definition introduces it, and a
+# universal premise is assumed through its instances.
+accept observedChoice 4 <<'CPP'
+@def upper(@Fn<@Z,@Z,@Prop> r,@Fn<@Z,@Z,@Z> j) : @Prop = forall(@Z a,@Z b){r(a,j(a,b)) && r(b,j(a,b))};
+@def least(@Fn<@Z,@Z,@Prop> r,@Fn<@Z,@Z,@Z> j) : @Prop = forall(@Z a,@Z b,@Z c){r(a,c) && r(b,c) ==> r(j(a,b),c)};
+law maxUpper() proves(upper(lambda(@Z a,@Z b){a <= b},lambda(@Z a,@Z b){branch(a <= b,h,b,a)}));
+law minLeast() proves(least(lambda(@Z a,@Z b){b <= a},lambda(@Z a,@Z b){a <= b ? a : b}));
+law successor(@Fn<@Z,@Z> f,@Z a) expects(d : forall(@Z x){f(x) == x + @Z(1)}) proves(a < f(a));
+law clamped(@Fn<@Z,@Z> f,@Z a,@Z b) expects(d : forall(@Z x){f(x) == (x <= @Z(0) ? @Z(0) : x)},p : a <= b)
+    proves(f(a) <= f(b));
+CPP
+# The arm that the guard does not select proves nothing, an assumed
+# universal gives only its instances, and a required universal is never
+# weakened.
+refuse otherArm kernel-rejection <<'CPP'
+@def right(@Fn<@Z,@Z,@Z> j) : @Prop = forall(@Z a,@Z b){j(a,b) == b};
+law otherArm() proves(right(lambda(@Z a,@Z b){a <= b ? b : a}));
+CPP
+refuse instanceOnly kernel-rejection <<'CPP'
+law instanceOnly(@Fn<@Z,@Z> f,@Z a) expects(d : forall(@Z x){f(x) == x + @Z(1)}) proves(f(a) == a);
+CPP
+refuse requiredUniversal kernel-rejection <<'CPP'
+law requiredUniversal(@Fn<@Z,@Z> f,@Z a) expects(d : forall(@Z x){f(x) == x + @Z(1)})
+    proves(f(a) < a || forall(@Z y){f(y) < y});
+CPP
+
+# SCHEMA-028, SCHEMA-031. A set over a rigid type keeps the level of its
+# element type; membership in it is a proposition, and a guard decides it
+# only under the reflected equality of the element type.
+accept rigidSets 7 <<'CPP'
+@def sub(@Type T,@Set<T> a,@Set<T> b) : @Prop = forall(T k){contains(a,k) ==> contains(b,k)};
+law subTrans(@Type T,@Set<T> a,@Set<T> b,@Set<T> c) expects(p : sub(T,a,b),q : sub(T,b,c)) proves(sub(T,a,c));
+law subRefl(@Type T,@Set<T> a) proves(sub(T,a,a));
+law member(@Type T,@Set<T> a,@Set<T> b,T x) expects(p : sub(T,a,b),m : contains(a,x)) proves(contains(b,x));
+law same(@Type T,@Set<T> a,@Set<T> b) expects(p : a == b) proves(sub(T,a,b));
+law levels(@Level u,@Type<u+1> U,@Set<U> s) proves(s == s);
+law integers(@Set<@Z> a,@Set<@Z> b) expects(p : sub(@Z,a,b)) proves(sub(@Z,a,b)) { exact subTrans(@Z,a,a,b); }
+law decided(@Type T,@Fn<T,T,bool> d,@Set<T> s,T x) expects(r : forall(T p,T q){holds(d(p,q)) <==> (p == q)})
+    proves((contains(s,x) ? @N(1) : @N(0)) <= @N(1));
+CPP
+refuse rigidConverse kernel-rejection <<'CPP'
+@def sub(@Type T,@Set<T> a,@Set<T> b) : @Prop = forall(T k){contains(a,k) ==> contains(b,k)};
+law converse(@Type T,@Set<T> a,@Set<T> b) expects(p : sub(T,a,b)) proves(sub(T,b,a));
+CPP
+refuse rigidGuard 'missing reflected key equality' <<'CPP'
+law guarded(@Type T,@Set<T> s,T x) proves((contains(s,x) ? @N(1) : @N(0)) <= @N(1));
+CPP
+refuse rigidLevel 'incompatible parametric Law application' <<'CPP'
+law base(@Type T,T x) proves(x == x);
+law up(@Level u,@Type<u+1> U,@Set<U> s) proves(s == s) { exact base(@Set<U>,s); }
 CPP

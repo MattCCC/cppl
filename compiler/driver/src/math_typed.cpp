@@ -201,8 +201,8 @@ bool scalar_claim(const N& goal) {
 // encode it this way leaves the obligation unresolved.
 bool unresolved(const std::string& reason) {
     return reason == "typed atom limit" || reason == "quantified reduction limit" ||
-           reason == "expected a scalar observation" || reason == "expected scalar finite index property" ||
-           reason == "expected scalar natural witness property" ||
+           reason == "quantified branch limit" || reason == "expected a scalar observation" ||
+           reason == "expected scalar finite index property" || reason == "expected scalar natural witness property" ||
            reason == "unproved non-scalar observation equality" ||
            reason == "expected a scalar proposition under observation" ||
            reason == "constructor case expansion limit";
@@ -750,7 +750,18 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
         const auto previous = statement.slot;
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
-        if (auto scalar = prepare(offered))
+        auto scalar = prepare(true);
+        // SCHEMA-094. Where an equality of reads or calls at a type without
+        // a scalar reading stops the plain reading, the congruent reading
+        // requires the equality of their operands instead.
+        if (!scalar && (scalar.error() == "unproved non-scalar observation equality" ||
+                        scalar.error() == "quantified branch limit")) {
+            statement.slot += 2;
+            scalar = prepare(true);
+        }
+        if (!scalar && !offered)
+            scalar = prepare();
+        if (scalar)
             claim = std::move(scalar);
         else {
             statement.tag = "law";

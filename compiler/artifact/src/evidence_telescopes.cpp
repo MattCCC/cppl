@@ -94,7 +94,7 @@ SchemaNode specialized(const SchemaNode& expression, const Telescope& args) {
 SchemaNode value_level(const N& t, const Telescope& context) {
     if (t.tag == "rigid")
         return context.at(t.slot);
-    if (t.tag == "seq" || t.tag == "sized" || t.tag == "map")
+    if (t.tag == "seq" || t.tag == "sized" || t.tag == "set" || t.tag == "map")
         return value_level(t.parts.front(), context);
     if (t.tag == "fiber" && context.at(t.slot).parts.size() == 2)
         return specialized(context[t.slot].parts[1], t.parts);

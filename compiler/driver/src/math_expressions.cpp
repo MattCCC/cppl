@@ -211,6 +211,10 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     }
     if (node.form == Form::Index || (node.form == Form::Member && !dictionary_member(node, scope)))
         return expression(collection_notation(node), scope);
+    // COLLECTION-002. A collection literal is a construction of a typed Law.
+    check(node.text != "{" && !(node.form == Form::Type && !node.parts.empty() && node.parts.back().text == "{"), node,
+          "a collection literal is written in a typed Law, one with a parameter of a collection type or of @Type "
+          "(COLLECTION-002)");
     check(node.form == Form::Name || node.form == Form::Member || node.form == Form::Apply, node,
           "expected expression");
     if (const auto item = scope.find(node.text); item != scope.end()) {

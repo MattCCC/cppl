@@ -4737,3 +4737,149 @@ Proof. split; reflexivity. Qed.
 Theorem pair_sigma : forall (A B : Type) (a : A) (b : B),
     projT1 (existT (fun _ : A => B) a b) = a /\ projT2 (existT (fun _ : A => B) a b) = b.
 Proof. split; reflexivity. Qed.
+
+(* SCHEMA-094. The congruent scalar reading (evidence_reads.cpp). An
+   equality at a type without a scalar reading that the sequent requires
+   becomes a condition that implies it: `top` along equations in force,
+   the equality of the operands of one read of equal collections or of
+   one call of a function parameter, and falsity otherwise. A read's
+   witness is no operand. `read` is any meaning of a read, `same` any
+   relation that implies equality (the paths of `path_sound`), `scalar`
+   any choice of the operands compared directly. *)
+Section ReadCongruence.
+  Inductive cgterm : Type :=
+  | CgLeaf (k : nat)
+  | CgRead (s i : cgterm)
+  | CgCall (f : nat) (args : list cgterm).
+
+  Inductive cgcond : Type := CgTop | CgBottom | CgEq (a b : cgterm) | CgAnd (p q : cgcond).
+
+  Context {V : Type} (leaf : nat -> V) (func : nat -> list V -> V) (read : V -> V -> V).
+
+  Fixpoint cgden (t : cgterm) : V :=
+    match t with
+    | CgLeaf k => leaf k
+    | CgRead s i => read (cgden s) (cgden i)
+    | CgCall f args => func f (map cgden args)
+    end.
+
+  Fixpoint cgholds (c : cgcond) : Prop :=
+    match c with
+    | CgTop => True
+    | CgBottom => False
+    | CgEq a b => cgden a = cgden b
+    | CgAnd p q => cgholds p /\ cgholds q
+    end.
+
+  (* `instances a` lists the other sides of the instances of universal
+     equations in force whose one side is `a` (`premise_instance`). *)
+  Context (same : cgterm -> cgterm -> bool) (scalar : cgterm -> bool) (instances : cgterm -> list cgterm).
+  Hypothesis same_sound : forall a b, same a b = true -> cgden a = cgden b.
+  Hypothesis instances_sound : forall a a', In a' (instances a) -> cgden a = cgden a'.
+
+  Definition cgand (p q : cgcond) : cgcond :=
+    match p, q with
+    | CgTop, _ => q
+    | _, CgBottom => q
+    | CgBottom, _ => p
+    | _, _ => CgAnd p q
+    end.
+
+  Lemma cgand_holds : forall p q, cgholds (cgand p q) -> cgholds p /\ cgholds q.
+  Proof. intros [] []; simpl; tauto. Qed.
+
+  Fixpoint first_condition (f : cgterm -> cgcond) (xs : list cgterm) : cgcond :=
+    match xs with
+    | [] => CgBottom
+    | x :: rest => match f x with CgBottom => first_condition f rest | c => c end
+    end.
+
+  Lemma first_condition_holds : forall (f : cgterm -> cgcond) xs,
+      cgholds (first_condition f xs) -> exists x, In x xs /\ cgholds (f x).
+  Proof.
+    intros f xs. induction xs as [|x xs IH]; [simpl; intro H; contradiction|].
+    simpl. destruct (f x) eqn:E; intro H; try (exists x; split; [now left | rewrite E; exact H]).
+    destruct (IH H) as [y [I Y]]. exists y. split; [now right | exact Y].
+  Qed.
+
+  (* One read of equal collections, or one call of a function. *)
+  Definition congruent_condition (rec : cgterm -> cgterm -> cgcond) (a b : cgterm) : cgcond :=
+    match a, b with
+    | CgRead s i, CgRead s' i' => if same s s' then (if scalar i then CgEq i i' else rec i i') else CgBottom
+    | CgCall f xs, CgCall g ys =>
+        if Nat.eqb f g && Nat.eqb (List.length xs) (List.length ys)
+        then fold_right (fun p c => cgand c (if scalar (fst p) then CgEq (fst p) (snd p) else rec (fst p) (snd p)))
+               CgTop (combine xs ys)
+        else CgBottom
+    | _, _ => CgBottom
+    end.
+
+  Lemma congruent_condition_sound : forall rec, (forall x y, cgholds (rec x y) -> cgden x = cgden y) ->
+      forall a b, cgholds (congruent_condition rec a b) -> cgden a = cgden b.
+  Proof.
+    intros rec R a b H. unfold congruent_condition in H.
+    destruct a as [n|s i|f xs], b as [m|s' i'|g ys]; simpl in H; try contradiction.
+    - destruct (same s s') eqn:S; [|exact (False_ind _ H)]. simpl.
+      rewrite (same_sound _ _ S). f_equal.
+      destruct (scalar i); simpl in H; [exact H | exact (R _ _ H)].
+    - destruct (Nat.eqb f g && Nat.eqb (List.length xs) (List.length ys)) eqn:C; [|exact (False_ind _ H)].
+      apply andb_true_iff in C as [F L]. apply Nat.eqb_eq in F, L. subst g. simpl. f_equal.
+      revert ys L H. induction xs as [|x xs IHx]; intros [|y ys] L H; simpl in *; try discriminate; auto.
+      apply cgand_holds in H as [Hrest Hxy]. f_equal.
+      + destruct (scalar x); simpl in Hxy; [exact Hxy | exact (R _ _ Hxy)].
+      + apply IHx; [lia | exact Hrest].
+  Qed.
+
+  Fixpoint sufficient_condition (fuel : nat) (a b : cgterm) : cgcond :=
+    if same a b then CgTop else
+    match fuel with
+    | O => CgBottom
+    | S k =>
+        match congruent_condition (sufficient_condition k) a b with
+        | CgBottom =>
+            match first_condition (fun a' => sufficient_condition k a' b) (instances a) with
+            | CgBottom => first_condition (fun b' => sufficient_condition k b' a) (instances b)
+            | c => c
+            end
+        | c => c
+        end
+    end.
+
+  Theorem sufficient_sound : forall fuel a b, cgholds (sufficient_condition fuel a b) -> cgden a = cgden b.
+  Proof.
+    induction fuel as [|k IH]; intros a b H; simpl in H.
+    - destruct (same a b) eqn:E; [now apply same_sound | contradiction].
+    - destruct (same a b) eqn:E; [now apply same_sound|].
+      pose proof (congruent_condition_sound (sufficient_condition k) IH a b) as Hc.
+      assert (Ha : cgholds (first_condition (fun a' => sufficient_condition k a' b) (instances a)) ->
+                   cgden a = cgden b).
+      { intro F. destruct (first_condition_holds _ _ F) as [a' [I S]].
+        rewrite (instances_sound a a' I). exact (IH _ _ S). }
+      assert (Hb : cgholds (first_condition (fun b' => sufficient_condition k b' a) (instances b)) ->
+                   cgden a = cgden b).
+      { intro F. destruct (first_condition_holds _ _ F) as [b' [I S]].
+        rewrite (instances_sound b b' I). symmetry. exact (IH _ _ S). }
+      revert H Hc Ha Hb.
+      destruct (congruent_condition (sufficient_condition k) a b); intros H Hc Ha Hb; try exact (Hc H).
+      revert H Ha Hb.
+      destruct (first_condition (fun a' => sufficient_condition k a' b) (instances a)); intros H Ha Hb;
+        try exact (Ha H).
+      exact (Hb H).
+  Qed.
+
+  (* The fact added for two scalar reads: equal collections and equal
+     indices give equal reads. *)
+  Theorem read_congruence : forall s s' i i',
+      cgden s = cgden s' -> cgden i = cgden i' -> cgden (CgRead s i) = cgden (CgRead s' i').
+  Proof. intros s s' i i' S I. simpl. now rewrite S, I. Qed.
+End ReadCongruence.
+
+(* Inside its bound a read is one value, whatever shows the bound. *)
+Theorem read_witness_irrelevant : forall (A : Type) (xs : list A) i (d d' : A),
+    i < List.length xs -> nth i xs d = nth i xs d'.
+Proof. intros A xs i d d' L. now apply nth_indep. Qed.
+
+(* A required proposition replaced by a condition that implies it makes
+   the sequent stronger: its proof proves the original one. *)
+Theorem sufficient_strengthening : forall (H C E : Prop), (C -> E) -> (H -> C) -> H -> E.
+Proof. intros H C E I P h. exact (I (P h)). Qed.

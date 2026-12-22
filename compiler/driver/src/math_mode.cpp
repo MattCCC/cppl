@@ -268,6 +268,26 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
         if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&
             !(it - 1)->is_punctuator("::") && !(it - 1)->is_punctuator(".") && !(it - 1)->is_punctuator("->"))
             return true;
+        // COLLECTION-002. So does a collection literal, `@Seq<T>{...}` or `{}`.
+        if (it->is_punctuator("{") && next.is_punctuator("}") &&
+            ((it - 1)->is_punctuator("(") || (it - 1)->is_punctuator(",") || (it - 1)->is_punctuator("==") ||
+             (it - 1)->is_punctuator("!=")))
+            return true;
+        if (it->is_punctuator("@") && it->span.end() == next.span.offset &&
+            (next.is_identifier("Seq") || next.is_identifier("Set") || next.is_identifier("Map"))) {
+            int open = 0;
+            auto close = it + 2;
+            for (; close != tokens.end() && close->span.offset < end; ++close) {
+                if (close->is_punctuator("<"))
+                    ++open;
+                else if (close->is_punctuator(">") || close->is_punctuator(">>"))
+                    open -= close->is_punctuator(">") ? 1 : 2;
+                if (open <= 0)
+                    break;
+            }
+            if (close != tokens.end() && open == 0 && close + 1 != tokens.end() && (close + 1)->is_punctuator("{"))
+                return true;
+        }
     }
     return intrinsic || application || ((domain || (booleans && position != 1)) && listed_premises(stream, decl));
 }

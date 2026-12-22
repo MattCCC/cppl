@@ -87,6 +87,14 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 
+- A typed Law read in numeric form keeps a scalar choice with total arms in
+  place, selected by its decided guard, so `min` and `max` written with `?:`
+  or `branch` prove as meet and join (SCHEMA-032, SCHEMA-068). A universal
+  premise kept beside its instances is read as truth there; past an
+  observation bound the Law is read as before. A finite `@Set<T>` over a
+  rigid element type keeps the element's level, and a guard testing
+  membership in it needs the explicit equality decision (SCHEMA-028,
+  SCHEMA-031).
 - `expects` and `ensures` may each be written several times (CONTRACT-024,
   RFC 0065), in the order every `expects`, `invariant`, every `ensures`,
   `decreases`. The clauses of one kind mean their conjunction in source order;

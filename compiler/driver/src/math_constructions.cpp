@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -85,6 +86,62 @@ N binary(const char* tag, N a, N b) {
 N read(N collection, N key, N witness) {
     return {"at", 0, {std::move(collection), std::move(key), std::move(witness)}};
 }
+
+// COLLECTION-001. The witness of a read whose collection or index reads a
+// construction, until `lift` knows the case of that construction it reads.
+// It holds the fact in scope that states the bound as written, if any.
+N awaiting(std::optional<N> fact = std::nullopt) {
+    N result{"awaiting_witness"};
+    if (fact)
+        result.parts.push_back(std::move(*fact));
+    return result;
+}
+bool awaits(const N& n) {
+    return n.tag == "at" && n.parts.size() == 3 && n.parts[2].tag == "awaiting_witness" && !n.parts[2].slot;
+}
+bool holds_awaiting(const N& n) {
+    return awaits(n) || std::ranges::any_of(n.parts, [](const N& part) { return holds_awaiting(part); });
+}
+
+// One past the deepest guard that `n` names as a witness.
+std::size_t guarded_below(const N& n) {
+    std::size_t deepest = n.tag == "guard_witness" && n.parts.empty() ? n.slot + 1 : 0;
+    for (const auto& part : n.parts)
+        deepest = std::max(deepest, guarded_below(part));
+    return deepest;
+}
+
+// COLLECTION-002. A collection literal: `@Seq`, `@Set` or `@Map` with its
+// collection type and then its elements, or `{}` before its context gives
+// it a type.
+bool literal(const N& n) {
+    return !n.slot && (n.tag == "@Seq" || n.tag == "@Set" || n.tag == "@Map" || n.tag == "{}");
+}
+void typed_literal(const N& n, const Node& at) {
+    check(n.tag != "{}" || n.slot, at,
+          "the type of the literal '{}' is not given by its context; write @Seq<T>{}, @Set<T>{} or @Map<K, V>{} "
+          "(COLLECTION-002)");
+}
+// `{}` where its context has the collection type `type`.
+N given(N value, const N& type) {
+    if (value.tag != "{}" || value.slot ||
+        std::ranges::any_of(type.parts, [](const N& part) { return part.tag.empty(); }))
+        return value;
+    if ((type.tag == "seq" || type.tag == "sized") && !type.parts.empty())
+        return {"@Seq", 0, {N{"seq", 0, {type.parts[0]}}}};
+    if (type.tag == "set" || type.tag == "map")
+        return {type.tag == "set" ? "@Set" : "@Map", 0, {type}};
+    return value;
+}
+
+// The conjuncts of `p`, left to right, as the guards that it supplies.
+void split(const N& p, std::vector<N>& out) {
+    if (p.tag == "and" && !p.slot && p.parts.size() == 2) {
+        split(p.parts[0], out);
+        split(p.parts[1], out);
+    } else
+        out.push_back(p);
+}
 } // namespace
 
 bool construction_name(std::string_view name) {
@@ -92,7 +149,29 @@ bool construction_name(std::string_view name) {
 }
 
 bool construction(const N& n) {
-    return !n.slot && construction_name(n.tag);
+    return !n.slot && (construction_name(n.tag) || literal(n));
+}
+
+// SPEC: COLLECTION-002. The elements of a literal have its element type and
+// are no construction themselves.
+N Encode::literal_value(const Node& n) {
+    if (n.form == Form::List)
+        return N{"{}"};
+    Node written = n;
+    written.parts.pop_back();
+    auto collection = type(written);
+    check(n.text != "@Map" || n.parts.back().parts.empty(), n,
+          "a map literal is empty; add entries with put(m, k, v) (COLLECTION-002)");
+    const auto element = collection.parts[0];
+    N result{n.text, 0, {std::move(collection)}};
+    for (const auto& written_element : n.parts.back().parts) {
+        auto value = boolean_term(operand(written_element), element);
+        check(!construction(value) && type_of(value) == element, written_element,
+              "a literal of '" + n.text +
+                  "' holds values of its element type that are no construction (COLLECTION-002)");
+        result.parts.push_back(std::move(value));
+    }
+    return result;
 }
 
 bool reads_construction(const N& n) {
@@ -123,6 +202,18 @@ N Encode::construct(const Node& n) {
     args.reserve(written.size());
     for (const auto& arg : written)
         args.push_back(operand(arg));
+    // COLLECTION-002. `{}` takes its type from the other operands.
+    if (name == "concat" || name.starts_with("set_")) {
+        args[0] = given(std::move(args[0]), type_of(args[1]));
+        args[1] = given(std::move(args[1]), type_of(args[0]));
+    } else if (name == "insert")
+        args[0] = given(std::move(args[0]), N{"set", 0, {type_of(args[1])}});
+    else if (name == "put")
+        args[0] = given(std::move(args[0]), N{"map", 0, {type_of(args[1]), type_of(args[2])}});
+    else if (name == "update")
+        args[0] = given(std::move(args[0]), N{"seq", 0, {type_of(args[2])}});
+    for (std::size_t i = 0; i < args.size(); ++i)
+        typed_literal(args[i], written[i]);
     const auto subject = type_of(args[0]);
     // A Boolean literal stored, inserted or looked up is a `bool` value.
     if (sequence(subject) && name == "update")
@@ -189,6 +280,8 @@ N Encode::construct(const Node& n) {
 }
 
 N Encode::construction_type(const N& value) const {
+    if (literal(value))
+        return value.parts.empty() ? N{} : value.parts[0];
     auto subject = type_of(value.parts[0]);
     const auto& tag = value.tag;
     if (tag == "concat" || tag == "update" || tag == "reverse" || tag == "slice")
@@ -205,6 +298,9 @@ N Encode::construction_type(const N& value) const {
 N Encode::size_of(const N& collection, const Node& n) const {
     if (!construction(collection))
         return {"size", 0, {collection}};
+    typed_literal(collection, n);
+    if (collection.tag == "@Seq")
+        return {"nat_lit", collection.parts.size() - 1};
     if (collection.tag == "concat")
         return binary("add", size_of(collection.parts[0], n), size_of(collection.parts[1], n));
     if (collection.tag == "slice")
@@ -224,22 +320,43 @@ N Encode::membership(const N& collection, const N& key, std::size_t from, std::s
     const auto base = from + depth;
     if (sequence(type_of(collection))) {
         // `exists (@N j) { j < size(s) && s[j] == x }`, the read witnessed
-        // by the conjunct before it.
-        check(!reads_construction(collection), n,
+        // by the conjunct before it. A sequence read from a construction
+        // (COLLECTION-001) has that conjunct lifted, and its read takes
+        // the bound of each case from `lift`.
+        const bool nested = !construction(collection) && reads_construction(collection);
+        check(nested || !reads_construction(collection), n,
               "the collection and the index of a read read no constructed collection themselves (SCHEMA-085)");
         check(base + 1 <= kGuards, n, "more than 32 guards are in scope of one read (SCHEMA-076)");
-        const auto below = [&](const N& term) {
-            return shifted(term, from, depth + 1, n);
-        };
         const N j{"ref", slots.size()};
         auto bound = binary("lt", j, size_of(here(collection), n));
-        auto found = lift(binary("eq", read(below(collection), j, guard_witness(base)), below(key)), base + 1, n);
+        if (nested)
+            bound = lift(std::move(bound), base, n);
+        const auto inside = conjuncts(bound);
+        check(base + inside <= kGuards, n, "more than 32 guards are in scope of one read (SCHEMA-076)");
+        const auto below = [&](const N& term) {
+            return shifted(term, from, depth + inside, n);
+        };
+        auto element = read(below(collection), j, nested ? awaiting() : guard_witness(base));
+        auto found = lift(binary("eq", std::move(element), below(key)), base + inside, n);
         return {"some", 0, {N{"natural"}, binary("and", std::move(bound), std::move(found))}};
     }
     if (!construction(collection))
         return lift(binary("contains", here(collection), here(key)), base, n);
+    typed_literal(collection, n);
     const auto& args = collection.parts;
     const auto& tag = collection.tag;
+    // COLLECTION-002. `y == a || (y == b || ...)`, each element below the
+    // negations of those before it; nothing is a key of an empty map.
+    if (tag == "@Set" || tag == "@Map") {
+        const auto element = [&](const auto& self, std::size_t i, std::size_t at) -> N {
+            auto first = lift(binary("eq", shifted(key, from, at, n), shifted(args[i], from, at, n)), from + at, n);
+            if (i + 1 == args.size())
+                return first;
+            auto rest = self(self, i + 1, at + conjuncts(negated(first)));
+            return binary("or", std::move(first), std::move(rest));
+        };
+        return args.size() < 2 ? N{"bottom"} : element(element, 1, depth);
+    }
     if (tag == "keys")
         return membership(args[0], key, from, depth, n);
     if (tag == "insert" || tag == "put") {
@@ -331,6 +448,7 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
     const N original = *found;
     in_scope(original.parts[2], base, n);
     const auto& collection = original.parts[0];
+    typed_literal(collection, n);
     const auto& tag = collection.tag;
     const auto move = [&](const N& term, std::size_t by) {
         return shifted(term, base, by, n);
@@ -339,10 +457,24 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
     // Case `j` stands below the `j` cases before it; its value below its
     // own condition as well.
     const auto arm = [&](std::optional<N> condition, const auto& value) {
-        const auto deeper = arms.size() + (condition ? conjuncts(*condition) : 0);
+        const auto before = arms.size() + (condition ? conjuncts(*condition) : 0);
+        const auto instance = [&](std::size_t by) {
+            auto body = move(p, by);
+            substitute(body, move(original, by), value(by));
+            return body;
+        };
+        // COLLECTION-001. A read whose collection or index held this one
+        // owes its own bound in this case; that bound joins the condition.
+        std::vector<N> bounds;
+        auto trial = instance(before);
+        resolve_reads(trial, base + before, std::numeric_limits<std::size_t>::max(), bounds, n);
+        const auto deeper = before + bounds.size();
         check(base + deeper <= kGuards, n, "more than 32 guards are in scope of one read (SCHEMA-076)");
-        auto body = move(p, deeper);
-        substitute(body, move(original, deeper), value(deeper));
+        auto body = instance(deeper);
+        bounds.clear();
+        resolve_reads(body, base + before, base + deeper, bounds, n);
+        for (auto& bound : bounds)
+            condition = condition ? binary("and", std::move(*condition), std::move(bound)) : std::move(bound);
         body = lift(std::move(body), base + deeper, n);
         arms.push_back(condition ? binary("imp", std::move(*condition), std::move(body)) : std::move(body));
     };
@@ -392,14 +524,110 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
     } else if (tag == "transform") {
         arm(std::nullopt,
             [&](std::size_t d) { return N{"call", args[1].slot, {read(move(args[0], d), index(d), witness)}}; });
-    } else {
+    } else if (tag == "@Seq") {
+        // COLLECTION-002. Element `k` under `i == k`; an empty literal has
+        // no case, and no read of it is ever defined.
+        for (std::size_t k = 1; k < args.size(); ++k)
+            arm(binary("eq", index(k - 1), N{"nat_lit", k - 1}), [&](std::size_t d) { return move(args[k], d); });
+    } else if (tag != "@Map") {
         check(tag == "erase", n, "only a sequence or a map is read at an index or key (SCHEMA-085)");
         arm(membership(args[0], original.parts[1], base, 0, n),
             [&](std::size_t d) { return read(move(args[0], d), index(d), guard_witness(base)); });
     }
-    if (arms.size() == 1)
-        return std::move(arms.front());
-    return binary("and", std::move(arms[0]), std::move(arms[1]));
+    if (arms.empty())
+        return N{"top"};
+    auto result = std::move(arms.front());
+    for (std::size_t k = 1; k < arms.size(); ++k)
+        result = binary("and", std::move(result), std::move(arms[k]));
+    return result;
+}
+
+// COLLECTION-001. The bound a read owes as written: its index below the
+// size of the sequence, or its key in the map.
+N Encode::read_bound(const N& collection, const N& key, const Node& n) const {
+    const auto type = type_of(collection);
+    check(sequence(type) || type.tag == "map", n, "'at' reads a sequence or a map; a set has no index (SCHEMA-085)");
+    if (sequence(type))
+        return binary("lt", key, N{"size", 0, {collection}});
+    return binary("contains", collection, key);
+}
+
+// COLLECTION-001. The premise, branch case or guards from position `k` on
+// that state `bound` as it was written there, that is lifted `k` guards
+// deep: the innermost case, else the first premise, else the innermost
+// guards. An explicit witness `name` must state it itself.
+std::optional<N> Encode::stated(const N& bound, const Node* name, const Node& n) const {
+    const auto known = [&](const std::string& fact, const N& lifted) {
+        const auto found = facts.find(fact);
+        return found != facts.end() && found->second == lifted;
+    };
+    std::optional<N> guard;
+    for (auto k = guarded_below(bound); k <= guards.size() && k < kGuards; ++k) {
+        const auto lifted = lift(bound, k, n);
+        if (name) {
+            if (known(name->text, lifted))
+                return cases.contains(name->text) ? N{"case_witness", cases.at(name->text)}
+                                                  : N{"witness", witnesses.at(name->text)};
+            continue;
+        }
+        std::optional<std::size_t> innermost;
+        for (const auto& [fact, index] : cases)
+            if (known(fact, lifted) && (!innermost || index > *innermost))
+                innermost = index;
+        if (innermost)
+            return N{"case_witness", *innermost};
+        std::optional<std::size_t> first;
+        for (const auto& [fact, index] : witnesses)
+            if (known(fact, lifted) && (!first || index < *first))
+                first = index;
+        if (first)
+            return N{"witness", *first};
+        std::vector<N> pieces;
+        split(lifted, pieces);
+        if (k + pieces.size() <= guards.size() &&
+            std::equal(pieces.begin(), pieces.end(), guards.begin() + static_cast<std::ptrdiff_t>(k)))
+            guard = guard_witness(k + pieces.size() - 1);
+    }
+    return guard;
+}
+
+// COLLECTION-001. A read whose collection or index reads a constructed
+// collection owes its bound as written, stated in scope. Its witness is the
+// bound in the condition of each case that `lift` writes for the reads it
+// holds, once no constructed collection is read in its operands any more.
+N Encode::dependent_read(N value, const Node& n) const {
+    const Node* name = value.parts.size() == 3 ? &n[0][2] : nullptr;
+    auto fact = stated(read_bound(value.parts[0], value.parts[1], n), name, n);
+    check(fact.has_value(), n,
+          name ? "missing or mismatched proof of the bound of this read (COLLECTION-001)"
+               : "this read of a collection read from a constructed collection needs its bound in scope as written, "
+                 "such as 'j < size(c[i])': name a premise, bind a branch case or guard it with '==>', '&&' or '?:' "
+                 "(COLLECTION-001)");
+    value.parts.resize(2);
+    value.parts.push_back(awaiting(std::move(fact)));
+    return value;
+}
+
+// COLLECTION-001. Each read in `t` that awaits its witness and whose
+// operands read no construction any more, innermost first, takes the guard
+// at `next` onward; its bound joins the condition of the case. A bound
+// that names a guard at or below `limit` lies inside the comparison.
+void Encode::resolve_reads(N& t, std::size_t next, std::size_t limit, std::vector<N>& bounds, const Node& n) const {
+    for (auto& part : t.parts)
+        resolve_reads(part, next, limit, bounds, n);
+    if (!awaits(t) || reads_construction(t.parts[0]) || reads_construction(t.parts[1]) || holds_awaiting(t.parts[0]) ||
+        holds_awaiting(t.parts[1]))
+        return;
+    auto bound = read_bound(t.parts[0], t.parts[1], n);
+    const auto& fact = t.parts[2].parts;
+    const bool inner = !fact.empty() && ((fact[0].tag == "guard_witness" && fact[0].slot >= limit) ||
+                                         (fact[0].tag == "case_witness" && fact[0].slot >= cases.size()));
+    check(!inner && guarded_below(bound) <= limit, n,
+          "a read of a collection read from a constructed collection is witnessed inside the comparison that holds "
+          "it; state the comparison under that guard or case instead (COLLECTION-001)");
+    check(next + bounds.size() < kGuards, n, "more than 32 guards are in scope of one read (SCHEMA-076)");
+    t.parts[2] = guard_witness(next + bounds.size());
+    bounds.push_back(std::move(bound));
 }
 
 // SCHEMA-085, CXXTYPE-016. Equality with a construction is extensional:
@@ -449,6 +677,10 @@ N Encode::extensional(const N& a, const N& b, const Node& n) const {
 }
 
 N Encode::equality(N a, N b, const Node& n) const {
+    a = given(std::move(a), type_of(b));
+    b = given(std::move(b), type_of(a));
+    typed_literal(a, n);
+    typed_literal(b, n);
     a = boolean_term(std::move(a), type_of(b));
     b = boolean_term(std::move(b), type_of(a));
     if (construction(a) || construction(b))

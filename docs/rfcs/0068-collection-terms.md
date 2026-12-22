@@ -1,0 +1,164 @@
+# RFC 0068: Collection terms in typed Law certificates
+
+## Status and scope
+
+Draft. The design is settled and the model is compiled; the reader, the
+encoder builder and their tests are not written yet. Rule family COLLTERM.
+
+A collection construction (SCHEMA-085) exists today only as an observation
+expansion in the encoder. A position that does not observe it (a lambda body,
+an argument of a Law or a function, a dictionary field) refuses it. This RFC
+adds three general introduction forms, one per collection kind. It adds no
+reader rule for any single operation.
+
+## Motivation
+
+The abstract monoid and lattice Laws of the library cannot be instantiated at
+`concat`, `set_union` or `set_intersection`, and `reverse_involutive(B,
+transform(s, f))` cannot be written. Instantiating a Law statement `P[c/x]`
+needs `c` as a term.
+
+## Design
+
+### Certificate nodes
+
+`c` is the context size at the term. `within` is legal only as the body shown.
+
+- **Sequence:** `(sequence_of 0 T S1 .. Sk)`, with k >= 0 and at most 64
+  segments.
+  - Each segment is
+    `(segment 0 n (lambda 0 (params 0 (natural 0)) (within 0 (lt 0 (ref c) n) B)))`:
+    a length, and a read function defined below that length.
+  - The guard of `within` is a lexical guard (SCHEMA-076) for the reads in `B`.
+  - k = 0 is the empty sequence.
+- **Set:** `(set_of 0 T (lambda 0 (params 0 T) P))`.
+- **Map:** `(map_of 0 K V (lambda 0 (params 0 K) D) (lambda 0 (params 0 K) (within 0 D B)))`.
+
+### Typing
+
+- **COLLTERM-001 (sequences):**
+  - `seq T` is a valid type;
+  - every length `n` is `natural`;
+  - the guard is exactly `lt(ref c, n)`;
+  - `B : T` in the context extended by `natural`.
+- **COLLTERM-002 (sets):**
+  - `set T` is a valid type;
+  - `P` is a proposition;
+  - `P` is decidable by the judgment of a choice guard, membership allowed;
+  - `P` is bounded.
+- **COLLTERM-003 (maps):**
+  - `map K V` is a valid type;
+  - `D` is decidable and bounded;
+  - the guard of `within` equals `D`;
+  - `B : V`.
+
+The map question: the domain needs a decision procedure, and the hypothesis
+is exactly `forall k, {D k} + {~ D k}`, the one every choice guard already
+carries. Map values are scalar, so a value function never needs an inhabitant
+of its type.
+
+**Boundedness** (finiteness, SCHEMA-014) is syntactic, at the bound slot `x`:
+
+- `contains(A, x)` where `A` does not mention `x`;
+- `x == t` or `t == x` where `t` does not mention `x`;
+- `false`;
+- `p && q` when either side is bounded;
+- `p || q` when both sides are bounded.
+
+### Computation (reader, post-order, one hook at the end of `TypedDefinitions::expand`)
+
+- **COLLTERM-004:** `size` of a sequence term is the right-nested sum of its
+  lengths. It is `0` for no segment and the length itself for one segment.
+- **COLLTERM-005:**
+  - A read of a one-segment term is its body at the index.
+  - The read's witness must be `i < size(X)`, or `i < total`.
+- **COLLTERM-006:**
+  - At an atomic proposition, a read of a term with two or more segments
+    that stands at an evaluation-total position is lifted. Such a position is
+    not under a choice arm, a binder, a lambda, a `match`, a `decide` or a
+    term body.
+  - The lifted form is
+    `(i < n1 ==> Q[B1(i)]) && ((!(i < n1) && i - n1 < size(rest)) ==> Q[rest[i - n1]])`.
+  - This is exactly the shape of the encoder's `lift` for `concat`.
+- **COLLTERM-007 (normal form):**
+  - Segments of literal length 0 are dropped.
+  - A segment whose index occurs only in reads `X[j]` of a segmented term `X`,
+    witnessed by `j < size(X)` with length equal to the total of `X`, splits
+    into the segments of `X` with the body composed.
+  - A single view segment of a non-term `Y` of type `seq T` is `Y`.
+  - Concatenation is then reassociated syntactically, and the empty term is
+    its unit.
+- **COLLTERM-008:** `contains(set_of P, k)` is `P[k]`.
+- **COLLTERM-009:** `==` with a collection-term operand, when the two sides
+  differ, is extensional, in the encoder's shapes:
+  - sequences: equal sizes and equal reads below both sizes;
+  - sets: membership `<==>`;
+  - maps: same domain and equal values at common keys.
+- **COLLTERM-010:** `contains(map_of, k)` is `D[k]`.
+- **COLLTERM-011:** a map read is `B[k]`.
+- **COLLTERM-012:** a read of a term that stays has its canonical witness
+  `i < size(X)` restored. The witness `i < total(X)` is the same proposition
+  by COLLTERM-004.
+
+Existing certificates hold no collection term, so no rule fires on them.
+They stay byte-identical and behaviour-identical.
+
+### Soundness (formal/rocq/CollectionTerms.v, audited by AuditCollectionTerms.v)
+
+All 39 theorems are closed under the global context.
+
+| Rule | Theorems |
+| --- | --- |
+| Typing of sequences | `tab`, `tab_length`, `tab_nth`, `tab_ext` (no functional extensionality: induction) |
+| 004 | `seq_of_length` |
+| 005 | `read_first`, `read_single` |
+| 006 | `read_cases` (an equivalence in both directions) |
+| 007 | `seq_of_empty_segment`, `segment_split`, `seq_of_replace`, `view_single`, `view_eta` |
+| 009 | `sequence_equal`, `set_of_equal`, `map_equal` |
+| 008 | `set_of_member` |
+| Finiteness | `bounded_covered`, `bounded_listing` |
+| 010 and 011 | `map_of_member`, `map_of_some`, `map_of_read` (value function irrelevant in its proof, as `read_irrelevant` and `lookup_irrelevant` show) |
+| 012 | `read_irrelevant` |
+| Free-monoid law of the terms | `concat_term`, `transform_term`, `concat_term_associative`, `concat_term_unit` |
+
+`Peano_dec.le_unique` is used (constructive, axiom-free).
+
+## Driver
+
+The encoder emits a term only in a non-observing position. The hook replaces
+the refusal in `Encode::expr`.
+
+| Construction | Term |
+| --- | --- |
+| `concat` | two view segments |
+| `update` | one segment, body `choice(j == i, v, s[j])` |
+| `reverse` | one segment, body `choice(size(s) - (j + 1) < size(s), s[size(s) - (j + 1)], s[j])` |
+| `transform` | one segment, body `f(s[j])` |
+| `set_union`, `set_intersection`, `set_difference`, `insert`, `erase` (set) | membership predicates; `insert` and `erase` need a scalar element |
+| `filter` | membership predicate for a `bool` predicate only |
+| `keys` | domain membership |
+| `put` and `erase` (map) | map terms |
+
+Refused as a term, by name:
+
+- `slice`, because its read bound `b + j < size(s)` is arithmetic, not lexical;
+- `filter` with a `@Prop` predicate, because it is undecidable;
+- equality-based sets of a rigid element type.
+
+## Limits
+
+- `forall_elim` compares the instantiated statement structurally with the
+  encoder's expansion. This matches for `transform` and right-nested
+  `concat`. It does not match for left-nested `concat`, or for
+  `update`/`reverse` reads, where the reader keeps a `choice` and the encoder
+  uses arms.
+- A read whose index reads a segmented term inside a read witness is refused.
+- There is no literal empty sequence in source. The monoid unit is
+  `slice(s, 0, 0)`, of literal size 0, or needs the collection literal
+  grammar.
+
+## Alternatives
+
+- Per-operation reader nodes (RFC 0062) were rejected: twelve rules in the
+  trusted base against three.
+- Encoder-only unfolding cannot justify `P[c/x]`.

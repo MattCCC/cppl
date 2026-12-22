@@ -330,6 +330,14 @@ class Parser {
             return number();
         if (accept("true") || accept("false") || accept("bool"))
             return node(Form::Name, t.text, t);
+        // An empty literal whose collection type its context gives.
+        if (accept("{")) {
+            if (!is("}"))
+                error("a collection literal without its type is empty; write @Seq<T>{a, b} or @Set<T>{a, b} (SPEC.md "
+                      "COLLECTION-002)");
+            need("}");
+            return postfix(node(Form::List, "{", t));
+        }
         Node root = t.text.starts_with('@') ? type() : name();
         if (root.form == Form::Type) {
             // `@N(e)` and `@Z(e)` convert the value of any expression; a
@@ -340,6 +348,22 @@ class Parser {
                 root.form = Form::Apply;
                 root.add(expression());
                 need(")");
+            }
+            // A collection literal: its type, then its elements in braces
+            // (GRAMMAR.md 3.1, SPEC.md COLLECTION-002).
+            if ((t.text == "@Seq" || t.text == "@Set" || t.text == "@Map") && is("{")) {
+                Node elements = node(Form::List, "{", at());
+                need("{");
+                if (!is("}")) {
+                    if (t.text == "@Map")
+                        error("a map literal is empty; add entries with put(m, k, v) (SPEC.md COLLECTION-002)");
+                    do {
+                        elements.add(expression());
+                    } while (accept(","));
+                }
+                need("}");
+                root.add(std::move(elements));
+                return postfix(std::move(root));
             }
             return root;
         }

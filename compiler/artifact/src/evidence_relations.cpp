@@ -21,10 +21,16 @@ std::string key(const N& n) {
     return bytes;
 }
 
+// SCHEMA-085. A read is a function of its collection and its index; its
+// witness only shows that it is defined. Model: `read_congruence`.
+bool witnessed_read(const N& n) {
+    return n.tag == "at" && !n.slot && n.parts.size() == 3;
+}
+
 // Total functions of all their operands, so congruence holds for them.
 bool application(const N& n) {
     return n.tag == "call" || n.tag == "invoke" || n.tag == "result_call" || n.tag == "fst" || n.tag == "snd" ||
-           n.tag == "value" || n.tag == "size";
+           n.tag == "value" || n.tag == "size" || witnessed_read(n);
 }
 
 N both(N a, N b) {
@@ -161,7 +167,7 @@ std::optional<SchemaNode> Relations::path(const SchemaNode& from, const SchemaNo
             if (projection && x.parts.front() != y.parts.front())
                 return {};
             N result{"top"};
-            for (std::size_t i = projection ? 1 : 0; i < x.parts.size(); ++i) {
+            for (std::size_t i = projection ? 1 : 0; i < x.parts.size() - (witnessed_read(x) ? 1 : 0); ++i) {
                 auto argument = self(self, x.parts[i], y.parts[i], depth - 1);
                 if (!argument)
                     return {};

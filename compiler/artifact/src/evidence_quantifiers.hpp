@@ -33,7 +33,7 @@ struct ObligationBody {
     std::size_t atoms{};
 };
 struct SequentMode {
-    bool numeric, mixed, decisions, product, split;
+    bool numeric, mixed, decisions, product, split, congruent;
 };
 ObligationBody checked_leaf(Sequent leaf, std::size_t original, SequentMode mode);
 ObligationBody reconstruct(Sequent input, std::size_t original, SequentMode mode, const QuantifierPlan& plan);

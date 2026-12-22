@@ -83,6 +83,7 @@ struct Encode {
     // SCHEMA-085 (math_constructions.cpp).
     std::optional<artifact::SchemaNode> function(const artifact::SchemaNode& f) const;
     artifact::SchemaNode construct(const Node& n);
+    artifact::SchemaNode literal_value(const Node& n);
     artifact::SchemaNode construction_type(const artifact::SchemaNode& value) const;
     artifact::SchemaNode size_of(const artifact::SchemaNode& collection, const Node& n) const;
     artifact::SchemaNode membership(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
@@ -92,6 +93,14 @@ struct Encode {
                                   const Node& n) const;
     void in_scope(const artifact::SchemaNode& witness, std::size_t base, const Node& n) const;
     artifact::SchemaNode lift(artifact::SchemaNode p, std::size_t base, const Node& n) const;
+    // COLLECTION-001. Reads whose collection or index reads a construction.
+    artifact::SchemaNode read_bound(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
+                                    const Node& n) const;
+    std::optional<artifact::SchemaNode> stated(const artifact::SchemaNode& bound, const Node* name,
+                                               const Node& n) const;
+    artifact::SchemaNode dependent_read(artifact::SchemaNode value, const Node& n) const;
+    void resolve_reads(artifact::SchemaNode& t, std::size_t next, std::size_t limit,
+                       std::vector<artifact::SchemaNode>& bounds, const Node& n) const;
     artifact::SchemaNode extensional(const artifact::SchemaNode& a, const artifact::SchemaNode& b, const Node& n) const;
     artifact::SchemaNode equality(artifact::SchemaNode a, artifact::SchemaNode b, const Node& n) const;
     artifact::SchemaNode settled(artifact::SchemaNode value, const Node& n) const;

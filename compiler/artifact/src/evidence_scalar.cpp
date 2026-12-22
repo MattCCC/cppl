@@ -8,6 +8,7 @@
 #include "cppl/kernel/types.hpp"
 #include "evidence_definitions.hpp"
 #include "evidence_quantifiers.hpp"
+#include "evidence_reads.hpp"
 #include "evidence_schema_reader.hpp"
 
 #include <algorithm>
@@ -540,6 +541,7 @@ struct Concrete {
 struct Observations {
     const Telescope& context;
     bool mixed;
+    bool congruent_reads{};
     Relations facts{};
     std::map<std::string, std::size_t> slots{};
     N types{"context"};
@@ -559,6 +561,9 @@ struct Observations {
     std::vector<std::pair<N, std::size_t>> inner_calls{};
     std::vector<N> conditions{};
     std::size_t budget{kNodes * 4};
+    bool rewriting{true};
+    bool rewritten{};
+    std::vector<std::pair<N, N>> read_points{};
 
     void charge(const N& n) {
         require(budget > 0, "observation expansion limit");
@@ -661,7 +666,13 @@ struct Observations {
             congruence(point);
             calls.push_back(std::move(point));
         }
+        if (congruent_reads)
+            read_congruences(n, result, read_points, context, facts, [&](const N& x) { return value(x); }, given.parts);
         return result;
+    }
+
+    static bool reads(const N& n) {
+        return n.tag == "at" || n.tag == "transport" || std::ranges::any_of(n.parts, reads);
     }
 
     N value(const N& n) {
@@ -670,11 +681,17 @@ struct Observations {
         if (n.tag == "toInt")
             return {"toInt", 0, {value(n.parts[0])}};
         if (n.tag == "decide")
-            return {"decide", 0, {formula(n.parts[0])}};
+            return {"decide", 0, {formula(n.parts[0], 0)}};
         if (n.tag == "add" || n.tag == "sub" || n.tag == "mul" || !model_domain(n.tag).empty())
             return {n.tag, 0, {value(n.parts[0]), value(n.parts[1])}};
-        // In particular do not hoist either arm of a choice, which
-        // might have a definedness witness only in its own branch.
+        // SCHEMA-032. A scalar choice over total arms selects by its decided
+        // guard. A choice with a collection read in an arm is one
+        // observation: the read may be defined only under its own guard.
+        if (rewriting && shape(n, "choice", 3) && scalar(infer_type(n, context)) && !reads(n.parts[1]) &&
+            !reads(n.parts[2])) {
+            rewritten = true;
+            return {"choice", 0, {formula(n.parts[0], 0), value(n.parts[1]), value(n.parts[2])}};
+        }
         return observe(n, infer_type(n, context));
     }
 
@@ -832,21 +849,33 @@ struct Observations {
         return scalar_goal.close(outer, std::move(goal));
     }
 
-    N formula(const N& n) {
+    // SCHEMA-068. `sign` is negative where the sequent assumes the formula,
+    // positive where it requires it, zero where it does both or decides it.
+    // Elimination keeps a universal beside its instances; where it is only
+    // assumed it is weakened to truth, which makes the sequent stronger.
+    N formula(const N& n, int sign) {
         if (n.tag == "top" || n.tag == "bottom")
             return n;
+        if (rewriting && sign < 0 && (n.tag == "all" || n.tag == "some")) {
+            rewritten = true;
+            return N{"top"};
+        }
         if (n.tag == "contains")
             return {"holds", 0, {observe(n, N{"boolean"})}};
         if (n.tag == "holds")
             return {"holds", 0, {value(n.parts[0])}};
-        if (n.tag == "imp" || n.tag == "iff" || n.tag == "and" || n.tag == "or")
-            return {n.tag, 0, {formula(n.parts[0]), formula(n.parts[1])}};
+        if (n.tag == "imp" || n.tag == "iff" || n.tag == "and" || n.tag == "or") {
+            const int left = n.tag == "iff" ? 0 : n.tag == "imp" ? -sign : sign;
+            return {n.tag, 0, {formula(n.parts[0], left), formula(n.parts[1], n.tag == "iff" ? 0 : sign)}};
+        }
         // The source implication assumes all original facts. Only a
         // consequence of those facts may become true here. Never model
         // an unknown proposition or abstract equality as a Boolean.
         if ((n.tag == "ref" || n.tag == "call" || n.tag == "invoke") && facts.predicate(n))
             return {"top"};
         if ((n.tag == "eq" || n.tag == "heq") && !scalar(infer_type(n.parts.front(), context))) {
+            if (congruent_reads && sign > 0)
+                return sufficient_equality(n.parts[0], n.parts[1], context, facts, [&](const N& x) { return value(x); });
             require(facts.path(n.parts[0], n.parts[1]).has_value(), "unproved non-scalar observation equality");
             return {"top"};
         }
@@ -857,27 +886,45 @@ struct Observations {
 };
 } // namespace
 
-kernel::Proposition observed_goal(const Telescope& context, const Telescope& guards, const Telescope& hypotheses,
-                                  const SchemaNode& body, bool mixed) {
-    Observations replay{context, mixed};
+namespace {
+kernel::Proposition observe_sequent(Observations& replay, const Telescope& guards, const Telescope& hypotheses,
+                                    const SchemaNode& body) {
     for (const auto& domain : guards)
         replay.facts.collect(domain);
     for (const auto& premise : hypotheses)
         replay.facts.collect(premise);
     for (const auto& guard : guards) {
-        auto condition = replay.formula(guard);
+        auto condition = replay.formula(guard, -1);
         replay.given.parts.push_back(std::move(condition));
     }
     for (const auto& premise : hypotheses) {
-        auto condition = replay.formula(premise);
+        auto condition = replay.formula(premise, -1);
         replay.given.parts.push_back(std::move(condition));
     }
     if (shape(body, "some", 2) && (shape(body.parts.front(), "natural") || shape(body.parts.front(), "fin", 1)))
         return replay.witness_goal(body);
-    auto goal = replay.formula(body);
+    auto goal = replay.formula(body, 1);
     const std::vector<SchemaClaim> empty;
     return Concrete{empty}.theorem(
         {"theorem", 0, {std::move(replay.types), std::move(replay.given), std::move(goal), N{"direct"}}});
+}
+} // namespace
+
+// SCHEMA-068. The reading with choices in place and assumed quantifiers
+// weakened applies within the bounds; past them the sequent is read with
+// each choice and quantifier as before, opaque or refused.
+kernel::Proposition observed_goal(const Telescope& context, const Telescope& guards, const Telescope& hypotheses,
+                                  const SchemaNode& body, bool mixed, bool congruent) {
+    Observations replay{context, mixed, congruent};
+    try {
+        return observe_sequent(replay, guards, hypotheses, body);
+    } catch (const Invalid&) {
+        if (!replay.rewritten)
+            throw;
+    }
+    Observations plain{context, mixed, congruent};
+    plain.rewriting = false;
+    return observe_sequent(plain, guards, hypotheses, body);
 }
 
 // Equivalence evidence is a contiguous group in the typed prefix. No

@@ -700,9 +700,24 @@ struct Selections {
     }
 };
 
+// A universal that the split would bring onto the positive prefix of a
+// branch, where `quantify` introduces it.
+bool opens_universal(const N& n) {
+    if (n.tag == "all")
+        return true;
+    if (n.tag == "imp")
+        return n.parts.size() == 2 && opens_universal(n.parts[1]);
+    return (n.tag == "and" || n.tag == "iff") && std::ranges::any_of(n.parts, opens_universal);
+}
+
 ObligationBody branches(Sequent input, std::size_t original, std::size_t& splits, Composition* composition,
                         SequentMode mode = {}, Selections* selections = nullptr) {
-    if (auto* left = split_point(input.body)) {
+    auto* left = split_point(input.body);
+    // SCHEMA-094. In the congruent scalar reading a conjunction is split
+    // only to reach a universal: the observation reading decides the rest.
+    if (left && mode.congruent && left->tag == "and" && !opens_universal(*left))
+        left = nullptr;
+    if (left) {
         if (splits == 7)
             throw Invalid{"quantified branch limit"};
         ++splits;

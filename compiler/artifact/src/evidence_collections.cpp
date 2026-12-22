@@ -76,16 +76,20 @@ void TypedDefinitions::reflection(const N& premise, const Telescope& context) {
         decisions_.try_emplace(type.slot, d.slot);
 }
 
-void TypedDefinitions::decision(N& n, const Telescope& context) const {
+// SCHEMA-028, SCHEMA-031. Membership of a rigid element in a set is a
+// proposition. Deciding it, and observing a key of a map, needs the
+// reflected equality of the element type.
+void TypedDefinitions::decision(N& n, const Telescope& context, bool guard) const {
     if (form(n, "contains", 2)) {
         const auto key = infer_type(n.parts[1], context);
-        if (key.tag == "rigid" && !decisions_.contains(key.slot))
+        if (key.tag == "rigid" && !decisions_.contains(key.slot) &&
+            (guard || infer_type(n.parts[0], context).tag == "map"))
             throw Invalid{"missing reflected key equality"};
         return;
     }
     if (form(n, "and", 2) || form(n, "or", 2) || form(n, "imp", 2) || form(n, "iff", 2)) {
         for (auto& side : n.parts)
-            decision(side, context);
+            decision(side, context, guard);
         return;
     }
     if (decisions_.empty() || !form(n, "eq", 2))

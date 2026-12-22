@@ -684,6 +684,11 @@ std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, con
             return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
         }
         const bool numeric = law.tag == "numeric";
+        // SCHEMA-094. The second bit of a scalar reading's slot asks for
+        // congruent reads and calls.
+        const bool congruent = numeric && law.slot >= 2;
+        if (congruent)
+            law.slot -= 2;
         const bool mixed = numeric && law.slot == 1;
         const bool decisions = law.tag == "law" && law.slot == 1;
         if (mixed || decisions)
@@ -807,7 +812,8 @@ std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, con
         if (required)
             *required = body;
         auto [goal, atoms] = detail::reconstruct({std::move(context), std::move(guards), given.parts, std::move(body)},
-                                                 original, {numeric, mixed, decisions, product || reuse, split}, plan);
+                                                 original, {numeric, mixed, decisions, product || reuse, split, congruent},
+                                                 plan);
         for (std::size_t i = 0; atoms && i <= atoms; ++i)
             goal = P::for_all(Reduction::token(), std::move(goal));
         if (declared) {
@@ -861,7 +867,7 @@ detail::ObligationBody detail::checked_leaf(Sequent leaf, std::size_t original, 
     for (const auto& hypothesis : hypotheses)
         check_proposition(hypothesis, context);
     if (mode.numeric)
-        return {observed_goal(context, guards, hypotheses, body, mode.mixed), 0};
+        return {observed_goal(context, guards, hypotheses, body, mode.mixed, mode.congruent), 0};
     Reduction reduction;
     reduction.context = std::move(context);
     reduction.decisions = mode.decisions;
