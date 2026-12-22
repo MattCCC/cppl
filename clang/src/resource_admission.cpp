@@ -7,6 +7,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -191,6 +192,12 @@ std::expected<ResourceProgram, ResourceRefusal> lower_certifiable_resource_progr
     if (!resource_admitted_definition(definition) || clang_isCursorDefinition(definition) == 0 || symbol.empty()) {
         return std::unexpected(
             resource_refusal(definition, "MEM-052", "the standalone slice needs a named free function definition"));
+    }
+    // A function reserved to the implementation, or one declared `noreturn`,
+    // is refused for what it is, which says more than that an attribute
+    // declares it so (MEM-052); the lowering refuses it alike.
+    if (std::optional<ResourceRefusal> refused = resource_definition_refusal(definition)) {
+        return std::unexpected(std::move(*refused));
     }
     // Attributes on an earlier declaration may change the meaning of the
     // definition even if the body contains no attribute of its own.

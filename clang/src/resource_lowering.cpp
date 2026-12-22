@@ -325,15 +325,8 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
     if (std::optional<ResourceRefusal> refused = resource_member_refusal(definition)) { // MEM-065
         return std::unexpected(std::move(*refused));
     }
-    if (const std::optional<std::string> reserved = resource_reserved(definition)) {
-        return std::unexpected(resource_refusal(definition, std::string(kUnmodeled),
-                                                "a function reserved to the implementation is not modeled by the "
-                                                "resource program: " +
-                                                    *reserved));
-    }
-    if (const std::optional<std::string> unusable = resource_unusable(definition, false)) {
-        return std::unexpected(resource_refusal(
-            definition, std::string(kUnmodeled), "this function is not modeled by the resource program: " + *unusable));
+    if (std::optional<ResourceRefusal> refused = resource_definition_refusal(definition)) { // MEM-052
+        return std::unexpected(std::move(*refused));
     }
     // A verified variadic function is ill-formed once projected, so Clang
     // refuses one before this; the refusal stands for any other route here.

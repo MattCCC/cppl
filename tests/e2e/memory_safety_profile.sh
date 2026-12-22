@@ -543,6 +543,21 @@ check_standard() {
     expect_line "$out/noreturn.err" "noreturn_calls.cpp:15:10: error .*'calls_stop' is not covered: a call of 'stop' .*declared 'noreturn'"
     refuse_line "$out/noreturn.err" "'plain' is not covered|'kept' is not covered"
     expect_line "$out/noreturn.err" "2 of 4 runtime-bearing definitions refused"
+    # MEM-052, MEM-058. A member function declared `noreturn` is refused by
+    # name and so is a call of it; so is a call of a function declared
+    # `noreturn` only after its definition, by which the call is compiled as
+    # never returning. The definition before that declaration, and a member
+    # function not declared so, are covered.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/noreturn_members.cpp" \
+        -o "$out/noreturn_members.o" 2> "$out/noreturn_members.err"; then
+        fail "a call of a member function declared noreturn was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/noreturn_members.o" ] || fail "a unit calling a member function declared noreturn wrote an object ($standard)"
+    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:13:13: error .*'Latch::trip' is not covered: .*declared 'noreturn'"
+    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:17:10: error .*'trips' is not covered: a call of member function 'trip' .*declared 'noreturn'"
+    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:36:10: error .*'calls_ends' is not covered: a call of 'ends' .*declared 'noreturn'"
+    refuse_line "$out/noreturn_members.err" "'reads' is not covered|'ends' is not covered|'Latch::read' is not covered"
+    expect_line "$out/noreturn_members.err" "3 of 6 runtime-bearing definitions refused"
     # RFC 0031 section 10. A function the profile does not model keeps the
     # note that says so; one the resource calculus refuses, and its caller,
     # get the note naming the rule, which does not call it unsafe either. The

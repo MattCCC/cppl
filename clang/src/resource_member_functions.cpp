@@ -37,6 +37,7 @@ using bridge::take;
 namespace {
 
 constexpr std::string_view kCorrespondence = "MEM-047";
+constexpr std::string_view kCalls = "MEM-058";
 constexpr std::string_view kMembers = "MEM-065";
 
 ResourceRefusal refuse(CXCursor at, std::string message) {
@@ -280,6 +281,12 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
         return std::unexpected(refuse(call, "a call of member function '" + name +
                                                 "', which a system header defines, is not modeled by the resource "
                                                 "program"));
+    }
+    // A member function reserved to the implementation, or one declared
+    // `noreturn`, is not called, as no other function is (MEM-058).
+    if (std::optional<std::string> refused =
+            resource_callee_refusal("member function '" + name + "'", method, definition)) {
+        return std::unexpected(resource_refusal(call, std::string(kCalls), std::move(*refused)));
     }
     const std::string usr = take(clang_getCursorUSR(definition));
     if (usr.empty()) {

@@ -6501,8 +6501,11 @@ adds to the headers C++26 incorporates), and one whose name contains a double un
 begins with an underscore and an uppercase letter, or at global namespace scope with an
 underscore ([lex.name]); an enumerator so reserved, at global namespace scope, is refused as a
 value. A member, a function of a named namespace of the program's and a local of such a name are
-not reserved -- a function declared `noreturn` by any declaration's attribute or by its type,
-returning from which is undefined ([dcl.attr.noreturn]), references and
+not reserved -- a function, member function, constructor or destructor declared `noreturn` by the
+attribute or the type of its definition or of its first declaration, returning from which is
+undefined ([dcl.attr.noreturn]), and one with an attribute a macro of another file expands to,
+which the lowering cannot read and which may declare it so, each refused for what it is before
+the admission of the erased runtime unit refuses the attribute itself, references and
 pointers other than the local ones MEM-055 and MEM-057 admit, the pointer parameters MEM-059
 admits and the reference parameters MEM-069 admits, arrays
 other than the local ones MEM-057 admits,
@@ -6680,7 +6683,10 @@ once is the only one checked. A bound on the document's size refuses all of it. 
 a call through anything but the function's name -- a pointer to a function, a reference to one,
 a function object or a pointer to a member -- a call of a member function other than MEM-065
 admits, of an overloaded operator, of a builtin, of a function reserved to the implementation by
-its linkage, its namespace or its name (MEM-052), of a function declared `noreturn`, of `main`,
+its linkage, its namespace or its name (MEM-052), of a function, member function, constructor or
+destructor declared `noreturn` -- by its definition, by its first declaration or by the
+declaration the call names, since GNU's attribute may follow the definition and the calls after
+it are compiled as never returning -- or bearing an attribute the lowering cannot read, of `main`,
 which a program may not use ([basic.start.main]), or of
 a function the unit does not define or the compile does not cover; a call
 that uses a default argument; a call anywhere else in an expression, as a condition, as an

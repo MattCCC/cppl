@@ -659,7 +659,21 @@ undefined. A function declared `noreturn`, whose return is undefined while the
 program follows every function and call as returning, is refused where it is
 defined and at every call, and so is a call of `main`, which a program may not
 use (`unit_resource_hardening_test`, `e2e_memory_safety_profile` with
-`noreturn_calls.cpp`). A function whose certificate the producer cannot build,
+`noreturn_calls.cpp`). The definition is refused for what it is before the
+admission of the erased runtime unit refuses it for carrying an attribute, so
+the diagnostic says why; a member function, a constructor and a destructor
+declared so are refused alike, and each call of one where it stands, the
+destructor's where an object of its class is declared. A call is refused by
+the declaration it found as well as by the definition and the first
+declaration: GNU's attribute on a declaration that follows the definition
+makes Clang compile the calls after it as never returning, and before this was
+decided by the definition alone such a call was lowered as returning. An
+attribute a macro of another file expands to is one libclang reads no tokens
+of; a function with one is refused, defined or called, whatever the attribute
+is, since it may be `noreturn` (`unit_resource_noreturn_test`,
+`unit_resource_hardening_test` with `system/attributes.hpp`,
+`e2e_memory_safety_profile` with `noreturn_members.cpp`). A function whose
+certificate the producer cannot build,
 whose obligations the kernel does not prove, or that the independent checker
 names in its rejection is left out with that reason, its callers as calling it,
 and the document checked again without them. Where the checker rejects a

@@ -40,6 +40,7 @@ using bridge::take;
 namespace {
 
 constexpr std::string_view kCorrespondence = "MEM-047";
+constexpr std::string_view kCalls = "MEM-058";
 constexpr std::string_view kSpecial = "MEM-067";
 
 ResourceRefusal refuse(CXCursor at, std::string message) {
@@ -472,6 +473,15 @@ ResourceLowering::Lowered<const resource::Summary*> ResourceLowering::special_su
     if (usr == symbol_) {
         return std::unexpected(refuse(at, "a constructor or destructor calling itself is recursion, which the "
                                           "resource program does not model"));
+    }
+    // A constructor or destructor reserved to the implementation, or one
+    // declared `noreturn`, is not called, as no other function is (MEM-058).
+    const CXCursor defined = clang_getCursorDefinition(member);
+    if (std::optional<std::string> refused = resource_callee_refusal(
+            "the " + member_name(clang_getCursorKind(member) == CXCursor_Constructor) + " of class '" +
+                take(clang_getCursorSpelling(clang_getCursorSemanticParent(member))) + "'",
+            member, clang_Cursor_isNull(defined) != 0 ? member : defined)) {
+        return std::unexpected(resource_refusal(at, std::string(kCalls), std::move(*refused)));
     }
     const resource::Summary* summary = summary_of(usr);
     if (summary == nullptr) {

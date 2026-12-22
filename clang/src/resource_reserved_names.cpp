@@ -201,29 +201,44 @@ bool global_namespace_scope(CXCursor declaration) {
     return false;
 }
 
-// Whether a declaration of `function` is declared `noreturn`: by the
-// attribute `[[noreturn]]` or `_Noreturn`, which libclang exposes by its
-// tokens alone, or by the GNU attribute, which Clang makes part of its type.
-bool declared_noreturn(CXCursor function) {
+// What one declaration of a function says of its returning.
+struct Returning {
+    // It is declared `noreturn`: by the attribute `[[noreturn]]` or
+    // `_Noreturn`, which libclang exposes by its tokens alone, or by the GNU
+    // attribute, which Clang makes part of its type.
+    bool never = false;
+    // It has an attribute whose tokens could not be read: one a macro defined
+    // in another file expands to, since libclang reads no tokens across
+    // files. What such an attribute declares is not known, `noreturn` among
+    // what it may.
+    bool unread = false;
+};
+
+Returning returning(CXCursor function) {
+    Returning found;
     const CXType type = clang_getCanonicalType(clang_getCursorType(function));
     if (take(clang_getTypeSpelling(type)).find("noreturn") != std::string::npos) {
-        return true;
+        found.never = true;
+        return found;
     }
-    bool found = false;
     clang_visitChildren(
         function,
         [](CXCursor child, CXCursor, CXClientData data) {
             if (clang_isAttribute(clang_getCursorKind(child)) == 0) {
                 return CXChildVisit_Continue;
             }
+            auto* said = static_cast<Returning*>(data);
             CXTranslationUnit unit = clang_Cursor_getTranslationUnit(child);
             CXToken* tokens = nullptr;
             unsigned count = 0;
             clang_tokenize(unit, clang_getCursorExtent(child), &tokens, &count);
+            if (count == 0) {
+                said->unread = true;
+            }
             for (unsigned index = 0; index < count; ++index) {
                 const std::string spelling = take(clang_getTokenSpelling(unit, tokens[index]));
                 if (spelling == "noreturn" || spelling == "_Noreturn" || spelling == "__noreturn__") {
-                    *static_cast<bool*>(data) = true;
+                    said->never = true;
                 }
             }
             if (tokens != nullptr) {
@@ -235,16 +250,59 @@ bool declared_noreturn(CXCursor function) {
     return found;
 }
 
-} // namespace
-
-std::optional<std::string> resource_unusable(CXCursor function, bool called) {
-    if (declared_noreturn(function) || declared_noreturn(clang_getCanonicalCursor(function))) {
+// Why `function` may not be defined or, where `called`, called as the
+// resource program follows functions: this declaration of it or its first
+// declares it `noreturn`, or has an attribute the lowering could not read,
+// which may; or it is `main`, which a program may not use. None where it may.
+std::optional<std::string> unusable_as(CXCursor function, bool called) {
+    const Returning own = returning(function);
+    const Returning first = returning(clang_getCanonicalCursor(function));
+    if (own.never || first.never) {
         return std::string("it is declared 'noreturn', and returning from it is undefined ([dcl.attr.noreturn]), "
                            "while the resource program follows every function and call as returning");
+    }
+    if (own.unread || first.unread) {
+        return std::string("it has an attribute a macro defined in another file expands to, which the lowering "
+                           "could not read and which may declare it 'noreturn'; returning from a function declared "
+                           "so is undefined ([dcl.attr.noreturn]), while the resource program follows every function "
+                           "and call as returning");
     }
     if (called && clang_getCursorKind(function) == CXCursor_FunctionDecl &&
         take(clang_getCursorSpelling(function)) == "main" && global_namespace_scope(function)) {
         return std::string("the function 'main' shall not be used within a program ([basic.start.main])");
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<ResourceRefusal> resource_definition_refusal(CXCursor definition) {
+    if (const std::optional<std::string> reserved = resource_reserved(definition)) {
+        return resource_refusal(definition, "MEM-052",
+                                "a function reserved to the implementation is not modeled by the resource program: " +
+                                    *reserved);
+    }
+    if (const std::optional<std::string> unusable = unusable_as(definition, false)) {
+        return resource_refusal(definition, "MEM-052",
+                                "this function is not modeled by the resource program: " + *unusable);
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> resource_callee_refusal(std::string_view what, CXCursor named, CXCursor definition) {
+    if (const std::optional<std::string> reserved = resource_reserved(definition)) {
+        return "a call of " + std::string(what) + ", a function reserved to the implementation (" + *reserved +
+               "), is not modeled by the resource program";
+    }
+    // A declaration after the definition may add the GNU attribute, which
+    // the calls it precedes are compiled by ([dcl.attr.noreturn]/2 speaks of
+    // the declarations before the call): `named` is the one the call found.
+    std::optional<std::string> unusable = unusable_as(definition, true);
+    if (!unusable.has_value() && clang_Cursor_isNull(named) == 0) {
+        unusable = unusable_as(named, true);
+    }
+    if (unusable.has_value()) {
+        return "a call of " + std::string(what) + " is not modeled by the resource program: " + *unusable;
     }
     return std::nullopt;
 }
