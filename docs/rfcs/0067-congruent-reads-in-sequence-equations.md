@@ -45,11 +45,27 @@ reading is unchanged. In the congruent reading:
   replaced by a condition that implies it: for two reads of collections
   that the equations in force equate, the equality of their indices or
   keys; for two calls of one function parameter, the equality of each
-  pair of differing arguments; and falsity otherwise. An operand pair of a
-  scalar type is compared as scalars; another pair recursively by the same
-  rule. A read's witness is no operand: inside its bound a read has one
-  value whatever shows the bound. An equality that the sequent assumes or
-  decides (under `<==>`) still needs an equation in force.
+  pair of differing arguments; for a side that is one side of an instance
+  of a universal equation in force, the condition for the other side of
+  that instance, at most four instances deep; and falsity otherwise. An
+  operand pair of a scalar type is compared as scalars; another pair
+  recursively by the same rule. A read's witness is no operand: inside its
+  bound a read has one value whatever shows the bound. An equality that
+  the sequent assumes or decides (under `<==>`) still needs an equation in
+  force.
+
+  An instance is exact. The binders of the universal equation take the
+  terms that make its side the given side, each of its binder's type in
+  the context of the sequent; the reader then computes the instance as the
+  `instance` edge of SCHEMA-091 computes it and compares its side with the
+  given side again. A term taken from under a binder of the given side
+  (the body of a lambda, the arm of a `match`) either does not type in the
+  context or reads another variable there, and gives no instance.
+
+  The search is bounded for the whole sequent, in nodes of the terms it
+  compares, matches and builds (`kNodes * 4096`). Past the bound the
+  certificate is refused ("congruent equality search limit"); it is never
+  read as proven.
 - R2. Each scalar read is related to every earlier scalar read of an
   equal collection: `i == j ==> s[i] == s[j]` is added to the facts.
 - R3. A conjunction is split into branches only where a branch would
@@ -61,8 +77,16 @@ read as a function of its collection and its index.
 
 The driver chooses the congruent reading only after the plain scalar
 reading and the structural reading failed, and only when the plain one
-stopped at such an equality or at its branch bound. Every Law that was
-proven before is proven by the same certificate.
+stopped at such an equality ("unproved non-scalar observation equality"),
+at its branch bound, or, beside an assumed quantifier, at its reading
+without SCHEMA-068 ("expected a scalar proposition under observation").
+It keeps the congruent certificate only together with a proof of its
+claim that the kernel accepts, found when the Law is emitted or imported
+with the Law. Falsity for an equality that nothing relates makes the
+claim of a Law that does not hold unprovable, so without that proof the
+Law keeps its plain certificate and is refused exactly as before, by the
+reason of the plain reading. Every Law that was proven before is proven
+by the same certificate.
 
 ## Soundness
 
@@ -78,8 +102,12 @@ Theorem sufficient_strengthening : forall (H C E : Prop), (C -> E) -> (H -> C) -
 
 `sufficient_condition` is the rule R1 over terms of reads and calls, for
 any meaning of a read and of each function, any relation `same` that
-implies equality (the paths of `path_sound`) and any choice of the operand
-pairs compared directly. A required equality replaced by a condition that
+implies equality (the paths of `path_sound`), any choice of the operand
+pairs compared directly and any list `instances` of terms equal to the
+given one (`instances_sound`). The reader's instances meet that
+hypothesis by `premise_instance`: each is the universal equation in force
+at terms of its binders' types, computed by substitution and compared
+with the given side. A required equality replaced by a condition that
 implies it makes the sequent stronger (`sufficient_strengthening`); R2 adds
 only facts that hold (`read_congruence`); R3 changes the shape of the goal,
 not its meaning (`branch_split_sound`).

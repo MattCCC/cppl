@@ -349,6 +349,15 @@ Print Assumptions TypedLawReplay.finite_index_congruence.
 Print Assumptions TypedLawReplay.finite_index_transport.
 Print Assumptions TypedLawReplay.restricted_carrier.
 
+(* SCHEMA-094 (RFC 0067). The congruent scalar reading: a sufficient
+   condition implies the equality it replaces, a read of equal collections
+   at equal indices is one value whatever its witness, and a sequent whose
+   required equality is replaced by a condition that implies it is stronger. *)
+Print Assumptions TypedLawReplay.sufficient_sound.
+Print Assumptions TypedLawReplay.read_congruence.
+Print Assumptions TypedLawReplay.read_witness_irrelevant.
+Print Assumptions TypedLawReplay.sufficient_strengthening.
+
 Print Assumptions replay_check_checked.
 Print Assumptions replay_normalization_refines.
 Print Assumptions replay_normalization_refines_at.
