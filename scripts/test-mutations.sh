@@ -2841,7 +2841,7 @@ math-dependent-observation-identity	compiler/artifact/src/evidence_scalar.cpp	if
 math-quotient-call-same-function	compiler/artifact/src/evidence_scalar.cpp	if (left.parts[0] != right.parts[0])	if (false && left.parts[0] != right.parts[0])	^e2e_math_types$
 math-quotient-call-same-argument	compiler/artifact/src/evidence_scalar.cpp	if (left.parts[j] != right.parts[j])	if (false && left.parts[j] != right.parts[j])	^e2e_math_types$
 math-congruence-same-function	compiler/artifact/src/evidence_relations.cpp	x.tag != y.tag || x.slot != y.slot ||	x.tag != y.tag ||	^e2e_math_types$
-math-congruence-every-argument	compiler/artifact/src/evidence_relations.cpp	for (std::size_t i = projection ? 1 : 0; i < x.parts.size(); ++i) {	for (std::size_t i = x.parts.size(); i < x.parts.size(); ++i) {	^e2e_math_types$
+math-congruence-every-argument	compiler/artifact/src/evidence_relations.cpp	for (std::size_t i = projection ? 1 : 0; i < x.parts.size() - (witnessed_read(x) ? 1 : 0); ++i) {	for (std::size_t i = x.parts.size(); i < x.parts.size() - (witnessed_read(x) ? 1 : 0); ++i) {	^e2e_math_types$
 math-conversion-partial-natural	compiler/driver/src/math_scalar.cpp	check(from == "natural", n,	check(true, n,	^e2e_math_types$
 math-conversion-integer-embedding	compiler/driver/src/math_scalar.cpp	? N{"toInt", 0, {std::move(inner)}} : inner;	? inner : inner;	^e2e_math_types$
 collection-witness-exact	compiler/driver/src/math_encode.cpp	(fact->second == bound || fact->second == member)	(true || fact->second == bound || fact->second == member)	^e2e_collection_notation$
