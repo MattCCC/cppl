@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-007, SCHEMA-010, SCHEMA-029, SCHEMA-031.
+// SPEC: SCHEMA-007, SCHEMA-010, SCHEMA-029, SCHEMA-031, SCHEMA-076.
 // Structural reading of typed Laws: the propositional skeleton the kernel
 // proves is checked here by evaluating it at every valuation of its tokens.
 #include "cppl/artifact/evidence.hpp"
@@ -161,6 +161,42 @@ CPPL_TEST(typed_subtype_of_finite_indices_identifies_its_values) {
     const auto function = structural(N{"context", 0, {predicate, N{"fn", 0, {carrier, nat}}}}, N{"given"}, N{"top"});
     CPPL_CHECK(!function);
     CPPL_CHECK(proven(structural(N{"context", 0, {nat, g}}, N{"given"}, N{"top"})));
+}
+
+// SCHEMA-076. A read takes its bound from a guard in scope exactly as
+// `guard_reads_sound` in TypedLawReplay.v scopes it: the first operand of
+// `==>`/`&&`, the negation of the first operand of `||`, the condition of
+// a choice and its negation, never a sibling or a later operand.
+CPPL_TEST(typed_guard_witnesses_follow_short_circuit_scope) {
+    const N s{"ref", 1}, at_i{"ref", 2}, x{"ref", 3};
+    const N sequence{"context", 0, {N{"sort"}, N{"seq", 0, {N{"rigid", 0}}}, nat, N{"rigid", 0}}};
+    const N limit{"lt", 0, {at_i, N{"size", 0, {s}}}};
+    const auto read = [&](std::size_t witness) {
+        return eq(N{"at", 0, {s, at_i, N{"guard_witness", witness}}}, x);
+    };
+    const auto imp = [](N a, N b) {
+        return N{"imp", 0, {std::move(a), std::move(b)}};
+    };
+    const N none{"given"};
+    const N negated = imp(limit, N{"bottom"});
+    CPPL_CHECK(structural(sequence, none, imp(limit, read(0))).has_value());
+    CPPL_CHECK(structural(sequence, none, N{"or", 0, {negated, read(0)}}).has_value());
+    CPPL_CHECK(structural(sequence, none, N{"and", 0, {limit, read(0)}}).has_value());
+    const N chosen{"eq", 0, {N{"choice", 0, {limit, N{"at", 0, {s, at_i, N{"guard_witness", 0}}}, x}}, x}};
+    CPPL_CHECK(structural(sequence, none, chosen).has_value());
+    // A guard index beyond the guards in scope.
+    CPPL_CHECK(refused(structural(sequence, none, imp(limit, read(1))), "missing lexical witness"));
+    // The guard of a sibling operand.
+    CPPL_CHECK(refused(structural(sequence, none, N{"and", 0, {imp(limit, N{"top"}), imp(N{"top"}, read(0))}}),
+                       "missing or mismatched index proof"));
+    // A guard taken from the second operand inside the first.
+    CPPL_CHECK(refused(structural(sequence, none, imp(read(0), limit)), "missing lexical witness"));
+    CPPL_CHECK(refused(structural(sequence, none, imp(imp(read(0), N{"top"}), limit)), "missing lexical witness"));
+    // The first operand of `||` guards only in negation.
+    CPPL_CHECK(refused(structural(sequence, none, N{"or", 0, {limit, read(0)}}), "missing or mismatched index proof"));
+    // The else arm of a choice reads under the negated condition.
+    const N otherwise{"eq", 0, {N{"choice", 0, {limit, x, N{"at", 0, {s, at_i, N{"guard_witness", 0}}}}}, x}};
+    CPPL_CHECK(refused(structural(sequence, none, otherwise), "missing or mismatched index proof"));
 }
 
 // SCHEMA-007. A `cases` request splits a Boolean parameter into the

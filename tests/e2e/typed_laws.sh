@@ -3256,3 +3256,43 @@ law bad(@Fn<bool,bool,@Prop> P,bool a,bool b)
     expects(tt : P(decide(true),decide(true)),tf : P(decide(true),decide(false)),ft : P(decide(false),decide(true)))
     proves(P(a,b));
 CPP
+
+# SCHEMA-076. Reads witnessed by the guards of `==>`, `&&`, `||` and a
+# choice; under formal_coq_typed_laws the reference replay agrees on them
+# (guard_reads_sound in TypedLawReplay.v).
+cat > guarded.cpp <<'CPP'
+law implied(@Type T,@Seq<T> s,@N i,T x)
+    expects(forall(@N j){ j < size(s) ==> at(s,j) == x }) proves(i < size(s) ==> s[i] == x);
+law conjoined(@Type T,@Seq<T> s,@N i,T x) expects(i < size(s) && s[i] == x) proves(x == x);
+law disjoined(@Type T,@Seq<T> s,@N i,T x)
+    expects(forall(@N j){ !(j < size(s)) || at(s,j) == x }) proves(!(i < size(s)) || s[i] == x);
+law chosen(@Type T,@Seq<T> s,@N i,T x)
+    expects(forall(@N j){ j < size(s) ==> at(s,j) == x }) proves((i < size(s) ? s[i] : x) == x);
+CPP
+"$cppl" -std=c++20 -fsyntax-only guarded.cpp --cppl-emit-evidence=guarded.ev
+"$recheck" guarded.ev > guarded.log
+grep -Fq '4 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 4 obligations' guarded.log
+head -2 guarded.cpp > implied.cpp
+"$cppl" -std=c++20 -fsyntax-only implied.cpp --cppl-emit-evidence=implied.ev
+# A witness index beyond the guards in scope.
+sed 's/(guard_witness 0)/(guard_witness 1)/' implied.ev > damaged-implied.ev
+reject_artifact implied.ev damaged-implied.ev damaged-implied.log
+
+# SCHEMA-068, SCHEMA-012, SCHEMA-029, SCHEMA-027 (l5's reader rules) in the
+# differential corpus: a call observed under an existential, calls in a
+# quotient Law, congruence at a rigid type and scalar conversions.
+cat > observed.cpp <<'CPP'
+law natural(@Fn<@N,@N> f,@Fn<@N,@N> g) proves(exists(@N i){f(i) + g(i) == g(i) + f(i)});
+law atIndex(@N n,@Fn<@Fin<n>,@N> f,@Fin<n> j) expects(f(j) == @N(7)) proves(exists(@Fin<n> i){f(i) == @N(7)});
+@quotient Same(@Z x,@Z y) = x == y;
+@lift shifted(Same x) : @Z = x + @Z(1);
+law sameCall(Same a,Same b,@Fn<@Z,@Z> f) expects(a == b) proves(f(shifted(a)) == f(shifted(b)));
+law twice(@Type T,@Fn<T,T> f,T x) expects(f(x) == x) proves(f(f(x)) == x);
+law binary(@Type T,@Fn<T,T,T> g,T x,T y,T z) expects(x == y) proves(g(g(x,z),z) == g(g(y,z),z));
+law sum(@N a,@N b) proves(@Z(a + b) == toInt(a) + toInt(b));
+law naturalIdentity(@N a,@N b) proves(@N(natDiv(a,b)) == natDiv(a,b));
+CPP
+"$cppl" -std=c++20 -fsyntax-only observed.cpp --cppl-emit-evidence=observed.ev
+"$recheck" observed.ev > observed.log
+grep -Fq '11 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 11 obligations' \
+    observed.log
