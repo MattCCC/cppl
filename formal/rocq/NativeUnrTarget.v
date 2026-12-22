@@ -26,6 +26,7 @@ Inductive operation :=
 | Floating | Control | Throw | Unwind | Publish.
 Inductive event :=
 | Action : operation -> event
+| DepthRead : list Z -> bool -> event
 | RequestAt : nat -> nat -> list need -> event
 | Fault : operation -> event.
 
