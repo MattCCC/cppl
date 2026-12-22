@@ -1,9 +1,9 @@
 ---
 name: cppl-rfc-review
-description: Review a proposed C++L RFC before acceptance. Use for language, proof-system, core-calculus, memory-model, trust-model, ABI, erasure, concurrency, or other substantial design proposals under docs/rfcs/.
+description: Review a proposed CPPL RFC before acceptance. Use for language, proof-system, core-calculus, memory-model, trust-model, ABI, erasure, concurrency, or other substantial design proposals under docs/rfcs/.
 ---
 
-# C++L RFC Review
+# CPPL RFC Review
 
 Review the design before optimizing the implementation.
 

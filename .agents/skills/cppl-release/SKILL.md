@@ -1,11 +1,11 @@
 ---
 name: cppl-release
-description: Prepare or review a C++L release. Use for release candidates, version bumps, publishing compiler binaries, language releases, compatibility declarations, proof artifact format changes, or release-readiness audits.
+description: Prepare or review a CPPL release. Use for release candidates, version bumps, publishing compiler binaries, language releases, compatibility declarations, proof artifact format changes, or release-readiness audits.
 ---
 
-# C++L Release
+# CPPL Release
 
-A release must accurately state what C++L actually guarantees.
+A release must accurately state what CPPL actually guarantees.
 
 ## Read first
 

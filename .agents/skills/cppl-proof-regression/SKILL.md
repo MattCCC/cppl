@@ -1,9 +1,9 @@
 ---
 name: cppl-proof-regression
-description: Add regression coverage for a C++L verification or soundness defect. Use when a false theorem was accepted, a valid proof was incorrectly rejected, trust provenance was lost, erasure changed behavior, caching reused invalid evidence, or another proof invariant failed.
+description: Add regression coverage for a CPPL verification or soundness defect. Use when a false theorem was accepted, a valid proof was incorrectly rejected, trust provenance was lost, erasure changed behavior, caching reused invalid evidence, or another proof invariant failed.
 ---
 
-# C++L Proof Regression
+# CPPL Proof Regression
 
 Every soundness defect becomes permanent adversarial coverage.
 

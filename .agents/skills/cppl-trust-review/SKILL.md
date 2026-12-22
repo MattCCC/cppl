@@ -1,9 +1,9 @@
 ---
 name: cppl-trust-review
-description: Review C++L trust impact. Use when changing the proof kernel, solvers, axioms, FFI, standard-library models, compiler assumptions, erasure, caching, plugins, intrinsics, or anything that may enlarge or alter the Trusted Computing Base.
+description: Review CPPL trust impact. Use when changing the proof kernel, solvers, axioms, FFI, standard-library models, compiler assumptions, erasure, caching, plugins, intrinsics, or anything that may enlarge or alter the Trusted Computing Base.
 ---
 
-# C++L Trust Review
+# CPPL Trust Review
 
 Determine exactly what must be believed after the change.
 

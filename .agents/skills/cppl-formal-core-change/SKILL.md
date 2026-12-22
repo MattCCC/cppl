@@ -1,9 +1,9 @@
 ---
 name: cppl-formal-core-change
-description: Modify the C++L formal core calculus or meta-theoretic foundations. Use for propositions, dependent products, equality, universes, inductive types, eliminators, normalization, substitution, reduction, definitional equality, or fundamental proof-theoretic rules.
+description: Modify the CPPL formal core calculus or meta-theoretic foundations. Use for propositions, dependent products, equality, universes, inductive types, eliminators, normalization, substitution, reduction, definitional equality, or fundamental proof-theoretic rules.
 ---
 
-# C++L Formal Core Change
+# CPPL Formal Core Change
 
 Changes to the formal core can alter the meaning of every proof.
 

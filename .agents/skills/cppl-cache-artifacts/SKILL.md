@@ -1,9 +1,9 @@
 ---
 name: cppl-cache-artifacts
-description: Modify C++L proof caching, incremental verification, proof artifact serialization, content addressing, dependency hashing, artifact versioning, or deserialization. Use whenever old verification results may be reused.
+description: Modify CPPL proof caching, incremental verification, proof artifact serialization, content addressing, dependency hashing, artifact versioning, or deserialization. Use whenever old verification results may be reused.
 ---
 
-# C++L Proof Cache and Artifacts
+# CPPL Proof Cache and Artifacts
 
 A cached proof may be reused only when all proof-relevant inputs remain semantically equivalent.
 

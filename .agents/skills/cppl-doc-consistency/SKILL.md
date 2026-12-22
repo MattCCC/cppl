@@ -1,9 +1,9 @@
 ---
 name: cppl-doc-consistency
-description: Audit C++L documentation for semantic consistency. Use when SPEC.md, TRUST.md, DESIGN.md, ARCHITECTURE.md, COMPATIBILITY.md, STATUS.md, ROADMAP.md, examples, or RFCs may disagree with one another or with implementation status. All under docs/ dir
+description: Audit CPPL documentation for semantic consistency. Use when SPEC.md, TRUST.md, DESIGN.md, ARCHITECTURE.md, COMPATIBILITY.md, STATUS.md, ROADMAP.md, examples, or RFCs may disagree with one another or with implementation status. All under docs/ dir
 ---
 
-# C++L Documentation Consistency
+# CPPL Documentation Consistency
 
 Each document has one authority domain.
 

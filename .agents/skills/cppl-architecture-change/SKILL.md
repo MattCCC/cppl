@@ -1,9 +1,9 @@
 ---
 name: cppl-architecture-change
-description: Design or implement a substantial C++L compiler architecture change. Use for new compiler stages, component boundaries, IR layers, frontend/kernel separation, solver orchestration, caching architecture, erasure pipeline, or major dependency direction changes.
+description: Design or implement a substantial CPPL compiler architecture change. Use for new compiler stages, component boundaries, IR layers, frontend/kernel separation, solver orchestration, caching architecture, erasure pipeline, or major dependency direction changes.
 ---
 
-# C++L Architecture Change
+# CPPL Architecture Change
 
 Architecture must preserve a clear direction of authority.
 

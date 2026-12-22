@@ -1,9 +1,9 @@
 ---
 name: cppl-solver-integration
-description: Add or change C++L SAT/SMT/theorem automation. Use for Z3, cvc5, solver theories, certificates, proof reconstruction, solver timeouts, model extraction, solver caching, or direct-solver trust decisions.
+description: Add or change CPPL SAT/SMT/theorem automation. Use for Z3, cvc5, solver theories, certificates, proof reconstruction, solver timeouts, model extraction, solver caching, or direct-solver trust decisions.
 ---
 
-# C++L Solver Integration
+# CPPL Solver Integration
 
 Solvers automate reasoning; they do not silently become theorem authorities.
 

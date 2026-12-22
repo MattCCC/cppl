@@ -1,9 +1,9 @@
 ---
 name: cppl-soundness-review
-description: Perform an adversarial C++L soundness review. Use for changes to proofs, types, equality, normalization, termination, solvers, erasure, unsafe boundaries, proof caching, or anything capable of affecting whether false propositions can be accepted.
+description: Perform an adversarial CPPL soundness review. Use for changes to proofs, types, equality, normalization, termination, solvers, erasure, unsafe boundaries, proof caching, or anything capable of affecting whether false propositions can be accepted.
 ---
 
-# C++L Soundness Review
+# CPPL Soundness Review
 
 Treat the change as potentially adversarial.
 

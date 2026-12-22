@@ -1,9 +1,9 @@
 ---
 name: cppl-vir-change
-description: Modify the C++L Verification IR. Use when changing formal lowering from source/Clang semantics into proof-relevant typed representation, VIR nodes, provenance, canonicalization, serialization, hashing, or proof-obligation generation.
+description: Modify the CPPL Verification IR. Use when changing formal lowering from source/Clang semantics into proof-relevant typed representation, VIR nodes, provenance, canonicalization, serialization, hashing, or proof-obligation generation.
 ---
 
-# C++L VIR Change
+# CPPL VIR Change
 
 VIR represents formal meaning, not arbitrary frontend structure.
 

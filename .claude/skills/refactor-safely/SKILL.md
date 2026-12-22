@@ -1,6 +1,6 @@
 ---
 name: refactor-safely
-description: Review the dependencies of a proposed C++L refactor.
+description: Review the dependencies of a proposed CPPL refactor.
 ---
 
 Follow [AGENTS.md](../../../AGENTS.md) and the applicable maintainer skills.

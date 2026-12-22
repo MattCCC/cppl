@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file defines mandatory rules for AI agents and automated coding tools working on C++L.
+This file defines mandatory rules for AI agents and automated coding tools working on CPPL.
 
 These rules are repository invariants.
 
@@ -25,7 +25,7 @@ When these rules conflict with convenience, speed, local test success, or milest
 
 # 1. Project mission
 
-C++L is a source-compatible C++ superset for expressing formal intent as machine-checkable Laws, proving that implementations satisfy those Laws, and erasing proof-only information before ordinary native compilation through Clang/LLVM.
+CPPL is the formal verification platform. Its C++ language extension, C++L, is a source-compatible C++ superset for expressing formal intent as machine-checkable Laws, proving that implementations satisfy those Laws, and erasing proof-only information before ordinary native compilation through Clang/LLVM.
 
 Existing valid supported C++ should compile under C++L with zero source changes unless the user explicitly opts into verification features.
 
