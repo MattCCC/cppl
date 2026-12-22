@@ -366,6 +366,8 @@ cppl_add_unit_test(unit_resource_check_test unit/resource_check_test.cpp)
 target_link_libraries(unit_resource_check_test PRIVATE cppl_resource)
 cppl_add_unit_test(unit_resource_erasure_test unit/resource_erasure_test.cpp)
 target_link_libraries(unit_resource_erasure_test PRIVATE cppl_resource)
+cppl_add_unit_test(unit_resource_stored_test unit/resource_stored_test.cpp)
+target_link_libraries(unit_resource_stored_test PRIVATE cppl_resource)
 
 # Independent certificate mutation (RFC 0031 section 12, MSP-048): every
 # single change to an accepted certificate is rejected.

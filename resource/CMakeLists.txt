@@ -10,11 +10,14 @@
 add_library(cppl_resource STATIC
     src/check.cpp
     src/check_call.cpp
+    src/check_contents.cpp
     src/check_erasure.cpp
+    src/check_joins.cpp
     src/check_lapse.cpp
     src/check_rules.cpp
     src/check_state.cpp
     src/check_steps.cpp
+    src/check_stored.cpp
     src/check_summary.cpp
     src/check_terms.cpp
     src/state.cpp

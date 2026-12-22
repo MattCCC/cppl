@@ -101,7 +101,9 @@ struct JoinPermission {
 };
 
 // An `Initialized` chunk becomes `Indeterminate`: the right to read is given
-// up, nothing else.
+// up, nothing else. An `Indeterminate` chunk becomes `Initialized` where its
+// range is empty, which the step owes as `hi <= lo`: no leaf, no object to
+// read (MEM-061).
 struct Forget {
     std::uint32_t chunk = 0;
 };
@@ -125,18 +127,46 @@ struct DropGuarded {
 // a phi does. Nothing else of the chunk changes. `version` must be below
 // `Function::versions` and the version of no `Write`, `Begin` or `End` of the
 // function, so a read never picks up as its own a version a write made
-// elsewhere. Facts tied to the old version are the context's to drop.
+// elsewhere. Facts tied to the old version are the context's to drop. Where
+// a variable names `version`'s contents (MEM-061, MEM-062), the chunk's own
+// version must be named by a variable of its type, no other chunk may hold
+// `version`, and the step owes that the two variables are equal.
 struct Revise {
     std::uint32_t chunk = 0;
     Version version;
 };
 
+// A stored leaf open with pointer variable `p` is closed (MEM-071): where `p`
+// is null, as a null pointer that owns `owns` vacuously; where `p` designates
+// the first leaf of a whole region, as `owns` states its shape, the region's
+// chunk `chunk` of all its leaves, held whole and live in at least `owns`'s
+// state, and its authority `token` by `owns`'s form are consumed, the region
+// is then held by nothing else, and every fact of it is forgotten, so a
+// pointer formed into it designates nothing the state knows of.
+struct Close {
+    std::uint32_t stored = 0;
+    std::optional<std::uint32_t> chunk;
+    std::optional<std::uint32_t> token;
+    Ownership owns;
+};
+
+// A closed stored pointer known null or known not null is held as maybe null.
+struct Weaken {
+    std::uint32_t stored = 0;
+};
+
+// A stored leaf that owns nothing -- open, or closed with a null pointer --
+// gives back its holder chunk; one that may own something is never given up.
+struct Unhold {
+    std::uint32_t stored = 0;
+};
+
 using GhostStep = std::variant<SplitRange, JoinRange, SplitPermission, JoinPermission, Forget, DropChunk, DropRelease,
-                               DropGuarded, Revise>;
+                               DropGuarded, Revise, Close, Weaken, Unhold>;
 
 // formal/rocq/Resource.v states one constructor of `ghost` per alternative, and
 // tests/architecture/formal_model.sh holds the two counts equal.
-static_assert(std::variant_size_v<GhostStep> == 9);
+static_assert(std::variant_size_v<GhostStep> == 12);
 
 // ---------------------------------------------------------------------------
 // Proofs of nodes and edges.
@@ -169,7 +199,9 @@ struct NodeProof {
     std::vector<Discharge> discharges;
     // The chunk the rule takes, by its position in `input.resources.chunks`:
     // present for `Begin`, `Read`, `ReadPointer`, `Write`, `End`, `Release`,
-    // `Launder`, `Offset` and `Member`, and for no other operation.
+    // `Launder`, `Offset`, `Member` and `Store`, and for no other operation
+    // but `ReadStored`, for which it is the stored atom whose holder it
+    // reads, by its position in `input.resources.stored` (MEM-071).
     std::optional<std::uint32_t> chunk;
     // For a `Call`, a `Return` and an `Unwind`, and for no other operation.
     std::optional<Instantiation> instantiation;

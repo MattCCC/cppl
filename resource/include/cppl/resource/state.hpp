@@ -223,6 +223,10 @@ struct ReleaseToken {
     // The deallocation function's semantic identity (Clang USR) for
     // `ReleaseForm::Custom`, and empty for every other form.
     std::string deallocator;
+    // An authority a stored pointer owned, opened by a read of it (MEM-071):
+    // it is released, closed back into a stored pointer, handed over or given
+    // back, and never dropped, so what an object owns is never leaked.
+    bool owned = false;
 
     friend bool operator==(const ReleaseToken&, const ReleaseToken&) = default;
 };
@@ -284,12 +288,48 @@ struct Guarded {
     friend bool operator==(const Guarded&, const Guarded&) = default;
 };
 
+// How the pointer a stored leaf holds stands to the null pointer (MEM-070).
+enum class Nullness : std::uint8_t { NotNull, Null, MaybeNull };
+
+// What a stored pointer owns where it is not null (MEM-070): it designates the
+// first leaf of a whole region of `leaves` leaves, elements `stride` apart,
+// whose objects are live in at least `state`, and holds that region's leaves
+// at permission 1 and its release authority by `form`. No variable names the
+// region while the pointer is stored: it is whatever the stored value
+// designates, and the read that opens it names it afresh (MEM-071).
+struct Ownership {
+    std::uint32_t leaves = 1;
+    std::uint32_t stride = 1;
+    ObjectState state = ObjectState::Initialized;
+    ReleaseForm form = ReleaseForm::DeleteScalar;
+    std::string deallocator;
+
+    friend bool operator==(const Ownership&, const Ownership&) = default;
+};
+
+// A leaf that stores a pointer value (MEM-070, MEM-071): the chunk of that one
+// leaf, held whole and initialized, which only the rules of this atom reach,
+// so the value stays the one stored while the atom is held; and either the
+// pointer variable whose value it is (`opened`), or, closed, how that value
+// stands to null and what it owns where it is not null (`owns`, present
+// exactly when closed). Linear, and dropped by no step: what it owns is
+// released, handed over or given back, never lost.
+struct Stored {
+    Chunk holder;
+    std::optional<PointerVar> opened;
+    Nullness nullness = Nullness::Null;
+    std::optional<Ownership> owns;
+
+    friend bool operator==(const Stored&, const Stored&) = default;
+};
+
 // The resource state R at a program point (MEM-015).
 //
-// `chunks`, `releases` and `guarded` are linear: a rule consumes and produces
-// them exactly, and two states are equal when they hold the same atoms as
-// multisets. `provenance`, `extents` and `null` are persistent facts about
-// values and regions, which a successor may forget and no rule may invent.
+// `chunks`, `releases`, `guarded` and `stored` are linear: a rule consumes
+// and produces them exactly, and two states are equal when they hold the same
+// atoms as multisets. `provenance`, `extents` and `null` are persistent facts
+// about values and regions, which a successor may forget and no rule may
+// invent.
 struct ResourceState {
     std::vector<Chunk> chunks;
     std::vector<ReleaseToken> releases;
@@ -298,6 +338,8 @@ struct ResourceState {
     std::vector<RegionExtent> extents;
     // Pointer variables whose value is the null pointer.
     std::vector<PointerVar> null;
+    // Leaves that store a pointer (MEM-070).
+    std::vector<Stored> stored = {};
 
     friend bool operator==(const ResourceState&, const ResourceState&) = default;
 };
@@ -310,5 +352,6 @@ struct ResourceState {
 [[nodiscard]] std::string describe(StorageKind storage);
 [[nodiscard]] std::string describe(ReleaseForm form);
 [[nodiscard]] std::string describe(Fraction fraction);
+[[nodiscard]] std::string describe(Nullness nullness);
 
 } // namespace cppl::resource

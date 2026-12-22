@@ -25,20 +25,23 @@ inline constexpr std::array<std::string_view, 7> kReleaseFormNames = {
 inline constexpr std::array<std::string_view, 6> kEdgeKindNames = {"normal", "exceptional", "true",
                                                                    "false",  "not-null",    "null"};
 inline constexpr std::array<std::string_view, 3> kSummaryOriginNames = {"checked", "imported", "asserted"};
+inline constexpr std::array<std::string_view, 3> kNullnessNames = {"not-null", "null", "maybe-null"};
 
 static_assert(std::to_underlying(resource::ObjectState::Initialized) + 1 == kObjectStateNames.size());
 static_assert(std::to_underlying(resource::StorageKind::Caller) + 1 == kStorageNames.size());
 static_assert(std::to_underlying(resource::ReleaseForm::Unspecified) + 1 == kReleaseFormNames.size());
 static_assert(std::to_underlying(resource::EdgeKind::Null) + 1 == kEdgeKindNames.size());
 static_assert(std::to_underlying(resource::SummaryOrigin::Asserted) + 1 == kSummaryOriginNames.size());
+static_assert(std::to_underlying(resource::Nullness::MaybeNull) + 1 == kNullnessNames.size());
 
 // The tag of each operation and ghost step, in the order of its variant.
-inline constexpr std::array<std::string_view, 20> kOperationTags = {
-    "assign",  "branch", "test-null", "acquire", "begin", "read", "read-pointer", "write",  "end",    "release",
-    "launder", "offset", "member",    "copy",    "null",  "call", "assume",       "return", "unwind", "terminate"};
-inline constexpr std::array<std::string_view, 9> kStepTags = {"split-range",     "join-range",   "split-permission",
-                                                              "join-permission", "forget",       "drop-chunk",
-                                                              "drop-token",      "drop-guarded", "revise"};
+inline constexpr std::array<std::string_view, 23> kOperationTags = {
+    "assign",  "branch", "test-null", "acquire", "begin", "read",   "read-pointer", "write",
+    "end",     "release", "launder",  "offset",  "member", "copy", "null",         "call",
+    "assume",  "return", "unwind",   "terminate", "require", "store", "read-stored"};
+inline constexpr std::array<std::string_view, 12> kStepTags = {
+    "split-range", "join-range",   "split-permission", "join-permission", "forget", "drop-chunk",
+    "drop-token",  "drop-guarded", "revise",           "close",           "weaken", "unhold"};
 
 static_assert(std::variant_size_v<resource::Operation> == kOperationTags.size());
 static_assert(std::variant_size_v<resource::GhostStep> == kStepTags.size());

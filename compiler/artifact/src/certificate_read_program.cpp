@@ -28,8 +28,10 @@ std::optional<resource::Operation> CertificateReader::operation() {
     } else if (*tag == "test-null" || *tag == "offset" || *tag == "member" || *tag == "copy" || *tag == "null") {
         read = pointer_operation(*tag);
     } else if (*tag == "assign" || *tag == "branch" || *tag == "call" || *tag == "assume" || *tag == "return" ||
-               *tag == "unwind" || *tag == "terminate") {
+               *tag == "unwind" || *tag == "terminate" || *tag == "require") {
         read = control_operation(*tag);
+    } else if (*tag == "store" || *tag == "read-stored") {
+        read = stored_operation(*tag);
     } else {
         fail("an operation was expected, not '" + std::string(*tag) + "'");
         return std::nullopt;
@@ -131,6 +133,32 @@ std::optional<resource::Operation> CertificateReader::memory_operation(std::stri
         resource::Launder{resource::PointerVar{*result}, resource::PointerVar{*pointer}, *leaves, *stride});
 }
 
+// The operations on stored pointers (MEM-070).
+std::optional<resource::Operation> CertificateReader::stored_operation(std::string_view tag) {
+    if (tag == "store") {
+        const std::optional<std::uint32_t> pointer = count();
+        const std::optional<std::uint32_t> leaf = pointer ? count() : std::nullopt;
+        const std::optional<std::uint32_t> source = leaf ? count() : std::nullopt;
+        const std::optional<std::uint32_t> version = source ? count() : std::nullopt;
+        if (!version) {
+            return std::nullopt;
+        }
+        return resource::Operation(resource::Store{resource::PointerVar{*pointer}, *leaf,
+                                                   resource::PointerVar{*source}, resource::Version{*version}});
+    }
+    const std::optional<std::uint32_t> target = count();
+    const std::optional<std::uint32_t> pointer = target ? count() : std::nullopt;
+    const std::optional<std::uint32_t> leaf = pointer ? count() : std::nullopt;
+    const std::optional<std::uint32_t> region = leaf ? count() : std::nullopt;
+    const std::optional<std::uint32_t> version = region ? count() : std::nullopt;
+    if (!version) {
+        return std::nullopt;
+    }
+    return resource::Operation(resource::ReadStored{resource::PointerVar{*target}, resource::PointerVar{*pointer},
+                                                    *leaf, resource::RegionVar{*region},
+                                                    resource::Version{*version}});
+}
+
 std::optional<resource::Operation> CertificateReader::pointer_operation(std::string_view tag) {
     if (tag == "test-null" || tag == "null") {
         const std::optional<std::uint32_t> pointer = count();
@@ -179,10 +207,13 @@ std::optional<resource::Operation> CertificateReader::control_operation(std::str
         return resource::Operation(
             resource::Assign{resource::LogicalVar{*target}, std::move(*value), resource::LogicalVar{*saved}});
     }
-    if (tag == "branch") {
+    if (tag == "branch" || tag == "require") {
         std::optional<kernel::Proposition> condition = proposition();
         if (!condition) {
             return std::nullopt;
+        }
+        if (tag == "require") {
+            return resource::Operation(resource::Require{std::move(*condition)});
         }
         return resource::Operation(resource::Branch{std::move(*condition)});
     }
@@ -360,11 +391,48 @@ std::optional<resource::GhostStep> CertificateReader::step() {
         read = resource::DropChunk{*first};
     } else if (*tag == "drop-token") {
         read = resource::DropRelease{*first};
-    } else {
+    } else if (*tag == "drop-guarded") {
         read = resource::DropGuarded{*first};
+    } else {
+        read = stored_step(*tag, *first);
     }
     if (!read || !close()) {
         return std::nullopt;
+    }
+    return read;
+}
+
+// The steps on stored leaves (MEM-071): `(close s (over-chunk c?) (over-token
+// t?) owns)`, `(weaken s)` and `(unhold s)`.
+std::optional<resource::GhostStep> CertificateReader::stored_step(std::string_view tag, std::uint32_t stored) {
+    if (tag == "weaken") {
+        return resource::Weaken{stored};
+    }
+    if (tag == "unhold") {
+        return resource::Unhold{stored};
+    }
+    struct Index {
+        std::uint32_t value = 0;
+    };
+    std::vector<Index> chunk;
+    std::vector<Index> token;
+    if (!variables("over-chunk", chunk) || !variables("over-token", token)) {
+        return std::nullopt;
+    }
+    if (chunk.size() > 1 || token.size() > 1) {
+        fail("a stored leaf closes over at most one chunk and one authority");
+        return std::nullopt;
+    }
+    std::optional<resource::Ownership> owns = ownership();
+    if (!owns) {
+        return std::nullopt;
+    }
+    resource::Close read{stored, std::nullopt, std::nullopt, std::move(*owns)};
+    if (!chunk.empty()) {
+        read.chunk = chunk.front().value;
+    }
+    if (!token.empty()) {
+        read.token = token.front().value;
     }
     return read;
 }

@@ -365,12 +365,59 @@ struct Terminate {
     friend bool operator==(const Terminate&, const Terminate&) = default;
 };
 
+// A proposition over logical variables that must hold where control reaches
+// the node (MEM-017): the rule owes it, met by the context or by evidence
+// (MEM-020), and the context of the one `Normal` edge holds it after. Nothing
+// of the state changes and nothing runs. An execution in which it is false
+// there is outside the executions the program describes, so only a proof of
+// it lets the node pass: the lowering states with it what C++ requires of an
+// operation for its behavior to be defined (MEM-063).
+struct Require {
+    kernel::Proposition proposition;
+
+    friend bool operator==(const Require&, const Require&) = default;
+};
+
+// Store the value of pointer variable `source` in leaf `leaf` of the element
+// `pointer` designates (MEM-070): a chunk of exactly that leaf, held whole with
+// its object live, becomes the holder of a `Stored` atom open with `source`,
+// initialized at the fresh `version`. Nothing else of the state changes, and
+// `source` keeps its value and its facts.
+struct Store {
+    PointerVar pointer;
+    std::uint32_t leaf = 0;
+    PointerVar source;
+    Version version;
+
+    friend bool operator==(const Store&, const Store&) = default;
+};
+
+// Read the pointer stored in leaf `leaf` of the element `pointer` designates
+// into `target` (MEM-071), through the `Stored` atom whose holder is that leaf,
+// which the node proof names by its position among the state's stored atoms.
+// Open with a pointer variable, `target` gets that variable's facts. Closed and
+// null, `target` is null. Closed and owning, the read opens what it owns as the
+// fresh `region`, its leaves at the fresh `version`, and the atom is open with
+// `target` after it: where the stored value is not null, `target` designates
+// the region's first leaf and holds it, its authority and its extent; where it
+// may be null, they are guarded by `target` (MEM-014).
+struct ReadStored {
+    PointerVar target;
+    PointerVar pointer;
+    std::uint32_t leaf = 0;
+    RegionVar region;
+    Version version;
+
+    friend bool operator==(const ReadStored&, const ReadStored&) = default;
+};
+
 using Operation = std::variant<Assign, Branch, TestNull, Acquire, Begin, Read, ReadPointer, Write, End, Release,
-                               Launder, Offset, Member, Copy, Null, Call, Assume, Return, Unwind, Terminate>;
+                               Launder, Offset, Member, Copy, Null, Call, Assume, Return, Unwind, Terminate, Require,
+                               Store, ReadStored>;
 
 // formal/rocq/Resource.v states one constructor of `operation` per alternative,
 // and tests/architecture/formal_model.sh holds the two counts equal.
-static_assert(std::variant_size_v<Operation> == 20);
+static_assert(std::variant_size_v<Operation> == 23);
 
 struct Node {
     Operation operation;
@@ -386,6 +433,23 @@ struct Callee {
     std::string implementation;
 
     friend bool operator==(const Callee&, const Callee&) = default;
+};
+
+// A version whose contents a logical variable names (MEM-062): an
+// initialized chunk at `version` holds the value of `value` at every leaf it
+// covers. A `Write` or an initializing `Begin` at `version` stores that value,
+// of one leaf exactly, so the lowering assigns it the value written first; a
+// `Read` at `version` yields it. `value` is no parameter and is assigned only
+// by `Assign`, and only while no chunk holds `version`. A join version is one
+// of these only as a `Revise` to it names it, owing that `value` is what the
+// revised chunk's own named version holds (MEM-061). No version a call
+// instantiates and none a contract or a trusted boundary states is one of
+// these: their contents stay unknown.
+struct Contents {
+    Version version;
+    LogicalVar value;
+
+    friend bool operator==(const Contents&, const Contents&) = default;
 };
 
 // One function's canonical modeled program.
@@ -404,6 +468,8 @@ struct Function {
     std::uint32_t versions = 0; // versions are below this
     std::vector<Callee> callees;
     std::vector<Node> nodes;
+    // The versions whose contents a variable names, each once (MEM-062).
+    std::vector<Contents> contents;
 
     friend bool operator==(const Function&, const Function&) = default;
 };
