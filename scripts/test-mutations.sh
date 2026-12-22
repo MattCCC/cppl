@@ -2974,6 +2974,11 @@ quotient-independence-self	compiler/artifact/src/evidence_quotient.cpp	if (state
 quotient-observation	compiler/artifact/src/evidence_quotient.cpp	if (!admitted)	if (false && !admitted)	^unit_quotient_reader_test$
 quotient-equality-relation	compiler/artifact/src/evidence_definitions.cpp	n = relation(n.slot, n.parts[0], n.parts[1], context);	n.tag = "eq";	^unit_quotient_reader_test$
 quotient-pair-typed	compiler/artifact/src/evidence_definitions.cpp	(void)pair_type(n.parts[0], context);	(void)context;	^unit_quotient_reader_test$
+math-observed-choice-arms	compiler/artifact/src/evidence_scalar.cpp	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[1]), value(n.parts[2])}}	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[2]), value(n.parts[1])}}	^e2e_math_types$
+math-observed-premise-truth	compiler/artifact/src/evidence_scalar.cpp	return N{"top"};	return N{"bottom"};	^e2e_math_types$
+math-observed-premise-polarity	compiler/artifact/src/evidence_scalar.cpp	if (rewriting && sign < 0 && (n.tag == "all" || n.tag == "some")) {	if (rewriting && sign != 0 && (n.tag == "all" || n.tag == "some")) {	^e2e_math_types$
+math-rigid-set-guard	compiler/artifact/src/evidence_collections.cpp	(guard || infer_type(n.parts[0], context).tag == "map"))	(infer_type(n.parts[0], context).tag == "map"))	^e2e_math_types$
+math-rigid-set-level	compiler/artifact/src/evidence_telescopes.cpp	t.tag == "seq" || t.tag == "sized" || t.tag == "set" || t.tag == "map"	t.tag == "seq" || t.tag == "sized" || t.tag == "map"	^e2e_math_types$
 converted-booleans-opposite-sense	compiler/automation/src/converted_booleans.cpp	const bool equal = (comparison->op == k::PrimOp::Equal) == (stated->value == 1);	const bool equal = comparison->op == k::PrimOp::Equal;	^unit_arithmetic_test$
 friend-specifier-skipped	compiler/frontend/src/recognizer.cpp	tokens[index - 1].is_identifier("friend")) {	false) {	^e2e_clause_placement$
 friend-verified-refused	compiler/frontend/src/recognizer_state.hpp	if (refuse_unsupported && written_between(tokens, specifiers_start(tokens, index), *name, "friend")) {	if (false) {	^e2e_clause_placement$

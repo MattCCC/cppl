@@ -1651,7 +1651,10 @@ calls the C++ functions of these names.
 element is an unrestricted scalar, a rigid type T or another such sequence.
 An ordinary or sized sequence retains the exact element type and its
 universe level, including at length zero. Set elements, map keys and map
-values are unrestricted scalars with one additional map form. A finite
+values are unrestricted scalars with two additional forms. A finite
+`@Set<T>` over a rigid element type retains the element level. Membership
+in it is a proposition; a guard of a choice or `branch` tests it only
+under the explicit equality decision of SCHEMA-028. A finite
 `@Map<T,@N>` over a rigid key type requires the explicit equality
 decision of SCHEMA-028 before any key observation. It retains the key
 level and SCHEMA-014 membership requirement. A sized sequence has an
@@ -2171,6 +2174,15 @@ value quantified universally inside the witness, restricted only by its
 type, its bound and congruence with each other call of the same function
 at equal arguments. The actual observation is one such value, so the
 target property at the witness yields the source property.
+In this representation a scalar choice whose arms are total is the
+selection by its decided guard with each arm in place. A choice with a
+collection read in an arm stays one observation, because the read may be
+defined only under the guard. A quantified formula that the sequent only
+assumes, such as a universal premise kept beside its instances, is read
+as truth, which can only strengthen the sequent. A quantified formula the
+sequent requires has no representation here. Where this reading exceeds
+an observation bound, the sequent is read again with each choice as one
+observation and each quantified formula as before.
 A typed Law with strict order, literals or `toInt`, also over finite
 indices, may be read either structurally or in this representation. The
 choice never changes the stated proposition, and the kernel proves the
@@ -2231,8 +2243,9 @@ universally quantified fact applied to written terms states its body
 at those terms. Substitution is simultaneous and avoids capture. A
 bound variable of a premise never carries the name of a binder in
 scope. Evidence closes a goal only when its conclusion is identical to
-that goal. Antecedents standing before the conclusion are owed in the
-scope of the use (PROOF-016). An earlier Law is applied under
+that goal, both as the reader reads them: witnesses resolved and
+definitions unfolded. Antecedents standing before the conclusion are
+owed in the scope of the use (PROOF-016). An earlier Law is applied under
 SCHEMA-067. A statement that closes the goal first tries the goal as
 written. It introduces the leading quantifiers of the goal only when
 the evidence is stated at a variable that they bind.

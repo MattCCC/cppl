@@ -240,9 +240,9 @@ void TypedDefinitions::expand(SchemaNode& n, const Telescope& context) {
     for (auto& part : n.parts)
         expand(part, context);
     if (n.tag == "contains")
-        decision(n, context);
+        decision(n, context, false);
     if ((n.tag == "choice" || n.tag == "decide") && !n.parts.empty())
-        decision(n.parts[0], context);
+        decision(n.parts[0], context, true);
     if (n.tag == "decide" && !n.slot && n.parts.size() == 1 && n.parts[0].tag == "holds") {
         (void)decision_type(n.parts[0], context);
         auto actual = std::move(n.parts[0].parts[0]);

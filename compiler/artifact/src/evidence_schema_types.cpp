@@ -126,9 +126,10 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
     if (shape(t, "seq", 1) || shape(t, "sized", 2) || shape(t, "set", 1) || shape(t, "map", 2)) {
         const auto& element = t.parts.front();
         type(element, context, false);
-        require(scalar(element) ||
-                    ((t.tag == "seq" || t.tag == "sized") && (element.tag == "seq" || element.tag == "rigid")) ||
-                    (t.tag == "map" && element.tag == "rigid" && t.parts[1] == N{"natural"}),
+        // SCHEMA-031. A row of a matrix is a sequence, ordinary or sized.
+        const bool row = element.tag == "seq" || element.tag == "sized";
+        require(scalar(element) || ((t.tag == "seq" || t.tag == "sized") && (row || element.tag == "rigid")) ||
+                    ((t.tag == "set" || (t.tag == "map" && t.parts[1] == N{"natural"})) && element.tag == "rigid"),
                 "invalid collection element");
         if (t.tag == "map")
             require(scalar(t.parts.back()), "invalid map value");

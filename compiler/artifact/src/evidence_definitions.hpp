@@ -57,7 +57,7 @@ struct Witnesses {
 
 class TypedDefinitions {
     std::map<std::size_t, std::size_t> decisions_;
-    void decision(SchemaNode& n, const Telescope& context) const;
+    void decision(SchemaNode& n, const Telescope& context, bool guard) const;
     bool multiplicity(SchemaNode& n, const Telescope& context);
     std::vector<SchemaNode> checked_;
     std::set<std::size_t> used_;
