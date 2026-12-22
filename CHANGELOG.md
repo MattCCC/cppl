@@ -1214,6 +1214,11 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   `cases`, `decompose` or `induction` statement that begins its line is
   indented to its depth; formatting keeps the evidence of every binding
   (`formatter_test`, `conformance_format_bindings`).
+- The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
+  order and a second `proves`, `invariant` or `decreases` name SPEC.md
+  CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit
+  names FORALL-003 as the same chain in a C++ clause already did
+  (`negative_single_syntax_errors`).
 - Mathematical declarations follow GRAMMAR.md section 3.1 on closing angles.
   A closing `>` before a defining `=`, as in `@def pick(@N n, @Fin<n> i) :
   @Fin<n>= i;`, was lexed as `>=` and refused

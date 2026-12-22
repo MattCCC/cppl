@@ -364,11 +364,13 @@ namespace {
 // CONTRACT-003, CONTRACT-024). `check_clause_sequence` refuses what this
 // names, and `clauses_admitted` offers only what it does not.
 std::optional<std::string> out_of_sequence(ClauseKind kind, const std::vector<ClauseKind>& seen, bool conclusion) {
+    const std::string rule = " (SPEC.md CONTRACT-003, CONTRACT-024)";
     const std::string order =
-        " (the order is every 'expects', then 'invariant', then every 'ensures' or the 'proves', then 'decreases')";
+        " (the order is every 'expects', then 'invariant', then every 'ensures' or the 'proves', then 'decreases')" +
+        rule;
     const bool repeatable = kind == ClauseKind::Expects || kind == ClauseKind::Ensures;
     if (!repeatable && std::ranges::contains(seen, kind)) {
-        return "use one '" + describe(kind) + "' clause; combine conjoined predicates with '&&'";
+        return "use one '" + describe(kind) + "' clause; combine conjoined predicates with '&&'" + rule;
     }
     if (std::ranges::contains(seen, ClauseKind::Decreases)) {
         return "'" + describe(kind) + "' must precede 'decreases'" + order;
