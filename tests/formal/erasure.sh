@@ -129,13 +129,44 @@ check_erasure "$work/mask" a > "$work/result"
 cmp "$work/expected" "$work/result"
 masked 'contradiction = side_effect()' ';'
 refuse "$work/mask" a 'ordinary assignment to contradiction'
+# CONTRACT-024. Every `expects` clause of a Law precedes its one `proves`.
+masked 'law p(int a) expects (a > 0) expects (a < 9) proves (a != 0);'
+check_erasure "$work/mask" a > "$work/result"
+cmp "$work/expected" "$work/result"
+masked 'trusted law p(int a) expects (a > 0) expects (a < 9) expects (a < 8) proves (a != 0);'
+check_erasure "$work/mask" a > "$work/result"
+cmp "$work/expected" "$work/result"
 for text in 'int value;' 'verified static' 'ghost int saved; effect();' \
     'ghost value = side_effect();' 'ghost = value;' 'ghost(value);' \
     'ensures (x) { return x; }' '{ destroy(); }' 'law p() proves(true)' \
+    'law p() expects (true) proves (true) expects (true);' 'law p() expects (true) expects (true);' \
+    'law p() expects (true) expects (true) proves (true); effect();' \
     'proof p() proves(true) { refl; } { effect(); }' 'invariant ((x])'; do
     masked "$text"
     refuse "$work/mask" a "$text"
 done
+# The same through the driver: a Law of two premises and a function of two
+# preconditions and two postconditions erase, and nothing else does.
+cat > "$work/repeated.cpp" <<'SOURCE'
+law ordered(int a, int b, int c)
+    expects (a < b)
+    expects (b < c)
+    proves (a < c);
+verified int larger(int a, int b)
+    expects (a >= 0)
+    expects (b > 0)
+    ensures (result >= a)
+    ensures (result >= b)
+{
+    if (a > b) {
+        return a;
+    }
+    return b;
+}
+SOURCE
+capture "$work/repeated.cpp"
+change 'second premise spelling' "s/$(hex 'expects (b < c)')/$(hex 'exhibit (b < c)')/"
+change 'second postcondition spelling' "s/$(hex 'ensures (result >= b)')/$(hex 'ensured (result >= b)')/"
 printf 'int main() { return 0; }\n' > "$work/plain.cpp"
 capture "$work/plain.cpp"
 change ordinary "s/$(hex 'return 0;')/$(hex 'return 1;')/2"

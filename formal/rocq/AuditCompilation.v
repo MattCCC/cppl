@@ -63,6 +63,9 @@ Print Assumptions CompilationClauseAgreement.CompilationClauseAgreement.check_cl
 Print Assumptions CompilationClauseAgreement.CompilationClauseAgreement.agreed_law_proposition.
 Print Assumptions CompilationClauseAgreement.CompilationClauseAgreement.agreed_contract.
 Print Assumptions CompilationClauseAgreement.CompilationClauseAgreement.validate_clause_exact.
+Print Assumptions CompilationClauseAgreement.CompilationClauseAgreement.conjuncts_length.
+Print Assumptions CompilationClauseAgreement.CompilationClauseAgreement.agreed_law_premises.
+Print Assumptions CompilationClauseAgreement.CompilationClauseAgreement.agreed_single_postcondition.
 
 From CppL Require CompilationDescriptions.
 Print Assumptions CompilationDescriptions.CompilationDescriptions.recorded_report_exact.
@@ -92,6 +95,9 @@ Print Assumptions CompilationErasure.CompilationErasure.render_refuses_bad_plan.
 Print Assumptions CompilationErasure.CompilationErasure.render_no_lowerings.
 Print Assumptions CompilationErasure.CompilationErasure.no_lowering_keeps_runtime_byte.
 Print Assumptions CompilationErasure.CompilationErasure.checked_snapshot_bytes.
+From CppL Require ErasureGrammar.
+Print Assumptions ErasureGrammar.ErasureGrammar.law_tail_premises.
+Print Assumptions ErasureGrammar.ErasureGrammar.repeated_premises_law.
 From CppL Require ErasureCorrespondence ErasureReplay.
 From CppL Require ErasureSource ErasureLayout ErasureSemantics.
 Print Assumptions ErasureSource.ErasureSource.span_eq_exact.
