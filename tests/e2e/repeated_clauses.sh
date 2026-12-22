@@ -244,3 +244,35 @@ verified unsigned twice_invariant(unsigned x)
 
 int main() { return 0; }
 CPP
+
+# SPEC: CONTRACT-024, SPECEXPR-007. A Law's premise is well defined before it
+# is assumed: a later 'expects' clause is defined under the earlier ones, and
+# the same clauses in the other order are refused at the premise, as is an
+# undefined operation guarded only inside its own clause's right operand.
+accept premise_defined_by_earlier <<'CPP'
+law ordered(unsigned x, unsigned y)
+    expects (y != 0u)
+    expects (x / y >= 1u)
+    proves (x / y >= 1u);
+
+int main() { return 0; }
+CPP
+
+reject premise_defined_by_later \
+    "premise_defined_by_later.cpp:2:5: error.*each 'expects' clause of law 'ordered' must be well defined under the clauses before it" \
+    "to prove: y != 0" <<'CPP'
+law ordered(unsigned x, unsigned y)
+    expects (x / y >= 1u)
+    expects (y != 0u)
+    proves (x / y >= 1u);
+
+int main() { return 0; }
+CPP
+
+reject premise_guarded_after "each 'expects' clause of law 'ordered' must be well defined" <<'CPP'
+law ordered(unsigned x, unsigned y)
+    expects (x / y >= 1u && y != 0u)
+    proves (x / y >= 1u);
+
+int main() { return 0; }
+CPP

@@ -929,6 +929,28 @@ std::expected<std::optional<kernel::Proposition>, Failure> law_requirements(cons
     return closed;
 }
 
+std::expected<std::optional<kernel::Proposition>, Failure> premise_requirements(const vir::Law& law,
+                                                                                const Program& program,
+                                                                                const DefinitionMap& definitions) {
+    if (!law.premise)
+        return std::nullopt;
+    const Reach reach{nullptr, &program.guarded};
+    auto premise = lowered(*law.premise, program, definitions, law.parameters.size(), reach);
+    if (!premise)
+        return std::unexpected(premise.error());
+    if (!premise->required)
+        return std::nullopt;
+    auto ranged = range_dependent_parameters(program, definitions, law.parameters, law.dependent_parameters,
+                                             std::move(*premise->required));
+    if (!ranged)
+        return std::unexpected(ranged.error());
+    std::string unrepresented;
+    auto closed = quantify_over(program, law.parameters, std::move(*ranged), unrepresented);
+    if (!closed)
+        return fail("it quantifies over '" + unrepresented + "'", law.premise_range.begin);
+    return closed;
+}
+
 std::expected<kernel::Proposition, Failure> lower_in_scope(const vir::Expr& expression, const Program& program,
                                                            const DefinitionMap& definitions,
                                                            std::size_t source_parameters, std::size_t logical_binders,

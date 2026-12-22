@@ -591,6 +591,30 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
         obligation.goal = std::move(goal);
         detail::generation::explain_binders(law, obligation);
         program.obligations.push_back(std::move(obligation));
+
+        // A premise is well defined before it is assumed: each `expects`
+        // clause under the clauses before it, never by what it or a later one
+        // states (SPEC.md CONTRACT-024, SPECEXPR-007).
+        auto owed = detail::generation::premise_requirements(law, program, definitions);
+        if (!owed) {
+            report(engine, diagnostics::Category::UnsupportedSemantics,
+                   owed.error().location.is_valid() ? owed.error().location : law.premise_range.begin,
+                   "the precondition of law '" + law.name +
+                       "' cannot be stated to the formal core: " + owed.error().reason,
+                   explain(owed.error()));
+        } else if (owed->has_value()) {
+            Obligation defined;
+            defined.origin = Origin::DefinedBehavior;
+            defined.subject = law.name + " premise definedness";
+            defined.range = law.premise_range;
+            defined.goal = std::move(**owed);
+            defined.id = identify(program.context, defined.subject, defined.goal);
+            defined.explanation.push_back("each 'expects' clause of law '" + law.name +
+                                          "' must be well defined under the clauses before it");
+            for (const auto& parameter : law.parameters)
+                defined.binder_names.push_back(parameter.name);
+            program.obligations.push_back(std::move(defined));
+        }
     }
 
     // A trusted law admitting a memory proposition is an explicit assumption

@@ -152,6 +152,13 @@ std::expected<kernel::Proposition, Failure> range_dependent_parameters(
 // its goal is, or nothing where every operation it evaluates always is.
 std::expected<std::optional<kernel::Proposition>, Failure> law_requirements(const vir::Law& law, const Program& program,
                                                                             const DefinitionMap& definitions);
+// What the premise of `law` owes to be well defined where it is written: each
+// `expects` clause under the parameters' domains and the clauses before it,
+// closed over the parameters; nothing where every operation always is
+// (SPEC.md CONTRACT-024, SPECEXPR-007).
+std::expected<std::optional<kernel::Proposition>, Failure> premise_requirements(const vir::Law& law,
+                                                                                const Program& program,
+                                                                                const DefinitionMap& definitions);
 
 // The same for a contract clause that applies characterized functions (SPEC.md
 // SPECEXPR-006): `calls` binds each application to its binder, which
