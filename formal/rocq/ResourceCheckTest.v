@@ -5,8 +5,11 @@
    and a program whose call hands over an unspecified authority with the
    caller's DeleteScalar one and gets it back in that form (MEM-012,
    MEM-014); it refuses a mutant of each with a forged version and one with
-   an edge proof missing. With a sound oracle and no Assume, acceptance gives
-   program_wf, hence the conclusions of ResourceProgram for these programs. *)
+   an edge proof missing. It also accepts a call that unwinds where its callee
+   throws, and refuses that call without its exceptional edge and a Write
+   without an edge, which check_edges alone finds. With a sound oracle and no
+   Assume, acceptance gives program_wf, hence the conclusions of
+   ResourceProgram for these programs. *)
 
 From Stdlib Require Import ZArith List Bool String.
 Import ListNotations.
@@ -185,6 +188,76 @@ Definition hand_missing_edge_program : program :=
 
 Theorem hand_missing_edge_refused : check_program test_oracle hand_missing_edge_program = false.
 Proof. vm_compute. reflexivity. Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* A node without an edge its operation leaves by (check_edges; MEM-016,     *)
+(* MEM-019). The certificate of each mutant proves every edge its program    *)
+(* has, so check_function accepts all its functions.                         *)
+
+(* Mutant: poke's Write has no edge. *)
+Definition stuck_cert : function_certificate := {|
+  fc_program := {|
+    fn_contract := poke_contract; fn_logical := [zint; zint]; fn_pointers := 1; fn_regions := 1; fn_versions := 3;
+    fn_callees := [];
+    fn_nodes := [{| n_op := OAssign 0 seven 1; n_edges := goto 1 |};
+                 {| n_op := OWrite 0 1 1; n_edges := [] |};
+                 {| n_op := OReturn [] []; n_edges := [] |}];
+    fn_contents := [(1, 0)] |};
+  fc_nodes := fc_nodes poke_checked_cert; fc_edges := [edge_at 0 []] |}.
+
+Definition stuck_program : program := {| pg_functions := [stuck_cert]; pg_imports := [] |}.
+
+Theorem stuck_refused :
+  forallb (check_function test_oracle stuck_program) (pg_functions stuck_program) = true /\
+  check_program test_oracle stuck_program = false.
+Proof. split; vm_compute; reflexivity. Qed.
+
+(* A contract whose function may also leave by an exception, in the state it
+   returns in. *)
+Definition throwing (sm : summary) : summary := {|
+  sm_symbol := sm_symbol sm; sm_implementation := sm_implementation sm; sm_origin := sm_origin sm;
+  sm_logical := sm_logical sm; sm_ghosts := sm_ghosts sm; sm_pointers := sm_pointers sm;
+  sm_regions := sm_regions sm; sm_logical_results := sm_logical_results sm;
+  sm_pointer_results := sm_pointer_results sm; sm_fresh := sm_fresh sm; sm_pre := sm_pre sm;
+  sm_preconditions := sm_preconditions sm; sm_live := sm_live sm; sm_normal := sm_normal sm;
+  sm_exceptional := Some (sm_normal sm) |}.
+
+Definition throwing_take_cert : function_certificate := {|
+  fc_program := {|
+    fn_contract := throwing take_contract; fn_logical := []; fn_pointers := 1; fn_regions := 1; fn_versions := 1;
+    fn_callees := []; fn_nodes := [{| n_op := OReturn [] []; n_edges := [] |}]; fn_contents := [] |};
+  fc_nodes := [at_node (nstate [] take_pre) None [] None]; fc_edges := [] |}.
+
+(* own, its call leaving by es: node 1 returns, node 2 unwinds. *)
+Definition throwing_own_cert (es : list edge) (edges : list edge_proof) : function_certificate := {|
+  fc_program := {|
+    fn_contract := throwing own_contract; fn_logical := []; fn_pointers := 1; fn_regions := 1; fn_versions := 1;
+    fn_callees := [{| cl_symbol := "take"%string; cl_implementation := "take"%string |}];
+    fn_nodes := [{| n_op := OCall 0 [] [0] [] [] []; n_edges := es |};
+                 {| n_op := OReturn [] []; n_edges := [] |};
+                 {| n_op := OUnwind; n_edges := [] |}];
+    fn_contents := [] |};
+  fc_nodes := [at_node (nstate [] own_pre) None [] (Some own_inst); at_node (nstate [] (own_post 0)) None [] None;
+               at_node (nstate [] (own_post 0)) None [] None];
+  fc_edges := edges |}.
+
+Definition throwing_program (es : list edge) (edges : list edge_proof) : program :=
+  {| pg_functions := [throwing_take_cert; throwing_own_cert es edges]; pg_imports := [] |}.
+
+Definition unwinding_program : program :=
+  throwing_program [{| e_kind := ENormal; e_target := 1 |}; {| e_kind := EExceptional; e_target := 2 |}]
+    [edge_at 0 []; {| ep_node := 0; ep_edge := 1; ep_infeasible := false; ep_steps := []; ep_discharges := [] |}].
+
+Theorem unwinding_program_checked : check_program test_oracle unwinding_program = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* Mutant: the call has no exceptional edge. *)
+Definition no_unwind_program : program := throwing_program (goto 1) [edge_at 0 []].
+
+Theorem no_unwind_refused :
+  forallb (check_function test_oracle no_unwind_program) (pg_functions no_unwind_program) = true /\
+  check_program test_oracle no_unwind_program = false.
+Proof. split; vm_compute; reflexivity. Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* Acceptance gives the program theorems' premise.                           *)
