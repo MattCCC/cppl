@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-018 SCHEMA-002 FORALL-003
+# SPEC: SCHEMA-018 SCHEMA-002 FORALL-003 COLLECTION-002
 # The declarations of a mathematical unit are refused one at a time. A
 # malformed declaration is one error at its own token, and the next
 # declaration is still read, so independent defects are each reported once
@@ -7,7 +7,8 @@
 # mathematical declaration never shadows a binding in scope, whatever binds
 # it: a parameter, a premise name, a quantifier, a lambda, a match arm, a
 # `let` or the arm of a proof statement; names are reused only in disjoint
-# scopes. A concrete mathematical Law keeps the C++ rule instead.
+# scopes. A concrete mathematical Law keeps the C++ rule instead. A
+# collection literal has elements only after a sequence or set type.
 set -euo pipefail
 cppl=$1
 mkdir -p "$3"
@@ -91,6 +92,18 @@ law fine(@Type T, T x) proves (x == x);
 @def twice(@N n) : @N = n + ;
 law reads(@N n) expects(h : twice(n) == twice(n)) proves (n == n);
 law later(@Type T, T x) proves (x == );
+CPP
+
+# COLLECTION-002. An untyped literal and a map literal are empty, and a
+# comma stands between two elements: each is refused at its own token.
+reject "1:33|mathematical declaration 's': a collection literal without its type is empty; write @Seq<T>{a, b} or @Set<T>{a, b} (SPEC.md COLLECTION-002) before 'a'" <<'CPP'
+law s(@Type T,T a) proves(size({a}) == @N(1));
+CPP
+reject "1:46|mathematical declaration 's': a map literal is empty; add entries with put(m, k, v) (SPEC.md COLLECTION-002) before 'k'" <<'CPP'
+law s(@N k,@Z v) proves(contains(@Map<@N,@Z>{k},k));
+CPP
+reject "1:42|mathematical declaration 's': expected name before '}'" <<'CPP'
+law s(@Type T,T a) proves(size(@Seq<T>{a,}) == @N(1));
 CPP
 
 # SCHEMA-018. Each binder form, refused at the binder.

@@ -79,6 +79,16 @@ do not establish a refinement theorem for the reader's C++ code.
 No added assumption grants a decision on an arbitrary proposition,
 an algebraic law, an inhabitant or an imported theorem.
 
+The collection terms of [RFC 0068](rfcs/0068-collection-terms.md) extend
+this boundary. The typing judgment in `evidence_collection_terms.cpp` and
+the computation rules in `evidence_collection_terms_rules.cpp` are trusted;
+the writer in `evidence_collection_terms_builder.cpp` is not. The theorems
+of `formal/rocq/CollectionTerms.v` state each rule for the collections that
+the terms denote, under the same correspondence of the C++ code with the
+model. The extracted checker decides the guards of a term again. It does
+not compute a term and leaves an edge or a quotient Law that mentions one to
+the native reader alone.
+
 The typed certificate checks the natural offset and exact level of each
 instantiated sort, ordered dictionary projections and capture-avoiding
 beta substitution. Numeric offsets and closed levels are bounded at 255.
