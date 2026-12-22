@@ -6205,10 +6205,16 @@ replacement of one that another translation unit defines, which the compile does
 assumed to behave as C++ requires of it ([new.delete.single], [res.on.functions]): whoever links
 it establishes that; where it does not hold, the program is undefined and the coverage of a
 function using `new` or `delete` establishes nothing. No verdict names this assumption
-(`TRUST.md` TCB-RES-002). Refused by name: `new[]` and `delete[]`; placement new other than
-`std::nothrow`; a parenthesized type-id; a new-expression of any other type; a unit that
-declares an allocation or deallocation function of its own outside a system header, since the
-program models the library's (C++ [new.delete]); a non-throwing `new` whose initializer makes a
+(`TRUST.md` TCB-RES-002). A class's own allocation and deallocation functions play no part:
+those of a scalar are looked up in the global scope only ([expr.new], [expr.delete]). Refused
+by name: `new[]` and `delete[]`; placement new other than `std::nothrow`; a parenthesized
+type-id; a new-expression of any other type; a unit that declares an allocation or deallocation
+function of its own outside a system header, at namespace scope, in a linkage specification or
+as a friend, or that includes a definition of one in a system header other than the library's
+non-allocating placement forms `operator new(std::size_t, void*)`, `operator delete(void*,
+void*)` and their array forms ([new.delete.placement]), since the program models the library's
+(C++ [new.delete]) and a replacement defined in a header is a definition the program supplies,
+ill-formed where inline ([replacement.functions]); a non-throwing `new` whose initializer makes a
 read, or whose pointer is not a local pointer; a throwing `new` in a function whose exception
 specification is computed or not yet known; `delete` of anything but a pointer MEM-055 admits;
 and `new` or `delete` anywhere else, so a pointer to dynamic storage is never returned, passed or

@@ -164,26 +164,69 @@ std::expected<NewSyntax, ResourceRefusal> new_syntax(CXCursor expression) {
     return syntax;
 }
 
+bool unqualified_void_pointer(CXType type) {
+    const CXType canonical = clang_getCanonicalType(type);
+    if (canonical.kind != CXType_Pointer) {
+        return false;
+    }
+    const CXType pointee = clang_getPointeeType(canonical);
+    return pointee.kind == CXType_Void && clang_isConstQualifiedType(pointee) == 0 &&
+           clang_isVolatileQualifiedType(pointee) == 0 && clang_isRestrictQualifiedType(pointee) == 0;
+}
+
+// One of the four non-allocating placement forms, which the library defines
+// inline in <new> and a program may not replace ([new.delete.placement]):
+// `operator new(std::size_t, void*)`, `operator delete(void*, void*)` and
+// their array forms. libstdc++ and libc++ define these and no other
+// allocation or deallocation function in a header.
+bool library_placement(CXCursor function, std::string_view name) {
+    if (clang_getCursorKind(function) != CXCursor_FunctionDecl || clang_Cursor_getNumArguments(function) != 2 ||
+        !unqualified_void_pointer(clang_getCursorType(clang_Cursor_getArgument(function, 1)))) {
+        return false;
+    }
+    const CXType first = clang_getCanonicalType(clang_getCursorType(clang_Cursor_getArgument(function, 0)));
+    if (name == "operator new" || name == "operator new[]") {
+        return first.kind == CXType_ULong || first.kind == CXType_UInt || first.kind == CXType_ULongLong;
+    }
+    return (name == "operator delete" || name == "operator delete[]") &&
+           unqualified_void_pointer(clang_getCursorType(clang_Cursor_getArgument(function, 0)));
+}
+
 // Whether the unit declares an allocation or a deallocation function of its
-// own, outside the library's headers. The program models the library's
-// ([new.delete]); one the unit declares may replace or overload it, and
-// libclang does not say which a new-expression resolved to.
+// own, or a definition of one that is not a library placement form stands
+// in a header, wherever it is declared: at namespace scope, in a linkage
+// specification, or as a friend in a class. The program models the
+// library's ([new.delete]); one the unit declares may replace or overload
+// it, and libclang does not say which a new-expression resolved to. A
+// replacement defined in a system header is a definition the program
+// supplies all the same, and an inline one is ill-formed, no diagnostic
+// required ([replacement.functions]). A class's own allocation function is
+// not one: a new-expression the lowering admits allocates a scalar, and the
+// allocation and deallocation functions of a scalar are looked up in the
+// global scope only ([expr.new], [expr.delete]).
 bool declares_allocation(CXCursor any) {
     bool found = false;
     clang_visitChildren(
         clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(any)),
         [](CXCursor item, CXCursor, CXClientData data) {
             const CXCursorKind kind = clang_getCursorKind(item);
-            if (kind == CXCursor_LinkageSpec) {
+            if (kind == CXCursor_LinkageSpec || kind == CXCursor_Namespace || kind == CXCursor_UnexposedDecl ||
+                kind == CXCursor_ClassDecl || kind == CXCursor_StructDecl || kind == CXCursor_UnionDecl ||
+                kind == CXCursor_ClassTemplate || kind == CXCursor_ClassTemplatePartialSpecialization ||
+                kind == CXCursor_FriendDecl) {
                 return CXChildVisit_Recurse;
             }
-            if ((kind == CXCursor_FunctionDecl || kind == CXCursor_FunctionTemplate) &&
-                clang_Location_isInSystemHeader(clang_getCursorLocation(item)) == 0) {
-                const std::string name = take(clang_getCursorSpelling(item));
-                if (name.starts_with("operator new") || name.starts_with("operator delete")) {
-                    *static_cast<bool*>(data) = true;
-                    return CXChildVisit_Break;
-                }
+            if (kind != CXCursor_FunctionDecl && kind != CXCursor_FunctionTemplate) {
+                return CXChildVisit_Continue;
+            }
+            const std::string name = take(clang_getCursorSpelling(item));
+            if (!name.starts_with("operator new") && !name.starts_with("operator delete")) {
+                return CXChildVisit_Continue;
+            }
+            if (clang_Location_isInSystemHeader(clang_getCursorLocation(item)) == 0 ||
+                (clang_isCursorDefinition(item) != 0 && !library_placement(item, name))) {
+                *static_cast<bool*>(data) = true;
+                return CXChildVisit_Break;
             }
             return CXChildVisit_Continue;
         },

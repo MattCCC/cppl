@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-053, MEM-054, MEM-055, MEM-057, MEM-058
+# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058
 # RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
 # MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
 #
@@ -436,6 +436,13 @@ check_standard() {
     fi
     [ ! -e "$out/address_past.o" ] || fail "a unit taking the address one past the end wrote an object ($standard)"
     expect_line "$out/address_past.err" "address_past_end.cpp:12:10: error .*'address_past_end' is not covered: the logical kernel refused resource obligation"
+    # MEM-056. An allocation function a header defines is refused by name.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -isystem "$FIXTURES/system" -c \
+        "$FIXTURES/dynamic_replaced.cpp" -o "$out/replaced.o" 2> "$out/replaced.err"; then
+        fail "a 'new' under a replaced allocation function was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/replaced.o" ] || fail "a unit replacing an allocation function wrote an object ($standard)"
+    expect_line "$out/replaced.err" "dynamic_replaced.cpp:15:10: error .*'dynamic_replaced' is not covered: .*declares an allocation or deallocation function of its own .*MEM-056"
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -x objective-c++ -c "$FIXTURES/covered_value.cpp" \
         -o "$out/objective.o" 2> "$out/objective.err"; then
         fail "an Objective-C++ definition was admitted under the profile ($standard)"
