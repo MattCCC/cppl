@@ -339,7 +339,7 @@ std::unexpected<Failure> applied_as_value(const vir::Expr& application, const Pr
     const auto* law = program.law_statement(std::get<vir::Call>(application.node).callee.usr);
     return fail("law '" + law->name +
                     "' is applied inside a C++ expression, and a Law application states a proposition and has no "
-                    "value: it stands whole, or under '!', '&&', '||', '->', '<->' and quantifiers (SPEC.md LAW-003)",
+                    "value: it stands whole, or under '!', '&&', '||', '==>', '<==>' and quantifiers (SPEC.md LAW-003)",
                 application.provenance.range.begin);
 }
 

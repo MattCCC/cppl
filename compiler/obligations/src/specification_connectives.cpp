@@ -85,9 +85,9 @@ std::string_view spelled(Combination combination) {
         case Combination::Disjunction:
             return "||";
         case Combination::Implication:
-            return "->";
+            return "==>";
         case Combination::Equivalence:
-            return "<->";
+            return "<==>";
     }
     return "?";
 }

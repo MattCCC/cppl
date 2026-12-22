@@ -292,8 +292,8 @@ CPP
 
 # SPEC: VERIFIED-012, FORALL-002
 # A parenthesized `a -> b` with a name on each side is member access, as C++
-# reads it, and the diagnostic says how an implication is written there.
-refused parenthesized_names_member_access "keeps its C\+\+ meaning, member access \(GRAMMAR.md 29\)" <<'CPP'
+# reads it, so Clang's own rule refuses it on a bool; it is no implication.
+refused parenthesized_names_member_access "member reference type 'bool' is not a pointer" <<'CPP'
 verified bool either(bool a, bool b)
     ensures ((a -> b) || true)
 {
