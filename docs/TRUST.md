@@ -620,8 +620,12 @@ callees allocate and destroy these nodes remains open, as do the nonempty
 left tree and error construction. The checker and its
 acceptance rule do not consume the object-code comparison.
 
-`NativeCxxOperands` tries an operand in isolation with objects consumed
-by its peers marked as moved, then evaluates the expression in source order.
+Where no operand of a group is moved from, `NativeCxxOperands` runs the
+group in the order the platform chooses, at every nesting depth. A theorem
+stated for every platform covers all of these orders. Where an operand is
+moved from, the machine tries an operand in isolation, with the objects
+consumed by its peers marked as moved, and then evaluates the expression in
+source order. Whether the other orders C++ permits agree with it is open.
 When no moves occur, ordinary C++ arguments may have observable effects.
 The checker proofs still establish the stronger store check. The lemmas
 `checked_sequence` and `wp_attempt` relate successful checks to execution.
@@ -836,23 +840,17 @@ requires a modeled service witness for the exception.
 `recorded_profile` fixes a script for each starting state and policy.
 It leaves argument and parameter binding interleavings open. The 110
 checked sites have an exit prediction independent of source success.
-The nested schedules follow chains of direct calls in argument
-positions. At each selected child, `replayable` needs a successful
-observation, which follows from a successful enclosing source
-evaluation for evaluated arguments. The unconditional tests in
-`checked_trees` need no such observation. The proofs use the source
-evaluator outside the traversed chain. Establishing these premises
-for reachable callers, safe signed conversion, exceptional paths
-outside the checked schedules, remaining evaluation orders and
+These results permute the arguments of one call. The calls nested in
+them run in the order the platform chooses, or in source order where
+an operand is moved from. Establishing these premises for reachable
+callers, safe signed conversion, exceptional paths outside the checked
+schedules, the other orders of nested groups with a moved operand and
 correspondence to host execution remains open.
 
-`nested_adaptive_replay` combines these child tests with state-dependent
-outer choices. `family_uniform` also handles the 110 checked sites
-without assuming a successful source return. Both results retain the
-environment, input and freshness conditions. `tree_check_criterion`
-can certify the exit predicate at all depths for one start state
-when the finite order check passes with clean expressions and valid
-bindings. It does not show that every reachable state passes.
+`examination_criterion` can certify the exit predicate at all depths
+for one start state when the finite order check passes and a greater
+depth never changes an outcome. It does not show that every reachable
+state passes.
 
 At the 23 field sites, `preflight_task_execution` also allows
 reference checks to be delayed after evaluating their operands.
@@ -1191,12 +1189,13 @@ the arguments and two distinct stack objects. The proof does not identify
 them with every possible caller layout. A replay may encounter allocation
 failure even when the original interpreter call published a result.
 `published_policy` places both push sequences, validation, clearing and
-checking under one schedule. For a fixed choice of operand trials,
-`replay_public` proves that rescheduling a returning public call on its
-original storage gives the same state and result or a storage failure
-with all caller arguments intact. This conclusion relies on the checked
-absence of storage failure handlers in the functions executed at the
-checker level. It does not cover the heap interpreter's cleanup handlers.
+checking under one schedule. For a fixed choice of operand orders and
+trials, `replay_public` proves that rescheduling a returning public call
+on its original storage gives the same state and result or a storage
+failure with all caller arguments intact. This conclusion relies on the
+checked absence of storage failure handlers in the functions executed at
+the checker level. It does not cover the heap interpreter's cleanup
+handlers.
 
 `published_execution` recovers the actual parameter locations and stack
 generations used by the interpreted public call. `published_capacity`

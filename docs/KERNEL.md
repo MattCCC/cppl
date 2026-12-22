@@ -2468,6 +2468,18 @@ arguments preserve the caller's store and meet their contracts at each
 possible allocation counter. The negative example `reordered_write`
 shows a write that changes the result of a later read.
 
+The machine takes the order of a group from the platform. Where no
+operand is moved from, `among` in `NativeCxxOperands.v` moves the
+fresh-cell counter on once and runs the operands in the order the
+platform chooses at that point. `each_order_chosen` shows that every
+permutation is the choice of some platform, and `machine_arranged`
+that the run is one of the evaluations above. A call nested in an
+operand asks the platform in the same way. A theorem stated for every
+platform therefore covers every such order at every depth. A braced
+list keeps its source order. A group with a moved operand runs in
+source order after the machine has tried the other operands first.
+Its remaining orders are open.
+
 `NativeKernelEntryOrder.v` finds the two calls in the initializers of
 the public check's guards. They pass five arguments to
 `validate_proposition` and seven to `check_under`. Evaluating these
@@ -2653,7 +2665,7 @@ and the bounded range in `induction_step`.
 The other four calls are in `check_under`. `checker_groups` verifies
 from the captured expressions that each has two actions, possibly with
 a leading name, and no move sources. `branch_product` covers the
-interpreter's trials and an independently chosen evaluation order.
+order the machine takes and an independently chosen evaluation order.
 `original_branch` recovers the previous frame by conversion. At each
 recursive entry, `live_choice` reads the represented evidence to select
 these groups in conditional elimination and induction. Both choices
@@ -2827,21 +2839,20 @@ parameter objects, the corresponding encoded inputs, a readable depth
 and a boxed certificate. Under those conditions and the heap bound,
 `recursive_orders` gives one interpreter depth threshold for every
 permutation of the seven arguments. The threshold accounts for
-dereferencing the box and for both possible isolated trials.
-`premise_site_exits` gives agreement in both directions for every
-outcome at these three sites, including exceptions and undefined
-execution. Equality of outcomes alone cannot rule out undefined
-execution. `exact_counts` partitions the 950 occurrences into 805 with
-conditional normal return agreement, 82 with the nested outcome
-classification and 63 outside both groups.
+dereferencing the box. `premise_site_exits` gives agreement in both
+directions for every outcome at these three sites, including
+exceptions and undefined execution. Equality of outcomes alone
+cannot rule out undefined execution. `exact_counts` partitions the
+950 occurrences into 805 with conditional normal return agreement, 82
+with the nested outcome classification and 63 outside both groups.
 
 `binder_partition` takes eight more occurrences from the last group.
 Four call `shift` or `instantiate` recursively under a universal or
 existential quantifier. Four construct the enclosing proposition.
-`final_trial_source` shows why a trial of the checked increment or
-recursive argument may raise the same exception as source evaluation.
-It uses exact preservation of the input state by the preceding reads.
-The counts in `binder_counts` are 813, 82 and 55.
+The last argument is the checked increment or the recursive call. The
+others are stable reads, and none is moved from. `final_trial_orders`
+then gives source evaluation the outcome of every argument order at
+each sufficient depth. The counts in `binder_counts` are 813, 82 and 55.
 
 Under `typed_quantified` and the heap bound, `typed_ordered` gives a
 common checked result for every order. `quantified_defined` excludes
@@ -2859,11 +2870,11 @@ exception. The counters may differ.
 For the other eight substitution sites, `paired_exact` identifies six
 connective constructors with boxed proposition arguments and two
 equality constructors with a type and two terms. Each child may use
-source order or a separate permutation of its arguments. The outer
-call may also use source order, including trials, or any permutation.
-Under `walk_scope` and the input frame, `pair_executes` checks the
-result against `checked_pwalk`. `returned_pair` identifies a successful
-value with the corresponding mathematical shift or instantiation.
+the machine's order or a separate permutation of its arguments, and
+so may the outer call. Under `walk_scope` and the input frame,
+`pair_executes` checks the result against `checked_pwalk`.
+`returned_pair` identifies a successful value with the corresponding
+mathematical shift or instantiation.
 If a child computation overflows, `pair_failed` permits a substitution
 exception or a storage failure. A successful alternative rules out
 substitution failure by `pair_agreement`. The two executions may still
@@ -2937,16 +2948,17 @@ decoding the carry and checking the exponent, to `round_pos`.
 nearest result with ties to even.
 
 For the two calls of `floor_divide` in conversion, `floor_exact`
-covers the isolated trial, orders of the bounds in the subtraction
-and orders of the difference and the modulus. `divide_total`,
-`remainder_total` and `floor_divide_total` rule out exceptions for
-the modeled operations with their stated bounds. `count_executions`
-composes the lower and upper expressions including the negation.
-`counts_exact` shows that their inclusive interval contains precisely
-the wrap counts realized by converting some source integer, including
-both endpoints. The composition assumes the source and target type
-bindings for machine widths and reads the two expressions in sequence.
-It does not include insertion into the enclosing variable table.
+covers the machine's evaluation, orders of the bounds in the
+subtraction and orders of the difference and the modulus.
+`divide_total`, `remainder_total` and `floor_divide_total` rule out
+exceptions for the modeled operations with their stated bounds.
+`count_executions` composes the lower and upper expressions including
+the negation. `counts_exact` shows that their inclusive interval
+contains precisely the wrap counts realized by converting some source
+integer, including both endpoints. The composition assumes the source
+and target type bindings for machine widths and reads the two
+expressions in sequence. It does not include insertion into the
+enclosing variable table.
 
 For the upper constraint in `Builder::outside`, `above_orders`
 relates both orders and the source call to the same callee on a live
@@ -3058,8 +3070,13 @@ a common exit specification, including allowed exceptions. Eight
 additional occurrences in the first group also have checked exit
 proofs. `checked_family_runs` excludes undefined and terminated
 outcomes for these schedules under their input conditions. The
-partition leaves the conditions at reachable calls and agreement of
-arbitrary nested evaluation orders open.
+partition leaves the conditions at reachable calls open.
+
+These results permute the arguments of one call. A direct call that is
+itself an argument runs in the order the platform chooses for it, so
+they hold whatever order that is. They do not compare the results of two
+platforms. A nested call with a moved operand keeps source order, and
+its other orders are open.
 
 `every_permutation` combines the two groups. Given `recorded_site`,
 a fresh counter and a successful source evaluation, every permutation
@@ -3092,33 +3109,6 @@ outcome, including the counter. `orders_deliver` derives a threshold
 and an outcome for each outer choice at the 110 sites under
 `comparison_ready`, even when the predicted outcome is exceptional.
 
-The tree schedules follow direct calls that are themselves arguments
-of direct calls. A picker can use both the current state and the
-argument indices along its path. Two occurrences of the same expression
-can therefore take different orders. The traversal limit controls
-how far down the tree to change the order. The interpreter retains
-its own depth limit. Other expression forms use the source evaluator.
-
-`tree_inventory` counts 219 direct parent and child pairs with at
-least two explicit arguments on both sides. Of the 950 occurrences,
-596 pass `tree_gate`. Across 56 parents, 67 child occurrences pass
-that test, including 14 whose parent also passes it. The successful
-return theorem for these choices omits trial checks at parents
-evaluated left to right. At the 848 sites covered by `returning_ready`,
-`chosen_return` combines these child choices with an arbitrary outer
-order. It preserves the exact state and value after source success.
-
-For exceptional exits, `exact_tree` retains the source trial checks
-at unselected nodes. Under `replayable`, a successful observation
-of the original expression gives pointwise agreement at every
-state and depth. The nontrivial case has no move checks and at most
-one operand that can vary. Success rules out permanently invalid
-constant operands. `exact_inventory` counts 560 eligible occurrences,
-including 63 child occurrences in 52 parents. For all 950 sites,
-`nested_finite` gives the same return or storage failure guarantee as
-`finite_selection` under the same site, freshness, environment and
-source return premises.
-
 `adaptive_order` selects from the remaining operands after each
 successful action. The policy sees the intermediate state and the
 earlier values in reverse visit order. Its index is capped at the
@@ -3143,44 +3133,16 @@ bound. `recorded_origin` locates an allocation exception in the
 arguments or the body. An early throw fixes the cutoff before the
 body runs. When the body runs, the cutoff is the maximum of the
 argument and body cutoffs. This covers the outer argument actions.
-Nested calls inside an action retain their own evaluator.
-
-Simple reads cover 20 child occurrences in 18 parents without
-requiring any previous success. `probe_unconditional` also permits
-a test on expressions already proved constant or permanently invalid.
-`probe_gate_independent` proves that its verdict is independent of
-the test state and interpreter limit. Under the conditions of
-`orders_deliver`, `checked_trees` predicts the result for all such
-child orders. The wider `replayable` test also works there given a
-successful witness for each evaluated argument. The witnesses can
-come from different states. These counts describe the syntax and
-do not establish reachability or arbitrary interleavings.
-
-For these same child tests, `nested_policy` makes the outer choice
-after each successful argument. `retarget_tree` finds a single
-positional script reproducing the attempted positions and all outer
-results across every tested child schedule and interpreter depth.
-This uses eventual answers for all original arrangements.
-`trace_recorded` derives them from a successful source evaluation
-with the direct replay premises. `trace_prediction` derives them for
-the 110 checked sites under `comparison_ready` without source success.
-`nested_state_choice` preserves a policy based on history, state and
-remaining arity even without eventual answers.
-
-`tree_peak_recorded` and `tree_peak_predicted` give one script attaining
-the least common depth for all tested child schedules. At the checked
-sites `family_uniform` retains one prediction across schedules.
-`no_return_after_rejection` and `only_refusals_after_return` separate
-substitution failure from a value return. A storage refusal alone can
-mask the prediction.
+Nested calls inside an action run as the platform orders them.
 
 `examine` checks positional scripts in sequence, returning the first
-failure with its reason. `tree_check_criterion` relates success to both
-completion at the tested depth and the exit predicate at every depth
-under valid bindings and clean expressions. The test in `check_class`
-only distinguishes exit classes. Equality with the predicted result,
-heap restoration and service evidence come from the separate delivery
-proofs. These are model checks at a given starting state.
+failure with its reason. `examination_criterion` relates success to
+both completion at the tested depth and the exit predicate at every
+depth, provided that a greater depth never changes an outcome. The exit
+predicate is a test of the final state and of the value or exception.
+Equality with the predicted result, heap restoration and service
+evidence come from the separate delivery proofs. These are model checks
+at a given starting state.
 
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
@@ -3885,10 +3847,11 @@ sequence has room, including a push whose element copy throws.
 `published_policy` runs the intervening validator on the same schedule
 as both sequences. An operand trial may inspect a future allocation
 decision. The proof uses `allocator_returns` to show that, with the same
-trial selection, two normal returns agree on the result, store and
-counter. Total correctness accounts for the other possibility, a
-storage failure that stops the replay before the next phase. The
-checker functions that run at this level propagate storage failures.
+choice of operand orders and trials, two normal returns agree on the
+result, store and counter. Total correctness accounts for the other
+possibility, a storage failure that stops the replay before the next
+phase. The checker functions that run at this level propagate storage
+failures.
 A handler that recovered from one could change the result.
 
 `published_execution` in `NativeKernelPublicExecution.v` recovers the
