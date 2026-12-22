@@ -2929,6 +2929,11 @@ construction-difference-negates	compiler/driver/src/math_constructions.cpp	secon
 construction-put-member	compiler/driver/src/math_constructions.cpp	if (tag == "insert" || tag == "put") {	if (tag == "insert") {	^e2e_collection_constructions$
 boolean-literal-decided	compiler/driver/src/math_encode.cpp	if (value == N{"top"} || value == N{"bottom"})	if (false)	^e2e_typed_conversions$
 construction-read-nested	compiler/driver/src/math_encode.cpp	check(!reads_construction(node.parts[0]) && !reads_construction(node.parts[1]), n,	check(true, n,	^e2e_collection_constructions$
+construction-classifies-typed	compiler/driver/src/math_mode.cpp	if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&	if (next.is_punctuator("{") && construction_name(it->text) && !names.contains(it->text) &&	^e2e_collection_constructions$
+construction-term-position	compiler/driver/src/math_encode.cpp	check(!construction(value), n,	check(true, n,	^e2e_collection_constructions$
+construction-slice-defined	compiler/driver/src/math_constructions.cpp	check(defined(args[1], args[2]) && defined(args[2], size_of(args[0], n)), n,	check(defined(args[1], args[2]), n,	^e2e_collection_constructions$
+construction-slice-offset	compiler/driver/src/math_constructions.cpp	return args[1] == N{"nat_lit"} ? index(by) : binary("add", move(args[1], by), index(by));	return index(by);	^e2e_collection_constructions$
+sequence-membership-bound	compiler/driver/src/math_constructions.cpp	auto bound = binary("lt", j, size_of(here(collection), n));	auto bound = binary("le", j, size_of(here(collection), n));	^e2e_collection_constructions$
 typed-law-actual-equality-domain	compiler/artifact/src/evidence_quantifiers.cpp	if (infer_type(actual, context) == domain)	if (true)	^unit_evidence_test$
 terminal-edge-dispatch	compiler/artifact/src/evidence_schema.cpp	const bool terminal = detail::terminal_edge(law.parts[3]);	const bool terminal = false;	^unit_evidence_test$
 terminal-induction-edge-shape	compiler/artifact/src/evidence_terminal.cpp	require(!edge.slot && edge.parts.empty(), "malformed induction edge");	require(true, "malformed induction edge");	^unit_evidence_test$

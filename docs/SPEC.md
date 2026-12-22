@@ -1624,6 +1624,23 @@ with a construction whose operands read a construction, `update` or `put`
 storing a construction, operands of the wrong domain or number, and more
 than 32 guards in scope of one read.
 
+[SCHEMA-093] In a typed Law, `contains(s,x)` and `s.contains(x)` of a
+sequence `s`, constructed or not, mean `exists (@N j) { j < size(s) &&
+s[j] == x }`, with the same certificate as that existential. The sequence
+construction `slice(s,b,e)` with natural `b` and `e` is defined where
+`b <= e` and `e <= size(s)`: each must be evident (`b` is `@N(0)`, or the
+two sides are the same term) or stated exactly by a premise, a branch case
+or an enclosing guard where the slice is written, else the slice is
+refused by name. Its size is `e - b` (natural subtraction; `e` when `b` is
+`@N(0)`), its read at `j` is the read of `s` at `b + j` (at `j` when `b`
+is `@N(0)`) under the condition `b + j < size(s)`, which holds below the
+slice's size. A construction in a position that does not observe it, such
+as an argument of a Law or a function, a definition argument or a lambda
+body, is refused by name. An unqualified call of a construction in a Law
+with a parameter of a mathematical domain makes it a typed Law, also
+without a type or function parameter; a Law without such a parameter
+calls the C++ functions of these names.
+
 [SCHEMA-031] An unrestricted scalar is `bool`, `@N` or `@Z`. A sequence
 element is an unrestricted scalar, a rigid type T or another such sequence.
 An ordinary or sized sequence retains the exact element type and its

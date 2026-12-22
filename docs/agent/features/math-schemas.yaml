@@ -119,6 +119,7 @@ rules:
   - SCHEMA-091
   - SCHEMA-092
   - SCHEMA-085
+  - SCHEMA-093
 
 depends_on:
   - mathematical-integers

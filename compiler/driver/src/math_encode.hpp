@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::driver::math {
@@ -34,10 +35,12 @@ struct EncodeHelpers {
 [[nodiscard]] artifact::SchemaNode boolean_term(artifact::SchemaNode value, const artifact::SchemaNode& type);
 
 // SPEC: SCHEMA-085. A collection construction (`concat`, `update`,
-// `reverse`, `transform`, `insert`, `erase`, `filter`, `keys`, `put`,
+// `reverse`, `transform`, `slice`, `insert`, `erase`, `filter`, `keys`, `put`,
 // `set_union`, `set_intersection`, `set_difference`): an encoder node that
 // is observed away and never reaches a statement.
 [[nodiscard]] bool construction(const artifact::SchemaNode& n);
+// The name of a collection construction, for the typed-unit classifier.
+[[nodiscard]] bool construction_name(std::string_view name);
 // A read of a construction occurs somewhere in `n`.
 [[nodiscard]] bool reads_construction(const artifact::SchemaNode& n);
 
@@ -79,6 +82,8 @@ struct Encode {
     artifact::SchemaNode type_of(const artifact::SchemaNode& value) const;
     artifact::SchemaNode conversion(const Node& n);
     artifact::SchemaNode expr(const Node& n);
+    // A term in a position that observes a construction (SCHEMA-085).
+    artifact::SchemaNode operand(const Node& n);
     artifact::SchemaNode encoded(const Node& n);
 
     // SCHEMA-085 (math_constructions.cpp).

@@ -9,6 +9,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "math_elaboration.hpp"
+#include "math_encode.hpp"
 #include "math_schema.hpp"
 #include "math_typed.hpp"
 #include "math_typed_quotient.hpp"
@@ -241,6 +242,10 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
             (it->text == "match" || it->text == "toInt" || it->text == "holds" || it->text == "decide" ||
              it->text == "heq" || it->text == "branch" || it->text == "transport" ||
              (it->text != "contains" && detail::model_operation(std::string(it->text)))))
+            return true;
+        // SCHEMA-085. A collection construction exists only in a typed Law.
+        if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&
+            !(it - 1)->is_punctuator("::") && !(it - 1)->is_punctuator(".") && !(it - 1)->is_punctuator("->"))
             return true;
     }
     return intrinsic || application || ((domain || (booleans && position != 1)) && listed_premises(stream, decl));
