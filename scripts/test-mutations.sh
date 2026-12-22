@@ -180,7 +180,7 @@ proof-instantiation-completed-virtual	clang/src/proof_instantiation_cursors.cpp	
 proof-instantiation-completed-assignment	clang/src/proof_instantiation_cursors.cpp	return clang_CXXMethod_isVirtual(member) == 0 && spelling(member) != "operator=";	return clang_CXXMethod_isVirtual(member) == 0;	^negative_proof_instantiation$
 proof-instantiation-completed-friend	clang/src/proof_instantiation_cursors.cpp	return kind_of(declaration) == CXCursor_FunctionDecl;	return !is_null(declaration);	^negative_proof_instantiation$
 proof-instantiation-completed-otherwise-inert	clang/src/proof_instantiation_cursors.cpp	return inert_member(member);	return true;	^negative_proof_instantiation$
-let-evidence-cannot-name-itself	compiler/elaboration/src/elaborate_statements.cpp	cited_evidence = resolve(cited);	assumed.push_back(statement.reference); assumed_statements.emplace_back(); assumed_at.push_back(statement.reference_location); cited_evidence = resolve(cited); assumed.pop_back(); assumed_statements.pop_back(); assumed_at.pop_back();	^negative_proof_let$
+let-evidence-cannot-name-itself	compiler/elaboration/src/elaborate_statements.cpp	cited_evidence = resolve(cited);	{ assumed.push_back(statement.reference); assumed_statements.emplace_back(); assumed_at.push_back(statement.reference_location); cited_evidence = resolve(cited); assumed.pop_back(); assumed_statements.pop_back(); assumed_at.pop_back(); }	^negative_proof_let$
 let-evidence-states-the-fact	compiler/obligations/src/generate_proofs.cpp	if (instantiated->proposition == *written) {	if (true) {	^negative_proof_let$
 let-body-ends-with-the-fact	compiler/obligations/src/generate_proofs.cpp	if (nested.cursor != let.body.size()) {	if (false) {	^negative_proof_let$
 let-names-the-fact	compiler/obligations/src/generate_proofs.cpp	body.assumptions.emplace_back(position, *written);	(void)position;	^(e2e|negative)_proof_let$
@@ -374,7 +374,7 @@ concept-decltype-auto	compiler/frontend/src/recognizer_scan.cpp	&& !decltype_aut
 concept-keep-contract	compiler/frontend/src/recognizer_scan.cpp	!detail::recognizer::is_specification_clause(tokens[next])	true	^unit_recognizer_test$
 concept-keep-trailing	compiler/frontend/src/recognizer_scan.cpp	!trailing_return_type(tokens, close + 1, next);	true;	^unit_recognizer_test$
 clause-word-statement-prefix	compiler/frontend/src/recognizer_scan.cpp	if (is_one_of(tokens[first], kStatements))	if (false && is_one_of(tokens[first], kStatements))	^unit_recognizer_test$
-clause-word-expression-prefix	compiler/frontend/src/recognizer_scan.cpp	if (std::ranges::find(kDeclarator, token.text) == kDeclarator.end() && brackets == 0 && angles == 0)	if (false && brackets == 0 && angles == 0)	^unit_recognizer_test$
+clause-word-expression-prefix	compiler/frontend/src/recognizer_scan.cpp	if (std::ranges::find(kDeclarator, token.text) == kDeclarator.end() && brackets == 0 && angles == 0)	if (false && std::ranges::find(kDeclarator, token.text) == kDeclarator.end() && brackets == 0 && angles == 0)	^unit_recognizer_test$
 clause-word-after-template-header	compiler/frontend/src/recognizer_scan.cpp	tokens[at + 1].is_punctuator("<") && (at == first || !tokens[at - 1].is_punctuator("::")))	false)	^unit_recognizer_test$
 clause-word-past-attributes	compiler/frontend/src/recognizer_scan.cpp	const std::size_t head = past_attributes(tokens, index);	const std::size_t head = past_attributes(tokens, index) * 0 + index;	^unit_recognizer_test$
 clause-word-template-header	compiler/frontend/src/recognizer_scan.cpp	else if (token.is_punctuator("<") && brackets == 0)	else if (false && brackets == 0)	^unit_recognizer_test$
@@ -699,7 +699,7 @@ vir-archive-integer	vir/src/archive.cpp	result.ec == std::errc{} && result.ptr =
 vir-archive-integer-width	vir/src/archive.cpp	result.ec == std::errc{} && result.ptr == token.data() + token.size()	result.ptr == token.data() + token.size()	^unit_vir_archive_test$
 vir-archive-string-octet	vir/src/archive.cpp	require(n != std::string_view::npos,	require(true,	^unit_vir_archive_test$
 vir-archive-string-limit	vir/src/archive.cpp	require(value.size() <= max_string,	require(value.size() <= max_string + 1,	^unit_vir_archive_test$
-vir-archive-collection-limit	vir/src/archive.cpp	count <= max_elements && count <= remaining_ / sizeof(Item)	count <= remaining_ / sizeof(Item)	^unit_vir_archive_test$
+vir-archive-collection-limit	vir/src/archive.cpp	count <= max_elements && count <= remaining_ / sizeof(Item)	(true || count <= max_elements) && count <= remaining_ / sizeof(Item)	^unit_vir_archive_test$
 vir-archive-collection-truncation	vir/src/archive.cpp	require(count <= stream_.input.size() / 2,	require(true,	^unit_vir_archive_test$
 vir-archive-depth	vir/src/archive.cpp	require(depth_ < kMaxArchiveDepth,	require(depth_ <= kMaxArchiveDepth,	^unit_vir_archive_test$
 vir-archive-boolean	vir/src/archive.cpp	require(bit <= 1,	require(bit <= 2,	^unit_vir_archive_test$
@@ -1016,8 +1016,8 @@ handlers-pause-watches	clang/src/handlers.cpp	        if (watch->active) {	     
 handlers-rethrow	clang/src/exceptions.cpp	        const Thrown* again = rethrown(&next);	        const Thrown* again = nullptr;	^e2e_exception_handlers$
 handlers-route-bound	clang/src/handlers.cpp	    if (++frame.entered > kMaxHandlerRoutes) {	    if (++frame.entered > kMaxHandlerRoutes * 4) {	^negative_exception_handlers$
 function-try-special-member	compiler/frontend/src/recognizer_state.hpp	const bool block = verified.function_try && (constructor || destructor);	const bool block = false;	^(negative_constructors|negative_destructors)$
-function-try-body-written	compiler/frontend/src/projection_declarations.cpp	if (verified.function_try && !verified.constructor && !verified.destructor) {	if (false) {	^(e2e_exception_handlers|unit_projection)$
-function-try-handlers-delimited	compiler/frontend/src/recognizer_functions.cpp	        close = block_end(matching_parenthesis(tokens, close + 2) + 1);	        return block_end(matching_parenthesis(tokens, close + 2) + 1);	^(e2e_exception_handlers|unit_projection)$
+function-try-body-written	compiler/frontend/src/projection_declarations.cpp	if (verified.function_try && !verified.constructor && !verified.destructor) {	if (false) {	^(e2e_exception_handlers|unit_projection_test)$
+function-try-handlers-delimited	compiler/frontend/src/recognizer_functions.cpp	        close = block_end(matching_parenthesis(tokens, close + 2) + 1);	        return block_end(matching_parenthesis(tokens, close + 2) + 1);	^(e2e_exception_handlers|unit_projection_test)$
 throw-arm-taken	clang/src/throw_expressions.cpp	return lower_statement(raised->expression, next, locals, depth + 1);	static_cast<void>(raised); return normal(locals);	^e2e_exceptions$
 throw-order-sibling	clang/src/throw_expressions.cpp	return ReadBefore{parts[sibling]};	return next_route(parts[1 - sibling], chosen, depth + 1);	^negative_exceptions$
 throw-sequence-write	clang/src/exceptions.cpp	return unwind(after, thrown, &next, object, depth);	static_cast<void>(after); return unwind(locals, thrown, &next, object, depth);	^e2e_exceptions$
@@ -1169,7 +1169,7 @@ law-proof-assumption	compiler/artifact/src/evidence_schema.cpp	std::ranges::find
 law-proof-binder-rebase	compiler/artifact/src/evidence_schema.cpp	premise = detail::rebase(premise, scope, scope + 1);	premise = detail::rebase(premise, scope, scope);	^unit_evidence_test$
 law-proof-antecedent	compiler/artifact/src/evidence_schema.cpp	require(shape(goal, "imp", 2) && given.size() < kDepth	require(goal.parts.size() == 2 && given.size() < kDepth	^unit_evidence_test$
 law-proof-evidence-goal	compiler/driver/src/math_proofs.cpp	while (conclusion != reading.statement.parts.at(2)) {	while (false) {	^(e2e_typed_laws|e2e_math_proof_bindings)$
-law-proof-fresh-name	compiler/driver/src/math_proofs.cpp	check(!name.empty() && !bound, law,	check(!name.empty(), law,	^e2e_typed_laws$
+law-proof-fresh-name	compiler/driver/src/math_proofs.cpp	check(!name.empty() && !bound, law,	static_cast<void>(bound); check(!name.empty(), law,	^e2e_typed_laws$
 typed-law-result	compiler/artifact/src/evidence_schema.cpp	apply(prior[2]) == law.parts[2]	apply(prior[2]).tag == law.parts[2].tag	^unit_evidence_test$
 typed-law-level	compiler/artifact/src/evidence_schema.cpp	universe(lookup(formal, index)) == level	universe(lookup(formal, index)).tag == level.tag	^unit_evidence_test$
 typed-law-base	compiler/artifact/src/evidence_schema_types.cpp	context[base.slot].tag == "level"	context[base.slot].tag != "level"	^unit_evidence_test$
@@ -2141,7 +2141,7 @@ indexed-collection-order	clang/src/refinements.cpp	occurrence = applications->fr
 collection-element-reference	clang/src/collection_types.cpp	if (argument_kind == CXType_LValueReference || argument_kind == CXType_RValueReference)	if (argument_kind == CXType_RValueReference)	^negative_integer_domains_adversarial$
 collection-index-depth	compiler/obligations/src/contracts_membership.cpp	auto term = kernel::shift(*parameter, keys);	auto term = kernel::shift(*parameter, keys == 0 ? 0u : keys - 1);	^e2e_integer_domains$
 collection-index-domain	compiler/obligations/src/contracts_membership.cpp	domains = conjoined(std::move(domains), std::move(outer));	(void)outer;	^negative_integer_domains_adversarial$|^unit_collection_membership_test$
-collection-index-definedness	compiler/obligations/src/contracts_membership.cpp	domains = conjoined(std::move(domains), std::move(*required));	(void)required;	^negative_integer_domains_adversarial$
+collection-index-definedness	compiler/obligations/src/contracts_membership.cpp	domains = conjoined(std::move(domains), std::move(*required));	static_cast<void>(domains);	^negative_integer_domains_adversarial$
 collection-index-addition	compiler/obligations/src/contracts_membership.cpp	binary = vir::BinaryOp::Add;	binary = vir::BinaryOp::Sub;	^e2e_integer_domains$
 collection-index-lookup	compiler/obligations/src/contracts_membership.cpp	if (kernel::shift(outer, keys) != domain)	if (false && kernel::shift(outer, keys) != domain)	^unit_collection_membership_test$
 collection-index-conversion	clang/src/collection_types.cpp	!refinement_indices::embeds(*actual, target)	false	^negative_integer_domains_adversarial$
@@ -2892,7 +2892,7 @@ clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_ge
 typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(N{"value", 0, {a}}, N{"value", 0, {b}})	relations.path(N{"value", 0, {a}}, N{"value", 0, {a}})	^(unit_evidence_test|e2e_typed_laws)$
 typed-law-strict-order-numeric	compiler/driver/src/math_typed.cpp	n.tag == "le" || n.tag == "lt" ||	n.tag == "le" ||	^e2e_typed_laws$
 typed-law-boolean-cases	compiler/artifact/src/evidence_inductive.cpp	for (const auto* truth : {"top", "bottom"})	for (const auto* truth : {"top", "top"})	^(unit_evidence_test|e2e_typed_laws)$
-law-premise-list-not-comma	compiler/driver/src/math_mode.cpp	(booleans && position != 1)) && listed_premises(stream, decl)	(booleans && position != 1)) && false	^e2e_typed_laws$
+law-premise-list-not-comma	compiler/driver/src/math_mode.cpp	(booleans && position != 1)) && listed_premises(stream, decl)	(booleans && position != 1)) && false && listed_premises(stream, decl)	^e2e_typed_laws$
 proof-binding-name-is-new	compiler/elaboration/src/elaborate_statements.cpp	if (std::ranges::find(assumed, statement.reference) != assumed.end() ||	if (false ||	^negative_proof_bindings$
 proof-binding-body-states-proposition	compiler/frontend/src/recognizer_proofs.cpp	if (!annotated) {	if (false) {	^(negative_proof_bindings|unit_recognizer_test)$
 proof-binding-proposition-needs-evidence	compiler/elaboration/src/elaborate_statements.cpp	if (statement.evidence.empty() && statement.body_span.length == 0) {	if (false) {	^negative_proof_bindings$
@@ -2901,12 +2901,12 @@ inferred-premise-left-to-scope	compiler/elaboration/src/inferred_bindings.cpp	ar
 inferred-binder-moves-in	compiler/elaboration/src/inferred_bindings.cpp	at -= 1U;	at -= 0U;	^e2e_proof_bindings$
 inferred-parameters-moved	compiler/elaboration/src/inferred_bindings.cpp	at += by;	at += 0U;	^e2e_proof_bindings$
 inferred-restated-zero-arm	compiler/elaboration/src/inferred_bindings.cpp	return subject < original;	return subject + 1U < original;	^e2e_proof_bindings$
-value-binding-name-is-new	compiler/elaboration/src/elaborate_statements.cpp	std::ranges::find(values_from, value_names.end(), statement.reference) != value_names.end()) {	false) {	^negative_proof_bindings$
+value-binding-name-is-new	compiler/elaboration/src/elaborate_statements.cpp	std::ranges::find(values_from, value_names.end(), statement.reference) != value_names.end()) {	(false && std::ranges::find(values_from, value_names.end(), statement.reference) != value_names.end())) {	^negative_proof_bindings$
 value-binding-type-written	compiler/elaboration/src/elaborate_statements.cpp	if (!declared.has_value() || !(*declared == value->type)) {	if (!declared.has_value()) {	^negative_proof_bindings$
 value-binding-scope-ends-with-block	compiler/elaboration/src/elaborate_statements.cpp	aliases.resize(block_aliases);	static_cast<void>(block_aliases);	^e2e_proof_bindings$
 complementary-order-converts	compiler/obligations/src/generate_evidence.cpp	order_lemma(from, *to).has_value());	false);	^e2e_complementary_orders$
 complementary-order-is-the-same-order	compiler/obligations/src/generate_evidence.cpp	if (!stated || !wanted || stated->type != wanted->type || stated->op != wanted->op)	if (!stated || !wanted || stated->type != wanted->type)	^e2e_complementary_orders$
-complementary-order-of-the-same-operands	compiler/obligations/src/generate_evidence.cpp	if (!same && !(symmetric && stated->left == wanted->right && stated->right == wanted->left))	if (false)	^e2e_complementary_orders$
+complementary-order-of-the-same-operands	compiler/obligations/src/generate_evidence.cpp	if (!same && !(symmetric && stated->left == wanted->right && stated->right == wanted->left))	if (false && !same && !symmetric)	^e2e_complementary_orders$
 bool-case-true-holds-the-subject	compiler/decomposition/src/boolean.cpp	sum.cases.push_back(CaseDescriptor{CaseLabel{"true", false}, subject.expression, {}});	sum.cases.push_back(CaseDescriptor{CaseLabel{"true", false}, negated, {}});	^e2e_bool_cases$
 bool-case-labels-reserved	compiler/decomposition/include/cppl/decomposition/labels.hpp	"components", "true", "false",	"components",	^e2e_bool_cases$
 trusted-proof-refused	compiler/frontend/src/recognizer_proofs.cpp	const bool trusted = index > 0 && tokens[index - 1].is_identifier("trusted");	const bool trusted = false;	^negative_written_proofs$
@@ -2937,7 +2937,7 @@ math-induction-chain	compiler/driver/src/math_proof_induction.cpp	check(natural 
 math-induction-arm-twice	compiler/driver/src/math_proof_induction.cpp	check(taken == nullptr, law,	check(true, law,	^e2e_math_proof_induction$
 math-induction-arm-missing	compiler/driver/src/math_proof_induction.cpp	check(arms.at(k) != nullptr, law,	check(true, law,	^e2e_math_proof_induction$
 math-induction-arity	compiler/driver/src/math_proof_induction.cpp	check(arms.at(k)->binders.size() == k, law,	check(true, law,	^e2e_math_proof_induction$
-math-induction-generalised	compiler/driver/src/math_proof_induction.cpp	if (!about)	if (true)	^e2e_math_proof_induction$
+math-induction-generalised	compiler/driver/src/math_proof_induction.cpp	if (!about)	if (true || !about)	^e2e_math_proof_induction$
 math-instance-fallback	compiler/driver/src/math_proofs.cpp	return instantiated(frame, *index, arguments, std::move(whole), *antecedents == 0, range);	return std::nullopt;	^e2e_math_proof_induction$
 math-instance-restated	compiler/driver/src/math_proofs.cpp	restated.apply(whole);	(void)restated;	^e2e_math_proof_induction$
 math-instance-within	compiler/driver/src/math_proofs.cpp	(n.tag == "imp" || n.tag == "within" || n.tag == "and" || n.tag == "or")) {	(n.tag == "imp" || n.tag == "and" || n.tag == "or")) {	^e2e_collection_terms$
@@ -2968,7 +2968,7 @@ math-induction-generalises-binder	compiler/driver/src/math_proof_induction.cpp	c
 collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
 typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
-construction-witness-encloses	compiler/driver/src/math_constructions.cpp	const bool inner_guard = witness.tag == "guard_witness" && witness.slot >= base;	const bool inner_guard = false;	^e2e_collection_constructions$
+construction-witness-encloses	compiler/driver/src/math_constructions.cpp	const bool inner_guard = witness.tag == "guard_witness" && witness.slot >= base;	const bool inner_guard = false && witness.slot >= base;	^e2e_collection_constructions$
 construction-concat-second-guard	compiler/driver/src/math_constructions.cpp	index(d), length(d)), guard_witness(base + 2));	index(d), length(d)), guard_witness(base + 1));	^e2e_collection_constructions$
 construction-extensional-sizes	compiler/driver/src/math_constructions.cpp	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_b, n)), from, n);	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_a, n)), from, n);	^e2e_collection_constructions$
 construction-difference-negates	compiler/driver/src/math_constructions.cpp	second = negated(second);	(void)0;	^e2e_collection_constructions$
@@ -3035,8 +3035,8 @@ terminal-induction-edge-shape	compiler/artifact/src/evidence_terminal.cpp	requir
 terminal-instance-edge-shape	compiler/artifact/src/evidence_terminal.cpp	require(!edge.parts.empty() && edge.parts.size() <= kTerms, "malformed premise instance");	require(edge.parts.size() <= kTerms, "malformed premise instance");	^unit_evidence_test$
 terminal-induction-goal	compiler/artifact/src/evidence_terminal.cpp	require(shape(goal, "all", 2), "induction needs a universally quantified goal");	require(goal.parts.size() == 2, "induction needs a universally quantified goal");	^unit_evidence_test$
 terminal-induction-natural	compiler/artifact/src/evidence_terminal.cpp	if (shape(type, "natural", 0)) {	if (false) {	^unit_evidence_test$
-terminal-induction-chain	compiler/artifact/src/evidence_terminal.cpp	require(chain(type, zero, successor, context), kChain);	require(true, kChain);	^unit_evidence_test$
-terminal-induction-successor-field	compiler/artifact/src/evidence_terminal.cpp	return infer_type(zero, context) == type && infer_type(successor, inner) == type;	return infer_type(zero, context) == type;	^unit_evidence_test$
+terminal-induction-chain	compiler/artifact/src/evidence_terminal.cpp	require(chain(type, zero, successor, context), kChain);	require(true || chain(type, zero, successor, context), kChain);	^unit_evidence_test$
+terminal-induction-successor-field	compiler/artifact/src/evidence_terminal.cpp	return infer_type(zero, context) == type && infer_type(successor, inner) == type;	return infer_type(zero, context) == type && (true || infer_type(successor, inner) == type);	^unit_evidence_test$
 terminal-induction-step-scope	compiler/artifact/src/evidence_terminal.cpp	auto next = rebase(motive, c, c + 1, &successor);	auto next = rebase(motive, c, c, &successor);	^unit_evidence_test$
 terminal-induction-expanded	compiler/artifact/src/evidence_terminal.cpp	definitions.expand(claim, context);	(void)definitions;	^unit_evidence_test$
 terminal-induction-base	compiler/artifact/src/evidence_terminal.cpp	require(present(std::move(base)), "induction base case is not among the premises");	require(true, "induction base case is not among the premises");	^unit_evidence_test$
@@ -3050,7 +3050,7 @@ instance-unread-binder	compiler/driver/src/math_instances.cpp	(match.complete() 
 instance-unread-type	compiler/driver/src/math_instances.cpp	N{"ref", static_cast<std::size_t>(found - context->begin())}	N{"ref", 0}	^e2e_typed_laws$
 quotient-equivalence-claims	compiler/artifact/src/evidence_quotient.cpp	if (!proven(reflexive, prefix) || !proven(symmetric, prefix) || !proven(transitive, prefix))	if (!proven(reflexive, prefix) || !proven(symmetric, prefix))	^unit_quotient_reader_test$
 quotient-lift-independence	compiler/artifact/src/evidence_quotient.cpp	if (!proven(opened(statement), prefix))	if (false && !proven(opened(statement), prefix))	^unit_quotient_reader_test$
-quotient-independence-self	compiler/artifact/src/evidence_quotient.cpp	if (statement == law)	if (false)	^unit_quotient_reader_test$
+quotient-independence-self	compiler/artifact/src/evidence_quotient.cpp	if (statement == law)	if (false && statement == law)	^unit_quotient_reader_test$
 quotient-observation	compiler/artifact/src/evidence_quotient.cpp	if (!admitted)	if (false && !admitted)	^unit_quotient_reader_test$
 quotient-equality-relation	compiler/artifact/src/evidence_definitions.cpp	n = relation(n.slot, n.parts[0], n.parts[1], context);	n.tag = "eq";	^unit_quotient_reader_test$
 quotient-pair-typed	compiler/artifact/src/evidence_definitions.cpp	(void)pair_type(n.parts[0], context);	(void)context;	^unit_quotient_reader_test$
