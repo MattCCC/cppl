@@ -65,7 +65,14 @@ if(CPPL_BUILD_COQ_REPLAY)
                 bash "${CMAKE_SOURCE_DIR}/tests/e2e/typed_laws.sh" $<TARGET_FILE:cppl>
                 "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/formal_coq_typed_laws"
                 "${CPPL_DEFAULT_CLANG}" "${CMAKE_CURRENT_SOURCE_DIR}/compare-evidence.sh")
-    set_tests_properties(formal_coq_typed_laws PROPERTIES
+    # SCHEMA-089, SCHEMA-091. The induction and instance corpus, each
+    # certificate decided by the native reader and the reference checker.
+    add_test(NAME formal_coq_math_proof_induction
+        COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_math_proof_induction"
+                bash "${CMAKE_SOURCE_DIR}/tests/e2e/math_proof_induction.sh" $<TARGET_FILE:cppl>
+                "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/formal_coq_math_proof_induction" "${CPPL_DEFAULT_CLANG}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/compare-evidence.sh")
+    set_tests_properties(formal_coq_typed_laws formal_coq_math_proof_induction PROPERTIES
         LABELS "formal;kernel;differential" TIMEOUT ${CPPL_TEST_TIMEOUT}
         ENVIRONMENT "CPPL_NATIVE_RECHECK=$<TARGET_FILE:cppl-recheck>;CPPL_REPLAY_EMITTER=$<TARGET_FILE:cppl-coq-replay>;CPPL_REFERENCE_CHECKER=${CPPL_REPLAY_CHECKER}")
 endif()
