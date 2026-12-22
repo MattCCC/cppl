@@ -18,7 +18,9 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "evidence_io.hpp"
+#include "resource_implicit.hpp"
 #include "resource_isolation.hpp"
+#include "resource_meet_facts.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -104,26 +106,30 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
     // lowering learns to produce them. A source contract is admitted only as
     // the summary the compile derived from it (MEM-059); a call is admitted
     // only with no exceptional edge, to a callee of the same document
-    // (MEM-058). Dynamic storage is admitted as `new` and `delete` of one
-    // scalar, whose allocation alone may exit by an exception, which leaves
-    // holding nothing (MEM-056).
+    // (MEM-058). Dynamic storage is admitted as
+    // `new` and `delete` of one scalar, and `new[]` and `delete[]` of a
+    // constant number of them (MEM-064), whose allocation alone may exit by an
+    // exception, which leaves holding nothing (MEM-056).
     for (const resource::Node& node : program.nodes) {
         const auto& op = node.operation;
         const auto* acquire = std::get_if<resource::Acquire>(&op);
         const bool dynamic = acquire != nullptr && acquire->storage == resource::StorageKind::Dynamic &&
-                             acquire->form == resource::ReleaseForm::DeleteScalar && acquire->deallocator.empty();
+                             (acquire->form == resource::ReleaseForm::DeleteScalar ||
+                              acquire->form == resource::ReleaseForm::DeleteArray) && // MEM-064
+                             acquire->deallocator.empty();
         if (acquire != nullptr) {
             const bool automatic = acquire->storage == resource::StorageKind::Automatic &&
                                    acquire->form == resource::ReleaseForm::ScopeEnd && !acquire->may_return_null;
             if (!automatic && !dynamic) {
-                return std::unexpected("the standalone slice admits automatic storage and scalar 'new' only");
+                return std::unexpected("the standalone slice admits automatic storage and 'new' of scalars only");
             }
         } else if (const auto* release = std::get_if<resource::Release>(&op)) {
             if ((release->form != resource::ReleaseForm::ScopeEnd &&
-                 release->form != resource::ReleaseForm::DeleteScalar) ||
+                 release->form != resource::ReleaseForm::DeleteScalar &&
+                 release->form != resource::ReleaseForm::DeleteArray) ||
                 !release->deallocator.empty()) {
-                return std::unexpected("the standalone slice releases automatic storage at scope exit and scalar "
-                                       "'new' by 'delete' only");
+                return std::unexpected("the standalone slice releases automatic storage at scope exit and 'new' "
+                                       "of scalars by 'delete' or 'delete[]' only");
             }
         } else if (!std::holds_alternative<resource::Unwind>(op) && !std::holds_alternative<resource::Terminate>(op) &&
                    !std::holds_alternative<resource::Assign>(op) && !std::holds_alternative<resource::Branch>(op) &&
@@ -132,7 +138,8 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
                    !std::holds_alternative<resource::End>(op) && !std::holds_alternative<resource::Copy>(op) &&
                    !std::holds_alternative<resource::Null>(op) && !std::holds_alternative<resource::Call>(op) &&
                    !std::holds_alternative<resource::Offset>(op) &&
-                   !std::holds_alternative<resource::Member>(op) && // `&` of an indirection (MEM-055)
+                   !std::holds_alternative<resource::Member>(op) &&  // a member of a class object (MEM-066)
+                   !std::holds_alternative<resource::Require>(op) && // an operation's definedness (MEM-063)
                    !std::holds_alternative<resource::Return>(op)) {
             return std::unexpected(
                 "the resource program contains an operation outside the standalone certificate slice");
@@ -176,7 +183,8 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
                 if (run.version.value >= program.versions) {
                     return std::unexpected("the standalone resource plan contains an out-of-range identity");
                 }
-                chunks.push_back({object.region, run.state, run.version, obligations::PlannedLeaves{run.lo, run.hi}});
+                chunks.push_back({object.region, run.state, run.version,
+                                  obligations::PlannedLeaves{run.lo, run.hi, run.from, run.to}}); // MEM-061
             }
         }
         plan.push_back(std::move(chunks));
@@ -184,20 +192,39 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
     return plan;
 }
 
+// What an obligation the kernel did not prove owes, where it is a `Require`'s
+// definedness of an operation (MEM-063): diagnostic text only.
+std::string definedness_of(const obligations::ProducedCertificate& produced, std::size_t position,
+                           const clangbridge::ResourceProgram& lowered) {
+    if (position >= produced.owing.size()) {
+        return {};
+    }
+    const std::uint32_t node = produced.owing[position];
+    for (const auto& [required, what] : lowered.requirements) {
+        if (required == node && node < lowered.locations.size()) {
+            return "SPEC.md MEM-063: the definedness of " + what + " at " + source::describe(lowered.locations[node]) +
+                   " is not proven: ";
+        }
+    }
+    return {};
+}
+
 // Proves each obligation the producer cited, appending it to `document` at
 // the position the certificate cites it by.
 Result prove_owed(const kernel::Context& context, const obligations::ProducedCertificate& produced,
-                  std::string_view symbol, const source::SourceLocation& location,
-                  artifact::EvidenceDocument& document) {
+                  std::string_view symbol, const source::SourceLocation& location, artifact::EvidenceDocument& document,
+                  const clangbridge::ResourceProgram& lowered) {
     if (produced.obligations.size() > kMaxStandaloneObligations ||
         document.obligations.size() + produced.obligations.size() > kMaxUnitObligations) {
         return std::unexpected("the standalone resource certificate exceeds its obligation bound");
     }
-    for (const auto& goal : produced.obligations) {
+    for (std::size_t position = 0; position < produced.obligations.size(); ++position) {
+        const auto& goal = produced.obligations[position];
         const std::size_t index = document.obligations.size();
         const auto candidate = automation::propose(context, goal);
         if (!candidate) {
-            return std::unexpected("no proof candidate for resource obligation " + std::to_string(index));
+            return std::unexpected(definedness_of(produced, position, lowered) +
+                                   "no proof candidate for resource obligation " + std::to_string(index));
         }
         const auto checked = kernel::check(context, goal, candidate->proof, kernel::CoreLimits{});
 #ifdef CPPL_CAPTURE_REPLAY
@@ -205,7 +232,8 @@ Result prove_owed(const kernel::Context& context, const obligations::ProducedCer
                                              location, checked.has_value());
 #endif
         if (!checked || !checked->matches_context(context) || !(checked->proposition() == goal)) {
-            return std::unexpected("the logical kernel refused resource obligation " + std::to_string(index) + ": " +
+            return std::unexpected(definedness_of(produced, position, lowered) +
+                                   "the logical kernel refused resource obligation " + std::to_string(index) + ": " +
                                    (checked ? std::string("mismatched judgment") : checked.error().detail));
         }
         artifact::EvidenceObligation entry;
@@ -233,6 +261,20 @@ std::string lapsed(const clangbridge::ResourceProgram& lowered, const std::optio
            source::describe(lowered.locations[lapse->by]);
 }
 
+// The rule a refusal of the resource calculus names first, as the checker
+// and the producer through its rules name it, "MEM-" and three digits
+// (SPEC.md MEM-022), or `otherwise` where it names none: diagnostic text only.
+std::string named_rule(std::string_view refusal, std::string_view otherwise) {
+    for (std::size_t at = refusal.find("MEM-"); at != std::string_view::npos; at = refusal.find("MEM-", at + 1)) {
+        const std::string_view digits = refusal.substr(at + 4, 3);
+        if (digits.size() == 3 && std::ranges::all_of(digits, [](char c) { return c >= '0' && c <= '9'; }) &&
+            (at + 7 == refusal.size() || refusal[at + 7] < '0' || refusal[at + 7] > '9')) {
+            return std::string(refusal.substr(at, 7));
+        }
+    }
+    return std::string(otherwise);
+}
+
 // What the gate knows of one unit's functions: why each is refused, if it is,
 // and which of them each calls.
 class Unit {
@@ -244,10 +286,11 @@ class Unit {
           configuration_(configuration),
           contracts_(&contracts),
           refused_(functions.size()),
+          rules_(functions.size()),
           plans_(functions.size()),
           calls_(functions.size()) {}
 
-    std::vector<Result> run() {
+    std::vector<RuntimeJudgment> run() {
         if (!digest_spelling(digest_) || configuration_.empty()) {
             for (auto& refusal : refused_) {
                 refusal = "the runtime resource program lacks its source or semantic identity";
@@ -311,6 +354,19 @@ class Unit {
             if (function.program->program.contract.symbol != function.symbol) {
                 refused_[index] = "the resource program names another definition";
                 continue;
+            }
+            // A constructor's, destructor's or member function's summary of
+            // the object `this` designates is derived from its class and body
+            // by the lowering, in its rule's one form, never stated (MEM-065,
+            // MEM-067).
+            // So is a reference parameter's, by its type (MEM-069).
+            if (stated == nullptr && (function.program->implicit != clangbridge::ImplicitSummary::None ||
+                                      !function.program->references.empty())) {
+                if (auto form = implicit_summary_form(*function.program); !form) {
+                    refused_[index] = std::move(form.error());
+                    continue;
+                }
+                stated = &function.program->program.contract;
             }
             auto plan = plan_of(*function.program, stated);
             if (!plan) {
@@ -401,6 +457,7 @@ class Unit {
                     if (refused_[callee]) {
                         refused_[index] =
                             "it calls '" + functions_[callee].name + "', which is not covered: " + *refused_[callee];
+                        rules_[index] = rules_[callee];
                         changed = true;
                         break;
                     }
@@ -440,6 +497,7 @@ class Unit {
         if (bound || order.size() != members.size()) {
             for (const std::size_t member : members) {
                 refused_[member] = whole.reason;
+                rules_[member] = whole.rule;
             }
             return true;
         }
@@ -448,6 +506,7 @@ class Unit {
             return decide(prefix, exceeded);
         });
         refused_[fault.function] = fault.reason;
+        rules_[fault.function] = fault.rule;
         return false;
     }
 
@@ -477,26 +536,36 @@ class Unit {
         }
         auto evidence = no_evidence();
         evidence.definitions = context.definitions();
+        // The facts where routes meet are put to the kernel (MEM-061).
+        const obligations::Entailment entails = kernel_entailment(context);
         for (std::size_t position = 0; position < members.size(); ++position) {
             const std::size_t member = members[position];
             const auto first = static_cast<std::uint32_t>(evidence.obligations.size());
             std::optional<resource::Lapse> lapse;
-            const auto produced =
-                obligations::produce_certificate(certificate, context, position, plans_[member], first, &lapse);
+            const auto produced = obligations::produce_certificate(certificate, context, position, plans_[member],
+                                                                   first, &lapse, entails);
             if (!produced) {
                 return {false, member,
                         "resource certificate production refused: " + produced.error() +
-                            lapsed(*functions_[member].program, lapse)};
+                            lapsed(*functions_[member].program, lapse),
+                        named_rule(produced.error(), {})};
             }
+            // A proposition the certificate owes and the kernel does not
+            // accept is not established (MEM-020), unless a bound refused it.
+            const bool exceeds = produced->obligations.size() > kMaxStandaloneObligations ||
+                                 evidence.obligations.size() + produced->obligations.size() > kMaxUnitObligations;
             if (auto proven = prove_owed(context, *produced, program(member).contract.symbol,
-                                         functions_[member].location, evidence);
+                                         functions_[member].location, evidence, *functions_[member].program);
                 !proven) {
-                return {false, member, std::move(proven.error())};
+                proven.error() += unkept_fact(*functions_[member].program, certificate.functions[position].program,
+                                              *produced, entails); // MEM-061
+                std::string rule = exceeds ? std::string() : named_rule(proven.error(), "MEM-020");
+                return {false, member, std::move(proven.error()), std::move(rule)};
             }
         }
         const auto refuse_all = [&](std::string reason) {
             bound = true;
-            return DocumentDecision{false, std::nullopt, std::move(reason)};
+            return DocumentDecision{false, std::nullopt, std::move(reason), {}};
         };
         const std::string evidence_text = artifact::write_evidence(evidence);
         if (evidence_text.size() > artifact::kMaxEvidenceBytes) {
@@ -539,16 +608,18 @@ class Unit {
                 }
             }
             return {false, fault,
-                    "independent resource checking refused unconditional coverage: " + verdict.refusal + where};
+                    "independent resource checking refused unconditional coverage: " + verdict.refusal + where,
+                    named_rule(verdict.refusal, {})};
         }
-        return {true, std::nullopt, {}};
+        return {true, std::nullopt, {}, {}};
     }
 
-    [[nodiscard]] std::vector<Result> results() const {
-        std::vector<Result> outcome;
+    [[nodiscard]] std::vector<RuntimeJudgment> results() const {
+        std::vector<RuntimeJudgment> outcome;
         outcome.reserve(refused_.size());
-        for (const auto& refusal : refused_) {
-            outcome.push_back(refusal ? Result(std::unexpected(*refusal)) : Result());
+        for (std::size_t index = 0; index < refused_.size(); ++index) {
+            outcome.push_back(refused_[index] ? RuntimeJudgment{std::unexpected(*refused_[index]), rules_[index]}
+                                              : RuntimeJudgment{Result(), {}});
         }
         return outcome;
     }
@@ -558,6 +629,10 @@ class Unit {
     std::string configuration_;
     const DerivedResourceContracts* contracts_;
     std::vector<std::optional<std::string>> refused_;
+    // The rule of the resource calculus each refusal names, where the
+    // producer, the kernel or the checker refused the function or a function
+    // it calls; empty for any other refusal.
+    std::vector<std::string> rules_;
     std::vector<Plan> plans_;
     std::vector<std::vector<std::size_t>> calls_;
 };
@@ -568,6 +643,16 @@ std::vector<std::expected<void, std::string>> certify_runtime_unit(std::span<con
                                                                    std::string_view runtime_digest,
                                                                    std::string_view configuration,
                                                                    const DerivedResourceContracts& contracts) {
+    std::vector<std::expected<void, std::string>> results;
+    for (RuntimeJudgment& judged : judge_runtime_unit(functions, runtime_digest, configuration, contracts)) {
+        results.push_back(std::move(judged.result));
+    }
+    return results;
+}
+
+std::vector<RuntimeJudgment> judge_runtime_unit(std::span<const RuntimeFunction> functions,
+                                                std::string_view runtime_digest, std::string_view configuration,
+                                                const DerivedResourceContracts& contracts) {
     Unit unit(functions, runtime_digest, configuration, contracts);
     return unit.run();
 }

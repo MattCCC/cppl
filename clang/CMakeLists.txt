@@ -104,13 +104,25 @@ add_library(cppl_clang STATIC
     src/refused_casts.cpp
     src/refused_constructs.cpp
     src/resource_admission.cpp
+    src/resource_advances.cpp
     src/resource_arrays.cpp
     src/resource_calls.cpp
+    src/resource_contents.cpp
     src/resource_contract_params.cpp
+    src/resource_definedness.cpp
     src/resource_dynamic.cpp
+    src/resource_dynamic_arrays.cpp
+    src/resource_loops.cpp
     src/resource_lowering.cpp
+    src/resource_meets.cpp
+    src/resource_member_functions.cpp
+    src/resource_member_summaries.cpp
     src/resource_null_tests.cpp
+    src/resource_objects.cpp
+    src/resource_special_members.cpp
     src/resource_places.cpp
+    src/resource_references.cpp
+    src/resource_reserved_names.cpp
     src/resource_statement.cpp
     src/resource_values.cpp
     src/runtime_domain.cpp

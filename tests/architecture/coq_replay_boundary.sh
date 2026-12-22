@@ -25,6 +25,9 @@ grep -Fq 'let context = try replay_execution_prepare' "$root/tools/formal/replay
 # arithmetic.cpp only filters an induction candidate that evidence.cpp then
 # checks. The resource gate observes logical checks before deciding whether
 # to write them to the evidence that evidence_recheck.cpp checks again.
+# The check in resource_meet_facts.cpp only chooses which facts a meet of a
+# resource program keeps; each route then owes every kept fact, which the
+# resource gate proves and observes as above.
 # Law admission records the exact implication submitted for each imported
 # candidate, including rejections. Accepted evidence is checked again by
 # automation with the receiving obligation and its explicit premise list.
@@ -37,6 +40,7 @@ expected=$(cat <<'SITES'
 2 compiler/automation/src/evidence.cpp
 2 compiler/driver/src/evidence_io.cpp
 1 compiler/driver/src/resource_gate.cpp
+1 compiler/driver/src/resource_meet_facts.cpp
 1 compiler/obligations/src/generate_cases.cpp
 1 compiler/obligations/src/generate_written_proofs.cpp
 1 compiler/obligations/src/law_evidence.cpp

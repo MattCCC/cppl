@@ -332,6 +332,12 @@ cppl_add_unit_test(unit_resource_dynamic_test unit/resource_dynamic_test.cpp)
 target_link_libraries(unit_resource_dynamic_test PRIVATE cppl_analysis cppl_obligations cppl_resource
     cppl_diagnostics)
 
+# Arrays of dynamic storage duration: `new T[N]` and `delete[]`, certified and
+# refused (SPEC.md MEM-064).
+cppl_add_unit_test(unit_resource_dynamic_arrays_test unit/resource_dynamic_arrays_test.cpp)
+target_link_libraries(unit_resource_dynamic_arrays_test PRIVATE cppl_analysis cppl_automation cppl_obligations
+    cppl_resource cppl_kernel cppl_diagnostics)
+
 # Calls between functions of one unit, certified in one document, and the
 # compile's gate over them (SPEC.md MEM-019, MEM-058).
 cppl_add_unit_test(unit_resource_calls_test unit/resource_calls_test.cpp)
@@ -358,6 +364,99 @@ target_include_directories(unit_resource_contract_calls_test PRIVATE ${CMAKE_CUR
 target_link_libraries(unit_resource_contract_calls_test PRIVATE cppl_driver cppl_clang cppl_obligations cppl_automation
     cppl_resource LibClang::LibClang)
 
+# Loops: the head's state each back edge must reach, certified and refused
+# (SPEC.md MEM-060, MEM-061).
+cppl_add_unit_test(unit_resource_loops_test unit/resource_loops_test.cpp)
+target_link_libraries(unit_resource_loops_test PRIVATE cppl_analysis cppl_automation cppl_obligations cppl_resource
+    cppl_kernel cppl_diagnostics)
+
+# A loop that may begin another iteration, admitted only where the ordinary
+# verification proved that each loop statement of the definition ends, and
+# what that verification establishes (SPEC.md MEM-060).
+cppl_add_unit_test(unit_resource_termination_test unit/resource_termination_test.cpp)
+target_include_directories(unit_resource_termination_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_resource_termination_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
+    cppl_kernel LibClang::LibClang)
+cppl_add_unit_test(unit_termination_evidence_test unit/termination_evidence_test.cpp)
+target_include_directories(unit_termination_evidence_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_termination_evidence_test PRIVATE cppl_driver cppl_clang cppl_obligations cppl_kernel)
+
+# The contents of a version: reads of one unchanged object are equal and a
+# value written is the value read, certified and refused (SPEC.md MEM-062).
+cppl_add_unit_test(unit_resource_contents_test unit/resource_contents_test.cpp)
+target_link_libraries(unit_resource_contents_test PRIVATE cppl_analysis cppl_artifact cppl_automation
+    cppl_obligations cppl_resource cppl_kernel cppl_diagnostics)
+
+# The definedness of the values a body computes: each condition C++ places on
+# an operation required by the program and proven by the kernel, covered by the
+# gate and refused by name (SPEC.md MEM-063).
+cppl_add_unit_test(unit_resource_definedness_test unit/resource_definedness_test.cpp)
+target_include_directories(unit_resource_definedness_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_definedness_test PRIVATE cppl_driver cppl_analysis cppl_automation
+    cppl_obligations cppl_resource cppl_kernel cppl_diagnostics)
+
+# Loop value invariants: the contents where routes meet named, the facts every
+# route entails kept at a loop's head, counted loops over arrays checked and
+# their twins refused naming the loop (SPEC.md MEM-061, MEM-062).
+cppl_add_unit_test(unit_resource_invariants_test unit/resource_invariants_test.cpp)
+target_include_directories(unit_resource_invariants_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_invariants_test PRIVATE cppl_driver cppl_analysis cppl_automation
+    cppl_obligations cppl_resource cppl_kernel cppl_diagnostics)
+
+# Arrays a counted loop initializes as its counter advances: the head's runs
+# bounded by the counter, every element below the bound initialized after the
+# loop, and the twins refused by the checker (SPEC.md MEM-057, MEM-061).
+cppl_add_unit_test(unit_resource_advances_test unit/resource_advances_test.cpp)
+target_include_directories(unit_resource_advances_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_advances_test PRIVATE cppl_driver cppl_analysis cppl_automation
+    cppl_obligations cppl_resource cppl_kernel cppl_diagnostics)
+
+# Loop heads keep the preconditions a contract grants, certified and refused
+# (SPEC.md MEM-020, MEM-059, MEM-061, MEM-065, MEM-069).
+cppl_add_unit_test(unit_resource_loop_heads_test unit/resource_loop_heads_test.cpp)
+target_include_directories(unit_resource_loop_heads_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_loop_heads_test PRIVATE cppl_driver cppl_clang cppl_obligations
+    cppl_automation cppl_resource cppl_kernel LibClang::LibClang)
+
+# Scoped object lifetimes: destruction at every scope exit in reverse order,
+# and what the lowering does not model refused by name (SPEC.md MEM-056,
+# MEM-066, MEM-067, MEM-068).
+cppl_add_unit_test(unit_resource_lifetimes_test unit/resource_lifetimes_test.cpp)
+target_include_directories(unit_resource_lifetimes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_resource_lifetimes_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
+    cppl_kernel LibClang::LibClang)
+
+# Objects of trivial class type: one region of their scalar members, certified
+# and refused (SPEC.md MEM-066).
+cppl_add_unit_test(unit_resource_objects_test unit/resource_objects_test.cpp)
+target_include_directories(unit_resource_objects_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_resource_objects_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
+    cppl_kernel LibClang::LibClang)
+
+# Constructors and destructors: functions of their own whose summaries the
+# lowering derives, certified and refused (SPEC.md MEM-067, MEM-068).
+cppl_add_unit_test(unit_resource_destructors_test unit/resource_destructors_test.cpp)
+target_include_directories(unit_resource_destructors_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_resource_destructors_test PRIVATE cppl_clang cppl_obligations cppl_automation
+    cppl_resource cppl_kernel LibClang::LibClang)
+
+# Member functions, and the compile's gate over the summaries of a unit's
+# constructors, destructors and member functions (SPEC.md MEM-065, MEM-067).
+cppl_add_unit_test(unit_resource_member_functions_test unit/resource_member_functions_test.cpp)
+target_include_directories(unit_resource_member_functions_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_member_functions_test PRIVATE cppl_driver cppl_clang cppl_obligations
+    cppl_automation cppl_resource cppl_kernel LibClang::LibClang)
+
+# Reference parameters, their callers, and the compile's gate over their
+# summaries (SPEC.md MEM-069).
+cppl_add_unit_test(unit_resource_references_test unit/resource_references_test.cpp)
+target_include_directories(unit_resource_references_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_references_test PRIVATE cppl_driver cppl_clang cppl_obligations
+    cppl_automation cppl_resource cppl_kernel LibClang::LibClang)
+
 cppl_add_unit_test(unit_resource_terms_test unit/resource_terms_test.cpp)
 target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)
 
@@ -373,9 +472,14 @@ target_link_libraries(unit_resource_stored_test PRIVATE cppl_resource)
 # single change to an accepted certificate is rejected.
 cppl_add_unit_test(unit_certificate_mutation_test unit/certificate_mutation_test.cpp
     unit/certificate_mutation_cases.cpp unit/certificate_mutation_mutants.cpp unit/certificate_mutation_edges.cpp
-    unit/certificate_mutation_text.cpp unit/certificate_mutation_ghosts.cpp)
-target_link_libraries(unit_certificate_mutation_test PRIVATE cppl_analysis cppl_artifact cppl_obligations
-    cppl_resource cppl_resource_models cppl_diagnostics)
+    unit/certificate_mutation_text.cpp unit/certificate_mutation_contents.cpp
+    unit/certificate_mutation_ghosts.cpp
+    unit/certificate_mutation_definedness.cpp
+    unit/certificate_mutation_invariants.cpp
+    unit/certificate_mutation_advances.cpp
+    unit/certificate_mutation_stored.cpp)
+target_link_libraries(unit_certificate_mutation_test PRIVATE cppl_analysis cppl_artifact cppl_automation
+    cppl_obligations cppl_resource cppl_resource_models cppl_kernel cppl_diagnostics)
 
 # The standard-library models: the configuration each is bound to, and the
 # table of what each operation does to memory (SPEC.md STDOBL-044 to 055).

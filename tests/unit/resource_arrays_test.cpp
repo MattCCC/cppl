@@ -13,7 +13,7 @@
 // Forms the lowering does not model are refused by name. Each case runs in
 // C++17, C++20, C++23 and C++26.
 //
-// SPEC: MEM-011, MEM-013, MEM-018, MEM-020, MEM-047, MEM-050, MEM-055, MEM-057
+// SPEC: MEM-011, MEM-013, MEM-018, MEM-020, MEM-047, MEM-050, MEM-055, MEM-057, MEM-062
 // TRUST.md TCB-MEM-006
 
 #include "cppl/automation/evidence.hpp"
@@ -227,22 +227,25 @@ CPPL_TEST(an_array_is_lowered_as_one_region_of_its_elements) {
 
 // Constant indices, braced initialization, partial initialization read where
 // it was written, routes that write different elements, a loop writing at a
-// constant index, and indices the kernel bounds from their type or their
-// arithmetic.
+// constant index, indices the kernel bounds from their type or their
+// arithmetic, and an index bounded by a branch on an earlier read of the same
+// unchanged version, which names both reads' value (MEM-062).
+// Element values are not named (MEM-062), so arithmetic over them is
+// unsigned, which is defined on every value (MEM-063).
 CPPL_TEST(element_accesses_whose_bounds_are_established_are_checked) {
-    const char* const source = "verified int constants()\n"
+    const char* const source = "verified unsigned constants()\n"
                                "{\n"
-                               "    int a[4];\n"
-                               "    a[0] = 1;\n"
-                               "    a[3] = 4;\n"
+                               "    unsigned a[4];\n"
+                               "    a[0] = 1u;\n"
+                               "    a[3] = 4u;\n"
                                "    a[0] += a[3];\n"
                                "    return a[0];\n"
                                "}\n"
-                               "verified int listed()\n"
+                               "verified unsigned listed()\n"
                                "{\n"
-                               "    int b[3] = {1};\n"
-                               "    int c[2] = {};\n"
-                               "    int d[] = {4, 5};\n"
+                               "    unsigned b[3] = {1u};\n"
+                               "    unsigned c[2] = {};\n"
+                               "    unsigned d[] = {4u, 5u};\n"
                                "    return b[2] + c[1] + d[1];\n"
                                "}\n"
                                "verified int partial()\n"
@@ -252,30 +255,30 @@ CPPL_TEST(element_accesses_whose_bounds_are_established_are_checked) {
                                "    a[2] = a[1];\n"
                                "    return a[2];\n"
                                "}\n"
-                               "verified int routes(int x)\n"
+                               "verified unsigned routes(int x)\n"
                                "{\n"
-                               "    int a[3];\n"
-                               "    a[2] = 0;\n"
+                               "    unsigned a[3];\n"
+                               "    a[2] = 0u;\n"
                                "    if (x > 0)\n"
-                               "        a[0] = 1;\n"
+                               "        a[0] = 1u;\n"
                                "    else\n"
-                               "        a[0] = 2;\n"
+                               "        a[0] = 2u;\n"
                                "    if (x > 1)\n"
-                               "        a[1] = 3;\n"
+                               "        a[1] = 3u;\n"
                                "    return a[0] + a[2];\n"
                                "}\n"
-                               "verified int looped(int n)\n"
+                               "verified unsigned looped(unsigned n)\n"
                                "{\n"
-                               "    int a[2] = {};\n"
-                               "    for (int i = 0; i < n; ++i)\n"
+                               "    unsigned a[2] = {};\n"
+                               "    for (unsigned i = 0u; i < n; ++i)\n"
                                "        a[1] = i;\n"
                                "    return a[1];\n"
                                "}\n"
-                               "verified int typed(unsigned char c, bool b)\n"
+                               "verified unsigned typed(unsigned char c, bool b)\n"
                                "{\n"
-                               "    int a[256] = {};\n"
+                               "    unsigned a[256] = {};\n"
                                "    bool f[2] = {true, false};\n"
-                               "    a[c] = 1;\n"
+                               "    a[c] = 1u;\n"
                                "    return a[c] + f[b];\n"
                                "}\n"
                                "verified int modulo(unsigned u)\n"
@@ -287,11 +290,18 @@ CPPL_TEST(element_accesses_whose_bounds_are_established_are_checked) {
                                "{\n"
                                "    int a[2] = {3, 4};\n"
                                "    return 1[a];\n"
+                               "}\n"
+                               "verified int guarded(unsigned i)\n"
+                               "{\n"
+                               "    int a[4] = {};\n"
+                               "    if (i < 4u)\n"
+                               "        return a[i];\n"
+                               "    return 0;\n"
                                "}\n";
     for (const std::string_view standard : kStandards) {
         const auto lowered = lower(source, standard);
         for (const std::string_view name :
-             {"constants", "listed", "partial", "routes", "looped", "typed", "modulo", "swapped"}) {
+             {"constants", "listed", "partial", "routes", "looped", "typed", "modulo", "swapped", "guarded"}) {
             check_well_formed(program_of(*lowered, name));
             expect_checked(*lowered, name, standard, __LINE__);
         }
@@ -301,21 +311,22 @@ CPPL_TEST(element_accesses_whose_bounds_are_established_are_checked) {
 // Pointers into an array: the array converted, `&` of an element, offsets in
 // both orders and both directions, steps of a local pointer, subscripts and
 // `*` through it, one past the end formed and never accessed, and a pointer
-// to a scalar offset to one past it.
+// to a scalar offset to one past it. The elements are unsigned, so their sum
+// is defined on every value (MEM-063).
 CPPL_TEST(pointer_walks_within_the_array_are_checked) {
-    const char* const source = "verified int walk()\n"
+    const char* const source = "verified unsigned walk()\n"
                                "{\n"
-                               "    int a[4] = {};\n"
-                               "    int* p = a;\n"
-                               "    *p = 1;\n"
+                               "    unsigned a[4] = {};\n"
+                               "    unsigned* p = a;\n"
+                               "    *p = 1u;\n"
                                "    ++p;\n"
-                               "    p[1] = 2;\n"
+                               "    p[1] = 2u;\n"
                                "    p += 2;\n"
-                               "    *p = 3;\n"
+                               "    *p = 3u;\n"
                                "    p--;\n"
                                "    p -= 1;\n"
-                               "    int* q = &a[1];\n"
-                               "    int* r = 1 + q;\n"
+                               "    unsigned* q = &a[1];\n"
+                               "    unsigned* r = 1 + q;\n"
                                "    return *q + *(r - 1) + p[2];\n"
                                "}\n"
                                "verified int past()\n"
@@ -353,9 +364,7 @@ CPPL_TEST(pointer_walks_within_the_array_are_checked) {
 // no bound, by an unsigned index that wrapped, an element never written, one
 // past the end accessed, `&` of the element one past the end (an indirection,
 // not an offset: MEM-055), an offset beyond one past the end, and accesses
-// after the array's lifetime ended. An index bounded only by a branch on
-// another read of it is not covered either: the calculus does not relate two
-// reads of one version, so the read's value is not the tested one.
+// after the array's lifetime ended.
 CPPL_TEST(element_accesses_whose_bounds_fail_are_refused_by_the_checker) {
     const char* const source = "verified int beyond()\n"
                                "{\n"
@@ -381,13 +390,6 @@ CPPL_TEST(element_accesses_whose_bounds_fail_are_refused_by_the_checker) {
                                "{\n"
                                "    int a[256] = {};\n"
                                "    return a[c - 1u];\n"
-                               "}\n"
-                               "verified int guarded(unsigned i)\n"
-                               "{\n"
-                               "    int a[4] = {};\n"
-                               "    if (i < 4u)\n"
-                               "        return a[i];\n"
-                               "    return 0;\n"
                                "}\n"
                                "verified int unwritten()\n"
                                "{\n"
@@ -460,8 +462,8 @@ CPPL_TEST(element_accesses_whose_bounds_fail_are_refused_by_the_checker) {
                                "}\n";
     for (const std::string_view standard : kStandards) {
         const auto lowered = lower(source, standard);
-        for (const std::string_view name : {"beyond", "written_beyond", "unbounded", "negative", "wrapped", "guarded",
-                                            "past_end", "past_one_past", "before", "past_scalar", "address_past"}) {
+        for (const std::string_view name : {"beyond", "written_beyond", "unbounded", "negative", "wrapped", "past_end",
+                                            "past_one_past", "before", "past_scalar", "address_past"}) {
             expect_refused(*lowered, name, "MEM-020", standard, __LINE__);
         }
         for (const std::string_view name : {"unwritten", "some_routes", "itself"}) {

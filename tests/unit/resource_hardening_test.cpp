@@ -12,11 +12,15 @@
 // a reserved namespace -- is not called, and one of the same name elsewhere is.
 // When a unit's document is not checked, the gate removes the function at
 // fault, the one the checker names or the one bisection isolates, and its
-// callers, and checks the rest again: unrelated functions stay covered. Each
-// case runs in C++17, C++20, C++23 and C++26, and with libc++ as well as
-// libstdc++ where the library's headers matter.
+// callers, and checks the rest again: unrelated functions stay covered. A
+// name the C library declares, at global namespace scope, and one C++
+// reserves are refused, defined or called, and so are calls of a `noreturn`
+// function and of `main`. A refusal of the calculus names its rule, one of a
+// form not modeled none. A `new` of an array type spelled with no `[` is
+// refused for its spelling. Each case runs in C++17, C++20, C++23 and C++26,
+// and with libc++ as well as libstdc++ where the library's headers matter.
 //
-// SPEC: MEM-012, MEM-013, MEM-020, MEM-052, MEM-055, MEM-056, MEM-057, MEM-058
+// SPEC: MEM-012, MEM-013, MEM-020, MEM-037, MEM-052, MEM-055, MEM-056, MEM-057, MEM-058, MEM-064
 
 #include "cppl/analysis/analyze.hpp"
 #include "cppl/clang/ast.hpp"
@@ -480,18 +484,20 @@ const char* const kReserved = "extern \"C\" int abs(int v)\n"
 } // namespace
 
 // A call of a function with C language linkage, or of one in namespace
-// `std`, is refused by name; a function of the same name in a namespace of
-// the program's or with C++ linkage is called as any other.
+// `std`, is refused by name; so is one with C++ linkage at global namespace
+// scope whose name the C library declares, whatever its signature
+// ([extern.names]); a function of the same name in a namespace of the
+// program's is called as any other.
 CPPL_TEST(a_call_of_a_function_reserved_to_the_implementation_is_refused) {
     for (const std::string_view standard : kStandards) {
         const auto lowered = lower(kReserved, standard);
         expect_refused_by_name(*lowered, "absolute", "MEM-058", "it has C language linkage", standard, __LINE__);
         expect_refused_by_name(*lowered, "own", "MEM-058", "it has C language linkage", standard, __LINE__);
         expect_refused_by_name(*lowered, "standard", "MEM-058", "the namespace 'std'", standard, __LINE__);
-        for (const std::string_view name : {"namespaced", "overloaded"}) {
-            if (!function_named(*lowered, name).resource_program.has_value()) {
-                fail_later(__LINE__, named(name, standard) + " was refused by the lowering");
-            }
+        expect_refused_by_name(*lowered, "overloaded", "MEM-058", "is one the C standard library declares", standard,
+                               __LINE__);
+        if (!function_named(*lowered, "namespaced").resource_program.has_value()) {
+            fail_later(__LINE__, named("namespaced", standard) + " was refused by the lowering");
         }
     }
     settle(__LINE__);
@@ -585,24 +591,242 @@ CPPL_TEST(the_function_at_fault_is_named_or_bisected) {
             ++decisions;
             const bool holds = std::ranges::find(prefix, culprit) != prefix.end();
             return driver::detail::DocumentDecision{!holds, std::nullopt,
-                                                    holds ? "refused with " + std::to_string(prefix.size()) : ""};
+                                                    holds ? "refused with " + std::to_string(prefix.size()) : "",
+                                                    holds ? "MEM-013" : ""};
         };
     };
     const auto named_fault = driver::detail::function_at_fault(
-        order, driver::detail::DocumentDecision{false, std::size_t{17}, "named"}, refusing(3));
+        order, driver::detail::DocumentDecision{false, std::size_t{17}, "named", "MEM-019"}, refusing(3));
     CPPL_CHECK(named_fault.function == 17 && named_fault.reason == "named" && decisions == 0);
+    CPPL_CHECK(named_fault.rule == "MEM-019");
     for (const std::size_t culprit :
          {std::size_t{0}, std::size_t{1}, std::size_t{500}, std::size_t{998}, std::size_t{999}}) {
         decisions = 0;
         const auto fault = driver::detail::function_at_fault(
-            order, driver::detail::DocumentDecision{false, std::nullopt, "whole"}, refusing(culprit));
+            order, driver::detail::DocumentDecision{false, std::nullopt, "whole", "MEM-022"}, refusing(culprit));
         CPPL_CHECK(fault.function == culprit);
         CPPL_CHECK(decisions <= 10);
         CPPL_CHECK(fault.reason == (culprit == 999 ? "whole" : "refused with " + std::to_string(culprit + 1)));
+        CPPL_CHECK(fault.rule == (culprit == 999 ? "MEM-022" : "MEM-013"));
     }
     decisions = 0;
     const auto single =
         driver::detail::function_at_fault(std::span<const std::size_t>(order).first(1),
-                                          driver::detail::DocumentDecision{false, std::nullopt, "one"}, refusing(0));
-    CPPL_CHECK(single.function == 0 && single.reason == "one" && decisions == 0);
+                                          driver::detail::DocumentDecision{false, std::nullopt, "one", {}}, refusing(0));
+    CPPL_CHECK(single.function == 0 && single.reason == "one" && single.rule.empty() && decisions == 0);
+}
+
+// ---------------------------------------------------------------------------
+// Names reserved by what they are (MEM-052, MEM-058; [extern.names],
+// [lex.name]).
+
+namespace {
+
+const char* const kNamed = "verified int fabs(int v) { return v; }\n"
+                           "verified int __twice(int v) { return v; }\n"
+                           "verified int _Upper(int v) { return v; }\n"
+                           "verified int _lower(int v) { return v; }\n"
+                           "int abs(int v) { return v; }\n"
+                           "int div(int a, int b, int c) { return a; }\n"
+                           "extern \"C++\" { int labs(int v) { return v; } }\n"
+                           "inline namespace v1 { int atoi(int v) { return v; } }\n"
+                           "namespace { int puts(int v) { return v; } }\n"
+                           "namespace own {\n"
+                           "int floor(int v) { return v; }\n"
+                           "int _local(int v) { return v; }\n"
+                           "int __inner(int v) { return v; }\n"
+                           "enum { ceil = 3 };\n"
+                           "} // namespace own\n"
+                           "struct Holder { static int sqrt(int v) { return v; } };\n"
+                           "enum { round = 4 };\n"
+                           "verified int absolute(int a) { return abs(a); }\n"
+                           "verified int divided(int a) { return div(a, a, a); }\n"
+                           "verified int linked(int a) { return labs(a); }\n"
+                           "verified int inlined(int a) { return atoi(a); }\n"
+                           "verified int unnamed(int a) { return puts(a); }\n"
+                           "verified int inner(int a) { return own::__inner(a); }\n"
+                           "verified int namespaced(int a) { return own::floor(a); }\n"
+                           "verified int underscored(int a) { return own::_local(a); }\n"
+                           "verified int member(int a) { return Holder::sqrt(a); }\n"
+                           "verified int local(int a) { int abs = a; return abs; }\n"
+                           "verified int enumerated() { return round; }\n"
+                           "verified int enumerated_own() { return own::ceil; }\n";
+
+} // namespace
+
+// A function at global namespace scope -- through a linkage specification,
+// an inline or an unnamed namespace -- whose name the C library declares is
+// refused, defined or called, whatever its signature, and so is a function
+// whose name C++ reserves anywhere, or in the global namespace, and an
+// enumerator of the global namespace named as the C library names a
+// function. A member, a function of a namespace of the program's and a
+// local of such a name are not reserved.
+CPPL_TEST(a_name_reserved_to_the_implementation_is_refused_defined_or_called) {
+    constexpr std::string_view kLibrary = "is one the C standard library declares";
+    constexpr std::string_view kAnywhere = "contains a double underscore or begins with an underscore and an uppercase";
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower(kNamed, standard);
+        expect_refused_by_name(*lowered, "fabs", "MEM-052", kLibrary, standard, __LINE__);
+        expect_refused_by_name(*lowered, "__twice", "MEM-052", kAnywhere, standard, __LINE__);
+        expect_refused_by_name(*lowered, "_Upper", "MEM-052", kAnywhere, standard, __LINE__);
+        expect_refused_by_name(*lowered, "_lower", "MEM-052", "begins with an underscore, which C++ reserves",
+                               standard, __LINE__);
+        for (const std::string_view name : {"absolute", "divided", "linked", "inlined", "unnamed"}) {
+            expect_refused_by_name(*lowered, name, "MEM-058", kLibrary, standard, __LINE__);
+        }
+        expect_refused_by_name(*lowered, "inner", "MEM-058", kAnywhere, standard, __LINE__);
+        expect_refused_by_name(*lowered, "enumerated", "MEM-052", "an enumerator reserved to the implementation",
+                               standard, __LINE__);
+        for (const std::string_view name : {"namespaced", "underscored", "member"}) {
+            if (!function_named(*lowered, name).resource_program.has_value()) {
+                fail_later(__LINE__, named(name, standard) + " was refused by the lowering: " +
+                                         function_named(*lowered, name).resource_refusal->message);
+            }
+        }
+        expect_covered(*lowered, "local", standard, __LINE__);
+        expect_covered(*lowered, "enumerated_own", standard, __LINE__);
+    }
+    settle(__LINE__);
+}
+
+// ---------------------------------------------------------------------------
+// The class of a refusal (RFC 0031 section 10, MEM-037).
+
+namespace {
+
+const char* const kClasses = "#include <new>\n"
+                             "verified void twice(int a) noexcept { int* p = new int(a); delete p; delete p; }\n"
+                             "verified void caller(int a) noexcept { twice(a); }\n"
+                             "verified void past_element() { int a[2] = {1, 2}; int* q = &a[2]; }\n"
+                             "verified int unmodeled(int a) { int x = a; int* p = &x; int* q = &*static_cast<int*>(p); return *q; }\n"
+                             "verified int calls_unmodeled(int a) { return unmodeled(a); }\n"
+                             "verified int unrelated(int a) { int x = a; return x; }\n";
+
+} // namespace
+
+// A function the producer refuses through the checker's rule, and its
+// caller, name that rule; one whose owed proposition the kernel does not
+// accept names MEM-020; one the lowering does not model, and its caller,
+// name none, and neither does a covered function. The results are those of
+// `certify_runtime_unit`.
+CPPL_TEST(a_refusal_of_the_calculus_names_its_rule_and_one_not_modeled_none) {
+    const std::vector<std::string_view> names{"twice",     "caller",          "past_element",
+                                              "unmodeled", "calls_unmodeled", "unrelated"};
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower(kClasses, standard);
+        std::vector<driver::detail::RuntimeFunction> functions;
+        for (const std::string_view name : names) {
+            const auto& function = function_named(*lowered, name);
+            functions.push_back(driver::detail::RuntimeFunction{
+                function.resource_program ? &*function.resource_program : nullptr,
+                std::string(name),
+                {},
+                function.usr,
+                function.resource_refusal ? function.resource_refusal->message : std::string()});
+        }
+        const auto judged = driver::detail::judge_runtime_unit(functions, kDigest, kConfiguration);
+        const auto certified = driver::detail::certify_runtime_unit(functions, kDigest, kConfiguration);
+        const std::vector<std::string_view> rules{"MEM-013", "MEM-013", "MEM-020", "", "", ""};
+        for (std::size_t index = 0; index < names.size(); ++index) {
+            if (judged[index].rule != rules[index]) {
+                fail_later(__LINE__, named(names[index], standard) + " names the rule '" + judged[index].rule +
+                                         "', not '" + std::string(rules[index]) + "'");
+            }
+            if (judged[index].result.has_value() != certified[index].has_value() ||
+                (!certified[index] && judged[index].result.error() != certified[index].error())) {
+                fail_later(__LINE__, named(names[index], standard) + " is judged otherwise than it is certified");
+            }
+            if (judged[index].result.has_value() != (names[index] == "unrelated")) {
+                fail_later(__LINE__, named(names[index], standard) + " is covered as it should not be, or not");
+            }
+        }
+    }
+    settle(__LINE__);
+}
+
+// ---------------------------------------------------------------------------
+// A `new` of an array type spelled with no `[` it reads (MEM-064).
+
+namespace {
+
+const char* const kSpellings = "#include <new>\n"
+                               "#include <type_traits>\n"
+                               "#define FOUR int[4]\n"
+                               "#define ARRAY(n) int[n]\n"
+                               "#define COUNT 3\n"
+                               "#define SCALAR int\n"
+                               "verified void library_alias() { int* p = new std::remove_reference_t<int (&)[5]>(); delete[] p; }\n"
+                               "verified void transformed() { int* p = new __remove_reference_t(int (&)[3])(); delete[] p; }\n"
+                               "verified void transformed_bare() { int* p = new __remove_reference_t(int (&)[3]); delete[] p; }\n"
+                               "verified void macro_bare() { int* p = new FOUR; delete[] p; }\n"
+                               "verified void macro_valued() { int* p = new FOUR(); delete[] p; }\n"
+                               "verified void macro_function() { int* p = new ARRAY(2); delete[] p; }\n"
+                               "verified void macro_nothrow() { int* p = new (std::nothrow) FOUR; delete[] p; }\n"
+                               "verified int macro_bound() { int* p = new int[COUNT]{}; int v = p[1]; delete[] p; return v; }\n"
+                               "verified int macro_scalar(int a) { int* p = new SCALAR(a); int v = *p; delete p; return v; }\n";
+
+} // namespace
+
+// Through a template argument list, a builtin type transformation, with an
+// initializer or none, or a macro, object-like or function-like, the array
+// `new` is refused by name for how its type is spelled, never as tokens the
+// lowering could not read; a bound and a scalar type a macro writes are read
+// as written.
+CPPL_TEST(an_array_new_spelled_with_no_bracket_is_refused_for_its_spelling) {
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower(kSpellings, standard);
+        expect_refused_by_name(*lowered, "library_alias", "MEM-064", "with no '['", standard, __LINE__);
+        for (const std::string_view name : {"transformed", "transformed_bare"}) {
+            expect_refused_by_name(*lowered, name, "MEM-064", "builtin type transformation", standard, __LINE__);
+        }
+        for (const std::string_view name : {"macro_bare", "macro_valued", "macro_function", "macro_nothrow"}) {
+            expect_refused_by_name(*lowered, name, "MEM-064", "spelled by a macro", standard, __LINE__);
+        }
+        expect_covered(*lowered, "macro_bound", standard, __LINE__);
+        expect_covered(*lowered, "macro_scalar", standard, __LINE__);
+    }
+    settle(__LINE__);
+}
+
+// ---------------------------------------------------------------------------
+// Functions a call may not be followed into as returning (MEM-052, MEM-058).
+
+namespace {
+
+const char* const kUnusable = "[[noreturn]] void stop(int a) {}\n"
+                              "__attribute__((noreturn)) void halt(int a) {}\n"
+                              "[[noreturn]] void later(int a);\n"
+                              "void later(int a) {}\n"
+                              "void plain(int a) {}\n"
+                              "int main() { return 0; }\n"
+                              "namespace own { int main() { return 1; } }\n"
+                              "verified int calls_stop(int a) { stop(a); return a; }\n"
+                              "verified int calls_halt(int a) { halt(a); return a; }\n"
+                              "verified int calls_later(int a) { later(a); return a; }\n"
+                              "verified int calls_plain(int a) { plain(a); return a; }\n"
+                              "verified int calls_main(int a) { int r = main(); return a; }\n"
+                              "verified int calls_own_main(int a) { int r = own::main(); return a; }\n";
+
+} // namespace
+
+// A call of a function declared `noreturn`, by the attribute on its first
+// declaration or by GNU's, is refused, since returning from one is undefined
+// and the program follows every call as returning; so is a call of `main`,
+// which a program may not use. A function of another name, or `main` of a
+// namespace of the program's, is called as any other.
+CPPL_TEST(a_call_of_a_noreturn_function_or_of_main_is_refused) {
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower(kUnusable, standard);
+        for (const std::string_view name : {"calls_stop", "calls_halt", "calls_later"}) {
+            expect_refused_by_name(*lowered, name, "MEM-058", "declared 'noreturn'", standard, __LINE__);
+        }
+        expect_refused_by_name(*lowered, "calls_main", "MEM-058", "'main' shall not be used", standard, __LINE__);
+        for (const std::string_view name : {"calls_plain", "calls_own_main"}) {
+            if (!function_named(*lowered, name).resource_program.has_value()) {
+                fail_later(__LINE__, named(name, standard) + " was refused by the lowering: " +
+                                         function_named(*lowered, name).resource_refusal->message);
+            }
+        }
+    }
+    settle(__LINE__);
 }

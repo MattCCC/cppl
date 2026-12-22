@@ -25,11 +25,16 @@ struct DocumentDecision {
     // The function the decision names as at fault, where it names one.
     std::optional<std::size_t> fault;
     std::string reason;
+    // The rule of the resource calculus the refusal names, where the
+    // producer, the kernel or the checker refused the document; empty where
+    // a bound or the round trip of its text did (RFC 0031 section 10).
+    std::string rule;
 };
 
 struct DocumentFault {
     std::size_t function = 0;
     std::string reason;
+    std::string rule;
 };
 
 // `members` ordered so that every function follows the functions it calls,

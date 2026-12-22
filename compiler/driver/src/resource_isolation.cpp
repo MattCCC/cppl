@@ -50,26 +50,28 @@ std::vector<std::size_t> callees_first(std::span<const std::size_t> members,
 DocumentFault function_at_fault(std::span<const std::size_t> order, const DocumentDecision& whole,
                                 const std::function<DocumentDecision(std::span<const std::size_t>)>& decide) {
     if (whole.fault.has_value()) {
-        return {*whole.fault, whole.reason};
+        return {*whole.fault, whole.reason, whole.rule};
     }
     // The empty prefix is checked, there being nothing to check, and the whole
     // order is not: some prefix is checked and the next one is not.
     std::size_t checked = 0;
     std::size_t refused = order.size();
     std::string reason = whole.reason;
+    std::string rule = whole.rule;
     while (refused - checked > 1) {
         const std::size_t middle = checked + (refused - checked) / 2;
         DocumentDecision part = decide(order.first(middle));
         if (part.checked) {
             checked = middle;
         } else if (part.fault.has_value()) {
-            return {*part.fault, std::move(part.reason)};
+            return {*part.fault, std::move(part.reason), std::move(part.rule)};
         } else {
             refused = middle;
             reason = std::move(part.reason);
+            rule = std::move(part.rule);
         }
     }
-    return {order[refused - 1], std::move(reason)};
+    return {order[refused - 1], std::move(reason), std::move(rule)};
 }
 
 } // namespace cppl::driver::detail

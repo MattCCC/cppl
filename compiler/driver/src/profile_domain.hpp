@@ -28,7 +28,10 @@ namespace cppl::driver::detail {
 // The library model configuration is recorded independently (STDOBL-063).
 // `inputs.resource_contracts` are the summaries derived from what the unit's
 // verified definitions state of resources, which the gate ties to their
-// runtime definitions (SPEC.md MEM-059).
+// runtime definitions (SPEC.md MEM-059). `inputs.terminating` is what the
+// unit's ordinary verification established of its verified definitions'
+// loops, which the admission of a modeled program that may iterate requires
+// (SPEC.md MEM-060).
 void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
                const std::vector<UnsafeBoundary>& unsafe, Domain& domain, std::string_view runtime_digest,
                BoundaryScan* boundaries, const ProfileInputs& inputs = {});

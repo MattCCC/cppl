@@ -141,6 +141,12 @@ struct Definition {
     // For a definition not modeled, what is not: "its runtime operations are
     // not modeled by the profile yet".
     std::string reason;
+    // For a definition not covered whose program the lowering admitted and
+    // the resource calculus refused, directly or through a function it
+    // calls, the rule the refusal names: it is modeled and checked, and the
+    // check did not establish its memory safety. Empty where what it does is
+    // not modeled (RFC 0031 section 10). Never changes its coverage.
+    std::string refused_by;
     // A function of external linkage: an entry point another unit or a
     // foreign caller may call with arguments this unit never checked
     // (MSP-027, MSP-042).

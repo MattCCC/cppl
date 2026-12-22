@@ -74,6 +74,10 @@ struct RuntimeDefinition {
     // A proposed program lowered from this exact runtime definition, never a
     // checked verdict. Only populated for the standalone certificate slice.
     std::optional<ResourceProgram> resource_program = std::nullopt;
+    // Where that program may iterate, the loops of its verified definition
+    // whose termination the ordinary verification proved, which its admission
+    // rests on (SPEC.md MEM-060).
+    std::vector<source::SourceLocation> terminating_loops = {};
 };
 
 // Possible boundaries observed in the runtime syntax. Never used to infer
@@ -87,6 +91,22 @@ enum class BoundaryKind : std::uint8_t {
     NativeEntry
 };
 [[nodiscard]] std::string_view describe(BoundaryKind kind);
+
+// What the ordinary verification of the same compilation established of one
+// verified definition's loops (SPEC.md MEM-060): the position of the name of
+// the definition it verified, and the position of each loop statement of that
+// body whose termination the kernel proved; or, where it established none,
+// why. Nothing here is a verdict of the resource checker: it decides only
+// whether a modeled program that may iterate is given to it.
+struct TerminationEvidence {
+    std::string name;
+    source::SourceLocation definition;
+    std::vector<source::SourceLocation> loops;
+    std::string refusal;
+};
+// By semantic identity (USR).
+using TerminationEvidences = std::map<std::string, TerminationEvidence, std::less<>>;
+
 struct RuntimeBoundary {
     BoundaryKind kind;
     source::SourceLocation location;
@@ -115,6 +135,11 @@ struct RuntimeDomainRequest {
     // calls passing pointers are lowered (SPEC.md MEM-059). The gate, not the
     // lowering, decides whether a definition is the one a summary is stated of.
     std::map<std::string, resource::Summary, std::less<>> resource_summaries;
+    // What the ordinary verification established of the loops of the unit's
+    // verified definitions, given to the admission of each certified one: a
+    // modeled program that may iterate is admitted only where each loop
+    // statement of its definition is one these name (SPEC.md MEM-060).
+    TerminationEvidences terminating_loops;
     bool observe_boundaries = false;
 };
 

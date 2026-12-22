@@ -6,6 +6,7 @@
 #include "cppl/source/location.hpp"
 #include "places.hpp"
 #include "resource_lowering.hpp"
+#include "resource_member_summaries.hpp"
 
 #include <algorithm>
 #include <array>
@@ -274,7 +275,15 @@ bool contains(const CXSourceRange& range, const source::SourceLocation& at) {
 
 class Scan {
   public:
-    Scan(CXTranslationUnit unit, const RuntimeDomainRequest& request) : unit_(unit), request_(request) {}
+    // A definition is lowered given the summaries derived from verified
+    // contracts and those of the unit's constructors, destructors and member
+    // functions (SPEC.md MEM-059, MEM-065, MEM-067).
+    Scan(CXTranslationUnit unit, const RuntimeDomainRequest& request)
+        : unit_(unit),
+          request_(request),
+          summaries_(request.certify_runtime ? detail::resource_unit_summaries(unit, request.resource_summaries,
+                                                                               request.terminating_loops)
+                                             : request.resource_summaries) {}
 
     void declarations_of(CXCursor scope) {
         for (const CXCursor child : children_of(scope)) {
@@ -489,9 +498,13 @@ class Scan {
         }
         if (request_.certify_runtime && !system && definition.unsafe_blocks.empty() &&
             !unsafe_symbols_.contains(definition.symbol)) {
-            auto modeled =
-                detail::lower_certifiable_resource_program(cursor, definition.symbol, &request_.resource_summaries);
+            auto modeled = detail::lower_runtime_resource_program(cursor, definition.symbol, summaries_,
+                                                                  request_.terminating_loops);
             if (modeled) {
+                const auto proven = request_.terminating_loops.find(definition.symbol);
+                if (proven != request_.terminating_loops.end() && detail::resource_iteration(modeled->program)) {
+                    definition.terminating_loops = proven->second.loops;
+                }
                 definition.resource_program = std::move(*modeled);
             } else {
                 definition.reason = std::move(modeled.error().message);
@@ -748,6 +761,7 @@ class Scan {
 
     CXTranslationUnit unit_;
     const RuntimeDomainRequest& request_;
+    detail::ResourceSummaries summaries_;
     std::vector<RuntimeDefinition> found_;
     std::set<std::string> unsafe_symbols_;
     std::set<std::string> lambdas_;

@@ -319,7 +319,7 @@ cover writes through aliases, repeated actual arguments and index changes.
 Capabilities under a null test are `IMPLEMENTED` (RFC 0035, `SPEC.md`
 VERIFIED-046, `TRUST.md` TCB-EFFECT-009). Tests pair each of 64 combinations
 of operation, precondition and comparison with access on the opposite route. A precondition stating `p == nullptr ||
-writable(p)`, or `p != nullptr -> writable(p)`, or either with `readable`,
+writable(p)`, or `p != nullptr ==> writable(p)`, or either with `readable`,
 holds the capability of `p` on the routes a comparison of `p` with `nullptr`
 selects where it is not null: an `if` condition, alone, negated, or in a
 conjunction or disjunction lowered route by route. A caller holding it may hand
@@ -590,14 +590,14 @@ loop head; and values as terms of the core's primitives
 (`unit_resource_program_test`, in C++17, C++20, C++23 and C++26). Local lvalue
 references and pointers to those objects are followed to the object each
 designates, and an access through one is made to it (MEM-055). `&*p`, `&p[i]`,
-`&a[i]` and a reference bound to `*p` owe what an access owes,
+`&a[i]` and a reference bound to `*p` or to an element owe what an access owes,
 that an object is there: one `Member` node of one element at offset 0, which the
 checker refuses where the pointer designates nothing, storage deleted or ended, or
 the element one past an array's end; `&` of a named object owes nothing
 (`unit_resource_hardening_test`, in C++17, C++20, C++23 and C++26). Every other form
-is refused by name, among them pointer parameters other than MEM-059 admits, pointer
-arithmetic and arrays other than MEM-057 admits, classes, calls other than MEM-058 admits,
-`new` and `delete` other than MEM-056 admits, `switch`, `goto`, `try` and `throw`, a modification inside
+is refused by name, among them pointer parameters other than MEM-059 admits, reference
+parameters other than MEM-069 admits, pointer arithmetic and arrays other than MEM-057 admits, classes other than MEM-066 and MEM-067 admit, calls other than MEM-058 admits,
+`new` and `delete` other than MEM-056 and MEM-064 admit, `switch`, `goto`, `try` and `throw`, a modification inside
 an expression and flowing off the end of a function returning a value. Each
 program is given a certificate by the producer in
 `compiler/obligations/src/resource_certificate.cpp`, built through the
@@ -613,11 +613,11 @@ stands and, where exactly one `End` or `Release` reaching it did that, where
 that was (`TRUST.md` TCB-RES-007, `e2e_memory_safety_profile`); this text is
 diagnostic and decides nothing. Not yet met, and so not
 claimed: pointer parameters other than MEM-059 lowers from a verified contract, every pointer
-use MEM-055 refuses, dynamic storage other than
-MEM-056 admits, calls other than MEM-058 admits, classes, construction, destruction, RAII and
-moves, exceptional edges
-other than an allocation's, loops in the compile's
-own certificates, and
+use MEM-055 refuses, dynamic storage other than MEM-056 and MEM-064 admit, calls other than MEM-058
+admits, classes other than MEM-066 and MEM-067 admit, construction and
+destruction other than MEM-067 admits, RAII and moves, exceptional edges
+other than an allocation's, loops that may begin another iteration whose end the
+ordinary verification does not prove outright (MEM-060), and
 every verdict (MSP-055).
 
 A direct call of a function the unit defines, by its name, with scalar
@@ -636,9 +636,28 @@ C++23 and C++26). A function reserved to the implementation (MEM-052) -- one
 with C language linkage, which may be a function of the C library whose meaning
 the compiler may assume, or one declared in `std`, `stdN` or `posix` -- is
 refused by name where it is defined and at every call; a function of the same
-name in a namespace of the program's, or with C++ language linkage, is lowered
-as any other (`unit_resource_hardening_test`, `e2e_memory_safety_profile` with
-`reserved_names.cpp`). A function whose certificate the producer cannot build,
+name in a namespace of the program's is lowered as any other
+(`unit_resource_hardening_test`, `e2e_memory_safety_profile` with
+`reserved_names.cpp`). So is, whatever its signature and linkage, a function at
+global namespace scope, also through a linkage specification, an inline or an
+unnamed namespace, whose name the C standard library declares (C17 clause 7,
+and the names C23 adds to the headers C++26 incorporates; the table is
+`clang/src/resource_reserved_names.cpp`), and a function whose name contains a
+double underscore or begins with an underscore and an uppercase letter, or, at
+global namespace scope, with an underscore ([extern.names], [lex.name]); an
+enumerator of the global namespace so named is refused as a value. libclang
+does not say which declarations Clang treats as library builtins, so the
+refusal is by name. A member, a function of a named namespace of the
+program's and a local of such a name are lowered (`unit_resource_hardening_test`,
+`e2e_memory_safety_profile` with `reserved_library_names.cpp`). Still open: a
+type, a variable and an enumerator read in a type's array bound or a `new[]`
+bound with such a name are not refused, and a unit declaring a reserved name
+leaves its other functions covered, although the program as a whole is
+undefined. A function declared `noreturn`, whose return is undefined while the
+program follows every function and call as returning, is refused where it is
+defined and at every call, and so is a call of `main`, which a program may not
+use (`unit_resource_hardening_test`, `e2e_memory_safety_profile` with
+`noreturn_calls.cpp`). A function whose certificate the producer cannot build,
 whose obligations the kernel does not prove, or that the independent checker
 names in its rejection is left out with that reason, its callers as calling it,
 and the document checked again without them. Where the checker rejects a
@@ -703,19 +722,18 @@ node's context or by a proof the kernel checks: a constant index, an index whose
 type or arithmetic keeps it in range, and a walk of a local pointer within the
 array are `Checked`; an index at or past the extent, a negative or wrapped index,
 an index with no bound, an access one past the end, `&a[n]` of the element one
-past the end, also where only an offset back from it is used, as in `&a[4] - 1`
-(MEM-055; `address_past_end.cpp` in `e2e_memory_safety_profile`; `a + n` forms
-the pointer one past the end), an offset beyond one past the end, a read of an element no route wrote and an access after the array's lifetime
+past the end (MEM-055; `address_past_end.cpp` in `e2e_memory_safety_profile`),
+an offset beyond one past the end, a read of an element no route wrote and an access after the array's lifetime
 are refused by the checker (`unit_resource_arrays_test`, in C++17, C++20, C++23
-and C++26). An index bounded only by a branch condition is not met: the calculus
-does not yet relate two reads of one version, so such a body is not covered.
+and C++26). An index bounded by a branch on an earlier read of the same
+unchanged automatic object is `Checked`, both reads naming one value (MEM-062).
 Multidimensional arrays, arrays of other elements, string-literal and designated
 initializers, array parameters, references and pointers to arrays, references to
 elements, `auto` from arrays, structured bindings, whole-array uses, pointer
 differences and pointer comparisons are refused by name. The compile covers a
 function so only through the admission of its erased runtime unit (MEM-037),
-which also refuses the signed arithmetic, division, remainder, enumerations and
-loops an index or a walk may use. In a `verified` body the ordinary value
+which also refuses shifts, enumerations and range-based `for` loops, other loops
+being lowered as MEM-060 states; signed arithmetic, division and remainder are admitted under MEM-063. In a `verified` body the ordinary value
 lowering decides first: it refuses a local pointer initialized by an array's
 conversion or by `&` of an element, and an index outside the extent, so
 `arrays.cpp` is covered and its twin `arrays_beyond.cpp` is refused before the
@@ -723,6 +741,171 @@ profile. In a function of the unit that is not `verified`, the resource checker
 decides at compile level as in the unit test: `arrays_past_end.cpp`, a read one
 past the end, is refused because the kernel cannot prove the bound it owes
 (`e2e_memory_safety_profile`).
+
+A local object of a trivial class, one with no base, virtual function,
+constructor, destructor or assignment operator it declares, no default member
+initializer, and only public members that are integers, `bool`, arrays of them
+with a constant extent or such classes, is one region of its scalar members in
+declaration order (MEM-066). It is acquired and begun whole as an array of one
+element of all its leaves, so that `s.m`, `p->m`, `r.m` and `&s.m` are one
+`Member` node at the member's leaf offset, which the checker bounds by the
+object. Initialization by a braced list (members it does not name
+value-initialized), by `{}` and by a copy of an object of the class reads and
+writes each leaf; default-initialization leaves every leaf indeterminate; and
+assignment of a whole object reads and writes member by member. The lowering
+follows the members as runs, so a member written alone is initialized alone.
+Aggregate, value- and default-initialization, copies, assignment, nested
+classes, array members, accesses through a pointer to the object, a reference
+and a pointer to a member, routes writing different members and every exit of
+a scope are `Checked`; a read of a member never written, a copy or an
+assignment from an object one of whose members was never written, an access
+through a pointer to an object or a member whose scope ended and an access past
+a member are refused by the checker (`unit_resource_objects_test`, in C++17,
+C++20, C++23 and C++26). Padding and the object representation are not modeled,
+so a copy owes every member initialized, which C++ does not. Unions, bit-fields,
+other classes, class types under `volatile`, temporaries of class type and the
+lifetime extension of one, parameters, arguments and results of class type,
+arrays of class objects, `new` of a class, member function calls, brace elision
+and designated initializers, and any use of a whole object other than those
+above are refused by name. The compile covers such a function through the
+admission of its erased runtime unit: `objects.cpp`, a `verified` body and
+another each holding such objects, is covered, and its twins
+`objects_unwritten.cpp` and `objects_dangling.cpp` are refused by the checker
+(`e2e_memory_safety_profile`).
+
+A class laid out so whose constructor or destructor is user-provided and
+defined in the unit has its constructors and destructor lowered as functions of
+their own (MEM-067), `this` their first pointer parameter, with summaries the
+lowering derives from the class and the body: a constructor takes the storage
+with no object alive, begins the object's leaves and gives back each at the
+state its body leaves it in on every return; a destructor takes the object
+initialized and ends it after its body. A local object of such a class is one
+`Call` of its constructor with its storage, and one of its destructor where its
+scope ends on every route, the exceptional edge of `new` among them, the last
+constructed first, its storage then released; the summary each call is checked
+against is the callee's own certificate's in the same document.
+Mem-initializers in any written order, default member initializers, early
+returns, members of any access, a class with a destructor and no constructor,
+nested trivial members, loops and accesses through pointers and references are
+`Checked`; a member the constructor left indeterminate read, an object
+destroyed while not fully initialized, an access after an explicit destructor
+call, a second destruction, a dangling pointer to a member, a constructor
+reading a member it has not written, a summary its body does not meet, a
+skipped destructor and a destructor run where no constructor ran are refused by
+the checker (`unit_resource_destructors_test`, in C++17, C++20, C++23 and
+C++26). Delegating constructors, constructors that may exit by an exception,
+copies and moves of such objects, destructors that are virtual or may throw,
+members of such a class type, default member initializers no user-provided
+constructor uses and constructors or destructors whose summary the lowering is
+not given are refused by name.
+
+The compile lowers them too (MEM-067). Before its gate, it lowers every
+constructor, destructor and non-static member function the erased runtime unit
+defines outside a system header, given the summaries found so far, until no
+more is found, so a caller is given its callee's summary whatever order they
+are defined in. The summary is tied to its definition by the definition's USR
+in the same erased unit, and the gate admits a program stating one only where
+it states the exact form its rule derives; any other is refused before the
+checker sees it (`unit_resource_member_functions_test`). A constructor or
+destructor defined in the class, out of line, or `= default` out of line, the
+last lowered as the implicit definition it is, is lowered; one defaulted or
+deleted in the class, or implicit, is no runtime definition of the unit, and a
+member of a class template specialization is refused by the class's layout
+(MEM-066). A constructor's precondition is what C++ gives it, storage with no
+object alive. A destructor's, every member initialized, exceeds what C++ owes,
+so each destructor, and each member function, is an open entry: the profile is
+`Conditional` and names it, unless the program is executable, where the entry
+of every other function is checked and every use is a call the checker
+decided. A refusal stays where it is decided: a refused constructor leaves
+uncovered itself and each function constructing its class, each with its
+reason, and nothing else. `object_lifetimes.cpp`, objects of such classes in
+nested scopes with early returns, out-of-line and defaulted definitions and the
+exceptional edge of `new` after a constructed object, is covered with each
+destructor named as an open entry; `object_program.cpp`, executable, is
+`Checked` and closed, and its twin `object_program_unsafe.cpp`, whose unsafe
+function destroys an object, is `Unchecked`, the destructor conditional on it.
+The twins `object_destroyed.cpp` (a use after an explicit destructor call, a
+second destruction) are refused by the checker, `object_isolated.cpp` by a
+refused constructor at its own level, and `object_unmodeled.cpp` (a copy by a
+defaulted copy constructor, a temporary, `new` of a class, `goto` and `switch`
+past an object) by name at the lowering (`e2e_memory_safety_profile`, in C++17,
+C++20, C++23 and C++26). No admitted form leaves an object alive past its
+scope: `goto`, `switch`, `longjmp` and `throw`, the routes C++ has around a
+destructor, are refused by name.
+
+A non-static member function of such a class is a function of its own whose
+first pointer parameter is `this` (MEM-065). No contract form states a
+capability of the implicit object, so its summary is derived in the one form
+its `const` qualification fixes: a `const` member function takes a share of
+the object initialized and gives it back as it was; any other takes the whole
+object initialized and gives it back initialized at a version of its own. A
+call through `.` or `->` on a whole object, a reference or a pointer to it is
+one `Call` with the object's pointer, given the callee's summary. A getter, a
+setter, a call chain through two objects, calls on `this` and on a constructed
+object, a static member function and a `const` call through a pointer holding
+a share are `Checked`; a call through a pointer to an object whose scope
+ended, after an explicit destructor call, on an object whose read member was
+never written, of a function that is not `const` on an object not all of whose
+members are written or through a pointer holding a share, and a write to a
+`mutable` member in a `const` one are refused by the checker
+(`unit_resource_member_functions_test`). Virtual functions, classes with a
+base, ref-qualified and `volatile` member functions, explicit object
+parameters, overloaded operators, member function templates and members of
+class templates, parameters other than scalars, calls through a pointer to
+member function, lambdas, calls on a member subobject or an array element and
+member functions that may exit by an exception are refused by name. A verified
+member function has no program of the verified slice; the compile lowers its
+erased runtime definition.
+
+An lvalue reference parameter to a scalar or to a class MEM-066 or MEM-067
+lays out is a pointer parameter that is never null, after `this` in a member
+function (MEM-069). No contract form states a capability of a reference, so
+its summary is derived in the one form its type fixes: of a scalar, the one
+element at a ghost offset within ghost object bounds, as `readable(p)` states
+it; of a class object, all its leaves at offset 0, as `this`. `const T&` takes
+a share initialized and gives it back as it was; `T&` takes the whole object
+initialized and gives it back initialized at a version of its own. This is
+more than C++ requires: two `T&` designating one object, a `T&` and a
+`const T&` designating one object, an out-parameter not initialized before
+the call and a `T&` designating a member of the `this` a non-`const` member
+function holds are refused by the checker though C++ defines them. A call
+binds each argument to the object it designates: a local, a scalar member, an
+array element at a literal index, `*p` of a local pointer or a dynamic
+object, a local reference, or the caller's own reference parameter. Reads and
+writes of locals, class objects by both forms, two relays, an array element,
+a member, a dynamic object, a member function taking a reference, a reference
+parameter bound to a local reference and one object for two `const T&` are
+`Checked`; one object for two `T&` and for a `T&` and a `const T&`, an
+argument whose lifetime ended or which was deleted, an argument not
+initialized, `delete &r` and a destructor called through a reference are
+refused by the checker (`unit_resource_references_test`). Two defined
+programs are refused too and pinned as conservative: a read of the scalar a
+function's own `T&` designates after passing it on to another `T&`, whose
+given-back version the producer does not reconcile with the lowering's, and
+an access through a reference parameter in a loop whose head keeps no
+precondition. Rvalue and forwarding references, references to arrays,
+pointers, functions and volatile objects, reference results, temporaries
+bound to a reference, constructors with a reference parameter, a function
+with both a reference and a pointer parameter, a class argument that is a
+subobject, an element of an array member and an element at an index that is
+not a literal are refused by name. The compile derives each function's
+summary from its erased runtime definition and its gate admits a program only
+in that form; each external function with a reference parameter is an open
+entry of a modular claim, which is at most `Conditional`, and in an
+executable its coverage rests on each unsafe function of the unit; one of
+internal linkage is no entry (`reference_calls.cpp`, `reference_misuses.cpp`,
+`reference_unmodeled.cpp`, `reference_program.cpp` and
+`reference_program_unsafe.cpp` in `e2e_memory_safety_profile`, in C++17,
+C++20, C++23 and C++26).
+
+Owning classes are not modeled (MEM-068): a pointer stored in an object has no
+provenance in the resource calculus, a pointer read from storage designates
+nothing, and no summary carries the storage a member owns with the object. A
+class with a member of pointer, reference or pointer-to-member type -- a RAII
+class allocating in its constructor and deleting in its destructor among them
+-- is refused by name wherever it is met, and the same ownership held by a local
+pointer is `Checked` (`unit_resource_destructors_test`). The extension the
+calculus needs is not specified yet; no claim is made of an owning class.
 
 `new` of a scalar into a local pointer, and `delete` of a local pointer, are
 dynamic storage (MEM-056). `new` acquires a region of one leaf released by the
@@ -743,10 +926,8 @@ its test, a leak, and the exceptional path are `Checked`; a read or write after
 `delete`, a `delete` twice or through a copy of a deleted pointer, the `delete`
 of a local's address, a non-throwing `new` used without its test and a read of
 `new int` before a write are refused by the checker (`unit_resource_dynamic_test`,
-in C++17, C++20, C++23 and C++26). `new[]` and `delete[]`, a `new` of an array
-type spelled with no `[` (an alias, a template specialization or a builtin type
-transformation, which Clang gives the pointer type of a scalar `new`), placement other than
-`std::nothrow`, class, cv-qualified and over-aligned types, a unit declaring its
+in C++17, C++20, C++23 and C++26). `new[]` and `delete[]` other than MEM-064 admits,
+placement other than `std::nothrow`, class, cv-qualified and over-aligned types, a unit declaring its
 own replaceable allocation or deallocation function -- at namespace scope, in a
 linkage specification or as a friend -- or including a header that defines one
 other than the library's non-allocating placement forms (checked against
@@ -770,7 +951,211 @@ checker with MEM-013 (`e2e_memory_safety_profile`). A class's own allocation
 and deallocation functions play no part, since a scalar's are looked up in the
 global scope. A replacement of the library's allocation or deallocation
 functions that another translation unit defines is assumed to behave as C++
-requires (`TRUST.md` TCB-RES-002); no verdict names that assumption.
+requires (`TRUST.md` TCB-RES-002), and the reason of every function `Checked`
+with dynamic storage names that assumption.
+
+An array `new T[N]` of such a scalar into a local pointer, and `delete[]` of a
+local pointer, compose the two rules above (MEM-064): one region of `N` leaves
+of dynamic storage released by the array `delete[]` form, followed as an object
+`new` made and its elements as a local array's runs. The bound is admitted only
+as an integer, character or boolean literal, an enumerator, `sizeof` or
+`alignof`, through parentheses and conversions, at least 1, or deduced from the
+initializer with `[]`; `new T[N]`, `()`, `{}`, a braced list naming the first
+elements (the rest value-initialized) and, from C++20, a parenthesized list are
+admitted, with `::new` and `new (std::nothrow)` as for a scalar. The storage is
+acquired with the exceptional edge of a scalar `new`, the initializers' reads
+are made in order and the `N` objects begun together; accesses through the
+pointer are MEM-057's offsets. `delete[] p`, and `delete p`, end every element
+of the object the lowering knows `p` designates, through `p`, and release it by
+their own form whatever `p` designates, so the checker and not the lowering
+refuses what C++ leaves undefined. Made, written at constant indices and read,
+value-initialized, partly listed, deduced, of `bool`, `char` and an enumeration
+with bounds an enumerator and `sizeof` give, walked with `p + i`, `&p[i]` and a
+stepped pointer, one past the end formed, deleted through a copy, through `q - 1`
+of `q = p + 1` and through `p + 1 - 1` (the offset proven zero by the kernel),
+`delete[]` of a null pointer, routes writing different elements, a loop making
+and deleting an array, the non-throwing form under its test and untested before
+`delete[]`, a `noexcept` function, the exceptional path with locals live and a
+leak are `Checked`, and a certificate from which the leak's drops are taken is
+rejected (`unit_resource_dynamic_arrays_test`, in C++17, C++20, C++23 and C++26,
+the parenthesized list from C++20). Refused by the checker in the unit test:
+`delete` of an array and `delete[]` of a scalar `new` and of a local array by the
+release form (MEM-012); `delete[]` of `p + 1` or of `&p[1]` by the offset the end
+and the release owe zero (MEM-020); `delete[]` twice, and a read or write after
+it through the pointer, a copy or a pointer to an element (MEM-013); `p[2]` of
+two elements read or written, and `p[-1]` (MEM-020); a read of an element never
+written (MEM-011); and a non-throwing array read before its test (MEM-013).
+Refused by name in the lowering (MEM-064): a bound that is anything else, such
+as a parameter or `1 + 1`, since its leaf count would be a term `Begin` and
+`End` cannot state; a bound of zero; more than 2^20 elements; a type named by an
+alias of an array type or by a template specialization with no `[` outside its
+template arguments, spelled with a builtin type transformation, with an
+initializer or with none (where Clang gives the expression no source extent,
+its tokens from its location to its last operand are read to name the form,
+never to admit it), or spelled by a macro that expands to an array bound or
+another expression, each refused for its spelling (`unit_resource_hardening_test`,
+`e2e_memory_safety_profile` with `dynamic_array_spellings.cpp`; a bound a macro
+writes and a scalar type a macro names are covered); a parenthesized type-id; cv-qualified
+elements; placement other than `std::nothrow`; a non-throwing array whose
+initializer reads; a braced element. Refused by name under MEM-056: a unit
+declaring `operator new[]` or `operator delete[]`, `new[]` other than as the
+whole initializer or assigned value of a local pointer, and `delete[]` on one
+route only (routes on which different dynamic objects exist); `new T[n][3]` is
+refused where its pointer to an array is declared (MEM-055). Over-aligned
+scalar elements cannot be written: Clang rejects an array whose element size is
+not a multiple of its alignment. At compile level, in a function of the unit
+that is not `verified`, the resource checker decides as in the unit test:
+`dynamic_array.cpp` is covered, `dynamic_array_mismatch.cpp`, which deletes it
+by `delete`, is refused with MEM-012, and `dynamic_array_beyond.cpp`, a read
+past its end, because the kernel cannot prove the bound it owes
+(`e2e_memory_safety_profile`, in C++17, C++20, C++23 and C++26). A `verified`
+body holding `new[]` is refused by the ordinary value lowering first (SPEC.md
+CONSTRUCT-075). The assumption on a replacement allocation function that
+another translation unit defines covers `operator new[]` and `operator delete[]`
+as well (`TRUST.md` TCB-RES-002).
+
+A loop's head is one node of the program, and the state the certificate states
+there is the loop resource invariant (MEM-060): the entry edge and every back
+edge must reach it by their ghost steps, and the body is proven from it. The
+lowering plans it from the loop's entry, with join versions and an array's
+elements as one run. The end of an iteration must reach the head with the same
+objects live and every pointer designating the same object, or the body is
+refused by name; a dynamic object the head holds and an iteration deleted is
+left to the checker, which refuses the back edge that arrives without it. A
+counting loop, reads and writes through a local pointer or reference, nested
+loops, `break` and `continue`, `do`, objects begun and ended in every iteration,
+`new` and `delete` within one iteration, a dynamic object held across
+iterations, and an array written at an index its arithmetic bounds are `Checked`;
+an object deleted in the body and read, deleted again or read at the head by a
+later iteration, an object initialized only in the body and read after the loop,
+and elements initialized one per iteration and read after the loop are refused
+by the checker (`unit_resource_loops_test`, in C++17, C++20, C++23 and C++26).
+Elements whose state changes one per iteration are stated at the head for one
+form, a counted fill (MEM-061): a counter starting at an integer constant `S`,
+tested `i < E` against a constant, stepped by one, whose body writes `a[i]` on
+every route to the back edge. The head holds `[S, c)` initialized and `[c, N)`
+as on entry, `c` the counter's head version, with term bounds; the entry brings
+`[S, S)` by a `Forget` of a chunk of no element (MEM-018), the back edge brings
+`[S, c' + 1)` rebased by a proven equality, and the loop's exit holds `[S, E)`
+initialized (`resource_advances.cpp`, `resource_ranges.cpp`). Every other loop
+plans an array's elements at the head as one run, and the checker refuses a
+fill that skips an element on a route, starts past an element read later,
+writes `a[i + 1]` or steps by two (`unit_resource_advances_test`). A back edge
+that does not bring a fact of the head's context gives up that fact only, so a
+precondition of a reference parameter, a contracted pointer or `this` stays at
+the head (`unit_resource_loop_heads_test`). A range-based `for`, a condition
+variable, a jump into a loop, a pointer designating another object or element
+at a back edge, and an object `new` made in one iteration that the head does not
+hold are refused by name. C++ makes a loop that never ends undefined unless it
+performs I/O, volatile access or synchronization ([intro.progress]; C++26
+excepts trivial infinite loops, which call `std::this_thread::yield`). A compile
+covers a function whose program has a cycle only where the ordinary
+verification proves that every loop statement of its definition ends (MEM-060):
+the function is verified and owes no precondition, refined parameter, object
+premise or capability; its claim is proven outright, resting on no trusted
+law, unsafe code, imported, library-modeled or runtime-checked contract,
+floating environment or vacuity, and so is every contract it was proven
+through; every obligation of its verification is `PROVEN` with no premise; and
+every loop statement, nested ones included, states a `decreases` measure whose
+descent the kernel proved. The proof is tied to the runtime definition by USR
+and by the presumed position of each loop statement, which erasure keeps
+(ERASE-018); a definition with internal linkage, whose USR names the file
+compiled, a loop written in a macro's expansion and two loop statements at one
+position are refused by name (`compiler/driver/src/termination_evidence.cpp`,
+`clang/src/resource_loops.cpp`; `unit_termination_evidence_test`,
+`unit_resource_termination_test`, `e2e_memory_safety_profile` with the
+`loop_*.cpp` fixtures of `tests/fixtures/memory_safety`, in C++17, C++20, C++23
+and C++26). Such a verdict stays `Checked`, and its reason names the loops
+whose termination it relies on (`TRUST.md` TCB-RES-009). Every other loop that
+may begin another iteration is refused by name at its head. A signed counter's
+increment below its loop's bound is proven defined (MEM-063), the head naming
+the counter's contents (MEM-061, `loop_signed.cpp`); one whose definedness
+rests on a relation the producer does not propose is not (`loop_relation.cpp`),
+and a range-based `for` is refused as above. Recursion is not a loop statement, and no termination proof of a
+recursive call reaches coverage. A measure the certificate states and the
+resource checker checks itself would remove the reliance on the ordinary
+verification's model and is not part of this.
+
+The program names the contents of a version by a logical variable where one
+leaf of an automatic scalar object is stored by `=`, an initializer or a
+parameter's argument, assigning the variable the value just before the store
+(MEM-062). A read at a named version yields the variable: the checker derives
+that equality and the certificate only cites it. So a subscript bounded by a
+test of the same unchanged object, a value written and then used as a bound,
+and a bound that survives a write to another object are `Checked`; the same
+object written between the test and the use, directly, through a pointer or a
+reference, on one route of a meet or around a loop, and a bound on one object
+used for another are refused by the checker (`unit_resource_contents_test`, in
+C++17, C++20, C++23 and C++26). No version a call is given or gives back, no
+version a contract or trusted boundary grants, and nothing an array element or a
+dynamic object stores is named, and a join version only as below; what a
+compound assignment, an increment or a decrement stores is named by the
+operation over the operands' values (MEM-063). A forged equality or an edited
+name is rejected (`unit_certificate_mutation_test`). The producer gives a meet
+the context members every route into it brings, and a loop head those its back
+edges bring too, so a fact established before routes part survives where they
+meet. The Rocq development states MEM-062 and proves that a read at a named
+version yields the naming variable's value and that a named store, an
+assignment and a trusted boundary keep the contents, but not the other rules,
+the call rule or their composition with the contents (`TRUST.md` TCB-RES-005,
+MEM-023).
+
+Where routes meet with different named versions of an automatic scalar object,
+and at every loop head, the join version is named as well (MEM-061, MEM-062):
+each route assigns the join's variable the variable naming the version it
+arrives with, by an `Assign` just before the meet, and its edge revises the
+chunk to the join version, which owes the two equal. The checker refuses that
+revision where the arriving version is unnamed or of another type, a write, a
+beginning or an end establishes the join version, or another chunk holds it
+(`resource/src/check_joins.cpp`); no operation or ghost step is added. The
+producer keeps at a meet what every route brings and, with the kernel as its
+oracle, proposes facts of the meet's variables -- the bounds and equalities the
+routes give, made one-sided, the loop's condition made non-strict, and the
+order, equality and sum of two of them, at most 48 -- keeping those every route
+entails and producing the certificate again without one a back edge does not
+entail (`compiler/obligations/src/resource_invariants.cpp`), so what a head
+keeps is an invariant of its loop. The candidates and their choice are
+untrusted: each fact kept is owed by every route that does not hold it as it
+is, and proven by the kernel. Counted loops over arrays whose counters are
+unsigned or signed and stepped by `++`, `+= 1u` or `i = i + 1`, a count down to
+zero, two counters in step or in opposite directions, a sum over an initialized
+array, nested loops with a two-index computation, a meet after an `if` with no
+`else`, and a `while` bounded by a parameter tested before it are `Checked`; a
+bound off by one, a counter the body writes too, a second counter stepped by a
+parameter, an element written one past the counter, a signed counter that
+overflows, a fact true at the entry that the back edge breaks and a relation no
+candidate states are refused by the checker, and the compile's reason names the
+loop, the fact its head did not keep and the route that did not bring it
+(`unit_resource_invariants_test`, `e2e_memory_safety_profile`, in C++17, C++20,
+C++23 and C++26). A forged witness, a head fact a route does not entail, a
+variable naming two versions and a revision across a write are rejected
+(`unit_certificate_mutation_test`). The invariants a verified loop states are
+not candidates yet, and elements initialized one per iteration are not stated
+at a head.
+
+Before each signed `+`, `-`, `*` and unary `-`, each `/` and `%`, each
+integral conversion to a signed type, each increment, decrement and compound
+assignment the lowering admits, the program has a `require` node of the
+condition C++ places on the operation (MEM-017, MEM-063): the exact result
+within the type, a divisor other than zero and no quotient of the least value
+by `-1`, the converted value within the target type. The checker owes it where
+it stands and adds it to the context after it; the kernel proves it from what
+the body established, and a read or parameter variable ranges over the values
+of its object's type, so `unsigned char` operands promoted to `int` are bounded
+by their type. Bounded arithmetic, a division by a tested divisor, `++`, `--`
+and `+=` under a bound and the narrowing of a bounded value are covered; the
+same arithmetic unbounded, a bound on another variable or before a write, an
+untested divisor, the least value divided by `-1`, a bound on one route of a
+meet and an increment past the bound are refused, the reason naming MEM-063 and
+the operation (`unit_resource_definedness_test`, in C++17, C++20, C++23 and
+C++26; a dropped proof, a weakened, swapped or other proposition and a removed
+requirement are rejected, `unit_certificate_mutation_test`). Unsigned
+arithmetic wraps and owes nothing. Shifts, bitwise operators, floating point,
+an increment of a type C++ promotes before it adds and a compound assignment to
+`bool` or an enumeration are refused by name. The conditions are the lowering's
+own and rest on nothing the ordinary verification proves; the Rocq development
+states `require` (`TRUST.md` TCB-RES-005) but not the typing of a read's value
+(TCB-RES-010, MEM-023).
 
 The exact formal memory calculus is not yet frozen.
 
