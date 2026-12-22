@@ -93,12 +93,12 @@ refuse() {
 }
 
 # A damaged membership Law and a weakened union specification are refused.
-sed 's/proves(contains(u(a,b),k) <==> contains(a,k) || contains(b,k));$/proves(contains(u(a,b),k) <==> contains(a,k) \&\& contains(b,k));/' \
+sed 's/^    proves (contains(u(a, b), k) <==> contains(a, k) || contains(b, k));$/    proves (contains(u(a, b), k) <==> contains(a, k) \&\& contains(b, k));/' \
     "$header" > damaged.hpp
 if cmp -s "$header" damaged.hpp; then exit 1; fi
 printf '#include "damaged.hpp"\n' > damaged.cpp
 refuse damaged "mathematical declaration 'set_union_member': typed Law is not proven"
-sed 's/^    forall(@Set<@Z> a,@Set<@Z> b,@Z k){contains(u(a,b),k) <==> contains(a,k) || contains(b,k)};$/    forall(@Set<@Z> a,@Set<@Z> b,@Z k){contains(u(a,b),k) ==> contains(a,k) || contains(b,k)};/' \
+sed 's/^          contains(u(a, b), k) <==> contains(a, k) || contains(b, k)$/          contains(u(a, b), k) ==> contains(a, k) || contains(b, k)/' \
     "$header" > weakened.hpp
 if cmp -s "$header" weakened.hpp; then exit 1; fi
 printf '#include "weakened.hpp"\n' > weakened.cpp
