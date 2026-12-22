@@ -8525,6 +8525,10 @@ No proof-only statement becomes runtime control flow.
   permits.
 - A friend function with a verified contract follows the same entity/redeclaration rules as
   any other function.
+- The contract is stated on the function's declaration in its namespace; a friend
+  declaration that writes `verified`, before or after `friend`, is refused by name, and a
+  friend declaration without `verified` or clauses befriends a verified function
+  (CONTRACT-005).
 
 ## D.6 Inline entities and the ODR
 

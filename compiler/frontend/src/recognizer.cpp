@@ -124,7 +124,8 @@ std::size_t specifiers_start(const std::vector<Token>& tokens, std::size_t index
         if (tokens[index - 1].is_identifier("static") || tokens[index - 1].is_identifier("inline") ||
             tokens[index - 1].is_identifier("constexpr") || tokens[index - 1].is_identifier("consteval") ||
             tokens[index - 1].is_identifier("virtual") || tokens[index - 1].is_identifier("extern") ||
-            tokens[index - 1].is_identifier("explicit") || tokens[index - 1].is_identifier("export")) {
+            tokens[index - 1].is_identifier("explicit") || tokens[index - 1].is_identifier("export") ||
+            tokens[index - 1].is_identifier("friend")) {
             --index;
             continue;
         }

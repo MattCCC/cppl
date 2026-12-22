@@ -520,6 +520,9 @@ ordinary prefix specifiers and before the return type, in `verified pure` order.
 Examples: `static verified int`, `inline verified pure int`,
 `constexpr verified pure int`, `consteval verified pure int`,
 `virtual verified int`. C++ restrictions on combinations still apply.
+`friend` is such a prefix specifier, but a friend declaration does not take
+`verified`: the contract stands on the function's own declaration in its
+namespace (SPEC D.5).
 `ghost` prefixes a local declaration; `trusted` prefixes `law`; `unsafe`
 prefixes a function declaration. These are not interchangeable function flags.
 For functions with a return type, apply WORD-015 to the type and declarator.
