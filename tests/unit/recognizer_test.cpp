@@ -636,6 +636,45 @@ CPPL_TEST(clause_words_called_inside_expressions_stay_ordinary_calls) {
     Recognized plain;
     recognize("inline int thrice(int x) expects (x > 0) { return x + x + x; }\n", plain);
     CPPL_CHECK_EQ(plain.syntax.unchecked_clauses.size(), std::size_t{1});
+
+    // Attributes keep their C++ placement (GRAMMAR.md 40): the declaration
+    // they lead still owns its clauses, once, wherever it stands.
+    Recognized attributed;
+    recognize("[[nodiscard]] static int first(int x) expects (x > 0);\n"
+              "int g();\n"
+              "[[nodiscard]] [[deprecated(\"old\")]] inline int second(int x) expects (x > 0) { return x; }\n"
+              "__attribute__((pure)) int third(int x) expects (x > 0);\n"
+              "struct S { [[nodiscard]] int get() const expects (true) { return 0; }\n"
+              "           [[deprecated]] S(int a) expects (a > 0) {} };\n",
+              attributed);
+    const std::vector<std::string> names{"first", "second", "third", "get", "S"};
+    CPPL_CHECK_EQ(attributed.syntax.unchecked_clauses.size(), names.size());
+    for (std::size_t i = 0; i < attributed.syntax.unchecked_clauses.size() && i < names.size(); ++i) {
+        CPPL_CHECK_EQ(attributed.syntax.unchecked_clauses[i].function_name, names[i]);
+        CPPL_CHECK_EQ(attributed.syntax.unchecked_clauses[i].clauses.size(), std::size_t{1});
+    }
+    // So does a declarator with a qualified, pointer or reference type, and a
+    // template's declaration is read from the token after its header.
+    Recognized typed;
+    recognize("namespace std { using size_t = decltype(sizeof 0); }\n"
+              "std::size_t count(int x) expects (x > 0);\n"
+              "const int* pointer(int x) expects (x > 0);\n"
+              "int& reference(int& x) expects (x > 0);\n"
+              "template <class T>\n"
+              "[[nodiscard]] T twice(T x) expects (x > 0);\n"
+              "template <class T, class U = int>\n"
+              "T twice(T x, U y) expects (x > y);\n"
+              "template <int N> struct Box {};\n"
+              "Box<1 + 1> boxed(int x) expects (x > 0);\n",
+              typed);
+    const std::vector<std::string> typed_names{"count", "pointer", "reference", "twice", "twice", "boxed"};
+    const std::vector<std::uint32_t> typed_lines{2, 3, 4, 6, 8, 10};
+    CPPL_CHECK_EQ(typed.syntax.unchecked_clauses.size(), typed_names.size());
+    for (std::size_t i = 0; i < typed.syntax.unchecked_clauses.size() && i < typed_names.size(); ++i) {
+        CPPL_CHECK_EQ(typed.syntax.unchecked_clauses[i].function_name, typed_names[i]);
+        CPPL_CHECK_EQ(typed.syntax.unchecked_clauses[i].keyword_location.line, typed_lines[i]);
+        CPPL_CHECK_EQ(typed.syntax.unchecked_clauses[i].keyword_location.column, std::uint32_t{1});
+    }
 }
 
 CPPL_TEST(the_pure_specifier_is_attached_to_its_function) {
