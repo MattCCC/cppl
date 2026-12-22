@@ -154,19 +154,37 @@ reject hidden_trust "no proof or assumed premise named 'p'" <<'CPP'
 namespace hidden { trusted law p(int x) proves (x == 0); }
 proof picks(int x) proves (x == 0) { exact p(x); }
 CPP
-reject qualified_trust "no proof or assumed premise named 'p'" <<'CPP'
+reject qualified_trust "no proof named 'hidden::p' is in scope here" <<'CPP'
 namespace hidden { trusted law p(int x) proves (x == 0); }
 proof picks(int x) proves (x == 0) { exact hidden::p(x); }
 CPP
-reject wrong_scope "no proof or assumed premise named 'p'" <<'CPP'
+reject wrong_scope "no proof named 'a::p' is in scope here" <<'CPP'
 namespace a { proof p(int x) proves (x == x) { refl; } }
 namespace nested {
 namespace a {}
 proof picks(int x) proves (x == x) { exact a::p(x); }
 }
 CPP
-reject shadowed_premise "no proof or assumed premise named 'h'" <<'CPP'
+reject shadowed_premise "no proof named 'nope::h' is in scope here" <<'CPP'
 proof picks(int x) proves ((x == x) ==> (x == x)) { assume h : x == x; exact nope::h; }
+CPP
+# A qualified name names no law, so the refusal keeps the qualifier and says
+# why, at the statement that names it.
+reject qualified_law "qualified_law.cpp:6:5: error [elaboration]: no proof named 'laws::base' is in scope here" <<'CPP'
+namespace laws { law base(unsigned x) proves (reading(x) == x); }
+proof uses(unsigned y)
+    proves (reading(y) == y)
+{
+    exact laws::base(y);
+}
+CPP
+reject qualified_law_rule "qualified_law_rule.cpp:3:51: note: a qualified name names a proof declaration and never a law (SPEC.md LAW-008)" <<'CPP'
+namespace laws { law base(unsigned x) proves (reading(x) == x); }
+proof uses(unsigned y) proves (reading(y) == y) { exact laws::base(y); }
+CPP
+reject qualified_law_binding "no proof named 'laws::base' is in scope here" <<'CPP'
+namespace laws { law base(unsigned x) proves (reading(x) == x); }
+proof uses(unsigned y) proves (reading(y) == y) { let h = laws::base(y); exact h; }
 CPP
 reject hidden_path "no proof named 'p'" <<'CPP'
 namespace inner { proof p(int x) proves (x == x) { refl; } }

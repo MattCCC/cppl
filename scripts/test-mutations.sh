@@ -2753,7 +2753,7 @@ applied-law-as-value	compiler/obligations/src/generate_propositions.cpp	if (cons
 negated-law-requirement	compiler/obligations/src/generate_propositions.cpp	return Specification{detail::requiring(operand->required, truth), std::move(operand->required),	return Specification{truth, std::nullopt,	^e2e_applied_laws$
 class-law-template	compiler/frontend/src/recognizer_scan.cpp	if (scope_templates.back()) {	if (false && scope_templates.back()) {	^e2e_class_laws$
 class-law-visibility	compiler/frontend/src/class_laws.cpp	if (law.owner.has_value() && law.owner->body == owner->body && law.range.span.offset <= offset &&	if (law.owner.has_value() && law.owner->body == owner->body && (true || law.range.span.offset <= offset) &&	^e2e_class_laws$
-class-proof-owner	compiler/elaboration/src/elaborate_statements.cpp	declaration.owner.has_value() && declaration.owner->body == owner->body	declaration.owner.has_value() && (true || declaration.owner->body == owner->body)	^e2e_class_laws$
+class-proof-owner	compiler/elaboration/src/elaborate_statements.cpp	declaration.owner.has_value() && declaration.owner->body == owner.body	declaration.owner.has_value() && (true || declaration.owner->body == owner.body)	^e2e_class_laws$
 counterexample-object-key	compiler/automation/src/model.cpp	bool agree = same_key(first, second);	bool agree = true || same_key(first, second);	^unit_counterexample_test$
 counterexample-other-object	compiler/automation/src/model_objects.cpp	if (answer == settles && !is_another(variable)) {	if (answer == settles && true) {	^unit_counterexample_test$
 counterexample-certain-key	compiler/automation/src/model_values.cpp	if (is_certain(*at)) {	if (true || is_certain(*at)) {	^unit_counterexample_test$
@@ -2881,6 +2881,9 @@ complementary-order-is-the-same-order	compiler/obligations/src/generate_evidence
 complementary-order-of-the-same-operands	compiler/obligations/src/generate_evidence.cpp	if (!same && !(symmetric && stated->left == wanted->right && stated->right == wanted->left))	if (false)	^e2e_complementary_orders$
 bool-case-true-holds-the-subject	compiler/decomposition/src/boolean.cpp	sum.cases.push_back(CaseDescriptor{CaseLabel{"true", false}, subject.expression, {}});	sum.cases.push_back(CaseDescriptor{CaseLabel{"true", false}, negated, {}});	^e2e_bool_cases$
 bool-case-labels-reserved	compiler/decomposition/include/cppl/decomposition/labels.hpp	"components", "true", "false",	"components",	^e2e_bool_cases$
+trusted-proof-refused	compiler/frontend/src/recognizer_proofs.cpp	const bool trusted = index > 0 && tokens[index - 1].is_identifier("trusted");	const bool trusted = false;	^negative_written_proofs$
+proof-expects-refused	compiler/frontend/src/recognizer_proofs.cpp	if (close + 1 < tokens.size() && (trusted || tokens[close + 1].is_identifier("expects"))) {	if (close + 1 < tokens.size() && trusted) {	^negative_written_proofs$
+class-law-evidence-object-supplied	compiler/elaboration/src/elaborate_statements.cpp	if (evidence.has_value() && law_owner != nullptr && law_owner->has_value() &&	if (false && evidence.has_value() && law_owner != nullptr && law_owner->has_value() &&	^e2e_class_law_evidence$
 math-binding-term-domain	compiler/driver/src/math_proofs.cpp	check(reading.types.at(i) == result.parts[0], law,	check(true || reading.types.at(i) == result.parts[0], law,	^e2e_math_proof_bindings$
 math-binding-named-witness	compiler/driver/src/math_proofs.cpp	if (!premises.at(i).name.empty() && facts.parts[i] == condition)	if (facts.parts[i] == condition)	^e2e_math_proof_bindings$
 math-binding-case-witness	compiler/driver/src/math_proofs.cpp	if (cases[i] == condition)	if (false && cases[i] == condition)	^e2e_math_proof_bindings$

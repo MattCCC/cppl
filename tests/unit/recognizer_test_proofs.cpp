@@ -497,6 +497,54 @@ CPPL_TEST(a_let_annotation_ends_at_its_equals_sign) {
     CPPL_CHECK_EQ(spelled(statements[3].value), std::string("pick((x >= 2u) <==> (x != 0u), [=] { return x; })"));
 }
 
+// GRAMMAR.md 3.1: a closing `>` and a following `=` are two tokens even where
+// C++ lexes them as one, `>=` or `>>=`; only the `>`s of type arguments the
+// annotation opened belong to it, so a comparison `>=` stays in a proposition.
+CPPL_TEST(a_let_annotation_closed_by_an_angle_ends_before_the_equals_sign) {
+    const std::string text = "proof b(unsigned x)\n    proves (second(x))\n{\n"
+                             "    let t:@Seq<int>=s;\n"
+                             "    let u : @Seq<@Seq<int>>= w;\n"
+                             "    let g:@Fn<@Z,@Z>=f;\n"
+                             "    let c : size(@Seq<int>{}) >= 0u = lemma(x);\n"
+                             "    exact c;\n}\n";
+    Recognized result;
+    recognize(text, result);
+    CPPL_CHECK(!result.engine.has_errors());
+    const auto& statements = result.syntax.proofs[0].statements;
+    CPPL_CHECK_EQ(statements.size(), std::size_t{5});
+    const auto spelled = [&text](const cppl::source::ByteSpan& span) {
+        return text.substr(span.offset, span.length);
+    };
+    CPPL_CHECK_EQ(spelled(statements[0].proposition), std::string("@Seq<int>"));
+    CPPL_CHECK_EQ(spelled(statements[0].value), std::string("s"));
+    CPPL_CHECK_EQ(spelled(statements[1].proposition), std::string("@Seq<@Seq<int>>"));
+    CPPL_CHECK_EQ(spelled(statements[1].value), std::string("w"));
+    CPPL_CHECK_EQ(spelled(statements[2].proposition), std::string("@Fn<@Z,@Z>"));
+    CPPL_CHECK_EQ(statements[2].evidence, std::string("f"));
+    CPPL_CHECK_EQ(spelled(statements[3].proposition), std::string("size(@Seq<int>{}) >= 0u"));
+    CPPL_CHECK_EQ(statements[3].evidence, std::string("lemma"));
+}
+
+// A `<` directly after a mathematical type word opens type arguments, so the
+// commas inside them separate no instantiation arguments.
+CPPL_TEST(the_commas_of_mathematical_type_arguments_separate_no_proof_arguments) {
+    const std::string text = "proof b(unsigned x)\n    proves (second(x))\n{\n"
+                             "    exact cancel(@Sized<@Z,n>, p, @Map<@Z, @Seq<@Z>>, (q < r), a > b);\n}\n";
+    Recognized result;
+    recognize(text, result);
+    CPPL_CHECK(!result.engine.has_errors());
+    const auto& arguments = result.syntax.proofs[0].statements[0].arguments;
+    CPPL_CHECK_EQ(arguments.size(), std::size_t{5});
+    const auto spelled = [&text](const cppl::source::ByteSpan& span) {
+        return text.substr(span.offset, span.length);
+    };
+    CPPL_CHECK_EQ(spelled(arguments[0].span), std::string("@Sized<@Z,n>"));
+    CPPL_CHECK_EQ(spelled(arguments[1].span), std::string("p"));
+    CPPL_CHECK_EQ(spelled(arguments[2].span), std::string("@Map<@Z, @Seq<@Z>>"));
+    CPPL_CHECK_EQ(spelled(arguments[3].span), std::string("(q < r)"));
+    CPPL_CHECK_EQ(spelled(arguments[4].span), std::string("a > b"));
+}
+
 // SPEC: PROOF-017. A body proves a written proposition only; a `let` without
 // an annotation binds evidence; every `let` has a name, an `=` and a `;`.
 CPPL_TEST(a_malformed_let_is_refused_by_name) {
@@ -515,6 +563,10 @@ CPPL_TEST(a_malformed_let_is_refused_by_name) {
     CPPL_CHECK(refused("let h = x + 1u;", "without an annotation is followed by its evidence"));
     CPPL_CHECK(refused("let h : x == x = ;", "is followed by its evidence, a body or a value"));
     CPPL_CHECK(refused("let h : x == x = (x;", "is followed by its evidence, a body or a value"));
+    // Evidence the next statement follows misses its `;`; it is no value.
+    CPPL_CHECK(refused("let h : second(x) = lemma(x)", "a proof statement ends with ';'"));
+    CPPL_CHECK(refused("let h : second(x) = lemma", "a proof statement ends with ';'"));
+    CPPL_CHECK(refused("let h = lemma(x)", "a proof statement ends with ';'"));
 }
 
 // SPEC: PROOF-017, WORD-002. `proof` after `const` is no proof statement: in a
@@ -534,4 +586,22 @@ CPPL_TEST(const_proof_is_no_binding) {
               result);
     CPPL_CHECK(!result.engine.has_errors());
     CPPL_CHECK(result.syntax.proofs.empty());
+}
+
+// GRAMMAR.md 4. A proof states its premises in its proposition and is never
+// trusted: each other form is refused by name, and no proof is recorded.
+CPPL_TEST(a_proof_with_a_clause_or_qualifier_of_a_law_is_refused_by_name) {
+    const auto refused = [](const std::string& text, const std::string& reason) {
+        Recognized result;
+        recognize(text, result);
+        bool named = false;
+        for (const auto& diagnostic : result.engine.diagnostics())
+            named = named || diagnostic.message == reason;
+        return result.engine.has_errors() && named && result.syntax.proofs.empty();
+    };
+    CPPL_CHECK(refused("proof p(unsigned x)\n    expects (x < 5u)\n    proves (x < 10u)\n{\n    exact h;\n}\n",
+                       "a proof declaration has no 'expects' clause"));
+    CPPL_CHECK(refused("trusted proof p(unsigned x)\n    proves (x + 0u == x);\n", "a proof is never trusted"));
+    CPPL_CHECK(refused("trusted proof p(unsigned x)\n    proves (x + 0u == x)\n{\n    refl;\n}\n",
+                       "a proof is never trusted"));
 }

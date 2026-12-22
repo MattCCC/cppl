@@ -64,6 +64,8 @@ A proof or Law in a named non-template class can refer to earlier Laws
 there and to its object. Lookup stays within the class. An unnamed class,
 a primary class template and a trusted member Law are refused
 (`e2e_applied_laws`, `e2e_named_laws`, `negative_named_laws`, `e2e_class_laws`).
+A proof of the class names such a Law of its own object: `exact single(x);`
+supplies the members, and only `x` is written (`e2e_class_law_evidence`).
 
 ## Universal and existential quantification
 

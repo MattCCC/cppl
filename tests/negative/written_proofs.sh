@@ -145,13 +145,28 @@ grep -q "does not begin a proof statement" "$run/unsupported_proof_body.log"
 # from one that would have worked.
 for statement in "'refl;'" "'exact <evidence>;'" "'apply <evidence>;'" "'rewrite <evidence>;'" \
     "'contradiction <evidence>;'" "'assume <name> : <proposition>;'" "'cases <subject> { ... }'" \
-    "'decompose <subject> { ... }'"; do
+    "'decompose <subject> { ... }'" "'induction <subject>;'" "'induction <subject> { ... }'"; do
     grep -qF "$statement" "$run/unsupported_proof_body.log"
 done
+# A statement the proof grammar does not have is a syntax error.
+grep -q "error \[cppl-syntax\]: 'simplify' does not begin a proof statement" "$run/unsupported_proof_body.log"
 
 # Where it was written, not where the preprocessor's output has it.
 refuse unsupported_statement_after_spaces
 grep -q "unsupported_statement_after_spaces.cpp:7:16: error" "$run/unsupported_statement_after_spaces.log"
+
+# A clause or a qualifier of a law on a proof is refused by name, each where it
+# was written, and nothing of either declaration reaches Clang.
+refuse proof_forms
+grep -qF "proof_forms.cpp:3:5: error [cppl-syntax]: a proof declaration has no 'expects' clause" \
+    "$run/proof_forms.log"
+grep -qF "state the premise in the proposition, as in 'proves (P ==> Q)'" "$run/proof_forms.log"
+grep -qF "proof_forms.cpp:10:1: error [cppl-syntax]: a proof is never trusted" "$run/proof_forms.log"
+if grep -q "unknown type name\|error: expected" "$run/proof_forms.log"; then
+    echo "a refused proof form reached Clang" >&2
+    cat "$run/proof_forms.log" >&2
+    exit 1
+fi
 
 # SPEC: EDGECASE-083
 # Circular evidence is not evidence.
