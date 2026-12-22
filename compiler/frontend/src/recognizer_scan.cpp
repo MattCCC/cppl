@@ -578,6 +578,16 @@ void Recognizer::read_declarations() {
 
         if (tokens[index].is_identifier("pure") && specifier_introduces_declaration(tokens, index)) {
             const std::optional<std::size_t> name = find_declarator_name(tokens, index);
+            // `verified` before a return type is the modifier (WORD-015), so
+            // after `pure` it is the modifiers in the wrong order; a `verified`
+            // the declarator follows directly is the return type.
+            if (is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {
+                report(engine, stream, tokens[index + 1], diagnostics::Category::CpplSyntax,
+                       "'verified' follows 'pure': the modifiers are written 'verified pure'",
+                       "C++L function modifiers stand in 'verified pure' order (GRAMMAR.md 7, 50)");
+                index += 2;
+                continue;
+            }
             if (is_specifier(tokens, index + 1, "unsafe")) {
                 report(engine, stream, tokens[index + 1], diagnostics::Category::CpplSyntax,
                        "'unsafe' cannot be combined with 'pure'",

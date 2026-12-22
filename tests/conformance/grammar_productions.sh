@@ -4,7 +4,8 @@
 # obligation proven, and it runs. Each refused spelling fails with its own
 # diagnostic at the position of the construct, never with a C++ parse error
 # that stands in for the rule.
-# SPEC: REFINE-016, DEP-006, DEP-007, FORALL-003
+# SPEC: REFINE-016, DEP-006, DEP-007, FORALL-003, CONTRACT-004, SCHEMA-008,
+# SPEC: SCHEMA-018
 set -euo pipefail
 
 CPPL="$1"
@@ -117,3 +118,46 @@ cat > legacy_equivalence_wrong.cpp <<'CPP'
 law apart(@Prop P, @Prop Q) proves(P <-> Q);
 CPP
 refuse legacy_equivalence_wrong 1:5 "mathematical declaration 'apart': typed Law is not proven"
+
+# GRAMMAR 50: a function clause written without its parentheses is refused
+# at its word, wherever it stands among the clauses.
+printf '%s\n' 'verified int f(int x) expects x > 0 { return x; }' > bare_expects.cpp
+refuse bare_expects 1:23 "'expects' must be followed by a parenthesized specification expression"
+printf '%s\n' 'verified int f(int x) ensures result == x { return x; }' > bare_ensures.cpp
+refuse bare_ensures 1:23 "'ensures' must be followed by a parenthesized specification expression"
+printf '%s\n' 'verified int f(int x) expects (x > 0) ensures result == x { return x; }' > bare_second.cpp
+refuse bare_second 1:39 "'ensures' must be followed by a parenthesized specification expression"
+
+# GRAMMAR 7 and 50: the modifiers are written `verified pure`. A type named
+# `verified` after `pure` stays C++.
+printf '%s\n' 'pure verified int f(int x) expects (x > 0) ensures (result == x) { return x; }' > pure_verified.cpp
+refuse pure_verified 1:6 "'verified' follows 'pure': the modifiers are written 'verified pure'"
+cat > pure_verified_type.cpp <<'CPP'
+struct verified { int v; };
+pure verified make(int x) { return {x}; }
+int main() { return make(0).v; }
+CPP
+accept pure_verified_type 0
+
+# SCHEMA-008, SCHEMA-018: an at-word of a mathematical declaration is refused
+# by name outside one, a mathematical declaration stands only at namespace
+# scope, a unit has no `@instantiate`, and a unit writing a mathematical
+# declaration without a Law reaches the mathematical checker.
+printf '%s\n' 'verified int f(int x) ensures (@Type == x) { return x; }' > binder_word.cpp
+refuse binder_word 1:32 "'@Type' stands only in a mathematical declaration"
+cat > block_definition.cpp <<'CPP'
+void g() {
+    @def one() : @N = @N(1);
+}
+CPP
+refuse block_definition 2:5 "'@def' begins a mathematical declaration only at namespace scope"
+cat > instantiate.cpp <<'CPP'
+law base(@Type T, @Fn<T, T> f, T x) proves(f(x) == f(x));
+@instantiate base(@N) as basen;
+CPP
+refuse instantiate 2:1 "a C++L unit has no '@instantiate': a mathematical Law is proven generally"
+cat > definition_alone.cpp <<'CPP'
+void g() {}
+@def one() : @N = @N(1);
+CPP
+refuse definition_alone 2:1 "at least one Law is required"
