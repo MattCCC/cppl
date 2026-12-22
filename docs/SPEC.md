@@ -1123,6 +1123,9 @@ nullary base and unary self-successor form denotes the free natural chain.
 A match must cover every constructor exactly once with the right arity and
 one result type. For successor the bound field is the predecessor on that
 branch only. Preserve the tag bound on every universally bound enumeration.
+A `bool` parameter is the enumeration of true and false. A structural
+reading may split it into the decision of True and the decision of False,
+and the claim then holds only when it holds in both cases.
 
 [SCHEMA-008] Mathematical declarations share the ordinary C++L source
 and preprocessing boundary. Their definitions and binders have no
@@ -1224,6 +1227,10 @@ extension, inferred proof outcome or file-wide selector chooses a
 different theorem. The offline importer can still expand old explicit
 applications to candidate statements. Such an expansion has no proof
 status and cannot be submitted as evidence for the source declaration.
+In a Law over mathematical domains or Boolean parameters a comma at the
+top level of `expects` separates ordered premises, whether or not a
+premise is named. It is never the C++ comma operator, which would keep
+only its right operand.
 
 [SCHEMA-016] A grammar derivation determines the operator at each source
 span before elaboration. Parsing, diagnostic rendering, specialization,
@@ -1482,7 +1489,10 @@ subtype values of one substituted type are equal exactly when their
 projected values are equal, because SCHEMA-010 makes each such value
 its carrier element. Equal projected values therefore make them
 interchangeable in every term, including as arguments of a function
-or predicate. A dependent pair has no observation besides its two
+or predicate. Every reading of a typed Law, structural or scalar, treats
+the identity of two such indices and the equation of their values as one
+proposition, in a premise and in the claim alike, also when an equation
+chain passes through indices of another bound. A dependent pair has no observation besides its two
 projections. `heq(x,y)` requires identical
 substituted value types and denotes their equality. An inequality is
 negation of that equality. Proposition equivalence uses `<==>`.
@@ -1993,6 +2003,16 @@ target universally under those guards. No finite sample, particular
 choice of function, or use of the numeric behavior of an abstract
 type's encoding is permitted. Evidence replay attests the projected
 obligation. Keep correspondence to the source as a separate requirement.
+Under an existential over a natural or finite index, an observation that
+depends on the index has no target value of its own. Represent it by a
+value quantified universally inside the witness, restricted only by its
+type, its bound and congruence with each other call of the same function
+at equal arguments. The actual observation is one such value, so the
+target property at the witness yields the source property.
+A typed Law with strict order, literals or `toInt`, also over finite
+indices, may be read either structurally or in this representation. The
+choice never changes the stated proposition, and the kernel proves the
+reading chosen.
 
 [SCHEMA-069] In a quantifier-free body using only equality on abstract
 sorts with decidable equality, assign a distinct mathematical integer

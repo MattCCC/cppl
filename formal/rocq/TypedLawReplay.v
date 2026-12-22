@@ -1376,6 +1376,92 @@ Proof.
   destruct (R i H) as [L T]. exists i. now rewrite (witness_fiber_injective n i t L).
 Qed.
 
+(* SCHEMA-010, SCHEMA-029. A restricted value is its carrier element: the
+   predicate restricts the domain and contributes no data. When its evidence
+   is unique, as for a finite bound, two values of one restricted type are
+   equal exactly when their carrier values are. The reader therefore reads
+   `i == j` and `value(i) == value(j)` as one token, in either polarity. *)
+Section RestrictedValues.
+Context {A : Type} (D : A -> Prop).
+
+Theorem restricted_by_value : (forall a (p q : D a), p = q) ->
+    forall x y : {a : A | D a}, x = y <-> proj1_sig x = proj1_sig y.
+Proof.
+  intros U [a p] [b q]. cbn. split.
+  - intro E. now inversion E.
+  - intros ->. f_equal. apply U.
+Qed.
+
+(* Equal carrier values make two restricted values interchangeable in
+   every observation that reads them, including a call or a predicate. *)
+Theorem restricted_interchange : forall (B : Type) (f : A -> B) (x y : {a : A | D a}),
+    proj1_sig x = proj1_sig y -> f (proj1_sig x) = f (proj1_sig y).
+Proof. intros B f x y ->. reflexivity. Qed.
+
+(* A value equation supplies the equation of its endpoints, and conversely;
+   a chain may therefore pass through either spelling. *)
+Theorem restricted_path : forall (x y z : {a : A | D a}),
+    proj1_sig x = proj1_sig y -> proj1_sig y = proj1_sig z -> proj1_sig x = proj1_sig z.
+Proof. intros x y z -> ->. reflexivity. Qed.
+End RestrictedValues.
+
+Theorem finite_index_by_value : forall n (i j : finite_fiber n),
+    i = j <-> proj1_sig i = proj1_sig j.
+Proof. intro n. apply restricted_by_value. intros a p q. apply Peano_dec.le_unique. Qed.
+
+Theorem finite_index_congruence : forall n (B : Type) (f : finite_fiber n -> B) (i j : finite_fiber n),
+    proj1_sig i = proj1_sig j -> f i = f j.
+Proof. intros n B f i j E. now rewrite (proj2 (finite_index_by_value n i j) E). Qed.
+
+Theorem finite_index_transport : forall n (P : finite_fiber n -> Prop) (i j : finite_fiber n),
+    proj1_sig i = proj1_sig j -> P i -> P j.
+Proof. intros n P i j E. now rewrite (proj2 (finite_index_by_value n i j) E). Qed.
+
+(* SCHEMA-031. A subtype carrier is any ordinary value type or a rigid
+   type, itself possibly restricted. Quantifying over the subtype assumes
+   its predicate at the carrier value, and the carrier keeps its own domain
+   condition: a subtype of a finite index retains the index bound. *)
+Theorem restricted_carrier : forall (A : Type) (C : A -> Prop) (D : {a : A | C a} -> Prop)
+    (P : {a : A | C a} -> Prop),
+    (forall x : {s : {a : A | C a} | D s}, P (proj1_sig x)) <-> (forall s, D s -> P s).
+Proof. intros A C D P. apply domain_introduction. Qed.
+
+Theorem restricted_carrier_guard : forall (A : Type) (C : A -> Prop) (D : {a : A | C a} -> Prop)
+    (x : {s : {a : A | C a} | D s}),
+    C (proj1_sig (proj1_sig x)) /\ D (proj1_sig x).
+Proof. intros A C D [[a c] d]. cbn. exact (conj c d). Qed.
+
+Theorem restricted_finite_by_value : forall n (D : finite_fiber n -> Prop),
+    (forall i (p q : D i), p = q) ->
+    forall x y : {i : finite_fiber n | D i},
+      x = y <-> proj1_sig (proj1_sig x) = proj1_sig (proj1_sig y).
+Proof.
+  intros n D U x y. rewrite (restricted_by_value D U x y).
+  apply finite_index_by_value.
+Qed.
+
+(* SCHEMA-007. A Boolean parameter has exactly the values true and false,
+   so its two cases together are the claim at every value. The reader
+   substitutes the decision of True and of False for the parameter. *)
+Theorem boolean_cases : forall (P : bool -> Prop), (forall b, P b) <-> P true /\ P false.
+Proof.
+  intro P. split.
+  - intro H. split; apply H.
+  - intros [T F] b. destruct b; assumption.
+Qed.
+
+Theorem boolean_decisions : forall (P : Prop) (d : {P} + {~ P}),
+    ((if d then true else false) = true <-> P) /\ ((if d then true else false) = false <-> ~ P).
+Proof.
+  intros P [p | n]; repeat split; intros H; try discriminate; try contradiction; auto.
+Qed.
+
+Theorem boolean_case_split : forall (P : bool -> Prop),
+    P (if (left I : {True} + {~ True}) then true else false) ->
+    P (if (right (fun f : False => f) : {False} + {~ False}) then true else false) ->
+    forall b, P b.
+Proof. intros P T F. apply boolean_cases. split; assumption. Qed.
+
 Section ParametricCollections.
 Local Open Scope nat_scope.
 

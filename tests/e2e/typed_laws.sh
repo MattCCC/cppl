@@ -3141,3 +3141,118 @@ CPP
 refuse 'refl needs an equality whose sides are definitionally equal' <<'CPP'
 law bad(@Type T,T a,T b) expects(h : a==b) proves(a==b) { refl; }
 CPP
+
+# SCHEMA-029. In the structural reading two indices of one finite type with
+# equal values are one index: as arguments of a function, of a predicate and
+# of a dependent call, also when the chain passes through another bound.
+cat > indices.cpp <<'CPP'
+law applied(@N n,@Fn<@Fin<n>,@N> f,@Fin<n> i,@Fin<n> j) expects(value(i)==value(j)) proves(f(i)==f(j));
+law carried(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> i,@Fin<n> j) expects(value(i)==value(j),p(i)) proves(p(j));
+law chain(@N n,@N m,@Fn<@Fin<n>,@Fin<n>,@N> f,@Fin<n> i,@Fin<m> j,@Fin<n> k,@Fin<n> l)
+    expects(value(i)==value(j),value(j)==value(k)) proves(f(i,l)==f(k,l));
+law returned(@N n,@Pi(@Fin<n> i){@Fin<n>} g,@Fin<n> i,@Fin<n> j)
+    expects(value(i)==value(j)) proves(value(g(i))==value(g(j)));
+CPP
+"$cppl" -std=c++20 -fsyntax-only indices.cpp --cppl-emit-evidence=indices.ev
+"$recheck" indices.ev > indices.log
+grep -Fq '4 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 4 obligations' indices.log
+test "$(grep -c '(typed_law [0-9]*:schema1 (law 0 ' indices.ev)" = 4
+# A changed premise no longer states the recorded goal.
+sed 's/(given 0 (eq 0 (value 0 (ref 2)) (value 0 (ref 3))))/(given 0 (eq 0 (value 0 (ref 2)) (value 0 (ref 2))))/' \
+    indices.ev > damaged-indices.ev
+reject_artifact indices.ev damaged-indices.ev damaged-indices.log
+sed 's/(call 1 (ref 2))) (call 1 (ref 3)) (direct 0)/(call 1 (ref 3))) (call 1 (ref 3)) (direct 0)/' \
+    indices.ev > damaged-indices.ev
+reject_artifact indices.ev damaged-indices.ev damaged-indices.log
+# Only the equation of exactly these indices identifies them.
+refuse 'typed Law is not proven' <<'CPP'
+law bad(@N n,@Fn<@Fin<n>,@N> f,@Fin<n> i,@Fin<n> j,@Fin<n> k) expects(value(i)==value(k)) proves(f(i)==f(j));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law bad(@N n,@Fn<@Fin<n>,@N> f,@Fn<@Fin<n>,@N> g,@Fin<n> i,@Fin<n> j) expects(value(i)==value(j)) proves(f(i)==g(j));
+CPP
+refuse 'compare projected values only' <<'CPP'
+law bad(@N n,@Fin<n> i,@Fin<n> j) expects(value(i)==value(j)) proves(i==j);
+CPP
+
+# SCHEMA-068. Strict order, literals and toInt may be read structurally or
+# as a first-order obligation, also over finite indices; the kernel proves
+# whichever reading is chosen.
+cat > orders.cpp <<'CPP'
+law ltTrans(@N a,@N b,@N c) expects(h : a < b,k : b < c) proves(a < c);
+law ltLit(@N a) expects(h : a < @N(3)) proves(a < @N(5));
+law ltNe(@N i,@N n) expects(h : i < n) proves(i != n);
+law finNe(@N n,@Fin<n> i) proves(value(i) != n);
+law toIntLt(@N a,@N b) expects(h : a < b) proves(toInt(a) < toInt(b));
+law finLe(@N n,@Fn<@Fin<n>,@N> f,@Fin<n> i) expects(h : f(i) < n) proves(f(i) <= n);
+law intLit(@Z a) expects(h : a < @Z(0)) proves(a < @Z(1));
+law finLt(@N n,@Fin<n> i,@Fin<n> j) expects(h : value(i) < value(j)) proves(value(i) + @N(1) < n);
+CPP
+"$cppl" -std=c++20 -fsyntax-only orders.cpp --cppl-emit-evidence=orders.ev
+"$recheck" orders.ev > orders.log
+grep -Fq '8 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 8 obligations' orders.log
+sed 's/(lt 0 (ref 0) (nat_lit 3))/(lt 0 (ref 0) (nat_lit 7))/' orders.ev > damaged-orders.ev
+reject_artifact orders.ev damaged-orders.ev damaged-orders.log
+sed 's/(named 0 (lt 0 (ref 1) (ref 2)))/(named 0 (lt 0 (ref 2) (ref 1)))/' orders.ev > damaged-orders.ev
+reject_artifact orders.ev damaged-orders.ev damaged-orders.log
+refuse "law 'bad' is not proven" <<'CPP'
+law bad(@N a,@N b,@N c) expects(h : a < b,k : c < b) proves(a < c);
+CPP
+refuse "law 'bad' is not proven" <<'CPP'
+law bad(@N n,@Fin<n> i,@Fin<n> j) expects(h : value(i) < value(j)) proves(value(j) + @N(1) < n);
+CPP
+
+# SCHEMA-015, GRAMMAR 3.1. A top-level comma in `expects` separates ordered
+# premises, also when no premise is named; never the C++ comma operator.
+cat > premises.cpp <<'CPP'
+law listed(@N a,@N b,@N c) expects(a < b,b < c) proves(a < c);
+law clauses(@Z a,@Z b,@Z c,@Z d) expects(a < b,b < c) expects(c < d) proves(a < d);
+law nestedComma(@N a,@N b) expects(a < b,forall(@N j,@N k){ j < k ==> j < k + @N(1) }) proves(a < b + @N(1));
+law flags(bool a,bool b) expects(a,b) proves(a && b);
+CPP
+"$cppl" -std=c++20 -fsyntax-only premises.cpp --cppl-emit-evidence=premises.ev
+"$recheck" premises.ev > premises.log
+grep -Fq '4 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 4 obligations' premises.log
+head -1 premises.cpp > listed.cpp
+"$cppl" -std=c++20 -fsyntax-only listed.cpp --cppl-emit-evidence=listed.ev
+sed '0,/(prim less 0 s (var 2) (var 1))/s//(prim less 0 s (var 1) (var 2))/' listed.ev > damaged-listed.ev
+reject_artifact listed.ev damaged-listed.ev damaged-listed.log
+# Dropping either premise leaves a Law that does not hold.
+refuse "law 'bad' is not proven" <<'CPP'
+law bad(@N a,@N b,@N c) expects(b < c) proves(a < c);
+CPP
+refuse "law 'bad' is not proven" <<'CPP'
+law bad(@N a,@N b,@N c) expects(a < b) proves(a < c);
+CPP
+refuse "law 'bad' is not proven" <<'CPP'
+law bad(@N a,@N b,@N c) expects(a < b,a < c) proves(b < c);
+CPP
+refuse "law 'bad' is not proven" <<'CPP'
+law bad(bool a,bool b) expects(b) proves(a && b);
+CPP
+
+# SCHEMA-007. A `bool` parameter splits into its two values.
+cat > booleans.cpp <<'CPP'
+law cases(@Fn<bool,@Prop> P,bool b) expects(t : P(decide(true)),f : P(decide(false))) proves(P(b));
+law image(@Type T,@Fn<bool,T> g,bool b) proves(g(b)==g(decide(true)) || g(b)==g(decide(false)));
+law pairs(@Fn<bool,bool,@Prop> P,bool a,bool b)
+    expects(tt : P(decide(true),decide(true)),tf : P(decide(true),decide(false)),
+            ft : P(decide(false),decide(true)),ff : P(decide(false),decide(false)))
+    proves(P(a,b));
+CPP
+"$cppl" -std=c++20 -fsyntax-only booleans.cpp --cppl-emit-evidence=booleans.ev
+"$recheck" booleans.ev > booleans.log
+grep -Fq '3 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 3 obligations' booleans.log
+test "$(grep -c '(typed_law [0-9]*:schema1 (law 0 .*(cases 0)' booleans.ev)" = 3
+# The premise for one combination no longer covers it.
+sed 's/(call 0 (decide 0 (top 0)) (decide 0 (bottom 0)))/(call 0 (decide 0 (bottom 0)) (decide 0 (top 0)))/' \
+    booleans.ev > damaged-booleans.ev
+reject_artifact booleans.ev damaged-booleans.ev damaged-booleans.log
+refuse 'typed Law is not proven' <<'CPP'
+law bad(@Fn<bool,@Prop> P,bool b) expects(t : P(decide(true))) proves(P(b));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law bad(@Fn<bool,bool,@Prop> P,bool a,bool b)
+    expects(tt : P(decide(true),decide(true)),tf : P(decide(true),decide(false)),ft : P(decide(false),decide(true)))
+    proves(P(a,b));
+CPP

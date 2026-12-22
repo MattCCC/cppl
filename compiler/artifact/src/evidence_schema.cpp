@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <expected>
 #include <map>
 #include <optional>
@@ -467,6 +468,7 @@ struct Reduction {
     std::map<std::string, std::uint32_t> atoms;
     detail::Relations relations;
     std::vector<N> context;
+    std::deque<N> companions;
     std::size_t fuel{kNodes * 4};
     bool decisions{};
     static kernel::Type token() {
@@ -484,12 +486,50 @@ struct Reduction {
         return P::equality(token(), kernel::Term::variable({it->second}), kernel::Term::variable({0}));
     }
 
+    // SCHEMA-029, SCHEMA-010. A finite index is its natural value, so two
+    // indices of one substituted type are equal exactly when their values
+    // are. The identity of the indices and the equation of their values
+    // denote one atom. A subtype value is observed only through `value`.
+    bool restricted(const N& a, const N& b) const {
+        const auto type = infer_type(a, context);
+        return type.tag == "fin" && type == infer_type(b, context);
+    }
+
+    bool carriers(const N& a, const N& b) const {
+        return a.tag == "value" && b.tag == "value" && restricted(a.parts.front(), b.parts.front());
+    }
+
+    // An equation of index values also links the indices themselves.
+    // The companion reduces to the premise's own atom.
+    void relate(const N& premise) {
+        if (premise.tag == "and") {
+            for (const auto& child : premise.parts)
+                relate(child);
+            return;
+        }
+        if (premise.tag != "eq" && premise.tag != "heq")
+            return;
+        const auto* a = &premise.parts[0];
+        const auto* b = &premise.parts[1];
+        while (carriers(*a, *b)) {
+            companions.push_back({premise.tag, 0, {a->parts.front(), b->parts.front()}});
+            relations.collect(companions.back());
+            a = &companions.back().parts[0];
+            b = &companions.back().parts[1];
+        }
+    }
+
     P equality(const N& a, const N& b, bool positive) {
         if (a == b)
             return truth();
+        if (carriers(a, b))
+            return equality(a.parts.front(), b.parts.front(), positive);
         if (positive) {
             if (auto path = relations.path(a, b))
                 return formula(*path, false);
+            if (restricted(a, b))
+                if (auto path = relations.path(N{"value", 0, {a}}, N{"value", 0, {b}}))
+                    return formula(*path, false);
             if (auto facts = relations.extensional(a, b, context))
                 return formula(*facts, false);
             // Both arms have already been checked with their own
@@ -754,6 +794,10 @@ detail::ObligationBody detail::checked_leaf(Sequent leaf, std::size_t original, 
         reduction.relations.collect(assumption);
     for (const auto& assumption : hypotheses)
         reduction.relations.collect(assumption);
+    for (const auto& assumption : guards)
+        reduction.relate(assumption);
+    for (const auto& assumption : hypotheses)
+        reduction.relate(assumption);
     auto goal = reduction.formula(body, true);
     for (const auto& hypothesis : std::views::reverse(hypotheses))
         goal = P::implication(reduction.formula(hypothesis, false), std::move(goal));

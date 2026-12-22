@@ -232,12 +232,19 @@ struct Cases {
 
     N specialize(N sequent, std::size_t start) {
         for (std::size_t i = start; i < context.size(); ++i) {
-            if (context[i].tag != "data" || !mentions(sequent, i))
+            if ((context[i].tag != "data" && context[i].tag != "boolean") || !mentions(sequent, i))
                 continue;
             for (std::size_t j = i + 1; j < context.size(); ++j)
                 if (mentions(context[j], i))
                     throw Invalid{"dependent constructor case domain"};
             split = true;
+            if (context[i].tag == "boolean") {
+                // SCHEMA-007. `bool` has exactly the two values true and false.
+                N both{"and"};
+                for (const auto* truth : {"top", "bottom"})
+                    both.parts.push_back(specialize(replace(sequent, i, N{"decide", 0, {N{truth}}}), i + 1));
+                return both;
+            }
             return branches(sequent, i, 0, context[i].parts.size() - 1);
         }
         return sequent;

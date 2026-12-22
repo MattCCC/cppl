@@ -1356,7 +1356,7 @@ typed-law-fiber-equality	compiler/artifact/src/evidence_schema_types.cpp	ordinar
 typed-law-fiber-result	compiler/artifact/src/evidence_definitions.cpp	type.parts.front() == condition.parts[1]	condition.parts.size() == 2	^e2e_typed_laws$
 typed-law-fiber-parameter	compiler/artifact/src/evidence_definitions.cpp	t.tag == "data" || t.tag == "fin"	t.tag == "data"	^unit_evidence_test$
 typed-law-fiber-dictionary	compiler/artifact/src/evidence_telescopes.cpp	carrier.tag == "boolean" || carrier.tag == "fin"	carrier.tag == "boolean"	^e2e_typed_laws$
-typed-law-fiber-compound	compiler/driver/src/math_typed.cpp	if (arithmetic && !finite && !conditional(statement))	if (arithmetic && !conditional(statement))	^e2e_typed_laws$
+typed-law-fiber-compound	compiler/driver/src/math_typed.cpp	if (arithmetic && calculated(statement) && !finite && !conditional(statement))	if (arithmetic && calculated(statement) && !conditional(statement))	^e2e_typed_laws$
 typed-law-fiber-telescope	compiler/driver/src/math_typed.cpp	goal.tag == "all" || goal.tag == "imp"	goal.tag == "imp"	^e2e_typed_laws$
 typed-law-selector-kind	compiler/artifact/src/evidence_quantifiers.cpp	premise.tag == "all" && premise.parts[0] == goal.parts[0]	premise.tag == "all"	^unit_evidence_test$
 typed-law-selector-fact	compiler/artifact/src/evidence_quantifiers.cpp	if (property == fact) {	if (property.tag == fact.tag) {	^unit_evidence_test$
@@ -1560,7 +1560,7 @@ typed-law-symbolic-depth	compiler/artifact/src/evidence_quantifiers.cpp	depth > 
 typed-law-symbolic-edge	compiler/driver/src/math_typed.cpp	statement.parts[3] = N{"finite", 0, {edge}};	statement.parts[3] = N{"finite", 0, {N{"direct"}}};	^e2e_typed_laws$
 typed-law-symbolic-callee	compiler/driver/src/math_typed.cpp	quantifies_finite(claims.at(edge.slot).statement.parts.at(1))	quantifies_finite(claims.at(edge.slot).statement.parts.at(2))	^e2e_typed_laws$
 typed-law-symbolic-specialize	compiler/driver/src/math_typed.cpp	edge.tag == "forall_elim" || quantifies_finite(claim->statement)	quantifies_finite(claim->statement)	^e2e_typed_laws$
-typed-law-symbolic-diagnostic	compiler/driver/src/math_typed.cpp	claim.error() == "expected a scalar observation"	claim.error() == "invalid scalar observation"	^e2e_typed_laws$
+typed-law-symbolic-diagnostic	compiler/driver/src/math_typed.cpp	reason == "expected a scalar observation"	reason == "invalid scalar observation"	^e2e_typed_laws$
 typed-law-decision-original	compiler/artifact/src/evidence_schema.cpp	reduction.decisions = mode.decisions;	reduction.decisions = true;	^unit_evidence_test$
 typed-law-decision-ordinal	compiler/driver/src/math_typed.cpp	statement.slot = 1;	statement.slot = 0;	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == b.tag && a.slot == b.slot &&	if ((positive || a.tag == "call") && a.tag == b.tag && a.slot == b.slot &&	^e2e_typed_laws$
@@ -2833,6 +2833,10 @@ math-equivalence-chain	compiler/driver/src/math_parser.cpp	if (equivalence && eq
 contract-repeated-ensures-conjoined	compiler/elaboration/src/elaborate_contracts.cpp	ensured = conjoin(std::move(ensured), std::move(parts[index].first));	static_cast<void>(parts[index]);	^e2e_repeated_clauses$
 contract-repeated-premises-conjoined	compiler/elaboration/src/elaborate_contracts.cpp	premise = std::move(both);	static_cast<void>(both);	^(e2e_repeated_clauses|e2e_applied_laws)$
 contract-single-invariant	compiler/frontend/src/recognizer.cpp	kind == ClauseKind::Expects || kind == ClauseKind::Ensures;	kind == ClauseKind::Expects || kind == ClauseKind::Ensures || kind == ClauseKind::Invariant;	^(e2e_repeated_clauses|negative_written_proofs|unit_recognizer_test)$
+typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(N{"value", 0, {a}}, N{"value", 0, {b}})	relations.path(N{"value", 0, {a}}, N{"value", 0, {a}})	^(unit_evidence_test|e2e_typed_laws)$
+typed-law-strict-order-numeric	compiler/driver/src/math_typed.cpp	n.tag == "le" || n.tag == "lt" ||	n.tag == "le" ||	^e2e_typed_laws$
+typed-law-boolean-cases	compiler/artifact/src/evidence_inductive.cpp	for (const auto* truth : {"top", "bottom"})	for (const auto* truth : {"top", "top"})	^(unit_evidence_test|e2e_typed_laws)$
+law-premise-list-not-comma	compiler/driver/src/math_mode.cpp	(booleans && position != 1)) && listed_premises(stream, decl)	(booleans && position != 1)) && false	^e2e_typed_laws$
 MUTATIONS
 )
 

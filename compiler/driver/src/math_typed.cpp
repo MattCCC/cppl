@@ -167,9 +167,44 @@ bool structural(const Node& n) {
 }
 
 namespace {
+// SCHEMA-068. Only the choice of encoding: the kernel proves either one.
+bool arithmetic_term(const N& n) {
+    return n.tag == "add" || n.tag == "sub" || n.tag == "mul" || n.tag == "nat_lit" || n.tag == "int_lit" ||
+           n.tag == "toInt" || (detail::model_operation(n.tag) && n.tag != "contains");
+}
+
 bool numeric(const N& n) {
+    return arithmetic_term(n) || n.tag == "le" || n.tag == "lt" || std::ranges::any_of(n.parts, numeric);
+}
+
+// An operation or inclusive order is computed, not only compared or
+// written as a literal, such as a literal bound of a finite domain.
+bool calculated(const N& n) {
     return n.tag == "add" || n.tag == "sub" || n.tag == "mul" || n.tag == "le" ||
-           (detail::model_operation(n.tag) && n.tag != "contains") || std::ranges::any_of(n.parts, numeric);
+           (detail::model_operation(n.tag) && n.tag != "contains") || std::ranges::any_of(n.parts, calculated);
+}
+
+// A comparison of scalar terms, possibly negated or combined. It decides
+// no predicate, proposition parameter or opaque value.
+bool scalar_claim(const N& goal) {
+    if (goal.tag == "lt" || goal.tag == "le")
+        return true;
+    if (goal.tag == "imp" && goal.parts.size() == 2 && goal.parts[1].tag == "bottom")
+        return scalar_claim(goal.parts[0]);
+    if (goal.tag == "and" || goal.tag == "or")
+        return std::ranges::all_of(goal.parts, scalar_claim);
+    return goal.tag == "eq" &&
+           std::ranges::any_of(goal.parts, [](const N& side) { return arithmetic_term(side) || side.tag == "value"; });
+}
+
+// PROOFFAIL-001. A reduction that checked the proposition but cannot
+// encode it this way leaves the obligation unresolved.
+bool unresolved(const std::string& reason) {
+    return reason == "typed atom limit" || reason == "quantified reduction limit" ||
+           reason == "expected a scalar observation" || reason == "expected scalar finite index property" ||
+           reason == "expected scalar natural witness property" ||
+           reason == "unproved non-scalar observation equality" ||
+           reason == "expected a scalar proposition under observation";
 }
 
 // SPEC: SCHEMA-023, SCHEMA-063. Propose only a dictionary, field
@@ -496,7 +531,9 @@ std::optional<std::size_t> TypedLaws::emit(const frontend::TokenStream& stream, 
         statement.parts[3].tag == "factors" || (edge.tag == "forall_elim" && claims[edge.slot].statement.tag == "law" &&
                                                 claims[edge.slot].statement.parts[3].tag == "factors");
     const bool arithmetic = !product && numeric(statement) && !collection_goal(goal, context);
-    if (arithmetic && !finite && !conditional(statement)) {
+    // A statement that only compares or writes literals is read
+    // structurally first. Without a structural proof it turns scalar below.
+    if (arithmetic && calculated(statement) && !finite && !conditional(statement)) {
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
     }
@@ -513,12 +550,7 @@ std::optional<std::size_t> TypedLaws::emit(const frontend::TokenStream& stream, 
             return claim;
         // PROOFFAIL-001. These failures occur after checking the typed
         // proposition. They leave the proof obligation unresolved.
-        if (!claim && (claim.error() == "typed atom limit" || claim.error() == "quantified reduction limit" ||
-                       claim.error() == "expected a scalar observation" ||
-                       claim.error() == "expected scalar finite index property" ||
-                       claim.error() == "expected scalar natural witness property" ||
-                       claim.error() == "unproved non-scalar observation equality" ||
-                       claim.error() == "expected a scalar proposition under observation"))
+        if (!claim && unresolved(claim.error()))
             throw ProofFailure("typed Law is not proven (" + claim.error() + ")");
         if (!claim)
             reject(law, claim.error());
@@ -539,8 +571,18 @@ std::optional<std::size_t> TypedLaws::emit(const frontend::TokenStream& stream, 
         }
         return claim;
     };
-    const bool selectable = statement.tag == "law" && !product && quantified(statement);
-    auto claim = prepare(selectable || attempt);
+    const bool first_numeric = statement.tag == "numeric";
+    bool selectable = statement.tag == "law" && !product && quantified(statement);
+    auto claim = prepare(selectable || attempt || first_numeric);
+    // SCHEMA-068. A statement that only looks scalar keeps its structural
+    // reading when the scalar one cannot encode it. Its own scalar
+    // failure is reported again below if the structural proof fails too.
+    if (!claim && first_numeric && unresolved(claim.error())) {
+        statement.tag = "law";
+        statement.slot = 0;
+        selectable = !product && quantified(statement);
+        claim = prepare(selectable || attempt);
+    }
     if (!claim && attempt && claim.error() == "instantiated result differs from the requested goal")
         return std::nullopt;
     // SCHEMA-006. Match against the checked expansion, including named
@@ -627,17 +669,37 @@ std::optional<std::size_t> TypedLaws::emit(const frontend::TokenStream& stream, 
         if (!result.evidence && required.tag == "and")
             project(select_instances(claim->statement, edge, required, true));
     }
+    // A finite statement turns scalar for a computation or a scalar claim,
+    // not for a literal bound or a strict order inside a quantifier.
     if (statement.tag == "law" && !result.evidence &&
-        (arithmetic || (edge.tag == "direct" && (witness_search(goal) || (finite && goal.tag == "lt"))))) {
+        ((arithmetic && (!finite || calculated(statement))) ||
+         (edge.tag == "direct" && (witness_search(goal) || (finite && scalar_claim(goal)))))) {
+        // A comparison or literal alone only offers the scalar reading: a
+        // statement it cannot encode stays an unproven structural Law.
+        const bool offered = !calculated(statement) && !(edge.tag == "direct" && witness_search(goal));
+        const auto previous = statement.slot;
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
-        claim = prepare();
+        if (auto scalar = prepare(offered))
+            claim = std::move(scalar);
+        else {
+            statement.tag = "law";
+            statement.slot = previous;
+        }
     }
-    if (statement.tag == "law" && !result.evidence && edge.tag == "direct" && !inductives.empty()) {
+    if (statement.tag == "law" && !result.evidence && edge.tag == "direct" &&
+        (!inductives.empty() ||
+         std::ranges::any_of(context.parts, [](const N& type) { return type.tag == "boolean"; }))) {
         // A written exact edge must survive even if case analysis alone
         // could prove the requested conclusion.
         statement.parts[3].tag = "cases";
-        claim = prepare();
+        // SCHEMA-007. A `bool` parameter alone only offers its two cases.
+        if (!inductives.empty())
+            claim = prepare();
+        else if (auto split = prepare(true))
+            claim = std::move(split);
+        else
+            statement.parts[3].tag = "direct";
     }
     available -= result.schema.size();
     if (statement.tag == "law" && !result.evidence) {
