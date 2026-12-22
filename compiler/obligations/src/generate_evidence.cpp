@@ -17,7 +17,6 @@
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
-#include "cppl/vir/references.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
 #include "generate_detail.hpp"

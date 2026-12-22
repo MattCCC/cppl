@@ -240,7 +240,8 @@ CPPL_TEST(AStoreTakesTheLeafItStoresTo) {
     resource::ResourceState left = pair_held();
     left.chunks = {leaf(0, ObjectState::Indeterminate, 1)};
     left.stored = {open_leaf(1, 3, 2)};
-    CPPL_CHECK(derived->edges.size() == 1 && derived->edges.front().resources == left);
+    CPPL_CHECK(derived->edges.size() == 1);
+    CPPL_CHECK(derived->edges.front().resources == left);
 
     // The other leaf's chunk is owed to be the leaf stored to, which it is not.
     const auto other = node(rules(store_second()), pair_held(), 0);
@@ -641,8 +642,8 @@ CPPL_TEST(AnIndeterminateChunkIsTakenForInitializedOnlyOwedEmpty) {
     const auto claimed = steps(one, {resource::Forget{0}});
     CPPL_CHECK(accepted(claimed));
     CPPL_CHECK(claimed->state.resources.chunks.front().state == ObjectState::Initialized);
-    CPPL_CHECK(claimed->owed.size() == 1 &&
-               owes(claimed->owed, resource::at_most(resource::integer(2), resource::integer(1))));
+    CPPL_CHECK(claimed->owed.size() == 1);
+    CPPL_CHECK(owes(claimed->owed, resource::at_most(resource::integer(2), resource::integer(1))));
 
     resource::ResourceState none = one;
     none.chunks.front().footprint.hi = resource::integer(1);

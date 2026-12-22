@@ -1,5 +1,4 @@
 #include "cppl/clang/resource_program.hpp"
-#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
@@ -8,7 +7,6 @@
 #include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <variant>
 #include <vector>

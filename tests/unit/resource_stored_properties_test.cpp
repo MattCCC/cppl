@@ -473,8 +473,8 @@ CPPL_TEST(ALeafIsNullNotNullOrEitherAndOpensAccordingly) {
     CPPL_CHECK(read.refused_by("MEM-013"));
     // The leaf weakened to maybe null, then given up.
     Plan weakened = null_plan();
-    weakened.steps[{3, 0}].push_back(resource::Weaken{0});
-    weakened.steps[{3, 0}].push_back(resource::Unhold{0});
+    weakened.steps[{3, 0}].emplace_back(resource::Weaken{0});
+    weakened.steps[{3, 0}].emplace_back(resource::Unhold{0});
     Document either;
     CPPL_CHECK(!either.produce(null_local(), weakened));
     CPPL_CHECK(either.refused_by("MEM-071") && says(either, "may own storage"));

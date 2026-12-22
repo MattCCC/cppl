@@ -22,6 +22,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/resource_certificate.hpp"
 #include "cppl/resource/certificate.hpp"
@@ -38,7 +39,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 using namespace cppl;

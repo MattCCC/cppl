@@ -399,7 +399,8 @@ CPPL_TEST(the_lowering_names_stored_contents) {
             }
             ++assigned;
             const auto* assign = std::get_if<resource::Assign>(&program.nodes[index - 1].operation);
-            CPPL_CHECK(assign != nullptr && assign->target == *variable);
+            CPPL_CHECK(assign != nullptr);
+            CPPL_CHECK(assign->target == *variable);
             if (assign != nullptr && std::holds_alternative<kernel::Literal>(assign->value.node)) {
                 ++literal;
             }
@@ -475,14 +476,18 @@ CPPL_TEST(the_equality_is_the_checkers_own) {
                              holding(held(resource::Version{1})), 0);
     CPPL_CHECK(read.has_value());
     const auto equal = kernel::Proposition::equality(kInt, variable(1), variable(0));
-    CPPL_CHECK(read && read->edges.size() == 1 && read->edges[0].context.size() == 1 &&
-               read->edges[0].context[0] == equal);
+    CPPL_CHECK(read);
+    CPPL_CHECK(read->edges.size() == 1);
+    CPPL_CHECK(read->edges[0].context.size() == 1);
+    CPPL_CHECK(read->edges[0].context[0] == equal);
     // At a version no variable names, the value read is unknown.
     const auto unknown = derive(function,
                                 normal(resource::Read{resource::LogicalVar{1}, resource::LogicalVar{2},
                                                       resource::PointerVar{1}, 1, resource::Version{2}}),
                                 holding(held(resource::Version{2})), 0);
-    CPPL_CHECK(unknown && unknown->edges.size() == 1 && unknown->edges[0].context.empty());
+    CPPL_CHECK(unknown);
+    CPPL_CHECK(unknown->edges.size() == 1);
+    CPPL_CHECK(unknown->edges[0].context.empty());
 }
 
 // Each rule that keeps a named version's contents one value (MEM-062).
@@ -604,8 +609,9 @@ CPPL_TEST(named_contents_are_written_and_read_back) {
     CPPL_CHECK(text.find("(contents (named ") != std::string::npos);
     const auto read = artifact::read_certificate(text);
     CPPL_CHECK(read.has_value());
-    CPPL_CHECK(read && read->functions.size() == 1 &&
-               read->functions[0].program == decided.certificate.functions[0].program);
+    CPPL_CHECK(read);
+    CPPL_CHECK(read->functions.size() == 1);
+    CPPL_CHECK(read->functions[0].program == decided.certificate.functions[0].program);
     // An empty list is not the canonical spelling of none.
     resource::Certificate none = decided.certificate;
     none.functions[0].program.contents.clear();

@@ -336,7 +336,9 @@ CPPL_TEST(a_sequence_term_is_read_in_its_normal_form) {
     const auto compared = a::sequence_term(rigid, {*marked});
     CPPL_CHECK(compared.has_value());
     const auto result = a::expanded_schema(law(sequences, {}, top), {}, {*padded, *unsplit, flat, *compared});
-    CPPL_CHECK(result && result->terms.size() == 4 && result->types.size() == 4);
+    CPPL_CHECK(result);
+    CPPL_CHECK(result->terms.size() == 4);
+    CPPL_CHECK(result->types.size() == 4);
     CPPL_CHECK(result->terms[0] == s && result->types[0] == elements);
     const auto image = [](const N& sequence) {
         return segment(size(sequence), 7, call(6, at(sequence, ref(7))));
@@ -362,7 +364,9 @@ CPPL_TEST(a_view_of_a_sequence_of_fixed_length_stays_a_term) {
     const auto term = a::sequence_term(rigid, {*whole});
     CPPL_CHECK(term.has_value());
     const auto result = a::expanded_schema(law(context, {}, top), {}, {*term});
-    CPPL_CHECK(result && result->terms.size() == 1 && result->types.size() == 1);
+    CPPL_CHECK(result);
+    CPPL_CHECK(result->terms.size() == 1);
+    CPPL_CHECK(result->types.size() == 1);
     CPPL_CHECK(result->terms[0] == sequence_of(rigid, {segment(size(v), 2, at(v, ref(2)))}));
     CPPL_CHECK(result->types[0] == elements);
 }
@@ -537,7 +541,8 @@ CPPL_TEST(a_law_about_a_sequence_is_applied_at_a_term) {
     };
     const auto swapped =
         a::reduce_schema(law(actuals, {}, imp(accepts(4, turned(0)), accepts(4, turned(1))), edge), {*general});
-    CPPL_CHECK(!swapped && swapped.error() == "instantiated result differs from the requested goal");
+    CPPL_CHECK(!swapped);
+    CPPL_CHECK(swapped.error() == "instantiated result differs from the requested goal");
 }
 
 // SCHEMA-074, SCHEMA-091. A premise about every sequence is instantiated at

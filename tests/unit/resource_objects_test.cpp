@@ -100,8 +100,8 @@ CPPL_TEST(a_class_object_is_one_region_of_its_members) {
             continue;
         }
         const auto indeterminate = all_of<resource::Begin>(runs->program);
-        CPPL_CHECK(indeterminate.size() == 1 &&
-                   indeterminate.front()->established == resource::ObjectState::Indeterminate);
+        CPPL_CHECK(indeterminate.size() == 1);
+        CPPL_CHECK(indeterminate.front()->established == resource::ObjectState::Indeterminate);
         std::size_t write = 0;
         for (std::size_t index = 0; index < runs->program.nodes.size(); ++index) {
             if (std::holds_alternative<resource::Write>(runs->program.nodes[index].operation)) {
@@ -114,8 +114,9 @@ CPPL_TEST(a_class_object_is_one_region_of_its_members) {
         const auto& split = runs->live[write].front().runs;
         CPPL_CHECK_EQ(split.size(), std::size_t{2});
         const auto& written = runs->live[write + 1].front().runs;
-        CPPL_CHECK(written.size() == 2 && written[1].state == resource::ObjectState::Initialized &&
-                   written[0].state == resource::ObjectState::Indeterminate);
+        CPPL_CHECK(written.size() == 2);
+        CPPL_CHECK(written[1].state == resource::ObjectState::Initialized);
+        CPPL_CHECK(written[0].state == resource::ObjectState::Indeterminate);
 
         const auto nested = lower(unit, "nested");
         CPPL_CHECK(nested.has_value());
@@ -123,9 +124,11 @@ CPPL_TEST(a_class_object_is_one_region_of_its_members) {
             continue;
         }
         const auto inner = all_of<resource::Member>(nested->program);
-        CPPL_CHECK(inner.size() == 1 && inner.front()->leaf_offset == 1);
+        CPPL_CHECK(inner.size() == 1);
+        CPPL_CHECK(inner.front()->leaf_offset == 1);
         const auto whole = all_of<resource::Begin>(nested->program);
-        CPPL_CHECK(whole.size() == 1 && whole.front()->leaves == 3);
+        CPPL_CHECK(whole.size() == 1);
+        CPPL_CHECK(whole.front()->leaves == 3);
     }
 }
 

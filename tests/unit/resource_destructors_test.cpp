@@ -24,7 +24,6 @@
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
-#include "cppl/resource/terms.hpp"
 #include "cppl/testing/test.hpp"
 #include "resource_objects_support.hpp"
 
@@ -33,7 +32,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <variant>
 #include <vector>
 
@@ -153,10 +151,10 @@ CPPL_TEST(constructors_and_destructors_are_functions_of_their_own) {
         const resource::Function& constructor = document.programs[0].second.program;
         CPPL_CHECK_EQ(constructor.contract.pointer_parameters, std::uint32_t{1});
         CPPL_CHECK_EQ(constructor.contract.regions, std::uint32_t{1});
-        CPPL_CHECK(constructor.contract.pre.chunks.size() == 1 &&
-                   constructor.contract.pre.chunks.front().state == resource::ObjectState::Absent);
-        CPPL_CHECK(constructor.contract.normal.state.chunks.size() == 1 &&
-                   constructor.contract.normal.state.chunks.front().state == resource::ObjectState::Initialized);
+        CPPL_CHECK(constructor.contract.pre.chunks.size() == 1);
+        CPPL_CHECK(constructor.contract.pre.chunks.front().state == resource::ObjectState::Absent);
+        CPPL_CHECK(constructor.contract.normal.state.chunks.size() == 1);
+        CPPL_CHECK(constructor.contract.normal.state.chunks.front().state == resource::ObjectState::Initialized);
         // Its parameter's object is begun first, then the object `this`
         // designates, in the storage of pointer parameter 0.
         std::vector<const resource::Begin*> begun;
@@ -165,18 +163,21 @@ CPPL_TEST(constructors_and_destructors_are_functions_of_their_own) {
                 begun.push_back(each);
             }
         }
-        CPPL_CHECK(begun.size() == 1 && begun.front()->leaves == 2 && begun.front()->stride == 2 &&
-                   begun.front()->established == resource::ObjectState::Indeterminate);
+        CPPL_CHECK(begun.size() == 1);
+        CPPL_CHECK(begun.front()->leaves == 2);
+        CPPL_CHECK(begun.front()->stride == 2);
+        CPPL_CHECK(begun.front()->established == resource::ObjectState::Indeterminate);
 
         const resource::Function& destructor = document.programs[1].second.program;
-        CPPL_CHECK(destructor.contract.pre.chunks.size() == 1 &&
-                   destructor.contract.pre.chunks.front().state == resource::ObjectState::Initialized);
-        CPPL_CHECK(destructor.contract.normal.state.chunks.size() == 1 &&
-                   destructor.contract.normal.state.chunks.front().state == resource::ObjectState::Absent &&
-                   destructor.contract.normal.state.chunks.front().footprint.generation == resource::Generation{1});
+        CPPL_CHECK(destructor.contract.pre.chunks.size() == 1);
+        CPPL_CHECK(destructor.contract.pre.chunks.front().state == resource::ObjectState::Initialized);
+        CPPL_CHECK(destructor.contract.normal.state.chunks.size() == 1);
+        CPPL_CHECK(destructor.contract.normal.state.chunks.front().state == resource::ObjectState::Absent);
+        CPPL_CHECK(destructor.contract.normal.state.chunks.front().footprint.generation == resource::Generation{1});
         const auto ended = all_of<resource::End>(destructor);
-        CPPL_CHECK(ended.size() == 1 && ended.front()->pointer == resource::PointerVar{0} &&
-                   ended.front()->leaves == 2);
+        CPPL_CHECK(ended.size() == 1);
+        CPPL_CHECK(ended.front()->pointer == resource::PointerVar{0});
+        CPPL_CHECK(ended.front()->leaves == 2);
         CPPL_CHECK(all_of<resource::Begin>(destructor).empty());
 
         const resource::Function& caller = document.programs.back().second.program;
@@ -196,7 +197,9 @@ CPPL_TEST(constructors_and_destructors_are_functions_of_their_own) {
         // The last constructed is the first destroyed.
         CPPL_CHECK(pointer(*last) == pointer(*second));
         CPPL_CHECK(pointer(*other) == pointer(*first));
-        CPPL_CHECK(*first < *second && *second < *last && *last < *other);
+        CPPL_CHECK(*first < *second);
+        CPPL_CHECK(*second < *last);
+        CPPL_CHECK(*last < *other);
         CPPL_CHECK(all_of<resource::Begin>(caller).empty());
         CPPL_CHECK(all_of<resource::End>(caller).empty());
         CPPL_CHECK_EQ(all_of<resource::Release>(caller).size(), std::size_t{2});

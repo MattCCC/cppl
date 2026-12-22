@@ -200,7 +200,7 @@ class Ranges {
         return std::unexpected("a bound planned for an array lies in no chunk held of it");
     }
 
-    void move_bound(resource::RegionVar region, const kernel::Term held, const kernel::Term bound) {
+    void move_bound(resource::RegionVar region, const kernel::Term held, const kernel::Term& bound) {
         const auto ending = std::ranges::find_if(chunks_, [&](const resource::Chunk& chunk) {
             return chunk.footprint.region == region && chunk.footprint.hi == held;
         });

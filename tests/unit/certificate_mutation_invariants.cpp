@@ -32,6 +32,7 @@
 #include "cppl/automation/evidence.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/check.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"

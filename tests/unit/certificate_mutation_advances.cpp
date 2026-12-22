@@ -25,8 +25,10 @@
 #include "cppl/automation/evidence.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/check.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/resource_certificate.hpp"
 #include "cppl/resource/certificate.hpp"
@@ -286,7 +288,8 @@ CPPL_TEST(every_mutant_of_a_certificate_advancing_a_counted_fill_is_rejected) {
             force_forgets(fill.base, tally);
             forge_head_states(fill, tally);
             expect_every_mutant_rejected(fill.base, tally);
-            CPPL_CHECK(tally.skipped.empty() || tally.mutants > 0);
+            const bool some_mutant_tried = tally.skipped.empty() || tally.mutants > 0;
+            CPPL_CHECK(some_mutant_tried);
         }
     }
 }
