@@ -4,7 +4,7 @@
 #
 # Every function in fixtures/nullable_capabilities.cpp writes through a pointer
 # parameter whose precondition states `p == nullptr || writable(p)` or
-# `p != nullptr -> writable(p)`, only on a route a test of it against `nullptr`
+# `p != nullptr ==> writable(p)`, only on a route a test of it against `nullptr`
 # selects, or hands it on to a callee that owes the capability under the same
 # test. The program then runs with storage and with `nullptr`; the erased
 # program, compiled by Clang alone, runs the same.

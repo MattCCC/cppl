@@ -2734,7 +2734,7 @@ already reached the same place.
 
 [VERIFIED-046] A precondition MAY state the one-object capability of a pointer parameter `p`
 where `p` is not null, written `p == nullptr || writable(p)` or
-`p != nullptr -> writable(p)`, and likewise with `readable`, with `nullptr` on
+`p != nullptr ==> writable(p)`, and likewise with `readable`, with `nullptr` on
 either side of the test and the same name in the test and the capability. The
 body holds that capability on exactly the routes a condition `p != nullptr` or
 `nullptr != p` selects when true, or `p == nullptr` or `nullptr == p` when
@@ -5689,7 +5689,7 @@ parentheses around it or around a conjunction of them changing nothing. The conj
 flattened, its resource clauses are read together as one resource state, and its other
 conjuncts are propositions in that state (RFC 0031 MSP-045). This is not a Boolean connective
 over resources and not a general separating conjunction. A resource clause or an observation
-under `!`, `||`, `->`, `<->`, a quantifier, `old`, or as the operand of a C++ operator or call is
+under `!`, `||`, `==>`, `<==>`, a quantifier, `old`, or as the operand of a C++ operator or call is
 refused by name, with the one exception of MEM-031.
 
 [MEM-029] Clauses never manufacture authority. Two resource clauses of one contract that state
@@ -5735,7 +5735,7 @@ offset, member access and call that keeps provenance, and every event ending the
 generation or releasing its region ends what the returned pointer may reach (MEM-013).
 
 [MEM-031] The guarded nullable capability (RFC 0031 MSP-056, VERIFIED-046) is admitted in a
-precondition of the profile as `p == nullptr || C(p)` or `p != nullptr -> C(p)`, with `nullptr`
+precondition of the profile as `p == nullptr || C(p)` or `p != nullptr ==> C(p)`, with `nullptr`
 on either side of the test, `p` a pointer parameter named alike in the test and in `C(p)`, and
 `C(p)` exactly `readable(p)` or `writable(p)`. It is not a disjunction or an implication over
 resources: it is one guarded resource of `p` (MEM-014), opened only on the edge where a test of
