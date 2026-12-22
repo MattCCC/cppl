@@ -2480,6 +2480,12 @@ list keeps its source order. A group with a moved operand runs in
 source order after the machine has tried the other operands first.
 Its remaining orders are open.
 
+Many results below compare a call with another order of its arguments.
+That order starts where the machine begins the arguments, which
+`started` in `NativeCxxOrderBridge.v` names. The heap is that of the
+call (`started_memory`). The counter is one greater if no operand is
+moved from, at least two are not constants and one of them acts.
+
 `NativeKernelEntryOrder.v` finds the two calls in the initializers of
 the public check's guards. They pass five arguments to
 `validate_proposition` and seven to `check_under`. Evaluating these
