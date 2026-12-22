@@ -29,6 +29,10 @@ artifact::SchemaNode select_instances(const artifact::SchemaNode& statement, con
 struct Premise {
     std::string name;
     const Node* proposition{};
+    // SCHEMA-077. A proposition that checked evidence established and no
+    // source states: its typed form, where `scope` binders were in force.
+    const artifact::SchemaNode* established{};
+    std::size_t scope{};
 };
 struct Sequent {
     std::vector<const Node*> binders;
@@ -36,11 +40,13 @@ struct Sequent {
     std::size_t parameters{};
     std::vector<Premise> premises;
     const Node* goal{};
+    // The goal in typed form, in place of `goal`, where no source states it.
+    const artifact::SchemaNode* established{};
 };
-// An earlier Law used as evidence, with the arguments as written.
+// An earlier Law used as evidence, with the arguments as written and read.
 struct Application {
     std::string_view law;
-    const std::vector<frontend::ProofArgument>* arguments{};
+    const std::vector<Node>* arguments{};
 };
 struct Encode;
 // Whether the typed path can state this expression at all.
@@ -73,9 +79,12 @@ struct TypedLaws {
     bool accepts(const Node& law, const frontend::ProofDeclaration* proof) const;
     // Proves one sequent and returns the position of its claim. An attempt
     // returns nothing when the named Law does not conclude the goal as written.
-    std::optional<std::size_t> emit(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
-                                    const Application* application, bool attempt, const source::SourceRange& range,
+    std::optional<std::size_t> emit(const Node& law, const Sequent& sequent, const Application* application,
+                                    bool attempt, const source::SourceRange& range,
                                     std::vector<obligations::Obligation>& obligations);
+    // SCHEMA-077. What an earlier Law concludes at written arguments in the
+    // scope of a sequent, as the reader states it. The sequent's goal is not read.
+    artifact::SchemaNode concluded(const Node& law, const Sequent& sequent, const Application& application);
     std::size_t conclude(const Node& law, const Sequent& sequent, std::vector<artifact::SchemaNode> steps,
                          const source::SourceRange& range, std::vector<obligations::Obligation>& obligations);
     std::size_t prove(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
