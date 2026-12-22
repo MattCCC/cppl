@@ -368,15 +368,17 @@ CPPL_TEST(a_law_is_declared_where_ordinary_code_cannot_look) {
     CPPL_CHECK(erased.runtime.find("__cppl_") == std::string_view::npos);
 }
 
-// SPEC: FORALL-003. The arrow decision must survive recursion into a C++
-// member operand. A C++ template angle next to operator== is not implication.
+// SPEC: FORALL-002, FORALL-003. `->` is C++ member access in every clause,
+// with or without a connective beside it. A C++ template angle next to
+// operator== is not implication.
 CPPL_TEST(canonical_arrows_preserve_cpp_operands_and_associativity) {
     const std::string source = "law grouped(bool a, bool b) proves ((a ==> b));\n"
                                "law members(Node* p, Node* q) proves (p->ready ==> q->ready);\n"
                                "law chain(bool a, bool b, bool c) proves (a ==> b ==> c);\n"
                                "law equiv(bool a, bool b, bool c) proves (a <==> b ==> c);\n"
                                "law template_id() proves (accept<operator==>());\n"
-                               "law compare(int a, int b) proves ((a <=> b) == 0);\n";
+                               "law compare(int a, int b) proves ((a <=> b) == 0);\n"
+                               "law access(Node* p) proves (p->ready && !(p->next->ready) || p -> ready);\n";
     cppl::diagnostics::Engine engine;
     const auto stream = cppl::frontend::lex(source, "arrows.cpp");
     const auto syntax = cppl::frontend::recognize(stream, engine);
@@ -386,7 +388,7 @@ CPPL_TEST(canonical_arrows_preserve_cpp_operands_and_associativity) {
     const auto& probes = projection.proposition_probes;
     // Only composite propositions produce probes. The two C++ expressions
     // must reach Clang unchanged in the ordinary declaration projection.
-    CPPL_CHECK_EQ(syntax.laws.size(), std::size_t{6});
+    CPPL_CHECK_EQ(syntax.laws.size(), std::size_t{7});
     CPPL_CHECK_EQ(probes.size(), std::size_t{4});
     using Kind = cppl::source::ProjectionKind;
     for (std::size_t i = 0; i < 2; ++i) {
@@ -401,6 +403,8 @@ CPPL_TEST(canonical_arrows_preserve_cpp_operands_and_associativity) {
     CPPL_CHECK(probes.at(3).shape.children.at(1).kind == Kind::Implication);
     CPPL_CHECK(projection.analysis.contains("accept<operator==>()"));
     CPPL_CHECK(projection.analysis.contains("(a <=> b) == 0"));
+    // No connective splits it: the whole clause is one C++ expression.
+    CPPL_CHECK(projection.analysis.contains("p->ready && !(p->next->ready) || p -> ready"));
 }
 
 CPPL_TEST(formal_connectives_are_recorded_with_specification_precedence) {
@@ -441,7 +445,7 @@ CPPL_TEST(formal_connectives_are_recorded_with_specification_precedence) {
     CPPL_CHECK(chained.children[0].kind == Kind::Equivalence);
     CPPL_CHECK(chained.children[1].kind == Kind::Equality);
 
-    // `||` stands between them: looser than `&&`, tighter than `->`.
+    // `||` stands between them: looser than `&&`, tighter than `==>`.
     const cppl::source::ProjectionShape& between = projection.proposition_probes[2].shape;
     CPPL_CHECK(between.kind == Kind::Implication);
     CPPL_CHECK(between.children[0].kind == Kind::Disjunction);

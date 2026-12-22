@@ -130,8 +130,8 @@ CPPL_TEST(in_the_profile_each_intrinsic_is_recognized_with_its_arity) {
 // SPEC: MEM-025
 CPPL_TEST(qualified_member_template_and_misnumbered_calls_are_ordinary_cpp) {
     for (const std::string clause :
-         {"::owns(p)", "ns::owns(p)", "o.alive(p)", "(o->alive(p))", "owns<int>(p)", "owns(p, q)", "alive()",
-          "aliases(p)", "disjoint(p, n, q)", "borrowed(p)", "owner(p)"}) {
+         {"::owns(p)", "ns::owns(p)", "o.alive(p)", "(o->alive(p))", "o->alive(p)", "owns<int>(p)", "owns(p, q)",
+          "alive()", "aliases(p)", "disjoint(p, n, q)", "borrowed(p)", "owner(p)"}) {
         const Projected projected = project(unit_with(clause), MemoryProfile::MemorySafe);
         // Neither read as an intrinsic nor refused as one: Clang reads it.
         CPPL_CHECK(projected.projection.diagnostics.empty());
@@ -164,9 +164,6 @@ CPPL_TEST(a_resource_under_any_other_connective_is_refused_by_its_rule) {
           "forall (int i) { alive(p) }", "exists (int i) { owns(p) }"}) {
         CPPL_CHECK(refused_by(clause, connective));
     }
-    // An unparenthesized member access is an implication in a specification
-    // (GRAMMAR.md 29), so its intrinsic stands under '->'.
-    CPPL_CHECK(refused_by("o->alive(p)", connective + "->' (SPEC.md MEM-028)"));
     const std::string inside = "(...)' stands inside an expression here, where no resource may: an intrinsic stands "
                                "only as a top-level conjunct of the clause (SPEC.md MEM-028)";
     for (const std::string clause : {"!owns(p)", "!(alive(p))", "n > 0 && !aliases(p, q)",

@@ -347,3 +347,32 @@ CPPL_TEST(math_equivalence_chain_asks_for_parentheses) {
     const std::string law = "law l(@Prop a, @Prop b) expects(a <==> b <==> a) proves(a);";
     CPPL_CHECK_EQ(unit_failure(law).offset, law.rfind("<==>"));
 }
+
+// SPEC: FORALL-003
+CPPL_TEST(math_fragment_has_no_other_spelling_of_the_connectives) {
+    // `->` scans as `-` and `>`, so the `>` stands where an operand must start.
+    for (const std::string_view text :
+         {"a -> b", "a <-> b", "a->b", "a<->b", "(a ==> b) -> c", "a <==> b <-> c", "forall(@N x){x == x -> a}",
+          "f(a -> b)", "s[a <-> b]", "p ? a -> b : c", "match(t){A => a -> b}", "!(a -> b)"}) {
+        const auto failure = argument_failure(text);
+        CPPL_CHECK(failure.message.starts_with("expected name before '>'"));
+        CPPL_CHECK_EQ(failure.offset, text.find("->") + 1);
+    }
+    for (const std::string text :
+         {"law l(@Prop a, @Prop b) expects(a) proves(a -> b);", "law l(@Prop a, @Prop b) expects(a -> b) proves(b);",
+          "law l(@Prop a, @Prop b) expects(h : a <-> b, a) proves(b);",
+          "@def d(@Prop a, @Prop b) : @Prop = a -> b;\nlaw l(@Prop a) proves(a ==> a);"}) {
+        const auto failure = unit_failure(text);
+        CPPL_CHECK(failure.message.starts_with("expected name before '>'"));
+        CPPL_CHECK_EQ(failure.offset, text.find("->") + 1);
+    }
+    // The tokens `-` and `>` keep their own meanings beside the connectives.
+    const auto minus = math::parse_argument("a - b > c ==> d");
+    CPPL_CHECK(is(minus, Form::Binary, "==>"));
+    CPPL_CHECK(is(minus[0], Form::Binary, ">"));
+    CPPL_CHECK(is(minus[0][0], Form::Binary, "-"));
+    const auto negated = math::parse_argument("a <==> -b > c");
+    CPPL_CHECK(is(negated, Form::Binary, "<==>"));
+    CPPL_CHECK(is(negated[1], Form::Binary, ">"));
+    CPPL_CHECK(is(negated[1][0], Form::Unary, "-"));
+}

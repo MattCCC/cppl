@@ -139,3 +139,32 @@ CPPL_TEST(native_tokens_next_to_canonical_connectives_stay_cpp) {
     CPPL_CHECK(native.analysis.contains("accept<operator==>()"));
     CPPL_CHECK(native.analysis.contains("(a <=> b) >= 0"));
 }
+
+// SPEC: FORALL-002
+CPPL_TEST(arrow_is_member_access_in_every_clause) {
+    // With no formal connective the clause is one C++ expression: no
+    // proposition is split at `->` or `<->`, and Clang alone reads the text.
+    const std::string legacy = "law imp(bool a, bool b) proves (a -> b);\n"
+                               "law iff(bool a, bool b) proves (a <-> b);\n"
+                               "law both(int a, int r) proves ((a == 0 -> r == 0) && (a > 0 -> r > 0));\n"
+                               "law negated(bool a, bool b) proves (!(a -> b));\n";
+    const auto plain = project(legacy);
+    CPPL_CHECK(plain.diagnostics.empty());
+    CPPL_CHECK(plain.shapes.empty());
+    for (const std::string_view text : {"a -> b", "a <-> b", "(a == 0 -> r == 0) && (a > 0 -> r > 0)", "!(a -> b)"})
+        CPPL_CHECK(plain.analysis.contains(text));
+
+    // Beside a connective `->` is member access on either side, grouped or not.
+    const auto members = project("struct Node { bool ready; Node* next; };\n"
+                                 "law guarded(Node* p) proves (p != nullptr ==> p->ready);\n"
+                                 "law chained(Node* p) proves (p->next->ready ==> !p->ready <==> p->ready);\n"
+                                 "law grouped(Node* p) proves ((p->ready) && (!p->ready) ==> (p->next->ready));\n");
+    CPPL_CHECK(members.diagnostics.empty());
+    CPPL_CHECK_EQ(members.shapes.size(), std::size_t{3});
+    CPPL_CHECK(shaped(members.shapes.at(0), Kind::Implication, Kind::Expression, Kind::Expression));
+    CPPL_CHECK(shaped(members.shapes.at(1), Kind::Equivalence, Kind::Implication, Kind::Expression));
+    CPPL_CHECK(shaped(members.shapes.at(1).children.at(0), Kind::Implication, Kind::Expression, Kind::Expression));
+    CPPL_CHECK(shaped(members.shapes.at(2), Kind::Implication, Kind::Expression, Kind::Expression));
+    CPPL_CHECK(members.analysis.contains("p->ready"));
+    CPPL_CHECK(members.analysis.contains("p->next->ready"));
+}

@@ -127,6 +127,14 @@ the only assurance for production code (`README.md`, "Status").
 - Mathematical units read `e[i]`, `m[i][j]`, `m[i, j]`, `e.m` and `e.m(args)`
   on any postfix receiver, and a mathematical Law may write several `expects`
   clauses, whose premises form one list in source order (GRAMMAR 3.1).
+- `==>` and `<==>` are the only spellings of implication and equivalence. The
+  development spellings `->` and `<->` are gone, with their migration rule,
+  the member-group test of GRAMMAR 29 and the rule against mixing spellings in
+  one clause: in every clause `->` is C++ member access, also unparenthesized
+  beside a connective (`p != nullptr ==> p->ready`), and a mathematical unit
+  has neither token (FORALL-002, FORALL-003, RFC 0060).
+- Schema units convert the value of any expression with `@N(e)` and `@Z(e)`,
+  as in `@Z(n) == toInt(n)`; a numeral keeps its literal (GRAMMAR 3.1).
 - Two finite indices with equal values give equal results of one function in
   a numeric Law, because each index is its natural value (SCHEMA-029). Such
   laws used to fail with no relation between the two calls. A subtype binder
@@ -1157,14 +1165,17 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   then failed to parse and a formatted contract changed meaning. An edit that
   would part a C++L connective is withheld, so layout changes only whitespace
   (GRAMMAR.md section 49, `format_check`).
-- Mathematical declarations follow GRAMMAR.md section 3.1 on three tokens. A
-  closing `>` before a defining `=`, as in `@def pick(@N n, @Fin<n> i) :
-  @Fin<n>= i;`, was lexed as `>=` and refused. The legacy equivalence `<->`
-  was lexed but every general Law using it was refused with "unsupported
-  universal parameter"; it now means `<==>`. A clause writing a canonical arrow
-  beside a legacy one, such as `proves((P ==> Q) -> (P ==> Q))`, was accepted;
-  it is refused at the legacy token (FORALL-003,
-  `conformance_grammar_productions`, `negative_math_schemas`).
+- `cppl-format` left the header of a `let` without a body to clang-format,
+  which spaced it as C++: `let t:@Z=a+a;` became `let t :@Z= a + a;`. Every
+  binding without a body, also inside a binding's body or an arm, now gets the
+  header `let h : P = ` or `let h = `, its annotation kept as written, and a
+  `cases`, `decompose` or `induction` statement that begins its line is
+  indented to its depth; formatting keeps the evidence of every binding
+  (`formatter_test`, `conformance_format_bindings`).
+- Mathematical declarations follow GRAMMAR.md section 3.1 on closing angles.
+  A closing `>` before a defining `=`, as in `@def pick(@N n, @Fin<n> i) :
+  @Fin<n>= i;`, was lexed as `>=` and refused
+  (`conformance_grammar_productions`, `negative_math_schemas`).
 - Diagnostics name the C++L rule a spelling breaks instead of a C++ parse
   error standing in for it. A verified function's clause written without its
   parentheses, `expects x > 0`, is refused at its word (GRAMMAR.md section

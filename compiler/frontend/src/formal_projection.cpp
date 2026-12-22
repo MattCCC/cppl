@@ -155,7 +155,7 @@ struct IntrinsicCall {
 // qualified nor a member nor a template-id, called with the intrinsic's arity,
 // its argument list closing before `end`. Every other use of the name is
 // ordinary C++. The proposition being read begins at `begin`: what stands
-// before it, such as the `->` of an implication, is not part of the call.
+// before it, such as the `==>` of an implication, is not part of the call.
 std::optional<IntrinsicCall> intrinsic_at(const std::vector<Token>& tokens, std::size_t begin, std::size_t at,
                                           std::size_t end) {
     if (at + 1 >= end || !tokens[at].is(TokenKind::Identifier) || tokens[at + 1].text != "(") {
@@ -230,83 +230,12 @@ std::optional<std::string_view> capability_pointer(const std::vector<Token>& tok
     return tokens[begin + 2].text;
 }
 
-// Whether the tokens are one C++ pointer member access and nothing else: an
-// operand, its postfix operators, at least one of them `->` naming a member,
-// and only prefix operators before it (`p->m`, `!p->ready`, `p->f(x)[i]`). A
-// specification parenthesizes member access exactly this way to keep its C++
-// meaning (GRAMMAR.md 29, SPEC.md FORALL-002); any other parenthesized
-// proposition is read by the specification grammar, its top-level `->` an
-// implication, since `&&` binds tighter than `->` and a conjunction of
-// implications is written with them parenthesized (GRAMMAR.md 33).
-bool member_access(const std::vector<Token>& tokens, std::size_t begin, std::size_t end) {
-    std::size_t at = begin;
-    while (at < end &&
-           (tokens[at].is_punctuator("!") || tokens[at].is_punctuator("*") || tokens[at].is_punctuator("&") ||
-            tokens[at].is_punctuator("-") || tokens[at].is_punctuator("+") || tokens[at].is_punctuator("~") ||
-            tokens[at].is_punctuator("++") || tokens[at].is_punctuator("--"))) {
-        ++at;
-    }
-    // The operand: a name, possibly qualified, `this`, or a parenthesized one.
-    if (at < end && tokens[at].text == "(") {
-        at = matching(tokens, at, end);
-        if (at == end) {
-            return false;
-        }
-        ++at;
-    } else if (at < end && tokens[at].is(TokenKind::Identifier)) {
-        ++at;
-        while (at + 1 < end && tokens[at].is_punctuator("::") && tokens[at + 1].is(TokenKind::Identifier)) {
-            at += 2;
-        }
-    } else {
-        return false;
-    }
-    bool arrow = false;
-    while (at < end) {
-        const Token& token = tokens[at];
-        if (token.is_punctuator("->") || token.is_punctuator(".")) {
-            std::size_t member = at + 1;
-            if (member < end && (tokens[member].is_identifier("template") || tokens[member].is_punctuator("~"))) {
-                ++member;
-            }
-            // FORALL-002. The preprocessing lexer also classifies C++ Boolean
-            // literals as identifiers. Neither can name a pointer member.
-            if (member >= end || !tokens[member].is(TokenKind::Identifier) || tokens[member].is_identifier("true") ||
-                tokens[member].is_identifier("false")) {
-                return false;
-            }
-            arrow = arrow || token.is_punctuator("->");
-            at = member + 1;
-        } else if (token.text == "(" || token.text == "[") {
-            at = matching(tokens, at, end);
-            if (at == end) {
-                return false;
-            }
-            ++at;
-        } else if (token.is_punctuator("++") || token.is_punctuator("--")) {
-            ++at;
-        } else {
-            return false;
-        }
-    }
-    return arrow;
-}
-
-// A parenthesized pointer member access, which keeps its C++ meaning wherever a
-// proposition stands (GRAMMAR.md 29).
-bool parenthesized_member_access(const std::vector<Token>& tokens, std::size_t begin, std::size_t end) {
-    std::size_t inner_begin = begin;
-    std::size_t inner_end = end;
-    strip_parentheses(tokens, inner_begin, inner_end);
-    return inner_begin != begin && member_access(tokens, inner_begin, inner_end);
-}
-
 // Implication is looser than every ordinary C++ operator (GRAMMAR.md 33).
 // Only an arrow outside all brackets splits here. Parenthesized C++ expressions,
 // argument lists and quantifier bodies stay opaque here; Clang alone parses
-// the C++ leaves, and a member access written inside them keeps its C++
-// meaning. Returns `end` when the proposition states no implication, or
-// `unbalanced` when the delimiters do not nest.
+// the C++ leaves, and `->` is always their member access (GRAMMAR.md 29).
+// Returns `end` when the proposition states no implication, or `unbalanced`
+// when the delimiters do not nest.
 constexpr std::size_t kUnbalanced = static_cast<std::size_t>(-1);
 
 // FORALL-003. Do not change the C++ lexer. The two formal operators arrive
@@ -322,39 +251,25 @@ bool canonical_at(const std::vector<Token>& tokens, std::size_t i, std::size_t e
            tokens[i + 1].span.end() == tokens[i + 2].span.offset;
 }
 
-bool canonical_clause(const TokenStream& stream, source::ByteSpan expression) {
-    const auto& tokens = stream.tokens();
-    const auto [begin, end] = token_range(stream, expression);
-    for (auto i = begin; i < end; ++i) {
-        if (canonical_at(tokens, i, end, Kind::Implication) || canonical_at(tokens, i, end, Kind::Equivalence))
-            return true;
-    }
-    return false;
-}
-
-// Legacy equivalence is a contiguous '<' and '->'.
-bool is_equivalence(const std::vector<Token>& tokens, std::size_t begin, std::size_t index) {
-    return index > begin && tokens[index - 1].text == "<" && tokens[index - 1].span.end() == tokens[index].span.offset;
-}
-
-std::size_t implication_operator(const std::vector<Token>& tokens, std::size_t begin, std::size_t end, bool canonical) {
+std::size_t implication_operator(const std::vector<Token>& tokens, std::size_t begin, std::size_t end) {
     for (std::size_t index = begin; index < end; ++index) {
         const auto token = tokens[index].text;
         if (token == "(" || token == "{" || token == "[") {
             index = matching(tokens, index, end);
             if (index == end)
                 return kUnbalanced;
-        } else if (canonical ? canonical_at(tokens, index, end, Kind::Implication) : token == "->") {
+        } else if (canonical_at(tokens, index, end, Kind::Implication)) {
             return index;
         }
     }
     return end;
 }
 
-// Equivalence associates to the left; implication associates to the right.
-// Bracketed C++ expressions remain opaque and are always resolved by Clang.
-std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t begin, std::size_t end, Kind kind,
-                                bool canonical = false) {
+// The last connective of `kind` outside every bracket, or `end`: the split
+// point of a left-associative `&&` or `||`, and of `<==>`, whose earlier
+// occurrence the caller refuses. Bracketed C++ expressions remain opaque and
+// are always resolved by Clang.
+std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t begin, std::size_t end, Kind kind) {
     std::size_t found = end;
     for (std::size_t index = begin; index < end; ++index) {
         const auto token = tokens[index].text;
@@ -362,8 +277,7 @@ std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t be
             index = matching(tokens, index, end);
             if (index == end)
                 return kUnbalanced;
-        } else if ((kind == Kind::Equivalence && (canonical ? canonical_at(tokens, index, end, kind)
-                                                            : token == "->" && is_equivalence(tokens, begin, index))) ||
+        } else if ((kind == Kind::Equivalence && canonical_at(tokens, index, end, kind)) ||
                    (kind == Kind::Disjunction && token == "||") || (kind == Kind::Conjunction && token == "&&")) {
             found = index;
         }
@@ -533,8 +447,8 @@ bool states_resource(const source::ProjectionShape& shape, unsigned depth = 0) {
 
 // `!P` of a proposition P that states formal syntax (GRAMMAR.md 25, SPEC.md
 // LOOP-009, B.4). `!(P || Q)` is stated as `!P && !Q`, `!(P && Q)` as
-// `P -> !Q` and `!(exists (x) { P })` as `forall (x) { !P }`, each equivalent
-// without excluded middle (SPEC.md 7.8); any other P as `P -> false`. A C++
+// `P ==> !Q` and `!(exists (x) { P })` as `forall (x) { !P }`, each equivalent
+// without excluded middle (SPEC.md 7.8); any other P as `P ==> false`. A C++
 // condition is negated by C++'s own `!`.
 FormulaProjection negation(const TokenStream& stream, source::ByteSpan operand, unsigned depth,
                            FormulaContext context) {
@@ -542,8 +456,7 @@ FormulaProjection negation(const TokenStream& stream, source::ByteSpan operand, 
         return {{}, {}, "proposition nesting exceeds the supported limit"};
     const auto& tokens = stream.tokens();
     auto [begin, end] = token_range(stream, operand);
-    if (begin < end &&
-        (parenthesized_member_access(tokens, begin, end) || !contains_formal_syntax(stream, operand, context)))
+    if (begin < end && !contains_formal_syntax(stream, operand, context))
         return {{Kind::Expression, {}}, "!(" + copied(stream, operand) + ")", {}};
     const auto joined = [](Kind kind, const FormulaProjection& left,
                            const FormulaProjection& right) -> FormulaProjection {
@@ -570,8 +483,8 @@ FormulaProjection negation(const TokenStream& stream, source::ByteSpan operand, 
     const std::size_t written = begin;
     const std::size_t after = end;
     strip_parentheses(tokens, begin, end);
-    if (connective_operator(tokens, begin, end, Kind::Equivalence, context.canonical_arrows) == end &&
-        implication_operator(tokens, begin, end, context.canonical_arrows) == end) {
+    if (connective_operator(tokens, begin, end, Kind::Equivalence) == end &&
+        implication_operator(tokens, begin, end) == end) {
         if (const std::size_t at = connective_operator(tokens, begin, end, Kind::Disjunction);
             at != end && at != kUnbalanced)
             return joined(Kind::Conjunction, negated(begin, at), negated(at + 1, end));
@@ -615,7 +528,7 @@ std::string misplaced_form(const TokenStream& stream, source::ByteSpan expressio
         break;
     }
     return "nested or malformed formal syntax is not supported in this proposition: " + std::string(written) +
-           " stands whole, alone or under '!', '&&', '||', '->', '<->' or a quantifier, never inside a C++ "
+           " stands whole, alone or under '!', '&&', '||', '==>', '<==>' or a quantifier, never inside a C++ "
            "expression (SPEC.md SPECEXPR-005)";
 }
 
@@ -625,8 +538,6 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
         return {{}, {}, "proposition nesting exceeds the supported limit"};
     const auto& tokens = stream.tokens();
     auto [begin, end] = token_range(stream, expression);
-    if (parenthesized_member_access(tokens, begin, end))
-        return {{Kind::Expression, {}}, copied(stream, expression), {}};
     strip_parentheses(tokens, begin, end);
     if (begin == end)
         return {{}, {}, "a proposition cannot be empty"};
@@ -638,9 +549,6 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
     const auto is_capability = [](Kind kind) {
         return kind == Kind::Readable || kind == Kind::Writable || kind == Kind::Capabilities ||
                kind == Kind::NullableCapability || is_intrinsic(kind);
-    };
-    const auto connective_word = [](Kind kind) -> std::string {
-        return kind == Kind::Disjunction ? "'||'" : kind == Kind::Implication ? "'->'" : "'<->'";
     };
     const auto spelled = [](Kind kind) -> std::string {
         return kind == Kind::Conjunction   ? "'&&'"
@@ -700,10 +608,10 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
                                          "'" + std::string(name) +
                                              "' states resources, so it stands only as a top-level conjunct of "
                                              "the clause, never under " +
-                                             connective_word(kind) + " (SPEC.md MEM-028)"};
+                                             spelled(kind) + " (SPEC.md MEM-028)"};
             }
         }
-        // `p == nullptr || writable(p)` and `p != nullptr -> writable(p)`
+        // `p == nullptr || writable(p)` and `p != nullptr ==> writable(p)`
         // state one object's capability of `p` wherever `p` is not null,
         // the same name on both sides (SPEC.md VERIFIED-046). Only the
         // capability is projected: the null test is read here.
@@ -727,7 +635,7 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
                                          context.intrinsics
                                              ? "a memory capability stands only as a top-level conjunct of the "
                                                "clause or in a guarded capability, never under " +
-                                                   connective_word(kind) + " (SPEC.md MEM-028, MEM-031)"
+                                                   spelled(kind) + " (SPEC.md MEM-028, MEM-031)"
                                              : "a memory capability combines only with '&&'"};
             }
             // A capability conjoined with an ordinary predicate is an ordinary
@@ -748,31 +656,28 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
             {kind, {left.shape, right.shape}}, "[=]() { (" + left.expression + "); (" + right.expression + "); }", {}};
     };
 
-    const std::size_t equivalence =
-        connective_operator(tokens, begin, end, Kind::Equivalence, context.canonical_arrows);
+    // `<==>` arrives as the three tokens `<=`, `=`, `>`; `==>` as `==`, `>`.
+    const std::size_t equivalence = connective_operator(tokens, begin, end, Kind::Equivalence);
     if (equivalence == kUnbalanced)
         return {{}, {}, "unbalanced proposition delimiters"};
     if (equivalence != end) {
         // Equivalence does not associate (SPEC.md FORALL-003).
-        const std::size_t left = context.canonical_arrows ? equivalence : equivalence - 1;
-        if (const std::size_t other =
-                connective_operator(tokens, begin, left, Kind::Equivalence, context.canonical_arrows);
+        const std::size_t left = equivalence;
+        if (const std::size_t other = connective_operator(tokens, begin, left, Kind::Equivalence);
             other != left && other != kUnbalanced)
             return {{},
                     {},
                     "'<==>' does not associate: parenthesize one side of the chain (SPEC.md FORALL-003)",
-                    context.canonical_arrows ? equivalence : equivalence - 1};
-        if (context.canonical_arrows)
-            return paired(Kind::Equivalence, equivalence, equivalence + 3);
-        return paired(Kind::Equivalence, equivalence - 1, equivalence + 1);
+                    equivalence};
+        return paired(Kind::Equivalence, equivalence, equivalence + 3);
     }
 
     // Implication is right associative, so the first operator carries the rest.
-    const std::size_t arrow = implication_operator(tokens, begin, end, context.canonical_arrows);
+    const std::size_t arrow = implication_operator(tokens, begin, end);
     if (arrow == kUnbalanced)
         return {{}, {}, "unbalanced proposition delimiters"};
     if (arrow != end)
-        return paired(Kind::Implication, arrow, arrow + (context.canonical_arrows ? 2 : 1));
+        return paired(Kind::Implication, arrow, arrow + 2);
 
     if (quantifier_form(tokens, begin, end) == end) {
         const bool existential = tokens[begin].is_identifier("exists");
@@ -922,8 +827,8 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
     const auto& tokens = stream.tokens();
     auto [begin, end] = token_range(stream, expression);
     strip_parentheses(tokens, begin, end);
-    if (implication_operator(tokens, begin, end, context.canonical_arrows) < end ||
-        (context.canonical_arrows && connective_operator(tokens, begin, end, Kind::Equivalence, true) < end))
+    if (implication_operator(tokens, begin, end) < end ||
+        connective_operator(tokens, begin, end, Kind::Equivalence) < end)
         return true;
     for (std::size_t index = begin; index < end; ++index) {
         if (quantifier_form(tokens, index, end) != index)
@@ -936,9 +841,8 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
             return true;
     }
     // An operand of the proposition's own `&&` or `||` that is a parenthesized
-    // proposition states formal syntax where its contents do: `(a -> b) && (c
-    // -> d)` is a conjunction of implications (GRAMMAR.md 33). Reading the form
-    // keeps a parenthesized member access the C++ it is (GRAMMAR.md 29).
+    // proposition states formal syntax where its contents do: `(a ==> b) &&
+    // (c ==> d)` is a conjunction of implications (GRAMMAR.md 33).
     std::size_t operand = begin;
     for (std::size_t index = begin; index <= end; ++index) {
         const bool last = index == end;
@@ -950,14 +854,12 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
         }
         if (!last && tokens[index].text != "&&" && tokens[index].text != "||")
             continue;
-        // So does a negated one: `!(a > 0 -> b > 0)`.
+        // So does a negated one: `!(a > 0 ==> b > 0)`.
         std::size_t group = operand;
         while (group < index && tokens[group].is_punctuator("!"))
             ++group;
         if (group < index && tokens[group].text == "(" && matching(tokens, group, index) == index - 1 &&
-            (group != begin || index != end) &&
-            (group == operand || !parenthesized_member_access(tokens, group, index)) &&
-            formal_at(stream, span_of(tokens, group, index), depth + 1, context))
+            (group != begin || index != end) && formal_at(stream, span_of(tokens, group, index), depth + 1, context))
             return true;
         operand = index + 1;
     }
@@ -967,12 +869,10 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
 } // namespace
 
 bool contains_formal_syntax(const TokenStream& stream, source::ByteSpan expression, FormulaContext context) {
-    context.canonical_arrows = context.canonical_arrows || canonical_clause(stream, expression);
     return formal_at(stream, expression, 0, context);
 }
 
 FormulaProjection project_formula(const TokenStream& stream, source::ByteSpan expression, FormulaContext context) {
-    context.canonical_arrows = context.canonical_arrows || canonical_clause(stream, expression);
     return formula(stream, expression, 0, context);
 }
 

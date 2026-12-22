@@ -38,6 +38,13 @@ fragment of GRAMMAR.md §3.1. Both spell implication `==>` and equivalence
    clause with no formal syntax is C++ and keeps C++ precedence.
 4. In the mathematical fragment the choice operator binds more loosely than
    `<==>`, as before; it is the fragment's own operator, not C++'s.
+5. `==>` and `<==>` are the only spellings of the two connectives. In a
+   clause `->` is always C++ member access; a mathematical unit has neither
+   `->` nor `<->` as a token. The earlier development spellings `->` and
+   `<->` were never released and are gone without a trace: no migration
+   rule, no mixed-unit member test, no compatibility mode and no diagnostic
+   of their own. The ordinary rules reject them: Clang's member access rules
+   in a clause, the fragment's operand rule in a mathematical unit.
 
 Every refusal is reported at the token it is about.
 
@@ -52,7 +59,11 @@ make one of the two readings above silently differ from C++.
 
 The repository writes no unparenthesized chain and no loose operator in a
 connective's operand. A program that did is refused with a diagnostic that
-names the fix; none changes meaning silently.
+names the fix; none changes meaning silently. Every proposition of the
+repository is written with `==>` and `<==>`. A clause written with the old
+spelling now reads member access: Clang refuses it on Boolean operands, and
+on a pointer `p` with a member `m` the text `p -> m` reads that member,
+which is what C++ has always meant by it.
 
 ## Tests
 

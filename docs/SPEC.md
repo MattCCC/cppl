@@ -259,9 +259,8 @@ remains ordinary C++ because no C++L grammatical context has been entered.
 
 Conversely, an `Eq<T>(a, b)` appearing where the specification grammar expects a
 formal proposition denotes C++L propositional equality even if an ordinary C++
-entity named `Eq` is visible. Likewise, top-level `->` in the implication
-position defined by the specification grammar denotes implication rather than
-member access.
+entity named `Eq` is visible. `->` is never a connective: it keeps its C++
+meaning, member access, in every specification and proof context.
 
 [WORD-008] C++L MUST NOT globally reinterpret contextual identifiers or operators outside
 their defined grammatical contexts.
@@ -508,7 +507,7 @@ This does not turn C++ `bool` into the same type as `Prop`.
 
 It is a defined conversion from a pure Boolean expression into a proposition.
 
-[BOOL-002] When the specification grammar consumes tokens such as `&&`, `||`, `->`, `<->`
+[BOOL-002] When the specification grammar consumes tokens such as `&&`, `||`, `==>`, `<==>`
 or `Eq<T>(...)` as formal syntax, those tokens are not first interpreted as one
 complete ordinary C++ Boolean expression. Their C++L logical semantics apply,
 and the ordinary C++ subexpressions forming their operands remain subject to
@@ -694,10 +693,10 @@ storage and erases completely.
 
 ## 7.7 Logical equivalence
 
-`P <-> Q` denotes `(P -> Q) && (Q -> P)` as specified in GRAMMAR.md 30.
+`P <==> Q` denotes `(P ==> Q) && (Q ==> P)` as specified in GRAMMAR.md 30.
 Both directions require explicit valid formal proof evidence. It introduces no
 additional logical assumption. Equivalence is looser than implication and conjunction;
-repeated equivalence associates to the left. It composes with explicit equality,
+it does not associate, so a chain needs parentheses (FORALL-003). It composes with explicit equality,
 quantifiers, implications and conjunctions wherever a proposition is accepted.
 
 ---
@@ -803,27 +802,35 @@ law L(T x)
 therefore denotes the universally quantified implication:
 
 ```text
-forall x : T, P(x) -> Q(x)
+forall x : T, P(x) ==> Q(x)
 ```
 
 Implication introduction adds its premise to the proof context and requires proof
 of its conclusion. Implication elimination requires evidence for both the
 implication and its premise.
 
-[FORALL-002] Within specification/proof grammar, the implication token takes its C++L meaning.
-Ordinary C++ pointer member access `p->member` remains ordinary C++ when parsed as
-an ordinary C++ subexpression. Parentheses may be used to make that boundary
-explicit. The grammar MUST disambiguate the two without changing runtime C++
-semantics.
+[FORALL-002] Within specification/proof grammar, `==>` is implication. Ordinary C++
+pointer member access `p->member` is ordinary C++ everywhere, unparenthesized or
+not, as in `p != nullptr ==> p->ready`: no spelling of a connective shares a
+token with it, so no disambiguation is needed and runtime C++ semantics are
+unchanged.
 
 [FORALL-003] The canonical ASCII spellings of implication and equivalence
-in a specification expression are `==>` and `<==>`. Implication associates
-to the right, equivalence to the left. Equivalence requires both directed
-implications. The tokens `->` and `<=>` retain their C++ meanings in
-canonical clauses. A match arm uses `=>`. Apply [GRAMMAR.md §29](GRAMMAR.md#29-implication)
-before discarding grouping. Legacy proposition syntax there is a migration
-rule only. An error cannot trigger a second interpretation. Preserve the
-selected operators through elaboration, projection and proof replay.
+in a specification expression are `==>` and `<==>`. From tightest to
+loosest the connectives are `&&`, `||`, `==>`, `<==>`, all looser than the
+C++ operators that bind more tightly than `&&`. Implication associates to
+the right. Equivalence does not associate: a chain `a <==> b <==> c` is
+ill-formed and needs parentheses. An operand of a formal connective that
+holds the C++ conditional operator or an assignment outside brackets is
+ill-formed and needs parentheses around that C++ expression
+([GRAMMAR.md §33](GRAMMAR.md#33-precedence)). Equivalence requires both directed
+implications. These are the only spellings of the two connectives: the
+tokens `->` and `<=>` keep their C++ meanings, and a mathematical unit has
+neither `->` nor `<->` as a token ([GRAMMAR.md §3.1](GRAMMAR.md#31-mathematical-law-units)).
+A match arm uses `=>`. Apply [GRAMMAR.md §29](GRAMMAR.md#29-implication)
+before discarding grouping. An error cannot trigger a second interpretation.
+Preserve the selected operators through elaboration, projection and proof
+replay.
 
 ---
 
@@ -1058,7 +1065,7 @@ verification interface seen by its users.
 
 Read this section together with [implication](#82-implication),
 [the two mathematical grammars](GRAMMAR.md#31-mathematical-law-units)
-and [the mixed C++ boundary](GRAMMAR.md#29-implication).
+and [the C++ boundary](GRAMMAR.md#29-implication).
 See [RFC 0049](rfcs/0049-parametric-laws.md) for examples
 and [STATUS.md](STATUS.md) for implementation coverage.
 
@@ -3013,8 +3020,8 @@ Profile resource clauses follow MEM-028 and MEM-031.
 | --- | --- | --- |
 | `P && Q` | Always | Where `P` holds |
 | `P \|\| Q` | Always | Where `P` fails |
-| `P -> Q` | Always | Where `P` holds |
-| `P <-> Q` | Always | Always |
+| `P ==> Q` | Always | Where `P` holds |
+| `P <==> Q` | Always | Always |
 
 [SPECEXPR-008] The table leaves the evidence rules of §§7.6–7.8 and
 §8.2 unchanged. A false premise must itself be defined. A true second disjunct
@@ -3054,7 +3061,7 @@ is one inside a quantifier's body.
 
 ## 14.4 Contextual formal operators
 
-Inside specification/proof grammar, `Eq`, `forall`, `exists`, `->`, `<->`, `&&`,
+Inside specification/proof grammar, `Eq`, `forall`, `exists`, `==>`, `<==>`, `&&`,
 `||`, the memory predicates and other forms explicitly defined by C++L have their
 formal meanings. Outside those grammatical contexts, identically spelled names
 and operators retain ordinary C++ meaning.
