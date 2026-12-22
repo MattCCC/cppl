@@ -383,6 +383,57 @@ Definition native_kernel_sound_when_admitted : Prop := forall c after r publishe
     forall M : model (model_context c), Semantics.holds (m_carrier _ M) (m_interp _ M) [] P.
 
 (* ------------------------------------------------------------------------ *)
+(* Revision tokens.                                                          *)
+
+(* Whether a value carries the shared token k somewhere. The revision of a
+   Context is such a token. *)
+Fixpoint carries (k : nat) (v : value) : bool :=
+  let all := fix all (vs : list value) := match vs with [] => false | v :: vs => carries k v || all vs end in
+  let fields := fix fields (fs : list (sym * value)) := match fs with
+    | [] => false | (_, v) :: fs => carries k v || fields fs end in
+  let rows := fix rows (rs : list (value * value)) := match rs with
+    | [] => false | (a, b) :: rs => carries k a || carries k b || rows rs end in
+  match v with
+  | VShared (Some j) => Nat.eqb j k
+  | VObj _ fs => fields fs
+  | VVec _ vs | VInit vs => all vs
+  | VOpt _ (Some v) | VExp _ _ _ v | VUnexpected v | VAlt _ v | VUniq (Some v) => carries k v
+  | VMap _ _ _ rs => rows rs
+  | _ => false
+  end.
+
+(* Every token an object of the store carries is below the counter: the
+   machine makes a token in one place, from the counter, and moves the counter
+   on. An argument given as a value carries only such tokens; one given as a
+   place lies in the store. *)
+Definition tokens_below (s : state) : Prop :=
+  forall a c, lookup a (memory s) = Some c -> forall k, carries k (contents c) = true -> (k < next s)%nat.
+Definition passes_below (n : nat) (r : rv) : Prop :=
+  match r with RVal v => forall k, carries k v = true -> (k < n)%nat | RLoc _ | RMove _ => True end.
+
+(* The machine starts with no object, and every function of the kernel
+   sources keeps the tokens below the counter: on every platform, at every
+   depth and on every ending it leaves such a store, does not move the counter
+   back, and returns only tokens below the counter it leaves. *)
+Definition tokens_start_below : Prop := tokens_below (State [] 0).
+Definition tokens_stay_below : Prop := forall E i args d s o,
+  tokens_below s -> Forall (passes_below (next s)) args -> kernel E i args d s = Some o ->
+  match o with
+  | Returned t r => tokens_below t /\ (next s <= next t)%nat /\ passes_below (next t) r
+  | Raised t _ => tokens_below t /\ (next s <= next t)%nat
+  | Undefined | Terminated => True
+  end.
+
+(* The revision define issues is new: no object of the store define was
+   called on carries it. So a Context holds the revision of another only by
+   being copied or moved from it. *)
+Definition revision_is_new : Prop := forall x after r d revision,
+  extendable x -> tokens_below (store_before x) ->
+  run_define x = Some (Returned after r) ->
+  fetch (memory after) (context_place x) = Some (enc_context (context_definitions x ++ [d]) (Some revision)) ->
+  forall a c, lookup a (memory (store_before x)) = Some c -> carries revision (contents c) = false.
+
+(* ------------------------------------------------------------------------ *)
 (* The order of operands.                                                    *)
 
 (* The operands of a group that names nothing moved and is no braced list are
