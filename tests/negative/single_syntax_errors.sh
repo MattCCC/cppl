@@ -3,8 +3,9 @@
 # A refused syntax rule is one error at its exact token, with no follow-up
 # error, under every supported standard, and no object or evidence is
 # written: a chain of `<==>` without parentheses, a clause out of order, a
-# second `proves` or `invariant`, and a binding proved by a body without the
-# proposition it proves. Independent defects of one unit are each reported
+# second `proves` or `invariant`, a binding proved by a body without the
+# proposition it proves, and a binding written with the withdrawn `const`
+# spellings. Independent defects of one unit are each reported
 # once, at their own position. Each message of these rules cites its rule.
 set -euo pipefail
 cppl=$1
@@ -139,6 +140,39 @@ law twice(@Z a)
     let h = {
         exact refl_eq(a);
     }
+}
+CPP
+
+# The withdrawn `const` spellings of a binding are no statement of a proof
+# body: the ordinary refusal of a word that begins none, once, at `const`, in
+# a concrete proof and in the body of a mathematical Law, and nothing names a
+# spelling of its own.
+statement="'const' does not begin a proof statement this implementation supports"
+reject "5:5|$statement" <<'CPP'
+law same(unsigned x) proves (x == x);
+proof uses(unsigned x)
+    proves (x == x)
+{
+    const proof<x == x> h = same(x);
+    exact h;
+}
+CPP
+reject "5:5|$statement" <<'CPP'
+law idem(@Type T, @Fn<T, T, T> op, T a)
+    expects (i : forall(T x){op(x, x) == x})
+    proves (op(a, a) == a)
+{
+    const proof h = i(a);
+    exact h;
+}
+CPP
+reject "5:5|$statement" <<'CPP'
+law idem(@Type T, @Fn<T, T, T> op, T a)
+    expects (i : forall(T x){op(x, x) == x})
+    proves (op(a, a) == a)
+{
+    const @Z n = @Z(1);
+    exact i(a);
 }
 CPP
 
