@@ -608,7 +608,13 @@ name, and so are calls through a pointer or reference to a function, of member
 functions, overloaded operators and builtins, of functions the unit does not
 define, and calls using a default argument or standing anywhere else
 (`unit_resource_calls_test`, `e2e_memory_safety_profile`, in C++17, C++20,
-C++23 and C++26). A function whose certificate the producer cannot build or
+C++23 and C++26). A function reserved to the implementation (MEM-052) -- one
+with C language linkage, which may be a function of the C library whose meaning
+the compiler may assume, or one declared in `std`, `stdN` or `posix` -- is
+refused by name where it is defined and at every call; a function of the same
+name in a namespace of the program's, or with C++ language linkage, is lowered
+as any other (`unit_resource_hardening_test`, `e2e_memory_safety_profile` with
+`reserved_names.cpp`). A function whose certificate the producer cannot build or
 whose obligations the kernel does not prove is left out and the document made
 again without it; but where the document exceeds a serialization bound, does
 not read back as written, or the independent checker rejects it, no function

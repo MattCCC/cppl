@@ -124,6 +124,40 @@ bool resource_is_call(CXCursor expression) {
     return clang_getCursorKind(without_parentheses(expression)) == CXCursor_CallExpr;
 }
 
+// A function with C language linkage may be a function of the C library: its
+// name is reserved to the implementation where the C library declares it with
+// external linkage ([extern.names]), and Clang gives such a declaration the
+// library function's meaning, which its optimizer uses whatever the body
+// says (a builtin). libclang reports no builtin, so every function with C
+// language linkage is refused, which Clang's USR shows by naming no parameter
+// type. A namespace `std`, `posix` or `std` followed by digits is reserved
+// ([namespace.std], [namespace.posix], [namespace.future]): a program that
+// defines a function there is undefined.
+std::optional<std::string> resource_reserved(CXCursor function) {
+    if (clang_getCursorKind(function) == CXCursor_FunctionDecl) {
+        const std::string usr = take(clang_getCursorUSR(function));
+        if (!usr.empty() && usr.find('#') == std::string::npos) {
+            return "it has C language linkage, so it may be a function of the C library, whose name is reserved "
+                   "and whose meaning the compiler may assume";
+        }
+    }
+    std::optional<std::string> outermost;
+    for (CXCursor parent = clang_getCursorSemanticParent(function);
+         clang_Cursor_isNull(parent) == 0 && clang_getCursorKind(parent) != CXCursor_TranslationUnit;
+         parent = clang_getCursorSemanticParent(parent)) {
+        if (clang_getCursorKind(parent) == CXCursor_Namespace) {
+            outermost = take(clang_getCursorSpelling(parent));
+        }
+    }
+    if (outermost.has_value() && (*outermost == "posix" || (outermost->starts_with("std") &&
+                                                            std::ranges::all_of(outermost->substr(3), [](char c) {
+                                                                return c >= '0' && c <= '9';
+                                                            })))) {
+        return "it is declared in the namespace '" + *outermost + "', which is reserved to the implementation";
+    }
+    return std::nullopt;
+}
+
 // A value that may be a call, possibly converted between scalars; any other
 // value as MEM-049 lowers it.
 ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::top_value(CXCursor expression) {
@@ -198,6 +232,10 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
         return std::unexpected(refuse(call, "a call of '" + name +
                                                 "', which a system header defines, is not modeled by the resource "
                                                 "program"));
+    }
+    if (const std::optional<std::string> reserved = resource_reserved(definition)) {
+        return std::unexpected(refuse(call, "a call of '" + name + "', a function reserved to the implementation (" +
+                                                *reserved + "), is not modeled by the resource program"));
     }
     if (clang_Cursor_isVariadic(definition) != 0) {
         return std::unexpected(

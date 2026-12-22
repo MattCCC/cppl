@@ -287,4 +287,9 @@ class ResourceLowering {
 // Whether `expression`, without parentheses, is a call.
 [[nodiscard]] bool resource_is_call(CXCursor expression);
 
+// Why the function `function` is reserved to the implementation, which
+// MEM-052 and MEM-058 refuse to define or call: it has C language linkage, or
+// is declared in a namespace C++ reserves. None where it is not.
+[[nodiscard]] std::optional<std::string> resource_reserved(CXCursor function);
+
 } // namespace cppl::clangbridge::detail
