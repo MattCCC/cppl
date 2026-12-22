@@ -271,8 +271,16 @@ section is the maintainers' reference for the mechanics.
   `revision_is_new` is the obligation that, on such a store, no object carries
   the revision `define` issues. What the code of a caller does to its store
   between calls is the `revision-tokens` row of `audit/residual_trust.tsv`.
+- **Objects.** `calls_leave_objects` is the obligation that every function of
+  the kernel sources ends with exactly the objects it was called with, when it
+  returns and when it raises, on every platform. Its premises are those of
+  `tokens_stay_below`. It does not say what the objects hold afterwards.
 - **Composition.** `refinement_suffices` derives `native_kernel_soundness`
   from `native_kernel_refinement` through `kernel_check_at_normal_sound`.
+  `native_kernel_sound_when_built` composes `check` with the runs of `define`
+  that built its Context: `define_builds` holds of the definitions a Context
+  has after runs of `define` from the default one, and the obligation asks
+  nothing else about those definitions of the caller.
   Statements are fixed in `audit/statements.lock`; obligations and trust are
   in `audit/obligations.tsv` and `audit/residual_trust.tsv`.
   `verify_native_obligations.sh` lists open rows; `--complete` fails while one

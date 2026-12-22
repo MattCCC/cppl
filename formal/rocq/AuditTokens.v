@@ -246,6 +246,9 @@ Print Assumptions NativeKernelTokens.tokens_below_under.
 Print Assumptions NativeKernelTokens.passes_below_under.
 Print Assumptions NativeKernelTokens.start_tokens_below.
 Print Assumptions NativeKernelTokens.kernel_tokens_below.
+Print Assumptions NativeKernelTokens.shadows_roots.
+Print Assumptions NativeKernelTokens.frame_objects.
+Print Assumptions NativeKernelTokens.kernel_leaves_objects.
 Print Assumptions NativeKernelTokens.new_revision_is_new.
 Print Assumptions NativeKernelTokens.offered_below.
 Print Assumptions NativeKernelTokens.offered_passes.
@@ -255,6 +258,3 @@ Print Assumptions NativeKernelTokens.a_call_below.
 Print Assumptions NativeKernelTokens.offered_extended.
 Print Assumptions NativeKernelTokens.offered_holds.
 Print Assumptions NativeKernelTokens.a_new_revision.
-Print Assumptions NativeKernelTokens.reached_below.
-Print Assumptions NativeKernelTokens.reached_revision_is_new.
-Print Assumptions NativeKernelTokens.offered_reached.

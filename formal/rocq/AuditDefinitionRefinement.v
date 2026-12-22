@@ -25,4 +25,7 @@ Print Assumptions NativeKernelDefinitionWitnesses.defined_callable.
 Print Assumptions NativeKernelDefinitionWitnesses.defined_says.
 Print Assumptions NativeKernelDefinitionWitnesses.defined_context_publishes.
 Print Assumptions NativeKernelDefinitionWitnesses.the_run_is.
+Print Assumptions NativeKernelDefinitionWitnesses.the_run_publishes.
 Print Assumptions NativeKernelDefinitionWitnesses.a_published_admitted_call.
+Print Assumptions NativeKernelDefinitionWitnesses.five_built.
+Print Assumptions NativeKernelDefinitionWitnesses.a_published_built_call.

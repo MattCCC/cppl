@@ -1,0 +1,4 @@
+From CppL Require NativeKernelReachedTokens.
+Print Assumptions NativeKernelReachedTokens.reached_below.
+Print Assumptions NativeKernelReachedTokens.reached_revision_is_new.
+Print Assumptions NativeKernelReachedTokens.offered_reached.
