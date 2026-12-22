@@ -3018,7 +3018,7 @@ Section GuardWitnesses.
   Proof. intros. unfold genter. rewrite length_firstn. apply Nat.le_min_l. Qed.
 End GuardWitnesses.
 
-(* SCHEMA-068 (l5). An observation of the bound index under an existential
+(* SCHEMA-068. An observation of the bound index under an existential
    is replaced by a universally quantified value restricted by facts the
    actual observation satisfies; the witness for every such value is then a
    witness for the actual call. *)
@@ -3028,7 +3028,7 @@ Theorem observed_call_witness : forall (I A : Type) (D : I -> Prop) (f : I -> A)
     (exists i, D i /\ forall y, C i y -> P i y) -> exists i, D i /\ P i (f i).
 Proof. intros I A D f C P F [i [Di H]]. exists i. split; [exact Di | exact (H _ (F i))]. Qed.
 
-(* SCHEMA-012, SCHEMA-031 (l5). Each distinct call of a function parameter
+(* SCHEMA-012, SCHEMA-031. Each distinct call of a function parameter
    of a quotient Law is a universal slot related to the other calls only by
    congruence; the actual calls are one instance of those slots. *)
 Definition call_congruent {X Y : Type} (xs : list X) (ys : list Y) :=
@@ -3042,7 +3042,7 @@ Proof.
   intros i j x Hi Hj. rewrite !nth_error_map, Hi, Hj. reflexivity.
 Qed.
 
-(* SCHEMA-029 (l5). Equations derived from the premises by reflexivity,
+(* SCHEMA-029. Equations derived from the premises by reflexivity,
    symmetry, transitivity and congruence at any type, bounded or not, are
    true wherever the premises are. *)
 Inductive congruence_derivable (E : forall A : Type, A -> A -> Prop) : forall A : Type, A -> A -> Prop :=
@@ -3069,7 +3069,7 @@ Proof.
   - exact (CD_apply E B C (g y1) x2 y2 D2).
 Qed.
 
-(* SCHEMA-027 (l5). `@Z(e)` of a natural is the order- and operation-
+(* SCHEMA-027. `@Z(e)` of a natural is the order- and operation-
    preserving embedding; `@N(e)` of an integer is defined at a nonnegative
    value only, where it is the inverse. *)
 Theorem integer_conversion_embedding : forall a b : nat,
