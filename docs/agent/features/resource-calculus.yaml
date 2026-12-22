@@ -105,6 +105,7 @@ tests:
     - tests/unit/resource_contract_test.cpp
     - tests/unit/resource_terms_test.cpp
     - tests/unit/resource_check_test.cpp
+    - tests/unit/certificate_mutation_test.cpp
     - tests/unit/certificate_text_test.cpp
   end_to_end:
     - tests/e2e/resource_recheck.sh
