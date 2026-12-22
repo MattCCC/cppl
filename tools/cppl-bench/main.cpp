@@ -18,14 +18,14 @@ constexpr int kMaxTrials = 20;
 constexpr std::string_view kHelp = R"(Usage: cppl-bench --adapter=<program> --model=<label> --out=<directory>
                   --repo=<directory> --allow-execution [options]
 
-Gives a coding agent small C++L tasks, with and without the C++L skills, and
+Gives a coding agent small C++L tasks, with and without the CPPL skills, and
 judges its answers by the compiler and by running them (ai/benchmark/README.md).
 
   --adapter=<program>   Reads one JSON request on standard input and writes
                         {"body": "...", "tokens": 123} on standard output.
   --model=<label>       Names the model and its settings in the results.
   --out=<directory>     A new directory for the results.
-  --repo=<directory>    The C++L source tree that matches the compiler.
+  --repo=<directory>    The CPPL source tree that matches the compiler.
   --allow-execution     Required: the adapter, and the programs built from its
                         answers, run as you. Use an isolated machine.
   --trials=<count>      1 to 20 (default: 1).

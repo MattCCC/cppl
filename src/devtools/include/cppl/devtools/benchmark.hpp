@@ -1,6 +1,6 @@
 #pragma once
 
-// A small comparison of coding agents with and without the C++L skills
+// A small comparison of coding agents with and without the CPPL skills
 // (ai/benchmark/README.md). A model is behind an adapter, a program that reads
 // one request and writes one answer.
 
@@ -17,7 +17,7 @@ struct BenchmarkOptions {
     std::filesystem::path adapter;
     std::string model;
     std::filesystem::path output;      // a directory that does not exist yet
-    std::filesystem::path source_tree; // the C++L source tree, for its tasks, guide and skills
+    std::filesystem::path source_tree; // the CPPL source tree, for its tasks, guide and skills
     int trials = 1;
 };
 

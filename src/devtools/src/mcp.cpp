@@ -212,7 +212,7 @@ McpServer::McpServer(Compiler compiler, const fs::path& workspace, const fs::pat
     }
     std::ranges::sort(document_names_);
     if (!std::ranges::binary_search(document_names_, "STATUS.md")) {
-        throw Failure("'" + documents.string() + "' does not hold C++L's documents");
+        throw Failure("'" + documents.string() + "' does not hold CPPL's documents");
     }
 }
 
@@ -224,7 +224,7 @@ Value McpServer::tools() const {
     explained.set("obligation", string_schema(64));
 
     Value out = Value::array();
-    out.push_back(tool("cppl_version", "The identity of the C++L compiler in use.", Value::object(), {}));
+    out.push_back(tool("cppl_version", "The identity of the CPPL compiler in use.", Value::object(), {}));
     out.push_back(tool("cppl_check", "Verify one C++L source of the workspace. Writes nothing.", unit, {"path"}));
     out.push_back(tool("cppl_prove",
                        "Verify one C++L source and list how each proof obligation ended: PROVEN, TRUSTED or "
@@ -248,11 +248,11 @@ Value McpServer::tools() const {
         tool("cppl_format", "The canonical formatting of one file. Does not change the file.", path, {"path"}));
     if (!documents_.empty()) {
         out.push_back(tool("cppl_capabilities",
-                           "The start of STATUS.md: what this C++L provides, and what it does not yet.",
+                           "The start of STATUS.md: what this CPPL provides, and what it does not yet.",
                            Value::object(), {}));
         Value query = object({{"query", string_schema(200)}});
         query.set("document", name_schema(document_names_));
-        out.push_back(tool("cppl_search_docs", "Find lines of C++L's documents that contain a text, in any case.",
+        out.push_back(tool("cppl_search_docs", "Find lines of CPPL's documents that contain a text, in any case.",
                            query, {"query"}));
     }
     return out;
@@ -454,7 +454,7 @@ Value McpServer::initialize(const Value& id, const Value* parameters) {
                 {"capabilities", object({{"tools", Value::object()}})},
                 {"serverInfo", object({{"name", "cppl-mcp"}, {"version", version_}})},
                 {"instructions",
-                 "Tools of the C++L compiler over one workspace. A claim is proven only when cppl_prove lists it as "
+                 "Tools of the CPPL compiler over one workspace. A claim is proven only when cppl_prove lists it as "
                  "PROVEN; a source that compiles may prove nothing. A verdict is about one source as it is now."}}));
 }
 

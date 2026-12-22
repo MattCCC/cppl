@@ -334,13 +334,13 @@ std::string badge(const Value& report) {
     // Counts only: nothing the report spells reaches the markup.
     const std::string detail =
         summary.find("proven")->dump() + " proven · " + summary.find("unresolved_obligations")->dump() + " unresolved";
-    const std::string title = "C++L report: " + detail + "; report scope only";
+    const std::string title = "CPPL report: " + detail + "; report scope only";
     return R"(<svg xmlns="http://www.w3.org/2000/svg" width="320" height="24" role="img" aria-label=")" + title +
            R"("><title>)" + title +
            R"(</title><rect width="320" height="24" rx="4" fill="#454b54"/>)"
            R"(<rect x="99" width="221" height="24" fill="#53677c"/>)"
            R"(<g fill="#fff" font-family="Verdana,sans-serif" font-size="11" text-anchor="middle">)"
-           R"(<text x="49" y="16">C++L report</text><text x="209" y="16">)" +
+           R"(<text x="49" y="16">CPPL report</text><text x="209" y="16">)" +
            detail + "</text></g></svg>\n";
 }
 
