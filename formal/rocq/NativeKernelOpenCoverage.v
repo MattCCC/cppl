@@ -33,9 +33,7 @@
 
    Not stated: the counterparts for Context::define. The guarded text of
    context.cpp is in RFC 0069 only, and a Definition object with gaps has no
-   tree here.
-
-   Nothing in this module has been compiled. *)
+   tree here. *)
 From Stdlib Require Import String List ZArith Bool Permutation.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel EvidenceReplay ContextAdmission
   NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine
