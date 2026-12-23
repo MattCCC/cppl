@@ -154,13 +154,18 @@ class Rule {
         return version.value < function_.versions && !holds_version(state_, version);
     }
 
-    // The variable a value lands in, and the one its old value moves to,
-    // which nothing mentions yet (MEM-020).
+    // The variable a value lands in, and the one its old value moves to, of
+    // the same type, which nothing mentions yet (MEM-020). A closure speaks of
+    // the values of each variable's type alone, so an old value outside the
+    // type of the variable that keeps it would escape every closure.
     Checked<void> renames(LogicalVar target, LogicalVar saved, const kernel::Term* value) const {
         const auto count = static_cast<std::uint32_t>(function_.logical.size());
         if (target.value >= count || saved.value >= count || target.value < facts_.parameters ||
             saved.value < facts_.parameters || target == saved) {
             return fail("assigns a parameter or a variable the function does not have, or saves it in itself");
+        }
+        if (!(function_.logical[saved.value] == function_.logical[target.value])) {
+            return refuse("MEM-020", at(index_) + ": saves the old value in a variable of another type");
         }
         const bool used = state_mentions(state_, saved) ||
                           std::any_of(context_.begin(), context_.end(),

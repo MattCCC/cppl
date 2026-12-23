@@ -511,9 +511,9 @@ Definition proof_tests (sig : nat -> option (list ty * ty)) (P : program) (f : f
   node_tests sig f np (n_op nd) ++
   ask "edges of the kinds an operation leaves by, each once" (edges_exact P f nd) ++
   match n_op nd with
-  | OCall k args ptrs rs _ _ =>
+  | OCall k args ptrs rs svs _ =>
       match resolve P f k, np_instantiation np with
-      | Some t, Some ins => call_tests sig f (target_summary t) (ns_resources (np_input np)) ins args ptrs rs
+      | Some t, Some ins => call_tests sig f (target_summary t) (ns_resources (np_input np)) ins args ptrs rs svs
       | _, _ => []
       end
   | OReturn ts qs => return_tests sig f np ts qs

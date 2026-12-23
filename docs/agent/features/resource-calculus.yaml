@@ -146,6 +146,7 @@ tests:
     - tests/fixtures/resource_reference/covered_value.records
   negative:
     - tests/fixtures/negative/resource_reference/README.md
+    - tests/fixtures/negative/resource_reference/saved.disagreement.records
     - tests/fixtures/negative/twins/resource_reference_shared.cpp
   fuzz:
     - tests/fuzz/certificate.cpp

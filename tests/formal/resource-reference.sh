@@ -124,7 +124,7 @@ for bad in "$NEGATIVE"/*.records; do
     fi
     negatives=$((negatives + 1))
 done
-[[ $negatives -ge 14 ]] || fail "expected at least 14 negative records, found $negatives"
+[[ $negatives -ge 15 ]] || fail "expected at least 15 negative records, found $negatives"
 
 # No input, and an input with no record, are refused as usage and transport errors.
 status=0

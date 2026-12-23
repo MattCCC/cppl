@@ -186,6 +186,18 @@ Definition join_version (f : function) (v : version) : bool := (v <? fn_versions
 Definition typed (sig : nat -> option (list ty * ty)) (tys : list ty) (t : term) (T : ty) : bool :=
   teq (type_of sig tys t) T.
 
+(* Whether the variable y an old value is saved in is of the type of the
+   variable x it saves (check_rules.cpp renames; check_call.cpp results;
+   MEM-020). A closure speaks only of the values of its variables' types: a
+   byte's 5 saved in a boolean is none of them, and a closure over that
+   boolean proves false where an execution arrives. A variable the function
+   does not have is asked about by node_tests. *)
+Definition same_type (tys : list ty) (x y : lvar) : bool :=
+  match nth_error tys x, nth_error tys y with
+  | Some T, Some U => ty_eqb T U
+  | _, _ => true
+  end.
+
 (* ------------------------------------------------------------------------ *)
 (* Summaries (check_summary.cpp summary_well_formed).                        *)
 
@@ -313,9 +325,10 @@ Definition op_tests (sig : nat -> option (list ty * ty)) (f : function) (np : no
   let n := List.length (fn_logical f) in
   let R := ns_resources (np_input np) in
   match op with
-  | OAssign t v _ =>
+  | OAssign t v s =>
       [("a value of its target's type"%string,
           match nth_error (fn_logical f) t with Some T => typed sig (fn_logical f) v T | None => false end);
+       ("an old value saved in a variable of its type"%string, same_type (fn_logical f) t s);
        ("a variable naming a stored leaf's contents not assigned"%string,
           forallb (fun s => match contents_of (fn_contents f) (ch_version (sd_holder s)) with
                             | Some y => negb (Nat.eqb y t)
@@ -333,7 +346,10 @@ Definition op_tests (sig : nat -> option (list ty * ty)) (f : function) (np : no
       [("objects begun of a stride"%string, 1 <=? s);
        ("objects begun in a live state"%string, not_absent est);
        ("objects begun at a new version"%string, fresh_version f R v)]
-  | ORead _ _ _ _ v | OReadPointer _ _ v => ask "a read at the version held" (reads_version R (np_chunk np) v)
+  | ORead t s _ _ v =>
+      [("a read at the version held"%string, reads_version R (np_chunk np) v);
+       ("an old value saved in a variable of its type"%string, same_type (fn_logical f) t s)]
+  | OReadPointer _ _ v => ask "a read at the version held" (reads_version R (np_chunk np) v)
   | OWrite _ _ v => ask "a write at a new version" (fresh_version f R v)
   | OEnd _ _ v => ask "objects ended at a new version" (fresh_version f R v)
   | OLaunder _ _ _ s => ask "a pointer laundered of a stride" (1 <=? s)
@@ -388,7 +404,7 @@ Definition left_versions (sm : summary) : list version :=
    nothing to ask (ResourceCheckImplied.saved_mentioned_nowhere,
    fresh_mentioned_nowhere). *)
 Definition call_tests (sig : nat -> option (list ty * ty)) (f : function) (sm : summary) (R : rstate)
-    (ins : instantiation) (args : list term) (ptrs : list pvar) (rs : list lvar) : tests :=
+    (ins : instantiation) (args : list term) (ptrs : list pvar) (rs svs : list lvar) : tests :=
   let tys := fn_logical f in
   let vm := in_versions ins in
   let rm := combine (in_regions ins) (in_generations ins) in
@@ -404,6 +420,8 @@ Definition call_tests (sig : nat -> option (list ty * ty)) (f : function) (sm : 
    ("no version a call names of named contents"%string,
       forallb (fun v => unversioned (fn_contents f) (vmap_version vm v)) (required_versions sm ++ left_versions sm));
    ("results of the summary's types"%string, both (fun r T => teq (nth_error tys r) T) rs (sm_logical_results sm));
+   ("results' old values saved in variables of their types"%string,
+      forallb (fun x => same_type tys (fst x) (snd x)) (combine rs svs));
    ("places the callee needs alive held alive"%string,
       forallb (fun fp => existsb (fun c => fp_eqb (ch_fp c) (inst_fp (args ++ in_logical ins) rm fp) &&
                                            not_absent (ch_state c)) (rs_chunks R)) (sm_live sm))].
