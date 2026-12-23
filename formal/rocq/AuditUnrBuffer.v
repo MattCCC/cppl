@@ -1,9 +1,10 @@
 (* The assumptions of the machine that runs the kernel's FrameBuffer from
    its parsed text, of the inventory of what the kernel's text does with a
-   buffer, and of the contract of every member function that text reaches.
+   buffer, of the contract of every member function that text reaches, and
+   of each contract as a statement about the library operation.
    Every answer must be "Closed under the global context". *)
 From CppL Require Import NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferCode
-  NativeUnrBufferLogic NativeUnrBufferContracts.
+  NativeUnrBufferLogic NativeUnrBufferContracts NativeUnrBufferAgreement.
 
 (* The machine: it never sticks, a Fault stops it, its run is the only one,
    and its notes carry the allocator's questions in source order. *)
@@ -46,3 +47,18 @@ Print Assumptions NativeUnrBufferContracts.append_room_alike.
 Print Assumptions NativeUnrBufferContracts.reserve_asks_alike.
 Print Assumptions NativeUnrBufferContracts.reserve_room_alike.
 Print Assumptions NativeUnrBufferContracts.append_refusal_unreached.
+
+(* The same runs against the library operation of source_host, on the store
+   client code sees. *)
+Print Assumptions NativeUnrBufferAgreement.view_buffer.
+Print Assumptions NativeUnrBufferAgreement.others_apart_intro.
+Print Assumptions NativeUnrBufferAgreement.constructor_agrees.
+Print Assumptions NativeUnrBufferAgreement.destructor_agrees.
+Print Assumptions NativeUnrBufferAgreement.size_agrees.
+Print Assumptions NativeUnrBufferAgreement.index_agrees.
+Print Assumptions NativeUnrBufferAgreement.span_agrees.
+Print Assumptions NativeUnrBufferAgreement.pop_back_agrees.
+Print Assumptions NativeUnrBufferAgreement.clear_agrees.
+Print Assumptions NativeUnrBufferAgreement.reserve_agrees.
+Print Assumptions NativeUnrBufferAgreement.push_back_copy_agrees.
+Print Assumptions NativeUnrBufferAgreement.push_back_move_agrees.

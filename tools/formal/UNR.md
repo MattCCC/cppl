@@ -149,7 +149,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | Row | What closes it | State |
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | proved for a group in which at most one operand takes a step (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), with `kernel_refined` for the machine that arranges it. Open for the 16 groups of `NativeUnrOrderSurvey.as_written` ([below](#the-groups-that-stay-as-written)) and for the parameters |
-| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved; the member functions run from their text with a contract for each ([what is proved](#what-is-proved-of-framebuffer)); the host that joins them to client code is not written |
+| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved; the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the host that joins them to client code is not written |
 | `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
 | `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
@@ -303,6 +303,7 @@ all are closed.
 | `NativeUnrBufferCode` | Each member function reduced once to its operations and proved equal to its translation, and the inventory of members and uses by computation |
 | `NativeUnrBufferLogic` | `reach` and `bwp`: the run from a configuration ends, without a Fault, in a state the postcondition holds of |
 | `NativeUnrBufferContracts` | `buffer_at`, one contract for each member function client code reaches, and the agreement of the allocator's questions with the library operation |
+| `NativeUnrBufferAgreement` | Each contract as a statement about the library operation of `source_host` on the store client code sees, and `handed`, what client code is given for a result that points into the storage |
 
 A contract holds for every platform and every store in which the buffer is
 represented. `buffer_at` says what that is: the header is the content of the
@@ -344,10 +345,37 @@ The text and the library operation differ in three places.
 * Growth reads every element to move it. A buffer with an element that is
   moved from or not initialized has no contract for `push_back` or `reserve`.
 
-Two things are not proved yet. The contracts are stated about the header and
-the storage. The host needs each as a statement about the run of the library
-operation on the store client code sees (`view`). The host itself is the
-other.
+Each contract is also proved as a statement about `source_host`. These are
+the theorems named `_agrees` in `NativeUnrBufferAgreement`. Client code sees a
+represented buffer as the sequence of its elements, at the generation of its
+cell (`view_buffer`). On that store the library operation
+`NativeCxxMachine.call_method` ends as the text ends, for every amount of fuel
+and under every platform that answers as the buffer's state says. It returns
+in the store client code sees after the text has returned. Or it throws the
+same exception at the same clock, with what client code sees unchanged.
+`NativeUnrRealize.realizes_call_method` turns that outcome into a run of the
+machine of `source_host`. Where the library operation is undefined, the
+theorem says so and states the exception of the text.
+
+A reference or a span into the storage is no value of client code. `handed`
+is what client code is given for it: the place of the element in the buffer,
+or a span over the buffer. It gives nothing unless the result lies in the
+storage the header names and below its size.
+
+These theorems have three premises beyond the representation of the buffer.
+
+* The count is within the capacity or at most `max_size`. This is the
+  `frame-length` row.
+* What the other cells of client code show does not depend on the storage of
+  this buffer (`others_apart`). It holds where the other cells hold values
+  without a buffer in them, or buffers with storage of their own
+  (`others_apart_intro`). Every theorem about a member function that changes
+  the store gives it back.
+* For `push_back(const T&)`, the library reads at the place of the argument
+  the value the text reads. The host has to show that where it resolves the
+  place.
+
+The host itself is not written.
 
 ### Why the table needs another library map
 
