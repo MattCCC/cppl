@@ -234,6 +234,14 @@ however many other steps each takes. Where every run of a call ends, the
 machine with its picks ends on that platform and reaches nothing bad
 (`paces_end`, `paces_safe`).
 
+What a caller owes names its platform only through the ABI, so a call that
+may be made on one platform may be made on every platform with that ABI,
+whatever it says at any count (`NativeUnrEveryPlatform.supplied_every`,
+`extendable_every`). Every run of `check` and of `Context::define` ends there
+as the boundary asks (`check_every`, `define_every`), which gives the lemma's
+premises `ends` and `safe` for both calls and every sequence of picks
+(`call_paces`).
+
 `adaptive_shadow` puts the events of the two runs side by side. A may be
 stricter than P: where the run of A would end badly, nothing is asked of P's
 step, and since A reaches nothing bad P never stands there.
