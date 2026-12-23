@@ -12,10 +12,11 @@ The candidate touches `kernel/src/check.cpp` and `kernel/src/context.cpp`.
 No header, no public signature, no enumerator, no syntax and no SPEC rule
 changes. No axiom, trusted Law or trusted step is added.
 
-Everything stated here about the candidate was established by reading the
+What is stated here about the candidate was established by reading the
 source and by a syntax-only compilation of the two candidate files and the
-test (`-std=c++23 -fsyntax-only` with Clang and GCC). Nothing was built, run or
-proven.
+test (`-std=c++23 -fsyntax-only` with Clang and GCC). Nothing was built or
+run. Part A is proved in Rocq of the candidate text
+([Pinned sources and proofs](#pinned-sources-and-proofs)).
 
 ## Motivation
 
@@ -230,7 +231,7 @@ Required negative tests: tests/kernel/incomplete_values_test.cpp (valueless
   certificate, definition; whole inputs unchanged; depth limit first;
   duplicate identifier first; Context unchanged).
 Blocking issues: owner approval of the behavioural change (below). The Rocq
-  correspondence is written but unchecked.
+  correspondence of part A is proved; part B has none.
 ```
 
 ## Pinned sources and proofs
@@ -279,15 +280,42 @@ Proofs that read the changed text:
 
 For each of these the new obligation is the same: on whole arguments the
 guard returns true without changing a cell that the continuation reads, and
-the continuation is the text already proven. Proofs about every other
-function of the two files read text and lines that do not change.
+the continuation is the text already proven. Of the candidate text this is
+proved: the guard refuses no whole argument and only moves the counter that
+numbers requests and objects (`NativeKernelGuardPasses.guard_moves_the_counter`,
+`NativeKernelGuardDefineEntry.define_guard_moves_the_counter`). Every other
+function runs alike in both programs
+(`NativeKernelGuardDefineRun.candidate_known_runs`).
 
 The statements of `tools/formal/audit/NativeObligations.v` do not change:
 they name the entry points by file and function. New statements cover the
-objects that are not whole (`formal/rocq/NativeKernelOpenObjects.v`,
-`NativeKernelOpenCoverage.v`); they are about the candidate text
-(`NativeKernelGuardText.v`) and leave every module about the pinned text
-untouched.
+objects that are not whole. They are about the candidate text and leave
+every module about the pinned text untouched (all in `formal/rocq/`):
+
+- Text: `NativeKernelGuardText.v` has the guarded `check.cpp`,
+  `NativeKernelGuardDefineText.v` the program with both files of part A.
+- Statements: `NativeKernelOpenCoverage.v` for `check` and
+  `NativeKernelOpenDefinition.v` for `Context::define`: a call with a gap is
+  refused, it ends, such calls exist, and whole arguments keep the guarantee
+  of the pinned text.
+- Proofs: `NativeKernelOpenRefusal.v` and `NativeKernelOpenWhole.v` for
+  `check`, `NativeKernelOpenDefinitionRefusal.v` and
+  `NativeKernelOpenDefinitionWhole.v` for `Context::define`. The refusals are
+  those of "Behaviour".
+- `NativeKernelOpenSound.v`: the registered statements about `check` hold of
+  the candidate, and what it publishes under a Context its own `define` built
+  is sound, with no premise that an object is whole.
+
+`AuditOpenObjects.v`, `AuditOpenWhole.v`, `AuditOpenDefinition.v` and
+`AuditOpenSound.v` list the assumptions of each theorem: 106 answers, each
+"Closed under the global context". Once the candidate is pinned, the modules
+above that run the entry from its first statement have to be extended by the
+guard.
+
+One statement differs from the first draft. For `define`, "memory is as it
+was" is false of a refusal, because a Definition passed by `std::move` is left
+moved from. `refuses_definition` follows the registered `handed_over` and says
+separately that the Context reads as before.
 
 ## Candidate change
 
@@ -709,7 +737,10 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
 - The candidate was compiled for syntax only, and `clang-format` leaves it as
   it is. It was not built, linked, linted, run under the kernel tests, the
   sanitizers, the mutation suite or the native replay.
-- The Rocq modules for the candidate text are written without a checker.
+- The theorems are about part A. Part B is not modelled: the model's
+  `std::visit` does not throw on a valueless variant. That the pinned text
+  ends alike from a later counter, and so makes the same requests, is not a
+  theorem.
 - `describe` and the kernel's other public functions that take these
   objects (`shift`, `instantiate`, `refutes`, `arithmetic_system`, the float
   and integer row functions) keep "whole" as a precondition; `refutes` and
