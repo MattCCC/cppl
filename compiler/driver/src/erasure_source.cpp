@@ -32,8 +32,11 @@ struct TypeDeclaration {
     std::string predicate;
     bool validated;
 };
+// A runtime test, by the name and the place of the declaration it resolves
+// to. Two scopes may each declare a refinement type of that name.
 struct Validation {
     std::string name;
+    std::size_t declared;
 };
 // The fragment math mode put in place of a mathematical declaration.
 struct Fragment {
@@ -53,7 +56,7 @@ void Writer::write(const SourceConstruct& x) {
     else if (const auto* type = std::get_if<TypeDeclaration>(&x.syntax))
         record("TypeDeclaration", x.span, type->name, type->indices, type->base, type->predicate, type->validated);
     else if (const auto* call = std::get_if<Validation>(&x.syntax))
-        record("Validation", x.span, call->name);
+        record("Validation", x.span, call->name, call->declared);
     else if (const auto* tokens = std::get_if<SourceTokens>(&x.syntax))
         record("IndexedType", x.span, *tokens);
     else
@@ -126,13 +129,15 @@ static bool write_source(Writer& writer, const std::string& path, std::string_vi
     for (const auto& call : syntax.validations) {
         if (call.refinement_index >= syntax.refinement_types.size())
             return false;
-        nodes.push_back({call.callee, Validation{syntax.refinement_types[call.refinement_index].name}});
+        const auto& type = syntax.refinement_types[call.refinement_index];
+        nodes.push_back({call.callee, Validation{type.name, type.range.span.offset}});
     }
     for (const auto span : frontend::dependent_type_spans(stream, syntax))
         nodes.push_back({span, source_tokens(stream, span)});
     std::ranges::sort(nodes, {}, [](const SourceConstruct& node) { return node.span.offset; });
     // Version 2: the program is the written unit with each replacement made.
-    writer.record("ErasureSource", 2U, path, written, replaced, directives, nodes);
+    // Version 3: a runtime test names the declaration it resolves to.
+    writer.record("ErasureSource", 3U, path, written, replaced, directives, nodes);
     return true;
 }
 

@@ -98,7 +98,8 @@ verified int bounded_identity(int x)
 SOURCE
 certify bounded_identity 2 1
 refuse_runtime bounded_identity 'parameter index' 's/(R CParameterRef (N 0)/(R CParameterRef (N 1)/'
-refuse_runtime bounded_identity 'version' 's/ErasedExecution (N 1)/ErasedExecution (N 2)/'
+refuse_runtime bounded_identity 'version' 's/ErasedExecution (N 2)/ErasedExecution (N 3)/'
+refuse_runtime bounded_identity 'earlier version' 's/ErasedExecution (N 2)/ErasedExecution (N 1)/'
 refuse_runtime bounded_identity 'proof bytes' "s/$(bytes_of 'expects (x > 0)')/$(bytes_of 'expects (x > 1)')/"
 refuse_runtime bounded_identity 'runtime bytes' "s/$(bytes_of 'return x;')/$(bytes_of 'return 1;')/2"
 refuse_changed bounded_identity 'the precondition Clang resolved' 's/(R CBinary (N 9) /(R CBinary (N 7) /'

@@ -16,7 +16,7 @@ Module G := ErasureGrammar.
 
 Inductive declaration :=
 | TypeDecl (name indices base predicate : list byte) (dynamic : bool)
-| Test (name : list byte)
+| Test (name : list byte) (declared : nat)
 | Family (name : list byte) (arity : nat)
 | CaseStatement.
 
@@ -50,9 +50,9 @@ Definition read_leaf xs ds d : option (span * leaf) :=
     b <- raw_bytes base ;; p <- raw_bytes predicate ;;
     if nonempty n && nonempty b && nonempty p && negb (dynamic && nonempty i)
     then Some (s,Runtime (TypeDecl n i b p dynamic)) else None
-  | DRecord "Validation" [whole;name] =>
-    s <- decode_span whole ;; n <- raw_bytes name ;;
-    if nonempty n then Some (s,Runtime (Test n)) else None
+  | DRecord "Validation" [whole;name;declared] =>
+    s <- decode_span whole ;; n <- raw_bytes name ;; at_ <- natural declared ;;
+    if nonempty n then Some (s,Runtime (Test n at_)) else None
   | DRecord "IndexedType" [whole;fields] =>
     s <- decode_span whole ;; ts <- tokens s fields ;;
     if covers xs ds s ts then
@@ -116,12 +116,12 @@ Record program := Program {
   substitutions : list substitution
 }.
 
-(* Version 2 observes the written unit and what math mode replaced in it.
-   A version 1 observation, of the program after that replacement alone,
-   is refused. *)
+(* The written unit and what math mode replaced in it, not the program
+   after that replacement alone. Version 3 records the declaration of each
+   runtime test. Earlier versions are refused. *)
 Definition read_program path d :=
   match d with
-  | DRecord "ErasureSource" [DNat 2%N;file;original;replacements;lines;tree] =>
+  | DRecord "ErasureSource" [DNat 3%N;file;original;replacements;lines;tree] =>
     name <- raw_bytes file ;; w <- raw_bytes original ;;
     ms <- list_of decode_substitution replacements ;;
     out <- substitute w ms ;;
@@ -175,7 +175,7 @@ Qed.
 Definition recipe_of (d : declaration) :=
   match d with
   | TypeDecl n i b p _ => Alias n i b p
-  | Test n => Validate n
+  | Test n at_ => Validate n at_
   | Family n a => Carrier n a
   | CaseStatement => Split end.
 Definition recipe_dec : forall x y : recipe, {x=y}+{x<>y}.
@@ -184,7 +184,7 @@ Definition corresponds rs (entry : span * declaration) (r : span * recipe) :=
   span_eq (fst entry) (fst r) &&
   (if recipe_dec (recipe_of (snd entry)) (snd r) then true else false) &&
   match snd entry with
-  | TypeDecl name _ _ _ dynamic => Bool.eqb dynamic (needs_validator rs name)
+  | TypeDecl _ _ _ _ dynamic => Bool.eqb dynamic (needs_validator rs (start (fst entry)))
   | _ => true end.
 Fixpoint pair_declarations rs entries rest :=
   match entries,rest with

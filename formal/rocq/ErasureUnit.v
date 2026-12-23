@@ -34,9 +34,11 @@ Definition spell xs ts := match ts with
 Definition nonempty {A} (xs : list A) := match xs with [] => false | _ => true end.
 Definition literal := encode_bytes.
 
+(* A runtime test records where the refinement type it resolves to is
+   declared. Two scopes may each declare the same name. *)
 Inductive recipe :=
 | Alias (name indices base predicate : list byte)
-| Validate (name : list byte)
+| Validate (name : list byte) (declared : nat)
 | Carrier (name : list byte) (arity : nat)
 | Split.
 
@@ -128,10 +130,10 @@ Definition decode_recipe xs ds d : option (span * recipe) :=
        ordered_from (start s) (n :: is_ ++ bs ++ ps) && alias_syntax xs ds s n is_ bs ps
     then Some (s, Alias (original_chunk xs n) (spell xs is_) (spell xs bs) (spell xs ps))
     else None
-  | DRecord "Validate" [whole;fields] =>
-    s <- decode_span whole ;; ts <- tokens s fields ;;
+  | DRecord "Validate" [whole;fields;declared] =>
+    s <- decode_span whole ;; ts <- tokens s fields ;; at_ <- natural declared ;;
     if within (List.length xs) s && covers xs ds s ts then
-      name <- validation_name xs s ts ;; Some (s, Validate name)
+      name <- validation_name xs s ts ;; Some (s, Validate name at_)
     else None
   | DRecord "Carrier" [whole;fields;arity] =>
     s <- decode_span whole ;; ts <- tokens s fields ;; n <- natural arity ;;
@@ -145,16 +147,18 @@ Definition decode_recipe xs ds d : option (span * recipe) :=
   | _ => None end.
 
 Definition validator name := literal "__cppl_v_" ++ name.
-Definition needs_validator (rs : list (span * recipe)) name := existsb (fun pair =>
-  match snd pair with Validate n => byte_equal n name | _ => false end) rs.
-Definition has_validator (rs : list (span * recipe)) name :=
-  match filter (fun pair =>
-    match snd pair with Alias n _ _ _ => byte_equal n name | _ => false end) rs with
-  | [(_,Alias _ [] _ _)] => true | _ => false end.
-Definition alias_text rs name indices base predicate :=
+(* A declaration provides its validator exactly when a test records it. The
+   test's name must be the one declared there, without indices. *)
+Definition needs_validator (rs : list (span * recipe)) (at_ : nat) := existsb (fun pair =>
+  match snd pair with Validate _ declared => Nat.eqb declared at_ | _ => false end) rs.
+Definition declared_at (at_ : nat) (r : span * recipe) := Nat.eqb (start (fst r)) at_.
+Definition has_validator (rs : list (span * recipe)) (name : list byte) at_ :=
+  match filter (declared_at at_) rs with
+  | [(_,Alias n [] _ _)] => byte_equal n name | _ => false end.
+Definition alias_text rs at_ name indices base predicate :=
   (if nonempty indices then literal "template <" ++ indices ++ literal "> " else []) ++
   literal "using " ++ name ++ literal " = " ++ base ++ literal ";" ++
-  if needs_validator rs name then
+  if needs_validator rs at_ then
     literal " [[maybe_unused]] static inline bool " ++ validator name ++
     literal "(" ++ base ++ literal " self) { return static_cast<bool>(" ++
     predicate ++ literal "); }"
@@ -180,8 +184,8 @@ Definition lower xs ds rs (r : span * recipe) : option lowering :=
   let s := fst r in
   let placed text := Some (Lowering s (place_text xs ds s text)) in
   match snd r with
-  | Alias name indices base predicate => placed (alias_text rs name indices base predicate)
-  | Validate name => if has_validator rs name then placed (validator name) else None
+  | Alias name indices base predicate => placed (alias_text rs (start s) name indices base predicate)
+  | Validate name at_ => if has_validator rs name at_ then placed (validator name) else None
   | Carrier name n =>
     placed (name ++ literal "<" ++ literal "0" ++ List.concat (repeat (literal ", 0") (Nat.pred n)) ++ literal ">")
   | Split =>
@@ -212,9 +216,10 @@ Definition inputs path file original actual proofs directives recipes :=
     Some (xs,ys,es,ds,rs)
   else None.
 
+(* Version 2 records the declaration of each test. *)
 Definition read_unit path d :=
   match d with
-  | DRecord "ErasureUnit" [DNat 1%N;file;original;actual;proofs;directives;recipes] =>
+  | DRecord "ErasureUnit" [DNat 2%N;file;original;actual;proofs;directives;recipes] =>
     inputs path file original actual proofs directives recipes
   | _ => None end.
 

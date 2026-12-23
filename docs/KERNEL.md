@@ -1916,9 +1916,12 @@ replacement even when earlier replacements changed length. It preserves
 physical lines and the columns of non-whitespace bytes. `directives_exact`
 requires each intersected directive on its own relative line, through its LF.
 `ErasurePreservation.v` proves that changing non-LF proof bytes at fixed
-layout and plan leaves accepted outputs identical. For every recorded
-validation it proves the presence of the callee and the helper containing
-the unique unindexed alias's predicate in that same output.
+layout and plan leaves accepted outputs identical. A recorded validation
+states where the alias it resolves to is declared, since two scopes may each
+declare one of the same name. `validation_preserved` proves that exactly one
+recorded construct stands at that place, an unindexed alias of the name the
+validation writes. The callee and the helper containing that alias's
+predicate are present in the same output.
 
 `ErasureReplay.v` relates successful compiler observations and scalar
 certifications to the byte projection, the recomputed report and the paired
@@ -1939,13 +1942,13 @@ tokens, including the delimiters of refinement declarations.
 **Whole-program erasure (ERASE-005).** `ErasureSource.v` reads a separate
 observation of contextual syntax, frozen before projection. It distinguishes
 proof annotations from runtime declarations. A claim includes its semicolon.
-A validation names its resolved alias. The declaration records whether that
-alias has runtime users. `matching_source` checks the same preprocessed
-bytes, ordered directives, coverage of nonempty proof regions in both
-directions and a one-to-one ordered correspondence of runtime declarations
-to recipes. Zero-length contract spans cover no byte.
+A validation names the alias it resolves to and the place of that alias's
+declaration, which records whether it has runtime users. `matching_source`
+checks the same preprocessed bytes, ordered directives, coverage of nonempty
+proof regions in both directions and a one-to-one ordered correspondence of
+runtime declarations to recipes. Zero-length contract spans cover no byte.
 
-The observation starts from the unit as written. Version 2 records the
+The observation starts from the unit as written. It records the
 preprocessed unit before math mode and each mathematical declaration it
 replaced, with the fragment put in its place, and `read_program` makes
 the replacements itself (`substitute`). `mathematics` requires each replaced
@@ -1957,8 +1960,10 @@ inline body follows it. `substitute_collapse` proves that the program and the
 written unit agree outside those regions once each region is reduced to
 its line breaks. `written_unit_erasure` combines this with the checked
 plan, so the certified runtime unit is the written unit with every
-specification construct and every mathematical declaration removed. A
-version 1 observation, of the program after math mode alone, is refused.
+specification construct and every mathematical declaration removed. The
+record has version 3. An observation of the program after math mode alone
+(version 1), or one that names a validation's alias without its place
+(version 2), is refused.
 
 `ErasureLayout.v` reads ordinary regions and syntax nodes in order without
 consulting the eraser's mask. `syntax_layout` proves by induction that this

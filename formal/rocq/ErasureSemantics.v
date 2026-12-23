@@ -29,7 +29,7 @@ Definition declaration_text original ds s d :=
         literal "(" ++ base ++ literal " self) { return static_cast<bool>(" ++
         predicate ++ literal "); }"
       else [])
-  | Test name => place_text original ds s (literal "__cppl_v_" ++ name)
+  | Test name _ => place_text original ds s (literal "__cppl_v_" ++ name)
   | Family name arity =>
     place_text original ds s (name ++ literal "<0" ++
       List.concat (repeat (literal ", 0") (Nat.pred arity)) ++ literal ">")
@@ -76,11 +76,11 @@ Proof.
   cbn [fst snd] in E. repeat rewrite andb_true_iff in E. destruct E as [[A B] D].
   apply span_eq_exact in A. subst t.
   destruct (recipe_dec (recipe_of d) a) as [Eq|Eq]; [subst a|discriminate].
-  destruct d as [n i b p dynamic|n|n arity|]; cbn [lower recipe_of fst snd] in L.
-  - apply Bool.eqb_prop in D. inversion L; subst l. split; [reflexivity|].
+  destruct d as [n i b p dynamic|n at_|n arity|]; cbn [lower recipe_of fst snd] in L.
+  - apply Bool.eqb_prop in D. cbn [fst] in D. inversion L; subst l. split; [reflexivity|].
     cbn [replacement declaration_text]. unfold alias_text,validator.
     rewrite D. destruct i; repeat rewrite app_assoc; reflexivity.
-  - destruct (has_validator rs n); [|discriminate].
+  - destruct (has_validator rs n at_); [|discriminate].
     inversion L; subst l. split; reflexivity.
   - inversion L; subst l. split; reflexivity.
   - destruct (_ && _ && _) in L; [|discriminate].

@@ -1412,6 +1412,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   (`0xFF'FFu`). It now also refuses a recorded proof span over a word that
   `::` follows, which begins a C++ qualified name (ERASE-016, WORD-014,
   `formal_coq_erasure`). Verification and generated code are unchanged.
+- A build replay accepts a unit in which two scopes each declare a refinement
+  type of one name and `validate<R>(e)` tests it. The formal erasure check
+  looked the type up by its name alone and refused the unit. The erasure
+  records now state where the type a test resolves to is declared
+  (`ErasureUnit` and `ErasedExecution` version 2, `ErasureSource` version 3),
+  and a bundle with older records has to be captured again
+  (RUNTIMECHECK-018, ERASE-012, `formal_coq_erasure`).
 - A verified function may read a local given a conditional in any order, in one
   branch only, or not at all. A body such as `unsigned lo = a < b ? a : b;
   unsigned hi = a < b ? b : a; return hi - lo;`, or one with a local

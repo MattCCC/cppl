@@ -3167,7 +3167,14 @@ replay-erasure-result	tools/formal/replay-build.sh	printf 'ERASURE-CERTIFIED\n' 
 replay-erasure-checker	tools/formal/replay-build.sh	[[ $(sed -n '9p' "$work/anchor") == "erasure-checker $(hash "$erasure_checker")" ]] || fail	true || fail	^formal_replay_build_snapshot$
 replay-erasure-unit	tools/formal/refinement_driver.ml	if not (ErasureUnit.check_unit (characters Sys.argv.(3)) data)	if false	^formal_coq_erasure$
 replay-erasure-arity	formal/rocq/ErasureUnit.v	if Nat.eqb n arity then Some [] else None	if Nat.eqb arity arity then Some [] else None	^formal_coq_erasure$
-replay-erasure-validation	compiler/driver/src/erasure_record.cpp	ValidationInput{tokens_in(stream, call.callee)}	ValidationInput{}	^formal_coq_erasure$
+replay-erasure-validation	compiler/driver/src/erasure_record.cpp	ValidationInput{tokens_in(stream, call.callee),	ValidationInput{Spans{},	^formal_coq_erasure$
+replay-erasure-resolved	compiler/driver/src/erasure_record.cpp	syntax.refinement_types[call.refinement_index].range.span.offset	syntax.refinement_types[0].range.span.offset	^formal_coq_erasure$
+replay-erasure-resolved-source	compiler/driver/src/erasure_source.cpp	Validation{type.name, type.range.span.offset}	Validation{type.name, syntax.refinement_types[0].range.span.offset}	^formal_coq_erasure$
+replay-erasure-needed	formal/rocq/ErasureUnit.v	Validate _ declared => Nat.eqb declared at_	Validate _ _ => true	^formal_coq_erasure$
+replay-erasure-place	formal/rocq/ErasureUnit.v	Nat.eqb (start (fst r)) at_	true	^formal_coq_erasure$
+replay-erasure-name	formal/rocq/ErasureUnit.v	[(_,Alias n [] _ _)] => byte_equal n name	[(_,Alias n [] _ _)] => true	^formal_coq_erasure$
+replay-erasure-version	formal/rocq/ErasureUnit.v	DRecord "ErasureUnit" [DNat 2%N;	DRecord "ErasureUnit" [_;	^formal_coq_erasure$
+replay-erasure-source-version	formal/rocq/ErasureSource.v	DRecord "ErasureSource" [DNat 3%N;	DRecord "ErasureSource" [_;	^formal_coq_erasure$
 replay-erasure-runtime	compiler/driver/src/erasure_record.cpp	runtime = bytes;	runtime = request.preprocessed_text;	^formal_coq_erasure$
 replay-erasure-mask	formal/rocq/ErasureGrammar.v	else if matches w "ghost" then if statement rest	else if matches w "ghost" || matches w "const" then if statement rest	^formal_coq_erasure$
 replay-erasure-declaration	formal/rocq/ErasureGrammar.v	ghost_head xs &&	true &&	^formal_coq_erasure$
