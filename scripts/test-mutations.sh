@@ -3008,6 +3008,20 @@ builtin-expect-undefined-callee	clang/src/expectations.cpp	if (clang_Cursor_isNu
 builtin-expect-virtual-callee	clang/src/expectations.cpp	if (clang_CXXMethod_isVirtual(callee) != 0) {	if (clang_CXXMethod_isVirtual(callee) > 1) {	^negative_builtin_expect$
 builtin-expect-default-argument	clang/src/expectations.cpp	if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index)))) {	if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index))) && false) {	^negative_builtin_expect$
 builtin-expect-followed-to-a-bound	clang/src/expectations.cpp	if (met >= kMaxConstructs) {	if (met >= kMaxConstructs && false) {	^unit_expectations_test$
+comma-proposition-refused	clang/src/bridge.cpp	refuse(detail::stated_comma_refusals(collector));	static_cast<void>(detail::stated_comma_refusals(collector));	^negative_comma_propositions$
+comma-proposition-enclosed	clang/src/stated_commas.cpp	(clang_getCursorKind(cursor) != CXCursor_ParenExpr &&	(true &&	^negative_comma_propositions$
+comma-proposition-converted	clang/src/stated_commas.cpp	clang_equalRanges(clang_getCursorExtent(cursor), clang_getCursorExtent(parts.front())) == 0)) {	true)) {	^negative_comma_propositions$
+comma-proposition-place	clang/src/stated_commas.cpp	at = clang_getTokenLocation(unit, tokens[index]);	static_cast<void>(at);	^negative_comma_propositions$
+comma-proposition-quantifier-body	clang/src/stated_commas.cpp	read(*body, shape.children.front(), true);	read(*body, shape.children.front(), false);	^negative_comma_propositions$
+comma-proposition-indexed-binder	clang/src/stated_commas.cpp	if (body && !shape.dependent_refinement.empty()) {	if (body && !shape.dependent_refinement.empty() && false) {	^negative_comma_propositions$
+comma-proposition-negated-body	compiler/frontend/src/formal_projection.cpp	.negated = true}	.negated = false}	^negative_comma_propositions$
+comma-proposition-operand	clang/src/stated_commas.cpp	read(operands[index], shape.children[index], false);	read(operands[index], shape.children[index], true);	^negative_comma_propositions$
+comma-proposition-once	clang/src/stated_commas.cpp	if (!std::ranges::contains(refusals, refusal.location, &Diagnostic::location)) {	if (true) {	^negative_comma_propositions$
+comma-proposition-of-a-law	clang/src/stated_commas.cpp	if (std::ranges::contains(selection.law_offsets, physical_offset(function))) {	if (std::ranges::contains(selection.law_offsets, physical_offset(function)) && false) {	^negative_comma_propositions$
+comma-proposition-of-a-clause	clang/src/stated_commas.cpp	(clang_getCursorResultType(function).kind == CXType_Bool ||	(false ||	^negative_comma_propositions$
+comma-proposition-of-a-proof	clang/src/stated_commas.cpp	name.starts_with(selection.specification_prefix + "assumption_"));	false);	^negative_comma_propositions$
+comma-proposition-of-a-loop	clang/src/stated_commas.cpp	found.selection->specification_prefix + "invariant_"	found.selection->specification_prefix + "variant_"	^negative_comma_propositions$
+comma-proposition-loop-form	clang/src/stated_commas.cpp	form == forms.end() ? source::ProjectionShape{} : form->shape, true);	form == forms.end() || true ? source::ProjectionShape{} : form->shape, true);	^negative_comma_propositions$
 existential-defined-some-value	compiler/obligations/src/generate_propositions.cpp	required = named ? std::move(*some) : kernel::Proposition::disjunction(std::move(*every), std::move(*some));	required = named ? std::move(*some) : std::move(*every);	^e2e_repeated_clauses$
 clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0;	false;	^e2e_pointer_clauses$
 typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(N{"value", 0, {a}}, N{"value", 0, {b}})	relations.path(N{"value", 0, {a}}, N{"value", 0, {a}})	^(unit_evidence_test|e2e_typed_laws)$

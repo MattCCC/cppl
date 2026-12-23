@@ -47,7 +47,7 @@ verified unsigned identity(unsigned x) ensures ((1u / x, result) == x) { return 
 CPP
 
 refuse nested_discard <<'CPP'
-verified unsigned identity(unsigned x) ensures (((0u, 1u / x), result == x)) { return x; }
+verified unsigned identity(unsigned x) ensures (((0u, 1u / x), result) == x) { return x; }
 CPP
 
 refuse right_quotient <<'CPP'
@@ -55,7 +55,7 @@ verified unsigned identity(unsigned x) ensures ((x, 1u / x) == (x, 1u / x)) { re
 CPP
 
 refuse discarded_signed_sum <<'CPP'
-verified int identity(int x) ensures ((x + 1, result == x)) { return x; }
+verified int identity(int x) ensures ((x + 1, result) == x) { return x; }
 CPP
 
 # Each second operand compares a value with itself, so whatever value the core

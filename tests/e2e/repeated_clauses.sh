@@ -635,10 +635,11 @@ law first(@Seq<@Z> s)
 int main() { return 0; }
 CPP
 
-# SPEC: EXPR-020. A comma in a C++ clause is the C++ comma operator: its left
-# operand is evaluated, owes its definedness and has no effect, and the clause
-# states the right operand. A comma makes no list of premises: premises are
-# written as clauses of their own.
+# SPEC: SPECEXPR-009, EXPR-020. A comma in a C++ clause is the C++ comma
+# operator, so it makes no list of premises: premises are written as clauses of
+# their own. A clause that is a comma expression would state its right operand
+# alone and is refused, whether that proves the Law or not. In an operand the
+# left one is evaluated, owes its definedness and has no effect.
 accept premises_as_clauses <<'CPP'
 law chain(int a, int b, int c)
     expects (a < b)
@@ -647,14 +648,15 @@ law chain(int a, int b, int c)
 
 int main() { return 0; }
 CPP
-reject comma_premise_is_right_operand "law 'chain' is not proven" "assuming: b < c" <<'CPP'
+comma_premise='cpp:2:19: error \[unsupported-semantics\]: this proposition is a comma expression, .*\(SPEC\.md SPECEXPR-009\)$'
+reject comma_premise_needs_both "$comma_premise" <<'CPP'
 law chain(int a, int b, int c)
     expects (a < b, b < c)
     proves (a < c);
 
 int main() { return 0; }
 CPP
-accept comma_premise_states_right <<'CPP'
+reject comma_premise_needs_right "$comma_premise" <<'CPP'
 law chain(int a, int b, int c)
     expects (a < b, b < c)
     proves (b < c);
@@ -663,14 +665,14 @@ int main() { return 0; }
 CPP
 reject comma_left_undefined "each 'expects' clause of law 'ratio' must be well defined" <<'CPP'
 law ratio(unsigned x, unsigned y)
-    expects (x / y > 0u, y != 0u)
+    expects ((x / y, y) != 0u)
     proves (y != 0u);
 
 int main() { return 0; }
 CPP
 reject comma_left_effect "the precondition of verified function 'first' is not modeled by this implementation: it writes 'a' with '=' at line 2" <<'CPP'
 verified int first(int a)
-    expects ((a = 1, a < 10))
+    expects ((a = 1, a) < 10)
     ensures (result == a)
 {
     return a;

@@ -103,6 +103,16 @@ the only assurance for production code (`README.md`, "Status").
   Law's premise conjoins all of its `expects` clauses. `invariant`, `proves`
   and `decreases` stay single, and a clause out of order is refused with the
   order named.
+- A proposition written as a comma expression is refused at the comma
+  (SPECEXPR-009): in `expects`, `ensures`, `proves`, `invariant`, the `where`
+  of a refinement, the body of a quantifier, `assume` and `let`, however many
+  parentheses enclose it. This refuses programs that release 1.1.0 accepted.
+  It read `expects (P, Q)` as the value C++ gives the expression, so it stated
+  `Q` alone: nothing false was proven, but `P` was neither required nor
+  shown. Write `expects (P && Q)`, or `expects (P) expects (Q)`. A comma in an
+  operand, `(a, b) == c`, an overloaded `operator,`, and the commas between
+  arguments, binders, the components of `decreases` and the premises of a
+  mathematical Law are read as before (`negative_comma_propositions`).
 - A proof statement or an omitted case refused for the premise of a Law names
   each `expects` clause of that Law it does not establish, by its place, and
   `apply` with no statement after it says whose premise the open goal is

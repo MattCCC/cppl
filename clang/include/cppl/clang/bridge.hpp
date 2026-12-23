@@ -24,6 +24,8 @@ struct Selection {
     std::string specification_prefix;
     std::vector<std::size_t> offsets;
     std::vector<std::size_t> verified_offsets;
+    // Of `offsets`, the functions stating the propositions of the unit's Laws.
+    std::vector<std::size_t> law_offsets = {};
     struct PropositionProbe {
         std::string name;
         source::ProjectionShape shape;

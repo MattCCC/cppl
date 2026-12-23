@@ -63,6 +63,9 @@ struct ProjectionShape {
     // separate from an ordinary parameter so entry-value stability is checked.
     bool dependent_result = false;
     bool executable_parameter = false;
+    // The C++ expression is `!(P)`, the negation the projector wrote of the P
+    // the text shows (GRAMMAR.md 25).
+    bool negated = false;
 };
 
 } // namespace cppl::source

@@ -457,7 +457,7 @@ FormulaProjection negation(const TokenStream& stream, source::ByteSpan operand, 
     const auto& tokens = stream.tokens();
     auto [begin, end] = token_range(stream, operand);
     if (begin < end && !contains_formal_syntax(stream, operand, context))
-        return {{Kind::Expression, {}}, "!(" + copied(stream, operand) + ")", {}};
+        return {{.kind = Kind::Expression, .children = {}, .negated = true}, "!(" + copied(stream, operand) + ")", {}};
     const auto joined = [](Kind kind, const FormulaProjection& left,
                            const FormulaProjection& right) -> FormulaProjection {
         if (left.failure)

@@ -73,6 +73,7 @@ rules:
   - ARITH-019
   - SPECEXPR-007
   - SPECEXPR-008
+  - SPECEXPR-009
   - EQ-002
   - EQ-003
   - EQ-009
@@ -137,6 +138,7 @@ implementation:
     - clang/src/literals.cpp
     - clang/src/overflow_builtins.cpp
     - clang/src/refused_constructs.cpp
+    - clang/src/stated_commas.cpp
     - clang/src/types.cpp
     - clang/src/writes.cpp
   elaboration:
@@ -216,6 +218,7 @@ tests:
     - tests/fixtures/builtin_expect/virtual_call.cpp
     - tests/fixtures/unsigned_quotients.cpp
     - tests/fixtures/specification_comma.cpp
+    - tests/fixtures/comma_separators.cpp
     - tests/fixtures/verified_arithmetic.cpp
     - tests/fixtures/written_types.cpp
     - tests/fixtures/nonlinear_arithmetic.cpp
@@ -262,6 +265,18 @@ tests:
     - tests/fixtures/negative/builtin_expect/virtual_call.cpp
     - tests/negative/term_short_circuits.sh
     - tests/fixtures/negative/twins/specification_comma.cpp
+    - tests/negative/comma_propositions.sh
+    - tests/fixtures/negative/comma_propositions/connective_operand.cpp
+    - tests/fixtures/negative/comma_propositions/ensures.cpp
+    - tests/fixtures/negative/comma_propositions/expects.cpp
+    - tests/fixtures/negative/comma_propositions/function_invariant.cpp
+    - tests/fixtures/negative/comma_propositions/law_expects.cpp
+    - tests/fixtures/negative/comma_propositions/loop_invariant.cpp
+    - tests/fixtures/negative/comma_propositions/members_and_templates.cpp
+    - tests/fixtures/negative/comma_propositions/proof_statements.cpp
+    - tests/fixtures/negative/comma_propositions/proves.cpp
+    - tests/fixtures/negative/comma_propositions/quantifier_body.cpp
+    - tests/fixtures/negative/comma_propositions/refinement.cpp
     - tests/negative/nonlinear_arithmetic.sh
     - tests/fixtures/negative/ordered_arithmetic.cpp
     - tests/fixtures/negative/nonlinear_false_bound.cpp

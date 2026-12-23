@@ -3692,6 +3692,21 @@ and operators retain ordinary C++ meaning.
 [SPECEXPR-005] The grammar MUST make every boundary between formal syntax and embedded ordinary
 C++ expressions deterministic.
 
+## 14.5 Comma expressions
+
+[SPECEXPR-009] The proposition of a clause or of a proof statement is not a comma
+expression. One specification expression is taken by `expects`, `ensures` and `proves`,
+by the `invariant` of a function or of a loop, by the `where` of a refinement, as the
+body of a quantifier, and after the colon of `assume` or `let`. A built-in comma
+operator whose value is that whole expression MUST be refused at the comma, however many
+parentheses enclose it: `P, Q` would state `Q` alone (EXPR-020), where the text shows two
+propositions. Write a clause for each where the clause may be repeated (CONTRACT-024), or
+`P && Q`. An overloaded `operator,` is a call. A comma expression that is an operand of a
+larger expression, as in `(a, b) == c`, stays under EXPR-020, and its left operand owes
+its definedness (SPECEXPR-002). A comma that separates the components of `decreases`, the
+premises of a mathematical Law (SCHEMA-015), the arguments of a call or of a template, the
+elements of a braced list or the binders of a quantifier is not this operator.
+
 ---
 
 # 15. Proof declarations
@@ -9128,7 +9143,8 @@ This subsection governs `a, b`.
 - The result is the C++ result of the right operand.
 - Specification expressions may use a comma only when the selected meaning is
   side-effect-free and formally defined; ordinary effectful comma expressions are not
-  specification expressions.
+  specification expressions. A comma expression is never the whole proposition of a clause
+  or of a proof statement (SPECEXPR-009).
 
 ## B.16 Member access
 
