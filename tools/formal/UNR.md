@@ -172,9 +172,18 @@ step, and since A reaches nothing bad P never stands there.
 `Example.premises_met` is an instance in which the platform has to follow what P
 says.
 
-How P is seen and what it answers are functions of its configuration. Where
-they need more than the machine holds, such as what an operation began with, P
-is taken with that record added to its configurations.
+How P is seen is a relation, `seen_as`, and one configuration of P may be seen
+as several of A. A function would not do: a configuration holds the rest of the
+run as a function of Rocq, and two machines whose values differ have no function
+between such configurations. A host that runs a container from its text differs
+in this way, since a reference to an element is a place in a block there and a
+place in the owner's object in `source_host`. The relation then says that the
+two rests do the same to related values, which is a statement about the text of
+`NativeUnrSource` that is not yet proved.
+
+The time A is at and the answers are functions of P's configuration alone.
+Where they need more than the machine holds, such as the answers an operation
+was given so far, P is taken with that record added to its configurations.
 
 A platform for each beginning of P's run is easy to write down and proves
 nothing, because the platforms differ and so do the runs of A on them. The
