@@ -153,7 +153,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
 | `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
-| `frame-length` | One of the two changes `NativeKernelFramesEndpoint` describes: the endings that hold of the source, or a contract of the platform that the three element types are objects of at most 2^31 bytes | waits for the owner |
+| `frame-length` | The premise `NativeCxxAddressSpace.addressable` (no block of 2^62 bytes or more is granted) in the statement for the host of FrameBuffer, with the bound on a count as its consequence, and the premise recorded in `docs/TRUST.md` in place of this row. The owner chose it over the two changes `NativeKernelFramesEndpoint` describes | the premise and what follows from it for an append are proved ([below](#the-host-of-a-containers-text)); no host takes it yet, and the count of the one `reserve` is open |
 | `sorted-merge` | A `merge` that is undefined on unsorted ranges, and `product_merges_sorted` carried to the run of the machine. It changes a definition of the machine | open |
 | `empty-box` | RFC 0069 in `kernel/`. The proofs for its candidate text exist | waits for the owner |
 | `context-place` | A place of a Context reached through an element, an optional or an owning pointer that stays valid when its definitions grow, and `define_refines` for such places | open |
@@ -523,9 +523,11 @@ These theorems have three premises beyond the representation of the buffer.
   here.
 
   The premise is not a contract of the platform. `fit` says that the limit of
-  the platform for a sequence is `max_frame`, and no library meets it. Their
-  limit is the greatest distance divided by the size of an element, about half
-  of `max_frame` for every element of two bytes or more (`library_unfit`). The
+  the platform for a sequence is `max_frame`. libc++ has that limit: its
+  `max_size` is the allocator's limit, capped by the greatest distance taken
+  as a count. libstdc++ does not: its limit is the greatest distance divided
+  by the size of an element, about half of `max_frame` for every element of
+  two bytes or more (`library_unfit`). The
   platform of the witnesses of M7 is such a one (`plain_unfit`). `fit` is kept
   to show what the bound is needed for. `unfit_differs` proves that on a
   platform that is not fit, a count between the two limits ends the text and
@@ -533,6 +535,26 @@ These theorems have three premises beyond the representation of the buffer.
   answers. `fit_met` gives a fit platform for every ABI and every allocator,
   and says nothing of a real one: the limit is the one constant a library
   fixes.
+
+  What gives the bound for every library is a fact about the machine, stated
+  as `NativeCxxAddressSpace.addressable`: the allocator grants no block of
+  2^62 bytes or more. The address space of a 64-bit target has at most 2^57
+  bytes (x86-64 with five levels of paging; AArch64 has 52 bits), and a block
+  lies within it. The record of a platform leaves the allocator free, so its
+  laws do not give the bound: the platform of the witnesses grants the block
+  of a full sequence (`never_full_not_a_law`). From `addressable` a count that
+  was granted is below the limit of the platform (`granted_below`), so a
+  buffer whose storage was granted takes one more element within that limit
+  (`push_fits`) and asks for it with a block within the greatest distance
+  (`append_request_fits`). No allocator grants the block of a full sequence
+  (`addressable_never_full`). `bounded E` is E with an allocator that also
+  refuses every block of 2^62 bytes or more. It is addressable and answers
+  every smaller request as E does (`bounded_addressable`, `bounded_same`), so
+  the premise excludes no layout, library or allocation policy. No theorem
+  about a host takes the premise yet. The host of FrameBuffer will state it
+  where `fit` stands now, and `docs/TRUST.md` records it with that theorem,
+  beside a test that reads the limits of the host's library and asks its
+  allocator for such a block.
 * The cell is one the host holds as a buffer, and the host's invariant `kept`
   holds. `kept` says that the cells of client code have distinct names below
   the counter, that every cell of `owned` is a represented buffer, and that no
