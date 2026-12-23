@@ -235,9 +235,35 @@ how well the implementation is tested, is in [STATUS.md](../STATUS.md).
 | [0034](0034-checked-arithmetic-builtins.md) | Checked arithmetic builtins | Accepted, implemented |
 | [0035](0035-nullable-capabilities.md) | Capabilities of a pointer that may be null | Accepted, implemented |
 | [0036](0036-guarded-induction-and-keyed-observations.md) | Guarded natural induction and keyed observations | Accepted, prototype |
+| [0037](0037-function-invariants.md) | Function invariants | Proposed and implemented for review |
 | [0038](0038-trusted-memory-use.md) | Using a trusted memory Law at a program point | Draft |
 | [0039](0039-specification-consistency.md) | Contract, storage and erasure consistency | Proposed and applied for review |
 | [0040](0040-derived-kernel-definitions.md) | Dependent families and structural recursion by expansion | Proposed and applied for review |
+| [0041](0041-annex-x-lifetimes.md) | Confined scalar lifetimes | None stated |
+| [0042](0042-coroutine-protocol.md) | Coroutine frames with immediate resumption | None stated |
+| [0043](0043-named-module-contracts.md) | Contracts across named module boundaries | None stated |
+| [0044](0044-cxx26-model-configuration.md) | C++26 library model configuration | Implemented for the Clang 22 source profile |
+| [0045](0045-mathematical-law-schemas.md) | Mathematical Law schemas | Targeted for 1.2.0 |
+| [0046](0046-dependent-schema-specialization.md) | Dependent mathematical specializations | Targeted for 1.2.0; extends 0045 |
+| [0047](0047-mathematical-arithmetic-models.md) | Mathematical arithmetic and finite collections | Targeted for 1.2.0 |
+| [0048](0048-mathematical-correspondence.md) | Mathematical input grammar and import correspondence | Superseded by 0049; draft for 1.2.0 |
+| [0049](0049-parametric-laws.md) | Parametric Laws in ordinary C++L | Targeted for 1.2.0; supersedes the public schema and driver proposals of 0045 to 0048 |
+| [0050](0050-typed-law-replay.md) | Typed Law reduction certificates | Implementation proposal for 1.2.0, supplementing 0049 |
+| [0051](0051-family-and-structure-telescopes.md) | Ordered parameters for families and structures | C++L 1.2.0 |
+| [0052](0052-finite-index-domains.md) | Finite index domains in mathematical Laws | C++L 1.2.0; extension of 0050 |
+| [0053](0053-parametric-collections.md) | Parametric sequences and multiplicities | C++L 1.2.0; complements 0051 |
+| [0054](0054-identity-and-logical-equivalence.md) | Identity and logical equivalence in typed Law replay | Design analysis for C++L 1.2.0 |
+| [0055](0055-written-proofs-of-mathematical-laws.md) | Written proofs of mathematical Laws | Accepted for C++L 1.2.0 |
+| [0060](0060-canonical-logical-connectives.md) | Canonical logical connectives | Accepted for C++L 1.2.0 |
+| [0061](0061-proof-bindings.md) | Inferred proof bindings and value bindings | Accepted for C++L 1.2.0; extends 0024 |
+| [0062](0062-collection-constructions.md) | Collection constructions in typed Laws | Implemented for C++L 1.2.0 in typed Law units |
+| [0064](0064-typed-quotients.md) | Quotient types in typed Law units | Implemented in part for C++L 1.2.0 |
+| [0065](0065-repeated-contract-clauses.md) | Repeated `expects` and `ensures` clauses | Accepted for C++L 1.2.0 |
+| [0066](0066-structural-induction-and-premise-instances.md) | Structural induction and premise instances in mathematical Laws | Accepted for C++L 1.2.0 |
+| [0067](0067-congruent-reads-in-sequence-equations.md) | Congruent reads in equations of collection constructions | Accepted for C++L 1.2.0 |
+| [0068](0068-collection-terms.md) | Collection terms in typed Law certificates | Accepted for C++L 1.2.0 |
+| [0069](0069-incomplete-kernel-values.md) | Incomplete kernel values: valueless variants and empty Boxes | Proposed; not applied |
+| [0070](0070-boolean-term-cases.md) | The cases of a Boolean term in a typed Law | Accepted for C++L 1.2.0 |
 
 ---
 
