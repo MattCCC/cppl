@@ -1,4 +1,4 @@
-From CppL Require Import NativeUnrAdaptive NativeUnrPlatforms.
+From CppL Require Import NativeUnrAdaptive NativeUnrPlatforms NativeUnrEveryPlatform.
 
 Print Assumptions NativeUnrAdaptive.adaptive.
 Print Assumptions NativeUnrAdaptive.adaptive_shadow.
@@ -8,3 +8,6 @@ Print Assumptions NativeUnrPlatforms.step_now.
 Print Assumptions NativeUnrPlatforms.pace_local.
 Print Assumptions NativeUnrPlatforms.paces_end.
 Print Assumptions NativeUnrPlatforms.paces_safe.
+Print Assumptions NativeUnrEveryPlatform.check_every.
+Print Assumptions NativeUnrEveryPlatform.define_every.
+Print Assumptions NativeUnrEveryPlatform.call_paces.
