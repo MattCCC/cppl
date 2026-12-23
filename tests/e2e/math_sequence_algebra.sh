@@ -33,8 +33,7 @@ for name in concat_size update_size reverse_size transform_size concat_size_asso
 done
 if grep -Eq '@Type|@Fn|@Seq|@Prop|law |lambda' header.ii; then exit 1; fi
 
-# Clients reach the involution by invocation; without it the same claim is
-# not proven (below).
+# Clients reach the involution by invocation, or state it themselves (below).
 cat > client.cpp <<'CPP'
 #include <cppl/sequence_algebra.hpp>
 law client_reverse_twice(@Type T, @Seq<T> s)
@@ -79,19 +78,41 @@ refuse() {
     test ! -s "$name.ev"
 }
 
-# The involution needs its written index arithmetic, in the header and in a
-# client that does not invoke the Law.
+# SCHEMA-094. The congruent scalar reading compares two reads of one sequence
+# by their indices, so the involution holds without its written index
+# arithmetic too, in the header and in a client that does not invoke the Law:
+# each adds one certificate of that reading. An odd number of reversals is no
+# identity.
+congruent() {
+    { grep -Eo '\(numeric [23] ' "$1" || true; } | wc -l
+}
 awk '$0 == "    proves (reverse(reverse(s)) == s)" {print $0 ";"; skip=4; next} skip {skip--; next} {print}' \
     "$header" > bare.hpp
 if cmp -s "$header" bare.hpp; then exit 1; fi
 if grep -Fq 'natSub' bare.hpp; then exit 1; fi
 printf '#include "bare.hpp"\n' > bare.cpp
-refuse bare "mathematical declaration 'reverse_involutive': typed Law is not proven"
-cat > unproven.cpp <<'CPP'
+cat > unwritten.cpp <<'CPP'
 #include <cppl/sequence_algebra.hpp>
-law unproven(@Type T, @Seq<T> s) proves (reverse(reverse(s)) == s);
+law unwritten(@Type T, @Seq<T> s) proves (reverse(reverse(s)) == s);
 CPP
-refuse unproven "mathematical declaration 'unproven': typed Law is not proven"
+for name in bare unwritten; do
+    "$cppl" -std=c++20 -fsyntax-only -I"$root/stdlib/include" $name.cpp --cppl-emit-evidence=$name.ev \
+        --cppl-trust-report > $name.report
+    grep -Eq '^Laws trusted: +0$' $name.report
+    "$recheck" $name.ev > $name.log
+    grep -Fq ' 0 trusted, 0 rejected' $name.log
+    [[ $(congruent $name.ev) -eq $(($(congruent header.ev) + 1)) ]]
+done
+cat > once.cpp <<'CPP'
+#include <cppl/sequence_algebra.hpp>
+law once(@Type T, @Seq<T> s) proves (reverse(s) == s);
+CPP
+refuse once "mathematical declaration 'once': typed Law is not proven"
+cat > thrice.cpp <<'CPP'
+#include <cppl/sequence_algebra.hpp>
+law thrice(@Type T, @Seq<T> s) proves (reverse(reverse(reverse(s))) == s);
+CPP
+refuse thrice "mathematical declaration 'thrice': typed Law is not proven"
 
 # Damaged statements: transform loses the reversal, a second update keeps the
 # first value, a read of another index forgets that the indices differ.
@@ -121,9 +142,6 @@ refuse unbounded "SCHEMA-085"
 # premise need the instance of that premise at a read, which only the
 # congruent scalar reading takes: each Law adds a certificate of that
 # reading. The premise of another function gives no instance.
-congruent() {
-    { grep -Eo '\(numeric [23] ' "$1" || true; } | wc -l
-}
 cat > pointwise.cpp <<'CPP'
 #include <cppl/sequence_algebra.hpp>
 law transform_identity(@Type A, @Seq<A> s, @Fn<A, A> f)
@@ -141,7 +159,6 @@ grep -Fq ' 0 trusted, 0 rejected' pointwise.log
 for name in transform_identity transform_inverse; do
     grep -Fq "law proposition $((${#name})):$name " pointwise.ev
 done
-[[ $(congruent header.ev) -ge 1 ]]
 [[ $(congruent pointwise.ev) -ge $(($(congruent header.ev) + 2)) ]]
 cat > other.cpp <<'CPP'
 #include <cppl/sequence_algebra.hpp>
