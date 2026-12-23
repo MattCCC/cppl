@@ -5,7 +5,8 @@
    five declarations, and the statements after them, in which the walks are
    functions known by their specifications (`guarded_check_run`). With a gap in
    the proposition or in the evidence the first two of those statements return
-   a Rejection, or fail to get storage for its text (`gap_refused`). *)
+   the Rejection RFC 0069 names for it (`gap_rejection`), or fail to get storage
+   for its text (`gap_refused`). *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Certificate KernelFuel NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeCxxEquations NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelDepth NativeKernelObjects
@@ -94,18 +95,27 @@ Qed.
 Ltac run_check :=
   lazymatch goal with |- pure ?m ?M ?n ?P ?X => let r := eval residual in m in change (pure r M n P X) end; unfold pure.
 
-(* A Rejection. *)
-Definition refusal (r : rv) : Prop := exists v, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v).
+(* A Rejection, and the one a call with a gap is answered with: the depth limit
+   is tested first, then the proposition is walked, then the evidence. *)
+Definition rejected (v : value) : rv := RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v).
+Definition rejection (kind : Z) (detail : string) : value := VObj C_Rejection [(F_kind, VEnum E_RejectionKind kind); (F_detail, VStr detail)].
+Definition gap_rejection (P : any_prop) (L : core_limits) : value :=
+  if (Z.of_nat (max_term_depth L) =? 2 ^ 32 - 1)%Z then rejection 4 "depth limit leaves no room for a checked successor"
+  else if walk_prop P then rejection 1 "proof term holds a valueless variant or an empty Box"
+  else rejection 0 "proposition holds a valueless variant or an empty Box".
 Theorem gap_refused : forall refuse a b c d ds revision P e L M n, below n M -> limits_fit L ->
   argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_any_prop P) b ->
   argument_is (State M n) (enc_any_evid e) c -> argument_is (State M n) (enc_limits L) d ->
   walk_prop P = false \/ walk_evid e = false ->
-  pure (guarded refuse guarded_check_point [a; b; c; d]) M n refusal only_allocation.
+  pure (guarded refuse guarded_check_point [a; b; c; d]) M n (fun r => r = rejected (gap_rejection P L)) only_allocation.
 Proof.
   intros refuse a b c d ds revision P e L M n B FL Ga Gb Gc Gd Gap.
   apply (guarded_check_run refuse a b c d ds revision P e L M n _ _ B Ga Gb Gc Gd).
   intros T t W k E p0 p1 p2 p3 M' n' B' L' X' F0 F1 F2 F3 HW HE. run_check.
   repeat (first [walk_known | step | split_if]; try (exfalso; destruct Gap; congruence)).
   1: unfold limits_fit, fits_index in FL; lia.
-  all: first [leave; eexists; reflexivity | uncaught_storage; leave; reflexivity].
+  all: try solve [uncaught_storage; leave; reflexivity].
+  all: leave; unfold gap_rejection.
+  1: rewrite D; reflexivity.
+  all: match goal with N : Z.of_nat (max_term_depth _) <> _, H : walk_prop _ = _ |- _ => rewrite (proj2 (Z.eqb_neq _ _) N), H; reflexivity end.
 Qed.

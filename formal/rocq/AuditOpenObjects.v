@@ -62,6 +62,7 @@ Print Assumptions NativeKernelGuardPasses.guard_is_inserted.
 Print Assumptions NativeKernelGuardPasses.guard_moves_the_counter.
 From CppL Require NativeKernelOpenRefusal.
 Print Assumptions NativeKernelOpenRefusal.kernel_refuses_gaps.
+Print Assumptions NativeKernelOpenRefusal.gap_refusal_is.
 Print Assumptions NativeKernelOpenRefusal.kernel_terminates_on_gaps.
 Print Assumptions NativeKernelOpenRefusal.each_gap_refused_somewhere.
 Print Assumptions NativeKernelOpenRefusal.gap_refused_somewhere.

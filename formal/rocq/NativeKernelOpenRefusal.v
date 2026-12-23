@@ -3,9 +3,11 @@
 
    A call whose proposition or evidence holds a variant without a value or an
    empty Box ends, with a Rejection or without storage for one, and memory is
-   as it was (`kernel_refuses_gaps`, `kernel_terminates_on_gaps`). Two runs
-   show that such refusals are reached (`gap_refused_somewhere`): of a valueless
-   proposition, and of evidence with an empty Box deep in it. *)
+   as it was (`kernel_refuses_gaps`, `kernel_terminates_on_gaps`). The Rejection
+   has the kind and the text RFC 0069 gives it (`gap_refusal_is`). Four runs
+   show that such refusals are reached, of a gap at the root and of one below
+   it, in the proposition and in the evidence (`each_gap_refused_somewhere`,
+   `gap_refused_somewhere`). *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Certificate KernelFuel NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic
   NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelRepresentation NativeKernelInterface KernelEntry NativeObligations NativeKernelSoundness NativeKernelBoxes
@@ -20,7 +22,7 @@ Proof. intros c v H. pose proof (native_representable _ _ _ _ H) as R. exact (Fo
 Lemma gap_ends : forall c, open_callable c -> has_gap c -> exists o,
   ends (guarded (open_machine c) guarded_check_point (open_arguments c)) (open_before c) o /\
   match o with
-  | Returned t r => memory t = memory (open_before c) /\ refusal r
+  | Returned t r => memory t = memory (open_before c) /\ r = rejected (gap_rejection (open_goal c) (open_limits c))
   | Raised t x => memory t = memory (open_before c) /\ only_allocation x
   | Undefined | Terminated => False
   end.
@@ -33,15 +35,28 @@ Proof.
   exists o. split; [exact R|]. destruct o as [t r|t x| |]; try exact H; destruct H as (HM & _ & H); auto.
 Qed.
 
-Theorem kernel_refuses_gaps : native_kernel_refuses_gaps.
+Lemma gap_run : forall c o, open_callable c -> has_gap c -> open_run c = Some o ->
+  match o with
+  | Returned t r => memory t = memory (open_before c) /\ r = rejected (gap_rejection (open_goal c) (open_limits c))
+  | Raised t x => memory t = memory (open_before c) /\ storage_failure x = true /\ failure_of (open_machine c) x
+  | Undefined | Terminated => False
+  end.
 Proof.
-  intros c Hc Gap. unfold open_run. fold (open_arguments c). destruct (guarded _ _ _ _ _) as [o'|] eqn:E; [|exact I].
-  destruct (gap_ends c Hc Gap) as [o [[N R] H]].
+  intros c o' Hc Gap E. unfold open_run in E. fold (open_arguments c) in E. destruct (gap_ends c Hc Gap) as [o [[N R] H]].
   pose proof (guarded_deeper _ _ _ _ _ (Nat.max (open_depth c) N) _ (Nat.le_max_l _ _) E) as E'.
   rewrite (R (Nat.max (open_depth c) N) (Nat.le_max_r _ _)) in E'. injection E' as ->.
-  destruct o' as [t r|t x| |]; cbn [refuses_gap]; try exact H; destruct H as [HM H]; [exact (conj H HM)|].
-  split; [exact HM|]. split; [exact H|]. destruct (guarded_refused _ _ _ _ _ _ _ E H) as (op & i & ds & S). exact (serve_failure _ op ds i x S).
+  destruct o' as [t r|t x| |]; try exact H. destruct H as [HM H]. split; [exact HM|]. split; [exact H|].
+  destruct (guarded_refused _ _ _ _ _ _ _ E H) as (op & i & ds & S). exact (serve_failure _ op ds i x S).
 Qed.
+Theorem kernel_refuses_gaps : native_kernel_refuses_gaps.
+Proof.
+  intros c Hc Gap. pose proof (gap_run c) as H. destruct (open_run c) as [o|]; [|exact I]. specialize (H o Hc Gap eq_refl).
+  destruct o as [t r|t x| |]; try exact H. destruct H as [HM ->]. split; [eexists; reflexivity | exact HM].
+Qed.
+(* The Rejection is the one RFC 0069 names, in kind and text. *)
+Theorem gap_refusal_is : forall c after r, open_callable c -> has_gap c -> open_run c = Some (Returned after r) ->
+  r = rejected (gap_rejection (open_goal c) (open_limits c)).
+Proof. intros c after r Hc Gap E. exact (proj2 (gap_run c _ Hc Gap E)). Qed.
 
 Theorem kernel_terminates_on_gaps : native_kernel_terminates_on_gaps.
 Proof.

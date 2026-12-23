@@ -5,12 +5,14 @@
    anywhere in the body ends, with a CoreError or without storage for one. The
    Context is as it was, and so is every other object of the caller but one the
    Definition was moved from (`definition_refuses_gaps`,
-   `definition_terminates_on_gaps`). Runs show such refusals, one for each of
-   the places of a gap, and one of a Definition that was moved from
+   `definition_terminates_on_gaps`). The CoreError has the kind and, but for an
+   identifier that is held already, the text RFC 0069 gives it
+   (`definition_gap_refusal_is`). Runs show such refusals, one for each of the
+   places of a gap, and one of a Definition that was moved from
    (`each_definition_gap_refused`, `definition_gap_refused_somewhere`). *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic
-  NativeCxxFrames NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelRepresentation NativeKernelInterface NativeKernelLogic NativeKernelDefine NativeKernelDefinitionRefinement
+  NativeCxxFrames NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelRepresentation NativeKernelInterface NativeKernelLogic NativeKernelContext NativeKernelDefine NativeKernelDefinitionRefinement
   ContextAdmission NativeObligations NativeKernelSoundness NativeKernelOpenObjects NativeKernelOpenDefinition NativeKernelGuardDefineText NativeKernelGuardDefineRun NativeKernelGuardDefineEntry.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -47,24 +49,34 @@ Proof. intros x M H. unfold open_handed_over. destruct (open_definition_argument
 (* ------------------------------------------------------------------------ *)
 (* The refusal.                                                             *)
 
+(* The CoreError a call with a gap is answered with on a Context that holds ds:
+   the identifier is tested first, then the types are walked, then the body. *)
+Definition declined_as (e : value) : rv := RVal (VExp RUnit (RClass C_CoreError) false e).
+Definition gap_answer (ds : list definition) (d : any_definition) (r : rv) : Prop :=
+  match definition_of ds (any_id d) with
+  | Some _ => exists text, r = declined_as (error_of 0 text)
+  | None => r = declined_as (gap_error d)
+  end.
 Theorem definition_gap_refused : forall refuse p arg d ds r M n, below n M -> passes M arg (enc_any_definition d) -> fits_index (any_id d) ->
   (forall M', passed M arg M' -> fetch M' p = Some (enc_context ds r)) -> walk_definition d = false ->
   wp (candidate refuse define_point [RLoc p; arg])
-    (fun t res => (exists e, res = RVal (VExp RUnit (RClass C_CoreError) false e)) /\ passed M arg (memory t))
+    (fun t res => gap_answer ds d res /\ passed M arg (memory t))
     (fun t x => only_allocation x /\ passed M arg (memory t)) (State M n).
 Proof.
-  intros refuse p arg d ds r M n B G Fi Fp Gap. eapply guarded_call; [exact B | exact G | exact Fi | exact Fp | | |]; cbn [memory].
+  intros refuse p arg d ds r M n B G Fi Fp Gap. unfold gap_answer. eapply guarded_call; [exact B | exact G | exact Fi | exact Fp | | |]; cbn [memory].
   - intros M' m x Pd _ X. auto.
-  - intros M' m text Pd _ _. eauto.
-  - intros M' k m Pd Lk Lm Bk _. eapply wp_mono; [apply (guard_refuses refuse p (at_cell k) d); [below_tac | fetch_tac | exact Gap] | |].
-    + intros t c (m' & -> & _ & ->). unfold declined. apply wp_ret. split; [reflexivity|]. cbn [memory next]. eauto.
+  - intros M' m text Pd _ Held. destruct (definition_of ds (any_id d)); [|contradiction]. split; [|exact Pd]. exists text. reflexivity.
+  - intros M' k m Pd Lk Lm Bk New. rewrite New. eapply wp_mono; [apply (guard_refuses refuse p (at_cell k) d); [below_tac | fetch_tac | exact Gap] | |].
+    + intros t c (m' & -> & _ & ->). unfold declined. apply wp_ret. split; [reflexivity|]. cbn [memory next]. split; [reflexivity | exact Pd].
     + intros t x (m' & -> & _ & X). split; [reflexivity|]. cbn [memory next]. auto.
 Qed.
+Lemma answer_is_error : forall ds d r, gap_answer ds d r -> exists e, r = declined_as e.
+Proof. intros ds d r H. unfold gap_answer in H. destruct (definition_of ds (any_id d)); [destruct H as [text H]|]; eexists; exact H. Qed.
 
 Lemma definition_gap_ends : forall x, open_extendable x -> definition_has_gap x -> exists o,
   ends (candidate (open_host x) candidate_define_point (open_define_arguments x)) (open_store x) o /\
   match o with
-  | Returned t r => (exists e, r = RVal (VExp RUnit (RClass C_CoreError) false e)) /\ passed (memory (open_store x)) (open_definition_argument x) (memory t)
+  | Returned t r => gap_answer (open_held x) (open_given x) r /\ passed (memory (open_store x)) (open_definition_argument x) (memory t)
   | Raised t e => only_allocation e /\ passed (memory (open_store x)) (open_definition_argument x) (memory t)
   | Undefined | Terminated => False
   end.
@@ -76,17 +88,26 @@ Proof.
     [intros M' Pd; exact (Fc M' Hx Pd) | exact Gap].
 Qed.
 
-Theorem definition_refuses_gaps : native_definition_refuses_gaps.
+Lemma definition_gap_run : forall x o, open_extendable x -> definition_has_gap x -> open_run_define x = Some o ->
+  match o with Returned _ r => gap_answer (open_held x) (open_given x) r | _ => True end /\ refuses_definition x (Some o).
 Proof.
-  intros x Hx Gap. unfold open_run_define. fold (open_define_arguments x). destruct (candidate _ _ _ _ _) as [o'|] eqn:E; [|exact I].
-  destruct (definition_gap_ends x Hx Gap) as [o [[N R] H]].
+  intros x o' Hx Gap E. unfold open_run_define in E. fold (open_define_arguments x) in E. destruct (definition_gap_ends x Hx Gap) as [o [[N R] H]].
   pose proof (candidate_deeper _ _ _ _ _ (Nat.max (open_host_depth x) N) _ (Nat.le_max_l _ _) E) as E'.
   rewrite (R (Nat.max (open_host_depth x) N) (Nat.le_max_r _ _)) in E'. injection E' as ->.
   destruct o' as [t r|t e| |]; cbn [refuses_definition]; try contradiction; destruct H as [H Pd].
-  - split; [exact H|]. exact (conj (open_handed_over_passed x _ Pd) (open_context_passed x _ Hx Pd)).
-  - split; [exact H|]. split; [|exact (conj (open_handed_over_passed x _ Pd) (open_context_passed x _ Hx Pd))].
+  - split; [exact H|]. split; [exact (answer_is_error _ _ _ H)|]. exact (conj (open_handed_over_passed x _ Pd) (open_context_passed x _ Hx Pd)).
+  - split; [exact I|]. split; [exact H|]. split; [|exact (conj (open_handed_over_passed x _ Pd) (open_context_passed x _ Hx Pd))].
     destruct (candidate_refused _ _ _ _ _ _ _ E H) as (op & i & ds & S). exact (serve_failure _ op ds i e S).
 Qed.
+Theorem definition_refuses_gaps : native_definition_refuses_gaps.
+Proof.
+  intros x Hx Gap. pose proof (definition_gap_run x) as H. destruct (open_run_define x) as [o|]; [|exact I]. exact (proj2 (H o Hx Gap eq_refl)).
+Qed.
+(* The CoreError is the one RFC 0069 names: of an identifier that is held
+   already, else of a type with a gap, else of the body. *)
+Theorem definition_gap_refusal_is : forall x after r, open_extendable x -> definition_has_gap x -> open_run_define x = Some (Returned after r) ->
+  gap_answer (open_held x) (open_given x) r.
+Proof. intros x after r Hx Gap E. exact (proj1 (definition_gap_run x _ Hx Gap E)). Qed.
 
 Theorem definition_terminates_on_gaps : native_definition_terminates_on_gaps.
 Proof.
