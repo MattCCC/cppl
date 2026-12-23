@@ -21,6 +21,7 @@
 namespace cppl::formatter::detail {
 
 // A declaration or loop header's clause block: the span to replace, the
+// comments before its first clause and after its last one included, the
 // clauses to re-emit inside it in source order, and the column the whole
 // declaration/loop starts at (clauses are indented one level past it, per the
 // canonical rule).
@@ -71,15 +72,13 @@ std::size_t split_column(const frontend::TokenStream& stream, const frontend::Pr
 
 std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, const frontend::Syntax& syntax);
 
-// `proves (...)` is not a `Clause` (it is the fixed, single specification
-// clause of a proof declaration, GRAMMAR.md 4), so it gets its own emission
-// path rather than being folded into `canonical_clause_block`, which is
-// written in terms of `Clause`.
+// The `proves (...)` of a proof, the fixed, single specification clause of the
+// declaration (GRAMMAR.md 4), which the syntax does not hold as a `Clause`: it
+// is laid out as the only clause of a block.
 struct ProofRegion {
-    source::ByteSpan span;
-    source::ByteSpan proposition;
+    source::ByteSpan span; // as a `ClauseRegion`'s
+    frontend::Clause proves;
     std::size_t declaration_column = 0;
-    source::SourceLocation location; // the 'proves' keyword's presumed location
 };
 
 // Defined in format_clauses.cpp.
@@ -87,13 +86,45 @@ std::vector<ProofRegion> collect_proof_regions(const frontend::TokenStream& stre
 
 source::ByteSpan widen_over_whitespace(std::string_view text, source::ByteSpan span);
 
-std::optional<FormatEdit> make_clause_edit(std::string_view text, const ClauseRegion& region,
-                                           const PredicateText& reformatted);
+// `comments` are the unit's (`TokenStream::comments`).
+std::optional<FormatEdit> make_clause_edit(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                           const ClauseRegion& region, const PredicateText& reformatted);
 
-std::optional<FormatEdit> make_proves_edit(std::string_view text, const ProofRegion& region,
-                                           const PredicateText& reformatted);
+std::optional<FormatEdit> make_proves_edit(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                           const ProofRegion& region, const PredicateText& reformatted);
 
 bool spans_overlap(source::ByteSpan lhs, source::ByteSpan rhs);
+
+// What a gap between two tokens of a construct this layer writes out anew
+// holds beside whitespace: its comments. `same_line` is what shares the line
+// the gap starts on, as a comment after the ')' of a clause or after the '{',
+// '}' or ';' of an arm does, and stays on that line. `lines` is every line
+// after it, each begun by a line break and indented to its column.
+struct GapComments {
+    std::string same_line;
+    std::string lines;
+};
+
+// The comments of [from, to), the lines after the first one at `column`.
+// `comments` are the unit's (`TokenStream::comments`). Defined in
+// format_comments.cpp.
+GapComments gap_comments(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t from,
+                         std::size_t to, std::size_t column);
+
+// [from, to), a gap between two tokens that stand on one line: one space, or
+// its comments with one space around them. What follows a line comment begins
+// the next line, at `column`. Defined in format_comments.cpp.
+std::string gap_on_line(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t from,
+                        std::size_t to, std::size_t column);
+
+// `span`, which begins and ends at a token, with the comments between it and
+// the tokens next to it. Defined in format_comments.cpp.
+source::ByteSpan widen_over_comments(const frontend::TokenStream& stream, source::ByteSpan span);
+
+// Whether `edit` writes again every byte it replaces that is not whitespace,
+// and adds none: clauses it puts in grammar order keep theirs too. Defined in
+// format_comments.cpp.
+bool keeps_every_byte(std::string_view text, const FormatEdit& edit);
 
 // Proof-arm layout (GRAMMAR.md 5.7-5.9): `cases`/`decompose`/`induction`
 // share one canonical arm block - `label(bindings) => { ... }`, one blank
@@ -121,7 +152,8 @@ std::string canonical_let_header(std::string_view text, const frontend::ProofSta
 
 // Whether the last byte before `offset` that is not whitespace belongs to a
 // line comment (`comments` are the unit's, `TokenStream::comments`): what is
-// joined to that line becomes part of the comment. Defined in format_arms.cpp.
+// joined to that line becomes part of the comment. Defined in
+// format_comments.cpp.
 bool ends_in_line_comment(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset);
 
 // The header of a statement this layer lays out, up to what it introduces: a

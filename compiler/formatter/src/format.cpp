@@ -31,7 +31,9 @@ using detail::declaration_start;
 using detail::directive_spells_cppl;
 using detail::format_expression_spans;
 using detail::format_ordinary_cpp_lines;
+using detail::gap_on_line;
 using detail::has_cppl_only_syntax;
+using detail::keeps_every_byte;
 using detail::keyword_spelling;
 using detail::kIndentWidth;
 using detail::layout_depth_at;
@@ -140,7 +142,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         }
     }
     for (const ProofRegion& region : all_proof_regions) {
-        collect(region.proposition);
+        collect(region.proves.expression);
     }
 
     // clang-format reads a C++L connective as the C++ tokens it is written
@@ -196,7 +198,8 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         if (!overlaps_request(region.span)) {
             continue;
         }
-        if (std::optional<FormatEdit> edit = make_clause_edit(request.text, region, reformatted_predicates);
+        if (std::optional<FormatEdit> edit =
+                make_clause_edit(request.text, stream.comments(), region, reformatted_predicates);
             edit.has_value()) {
             edits.push_back(std::move(*edit));
         }
@@ -206,7 +209,8 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         if (!overlaps_request(region.span)) {
             continue;
         }
-        if (std::optional<FormatEdit> edit = make_proves_edit(request.text, region, reformatted_predicates);
+        if (std::optional<FormatEdit> edit =
+                make_proves_edit(request.text, stream.comments(), region, reformatted_predicates);
             edit.has_value()) {
             edits.push_back(std::move(*edit));
         }
@@ -358,6 +362,11 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
             return spans_overlap(edit.span, source::ByteSpan{begin, end - begin});
         });
     });
+
+    // This layer writes a construct out anew from the parts it knows. Where the
+    // source holds anything else between them, the construct is left as written
+    // rather than laid out without it.
+    std::erase_if(edits, [&](const FormatEdit& edit) { return !keeps_every_byte(request.text, edit); });
 
     // A declaration led by a macro whose expansion the formatter cannot see
     // may not be C++L where it seems to be, or stand at another depth, so it
@@ -520,11 +529,15 @@ bool at_canonical_column(std::string_view text, std::size_t keyword_offset, std:
     return text.substr(line_start, expected_column).find_first_not_of(' ') == std::string_view::npos;
 }
 
-// Exactly one space between a C++L clause keyword and its '(': `expects` and
-// friends are not C++ control statements, so this repo's own
-// SpaceBeforeParens: ControlStatements rule was never meant to apply to them.
-bool has_canonical_spacing(std::string_view text, source::ByteSpan keyword) {
-    return keyword.end() < text.size() && text.substr(keyword.end(), 2) == " (";
+// Exactly one space between a C++L clause keyword and its '(', around a
+// comment written there too: `expects` and friends are not C++ control
+// statements, so this repo's own SpaceBeforeParens: ControlStatements rule was
+// never meant to apply to them.
+bool has_canonical_spacing(const frontend::TokenStream& stream, const frontend::Clause& clause, std::size_t column) {
+    const std::size_t begin = clause.keyword.end();
+    const std::size_t end = clause.expression.offset - 1;
+    return stream.text().substr(begin, end - begin) ==
+           gap_on_line(stream.text(), stream.comments(), begin, end, column + kIndentWidth);
 }
 
 } // namespace
@@ -550,7 +563,7 @@ std::vector<diagnostics::Diagnostic> check_style(const frontend::TokenStream& st
                 diagnostic.location = clause->location;
                 out.push_back(std::move(diagnostic));
             }
-            if (!has_canonical_spacing(text, clause->keyword)) {
+            if (!has_canonical_spacing(stream, *clause, expected)) {
                 diagnostics::Diagnostic diagnostic;
                 diagnostic.severity = diagnostics::Severity::Warning;
                 diagnostic.category = diagnostics::Category::Style;
@@ -564,22 +577,21 @@ std::vector<diagnostics::Diagnostic> check_style(const frontend::TokenStream& st
 
     for (const ProofRegion& region : collect_proof_regions(stream, syntax)) {
         const std::size_t expected = region.declaration_column + kIndentWidth;
-        // The proves keyword's own byte offset is the region's span start.
-        if (!at_canonical_column(text, region.span.offset, expected)) {
+        if (!at_canonical_column(text, region.proves.keyword.offset, expected)) {
             diagnostics::Diagnostic diagnostic;
             diagnostic.severity = diagnostics::Severity::Warning;
             diagnostic.category = diagnostics::Category::Style;
             diagnostic.message =
                 "'proves' should begin its own continuation line, indented one level from the declaration";
-            diagnostic.location = region.location;
+            diagnostic.location = region.proves.location;
             out.push_back(std::move(diagnostic));
         }
-        if (!has_canonical_spacing(text, source::ByteSpan{region.span.offset, std::string_view("proves").size()})) {
+        if (!has_canonical_spacing(stream, region.proves, expected)) {
             diagnostics::Diagnostic diagnostic;
             diagnostic.severity = diagnostics::Severity::Warning;
             diagnostic.category = diagnostics::Category::Style;
             diagnostic.message = "'proves' requires one space before '('";
-            diagnostic.location = region.location;
+            diagnostic.location = region.proves.location;
             out.push_back(std::move(diagnostic));
         }
     }

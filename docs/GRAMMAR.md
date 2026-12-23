@@ -1000,10 +1000,7 @@ source breaks the header. Proof
 arms are expanded,
 with `label(bindings) => {` and one blank line between arms. A case omission is
 one line, `omit label by contradiction evidence;`, separated from its neighbours
-the same way, with the statement after `by` kept as written. A comment between
-arms keeps its place: one on the line of the `{`, `}` or `;` before it stays on
-that line, and one on a line of its own stays on its own line, before the arm
-that follows or before the block's closing `}`. A statement of an arm or of a
+the same way, with the statement after `by` kept as written. A statement of an arm or of a
 binding's body is indented to its block, and a string literal in it that holds
 a line break, a raw one or one continued with a backslash, keeps the lines it
 continues on as written: their whitespace is its value. A case split in a verified body
@@ -1013,6 +1010,14 @@ indentation, one level deeper as the unbraced body of `if`, `else`, `while`,
 closing `}` starts a line of its own. `where` stays on the
 refinement declaration subject to normal ColumnLimit wrapping. Predicates use
 the same indentation and line-width configuration as C++ expressions.
+
+No comment is dropped, and one between clauses or between arms keeps its place.
+On the line of the declarator, of a clause's `)` or of the `{`, `}` or `;` of an
+arm it stays on that line; on a line of its own it stays on one, indented as the
+clauses or the arms are, before the clause or the arm that follows it or after
+the last one. The lines a block comment goes on over move with it. What follows
+a line comment begins the next line. A construct that holds a comment where no
+rule here places one is left as written.
 
 ## 50. Rejected syntax
 

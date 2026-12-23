@@ -12,17 +12,20 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace cppl::formatter {
 
+using detail::ClauseRegion;
+using detail::ends_in_line_comment;
+using detail::gap_comments;
+using detail::gap_on_line;
+using detail::GapComments;
 using detail::keyword_spelling;
 using detail::kIndentWidth;
 using detail::predicate_text;
 using detail::PredicateText;
-using detail::ProofRegion;
 
 namespace detail {
 
@@ -158,83 +161,64 @@ std::string_view predicate_text(std::string_view text, source::ByteSpan span, co
 
 namespace {
 
-// Every '//' line comment sitting on its own line strictly between
-// `begin`/`end` (the gap between one clause's ')' and the next clause
-// keyword), each returned exactly as written. Only line comments are looked
-// for: a clause's own predicate cannot itself span this gap (it ends at the
-// ')' that bounds it), and a block comment here is rare enough in written
-// contracts that, absent a test requiring it, this stays scoped to the one
-// shape GRAMMAR.md's own examples and this test suite actually show.
-std::vector<std::string_view> comments_between(std::string_view text, std::size_t begin, std::size_t end) {
-    std::vector<std::string_view> comments;
-    std::size_t cursor = begin;
-    while (cursor < end) {
-        const std::size_t slashes = text.find("//", cursor);
-        if (slashes == std::string_view::npos || slashes >= end) {
-            break;
-        }
-        std::size_t line_end = text.find('\n', slashes);
-        if (line_end == std::string_view::npos || line_end > end) {
-            line_end = end;
-        }
-        comments.push_back(text.substr(slashes, line_end - slashes));
-        cursor = line_end;
-    }
-    return comments;
+// One clause, `expects (P)`. The predicate text is Clang's own clang-format
+// output for that expression (`reformatted`): this layer relocates clauses, it
+// never reimplements the expression spacing clang-format already owns. A
+// comment between the keyword and its '(' stays between them.
+std::string canonical_clause(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                             const frontend::Clause& clause, std::size_t column, const PredicateText& reformatted) {
+    std::string written(keyword_spelling(clause.kind));
+    written += gap_on_line(text, comments, clause.keyword.end(), clause.expression.offset - 1, column + kIndentWidth);
+    written += '(';
+    written += predicate_text(text, clause.expression, reformatted);
+    written += ')';
+    return written;
 }
 
 // Every clause on its own line, indented one level past the declaration,
-// exactly as GRAMMAR.md's `verified`/`law`/loop-header examples show. The
-// predicate text is Clang's own clang-format output for that expression
-// (`reformatted`): this layer relocates clauses, it never reimplements the
-// expression spacing clang-format already owns. A '//' comment written
-// between two clauses in the original source (e.g. explaining the next
-// clause) is preserved on its own line immediately before that clause,
-// tracked by source adjacency so it survives even when canonical clause
-// order differs from source order.
-std::string canonical_clause_block(std::string_view text, const std::vector<const frontend::Clause*>& clauses,
-                                   std::size_t declaration_column, const PredicateText& reformatted) {
-    const std::string indent(declaration_column + kIndentWidth, ' ');
+// exactly as GRAMMAR.md's `verified`/`law`/loop-header examples show, in the
+// order of the grammar. `span` runs from the token before the clauses to the
+// one after them, and every comment in it keeps its place: one on the line of
+// the declarator or of a clause's ')' stays on that line, with that clause
+// where the grammar orders the clauses otherwise than the source does; one on
+// a line of its own stands before the clause that follows it, or after the
+// last one.
+std::string canonical_clause_block(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                   source::ByteSpan span, const ClauseRegion& region,
+                                   const PredicateText& reformatted) {
+    const std::size_t column = region.declaration_column + kIndentWidth;
+    std::vector<const frontend::Clause*> clauses = region.clauses;
+    std::ranges::sort(clauses, {}, [](const frontend::Clause* clause) { return clause->keyword.offset; });
 
-    // Keyed by a clause's own keyword offset: the comment lines written
-    // immediately before it in the ORIGINAL source, found between the
-    // previous clause (in source order) and this one.
-    std::unordered_map<std::size_t, std::vector<std::string_view>> leading_comments;
-    for (std::size_t i = 1; i < clauses.size(); ++i) {
-        std::vector<std::string_view> found =
-            comments_between(text, clauses[i - 1]->expression.end() + 1, clauses[i]->keyword.offset);
-        if (!found.empty()) {
-            leading_comments.emplace(clauses[i]->keyword.offset, std::move(found));
-        }
+    struct Written {
+        frontend::ClauseKind kind;
+        std::string lines;
+    };
+    std::vector<Written> written;
+    GapComments gap = gap_comments(text, comments, span.offset, clauses.front()->keyword.offset, column);
+    std::string block = gap.same_line;
+    for (std::size_t i = 0; i < clauses.size(); ++i) {
+        const frontend::Clause& clause = *clauses[i];
+        std::string lines = gap.lines;
+        lines += '\n';
+        lines += std::string(column, ' ');
+        lines += canonical_clause(text, comments, clause, column, reformatted);
+        const std::size_t next = i + 1 < clauses.size() ? clauses[i + 1]->keyword.offset : span.end();
+        gap = gap_comments(text, comments, clause.expression.end() + 1, next, column);
+        lines += gap.same_line;
+        written.push_back({clause.kind, std::move(lines)});
     }
-
-    std::string block;
-    auto ordered = clauses;
-    std::ranges::stable_sort(ordered, [](const auto* a, const auto* b) {
-        const auto rank = [](frontend::ClauseKind kind) {
-            if (kind == frontend::ClauseKind::Expects)
-                return 0;
-            if (kind == frontend::ClauseKind::Invariant)
-                return 1;
-            return kind == frontend::ClauseKind::Decreases ? 3 : 2;
-        };
-        return rank(a->kind) < rank(b->kind);
+    std::ranges::stable_sort(written, {}, [](const Written& clause) {
+        if (clause.kind == frontend::ClauseKind::Expects)
+            return 0;
+        if (clause.kind == frontend::ClauseKind::Invariant)
+            return 1;
+        return clause.kind == frontend::ClauseKind::Decreases ? 3 : 2;
     });
-    for (const frontend::Clause* clause : ordered) {
-        if (const auto found = leading_comments.find(clause->keyword.offset); found != leading_comments.end()) {
-            for (std::string_view comment : found->second) {
-                block += '\n';
-                block += indent;
-                block += comment;
-            }
-        }
-        block += '\n';
-        block += indent;
-        block += keyword_spelling(clause->kind);
-        block += " (";
-        block += predicate_text(text, clause->expression, reformatted);
-        block += ')';
+    for (const Written& clause : written) {
+        block += clause.lines;
     }
+    block += gap.lines;
     return block;
 }
 
@@ -413,7 +397,7 @@ std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, c
         region.declaration_offset = law.range.span.offset;
         const source::ByteSpan first = law.clauses.front().keyword;
         const source::ByteSpan last = law.clauses.back().expression;
-        region.span = source::ByteSpan{first.offset, (last.end() + 1) - first.offset};
+        region.span = widen_over_comments(stream, {first.offset, (last.end() + 1) - first.offset});
         for (const frontend::Clause& clause : law.clauses) {
             region.clauses.push_back(&clause);
         }
@@ -433,7 +417,7 @@ std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, c
             ClauseRegion region;
             region.declaration_column = layout_depth_at(stream, verified.keyword.offset) * kIndentWidth;
             region.declaration_offset = verified.keyword.offset;
-            region.span = verified.clause_region;
+            region.span = widen_over_comments(stream, verified.clause_region);
             for (const frontend::Clause& clause : verified.clauses) {
                 region.clauses.push_back(&clause);
             }
@@ -447,7 +431,7 @@ std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, c
         }
         ClauseRegion region;
         region.declaration_column = layout_depth_at(stream, loop.keyword.offset) * kIndentWidth;
-        region.span = loop.clause_region;
+        region.span = widen_over_comments(stream, loop.clause_region);
         for (const frontend::Clause& clause : loop.invariants) {
             region.clauses.push_back(&clause);
         }
@@ -469,32 +453,14 @@ std::vector<ProofRegion> collect_proof_regions(const frontend::TokenStream& stre
         ProofRegion region;
         region.declaration_column = layout_depth_at(stream, proof.range.span.offset) * kIndentWidth;
         region.span =
-            source::ByteSpan{proof.proves_keyword.offset, (proof.proposition.end() + 1) - proof.proves_keyword.offset};
-        region.proposition = proof.proposition;
-        region.location = proof.proposition_location;
-        regions.push_back(region);
+            widen_over_comments(stream, {proof.proves_keyword.offset,
+                                         (proof.proposition.end() + 1) - proof.proves_keyword.offset});
+        region.proves = {frontend::ClauseKind::Proves, proof.proves_keyword, proof.proposition,
+                         proof.proposition_location};
+        regions.push_back(std::move(region));
     }
     return regions;
 }
-
-} // namespace detail
-
-namespace {
-
-std::string canonical_proves_block(std::string_view text, const ProofRegion& region, const PredicateText& reformatted) {
-    const std::string indent(region.declaration_column + kIndentWidth, ' ');
-    std::string block;
-    block += '\n';
-    block += indent;
-    block += "proves (";
-    block += predicate_text(text, region.proposition, reformatted);
-    block += ')';
-    return block;
-}
-
-} // namespace
-
-namespace detail {
 
 // Extends `span` to swallow all adjacent whitespace. The replacement block
 // this produces always supplies its own leading '\n' per clause and (via
@@ -522,19 +488,23 @@ namespace {
 //     declaration's own column, exactly as GRAMMAR.md's `verified`/`law`/
 //     loop-header examples show the contract standing entirely apart from
 //     the body it introduces;
+//   - after a line comment, which would take it into the comment, anything
+//     else goes on its own line, indented as the clauses are;
 //   - a ';' (a declaration with no body, e.g. `law ...;`) gets nothing -
 //     clang-format never puts a space before a statement/declaration
 //     terminator, and this layer does not fight that rule;
-//   - anything else defensively gets a single space, though no clause kind
-//     this engine emits is followed by anything else today.
-std::string separator_after(std::string_view text, std::size_t offset, std::size_t declaration_column) {
+//   - anything else, the ':' of a constructor's mem-initializers among them,
+//     gets a single space.
+// `block` is the clause block it follows.
+std::string separator_after(std::string_view text, std::size_t offset, std::size_t declaration_column,
+                            std::string_view block) {
     if (offset < text.size() && text[offset] == '{') {
         return "\n" + std::string(declaration_column, ' ');
     }
-    if (offset < text.size() && text[offset] == ';') {
-        return "";
+    if (ends_in_line_comment(block, frontend::lex(block, "").comments(), block.size())) {
+        return "\n" + std::string(declaration_column + kIndentWidth, ' ');
     }
-    return " ";
+    return offset < text.size() && text[offset] == ';' ? "" : " ";
 }
 
 } // namespace
@@ -546,26 +516,20 @@ namespace detail {
 // same-text replacement, since a no-op edit would still show up as "this
 // region needs re-checking" to a caller diffing edit counts, and a real
 // editor would show a needless no-op change in its undo history.
-std::optional<FormatEdit> make_clause_edit(std::string_view text, const ClauseRegion& region,
-                                           const PredicateText& reformatted) {
+std::optional<FormatEdit> make_clause_edit(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                           const ClauseRegion& region, const PredicateText& reformatted) {
     const source::ByteSpan widened = widen_over_whitespace(text, region.span);
-    std::string block = canonical_clause_block(text, region.clauses, region.declaration_column, reformatted);
-    block += separator_after(text, widened.end(), region.declaration_column);
+    std::string block = canonical_clause_block(text, comments, widened, region, reformatted);
+    block += separator_after(text, widened.end(), region.declaration_column, block);
     if (text.substr(widened.offset, widened.length) == block) {
         return std::nullopt;
     }
     return FormatEdit{widened, std::move(block)};
 }
 
-std::optional<FormatEdit> make_proves_edit(std::string_view text, const ProofRegion& region,
-                                           const PredicateText& reformatted) {
-    const source::ByteSpan widened = widen_over_whitespace(text, region.span);
-    std::string block = canonical_proves_block(text, region, reformatted);
-    block += separator_after(text, widened.end(), region.declaration_column);
-    if (text.substr(widened.offset, widened.length) == block) {
-        return std::nullopt;
-    }
-    return FormatEdit{widened, std::move(block)};
+std::optional<FormatEdit> make_proves_edit(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                           const ProofRegion& region, const PredicateText& reformatted) {
+    return make_clause_edit(text, comments, {region.span, {&region.proves}, region.declaration_column}, reformatted);
 }
 
 bool spans_overlap(source::ByteSpan lhs, source::ByteSpan rhs) {
