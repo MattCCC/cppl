@@ -152,6 +152,10 @@ passes), because a pass can move a line break that a later pass would move
 again, such as a constructor's mem-initializers after its last contract
 clause. Range formatting is one pass.
 
+The layout does not depend on line endings. Every line of a formatted document
+ends as most of its lines do, in LF or in CR LF, so a file that mixes the two
+is not canonical.
+
 ---
 
 ## CI integration

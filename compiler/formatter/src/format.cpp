@@ -43,6 +43,7 @@ using detail::lay_out_cpp;
 using detail::layout_depth_at;
 using detail::line_number;
 using detail::line_start_column;
+using detail::LineEndings;
 using detail::make_arm_edit;
 using detail::make_clause_edit;
 using detail::make_proves_edit;
@@ -426,8 +427,6 @@ std::string with_edits(std::string text, const std::vector<FormatEdit>& edits) {
     return text;
 }
 
-} // namespace
-
 // A pass decides where clang-format breaks a line from the layout it was
 // given, and its own edits can change that layout: a constructor's
 // mem-initializers joined onto its last clause's line are broken where the
@@ -436,7 +435,7 @@ std::string with_edits(std::string text, const std::vector<FormatEdit>& edits) {
 // pass changes nothing, a bounded number of times, and the change is one edit
 // over the bytes that differ, so formatting the result changes nothing. A
 // range is formatted in one pass: its offsets name the text as it was.
-FormatResult format_ranges(const FormatRequest& request, const std::vector<source::ByteSpan>& ranges) {
+FormatResult format_until_settled(const FormatRequest& request, const std::vector<source::ByteSpan>& ranges) {
     FormatResult first = format_ranges_once(request, ranges);
     if (!ranges.empty() || !first.ok || first.edits.empty()) {
         return first;
@@ -472,9 +471,33 @@ FormatResult format_ranges(const FormatRequest& request, const std::vector<sourc
     return first;
 }
 
+// `request` for the text `endings` reads its document as.
+FormatRequest with_text_of(const LineEndings& endings, const FormatRequest& request) {
+    return {.text = endings.text(),
+            .clang_format = request.clang_format,
+            .style_config = request.style_config,
+            .virtual_path = request.virtual_path};
+}
+
+} // namespace
+
+FormatResult format_ranges(const FormatRequest& request, const std::vector<source::ByteSpan>& ranges) {
+    const LineEndings endings(request.text);
+    std::vector<source::ByteSpan> requested;
+    requested.reserve(ranges.size());
+    for (const source::ByteSpan range : ranges) {
+        requested.push_back(endings.in_text(range));
+    }
+    FormatResult result = format_until_settled(with_text_of(endings, request), requested);
+    result.edits = endings.in_document(std::move(result.edits), requested);
+    return result;
+}
+
 FormatResult format_document(const FormatRequest& request) {
     return format_ranges(request, {});
 }
+
+namespace {
 
 // Whether `trigger_character` is one this engine treats as "a syntactic unit
 // was just completed," the only case worth reformatting a whole enclosing
@@ -491,37 +514,29 @@ bool completes_a_syntactic_unit(const std::string& trigger_character) {
            trigger_character == "\n" || trigger_character == "\r";
 }
 
-FormatResult format_on_type(const FormatRequest& request, std::size_t position, const std::string& trigger_character) {
+// The unit to format once `trigger_character` was typed before `position`, if
+// any.
+std::optional<source::ByteSpan> typed_unit(const FormatRequest& request, std::size_t position,
+                                           const std::string& trigger_character) {
     const detail::LayoutReading reading =
         read_for_layout(request.text, request.virtual_path.empty() ? "buffer.cpp" : request.virtual_path);
     const frontend::TokenStream& stream = reading.stream;
     const frontend::Syntax& syntax = reading.syntax;
 
+    // A non-structural keystroke inside a clause is not a signal to relocate
+    // it, and the enclosing-line fallback below would still reach the clause on
+    // this line regardless of how narrowly it is scoped (the two share a line),
+    // so this engine makes no edit rather than reaching outside the clause it
+    // has no reason to touch yet.
     const bool structural_trigger = completes_a_syntactic_unit(trigger_character);
     for (const ClauseRegion& region : collect_regions(stream, syntax)) {
         if (position >= region.span.offset && position <= region.span.end()) {
-            if (!structural_trigger) {
-                // A non-structural keystroke inside a clause is not a signal
-                // to relocate it, and the enclosing-line fallback below would
-                // still reach the clause on this line regardless of how
-                // narrowly it is scoped (the two share a line), so this
-                // engine makes no edit rather than reaching outside the
-                // clause it has no reason to touch yet.
-                FormatResult result;
-                result.ok = true;
-                return result;
-            }
-            return format_ranges(request, {region.span});
+            return structural_trigger ? std::optional(region.span) : std::nullopt;
         }
     }
     for (const ProofRegion& region : collect_proof_regions(stream, syntax)) {
         if (position >= region.span.offset && position <= region.span.end()) {
-            if (!structural_trigger) {
-                FormatResult result;
-                result.ok = true;
-                return result;
-            }
-            return format_ranges(request, {region.span});
+            return structural_trigger ? std::optional(region.span) : std::nullopt;
         }
     }
 
@@ -532,11 +547,23 @@ FormatResult format_on_type(const FormatRequest& request, std::size_t position, 
     std::size_t end = request.text.find('\n', position);
     end = (end == std::string_view::npos) ? request.text.size() : end;
     if (start >= end) {
+        return std::nullopt; // an empty line: nothing to format
+    }
+    return source::ByteSpan{start, end - start};
+}
+
+} // namespace
+
+FormatResult format_on_type(const FormatRequest& request, std::size_t position, const std::string& trigger_character) {
+    const LineEndings endings(request.text);
+    const std::optional<source::ByteSpan> unit =
+        typed_unit(with_text_of(endings, request), endings.in_text({position, 0}).offset, trigger_character);
+    if (!unit) {
         FormatResult result;
         result.ok = true;
-        return result; // an empty line: nothing to format
+        return result;
     }
-    return format_ranges(request, {source::ByteSpan{start, end - start}});
+    return format_ranges(request, {endings.in_document(*unit)});
 }
 
 namespace {
@@ -559,7 +586,7 @@ bool at_canonical_column(std::string_view text, std::size_t keyword_offset, std:
 bool has_canonical_spacing(const frontend::TokenStream& stream, const frontend::Clause& clause, std::size_t column) {
     const std::size_t begin = clause.keyword.end();
     const std::size_t end = clause.expression.offset - 1;
-    return stream.text().substr(begin, end - begin) ==
+    return LineEndings(stream.text().substr(begin, end - begin)).text() ==
            gap_on_line(stream.text(), stream.comments(), begin, end, column + kIndentWidth);
 }
 

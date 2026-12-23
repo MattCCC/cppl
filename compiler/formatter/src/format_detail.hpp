@@ -219,6 +219,36 @@ struct CpplStatement {
 // replaces the bytes there. Defined in format_clauses.cpp.
 bool comes_before(const FormatEdit& lhs, const FormatEdit& rhs);
 
+// The line endings of a document. The formatter lays out a text whose lines end
+// in LF; a document may end its own in CR LF, all of them or some. Defined in
+// format_lines.cpp.
+class LineEndings {
+  public:
+    explicit LineEndings(std::string_view document);
+
+    // The document with LF for every CR LF.
+    [[nodiscard]] const std::string& text() const {
+        return text_;
+    }
+
+    // The bytes of `text()` that a span of the document names, and the other
+    // way round.
+    [[nodiscard]] source::ByteSpan in_text(source::ByteSpan span) const;
+    [[nodiscard]] source::ByteSpan in_document(source::ByteSpan span) const;
+
+    // `edits` of `text()` as edits of the document. Every line they write ends
+    // as most lines of the document do, and so does every other line `ranges`
+    // reach, all of them where there are none: C++ reads LF and CR LF as the
+    // same one new-line, in a raw string too.
+    [[nodiscard]] std::vector<FormatEdit> in_document(std::vector<FormatEdit> edits,
+                                                      const std::vector<source::ByteSpan>& ranges) const;
+
+  private:
+    std::string text_;
+    std::vector<std::size_t> returns_; // the LF of each CR LF, as an offset in `text_`
+    bool crlf_ = false;                // whether most lines end in CR LF
+};
+
 // clang-format's layout of the C++ around what this layer lays out or keeps,
 // and the part of it a request asks for. Defined in format_clang.cpp.
 std::optional<std::vector<FormatEdit>> lay_out_cpp(std::string_view text, const std::vector<source::ByteSpan>& comments,

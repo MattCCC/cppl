@@ -842,7 +842,7 @@ set(CPPL_TEST_WORK "${CMAKE_CURRENT_BINARY_DIR}/work")
 cppl_add_unit_test(formatter_test unit/formatter_test.cpp unit/formatter_test_clauses.cpp unit/formatter_test_macros.cpp
                    unit/formatter_test_proofs.cpp unit/formatter_test_ranges.cpp unit/formatter_test_style.cpp
                    unit/formatter_test_connectives.cpp unit/formatter_test_bindings.cpp
-                   unit/formatter_test_comments.cpp)
+                   unit/formatter_test_comments.cpp unit/formatter_test_lines.cpp)
 target_link_libraries(formatter_test PRIVATE cppl_formatter)
 target_compile_definitions(formatter_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}")

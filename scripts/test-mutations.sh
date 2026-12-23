@@ -2926,6 +2926,15 @@ format-split-line-from-clang-format	compiler/formatter/src/format.cpp	region.dec
 format-loop-line-from-clang-format	compiler/formatter/src/format.cpp	region.declaration_column = columns[*region.loop];	region.declaration_column = layout_depth_at(stream, *region.loop) * kIndentWidth;	^formatter_test$
 format-whitespace-beside-a-statement	compiler/formatter/src/format_clang.cpp	return excluded || (!in_range && !beside);	return excluded || (!in_range && (!beside || true));	^formatter_test$
 format-style-measures-from-the-loop	compiler/formatter/src/format_clauses.cpp	region.declaration_column = stream.text().find_first_not_of(' ', line) - line;	region.declaration_column = layout_depth_at(stream, line) * kIndentWidth;	^formatter_test$
+format-lines-end-as-most-do	compiler/formatter/src/format_lines.cpp	crlf_ = returns_.size() > lines - returns_.size();	crlf_ = !returns_.empty() && lines != 0;	^formatter_test$
+format-lines-written-with-cr-lf	compiler/formatter/src/format_lines.cpp	if (crlf_) {	if (false && crlf_) {	^formatter_test$
+format-lines-no-edit-parts-cr-lf	compiler/formatter/src/format_lines.cpp	std::ranges::lower_bound(returns_, at)	std::ranges::upper_bound(returns_, at)	^formatter_test$
+format-lines-of-a-range	compiler/formatter/src/format_lines.cpp	returns_[dropped] + dropped < at) {	false && returns_[dropped] + dropped < at) {	^formatter_test$
+format-lines-no-edit-reaches	compiler/formatter/src/format_lines.cpp	if (std::ranges::binary_search(returns_, at) != crlf_ &&	if (false && std::ranges::binary_search(returns_, at) != crlf_ &&	^formatter_test$
+format-lines-outside-the-range	compiler/formatter/src/format_lines.cpp	(ranges.empty() || std::ranges::any_of(ranges, reaches)) &&	(true || std::ranges::any_of(ranges, reaches)) &&	^formatter_test$
+format-lines-of-a-keystroke	compiler/formatter/src/format.cpp	endings.in_text({position, 0}).offset, trigger_character);	position, trigger_character);	^formatter_test$
+format-lines-of-a-typed-unit	compiler/formatter/src/format.cpp	return format_ranges(request, {endings.in_document(*unit)});	return format_ranges(request, {*unit});	^formatter_test$
+format-style-knows-cr-lf	compiler/formatter/src/format.cpp	return LineEndings(stream.text().substr(begin, end - begin)).text() ==	return stream.text().substr(begin, end - begin) ==	^formatter_test$
 format-block-comment-in-an-arm-whole	compiler/formatter/src/format_arms.cpp	while (newline < end && (within_token(stream, newline) || within_comment(comments, newline))) {	while (newline < end && (within_token(stream, newline) || (within_comment(comments, newline) && false))) {	^formatter_test$
 format-literal-beside-a-comment-kept	compiler/formatter/src/format_comments.cpp	if (!within_comment(comments, newline)) {	if (false && !within_comment(comments, newline)) {	^formatter_test$
 clause-word-without-parenthesis	compiler/frontend/src/recognizer_declarators.cpp	is_specification_clause(token)) {	is_specification_clause(token) && tokens[cursor + 1].is_punctuator("(")) {	^conformance_grammar_productions$

@@ -49,7 +49,8 @@ evidence() {
 
 # roundtrip NAME: fixtures/negative/format/NAME.cpp is out of layout;
 # formatting it changes whitespace only, keeps its evidence in every standard,
-# and a second pass changes nothing.
+# and a second pass changes nothing. With every line ending in CR LF it gets the
+# same layout, and every line still ends so.
 roundtrip() {
     local name=$1 std
     cp "$FIXTURES/negative/format/$name.cpp" "$name.cpp"
@@ -69,6 +70,10 @@ roundtrip() {
     cp "$name.cpp" "$name.once.cpp"
     "$CPPL_FORMAT" -i "$name.cpp" || fail "cppl-format refused formatted $name"
     cmp -s "$name.cpp" "$name.once.cpp" || fail "a second cppl-format pass changed $name"
+    awk '{ printf "%s\r\n", $0 }' "$name.original.cpp" > "$name.crlf.cpp"
+    awk '{ printf "%s\r\n", $0 }' "$name.once.cpp" > "$name.crlf.expected"
+    "$CPPL_FORMAT" -i "$name.crlf.cpp" || fail "cppl-format refused $name with CR LF"
+    cmp -s "$name.crlf.cpp" "$name.crlf.expected" || fail "the layout of $name depends on its line endings"
     for std in c++17 c++20 c++23; do
         evidence "$name" "$std" after
         diff -u "$name.before.$std.norm" "$name.after.$std.norm" > "$name.$std.diff" \
