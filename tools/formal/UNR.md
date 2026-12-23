@@ -426,6 +426,15 @@ sees then. Or it is unwinding the same exception in that store. These are the
 theorems named `_runs`. They are what the host shows for the last step of a
 member call.
 
+`reserve` takes its count as C++ converts it. An argument of another integer
+type becomes a `std::size_t` where the call is made, and the member function
+is entered with the converted count, `count_of`. The library operation of
+`source_host` reads its argument and converts it the same way. So
+`reserve_count_agrees` and `reserve_count_runs` state the agreement for the
+argument as `source_host` has it, a value or a place that holds an integer of
+any type. For an argument that is no integer the library operation is
+undefined, and nothing is stated.
+
 The steps before the last are steps client code does not see, and the lemma
 asks for a well-founded order in which each of them goes down.
 `NativeUnrBufferBound` gives it. `ends` turns a contract into the complete run
