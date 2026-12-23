@@ -132,13 +132,15 @@ closed while one of them is open. The other rows (`rocq-kernel`,
 `rocq-printer`, `text-transport`, `parser-adequacy`, `semantics-adequacy`,
 `standard-library`, `reference`, `sanitizers`, `host-compiler`,
 `single-thread`, `data-model`, `exception-storage`) are about the toolchain and
-remain assumptions.
+remain assumptions. One of them, `standard-library`, assumes more than the
+standard says for the one `std::map` of the kernel; the table has that part.
 
 | Row | What closes it | State |
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | open |
 | `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer, and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved, the host is not written |
-| `library-primitives`, OrderedTable | A library map in `source_host` that compares the keys the text compares, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | open |
+| `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
+| `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
 | `frame-length` | One of the two changes `NativeKernelFramesEndpoint` describes: the endings that hold of the source, or a contract of the platform that the three element types are objects of at most 2^31 bytes | waits for the owner |
 | `sorted-merge` | A `merge` that is undefined on unsorted ranges, and `product_merges_sorted` carried to the run of the machine. It changes a definition of the machine | open |
@@ -215,10 +217,51 @@ The comparisons also move the time, because the order runs as kernel code. A
 map that makes other comparisons is therefore at another time after every
 operation, even where both succeed.
 
-What closes the row is a library map that holds the rows in the shape the text
-holds them in and compares in the order of the text, with `kernel_refined`
-proved again for it. Against that map the host of the text differs only in
-what a step of it may hide: the nodes, their owners and the rotations.
+The same holds of the one `std::map` of the kernel, `Work::terms` in
+`arithmetic.cpp`. Its order, `FactorOrder`, runs `compare` on each pair of
+factors. The standard does not say which comparisons a member issues.
+libstdc++ asks `comp(row, key)` down its tree and `comp(key, row)` once, and
+`try_emplace` then takes the storage of the new row and compares twice more. A
+refusal at a comparison the scan does not make is a run the map of
+`source_host` does not have, so the assumption that libstdc++ meets the
+standard does not carry `kernel_refined` to that map.
+
+What closes both is a map that keeps its rows as `source_host` keeps them and
+leaves the comparisons to the platform. `NativeCxxDirected.directed` is that
+search:
+
+* The platform names the row to compare with the key, which way round, and
+  when to stop.
+* The search keeps what the answers say of sorted rows as two intervals. It
+  returns only when they decide the row, and asks a question of its own when
+  the platform names none that is open.
+* It hears a bounded number of questions whose answer the earlier ones
+  determine, which libstdc++ asks after it has taken storage.
+
+`wp_search` proves the rule of the scan for it on every platform. On rows
+sorted by a strict weak order that the comparison computes it ends at the row
+the scan ends at, with the store as it was and no exception but a failed
+allocation. `NativeKernelMapDirected` states that rule for each map of the
+kernel. `unsorted_rows_part` shows that sorted rows are needed.
+
+The walk of the table's text is the search of the platform that names the row
+of the node the walk stands at (`walk_asks`, `walk_left`, `walk_right`,
+`walk_here`, `walk_ends`). The host of the text answers that from its own tree,
+which is what `adaptive` is for. A `std::map` that meets the standard is the
+search of some platform. The examples of `NativeCxxDirected` follow both on
+three rows; the general statements belong to the hosts and are not proved.
+
+`source_host` still scans. Three changes are open with the search, and
+`kernel_refined` has to be proved again after them:
+
+* The search takes the place of `position` where the order is a comparison of
+  the program. The proofs about `linear.cpp` and `arithmetic.cpp` that take a
+  run of `position` as given then take the rule above.
+* The map hands the comparison the two keys as values. The text hands it
+  references to the caller's key and to the key in the row.
+* The map copies the key before it searches, also in `find`, and moves from a
+  key given as an rvalue even when the row exists. The text copies or moves
+  the key into the new row after the search, and `find` copies nothing.
 
 ## Object-code evidence
 
@@ -262,7 +305,7 @@ The three relations between a host and the model are recorded as discharged in
 [relations.tsv](audit/relations.tsv). For a focused check run
 `make rocq-module MODULE=AuditUnrClosed COQ_DOCKER=1 JOBS=1` and likewise for
 `AuditUnrAdequacy`, `AuditUnrMachine`, `AuditUnr`, `AuditUnrScope`,
-`AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores` and
-`AuditUnrAdaptive`. New statements
+`AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
+`AuditUnrAdaptive` and `AuditDirected`. New statements
 are reviewed through the ordinary lock process. The full formal, native, replay
 and completion gates on a recorded release commit are still required.
