@@ -2,9 +2,9 @@
    first three statements of NativeKernelOpenDefinition, proved.
 
    A call with a valueless variant in a parameter type, in the result type or
-   anywhere in the body ends, with a CoreError or without storage for one. The
-   Context is as it was, and so is every other object of the caller but one the
-   Definition was moved from (`definition_refuses_gaps`,
+   anywhere in the body ends, with a CoreError or without storage for it or for
+   the parameter. The Context is as it was, and so is every other object of the
+   caller but one the Definition was moved from (`definition_refuses_gaps`,
    `definition_terminates_on_gaps`). The CoreError has the kind and, but for an
    identifier that is held already, the text RFC 0069 gives it
    (`definition_gap_refusal_is`). Runs show such refusals, one for each of the

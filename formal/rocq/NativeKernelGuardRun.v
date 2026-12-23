@@ -1,8 +1,8 @@
 (* The guarded program beside the pinned one, and its runs at different depths.
 
-   The candidate of RFC 0069 changes the body of `check` and nothing else that
-   the semantics reads: the names, the operator tables, the layouts, the
-   constants and every other function of the two programs are the same
+   The guarded check.cpp of RFC 0069 (NativeKernelGuardText) changes the body
+   of `check` and nothing else that the semantics reads: the names, the operator
+   tables, the layouts, the constants and every other function are the same
    (`shared_*`, each by computation), and no function calls `check`
    (`kernel_kept`, `check_kept`). A function other than `check` therefore ends
    in the guarded program as it does in the pinned one (`kernel_to_guarded`),
