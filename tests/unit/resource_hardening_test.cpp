@@ -17,10 +17,12 @@
 // reserves are refused, defined or called, and so are calls of a `noreturn`
 // function and of `main`. A refusal of the calculus names its rule, one of a
 // form not modeled none. A `new` of an array type spelled with no `[` is
-// refused for its spelling. Each case runs in C++17, C++20, C++23 and C++26,
-// and with libc++ as well as libstdc++ where the library's headers matter.
+// refused for its spelling. An attribute of a header's function refuses no
+// verified function that stands at the same offset of the unit's own text.
+// Each case runs in C++17, C++20, C++23 and C++26, and with libc++ as well as
+// libstdc++ where the library's headers matter.
 //
-// SPEC: MEM-012, MEM-013, MEM-020, MEM-037, MEM-052, MEM-055, MEM-056, MEM-057, MEM-058, MEM-064
+// SPEC: DECLCOVER-021, MEM-012, MEM-013, MEM-020, MEM-037, MEM-052, MEM-055, MEM-056, MEM-057, MEM-058, MEM-064
 
 #include "cppl/analysis/analyze.hpp"
 #include "cppl/clang/ast.hpp"
@@ -39,6 +41,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <expected>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -427,6 +431,29 @@ CPPL_TEST(an_allocation_function_a_header_or_a_friend_defines_is_refused) {
                                       standard);
         expect_refused_by_name(*befriended, "made", "MEM-056",
                                "declares an allocation or deallocation function of its own", standard, __LINE__);
+    }
+    settle(__LINE__);
+}
+
+// The offsets of a unit's verified functions are in its own text: a function a
+// header declares at the same offset of its own file is not one of them, and
+// its `noreturn` refuses nothing (DECLCOVER-021).
+CPPL_TEST(an_attribute_of_a_header_function_at_a_verified_functions_offset_refuses_nothing) {
+    std::ifstream header(std::string(CPPL_TEST_SYSTEM_HEADERS) + "/stops.hpp");
+    const std::string text{std::istreambuf_iterator<char>(header), std::istreambuf_iterator<char>()};
+    const std::size_t there = text.rfind("stops()");
+    const auto unit = [](std::size_t blanks) {
+        return "#include <stops.hpp>\n" + std::string(blanks, ' ') + kMade;
+    };
+    for (const std::string_view standard : kStandards) {
+        const auto first = lower_with(unit(0), standard, system_headers());
+        const std::size_t here = function_named(*first, "made").analysis_offset;
+        if (there == std::string::npos || here > there) {
+            testing::fail(__FILE__, __LINE__, "the header declares nothing past the unit's function");
+        }
+        const auto lowered = lower_with(unit(there - here), standard, system_headers());
+        CPPL_CHECK_EQ(function_named(*lowered, "made").analysis_offset, there);
+        expect_covered(*lowered, "made", standard, __LINE__);
     }
     settle(__LINE__);
 }
