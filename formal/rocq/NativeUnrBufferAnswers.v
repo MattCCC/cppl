@@ -17,11 +17,34 @@
 
    This is not the platform of the M7 theorem. That one has to answer so
    for every operation of a run at once and is made by
-   NativeUnrAdaptive.adaptive. *)
+   NativeUnrAdaptive.adaptive.
+
+   The other premise every theorem has is that the buffer is represented
+   (NativeUnrBufferContracts.buffer_at). It holds where the life of a
+   buffer begins (`buffer_at_fresh`). The contract of a member function
+   that changes the buffer gives it back, and the others leave the buffer's
+   cell and its storage as they were. The destructor ends the buffer: its
+   contract gives no representation back.
+
+   What is not proved here: that a step of client code keeps a buffer
+   represented. That is an invariant of the host, which is not written. *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeUnrBufferContracts.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferContracts.
 Import ListNotations.
 Local Open Scope list_scope.
+
+(* A cell that holds what the default constructor returns
+   (NativeUnrBufferContracts.constructor_body) is an empty buffer without
+   storage, under every platform and whatever else the store holds. *)
+Lemma buffer_at_fresh : forall E t a g h,
+  lookup a (memory (client h)) = Some (Cell g (header kernel_anatomy t None 0 0)) ->
+  buffer_at E t a g None [] 0 h.
+Proof.
+  intros E t a g h H. unfold buffer_at. cbn [List.length Z.of_nat].
+  pose proof (object_positive E t). pose proof (object_bounded E t).
+  split; [exact H|]. split; [apply Nat.le_refl|]. split; [lia|]. split; [constructor | reflexivity].
+Qed.
 
 (* E, but the operation at clock c finds room for `room` more elements and
    asks for exactly the capacity it needs. *)

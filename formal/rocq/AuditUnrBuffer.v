@@ -3,8 +3,9 @@
    buffer, of the contract of every member function of the class, of each
    contract the kernel's text reaches as a statement about the library
    operation, of the order in which the steps of a member function go
-   down, and of the platform that meets the premises of those statements.
-   Every answer must be "Closed under the global context". *)
+   down, and of the platform and the new buffer that meet the premises of
+   those statements. Every answer must be "Closed under the global
+   context". *)
 From CppL Require Import NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferCode
   NativeUnrBufferLogic NativeUnrBufferContracts NativeUnrBufferAgreement NativeUnrBufferBound
   NativeUnrBufferGetters NativeUnrBufferAnswers.
@@ -86,3 +87,7 @@ Print Assumptions NativeUnrBufferGetters.data_contract.
 Print Assumptions NativeUnrBufferAnswers.answers_as_met.
 Print Assumptions NativeUnrBufferAnswers.answering_elsewhere.
 Print Assumptions NativeUnrBufferAnswers.answers_met.
+
+(* The premise about the buffer is met where a buffer begins: by a cell that
+   holds what the default constructor returns. *)
+Print Assumptions NativeUnrBufferAnswers.buffer_at_fresh.
