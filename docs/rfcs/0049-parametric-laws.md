@@ -125,6 +125,8 @@ construction. Never count application sites as independent theorems.
 
 ## Open work
 
-Track coverage in [STATUS.md](../STATUS.md). Full dependent proof terms,
-arbitrary higher-order elimination and sharing across compiled interfaces
-require their own checked evidence paths.
+Track coverage in [STATUS.md](../STATUS.md). Full dependent proof terms and
+arbitrary higher-order elimination require their own checked evidence
+paths. Laws are shared across compiled interfaces as
+[RFC 0050](0050-typed-law-replay.md#taking-claims-from-an-interface)
+describes (SCHEMA-100).

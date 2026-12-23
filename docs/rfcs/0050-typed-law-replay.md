@@ -626,6 +626,40 @@ scalar step first, a claim that needs a fact which mixes an abstract
 proposition with a scalar one, and a premise that applied evidence owes
 (PROOF-016) and that only a selection would prove.
 
+## Taking claims from an interface
+
+At first a unit used a recorded typed claim only where its own automation
+wrote the same certificate. The proof of a body is a chain of claims whose
+certificates name each other by their places in the unit (SCHEMA-070), so
+no other unit could write them, and a Law with a written proof was stated
+elsewhere with that proof or not at all. SCHEMA-100 issues the chain again:
+each certificate is written with the places and the identities that the
+claims it names have in the importing unit.
+
+The interface supplies certificates and kernel proofs and is trusted for
+neither. The reader reduces each certificate in this unit, the kernel checks
+its proof, and the Law is that claim only where the reader reads the same
+parameters, premises and conclusion in both. Definitions are unfolded on
+both sides, so a definition with another body gives another statement,
+whatever its name. A record whose identity is not the hash of its
+certificate, or whose proposition is not the one that the certificate
+reduces to, is refused rather than passed over: no compiler writes one.
+
+Three ways were not taken. A name for a claim that does not depend on its
+place would change every certificate and the check that a claim names earlier
+ones only. Recording the written proof and running it again would let what
+the importer accepts depend on its automation. Comparing recorded statements
+would trust the interface for what a Law states.
+
+A Law that only its proof makes a mathematical one (SCHEMA-008) is read as
+C++ without that proof and takes no claim. Reading it as a mathematical one
+because of the interface would change which other proofs of the unit can
+name it. The refusal says how to state the Law instead: with a named premise,
+or with its conclusion behind an `@def`. The evidence of all Laws of an
+interface is bounded by 2 MiB, which that of `<cppl/algebra.hpp>` alone
+exceeds, and every unit that includes the header has those Laws with their
+proofs. The Laws of the unit's own source file are therefore recorded first.
+
 ## Testing and unresolved questions
 
 Exercise standalone kernels, independent replay, hostile bytes, transitive

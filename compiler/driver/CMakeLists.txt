@@ -83,6 +83,7 @@ add_library(cppl_driver STATIC
     src/math_proof_induction.cpp
     src/math_proof_selection.cpp
     src/math_citation.cpp
+    src/math_exchange.cpp
     src/math_concrete.cpp
     src/math_quotient.cpp
     src/memory_safety.cpp

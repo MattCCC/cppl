@@ -62,9 +62,7 @@ bool TypedLaws::cite(const frontend::TokenStream& stream, const Node& citing, co
     if (!structural(*law))
         throw unread("it writes a term or a type that no typed claim states");
 
-    const auto proven = claims.size();
-    const auto owed = obligations.size();
-    const auto budget = available;
+    const Attempt attempt{*this, obligations};
     const auto before = horizon;
     const auto known = positions;
     const auto readable = written;
@@ -76,17 +74,15 @@ bool TypedLaws::cite(const frontend::TokenStream& stream, const Node& citing, co
     const auto failed = [&](const char* reason) {
         if (failure.empty())
             failure = reason;
-        claims.erase(claims.begin() + static_cast<std::ptrdiff_t>(proven), claims.end());
-        obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());
-        available = budget;
+        attempt.undo();
         horizon = before;
         positions = known;
         written = readable;
     };
     bool unproven = false;
     // The body of the Law proves its statement where it reads as the body of a
-    // mathematical Law. Otherwise the automation is asked, as for a Law
-    // without a body.
+    // mathematical Law. Otherwise the statement is proven as that of a Law
+    // without a body (SCHEMA-100).
     for (const bool body : {true, false}) {
         if (body && !found->proof)
             continue;
@@ -97,9 +93,9 @@ bool TypedLaws::cite(const frontend::TokenStream& stream, const Node& citing, co
             const auto sequent = declared_sequent(*law);
             const auto position =
                 body ? prove(stream, *law, sequent, found->proof->statements, location, range, obligations)
-                     : automatic(stream, *law, sequent, location, range, obligations);
+                     : bodiless(stream, *law, sequent, location, range, obligations);
             // The claim stands only where the kernel accepts its proof.
-            proof::Body{*this, stream, *law, location, obligations}.settle(owed);
+            proof::Body{*this, stream, *law, location, obligations}.settle(attempt.owed);
             horizon = before;
             publish(*law, position);
             return true;

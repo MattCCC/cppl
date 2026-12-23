@@ -13,6 +13,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/interface.hpp"
+#include "cppl/obligations/law_exchange.hpp"
 #include "cppl/obligations/obligation.hpp"
 #ifdef CPPL_CAPTURE_REPLAY
 #include "cppl/obligations/replay_observation.hpp"
@@ -203,11 +204,17 @@ void take_recorded_laws(const vir::Module& module, const Imports& imports, const
             continue;
         }
         std::vector<RecordedCandidate> candidates = candidates_for(program, law, offered);
+        std::vector<std::string> unstated;
+        if (candidates.empty()) {
+            unstated.push_back(untaken_claim(imports, law.subject));
+            if (unstated.front().empty()) {
+                continue;
+            }
+        }
         // What this unit proves on its own rests on nothing another recorded.
-        if (candidates.empty() || scoped_evidence(program.context, law.goal, {}, {}, &automation).has_value()) {
+        if (scoped_evidence(program.context, law.goal, {}, {}, &automation).has_value()) {
             continue;
         }
-        std::vector<std::string> unstated;
         bool taken = false;
         for (RecordedCandidate& candidate : candidates) {
             const std::string origin = artifact::displayed(candidate.from->origin);
