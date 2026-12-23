@@ -44,7 +44,7 @@ Proof.
   destruct (factor m widest L) as [q ->]. apply same_order.
 Qed.
 
-Theorem kernel_plain :
+Lemma kernel_plain :
   forallb (fun f => at_heap_level (snd f) || plain_function widest kernel_names (snd f)) kernel_functions = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.
 Lemma kernel_function_plain : forall i f, kernel_function i = Some f -> plain_function widest kernel_names f = true.

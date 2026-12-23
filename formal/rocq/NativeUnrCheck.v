@@ -76,7 +76,7 @@ Definition check_facts c (es : list event) (o : outcome state rv) :=
   | Undefined | Terminated => False
   end.
 
-Theorem facts_sound : forall c im es o, represented (Check c im) -> check_facts c es o -> post (Check c im) es o.
+Lemma facts_sound : forall c im es o, represented (Check c im) -> check_facts c es o -> post (Check c im) es o.
 Proof.
   intros c im es [t r|t x| |] Ready Facts; try contradiction; destruct Facts as [Store Proof].
   - exact (returned_check _ _ _ _ _ Ready Store Proof).
