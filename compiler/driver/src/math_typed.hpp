@@ -60,6 +60,10 @@ bool structural(const Node& n);
 [[nodiscard]] Sequent declared_sequent(const Node& law);
 void encode_sequent(const Sequent& sequent, Encode& encoder, artifact::SchemaNode& context, artifact::SchemaNode& given,
                     artifact::SchemaNode& goal);
+// math_concrete.cpp, SCHEMA-099. A concrete Law, as parse_concrete reads it,
+// as a mathematical Law states it, for a claim that its written proof or the
+// automation proves.
+[[nodiscard]] Node concrete_statement(const Node& law, bool written_proof);
 
 struct ProofFailure final : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -113,6 +117,25 @@ struct TypedLaws {
     std::set<std::string, std::less<>> claimed;
     // Makes a proven Law citable by its name.
     void publish(const Node& law, std::size_t position);
+    // SCHEMA-098. A Law of the unit that is no typed claim, as a body cites it.
+    struct Untyped {
+        source::SourceLocation location;
+        source::ByteSpan span;
+        const frontend::ProofDeclaration* proof{};
+        // Its statement where it was read as a mathematical Law, else none:
+        // the Law is concrete and its text is read when a body names it.
+        const Node* read{};
+        // Why no body cites it, where that does not depend on its statement.
+        std::string refusal{};
+    };
+    std::multimap<std::string, Untyped, std::less<>> untyped;
+    // Where the Law begins whose body is being checked.
+    std::size_t horizon{};
+    // math_citation.cpp. Whether a name is evidence as an earlier Law. One
+    // that is no typed claim yet becomes one here, or is refused with the
+    // reason. `citing` is the Law whose body names it.
+    bool cite(const frontend::TokenStream& stream, const Node& citing, const std::string& name,
+              std::vector<obligations::Obligation>& obligations);
     std::size_t conclude(const Node& law, const Sequent& sequent, std::vector<artifact::SchemaNode> steps,
                          const source::SourceRange& range, std::vector<obligations::Obligation>& obligations,
                          const Terminal* terminal = nullptr);

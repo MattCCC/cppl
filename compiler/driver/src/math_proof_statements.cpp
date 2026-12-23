@@ -24,13 +24,13 @@
 #include <vector>
 
 namespace cppl::driver::math::proof {
-namespace {
-using detail::check;
-using detail::reject;
-
 bool alike(const Node& a, const Node& b) {
     return a.form == b.form && a.text == b.text && std::ranges::equal(a.parts, b.parts, alike);
 }
+
+namespace {
+using detail::check;
+using detail::reject;
 
 bool binary(const Node& n, const char* operation) {
     return n.form == Form::Binary && n.text == operation;
@@ -220,7 +220,7 @@ std::size_t Body::rewrite(const Sequent& declared, Sequent& frame, std::vector<N
     if (!index) {
         // SCHEMA-092. An earlier Law at its arguments: a claim of its
         // conclusion, as written, joins the facts.
-        check(laws.positions.contains(statement.reference), law,
+        check(laws.cite(stream, law, statement.reference, obligations), law,
               "'rewrite' uses an equation in scope or an earlier Law, and '" + statement.reference + "' is neither");
         const auto conclusion = concluding(statement.reference, arguments);
         if (!conclusion)

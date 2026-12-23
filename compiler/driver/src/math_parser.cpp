@@ -26,7 +26,11 @@ bool letter(char c) {
 bool digit(char c) {
     return c >= '0' && c <= '9';
 }
-std::vector<Token> lex(std::string_view input) {
+// A concrete Law also divides (GRAMMAR.md 3.1, `concrete-product`).
+bool division(std::string_view input) {
+    return input.starts_with('%') || (input.starts_with('/') && !input.starts_with("/*"));
+}
+std::vector<Token> lex(std::string_view input, bool concrete) {
     if (input.size() > 1048576)
         throw Error(1, "math unit exceeds 1 MiB");
     std::vector<Token> tokens;
@@ -55,7 +59,8 @@ std::vector<Token> lex(std::string_view input) {
             if (len > 1 && c == '0')
                 throw Error(line, "use decimal notation without leading zeros", offset);
         } else {
-            if (std::string_view("(){}[]<>,:;.?!+=*-&|").find(c) == std::string_view::npos)
+            if (std::string_view("(){}[]<>,:;.?!+=*-&|").find(c) == std::string_view::npos &&
+                !(concrete && division(input)))
                 throw Error(line, "invalid math token", offset);
             for (std::string_view symbol : {"<==>", "==>", "=>", "<=", ">=", "==", "!=", "&&", "||"}) {
                 if (input.starts_with(symbol)) {
@@ -87,13 +92,15 @@ int priority(std::string_view op) {
         return 6;
     if (op == "+" || op == "-")
         return 7;
-    if (op == "*")
+    if (op == "*" || op == "/" || op == "%")
         return 8;
     return -1;
 }
 
 class Parser {
     std::vector<Token> tokens_;
+    // Whether the input is a concrete mathematical Law (GRAMMAR.md 3.1).
+    bool concrete_;
     std::size_t pos_{};
     std::size_t depth_{};
     struct Depth {
@@ -328,6 +335,20 @@ class Parser {
         }
         if (!t.text.empty() && digit(t.text.front()))
             return number();
+        // `Eq<T>(a, b)` is the equality of two values of the carrier T.
+        if (concrete_ && is("Eq") && tokens_.at(pos_ + 1).text == "<") {
+            take();
+            need("<");
+            (void)type();
+            close_angle();
+            auto sides = list(false);
+            if (sides.parts.size() != 2)
+                error("'Eq' compares two values");
+            Node equation = node(Form::Binary, "==", t);
+            for (auto& side : sides.parts)
+                equation.add(std::move(side));
+            return equation;
+        }
         if (accept("true") || accept("false") || accept("bool"))
             return node(Form::Name, t.text, t);
         // An empty literal whose collection type its context gives.
@@ -487,7 +508,9 @@ class Parser {
     }
 
   public:
-    explicit Parser(std::string_view input) : tokens_(lex(input)) {}
+    explicit Parser(std::string_view input, bool concrete = false)
+        : tokens_(lex(input, concrete)),
+          concrete_(concrete) {}
     Node argument() {
         auto term = expression();
         if (!is(""))
@@ -507,5 +530,8 @@ Node parse(std::string_view input) {
 }
 Node parse_argument(std::string_view input) {
     return Parser(input).argument();
+}
+Node parse_concrete(std::string_view input) {
+    return Parser(input, true).unit();
 }
 } // namespace cppl::driver::math

@@ -2403,7 +2403,8 @@ that goal, both as the reader reads them: witnesses resolved and
 definitions unfolded, with each `match` on a variable of the fact and
 each observation of it computed at the term that takes its place.
 Antecedents standing before the conclusion are owed in the scope of the
-use (PROOF-016). An earlier Law is applied under SCHEMA-067. A statement
+use (PROOF-016). An earlier Law is applied under SCHEMA-067, and one that
+is no typed claim is cited under SCHEMA-098. A statement
 that closes the goal first tries the goal as written. It introduces the
 leading quantifiers of the goal only when the evidence is stated at a
 variable that they bind.
@@ -2685,6 +2686,48 @@ behind, and the claim is then refused by the reason of its first
 reading. A premise that applied evidence owes (PROOF-016) is no such
 claim: it is established as the sequent of the use stands, or bound by
 name before the use.
+
+[SCHEMA-098] An earlier Law that a body names (SCHEMA-074) need not be a
+typed claim. Where it is a concrete Law, a Law with a scalar certificate
+or a Law that is proven through its concrete form, its statement, read as
+a mathematical Law, is a typed claim of its own from the first citation
+on, and that claim is cited (SCHEMA-067). It is proven as any other: by
+the written proof of the cited Law where that is one of a mathematical
+Law, and otherwise by the automation. The proof and the obligation that
+the cited Law has as such are neither used nor replaced, and the claim
+stands beside them under the same name. An earlier Law is one stated
+before the Law that is claimed (SCHEMA-018), so every chain of citations
+ends. The citation is refused, naming the cited Law and the reason, where
+the unit states more than one such Law of that name, where the cited Law
+is trusted, is a member of a class, has a parameter of a C++ type or
+holds a preprocessor directive, where its statement writes what no
+mathematical Law states, and where the statement is not proven.
+
+[SCHEMA-099] The statement of a concrete Law is read as a mathematical
+Law by writing out what SCHEMA-034 and SCHEMA-035 leave implicit. `/`,
+`%` and, on `@N`, `-` are `truncDiv`, `truncMod`, `natDiv`, `natMod` and
+`natSub` (SCHEMA-037), which have the values of the partial operations
+wherever those are defined. `Eq<T>(a, b)` is `a == b`. A numeral has the
+domain of the operand beside it, and numerals compared with each other
+alone are integers. A truth value where a proposition stands is `holds` of
+it, and a logical expression where a value stands is `decide` of it. An
+equality of truth values is the other side beside `true`, the negation of
+the other side beside `false`, and the equivalence of its sides where one
+of them is a logical expression; an order of truth values puts `false`
+before `true`. A choice between propositions states each arm under its
+condition. A binder that hides another one is renamed. Each conjunct of
+an unnamed `expects` clause is a premise of its own, except that the
+clause stays whole where the cited Law has a written proof, which may
+name it. The bound that a read owes where it stands (SCHEMA-033) is
+written out where none of the conditions over the read states it
+(SCHEMA-076): where a premise or the conclusion owes it as a whole, as a
+further premise before it, which each use owes as any other (PROOF-016),
+and elsewhere as an antecedent of the part that owes it, or as a conjunct
+beside a part that is assumed. Where only an arm of a choice between
+values owes the bound, the proposition around the choice is stated for
+each arm under its condition. Each of these forms holds exactly where the
+concrete statement does, given the definedness that the concrete Law owes
+itself.
 
 ---
 

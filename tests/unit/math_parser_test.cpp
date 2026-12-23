@@ -419,6 +419,47 @@ CPPL_TEST(math_equivalence_chain_asks_for_parentheses) {
     CPPL_CHECK_EQ(unit_failure(law).offset, law.rfind("<==>"));
 }
 
+// SPEC: SCHEMA-099
+// A concrete Law (GRAMMAR.md 3.1, `concrete-law`) also divides, and `Eq<T>(a, b)`
+// is its equality. A mathematical Law has neither.
+CPPL_TEST(math_concrete_law_divides_and_writes_the_type_of_an_equality) {
+    const std::string divided = "law l(@Z a, @Z b) expects (b != 0) proves (a - a / b * b == a % b);";
+    const auto unit = math::parse_concrete(divided);
+    CPPL_CHECK_EQ(unit.parts.size(), std::size_t{1});
+    const auto& conclusion = unit[0][2];
+    CPPL_CHECK(is(conclusion, Form::Binary, "=="));
+    CPPL_CHECK(is(conclusion[1], Form::Binary, "%"));
+    CPPL_CHECK(is(conclusion[0], Form::Binary, "-"));
+    // `/` and `*` associate to the left at one priority.
+    CPPL_CHECK(is(conclusion[0][1], Form::Binary, "*"));
+    CPPL_CHECK(is(conclusion[0][1][0], Form::Binary, "/"));
+    CPPL_CHECK_EQ(unit_failure(divided).message, std::string("invalid math token"));
+    CPPL_CHECK_EQ(unit_failure(divided).offset, divided.find('/'));
+
+    const std::string typed = "law l(@Seq<@Z> s, @Seq<@Z> t) proves (Eq<@Seq<@Z>>(s, t) ==> Eq<@N>(size(s), size(t)));";
+    const auto equality = math::parse_concrete(typed);
+    CPPL_CHECK(same(equality, math::parse("law l(@Seq<@Z> s, @Seq<@Z> t) proves (s == t ==> size(s) == size(t));")));
+    CPPL_CHECK(!unit_failure(typed).message.empty());
+
+    // A line comment stays one beside the operator, and `/*` stays no token.
+    CPPL_CHECK(same(math::parse_concrete("law l(@Z a) proves (a == a); // a / b"),
+                    math::parse("law l(@Z a) proves (a == a);")));
+    std::size_t comment = 0;
+    try {
+        (void)math::parse_concrete("law l(@Z a) proves (a /* b */ == a);");
+    } catch (const math::Error& error) {
+        comment = error.offset;
+    }
+    CPPL_CHECK_EQ(comment, std::size_t{22});
+    bool refused = false;
+    try {
+        (void)math::parse_concrete("law l(@Z a) proves (Eq<@Z>(a));");
+    } catch (const math::Error& error) {
+        refused = std::string_view(error.what()).starts_with("'Eq' compares two values");
+    }
+    CPPL_CHECK(refused);
+}
+
 // SPEC: FORALL-003
 CPPL_TEST(math_fragment_has_no_other_spelling_of_the_connectives) {
     // `->` scans as `-` and `>`, so the `>` stands where an operand must start.

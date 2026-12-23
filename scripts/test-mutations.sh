@@ -3088,6 +3088,29 @@ collection-literal-scalar-certificate	compiler/driver/src/math_scalar.cpp	refuse
 collterm-parameter-type	compiler/artifact/src/evidence_collection_terms.cpp	function.parts[0].parts[0] != parameter)	(function.parts[0].parts[0] != parameter && parameter.tag.empty()))	^unit_collection_terms_test$
 collterm-segment-limit	compiler/artifact/src/evidence_collection_terms.cpp	require(term.parts.size() - 1 <= kMaxCollectionSegments,	require(term.parts.size() - 1 <= kMaxCollectionSegments + 1,	^unit_collection_terms_test$
 collterm-segment-length	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*segment.length, context).tag == "natural",	require(!infer_type(*segment.length, context).tag.empty(),	^unit_collection_terms_test$
+math-citation-earlier	compiler/driver/src/math_citation.cpp	if (entry->second.span.offset < horizon) {	if (true) {	^e2e_math_cited_laws$
+math-citation-one-name	compiler/driver/src/math_citation.cpp	if (count != 1)	if (count == 0)	^e2e_math_cited_laws$
+math-citation-refusal	compiler/driver/src/math_citation.cpp	if (!found->refusal.empty())	if (false)	^e2e_math_cited_laws$
+math-citation-directive	compiler/driver/src/math_citation.cpp	if (text.contains('#'))	if (false)	^e2e_math_cited_laws$
+math-citation-body	compiler/driver/src/math_citation.cpp	if (body && !found->proof)	if (body)	^e2e_math_cited_laws$
+math-citation-named-clause	compiler/driver/src/math_citation.cpp	found->proof != nullptr	false	^e2e_math_cited_laws$
+math-citation-settled	compiler/driver/src/math_citation.cpp	proof::Body{*this, stream, *law, location, obligations}.settle(owed);	(void)owed;	^e2e_math_cited_laws$
+math-citation-undone	compiler/driver/src/math_citation.cpp	obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());	(void)owed;	^e2e_math_cited_laws$
+math-citation-trusted	compiler/driver/src/math_mode.cpp	if (decl.trusted)	if (false)	^e2e_math_cited_laws$
+math-citation-member	compiler/driver/src/math_mode.cpp	if (decl.owner)	if (false)	^e2e_math_cited_laws$
+math-citation-parameter	compiler/driver/src/math_mode.cpp	if (type && !it->is_punctuator("@") && !it->is_identifier("bool"))	if (type && !it->is_punctuator("@") && it->is_identifier("bool"))	^e2e_math_cited_laws$
+math-citation-scalar-binders	compiler/driver/src/math_scalar.cpp	std::ranges::all_of(n[0].parts, bound)	(std::ranges::all_of(n[0].parts, bound) || true)	^e2e_math_cited_laws$
+math-citation-scalar-facts	compiler/driver/src/math_scalar.cpp	!beyond(beyond, n[1])	true	^e2e_math_cited_laws$
+math-concrete-quotient	compiler/driver/src/math_concrete.cpp	(natural ? "natDiv" : "truncDiv")	(natural ? "natDiv" : "euclidDiv")	^e2e_math_cited_laws$
+math-concrete-remainder	compiler/driver/src/math_concrete.cpp	(natural ? "natMod" : "truncMod")	(natural ? "natMod" : "euclidMod")	^e2e_math_cited_laws$
+math-concrete-difference	compiler/driver/src/math_concrete.cpp	(n.text == "-" && !natural)	(n.text == "-")	^e2e_math_cited_laws$
+math-concrete-bound	compiler/driver/src/math_concrete.cpp	owed.push_back(std::move(bound));	(void)bound;	^e2e_math_cited_laws$
+math-concrete-divided	compiler/driver/src/math_concrete.cpp	divided = choice;	(void)divided;	^e2e_math_cited_laws$
+math-concrete-order	compiler/driver/src/math_concrete.cpp	const bool swapped = n.text.starts_with('>');	const bool swapped = true;	^e2e_math_cited_laws$
+math-concrete-strict-order	compiler/driver/src/math_concrete.cpp	return proposition(n.text.ends_with('=') ?	return proposition(true ?	^e2e_math_cited_laws$
+math-concrete-literal	compiler/driver/src/math_concrete.cpp	if ((literal.text == "true") == (n.text == "=="))	if ((literal.text == "true") != (n.text == "=="))	^e2e_math_cited_laws$
+math-concrete-hidden	compiler/driver/src/math_concrete.cpp	if (scope.contains(binder.text))	if (false)	^e2e_math_cited_laws$
+math-concrete-integers	compiler/driver/src/math_concrete.cpp	const auto domain = type ? type : std::optional{scalar("@Z", n)};	const auto domain = type;	^e2e_math_cited_laws$
 collterm-segment-bound	compiler/artifact/src/evidence_collection_terms.cpp	require(*segment.guard == N{"lt", 0, {N{"ref", slot}, rebase(*segment.length, slot, slot + 1)}},	require(segment.guard->tag == "lt",	^unit_collection_terms_test$
 collterm-segment-element	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*segment.body, inner) == element,	require(!infer_type(*segment.body, inner).tag.empty(),	^unit_collection_terms_test$
 collterm-set-decidable	compiler/artifact/src/evidence_collection_terms.cpp	(void)choice_type(N{"choice", 0, {p, N{"nat_lit"}, N{"nat_lit"}}}, context);	(void)infer_type(p, context);	^unit_collection_terms_test$

@@ -64,6 +64,35 @@ of the evidence is the goal. It does not prove anything: the claim is still
 found by the automation and checked by the kernel, and the reader checks
 the steps again from the certificate alone.
 
+## Citing Laws that are no typed claims
+
+Only a typed claim could be cited at first. The Laws of `<cppl/math/...>`
+are concrete Laws, checked through Clang, and a Law over scalars with the
+model operations has a scalar certificate, so a Law with a type parameter
+or a named premise could use neither. The driver now reads the statement
+of such a Law as a mathematical Law and claims it (SCHEMA-098,
+SCHEMA-099). The claim is proven anew, by the written proof of the cited
+Law or by the automation, and is an ordinary typed claim of the unit. The
+reading decides only what is claimed: a statement read wrongly would be
+proven or refused as it was read, and a body could not use it for more.
+
+Two ways were not taken. Handing over the kernel evidence of the cited Law
+needs a step in the trusted reader that relates two encodings of one
+statement, the elaborated C++ one and that of the certificate. Rendering
+the library as typed Laws would give up the C++ notation that its users
+read and the check through Clang. The price is that a Law is proven twice
+where it is cited, and that a statement whose only known proof is the
+ordinary one cannot be cited. Of 645 rendered Laws, every tenth of
+`<cppl/math/...>`, each cited at its own parameters, 462 are proven. The
+typed automation does not prove 152, most of them over sets, multisets
+and slices of sequences; 20 have no typed form, such as `@N(e)` of an
+integer or a map of sets; and 10 are stated over C++ types.
+
+A bound that the premises of the cited Law imply but do not state is
+written out as a premise or a condition rather than proven where it is
+read. A read of the typed fragment names a fact as its witness
+(SCHEMA-076), and an implied bound is none.
+
 ## Soundness
 
 Each step is a derived rule.

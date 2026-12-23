@@ -313,6 +313,33 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
     return intrinsic || application || ((domain || (booleans && position != 1)) && listed_premises(stream, decl));
 }
 
+// SCHEMA-098. Why no mathematical Law cites an ordinary one, as far as its
+// declaration says so. Its statement is read only where a body names it.
+std::string uncited(const frontend::TokenStream& stream, const frontend::LawDeclaration& decl) {
+    if (decl.trusted)
+        return "it is trusted, and a mathematical Law is proven without assumptions";
+    if (decl.owner)
+        return "it is a member of the class '" + decl.owner->name + "'";
+    const auto& tokens = stream.tokens();
+    auto it = std::ranges::lower_bound(tokens, decl.parameters.offset, std::less<>{},
+                                       [](const frontend::Token& t) { return t.span.offset; });
+    std::ptrdiff_t depth = 0;
+    bool type = true;
+    for (; it != tokens.end() && it->span.offset < decl.parameters.end(); ++it) {
+        if (type && !it->is_punctuator("@") && !it->is_identifier("bool"))
+            return "it has a parameter of a C++ type, which begins with '" + std::string(it->text) +
+                   "', and a mathematical Law is stated over mathematical domains";
+        type = depth == 0 && it->is_punctuator(",");
+        if (it->is_punctuator("<") || it->is_punctuator("("))
+            ++depth;
+        else if (it->is_punctuator(">") || it->is_punctuator(")"))
+            --depth;
+        else if (it->is_punctuator(">>"))
+            depth -= 2;
+    }
+    return {};
+}
+
 // SCHEMA-067. Infer a uniform substitution for each rigid sort in an
 // earlier telescope. Equality of integer representations cannot justify
 // assigning two different types to one sort. The ordinary proof pipeline
@@ -454,6 +481,7 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
             }
         };
         std::set<std::string> selected;
+        std::multimap<std::string, TypedLaws::Untyped, std::less<>> ordinary;
         BooleanCalls calls;
         for (std::size_t i = 0; i < syntax.laws.size(); ++i) {
             const auto& decl = syntax.laws[i];
@@ -466,8 +494,11 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
             location = decl.keyword_location;
             subject = decl.name;
             try {
-                if (!mathematical(stream, syntax, decl, names, calls, uses_general ? proof : nullptr))
+                if (!mathematical(stream, syntax, decl, names, calls, uses_general ? proof : nullptr)) {
+                    ordinary.emplace(
+                        decl.name, TypedLaws::Untyped{decl.name_location, span, proof, nullptr, uncited(stream, decl)});
                     continue;
+                }
                 if (decl.trusted || decl.owner || span.end() > stream.text().size())
                     throw Error(1, "expected a non-trusted namespace-scope parametric Law");
                 const auto written = stream.spelling(span);
@@ -489,16 +520,25 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
         if (sources.empty())
             return {};
         TypedLaws checked(syntax, imports);
+        checked.untyped = std::move(ordinary);
         std::set<std::size_t> indices;
         for (std::size_t i = 0; i < sources.size(); ++i) {
             auto& current = sources[i];
             placed = current.span;
+            checked.horizon = current.span.offset;
+            // SCHEMA-098. A Law that is no typed claim, for the body that cites it.
+            const auto ordinarily = [&] {
+                if (unit[i].form == Form::Schema)
+                    checked.untyped.emplace(
+                        unit[i].text, TypedLaws::Untyped{current.location, current.span, current.proof, &unit[i]});
+            };
             if (checked.scalar_declaration(unit[i], current.proof)) {
                 location = current.location;
                 subject = unit[i].text;
                 checked.add_scalar(i, stream, unit[i], current.proof, location, current.span, typed);
                 if (unit[i].form == Form::Schema)
                     indices.insert(i);
+                ordinarily();
                 continue;
             }
             if (typed_quotient_unit(checked, unit[i])) {
@@ -532,7 +572,8 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
                 subject = unit[i].text;
                 checked.add(stream, unit[i], current.proof, location, current.span, typed);
                 indices.insert(i);
-            }
+            } else
+                ordinarily();
         }
         placed.reset();
         // SCHEMA-040. A claim of a quotient or lift is a Law of the unit, so

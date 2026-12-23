@@ -1556,6 +1556,7 @@ cppl_add_script_test(e2e_math_proof_grammar e2e/math_proof_grammar.sh $<TARGET_F
 cppl_add_script_test(e2e_math_algebra e2e/math_algebra.sh $<TARGET_FILE:cppl-recheck>)
 # Set and sequence Laws of <cppl/collection_algebra.hpp> as instances of the
 # abstract order Laws (SPEC.md CXXTYPE-016, SCHEMA-067).
+cppl_add_script_test(e2e_math_cited_laws e2e/math_cited_laws.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_collection_algebra e2e/math_collection_algebra.sh $<TARGET_FILE:cppl-recheck>)
 # Vectors of <cppl/vector_algebra.hpp> inherit the algebra of their elements
 # pointwise (SPEC.md SCHEMA-031, SCHEMA-070, CXXTYPE-016).
