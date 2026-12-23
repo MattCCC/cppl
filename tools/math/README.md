@@ -132,6 +132,16 @@ under an equality decision, so each map Law takes `d` with
 `lambda(@Z p, @Z q){decide(p == q)}`. `e2e_math_set_algebra` and
 `e2e_math_map_algebra` check the headers, clients and the refusals.
 
+`<cppl/rational.hpp>` defines the rational numbers. `Rational` is a quotient of
+pairs, and `rational_fraction(n, d)` is `n / (d + 1)`, so no denominator is
+zero. The `ratio_*` Laws are the arithmetic of integers and pairs behind the
+`rational_*` Laws, which state a dense Archimedean ordered field that contains
+the integers. Division has no operation, because an integer term cannot be
+converted to `@N` in a typed Law; `rational_division_exists` gives the
+quotient by a value other than zero and `rational_product_cancel` shows that it
+is the only one. `e2e_math_rational` checks the header, a client and the
+refusals.
+
 ## Offline verification
 
 [Retired names](retired.tsv) map duplicate declarations to their retained

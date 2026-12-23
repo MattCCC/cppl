@@ -1536,6 +1536,9 @@ cppl_add_script_test(e2e_math_set_algebra e2e/math_set_algebra.sh $<TARGET_FILE:
 # Finite map constructions of <cppl/map_algebra.hpp> over any key type with an
 # equality decision: put, erase and keys (SPEC.md SCHEMA-028, SCHEMA-085).
 cppl_add_script_test(e2e_math_map_algebra e2e/math_map_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# The rational numbers of <cppl/rational.hpp>, a quotient of fractions, as a
+# dense Archimedean ordered field (SPEC.md SCHEMA-086 to SCHEMA-088, SCHEMA-096).
+cppl_add_script_test(e2e_math_rational e2e/math_rational.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_math_schemas negative/math_schemas.sh)
 cppl_add_script_test(negative_connectives negative/connectives.sh)
 cppl_add_script_test(negative_obsolete_connectives negative/obsolete_connectives.sh)

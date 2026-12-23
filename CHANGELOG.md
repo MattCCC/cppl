@@ -236,6 +236,15 @@ the only assurance for production code (`README.md`, "Status").
 - `<cppl/map_algebra.hpp>` states the Laws of `put`, `erase` and `keys` for
   maps of counts over every key type with an equality decision; integer
   keys take `lambda(@Z p, @Z q){decide(p == q)}`.
+- `<cppl/rational.hpp>` defines the rational numbers as the quotient
+  `Rational` of fractions, with `rational(n)` for an integer and
+  `rational_fraction(n, d)` for `n / (d + 1)`. Its Laws state a dense
+  Archimedean ordered field: sum and product with their identities, inverses
+  and distributivity, no zero divisors, cancellation, the existence of every
+  quotient by a value other than zero, a strict total order kept by sums and
+  positive factors, and the integers inside with their order and arithmetic.
+  All are proven without assumptions. `@Q` stays refused; the header gives the
+  type an ordinary name (RFC 0064, SCHEMA-086 to SCHEMA-088, SCHEMA-096).
 - The mathematical library renders implication as `==>`. Its Laws and their
   evidence are otherwise unchanged.
 - `<==>` no longer associates: `a <==> b <==> c` is refused at the second

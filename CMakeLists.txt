@@ -639,6 +639,7 @@ cppl_public_files("${PROJECT_SOURCE_DIR}/stdlib/include/cppl" "${CMAKE_INSTALL_I
     sequence_algebra.hpp
     matrix_algebra.hpp
     set_algebra.hpp map_algebra.hpp
+    rational.hpp
     ${math_headers})
 
 # -----------------------------------------------------------------------------
