@@ -3,13 +3,13 @@
 
    NativeCxxProgramDepth.follows_run_function compares two runs of a function
    whose callees agree under every number. The candidate of RFC 0069 changes
-   the body of `check` alone, so the callees of the pinned and of the guarded
-   program agree under every number but one. `kept_function` finds, in the
-   text of a function, that it names only numbers that are `known`;
-   `kept_run_function` is the comparison under that condition. The numbers
-   that C++ writes without a name (operator(), operator*, operator->, operator
-   bool and destructors) stand in the tables of the program, and
-   `kept_tables` asks the same of them. *)
+   the bodies of `check` and of `Context::define` alone, so the callees of the
+   pinned and of a changed program agree under every other number.
+   `kept_function` finds, in the text of a function, that it names only numbers
+   that are `known`; `kept_run_function` is the comparison under that condition.
+   The numbers that C++ writes without a name (operator(), operator*,
+   operator->, operator bool and destructors) stand in the tables of the
+   program, and `kept_tables` asks the same of them. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxSemantics
   NativeCxxInduction NativeCxxDepth NativeCxxEquations NativeCxxProgramDepth.

@@ -23,7 +23,8 @@
    NativeKernelOpenCoverage, about the program with both files of the candidate
    changed:
    - `native_definition_refuses_gaps`: given a gap, `define` returns a
-     CoreError or fails to get storage for one, and the Context is as it was;
+     CoreError or fails to get storage, for its parameter or for the error, and
+     the Context is as it was;
    - `native_definition_terminates_on_gaps`: such a call ends;
    - `definition_gap_refusal_reachable`: some call with a gap is refused;
    - `native_definition_keeps_whole`: a Definition that passes the walks ends
@@ -160,9 +161,9 @@ Definition open_handed_over (x : open_extension) (M : heap) : Prop :=
   | RVal _ | RLoc _ => M = memory (open_store x)
   | RMove p => assign false (memory (open_store x)) p VMoved = Some M
   end.
-(* The ending of a call that was given a gap: a CoreError, or no storage for
-   one. The Context is as it was, and so is every other object of the caller but
-   one the Definition was moved from. *)
+(* The ending of a call that was given a gap: a CoreError, or no storage for the
+   parameter or for the error. The Context is as it was, and so is every other
+   object of the caller but one the Definition was moved from. *)
 Definition refuses_definition (x : open_extension) (o : option (outcome state rv)) : Prop :=
   match o with
   | None => True
