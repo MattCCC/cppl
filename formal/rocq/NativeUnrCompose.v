@@ -2,8 +2,8 @@
    descent proof per entry state suffice. The local rule ranges over
    the machine's successors, never the successors of a replay. *)
 From Stdlib Require Import List Wellfounded.
-From CppL Require Import ContextAdmission NativeExecution NativeCxxValue
-  NativeCxxMachine NativeCxxLogic NativeCxxRepresentation NativeKernelEncoding
+From CppL Require Import ContextAdmission NativeExecution NativeCxxValue NativeCxxPlatform
+  NativeCxxMachine NativeCxxLogic NativeCxxRepresentation NativeCxxOrderBridge NativeKernelEncoding
   NativeKernelRepresentation NativeKernelInterface NativeKernelChecker
   NativeKernelImageStorage NativeKernelPublicStack NativeKernelArgumentOwners
   NativeSourceOctets KernelEntry NativeObligations NativeUnrTarget
@@ -29,19 +29,27 @@ Definition inputs i :=
       exists owners im, definition_image x owners im
   end.
 
-(* Translation depth belongs to the proof of the call. It is not a
-   field the native caller must supply or predict. *)
-Definition with_depth x d :=
-  Extension (host x) (host_low_byte_first x) d (store_before x)
+(* The depth of the translation, and the numbers by which it names the orders
+   of operands, belong to the proof of the call. The native caller supplies
+   and predicts neither. All answers to requests stay those of the host. *)
+Definition with_choice x turns d :=
+  Extension (turning (host x) turns) (host_low_byte_first x) d (store_before x)
     (context_cell x) (context_path x) (context_definitions x) (context_revision x)
     (given_id x) (given_name x) (given_parameters x) (given_result x)
     (given_body x) (definition_argument x).
+Lemma choice_extendable : forall x turns d, extendable x -> extendable (with_choice x turns d).
+Proof. intros x turns d Ready. exact Ready. Qed.
+Lemma choice_well : forall x turns d o, extends_well (with_choice x turns d) o -> extends_well x o.
+Proof. intros x turns d o Well. exact Well. Qed.
+(* Naming the orders as the host does is one of the ways. *)
+Lemma own_choice : forall x, with_choice x (turn (host x)) (host_depth x) = x.
+Proof. intros []. unfold with_choice. cbn. f_equal. unfold turning. destruct host. reflexivity. Qed.
 
 Definition boundary i es o :=
   match i with
-  | Check c _ => check_cut c es o
+  | Check c _ => check_facts c es o
   | Define x =>
-      (exists d, run_define (with_depth x d) = Some o) /\
+      (exists turns d, run_define (with_choice x turns d) = Some o) /\
       match o with Raised _ e => caused (host x) es e | _ => True end
   end.
 
@@ -58,9 +66,6 @@ Definition native_host_simulation H :=
 Section Components.
 Variable built : forall ds, define_builds ds -> admitted (rows_of ds).
 Variable definitions_ok : native_definition_refinement.
-Variable types : type_of_refines.
-Variable descriptions : describe_kind_refines.
-Variable evidence_ok : forall E, check_under_at E.
 
 Lemma represented_from_inputs : forall i, inputs i -> represented i.
 Proof.
@@ -78,10 +83,10 @@ Qed.
 Lemma boundary_sound : forall i es o, represented i -> boundary i es o -> post i es o.
 Proof.
   intros [c im|x] es o Ready Done.
-  - exact (check_cut_sound types descriptions evidence_ok _ _ _ _ Ready Done).
-  - destruct Done as [[d Run] Failure]. split;[exact Failure|].
-    pose proof (definitions_ok (with_depth x d) Ready) as Result.
-    rewrite Run in Result. destruct o; exact Result.
+  - exact (facts_sound _ _ _ _ Ready Done).
+  - destruct Done as [(turns & d & Run) Failure]. split;[exact Failure|].
+    pose proof (definitions_ok (with_choice x turns d) (choice_extendable _ _ _ Ready)) as Result.
+    rewrite Run in Result. exact (choice_well _ _ _ _ Result).
 Qed.
 
 Theorem compose : forall H, native_host_simulation H -> universal_native_refinement H.

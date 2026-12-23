@@ -7,8 +7,14 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeK
 
 Theorem refinement_from_steps : forall H, native_host_simulation H -> universal_native_refinement H.
 Proof.
-  exact (compose built_admitted source_definition_refinement
-    type_of_ok describe_kind_holds check_under_holds).
+  exact (compose built_admitted source_definition_refinement).
+Qed.
+(* A host that exposes the cut of NativeUnrCheck meets the boundary. *)
+Theorem cut_reaches_boundary : forall c im es o, represented (Check c im) ->
+  check_cut c es o -> boundary (Check c im) es o.
+Proof.
+  intros c im es o Ready. exact (check_effects type_of_ok describe_kind_holds check_under_holds c es o
+    (NativeKernelPublicStack.caller_supplied c im (proj1 Ready))).
 Qed.
 
 Theorem checked_boundary : forall c im es o, represented (Check c im) ->

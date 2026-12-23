@@ -66,14 +66,26 @@ Definition check_cut c (es : list event) (o : outcome state rv) :=
   | Undefined | Terminated => False
   end.
 
+(* What an exit owes, however a host came to it: the store of the caller is
+   back, and the result replays or the exception was paid for on the way. A
+   cut is one way to show it. *)
+Definition check_facts c (es : list event) (o : outcome state rv) :=
+  match o with
+  | Returned t r => restored c t /\ replay c r
+  | Raised t e => restored c t /\ caused (machine c) es e
+  | Undefined | Terminated => False
+  end.
+
+Theorem facts_sound : forall c im es o, represented (Check c im) -> check_facts c es o -> post (Check c im) es o.
+Proof.
+  intros c im es [t r|t x| |] Ready Facts; try contradiction; destruct Facts as [Store Proof].
+  - exact (returned_check _ _ _ _ _ Ready Store Proof).
+  - exact (raised_check _ _ _ _ _ Ready Store Proof).
+Qed.
+
 Lemma check_effects : type_of_refines -> describe_kind_refines ->
   (forall E, check_under_at E) ->
-  forall c es o, supplied c -> check_cut c es o ->
-    match o with
-    | Returned t r => restored c t /\ replay c r
-    | Raised t e => restored c t /\ caused (machine c) es e
-    | _ => False
-    end.
+  forall c es o, supplied c -> check_cut c es o -> check_facts c es o.
 Proof.
   intros Types Describe Under c es [t r|t x| |] Inputs Cut; try contradiction.
   - destruct Cut as [[Rest No]|(v & us & bs & -> & _ & Guard & Calls)].
@@ -97,8 +109,5 @@ Theorem check_cut_sound : type_of_refines -> describe_kind_refines ->
   forall c im es o, represented (Check c im) -> check_cut c es o -> post (Check c im) es o.
 Proof.
   intros Types Describe Under c im es o Ready Cut.
-  pose proof (check_effects Types Describe Under c es o (caller_supplied c im (proj1 Ready)) Cut) as Facts.
-  destruct o;try contradiction;destruct Facts as [Store Proof].
-  - exact (returned_check _ _ _ _ _ Ready Store Proof).
-  - exact (raised_check _ _ _ _ _ Ready Store Proof).
+  exact (facts_sound c im es o Ready (check_effects Types Describe Under c es o (caller_supplied c im (proj1 Ready)) Cut)).
 Qed.

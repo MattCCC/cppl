@@ -53,10 +53,9 @@ Proof.
 Qed.
 
 Theorem any_context : forall c es o,
-  callable c -> check_cut c es o -> callable_post c es o.
+  callable c -> check_facts c es o -> callable_post c es o.
 Proof.
-  intros c es o Call Cut. destruct (proj1 (split_call c) Call) as [Raw Tables].
-  pose proof (check_effects type_of_ok describe_kind_holds check_under_holds c es o Raw Cut) as Facts.
+  intros c es o Call Facts. destruct (proj1 (split_call c) Call) as [Raw Tables].
   destruct o as [t r|t x| |]; try contradiction; destruct Facts as [Store Result];
     destruct (caller_restored _ _ Call Store) as [Left Intact].
   - destruct Result as [(v & P & k & -> & Cap & Goal & Decode & Valid & Proof & Bound)|[v ->]].
