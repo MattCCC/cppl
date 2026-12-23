@@ -46,8 +46,11 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
         members = members auxiliary("written_in", "std::optional<vir::ProofId>")
     }
     if (type == "obligations::TrustedMemoryAssumption") members = members auxiliary("used", "bool")
-    if (type == "obligations::ContractVerification")
+    # Where a clause was written only places a diagnostic.
+    if (type == "obligations::ContractVerification") {
+        sub(/m_preconditions,/, "m_preconditions" auxiliary("precondition_locations", "std::vector<source::SourceLocation>") ",", members)
         sub(/m_unsafe_regions/, "&" auxiliary("memory_uses", "std::vector<obligations::MemoryDependency>"), members)
+    }
     # The unguarded definition check consumes the expansion dependencies
     # before publication. Version 5 records the bound terms and definitions.
     if (type == "clangbridge::TranslationUnit") {
@@ -66,9 +69,12 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     }
     # Interface signature digests, diagnostic searches and the trust report's
     # navigation links are outside the scalar observation. Check their position
-    # and type just like the unprojected elaboration data above.
+    # and type just like the unprojected elaboration data above. A function
+    # with a stated resource contract has a program or a refusal, and the scalar
+    # certificate refuses both (CompilationAstVir).
     if (type == "clangbridge::Function")
-        sub(/m_resource_refusal/, "&" auxiliary("interface_type", "std::optional<source::Digest>"), members)
+        sub(/m_resource_refusal/, "&" auxiliary("resource_contract", "std::optional<clangbridge::StatedResourceContract>") \
+            auxiliary("interface_type", "std::optional<source::Digest>"), members)
     if (type == "vir::Function") {
         sub(/m_linkage_name/, "&" auxiliary("interface_type", "std::optional<source::Digest>"), members)
         sub(/m_library_models/, "&" auxiliary("memory_uses", "std::vector<vir::MemoryUse>"), members)
