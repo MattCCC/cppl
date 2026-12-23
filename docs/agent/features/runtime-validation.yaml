@@ -181,6 +181,8 @@ tests:
   end_to_end:
     - tests/e2e/runtime_validation.sh
     - tests/e2e/runtime_validation_matrix.sh
+  formal:
+    - tests/formal/erasure.sh
 
 required_test_categories:
   - every crossing form proven from path facts, with no site, and the program run on valid and invalid input

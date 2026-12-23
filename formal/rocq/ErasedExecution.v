@@ -134,10 +134,12 @@ Definition program_agrees fuel snapshot result after :=
     forallb (body_agrees fuel before after m) fs
   | _,_,_,_ => false end.
 
+(* The record of one erased unit with the syntax tree of its emitted text.
+   Both carry version 2, since both hold the unit's recipes. *)
 Definition execution_input capture :=
   match capture with
-  | DRecord "ErasedExecution" [DNat 1%N;file;source;runtime;proofs;directives;recipes;after] =>
-    let wire := DRecord "ErasureUnit" [DNat 1%N;file;source;runtime;proofs;directives;recipes] in
+  | DRecord "ErasedExecution" [DNat 2%N;file;source;runtime;proofs;directives;recipes;after] =>
+    let wire := DRecord "ErasureUnit" [DNat 2%N;file;source;runtime;proofs;directives;recipes] in
     Some (wire,after)
   | _ => None end.
 

@@ -383,7 +383,9 @@ helpers and calls, dependent signatures and runtime-path proof splits.
 `ErasureCorrespondence.v` covers the complete byte streams, including
 variable-length replacements and directives. `ErasurePreservation.v`
 proves proof-byte noninterference at fixed layout and plan, and presence
-of each recorded validator and call in the output. `ErasureReplay.v`
+in the output of each recorded validation's call and of the validator that
+the declaration it resolves to provides, also where another scope declares
+the same name. `ErasureReplay.v`
 connects the observed projection, report and ABI checks to observation and
 scalar certification. `ErasureGrammar.v` checks the outer form of masked
 constructs against the preprocessed text, with C++ literals, raw strings and

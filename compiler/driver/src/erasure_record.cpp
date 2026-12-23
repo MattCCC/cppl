@@ -35,8 +35,10 @@ struct AliasInput {
     Spans base;
     Spans predicate;
 };
+// `declared` is where the refinement type the test resolves to is declared.
 struct ValidationInput {
     Spans tokens;
+    std::size_t declared;
 };
 struct CarrierInput {
     Spans tokens;
@@ -52,7 +54,7 @@ void Writer::write(const ErasureRecipe& x) {
     if (const auto* alias = std::get_if<AliasInput>(&x.input))
         record("Alias", x.span, alias->name, alias->indices, alias->base, alias->predicate);
     else if (const auto* validation = std::get_if<ValidationInput>(&x.input))
-        record("Validate", x.span, validation->tokens);
+        record("Validate", x.span, validation->tokens, validation->declared);
     else if (const auto* carrier = std::get_if<CarrierInput>(&x.input))
         record("Carrier", x.span, carrier->tokens, carrier->arity);
     else if (std::holds_alternative<SplitInput>(x.input))
@@ -85,8 +87,13 @@ static bool write_unit(Writer& writer, const frontend::TokenStream& stream, cons
             {type.range.span, AliasInput{type.name_span, type.indexed ? tokens_in(stream, type.indices) : Spans{},
                                          tokens_in(stream, type.base), tokens_in(stream, type.predicate)}});
     }
-    for (const auto& call : syntax.validations)
-        recipes.push_back({call.callee, ValidationInput{tokens_in(stream, call.callee)}});
+    for (const auto& call : syntax.validations) {
+        if (call.refinement_index >= syntax.refinement_types.size())
+            return false;
+        recipes.push_back(
+            {call.callee, ValidationInput{tokens_in(stream, call.callee),
+                                          syntax.refinement_types[call.refinement_index].range.span.offset}});
+    }
     for (const auto& split : syntax.path_splits)
         recipes.push_back({split.span, SplitInput{}});
     const auto carrier = [&](source::ByteSpan span) {
@@ -106,10 +113,11 @@ static bool write_unit(Writer& writer, const frontend::TokenStream& stream, cons
     }
     std::ranges::sort(recipes, {}, [](const ErasureRecipe& x) { return x.span.offset; });
     const auto proofs = erasure::proof_only_spans(syntax);
+    // Version 2: a runtime test names the declaration it resolves to.
     if (ast)
-        writer.record("ErasedExecution", 1U, path, stream.text(), runtime, proofs, directives, recipes, *ast);
+        writer.record("ErasedExecution", 2U, path, stream.text(), runtime, proofs, directives, recipes, *ast);
     else
-        writer.record("ErasureUnit", 1U, path, stream.text(), runtime, proofs, directives, recipes);
+        writer.record("ErasureUnit", 2U, path, stream.text(), runtime, proofs, directives, recipes);
     return true;
 }
 

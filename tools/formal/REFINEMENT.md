@@ -103,7 +103,7 @@ checker="$bin/cppl-refinement-checker"
 "$root/tools/formal/validate-refinement.sh" "$checker" --certify-erasure unit.certified.wire unit.erasure
 ```
 
-The version 1 `ErasedExecution` record adds the runtime Clang AST to the
+The version 2 `ErasedExecution` record adds the runtime Clang AST to the
 fields of the projection observation. The checker requires the same source
 path, bytes, plan, target and exported ABI. It checks the complete selected
 function inventory, including pure helpers. On success it prints
@@ -122,11 +122,13 @@ unit directory using the exact absolute source path from the build plan.
 "$bin/cppl-refinement-checker" --erasure-program evidence.erasure "$source_path" evidence.source
 ```
 
-`ErasureSource` version 2 records the preprocessed input as written, with
+`ErasureSource` version 3 records the preprocessed input as written, with
 each mathematical declaration and the fragment that replaced it, directives
-and contextual syntax at recognition. `ErasureUnit` version 1 records the path,
+and contextual syntax at recognition. `ErasureUnit` version 2 records the path,
 input, selected runtime bytes, proof spans, directive spans and source
-intervals for each replacement. The checker reconstructs the replacements
+intervals for each replacement. For each `validate<R>(e)` both record the
+offset at which the `R` it resolves to is declared, because two scopes may
+declare the same name. The checker reconstructs the replacements
 and requires agreement with the earlier syntax in both directions. It
 prints `ERASURE-CERTIFIED` on success. See the [theorem](../../docs/KERNEL.md)
 and [trust boundary](../../docs/TRUST.md). The separate `--erasure` mode

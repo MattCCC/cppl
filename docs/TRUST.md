@@ -3039,6 +3039,11 @@ Clang's operands for RUNTIMECHECK-019, including the distinction between
 a loop condition and its increment. The erasure checker independently matches the
 callee tokens and the complete parenthesized argument list. A displayed
 source coordinate alone cannot identify a dependency across contracts.
+For a build replay the recorder states where the refinement type of each
+validation is declared. The formal check requires that a declaration of the
+name the validation writes stands there and provides the validator. That C++
+lookup reaches this declaration, and not one of the same name in another
+scope, rests on the comparison with Clang above and is not proven.
 
 TCB delta: no kernel rule, axiom or assumption. Correspondence TCB: the validator's lowering and the site's call of it (TCB-RUNTIMECHK-006), checked by the erasure checker's recomputation; the validation's postcondition, which states over the value tested the predicate the validator evaluates. Reporting TCB: the recognizer's record of every site, and the attribution fixed point (TCB-REPORT-006). Artifact TCB: the interface's `runtime` category (§31.1).
 
@@ -4576,9 +4581,11 @@ on the input, directive locations, every annotated region and every
 runtime-bearing construct. Its unit check establishes the path, reconstructs
 the canonical alias, validator, indexed carrier and empty statement
 replacements from source token intervals and compares the complete
-projection. Plain units supply
-the preprocessed text for both sides. For C++L units the recorder reads the
-selected runtime file back and compares its digest with the compiler's.
+projection. A validator stands beside each declaration that a recorded
+validation resolves to and beside no other (RUNTIMECHECK-018).
+Plain units supply the preprocessed text for both sides. For C++L units the
+recorder reads the selected runtime file back and compares its digest with
+the compiler's.
 Rocq checks the outer syntax and boundaries of proposed proof spans,
 including the pairing of an inline proof with a Law. It checks the source
 spelling of a split and the gaps between recorded lowering tokens. It

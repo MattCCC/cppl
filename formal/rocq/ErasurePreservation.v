@@ -117,17 +117,16 @@ Proof.
     end; inversion B; reflexivity.
 Qed.
 
-Definition selects name (r : span * recipe) :=
-  match snd r with Alias n _ _ _ => byte_equal n name | _ => false end.
-
 (* Both halves of a dynamic check occur in the very same output. The callee
    includes no argument expression. The argument remains in the runtime
-   region, subject to checked_locations, or has its own checked lowering. *)
-Theorem validation_preserved : forall path d xs ys p rs s name,
+   region, subject to checked_locations, or has its own checked lowering.
+   One construct stands at the recorded place, a declaration of that name.
+   Whether C++ finds it from the test is the compiler's lookup, not proven. *)
+Theorem validation_preserved : forall path d xs ys p rs s name at_,
   check_unit path d = true -> decode_unit path d = Some (xs,ys,p,rs) ->
-  In (s,Validate name) rs ->
+  In (s,Validate name at_) rs ->
   exists decl base predicate a b c e,
-    filter (selects name) rs = [(decl,Alias name [] base predicate)] /\
+    filter (declared_at at_) rs = [(decl,Alias name [] base predicate)] /\
     ys = a ++ place_text xs (directive_spans p) s (validator name) ++ b /\
     ys = c ++ place_text xs (directive_spans p) decl
       (literal "using " ++ name ++ literal " = " ++ base ++ literal ";" ++
@@ -135,22 +134,20 @@ Theorem validation_preserved : forall path d xs ys p rs s name,
        literal "(" ++ base ++ literal " self) { return static_cast<bool>(" ++
        predicate ++ literal "); }") ++ e.
 Proof.
-  intros path d xs ys p rs s name E U I.
+  intros path d xs ys p rs s name at_ E U I.
   destruct (recipe_emitted _ _ _ _ _ _ _ E U I) as [call [a [b [C Out]]]].
-  cbn [lower fst snd] in C. destruct (has_validator rs name) eqn:H; [|discriminate].
-  inversion C; subst call. unfold has_validator in H. fold (selects name) in H.
-  destruct (filter (selects name) rs) as [|[decl recipe'] rest] eqn:F; [discriminate|].
+  cbn [lower fst snd] in C. destruct (has_validator rs name at_) eqn:H; [|discriminate].
+  inversion C; subst call. unfold has_validator in H.
+  destruct (filter (declared_at at_) rs) as [|[decl recipe'] rest] eqn:F; [discriminate|].
   destruct recipe' as [n indices base pred| | |]; try discriminate.
-  destruct indices,rest; try discriminate.
-  assert (A : In (decl,Alias n [] base pred) rs /\ byte_equal n name = true).
-  { change (In (decl,Alias n [] base pred) rs /\ selects name (decl,Alias n [] base pred) = true).
-    apply filter_In. rewrite F. now left. }
-  destruct A as [A B]. apply byte_equal_sound in B. subst n.
+  destruct indices,rest; try discriminate. apply byte_equal_sound in H. subst n.
+  assert (A : In (decl,Alias name [] base pred) rs /\ declared_at at_ (decl,Alias name [] base pred) = true).
+  { apply filter_In. rewrite F. now left. }
+  destruct A as [A B]. unfold declared_at in B. cbn [fst] in B. apply Nat.eqb_eq in B. subst at_.
   destruct (recipe_emitted _ _ _ _ _ _ _ E U A) as [body [c [e [L Body]]]].
-  assert (N : needs_validator rs name = true).
-  { unfold needs_validator. apply existsb_exists. exists (s,Validate name). split; [assumption|].
-    cbn [snd]. unfold byte_equal. clear. induction name as [|x more IH]; [reflexivity|].
-    cbn [WireEquality.equal_list]. rewrite N.eqb_refl. exact IH. }
+  assert (N : needs_validator rs (start decl) = true).
+  { unfold needs_validator. apply existsb_exists. exists (s,Validate name (start decl)).
+    split; [assumption|]. cbn [snd]. apply Nat.eqb_refl. }
   cbn [lower fst snd] in L. unfold alias_text in L. rewrite N in L. inversion L; subst body.
   exists decl,base,pred,a,b,c,e. repeat split; assumption.
 Qed.

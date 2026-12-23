@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: ERASE-004, ERASE-005, ERASE-010, ERASE-012, ERASE-016, ERASE-017, RUNTIMECHECK-011, WORD-014.
+# SPEC: ERASE-004, ERASE-005, ERASE-010, ERASE-012, ERASE-016, ERASE-017, RUNTIMECHECK-011, RUNTIMECHECK-018, WORD-014.
 # Exercise the extracted model on files the driver actually sends to Clang.
 set -euo pipefail
 [[ $# == 4 ]] || exit 2
@@ -53,13 +53,16 @@ change_source() {
 }
 capture "$root/tests/fixtures/directives/erasure.cpp"
 refuse "$wire" "$file.other" 'substituted path'
-change_source 'syntax version' 's/ErasureSource (N 2)/ErasureSource (N 3)/'
+change_source 'syntax version' 's/ErasureSource (N 3)/ErasureSource (N 4)/'
 # The program alone, without the written unit it was made from, is no
-# longer an observation.
+# longer an observation. A version 2 record does not say which declaration
+# a runtime test resolves to, even in a unit without one.
 change_source 'program without its written unit' \
-    's/ErasureSource (N 2) \((B x[0-9a-f]*) (B x[0-9a-f]*)\) (L)/ErasureSource (N 1) \1/'
+    's/ErasureSource (N 3) \((B x[0-9a-f]*) (B x[0-9a-f]*)\) (L)/ErasureSource (N 1) \1/'
+change_source 'earlier syntax version' 's/ErasureSource (N 3)/ErasureSource (N 2)/'
 change_source 'omitted directive' 's/(R ByteSpan (N 0) (N [0-9]*))//'
-change version 's/ErasureUnit (N 1)/ErasureUnit (N 2)/'
+change version 's/ErasureUnit (N 2)/ErasureUnit (N 3)/'
+change 'earlier version' 's/ErasureUnit (N 2)/ErasureUnit (N 1)/'
 change bounds 's/ByteSpan (N [0-9]*)/ByteSpan (N 99999999)/'
 change pragma "s/$(hex 'pack(push, 2)')/$(hex 'pack(push, 4)')/2"
 capture "$root/tests/fixtures/case_split.cpp"
@@ -101,7 +104,9 @@ capture "$work/unit.cpp"
 change_source 'omitted annotation' 's/(R GhostDeclaration (R ByteSpan (N [0-9]*) (N [0-9]*)))//'
 change_source 'misclassified function' 's/R Verified /R Pure /'
 change_source 'missing runtime helper' 's/true)/false)/'
-change_source 'validation target' "s/$(hex 'Percentage'))/$(hex 'PercentAge'))/"
+change_source 'declared name' "s/$(hex 'Percentage'))/$(hex 'PercentAge'))/"
+change_source 'validation target' \
+    "s/\((R Validation (R ByteSpan (N [0-9]*) (N [0-9]*)) (B x\)$(hex 'Percentage'))/\1$(hex 'PercentAge'))/"
 change_source 'source alias base' "s/(B x$(hex int))/(B x$(hex long))/"
 change_source 'source split omitted' 's/(R PathSplit (R ByteSpan (N [0-9]*) (N [0-9]*)))//'
 change alias "s/$(hex 'using Percentage = int')/$(hex 'using Percentage = long')/"
@@ -117,12 +122,92 @@ change 'ghost spelling' "s/$(hex 'ghost int saved')/$(hex 'const int saved')/"
 change 'runtime specifier' "s/$(hex 'verified int checked')/$(hex 'volatile int checked')/"
 change 'split spelling' "s/$(hex 'cases m')/$(hex 'while m')/"
 change 'alias spelling' "s/$(hex 'type Percentage')/$(hex 'enum Percentage')/"
+# RUNTIMECHECK-018, ERASE-012. Two scopes may each declare a refinement type
+# of one name. A runtime test records where the one it resolves to is
+# declared, and that declaration alone provides a validator.
+cat > "$work/scopes.cpp" <<'SOURCE'
+namespace lower {
+type Range = int where (self < 0);
+verified int below(int raw)
+    ensures (result < 0)
+{
+    if (validate<Range>(raw)) { return raw; }
+    return -1;
+}
+} // namespace lower
+namespace upper {
+type Range = int where (self > 0);
+verified int above(Range raw)
+    ensures (result > 0)
+{
+    return raw;
+}
+} // namespace upper
+SOURCE
+capture "$work/scopes.cpp"
+[[ $(grep -o "$(hex ' __cppl_v_Range(int self)')" "$wire" | wc -l) == 1 ]]
+# The places of the two declarations, in the order they are written.
+declared() { grep -o '(R Alias (R ByteSpan (N [0-9]*' "$wire" | awk -v n="$1" 'NR == n { print $NF }'; }
+span='(R ByteSpan (N [0-9]*) (N [0-9]*))'
+resolved="(R Validate $span (L\\( $span\\)*)"
+written="(R Validation $span (B x[0-9a-f]*)"
+first=$(declared 1) second=$(declared 2)
+[[ -n $first && -n $second && $first != "$second" ]]
+change 'a test resolved to the other scope' "s/\\($resolved\\) (N $first))/\\1 (N $second))/"
+change 'a test resolved to no declaration' "s/\\($resolved\\) (N $first))/\\1 (N $((first + 1))))/"
+change 'a test without its declaration' "s/\\($resolved\\) (N $first))/\\1)/"
+change_source 'a written test of the other scope' "s/\\($written\\) (N $first))/\\1 (N $second))/"
+# Both observations agree on the other scope, and the program disproves them.
+sed "s/\\($resolved\\) (N $first))/\\1 (N $second))/" "$wire" > "$work/other.erasure"
+sed "s/\\($written\\) (N $first))/\\1 (N $second))/" "$work/unit.source" > "$work/other.source"
+reject_program "$work/other.erasure" "$work/other.source" 'both observations of a test in the other scope'
+# Tested in both scopes, each declaration has its own validator.
+cat > "$work/both.cpp" <<'SOURCE'
+namespace lower {
+type Range = int where (self < 0);
+verified int below(int raw)
+    ensures (result < 0)
+{
+    if (validate<Range>(raw)) { return raw; }
+    return -1;
+}
+} // namespace lower
+namespace upper {
+type Range = int where (self > 0);
+verified int above(int raw)
+    ensures (result > 0)
+{
+    if (validate<Range>(raw)) { return raw; }
+    return 1;
+}
+} // namespace upper
+SOURCE
+capture "$work/both.cpp"
+[[ $(grep -o "$(hex ' __cppl_v_Range(int self)')" "$wire" | wc -l) == 2 ]]
+first=$(declared 1) second=$(declared 2)
+change 'one of two tests resolved to the other scope' "s/\\($resolved\\) (N $first))/\\1 (N $second))/"
+# The recorded place must hold a declaration of the name the test writes.
+# Here the written test and its call both name the other type, and nothing
+# else in the unit contradicts that.
+cat > "$work/names.cpp" <<'SOURCE'
+type Lower = int where (self < 0);
+type Upper = int where (self > 0);
+verified int above(int raw)
+    ensures (result > 0)
+{
+    if (validate<Upper>(raw)) { return raw; }
+    return 1;
+}
+SOURCE
+capture "$work/names.cpp"
+change 'a test of another name' \
+    "s/$(hex 'validate<Upper>(raw)')/$(hex 'validate<Lower>(raw)')/;s/$(hex '__cppl_v_Upper (raw)')/$(hex '__cppl_v_Lower (raw)')/"
 # A consistent mask and blanked output cannot turn an ordinary declaration,
 # a second statement or a bare block into a proof.
 masked() {
     local original=$1 suffix=${2:-} blank
     printf -v blank '%*s' "${#original}" ''
-    printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) (L (R ByteSpan (N 0) (N %s))) (L) (L))\n' \
+    printf '(R ErasureUnit (N 2) (B x61) (B x%s) (B x%s) (L (R ByteSpan (N 0) (N %s))) (L) (L))\n' \
         "$(hex "$original$suffix")" "$(hex "$blank$suffix")" "${#original}" > "$work/mask"
 }
 masked 'proof p() proves(true) { refl; }'
@@ -162,7 +247,7 @@ done
 # The same past a directive line, which stays in the program.
 directive='#pragma x'
 for rest in ' inner g();' '::inner g();'; do
-    printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) (L (R ByteSpan (N 0) (N 4))) (L (R ByteSpan (N 5) (N %s))) (L))\n' \
+    printf '(R ErasureUnit (N 2) (B x61) (B x%s) (B x%s) (L (R ByteSpan (N 0) (N 4))) (L (R ByteSpan (N 5) (N %s))) (L))\n' \
         "$(hex $'pure\n'"$directive"$'\n'"$rest")" "$(hex $'    \n'"$directive"$'\n'"$rest")" \
         "$((${#directive} + 1))" > "$work/mask"
     if [[ $rest == ' '* ]]; then
@@ -175,7 +260,7 @@ done
 # A split is replaced by `;`, which would drop the value `cases::mode{1}`.
 for text in 'cases mode{1}' 'decompose pair{1}' 'cases::mode{1}' 'decompose ::pair{1}'; do
     printf -v blank '%*s' "$((${#text} - 1))" ''
-    printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) (L) (L) (L (R Split (R ByteSpan (N 0) (N %s)))))\n' \
+    printf '(R ErasureUnit (N 2) (B x61) (B x%s) (B x%s) (L) (L) (L (R Split (R ByteSpan (N 0) (N %s)))))\n' \
         "$(hex "$text;")" "$(hex "$blank;;")" "${#text}" > "$work/mask"
     if [[ $text == *::* ]]; then
         refuse "$work/mask" a "$text"
@@ -320,9 +405,9 @@ reject_program "$work/substitute" "$work/unit.source" 'consistent substitution o
 file=a
 prefix='const char* s = "'
 suffix='";'
-printf '(R ErasureSource (N 2) (B x61) (B x%s) (L) (L) (L))\n' \
+printf '(R ErasureSource (N 3) (B x61) (B x%s) (L) (L) (L))\n' \
     "$(hex "${prefix}pure${suffix}")" > "$work/string.source"
-printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) (L (R ByteSpan (N %s) (N 4))) (L) (L))\n' \
+printf '(R ErasureUnit (N 2) (B x61) (B x%s) (B x%s) (L (R ByteSpan (N %s) (N 4))) (L) (L))\n' \
     "$(hex "${prefix}pure${suffix}")" "$(hex "${prefix}    ${suffix}")" "${#prefix}" > "$work/string.erasure"
 check_erasure "$work/string.erasure" "$file" > "$work/result"
 cmp "$work/expected" "$work/result"
@@ -330,9 +415,9 @@ reject_program "$work/string.erasure" "$work/string.source" 'contextual word ins
 # Conversely, dropping a marker from the plan and preserving its spelling
 # everywhere cannot bypass the source-side inventory.
 text='pure int value() { return 7; }'
-printf '(R ErasureSource (N 2) (B x61) (B x%s) (L) (L) (L (R Pure (R ByteSpan (N 0) (N 4)))))\n' \
+printf '(R ErasureSource (N 3) (B x61) (B x%s) (L) (L) (L (R Pure (R ByteSpan (N 0) (N 4)))))\n' \
     "$(hex "$text")" > "$work/pure.source"
-printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) (L) (L) (L))\n' \
+printf '(R ErasureUnit (N 2) (B x61) (B x%s) (B x%s) (L) (L) (L))\n' \
     "$(hex "$text")" "$(hex "$text")" > "$work/pure.erasure"
 check_erasure "$work/pure.erasure" "$file" > "$work/result"
 cmp "$work/expected" "$work/result"
@@ -343,9 +428,9 @@ reject_program "$work/pure.erasure" "$work/pure.source" 'omitted source marker'
 # matches. Only the replaced region and the fragment decide.
 spliced() {
     local name=$1 written=$2 size=$3 fragment=$4 program=$5 erased=$6 proofs=$7 tree=$8
-    printf '(R ErasureSource (N 2) (B x61) (B x%s) (L (R MathematicalDeclaration (R ByteSpan (N 0) (N %s)) (B x%s))) (L) %s)\n' \
+    printf '(R ErasureSource (N 3) (B x61) (B x%s) (L (R MathematicalDeclaration (R ByteSpan (N 0) (N %s)) (B x%s))) (L) %s)\n' \
         "$(hex "$written")" "$size" "$(hex "$fragment")" "$tree" > "$work/$name.source"
-    printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) %s (L) (L))\n' \
+    printf '(R ErasureUnit (N 2) (B x61) (B x%s) (B x%s) %s (L) (L))\n' \
         "$(hex "$program")" "$(hex "$erased")" "$proofs" > "$work/$name.erasure"
     check_erasure "$work/$name.erasure" "$file" > "$work/result"
     cmp "$work/expected" "$work/result"
