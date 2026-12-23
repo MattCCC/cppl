@@ -370,6 +370,13 @@ target_include_directories(unit_resource_noreturn_test PRIVATE ${CMAKE_CURRENT_S
 target_link_libraries(unit_resource_noreturn_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
     cppl_kernel LibClang::LibClang)
 
+# The operands the bridge reads of a construct beside which libclang lists what
+# its type, its qualifier or its template arguments hold (SPEC.md EXPR-031).
+cppl_add_unit_test(unit_written_operands_test unit/written_operands_test.cpp)
+target_include_directories(unit_written_operands_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_written_operands_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
+    cppl_kernel LibClang::LibClang)
+
 # Pointer parameters and resource contracts: the lowering given each
 # function's summary by USR, certified in one document (SPEC.md MEM-059).
 cppl_add_unit_test(unit_resource_contract_calls_test unit/resource_contract_calls_test.cpp)
@@ -1239,6 +1246,8 @@ cppl_add_script_test(e2e_character_types e2e/character_types.sh)
 cppl_add_script_test(negative_character_types negative/character_types.sh)
 cppl_add_script_test(e2e_enum_casts e2e/enum_casts.sh)
 cppl_add_script_test(negative_enum_casts negative/enum_casts.sh)
+cppl_add_script_test(e2e_written_types e2e/written_types.sh)
+cppl_add_script_test(negative_written_types negative/written_types.sh)
 cppl_add_script_test(negative_bit_operations negative/bit_operations.sh)
 cppl_add_script_test(e2e_proof_let e2e/proof_let.sh)
 cppl_add_script_test(negative_proof_let negative/proof_let.sh)

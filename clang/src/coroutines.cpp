@@ -88,6 +88,8 @@ bool value_tree(CXCursor cursor, const Signature& signature, unsigned depth) {
             break;
         case CXCursor_ParenExpr:
         case CXCursor_UnexposedExpr:
+            if (!bridge::enclosed_operand(cursor))
+                return false;
             break;
         default:
             return false;

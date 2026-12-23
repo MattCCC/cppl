@@ -307,10 +307,7 @@ std::optional<std::string> unsequenced_use(CXCursor full, const std::vector<CXCu
     if (!named) {
         return std::nullopt;
     }
-    CXCursor top = strip_parens(full);
-    while (clang_getCursorKind(top) == CXCursor_UnexposedExpr && children_of(top).size() == 1) {
-        top = strip_parens(children_of(top).front());
-    }
+    const CXCursor top = strip_parens(full);
     const bool outermost = writes_itself(top) && clang_getCursorKind(top) != CXCursor_LambdaExpr &&
                            clang_getCursorKind(top) != CXCursor_StmtExpr;
     const std::vector<CXCursor> operands = outermost ? children_of(top) : std::vector<CXCursor>{top};

@@ -45,7 +45,6 @@
 // TCB-LIB-014.
 namespace cppl::clangbridge::detail {
 
-using bridge::children_of;
 using bridge::presumed_location;
 using bridge::strip_parens;
 using bridge::take;
@@ -66,11 +65,8 @@ using Op = source::LibraryOperation;
 std::optional<CXCursor> unexpected_operand(CXCursor argument) {
     CXCursor constructed = strip_parens(argument);
     if (clang_getCursorKind(constructed) == CXCursor_CXXFunctionalCastExpr) {
-        for (const CXCursor child : children_of(constructed)) {
-            if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-                constructed = strip_parens(child);
-                break;
-            }
+        if (const std::optional<CXCursor> operand = bridge::cast_operand(constructed)) {
+            constructed = strip_parens(*operand);
         }
     }
     if (clang_getCursorKind(constructed) != CXCursor_CallExpr ||

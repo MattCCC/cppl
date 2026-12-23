@@ -134,7 +134,8 @@ std::optional<std::uint32_t> emplaced_alternative(const SumCall& call, CXCursor 
         children.empty() || clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||
         clang_equalCursors(clang_getCursorReferenced(children.front()), call.callee) == 0)
         return std::nullopt;
-    const auto member = children_of(children.front());
+    // The index is no operand of the member expression (SPEC.md EXPR-031).
+    const auto member = bridge::written_children_of(children.front());
     if (member.size() != 2 || clang_equalCursors(member.front(), call.object) == 0)
         return std::nullopt;
     const auto index = constant_index_of(member.back());

@@ -166,13 +166,15 @@ std::optional<std::string> refusal(CXCursor expression, std::size_t& remaining, 
             break;
         case CXCursor_ConditionalOperator:
         case CXCursor_ParenExpr:
-        case CXCursor_UnexposedExpr:
         case CXCursor_InitListExpr:
         case CXCursor_CXXStaticCastExpr:
         case CXCursor_CStyleCastExpr:
         case CXCursor_CXXFunctionalCastExpr:
             break;
         default:
+            if (bridge::implicit_operand(expression).has_value()) {
+                break;
+            }
             return "is not made of literals, constants and operators on them alone, so C++ does not check that it is a "
                    "constant expression";
     }

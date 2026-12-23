@@ -93,6 +93,7 @@ tests:
     - tests/fixtures/negative/ghost_written.cpp
     - tests/fixtures/negative/ghost_controls_mutation.cpp
     - tests/fixtures/negative/ghost_captured.cpp
+    - tests/fixtures/negative/ghost_in_a_type.cpp
     - tests/fixtures/negative/ghost_shadows_runtime.cpp
     - tests/fixtures/negative/ghost_runtime_storage.cpp
     - tests/fixtures/negative/ghost_through_reserved_name.cpp
@@ -123,7 +124,7 @@ tests:
 required_test_categories:
   - ghost state supports invariants and claims
   - runtime values copied into ghost state
-  - no runtime influence through a return, branch, index, argument, initializer, write, loop bound, capture or address
+  - no runtime influence through a return, branch, index, argument, initializer, write, loop bound, capture, address or declared type
   - a ghost shadowing a runtime local
   - an initializer with an effect, or calling an impure or verified function
   - class, reference, static, valueless, global, member and misplaced declarations

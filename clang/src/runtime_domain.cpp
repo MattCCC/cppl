@@ -37,6 +37,7 @@ using detail::bridge::children_of;
 using detail::bridge::presumed_location;
 using detail::bridge::qualified_name_of;
 using detail::bridge::take;
+using detail::bridge::written_children_of;
 
 // How deep an initializer, or a chain of variables one refers to, is read.
 // Deeper is refused, never guessed at.
@@ -598,9 +599,10 @@ class Scan {
         return std::nullopt;
     }
 
-    // What in an initializer can run code, or reach it. `constant` is whether
-    // the language evaluates it during translation; `callee` whether the
-    // expression names the function a call calls.
+    // What in an initializer can run code, or reach it, everything its text
+    // names included, as the function a template argument hands on. `constant`
+    // is whether the language evaluates it during translation; `callee` whether
+    // the expression names the function a call calls.
     std::optional<std::string> expression(CXCursor cursor, bool constant, bool callee, unsigned depth, unsigned chain,
                                           std::set<std::string>& seen) {
         if (depth > kMaxDepth) {
@@ -663,7 +665,7 @@ class Scan {
                     clang_Cursor_isNull(called) == 0 &&
                     (is_function(clang_getCursorKind(called)) && clang_getCursorKind(called) != CXCursor_Constructor);
                 bool first = true;
-                for (const CXCursor child : children_of(cursor)) {
+                for (const CXCursor child : written_children_of(cursor)) {
                     if (std::optional<std::string> found =
                             expression(child, constant, first && through_function, depth + 1, chain, seen)) {
                         return found;
@@ -695,7 +697,7 @@ class Scan {
                     }
                 }
                 // The object a member is read from.
-                for (const CXCursor child : children_of(cursor)) {
+                for (const CXCursor child : written_children_of(cursor)) {
                     if (std::optional<std::string> found = expression(child, constant, false, depth + 1, chain, seen)) {
                         return found;
                     }
@@ -708,7 +710,7 @@ class Scan {
         // The function a call names, behind parentheses and implicit
         // conversions.
         const bool passes_callee = callee && (kind == CXCursor_UnexposedExpr || kind == CXCursor_ParenExpr);
-        for (const CXCursor child : children_of(cursor)) {
+        for (const CXCursor child : written_children_of(cursor)) {
             if (std::optional<std::string> found = expression(child, constant, passes_callee, depth + 1, chain, seen)) {
                 return found;
             }

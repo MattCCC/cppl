@@ -361,24 +361,22 @@ std::optional<CXCursor> resource_allocation(CXCursor expression) {
         if (kind == CXCursor_CXXNewExpr) {
             return inner;
         }
-        const std::vector<CXCursor> operands = operands_of(inner);
-        if (operands.size() != 1) {
+        const std::optional<CXCursor> operand = bridge::enclosed_operand(inner);
+        if (!operand.has_value()) {
             return std::nullopt;
         }
         if (kind == CXCursor_UnexposedExpr) {
             // An implicit conversion of a pointer to a pointer to the same
             // type, qualifiers aside, which only adds them.
             const CXType to = clang_getCanonicalType(clang_getCursorType(inner));
-            const CXType from = clang_getCanonicalType(clang_getCursorType(operands.front()));
+            const CXType from = clang_getCanonicalType(clang_getCursorType(*operand));
             if (to.kind != CXType_Pointer || from.kind != CXType_Pointer ||
                 clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(clang_getPointeeType(to))),
                                  clang_getUnqualifiedType(clang_getCanonicalType(clang_getPointeeType(from)))) == 0) {
                 return std::nullopt;
             }
-        } else if (kind != CXCursor_ParenExpr) {
-            return std::nullopt;
         }
-        inner = operands.front();
+        inner = *operand;
     }
     return std::nullopt;
 }

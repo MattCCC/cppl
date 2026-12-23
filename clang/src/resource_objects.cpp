@@ -633,12 +633,12 @@ ResourceLowering::Lowered<ResourceLowering::ObjectPlace> ResourceLowering::objec
     CXCursor designated = without_parentheses(expression);
     // A conversion adding qualifiers to an lvalue of class type designates
     // the same object.
-    while (clang_getCursorKind(designated) == CXCursor_UnexposedExpr && operands_of(designated).size() == 1 &&
-           record(clang_getCursorType(designated)) &&
-           clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(designated))),
-                            clang_getUnqualifiedType(
-                                clang_getCanonicalType(clang_getCursorType(operands_of(designated).front())))) != 0) {
-        designated = without_parentheses(operands_of(designated).front());
+    for (std::optional<CXCursor> converted = bridge::implicit_operand(designated);
+         converted.has_value() && record(clang_getCursorType(designated)) &&
+         clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(designated))),
+                          clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(*converted)))) != 0;
+         converted = bridge::implicit_operand(designated)) {
+        designated = without_parentheses(*converted);
     }
     const CXCursorKind kind = clang_getCursorKind(designated);
     if (kind == CXCursor_DeclRefExpr) {
@@ -833,8 +833,8 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::obje
         pointer.layout = *layout;
         return pointer;
     }
-    if (kind == CXCursor_UnexposedExpr && operands.size() == 1) {
-        const CXCursor operand = without_parentheses(operands.front());
+    if (const std::optional<CXCursor> converted = bridge::implicit_operand(value)) {
+        const CXCursor operand = without_parentheses(*converted);
         if (clang_getCursorKind(operand) == CXCursor_CXXNullPtrLiteralExpr) {
             PointerValue pointer{std::nullopt, std::nullopt, kernel::IntType{}};
             pointer.layout = *layout;

@@ -96,6 +96,7 @@ rules:
   - EXPR-012
   - EXPR-013
   - EXPR-020
+  - EXPR-031
   - ADMISSIBLE-005
   - BOUNDARYEX-001
   - EDGECASE-029
@@ -129,8 +130,11 @@ implementation:
     - clang/src/bridge.cpp
     - clang/src/control.cpp
     - clang/src/conversions.cpp
+    - clang/src/cursors.cpp
     - clang/src/expressions.cpp
+    - clang/src/literals.cpp
     - clang/src/overflow_builtins.cpp
+    - clang/src/refused_constructs.cpp
     - clang/src/types.cpp
     - clang/src/writes.cpp
   elaboration:
@@ -193,6 +197,7 @@ tests:
     - tests/fixtures/unsigned_quotients.cpp
     - tests/fixtures/specification_comma.cpp
     - tests/fixtures/verified_arithmetic.cpp
+    - tests/fixtures/written_types.cpp
     - tests/fixtures/nonlinear_arithmetic.cpp
     - tests/fixtures/ordered_arithmetic.cpp
     - tests/fixtures/bool_call_conditions.cpp
@@ -242,6 +247,9 @@ tests:
     - tests/fixtures/negative/integer_divisibility_claims.cpp
     - tests/fixtures/negative/unscoped_enumerations_unmodeled.cpp
     - tests/negative/enum_casts.sh
+    - tests/negative/written_types.sh
+    - tests/fixtures/negative/written_types_claims.cpp
+    - tests/fixtures/negative/written_types_refused.cpp
     - tests/negative/analysis_target.sh
     - tests/negative/analysis_options.sh
     - tests/fixtures/negative/arith_int32_max_plus_one.cpp
@@ -306,6 +314,7 @@ tests:
     - tests/unit/bit_operations_test.cpp
     - tests/unit/refutation_test.cpp
     - tests/unit/driver_options_test.cpp
+    - tests/unit/written_operands_test.cpp
   property:
     - tests/property/integer_pairs.hpp
     - tests/property/arithmetic_oracle.cpp
@@ -331,6 +340,7 @@ tests:
     - tests/e2e/unscoped_enumerations.sh
     - tests/e2e/linear_equalities.sh
     - tests/e2e/integer_divisibility.sh
+    - tests/e2e/written_types.sh
 
 required_test_categories:
   - the boundary of every width, rejected, with its twin one step inside accepted
@@ -354,6 +364,7 @@ required_test_categories:
   - negation of the least value
   - truncation toward zero and the remainder's sign, in every sign combination
   - conversions that do not fit a signed target, implicit and cast
+  - an expression that stands in a type, a qualifier or a template argument list read as an operand, refused, and `T()` read as zero
   - signed conversions of a product bounded by a quotient, at the limit and one beyond
   - quotient bounds transferred to a verified call and a subsequent increment of its output
   - mixed signedness through the usual arithmetic conversions

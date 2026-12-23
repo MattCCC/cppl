@@ -64,6 +64,7 @@ rules:
   - EXPR-023
   - EXPR-024
   - EXPR-025
+  - EXPR-031
   - COVERAGE-029
   - COVERAGE-053
   - TUBOUND-005
@@ -80,6 +81,7 @@ implementation:
     - compiler/obligations/include/cppl/obligations/interface.hpp
   clang:
     - clang/src/base_subobjects.cpp
+    - clang/src/cursors.cpp
     - clang/src/places.hpp
     - clang/src/types.cpp
     - clang/src/access.cpp
@@ -117,6 +119,7 @@ tests:
     - tests/fixtures/multiple_inheritance.cpp
     - tests/fixtures/base_objects.cpp
     - tests/fixtures/downcasts.cpp
+    - tests/fixtures/written_types.cpp
     - tests/fixtures/subset/x148_base_class_conversion.cpp
     - tests/fixtures/subset/x149_downcast.cpp
     - tests/fixtures/subset/x150_multiple_inheritance.cpp
@@ -126,6 +129,7 @@ tests:
     - tests/negative/multiple_inheritance.sh
     - tests/negative/base_objects.sh
     - tests/negative/downcasts.sh
+    - tests/negative/written_types.sh
     - tests/negative/objective_cpp_interfaces.sh
     - tests/fixtures/negative/base_conversion_bases.cpp
     - tests/fixtures/negative/base_conversion_uses.cpp
@@ -134,6 +138,8 @@ tests:
     - tests/fixtures/negative/base_objects_claims.cpp
     - tests/fixtures/negative/downcasts_claims.cpp
     - tests/fixtures/negative/downcasts_refused.cpp
+    - tests/fixtures/negative/written_types_claims.cpp
+    - tests/fixtures/negative/written_types_refused.cpp
     - tests/fixtures/negative/twins/base_conversion.cpp
     - tests/fixtures/negative/subset/x148_base_class_conversion.cpp
     - tests/fixtures/negative/subset/x149_downcast.cpp
@@ -145,6 +151,7 @@ tests:
     - tests/e2e/base_objects.sh
     - tests/e2e/downcasts.sh
     - tests/e2e/rtti.sh
+    - tests/e2e/written_types.sh
     - tests/e2e/safety_subset.sh
 
 required_test_categories:
@@ -153,6 +160,7 @@ required_test_categories:
   - each claim about several bases, a virtual base and a downcast, made wrongly, refused
   - a downcast whose dynamic type is not known or is not the class cast to refused by name
   - a dynamic_cast and typeid for known complete objects, with unknown origins refused
+  - a cast, a typeid and a qualified member whose type or qualifier holds an expression, read as that expression, refused
   - pointer upcasts refused, and a copy of a base claimed to hold another base's members refused
   - a base initialized without its own braces refused
   - a base member call claiming more than the base's contract refused

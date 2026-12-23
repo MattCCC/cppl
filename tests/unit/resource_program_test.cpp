@@ -10,7 +10,8 @@
 // A program is a description, not evidence: nothing here checks one, and no
 // test here may be read as a memory-safety claim (RFC 0031 MSP-055).
 //
-// SPEC: MEM-047, MEM-048, MEM-049, MEM-050, MEM-051, MEM-059, MEM-060
+// SPEC: EXPR-031, MEM-047, MEM-048, MEM-049, MEM-050, MEM-051, MEM-059,
+// MEM-060
 // TRUST.md TCB-MEM-006
 
 #include "cppl/clang/ast.hpp"
@@ -139,6 +140,69 @@ CPPL_TEST(a_default_initialized_local_begins_indeterminate_and_a_write_initializ
         // Where `x` is written, it is live and indeterminate; after, initialized.
         CPPL_CHECK(lowered_set.live[6][0].state == resource::ObjectState::Indeterminate);
         CPPL_CHECK(lowered_set.live[7][0].state == resource::ObjectState::Initialized);
+    }
+}
+
+// An expression that stands in a type is neither an initializer nor an operand
+// (EXPR-031). A local whose type is written with one begins indeterminate
+// where it has no initializer; a cast reads its operand alone; and
+// `decltype(a)()` reads nothing and is the zero of its type.
+CPPL_TEST(an_expression_in_a_type_initializes_nothing_and_is_not_read) {
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower("template <int N, class T> using Pick = T;\n"
+                                   "verified int unwritten(int a)\n"
+                                   "{\n"
+                                   "    decltype(a) x;\n"
+                                   "    Pick<7, int> y;\n"
+                                   "    return 0;\n"
+                                   "}\n"
+                                   "verified int converted(int a, int b)\n"
+                                   "{\n"
+                                   "    return static_cast<decltype(a)>(b);\n"
+                                   "}\n"
+                                   "verified int zero(int a)\n"
+                                   "{\n"
+                                   "    return decltype(a)();\n"
+                                   "}\n",
+                                   standard);
+        expect_listing(program_of(*lowered, "unwritten"),
+                       "0 acquire p0 r0 N1\n"
+                       "1 begin p1 p0 init v1 N2\n"
+                       "2 acquire p2 r1 N3\n"
+                       "3 begin p3 p2 indet v3 N4\n"
+                       "4 acquire p4 r2 N5\n"
+                       "5 begin p5 p4 indet v5 N6\n"
+                       "6 end p5 v6 N7\n"
+                       "7 release p4 N8\n"
+                       "8 end p3 v7 N9\n"
+                       "9 release p2 N10\n"
+                       "10 end p1 v8 N11\n"
+                       "11 release p0 N12\n"
+                       "12 return value\n",
+                       standard, __LINE__);
+        expect_listing(program_of(*lowered, "converted"),
+                       "0 acquire p0 r0 N1\n"
+                       "1 begin p1 p0 init v1 N2\n"
+                       "2 acquire p2 r1 N3\n"
+                       "3 begin p3 p2 init v3 N4\n"
+                       "4 read l0 p3 v3 N5\n"
+                       "5 end p3 v4 N6\n"
+                       "6 release p2 N7\n"
+                       "7 end p1 v5 N8\n"
+                       "8 release p0 N9\n"
+                       "9 return value\n",
+                       standard, __LINE__);
+        const auto& zero = program_of(*lowered, "zero");
+        expect_listing(zero,
+                       "0 acquire p0 r0 N1\n"
+                       "1 begin p1 p0 init v1 N2\n"
+                       "2 end p1 v2 N3\n"
+                       "3 release p0 N4\n"
+                       "4 return value\n",
+                       standard, __LINE__);
+        const kernel::IntType integer{32, kernel::Signedness::Signed};
+        const auto& returned = std::get<resource::Return>(zero.program.nodes[4].operation);
+        CPPL_CHECK(returned.logical_results == std::vector{kernel::Term::literal(integer, 0)});
     }
 }
 

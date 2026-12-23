@@ -1069,7 +1069,7 @@ constant-constexpr-read	clang/src/domains.cpp	        constant_expression = cons
 constant-literal-only	clang/src/domains.cpp	    return kind == CXCursor_IntegerLiteral || kind == CXCursor_CharacterLiteral ||	    return true || kind == CXCursor_CharacterLiteral ||	^negative_global_constants$
 constant-sign-unwrapped	clang/src/domains.cpp	        const bool sign =	        const bool sign = false &&	^(negative_global_constants|negative_static_storage)$
 constant-enumerator-initializer	clang/src/domains.cpp	           (kind == CXCursor_DeclRefExpr &&	           (false &&	^negative_global_constants$
-unread-thread-local-literal	clang/src/throwing_sites.cpp	    return clang_Cursor_isNull(initializer) != 0 ||	    return true || clang_Cursor_isNull(initializer) != 0 ||	^e2e_unsafe_exits_adversarial$
+unread-thread-local-literal	clang/src/throwing_sites.cpp	    return kind != CXCursor_IntegerLiteral && kind != CXCursor_FloatingLiteral	    return kind != CXCursor_StringLiteral && kind != CXCursor_FloatingLiteral	^e2e_unsafe_exits_adversarial$
 unread-thread-local-member	clang/src/throwing_sites.cpp	    if (closed && (kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr) && initialized_on_use(cursor)) {	    if (closed && (kind == CXCursor_DeclRefExpr) && initialized_on_use(cursor)) {	^negative_unsafe_exits_adversarial$
 unread-thread-local-definition	clang/src/throwing_sites.cpp	    const CXCursor definition = clang_getCursorDefinition(variable);	    const CXCursor definition = variable;	^negative_unsafe_exits_adversarial$
 destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.cpp	reads_parameter(part, a_destroyed_member, Read::OutsideEntryState);	reads_parameter(part, a_destroyed_member, Read::InEntryState);	^negative_verified_methods$
@@ -1876,6 +1876,21 @@ nested-effect-ordered-mode	clang/src/bridge.cpp	scope.cxx17_or_later = year >= 2
 reference-cast-read	clang/src/refused_casts.cpp	    return reference ? Written::Reference : written;	    return reference ? Written::Value : written;	^negative_casts$
 reference-cast-unread-name	clang/src/refused_casts.cpp	                const Written read = name == names.end() ? Written::Unread : name->second;	                const Written read = name == names.end() ? Written::Value : name->second;	^negative_casts$
 reference-cast-qualifier	clang/src/refused_casts.cpp	    const bool dropping = drops_qualifier(source, target);	    const bool dropping = drops_qualifier(source, target) && false;	^negative_casts$
+written-type-cast-children	clang/src/cursors.cpp	            return last(1);	            return Operands{0, shown};	^e2e_written_types$|^negative_written_types$
+written-type-cast-operand	clang/src/cursors.cpp	std::ranges::find_if(children.rbegin(), children.rend(), is_expression);	std::ranges::find_if(children.rbegin(), children.rend(), [](CXCursor child) { return is_expression(child) && clang_getCursorKind(child) == CXCursor_DeclRefExpr; });	^e2e_written_types$|^negative_written_types$
+written-type-name-operands	clang/src/cursors.cpp	? Operands{}	? Operands{0, shown}	^unit_written_operands_test$
+written-type-initializer	clang/src/cursors.cpp	return last(clang_Cursor_isNull(clang_Cursor_getVarDeclInitializer(cursor)) != 0 ? 0 : 1);	return last(1);	^unit_resource_program_test$
+written-type-constructor-arguments	clang/src/cursors.cpp	? last(static_cast<std::size_t>(arguments))	? Operands{0, shown}	^unit_written_operands_test$
+written-type-member-object	clang/src/cursors.cpp	 || begins_with(cursor, children.front()));	 || children.size() < 99);	^e2e_written_types$|^negative_written_types$
+written-type-implicit-extent	clang/src/cursors.cpp	(clang_equalRanges(clang_getCursorExtent(cursor), clang_getCursorExtent(inner.front())) == 0 &&	(clang_equalRanges(clang_getCursorExtent(cursor), clang_getCursorExtent(inner.front())) > 1 &&	^negative_written_types$
+written-type-rewritten-negation	clang/src/cursors.cpp	if (depth != 0 || negated.size() != 1) {	if (depth == 0 || negated.size() != 1) {	^e2e_three_way$
+written-type-zero-value	clang/src/cursors.cpp	zero = clang_EvalResult_getAsUnsigned(evaluated) == 0;	zero = true;	^negative_written_types$
+written-type-unexposed-value	clang/src/literals.cpp	if (scalar_type(type) && bridge::value_initialization(cursor)) {	if (scalar_type(type)) {	^negative_written_types$
+written-type-typeid-operand	clang/src/base_subobjects.cpp	const bool direct = count > 2 && clang_equalLocations(	const bool direct = count > 2 || clang_equalLocations(	^negative_written_types$
+written-type-refinement-indices	clang/src/refinements.cpp	const auto children = written_children_of(owner);	const auto children = children_of(owner);	^e2e_refinement_index_resolution$|^e2e_refinement_types$
+written-type-collection-markers	clang/src/collection_types.cpp	bridge::written_children_of(owner)	children_of(owner)	^e2e_integer_domains$|^negative_integer_domains$
+written-type-emplaced-index	clang/src/sum_recognition.cpp	bridge::written_children_of(children.front())	children_of(children.front())	^negative_sum_type_operations$|^e2e_sum_type_operations$
+ghost-name-in-a-type	clang/src/ghost.cpp	bridge::written_children_of(cursor)	children_of(cursor)	^negative_ghost_state$
 law-refusal-reason	compiler/elaboration/src/elaborate.cpp	                       : function->body_rejection.value_or("the specification expression produced no value"));	                       : std::string("the specification expression produced no value"));	^negative_casts$
 predicate-refusal-reason	compiler/elaboration/src/elaborate_proofs.cpp	                                       : function->body_rejection.value_or("the predicate produced no value"));	                                       : std::string("the predicate produced no value"));	^negative_casts$
 proposition-refusal-reason	compiler/elaboration/src/elaborate_proofs.cpp	                                       : function->body_rejection.value_or("the proposition produced no value"));	                                       : std::string("the proposition produced no value"));	^negative_casts$
@@ -2242,7 +2257,7 @@ value-initialized-implicitly	clang/src/declarations.cpp	    } else if (implicitl
 value-initialized-zero	clang/src/value_initialization.cpp	    return left_out(declared, type, written, {}, 0, false,	    return left_out(declared, type, written, {}, 0, true,	^e2e_multiple_inheritance$
 downcast-defined-only	clang/src/base_subobjects.cpp	    if (!same_class(object, target) &&	    if (false &&	^negative_downcasts$
 downcast-most-derived	clang/src/base_subobjects.cpp	    if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr) {	    if (static_cast<void>(kind), true) {	^negative_downcasts$
-dynamic-cast-upcast	clang/src/base_upcasts.cpp	    if (operand != inner.end() && bridge::base_upcast(clang_getCursorType(cursor), clang_getCursorType(*operand))) {	    if (false) {	^e2e_downcasts$
+dynamic-cast-upcast	clang/src/base_upcasts.cpp	    if (bridge::base_upcast(clang_getCursorType(cursor), clang_getCursorType(*operand))) {	    if (false) {	^e2e_downcasts$
 dynamic-cast-refused	clang/src/refused_casts.cpp	            return dynamic_cast_refusal(cursor);	            return static_cast<void>(&dynamic_cast_refusal), std::nullopt;	^negative_downcasts$
 typeid-refused	clang/src/refused_casts.cpp	        case CXCursor_CXXTypeidExpr:	        case CXCursor_CXXTypeidExpr: return std::nullopt;	^negative_downcasts$
 lambda-closure-local	clang/src/declarations.cpp	if (closure_lambda(declaration).has_value()) {	if (false) {	^e2e_lambdas$
@@ -2649,6 +2664,8 @@ bind-reliance-conditional-json	compiler/driver/src/trust_report.cpp	json.string(
 bind-reliance-conditional-text	compiler/driver/src/trust_report_text.cpp	std::cout << "Implementation binding:      conditional; " << summary.imports.size()	std::cout << "Implementation binding:      established; " << summary.imports.size()	^e2e_link_binding$|^e2e_v1_sweep$
 resource-unmodeled-statement-refused	clang/src/resource_lowering.cpp	    return std::unexpected(resource_unmodeled(statement, "statement"));	    return {};	^unit_resource_program_test$
 resource-unmodeled-expression-refused	clang/src/resource_values.cpp	    return std::unexpected(resource_unmodeled(expression, "expression"));	    return Value{kernel::Term::literal(kernel::kBoolean, 0), kernel::kBoolean};	^unit_resource_program_test$
+resource-unexposed-operand	clang/src/resource_values.cpp	if (!bridge::implicit_operand(expression).has_value()) {	if (false) {	^unit_resource_program_test$
+resource-unexposed-value	clang/src/resource_values.cpp	if (scalar && bridge::value_initialization(expression)) {	if (scalar) {	^unit_resource_program_test$
 resource-scope-end-on-exit	clang/src/resource_lowering.cpp	        if (Done left = leave_scopes(keep, at); !left) {	        if (Done left = ((void)at, Done{}); !left) {	^unit_resource_program_test$
 resource-jump-ends-scopes	clang/src/resource_lowering.cpp	    const std::size_t scopes = loops_.back().scopes;	    const std::size_t scopes = state_.scopes.size();	^unit_resource_program_test$
 resource-join-version	clang/src/resource_lowering.cpp	        if (!agree) {	        if (false && !agree) {	^unit_resource_program_test$

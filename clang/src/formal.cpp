@@ -46,16 +46,8 @@ namespace {
 // Remove only transparent implicit argument wrappers. Keep explicit source
 // casts, since they are part of the index expression the author wrote.
 CXCursor original_index(CXCursor cursor) {
-    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-        const auto kind = clang_getCursorKind(cursor);
-        if (kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr)
-            return cursor;
-        const auto children = children_of(cursor);
-        if (children.size() != 1)
-            return clang_getNullCursor();
-        cursor = children[0];
-    }
-    return clang_getNullCursor();
+    const CXCursor index = strip_parens(cursor);
+    return clang_getCursorKind(index) == CXCursor_UnexposedExpr ? clang_getNullCursor() : index;
 }
 
 bool reads_declaration(CXCursor expression, CXCursor declaration) {
@@ -236,12 +228,9 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
             return std::unexpected("malformed expression projection");
         return build_expression(cursor, signature, reading, 0);
     }
-    while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
-        const auto children = children_of(cursor);
-        if (children.size() != 1)
-            return std::unexpected("malformed formal expression wrapper");
-        cursor = children[0];
-    }
+    cursor = strip_parens(cursor);
+    if (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr)
+        return std::unexpected("malformed formal expression wrapper");
     Expr result;
     result.type.kind = TypeKind::Proposition;
     result.type.spelling = "Prop";
@@ -555,12 +544,9 @@ std::expected<Capability, std::string> build_capability(CXCursor cursor, source:
                                                   : std::string("malformed memory capability probe"));
     }
     const std::vector<CXCursor>& parameters = signature.parameters;
-    while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
-        const auto children = children_of(cursor);
-        if (children.size() != 1)
-            return std::unexpected("malformed memory capability wrapper");
-        cursor = children[0];
-    }
+    cursor = strip_parens(cursor);
+    if (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr)
+        return std::unexpected("malformed memory capability wrapper");
     if (clang_getCursorKind(cursor) != CXCursor_CallExpr)
         return std::unexpected("malformed memory capability probe");
     // The first argument of the projected call is the closure object; the
@@ -577,14 +563,7 @@ std::expected<Capability, std::string> build_capability(CXCursor cursor, source:
     // parameters, so the place it names is that parameter's storage. Resolving
     // it here keeps Clang the authority on which declaration the spelling
     // refers to.
-    CXCursor pointer = clang_Cursor_getArgument(cursor, 1);
-    while (clang_getCursorKind(pointer) == CXCursor_UnexposedExpr ||
-           clang_getCursorKind(pointer) == CXCursor_ParenExpr) {
-        const auto nested = children_of(pointer);
-        if (nested.size() != 1)
-            break;
-        pointer = nested[0];
-    }
+    const CXCursor pointer = strip_parens(clang_Cursor_getArgument(cursor, 1));
     if (clang_getCursorKind(pointer) != CXCursor_DeclRefExpr)
         return std::unexpected("a memory capability names a pointer parameter");
     const CXCursor declaration = clang_getCursorReferenced(pointer);
@@ -645,12 +624,9 @@ std::expected<std::vector<Capability>, std::string> build_capabilities(CXCursor 
             return std::unexpected(one.error());
         return std::vector<Capability>{std::move(*one)};
     }
-    while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
-        const auto nested = children_of(cursor);
-        if (nested.size() != 1)
-            return std::unexpected("malformed memory capability wrapper");
-        cursor = nested[0];
-    }
+    cursor = strip_parens(cursor);
+    if (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr)
+        return std::unexpected("malformed memory capability wrapper");
     if (clang_getCursorKind(cursor) != CXCursor_LambdaExpr || shape.children.size() != 2)
         return std::unexpected("malformed conjunction of memory capabilities");
     std::vector<CXCursor> bodies;

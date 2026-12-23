@@ -4,6 +4,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/resource/program.hpp"
 #include "places.hpp"
+#include "refused_constructs.hpp"
 #include "resource_lowering.hpp"
 
 #include <clang-c/Index.h>
@@ -72,6 +73,19 @@ ResourceRefusal modifies_inside(CXCursor at, std::string_view what) {
                             std::string(what) +
                                 " inside an expression is not modeled by the resource program: a full-expression "
                                 "may modify one object, at its top");
+}
+
+// The value of a construct libclang does not expose: `T()` of a scalar type is
+// its zero, as `T{}` is (C++ [dcl.init]), and no other is modeled. What such a
+// construct holds is not its value (SPEC.md EXPR-031).
+ResourceLowering::Lowered<ResourceLowering::Value> unexposed_value(CXCursor expression) {
+    const auto scalar = resource_scalar(clang_getCursorType(expression));
+    if (scalar && bridge::value_initialization(expression)) {
+        return ResourceLowering::Value{kernel::Term::literal(*scalar, 0), *scalar};
+    }
+    return std::unexpected(
+        resource_refusal(expression, std::string(kUnmodeled),
+                         unexposed_construct(expression) + " is not modeled by the resource program"));
 }
 
 } // namespace
@@ -204,6 +218,10 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::value_of(CX
         // scalars the resource program models; any other implicit operation is
         // refused where it stands.
         case CXCursor_UnexposedExpr:
+            if (!bridge::implicit_operand(expression).has_value()) {
+                return unexposed_value(expression);
+            }
+            [[fallthrough]];
         case CXCursor_CStyleCastExpr:
         case CXCursor_CXXStaticCastExpr:
         case CXCursor_CXXFunctionalCastExpr: {
@@ -449,13 +467,12 @@ ResourceLowering::Lowered<ResourceLowering::Routes> ResourceLowering::condition(
     CXCursor tested = expression;
     // Parentheses, and an implicit operation from `bool` to `bool`, keep the
     // value and leave the routes as they are.
-    for (std::vector<CXCursor> inner = operands_of(tested);
-         inner.size() == 1 && (clang_getCursorKind(tested) == CXCursor_ParenExpr ||
-                               (clang_getCursorKind(tested) == CXCursor_UnexposedExpr &&
-                                resource_scalar(clang_getCursorType(tested)) == kernel::kBoolean &&
-                                resource_scalar(clang_getCursorType(inner.front())) == kernel::kBoolean));
-         inner = operands_of(tested)) {
-        tested = inner.front();
+    for (std::optional<CXCursor> inner = bridge::enclosed_operand(tested);
+         inner.has_value() && (clang_getCursorKind(tested) == CXCursor_ParenExpr ||
+                               (resource_scalar(clang_getCursorType(tested)) == kernel::kBoolean &&
+                                resource_scalar(clang_getCursorType(*inner)) == kernel::kBoolean));
+         inner = bridge::enclosed_operand(tested)) {
+        tested = *inner;
     }
     const CXCursorKind kind = clang_getCursorKind(tested);
     const std::vector<CXCursor> operands = operands_of(tested);

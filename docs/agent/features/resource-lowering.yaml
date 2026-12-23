@@ -62,6 +62,7 @@ rules:
   - MEM-067
   - MEM-068
   - MEM-069
+  - EXPR-031
 
 depends_on:
   - resource-calculus
@@ -92,6 +93,7 @@ implementation:
     - clang/src/resource_member_summaries.hpp
     - clang/src/resource_member_summaries.cpp
     - clang/src/resource_references.cpp
+    - clang/src/cursors.cpp
     - clang/src/runtime_domain.cpp
     - clang/src/resource_statement.hpp
     - clang/src/resource_statement.cpp
@@ -164,6 +166,8 @@ tests:
     - tests/fixtures/memory_safety/object_program.cpp
     - tests/fixtures/memory_safety/reference_calls.cpp
     - tests/fixtures/memory_safety/reference_program.cpp
+    - tests/fixtures/memory_safety/written_types.cpp
+    - tests/unit/written_operands_test.cpp
   negative:
     - tests/fixtures/memory_safety/loop_refused.cpp
     - tests/fixtures/memory_safety/definedness_unbounded.cpp
@@ -199,6 +203,7 @@ tests:
     - tests/fixtures/memory_safety/reference_misuses.cpp
     - tests/fixtures/memory_safety/reference_unmodeled.cpp
     - tests/fixtures/memory_safety/reference_program_unsafe.cpp
+    - tests/fixtures/memory_safety/written_types_undefined.cpp
     - tests/fixtures/negative/twins/memory_safety_pointer_contracts.cpp
   mutation:
     - scripts/test-mutations.sh

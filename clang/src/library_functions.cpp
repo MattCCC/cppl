@@ -131,11 +131,11 @@ std::optional<std::vector<CXCursor>> listed_values(CXCursor argument) {
         if (clang_getCursorKind(argument) == CXCursor_InitListExpr) {
             return bridge::children_of(argument);
         }
-        const std::vector<CXCursor> inner = bridge::children_of(argument);
-        if (clang_getCursorKind(argument) != CXCursor_UnexposedExpr || inner.size() != 1) {
+        const std::optional<CXCursor> inner = bridge::implicit_operand(argument);
+        if (!inner.has_value()) {
             return std::nullopt;
         }
-        argument = inner.front();
+        argument = *inner;
     }
     return std::nullopt;
 }

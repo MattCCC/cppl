@@ -2,12 +2,14 @@
 
 #include "places.hpp"
 
+#include <clang-c/CXFile.h>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/CXString.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // The names of the constructs no verified body may use (SPEC.md Annex X, RFC
@@ -25,6 +27,9 @@ namespace {
 
 // How deep a coroutine's body is searched for the keyword that makes it one.
 constexpr unsigned kMaxSearchDepth = 256;
+
+// How much of a construct's text a refusal quotes.
+constexpr std::size_t kMaxQuotedLength = 60;
 
 std::string line_of(CXCursor cursor) {
     return std::to_string(presumed_location(clang_getCursorLocation(cursor)).line);
@@ -165,6 +170,41 @@ std::optional<std::string> refused_construct(CXCursor cursor) {
         default:
             return std::nullopt;
     }
+}
+
+std::string unexposed_construct(CXCursor cursor) {
+    const CXSourceRange extent = clang_getCursorExtent(cursor);
+    CXFile begins_in = nullptr;
+    CXFile ends_in = nullptr;
+    unsigned begin = 0;
+    unsigned end = 0;
+    clang_getExpansionLocation(clang_getRangeStart(extent), &begins_in, nullptr, nullptr, &begin);
+    clang_getExpansionLocation(clang_getRangeEnd(extent), &ends_in, nullptr, nullptr, &end);
+    std::size_t size = 0;
+    const char* text = begins_in != nullptr
+                           ? clang_getFileContents(clang_Cursor_getTranslationUnit(cursor), begins_in, &size)
+                           : nullptr;
+    if (text == nullptr || clang_File_isEqual(begins_in, ends_in) == 0 || begin >= end || end > size) {
+        return "a value C++ supplies where the text writes none";
+    }
+    std::string written;
+    for (const char character : std::string_view(text, size).substr(begin, end - begin)) {
+        const bool blank = std::string_view(" \t\r\n").contains(character);
+        if (!blank) {
+            written += character;
+        } else if (!written.ends_with(' ')) {
+            written += ' ';
+        }
+    }
+    if (written.size() > kMaxQuotedLength) {
+        // Never within the bytes of one UTF-8 character.
+        std::size_t cut = kMaxQuotedLength;
+        while (cut != 0 && (static_cast<unsigned char>(written[cut]) & 0xC0U) == 0x80U) {
+            --cut;
+        }
+        written = written.substr(0, cut) + "...";
+    }
+    return "'" + written + "' at line " + line_of(cursor);
 }
 
 std::string unmodeled_local(CXCursor declaration, const std::string& name, const std::string& type) {

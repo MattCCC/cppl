@@ -6,7 +6,6 @@
 #include "resource_lowering.hpp"
 
 #include <algorithm>
-#include <clang-c/CXFile.h>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
@@ -36,19 +35,6 @@ namespace {
 
 constexpr std::string_view kLoops = "MEM-060";
 constexpr unsigned kMaxLoopDepth = 128;
-
-// Whether `location` is where its text is written, not inside a macro's
-// expansion, where one position may stand for several statements.
-bool written_here(CXSourceLocation location) {
-    CXFile expanded_in = nullptr;
-    CXFile spelled_in = nullptr;
-    unsigned expanded = 0;
-    unsigned spelled = 0;
-    clang_getExpansionLocation(location, &expanded_in, nullptr, nullptr, &expanded);
-    clang_getSpellingLocation(location, &spelled_in, nullptr, nullptr, &spelled);
-    return expanded_in != nullptr && spelled_in != nullptr && clang_File_isEqual(expanded_in, spelled_in) != 0 &&
-           expanded == spelled;
-}
 
 // Every `while`, `do` and `for` statement within `cursor`, outermost first.
 bool loop_statements(CXCursor cursor, std::vector<CXCursor>& found, unsigned depth) {
@@ -220,7 +206,7 @@ std::expected<void, ResourceRefusal> resource_progress(const ResourceProgram& lo
     for (const CXCursor statement : statements) {
         const CXSourceLocation at = clang_getCursorLocation(statement);
         const source::SourceLocation loop = bridge::presumed_location(at);
-        if (!written_here(at)) {
+        if (!bridge::written_here(at)) {
             return refuse("the loop at " + source::describe(loop) +
                           " is written in a macro's expansion, where its position names no one statement");
         }

@@ -44,26 +44,9 @@ namespace {
 constexpr std::size_t kMaxRelowerings = 16;
 constexpr unsigned kMaxDepth = 256;
 
-// `expression` without parentheses and the implicit conversions libclang
-// shows as unexposed expressions of one operand.
-CXCursor bare(CXCursor expression) {
-    for (unsigned depth = 0; depth < kMaxDepth; ++depth) {
-        const CXCursorKind kind = clang_getCursorKind(expression);
-        if (kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr) {
-            return expression;
-        }
-        const std::vector<CXCursor> operands = bridge::children_of(expression);
-        if (operands.size() != 1) {
-            return expression;
-        }
-        expression = operands.front();
-    }
-    return expression;
-}
-
 // The variable `expression` names, through parentheses and conversions.
 std::optional<CXCursor> named_variable(CXCursor expression) {
-    const CXCursor named = bare(expression);
+    const CXCursor named = bridge::strip_parens(expression);
     if (clang_getCursorKind(named) != CXCursor_DeclRefExpr) {
         return std::nullopt;
     }
@@ -100,20 +83,20 @@ struct Counted {
 };
 
 std::optional<Counted> counted(CXCursor condition) {
-    const CXCursor compared = bare(condition);
+    const CXCursor compared = bridge::strip_parens(condition);
     if (clang_getCursorKind(compared) != CXCursor_BinaryOperator ||
         clang_getCursorBinaryOperatorKind(compared) != CXBinaryOperator_LT) {
         return std::nullopt;
     }
     const std::vector<CXCursor> operands = bridge::children_of(compared);
-    if (operands.size() != 2 || clang_getCursorKind(bare(operands[1])) != CXCursor_IntegerLiteral) {
+    if (operands.size() != 2 || clang_getCursorKind(bridge::strip_parens(operands[1])) != CXCursor_IntegerLiteral) {
         return std::nullopt;
     }
     const std::optional<CXCursor> counter = named_variable(operands[0]);
     if (!counter.has_value()) {
         return std::nullopt;
     }
-    CXEvalResult evaluated = clang_Cursor_Evaluate(bare(operands[1]));
+    CXEvalResult evaluated = clang_Cursor_Evaluate(bridge::strip_parens(operands[1]));
     if (evaluated == nullptr) {
         return std::nullopt;
     }

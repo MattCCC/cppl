@@ -343,12 +343,14 @@ verified unsigned gentle(unsigned t, unsigned d = quiet(1u))
 verified unsigned calm_held(unsigned v)
     ensures (result == v)
 {
-    Lock lock{0u};
+    Lock lock{1u};
     unsafe {
         Calm c{};
         static_cast<void>(c);
     }
-    return gentle(v);
+    const unsigned r = gentle(v);
+    lock.held = 0u;
+    return r;
 }
 
 struct Twin {
@@ -369,7 +371,7 @@ thread_local unsigned visits = 0u;
 verified unsigned plainly_held(unsigned v)
     ensures (result == v)
 {
-    Lock lock{0u};
+    Lock lock{1u};
     unsafe {
         unsigned* none = nullptr;
         delete none;
@@ -382,6 +384,7 @@ verified unsigned plainly_held(unsigned v)
         const Kept<unsigned> kept{copy.a};
         visits += kept.value;
     }
+    lock.held = 0u;
     return v;
 }
 

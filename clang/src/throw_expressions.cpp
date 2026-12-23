@@ -90,7 +90,10 @@ bool independent_read(CXCursor expression, unsigned depth) {
         case CXCursor_DeclRefExpr:
             return true;
         case CXCursor_ParenExpr:
-        case CXCursor_UnexposedExpr:
+        case CXCursor_UnexposedExpr: {
+            const std::optional<CXCursor> enclosed = bridge::enclosed_operand(expression);
+            return enclosed.has_value() && independent_read(*enclosed, depth + 1);
+        }
         case CXCursor_CXXThrowExpr:
         case CXCursor_ConditionalOperator:
             break;
@@ -134,9 +137,13 @@ Route next_route(CXCursor value, const std::vector<ChosenArm>& chosen, unsigned 
     if (kind == CXCursor_CXXThrowExpr) {
         return Raise{value};
     }
+    // SPEC: EXPR-031. A `throw` within a type the text writes never runs.
+    if (kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr) {
+        const std::optional<CXCursor> enclosed = bridge::enclosed_operand(value);
+        return enclosed.has_value() ? next_route(*enclosed, chosen, depth + 1) : Route{Unordered{}};
+    }
     const auto parts = children_of(value);
-    if ((kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr || kind == CXCursor_UnaryOperator ||
-         kind == CXCursor_CXXStaticCastExpr || kind == CXCursor_CStyleCastExpr ||
+    if ((kind == CXCursor_UnaryOperator || kind == CXCursor_CXXStaticCastExpr || kind == CXCursor_CStyleCastExpr ||
          kind == CXCursor_CXXFunctionalCastExpr) &&
         parts.size() == 1) {
         return next_route(parts.front(), chosen, depth + 1);

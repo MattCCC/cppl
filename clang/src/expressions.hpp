@@ -14,9 +14,11 @@ namespace cppl::clangbridge::detail {
 Expr build_expression(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth,
                       bool sequenced_call = false);
 
-// An integer literal's value, and the reason an expression of no modeled form
-// is refused with, in the words of what the author wrote (literals.cpp).
+// An integer literal's value, that of a construct libclang exposes no kind of,
+// and the reason an expression of no modeled form is refused with, in the words
+// of what the author wrote (literals.cpp).
 Expr build_integer_literal(CXCursor cursor);
+Expr unexposed_value(CXCursor cursor);
 std::string unmodeled_expression(CXCursor cursor, CXCursorKind kind);
 
 } // namespace cppl::clangbridge::detail

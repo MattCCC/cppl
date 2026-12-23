@@ -72,19 +72,7 @@ std::optional<std::uint32_t> field_index_of(CXCursor field, CXCursor object) {
     if (!own.has_value()) {
         return std::nullopt;
     }
-    for (unsigned depth = 0; depth < 8; ++depth) {
-        object = strip_parens(object);
-        if (clang_getCursorKind(object) != CXCursor_UnexposedExpr) {
-            break;
-        }
-        const std::vector<CXCursor> inner = children_of(object);
-        if (inner.size() != 1 || !bridge::base_upcast(object_class_type(clang_getCursorType(object)),
-                                                      object_class_type(clang_getCursorType(inner[0])))) {
-            break;
-        }
-        object = inner[0];
-    }
-    const CXType type = object_class_type(clang_getCursorType(object));
+    const CXType type = object_class_type(clang_getCursorType(strip_parens(object)));
     const CXCursor parent = clang_getCanonicalCursor(clang_getCursorSemanticParent(field));
     if (type.kind != CXType_Record ||
         clang_equalCursors(clang_getCanonicalCursor(clang_getTypeDeclaration(type)), parent) != 0) {
@@ -285,24 +273,7 @@ std::optional<CXCursor> implicit_object_class(CXCursor at, CXCursor member) {
 CXCursor original_base_object(CXCursor cursor) {
     if (auto pointer = bridge::base_pointer_origin(cursor))
         return *pointer;
-    cursor = strip_parens(cursor);
-    for (unsigned depth = 0; depth < kMaxPlaceDepth; ++depth) {
-        if (clang_getCursorKind(cursor) != CXCursor_UnexposedExpr)
-            break;
-        const auto inner = children_of(cursor);
-        if (inner.size() != 1)
-            break;
-        const auto outer = clang_getCanonicalType(clang_getCursorType(cursor));
-        const auto nested = clang_getCanonicalType(clang_getCursorType(inner.front()));
-        // Never reinterpret a pointer conversion as an object conversion, or
-        // strip a user conversion/call. The identity map is obtained only
-        // from the actual base declarations and their unique subobjects.
-        if ((outer.kind == CXType_Pointer) != (nested.kind == CXType_Pointer) ||
-            !bridge::base_upcast(object_class_type(outer), object_class_type(nested)))
-            break;
-        cursor = strip_parens(inner.front());
-    }
-    return cursor;
+    return strip_parens(cursor);
 }
 
 std::optional<CXCursor> original_this_record(CXCursor cursor) {

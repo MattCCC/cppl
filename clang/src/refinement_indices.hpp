@@ -238,7 +238,7 @@ inline bool reads_binding(CXCursor cursor, const Bindings& bindings, Budget& bud
                                 [&](const auto& entry) { return clang_equalCursors(declaration, entry.first) != 0; }))
             return true;
     }
-    for (const auto child : bridge::children_of(cursor))
+    for (const auto child : bridge::written_children_of(cursor))
         if (reads_binding(child, bindings, budget, depth + 1))
             return true;
     return false;
@@ -254,23 +254,20 @@ inline bool static_call_without_receiver(CXCursor call, CXCursor function) {
         return false;
     auto callee = children.front();
     for (unsigned depth = 0; depth < 8; ++depth) {
-        const auto kind = clang_getCursorKind(callee);
-        if (kind == CXCursor_DeclRefExpr) {
+        if (clang_getCursorKind(callee) == CXCursor_DeclRefExpr) {
             if (!clang_equalCursors(clang_getCanonicalCursor(clang_getCursorReferenced(callee)),
                                     clang_getCanonicalCursor(function)))
                 return false;
-            const auto qualifiers = bridge::children_of(callee);
+            const auto qualifiers = bridge::written_children_of(callee);
             return std::ranges::all_of(qualifiers, [](CXCursor child) {
                 const auto qualifier = clang_getCursorKind(child);
                 return qualifier == CXCursor_TypeRef || qualifier == CXCursor_NamespaceRef;
             });
         }
-        if (kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr)
+        const auto wrapped = bridge::enclosed_operand(callee);
+        if (!wrapped)
             return false;
-        const auto wrapped = bridge::children_of(callee);
-        if (wrapped.size() != 1)
-            return false;
-        callee = wrapped.front();
+        callee = *wrapped;
     }
     return false;
 }
@@ -785,11 +782,18 @@ template <class Operand> std::optional<Index> operation(CXCursor cursor, Integer
         const auto value = read(0);
         return value ? convert(result, *value) : std::nullopt;
     }
-    if (kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr || kind == CXCursor_CXXStaticCastExpr ||
-        kind == CXCursor_CStyleCastExpr || kind == CXCursor_CXXFunctionalCastExpr) {
-        // In Slot<N>{value} Clang visits the type's template arguments as
-        // expressions too. The trailing list is the complete operand of a
-        // braced scalar cast. Evaluate that list, including its conversion.
+    // SPEC: EXPR-031. What Clang exposes no kind of has the value of what it
+    // holds only where it is an implicit node around it.
+    if (kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr) {
+        const auto operand = bridge::enclosed_operand(cursor);
+        const auto value = operand ? value_of(*operand) : std::nullopt;
+        return value ? convert(result, *value) : std::nullopt;
+    }
+    if (kind == CXCursor_CXXStaticCastExpr || kind == CXCursor_CStyleCastExpr ||
+        kind == CXCursor_CXXFunctionalCastExpr) {
+        // The trailing list is the complete operand of a braced scalar cast,
+        // whatever names its type, as in Slot<N>{value}. Evaluate that list,
+        // including its conversion.
         if (kind == CXCursor_CXXFunctionalCastExpr && !children.empty() &&
             clang_getCursorKind(children.back()) == CXCursor_InitListExpr &&
             clang_equalTypes(clang_getCanonicalType(clang_getCursorType(children.back())),

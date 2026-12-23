@@ -54,8 +54,9 @@ leak() {
 
 # SPEC: GHOST-001, GHOST-002, INTERACT-015, CORPUS-012
 # Runtime influence: a returned value, a branch, an index, an argument, an
-# object's initializer, a write, a loop bound, a lambda capture, and a runtime
-# local a ghost shadows. Each use is refused where it stands.
+# object's initializer, a write, a loop bound, a lambda capture, a runtime
+# local a ghost shadows, and a type written with one, which could not be formed
+# once the ghost is erased. Each use is refused where it stands.
 leak ghost_returned 8:12 g
 leak ghost_branch 7:9 g
 leak ghost_index 9:19 g
@@ -66,6 +67,7 @@ leak ghost_controls_mutation 9:31 g
 leak ghost_captured 8:10 g
 leak ghost_shadows_runtime 11:16 y
 leak ghost_object_returned 12:12 entry
+leak ghost_in_a_type 8:14 g
 
 # SPEC: ERASE-011
 # Ghost state has no runtime identity, so its address cannot be taken.

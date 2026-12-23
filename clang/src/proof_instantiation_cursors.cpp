@@ -3,6 +3,7 @@
 // whether a member or an alias is inert.
 
 #include "cppl/source/location.hpp"
+#include "places.hpp"
 #include "proof_instantiation_checker.hpp"
 
 #include <algorithm>
@@ -169,7 +170,7 @@ bool literal_value(CXCursor expression, CXCursor enumeration, unsigned depth) {
             // A conversion libclang does not expose wraps the one operand it
             // converts; anything else it does not expose is not known to be
             // a literal.
-            if (operands.size() != 1) {
+            if (!bridge::implicit_operand(expression).has_value()) {
                 return false;
             }
             break;
@@ -348,8 +349,12 @@ bool literal(CXCursor expression, unsigned depth) {
             break;
         case CXCursor_ParenExpr:
         case CXCursor_UnaryOperator:
-        case CXCursor_UnexposedExpr:
             if (operands.size() != 1) {
+                return false;
+            }
+            break;
+        case CXCursor_UnexposedExpr:
+            if (!bridge::implicit_operand(expression).has_value()) {
                 return false;
             }
             break;

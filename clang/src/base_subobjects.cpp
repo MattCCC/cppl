@@ -409,20 +409,17 @@ bool derives_from_class(CXType derived, CXType base) {
 // or a cast to a reference to the base.
 std::optional<CXCursor> upcast_operand(CXCursor cursor) {
     while (clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
-        const std::vector<CXCursor> inner = children_of(cursor);
-        if (inner.size() != 1) {
+        const std::optional<CXCursor> inner = enclosed_operand(cursor);
+        if (!inner.has_value()) {
             return std::nullopt;
         }
-        cursor = inner[0];
+        cursor = *inner;
     }
-    if (clang_getCursorKind(cursor) != CXCursor_UnexposedExpr) {
+    const std::optional<CXCursor> inner = implicit_operand(cursor);
+    if (!inner.has_value() || !base_upcast(clang_getCursorType(cursor), clang_getCursorType(*inner))) {
         return std::nullopt;
     }
-    const std::vector<CXCursor> inner = children_of(cursor);
-    if (inner.size() != 1 || !base_upcast(clang_getCursorType(cursor), clang_getCursorType(inner[0]))) {
-        return std::nullopt;
-    }
-    return inner[0];
+    return inner;
 }
 
 // The derived object an argument hands on as a base of its class, by that
@@ -434,14 +431,10 @@ std::optional<CXCursor> handed_upcast(CXCursor argument) {
             return derived;
         }
         const CXCursorKind kind = clang_getCursorKind(argument);
-        if (kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr && kind != CXCursor_CStyleCastExpr &&
-            kind != CXCursor_CXXStaticCastExpr) {
-            return std::nullopt;
-        }
-        const std::vector<CXCursor> inner = children_of(argument);
-        const auto operand = std::ranges::find_if(
-            inner, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) != 0; });
-        if (operand == inner.end()) {
+        const std::optional<CXCursor> operand = kind == CXCursor_CStyleCastExpr || kind == CXCursor_CXXStaticCastExpr
+                                                    ? cast_operand(argument)
+                                                    : enclosed_operand(argument);
+        if (!operand.has_value()) {
             return std::nullopt;
         }
         argument = *operand;
@@ -478,12 +471,7 @@ std::optional<CXCursor> downcast_operand(CXCursor cast) {
     if (kind != CXCursor_CXXStaticCastExpr && kind != CXCursor_CStyleCastExpr && kind != CXCursor_CXXDynamicCastExpr) {
         return std::nullopt;
     }
-    std::optional<CXCursor> operand;
-    for (const CXCursor child : children_of(cast)) {
-        if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-            operand = child;
-        }
-    }
+    const std::optional<CXCursor> operand = cast_operand(cast);
     if (!operand.has_value() || clang_getCanonicalType(clang_getCursorType(*operand)).kind == CXType_Pointer) {
         return std::nullopt;
     }
@@ -503,22 +491,16 @@ CXCursor beneath_upcasts(CXCursor operand) {
     for (unsigned depth = 0; depth < 2 * kMaxBaseDepth; ++depth) {
         operand = strip_parens(operand);
         const CXCursorKind kind = clang_getCursorKind(operand);
-        if (kind != CXCursor_UnexposedExpr && kind != CXCursor_CXXStaticCastExpr && kind != CXCursor_CStyleCastExpr) {
+        if (kind != CXCursor_CXXStaticCastExpr && kind != CXCursor_CStyleCastExpr) {
             break;
         }
-        std::optional<CXCursor> inner;
-        for (const CXCursor child : children_of(operand)) {
-            if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-                inner = child;
-            }
-        }
+        const std::optional<CXCursor> inner = cast_operand(operand);
         if (!inner.has_value()) {
             break;
         }
         const CXType outer = class_type(clang_getCursorType(operand));
         const CXType nested = class_type(clang_getCursorType(*inner));
-        // An implicit node or a cast that adds `const` converts to the class
-        // the object has.
+        // A cast that adds `const` converts to the class the object has.
         const bool upcast =
             outer.kind == CXType_Record && nested.kind == CXType_Record &&
             (same_class(outer, nested) ||
@@ -588,16 +570,7 @@ std::optional<CXCursor> base_pointer_origin(CXCursor cursor) {
             }
             return adjusted ? std::optional{cursor} : std::nullopt;
         }
-        if (kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr && kind != CXCursor_CXXStaticCastExpr)
-            return std::nullopt;
-        std::optional<CXCursor> operand;
-        for (const auto child : children_of(cursor)) {
-            if (!clang_isExpression(clang_getCursorKind(child)))
-                continue;
-            if (operand)
-                return std::nullopt;
-            operand = child;
-        }
+        const auto operand = kind == CXCursor_CXXStaticCastExpr ? cast_operand(cursor) : enclosed_operand(cursor);
         if (!operand)
             return std::nullopt;
         targets.push_back(object);
@@ -611,6 +584,10 @@ namespace {
 // A cast may also have type references among its children. Never skip
 // another evaluated expression when identifying its operand.
 std::optional<CXCursor> sole_expression(CXCursor cursor) {
+    if (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr) {
+        const auto converted = implicit_operand(cursor);
+        return converted ? std::optional{strip_parens(*converted)} : std::nullopt;
+    }
     std::optional<CXCursor> operand;
     for (const auto child : children_of(cursor)) {
         if (!clang_isExpression(clang_getCursorKind(child)))
@@ -750,6 +727,20 @@ std::optional<CXCursor> named_class(CXCursor query, CXCursor reference) {
     return clang_getCanonicalCursor(clang_getTypeDeclaration(type));
 }
 
+// SPEC: EXPR-031. Whether `operand` is the expression `query` observes, which
+// stands directly after the parenthesis, and not one within the type it names,
+// as the `x` of `typeid(decltype(x))`.
+bool observes(CXCursor query, CXCursor operand) {
+    const auto unit = clang_Cursor_getTranslationUnit(query);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(query), &tokens, &count);
+    const bool direct = count > 2 && clang_equalLocations(clang_getTokenLocation(unit, tokens[2]),
+                                                          clang_getRangeStart(clang_getCursorExtent(operand))) != 0;
+    clang_disposeTokens(unit, tokens, count);
+    return direct;
+}
+
 // Only a polymorphic glvalue evaluates its operand. For a nonpolymorphic
 // class the static type is observed even through an unevaluated dereference.
 std::optional<CXCursor> observed_class(CXCursor argument) {
@@ -759,7 +750,8 @@ std::optional<CXCursor> observed_class(CXCursor argument) {
     const auto parts = children_of(argument);
     if (parts.size() == 1 && clang_getCursorKind(parts.front()) == CXCursor_TypeRef)
         return named_class(argument, parts.front());
-    if (parts.size() != 1 || !clang_isExpression(clang_getCursorKind(parts.front())))
+    if (parts.size() != 1 || !clang_isExpression(clang_getCursorKind(parts.front())) ||
+        !observes(argument, parts.front()))
         return std::nullopt;
     const auto operand = strip_parens(parts.front());
     const auto type = clang_getCanonicalType(clang_getCursorType(parts.front()));

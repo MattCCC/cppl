@@ -43,6 +43,7 @@ namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
 using bridge::presumed_location;
+using bridge::strip_parens;
 using bridge::take;
 
 namespace {
@@ -60,25 +61,12 @@ std::optional<bool> domain_of_cursor_type(CXCursor cursor) {
     return mathematical_domain(clang_getCanonicalType(clang_getCursorType(cursor)));
 }
 
-// Through the nodes Clang inserts around an operand: parentheses and the
-// implicit conversions an argument of `long long` receives.
-CXCursor unwrapped(CXCursor cursor) {
-    while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
-        const std::vector<CXCursor> inner = children_of(cursor);
-        if (inner.size() != 1) {
-            break;
-        }
-        cursor = inner[0];
-    }
-    return cursor;
-}
-
 // CXXTYPE-005, CXXTYPE-012. Only a domain operator or a lookup supplies
 // a mathematical literal context. Discard the synthetic long long
 // conversion, keeping every bit of the source literal before applying
 // its mathematical sign. Explicit @Z(x) and @N(x) use C++ evaluation.
 std::optional<Expr> domain_literal(CXCursor at, bool natural) {
-    auto cursor = unwrapped(at);
+    auto cursor = strip_parens(at);
     bool negative = false;
     while (clang_getCursorKind(cursor) == CXCursor_UnaryOperator) {
         const auto op = clang_getCursorUnaryOperatorKind(cursor);
@@ -89,7 +77,7 @@ std::optional<Expr> domain_literal(CXCursor at, bool natural) {
             return std::nullopt;
         if (op == CXUnaryOperator_Minus)
             negative = !negative;
-        cursor = unwrapped(inner.front());
+        cursor = strip_parens(inner.front());
     }
     if (clang_getCursorKind(cursor) != CXCursor_IntegerLiteral)
         return std::nullopt;
@@ -469,7 +457,7 @@ std::optional<Expr> domain_expression(CXCursor cursor, const Signature& signatur
     }
     const std::optional<bool> into = domain_of_cursor_type(cursor);
     const std::optional<bool> from =
-        clang_Cursor_isNull(operand) != 0 ? std::nullopt : domain_of_cursor_type(unwrapped(operand));
+        clang_Cursor_isNull(operand) != 0 ? std::nullopt : domain_of_cursor_type(strip_parens(operand));
     if (!into.has_value() && !from.has_value()) {
         return std::nullopt;
     }
@@ -526,7 +514,7 @@ bool initializer_is_checked(CXCursor variable) {
         const bool sign =
             kind == CXCursor_UnaryOperator && (clang_getCursorUnaryOperatorKind(initializer) == CXUnaryOperator_Minus ||
                                                clang_getCursorUnaryOperatorKind(initializer) == CXUnaryOperator_Plus);
-        if ((kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr && kind != CXCursor_InitListExpr && !sign) ||
+        if ((!bridge::enclosed_operand(initializer).has_value() && kind != CXCursor_InitListExpr && !sign) ||
             inner.size() != 1) {
             break;
         }

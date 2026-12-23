@@ -454,14 +454,7 @@ std::optional<std::size_t> written_storage(CXCursor declaration, const Locals& l
     const auto type = clang_getCanonicalType(clang_getCursorType(declaration));
     if (type.kind != CXType_LValueReference && type.kind != CXType_RValueReference)
         return std::nullopt;
-    auto initializer = clang_Cursor_getVarDeclInitializer(declaration);
-    while (clang_getCursorKind(initializer) == CXCursor_UnexposedExpr ||
-           clang_getCursorKind(initializer) == CXCursor_ParenExpr) {
-        const auto inner = children_of(initializer);
-        if (inner.size() != 1)
-            return std::nullopt;
-        initializer = inner[0];
-    }
+    const CXCursor initializer = bridge::strip_parens(clang_Cursor_getVarDeclInitializer(declaration));
     if (clang_getCursorKind(initializer) == CXCursor_DeclRefExpr) {
         return written_storage(clang_getCursorReferenced(initializer), locals, depth + 1);
     }

@@ -72,16 +72,13 @@ bool is_pointer(CXCursor expression) {
 // Whether `expression`, without parentheses and the implicit operations
 // around it, converts an array to a pointer.
 bool decays_array(CXCursor expression) {
-    CXCursor inner = without_parentheses(expression);
-    for (unsigned depth = 0; depth < 8 && clang_getCursorKind(inner) == CXCursor_UnexposedExpr; ++depth) {
-        const std::vector<CXCursor> operands = operands_of(inner);
-        if (operands.size() != 1) {
-            return false;
-        }
-        inner = without_parentheses(operands.front());
-        if (is_array(clang_getCursorType(inner))) {
+    std::optional<CXCursor> inner = bridge::implicit_operand(without_parentheses(expression));
+    for (unsigned depth = 0; depth < 8 && inner.has_value(); ++depth) {
+        const CXCursor converted = without_parentheses(*inner);
+        if (is_array(clang_getCursorType(converted))) {
             return true;
         }
+        inner = bridge::implicit_operand(converted);
     }
     return false;
 }
@@ -191,13 +188,9 @@ ResourceLowering::Done ResourceLowering::lower_array(CXCursor variable, const st
     if (!initializer.empty()) {
         const CXCursor list = initializer.front();
         if (initializer.size() != 1 || clang_getCursorKind(list) != CXCursor_InitListExpr) {
-            const CXCursor inner = without_parentheses(list);
-            const bool literal =
-                clang_getCursorKind(inner) == CXCursor_StringLiteral ||
-                (clang_getCursorKind(inner) == CXCursor_UnexposedExpr && operands_of(inner).size() == 1 &&
-                 clang_getCursorKind(operands_of(inner).front()) == CXCursor_StringLiteral);
-            return refuse(literal ? "an array initialized by a string literal"
-                                  : "an array initialized by other than a braced list");
+            return refuse(clang_getCursorKind(bridge::strip_parens(list)) == CXCursor_StringLiteral
+                              ? "an array initialized by a string literal"
+                              : "an array initialized by other than a braced list");
         }
         initializer = operands_of(list);
         if (initializer.size() > leaves) {
@@ -208,7 +201,7 @@ ResourceLowering::Done ResourceLowering::lower_array(CXCursor variable, const st
             if (kind == CXCursor_InitListExpr) {
                 return refuse("an array whose element is initialized by a braced list");
             }
-            if (kind == CXCursor_UnexposedExpr && operands_of(value).size() != 1) {
+            if (kind == CXCursor_UnexposedExpr && !bridge::implicit_operand(value).has_value()) {
                 return refuse("an array initialized by a designated or otherwise unresolved element");
             }
         }

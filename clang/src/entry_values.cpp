@@ -35,6 +35,7 @@ namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
 using bridge::presumed_location;
+using bridge::strip_parens;
 using bridge::take;
 
 // The projector's `$ol` is a function template of the translation unit's own
@@ -60,19 +61,8 @@ bool is_snapshot(CXCursor referenced) {
            entry_marker(referenced);
 }
 
-CXCursor stripped(CXCursor cursor) {
-    while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
-        const std::vector<CXCursor> inner = children_of(cursor);
-        if (inner.size() != 1) {
-            break;
-        }
-        cursor = inner[0];
-    }
-    return cursor;
-}
-
 bool designates_through_pointer(CXCursor base) {
-    const CXCursor inner = stripped(base);
+    const CXCursor inner = strip_parens(base);
     return clang_getCursorKind(inner) != CXCursor_CXXThisExpr &&
            clang_getCanonicalType(clang_getCursorType(inner)).kind == CXType_Pointer;
 }
@@ -97,7 +87,7 @@ std::optional<std::string> unmodeled_state(CXCursor cursor, unsigned depth) {
                "not modeled (SPEC.md 11.4)";
     }
     // An array decays to a pointer only beneath the implicit conversion
-    // `stripped` passes through, so a base that is a pointer before it is one.
+    // `strip_parens` passes through, so a base that is a pointer before it is one.
     if (kind == CXCursor_ArraySubscriptExpr && !children.empty() && designates_through_pointer(children.front())) {
         return "'old(...)' cannot read an element through a pointer: the entry value of the storage it designates "
                "is not modeled (SPEC.md 11.4)";
