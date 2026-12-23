@@ -1,0 +1,12 @@
+From CppL Require Import NativeCxxAddressSpace.
+
+Print Assumptions NativeCxxAddressSpace.granted_bytes.
+Print Assumptions NativeCxxAddressSpace.full_block_large.
+Print Assumptions NativeCxxAddressSpace.addressable_never_full.
+Print Assumptions NativeCxxAddressSpace.never_full_not_a_law.
+Print Assumptions NativeCxxAddressSpace.granted_below.
+Print Assumptions NativeCxxAddressSpace.push_fits.
+Print Assumptions NativeCxxAddressSpace.append_request_fits.
+Print Assumptions NativeCxxAddressSpace.bounded_addressable.
+Print Assumptions NativeCxxAddressSpace.bounded_same.
+Print Assumptions NativeCxxAddressSpace.bounded_fixed.
