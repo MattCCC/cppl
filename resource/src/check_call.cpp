@@ -411,6 +411,11 @@ class CallRule {
                 return fail("a result lands in a parameter, a variable the function does not have, or one of "
                             "another type");
             }
+            // As Rule::renames asks of an assignment and a read.
+            if (!(function_.logical[saved.value] == function_.logical[result.value])) {
+                return refuse("MEM-020", "a call of " + summary_.symbol +
+                                             ": saves a result's old value in a variable of another type");
+            }
             if (auto good = assigns_contents(facts_, proof_.input.resources, result, saved, false); !good) {
                 return good;
             }

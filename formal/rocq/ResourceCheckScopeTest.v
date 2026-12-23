@@ -53,6 +53,12 @@ Definition only (op : operation) (h : hint) (ks : list edge_kind) (R : rstate) :
 
 Definition one_edge (op : operation) (h : hint) (R : rstate) : program := only op h [ENormal] R.
 
+(* The blank function, its variables of the types tys. *)
+Definition of_types (tys : list ty) : function := {|
+  fn_contract := fn_contract (blank 0); fn_logical := tys; fn_pointers := fn_pointers (blank 0);
+  fn_regions := fn_regions (blank 0); fn_versions := fn_versions (blank 0); fn_callees := fn_callees (blank 0);
+  fn_nodes := []; fn_contents := fn_contents (blank 0) |}.
+
 (* A node that holds R and does nothing. *)
 Definition holds (R : rstate) : program := only OTerminate plain [] R.
 
@@ -357,7 +363,15 @@ Definition operations : list pair :=
   let opens_beside t := trying (blank 0) [] [{| tr_input := unreached (at_leaf sure); tr_op := OReadStored 1 0 0 1 3;
                                                 tr_hint := on 0; tr_kinds := [ENormal] |}; t] in
   let opened_at_new := by_test "storage opened at a new version" in
-  [value (assigns 0 small empty_state);
+  (* op gives variable 0 a value and saves its old one in variable 1, an
+     integer, or a byte. *)
+  let saves op h R :=
+    let in_types tys := probe (of_types tys) [] (unreached R) op h [ENormal] in
+    by_test "an old value saved in a variable of its type" (in_types [zint; zint; zint])
+      (in_types [zint; byte; zint]) in
+  [saves (OAssign 0 five 1) plain empty_state;
+   saves (ORead 0 1 0 1 0) (on 0) live;
+   value (assigns 0 small empty_state);
    value (assigns 0 nowhere empty_state);
    value (assigns 0 (Call 0 [small]) empty_state);
    value (assigns 0 (Call 1 [five]) empty_state);
@@ -441,6 +455,10 @@ Definition call_pairs : list pair :=
   let alive cs := calls_with (library [] [] empty_state [] [leaf_fp 0] [] 0 nothing None) [] [0] []
                     (instance [0] [] [] []) (held cs []) in
   let living := by_test "places the callee needs alive held alive" (alive [leaf_chunk 0 0]) in
+  (* A call that saves the old value of variable 0 in variable 1. *)
+  let saves tys :=
+    probe (of_types tys) [library [] [] empty_state [] [] [zint] 0 nothing None] (unreached empty_state)
+      (OCall 0 [] [0] [0] [1] []) (with_instantiation (instance [0] [] [] []) plain) [ENormal] in
   [by_test "arguments of their parameters' types" fine (typed_call small five 3 3 2);
    by_test "arguments of their parameters' types" fine (typed_call nowhere five 3 3 2);
    by_test "arguments of their parameters' types" (two_arguments five) (two_arguments small);
@@ -458,6 +476,8 @@ Definition call_pairs : list pair :=
    unnamed (taking [0] [leaf_chunk 0 0]) (taking [8] [leaf_chunk 0 8]);
    unnamed (closing [0; 3]) (closing [0; 8]);
    by_test "results of the summary's types" (gives zint) (gives byte);
+   by_test "results' old values saved in variables of their types" (saves [zint; zint; zint])
+     (saves [zint; byte; zint]);
    living (alive []);
    living (alive [leaf_chunk 1 0]);
    living (alive [chunk_in Absent whole (leaf_chunk 0 0)])].

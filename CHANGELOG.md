@@ -1410,6 +1410,18 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 
 ### Fixes
 
+- The resource checker of the memory safety profile refuses a certificate in
+  which an assignment, a read or a call's result saves the value it replaces
+  in a variable of another type (`SPEC.md` MEM-020). It did not compare the
+  two types, and neither did its Rocq procedure. The proof evidence speaks
+  only of the values of each variable's type, so where a byte's 5 was saved in
+  a boolean the kernel proved, rightly, that no boolean is above one, and a
+  certificate could state that control never reaches a write that an execution
+  reaches, through a pointer that designates nothing. No program is affected:
+  the lowering gives both variables one type, so only a certificate that no
+  compile writes was accepted, and no release has the profile
+  (`unit_resource_erasure_test`, `formal_resource_reference`,
+  `tests/fixtures/negative/resource_reference`).
 - A unit compiled with `-mdaz-ftz` has its floating-point code refused, as
   with every other option that relaxes IEEE 754: the option makes the program
   flush subnormal results to zero and read subnormal operands as zero, which

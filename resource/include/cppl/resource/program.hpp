@@ -135,8 +135,8 @@ struct Summary {
 // by the operation's kind, never by the certificate.
 
 // `target := value`. Every mention of `target` in the state and the context
-// is renamed to `saved`, a variable mentioned nowhere, which keeps the old
-// value; then `target == value[saved/target]` is a fact.
+// is renamed to `saved`, a variable of its type mentioned nowhere, which keeps
+// the old value; then `target == value[saved/target]` is a fact.
 struct Assign {
     LogicalVar target;
     kernel::Term value;

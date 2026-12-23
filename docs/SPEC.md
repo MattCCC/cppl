@@ -6365,12 +6365,13 @@ A function's ghost parameters, which only a caller's instantiation binds, have n
 time: no term the execution evaluates (an assignment's value, a branch's condition, an
 acquisition's leaves, an offset's index, a call's arguments, a return's results) mentions one,
 while states, owed propositions, contracts and instantiations may.
-An assignment renames every earlier mention of its target to a variable mentioned nowhere
-else. A proposition a rule owes is met by a member of the context, or by an obligation of the
-proof evidence of the same compilation whose proposition is the owed one universally
-quantified over every logical variable and conditioned on every member of the context, which
-the kernel checks under its own rules. An edge is infeasible only where its context, with its
-own condition, is proven to imply `false`.
+An assignment, a read and a result of a call rename every earlier mention of their target to
+a variable of its type mentioned nowhere else, which keeps the old value. A proposition a
+rule owes is met by a member of the context, or by an obligation of the proof evidence of the
+same compilation whose proposition is the owed one universally quantified over every logical
+variable and conditioned on every member of the context, which the kernel checks under its
+own rules. An edge is infeasible only where its context, with its own condition, is proven to
+imply `false`.
 
 [MEM-021] A **certificate** binds the calculus, kernel and core versions it was made for,
 the semantic configuration, the proof evidence document it draws on, and each function's

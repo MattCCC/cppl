@@ -48,6 +48,7 @@ unsigned shared(unsigned x, unsigned d)
 | `kernel.disagreement` | `covered_value` | the binding names `cppl-kernel-0.18.1` | not the kernel of the evidence the record carries (MEM-021) |
 | `core.disagreement` | `covered_value` | the binding names `cppl-core-0.18.1` | not the core of the evidence the record carries (MEM-021) |
 | `operation.disagreement` | `covered_value` | the `End` is a `Write` | the node's proof does not fit the operation (MEM-017) |
+| `saved.disagreement` | `covered_value` | variable 1, in which the `Read` saves the old value of an `unsigned`, is a boolean | an old value is saved in a variable of its own type (MEM-020) |
 | `version.disagreement` | `covered_value` | the record's version is 2 | the reader knows version 1 only |
 | `truncated.disagreement` | `covered_value` | the record stops after 2000 bytes | it cannot be read |
 | `imported.disagreement` | `covered_value` | the last edge proof is removed, and the verdict is Conditional on an imported summary | refused as `edge`, and that verdict is within the procedure's slice |

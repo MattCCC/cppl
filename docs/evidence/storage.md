@@ -418,7 +418,7 @@ checker, the program extracted from `formal/rocq/ResourceReference.v`
 the oracle of `ResourceEvidenceOracle.v` over the recorded evidence. The test
 fails on a certificate the checker accepted and the procedure refuses, requires
 the two written-out records of `tests/fixtures/resource_reference` to be
-accepted and each of the fourteen of `tests/fixtures/negative/resource_reference`,
+accepted and each of the fifteen of `tests/fixtures/negative/resource_reference`,
 one change away from one of those, to be refused with the answer its name
 states, and requires that recording changes neither the object, the evidence
 nor the diagnostics of a compile. On Linux the 50 records of this revision's
@@ -456,6 +456,20 @@ or an identity, and every truncation, respelling and oversized number of the
 text, is rejected; a change that leaves the same certificate to the checker
 is skipped and counted by name. That subset already relies
 on the resource checker. Ordinary verification makes no profile claim.
+
+A variable that keeps the old value of another has its type (MEM-020). The
+checker compares the two for an assignment, a read and a call's result, and
+`unit_resource_erasure_test` refuses each with a variable of another type.
+Without that test a wrong certificate was accepted: the same unit test writes
+one out in which a boolean keeps a byte that a branch found above one, has the
+kernel prove that no boolean is above one, and shows the checker refuse the
+write through a pointer that designates nothing, which that proof would have
+covered. The Rocq procedure asks the same
+(`ResourceCheckScope.same_type`, with a pair of programs for each operation in
+`ResourceCheckScopeTest.v`), and `saved.disagreement` of
+`tests/fixtures/negative/resource_reference` is such a certificate as a record.
+The lowering gives the two variables one type, so no program that compiles
+under the profile is affected.
 
 A pointer stored in a leaf, and the storage it owns (MEM-070, MEM-071), are
 rules of the checker and forms of the certificate text: a stored leaf holds
