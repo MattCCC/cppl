@@ -1280,6 +1280,14 @@ key type; a map Law takes the SCHEMA-028 equality decision of its key type as
 the premise `equality_decision(K, d)`. The encoder expands each construction
 into its observations, so the Laws need no reader rule of their own.
 
+`stdlib/include/cppl/rational.hpp` defines the rational numbers as the
+SCHEMA-086 quotient `Rational` over pairs of a numerator and a denominator less
+one, with sum, product, negation and strict order as SCHEMA-087 lifts. The
+`ratio_*` Laws are over integers and pairs: they prove the claims the automation
+cannot (SCHEMA-096) and the bodies of the `rational_*` Laws, which cite them at
+quotient values. No reader, trust entry or domain is added; `@Q` stays refused
+(CXXTYPE-005).
+
 `stdlib/include/cppl/checked.hpp` states the flag and residue using the
 pure overloads in `integer_operations.hpp` (ARITH-015, ERASE-019).
 `arithmetic_premises.cpp` uses `convert_equality` to transport the

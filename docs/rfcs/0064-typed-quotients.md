@@ -16,7 +16,10 @@ ordinary value type; it binds no pair, subtype or function (SCHEMA-031), and so
 no value of a quotient over one of them. A definition
 may return a dependent pair. The Rocq counterparts of QR2 to QR6 and of the
 pair rules are in `TypedLawReplay.v`, so the reference checker decides a Law
-over quotients again. `@Q` and `@R` stay refused.
+over quotients again. The library header `<cppl/rational.hpp>` defines the
+rational numbers as the quotient `Rational` (see "Rationals"). It is a library
+type and no domain: `@Q` and `@R` stay refused, because the set of `@` domain
+constructors is closed (CXXTYPE-005).
 
 The original proposal follows. The scalar quotient of SCHEMA-012
 (one unrestricted scalar carrier, a quantifier-free relation, scalar lifts)
@@ -215,15 +218,30 @@ one.
 
 ## Rationals
 
-`@Q` is the library quotient `Frac` above: a numerator of `@Z` and a
-denominator `d + 1` for `d` of `@N`, so every representative has a positive
-denominator by construction and no subtype is needed in a pair component.
-Equality is cross multiplication. Addition, multiplication, negation and
-order are lifts with their independence Laws; the kernel proves cancellation
-by a positive factor and positivity of products one step at a time, so
-transitivity and the independence Laws have written proofs (SCHEMA-070,
-SCHEMA-096). Division owes a nonzero divisor. `@Q(n)` embeds an integer as
-`(n, 0)`.
+`<cppl/rational.hpp>` defines `Rational`, the quotient called `Frac` above: a
+numerator of `@Z` and a denominator `d + 1` for `d` of `@N`, so every
+representative has a positive denominator by construction and no subtype is
+needed in a pair component. Equality is cross multiplication.
+`rational_fraction(n, d)` is `n / (d + 1)`, and `rational(n)` embeds an integer
+as `(n, 0)`. `rational_sum`, `rational_product`, `rational_negative` and
+`rational_less` are lifts with their independence Laws; the automation proves
+cancellation by a positive factor and positivity of products one step at a
+time, so transitivity and the independence Laws have written proofs
+(SCHEMA-070, SCHEMA-096).
+
+The Laws `rational_...` state an ordered field that is dense and Archimedean.
+Division has no operation. The quotient of `a / p` by `b / q` has the
+denominator `p * b`, whose predecessor would have to be written as a term of
+`@N`, and a typed Law has no term that turns an integer into a natural. The
+quotient is therefore stated by two Laws: `rational_division_exists`, for every
+divisor other than zero, and `rational_product_cancel`, that it is the only one.
+A quantifier binds no pair (SCHEMA-031), so a Law that states the existence of
+a rational binds a numerator and a denominator. `rational_as_fraction` states
+that every rational has this form.
+
+A Law over pairs can be cited at values of the quotient, since the reader opens
+both to their carrier. Each `rational_...` Law with a written proof cites one
+`ratio_...` Law over pairs, whose body may observe them.
 
 ## Reals
 

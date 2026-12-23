@@ -242,6 +242,7 @@ tests:
     - tests/e2e/math_matrix_algebra.sh
     - tests/e2e/math_set_algebra.sh
     - tests/e2e/math_map_algebra.sh
+    - tests/e2e/math_rational.sh
     - tests/e2e/collection_notation.sh
     - tests/e2e/collection_constructions.sh
     - tests/e2e/collection_literals.sh
