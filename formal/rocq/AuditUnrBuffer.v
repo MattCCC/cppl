@@ -4,9 +4,9 @@
    contract the kernel's text reaches as a statement about the library
    operation, of the order in which the steps of a member function go
    down, of the platform and the new buffer that meet the premises of
-   those statements, of the limit of a platform those premises ask for,
-   and of the host's store under the steps of client code. Every answer
-   must be "Closed under the global context". *)
+   those statements, of the two limits of a count, and of the host's store
+   under the steps of client code. Every answer must be "Closed under the
+   global context". *)
 From CppL Require Import NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferCode
   NativeUnrBufferLogic NativeUnrBufferContracts NativeUnrBufferAgreement NativeUnrBufferBound
   NativeUnrBufferGetters NativeUnrBufferAnswers NativeUnrBufferClient.
@@ -83,6 +83,12 @@ Print Assumptions NativeUnrBufferBound.nearer_ends.
 Print Assumptions NativeUnrBufferBound.nearer_step.
 Print Assumptions NativeUnrBufferBound.ends.
 Print Assumptions NativeUnrBufferBound.bounded.
+Print Assumptions NativeUnrBufferBound.ends_along.
+(* The order carried to the configurations of a host: well-founded on all of
+   them, and a step inside a member call that stops goes down. *)
+Print Assumptions NativeUnrBufferBound.below_ends.
+Print Assumptions NativeUnrBufferBound.below_step.
+Print Assumptions NativeUnrBufferBound.below_outside.
 
 (* The two member functions the kernel's text never calls. *)
 Print Assumptions NativeUnrBufferGetters.capacity_contract.
@@ -98,19 +104,21 @@ Print Assumptions NativeUnrBufferAnswers.answers_met.
    holds what the default constructor returns. *)
 Print Assumptions NativeUnrBufferAnswers.buffer_at_fresh.
 
-(* The allocator's own request under such a platform, and the premise about
-   the count: what it asks of a platform, that every platform has one that
-   meets it, that it cannot be dropped, that the platform of the witnesses
-   of M7 does not meet it, and the premise read on the request of the
-   library operation. *)
+(* The allocator's own request under such a platform, and the two limits of
+   a count: a platform whose limit is that of the text, that the libraries
+   and the platform of the witnesses of M7 are not such platforms, what
+   goes wrong on them without a bound on the count, and the premise about
+   the count read on the request of the library operation. *)
 Print Assumptions NativeUnrBufferAnswers.answers_slots.
 Print Assumptions NativeUnrBufferAnswers.fit_limit.
 Print Assumptions NativeUnrBufferAnswers.fit_reserve.
 Print Assumptions NativeUnrBufferAnswers.fit_push.
 Print Assumptions NativeUnrBufferAnswers.fitted_fit.
 Print Assumptions NativeUnrBufferAnswers.fit_met.
-Print Assumptions NativeUnrBufferAnswers.unfit_differs.
+Print Assumptions NativeUnrBufferAnswers.library_unfit.
 Print Assumptions NativeUnrBufferAnswers.plain_unfit.
+Print Assumptions NativeUnrBufferAnswers.unfit_differs.
+Print Assumptions NativeUnrBufferAnswers.valid_count_frame.
 Print Assumptions NativeUnrBufferAnswers.reserve_count_valid.
 Print Assumptions NativeUnrBufferAnswers.append_count_valid.
 
