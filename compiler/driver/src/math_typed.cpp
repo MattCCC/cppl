@@ -492,10 +492,7 @@ artifact::SchemaNode TypedLaws::concluded(const Node& law, const Sequent& sequen
     return std::move(*result);
 }
 
-void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
-                    source::SourceLocation& location, source::ByteSpan& span,
-                    std::vector<obligations::Obligation>& obligations) {
-    check(structural(law), law, "unsupported expression in typed Law application");
+Sequent declared_sequent(const Node& law) {
     Sequent sequent;
     for (const auto& binder : law[0].parts) {
         check(binder.text != law.text, binder, "binder shadows Law name");
@@ -505,6 +502,19 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     for (const auto& premise : law[1].parts)
         sequent.premises.push_back({premise.text, &premise[0]});
     sequent.goal = &law[2];
+    return sequent;
+}
+
+void TypedLaws::publish(const Node& law, std::size_t position) {
+    check(positions.emplace(law.text, position).second, law, "ambiguous parametric Law name");
+    written.emplace(law.text, &law);
+}
+
+void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
+                    source::SourceLocation& location, source::ByteSpan& span,
+                    std::vector<obligations::Obligation>& obligations) {
+    check(structural(law), law, "unsupported expression in typed Law application");
+    const auto sequent = declared_sequent(law);
     if (proof) {
         check(proof->body.offset == span.end() && proof->body.end() <= stream.text().size(), law,
               "parametric proof span mismatch");
@@ -516,8 +526,7 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         proof ? std::optional{prove(stream, law, sequent, proof->statements, location, range, obligations)}
               : std::optional{automatic(stream, law, sequent, location, range, obligations)};
     check(position.has_value(), law, "typed Law is not proven");
-    check(positions.emplace(law.text, *position).second, law, "ambiguous parametric Law name");
-    written.emplace(law.text, &law);
+    publish(law, *position);
 }
 
 // SCHEMA-070. The proof of a written body is a cut over claims that were each

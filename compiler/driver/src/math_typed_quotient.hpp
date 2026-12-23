@@ -20,8 +20,9 @@ struct TypedLaws;
 // Law that mentions one of them.
 [[nodiscard]] bool typed_quotient_unit(const TypedLaws& laws, const Node& n);
 [[nodiscard]] bool typed_quotient(const TypedLaws& laws, std::string_view name);
-// Checks the declaration, offers the equivalence Laws of a quotient (QR2) or
-// the independence Laws of a lift (QR4) to automation, or checks a Law.
+// Checks the declaration and proves the equivalence Laws of a quotient (QR2)
+// or the independence Laws of a lift (QR4), each by the earlier Law that has
+// its statement (SCHEMA-096) or by the automation, or checks a Law.
 void add_typed_quotient_unit(TypedLaws& laws, std::size_t index, const frontend::TokenStream& stream, const Node& n,
                              const frontend::ProofDeclaration* proof, source::SourceLocation& location,
                              source::ByteSpan& span, std::vector<obligations::Obligation>& obligations);

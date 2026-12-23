@@ -1505,6 +1505,7 @@ cppl_add_script_test(e2e_collection_terms e2e/collection_terms.sh $<TARGET_FILE:
 cppl_add_script_test(e2e_typed_conversions e2e/typed_conversions.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_types e2e/math_types.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_typed_quotients e2e/typed_quotients.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(negative_typed_quotients negative/typed_quotients.sh)
 cppl_add_script_test(e2e_math_proof_bindings e2e/math_proof_bindings.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_value_bindings e2e/math_value_bindings.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_proof_statements e2e/math_proof_statements.sh $<TARGET_FILE:cppl-recheck>)

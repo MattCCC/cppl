@@ -120,6 +120,10 @@ rules:
   - SCHEMA-082
   - SCHEMA-083
   - SCHEMA-084
+  - SCHEMA-086
+  - SCHEMA-087
+  - SCHEMA-088
+  - SCHEMA-096
   - SCHEMA-089
   - SCHEMA-090
   - SCHEMA-091
@@ -244,6 +248,7 @@ tests:
     - tests/e2e/collection_terms.sh
     - tests/negative/math_schemas.sh
     - tests/negative/math_declaration_errors.sh
+    - tests/negative/typed_quotients.sh
     - tests/formal/wire-boundary.sh
     - tests/formal/typed-replay-boundary.sh
     - tests/e2e/called_implications.sh

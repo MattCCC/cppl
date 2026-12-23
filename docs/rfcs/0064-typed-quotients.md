@@ -2,16 +2,18 @@
 
 ## Status and scope
 
-Implemented in part for C++L 1.2.0 as SCHEMA-086 to SCHEMA-088, with these
-differences from the design below. The reader finds the equivalence and
-independence claims by comparing each opened statement with the prefix claims,
-and the declaration states them as Laws of the unit, so a claim that is not
-proven fails the unit. `pair(a, b)` is non-dependent: both components have
-ordinary types. Quotients are closed (no static parameters), lifts bind values
-only, and a quotient type inside a function type or a collection is refused.
-A definition may return a dependent pair. The Rocq counterparts of QR2 to QR6
-and of the pair rules are in `TypedLawReplay.v`, so the reference checker
-decides a Law over quotients again. `@Q` and `@R` stay refused.
+Implemented in part for C++L 1.2.0 as SCHEMA-086 to SCHEMA-088 and
+SCHEMA-096, with these differences from the design below. The reader finds the
+equivalence and independence claims by comparing each opened statement with the
+prefix claims, and the declaration states them as Laws of the unit, so a claim
+that is not proven fails the unit. An earlier Law with the same statement
+proves such a claim and may have a written proof (see "Claims by written
+proof"). `pair(a, b)` is non-dependent: both components have ordinary types.
+Quotients are closed (no static parameters), lifts bind values only, and a
+quotient type inside a function type or a collection is refused. A definition
+may return a dependent pair. The Rocq counterparts of QR2 to QR6 and of the
+pair rules are in `TypedLawReplay.v`, so the reference checker decides a Law
+over quotients again. `@Q` and `@R` stay refused.
 
 The original proposal follows. The scalar quotient of SCHEMA-012
 (one unrestricted scalar carrier, a quantifier-free relation, scalar lifts)
@@ -95,8 +97,8 @@ carrier type of its quotient: the body sees the representative.
   carrier binders, `R(x,x)`, `R(x,y) ==> R(y,x)` and
   `R(x,y) && R(y,z) ==> R(x,z)`. The reader rebuilds each statement from the
   declaration and compares it byte for byte, as `quotient()` does for the
-  scalar group. They are ordinary typed Laws: automation or a written proof
-  (SCHEMA-070) proves them.
+  scalar group. They are ordinary typed Laws: automation or an earlier Law
+  with a written proof (SCHEMA-070, SCHEMA-096) proves them.
 - QR3. `(quot k A...)` is well formed when `k` names a usable declaration
   and `A...` match its static binders. It is admitted as the type of a direct
   Law parameter, of a lift parameter and of a definition or lift result, and
@@ -147,6 +149,57 @@ of QR2 and QR4 itself. The formal model of the typed reader
 (`TypedLawReplay.v`) needs the opening of QR6 and the checks of QR2 to QR5;
 that is a change of the formal reader, not of the kernel.
 
+### Claims by written proof
+
+The automation proves a relation such as
+`fst(x) + snd(y) == fst(y) + snd(x)` transitive, because the equations are
+linear. It does not prove this for fractions: from `a * e == c * d` and
+`c * f == b * e` the equation `a * f == b * d` follows only by cancelling the
+denominator `e`, which is never zero. Such a claim needs a written proof.
+SCHEMA-096 takes it from an ordinary Law over the carrier that stands before
+the declaration:
+
+```cpp
+@def cross(@Sigma(@Z n){@N} x, @Sigma(@Z n){@N} y) : @Prop =
+    fst(x) * toInt(snd(y) + @N(1)) == fst(y) * toInt(snd(x) + @N(1));
+law crossTransitive(@Sigma(@Z n){@N} x, @Sigma(@Z n){@N} y, @Sigma(@Z n){@N} z)
+    expects (g : cross(x, y), h : cross(y, z))
+    proves (cross(x, z))
+{
+    let s : @Z(0) < toInt(snd(y) + @N(1)) = {}
+    let t = chained(fst(x), fst(z), fst(y), toInt(snd(x) + @N(1)), toInt(snd(y) + @N(1)), toInt(snd(z) + @N(1)));
+    exact cancel(fst(x) * toInt(snd(z) + @N(1)), fst(z) * toInt(snd(x) + @N(1)), toInt(snd(y) + @N(1)));
+}
+@quotient Fraction(@Sigma(@Z n){@N} x, @Sigma(@Z n){@N} y) = cross(x, y);
+```
+
+`chained` and `cancel` are two Laws over integers;
+`tests/fixtures/typed_quotient_rational.cpp` has the whole unit, with addition
+and strict order as lifts. Three decisions lie behind the rule:
+
+- No new syntax. A proof body at `@quotient` or `@lift` would hold up to three
+  proofs, or one for each quotient parameter, and each would need a name for
+  its variables and premises. A Law has all of that, and other Laws may use it.
+- The declaration keeps its claims. `FractionTransitive` still exists, in the
+  form that the reader rebuilds from the declaration, and its proof is the cut
+  over `crossTransitive` alone. The reference checker compares the statement of
+  a claim without unfolding a definition, so it would not recognize a Law that
+  calls `cross`. The cut has both statements unfolded by the reader. No reader
+  and no trust entry changes.
+- The Law is over the carrier. Before the declaration the quotient does not
+  exist, and a Law over its values could not name their representatives (QR5).
+  The claim of the first parameter of `plus` is therefore a Law with the
+  premise `cross(x, z)` and the conclusion `cross(sum(x, y), sum(z, y))`, where
+  `sum` is the body of `plus` as a definition over pairs. It binds `x` and `y`
+  as `plus` does, and then `z`.
+
+The compiler finds the Law by its statement and not by a name. A Law that
+misses the statement by an order of premises or by a further premise proves
+nothing here. The claim is then proven by the automation or refused, and the
+refusal describes the Law that would prove it. The names of the claims are
+taken (SCHEMA-040): no other declaration of the unit at file scope may have
+one.
+
 ## Grammar
 
 - `pair(a, b)`: the dependent pair constructor, the inverse of `fst` and
@@ -162,9 +215,10 @@ denominator `d + 1` for `d` of `@N`, so every representative has a positive
 denominator by construction and no subtype is needed in a pair component.
 Equality is cross multiplication. Addition, multiplication, negation and
 order are lifts with their independence Laws; the kernel proves cancellation
-by a positive factor and positivity of products one step at a time, so the
-equivalence and independence Laws are written proofs (SCHEMA-070).
-Division owes a nonzero divisor. `@Q(n)` embeds an integer as `(n, 0)`.
+by a positive factor and positivity of products one step at a time, so
+transitivity and the independence Laws have written proofs (SCHEMA-070,
+SCHEMA-096). Division owes a nonzero divisor. `@Q(n)` embeds an integer as
+`(n, 0)`.
 
 ## Reals
 

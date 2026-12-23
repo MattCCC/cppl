@@ -63,6 +63,9 @@ struct Value {
 
 [[noreturn]] void reject(const Node& node, const std::string& reason);
 void check(bool valid, const Node& node, const std::string& reason);
+// SCHEMA-087. The name of the claim that a definition is independent of the
+// representative of its `ordinal`-th quotient parameter, counted from one.
+std::string independence_name(const std::string& definition, std::size_t ordinal);
 bool intrinsic_name(const std::string& name);
 bool model_operation(const std::string& name);
 void bind_name(Scope& scope, const Node& name, Ptr value);

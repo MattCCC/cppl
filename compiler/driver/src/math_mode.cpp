@@ -134,6 +134,21 @@ std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::
     return found;
 }
 
+// Whether a declaration at this offset stands outside every brace, where the
+// mathematical declarations of a unit stand.
+bool at_file_scope(const frontend::TokenStream& stream, std::size_t offset) {
+    std::size_t depth = 0;
+    for (const auto& token : stream.tokens()) {
+        if (token.span.offset >= offset)
+            break;
+        if (token.is_punctuator("{"))
+            ++depth;
+        else if (depth && token.is_punctuator("}"))
+            --depth;
+    }
+    return depth == 0;
+}
+
 // A bool-only Law has no @-binder to distinguish a schema intrinsic
 // from an ordinary C++ call. Leave a possible prior C++ binding to Clang.
 // Scan each prefix at most once, excluding earlier proof-only Laws.
@@ -520,6 +535,15 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
             }
         }
         placed.reset();
+        // SCHEMA-040. A claim of a quotient or lift is a Law of the unit, so
+        // no Law beside it takes its name, whichever way that Law is checked.
+        for (const auto& decl : syntax.laws)
+            if (checked.claimed.contains(decl.name) && at_file_scope(stream, decl.range.span.offset)) {
+                location = decl.name_location;
+                subject = decl.name;
+                throw Error(1, "a quotient, definition or lift of the unit states a claim under this name "
+                               "(SCHEMA-040)");
+            }
         indices.insert(checked.used_definitions.begin(), checked.used_definitions.end());
         std::vector<std::string> fragments;
         try {

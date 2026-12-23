@@ -73,6 +73,9 @@ void check(bool valid, const Node& node, const std::string& reason) {
     if (!valid)
         reject(node, reason);
 }
+std::string independence_name(const std::string& definition, std::size_t ordinal) {
+    return definition + "Independent" + (ordinal > 1 ? std::to_string(ordinal) : std::string{});
+}
 void bind_name(Scope& scope, const Node& name, Ptr value) {
     check(!model_operation(name.text), name, "reserved math operation");
     check(!keyword(name.text), name, "reserved binder");
@@ -373,6 +376,16 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
                 constructors_.emplace(ctor.text, &node);
             }
         }
+        // SCHEMA-040, SCHEMA-087. The unit also declares the independence
+        // claims of a definition or lift over typed quotients.
+        if (projection && typed.contains(projection->size() - 1) &&
+            (node.form == Form::Definition || node.form == Form::Lift)) {
+            std::size_t ordinal = 0;
+            for (const auto& parameter : node[0].parts)
+                if (const auto type = declarations_.find(parameter[0].text);
+                    type != declarations_.end() && type->second->form == Form::Quotient)
+                    reserve({Form::Name, independence_name(node.text, ++ordinal), node.line});
+        }
         if (node.form == Form::Quotient || node.form == Form::Lift) {
             if (projection && typed.contains(projection->size() - 1)) {
                 used_.insert(node.text);
@@ -380,8 +393,7 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
                     reserve({Form::Name, node.text + "Reflexive", node.line});
                     reserve({Form::Name, node.text + "Symmetric", node.line});
                     reserve({Form::Name, node.text + "Transitive", node.line});
-                } else
-                    reserve({Form::Name, node.text + "Independent", node.line});
+                }
             } else
                 fragment += quotient_obligations(node);
             if (projection) {

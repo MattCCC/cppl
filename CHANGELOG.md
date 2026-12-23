@@ -300,6 +300,17 @@ the only assurance for production code (`README.md`, "Status").
   equivalence and each lift independent of the representative as Laws of the
   unit. `pair(a, b)` constructs a pair (`e2e_typed_quotients`). Verification
   results change: more Laws are proven.
+- An earlier Law with a written proof proves a claim of a typed quotient or
+  lift when it has exactly the statement of the claim (SCHEMA-096, RFC 0064).
+  Fractions, whose equality is transitive only by cancelling a denominator, are
+  now a quotient with addition and order as lifts. The refusal of an unproven
+  claim describes the Law that would prove it, and later Laws cite the claims
+  by name. The names of all claims are taken: a definition named
+  `twiceIndependent` beside a definition `twice` over a quotient, or an
+  ordinary Law named `plusIndependent2` beside a lift `plus` of two quotient
+  parameters, used to be accepted and is now refused (SCHEMA-040,
+  `e2e_typed_quotients`, `negative_typed_quotients`). Verification results
+  change: more Laws are proven, and such names are refused.
 - A refusal in a mathematical declaration names a construct without a
   spelling of its own by its kind, such as "at the index expression", instead
   of "at ''".
@@ -345,6 +356,8 @@ the only assurance for production code (`README.md`, "Status").
   the goal. The extracted reference checker decides both edges again
   (`terminal_check`, proven sound in `TypedLawReplay.v`) (SCHEMA-089,
   SCHEMA-091, `unit_evidence_test`, `formal_coq_typed_replay_boundary`).
+  Verification results change: Laws proven by `induction` and by a written
+  instance of a premise are proven.
 - The extracted reference checker decides a typed Law over a quotient again
   (`quotient_check`, proven sound in `TypedLawReplay.v` over the reading of a
   quotient as its carrier). It refuses such a Law unless earlier claims, in
@@ -355,8 +368,6 @@ the only assurance for production code (`README.md`, "Status").
   `formal_coq_typed_replay_boundary`, `formal_coq_typed_quotients`).
   The evidence reader reads a quotient Law's definitions before its
   statement and types `pair(a, b)`. Verification results are unchanged.
-  Verification results change: Laws proven by `induction` and by a written
-  instance of a premise are proven.
 - The automation instantiates a universal premise for a conjunct that does
   not read all of its binders: an unread binder takes a parameter of its
   type, and none is invented when no parameter has that type (FORALL-001,

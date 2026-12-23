@@ -1956,6 +1956,26 @@ claim that is not proven fails the unit. A Law whose
 statement is exactly such a claim needs no claim for that definition;
 any other Law that uses the definition without the claims is refused.
 
+[SCHEMA-096] An earlier typed Law of the unit proves a claim that
+SCHEMA-086 or SCHEMA-087 makes a declaration state when both have the
+same statement. Two statements are the same when their parameters,
+premises and conclusions are identical, in the same order, as the
+reader reads them: a quotient as its carrier, equality at a quotient as
+its relation, and a definition or lift as its body. The names of
+parameters and premises are no part of a statement. An equivalence claim
+has the values and the premises in the order in which SCHEMA-039
+displays them. An independence claim has the parameters of the
+definition and then the further value. Such a Law stands before the
+quotient or the lift, over carrier values, and may have a written proof
+(SCHEMA-070). The claim of the declaration is then the cut over that Law
+alone (SCHEMA-072, SCHEMA-073), so a reader compares the two statements
+itself and no rule or trust is added. Where several earlier Laws have
+the statement, the first one is used. Where none has it, the claim is
+proven as a Law without a body is. A claim proven in neither way refuses
+the unit, and the diagnostic describes the Law that would prove it. After
+the declaration its claims are earlier Laws like any other, and evidence
+cites them by their names (SCHEMA-074).
+
 [SCHEMA-088] `pair(a, b)` constructs a dependent pair. Its type is
 `@Sigma(A x){B}` for the types `A` of `a` and `B` of `b`, both ordinary
 value types; a pair whose second type depends on the first is not
