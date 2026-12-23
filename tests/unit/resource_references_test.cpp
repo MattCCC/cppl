@@ -18,14 +18,14 @@
 // `T&` parameters and for a `T&` and a `const T&`, an argument whose lifetime
 // ended, a deleted dynamic object, an uninitialized argument for `const T&`
 // and for `T&`, a share passed where the whole is required, `delete &r` and a
-// destructor called through a reference; so are two defined programs the
-// lowering does not plan, pinned as conservative refusals. Forms the lowering
-// does not model are refused by name. The compile derives the summaries of a
-// unit's functions with reference parameters, and its gate admits each
-// program only where it states its rule's form. Each case runs in
+// destructor called through a reference. A reference parameter read after it
+// is passed on, or accessed in a loop, is resource_loop_heads_test's. Forms
+// the lowering does not model are refused by name. The compile derives the
+// summaries of a unit's functions with reference parameters, and its gate
+// admits each program only where it states its rule's form. Each case runs in
 // C++17, C++20, C++23 and C++26.
 //
-// SPEC: MEM-011, MEM-012, MEM-013, MEM-017, MEM-019, MEM-020, MEM-032, MEM-055, MEM-057, MEM-058, MEM-065, MEM-069
+// SPEC: MEM-011, MEM-012, MEM-013, MEM-017, MEM-019, MEM-032, MEM-055, MEM-057, MEM-058, MEM-065, MEM-069
 // TRUST.md TCB-MEM-006
 
 #include "cppl/clang/resource_program.hpp"
@@ -268,13 +268,7 @@ CPPL_TEST(misuses_of_references_are_refused_by_the_checker) {
                      "struct Life { Life(unsigned x) : v(x) {} ~Life() {} unsigned v; };\n"
                      "void end(Life& l) { l.~Life(); }\n"
                      "unsigned self_alias() { Cell c{1u}; c.take(c.v); return c.v; }\n"
-                     "void destroy(unsigned& r) { delete &r; }\n"
-                     "unsigned relay_then_read(unsigned& r) { write(r); return r; }\n"
-                     "unsigned looped(unsigned& r) {\n"
-                     "    unsigned i = 0u;\n"
-                     "    while (i < 1u) { r = i; i = 1u; }\n"
-                     "    return r;\n"
-                     "}\n");
+                     "void destroy(unsigned& r) { delete &r; }\n");
     Problems problems;
     for (const std::string_view standard : kStandards) {
         const Unit unit(source, standard);
@@ -291,13 +285,6 @@ CPPL_TEST(misuses_of_references_are_refused_by_the_checker) {
         twin({"Life::~Life", "end"}, "cannot be brought to the state planned for it");
         twin(with_order("self_alias"), "MEM-019");
         twin({"destroy"}, "MEM-012");
-        // Conservative refusals of defined programs: the producer gives the
-        // contents a callee gives back of the caller's own reference parameter
-        // a version the lowering does not plan, and a loop's head keeps no
-        // precondition that the object a reference parameter designates lies
-        // within its bounds where its body changes a fact it keeps.
-        twin({"write", "relay_then_read"}, "MEM-011");
-        twin({"looped"}, "MEM-020");
     }
     report(problems, __LINE__);
 }

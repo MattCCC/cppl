@@ -924,12 +924,11 @@ parameter bound to a local reference and one object for two `const T&` are
 `Checked`; one object for two `T&` and for a `T&` and a `const T&`, an
 argument whose lifetime ended or which was deleted, an argument not
 initialized, `delete &r` and a destructor called through a reference are
-refused by the checker (`unit_resource_references_test`). Two defined
-programs are refused too and pinned as conservative: a read of the scalar a
-function's own `T&` designates after passing it on to another `T&`, whose
-given-back version the producer does not reconcile with the lowering's, and
-an access through a reference parameter in a loop whose head keeps no
-precondition. Rvalue and forwarding references, references to arrays,
+refused by the checker (`unit_resource_references_test`). A read of the
+scalar a function's own `T&` designates after passing it on to another `T&`,
+and an access through a reference parameter in a loop, are `Checked`
+(`unit_resource_loop_heads_test`). Rvalue and forwarding references,
+references to arrays,
 pointers, functions and volatile objects, reference results, temporaries
 bound to a reference, constructors with a reference parameter, a function
 with both a reference and a pointer parameter, a class argument that is a

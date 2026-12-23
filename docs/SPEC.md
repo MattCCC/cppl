@@ -7403,11 +7403,9 @@ as it was; where a `T&` argument is the leaf of an element or member, the first 
 gets a fresh version too, the contents named of it forgotten, since the element given back is
 joined with the rest of its run at the version planned for that first run (MEM-018, MEM-062). Whether each argument is alive, initialized, within its array and held as the summary
 takes it is the checker's decision alone (MEM-011, MEM-012, MEM-013, MEM-017, MEM-019, MEM-020,
-MEM-032). Two programs C++ defines are refused by the checker too: a read of a scalar a function's
-own `T&` parameter designates after passing it on to another `T&`, whose given-back contents the
-certificate holds at a version the lowering does not plan (MEM-011), and an access through a
-reference parameter in a loop whose body changes a fact its head keeps, the head then keeping no
-precondition that the element lies within its object (MEM-020). A compile
+MEM-032). What a function's own `T&` parameter designates is read, after the parameter is passed on
+to another `T&`, at the version its callee gives it back at, and it is accessed in a loop under the
+precondition that it lies within its bounds, which the loop's head keeps (MEM-061). A compile
 lowers each function the unit defines with a reference parameter as MEM-067 states for
 constructors: the summary a caller is lowered with is the one the callee's own program states, of
 the same semantic identity in the same erased unit, checked in the same document, and found again
