@@ -1,0 +1,13 @@
+From CppL Require Import NativeUnrChoices NativeUnrAdequacy NativeUnrScenarios.
+
+Print Assumptions NativeUnrChoices.free_covered.
+Print Assumptions NativeUnrChoices.undefined_faults.
+Print Assumptions NativeUnrAdequacy.contexts_were_made.
+Print Assumptions NativeUnrAdequacy.reached_calls_begin.
+Print Assumptions NativeUnrAdequacy.every_check_begins.
+Print Assumptions NativeUnrAdequacy.every_define_begins.
+Print Assumptions NativeUnrAdequacy.chosen_on_the_way.
+Print Assumptions NativeUnrScenarios.publication_occurs.
+Print Assumptions NativeUnrScenarios.refusal_occurs.
+Print Assumptions NativeUnrScenarios.exhaustion_occurs.
+Print Assumptions NativeUnrScenarios.definition_used.
