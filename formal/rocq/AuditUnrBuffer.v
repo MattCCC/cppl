@@ -1,10 +1,11 @@
 (* The assumptions of the machine that runs the kernel's FrameBuffer from
    its parsed text, of the inventory of what the kernel's text does with a
-   buffer, of the contract of every member function that text reaches, and
-   of each contract as a statement about the library operation.
+   buffer, of the contract of every member function that text reaches, of
+   each contract as a statement about the library operation, and of the
+   order in which the steps of a member function go down.
    Every answer must be "Closed under the global context". *)
 From CppL Require Import NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferCode
-  NativeUnrBufferLogic NativeUnrBufferContracts NativeUnrBufferAgreement.
+  NativeUnrBufferLogic NativeUnrBufferContracts NativeUnrBufferAgreement NativeUnrBufferBound.
 
 (* The machine: it never sticks, a Fault stops it, its run is the only one,
    and its notes carry the allocator's questions in source order. *)
@@ -62,3 +63,14 @@ Print Assumptions NativeUnrBufferAgreement.clear_agrees.
 Print Assumptions NativeUnrBufferAgreement.reserve_agrees.
 Print Assumptions NativeUnrBufferAgreement.push_back_copy_agrees.
 Print Assumptions NativeUnrBufferAgreement.push_back_move_agrees.
+
+(* The steps left to the end of a run are a well-founded order, and a
+   contract gives the complete run of a call with their number. *)
+Print Assumptions NativeUnrBufferBound.ends_in_unique.
+Print Assumptions NativeUnrBufferBound.ends_now.
+Print Assumptions NativeUnrBufferBound.ends_before.
+Print Assumptions NativeUnrBufferBound.ends_after.
+Print Assumptions NativeUnrBufferBound.nearer_ends.
+Print Assumptions NativeUnrBufferBound.nearer_step.
+Print Assumptions NativeUnrBufferBound.ends.
+Print Assumptions NativeUnrBufferBound.bounded.
