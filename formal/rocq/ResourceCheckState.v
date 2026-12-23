@@ -3,10 +3,11 @@
 
    Equality of atoms by their spelling (the checker's operator==), the
    multiset equality of the linear atoms (same_linear, check_state.cpp
-   same_multiset), the inclusion of facts (facts_within, subset), the
-   removal of one equal atom (check_call.cpp consume), and boolean forms of
-   the scope and shape predicates of ResourceInstance.v. Each is proven to
-   give the Prop the judgment and the soundness theorems use. *)
+   same_multiset) and of the stored leaves (same_stored_b), the inclusion of
+   facts (facts_within, subset), the removal of one equal atom
+   (check_call.cpp consume), and boolean forms of the scope and shape
+   predicates of ResourceInstance.v. Each is proven to give the Prop the
+   judgment and the soundness theorems use. *)
 
 From Stdlib Require Import ZArith List Bool Lia Permutation String.
 Import ListNotations.
@@ -125,6 +126,58 @@ Proof.
   apply (list_eqb_eq _ _ extent_eqb_eq) in H5. subst. reflexivity.
 Qed.
 
+(* A stored leaf (state.hpp Stored, operator==): its holder, the pointer
+   variable it is open with, whether its pointer is null and what it owns. *)
+Definition nullness_eqb (a b : nullness) : bool :=
+  match a, b with
+  | SNotNull, SNotNull | SNull, SNull | SMaybeNull, SMaybeNull => true
+  | _, _ => false
+  end.
+
+Lemma nullness_eqb_eq : forall a b, nullness_eqb a b = true -> a = b.
+Proof. intros [] [] H; cbn in H; first [reflexivity|discriminate H]. Qed.
+
+Definition ownership_eqb (a b : ownership) : bool :=
+  Nat.eqb (ow_leaves a) (ow_leaves b) && Nat.eqb (ow_stride a) (ow_stride b) && ostate_eqb (ow_state a) (ow_state b) &&
+  rform_eqb (ow_form a) (ow_form b) && String.eqb (ow_dealloc a) (ow_dealloc b).
+
+Lemma ownership_eqb_eq : forall a b, ownership_eqb a b = true -> a = b.
+Proof.
+  intros [n s st f d] [n' s' st' f' d'] H. unfold ownership_eqb in H.
+  cbn [ow_leaves ow_stride ow_state ow_form ow_dealloc] in H.
+  rewrite !andb_true_iff in H. destruct H as [[[[H1 H2] H3] H4] H5].
+  apply Nat.eqb_eq in H1, H2. apply ostate_eqb_eq in H3. apply rform_eqb_ok in H4. apply String.eqb_eq in H5.
+  subst. reflexivity.
+Qed.
+
+Definition option_eqb {A : Type} (eqb : A -> A -> bool) (a b : option A) : bool :=
+  match a, b with
+  | Some x, Some y => eqb x y
+  | None, None => true
+  | _, _ => false
+  end.
+
+Lemma option_eqb_eq : forall (A : Type) (eqb : A -> A -> bool), (forall a b, eqb a b = true -> a = b) ->
+  forall a b, option_eqb eqb a b = true -> a = b.
+Proof.
+  intros A eqb E [x|] [y|] H; cbn in H; try discriminate H; [rewrite (E x y H); reflexivity|reflexivity].
+Qed.
+
+Lemma nat_eqb_eq : forall a b, Nat.eqb a b = true -> a = b.
+Proof. intros a b H. apply Nat.eqb_eq. exact H. Qed.
+
+Definition stored_eqb (a b : stored) : bool :=
+  chunk_eqb (sd_holder a) (sd_holder b) && option_eqb Nat.eqb (sd_opened a) (sd_opened b) &&
+  nullness_eqb (sd_nullness a) (sd_nullness b) && option_eqb ownership_eqb (sd_owns a) (sd_owns b).
+
+Lemma stored_eqb_eq : forall a b, stored_eqb a b = true -> a = b.
+Proof.
+  intros [h o n w] [h' o' n' w'] H. unfold stored_eqb in H. cbn [sd_holder sd_opened sd_nullness sd_owns] in H.
+  rewrite !andb_true_iff in H. destruct H as [[[H1 H2] H3] H4].
+  apply chunk_eqb_eq in H1. apply (option_eqb_eq _ _ nat_eqb_eq) in H2. apply nullness_eqb_eq in H3.
+  apply (option_eqb_eq _ _ ownership_eqb_eq) in H4. subst. reflexivity.
+Qed.
+
 (* ------------------------------------------------------------------------ *)
 (* Multisets and inclusion.                                                  *)
 
@@ -204,12 +257,16 @@ Proof.
   split; [exact (perm_b_perm _ release_eqb_eq _ _ H2)|exact (perm_b_perm _ guarded_eqb_eq _ _ H3)].
 Qed.
 
+(* The fourth multiset same_linear of check_state.cpp compares: the stored
+   leaves, each with what it is open with or owns (MEM-070). *)
+Definition same_stored_b (A B : rstate) : bool := perm_b stored_eqb (rs_stored A) (rs_stored B).
+
+Lemma same_stored_b_ok : forall A B, same_stored_b A B = true -> Permutation (rs_stored A) (rs_stored B).
+Proof. intros A B H. exact (perm_b_perm _ stored_eqb_eq _ _ H). Qed.
+
 Definition facts_within_b (A B : rstate) : bool :=
   incl_b prov_eqb (rs_provs A) (rs_provs B) && incl_b extent_eqb (rs_extents A) (rs_extents B) &&
   incl_b Nat.eqb (rs_null A) (rs_null B).
-
-Lemma nat_eqb_eq : forall a b, Nat.eqb a b = true -> a = b.
-Proof. intros a b H. apply Nat.eqb_eq. exact H. Qed.
 
 Lemma facts_within_b_ok : forall A B, facts_within_b A B = true -> facts_within A B.
 Proof.

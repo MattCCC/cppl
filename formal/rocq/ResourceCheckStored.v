@@ -8,30 +8,34 @@
    instance of ResourceStored.stored_rule or stored_ghost_rule, whose
    soundness ResourceStored states (stored_rule_sound, stored_ghost_sound), or
    of owned_rule or owned_ghost_rule (a closed leaf that owns storage read, a
-   leaf closed over storage). For those two the correspondence below is all
-   there is: no soundness theorem of the development covers them yet.
+   leaf closed over storage), whose soundness ResourceStoredOwned states
+   (owned_rule_sound, owned_ghost_sound).
 
    The certificate's index (proof.chunk) names the chunk Store takes and the
    stored leaf ReadStored reads; Close, Weaken and Unhold name their leaf, and
    Close the chunk and the authority it moves, in the step itself.
 
-   These are checks of one rule on one state. They are not part of
-   ResourceCheckProgram.check_program, which refuses every certificate that
-   has one of the five constructors, so no theorem about a checked program
-   rests on them.
+   These are checks of one rule on one state. ResourceCheckProgram.check_node
+   and check_edge_body call them for the five constructors, so a program that
+   ResourceCheckProgram.check_program accepts may store pointers. Two more
+   functions here serve it: stored_apart_b, that an operation of the base
+   calculus leaves the state's stored leaves alone (check_state.cpp
+   state_mentions, overwrite_pointer), and check_ghosts_s, the ghost steps of
+   an edge, of either kind.
 
    Not decided here, as in ResourceCheck: that identifiers are in the
-   function's scope, that the target is assignable, that a version or a
-   region is new to the function, that the state's stored leaves are well
-   formed (stored_in_scope) and the node's edges. The C++ checker refuses on
-   each, so on one state and one operation it accepts no more than these
-   functions do, and where both accept they owe the same propositions and
-   leave the same state. *)
+   function's scope, that the target is assignable, that a version is new to
+   the function, that the state's stored leaves are well formed
+   (stored_in_scope) and the node's edges. ResourceCheckScope and
+   ResourceCheckProgram decide them. On one state and one operation the C++
+   checker accepts no more than these functions do, and where both accept
+   they owe the same propositions and leave the same state. *)
 
 From Stdlib Require Import ZArith List Bool Lia String.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Resource ResourceTerms ResourceModel ResourceValid ResourceStep
-  ResourceRename ResourceJudgment ResourceCheck ResourceCheckState ResourceStored.
+  ResourceRename ResourceJudgment ResourceCheck ResourceCheckState ResourceCheckGhost ResourceStored
+  ResourceStoredRules.
 
 Local Open Scope nat_scope.
 
@@ -61,6 +65,13 @@ Proof.
   - destruct (split_at k rest) as [[[pre0 y0] post0]|] eqn:E; [|discriminate H]. cbv beta iota in H.
     injection H as <- <- <-. destruct (IH rest pre0 y0 post0 E) as [E1 E2]. subst rest k.
     split; reflexivity.
+Qed.
+
+Lemma split_at_nth : forall (A : Type) k (l : list A) pre x post,
+  split_at k l = Some (pre, x, post) -> nth_error l k = Some x.
+Proof.
+  intros A k l pre x post H. apply split_at_ok in H as [-> <-]. rewrite nth_error_app2 by apply le_n.
+  rewrite Nat.sub_diag. reflexivity.
 Qed.
 
 (* No variable names the contents of version v. *)
@@ -173,9 +184,22 @@ Definition check_stored_rule (tbl : list (version * lvar)) (G : list prop) (R : 
   | _ => None
   end.
 
-Theorem check_stored_rule_sound : forall tbl G R kc op ow outs,
+(* Whether the leaf the certificate names for a ReadStored opens storage: it
+   is closed and not known to hold the null pointer. Only such a read binds
+   the operation's region (open_owned). *)
+Definition opens_storage (R : rstate) (kc : option nat) : bool :=
+  match kc with
+  | Some k =>
+      match nth_error (rs_stored R) k with
+      | Some s => is_none (sd_opened s) && negb (nullness_eqb (sd_nullness s) SNull)
+      | None => false
+      end
+  | None => false
+  end.
+
+Theorem check_stored_rule_cases : forall tbl G R kc op ow outs,
   check_stored_rule tbl G R kc op = Some (ow, outs) ->
-  stored_rule tbl G R op ow outs \/ owned_rule tbl G R op ow outs.
+  stored_rule tbl G R op ow outs \/ (owned_rule tbl G R op ow outs /\ opens_storage R kc = true).
 Proof.
   intros tbl G R kc op ow outs H.
   destruct op as [t v s|c|p|res r st fm d n s mn|res p n s est v|t sv p n v|t p v|p n v|p n v|p fm d|res p n s
@@ -193,7 +217,7 @@ Proof.
     destruct (find_prov R p) as [f|] eqn:Ef; [|discriminate H]. cbv beta iota in H.
     destruct kc as [k|]; [|discriminate H]. cbv beta iota in H.
     destruct (split_at k (rs_stored R)) as [[[pre s] post]|] eqn:Es; [|discriminate H]. cbv beta iota in H.
-    apply split_at_ok in Es as [Es _].
+    pose proof (split_at_nth _ _ _ _ _ _ Es) as Nth. apply split_at_ok in Es as [Es _].
     split_if H B. cbv beta iota in H.
     rewrite !andb_true_iff in B. destruct B as [[B1 B2] B3]. apply Nat.eqb_eq in B1, B2. apply Nat.leb_le in B3.
     pose proof (find_prov_for _ _ _ Ef) as Hf.
@@ -210,9 +234,47 @@ Proof.
     + split_if H B. cbv beta iota in H. apply andb_true_iff in B as [U Un].
       apply unguarded_b_ok in U. apply unopened_b_ok in Un.
       destruct (sd_nullness s) eqn:En; cbv beta iota in H.
-      * right. exact (read_owning_ok tbl G R t p lf r v f pre s post false ow outs H Hf Es B1 B2 B3 Eo En U Un).
+      * right. split; [|unfold opens_storage; rewrite Nth, Eo, En; reflexivity].
+        exact (read_owning_ok tbl G R t p lf r v f pre s post false ow outs H Hf Es B1 B2 B3 Eo En U Un).
       * injection H as <- <-. left. exact (SRReadNull tbl G R t p lf r v f s Hr Eo En U Un).
-      * right. exact (read_owning_ok tbl G R t p lf r v f pre s post true ow outs H Hf Es B1 B2 B3 Eo En U Un).
+      * right. split; [|unfold opens_storage; rewrite Nth, Eo, En; reflexivity].
+        exact (read_owning_ok tbl G R t p lf r v f pre s post true ow outs H Hf Es B1 B2 B3 Eo En U Un).
+Qed.
+
+Theorem check_stored_rule_sound : forall tbl G R kc op ow outs,
+  check_stored_rule tbl G R kc op = Some (ow, outs) ->
+  stored_rule tbl G R op ow outs \/ owned_rule tbl G R op ow outs.
+Proof.
+  intros tbl G R kc op ow outs H. destruct (check_stored_rule_cases tbl G R kc op ow outs H) as [S|[S _]];
+    [left|right]; exact S.
+Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* What an operation of the base calculus leaves alone.                      *)
+
+(* The parts of renames and assigns_contents (state_mentions), of Acquire
+   (state_mentions of a region) and of overwrite_pointer that look at the
+   stored leaves; a Copy of a pointer onto itself writes nothing, and a
+   trusted boundary grants no stored leaf. *)
+Definition stored_apart_b (R : rstate) (op : operation) : bool :=
+  match op with
+  | OAssign _ _ s | ORead _ s _ _ _ => negb (holders_mention R s)
+  | OAcquire res r _ _ _ _ _ _ => stored_free_b R r && unopened_b R res
+  | OCopy res src => Nat.eqb res src || unopened_b R res
+  | OBegin res _ _ _ _ _ | OReadPointer res _ _ | OLaunder res _ _ _ | OOffset res _ _ | OMember res _ _ _ _
+  | ONull res => unopened_b R res
+  | OAssume granted _ => match rs_stored granted with [] => true | _ :: _ => false end
+  | _ => true
+  end.
+
+Lemma stored_apart_b_ok : forall R op, stored_apart_b R op = true -> stored_apart R op.
+Proof.
+  intros R op H. destruct op; cbn [stored_apart_b] in H; cbn [stored_apart];
+    first [ exact Logic.I | exact (unopened_b_ok _ _ H) | apply negb_true_iff; exact H | idtac ].
+  - apply andb_true_iff in H as [H1 H2]. split; [exact (stored_free_b_ok _ _ H1)|exact (unopened_b_ok _ _ H2)].
+  - apply orb_true_iff in H as [H|H]; [left; apply Nat.eqb_eq; exact H|right; exact (unopened_b_ok _ _ H)].
+  - lazymatch type of H with match rs_stored ?g with _ => _ end = _ => destruct (rs_stored g) end;
+      [reflexivity|discriminate H].
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -397,4 +459,52 @@ Proof.
     split_if H B. cbv beta iota in H. injection H as <- <-. left.
     apply andb_true_iff in B as [B1 B2].
     exact (SGUnhold tbl R pre s post Es (releasable_ok s B1) (unversioned_ok _ _ B2)).
+Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* The ghost steps of an edge, of either kind (check_steps.cpp Steps::run).  *)
+
+Definition check_ghost_s (tbl : list (version * lvar)) (tys : list ty) (R : rstate) (g : ghost)
+    : option (list (option prop) * rstate) :=
+  match g with
+  | GClose _ _ _ _ | GWeaken _ | GUnhold _ => check_stored_ghost tbl R g
+  | _ => check_ghost tbl tys R g
+  end.
+
+Theorem check_ghost_s_sound : forall tbl tys R g ow R', check_ghost_s tbl tys R g = Some (ow, R') ->
+  ghost_rule_s tbl R g ow R'.
+Proof.
+  intros tbl tys R g ow R' H.
+  assert (B : check_ghost tbl tys R g = Some (ow, R') -> ghost_rule_s tbl R g ow R')
+    by (intros E; exact (GSBase tbl R g ow R' (check_ghost_sound tbl tys R g ow R' E))).
+  assert (S : check_stored_ghost tbl R g = Some (ow, R') -> ghost_rule_s tbl R g ow R').
+  { intros E. destruct (check_stored_ghost_sound tbl R g ow R' E) as [G|G];
+      [exact (GSStored tbl R g ow R' G)|exact (GSOwned tbl R g ow R' G)]. }
+  destruct g; cbn [check_ghost_s] in H; first [exact (B H)|exact (S H)].
+Qed.
+
+(* A sequence of steps, what they owe together. *)
+Fixpoint check_ghosts_s (tbl : list (version * lvar)) (tys : list ty) (R : rstate) (gs : list ghost)
+    : option (list (option prop) * rstate) :=
+  match gs with
+  | [] => Some ([], R)
+  | g :: rest =>
+      match check_ghost_s tbl tys R g with
+      | Some (o, R1) =>
+          match check_ghosts_s tbl tys R1 rest with
+          | Some (os, R2) => Some (o ++ os, R2)
+          | None => None
+          end
+      | None => None
+      end
+  end.
+
+Theorem check_ghosts_s_sound : forall tbl tys gs R ow R', check_ghosts_s tbl tys R gs = Some (ow, R') ->
+  ghost_rules_s tbl R gs ow R'.
+Proof.
+  intros tbl tys gs. induction gs as [|g rest IH]; intros R ow R' H; cbn [check_ghosts_s] in H.
+  - injection H as <- <-. apply GSNil.
+  - destruct (check_ghost_s tbl tys R g) as [[o R1]|] eqn:E; [|discriminate H].
+    destruct (check_ghosts_s tbl tys R1 rest) as [[os R2]|] eqn:E2; [|discriminate H]. injection H as <- <-.
+    exact (GSCons tbl R g rest o os R1 R2 (check_ghost_s_sound _ _ _ _ _ _ E) (IH R1 os R2 E2)).
 Qed.

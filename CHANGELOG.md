@@ -901,8 +901,12 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 - The plain Rocq development of the resource calculus proves, with no axiom,
   the soundness of each operation's rule and ghost step and of their
   composition over every finite execution prefix, calls of checked functions
-  included (`TRUST.md` TCB-RES-005). The soundness of the checking procedure
-  is not proven, and no claim rests on it.
+  included (`TRUST.md` TCB-RES-005), a pointer stored in a leaf and the
+  storage it owns among them (TCB-RES-011). It transcribes the checking
+  procedure, its tests of scopes, types and freshness included, and proves
+  that what the transcription accepts is derived by those rules. That the C++
+  checker decides as the transcription does is not proven, and no claim rests
+  on it.
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

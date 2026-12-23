@@ -383,8 +383,9 @@ refuses first (`TRUST.md` TCB-AGGREGATE-005, `e2e_bit_fields`,
 The resource calculus of the memory safety profile (RFC 0031 workstream B;
 `SPEC.md` 32.7, MEM-008 to MEM-023) is `PROTOTYPE` in its checker and
 `SPECIFIED` in its formal soundness as a whole: the Rocq development proves the
-soundness of each rule's statement and of their composition, but not that of
-the checking procedure (below; `TRUST.md` TCB-RES-005). Its evidence
+soundness of each rule's statement, of their composition and of a transcription
+of the checking procedure, but not that the C++ checker decides as the
+transcription does (below; `TRUST.md` TCB-RES-005). Its evidence
 contract is in place: the
 resource state (regions of leaves, chunks with dyadic permissions, object
 states, lifetime generations and content versions, release authority,
@@ -408,16 +409,15 @@ models of the configuration its binding names (`unit_certificate_text_test`,
 `e2e_resource_recheck`); `architecture_resource_boundary` holds the checker to
 the kernel alone, and `architecture_resource_boundary_fixtures` shows it
 refusing a foreign include by path or by bare name. Not yet met, and so not
-claimed: the Coq soundness of the checking procedure (MSP-035, MSP-036,
-MEM-023) beyond the rules of nine operations, and of the connection of
-discharges to the evidence (the soundness of the Coq statement of each
-operation's rule with the contents of a version (MEM-062), of the ghost steps
-and of the guarded rule (MSP-056), of a call's hand-over with its
-alternatives, of their composition over every finite execution prefix of a
-certificate derived by those rules, calls of checked functions included, and
-that a checked function meets its own summary, is proven in
-`formal/rocq/Resource*.v` as `TRUST.md` TCB-RES-005 states); the
-checker's correspondence with the Coq checker (MSP-049); and certificate
+claimed: that the checker decides as the Coq checking procedure does
+(MSP-035, MSP-036, MSP-049, MEM-023), and the connection of discharges to the
+evidence (`formal/rocq/Resource*.v` proves, as `TRUST.md` TCB-RES-005 states,
+the soundness of the Coq statement of each operation's rule with the contents
+of a version (MEM-062), of the ghost steps and of the guarded rule (MSP-056),
+of a call's hand-over with its alternatives, of their composition over every
+finite execution prefix, calls of checked functions included, that a checked
+function meets its own summary, and that what the Coq checking procedure
+accepts is derived by those rules); and certificate
 production outside the standalone profile subset described below. The
 certificate mutation tests (RFC 0031 section 12) are met for the certificates
 `unit_certificate_mutation_test` starts from: certificates produced from
@@ -472,9 +472,11 @@ input or one instantiation, which the checker rejects.
 the checker, each stored leaf of each input forged as well, and reads their
 text back; `unit_certificate_text_test` reads every former of a stored leaf
 back to the same bytes and refuses each spelling of one the writer would not
-write. Not met, and so not claimed: the Rocq statement and soundness of
-these rules (`TRUST.md` TCB-RES-011), and their production from lowered
-bodies -- a class with a pointer member is refused by name (MEM-068).
+write. The Rocq development states these rules, proves them sound and checks
+an owning class whose filling call may throw by computation (`TRUST.md`
+TCB-RES-011). Not met, and so not claimed: that the C++ checker decides as
+that procedure does (TCB-RES-005), and the production of these rules from
+lowered bodies -- a class with a pointer member is refused by name (MEM-068).
 
 The resource specification intrinsics and resource contracts of the profile
 (RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.8, MEM-024 to
@@ -1146,10 +1148,8 @@ name is rejected (`unit_certificate_mutation_test`). The producer gives a meet
 the context members every route into it brings, and a loop head those its back
 edges bring too, so a fact established before routes part survives where they
 meet. The Rocq development states MEM-062 and proves that a read at a named
-version yields the naming variable's value and that a named store, an
-assignment and a trusted boundary keep the contents, but not the other rules,
-the call rule or their composition with the contents (`TRUST.md` TCB-RES-005,
-MEM-023).
+version yields the naming variable's value and that every rule, ghost step,
+arrival and call keeps the contents (`TRUST.md` TCB-RES-005, MEM-023).
 
 Where routes meet with different named versions of an automatic scalar object,
 and at every loop head, the join version is named as well (MEM-061, MEM-062):

@@ -1,8 +1,9 @@
 (* The checking procedure of calls, returns and unwinds (docs/SPEC.md MEM-012,
-   MEM-014, MEM-019, MEM-062; resource/src/check_call.cpp), and its
-   soundness: a call it accepts is a derivation of
-   ResourceHandOver.call_rule_hand, a return or unwind one of
-   ResourceExit.exit_rule.
+   MEM-014, MEM-019, MEM-062, MEM-070, MEM-071; resource/src/check_call.cpp),
+   and its soundness: a call it accepts is a derivation of
+   ResourceStoredCall.call_rule_s (ResourceHandOver.call_rule_hand with the
+   hand-over of stored leaves), a return or unwind one of exit_rule_s
+   (ResourceExit.exit_rule with the stored leaves compared).
 
    The hand-over is computed as check_call.cpp `hand_over` computes it: the
    required chunks are consumed from the caller's (consume), then the
@@ -10,26 +11,25 @@
    the first of the caller's for its region (consume_token, take_token), then
    each guarded requirement by the same guarded resource, else by a null fact
    of its pointer, else by its provenance with its chunks and authorities
-   consumed and its extents known (hand_guarded); the facts required are the
-   caller's. What is left is the frame, with all the caller's facts. The
-   instantiation is the certificate's (np_instantiation, Instantiation): the
-   ghost terms, the regions with their generation offsets, the fresh regions
-   and the version map.
+   consumed and its extents known (hand_guarded); each stored leaf required is
+   consumed exactly, and the facts required are the caller's. What is left is
+   the frame, with all the caller's facts and the stored leaves not handed
+   over. The instantiation is the certificate's (np_instantiation,
+   Instantiation): the ghost terms, the regions with their generation offsets,
+   the fresh regions and the version map.
 
-   check_call.cpp refuses an outcome's unspecified authority it has no record
-   for (give_back); ResourceHandOver.give_back keeps it unspecified, which is
-   sound, so this procedure does not refuse it. Checks of the C++ that are
-   not needed for soundness (the types of arguments and results, the scope of
-   variables, the `live` footprints, the versions an outcome leaves being
-   fresh, the edge kinds) are not made here: the procedure accepts a
-   superset of what the C++ accepts in those respects (tmp/memsafe/lane22/
-   NOTES.md, the correspondence table). *)
+   Checks of the C++ that are not needed for soundness are not made here: the
+   types of arguments and results, the scope of variables, the `live`
+   footprints, the versions an outcome leaves being fresh, an outcome's
+   unspecified authority with no record of what it stood for (give_back
+   refuses it; ResourceHandOver.give_back keeps it unspecified). They are in
+   ResourceCheckScope, which ResourceCheckProgram.check_program asks too. *)
 
 From Stdlib Require Import ZArith List Bool Lia Permutation String.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Resource ResourceTerms ResourceModel ResourceValid ResourceStep
-  ResourceRename ResourceJudgment ResourceInstance ResourceCall ResourceExit ResourceHandOver ResourceCheck
-  ResourceCheckState.
+  ResourceRename ResourceJudgment ResourceInstance ResourceCall ResourceExit ResourceHandOver ResourceStored
+  ResourceStoredRules ResourceStoredCall ResourceCheck ResourceCheckState ResourceCheckStored.
 
 Local Open Scope nat_scope.
 
@@ -162,32 +162,38 @@ Proof.
         -- eapply perm_trans; [exact Pt|]. rewrite <- app_assoc. apply Permutation_app_head. exact P2.
 Qed.
 
-(* hand_over: the authorities given for the required ones, and the frame. *)
+(* hand_over: the authorities given for the required ones, and the frame.
+   A stored leaf required is handed over exactly, with what it owns, and the
+   others stay in the frame (MEM-071). *)
 Definition hand_over_b (R S : rstate) : option (list release * rstate) :=
-  match consume_all chunk_eqb (rs_chunks S) (rs_chunks R), take_tokens (rs_releases S) (rs_releases R) with
-  | Some c1, Some (given, t1) =>
+  match consume_all chunk_eqb (rs_chunks S) (rs_chunks R), take_tokens (rs_releases S) (rs_releases R),
+        consume_all stored_eqb (rs_stored S) (rs_stored R) with
+  | Some c1, Some (given, t1), Some ss =>
       match hand_guarded R (rs_guarded S) c1 t1 (rs_guarded R) with
       | Some (_, _, _, (c', t', h')) =>
           if facts_within_b S R
           then Some (given, {| rs_chunks := c'; rs_releases := t'; rs_guarded := h'; rs_provs := rs_provs R;
-                               rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := rs_stored R |})
+                               rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := ss |})
           else None
       | None => None
       end
-  | _, _ => None
+  | _, _, _ => None
   end.
 
-Lemma hand_over_b_ok : forall R S given Rf, hand_over_b R S = Some (given, Rf) -> hands_over R S given Rf.
+Lemma hand_over_b_ok : forall R S given Rf, hand_over_b R S = Some (given, Rf) ->
+  hands_over R S given Rf /\ Permutation (rs_stored R) (rs_stored S ++ rs_stored Rf).
 Proof.
   intros R S given Rf H. unfold hand_over_b in H.
   destruct (consume_all chunk_eqb (rs_chunks S) (rs_chunks R)) as [c1|] eqn:Ec; [|discriminate H].
   destruct (take_tokens (rs_releases S) (rs_releases R)) as [[g t1]|] eqn:Et; [|discriminate H].
+  destruct (consume_all stored_eqb (rs_stored S) (rs_stored R)) as [ss|] eqn:Es; [|discriminate H].
   cbv beta iota in H.
   destruct (hand_guarded R (rs_guarded S) c1 t1 (rs_guarded R)) as [[[[cs ts] hs] [[c' t'] h']]|] eqn:Eh;
     [|discriminate H].
   cbv beta iota in H. split_if H Fw. injection H as <- <-.
   destruct (hand_guarded_ok _ _ _ _ _ _ _ _ _ _ _ Eh) as (Gm & P1 & P2 & P3).
   destruct (take_tokens_ok _ _ _ _ Et) as [F Pt].
+  split; [|exact (consume_all_perm _ stored_eqb_eq _ _ _ Es)].
   exists cs, ts, hs. split; [exact Gm|]. split; [exact F|]. cbn [rs_chunks rs_releases rs_guarded].
   split; [|split; [|split; [exact P3|split; [exact (facts_within_b_ok _ _ Fw)|]]]].
   - eapply perm_trans; [exact (consume_all_perm _ chunk_eqb_eq _ _ _ Ec)|]. apply Permutation_app_head. exact P1.
@@ -205,6 +211,27 @@ Definition call_lengths_b (sm : summary) (args gh : list term) (ptrs : list pvar
   Nat.eqb (List.length ptrs) (sm_pointers sm) && Nat.eqb (List.length (in_regions ins)) (sm_regions sm) &&
   Nat.eqb (List.length (in_generations ins)) (sm_regions sm) && Nat.eqb (List.length (in_fresh ins)) (sm_fresh sm) &&
   Nat.eqb (List.length svs) (List.length rs) && Nat.eqb (List.length prs) (sm_pointer_results sm).
+
+(* check_summary.cpp stored_closed: a summary's stored leaves are closed, so
+   that no pointer of the caller holds what they own across the call. *)
+Definition closed_leaves_b (S : rstate) : bool := forallb (fun s => is_none (sd_opened s)) (rs_stored S).
+
+Lemma closed_leaves_b_ok : forall S, closed_leaves_b S = true -> closed_leaves S.
+Proof.
+  intros S H s Hs. unfold closed_leaves_b in H. rewrite forallb_forall in H. exact (is_none_ok _ _ (H s Hs)).
+Qed.
+
+(* The regions of the stored leaves' holders. *)
+Definition stored_in_b (p : region -> bool) (S : rstate) : bool :=
+  forallb (fun s => p (fp_region (ch_fp (sd_holder s)))) (rs_stored S).
+
+Lemma stored_in_b_ok : forall p S, stored_in_b p S = true -> stored_in (fun r => p r = true) S.
+Proof.
+  intros p S H s Hs. unfold stored_in_b in H. rewrite forallb_forall in H. exact (H s Hs).
+Qed.
+
+Lemma stored_in_lt : forall n S, stored_in_b (fun j => j <? n) S = true -> stored_in (fun j => j < n) S.
+Proof. intros n S H s Hs. apply Nat.ltb_lt. exact (stored_in_b_ok _ _ H s Hs). Qed.
 
 (* check_summary.cpp summary_well_formed: what the call rule needs of the
    summary's states. *)
@@ -233,6 +260,29 @@ Proof.
   split; [exact (regions_in_lt _ _ H6)|exact (ptrs_in_lt _ _ H7)].
 Qed.
 
+(* The same for the summary's stored leaves (MEM-071). *)
+Definition summary_stored_b (sm : summary) : bool :=
+  closed_leaves_b (sm_pre sm) && closed_leaves_b (oc_state (sm_normal sm)) &&
+  stored_in_b (fun j => j <? sm_regions sm + sm_fresh sm) (oc_state (sm_normal sm)) &&
+  match sm_exceptional sm with
+  | Some oc => closed_leaves_b (oc_state oc) &&
+               stored_in_b (fun j => j <? sm_regions sm + sm_fresh sm) (oc_state oc)
+  | None => true
+  end.
+
+Lemma summary_stored_ok : forall sm, summary_stored_b sm = true ->
+  closed_leaves (sm_pre sm) /\ closed_leaves (oc_state (sm_normal sm)) /\
+  stored_in (fun j => j < sm_regions sm + sm_fresh sm) (oc_state (sm_normal sm)) /\
+  (forall oc, sm_exceptional sm = Some oc ->
+     closed_leaves (oc_state oc) /\ stored_in (fun j => j < sm_regions sm + sm_fresh sm) (oc_state oc)).
+Proof.
+  intros sm H. unfold summary_stored_b in H. rewrite !andb_true_iff in H. destruct H as [[[H1 H2] H3] H4].
+  split; [exact (closed_leaves_b_ok _ H1)|]. split; [exact (closed_leaves_b_ok _ H2)|].
+  split; [exact (stored_in_lt _ _ H3)|].
+  intros oc E. rewrite E in H4. cbv beta iota in H4. apply andb_true_iff in H4 as [H5 H6].
+  split; [exact (closed_leaves_b_ok _ H5)|exact (stored_in_lt _ _ H6)].
+Qed.
+
 (* places and results: the variables a call writes and the fresh regions. *)
 Definition call_vars_b (nreg : nat) (G : list prop) (R Rf : rstate) (args gh : list term) (ptrs : list pvar)
     (rs svs : list lvar) (prs : list pvar) (fresh : list region) (rm : list (region * generation)) : bool :=
@@ -243,6 +293,24 @@ Definition call_vars_b (nreg : nat) (G : list prop) (R Rf : rstate) (args gh : l
   forallb (fun f => negb (existsb (Nat.eqb f) (map fst rm)) && Nat.leb nreg f) fresh &&
   regions_in_b (fun r => negb (existsb (Nat.eqb r) fresh)) Rf &&
   forallb (fun t => negb (existsb (Nat.eqb (rl_region t)) fresh)) (rs_releases R).
+
+(* What the call may not touch of the stored leaves its frame keeps: no holder
+   mentions a variable an old value is saved in, none is open with a pointer
+   result, and none is of a fresh region. *)
+Definition call_stored_b (Rf : rstate) (svs : list lvar) (prs : list pvar) (fresh : list region) : bool :=
+  forallb (fun s => negb (holders_mention Rf s)) svs && forallb (unopened_b Rf) prs &&
+  stored_in_b (fun r => negb (existsb (Nat.eqb r) fresh)) Rf.
+
+Lemma call_stored_b_ok : forall Rf svs prs fresh, call_stored_b Rf svs prs fresh = true ->
+  (forall s, In s svs -> holders_mention Rf s = false) /\ (forall p, In p prs -> unopened Rf p) /\
+  stored_in (fun r => ~ In r fresh) Rf.
+Proof.
+  intros Rf svs prs fresh H. unfold call_stored_b in H. rewrite !andb_true_iff in H. destruct H as [[H1 H2] H3].
+  rewrite forallb_forall in H1, H2.
+  split; [intros s Hs; apply negb_true_iff; exact (H1 s Hs)|].
+  split; [intros p Hp; exact (unopened_b_ok _ _ (H2 p Hp))|].
+  intros s Hs. exact (not_in_b _ _ (stored_in_b_ok _ _ H3 s Hs)).
+Qed.
 
 (* MEM-062 at a call (places, results). *)
 Definition unnamed_versions_b (tbl : list (version * lvar)) (vm : list version) (S : rstate) : bool :=
@@ -282,11 +350,12 @@ Definition check_call (tbl : list (version * lvar)) (nreg : nat) (sm : summary) 
       | Some (given, Rf) =>
           if call_lengths_b sm args gh ptrs rs svs prs ins && summary_shape_b sm &&
              call_vars_b nreg G R Rf args gh ptrs rs svs prs (in_fresh ins) rm &&
-             call_contents_b tbl sm rs svs (in_versions ins)
+             call_contents_b tbl sm rs svs (in_versions ins) &&
+             summary_stored_b sm && call_stored_b Rf svs prs (in_fresh ins)
           then Some (map (fun P => Some (subst_prop (args ++ gh) 0 P)) (sm_preconditions sm),
-                     [(ENormal, call_normal_h sm G (args ++ gh) ptrs rs svs prs rm (in_fresh ins) (in_versions ins) Rf
+                     [(ENormal, call_normal_s sm G (args ++ gh) ptrs rs svs prs rm (in_fresh ins) (in_versions ins) Rf
                                   (recorded given (rs_releases S)));
-                      (EExceptional, call_thrown_h sm G (args ++ gh) ptrs rs svs prs rm (in_fresh ins)
+                      (EExceptional, call_thrown_s sm G (args ++ gh) ptrs rs svs prs rm (in_fresh ins)
                                        (in_versions ins) Rf (recorded given (rs_releases S)))])
           else None
       | None => None
@@ -295,11 +364,11 @@ Definition check_call (tbl : list (version * lvar)) (nreg : nat) (sm : summary) 
   end.
 
 (* MEM-021/MEM-022 for a call: what the procedure accepts is a derivation of
-   the call rule with the hand-over alternatives, its fresh regions at or
-   above nreg (the caller's contract's regions). *)
+   the call rule with the hand-over alternatives and of the stored leaves, its
+   fresh regions at or above nreg (the caller's contract's regions). *)
 Theorem check_call_sound : forall tbl nreg sm G R inst k args ptrs rs svs prs ow outs,
   check_call tbl nreg sm G R inst (OCall k args ptrs rs svs prs) = Some (ow, outs) ->
-  exists fresh, call_rule_hand tbl fresh k sm G R (OCall k args ptrs rs svs prs) ow outs /\
+  exists fresh, call_rule_s tbl fresh k sm G R (OCall k args ptrs rs svs prs) ow outs /\
     (forall r, In r fresh -> nreg <= r).
 Proof.
   intros tbl nreg sm G R inst k args ptrs rs svs prs ow outs H. cbn [check_call] in H.
@@ -308,7 +377,9 @@ Proof.
                 (combine (in_regions ins) (in_generations ins)) ptrs (sm_pre sm))) in *.
   destruct (hand_over_b R S) as [[given Rf]|] eqn:Eh; [|discriminate H]. cbv beta iota in H.
   split_if H B. injection H as <- <-.
-  rewrite !andb_true_iff in B. destruct B as [[[B1 B2] B3] B4].
+  rewrite !andb_true_iff in B. destruct B as [[[[[B1 B2] B3] B4] B5] B6].
+  destruct (hand_over_b_ok _ _ _ _ Eh) as [Ho Ps].
+  destruct (summary_stored_ok sm B5) as (Clp & Cln & Rn & Cle). destruct (call_stored_b_ok _ _ _ _ B6) as (Hm & Un & Fr).
   unfold call_lengths_b in B1. rewrite !andb_true_iff in B1.
   destruct B1 as [[[[[[[L1 L2] L3] L4] L5] L6] L7] L8].
   apply Nat.eqb_eq in L1, L2, L3, L4, L5, L6, L7, L8.
@@ -319,7 +390,7 @@ Proof.
   destruct B3 as [[[[[[[[V1 V2] V3] V4] V5] V6] V7] V8] V9].
   rewrite forallb_forall in V5, V6, V7, V9.
   exists (in_fresh ins). split.
-  - apply (RCallHand tbl (in_fresh ins) k sm G R args ptrs rs svs prs (in_logical ins)
+  - apply (RCallStored tbl (in_fresh ins) k sm G R args ptrs rs svs prs (in_logical ins)
              (combine (in_regions ins) (in_generations ins)) (in_versions ins) Rf given);
       try assumption.
     + exact (nodup_b_ok _ V1).
@@ -333,7 +404,6 @@ Proof.
     + intros f Hf. specialize (V7 f Hf). apply andb_true_iff in V7 as [F1 _]. exact (not_in_b _ _ F1).
     + refine (regions_in_impl _ _ _ _ (regions_in_b_ok _ _ V8)). intros r E. exact (not_in_b _ _ E).
     + apply Forall_forall. intros t Ht. exact (not_in_b _ _ (V9 t Ht)).
-    + exact (hand_over_b_ok _ _ _ _ Eh).
     + exact (call_contents_b_ok _ _ _ _ _ B4).
   - intros r Hr. specialize (V7 r Hr). apply andb_true_iff in V7 as [_ F2]. apply Nat.leb_le. exact F2.
 Qed.
@@ -355,7 +425,9 @@ Definition check_exit (sm : summary) (R : rstate) (inst : option instantiation) 
          same_linear_b R (exit_state sm (params_ml (sm_params sm) ++ ts) (exit_fresh inst)
                                      (seq 0 (sm_pointers sm) ++ qs) (oc_state (sm_normal sm))) &&
          facts_within_b (exit_state sm (params_ml (sm_params sm) ++ ts) (exit_fresh inst)
-                                    (seq 0 (sm_pointers sm) ++ qs) (oc_state (sm_normal sm))) R
+                                    (seq 0 (sm_pointers sm) ++ qs) (oc_state (sm_normal sm))) R &&
+         same_stored_b R (exit_state sm (params_ml (sm_params sm) ++ ts) (exit_fresh inst)
+                                     (seq 0 (sm_pointers sm) ++ qs) (oc_state (sm_normal sm)))
       then Some (map (fun P => Some (subst_prop (params_ml (sm_params sm) ++ ts) 0 P)) (oc_facts (sm_normal sm)))
       else None
   | OUnwind =>
@@ -365,7 +437,9 @@ Definition check_exit (sm : summary) (R : rstate) (inst : option instantiation) 
              same_linear_b R (exit_state sm (params_ml (sm_params sm)) (exit_fresh inst) (seq 0 (sm_pointers sm))
                                          (oc_state oc)) &&
              facts_within_b (exit_state sm (params_ml (sm_params sm)) (exit_fresh inst) (seq 0 (sm_pointers sm))
-                                        (oc_state oc)) R
+                                        (oc_state oc)) R &&
+             same_stored_b R (exit_state sm (params_ml (sm_params sm)) (exit_fresh inst) (seq 0 (sm_pointers sm))
+                                         (oc_state oc))
           then Some (map (fun P => Some (subst_prop (params_ml (sm_params sm)) 0 P)) (oc_facts oc))
           else None
       | None => Some [Some PFalse]
@@ -373,17 +447,19 @@ Definition check_exit (sm : summary) (R : rstate) (inst : option instantiation) 
   | _ => None
   end.
 
-Theorem check_exit_sound : forall sm R inst op ow, check_exit sm R inst op = Some ow -> exit_rule sm R op ow.
+Theorem check_exit_sound : forall sm R inst op ow, check_exit sm R inst op = Some ow -> exit_rule_s sm R op ow.
 Proof.
   intros sm R inst op ow H.
-  destruct op; cbn [check_exit] in H; try discriminate H; cbn [exit_rule].
-  - split_if H B. injection H as <-. rewrite !andb_true_iff in B. destruct B as [[[[B1 B2] B3] B4] B5].
+  destruct op; cbn [check_exit] in H; try discriminate H; cbn [exit_rule_s].
+  - split_if H B. injection H as <-. rewrite !andb_true_iff in B. destruct B as [[[[[B1 B2] B3] B4] B5] B6].
     apply Nat.eqb_eq in B1, B2, B3. exists (exit_fresh inst).
     split; [exact B1|]. split; [exact B2|]. split; [exact B3|].
-    split; [exact (same_linear_b_ok _ _ B4)|]. split; [exact (facts_within_b_ok _ _ B5)|reflexivity].
+    split; [exact (same_linear_b_ok _ _ B4)|]. split; [exact (facts_within_b_ok _ _ B5)|].
+    split; [exact (same_stored_b_ok _ _ B6)|reflexivity].
   - destruct (sm_exceptional sm) as [oc|] eqn:Eo.
-    + split_if H B. injection H as <-. rewrite !andb_true_iff in B. destruct B as [[B1 B2] B3].
+    + split_if H B. injection H as <-. rewrite !andb_true_iff in B. destruct B as [[[B1 B2] B3] B4].
       apply Nat.eqb_eq in B1. left. exists oc, (exit_fresh inst). split; [reflexivity|]. split; [exact B1|].
-      split; [exact (same_linear_b_ok _ _ B2)|]. split; [exact (facts_within_b_ok _ _ B3)|reflexivity].
+      split; [exact (same_linear_b_ok _ _ B2)|]. split; [exact (facts_within_b_ok _ _ B3)|].
+      split; [exact (same_stored_b_ok _ _ B4)|reflexivity].
     + injection H as <-. right. split; reflexivity.
 Qed.

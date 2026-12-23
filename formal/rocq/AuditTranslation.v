@@ -121,8 +121,10 @@ Print Assumptions ResourceCertificateCoverage.no_extra_node_proof.
    MEM-061, MEM-062, MEM-070, MEM-071): the rules of the ghost steps and of
    the stored-pointer operations with their executable checks, and the
    checking procedure of a program with what its acceptance gives. *)
-From CppL Require ResourceModel ResourceGhostSound ResourceContents ResourceStored.
-From CppL Require ResourceCheck ResourceCheckGhost ResourceCheckStored ResourceProgram ResourceCheckProgram.
+From CppL Require ResourceModel ResourceGhostSound ResourceContents ResourceStored ResourceStoredOwned.
+From CppL Require ResourceStoredRules ResourceStoredCall ResourceStoredProgram.
+From CppL Require ResourceCheck ResourceCheckGhost ResourceCheckStored ResourceCheckCall ResourceProgram.
+From CppL Require ResourceCheckProgram.
 Print Assumptions ResourceModel.penc_inj.
 Print Assumptions ResourceGhostSound.ghost_sound.
 Print Assumptions ResourceContents.ghost_contents.
@@ -133,20 +135,86 @@ Print Assumptions ResourceStored.stored_arrive.
 Print Assumptions ResourceStored.stored_rule_sound.
 Print Assumptions ResourceStored.stored_ghost_sound.
 Print Assumptions ResourceStored.stored_ghost_contents.
+Print Assumptions ResourceStoredOwned.owned_read_sound.
+Print Assumptions ResourceStoredOwned.owned_rule_sound.
+Print Assumptions ResourceStoredOwned.owned_ghost_sound.
+Print Assumptions ResourceStoredOwned.owned_ghost_contents.
+Print Assumptions ResourceStoredRules.valid_s_none.
+Print Assumptions ResourceStoredRules.base_rule_sound_s.
+Print Assumptions ResourceStoredRules.stored_rules_sound_s.
+Print Assumptions ResourceStoredRules.owned_rules_sound_s.
+Print Assumptions ResourceStoredRules.ghost_s_sound.
+Print Assumptions ResourceStoredRules.ghosts_s_sound.
+Print Assumptions ResourceStoredRules.ghosts_s_contents.
+Print Assumptions ResourceStoredRules.edge_arrives_s.
+Print Assumptions ResourceStoredCall.meets_s_none.
+Print Assumptions ResourceStoredCall.call_sound_s.
+Print Assumptions ResourceStoredCall.call_kind_s.
+Print Assumptions ResourceStoredCall.exit_post_s.
+Print Assumptions ResourceStoredProgram.imports_meet_s_none.
+Print Assumptions ResourceStoredProgram.invariant_s_none.
+Print Assumptions ResourceStoredProgram.function_meets_s.
+Print Assumptions ResourceStoredProgram.prefix_sound_s.
+Print Assumptions ResourceStoredProgram.program_callees_meet_s.
+Print Assumptions ResourceStoredProgram.program_prefix_sound_s.
+Print Assumptions ResourceStoredProgram.program_read_fact_s.
+Print Assumptions ResourceStoredProgram.program_step_has_edge_s.
+Print Assumptions ResourceStoredProgram.entry_prefix_defined_s.
+Print Assumptions ResourceStoredProgram.entry_prefix_sound_s.
 Print Assumptions ResourceCheck.check_rule_sound.
 Print Assumptions ResourceCheckGhost.check_ghost_sound.
+Print Assumptions ResourceCheckStored.check_stored_rule_cases.
 Print Assumptions ResourceCheckStored.check_stored_rule_sound.
 Print Assumptions ResourceCheckStored.check_stored_ghost_sound.
+Print Assumptions ResourceCheckStored.check_ghost_s_sound.
+Print Assumptions ResourceCheckStored.check_ghosts_s_sound.
+Print Assumptions ResourceCheckCall.check_call_sound.
+Print Assumptions ResourceCheckCall.check_exit_sound.
 Print Assumptions ResourceProgram.program_prefix_sound.
 Print Assumptions ResourceProgram.program_read_fact.
 Print Assumptions ResourceProgram.program_step_has_edge.
+Print Assumptions ResourceCheckProgram.check_node_sound.
+Print Assumptions ResourceCheckProgram.check_edge_body_sound.
 Print Assumptions ResourceCheckProgram.check_edges_wf.
+Print Assumptions ResourceCheckProgram.check_program_failing.
 Print Assumptions ResourceCheckProgram.check_program_edges.
+Print Assumptions ResourceCheckProgram.check_function_wf.
+Print Assumptions ResourceCheckProgram.check_core_wf.
 Print Assumptions ResourceCheckProgram.check_program_wf.
 Print Assumptions ResourceCheckProgram.checked_prefix_sound.
 Print Assumptions ResourceCheckProgram.checked_entry_defined.
+Print Assumptions ResourceCheckProgram.checked_entry_sound.
 Print Assumptions ResourceCheckProgram.checked_read_fact.
 Print Assumptions ResourceCheckProgram.checked_step_has_edge.
+
+(* The tests of the C++ checker that the soundness does not need
+   (ResourceCheckScope): those that the rest of the procedure implies, and by
+   computation programs that each of the others refuses alone; the procedure
+   on programs that store pointers and on programs that store none. *)
+From CppL Require ResourceCheckImplied ResourceCheckUnstored.
+From CppL Require ResourceCheckTest ResourceTestCertificate ResourceCheckStoredTest ResourceCheckScopeTest.
+Print Assumptions ResourceCheckImplied.saved_mentioned_nowhere.
+Print Assumptions ResourceCheckImplied.fresh_mentioned_nowhere.
+Print Assumptions ResourceCheckImplied.no_automatic_left.
+Print Assumptions ResourceCheckImplied.typed_in_scope.
+Print Assumptions ResourceCheckImplied.unspecified_in_regions.
+Print Assumptions ResourceCheckUnstored.checked_prefix_sound_unstored.
+Print Assumptions ResourceCheckUnstored.checked_entry_defined_unstored.
+Print Assumptions ResourceCheckUnstored.checked_read_fact_unstored.
+Print Assumptions ResourceCheckUnstored.checked_step_has_edge_unstored.
+Print Assumptions ResourceCheckTest.keep_checked_wf.
+Print Assumptions ResourceCheckTest.hand_checked_wf.
+Print Assumptions ResourceCheckTest.checked_programs_unstored.
+Print Assumptions ResourceTestCertificate.undecided_none.
+Print Assumptions ResourceCheckStoredTest.box_program_checked.
+Print Assumptions ResourceCheckStoredTest.box_checked_wf.
+Print Assumptions ResourceCheckStoredTest.use_defined.
+Print Assumptions ResourceCheckStoredTest.pairs_undecided.
+Print Assumptions ResourceCheckStoredTest.pairs_decided.
+Print Assumptions ResourceCheckScopeTest.by_false_sound.
+Print Assumptions ResourceCheckScopeTest.scope_pairs_undecided.
+Print Assumptions ResourceCheckScopeTest.scope_pairs_decided.
+Print Assumptions ResourceCheckScopeTest.every_test_alone.
 
 (* Audit the extended models with the translation theorems. *)
 From CppL Require CoreFiniteDomains CoreMachineOperations CoreRecursion.
