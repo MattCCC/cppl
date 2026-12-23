@@ -665,7 +665,7 @@ proof-only unit in §3.1 is separate from ordinary C++ input.
 | `std::variant`  | `alternative<I>(payload)` and `valueless`                   |
 | `std::optional` | `some(payload)` and `none`                                  |
 | `std::expected` | `value(payload)` and `error(payload)`                       |
-| Pointer         | `null` and `non_null(value)`                                |
+| Pointer         | `null` and `non_null`, which binds nothing                  |
 | Product         | `components(first, second)` with the representation's arity |
 
 Aliases use canonical Clang type identity. Non-null does not prove a memory
