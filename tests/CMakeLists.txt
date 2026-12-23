@@ -581,6 +581,11 @@ target_link_libraries(unit_default_arguments_test PRIVATE cppl_frontend cppl_ela
 cppl_add_unit_test(unit_imported_offsets_test unit/imported_offsets_test.cpp)
 target_link_libraries(unit_imported_offsets_test PRIVATE cppl_clang)
 
+# The bridge reads a call of `__builtin_expect` only where Clang finds its
+# second argument a constant expression at its own place (SPEC.md ARITH-019).
+cppl_add_unit_test(unit_expectations_test unit/expectations_test.cpp)
+target_link_libraries(unit_expectations_test PRIVATE cppl_clang)
+
 cppl_add_unit_test(unit_abi_snapshot_test unit/abi_snapshot_test.cpp)
 target_link_libraries(unit_abi_snapshot_test PRIVATE cppl_clang)
 
@@ -1237,6 +1242,7 @@ cppl_add_script_test(e2e_repeated_clause_readers e2e/repeated_clause_readers.sh 
 cppl_add_script_test(e2e_collection_member_calls e2e/collection_member_calls.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_pointer_clauses e2e/pointer_clauses.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_builtin_expect e2e/builtin_expect.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(negative_builtin_expect negative/builtin_expect.sh)
 cppl_add_script_test(e2e_clause_placement e2e/clause_placement.sh)
 cppl_add_script_test(negative_entry_values negative/entry_values.sh)
 cppl_add_script_test(e2e_bit_fields e2e/bit_fields.sh)

@@ -6094,8 +6094,14 @@ operand (EXPR-015). In an arm of `?:` it MUST be rejected until that is modeled.
 [ARITH-019] A call `__builtin_expect(e, c)` of GCC and Clang denotes the value of
 `e` converted to `long`, as the call converts it; `c` is a hint to the optimizer
 and changes no value. It is admitted wherever `e` is, with the obligations `e`
-owes, where `c` is an integer constant expression, so that evaluating it has no
-effect; with any other `c` the call is rejected as a call of an unmodeled function.
+owes, where `c` is an integer constant expression, so that evaluating it, which
+the call does, has no effect and is defined. A value computed for `c` does not
+show that: `2147483647 + 1` and a comma expression whose left operand writes have
+one and are no constant expressions. What `c` calls MUST do in the call what it
+does in a constant expression, which a function does not that asks where it is
+evaluated, as by `std::is_constant_evaluated` or `if consteval`, or that
+allocates. With any other `c`, and where this is not shown, the call MUST be
+rejected. A function of the program that overloads the name is not this builtin.
 
 ---
 

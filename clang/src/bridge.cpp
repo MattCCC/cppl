@@ -15,6 +15,7 @@
 #include "deduced_results.hpp"
 #include "dispatch.hpp"
 #include "domains.hpp"
+#include "expectations.hpp"
 #include "formal.hpp"
 #include "index_definitions.hpp"
 #include "instantiations.hpp"
@@ -272,7 +273,7 @@ bool collection_index_context(const ParseRequest& request, CXSourceLocation loca
 
 } // namespace
 
-std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
+std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseRequest& request) {
     CXIndex index = clang_createIndex(/*excludeDeclarationsFromPCH=*/0, /*displayDiagnostics=*/0);
     if (index == nullptr) {
         return std::unexpected("could not create a Clang index");

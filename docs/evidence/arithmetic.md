@@ -365,6 +365,18 @@ outside an `if` condition, writing a global, a member, through a pointer, a
 C++ does not order against the write, the typed variants such as
 `__builtin_saddl_overflow`, and any other address-of (CONSTRUCT-022).
 
+A call `__builtin_expect(e, c)` is the value of `e` where `c` is an integer
+constant expression (ARITH-019). Clang decides that where the call stands: a
+literal is one, and any other `c` is put to it as a template argument in a
+second parse of the unit. Refused, for the reason the message names, are a `c`
+whose evaluation is undefined, writes or reads what is no constant; one that
+may do something else in the call than in a constant expression, because it asks
+where it is evaluated, allocates, makes an object of class type, computes in
+floating point, writes in an order C++ leaves open, or calls what the unit does
+not show; and a function of the program that overloads the name. A `constexpr`
+variable that holds the value is accepted for each of the second kind
+(`e2e_builtin_expect`, `negative_builtin_expect`, `unit_expectations_test`).
+
 A three-way comparison (CONSTRUCT-044, `TRUST.md` TCB-ARITH-006) of integers,
 `bool` values, enumerations or modeled floating values, whose result is tested against literal 0 where it
 stands -- by `<`, `<=`, `>`, `>=`, `==` or `!=`, with the 0 on either side, or

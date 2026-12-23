@@ -2,6 +2,7 @@
 
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
+#include "expectations.hpp"
 #include "expressions.hpp"
 #include "numeric_functions.hpp"
 #include "places.hpp"
@@ -291,8 +292,9 @@ std::optional<Expr> library_value(CXCursor cursor, const Signature& signature, c
     if (std::optional<Expr> constant = numeric_constant(cursor)) {
         return constant;
     }
-    if (const std::optional<CXCursor> expected = expected_value(cursor)) {
-        return build_expression(*expected, signature, locals, depth + 1);
+    if (auto expected = expected_value(cursor)) {
+        return expected->has_value() ? build_expression(**expected, signature, locals, depth + 1)
+                                     : unsupported_expression(cursor, std::move(expected->error()));
     }
     const std::optional<ValueCall> call = value_call(cursor);
     return call ? std::optional{value_expression(*call, cursor, signature, locals, depth)} : std::nullopt;

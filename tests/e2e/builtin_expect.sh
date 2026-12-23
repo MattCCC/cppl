@@ -2,9 +2,12 @@
 # SPEC: ARITH-019
 # `__builtin_expect(e, c)` is the value of `e`: a branch on it, a value
 # returned from it and a contract reading it verify, its operand owes what it
-# owes anywhere, and an expectation that is not a constant is refused.
+# owes anywhere, every integer constant expression is an expectation, and one
+# that is not a constant is refused. The refused half is
+# `negative/builtin_expect.sh`.
 set -euo pipefail
 CPPL="$1"
+FIXTURES="$2"
 WORK="$3"
 RECHECK="$5"
 mkdir -p "$WORK"
@@ -51,6 +54,19 @@ for standard in c++17 c++20 c++23; do
     "$RECHECK" "$run/tested-$standard.ev" > "$run/tested-$standard.recheck"
     grep -Eq ' 0 trusted, 0 rejected of [1-9][0-9]* obligations' "$run/tested-$standard.recheck"
     "$run/tested-$standard"
+done
+
+for standard in c++17 c++20 c++23 c++26; do
+    if ! "$CPPL" "-std=$standard" "$FIXTURES/builtin_expect_constants.cpp" -o "$run/constants-$standard" \
+        "--cppl-emit-evidence=$run/constants-$standard.ev" > "$run/constants-$standard.log" 2>&1; then
+        echo "builtin_expect_constants.cpp was refused ($standard)" >&2
+        cat "$run/constants-$standard.log" >&2
+        exit 1
+    fi
+    "$RECHECK" "$run/constants-$standard.ev" > "$run/constants-$standard.recheck"
+    grep -Eq '^cppl-recheck: ([1-9][0-9]*) proven assumption-free, .* 0 trusted, 0 rejected of \1 obligations' \
+        "$run/constants-$standard.recheck"
+    "$run/constants-$standard"
 done
 
 refuse() {

@@ -169,20 +169,6 @@ std::optional<Expr> numeric_constant(CXCursor cursor) {
                  : unsupported_expression(cursor, "Clang could not compute the value of '" + name + "()'");
 }
 
-std::optional<CXCursor> expected_value(CXCursor cursor) {
-    if (clang_getCursorKind(cursor) != CXCursor_CallExpr || clang_Cursor_getNumArguments(cursor) != 2) {
-        return std::nullopt;
-    }
-    const CXCursor callee = clang_getCursorReferenced(cursor);
-    if (clang_getCursorKind(callee) != CXCursor_FunctionDecl ||
-        take(clang_getCursorSpelling(callee)) != "__builtin_expect" ||
-        clang_getCursorKind(bridge::enclosing_scope(callee)) != CXCursor_TranslationUnit ||
-        !evaluated_integer(clang_Cursor_getArgument(cursor, 1)).has_value()) {
-        return std::nullopt;
-    }
-    return clang_Cursor_getArgument(cursor, 0);
-}
-
 std::optional<std::string> clause_refusal(const ValueCall& call) {
     const std::string name(source::describe_model(call.model));
     if (call.model == K::Magnitude && !floating(call.type)) {

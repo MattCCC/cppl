@@ -70,6 +70,7 @@ rules:
   - ARITH-016
   - ARITH-017
   - ARITH-018
+  - ARITH-019
   - SPECEXPR-007
   - SPECEXPR-008
   - EQ-002
@@ -131,6 +132,7 @@ implementation:
     - clang/src/control.cpp
     - clang/src/conversions.cpp
     - clang/src/cursors.cpp
+    - clang/src/expectations.cpp
     - clang/src/expressions.cpp
     - clang/src/literals.cpp
     - clang/src/overflow_builtins.cpp
@@ -194,6 +196,24 @@ tests:
     - tests/fixtures/compound_integer_types.cpp
     - tests/fixtures/sequenced_calls.cpp
     - tests/fixtures/overflow_builtins.cpp
+    - tests/unit/expectations_test.cpp
+    - tests/e2e/builtin_expect.sh
+    - tests/fixtures/builtin_expect_constants.cpp
+    - tests/fixtures/builtin_expect/allocation.cpp
+    - tests/fixtures/builtin_expect/class_object.cpp
+    - tests/fixtures/builtin_expect/comma_write.cpp
+    - tests/fixtures/builtin_expect/constant_evaluated.cpp
+    - tests/fixtures/builtin_expect/default_argument.cpp
+    - tests/fixtures/builtin_expect/floating_point.cpp
+    - tests/fixtures/builtin_expect/if_consteval.cpp
+    - tests/fixtures/builtin_expect/nested_write.cpp
+    - tests/fixtures/builtin_expect/no_definition.cpp
+    - tests/fixtures/builtin_expect/not_constant.cpp
+    - tests/fixtures/builtin_expect/overflow.cpp
+    - tests/fixtures/builtin_expect/overload.cpp
+    - tests/fixtures/builtin_expect/through_pointer.cpp
+    - tests/fixtures/builtin_expect/unfollowed_construct.cpp
+    - tests/fixtures/builtin_expect/virtual_call.cpp
     - tests/fixtures/unsigned_quotients.cpp
     - tests/fixtures/specification_comma.cpp
     - tests/fixtures/verified_arithmetic.cpp
@@ -224,6 +244,22 @@ tests:
     - tests/fixtures/negative/overflow_builtins_claims.cpp
     - tests/fixtures/negative/overflow_builtins_refusals.cpp
     - tests/fixtures/negative/overflow_builtins_ill_formed.cpp
+    - tests/negative/builtin_expect.sh
+    - tests/fixtures/negative/builtin_expect/allocation.cpp
+    - tests/fixtures/negative/builtin_expect/class_object.cpp
+    - tests/fixtures/negative/builtin_expect/comma_write.cpp
+    - tests/fixtures/negative/builtin_expect/constant_evaluated.cpp
+    - tests/fixtures/negative/builtin_expect/default_argument.cpp
+    - tests/fixtures/negative/builtin_expect/floating_point.cpp
+    - tests/fixtures/negative/builtin_expect/if_consteval.cpp
+    - tests/fixtures/negative/builtin_expect/nested_write.cpp
+    - tests/fixtures/negative/builtin_expect/no_definition.cpp
+    - tests/fixtures/negative/builtin_expect/not_constant.cpp
+    - tests/fixtures/negative/builtin_expect/overflow.cpp
+    - tests/fixtures/negative/builtin_expect/overload.cpp
+    - tests/fixtures/negative/builtin_expect/through_pointer.cpp
+    - tests/fixtures/negative/builtin_expect/unfollowed_construct.cpp
+    - tests/fixtures/negative/builtin_expect/virtual_call.cpp
     - tests/negative/term_short_circuits.sh
     - tests/fixtures/negative/twins/specification_comma.cpp
     - tests/negative/nonlinear_arithmetic.sh
