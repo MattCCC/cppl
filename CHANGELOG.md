@@ -1614,6 +1614,14 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   binding's body on that line (`{ assume a : A; exact l; }`), where a proof's
   own body gives each statement a line. Each statement now begins a line of
   its own there too; comments keep their place (`formatter_test`).
+- `cppl-format` laid out the braces of a dependent type as a block: a
+  parameter became `@Sigma(@Z n) { @N } x`, and a definition whose result is a
+  pair broke over three lines at the `@N`. They are now closed up as the
+  type's parentheses are, `@Sigma(@Z n){@N} x`. A product or a mask after the
+  name that begins a clause, a premise or an argument lost the space before a
+  parenthesis and before a `*` that reads through a pointer (`a *(b + c)`,
+  `a **p`); it is now spaced as the operator it is (GRAMMAR.md section 49,
+  `formatter_test`, `format_check`).
 - The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
   order and a second `proves`, `invariant` or `decreases` name SPEC.md
   CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit

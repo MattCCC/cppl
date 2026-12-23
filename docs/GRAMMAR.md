@@ -986,7 +986,9 @@ Use the shared `cppl-format` engine through CLI, LSP or CI. Layout changes only
 whitespace: `==>`, `<==>` and a match arm's `=>` stay contiguous wherever
 they are written. Clauses require one
 space before `(`, occur on continuation lines, and stand in grammar order. A contracted body's `{` is on the next line at declaration
-indentation. Other braces follow `.clang-format`. Proof arms are expanded,
+indentation. The braces of a dependent type open no block: they are closed up
+as its parentheses are, `@Sigma(@Z n){@N} x`, also where the type is the result
+of a definition. Other braces follow `.clang-format`. Proof arms are expanded,
 with `label(bindings) => {` and one blank line between arms. A case omission is
 one line, `omit label by contradiction evidence;`, separated from its neighbours
 the same way, with the statement after `by` kept as written. A comment between

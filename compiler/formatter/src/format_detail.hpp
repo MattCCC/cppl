@@ -125,6 +125,14 @@ void collect_arm_regions(const frontend::TokenStream& stream, const std::vector<
 
 std::optional<FormatEdit> make_arm_edit(std::string_view text, const ArmRegion& region);
 
+// The text clang-format is given, as long as `text`: the braces of a dependent
+// type (`@Sigma(@Z n){@N}`) written as parentheses, and in a predicate a `*`
+// or `&` that it would read as a declarator's (`a *(b + c)`) written as an
+// operator that declares nothing. Defined in format_clang.cpp.
+std::string type_braces_as_parentheses(std::string_view text, const frontend::TokenStream& stream);
+std::string operators_as_no_declarators(std::string text, const frontend::TokenStream& stream,
+                                        const std::vector<source::ByteSpan>& predicates);
+
 // Defined in format_clang.cpp.
 std::vector<FormatEdit> format_ordinary_cpp_lines(std::string_view text,
                                                   const std::vector<std::pair<std::size_t, std::size_t>>& line_ranges,
