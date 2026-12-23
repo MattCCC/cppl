@@ -149,7 +149,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | Row | What closes it | State |
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | proved for a group in which at most one operand takes a step (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), with `kernel_refined` for the machine that arranges it. Open for the 16 groups of `NativeUnrOrderSurvey.as_written` ([below](#the-groups-that-stay-as-written)) and for the parameters |
-| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved; the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the host that joins them to client code is not written |
+| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved, and its premise about A for the machine of `source_host` (`NativeUnrPlatforms`); the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the host that joins them to client code is not written |
 | `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
 | `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
@@ -221,6 +221,18 @@ for any two machines:
   leaves a member function it ran from its text for instance.
 * If A ends on every platform and reaches nothing bad on any, then there is one
   platform on which every step of P is no step or that run of A. P ends too.
+
+The machine of `source_host` is such an A. `NativeUnrPlatforms` splits a
+platform into its ABI and library limits and what it says at each count of the
+clock (`reply`, `replying`), and every platform is that split
+(`replying_same`). A step reads the platform at the count of its store and
+nowhere else (`step_now`). Only a request for storage and a question about an
+order read it, and both move the count on (`pace_local`, the lemma's premise
+about A). The picks come from a sequence of which only a step that arranges
+takes one, so two hosts that arrange at the same commands use the same picks
+however many other steps each takes. Where every run of a call ends, the
+machine with its picks ends on that platform and reaches nothing bad
+(`paces_end`, `paces_safe`).
 
 `adaptive_shadow` puts the events of the two runs side by side. A may be
 stricter than P: where the run of A would end badly, nothing is asked of P's
