@@ -16,16 +16,19 @@ RECHECK="$2"
 sources=("$ROOT"/tools/cppl-recheck/*.cpp
     "$ROOT"/compiler/artifact/include/cppl/artifact/evidence.hpp
     "$ROOT"/compiler/artifact/include/cppl/artifact/certificate.hpp
+    "$ROOT"/compiler/artifact/include/cppl/artifact/collection_terms.hpp
     "$ROOT"/compiler/artifact/src/evidence_*.cpp
     "$ROOT"/compiler/artifact/src/evidence_*.hpp
     "$ROOT"/compiler/artifact/src/certificate_*.cpp
     "$ROOT"/compiler/artifact/src/certificate_*.hpp)
-allowed='cppl/kernel/[a-z_]+\.hpp|cppl/resource/(models/)?[a-z_]+\.hpp|cppl/artifact/(evidence|certificate)\.hpp'
+allowed='cppl/kernel/[a-z_]+\.hpp|cppl/resource/(models/)?[a-z_]+\.hpp'
+allowed+='|cppl/artifact/(evidence|certificate|collection_terms)\.hpp'
 allowed+='|cppl/source/digest\.hpp|(evidence|certificate)_(names|reader|writer)\.hpp'
-# The private quantifier reader belongs to the format and is checked
+# The private parts of the evidence reader belong to the format and are checked
 # by the same evidence_*.hpp glob above, including every dependency.
 allowed+='|evidence_quantifiers\.hpp|evidence_definitions\.hpp'
 allowed+='|evidence_schema_reader\.hpp|evidence_schema_types\.hpp'
+allowed+='|evidence_reads\.hpp|evidence_terminal\.hpp|evidence_collection_terms\.hpp'
 foreign=$(grep -hoE '#include[[:space:]]+"[^"]+"' "${sources[@]}" | grep -vE "\"($allowed)\"" || true)
 # RFC 0040. Derived operations construct the obligations being checked.
 # They share the kernel namespace but belong only on the producer side.
