@@ -17,6 +17,14 @@
 // indeterminate. What the lowering does not model is refused by name. Each
 // case runs in C++17, C++20, C++23 and C++26.
 //
+// A function that takes an object `writable` and gives back only `readable`
+// is Checked too: the certificate halves the permission on the edge into each
+// exit and gives up the other half, and the caller holds the share. Its twins,
+// written out under `tests/fixtures/negative/resource_contract_calls`, are
+// refused by the checker: contents never written given back as initialized, a
+// write through the share, a second call that takes the whole, and the return
+// of a function whose local was passed.
+//
 // The compile's gate certifies a function against a contract only as the
 // summary the compile derived from its verified definition, and only where
 // its runtime definition stands where that definition does; any other
@@ -48,9 +56,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -415,6 +426,53 @@ CPPL_TEST(a_guarded_parameter_is_accessed_under_its_null_test) {
 
 namespace {
 
+// `seals` takes an object whole and gives back a share of it.
+constexpr std::string_view kSeals = "void seals(int* p) { *p = 5; }\n";
+
+Contract takes_whole_gives_share(std::string_view function) {
+    return Contract{function, 1, {clause(Kind::Writable, 0)}, {clause(Kind::Readable, 0)}};
+}
+
+} // namespace
+
+// A function that takes an object `writable` and gives back only `readable`
+// holds the whole of it at its exit: the certificate halves it there and gives
+// up the other half, so what the postcondition states is held and the rest is
+// given up (MEM-059), on the edge into each exit where it has two. Its caller
+// holds the share afterwards: it reads the object, lends the share to a callee
+// that takes one, and gives it back in turn.
+CPPL_TEST(a_writable_object_is_given_back_as_a_share) {
+    for (const std::string_view standard : kStandards) {
+        const Unit unit(std::string(kCallees) + std::string(kSeals) +
+                            "void seals_either(int* p) {\n"
+                            "    *p = 1;\n"
+                            "    if (*p > 0) {\n"
+                            "        *p = 2;\n"
+                            "        return;\n"
+                            "    }\n"
+                            "    *p = 3;\n"
+                            "}\n"
+                            "int sealed(int* p) {\n"
+                            "    seals(p);\n"
+                            "    return *p;\n"
+                            "}\n"
+                            "int relays(int* p) {\n"
+                            "    seals(p);\n"
+                            "    return get(p);\n"
+                            "}\n",
+                        standard);
+        std::vector<Contract> contracts = callee_contracts();
+        for (const std::string_view function : {"seals", "seals_either", "sealed", "relays"}) {
+            contracts.push_back(takes_whole_gives_share(function));
+        }
+        const auto summaries = summaries_of(unit, contracts);
+        expect_checked(certify(unit, summaries, with_callees({"seals", "seals_either", "sealed", "relays"})), standard,
+                       __LINE__);
+    }
+}
+
+namespace {
+
 struct Twin {
     std::string_view function;
     std::string_view source;
@@ -475,6 +533,63 @@ CPPL_TEST(what_the_resources_held_do_not_allow_is_refused_by_the_checker) {
             const auto summaries = summaries_of(unit, contracts);
             expect_refused(certify(unit, summaries, with_callees({twin.function})), twin.function, twin.says, standard,
                            __LINE__);
+        }
+    }
+}
+
+namespace {
+
+// A refused twin of a writable object given back as a share: the program
+// written out as `tests/fixtures/negative/resource_contract_calls/<function>.cpp`.
+struct SealedTwin {
+    std::string_view function;
+    bool seals;    // whether its program defines and calls `seals`
+    bool contract; // whether it takes its own parameter whole and gives back a share
+    std::string_view says;
+};
+
+// Read from the fixtures beside this file's directory.
+std::string written_out(std::string_view function) {
+    const std::filesystem::path twins = std::filesystem::path(__FILE__).parent_path().parent_path() / "fixtures" /
+                                        "negative" / "resource_contract_calls";
+    std::ifstream file(twins / (std::string(function) + ".cpp"));
+    std::ostringstream text;
+    text << file.rdbuf();
+    return text.str();
+}
+
+} // namespace
+
+// The twins of a writable object given back as a share. Contents the function
+// never wrote are not given back as initialized ones. The caller's share allows
+// no write and no second call that takes the whole. And a local whose other
+// half a callee gave up cannot have its lifetime ended, so its function is
+// left holding the share where it returns.
+CPPL_TEST(what_a_share_given_back_does_not_allow_is_refused_by_the_checker) {
+    constexpr std::string_view not_the_outcome = "MEM-019: a return does not leave exactly its contract's outcome";
+    const std::vector<SealedTwin> twins{
+        SealedTwin{"unwritten", false, true, not_the_outcome},
+        SealedTwin{"writes_sealed", true, true, "MEM-011: node 1: a write needs live objects held whole"},
+        SealedTwin{"seals_twice", true, true, kNotHeld},
+        SealedTwin{"local_sealed", true, false, not_the_outcome},
+    };
+    for (const SealedTwin& twin : twins) {
+        const std::string source = written_out(twin.function);
+        CPPL_CHECK(!source.empty());
+        for (const std::string_view standard : kStandards) {
+            const Unit unit(source, standard);
+            std::vector<std::string_view> names;
+            std::vector<Contract> contracts;
+            if (twin.seals) {
+                names.emplace_back("seals");
+                contracts.push_back(takes_whole_gives_share("seals"));
+            }
+            names.push_back(twin.function);
+            if (twin.contract) {
+                contracts.push_back(takes_whole_gives_share(twin.function));
+            }
+            const auto summaries = summaries_of(unit, contracts);
+            expect_refused(certify(unit, summaries, names), twin.function, twin.says, standard, __LINE__);
         }
     }
 }

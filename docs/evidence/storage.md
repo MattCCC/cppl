@@ -743,7 +743,21 @@ two `writable` parameters, and a read of a local a `writable` call left
 indeterminate (`unit_resource_contract_calls_test`). A guarded clause states
 the in-object bound over its guard's ghosts, which a null argument binds to one
 element at offset 0, so an access of a guarded parameter under its null test
-is `Checked` too.
+is `Checked` too. A summary may give back less than it takes. A function that
+takes an object `writable` and gives back only `readable` holds the whole of
+it where it exits, and the certificate halves that permission on the edge into
+each exit and gives up the other half, so what the postcondition states is
+held and the rest is given up
+(`compiler/obligations/src/resource_call_steps.cpp`, MEM-059). Its caller
+holds the share afterwards: it reads the object, lends the share to a callee
+that takes one and gives it back in turn. The checker refuses the function
+where it never wrote the contents it gives back as initialized, and it refuses
+the caller's write through the share, a second call that takes the whole, and
+the return of a function whose local was passed, since the half given up is
+gone and the local's lifetime cannot be ended
+(`tests/fixtures/negative/resource_contract_calls`). A compile derives no such
+summary, since it restates each unguarded capability, so the form arises only
+where the summaries are given.
 
 A profile compile derives those summaries from the verified contracts
 (`compiler/driver/src/resource_contracts.cpp`): for each verified free function

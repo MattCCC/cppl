@@ -205,5 +205,9 @@ tests:
     - tests/fixtures/memory_safety/reference_program_unsafe.cpp
     - tests/fixtures/memory_safety/written_types_undefined.cpp
     - tests/fixtures/negative/twins/memory_safety_pointer_contracts.cpp
+    - tests/fixtures/negative/resource_contract_calls/unwritten.cpp
+    - tests/fixtures/negative/resource_contract_calls/writes_sealed.cpp
+    - tests/fixtures/negative/resource_contract_calls/seals_twice.cpp
+    - tests/fixtures/negative/resource_contract_calls/local_sealed.cpp
   mutation:
     - scripts/test-mutations.sh

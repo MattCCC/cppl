@@ -2632,6 +2632,9 @@ resource-call-chunk-meets	compiler/obligations/src/resource_call.cpp	|| chunk.fo
 resource-call-footprint-exact	compiler/obligations/src/resource_call.cpp	return (chunk.footprint == *wanted || chunk.footprint == checked) && meets(	return (chunk.footprint == *wanted || chunk.footprint == checked || true) && meets(	^unit_resource_lowering_test$
 resource-call-one-allocation	compiler/obligations/src/resource_call.cpp	(instantiation.regions[region] != held->region || instantiation.generations[region] != held->generation)) {	(false)) {	^unit_resource_lowering_test$
 resource-call-live-held	compiler/obligations/src/resource_call.cpp	return chunk.footprint == *wanted && chunk.state != ObjectState::Absent;	return chunk.footprint == *wanted;	^unit_resource_lowering_test$
+resource-exit-halves-to-share	compiler/obligations/src/resource_call_steps.cpp	for (std::uint32_t done = 0; halvings.has_value() && done < *halvings; ++done) {	for (std::uint32_t done = 0; false && done < *halvings; ++done) {	^unit_resource_contract_calls_test$
+resource-exit-gives-up-other-half	compiler/obligations/src/resource_call_steps.cpp	if (!apply(function, current, resource::DropChunk{last}, steps)) {	if (false) {	^unit_resource_contract_calls_test$
+resource-exit-share-exact	compiler/obligations/src/resource_call_steps.cpp	if (*halved == share) {	if (true) {	^unit_resource_contract_calls_test$
 certificate-text-canonical	compiler/artifact/src/certificate_read.cpp	if (write_certificate(*certificate) != text) {	if (false) {	^unit_certificate_text_test$|^e2e_resource_recheck$
 certificate-text-version	compiler/artifact/src/certificate_read.cpp	if (*version != kCertificateVersion) {	if (false) {	^unit_certificate_text_test$
 certificate-text-number-list-bound	compiler/artifact/src/certificate_reader.hpp	if (read.size() == resource::kMaxVariables) {	if (false) {	^unit_certificate_text_test$
