@@ -268,7 +268,7 @@ void ResourceLowering::advance_head(const PathState& entry) {
         return;
     }
     const resource::Version head = state_.live[*counter].object.version;
-    const auto join = std::ranges::find_if(joined_, [&](const Joined& entry) { return entry.version == head; });
+    const auto join = std::ranges::find_if(joined_, [&](const Joined& joined) { return joined.version == head; });
     const resource::Version entering = entry.live[*counter].object.version;
     const auto value = std::ranges::find_if(
         values_, [&](const std::pair<resource::Version, kernel::Term>& known) { return known.first == entering; });

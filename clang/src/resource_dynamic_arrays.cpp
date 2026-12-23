@@ -254,7 +254,7 @@ ArraySyntax array_syntax(CXCursor expression) {
         if (next >= tokens.size() || tokens[next].spelling == "(" || tokens[next].spelling == "{") {
             syntax.parenthesized = true;
             for (std::size_t index = at; index < *close; ++index) {
-                syntax.bounds += tokens[index].spelling == "[" ? 1 : 0;
+                syntax.bounds += tokens[index].spelling == "[" ? 1U : 0U;
             }
             return read(true);
         }
@@ -698,7 +698,7 @@ void ResourceLowering::release_dynamic(resource::PointerVar pointer, resource::R
         }
     }
     emit(resource::Release{pointer, form, {}}, at);
-    std::erase_if(state_.unscoped, [&](const Live& object) { return object.object.region == region; });
+    std::erase_if(state_.unscoped, [&](const Live& released) { return released.object.region == region; });
 }
 
 // Where routes meet, the runs of the dynamic array at `index` of the objects

@@ -511,8 +511,8 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
         auto body = instance(deeper);
         bounds.clear();
         resolve_reads(body, base + before, base + deeper, bounds, n);
-        for (auto& bound : bounds)
-            condition = condition ? binary("and", std::move(*condition), std::move(bound)) : std::move(bound);
+        for (auto& owed : bounds)
+            condition = condition ? binary("and", std::move(*condition), std::move(owed)) : std::move(owed);
         body = lift(std::move(body), base + deeper, n);
         arms.push_back(condition ? binary("imp", std::move(*condition), std::move(body)) : std::move(body));
     };
