@@ -360,13 +360,15 @@ assumptions of what follows, and all are closed.
 | `NativeUnrBufferRuns` | The same as runs of the machine of `source_host`: from the program of the library operation to what follows it | `NativeUnrBufferAgreement`, `NativeUnrMachine`, `NativeUnrLibrary`, `NativeUnrRealize` |
 | `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, and `nearer`, the well-founded order in which each step of a run that stops goes down | `NativeUnrBufferLogic` |
 | `NativeUnrBufferGetters` | The contracts of `capacity` and `data`, the two member functions the kernel's text never calls | `NativeUnrBufferContracts` |
-| `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room, and the new buffer as a represented one | `NativeUnrBufferContracts` |
+| `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room, the new buffer as a represented one, and `fit`, the limit of a platform the premise about the count asks for | `NativeUnrBufferAgreement` |
 | `NativeUnrBufferClient` | The host's store under a step of client code: a read, a write, the clock, the beginning and the end of a cell, each against the store client code sees, and each keeping `kept` | `NativeUnrBufferAgreement`, `NativeUnrBufferAnswers` |
+| `NativeUnrBufferReply` | `member_pol`, what the host says to the machine of `source_host` for a member call: the reply read off the header at the count of the call | `NativeUnrBufferAnswers`, `NativeUnrPlatforms` |
 
 The third column is the order in which the modules are built: each rests on the
-modules named there and on what those rest on. Only `NativeUnrBufferRuns` rests
-on the machine of `source_host`. A change to `NativeUnrMachine`,
-`NativeUnrLibrary` or `NativeUnrRealize` reaches no other module of the table.
+modules named there and on what those rest on. Only `NativeUnrBufferRuns` and
+`NativeUnrBufferReply` rest on the machine of `source_host`. A change to
+`NativeUnrMachine`, `NativeUnrLibrary`, `NativeUnrRealize` or
+`NativeUnrPlatforms` reaches no other module of the table.
 
 A contract holds for every platform and every store in which the buffer is
 represented. `buffer_at` says what that is: the header is the content of the
@@ -407,6 +409,20 @@ as the state says, and `answering_elsewhere` that it answers every request of
 every other operation as the platform of the text does. It serves one
 operation. The platform of the theorem has to serve every operation of a run,
 and the lemma makes that one.
+
+The lemma makes it from what the host says at each count of the clock
+(`NativeUnrPlatforms.replying`). `NativeUnrBufferReply` gives what the host
+says for a member call that begins at the count `n` on a buffer with `room`
+spare slots. It is `member_pol E n room`. At `n` it is the reply read off the
+header: the spare capacity is `room`, the capacity asked for is the count
+needed, and the allocator and the choice are those of the platform `E` of the
+text. At every other count it is what `E` says. Every platform that says so at
+`n` answers there as the buffer's state says (`member_pol_answers`). At the
+next count, where `push_back(const T&)` copies its argument, it serves as `E`
+does (`member_pol_serves`). The request the text makes itself, the one of
+`allocator<T>::allocate`, is answered by such a platform as by `E`
+(`member_pol_slots`). So a request of the host that the one refuses, the other
+refuses.
 
 The premise about the buffer excludes nothing either. A cell that holds what
 the default constructor returns is an empty buffer without storage, under
@@ -485,7 +501,20 @@ storage the header names and below its size.
 These theorems have three premises beyond the representation of the buffer.
 
 * The count is within the capacity or at most `max_size`. This is the
-  `frame-length` row.
+  `frame-length` row. For a represented buffer the premise says exactly that
+  the library operation does not ask for a length beyond the limit of its
+  platform (`reserve_count_valid`, `append_count_valid`). As a premise on the
+  platform it is `fit`: the limit of the platform for a sequence is
+  `max_frame`, the limit the text has for itself. Under `fit` the premise holds
+  for every count `reserve` accepts and for every `push_back` of elements of
+  two bytes or more (`fit_reserve`, `fit_push`). `unfit_differs` proves that
+  `fit` cannot be dropped: a platform with a lower limit has a count at which
+  the text and the library operation end with different exceptions, whatever
+  the platform answers. `fit_met` proves that every platform has a fit one with
+  the same sizes, the same allocator and the same choices. The platform of the
+  witnesses of M7 is not fit (`plain_unfit`): its objects have 16 bytes and its
+  limit is half of `max_frame`. A count above `max_frame` stays open under
+  `fit` as well.
 * The cell is one the host holds as a buffer, and the host's invariant `kept`
   holds. `kept` says that the cells of client code have distinct names below
   the counter, that every cell of `owned` is a represented buffer, and that no
