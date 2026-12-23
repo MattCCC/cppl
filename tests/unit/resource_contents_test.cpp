@@ -17,7 +17,15 @@
 // checker's own derivation, and a program naming contents is written and read
 // back. Each lowered case runs in C++17, C++20, C++23 and C++26.
 //
-// SPEC: MEM-011, MEM-017, MEM-018, MEM-019, MEM-020, MEM-062
+// The value an assignment stores in a scalar member of an automatic class
+// object is the member's contents too, so a division by a member that a test
+// of the same member bounds is Checked. Its twins, written out in
+// `tests/fixtures/negative/resource_member_contents/unnamed.cpp`, are
+// refused: the member written in between, another object's member, another
+// member, an element of an array member, a member only aggregate
+// initialization wrote, and a member routes that wrote it meet with.
+//
+// SPEC: MEM-011, MEM-017, MEM-018, MEM-019, MEM-020, MEM-062, MEM-063, MEM-066
 // TRUST.md TCB-MEM-006, 15.1
 
 #include "cppl/artifact/certificate.hpp"
@@ -43,7 +51,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <filesystem>
+#include <fstream>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -622,5 +633,160 @@ CPPL_TEST(named_contents_are_written_and_read_back) {
     if (nodes != std::string::npos) {
         spelled.insert(nodes, " (contents)");
         CPPL_CHECK(!artifact::read_certificate(spelled).has_value());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Scalar members of an automatic class object (MEM-062, MEM-066).
+
+namespace {
+
+const char* const kMembers = "struct Pair {\n"
+                             "    unsigned a;\n"
+                             "    unsigned b;\n"
+                             "};\n"
+                             "struct Outer {\n"
+                             "    unsigned n;\n"
+                             "    Pair inner;\n"
+                             "};\n"
+                             "verified unsigned assigned(unsigned x, unsigned d)\n"
+                             "{\n"
+                             "    Pair t;\n"
+                             "    t.a = x;\n"
+                             "    t.b = d;\n"
+                             "    if (t.b != 0u)\n"
+                             "        return t.a / t.b;\n"
+                             "    return 0u;\n"
+                             "}\n"
+                             "verified unsigned reassigned(unsigned x, unsigned d)\n"
+                             "{\n"
+                             "    Pair t{x, 0u};\n"
+                             "    t.b = d;\n"
+                             "    if (t.b != 0u)\n"
+                             "        return t.a / t.b;\n"
+                             "    return 0u;\n"
+                             "}\n"
+                             "verified unsigned stored(unsigned x)\n"
+                             "{\n"
+                             "    Pair t;\n"
+                             "    t.b = 2u;\n"
+                             "    return x / t.b;\n"
+                             "}\n"
+                             "verified unsigned compounded(unsigned x)\n"
+                             "{\n"
+                             "    Pair t{0u, 0u};\n"
+                             "    t.b = 1u;\n"
+                             "    t.b += 1u;\n"
+                             "    return x / t.b;\n"
+                             "}\n"
+                             "verified unsigned kept(unsigned x, unsigned d)\n"
+                             "{\n"
+                             "    Pair t;\n"
+                             "    t.b = d;\n"
+                             "    if (t.b != 0u) {\n"
+                             "        t.a = x;\n"
+                             "        return t.a / t.b;\n"
+                             "    }\n"
+                             "    return 0u;\n"
+                             "}\n"
+                             "verified unsigned pointed(unsigned x, unsigned d)\n"
+                             "{\n"
+                             "    Pair t;\n"
+                             "    Pair* p = &t;\n"
+                             "    p->b = d;\n"
+                             "    if (t.b != 0u)\n"
+                             "        return x / p->b;\n"
+                             "    return 0u;\n"
+                             "}\n"
+                             "verified unsigned nested(unsigned x, unsigned d)\n"
+                             "{\n"
+                             "    Outer o;\n"
+                             "    o.inner.b = d;\n"
+                             "    if (o.inner.b != 0u)\n"
+                             "        return x / o.inner.b;\n"
+                             "    return 0u;\n"
+                             "}\n"
+                             "verified unsigned in_loop(unsigned x, unsigned d)\n"
+                             "{\n"
+                             "    Pair t;\n"
+                             "    t.a = 0u;\n"
+                             "    t.b = 0u;\n"
+                             "    while (t.a < 2u) {\n"
+                             "        t.b = d;\n"
+                             "        if (t.b != 0u)\n"
+                             "            return x / t.b;\n"
+                             "        t.a = t.a + 1u;\n"
+                             "    }\n"
+                             "    return 0u;\n"
+                             "}\n";
+
+// The refused programs, written out beside this file's directory.
+std::string written_out(std::string_view name) {
+    const std::filesystem::path twins = std::filesystem::path(__FILE__).parent_path().parent_path() / "fixtures" /
+                                        "negative" / "resource_member_contents";
+    std::ifstream file(twins / (std::string(name) + ".cpp"));
+    std::ostringstream text;
+    text << file.rdbuf();
+    return text.str();
+}
+
+} // namespace
+
+// The value an assignment stores in a scalar member of an automatic class
+// object is the contents of the member's version: a division by a member a
+// test of the same member bounds, by a member holding a value written, after
+// a compound assignment, with another member written in between, through a
+// local pointer to the object, in a member of class type, and by a member
+// written in the body of the loop that divides by it is defined (MEM-062,
+// MEM-063, MEM-066).
+CPPL_TEST(a_members_assigned_value_is_its_contents) {
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower(kMembers, standard);
+        for (const std::string_view name :
+             {"assigned", "reassigned", "stored", "compounded", "kept", "pointed", "nested", "in_loop"}) {
+            expect_checked(*lowered, name, standard, __LINE__);
+        }
+    }
+}
+
+// The assignment is named and stores one leaf: the member is a run of its own
+// at the write, whatever its run held, and an element of an array member and
+// a member no assignment wrote are named by nothing.
+CPPL_TEST(the_lowering_names_what_an_assignment_stores_in_a_member) {
+    const auto lowered = lower(kMembers, "c++20");
+    for (const auto& [name, writes] : {std::pair<std::string_view, std::size_t>{"assigned", 2}, {"reassigned", 1}}) {
+        const resource::Function& program = program_of(*lowered, name).program;
+        std::size_t assigned = 0;
+        for (const std::size_t index : nodes_of<resource::Write>(program)) {
+            const auto& write = std::get<resource::Write>(program.nodes[index].operation);
+            const auto variable = named_by(program, write.version);
+            CPPL_CHECK(variable.has_value());
+            CPPL_CHECK_EQ(write.leaves, std::uint32_t{1});
+            const auto* assign = std::get_if<resource::Assign>(&program.nodes[index - 1].operation);
+            CPPL_CHECK(assign != nullptr);
+            if (variable && assign != nullptr) {
+                CPPL_CHECK(assign->target == *variable);
+                ++assigned;
+            }
+        }
+        CPPL_CHECK_EQ(assigned, writes);
+    }
+}
+
+// Their twins are refused: the member written between the test and the use,
+// another object's member and another member divided by, an element of an
+// array member, a member only aggregate initialization or a copy wrote, a
+// member routes that wrote it meet with, and a member a loop's head joins
+// (MEM-020, MEM-062, MEM-063).
+CPPL_TEST(a_members_other_or_unknown_contents_are_refused) {
+    const std::string source = written_out("unnamed");
+    CPPL_CHECK(!source.empty());
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower(source, standard);
+        for (const std::string_view name :
+             {"rewritten_member", "other_object_member", "other_member", "element_of_member", "initialized_only",
+              "copied", "one_route_member", "joined_member", "around_loop"}) {
+            expect_refused(*lowered, name, "MEM-020", standard, __LINE__);
+        }
     }
 }

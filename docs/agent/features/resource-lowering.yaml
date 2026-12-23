@@ -209,5 +209,9 @@ tests:
     - tests/fixtures/negative/resource_contract_calls/writes_sealed.cpp
     - tests/fixtures/negative/resource_contract_calls/seals_twice.cpp
     - tests/fixtures/negative/resource_contract_calls/local_sealed.cpp
+    - tests/fixtures/negative/resource_member_contents/unnamed.cpp
+    - tests/fixtures/negative/resource_member_contents/across_call.cpp
+    - tests/fixtures/negative/resource_member_contents/of_this.cpp
+    - tests/fixtures/negative/resource_member_contents/constructed.cpp
   mutation:
     - scripts/test-mutations.sh

@@ -295,7 +295,7 @@ class ResourceLowering {
                                     std::optional<resource::PointerVar> into = std::nullopt);
     Done step_pointer(CXCursor statement, CXCursor pointer, std::optional<CXCursor> amount, bool negated);
     Lowered<Value> read_element(const Place& place, CXCursor at);
-    Done write_element(const Place& place, CXCursor at);
+    Done write_element(const Place& place, CXCursor at, const std::optional<Value>& value = std::nullopt);
     void join_runs(std::size_t index, const std::vector<Route>& routes);
     void collapse_runs(LiveObject& object, bool renamed);
 

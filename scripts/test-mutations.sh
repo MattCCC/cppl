@@ -2635,6 +2635,12 @@ resource-call-live-held	compiler/obligations/src/resource_call.cpp	return chunk.
 resource-exit-halves-to-share	compiler/obligations/src/resource_call_steps.cpp	for (std::uint32_t done = 0; halvings.has_value() && done < *halvings; ++done) {	for (std::uint32_t done = 0; false && done < *halvings; ++done) {	^unit_resource_contract_calls_test$
 resource-exit-gives-up-other-half	compiler/obligations/src/resource_call_steps.cpp	if (!apply(function, current, resource::DropChunk{last}, steps)) {	if (false) {	^unit_resource_contract_calls_test$
 resource-exit-share-exact	compiler/obligations/src/resource_call_steps.cpp	if (*halved == share) {	if (true) {	^unit_resource_contract_calls_test$
+resource-member-contents-named	clang/src/resource_arrays.cpp	if (names) {	if (false) {	^unit_resource_contents_test$
+resource-member-contents-split	clang/src/resource_arrays.cpp	if (literal && (names || before == resource::ObjectState::Indeterminate)) {	if (literal && before == resource::ObjectState::Indeterminate) {	^unit_resource_contents_test$
+resource-member-contents-of-members	clang/src/resource_arrays.cpp	value.has_value() && place.member && place.object->storage	value.has_value() && place.object->storage	^unit_resource_contents_test$
+resource-member-contents-automatic	clang/src/resource_arrays.cpp	place.member && place.object->storage == resource::StorageKind::Automatic;	place.member;	^unit_resource_member_functions_test$
+resource-member-contents-forwarded	clang/src/resource_places.cpp	return write_element(place, at, value);	return write_element(place, at);	^unit_resource_contents_test$
+resource-member-contents-across-call	clang/src/resource_contents.cpp	passed.push_back(run.version);	static_cast<void>(run);	^unit_resource_contract_calls_test$
 certificate-text-canonical	compiler/artifact/src/certificate_read.cpp	if (write_certificate(*certificate) != text) {	if (false) {	^unit_certificate_text_test$|^e2e_resource_recheck$
 certificate-text-version	compiler/artifact/src/certificate_read.cpp	if (*version != kCertificateVersion) {	if (false) {	^unit_certificate_text_test$
 certificate-text-number-list-bound	compiler/artifact/src/certificate_reader.hpp	if (read.size() == resource::kMaxVariables) {	if (false) {	^unit_certificate_text_test$

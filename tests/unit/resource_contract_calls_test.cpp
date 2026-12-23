@@ -594,6 +594,44 @@ CPPL_TEST(what_a_share_given_back_does_not_allow_is_refused_by_the_checker) {
     }
 }
 
+// No version an object holds where a call is given a pointer is named, a
+// member's among them (MEM-062): the member's two reads around such a call are
+// not known to be equal, so the division by it is not proven defined
+// (`tests/fixtures/negative/resource_member_contents/across_call.cpp`). The
+// same function without the call is Checked.
+// SPEC: MEM-020, MEM-062, MEM-063, MEM-066
+CPPL_TEST(a_call_given_a_pointer_leaves_a_members_contents_unknown) {
+    const std::filesystem::path twin = std::filesystem::path(__FILE__).parent_path().parent_path() / "fixtures" /
+                                       "negative" / "resource_member_contents" / "across_call.cpp";
+    std::ifstream file(twin);
+    std::ostringstream text;
+    text << file.rdbuf();
+    const std::string source = text.str();
+    CPPL_CHECK(!source.empty());
+    constexpr std::string_view without_call = "struct Pair {\n"
+                                              "    unsigned a;\n"
+                                              "    unsigned b;\n"
+                                              "};\n"
+                                              "void put(int* p) { *p = 5; }\n"
+                                              "unsigned no_call(unsigned x, unsigned d) {\n"
+                                              "    Pair t;\n"
+                                              "    int y = 0;\n"
+                                              "    t.b = d;\n"
+                                              "    if (t.b != 0u) {\n"
+                                              "        return x / t.b;\n"
+                                              "    }\n"
+                                              "    return 0u;\n"
+                                              "}\n";
+    const std::vector<Contract> contracts{Contract{"put", 1, {clause(Kind::Writable, 0)}, {clause(Kind::Writable, 0)}}};
+    for (const std::string_view standard : kStandards) {
+        const Unit refused(source, standard);
+        expect_refused(certify(refused, summaries_of(refused, contracts), {"put", "across_call"}), "across_call",
+                       "an obligation no proof was found for", standard, __LINE__);
+        const Unit accepted(without_call, standard);
+        expect_checked(certify(accepted, summaries_of(accepted, contracts), {"put", "no_call"}), standard, __LINE__);
+    }
+}
+
 // What the lowering does not model is refused by name (MEM-059).
 CPPL_TEST(what_the_lowering_does_not_model_is_refused_by_name) {
     for (const std::string_view standard : kStandards) {

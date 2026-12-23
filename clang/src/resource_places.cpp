@@ -223,12 +223,12 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::read_place(
 
 // A write of a place's whole value: its object's contents get a fresh
 // version, and its object is initialized (MEM-049, MEM-055). The value
-// written, where given, names the contents of a scalar automatic object
-// (MEM-062).
+// written, where given, names the contents of a scalar automatic object, and
+// of a scalar member of an automatic class object (MEM-062).
 ResourceLowering::Done ResourceLowering::write_place(const Place& place, CXCursor at,
                                                      const std::optional<Value>& value) {
     if (place.object != nullptr && !place.object->object.runs.empty()) {
-        return write_element(place, at);
+        return write_element(place, at, value);
     }
     const resource::Version written = fresh_version();
     const std::uint32_t leaves = place.object != nullptr ? place.object->object.leaves : 1;

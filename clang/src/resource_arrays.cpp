@@ -414,8 +414,12 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::read_elemen
 // indeterminate run, the element is split from the run first, so that it
 // alone becomes initialized; in an initialized run the whole run takes the
 // version. At any other index the runs are joined first, and the write leaves
-// their state as it was (MEM-018, MEM-057).
-ResourceLowering::Done ResourceLowering::write_element(const Place& place, CXCursor at) {
+// their state as it was (MEM-018, MEM-057). The value an assignment stores in
+// a scalar member of an automatic class object names the member's contents;
+// named contents are stored in one leaf, so the member is split from its run
+// whatever the run's state (MEM-062, MEM-066).
+ResourceLowering::Done ResourceLowering::write_element(const Place& place, CXCursor at,
+                                                       const std::optional<Value>& value) {
     if (std::optional<Done> advanced = advancing_write(place, at)) { // MEM-061
         return *advanced;
     }
@@ -429,7 +433,10 @@ ResourceLowering::Done ResourceLowering::write_element(const Place& place, CXCur
     }
     const kernel::Wide leaf = outside ? 0 : index.value_or(0);
     const bool literal = index.has_value() && !outside;
-    if (literal && object.runs[run_holding(object, leaf)].state == resource::ObjectState::Indeterminate) {
+    const resource::ObjectState before = object.runs[run_holding(object, leaf)].state;
+    // A member's leaf is always at a literal index of its object.
+    const bool names = value.has_value() && place.member && place.object->storage == resource::StorageKind::Automatic;
+    if (literal && (names || before == resource::ObjectState::Indeterminate)) {
         const auto at_leaf = static_cast<std::uint32_t>(leaf);
         std::vector<LiveRun> split;
         for (const LiveRun& run : object.runs) {
@@ -448,6 +455,9 @@ ResourceLowering::Done ResourceLowering::write_element(const Place& place, CXCur
         object.runs = std::move(split);
     }
     const resource::Version written = fresh_version();
+    if (names) {
+        name_contents(written, place.type, value, at);
+    }
     emit(resource::Write{place.pointer, 1, written}, at);
     // A write makes the objects of its chunk initialized only where it covers
     // the chunk exactly, which the checker decides by the terms' spelling:
