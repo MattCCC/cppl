@@ -307,6 +307,7 @@ assumptions of what follows, and all are closed.
 | `NativeUnrBufferRuns` | The same as runs of the machine of `source_host`: from the program of the library operation to what follows it |
 | `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, and `nearer`, the well-founded order in which each step of a run that stops goes down |
 | `NativeUnrBufferGetters` | The contracts of `capacity` and `data`, the two member functions the kernel's text never calls |
+| `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room |
 
 A contract holds for every platform and every store in which the buffer is
 represented. `buffer_at` says what that is: the header is the content of the
@@ -339,6 +340,14 @@ answers at the operation as the buffer's state says: its spare capacity is
 and `reserve_asks_alike` prove the same request with the same answer while the
 count is at most `max_size`. `append_room_alike` and `reserve_room_alike`
 prove that neither side asks when there is room.
+
+Such a platform exists, so the premise excludes nothing. `answering` in
+`NativeUnrBufferAnswers` is the platform of the text with the spare capacity
+and the growth of one operation set. `answers_as_met` proves that it answers
+as the state says, and `answering_elsewhere` that it answers every request of
+every other operation as the platform of the text does. It serves one
+operation. The platform of the theorem has to serve every operation of a run,
+and the lemma makes that one.
 
 The text and the library operation differ in three places.
 
