@@ -40,5 +40,6 @@ Print Assumptions NativeUnrCleanup.no_caller_write.
 Print Assumptions NativeUnrCleanup.no_second_failure.
 Print Assumptions NativeUnrCleanup.nested_failure.
 Print Assumptions NativeUnrKernel.refinement_from_steps.
+Print Assumptions NativeUnrKernel.cut_reaches_boundary.
 Print Assumptions NativeUnrKernel.checked_boundary.
 Print Assumptions NativeUnrKernel.component_publication.
