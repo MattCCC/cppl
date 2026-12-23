@@ -133,7 +133,7 @@ sed '/ 10:never_used (at /s/(var 0)/(var 1)/' "$closure" > "$run/open-assumption
 rejects "$run/open-assumption.evidence" "^REJECTED obligation [0-9a-f]+: law proposition 'never_used'.*ill-formed explicit assumption"
 grep -q " 1 rejected of " "$run/open-assumption.evidence.out" || fail "a different entry changed"
 
-sed '/ 20:bound_after_identity /{s/(hyp 2)/(hyp swapped)/;s/(hyp 1)/(hyp 2)/;s/(hyp swapped)/(hyp 1)/}' "$closure" \
+sed '/ 20:bound_after_identity /{s/(hyp 2)/(hyp swapped)/;s/(hyp 1)/(hyp 2)/;s/(hyp swapped)/(hyp 1)/;}' "$closure" \
     > "$run/swapped.evidence"
 ! cmp -s "$closure" "$run/swapped.evidence" || fail "the hypotheses to swap were not found"
 rejects "$run/swapped.evidence" "^REJECTED obligation [0-9a-f]+: law proposition 'bound_after_identity'"
