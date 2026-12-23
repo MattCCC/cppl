@@ -105,10 +105,15 @@ implementation:
     - formal/rocq/ResourceStoredProgram.v
     - formal/rocq/ResourceCheckProgram.v
     - formal/rocq/ResourceCheckScope.v
+    - formal/rocq/ResourceTyped.v
+    - formal/rocq/ResourceTypedProgram.v
+    - formal/rocq/ResourceCheckTyped.v
     - formal/rocq/ResourceCheckStoredTest.v
     - formal/rocq/ResourceCheckScopeTest.v
+    - formal/rocq/ResourceTypedTest.v
     - formal/rocq/ResourceEvidenceOracle.v
     - formal/rocq/ResourceReference.v
+    - formal/rocq/ResourceReferenceSound.v
     - formal/rocq/AuditResourceReference.v
     - resource/reference/ExtractResourceReference.v
     - resource/reference/reference_driver.ml

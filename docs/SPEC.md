@@ -6439,8 +6439,12 @@ promoted by aggregation, linking or reuse, and no resource verdict changes the m
 [MEM-023] The repository's plain Rocq (Coq) development MUST state the semantics
 of the resource calculus and prove the soundness of every rule (MEM-016), their
 composition over every finite prefix of an execution and the checking procedure,
-with no axiom and no unfinished proof. Correspondence with the implementing
-checker MUST be established and classified separately (`TRUST.md`).
+with no axiom and no unfinished proof. The evidence a rule takes (MEM-020) speaks
+only of the values of the logical variables' types, so the development MUST also
+prove that every step of the executions it covers leaves every logical variable
+at a value of its type, and MUST state as a premise whatever it assumes of the
+value a read gives. Correspondence with the implementing checker, and of these
+premises with C++, MUST be established and classified separately (`TRUST.md`).
 
 [MEM-070] A **stored leaf** is one leaf that holds a pointer value: a linear atom that holds
 the leaf's chunk, whole and initialized, so that no other atom reaches the leaf. It is

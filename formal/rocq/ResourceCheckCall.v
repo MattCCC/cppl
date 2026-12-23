@@ -365,11 +365,13 @@ Definition check_call (tbl : list (version * lvar)) (nreg : nat) (sm : summary) 
 
 (* MEM-021/MEM-022 for a call: what the procedure accepts is a derivation of
    the call rule with the hand-over alternatives and of the stored leaves, its
-   fresh regions at or above nreg (the caller's contract's regions). *)
-Theorem check_call_sound : forall tbl nreg sm G R inst k args ptrs rs svs prs ow outs,
+   ghost arguments the instantiation's, its fresh regions at or above nreg
+   (the caller's contract's regions). *)
+Theorem check_call_given : forall tbl nreg sm G R inst k args ptrs rs svs prs ow outs,
   check_call tbl nreg sm G R inst (OCall k args ptrs rs svs prs) = Some (ow, outs) ->
-  exists fresh, call_rule_s tbl fresh k sm G R (OCall k args ptrs rs svs prs) ow outs /\
-    (forall r, In r fresh -> nreg <= r).
+  exists ins, inst = Some ins /\
+    call_rule_g tbl (in_fresh ins) k sm (in_logical ins) G R (OCall k args ptrs rs svs prs) ow outs /\
+    (forall r, In r (in_fresh ins) -> nreg <= r).
 Proof.
   intros tbl nreg sm G R inst k args ptrs rs svs prs ow outs H. cbn [check_call] in H.
   destruct inst as [ins|]; [|discriminate H]. cbv beta iota zeta in H.
@@ -389,8 +391,8 @@ Proof.
   unfold call_vars_b in B3. rewrite !andb_true_iff in B3.
   destruct B3 as [[[[[[[[V1 V2] V3] V4] V5] V6] V7] V8] V9].
   rewrite forallb_forall in V5, V6, V7, V9.
-  exists (in_fresh ins). split.
-  - apply (RCallStored tbl (in_fresh ins) k sm G R args ptrs rs svs prs (in_logical ins)
+  exists ins. split; [reflexivity|]. split.
+  - apply (RCallStored tbl (in_fresh ins) k sm (in_logical ins) G R args ptrs rs svs prs
              (combine (in_regions ins) (in_generations ins)) (in_versions ins) Rf given);
       try assumption.
     + exact (nodup_b_ok _ V1).
@@ -406,6 +408,16 @@ Proof.
     + apply Forall_forall. intros t Ht. exact (not_in_b _ _ (V9 t Ht)).
     + exact (call_contents_b_ok _ _ _ _ _ B4).
   - intros r Hr. specialize (V7 r Hr). apply andb_true_iff in V7 as [_ F2]. apply Nat.leb_le. exact F2.
+Qed.
+
+Theorem check_call_sound : forall tbl nreg sm G R inst k args ptrs rs svs prs ow outs,
+  check_call tbl nreg sm G R inst (OCall k args ptrs rs svs prs) = Some (ow, outs) ->
+  exists fresh, call_rule_s tbl fresh k sm G R (OCall k args ptrs rs svs prs) ow outs /\
+    (forall r, In r fresh -> nreg <= r).
+Proof.
+  intros tbl nreg sm G R inst k args ptrs rs svs prs ow outs H.
+  destruct (check_call_given _ _ _ _ _ _ _ _ _ _ _ _ _ _ H) as (ins & _ & Rule & Fr).
+  exists (in_fresh ins). split; [exists (in_logical ins); exact Rule|exact Fr].
 Qed.
 
 (* ------------------------------------------------------------------------ *)

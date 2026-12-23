@@ -121,10 +121,11 @@ Qed.
    are closed, and those of its outcomes are of its own or of fresh regions.
    What the call saves is mentioned by no holder of the frame, what it writes
    opens none of its stored leaves, and what it binds afresh is the region of
-   none (check_call.cpp `places`, `results`). *)
-Inductive call_rule_s (tbl : list (version * lvar)) (fresh : list region) (k : nat) (sm : summary) :
+   none (check_call.cpp `places`, `results`). call_rule_g is the rule at the
+   ghost arguments gh, which the operation does not state. *)
+Inductive call_rule_g (tbl : list (version * lvar)) (fresh : list region) (k : nat) (sm : summary) (gh : list term) :
     list prop -> rstate -> operation -> list (option prop) -> list (edge_kind * node_state) -> Prop :=
-| RCallStored : forall G R args ptrs rs svs prs gh rm vm Rf given,
+| RCallStored : forall G R args ptrs rs svs prs rm vm Rf given,
     List.length args = List.length (sm_logical sm) -> List.length gh = List.length (sm_ghosts sm) ->
     List.length ptrs = sm_pointers sm -> List.length rm = sm_regions sm -> List.length fresh = sm_fresh sm ->
     List.length svs = List.length rs -> List.length prs = sm_pointer_results sm ->
@@ -154,16 +155,21 @@ Inductive call_rule_s (tbl : list (version * lvar)) (fresh : list region) (k : n
     (forall s, In s svs -> holders_mention Rf s = false) ->
     (forall p, In p prs -> unopened Rf p) ->
     stored_in (fun r => ~ In r fresh) Rf ->
-    call_rule_s tbl fresh k sm G R (OCall k args ptrs rs svs prs)
+    call_rule_g tbl fresh k sm gh G R (OCall k args ptrs rs svs prs)
       (map (fun P => Some (subst_prop (args ++ gh) 0 P)) (sm_preconditions sm))
       [(ENormal, call_normal_s sm G (args ++ gh) ptrs rs svs prs rm fresh vm Rf
                    (recorded given (rs_releases (vmap_state vm (inst_state (args ++ gh) rm ptrs (sm_pre sm))))));
        (EExceptional, call_thrown_s sm G (args ++ gh) ptrs rs svs prs rm fresh vm Rf
                    (recorded given (rs_releases (vmap_state vm (inst_state (args ++ gh) rm ptrs (sm_pre sm))))))].
 
+(* The rule at some ghost arguments. *)
+Definition call_rule_s (tbl : list (version * lvar)) (fresh : list region) (k : nat) (sm : summary) (G : list prop)
+    (R : rstate) (op : operation) (ow : list (option prop)) (outs : list (edge_kind * node_state)) : Prop :=
+  exists gh, call_rule_g tbl fresh k sm gh G R op ow outs.
+
 Lemma call_rule_s_op : forall tbl fresh k sm G R op ow outs, call_rule_s tbl fresh k sm G R op ow outs ->
   exists args ptrs rs svs prs, op = OCall k args ptrs rs svs prs.
-Proof. intros tbl fresh k sm G R op ow outs H. destruct H. do 5 eexists. reflexivity. Qed.
+Proof. intros tbl fresh k sm G R op ow outs [gh H]. destruct H. do 5 eexists. reflexivity. Qed.
 
 (* Without its stored leaves it is the rule of ResourceHandOver, which leaves
    the same states with the outcome's atoms first. *)
@@ -172,7 +178,7 @@ Lemma call_rule_s_hand : forall tbl fresh k sm G R op ow outs, call_rule_s tbl f
     forall e s, out_for outs' e = Some s -> exists s', out_for outs e = Some s' /\
       ns_context s' = ns_context s /\ same_state (ns_resources s) (ns_resources s').
 Proof.
-  intros tbl fresh k sm G R op ow outs H. destruct H. eexists. split.
+  intros tbl fresh k sm G R op ow outs [gh H]. destruct H. eexists. split.
   - apply (RCallHand tbl fresh k sm G R args ptrs rs svs prs gh rm vm Rf given); assumption.
   - apply call_outs_reorder.
 Qed.
@@ -340,6 +346,38 @@ Definition meets_s (k : nat) (sm : summary) : Prop :=
        (e = EExceptional /\ exists oc, sm_exceptional sm = Some oc /\ exists iota', fresh_ok (sm_regions sm) iota iota' /\
           valid_s I iota' (vals ++ gh) (cmach ps mem' next') (oc_state oc) F /\ sat I (vals ++ gh) (oc_facts oc))).
 
+(* What meets_s asks of one end of the callee, entered with the arguments vals
+   and ghosts gh, the pointers ps and the memory mem over the frame F. *)
+Definition leaves_s (sm : summary) (vals gh : list (val Abs)) (ps : list pval) (mem : nat -> option allocation)
+    (iota : rinterp) (F : frame) (e : edge_kind) (vs : list (val Abs)) (ps' : list pval)
+    (mem' : nat -> option allocation) (next' : nat) : Prop :=
+  mem_keeps mem mem' /\ frame_keeps F mem mem' /\ machine_ok (cmach ps mem' next') /\
+  ((e = ENormal /\ exists iota', fresh_ok (sm_regions sm) iota iota' /\
+      valid_s I iota' (vals ++ gh ++ vs) (cmach (ps ++ ps') mem' next') (oc_state (sm_normal sm)) F /\
+      sat I (vals ++ gh ++ vs) (oc_facts (sm_normal sm))) \/
+   (e = EExceptional /\ exists oc, sm_exceptional sm = Some oc /\ exists iota', fresh_ok (sm_regions sm) iota iota' /\
+      valid_s I iota' (vals ++ gh) (cmach ps mem' next') (oc_state oc) F /\ sat I (vals ++ gh) (oc_facts oc))).
+
+(* meets_s at the one call a step makes. *)
+Definition meets_at (k : nat) (sm : summary) (vals gh : list (val Abs)) (ps : list pval)
+    (mem : nat -> option allocation) (next : nat) : Prop :=
+  forall iota F,
+    List.length ps = sm_pointers sm -> machine_ok (cmach ps mem next) ->
+    valid_s I iota (vals ++ gh) (cmach ps mem next) (sm_pre sm) F ->
+    sat I (vals ++ gh) (sm_preconditions sm) ->
+    call_defined k vals ps mem next /\
+    forall e vs ps' mem' next', call_step k vals ps mem next e vs ps' mem' next' ->
+      leaves_s sm vals gh ps mem iota F e vs ps' mem' next'.
+
+Lemma meets_s_iff_at : forall k sm, meets_s k sm <->
+  forall vals gh ps mem next, List.length vals = List.length (sm_logical sm) ->
+    List.length gh = List.length (sm_ghosts sm) -> meets_at k sm vals gh ps mem next.
+Proof.
+  intros k sm. split; intros H.
+  - intros vals gh ps mem next Lv Lg iota F. exact (H vals gh ps mem next iota F Lv Lg).
+  - intros vals gh ps mem next iota F Lv Lg. exact (H vals gh ps mem next Lv Lg iota F).
+Qed.
+
 (* A summary none of whose states holds a stored leaf. *)
 Definition stores_nothing (sm : summary) : Prop :=
   rs_stored (sm_pre sm) = [] /\ rs_stored (oc_state (sm_normal sm)) = [] /\
@@ -369,18 +407,63 @@ Proof.
       exact (proj2 (valid_s_none I _ _ _ _ _ (Ee oc Eoc)) V').
 Qed.
 
+(* The callee meets its summary at the arguments the operation gives it from
+   the valuation rho, whatever the machine. *)
+Definition callee_at (k : nat) (sm : summary) (gh : list term) (op : operation) (rho : list (val Abs)) : Prop :=
+  forall M args ptrs rs svs prs, op = OCall k args ptrs rs svs prs ->
+    meets_at k sm (map (eval Abs I rho) args) (map (eval Abs I rho) gh) (map (mc_ptr M) ptrs) (mc_mem M) (mc_next M).
+
+Lemma call_rule_g_shape : forall tbl fresh k sm gh G R op ow outs, call_rule_g tbl fresh k sm gh G R op ow outs ->
+  List.length gh = List.length (sm_ghosts sm) /\
+  forall k' args ptrs rs svs prs, op = OCall k' args ptrs rs svs prs ->
+    k' = k /\ List.length args = List.length (sm_logical sm) /\ List.length ptrs = sm_pointers sm.
+Proof.
+  intros tbl fresh k sm gh G R op ow outs H. destruct H. split; [assumption|].
+  intros k' args' ptrs' rs' svs' prs' E. injection E as <- <- <- <- <- <-. split; [reflexivity|]. split; assumption.
+Qed.
+
+Lemma meets_s_callee_at : forall tbl fresh k sm gh G R op ow outs, meets_s k sm ->
+  call_rule_g tbl fresh k sm gh G R op ow outs -> forall rho, callee_at k sm gh op rho.
+Proof.
+  intros tbl fresh k sm gh G R op ow outs Mt Rule rho M args ptrs rs svs prs E.
+  destruct (call_rule_g_shape _ _ _ _ _ _ _ _ _ _ Rule) as [Lg Sh]. destruct (Sh _ _ _ _ _ _ E) as (_ & La & _).
+  apply (proj1 (meets_s_iff_at k sm) Mt); rewrite length_map; assumption.
+Qed.
+
+(* At a valid state where what the call owes holds, the callee is entered with
+   its precondition. *)
+Lemma callee_entered : forall tbl fresh k sm gh G R op ow outs, call_rule_g tbl fresh k sm gh G R op ow outs ->
+  forall iota rho M F, valid_s I iota rho M R F -> owed_all I rho ow ->
+  forall args ptrs rs svs prs, op = OCall k args ptrs rs svs prs ->
+  exists iota' F',
+    valid_s I iota' (map (eval Abs I rho) args ++ map (eval Abs I rho) gh)
+      (cmach (map (mc_ptr M) ptrs) (mc_mem M) (mc_next M)) (sm_pre sm) F' /\
+    sat I (map (eval Abs I rho) args ++ map (eval Abs I rho) gh) (sm_preconditions sm).
+Proof.
+  intros tbl fresh k sm gh G R op ow outs Rule.
+  destruct Rule as [G R args ptrs rs svs prs rm vm Rf given La Lg Lp Lr Lf Ls Lpr Wf Pn Sn Spn Se Nr Ns Np Nf
+                    Sv Pr Df Rff Rfr Ho _ Ps Clp _ _ _ _ _ _].
+  intros iota rho M F V OW args' ptrs' rs' svs' prs' E. injection E as <- <- <- <- <-.
+  destruct (callee_view_s iota rho M R F (args ++ gh) rm ptrs vm sm given Rf Wf Pn Lp Clp Ho Ps V)
+    as (csf & tsf & _ & _ & VC).
+  rewrite map_app in VC. do 2 eexists. split; [exact VC|].
+  rewrite <- map_app. apply (proj1 (sat_subst I rho (args ++ gh) _)).
+  unfold owed_all in OW. rewrite Forall_map in OW. unfold sat. rewrite Forall_map. exact OW.
+Qed.
+
 (* MEM-012, MEM-014, MEM-019, MEM-070, MEM-071 with MEM-016 and MEM-062: the
    call rule is sound with contents over states that hold stored leaves, for
-   every callee that meets its summary. *)
-Theorem call_sound_s : forall tbl fresh k sm G R op ow outs, meets_s k sm ->
-  call_rule_s tbl fresh k sm G R op ow outs ->
-  rule_sound_s I call_defined call_step tbl (fun r => ~ In r fresh) G R op ow outs.
+   every callee that meets its summary: at one valuation, for a callee that
+   meets it at the arguments that valuation gives. *)
+Theorem call_sound_at : forall tbl fresh k sm gh G R op ow outs rho, callee_at k sm gh op rho ->
+  call_rule_g tbl fresh k sm gh G R op ow outs ->
+  sound_at I call_defined call_step tbl (fun r => ~ In r fresh) G R op ow outs rho.
 Proof.
-  intros tbl fresh k sm G R op ow outs Mt Rule.
-  destruct Rule as [G R args ptrs rs svs prs gh rm vm Rf given La Lg Lp Lr Lf Ls Lpr Wf Pn Sn Spn Se Nr Ns Np Nf
+  intros tbl fresh k sm gh G R op ow outs rho Mt Rule.
+  destruct Rule as [G R args ptrs rs svs prs rm vm Rf given La Lg Lp Lr Lf Ls Lpr Wf Pn Sn Spn Se Nr Ns Np Nf
                     Sv Pr Df Rff Rfr Ho (Urs & Usv & Cno & Cne) Ps Clp Cln Rn Cle Svs Pru Rfs].
-  eapply rule_sound_s_reorder; [apply call_outs_reorder|].
-  intros iota rho M F Ok V Cn SG OW.
+  eapply sound_at_reorder; [apply call_outs_reorder|].
+  intros iota M F Ok V Cn SG OW.
   pose proof V as (cs0 & ts0 & _ & [(_ & _ & Tk & _) _]).
   destruct (callee_view_s iota rho M R F (args ++ gh) rm ptrs vm sm given Rf Wf Pn Lp Clp Ho Ps V)
     as (csf & tsf & Sf & FRf & VC).
@@ -388,10 +471,8 @@ Proof.
   assert (Sp : sat I (map (eval Abs I rho) args ++ map (eval Abs I rho) gh) (sm_preconditions sm)).
   { rewrite <- map_app. apply (proj1 (sat_subst I rho (args ++ gh) _)).
     unfold owed_all in OW. rewrite Forall_map in OW. unfold sat. rewrite Forall_map. exact OW. }
-  destruct (Mt (map (eval Abs I rho) args) (map (eval Abs I rho) gh) (map (mc_ptr M) ptrs) (mc_mem M) (mc_next M)
+  destruct (Mt M args ptrs rs svs prs eq_refl
               (rcompose iota rm) (frame_union (frame_of I iota rho M Rf) (sframe csf tsf F))) as [Def Post].
-  { rewrite length_map. exact La. }
-  { rewrite length_map. exact Lg. }
   { rewrite length_map. exact Lp. }
   { exact Ok. }
   { exact VC. }
@@ -507,34 +588,41 @@ Proof.
         intros ch Hch. destruct (held_vmap _ _ _ _ _ ch Hch) as (ch0 & H0 & ->). exact (Cne oc Eoc ch0 H0).
 Qed.
 
+Theorem call_sound_s : forall tbl fresh k sm G R op ow outs, meets_s k sm ->
+  call_rule_s tbl fresh k sm G R op ow outs ->
+  rule_sound_s I call_defined call_step tbl (fun r => ~ In r fresh) G R op ow outs.
+Proof.
+  intros tbl fresh k sm G R op ow outs Mt [gh Rule]. apply rule_sound_s_iff_at. intros rho.
+  exact (call_sound_at tbl fresh k sm gh G R op ow outs rho (meets_s_callee_at _ _ _ _ _ _ _ _ _ _ Mt Rule rho) Rule).
+Qed.
+
 (* The edge kinds such a call may leave by. *)
+Theorem call_kind_at : forall tbl fresh k sm gh G R op ow outs rho, callee_at k sm gh op rho ->
+  call_rule_g tbl fresh k sm gh G R op ow outs ->
+  forall iota M F, machine_ok M -> valid_s I iota rho M R F -> owed_all I rho ow ->
+  forall e rho' M', step I call_step rho M op e rho' M' ->
+  e = ENormal \/ (e = EExceptional /\ exists oc, sm_exceptional sm = Some oc).
+Proof.
+  intros tbl fresh k sm gh G R op ow outs rho Mt Rule iota M F Ok V OW e rho' M' St.
+  destruct (call_rule_s_op _ _ _ _ _ _ _ _ _ (ex_intro _ gh Rule)) as (args & ptrs & rs & svs & prs & E).
+  destruct (proj2 (call_rule_g_shape _ _ _ _ _ _ _ _ _ _ Rule) _ _ _ _ _ _ E) as (_ & _ & Lp).
+  destruct (callee_entered _ _ _ _ _ _ _ _ _ _ Rule iota rho M F V OW _ _ _ _ _ E) as (iota' & F' & VC & Sp).
+  destruct (Mt M args ptrs rs svs prs E iota' F' ltac:(rewrite length_map; exact Lp) Ok VC Sp) as [_ Post].
+  rewrite E in St.
+  destruct (step_call_inv I call_step rho M k args ptrs rs svs prs e rho' M' St) as (vs & ps' & mem' & next' & Cs & _).
+  destruct (Post e vs ps' mem' next' Cs) as (_ & _ & _ & [(-> & _)|(-> & oc & Eoc & _)]).
+  - left. reflexivity.
+  - right. split; [reflexivity|]. exists oc. exact Eoc.
+Qed.
+
 Theorem call_kind_s : forall tbl fresh k sm G R op ow outs, meets_s k sm -> call_rule_s tbl fresh k sm G R op ow outs ->
   forall iota rho M F, machine_ok M -> valid_s I iota rho M R F -> sat I rho G -> owed_all I rho ow ->
   forall e rho' M', step I call_step rho M op e rho' M' ->
   e = ENormal \/ (e = EExceptional /\ exists oc, sm_exceptional sm = Some oc).
 Proof.
-  intros tbl fresh k sm G R op ow outs Mt Rule.
-  destruct Rule as [G R args ptrs rs svs prs gh rm vm Rf given La Lg Lp Lr Lf Ls Lpr Wf Pn Sn Spn Se Nr Ns Np Nf
-                    Sv Pr Df Rff Rfr Ho _ Ps Clp _ _ _ _ _ _].
-  intros iota rho M F Ok V SG OW e rho' M' St.
-  destruct (callee_view_s iota rho M R F (args ++ gh) rm ptrs vm sm given Rf Wf Pn Lp Clp Ho Ps V)
-    as (csf & tsf & _ & _ & VC).
-  rewrite map_app in VC.
-  assert (Sp : sat I (map (eval Abs I rho) args ++ map (eval Abs I rho) gh) (sm_preconditions sm)).
-  { rewrite <- map_app. apply (proj1 (sat_subst I rho (args ++ gh) _)).
-    unfold owed_all in OW. rewrite Forall_map in OW. unfold sat. rewrite Forall_map. exact OW. }
-  destruct (Mt (map (eval Abs I rho) args) (map (eval Abs I rho) gh) (map (mc_ptr M) ptrs) (mc_mem M) (mc_next M)
-              (rcompose iota rm) (frame_union (frame_of I iota rho M Rf) (sframe csf tsf F))) as [_ Post].
-  { rewrite length_map. exact La. }
-  { rewrite length_map. exact Lg. }
-  { rewrite length_map. exact Lp. }
-  { exact Ok. }
-  { exact VC. }
-  { exact Sp. }
-  destruct (step_call_inv I call_step rho M k args ptrs rs svs prs e rho' M' St) as (vs & ps' & mem' & next' & Cs & _).
-  destruct (Post e vs ps' mem' next' Cs) as (_ & _ & _ & [(-> & _)|(-> & oc & Eoc & _)]).
-  - left. reflexivity.
-  - right. split; [reflexivity|]. exists oc. exact Eoc.
+  intros tbl fresh k sm G R op ow outs Mt [gh Rule] iota rho M F Ok V _.
+  exact (call_kind_at tbl fresh k sm gh G R op ow outs rho (meets_s_callee_at _ _ _ _ _ _ _ _ _ _ Mt Rule rho) Rule
+           iota M F Ok V).
 Qed.
 
 (* ------------------------------------------------------------------------ *)

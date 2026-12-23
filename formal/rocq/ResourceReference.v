@@ -27,13 +27,13 @@
    establishes of one record is reference_accepts_checked: the procedure the
    theorems of ResourceCheckProgram are about accepted the certificate read,
    with every discharge by evidence it took proven by the kernel as the closure
-   over the using function's logical types. What it does not establish: that
-   the record is the certificate the native checker checked (the writer of the
-   record and this reader are the correspondence, reviewed), anything of a
-   certificate no record was checked for, and oracle_sound for that oracle
-   (ResourceEvidenceOracle.typed_closure_not_total). The procedure refuses
-   every Assume, so a verdict resting on a trusted boundary or on evidence
-   relative to premises is outside it (native_within). *)
+   over the using function's logical types; ResourceReferenceSound proves what
+   that gives of the executions of the program the record states. What it does
+   not establish: that the record is the certificate the native checker checked
+   (the writer of the record and this reader are the correspondence, reviewed),
+   and anything of a certificate no record was checked for. The procedure
+   refuses every Assume, so a verdict resting on a trusted boundary or on
+   evidence relative to premises is outside it (native_within). *)
 From Stdlib Require Import ZArith List Bool String Arith NArith.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Certificate Checker Linear EvidenceReplay ReplayExecution RefinementWire

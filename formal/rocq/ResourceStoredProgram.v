@@ -96,6 +96,35 @@ Definition function_wf_s (fc : function_certificate) : Prop :=
            forall ep, In ep (fc_edges fc) -> ep_node ep = n -> ep_edge ep = j ->
              edge_proof_sound_s I fc ep s (e_target ed)).
 
+(* What function_wf_s asks besides its nodes' rules and edges. None of it
+   speaks of a valuation. *)
+Definition function_shape (fc : function_certificate) : Prop :=
+  structurally_covered fc = true /\
+  (guarded_wf (oc_state (sm_normal (contract_of fc))) /\
+   ptrs_in (fun i => i < sm_pointers (contract_of fc) + sm_pointer_results (contract_of fc))
+     (oc_state (sm_normal (contract_of fc))) /\
+   closed_leaves (oc_state (sm_normal (contract_of fc)))) /\
+  (forall oc, sm_exceptional (contract_of fc) = Some oc ->
+     guarded_wf (oc_state oc) /\ ptrs_in (fun i => i < sm_pointers (contract_of fc)) (oc_state oc) /\
+     closed_leaves (oc_state oc)) /\
+  (exists np0, nth_error (fc_nodes fc) 0 = Some np0 /\
+     incl (ns_context (np_input np0)) (sm_preconditions (contract_of fc)) /\
+     same_linear (sm_pre (contract_of fc)) (ns_resources (np_input np0)) /\
+     facts_within (ns_resources (np_input np0)) (sm_pre (contract_of fc)) /\
+     Permutation (rs_stored (sm_pre (contract_of fc))) (rs_stored (ns_resources (np_input np0)))) /\
+  (forall ch, In ch (held_chunks (sm_pre (contract_of fc))) ->
+     contents_of (fn_contents (fc_program fc)) (ch_version ch) = None) /\
+  (forall w c, contents_of (fn_contents (fc_program fc)) w = Some c -> sm_params (contract_of fc) <= c) /\
+  (forall n nd, nth_error (fn_nodes (fc_program fc)) n = Some nd ->
+     own_writes (sm_params (contract_of fc)) (sm_pointers (contract_of fc)) (n_op nd) /\
+     op_ghost_free (List.length (sm_logical (contract_of fc))) (sm_params (contract_of fc)) (n_op nd)).
+
+Lemma function_wf_shape : forall fc, function_wf_s fc -> function_shape fc.
+Proof.
+  intros fc (C1 & C2 & C3 & C4 & C5 & C6 & C7 & _).
+  split; [exact C1|split; [exact C2|split; [exact C3|split; [exact C4|split; [exact C5|split; [exact C6|exact C7]]]]]].
+Qed.
+
 Definition program_wf_s : Prop := forall fc, In fc (pg_functions P) -> function_wf_s fc.
 
 (* The trust assumption on imported and asserted summaries, whose states may
@@ -153,8 +182,10 @@ Proof.
 Qed.
 
 (* MEM-016, MEM-019, MEM-062, MEM-070 and MEM-071 for a node: its rule is
-   sound, the contract's regions interpreted as before. *)
-Lemma node_rule_sound_s : forall fc G R op ow outs, callees_meet_s fc -> node_rule_s fc G R op ow outs ->
+   sound, the contract's regions interpreted as before. Only a call asks
+   anything of the callees. *)
+Lemma node_rule_sound_if : forall fc G R op ow outs, (is_call op -> callees_meet_s fc) ->
+  node_rule_s fc G R op ow outs ->
   rule_sound_s I cd cs (fn_contents (fc_program fc)) (fun r => r < sm_regions (contract_of fc)) G R op ow outs.
 Proof.
   intros fc G R op ow outs Mt H. destruct H as [H Ap B A|H|H Fr|k t fresh Rs H Fr|H ->].
@@ -164,8 +195,82 @@ Proof.
   - apply owned_rules_sound_s; [exact H|]. intros t p lf r v E Lt. cbv beta in Lt. pose proof (Fr t p lf r v E). lia.
   - apply (rule_sound_s_mono I cd cs _ (fun r => ~ In r fresh)).
     + intros r Lt Hin. cbv beta in Lt. pose proof (Fr r Hin). lia.
-    + exact (call_sound_s I cd cs _ fresh k _ G R op ow outs (Mt k t Rs) H).
+    + assert (Ic : is_call op).
+      { destruct (call_rule_s_op _ _ _ _ _ _ _ _ _ H) as (args & ptrs & rs & svs & prs & ->). exact Logic.I. }
+      exact (call_sound_s I cd cs _ fresh k _ G R op ow outs (Mt Ic k t Rs) H).
   - apply exit_sound_s. exact (exit_rule_s_op _ _ _ _ H).
+Qed.
+
+Lemma node_rule_sound_s : forall fc G R op ow outs, callees_meet_s fc -> node_rule_s fc G R op ow outs ->
+  rule_sound_s I cd cs (fn_contents (fc_program fc)) (fun r => r < sm_regions (contract_of fc)) G R op ow outs.
+Proof. intros fc G R op ow outs Mt. exact (node_rule_sound_if fc G R op ow outs (fun _ => Mt)). Qed.
+
+(* What a node's certificate gives at every valuation T holds of: its rule
+   sound there with the outcomes it leaves, what it owes entailed there by its
+   input context, and each of its edges arriving there from the outcome of the
+   edge's kind. *)
+Definition node_sound_over (T : list (val Abs) -> Prop) (fc : function_certificate) (n : nat) (nd : node)
+    (np : node_proof) : Prop :=
+  exists ow outs,
+    (forall rho, T rho ->
+       sound_at I cd cs (fn_contents (fc_program fc)) (fun r => r < sm_regions (contract_of fc))
+         (ns_context (np_input np)) (ns_resources (np_input np)) (n_op nd) ow outs rho /\
+       (sat I rho (ns_context (np_input np)) -> owed_all I rho ow)) /\
+    forall j ed, nth_error (n_edges nd) j = Some ed ->
+      exists s, out_for outs (e_kind ed) = Some s /\
+        forall ep, In ep (fc_edges fc) -> ep_node ep = n -> ep_edge ep = j ->
+          forall rho, T rho -> edge_sound_at I fc ep s (e_target ed) rho.
+
+(* A well-formed certificate gives it at every valuation there is. *)
+Lemma wf_node_sound : forall fc n nd np, function_wf_s fc -> callees_meet_s fc ->
+  nth_error (fn_nodes (fc_program fc)) n = Some nd -> nth_error (fc_nodes fc) n = Some np ->
+  node_sound_over (fun _ => True) fc n nd np.
+Proof.
+  intros fc n nd np (_ & _ & _ & _ & _ & _ & _ & Nodes) Mt Hn Hnp.
+  destruct (Nodes n nd np Hn Hnp) as (ow & outs & Nr & D & Edges). exists ow, outs. split.
+  - intros rho _.
+    split; [exact (proj1 (rule_sound_s_iff_at I cd cs _ _ _ _ _ _ _) (node_rule_sound_s fc _ _ _ ow outs Mt Nr) rho)|].
+    exact (D rho).
+  - intros j ed Hj. destruct (Edges j ed Hj) as (s & Hs & Eps). exists s. split; [exact Hs|].
+    intros ep Hep En Ej rho _. apply edge_sound_here. exact (Eps ep Hep En Ej).
+Qed.
+
+(* A transition from a valid state, between two such valuations, arrives at a
+   valid state of the target's input, the contract's regions interpreted as
+   before. *)
+Lemma node_next : forall T fc n nd np j ed iota rho M F rho1 M1,
+  structurally_covered fc = true -> node_sound_over T fc n nd np -> T rho -> T rho1 ->
+  nth_error (fn_nodes (fc_program fc)) n = Some nd -> nth_error (n_edges nd) j = Some ed ->
+  machine_ok M -> valid_s I iota rho M (ns_resources (np_input np)) F ->
+  contents_ok I (fn_contents (fc_program fc)) iota rho M (ns_resources (np_input np)) ->
+  sat I rho (ns_context (np_input np)) ->
+  step I cs rho M (n_op nd) (e_kind ed) rho1 M1 -> stores_named (fn_contents (fc_program fc)) rho M (n_op nd) M1 ->
+  mem_keeps (mc_mem M) (mc_mem M1) /\ frame_keeps F (mc_mem M) (mc_mem M1) /\ machine_ok M1 /\
+  exists npt iota1, nth_error (fc_nodes fc) (e_target ed) = Some npt /\
+    (forall r, r < sm_regions (contract_of fc) -> iota1 r = iota r) /\
+    valid_s I iota1 rho1 M1 (ns_resources (np_input npt)) F /\
+    contents_ok I (fn_contents (fc_program fc)) iota1 rho1 M1 (ns_resources (np_input npt)) /\
+    sat I rho1 (ns_context (np_input npt)).
+Proof.
+  intros T fc n nd np j ed iota rho M F rho1 M1 C (ow & outs & Rs & Edges) T0 T1 Hn Hj Ok V Cn SG St Sn.
+  destruct (Rs rho T0) as [R0 D]. destruct (R0 iota M F Ok V Cn SG (D SG)) as [_ Next].
+  destruct (Next _ _ _ St Sn) as (K1 & Fk1 & s & Hs & SG1 & Ok1 & iota1 & Kp & V1 & C1).
+  destruct (Edges j ed Hj) as (s' & Hs' & Eps). rewrite Hs in Hs'. injection Hs' as <-.
+  destruct (covered_edge_proof fc n nd j ed C Hn Hj) as (ep & Inep & En & Ej).
+  destruct (edge_arrives_at I fc ep s (e_target ed) iota1 rho1 M1 F (Eps ep Inep En Ej rho1 T1) SG1 V1 C1)
+    as (npt & Ht & Vt & Ct & SGt).
+  split; [exact K1|]. split; [exact Fk1|]. split; [exact Ok1|]. exists npt, iota1.
+  split; [exact Ht|]. split; [exact Kp|]. split; [exact Vt|]. split; [exact Ct|exact SGt].
+Qed.
+
+(* And its operation is defined at such a valuation. *)
+Lemma node_defined : forall T fc n nd np iota rho M F, node_sound_over T fc n nd np -> T rho ->
+  machine_ok M -> valid_s I iota rho M (ns_resources (np_input np)) F ->
+  contents_ok I (fn_contents (fc_program fc)) iota rho M (ns_resources (np_input np)) ->
+  sat I rho (ns_context (np_input np)) -> defined I cd rho M (n_op nd).
+Proof.
+  intros T fc n nd np iota rho M F (ow & outs & Rs & _) T0 Ok V Cn SG. destruct (Rs rho T0) as [R0 D].
+  exact (proj1 (R0 iota M F Ok V Cn SG (D SG))).
 Qed.
 
 (* ResourceProgram.binv over valid_s. *)
@@ -180,22 +285,18 @@ Definition binv_s (fc : function_certificate) (vals gh : list (val Abs)) (ps : l
     (forall i, i < sm_pointers (contract_of fc) -> mc_ptr M i = nth i ps PNull) /\
     mem_keeps mem (mc_mem M) /\ frame_keeps F mem (mc_mem M).
 
-Lemma binv_s_step : forall fc vals gh ps mem iota F n rho M nd j ed rho1 M1,
-  function_wf_s fc -> callees_meet_s fc -> binv_s fc vals gh ps mem iota F n rho M ->
+Lemma binv_s_step_over : forall T fc vals gh ps mem iota F n rho M nd j ed rho1 M1, function_shape fc ->
+  (forall np, nth_error (fc_nodes fc) n = Some np -> node_sound_over T fc n nd np) -> T rho -> T rho1 ->
+  binv_s fc vals gh ps mem iota F n rho M ->
   nth_error (fn_nodes (fc_program fc)) n = Some nd -> nth_error (n_edges nd) j = Some ed ->
   step I cs rho M (n_op nd) (e_kind ed) rho1 M1 -> stores_named (fn_contents (fc_program fc)) rho M (n_op nd) M1 ->
   binv_s fc vals gh ps mem iota F (e_target ed) rho1 M1.
 Proof.
-  intros fc vals gh ps mem iota F n rho M nd j ed rho1 M1 Wf Mt
+  intros T fc vals gh ps mem iota F n rho M nd j ed rho1 M1 Sh Nd T0 T1
     (np & Hnp & Ok & (iota' & Ki & V & Cn) & SG & Pa & Pp & Km & Fm) Hn Hj St Sn.
-  destruct Wf as (C & _ & _ & _ & _ & _ & Rt & Nodes).
-  destruct (Nodes n nd np Hn Hnp) as (ow & outs & Nr & D & Edges).
-  destruct (node_rule_sound_s fc _ _ _ ow outs Mt Nr iota' rho M F Ok V Cn SG (D rho SG)) as [_ Next].
-  destruct (Next _ _ _ St Sn) as (K1 & Fk1 & s & Hs & SG1 & Ok1 & iota1 & K1' & V1 & C1).
-  destruct (Edges j ed Hj) as (s' & Hs' & Eps). rewrite Hs in Hs'. injection Hs' as <-.
-  destruct (covered_edge_proof fc n nd j ed C Hn Hj) as (ep & Inep & En & Ej).
-  destruct (edge_arrives_s I fc ep s (e_target ed) iota1 rho1 M1 F (Eps ep Inep En Ej) SG1 V1 C1)
-    as (npt & Ht & Vt & Ct & SGt).
+  destruct Sh as (C & _ & _ & _ & _ & _ & Rt).
+  destruct (node_next T fc n nd np j ed iota' rho M F rho1 M1 C (Nd np Hnp) T0 T1 Hn Hj Ok V Cn SG St Sn)
+    as (K1 & Fk1 & Ok1 & npt & iota1 & Ht & K1' & Vt & Ct & SGt).
   destruct (Rt n nd Hn) as [[Wl Wp] _].
   exists npt. split; [exact Ht|]. split; [exact Ok1|]. split; [|split; [exact SGt|split; [|split; [|split]]]].
   - exists iota1. split; [intros r Hr; rewrite (K1' r Hr); exact (Ki r Hr)|]. split; [exact Vt|exact Ct].
@@ -209,6 +310,64 @@ Proof.
   - exact (frame_keeps_trans _ _ _ _ Fm Fk1).
 Qed.
 
+Lemma binv_s_step : forall fc vals gh ps mem iota F n rho M nd j ed rho1 M1,
+  function_wf_s fc -> callees_meet_s fc -> binv_s fc vals gh ps mem iota F n rho M ->
+  nth_error (fn_nodes (fc_program fc)) n = Some nd -> nth_error (n_edges nd) j = Some ed ->
+  step I cs rho M (n_op nd) (e_kind ed) rho1 M1 -> stores_named (fn_contents (fc_program fc)) rho M (n_op nd) M1 ->
+  binv_s fc vals gh ps mem iota F (e_target ed) rho1 M1.
+Proof.
+  intros fc vals gh ps mem iota F n rho M nd j ed rho1 M1 Wf Mt Inv Hn.
+  exact (binv_s_step_over (fun _ => True) fc vals gh ps mem iota F n rho M nd j ed rho1 M1 (function_wf_shape fc Wf)
+           (fun np Hnp => wf_node_sound fc n nd np Wf Mt Hn Hnp) Logic.I Logic.I Inv Hn).
+Qed.
+
+Lemma binv_s_defined : forall T fc vals gh ps mem iota F n rho M nd,
+  (forall np, nth_error (fc_nodes fc) n = Some np -> node_sound_over T fc n nd np) -> T rho ->
+  binv_s fc vals gh ps mem iota F n rho M -> defined I cd rho M (n_op nd).
+Proof.
+  intros T fc vals gh ps mem iota F n rho M nd Nd T0 (np & Hnp & Ok & (iota' & _ & V & Cn) & SG & _).
+  exact (node_defined T fc n nd np iota' rho M F (Nd np Hnp) T0 Ok V Cn SG).
+Qed.
+
+(* The entry: a valuation that gives the parameters the values vals and gh, at
+   which the contract's precondition is valid, what its stored leaves own
+   included. *)
+Lemma binv_s_entry : forall fc (vals gh rho : list (val Abs)) ps mem next iota F, function_shape fc ->
+  (forall i, i < sm_params (contract_of fc) -> nth i rho dflt = nth i (vals ++ gh) dflt) ->
+  machine_ok (cmach ps mem next) -> valid_s I iota rho (cmach ps mem next) (sm_pre (contract_of fc)) F ->
+  sat I rho (sm_preconditions (contract_of fc)) ->
+  binv_s fc vals gh ps mem iota F 0 rho (cmach ps mem next).
+Proof.
+  intros fc vals gh rho ps mem next iota F (_ & _ & _ & (np0 & H0 & Inc & Same & Within & Pst) & Pre & _ & _) Pa Ok V SG.
+  exists np0. split; [exact H0|]. split; [exact Ok|]. split; [|split; [|split; [|split; [|split]]]].
+  - exists iota. split; [intros; reflexivity|]. split.
+    + exact (stored_arrive I iota _ _ _ _ F Same Within Pst V).
+    + apply contents_unnamed. intros ch Hch. exact (Pre ch (held_same_linear _ _ ch Same Hch)).
+  - unfold sat in *. rewrite Forall_forall in *. intros Q HQ. exact (SG Q (Inc Q HQ)).
+  - exact Pa.
+  - intros i _. reflexivity.
+  - apply mem_keeps_refl.
+  - apply frame_keeps_refl.
+Qed.
+
+(* An exit the body reaches in such a state leaves what the contract states. *)
+Lemma binv_s_exit : forall fc vals gh ps mem iota F m rho M nd e vs ps' mem' next', function_shape fc ->
+  List.length vals = List.length (sm_logical (contract_of fc)) ->
+  List.length gh = List.length (sm_ghosts (contract_of fc)) -> List.length ps = sm_pointers (contract_of fc) ->
+  (forall np, nth_error (fc_nodes fc) m = Some np ->
+     exists ow, exit_rule_s (contract_of fc) (ns_resources (np_input np)) (n_op nd) ow /\
+                (sat I rho (ns_context (np_input np)) -> owed_all I rho ow)) ->
+  binv_s fc vals gh ps mem iota F m rho M -> exit_result I rho M (n_op nd) e vs ps' mem' next' ->
+  leaves_s I (contract_of fc) vals gh ps mem iota F e vs ps' mem' next'.
+Proof.
+  intros fc vals gh ps mem iota F m rho M nd e vs ps' mem' next' (_ & (Gn & Pn & Cn) & Ex & _) Lv Lg Lp Er
+    (np & Hnp & OkM & (iota' & Ki & VM & _) & SGM & Pa & Pp & Km & Fm) Res.
+  destruct (Er np Hnp) as (ow & X & D).
+  destruct (exit_post_s I (contract_of fc) vals gh ps iota iota' rho M F _ (n_op nd) ow e vs ps' mem' next'
+              Lv Lg Lp Gn Pn Cn Ex Pa Pp Ki VM (D SGM) X Res) as (-> & -> & Post).
+  split; [exact Km|]. split; [exact Fm|]. split; [exact OkM|exact Post].
+Qed.
+
 (* Every prefix of the body run from an entry state where the contract's
    precondition is valid, what its stored leaves own included. *)
 Lemma body_sound_s : forall fc (vals gh : list (val Abs)) ps mem next iota F,
@@ -220,27 +379,16 @@ Lemma body_sound_s : forall fc (vals gh : list (val Abs)) ps mem next iota F,
   forall nd, nth_error (fn_nodes (fc_program fc)) m = Some nd -> defined I cd rho M (n_op nd).
 Proof.
   intros fc vals gh ps mem next iota F Wf Mt Ok V SG.
-  assert (Inv0 : binv_s fc vals gh ps mem iota F 0 (vals ++ gh) (cmach ps mem next)).
-  { destruct Wf as (_ & _ & _ & (np0 & H0 & Inc & Same & Within & Pst) & Pre & _ & _ & _).
-    exists np0. split; [exact H0|]. split; [exact Ok|]. split; [|split; [|split; [|split; [|split]]]].
-    - exists iota. split; [intros; reflexivity|]. split.
-      + exact (stored_arrive I iota _ _ _ _ F Same Within Pst V).
-      + apply contents_unnamed. intros ch Hch. exact (Pre ch (held_same_linear _ _ ch Same Hch)).
-    - unfold sat in *. rewrite Forall_forall in *. intros Q HQ. exact (SG Q (Inc Q HQ)).
-    - intros i _. reflexivity.
-    - intros i _. reflexivity.
-    - apply mem_keeps_refl.
-    - apply frame_keeps_refl. }
+  pose proof (binv_s_entry fc vals gh (vals ++ gh) ps mem next iota F (function_wf_shape fc Wf)
+                (fun i _ => eq_refl) Ok V SG) as Inv0.
   assert (Gen : forall n r0 M0 m rho M, exec I cs (fc_program fc) n r0 M0 m rho M ->
             binv_s fc vals gh ps mem iota F n r0 M0 ->
             binv_s fc vals gh ps mem iota F m rho M /\
             forall nd, nth_error (fn_nodes (fc_program fc)) m = Some nd -> defined I cd rho M (n_op nd)).
   { intros n r0 M0 m rho M X. induction X as [n r0 M0|n r0 M0 nd j ed r1 M1 n2 r2 M2 Hn Hj St Sn X IH]; intros Inv.
     - split; [exact Inv|]. intros nd Hn.
-      destruct Inv as (np & Hnp & Ok0 & (iota' & _ & V0 & C0) & SG0 & _).
-      destruct Wf as (_ & _ & _ & _ & _ & _ & _ & Nodes).
-      destruct (Nodes n nd np Hn Hnp) as (ow & outs & Nr & D & _).
-      exact (proj1 (node_rule_sound_s fc _ _ _ ow outs Mt Nr iota' r0 M0 F Ok0 V0 C0 SG0 (D r0 SG0))).
+      exact (binv_s_defined (fun _ => True) fc vals gh ps mem iota F n r0 M0 nd
+               (fun np Hnp => wf_node_sound fc n nd np Wf Mt Hn Hnp) Logic.I Inv).
     - apply IH. exact (binv_s_step fc vals gh ps mem iota F n r0 M0 nd j ed r1 M1 Wf Mt Inv Hn Hj St Sn). }
   intros m rho M X. exact (Gen 0 _ _ m rho M X Inv0).
 Qed.
@@ -280,7 +428,7 @@ Theorem function_meets_s : forall fc
   meets_s I cd' cs' k (contract_of fc).
 Proof.
   intros fc cd' cs' k Wf Mt Hd Hs vals gh ps mem next iota F Lv Lg Lp Ok V SG.
-  pose proof Wf as (_ & (Gn & Pn & Cn) & Ex & _ & _ & _ & Rt & Nodes).
+  pose proof Wf as (_ & _ & _ & _ & _ & _ & Rt & Nodes).
   assert (Gr : forall n nd, nth_error (fn_nodes (fc_program fc)) n = Some nd ->
             op_ghost_free (List.length (sm_logical (contract_of fc))) (sm_params (contract_of fc)) (n_op nd)).
   { intros n nd Hn. exact (proj2 (Rt n nd Hn)). }
@@ -291,14 +439,36 @@ Proof.
     exact (defined_outside I cd _ _ rg rho M (n_op nd) (outside_sym _ _ _ _ Og) (Gr m nd Hn) (D nd Hn)).
   - intros e vs ps' mem' next' Cs. apply Hs in Cs as (m & rho & M & nd & X & Hn & Res).
     destruct (Lift m rho M X) as (rg & Xg & Og).
-    destruct (body_sound_s fc vals gh ps mem next iota F Wf Mt Ok V SG m rg M Xg)
-      as [(np' & Hnp & OkM & (iota' & Ki & VM & _) & SGM & Pa & Pp & Km & Fm) _].
-    destruct (Nodes m nd np' Hn Hnp) as (ow & outs & Nr & D & _).
+    destruct (body_sound_s fc vals gh ps mem next iota F Wf Mt Ok V SG m rg M Xg) as [Inv _].
     pose proof (exit_result_outside I _ _ rho rg M (n_op nd) e vs ps' mem' next' Og (Gr m nd Hn) Res) as Resg.
-    destruct (exit_post_s I (contract_of fc) vals gh ps iota iota' rg M F _ (n_op nd) ow e vs ps' mem' next'
-                Lv Lg Lp Gn Pn Cn Ex Pa Pp Ki VM (D rg SGM) (node_exit_s fc _ _ _ _ _ _ _ _ _ _ _ _ Nr Resg) Resg)
-      as (-> & -> & Post).
-    split; [exact Km|]. split; [exact Fm|]. split; [exact OkM|exact Post].
+    refine (binv_s_exit fc vals gh ps mem iota F m rg M nd e vs ps' mem' next' (function_wf_shape fc Wf) Lv Lg Lp _
+              Inv Resg).
+    intros np Hnp. destruct (Nodes m nd np Hn Hnp) as (ow & outs & Nr & D & _). exists ow.
+    split; [exact (node_exit_s fc _ _ _ _ _ _ _ _ _ _ _ _ Nr Resg)|exact (D rg)].
+Qed.
+
+(* The invariant of the states an execution reaches, between two valuations T
+   holds of. *)
+Lemma invariant_s_step_over : forall T fc F n rho M nd j ed rho1 M1, structurally_covered fc = true ->
+  (forall np, nth_error (fc_nodes fc) n = Some np -> node_sound_over T fc n nd np) -> T rho -> T rho1 ->
+  invariant_s fc F n rho M ->
+  nth_error (fn_nodes (fc_program fc)) n = Some nd -> nth_error (n_edges nd) j = Some ed ->
+  step I cs rho M (n_op nd) (e_kind ed) rho1 M1 -> stores_named (fn_contents (fc_program fc)) rho M (n_op nd) M1 ->
+  invariant_s fc F (e_target ed) rho1 M1 /\ frame_keeps F (mc_mem M) (mc_mem M1).
+Proof.
+  intros T fc F n rho M nd j ed rho1 M1 C Nd T0 T1 (np & Hnp & Ok & (iota & V & Cn) & SG) Hn Hj St Sn.
+  destruct (node_next T fc n nd np j ed iota rho M F rho1 M1 C (Nd np Hnp) T0 T1 Hn Hj Ok V Cn SG St Sn)
+    as (_ & Fk & Ok1 & npt & iota1 & Ht & _ & Vt & Ct & SGt).
+  split; [|exact Fk]. exists npt. split; [exact Ht|]. split; [exact Ok1|]. split; [|exact SGt].
+  exists iota1. split; [exact Vt|exact Ct].
+Qed.
+
+Lemma invariant_s_defined : forall T fc F n rho M nd,
+  (forall np, nth_error (fc_nodes fc) n = Some np -> node_sound_over T fc n nd np) -> T rho ->
+  invariant_s fc F n rho M -> defined I cd rho M (n_op nd).
+Proof.
+  intros T fc F n rho M nd Nd T0 (np & Hnp & Ok & (iota & V & Cn) & SG).
+  exact (node_defined T fc n nd np iota rho M F (Nd np Hnp) T0 Ok V Cn SG).
 Qed.
 
 (* MEM-023 with MEM-062: every finite prefix of an execution of a well-formed
@@ -309,22 +479,13 @@ Theorem prefix_sound_s : forall fc F n0 rho0 M0 n rho M, function_wf_s fc -> cal
   invariant_s fc F n rho M /\ frame_keeps F (mc_mem M0) (mc_mem M) /\
   forall nd, nth_error (fn_nodes (fc_program fc)) n = Some nd -> defined I cd rho M (n_op nd).
 Proof.
-  intros fc F n0 rho0 M0 n rho M Wf Mt Inv0 X. pose proof Wf as (C & _ & _ & _ & _ & _ & _ & Nodes).
-  induction X as [n rho M|n rho M nd j ed rho1 M1 n2 rho2 M2 Hn Hj St Sn X IH];
-    destruct Inv0 as (np & Hnp & Ok & (iota & V & Cn) & SG).
-  - split; [exists np; split; [exact Hnp|split; [exact Ok|split; [exists iota; split; [exact V|exact Cn]|exact SG]]]|].
-    split; [apply frame_keeps_refl|]. intros nd Hn.
-    destruct (Nodes n nd np Hn Hnp) as (ow & outs & Nr & D & _).
-    exact (proj1 (node_rule_sound_s fc _ _ _ ow outs Mt Nr iota rho M F Ok V Cn SG (D rho SG))).
-  - destruct (Nodes n nd np Hn Hnp) as (ow & outs & Nr & D & Edges).
-    destruct (node_rule_sound_s fc _ _ _ ow outs Mt Nr iota rho M F Ok V Cn SG (D rho SG)) as [_ Next].
-    destruct (Next _ _ _ St Sn) as (_ & Fk & s & Hs & SG1 & Ok1 & iota1 & _ & V1 & C1).
-    destruct (Edges j ed Hj) as (s' & Hs' & Eps). rewrite Hs in Hs'. injection Hs' as <-.
-    destruct (covered_edge_proof fc n nd j ed C Hn Hj) as (ep & Inep & En & Ej).
-    destruct (edge_arrives_s I fc ep s (e_target ed) iota1 rho1 M1 F (Eps ep Inep En Ej) SG1 V1 C1)
-      as (npt & Ht & Vt & Ct & SGt).
-    assert (Inv1 : invariant_s fc F (e_target ed) rho1 M1).
-    { exists npt. split; [exact Ht|]. split; [exact Ok1|]. split; [|exact SGt]. exists iota1. split; [exact Vt|exact Ct]. }
+  intros fc F n0 rho0 M0 n rho M Wf Mt Inv0 X.
+  induction X as [n rho M|n rho M nd j ed rho1 M1 n2 rho2 M2 Hn Hj St Sn X IH].
+  - split; [exact Inv0|]. split; [apply frame_keeps_refl|]. intros nd Hn.
+    exact (invariant_s_defined (fun _ => True) fc F n rho M nd (fun np Hnp => wf_node_sound fc n nd np Wf Mt Hn Hnp)
+             Logic.I Inv0).
+  - destruct (invariant_s_step_over (fun _ => True) fc F n rho M nd j ed rho1 M1 (proj1 Wf)
+                (fun np Hnp => wf_node_sound fc n nd np Wf Mt Hn Hnp) Logic.I Logic.I Inv0 Hn Hj St Sn) as [Inv1 Fk].
     destruct (IH Inv1) as (Inv2 & Fk2 & D2). split; [exact Inv2|]. split; [|exact D2].
     exact (frame_keeps_trans F _ _ _ Fk Fk2).
 Qed.
@@ -422,7 +583,7 @@ Proof.
     + intros E. subst x0. exact (Us _ Nm).
   - inversion H.
   - inversion H.
-  - inversion H.
+  - destruct H as [gh H]. inversion H.
   - cbn [exit_rule_s] in H. contradiction.
 Qed.
 
