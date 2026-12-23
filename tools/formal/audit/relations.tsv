@@ -10,6 +10,8 @@
 # open         assumed and not proven; keeps --complete from passing
 #
 #relation	status	by	why
+native_host_simulation	open	-	All pinned host entries, physical observations and reachable steps including failure and unwinding (NativeUnrCompose)
+native_definition_refinement	discharged	NativeKernelDefinitionRefinement.source_definition_refinement	Context::define in the captured program, used by the M7 boundary rule
 value_step_refines	discharged	NativeWitnesses.builder_value_step	the recursion of the arithmetic builder, closed on its fuel
 variable_step_refines	discharged	NativeWitnesses.builder_variable_step	the same
 conversion_step_refines	discharged	NativeWitnesses.builder_conversion_step	the same

@@ -39,7 +39,7 @@ Definition boundary i es o :=
 
 (* H, including observation of the original physical arguments and of
    the actual return object, is fixed before any invariant is chosen. *)
-Definition local_obligations H :=
+Definition native_host_simulation H :=
   forall f, f = entry_point \/ f = define_point ->
     (exists s, start H source_octets f s) /\
     forall s, start H source_octets f s ->
@@ -75,7 +75,7 @@ Proof.
     pose proof (definitions_ok x Ready) as Result. now rewrite Run in Result.
 Qed.
 
-Theorem compose : forall H, local_obligations H -> universal_native_refinement H.
+Theorem compose : forall H, native_host_simulation H -> universal_native_refinement H.
 Proof.
   intros H Local f Public. destruct (Local f Public) as [Can Start].
   split;[exact Can|]. intros s Begin.
