@@ -56,6 +56,10 @@ Print Assumptions NativeKernelGuardWalks.proof_walk.
 Print Assumptions NativeKernelGuardWalks.declared_walks.
 From CppL Require NativeKernelGuardEntry.
 Print Assumptions NativeKernelGuardEntry.gap_refused.
+From CppL Require NativeKernelGuardPasses.
+Print Assumptions NativeKernelGuardPasses.pinned_check_is.
+Print Assumptions NativeKernelGuardPasses.guard_is_inserted.
+Print Assumptions NativeKernelGuardPasses.guard_moves_the_counter.
 From CppL Require NativeKernelOpenRefusal.
 Print Assumptions NativeKernelOpenRefusal.kernel_refuses_gaps.
 Print Assumptions NativeKernelOpenRefusal.kernel_terminates_on_gaps.
