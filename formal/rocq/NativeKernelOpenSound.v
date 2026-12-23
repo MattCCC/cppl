@@ -4,10 +4,13 @@
    `candidate_run` is a call of `check` in the program with both files of the
    candidate changed. It runs as in the program of NativeKernelGuardText at
    every depth (`candidate_run_is`), so NativeKernelOpenRefusal and
-   NativeKernelOpenWhole speak of it. `guarded_define_builds` are the
-   definitions of the Contexts that runs of the guarded `define` build from the
-   default one, given any Definition objects, as NativeObligations.define_builds
-   are those of the pinned text; they are admitted (`guarded_builds_admitted`).
+   NativeKernelOpenWhole speak of it, and the statements registered for the
+   pinned `check` hold of it as well (`candidate_keeps_registered`).
+
+   `guarded_define_builds` are the definitions of the Contexts that runs of the
+   guarded `define` build from the default one, given any Definition objects, as
+   NativeObligations.define_builds are those of the pinned text; they are
+   admitted (`guarded_builds_admitted`).
 
    `candidate_sound`: a call under such a Context that publishes was given no
    gap, and it publishes the proposition it was given. That holds in every model
@@ -16,7 +19,7 @@
    published (`candidate_publishes_somewhere`). *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel EvidenceReplay ContextAdmission NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue
-  NativeCxxPlatform NativeCxxMachine NativeCxxLogic NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelInterface KernelEntry NativeObligations NativeKernelSoundness
+  NativeCxxPlatform NativeCxxMachine NativeCxxLogic NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelRepresentation NativeKernelInterface KernelEntry NativeObligations NativeKernelSoundness
   NativeKernelAdmittedContexts NativeKernelDefinitionWitnesses NativeKernelOpenObjects NativeKernelGuardText NativeKernelOpenCoverage NativeKernelOpenRefusal NativeKernelOpenWhole
   NativeKernelGuardDefineText NativeKernelGuardDefineRun NativeKernelOpenDefinition NativeKernelOpenDefinitionRefusal NativeKernelOpenDefinitionWhole.
 Import ListNotations.
@@ -26,6 +29,19 @@ Definition candidate_run (c : open_call) : option (outcome state rv) :=
   candidate (open_machine c) guarded_check_point (open_arguments c) (open_depth c) (open_before c).
 Theorem candidate_run_is : forall c, candidate_run c = open_run c.
 Proof. intros c. exact (candidate_check_runs _ _ _ _). Qed.
+
+(* The registered statements about `check`, native_kernel_exact and
+   native_kernel_terminates, of the candidate. Those about `define` are
+   NativeKernelOpenDefinitionWhole.candidate_definition_refinement and
+   every_definition_terminates. *)
+Theorem candidate_keeps_registered : forall c, callable c ->
+  ends_exactly c (candidate_run (open_of c)) /\
+  exists d, forall more, candidate (machine c) guarded_check_point [context_argument c; goal_argument c; evidence_argument c; limits_argument c] (d + more) (before c) <> None.
+Proof.
+  intros c Hc. pose proof Hc as (_ & _ & _ & _ & _ & _ & _ & R2 & R3 & _). apply lies_representable, prop_fits' in R2. apply lies_representable, evidence_fits in R3. split.
+  - rewrite candidate_run_is. exact (guarded_ends_exactly kernel_keeps_whole c Hc R2 R3).
+  - destruct (guarded_check_terminates (open_of c) (proj1 (registered_call_is_open c Hc R2 R3))) as [d H]. exists d. intros more. rewrite candidate_check_runs. exact (H more).
+Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* Contexts.                                                                *)
