@@ -3092,24 +3092,6 @@ math-selection-body-claim	compiler/driver/src/math_proofs.cpp	if (const auto pos
 math-selection-statement	compiler/driver/src/math_proofs.cpp	const auto position = proof::Body{*this, stream, law, location, obligations}.selected(sequent, range);	const std::optional<std::size_t> position{};	^e2e_math_selected_facts$
 math-selection-scope	compiler/driver/src/math_proof_selection.cpp	if (context[i] == domain)	if (true)	^e2e_math_selected_facts$
 math-selection-antecedent-named	compiler/driver/src/math_proof_selection.cpp	frame.premises.push_back({"antecedent " + std::to_string(frame.premises.size()), split->first});	frame.premises.push_back({{}, split->first});	^e2e_math_selected_facts$
-collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
-typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
-typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
-construction-witness-encloses	compiler/driver/src/math_constructions.cpp	const bool inner_guard = witness.tag == "guard_witness" && witness.slot >= base;	const bool inner_guard = false && witness.slot >= base;	^e2e_collection_constructions$
-construction-concat-second-guard	compiler/driver/src/math_constructions.cpp	index(d), length(d)), guard_witness(base + 2));	index(d), length(d)), guard_witness(base + 1));	^e2e_collection_constructions$
-construction-extensional-sizes	compiler/driver/src/math_constructions.cpp	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_b, n)), from, n);	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_a, n)), from, n);	^e2e_collection_constructions$
-construction-difference-negates	compiler/driver/src/math_constructions.cpp	second = negated(second);	(void)0;	^e2e_collection_constructions$
-construction-put-member	compiler/driver/src/math_constructions.cpp	if (tag == "insert" || tag == "put") {	if (tag == "insert") {	^e2e_collection_constructions$
-boolean-literal-decided	compiler/driver/src/math_encode.cpp	if (value == N{"top"} || value == N{"bottom"})	if (false)	^e2e_typed_conversions$
-construction-read-nested	compiler/driver/src/math_constructions.cpp	check(fact.has_value(), n,	check(true, n,	^e2e_collection_constructions$
-construction-classifies-typed	compiler/driver/src/math_mode.cpp	if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&	if (next.is_punctuator("{") && construction_name(it->text) && !names.contains(it->text) &&	^e2e_collection_constructions$
-construction-term-position	compiler/driver/src/math_collection_values.cpp	check(!reads_construction(value), n,	check(true, n,	^e2e_collection_constructions$
-construction-slice-defined	compiler/driver/src/math_constructions.cpp	check(defined(args[1], args[2]) && defined(args[2], size_of(args[0], n)), n,	check(defined(args[1], args[2]), n,	^e2e_collection_constructions$
-construction-slice-offset	compiler/driver/src/math_constructions.cpp	return args[1] == N{"nat_lit"} ? index(by) : binary("add", move(args[1], by), index(by));	return index(by);	^e2e_collection_constructions$
-sequence-membership-bound	compiler/driver/src/math_constructions.cpp	auto bound = binary("lt", j, size_of(shifted(sequence_under, from, depth, n), n));	auto bound = binary("le", j, size_of(shifted(sequence_under, from, depth, n), n));	^e2e_collection_constructions$
-construction-nested-inside	compiler/driver/src/math_constructions.cpp	check(!inner && guarded_below(bound) <= limit, n,	check(!inner || guarded_below(bound) <= limit, n,	^e2e_collection_constructions$
-construction-term-budget	compiler/driver/src/math_collection_values.cpp	check(fits(term, budget), n,	check(fits(term, budget) || budget == 0, n,	^e2e_collection_constructions$
-collection-literal-size	compiler/driver/src/math_constructions.cpp	return {"nat_lit", collection.parts.size() - 1};	return {"nat_lit", collection.parts.size()};	^e2e_collection_literals$
 math-citation-earlier	compiler/driver/src/math_citation.cpp	if (entry->second.span.offset < horizon) {	if (true) {	^e2e_math_cited_laws$
 math-citation-one-name	compiler/driver/src/math_citation.cpp	if (count != 1)	if (count == 0)	^e2e_math_cited_laws$
 math-citation-refusal	compiler/driver/src/math_citation.cpp	if (!found->refusal.empty())	if (false)	^e2e_math_cited_laws$
@@ -3148,6 +3130,24 @@ math-reading-quotient	compiler/driver/src/math_elaboration.cpp	check(d == declar
 math-reading-numeral	compiler/driver/src/math_encode.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
 math-reading-scalar-numeral	compiler/driver/src/math_scalar.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
 math-reading-division	compiler/driver/src/math_parser.cpp	if (!concrete && division(input))	if (false && !concrete && division(input))	^e2e_math_law_reading$
+collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
+typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
+typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
+construction-witness-encloses	compiler/driver/src/math_constructions.cpp	const bool inner_guard = witness.tag == "guard_witness" && witness.slot >= base;	const bool inner_guard = false && witness.slot >= base;	^e2e_collection_constructions$
+construction-concat-second-guard	compiler/driver/src/math_constructions.cpp	index(d), length(d)), guard_witness(base + 2));	index(d), length(d)), guard_witness(base + 1));	^e2e_collection_constructions$
+construction-extensional-sizes	compiler/driver/src/math_constructions.cpp	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_b, n)), from, n);	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_a, n)), from, n);	^e2e_collection_constructions$
+construction-difference-negates	compiler/driver/src/math_constructions.cpp	second = negated(second);	(void)0;	^e2e_collection_constructions$
+construction-put-member	compiler/driver/src/math_constructions.cpp	if (tag == "insert" || tag == "put") {	if (tag == "insert") {	^e2e_collection_constructions$
+boolean-literal-decided	compiler/driver/src/math_encode.cpp	if (value == N{"top"} || value == N{"bottom"})	if (false)	^e2e_typed_conversions$
+construction-read-nested	compiler/driver/src/math_constructions.cpp	check(fact.has_value(), n,	check(true, n,	^e2e_collection_constructions$
+construction-classifies-typed	compiler/driver/src/math_mode.cpp	if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&	if (next.is_punctuator("{") && construction_name(it->text) && !names.contains(it->text) &&	^e2e_collection_constructions$
+construction-term-position	compiler/driver/src/math_collection_values.cpp	check(!reads_construction(value), n,	check(true, n,	^e2e_collection_constructions$
+construction-slice-defined	compiler/driver/src/math_constructions.cpp	check(defined(args[1], args[2]) && defined(args[2], size_of(args[0], n)), n,	check(defined(args[1], args[2]), n,	^e2e_collection_constructions$
+construction-slice-offset	compiler/driver/src/math_constructions.cpp	return args[1] == N{"nat_lit"} ? index(by) : binary("add", move(args[1], by), index(by));	return index(by);	^e2e_collection_constructions$
+sequence-membership-bound	compiler/driver/src/math_constructions.cpp	auto bound = binary("lt", j, size_of(shifted(sequence_under, from, depth, n), n));	auto bound = binary("le", j, size_of(shifted(sequence_under, from, depth, n), n));	^e2e_collection_constructions$
+construction-nested-inside	compiler/driver/src/math_constructions.cpp	check(!inner && guarded_below(bound) <= limit, n,	check(!inner || guarded_below(bound) <= limit, n,	^e2e_collection_constructions$
+construction-term-budget	compiler/driver/src/math_collection_values.cpp	check(fits(term, budget), n,	check(fits(term, budget) || budget == 0, n,	^e2e_collection_constructions$
+collection-literal-size	compiler/driver/src/math_constructions.cpp	return {"nat_lit", collection.parts.size() - 1};	return {"nat_lit", collection.parts.size()};	^e2e_collection_literals$
 collection-literal-position	compiler/driver/src/math_constructions.cpp	arm(binary("eq", index(k - 1), N{"nat_lit", k - 1}),	arm(binary("eq", index(k - 1), N{"nat_lit", k}),	^e2e_collection_literals$
 collection-literal-element-type	compiler/driver/src/math_constructions.cpp	check(type_of(value) == element, written_element,	check(true, written_element,	^e2e_collection_literals$
 collection-literal-empty-membership	compiler/driver/src/math_constructions.cpp	return args.size() < 2 ? N{"bottom"} : element(element, 1, depth);	return args.size() < 2 ? N{"top"} : element(element, 1, depth);	^e2e_collection_literals$
@@ -3160,29 +3160,6 @@ collection-literal-scalar-certificate	compiler/driver/src/math_scalar.cpp	refuse
 collterm-parameter-type	compiler/artifact/src/evidence_collection_terms.cpp	function.parts[0].parts[0] != parameter)	(function.parts[0].parts[0] != parameter && parameter.tag.empty()))	^unit_collection_terms_test$
 collterm-segment-limit	compiler/artifact/src/evidence_collection_terms.cpp	require(term.parts.size() - 1 <= kMaxCollectionSegments,	require(term.parts.size() - 1 <= kMaxCollectionSegments + 1,	^unit_collection_terms_test$
 collterm-segment-length	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*segment.length, context).tag == "natural",	require(!infer_type(*segment.length, context).tag.empty(),	^unit_collection_terms_test$
-math-citation-earlier	compiler/driver/src/math_citation.cpp	if (entry->second.span.offset < horizon) {	if (true) {	^e2e_math_cited_laws$
-math-citation-one-name	compiler/driver/src/math_citation.cpp	if (count != 1)	if (count == 0)	^e2e_math_cited_laws$
-math-citation-refusal	compiler/driver/src/math_citation.cpp	if (!found->refusal.empty())	if (false)	^e2e_math_cited_laws$
-math-citation-directive	compiler/driver/src/math_citation.cpp	if (text.contains('#'))	if (false)	^e2e_math_cited_laws$
-math-citation-body	compiler/driver/src/math_citation.cpp	if (body && !found->proof)	if (body)	^e2e_math_cited_laws$
-math-citation-named-clause	compiler/driver/src/math_citation.cpp	found->proof != nullptr	false	^e2e_math_cited_laws$
-math-citation-settled	compiler/driver/src/math_citation.cpp	proof::Body{*this, stream, *law, location, obligations}.settle(owed);	(void)owed;	^e2e_math_cited_laws$
-math-citation-undone	compiler/driver/src/math_citation.cpp	obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());	(void)owed;	^e2e_math_cited_laws$
-math-citation-trusted	compiler/driver/src/math_mode.cpp	if (decl.trusted)	if (false)	^e2e_math_cited_laws$
-math-citation-member	compiler/driver/src/math_mode.cpp	if (decl.owner)	if (false)	^e2e_math_cited_laws$
-math-citation-parameter	compiler/driver/src/math_mode.cpp	if (type && !it->is_punctuator("@") && !it->is_identifier("bool"))	if (type && !it->is_punctuator("@") && it->is_identifier("bool"))	^e2e_math_cited_laws$
-math-citation-scalar-binders	compiler/driver/src/math_scalar.cpp	std::ranges::all_of(n[0].parts, bound)	(std::ranges::all_of(n[0].parts, bound) || true)	^e2e_math_cited_laws$
-math-citation-scalar-facts	compiler/driver/src/math_scalar.cpp	!beyond(beyond, n[1])	true	^e2e_math_cited_laws$
-math-concrete-quotient	compiler/driver/src/math_concrete.cpp	(natural ? "natDiv" : "truncDiv")	(natural ? "natDiv" : "euclidDiv")	^e2e_math_cited_laws$
-math-concrete-remainder	compiler/driver/src/math_concrete.cpp	(natural ? "natMod" : "truncMod")	(natural ? "natMod" : "euclidMod")	^e2e_math_cited_laws$
-math-concrete-difference	compiler/driver/src/math_concrete.cpp	(n.text == "-" && !natural)	(n.text == "-")	^e2e_math_cited_laws$
-math-concrete-bound	compiler/driver/src/math_concrete.cpp	owed.push_back(std::move(bound));	(void)bound;	^e2e_math_cited_laws$
-math-concrete-divided	compiler/driver/src/math_concrete.cpp	divided = choice;	(void)divided;	^e2e_math_cited_laws$
-math-concrete-order	compiler/driver/src/math_concrete.cpp	const bool swapped = n.text.starts_with('>');	const bool swapped = true;	^e2e_math_cited_laws$
-math-concrete-strict-order	compiler/driver/src/math_concrete.cpp	return proposition(n.text.ends_with('=') ?	return proposition(true ?	^e2e_math_cited_laws$
-math-concrete-literal	compiler/driver/src/math_concrete.cpp	if ((literal.text == "true") == (n.text == "=="))	if ((literal.text == "true") != (n.text == "=="))	^e2e_math_cited_laws$
-math-concrete-hidden	compiler/driver/src/math_concrete.cpp	if (scope.contains(binder.text))	if (false)	^e2e_math_cited_laws$
-math-concrete-integers	compiler/driver/src/math_concrete.cpp	const auto domain = type ? type : std::optional{scalar("@Z", n)};	const auto domain = type;	^e2e_math_cited_laws$
 collterm-segment-bound	compiler/artifact/src/evidence_collection_terms.cpp	require(*segment.guard == N{"lt", 0, {N{"ref", slot}, rebase(*segment.length, slot, slot + 1)}},	require(segment.guard->tag == "lt",	^unit_collection_terms_test$
 collterm-segment-element	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*segment.body, inner) == element,	require(!infer_type(*segment.body, inner).tag.empty(),	^unit_collection_terms_test$
 collterm-set-decidable	compiler/artifact/src/evidence_collection_terms.cpp	(void)choice_type(N{"choice", 0, {p, N{"nat_lit"}, N{"nat_lit"}}}, context);	(void)infer_type(p, context);	^unit_collection_terms_test$

@@ -1414,7 +1414,6 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   by the kernel as any other: nothing is added to the reader, the kernel
   or the trusted base, and a false claim beside the same facts is refused
   as before (SCHEMA-097, `e2e_math_selected_facts`).
-
 - The body of a mathematical Law cites any earlier Law over mathematical
   domains. Until now `exact`, `let` and `rewrite` took facts in scope and
   Laws that are typed claims, so a Law with a type parameter or a named
@@ -1426,15 +1425,6 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   one whose statement has no typed form or no proof there are refused by
   name. Nothing is added to the reader, the kernel or the trusted base
   (SCHEMA-098, SCHEMA-099, `e2e_math_cited_laws`).
-### Fixes
-
-- The resource checker of the memory safety profile refuses a certificate in
-  which an assignment, a read or a call's result saves the value it replaces
-  in a variable of another type (`SPEC.md` MEM-020). It did not compare the
-  two types, and neither did its Rocq procedure. The proof evidence speaks
-  only of the values of each variable's type, so where a byte's 5 was saved in
-  a boolean the kernel proved, rightly, that no boolean is above one, and a
-  certificate could state that control never reaches a write that an execution
 - A Law over mathematical domains whose written proof names an earlier Law
   that is proven as a mathematical one is a mathematical Law itself, so its
   proof can pass types, as in `let e = same(@Seq<@Z>, q);`, and cite typed
@@ -1445,6 +1435,15 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   numeral, `/` and `%` in a mathematical Law say what to write instead
   (SCHEMA-008, SCHEMA-012, SCHEMA-027, SCHEMA-037, `e2e_math_law_reading`).
 
+### Fixes
+
+- The resource checker of the memory safety profile refuses a certificate in
+  which an assignment, a read or a call's result saves the value it replaces
+  in a variable of another type (`SPEC.md` MEM-020). It did not compare the
+  two types, and neither did its Rocq procedure. The proof evidence speaks
+  only of the values of each variable's type, so where a byte's 5 was saved in
+  a boolean the kernel proved, rightly, that no boolean is above one, and a
+  certificate could state that control never reaches a write that an execution
   reaches, through a pointer that designates nothing. No program is affected:
   the lowering gives both variables one type, so only a certificate that no
   compile writes was accepted, and no release has the profile
