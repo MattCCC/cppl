@@ -983,8 +983,10 @@ The short induction statement ends with `;`.
 ## 49. Canonical formatting
 
 Use the shared `cppl-format` engine through CLI, LSP or CI. Layout changes only
-whitespace: `==>`, `<==>` and a match arm's `=>` stay contiguous wherever
-they are written. Clauses require one
+whitespace: `==>`, `<==>` and an arm's `=>` stay contiguous wherever
+they are written. A preprocessor directive that holds one of them, a
+quantifier or a word that opens a C++L declaration or clause is left as
+written, its spacing included. Clauses require one
 space before `(`, occur on continuation lines, and stand in grammar order. A contracted body's `{` is on the next line at declaration
 indentation. The braces of a dependent type open no block: they are closed up
 as its parentheses are, `@Sigma(@Z n){@N} x`, also where the type is the result

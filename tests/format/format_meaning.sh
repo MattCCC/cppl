@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CASE-006 CASE-017 INDUCT-001 PROOF-012
+# SPEC: CASE-004 CASE-006 CASE-017 INDUCT-001 PROOF-012 WORD-003
 # Formatting keeps the meaning of a unit (GRAMMAR.md 49). Each unit named here
 # is written out of layout under fixtures/negative/format/, so
 # `cppl-format --check` refuses it. `cppl-format -i` changes its whitespace
@@ -139,5 +139,15 @@ laid_out arm_strings 2 '   b'
 laid_out arm_strings 1 ' )"));'
 laid_out arm_strings 1 '            exact stays(n, sizeof("a\'
 laid_out arm_strings 1 '   b"));'
+
+# A macro whose body holds the arrow of a proof arm or of a match arm: the
+# directive keeps every byte, so the arms it expands to still parse, while the
+# code around it is laid out.
+roundtrip macro_arrow
+laid_out macro_arrow 1 '#define OTHERS Flag::off => {} unnamed(v) => {}'
+laid_out macro_arrow 1 '#define  FLIPPED( c )  match(c) {Red=>Blue, Blue  =>  Red}'
+laid_out macro_arrow 1 '    proves (flip(flip(c)) == c);'
+laid_out macro_arrow 1 '    ensures (result == 0)'
+laid_out macro_arrow 1 '    return f(Flag::on);'
 
 echo "cppl-format keeps the meaning of every unit it lays out"
