@@ -306,6 +306,7 @@ assumptions of what follows, and all are closed.
 | `NativeUnrBufferAgreement` | Each contract as a statement about the library operation of `source_host` on the store client code sees, and `handed`, what client code is given for a result that points into the storage |
 | `NativeUnrBufferRuns` | The same as runs of the machine of `source_host`: from the program of the library operation to what follows it |
 | `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, and `nearer`, the well-founded order in which each step of a run that stops goes down |
+| `NativeUnrBufferGetters` | The contracts of `capacity` and `data`, the two member functions the kernel's text never calls |
 
 A contract holds for every platform and every store in which the buffer is
 represented. `buffer_at` says what that is: the header is the content of the
@@ -323,6 +324,14 @@ The contracts cover the default constructor, the destructor, `size`,
 `operator[]`, the conversion to a span, `push_back` of an lvalue and of a
 temporary, `pop_back`, `clear` and `reserve`. `kernel_uses_covered` proves by
 computation that the kernel's text does nothing else with a buffer.
+
+The class has six more member functions with a body. `kernel_members_covered`
+lists all sixteen; the operations that copy or move a buffer are deleted.
+`max_size`, `allocate`, `relocate` and `append` are called by the
+member functions above and are proved as parts of them. Nothing in the
+kernel's text calls `capacity` or `data`, and the library of `source_host` has
+no operation for them, so the host owes nothing for them. Each has a contract
+all the same: it returns what the header holds and changes nothing.
 
 The allocator is asked what the library operation asks. Take a platform that
 answers at the operation as the buffer's state says: its spare capacity is
