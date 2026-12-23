@@ -203,8 +203,11 @@ check "$(document "$truth" "$closed" "$(terminal '(fn 0 (natural 0) (prop 0))' "
 # is an equivalence and that each lift the Law uses respects it, and a
 # value of the quotient is observed by nothing but its lifts and equality.
 entry() {
+    local kind=typed: goal=$identity proof=$trivial
+    # A numeric reading and a scalar certificate have goals without atoms.
+    if [[ $2 != '(law '* ]]; then kind=typed:scalar: goal=$truth proof=$closed; fi
     printf ' (ReplayObligation %s (L) %s (Some %s) (Schema %s))' \
-        "$(hex "typed:$(printf '%064d' "$1")")" "$identity" "$trivial" "$(hex "schema1 $2")"
+        "$(hex "$kind$(printf '%064d' "$1")")" "$goal" "$proof" "$(hex "schema1 $2")"
 }
 documents() {
     local entries='' n=0 s
@@ -235,6 +238,13 @@ refuse "$reflexive" "$transitive" "$swap"
 refuse "$reflexive" "$symmetric" "$swap"
 refuse "$(over "$C" '' '(eq 0 (fst 0 (ref 0)) (fst 0 (ref 0)))' '')" "$symmetric" "$transitive" "$swap"
 refuse "$swap" "$reflexive" "$symmetric" "$transitive"
+# The structural and the numeric reading of a typed Law state one proposition:
+# a claim counts, and a Law cites it, in either. A scalar certificate
+# (SCHEMA-012) is no typed Law, whatever it states.
+in_form() { printf '%s' "${2/#"(law "/"($1 "}"; }
+prove "$reflexive" "$symmetric" "$transitive" "$(in_form numeric "$swap")"
+prove "$(in_form numeric "$reflexive")" "$symmetric" "$(in_form numeric "$transitive")" "$swap"
+refuse "$(in_form scalar "$reflexive")" "$symmetric" "$transitive" "$swap"
 # A lift is used after its independence claim, which alone may state it
 # first; a named premise makes another statement. The claim counts whatever
 # the order of the definitions block that states it.

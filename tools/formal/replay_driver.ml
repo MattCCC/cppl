@@ -549,9 +549,9 @@ let terminal earlier ctx premises conclusion edge goal =
    quotient, a lift and the relation of a quotient have the code of their
    declaration with every index of the block resolved, so the codes of a
    claim and of the Law agree whatever the order of their blocks. Equality
-   at a quotient is the code of its relation; the earlier typed claims of
-   the same kind are the claims a Law may cite. A quotient anywhere but as
-   the type of a parameter or of a bound variable, an equality that is not
+   at a quotient is the code of its relation; the earlier typed Laws are the
+   claims a Law may cite, whichever reading proved them. A quotient anywhere
+   but as the type of a parameter or of a bound variable, an equality that is not
    between two values of one quotient and a written `quotient_eq` refuse
    the Law; a node over a slot that the reader expands or resolves, such as
    a collection term, a dependent type and a lift argument that is not a
@@ -573,7 +573,7 @@ let rec admitted = function
   | Atom _ -> true
 let quotient_operations = ["add"; "sub"; "mul"; "toInt"; "size"; "value"; "fst"; "snd"; "pair"; "natSub";
                            "natDiv"; "natMod"; "truncDiv"; "truncMod"; "euclidDiv"; "euclidMod"]
-let quotient_law earlier kind ctx given conclusion entries =
+let quotient_law earlier ctx given conclusion entries =
   let codes = Stdlib.Hashtbl.create 64 in
   let intern w =
     match Stdlib.Hashtbl.find_opt codes w with
@@ -711,12 +711,14 @@ let quotient_law earlier kind ctx given conclusion entries =
                           (match r with Form [Atom "prop"; _] -> None | _ -> Some (typ r))))
       | None -> None) (Stdlib.List.fold_left used [] parts) in
     (statement, quotients, lifts) in
-  (* The claims: the earlier typed Laws of the same kind, each read by its
-     own block. One that this reading cannot state is no claim. *)
+  (* The claims: the earlier typed Laws, each read by its own block. The
+     structural and the numeric reading state one proposition; a scalar
+     certificate is no typed Law. One that this reading cannot state is no
+     claim. *)
   let claims = Stdlib.Hashtbl.fold (fun _ (_, _, _, source) found ->
     match source with
-    | Form (Atom k :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) :: Form (Atom "given" :: Atom "0" :: g) ::
-            q :: _ :: block) when k = kind ->
+    | Form (Atom ("law" | "numeric") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::
+            Form (Atom "given" :: Atom "0" :: g) :: q :: _ :: block) ->
         let declared = match block with [Form (Atom "definitions" :: Atom "0" :: es)] -> es | _ -> [] in
         (try let (statement, _, _) = reading declared in statement c g q :: found
          with Nonlogical | Misaligned -> found)
@@ -727,7 +729,7 @@ let quotient_law earlier kind ctx given conclusion entries =
   if not (quotient_check quotients (lifts (conclusion :: given)) equality exemptable claims scope facts goal)
   then raise Misaligned
 let quotients earlier = function
-  | Form (Atom kind :: Atom _ :: Form (Atom "context" :: Atom "0" :: ctx) :: Form (Atom "given" :: Atom "0" :: given) ::
+  | Form (Atom _ :: Atom _ :: Form (Atom "context" :: Atom "0" :: ctx) :: Form (Atom "given" :: Atom "0" :: given) ::
           conclusion :: edge :: block) ->
       if Stdlib.List.exists (mentions "quotient_eq") (conclusion :: edge :: Stdlib.List.append ctx given) then
         raise Misaligned;
@@ -738,7 +740,7 @@ let quotients earlier = function
            if not (Stdlib.List.for_all (fun t -> quotient_type t || admitted t) ctx &&
                    Stdlib.List.for_all admitted (conclusion :: given) && not (mentions "quot" edge))
            then raise Misaligned;
-           (try quotient_law earlier kind ctx given conclusion entries with Nonlogical -> ())
+           (try quotient_law earlier ctx given conclusion entries with Nonlogical -> ())
        | _ -> ())
   | _ -> ()
 

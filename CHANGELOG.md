@@ -347,11 +347,12 @@ the only assurance for production code (`README.md`, "Status").
   SCHEMA-091, `unit_evidence_test`, `formal_coq_typed_replay_boundary`).
 - The extracted reference checker decides a typed Law over a quotient again
   (`quotient_check`, proven sound in `TypedLawReplay.v` over the reading of a
-  quotient as its carrier). It refuses such a Law unless earlier claims state
-  the relation an equivalence and each lift used independent of the
-  representative, and refuses a quotient value observed other than by
-  equality or a lift, a quotient type inside another type and a written
-  `quotient_eq` (SCHEMA-086 to SCHEMA-088, `formal_coq_typed_replay_boundary`).
+  quotient as its carrier). It refuses such a Law unless earlier claims, in
+  either reading of a typed Law, state the relation an equivalence and each
+  lift used independent of the representative, and refuses a quotient value
+  observed other than by equality or a lift, a quotient type inside another
+  type and a written `quotient_eq` (SCHEMA-086 to SCHEMA-088,
+  `formal_coq_typed_replay_boundary`, `formal_coq_typed_quotients`).
   The evidence reader reads a quotient Law's definitions before its
   statement and types `pair(a, b)`. Verification results are unchanged.
   Verification results change: Laws proven by `induction` and by a written

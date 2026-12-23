@@ -3200,6 +3200,8 @@ replay-quotient-exempt	tools/formal/replay_driver.ml	let exemptable = not (	let 
 replay-quotient-canonical	tools/formal/replay_driver.ml	-> Form [Atom "#quot"; canonical.(j)] |	-> Form [Atom "#quot"; Atom (Stdlib.string_of_int j)] |	^formal_coq_typed_replay_boundary$
 replay-quotient-admitted	tools/formal/replay_driver.ml	Stdlib.List.for_all admitted (conclusion :: given)	true	^formal_coq_typed_replay_boundary$
 replay-quotient-forged	tools/formal/replay_driver.ml	Stdlib.List.exists (mentions "quotient_eq")	Stdlib.List.exists (mentions "#none")	^formal_coq_typed_replay_boundary$
+replay-quotient-readings	tools/formal/replay_driver.ml	Form (Atom ("law" | "numeric") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	Form (Atom "law" :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	^formal_coq_typed_replay_boundary$
+replay-quotient-scalar	tools/formal/replay_driver.ml	Form (Atom ("law" | "numeric") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	Form (Atom ("law" | "numeric" | "scalar") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	^formal_coq_typed_replay_boundary$
 REPLAY
 )
 
