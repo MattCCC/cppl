@@ -583,10 +583,28 @@ N Body::lemma(std::size_t position) const {
 }
 
 std::size_t Body::proven(const Sequent& claim, const source::SourceRange& part) {
-    const auto position = laws.emit(law, claim, nullptr, false, part, obligations);
-    if (!position)
-        reject(law, "typed Law is not proven");
-    return *position;
+    const auto budget = laws.available;
+    try {
+        const auto position = laws.emit(law, claim, nullptr, false, part, obligations);
+        if (!position)
+            reject(law, "typed Law is not proven");
+        return *position;
+    } catch (const ProofFailure&) {
+        // SCHEMA-097. The failed reading left no claim. The claim is refused
+        // by the reason of that reading, and with what that reading spent,
+        // unless a selection of its facts proves it.
+        const auto spent = laws.available;
+        laws.available = budget;
+        if (const auto position = selected(claim, part))
+            return *position;
+        laws.available = spent;
+        throw;
+    }
+}
+
+N Body::restated(const N& facts, const std::vector<Premise>& premises, N proposition) const {
+    Restated{facts, premises}.apply(proposition);
+    return proposition;
 }
 
 // SCHEMA-070. The claim of a body is the declared sequent. A body of one
@@ -853,8 +871,25 @@ std::size_t TypedLaws::automatic(const frontend::TokenStream& stream, const Node
     } catch (const Error&) {
         restore();
     }
-    if (!opaque)
-        std::rethrow_exception(failure);
-    return direct(true);
+    std::optional<std::size_t> spent;
+    if (opaque) {
+        try {
+            return direct(true);
+        } catch (const ProofFailure&) {
+            failure = std::current_exception();
+            spent = available;
+            restore();
+        }
+    }
+    // SCHEMA-097. Last, the claim over a selection of the facts. A Law that
+    // this does not prove either is refused as before: by the failure of its
+    // last reading, and with what that reading spent.
+    const auto position = proof::Body{*this, stream, law, location, obligations}.selected(sequent, range);
+    location = declared;
+    if (position)
+        return *position;
+    if (spent)
+        available = *spent;
+    std::rethrow_exception(failure);
 }
 } // namespace cppl::driver::math

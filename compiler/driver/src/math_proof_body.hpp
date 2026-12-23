@@ -70,8 +70,18 @@ struct Body {
     static bool reaches(const Node& goal, const std::vector<Node>& terms);
     N lemma(std::size_t position) const;
     // A claim the automation proves: `emit` outside a trial gives a
-    // position or throws.
+    // position or throws. A claim it does not prove as it stands is tried
+    // over a selection of its facts (SCHEMA-097).
     std::size_t proven(const Sequent& claim, const source::SourceRange& part);
+    // SCHEMA-077. A proposition as the reader reads it, stated again beside
+    // `premises`, which `facts` lists as the reader reads them: each read
+    // names what states its condition. A read whose condition nothing
+    // states keeps it, and the reader refuses a claim that carries it.
+    N restated(const N& facts, const std::vector<Premise>& premises, N proposition) const;
+    // math_proof_selection.cpp, SCHEMA-097. The claim of a sequent through
+    // the claim over a selection of its facts, or nothing: an attempt that
+    // leads to no proof leaves no claim behind.
+    std::optional<std::size_t> selected(const Sequent& declared, const source::SourceRange& range);
     std::size_t finish(const Sequent& declared, std::vector<N> steps, std::size_t last,
                        const source::SourceRange& range);
     std::size_t run(const Sequent& declared, Statements statements, const source::SourceRange& range);

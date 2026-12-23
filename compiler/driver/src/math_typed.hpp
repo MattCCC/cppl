@@ -49,6 +49,9 @@ struct Sequent {
 struct Application {
     std::string_view law;
     const std::vector<Node>* arguments{};
+    // SCHEMA-097. In place of a named Law: the claim of the unit at this
+    // position, used at the binders of the sequent in order.
+    std::optional<std::size_t> claim{};
 };
 struct Encode;
 // Whether the typed path can state this expression at all.
@@ -89,12 +92,18 @@ struct TypedLaws {
     // SCHEMA-077. What an earlier Law concludes at written arguments in the
     // scope of a sequent, as the reader states it. The sequent's goal is not read.
     artifact::SchemaNode concluded(const Node& law, const Sequent& sequent, const Application& application);
+    // SCHEMA-097. Whether the reader states a sequent in the scalar
+    // representation (SCHEMA-068). Nothing is claimed.
+    bool observable(const Sequent& sequent);
     // SCHEMA-089, SCHEMA-091. An edge the reader checks in place of
     // `assumption` after the steps, with written terms of the sequent.
     struct Terminal {
         std::string tag;
         std::size_t slot{};
         std::vector<Node> terms{};
+        // SCHEMA-097. Further terms that no source writes, as the reader
+        // reads them.
+        std::vector<artifact::SchemaNode> read{};
     };
     // RFC 0066. The Laws of the unit as written, by name.
     std::map<std::string, const Node*> written;

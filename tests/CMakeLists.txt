@@ -1548,6 +1548,7 @@ cppl_add_script_test(e2e_math_value_bindings e2e/math_value_bindings.sh $<TARGET
 cppl_add_script_test(e2e_math_proof_statements e2e/math_proof_statements.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_proof_induction e2e/math_proof_induction.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_proof_bool_cases e2e/math_proof_bool_cases.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_math_selected_facts e2e/math_selected_facts.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_proof_grammar e2e/math_proof_grammar.sh $<TARGET_FILE:cppl-recheck>)
 # The abstract algebra and orders of <cppl/algebra.hpp>, proven once and
 # applied at concrete carriers (SPEC.md SCHEMA-067, SCHEMA-070).
