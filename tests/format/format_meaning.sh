@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# SPEC: CASE-004 CASE-006 CASE-017 INDUCT-001 PROOF-012 WORD-003
+# SPEC: CASE-004 CASE-006 CASE-017 CONTRACT-003 CONTRACT-024 INDUCT-001 PROOF-012 WORD-003
 # Formatting keeps the meaning of a unit (GRAMMAR.md 49). Each unit named here
 # is written out of layout under fixtures/negative/format/, so
 # `cppl-format --check` refuses it. `cppl-format -i` changes its whitespace
 # only and gives a unit that `--check` accepts and a second pass leaves alone,
 # and the formatted unit rechecks to the evidence the written one had in every
 # standard: only source positions and the identities derived from them may
-# move. Each unit once lost letters, a brace or the value of a string to its
-# layout; the lines checked after it are those the layout moves.
+# move. Each unit once lost letters, a brace, a comment or the value of a
+# string to its layout; the lines checked after it are those the layout moves.
 set -euo pipefail
 
 CPPL="$1"
@@ -149,5 +149,22 @@ laid_out macro_arrow 1 '#define  FLIPPED( c )  match(c) {Red=>Blue, Blue  =>  Re
 laid_out macro_arrow 1 '    proves (flip(flip(c)) == c);'
 laid_out macro_arrow 1 '    ensures (result == 0)'
 laid_out macro_arrow 1 '    return f(Flag::on);'
+
+# Comments in every place of a contract, one of them holding an address: none
+# is dropped, and each stays on the line it shares, or on a line of its own at
+# the indentation of the clauses. What follows a line comment begins a line.
+roundtrip clause_comments
+laid_out clause_comments 1 'verified int bounded(int x) /* the input */ // as given'
+laid_out clause_comments 1 '    // the premise'
+laid_out clause_comments 1 '    /* of a caller,'
+laid_out clause_comments 1 '       on two lines */'
+laid_out clause_comments 1 '    expects /* the caller owes this */ (x > 0) /* see http://example.com/bound */'
+laid_out clause_comments 1 '    ensures // what it is worth'
+laid_out clause_comments 1 '        (result == x) // no more'
+laid_out clause_comments 1 '    // and no less'
+laid_out clause_comments 1 '    ;'
+laid_out clause_comments 1 '        : level(start) {}'
+laid_out clause_comments 1 '        invariant (true) /* always */'
+laid_out clause_comments 1 '    proves /* that */ (x == x) // of itself'
 
 echo "cppl-format keeps the meaning of every unit it lays out"
