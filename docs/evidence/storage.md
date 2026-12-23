@@ -1195,8 +1195,9 @@ since named contents are stored in one leaf, and the checker's rules are as
 they were. So a division by a member that a test of the same member bounds, by
 a member holding a value written, after a compound assignment, with another
 member written in between, through a local pointer to the object, by a member
-of a member of class type, and by a member written in the body of the loop
-that divides by it is `Checked`; a member written between the test and the
+of a member of class type, by a member that no route into a meet wrote since,
+and by a member written in the body of the loop that divides by it is
+`Checked`; a member written between the test and the
 use, a test of one member or object and a division by another, an element of
 an array member, a member only an initialization wrote, a member routes that
 wrote it meet with, and a member written before the loop whose body divides by
