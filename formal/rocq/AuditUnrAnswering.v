@@ -1,0 +1,10 @@
+From CppL Require Import NativeUnrAnswering.
+
+Print Assumptions NativeUnrAnswering.label_exists.
+Print Assumptions NativeUnrAnswering.answering_simulated.
+Print Assumptions NativeUnrAnswering.answering_entered.
+Print Assumptions NativeUnrAnswering.answering_refined.
+Print Assumptions NativeUnrAnswering.every_context_labelled.
+Print Assumptions NativeUnrAnswering.every_start_labelled.
+Print Assumptions NativeUnrAnswering.every_call_refined.
+Print Assumptions NativeUnrAnswering.Plainly.plain_refined.
