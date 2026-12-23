@@ -63,7 +63,10 @@ reject no_contract 'states no contract' \
     'verified unsigned f(unsigned x) { return x; }'
 reject no_ensures 'ensures clause' \
     'verified unsigned f(unsigned x) expects (x == 0u) { return x; }'
-reject duplicate_ensures 'ensures clause' \
+# SPEC: CONTRACT-024. Each `ensures` clause is owed, whichever comes first.
+reject first_ensures_unestablished 'to prove: x == 0 && x == x' \
+    'verified unsigned f(unsigned x) ensures (result == 0u) ensures (result == x) { return x; }'
+reject second_ensures_unestablished 'to prove: x == x && x == 0' \
     'verified unsigned f(unsigned x) ensures (result == x) ensures (result == 0u) { return x; }'
 reject second_expects_needed 'does not satisfy its contract' \
     'verified unsigned f(unsigned x, unsigned y) expects (x == 1u && y == 2u) ensures (result == 4u) { return x + y; }'

@@ -260,9 +260,10 @@ CPPL_TEST(clauses_are_admitted_after_parameters_and_clauses_in_order) {
     CPPL_CHECK(law.owner == ClauseOwner::Law);
     CPPL_CHECK(admits(law, ClauseKind::Expects));
     CPPL_CHECK(admits(law, ClauseKind::Proves));
-    // After `expects`, the conclusion; after the conclusion, nothing.
+    // After `expects`, another or the conclusion (CONTRACT-024); after the
+    // conclusion, nothing.
     const Admissible premised = admissible(*recognized("law l(int x)\n    expects (x > 0) |\n"));
-    CPPL_CHECK(!admits(premised, ClauseKind::Expects));
+    CPPL_CHECK(admits(premised, ClauseKind::Expects));
     CPPL_CHECK(admits(premised, ClauseKind::Proves));
     CPPL_CHECK(admissible(*recognized("law l(int x)\n    proves (x == x) |;\n")).clauses.empty());
     // Before an existing conclusion, only its premise.
@@ -283,9 +284,14 @@ CPPL_TEST(clauses_are_admitted_after_parameters_and_clauses_in_order) {
     CPPL_CHECK(!admits(preserved, ClauseKind::Expects));
     CPPL_CHECK(!admits(preserved, ClauseKind::Invariant));
     CPPL_CHECK(admits(preserved, ClauseKind::Ensures));
-    CPPL_CHECK(!admits(admissible(*recognized("verified void f() ensures (true) | { }")), ClauseKind::Invariant));
+    const auto concluded = admissible(*recognized("verified void f() ensures (true) | { }"));
+    CPPL_CHECK(!admits(concluded, ClauseKind::Invariant));
+    // `expects` and `ensures` may be written several times, each before the
+    // clauses that follow its kind (CONTRACT-024).
+    CPPL_CHECK(admits(concluded, ClauseKind::Ensures));
+    CPPL_CHECK(!admits(concluded, ClauseKind::Expects));
     CPPL_CHECK(admits(contract, ClauseKind::Ensures));
-    CPPL_CHECK(!admits(contract, ClauseKind::Expects));
+    CPPL_CHECK(admits(contract, ClauseKind::Expects));
     CPPL_CHECK(admits(contract, ClauseKind::Decreases));
     const auto measured =
         admissible(*recognized("verified unsigned f(unsigned x) ensures (result == x) decreases (x) | { return x; }"));
