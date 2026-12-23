@@ -136,7 +136,10 @@ std::string canonical_statement_header(std::string_view text, const std::vector<
 void collect_arm_regions(const frontend::TokenStream& stream, const std::vector<frontend::ProofStatement>& statements,
                          std::vector<ArmRegion>& regions);
 
-std::optional<FormatEdit> make_arm_edit(std::string_view text, const ArmRegion& region);
+// `comments` are the unit's (`TokenStream::comments`): a statement nested in
+// the block has its header laid out by `canonical_statement_header`.
+std::optional<FormatEdit> make_arm_edit(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                        const ArmRegion& region);
 
 // The text clang-format is given, as long as `text`: the braces of a dependent
 // type (`@Sigma(@Z n){@N}`) written as parentheses, and in a predicate a `*`

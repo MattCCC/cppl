@@ -112,4 +112,17 @@ laid_out let_header 1 '        let inner : x == x = {'
 laid_out let_header 1 '            let h : x == x = {'
 laid_out let_header 4 '    exact h;'
 
+# A case split or an induction inside an arm or a binding's body, written with
+# a comment between its subject and the brace of its arms, the brace below the
+# subject or a word on a line each: its header is laid out as one at the top
+# of a body is, and a brace written below a line comment stays below it.
+roundtrip nested_header
+laid_out nested_header 1 '            cases b // the second one'
+laid_out nested_header 1 '            cases b /* the second one */ {'
+laid_out nested_header 1 '        induction n // by its size'
+laid_out nested_header 1 '        {'
+laid_out nested_header 1 '            cases b {'
+laid_out nested_header 1 '            cases g // the second flag'
+laid_out nested_header 2 '            {'
+
 echo "cppl-format keeps the meaning of every unit it lays out"

@@ -94,6 +94,32 @@ CPPL_TEST(the_brace_of_a_split_begins_a_line_after_a_line_comment_in_its_header)
                std::string::npos);
     CPPL_CHECK(formatted.find("\n{\n    cases f /* which way */ {\n        Flag::on => {\n") != std::string::npos);
 }
+
+// SPEC: CASE-017
+// A split or an induction inside an arm or a binding's body has its header
+// laid out as one at the top of a body is: keyword, subject and '{' on one
+// line, and the '{' on the next line after a line comment, which would
+// otherwise take the brace into the comment and leave the arms without a
+// block.
+CPPL_TEST(a_nested_split_keeps_its_brace_off_a_line_comment_in_its_header) {
+    const std::string formatted = formatted_once(unformatted_fixture("nested_header"));
+    CPPL_CHECK(formatted.find("        true => {\n"
+                              "            cases b // the second one\n"
+                              "            {\n"
+                              "                true => {\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("            cases b /* the second one */ {\n                true => {\n") !=
+               std::string::npos);
+    CPPL_CHECK(formatted.find("    let h : n == n = {\n"
+                              "        induction n // by its size\n"
+                              "        {\n"
+                              "            zero => {\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("        true => {\n            cases b {\n                true => {\n") !=
+               std::string::npos);
+    CPPL_CHECK(formatted.find("        Flag::on => {\n"
+                              "            cases g // the second flag\n"
+                              "            {\n"
+                              "                Flag::on => {\n") != std::string::npos);
+}
 #endif
 
 // SPEC: CASE-017
