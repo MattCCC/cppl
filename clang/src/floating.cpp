@@ -56,12 +56,15 @@ bool floating_kind(CXTypeKind kind) {
     return kind >= CXType_Float && kind <= CXType_LongDouble;
 }
 
-// Whether `type` is a floating type of any kind, modeled or not.
+} // namespace
+
 bool floating_type(CXType type) {
     const CXType canonical = clang_getCanonicalType(type);
     return floating_kind(canonical.kind) || canonical.kind == CXType_Half || canonical.kind == CXType_Float16 ||
            canonical.kind == CXType_Float128 || canonical.kind == CXType_BFloat16 || canonical.kind == CXType_Ibm128;
 }
+
+namespace {
 
 CXCursor unwrapped(CXCursor cursor) {
     while (const std::optional<CXCursor> inner = bridge::enclosed_operand(cursor)) {

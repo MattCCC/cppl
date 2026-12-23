@@ -127,8 +127,9 @@ the only assurance for production code (`README.md`, "Status").
   (SPECEXPR-008): no term names a sequence, so the "some value" form alone
   refused well-defined premises of the shipped library for want of a witness.
 - `__builtin_expect(e, c)` in a verified body or clause is the value of `e`
-  (ARITH-019); `c` must be a constant, and the call was refused as an
-  unmodeled function before (`e2e_builtin_expect`).
+  (ARITH-019), where `c` is an integer constant expression that does in the
+  call what it does as a constant; the call was refused as an unmodeled
+  function before (`e2e_builtin_expect`).
 - `verified` on a friend declaration, `friend verified int f(...)` or
   `verified friend int f(...)`, is refused by name: the contract stands on the
   function's declaration in its namespace (SPEC D.5). The first form reached
@@ -1438,6 +1439,17 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   flush subnormal results to zero and read subnormal operands as zero, which
   the model does not compute. Such a unit was verified before (FLOAT-004,
   `negative_floating_values`).
+- A call `__builtin_expect(e, c)` is refused where evaluating `c`, which the
+  call does, is not shown to be defined and without effect. Development builds
+  since 1.1.0 took every `c` Clang folds to a value, so undefined behavior such
+  as `2147483647 + 1` was left out of the proof, and so was what a function
+  does that asks where it is evaluated: one that writes only where
+  `std::is_constant_evaluated` is false broke a contract that was proven. They
+  also read a function of the program that overloads the name as the builtin.
+  Each refusal names its reason, and a `constexpr` variable that holds the value
+  is accepted in place of what computes it (ARITH-019,
+  `negative_builtin_expect`, `unit_expectations_test`). No release accepted any
+  of this: 1.1.0 refuses every call of the builtin.
 - A proof of a class names a Law of that class of its own object:
   `exact single(x);` supplies the members of the object before `x`, as for a
   proof of the class (LAW-006, `e2e_class_law_evidence`). It was refused as

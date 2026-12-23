@@ -2970,8 +2970,31 @@ proof-behind-a-cycle	compiler/obligations/src/generate_written_proofs.cpp	const 
 collection-member-index-is-at	clang/src/domains.cpp	observation->name == "operator[]" && observation->member ? "at" : observation->name;	observation->name;	^e2e_collection_member_calls$
 collection-member-only-observations	clang/src/domains.cpp	if (count != 2 || (name != "contains" && name != "at"))	if (count != 2)	^e2e_collection_member_calls$
 existential-defined-every-value	compiler/obligations/src/generate_propositions.cpp	required = named ? std::move(*some) : kernel::Proposition::disjunction(std::move(*every), std::move(*some));	required = named ? std::move(*some) : std::move(*some);	^e2e_repeated_clauses$
-builtin-expect-constant-hint	clang/src/numeric_functions.cpp	!evaluated_integer(clang_Cursor_getArgument(cursor, 1)).has_value()) {	false) {	^e2e_builtin_expect$
-builtin-expect-value-is-operand	clang/src/numeric_functions.cpp	return clang_Cursor_getArgument(cursor, 0);	return clang_Cursor_getArgument(cursor, 1);	^e2e_builtin_expect$
+builtin-expect-value-is-operand	clang/src/expectations.cpp	return clang_Cursor_getArgument(cursor, 0);	return clang_Cursor_getArgument(cursor, 1);	^e2e_builtin_expect$
+builtin-expect-names-the-builtin	clang/src/expectations.cpp	return symbol_of(callee) == "c:@F@__builtin_expect";	return symbol_of(callee).starts_with("c:@F@__builtin_expect");	^negative_builtin_expect$
+builtin-expect-constant-asked	clang/src/expectations.cpp	if (unit.has_value() && !unit->has_errors && !noted.written.empty()) {	if (unit.has_value() && !unit->has_errors && false) {	^unit_expectations_test$|^negative_builtin_expect$
+builtin-expect-text-kept-in-place	clang/src/expectations.cpp	text += resumed_at(expectation.closing);	text += resumed_at({});	^unit_expectations_test$
+builtin-expect-error-elsewhere	clang/src/expectations.cpp	const bool unanswered = !errors || std::ranges::any_of(	const bool unanswered = !errors && std::ranges::any_of(	^unit_expectations_test$
+builtin-expect-begun-by-macro	clang/src/expectations.cpp	if (noted == nullptr || clang_Location_isFromMainFile(first) == 0 || clang_Location_isFromMainFile(past) == 0) {	if (noted == nullptr) {	^unit_expectations_test$
+builtin-expect-closed-by-macro	clang/src/expectations.cpp	if (bytes == nullptr || begin >= end || end > size || bytes[end - 1] != ')') {	if (bytes == nullptr || begin >= end || end > size) {	^unit_expectations_test$
+builtin-expect-followed	clang/src/expectations.cpp	if (const std::optional<std::string> reason = evaluated_apart(expectation)) {	if (const std::optional<std::string> reason = evaluated_apart(expectation); reason && false) {	^negative_builtin_expect$
+builtin-expect-named-constructs	clang/src/expectations.cpp	if (std::optional<std::string> reason = shown_apart(cursor, parts)) {	if (std::optional<std::string> reason = shown_apart(cursor, parts); reason && false) {	^negative_builtin_expect$
+builtin-expect-consteval-branch	clang/src/expectations.cpp	if (parts.empty() || clang_getCursorKind(parts.front()) == CXCursor_CompoundStmt) {	if (parts.empty()) {	^negative_builtin_expect$
+builtin-expect-listed-object	clang/src/expectations.cpp	return object_made(clang_getCursorType(cursor));	return std::nullopt;	^negative_builtin_expect$
+builtin-expect-listed-array	clang/src/expectations.cpp	while (made.kind == CXType_ConstantArray) {	while (made.kind == CXType_ConstantArray && false) {	^negative_builtin_expect$
+builtin-expect-unnamed-node	clang/src/expectations.cpp	if (is_wrapper(cursor, parts)) {	if (is_wrapper(cursor, parts) || true) {	^negative_builtin_expect$
+builtin-expect-property	clang/src/expectations.cpp	if (clang_Cursor_isNull(clang_getCursorReferenced(cursor)) == 0) {	if (clang_Cursor_isNull(clang_getCursorReferenced(cursor)) >= 0) {	^unit_expectations_test$
+builtin-expect-rounded	clang/src/expectations.cpp	return may_be_rounded(clang_getCursorType(part)); })) {	return may_be_rounded(clang_getCursorType(part)) && false; })) {	^negative_builtin_expect$
+builtin-expect-rounded-in-a-vector	clang/src/expectations.cpp	return floating_type(type) || kind == CXType_Complex || kind == CXType_Vector || kind == CXType_ExtVector;	return floating_type(type) || kind == CXType_Half;	^unit_expectations_test$
+builtin-expect-write-in-order	clang/src/expectations.cpp	(!in_order || parts.empty() || !names_a_value(parts.front()))) {	((!in_order && false) || parts.empty() || !names_a_value(parts.front()))) {	^negative_builtin_expect$
+builtin-expect-write-by-reference	clang/src/expectations.cpp	clang_equalTypes(type, clang_getNonReferenceType(type)) != 0;	clang_equalTypes(type, clang_getNonReferenceType(type)) >= 0;	^negative_builtin_expect$
+builtin-expect-write-to-an-element	clang/src/expectations.cpp	return clang_getCursorKind(named) == CXCursor_DeclRefExpr &&	return clang_getCursorKind(named) >= 0 &&	^negative_builtin_expect$
+builtin-expect-callee-returned	clang/src/expectations.cpp	value_type(clang_getCursorType(cursor))) == 0) {	value_type(clang_getCursorType(cursor))) < 0) {	^negative_builtin_expect$
+builtin-expect-conversion	clang/src/expectations.cpp	if ((kind != CXCursor_FunctionDecl && kind != CXCursor_CXXMethod) ||	if ((kind != CXCursor_FunctionDecl && kind != CXCursor_CXXMethod && kind != CXCursor_ConversionFunction) ||	^negative_builtin_expect$
+builtin-expect-undefined-callee	clang/src/expectations.cpp	if (clang_Cursor_isNull(definition) != 0) {	if (clang_Cursor_isNull(definition) > 1) {	^negative_builtin_expect$
+builtin-expect-virtual-callee	clang/src/expectations.cpp	if (clang_CXXMethod_isVirtual(callee) != 0) {	if (clang_CXXMethod_isVirtual(callee) > 1) {	^negative_builtin_expect$
+builtin-expect-default-argument	clang/src/expectations.cpp	if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index)))) {	if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index))) && false) {	^negative_builtin_expect$
+builtin-expect-followed-to-a-bound	clang/src/expectations.cpp	if (met >= kMaxConstructs) {	if (met >= kMaxConstructs && false) {	^unit_expectations_test$
 existential-defined-some-value	compiler/obligations/src/generate_propositions.cpp	required = named ? std::move(*some) : kernel::Proposition::disjunction(std::move(*every), std::move(*some));	required = named ? std::move(*some) : std::move(*every);	^e2e_repeated_clauses$
 clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0;	false;	^e2e_pointer_clauses$
 typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(N{"value", 0, {a}}, N{"value", 0, {b}})	relations.path(N{"value", 0, {a}}, N{"value", 0, {a}})	^(unit_evidence_test|e2e_typed_laws)$

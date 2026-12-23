@@ -20,6 +20,9 @@ namespace cppl::clangbridge::detail {
 std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signature, const Locals& locals,
                                         unsigned depth);
 
+// Whether `type` is a floating type of any kind, modeled or not.
+bool floating_type(CXType type);
+
 // Whether exactly a conversion between `from` and `to` is one this reads: at
 // least one of them a modeled floating type, and the other that, a built-in
 // integer type or `bool`.

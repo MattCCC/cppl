@@ -49,6 +49,7 @@ add_library(cppl_clang STATIC
     src/editor_names.cpp
     src/editor_navigation.cpp
     src/editor_structure.cpp
+    src/expectations.cpp
     src/expressions.cpp
     src/literals.cpp
     src/floating.cpp
