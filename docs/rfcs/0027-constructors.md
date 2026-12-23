@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. `STATUS.md`: `PARTIAL` (Contracts status, "Constructor contracts and construction"). Implemented for constructors of classes whose members are tracked
+Accepted. `STATUS.md`: `IMPLEMENTED` (Contracts status, "Constructor contracts and construction"). Implemented for constructors of classes whose members are tracked
 scalars, arrays and classes of them, and whose direct bases are nonvirtual. Delegation to another constructor of the class and initialization
 of a base by a constructor are implemented for verified constructors defined in the
 translation unit (`SPEC.md` CLASS-019; "Delegation and base construction" below).

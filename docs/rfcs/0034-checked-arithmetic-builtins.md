@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. `STATUS.md`: `PROTOTYPE` (Machine arithmetic status, "Checked arithmetic builtins"). Its rules are `SPEC.md` 29.8 (ARITH-015 to ARITH-017). The builtins are
+Accepted. `STATUS.md`: `IMPLEMENTED` (Machine arithmetic status, "Checked arithmetic builtins"). Its rules are `SPEC.md` 29.8 (ARITH-015 to ARITH-017). The builtins are
 compiler extensions, not constructs of the C++ language Annex X enumerates, so
 the verified subset's construct rows do not change. No kernel primitive, rule or formal model is added: what a builtin
 stores and returns is stated with the core's wrapping operations and

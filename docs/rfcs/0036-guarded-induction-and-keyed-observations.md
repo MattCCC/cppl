@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. `STATUS.md`: `PROTOTYPE` (Case analysis and induction status, "Mathematical-natural induction"). Implemented at `cppl-kernel-0.17.0` and
+Accepted. `STATUS.md`: `IMPLEMENTED` (Case analysis and induction status, "Mathematical-natural induction"). Implemented at `cppl-kernel-0.17.0` and
 `cppl-core-0.17.0`.
 The normative rules are `SPEC.md` CXXTYPE-006, CXXTYPE-015, CXXTYPE-016,
 INDUCT-001 and TERMINATION-008. The kernel rules are stated in

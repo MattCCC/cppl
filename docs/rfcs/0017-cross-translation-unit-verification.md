@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. `STATUS.md`: `PROTOTYPE` (Contracts status, "Contract reuse across translation units"; `IMPLEMENTED` within V1, G8). See "Implementation" below, and
+Accepted. `STATUS.md`: `IMPLEMENTED` (Contracts status, "Contract reuse across translation units", and V1 closure, G8). See "Implementation" below, and
 `SPEC.md` Annex L.2.1, TUBOUND-002 to TUBOUND-009.
 
 ## Summary

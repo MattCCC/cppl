@@ -215,9 +215,9 @@ how well the implementation is tested, is in [STATUS.md](../STATUS.md).
 | [0014](0014-memory-validity-obligations.md) | Storage, memory validity and effects | Accepted, in progress |
 | [0015](0015-canonical-language-surface.md) | Canonical language surface | Accepted |
 | [0016](0016-indexed-observation.md) | Indexed observation | Draft; implemented for fixed arrays |
-| [0017](0017-cross-translation-unit-verification.md) | Cross-translation-unit verification metadata | Accepted, prototype |
-| [0018](0018-verified-member-functions.md) | Verified member functions | Accepted, prototype |
-| [0019](0019-signed-arithmetic-and-division.md) | Signed arithmetic, division and integer conversions | Accepted, partial |
+| [0017](0017-cross-translation-unit-verification.md) | Cross-translation-unit verification metadata | Accepted, implemented |
+| [0018](0018-verified-member-functions.md) | Verified member functions | Accepted, implemented |
+| [0019](0019-signed-arithmetic-and-division.md) | Signed arithmetic, division and integer conversions | Accepted, implemented |
 | [0020](0020-verified-containers-and-lifetime.md) | Verified standard containers, views and storage generations | Accepted, implemented as a subset |
 | [0021](0021-runtime-checked-refinement-construction.md) | Runtime-checked refinement construction | Accepted, implemented |
 | [0022](0022-v1-verified-subset.md) | The V1 verified C++ subset | Accepted |
@@ -225,16 +225,16 @@ how well the implementation is tested, is in [STATUS.md](../STATUS.md).
 | [0024](0024-proof-let.md) | Proof `let` | Accepted, prototype |
 | [0025](0025-virtual-functions.md) | Verified virtual functions and dispatched calls | Accepted, implemented in a closed world |
 | [0026](0026-mathematical-integers.md) | The mathematical integers `@Z` and `@N` | Accepted, implemented |
-| [0027](0027-constructors.md) | Verified constructors and construction | Accepted, partial |
-| [0028](0028-destructors.md) | Verified destructors and scope-exit destruction | Accepted, partial |
-| [0029](0029-base-conversion.md) | Derived-to-base conversion | Accepted, partial |
+| [0027](0027-constructors.md) | Verified constructors and construction | Accepted, implemented |
+| [0028](0028-destructors.md) | Verified destructors and scope-exit destruction | Accepted, implemented |
+| [0029](0029-base-conversion.md) | Derived-to-base conversion | Accepted, implemented |
 | [0030](0030-floating-point.md) | Floating point on a proven IEEE 754 model | Accepted, partial |
 | [0031](0031-memory-safety-profile.md) | Memory Safety Profile and Verified Resource Capabilities | Accepted, in progress; targets 1.3.0 |
 | [0032](0032-clang-language-interoperability.md) | Clang Language Interoperability and Mixed-Language Verification | Accepted |
 | [0033](0033-quotient-bounds.md) | Bounds through a quotient by an unknown divisor | Accepted, implemented |
 | [0034](0034-checked-arithmetic-builtins.md) | Checked arithmetic builtins | Accepted, implemented |
 | [0035](0035-nullable-capabilities.md) | Capabilities of a pointer that may be null | Accepted, implemented |
-| [0036](0036-guarded-induction-and-keyed-observations.md) | Guarded natural induction and keyed observations | Accepted, prototype |
+| [0036](0036-guarded-induction-and-keyed-observations.md) | Guarded natural induction and keyed observations | Accepted, implemented |
 | [0037](0037-function-invariants.md) | Function invariants | Proposed and implemented for review |
 | [0038](0038-trusted-memory-use.md) | Using a trusted memory Law at a program point | Draft |
 | [0039](0039-specification-consistency.md) | Contract, storage and erasure consistency | Proposed and applied for review |
