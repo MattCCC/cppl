@@ -10,6 +10,7 @@
 #include "places.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -45,7 +46,7 @@ std::optional<Expr> BodyLowering::lower_subobject_construction(const Constructio
     const auto& receiver = *signature.receiver;
     Locals after = locals;
     Call call;
-    call.callee_usr = take(clang_getCursorUSR(target));
+    call.callee_usr = symbol_of(target);
     call.callee_name = qualified_name_of(target);
     if (call.callee_usr.empty())
         return reject("a subobject constructor has no resolved symbol");

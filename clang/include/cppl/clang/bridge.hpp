@@ -79,8 +79,9 @@ struct Selection {
     // nothing the program run does not. A declaration completes none of them.
     std::vector<std::string> defined_clause_probes;
 
-    // The functions of other units, by Clang's USR, whose recorded contracts
-    // rest on an unsafe block. A call to one is modeled as writing every
+    // The functions of other units whose recorded contracts rest on an unsafe
+    // block, each by the name the unit that verified it gave it
+    // (`Function::usr`). A call to one is modeled as writing every
     // reference, pointer and view it hands over (TRUST.md TCB-UNSAFE-004).
     std::vector<std::string> unsafe_symbols;
 
@@ -108,6 +109,15 @@ struct FloatingTarget {
     bool modeled = false;
     std::string refusal = "the floating-point semantics the program is compiled with were not established "
                           "(SPEC.md FLOAT-004)";
+};
+
+// A function an erased-runtime ABI scan looks for: the name the verifying
+// parse gave it and the symbol it is linked as. The scan is another parse,
+// which does not name declarations as the first did, so a definition is the
+// one meant where it is linked as that symbol (SPEC.md BIND-001).
+struct AbiSymbol {
+    std::string symbol;
+    std::string linkage;
 };
 
 struct ParseRequest {
@@ -139,7 +149,7 @@ struct ParseRequest {
     bool objective_c = false;
     // Independent erased-runtime ABI scan, not a verification or body-lowering
     // request. Nonempty: enumerate exactly these concrete external symbols.
-    std::vector<std::string> abi_symbols = {};
+    std::vector<AbiSymbol> abi_symbols = {};
 
     // A name lookup pass for validate<R>. Offsets refer to this request's
     // physical analysis buffer, before any #line remapping.

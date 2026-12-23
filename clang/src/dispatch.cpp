@@ -5,6 +5,7 @@
 #include "defaulted_members.hpp"
 #include "places.hpp"
 #include "signature.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -48,8 +49,10 @@ constexpr std::size_t kMaxOverriders = 4096;
 // Deeper than any class hierarchy a unit verifies derives.
 constexpr unsigned kMaxDerivation = 64;
 
+// The name of a class or a member function: two of either that Clang names
+// alike, as two local classes of one name, are two here (symbols.hpp).
 std::string usr_of(CXCursor cursor) {
-    return take(clang_getCursorUSR(cursor));
+    return symbol_of(cursor);
 }
 
 // The types of the direct bases of `record`.

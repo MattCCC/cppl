@@ -9,6 +9,7 @@
 #include "places.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -47,7 +48,6 @@ namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
 using bridge::presumed_location;
-using bridge::take;
 
 // The statement lists still open at `to`: those its chain of what follows
 // passes through, the innermost first. A local declared in any other is out
@@ -486,7 +486,7 @@ std::optional<Expr> BodyLowering::run_destruction(const std::vector<DestructionS
     if (!receiver || receiver->leaves.size() != step.embedded.size())
         return reject("a destruction target's receiver changed after planning");
     Call call;
-    call.callee_usr = take(clang_getCursorUSR(step.destructor));
+    call.callee_usr = symbol_of(step.destructor);
     call.callee_name = qualified_name_of(step.destructor);
     if (call.callee_usr.empty())
         return reject("a destruction target has no callable identity");

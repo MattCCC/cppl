@@ -17,6 +17,7 @@
 #include "refinements.hpp"
 #include "signature.hpp"
 #include "specification_effects.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -138,7 +139,7 @@ std::expected<Expr, std::string> dependent_membership(const source::ProjectionSh
         !clang_equalTypes(carrier, clang_getCanonicalType(clang_getCursorType(parameters.back()))))
         return std::unexpected("dependent refinement's predicate telescope differs from its resolved alias");
     Call membership;
-    membership.callee_usr = take(clang_getCursorUSR(callee));
+    membership.callee_usr = symbol_of(callee);
     membership.callee_name = "membership in " + known->name;
     membership.formal_membership = known->probe;
     for (std::size_t index = 0; index < parameters.size(); ++index) {

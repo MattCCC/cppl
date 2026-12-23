@@ -842,7 +842,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         abi_request.recover_bindings = false;
         abi_request.recover_contract_types = false;
         for (const auto& entry : outcome.exported)
-            abi_request.abi_symbols.push_back(entry.symbol);
+            abi_request.abi_symbols.push_back({entry.symbol, entry.linkage});
         const auto observed = clangbridge::parse(abi_request);
         const auto expected_digest = source::hash_bytes(erased.runtime).to_hex();
         if (!observed || observed->has_errors || observed->target != unit.target ||

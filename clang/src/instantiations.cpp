@@ -5,6 +5,7 @@
 #include "cppl/clang/bridge.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "symbols.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -41,7 +42,7 @@ bool stated_specialization(CXCursor cursor, const Selection& selection) {
 }
 
 // Every specialization of a verified template, or of a probe of one, that the
-// unit references, by USR with one cursor for it, as Clang's indexer reports
+// unit references, by name with one cursor for it, as Clang's indexer reports
 // references from every body it instantiated, implicit instantiations included,
 // and every function whose instantiated body references such a probe. The cursor
 // search in `collect_specializations` sees only what an expression of the
@@ -56,9 +57,9 @@ std::optional<std::vector<std::pair<std::string, CXCursor>>> indexed_specializat
         std::set<std::string> known;
 
         void add(CXCursor specialization) {
-            std::string usr = take(clang_getCursorUSR(specialization));
-            if (known.insert(usr).second) {
-                specializations.emplace_back(std::move(usr), specialization);
+            std::string symbol = symbol_of(specialization);
+            if (known.insert(symbol).second) {
+                specializations.emplace_back(std::move(symbol), specialization);
             }
         }
     } found{&selection, {}, {}};
@@ -99,7 +100,7 @@ std::optional<std::vector<std::pair<std::string, CXCursor>>> indexed_specializat
     return std::move(found.specializations);
 }
 
-// The USR of each probe the body of `function` names in the declarations the
+// The name of each probe the body of `function` names in the declarations the
 // projector wrote there, `force_...`, which no ordinary declaration is named.
 std::vector<std::string> named_probes(CXCursor function, const Selection& selection) {
     struct Walk {
@@ -124,7 +125,7 @@ std::vector<std::string> named_probes(CXCursor function, const Selection& select
                         [](CXCursor part, CXCursor, CXClientData into) {
                             if (clang_getCursorKind(part) == CXCursor_DeclRefExpr) {
                                 static_cast<std::vector<std::string>*>(into)->push_back(
-                                    take(clang_getCursorUSR(clang_getCursorReferenced(part))));
+                                    symbol_of(clang_getCursorReferenced(part)));
                             }
                             return CXChildVisit_Recurse;
                         },
@@ -169,9 +170,9 @@ std::vector<Diagnostic> collect_instantiations(CXIndex index, CXTranslationUnit 
     // A specialization the cursor search did not reach, such as one a class
     // template's destructor uses, is verified as every other is, with whatever
     // its own body instantiates.
-    for (const auto& [usr, specialization] : *indexed) {
+    for (const auto& [symbol, specialization] : *indexed) {
         if (std::ranges::any_of(collector.specializations,
-                                [&](CXCursor known) { return take(clang_getCursorUSR(known)) == usr; })) {
+                                [&](CXCursor known) { return symbol_of(known) == symbol; })) {
             continue;
         }
         collector.specializations.push_back(specialization);
@@ -185,7 +186,7 @@ std::vector<Diagnostic> collect_instantiations(CXIndex index, CXTranslationUnit 
         if (generated_name(take(clang_getCursorSpelling(specialization)), selection)) {
             continue;
         }
-        const std::string owner = take(clang_getCursorUSR(specialization));
+        const std::string owner = symbol_of(specialization);
         for (const std::string& probe : named_probes(specialization, selection)) {
             named.insert(probe);
             const auto [known, added] = collector.probe_owners.try_emplace(probe, owner);
@@ -198,7 +199,7 @@ std::vector<Diagnostic> collect_instantiations(CXIndex index, CXTranslationUnit 
     const std::string postcondition = selection.specification_prefix + "ensures_";
     for (const CXCursor specialization : collector.specializations) {
         if (take(clang_getCursorSpelling(specialization)).starts_with(postcondition) &&
-            !named.contains(take(clang_getCursorUSR(specialization)))) {
+            !named.contains(symbol_of(specialization))) {
             return refused(specialization,
                            "the function whose contract was instantiated here could not be found, so it cannot be "
                            "shown to be verified (SPEC.md TEMPLATE-001)",

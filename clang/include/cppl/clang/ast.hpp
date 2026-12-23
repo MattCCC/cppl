@@ -614,9 +614,12 @@ struct Parameter {
 // (SPEC.md 43, formal identity is semantic rather than spelling-only). A pack
 // is kept as the list of its elements Clang prints for the specialization,
 // `<unsigned int, int>`, which libclang offers in no other form (SPEC.md G.9).
-// A member function's are its class's: the USR of the class specialization it
-// was instantiated with, `Enclosing`, and for a member function template the
-// USR of the function whose body names the contract instantiated with it.
+// A member function's are its class's: the name of the class specialization
+// it was instantiated with, `Enclosing`. Those of a specialization of a
+// function template end with the name of the function whose body names the
+// contract instantiated with it, `Enclosing` again: what Clang prints for two
+// specializations can be alike, an integral argument without its type or the
+// one spelling of two local classes (SPEC.md TEMPLATE-003).
 struct TemplateArgument {
     enum class Kind : std::uint8_t { Integral, Type, Pack, Other, Enclosing };
 
@@ -628,6 +631,11 @@ struct TemplateArgument {
 };
 
 struct Function {
+    // The name this parse gives the declaration, and every call, override
+    // and contract that refers to it: Clang's USR while one declaration of
+    // the unit carries it, and for each further one the USR with the symbol
+    // it is linked as, or with its place among them where it is linked as
+    // none (clang/src/symbols.hpp, SPEC.md TEMPLATE-003, DECLCOVER-016).
     std::string usr;
     std::string name;
     std::string qualified_name;
@@ -660,10 +668,10 @@ struct Function {
     bool vague_linkage = false;
 
     // The primary template this is a specialization of, empty when this is an
-    // ordinary function. Clang's USR for a specialization already embeds its
-    // template arguments, so `usr` distinguishes `f<4>` from `f<5>` and the
-    // proof identity that keys every obligation separates them with no rule of
-    // its own (SPEC.md TEMPLATE-003).
+    // ordinary function. Clang's USR for a specialization embeds its template
+    // arguments, and where it prints two alike the bridge names each apart,
+    // so `usr` distinguishes `f<4>` from `f<5>` and the proof identity that
+    // keys every obligation separates them (SPEC.md TEMPLATE-003).
     std::string primary_usr;
 
     // The arguments this specialization was instantiated at. Used to pair a

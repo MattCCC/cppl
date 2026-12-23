@@ -16,6 +16,7 @@
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
+#include "symbols.hpp"
 #include "write_scan.hpp"
 
 #include <algorithm>
@@ -380,7 +381,7 @@ bool UnsafeEffects::of(CXCursor callee) {
 }
 
 std::string UnsafeEffects::key_of(CXCursor function) {
-    return take(clang_getCursorUSR(clang_getCanonicalCursor(function)));
+    return symbol_of(clang_getCanonicalCursor(function));
 }
 
 // The declaration the projector put just inside an unsafe block's `{`, when

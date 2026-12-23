@@ -648,6 +648,15 @@ template-argument-default-refinement	clang/src/collect.cpp	if (auto by_default =
 template-argument-decltype-refinement	clang/src/collect.cpp	if (kind == CXCursor_DeclRefExpr && user_template.has_value()) {	if (false && kind == CXCursor_DeclRefExpr && user_template.has_value()) {	^negative_refinement_types$
 template-specializations-indexed	clang/src/instantiations.cpp	collector.specializations.push_back(specialization);	(void)specialization;	^negative_template_identity$
 template-index-resolves-specialization	clang/src/instantiations.cpp	const CXCursor referenced = clang_getCursorReferenced(reference->cursor);	const CXCursor referenced = reference->referencedEntity->cursor;	^negative_template_identity$
+declaration-name-table	clang/src/symbols.cpp	    return named->second->name(cursor, std::move(usr));	    return usr;	^unit_declaration_names_test$|^e2e_declaration_names$|^negative_declaration_names$
+declaration-name-linked	clang/src/symbols.cpp	    if (count != 0) {	    if (false) {	^unit_declaration_names_test$|^e2e_declaration_names$
+declaration-name-place	clang/src/symbols.cpp	symbol = linkage.empty() ? std::string() : linked_symbol(usr, linkage);	symbol = linked_symbol(usr, linkage);	^unit_declaration_names_test$
+declaration-name-erased-linkage	clang/src/symbols.cpp	return entry.linkage == linkage && (entry.symbol == usr || entry.symbol == linked);	return entry.symbol == usr || entry.symbol == linked;	^unit_declaration_names_test$|^e2e_declaration_names$
+declaration-name-erased-linked	clang/src/symbols.cpp	(entry.symbol == usr || entry.symbol == linked)	(entry.symbol == usr)	^unit_declaration_names_test$|^e2e_declaration_names$
+declaration-name-function	clang/src/bridge.cpp	function.usr = detail::symbol_of(cursor);	function.usr = take(clang_getCursorUSR(cursor));	^e2e_declaration_names$|^negative_declaration_names$
+declaration-name-callee	clang/src/expressions.cpp	call.callee_usr = symbol_of(referenced);	call.callee_usr = take(clang_getCursorUSR(referenced));	^e2e_declaration_names$|^negative_declaration_names$
+declaration-name-contract-owner	clang/src/collect.cpp	std::string symbol = symbol_of(specialization);	std::string symbol = take(clang_getCursorUSR(specialization));	^unit_declaration_names_test$|^e2e_declaration_names$
+declaration-name-instantiation	clang/src/instantiations.cpp	std::string symbol = symbol_of(specialization);	std::string symbol = take(clang_getCursorUSR(specialization));	^e2e_declaration_names$
 default-argument-evaluated-at-call	clang/src/expressions.cpp	if (is_default_argument(argument)) {	if (false && is_default_argument(argument)) {	^e2e_default_arguments$|^negative_default_arguments$
 default-argument-refusal-named	clang/src/default_arguments.cpp	refused->reason = "the default argument of " + owner +	refused->reason = std::string() +	^negative_default_arguments$
 default-argument-reference-refused	clang/src/calls.cpp	if (is_default_argument(argument)) {	if (false && is_default_argument(argument)) {	^negative_default_arguments$
@@ -2178,9 +2187,9 @@ index-call-requires-body	clang/src/index_definitions.hpp	const auto found = defi
 index-constant-scope	clang/src/collection_types.cpp	refinement_indices::Budget budget{.scope = &scope.refinements};	refinement_indices::Budget budget;	^negative_integer_domains_adversarial$
 index-constant-alias	clang/src/refinements.cpp	refinement_indices::Budget budget{.scope = &scope};	refinement_indices::Budget budget;	^negative_integer_domains_adversarial$
 index-constant-fold	clang/src/refinements.cpp	if (resolved && !needs_check(cursor))	if (resolved)	^negative_integer_domains_adversarial$
-index-constant-contract	clang/src/index_definitions.hpp	scope.guarded.insert(bridge::take(clang_getCursorUSR(cursor)));	scope.guarded.clear();	^negative_integer_domains_adversarial$
+index-constant-contract	clang/src/index_definitions.hpp	scope.guarded.insert(symbol_of(cursor));	scope.guarded.clear();	^negative_integer_domains_adversarial$
 index-constant-refinement	clang/src/index_definitions.hpp	return refinement_use(parameter, selection).has_value();	return refinement_use(parameter, selection).has_value() && false;	^negative_integer_domains_adversarial$
-index-constant-interpreter	clang/src/refinement_indices.hpp	budget.scope->guarded.contains(bridge::take(clang_getCursorUSR(function))))	budget.scope->guarded.contains(bridge::take(clang_getCursorUSR(function))) && false)	^negative_integer_domains_adversarial$
+index-constant-interpreter	clang/src/refinement_indices.hpp	budget.scope->guarded.contains(symbol_of(function)))	budget.scope->guarded.contains(symbol_of(function)) && false)	^negative_integer_domains_adversarial$
 index-call-static	clang/src/index_definitions.hpp	kind == CXCursor_CXXMethod && clang_CXXMethod_isStatic(cursor)	kind == CXCursor_CXXMethod && !clang_CXXMethod_isStatic(cursor)	^e2e_integer_domains$
 index-constant-target	clang/src/refinements.cpp	!refinement_indices::constant_body(definition) || may_apply_guard(definition, budget, depth + 1)	may_apply_guard(definition, budget, depth + 1)	^negative_integer_domains_adversarial$
 index-constant-wrapper	clang/src/refinements.cpp	!refinement_indices::constant_body(definition) || may_apply_guard(definition, budget, depth + 1)	!refinement_indices::constant_body(definition)	^negative_integer_domains_adversarial$

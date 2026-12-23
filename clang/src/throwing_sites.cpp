@@ -8,6 +8,7 @@
 #include "noexcept_bodies.hpp"
 #include "places.hpp"
 #include "signature.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -61,7 +62,7 @@ std::optional<Function::ExposedCall> throwing_site(CXCursor cursor, const std::s
     if ((named && declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {
         return std::nullopt;
     }
-    return Function::ExposedCall{named ? take(clang_getCursorUSR(callee)) : std::string(),
+    return Function::ExposedCall{named ? symbol_of(callee) : std::string(),
                                  named ? qualified_name_of(callee) : std::string("a function a value designates"),
                                  std::string(), at};
 }
@@ -534,8 +535,8 @@ std::vector<Function::ExposedCall> BodyLowering::initializer_sites(const Constru
     }
     const CXCursor constructor = step.subobject_call->constructor;
     if (!declared_non_throwing(constructor)) {
-        sites.push_back(Function::ExposedCall{take(clang_getCursorUSR(constructor)), qualified_name_of(constructor),
-                                              std::string(), presumed_location(clang_getCursorLocation(step.at))});
+        sites.push_back(Function::ExposedCall{symbol_of(constructor), qualified_name_of(constructor), std::string(),
+                                              presumed_location(clang_getCursorLocation(step.at))});
     }
     for (const CXCursor parameter : parameters_of(constructor)) {
         for (const CXCursor part : children_of(parameter)) {
