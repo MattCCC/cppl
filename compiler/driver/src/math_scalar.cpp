@@ -4,8 +4,8 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/interface.hpp"
+#include "cppl/obligations/law_exchange.hpp"
 #include "cppl/obligations/obligation.hpp"
-#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "math_elaboration.hpp"
 #include "math_notation.hpp"
@@ -210,14 +210,6 @@ struct Scalar {
     }
 };
 
-bool local(const frontend::Syntax& syntax, std::size_t offset) {
-    for (const auto& scope : syntax.namespaces)
-        if (scope.body.offset <= offset && offset < scope.body.end() &&
-            std::ranges::any_of(scope.path, [](const auto& step) { return step.name.empty(); }))
-            return true;
-    return false;
-}
-
 // A quantifier and a collection literal (COLLECTION-005) make a relation one
 // of a typed declaration.
 bool scalar_relation(const Node& n) {
@@ -333,12 +325,8 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
         if (!claim)
             detail::reject(n, claim.error());
         law.goal = claim->goal;
-        source::Hasher identity;
-        identity.update_field(kernel::kKernelVersion);
-        identity.update_field(kernel::kFormalCoreVersion);
-        identity.update_field(law.schema);
-        law.id = {identity.finish()};
-        law.local_schema = encoder.local_dependency || local(source_syntax, span.offset);
+        law.id = {certificate_identity(law.schema)};
+        law.local_schema = encoder.local_dependency || unnamed(source_syntax, span.offset);
         const auto candidate = candidates.find(claim->identity);
         if (n.form == Form::Schema && !law.local_schema && candidate != candidates.end()) {
             const auto& imported = *candidate->second;
@@ -424,5 +412,9 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
     }
     check(scalar_laws.emplace(n.text, claims.size()).second, n, "duplicate scalar Law");
     publish(n.text, N{"theorem", 0, {std::move(context), std::move(given), std::move(goal), std::move(edge)}});
+    // SCHEMA-100. The report of a Law that the automation does not prove either.
+    if (auto& law = obligations.back(); !proof && interfaces)
+        if (auto claim = obligations::untaken_claim(*interfaces, n.text); !claim.empty() && unproven(law))
+            law.explanation.push_back(std::move(claim));
 }
 } // namespace cppl::driver::math

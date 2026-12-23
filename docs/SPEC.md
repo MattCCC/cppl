@@ -2748,6 +2748,34 @@ each arm under its condition. Each of these forms holds exactly where the
 concrete statement does, given the definedness that the concrete Law owes
 itself.
 
+[SCHEMA-100] A mathematical Law that a unit states without a proof is
+proven by the claims which an imported interface holds of it, where they
+state it. An interface records the claim of each Law that its unit proves
+as a typed claim, together with every claim that its proof names
+(SCHEMA-070), or none of them. A certificate names an earlier claim by its
+place in the unit and its identity, so the importing unit issues each of
+these claims again, with the place and the identity that the claims it
+names have there; a claim that the unit already has stands for the
+recorded one. The reader reduces each certificate as any other, the
+proposition that it reads has to be the recorded one, and the kernel
+checks the recorded proof. The claim proves the Law where the parameters,
+the premises and the conclusion that the reader reads in it are those that
+it reads in the statement of the Law. Definitions are unfolded there, and
+the names of parameters and premises are not compared. Nothing else that
+the interface says of a claim is used, so it supplies no assumption. Only
+the claims recorded under the name of the Law are asked, and none for a
+Law in an unnamed namespace (LAW-007). They are asked before the
+automation. A claim that states something else leaves nothing behind, and
+the Law is then proven or refused as without the interface, a refusal with
+the reason why the claim was not taken. A record of the Law that is damaged
+is refused. A mathematical Law that this unit would otherwise state by a
+scalar certificate or prove through its concrete form (SCHEMA-098) is
+asked for too, where the interface holds no other record of it. A Law that
+is read as C++ here takes no such claim, also where only its proof made it
+a mathematical one in the other unit (SCHEMA-008). What an interface holds
+is bounded, and the Laws of the unit's own source file are recorded before
+those of the headers that it includes.
+
 ---
 
 # 11. Function contracts

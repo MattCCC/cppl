@@ -775,7 +775,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     }
 
     if (request.emit.laws) {
-        outcome.laws = obligations::exported_laws(program, results, accepted);
+        outcome.laws = obligations::exported_laws(program, results, accepted, request.original_path);
     }
 
     // A trusted law admitting a memory proposition is accounted for by its

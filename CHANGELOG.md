@@ -1444,6 +1444,16 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   rule too, no longer as an undeclared C++ name. The refusals of a bare
   numeral, `/` and `%` in a mathematical Law say what to write instead
   (SCHEMA-008, SCHEMA-012, SCHEMA-027, SCHEMA-037, `e2e_math_law_reading`).
+- A unit states a mathematical Law of another one without its proof. With the
+  interface of that unit the Law takes the claims of the proof, which are
+  written anew at their places in this unit, read by the reader and checked by
+  the kernel. Until now a record of an interface served only where the
+  automation wrote the same certificate, so a Law with a written proof was
+  proven again in each unit. The statement has to be the same with every
+  definition unfolded, and a refusal says why a claim was not taken. An
+  interface records the Laws of its own source file before those of the headers,
+  and a Law only with all that its proof names (SCHEMA-100,
+  `e2e_typed_law_exchange`).
 
 ### Fixes
 

@@ -181,16 +181,12 @@ std::size_t claim(Body& body, const Sequent& declared, const source::SourceRange
 } // namespace
 
 std::optional<std::size_t> Body::selected(const Sequent& declared, const source::SourceRange& range) {
-    const auto claimed = laws.claims.size();
-    const auto owed = obligations.size();
-    const auto budget = laws.available;
+    const Attempt attempt{laws, obligations};
     const auto written_at = location;
     // A selection that leads to no proof, or that cannot be stated, leaves
     // nothing behind: the claim keeps the reason of its first reading.
     const auto withdrawn = [&]() -> std::optional<std::size_t> {
-        laws.claims.erase(laws.claims.begin() + static_cast<std::ptrdiff_t>(claimed), laws.claims.end());
-        obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());
-        laws.available = budget;
+        attempt.undo();
         location = written_at;
         return {};
     };

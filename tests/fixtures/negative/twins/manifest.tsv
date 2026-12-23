@@ -507,6 +507,10 @@ covered	math_selected_facts.cpp	negative/math_selected_facts/false_beside.cpp	e2
 covered	math_cited_laws.cpp	negative/math_cited_laws/false_law.cpp	e2e/math_cited_laws.sh	-	-
 covered	math_cited_library.cpp	negative/math_cited_laws/false_use.cpp	e2e/math_cited_laws.sh	-	-
 covered	math_law_reading.cpp	negative/math_law_reading/false_conclusion.cpp	e2e/math_law_reading.sh	-	-
+covered	typed_law_exchange/provider.cpp	negative/typed_law_exchange/stronger_conclusion.cpp	e2e/typed_law_exchange.sh	-	-
+covered	typed_law_exchange/user.cpp	negative/typed_law_exchange/changed_definition.cpp	e2e/typed_law_exchange.sh	-	-
+covered	typed_law_exchange/library_provider.cpp	negative/typed_law_exchange/no_inverses.cpp	e2e/typed_law_exchange.sh	-	-
+covered	typed_law_exchange/library_user.cpp	negative/typed_law_exchange/no_inverses.cpp	e2e/typed_law_exchange.sh	-	-
 covered	law_exchange/user.cpp	law_exchange/user_changed.cpp	e2e/law_exchange.sh	-	-
 covered	law_exchange/user_names.cpp	law_exchange/user_stronger.cpp	e2e/law_exchange.sh	-	-
 covered	law_exchange/relative.cpp	law_exchange/relative_altered.cpp	e2e/law_exchange.sh	-	-

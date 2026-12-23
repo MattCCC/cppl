@@ -3079,7 +3079,7 @@ math-instance-fallback	compiler/driver/src/math_proofs.cpp	return instantiated(f
 math-instance-restated	compiler/driver/src/math_proofs.cpp	restated.apply(whole);	(void)restated;	^e2e_math_proof_induction$
 math-instance-within	compiler/driver/src/math_proofs.cpp	(n.tag == "imp" || n.tag == "within" || n.tag == "and" || n.tag == "or")) {	(n.tag == "imp" || n.tag == "and" || n.tag == "or")) {	^e2e_collection_terms$
 math-instance-computed	compiler/driver/src/math_proofs.cpp	if (!antecedents && !arguments.empty())	if (false && !antecedents && !arguments.empty())	^e2e_collection_terms$
-math-instance-settled	compiler/driver/src/math_proofs.cpp	settle(owed);	(void)owed;	^e2e_collection_terms$
+math-instance-settled	compiler/driver/src/math_proofs.cpp	settle(direct.owed);	(void)direct;	^e2e_collection_terms$
 math-instance-accepted	compiler/driver/src/math_proof_statements.cpp	if (!proposed || !proposed->acceptance)	if (!proposed)	^e2e_collection_terms$
 math-rewrite-law-typed	compiler/driver/src/math_proofs.cpp	if (uses(earlier[2], binder.text))	if (false && uses(earlier[2], binder.text))	^e2e_math_proof_induction$
 math-case-subject-read	compiler/driver/src/math_typed.cpp	const bool inductive = subject("data");	const bool inductive = !inductives.empty();	^e2e_math_proof_induction$
@@ -3121,8 +3121,8 @@ math-citation-refusal	compiler/driver/src/math_citation.cpp	if (!found->refusal.
 math-citation-directive	compiler/driver/src/math_citation.cpp	if (text.contains('#'))	if (false)	^e2e_math_cited_laws$
 math-citation-body	compiler/driver/src/math_citation.cpp	if (body && !found->proof)	if (body)	^e2e_math_cited_laws$
 math-citation-named-clause	compiler/driver/src/math_citation.cpp	found->proof != nullptr	false	^e2e_math_cited_laws$
-math-citation-settled	compiler/driver/src/math_citation.cpp	proof::Body{*this, stream, *law, location, obligations}.settle(owed);	(void)owed;	^e2e_math_cited_laws$
-math-citation-undone	compiler/driver/src/math_citation.cpp	obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());	(void)owed;	^e2e_math_cited_laws$
+math-citation-settled	compiler/driver/src/math_citation.cpp	proof::Body{*this, stream, *law, location, obligations}.settle(attempt.owed);	(void)attempt;	^e2e_math_cited_laws$
+math-citation-undone	compiler/driver/src/math_citation.cpp	attempt.undo();	(void)attempt;	^e2e_math_cited_laws$
 math-citation-trusted	compiler/driver/src/math_mode.cpp	if (decl.trusted)	if (false)	^e2e_math_cited_laws$
 math-citation-member	compiler/driver/src/math_mode.cpp	if (decl.owner)	if (false)	^e2e_math_cited_laws$
 math-citation-parameter	compiler/driver/src/math_mode.cpp	if (type && !it->is_punctuator("@") && !it->is_identifier("bool"))	if (type && !it->is_punctuator("@") && it->is_identifier("bool"))	^e2e_math_cited_laws$
@@ -3153,6 +3153,26 @@ math-reading-quotient	compiler/driver/src/math_elaboration.cpp	check(d == declar
 math-reading-numeral	compiler/driver/src/math_encode.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
 math-reading-scalar-numeral	compiler/driver/src/math_scalar.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
 math-reading-division	compiler/driver/src/math_parser.cpp	if (!concrete && division(input))	if (false && !concrete && division(input))	^e2e_math_law_reading$
+math-exchange-parameters	compiler/driver/src/math_exchange.cpp	std::equal(reading.begin(), reading.begin() + 3, claims.at(*position).statement.parts.begin())	std::equal(reading.begin() + 1, reading.begin() + 3, claims.at(*position).statement.parts.begin() + 1)	^e2e_typed_law_exchange$
+math-exchange-premises	compiler/driver/src/math_exchange.cpp	std::equal(reading.begin(), reading.begin() + 3, claims.at(*position).statement.parts.begin())	reading[0] == claims.at(*position).statement.parts[0] && reading[2] == claims.at(*position).statement.parts[2]	^e2e_typed_law_exchange$
+math-exchange-conclusion	compiler/driver/src/math_exchange.cpp	reading.begin() + 3, claims.at(*position)	reading.begin() + 2, claims.at(*position)	^e2e_typed_law_exchange$
+math-exchange-identity	compiler/driver/src/math_exchange.cpp	certificate_identity(entry.schema) != record.record.statement ||	false ||	^e2e_typed_law_exchange$
+math-exchange-goal	compiler/driver/src/math_exchange.cpp	if (reduced->goal != claim.goal ||	if (false ||	^e2e_typed_law_exchange$
+math-exchange-unnamed	compiler/driver/src/math_exchange.cpp	if (first != last && unnamed(source_syntax, range.span.offset)) {	if (first != last && unnamed(source_syntax, 0)) {	^e2e_typed_law_exchange$
+math-exchange-renumbered	compiler/driver/src/math_exchange.cpp	names.emplace(place, artifact::NamedClaim{*here,	names.emplace(place, artifact::NamedClaim{place,	^e2e_typed_law_exchange$
+math-exchange-place	compiler/artifact/src/evidence_claims.cpp	certificate.slot = *first;	(void)first;	^e2e_typed_law_exchange$
+math-exchange-shared	compiler/driver/src/math_exchange.cpp	if (!law)	if (law)	^e2e_typed_law_exchange$
+math-exchange-undone	compiler/driver/src/math_exchange.cpp	attempt.undo();	(void)attempt;	^e2e_typed_law_exchange$
+math-exchange-citation	compiler/driver/src/math_exchange.cpp	typed.try_emplace(entry->second->origin, true).first->second &= claim;	typed.try_emplace(entry->second->origin, true).first->second |= claim;	^e2e_typed_law_exchange$
+math-exchange-published	compiler/driver/src/math_exchange.cpp	publish(law, *position);	(void)position;	^e2e_typed_law_exchange$
+math-exchange-scalar	compiler/driver/src/math_mode.cpp	if (taken())	if (false && taken())	^e2e_typed_law_exchange$
+math-exchange-concrete	compiler/driver/src/math_mode.cpp	} else if (!taken())	} else if (!current.proof || !taken())	^e2e_typed_law_exchange$
+math-exchange-note	compiler/driver/src/math_exchange.cpp	recorded.contains(law.text) && unproven(claim))	false && unproven(claim))	^e2e_typed_law_exchange$
+math-exchange-scalar-note	compiler/driver/src/math_scalar.cpp	!claim.empty() && unproven(law))	claim.empty() && unproven(law))	^e2e_typed_law_exchange$
+math-exchange-concrete-note	compiler/obligations/src/law_evidence.cpp	unstated.push_back(untaken_claim(imports, law.subject));	unstated.emplace_back();	^e2e_typed_law_exchange$
+math-exchange-note-unproven	compiler/obligations/src/law_evidence.cpp	if (scoped_evidence(program.context, law.goal, {}, {}, &automation).has_value()) {	if (!candidates.empty() && scoped_evidence(program.context, law.goal, {}, {}, &automation).has_value()) {	^e2e_typed_law_exchange$
+math-exchange-own-first	compiler/obligations/src/law_exchange.cpp	for (const bool own : {true, false}) {	for (const bool own : {false, true}) {	^e2e_typed_law_exchange$
+math-exchange-together	compiler/obligations/src/law_exchange.cpp	claim.needs.push_back(known->second);	(void)claim;	^e2e_typed_law_exchange$
 collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
 typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$

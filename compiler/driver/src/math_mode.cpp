@@ -626,7 +626,18 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
                     checked.untyped.emplace(
                         unit[i].text, TypedLaws::Untyped{current.location, current.span, current.proof, &unit[i]});
             };
+            // SCHEMA-100. A Law without a proof is one where an interface holds
+            // the claim of its proof.
+            const auto taken = [&] {
+                if (unit[i].form != Form::Schema || current.proof)
+                    return false;
+                location = current.location;
+                subject = unit[i].text;
+                return checked.take(stream, unit[i], location, current.span, typed) && indices.insert(i).second;
+            };
             if (checked.scalar_declaration(unit[i], current.proof)) {
+                if (taken())
+                    continue;
                 location = current.location;
                 subject = unit[i].text;
                 checked.add_scalar(i, stream, unit[i], current.proof, location, current.span, typed);
@@ -666,7 +677,7 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
                 subject = unit[i].text;
                 checked.add(stream, unit[i], current.proof, location, current.span, typed);
                 indices.insert(i);
-            } else
+            } else if (!taken())
                 ordinarily();
         }
         placed.reset();

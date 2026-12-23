@@ -135,6 +135,7 @@ rules:
   - SCHEMA-097
   - SCHEMA-098
   - SCHEMA-099
+  - SCHEMA-100
   - COLLECTION-001
   - COLLECTION-002
   - COLLECTION-003
@@ -168,6 +169,7 @@ implementation:
   - compiler/driver/src/math_proof_induction.cpp
   - compiler/driver/src/math_proof_selection.cpp
   - compiler/driver/src/math_citation.cpp
+  - compiler/driver/src/math_exchange.cpp
   - compiler/driver/src/math_concrete.cpp
   - compiler/driver/src/math_encode.cpp
   - compiler/driver/src/math_instances.cpp
@@ -176,6 +178,7 @@ implementation:
   - compiler/artifact/src/evidence_schema.cpp
   - compiler/artifact/src/evidence_schema_types.cpp
   - compiler/artifact/src/evidence_schema_io.cpp
+  - compiler/artifact/src/evidence_claims.cpp
   - compiler/artifact/src/evidence_collections.cpp
   - compiler/artifact/src/evidence_products.cpp
   - compiler/artifact/src/evidence_telescopes.cpp
@@ -199,6 +202,7 @@ implementation:
   - tools/formal/ReplayAudit.v
   - tools/formal/replay_driver.ml
   - compiler/driver/src/pipeline.cpp
+  - compiler/obligations/src/law_exchange.cpp
   - compiler/driver/src/math_parser.cpp
   - compiler/driver/src/math_elaboration.cpp
   - compiler/driver/src/math_expressions.cpp
@@ -242,6 +246,7 @@ tests:
     - tests/e2e/math_selected_facts.sh
     - tests/e2e/math_cited_laws.sh
     - tests/e2e/math_law_reading.sh
+    - tests/e2e/typed_law_exchange.sh
     - tests/e2e/math_proof_grammar.sh
     - tests/e2e/math_algebra.sh
     - tests/e2e/math_collection_algebra.sh

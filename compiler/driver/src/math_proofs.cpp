@@ -473,17 +473,13 @@ std::optional<std::size_t> Body::close(const Sequent& frame, const std::string& 
         // it collects; otherwise the reader's `instance` edge states it. A
         // claim that the scalar reading leaves to the kernel is proven here,
         // so that the edge is taken where that proof is not found either.
-        const auto claimed = laws.claims.size();
-        const auto owed = obligations.size();
-        const auto budget = laws.available;
+        const Attempt direct{laws, obligations};
         try {
             const auto position = laws.emit(law, frame, nullptr, false, range, obligations);
-            settle(owed);
+            settle(direct.owed);
             return position;
         } catch (const ProofFailure&) {
-            laws.claims.erase(laws.claims.begin() + static_cast<std::ptrdiff_t>(claimed), laws.claims.end());
-            obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());
-            laws.available = budget;
+            direct.undo();
             // SCHEMA-077. The claim reads the instance again: each read
             // names its witness, as the reader resolves it.
             Restated restated{reading.statement.parts.at(1), frame.premises};
@@ -806,14 +802,10 @@ std::size_t TypedLaws::automatic(const frontend::TokenStream& stream, const Node
                                  source::SourceLocation& location, const source::SourceRange& range,
                                  std::vector<obligations::Obligation>& obligations) {
     const auto declared = location;
-    const auto proven = claims.size();
-    const auto owed = obligations.size();
-    const auto budget = available;
+    const Attempt attempt{*this, obligations};
     const auto restore = [&] {
         location = declared;
-        claims.erase(claims.begin() + static_cast<std::ptrdiff_t>(proven), claims.end());
-        obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());
-        available = budget;
+        attempt.undo();
     };
     const auto direct = [&](bool scalar) {
         scalar_matches = scalar;

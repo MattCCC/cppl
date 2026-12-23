@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -102,6 +103,20 @@ struct SchemaClaim {
 
 // Reconstruct the sufficient obligation at issuance and again on replay.
 [[nodiscard]] std::string encode_schema(const SchemaNode& statement);
+// SCHEMA-100. The nodes of a certificate, for a writer that records or issues
+// again a claim of another. What it writes is read anew.
+[[nodiscard]] std::expected<SchemaNode, std::string> decode_schema(std::string_view certificate);
+// An earlier claim as a certificate names it: by its place among the claims of
+// the unit and by its identity.
+struct NamedClaim {
+    std::size_t place{};
+    std::string identity;
+};
+[[nodiscard]] std::vector<NamedClaim> named_claims(const SchemaNode& certificate);
+// Names the claims of a certificate as `names` does, by the places that they
+// have in it. False where one has no name there, or where claims that stand one
+// after the other do not.
+[[nodiscard]] bool rename_claims(SchemaNode& certificate, const std::map<std::size_t, NamedClaim>& names);
 [[nodiscard]] std::string schema_id(std::string_view certificate, const std::string& digest);
 [[nodiscard]] bool scalar_theorem(std::string_view certificate);
 [[nodiscard]] std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,

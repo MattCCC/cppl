@@ -3092,7 +3092,10 @@ system regardless of physical file organization.
 For ordinary Laws, `law_exchange.cpp` writes portable evidence with its
 premises. `law_evidence.cpp` matches it to a local obligation and local
 trusted declarations and submits it to the kernel. A proof using that Law
-inherits its premises through `generate_written_proofs.cpp`. Contract records
+inherits its premises through `generate_written_proofs.cpp`. For a
+mathematical Law it writes the claim with every claim that the proof names,
+and `math_exchange.cpp` in the driver issues them again in the importing
+unit (SCHEMA-100). Contract records
 follow the separate implementation-binding path. For a compile-and-link
 command with imports, `one_step_link.cpp` replaces each source in its input
 slot with the compiled object and validates the resulting link before

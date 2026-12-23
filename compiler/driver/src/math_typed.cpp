@@ -328,14 +328,6 @@ bool collection_goal(const N& goal, const N& context) {
     return false;
 }
 
-bool local(const frontend::Syntax& syntax, std::size_t offset) {
-    for (const auto& scope : syntax.namespaces)
-        if (scope.body.offset <= offset && offset < scope.body.end() &&
-            std::ranges::any_of(scope.path, [](const auto& step) { return step.name.empty(); }))
-            return true;
-    return false;
-}
-
 void import_candidate(obligations::Obligation& law, const obligations::ImportedLaw& candidate) {
     auto doc = artifact::read_evidence(candidate.record.evidence);
     if (!doc || doc->kernel != kernel::kKernelVersion || doc->core != kernel::kFormalCoreVersion ||
@@ -354,10 +346,35 @@ void import_candidate(obligations::Obligation& law, const obligations::ImportedL
 }
 } // namespace
 
-TypedLaws::TypedLaws(const frontend::Syntax& syntax, const obligations::Imports* imports) : source_syntax(syntax) {
+source::Digest certificate_identity(std::string_view certificate) {
+    source::Hasher identity;
+    identity.update_field(kernel::kKernelVersion);
+    identity.update_field(kernel::kFormalCoreVersion);
+    identity.update_field(certificate);
+    return identity.finish();
+}
+
+bool unnamed(const frontend::Syntax& syntax, std::size_t offset) {
+    return std::ranges::any_of(syntax.namespaces, [&](const auto& scope) {
+        return scope.body.offset <= offset && offset < scope.body.end() &&
+               std::ranges::any_of(scope.path, [](const auto& step) { return step.name.empty(); });
+    });
+}
+
+TypedLaws::TypedLaws(const frontend::Syntax& syntax, const obligations::Imports* imports)
+    : source_syntax(syntax),
+      interfaces(imports) {
     if (imports)
-        for (const auto& candidate : imports->laws)
+        for (const auto& candidate : imports->laws) {
             candidates.emplace(candidate.record.statement.to_hex(), &candidate);
+            recorded.emplace(candidate.record.name, &candidate);
+        }
+}
+
+void Attempt::undo() const {
+    laws.claims.erase(laws.claims.begin() + static_cast<std::ptrdiff_t>(claims), laws.claims.end());
+    obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());
+    laws.available = budget;
 }
 
 void TypedLaws::remember_definition(std::size_t index, const Node& definition) {
@@ -551,11 +568,8 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         check(!stream.spelling(span).contains('#'), law, "directive inside a parametric proof");
     }
     const source::SourceRange range{location, span};
-    const auto position =
-        proof ? std::optional{prove(stream, law, sequent, proof->statements, location, range, obligations)}
-              : std::optional{automatic(stream, law, sequent, location, range, obligations)};
-    check(position.has_value(), law, "typed Law is not proven");
-    publish(law, *position);
+    publish(law, proof ? prove(stream, law, sequent, proof->statements, location, range, obligations)
+                       : bodiless(stream, law, sequent, location, range, obligations));
 }
 
 // SCHEMA-070. The proof of a written body is a cut over claims that were each
@@ -580,7 +594,7 @@ std::size_t TypedLaws::conclude(const Node& law, const Sequent& sequent, std::ve
     obligations::Obligation result;
     result.subject = law.text;
     result.range = range;
-    result.local_schema = local(source_syntax, range.span.offset);
+    result.local_schema = unnamed(source_syntax, range.span.offset);
     for (auto& step : steps) {
         if (step.tag == "lemma")
             result.local_schema |= obligations.at(step.slot).local_schema;
@@ -595,11 +609,7 @@ std::size_t TypedLaws::conclude(const Node& law, const Sequent& sequent, std::ve
     if (!claim)
         reject(law, claim.error());
     result.goal = claim->goal;
-    source::Hasher identity;
-    identity.update_field(kernel::kKernelVersion);
-    identity.update_field(kernel::kFormalCoreVersion);
-    identity.update_field(result.schema);
-    result.id = {identity.finish()};
+    result.id = {certificate_identity(result.schema)};
     result.evidence = E::implication_introduction(P::falsity(), E::hypothesis({0}));
     available -= result.schema.size();
     claims.push_back(std::move(*claim));
@@ -655,7 +665,7 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
     }
-    result.local_schema = local(source_syntax, range.span.offset) ||
+    result.local_schema = unnamed(source_syntax, range.span.offset) ||
                           (edge.tag == "forall_elim" && obligations.at(edge.slot).local_schema);
     N required;
     auto prepare = [&](bool trial = false) -> std::expected<artifact::SchemaClaim, std::string> {
@@ -674,11 +684,7 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
             reject(law, claim.error());
         result.schema = std::move(schema);
         result.goal = claim->goal;
-        source::Hasher identity;
-        identity.update_field(kernel::kKernelVersion);
-        identity.update_field(kernel::kFormalCoreVersion);
-        identity.update_field(result.schema);
-        result.id = {identity.finish()};
+        result.id = {certificate_identity(result.schema)};
         const auto candidate = candidates.find(claim->identity);
         if (!result.local_schema && candidate != candidates.end())
             import_candidate(result, *candidate->second);

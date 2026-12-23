@@ -4,6 +4,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "math_schema.hpp"
 
@@ -68,10 +69,20 @@ void encode_sequent(const Sequent& sequent, Encode& encoder, artifact::SchemaNod
 struct ProofFailure final : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
+// The digest that names a certificate, as the reader computes it.
+[[nodiscard]] source::Digest certificate_identity(std::string_view certificate);
+// LAW-007. Whether an unnamed namespace holds the declaration at an offset.
+[[nodiscard]] bool unnamed(const frontend::Syntax& syntax, std::size_t offset);
+// Whether a claim has no evidence and the automation finds none for its goal.
+[[nodiscard]] bool unproven(const obligations::Obligation& claim);
 struct TypedLaws {
     TypedLaws(const frontend::Syntax& syntax, const obligations::Imports* imports);
     const frontend::Syntax& source_syntax;
+    const obligations::Imports* interfaces;
+    // The records of the imported interfaces by the identity of what they
+    // prove, and by the name of the Law that they are recorded for.
     std::map<std::string, const obligations::ImportedLaw*> candidates;
+    std::multimap<std::string, const obligations::ImportedLaw*> recorded;
     std::map<std::string, const Node*> structures;
     std::map<std::string, std::pair<std::size_t, const Node*>> inductives;
     std::map<std::string, std::pair<const Node*, std::size_t>> constructors;
@@ -150,8 +161,33 @@ struct TypedLaws {
     std::size_t automatic(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
                           source::SourceLocation& location, const source::SourceRange& range,
                           std::vector<obligations::Obligation>& obligations);
+    // math_exchange.cpp, SCHEMA-100. The claim that an imported interface holds
+    // of a Law which the unit states without a body, issued in this unit; or
+    // nothing, and in `unused` why a claim recorded for that name is not it.
+    std::optional<std::size_t> exchanged(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
+                                         source::SourceLocation& location, const source::SourceRange& range,
+                                         std::vector<obligations::Obligation>& obligations, std::string& unused);
+    // The claim of such a Law: that one, else what the automation proves.
+    std::size_t bodiless(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
+                         source::SourceLocation& location, const source::SourceRange& range,
+                         std::vector<obligations::Obligation>& obligations);
+    // Whether such a Law, which this unit would state by a scalar certificate or
+    // through its concrete form, is a typed claim in the unit of an interface.
+    bool take(const frontend::TokenStream& stream, const Node& law, source::SourceLocation& location,
+              const source::ByteSpan& span, std::vector<obligations::Obligation>& obligations);
     void add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
              source::SourceLocation& location, source::ByteSpan& span,
              std::vector<obligations::Obligation>& obligations);
+};
+
+// An attempt at a proof: what the unit held before it. One that leads to no
+// proof is undone and leaves no claim behind.
+struct Attempt {
+    TypedLaws& laws;
+    std::vector<obligations::Obligation>& obligations;
+    std::size_t claims{laws.claims.size()};
+    std::size_t owed{obligations.size()};
+    std::size_t budget{laws.available};
+    void undo() const;
 };
 } // namespace cppl::driver::math

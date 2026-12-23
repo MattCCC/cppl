@@ -151,9 +151,9 @@ const Node& Body::instance(Sequent& frame, std::vector<N>& steps, std::size_t in
     if (const auto* inferred = frame.premises.at(index).established; !proposition && inferred != nullptr)
         if (const auto found = readable.find(inferred); found != readable.end())
             proposition = found->second;
-    check(proposition != nullptr, law,
-          "'" + statement + "' reads the proposition of '" + name + "' as written, and '" + name +
-              "' states an inferred one: write it, as in 'let " + name + " : P = ...;'");
+    if (proposition == nullptr)
+        reject(law, "'" + statement + "' reads the proposition of '" + name + "' as written, and '" + name +
+                        "' states an inferred one: write it, as in 'let " + name + " : P = ...;'");
     auto result = *proposition;
     for (const auto& term : terms) {
         check(result.form == Form::Forall, law, "more arguments than '" + name + "' quantifies");
@@ -523,14 +523,10 @@ std::size_t Body::generalize(const Sequent& declared, const source::SourceRange&
         for (std::size_t i = 0; i < terms.size(); ++i)
             truth[i] = truth_value(frame, terms[i]);
     }
-    const auto claimed = laws.claims.size();
-    const auto owed = obligations.size();
-    const auto budget = laws.available;
+    const Attempt attempt{laws, obligations};
     const auto written_at = location;
     const auto restore = [&] {
-        laws.claims.erase(laws.claims.begin() + static_cast<std::ptrdiff_t>(claimed), laws.claims.end());
-        obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());
-        laws.available = budget;
+        attempt.undo();
         location = written_at;
     };
     std::size_t tried = 0;
@@ -566,7 +562,7 @@ std::size_t Body::generalize(const Sequent& declared, const source::SourceRange&
                 if (nested == 0)
                     throw;
                 // The cases of the variable may need those of a further term.
-                laws.available = budget;
+                laws.available = attempt.budget;
                 position = generalize(claim, range, nested - 1);
             }
             auto steps = opened;
@@ -578,7 +574,7 @@ std::size_t Body::generalize(const Sequent& declared, const source::SourceRange&
             if (!last)
                 throw ProofFailure("typed Law is not proven");
             // The cases stand only where every claim of them is proven.
-            settle(owed);
+            settle(attempt.owed);
             return finish(declared, std::move(steps), *last, range);
         } catch (const ProofFailure&) {
             restore();
