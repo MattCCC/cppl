@@ -333,9 +333,10 @@ the only assurance for production code (`README.md`, "Status").
   guard witness (`gcheck`), and decides again a Law over finite indices
   linked by the equations of their values (`index_check`), each proven sound
   in `TypedLawReplay.v` (SCHEMA-007, SCHEMA-076, SCHEMA-029,
-  `formal_coq_typed_replay_boundary`). Verification results are unchanged;
-  the reference checker refuses evidence whose declaration does not state
-  what was proven.
+  `formal_coq_typed_replay_boundary`). The witness of a read whose collection
+  or index is itself read, as in `m[i][j]`, stays with the C++ reader.
+  Verification results are unchanged; the reference checker refuses evidence
+  whose declaration does not state what was proven.
 - The evidence reader checks the `induction` and `instance` edges. An
   induction over `@N` or over an inductive type with one constant and one
   self-typed successor closes `forall x, P(x)` only from its base case and

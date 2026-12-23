@@ -95,6 +95,18 @@ check "$(document "$identity" "$trivial" "$(guarded "(imp 0 $bound $(read '(nat_
 # A premise is checked in its own scope: it is no guard of the conclusion.
 premised="schema1 (law 0 $ctx (given 0 $bound) $(read '(ref 2)' 0) (direct 0))"
 check "$(document "$identity" "$trivial" "$premised")" 1 $'REFUSED\n'
+# A read of a row: the row's bound is one guard, and the row is itself read
+# under its own guard, in that bound and in the read alike.
+matrix='(context 0 (sort 0) (seq 0 (seq 0 (rigid 0))) (natural 0) (natural 0) (rigid 0))'
+row() { printf '(at 0 (ref 1) (ref 2) (guard_witness %s))' "$1"; }
+rows() {
+    printf 'schema1 (law 0 %s (given 0) (imp 0 %s (imp 0 (lt 0 (ref 3) (size 0 %s)) ' "$matrix" "$bound" "$(row "$1")"
+    printf '(and 0 (eq 0 (at 0 %s (ref 3) (guard_witness 1)) (ref 4)) (eq 0 %s %s)))) (direct 0))' "$(row "$2")" "$(row "$3")" "$(row 0)"
+}
+check "$(document "$identity" "$trivial" "$(rows 0 0 0)")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$(document "$identity" "$trivial" "$(rows 1 0 0)")" 1 $'REFUSED\n'
+check "$(document "$identity" "$trivial" "$(rows 0 1 0)")" 1 $'REFUSED\n'
+check "$(document "$identity" "$trivial" "$(rows 0 0 1)")" 1 $'REFUSED\n'
 # COLLTERM-001. The body of a segment sees the guard of its `within`, after the
 # guards that enclose the term.
 segment() {
@@ -179,7 +191,7 @@ induction "(fn 0 $peano (prop 0))" "$(p "(ctor 0 $peano)") (all 0 $peano (imp 0 
 bits='(data 0 (name_Bit 0) (variant 0 (name_Low 0)) (variant 0 (name_High 0)))'
 induction "(fn 0 $bits (prop 0))" "$(p "(ctor 0 $bits)")" "(all 0 $bits $(p '(ref 1)'))" '(induction 0)' 1 $'REFUSED\n'
 # COLLTERM-004. The reader computes an observation of a collection term, so an
-# edge or a Law over a quotient that needs one is left to the reader alone.
+# edge that needs one is left to the reader alone.
 nothing='(sequence_of 0 (integer 0))'
 check "$(document "$truth" "$closed" "$(terminal '(fn 0 (natural 0) (prop 0))' "(all 0 (natural 0) $(p '(ref 1)'))" \
     "$(p "(size 0 $nothing)")" '(instance 0 (nat_lit 0))')")" 0 $'PROVEN 0\nCOMPLETE 1\n'
@@ -249,8 +261,15 @@ for law in "$(over '(quot 0) (quot 0)' '(eq 0 (ref 0) (ref 1))' '(eq 0 (fst 0 (r
     "$(over "$C $C" '' '(quotient_eq 0 (ref 0) (ref 1))' '')"; do
     refuse "$reflexive" "$symmetric" "$transitive" "$law"
 done
-prove "$reflexive" "$symmetric" "$transitive" "$(over '(quot 0)' '' "(eq 0 (size 0 $nothing) (nat_lit 0))" "$diff")"
-refuse "$reflexive" "$symmetric" "$transitive" "$(over '(quot 0)' '' '(eq 0 (nat_lit 1) (nat_lit 0))' "$diff")"
+# COLLTERM-004. A closed collection term is one constant of the Law, which
+# needs its claims as any other. A term over a parameter is no constant and
+# leaves the Law to the reader.
+constant=$(over '(quot 0)' '' "(eq 0 (size 0 $nothing) (nat_lit 0))" "$diff")
+prove "$reflexive" "$symmetric" "$transitive" "$constant"
+refuse "$symmetric" "$transitive" "$constant"
+copies='(sequence_of 0 (integer 0) (segment 0 (ref 1) (lambda 0 (params 0 (natural 0)) (within 0 (lt 0 (ref 2) (ref 1)) (use 1 (ref 0))))))'
+prove "$reflexive" "$symmetric" "$transitive" "$independent" \
+    "$(over '(quot 0) (natural 0)' '' "(eq 0 (size 0 $copies) (ref 1))" "$lifted")"
 # A relation that quantifies: its bound variable follows the slots of each claim.
 E='(fn 0 (natural 0) (integer 0))'
 pointwise() { printf '(all 0 (natural 0) (eq 0 (call %s (ref %s)) (call %s (ref %s))))' "$1" "$3" "$2" "$3"; }

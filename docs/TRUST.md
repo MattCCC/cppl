@@ -87,8 +87,9 @@ the writer in `evidence_collection_terms_builder.cpp` is not. The theorems
 of `formal/rocq/CollectionTerms.v` state each rule for the collections that
 the terms denote, under the same correspondence of the C++ code with the
 model. The extracted checker decides the guards of a term again. It does
-not compute a term and leaves an edge or a quotient Law that mentions one to
-the native reader alone.
+not compute a term. It leaves to the native reader alone an `instance` or
+`induction` edge whose Law mentions a term, and a Law over a quotient that
+mentions a term over a variable or a definition.
 
 Verification semantics `cppl-verification-28` admit these terms, and the
 congruent reading of [RFC 0067](rfcs/0067-congruent-reads-in-sequence-equations.md),
