@@ -138,7 +138,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | Row | What closes it | State |
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | open |
-| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved, the host is not written |
+| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved; the member functions run from their text with a contract for each ([what is proved](#what-is-proved-of-framebuffer)); the host that joins them to client code is not written |
 | `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
 | `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
@@ -198,9 +198,11 @@ the step at which P leaves a time. It uses no axiom.
 
 ### The host of a container's text
 
-This is the design for the two `library-primitives` rows. None of it is proved
-yet. The host P runs `frame_buffer.hpp` or `ordered_table.hpp` from its text
-and everything else as `source_host` does.
+This is the design for the two `library-primitives` rows. The member functions
+of `FrameBuffer` are proved ([below](#what-is-proved-of-framebuffer)). The
+host and everything about `OrderedTable` are not. The host P runs
+`frame_buffer.hpp` or `ordered_table.hpp` from its text and everything else as
+`source_host` does.
 
 * Client code is the same commands in both hosts. For that the text of
   `NativeUnrSource` no longer writes a library operation out into the commands
@@ -232,6 +234,66 @@ kernel's text: that a run does not depend on which names the host gives to
 cells and to the elements of a container. The text of every member function
 runs, on storage in which a use after free, a second free, a read of a slot
 without an object and a pointer outside its storage are Faults.
+
+### What is proved of FrameBuffer
+
+The member functions of `FrameBuffer` run from their parsed text, one
+operation a step. `AuditUnrBuffer` prints the assumptions of what follows, and
+all are closed.
+
+| Module | What it holds |
+| --- | --- |
+| `NativeUnrBufferMachine` | The store with its three kinds of names, the step function `bstep`, the Faults of storage, and `view`, the store client code sees |
+| `NativeUnrBufferLibrary` | The constructs `frame_buffer.hpp` is written in, as programs of that machine |
+| `NativeUnrBufferSource` | The parsed member functions turned into those programs (`member_body`, `member_call`), and what the kernel's text does with a buffer (`kernel_uses`) |
+| `NativeUnrBufferCode` | Each member function reduced once to its operations and proved equal to its translation, and the inventory of members and uses by computation |
+| `NativeUnrBufferLogic` | `reach` and `bwp`: the run from a configuration ends, without a Fault, in a state the postcondition holds of |
+| `NativeUnrBufferContracts` | `buffer_at`, one contract for each member function client code reaches, and the agreement of the allocator's questions with the library operation |
+
+A contract holds for every platform and every store in which the buffer is
+represented. `buffer_at` says what that is: the header is the content of the
+buffer's cell, its elements are the first slots of the storage `data_` names,
+and the other slots hold no object. The contract says that the run of the
+member function ends and has no Fault. It lists the questions the run asks
+the allocator, in source order. It gives the store at the end, in which every
+other cell of client code is as it was and the buffer is represented again.
+The generation of the buffer's cell advances at the normal return of
+`push_back`, `pop_back`, `clear` and `reserve`, which is where the library
+operation stores the sequence, and nowhere else. An exception leaves the
+sequence, the capacity and the generation as they were.
+
+The contracts cover the default constructor, the destructor, `size`,
+`operator[]`, the conversion to a span, `push_back` of an lvalue and of a
+temporary, `pop_back`, `clear` and `reserve`. `kernel_uses_covered` proves by
+computation that the kernel's text does nothing else with a buffer.
+
+The allocator is asked what the library operation asks. Take a platform that
+answers at the operation as the buffer's state says: its spare capacity is
+`capacity_ - size_` and it grows to the count asked for. `append_asks_alike`
+and `reserve_asks_alike` prove the same request with the same answer while the
+count is at most `max_size`. `append_room_alike` and `reserve_room_alike`
+prove that neither side asks when there is room.
+
+The text and the library operation differ in three places.
+
+* `pop_back` on an empty buffer and `operator[]` past the end throw
+  `InvalidFrameAccess`. The library operation is undefined there. The
+  contracts state the exception.
+* A count above `max_size` is the `frame-length` row. Let `max_frame` be the
+  largest count whose bytes the text accepts. Up to `max_frame` both sides end
+  in a length failure, with different numbers in it. Above `max_frame` the
+  text throws without asking the allocator, and the target does not count
+  that as a resource failure. `reserve` reaches this on a platform with large
+  objects. `push_back` reaches its own refusal only with `max_frame` elements,
+  which storage of objects of two bytes or more cannot hold
+  (`append_refusal_unreached`).
+* Growth reads every element to move it. A buffer with an element that is
+  moved from or not initialized has no contract for `push_back` or `reserve`.
+
+Two things are not proved yet. The contracts are stated about the header and
+the storage. The host needs each as a statement about the run of the library
+operation on the store client code sees (`view`). The host itself is the
+other.
 
 ### Why the table needs another library map
 
