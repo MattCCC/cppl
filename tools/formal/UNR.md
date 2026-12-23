@@ -323,7 +323,7 @@ assumptions of what follows, and all are closed.
 | `NativeUnrBufferCode` | Each member function reduced once to its operations and proved equal to its translation, and the inventory of members and uses by computation | `NativeUnrBufferSource` |
 | `NativeUnrBufferLogic` | `reach` and `bwp`: the run from a configuration ends, without a Fault, in a state the postcondition holds of | `NativeUnrBufferLibrary`, `NativeCxxHeapLogic` |
 | `NativeUnrBufferContracts` | `buffer_at`, one contract for each member function client code reaches, and the agreement of the allocator's questions with the library operation | `NativeUnrBufferCode`, `NativeUnrBufferLogic`, `NativeKernelFrameBuffer` |
-| `NativeUnrBufferAgreement` | Each contract as a statement about the library operation of `source_host` on the store client code sees, and `handed`, what client code is given for a result that points into the storage | `NativeUnrBufferContracts`, `NativeCxxMachine` |
+| `NativeUnrBufferAgreement` | Each contract as a statement about the library operation of `source_host` on the store client code sees, `kept`, the host's invariant about the cells it holds as buffers, and `handed`, what client code is given for a result that points into the storage | `NativeUnrBufferContracts`, `NativeCxxMachine` |
 | `NativeUnrBufferRuns` | The same as runs of the machine of `source_host`: from the program of the library operation to what follows it | `NativeUnrBufferAgreement`, `NativeUnrMachine`, `NativeUnrLibrary`, `NativeUnrRealize` |
 | `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, and `nearer`, the well-founded order in which each step of a run that stops goes down | `NativeUnrBufferLogic` |
 | `NativeUnrBufferGetters` | The contracts of `capacity` and `data`, the two member functions the kernel's text never calls | `NativeUnrBufferContracts` |
@@ -398,10 +398,18 @@ The text and the library operation differ in three places.
 * Growth reads every element to move it. A buffer with an element that is
   moved from or not initialized has no contract for `push_back` or `reserve`.
 
+The store client code sees is `view F owned h`. `owned` is the set of client
+cells the host holds as buffers. A cell of that set shows the sequence of the
+buffer's live elements, and every other cell shows the value that lies in it.
+The set is not read off the values. Client code can store a value shaped like
+a header in a cell of its own. `source_host` then holds that same value, and
+a view that turned it into a sequence would differ from the store of
+`source_host`.
+
 Each contract is also proved as a statement about `source_host`. These are
 the theorems named `_agrees` in `NativeUnrBufferAgreement`. Client code sees a
-represented buffer as the sequence of its elements, at the generation of its
-cell (`view_buffer`). On that store the library operation
+represented buffer in a cell of `owned` as the sequence of its elements, at
+the generation of its cell (`view_buffer`). On that store the library operation
 `NativeCxxMachine.call_method` ends as the text ends, for every amount of fuel
 and under every platform that answers as the buffer's state says. It returns
 in the store client code sees after the text has returned. Or it throws the
@@ -435,11 +443,16 @@ These theorems have three premises beyond the representation of the buffer.
 
 * The count is within the capacity or at most `max_size`. This is the
   `frame-length` row.
-* What the other cells of client code show does not depend on the storage of
-  this buffer (`others_apart`). It holds where the other cells hold values
-  without a buffer in them, or buffers with storage of their own
-  (`others_apart_intro`). Every theorem about a member function that changes
-  the store gives it back.
+* The cell is one the host holds as a buffer, and the host's invariant `kept`
+  holds. `kept` says that the cells of client code have distinct names below
+  the counter, that every cell of `owned` is a represented buffer, and that no
+  two of them name the same storage. `kept_apart` derives that what the other
+  cells show does not depend on the storage of this buffer. Each `_agrees` and
+  `_runs` theorem of a member function that changes the store gives `kept`
+  back for the store the call ends in, so the host owes it at its start and
+  across the steps of client code only. Without the last clause the theorems
+  are false: a `clear` would change what client code sees in the other cell,
+  and the library operation changes one cell.
 * For `push_back(const T&)`, the library reads at the place of the argument
   the value the text reads. The host has to show that where it resolves the
   place.
