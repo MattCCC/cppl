@@ -35,6 +35,7 @@ struct Source {
     source::ByteSpan span;
     source::SourceLocation location;
     const frontend::ProofDeclaration* proof{};
+    const frontend::LawDeclaration* law{};
 };
 
 struct Auxiliary {
@@ -203,9 +204,51 @@ bool listed_premises(const frontend::TokenStream& stream, const frontend::LawDec
     return false;
 }
 
+using Names = std::set<std::string, std::less<>>;
+
+// SCHEMA-008. The Law a written proof names of which every declaration the name
+// can mean is `claimed`: a Law proven as a mathematical one, which the C++
+// reading of the unit does not hold. A name the proof itself binds is not one.
+std::string claimed_evidence(const frontend::Syntax& syntax, const frontend::LawDeclaration& decl,
+                             const frontend::ProofDeclaration& proof, const std::function<bool(std::size_t)>& claimed) {
+    using Kind = frontend::ProofStatementKind;
+    std::set<std::string_view> bound;
+    std::vector<frontend::ProofStatement> uses;
+    const auto read = [&](const auto& self, const std::vector<frontend::ProofStatement>& steps) -> void {
+        for (const auto& step : steps) {
+            if (step.kind == Kind::Let || step.kind == Kind::Assume)
+                bound.insert(step.reference);
+            if (step.kind == Kind::Let || frontend::names_evidence(step.kind)) {
+                frontend::ProofStatement use;
+                use.reference = step.kind == Kind::Let ? step.evidence : step.reference;
+                use.reference_span = step.kind == Kind::Let ? step.evidence_span : step.reference_span;
+                use.evidence_scope = step.evidence_scope;
+                uses.push_back(std::move(use));
+            }
+            self(self, step.body);
+            for (const auto& arm : step.arms)
+                self(self, arm.statements);
+        }
+    };
+    read(read, proof.statements);
+    for (const auto& use : uses) {
+        if (use.reference.empty() || !use.evidence_scope.empty() || bound.contains(use.reference))
+            continue;
+        const auto visible = frontend::evidence_candidates(syntax, use, decl.owner);
+        const auto body = [&](std::size_t index) {
+            const auto& law = syntax.proofs[index].inline_law;
+            return law && claimed(*law);
+        };
+        if (!(visible.laws.empty() && visible.proofs.empty()) && std::ranges::all_of(visible.laws, claimed) &&
+            std::ranges::all_of(visible.proofs, body))
+            return use.reference;
+    }
+    return {};
+}
+
 bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
-                  const frontend::LawDeclaration& decl, const std::set<std::string, std::less<>>& names,
-                  BooleanCalls& calls, const frontend::ProofDeclaration* application) {
+                  const frontend::LawDeclaration& decl, const Names& names, const Names& types, BooleanCalls& calls,
+                  const frontend::ProofDeclaration* application) {
     const auto& tokens = stream.tokens();
     const auto params = decl.parameters;
     auto it = std::lower_bound(tokens.begin(), tokens.end(), params.offset,
@@ -231,6 +274,10 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
                 booleans &= it->is_punctuator(",");
             position = (position + 1) % 3;
             if (next.is(frontend::TokenKind::Identifier) && names.contains(it->text))
+                return true;
+            // A mathematical type inside another, as in `@Seq<Rational>`.
+            if (types.contains(it->text) &&
+                ((it - 1)->is_punctuator("<") || next.is_punctuator(">") || next.is_punctuator(">>")))
                 return true;
             if (collection && it->is(frontend::TokenKind::Identifier) && it != tokens.begin() &&
                 ((it - 1)->is_punctuator(">") || (it - 1)->is_punctuator(">>"))) {
@@ -313,8 +360,22 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
     return intrinsic || application || ((domain || (booleans && position != 1)) && listed_premises(stream, decl));
 }
 
-// SCHEMA-098. Why no mathematical Law cites an ordinary one, as far as its
-// declaration says so. Its statement is read only where a body names it.
+// The statement of a Law that is read with the grammar of mathematical Laws.
+Node read_law(const frontend::TokenStream& stream, const frontend::LawDeclaration& decl, bool inline_proof,
+              source::SourceLocation& location) {
+    const auto span = decl.range.span;
+    if (decl.trusted || decl.owner || span.end() > stream.text().size())
+        throw Error(1, "expected a non-trusted namespace-scope parametric Law");
+    if (stream.spelling(span).contains('#'))
+        throw Error(1, "directive inside a parametric Law");
+    auto parsed = parse_source(stream, span, location, inline_proof);
+    if (parsed.parts.size() != 1 || parsed[0].form != Form::Schema || parsed[0].text != decl.name)
+        throw Error(1, "expected exactly one matching parametric Law");
+    return std::move(parsed.parts.front());
+}
+
+// SCHEMA-008, SCHEMA-098. Why a Law that is read as C++ is not read as a
+// mathematical one, as far as its declaration says so.
 std::string uncited(const frontend::TokenStream& stream, const frontend::LawDeclaration& decl) {
     if (decl.trusted)
         return "it is trusted, and a mathematical Law is proven without assumptions";
@@ -338,6 +399,12 @@ std::string uncited(const frontend::TokenStream& stream, const frontend::LawDecl
             depth -= 2;
     }
     return {};
+}
+
+Error misread(const std::string& named, const std::string& reason) {
+    return {1, "its proof names '" + named +
+                   "', which is proven as a mathematical Law, so it is read as one itself, but " + reason +
+                   " (SCHEMA-008)"};
 }
 
 // SCHEMA-067. Infer a uniform substitution for each rigid sort in an
@@ -459,9 +526,13 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
     };
     try {
         auto helpers = auxiliaries(stream, location, subject, refuse);
-        std::set<std::string, std::less<>> names;
+        Names names;
+        Names types;
         for (const auto& helper : helpers) {
             names.insert(helper.node.text);
+            if (helper.node.form == Form::Inductive || helper.node.form == Form::Quotient ||
+                helper.node.form == Form::Structure)
+                types.insert(helper.node.text);
             if (helper.node.form == Form::Inductive)
                 for (const auto& ctor : helper.node.parts)
                     names.insert(ctor.text);
@@ -482,6 +553,13 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
         };
         std::set<std::string> selected;
         std::multimap<std::string, TypedLaws::Untyped, std::less<>> ordinary;
+        const auto concrete = [&](const frontend::LawDeclaration& decl, const frontend::ProofDeclaration* proof) {
+            return std::pair{decl.name, TypedLaws::Untyped{decl.name_location, decl.range.span, proof, nullptr,
+                                                           uncited(stream, decl)}};
+        };
+        // The place in the unit of each Law that is read as a mathematical one
+        // here, or below because of what its proof names.
+        std::map<std::size_t, std::size_t> places;
         BooleanCalls calls;
         for (std::size_t i = 0; i < syntax.laws.size(); ++i) {
             const auto& decl = syntax.laws[i];
@@ -494,22 +572,19 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
             location = decl.keyword_location;
             subject = decl.name;
             try {
-                if (!mathematical(stream, syntax, decl, names, calls, uses_general ? proof : nullptr)) {
-                    ordinary.emplace(
-                        decl.name, TypedLaws::Untyped{decl.name_location, span, proof, nullptr, uncited(stream, decl)});
+                Node read{Form::List, "", 1};
+                if (mathematical(stream, syntax, decl, names, types, calls, uses_general ? proof : nullptr)) {
+                    read = read_law(stream, decl, proof != nullptr, location);
+                    selected.insert(decl.name);
+                } else if (!proof || claimed_evidence(syntax, decl, *proof, [&](std::size_t law) {
+                                         return places.contains(law);
+                                     }).empty()) {
+                    ordinary.insert(concrete(decl, proof));
                     continue;
                 }
-                if (decl.trusted || decl.owner || span.end() > stream.text().size())
-                    throw Error(1, "expected a non-trusted namespace-scope parametric Law");
-                const auto written = stream.spelling(span);
-                if (written.contains('#'))
-                    throw Error(1, "directive inside a parametric Law");
-                auto parsed = parse_source(stream, span, location, proof != nullptr);
-                if (parsed.parts.size() != 1 || parsed[0].form != Form::Schema || parsed[0].text != decl.name)
-                    throw Error(1, "expected exactly one matching parametric Law");
-                sources.push_back({span, decl.name_location, proof});
-                selected.insert(decl.name);
-                unit.add(std::move(parsed.parts.front()));
+                places.emplace(i, sources.size());
+                sources.push_back({span, decl.name_location, proof, &decl});
+                unit.add(std::move(read));
             } catch (const Error& error) {
                 refuse(error);
             }
@@ -526,6 +601,25 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
             auto& current = sources[i];
             placed = current.span;
             checked.horizon = current.span.offset;
+            // SCHEMA-008. The proof of a Law that is a mathematical one because
+            // of what it names: which Laws are claims is known here.
+            if (unit[i].form == Form::List) {
+                const auto named = claimed_evidence(syntax, *current.law, *current.proof, [&](std::size_t law) {
+                    const auto place = places.find(law);
+                    return place != places.end() && indices.contains(place->second);
+                });
+                if (named.empty()) {
+                    checked.untyped.insert(concrete(*current.law, current.proof));
+                    continue;
+                }
+                location = current.law->keyword_location;
+                subject = current.law->name;
+                if (const auto reason = uncited(stream, *current.law); !reason.empty())
+                    throw misread(named, reason);
+                BooleanCalls prefix;
+                mathematical(stream, syntax, *current.law, names, types, prefix, current.proof);
+                unit.parts[i] = read_law(stream, *current.law, true, location);
+            }
             // SCHEMA-098. A Law that is no typed claim, for the body that cites it.
             const auto ordinarily = [&] {
                 if (unit[i].form == Form::Schema)
@@ -601,6 +695,8 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
         std::map<std::string, Signature> signatures;
         std::vector<Replacement> replaced;
         for (std::size_t i = 0; i < sources.size(); ++i) {
+            if (unit[i].form == Form::List)
+                continue;
             auto& current = sources[i];
             location = current.location;
             subject = unit[i].text;

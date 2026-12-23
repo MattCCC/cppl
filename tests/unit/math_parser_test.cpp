@@ -433,8 +433,14 @@ CPPL_TEST(math_concrete_law_divides_and_writes_the_type_of_an_equality) {
     // `/` and `*` associate to the left at one priority.
     CPPL_CHECK(is(conclusion[0][1], Form::Binary, "*"));
     CPPL_CHECK(is(conclusion[0][1][0], Form::Binary, "/"));
-    CPPL_CHECK_EQ(unit_failure(divided).message, std::string("invalid math token"));
+    // SCHEMA-037. The refusal names the total operation to write instead.
+    CPPL_CHECK_EQ(unit_failure(divided).message,
+                  std::string("a mathematical Law divides with 'truncDiv' over @Z and 'natDiv' over @N, not with '/' "
+                              "(SCHEMA-037)"));
     CPPL_CHECK_EQ(unit_failure(divided).offset, divided.find('/'));
+    const std::string remainder = "law l(@N a, @N b) proves (a % b == a);";
+    CPPL_CHECK(unit_failure(remainder).message.starts_with("a mathematical Law takes a remainder with 'truncMod'"));
+    CPPL_CHECK_EQ(unit_failure(remainder).offset, remainder.find('%'));
 
     const std::string typed = "law l(@Seq<@Z> s, @Seq<@Z> t) proves (Eq<@Seq<@Z>>(s, t) ==> Eq<@N>(size(s), size(t)));";
     const auto equality = math::parse_concrete(typed);

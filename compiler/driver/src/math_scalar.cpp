@@ -189,6 +189,9 @@ struct Scalar {
             return {"imp", 0, {expr(n[0], true), N{"bottom"}}};
         if (n.form == Form::Unary && n.text == "-")
             return {"sub", 0, {N{"int_lit"}, expr(n[0])}};
+        check(n.form != Form::Number, n,
+              "a numeral of a mathematical Law is written with its domain, as '@N(" + n.text + ")' or '@Z(" + n.text +
+                  ")' (SCHEMA-027)");
         check(n.form == Form::Binary, n, "expected scalar expression");
         const bool logical = n.text == "&&" || n.text == "||" || n.text == "==>" || n.text == "<==>";
         auto a = expr(n[0], logical);

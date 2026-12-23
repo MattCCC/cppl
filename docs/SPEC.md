@@ -1156,6 +1156,24 @@ and preprocessing boundary. Their definitions and binders have no
 linkage, storage or runtime behavior. Preserve the same erasure, proof,
 compatibility and ABI obligations as for other Laws. A compiler may
 lower a general claim to a first-order obligation only under SCHEMA-068.
+A Law whose parameters are `bool`, `@N`, `@Z` and collections of these can
+also be read as C++. It is a mathematical Law where it names a premise or
+separates premises by commas, where its statement uses a mathematical
+declaration of the unit, an operation of SCHEMA-037, an intrinsic such as
+`holds`, `decide` or `match`, an index type, a construction or a literal of
+a collection or the equality of a collection parameter, and where its
+written proof is one application of a mathematical Law. A parameter of any
+other mathematical type makes a Law mathematical whatever else it writes,
+also where that type stands inside another one. Where none of this holds,
+the evidence that the written proof names decides: the Law is mathematical
+where the proof names an earlier Law that is proven as a mathematical one
+and is therefore no Law of the C++ reading, as every proof does that passes
+a type. A name that the proof binds itself is no such name, and neither is
+one whose nearest declaration is a proof or a Law of the C++ reading. Every
+other Law is read as C++, and its proof names the evidence of that reading.
+A Law that is mathematical because of its proof obeys the rules of any
+mathematical Law. It is refused with the reason where it is a member of a
+class or has a parameter of a C++ type.
 
 [SCHEMA-009] Type and closed function arguments MAY be interleaved with
 value parameters. Other static parameters precede value parameters. Check
@@ -1224,8 +1242,9 @@ Only a declared unary lift may inspect a representative. For each lift
 require a concrete Law proving equal results for any two related
 representatives. All such Laws MUST verify as part of the unit before
 success. No auxiliary obligation may become a trusted fact or count as
-an imported theorem. Any other quotient is a typed quotient of
-SCHEMA-086.
+an imported theorem. Such a quotient is the type of a Law or lift
+parameter and stands nowhere else, neither in another type nor at a
+quantifier. Any other quotient is a typed quotient of SCHEMA-086.
 
 [SCHEMA-013] In math units natSub(a,b) denotes max(a−b,0).
 natDiv and natMod denote natural quotient and remainder. truncDiv and

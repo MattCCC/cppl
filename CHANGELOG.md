@@ -1435,6 +1435,16 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   only of the values of each variable's type, so where a byte's 5 was saved in
   a boolean the kernel proved, rightly, that no boolean is above one, and a
   certificate could state that control never reaches a write that an execution
+- A Law over mathematical domains whose written proof names an earlier Law
+  that is proven as a mathematical one is a mathematical Law itself, so its
+  proof can pass types, as in `let e = same(@Seq<@Z>, q);`, and cite typed
+  claims in a body of any length. Until now such a Law was read as C++
+  unless it named a premise, and it was refused as an ill-formed expression
+  or as naming nothing. A quotient inside another type is refused by its
+  rule too, no longer as an undeclared C++ name. The refusals of a bare
+  numeral, `/` and `%` in a mathematical Law say what to write instead
+  (SCHEMA-008, SCHEMA-012, SCHEMA-027, SCHEMA-037, `e2e_math_law_reading`).
+
   reaches, through a pointer that designates nothing. No program is affected:
   the lowering gives both variables one type, so only a certificate that no
   compile writes was accepted, and no release has the profile
