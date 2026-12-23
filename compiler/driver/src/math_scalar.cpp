@@ -307,6 +307,8 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
     refuse_literals(n);
     Scalar encoder{*this, obligations};
     const auto publish = [&](const std::string& name, N role) {
+        if (n.form != Form::Schema)
+            claimed.insert(name);
         obligations::Obligation law;
         law.subject = name;
         law.range = {location, span};

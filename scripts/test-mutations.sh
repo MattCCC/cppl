@@ -3057,6 +3057,22 @@ quotient-independence-self	compiler/artifact/src/evidence_quotient.cpp	if (state
 quotient-observation	compiler/artifact/src/evidence_quotient.cpp	if (!admitted)	if (false && !admitted)	^unit_quotient_reader_test$
 quotient-equality-relation	compiler/artifact/src/evidence_definitions.cpp	n = relation(n.slot, n.parts[0], n.parts[1], context);	n.tag = "eq";	^unit_quotient_reader_test$
 quotient-pair-typed	compiler/artifact/src/evidence_definitions.cpp	(void)pair_type(n.parts[0], context);	(void)context;	^unit_quotient_reader_test$
+quotient-claim-first-law	compiler/driver/src/math_typed_quotient.cpp	entry.second < found->second	entry.second > found->second	^e2e_typed_quotients$
+quotient-claim-parameters	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(0) == statement.parts.at(0)	!prior.parts.empty()	^e2e_typed_quotients$
+quotient-claim-premises	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(1) == statement.parts.at(1)	!prior.parts.empty()	^negative_typed_quotients$
+quotient-claim-conclusion	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(2) == statement.parts.at(2)	!prior.parts.empty()	^e2e_typed_quotients$
+quotient-claim-earlier-law	compiler/driver/src/math_typed_quotient.cpp	if (const auto* prior = earlier(statement)) {	if (const auto* prior = laws.positions.empty() ? earlier(statement) : nullptr) {	^e2e_typed_quotients$
+quotient-claim-citable	compiler/driver/src/math_typed_quotient.cpp	laws.publish(stated, position);	(void)position;	^e2e_typed_quotients$
+quotient-claim-explained	compiler/driver/src/math_typed_quotient.cpp	obligations.at(position).explanation = {meaning, means};	obligations.at(position).explanation.clear();	^e2e_typed_quotients$
+quotient-claim-described	compiler/driver/src/math_typed_quotient.cpp	" for '" + stated.text + "': " + meaning + "; " +	" for '" + stated.text + "'; " +	^negative_typed_quotients$
+quotient-claim-name-earlier	compiler/driver/src/math_typed_quotient.cpp	check(!laws.positions.contains(stated.text), stated,	check(true, stated,	^negative_typed_quotients$
+quotient-claim-name-taken	compiler/driver/src/math_typed_quotient.cpp	laws.claimed.insert(stated.text);	(void)laws;	^negative_typed_quotients$
+quotient-claim-name-scalar	compiler/driver/src/math_scalar.cpp	claimed.insert(name);	(void)name;	^negative_typed_quotients$
+quotient-claim-name-refused	compiler/driver/src/math_mode.cpp	checked.claimed.contains(decl.name) &&	false && checked.claimed.contains(decl.name) &&	^negative_typed_quotients$
+quotient-claim-name-namespace	compiler/driver/src/math_mode.cpp	return depth == 0;	return depth == 0 || offset != 0;	^e2e_typed_quotients$
+quotient-claim-name-definition	compiler/driver/src/math_elaboration.cpp	(node.form == Form::Definition || node.form == Form::Lift)) {	node.form == Form::Lift) {	^negative_typed_quotients$
+quotient-claim-name-each	compiler/driver/src/math_elaboration.cpp	independence_name(node.text, ++ordinal), node.line});	independence_name(node.text, 1 + 0 * ordinal++), node.line});	^e2e_typed_quotients$
+quotient-claim-name-ordinal	compiler/driver/src/math_elaboration.cpp	(ordinal > 1 ? std::to_string(ordinal) : std::string{})	std::to_string(ordinal)	^e2e_typed_quotients$
 math-observed-choice-arms	compiler/artifact/src/evidence_scalar.cpp	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[1]), value(n.parts[2])}}	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[2]), value(n.parts[1])}}	^e2e_math_types$
 math-observed-premise-truth	compiler/artifact/src/evidence_scalar.cpp	return N{"top"};	return N{"bottom"};	^e2e_math_types$
 math-observed-premise-polarity	compiler/artifact/src/evidence_scalar.cpp	if (rewriting && sign < 0 && (n.tag == "all" || n.tag == "some")) {	if (rewriting && sign != 0 && (n.tag == "all" || n.tag == "some")) {	^e2e_math_types$

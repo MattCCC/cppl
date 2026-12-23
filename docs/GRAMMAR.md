@@ -125,7 +125,7 @@ declaration ::= "law" id params { "expects" "(" premises ")" } "proves" "(" expr
              | "@structure" id "(" binders ")" "{" field { field } "}"
              | "@inductive" id "{" constructor { constructor } "}"
              | "@quotient" id "(" binder "," binder ")" "=" expr ";"
-             | "@lift" id "(" binder ")" ":" type "=" expr ";"
+             | "@lift" id "(" binders ")" ":" type "=" expr ";"
 params ::= "(" [ binders ] ")"
 binders ::= binder { "," binder }
 binder ::= type id

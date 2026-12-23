@@ -8,6 +8,8 @@
 #include "math_schema.hpp"
 
 #include <cstddef>
+#include <deque>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -51,6 +53,8 @@ struct Application {
 struct Encode;
 // Whether the typed path can state this expression at all.
 bool structural(const Node& n);
+// The sequent that a Law declares. It refers to the nodes of the Law.
+[[nodiscard]] Sequent declared_sequent(const Node& law);
 void encode_sequent(const Sequent& sequent, Encode& encoder, artifact::SchemaNode& context, artifact::SchemaNode& given,
                     artifact::SchemaNode& goal);
 
@@ -94,6 +98,12 @@ struct TypedLaws {
     };
     // RFC 0066. The Laws of the unit as written, by name.
     std::map<std::string, const Node*> written;
+    // SCHEMA-096. The claims of typed quotients and lifts, written as Laws,
+    // and the names of the claims of every quotient and lift (SCHEMA-040).
+    std::deque<Node> stated;
+    std::set<std::string, std::less<>> claimed;
+    // Makes a proven Law citable by its name.
+    void publish(const Node& law, std::size_t position);
     std::size_t conclude(const Node& law, const Sequent& sequent, std::vector<artifact::SchemaNode> steps,
                          const source::SourceRange& range, std::vector<obligations::Obligation>& obligations,
                          const Terminal* terminal = nullptr);
