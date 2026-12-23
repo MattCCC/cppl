@@ -3265,6 +3265,19 @@ replay-quotient-admitted	tools/formal/replay_driver.ml	Stdlib.List.for_all admit
 replay-quotient-forged	tools/formal/replay_driver.ml	Stdlib.List.exists (mentions "quotient_eq")	Stdlib.List.exists (mentions "#none")	^formal_coq_typed_replay_boundary$
 replay-quotient-readings	tools/formal/replay_driver.ml	Form (Atom ("law" | "numeric") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	Form (Atom "law" :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	^formal_coq_typed_replay_boundary$
 replay-quotient-scalar	tools/formal/replay_driver.ml	Form (Atom ("law" | "numeric") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	Form (Atom ("law" | "numeric" | "scalar") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	^formal_coq_typed_replay_boundary$
+resource-reference-unrecorded-refused	compiler/driver/src/resource_gate.cpp	if (!capture_resource_check(*decoded, evidence, verdict)) {	if (!capture_resource_check(*decoded, evidence, verdict) && false) {	^formal_resource_reference$
+resource-reference-record-written	compiler/driver/src/resource_capture.cpp	return static_cast<bool>(file);	return true;	^formal_resource_reference$
+resource-reference-native-verdict	compiler/driver/src/resource_capture.cpp	record("RVerdict", x.assurance, kinds);	record("RVerdict", resource::Assurance::Rejected, kinds);	^formal_resource_reference$
+resource-reference-unread-disagrees	resource/reference/reference_driver.ml	| None -> incr disagreements;	| None -> ();	^formal_resource_reference$
+resource-reference-refusal-disagrees	resource/reference/reference_driver.ml	if disagrees then incr disagreements;	if false && disagrees then incr disagreements;	^formal_resource_reference$
+resource-reference-disagreement-exit	resource/reference/reference_driver.ml	exit (if !disagreements = 0 then 0 else 1)	exit 0	^formal_resource_reference$
+resource-reference-relative-entry	formal/rocq/ResourceReference.v	Some (match n, e with O, Some p => Some (Q, p) | _, _ => None end)	Some (match O, e with O, Some p => Some (Q, p) | _, _ => None end)	^formal_resource_reference$
+resource-reference-record-version	formal/rocq/ResourceReference.v	(if Nat.eqb v 1	(if Nat.leb 1 v	^formal_resource_reference$
+resource-reference-kernel-bound	formal/rocq/ResourceReference.v	(bd_kernel b =? sn_kernel s)	(bd_kernel b =? bd_kernel b)	^formal_resource_reference$
+resource-reference-core-bound	formal/rocq/ResourceReference.v	(bd_core b =? sn_core s)	(bd_core b =? bd_core b)	^formal_resource_reference$
+resource-reference-conditional-within	formal/rocq/ResourceReference.v	Nat.ltb assurance 2 &&	Nat.ltb assurance 1 &&	^formal_resource_reference$
+resource-reference-rejected-outside	formal/rocq/ResourceReference.v	Nat.ltb assurance 2 &&	Nat.ltb assurance 3 &&	^formal_resource_reference$
+resource-reference-boundary-outside	formal/rocq/ResourceReference.v	forallb (fun kd => Nat.ltb kd 2) kinds	forallb (fun kd => Nat.ltb kd 3) kinds	^formal_resource_reference$
 REPLAY
 )
 
@@ -3734,6 +3747,9 @@ build_mutation() {
     fi
     if [ "$replay" = ON ]; then
         case "${2:-}" in
+            # Read by the reference resource checker alone, which the build
+            # of every test below makes again from the model of the control.
+            formal/rocq/ResourceReference.v) ;;
             formal/rocq/*.v|tools/formal/*.ml)
                 cmake --build "$build" -j "$jobs" --target coq-replay-native || return 1
                 sh "$source_copy/tests/formal/replay-mutant.sh" "$build"
@@ -3945,7 +3961,10 @@ while IFS= read -r name <&3; do
     if [ "$replay" = ON ]; then
         case "$file" in
             formal/rocq/*.v|tools/formal/*.ml)
-                rm -f "$build/bin/cppl-coq-checker" "$build/bin/cppl-refinement-checker" ;;
+                rm -f "$build/bin/cppl-coq-checker" "$build/bin/cppl-refinement-checker" \
+                    "$build/bin/cppl-resource-checker" ;;
+            resource/reference/*)
+                rm -f "$build/bin/cppl-resource-checker" ;;
         esac
     fi
     case "$outcome" in

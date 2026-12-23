@@ -408,10 +408,33 @@ evidence it binds, as the kernel rechecked it, and the reviewed library
 models of the configuration its binding names (`unit_certificate_text_test`,
 `e2e_resource_recheck`); `architecture_resource_boundary` holds the checker to
 the kernel alone, and `architecture_resource_boundary_fixtures` shows it
-refusing a foreign include by path or by bare name. Not yet met, and so not
-claimed: that the checker decides as the Coq checking procedure does
-(MSP-035, MSP-036, MSP-049, MEM-023), and the connection of discharges to the
-evidence (`formal/rocq/Resource*.v` proves, as `TRUST.md` TCB-RES-005 states,
+refusing a foreign include by path or by bare name. The Coq checking procedure
+itself decides the certificates of the memory-safety fixtures: a compile with
+`CPPL_CAPTURE_RESOURCE` set records each certificate its checker decides, with
+the evidence and the verdict, and `formal_resource_reference` (built where
+`CPPL_BUILD_COQ_REPLAY` is on) gives the records to the reference resource
+checker, the program extracted from `formal/rocq/ResourceReference.v`
+(`resource/reference`), which runs `ResourceCheckProgram.check_program` with
+the oracle of `ResourceEvidenceOracle.v` over the recorded evidence. The test
+fails on a certificate the checker accepted and the procedure refuses, requires
+the two written-out records of `tests/fixtures/resource_reference` to be
+accepted and each of the fourteen of `tests/fixtures/negative/resource_reference`,
+one change away from one of those, to be refused with the answer its name
+states, and requires that recording changes neither the object, the evidence
+nor the diagnostics of a compile. On Linux the 50 records of this revision's
+fixtures (136 functions) are accepted by both. That is a check of those
+certificates one by one, by the procedure the theorems are about; it is not a
+proof that the checker decides as the procedure does, the records hold 17 of
+the 23 operations and 7 of the 12 ghost steps and no stored leaf, and an
+ordinary compile runs no reference checker (`TRUST.md` TCB-RES-005). Not yet
+met, and so not claimed: that the checker decides as the Coq checking procedure
+does on every certificate (MSP-035, MSP-036, MSP-049, MEM-023), and the
+soundness of discharges by evidence at the valuations an execution reaches:
+`ResourceEvidenceOracle.evidence_uses_typed` proves a discharge by evidence
+sound at the valuations of the using function's logical types, and
+`typed_closure_not_total` shows that a proven closure gives no more, while the
+conclusions of `ResourceCheckProgram` ask for every valuation
+(`formal/rocq/Resource*.v` proves, as `TRUST.md` TCB-RES-005 states,
 the soundness of the Coq statement of each operation's rule with the contents
 of a version (MEM-062), of the ghost steps and of the guarded rule (MSP-056),
 of a call's hand-over with its alternatives, of their composition over every

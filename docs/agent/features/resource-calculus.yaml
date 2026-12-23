@@ -96,6 +96,9 @@ implementation:
     - compiler/artifact/src/certificate_write.cpp
     - compiler/artifact/src/certificate_evidence.cpp
     - tools/cppl-recheck/main.cpp
+  driver:
+    - compiler/driver/src/resource_capture.hpp
+    - compiler/driver/src/resource_capture.cpp
   formal:
     - formal/rocq/Resource.v
     - formal/rocq/ResourceStored.v
@@ -104,6 +107,13 @@ implementation:
     - formal/rocq/ResourceCheckScope.v
     - formal/rocq/ResourceCheckStoredTest.v
     - formal/rocq/ResourceCheckScopeTest.v
+    - formal/rocq/ResourceEvidenceOracle.v
+    - formal/rocq/ResourceReference.v
+    - formal/rocq/AuditResourceReference.v
+    - resource/reference/ExtractResourceReference.v
+    - resource/reference/reference_driver.ml
+    - resource/reference/build.sh
+    - resource/reference/reference.cmake
 
 interactions:
   - nullable capabilities (VERIFIED-046) as guarded resources
@@ -128,6 +138,15 @@ tests:
     - tests/unit/certificate_mutation_stored.cpp
   end_to_end:
     - tests/e2e/resource_recheck.sh
+  formal:
+    - tests/formal/resource-reference.sh
+  fixtures:
+    - tests/fixtures/resource_reference/shared.cpp
+    - tests/fixtures/resource_reference/shared.records
+    - tests/fixtures/resource_reference/covered_value.records
+  negative:
+    - tests/fixtures/negative/resource_reference/README.md
+    - tests/fixtures/negative/twins/resource_reference_shared.cpp
   fuzz:
     - tests/fuzz/certificate.cpp
   architecture:
