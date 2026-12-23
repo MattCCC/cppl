@@ -1,23 +1,26 @@
 # M7 from native entries to mathematical acceptance
 
-**Open.** [Roadmap](../../docs/ROADMAP.md#release-criteria),
-[kernel §17.1](../../docs/KERNEL.md#171-native-execution-refinement-m7),
-[trust §5.5](../../docs/TRUST.md#55-native-kernel-correspondence-m7)
-and [status](../../docs/STATUS.md#native-kernel-refinement-m7) govern closure.
-All module names below refer to [formal/rocq](../../formal/rocq).
-
-## Result to establish
-
-The goal is `NativeUnrScope.m7 H` for the actual host semantics of the
-pinned sources across the admitted environments. There is no such concrete
-`H` in the development yet. The proved rule is
+The universal native refinement is proven for a host that runs the text of
+the pinned kernel sources one operation at a time. It has no premise, and
+`Print Assumptions` finds it closed under the global context:
 
 ```coq
-NativeUnrScope.m7_from_local_rules :
-  forall H, native_entry_contract H -> native_transition_simulation H -> m7 H
+NativeUnrClosed.kernel_refined : NativeUnrScope.m7 NativeUnrHost.source_host
 ```
 
-`NativeUnrTarget` fixes the interface before any invariant is chosen.
+What this host takes for granted is listed [below](#what-stays-trusted). In
+particular the compiled kernel is not part of the theorem. The closure of M7
+is governed by the [roadmap](../../docs/ROADMAP.md#release-criteria),
+[kernel §17.1](../../docs/KERNEL.md#171-native-execution-refinement-m7),
+[trust §5.5](../../docs/TRUST.md#55-native-kernel-correspondence-m7)
+and [status](../../docs/STATUS.md#native-kernel-refinement-m7).
+All module names below refer to [formal/rocq](../../formal/rocq).
+
+## The statement
+
+`NativeUnrTarget` fixes the interface of a host before any invariant is chosen,
+and `m7 H` is `universal_native_refinement H /\ every_callable H`.
+
 `universal_native_refinement` requires nonempty starts at both public
 symbols on `source_octets`, successful observation of every start, and
 accessibility under the reverse step relation. Every prefix is defined.
@@ -37,22 +40,88 @@ The second conjunct, `every_callable`, also derives exact exits and soundness
 for projected callable checks without using admission, construction history,
 stack ordering or existence of a model. Its consistency result takes a model.
 
-## Dependency graph
+## The host
 
-| Result | Immediate work and reused proofs |
+The definition of `NativeUnrHost.source_host` mentions neither a depth nor an
+outcome of the interpreter whose runs the bottom-up proofs are about.
+
+| Part | Definition |
 | --- | --- |
-| `NativeUnrScope.m7_from_local_rules` | `NativeUnrHistory.refinement_from_history` and `NativeUnrScope.all_starts` |
-| `NativeUnrHistory.images_and_steps` | Open entry decoding and local transition rules. `from_ancestry` recovers `define_builds` by induction over prior observed calls, including a failed call that leaves its context unchanged. `observed_revision` reuses `new_revision_is_new` given `tokens_below`. |
-| `NativeUnrKernel.refinement_from_steps` | `NativeUnrCompose.compose` with `built_admitted`, `source_definition_refinement`, `type_of_ok`, `describe_kind_holds` and `check_under_holds`. The combined host premise remains conditional. |
-| `NativeUnrProgress.run_to_boundary` | Well-founded descent and preservation on **every** machine edge. `continuation_exists` gives a finite completion after any prefix. `any_fault_blocks` excludes hiding a bad choice. |
-| `NativeUnrCompose.boundary_sound` | For define, recover one captured execution at an independent translation depth. For check use `NativeUnrCheck.check_cut_sound`. The host owes these cuts. |
-| `NativeUnrCheck.check_effects` | `NativeUnrEntry` binds and retires references and temporaries using the argument start state from `NativeCxxOrderBridge`. `NativeUnrGates.calls_replay` combines separate validation, evidence and Acceptance constructor executions and derives the intermediate stores. `NativeUnrCleanup` derives restoration from balanced effects for refusals and unwinds. |
-| `NativeUnrOutcomes.replay_result` and `NativeUnrScope.any_context` | `checked_in_context`, `admitted_models` where applicable, `kernel_check_at_normal_sound` and `check_certificate_sound`. The larger callable domain uses the same effects proof. |
+| Program | `load_dispatch` applied to the bytes given to `start`. They are lexed, parsed and resolved, and `check` and `Context::define` are found by name. |
+| Starts | `begins`: every platform, store and argument that meets `owed`, with a Context that `made` accounts for. `owed` asks for arguments that are alive, have not been moved from and lie in memory as an image says. `made` is the default Context, or what a call of `define` left behind, whether it returned or threw. |
+| Steps | `NativeUnrMachine.step`: one access, creation or end of an object, request for storage, choice of an order, call, turn of a loop, throw or step of unwinding. The first operation without a meaning is a `Fault`. |
+| Text | `NativeUnrSource` gives each form of the C++ subset its operations and `NativeUnrLibrary` those of each library operation. A function is entered when it is called. A loop is stepped for as long as it goes on, so one without an end would be an infinite path. |
+| Exits | The value returned or the exception, with the store after all cleanup. |
 
-`NativeUnrKernel.component_publication` exercises the accepting cut on
-8-bit reflexivity using a concrete limits block, instruction guard and three
-captured calls. The probe for unequal operands and the zero-depth probe
-fail to produce an accepting cut. Neither failure proves native rejection.
+The answers of the allocator and the order of each group of operands belong to
+the platform of a start. Every platform has its starts.
+
+Four results say that the starts and steps leave nothing out:
+
+* `NativeUnrAdequacy.reached_calls_begin`: a program that begins with nothing
+  and does to its objects what C++ lets it do, calls of the two functions
+  included, makes each call within the contract from a start.
+  `every_check_begins` and `every_define_begins` find the memory image and the
+  logical context for such a call.
+* `NativeUnrAdequacy.chosen_on_the_way`: a run in which each order and each
+  answer of the allocator is chosen when it is asked for is the run of a start,
+  so it is defined and meets the postcondition.
+* `NativeUnrMachine.progress` and `NativeUnrChoices.undefined_faults`: only an
+  exit has no next step, and undefined behavior is always preceded by a `Fault`.
+* `NativeUnrScenarios` computes complete runs from starts: a publication, a
+  refusal, an exhausted allocator, and a `define` whose Context a `check` then
+  publishes under.
+
+## The proof
+
+| Result | Rests on |
+| --- | --- |
+| `NativeUnrClosed.kernel_refined` | `m7_from_local_rules` with the two theorems below |
+| `NativeUnrClosed.entered_from_callers` | The entry contract. `made_history` reads the ancestry of a Context off how it was made. |
+| `NativeUnrClosed.simulated` | The transition simulation. Given its platform the machine is deterministic. The complete run of a call is the invariant and the length of its rest the rank. |
+| `NativeUnrCalls.check_ends`, `define_ends` | The complete run of each call, from `NativeUnrRun.call_runs` and the bottom-up proofs `check_replayable`, `type_of_ok`, `describe_kind_holds`, `check_under_holds`, `source_definition_terminates` and `source_definition_refinement` |
+| `NativeUnrRun.call_runs` | Where the interpreter ends at some depth, the machine ends in the same way. `NativeUnrRealize` proves it for the library and `NativeUnrProgram` for the text, by induction over the syntax. |
+| `NativeUnrContexts.contexts_after` | After `define` every Context in the store is the one written or was there before. |
+| `NativeUnrScope.m7_from_local_rules` | `NativeUnrHistory.refinement_from_history` and `NativeUnrScope.all_starts`. `from_ancestry` recovers `define_builds` by induction over the earlier calls. |
+| `NativeUnrKernel.refinement_from_steps` | `NativeUnrCompose.compose` with `built_admitted` and `source_definition_refinement` |
+| `NativeUnrProgress.run_to_boundary` | Well-founded descent and preservation on every machine edge. `continuation_exists` gives a finite completion after any prefix. `any_fault_blocks` excludes hiding a bad choice. |
+| `NativeUnrOutcomes.replay_result`, `NativeUnrScope.any_context` | `checked_in_context`, `admitted_models` where applicable, `kernel_check_at_normal_sound` and `check_certificate_sound` |
+
+`NativeUnrCheck.check_cut` is a second way to reach the boundary of a check, from
+three separate component runs (`cut_reaches_boundary`). `component_publication`
+exercises it on 8-bit reflexivity.
+
+### Changes to the intermediate rules
+
+The target, `m7` and the two contracts of `NativeUnrHistory` are as first
+stated. The boundary between a host and the mathematics now asks less of a host:
+
+* `boundary (Define x)` accepts an execution of the interpreter at any depth and
+  with any numbering of the operand orders (`with_choice`, formerly
+  `with_depth`). A host cannot know either.
+* `boundary (Check c im)` is `check_facts`: the caller's store is back, and the
+  result replays or its exception was paid for. The former boundary `check_cut`
+  implies it.
+
+## What stays trusted
+
+The [trust inventory](audit/residual_trust.tsv) applies to this theorem as it
+does to the registered obligations. For the host this means:
+
+* The meaning of the text is the one `NativeUnrSource`, `NativeUnrLibrary` and
+  `NativeUnrMachine` give it (`parser-adequacy`, `semantics-adequacy`). Names,
+  static types and the roles of operands are decided by the functions of
+  `NativeCxxSemantics`, as in the interpreter.
+* An operation of the standard library, `FrameBuffer` or `OrderedTable` is a
+  short program over whole objects, not a sequence of accesses to their
+  representation (`library-primitives`, `standard-library`, `special-members`,
+  `frame-length`, `sorted-merge`).
+* The operands of a group from which an object is moved run in source order, and
+  parameters are initialized after all arguments (`evaluation-order`). The
+  order of every other group is the platform's.
+* Compiler, ABI, stack depth, exception storage, single thread and data model
+  (`host-compiler`, `limits`, `exception-storage`, `single-thread`,
+  `data-model`) lie below the machine.
 
 ## Object-code evidence
 
@@ -87,49 +156,15 @@ and [paired stores](https://www.scs.stanford.edu/~zyedidia/arm64/stp_gen.html).
 Register setup, object provenance, exclusion of overlap with caller storage,
 literal relocation, actual allocator behavior, unwinding, the stack guard
 and return remain outside these blocks. The success and refusal traces
-are constructed projections. No continuous native execution is inferred.
+are constructed projections. No continuous native execution is inferred, and
+the theorem above does not rest on them.
 
-## Blocker and audit
+## Audit
 
-The [trust inventory](audit/residual_trust.tsv) still applies, including
-the Rocq kernel, text transport, parser and semantics adequacy, primitive and
-standard library contracts, compiler, data model, single thread, stack and
-exception storage, plus OS and hardware. No additional axiom discharges the
-following work.
-
-The concrete gap begins before checker soundness. For example,
-[`NativeKernelProgram.kernel_function`](../../formal/rocq/NativeKernelProgram.v#L42)
-excludes heap-level container classes from ordinary function dispatch.
-An execution of the interpreter's primitive does not provide a host
-sequence of pointer accesses, reallocations or destructor calls to
-which `NativeUnrProgress.preserve` could be applied.
-
-1. Supply independent host configurations, starts for **all** admitted
-   callers and platforms, transitions and observations of actual objects
-   and faults. Prove coverage and fidelity. A host whose starts omit calls
-   or whose decoder supplies invented values could satisfy this interface.
-   The nonemptiness check alone cannot establish adequacy.
-2. Derive the entry images and Context provenance from physical allocations,
-   tokens, overlapping subobjects, moves and copies. Relate the clocks and
-   the lifetime of every referenced object to the host store.
-3. Give local invariants and descent for all reachable operations and orders.
-   Derive each access, construction, destruction, container mutation,
-   integer and floating operation, certificate step, call, throw and
-   cleanup from host semantics, including the first undefined operation.
-   Action tags alone prove none of those facts. Connect the actual
-   arguments, outcomes and resource schedules to the cuts above.
-
-New container, layout and order proofs can supply these facts through the
-new modules without changing interpreter interfaces. The shared integration
-file is [relations.tsv](audit/relations.tsv). Its open host simulation is split
-into the open entry contract and transition simulation. The discharged
-definition relation covers only the captured program. Review new statements
-through the ordinary lock process. For focused checks run
-`make rocq-module MODULE=AuditUnr COQ_DOCKER=1 JOBS=1` and likewise for
-`AuditUnrScope`, `AuditUnrHistory`, `AuditUnrDiagnostic` and `AuditUnrArmStores`.
-At `9abef0d6`, the five focused modules issued 53 assumption queries, all
-closed under the global context with Rocq 9.3.0. The focused premise audit
-identified the three open records above. A closed conditional proof still
-requires proofs of its hypotheses.
-The full formal, native, replay and completion gates on a recorded release
-commit are still required.
+The three relations between a host and the model are recorded as discharged in
+[relations.tsv](audit/relations.tsv). For a focused check run
+`make rocq-module MODULE=AuditUnrClosed COQ_DOCKER=1 JOBS=1` and likewise for
+`AuditUnrAdequacy`, `AuditUnrMachine`, `AuditUnr`, `AuditUnrScope`,
+`AuditUnrHistory`, `AuditUnrDiagnostic` and `AuditUnrArmStores`. New statements
+are reviewed through the ordinary lock process. The full formal, native, replay
+and completion gates on a recorded release commit are still required.

@@ -10,9 +10,9 @@
 # open         assumed and not proven; keeps --complete from passing
 #
 #relation	status	by	why
-native_host_simulation	open	-	All pinned host entries, physical observations and reachable steps including failure and unwinding (NativeUnrCompose)
-native_entry_contract	open	-	Decode every host entry and recover the ancestry of its Context from earlier host calls (NativeUnrHistory)
-native_transition_simulation	open	-	Establish progress, definedness, descent and exit cuts on every native successor (NativeUnrHistory)
+native_host_simulation	discharged	NativeUnrClosed.host_simulated	both entries of the host that runs the text of the kernel sources one operation at a time (NativeUnrHost)
+native_entry_contract	discharged	NativeUnrClosed.entered_from_callers	every state in which a caller may call check or Context::define, with a Context that earlier calls made
+native_transition_simulation	discharged	NativeUnrClosed.simulated	progress, definedness, descent and the boundary at every step of that host
 native_definition_refinement	discharged	NativeKernelDefinitionRefinement.source_definition_refinement	Context::define in the captured program, used by the M7 boundary rule
 value_step_refines	discharged	NativeWitnesses.builder_value_step	the recursion of the arithmetic builder, closed on its fuel
 variable_step_refines	discharged	NativeWitnesses.builder_variable_step	the same

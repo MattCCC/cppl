@@ -2025,6 +2025,9 @@ native refinement (M7)  kernel/include/cppl/kernel/       Builder tables, checke
 source capture          tools/formal/capture_*,           pins the native sources the model
                         tools/formal/Native*Input.v.in,   is stated of
                         tools/formal/native-source.blobs
+source-level host       formal/rocq/NativeUnr*.v          runs the captured text one operation
+                                                          at a time and refines the model
+                                                          (tools/formal/UNR.md)
 Rocq build              tools/formal/rocq-*.sh, Makefile  incremental build from the
                         (`make rocq`)                     dependency graph
 ```
