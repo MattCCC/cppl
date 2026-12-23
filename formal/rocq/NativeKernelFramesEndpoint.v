@@ -239,7 +239,7 @@ Proof.
   cbn [ends_exactly_at_source] in H. cbn [ends_exactly].
   destruct H as [L [Store [[V F]|[R _]]]].
   - split; [exact L|]. split; [exact Store|]. split; [exact V|]. exact (platform_failure_of _ _ F).
-  - subst e. exact (Not after eq_refl).
+  - subst e. destruct (Not after eq_refl).
 Qed.
 
 (* What is published holds in every model, for the corrected refinement as
