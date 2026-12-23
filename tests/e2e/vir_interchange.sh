@@ -58,7 +58,7 @@ sed 's/ 1 / 9 /' "$work/module.vir" | refuse 'digest mismatch' inspect-archive
     done
     printf '%s\n' '{"jsonrpc":"2.0","id":"clear","method":"cache.clear","params":{}}'
 } | "$tool" serve > "$work/session"
-test "$(wc -l < "$work/session")" = 6
+test "$(wc -l < "$work/session")" -eq 6
 grep -Fq '"code":-32700' "$work/session"
 grep -Fq '"code":-32601' "$work/session"
 grep -Fq '"code":-32602' "$work/session"

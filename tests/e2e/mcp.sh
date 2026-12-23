@@ -64,7 +64,7 @@ tool() {
 } > requests
 "$MCP" --workspace=workspace --docs="$FIXTURES/../../docs" --cppl="$CPPL" < requests > answers 2> err ||
     fail "the server failed: $(cat err)"
-[ "$(wc -l < answers)" = 12 ] || fail "twelve requests got $(wc -l < answers) answers"
+[ "$(wc -l < answers)" -eq 12 ] || fail "twelve requests got $(wc -l < answers) answers"
 
 # answered <id> <isError> <text>
 answered() {
