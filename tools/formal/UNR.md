@@ -305,6 +305,7 @@ assumptions of what follows, and all are closed.
 | `NativeUnrBufferContracts` | `buffer_at`, one contract for each member function client code reaches, and the agreement of the allocator's questions with the library operation |
 | `NativeUnrBufferAgreement` | Each contract as a statement about the library operation of `source_host` on the store client code sees, and `handed`, what client code is given for a result that points into the storage |
 | `NativeUnrBufferRuns` | The same as runs of the machine of `source_host`: from the program of the library operation to what follows it |
+| `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, and `nearer`, the well-founded order in which each step of a run that stops goes down |
 
 A contract holds for every platform and every store in which the buffer is
 represented. `buffer_at` says what that is: the header is the content of the
@@ -364,6 +365,15 @@ follows it, with the result client code is handed and in the store client code
 sees then. Or it is unwinding the same exception in that store. These are the
 theorems named `_runs`. They are what the host shows for the last step of a
 member call.
+
+The steps before the last are steps client code does not see, and the lemma
+asks for a well-founded order in which each of them goes down.
+`NativeUnrBufferBound` gives it. `ends` turns a contract into the complete run
+of a call, which stops with the result and the store of the contract.
+`ends_in` counts the steps a run has left, and a step takes one off
+(`nearer_step`). `nearer_ends` proves the order well-founded on every
+configuration. It assumes of no run that it ends: a configuration whose run
+does not stop has nothing below it.
 
 A reference or a span into the storage is no value of client code. `handed`
 is what client code is given for it: the place of the element in the buffer,
