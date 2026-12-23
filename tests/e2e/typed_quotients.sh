@@ -60,10 +60,14 @@ grep -Fq '(law 0 (context 0 (quot 0) (quot 0))' extensional.ev
 grep -Fq '(numeric 0 (context 0 (quot 0) (quot 0))' extensional.ev
 
 # SCHEMA-012, SCHEMA-086. A scalar carrier with a quantified relation makes
-# a typed quotient, not a scalar one.
-accept pointwise 4 <<'CPP'
+# a typed quotient, not a scalar one. A quantifier binds its values, because the
+# carrier is an ordinary value type.
+accept pointwise 7 <<'CPP'
 @quotient Pointwise(@Z x, @Z y) = forall(@N k){x + toInt(k) == y + toInt(k)};
 law flipped(Pointwise a, Pointwise b) expects(a == b) proves(b == a);
+law everywhere(Pointwise a, Pointwise b) expects(h : forall(Pointwise c){c == a}) proves(b == a);
+law turned(Pointwise a) proves(forall(Pointwise c){c == a ==> a == c});
+law witnessed(Pointwise a, Pointwise w) expects(h : a == w) proves(exists(Pointwise c){a == c});
 CPP
 
 # SCHEMA-096. A claim is proven by the earlier Law that has its statement:
@@ -168,7 +172,7 @@ law self(Near a) proves(a == a);
 CPP
 
 # SCHEMA-086. A quotient is a type and appears only where SCHEMA-086 admits it.
-refuse sequence 'a quotient type is admitted only as the type of a Law, lift or quantified parameter and of a definition result (SCHEMA-086)' <<CPP
+refuse sequence "a quotient type is admitted only as the type of a Law or lift parameter, of a variable quantified in a Law's statement and of a definition result (SCHEMA-086)" <<CPP
 $diff
 law sequence(@Seq<Diff> s) proves(s == s);
 CPP

@@ -202,8 +202,7 @@ void TypedDefinitions::read(SchemaNode& declarations) {
         if (closed)
             d.parts[2] = carrier(d.parts[2]);
         if (mentions_quotient(d))
-            throw Invalid{"a quotient type is admitted only as the type of a Law, lift or quantified parameter and "
-                          "of a definition result (SCHEMA-086)"};
+            throw Invalid{kQuotientPlaces};
         // SCHEMA-088. A definition may return a constructed pair.
         check_type(d.parts[2], context, d.parts[2].tag == "sigma");
         expand(d.parts[3], context);
@@ -226,7 +225,10 @@ void TypedDefinitions::expand(SchemaNode& n, const Telescope& context) {
         const auto bind = [&](const N& t) {
             if (inner.size() >= kSlots)
                 throw Invalid{"definition binder limit"};
-            check_type(t, inner, false);
+            if (n.tag == "lambda")
+                check_type(t, inner, false);
+            else
+                check_quantified(t, inner);
             inner.push_back(t);
         };
         if (n.tag == "lambda") {

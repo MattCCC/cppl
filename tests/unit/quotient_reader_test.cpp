@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-086, SCHEMA-087, SCHEMA-088 (RFC 0064).
+// SPEC: SCHEMA-031, SCHEMA-086, SCHEMA-087, SCHEMA-088 (RFC 0064).
 // Quotients of typed Law units at the reader: a Law over a quotient is read
 // over its carrier, equality at the quotient is its relation, and the
 // reader admits the quotient and its lifts only after the claims that make
@@ -76,6 +76,9 @@ bool refused(const std::expected<a::SchemaClaim, std::string>& claim, std::strin
 }
 
 const N symmetric = law({quot, quot}, {N{"eq", 0, {ref(0), ref(1)}}}, N{"eq", 0, {ref(1), ref(0)}}, {quotient()});
+constexpr std::string_view places =
+    "a quotient type is admitted only as the type of a Law or lift parameter, of a variable quantified in a Law's "
+    "statement and of a definition result (SCHEMA-086)";
 } // namespace
 
 // SCHEMA-086. Equality at the quotient reads as its relation over the
@@ -134,8 +137,7 @@ CPPL_TEST(quotient_values_are_observed_only_by_equality_and_lifts) {
 CPPL_TEST(quotient_types_and_marks_stay_in_their_positions) {
     const auto prefix = equivalence();
     const auto inside = law({N{"seq", 0, {quot}}}, {}, N{"top"}, {quotient()});
-    CPPL_CHECK(refused(reduce(inside, prefix), "a quotient type is admitted only as the type of a Law, lift or "
-                                               "quantified parameter and of a definition result (SCHEMA-086)"));
+    CPPL_CHECK(refused(reduce(inside, prefix), places));
     const auto forged = law({carrier, carrier}, {}, N{"quotient_eq", 0, {ref(0), ref(1)}}, {quotient()});
     CPPL_CHECK(refused(reduce(forged, prefix), "unknown typed node"));
     const auto called =
@@ -143,6 +145,42 @@ CPPL_TEST(quotient_types_and_marks_stay_in_their_positions) {
     CPPL_CHECK(refused(reduce(called, prefix), "a quotient is a type, not a definition (SCHEMA-086)"));
     const auto unused = law({carrier}, {}, N{"top"}, {quotient()});
     CPPL_CHECK(refused(reduce(unused, prefix), "unused typed definition"));
+}
+
+// SCHEMA-031, SCHEMA-086. A quantifier in a Law's statement binds a value of a
+// quotient over an ordinary carrier, and equality below it is the relation at
+// the bound variable. It binds nothing else, and a definition binds no
+// quotient value at all.
+CPPL_TEST(quotient_values_are_quantified_over_ordinary_carriers) {
+    // Integers with the same double.
+    const auto same = [](std::size_t x, std::size_t y) {
+        return N{"eq", 0, {N{"add", 0, {ref(x), ref(x)}}, N{"add", 0, {ref(y), ref(y)}}}};
+    };
+    const N half{"quotient", 0, {N{"name_Half"}, N{"context"}, integer, same(0, 1)}};
+    Prefix prefix;
+    for (const auto& claim : {law({integer}, {}, same(0, 0)), law({integer, integer}, {same(0, 1)}, same(1, 0)),
+                              law({integer, integer, integer}, {same(0, 1), same(1, 2)}, same(0, 2))})
+        prefix.push_back(*reduce(claim, prefix));
+    const N related_to_bound{"eq", 0, {ref(1), ref(0)}};
+    const std::string_view ordinary =
+        "a quantifier binds an ordinary value; a pair, a subtype, a function and a quotient over one of them are "
+        "bound only by a parameter (SCHEMA-031)";
+    for (const auto* quantifier : {"all", "some"}) {
+        const N statement{quantifier, 0, {quot, related_to_bound}};
+        const auto goal = reduce(law({quot}, {}, statement, {half}), prefix);
+        CPPL_CHECK(goal && goal->statement.parts[2] == (N{quantifier, 0, {integer, same(1, 0)}}));
+        const auto premise = reduce(law({quot}, {statement}, N{"eq", 0, {ref(0), ref(0)}}, {half}), prefix);
+        CPPL_CHECK(premise && premise->statement.parts[1].parts[0] == (N{quantifier, 0, {integer, same(1, 0)}}));
+        CPPL_CHECK(refused(reduce(law({quot}, {}, statement, {quotient()}), equivalence()), ordinary));
+        for (const auto& type : {carrier, N{"subtype", 0, {integer, N{"top"}}}, N{"fn", 0, {integer, integer}},
+                                 N{"pi", 0, {integer, integer}}, N{"prop"}, N{"sort"}})
+            CPPL_CHECK(refused(reduce(law({integer}, {}, N{quantifier, 0, {type, N{"top"}}}), {}), ordinary));
+        const N definition{"definition", 0, {N{"name_bound"}, N{"context", 0, {quot}}, N{"prop"}, statement}};
+        CPPL_CHECK(refused(reduce(law({quot}, {}, N{"use", 1, {ref(0)}}, {half, definition}), prefix), places));
+        const N relation{"quotient", 0, {N{"name_Whole"}, N{"context"}, integer, N{quantifier, 0, {quot, same(0, 1)}}}};
+        CPPL_CHECK(
+            refused(reduce(law({N{"quot", 1}}, {}, N{"eq", 0, {ref(0), ref(0)}}, {half, relation}), prefix), places));
+    }
 }
 
 // SCHEMA-087. A lift is usable after its independence claim; the claim

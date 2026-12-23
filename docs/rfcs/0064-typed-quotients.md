@@ -10,7 +10,10 @@ that is not proven fails the unit. An earlier Law with the same statement
 proves such a claim and may have a written proof (see "Claims by written
 proof"). `pair(a, b)` is non-dependent: both components have ordinary types.
 Quotients are closed (no static parameters), lifts bind values only, and a
-quotient type inside a function type or a collection is refused. A definition
+quotient type inside a function type or a collection is refused. A quantifier
+in the statement of a Law binds a value of a quotient whose carrier is an
+ordinary value type; it binds no pair, subtype or function (SCHEMA-031), and so
+no value of a quotient over one of them. A definition
 may return a dependent pair. The Rocq counterparts of QR2 to QR6 and of the
 pair rules are in `TypedLawReplay.v`, so the reference checker decides a Law
 over quotients again. `@Q` and `@R` stay refused.
@@ -101,12 +104,14 @@ carrier type of its quotient: the body sees the representative.
   with a written proof (SCHEMA-070, SCHEMA-096) proves them.
 - QR3. `(quot k A...)` is well formed when `k` names a usable declaration
   and `A...` match its static binders. It is admitted as the type of a direct
-  Law parameter, of a lift parameter and of a definition or lift result, and
-  as the result of a function signature. It is refused by name everywhere
-  else: collection elements, map keys and values, subtype carriers, pair
-  components, family results, dictionary fields and the domain of a function
-  signature. A function from a quotient would owe a respect Law at every
-  instantiation; that is a later extension, not an implicit premise.
+  Law parameter, of a lift parameter and of a definition or lift result, as
+  the result of a function signature, and as the type of a variable quantified
+  in a Law's statement when its carrier may be quantified (SCHEMA-031). It is
+  refused by name everywhere else: collection elements, map keys and values,
+  subtype carriers, pair components, family results, dictionary fields and the
+  domain of a function signature. A function from a quotient would owe a
+  respect Law at every instantiation; that is a later extension, not an
+  implicit premise.
 - QR4. A lift `f` with quotient parameters `j1 < ... < jm` is usable only
   after one independence claim per quotient parameter `j`, in that order.
   Its statement binds the lift's context and one more carrier binder `x'`

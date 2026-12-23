@@ -25,6 +25,8 @@ void check_fiber(const SchemaNode& t, const SchemaNode& family, const Telescope&
 void collection_observations(SchemaNode& formula, Telescope& context);
 bool finite_bound(const SchemaNode& condition, const Telescope& context);
 void check_type(const SchemaNode& t, const Telescope& context, bool binder);
+// SCHEMA-031. The type that a quantifier binds, which is always ordinary.
+void check_quantified(const SchemaNode& t, const Telescope& context);
 SchemaNode infer_type(const SchemaNode& n, const Telescope& context);
 SchemaNode application_type(const SchemaNode& term, const SchemaNode& type, std::size_t offset,
                             const Telescope& context);
@@ -39,6 +41,9 @@ SchemaNode apply_definition(const SchemaNode& definition, const SchemaNode& call
 SchemaNode pair_type(const SchemaNode& pair, const Telescope& context);
 // Whether a quotient type or an opened quotient equality occurs in `n`.
 bool mentions_quotient(const SchemaNode& n);
+inline constexpr const char* kQuotientPlaces =
+    "a quotient type is admitted only as the type of a Law or lift parameter, of a variable quantified in a Law's "
+    "statement and of a definition result (SCHEMA-086)";
 
 // Witnesses always refer to the current sequent. Case ordinals are
 // disjoint from premise indices and live for exactly one arm.
