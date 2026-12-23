@@ -5,6 +5,7 @@
 set -euo pipefail
 cppl=$1
 recheck=$5
+support=$(cd "$(dirname "$0")/../support" && pwd)
 mkdir -p "$3"
 cd "$(mktemp -d "$3/domains.XXXXXXXX")"
 
@@ -68,8 +69,8 @@ law direct(@N n,@Fin<n> i,@Fin<n> j) expects(value(i)==value(j)) proves(i==j);
 CPP
 
 # An altered premise in the certificate no longer matches the proof.
-sed '0,/(eq 0 (value 0 (ref 2)) (value 0 (ref 3)))/s//(le 0 (value 0 (ref 2)) (value 0 (ref 3)))/' \
-    finite.ev > altered.ev
+awk -v from='(eq 0 (value 0 (ref 2)) (value 0 (ref 3)))' -v to='(le 0 (value 0 (ref 2)) (value 0 (ref 3)))' \
+    -f "$support/replace-first.awk" finite.ev > altered.ev
 ! cmp -s finite.ev altered.ev || exit 1
 status=0
 "$recheck" altered.ev > altered.log 2>&1 || status=$?
@@ -116,7 +117,7 @@ law sameSubtype(@Type T,@Fn<T,@Prop> p,@Subtype(T a){p(a)} x,@Subtype(T a){p(a)}
 CPP
 
 # Replay checks the predicate again at a changed carrier of equal length.
-sed '0,/(subtype 0 (rigid 0)/s//(subtype 0 (boolean)/' subtypes.ev > carrier.ev
+awk -v from='(subtype 0 (rigid 0)' -v to='(subtype 0 (boolean)' -f "$support/replace-first.awk" subtypes.ev > carrier.ev
 ! cmp -s subtypes.ev carrier.ev || exit 1
 status=0
 "$recheck" carrier.ev > carrier.log 2>&1 || status=$?

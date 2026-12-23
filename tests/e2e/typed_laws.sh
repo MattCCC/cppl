@@ -3,6 +3,7 @@
 set -euo pipefail
 cppl=$1
 recheck=$5
+support=$(cd "$(dirname "$0")/../support" && pwd)
 mkdir -p "$3"
 cd "$(mktemp -d "$3/typed.XXXXXXXX")"
 
@@ -3234,7 +3235,8 @@ CPP
 grep -Fq '4 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 4 obligations' premises.log
 head -1 premises.cpp > listed.cpp
 "$cppl" -std=c++20 -fsyntax-only listed.cpp --cppl-emit-evidence=listed.ev
-sed '0,/(prim less 0 s (var 2) (var 1))/s//(prim less 0 s (var 1) (var 2))/' listed.ev > damaged-listed.ev
+awk -v from='(prim less 0 s (var 2) (var 1))' -v to='(prim less 0 s (var 1) (var 2))' \
+    -f "$support/replace-first.awk" listed.ev > damaged-listed.ev
 reject_artifact listed.ev damaged-listed.ev damaged-listed.log
 # Dropping either premise leaves a Law that does not hold.
 refuse "law 'bad' is not proven" <<'CPP'
