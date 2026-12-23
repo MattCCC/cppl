@@ -25,8 +25,10 @@
 
    That is check_core, on which alone every theorem below rests.
    check_program asks besides it the C++ checker's tests of scopes, types and
-   freshness that no theorem needs (ResourceCheckScope, scope_tests), so that
-   it refuses what the C++ checker refuses.
+   freshness (ResourceCheckScope, scope_tests), so that it refuses what the
+   C++ checker refuses. No theorem below needs them; the conclusions over
+   values of the variables' types (ResourceCheckTyped) rest on those of
+   types.
 
    A state may hold stored leaves (MEM-070, MEM-071). They are compared as
    the C++ compares them (check_state.cpp same_linear) at the entry, on
@@ -39,9 +41,12 @@
    oracle, as check.cpp `discharge` puts it to the kernel's evidence
    status. The theorem holds for any oracle that answers true only for
    propositions true at every valuation satisfying the context
-   (oracle_sound). One trust assumption remains besides it: imported or
-   asserted summaries (ResourceStoredProgram.imports_meet_s; ImportedSummary
-   and AssertedSummary in the C++ verdict).
+   (oracle_sound). The kernel's evidence is about the values of the variables'
+   types only and gives no such oracle
+   (ResourceEvidenceOracle.typed_closure_not_total); for it the conclusions
+   are ResourceCheckTyped's. One trust assumption remains besides the oracle:
+   imported or asserted summaries (ResourceStoredProgram.imports_meet_s;
+   ImportedSummary and AssertedSummary in the C++ verdict).
 
    One thing the C++ checker accepts is refused here, so that no theorem
    below rests on what cannot be established: an Assume (check_node). The C++
@@ -202,28 +207,35 @@ Definition arrive_owed (Gs Gt : list prop) : list prop := filter (fun Q => negb 
 Definition oracle_sound {Abs : Type} (I : interp Abs) (oracle : nat -> list prop -> prop -> bool) : Prop :=
   forall n G P, oracle n G P = true -> forall rho, sat I rho G -> holds Abs I rho P.
 
+(* The oracle's answers that the discharges ds take hold at one valuation. *)
+Definition answers_at {Abs : Type} (I : interp Abs) (oracle : nat -> list prop -> prop -> bool)
+    (rho : list (val Abs)) (ds : list discharge) : Prop :=
+  forall n G P, In (FromEvidence n) ds -> oracle n G P = true -> sat I rho G -> holds Abs I rho P.
+
 Section Discharge.
 Context {Abs : Type} (I : interp Abs) (oracle : nat -> list prop -> prop -> bool).
-Hypothesis oracle_ok : oracle_sound I oracle.
 
-Lemma discharge_ok_sound : forall G d P, discharge_ok oracle G d P = true ->
-  forall rho, sat I rho G -> holds Abs I rho P.
+Lemma oracle_answers_at : oracle_sound I oracle -> forall rho ds, answers_at I oracle rho ds.
+Proof. intros Ok rho ds n G P _ H. exact (Ok n G P H rho). Qed.
+
+Lemma discharges_at : forall rho G ds Ps, answers_at I oracle rho ds -> discharges_ok oracle G ds Ps = true ->
+  sat I rho G -> Forall (holds Abs I rho) Ps.
 Proof.
-  intros G d P H rho SG. destruct d as [i|n]; cbn [discharge_ok] in H.
-  - destruct (nth_error G i) as [Q|] eqn:E; [|discriminate H]. apply prop_eqb_eq in H. subst Q.
-    unfold sat in SG. rewrite Forall_forall in SG. exact (SG P (nth_error_In _ _ E)).
-  - exact (oracle_ok n G P H rho SG).
+  intros rho G ds. induction ds as [|d ds IH]; intros Ps An H SG; destruct Ps as [|P Ps]; cbn [discharges_ok] in H;
+    try discriminate H.
+  - constructor.
+  - apply andb_true_iff in H as [H1 H2]. constructor.
+    + destruct d as [i|n]; cbn [discharge_ok] in H1; [|exact (An n G P (or_introl eq_refl) H1 SG)].
+      destruct (nth_error G i) as [Q|] eqn:E; [|discriminate H1]. apply prop_eqb_eq in H1. subst Q.
+      unfold sat in SG. rewrite Forall_forall in SG. exact (SG P (nth_error_In _ _ E)).
+    + apply (IH Ps); [|exact H2|exact SG]. intros n G' Q Hin. exact (An n G' Q (or_intror Hin)).
 Qed.
+
+Hypothesis oracle_ok : oracle_sound I oracle.
 
 Lemma discharges_sound : forall G ds Ps, discharges_ok oracle G ds Ps = true ->
   forall rho, sat I rho G -> Forall (holds Abs I rho) Ps.
-Proof.
-  intros G ds. induction ds as [|d ds IH]; intros Ps H rho SG; destruct Ps as [|P Ps]; cbn [discharges_ok] in H;
-    try discriminate H.
-  - constructor.
-  - apply andb_true_iff in H as [H1 H2]. constructor; [exact (discharge_ok_sound _ _ _ H1 rho SG)|].
-    exact (IH Ps H2 rho SG).
-Qed.
+Proof. intros G ds Ps H rho. exact (discharges_at rho G ds Ps (oracle_answers_at oracle_ok rho ds) H). Qed.
 
 Lemma owed_props_all : forall rho ow, Forall (holds Abs I rho) (owed_props ow) -> owed_all I rho ow.
 Proof.
@@ -264,27 +276,57 @@ Definition check_edge_body (oracle : nat -> list prop -> prop -> bool) (fc : fun
     | _, _ => false
     end.
 
+(* What an accepted edge proof is, but for what its discharges mean. *)
+Lemma check_edge_body_parts : forall oracle fc ep s t, check_edge_body oracle fc ep s t = true ->
+  if ep_infeasible ep then discharges_ok oracle (ns_context s) (ep_discharges ep) [PFalse] = true
+  else exists ow R' np, ghost_rules_s (fn_contents (fc_program fc)) (ns_resources s) (ep_steps ep) ow R' /\
+         nth_error (fc_nodes fc) t = Some np /\
+         discharges_ok oracle (ns_context s) (ep_discharges ep)
+           (owed_props ow ++ arrive_owed (ns_context s) (ns_context (np_input np))) = true /\
+         same_linear R' (ns_resources (np_input np)) /\ facts_within (ns_resources (np_input np)) R' /\
+         Permutation (rs_stored R') (rs_stored (ns_resources (np_input np))).
+Proof.
+  intros oracle fc ep s t H. unfold check_edge_body in H.
+  destruct (ep_infeasible ep); [destruct (ep_steps ep); [exact H|discriminate H]|].
+  destruct (check_ghosts_s (fn_contents (fc_program fc)) (fn_logical (fc_program fc)) (ns_resources s) (ep_steps ep))
+    as [[ow R']|] eqn:Eg; [|discriminate H].
+  destruct (nth_error (fc_nodes fc) t) as [np|] eqn:Et; [|discriminate H].
+  rewrite !andb_true_iff in H. destruct H as [[[H1 H2] Hs] H3].
+  exists ow, R', np. split; [exact (check_ghosts_s_sound _ _ _ _ _ _ Eg)|]. split; [first [reflexivity|exact Et]|].
+  split; [exact H3|]. split; [exact (same_linear_b_ok _ _ H1)|]. split; [exact (facts_within_b_ok _ _ H2)|].
+  exact (same_stored_b_ok _ _ Hs).
+Qed.
+
 Section Edge.
 Context {Abs : Type} (I : interp Abs) (oracle : nat -> list prop -> prop -> bool).
+
+(* Discharges of what a feasible edge owes give it at one valuation. *)
+Lemma edge_owed_at : forall rho G ds ow Gt, answers_at I oracle rho ds ->
+  discharges_ok oracle G ds (owed_props ow ++ arrive_owed G Gt) = true -> sat I rho G ->
+  owed_all I rho ow /\ sat I rho Gt.
+Proof.
+  intros rho G ds ow Gt An H SG. pose proof (discharges_at I oracle rho G ds _ An H SG) as F.
+  apply Forall_app in F as [F1 F2]. split; [exact (owed_props_all I rho ow F1)|exact (arrive_sound I rho _ _ SG F2)].
+Qed.
+
+Theorem check_edge_body_at : forall fc ep s t rho, check_edge_body oracle fc ep s t = true ->
+  answers_at I oracle rho (ep_discharges ep) -> edge_sound_at I fc ep s t rho.
+Proof.
+  intros fc ep s t rho H An. apply check_edge_body_parts in H. unfold edge_sound_at. destruct (ep_infeasible ep).
+  - intros SG. exact (Forall_inv (discharges_at I oracle rho _ _ _ An H SG)).
+  - destruct H as (ow & R' & np & Gs & Ht & D & Rest). exists ow, R', np. split; [exact Gs|]. split; [exact Ht|].
+    split; [exact (edge_owed_at rho _ _ ow _ An D)|exact Rest].
+Qed.
+
 Hypothesis oracle_ok : oracle_sound I oracle.
 
 Theorem check_edge_body_sound : forall fc ep s t, check_edge_body oracle fc ep s t = true ->
   edge_proof_sound_s I fc ep s t.
 Proof.
-  intros fc ep s t H. unfold check_edge_body in H. unfold edge_proof_sound_s.
-  destruct (ep_infeasible ep).
-  - destruct (ep_steps ep); [|discriminate H]. intros rho SG.
-    pose proof (discharges_sound I oracle oracle_ok _ _ _ H rho SG) as F. exact (Forall_inv F).
-  - destruct (check_ghosts_s (fn_contents (fc_program fc)) (fn_logical (fc_program fc)) (ns_resources s) (ep_steps ep))
-      as [[ow R']|] eqn:Eg; [|discriminate H].
-    destruct (nth_error (fc_nodes fc) t) as [np|] eqn:Et; [|discriminate H].
-    rewrite !andb_true_iff in H. destruct H as [[[H1 H2] Hs] H3].
-    exists ow, R', np. split; [exact (check_ghosts_s_sound _ _ _ _ _ _ Eg)|]. split; [first [reflexivity|exact Et]|].
-    split; [|split; [exact (same_linear_b_ok _ _ H1)|split; [exact (facts_within_b_ok _ _ H2)|]]];
-      [|exact (same_stored_b_ok _ _ Hs)].
-    intros rho SG. pose proof (discharges_sound I oracle oracle_ok _ _ _ H3 rho SG) as F.
-    apply Forall_app in F as [F1 F2]. split; [exact (owed_props_all I rho ow F1)|].
-    exact (arrive_sound I rho _ _ SG F2).
+  intros fc ep s t H. apply check_edge_body_parts in H. unfold edge_proof_sound_s. destruct (ep_infeasible ep).
+  - intros rho SG. exact (Forall_inv (discharges_sound I oracle oracle_ok _ _ _ H rho SG)).
+  - destruct H as (ow & R' & np & Gs & Ht & D & Rest). exists ow, R', np. split; [exact Gs|]. split; [exact Ht|].
+    split; [|exact Rest]. intros rho. exact (edge_owed_at rho _ _ ow _ (oracle_answers_at I oracle oracle_ok rho _) D).
 Qed.
 
 End Edge.
@@ -580,15 +622,22 @@ Proof.
   apply andb_true_iff in H as [H _]. rewrite forallb_forall in H. exact (check_edges_wf P fc (H fc Hfc)).
 Qed.
 
-Section Function.
-Context {Abs : Type} (I : interp Abs) (oracle : nat -> list prop -> prop -> bool).
-Hypothesis oracle_ok : oracle_sound I oracle.
-
-Theorem check_function_wf : forall P fc, check_function oracle P fc = true -> function_wf_s I P fc.
+Lemma check_function_node : forall oracle P fc n nd, check_function oracle P fc = true ->
+  nth_error (fn_nodes (fc_program fc)) n = Some nd -> check_node_full oracle P fc n = true.
 Proof.
-  intros P fc H. unfold check_function in H. rewrite !andb_true_iff in H.
-  destruct H as [[[[[[[C1 [[C2 C3] C2s]] C4] C5] C6] C7] C8] C9].
-  unfold function_wf_s. split; [exact C1|].
+  intros oracle P fc n nd H Hn. unfold check_function in H. rewrite !andb_true_iff in H. destruct H as [[_ C8] _].
+  rewrite forallb_forall in C8. apply C8. apply in_seq.
+  assert (n < List.length (fn_nodes (fc_program fc))) by (apply nth_error_Some; rewrite Hn; discriminate). lia.
+Qed.
+
+(* What an accepted function certificate is besides its nodes' rules and
+   edges. *)
+Theorem check_function_shape : forall oracle P fc, check_function oracle P fc = true -> function_shape fc.
+Proof.
+  intros oracle P fc H. pose proof (fun n nd => check_function_node oracle P fc n nd H) as Nd.
+  unfold check_function in H. rewrite !andb_true_iff in H.
+  destruct H as [[[[[[[C1 [[C2 C3] C2s]] C4] C5] C6] C7] _] _].
+  unfold function_shape. split; [exact C1|].
   split; [split; [exact (guarded_wf_b_ok _ C2)|split; [exact (ptrs_in_lt _ _ C3)|exact (closed_leaves_b_ok _ C2s)]]|].
   split.
   { intros oc E. rewrite E in C4. cbv beta iota in C4. rewrite !andb_true_iff in C4. destruct C4 as [[C41 C42] C43].
@@ -605,28 +654,50 @@ Proof.
   { intros w c Hw. rewrite forallb_forall in C7.
     exact (contents_of_bound (fun c => sm_params (contract_of fc) <= c) _ w c
              (fun e He => proj1 (Nat.leb_le _ _) (C7 e He)) Hw). }
-  rewrite forallb_forall in C8, C9.
-  assert (Nd : forall n nd, nth_error (fn_nodes (fc_program fc)) n = Some nd -> check_node_full oracle P fc n = true).
-  { intros n nd Hn. apply C8. apply in_seq.
-    assert (n < List.length (fn_nodes (fc_program fc))) by (apply nth_error_Some; rewrite Hn; discriminate). lia. }
-  split.
-  { intros n nd Hn. pose proof (Nd n nd Hn) as K. unfold check_node_full in K. rewrite Hn in K.
-    destruct (nth_error (fc_nodes fc) n) as [np|]; [|discriminate K]. cbv beta iota in K.
-    rewrite !andb_true_iff in K. destruct K as [[W Gf] _].
-    split; [exact (own_writes_b_ok _ _ _ W)|exact (op_ghost_free_b_ok _ _ _ Gf)]. }
-  intros n nd np Hn Hnp. pose proof (Nd n nd Hn) as K. unfold check_node_full in K. rewrite Hn, Hnp in K.
+  intros n nd Hn. pose proof (Nd n nd Hn) as K. unfold check_node_full in K. rewrite Hn in K.
+  destruct (nth_error (fc_nodes fc) n) as [np|]; [|discriminate K]. cbv beta iota in K.
+  rewrite !andb_true_iff in K. destruct K as [[W Gf] _].
+  split; [exact (own_writes_b_ok _ _ _ W)|exact (op_ghost_free_b_ok _ _ _ Gf)].
+Qed.
+
+(* And of its nodes: the derivation the procedure computed, its discharges
+   accepted, and each of its edges proven from the outcome of its kind. *)
+Theorem check_function_nodes : forall oracle P fc, check_function oracle P fc = true ->
+  forall n nd np, nth_error (fn_nodes (fc_program fc)) n = Some nd -> nth_error (fc_nodes fc) n = Some np ->
+  exists ow outs, check_node P fc (n_op nd) np = Some (ow, outs) /\
+    discharges_ok oracle (ns_context (np_input np)) (np_discharges np) (owed_props ow) = true /\
+    forall j ed, nth_error (n_edges nd) j = Some ed ->
+      exists s, out_for outs (e_kind ed) = Some s /\
+        forall ep, In ep (fc_edges fc) -> ep_node ep = n -> ep_edge ep = j ->
+          check_edge_body oracle fc ep s (e_target ed) = true.
+Proof.
+  intros oracle P fc H n nd np Hn Hnp. pose proof (check_function_node oracle P fc n nd H Hn) as K.
+  unfold check_function in H. rewrite !andb_true_iff in H. destruct H as [_ C9]. rewrite forallb_forall in C9.
+  unfold check_node_full in K. rewrite Hn, Hnp in K.
   cbv beta iota in K. rewrite !andb_true_iff in K. destruct K as [_ K].
   destruct (check_node P fc (n_op nd) np) as [[ow outs]|] eqn:Ec; [|discriminate K]. cbv beta iota in K.
   apply andb_true_iff in K as [D Ks]. rewrite forallb_forall in Ks.
-  exists ow, outs. split.
-  { exact (check_node_sound I P fc (n_op nd) np ow outs Ec). }
-  split.
-  { intros rho SG. apply owed_props_all. exact (discharges_sound I oracle oracle_ok _ _ _ D rho SG). }
+  exists ow, outs. split; [reflexivity|]. split; [exact D|].
   intros j ed Hj. destruct (is_some_ok _ _ (Ks ed (nth_error_In _ _ Hj))) as [s Es].
   exists s. split; [exact Es|]. intros ep Hep En Ej.
   pose proof (C9 ep Hep) as X. unfold check_edge_proof in X. rewrite En, Hn, Hnp in X. cbv beta iota in X.
-  rewrite Ec, Ej, Hj in X. cbv beta iota in X. rewrite Es in X. cbv beta iota in X.
-  exact (check_edge_body_sound I oracle oracle_ok fc ep s (e_target ed) X).
+  rewrite Ec, Ej, Hj in X. cbv beta iota in X. rewrite Es in X. exact X.
+Qed.
+
+Section Function.
+Context {Abs : Type} (I : interp Abs) (oracle : nat -> list prop -> prop -> bool).
+Hypothesis oracle_ok : oracle_sound I oracle.
+
+Theorem check_function_wf : forall P fc, check_function oracle P fc = true -> function_wf_s I P fc.
+Proof.
+  intros P fc H. destruct (check_function_shape oracle P fc H) as (C1 & C2 & C3 & C4 & C5 & C6 & C7).
+  split; [exact C1|split; [exact C2|split; [exact C3|split; [exact C4|split; [exact C5|split; [exact C6|split;
+    [exact C7|]]]]]]].
+  intros n nd np Hn Hnp. destruct (check_function_nodes oracle P fc H n nd np Hn Hnp) as (ow & outs & Ec & D & Edges).
+  exists ow, outs. split; [exact (check_node_sound I P fc (n_op nd) np ow outs Ec)|]. split.
+  - intros rho SG. apply owed_props_all. exact (discharges_sound I oracle oracle_ok _ _ _ D rho SG).
+  - intros j ed Hj. destruct (Edges j ed Hj) as (s & Es & Eps). exists s. split; [exact Es|]. intros ep Hep En Ej.
+    exact (check_edge_body_sound I oracle oracle_ok fc ep s (e_target ed) (Eps ep Hep En Ej)).
 Qed.
 
 (* THE THEOREM (MEM-023 from the checking procedure): a program the

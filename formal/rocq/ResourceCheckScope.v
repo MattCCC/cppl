@@ -8,9 +8,12 @@
    share an identity.
 
    ResourceCheckProgram.check_program asks these tests of a certificate next
-   to check_core, on which alone its theorems rest: a test here can only make
-   the procedure refuse more. They are here so that the procedure refuses what
-   the C++ checker refuses.
+   to check_core, on which alone the theorems of that module rest: a test here
+   can only make the procedure refuse more. They are here so that the procedure
+   refuses what the C++ checker refuses. The conclusions from what the kernel's
+   evidence gives (ResourceCheckTyped) rest on the tests of types besides: on
+   those of a function's parameters, of what an Assign, a Read, a call and a
+   return evaluate and write, and of the version a Read names.
 
    Each test is listed with what it asks, in words (tests), so that a test by
    computation says which one refuses a certificate (failing). Its comment

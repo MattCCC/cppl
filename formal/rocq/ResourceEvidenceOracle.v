@@ -29,9 +29,10 @@
    that holds in every interpretation while its proposition fails at a
    valuation outside the type. The conclusions of ResourceCheckProgram
    (checked_prefix_sound and the others) are stated for every valuation and so
-   do not follow for this oracle from what is proven here: that the valuations
-   an execution reaches are of the function's logical types is not stated by
-   the model (TRUST.md TCB-RES-010). *)
+   do not follow for this oracle. ResourceCheckTyped proves them for it over
+   the executions whose variables have values of their types, and that a step
+   keeps the types where a Read gives a value of the type it is read at
+   (TRUST.md TCB-RES-010). *)
 From Stdlib Require Import ZArith List Bool String.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Certificate Checker Linear ReplayExecution Resource ResourceValid

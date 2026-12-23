@@ -905,7 +905,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   included (`TRUST.md` TCB-RES-005), a pointer stored in a leaf and the
   storage it owns among them (TCB-RES-011). It transcribes the checking
   procedure, its tests of scopes, types and freshness included, and proves
-  that what the transcription accepts is derived by those rules. That the C++
+  that what the transcription accepts is derived by those rules. The kernel's
+  evidence speaks only of the values of the variables' types; from it the
+  development proves that every execution over such values of a program the
+  transcription accepts is memory-defined, and that each step leaves every
+  variable at a value of its type. It assumes there that a read gives a value
+  of the type it is read at, except for two kinds of read it proves this of
+  (`TRUST.md` TCB-RES-010, which is wider by that assumption). That the C++
   checker decides as the transcription does is not proven, and no claim rests
   on it.
 - A reference resource checker extracted from that transcription

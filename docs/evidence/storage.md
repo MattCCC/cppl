@@ -421,20 +421,27 @@ the two written-out records of `tests/fixtures/resource_reference` to be
 accepted and each of the fifteen of `tests/fixtures/negative/resource_reference`,
 one change away from one of those, to be refused with the answer its name
 states, and requires that recording changes neither the object, the evidence
-nor the diagnostics of a compile. On Linux the 50 records of this revision's
-fixtures (136 functions) are accepted by both. That is a check of those
+nor the diagnostics of a compile. On Linux the 51 records of this revision's
+fixtures (142 functions) are accepted by both. That is a check of those
 certificates one by one, by the procedure the theorems are about; it is not a
 proof that the checker decides as the procedure does, the records hold 17 of
 the 23 operations and 7 of the 12 ghost steps and no stored leaf, and an
-ordinary compile runs no reference checker (`TRUST.md` TCB-RES-005). Not yet
+ordinary compile runs no reference checker (`TRUST.md` TCB-RES-005).
+The model's conclusions for a record the procedure accepts are proven over the
+values of the variables' types, which are all that proof evidence speaks of
+(`ResourceEvidenceOracle.evidence_uses_typed`, `typed_closure_not_total`): an
+execution of the recorded program that starts at arguments of their types, and
+whose reads give values of the types they are read at, keeps every variable at a
+value of its type (`ResourceTypedProgram.step_typed`) and reaches no operation
+that is not memory-defined, where the imported summaries are met
+(`ResourceReferenceSound.reference_accepts_defined`, with no hypothesis on the
+evidence). What it assumes of a read is `TRUST.md` TCB-RES-010's.
+`formal/rocq/ResourceTypedTest.v` shows by computation a program the procedure
+accepts whose evidence holds at the values of the type and not beyond them, with
+an execution the theorem speaks of, and a read that leaves its type. Not yet
 met, and so not claimed: that the checker decides as the Coq checking procedure
-does on every certificate (MSP-035, MSP-036, MSP-049, MEM-023), and the
-soundness of discharges by evidence at the valuations an execution reaches:
-`ResourceEvidenceOracle.evidence_uses_typed` proves a discharge by evidence
-sound at the valuations of the using function's logical types, and
-`typed_closure_not_total` shows that a proven closure gives no more, while the
-conclusions of `ResourceCheckProgram` ask for every valuation
-(`formal/rocq/Resource*.v` proves, as `TRUST.md` TCB-RES-005 states,
+does on every certificate (MSP-035, MSP-036, MSP-049, MEM-023;
+`formal/rocq/Resource*.v` proves, as `TRUST.md` TCB-RES-005 states,
 the soundness of the Coq statement of each operation's rule with the contents
 of a version (MEM-062), of the ghost steps and of the guarded rule (MSP-056),
 of a call's hand-over with its alternatives, of their composition over every

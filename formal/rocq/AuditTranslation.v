@@ -146,9 +146,12 @@ Print Assumptions ResourceStoredRules.owned_rules_sound_s.
 Print Assumptions ResourceStoredRules.ghost_s_sound.
 Print Assumptions ResourceStoredRules.ghosts_s_sound.
 Print Assumptions ResourceStoredRules.ghosts_s_contents.
+Print Assumptions ResourceStoredRules.edge_arrives_at.
 Print Assumptions ResourceStoredRules.edge_arrives_s.
 Print Assumptions ResourceStoredCall.meets_s_none.
+Print Assumptions ResourceStoredCall.call_sound_at.
 Print Assumptions ResourceStoredCall.call_sound_s.
+Print Assumptions ResourceStoredCall.call_kind_at.
 Print Assumptions ResourceStoredCall.call_kind_s.
 Print Assumptions ResourceStoredCall.exit_post_s.
 Print Assumptions ResourceStoredProgram.imports_meet_s_none.
@@ -168,16 +171,20 @@ Print Assumptions ResourceCheckStored.check_stored_rule_sound.
 Print Assumptions ResourceCheckStored.check_stored_ghost_sound.
 Print Assumptions ResourceCheckStored.check_ghost_s_sound.
 Print Assumptions ResourceCheckStored.check_ghosts_s_sound.
+Print Assumptions ResourceCheckCall.check_call_given.
 Print Assumptions ResourceCheckCall.check_call_sound.
 Print Assumptions ResourceCheckCall.check_exit_sound.
 Print Assumptions ResourceProgram.program_prefix_sound.
 Print Assumptions ResourceProgram.program_read_fact.
 Print Assumptions ResourceProgram.program_step_has_edge.
 Print Assumptions ResourceCheckProgram.check_node_sound.
+Print Assumptions ResourceCheckProgram.check_edge_body_at.
 Print Assumptions ResourceCheckProgram.check_edge_body_sound.
 Print Assumptions ResourceCheckProgram.check_edges_wf.
 Print Assumptions ResourceCheckProgram.check_program_failing.
 Print Assumptions ResourceCheckProgram.check_program_edges.
+Print Assumptions ResourceCheckProgram.check_function_shape.
+Print Assumptions ResourceCheckProgram.check_function_nodes.
 Print Assumptions ResourceCheckProgram.check_function_wf.
 Print Assumptions ResourceCheckProgram.check_core_wf.
 Print Assumptions ResourceCheckProgram.check_program_wf.
@@ -187,7 +194,7 @@ Print Assumptions ResourceCheckProgram.checked_entry_sound.
 Print Assumptions ResourceCheckProgram.checked_read_fact.
 Print Assumptions ResourceCheckProgram.checked_step_has_edge.
 
-(* The tests of the C++ checker that the soundness does not need
+(* The tests of the C++ checker that these theorems do not need
    (ResourceCheckScope): those that the rest of the procedure implies, and by
    computation programs that each of the others refuses alone; the procedure
    on programs that store pointers and on programs that store none. *)

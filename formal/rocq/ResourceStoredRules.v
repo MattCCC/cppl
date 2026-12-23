@@ -150,13 +150,43 @@ Definition rule_sound_s (tbl : list (version * lvar)) (keep : region -> Prop) (G
         exists iota', (forall r, keep r -> iota' r = iota r) /\ valid_s I iota' rho' M' (ns_resources s) F /\
           contents_ok I tbl iota' rho' M' (ns_resources s).
 
-Lemma rule_sound_s_mono : forall tbl (keep keep' : region -> Prop) G R op ow outs, (forall r, keep' r -> keep r) ->
-  rule_sound_s tbl keep G R op ow outs -> rule_sound_s tbl keep' G R op ow outs.
+(* rule_sound_s at one valuation. What a call's callee gives at the arguments
+   of one step, and what evidence gives at one valuation, make this and not the
+   statement at every valuation (ResourceCheckTyped). *)
+Definition sound_at (tbl : list (version * lvar)) (keep : region -> Prop) (G : list prop) (R : rstate)
+    (op : operation) (ow : list (option prop)) (outs : list (edge_kind * node_state)) (rho : list (val Abs)) : Prop :=
+  forall iota M F,
+    machine_ok M -> valid_s I iota rho M R F -> contents_ok I tbl iota rho M R -> sat I rho G ->
+    owed_all I rho ow ->
+    defined I call_defined rho M op /\
+    forall e rho' M', step I call_step rho M op e rho' M' -> stores_named tbl rho M op M' ->
+      mem_keeps (mc_mem M) (mc_mem M') /\ frame_keeps F (mc_mem M) (mc_mem M') /\
+      exists s, out_for outs e = Some s /\ sat I rho' (ns_context s) /\ machine_ok M' /\
+        exists iota', (forall r, keep r -> iota' r = iota r) /\ valid_s I iota' rho' M' (ns_resources s) F /\
+          contents_ok I tbl iota' rho' M' (ns_resources s).
+
+Lemma rule_sound_s_iff_at : forall tbl keep G R op ow outs,
+  rule_sound_s tbl keep G R op ow outs <-> forall rho, sound_at tbl keep G R op ow outs rho.
 Proof.
-  intros tbl keep keep' G R op ow outs Sub H iota rho M F Ok V Cn SG OW. destruct (H iota rho M F Ok V Cn SG OW) as [D N].
+  intros tbl keep G R op ow outs. split; intros H.
+  - intros rho iota M F. exact (H iota rho M F).
+  - intros iota rho M F. exact (H rho iota M F).
+Qed.
+
+Lemma sound_at_mono : forall tbl (keep keep' : region -> Prop) G R op ow outs rho, (forall r, keep' r -> keep r) ->
+  sound_at tbl keep G R op ow outs rho -> sound_at tbl keep' G R op ow outs rho.
+Proof.
+  intros tbl keep keep' G R op ow outs rho Sub H iota M F Ok V Cn SG OW. destruct (H iota M F Ok V Cn SG OW) as [D N].
   split; [exact D|]. intros e rho' M' St Sn. destruct (N e rho' M' St Sn) as (K & Fk & s & Hs & S1 & O1 & iota' & Kp & V1 & C1).
   split; [exact K|]. split; [exact Fk|]. exists s. split; [exact Hs|]. split; [exact S1|]. split; [exact O1|].
   exists iota'. split; [intros r Hr; exact (Kp r (Sub r Hr))|split; [exact V1|exact C1]].
+Qed.
+
+Lemma rule_sound_s_mono : forall tbl (keep keep' : region -> Prop) G R op ow outs, (forall r, keep' r -> keep r) ->
+  rule_sound_s tbl keep G R op ow outs -> rule_sound_s tbl keep' G R op ow outs.
+Proof.
+  intros tbl keep keep' G R op ow outs Sub H. apply rule_sound_s_iff_at. intros rho.
+  exact (sound_at_mono tbl keep keep' G R op ow outs rho Sub (proj1 (rule_sound_s_iff_at _ _ _ _ _ _ _) H rho)).
 Qed.
 
 (* Two states of the same linear atoms and stored leaves, in any order, the
@@ -176,13 +206,13 @@ Proof.
 Qed.
 
 (* A rule that leaves the same states in another order is as sound. *)
-Lemma rule_sound_s_reorder : forall tbl keep G R op ow outs outs',
+Lemma sound_at_reorder : forall tbl keep G R op ow outs outs' rho,
   (forall e s, out_for outs e = Some s -> exists s', out_for outs' e = Some s' /\
      ns_context s' = ns_context s /\ same_state (ns_resources s) (ns_resources s')) ->
-  rule_sound_s tbl keep G R op ow outs -> rule_sound_s tbl keep G R op ow outs'.
+  sound_at tbl keep G R op ow outs rho -> sound_at tbl keep G R op ow outs' rho.
 Proof.
-  intros tbl keep G R op ow outs outs' Re H iota rho M F Ok V Cn SG OW.
-  destruct (H iota rho M F Ok V Cn SG OW) as [D N]. split; [exact D|].
+  intros tbl keep G R op ow outs outs' rho Re H iota M F Ok V Cn SG OW.
+  destruct (H iota M F Ok V Cn SG OW) as [D N]. split; [exact D|].
   intros e rho' M' St Sn. destruct (N e rho' M' St Sn) as (K & Fk & s & Hs & S1 & O1 & iota' & Kp & V1 & C1).
   split; [exact K|]. split; [exact Fk|].
   destruct (Re e s Hs) as (s' & Hs' & Ec & Same & Within & Ps). exists s'. split; [exact Hs'|].
@@ -384,21 +414,48 @@ Definition edge_proof_sound_s (fc : function_certificate) (ep : edge_proof) (s :
          same_linear R' (ns_resources (np_input np)) /\ facts_within (ns_resources (np_input np)) R' /\
          Permutation (rs_stored R') (rs_stored (ns_resources (np_input np))).
 
+(* edge_proof_sound_s at one valuation: what the outcome's context is asked to
+   entail is asked there alone. *)
+Definition edge_sound_at (fc : function_certificate) (ep : edge_proof) (s : node_state) (t : nat)
+    (rho : list (val Abs)) : Prop :=
+  if ep_infeasible ep then ~ sat I rho (ns_context s)
+  else exists ow R' np, ghost_rules_s (fn_contents (fc_program fc)) (ns_resources s) (ep_steps ep) ow R' /\
+         nth_error (fc_nodes fc) t = Some np /\
+         (sat I rho (ns_context s) -> owed_all I rho ow /\ sat I rho (ns_context (np_input np))) /\
+         same_linear R' (ns_resources (np_input np)) /\ facts_within (ns_resources (np_input np)) R' /\
+         Permutation (rs_stored R') (rs_stored (ns_resources (np_input np))).
+
+Lemma edge_sound_here : forall fc ep s t rho, edge_proof_sound_s fc ep s t -> edge_sound_at fc ep s t rho.
+Proof.
+  intros fc ep s t rho H. unfold edge_proof_sound_s in H. unfold edge_sound_at.
+  destruct (ep_infeasible ep); [exact (H rho)|]. destruct H as (ow & R' & np & Gs & Ht & Ent & Rest).
+  exists ow, R', np. split; [exact Gs|]. split; [exact Ht|]. split; [exact (Ent rho)|exact Rest].
+Qed.
+
 (* An edge the program takes: its outcome reaches the target's input. *)
+Theorem edge_arrives_at : forall fc ep s t iota rho M F, edge_sound_at fc ep s t rho -> sat I rho (ns_context s) ->
+  valid_s I iota rho M (ns_resources s) F -> contents_ok I (fn_contents (fc_program fc)) iota rho M (ns_resources s) ->
+  exists np, nth_error (fc_nodes fc) t = Some np /\ valid_s I iota rho M (ns_resources (np_input np)) F /\
+    contents_ok I (fn_contents (fc_program fc)) iota rho M (ns_resources (np_input np)) /\
+    sat I rho (ns_context (np_input np)).
+Proof.
+  intros fc ep s t iota rho M F E SG V Cn. unfold edge_sound_at in E.
+  destruct (ep_infeasible ep); [exfalso; exact (E SG)|].
+  destruct E as (ow & R' & np & Gs & Ht & Ent & Same & Within & Ps). destruct (Ent SG) as [OW SGt].
+  exists np. split; [exact Ht|]. split; [|split; [|exact SGt]].
+  - apply (stored_arrive I iota rho M R' _ F Same Within Ps).
+    exact (ghosts_s_sound _ _ _ _ _ Gs iota rho M F V OW).
+  - apply (arrive_contents I _ iota rho M R'); [exact Same|].
+    exact (ghosts_s_contents _ _ _ _ _ Gs iota rho M Cn OW).
+Qed.
+
 Theorem edge_arrives_s : forall fc ep s t iota rho M F, edge_proof_sound_s fc ep s t -> sat I rho (ns_context s) ->
   valid_s I iota rho M (ns_resources s) F -> contents_ok I (fn_contents (fc_program fc)) iota rho M (ns_resources s) ->
   exists np, nth_error (fc_nodes fc) t = Some np /\ valid_s I iota rho M (ns_resources (np_input np)) F /\
     contents_ok I (fn_contents (fc_program fc)) iota rho M (ns_resources (np_input np)) /\
     sat I rho (ns_context (np_input np)).
 Proof.
-  intros fc ep s t iota rho M F E SG V Cn. unfold edge_proof_sound_s in E.
-  destruct (ep_infeasible ep); [exfalso; exact (E rho SG)|].
-  destruct E as (ow & R' & np & Gs & Ht & Ent & Same & Within & Ps). destruct (Ent rho SG) as [OW SGt].
-  exists np. split; [exact Ht|]. split; [|split; [|exact SGt]].
-  - apply (stored_arrive I iota rho M R' _ F Same Within Ps).
-    exact (ghosts_s_sound _ _ _ _ _ Gs iota rho M F V OW).
-  - apply (arrive_contents I _ iota rho M R'); [exact Same|].
-    exact (ghosts_s_contents _ _ _ _ _ Gs iota rho M Cn OW).
+  intros fc ep s t iota rho M F E. exact (edge_arrives_at fc ep s t iota rho M F (edge_sound_here fc ep s t rho E)).
 Qed.
 
 End Rules.
