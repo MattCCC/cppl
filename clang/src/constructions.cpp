@@ -221,8 +221,13 @@ std::optional<std::string> value_refusal(CXCursor cursor, ArgumentScan& scan, un
             }
             break;
         }
-        case CXCursor_ParenExpr:
+        // A construct libclang does not expose is not the value it holds.
         case CXCursor_UnexposedExpr:
+            if (!bridge::implicit_operand(cursor).has_value()) {
+                return other;
+            }
+            break;
+        case CXCursor_ParenExpr:
         case CXCursor_ConditionalOperator:
         case CXCursor_CXXStaticCastExpr:
         case CXCursor_CStyleCastExpr:

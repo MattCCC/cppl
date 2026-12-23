@@ -406,9 +406,18 @@ namespace bridge {
 // pack's name, is shown as C++26 indexes a pack, `values...[1]` (SPEC.md G.9),
 // and the scope a declaration is declared in, seen through the `extern "C"`
 // and `extern "C++"` blocks that declare into the scope enclosing them.
+//
+// The children `children_of` gives are a cursor's own: what a statement or an
+// expression evaluates, what a declaration declares and is initialized by, and
+// the names it refers to. An expression that stands in a type, a qualifier or a
+// template argument list written there is not among them, as the `x` of
+// `static_cast<decltype(x)>(y)`, `decltype(x)::b` and `Pick<sizeof(x), int> n`
+// (SPEC.md EXPR-031). A scan that asks what the text names, evaluated or not,
+// reads every child libclang shows, by `written_children_of`.
 std::string take(CXString value);
 source::SourceLocation presumed_location(CXSourceLocation location);
 std::vector<CXCursor> children_of(CXCursor cursor);
+std::vector<CXCursor> written_children_of(CXCursor cursor);
 // The members a class declares, those of an implicit specialization of a class
 // template read from its pattern, and the member functions, constructors and
 // destructor a class has, those C++ declares for it included (cursors.cpp).
@@ -433,7 +442,25 @@ std::optional<CXCursor> base_pointer_origin(CXCursor cursor);
 // A type_info comparison or a dynamic pointer cast tested against nullptr.
 std::optional<bool> type_identity_comparison(CXCursor cursor);
 std::optional<CXCursor> downcast_origin(CXCursor cast);
+// The operand of an implicit node: one Clang adds around an expression where the
+// text writes nothing, for a conversion, the binding of a temporary or the end of
+// a full-expression, or where C++20 rewrites a comparison. A construct libclang
+// does not expose, as `decltype(x)()` or `va_arg(p, int)`, is no such node, and
+// what it holds is not its value; `enclosed_operand` sees through a pair of
+// parentheses as well, and `strip_parens` through all of either.
+std::optional<CXCursor> implicit_operand(CXCursor cursor);
+std::optional<CXCursor> enclosed_operand(CXCursor cursor);
 CXCursor strip_parens(CXCursor cursor);
+// The expression a cast the text writes converts, which stands after its type.
+std::optional<CXCursor> cast_operand(CXCursor cast);
+// Whether `cursor` is `T()` of a scalar type `T`, whose value is the zero of its
+// type as that of `T{}` is ([dcl.init]). libclang exposes no kind of it and shows
+// only what its type is written with, `x` of `decltype(x)()`.
+bool value_initialization(CXCursor cursor);
+// Whether `location` is where its text is written, not inside a macro's
+// expansion, whose tokens the written text does not show and where one position
+// may stand for several statements.
+bool written_here(CXSourceLocation location);
 std::string parameter_spelling(CXCursor parameter);
 CXCursor enclosing_scope(CXCursor cursor);
 

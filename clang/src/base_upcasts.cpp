@@ -107,16 +107,14 @@ std::optional<Expr> class_cast_value(CXCursor cursor, const Signature& signature
     if (kind != CXCursor_CXXDynamicCastExpr) {
         return std::nullopt;
     }
-    const std::vector<CXCursor> inner = bridge::children_of(cursor);
-    const auto operand =
-        std::ranges::find_if(inner, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) != 0; });
-    if (operand != inner.end() && bridge::base_upcast(clang_getCursorType(cursor), clang_getCursorType(*operand))) {
+    const std::optional<CXCursor> operand = bridge::cast_operand(cursor);
+    if (!operand.has_value()) {
+        return std::nullopt;
+    }
+    if (bridge::base_upcast(clang_getCursorType(cursor), clang_getCursorType(*operand))) {
         return upcast_value(cursor, *operand, signature, locals, depth);
     }
-    if (operand != inner.end()) {
-        return undecomposed_upcast(cursor, *operand);
-    }
-    return std::nullopt;
+    return undecomposed_upcast(cursor, *operand);
 }
 
 // The implicit conversion `cursor` of the object `derived_cursor` to a base

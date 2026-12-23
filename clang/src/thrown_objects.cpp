@@ -113,8 +113,7 @@ bool makes_plainly(CXCursor operand, CXType type, bool& from_text) {
             from_text = true;
             return true;
         }
-        if (kind != CXCursor_CXXFunctionalCastExpr && kind != CXCursor_CallExpr && kind != CXCursor_UnexposedExpr &&
-            kind != CXCursor_InitListExpr) {
+        if (kind != CXCursor_CXXFunctionalCastExpr && kind != CXCursor_CallExpr && kind != CXCursor_InitListExpr) {
             return false;
         }
         const CXType made = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(current)));
@@ -124,7 +123,7 @@ bool makes_plainly(CXCursor operand, CXType type, bool& from_text) {
         }
         const std::vector<CXCursor> inner = expressions_of(current);
         if (inner.empty()) {
-            return kind != CXCursor_UnexposedExpr;
+            return true;
         }
         if (inner.size() != 1) {
             return false;

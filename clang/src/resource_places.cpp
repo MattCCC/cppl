@@ -293,8 +293,8 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
     // An implicit operation libclang does not name: the read of a local
     // pointer, a conversion adding qualifiers to what a pointer points to, or
     // `nullptr` converted to a pointer. Any other is refused where it stands.
-    if (kind == CXCursor_UnexposedExpr && operands.size() == 1) {
-        const CXCursor operand = without_parentheses(operands.front());
+    if (const std::optional<CXCursor> converted = bridge::implicit_operand(value)) {
+        const CXCursor operand = without_parentheses(*converted);
         if (clang_getCursorKind(operand) == CXCursor_CXXNullPtrLiteralExpr) {
             return PointerValue{std::nullopt, std::nullopt, *pointee};
         }
@@ -392,15 +392,15 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
         // or a conversion is refused (C++ [dcl.init.ref]).
         CXCursor bound = without_parentheses(initializer.front());
         if (clang_getCursorKind(bound) == CXCursor_UnexposedExpr) {
-            const std::vector<CXCursor> inner = operands_of(bound);
-            if (inner.size() != 1 ||
-                !adds_qualifiers(clang_getCursorType(bound), clang_getCursorType(without_parentheses(inner.front())))) {
+            const std::optional<CXCursor> inner = bridge::implicit_operand(bound);
+            if (!inner.has_value() ||
+                !adds_qualifiers(clang_getCursorType(bound), clang_getCursorType(without_parentheses(*inner)))) {
                 return std::unexpected(resource_refusal(bound, std::string(kPointers),
                                                         "reference '" + name +
                                                             "' bound to anything but an object of its type is not "
                                                             "modeled by the resource program yet"));
             }
-            bound = inner.front();
+            bound = *inner;
         }
         auto place = place_of(bound, 0);
         if (!place) {

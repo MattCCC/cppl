@@ -373,15 +373,7 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
     // only in its arguments. libclang reports the callee as what an implicit
     // conversion or parentheses around a call refer to, so those are looked
     // through to the call.
-    CXCursor called = cursor;
-    while (clang_getCursorKind(called) == CXCursor_UnexposedExpr || clang_getCursorKind(called) == CXCursor_ParenExpr) {
-        const std::vector<CXCursor> inner = bridge::children_of(called);
-        if (inner.size() != 1) {
-            break;
-        }
-        called = inner.front();
-    }
-    if (const std::optional<ValueCall> modeled = value_call(called)) {
+    if (const std::optional<ValueCall> modeled = value_call(bridge::strip_parens(cursor))) {
         for (const CXCursor argument : modeled->arguments) {
             if (visit(argument, cursor, data) == CXChildVisit_Recurse) {
                 clang_visitChildren(argument, visit, data);

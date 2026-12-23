@@ -1476,6 +1476,16 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 
 Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses them.
 
+- Soundness: an expression that stands in a type, a qualifier or a template argument list
+  was read as an operand of the construct that writes it. A function returning
+  `static_cast<decltype(x)>(y)` was proven to return `x`, one returning `decltype(x)()`,
+  which is 0, was proven to return `x` too, and a write through
+  `static_cast<decltype(x)&&>(y)` was proven to leave `y` alone. No such expression is an
+  operand now, and `T()` of a scalar type is its zero. A construct that holds an expression
+  and is not modeled, such as a type trait or `__builtin_offsetof`, is refused by name
+  (`SPEC.md` EXPR-031; `e2e_written_types`, `negative_written_types`). Development builds of
+  the memory-safety profile certified divisions by zero and reads of uninitialized locals
+  for the same reason (MEM-048, MEM-063; `e2e_memory_safety_profile`).
 - Soundness: a lambda capturing by copy a class parameter the body writes read the
   parameter's current members as the copy, so a write between its creation and its call
   changed what the copy was taken to hold. Such a capture is refused (`SPEC.md`

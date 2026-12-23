@@ -82,14 +82,11 @@ bool adds_qualifiers(CXType added, CXType type) {
 // qualifiers to the lvalue it converts: what a reference binds to directly
 // ([dcl.init.ref]).
 CXCursor binding_of(CXCursor argument) {
-    CXCursor bound = without_parentheses(argument);
-    if (clang_getCursorKind(bound) == CXCursor_UnexposedExpr) {
-        const std::vector<CXCursor> inner = operands_of(bound);
-        if (inner.size() == 1 && adds_qualifiers(clang_getCursorType(bound), clang_getCursorType(inner.front()))) {
-            bound = without_parentheses(inner.front());
-        }
-    }
-    return bound;
+    const CXCursor bound = without_parentheses(argument);
+    const std::optional<CXCursor> converted = bridge::implicit_operand(bound);
+    return converted.has_value() && adds_qualifiers(clang_getCursorType(bound), clang_getCursorType(*converted))
+               ? without_parentheses(*converted)
+               : bound;
 }
 
 // Whether a reference binds `argument` to an object an lvalue designates: a

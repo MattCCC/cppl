@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-052, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058, MEM-059, MEM-060, MEM-061, MEM-063, MEM-064, MEM-066, MEM-067, MEM-069
+# SPEC: EXPR-031, MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-047, MEM-048, MEM-049, MEM-052, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058, MEM-059, MEM-060, MEM-061, MEM-063, MEM-064, MEM-066, MEM-067, MEM-069
 # RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
 # MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
 #
@@ -463,6 +463,30 @@ check_standard() {
     fi
     [ ! -e "$out/unbounded.o" ] || fail "a unit with arithmetic not proven defined wrote an object ($standard)"
     expect_line "$out/unbounded.err" "definedness_unbounded.cpp:11:5: error .*'definedness_unbounded' is not covered: SPEC\\.md MEM-063: the definedness of '\\*' of 'int' at [^ ]*definedness_unbounded.cpp:14:17 is not proven: "
+    # MEM-047, MEM-048, MEM-049, EXPR-031. An expression that stands in a type
+    # is no operand and no initializer: a cast converts its operand, a local
+    # whose type is written with `decltype` or a template argument holds what
+    # its initializer gives it, and `decltype(x)()` is zero. A division by that
+    # zero, by a type trait or by the operand of a cast and a read of a local
+    # without an initializer are refused, each for its own reason.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/written_types.cpp" -o "$out/written.o" \
+        --cppl-trust-report > "$out/written.report" 2> "$out/written.err" ||
+        fail "a body whose types hold expressions was refused under the profile ($standard)"
+    expect_line "$out/written.report" "runtime-bearing definitions: 6 \\(6 checked, 0 conditional, 0 unchecked, 0 rejected\\)"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/written_types_undefined.cpp" \
+        -o "$out/undefined.o" 2> "$out/undefined.err"; then
+        fail "undefined behavior behind an expression in a type was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/undefined.o" ] || fail "a unit with undefined behavior behind a type wrote an object ($standard)"
+    expect_line "$out/undefined.err" "'by_zero' is not covered: SPEC\\.md MEM-063: the definedness of '/' of 'int' at [^ ]*:19:12 is not proven: "
+    expect_line "$out/undefined.err" "'remainder_by_zero' is not covered: SPEC\\.md MEM-063: the definedness of '%' of 'unsigned int' at [^ ]*:26:12 is not proven: "
+    expect_line "$out/undefined.err" "'by_a_local' is not covered: SPEC\\.md MEM-063: the definedness of '/' of 'int' at [^ ]*:34:12 is not proven: "
+    expect_line "$out/undefined.err" "'by_a_trait' is not covered: '__is_floating_point\\(decltype\\(x\\)\\)' at line 41 is not modeled by the resource program \\(SPEC\\.md MEM-052\\)"
+    expect_line "$out/undefined.err" "'by_an_operand' is not covered: SPEC\\.md MEM-063: the definedness of '/' of 'int' at [^ ]*:48:12 is not proven: "
+    expect_line "$out/undefined.err" "'unwritten' is not covered: .*MEM-011: node [0-9]+: a read needs initialized objects"
+    expect_line "$out/undefined.err" "'unwritten_alias' is not covered: .*MEM-011: node [0-9]+: a read needs initialized objects"
+    expect_line "$out/undefined.err" "'wild' is not covered: local pointer 'q' with no initializer is not modeled"
+    expect_line "$out/undefined.err" "8 of 9 runtime-bearing definitions refused"
     # MEM-055, MEM-057. The address of an element and the address a
     # reference binds to are covered; the address of the element one past
     # the end owes an element that is not there, and is refused.

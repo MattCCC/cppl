@@ -141,10 +141,11 @@ bool creates_destroyed_temporary(CXCursor cursor, bool passed, unsigned depth, c
     }
     const bool destroyed =
         clang_isExpression(kind) != 0 && type.kind == CXType_Record && requires_program_destruction(type);
+    const std::optional<CXCursor> inner = bridge::enclosed_operand(cursor);
     const bool wraps =
-        (kind == CXCursor_UnexposedExpr || kind == CXCursor_ParenExpr) && children.size() == 1 &&
+        inner.has_value() &&
         clang_equalTypes(clang_getUnqualifiedType(type),
-                         clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(children.front())))) != 0;
+                         clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(*inner)))) != 0;
     if (destroyed && !wraps) {
         // An expression that names an existing object creates none.
         const bool names = kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr ||

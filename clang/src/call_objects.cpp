@@ -519,10 +519,8 @@ CXCursor designated_object(CXCursor expression) {
         }
     }
     if (kind == CXCursor_CXXStaticCastExpr && casts_to_rvalue_reference(expression)) {
-        for (const CXCursor child : children_of(expression)) {
-            if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-                return strip_parens(child);
-            }
+        if (const std::optional<CXCursor> operand = bridge::cast_operand(expression)) {
+            return strip_parens(*operand);
         }
     }
     return expression;

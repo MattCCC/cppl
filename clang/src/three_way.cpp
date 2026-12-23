@@ -98,11 +98,13 @@ bool literal_zero(CXCursor argument) {
             }
             return zero;
         }
+        if (const std::optional<CXCursor> operand = bridge::enclosed_operand(at)) {
+            at = *operand;
+            continue;
+        }
         const std::vector<CXCursor> inner = children_of(at);
-        const bool wrapper =
-            kind == CXCursor_UnexposedExpr || kind == CXCursor_ParenExpr ||
-            (kind == CXCursor_CallExpr && clang_getCursorKind(clang_getCursorReferenced(at)) == CXCursor_Constructor);
-        if (!wrapper || inner.size() != 1) {
+        if (kind != CXCursor_CallExpr || clang_getCursorKind(clang_getCursorReferenced(at)) != CXCursor_Constructor ||
+            inner.size() != 1) {
             return false;
         }
         at = inner.front();
@@ -123,6 +125,10 @@ std::optional<CXCursor> spaceship(CXCursor argument) {
             }
             return at;
         }
+        if (const std::optional<CXCursor> operand = bridge::enclosed_operand(at)) {
+            at = *operand;
+            continue;
+        }
         std::vector<CXCursor> inner = children_of(at);
         if (kind == CXCursor_CallExpr) {
             const CXCursor conversion = clang_getCursorReferenced(at);
@@ -132,7 +138,7 @@ std::optional<CXCursor> spaceship(CXCursor argument) {
             }
         } else if (kind == CXCursor_MemberRefExpr) {
             std::erase_if(inner, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) == 0; });
-        } else if (kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr) {
+        } else {
             return std::nullopt;
         }
         if (inner.size() != 1) {
@@ -176,11 +182,10 @@ std::expected<std::pair<CXCursor, CXCursor>, std::string> compared(CXCursor orde
 // implicitly nowhere else: its value is a value of the underlying type, read
 // as the conversion of an unscoped one is.
 Expr compared_value(CXCursor operand, const Signature& signature, const Locals& locals, unsigned depth) {
-    const std::vector<CXCursor> inner = children_of(operand);
-    if (clang_getCursorKind(operand) == CXCursor_UnexposedExpr && inner.size() == 1) {
-        const CXType nested = clang_getCanonicalType(clang_getCursorType(inner.front()));
+    if (const std::optional<CXCursor> inner = bridge::implicit_operand(operand)) {
+        const CXType nested = clang_getCanonicalType(clang_getCursorType(*inner));
         if (nested.kind == CXType_Enum && clang_EnumDecl_isScoped(clang_getTypeDeclaration(nested)) != 0) {
-            Expr value = build_expression(inner.front(), signature, locals, depth + 1);
+            Expr value = build_expression(*inner, signature, locals, depth + 1);
             if (std::holds_alternative<Unsupported>(value.node)) {
                 return value;
             }

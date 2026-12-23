@@ -53,12 +53,7 @@ std::string handed_base(CXCursor argument) {
 std::optional<BodyLowering::HandedStorage> BodyLowering::handed_storage(CXCursor argument, const Locals& state) const {
     CXCursor stripped = strip_parens(argument);
     if (clang_getCursorKind(stripped) == CXCursor_CXXFunctionalCastExpr) {
-        for (const CXCursor child : children_of(stripped)) {
-            if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-                stripped = strip_parens(child);
-                break;
-            }
-        }
+        stripped = strip_parens(bridge::cast_operand(stripped).value_or(stripped));
     }
     if (const std::optional<SequenceCall> call = sequence_call(stripped)) {
         if (call->constructor && call->family == source::RepresentationKind::Span && call->arguments.size() == 1) {
@@ -250,12 +245,10 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
         return chosen->constant;
     }
     const auto read_through = [](CXCursor read) {
-        while (clang_getCursorKind(read) == CXCursor_UnexposedExpr || clang_getCursorKind(read) == CXCursor_ParenExpr) {
-            const auto children = children_of(read);
-            if (children.size() != 1 || !same_modeled_value(convert_type(clang_getCursorType(read)),
-                                                            convert_type(clang_getCursorType(children.front()))))
+        while (const std::optional<CXCursor> inner = bridge::enclosed_operand(read)) {
+            if (!same_modeled_value(convert_type(clang_getCursorType(read)), convert_type(clang_getCursorType(*inner))))
                 break;
-            read = children.front();
+            read = *inner;
         }
         // A copy or a move C++ defines memberwise is the value it copies, so
         // what is evaluated is that value: the call whose effects follow, when

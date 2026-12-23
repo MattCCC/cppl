@@ -1,3 +1,4 @@
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "expressions.hpp"
 #include "places.hpp"
@@ -9,7 +10,8 @@
 #include <string>
 
 // The leaves of an expression's lowering (expressions.cpp): an integer literal,
-// and what a form this implementation does not model is named by.
+// the zero `T()` is, and what a form this implementation does not model is named
+// by.
 namespace cppl::clangbridge::detail {
 
 using bridge::presumed_location;
@@ -86,6 +88,17 @@ Expr build_integer_literal(CXCursor cursor) {
     expr.location = presumed_location(clang_getCursorLocation(cursor));
     expr.node = IntLiteral{value};
     return expr;
+}
+
+// SPEC: EXPR-031. An expression libclang exposes no kind of that is no implicit
+// node (`bridge::implicit_operand`). `T()` of a modeled scalar type is its zero,
+// as `T{}` is; any other is refused, never read as what Clang shows within it.
+Expr unexposed_value(CXCursor cursor) {
+    const Type type = convert_type(clang_getCursorType(cursor));
+    if (scalar_type(type) && bridge::value_initialization(cursor)) {
+        return scalar_constant(type, 0, cursor);
+    }
+    return unsupported_expression(cursor, unexposed_construct(cursor) + " is not modeled");
 }
 
 } // namespace cppl::clangbridge::detail

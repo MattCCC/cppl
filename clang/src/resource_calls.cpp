@@ -65,12 +65,8 @@ ResourceRefusal refuse(CXCursor at, std::string message) {
 // dereference -- names no function by itself.
 std::optional<CXCursor> named_callee(CXCursor callee) {
     CXCursor named = without_parentheses(callee);
-    if (clang_getCursorKind(named) == CXCursor_UnexposedExpr) {
-        const std::vector<CXCursor> inner = operands_of(named);
-        if (inner.size() != 1) {
-            return std::nullopt;
-        }
-        named = without_parentheses(inner.front());
+    if (const std::optional<CXCursor> converted = bridge::implicit_operand(named)) {
+        named = without_parentheses(*converted);
     }
     if (clang_getCursorKind(named) != CXCursor_DeclRefExpr) {
         return std::nullopt;
@@ -154,17 +150,15 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::top_value(C
     const CXCursor inner = without_parentheses(expression);
     std::optional<kernel::IntType> to;
     CXCursor call = inner;
-    if (clang_getCursorKind(inner) == CXCursor_UnexposedExpr) {
-        const std::vector<CXCursor> operands = operands_of(inner);
-        if (operands.size() == 1 && resource_is_call(operands.front())) {
-            const auto scalar = resource_scalar(clang_getCursorType(inner));
-            if (!scalar) {
-                return std::unexpected(refuse(inner, "the result of a call converted to " + scalar.error() +
-                                                         " is not modeled by the resource program"));
-            }
-            to = *scalar;
-            call = without_parentheses(operands.front());
+    if (const std::optional<CXCursor> converted = bridge::implicit_operand(inner);
+        converted.has_value() && resource_is_call(*converted)) {
+        const auto scalar = resource_scalar(clang_getCursorType(inner));
+        if (!scalar) {
+            return std::unexpected(refuse(inner, "the result of a call converted to " + scalar.error() +
+                                                     " is not modeled by the resource program"));
         }
+        to = *scalar;
+        call = without_parentheses(*converted);
     }
     if (clang_getCursorKind(call) != CXCursor_CallExpr) {
         return value_of(expression, 0);

@@ -727,14 +727,7 @@ std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Local
 // ([dcl.init.general]). That is what leaving out every member of an aggregate
 // initializer gives.
 bool implicitly_value_initializes(CXCursor initializer) {
-    CXCursor construction = bridge::strip_parens(initializer);
-    for (unsigned depth = 0; depth < 4 && clang_getCursorKind(construction) == CXCursor_UnexposedExpr; ++depth) {
-        const std::vector<CXCursor> inner = children_of(construction);
-        if (inner.size() != 1) {
-            return false;
-        }
-        construction = bridge::strip_parens(inner[0]);
-    }
+    const CXCursor construction = bridge::strip_parens(initializer);
     const CXCursor constructor = clang_getCursorReferenced(construction);
     const CXType record = clang_getCanonicalType(clang_getCursorType(construction));
     return clang_getCursorKind(construction) == CXCursor_CallExpr &&

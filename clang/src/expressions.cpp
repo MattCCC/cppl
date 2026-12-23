@@ -39,7 +39,6 @@
 #include "unconstructed_members.hpp"
 #include "unsafe.hpp"
 
-#include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -281,10 +280,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     // An explicit `std::span<const T>(v)` is the same conversion an argument
     // performs implicitly (RFC 0020 §7).
     if (kind == CXCursor_CXXFunctionalCastExpr) {
-        const auto children = children_of(cursor);
-        const auto operand = std::ranges::find_if(
-            children, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) != 0; });
-        if (operand != children.end()) {
+        if (const std::optional<CXCursor> operand = bridge::cast_operand(cursor)) {
             if (const std::optional<SequenceCall> call = sequence_call(strip_parens(*operand));
                 call && call->constructor && call->family == source::RepresentationKind::Span) {
                 return sequence_expression(*call, strip_parens(*operand), signature, locals, depth);
@@ -336,10 +332,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     }
     if (kind == CXCursor_CXXStaticCastExpr || kind == CXCursor_CStyleCastExpr ||
         kind == CXCursor_CXXFunctionalCastExpr) {
-        const auto children = children_of(cursor);
-        const auto operand = std::ranges::find_if(
-            children, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) != 0; });
-        if (operand != children.end()) {
+        if (const std::optional<CXCursor> operand = bridge::cast_operand(cursor)) {
             // `T(a)` is the object its constructor makes, a step this statement
             // has already taken, or one it refuses where the call stands.
             if (const std::optional<CXCursor> made = provided_construction(cursor)) {
@@ -404,33 +397,34 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     // conversion: between two modeled integer types it is the integral
     // conversion Clang put there -- a promotion, a usual arithmetic conversion,
     // or the conversion of an initializer, an argument or a returned value --
-    // and any other is refused (SPEC.md ARITH-008).
+    // and any other is refused (SPEC.md ARITH-008). A construct libclang exposes
+    // no kind of is no such node (`unexposed_value`, SPEC.md EXPR-031).
     if (kind == CXCursor_UnexposedExpr || kind == CXCursor_ParenExpr) {
-        const std::vector<CXCursor> inner = children_of(cursor);
-        if (inner.size() != 1) {
-            return unsupported_expression(cursor, "unsupported implicit expression node");
+        const std::optional<CXCursor> inner = bridge::enclosed_operand(cursor);
+        if (!inner.has_value()) {
+            return unexposed_value(cursor);
         }
         const CXType outer = clang_getCanonicalType(clang_getCursorType(cursor));
-        const CXType nested = clang_getCanonicalType(clang_getCursorType(inner[0]));
+        const CXType nested = clang_getCanonicalType(clang_getCursorType(*inner));
         const Type converted = convert_type(outer);
         const Type original = convert_type(nested);
         // A derived object converted to a base of its class (TRUST.md TCB-OBJ-013).
-        if (std::optional<Expr> base = implicit_upcast_value(cursor, inner[0], signature, locals, depth)) {
+        if (std::optional<Expr> base = implicit_upcast_value(cursor, *inner, signature, locals, depth)) {
             return std::move(*base);
         }
         if (!same_read_type(outer, nested) && !same_modeled_value(converted, original)) {
             if (kind == CXCursor_UnexposedExpr && integral(converted) && integral(original)) {
-                return integral_conversion(build_expression(inner[0], signature, locals, depth + 1), converted, cursor,
+                return integral_conversion(build_expression(*inner, signature, locals, depth + 1), converted, cursor,
                                            false);
             }
             if (kind == CXCursor_UnexposedExpr && boolean_pair(original, converted)) {
-                return boolean_conversion(build_expression(inner[0], signature, locals, depth + 1), converted, cursor);
+                return boolean_conversion(build_expression(*inner, signature, locals, depth + 1), converted, cursor);
             }
             // An unscoped enumeration converts implicitly to an integer type
             // or `bool` (enumerations.cpp). A scoped one never does.
             if (kind == CXCursor_UnexposedExpr) {
                 if (std::optional<Expr> promoted =
-                        enumeration_promotion(cursor, inner[0], nested, converted, signature, locals, depth)) {
+                        enumeration_promotion(cursor, *inner, nested, converted, signature, locals, depth)) {
                     return std::move(*promoted);
                 }
             }
@@ -438,7 +432,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                                                       "' to '" + take(clang_getTypeSpelling(outer)) +
                                                       "' is not modeled");
         }
-        return build_expression(inner[0], signature, locals, depth + 1);
+        return build_expression(*inner, signature, locals, depth + 1);
     }
 
     if (kind == CXCursor_DeclRefExpr) {

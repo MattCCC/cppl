@@ -9084,6 +9084,18 @@ C-style cast and functional cast.
 - `typeid` follows C++ polymorphic and lifetime rules and may evaluate its operand where C++
   requires it.
 
+[EXPR-031] An expression written in a type, in a nested-name-specifier or in a template argument
+list serves to form that type, name or argument. It is no operand of the expression, declaration
+or statement that writes it, and verification MUST NOT take its value, its effects or the object
+it designates for those of an operand or an initializer. `static_cast<decltype(x)>(y)` converts
+`y`, `decltype(x)::limit` names a member of the type of `x`, and `decltype(x) n;` gives `n` no
+initializer. Only the bounds of an array of variable length, an extension, are evaluated where
+their type is written. For a scalar type `T`, however it is written, `decltype(x)()` among the
+ways, `T()` is the zero of `T`, as `T{}` is (C++ [dcl.init]). The value of a type trait is the
+constant C++ computes from what its operands name, never the value of an expression among them.
+A construct an implementation does not model MUST be refused by name; an expression the construct
+holds MUST NOT be read in its place.
+
 ## B.21 Object creation
 
 [EXPR-026] This subsection governs `new`, placement construction, and allocation expressions.

@@ -386,13 +386,11 @@ std::optional<ForParts> for_parts(CXCursor statement) {
 }
 
 std::optional<SelectedValue> selected_value(CXCursor value) {
-    for (std::vector<CXCursor> wrapped = children_of(value);
-         (clang_getCursorKind(value) == CXCursor_ParenExpr || clang_getCursorKind(value) == CXCursor_UnexposedExpr) &&
-         wrapped.size() == 1 &&
-         bridge::same_modeled_value(bridge::convert_type(clang_getCursorType(value)),
-                                    bridge::convert_type(clang_getCursorType(wrapped.front())));
-         wrapped = children_of(value)) {
-        value = wrapped.front();
+    for (std::optional<CXCursor> wrapped = bridge::enclosed_operand(value);
+         wrapped.has_value() && bridge::same_modeled_value(bridge::convert_type(clang_getCursorType(value)),
+                                                           bridge::convert_type(clang_getCursorType(*wrapped)));
+         wrapped = bridge::enclosed_operand(value)) {
+        value = *wrapped;
     }
     const std::vector<CXCursor> parts = children_of(value);
     const Type type = bridge::convert_type(clang_getCursorType(value));

@@ -99,16 +99,8 @@ std::string rejected_collection_spelling(CXType written) {
 }
 
 CXCursor transparent_operand(CXCursor cursor) {
-    for (unsigned i = 0; i < kMaxExpressionDepth; ++i) {
-        const auto kind = clang_getCursorKind(cursor);
-        if (kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr)
-            return cursor;
-        const auto children = children_of(cursor);
-        if (children.size() != 1)
-            break;
-        cursor = children.front();
-    }
-    return clang_getNullCursor();
+    const CXCursor operand = bridge::strip_parens(cursor);
+    return clang_getCursorKind(operand) == CXCursor_UnexposedExpr ? clang_getNullCursor() : operand;
 }
 
 // A chain of integral embeddings has the value of its original parameter.
@@ -122,7 +114,7 @@ std::optional<CXCursor> bound_parameter(CXCursor cursor, refinement_indices::Int
         const auto kind = clang_getCursorKind(cursor);
         if (kind == CXCursor_DeclRefExpr && clang_getCursorKind(clang_getCursorReferenced(cursor)) == CXCursor_ParmDecl)
             return cursor;
-        if (kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr && kind != CXCursor_CXXStaticCastExpr &&
+        if (!bridge::enclosed_operand(cursor) && kind != CXCursor_CXXStaticCastExpr &&
             kind != CXCursor_CStyleCastExpr && kind != CXCursor_CXXFunctionalCastExpr &&
             kind != CXCursor_InitListExpr &&
             (kind != CXCursor_UnaryOperator || clang_getCursorUnaryOperatorKind(cursor) != CXUnaryOperator_Plus))
@@ -524,7 +516,7 @@ std::optional<Type> collection_type(CXType written, unsigned depth, const Refine
     const auto kind = clang_getCanonicalType(written).kind;
     if ((kind == CXType_Record || kind == CXType_LValueReference || kind == CXType_RValueReference) && known &&
         !known->empty() && !clang_Cursor_isNull(owner)) {
-        for (const auto child : children_of(owner)) {
+        for (const auto child : bridge::written_children_of(owner)) {
             if (index_marker(child) ||
                 (clang_getCursorKind(child) == CXCursor_TemplateRef &&
                  clang_getCursorKind(clang_getCursorReferenced(child)) == CXCursor_TypeAliasTemplateDecl)) {

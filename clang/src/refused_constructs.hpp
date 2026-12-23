@@ -14,6 +14,10 @@ namespace cppl::clangbridge::detail {
 // It names a form already refused and decides nothing.
 std::optional<std::string> refused_construct(CXCursor cursor);
 
+// What `cursor`, an expression libclang exposes no kind of, is written as, with
+// its line: a type trait, a `va_arg`, a `?:` without its middle operand.
+std::string unexposed_construct(CXCursor cursor);
+
 // The sole evaluated register input of a modeled empty asm statement.
 std::optional<CXCursor> empty_assembly_input(CXCursor statement);
 

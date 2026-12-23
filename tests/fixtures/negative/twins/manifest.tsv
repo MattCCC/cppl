@@ -191,6 +191,7 @@ covered	bit_operations_adversarial.cpp	negative/bits_adv_top_width.cpp	negative/
 covered	shift_modes.cpp	negative/bits_wrong_floor.cpp	negative/bit_operations.sh	-	-
 covered	character_types.cpp	negative/chars_narrowed.cpp	negative/character_types.sh	-	-
 covered	enum_casts.cpp	negative/enum_cast_wrong.cpp	negative/enum_casts.sh	-	-
+covered	written_types.cpp	negative/written_types_claims.cpp	negative/written_types.sh	-	-
 covered	sum_type_operations.cpp	negative/sum_stale_payload.cpp	negative/sum_type_operations.sh	-	-
 covered	expected_operations.cpp	negative/sum_value_of_error.cpp	negative/sum_type_operations.sh	-	-
 covered	contradiction.cpp	negative/contradiction_structured_goal_satisfiable.cpp	negative/contradictions.sh	-	-
@@ -391,6 +392,9 @@ refused	memory_safety/dynamic_array_beyond.cpp	memory_safety/dynamic_array.cpp	e
 refused	memory_safety/reserved_names.cpp	memory_safety/covered_value.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/reserved_library_names.cpp	memory_safety/covered_value.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/noreturn_calls.cpp	memory_safety/covered_value.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/noreturn_members.cpp	memory_safety/covered_value.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/declared_first.cpp	memory_safety/declared_otherwise.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/declared_otherwise.cpp	memory_safety/declared_first.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/refusal_classes.cpp	memory_safety/calls.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/dynamic_array_spellings.cpp	memory_safety/dynamic_array.cpp	e2e/memory_safety_profile.sh	-	-
 twin	memory_safety/pointer_contracts.cpp	negative/twins/memory_safety_pointer_contracts.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'local_passed' is not covered: resource certificate production refused: MEM-019: the caller does not hold a chunk the callee requires	-	--cppl-profile=memory-safe
@@ -425,6 +429,8 @@ covered	memory_safety/loop_signed.cpp	memory_safety/loop_relation.cpp	e2e/memory
 refused	memory_safety/loop_relation.cpp	memory_safety/loop_signed.cpp	e2e/memory_safety_profile.sh	-	-
 covered	memory_safety/definedness.cpp	memory_safety/definedness_unbounded.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/definedness_unbounded.cpp	memory_safety/definedness.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/written_types.cpp	memory_safety/written_types_undefined.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/written_types_undefined.cpp	memory_safety/written_types.cpp	e2e/memory_safety_profile.sh	-	-
 covered	memory_safety/loop_once.cpp	memory_safety/loop_refused.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/loop_refused.cpp	memory_safety/loop_once.cpp	e2e/memory_safety_profile.sh	-	-
 twin	specification_chains.cpp	negative/twins/specification_chains.cpp	error \[proof-failure\]: verified function 'unreached_disjunct' does not satisfy its contract	-	-
@@ -471,6 +477,8 @@ twin	initializer_exceptions.cpp	negative/twins/initializer_exceptions.cpp	error 
 twin	abbreviated_definitions.cpp	negative/twins/abbreviated_definitions.cpp	'reaches( path [0-9]+)?' does not satisfy its contract	-	-
 twin	named_laws.cpp	negative/twins/named_laws.cpp	error \[proof-failure\]: law 'reads_seven' is not proven, so proof 'seven_here' has no evidence	-	-
 covered	law_exchange/prover.cpp	law_exchange/user_stronger.cpp	e2e/law_exchange.sh	-	-
+covered	conditional_locals.cpp	negative/conditional_locals.cpp	negative/conditional_locals.sh	-	-
+covered	typed_quotient_rational.cpp	negative/typed_quotient_unproven_lift.cpp	negative/typed_quotients.sh	-	-
 covered	law_exchange/user.cpp	law_exchange/user_changed.cpp	e2e/law_exchange.sh	-	-
 covered	law_exchange/user_names.cpp	law_exchange/user_stronger.cpp	e2e/law_exchange.sh	-	-
 covered	law_exchange/relative.cpp	law_exchange/relative_altered.cpp	e2e/law_exchange.sh	-	-

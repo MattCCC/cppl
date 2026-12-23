@@ -74,7 +74,7 @@ std::optional<std::string> hidden_effect_in(CXCursor body, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
         return std::string("it nests deeper than the bridge reads");
     }
-    for (const CXCursor child : bridge::children_of(body)) {
+    for (const CXCursor child : bridge::written_children_of(body)) {
         if (std::optional<std::string> found = hidden_effect_in(child, depth + 1)) {
             return found;
         }

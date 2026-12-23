@@ -6,7 +6,7 @@
 // turns a refusal into a skip leaves one of these unrefused
 // (scripts/test-mutations.sh).
 //
-// SPEC: MEM-047, MEM-050, MEM-051, MEM-052
+// SPEC: EXPR-031, MEM-047, MEM-050, MEM-051, MEM-052
 
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/testing/test.hpp"
@@ -63,6 +63,8 @@ const std::vector<Refused>& refused_forms() {
          "local 'seen' is not an automatic object"},
         {"points", "verified int points(int a)\n{\n    int* p;\n    return a;\n}\n", "MEM-055",
          "local pointer 'p' with no initializer"},
+        {"wanders", "verified int wanders(int a)\n{\n    int* p = &a;\n    decltype(p) q;\n    return a;\n}\n",
+         "MEM-055", "local pointer 'q' with no initializer"},
         {"refers", "verified int refers(int a)\n{\n    const int& r = a + 1;\n    return r;\n}\n", "MEM-055",
          "reference 'r' bound to anything but an object of its type"},
         {"lists", "verified int lists(int a)\n{\n    int values[2][2] = {};\n    return a;\n}\n", "MEM-057",
@@ -109,6 +111,10 @@ const std::vector<Refused>& refused_forms() {
          "a 'new' other than the whole initializer of a local pointer"},
         {"sizes", "verified int sizes(int a)\n{\n    return sizeof(a);\n}\n", "MEM-052",
          "a UnaryExpr expression is not modeled"},
+        {"classifies", "verified int classifies(int a)\n{\n    return __is_integral(decltype(a));\n}\n", "MEM-052",
+         "'__is_integral(decltype(a))' at line 3 is not modeled"},
+        {"locates", "verified int locates(int a)\n{\n    return __builtin_LINE() + a;\n}\n", "MEM-052",
+         "'__builtin_LINE()' at line 3 is not modeled"},
         {"picks", "verified int picks(int a)\n{\n    return a > 0 ? 1 : 0;\n}\n", "MEM-052",
          "a ConditionalOperator expression is not modeled"},
         {"sequences", "verified int sequences(int a)\n{\n    return (a, 1);\n}\n", "MEM-052",

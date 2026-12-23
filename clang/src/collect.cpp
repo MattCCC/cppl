@@ -545,7 +545,7 @@ std::optional<RefinedTemplateArgument> refined_template_argument(CXCursor cursor
         }
     }
     const CXCursor initializer = clang_Cursor_getVarDeclInitializer(cursor);
-    for (const CXCursor child : children_of(cursor)) {
+    for (const CXCursor child : bridge::written_children_of(cursor)) {
         if (clang_Cursor_isNull(initializer) == 0 && clang_equalCursors(child, initializer) != 0) {
             break;
         }

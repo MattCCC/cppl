@@ -629,8 +629,8 @@ Normative sources: `GHOST-001`, `GHOST-002` (SPEC §25), `ERASE-011` (SPEC
 ```text
 a ghost declaration       leaves the program whole
 a reference to a ghost    stands only in another ghost's initializer or a
-                          specification expression; anywhere else it is an
-                          error where it stands, reached or not
+                          specification expression; anywhere else, in a type
+                          too, it is an error where it stands, reached or not
 a ghost initializer       has no effect and calls only pure functions
 a ghost                   records a modeled value without effects, may be
                           uninitialized, never written after declaration
@@ -1132,7 +1132,7 @@ Manifest: `features/base-conversion.yaml`
 
 Normative sources: `CLASS-015` (Annex F.5.1), `CONSTRUCT-148`–`CONSTRUCT-151`
 (Annex X.148–X.151), `CONSTRUCT-065`, `CONSTRUCT-074` (Annex X.65, X.74),
-`DEFINEDBEHAVIOR-017` (Annex T), `EXPR-025`, `COVERAGE-053` (Annex N.53);
+`DEFINEDBEHAVIOR-017` (Annex T), `EXPR-025`, `EXPR-031`, `COVERAGE-053` (Annex N.53);
 `TRUST.md` §21 (TCB-OBJ-010, TCB-OBJ-013, TCB-AGGREGATE-001); RFC 0029, RFC 0022.
 
 ### Components
@@ -1195,6 +1195,8 @@ tests/negative/objective_cpp_interfaces.sh   incompatible RTTI modes in C++ and 
 tests/negative/base_conversion.sh       every refusal, tests/fixtures/negative/base_conversion_*.cpp
 tests/negative/multiple_inheritance.sh  wrong claims and refusals, multiple_inheritance_*.cpp
 tests/negative/downcasts.sh             wrong claims and refusals, downcasts_*.cpp
+tests/fixtures/written_types.cpp        casts, typeid and qualified members whose types hold
+                                        expressions; tests/{e2e,negative}/written_types.sh
 tests/fixtures/subset/x148..x151        Annex X rows with their refused twins
 ```
 
@@ -1307,8 +1309,9 @@ orderedness and representability obligations for the selected overload.
 
 Normative sources: `ARITH-001`–`ARITH-017` (SPEC §29), `EQ-002`, `EQ-009`
 (SPEC §7.1.1, §7.5), `UB-001`, `UB-002` (SPEC §31), `DEFINEDBEHAVIOR-001`–
-`DEFINEDBEHAVIOR-005` (Annex T), `ADMISSIBLE-005` (Annex U.5), `CONSTRUCT-021`,
-`CONSTRUCT-033`–`CONSTRUCT-037` (RFC 0022); FOUNDATIONS §33, §35–§37;
+`DEFINEDBEHAVIOR-005` (Annex T), `ADMISSIBLE-005` (Annex U.5), `EXPR-031`
+(Annex B.20), `CONSTRUCT-021`, `CONSTRUCT-033`–`CONSTRUCT-037` (RFC 0022);
+FOUNDATIONS §33, §35–§37;
 `TRUST.md` §5.2, §17; RFC 0006, RFC 0019.
 
 ### Components
@@ -1320,6 +1323,7 @@ Normative sources: `ARITH-001`–`ARITH-017` (SPEC §29), `EQ-002`, `EQ-009`
 | bridge | Read each implicit conversion between modeled integer types and each explicit integral cast as a `Conversion`, `/` and `%` as operators, unary `-` as `Minus`, a negated literal and a character literal as literals, `<<`, `>>`, `&`, `|`, `^` as operators, `~x` as `x ^ ~0` at the promoted type, and `/=`, `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=` as updates, a shift's count keeping its own promoted type. A conversion between an integer type and `bool` is `x != 0` one way and the conversion of 0 or 1 the other (`boolean_conversion`); an enumeration is the integer type of its values, the narrowest holding its enumerators where the underlying type is not fixed, and an integer cast to such an enumeration is a `Conversion` marked `enumerated`, owing its values (`enumeration_cast`, `enumeration_promotion`). Every operation keeps the common type Clang gave it; an update is computed in the type C++ computes it in and converted back (`scalar_conversion`). Every other conversion stays refused. | `clang/src/expressions.cpp` (`build_expression`), `clang/src/conversions.cpp` (`integral_conversion`, `boolean_conversion`), `clang/src/enumerations.cpp`, `clang/src/writes.cpp` (`lower_update`) |
 | elaboration, VIR | Carry `Minus`, `Conversion` with its `written`, `stored` and `enumerated` marks, `Div` and `Rem`. | `compiler/elaboration/src/elaborate_expressions.cpp`, `vir/include/cppl/vir/expr.hpp`, `vir/src/vir.cpp` |
 | obligations | State each operation with its total primitive; find the operations an expression evaluates and the `?:` outcomes guarding each (`&&` and `||` are routes or connectives, never values there); owe each condition on the path, supposing only the postconditions of calls sequenced before it; owe, at a cast marked `enumerated`, that the value is one of the enumeration's (`Definedness::Enumeration`); conjoin a specification's conditions into what it states; refuse such operations in a pure definition and in a claimed law's arguments. | `compiler/obligations/src/definedness.cpp`, `compiler/obligations/src/generate_terms.cpp` (`TermLowering`), `compiler/obligations/src/generate_propositions.cpp` (`lower_proposition`), `compiler/obligations/src/contracts_evaluation.cpp` (`Conditions::evaluate`, `owe_definedness`) |
+| Operands | Give a construct the operands C++ evaluates and nothing its type, its qualifier or its template arguments hold; see through a node Clang adds only where it spans exactly its operand; read `T()` of a scalar type as its zero; refuse by name each other construct libclang exposes no kind of (EXPR-031). A reader of a written type, and a scan of the names a text mentions, asks for every child instead. | `clang/src/cursors.cpp` (`children_of`, `written_children_of`, `implicit_operand`, `cast_operand`, `value_initialization`), `clang/src/literals.cpp` (`unexposed_value`), `clang/src/refused_constructs.cpp` (`unexposed_construct`) |
 | Specification expressions | Visit both operands of a binding in an evaluated value, including a discarded comma operand (EXPR-020, ARITH-010). | `clang/src/effect_steps.cpp`, `compiler/obligations/src/definedness.cpp` |
 | Checked arithmetic | Check the builtin declaration, operand ranges and destination. Model the write and the flag together on each evaluating path. Prove a known flag by linear arithmetic, product bounds or a quotient guard before substituting it as a value. | `clang/src/overflow_builtins.cpp`, `clang/src/write_scan.cpp`, `compiler/automation/src/arithmetic.cpp` |
 | obligations: shifts and bitwise operators | State `a << k` as `mul_wrap(a, 2^k)` and `a >> k` as `quot(a, 2^k)`, the power a literal for a constant count and otherwise selected by the count's value over every count below the width its type reaches; state `&`, `|` and `^` over the unsigned reading of the operands, a constant mask as remainder runs and two unknowns bit by bit, read back through `convert` at a signed type. No kernel primitive is added. Owe a count in range at its own type in every C++ mode, and before C++20, for a signed shift, a nonnegative operand and, shifting left, `a <= max >> k`. Refuse, before building it, a term whose shift and bitwise operations would state more than `kMaxBitTermNodes` nodes, charged per value across its operations and checked again for a signed left shift's condition. | `compiler/obligations/src/bits.cpp` (`shifted`, `bitwise`, `by_count`, `greatest_shifted`, `bitwise_nodes`, `shift_nodes`, `oversized_bit_term`), `compiler/obligations/src/generate_terms.cpp` (`bit_nodes_`), `compiler/obligations/src/definedness.cpp` (`own_sites`, `definedness_condition`) |
@@ -1937,7 +1941,7 @@ Normative sources: `MEM-047`–`MEM-052` (SPEC §32.10), `MEM-016`–`MEM-018`
 | --- | --- | --- |
 | program | The modeled program of one body, the source location of each node, the live objects at each node's entry, or the refusal that stopped the lowering. | `clang/include/cppl/clang/resource_program.hpp` |
 | statements | Parameters and automatic locals acquired and begun; scopes ended and released on every exit, the last declared first; `if`, `while`, `do`, `for`, `break`, `continue`, `return`; join versions where routes meet and at loop heads; every other statement refused by kind. | `clang/src/resource_lowering.hpp`, `clang/src/resource_lowering.cpp` |
-| expressions | Reads at their contents' version, one write at the top of a full-expression, values as core terms, `&&`, `||` and `!` as routes; every other expression refused by kind. | `clang/src/resource_values.cpp` |
+| expressions | Reads at their contents' version, one write at the top of a full-expression, values as core terms, `T()` of a scalar type as its zero, `&&`, `||` and `!` as routes; an expression a type or a template argument list holds is no operand and no initializer (EXPR-031); every other expression refused by kind, or as written where libclang exposes none. | `clang/src/resource_values.cpp` (`unexposed_value`), `clang/src/cursors.cpp` (`children_of`) |
 | request | Lowered only for a definition the bridge verifies, under a memory safety profile; a member function the bridge does not verify carries a refusal. | `clang/src/bridge.cpp` |
 | reserved and noreturn functions | A function reserved to the implementation by its linkage, namespace or name, and one declared `noreturn` or bearing an attribute the lowering cannot read, refused as a definition before the runtime admission refuses its attribute, and as a callee by its definition, its first declaration and the declaration the call names; member functions, constructors and destructors alike (MEM-052, MEM-058). | `clang/src/resource_reserved_names.cpp`, `clang/src/resource_admission.cpp`, `clang/src/resource_calls.cpp`, `clang/src/resource_member_functions.cpp`, `clang/src/resource_special_members.cpp` |
 | stated contracts | A record for each verified declaration: the place of the definition its body is and, of a free function, its parameters, result and resource clauses. From the records of one identity, the one summary its contract states and the loops its verification proved to end, both tied to that place; declarations that disagree and two definitions of one identity establish neither (MEM-059, MEM-060, TU-003). | `clang/src/resource_statement.cpp`, `compiler/driver/src/resource_contracts.cpp`, `compiler/driver/src/termination_evidence.cpp` |

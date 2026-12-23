@@ -273,7 +273,9 @@ void GhostScan::leaks(CXCursor cursor, bool proof_only, unsigned depth) {
                   cursor);
         }
     }
-    for (const CXCursor child : children_of(cursor)) {
+    // A name the text only mentions, as `g` in `decltype(g)`, leaks too: its
+    // declaration leaves the program.
+    for (const CXCursor child : bridge::written_children_of(cursor)) {
         // `[&r = g]` names `g` nowhere among the lambda's children.
         if (const CXCursor bound = capture_initializer(child, cursor);
             clang_getCursorKind(bound) == CXCursor_DeclRefExpr) {

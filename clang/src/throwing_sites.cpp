@@ -246,16 +246,12 @@ bool initialized_on_use(CXCursor reference) {
     if (clang_Cursor_isNull(initializer) != 0) {
         return false;
     }
-    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_Cursor_isNull(initializer) == 0 &&
-                             clang_getCursorKind(initializer) == CXCursor_UnexposedExpr;
-         ++depth) {
-        const std::vector<CXCursor> inner = children_of(initializer);
-        initializer = inner.size() == 1 ? inner.front() : clang_getNullCursor();
+    while (const std::optional<CXCursor> converted = bridge::implicit_operand(initializer)) {
+        initializer = *converted;
     }
     const CXCursorKind kind = clang_getCursorKind(initializer);
-    return clang_Cursor_isNull(initializer) != 0 ||
-           (kind != CXCursor_IntegerLiteral && kind != CXCursor_FloatingLiteral && kind != CXCursor_CharacterLiteral &&
-            kind != CXCursor_CXXBoolLiteralExpr && kind != CXCursor_CXXNullPtrLiteralExpr);
+    return kind != CXCursor_IntegerLiteral && kind != CXCursor_FloatingLiteral && kind != CXCursor_CharacterLiteral &&
+           kind != CXCursor_CXXBoolLiteralExpr && kind != CXCursor_CXXNullPtrLiteralExpr;
 }
 
 // The default member initializers initializing an object of `type` may run,

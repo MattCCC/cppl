@@ -27,18 +27,13 @@ namespace {
 CXCursor giving(CXCursor value) {
     for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_Cursor_isNull(value) == 0; ++depth) {
         value = aggregates::copied_value(value);
-        const CXCursorKind kind = clang_getCursorKind(value);
-        if ((kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr) ||
-            bridge::handed_upcast(value).has_value()) {
-            break;
-        }
-        const std::vector<CXCursor> inner = children_of(value);
-        if (inner.size() != 1 ||
+        const std::optional<CXCursor> inner = bridge::enclosed_operand(value);
+        if (!inner.has_value() || bridge::handed_upcast(value).has_value() ||
             !bridge::same_modeled_value(bridge::convert_type(clang_getCursorType(value)),
-                                        bridge::convert_type(clang_getCursorType(inner.front())))) {
+                                        bridge::convert_type(clang_getCursorType(*inner)))) {
             break;
         }
-        value = inner.front();
+        value = *inner;
     }
     return value;
 }

@@ -53,13 +53,12 @@ constexpr unsigned kMaxConditionDepth = 64;
 // call whose unsafe code may write what it is handed.
 bool writing_call(CXCursor leaf, UnsafeEffects* unsafe) {
     CXCursor cursor = leaf;
-    while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
-        const std::vector<CXCursor> inner = children_of(cursor);
-        if (inner.size() != 1 || !bridge::same_modeled_value(convert_type(clang_getCursorType(cursor)),
-                                                             convert_type(clang_getCursorType(inner.front())))) {
+    while (const std::optional<CXCursor> inner = bridge::enclosed_operand(cursor)) {
+        if (!bridge::same_modeled_value(convert_type(clang_getCursorType(cursor)),
+                                        convert_type(clang_getCursorType(*inner)))) {
             return false;
         }
-        cursor = inner.front();
+        cursor = *inner;
     }
     if (clang_getCursorKind(cursor) != CXCursor_CallExpr) {
         return false;
@@ -560,20 +559,9 @@ std::optional<std::pair<std::uint32_t, bool>> BodyLowering::null_test(CXCursor c
     if (op != CXBinaryOperator_EQ && op != CXBinaryOperator_NE) {
         return std::nullopt;
     }
-    const auto bare = [](CXCursor cursor) {
-        for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-            const std::vector<CXCursor> inner = children_of(cursor);
-            const enum CXCursorKind kind = clang_getCursorKind(cursor);
-            if ((kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr) || inner.size() != 1) {
-                break;
-            }
-            cursor = inner.front();
-        }
-        return cursor;
-    };
     for (std::size_t side = 0; side < 2; ++side) {
-        const CXCursor pointer = bare(operands[side]);
-        if (clang_getCursorKind(bare(operands[1 - side])) != CXCursor_CXXNullPtrLiteralExpr ||
+        const CXCursor pointer = strip_parens(operands[side]);
+        if (clang_getCursorKind(strip_parens(operands[1 - side])) != CXCursor_CXXNullPtrLiteralExpr ||
             clang_getCursorKind(pointer) != CXCursor_DeclRefExpr) {
             continue;
         }

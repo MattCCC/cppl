@@ -64,13 +64,12 @@ bool floating_type(CXType type) {
 }
 
 CXCursor unwrapped(CXCursor cursor) {
-    while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
-        const std::vector<CXCursor> inner = children_of(cursor);
-        if (inner.size() != 1 || clang_equalTypes(clang_getCanonicalType(clang_getCursorType(cursor)),
-                                                  clang_getCanonicalType(clang_getCursorType(inner[0]))) == 0) {
+    while (const std::optional<CXCursor> inner = bridge::enclosed_operand(cursor)) {
+        if (clang_equalTypes(clang_getCanonicalType(clang_getCursorType(cursor)),
+                             clang_getCanonicalType(clang_getCursorType(*inner))) == 0) {
             break;
         }
-        cursor = inner[0];
+        cursor = *inner;
     }
     return cursor;
 }
@@ -378,15 +377,13 @@ std::optional<Expr> read_floating(CXCursor cursor, const Signature& signature, c
 // The value of `cursor` as an operand of a floating operation, which a floating
 // `?:` may be: the operation is then taken on each of its arms.
 Expr operand_value(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth) {
-    const std::vector<CXCursor> wrapped = children_of(cursor);
-    const CXCursorKind kind = clang_getCursorKind(cursor);
     const bool chosen = signature.chosen != nullptr && chosen_for(*signature.chosen, cursor) != nullptr;
     if (!chosen && depth <= kMaxExpressionDepth) {
-        if ((kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr) && wrapped.size() == 1 &&
-            floating_type(clang_getCursorType(cursor)) &&
+        const std::optional<CXCursor> wrapped = bridge::enclosed_operand(cursor);
+        if (wrapped.has_value() && floating_type(clang_getCursorType(cursor)) &&
             same_modeled_value(convert_type(clang_getCursorType(cursor)),
-                               convert_type(clang_getCursorType(wrapped.front())))) {
-            return operand_value(wrapped.front(), signature, locals, depth + 1);
+                               convert_type(clang_getCursorType(*wrapped)))) {
+            return operand_value(*wrapped, signature, locals, depth + 1);
         }
         if (std::optional<Expr> read = read_floating(cursor, signature, locals, depth)) {
             return std::move(*read);
@@ -471,6 +468,10 @@ bool literal_floating_value(CXCursor expression) {
                    clang_isConstQualifiedType(declared) != 0 && clang_isVolatileQualifiedType(declared) == 0 &&
                    initializer_is_checked(named);
         }
+        if (const std::optional<CXCursor> enclosed = bridge::enclosed_operand(value)) {
+            value = *enclosed;
+            continue;
+        }
         const std::vector<CXCursor> inner = children_of(value);
         if (kind == CXCursor_InitListExpr && inner.empty()) {
             return true;
@@ -478,8 +479,7 @@ bool literal_floating_value(CXCursor expression) {
         const bool sign =
             kind == CXCursor_UnaryOperator && (clang_getCursorUnaryOperatorKind(value) == CXUnaryOperator_Minus ||
                                                clang_getCursorUnaryOperatorKind(value) == CXUnaryOperator_Plus);
-        if ((kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr && kind != CXCursor_InitListExpr && !sign) ||
-            inner.size() != 1) {
+        if ((kind != CXCursor_InitListExpr && !sign) || inner.size() != 1) {
             return false;
         }
         value = inner.front();
@@ -620,31 +620,24 @@ std::optional<Expr> read_floating(CXCursor cursor, const Signature& signature, c
     // to a floating type, one floating type to another, or a floating value
     // to an integer type.
     if (kind == CXCursor_UnexposedExpr) {
-        const std::vector<CXCursor> inner = children_of(cursor);
-        if (inner.size() != 1) {
+        const std::optional<CXCursor> inner = bridge::implicit_operand(cursor);
+        if (!inner.has_value()) {
             return std::nullopt;
         }
         const CXType outer = clang_getCanonicalType(written);
-        const CXType nested = clang_getCanonicalType(clang_getCursorType(inner[0]));
+        const CXType nested = clang_getCanonicalType(clang_getCursorType(*inner));
         if (clang_equalTypes(outer, nested) != 0 || !modeled_pair(outer, nested)) {
             return std::nullopt;
         }
-        return conversion(cursor, inner[0], convert_type(nested), convert_type(outer), signature, locals, depth);
+        return conversion(cursor, *inner, convert_type(nested), convert_type(outer), signature, locals, depth);
     }
 
     // A cast written to or from a floating type is the conversion it names,
     // which Clang records on the cast or on an implicit node beneath it.
     if (kind == CXCursor_CXXStaticCastExpr || kind == CXCursor_CStyleCastExpr ||
         kind == CXCursor_CXXFunctionalCastExpr) {
-        const std::vector<CXCursor> children = children_of(cursor);
-        const CXCursor* operand = nullptr;
-        for (const CXCursor& child : children) {
-            if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-                operand = &child;
-                break;
-            }
-        }
-        if (operand == nullptr) {
+        const std::optional<CXCursor> operand = bridge::cast_operand(cursor);
+        if (!operand.has_value()) {
             return std::nullopt;
         }
         const CXType outer = clang_getCanonicalType(written);

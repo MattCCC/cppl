@@ -53,19 +53,7 @@ bool pointer_typed(CXCursor expression) {
 
 // `nullptr`, through parentheses and its conversion to a pointer.
 bool null_constant(CXCursor expression) {
-    CXCursor inner = expression;
-    for (unsigned depth = 0; depth < 8; ++depth) {
-        const CXCursorKind kind = clang_getCursorKind(inner);
-        if (kind == CXCursor_CXXNullPtrLiteralExpr) {
-            return true;
-        }
-        const std::vector<CXCursor> operands = operands_of(inner);
-        if ((kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr) || operands.size() != 1) {
-            return false;
-        }
-        inner = operands.front();
-    }
-    return false;
+    return clang_getCursorKind(bridge::strip_parens(expression)) == CXCursor_CXXNullPtrLiteralExpr;
 }
 
 } // namespace
@@ -82,9 +70,10 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Routes>> ResourceLower
     const std::vector<CXCursor> operands = operands_of(expression);
     std::optional<CXCursor> tested;
     bool null_when_true = false;
-    if (kind == CXCursor_UnexposedExpr && operands.size() == 1 && pointer_typed(operands.front()) &&
+    if (const std::optional<CXCursor> converted = bridge::implicit_operand(expression);
+        converted.has_value() && pointer_typed(*converted) &&
         resource_scalar(clang_getCursorType(expression)) == kernel::kBoolean) {
-        tested = operands.front();
+        tested = converted;
     } else if (kind == CXCursor_BinaryOperator && operands.size() == 2 && pointer_typed(operands[0]) &&
                pointer_typed(operands[1])) {
         const CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(expression);

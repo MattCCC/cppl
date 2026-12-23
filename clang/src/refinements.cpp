@@ -30,6 +30,7 @@ namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
 using bridge::take;
+using bridge::written_children_of;
 
 namespace {
 
@@ -61,7 +62,8 @@ struct IndexValues {
                 !refinement_indices::constant_body(definition) || may_apply_guard(definition, budget, depth + 1))
                 return true;
         }
-        return std::ranges::any_of(children_of(cursor),
+        // Whatever a type in the expression mentions decides its value too.
+        return std::ranges::any_of(written_children_of(cursor),
                                    [&](CXCursor child) { return may_apply_guard(child, budget, depth + 1); });
     }
 
@@ -242,7 +244,7 @@ std::optional<CXCursor> written_family(CXCursor owner, CXType written, CXCursor 
         head.remove_prefix(last + 1);
     std::optional<CXCursor> selected;
     if (!clang_Cursor_isNull(owner)) {
-        for (const auto child : children_of(owner)) {
+        for (const auto child : written_children_of(owner)) {
             if (clang_getCursorKind(child) != CXCursor_TemplateRef || take(clang_getCursorSpelling(child)) != head)
                 continue;
             const auto target = clang_getCursorReferenced(child);
@@ -272,7 +274,9 @@ ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_tem
         return {};
     const auto identity = clang_getCanonicalCursor(alias_template);
     std::optional<CXCursor> reference;
-    const auto children = children_of(owner);
+    // The indices stand in the type `owner` writes, so they are none of its
+    // operands (SPEC.md EXPR-031).
+    const auto children = written_children_of(owner);
     for (const auto child : children) {
         if (clang_getCursorKind(child) != CXCursor_TemplateRef)
             continue;
@@ -384,7 +388,7 @@ std::vector<source::RefinementIndex> refinement_arguments(CXCursor declared, Ind
         declared_kind == CXCursor_ParmDecl) {
         clang_getFileLocation(clang_getCursorLocation(declared), nullptr, nullptr, nullptr, &name_offset);
     }
-    for (const CXCursor child : children_of(declared)) {
+    for (const CXCursor child : written_children_of(declared)) {
         if (!clang_Cursor_isNull(initializer) && clang_equalCursors(child, initializer))
             break;
         unsigned child_offset = 0;

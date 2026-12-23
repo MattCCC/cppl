@@ -113,8 +113,8 @@ bool scalar_expression(CXCursor cursor, CXCursor live, CXCursor expired, unsigne
     }
     if (kind == CXCursor_IntegerLiteral || kind == CXCursor_CXXBoolLiteralExpr || kind == CXCursor_CharacterLiteral)
         return true;
-    if (kind != CXCursor_UnaryOperator && kind != CXCursor_BinaryOperator && kind != CXCursor_ParenExpr &&
-        kind != CXCursor_UnexposedExpr)
+    if (kind != CXCursor_UnaryOperator && kind != CXCursor_BinaryOperator &&
+        !bridge::enclosed_operand(cursor).has_value())
         return false;
     const auto parts = children_of(cursor);
     if (kind == CXCursor_UnaryOperator) {

@@ -328,12 +328,15 @@ bool constant_bound(CXCursor bound, unsigned depth) {
         case CXCursor_DeclRefExpr:
             return clang_getCursorKind(clang_getCursorReferenced(bound)) == CXCursor_EnumConstantDecl;
         case CXCursor_ParenExpr:
-        case CXCursor_UnexposedExpr:
+        case CXCursor_UnexposedExpr: {
+            const std::optional<CXCursor> operand = bridge::enclosed_operand(bound);
+            return operand.has_value() && constant_bound(*operand, depth + 1);
+        }
         case CXCursor_CStyleCastExpr:
         case CXCursor_CXXStaticCastExpr:
         case CXCursor_CXXFunctionalCastExpr: {
-            const std::vector<CXCursor> operands = operands_of(bound);
-            return operands.size() == 1 && constant_bound(operands.front(), depth + 1);
+            const std::optional<CXCursor> operand = bridge::cast_operand(bound);
+            return operand.has_value() && constant_bound(*operand, depth + 1);
         }
         default:
             return false;
@@ -475,7 +478,7 @@ std::expected<ArrayForm, ResourceRefusal> array_form(CXCursor expression) {
                     return std::unexpected(refuse(element, "a 'new[]' whose element is initialized by a braced list "
                                                            "is not modeled by the resource program"));
                 }
-                if (kind == CXCursor_UnexposedExpr && operands_of(element).size() != 1) {
+                if (kind == CXCursor_UnexposedExpr && !bridge::implicit_operand(element).has_value()) {
                     return std::unexpected(refuse(element, "a 'new[]' initialized by a designated or otherwise "
                                                            "unresolved element is not modeled by the resource "
                                                            "program"));

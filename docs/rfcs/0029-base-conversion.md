@@ -80,7 +80,7 @@ at the value the call was made with; that is its value after the call only
 where the call writes none of the derived object, so a call that may write the
 base, by its own reference or by unsafe code, or whose writes the alias model
 does not keep apart from the derived object's places, is refused
-(`handed_upcast` in `clang/src/cursors.cpp`, `clang/src/calls.cpp`). An
+(`handed_upcast` in `clang/src/base_subobjects.cpp`, `clang/src/calls.cpp`). An
 aggregate initializer's first element initializes the base and must be braced;
 the derived class's own members follow.
 

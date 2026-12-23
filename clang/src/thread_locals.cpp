@@ -160,7 +160,9 @@ bool escapes(CXCursor cursor, std::vector<Around>& around, CXCursor variable, un
         clang_equalCursors(clang_getCursorReferenced(cursor), variable) != 0) {
         return !kept(around, variable);
     }
-    const std::vector<CXCursor> children = children_of(cursor);
+    // A name only a type or a template argument mentions neither reads, assigns
+    // nor updates the variable, so it is refused with the other uses.
+    const std::vector<CXCursor> children = bridge::written_children_of(cursor);
     for (std::size_t index = 0; index < children.size(); ++index) {
         // An init-capture of a lambda may declare a reference, which the
         // closure keeps, bound to it.

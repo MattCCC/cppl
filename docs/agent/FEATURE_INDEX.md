@@ -36,7 +36,7 @@ section numbers move and rule IDs do not.
 | Virtual functions and dispatched calls | `CLASS-006`, `CLASS-016`–`CLASS-018`, `CLASS-021`, `CONTRACT-014`, `CONTRACT-015`, `TUBOUND-001` | §11.11, Annex F.10, L.1 | §8 | Storage, capabilities and framing | §21.1 |
 | Constructors and construction | `CONTRACT-011`, `CLASS-004`, `CLASS-015`, `CLASS-019`, `REFINEOBL-007`, `DEFINEDBEHAVIOR-010`, `COVERAGE-055` | §11.10, Annex F.6, I.9, N.55 | §38 | Storage, capabilities and framing | §21 |
 | Destructors and scope-exit destruction | `CONTRACT-012`, `CLASS-005`, `CLASS-015`, `CLASS-016`, `CLASS-020`, `STMT-008`, `DEFINEDBEHAVIOR-010`, `DEFINEDBEHAVIOR-026`, `COVERAGE-056` | §11.10, Annex C.10, F.7, N.56, T.26 | §38 | Storage, capabilities and framing | §21, §23 |
-| Derived-to-base conversion, multiple and virtual inheritance, downcasts and RTTI | `CLASS-015`, `CONSTRUCT-148`–`CONSTRUCT-151`, `CONSTRUCT-065`, `CONSTRUCT-074`, `DEFINEDBEHAVIOR-017`, `EXPR-023`–`EXPR-025`, `COVERAGE-029`, `COVERAGE-053`, `TUBOUND-005`, `TUBOUND-013` | Annex F.5.1, N.29, N.53, T.17, X.65, X.74, X.148–X.151 | — | Storage, capabilities and framing | §21 |
+| Derived-to-base conversion, multiple and virtual inheritance, downcasts and RTTI | `CLASS-015`, `CONSTRUCT-148`–`CONSTRUCT-151`, `CONSTRUCT-065`, `CONSTRUCT-074`, `DEFINEDBEHAVIOR-017`, `EXPR-023`–`EXPR-025`, `EXPR-031`, `COVERAGE-029`, `COVERAGE-053`, `TUBOUND-005`, `TUBOUND-013` | Annex F.5.1, N.29, N.53, T.17, X.65, X.74, X.148–X.151 | — | Storage, capabilities and framing | §21 |
 | `pure` and verified pure definitions | `PURE-*`, `SPECEXPR-003`, `ARITH-010`, `ARITH-011` | §13, §14.3, §29.6 | §9 | Termination and consistency | §13 |
 | Specification expressions | `SPECEXPR-*`, `ADMISSIBLE-*` | §14, Annex U | §6 | — | — |
 | Proof declarations | `PROOF-*`, `PROOFSRC-*` | §15, Annex H | §4, §5 | Curry–Howard | §4, §13 |
@@ -66,7 +66,7 @@ section numbers move and rule IDs do not.
 | Termination, recursion and totality | `TERMINATION-*`, `CORRECT-*`, `LOOP-001`, `LOOP-003`, `LOOP-006` | §22, §23, §24.3 | §25–§27 | Termination and consistency | §12.1 |
 | Function invariants (`function-invariants`) | `CONTRACT-003`, `CONTRACT-016`–`CONTRACT-024`, `VERIFIED-007`, `VERIFIED-008`, `CLASS-043` | §11 | Function specification clauses | Predicate transformers | Contract boundaries |
 | Loop invariants | `LOOP-*` | §24 | §25, §26 | Hoare logic | — |
-| Machine arithmetic | `ARITH-*`, `DEFINEDBEHAVIOR-001`–`DEFINEDBEHAVIOR-003` | §29, §31, Annex T | — | Machine integer domains, arithmetic normalization and certificates | §5.2, §17 |
+| Machine arithmetic | `ARITH-*`, `DEFINEDBEHAVIOR-001`–`DEFINEDBEHAVIOR-003`, `EXPR-031` | §29, §31, Annex B.20, Annex T | — | Machine integer domains, arithmetic normalization and certificates | §5.2, §17 |
 | [Built-in integer SMT search](../evidence/automation.md#smt-assisted-integer-reasoning) (`machine-arithmetic`, `refinement-types`) | `EQ-009`–`EQ-011`, `PROOF-002`, `REFINEOBL-004` | §7, §15, Annex I | — | §36, §37, §129 | §6.1 |
 | Floating point | `FLOAT-*` | §30 | — | — | — |
 | Undefined behavior | `UB-*`, `DEFINEDBEHAVIOR-*` | §31, Annex T | — | — | §9 |

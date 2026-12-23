@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <array>
-#include <clang-c/CXFile.h>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstdint>
@@ -29,6 +28,7 @@ namespace cppl::clangbridge::detail {
 
 using bridge::presumed_location;
 using bridge::take;
+using bridge::written_here;
 
 // SPEC: EXPR-024, CONSTRUCT-066, CONSTRUCT-067. Clang reports the referred
 // type of a glvalue. A const reference to exactly the same integer object
@@ -177,19 +177,6 @@ constexpr auto kTypeKeywords = std::to_array<std::string_view>({
     "struct",  "union",    "unsigned", "void",  "volatile", "wchar_t",  "static_cast",
 });
 
-// Whether `location` is where its text is written, not inside a macro's
-// expansion, whose tokens the written text does not show.
-bool written_here(CXSourceLocation location) {
-    CXFile expanded_in = nullptr;
-    CXFile spelled_in = nullptr;
-    unsigned expanded = 0;
-    unsigned spelled = 0;
-    clang_getExpansionLocation(location, &expanded_in, nullptr, nullptr, &expanded);
-    clang_getSpellingLocation(location, &spelled_in, nullptr, nullptr, &spelled);
-    return expanded_in != nullptr && spelled_in != nullptr && clang_File_isEqual(expanded_in, spelled_in) != 0 &&
-           expanded == spelled;
-}
-
 unsigned offset_of(CXSourceLocation location) {
     unsigned offset = 0;
     clang_getFileLocation(location, nullptr, nullptr, nullptr, &offset);
@@ -305,12 +292,7 @@ std::string unknown_dynamic_type(CXCursor cast) {
 // `std::bad_cast`, and one of an object whose dynamic type is not known.
 std::optional<std::string> dynamic_cast_refusal(CXCursor cast) {
     const std::string at = "a dynamic_cast at line " + line_of(cast);
-    std::optional<CXCursor> operand;
-    for (const CXCursor child : bridge::children_of(cast)) {
-        if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-            operand = child;
-        }
-    }
+    const std::optional<CXCursor> operand = bridge::cast_operand(cast);
     if (!operand.has_value()) {
         return at + ": its operand is not one this implementation reads (SPEC.md DEFINEDBEHAVIOR-017)";
     }
@@ -351,12 +333,7 @@ std::optional<std::string> converting_cast(CXCursor cast) {
     if (clang_getCanonicalType(target).kind == CXType_Void) {
         return std::nullopt;
     }
-    std::optional<CXCursor> operand;
-    for (const CXCursor child : bridge::children_of(cast)) {
-        if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-            operand = child;
-        }
-    }
+    const std::optional<CXCursor> operand = bridge::cast_operand(cast);
     if (!operand.has_value()) {
         return std::nullopt;
     }
@@ -504,12 +481,8 @@ std::optional<CXCursor> named_reference_source(CXCursor cast) {
 }
 
 bool casts_to_value(CXCursor cast) {
-    for (const CXCursor child : bridge::children_of(cast)) {
-        if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-            return written_type(cast, child) == Written::Value;
-        }
-    }
-    return false;
+    const std::optional<CXCursor> operand = bridge::cast_operand(cast);
+    return operand.has_value() && written_type(cast, *operand) == Written::Value;
 }
 
 } // namespace cppl::clangbridge::detail

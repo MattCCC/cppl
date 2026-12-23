@@ -181,8 +181,10 @@ bool names_storage(CXCursor expression, unsigned depth) {
             // A member named without an object is `this`'s.
             return children.empty() || (children.size() == 1 && names_storage(children.front(), depth + 1));
         case CXCursor_ParenExpr:
-        case CXCursor_UnexposedExpr:
-            return children.size() == 1 && names_storage(children.front(), depth + 1);
+        case CXCursor_UnexposedExpr: {
+            const std::optional<CXCursor> inner = bridge::enclosed_operand(expression);
+            return inner.has_value() && names_storage(*inner, depth + 1);
+        }
         case CXCursor_ArraySubscriptExpr:
             return children.size() == 2 && constant_index_of(children.back()).has_value() &&
                    names_storage(children.front(), depth + 1);
@@ -270,14 +272,11 @@ CXCursor copied_expression(CXCursor copy) {
             copy = clang_Cursor_getArgument(copy, 0);
             continue;
         }
-        if (kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr) {
-            return copy;
+        const std::optional<CXCursor> inner = bridge::enclosed_operand(copy);
+        if (!inner.has_value()) {
+            return kind == CXCursor_UnexposedExpr ? clang_getNullCursor() : copy;
         }
-        const std::vector<CXCursor> children = children_of(copy);
-        if (children.size() != 1) {
-            return clang_getNullCursor();
-        }
-        copy = children.front();
+        copy = *inner;
     }
     return clang_getNullCursor();
 }
