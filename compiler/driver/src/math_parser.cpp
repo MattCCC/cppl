@@ -59,8 +59,14 @@ std::vector<Token> lex(std::string_view input, bool concrete) {
             if (len > 1 && c == '0')
                 throw Error(line, "use decimal notation without leading zeros", offset);
         } else {
-            if (std::string_view("(){}[]<>,:;.?!+=*-&|").find(c) == std::string_view::npos &&
-                !(concrete && division(input)))
+            if (!concrete && division(input))
+                throw Error(line,
+                            c == '/' ? "a mathematical Law divides with 'truncDiv' over @Z and 'natDiv' over @N, not "
+                                       "with '/' (SCHEMA-037)"
+                                     : "a mathematical Law takes a remainder with 'truncMod' over @Z and 'natMod' over "
+                                       "@N, not with '%' (SCHEMA-037)",
+                            offset);
+            if (std::string_view("(){}[]<>,:;.?!+=*-&|").find(c) == std::string_view::npos && !division(input))
                 throw Error(line, "invalid math token", offset);
             for (std::string_view symbol : {"<==>", "==>", "=>", "<=", ">=", "==", "!=", "&&", "||"}) {
                 if (input.starts_with(symbol)) {

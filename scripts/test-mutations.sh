@@ -3106,6 +3106,44 @@ sequence-membership-bound	compiler/driver/src/math_constructions.cpp	auto bound 
 construction-nested-inside	compiler/driver/src/math_constructions.cpp	check(!inner && guarded_below(bound) <= limit, n,	check(!inner || guarded_below(bound) <= limit, n,	^e2e_collection_constructions$
 construction-term-budget	compiler/driver/src/math_collection_values.cpp	check(fits(term, budget), n,	check(fits(term, budget) || budget == 0, n,	^e2e_collection_constructions$
 collection-literal-size	compiler/driver/src/math_constructions.cpp	return {"nat_lit", collection.parts.size() - 1};	return {"nat_lit", collection.parts.size()};	^e2e_collection_literals$
+math-citation-earlier	compiler/driver/src/math_citation.cpp	if (entry->second.span.offset < horizon) {	if (true) {	^e2e_math_cited_laws$
+math-citation-one-name	compiler/driver/src/math_citation.cpp	if (count != 1)	if (count == 0)	^e2e_math_cited_laws$
+math-citation-refusal	compiler/driver/src/math_citation.cpp	if (!found->refusal.empty())	if (false)	^e2e_math_cited_laws$
+math-citation-directive	compiler/driver/src/math_citation.cpp	if (text.contains('#'))	if (false)	^e2e_math_cited_laws$
+math-citation-body	compiler/driver/src/math_citation.cpp	if (body && !found->proof)	if (body)	^e2e_math_cited_laws$
+math-citation-named-clause	compiler/driver/src/math_citation.cpp	found->proof != nullptr	false	^e2e_math_cited_laws$
+math-citation-settled	compiler/driver/src/math_citation.cpp	proof::Body{*this, stream, *law, location, obligations}.settle(owed);	(void)owed;	^e2e_math_cited_laws$
+math-citation-undone	compiler/driver/src/math_citation.cpp	obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());	(void)owed;	^e2e_math_cited_laws$
+math-citation-trusted	compiler/driver/src/math_mode.cpp	if (decl.trusted)	if (false)	^e2e_math_cited_laws$
+math-citation-member	compiler/driver/src/math_mode.cpp	if (decl.owner)	if (false)	^e2e_math_cited_laws$
+math-citation-parameter	compiler/driver/src/math_mode.cpp	if (type && !it->is_punctuator("@") && !it->is_identifier("bool"))	if (type && !it->is_punctuator("@") && it->is_identifier("bool"))	^e2e_math_cited_laws$
+math-citation-scalar-binders	compiler/driver/src/math_scalar.cpp	std::ranges::all_of(n[0].parts, bound)	(std::ranges::all_of(n[0].parts, bound) || true)	^e2e_math_cited_laws$
+math-citation-scalar-facts	compiler/driver/src/math_scalar.cpp	!beyond(beyond, n[1])	true	^e2e_math_cited_laws$
+math-concrete-quotient	compiler/driver/src/math_concrete.cpp	(natural ? "natDiv" : "truncDiv")	(natural ? "natDiv" : "euclidDiv")	^e2e_math_cited_laws$
+math-concrete-remainder	compiler/driver/src/math_concrete.cpp	(natural ? "natMod" : "truncMod")	(natural ? "natMod" : "euclidMod")	^e2e_math_cited_laws$
+math-concrete-difference	compiler/driver/src/math_concrete.cpp	(n.text == "-" && !natural)	(n.text == "-")	^e2e_math_cited_laws$
+math-concrete-bound	compiler/driver/src/math_concrete.cpp	owed.push_back(std::move(bound));	(void)bound;	^e2e_math_cited_laws$
+math-concrete-divided	compiler/driver/src/math_concrete.cpp	divided = choice;	(void)divided;	^e2e_math_cited_laws$
+math-concrete-order	compiler/driver/src/math_concrete.cpp	const bool swapped = n.text.starts_with('>');	const bool swapped = true;	^e2e_math_cited_laws$
+math-concrete-strict-order	compiler/driver/src/math_concrete.cpp	return proposition(n.text.ends_with('=') ?	return proposition(true ?	^e2e_math_cited_laws$
+math-concrete-literal	compiler/driver/src/math_concrete.cpp	if ((literal.text == "true") == (n.text == "=="))	if ((literal.text == "true") != (n.text == "=="))	^e2e_math_cited_laws$
+math-concrete-hidden	compiler/driver/src/math_concrete.cpp	if (scope.contains(binder.text))	if (false)	^e2e_math_cited_laws$
+math-concrete-integers	compiler/driver/src/math_concrete.cpp	const auto domain = type ? type : std::optional{scalar("@Z", n)};	const auto domain = type;	^e2e_math_cited_laws$
+math-reading-claim	compiler/driver/src/math_mode.cpp	if (named.empty()) {	if (named.empty() || true) {	^e2e_math_law_reading$
+math-reading-claimed	compiler/driver/src/math_mode.cpp	return place != places.end() && indices.contains(place->second);	return place != places.end();	^e2e_math_law_reading$
+math-reading-evidence	compiler/driver/src/math_mode.cpp	use.reference = step.kind == Kind::Let ? step.evidence : step.reference;	use.reference = step.reference;	^e2e_math_law_reading$
+math-reading-bound	compiler/driver/src/math_mode.cpp	|| bound.contains(use.reference))	)	^e2e_math_law_reading$
+math-reading-binding	compiler/driver/src/math_mode.cpp	self(self, step.body);	(void)step;	^e2e_math_law_reading$
+math-reading-arm	compiler/driver/src/math_mode.cpp	self(self, arm.statements);	(void)arm;	^e2e_math_law_reading$
+math-reading-proof	compiler/driver/src/math_mode.cpp	std::ranges::all_of(visible.proofs, body))	(std::ranges::all_of(visible.proofs, body) || true))	^e2e_math_law_reading$
+math-reading-refusal	compiler/driver/src/math_mode.cpp	if (const auto reason = uncited(stream, *current.law); !reason.empty())	if (const auto reason = uncited(stream, *current.law); false && !reason.empty())	^e2e_math_law_reading$
+math-reading-native	compiler/driver/src/math_mode.cpp	mathematical(stream, syntax, *current.law, names, types, prefix, current.proof);	(void)prefix;	^e2e_math_law_reading$
+math-reading-inner-type	compiler/driver/src/math_mode.cpp	if (types.contains(it->text) &&	if (false && types.contains(it->text) &&	^e2e_math_law_reading$
+math-reading-kept	compiler/driver/src/math_elaboration.cpp	if (node.form == Form::List)	if (false)	^e2e_math_law_reading$
+math-reading-quotient	compiler/driver/src/math_elaboration.cpp	check(d == declarations_.end() || d->second->form != Form::Quotient, node,	check(true, node,	^e2e_math_law_reading$
+math-reading-numeral	compiler/driver/src/math_encode.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
+math-reading-scalar-numeral	compiler/driver/src/math_scalar.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
+math-reading-division	compiler/driver/src/math_parser.cpp	if (!concrete && division(input))	if (false && !concrete && division(input))	^e2e_math_law_reading$
 collection-literal-position	compiler/driver/src/math_constructions.cpp	arm(binary("eq", index(k - 1), N{"nat_lit", k - 1}),	arm(binary("eq", index(k - 1), N{"nat_lit", k}),	^e2e_collection_literals$
 collection-literal-element-type	compiler/driver/src/math_constructions.cpp	check(type_of(value) == element, written_element,	check(true, written_element,	^e2e_collection_literals$
 collection-literal-empty-membership	compiler/driver/src/math_constructions.cpp	return args.size() < 2 ? N{"bottom"} : element(element, 1, depth);	return args.size() < 2 ? N{"top"} : element(element, 1, depth);	^e2e_collection_literals$

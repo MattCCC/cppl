@@ -625,6 +625,9 @@ N Encode::encoded(const Node& n) {
         return {"imp", 0, {expr(n[0]), N{"bottom"}}};
     if (n.form == Form::Unary && n.text == "-")
         return {"sub", 0, {N{"int_lit"}, expr(n[0])}};
+    check(n.form != Form::Number, n,
+          "a numeral of a mathematical Law is written with its domain, as '@N(" + n.text + ")' or '@Z(" + n.text +
+              ")' (SCHEMA-027)");
     check(n.form == Form::Binary, n, "unsupported typed expression");
     auto a = operand(n[0]);
     const bool guard = n.text == "==>" || n.text == "&&" || n.text == "||";

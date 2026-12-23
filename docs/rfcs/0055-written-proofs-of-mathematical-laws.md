@@ -83,7 +83,7 @@ the library as typed Laws would give up the C++ notation that its users
 read and the check through Clang. The price is that a Law is proven twice
 where it is cited, and that a statement whose only known proof is the
 ordinary one cannot be cited. Of 645 rendered Laws, every tenth of
-`<cppl/math/...>`, each cited at its own parameters, 462 are proven. The
+`<cppl/math/...>`, each cited at its own parameters, 463 are proven. The
 typed automation does not prove 152, most of them over sets, multisets
 and slices of sequences; 20 have no typed form, such as `@N(e)` of an
 integer or a map of sets; and 10 are stated over C++ types.
@@ -92,6 +92,31 @@ A bound that the premises of the cited Law imply but do not state is
 written out as a premise or a condition rather than proven where it is
 read. A read of the typed fragment names a fact as its witness
 (SCHEMA-076), and an implied bound is none.
+
+## Which Laws are mathematical
+
+A Law over `bool`, `@N`, `@Z` and collections of these can be read as C++
+through Clang or with the grammar of mathematical Laws, and each reading
+has evidence of its own: a Law proven as a mathematical one is no Law of
+the C++ reading, and only a mathematical proof passes a type, as in
+`let e = same(@Seq<@Z>, q);`. At first the form of the Law decided alone,
+apart from a proof that is one application of a mathematical Law. A longer
+proof that named such a Law was refused as an ill-formed C++ expression or
+as naming nothing, and no message said that a named premise would have
+changed the reading. Now the evidence that the proof names decides as well
+(SCHEMA-008).
+
+Which earlier Laws are claims is known only when they are checked, because
+a Law that is mathematical by its form can still be proven through its
+concrete form, and the C++ reading holds that. The driver therefore leaves
+such a Law as written until its turn comes. Three ways were not taken.
+Looking for a type among the arguments misses a proof that names a claim
+without one. Reading every Law as mathematical whose proof names a Law of
+that form changes the reading of Laws that are accepted in the C++ one.
+Reading the statement under SCHEMA-099, as a citation does, would accept
+`0`, `/` and `%`, but that rule leaves the definedness of the statement to
+the check of the Law as C++, and here there is none. They are refused with
+the form to write instead.
 
 ## Soundness
 

@@ -154,6 +154,8 @@ Type Elaborator::resolve(const Node& node, const Scope& scope) {
             return *it->second->represented;
         }
         const auto d = declarations_.find(node.text);
+        check(d == declarations_.end() || d->second->form != Form::Quotient, node,
+              "a quotient of one scalar is the type of a Law or lift parameter and stands nowhere else (SCHEMA-012)");
         check(d != declarations_.end() && d->second->form == Form::Inductive, node, "unknown type");
         used_.insert(node.text);
         return {d->second->parts.back().parts.empty() ? Kind::Finite : Kind::Chain, node.text};
@@ -320,7 +322,7 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
     bool instantiated = false;
     std::set<std::string> later;
     for (const auto& node : unit.parts) {
-        if (node.form == Form::Instantiate)
+        if (node.form == Form::Instantiate || node.form == Form::List)
             continue;
         later.insert(node.text);
         if (node.form == Form::Inductive)
@@ -330,6 +332,9 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
     std::size_t remaining = std::size_t{16} * 1024 * 1024;
     for (const auto& node : unit.parts) {
         auto& fragment = projection ? projection->emplace_back() : output;
+        // A Law that stays as it is written (SCHEMA-008).
+        if (node.form == Form::List)
+            continue;
         if (node.form == Form::Instantiate) {
             check(!projection, node, "offline instantiation in public source");
             instantiated = true;

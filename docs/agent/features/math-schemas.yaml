@@ -241,6 +241,7 @@ tests:
     - tests/e2e/math_proof_bool_cases.sh
     - tests/e2e/math_selected_facts.sh
     - tests/e2e/math_cited_laws.sh
+    - tests/e2e/math_law_reading.sh
     - tests/e2e/math_proof_grammar.sh
     - tests/e2e/math_algebra.sh
     - tests/e2e/math_collection_algebra.sh
