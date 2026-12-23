@@ -108,17 +108,34 @@ Proof.
   f_equal. apply IH. exact (stacked_later _ a n Rest (Nat.lt_le_incl _ _ Less)).
 Qed.
 
-Theorem cleanup_restores : forall c es t x, live (before c) -> cleaned c es t x ->
+(* The public callable predicate only bounds lookup. It need not
+   impose a stack order on the caller, even for shadowed cells. *)
+Lemma bounded_filter : forall M n, below n M -> caller_cells n M = M.
+Proof.
+  induction M as [|[a v] M IH];[reflexivity|]. intros n B.
+  assert (Less : a < n) by (apply (B a v);cbn;now rewrite Nat.eqb_refl).
+  assert (Tail : below n M).
+  { intros b w Hit. destruct (Nat.eqb_spec b a) as [->|Other];[exact Less|].
+    apply (B b w). cbn. now rewrite (proj2 (Nat.eqb_neq _ _) Other). }
+  unfold caller_cells. cbn [filter fst]. rewrite (proj2 (Nat.ltb_lt _ _) Less).
+  f_equal. exact (IH n Tail).
+Qed.
+
+Lemma cleanup_below : forall c es t x, below (next (before c)) (memory (before c)) -> cleaned c es t x ->
   restored c t /\ (forall e, x = Some e -> caused (machine c) es e).
 Proof.
   intros * Live [Steps Balanced].
   destruct (trace_effects _ _ _ _ _ _ _ (le_n _) Steps) as (Time & Keep & Len & Cause).
   split.
   - split;[|exact Time].
-    rewrite (all_caller_cells _ _ Live) in Keep. unfold caller_cells in Keep.
+    rewrite (bounded_filter _ _ Live) in Keep. unfold caller_cells in Keep.
     rewrite <- Keep. symmetry. apply intact_filter. rewrite Keep. lia.
   - intros e Out. destruct (Cause e Out);[discriminate|assumption].
 Qed.
+
+Theorem cleanup_restores : forall c es t x, live (before c) -> cleaned c es t x ->
+  restored c t /\ (forall e, x = Some e -> caused (machine c) es e).
+Proof. intros * Live. apply cleanup_below. exact (stacked_below _ _ Live). Qed.
 
 Theorem no_second_failure : forall E base s e ds t x f,
   serve E (next s) 0 ds = Some f ->

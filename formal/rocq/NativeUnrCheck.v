@@ -66,16 +66,19 @@ Definition check_cut c (es : list event) (o : outcome state rv) :=
   | Undefined | Terminated => False
   end.
 
-Theorem check_cut_sound : type_of_refines -> describe_kind_refines ->
+Lemma check_effects : type_of_refines -> describe_kind_refines ->
   (forall E, check_under_at E) ->
-  forall c im es o, represented (Check c im) -> check_cut c es o -> post (Check c im) es o.
+  forall c es o, supplied c -> check_cut c es o ->
+    match o with
+    | Returned t r => restored c t /\ replay c r
+    | Raised t e => restored c t /\ caused (machine c) es e
+    | _ => False
+    end.
 Proof.
-  intros Types Describe Under c im es [t r|t x| |] Ready Cut; try contradiction.
+  intros Types Describe Under c es [t r|t x| |] Inputs Cut; try contradiction.
   - destruct Cut as [[Rest No]|(v & us & bs & -> & _ & Guard & Calls)].
-    + apply returned_check; [exact Ready| |now right].
-      exact (proj1 (cleanup_restores _ _ _ _ (proj1 (proj1 (caller_exact c im) (proj1 Ready))) Rest)).
-    + pose proof (caller_supplied c im (proj1 Ready)) as Inputs.
-      pose proof (prepared _ us Inputs) as Prep. unfold pieces in Calls.
+    + split;[exact (proj1 (cleanup_below _ _ _ _ (proj1 Inputs) Rest))|now right].
+    + pose proof (prepared _ us Inputs) as Prep. unfold pieces in Calls.
       pose proof (prepared_retired c us) as End.
       destruct (prepare c us) as [[[[s ctx] q] k] lim].
       destruct Prep as (B & A & G & K & H).
@@ -84,9 +87,18 @@ Proof.
         (successor_room _ _ Guard) Runs) as [(Time & mid & First & Last) Replay].
       destruct (End (next final)) as [Before Released].
       unfold retire_body in Pop. rewrite First,Last,Released in Pop. injection Pop as <-.
-      apply returned_check; [exact Ready| |exact Replay].
-      exact (conj eq_refl (Nat.le_trans _ _ _ Before Time)).
-  - destruct (cleanup_restores _ _ _ _ (proj1 (proj1 (caller_exact c im) (proj1 Ready))) Cut)
-      as [Store Cause].
-    exact (raised_check _ _ _ _ _ Ready Store (Cause x eq_refl)).
+      exact (conj (conj eq_refl (Nat.le_trans _ _ _ Before Time)) Replay).
+  - destruct (cleanup_below _ _ _ _ (proj1 Inputs) Cut) as [Store Cause].
+    exact (conj Store (Cause x eq_refl)).
+Qed.
+
+Theorem check_cut_sound : type_of_refines -> describe_kind_refines ->
+  (forall E, check_under_at E) ->
+  forall c im es o, represented (Check c im) -> check_cut c es o -> post (Check c im) es o.
+Proof.
+  intros Types Describe Under c im es o Ready Cut.
+  pose proof (check_effects Types Describe Under c es o (caller_supplied c im (proj1 Ready)) Cut) as Facts.
+  destruct o;try contradiction;destruct Facts as [Store Proof].
+  - exact (returned_check _ _ _ _ _ Ready Store Proof).
+  - exact (raised_check _ _ _ _ _ Ready Store Proof).
 Qed.
