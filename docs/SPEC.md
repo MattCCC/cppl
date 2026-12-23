@@ -2648,6 +2648,44 @@ does not prove states its exhaustiveness claim at `t` by an `instance`
 claim (SCHEMA-091), and the closing claim is made from that disjunction
 and the arms.
 
+[SCHEMA-097] A claim that the automation is asked to prove, the
+statement of a typed Law without a written proof or a claim that a
+statement of a body leaves to it (SCHEMA-075), and that it proves
+neither as the sequent stands nor, for a Law without a written proof, by
+cases (SCHEMA-007, SCHEMA-095), is proven over a selection of its facts.
+The leading binders and the antecedents of the goal are introduced first
+(SCHEMA-071), and a read that such an antecedent guards names it as its
+fact from then on (SCHEMA-076). The premises that are not universally
+quantified are the first candidates, in order: each joins the selection
+where the selection so far and it have a reading in the representation
+of SCHEMA-068. The rule applies where the goal that remains has such a
+reading beside them.
+Each universally quantified premise is a candidate next, in order, and
+in place of one that does not join the selection its instances are. The
+instances of a premise are formed binder by binder: each instance of the
+binders before takes each variable in scope of the type of the next
+binder, the last introduced first, and then zero for `@N` and `@Z`, and
+after each binder only the first sixteen are kept. A guarded read in an
+instance is restated from the facts selected so far (SCHEMA-077). A
+universally quantified premise or an instance joins the selection where
+the sequent of the selection so far, the candidate and the goal has a
+reading in that representation. Any other candidate is left out. The
+claim over the selection is a claim of its own over the same binders,
+proven as any other claim, with a proof that the kernel accepts. Each
+selected instance is an `instance` claim from its premise (SCHEMA-091)
+and a premise from then on. The sequent is then the claim over the
+selection at the variables in scope (SCHEMA-067), where every fact that
+claim requires is a premise, and the stated claim is the cut over these
+claims (SCHEMA-070). No reading, edge or trusted step is added: each
+claim is read, reduced and checked as written. A premise that is left
+out is no premise of the claim over the selection, which therefore holds
+whatever that premise states. A selection that is the premises as they
+stand is not claimed. A selection that leads to no proof leaves no claim
+behind, and the claim is then refused by the reason of its first
+reading. A premise that applied evidence owes (PROOF-016) is no such
+claim: it is established as the sequent of the use stands, or bound by
+name before the use.
+
 ---
 
 # 11. Function contracts

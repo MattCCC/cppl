@@ -3027,6 +3027,19 @@ math-definition-arity	compiler/driver/src/math_proofs.cpp	value[0].parts.size() 
 math-name-fresh	compiler/driver/src/math_proofs.cpp	check(!name.empty() && !bound, law, "the name '" + name + "' is already bound in this proof");	check(!name.empty() || bound, law, "the name '" + name + "' is already bound in this proof");	^(e2e_math_proof_induction|negative_math_declaration_errors)$
 math-decompose-arm	compiler/driver/src/math_proof_statements.cpp	check(statement.arms.size() == 1 && statement.arms[0].spelling == "components", law,	check(statement.arms.size() == 1, law,	^e2e_math_proof_grammar$
 math-induction-generalises-binder	compiler/driver/src/math_proof_induction.cpp	check(!uses((**later)[0], name), law,	check(true, law,	^e2e_math_proof_induction$
+math-selection-stated	compiler/driver/src/math_proof_selection.cpp	if (stated(chosen)) {	if (true) {	^e2e_math_selected_facts$
+math-selection-settled	compiler/driver/src/math_proof_selection.cpp	body.settle(owed);	(void)owed;	^e2e_math_selected_facts$
+math-selection-facts-first	compiler/driver/src/math_proof_selection.cpp	chosen.goal = nullptr;	(void)chosen;	^e2e_math_selected_facts$
+math-selection-whole-fact	compiler/driver/src/math_proof_selection.cpp	if (facts.parts[i].tag != "all" || offer(frame.premises[i], facts.parts[i]))	if (facts.parts[i].tag != "all")	^e2e_math_selected_facts$
+math-selection-natural-zero	compiler/driver/src/math_proof_selection.cpp	if (domain.tag == "natural")	if (false)	^e2e_math_selected_facts$
+math-selection-integer-zero	compiler/driver/src/math_proof_selection.cpp	else if (domain.tag == "integer")	else if (false)	^e2e_math_selected_facts$
+math-selection-instance-fact	compiler/driver/src/math_proof_selection.cpp	const TypedLaws::Terminal edge{"instance", index, {}, std::move(instance.terms)};	const TypedLaws::Terminal edge{"instance", 0, {}, std::move(instance.terms)};	^e2e_math_selected_facts$
+math-selection-binders	compiler/driver/src/math_typed.cpp	edge.parts.push_back({"ref", binder});	edge.parts.push_back({"ref", 0});	^e2e_math_selected_facts$
+math-selection-instance-terms	compiler/driver/src/math_typed.cpp	closing.parts.push_back(term);	(void)term;	^e2e_math_selected_facts$
+math-selection-body-claim	compiler/driver/src/math_proofs.cpp	if (const auto position = selected(claim, part))	if (const auto position = std::optional<std::size_t>{})	^e2e_math_selected_facts$
+math-selection-statement	compiler/driver/src/math_proofs.cpp	const auto position = proof::Body{*this, stream, law, location, obligations}.selected(sequent, range);	const std::optional<std::size_t> position{};	^e2e_math_selected_facts$
+math-selection-scope	compiler/driver/src/math_proof_selection.cpp	if (context[i] == domain)	if (true)	^e2e_math_selected_facts$
+math-selection-antecedent-named	compiler/driver/src/math_proof_selection.cpp	frame.premises.push_back({"antecedent " + std::to_string(frame.premises.size()), split->first});	frame.premises.push_back({{}, split->first});	^e2e_math_selected_facts$
 collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
 typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$

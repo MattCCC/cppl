@@ -1395,6 +1395,18 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   base. `cases t { ... }` on such a term states its exhaustiveness at the
   term when the automation does not find it (RFC 0070, SCHEMA-095,
   `e2e_math_proof_bool_cases`).
+- A claim left to the automation is no longer refused because a fact
+  beside it has no scalar reading. Arithmetic beside a quantified fact
+  about an abstract predicate, such as `i < k || i == k` from `i < k + 1`
+  beside `forall(@N j){j < k ==> P(j)}`, and the step of an induction over
+  a recurrence, such as `s(n) == 2 * n` from `s(k + 1) == s(k) + 2`, are
+  proven. The claim is made over those of its facts that the scalar
+  reading states, a quantified fact as it stands or by its instances at
+  the variables in scope and at zero, and the stated claim is that claim
+  at its own variables. Each of these claims is read, reduced and checked
+  by the kernel as any other: nothing is added to the reader, the kernel
+  or the trusted base, and a false claim beside the same facts is refused
+  as before (SCHEMA-097, `e2e_math_selected_facts`).
 
 ### Fixes
 

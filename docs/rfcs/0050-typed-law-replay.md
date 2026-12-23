@@ -598,6 +598,34 @@ argument needs decidable equality, a default inhabitant, a particular
 algebraic structure or a change to the kernel. Readers unaware of this
 projection reject it. Existing certificates retain their meanings.
 
+A claim left to the automation can also fail because one of its facts has
+no reading in the scalar representation (SCHEMA-068): a quantified fact
+about an abstract predicate, or a recurrence whose instances exceed the
+bound on observations. Since 1.2.0 the compiler claims it again over a
+selection of its facts (SCHEMA-097): each fact that the representation
+states, a universally quantified one as it stands or else by its
+instances at the variables in scope and at zero, at most sixteen after
+each binder. The claim over the selection, each selected instance
+(SCHEMA-091) and the use of that claim at the variables of the sequent
+(SCHEMA-067) are ordinary claims under one cut (SCHEMA-070). Leaving a
+premise out only assumes less, so the reader, its model, the certificate
+format and the kernel stay as they are. A reading that skips what it
+cannot state, or that takes an abstract proposition as an opaque truth
+value, would reach the same claims and was not chosen: either enlarges
+the trusted reader.
+
+This narrows the limit that an instance must be selected by a written
+term and does not lift it. For a claim left to the automation the
+instances at the variables in scope and at zero are found without being
+written. An instance at any other term is still written, as in
+`exact h(t);`. "Every element of `concat(s, t)` is `x`" from the same fact
+about `s` and `t` ([RFC 0062](0062-collection-constructions.md#limits))
+needs the fact about `t` at `natSub(i, size(s))` and is refused as before.
+Refused as before are also a goal about an abstract predicate that needs a
+scalar step first, a claim that needs a fact which mixes an abstract
+proposition with a scalar one, and a premise that applied evidence owes
+(PROOF-016) and that only a selection would prove.
+
 ## Testing and unresolved questions
 
 Exercise standalone kernels, independent replay, hostile bytes, transitive

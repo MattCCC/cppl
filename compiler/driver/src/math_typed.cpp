@@ -414,8 +414,9 @@ void encode_sequent(const Sequent& sequent, Encode& encoder, N& context, N& give
             auto restated = artifact::rebase_schema(*premise.established, premise.scope, sequent.binders.size());
             check(restated.has_value(), named, restated ? "" : restated.error());
             condition = std::move(*restated);
+        } else if (premise.proposition == nullptr) {
+            reject(named, "a premise states a proposition");
         } else {
-            check(premise.proposition != nullptr, named, "a premise states a proposition");
             condition = encoder.expr(*premise.proposition);
         }
         if (!premise.name.empty()) {
@@ -438,6 +439,13 @@ namespace {
 // an earlier Law that declares no value parameter takes none.
 N applied(const Node& law, const TypedLaws& laws, const Sequent& sequent, const Application& application,
           Encode& encoder, const N& context) {
+    if (application.claim) {
+        // SCHEMA-097. A claim over the binders of this sequent stands at each of them.
+        N edge{"forall_elim", *application.claim, {N{"d" + laws.claims.at(*application.claim).identity}}};
+        for (std::size_t binder = 0; binder < context.parts.size(); ++binder)
+            edge.parts.push_back({"ref", binder});
+        return edge;
+    }
     const auto it = laws.positions.find(std::string(application.law));
     check(it != laws.positions.end(), law, "incompatible parametric Law application");
     const auto& prior = laws.claims.at(it->second);
@@ -492,6 +500,21 @@ artifact::SchemaNode TypedLaws::concluded(const Node& law, const Sequent& sequen
     return std::move(*result);
 }
 
+bool TypedLaws::observable(const Sequent& sequent) {
+    Encode encoder;
+    EncodeHelpers helpers{*this};
+    encoder.helpers = &helpers;
+    encoder.structures = &structures;
+    N context{"context"}, given{"given"}, goal;
+    encode_sequent(sequent, encoder, context, given, goal);
+    N statement{"numeric", 0, {std::move(context), std::move(given), std::move(goal), N{"direct"}}};
+    statement.slot = std::ranges::any_of(statement.parts[0].parts, mixed_signature) ? 1 : 0;
+    if (!helpers.declarations.parts.empty())
+        statement.parts.push_back(std::move(helpers.declarations));
+    const auto schema = artifact::encode_schema(statement);
+    return !schema.empty() && schema.size() <= available && artifact::reduce_schema(schema, claims).has_value();
+}
+
 Sequent declared_sequent(const Node& law) {
     Sequent sequent;
     for (const auto& binder : law[0].parts) {
@@ -544,6 +567,8 @@ std::size_t TypedLaws::conclude(const Node& law, const Sequent& sequent, std::ve
         N closing{terminal->tag, terminal->slot};
         for (const auto& term : terminal->terms)
             closing.parts.push_back(encoder.expr(term));
+        for (const auto& term : terminal->read)
+            closing.parts.push_back(term);
         edge = steps.empty() ? std::move(closing) : N{"cut", 0, {std::move(closing)}};
     }
     obligations::Obligation result;

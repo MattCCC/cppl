@@ -487,6 +487,7 @@ twin	named_laws.cpp	negative/twins/named_laws.cpp	error \[proof-failure\]: law '
 covered	law_exchange/prover.cpp	law_exchange/user_stronger.cpp	e2e/law_exchange.sh	-	-
 covered	conditional_locals.cpp	negative/conditional_locals.cpp	negative/conditional_locals.sh	-	-
 covered	typed_quotient_rational.cpp	negative/typed_quotient_unproven_lift.cpp	negative/typed_quotients.sh	-	-
+covered	math_selected_facts.cpp	negative/math_selected_facts/false_beside.cpp	e2e/math_selected_facts.sh	-	-
 covered	law_exchange/user.cpp	law_exchange/user_changed.cpp	e2e/law_exchange.sh	-	-
 covered	law_exchange/user_names.cpp	law_exchange/user_stronger.cpp	e2e/law_exchange.sh	-	-
 covered	law_exchange/relative.cpp	law_exchange/relative_altered.cpp	e2e/law_exchange.sh	-	-
