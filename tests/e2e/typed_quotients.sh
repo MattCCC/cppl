@@ -47,12 +47,16 @@ law negation(Diff a) proves(amount(negate(a)) == @Z(0) - amount(a));
 law reflexive(Diff a) proves(a == a);
 CPP
 
-# SCHEMA-086. Functions equal at every argument, over a function carrier.
-accept extensional 5 <<'CPP'
+# SCHEMA-086. Functions equal at every argument, over a function carrier. The
+# claims are read structurally and the last Law numerically.
+accept extensional 6 <<'CPP'
 @quotient Ext(@Fn<@N,@Z> f, @Fn<@N,@Z> g) = forall(@N k){f(k) == g(k)};
 @lift head(Ext f) : @Z = f(@N(0));
 law heads(Ext a, Ext b) expects(a == b) proves(head(a) == head(b));
+law shifted(Ext a, Ext b) expects(a == b) proves(head(a) + @Z(1) == head(b) + @Z(1));
 CPP
+grep -Fq '(law 0 (context 0 (quot 0) (quot 0))' extensional.ev
+grep -Fq '(numeric 0 (context 0 (quot 0) (quot 0))' extensional.ev
 
 # SCHEMA-012, SCHEMA-086. A scalar carrier with a quantified relation makes
 # a typed quotient, not a scalar one.
