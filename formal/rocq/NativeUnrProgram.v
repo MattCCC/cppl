@@ -767,7 +767,7 @@ Qed.
 
 (* A part's clauses that its own form does not need. *)
 Ltac simple_form := split; [begin_expression | split; [exact I | exact I]].
-Theorem syntax_realized : (forall e, expression e) /\ (forall s, executes s) /\ (forall i, initializer i) /\ (forall c, condition_ c).
+Lemma syntax_realized : (forall e, expression e) /\ (forall s, executes s) /\ (forall i, initializer i) /\ (forall c, condition_ c).
 Proof.
   apply syntax_induction.
   - intros z s. simple_form. apply realizes_sequel; [eauto with realizing | realize].
