@@ -521,5 +521,3 @@ twin	initializer_effects.cpp	negative/twins/initializer_effects.cpp	error \[(ker
 twin	unconstructed_members.cpp	negative/twins/unconstructed_members.cpp	the call in the initializer at line [0-9]+ may write 'this->next' before the construction gives it a value	-	-
 twin	domain_argument.cpp	negative/twins/domain_argument.cpp	error \[kernel-rejection\]: law 'domain_argument' is not proven	-	-
 twin	specification_comma.cpp	negative/twins/specification_comma.cpp	error \[kernel-rejection\]: law 'must_be_defined' is not proven	-	-
-covered	math_cited_laws.cpp	negative/math_cited_laws/false_law.cpp	e2e/math_cited_laws.sh	-	-
-covered	math_cited_library.cpp	negative/math_cited_laws/false_use.cpp	e2e/math_cited_laws.sh	-	-
