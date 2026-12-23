@@ -991,7 +991,10 @@ as its parentheses are, `@Sigma(@Z n){@N} x`, also where the type is the result
 of a definition. Other braces follow `.clang-format`. The keyword of `cases`,
 `decompose` or `induction`, its subject and the `{` of its arms stand on one
 line, `cases f {`, one space apart, with the subject kept as written; after a
-line comment the `{` begins the next line at the keyword's indentation. Proof
+line comment the `{` begins the next line at the keyword's indentation. A
+binding's header is one line too, `let h : P = ` or `let h = `, with the
+annotation kept as written and the `{` of a body on that line, wherever the
+source breaks the header. Proof
 arms are expanded,
 with `label(bindings) => {` and one blank line between arms. A case omission is
 one line, `omit label by contradiction evidence;`, separated from its neighbours

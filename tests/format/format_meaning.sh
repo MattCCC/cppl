@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CASE-017 INDUCT-001
+# SPEC: CASE-017 INDUCT-001 PROOF-012
 # Formatting keeps the meaning of a unit (GRAMMAR.md 49). Each unit named here
 # is written out of layout under fixtures/negative/format/, so
 # `cppl-format --check` refuses it. `cppl-format -i` changes its whitespace
@@ -100,5 +100,16 @@ laid_out split_keyword 1 '    {'
 laid_out split_keyword 1 '    cases f /* which way */ {'
 laid_out split_keyword 6 '        unnamed(v) => {'
 laid_out split_keyword 6 '    return 0;'
+
+# A binding whose name, annotation and `=` stand on lines of their own, with a
+# body and without one, in a proof, in another binding's body and in an arm:
+# the `{` of its body is kept and stands on the line of `let`.
+roundtrip let_header
+laid_out let_header 3 '    let h : x == x = {'
+laid_out let_header 1 '    let h : x == x = same(x);'
+laid_out let_header 1 '    let outer : x == x = {'
+laid_out let_header 1 '        let inner : x == x = {'
+laid_out let_header 1 '            let h : x == x = {'
+laid_out let_header 4 '    exact h;'
 
 echo "cppl-format keeps the meaning of every unit it lays out"
