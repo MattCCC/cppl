@@ -1,7 +1,7 @@
-// A `new` of an array type spelled with no `[` the lowering reads -- through
-// a template specialization, a builtin type transformation or a macro -- is
-// refused by name for what it is; a `new[]` whose bound a macro writes, and
-// a `new` of a scalar type a macro names, are covered (SPEC.md MEM-064).
+// A `new` of an array type spelled with no `[` the lowering reads, through a
+// template specialization or a builtin type transformation, is refused by name
+// for what it is. A compile lowers the preprocessed unit, so an array type, a
+// bound and a scalar type a macro writes are covered (SPEC.md MEM-064).
 #include <type_traits>
 
 #define FOUR unsigned[4]

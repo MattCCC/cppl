@@ -4,6 +4,12 @@
 // follows every function and call as returning. The member function is not
 // covered and neither call is; the member and the functions that are not
 // declared so before they are called are (SPEC.md MEM-052, MEM-058).
+verified unsigned kept(unsigned value)
+    ensures (result == value)
+{
+    return value;
+}
+
 struct Latch {
     unsigned v;
     [[noreturn]] void trip();

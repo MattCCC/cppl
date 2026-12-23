@@ -553,11 +553,11 @@ check_standard() {
         fail "a call of a member function declared noreturn was admitted under the profile ($standard)"
     fi
     [ ! -e "$out/noreturn_members.o" ] || fail "a unit calling a member function declared noreturn wrote an object ($standard)"
-    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:13:13: error .*'Latch::trip' is not covered: .*declared 'noreturn'"
-    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:17:10: error .*'trips' is not covered: a call of member function 'trip' .*declared 'noreturn'"
-    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:36:10: error .*'calls_ends' is not covered: a call of 'ends' .*declared 'noreturn'"
-    refuse_line "$out/noreturn_members.err" "'reads' is not covered|'ends' is not covered|'Latch::read' is not covered"
-    expect_line "$out/noreturn_members.err" "3 of 6 runtime-bearing definitions refused"
+    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:19:13: error .*'Latch::trip' is not covered: .*declared 'noreturn'"
+    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:23:10: error .*'trips' is not covered: a call of member function 'trip' .*declared 'noreturn'"
+    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:42:10: error .*'calls_ends' is not covered: a call of 'ends' .*declared 'noreturn'"
+    refuse_line "$out/noreturn_members.err" "'kept' is not covered|'reads' is not covered|'ends' is not covered|'Latch::read' is not covered"
+    expect_line "$out/noreturn_members.err" "3 of 7 runtime-bearing definitions refused"
     # RFC 0031 section 10. A function the profile does not model keeps the
     # note that says so; one the resource calculus refuses, and its caller,
     # get the note naming the rule, which does not call it unsafe either. The
@@ -576,9 +576,9 @@ check_standard() {
     refuse_line "$out/classes.err" 'refusal_classes.cpp:13:10: note: modeled|refusal_classes.cpp:(19|26):6: note: not modeled'
     expect_line "$out/classes.err" "3 of 4 runtime-bearing definitions refused"
     # MEM-064. A `new` of an array type spelled through a template
-    # specialization, a builtin type transformation or a macro is refused by
-    # name for what it is; a bound a macro writes, and a scalar type a macro
-    # names, are covered.
+    # specialization or a builtin type transformation is refused by name for
+    # what it is. A macro is replaced before the unit is lowered: an array
+    # type, a bound and a scalar type a macro writes are covered.
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_array_spellings.cpp" \
         -o "$out/spellings.o" 2> "$out/spellings.err"; then
         fail "a 'new' of an array type spelled with no '[' was admitted under the profile ($standard)"
@@ -586,10 +586,8 @@ check_standard() {
     [ ! -e "$out/spellings.o" ] || fail "a unit with a 'new' of an array type spelled with no '[' wrote an object ($standard)"
     expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:18:6: error .*'library_alias' is not covered: .*with no '\\['.*MEM-064"
     expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:24:6: error .*'transformed' is not covered: .*builtin type transformation.*MEM-064"
-    expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:30:6: error .*'macro_bare' is not covered: .*spelled by a macro.*MEM-064"
-    expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:36:6: error .*'macro_function' is not covered: .*spelled by a macro.*MEM-064"
-    refuse_line "$out/spellings.err" "'macro_bound' is not covered|'macro_scalar' is not covered|'kept' is not covered|MEM-047"
-    expect_line "$out/spellings.err" "4 of 7 runtime-bearing definitions refused"
+    refuse_line "$out/spellings.err" "'macro_[a-z]*' is not covered|'kept' is not covered|MEM-047"
+    expect_line "$out/spellings.err" "2 of 7 runtime-bearing definitions refused"
     # MEM-066. Local objects of a trivial class, each member written before
     # it is read, are covered in a verified body and in another; a read of a
     # member never written and a read through a pointer to a member of an
