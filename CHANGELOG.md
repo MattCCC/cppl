@@ -1398,6 +1398,11 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 
 ### Fixes
 
+- A unit compiled with `-mdaz-ftz` has its floating-point code refused, as
+  with every other option that relaxes IEEE 754: the option makes the program
+  flush subnormal results to zero and read subnormal operands as zero, which
+  the model does not compute. Such a unit was verified before (FLOAT-004,
+  `negative_floating_values`).
 - A proof of a class names a Law of that class of its own object:
   `exact single(x);` supplies the members of the object before `x`, as for a
   proof of the class (LAW-006, `e2e_class_law_evidence`). It was refused as
