@@ -959,7 +959,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // effects and definedness of `a` would have to be modeled there.
         if (op == CXBinaryOperator_Comma) {
             return unsupported_expression(cursor, "the comma operator inside an expression is not modeled; write "
-                                                  "its operands as statements of their own");
+                                                  "its operands as statements of their own (SPEC.md EXPR-020)");
         }
         if (op == CXBinaryOperator_Cmp) {
             return unsupported_expression(cursor, "a three-way comparison is modeled only where its result is tested "

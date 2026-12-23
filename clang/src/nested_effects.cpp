@@ -362,7 +362,7 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         }
         if (use == Use::Other) {
             refuse("the result of a comma operator inside an expression is used as an object, not read as a "
-                   "value, which is not modeled");
+                   "value, which is not modeled (SPEC.md EXPR-020)");
             return;
         }
         if (children.size() != 2) {
@@ -371,7 +371,7 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         }
         if (use == Use::Value && !integral(clang_getCursorType(cursor))) {
             refuse("a comma operator inside an expression whose value is of a type other than an integer, 'bool' "
-                   "or an enumeration is not modeled");
+                   "or an enumeration is not modeled (SPEC.md EXPR-020)");
             return;
         }
         const std::size_t id = commas_++;

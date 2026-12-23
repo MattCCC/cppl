@@ -134,6 +134,7 @@ add_library(cppl_clang STATIC
     src/sequences.cpp
     src/signature.cpp
     src/specification_effects.cpp
+    src/stated_commas.cpp
     src/statements.cpp
     src/sum_members.cpp
     src/sum_recognition.cpp

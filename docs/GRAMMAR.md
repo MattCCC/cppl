@@ -848,6 +848,14 @@ Specification expressions extend side-effect-free modeled C++ expressions with
 quantifiers, formal equality, implication, equivalence and contextual `old`.
 Unsupported semantics are errors, never implicit assumptions.
 
+The proposition of a clause, of a refinement, of a quantifier's body or of an
+`assume` or `let` is not a comma expression (SPEC.md SPECEXPR-009): the `,` of
+`expects (P, Q)` and of `expects ((P, Q))` is refused, since C++ gives the
+expression the value of `Q` alone. A comma expression may be an operand, as in
+`(a, b) == c`. The comma between the premises of a mathematical Law (§3.1),
+between the components of `decreases`, between arguments and between binders
+belongs to the grammar and is no operator.
+
 In the memory safety profile (RFC 0031) a contract clause may also state
 resources (SPEC.md 32.8):
 
@@ -1036,7 +1044,9 @@ proof `case`, wildcard `_`, call-style proof commands, untyped refinement indice
 and `pure verified` are noncanonical/illegal forms. Migration tools may offer
 an explicit semantics-preserving fix for them; the compiler accepts no legacy
 dialect. `->` and `<->` are no connectives and have no fix: `->` is C++ member
-access (§29) and neither is a token of a mathematical unit (§3.1).
+access (§29) and neither is a token of a mathematical unit (§3.1). Nor has a
+proposition written as a comma expression, `ensures (P, Q)` (§32), which would
+state `Q` alone: write `P && Q`, or a clause for each.
 
 ## 51. Canonical examples
 

@@ -1401,6 +1401,9 @@ cppl_add_script_test(negative_specification_chains negative/specification_chains
 # its definedness where the first selects it (SPEC.md SPECEXPR-002, ARITH-010).
 cppl_add_script_test(e2e_term_short_circuits e2e/term_short_circuits.sh)
 cppl_add_script_test(negative_term_short_circuits negative/term_short_circuits.sh)
+# A comma expression that is the whole of a proposition, whose value is its
+# right operand's alone (SPEC.md SPECEXPR-009).
+cppl_add_script_test(negative_comma_propositions negative/comma_propositions.sh $<TARGET_FILE:cppl-recheck>)
 # Verified pure functions that are no definition, applied in a contract clause
 # as the value their checked contract characterizes (SPEC.md SPECEXPR-006).
 cppl_add_script_test(e2e_characterized_applications e2e/characterized_applications.sh)

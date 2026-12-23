@@ -28,6 +28,7 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
     request.validation_lookups.clear();
     request.selection.offsets.clear();
     request.selection.verified_offsets.clear();
+    request.selection.law_offsets.clear();
     request.selection.pure_offsets.clear();
     request.selection.deduced_offsets.clear();
     request.selection.proposition_probes.clear();
@@ -78,8 +79,10 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
                 request.selection.deduced_offsets.push_back(*offset);
         }
     }
-    for (const auto& law : projection.specification_functions)
+    for (const auto& law : projection.specification_functions) {
         request.selection.offsets.push_back(law.analysis_offset);
+        request.selection.law_offsets.push_back(law.analysis_offset);
+    }
     request.selection.proof_only = projection.proof_only;
     request.selection.defined_clause_probes.clear();
     for (const frontend::ContractFunctions& contract : projection.contract_functions) {

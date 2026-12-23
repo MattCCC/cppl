@@ -30,6 +30,7 @@
 #include "resource_lowering.hpp"
 #include "resource_statement.hpp"
 #include "signature.hpp"
+#include "stated_commas.hpp"
 #include "symbols.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
@@ -422,6 +423,10 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
             return result;
     }
 
+    const auto refuse = [&result](std::vector<Diagnostic> refusals) {
+        result.has_errors = result.has_errors || !refusals.empty();
+        std::ranges::move(refusals, std::back_inserter(result.diagnostics));
+    };
     Collector collector;
     collector.selection = &request.selection;
     if (!detail::visit_declarations(index, unit, detail::collect, &collector))
@@ -434,10 +439,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
     // are reached from their uses rather than from the declaration list
     // (SPEC.md 42). One that cannot be shown to have been found is refused
     // rather than left unverified (SPEC.md TEMPLATE-001).
-    for (Diagnostic& refusal : collect_instantiations(index, unit, collector)) {
-        result.has_errors = true;
-        result.diagnostics.push_back(std::move(refusal));
-    }
+    refuse(collect_instantiations(index, unit, collector));
     // In a verified declaration or body, every declaration and reference that
     // names a template outside the standard library at a refined argument
     // (SPEC.md STDMODEL-020). A template's are looked for where it is written.
@@ -479,10 +481,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
     if (request.objective_c) {
         std::vector<CXCursor> checked = collector.selected;
         checked.insert(checked.end(), collector.specializations.begin(), collector.specializations.end());
-        for (Diagnostic& refusal : detail::objective_c_refusals(checked, request.selection.defined_clause_probes)) {
-            result.has_errors = true;
-            result.diagnostics.push_back(std::move(refusal));
-        }
+        refuse(detail::objective_c_refusals(checked, request.selection.defined_clause_probes));
     }
     std::vector<std::pair<std::string, source::SourceLocation>> reported;
     for (const auto& [message, at] : collector.refused_arguments) {
@@ -500,11 +499,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
     // where the program run does not instantiate it (SPEC.md ERASE-019). A unit
     // Clang already refused is not asked: its recovery AST is never verified.
     if (!result.has_errors) {
-        for (Diagnostic& refusal :
-             detail::proof_only_instantiations(unit, request.selection, collector.specializations)) {
-            result.has_errors = true;
-            result.diagnostics.push_back(std::move(refusal));
-        }
+        refuse(detail::proof_only_instantiations(unit, request.selection, collector.specializations));
     }
     for (const CXCursor& specialization : collector.specializations) {
         collector.selected.push_back(specialization);
@@ -529,10 +524,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         }
         return result;
     }
-    for (Diagnostic& refusal : detail::asserting_attribute_refusals(collector)) {
-        result.has_errors = true;
-        result.diagnostics.push_back(std::move(refusal));
-    }
+    refuse(detail::asserting_attribute_refusals(collector));
+    refuse(detail::stated_comma_refusals(collector));
 
     // An erased return alias is not evidence. Check even ordinary declarations
     // that were not selected for body elaboration. A verified redeclaration may
