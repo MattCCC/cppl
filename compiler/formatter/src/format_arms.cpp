@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -125,8 +126,21 @@ std::string canonical_arm_header(std::string_view text, const frontend::ProofArm
     return header;
 }
 
-std::string canonical_arm_block(std::string_view text, const std::vector<source::ByteSpan>& comments,
+std::string canonical_arm_block(std::string_view text, const frontend::TokenStream& stream,
                                 const frontend::ProofStatement& statement, std::size_t declaration_column);
+
+// Whether the byte at `offset` stands inside a token that begins before it. A
+// line break there is none between tokens: it is part of a string literal.
+bool within_token(const frontend::TokenStream& stream, std::size_t offset) {
+    const std::vector<frontend::Token>& tokens = stream.tokens();
+    const auto next =
+        std::ranges::upper_bound(tokens, offset, {}, [](const frontend::Token& token) { return token.span.offset; });
+    if (next == tokens.begin()) {
+        return false;
+    }
+    const source::ByteSpan span = std::prev(next)->span;
+    return span.offset < offset && offset < span.end();
+}
 
 // An arm body's statements, reindented one level past the arm header and
 // with any nested Cases/Decompose/Induction statement replaced by its own
@@ -138,9 +152,8 @@ std::string canonical_arm_block(std::string_view text, const std::vector<source:
 // lays out does: this layer lays out arms, it does not reflow proof-statement
 // text clang-format never owned in the first place (C++L proof syntax, not
 // C++).
-std::string canonical_arm_body(std::string_view text, const std::vector<source::ByteSpan>& comments,
-                               source::ByteSpan block, const std::vector<frontend::ProofStatement>& statements,
-                               std::size_t body_column) {
+std::string canonical_arm_body(std::string_view text, const frontend::TokenStream& stream, source::ByteSpan block,
+                               const std::vector<frontend::ProofStatement>& statements, std::size_t body_column) {
     const std::string indent(body_column, ' ');
     std::string body;
 
@@ -169,79 +182,73 @@ std::string canonical_arm_body(std::string_view text, const std::vector<source::
         return next;
     };
 
-    // The copied source of [from, to) with a line break before every
-    // statement that begins on the line another one stands on; the whitespace
-    // before the break is dropped.
-    const auto statement_lines = [&](std::size_t from, std::size_t to) {
-        std::string lines;
-        std::size_t cursor = from;
-        for (std::size_t start = next_statement(from); start < to; start = next_statement(start)) {
-            const std::size_t newline = text.rfind('\n', start - 1);
-            const std::size_t line = newline == std::string_view::npos || newline < from ? from : newline + 1;
-            if (text.substr(line, start - line).find_first_not_of(" \t\r") == std::string_view::npos) {
-                continue;
-            }
-            lines += text.substr(cursor, start - cursor);
-            while (!lines.empty() && (lines.back() == ' ' || lines.back() == '\t')) {
-                lines.pop_back();
-            }
-            lines += '\n';
-            cursor = start;
-        }
-        lines += text.substr(cursor, to - cursor);
-        return lines;
-    };
-
-    // Reindents every non-blank line of a run of copied source to
-    // `body_column`: the source's own leading whitespace on each line is
-    // replaced, nothing else is reflowed. A blank line is dropped rather than
-    // preserved, so reformatting an already-canonical body (which itself has
-    // a structural blank line right after '{' and right before '}', from the
-    // previous pass's own layout) stays idempotent instead of accumulating
-    // one more blank line on every pass.
+    // The source of [from, to) as lines at `body_column`: the source's own
+    // leading whitespace on each line is replaced, nothing else is reflowed. A
+    // statement that begins on the line another one stands on begins a line
+    // of its own, and the whitespace before it is dropped. A blank line is
+    // dropped rather than preserved, so reformatting an already-canonical body
+    // (which itself has a structural blank line right after '{' and right
+    // before '}', from the previous pass's own layout) stays idempotent
+    // instead of accumulating one more blank line on every pass.
+    //
+    // A line break inside a token is part of a string literal, a raw one or
+    // one continued with a backslash, and so is the whitespace after it: both
+    // are the literal's value and are copied as written, with the line they
+    // continue.
     //
     // This runs on the copied segments only, never on a substituted nested
     // block. `canonical_arm_block` returns that block already laid out, with
     // its arms indented relative to their own statement; flattening it to a
     // single column here would discard exactly that structure and collapse a
     // nested `cases` onto one level.
-    const auto reindent = [&indent](std::string_view segment) {
-        std::string out;
-        std::size_t line_start = 0;
-        while (line_start <= segment.size()) {
-            std::size_t line_end = segment.find('\n', line_start);
-            const bool last = line_end == std::string_view::npos;
-            if (last)
-                line_end = segment.size();
-            const std::string_view line = segment.substr(line_start, line_end - line_start);
+    const auto copied_lines = [&](std::size_t from, std::size_t to) {
+        std::string lines;
+        std::string line;
+        const auto end_line = [&] {
             const std::size_t content = line.find_first_not_of(" \t\r");
-            if (content != std::string_view::npos) {
-                out += indent;
-                out += line.substr(content);
-                out += '\n';
+            if (content != std::string::npos) {
+                lines += indent;
+                lines.append(line, content);
+                lines += '\n';
             }
-            if (last)
-                break;
-            line_start = line_end + 1;
+            line.clear();
+        };
+        std::size_t statement = next_statement(from);
+        for (std::size_t offset = from; offset < to; ++offset) {
+            if (offset == statement) {
+                statement = next_statement(offset);
+                if (line.find_first_not_of(" \t\r") != std::string::npos) {
+                    while (line.back() == ' ' || line.back() == '\t') {
+                        line.pop_back();
+                    }
+                    end_line();
+                }
+            }
+            if (text[offset] == '\n' && !within_token(stream, offset)) {
+                end_line();
+            } else {
+                line += text[offset];
+            }
         }
-        return out;
+        end_line();
+        return lines;
     };
 
     std::size_t cursor = block.offset + 1; // past the block's own '{'
     for (const frontend::ProofStatement* statement : nested) {
         // The copied run ends before the nested statement's keyword, and
-        // `reindent` ends every line it emits with a newline. The statement
-        // begins a line of its own with its header laid out as one at the top
-        // of a proof body is (`canonical_statement_header`); the substituted
-        // block opens with its '{' where that header ends.
-        std::string leading = reindent(statement_lines(cursor, statement->keyword.offset));
+        // `copied_lines` ends every line it emits with a newline. The
+        // statement begins a line of its own with its header laid out as one
+        // at the top of a proof body is (`canonical_statement_header`); the
+        // substituted block opens with its '{' where that header ends.
+        std::string leading = copied_lines(cursor, statement->keyword.offset);
         while (!leading.empty() && is_horizontal_or_newline(leading.back())) {
             leading.pop_back();
         }
         body += leading;
         body += leading.empty() ? "" : "\n";
         body += indent;
-        body += canonical_statement_header(text, comments, *statement, body_column);
+        body += canonical_statement_header(text, stream.comments(), *statement, body_column);
         if (nested_block(*statement).length == 0) {
             // The right-hand side through the end of its line, or up to the
             // next statement on that line.
@@ -256,11 +263,11 @@ std::string canonical_arm_body(std::string_view text, const std::vector<source::
             cursor = stop;
             continue;
         }
-        body += canonical_arm_block(text, comments, *statement, body_column);
+        body += canonical_arm_block(text, stream, *statement, body_column);
         body += '\n';
         cursor = nested_block(*statement).end();
     }
-    body += reindent(statement_lines(cursor, end));
+    body += copied_lines(cursor, end);
 
     while (!body.empty() && is_horizontal_or_newline(body.back())) {
         body.pop_back();
@@ -326,13 +333,13 @@ GapComments comments_between(std::string_view text, std::size_t from, std::size_
 // Cases/Decompose/Induction statement, arms separated by exactly one blank
 // line, nested one level deeper than `declaration_column`. Comments between
 // the arms keep their place relative to them (`comments_between`).
-std::string canonical_arm_block(std::string_view text, const std::vector<source::ByteSpan>& comments,
+std::string canonical_arm_block(std::string_view text, const frontend::TokenStream& stream,
                                 const frontend::ProofStatement& statement, std::size_t declaration_column) {
     // A `let` body is one block of statements, laid out as an arm's body is.
     if (statement.kind == frontend::ProofStatementKind::Let) {
         std::string block = "{";
         const std::string body =
-            canonical_arm_body(text, comments, statement.body_span, statement.body, declaration_column + kIndentWidth);
+            canonical_arm_body(text, stream, statement.body_span, statement.body, declaration_column + kIndentWidth);
         if (!body.empty()) {
             block += '\n';
             block += body;
@@ -369,7 +376,7 @@ std::string canonical_arm_block(std::string_view text, const std::vector<source:
         }
         block += canonical_arm_header(text, arm);
         const std::string arm_body =
-            canonical_arm_body(text, comments, arm.body_span, arm.statements, declaration_column + 2 * kIndentWidth);
+            canonical_arm_body(text, stream, arm.body_span, arm.statements, declaration_column + 2 * kIndentWidth);
         if (!arm_body.empty()) {
             block += '\n';
             block += arm_body;
@@ -395,9 +402,9 @@ std::string canonical_arm_block(std::string_view text, const std::vector<source:
 
 namespace detail {
 
-std::optional<FormatEdit> make_arm_edit(std::string_view text, const std::vector<source::ByteSpan>& comments,
+std::optional<FormatEdit> make_arm_edit(std::string_view text, const frontend::TokenStream& stream,
                                         const ArmRegion& region) {
-    std::string block = canonical_arm_block(text, comments, *region.statement, region.declaration_column);
+    std::string block = canonical_arm_block(text, stream, *region.statement, region.declaration_column);
 
     // Only widened forward: the subject/keyword right before `arms_span`
     // ('cases f ', 'induction n ') is ordinary declarator-adjacent text this

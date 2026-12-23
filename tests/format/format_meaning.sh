@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CASE-017 INDUCT-001 PROOF-012
+# SPEC: CASE-006 CASE-017 INDUCT-001 PROOF-012
 # Formatting keeps the meaning of a unit (GRAMMAR.md 49). Each unit named here
 # is written out of layout under fixtures/negative/format/, so
 # `cppl-format --check` refuses it. `cppl-format -i` changes its whitespace
@@ -124,5 +124,20 @@ laid_out nested_header 1 '        {'
 laid_out nested_header 1 '            cases b {'
 laid_out nested_header 1 '            cases g // the second flag'
 laid_out nested_header 2 '            {'
+
+# A string literal holding a line break, a raw one or one continued with a
+# backslash, in an arm, in a binding's body and in a binding inside an arm:
+# its statement is indented and the lines it continues on stay as written, so
+# what the proof measures of it is unchanged.
+roundtrip arm_strings
+laid_out arm_strings 2 '            exact stays(n, sizeof(R"(a'
+laid_out arm_strings 1 '        exact stays(n, sizeof(R"(a'
+laid_out arm_strings 1 '                exact stays(n, sizeof(R"(a'
+laid_out arm_strings 3 'b)"));'
+laid_out arm_strings 2 'b)") = {'
+laid_out arm_strings 2 '   b'
+laid_out arm_strings 1 ' )"));'
+laid_out arm_strings 1 '            exact stays(n, sizeof("a\'
+laid_out arm_strings 1 '   b"));'
 
 echo "cppl-format keeps the meaning of every unit it lays out"

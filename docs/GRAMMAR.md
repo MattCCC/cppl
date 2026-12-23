@@ -1001,7 +1001,10 @@ one line, `omit label by contradiction evidence;`, separated from its neighbours
 the same way, with the statement after `by` kept as written. A comment between
 arms keeps its place: one on the line of the `{`, `}` or `;` before it stays on
 that line, and one on a line of its own stays on its own line, before the arm
-that follows or before the block's closing `}`. A case split in a verified body
+that follows or before the block's closing `}`. A statement of an arm or of a
+binding's body is indented to its block, and a string literal in it that holds
+a line break, a raw one or one continued with a backslash, keeps the lines it
+continues on as written: their whitespace is its value. A case split in a verified body
 is a statement of that body: its keyword starts a line at the statement's
 indentation, one level deeper as the unbraced body of `if`, `else`, `while`,
 `for` or `do`, its arms follow the same rules, and the statement after its
