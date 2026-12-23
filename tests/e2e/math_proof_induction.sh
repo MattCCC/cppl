@@ -8,6 +8,7 @@
 set -euo pipefail
 cppl=$1
 recheck=$5
+support=$(cd "$(dirname "$0")/../support" && pwd)
 mkdir -p "$3"
 cd "$(mktemp -d "$3/induction.XXXXXXXX")"
 
@@ -476,13 +477,12 @@ CPP
 # certificate, so the framing still reads.
 tamper() {
     local source=$1 name=$2 reason=$3
-    shift 3
-    sed "$@" "$source" > "$name.ev"
+    awk -v from="$4" -v to="$5" -f "$support/replace-first.awk" "$source" > "$name.ev"
     if cmp -s "$source" "$name.ev" || test "$(wc -c < "$source")" != "$(wc -c < "$name.ev")" ||
         "$recheck" "$name.ev" > "$name.log" 2>&1 || ! grep -Fxq "cppl-recheck: rejected: $reason" "$name.log"; then
         cat "$name.log" >&2
         exit 1
     fi
 }
-tamper chain.c++20.ev slot 'malformed induction edge' -e '0,/(induction 0)/s//(induction 1)/'
-tamper instances.c++20.ev elsewhere 'premise instance names no premise in force' -e '0,/(instance 0 /s//(instance 9 /'
+tamper chain.c++20.ev slot 'malformed induction edge' '(induction 0)' '(induction 1)'
+tamper instances.c++20.ev elsewhere 'premise instance names no premise in force' '(instance 0 ' '(instance 9 '
