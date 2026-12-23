@@ -73,6 +73,10 @@ implementation:
     - compiler/obligations/src/contracts_membership.cpp
     - compiler/obligations/src/generate_propositions.cpp
     - compiler/obligations/src/contracts_build.cpp
+    # A body splits into return paths on the condition of a local given a
+    # conditional, and what an arm calls or crosses is owed on its path
+    # (bind_conditional, DecidedLocal).
+    - compiler/obligations/src/contracts_routes.cpp
   kernel:
     - kernel/derived/include/cppl/kernel/derived.hpp
     - kernel/derived/family.cpp
@@ -80,6 +84,8 @@ implementation:
     - compiler/analysis/src/analyze.cpp
   automation:
     - compiler/automation/src/arithmetic.cpp
+    # The proof of a function's contract, composed from its return paths.
+    - compiler/automation/src/composition.cpp
     - compiler/automation/src/evidence.cpp
     - compiler/automation/src/selections.cpp
     - compiler/automation/src/smt.cpp
@@ -114,11 +120,13 @@ interactions:
 tests:
   unit:
     - tests/kernel/definitions_test.cpp
+    - tests/unit/contracts_test_paths.cpp
     - tests/unit/evidence_test.cpp
   e2e:
     - tests/e2e/smt.sh
     - tests/e2e/refinement_types.sh
     - tests/e2e/refinement_flow.sh
+    - tests/e2e/conditional_locals.sh
     - tests/e2e/dependent_signatures.sh
     - tests/e2e/dependent_signature_scopes.sh
     - tests/e2e/refined_objects.sh
@@ -131,6 +139,7 @@ tests:
     - tests/e2e/out_parameters.sh
   negative:
     - tests/negative/refinement_types.sh
+    - tests/negative/conditional_locals.sh
     - tests/negative/dependent_signatures.sh
     - tests/negative/refined_objects.sh
     - tests/negative/lambdas.sh
@@ -144,6 +153,8 @@ tests:
     - tests/fixtures/guarded_refinements.cpp
     - tests/fixtures/negative/guarded_refinements.cpp
     - tests/fixtures/refinement_types.cpp
+    - tests/fixtures/conditional_locals.cpp
+    - tests/fixtures/negative/conditional_locals.cpp
     - tests/fixtures/conditional_indices.cpp
     - tests/fixtures/refined_objects.cpp
     - tests/fixtures/lambda_initializers.cpp

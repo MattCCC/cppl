@@ -69,6 +69,7 @@ tests:
     - tests/unit/vir_test.cpp
     - tests/unit/vir_archive_test.cpp
     - tests/unit/contracts_test.cpp
+    - tests/unit/contracts_test_paths.cpp
   positive:
     - tests/e2e/verified_calls.sh
     - tests/e2e/vir_interchange.sh

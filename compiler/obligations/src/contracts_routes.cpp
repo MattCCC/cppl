@@ -50,9 +50,8 @@ const vir::Expr& denoted_value(const vir::Expr& value, const std::vector<Step>& 
 }
 
 // Whether `version` is read anywhere in a conditional in `body`, in its
-// condition or an arm. Such a read places this local's value beneath that
-// conditional in the lowered value, which decides which of the two
-// conditionals the route must split on first.
+// condition or an arm. The route then leaves this local's own conditional
+// whole and splits on the one that reads it.
 bool reads_from_a_conditional(const vir::Expr& body, std::uint32_t version) {
     bool found = false;
     const auto visit = [&](const vir::Expr& node, bool inside, const auto& self) -> void {
@@ -101,12 +100,10 @@ bool reads_from_a_conditional(const vir::Expr& body, std::uint32_t version) {
 // `established_value` takes the latest binding of that version on this path,
 // which is the one current here.
 //
-// The order matters beyond this function. A route's conditions must correspond
-// to the `select` nesting of the body's lowered value, because that nesting is
-// what the proof is composed over: each `select` is discharged by the kernel's
-// conditional elimination, and a leaf is proven under exactly the conditions
-// that stand above it there. Splitting here in the order the conditionals are
-// written keeps the two in step, since a read replays the value it was given.
+// The order matters beyond this function: the proof of the whole value takes
+// the conditions apart in it, the first one outermost and its true arm first.
+// Each guard names the local it decides, so that proof knows where the local
+// is read, which the lowered value no longer shows.
 bool bind_conditional(const vir::Expr& value, const vir::PlaceVersion& binding, const vir::Expr& body,
                       std::vector<Step> steps, std::vector<Route>& result) {
     const vir::Expr& denoted = denoted_value(value, steps);
@@ -123,7 +120,7 @@ bool bind_conditional(const vir::Expr& value, const vir::PlaceVersion& binding, 
         return false;
     for (const bool taken : {true, false}) {
         auto arm = steps;
-        arm.push_back(Step{&choice->operands[0], nullptr, taken});
+        arm.push_back(Step{&choice->operands[0], nullptr, taken, &binding, &denoted});
         if (!bind_conditional(choice->operands[taken ? 1 : 2], binding, body, std::move(arm), result))
             return false;
     }
@@ -145,15 +142,12 @@ bool routes(const vir::Expr& expression, std::vector<Step> steps, std::vector<Ro
         // denotes is what decides this, so a conditional reached through
         // intervening locals splits as a directly written one does.
         //
-        // The split is taken here only when this binding is the outermost
-        // `select` of what the body returns. A later binding that reads this one
-        // from inside its own conditional puts this `select` beneath that one in
-        // the lowered value, and the proof is composed over that nesting: the
-        // conditions above a leaf there are what the leaf is proven under.
-        // Splitting here as well would order the conditions differently from the
-        // term and the composition would not line up, so it is left to the outer
-        // conditional, which resolves this local's value through it (SPEC.md
-        // 12.7). That case is refused today rather than proven.
+        // A local that a later conditional reads, in its condition or an arm, is
+        // not split here. Every route through that conditional would split
+        // twice, though not every arm reads the local. Where an arm binds or
+        // denotes the local, the split follows it there; elsewhere the path
+        // states its conditional whole, and takes cases on it where the proof
+        // needs them (SPEC.md 12.7).
         if (std::holds_alternative<vir::Conditional>(denoted_value(bound->operands[0], steps).node) &&
             !reads_from_a_conditional(bound->operands[1], bound->version)) {
             return bind_conditional(bound->operands[0], *bound, bound->operands[1], std::move(steps), result);

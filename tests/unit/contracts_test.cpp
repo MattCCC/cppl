@@ -1,4 +1,5 @@
 #include "composition.hpp"
+#include "contracts_test_support.hpp"
 #include "cppl/automation/evidence.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/elaboration/elaborate.hpp"
@@ -40,28 +41,11 @@
 #include <variant>
 #include <vector>
 
+using namespace contracts_test_detail;
+
 namespace {
 
-namespace k = cppl::kernel;
-namespace v = cppl::vir;
 namespace o = cppl::obligations;
-
-const auto kUnsigned = k::Type::integer(32, k::Signedness::Unsigned);
-const auto vUnsigned = v::Type::integer(32, false);
-
-v::Expr parameter(std::uint32_t position) {
-    v::Expr expression;
-    expression.type = vUnsigned;
-    expression.node = v::ParameterRef{position, {}};
-    return expression;
-}
-
-v::Expr equality(v::Expr left, v::Expr right) {
-    v::Expr expression;
-    expression.type = v::Type::boolean();
-    expression.node = v::Binary{v::BinaryOp::Equal, {std::move(left), std::move(right)}};
-    return expression;
-}
 
 // SPEC: TRUSTED-003, VERIFIED-044. An invalid access kind must never
 // acquire the stronger permission merely because it isn't Readable.
@@ -106,17 +90,6 @@ CPPL_TEST(unknown_memory_permission_is_not_reported_as_writable) {
     auto invalid = o::generate(elaborated.module, elaborated, engine);
     CPPL_CHECK(engine.has_errors());
     CPPL_CHECK(invalid.memory_assumptions.empty());
-}
-
-v::Function first() {
-    v::Function function;
-    function.symbol = v::SymbolId{"first"};
-    function.qualified_name = "first";
-    function.parameters = {{"x", vUnsigned}, {"y", vUnsigned}};
-    function.result = vUnsigned;
-    function.returned_value = parameter(0);
-    function.contract = v::Contract{.postcondition = equality(parameter(2), parameter(0))};
-    return function;
 }
 
 // SPEC: VERIFIED-001, VERIFIED-003. Validate the entire VIR before
@@ -206,50 +179,6 @@ k::Proposition abstract_caller(bool summary, bool forged = false) {
         goal = k::Proposition::for_all(kUnsigned, std::move(goal));
     }
     return goal;
-}
-
-o::Program branching() {
-    auto function = first();
-    CPPL_CHECK(function.returned_value.has_value());
-    function.returned_value->node = v::Conditional{{equality(parameter(0), parameter(1)), parameter(1), parameter(0)}};
-    cppl::elaboration::Result elaborated;
-    elaborated.module.functions.push_back(std::move(function));
-    cppl::diagnostics::Engine engine;
-    auto program = o::generate(elaborated.module, elaborated, engine);
-    CPPL_CHECK(!engine.has_errors());
-    CPPL_CHECK_EQ(program.obligations.size(), std::size_t{3});
-    CPPL_CHECK_EQ(program.contracts.front().paths.size(), std::size_t{2});
-    return program;
-}
-
-v::Expr number(std::int64_t value) {
-    v::Expr expression;
-    expression.type = vUnsigned;
-    expression.node = v::IntLiteral{value};
-    return expression;
-}
-
-// The place these tests version: one local of the body under test.
-v::Place named(std::string spelling = "y") {
-    v::Place place;
-    place.root.kind = v::PlaceRoot::Kind::Local;
-    place.root.id = 0;
-    place.spelling = std::move(spelling);
-    return place;
-}
-
-v::Expr local(std::uint32_t version) {
-    v::Expr expression;
-    expression.type = vUnsigned;
-    expression.node = v::PlaceRef{version, named()};
-    return expression;
-}
-
-v::Expr versioned(std::uint32_t version, v::Expr value, v::Expr body) {
-    v::Expr expression;
-    expression.type = body.type;
-    expression.node = v::PlaceVersion{version, named(), {std::move(value), std::move(body)}, {}};
-    return expression;
 }
 
 // `y = 7; y = x; return y;` against `result == x`. Reading the version the
@@ -733,46 +662,6 @@ CPPL_TEST(caller_identity_includes_summary_changes_when_the_body_goal_is_unchang
     CPPL_CHECK(!(strong.obligations.back().id == weak.obligations.back().id));
     cppl::diagnostics::Engine engine;
     const auto results = cppl::automation::verify(weak, engine);
-    CPPL_CHECK(!results.back().verdict.is_proven());
-}
-
-CPPL_TEST(branch_paths_are_independently_proven_before_export) {
-    const auto program = branching();
-    cppl::diagnostics::Engine engine;
-    const auto results = cppl::automation::verify(program, engine);
-    for (const auto& result : results)
-        CPPL_CHECK(result.verdict.is_proven());
-    CPPL_CHECK(!engine.has_errors());
-    CPPL_CHECK(program.obligations[0].origin == o::Origin::ReturnPath);
-    CPPL_CHECK(program.obligations[1].origin == o::Origin::ReturnPath);
-    CPPL_CHECK(program.obligations[2].origin == o::Origin::FunctionContract);
-    CPPL_CHECK(!(program.obligations[0].id == program.obligations[1].id));
-}
-
-CPPL_TEST(a_missing_path_cannot_export_a_contract) {
-    auto program = branching();
-    program.contracts.front().paths.pop_back();
-    cppl::diagnostics::Engine engine;
-    const auto results = cppl::automation::verify(program, engine);
-    CPPL_CHECK(!results.back().verdict.is_proven());
-}
-
-CPPL_TEST(a_path_cannot_borrow_the_other_arms_premise) {
-    auto program = branching();
-    auto& paths = program.contracts.front().paths;
-    paths[1].reasoning_goal = paths[0].reasoning_goal;
-    cppl::diagnostics::Engine engine;
-    const auto results = cppl::automation::verify(program, engine);
-    CPPL_CHECK(!results[1].verdict.is_proven());
-    CPPL_CHECK(!results.back().verdict.is_proven());
-}
-
-CPPL_TEST(a_changed_conditional_body_cannot_reuse_assembled_evidence) {
-    auto program = branching();
-    auto& body = std::get<k::Prim>(program.contracts.front().returned_value.node);
-    body.arguments[1] = k::Term::literal(kUnsigned.integer_type(), 0);
-    cppl::diagnostics::Engine engine;
-    const auto results = cppl::automation::verify(program, engine);
     CPPL_CHECK(!results.back().verdict.is_proven());
 }
 

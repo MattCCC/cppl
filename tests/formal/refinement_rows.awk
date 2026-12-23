@@ -46,11 +46,14 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
         members = members auxiliary("written_in", "std::optional<vir::ProofId>")
     }
     if (type == "obligations::TrustedMemoryAssumption") members = members auxiliary("used", "bool")
-    # Where a clause was written only places a diagnostic.
+    # Where a clause was written only places a diagnostic. How the proof of a
+    # body takes a conditional local apart only proposes evidence.
     if (type == "obligations::ContractVerification") {
         sub(/m_preconditions,/, "m_preconditions" auxiliary("precondition_locations", "std::vector<source::SourceLocation>") ",", members)
         sub(/m_unsafe_regions/, "&" auxiliary("memory_uses", "std::vector<obligations::MemoryDependency>"), members)
     }
+    if (type == "obligations::PathCondition")
+        members = members auxiliary("local", "std::optional<obligations::DecidedLocal>")
     # The unguarded definition check consumes the expansion dependencies
     # before publication. Version 5 records the bound terms and definitions.
     if (type == "clangbridge::TranslationUnit") {

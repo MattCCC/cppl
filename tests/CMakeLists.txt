@@ -638,7 +638,7 @@ target_link_libraries(unit_memory_safety_test PRIVATE cppl_driver)
 cppl_add_unit_test(unit_driver_languages_test unit/driver_languages_test.cpp)
 target_link_libraries(unit_driver_languages_test PRIVATE cppl_driver)
 
-cppl_add_unit_test(unit_contracts_test unit/contracts_test.cpp)
+cppl_add_unit_test(unit_contracts_test unit/contracts_test.cpp unit/contracts_test_paths.cpp)
 target_link_libraries(unit_contracts_test PRIVATE cppl_automation)
 # Composition's search budget carries its own contract, so the test states it
 # directly rather than only through the compiles that happen to exercise it.
@@ -1438,6 +1438,8 @@ cppl_add_script_test(e2e_if_statements e2e/if_statements.sh)
 # Conditions, logical values and invariants stating `&&` and `||` (C++
 # [expr.log.and], [expr.log.or], SPEC.md EXPR-016).
 cppl_add_script_test(e2e_conditions e2e/conditions.sh)
+# Locals given a conditional, read in any order, on some paths, or never (SPEC.md VERIFIED-027).
+cppl_add_script_test(e2e_conditional_locals e2e/conditional_locals.sh $<TARGET_FILE:cppl-recheck>)
 # A range-based for, verified as C++ iterates it (SPEC.md LOOP-004, STMT-005).
 cppl_add_script_test(e2e_range_for e2e/range_for.sh)
 cppl_add_script_test(negative_range_for negative/range_for.sh)
@@ -1695,6 +1697,7 @@ cppl_add_script_test(negative_likelihood_attributes negative/likelihood_attribut
 cppl_add_script_test(negative_head_initializers negative/head_initializers.sh)
 cppl_add_script_test(negative_if_statements negative/if_statements.sh)
 cppl_add_script_test(negative_conditions negative/conditions.sh)
+cppl_add_script_test(negative_conditional_locals negative/conditional_locals.sh)
 cppl_add_script_test(negative_verified_methods negative/verified_methods.sh)
 cppl_add_script_test(negative_const_access_paths negative/const_access_paths.sh)
 cppl_add_script_test(negative_virtual_functions negative/virtual_functions.sh)

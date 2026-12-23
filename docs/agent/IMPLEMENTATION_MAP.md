@@ -62,6 +62,7 @@ Normative sources: `REFINE-*` (SPEC §17), `REFINEOBL-*` (Annex I), `DEP-*`
 | assigned parameters | Read from a function's definition which reference parameters it assigns for its caller; enter each holding no value in the callee, owed assigned at every return; let a caller hand such a parameter an unassigned local and suppose it assigned after the call (TRUST.md TCB-EFFECT-007). | `clang/src/out_parameters.cpp` (`assigned_parameters`, `assigns_handed`), `clang/src/lowering.cpp` (`extract_body`, `completed`), `clang/src/calls.cpp` (`evaluate`) |
 | elaboration | Elaborate the predicate into a formal proposition over the base type. | `compiler/elaboration/src/elaborate_contracts.cpp` |
 | obligations | Emit a membership obligation at every semantic crossing. | `compiler/obligations/src/generate_propositions.cpp`, `compiler/obligations/src/contracts_build.cpp`, `compiler/obligations/src/contracts_evaluation.cpp` |
+| conditional locals | Split a body into return paths on the condition of a local given a conditional, each arm under its own condition, so a crossing or a call in one arm is owed there although nothing reads the local. Record at the first path beneath the condition what the function returns with the local left open; compose the paths over that value, wherever and in whatever order it reads the locals (VERIFIED-019, VERIFIED-027). | `compiler/obligations/src/contracts_routes.cpp` (`bind_conditional`), `compiler/obligations/src/contracts_build.cpp` (`build`), `compiler/obligations/include/cppl/obligations/contracts.hpp` (`DecidedLocal`), `compiler/automation/src/composition.cpp` (`assemble`) |
 | analysis | Track logical versions; invalidate facts on possible-alias mutation. | `compiler/analysis/src/analyze.cpp` |
 | automation | Discharge predicates from path facts where possible. | `compiler/automation/src/evidence.cpp` |
 | erasure | Erase to the ultimate C++ base representation. | `compiler/erasure/src/erase.cpp` |
@@ -135,6 +136,7 @@ tests/fixtures/verified_storage.cpp
 tests/e2e/braced_arguments.sh            a braced list a call takes, refined members owed
 tests/e2e/indexed_calls.sh               an element at the index a writing call returns
 tests/e2e/sequenced_calls.sh             bounds, aliases and refinements after a writing call
+tests/e2e/conditional_locals.sh          locals given a conditional, read in any order or never
 tests/e2e/out_parameters.sh              a local a call assigns for its caller
 ```
 
