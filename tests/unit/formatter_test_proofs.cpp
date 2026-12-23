@@ -2,6 +2,7 @@
 // contextual words that stay ordinary C++.
 
 #include "cppl/formatter/format.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 #include "formatter_test_support.hpp"
 
@@ -67,6 +68,53 @@ CPPL_TEST(a_split_as_an_unbraced_if_body_is_indented_as_its_body) {
     CPPL_CHECK(formatted.find("    if (b)\n        cases f {\n            Flag::on => {\n") != std::string::npos);
     CPPL_CHECK(formatted.find("            }\n        }\n    return 0;\n}") != std::string::npos);
     CPPL_CHECK_EQ(format_text(formatted), formatted);
+}
+
+#ifdef CPPL_TEST_FIXTURES_DIR
+// SPEC: CASE-017
+// A case split or an induction written with the '{' of its arms below its
+// subject, at another indentation, after another split or with a word on a
+// line each keeps every letter. Its header is one edit, and its lines are
+// withheld from clang-format, which would indent or join them in an edit that
+// overlaps it.
+CPPL_TEST(a_split_out_of_layout_keeps_its_keyword_and_gets_its_header_on_one_line) {
+    const std::string formatted = formatted_once(unformatted_fixture("split_keyword"));
+    CPPL_CHECK_EQ(count_occurrences(formatted, "\n{\n    cases f {\n        Flag::on => {\n        }\n"), 4U);
+    CPPL_CHECK(formatted.find("\n    }\n    cases g {\n        Flag::on => {\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("\n{\n    induction n {\n        zero => {\n            refl;\n") != std::string::npos);
+}
+
+// SPEC: CASE-017
+// A '{' joined to the line of a line comment would be part of the comment and
+// open no block: after one it begins the next line, at the keyword's column. A
+// block comment ends on its line, so the '{' follows it there.
+CPPL_TEST(the_brace_of_a_split_begins_a_line_after_a_line_comment_in_its_header) {
+    const std::string formatted = formatted_once(unformatted_fixture("split_keyword"));
+    CPPL_CHECK(formatted.find("\n{\n    cases f // which way the flag points\n    {\n        Flag::on => {\n") !=
+               std::string::npos);
+    CPPL_CHECK(formatted.find("\n{\n    cases f /* which way */ {\n        Flag::on => {\n") != std::string::npos);
+}
+#endif
+
+// SPEC: CASE-017
+// A range that reaches the line of a split's keyword alone lays the header
+// out, the brace written below it included, and leaves the arms as written.
+CPPL_TEST(formatting_the_line_of_a_split_keyword_lays_out_its_header) {
+    const std::string input = "enum class Flag { on, off };\n"
+                              "verified int f(Flag f)\n"
+                              "    ensures (result == 0)\n"
+                              "{\n"
+                              "  cases f\n"
+                              "  {\n"
+                              "    Flag::on => {}\n"
+                              "    Flag::off => {}\n"
+                              "    unnamed(v) => {}\n"
+                              "  }\n"
+                              "    return 0;\n"
+                              "}\n";
+    const std::string formatted = format_ranges_text(input, {source::ByteSpan{input.find("cases f"), 1}});
+    CPPL_CHECK_EQ(without_whitespace(formatted), without_whitespace(input));
+    CPPL_CHECK(formatted.find("\n{\n    cases f {\n    Flag::on => {}\n") != std::string::npos);
 }
 
 CPPL_TEST(proof_arm_binders_have_no_space_before_binding_parenthesis) {

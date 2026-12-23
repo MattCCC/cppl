@@ -136,6 +136,15 @@ inline std::string without_whitespace(const std::string& text) {
     return out;
 }
 
+// Formats `input`, checks that only whitespace changed and that a second
+// pass changes nothing, and returns the formatted text.
+inline std::string formatted_once(const std::string& input) {
+    const std::string once = format_text(input);
+    CPPL_CHECK_EQ(without_whitespace(once), without_whitespace(input));
+    CPPL_CHECK_EQ(format_text(once), once);
+    return once;
+}
+
 inline std::string read_file(const std::string& path) {
     std::ifstream stream(path, std::ios::binary);
     if (!stream) {
@@ -145,5 +154,13 @@ inline std::string read_file(const std::string& path) {
     buffer << stream.rdbuf();
     return buffer.str();
 }
+
+#ifdef CPPL_TEST_FIXTURES_DIR
+// The unit `name` of fixtures/negative/format/, each written out of layout:
+// `cppl-format --check` refuses it (format/format_meaning.sh).
+inline std::string unformatted_fixture(const std::string& name) {
+    return read_file(std::string(CPPL_TEST_FIXTURES_DIR) + "/negative/format/" + name + ".cpp");
+}
+#endif
 
 } // namespace formatter_test_detail

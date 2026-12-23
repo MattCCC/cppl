@@ -119,6 +119,19 @@ source::ByteSpan nested_block(const frontend::ProofStatement& statement);
 // its proposition as written. Defined in format_arms.cpp.
 std::string canonical_let_header(std::string_view text, const frontend::ProofStatement& statement);
 
+// Whether the last byte before `offset` that is not whitespace belongs to a
+// line comment (`comments` are the unit's, `TokenStream::comments`): what is
+// joined to that line becomes part of the comment. Defined in format_arms.cpp.
+bool ends_in_line_comment(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset);
+
+// The header of a statement this layer lays out, up to what it introduces: a
+// binding's (`canonical_let_header`), or the keyword of a case split or an
+// induction and its subject, `cases f `, up to the '{' of its arms, which
+// stands at `column` on the next line where a line comment ends the header.
+// Defined in format_arms.cpp.
+std::string canonical_statement_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                       const frontend::ProofStatement& statement, std::size_t column);
+
 // Defined in format_arms.cpp.
 void collect_arm_regions(const frontend::TokenStream& stream, const std::vector<frontend::ProofStatement>& statements,
                          std::vector<ArmRegion>& regions);

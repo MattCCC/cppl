@@ -40,6 +40,45 @@ std::string canonical_let_header(std::string_view text, const frontend::ProofSta
     return header;
 }
 
+bool ends_in_line_comment(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset) {
+    const std::size_t last = offset == 0 ? std::string_view::npos : text.find_last_not_of(" \t\r\n", offset - 1);
+    if (last == std::string_view::npos) {
+        return false;
+    }
+    return std::ranges::any_of(comments, [&](source::ByteSpan comment) {
+        return comment.offset <= last && last < comment.end() && text.substr(comment.offset, 2) == "//";
+    });
+}
+
+// A split's or an induction's header is its keyword, one space, its subject as
+// written and one space: the '{' of its arms stands on the keyword's line
+// wherever the source wrote it, below the subject too. The subject is an
+// expression this layer does not lay out, so only the whitespace around it is
+// replaced. After a line comment the '{' would be part of the comment, so it
+// begins the next line, at the keyword's column.
+std::string canonical_statement_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                       const frontend::ProofStatement& statement, std::size_t column) {
+    if (statement.kind == frontend::ProofStatementKind::Let) {
+        return canonical_let_header(text, statement);
+    }
+    std::string header(text.substr(statement.keyword.offset, statement.keyword.length));
+    const std::size_t begin = statement.keyword.end();
+    const std::size_t end = std::max(begin, nested_block(statement).offset);
+    const std::string_view written = text.substr(begin, end - begin);
+    const std::size_t first = written.find_first_not_of(" \t\r\n");
+    if (first != std::string_view::npos) {
+        header += ' ';
+        header += written.substr(first, written.find_last_not_of(" \t\r\n") - first + 1);
+    }
+    if (ends_in_line_comment(text, comments, end)) {
+        header += '\n';
+        header += std::string(column, ' ');
+    } else {
+        header += ' ';
+    }
+    return header;
+}
+
 // Every OUTERMOST Cases/Decompose/Induction statement directly in
 // `statements` (a proof body's own top-level statements, never an arm's -
 // those are visited only through their enclosing statement's own edit).

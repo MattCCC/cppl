@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# SPEC: CASE-017 INDUCT-001
+# Formatting keeps the meaning of a unit (GRAMMAR.md 49). Each unit named here
+# is written out of layout under fixtures/negative/format/, so
+# `cppl-format --check` refuses it. `cppl-format -i` changes its whitespace
+# only and gives a unit that `--check` accepts and a second pass leaves alone,
+# and the formatted unit rechecks to the evidence the written one had in every
+# standard: only source positions and the identities derived from them may
+# move. Each unit once lost letters, a brace or the value of a string to its
+# layout; the lines checked after it are those the layout moves.
+set -euo pipefail
+
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+RECHECK="$5"
+CPPL_FORMAT="$6"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/format-meaning.XXXXXX")
+cd "$run"
+
+fail() {
+    echo "$1" >&2
+    if [ -n "${2:-}" ]; then cat "$2" >&2; fi
+    exit 1
+}
+
+# What follows the layout in evidence: an obligation's identity, its
+# `(at FILE LINE COLUMN)` and the line a loop's obligations name it by.
+normalize() {
+    sed -e 's/(obligation [0-9]*:[0-9a-f]* /(obligation /' \
+        -e 's/(at [0-9]*:[^ ]* [0-9]* [0-9]*)/(at)/g' \
+        -e 's/[0-9]*:\([^ ()]* loop\) at line [0-9]* /\1 at line /g' "$1"
+}
+
+# evidence NAME STD TAG: NAME.cpp checks in STD, its evidence rechecks with no
+# obligation rejected, and its normalized evidence and recheck summary are kept.
+evidence() {
+    local name=$1 std=$2 tag=$3
+    "$CPPL" -std="$std" -fsyntax-only "$name.cpp" --cppl-emit-evidence="$name.$tag.$std.ev" \
+        > "$name.$tag.$std.log" 2>&1 || fail "$name ($tag) was refused in $std" "$name.$tag.$std.log"
+    "$RECHECK" "$name.$tag.$std.ev" > "$name.$tag.$std.report" 2>&1 \
+        || fail "$name ($tag) did not recheck in $std" "$name.$tag.$std.report"
+    grep -Eq ', 0 rejected of [1-9][0-9]* obligations' "$name.$tag.$std.report" \
+        || fail "$name ($tag): an obligation was rejected in $std" "$name.$tag.$std.report"
+    grep -E ' rejected of [0-9]+ obligations' "$name.$tag.$std.report" > "$name.$tag.$std.summary"
+    normalize "$name.$tag.$std.ev" > "$name.$tag.$std.norm"
+}
+
+# roundtrip NAME: fixtures/negative/format/NAME.cpp is out of layout;
+# formatting it changes whitespace only, keeps its evidence in every standard,
+# and a second pass changes nothing.
+roundtrip() {
+    local name=$1 std
+    cp "$FIXTURES/negative/format/$name.cpp" "$name.cpp"
+    if "$CPPL_FORMAT" --check "$name.cpp" > /dev/null 2>&1; then
+        fail "$name is already canonical, so formatting it tests nothing"
+    fi
+    for std in c++17 c++20 c++23; do
+        evidence "$name" "$std" before
+    done
+    cp "$name.cpp" "$name.original.cpp"
+    "$CPPL_FORMAT" -i "$name.cpp" || fail "cppl-format refused $name"
+    if [ "$(tr -d ' \t\r\n' < "$name.original.cpp")" != "$(tr -d ' \t\r\n' < "$name.cpp")" ]; then
+        diff -u "$name.original.cpp" "$name.cpp" > "$name.layout.diff" || true
+        fail "formatting $name changed more than whitespace" "$name.layout.diff"
+    fi
+    "$CPPL_FORMAT" --check "$name.cpp" || fail "$name is not canonical after -i"
+    cp "$name.cpp" "$name.once.cpp"
+    "$CPPL_FORMAT" -i "$name.cpp" || fail "cppl-format refused formatted $name"
+    cmp -s "$name.cpp" "$name.once.cpp" || fail "a second cppl-format pass changed $name"
+    for std in c++17 c++20 c++23; do
+        evidence "$name" "$std" after
+        diff -u "$name.before.$std.norm" "$name.after.$std.norm" > "$name.$std.diff" \
+            || fail "formatting $name changed its evidence in $std" "$name.$std.diff"
+        cmp -s "$name.before.$std.summary" "$name.after.$std.summary" \
+            || fail "formatting $name changed what rechecks in $std" "$name.after.$std.report"
+    done
+}
+
+# laid_out NAME COUNT LINE: the formatted NAME holds LINE, whole, COUNT times.
+laid_out() {
+    local name=$1 count=$2 line=$3
+    [ "$(grep -Fxc -- "$line" "$name.cpp")" -eq "$count" ] \
+        || fail "$name is not laid out: expected $count of the line '$line'" "$name.cpp"
+}
+
+# A case split in a verified body and an induction in a proof, written with
+# the brace of the arms below the subject, indented by two columns or too
+# deep, one split after another, and with keyword, subject and brace on a line
+# each: the keyword keeps every letter and stands with its subject and the
+# brace on one line at the statement's indentation. A brace written below a
+# line comment stays below it, where it still opens the arms.
+roundtrip split_keyword
+laid_out split_keyword 4 '    cases f {'
+laid_out split_keyword 1 '    cases g {'
+laid_out split_keyword 1 '    induction n {'
+laid_out split_keyword 1 '    cases f // which way the flag points'
+laid_out split_keyword 1 '    {'
+laid_out split_keyword 1 '    cases f /* which way */ {'
+laid_out split_keyword 6 '        unnamed(v) => {'
+laid_out split_keyword 6 '    return 0;'
+
+echo "cppl-format keeps the meaning of every unit it lays out"
