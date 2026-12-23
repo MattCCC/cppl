@@ -1389,6 +1389,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   specification expression, where a more local binder hides an outer name as
   section 8 states; the same Law with a type parameter or a premise list
   refuses the binder (`negative_math_declaration_errors`).
+- A quantifier over a pair, a subtype or a function, or over a quotient of
+  them, is refused as "a quantifier binds an ordinary value; ..."
+  (SCHEMA-031), no longer as "invalid typed signature". SCHEMA-086 and its
+  refusals now say where a quotient value may be quantified: in the statement
+  of a Law, over a quotient with an ordinary carrier. They used to list a
+  quantified variable without these limits, which SCHEMA-031 and the reader
+  always had (`unit_quotient_reader_test`, `negative_typed_quotients`).
 
 - A function named `proves`, `ensures` or `expects` called inside an
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,

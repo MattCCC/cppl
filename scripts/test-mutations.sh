@@ -1325,7 +1325,7 @@ typed-law-finite-zero	compiler/artifact/src/evidence_quantifiers.cpp	domain.part
 typed-law-finite-kind	compiler/artifact/src/evidence_schema_types.cpp	if (shape(t, "fin", 1))	if (t.tag == "fin" && t.parts.size() == 1)	^unit_evidence_test$
 typed-law-finite-input	compiler/artifact/src/evidence_quantifiers.cpp	formula.tag == "all" ? "top" : "bottom"	formula.tag == "all" ? "bottom" : "top"	^unit_evidence_test$
 typed-law-finite-type	compiler/artifact/src/evidence_schema_types.cpp	infer(t.parts.front(), context).tag == "natural", "expected natural finite bound"	true, "expected natural finite bound"	^unit_evidence_test$
-typed-law-finite-quantified	compiler/artifact/src/evidence_schema_types.cpp	ordinary(p.parts[0]), "expected ordinary quantified value"	ordinary(p.parts[0]) && p.parts[0].tag != "fin", "expected ordinary quantified value"	^unit_evidence_test$
+typed-law-finite-quantified	compiler/artifact/src/evidence_schema_types.cpp	require(ordinary(t), "a quantifier binds	require(ordinary(t) && t.tag != "fin", "a quantifier binds	^unit_evidence_test$
 typed-law-finite-pair	compiler/artifact/src/evidence_schema_types.cpp	ordinary(t.parts.front()) && ordinary(body)	ordinary(t.parts.front()) && ordinary(body) && body.tag != "fin"	^unit_evidence_test$
 typed-law-finite-pi	compiler/artifact/src/evidence_schema_types.cpp	ordinary(opened) ||	(ordinary(opened) && opened.tag != "fin") ||	^unit_evidence_test$
 typed-law-index-lower	compiler/artifact/src/evidence_scalar.cpp	const auto low = Concrete::numeric(Op::LessEqual,	const auto low = Concrete::numeric(Op::Less,	^unit_evidence_test$
@@ -3057,6 +3057,11 @@ quotient-independence-self	compiler/artifact/src/evidence_quotient.cpp	if (state
 quotient-observation	compiler/artifact/src/evidence_quotient.cpp	if (!admitted)	if (false && !admitted)	^unit_quotient_reader_test$
 quotient-equality-relation	compiler/artifact/src/evidence_definitions.cpp	n = relation(n.slot, n.parts[0], n.parts[1], context);	n.tag = "eq";	^unit_quotient_reader_test$
 quotient-pair-typed	compiler/artifact/src/evidence_definitions.cpp	(void)pair_type(n.parts[0], context);	(void)context;	^unit_quotient_reader_test$
+quantified-pair	compiler/artifact/src/evidence_schema_types.cpp	require(ordinary(t), "a quantifier binds	require(ordinary(t) || t.tag == "sigma", "a quantifier binds	^unit_quotient_reader_test$
+quantified-binder-expanded	compiler/artifact/src/evidence_definitions.cpp	check_quantified(t, inner);	check_type(t, inner, false);	^unit_quotient_reader_test$
+quotient-in-definition-body	compiler/artifact/src/evidence_definitions.cpp	if (mentions_quotient(d))	if (false && mentions_quotient(d))	^unit_quotient_reader_test$
+quotient-in-relation	compiler/artifact/src/evidence_quotient.cpp	if (mentions_quotient(d.parts[2]) || mentions_quotient(d.parts[3]))	if (mentions_quotient(d.parts[2]))	^unit_quotient_reader_test$
+quotient-quantified-carrier	compiler/artifact/src/evidence_quotient.cpp	            n.parts[0] = carrier(n.parts[0]);	            (void)carrier(n.parts[0]);	^unit_quotient_reader_test$
 quotient-claim-first-law	compiler/driver/src/math_typed_quotient.cpp	entry.second < found->second	entry.second > found->second	^e2e_typed_quotients$
 quotient-claim-parameters	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(0) == statement.parts.at(0)	!prior.parts.empty()	^e2e_typed_quotients$
 quotient-claim-premises	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(1) == statement.parts.at(1)	!prior.parts.empty()	^negative_typed_quotients$

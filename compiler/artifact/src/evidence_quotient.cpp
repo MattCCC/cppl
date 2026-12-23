@@ -20,9 +20,6 @@ namespace cppl::artifact::detail {
 namespace {
 using N = SchemaNode;
 
-constexpr const char* kAdmitted = "a quotient type is admitted only as the type of a Law, lift or quantified parameter "
-                                  "and of a definition result (SCHEMA-086)";
-
 bool contains(const N& n, std::string_view tag) {
     if (n.tag == tag)
         return true;
@@ -67,7 +64,7 @@ void TypedDefinitions::read_quotient(SchemaNode& d) {
     if (!d.parts[1].parts.empty())
         throw Invalid{"a quotient declaration binds only its two carrier values (SCHEMA-086)"};
     if (mentions_quotient(d.parts[2]) || mentions_quotient(d.parts[3]))
-        throw Invalid{kAdmitted};
+        throw Invalid{kQuotientPlaces};
     const auto& c = d.parts[2];
     check_type(c, {}, true);
     if (!ordinary(c) && c.tag != "sigma" && c.tag != "subtype" && c.tag != "fn")
@@ -249,7 +246,7 @@ void TypedDefinitions::open(SchemaNode& law, const std::vector<SchemaClaim>& pre
     mark(law.parts[2], types, lifts);
     for (std::size_t i = 0; i < 4; ++i)
         if (contains(law.parts[i], "quot"))
-            throw Invalid{kAdmitted};
+            throw Invalid{kQuotientPlaces};
     // QR2. Every quotient of the definitions block, each of which this Law
     // reaches, has a relation that earlier claims prove reflexive,
     // symmetric and transitive.

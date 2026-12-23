@@ -1800,7 +1800,9 @@ pair may depend on the first. Finite indices retain their bounds in
 all ordinary value positions, including arguments and results of
 dependent callables. Observe them through `value` under SCHEMA-029.
 Only direct schema parameters may also bind subtypes, dependent pairs, quotient values and
-dependent functions. SCHEMA-036 specifies a lift's special binding.
+dependent functions; SCHEMA-086 lets a quantifier bind a value of a quotient
+whose carrier is an ordinary value type. A quantifier over any other type is
+refused by name. SCHEMA-036 specifies a lift's special binding.
 A dependent callable takes one or more ordinary value binders and
 returns an ordinary value or proposition. Its lambda must have the
 same arity and agree at each binder and at the result after identifying
@@ -1927,8 +1929,11 @@ whose relation is not quantifier free, is a typed quotient (RFC 0064).
 Its carrier is an ordinary value type, a dependent pair, a subtype or a
 function type. Its relation is any proposition over two carrier values,
 quantifiers included. The quotient type is admitted only as the type of
-a Law parameter, of a lift parameter, of a quantified variable and of a
-definition result; anywhere else it is refused by name. A typed Law over
+a Law parameter, of a lift parameter, of a variable that a quantifier in a
+premise or in the conclusion of a Law binds and of a definition result;
+anywhere else it is refused by name. A quantified variable needs a quotient
+whose carrier is an ordinary value type, since a quantifier binds no pair,
+subtype or function (SCHEMA-031). A typed Law over
 quotients is read as the same Law over their carriers. Equality at a
 quotient compares two values of that quotient and denotes its relation.
 A quotient value is observed only by equality, by a lift at a parameter

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-040 SCHEMA-086 SCHEMA-087 SCHEMA-096
-# What an earlier Law does not prove about a quotient or a lift, and which
-# names the claims of a declaration take. A Law proves a claim only with
-# exactly its parameters, premises and conclusion, in this order, and only
-# from before the declaration; a claim that rests on an unproven Law is not
-# proven. Each refusal of an unproven claim describes the Law that would
-# prove it. The accepted twins are the units of `e2e/typed_quotients.sh`.
+# SPEC: SCHEMA-031 SCHEMA-040 SCHEMA-086 SCHEMA-087 SCHEMA-096
+# What an earlier Law does not prove about a quotient or a lift, which names
+# the claims of a declaration take, and where no quantifier binds a quotient
+# value. A Law proves a claim only with exactly its parameters, premises and
+# conclusion, in this order, and only from before the declaration; a claim
+# that rests on an unproven Law is not proven. Each refusal of an unproven
+# claim describes the Law that would prove it. The accepted twins are the
+# units of `e2e/typed_quotients.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -69,6 +70,13 @@ refuse typed_quotient_unproven_lift 2 \
 # SCHEMA-086. A claim without a scalar reading is refused with the same words.
 refuse typed_quotient_structural_claim 1 \
     "typed_quotient_structural_claim.cpp:7:1: error [kernel-rejection]: mathematical declaration 'Somewhere': typed Law is not proven for 'SomewhereTransitive': the claim is that the relation R of 'Somewhere' is transitive: for carrier values x, y and z, R(x, y) and then R(y, z) give R(x, z); a Law before 'Somewhere' with exactly these parameters, premises and conclusion would prove it, and may have a written proof (SCHEMA-096)"
+
+# SCHEMA-031, SCHEMA-086. A quantifier binds a value of a quotient only over an
+# ordinary carrier, and only in the statement of a Law.
+refuse typed_quotient_quantified_pair 1 \
+    "typed_quotient_quantified_pair.cpp:7:5: error [cppl-syntax]: mathematical declaration 'among': a quantifier binds an ordinary value; a pair, a subtype, a function and a quotient over one of them are bound only by a parameter (SCHEMA-031) at 'among'"
+refuse typed_quotient_quantified_definition 1 \
+    "typed_quotient_quantified_definition.cpp:6:1: error [cppl-syntax]: mathematical declaration 'alone': a quotient type is admitted only as the type of a Law or lift parameter, of a variable quantified in a Law's statement and of a definition result (SCHEMA-086) at 'aloneIndependent'"
 
 # SCHEMA-073, SCHEMA-096. The Law with the statement of the claim is false.
 refuse typed_quotient_unproven_law 1 \

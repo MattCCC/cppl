@@ -300,8 +300,7 @@ void proposition(const N& p, std::vector<N>& context) {
         return;
     if (shape(p, "all", 2) || shape(p, "some", 2)) {
         require(context.size() < kSlots);
-        type(p.parts[0], context, false);
-        require(ordinary(p.parts[0]), "expected ordinary quantified value");
+        detail::check_quantified(p.parts[0], context);
         context.push_back(p.parts[0]);
         proposition(p.parts[1], context);
         context.pop_back();
@@ -343,6 +342,11 @@ void proposition(const N& p, std::vector<N>& context) {
 
 void detail::check_type(const SchemaNode& t, const Telescope& context, bool binder) {
     type(t, context, binder);
+}
+void detail::check_quantified(const SchemaNode& t, const Telescope& context) {
+    require(ordinary(t), "a quantifier binds an ordinary value; a pair, a subtype, a function and a quotient over one "
+                         "of them are bound only by a parameter (SCHEMA-031)");
+    type(t, context, false);
 }
 SchemaNode detail::infer_type(const SchemaNode& n, const Telescope& context) {
     return infer(n, context);
