@@ -38,6 +38,19 @@ CPPL_TEST(check_style_flags_inline_invariant_clause) {
     CPPL_CHECK(has_style_message(diagnostics, "own continuation line"));
 }
 
+// A loop's clause stands one level from the loop's own line, which below an
+// `if` without braces is deeper than the braces around it say.
+CPPL_TEST(check_style_measures_a_loops_clause_from_the_loops_line) {
+    const std::string body = "verified int f(int n)\n    ensures (result >= 0)\n{\n    if (n > 1)\n"
+                             "        while (n > 0)\n";
+    CPPL_CHECK(style_diagnostics(body + "            invariant (n >= 0)\n        {\n            --n;\n        }\n"
+                                        "    return n;\n}\n")
+                   .empty());
+    const auto diagnostics = style_diagnostics(body + "        invariant (n >= 0)\n        {\n            --n;\n"
+                                                      "        }\n    return n;\n}\n");
+    CPPL_CHECK(has_style_message(diagnostics, "own continuation line"));
+}
+
 CPPL_TEST(check_style_flags_inline_decreases_clause) {
     const auto diagnostics = style_diagnostics("pure unsigned f(unsigned n) decreases (n) { return n; }\n");
     CPPL_CHECK(has_style_message(diagnostics, "own continuation line"));

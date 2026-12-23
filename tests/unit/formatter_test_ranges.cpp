@@ -138,6 +138,27 @@ CPPL_TEST(range_formatting_is_idempotent_for_the_same_selected_region) {
     CPPL_CHECK_EQ(once, twice);
 }
 
+// A request that reaches a statement of C++L lays out the statement and the
+// whitespace around it, on the lines above and below the request too, and no
+// other line.
+CPPL_TEST(range_inside_a_split_lays_out_the_split_and_the_whitespace_around_it) {
+    const std::string input = "verified int f(Flag f) ensures(result==0){\n"
+                              "int  y=0; cases f {\n"
+                              "omit Flag::on by contradiction e;\n"
+                              "omit Flag::off by contradiction e; } int  z=0;\n"
+                              "return  0;}\n";
+    CPPL_CHECK_EQ(format_ranges_text(input, {source::ByteSpan{input.find("Flag::on by"), 1}}),
+                  "verified int f(Flag f) ensures(result==0){\n"
+                  "int  y=0;\n"
+                  "    cases f {\n"
+                  "        omit Flag::on by contradiction e;\n"
+                  "\n"
+                  "        omit Flag::off by contradiction e;\n"
+                  "    }\n"
+                  "    int  z=0;\n"
+                  "return  0;}\n");
+}
+
 // -----------------------------------------------------------------------------
 // On-type formatting
 // -----------------------------------------------------------------------------

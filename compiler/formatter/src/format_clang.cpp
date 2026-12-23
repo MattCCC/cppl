@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <map>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -272,6 +273,72 @@ class ConnectiveScratch {
     std::vector<StandIn> stand_ins_;
 };
 
+// `text` as clang-format is given it. Each span of `excluded` is blank, its
+// line breaks kept: a clause left in place would look like a C++ call it may
+// join to the line before. A statement of C++L would leave a gap no C++ body
+// has, `if (b)` without a body, and what follows it would be laid out as part
+// of the statement before it. So a C++ statement stands for it: a loop for one
+// that holds a block, from its keyword to its '}', and for a binding up to its
+// right-hand side an assignment to a name as wide as its header, around the
+// header's comments.
+std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                     const std::vector<source::ByteSpan>& excluded,
+                     const std::vector<detail::CpplStatement>& statements) {
+    std::string copy(text);
+    const auto fill = [&](std::size_t from, std::size_t to, char with) {
+        for (std::size_t offset = from; offset < std::min(to, copy.size()); ++offset) {
+            if (copy[offset] != '\n') {
+                copy[offset] = with;
+            }
+        }
+    };
+    for (const source::ByteSpan span : excluded) {
+        fill(span.offset, span.end(), ' ');
+    }
+    for (const detail::CpplStatement& statement : statements) {
+        const source::ByteSpan span = statement.span;
+        if (statement.block) {
+            constexpr std::string_view kLoop = "for(;;){";
+            if (span.length > kLoop.size()) {
+                copy.replace(span.offset, kLoop.size(), kLoop);
+                copy[span.end() - 1] = '}';
+            }
+            continue;
+        }
+        const std::size_t equals = span.end() - 1;
+        fill(span.offset, detail::gap_begin(text, comments, equals), 'x');
+        copy[equals] = '=';
+        for (const source::ByteSpan comment : comments) {
+            if (detail::spans_overlap(comment, span)) {
+                copy.replace(comment.offset, comment.length, text.substr(comment.offset, comment.length));
+            }
+        }
+    }
+    return copy;
+}
+
+// Sets each of `columns`, offsets of the document, to the indentation of the
+// line that holds it once `edits`, in the order of the scratch text, are made.
+void find_columns(const ConnectiveScratch& scratch, const std::vector<FormatEdit>& edits,
+                  std::map<std::size_t, std::size_t>& columns) {
+    const std::string_view text = scratch.text();
+    std::string laid_out;
+    std::size_t cursor = 0;
+    auto edit = edits.begin();
+    for (auto& [offset, column] : columns) {
+        const std::size_t end = scratch.to_scratch(offset);
+        for (; edit != edits.end() && edit->span.end() <= end; ++edit) {
+            laid_out += text.substr(cursor, edit->span.offset - cursor);
+            laid_out += edit->replacement;
+            cursor = edit->span.end();
+        }
+        laid_out += text.substr(cursor, end - cursor);
+        cursor = end;
+        const std::size_t line = laid_out.rfind('\n') + 1; // 0 on the first line
+        column = std::min(laid_out.find_first_not_of(' ', line), laid_out.size()) - line;
+    }
+}
+
 } // namespace
 
 namespace detail {
@@ -347,55 +414,37 @@ std::string operators_as_no_declarators(std::string text, const frontend::TokenS
     return text;
 }
 
-// Runs clang-format over a scratch copy of `text`, restricted to `line_ranges`
-// (each a 1-based inclusive [first, last] pair), and returns its reported
-// replacements as `FormatEdit`s with ORIGINAL byte offsets. This is how
-// ordinary-C++ regions are formatted: clang-format's own `-lines` scoping and
-// `--output-replacements-xml` reporting, never a whole-file diff
-// (AGENTS.md 14: delegate ordinary C++ to Clang-family tooling; never
-// reimplement or approximate what it already does correctly).
+// Runs clang-format over a scratch copy of the whole of `text` and returns its
+// replacements as `FormatEdit`s with ORIGINAL byte offsets, in order, or
+// nothing where it could not. This is how ordinary-C++ regions are formatted:
+// clang-format's own `--output-replacements-xml` reporting, never a whole-file
+// diff (AGENTS.md 14: delegate ordinary C++ to Clang-family tooling; never
+// reimplement or approximate what it already does correctly). It is given the
+// WHOLE file, never a range of lines: it finds the indentation of a statement
+// from every brace open around it.
 //
-// `excluded_spans` are the C++L clause spans (already widened over
-// whitespace): clang-format is never asked to interpret their tokens.
+// `excluded_spans` are the C++L spans, blank in the copy (`cpp_copy`):
+// clang-format is never asked to interpret their tokens, and what it says
+// inside one is dropped with the rest the request does not ask for
+// (`requested_cpp_edits`). `statements` are those of them it is given a C++
+// statement in the place of.
 //
-// clang-format needs the WHOLE file, unrestricted by "-lines", to compute
-// correct brace-depth/indentation for anything nested inside braces - verified
-// directly: restricting "-lines" to only the ordinary-C++ gaps produced wrong
-// indentation for a loop nested inside another loop, because clang-format
-// never saw the outer loop's own brace open while indenting the inner one.
-// But formatting the file totally unrestricted re-merges a relocated clause
-// block back onto one line, since a bare `invariant (...)`/`expects (...)` call
-// looks like ordinary joinable C++ to it (also verified directly). Blanking
-// each excluded span - replacing its bytes with spaces, one line's worth of
-// newlines preserved, exactly `frontend::project`'s own technique in
-// `compiler/frontend/src/projection.cpp` for the same reason - resolves the
-// tension: clang-format sees the true, complete brace structure (a blank
-// clause span still occupies its lines, so nothing shifts), has no C++L
-// tokens left to misjoin, and every replacement it reports is then scoped to
-// `line_ranges` and re-checked against `excluded_spans` before being kept.
-std::vector<FormatEdit> format_ordinary_cpp_lines(std::string_view text,
-                                                  const std::vector<std::pair<std::size_t, std::size_t>>& line_ranges,
-                                                  const std::vector<source::ByteSpan>& excluded_spans,
-                                                  const std::string& clang_format, const std::string& style_config,
-                                                  const std::string& stem, std::vector<diagnostics::Diagnostic>& out) {
-    if (line_ranges.empty()) {
-        return {};
-    }
-
-    std::string masked(text);
-    for (source::ByteSpan span : excluded_spans) {
-        for (std::size_t offset = span.offset; offset < span.end() && offset < masked.size(); ++offset) {
-            if (masked[offset] != '\n') {
-                masked[offset] = ' ';
-            }
-        }
-    }
+// `columns` names offsets, each with the indentation clang-format gives the
+// line that holds it: this layer lays out a statement there, a loop's clauses
+// or the arms of a case split, where clang-format puts the statement.
+std::optional<std::vector<FormatEdit>> lay_out_cpp(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                                   const std::vector<source::ByteSpan>& excluded_spans,
+                                                   const std::vector<CpplStatement>& statements,
+                                                   std::map<std::size_t, std::size_t>& columns,
+                                                   const std::string& clang_format, const std::string& style_config,
+                                                   const std::string& stem, std::vector<diagnostics::Diagnostic>& out) {
+    const std::string masked = cpp_copy(text, comments, excluded_spans, statements);
 
     const driver::ScratchDirectory scratch;
     if (scratch.path().empty()) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
                "could not create an isolated formatting directory");
-        return {};
+        return std::nullopt;
     }
 
     // A connective outside the masked spans (in the body of a mathematical
@@ -405,14 +454,14 @@ std::vector<FormatEdit> format_ordinary_cpp_lines(std::string_view text,
     if (!driver::write_scratch_file(source_path, connectives.text())) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
                "could not write a scratch copy of '" + stem + "'");
-        return {};
+        return std::nullopt;
     }
 
     const std::optional<std::string> style = style_argument(style_config, scratch.path());
     if (!style.has_value()) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
                "could not write the canonical style for '" + stem + "'");
-        return {};
+        return std::nullopt;
     }
     const std::string tool = clang_format.empty() ? std::string{CPPL_DEFAULT_CLANG_FORMAT} : clang_format;
 
@@ -423,34 +472,45 @@ std::vector<FormatEdit> format_ordinary_cpp_lines(std::string_view text,
     if (!result.started) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
                "could not run '" + tool + "': " + result.error);
-        return {};
+        return std::nullopt;
     }
     if (result.exit_code != 0) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
                "'" + tool + "' failed (exit code " + std::to_string(result.exit_code) + ")");
-        return {};
+        return std::nullopt;
     }
 
     const std::optional<std::string> xml = read_file(scratch.path() / "replacements.xml");
     if (!xml.has_value()) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
                "could not read clang-format's replacements for '" + stem + "'");
-        return {};
+        return std::nullopt;
     }
 
-    // Keep only replacements inside a requested line range and outside every
-    // excluded (blanked) span - the latter should already be empty since
-    // clang-format has no tokens left there to reformat, but a boundary edit
-    // (e.g. the whitespace run right after a blanked span) is checked by
-    // exact byte overlap all the same, never by which line it touches.
+    std::vector<FormatEdit> replacements = parse_replacements_xml(*xml);
+    std::ranges::sort(replacements, comes_before);
+    find_columns(connectives, replacements, columns);
+
     std::vector<FormatEdit> edits;
-    for (FormatEdit& edit : parse_replacements_xml(*xml)) {
+    for (FormatEdit& edit : replacements) {
         const std::optional<std::size_t> begin = connectives.to_original(edit.span.offset);
         const std::optional<std::size_t> end = connectives.to_original(edit.span.end());
         if (!begin || !end || connectives.touches_connective(edit.span.offset, edit.span.end()))
             continue;
         edits.push_back({{*begin, *end - *begin}, std::move(edit.replacement)});
     }
+    return edits;
+}
+
+// Of clang-format's `edits`, those the request asks for: inside one of
+// `line_ranges` (each a 1-based inclusive [first, last] pair), or next to one
+// of `statements`, which this layer lays out with the whitespace around it. One
+// inside an excluded span, such as the whitespace run right after a clause, is
+// found by exact byte overlap, never by which line it touches.
+std::vector<FormatEdit> requested_cpp_edits(std::string_view text, std::vector<FormatEdit> edits,
+                                            const std::vector<std::pair<std::size_t, std::size_t>>& line_ranges,
+                                            const std::vector<source::ByteSpan>& excluded_spans,
+                                            const std::vector<CpplStatement>& statements) {
     std::erase_if(edits, [&](const FormatEdit& edit) {
         const bool excluded =
             std::ranges::any_of(excluded_spans, [&](source::ByteSpan span) { return spans_overlap(edit.span, span); });
@@ -460,7 +520,11 @@ std::vector<FormatEdit> format_ordinary_cpp_lines(std::string_view text,
                 line_number(text, edit.span.length == 0 ? edit.span.offset : edit.span.end() - 1);
             return first_line >= range.first && last_line <= range.second;
         });
-        return excluded || !in_range;
+        const bool beside = std::ranges::any_of(statements, [&](const CpplStatement& statement) {
+            return edit.span.end() == statement.span.offset ||
+                   (statement.block && edit.span.offset == statement.span.end());
+        });
+        return excluded || (!in_range && !beside);
     });
     return edits;
 }
