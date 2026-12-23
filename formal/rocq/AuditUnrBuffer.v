@@ -56,6 +56,10 @@ Print Assumptions NativeUnrBufferContracts.append_refusal_unreached.
    client code sees. *)
 Print Assumptions NativeUnrBufferAgreement.view_buffer.
 Print Assumptions NativeUnrBufferAgreement.others_apart_intro.
+Print Assumptions NativeUnrBufferAgreement.kept_apart.
+Print Assumptions NativeUnrBufferAgreement.kept_renewed.
+Print Assumptions NativeUnrBufferAgreement.kept_later.
+Print Assumptions NativeUnrBufferAgreement.kept_seen.
 Print Assumptions NativeUnrBufferAgreement.constructor_agrees.
 Print Assumptions NativeUnrBufferAgreement.destructor_agrees.
 Print Assumptions NativeUnrBufferAgreement.size_agrees.

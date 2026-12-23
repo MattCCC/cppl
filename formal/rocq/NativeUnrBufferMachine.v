@@ -359,11 +359,21 @@ Qed.
 End Steps.
 
 (* ------------------------------------------------------------------------ *)
-(* What client code sees of a store: every header and its storage as the
-   sequence of the live elements, and nothing of the member functions' own
-   objects. The header is recognized by its class and names its element type
-   in its allocator, whose value is the empty sequence of that type: a
-   std::allocator<T> has no state but its type. *)
+(* What client code sees of a store: a buffer as the sequence of its live
+   elements, every other cell as it lies, and nothing of the member
+   functions' own objects.
+
+   Which client cells hold a buffer is not read off their values. The host
+   knows it: a cell holds a buffer from the declaration of one, and `owned`
+   says of a name whether it is such a cell. A value that merely looks like a
+   header, in a cell client code wrote, is shown as the value it is. Were a
+   header recognized wherever one lies in a value, client code could write
+   one that names the storage of a buffer, and what it sees of its own cell
+   would change with that buffer.
+
+   The header names its element type in its allocator, whose value is the
+   empty sequence of that type: a std::allocator<T> has no state but its
+   type. *)
 Record anatomy := Anatomy {
   frame_class : sym; allocator_field : sym; data_field : sym; size_field : sym; capacity_field : sym }.
 
@@ -392,52 +402,35 @@ Definition sequence_of (F : anatomy) (B : list (nat * cell)) (v : value) : optio
       match lookup b B with Some (Cell _ (VVec _ ys)) => Some (VVec t (firstn n ys)) | _ => None end
   | None => None
   end.
-Fixpoint view_value (F : anatomy) (B : list (nat * cell)) (v : value) {struct v} : value :=
-  let all := fix all (vs : list value) : list value :=
-    match vs with [] => [] | v :: vs => view_value F B v :: all vs end in
-  let fields := fix fields (fs : list (sym * value)) : list (sym * value) :=
-    match fs with [] => [] | (f, v) :: fs => (f, view_value F B v) :: fields fs end in
-  let rows := fix rows (rs : list (value * value)) : list (value * value) :=
-    match rs with [] => [] | (a, b) :: rs => (view_value F B a, view_value F B b) :: rows rs end in
-  match v with
-  | VObj c fs => match sequence_of F B v with Some w => w | None => VObj c (fields fs) end
-  | VVec t vs => VVec t (all vs)
-  | VOpt t (Some w) => VOpt t (Some (view_value F B w))
-  | VExp t e g w => VExp t e g (view_value F B w)
-  | VUnexpected w => VUnexpected (view_value F B w)
-  | VAlt i w => VAlt i (view_value F B w)
-  | VUniq (Some w) => VUniq (Some (view_value F B w))
-  | VMap o k w rs => VMap o k w (rows rs)
-  | VInit vs => VInit (all vs)
-  | _ => v
-  end.
-Definition view (F : anatomy) (h : hstore) : state :=
-  State (map (fun x => (fst x, Cell (generation (snd x)) (view_value F (memory (blocks h)) (contents (snd x)))))
-           (memory (client h)))
-        (next (client h)).
+(* What the content of a buffer's cell is seen as: the sequence, where the
+   header has one. *)
+Definition shown (F : anatomy) (B : list (nat * cell)) (v : value) : value :=
+  match sequence_of F B v with Some w => w | None => v end.
+Definition seen_cell (F : anatomy) (owned : nat -> bool) (B : list (nat * cell)) (x : nat * cell) : nat * cell :=
+  (fst x, Cell (generation (snd x)) (if owned (fst x) then shown F B (contents (snd x)) else contents (snd x))).
+Definition view (F : anatomy) (owned : nat -> bool) (h : hstore) : state :=
+  State (map (seen_cell F owned (memory (blocks h))) (memory (client h))) (next (client h)).
 
-(* Where a place that client code names lies: in its cell, or in a live slot of
-   the storage of a buffer it goes through. A reference client code holds into
-   a buffer is such a place; it is resolved when it is used. *)
-Fixpoint crossing (F : anatomy) (v : value) (steps : list step) : option (option (nat * nat * list step)) :=
-  match steps with
-  | [] => Some None
-  | st :: rest =>
-      match st, header_parts F v with
-      | PIdx i, Some (_, Some b, n) => if Nat.ltb i n then Some (Some (b, i, rest)) else None
-      | PIdx _, Some (_, None, _) => None
-      | _, _ => match step_get st v with Some w => crossing F w rest | None => None end
-      end
-  end.
-Definition resolve (F : anatomy) (h : hstore) (p : place) : option spot :=
+(* Where a place that client code names lies. In the cell of a buffer there
+   are two kinds of place: the buffer itself, and what lies in a live element,
+   which is in the storage. A reference client code holds into a buffer is of
+   the second kind; it is resolved when it is used, through the header as it
+   is then. A place in any other cell lies where it says. *)
+Definition resolve (F : anatomy) (owned : nat -> bool) (h : hstore) (p : place) : option spot :=
   match lookup (root p) (memory (client h)) with
   | Some c =>
       if current p c then
-        match crossing F (contents c) (NativeCxxValue.path p) with
-        | Some None => Some (Raw p)
-        | Some (Some (b, i, rest)) => Some (Slot (Place b None (PIdx i :: rest)))
-        | None => None
-        end
+        if owned (root p) then
+          match sequence_of F (memory (blocks h)) (contents c), NativeCxxValue.path p with
+          | None, _ | Some _, [] => Some (Raw p)
+          | Some _, PIdx i :: rest =>
+              match header_parts F (contents c) with
+              | Some (_, Some b, n) => if Nat.ltb i n then Some (Slot (Place b None (PIdx i :: rest))) else None
+              | _ => None
+              end
+          | Some _, _ :: _ => None
+          end
+        else Some (Raw p)
       else None
   | None => None
   end.

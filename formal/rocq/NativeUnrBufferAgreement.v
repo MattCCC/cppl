@@ -29,22 +29,27 @@
    - push_back(const T&) is compared when the library reads at the place of
      its argument the value the text reads at its spot. The host shows that
      where it resolves the place (NativeUnrBufferMachine.resolve).
-   - `others_apart`, below.
+   - `owned a = true` and `kept`, below.
    Where the library operation is undefined (pop_back on an empty buffer,
    operator[] past the end) the text throws InvalidFrameAccess. Both are
    stated; nothing is owed to an undefined run of source_host.
 
-   `others_apart` is the invariant that makes the view of the whole store
-   follow from the view of one cell: what the other cells of client code
-   show does not depend on this buffer's storage nor on storage that is not
-   handed out yet, and the cells of client code have distinct names. It
-   holds where the other cells hold values without a buffer in them or
-   buffers with storage of their own (others_apart_intro), and every theorem
-   about a member function that changes the store gives it back.
+   `owned` is the set of client cells the host holds as buffers; the view
+   shows a sequence for those cells only. `kept` is the host's invariant
+   about them: the cells of client code have distinct names below the
+   counter, every owned cell is a represented buffer (`buffer_at`), and no
+   two owned cells name the same storage. It gives `others_apart`
+   (kept_apart), which makes the view of the whole store follow from the
+   view of one cell: what the other cells show depends neither on this
+   buffer's storage nor on storage that is not handed out yet. Every
+   theorem about a member function that changes the store gives `kept`
+   back (kept_renewed), so the host needs it at its start and across the
+   steps of client code only (NativeUnrBufferClient).
 
-   Without it the statements are false: were the storage of this buffer also
-   named by the header in another cell, a clear here would change what
-   client code sees there, and the library operation changes one cell only.
+   Without the last clause the statements are false: were the storage of
+   this buffer also named by the header in another owned cell, a clear here
+   would change what client code sees there, and the library operation
+   changes one cell only.
 
    A result that points into the storage is not a value of client code.
    `handed` is what client code is given for it: the place of the element in
@@ -64,23 +69,26 @@ Module X := NativeCxxMachine.
 Section Agreement.
 (* E is the platform the text runs on, E' the one the library operation asks. *)
 Variables E E' : platform.
+(* The client cells that hold a buffer (NativeUnrBufferMachine.view). *)
+Variable owned : nat -> bool.
 Local Abbreviation L := kernel_layout.
 Local Abbreviation F := kernel_anatomy.
 Local Abbreviation does := (bwp E (kernel_buffer E)).
 Local Abbreviation library := (X.call_method E' L).
+Local Abbreviation view := (NativeUnrBufferMachine.view F owned).
 
 (* ------------------------------------------------------------------------ *)
-(* The view of a store, cell by cell. *)
-Definition seen_cell (B : list (nat * cell)) (cl : cell) : cell :=
-  Cell (generation cl) (view_value F B (contents cl)).
-Lemma view_cells : forall h, view F h =
-  State (map (fun x => (fst x, seen_cell (memory (blocks h)) (snd x))) (memory (client h))) (next (client h)).
+(* The view of a store, cell by cell: the cell named x. *)
+Definition seen (B : list (nat * cell)) (x : nat) (cl : cell) : cell :=
+  Cell (generation cl) (if owned x then shown F B (contents cl) else contents cl).
+Lemma view_cells : forall h, view h =
+  State (map (fun x => (fst x, seen (memory (blocks h)) (fst x) (snd x))) (memory (client h))) (next (client h)).
 Proof. reflexivity. Qed.
-Lemma lookup_cells : forall (f : cell -> cell) a M,
-  lookup a (map (fun x => (fst x, f (snd x))) M) = option_map f (lookup a M).
+Lemma lookup_cells : forall (f : nat -> cell -> cell) a M,
+  lookup a (map (fun x => (fst x, f (fst x) (snd x))) M) = option_map (f a) (lookup a M).
 Proof.
   intros f a M. induction M as [|[b c] M IH]; [reflexivity|]. cbn [map lookup fst snd].
-  destruct (Nat.eqb a b); [reflexivity | exact IH].
+  destruct (Nat.eqb_spec a b) as [->|Ne]; [reflexivity | exact IH].
 Qed.
 Lemma lookup_in : forall a (M : list (nat * cell)) c, lookup a M = Some c -> In (a, c) M.
 Proof.
@@ -104,8 +112,8 @@ Qed.
 
 (* A header is seen as the sequence of its live elements. *)
 Lemma view_header : forall B t data n cap w, sequence_of F B (header F t data n cap) = Some w ->
-  view_value F B (header F t data n cap) = w.
-Proof. intros B t data n cap w H. unfold header in *. cbn [view_value]. rewrite H. reflexivity. Qed.
+  shown F B (header F t data n cap) = w.
+Proof. intros B t data n cap w H. unfold shown. rewrite H. reflexivity. Qed.
 Lemma sequence_represented : forall B t data xs cap,
   match data with
   | None => cap = 0
@@ -124,27 +132,27 @@ Lemma view_represented : forall B t data xs cap,
   | None => cap = 0
   | Some b => exists gb, lookup b B = Some (Cell gb (slots t xs cap))
   end -> List.length xs <= cap ->
-  view_value F B (header F t data (List.length xs) cap) = VVec t xs.
+  shown F B (header F t data (List.length xs) cap) = VVec t xs.
 Proof. intros B t data xs cap Hd Le. apply view_header, sequence_represented; assumption. Qed.
 
 (* Client code sees a represented buffer as its sequence, at the generation
    of its cell. *)
-Theorem view_buffer : forall t a g data xs cap h, buffer_at E t a g data xs cap h ->
-  lookup a (memory (view F h)) = Some (Cell g (VVec t xs)).
+Theorem view_buffer : forall t a g data xs cap h, owned a = true -> buffer_at E t a g data xs cap h ->
+  lookup a (memory (view h)) = Some (Cell g (VVec t xs)).
 Proof.
-  intros t a g data xs cap h (Hc & Le & _ & _ & Hd). rewrite view_cells. cbn [memory]. rewrite lookup_cells, Hc.
-  cbn [option_map]. unfold seen_cell. cbn [generation contents]. f_equal. f_equal.
+  intros t a g data xs cap h Own (Hc & Le & _ & _ & Hd). rewrite view_cells. cbn [memory]. rewrite lookup_cells, Hc.
+  cbn [option_map]. unfold seen. rewrite Own. cbn [generation contents]. f_equal. f_equal.
   apply view_represented; [|exact Le]. destruct data as [b|]; [exact (proj2 Hd) | exact Hd].
 Qed.
 (* The value the default constructor gives is the empty sequence. *)
-Lemma view_constructed : forall B t, view_value F B (header F t None 0 0) = VVec t [].
+Lemma view_constructed : forall B t, shown F B (header F t None 0 0) = VVec t [].
 Proof. intros B t. exact (view_represented B t None [] 0 eq_refl (Nat.le_refl 0)). Qed.
 (* FrameBuffer() = default: what it returns is seen, whatever the storage, as
    the object source_host declares a sequence with (NativeCxxMachine.fresh). *)
 Theorem constructor_agrees : forall t h f,
   does (member_body kernel_names E kernel_functions kernel_ops t 83 []) h (fun ns h' res =>
     ns = [] /\ h' = h /\ exists v, res = Normal (HVal v) /\
-      forall B, NativeCxxMachine.fresh L (S f) (RVec t) = Some (view_value F B v)).
+      forall B, NativeCxxMachine.fresh L (S f) (RVec t) = Some (shown F B v)).
 Proof.
   intros t h f. eapply bwp_mono; [exact (constructor_body E t h)|].
   intros ns h' res (-> & -> & ->). split; [reflexivity|]. split; [reflexivity|]. eexists. split; [reflexivity|].
@@ -158,13 +166,11 @@ Definition others_apart (a : nat) (data : option nat) (h : hstore) : Prop :=
   NoDup (map fst (memory (client h))) /\
   forall x cl, In (x, cl) (memory (client h)) -> x <> a ->
     forall B', (forall b, Some b <> data -> b < next (blocks h) -> lookup b B' = lookup b (memory (blocks h))) ->
-      view_value F B' (contents cl) = view_value F (memory (blocks h)) (contents cl).
+      seen B' x cl = seen (memory (blocks h)) x cl.
 
-(* It holds of a store in which every other cell holds a value that is seen
-   the same whatever the storage (no header in it), or the header of a buffer
-   with storage of its own. The buffers of the kernel are whole objects of
-   their cells, so its stores are of this kind. *)
-Definition plain (v : value) : Prop := forall B B', view_value F B v = view_value F B' v.
+(* It holds of a store in which every other cell that holds a buffer holds
+   the header of one with storage of its own. A cell that holds no buffer is
+   seen as it lies, whatever the storage. *)
 Lemma sequence_header : forall B t data n cap,
   sequence_of F B (header F t data n cap) =
   match data with
@@ -176,31 +182,28 @@ Proof.
 Qed.
 Lemma view_header_apart : forall B B' t data n cap,
   (forall b, data = Some b -> lookup b B' = lookup b B) ->
-  view_value F B' (header F t data n cap) = view_value F B (header F t data n cap).
+  shown F B' (header F t data n cap) = shown F B (header F t data n cap).
 Proof.
-  intros B B' t data n cap H.
-  assert (S : sequence_of F B' (header F t data n cap) = sequence_of F B (header F t data n cap)).
-  { rewrite !sequence_header. destruct data as [b|]; [rewrite (H b eq_refl)|]; reflexivity. }
-  destruct (sequence_of F B (header F t data n cap)) as [w|] eqn:Sq.
-  - rewrite (view_header B' t data n cap w S), (view_header B t data n cap w Sq). reflexivity.
-  - unfold header in *. cbn [view_value]. rewrite S, ?Sq. reflexivity.
+  intros B B' t data n cap H. unfold shown. rewrite !sequence_header.
+  destruct data as [b|]; [rewrite (H b eq_refl)|]; reflexivity.
 Qed.
 Lemma others_apart_intro : forall a data h,
   NoDup (map fst (memory (client h))) ->
-  (forall x cl, In (x, cl) (memory (client h)) -> x <> a ->
-     plain (contents cl) \/
+  (forall x cl, In (x, cl) (memory (client h)) -> x <> a -> owned x = true ->
      exists t data2 n cap, contents cl = header F t data2 n cap /\
        forall b, data2 = Some b -> Some b <> data /\ b < next (blocks h)) ->
   others_apart a data h.
 Proof.
-  intros a data h ND Cells. split; [exact ND|]. intros x cl I Nx B' Keep.
-  destruct (Cells x cl I Nx) as [P|(t & data2 & n & cap & -> & Other)]; [apply P|].
+  intros a data h ND Cells. split; [exact ND|]. intros x cl I Nx B' Keep. unfold seen.
+  destruct (owned x) eqn:Own; [|reflexivity].
+  destruct (Cells x cl I Nx Own) as (t & data2 & n & cap & -> & Other). f_equal.
   apply view_header_apart. intros b Eq. destruct (Other b Eq) as (Nb & Lt). exact (Keep b Nb Lt).
 Qed.
 
-Lemma cells_updated : forall (f f' : cell -> cell) a c M,
-  NoDup (map fst M) -> (forall x cl, In (x, cl) M -> x <> a -> f' cl = f cl) ->
-  map (fun x => (fst x, f' (snd x))) (update a c M) = update a (f' c) (map (fun x => (fst x, f (snd x))) M).
+Lemma cells_updated : forall (f f' : nat -> cell -> cell) a c M,
+  NoDup (map fst M) -> (forall x cl, In (x, cl) M -> x <> a -> f' x cl = f x cl) ->
+  map (fun x => (fst x, f' (fst x) (snd x))) (update a c M) =
+  update a (f' a c) (map (fun x => (fst x, f (fst x) (snd x))) M).
 Proof.
   intros f f' a c M. induction M as [|[b d] M IH]; intros ND Same; [reflexivity|].
   cbn [map fst] in ND. inversion ND as [|? ? Nin ND']; subst.
@@ -215,16 +218,18 @@ Qed.
 (* The view after the buffer's cell was replaced and storage changed only
    where the others do not look. *)
 Lemma view_renewed : forall a data g' v' w M c c' A A' B m B' m' op q op' q',
+  owned a = true ->
   others_apart a data (HStore (State M c) A (State B m) op q) ->
   (forall b, Some b <> data -> b < m -> lookup b B' = lookup b B) ->
-  view_value F B' v' = w ->
-  view F (HStore (State (update a (Cell g' v') M) c') A' (State B' m') op' q') =
-  State (update a (Cell g' w) (memory (view F (HStore (State M c) A (State B m) op q)))) c'.
+  shown F B' v' = w ->
+  view (HStore (State (update a (Cell g' v') M) c') A' (State B' m') op' q') =
+  State (update a (Cell g' w) (memory (view (HStore (State M c) A (State B m) op q)))) c'.
 Proof.
-  intros a data g' v' w M c c' A A' B m B' m' op q op' q' (ND & Apart) Keep <-.
+  intros a data g' v' w M c c' A A' B m B' m' op q op' q' Own (ND & Apart) Keep <-.
   rewrite !view_cells. cbn [client blocks memory next]. f_equal.
-  rewrite (cells_updated (seen_cell B) (seen_cell B') a (Cell g' v') M ND); [reflexivity|].
-  intros x cl I Ne. unfold seen_cell. f_equal. exact (Apart x cl I Ne B' Keep).
+  rewrite (cells_updated (seen B) (seen B') a (Cell g' v') M ND).
+  - unfold seen at 1. rewrite Own. reflexivity.
+  - intros x cl I Ne. exact (Apart x cl I Ne B' Keep).
 Qed.
 Lemma others_apart_renewed : forall a data data' g' v' M c c' A A' B m B' m' op q op' q',
   others_apart a data (HStore (State M c) A (State B m) op q) ->
@@ -248,6 +253,144 @@ Proof.
   intros a data M c c' A A' B m m' op q op' q' (ND & Apart) Le.
   cbn [client blocks memory next] in ND, Apart. split; cbn [client blocks memory next]; [exact ND|].
   intros x cl I Ne B' Keep. apply (Apart x cl I Ne B'). intros b Nb Lt. apply Keep; [exact Nb | lia].
+Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* The invariant of the host. The cells of client code have distinct names
+   below its clock, each cell that holds a buffer holds a represented one,
+   and no two of them name the same storage. Nothing is asked of a cell that
+   holds no buffer: client code writes there what it likes. Every theorem
+   below about a member function that changes the store gives the invariant
+   back. *)
+Definition kept (h : hstore) : Prop :=
+  NoDup (map fst (memory (client h))) /\
+  (forall x cl, In (x, cl) (memory (client h)) -> x < next (client h)) /\
+  (forall x cl, In (x, cl) (memory (client h)) -> owned x = true ->
+     exists t data xs cap, buffer_at E t x (generation cl) data xs cap h) /\
+  (forall x y cx cy t t' b n n' k k', In (x, cx) (memory (client h)) -> In (y, cy) (memory (client h)) ->
+     owned x = true -> owned y = true ->
+     contents cx = header F t (Some b) n k -> contents cy = header F t' (Some b) n' k' -> x = y).
+
+Lemma in_lookup : forall a c (M : list (nat * cell)), NoDup (map fst M) -> In (a, c) M -> lookup a M = Some c.
+Proof.
+  intros a c M. induction M as [|[b d] M IH]; intros ND I; [destruct I|].
+  cbn [map fst] in ND. inversion ND as [|? ? Nin ND']; subst. cbn [lookup].
+  destruct I as [Eq|I].
+  - injection Eq as -> ->. rewrite Nat.eqb_refl. reflexivity.
+  - destruct (Nat.eqb_spec a b) as [->|Ne]; [|exact (IH ND' I)].
+    exfalso. apply Nin. exact (in_map fst _ _ I).
+Qed.
+Lemma in_update_same : forall a c cl (M : list (nat * cell)),
+  NoDup (map fst M) -> In (a, cl) (update a c M) -> cl = c.
+Proof.
+  intros a c cl M. induction M as [|[b d] M IH]; intros ND I; [destruct I|].
+  cbn [map fst] in ND. inversion ND as [|? ? Nin ND']; subst. cbn [update] in I.
+  destruct (Nat.eqb_spec a b) as [->|Ne].
+  - destruct I as [Eq|I]; [congruence|]. exfalso. apply Nin. exact (in_map fst _ _ I).
+  - destruct I as [Eq|I]; [congruence | exact (IH ND' I)].
+Qed.
+(* A header names its storage. *)
+Lemma header_names : forall t t' data data' n n' k k',
+  header F t data n k = header F t' data' n' k' -> data = data'.
+Proof.
+  intros t t' data data' n n' k k' H. apply (f_equal (header_parts F)) in H.
+  rewrite !header_parts_header in H. congruence.
+Qed.
+(* The content of a cell that holds a represented buffer. *)
+Lemma kept_content : forall h x cl t g data xs cap, kept h -> In (x, cl) (memory (client h)) ->
+  buffer_at E t x g data xs cap h -> contents cl = header F t data (List.length xs) cap.
+Proof.
+  intros h x cl t g data xs cap (ND & _) I (Hc & _). rewrite (in_lookup _ _ _ ND I) in Hc.
+  injection Hc as ->. reflexivity.
+Qed.
+(* The invariant gives what the theorems about one buffer ask of the other
+   cells. *)
+Lemma kept_apart : forall h t a g data xs cap, kept h -> owned a = true ->
+  buffer_at E t a g data xs cap h -> others_apart a data h.
+Proof.
+  intros h t a g data xs cap K Own H. pose proof K as (ND & _ & Rep & Dis). pose proof H as (Hc & _).
+  apply others_apart_intro; [exact ND|]. intros x cl I Nx Ox.
+  destruct (Rep x cl I Ox) as (t2 & data2 & xs2 & cap2 & H2).
+  pose proof (kept_content _ _ _ _ _ _ _ _ K I H2) as Ecl.
+  exists t2, data2, (List.length xs2), cap2. split; [exact Ecl|]. intros b ->. split.
+  - intros Eq. apply Nx. symmetry in Eq. subst data.
+    exact (Dis x a cl _ t2 t b _ _ _ _ I (lookup_in _ _ _ Hc) Ox Own Ecl eq_refl).
+  - destruct H2 as (_ & _ & _ & _ & Lt & _). exact Lt.
+Qed.
+(* The invariant after the buffer's cell was replaced and storage changed
+   only where the other buffers do not look. *)
+Lemma kept_renewed : forall a t g data xs cap data' g' v' M c c' A A' B m B' m' op q op' q',
+  kept (HStore (State M c) A (State B m) op q) -> owned a = true ->
+  buffer_at E t a g data xs cap (HStore (State M c) A (State B m) op q) ->
+  (exists t' xs' cap', buffer_at E t' a g' data' xs' cap'
+     (HStore (State (update a (Cell g' v') M) c') A' (State B' m') op' q')) ->
+  (forall b, Some b <> data -> b < m -> lookup b B' = lookup b B) -> c <= c' -> m <= m' ->
+  (forall b, data' = Some b -> data = Some b \/ m <= b) ->
+  kept (HStore (State (update a (Cell g' v') M) c') A' (State B' m') op' q').
+Proof.
+  intros a t g data xs cap data' g' v' M c c' A A' B m B' m' op q op' q' K Own H (t' & xs' & cap' & H')
+    Keep Lc Lm Fresh.
+  pose proof K as (ND & Bel & Rep & Dis). cbn [client blocks memory next] in ND, Bel, Rep, Dis.
+  pose proof H as (Hc & _). cbn [client memory] in Hc.
+  pose proof H' as (Hc' & _). cbn [client memory] in Hc'.
+  rewrite (lookup_update_same a _ M _ Hc) in Hc'. injection Hc' as Ev'.
+  assert (Old : forall x cl, In (x, cl) (update a (Cell g' v') M) -> x <> a -> In (x, cl) M)
+    by (intros x cl I Nx; exact (in_update_other _ _ _ _ _ I Nx)).
+  assert (New : forall cl, In (a, cl) (update a (Cell g' v') M) -> cl = Cell g' v')
+    by (intros cl I; exact (in_update_same _ _ _ _ ND I)).
+  (* The storage of another buffer is not that of this one. *)
+  assert (Other : forall x cl tx b nx kx, In (x, cl) M -> x <> a -> owned x = true ->
+            contents cl = header F tx (Some b) nx kx -> Some b <> data).
+  { intros x cl tx b nx kx I Nx Ox Ecl Eq. apply Nx. symmetry in Eq. subst data.
+    exact (Dis x a cl _ tx t b _ _ _ _ I (lookup_in _ _ _ Hc) Ox Own Ecl eq_refl). }
+  (* A cell other than a keeps its buffer. *)
+  assert (Stay : forall x cl tx dx xsx capx, In (x, cl) M -> x <> a -> owned x = true ->
+            buffer_at E tx x (generation cl) dx xsx capx (HStore (State M c) A (State B m) op q) ->
+            buffer_at E tx x (generation cl) dx xsx capx
+              (HStore (State (update a (Cell g' v') M) c') A' (State B' m') op' q')).
+  { intros x cl tx dx xsx capx I Nx Ox Hx.
+    pose proof (kept_content _ _ _ _ _ _ _ _ K I Hx) as Ecl.
+    destruct Hx as (Hx & Lex & Fitx & Sx & Dx). cbn [client blocks memory next] in Hx, Dx.
+    unfold buffer_at. cbn [client blocks memory next]. rewrite (lookup_update_other a x _ M Nx).
+    split; [exact Hx|]. split; [exact Lex|]. split; [exact Fitx|]. split; [exact Sx|].
+    destruct dx as [b|]; [|exact Dx]. destruct Dx as (Lt & gb & Hb). split; [lia|]. exists gb.
+    rewrite Keep; [exact Hb | exact (Other x cl tx b _ _ I Nx Ox Ecl) | exact Lt]. }
+  (* The new storage of a is that of no other buffer. *)
+  assert (Mixed : forall y cy ty b ny ky, In (y, cy) (update a (Cell g' v') M) -> y <> a -> owned y = true ->
+            data' = Some b -> contents cy = header F ty (Some b) ny ky -> False).
+  { intros y cy ty b ny ky Iy Ny Oy D Ey. pose proof (Old y cy Iy Ny) as Iy0.
+    destruct (Rep y cy Iy0 Oy) as (t2 & d2 & xs2 & cap2 & H2).
+    pose proof (kept_content _ _ _ _ _ _ _ _ K Iy0 H2) as Ecy. rewrite Ey in Ecy.
+    pose proof (header_names _ _ _ _ _ _ _ _ Ecy) as D2. subst d2.
+    destruct H2 as (_ & _ & _ & _ & Lt & _). cbn [blocks next] in Lt.
+    destruct (Fresh b D) as [Was|Fr]; [|lia].
+    exact (Other y cy ty b ny ky Iy0 Ny Oy Ey (eq_sym Was)). }
+  split; [cbn [client memory]; rewrite keys_update; exact ND|]. split; [|split].
+  - cbn [client memory next]. intros x cl I. destruct (Nat.eq_dec x a) as [->|Nx].
+    + pose proof (Bel a _ (lookup_in _ _ _ Hc)). lia.
+    + pose proof (Bel x cl (Old x cl I Nx)). lia.
+  - cbn [client memory]. intros x cl I Ox. destruct (Nat.eq_dec x a) as [->|Nx].
+    + rewrite (New cl I). cbn [generation]. exists t', data', xs', cap'. exact H'.
+    + pose proof (Old x cl I Nx) as I0. destruct (Rep x cl I0 Ox) as (tx & dx & xsx & capx & Hx).
+      exists tx, dx, xsx, capx. exact (Stay x cl tx dx xsx capx I0 Nx Ox Hx).
+  - cbn [client memory]. intros x y cx cy tx ty b n n' k k' Ix Iy Ox Oy Ex Ey.
+    destruct (Nat.eq_dec x a) as [->|Nx], (Nat.eq_dec y a) as [->|Ny]; [reflexivity| | |].
+    + exfalso. rewrite (New cx Ix) in Ex. cbn [contents] in Ex. rewrite Ev' in Ex.
+      exact (Mixed y cy ty b n' k' Iy Ny Oy (header_names _ _ _ _ _ _ _ _ Ex) Ey).
+    + exfalso. rewrite (New cy Iy) in Ey. cbn [contents] in Ey. rewrite Ev' in Ey.
+      exact (Mixed x cx tx b n k Ix Nx Ox (header_names _ _ _ _ _ _ _ _ Ey) Ex).
+    + exact (Dis x y cx cy tx ty b n n' k k' (Old x cx Ix Nx) (Old y cy Iy Ny) Ox Oy Ex Ey).
+Qed.
+(* Nothing but clocks and counters moved. *)
+Lemma kept_later : forall M c c' A A' B m m' op q op' q',
+  kept (HStore (State M c) A (State B m) op q) -> c <= c' -> m <= m' ->
+  kept (HStore (State M c') A' (State B m') op' q').
+Proof.
+  intros M c c' A A' B m m' op q op' q' (ND & Bel & Rep & Dis) Lc Lm.
+  cbn [client blocks memory next] in ND, Bel, Rep, Dis. unfold kept. cbn [client blocks memory next].
+  split; [exact ND|]. split; [intros x cl I; pose proof (Bel x cl I); lia|]. split; [|exact Dis].
+  intros x cl I Ox. destruct (Rep x cl I Ox) as (t & data & xs & cap & H).
+  exists t, data, xs, cap. exact (buffer_at_later E t x _ data xs cap M c A B m op q c' A' m' op' q' H Lm).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -408,50 +551,56 @@ Definition handed (a g : nat) (data : option nat) (n : nat) (r : hrv) : option r
 
 (* Nothing client code can see has changed. *)
 Definition same_seen (h h' : hstore) : Prop := client h' = client h /\ blocks h' = blocks h.
-Lemma view_same : forall h h', same_seen h h' -> view F h' = view F h.
-Proof. intros h h' (C & B). unfold view. rewrite C, B. reflexivity. Qed.
+Lemma view_same : forall h h', same_seen h h' -> view h' = view h.
+Proof. intros h h' (C & B). unfold NativeUnrBufferMachine.view. rewrite C, B. reflexivity. Qed.
 Lemma buffer_at_seen : forall t a g data xs cap h h', same_seen h h' ->
   buffer_at E t a g data xs cap h -> buffer_at E t a g data xs cap h'.
 Proof. intros t a g data xs cap h h' (C & B) H. unfold buffer_at in *. rewrite C, B. exact H. Qed.
 Lemma others_apart_seen : forall a data h h', same_seen h h' -> others_apart a data h -> others_apart a data h'.
 Proof. intros a data h h' (C & B) H. unfold others_apart in *. rewrite C, B. exact H. Qed.
+Lemma kept_seen : forall h h', same_seen h h' -> kept h -> kept h'.
+Proof.
+  intros h h' (C & B) (ND & Bel & Rep & Dis). unfold kept. rewrite C. split; [exact ND|]. split; [exact Bel|].
+  split; [|exact Dis]. intros x cl I Ox. destruct (Rep x cl I Ox) as (t & data & xs & cap & H).
+  exists t, data, xs, cap. exact (buffer_at_seen t x _ data xs cap h h' (conj C B) H).
+Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* The member functions that read. *)
-Theorem size_agrees : forall t a g data xs cap h, buffer_at E t a g data xs cap h ->
+Theorem size_agrees : forall t a g data xs cap h, owned a = true -> buffer_at E t a g data xs cap h ->
   does (member_call F 89 true false false (at_cell a) []) h (fun ns h' res =>
     h' = h /\ res = Normal (HVal (VSize (List.length xs))) /\
     handed a g data (List.length xs) (HVal (VSize (List.length xs))) = Some (RVal (VSize (List.length xs))) /\
-    forall d, library MSize (RLoc (at_cell a)) [] d (view F h) =
-              Some (Returned (view F h') (RVal (VSize (List.length xs))))).
+    forall d, library MSize (RLoc (at_cell a)) [] d (view h) =
+              Some (Returned (view h') (RVal (VSize (List.length xs))))).
 Proof.
-  intros t a g data xs cap [[M c] A B op q] H.
+  intros t a g data xs cap [[M c] A B op q] Own H.
   eapply bwp_mono; [exact (size_contract E t a g data xs cap M c A B op q H)|].
   intros ns h' res (_ & -> & ->). split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
-  intros d. exact (library_size _ a g t xs d (view_buffer t a g data xs cap _ H)).
+  intros d. exact (library_size _ a g t xs d (view_buffer t a g data xs cap _ Own H)).
 Qed.
 
 (* operator[]: within the size, the reference is handed over as the place of
    the element; past the end the text throws where the library operation is
    undefined. *)
-Theorem index_agrees : forall t a g data xs cap i h, buffer_at E t a g data xs cap h -> word i ->
+Theorem index_agrees : forall t a g data xs cap i h, owned a = true -> buffer_at E t a g data xs cap h -> word i ->
   does (member_call F 93 true false false (at_cell a) [HVal (VSize i)]) h (fun ns h' res =>
     same_seen h h' /\
     if i <? List.length xs then
       exists r, res = Normal r /\ handed a g data (List.length xs) r = Some (RLoc (Place a (Some g) [PIdx i])) /\
-        forall d, X.subscript (RLoc (at_cell a)) (VSize i) d (view F h) =
-                  Some (Returned (view F h') (RLoc (Place a (Some g) [PIdx i])))
+        forall d, X.subscript (RLoc (at_cell a)) (VSize i) d (view h) =
+                  Some (Returned (view h') (RLoc (Place a (Some g) [PIdx i])))
     else
       res = Thrown OtherException /\
-      forall d, X.subscript (RLoc (at_cell a)) (VSize i) d (view F h) = Some Undefined).
+      forall d, X.subscript (RLoc (at_cell a)) (VSize i) d (view h) = Some Undefined).
 Proof.
-  intros t a g data xs cap i [[M c] [A n] [B m] op q] H W.
+  intros t a g data xs cap i [[M c] [A n] [B m] op q] Own H W.
   eapply bwp_mono; [exact (index_contract E t a g data xs cap i M c A n B m op q H W)|].
   intros ns h' res (_ & -> & Out).
   assert (Same : same_seen (HStore (State M c) (State A n) (State B m) op q)
                    (HStore (State M c) (State A (S n)) (State B m) op q)) by (split; reflexivity).
   split; [exact Same|]. rewrite (view_same _ _ Same).
-  pose proof (view_buffer t a g data xs cap _ H) as V.
+  pose proof (view_buffer t a g data xs cap _ Own H) as V.
   destruct Out as [(Lt & b & -> & ->)|(Ge & ->)].
   - rewrite (proj2 (Nat.ltb_lt _ _) Lt). eexists. split; [reflexivity|]. split.
     + unfold handed, slot. rewrite Nat.eqb_refl, (proj2 (Nat.ltb_lt _ _) Lt). reflexivity.
@@ -462,38 +611,38 @@ Qed.
 
 (* operator std::span<const T>(): the span over the storage is handed over
    as the span over the buffer the library conversion gives. *)
-Theorem span_agrees : forall t a g data xs cap h, buffer_at E t a g data xs cap h ->
+Theorem span_agrees : forall t a g data xs cap h, owned a = true -> buffer_at E t a g data xs cap h ->
   does (member_call F 92 true false false (at_cell a) []) h (fun ns h' res =>
     h' = h /\ exists r, res = Normal r /\
       handed a g data (List.length xs) r = Some (RVal (VSpan (Place a (Some g) []) 0 (List.length xs))) /\
-      forall d, X.into E' L RSpan (RLoc (at_cell a)) d (view F h) =
-                Some (Returned (view F h') (VSpan (Place a (Some g) []) 0 (List.length xs)))).
+      forall d, X.into E' L RSpan (RLoc (at_cell a)) d (view h) =
+                Some (Returned (view h') (VSpan (Place a (Some g) []) 0 (List.length xs)))).
 Proof.
-  intros t a g data xs cap [[M c] A [B m] op q] H.
+  intros t a g data xs cap [[M c] A [B m] op q] Own H.
   eapply bwp_mono; [exact (span_contract E t a g data xs cap M c A B m op q H)|].
   intros ns h' res (_ & -> & ->). split; [reflexivity|]. eexists. split; [reflexivity|]. split.
   - destruct H as (_ & Le & _ & _ & Hd). destruct data as [b|].
     + unfold handed, at_cell. rewrite Nat.eqb_refl. cbn [Nat.add].
       rewrite (proj2 (Nat.leb_le _ _) (Nat.le_refl _)). reflexivity.
     + subst cap. destruct xs; [reflexivity | cbn [List.length] in Le; lia].
-  - intros d. exact (library_span _ a g t xs d (view_buffer t a g data xs cap _ H)).
+  - intros d. exact (library_span _ a g t xs d (view_buffer t a g data xs cap _ Own H)).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* The member functions that change the buffer without asking for storage. *)
-Theorem pop_back_agrees : forall t a g data xs cap h, buffer_at E t a g data xs cap h -> others_apart a data h ->
+Theorem pop_back_agrees : forall t a g data xs cap h, kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
   does (member_call F 98 true false true (at_cell a) []) h (fun ns h' res =>
     match xs with
     | [] => h' = h /\ res = Thrown OtherException /\
-        forall d, library MPopBack (RLoc (at_cell a)) [] d (view F h) = Some Undefined
+        forall d, library MPopBack (RLoc (at_cell a)) [] d (view h) = Some Undefined
     | _ :: _ => res = Normal (HVal VUnit) /\ buffer_at E t a (S g) data (removelast xs) cap h' /\
-        others_apart a data h' /\
-        forall d, library MPopBack (RLoc (at_cell a)) [] d (view F h) = Some (Returned (view F h') (RVal VUnit))
+        kept h' /\
+        forall d, library MPopBack (RLoc (at_cell a)) [] d (view h) = Some (Returned (view h') (RVal VUnit))
     end).
 Proof.
-  intros t a g data xs cap [[M c] A [B m] op q] H Ap.
+  intros t a g data xs cap [[M c] A [B m] op q] K Own H. pose proof (kept_apart _ _ _ _ _ _ _ K Own H) as Ap.
   eapply bwp_mono; [exact (pop_back_contract E t a g data xs cap M c A B m op q H)|].
-  intros ns h' res (Empty & Full). pose proof (view_buffer t a g data xs cap _ H) as V.
+  intros ns h' res (Empty & Full). pose proof (view_buffer t a g data xs cap _ Own H) as V.
   destruct xs as [|x xs].
   - destruct (Empty eq_refl) as (_ & -> & ->). split; [reflexivity|]. split; [reflexivity|].
     intros d. exact (library_pop_back_empty _ a g t d V).
@@ -503,46 +652,49 @@ Proof.
               lookup b' (put b (slots t (removelast (x :: xs)) cap) B) = lookup b' B).
     { intros b' Nb _. apply lookup_put_other. intros ->. apply Nb. reflexivity. }
     split.
-    + eapply others_apart_renewed; [exact Ap | exact Keep | apply Nat.le_refl | intros b' Eq; left; exact Eq].
+    + eapply kept_renewed; [exact K | exact Own | exact H | eexists _, _, _; exact H' | exact Keep
+                           | apply Nat.le_refl | apply Nat.le_refl | intros b' Eq; left; exact Eq].
     + intros d. rewrite (library_pop_back _ a g t x xs d V).
-      rewrite (view_renewed a (Some b) (S g) _ (VVec t (removelast (x :: xs))) M c c A A B m _ m op q op q Ap Keep);
-        [reflexivity|].
+      rewrite (view_renewed a (Some b) (S g) _ (VVec t (removelast (x :: xs))) M c c A A B m _ m op q op q
+                 Own Ap Keep); [reflexivity|].
       destruct H' as (_ & Le' & _ & _ & Hd'). exact (view_represented _ t (Some b) _ cap (proj2 Hd') Le').
 Qed.
 
-Theorem clear_agrees : forall t a g data xs cap h, buffer_at E t a g data xs cap h -> others_apart a data h ->
+Theorem clear_agrees : forall t a g data xs cap h, kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
   does (member_call F 99 true false true (at_cell a) []) h (fun ns h' res =>
-    res = Normal (HVal VUnit) /\ buffer_at E t a (S g) data [] cap h' /\ others_apart a data h' /\
-    forall d, library MClear (RLoc (at_cell a)) [] d (view F h) = Some (Returned (view F h') (RVal VUnit))).
+    res = Normal (HVal VUnit) /\ buffer_at E t a (S g) data [] cap h' /\ kept h' /\
+    forall d, library MClear (RLoc (at_cell a)) [] d (view h) = Some (Returned (view h') (RVal VUnit))).
 Proof.
-  intros t a g data xs cap [[M c] A [B m] op q] H Ap.
+  intros t a g data xs cap [[M c] A [B m] op q] K Own H. pose proof (kept_apart _ _ _ _ _ _ _ K Own H) as Ap.
   eapply bwp_mono; [exact (clear_contract E t a g data xs cap M c A B m op q H)|].
-  intros ns h' res (-> & _ & -> & H'). pose proof (view_buffer t a g data xs cap _ H) as V.
+  intros ns h' res (-> & _ & -> & H'). pose proof (view_buffer t a g data xs cap _ Own H) as V.
   split; [reflexivity|]. split; [exact H'|].
   assert (Keep : forall b', Some b' <> data -> b' < m ->
             lookup b' (match data with Some b => put b (slots t [] cap) B | None => B end) = lookup b' B).
   { intros b' Nb _. destruct data as [b|]; [|reflexivity]. apply lookup_put_other. intros ->. apply Nb. reflexivity. }
   split.
-  - eapply others_apart_renewed; [exact Ap | exact Keep | apply Nat.le_refl | intros b' Eq; left; exact Eq].
+  - eapply kept_renewed; [exact K | exact Own | exact H | eexists _, _, _; exact H' | exact Keep
+                         | apply Nat.le_refl | apply Nat.le_refl | intros b' Eq; left; exact Eq].
   - intros d. rewrite (library_clear _ a g t xs d V).
-    rewrite (view_renewed a data (S g) _ (VVec t []) M c c A A B m _ m op q op q Ap Keep); [reflexivity|].
+    rewrite (view_renewed a data (S g) _ (VVec t []) M c c A A B m _ m op q op q Own Ap Keep); [reflexivity|].
     destruct H' as (_ & Le' & _ & _ & Hd').
     apply (view_represented _ t data [] cap); [|exact Le']. destruct data as [b|]; [exact (proj2 Hd') | exact Hd'].
 Qed.
 
 (* The destructor: the other cells show what they showed. The host ends the
    cell of the buffer after it. *)
-Theorem destructor_agrees : forall t a g data xs cap h, buffer_at E t a g data xs cap h -> others_apart a data h ->
+Theorem destructor_agrees : forall t a g data xs cap h, kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
   does (member_call F 88 false false false (at_cell a) []) h (fun ns h' res =>
-    res = Normal (HVal VUnit) /\ next (view F h') = next (view F h) /\
-    forall x, x <> a -> lookup x (memory (view F h')) = lookup x (memory (view F h))).
+    res = Normal (HVal VUnit) /\ next (view h') = next (view h) /\
+    forall x, x <> a -> lookup x (memory (view h')) = lookup x (memory (view h))).
 Proof.
-  intros t a g data xs cap [[M c] A [B m] op q] H (ND & Apart).
+  intros t a g data xs cap [[M c] A [B m] op q] K Own H.
+  destruct (kept_apart _ _ _ _ _ _ _ K Own H) as (ND & Apart).
   eapply bwp_mono; [exact (destructor_contract E t a g data xs cap M c A B m op q H)|].
   intros ns h' res (_ & -> & ->). split; [reflexivity|]. split; [reflexivity|].
   intros x Nx. rewrite !view_cells. cbn [client blocks memory next]. rewrite !lookup_cells.
   rewrite (lookup_put_other a x _ M Nx). destruct (lookup x M) as [cl|] eqn:Lx; [|reflexivity].
-  cbn [option_map]. unfold seen_cell. f_equal. f_equal.
+  cbn [option_map]. f_equal.
   apply (Apart x cl (lookup_in _ _ _ Lx) Nx). intros b' Nb _.
   destruct data as [b|]; [|reflexivity]. apply lookup_drop_other. intros ->. apply Nb. reflexivity.
 Qed.
@@ -553,7 +705,7 @@ Qed.
    exception leaves the buffer, its capacity and its generation as they
    were. Compared for a count within the capacity or up to max_size E t. *)
 Theorem reserve_agrees : forall t a g data xs cap r h,
-  buffer_at E t a g data xs cap h -> others_apart a data h -> word r ->
+  kept h -> owned a = true -> buffer_at E t a g data xs cap h -> word r ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (r <= cap \/ (Z.of_nat r <= max_size E t)%Z) ->
   does (member_call F 95 true true true (at_cell a) [HVal (VSize r)]) h (fun ns h' res =>
@@ -562,28 +714,30 @@ Theorem reserve_agrees : forall t a g data xs cap r h,
         r0 = HVal VUnit /\
         buffer_at E t a (S g) (if r <=? cap then data else Some (next (blocks h))) xs
           (if r <=? cap then cap else r) h' /\
-        others_apart a (if r <=? cap then data else Some (next (blocks h))) h' /\
-        forall d, library MReserve (RLoc (at_cell a)) [RVal (VSize r)] d (view F h) =
-                  Some (Returned (view F h') (RVal VUnit))
+        kept h' /\
+        forall d, library MReserve (RLoc (at_cell a)) [RVal (VSize r)] d (view h) =
+                  Some (Returned (view h') (RVal VUnit))
     | Thrown e =>
-        buffer_at E t a g data xs cap h' /\ others_apart a data h' /\ memory (view F h') = memory (view F h) /\
-        forall d, library MReserve (RLoc (at_cell a)) [RVal (VSize r)] d (view F h) = Some (Raised (view F h') e)
+        buffer_at E t a g data xs cap h' /\ kept h' /\ memory (view h') = memory (view h) /\
+        forall d, library MReserve (RLoc (at_cell a)) [RVal (VSize r)] d (view h) = Some (Raised (view h') e)
     end).
 Proof.
-  intros t a g data xs cap r [[M c] [A n] [B m] op q] H Ap W Ans Mx. cbn [client next] in Ans.
+  intros t a g data xs cap r [[M c] [A n] [B m] op q] K Own H W Ans Mx. cbn [client next] in Ans.
+  pose proof (kept_apart _ _ _ _ _ _ _ K Own H) as Ap.
   pose proof H as (Hc & Le & Fit & Hs & Hd). cbn [client blocks memory next] in Hc, Hd.
-  pose proof (view_buffer t a g data xs cap _ H) as V.
+  pose proof (view_buffer t a g data xs cap _ Own H) as V.
   eapply bwp_mono; [exact (reserve_contract E t a g data xs cap r M c A n B m op q H W)|].
   intros ns h' res. cbv zeta. cbn [blocks next].
   destruct (Nat.leb_spec r cap) as [Lr|Lr].
   - intros (-> & _ & -> & H'). split; [reflexivity|]. split; [exact H'|].
     assert (Keep : forall b', Some b' <> data -> b' < m -> lookup b' B = lookup b' B) by (intros; reflexivity).
     split.
-    + eapply others_apart_renewed; [exact Ap | exact Keep | apply Nat.le_refl | intros b' Eq; left; exact Eq].
+    + eapply kept_renewed; [exact K | exact Own | exact H | eexists _, _, _; exact H' | exact Keep
+                           | apply Nat.le_succ_diag_r | apply Nat.le_refl | intros b' Eq; left; exact Eq].
     + intros d. rewrite (library_reserve _ a g t xs r d V W).
-      change (next (view F (HStore (State M c) (State A n) (State B m) op q))) with c.
+      change (next (view (HStore (State M c) (State A n) (State B m) op q))) with c.
       rewrite (reserve_room_alike E E' c 0 t (List.length xs) cap r Ans Le Lr Fit).
-      rewrite (view_renewed a data (S g) _ (VVec t xs) M c (S c) (State A n) _ B m B m op q c 0 Ap Keep);
+      rewrite (view_renewed a data (S g) _ (VVec t xs) M c (S c) (State A n) _ B m B m op q c 0 Own Ap Keep);
         [reflexivity|].
       apply view_represented; [|exact Le]. destruct data as [b|]; [exact (proj2 Hd) | exact Hd].
   - destruct (Z.ltb_spec (max_frame (object_size E t)) (Z.of_nat r)) as [Big|Fits].
@@ -592,9 +746,9 @@ Proof.
       pose proof (reserve_asks_alike E E' c 0 t (List.length xs) cap r Ans Le Lr Fit Mr) as Alike.
       destruct (serve E c 0 [Slots t (object_size E t) (Z.of_nat r)]) as [e|] eqn:Sv.
       * intros (-> & _ & -> & H'). split; [exact H'|].
-        split; [eapply others_apart_later; [exact Ap | apply Nat.le_refl]|]. split; [reflexivity|].
+        split; [eapply kept_later; [exact K | apply Nat.le_succ_diag_r | apply Nat.le_refl]|]. split; [reflexivity|].
         intros d. rewrite (library_reserve _ a g t xs r d V W).
-        change (next (view F (HStore (State M c) (State A n) (State B m) op q))) with c.
+        change (next (view (HStore (State M c) (State A n) (State B m) op q))) with c.
         rewrite Alike. reflexivity.
       * intros (-> & _ & -> & H'). split; [reflexivity|]. split; [exact H'|].
         assert (Keep : forall b', Some b' <> data -> b' < m ->
@@ -603,13 +757,14 @@ Proof.
         { intros b' Nb Lt. rewrite lookup_cons_ne by lia. destruct data as [b|]; [|reflexivity].
           apply lookup_drop_other. intros ->. apply Nb. reflexivity. }
         split.
-        -- eapply others_apart_renewed; [exact Ap | exact Keep | apply Nat.le_succ_diag_r |].
+        -- eapply kept_renewed; [exact K | exact Own | exact H | eexists _, _, _; exact H' | exact Keep
+                                | apply Nat.le_succ_diag_r | apply Nat.le_succ_diag_r |].
            intros b' Eq. injection Eq as <-. right. apply Nat.le_refl.
         -- intros d. rewrite (library_reserve _ a g t xs r d V W).
-           change (next (view F (HStore (State M c) (State A n) (State B m) op q))) with c.
+           change (next (view (HStore (State M c) (State A n) (State B m) op q))) with c.
            rewrite Alike.
-           rewrite (view_renewed a data (S g) _ (VVec t xs) M c (S c) (State A n) _ B m _ (S m) op q c 1 Ap Keep);
-             [reflexivity|].
+           rewrite (view_renewed a data (S g) _ (VVec t xs) M c (S c) (State A n) _ B m _ (S m) op q c 1
+                      Own Ap Keep); [reflexivity|].
            destruct H' as (_ & Le' & _ & _ & Hd'). exact (view_represented _ t (Some m) xs r (proj2 Hd') Le').
 Qed.
 
@@ -624,47 +779,49 @@ Definition pushed_agrees (t : rty) (a g : nat) (data : option nat) (xs : list va
   match res with
   | Normal r0 =>
       r0 = HVal VUnit /\
-      (exists data' cap', buffer_at E t a (S g) data' (xs ++ [v]) cap' h' /\ others_apart a data' h') /\
-      forall d, library MPushBack (RLoc (at_cell a)) [arg] d (view F h) = Some (Returned (view F h') (RVal VUnit))
+      (exists data' cap', buffer_at E t a (S g) data' (xs ++ [v]) cap' h' /\ kept h') /\
+      forall d, library MPushBack (RLoc (at_cell a)) [arg] d (view h) = Some (Returned (view h') (RVal VUnit))
   | Thrown e =>
-      buffer_at E t a g data xs cap h' /\ others_apart a data h' /\ memory (view F h') = memory (view F h) /\
-      forall d, library MPushBack (RLoc (at_cell a)) [arg] d (view F h) = Some (Raised (view F h') e)
+      buffer_at E t a g data xs cap h' /\ kept h' /\ memory (view h') = memory (view h) /\
+      forall d, library MPushBack (RLoc (at_cell a)) [arg] d (view h) = Some (Raised (view h') e)
   end.
 
 (* What NativeUnrBufferContracts.pushed_back says of the text is this, when
    the library takes its element from `arg` as the text took it: rw, at the
    clock c'. Compared with room, or without for a count up to max_size E t. *)
 Lemma pushed_back_agrees : forall t a g data xs cap v arg M c A n B m op q ns c' rw ms h' res,
+  kept (HStore (State M c) (State A n) (State B m) op q) -> owned a = true ->
   buffer_at E t a g data xs cap (HStore (State M c) (State A n) (State B m) op q) ->
-  others_apart a data (HStore (State M c) (State A n) (State B m) op q) ->
   answers_as E E' c t (cap - List.length xs) ->
   (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   match rw with Normal x => x = v | Thrown _ => True end ->
   (forall d, X.into E' L t arg d
-       (State (memory (view F (HStore (State M c) (State A n) (State B m) op q))) (S c)) =
+       (State (memory (view (HStore (State M c) (State A n) (State B m) op q))) (S c)) =
      Some match rw with
-          | Normal x => Returned (State (memory (view F (HStore (State M c) (State A n) (State B m) op q))) c') x
-          | Thrown e => Raised (State (memory (view F (HStore (State M c) (State A n) (State B m) op q))) c') e
+          | Normal x => Returned (State (memory (view (HStore (State M c) (State A n) (State B m) op q))) c') x
+          | Thrown e => Raised (State (memory (view (HStore (State M c) (State A n) (State B m) op q))) c') e
           end) ->
+  c <= c' ->
   pushed_back E t a g data xs cap M c A B m ns c' rw ms h' res ->
   pushed_agrees t a g data xs cap v arg (HStore (State M c) (State A n) (State B m) op q) ms h' res.
 Proof.
-  intros t a g data xs cap v arg M c A n B m op q ns c' rw ms h' res H Ap Ans Mx Elem Into.
+  intros t a g data xs cap v arg M c A n B m op q ns c' rw ms h' res K Own H Ans Mx Elem Into Lc.
+  pose proof (kept_apart _ _ _ _ _ _ _ K Own H) as Ap.
   set (h := HStore (State M c) (State A n) (State B m) op q) in *.
   pose proof H as (Hc & Le & Fit & Hs & Hd).
-  pose proof (view_buffer t a g data xs cap h H) as V.
-  assert (Lib : forall d, library MPushBack (RLoc (at_cell a)) [arg] d (view F h) =
+  pose proof (view_buffer t a g data xs cap h Own H) as V.
+  assert (Lib : forall d, library MPushBack (RLoc (at_cell a)) [arg] d (view h) =
      match serve E' c 0 [Append t (S (List.length xs))] with
-     | Some e => Some (Raised (State (memory (view F h)) (S c)) e)
+     | Some e => Some (Raised (State (memory (view h)) (S c)) e)
      | None =>
          match rw with
          | Normal x =>
-             Some (Returned (State (update a (Cell (S g) (VVec t (xs ++ [x]))) (memory (view F h))) c') (RVal VUnit))
-         | Thrown e => Some (Raised (State (memory (view F h)) c') e)
+             Some (Returned (State (update a (Cell (S g) (VVec t (xs ++ [x]))) (memory (view h))) c') (RVal VUnit))
+         | Thrown e => Some (Raised (State (memory (view h)) c') e)
          end
      end).
-  { intros d. rewrite (library_push_back (view F h) a g t xs arg d V).
-    change (next (view F h)) with c. destruct (serve E' c 0 [Append t (S (List.length xs))]); [reflexivity|].
+  { intros d. rewrite (library_push_back (view h) a g t xs arg d V).
+    change (next (view h)) with c. destruct (serve E' c 0 [Append t (S (List.length xs))]); [reflexivity|].
     rewrite (Into d). destruct rw as [x|e]; [|reflexivity].
     cbn [memory next]. rewrite (assign_cell_bump _ _ _ _ _ V). reflexivity. }
   unfold pushed_back, pushed_agrees. cbv zeta. intros (n' & P). revert P.
@@ -676,16 +833,17 @@ Proof.
       { intros b' Nb _. apply lookup_put_other. intros ->. apply Nb. reflexivity. }
       split.
       * exists (Some b), cap. split; [exact H'|].
-        eapply others_apart_renewed; [exact Ap | exact Keep | apply Nat.le_refl | intros b' Eq; left; exact Eq].
+        eapply kept_renewed; [exact K | exact Own | exact H | eexists _, _, _; exact H' | exact Keep
+                             | exact Lc | apply Nat.le_refl | intros b' Eq; left; exact Eq].
       * intros d. rewrite (Lib d).
-        rewrite (view_renewed a (Some b) (S g) _ (VVec t (xs ++ [v])) M c c' (State A n) _ B m _ m op q c 0 Ap Keep);
-          [reflexivity|].
+        rewrite (view_renewed a (Some b) (S g) _ (VVec t (xs ++ [v])) M c c' (State A n) _ B m _ m op q c 0
+                   Own Ap Keep); [reflexivity|].
         destruct H' as (_ & Le' & _ & _ & Hd').
         replace (header F t (Some b) (S (List.length xs)) cap)
           with (header F t (Some b) (List.length (xs ++ [v])) cap) by (rewrite last_length; reflexivity).
         exact (view_represented _ t (Some b) (xs ++ [v]) cap (proj2 Hd') Le').
     + intros (-> & _ & -> & H'). split; [exact H'|].
-      split; [eapply others_apart_later; [exact Ap | apply Nat.le_refl]|]. split; [reflexivity|].
+      split; [eapply kept_later; [exact K | exact Lc | apply Nat.le_refl]|]. split; [reflexivity|].
       intros d. rewrite (Lib d). reflexivity.
   - assert (Mr : (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) by (destruct Mx as [Mx|Mx]; [lia | exact Mx]).
     destruct (Z.eqb_spec (Z.of_nat (List.length xs)) (max_frame (object_size E t))) as [Last|More].
@@ -694,7 +852,7 @@ Proof.
       rewrite (append_asks_alike E E' c 0 t (List.length xs) Ans0 Mr) in Lib.
       destruct (serve E c 0 [Slots t (object_size E t) (Z.of_nat (S (List.length xs)))]) as [e|] eqn:Sv.
       * intros (-> & _ & -> & H'). split; [exact H'|].
-        split; [eapply others_apart_later; [exact Ap | apply Nat.le_refl]|]. split; [reflexivity|].
+        split; [eapply kept_later; [exact K | apply Nat.le_succ_diag_r | apply Nat.le_refl]|]. split; [reflexivity|].
         intros d. rewrite (Lib d). reflexivity.
       * destruct rw as [x|e].
         -- intros (-> & _ & -> & H'). subst x. split; [reflexivity|].
@@ -705,18 +863,19 @@ Proof.
              apply lookup_drop_other. intros ->. apply Nb. reflexivity. }
            split.
            ++ exists (Some m), (S (List.length xs)). split; [exact H'|].
-              eapply others_apart_renewed; [exact Ap | exact Keep | apply Nat.le_succ_diag_r |].
+              eapply kept_renewed; [exact K | exact Own | exact H | eexists _, _, _; exact H' | exact Keep
+                                   | exact Lc | apply Nat.le_succ_diag_r |].
               intros b' Eq. injection Eq as <-. right. apply Nat.le_refl.
            ++ intros d. rewrite (Lib d).
               rewrite (view_renewed a data (S g) _ (VVec t (xs ++ [v])) M c c' (State A n) _ B m _ (S m) op q c 1
-                         Ap Keep); [reflexivity|].
+                         Own Ap Keep); [reflexivity|].
               destruct H' as (_ & Le' & _ & _ & Hd').
               replace (header F t (Some m) (S (List.length xs)) (S (List.length xs)))
                 with (header F t (Some m) (List.length (xs ++ [v])) (S (List.length xs)))
                 by (rewrite last_length; reflexivity).
               exact (view_represented _ t (Some m) (xs ++ [v]) (S (List.length xs)) (proj2 Hd') Le').
         -- intros (-> & _ & -> & H'). split; [exact H'|].
-           split; [eapply others_apart_later; [exact Ap | apply Nat.le_succ_diag_r]|]. split; [reflexivity|].
+           split; [eapply kept_later; [exact K | exact Lc | apply Nat.le_succ_diag_r]|]. split; [reflexivity|].
            intros d. rewrite (Lib d). reflexivity.
 Qed.
 
@@ -724,43 +883,45 @@ Qed.
    finds the value v the text finds at its spot l; it copies it at the clock
    after the operation's own, where E' answers as E does. *)
 Theorem push_back_copy_agrees : forall t a g data xs cap l p v h,
-  buffer_at E t a g data xs cap h -> others_apart a data h ->
+  kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
   spot_fetch h l = Some v -> old_spot (next (autos h)) (next (blocks h)) l -> settled L t v ->
-  copying v <> CopyMoved -> fetch (memory (view F h)) p = Some v ->
+  copying v <> CopyMoved -> fetch (memory (view h)) p = Some v ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (forall ds, serve E' (S (next (client h))) 0 ds = serve E (S (next (client h))) 0 ds) ->
   (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   does (member_call F 96 true true true (at_cell a) [HLoc l]) h (pushed_agrees t a g data xs cap v (RLoc p) h).
 Proof.
-  intros t a g data xs cap l p v [[M c] [A n] [B m] op q] H Ap Fl Old Sv Cp Fp Ans Same Mx.
+  intros t a g data xs cap l p v [[M c] [A n] [B m] op q] K Own H Fl Old Sv Cp Fp Ans Same Mx.
   cbn [client autos blocks next] in Old, Ans, Same.
   eapply bwp_mono; [exact (push_back_copy_contract E t a g data xs cap l v M c A n B m op q H Fl Old Sv Cp)|].
   intros ms h' res P.
   eapply (pushed_back_agrees t a g data xs cap v (RLoc p) M c A n B m op q _ _ (copy_gives E (S c) v));
-    [exact H | exact Ap | exact Ans | exact Mx | | | exact P].
+    [exact K | exact Own | exact H | exact Ans | exact Mx | | | | exact P].
   - unfold copy_gives. destruct (copy_asks v); [|reflexivity].
     destruct (serve E (S c) 0 (copy_needs v)); [exact I|]. destruct (copying v); [reflexivity | exact I | reflexivity].
   - intros d.
-    rewrite (library_copy (State (memory (view F (HStore (State M c) (State A n) (State B m) op q))) (S c))
+    rewrite (library_copy (State (memory (view (HStore (State M c) (State A n) (State B m) op q))) (S c))
                p v t d Fp Sv Cp).
     cbn [next memory]. rewrite (Same (copy_needs v)).
     unfold copy_gives, copy_clock. destruct (copy_asks v); [|reflexivity].
     destruct (serve E (S c) 0 (copy_needs v)); [reflexivity|]. destruct (copying v); reflexivity.
+  - unfold copy_clock. destruct (copy_asks v); lia.
 Qed.
 
 (* push_back(T&&) of a prvalue: the element is the value itself. *)
 Theorem push_back_move_agrees : forall t a g data xs cap v h,
-  buffer_at E t a g data xs cap h -> others_apart a data h -> settled L t v ->
+  kept h -> owned a = true -> buffer_at E t a g data xs cap h -> settled L t v ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   does (member_call F 97 true true true (at_cell a) [HVal v]) h (pushed_agrees t a g data xs cap v (RVal v) h).
 Proof.
-  intros t a g data xs cap v [[M c] [A n] [B m] op q] H Ap Sv Ans Mx. cbn [client next] in Ans.
+  intros t a g data xs cap v [[M c] [A n] [B m] op q] K Own H Sv Ans Mx. cbn [client next] in Ans.
   eapply bwp_mono; [exact (push_back_move_contract E t a g data xs cap v M c A n B m op q H Sv)|].
   intros ms h' res P.
   eapply (pushed_back_agrees t a g data xs cap v (RVal v) M c A n B m op q _ _ (Normal v));
-    [exact H | exact Ap | exact Ans | exact Mx | reflexivity | | exact P].
-  intros d. exact (library_value _ v t d Sv).
+    [exact K | exact Own | exact H | exact Ans | exact Mx | reflexivity | | | exact P].
+  - intros d. exact (library_value _ v t d Sv).
+  - lia.
 Qed.
 
 End Agreement.

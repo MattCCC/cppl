@@ -16,8 +16,11 @@
    evaluator's. They answer alike, as NativeUnrRealize asks. The three
    lemmas `method_runs`, `subscript_runs` and `span_runs` carry every
    theorem of NativeUnrBufferAgreement over; the theorems after them do it
-   for each member function, and keep the premises of that module. Nothing
-   is said where the library operation is undefined. *)
+   for each member function, and keep the premises of that module. Each
+   takes the host's invariant `kept` about the cells it holds as buffers
+   (`owned`) and gives it back for the store the call ends in, so a host
+   can go on from there. Nothing is said where the library operation is
+   undefined. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeCxxHeap NativeCxxHeapLogic NativeKernelProgram NativeUnrTarget NativeUnrBufferMachine
@@ -34,9 +37,13 @@ Variables E E' machine : platform.
 Hypothesis alike : forall op i ds, serve E' op i ds = serve machine op i ds.
 Variable enter : positive -> list rv -> NativeUnrMachine.command.
 Variable open : NativeUnrMachine.lambda -> list rv -> NativeUnrMachine.command.
+(* The client cells that hold a buffer (NativeUnrBufferMachine.view). *)
+Variable owned : nat -> bool.
 Local Abbreviation L := kernel_layout.
 Local Abbreviation F := kernel_anatomy.
 Local Abbreviation does := (bwp E (kernel_buffer E)).
+Local Abbreviation view := (NativeUnrBufferMachine.view F owned).
+Local Abbreviation kept := (NativeUnrBufferAgreement.kept E owned).
 (* From the program, in the store s, the machine reaches the outcome. *)
 Local Abbreviation arrives := (NativeUnrRealize.reaches machine enter open).
 
@@ -63,102 +70,118 @@ Proof.
 Qed.
 
 (* size(). *)
-Theorem size_runs : forall t a g data xs cap h, buffer_at E t a g data xs cap h ->
+Theorem size_runs : forall t a g data xs cap h, kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
   does (member_call F 89 true false false (at_cell a) []) h (fun ns h' res =>
-    arrives (Some (Returned (view F h') (RVal (VSize (List.length xs)))))
-      (NativeUnrLibrary.call_method L MSize (RLoc (at_cell a)) []) (view F h)).
+    kept h' /\
+    arrives (Some (Returned (view h') (RVal (VSize (List.length xs)))))
+      (NativeUnrLibrary.call_method L MSize (RLoc (at_cell a)) []) (view h)).
 Proof.
-  intros t a g data xs cap h H. eapply bwp_mono; [exact (size_agrees E E' t a g data xs cap h H)|].
-  intros ns h' res (_ & _ & _ & Lib). exact (method_runs _ _ _ _ _ Lib).
+  intros t a g data xs cap h K Own H.
+  eapply bwp_mono; [exact (size_agrees E E' owned t a g data xs cap h Own H)|].
+  intros ns h' res (-> & _ & _ & Lib). split; [exact K | exact (method_runs _ _ _ _ _ Lib)].
 Qed.
 (* operator[] within the size: the place of the element in the buffer. *)
-Theorem index_runs : forall t a g data xs cap i h, buffer_at E t a g data xs cap h -> word i ->
-  i < List.length xs ->
+Theorem index_runs : forall t a g data xs cap i h, kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
+  word i -> i < List.length xs ->
   does (member_call F 93 true false false (at_cell a) [HVal (VSize i)]) h (fun ns h' res =>
-    arrives (Some (Returned (view F h') (RLoc (Place a (Some g) [PIdx i]))))
-      (NativeUnrLibrary.subscript (RLoc (at_cell a)) (VSize i)) (view F h)).
+    kept h' /\
+    arrives (Some (Returned (view h') (RLoc (Place a (Some g) [PIdx i]))))
+      (NativeUnrLibrary.subscript (RLoc (at_cell a)) (VSize i)) (view h)).
 Proof.
-  intros t a g data xs cap i h H W Lt. eapply bwp_mono; [exact (index_agrees E t a g data xs cap i h H W)|].
-  intros ns h' res (_ & Out). rewrite (proj2 (Nat.ltb_lt _ _) Lt) in Out.
-  destruct Out as (r & _ & _ & Lib). exact (subscript_runs _ _ _ _ Lib).
+  intros t a g data xs cap i h K Own H W Lt.
+  eapply bwp_mono; [exact (index_agrees E owned t a g data xs cap i h Own H W)|].
+  intros ns h' res (Same & Out). rewrite (proj2 (Nat.ltb_lt _ _) Lt) in Out.
+  destruct Out as (r & _ & _ & Lib).
+  split; [exact (kept_seen E owned h h' Same K) | exact (subscript_runs _ _ _ _ Lib)].
 Qed.
 (* operator std::span<const T>(): the span over the buffer. *)
-Theorem span_converts : forall t a g data xs cap h, buffer_at E t a g data xs cap h ->
+Theorem span_converts : forall t a g data xs cap h, kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
   does (member_call F 92 true false false (at_cell a) []) h (fun ns h' res =>
-    arrives (Some (Returned (view F h') (VSpan (Place a (Some g) []) 0 (List.length xs))))
-      (NativeUnrLibrary.into L RSpan (RLoc (at_cell a))) (view F h)).
+    kept h' /\
+    arrives (Some (Returned (view h') (VSpan (Place a (Some g) []) 0 (List.length xs))))
+      (NativeUnrLibrary.into L RSpan (RLoc (at_cell a))) (view h)).
 Proof.
-  intros t a g data xs cap h H. eapply bwp_mono; [exact (span_agrees E E' t a g data xs cap h H)|].
-  intros ns h' res (_ & r & _ & _ & Lib). exact (span_runs _ _ _ Lib).
+  intros t a g data xs cap h K Own H.
+  eapply bwp_mono; [exact (span_agrees E E' owned t a g data xs cap h Own H)|].
+  intros ns h' res (-> & r & _ & _ & Lib). split; [exact K | exact (span_runs _ _ _ Lib)].
 Qed.
 (* pop_back() on a buffer that is not empty. *)
 Theorem pop_back_runs : forall t a g data x xs cap h,
-  buffer_at E t a g data (x :: xs) cap h -> others_apart a data h ->
+  kept h -> owned a = true -> buffer_at E t a g data (x :: xs) cap h ->
   does (member_call F 98 true false true (at_cell a) []) h (fun ns h' res =>
-    arrives (Some (Returned (view F h') (RVal VUnit)))
-      (NativeUnrLibrary.call_method L MPopBack (RLoc (at_cell a)) []) (view F h)).
+    kept h' /\
+    arrives (Some (Returned (view h') (RVal VUnit)))
+      (NativeUnrLibrary.call_method L MPopBack (RLoc (at_cell a)) []) (view h)).
 Proof.
-  intros t a g data x xs cap h H Ap.
-  eapply bwp_mono; [exact (pop_back_agrees E E' t a g data (x :: xs) cap h H Ap)|].
-  intros ns h' res (_ & _ & _ & Lib). exact (method_runs _ _ _ _ _ Lib).
+  intros t a g data x xs cap h K Own H.
+  eapply bwp_mono; [exact (pop_back_agrees E E' owned t a g data (x :: xs) cap h K Own H)|].
+  intros ns h' res (_ & _ & K' & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
 Qed.
 (* clear(). *)
-Theorem clear_runs : forall t a g data xs cap h, buffer_at E t a g data xs cap h -> others_apart a data h ->
+Theorem clear_runs : forall t a g data xs cap h, kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
   does (member_call F 99 true false true (at_cell a) []) h (fun ns h' res =>
-    arrives (Some (Returned (view F h') (RVal VUnit)))
-      (NativeUnrLibrary.call_method L MClear (RLoc (at_cell a)) []) (view F h)).
+    kept h' /\
+    arrives (Some (Returned (view h') (RVal VUnit)))
+      (NativeUnrLibrary.call_method L MClear (RLoc (at_cell a)) []) (view h)).
 Proof.
-  intros t a g data xs cap h H Ap. eapply bwp_mono; [exact (clear_agrees E E' t a g data xs cap h H Ap)|].
-  intros ns h' res (_ & _ & _ & Lib). exact (method_runs _ _ _ _ _ Lib).
+  intros t a g data xs cap h K Own H.
+  eapply bwp_mono; [exact (clear_agrees E E' owned t a g data xs cap h K Own H)|].
+  intros ns h' res (_ & _ & K' & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
 Qed.
 (* What a member function that may ask for storage ends in. *)
 Definition ended (h' : hstore) (res : ending hrv) : outcome state rv :=
-  match res with Normal _ => Returned (view F h') (RVal VUnit) | Thrown e => Raised (view F h') e end.
+  match res with Normal _ => Returned (view h') (RVal VUnit) | Thrown e => Raised (view h') e end.
 (* reserve(k). *)
 Theorem reserve_runs : forall t a g data xs cap r h,
-  buffer_at E t a g data xs cap h -> others_apart a data h -> word r ->
+  kept h -> owned a = true -> buffer_at E t a g data xs cap h -> word r ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (r <= cap \/ (Z.of_nat r <= max_size E t)%Z) ->
   does (member_call F 95 true true true (at_cell a) [HVal (VSize r)]) h (fun ns h' res =>
+    kept h' /\
     arrives (Some (ended h' res))
-      (NativeUnrLibrary.call_method L MReserve (RLoc (at_cell a)) [RVal (VSize r)]) (view F h)).
+      (NativeUnrLibrary.call_method L MReserve (RLoc (at_cell a)) [RVal (VSize r)]) (view h)).
 Proof.
-  intros t a g data xs cap r h H Ap W Ans Mx.
-  eapply bwp_mono; [exact (reserve_agrees E E' t a g data xs cap r h H Ap W Ans Mx)|].
-  intros ns h' res P. apply method_runs. unfold ended.
-  destruct res as [r0|e]; [exact (proj2 (proj2 (proj2 P))) | exact (proj2 (proj2 (proj2 P)))].
+  intros t a g data xs cap r h K Own H W Ans Mx.
+  eapply bwp_mono; [exact (reserve_agrees E E' owned t a g data xs cap r h K Own H W Ans Mx)|].
+  intros ns h' res P. unfold ended. destruct res as [r0|e].
+  - destruct P as (_ & _ & K' & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
+  - destruct P as (_ & K' & _ & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
 Qed.
 (* push_back(const T&). *)
 Theorem push_back_copy_runs : forall t a g data xs cap l p v h,
-  buffer_at E t a g data xs cap h -> others_apart a data h ->
+  kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
   spot_fetch h l = Some v -> old_spot (next (autos h)) (next (blocks h)) l -> settled L t v ->
-  copying v <> CopyMoved -> fetch (memory (view F h)) p = Some v ->
+  copying v <> CopyMoved -> fetch (memory (view h)) p = Some v ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (forall ds, serve E' (S (next (client h))) 0 ds = serve E (S (next (client h))) 0 ds) ->
   (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   does (member_call F 96 true true true (at_cell a) [HLoc l]) h (fun ns h' res =>
+    kept h' /\
     arrives (Some (ended h' res))
-      (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RLoc p]) (view F h)).
+      (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RLoc p]) (view h)).
 Proof.
-  intros t a g data xs cap l p v h H Ap Fl Old Sv Cp Fp Ans Same Mx.
+  intros t a g data xs cap l p v h K Own H Fl Old Sv Cp Fp Ans Same Mx.
   eapply bwp_mono;
-    [exact (push_back_copy_agrees E E' t a g data xs cap l p v h H Ap Fl Old Sv Cp Fp Ans Same Mx)|].
-  intros ns h' res P. apply method_runs. unfold ended, pushed_agrees in *.
-  destruct res as [r0|e]; [exact (proj2 (proj2 P)) | exact (proj2 (proj2 (proj2 P)))].
+    [exact (push_back_copy_agrees E E' owned t a g data xs cap l p v h K Own H Fl Old Sv Cp Fp Ans Same Mx)|].
+  intros ns h' res P. unfold ended, pushed_agrees in *. destruct res as [r0|e].
+  - destruct P as (_ & (data' & cap' & _ & K') & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
+  - destruct P as (_ & K' & _ & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
 Qed.
 (* push_back(T&&) of a prvalue. *)
 Theorem push_back_move_runs : forall t a g data xs cap v h,
-  buffer_at E t a g data xs cap h -> others_apart a data h -> settled L t v ->
+  kept h -> owned a = true -> buffer_at E t a g data xs cap h -> settled L t v ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   does (member_call F 97 true true true (at_cell a) [HVal v]) h (fun ns h' res =>
+    kept h' /\
     arrives (Some (ended h' res))
-      (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RVal v]) (view F h)).
+      (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RVal v]) (view h)).
 Proof.
-  intros t a g data xs cap v h H Ap Sv Ans Mx.
-  eapply bwp_mono; [exact (push_back_move_agrees E E' t a g data xs cap v h H Ap Sv Ans Mx)|].
-  intros ns h' res P. apply method_runs. unfold ended, pushed_agrees in *.
-  destruct res as [r0|e]; [exact (proj2 (proj2 P)) | exact (proj2 (proj2 (proj2 P)))].
+  intros t a g data xs cap v h K Own H Sv Ans Mx.
+  eapply bwp_mono; [exact (push_back_move_agrees E E' owned t a g data xs cap v h K Own H Sv Ans Mx)|].
+  intros ns h' res P. unfold ended, pushed_agrees in *. destruct res as [r0|e].
+  - destruct P as (_ & (data' & cap' & _ & K') & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
+  - destruct P as (_ & K' & _ & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
 Qed.
 
 End Runs.
