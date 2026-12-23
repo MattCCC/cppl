@@ -24,9 +24,11 @@
    `guarded_program_is_source` asks the parser and the elaboration for the
    whole guarded text, by computation.
 
-   Not here: the guard of Context::define and the handlers of type_of and
-   normalize (context.cpp, parts A and B of the RFC). Their text is in the
-   RFC only. *)
+   This is the change of check.cpp alone. NativeKernelGuardDefineText has the
+   guard of Context::define in context.cpp and the program with both files
+   changed; `check` runs there as it does here
+   (NativeKernelGuardDefineRun.candidate_check_runs). The handlers of type_of
+   and normalize (part B of the RFC) are in the RFC only. *)
 From Stdlib Require Import String List ZArith Bool.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxLexer NativeCxxParser NativeCxxValue
   NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxElaboration NativeKernelText
