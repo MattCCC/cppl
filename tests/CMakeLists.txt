@@ -575,6 +575,12 @@ target_link_libraries(unit_draft_authority_test PRIVATE cppl_frontend cppl_elabo
 cppl_add_unit_test(unit_default_arguments_test unit/default_arguments_test.cpp)
 target_link_libraries(unit_default_arguments_test PRIVATE cppl_frontend cppl_elaboration cppl_diagnostics)
 
+# A declaration of another file stands at an offset of that file, which names
+# nothing the unit's own text has at the same offset (SPEC.md REFINEOBL-001,
+# TEMPLATE-001).
+cppl_add_unit_test(unit_imported_offsets_test unit/imported_offsets_test.cpp)
+target_link_libraries(unit_imported_offsets_test PRIVATE cppl_clang)
+
 cppl_add_unit_test(unit_abi_snapshot_test unit/abi_snapshot_test.cpp)
 target_link_libraries(unit_abi_snapshot_test PRIVATE cppl_clang)
 
@@ -1513,6 +1519,8 @@ cppl_add_script_test(negative_cross_tu negative/cross_tu.sh)
 # unit's kernel checks (SPEC.md TU-004, LAW-007).
 cppl_add_script_test(e2e_law_exchange e2e/law_exchange.sh)
 cppl_add_script_test(e2e_named_modules e2e/named_modules.sh)
+cppl_add_script_test(e2e_imported_offsets e2e/imported_offsets.sh)
+cppl_add_script_test(negative_imported_offsets negative/imported_offsets.sh)
 add_test(NAME e2e_math_library
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_math_library"
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/../tools/math/check.sh"

@@ -526,6 +526,8 @@ asserting-attribute-parameter	clang/src/asserting_attributes.cpp	if (kind == CXC
 asserting-attribute-redeclaration	clang/src/asserting_attributes.cpp	verified.push_back(clang_getCanonicalCursor(declaration));	verified.push_back(declaration);	^negative_verified_functions$
 asserting-attribute-closure	clang/src/asserting_attributes.cpp	const bool closure = 	const bool closure = false && 	^negative_verified_functions$
 asserting-attribute-own-text	clang/src/asserting_attributes.cpp	&& clang_File_isEqual(file, own) == 0;	&& clang_File_isEqual(file, own) == 0 && false;	^unit_resource_hardening_test$
+offset-of-another-file	clang/src/refinements.cpp	    return offset_elsewhere(file, offset);	    return static_cast<std::size_t>(offset) + (offset_elsewhere(file, offset) & 0U);	^unit_imported_offsets_test$|^negative_imported_offsets$
+offset-at-macro-expansion	clang/src/refinements.cpp	    if (clang_Location_isFromMainFile(resolved) != 0) {	    if (clang_Location_isFromMainFile(resolved) != 0 && false) {	^unit_imported_offsets_test$
 attribute-cleanup	clang/src/asserting_attributes.cpp	if (kind == CXCursor_UnexposedAttr && attribute_name(cursor) == "cleanup") {	if (false && kind == CXCursor_UnexposedAttr && attribute_name(cursor) == "cleanup") {	^negative_verified_functions$
 unsafe-revokes-call-capabilities	compiler/obligations/src/contracts_conditions.cpp	scope.unsafe = location;	(void)location;	^negative_unsafe_boundary$
 unsafe-exit-paths	clang/src/unsafe.cpp	    for (const CXCursor exit : std::views::reverse(exits)) {	    for (const CXCursor exit : std::views::reverse(std::vector<CXCursor>{})) {	^negative_unsafe_boundary$|^negative_switch_statements$|^negative_control_effects_adversarial$
