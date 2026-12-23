@@ -1,7 +1,8 @@
 (* The machine on the kernel's own text. Every function below the heap level
    meets the conditions of NativeUnrProgram, so what the evaluator says a call
-   ends with is what the machine's run of that call ends with, whatever answers
-   and orders the platform gives. The evaluator is asked about a platform that
+   ends with is what every run of the machine of that call ends with, whatever
+   answers and orders the platform gives and whatever order is picked where the
+   platform is not asked. The evaluator is asked about a platform that
    answers alike and takes the operands of a group in the same order, but names
    it by a larger number, one that stands for no trial of a single operand. *)
 From Stdlib Require Import List String ZArith Bool Arith Factorial Lia.
@@ -72,16 +73,17 @@ Proof.
   - unfold kernel_enter, Text.function_body, Text.function_program. rewrite F. reflexivity.
 Qed.
 
-(* A call and its complete run. *)
+(* A call and its complete runs: whatever is picked on the way, the run ends
+   as the evaluator's one. *)
 Theorem call_runs : forall E i args d s o, kernel (choosing_as E) i args d s = Some o ->
   match o with
-  | Returned _ _ => exists es, runs E kernel_enter kernel_open (Running (Invoke i args Return) [] s) es (Stopped o)
-  | Raised _ e => exists es, runs E kernel_enter kernel_open (Running (Invoke i args Return) [] s) es (Stopped o) /\ paid E e es
+  | Returned _ _ => comes E kernel_enter kernel_open (Running (Invoke i args Return) [] s) (Stopped o)
+  | Raised _ e => leads E kernel_enter kernel_open (paid E e) (Running (Invoke i args Return) [] s) (Stopped o)
   | Undefined | Terminated => True
   end.
 Proof.
   intros E i args d s o H. pose proof (kernel_realized E d d i args s) as R. change (kernel_at (choosing_as E) d i args d s) with
     (kernel (choosing_as E) i args d s) in R. rewrite H in R. destruct o as [t r|t e| |]; try exact I.
-  - destruct (R Return []) as [es W]. eexists. eapply runs_last; [exact W | reflexivity].
-  - destruct (R Return []) as [es [W P]]. eexists. split; [eapply runs_last; [exact W | reflexivity] | exact (paid_before _ _ _ _ P)].
+  - eapply comes_trans; [exact (R Return [])|]. eapply comes_one. intros pick. reflexivity.
+  - eapply leads_behind; [apply paid_lasting | exact (R Return []) |]. eapply comes_one. intros pick. reflexivity.
 Qed.

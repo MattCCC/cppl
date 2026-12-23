@@ -547,8 +547,15 @@ Definition switch (v : value) (groups : list (list (option value) * prog control
 End Layout.
 
 (* Operands. An operand is a constant, the name of an object or an action, and
-   it may name an object to be moved from. *)
-Record operand := Operand { kind : role; spends : bool; act : prog rv }.
+   it may name an object to be moved from. One that rests is said to do
+   nothing: to hand on, in no step, a value that no store decides. An operand
+   of which that is true is settled; NativeUnrSource says it of the forms it
+   is true of (NativeUnrOrder.rests_settled). *)
+Record operand := Operand { kind : role; spends : bool; rests : bool; act : prog rv }.
+Definition settled (u : operand) : Prop := rests u = true -> exists r, forall k : rv -> command, act u k = k r.
+(* The operands that may do something. *)
+Fixpoint working (us : list operand) : nat :=
+  match us with [] => O | u :: us => if rests u then working us else S (working us) end.
 Fixpoint concerned (us : list operand) : nat :=
   match us with [] => O | u :: us => match kind u with Constant => concerned us | _ => S (concerned us) end end.
 Definition acts (u : operand) : bool := match kind u with NativeCxxOperands.Action => true | _ => spends u end.
@@ -561,16 +568,25 @@ Fixpoint each {A} (us : list (nat * operand)) (got : list (nat * rv)) (k : list 
 Definition in_any_order {A} (choice : nat) (us : list operand) (k : list rv -> prog A) : prog A :=
   each (ordered (List.length us) choice (indexed 0 us)) []
     (fun got => match gathered (List.length us) 0 got with Some rs => k rs | None => fault Control end).
-(* The platform names the order. That of a braced list is fixed
-   ([dcl.init.list]/4), and a group with a moved operand is run as written. *)
+(* The order of a braced list is fixed ([dcl.init.list]/4). Of another group
+   the platform names the order where no operand is moved from. Where one is,
+   the evaluator asks nobody and goes from left to right, and here the order is
+   that of the pick (Arrange) if at most one operand may do something: every
+   order then gives what the order as written gives (NativeUnrOrder). A group
+   with a moved operand beside two that may do something is run as written, the
+   one order of it the evaluator has an outcome for: that this is the outcome
+   of its other orders is not proven. *)
 Definition operands {A} (braced : bool) (us : list operand) (k : list rv -> prog A) : prog A :=
-  if interfere us && negb (braced || existsb spends us)
-  then n <- choose ; in_any_order n us k else in_turn us k.
+  if interfere us && negb braced then
+    if existsb spends us then
+      if Nat.leb (working us) 1 then fun c => Arrange (fun n => in_any_order n us k c) else in_turn us k
+    else n <- choose ; in_any_order n us k
+  else in_turn us k.
 (* An operand of a built-in operator that acts must leave the store as it was:
    anything else is a change unsequenced with the other operand
    ([intro.execution]/10). *)
 Definition unsequenced (u : operand) : operand :=
   match kind u with
   | NativeCxxOperands.Action =>
-      Operand (kind u) (spends u) (fun k => Remember (fun M => act u (fun r => Unchanged M (k r))))
+      Operand (kind u) (spends u) false (fun k => Remember (fun M => act u (fun r => Unchanged M (k r))))
   | _ => u end.

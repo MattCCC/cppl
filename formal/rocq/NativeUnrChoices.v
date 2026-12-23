@@ -2,7 +2,10 @@
    and answers of the allocator may be chosen as the run comes to them, freely
    each time: some platform chooses all of them in advance, since every question
    is asked at a time of its own. So starts on all platforms leave out no run in
-   which something else is chosen on the way. *)
+   which something else is chosen on the way. The same holds of the picks, the
+   orders the platform is not asked for: some sequence names those of a run
+   beforehand (NativeUnrMachine.runs_drawn), so that free_drawn has the three
+   kinds of choice chosen on the way. *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeCxxOperands NativeUnrMachine.
@@ -46,12 +49,12 @@ Proof. intros a [[|[b c] M] n] t H; cbn in H; [discriminate|]. destruct (Nat.eqb
 
 (* A question moves the clock on by one; any other step leaves it, and is the
    same step on every platform. *)
-Lemma clock_moves : forall t r x e y, step_on t r x = Some (e, y) ->
-  ((ended y \/ clock y = clock x) /\ forall t' r', step_on t' r' x = Some (e, y)) \/
+Lemma clock_moves : forall t r pick x e y, step_on t r pick x = Some (e, y) ->
+  ((ended y \/ clock y = clock x) /\ forall t' r', step_on t' r' pick x = Some (e, y)) \/
   (clock y = S (clock x) /\ ~ ended y /\
-   forall t' r', t' (clock x) = t (clock x) -> r' (clock x) = r (clock x) -> step_on t' r' x = Some (e, y)).
+   forall t' r', t' (clock x) = t (clock x) -> r' (clock x) = r (clock x) -> step_on t' r' pick x = Some (e, y)).
 Proof.
-  intros t r x e y H. pose proof H as Same.
+  intros t r pick x e y H. pose proof H as Same.
   Ltac unasked Same := left; split; [first [left; exact I | right; reflexivity] | intros t' r'; exact Same].
   destruct x as [c K s|e0 K s|o]; cbn [step] in H; [| |discriminate].
   - destruct c; cbn [perform] in H; try solve [injection H as <- <-; unasked Same].
@@ -84,34 +87,43 @@ Qed.
 Lemma runs_later : forall t r x es z, runs_on t r x es z -> forall t' r',
   (forall n, clock x <= n -> t' n = t n /\ r' n = r n) -> runs_on t' r' x es z.
 Proof.
-  intros t r x es z R. induction R as [x|x e y es z S R IH]; intros t' r' Same; [constructor|].
+  intros t r x es z R. induction R as [x|pick x e y es z S R IH]; intros t' r' Same; [constructor|].
   destruct (Same (clock x) (le_n _)) as [T A].
-  destruct (clock_moves t r x e y S) as [[Still Any]|(On & Not & Asked)].
+  destruct (clock_moves t r pick x e y S) as [[Still Any]|(On & Not & Asked)].
   - eapply Next; [exact (Any t' r')|]. destruct Still as [End|Still].
-    + inversion R as [w|w a v rs w' S']; subst; [constructor|]. destruct y; try contradiction. discriminate S'.
+    + inversion R as [w|pick' w a v rs w' S']; subst; [constructor|]. destruct y; try contradiction. discriminate S'.
     + apply IH. intros n L. apply Same. lia.
   - eapply Next; [exact (Asked t' r' T A)|]. apply IH. intros n L. apply Same. lia.
 Qed.
 
-(* Each step of a free run may be one of another platform. *)
+(* Each step of a free run may be one of another platform, and its pick any. *)
 Inductive freely : config -> list event -> config -> Prop :=
 | Free_end x : freely x [] x
-| Free_step t r x e y es z : step_on t r x = Some (e, y) -> freely y es z -> freely x (e :: es) z.
+| Free_step t r pick x e y es z : step_on t r pick x = Some (e, y) -> freely y es z -> freely x (e :: es) z.
 
 Theorem free_covered : forall x es z, freely x es z -> exists t r, runs_on t r x es z.
 Proof.
-  intros x es z F. induction F as [x|t r x e y es z S F [t1 [r1 R]]]; [exists (turn E), (refuses E); constructor|].
-  destruct (clock_moves t r x e y S) as [[_ Any]|(On & _ & Asked)].
+  intros x es z F. induction F as [x|t r pick x e y es z S F [t1 [r1 R]]]; [exists (turn E), (refuses E); constructor|].
+  destruct (clock_moves t r pick x e y S) as [[_ Any]|(On & _ & Asked)].
   - exists t1, r1. eapply Next; [exact (Any t1 r1) | exact R].
   - exists (fun n => if Nat.eqb n (clock x) then t n else t1 n), (fun n => if Nat.eqb n (clock x) then r n else r1 n).
     eapply Next; [apply Asked; rewrite Nat.eqb_refl; reflexivity|].
     apply (runs_later t1 r1); [exact R|]. intros n L. destruct (Nat.eqb_spec n (clock x)) as [->|]; [lia | split; reflexivity].
 Qed.
+(* The three kinds of choice at once: a platform and a sequence of picks, of
+   which the run is the one run. The sequence may be given up to where the run
+   starts. *)
+Theorem free_drawn : forall x es z, freely x es z -> forall n before,
+  exists t r sigma, (forall i, i < n -> sigma i = before i) /\ drawn (answering E t r) enter open sigma n x es z.
+Proof.
+  intros x es z F n before. destruct (free_covered x es z F) as (t & r & R).
+  destruct (runs_drawn _ _ _ _ _ _ R n before) as (sigma & Same & D). exists t, r, sigma. exact (conj Same D).
+Qed.
 
 (* Undefined behaviour is never met in silence. *)
-Lemma undefined_step : forall x e, step E enter open x = Some (e, Stopped Undefined) -> exists op, e = Fault op.
+Lemma undefined_step : forall pick x e, step E enter open pick x = Some (e, Stopped Undefined) -> exists op, e = Fault op.
 Proof.
-  intros [c K s|e0 K s|o] e H; cbn [step] in H; [| |discriminate].
+  intros pick [c K s|e0 K s|o] e H; cbn [step] in H; [| |discriminate].
   - destruct c; cbn [perform] in H;
       repeat match type of H with context [match ?x with _ => _ end] => destruct x end;
       unfold wrong in H; try discriminate H; injection H as <-; eexists; reflexivity.
@@ -121,9 +133,9 @@ Qed.
 Theorem undefined_faults : forall x es, runs E enter open x es (Stopped Undefined) -> x <> Stopped Undefined ->
   exists before op, es = before ++ [Fault op].
 Proof.
-  intros x es R. remember (Stopped Undefined) as z eqn:Z. induction R as [x|x e y es z S R IH]; intros N; [contradiction|]. subst z.
-  inversion R as [w|w a v rs w' S' R']; subst.
-  - destruct (undefined_step _ _ S) as [op ->]. now exists [], op.
+  intros x es R. remember (Stopped Undefined) as z eqn:Z. induction R as [x|pick x e y es z S R IH]; intros N; [contradiction|]. subst z.
+  inversion R as [w|pick' w a v rs w' S' R']; subst.
+  - destruct (undefined_step _ _ _ S) as [op ->]. now exists [], op.
   - destruct (IH eq_refl) as (before & op & E'); [intros ->; discriminate S'|]. rewrite E'. now exists (e :: before), op.
 Qed.
 End Choices.

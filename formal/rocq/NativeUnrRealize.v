@@ -2,9 +2,12 @@
    evaluator is realized by a program when, wherever the computation returns, the
    machine comes from the program to what follows it, with the same value and
    the same store, and wherever it throws, the machine is unwinding that
-   exception in that store. The machine is started in any frame and with any
-   continuation, so the statement composes; nothing is said where the evaluator
-   found no meaning or did not look far enough.
+   exception in that store. It comes there whatever is picked on the way
+   (NativeUnrMachine.leads): the evaluator has one order for a group the
+   machine takes in any, and its outcome is that of them all. The machine is
+   started in any frame and with any continuation, so the statement composes;
+   nothing is said where the evaluator found no meaning or did not look far
+   enough.
 
    An exception for want of storage has its cause on the way: the platform
    refused a request made there. *)
@@ -34,42 +37,43 @@ Hypothesis alike : forall op i ds, serve evaluator op i ds = serve platform_ op 
 Variable enter : positive -> list rv -> command.
 Variable open : lambda -> list rv -> command.
 Variable near : nat.
-Local Abbreviation steps := (runs platform_ enter open).
+Local Abbreviation leads := (leads platform_ enter open).
+Local Abbreviation comes := (comes platform_ enter open).
 
 Definition paid (e : exception_kind) (es : list event) : Prop := storage_failure e = true -> caused platform_ es e.
-Lemma paid_within : forall e before es after, paid e es -> paid e (before ++ es ++ after).
+Lemma paid_lasting : forall e, lasting (paid e).
 Proof. intros e before es after P S. apply caused_within, P, S. Qed.
-Lemma paid_later : forall e before es, paid e es -> paid e (before ++ es).
-Proof. intros e before es P. rewrite <- (app_nil_r es). apply paid_within, P. Qed.
-Lemma paid_before : forall e es after, paid e es -> paid e (es ++ after).
-Proof. intros e es after P. exact (paid_within e [] es after P). Qed.
 
 Definition reaches {A} (o : option (outcome state A)) (p : L.prog A) (s : state) : Prop :=
   match o with
-  | Some (Returned t a) => forall k K, exists es, steps (Running (p k) K s) es (Running (k a) K t)
-  | Some (Raised t e) => forall k K, exists es, steps (Running (p k) K s) es (Unwound e K t) /\ paid e es
+  | Some (Returned t a) => forall k K, comes (Running (p k) K s) (Running (k a) K t)
+  | Some (Raised t e) => forall k K, leads (paid e) (Running (p k) K s) (Unwound e K t)
   | _ => True
   end.
 Definition realizes {A} (m : exec A) (p : L.prog A) : Prop := forall s, reaches (m near s) p s.
 
+(* One operation, the same whatever is picked. *)
+Ltac forth := eapply comes_step; [intros ?; reflexivity|].
+Ltac forth_paid := eapply leads_step; [apply paid_lasting | intros ?; reflexivity|].
+Ltac lastly := eapply comes_one; intros ?; reflexivity.
+
 Lemma realizes_ret : forall A (a : A), realizes (ret a) (L.done a).
-Proof. intros A a s k K. exists []. constructor. Qed.
+Proof. intros A a s k K. apply Arrived. exact I. Qed.
 Lemma realizes_undefined : forall A (p : L.prog A), realizes undefined p.
 Proof. intros A p s. exact I. Qed.
 Lemma realizes_diverge : forall A (p : L.prog A), realizes diverge p.
 Proof. intros A p s. exact I. Qed.
 Lemma realizes_throw : forall A e, storage_failure e = false -> realizes (A := A) (raise e) (L.throw e).
 Proof.
-  intros A e H s k K. exists [NativeUnrTarget.Action Throw]. split; [apply runs_one; reflexivity | intros S; congruence].
+  intros A e H s k K. eapply leads_one; [intros pick; reflexivity | intros S; congruence].
 Qed.
 Lemma realizes_sequel : forall A B (m : exec A) (p : L.prog A) (f : A -> exec B) (q : A -> L.prog B),
   realizes m p -> (forall a, realizes (f a) (q a)) -> realizes (chain m f) (L.sequel p q).
 Proof.
   intros A B m p f q M F s. unfold chain. specialize (M s). destruct (m near s) as [[t a|t e| |]|]; try exact I.
-  - specialize (F a t). destruct (f a near t) as [[u b|u e| |]|]; try exact I; intros k K;
-      destruct (M (fun x => q x k) K) as [es R].
-    + destruct (F k K) as [fs S]. exists (es ++ fs). exact (runs_trans _ _ _ _ _ _ _ _ R S).
-    + destruct (F k K) as [fs [S P]]. exists (es ++ fs). split; [exact (runs_trans _ _ _ _ _ _ _ _ R S) | apply paid_later, P].
+  - specialize (F a t). destruct (f a near t) as [[u b|u e| |]|]; try exact I; intros k K.
+    + exact (comes_trans _ _ _ _ _ _ (M (fun x => q x k) K) (F k K)).
+    + exact (leads_before _ _ _ _ _ _ _ (paid_lasting e) (M (fun x => q x k) K) (F k K)).
   - intros k K. exact (M (fun x => q x k) K).
 Qed.
 Lemma realizes_catching : forall A (m : exec A) p h h', realizes m p ->
@@ -77,63 +81,54 @@ Lemma realizes_catching : forall A (m : exec A) p h h', realizes m p ->
   realizes (catching m h) (L.catching p h').
 Proof.
   intros A m p h h' M H s. unfold catching. specialize (M s). destruct (m near s) as [[t a|t e| |]|]; try exact I.
-  - intros k K. destruct (M (fun a => Leave (k a)) (Handler (fun e => match h' e with Some c => Some (c k) | None => None end) :: K)) as [es R].
-    exists (NativeUnrTarget.Action Control :: (es ++ [NativeUnrTarget.Action Control])). eapply Next; [reflexivity|].
-    eapply runs_last; [exact R | reflexivity].
+  - intros k K. forth.
+    eapply comes_trans; [exact (M (fun a => Leave (k a)) (Handler (fun e => match h' e with Some c => Some (c k) | None => None end) :: K))|].
+    lastly.
   - specialize (H e). destruct (h e) as [c|] eqn:Eh; destruct (h' e) as [q|] eqn:Eh'; try contradiction.
     + specialize (H t). destruct (c near t) as [[u b|u f| |]|]; try exact I; intros k K;
-        destruct (M (fun a => Leave (k a)) (Handler (fun e => match h' e with Some c => Some (c k) | None => None end) :: K)) as [es [R P]].
-      * destruct (H k K) as [fs S].
-        exists (NativeUnrTarget.Action Control :: (es ++ [if storage_failure e then CatchStorage else NativeUnrTarget.Action Control]) ++ fs).
-        eapply Next; [reflexivity|]. eapply runs_trans; [|exact S]. eapply runs_last; [exact R|]. cbn [step unwind]. rewrite Eh'. reflexivity.
-      * destruct (H k K) as [fs [S Q]].
-        exists (NativeUnrTarget.Action Control :: (es ++ [if storage_failure e then CatchStorage else NativeUnrTarget.Action Control]) ++ fs).
-        split; [|exact (paid_later _ (_ :: _) _ Q)].
-        eapply Next; [reflexivity|]. eapply runs_trans; [|exact S]. eapply runs_last; [exact R|]. cbn [step unwind]. rewrite Eh'. reflexivity.
-    + intros k K. destruct (M (fun a => Leave (k a)) (Handler (fun e => match h' e with Some c => Some (c k) | None => None end) :: K)) as [es [R P]].
-      exists (NativeUnrTarget.Action Control :: (es ++ [NativeUnrTarget.Action Unwind])). split; [|exact (paid_within _ [_] _ _ P)].
-      eapply Next; [reflexivity|]. eapply runs_last; [exact R|]. cbn [step unwind]. rewrite Eh'. reflexivity.
+        specialize (M (fun a => Leave (k a)) (Handler (fun e => match h' e with Some c => Some (c k) | None => None end) :: K)).
+      * forth. eapply comes_trans; [exact (leads_comes _ _ _ _ _ _ M)|].
+        eapply comes_step; [intros pick; cbn [step unwind]; rewrite Eh'; reflexivity | exact (H k K)].
+      * forth_paid. eapply leads_before; [apply paid_lasting | exact (leads_comes _ _ _ _ _ _ M) |].
+        eapply leads_step; [apply paid_lasting | intros pick; cbn [step unwind]; rewrite Eh'; reflexivity | exact (H k K)].
+    + intros k K. forth_paid.
+      eapply leads_behind; [apply paid_lasting
+        | exact (M (fun a => Leave (k a)) (Handler (fun e => match h' e with Some c => Some (c k) | None => None end) :: K)) |].
+      eapply comes_one. intros pick. cbn [step unwind]. rewrite Eh'. reflexivity.
 Qed.
 Lemma realizes_quiet : forall A (m : exec A) p, realizes m p -> realizes (quiet m) (L.quiet p).
 Proof.
   intros A m p M s. unfold quiet. specialize (M s). destruct (m near s) as [[t a|t e| |]|]; try exact I.
-  intros k K. destruct (M (fun a => Leave (k a)) (Noexcept :: K)) as [es R].
-  exists (NativeUnrTarget.Action Control :: (es ++ [NativeUnrTarget.Action Control])). eapply Next; [reflexivity|].
-  eapply runs_last; [exact R | reflexivity].
+  intros k K. forth. eapply comes_trans; [exact (M (fun a => Leave (k a)) (Noexcept :: K))|]. lastly.
 Qed.
 Lemma realizes_cell : forall A v (m : place -> exec A) p, (forall q, realizes (m q) (p q)) ->
   realizes (with_cell v m) (L.with_cell v p).
 Proof.
   intros A v m p M s. unfold with_cell. specialize (M (at_cell (next s)) (born v s)). unfold born in M.
   destruct (m _ _ _) as [[t a|t e| |]|]; try exact I.
-  - destruct (release (next s) t) as [t'|] eqn:R; [|exact I]. intros k K.
-    destruct (M (fun a => Leave (k a)) (Automatic (next s) :: K)) as [es S].
-    exists (BeginCell v :: (es ++ [EndCell (next s)])). eapply Next; [reflexivity|]. eapply runs_last; [exact S|].
-    cbn [step perform]. rewrite R. reflexivity.
-  - destruct (release (next s) t) as [t'|] eqn:R; [|exact I]. intros k K.
-    destruct (M (fun a => Leave (k a)) (Automatic (next s) :: K)) as [es [S P]].
-    exists (BeginCell v :: (es ++ [EndCell (next s)])). split; [|exact (paid_within _ [_] _ _ P)].
-    eapply Next; [reflexivity|]. eapply runs_last; [exact S|]. cbn [step unwind]. rewrite R. reflexivity.
+  - destruct (release (next s) t) as [t'|] eqn:R; [|exact I]. intros k K. forth.
+    eapply comes_trans; [exact (M (fun a => Leave (k a)) (Automatic (next s) :: K))|].
+    eapply comes_one. intros pick. cbn [step perform]. rewrite R. reflexivity.
+  - destruct (release (next s) t) as [t'|] eqn:R; [|exact I]. intros k K. forth_paid.
+    eapply leads_behind; [apply paid_lasting | exact (M (fun a => Leave (k a)) (Automatic (next s) :: K)) |].
+    eapply comes_one. intros pick. cbn [step unwind]. rewrite R. reflexivity.
 Qed.
 Lemma realizes_destroying : forall A d q (m : exec A) p, realizes d q -> realizes m p -> realizes (destroying d m) (L.destroying q p).
 Proof.
   intros A d q m p D M s. unfold destroying. specialize (M s). destruct (m near s) as [[t a|t e| |]|]; try exact I.
   - pose proof (realizes_quiet _ _ _ D t) as Q. unfold quiet in Q. destruct (d near t) as [[u []|u f| |]|]; try exact I.
-    intros k K. destruct (M (fun a => Leave (L.quiet q (fun _ => k a))) (Destructor (q (fun _ => Cleaned)) :: K)) as [es R].
-    destruct (Q (fun _ => k a) K) as [fs S].
-    exists (NativeUnrTarget.Action Control :: ((es ++ [NativeUnrTarget.Action Control]) ++ fs)). eapply Next; [reflexivity|].
-    eapply runs_trans; [|exact S]. eapply runs_last; [exact R | reflexivity].
+    intros k K. forth.
+    eapply comes_trans; [exact (M (fun a => Leave (L.quiet q (fun _ => k a))) (Destructor (q (fun _ => Cleaned)) :: K))|].
+    forth. exact (Q (fun _ => k a) K).
   - specialize (D t). destruct (d near t) as [[u []|u f| |]|]; try exact I.
-    intros k K. destruct (M (fun a => Leave (L.quiet q (fun _ => k a))) (Destructor (q (fun _ => Cleaned)) :: K)) as [es [R P]].
-    destruct (D (fun _ => Cleaned) (Unwinding e :: K)) as [fs S].
-    exists (NativeUnrTarget.Action Control :: ((es ++ [NativeUnrTarget.Action Destroy]) ++ (fs ++ [NativeUnrTarget.Action Destroy]))).
-    split; [|rewrite <- app_assoc; exact (paid_within _ [_] _ _ P)].
-    eapply Next; [reflexivity|]. eapply runs_trans; [eapply runs_last; [exact R | reflexivity]|].
-    eapply runs_last; [exact S | reflexivity].
+    intros k K. forth_paid.
+    eapply leads_behind; [apply paid_lasting
+      | exact (M (fun a => Leave (L.quiet q (fun _ => k a))) (Destructor (q (fun _ => Cleaned)) :: K)) |].
+    forth. eapply comes_trans; [exact (D (fun _ => Cleaned) (Unwinding e :: K))|]. lastly.
 Qed.
 
 (* One operation on the store. *)
-Ltac one := let k := fresh in let K := fresh in intros k K; eexists; apply runs_one; cbn [step perform].
+Ltac one := let k := fresh in let K := fresh in intros k K; eapply comes_one; intros ?; cbn [step perform].
 Lemma realizes_load : forall p, realizes (load p) (L.load p).
 Proof.
   intros p s. unfold load, reaches. destruct (fetch (memory s) p) as [v|] eqn:F; [|exact I].
@@ -162,14 +157,14 @@ Qed.
 Lemma realizes_acquire : forall ds, realizes (acquire evaluator ds) (L.acquire ds).
 Proof.
   intros ds s. unfold acquire, reaches. rewrite alike. destruct (serve platform_ (next s) 0 ds) as [e|] eqn:F.
-  - intros k K. exists [RequestAt (next s) 0 ds]. split.
-    + apply runs_one. unfold L.acquire. cbn [step perform]. rewrite F. reflexivity.
+  - intros k K. eapply leads_one.
+    + intros pick. unfold L.acquire. cbn [step perform]. rewrite F. reflexivity.
     + intros _. exists (next s), 0, ds. split; [left; reflexivity | exact F].
   - one. unfold L.acquire. cbn [perform]. rewrite F. reflexivity.
 Qed.
 Lemma realizes_make_shared : realizes (make_shared evaluator) L.make_shared.
 Proof.
-  apply realizes_sequel; [apply realizes_acquire|]. intros _ s k K. eexists. apply runs_one. reflexivity.
+  apply realizes_sequel; [apply realizes_acquire|]. intros _ s k K. lastly.
 Qed.
 
 Hint Resolve realizes_ret realizes_undefined realizes_diverge realizes_load realizes_peek realizes_store realizes_part
@@ -344,68 +339,66 @@ Lemma realizes_repeat : forall c c' b b' t t', realizes c c' -> realizes b b' ->
 Proof.
   intros c c' b b' t t' C B T s. unfold repeat, L.repeat, reaches.
   set (turn := c' _). pose (last := fun o => match o with
-    | Some (Returned u x) => forall k K, exists es, steps (Running turn (Turns turn k :: K) s) es (Running (k x) K u)
-    | Some (Raised u e) => forall k K, exists es, steps (Running turn (Turns turn k :: K) s) es (Unwound e K u) /\ paid e es
+    | Some (Returned u x) => forall k K, comes (Running turn (Turns turn k :: K) s) (Running (k x) K u)
+    | Some (Raised u e) => forall k K, leads (paid e) (Running turn (Turns turn k :: K) s) (Unwound e K u)
     | _ => True end).
   enough (H : last (repeat_at near c b t near s)).
-  { unfold last in H. destruct (repeat_at _ _ _ _ _ _) as [[u x|u e| |]|]; try exact I; intros k K; destruct (H k K) as [es R].
-    - exists (NativeUnrTarget.Action Control :: es). eapply Next; [reflexivity | exact R].
-    - destruct R as [R P]. exists (NativeUnrTarget.Action Control :: es). split; [eapply Next; [reflexivity | exact R] | exact (paid_later _ [_] _ P)]. }
+  { unfold last in H. destruct (repeat_at _ _ _ _ _ _) as [[u x|u e| |]|]; try exact I; intros k K.
+    - forth. exact (H k K).
+    - forth_paid. exact (H k K). }
   unfold last. clear last. generalize near at 1 as turns. intros turns. revert s.
   induction turns as [|turns IH]; intros s; cbn [repeat_at]; [exact I|]. unfold chain at 1.
   specialize (C s). destruct (c near s) as [[s1 go|s1 e| |]|]; try exact I.
-  2: { intros k K. unfold turn at 1. destruct (C (fun go : bool => if go then b' (fun c => match c with
+  2: { intros k K. unfold turn at 1. eapply leads_behind; [apply paid_lasting
+         | exact (C (fun go : bool => if go then b' (fun c => match c with
          | CBreak => Turn (Some CNext) | CReturn r => Turn (Some (CReturn r)) | CNext | CContinue => t' (fun _ => Turn None) end)
-         else Turn (Some CNext)) (Turns turn k :: K)) as [es [R P]].
-       exists (es ++ [NativeUnrTarget.Action Unwind]). split; [eapply runs_last; [exact R | reflexivity] | apply paid_before, P]. }
+         else Turn (Some CNext)) (Turns turn k :: K)) |].
+       lastly. }
   destruct go.
-  2: { intros k K. unfold turn at 1. destruct (C (fun go : bool => if go then b' (fun c => match c with
+  2: { intros k K. unfold turn at 1. eapply comes_trans; [exact (C (fun go : bool => if go then b' (fun c => match c with
          | CBreak => Turn (Some CNext) | CReturn r => Turn (Some (CReturn r)) | CNext | CContinue => t' (fun _ => Turn None) end)
-         else Turn (Some CNext)) (Turns turn k :: K)) as [es R].
-       exists (es ++ [NativeUnrTarget.Action Control]). eapply runs_last; [exact R | reflexivity]. }
+         else Turn (Some CNext)) (Turns turn k :: K))|].
+       lastly. }
   unfold chain at 1. specialize (B s1).
-  assert (First : forall k K, exists es, steps (Running turn (Turns turn k :: K) s) es
+  assert (First : forall k K, comes (Running turn (Turns turn k :: K) s)
     (Running (b' (fun c => match c with
          | CBreak => Turn (Some CNext) | CReturn r => Turn (Some (CReturn r)) | CNext | CContinue => t' (fun _ => Turn None) end)) (Turns turn k :: K) s1)).
   { intros k K. unfold turn at 1. exact (C (fun go : bool => if go then b' (fun c => match c with
          | CBreak => Turn (Some CNext) | CReturn r => Turn (Some (CReturn r)) | CNext | CContinue => t' (fun _ => Turn None) end)
          else Turn (Some CNext)) (Turns turn k :: K)). }
   destruct (b near s1) as [[s2 x|s2 e| |]|]; try exact I.
-  2: { intros k K. destruct (First k K) as [es R].
-       destruct (B (fun c => match c with
-         | CBreak => Turn (Some CNext) | CReturn r => Turn (Some (CReturn r)) | CNext | CContinue => t' (fun _ => Turn None) end) (Turns turn k :: K)) as [fs [S P]].
-       exists (es ++ fs ++ [NativeUnrTarget.Action Unwind]). split; [|apply paid_within, P].
-       eapply runs_trans; [exact R|]. eapply runs_last; [exact S | reflexivity]. }
-  assert (Second : forall k K, exists es, steps (Running turn (Turns turn k :: K) s) es
+  2: { intros k K. eapply leads_before; [apply paid_lasting | exact (First k K) |].
+       eapply leads_behind; [apply paid_lasting | exact (B (fun c => match c with
+         | CBreak => Turn (Some CNext) | CReturn r => Turn (Some (CReturn r)) | CNext | CContinue => t' (fun _ => Turn None) end) (Turns turn k :: K)) |].
+       lastly. }
+  assert (Second : forall k K, comes (Running turn (Turns turn k :: K) s)
     (Running match x with
          | CBreak => Turn (Some CNext) | CReturn r => Turn (Some (CReturn r)) | CNext | CContinue => t' (fun _ => Turn None) end (Turns turn k :: K) s2)).
-  { intros k K. destruct (First k K) as [es R].
-    destruct (B (fun c => match c with
-         | CBreak => Turn (Some CNext) | CReturn r => Turn (Some (CReturn r)) | CNext | CContinue => t' (fun _ => Turn None) end) (Turns turn k :: K)) as [fs S].
-    exists (es ++ fs). exact (runs_trans _ _ _ _ _ _ _ _ R S). }
+  { intros k K. eapply comes_trans; [exact (First k K)|].
+    exact (B (fun c => match c with
+         | CBreak => Turn (Some CNext) | CReturn r => Turn (Some (CReturn r)) | CNext | CContinue => t' (fun _ => Turn None) end) (Turns turn k :: K)). }
   assert (Again : forall o, o = match t near s2 with
       | Some (Returned v _) => repeat_at turns c b t near v
       | Some (Raised v e) => Some (Raised v e) | Some Undefined => Some Undefined | Some Terminated => Some Terminated | None => None end ->
-    (forall k K, exists es, steps (Running turn (Turns turn k :: K) s) es (Running (t' (fun _ => Turn None)) (Turns turn k :: K) s2)) ->
+    (forall k K, comes (Running turn (Turns turn k :: K) s) (Running (t' (fun _ => Turn None)) (Turns turn k :: K) s2)) ->
     match o with
-    | Some (Returned u x) => forall k K, exists es, steps (Running turn (Turns turn k :: K) s) es (Running (k x) K u)
-    | Some (Raised u e) => forall k K, exists es, steps (Running turn (Turns turn k :: K) s) es (Unwound e K u) /\ paid e es
+    | Some (Returned u x) => forall k K, comes (Running turn (Turns turn k :: K) s) (Running (k x) K u)
+    | Some (Raised u e) => forall k K, leads (paid e) (Running turn (Turns turn k :: K) s) (Unwound e K u)
     | _ => True end).
   { intros o -> Third. specialize (T s2). destruct (t near s2) as [[s3 y|s3 e| |]|]; try exact I.
-    - specialize (IH s3). destruct (repeat_at turns c b t near s3) as [[u z|u e| |]|]; try exact I; intros k K;
-        destruct (Third k K) as [es R]; destruct (T (fun _ => Turn None) (Turns turn k :: K)) as [fs S]; destruct (IH k K) as [gs U].
-      + exists ((es ++ (fs ++ [NativeUnrTarget.Action Control])) ++ gs). eapply runs_trans; [|exact U]. eapply runs_trans; [exact R|].
-        eapply runs_last; [exact S | reflexivity].
-      + destruct U as [U P]. exists ((es ++ (fs ++ [NativeUnrTarget.Action Control])) ++ gs). split; [|apply paid_later, P].
-        eapply runs_trans; [|exact U]. eapply runs_trans; [exact R|]. eapply runs_last; [exact S | reflexivity].
-    - intros k K. destruct (Third k K) as [es R]. destruct (T (fun _ => Turn None) (Turns turn k :: K)) as [fs [S P]].
-      exists (es ++ fs ++ [NativeUnrTarget.Action Unwind]). split; [|apply paid_within, P].
-      eapply runs_trans; [exact R|]. eapply runs_last; [exact S | reflexivity]. }
+    - specialize (IH s3). destruct (repeat_at turns c b t near s3) as [[u z|u e| |]|]; try exact I; intros k K.
+      + eapply comes_trans; [exact (Third k K)|]. eapply comes_trans; [exact (T (fun _ => Turn None) (Turns turn k :: K))|].
+        forth. exact (IH k K).
+      + eapply leads_before; [apply paid_lasting | exact (Third k K) |].
+        eapply leads_before; [apply paid_lasting | exact (T (fun _ => Turn None) (Turns turn k :: K)) |].
+        forth_paid. exact (IH k K).
+    - intros k K. eapply leads_before; [apply paid_lasting | exact (Third k K) |].
+      eapply leads_behind; [apply paid_lasting | exact (T (fun _ => Turn None) (Turns turn k :: K)) |]. lastly. }
   destruct x as [| | |r].
   - exact (Again _ eq_refl Second).
-  - intros k K. destruct (Second k K) as [es R]. exists (es ++ [NativeUnrTarget.Action Control]). eapply runs_last; [exact R | reflexivity].
+  - intros k K. eapply comes_trans; [exact (Second k K)|]. lastly.
   - exact (Again _ eq_refl Second).
-  - intros k K. destruct (Second k K) as [es R]. exists (es ++ [NativeUnrTarget.Action Control]). eapply runs_last; [exact R | reflexivity].
+  - intros k K. eapply comes_trans; [exact (Second k K)|]. lastly.
 Qed.
 Lemma realizes_for_each : forall ps b b', (forall p, realizes (b p) (b' p)) -> realizes (for_each ps b) (L.for_each ps b').
 Proof.
