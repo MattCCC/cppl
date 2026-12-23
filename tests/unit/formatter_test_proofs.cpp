@@ -120,6 +120,45 @@ CPPL_TEST(a_nested_split_keeps_its_brace_off_a_line_comment_in_its_header) {
                               "            {\n"
                               "                Flag::on => {\n") != std::string::npos);
 }
+
+// SPEC: CASE-006 PROOF-012
+// A line break inside a string literal, a raw one or one continued with a
+// backslash, is part of its value, and so is the whitespace after it. The
+// statement holding the literal is indented with its arm or its binding's
+// body; the lines the literal continues on are copied as written, a blank one
+// among them.
+CPPL_TEST(a_string_literal_holding_a_line_break_is_copied_as_written_in_an_arm) {
+    const std::string formatted = formatted_once(unformatted_fixture("arm_strings"));
+    CPPL_CHECK(formatted.find("        true => {\n"
+                              "            assume h : n == 4ul;\n"
+                              "            exact stays(n, sizeof(R\"(a\n"
+                              "b)\"));\n"
+                              "        }\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("            exact stays(n, sizeof(R\"(a\n"
+                              "\n"
+                              "   b\n"
+                              " )\"));\n"
+                              "        }\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("\n{\n"
+                              "    let all : n == 4ul ==> n == sizeof(R\"(a\n"
+                              "b)\") = {\n"
+                              "        assume h : n == 4ul;\n"
+                              "        exact stays(n, sizeof(R\"(a\n"
+                              "b)\"));\n"
+                              "    }\n"
+                              "    exact all;\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("        true => {\n"
+                              "            let all : n == 4ul ==> n == sizeof(R\"(a\n"
+                              "b)\") = {\n"
+                              "                assume h : n == 4ul;\n"
+                              "                exact stays(n, sizeof(R\"(a\n"
+                              "b)\"));\n"
+                              "            }\n"
+                              "            exact all;\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("            exact stays(n, sizeof(\"a\\\n"
+                              "   b\"));\n"
+                              "        }\n") != std::string::npos);
+}
 #endif
 
 // SPEC: CASE-017

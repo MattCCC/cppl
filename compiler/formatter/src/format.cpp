@@ -240,8 +240,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
             continue;
         }
         if (overlaps_request(block)) {
-            if (std::optional<FormatEdit> edit = make_arm_edit(request.text, stream.comments(), region);
-                edit.has_value()) {
+            if (std::optional<FormatEdit> edit = make_arm_edit(request.text, stream, region); edit.has_value()) {
                 edits.push_back(std::move(*edit));
             }
         }
