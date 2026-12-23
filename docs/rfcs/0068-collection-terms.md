@@ -133,9 +133,11 @@ All 39 theorems are closed under the global context.
 
 `tools/formal/replay_driver.ml` rebuilds the guards in scope of every read for
 the extracted `gcheck`. The body of a term sees the guard of its `within` like
-the consequent of an implication. The extracted checker computes no term: a
-terminal edge or a Law over a quotient that mentions one is left to the native
-reader.
+the consequent of an implication. The extracted checker computes no term. A
+terminal edge whose Law mentions one is left to the native reader, and so is a
+Law over a quotient that mentions a term over a variable or a definition. A
+closed term is one constant of a Law over a quotient, which needs its
+equivalence and independence claims as any other.
 
 ## Driver
 

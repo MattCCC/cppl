@@ -72,7 +72,19 @@ if(CPPL_BUILD_COQ_REPLAY)
                 bash "${CMAKE_SOURCE_DIR}/tests/e2e/math_proof_induction.sh" $<TARGET_FILE:cppl>
                 "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/formal_coq_math_proof_induction" "${CPPL_DEFAULT_CLANG}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/compare-evidence.sh")
-    set_tests_properties(formal_coq_typed_laws formal_coq_math_proof_induction PROPERTIES
+    # SCHEMA-007, SCHEMA-029, SCHEMA-076, SCHEMA-086, COLLTERM-001. The corpora
+    # of the other readings the reference checker decides again, compared alike.
+    set(compared formal_coq_typed_laws formal_coq_math_proof_induction)
+    foreach(laws collection_constructions collection_literals collection_notation collection_terms
+            math_proof_bool_cases math_types typed_quotients)
+        add_test(NAME formal_coq_${laws}
+            COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_${laws}"
+                    bash "${CMAKE_SOURCE_DIR}/tests/e2e/${laws}.sh" $<TARGET_FILE:cppl>
+                    "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/formal_coq_${laws}" "${CPPL_DEFAULT_CLANG}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/compare-evidence.sh")
+        list(APPEND compared formal_coq_${laws})
+    endforeach()
+    set_tests_properties(${compared} PROPERTIES
         LABELS "formal;kernel;differential" TIMEOUT ${CPPL_TEST_TIMEOUT}
         ENVIRONMENT "CPPL_NATIVE_RECHECK=$<TARGET_FILE:cppl-recheck>;CPPL_REPLAY_EMITTER=$<TARGET_FILE:cppl-coq-replay>;CPPL_REFERENCE_CHECKER=${CPPL_REPLAY_CHECKER}")
 endif()

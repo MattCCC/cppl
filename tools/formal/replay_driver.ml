@@ -295,7 +295,11 @@ let cases ctx given conclusion goal =
    Witnesses::resolve. The body of a collection term sees the guard of its
    `within` like the consequent of an implication (COLLTERM-001,
    COLLTERM-003). The guard at the witness position must be the bound
-   of exactly this read: `lt(i, size(s))` or `contains(s, i)`. *)
+   of exactly this read: `lt(i, size(s))` or `contains(s, i)`. A condition
+   of the model does not depend on a read. The bound of a collection or an
+   index that is itself read is therefore a guard without a code, and the
+   witness of a read from one is left to the reader, while each read inside
+   both is checked. *)
 let rec guarded = function
   | Form [Atom "guard_witness"; _] -> true
   | Form xs -> Stdlib.List.exists guarded xs
@@ -324,7 +328,7 @@ let guard_scope formulas =
         GCond (number (condition s i))
     | Form [Atom "contains"; Atom "0"; s; i] when not (witnessed i || witnessed s) ->
         GCond (number (condition s i))
-    | Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; w]] ->
+    | Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; w]] when not (witnessed i || witnessed s) ->
         GIff (GAtom (number 0, [((number (condition s i), nat w), number 0)]), scope [s; i])
     | Form (Atom "transport" :: _) as n when guarded n -> raise Nonlogical
     | Form (Atom _ :: Atom _ :: children) -> scope children
@@ -549,9 +553,10 @@ let terminal earlier ctx premises conclusion edge goal =
    the same kind are the claims a Law may cite. A quotient anywhere but as
    the type of a parameter or of a bound variable, an equality that is not
    between two values of one quotient and a written `quotient_eq` refuse
-   the Law; a node the reader expands or resolves, a dependent type and a
-   lift argument that is not a parameter of its exact type leave the
-   verdict to the reader alone. *)
+   the Law; a node over a slot that the reader expands or resolves, such as
+   a collection term, a dependent type and a lift argument that is not a
+   parameter of its exact type leave the verdict to the reader alone. A
+   node that names no slot and no definition is one constant. *)
 let rec mentions tag = function
   | Form (Atom t :: _) when t = tag -> true
   | Form xs -> Stdlib.List.exists (mentions tag) xs
@@ -569,8 +574,6 @@ let rec admitted = function
 let quotient_operations = ["add"; "sub"; "mul"; "toInt"; "size"; "value"; "fst"; "snd"; "pair"; "natSub";
                            "natDiv"; "natMod"; "truncDiv"; "truncMod"; "euclidDiv"; "euclidMod"]
 let quotient_law earlier kind ctx given conclusion entries =
-  let observes tag = Stdlib.List.exists (mentions tag) (conclusion :: given) in
-  if Stdlib.List.exists observes collection_terms then raise Nonlogical;
   let codes = Stdlib.Hashtbl.create 64 in
   let intern w =
     match Stdlib.Hashtbl.find_opt codes w with

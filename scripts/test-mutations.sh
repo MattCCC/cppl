@@ -3183,8 +3183,9 @@ replay-guard-scope	tools/formal/replay_driver.ml	gcheck (number 32) [] (skeleton
 replay-guard-disjunction	tools/formal/replay_driver.ml	-> GOr (skeleton a, skeleton b)	-> GAnd (skeleton a, skeleton b)	^formal_coq_typed_replay_boundary$
 replay-guard-read	tools/formal/replay_driver.ml	GAtom (number 0, [((number (condition s i), nat w), number 0)])	GAtom (number 0, [])	^formal_coq_typed_replay_boundary$
 replay-guard-term	tools/formal/replay_driver.ml	Form [Atom ("imp" | "within"); Atom "0"; a; b]	Form [Atom "imp"; Atom "0"; a; b]	^formal_coq_typed_replay_boundary$
+replay-guard-row	tools/formal/replay_driver.ml	Form [Atom "guard_witness"; w]] when not (witnessed i || witnessed s) ->	Form [Atom "guard_witness"; w]] ->	^formal_coq_typed_replay_boundary$
+replay-guard-inner	tools/formal/replay_driver.ml	| Form (Atom _ :: Atom _ :: children) -> scope children	| Form (Atom _ :: Atom _ :: _ :: _) -> GTop	^formal_coq_typed_replay_boundary$
 replay-terminal-term	tools/formal/replay_driver.ml	when Stdlib.List.mem tag collection_terms -> true	when Stdlib.List.mem tag [] -> true	^formal_coq_typed_replay_boundary$
-replay-quotient-term	tools/formal/replay_driver.ml	if Stdlib.List.exists observes collection_terms then raise Nonlogical;	if Stdlib.List.exists observes [] then raise Nonlogical;	^formal_coq_typed_replay_boundary$
 replay-index-check	tools/formal/replay_driver.ml	if not (index_check entries hs g) then	if not (index_check entries hs g || true) then	^formal_coq_typed_replay_boundary$
 replay-index-equation	tools/formal/replay_driver.ml	IndexEq (index_slot a, index_slot b)	IndexEq (index_slot a, index_slot a)	^formal_coq_typed_replay_boundary$
 replay-terminal-check	tools/formal/replay_driver.ml	if not (terminal_check (scope ctx) hs g steps sedge) then	if not (terminal_check (scope ctx) hs g steps sedge || true) then	^formal_coq_typed_replay_boundary$
