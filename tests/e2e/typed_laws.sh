@@ -130,6 +130,18 @@ refuse() {
         exit 1
     fi
 }
+# varied BASE NAME LINE...: the unit NAME.cpp written out in
+# fixtures/negative/typed_laws is the unit BASE except for the LINEs, each as
+# `diff` prints it: `< ` before a line of BASE, `> ` before a line of NAME.cpp.
+varied() {
+    local base=$1 name=$2
+    shift 2
+    if [[ $(diff "$base" "$fixtures/$name.cpp" | grep '^[<>]') != "$(printf '%s\n' "$@")" ]]; then
+        echo "$fixtures/$name.cpp is not $base with these lines changed:" >&2
+        printf '%s\n' "$@" >&2
+        exit 1
+    fi
+}
 # SCHEMA-004,067. Substitutions are simultaneous at each edge.
 cat > logical.cpp <<'CPP'
 law detach(@Prop P,@Prop Q) expects(P ==> Q,P) proves(Q);
@@ -1771,11 +1783,29 @@ sed '6s/(insert 5)/(insert 4)/' product-use.ev > wrong-unit.ev
 reject_artifact product-use.ev wrong-unit.ev wrong-unit.log
 sed '7s/(iterate 2)/(iterate 0)/' product-use.ev > wrong-iteration.ev
 reject_artifact product-use.ev wrong-iteration.ev wrong-iteration.log
-sed '/forall(A a,A b){d.combine(a,b)/d' products.cpp | refuse 'not proven'
-sed 's/d.combine(x,z)==d.neutral/d.combine(y,z)==d.neutral/' products.cpp | refuse 'not proven'
-sed 's/d.repeat(n,y)/d.repeat(n,x)/' products.cpp | refuse 'kernel-rejection'
-sed 's/i+@N(1)/i+@N(2)/' products.cpp | refuse 'kernel-rejection'
-sed 's/d.repeat(@N(0),a)==d.neutral/d.repeat(@N(0),a)==a/' products.cpp | refuse 'kernel-rejection'
+# Each of these units is refused: products.cpp without commutativity, with
+# the inverse of another element, with one operand twice in the conclusion,
+# with a step of two, and with a base that is not the neutral element.
+varied products.cpp products_without_commutativity \
+    '<             forall(A a,A b){d.combine(a,b)==d.combine(b,a)},' \
+    '<             forall(A a,A b){d.combine(a,b)==d.combine(b,a)},'
+refuse 'not proven' < "$fixtures/products_without_commutativity.cpp"
+varied products.cpp products_inverse_of_another \
+    '<             d.combine(x,y)==d.neutral,d.combine(x,z)==d.neutral)' \
+    '>             d.combine(x,y)==d.neutral,d.combine(y,z)==d.neutral)'
+refuse 'not proven' < "$fixtures/products_inverse_of_another.cpp"
+varied products.cpp products_repeated_operand \
+    '<     proves(d.repeat(n,d.combine(x,y))==d.combine(d.repeat(n,x),d.repeat(n,y)));' \
+    '>     proves(d.repeat(n,d.combine(x,y))==d.combine(d.repeat(n,x),d.repeat(n,x)));'
+refuse 'kernel-rejection' < "$fixtures/products_repeated_operand.cpp"
+varied products.cpp products_step_of_two \
+    '<             forall(@N i,A a){d.repeat(i+@N(1),a)==d.combine(d.repeat(i,a),a)})' \
+    '>             forall(@N i,A a){d.repeat(i+@N(2),a)==d.combine(d.repeat(i,a),a)})'
+refuse 'kernel-rejection' < "$fixtures/products_step_of_two.cpp"
+varied products.cpp products_base_not_neutral \
+    '<             forall(A a){d.repeat(@N(0),a)==d.neutral},' \
+    '>             forall(A a){d.repeat(@N(0),a)==a},'
+refuse 'kernel-rejection' < "$fixtures/products_base_not_neutral.cpp"
 
 # RFC 0051. Declaration-local slots and all actual indices survive import.
 cat > telescope.cpp <<'CPP'
@@ -1985,9 +2015,19 @@ grep -Fq '(forall_elim 5 ' collections.ev
 if grep -Eq 'dimensionUse|useCount|sameResult|@Sized|@Map' collections.ii; then exit 1; fi
 sed 's/(forall_elim 5 /(forall_elim 4 /' collections.ev > wrong-reflection.ev
 reject_artifact collections.ev wrong-reflection.ev wrong-reflection.log
-sed 's/bool> e,@Map/bool> e,@Fn<A,A,bool> f,@Map/;s/getCount(v,A,e,k,y,i)/getCount(v,A,f,k,y,i)/' collections.cpp |
-    refuse 'kernel-rejection'
-sed 's/,at(k,y,w)==i)/)/' collections.cpp | refuse 'kernel-rejection'
+# Each of these units is refused: collections.cpp with `getCount` applied to a
+# decision of which nothing is assumed, and without the premise that states
+# the value at the key.
+varied collections.cpp collections_other_decision \
+    '< law useCount(@Level v,@Type<v> A,@Fn<A,A,bool> e,@Map<A,@N> k,A y,@N i)' \
+    '> law useCount(@Level v,@Type<v> A,@Fn<A,A,bool> e,@Fn<A,A,bool> f,@Map<A,@N> k,A y,@N i)' \
+    '<     proves(i==at(k,y,w)) { exact getCount(v,A,e,k,y,i); }' \
+    '>     proves(i==at(k,y,w)) { exact getCount(v,A,f,k,y,i); }'
+refuse 'kernel-rejection' < "$fixtures/collections_other_decision.cpp"
+varied collections.cpp collections_without_value \
+    '<     expects(forall(A a,A b){holds(e(a,b)) <==> (a==b)},w:contains(k,y),at(k,y,w)==i)' \
+    '>     expects(forall(A a,A b){holds(e(a,b)) <==> (a==b)},w:contains(k,y))'
+refuse 'kernel-rejection' < "$fixtures/collections_without_value.cpp"
 sed '6s/(sized 0 (rigid 2)/(sized 0 (rigid 1)/' collections.ev > bad-sort.ev
 reject_artifact collections.ev bad-sort.ev bad-sort.log
 sed '9s/(iff 0 /(imp 0 /' collections.ev > bad-reflection.ev
@@ -2281,7 +2321,13 @@ if grep -E '^law .*([Rr]eflexive|Symmetric|Transitive|Independent)' quotients.cp
 grep -Fq '16 proven assumption-free' consumer-q.log
 grep -Fq 'typed Law imported from' consumer-q.ev
 if sed -n '6,9p' consumer-q.ev | grep -q 'typed Law imported from'; then exit 1; fi
-sed 's/x + @Z(1)/x + @Z(2)/' quotients.cpp > changed-q.cpp
+# With another lift the unit proves its 16 obligations, and the three that
+# depend on the lift (lines 9 to 11 of the evidence) take nothing from the
+# interface.
+varied quotients.cpp quotients_changed_lift \
+    '< @lift successor(Q x) : @Z = x + @Z(1);' \
+    '> @lift successor(Q x) : @Z = x + @Z(2);'
+cp "$fixtures/quotients_changed_lift.cpp" changed-q.cpp
 "$cppl" -std=c++20 -fsyntax-only changed-q.cpp --cppl-import-interface=quotients.cppli \
     --cppl-emit-evidence=changed-q.ev
 "$recheck" changed-q.ev > changed-q.log
