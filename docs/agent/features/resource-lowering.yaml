@@ -167,6 +167,7 @@ tests:
     - tests/fixtures/memory_safety/reference_calls.cpp
     - tests/fixtures/memory_safety/reference_program.cpp
     - tests/fixtures/memory_safety/written_types.cpp
+    - tests/fixtures/memory_safety/member_values.cpp
     - tests/unit/written_operands_test.cpp
   negative:
     - tests/fixtures/memory_safety/loop_refused.cpp
@@ -213,5 +214,6 @@ tests:
     - tests/fixtures/negative/resource_member_contents/across_call.cpp
     - tests/fixtures/negative/resource_member_contents/of_this.cpp
     - tests/fixtures/negative/resource_member_contents/constructed.cpp
+    - tests/fixtures/negative/resource_member_contents/member_values_unknown.cpp
   mutation:
     - scripts/test-mutations.sh
