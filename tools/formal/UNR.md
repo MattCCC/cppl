@@ -363,12 +363,14 @@ assumptions of what follows, and all are closed.
 | `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room, the new buffer as a represented one, and the two limits of a count: that of the platform and that of the text | `NativeUnrBufferAgreement` |
 | `NativeUnrBufferClient` | The host's store under a step of client code: a read, a write (also into an element of a buffer), the clock, the beginning and the end of a cell, each against the store client code sees, and each keeping `kept` | `NativeUnrBufferAgreement`, `NativeUnrBufferAnswers` |
 | `NativeUnrBufferReply` | `member_pol`, what the host says to the machine of `source_host` for a member call: the reply read off the header at the count of the call | `NativeUnrBufferAnswers`, `NativeUnrPlatforms` |
+| `NativeUnrBufferHost` | The host as a machine P beside the machine of `source_host`: its steps, how it is seen, where `source_host` strays, and that every step but the first and the last of a member call is doomed, silent or shown | `NativeUnrBufferClient`, `NativeUnrBufferBound`, `NativeUnrBufferReply`, `NativeUnrMachine`, `NativeUnrAdaptive` |
 
 The third column is the order in which the modules are built: each rests on the
-modules named there and on what those rest on. Only `NativeUnrBufferRuns` and
-`NativeUnrBufferReply` rest on the machine of `source_host`. A change to
-`NativeUnrMachine`, `NativeUnrLibrary`, `NativeUnrRealize` or
-`NativeUnrPlatforms` reaches no other module of the table.
+modules named there and on what those rest on. Only `NativeUnrBufferRuns`,
+`NativeUnrBufferReply` and `NativeUnrBufferHost` rest on the machine of
+`source_host`. A change to `NativeUnrMachine`, `NativeUnrLibrary`,
+`NativeUnrRealize`, `NativeUnrPlatforms` or `NativeUnrAdaptive` reaches no
+other module of the table.
 
 A contract holds for every platform and every store in which the buffer is
 represented. `buffer_at` says what that is: the header is the content of the
@@ -576,20 +578,19 @@ holds it.
   (`renewed`). Client code then sees the write `source_host` makes into its
   sequence, and the host has no write exactly where `source_host` has none: a
   generation that has passed, an index at or past the size, a path the
-  element does not have (`assigned_inside`, `assigned_shows`). The class
-  reaches an element as `const`, so the kernel's text has no such write. With
-  the lemma the simulation does not need that fact.
-  It needs a smaller one. `kept` says that every element is settled, because
-  growth moves every element and the contracts of the member functions are
-  stated for settled ones. A write into an element keeps `kept` if the
-  elements the cell then shows are settled (`assigned_inside`), and only
-  then (`kept_settled`).
+  element does not have (`assigned_inside`, `assigned_shows`).
+  `kept` says that every element is settled, because growth moves every
+  element and the contracts of the member functions are stated for settled
+  ones. So a write into an element keeps `kept` if the elements the cell
+  then shows are settled (`assigned_inside`), and only then
+  (`kept_settled`). The class reaches an element as `const`, so the kernel's
+  text has no such write, and the host as a machine does not follow one:
+  there a write at any place of a buffer's cell is a stray.
   At the place of a whole buffer the host has no write (`assigned_whole`).
   `source_host` would replace its sequence there, and the class gives client
   code no such operation: copy and move are deleted. That the kernel's text
-  never does it, and never leaves an element that is not settled, is not
-  proved here. The inventory `kernel_uses_covered` says so of the syntax and
-  of no run.
+  never writes into a buffer's cell is not proved here. The inventory
+  `kernel_uses_covered` says so of the syntax and of no run.
 * The clock moves with `ticked`.
 * A cell begins with `declared`. A buffer's cell begins with the header the
   default constructor returns and joins `owned`; client code sees the empty
@@ -604,8 +605,74 @@ holds it.
 can take the set from its frames. A store without a buffer has `kept` when its
 cells have distinct names below the counter (`kept_none`).
 
-The host itself is not written. These are statements about one operation on a
-store, and none is about a run of client code.
+These are statements about one operation on a store. `NativeUnrBufferHost`
+puts the operations into a machine.
+
+### The host as a machine
+
+`NativeUnrBufferHost` is the machine P of the lemma for FrameBuffer. Its
+commands, frames and events are those of `NativeUnrMachine`, so client code is
+the same program in P and in A. A configuration is one of three kinds.
+
+| Configuration | What it holds |
+| --- | --- |
+| `PRunning`, `PUnwound` | Client code runs: the command or the exception, the frames, the set `own` of cells that hold a buffer, and the host's store |
+| `PInside` | A member function runs: the call that is pending, and a configuration of `NativeUnrBufferMachine` |
+| `PStopped` | An outcome, in the store client code sees |
+
+A step of client code is the step of `NativeUnrMachine.perform` or `unwind`
+with the host's operation of `NativeUnrBufferClient` on the store. A call
+`Invoke i args` is one of three things, and `join own i args` says which.
+
+* `JOutside`: a function of client code, or a library function on a cell the
+  host does not hold. The host enters it as A does.
+* `JMember`: a member function of the class on a buffer the host holds. The
+  host runs the text `j_text (member own h i args)` on its own store. When the
+  text returns, client code goes on with what `j_back` makes of the result:
+  the result as client code names it, the cells that hold a buffer then, and
+  the store. When the text throws, client code unwinds.
+* `JLacking`: on a buffer the host holds, nothing the class gives client code.
+
+`join` and `member` are parameters of the module. Which calls the machine of
+`source_host` makes for a member function, and with which arguments, is fixed
+where its programs are written.
+
+`seen_as` relates P to A. While client code runs, A has the same command and
+frames in the store `view own h`, and `tidy own h` holds: `kept`, and every
+name in `own` is below the counter of the cells. Inside a member call A has
+taken the `Invoke` and waits at its library program in the store the call
+began in, and the text ends well from where it is (`ends_well`): it returns or
+throws, with no Fault.
+
+P cannot follow A everywhere. `strayb own x` is true of a configuration x of A
+in which client code does what the class does not give it:
+
+* a `Load` or a `Peek` at the place of a whole buffer;
+* a `Write` at any place of a cell that holds a buffer;
+* an `Invoke` that `join` calls `JLacking`.
+
+A `Part` and an `Anchor` are never strays. They read the generation of a cell,
+and that is the generation of the cell the header lies in (`view_current`).
+That no run of the kernel's text strays is a fact about A and is not proved
+here.
+
+| Theorem | Statement |
+| --- | --- |
+| `client_follows` | Seen as a configuration of A that does not stray, a step of client code is the step of A on the platform of the text, with the same event, and what follows is seen as what follows in A. Every command is covered but an `Invoke` that is `JMember` |
+| `inside_silent` | A step of the text inside a member call that ends well leaves A where it is, goes down in the well-founded order `under`, and is no Fault |
+| `host_simulated` | Every step of P but the first and the last of a member call is doomed, silent or shown, in the form `NativeUnrAdaptive` asks for, over the picks. It is doomed where A strays |
+| `pstep_stops`, `pfault_stops` | P has a step unless it stopped with an outcome, and a Fault ends it as undefined |
+| `timed`, `stopped_seen`, `bare_sees` | P knows the count of A, a stopped P is seen as A stopped with the same outcome, and a store without a buffer begins the relation |
+
+What P says the platform of A says is `pol`: `reply_at E` while client code
+runs and `member_pol` during a member call.
+
+Two steps are not proved, the first and the last of a member call. At the
+first, A takes its `Invoke` and P enters the text. It needs that the text ends
+well, which the contract of the member function gives. At the last, A comes
+through its library program to what `j_back` returns. That is the theorem of
+`NativeUnrBufferRuns` for the member function. Both need the `join` of the
+kernel.
 
 ### Why the table needs another library map
 
