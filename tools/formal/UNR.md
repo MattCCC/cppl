@@ -358,9 +358,9 @@ assumptions of what follows, and all are closed.
 | `NativeUnrBufferContracts` | `buffer_at`, one contract for each member function client code reaches, and the agreement of the allocator's questions with the library operation | `NativeUnrBufferCode`, `NativeUnrBufferLogic`, `NativeKernelFrameBuffer` |
 | `NativeUnrBufferAgreement` | Each contract as a statement about the library operation of `source_host` on the store client code sees, `kept`, the host's invariant about the cells it holds as buffers, and `handed`, what client code is given for a result that points into the storage | `NativeUnrBufferContracts`, `NativeCxxMachine` |
 | `NativeUnrBufferRuns` | The same as runs of the machine of `source_host`: from the program of the library operation to what follows it | `NativeUnrBufferAgreement`, `NativeUnrMachine`, `NativeUnrLibrary`, `NativeUnrRealize` |
-| `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, and `nearer`, the well-founded order in which each step of a run that stops goes down | `NativeUnrBufferLogic` |
+| `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, `nearer`, the well-founded order in which each step of a run that stops goes down, and `below`, that order on the configurations of a host | `NativeUnrBufferLogic` |
 | `NativeUnrBufferGetters` | The contracts of `capacity` and `data`, the two member functions the kernel's text never calls | `NativeUnrBufferContracts` |
-| `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room, the new buffer as a represented one, and `fit`, the limit of a platform the premise about the count asks for | `NativeUnrBufferAgreement` |
+| `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room, the new buffer as a represented one, and the two limits of a count: that of the platform and that of the text | `NativeUnrBufferAgreement` |
 | `NativeUnrBufferClient` | The host's store under a step of client code: a read, a write, the clock, the beginning and the end of a cell, each against the store client code sees, and each keeping `kept` | `NativeUnrBufferAgreement`, `NativeUnrBufferAnswers` |
 | `NativeUnrBufferReply` | `member_pol`, what the host says to the machine of `source_host` for a member call: the reply read off the header at the count of the call | `NativeUnrBufferAnswers`, `NativeUnrPlatforms` |
 
@@ -493,6 +493,14 @@ of a call, which stops with the result and the store of the contract.
 configuration. It assumes of no run that it ends: a configuration whose run
 does not stop has nothing below it.
 
+A host has configurations of its own, and one of them inside a member call
+holds a configuration of this machine. `below` is `nearer` between two such
+configurations on the same platform. It is well-founded on all configurations
+of the host, whatever the host is (`below_ends`), and a step inside a call
+that stops goes down and leaves a call that stops (`below_step`). Nothing is
+below a configuration outside a call (`below_outside`), so a host can take no
+step there that client code does not see.
+
 A reference or a span into the storage is no value of client code. `handed`
 is what client code is given for it: the place of the element in the buffer,
 or a span over the buffer. It gives nothing unless the result lies in the
@@ -500,21 +508,29 @@ storage the header names and below its size.
 
 These theorems have three premises beyond the representation of the buffer.
 
-* The count is within the capacity or at most `max_size`. This is the
-  `frame-length` row. For a represented buffer the premise says exactly that
-  the library operation does not ask for a length beyond the limit of its
-  platform (`reserve_count_valid`, `append_count_valid`). As a premise on the
-  platform it is `fit`: the limit of the platform for a sequence is
-  `max_frame`, the limit the text has for itself. Under `fit` the premise holds
-  for every count `reserve` accepts and for every `push_back` of elements of
-  two bytes or more (`fit_reserve`, `fit_push`). `unfit_differs` proves that
-  `fit` cannot be dropped: a platform with a lower limit has a count at which
-  the text and the library operation end with different exceptions, whatever
-  the platform answers. `fit_met` proves that every platform has a fit one with
-  the same sizes, the same allocator and the same choices. The platform of the
-  witnesses of M7 is not fit (`plain_unfit`): its objects have 16 bytes and its
-  limit is half of `max_frame`. A count above `max_frame` stays open under
-  `fit` as well.
+* The count is within the capacity or at most `max_size`. For a represented
+  buffer this says exactly that the library operation does not ask for a
+  length beyond the limit of its platform (`reserve_count_valid`,
+  `append_count_valid`). A host takes it in that form, as a premise about the
+  configuration of `source_host` at a member call. Such a count is within
+  `max_frame` too, so the text does not throw by itself (`valid_count_frame`).
+  The premise holds for every count whose bytes lie within the greatest
+  distance in an object (`NativeCxxPlatform.existing_length`). So a bound on
+  the lengths of the buffers of a run and on the size of their elements gives
+  it. That bound is the contract of the `frame-length` row. It is not proved
+  here.
+
+  The premise is not a contract of the platform. `fit` says that the limit of
+  the platform for a sequence is `max_frame`, and no library meets it. Their
+  limit is the greatest distance divided by the size of an element, about half
+  of `max_frame` for every element of two bytes or more (`library_unfit`). The
+  platform of the witnesses of M7 is such a one (`plain_unfit`). `fit` is kept
+  to show what the bound is needed for. `unfit_differs` proves that on a
+  platform that is not fit, a count between the two limits ends the text and
+  the library operation with different exceptions, whatever the platform
+  answers. `fit_met` gives a fit platform for every ABI and every allocator,
+  and says nothing of a real one: the limit is the one constant a library
+  fixes.
 * The cell is one the host holds as a buffer, and the host's invariant `kept`
   holds. `kept` says that the cells of client code have distinct names below
   the counter, that every cell of `owned` is a represented buffer, and that no

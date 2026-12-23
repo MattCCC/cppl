@@ -31,32 +31,36 @@
 
    The third premise is about the count: push_back without room and reserve
    beyond the capacity are compared for a count up to max_size E t only.
-   `fit` is what that asks of the platform: its limit for a sequence is the
-   limit frame_buffer.hpp has for itself, max_frame. The limit is a
-   parameter of the platform that says how long a sequence of the library
-   may be, and source_host holds a buffer as such a sequence, so a platform
-   with a lower limit describes a buffer that refuses earlier than the text
-   does. `unfit_differs` proves that the premise cannot be dropped: below
-   it, a count between the two limits ends the text and the library
+   For a represented buffer that says exactly that the library operation
+   does not ask for a length beyond the limit of its platform
+   (`reserve_count_valid`, `append_count_valid`). A host takes the premise
+   in that form, about the configuration of source_host.
+
+   The limit of the platform, max_size E t, is how long a sequence of the
+   library may be. The text has a limit of its own, max_frame, and the two
+   differ. Between them the library operation refuses a length the text
+   accepts. Above max_frame the text throws by itself, without a request
+   (NativeUnrBufferContracts.reserve_contract), where the library operation
+   is refused at one. Neither is reached by a count whose bytes lie within
+   the greatest distance in an object: such a count is at most max_size E t
+   (NativeCxxPlatform.existing_length). So a bound on the lengths of the
+   buffers of a run and on the size of their elements puts both out of
+   reach. That bound is the contract of trust row frame-length. It is not
+   proved here.
+
+   `fit` is no premise of any theorem about a host and no contract of a
+   platform. It says that the limit of the platform is max_frame, and it
+   is here to show what goes wrong without the bound. The libraries are
+   not fit: their limit is the greatest distance divided by the size of an
+   element, about half of max_frame for every element of two bytes or more
+   (`library_unfit`), and the platform of the witnesses of M7 is such a
+   one (`plain_unfit`). `unfit_differs` proves that on a platform that is
+   not fit a count between the two limits ends the text and the library
    operation with different exceptions, whatever the platform answers.
-   `fit_met` proves that it excludes no ABI and no answer of the allocator:
-   every platform has a fit one that differs in that limit alone. The
-   platform of the witnesses of M7 is not fit (`plain_unfit`).
-
-   `fit` does not reach a count above max_frame. There the text throws by
-   itself, without a request (NativeUnrBufferContracts.reserve_contract),
-   and the library operation is refused at a request. That is trust row
-   frame-length, and no premise on the platform closes it: the count of
-   reserve comes from the program. push_back gets there only from a buffer
-   of max_frame elements, which elements of two bytes or more exclude
-   (`fit_push`).
-
-   Without a premise on the platform: for a represented buffer the premise
-   about the count says exactly that the library operation does not ask
-   for a length beyond the limit of its platform (`reserve_count_valid`,
-   `append_count_valid`). A host that follows source_host only while its
-   library operations ask for no such length needs neither `fit` nor a
-   bound on the count. *)
+   Under `fit` the premise holds for every count up to max_frame
+   (`fit_reserve`, `fit_push`), and `fit_met` gives a fit platform for
+   every ABI and every allocator. It gives no real one: the limit is the
+   one constant a library fixes. *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeKernelFrameBuffer NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferContracts
@@ -143,17 +147,21 @@ Proof.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
-(* The limit. *)
+(* The two limits.
+
+   `fit`: the limit of the platform is the limit of the text. It is no
+   premise of a theorem about a host and no library meets it; what follows
+   shows what a bound on the count is needed for. *)
 Definition fit (E : platform) : Prop := forall t, (max_frame (object_size E t) <= max_size E t)%Z.
 (* The other half holds of every platform. *)
 Lemma fit_limit : forall E t, fit E -> max_size E t = max_frame (object_size E t).
 Proof. intros E t Ft. pose proof (max_size_frame E t). pose proof (Ft t). lia. Qed.
-(* The premise of the theorems about reserve, for every count the text
-   accepts. *)
+(* On a fit platform the premise of the theorems about reserve holds for
+   every count the text accepts. *)
 Lemma fit_reserve : forall E t r cap, fit E -> (Z.of_nat r <= max_frame (object_size E t))%Z ->
   r <= cap \/ (Z.of_nat r <= max_size E t)%Z.
 Proof. intros E t r cap Ft Le. right. rewrite (fit_limit E t Ft). exact Le. Qed.
-(* The premise of the theorems about push_back, for every represented
+(* And the premise of the theorems about push_back, for every represented
    buffer of elements of two bytes or more. *)
 Lemma fit_push : forall E t n cap, fit E -> (2 <= object_size E t)%Z -> n <= cap ->
   (Z.of_nat cap * object_size E t <= difference_max)%Z -> n < cap \/ (Z.of_nat (S n) <= max_size E t)%Z.
@@ -192,22 +200,39 @@ Definition fitted (E : platform) : platform :=
     (spare_natural E).
 Lemma fitted_fit : forall E, fit (fitted E).
 Proof. intros E t. apply Z.le_refl. Qed.
-(* Every platform has a fit one with its ABI and its answers. *)
+(* A fit platform exists for every ABI and every allocator. This does not
+   say that a real platform is fit: the limit is the one constant changed,
+   and it is the one a library fixes. *)
 Theorem fit_met : forall E, exists E', fit E' /\
   object_size E' = object_size E /\ object_alignment E' = object_alignment E /\
   NativeCxxPlatform.spare E' = NativeCxxPlatform.spare E /\ NativeCxxPlatform.grown E' = NativeCxxPlatform.grown E /\
   buffer E' = buffer E /\ NativeCxxPlatform.refuses E' = NativeCxxPlatform.refuses E /\ turn E' = turn E.
 Proof. intros E. exists (fitted E). split; [apply fitted_fit|]. repeat split. Qed.
+(* The libraries are not fit. libstdc++ and libc++ limit a vector to the
+   greatest distance divided by the size of an element, which for an
+   element of two bytes or more is below max_frame. *)
+Theorem library_unfit : forall E t, (2 <= object_size E t <= difference_max)%Z ->
+  max_size E t = (difference_max / object_size E t)%Z -> ~ fit E.
+Proof.
+  intros E t [Two Le] Mx Ft. specialize (Ft t). rewrite Mx in Ft. revert Le Ft.
+  generalize (object_size E t) Two. clear. intros s Two. unfold max_frame, difference_max, size_bits.
+  change (64 - 1)%Z with 63%Z. intros Le Ft.
+  assert (A : ((2 ^ 63 - 1) / s < 2 ^ 63 - 1)%Z) by (apply Z.div_lt; lia).
+  assert (B : ((2 ^ 63 - 1) / s + 1 <= (2 ^ 64 - 1) / s)%Z).
+  { rewrite <- (Z.div_add (2 ^ 63 - 1) 1 s) by lia. apply Z.div_le_mono; lia. }
+  lia.
+Qed.
 (* The platform of the witnesses of M7 (NativeUnrWitness.sample,
-   NativeUnrClosed.offer) is not fit: its objects have 16 bytes and its
+   NativeUnrClosed.offer) is such a one: its objects have 16 bytes and its
    limit is difference_max / 16, half of what the text allows. *)
 Theorem plain_unfit : ~ fit plain_platform.
 Proof. intros Ft. specialize (Ft RUnit). revert Ft. vm_compute. intros H. apply H. reflexivity. Qed.
 
-(* The premise cannot be dropped. Where the platform's limit is below the
-   text's, a count between the two is asked of the allocator by the text
-   and refused for its bytes, and refused by the library operation for the
-   count: two exceptions that differ, whatever the platform answers. *)
+(* What goes wrong without a bound on the count. Where the platform's limit
+   is below the text's, a count between the two is asked of the allocator
+   by the text and refused for its bytes, and refused by the library
+   operation for the count: two exceptions that differ, whatever the
+   platform answers. *)
 Theorem unfit_differs : forall E E' c t len room r,
   answers_as E E' c t room -> (max_size E t < Z.of_nat r <= max_frame (object_size E t))%Z ->
   serve E c 0 [Slots t (object_size E t) (Z.of_nat r)] <> serve E' c 0 [Reserve t len (Z.of_nat r)].
@@ -234,8 +259,12 @@ Qed.
 
    For a represented buffer the premise about the count is exactly that the
    request of the library operation is not for a length beyond the limit of
-   its platform. So a host needs no premise on the platform where the
-   library operation of source_host never asks for such a length. *)
+   its platform. This is the form in which a host takes it: as a premise
+   about the configuration of source_host at a member call. Such a count
+   is within the limit of the text too (`valid_count_frame`), so the text
+   does not throw by itself. *)
+Lemma valid_count_frame : forall E t k, (k <= max_size E t)%Z -> (k <= max_frame (object_size E t))%Z.
+Proof. intros E t k Le. pose proof (max_size_frame E t). lia. Qed.
 Lemma reserve_count_valid : forall E E' c t len r cap, max_size E' t = max_size E t ->
   (Z.of_nat cap * object_size E t <= difference_max)%Z ->
   (r <= cap \/ (Z.of_nat r <= max_size E t)%Z) <->

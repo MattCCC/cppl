@@ -19,7 +19,13 @@
    NativeUnrBufferLogic.bwp, which speaks of a program before any
    continuation, into the complete run of a call that returns to no frame.
    It stops with the result and the store of the contract, or with its
-   exception, and `bounded` reads the number of its steps off it. *)
+   exception, and `bounded` reads the number of its steps off it.
+
+   `below` carries the order to the configurations of a host that runs
+   member calls among the steps of client code: it is `nearer` between two
+   of them inside a member call, and well-founded on all of them
+   (`below_ends`). That is the `below` NativeUnrAdaptive.adaptive asks of
+   the host. *)
 From Stdlib Require Import List ZArith Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeUnrTarget NativeUnrBufferMachine NativeUnrBufferLibrary NativeUnrBufferLogic.
@@ -98,5 +104,56 @@ Proof.
   intros m h Q H. destruct (ends m h Q H) as (es & ns & h' & r & R & _ & _).
   exists (List.length es), es, ns, (finish h' r). split; [exact R|]. split; reflexivity.
 Qed.
+(* A run that stops still stops after any part of it, with that many steps
+   less to go. *)
+Lemma ends_along : forall x es ns y n, runs x es ns y -> ends_in x n ->
+  exists k, n = List.length es + k /\ ends_in y k.
+Proof.
+  intros x es ns y n R. revert n. induction R as [x|x e y es ns z S _ IH]; intros n L; [exists n; split; [reflexivity | exact L]|].
+  destruct (ends_after _ _ _ _ S L) as (k & -> & Ly). destruct (IH _ Ly) as (j & -> & Lz).
+  exists j. split; [reflexivity | exact Lz].
+Qed.
 
 End Bound.
+
+(* ------------------------------------------------------------------------ *)
+(* The order of a host.
+
+   A host that runs member calls among the steps of client code has
+   configurations Y of its own. `inner y` is the member call y is inside,
+   as a configuration of this machine with the platform its text runs on;
+   None while client code runs. `below` is `nearer` between two
+   configurations inside a call on the same platform. It is well-founded on
+   all of Y, whatever `inner` is, and a step inside a call that stops goes
+   down (`below_step`). A configuration outside a call has nothing below
+   it, and neither has one inside a call that does not stop. *)
+Section Below.
+Variable enter : platform -> rty -> positive -> list hrv -> bcommand.
+Variable Y : Type.
+Variable inner : Y -> option (platform * bconfig).
+
+Definition below (y' y : Y) : Prop :=
+  exists E x x', inner y = Some (E, x) /\ inner y' = Some (E, x') /\ nearer E (enter E) x' x.
+
+Theorem below_ends : well_founded below.
+Proof.
+  assert (H : forall E x, Acc (nearer E (enter E)) x -> forall y, inner y = Some (E, x) -> Acc below y).
+  { intros E x A. induction A as [x _ IH]. intros y Iy. constructor. intros y' (E' & x0 & x' & Iy0 & Iy' & N).
+    rewrite Iy in Iy0. injection Iy0 as <- <-. exact (IH x' N y' Iy'). }
+  intros y. constructor. intros y' (E & x & x' & _ & Iy' & _).
+  exact (H E x' (nearer_ends E (enter E) x') y' Iy').
+Qed.
+(* A step inside a call that stops goes down, and the call still stops. *)
+Theorem below_step : forall y y' E x e x' n, inner y = Some (E, x) -> inner y' = Some (E, x') ->
+  bstep E (enter E) x = Some (e, x') -> ends_in E (enter E) x n ->
+  below y' y /\ exists k, n = S k /\ ends_in E (enter E) x' k.
+Proof.
+  intros y y' E x e x' n Iy Iy' S L. destruct (ends_after E (enter E) _ _ _ _ S L) as (k & -> & Lx').
+  split; [|exists k; split; [reflexivity | exact Lx']].
+  exists E, x, x'. split; [exact Iy|]. split; [exact Iy'|]. exists k. split; assumption.
+Qed.
+(* Nothing is below a configuration outside a call. *)
+Lemma below_outside : forall y y', inner y = None -> ~ below y' y.
+Proof. intros y y' N (E & x & x' & Iy & _). rewrite N in Iy. discriminate Iy. Qed.
+
+End Below.
