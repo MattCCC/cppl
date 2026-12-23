@@ -1,0 +1,56 @@
+(* The guarded `Context::define` of RFC 0069 on every Definition object, the
+   incomplete ones included. The theorems are about the candidate text of
+   NativeKernelGuardDefineText, not about the pinned kernel, and no registered
+   obligation rests on them. *)
+From CppL Require NativeKernelGuardDefineText.
+Print Assumptions NativeKernelGuardDefineText.same_walks.
+Print Assumptions NativeKernelGuardDefineText.candidate_changes_two_files.
+Print Assumptions NativeKernelGuardDefineText.candidate_program_is_source.
+From CppL Require NativeKernelGuardPrograms.
+Print Assumptions NativeKernelGuardPrograms.pinned_runs.
+Print Assumptions NativeKernelGuardPrograms.same_runs.
+Print Assumptions NativeKernelGuardPrograms.run_deeper.
+Print Assumptions NativeKernelGuardPrograms.run_refused.
+Print Assumptions NativeKernelGuardPrograms.body_ends.
+From CppL Require NativeKernelGuardDefineRun.
+Print Assumptions NativeKernelGuardDefineRun.candidate_shares_names.
+Print Assumptions NativeKernelGuardDefineRun.candidate_shares_tables.
+Print Assumptions NativeKernelGuardDefineRun.candidate_shares_layouts.
+Print Assumptions NativeKernelGuardDefineRun.candidate_shares_constants.
+Print Assumptions NativeKernelGuardDefineRun.candidate_define_is_there.
+Print Assumptions NativeKernelGuardDefineRun.candidate_shares_functions.
+Print Assumptions NativeKernelGuardDefineRun.candidate_shares_check.
+Print Assumptions NativeKernelGuardDefineRun.neither_in_tables.
+Print Assumptions NativeKernelGuardDefineRun.pinned_closed.
+Print Assumptions NativeKernelGuardDefineRun.candidate_closed.
+Print Assumptions NativeKernelGuardDefineRun.candidate_known_runs.
+Print Assumptions NativeKernelGuardDefineRun.candidate_check_runs.
+Print Assumptions NativeKernelGuardDefineRun.candidate_deeper.
+Print Assumptions NativeKernelGuardDefineRun.candidate_refused.
+Print Assumptions NativeKernelGuardDefineRun.guarded_define_is.
+Print Assumptions NativeKernelGuardDefineRun.candidate_define_ends.
+From CppL Require NativeKernelOpenDefinition.
+Print Assumptions NativeKernelOpenDefinition.walked_definition.
+Print Assumptions NativeKernelOpenDefinition.fits_walk_definition.
+Print Assumptions NativeKernelOpenDefinition.any_definition_copies.
+Print Assumptions NativeKernelOpenDefinition.whole_extension_extendable.
+Print Assumptions NativeKernelOpenDefinition.registered_extension_is_open.
+From CppL Require NativeKernelGuardDefineEntry.
+Print Assumptions NativeKernelGuardDefineEntry.pinned_define_is.
+Print Assumptions NativeKernelGuardDefineEntry.define_guard_is_inserted.
+Print Assumptions NativeKernelGuardDefineEntry.define_walks.
+Print Assumptions NativeKernelGuardDefineEntry.pinned_define_splits.
+Print Assumptions NativeKernelGuardDefineEntry.guarded_define_splits.
+Print Assumptions NativeKernelGuardDefineEntry.guard_refuses.
+Print Assumptions NativeKernelGuardDefineEntry.define_guard_moves_the_counter.
+From CppL Require NativeKernelOpenDefinitionRefusal.
+Print Assumptions NativeKernelOpenDefinitionRefusal.definition_gap_refused.
+Print Assumptions NativeKernelOpenDefinitionRefusal.definition_refuses_gaps.
+Print Assumptions NativeKernelOpenDefinitionRefusal.definition_terminates_on_gaps.
+Print Assumptions NativeKernelOpenDefinitionRefusal.each_definition_gap_refused.
+Print Assumptions NativeKernelOpenDefinitionRefusal.definition_gap_refused_somewhere.
+From CppL Require NativeKernelOpenDefinitionWhole.
+Print Assumptions NativeKernelOpenDefinitionWhole.candidate_definition_refinement.
+Print Assumptions NativeKernelOpenDefinitionWhole.definition_keeps_whole.
+Print Assumptions NativeKernelOpenDefinitionWhole.every_definition_terminates.
+Print Assumptions NativeKernelOpenDefinitionWhole.every_definition_keeps_admitted.

@@ -29,11 +29,12 @@
      registered call of the filled trees.
    NativeKernelOpenRefusal proves the first three and NativeKernelOpenWhole
    the last, from the run of the five lambdas of the guarded source
-   (NativeKernelGuardWalks).
+   (NativeKernelGuardWalks). A Rejection is one of the endings the last
+   statement allows for any arguments; that the guard refuses no whole ones is
+   NativeKernelGuardPasses.guard_moves_the_counter.
 
-   Not stated: the counterparts for Context::define. The guarded text of
-   context.cpp is in RFC 0069 only, and a Definition object with gaps has no
-   tree here. *)
+   Context::define has counterparts of the four: NativeKernelOpenDefinition
+   states them, of the program with both files of the candidate changed. *)
 From Stdlib Require Import String List ZArith Bool Permutation.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel EvidenceReplay ContextAdmission
   NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine
@@ -327,7 +328,7 @@ Definition native_kernel_terminates_on_gaps : Prop := forall c, open_callable c 
 Definition gap_refusal_reachable : Prop := exists c after v,
   open_callable c /\ has_gap c /\
   open_run c = Some (Returned after (RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v))).
-(* On whole arguments the guard changes no ending. *)
+(* On whole arguments the guarded text keeps the guarantee of the pinned one. *)
 Definition native_kernel_keeps_whole : Prop := forall c, open_callable c ->
   walk_prop (open_goal c) = true -> walk_evid (open_evidence c) = true ->
   ends_exactly (whole_call c) (open_run c).

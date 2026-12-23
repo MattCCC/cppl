@@ -30,15 +30,16 @@ Definition certificate_lambda : expr := Eval vm_compute in declares (after 4 che
 Definition proof_lambda : expr := Eval vm_compute in declares (after 5 check_block).
 Definition check_scope : scope := Eval vm_compute in scope_of guarded_check_function.
 
-(* A recursive generic lambda: its body on a self, and the function that is its
-   own self. *)
-Definition walk_once (refuse : platform) (env : environment) (e : expr) (self : list rv -> exec rv) (args : list rv) : exec rv :=
+(* A recursive generic lambda in a function of the scope sc: its body on a self,
+   and the function that is its own self. *)
+Definition walk_in (sc : scope) (refuse : platform) (env : environment) (e : expr) (self : list rv -> exec rv) (args : list rv) : exec rv :=
   match e with
   | ELambda _ (_ :: qs) r body =>
-      match result_of kernel_names check_scope r with
-      | Some kind => closure kernel_names kernel_global kernel_layout refuse kernel_tables (kernel refuse) check_scope kind qs body (("self", BFun self) :: env)%list args
+      match result_of kernel_names sc r with
+      | Some kind => closure kernel_names kernel_global kernel_layout refuse kernel_tables (kernel refuse) sc kind qs body (("self", BFun self) :: env)%list args
       | None => undefined end
   | _ => undefined end.
+Definition walk_once := walk_in check_scope.
 Definition walk (refuse : platform) (env : environment) (e : expr) : list rv -> exec rv := recursive (walk_once refuse env e).
 
 (* A function that answers alike however deep its calls go. *)
@@ -50,9 +51,9 @@ Proof.
   intros env near far S L. induction S as [|[x b] env B S IH]; [constructor|]. constructor; [|exact IH].
   split; [reflexivity|]. cbn [snd] in *. destruct b; try reflexivity. intros args. apply B, L.
 Qed.
-Lemma walk_uniform : forall refuse env e, clean_expr e = true -> steady_names env -> uniform (walk_once refuse env e).
+Lemma walk_uniform : forall sc refuse env e, clean_expr e = true -> steady_names env -> uniform (walk_in sc refuse env e).
 Proof.
-  intros refuse env e C S near far L self self' H args. unfold walk_once.
+  intros sc refuse env e C S near far L self self' H args. unfold walk_in.
   destruct e as [| | | | | | | | | | | | | | | | | | | |cs [|x qs] r b| |]; try apply follows_undefined.
   destruct (result_of _ _ _) as [k|]; [|apply follows_undefined].
   apply (follows_closure refuse (fun _ => True) (fun _ _ _ _ _ => Logic.I) (fun _ _ => Logic.I) near far).
@@ -63,13 +64,13 @@ Proof.
 Qed.
 Lemma walk_alike : forall refuse env e, clean_expr e = true -> steady_names env -> alike_at_depths (walk refuse env e).
 Proof.
-  intros refuse env e C S near far args L. apply (follows_recursive (fun _ => True) near far L). exact (walk_uniform refuse env e C S near far L).
+  intros refuse env e C S near far args L. apply (follows_recursive (fun _ => True) near far L). exact (walk_uniform check_scope refuse env e C S near far L).
 Qed.
-(* A walk ends as its body does on the walk. *)
+(* A walk ends as its body does on the walk. Its self dropped, it takes one argument. *)
 Definition runs (refuse : platform) (env : environment) (e : expr) (F : list rv -> exec rv) : Prop :=
-  forall args M n P X, pure (walk_once refuse env e F args) M n P X -> pure (F args) M n P X.
+  forall a M n P X, pure (walk_once refuse env e F [a]) M n P X -> pure (F [a]) M n P X.
 Lemma walk_runs : forall refuse env e, clean_expr e = true -> steady_names env -> runs refuse env e (walk refuse env e).
-Proof. intros refuse env e C S args M n P X H. apply wp_recursive; [exact (walk_uniform refuse env e C S) | exact H]. Qed.
+Proof. intros refuse env e C S a M n P X H. apply wp_recursive; [exact (walk_uniform check_scope refuse env e C S) | exact H]. Qed.
 
 (* The parameters of `check`. *)
 Definition arguments (c p e l : place) : environment :=
