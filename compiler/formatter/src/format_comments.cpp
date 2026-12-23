@@ -79,6 +79,32 @@ bool ends_in_line_comment(std::string_view text, const std::vector<source::ByteS
     });
 }
 
+std::size_t gap_end(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset) {
+    auto comment = std::ranges::lower_bound(comments, offset, {}, [](source::ByteSpan span) { return span.offset; });
+    for (; offset < text.size(); ++offset) {
+        if (comment != comments.end() && comment->offset == offset) {
+            offset = comment->end() - 1;
+            ++comment;
+        } else if (!is_horizontal_or_newline(text[offset])) {
+            break;
+        }
+    }
+    return offset;
+}
+
+std::size_t gap_begin(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset) {
+    auto comment = std::ranges::lower_bound(comments, offset, {}, [](source::ByteSpan span) { return span.offset; });
+    for (; offset > 0; --offset) {
+        if (comment != comments.begin() && std::prev(comment)->end() == offset) {
+            --comment;
+            offset = comment->offset + 1;
+        } else if (!is_horizontal_or_newline(text[offset - 1])) {
+            break;
+        }
+    }
+    return offset;
+}
+
 GapComments gap_comments(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t from,
                          std::size_t to, std::size_t column) {
     GapComments gap;

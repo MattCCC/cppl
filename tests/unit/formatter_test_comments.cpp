@@ -183,17 +183,109 @@ CPPL_TEST(a_block_comment_between_arms_moves_whole) {
                               "        S::b => {\n") != std::string::npos);
 }
 
-// Where a comment stands in a place this layer has no layout for, such as an
-// arm's binder list, the construct is left as written: it is never laid out
-// without the comment.
-CPPL_TEST(a_comment_without_a_place_leaves_its_construct_as_written) {
-    const std::string arms = "    induction n {\n"
-                             "        zero=>{ refl; }\n"
-                             "        successor(/* the one before */ pred)=>{ refl; }\n"
-                             "    }\n";
-    CPPL_CHECK_EQ(formatted_once("proof p(unsigned n) proves(n==n){\n" + arms + "}\n"),
+// SPEC: PROOF-012 PROOF-018
+// Between any two words of a binding's header, one with a body, with evidence
+// or with no annotation. A line comment ends its line: the '{' of a body
+// begins the next one at the column of `let`, and any other word one level in.
+CPPL_TEST(comments_in_a_bindings_header_stay_between_its_words) {
+    CPPL_CHECK_EQ(formatted_once("proof p(unsigned x) proves(x==x){\n"
+                                 "let/* a */h/* b */:/* c */x==x/* d */=/* e */same(x);\n"
+                                 "  let i // f\n"
+                                 "  = // g\n"
+                                 "  same(x);\n"
+                                 "      let j : x == x = // h\n"
+                                 "  { let k:x==x // i\n"
+                                 "=/* j */{refl;} exact k; }\n"
+                                 "exact h;}\n"),
+                  "proof p(unsigned x)\n"
+                  "    proves (x == x)\n"
+                  "{\n"
+                  "    let /* a */ h /* b */ : /* c */ x==x /* d */ = /* e */ same(x);\n"
+                  "    let i // f\n"
+                  "        = // g\n"
+                  "        same(x);\n"
+                  "    let j : x == x = // h\n"
+                  "    {\n"
+                  "        let k : x==x // i\n"
+                  "            = /* j */ {\n"
+                  "            refl;\n"
+                  "        }\n"
+                  "        exact k;\n"
+                  "    }\n"
+                  "    exact h;\n"
+                  "}\n");
+}
+
+// SPEC: CASE-004 CASE-006
+// Before and after the arrow of an arm and between the words of an omission.
+// Binders with a comment among them are used as written.
+CPPL_TEST(comments_in_an_arms_header_stay_in_it) {
+    CPPL_CHECK_EQ(formatted_once("proof p(unsigned n) proves(n==n){\n"
+                                 "induction n {\n"
+                                 "zero/* a */=>/* b */{refl;}\n"
+                                 "successor /* c */ ( pred,/* d */step )=> // e\n"
+                                 "{refl;}\n"
+                                 "}\n"
+                                 "}\n"
+                                 "proof q(Flag f) proves(true){\n"
+                                 "cases f {\n"
+                                 "Flag::on // f\n"
+                                 "=>{refl;}\n"
+                                 "omit/* g */Flag::off/* h */by // i\n"
+                                 "contradiction e;\n"
+                                 "}\n"
+                                 "}\n"),
                   "proof p(unsigned n)\n"
                   "    proves (n == n)\n"
-                  "{\n" +
-                      arms + "}\n");
+                  "{\n"
+                  "    induction n {\n"
+                  "        zero /* a */ => /* b */ {\n"
+                  "            refl;\n"
+                  "        }\n"
+                  "\n"
+                  "        successor /* c */ ( pred,/* d */step ) => // e\n"
+                  "        {\n"
+                  "            refl;\n"
+                  "        }\n"
+                  "    }\n"
+                  "}\n"
+                  "proof q(Flag f)\n"
+                  "    proves (true)\n"
+                  "{\n"
+                  "    cases f {\n"
+                  "        Flag::on // f\n"
+                  "            => {\n"
+                  "            refl;\n"
+                  "        }\n"
+                  "\n"
+                  "        omit /* g */ Flag::off /* h */ by // i\n"
+                  "            contradiction e;\n"
+                  "    }\n"
+                  "}\n");
+}
+
+// Between `where` and the predicate's parenthesis, and inside it.
+CPPL_TEST(comments_around_a_refinements_predicate_are_kept) {
+    CPPL_CHECK_EQ(formatted_once("type A=int where/* a */(self>0);\n"
+                                 "type B=int where(self>0/* b */);\n"
+                                 "type C=int where // c\n"
+                                 "(self>0);\n"),
+                  "type A = int where /* a */ (self > 0);\n"
+                  "type B = int where (self > 0 /* b */);\n"
+                  "type C = int where // c\n"
+                  "    (self > 0);\n");
+}
+
+// Where anything stands in a place this layer has no layout for, such as a
+// form feed among an arm's binders, the construct is left as written: it is
+// never laid out without it.
+CPPL_TEST(a_byte_without_a_place_leaves_its_construct_as_written) {
+    const std::string arms = "    induction n {\n"
+                             "        zero=>{ refl; }\n"
+                             "        successor(\fpred)=>{ refl; }\n"
+                             "    }\n";
+    CPPL_CHECK_EQ(formatted_once("proof p(unsigned n) proves(n==n){\n" + arms + "}\n"), "proof p(unsigned n)\n"
+                                                                                        "    proves (n == n)\n"
+                                                                                        "{\n" +
+                                                                                            arms + "}\n");
 }

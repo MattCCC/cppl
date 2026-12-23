@@ -18,11 +18,14 @@
 namespace cppl::formatter {
 
 using detail::canonical_statement_header;
+using detail::gap_begin;
 using detail::gap_comments;
+using detail::gap_on_line;
 using detail::GapComments;
 using detail::is_horizontal_or_newline;
 using detail::kIndentWidth;
 using detail::nested_block;
+using detail::spans_overlap;
 
 namespace detail {
 
@@ -30,16 +33,28 @@ source::ByteSpan nested_block(const frontend::ProofStatement& statement) {
     return statement.arms_span.length != 0 ? statement.arms_span : statement.body_span;
 }
 
-// A binding's header up to its `=`: `let h : P = ` with the written annotation
-// kept byte for byte, or `let h = ` when none is written.
-std::string canonical_let_header(std::string_view text, const frontend::ProofStatement& statement) {
-    std::string header = "let ";
-    header += statement.reference;
+// A binding's header up to its right-hand side: `let h : P = ` with the written
+// annotation kept byte for byte, or `let h = ` when none is written. A comment
+// between two of its words stays between them.
+std::string canonical_let_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                 const frontend::ProofStatement& statement, std::size_t column) {
+    std::string header = "let";
+    std::size_t cursor = statement.keyword.end();
+    // `word` at `offset`, after what stands between it and the word before it.
+    const auto append = [&](std::size_t offset, std::string_view word) {
+        header += gap_on_line(text, comments, cursor, offset, column + kIndentWidth);
+        header += word;
+        cursor = offset + word.size();
+    };
+    append(statement.reference_span.offset, statement.reference);
     if (statement.proposition.length != 0) {
-        header += " : ";
-        header += text.substr(statement.proposition.offset, statement.proposition.length);
+        append(gap_end(text, comments, cursor), ":");
+        append(statement.proposition.offset, text.substr(statement.proposition.offset, statement.proposition.length));
     }
-    header += " = ";
+    append(gap_end(text, comments, cursor), "=");
+    const bool body = statement.body_span.length != 0;
+    header += gap_on_line(text, comments, cursor, body ? statement.body_span.offset : statement.value.offset,
+                          body ? column : column + kIndentWidth);
     return header;
 }
 
@@ -52,7 +67,7 @@ std::string canonical_let_header(std::string_view text, const frontend::ProofSta
 std::string canonical_statement_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
                                        const frontend::ProofStatement& statement, std::size_t column) {
     if (statement.kind == frontend::ProofStatementKind::Let) {
-        return canonical_let_header(text, statement);
+        return canonical_let_header(text, comments, statement, column);
     }
     std::string header(text.substr(statement.keyword.offset, statement.keyword.length));
     const std::size_t begin = statement.keyword.end();
@@ -102,10 +117,23 @@ namespace {
 // (`valueless_residual_arm_has_no_invented_binder_parentheses`). A template-
 // indexed label (`alternative<0>`) is already part of `arm.label`'s own span
 // (recognizer.cpp reads the '<...>' into the label itself), so it is used
-// verbatim rather than reconstructed.
-std::string canonical_arm_header(std::string_view text, const frontend::ProofArm& arm) {
+// verbatim rather than reconstructed. A comment before or after the `=>` stays
+// there, and binders with a comment among them are used verbatim too. `column`
+// is the arm's.
+std::string canonical_arm_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                 const frontend::ProofArm& arm, std::size_t column) {
+    // The arrow is read as two tokens, `=` and `>`, before the body's '{'.
+    const std::size_t brace = arm.body_span.offset;
+    const std::size_t arrow_end = gap_begin(text, comments, brace);
+    const std::size_t arrow = gap_begin(text, comments, arrow_end - 1) - 1;
+    const source::ByteSpan binders{arm.label.end(), gap_begin(text, comments, arrow) - arm.label.end()};
+    const bool commented =
+        std::ranges::any_of(comments, [&](source::ByteSpan comment) { return spans_overlap(comment, binders); });
+
     std::string header(text.substr(arm.label.offset, arm.label.length));
-    if (!arm.binders.empty()) {
+    if (commented) {
+        header += text.substr(binders.offset, binders.length);
+    } else if (!arm.binders.empty()) {
         header += '(';
         for (std::size_t i = 0; i < arm.binders.size(); ++i) {
             if (i != 0)
@@ -114,8 +142,26 @@ std::string canonical_arm_header(std::string_view text, const frontend::ProofArm
         }
         header += ')';
     }
-    header += " => {";
+    header += gap_on_line(text, comments, binders.end(), arrow, column + kIndentWidth);
+    header += "=>";
+    header += gap_on_line(text, comments, arrow_end, brace, column);
+    header += '{';
     return header;
+}
+
+// `omit label by contradiction e;` on one line, its statement copied as
+// written, like every primitive proof statement, so its evidence reference and
+// arguments survive unchanged. `column` is the omission's.
+std::string canonical_omission(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                               const frontend::ProofArm& arm, std::size_t column) {
+    std::string omission = "omit";
+    std::size_t cursor = arm.omit_keyword.end();
+    for (const source::ByteSpan word : {arm.label, arm.by_keyword, arm.discharge_span}) {
+        omission += gap_on_line(text, comments, cursor, word.offset, column + kIndentWidth);
+        omission += text.substr(word.offset, word.length);
+        cursor = word.end();
+    }
+    return omission;
 }
 
 std::string canonical_arm_block(std::string_view text, const frontend::TokenStream& stream,
@@ -303,17 +349,12 @@ std::string canonical_arm_block(std::string_view text, const frontend::TokenStre
         block += '\n';
         block += arm_indent;
         // An omitted case has no body and no braces, so it is one line
-        // (GRAMMAR.md 5.7) rather than a header/body/close. The statement after
-        // `by` is copied as written, like every primitive proof statement, so
-        // its evidence reference and arguments survive unchanged.
+        // (GRAMMAR.md 5.7) rather than a header/body/close.
         if (arm.omitted) {
-            block += "omit ";
-            block += text.substr(arm.label.offset, arm.label.length);
-            block += " by ";
-            block += text.substr(arm.discharge_span.offset, arm.discharge_span.length);
+            block += canonical_omission(text, stream.comments(), arm, arm_column);
             continue;
         }
-        block += canonical_arm_header(text, arm);
+        block += canonical_arm_header(text, stream.comments(), arm, arm_column);
         const std::string arm_body =
             canonical_arm_body(text, stream, arm.body_span, arm.statements, declaration_column + 2 * kIndentWidth);
         if (!arm_body.empty()) {
