@@ -147,6 +147,26 @@ Proof.
   - destruct P as (_ & _ & K' & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
   - destruct P as (_ & K' & _ & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
 Qed.
+(* reserve(k) for a count of any integer type, converted to std::size_t
+   where the call is made: the machine of source_host comes from the
+   library program on the argument as it has it. `reserve_runs` is the case
+   of a count that is a std::size_t already (count_size). *)
+Theorem reserve_count_runs : forall t a g data xs cap arg l z h,
+  kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
+  (forall d, NativeCxxMachine.read arg d (view h) = Some (Returned (view h) (VInt l z))) ->
+  answers_as E E' (next (client h)) t (cap - List.length xs) ->
+  (count_of z <= cap \/ (Z.of_nat (count_of z) <= max_size E t)%Z) ->
+  does (member_call F 95 true true true (at_cell a) [HVal (VSize (count_of z))]) h (fun ns h' res =>
+    kept h' /\
+    arrives (Some (ended h' res))
+      (NativeUnrLibrary.call_method L MReserve (RLoc (at_cell a)) [arg]) (view h)).
+Proof.
+  intros t a g data xs cap arg l z h K Own H R Ans Mx.
+  eapply bwp_mono; [exact (reserve_count_agrees E E' owned t a g data xs cap arg l z h K Own H R Ans Mx)|].
+  intros ns h' res P. unfold ended. destruct res as [r0|e].
+  - destruct P as (_ & _ & K' & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
+  - destruct P as (_ & K' & _ & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
+Qed.
 (* push_back(const T&). *)
 Theorem push_back_copy_runs : forall t a g data xs cap l p v h,
   kept h -> owned a = true -> buffer_at E t a g data xs cap h ->

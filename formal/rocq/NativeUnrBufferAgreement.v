@@ -768,6 +768,73 @@ Proof.
            destruct H' as (_ & Le' & _ & _ & Hd'). exact (view_represented _ t (Some m) xs r (proj2 Hd') Le').
 Qed.
 
+(* reserve(k) for a count of any integer type. C++ converts the argument to
+   std::size_t where the call is made, so the member function is entered
+   with the converted count, and that is what the host hands it. The
+   library operation reads its argument and converts it the same way
+   (NativeCxxMachine.call_method), so on the argument as source_host has it
+   the operation ends as on the converted count. An argument that is no
+   integer is not covered: the library operation is undefined there. *)
+Definition count_of (z : Z) : nat := Z.to_nat (convert (KU 64) z).
+Lemma convert_word : forall z, (0 <= convert (KU 64) z < 2 ^ 64)%Z.
+Proof.
+  intros z. unfold convert, in_kind, modular. destruct ((0 <=? z) && (z <? 2 ^ 64))%Z eqn:In.
+  - apply andb_prop in In as (Lo & Hi). apply Z.leb_le in Lo. apply Z.ltb_lt in Hi. lia.
+  - apply Z.mod_pos_bound. reflexivity.
+Qed.
+Lemma count_word : forall z, word (count_of z).
+Proof. intros z. pose proof (convert_word z). unfold word, count_of. rewrite Z2Nat.id by lia. lia. Qed.
+(* The count of an argument that is a std::size_t already is that value. *)
+Lemma count_size : forall r, word r -> count_of (Z.of_nat r) = r.
+Proof. intros r W. unfold count_of. rewrite (convert_size r W). apply Nat2Z.id. Qed.
+Lemma chain_returned : forall A B (m : X.exec A) (f : A -> X.exec B) d s t x,
+  m d s = Some (Returned t x) -> X.chain m f d s = f x d t.
+Proof. intros A B m f d s t x H. unfold X.chain. rewrite H. reflexivity. Qed.
+Lemma library_reserve_count : forall s obj arg l z d,
+  X.read arg d s = Some (Returned s (VInt l z)) ->
+  library MReserve obj [arg] d s = library MReserve obj [RVal (VSize (count_of z))] d s.
+Proof.
+  intros s obj arg l z d R. pose proof (convert_word z) as W. cbn [X.call_method].
+  rewrite (chain_returned _ _ (X.read arg) _ d s s (VInt l z) R).
+  rewrite (chain_returned _ _ (X.read (RVal (VSize (count_of z)))) _ d s s (VSize (count_of z)) eq_refl).
+  unfold VSize, count_of. cbv beta iota. rewrite Z2Nat.id by lia.
+  rewrite (convert_in_kind (KU 64) (convert (KU 64) z)) by (apply in_range; cbn [lowest highest]; lia).
+  reflexivity.
+Qed.
+(* An argument is read as an integer where it is one, or names a place that
+   holds one. *)
+Lemma read_value : forall v d s, X.read (RVal v) d s = Some (Returned s v).
+Proof. reflexivity. Qed.
+Lemma read_place : forall p v d s, fetch (memory s) p = Some v -> proper v = true ->
+  X.read (RLoc p) d s = Some (Returned s v) /\ X.read (RMove p) d s = Some (Returned s v).
+Proof. intros p v d s Fv Pv. split; exact (load_proper s p v d Fv Pv). Qed.
+Theorem reserve_count_agrees : forall t a g data xs cap arg l z h,
+  kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
+  (forall d, X.read arg d (view h) = Some (Returned (view h) (VInt l z))) ->
+  answers_as E E' (next (client h)) t (cap - List.length xs) ->
+  (count_of z <= cap \/ (Z.of_nat (count_of z) <= max_size E t)%Z) ->
+  does (member_call F 95 true true true (at_cell a) [HVal (VSize (count_of z))]) h (fun ns h' res =>
+    match res with
+    | Normal r0 =>
+        r0 = HVal VUnit /\
+        buffer_at E t a (S g) (if count_of z <=? cap then data else Some (next (blocks h))) xs
+          (if count_of z <=? cap then cap else count_of z) h' /\
+        kept h' /\
+        forall d, library MReserve (RLoc (at_cell a)) [arg] d (view h) = Some (Returned (view h') (RVal VUnit))
+    | Thrown e =>
+        buffer_at E t a g data xs cap h' /\ kept h' /\ memory (view h') = memory (view h) /\
+        forall d, library MReserve (RLoc (at_cell a)) [arg] d (view h) = Some (Raised (view h') e)
+    end).
+Proof.
+  intros t a g data xs cap arg l z h K Own H R Ans Mx.
+  eapply bwp_mono; [exact (reserve_agrees t a g data xs cap (count_of z) h K Own H (count_word z) Ans Mx)|].
+  intros ns h' [r0|e].
+  - intros (Er & H' & K' & Lib). split; [exact Er|]. split; [exact H'|]. split; [exact K'|].
+    intros d. rewrite (library_reserve_count _ _ arg l z d (R d)). exact (Lib d).
+  - intros (H' & K' & Mem & Lib). split; [exact H'|]. split; [exact K'|]. split; [exact Mem|].
+    intros d. rewrite (library_reserve_count _ _ arg l z d (R d)). exact (Lib d).
+Qed.
+
 (* ------------------------------------------------------------------------ *)
 (* push_back. After a return the buffer holds the element v at its end, at
    the next generation, and the library operation on what client code saw

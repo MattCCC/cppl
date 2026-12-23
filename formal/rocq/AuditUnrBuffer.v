@@ -68,6 +68,7 @@ Print Assumptions NativeUnrBufferAgreement.span_agrees.
 Print Assumptions NativeUnrBufferAgreement.pop_back_agrees.
 Print Assumptions NativeUnrBufferAgreement.clear_agrees.
 Print Assumptions NativeUnrBufferAgreement.reserve_agrees.
+Print Assumptions NativeUnrBufferAgreement.reserve_count_agrees.
 Print Assumptions NativeUnrBufferAgreement.push_back_copy_agrees.
 Print Assumptions NativeUnrBufferAgreement.push_back_move_agrees.
 
