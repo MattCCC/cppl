@@ -160,6 +160,19 @@ reach them. The primary's proof never covers it, so a specialization that
 replaces the body with one its contract does not describe is refused by name,
 with the goal stated at its own arguments (TEMPLATE-003).
 
+The bridge tells a specialization the program writes from one Clang
+instantiates by where it stands and by the declaration walk having met it,
+never by its template arguments: libclang reports an integral argument by its
+value without its type, so `width<2>` and `width<'\2'>` carry one list. A
+written specialization is never collected as an instantiation of its template,
+whether an expression names it or only an instantiated body does. One that is
+not marked `verified` states no contract: it is an ordinary function, and a
+verified function that calls it is refused as one calling any other that
+states none (DECLCOVER-027). `e2e_specialization_arguments`,
+`negative_specialization_arguments` and `unit_specialization_kinds_test`
+check both kinds, and two specializations whose arguments libclang reports
+alike, each against its own contract.
+
 An explicit instantiation, `template unsigned f<4u>(unsigned);`, instantiates
 the body in this unit, so the specialization it names is checked here. libclang
 exposes no cursor for the instantiation itself, so the specialization is reached

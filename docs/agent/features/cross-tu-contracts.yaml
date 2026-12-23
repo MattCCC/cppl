@@ -156,11 +156,16 @@ tests:
     - tests/fixtures/declaration_names_constrained.cpp
     - tests/fixtures/declaration_names_provider.cpp
     - tests/fixtures/declaration_names_client.cpp
+    - tests/fixtures/specialization_arguments.cpp
   negative:
     - tests/negative/declaration_names.sh
     - tests/fixtures/negative/declaration_names_claims.cpp
     - tests/fixtures/negative/declaration_names_constrained.cpp
     - tests/fixtures/negative/declaration_names_client.cpp
+    - tests/negative/specialization_arguments.sh
+    - tests/fixtures/negative/specialization_arguments_claims.cpp
+    - tests/fixtures/negative/specialization_arguments_instantiated.cpp
+    - tests/fixtures/negative/specialization_arguments_types.cpp
     - tests/fixtures/negative/xtu_transitive_differs.cpp
     - tests/fixtures/negative/xtu_measure_unrequested.cpp
     - tests/fixtures/negative/xtu_partial_request.cpp
@@ -199,6 +204,7 @@ tests:
     - tests/unit/cross_unit_contracts_test.cpp
     - tests/unit/abi_snapshot_test.cpp
     - tests/unit/declaration_names_test.cpp
+    - tests/unit/specialization_kinds_test.cpp
     - tests/unit/default_arguments_test.cpp
     - tests/unit/lsp_interfaces_test.cpp
     - tests/unit/lsp_compile_commands_test.cpp
@@ -209,6 +215,7 @@ tests:
   end_to_end:
     - tests/e2e/cross_tu.sh
     - tests/e2e/declaration_names.sh
+    - tests/e2e/specialization_arguments.sh
 
 required_test_categories:
   - recording, determinism, internal linkage not recorded
