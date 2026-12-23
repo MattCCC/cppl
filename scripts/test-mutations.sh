@@ -2902,6 +2902,8 @@ inferred-premise-left-to-scope	compiler/elaboration/src/inferred_bindings.cpp	ar
 inferred-binder-moves-in	compiler/elaboration/src/inferred_bindings.cpp	at -= 1U;	at -= 0U;	^e2e_proof_bindings$
 inferred-parameters-moved	compiler/elaboration/src/inferred_bindings.cpp	at += by;	at += 0U;	^e2e_proof_bindings$
 inferred-restated-zero-arm	compiler/elaboration/src/inferred_bindings.cpp	return subject < original;	return subject + 1U < original;	^e2e_proof_bindings$
+inferred-premise-makes-a-proposition	compiler/elaboration/src/inferred_bindings.cpp	implication.type = vir::Type::proposition();	implication.type = stated.type;	^e2e_proof_bindings$
+inferred-quantifier-makes-a-proposition	compiler/elaboration/src/inferred_bindings.cpp	closed.type = vir::Type::proposition();	closed.type = quantified.body.front().type;	^e2e_proof_bindings$
 value-binding-name-is-new	compiler/elaboration/src/elaborate_statements.cpp	std::ranges::find(values_from, value_names.end(), statement.reference) != value_names.end()) {	(false && std::ranges::find(values_from, value_names.end(), statement.reference) != value_names.end())) {	^negative_proof_bindings$
 value-binding-type-written	compiler/elaboration/src/elaborate_statements.cpp	if (!declared.has_value() || !(*declared == value->type)) {	if (!declared.has_value()) {	^negative_proof_bindings$
 value-binding-scope-ends-with-block	compiler/elaboration/src/elaborate_statements.cpp	aliases.resize(block_aliases);	static_cast<void>(block_aliases);	^e2e_proof_bindings$

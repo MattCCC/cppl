@@ -199,10 +199,12 @@ std::optional<vir::Expr> evidence_statement(const CitedStatement& cited, std::ui
         return std::nullopt;
     };
 
+    // What a premise or a quantifier is put in front of may be a C++ condition,
+    // of type `bool`; the statement they make of it is a proposition.
     vir::Expr stated = cited.statement;
     if (cited.premise.has_value()) {
         vir::Expr implication;
-        implication.type = stated.type;
+        implication.type = vir::Type::proposition();
         implication.provenance = stated.provenance;
         implication.node = vir::Implication{{*cited.premise, std::move(stated)}};
         stated = std::move(implication);
@@ -216,7 +218,7 @@ std::optional<vir::Expr> evidence_statement(const CitedStatement& cited, std::ui
             return unrestated();
         quantified.body.push_back(std::move(stated));
         vir::Expr closed;
-        closed.type = quantified.body.front().type;
+        closed.type = vir::Type::proposition();
         closed.provenance = quantified.body.front().provenance;
         closed.node = std::move(quantified);
         stated = std::move(closed);

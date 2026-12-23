@@ -96,6 +96,18 @@ proof stepped_everywhere(unsigned x)
     exact every(x);
 }
 
+// From a Law without a premise at no argument: a C++ condition stated for
+// every value of the parameters is a proposition as well.
+law bounded_by_itself(unsigned x)
+    proves (x <= x);
+
+proof bounded_everywhere(unsigned x)
+    proves (x + 1u <= x + 1u)
+{
+    let every = bounded_by_itself;
+    exact every(x + 1u);
+}
+
 // From a quantified premise at an argument, and from a binding of a premise.
 proof instantiated_premise(unsigned k)
     proves ((forall (unsigned y) { y < 4u ==> y * k <= 3u * k }) ==> 2u * k <= 3u * k)

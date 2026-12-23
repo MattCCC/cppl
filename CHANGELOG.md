@@ -1612,6 +1612,14 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   block scope and `@instantiate` are refused by name; and a unit that writes
   a mathematical declaration but no Law reaches the mathematical checker,
   which refuses it under SCHEMA-018 (`conformance_grammar_productions`).
+- `let every = L;`, for a Law with parameters or a premise whose proposition
+  is a C++ condition, binds the statement `L` makes for every argument. It was
+  refused with the internal error "malformed VIR" (PROOF-018,
+  `e2e_proof_bindings`).
+- An attribute of a function a header declares, such as `noreturn` of the C
+  library's `abort`, is no longer refused as one of a verified function that
+  begins at the same offset of the unit (DECLCOVER-021,
+  `unit_resource_hardening_test`).
 
 ### Checks of each compile
 
