@@ -212,6 +212,18 @@ CPPL_TEST(directive_spelling_cppl_keeps_every_byte) {
     CPPL_CHECK_EQ(format_text(implication + clause + "int  f( );\n"), implication + clause + "int f();\n");
 }
 
+// SPEC: CASE-004 WORD-003
+// The arrow of a proof arm or of a match arm in a macro's body is `=` and `>`
+// to clang-format, which writes them apart, `Red = > Blue`, so the expansion
+// no longer parses. The directive is left as written. The three-way
+// comparison of C++ holds the same two characters and is laid out as C++.
+CPPL_TEST(macro_holding_the_arrow_of_an_arm_is_left_as_written) {
+    const std::string arms = "#define OTHERS Flag::off => {} unnamed(v) => {}\n"
+                             "#define  FLIPPED( c )  match(c) {Red=>Blue, Blue  =>  Red}\n";
+    CPPL_CHECK_EQ(format_text(arms + "int  f( );\n"), arms + "int f();\n");
+    CPPL_CHECK_EQ(format_text("#define  ORDER( a,b )  ((a)<=>(b))\n"), "#define ORDER(a, b) ((a) <=> (b))\n");
+}
+
 // The lines a macro is continued over are part of its directive, not
 // declarations, so a verified function after it, whose clause invokes it, is
 // still laid out as C++L: each clause on its own line, `expects (` spaced, the
@@ -220,9 +232,8 @@ CPPL_TEST(contract_invoking_a_continued_macro_is_laid_out_as_cppl) {
     const std::string macro = "#define CASES(whole, count) \\\n"
                               "    ((count) == 0 ==> (whole) == 1) && \\\n"
                               "    ((count) == 1 ==> (whole) == 10)\n";
-    const std::string input =
-        macro + "verified int one(int value, int count) expects(count==0) ensures (value != 0 ==> CASES(result, count)) "
-                "{return 1;}\n";
+    const std::string input = macro + "verified int one(int value, int count) expects(count==0) "
+                                      "ensures (value != 0 ==> CASES(result, count)) {return 1;}\n";
     CPPL_CHECK_EQ(format_text(input), macro + "verified int one(int value, int count)\n"
                                               "    expects (count == 0)\n"
                                               "    ensures (value != 0 ==> CASES(result, count))\n"

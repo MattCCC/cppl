@@ -116,10 +116,18 @@ bool has_cppl_only_syntax(std::string_view predicate) {
 // Whether a directive's text spells C++L: syntax only C++L has, or a word
 // that opens a C++L declaration or clause. clang-format lays a macro's body
 // out as C++, and would respace `ensures (` as a call or part `==>` into `==`
-// and `>`, so such a directive is left exactly as written.
+// and `>` and an arm's `=>` into `=` and `>`, so such a directive is left
+// exactly as written.
 bool directive_spells_cppl(std::string_view directive) {
     if (has_cppl_only_syntax(directive) || directive.find("==>") != std::string_view::npos) {
         return true;
+    }
+    // The arrow of a match arm or a proof arm. C++ writes `=` before `>` in
+    // its three-way comparison `<=>`, which is laid out as C++.
+    for (std::size_t at = directive.find("=>"); at != std::string_view::npos; at = directive.find("=>", at + 1)) {
+        if (at == 0 || directive[at - 1] != '<') {
+            return true;
+        }
     }
     for (const std::string_view word :
          {"verified", "law", "proof", "proves", "expects", "ensures", "decreases", "invariant"}) {
