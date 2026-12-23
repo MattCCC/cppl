@@ -206,8 +206,8 @@ between the native decoder and those models remains open.
 | Rule citations in the suites linked to each production | `IMPLEMENTED` | `architecture_grammar_coverage` |
 | Registered regression citations for core rules | `IMPLEMENTED` | `architecture_grammar_coverage` |
 
-The [production matrix](agent/GRAMMAR_COVERAGE.tsv) links 90 productions
-to 104 registered suites. These include 30 schema productions, ten concrete
+The [production matrix](agent/GRAMMAR_COVERAGE.tsv) links 91 productions
+to 109 registered suites. These include 31 schema productions, ten concrete
 mathematical productions and eight productions for the memory profile.
 Every production except `observation` has a positive suite that
 compiles its program in C++17, C++20 and C++23; for every schema and concrete
@@ -218,7 +218,7 @@ capabilities of a resource contract that suite is
 each program it compiles.
 Each linked suite must cite a rule for that production, and every listed
 rule needs a citation in a linked suite. The core audit checks regression
-citations for all 346 rules in sections 5–24 of the draft specification.
+citations for all 395 rules in sections 5–24 of the draft specification.
 These checks establish traceability. Semantic completeness remains open.
 
 # Proof system status
