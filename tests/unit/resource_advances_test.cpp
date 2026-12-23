@@ -13,10 +13,11 @@
 // to the kernel, and the independent checker decides; the compile's gate
 // decides the same body. The twins are refused by the checker, never by the
 // lowering: an element skipped on one route, a fill from 1 and a read of
-// element 0, a read past a partial fill, a write of `a[i + 1]`, and a counter
-// stepped by two. Each case runs in C++17, C++20, C++23 and C++26.
+// element 0, a read past a partial fill, a write of `a[i + 1]`, a counter
+// stepped by two, and a signed sum of elements whose values no fact bounds.
+// Each case runs in C++17, C++20, C++23 and C++26.
 //
-// SPEC: MEM-011, MEM-018, MEM-020, MEM-057, MEM-061, MEM-062
+// SPEC: MEM-011, MEM-018, MEM-020, MEM-057, MEM-061, MEM-062, MEM-063
 // TRUST.md TCB-MEM-006
 
 #include "cppl/clang/resource_program.hpp"
@@ -176,7 +177,8 @@ void expect_checked(const Lowered& lowered, std::string_view name, bool advancin
     }
 }
 
-// Lowered, and refused by the checker's rule `rule`, and by the gate.
+// Lowered, and refused by the checker's rule `rule`, which the producer applies
+// as it makes the certificate, and by the gate.
 void expect_refused(const Lowered& lowered, std::string_view name, std::string_view rule, std::string_view standard,
                     int line) {
     const auto* program = lowered_program(lowered, name, standard, line);
@@ -185,11 +187,7 @@ void expect_refused(const Lowered& lowered, std::string_view name, std::string_v
     }
     const Decided decided = decide(*program);
     const std::string refusal = decided.produced ? decided.verdict.refusal : decided.produced.error();
-    if (!decided.produced) {
-        testing::fail(__FILE__, line, named(name, standard) + " has no certificate: " + refusal);
-        return;
-    }
-    if (decided.verdict.assurance != resource::Assurance::Rejected) {
+    if (decided.produced && decided.verdict.assurance != resource::Assurance::Rejected) {
         testing::fail(__FILE__, line, named(name, standard) + " was not refused");
         return;
     }
@@ -216,17 +214,17 @@ CPPL_TEST(counted_fills_initialize_their_arrays) {
                                "        a[i] = 0;\n"
                                "    return a[3];\n"
                                "}\n"
-                               "verified int summed()\n"
+                               "verified unsigned summed()\n"
                                "{\n"
-                               "    int a[4];\n"
+                               "    unsigned a[4];\n"
                                "    for (int i = 0; i < 4; i += 1)\n"
-                               "        a[i] = i;\n"
-                               "    int total = 0;\n"
+                               "        a[i] = 1u;\n"
+                               "    unsigned total = 0u;\n"
                                "    for (unsigned j = 0u; j < 4u; ++j)\n"
                                "        total = total + a[j];\n"
                                "    return total;\n"
                                "}\n"
-                               "verified int waited()\n"
+                               "verified unsigned waited()\n"
                                "{\n"
                                "    unsigned a[3];\n"
                                "    unsigned i = 0u;\n"
@@ -234,7 +232,7 @@ CPPL_TEST(counted_fills_initialize_their_arrays) {
                                "        a[i] = i;\n"
                                "        i = i + 1u;\n"
                                "    }\n"
-                               "    return int(a[2]);\n"
+                               "    return a[2];\n"
                                "}\n"
                                "verified int after_first()\n"
                                "{\n"
@@ -334,5 +332,25 @@ CPPL_TEST(fills_that_leave_elements_indeterminate_are_refused_by_the_checker) {
         expect_refused(*lowered, "past_partial", "MEM-011", standard, __LINE__);
         expect_refused(*lowered, "one_ahead", "MEM-020", standard, __LINE__);
         expect_refused(*lowered, "by_two", "MEM-011", standard, __LINE__);
+    }
+}
+
+// A fill makes its elements defined to read and says nothing of the values
+// read (MEM-062), so a signed sum of them owes that it fits (MEM-063) and
+// nothing proves it, though this one does.
+CPPL_TEST(a_signed_sum_of_filled_elements_owes_that_it_fits) {
+    const char* const source = "verified int summed()\n"
+                               "{\n"
+                               "    int a[4];\n"
+                               "    for (int i = 0; i < 4; i += 1)\n"
+                               "        a[i] = i;\n"
+                               "    int total = 0;\n"
+                               "    for (unsigned j = 0u; j < 4u; ++j)\n"
+                               "        total = total + a[j];\n"
+                               "    return total;\n"
+                               "}\n";
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower(source, standard);
+        expect_refused(*lowered, "summed", "MEM-020", standard, __LINE__);
     }
 }
