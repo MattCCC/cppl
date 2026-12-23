@@ -54,7 +54,7 @@ answers "Usage: cppl \[command\]*" "$CPPL" main.cpp -o main --help
 # `--version` names Clang first, which build systems read, and CPPL last;
 # `--cppl-version` is CPPL's whole record.
 "$CPPL" --cppl-version > release || fail "'--cppl-version' failed"
-grep -qE "^C\+\+L compiler: +$VERSION\$" release || fail "'--cppl-version' does not name $VERSION"
+grep -qE "^CPPL compiler: +$VERSION\$" release || fail "'--cppl-version' does not name $VERSION"
 answers "*clang version *" "$CPPL" --version
 [ "$(tail -n 1 out)" = "CPPL version $VERSION" ] || fail "'--version' does not end with CPPL's version"
 answers "*clang version *" "$CPPL" check --version
