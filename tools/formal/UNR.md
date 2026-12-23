@@ -138,7 +138,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | Row | What closes it | State |
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | open |
-| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer, and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved, the host is not written |
+| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved, the host is not written |
 | `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
 | `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
@@ -179,9 +179,11 @@ as several of A. A function would not do: a configuration holds the rest of the
 run as a function of Rocq, and two machines whose values differ have no function
 between such configurations. A host that runs a container from its text differs
 in this way, since a reference to an element is a place in a block there and a
-place in the owner's object in `source_host`. The relation then says that the
-two rests do the same to related values, which is a statement about the text of
-`NativeUnrSource` that is not yet proved.
+place in the owner's object in `source_host`. A relation between such rests
+would say that the same text does the same to related values, which is a
+statement about all of `NativeUnrSource`. The host of a container's text is
+designed so that this statement is not needed
+([below](#the-host-of-a-containers-text)).
 
 The time A is at and the answers are functions of P's configuration alone.
 Where they need more than the machine holds, such as the answers an operation
@@ -193,6 +195,43 @@ answer at a time is known only once P has left that time, and P leaves it
 because A ends on a platform that already has every earlier answer. The proof
 therefore goes time by time and defines the platform afterwards, by a search for
 the step at which P leaves a time. It uses no axiom.
+
+### The host of a container's text
+
+This is the design for the two `library-primitives` rows. None of it is proved
+yet. The host P runs `frame_buffer.hpp` or `ordered_table.hpp` from its text
+and everything else as `source_host` does.
+
+* Client code is the same commands in both hosts. For that the text of
+  `NativeUnrSource` no longer writes a library operation out into the commands
+  of a run. It gives one command that names the operation, its object and its
+  arguments. `source_host` steps from it as it steps today, so its runs do not
+  change. P looks at the object and starts the member function's text when it
+  is a container of the kernel.
+* P keeps three kinds of names apart: the cells of client code, the automatic
+  objects of a member function, and the storage an allocator hands out. A
+  member function takes no name and no time of client code, except where the
+  library operation of `source_host` takes one. So a cell of client code has
+  the same name in both hosts.
+* Client code sees a container as `source_host` holds it. A read through the
+  place of a buffer gives the sequence its header and storage stand for. A
+  reference or a span that a member function returns into the storage is
+  handed over as the place of the element in the buffer, after P has checked
+  that it points into the storage the buffer owns and at a live element; if
+  not, the run is a Fault. Such a place ends when a member function that can
+  change the buffer returns. C++ ends it no earlier.
+* `seen_as` is then equality of the command and the frames, with the store of
+  `source_host` the one client code sees in P. Inside a member function
+  `source_host` waits at the command of the call. The last step of the member
+  function shows as the run of the library operation, under the answers P
+  reads off its header: the spare capacity, the count it asks for, and what
+  its allocator said.
+
+What this leaves to trust is a convention of naming and nothing about the
+kernel's text: that a run does not depend on which names the host gives to
+cells and to the elements of a container. The text of every member function
+runs, on storage in which a use after free, a second free, a read of a slot
+without an object and a pointer outside its storage are Faults.
 
 ### Why the table needs another library map
 
