@@ -122,8 +122,9 @@ unit directory using the exact absolute source path from the build plan.
 "$bin/cppl-refinement-checker" --erasure-program evidence.erasure "$source_path" evidence.source
 ```
 
-`ErasureSource` version 1 records the preprocessed input, directives and
-contextual syntax at recognition. `ErasureUnit` version 1 records the path,
+`ErasureSource` version 2 records the preprocessed input as written, with
+each mathematical declaration and the fragment that replaced it, directives
+and contextual syntax at recognition. `ErasureUnit` version 1 records the path,
 input, selected runtime bytes, proof spans, directive spans and source
 intervals for each replacement. The checker reconstructs the replacements
 and requires agreement with the earlier syntax in both directions. It

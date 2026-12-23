@@ -3165,7 +3165,14 @@ replay-erasure-validation	compiler/driver/src/erasure_record.cpp	ValidationInput
 replay-erasure-runtime	compiler/driver/src/erasure_record.cpp	runtime = bytes;	runtime = request.preprocessed_text;	^formal_coq_erasure$
 replay-erasure-mask	formal/rocq/ErasureGrammar.v	else if matches w "ghost" then if statement rest	else if matches w "ghost" || matches w "const" then if statement rest	^formal_coq_erasure$
 replay-erasure-declaration	formal/rocq/ErasureGrammar.v	ghost_head xs &&	true &&	^formal_coq_erasure$
-replay-erasure-evidence	formal/rocq/ErasureGrammar.v	| [Word n] | [Word n;Parens] => if named n then Some Contradiction else None	| _ :: _ => Some Contradiction	^formal_coq_erasure$
+replay-erasure-evidence	formal/rocq/ErasureGrammar.v	if matches w "contradiction" then if evidence_reference rest then Some Contradiction else None	if matches w "contradiction" then Some Contradiction	^formal_coq_erasure$
+replay-erasure-qualified	formal/rocq/ErasureGrammar.v	| Scope :: more => evidence_reference more	| Scope :: _ => true	^formal_coq_erasure$
+replay-erasure-specifier-scope	formal/rocq/CompilationErasure.v	if ErasureGrammar.space x || in_spans ds pos then scope_follows ds (S pos) rest	if in_spans ds pos then scope_follows ds (S pos) rest	^formal_coq_erasure$
+replay-erasure-specifier-directive	formal/rocq/CompilationErasure.v	if ErasureGrammar.space x || in_spans ds pos then scope_follows ds (S pos) rest	if ErasureGrammar.space x then scope_follows ds (S pos) rest	^formal_coq_erasure$
+replay-erasure-split-scope	formal/rocq/ErasureGrammar.v	| Some (Word _::Scope::_) => false	| Some (Word _::Scope::[]) => false	^formal_coq_erasure$
+replay-erasure-separator	formal/rocq/ErasureGrammar.v	Definition numeric word := digit (last word 0).	Definition numeric word := digit (hd 0 word).	^formal_coq_erasure$
+replay-erasure-raw-end	formal/rocq/ErasureGrammar.v	if (x =? 41) && raw_end word rest then RawClose else RawText	if x =? 41 then RawClose else RawText	^formal_coq_erasure$
+replay-erasure-raw-prefix	formal/rocq/ErasureGrammar.v	Definition raw_prefix word := existsb (matches (rev word)) ["R"; "u8R"; "uR"; "UR"; "LR"].	Definition raw_prefix word := match word with 82::_ => true | _ => false end.	^formal_coq_erasure$
 replay-erasure-split	formal/rocq/ErasureGrammar.v	(matches w "cases" || matches w "decompose") && match rev rest with	true && match rev rest with	^formal_coq_erasure$
 replay-erasure-premises	formal/rocq/ErasureGrammar.v	if matches w "expects" then final_proves rest else xs	if negb (matches w "proves") then final_proves rest else xs	^formal_coq_erasure$
 replay-erasure-math-quotient	formal/rocq/ErasureGrammar.v	| Parens :: Punct 61 :: tail => if single_end tail then Some Mathematical else None	| Parens :: Punct 61 :: tail => Some Mathematical	^formal_coq_erasure$

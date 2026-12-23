@@ -1976,6 +1976,8 @@ syntax and the ordinary C++ semantics fixed by the frontend and Clang.
 | `compiler/frontend/src/projection.cpp` | Select proof spans and lower runtime declarations while retaining layout and directives. |
 | `compiler/erasure/src/erase.cpp` | Check the selected text and the canonical replacements before emission. |
 | `compiler/driver/src/erasure_source.cpp` and `erasure_record.cpp` | Record source syntax before projection and the selected runtime text after checking. |
+| `formal/rocq/ErasureGrammar.v` and `CompilationErasure.v` | Read the spelling of each proposed proof span in C++ tokens and judge its boundary with the text beside it (ERASE-016, WORD-014). |
+| `formal/rocq/ErasureSpellings.v` | Compute accepted and refused spellings: literals, qualified evidence and words before `::`. |
 | `formal/rocq/ErasureSource.v` | Check coverage of annotations, declaration recipes and validator ownership against that syntax. |
 | `formal/rocq/ErasureLayout.v` and `ErasureSemantics.v` | Prove equality of the source reading and erasure for an ordered program and connect it to accepted replay records. |
 | `tools/formal/replay-build.sh` | Require both records and the exact checker result for every planned unit. |

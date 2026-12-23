@@ -4581,7 +4581,8 @@ the preprocessed text for both sides. For C++L units the recorder reads the
 selected runtime file back and compares its digest with the compiler's.
 Rocq checks the outer syntax and boundaries of proposed proof spans,
 including the pairing of an inline proof with a Law. It checks the source
-spelling of a split and the gaps between recorded lowering tokens.
+spelling of a split and the gaps between recorded lowering tokens. It
+refuses a proof span whose first word `::` follows (WORD-014).
 
 A unit that writes mathematical declarations is observed as it was
 written. The source observation records the preprocessed unit before math
