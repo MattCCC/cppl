@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. `STATUS.md`: `PARTIAL` (Machine arithmetic status). A
+Accepted. `STATUS.md`: `IMPLEMENTED` (Machine arithmetic status, "Signed `+` `-` `*` and unary `-`", "Division, remainder", "Integral conversions"). A
 product of two unknowns and a quotient by an unknown divisor are decided only as
 §"Unresolved questions" states, and the conversions it lists are refused.
 Extends [RFC 0006](0006-machine-arithmetic.md), whose
