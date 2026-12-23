@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: SCHEMA-085 SCHEMA-093 SCHEMA-076 SCHEMA-030 CXXTYPE-016
-# SPEC: COLLECTION-001 COLLECTION-002 COLLTERM-001 COLLTERM-002 COLLTERM-009
+# SPEC: COLLECTION-001 COLLECTION-004 COLLTERM-001 COLLTERM-002 COLLTERM-009
 # The constructions of a mathematical collection are observed through
 # size, at, contains and '==': each observation becomes its meaning over the
 # operands, the reader checks only nodes it already knows, refusals by name.
@@ -278,7 +278,7 @@ law nested_operand(@Type T, @Seq<T> s, @Seq<T> t, @N i, @N j)
 CPP
 proven nested 5
 
-# A construction that nothing observes is a value (COLLECTION-002): an
+# A construction that nothing observes is a value (COLLECTION-004): an
 # argument of a function, the body of a function literal, a stored element.
 # Equal terms are one value, and a concatenation keeps one flat term.
 cat > values.cpp <<'CPP'
@@ -401,7 +401,7 @@ CPP
 refuse "typed Law is not proven" <<'CPP'
 law bad(@Type T, @Seq<@Seq<T>> m, @N i, T x) expects (h : i < size(concat(m, m))) proves (contains(concat(m, m)[i], x));
 CPP
-# COLLECTION-002. A construction as an argument of an earlier Law is a value,
+# COLLECTION-004. A construction as an argument of an earlier Law is a value,
 # and the equality of one term with itself stays that equality (COLLTERM-009),
 # while '==' of two constructions is written extensionally: these two
 # statements differ.

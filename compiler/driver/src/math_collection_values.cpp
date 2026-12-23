@@ -1,4 +1,4 @@
-// SPEC: COLLECTION-002, SCHEMA-085, COLLTERM-001, COLLTERM-002, COLLTERM-003 (RFC 0068)
+// SPEC: COLLECTION-004, SCHEMA-085, COLLTERM-001, COLLTERM-002, COLLTERM-003 (RFC 0068)
 // A collection construction that is a value. Where nothing observes it, as
 // an argument of a function or a Law, a stored element, the arm of a choice
 // or the body of a definition or a function literal, a construction or a
@@ -53,7 +53,7 @@ N built(std::expected<N, std::string> term, const Node& n) {
     return std::move(*term);
 }
 
-// COLLECTION-002. The value function of an empty map is read at no key, but
+// COLLECTION-004. The value function of an empty map is read at no key, but
 // its body still has the value type. A map holds scalar values
 // (SCHEMA-031), and each scalar type has a value: zero, or `false`.
 std::optional<N> unread_value(const N& type) {
@@ -66,7 +66,7 @@ std::optional<N> unread_value(const N& type) {
     return N{"decide", 0, {N{"bottom"}}};
 }
 
-// COLLECTION-002. A typed literal as a term: each element of a sequence is
+// COLLECTION-004. A typed literal as a term: each element of a sequence is
 // a segment of one element, a set is the disjunction of the equalities
 // with its elements, each below the negations of those before it
 // (SCHEMA-076), and an empty map has no key.

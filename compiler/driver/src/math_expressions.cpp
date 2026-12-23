@@ -211,7 +211,7 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     }
     if (node.form == Form::Index || (node.form == Form::Member && !dictionary_member(node, scope)))
         return expression(collection_notation(node), scope);
-    // COLLECTION-002. A Law with a literal is typed unless it names a
+    // COLLECTION-005. A Law with a literal is typed unless it names a
     // declaration that no typed Law reads, such as a dictionary value.
     refuse_literal(node);
     check(node.form == Form::Name || node.form == Form::Member || node.form == Form::Apply, node,
@@ -386,6 +386,6 @@ bool collection_literal(const Node& n) {
 void refuse_literal(const Node& n) {
     detail::check(!collection_literal(n), n,
                   "a collection literal is read only in a typed Law and the definitions it uses; this declaration is "
-                  "neither (COLLECTION-002)");
+                  "neither (COLLECTION-005)");
 }
 } // namespace cppl::driver::math

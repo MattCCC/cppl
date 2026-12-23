@@ -1604,7 +1604,7 @@ is observed through `size`, `at`, `contains`, their notation and
 `==`/`!=`, and an observed construction never reaches the certificate: the
 compiler writes each observation as its meaning over observations of the
 operands, and the reader checks only the observations of SCHEMA-076. A
-construction that nothing observes is a value (COLLECTION-002). `size` of
+construction that nothing observes is a value (COLLECTION-004). `size` of
 `concat` is the sum of the sizes, of `update`, `reverse` and `transform`
 the size of `s`; a set or map has no size here. Membership is that of the
 operands under the usual set laws, of `put` and `insert` the key or the
@@ -1642,7 +1642,7 @@ or an enclosing guard where the slice is written, else the slice is
 refused by name. Its size is `e - b` (natural subtraction; `e` when `b` is
 `@N(0)`), its read at `j` is the read of `s` at `b + j` (at `j` when `b`
 is `@N(0)`) under the condition `b + j < size(s)`, which holds below the
-slice's size. A slice is no value of COLLECTION-002, because it is defined
+slice's size. A slice is no value of COLLECTION-004, because it is defined
 only under facts about its bounds: where nothing observes it, it is
 refused by name. An unqualified call of a construction in a Law with a
 parameter of a mathematical domain makes it a typed Law, also without a
@@ -1684,34 +1684,34 @@ a definition when its type names no binder, the result of a definition,
 the other arm of a choice or `branch`, or the element type of a literal.
 `{}` in any other position is refused by name.
 
-A literal is observed like a construction (SCHEMA-085). Its size is the
-number of its elements. A read at `i` has one case for each position `k`,
-the element at `k` under `i == k`, and none in an empty literal, no read of
-which is ever defined. Membership in a set literal is the disjunction of
-the equalities with its elements in order, `false` without elements, and
-no key is in an empty map. A read of a construction or a literal whose
-size is a numeral `n` needs no witness at a numeral below `n`, nor at
-`value(i)` for `i : @Fin<n>`.
+[COLLECTION-003] A literal is observed like a construction (SCHEMA-085).
+Its size is the number of its elements. A read at `i` has one case for each
+position `k`, the element at `k` under `i == k`, and none in an empty
+literal, no read of which is ever defined. Membership in a set literal is
+the disjunction of the equalities with its elements in order, `false`
+without elements, and no key is in an empty map. A read of a construction
+or a literal whose size is a numeral `n` needs no witness at a numeral below
+`n`, nor at `value(i)` for `i : @Fin<n>`.
 
-A construction or a literal that nothing observes is a value: an argument
-of a function, a definition, a fact in scope or an earlier Law, an operand
-that a construction stores, inserts or looks up, an element of a literal,
-an arm of a choice or `branch`, and the body of a definition or of a function
-literal. The certificate holds the collection term that it denotes
-(COLLTERM-001 to COLLTERM-003); the reader checks that term again and
-computes its observations. Refused by name as a value: `slice`; `filter`
-by a predicate of type `@Fn<T,@Prop>`; `insert`, `erase`, `put` and a
-nonempty set literal at an element or key type other than `@N`, `@Z` and
-`bool`, where equality does not decide; a construction that reads a
-construction; and a term of more than 1024 nodes, the size of a
+[COLLECTION-004] A construction or a literal that nothing observes is a
+value: an argument of a function, a definition, a fact in scope or an
+earlier Law, an operand that a construction stores, inserts or looks up, an
+element of a literal, an arm of a choice or `branch`, and the body of a
+definition or of a function literal. The certificate holds the collection
+term that it denotes (COLLTERM-001 to COLLTERM-003); the reader checks that
+term again and computes its observations. Refused by name as a value:
+`slice`; `filter` by a predicate of type `@Fn<T,@Prop>`; `insert`, `erase`,
+`put` and a nonempty set literal at an element or key type other than `@N`,
+`@Z` and `bool`, where equality does not decide; a construction that reads
+a construction; and a term of more than 1024 nodes, the size of a
 certificate.
 
-A literal with its type makes its Law a typed Law, whatever the parameters
-are. `{}` does so after `(`, `,`, `==`, `!=`, `?` or `:` in a Law with a
-parameter of a mathematical domain. A Law about a quotient over one scalar
-(SCHEMA-012) and a Law that writes a dictionary value are no typed Laws: a
-literal in one of them, or in a definition that no typed Law uses, is
-refused by name.
+[COLLECTION-005] A literal with its type makes its Law a typed Law,
+whatever the parameters are. `{}` does so after `(`, `,`, `==`, `!=`, `?` or
+`:` in a Law with a parameter of a mathematical domain. A Law about a
+quotient over one scalar (SCHEMA-012) and a Law that writes a dictionary
+value are no typed Laws: a literal in one of them, or in a definition that
+no typed Law uses, is refused by name.
 
 [COLLTERM-001] A collection value in the certificate of a typed Law is one
 of three terms (RFC 0068). No rule of the reader names the operation that
@@ -2554,7 +2554,7 @@ from the facts, an `instance` claim (SCHEMA-089) states it, and the
 goal follows from it in a further claim. An antecedent of the instance
 is owed there (PROOF-016). The terms may be of any form, a `match`, a
 constructor, a choice, `at`, a transport, a lambda or a construction of a
-collection (COLLECTION-002) included.
+collection (COLLECTION-004) included.
 
 [SCHEMA-092] A binding without a written proposition (SCHEMA-077)
 has a written form when its evidence has one: a fact with a written
@@ -6348,8 +6348,15 @@ its value designates the first leaf of a live dynamic block of exactly `n` leave
 one of a single generation and in at least `o`, which the leaf holds at permission `1` with
 the block's release authority; where it is **null** its value is null and it owns nothing;
 **maybe null** is either. Validity counts what a closed leaf owns as its own chunk and
-authority, named by no region variable. The steps of a stored leaf, which MEM-018 admits
-beside its own:
+authority, named by no region variable. A `read-stored` of a closed leaf that may own storage
+opens it with `t`: a region mentioned nowhere, not the contract's, gets the chunk of the `n`
+leaves at generation `0` and a fresh version, the authority, marked **owned**, the extent and
+`t`'s provenance, guarded by `t` where the leaf may be null (MEM-014). No step drops an owned
+authority, or guarded resources holding one; a release consumes it as any; a call hands it
+over only where the summary requires an owned authority, and a summary's stored leaves are
+closed, matched exactly. So what a leaf owns is released, closed into a leaf, or handed over
+or given back: a leak of it is refused, on normal and exceptional exits alike. The steps of a
+stored leaf, which MEM-018 admits beside its own:
 
 ```text
 close    a leaf open with u: u null -> closed null; else u designates offset 0
@@ -6363,15 +6370,6 @@ unhold   a leaf open, or closed null -> its holder chunk; refused for a leaf
          that may own storage, and for one whose version names contents
          (MEM-062): the holder comes back a chunk at that version
 ```
-
-A `read-stored` of a closed leaf that may own storage opens it with `t`: a region mentioned
-nowhere, not the contract's, gets the chunk of the `n` leaves at generation `0` and a fresh
-version, the authority, marked **owned**, the extent and `t`'s provenance, guarded by `t`
-where the leaf may be null (MEM-014). No step drops an owned authority, or guarded resources
-holding one; a release consumes it as any; a call hands it over only where the summary
-requires an owned authority, and a summary's stored leaves are closed, matched exactly. So
-what a leaf owns is released, closed into a leaf, or handed over or given back: a leak of it
-is refused, on normal and exceptional exits alike.
 
 ## 32.8 Resource specification intrinsics and resource contracts
 

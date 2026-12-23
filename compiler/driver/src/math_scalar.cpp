@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-012, SCHEMA-035, SCHEMA-036, SCHEMA-037, SCHEMA-038, SCHEMA-039, SCHEMA-040, SCHEMA-067, COLLECTION-002.
+// SPEC: SCHEMA-012, SCHEMA-035, SCHEMA-036, SCHEMA-037, SCHEMA-038, SCHEMA-039, SCHEMA-040, SCHEMA-067, COLLECTION-005.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
@@ -215,14 +215,14 @@ bool local(const frontend::Syntax& syntax, std::size_t offset) {
     return false;
 }
 
-// A quantifier and a collection literal (COLLECTION-002) make a relation one
+// A quantifier and a collection literal (COLLECTION-005) make a relation one
 // of a typed declaration.
 bool scalar_relation(const Node& n) {
     return n.form != Form::Forall && n.form != Form::Exists && !collection_literal(n) &&
            std::ranges::all_of(n.parts, scalar_relation);
 }
 
-// COLLECTION-002. The scalar certificate holds no collection.
+// COLLECTION-005. The scalar certificate holds no collection.
 void refuse_literals(const Node& n) {
     refuse_literal(n);
     for (const auto& part : n.parts)
@@ -294,7 +294,7 @@ bool TypedLaws::scalar_declaration(const Node& n, const frontend::ProofDeclarati
                 return false;
             model = true;
         }
-        // COLLECTION-002. A collection literal makes its Law a typed Law.
+        // COLLECTION-005. A collection literal makes its Law a typed Law.
         return a.form != Form::Forall && a.form != Form::Exists && a.form != Form::Match && !collection_literal(a) &&
                std::ranges::all_of(a.parts, [&](const auto& child) { return self(self, child); });
     };

@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-085, SCHEMA-076, SCHEMA-030, CXXTYPE-016, COLLECTION-001, COLLECTION-002
+// SPEC: SCHEMA-085, SCHEMA-076, SCHEMA-030, CXXTYPE-016, COLLECTION-001 to COLLECTION-004
 // Collection constructions in typed Laws. An observed construction never
 // reaches a statement: each observation of it becomes its meaning over
 // observations of its operands, so the reader checks only nodes it already
@@ -236,7 +236,7 @@ N Encode::construct(const Node& n) {
             args[0] = empty_of(std::move(args[0]), N{name == "filter" ? "set" : "seq", 0, {f->parts[0]}});
     }
     const auto subject = type_of(args[0]);
-    // COLLECTION-002, RFC 0068. A stored, inserted or looked-up operand is a
+    // COLLECTION-004, RFC 0068. A stored, inserted or looked-up operand is a
     // value of the element, key or value type: a Boolean literal is a
     // `bool` value, `{}` the empty collection of that type and a
     // construction the collection term it denotes.
@@ -380,7 +380,7 @@ N Encode::membership(const N& collection, const N& key, std::size_t from, std::s
     typed_literal(collection, n);
     const auto& args = collection.parts;
     const auto& tag = collection.tag;
-    // COLLECTION-002. `y == a || (y == b || ...)`, each element below the
+    // COLLECTION-003. `y == a || (y == b || ...)`, each element below the
     // negations of those before it; nothing is a key of an empty map.
     if (tag == "@Set" || tag == "@Map") {
         const auto element = [&](const auto& self, std::size_t i, std::size_t at) -> N {
@@ -563,7 +563,7 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
         arm(std::nullopt,
             [&](std::size_t d) { return N{"call", args[1].slot, {read(move(args[0], d), index(d), witness)}}; });
     } else if (tag == "@Seq") {
-        // COLLECTION-002. Element `k` under `i == k`; an empty literal has
+        // COLLECTION-003. Element `k` under `i == k`; an empty literal has
         // no case, and no read of it is ever defined.
         for (std::size_t k = 1; k < args.size(); ++k)
             arm(binary("eq", index(k - 1), N{"nat_lit", k - 1}), [&](std::size_t d) { return move(args[k], d); });

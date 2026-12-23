@@ -87,7 +87,7 @@ struct Encode {
     artifact::SchemaNode operand(const Node& n);
     artifact::SchemaNode encoded(const Node& n);
 
-    // COLLECTION-002, RFC 0068 (math_collection_values.cpp). A value where
+    // COLLECTION-004, RFC 0068 (math_collection_values.cpp). A value where
     // the type `expected` is known, an empty node where it is not: `{}` is
     // the empty collection of that type, and a construction that nothing
     // observes there is the collection term it denotes.
