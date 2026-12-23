@@ -70,6 +70,140 @@ CPPL_TEST(a_split_as_an_unbraced_if_body_is_indented_as_its_body) {
     CPPL_CHECK_EQ(format_text(formatted), formatted);
 }
 
+// SPEC: CASE-017
+// Below an `if` inside another one, below `else`, under a label and in a
+// lambda a split begins a line where any other statement would, and so does
+// what follows it: the block after an unbraced split is not its body.
+CPPL_TEST(a_split_and_what_follows_it_stand_where_any_statement_would) {
+    const std::string split = "cases f{omit Flag::on by contradiction e;}";
+    CPPL_CHECK_EQ(formatted_once("verified int f(Flag f,int n) ensures(result==0){\n"
+                                 "if(n>1)if(n>2)" +
+                                 split +
+                                 "\nif(n>3){n=1;}\n"
+                                 "if(n>4)n=2;else " +
+                                 split +
+                                 "n=3;\n"
+                                 "switch(n){case 1:" +
+                                 split +
+                                 "break;}\n"
+                                 "run([&]{" +
+                                 split + "});return 0;}\n"),
+                  "verified int f(Flag f, int n)\n"
+                  "    ensures (result == 0)\n"
+                  "{\n"
+                  "    if (n > 1)\n"
+                  "        if (n > 2)\n"
+                  "            cases f {\n"
+                  "                omit Flag::on by contradiction e;\n"
+                  "            }\n"
+                  "    if (n > 3) {\n"
+                  "        n = 1;\n"
+                  "    }\n"
+                  "    if (n > 4)\n"
+                  "        n = 2;\n"
+                  "    else\n"
+                  "        cases f {\n"
+                  "            omit Flag::on by contradiction e;\n"
+                  "        }\n"
+                  "    n = 3;\n"
+                  "    switch (n) {\n"
+                  "        case 1:\n"
+                  "            cases f {\n"
+                  "                omit Flag::on by contradiction e;\n"
+                  "            }\n"
+                  "            break;\n"
+                  "    }\n"
+                  "    run([&] {\n"
+                  "        cases f {\n"
+                  "            omit Flag::on by contradiction e;\n"
+                  "        }\n"
+                  "    });\n"
+                  "    return 0;\n"
+                  "}\n");
+}
+
+// SPEC: CASE-017 PROOF-012
+// Behind the '{' of its body or another statement on the line a split and a
+// binding begin a line, and one blank line before or after them stays, as
+// around any other statement.
+CPPL_TEST(a_split_and_a_binding_begin_a_line) {
+    CPPL_CHECK_EQ(formatted_once("proof p(unsigned n) proves(n==n){let h:n==n={refl;}\n"
+                                 "\n"
+                                 "\n"
+                                 "\n"
+                                 "let i=same(n);let j:n==n={refl;}induction n{zero=>{refl;}}\n"
+                                 "\n"
+                                 "exact h;}\n"),
+                  "proof p(unsigned n)\n"
+                  "    proves (n == n)\n"
+                  "{\n"
+                  "    let h : n==n = {\n"
+                  "        refl;\n"
+                  "    }\n"
+                  "\n"
+                  "    let i = same(n);\n"
+                  "    let j : n==n = {\n"
+                  "        refl;\n"
+                  "    }\n"
+                  "    induction n {\n"
+                  "        zero => {\n"
+                  "            refl;\n"
+                  "        }\n"
+                  "    }\n"
+                  "\n"
+                  "    exact h;\n"
+                  "}\n");
+}
+
+// SPEC: PROOF-012
+// The right-hand side of a binding is laid out as an assignment's: a product
+// is no declaration, and what does not fit on the line begins the next one.
+// Around a comment in the header, too.
+CPPL_TEST(a_bindings_right_hand_side_is_laid_out_as_an_assignments) {
+    const std::string number = "a_number_with_a_rather_long_name";
+    CPPL_CHECK_EQ(formatted_once("proof p(@Z a,@Z b,unsigned " + number +
+                                 ") proves(true){\n"
+                                 "let c:@Z=a*b;\n"
+                                 "let h:" +
+                                 number + "==" + number + "=same(" + number +
+                                 ",a*b+c);\n"
+                                 "let i/* i */:" +
+                                 number + "==" + number + "=same(" + number +
+                                 ",a*b);\n"
+                                 "let j:" +
+                                 number + "==" + number +
+                                 " // what it says\n"
+                                 "=same(" +
+                                 number +
+                                 ",a*b);\n"
+                                 "exact h;}\n"),
+                  "proof p(@Z a, @Z b, unsigned " + number +
+                      ")\n"
+                      "    proves (true)\n"
+                      "{\n"
+                      "    let c : @Z = a * b;\n"
+                      "    let h : " +
+                      number + "==" + number +
+                      " =\n"
+                      "        same(" +
+                      number +
+                      ", a * b + c);\n"
+                      "    let i /* i */ : " +
+                      number + "==" + number +
+                      " =\n"
+                      "        same(" +
+                      number +
+                      ", a * b);\n"
+                      "    let j : " +
+                      number + "==" + number +
+                      " // what it says\n"
+                      "        = same(" +
+                      number +
+                      ", a * b);\n"
+                      "    exact h;\n"
+                      "}\n");
+}
+
 #ifdef CPPL_TEST_FIXTURES_DIR
 // SPEC: CASE-017
 // A case split or an induction written with the '{' of its arms below its

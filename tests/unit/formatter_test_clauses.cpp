@@ -469,6 +469,43 @@ CPPL_TEST(nested_loop_clause_indentation_tracks_nesting_depth) {
                std::string::npos);
 }
 
+// The clauses and the '{' of a loop follow the line of the loop, wherever a
+// statement of C++ stands: below an `if` or an `else` without braces and under
+// a label it is deeper than the braces around it say.
+CPPL_TEST(a_loops_clauses_follow_its_line_below_an_unbraced_control_and_a_label) {
+    CPPL_CHECK_EQ(formatted_once("verified int f(int n) ensures(result>=0){\n"
+                                 "if(n>1)if(n>2)while(n>0) invariant(n>=0){--n;}\n"
+                                 "else do invariant(n>=0){--n;}while(n>0);\n"
+                                 "switch(n){case 1:for(;n>0;--n) invariant(n>=0) decreases(n){}}\n"
+                                 "return n;}\n"),
+                  "verified int f(int n)\n"
+                  "    ensures (result >= 0)\n"
+                  "{\n"
+                  "    if (n > 1)\n"
+                  "        if (n > 2)\n"
+                  "            while (n > 0)\n"
+                  "                invariant (n >= 0)\n"
+                  "            {\n"
+                  "                --n;\n"
+                  "            }\n"
+                  "        else\n"
+                  "            do\n"
+                  "                invariant (n >= 0)\n"
+                  "            {\n"
+                  "                --n;\n"
+                  "            } while (n > 0);\n"
+                  "    switch (n) {\n"
+                  "        case 1:\n"
+                  "            for (; n > 0; --n)\n"
+                  "                invariant (n >= 0)\n"
+                  "                decreases (n)\n"
+                  "            {\n"
+                  "            }\n"
+                  "    }\n"
+                  "    return n;\n"
+                  "}\n");
+}
+
 CPPL_TEST(loop_opening_brace_returns_to_loop_header_indentation_after_clauses) {
     const std::string input = "verified int f(int n) ensures(result>=0){while(n>0) invariant(n>=0){--n;}return n;}\n";
     const std::string formatted = format_text(input);

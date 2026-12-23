@@ -203,4 +203,21 @@ laid_out brace_comments 1 '    cases f { // which way it points'
 laid_out brace_comments 1 '        Flag::off => { // nothing to do'
 laid_out brace_comments 1 '    } /* every state */ // and no other'
 
+# A case split below an `if` inside another one, below `else`, under a label,
+# behind the `{` of its function and between two statements of a line, a loop
+# with an invariant below an `if` and a binding too long for one line: each and
+# what follows it stand where any statement of C++ would, so the block after an
+# unbraced split is not laid out as its body.
+roundtrip around_statements
+laid_out around_statements 2 '            cases f {'
+laid_out around_statements 1 '        cases f {'
+laid_out around_statements 2 '    cases f {'
+laid_out around_statements 1 '        y = 9u;'
+laid_out around_statements 1 '    y = 0u;'
+laid_out around_statements 2 '            break;'
+laid_out around_statements 1 '    int y = 0;'
+laid_out around_statements 1 '            invariant (i <= n)'
+laid_out around_statements 1 '    let the_first_one : first_number == first_number ='
+laid_out around_statements 1 '        same_number(first_number, second_number * second_number + second_number + 1u);'
+
 echo "cppl-format keeps the meaning of every unit it lays out"

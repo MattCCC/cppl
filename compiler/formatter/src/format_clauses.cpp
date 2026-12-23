@@ -349,39 +349,6 @@ std::size_t layout_depth_at(const frontend::TokenStream& stream, std::size_t off
     return depth;
 }
 
-// The column a case split on a runtime path starts at: the body's own depth,
-// and one level more where the split is the unbraced body of `if`, `else`,
-// `while`, `for` or `do`, as clang-format indents any other statement there.
-std::size_t split_column(const frontend::TokenStream& stream, const frontend::ProofStatement& statement) {
-    const std::size_t column = layout_depth_at(stream, statement.keyword.offset) * kIndentWidth;
-    const std::vector<frontend::Token>& tokens = stream.tokens();
-    const auto keyword = std::ranges::lower_bound(tokens, statement.keyword.offset, {},
-                                                  [](const frontend::Token& token) { return token.span.offset; });
-    if (keyword == tokens.begin()) {
-        return column;
-    }
-    const auto before = static_cast<std::size_t>(keyword - tokens.begin()) - 1;
-    if (tokens[before].is_identifier("else") || tokens[before].is_identifier("do")) {
-        return column + kIndentWidth;
-    }
-    if (!tokens[before].is_punctuator(")")) {
-        return column;
-    }
-    std::size_t depth = 0;
-    for (std::size_t index = before + 1; index > 0; --index) {
-        const frontend::Token& token = tokens[index - 1];
-        if (token.is_punctuator(")")) {
-            ++depth;
-        } else if (token.is_punctuator("(") && --depth == 0) {
-            const bool control =
-                index >= 2 && (tokens[index - 2].is_identifier("if") || tokens[index - 2].is_identifier("while") ||
-                               tokens[index - 2].is_identifier("for"));
-            return control ? column + kIndentWidth : column;
-        }
-    }
-    return column;
-}
-
 // One region per law/verified-function clause block and loop invariant
 // block. `where` on a refinement type is deliberately never visited: it
 // stays inline (the request is explicit about this).
@@ -430,7 +397,9 @@ std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, c
             continue;
         }
         ClauseRegion region;
-        region.declaration_column = layout_depth_at(stream, loop.keyword.offset) * kIndentWidth;
+        const std::size_t line = loop.keyword.offset - line_start_column(stream.text(), loop.keyword.offset);
+        region.loop = loop.keyword.offset;
+        region.declaration_column = stream.text().find_first_not_of(' ', line) - line;
         region.span = widen_over_comments(stream, loop.clause_region);
         for (const frontend::Clause& clause : loop.invariants) {
             region.clauses.push_back(&clause);
@@ -452,9 +421,8 @@ std::vector<ProofRegion> collect_proof_regions(const frontend::TokenStream& stre
         }
         ProofRegion region;
         region.declaration_column = layout_depth_at(stream, proof.range.span.offset) * kIndentWidth;
-        region.span =
-            widen_over_comments(stream, {proof.proves_keyword.offset,
-                                         (proof.proposition.end() + 1) - proof.proves_keyword.offset});
+        region.span = widen_over_comments(
+            stream, {proof.proves_keyword.offset, (proof.proposition.end() + 1) - proof.proves_keyword.offset});
         region.proves = {frontend::ClauseKind::Proves, proof.proves_keyword, proof.proposition,
                          proof.proposition_location};
         regions.push_back(std::move(region));
@@ -534,6 +502,10 @@ std::optional<FormatEdit> make_proves_edit(std::string_view text, const std::vec
 
 bool spans_overlap(source::ByteSpan lhs, source::ByteSpan rhs) {
     return lhs.offset < rhs.end() && rhs.offset < lhs.end();
+}
+
+bool comes_before(const FormatEdit& lhs, const FormatEdit& rhs) {
+    return std::pair(lhs.span.offset, lhs.span.end()) < std::pair(rhs.span.offset, rhs.span.end());
 }
 
 } // namespace detail

@@ -10,6 +10,7 @@
 #include "cppl/source/location.hpp"
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -30,6 +31,10 @@ struct ClauseRegion {
     std::vector<const frontend::Clause*> clauses;
     std::size_t declaration_column = 0;
     std::size_t declaration_offset = 0; // the declaration's own first byte, e.g. 'law'/'verified'
+    // A loop's keyword. A loop is a statement of C++, whose line clang-format
+    // indents (`lay_out_cpp`); `declaration_column` is that line's indentation
+    // as written until then.
+    std::optional<std::size_t> loop = std::nullopt;
 };
 
 // Defined in format_clauses.cpp.
@@ -67,8 +72,6 @@ bool is_horizontal_or_newline(char c);
 std::optional<source::ByteSpan> template_header_break(std::string_view text, std::size_t declaration_offset);
 
 std::size_t layout_depth_at(const frontend::TokenStream& stream, std::size_t offset);
-
-std::size_t split_column(const frontend::TokenStream& stream, const frontend::ProofStatement& statement);
 
 std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, const frontend::Syntax& syntax);
 
@@ -157,11 +160,7 @@ bool keeps_every_byte(std::string_view text, const FormatEdit& edit);
 // edit only when that replacement differs from source.
 struct ArmRegion {
     const frontend::ProofStatement* statement = nullptr;
-    std::size_t declaration_column = 0; // the cases/decompose/induction keyword's own column
-    // Where a statement following the block begins. It is the keyword's own
-    // column, except after a split that is the unbraced body of a control
-    // statement, whose next statement belongs to the control statement's level.
-    std::optional<std::size_t> following_column = std::nullopt;
+    std::size_t declaration_column = 0; // the cases/decompose/induction keyword's own column (`lay_out_cpp`)
 };
 
 // The braces a statement's nested block spans: the arms of a case split or an
@@ -169,10 +168,10 @@ struct ArmRegion {
 // Defined in format_arms.cpp.
 source::ByteSpan nested_block(const frontend::ProofStatement& statement);
 
-// `let h : P = ` for a `let` (RFC 0024): its words and the comments between
+// `let h : P =` for a `let` (RFC 0024): its words and the comments between
 // them single-spaced, its proposition as written. `column` is the statement's:
-// what follows a line comment begins the next line, a body's '{' at that column
-// and anything else one level deeper. Defined in format_arms.cpp.
+// what follows a line comment begins the next line one level deeper. Defined in
+// format_arms.cpp.
 std::string canonical_let_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
                                  const frontend::ProofStatement& statement, std::size_t column);
 
@@ -191,12 +190,12 @@ std::string canonical_statement_header(std::string_view text, const std::vector<
                                        const frontend::ProofStatement& statement, std::size_t column);
 
 // Defined in format_arms.cpp.
-void collect_arm_regions(const frontend::TokenStream& stream, const std::vector<frontend::ProofStatement>& statements,
-                         std::vector<ArmRegion>& regions);
+void collect_arm_regions(const std::vector<frontend::ProofStatement>& statements, std::vector<ArmRegion>& regions);
 
-// `stream` reads the unit: its comments, for the header of a statement nested
-// in the block (`canonical_statement_header`), and its tokens, for a string
-// literal holding a line break, which is copied as written.
+// The block of a region's statement, from its '{' to its '}'. `stream` reads
+// the unit: its comments, for the header of a statement nested in the block
+// (`canonical_statement_header`), and its tokens, for a string literal holding
+// a line break, which is copied as written.
 std::optional<FormatEdit> make_arm_edit(std::string_view text, const frontend::TokenStream& stream,
                                         const ArmRegion& region);
 
@@ -208,12 +207,30 @@ std::string type_braces_as_parentheses(std::string_view text, const frontend::To
 std::string operators_as_no_declarators(std::string text, const frontend::TokenStream& stream,
                                         const std::vector<source::ByteSpan>& predicates);
 
-// Defined in format_clang.cpp.
-std::vector<FormatEdit> format_ordinary_cpp_lines(std::string_view text,
-                                                  const std::vector<std::pair<std::size_t, std::size_t>>& line_ranges,
-                                                  const std::vector<source::ByteSpan>& excluded_spans,
-                                                  const std::string& clang_format, const std::string& style_config,
-                                                  const std::string& stem, std::vector<diagnostics::Diagnostic>& out);
+// A statement of C++L among C++ ones, as far as this layer lays it out: a case
+// split, an induction or a binding with a body from its keyword to its '}', and
+// a binding of a right-hand side, which is C++ itself, up to its `=`.
+struct CpplStatement {
+    source::ByteSpan span;
+    bool block = true;
+};
+
+// The order edits are made in: what is inserted at an offset stands before what
+// replaces the bytes there. Defined in format_clauses.cpp.
+bool comes_before(const FormatEdit& lhs, const FormatEdit& rhs);
+
+// clang-format's layout of the C++ around what this layer lays out or keeps,
+// and the part of it a request asks for. Defined in format_clang.cpp.
+std::optional<std::vector<FormatEdit>> lay_out_cpp(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                                   const std::vector<source::ByteSpan>& excluded_spans,
+                                                   const std::vector<CpplStatement>& statements,
+                                                   std::map<std::size_t, std::size_t>& columns,
+                                                   const std::string& clang_format, const std::string& style_config,
+                                                   const std::string& stem, std::vector<diagnostics::Diagnostic>& out);
+std::vector<FormatEdit> requested_cpp_edits(std::string_view text, std::vector<FormatEdit> edits,
+                                            const std::vector<std::pair<std::size_t, std::size_t>>& line_ranges,
+                                            const std::vector<source::ByteSpan>& excluded_spans,
+                                            const std::vector<CpplStatement>& statements);
 
 std::vector<FormatEdit> format_expression_spans(std::string_view text, const std::vector<source::ByteSpan>& spans,
                                                 const std::string& clang_format, const std::string& style_config,

@@ -36,9 +36,9 @@ source::ByteSpan nested_block(const frontend::ProofStatement& statement) {
     return statement.arms_span.length != 0 ? statement.arms_span : statement.body_span;
 }
 
-// A binding's header up to its right-hand side: `let h : P = ` with the written
-// annotation kept byte for byte, or `let h = ` when none is written. A comment
-// between two of its words stays between them.
+// A binding's header: `let h : P =` with the written annotation kept byte for
+// byte, or `let h =` when none is written. A comment between two of its words
+// stays between them.
 std::string canonical_let_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
                                  const frontend::ProofStatement& statement, std::size_t column) {
     std::string header = "let";
@@ -55,22 +55,25 @@ std::string canonical_let_header(std::string_view text, const std::vector<source
         append(statement.proposition.offset, text.substr(statement.proposition.offset, statement.proposition.length));
     }
     append(gap_end(text, comments, cursor), "=");
-    const bool body = statement.body_span.length != 0;
-    header += gap_on_line(text, comments, cursor, body ? statement.body_span.offset : statement.value.offset,
-                          body ? column : column + kIndentWidth);
     return header;
 }
 
-// A split's or an induction's header is its keyword, one space, its subject as
-// written and one space: the '{' of its arms stands on the keyword's line
-// wherever the source wrote it, below the subject too. The subject is an
-// expression this layer does not lay out, so only the whitespace around it is
-// replaced. After a line comment the '{' would be part of the comment, so it
-// begins the next line, at the keyword's column.
+// A binding's header is followed by one space and the '{' of its body or its
+// right-hand side, by a comment before it, or by a line break after a line
+// comment (`gap_on_line`). A split's or an induction's header is its keyword,
+// one space, its subject as written and one space: the '{' of its arms stands
+// on the keyword's line wherever the source wrote it, below the subject too.
+// The subject is an expression this layer does not lay out, so only the
+// whitespace around it is replaced. After a line comment the '{' would be part
+// of the comment, so it begins the next line, at the keyword's column.
 std::string canonical_statement_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
                                        const frontend::ProofStatement& statement, std::size_t column) {
     if (statement.kind == frontend::ProofStatementKind::Let) {
-        return canonical_let_header(text, comments, statement, column);
+        const bool body = statement.body_span.length != 0;
+        const std::size_t next = body ? statement.body_span.offset : statement.value.offset;
+        return canonical_let_header(text, comments, statement, column) +
+               gap_on_line(text, comments, gap_begin(text, comments, next), next,
+                           body ? column : column + kIndentWidth);
     }
     std::string header(text.substr(statement.keyword.offset, statement.keyword.length));
     const std::size_t begin = statement.keyword.end();
@@ -100,12 +103,10 @@ std::string canonical_statement_header(std::string_view text, const std::vector<
 // replacement text, so a separate top-level edit for the same (now nested)
 // byte span would overlap the parent's edit and violate the "edits are
 // non-overlapping" contract every caller of this engine relies on.
-void collect_arm_regions(const frontend::TokenStream& stream, const std::vector<frontend::ProofStatement>& statements,
-                         std::vector<ArmRegion>& regions) {
+void collect_arm_regions(const std::vector<frontend::ProofStatement>& statements, std::vector<ArmRegion>& regions) {
     for (const frontend::ProofStatement& statement : statements) {
         if (nested_block(statement).length != 0) {
-            regions.push_back(
-                ArmRegion{&statement, layout_depth_at(stream, nested_block(statement).offset) * kIndentWidth});
+            regions.push_back(ArmRegion{&statement});
         }
     }
 }
@@ -374,39 +375,14 @@ namespace detail {
 
 std::optional<FormatEdit> make_arm_edit(std::string_view text, const frontend::TokenStream& stream,
                                         const ArmRegion& region) {
-    std::string block = canonical_arm_block(text, stream, *region.statement, region.declaration_column);
-
-    // Only widened forward: the subject/keyword right before `arms_span`
-    // ('cases f ', 'induction n ') is ordinary declarator-adjacent text this
-    // layer does not own, unlike a clause's leading separator. A comment on the
-    // line of the '}' stays there. Trailing whitespace up to whatever follows
-    // IS this block's to own, the same way `separator_after` owns a clause's
-    // trailing separator - most often another '}' immediately closing the
-    // enclosing arm/proof body, which needs its own line rather than sharing
-    // this block's closing line.
+    // What stands before the statement and after its '}' is clang-format's
+    // (`lay_out_cpp`), a comment on the line of the '}' too.
     const source::ByteSpan written = nested_block(*region.statement);
-    std::size_t end = line_comments_end(text, stream.comments(), written.end());
-    block += gap_comments(text, stream.comments(), written.end(), end, region.declaration_column).same_line;
-    const bool line_ends = ends_in_line_comment(text, stream.comments(), end);
-    while (end < text.size() && is_horizontal_or_newline(text[end])) {
-        ++end;
-    }
-    const source::ByteSpan widened{written.offset, end - written.offset};
-    if (end < text.size() && text[end] == '}') {
-        block += '\n';
-        block +=
-            std::string(region.declaration_column >= kIndentWidth ? region.declaration_column - kIndentWidth : 0, ' ');
-    } else if (end < text.size() && (text[end] != ';' || line_ends)) {
-        // Another statement of the same block, as follows a split on a runtime
-        // path: it starts its own line.
-        block += '\n';
-        block += std::string(region.following_column.value_or(region.declaration_column), ' ');
-    }
-
-    if (text.substr(widened.offset, widened.length) == block) {
+    std::string block = canonical_arm_block(text, stream, *region.statement, region.declaration_column);
+    if (text.substr(written.offset, written.length) == block) {
         return std::nullopt;
     }
-    return FormatEdit{widened, std::move(block)};
+    return FormatEdit{written, std::move(block)};
 }
 
 } // namespace detail

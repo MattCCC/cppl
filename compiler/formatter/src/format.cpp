@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -27,17 +28,19 @@ using detail::ClauseRegion;
 using detail::collect_arm_regions;
 using detail::collect_proof_regions;
 using detail::collect_regions;
+using detail::comes_before;
+using detail::CpplStatement;
 using detail::declaration_start;
 using detail::directive_spells_cppl;
 using detail::format_expression_spans;
-using detail::format_ordinary_cpp_lines;
+using detail::gap_begin;
 using detail::gap_on_line;
 using detail::has_cppl_only_syntax;
 using detail::keeps_every_byte;
 using detail::keyword_spelling;
 using detail::kIndentWidth;
+using detail::lay_out_cpp;
 using detail::layout_depth_at;
-using detail::line_comments_end;
 using detail::line_number;
 using detail::line_start_column;
 using detail::make_arm_edit;
@@ -50,8 +53,8 @@ using detail::predicate_text;
 using detail::PredicateText;
 using detail::ProofRegion;
 using detail::read_for_layout;
+using detail::requested_cpp_edits;
 using detail::spans_overlap;
-using detail::split_column;
 using detail::splits_operator;
 using detail::template_header_break;
 using detail::touches_as_written;
@@ -80,15 +83,23 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     const std::vector<ProofRegion> all_proof_regions = collect_proof_regions(stream, syntax);
     std::vector<ArmRegion> all_arm_regions;
     for (const frontend::ProofDeclaration& proof : syntax.proofs) {
-        collect_arm_regions(stream, proof.statements, all_arm_regions);
+        collect_arm_regions(proof.statements, all_arm_regions);
     }
     // A case split on a runtime path lays its arms out as one in a proof body
     // does (GRAMMAR.md 49).
     for (const frontend::PathCaseSplit& split : syntax.path_splits) {
         if (split.statement.arms_span.length != 0) {
-            all_arm_regions.push_back(
-                ArmRegion{&split.statement, split_column(stream, split.statement),
-                          layout_depth_at(stream, split.statement.keyword.offset) * kIndentWidth});
+            all_arm_regions.push_back(ArmRegion{&split.statement});
+        }
+    }
+    // A binding of a right-hand side at the top of a proof. One inside a nested
+    // block is laid out with that block (`canonical_arm_body`).
+    std::vector<const frontend::ProofStatement*> bindings;
+    for (const frontend::ProofDeclaration& proof : syntax.proofs) {
+        for (const frontend::ProofStatement& statement : proof.statements) {
+            if (statement.kind == frontend::ProofStatementKind::Let && statement.value.length != 0) {
+                bindings.push_back(&statement);
+            }
         }
     }
 
@@ -167,7 +178,9 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     }
 
     std::vector<FormatEdit> edits;
-    std::vector<source::ByteSpan> cppl_spans; // excluded from the ordinary-C++ line ranges below
+    // What this layer lays out, whether the request reaches it or not, and what
+    // stays as written: clang-format lays out the C++ around it (`lay_out_cpp`).
+    std::vector<source::ByteSpan> cppl_spans;
 
     // `where` is part of the refinement declaration, not a continuation
     // clause. Mask its predicate from clang-format just as other clauses are
@@ -200,82 +213,26 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
                 request.text.substr(header_break->offset, header_break->length) != "\n")
                 edits.push_back({*header_break, "\n"});
         }
-        if (!overlaps_request(region.span)) {
-            continue;
-        }
-        if (std::optional<FormatEdit> edit =
-                make_clause_edit(request.text, stream.comments(), region, reformatted_predicates);
-            edit.has_value()) {
-            edits.push_back(std::move(*edit));
-        }
         cppl_spans.push_back(widen_over_whitespace(request.text, region.span));
     }
     for (const ProofRegion& region : all_proof_regions) {
-        if (!overlaps_request(region.span)) {
-            continue;
-        }
-        if (std::optional<FormatEdit> edit =
-                make_proves_edit(request.text, stream.comments(), region, reformatted_predicates);
-            edit.has_value()) {
-            edits.push_back(std::move(*edit));
-        }
         cppl_spans.push_back(widen_over_whitespace(request.text, region.span));
     }
-    // The start of the line a statement of a proof body begins, when its
-    // keyword begins the line and no edit already owns that indentation (one
-    // ending a block just before it lays it out itself): the layout of the
-    // statement then indents the line.
-    const auto indented_line = [&](std::size_t keyword) -> std::optional<std::size_t> {
-        const std::size_t newline = request.text.rfind('\n', keyword);
-        const std::size_t start = newline == std::string::npos ? 0 : newline + 1;
-        const std::string_view leading = std::string_view(request.text).substr(start, keyword - start);
-        const bool owned = std::ranges::any_of(
-            edits, [&](const FormatEdit& edit) { return edit.span.offset < keyword && start < edit.span.end(); });
-        if (leading.find_first_not_of(" \t") != std::string_view::npos || owned) {
-            return std::nullopt;
-        }
-        return start;
-    };
+    // A statement is withheld from its keyword on, a binding of a right-hand
+    // side up to its `=`: the header may stand on the lines above the '{'. The
+    // line breaks and the indentation before the keyword are clang-format's.
+    std::vector<CpplStatement> statements;
     for (const ArmRegion& region : all_arm_regions) {
-        const frontend::ProofStatement& statement = *region.statement;
-        const source::ByteSpan block = nested_block(statement);
-        const std::size_t keyword = statement.keyword.offset;
-        // The statement is laid out when the request reaches its block or the
-        // lines of its header, which stand above the block where the '{' is
-        // written below the subject.
-        const std::size_t header_line = request.text.rfind('\n', keyword);
-        const std::size_t header_start = header_line == std::string::npos ? 0 : header_line + 1;
-        if (!overlaps_request(block) && !overlaps_request({header_start, block.offset - header_start})) {
-            continue;
-        }
-        if (overlaps_request(block)) {
-            if (std::optional<FormatEdit> edit = make_arm_edit(request.text, stream, region); edit.has_value()) {
-                edits.push_back(std::move(*edit));
-            }
-        }
-        // The header is laid out here, from the keyword up to the block's '{',
-        // with its line's indentation (`indented_line`): `let h : P = {`,
-        // `cases f {`. It is one edit, so the indentation, the keyword and the
-        // brace cannot be moved by two edits that overlap.
-        const std::optional<std::size_t> line = indented_line(keyword);
-        const std::size_t from = line.value_or(keyword);
-        const source::ByteSpan header{from, block.offset - from};
-        std::string replacement = line ? std::string(region.declaration_column, ' ') : std::string();
-        replacement +=
-            canonical_statement_header(request.text, stream.comments(), statement, region.declaration_column);
-        if (std::string_view(request.text).substr(header.offset, header.length) != replacement) {
-            edits.push_back({header, std::move(replacement)});
-        }
-        // `arms_span` opens at the '{', leaving the `cases <subject>` header
-        // and the newline before it visible to clang-format, which reads the
-        // header as a statement it may indent or join to the enclosing body's
-        // own '{' ("{cases s {"), in an edit that overlaps the header's. The
-        // mask therefore starts at the keyword, with the whitespace before it,
-        // so the whole C++L statement is withheld, as the clause path above
-        // does: a binding's too, whose header may stand on the lines above
-        // its body's '{', and the comments on the line of its '}' with it.
-        const std::size_t end = line_comments_end(request.text, stream.comments(), block.end());
-        cppl_spans.push_back(widen_over_whitespace(request.text, {keyword, end - keyword}));
+        const std::size_t keyword = region.statement->keyword.offset;
+        statements.push_back({{keyword, nested_block(*region.statement).end() - keyword}});
+    }
+    for (const frontend::ProofStatement* binding : bindings) {
+        const std::size_t keyword = binding->keyword.offset;
+        const std::size_t end = gap_begin(request.text, stream.comments(), binding->value.offset);
+        statements.push_back({{keyword, end - keyword}, false});
+    }
+    for (const CpplStatement& statement : statements) {
+        cppl_spans.push_back(statement.span);
     }
     // The proposition `assume` or `let` states is C++L syntax (`==>`,
     // `forall (T x) { P }`) that clang-format would respace as C++, so it is
@@ -297,29 +254,6 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     for (const frontend::ProofDeclaration& proof : syntax.proofs) {
         withhold_propositions(withhold_propositions, proof.statements);
     }
-    // The header of a binding without a body (`let h : P = e;`, `let h = e;`,
-    // `let s : D = init;`) is laid out up to its right-hand side as one with a
-    // body is; the right-hand side is C++ to clang-format. A statement that
-    // holds a block is laid out above, a split on a runtime path among them,
-    // and one inside a nested block with that block (`canonical_arm_body`).
-    for (const frontend::ProofDeclaration& proof : syntax.proofs) {
-        for (const frontend::ProofStatement& statement : proof.statements) {
-            if (statement.kind != frontend::ProofStatementKind::Let || statement.value.length == 0) {
-                continue;
-            }
-            const std::size_t keyword = statement.keyword.offset;
-            const std::optional<std::size_t> line = indented_line(keyword);
-            const std::size_t from = line.value_or(keyword);
-            const source::ByteSpan header{from, statement.value.offset - from};
-            cppl_spans.push_back(header);
-            const std::size_t column = layout_depth_at(stream, keyword) * kIndentWidth;
-            std::string replacement = line ? std::string(column, ' ') : std::string();
-            replacement += canonical_let_header(request.text, stream.comments(), statement, column);
-            if (overlaps_request(header) && stream.spelling(header) != replacement) {
-                edits.push_back({header, std::move(replacement)});
-            }
-        }
-    }
 
     // clang-format lays a macro's body out as C++, parting C++L's implication
     // `==>` into `==` and `>` and respacing a quantifier or a clause as a
@@ -332,6 +266,94 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         }
     }
 
+    // A declaration led by a macro whose expansion the formatter cannot see
+    // may not be C++L where it seems to be, or stand at another depth, so it
+    // is neither laid out as C++L nor reflowed as C++: every byte of it stays.
+    cppl_spans.insert(cppl_spans.end(), reading.as_written.begin(), reading.as_written.end());
+    std::erase_if(statements,
+                  [&](const CpplStatement& statement) { return touches_as_written(reading, statement.span); });
+
+    // A loop and a statement of C++L stand among the statements of a C++ body,
+    // so clang-format says where their lines begin.
+    std::map<std::size_t, std::size_t> columns;
+    for (const ClauseRegion& region : all_regions) {
+        if (region.loop) {
+            columns.emplace(*region.loop, 0);
+        }
+    }
+    for (const CpplStatement& statement : statements) {
+        columns.emplace(statement.span.offset, 0);
+    }
+    std::optional<std::vector<FormatEdit>> cpp_edits =
+        lay_out_cpp(cpp_text, stream.comments(), cppl_spans, statements, columns, request.clang_format, style_config,
+                    stem, result.diagnostics);
+    if (!cpp_edits) {
+        return result;
+    }
+
+    for (ClauseRegion& region : all_regions) {
+        if (!overlaps_request(region.span)) {
+            continue;
+        }
+        if (region.loop) {
+            region.declaration_column = columns[*region.loop];
+        }
+        if (std::optional<FormatEdit> edit =
+                make_clause_edit(request.text, stream.comments(), region, reformatted_predicates);
+            edit.has_value()) {
+            edits.push_back(std::move(*edit));
+        }
+    }
+    for (const ProofRegion& region : all_proof_regions) {
+        if (!overlaps_request(region.span)) {
+            continue;
+        }
+        if (std::optional<FormatEdit> edit =
+                make_proves_edit(request.text, stream.comments(), region, reformatted_predicates);
+            edit.has_value()) {
+            edits.push_back(std::move(*edit));
+        }
+    }
+    // The header of a statement, from its keyword: `cases f {`, `let h : P = {`
+    // or, up to the right-hand side, `let h : P =`.
+    const auto lay_out_header = [&](source::ByteSpan header, std::string replacement) {
+        if (stream.spelling(header) != replacement) {
+            edits.push_back({header, std::move(replacement)});
+        }
+    };
+    std::vector<CpplStatement> laid_out;
+    for (ArmRegion& region : all_arm_regions) {
+        const frontend::ProofStatement& statement = *region.statement;
+        const source::ByteSpan block = nested_block(statement);
+        const std::size_t keyword = statement.keyword.offset;
+        // The statement is laid out when the request reaches its block or the
+        // lines of its header, which stand above the block where the '{' is
+        // written below the subject.
+        const std::size_t header_start = keyword - line_start_column(request.text, keyword);
+        if (!overlaps_request(block) && !overlaps_request({header_start, block.offset - header_start})) {
+            continue;
+        }
+        laid_out.push_back({{keyword, block.end() - keyword}});
+        region.declaration_column = columns[keyword];
+        if (overlaps_request(block)) {
+            if (std::optional<FormatEdit> edit = make_arm_edit(request.text, stream, region); edit.has_value()) {
+                edits.push_back(std::move(*edit));
+            }
+        }
+        lay_out_header(
+            {keyword, block.offset - keyword},
+            canonical_statement_header(request.text, stream.comments(), statement, region.declaration_column));
+    }
+    for (const frontend::ProofStatement* binding : bindings) {
+        const std::size_t keyword = binding->keyword.offset;
+        const source::ByteSpan header{keyword,
+                                      gap_begin(request.text, stream.comments(), binding->value.offset) - keyword};
+        if (overlaps_request(header)) {
+            laid_out.push_back({header, false});
+            lay_out_header(header, canonical_let_header(request.text, stream.comments(), *binding, columns[keyword]));
+        }
+    }
+
     // The line ranges to ask clang-format to look at: the requested range(s),
     // or the whole document. This deliberately does NOT carve out the lines a
     // C++L clause above already claimed: clang-format is allowed to have an
@@ -341,7 +363,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     // that inline body under this repo's own AllowShortBlocksOnASingleLine:
     // Never, regardless of the clause sharing its line). Excluding the whole
     // line here would silently hide that legitimate ordinary-C++ edit; the
-    // exact byte-overlap filter in `format_ordinary_cpp_lines` is what
+    // exact byte-overlap filter in `requested_cpp_edits` is what
     // actually protects clause text, at byte granularity instead of line
     // granularity, so this can safely stay permissive.
     std::vector<std::pair<std::size_t, std::size_t>> line_ranges;
@@ -374,20 +396,15 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     // rather than laid out without it.
     std::erase_if(edits, [&](const FormatEdit& edit) { return !keeps_every_byte(request.text, edit); });
 
-    // A declaration led by a macro whose expansion the formatter cannot see
-    // may not be C++L where it seems to be, or stand at another depth, so it
-    // is neither laid out as C++L nor reflowed as C++: every byte of it stays.
     std::erase_if(edits, [&](const FormatEdit& edit) { return touches_as_written(reading, edit.span); });
-    cppl_spans.insert(cppl_spans.end(), reading.as_written.begin(), reading.as_written.end());
 
-    std::vector<FormatEdit> ordinary_edits = format_ordinary_cpp_lines(
-        cpp_text, line_ranges, cppl_spans, request.clang_format, style_config, stem, result.diagnostics);
+    std::vector<FormatEdit> ordinary_edits =
+        requested_cpp_edits(request.text, std::move(*cpp_edits), line_ranges, cppl_spans, laid_out);
     std::erase_if(ordinary_edits, [&](const FormatEdit& edit) { return splits_operator(edit, joints); });
     edits.insert(edits.end(), std::make_move_iterator(ordinary_edits.begin()),
                  std::make_move_iterator(ordinary_edits.end()));
 
-    std::ranges::sort(edits,
-                      [](const FormatEdit& lhs, const FormatEdit& rhs) { return lhs.span.offset < rhs.span.offset; });
+    std::ranges::sort(edits, comes_before);
 
     result.ok = std::ranges::none_of(
         result.diagnostics, [](const auto& diagnostic) { return diagnostic.severity == diagnostics::Severity::Error; });
