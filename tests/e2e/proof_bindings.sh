@@ -20,15 +20,16 @@ for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/proof_bindings.cpp" -o "$binary" --cppl-trust-report > "$report"
 
     # Nine Laws by written proofs, three of them relative to the trusted Laws
-    # their bindings name, and eight proof declarations, none supposed.
-    grep -Eq "^Laws proven: +10$" "$report"
+    # their bindings name, two by automation, and nine proof declarations, none
+    # supposed.
+    grep -Eq "^Laws proven: +11$" "$report"
     grep -Eq "^ +by a written proof: +9$" "$report"
     grep -Eq "^ +relative to trusted laws: +3$" "$report"
-    grep -Eq "^Proof declarations proven: +8$" "$report"
+    grep -Eq "^Proof declarations proven: +9$" "$report"
     grep -Eq "^Laws trusted: +2$" "$report"
     grep -Eq "^Unresolved obligations: +0$" "$report"
     grep -Eq "^Trusted external axioms: +2$" "$report"
-    grep -Eq "^Assumption-free claims: +15$" "$report"
+    grep -Eq "^Assumption-free claims: +17$" "$report"
 
     output=$("$binary")
     if [ "$output" != "41" ]; then
