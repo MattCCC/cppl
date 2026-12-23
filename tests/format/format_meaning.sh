@@ -184,4 +184,23 @@ laid_out header_comments 1 '        successor( /* the one before */ pred ) => //
 laid_out header_comments 1 '        true // as given'
 laid_out header_comments 1 '        omit /* the other */ false by // what was assumed'
 
+# Comments on the line of the `{` or of the `}` of a case analysis, of an arm
+# and of a binding, at the top of a proof, inside an arm and in a verified
+# body: each stays on that line, and what follows it begins the next one.
+roundtrip brace_comments
+laid_out brace_comments 1 '    let outer : x == x = { // the claim itself'
+laid_out brace_comments 1 '        let inner : x == x = { /* at once */'
+laid_out brace_comments 1 '        } // the inner one'
+laid_out brace_comments 1 '    } // the outer one'
+laid_out brace_comments 1 '    induction n { // on the count'
+laid_out brace_comments 1 '        zero => { // the base'
+laid_out brace_comments 1 '                     as every closed claim */'
+laid_out brace_comments 1 '        } // the base is done'
+laid_out brace_comments 1 '    } // every count'
+laid_out brace_comments 1 '            cases b { /* the other one */'
+laid_out brace_comments 1 '            } // either way'
+laid_out brace_comments 1 '    cases f { // which way it points'
+laid_out brace_comments 1 '        Flag::off => { // nothing to do'
+laid_out brace_comments 1 '    } /* every state */ // and no other'
+
 echo "cppl-format keeps the meaning of every unit it lays out"

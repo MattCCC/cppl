@@ -264,6 +264,123 @@ CPPL_TEST(comments_in_an_arms_header_stay_in_it) {
                   "}\n");
 }
 
+// SPEC: PROOF-012 CASE-004
+// On the line of the '{' or of the '}' of a case analysis, of an arm and of a
+// binding, at the top of a proof and inside an arm: each stays on that line,
+// and what follows it begins the next one.
+CPPL_TEST(comments_on_the_line_of_a_brace_stay_there) {
+    CPPL_CHECK_EQ(formatted_once("proof p(bool a,bool b) proves(a==a){\n"
+                                 "let h:a==a={ // a\n"
+                                 "let i:a==a={/* b */refl;} // c\n"
+                                 "exact i;}/* d */exact h;\n"
+                                 "cases a{ // e\n"
+                                 "true=>{ // f\n"
+                                 "cases b{/* g */true=>{refl;}// h\n"
+                                 "false=>{refl;}} // i\n"
+                                 "/* j */}\n"
+                                 "false=>{refl;/* k */}/* l */} // m\n"
+                                 "}\n"),
+                  "proof p(bool a, bool b)\n"
+                  "    proves (a == a)\n"
+                  "{\n"
+                  "    let h : a==a = { // a\n"
+                  "        let i : a==a = { /* b */\n"
+                  "            refl;\n"
+                  "        } // c\n"
+                  "        exact i;\n"
+                  "    } /* d */\n"
+                  "    exact h;\n"
+                  "    cases a { // e\n"
+                  "        true => { // f\n"
+                  "            cases b { /* g */\n"
+                  "                true => {\n"
+                  "                    refl;\n"
+                  "                } // h\n"
+                  "\n"
+                  "                false => {\n"
+                  "                    refl;\n"
+                  "                }\n"
+                  "            } // i\n"
+                  "            /* j */\n"
+                  "        }\n"
+                  "\n"
+                  "        false => {\n"
+                  "            refl;/* k */\n"
+                  "        } /* l */\n"
+                  "    } // m\n"
+                  "}\n");
+}
+
+// What follows a line comment there begins a line, a ';' too; behind a block
+// comment the ';' stays where it is.
+CPPL_TEST(what_follows_a_split_and_its_comment_begins_a_line) {
+    CPPL_CHECK_EQ(formatted_once("verified int f(Flag f,bool b) ensures(result>=0){\n"
+                                 "cases f{omit Flag::on by contradiction e;} // a\n"
+                                 ";\n"
+                                 "cases f{omit Flag::on by contradiction e;}/* b */;\n"
+                                 "if(b) cases f{omit Flag::on by contradiction e;}/* c */else return 1;\n"
+                                 "cases f{omit Flag::on by contradiction e;}/* d */return 0;\n"
+                                 "}\n"),
+                  "verified int f(Flag f, bool b)\n"
+                  "    ensures (result >= 0)\n"
+                  "{\n"
+                  "    cases f {\n"
+                  "        omit Flag::on by contradiction e;\n"
+                  "    } // a\n"
+                  "    ;\n"
+                  "    cases f {\n"
+                  "        omit Flag::on by contradiction e;\n"
+                  "    } /* b */;\n"
+                  "    if (b) cases f {\n"
+                  "            omit Flag::on by contradiction e;\n"
+                  "        } /* c */\n"
+                  "    else return 1;\n"
+                  "    cases f {\n"
+                  "        omit Flag::on by contradiction e;\n"
+                  "    } /* d */\n"
+                  "    return 0;\n"
+                  "}\n");
+}
+
+// The lines a block comment goes on over move with the statement before it. A
+// string literal's stay where they are: their whitespace is its value.
+CPPL_TEST(a_block_comment_in_an_arm_moves_whole_and_a_literal_does_not) {
+    CPPL_CHECK_EQ(formatted_once("proof p(bool a) proves(a==a){\n"
+                                 "    cases a {\n"
+                                 "        true => {\n"
+                                 "  refl; /* by\n"
+                                 "           computation,\n"
+                                 "\n"
+                                 "    at once */\n"
+                                 "        }\n"
+                                 "\n"
+                                 "        false => {\n"
+                                 "  exact h(R\"(a\n"
+                                 "  b)\"); /* as\n"
+                                 "           written */\n"
+                                 "        }\n"
+                                 "    }\n"
+                                 "}\n"),
+                  "proof p(bool a)\n"
+                  "    proves (a == a)\n"
+                  "{\n"
+                  "    cases a {\n"
+                  "        true => {\n"
+                  "            refl; /* by\n"
+                  "                     computation,\n"
+                  "\n"
+                  "              at once */\n"
+                  "        }\n"
+                  "\n"
+                  "        false => {\n"
+                  "            exact h(R\"(a\n"
+                  "  b)\"); /* as\n"
+                  "                     written */\n"
+                  "        }\n"
+                  "    }\n"
+                  "}\n");
+}
+
 // Between `where` and the predicate's parenthesis, and inside it.
 CPPL_TEST(comments_around_a_refinements_predicate_are_kept) {
     CPPL_CHECK_EQ(formatted_once("type A=int where/* a */(self>0);\n"

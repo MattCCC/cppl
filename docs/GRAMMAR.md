@@ -1012,10 +1012,11 @@ refinement declaration subject to normal ColumnLimit wrapping. Predicates use
 the same indentation and line-width configuration as C++ expressions.
 
 No comment is dropped, and one between clauses or between arms keeps its place.
-On the line of the declarator, of a clause's `)` or of the `{`, `}` or `;` of an
-arm it stays on that line; on a line of its own it stays on one, indented as the
-clauses or the arms are, before the clause or the arm that follows it or after
-the last one. The lines a block comment goes on over move with it. A comment
+On the line of the declarator, of a clause's `)`, of the `;` of an arm, or of
+the `{` or `}` of an arm, a split or a binding it stays on that line; on a line
+of its own it stays on one, indented as the clauses or the arms are, before the
+clause or the arm that follows it or after the last one. The lines a block
+comment goes on over move with it. A comment
 between two words of a header, of `ensures (`, `let h : P = `,
 `label(bindings) => {`, `omit label by` or `where (`, stays between them, and
 binders with a comment among them are kept as written. What follows a line
