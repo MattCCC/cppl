@@ -519,6 +519,7 @@ asserting-attribute-named	clang/src/asserting_attributes.cpp	if (std::ranges::fi
 asserting-attribute-parameter	clang/src/asserting_attributes.cpp	if (kind == CXCursor_ParmDecl) {	if (false && kind == CXCursor_ParmDecl) {	^negative_verified_functions$
 asserting-attribute-redeclaration	clang/src/asserting_attributes.cpp	verified.push_back(clang_getCanonicalCursor(declaration));	verified.push_back(declaration);	^negative_verified_functions$
 asserting-attribute-closure	clang/src/asserting_attributes.cpp	const bool closure = 	const bool closure = false && 	^negative_verified_functions$
+asserting-attribute-own-text	clang/src/asserting_attributes.cpp	&& clang_File_isEqual(file, own) == 0;	&& clang_File_isEqual(file, own) == 0 && false;	^unit_resource_hardening_test$
 attribute-cleanup	clang/src/asserting_attributes.cpp	if (kind == CXCursor_UnexposedAttr && attribute_name(cursor) == "cleanup") {	if (false && kind == CXCursor_UnexposedAttr && attribute_name(cursor) == "cleanup") {	^negative_verified_functions$
 unsafe-revokes-call-capabilities	compiler/obligations/src/contracts_conditions.cpp	scope.unsafe = location;	(void)location;	^negative_unsafe_boundary$
 unsafe-exit-paths	clang/src/unsafe.cpp	    for (const CXCursor exit : std::views::reverse(exits)) {	    for (const CXCursor exit : std::views::reverse(std::vector<CXCursor>{})) {	^negative_unsafe_boundary$|^negative_switch_statements$|^negative_control_effects_adversarial$

@@ -3,11 +3,14 @@
 #include "call_objects.hpp"
 #include "collect.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 
 #include <algorithm>
 #include <array>
+#include <clang-c/CXFile.h>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <optional>
 #include <string>
@@ -127,16 +130,27 @@ std::vector<Diagnostic> body_refusals(CXCursor function) {
     return refusals;
 }
 
+// Whether `declaration` stands in a file other than the unit's own text, which
+// the offsets of a selection are in: a header may declare another function at
+// an offset the unit's text has a verified one at.
+bool in_another_file(CXCursor declaration) {
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(declaration);
+    CXFile own = clang_getFile(unit, take(clang_getTranslationUnitSpelling(unit)).c_str());
+    CXFile file = nullptr;
+    clang_getFileLocation(clang_getCursorLocation(declaration), &file, nullptr, nullptr, nullptr);
+    return file != nullptr && own != nullptr && clang_File_isEqual(file, own) == 0;
+}
+
 } // namespace
 
 std::vector<Diagnostic> asserting_attribute_refusals(const Collector& collector) {
     // A specialization is verified through the template marked `verified`, and
     // every redeclaration through the function they declare.
     const auto marked = [&](CXCursor function) {
-        const auto& offsets = collector.selection->verified_offsets;
+        const Selection& selection = *collector.selection;
         const std::optional<CXCursor> primary = specialized_template(function);
-        return std::ranges::contains(offsets, primary.has_value() ? stated_offset(*primary, *collector.selection)
-                                                                  : physical_offset(function));
+        const CXCursor stated = primary.has_value() ? stated_declaration(*primary, selection) : function;
+        return std::ranges::contains(selection.verified_offsets, physical_offset(stated)) && !in_another_file(stated);
     };
     std::vector<CXCursor> declarations = collector.functions;
     declarations.insert(declarations.end(), collector.selected.begin(), collector.selected.end());
