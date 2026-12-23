@@ -7,15 +7,21 @@
    MEM-014); it refuses a mutant of each with a forged version and one with
    an edge proof missing. It also accepts a call that unwinds where its callee
    throws, and refuses that call without its exceptional edge and a Write
-   without an edge, which check_edges alone finds. With a sound oracle and no
-   Assume, acceptance gives program_wf, hence the conclusions of
-   ResourceProgram for these programs. *)
+   without an edge, which check_edges alone finds. The mutants pass every test
+   of ResourceCheckScope, so it is the core that refuses them. With a sound
+   oracle and no Assume, acceptance gives program_wf_s, hence the conclusions
+   of ResourceStoredProgram for these programs, and those of ResourceProgram,
+   as they store no pointer (ResourceCheckUnstored).
+
+   ResourceCheckStoredTest has the programs that store pointers, and
+   ResourceCheckScopeTest a program refused by each test of
+   ResourceCheckScope alone. *)
 
 From Stdlib Require Import ZArith List Bool String.
 Import ListNotations.
 From CppL Require Import Syntax Semantics Resource ResourceTerms ResourceValid ResourceJudgment ResourceProgram
-  ResourceCertificateCoverage ResourceCheck ResourceCheckState ResourceCheckCall ResourceCheckProgram
-  ResourceProgramTest.
+  ResourceCertificateCoverage ResourceStoredProgram ResourceCheck ResourceCheckState ResourceCheckCall
+  ResourceCheckScope ResourceCheckProgram ResourceCheckUnstored ResourceProgramTest.
 
 Local Open Scope nat_scope.
 
@@ -55,11 +61,20 @@ Definition at_node (s : node_state) (kc : option nat) (ds : list discharge) (ins
     : node_proof :=
   {| np_input := s; np_discharges := ds; np_chunk := kc; np_instantiation := inst |}.
 
+(* The signatures of the definitions the terms may apply: none. *)
+Definition no_definitions (d : nat) : option (list ty * ty) := None.
+
+Definition accepted (P : program) : bool := check_program no_definitions test_oracle P.
+
+(* Refused, though every test of ResourceCheckScope passes. *)
+Definition refused_by_core (P : program) : Prop :=
+  accepted P = false /\ failing (scope_tests no_definitions P) = [].
+
 (* ------------------------------------------------------------------------ *)
 (* poke and keep (ResourceProgramTest), checked.                             *)
 
 Definition keep_inst : instantiation :=
-  {| in_regions := [1]; in_generations := [0]; in_fresh := []; in_versions := []; in_logical := [] |}.
+  {| in_regions := [1]; in_generations := [0]; in_fresh := []; in_versions := [0; 1; 2]; in_logical := [] |}.
 
 Definition poke_checked_cert : function_certificate := {|
   fc_program := poke_fn;
@@ -80,7 +95,8 @@ Definition keep_nodes (after_call : rstate) : list node_proof :=
               (held [leaf_chunk 1 2; leaf_chunk 0 1] [leaf_prov 0 0])) None [FromEvidence 0] None;
    at_node (nstate [] (held [leaf_chunk 1 2; leaf_chunk 0 3] [])) None [] None].
 
-Definition keep_edge_proofs : list edge_proof := [edge_at 0 []; edge_at 1 []; edge_at 2 []; edge_at 3 []; edge_at 4 [GRevise 1 3]].
+Definition keep_edge_proofs : list edge_proof :=
+  [edge_at 0 []; edge_at 1 []; edge_at 2 []; edge_at 3 []; edge_at 4 [GRevise 1 3]].
 
 Definition keep_checked_cert : function_certificate := {|
   fc_program := keep_fn; fc_nodes := keep_nodes (held [leaf_chunk 1 2; leaf_chunk 0 1] [leaf_prov 0 0]);
@@ -89,7 +105,7 @@ Definition keep_checked_cert : function_certificate := {|
 Definition keep_checked_program : program :=
   {| pg_functions := [poke_checked_cert; keep_checked_cert]; pg_imports := [] |}.
 
-Theorem keep_program_checked : check_program test_oracle keep_checked_program = true.
+Theorem keep_program_checked : accepted keep_checked_program = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* Mutant: the Read's input claims the leaf poke wrote still at version 0. *)
@@ -100,8 +116,8 @@ Definition keep_forged_program : program :=
                          fc_edges := keep_edge_proofs |}];
      pg_imports := [] |}.
 
-Theorem keep_forged_refused : check_program test_oracle keep_forged_program = false.
-Proof. vm_compute. reflexivity. Qed.
+Theorem keep_forged_refused : refused_by_core keep_forged_program.
+Proof. split; vm_compute; reflexivity. Qed.
 
 (* Mutant: the edge proof of the call's edge is missing. *)
 Definition keep_missing_edge_program : program :=
@@ -111,8 +127,8 @@ Definition keep_missing_edge_program : program :=
                          fc_edges := [edge_at 0 []; edge_at 1 []; edge_at 3 []; edge_at 4 [GRevise 1 3]] |}];
      pg_imports := [] |}.
 
-Theorem keep_missing_edge_refused : check_program test_oracle keep_missing_edge_program = false.
-Proof. vm_compute. reflexivity. Qed.
+Theorem keep_missing_edge_refused : refused_by_core keep_missing_edge_program.
+Proof. split; vm_compute; reflexivity. Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* A call that hands over an unspecified authority (hand-over alternatives). *)
@@ -140,12 +156,16 @@ Definition take_cert : function_certificate := {|
 
 (* own holds its leaf and a DeleteScalar authority for its region, hands both
    to take, which requires an authority of unspecified form, and gets the
-   authority back in the DeleteScalar form. *)
+   authority back in the DeleteScalar form. Only a custom release names a
+   deallocator (ResourceCheckScope.dealloc_wf). *)
+Definition tk_delete : release :=
+  {| rl_region := 0; rl_form := DeleteScalar; rl_dealloc := ""%string; rl_owned := false |}.
+
 Definition own_pre : rstate :=
-  {| rs_chunks := [leaf_chunk 0 0]; rs_releases := [tk_del]; rs_guarded := []; rs_provs := [leaf_prov 0 0];
+  {| rs_chunks := [leaf_chunk 0 0]; rs_releases := [tk_delete]; rs_guarded := []; rs_provs := [leaf_prov 0 0];
      rs_extents := []; rs_null := []; rs_stored := [] |}.
 Definition own_post (v : version) : rstate :=
-  {| rs_chunks := [leaf_chunk 0 v]; rs_releases := [tk_del]; rs_guarded := []; rs_provs := [];
+  {| rs_chunks := [leaf_chunk 0 v]; rs_releases := [tk_delete]; rs_guarded := []; rs_provs := [];
      rs_extents := []; rs_null := []; rs_stored := [] |}.
 
 Definition own_contract : summary := {|
@@ -163,7 +183,7 @@ Definition own_fn : function := {|
   fn_contents := [] |}.
 
 Definition own_inst : instantiation :=
-  {| in_regions := [0]; in_generations := [0]; in_fresh := []; in_versions := []; in_logical := [] |}.
+  {| in_regions := [0]; in_generations := [0]; in_fresh := []; in_versions := [0]; in_logical := [] |}.
 
 Definition own_cert (v : version) (edges : list edge_proof) : function_certificate := {|
   fc_program := own_fn;
@@ -172,22 +192,22 @@ Definition own_cert (v : version) (edges : list edge_proof) : function_certifica
 
 Definition hand_program : program := {| pg_functions := [take_cert; own_cert 0 [edge_at 0 []]]; pg_imports := [] |}.
 
-Theorem hand_program_checked : check_program test_oracle hand_program = true.
+Theorem hand_program_checked : accepted hand_program = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* Mutant: the state after the call claims the leaf at version 1. *)
 Definition hand_forged_program : program :=
   {| pg_functions := [take_cert; own_cert 1 [edge_at 0 []]]; pg_imports := [] |}.
 
-Theorem hand_forged_refused : check_program test_oracle hand_forged_program = false.
-Proof. vm_compute. reflexivity. Qed.
+Theorem hand_forged_refused : refused_by_core hand_forged_program.
+Proof. split; vm_compute; reflexivity. Qed.
 
 (* Mutant: the call's edge proof is missing. *)
 Definition hand_missing_edge_program : program :=
   {| pg_functions := [take_cert; own_cert 0 []]; pg_imports := [] |}.
 
-Theorem hand_missing_edge_refused : check_program test_oracle hand_missing_edge_program = false.
-Proof. vm_compute. reflexivity. Qed.
+Theorem hand_missing_edge_refused : refused_by_core hand_missing_edge_program.
+Proof. split; vm_compute; reflexivity. Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* A node without an edge its operation leaves by (check_edges; MEM-016,     *)
@@ -209,8 +229,8 @@ Definition stuck_program : program := {| pg_functions := [stuck_cert]; pg_import
 
 Theorem stuck_refused :
   forallb (check_function test_oracle stuck_program) (pg_functions stuck_program) = true /\
-  check_program test_oracle stuck_program = false.
-Proof. split; vm_compute; reflexivity. Qed.
+  refused_by_core stuck_program.
+Proof. split; [|split]; vm_compute; reflexivity. Qed.
 
 (* A contract whose function may also leave by an exception, in the state it
    returns in. *)
@@ -248,7 +268,7 @@ Definition unwinding_program : program :=
   throwing_program [{| e_kind := ENormal; e_target := 1 |}; {| e_kind := EExceptional; e_target := 2 |}]
     [edge_at 0 []; {| ep_node := 0; ep_edge := 1; ep_infeasible := false; ep_steps := []; ep_discharges := [] |}].
 
-Theorem unwinding_program_checked : check_program test_oracle unwinding_program = true.
+Theorem unwinding_program_checked : accepted unwinding_program = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* Mutant: the call has no exceptional edge. *)
@@ -256,18 +276,23 @@ Definition no_unwind_program : program := throwing_program (goto 1) [edge_at 0 [
 
 Theorem no_unwind_refused :
   forallb (check_function test_oracle no_unwind_program) (pg_functions no_unwind_program) = true /\
-  check_program test_oracle no_unwind_program = false.
-Proof. split; vm_compute; reflexivity. Qed.
+  refused_by_core no_unwind_program.
+Proof. split; [|split]; vm_compute; reflexivity. Qed.
 
 (* ------------------------------------------------------------------------ *)
-(* Acceptance gives the program theorems' premise.                           *)
+(* Acceptance gives the program theorems' premise, and these programs store   *)
+(* no pointer.                                                               *)
 
-Theorem keep_checked_wf : forall {Abs : Type} (I : interp Abs), program_wf I keep_checked_program.
+Theorem keep_checked_wf : forall {Abs : Type} (I : interp Abs), program_wf_s I keep_checked_program.
 Proof.
-  intros Abs I. exact (check_program_wf I test_oracle (test_oracle_sound I) _ keep_program_checked).
+  intros Abs I. exact (check_program_wf I test_oracle (test_oracle_sound I) no_definitions _ keep_program_checked).
 Qed.
 
-Theorem hand_checked_wf : forall {Abs : Type} (I : interp Abs), program_wf I hand_program.
+Theorem hand_checked_wf : forall {Abs : Type} (I : interp Abs), program_wf_s I hand_program.
 Proof.
-  intros Abs I. exact (check_program_wf I test_oracle (test_oracle_sound I) _ hand_program_checked).
+  intros Abs I. exact (check_program_wf I test_oracle (test_oracle_sound I) no_definitions _ hand_program_checked).
 Qed.
+
+Theorem checked_programs_unstored :
+  forallb program_unstored [keep_checked_program; hand_program; unwinding_program] = true.
+Proof. vm_compute. reflexivity. Qed.

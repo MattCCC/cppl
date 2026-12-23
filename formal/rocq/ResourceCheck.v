@@ -8,7 +8,8 @@
    is derivable in the judgment (ResourceJudgment.rule), so every soundness
    theorem stated over the judgment applies to it. It covers every operation
    whose rule is ResourceJudgment.rule: all but Call, Return and Unwind, which
-   are derived against summaries (ResourceCheckCall.v).
+   are derived against summaries (ResourceCheckCall.v), and Store and
+   ReadStored, whose rules are of a stored leaf (ResourceCheckStored.v).
 
    Each branch names the function of resource/src/check_rules.cpp it states
    (Rules::apply). The provenance of a pointer is the first fact for it
@@ -174,6 +175,19 @@ Qed.
 Lemma access_ok : forall R kc p k f c, access R kc p = Some (k, f, c) -> prov_for R p f /\ through R k f true c.
 Proof. intros R kc p k f c H. exact (access_g_ok R kc p true k f c H). Qed.
 
+(* The type of the equality a read adds (check_contents.cpp read_contents):
+   that of the variable read, where the variable naming the version read has
+   the same; none, and no equality, where the two differ. *)
+Definition read_type (tbl : list (version * lvar)) (tys : list ty) (t : lvar) (v : version) : option ty :=
+  match contents_of tbl v with
+  | Some x0 =>
+      match nth_error tys t, nth_error tys x0 with
+      | Some T, Some T0 => if ty_eqb T T0 then Some T else None
+      | _, _ => None
+      end
+  | None => None
+  end.
+
 Definition check_rule (tbl : list (version * lvar)) (tys : list ty) (G : list prop) (R : rstate) (kc : option nat)
     (op : operation) : option (list (option prop) * list (edge_kind * node_state)) :=
   match op with
@@ -203,7 +217,8 @@ Definition check_rule (tbl : list (version * lvar)) (tys : list ty) (G : list pr
           if Nat.leb 1 n && is_initialized (ch_state c) && negb (Nat.eqb t sv) && negb (state_mentions R sv) &&
              negb (context_mentions G sv) && unnamed_b tbl t && unnamed_b tbl sv
           then Some (owe_access c f n,
-                     [(ENormal, nstate (rename_context [(t, sv)] G ++ read_fact tbl (nth_error tys t) t (ch_version c) n)
+                     [(ENormal, nstate (rename_context [(t, sv)] G ++
+                                          read_fact tbl (read_type tbl tys t (ch_version c)) t (ch_version c) n)
                                        (rename_state [(t, sv)] R))])
           else None
       | None => None
@@ -374,8 +389,8 @@ Proof.
               negb (context_mentions G sv) && unnamed_b tbl t && unnamed_b tbl sv) eqn:B; [|discriminate H].
     injection H as <- <-. rewrite !andb_true_iff in B. destruct B as [[[[[[B1 B2] B3] B4] B5] B6] B7].
     apply negb_true_iff in B3, B4, B5. apply Nat.eqb_neq in B3. apply Nat.leb_le in B1.
-    exact (RRead tbl G R t sv p n v k f c (nth_error tys t) Pf Th B1 (is_initialized_ok _ B2) B3 B4 B5
-             (unnamed_b_unnamed _ _ B6) (unnamed_b_unnamed _ _ B7)).
+    exact (RRead tbl G R t sv p n v k f c (read_type tbl tys t (ch_version c)) Pf Th B1 (is_initialized_ok _ B2)
+             B3 B4 B5 (unnamed_b_unnamed _ _ B6) (unnamed_b_unnamed _ _ B7)).
   - (* ReadPointer *)
     destruct (access R kc p) as [[[k f] c]|] eqn:A; [|discriminate H]. destruct (access_ok _ _ _ _ _ _ A) as [Pf Th].
     cbv beta iota in H.

@@ -9,8 +9,9 @@
    naming variables equal, at the type of the variable naming the version
    revised to (revised_contents). Checks of the C++ that only keep versions
    apart (a join's version not established and not held, a JoinPermission of
-   one version) are not needed for soundness and are not made: the
-   procedure accepts a superset of what the C++ accepts here. *)
+   one version) are not needed for soundness and are not made here:
+   ResourceCheckScope.step_tests makes them, which
+   ResourceCheckProgram.check_program asks of every step. *)
 
 From Stdlib Require Import ZArith List Bool Lia Permutation String.
 Import ListNotations.
@@ -126,7 +127,7 @@ Definition check_ghost (tbl : list (version * lvar)) (tys : list ty) (R : rstate
       end
   (* The steps of a stored leaf are not steps of this judgment: they are
      checked by ResourceCheckStored.check_stored_ghost against
-     ResourceStored.stored_ghost_rule. *)
+     ResourceStored.stored_ghost_rule and owned_ghost_rule. *)
   | GClose _ _ _ _ | GWeaken _ | GUnhold _ => None
   end.
 

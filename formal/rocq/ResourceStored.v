@@ -30,9 +30,9 @@
    lifting of any transition of the base calculus that keeps the holders, the
    openers, the shape of memory and the frame's values (stored_lift).
 
-   Stated here and checked by ResourceCheckStored, without a soundness proof
-   in this module: ReadStored of a closed leaf that owns storage
-   (owned_rule) and Close over storage (owned_ghost_rule). *)
+   Stated here and proved in ResourceStoredOwned: ReadStored of a closed leaf
+   that owns storage (owned_rule) and Close over storage (owned_ghost_rule).
+   ResourceCheckStored checks the instances of all of them. *)
 
 From Stdlib Require Import ZArith List Bool Lia Permutation String.
 Import ListNotations.

@@ -98,6 +98,12 @@ implementation:
     - tools/cppl-recheck/main.cpp
   formal:
     - formal/rocq/Resource.v
+    - formal/rocq/ResourceStored.v
+    - formal/rocq/ResourceStoredProgram.v
+    - formal/rocq/ResourceCheckProgram.v
+    - formal/rocq/ResourceCheckScope.v
+    - formal/rocq/ResourceCheckStoredTest.v
+    - formal/rocq/ResourceCheckScopeTest.v
 
 interactions:
   - nullable capabilities (VERIFIED-046) as guarded resources

@@ -1536,6 +1536,11 @@ Each is a theorem about the model it defines. None states that the C++ code that
 builds obligations, erases text or reports trust computes that model, and nothing
 the kernel checks rests on them. `Audit.v` prints their assumptions as well.
 
+The modules `Resource*.v` state the resource calculus (`SPEC.md` 32.7) and
+transcribe its checker, with the soundness of what the transcription accepts
+(`TRUST.md` TCB-RES-005). The resource checker is not part of the kernel, and
+nothing the kernel checks rests on these modules.
+
 The `Compilation*.v` modules check one compilation unit as Rocq data. From the
 observations a compile records (`tools/formal/REFINEMENT.md`) they decode the
 resolved declarations, the VIR and the published claims, and `validate` accepts a
