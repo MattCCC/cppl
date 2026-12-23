@@ -1,0 +1,8 @@
+From CppL Require Import NativeUnrArmStores NativeUnrArmRejection.
+
+Print Assumptions NativeUnrArmStores.readback_exact.
+Print Assumptions NativeUnrArmStores.confined.
+Print Assumptions NativeUnrArmStores.short_literal.
+Print Assumptions NativeUnrArmStores.crosses_boundary.
+Print Assumptions NativeUnrArmRejection.transfers_error.
+Print Assumptions NativeUnrArmRejection.diagnostic_return.
