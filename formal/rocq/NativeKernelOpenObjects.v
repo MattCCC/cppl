@@ -37,7 +37,7 @@
 
    Not here: that the lambdas of the guarded text compute `walk_*` and leave
    the store as it was. That is a run of the guarded program and is open; see
-   NativeKernelOpenCoverage. Nothing in this module has been compiled. *)
+   NativeKernelOpenCoverage. *)
 From Stdlib Require Import String List ZArith Bool.
 From CppL Require Import Syntax Certificate NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxMachine
   NativeCxxSemantics NativeKernelProgram NativeKernelEncoding NativeKernelBoxes.

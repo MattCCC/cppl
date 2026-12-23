@@ -22,7 +22,7 @@
    states no type (NativeCxxElaboration.parameter).
 
    `guarded_program_is_source` asks the parser and the elaboration for the
-   whole guarded text. It is a computation; it has not been run.
+   whole guarded text, by computation.
 
    Not here: the guard of Context::define and the handlers of type_of and
    normalize (context.cpp, parts A and B of the RFC). Their text is in the
