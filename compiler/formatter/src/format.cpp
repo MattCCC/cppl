@@ -180,10 +180,14 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
             continue;
         const source::ByteSpan span{where->span.offset, refinement.predicate.end() + 1 - where->span.offset};
         cppl_spans.push_back(span);
-        const std::string replacement =
-            "where (" + std::string(predicate_text(request.text, refinement.predicate, reformatted_predicates)) + ")";
+        std::string replacement = "where";
+        replacement += gap_on_line(request.text, stream.comments(), where->span.end(), refinement.predicate.offset - 1,
+                                   (layout_depth_at(stream, where->span.offset) + 1) * kIndentWidth);
+        replacement += '(';
+        replacement += predicate_text(request.text, refinement.predicate, reformatted_predicates);
+        replacement += ')';
         if (overlaps_request(span) && stream.spelling(span) != replacement)
-            edits.push_back({span, replacement});
+            edits.push_back({span, std::move(replacement)});
     }
 
     for (const ClauseRegion& region : all_regions) {
@@ -306,9 +310,9 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
             const std::size_t from = line.value_or(keyword);
             const source::ByteSpan header{from, statement.value.offset - from};
             cppl_spans.push_back(header);
-            std::string replacement =
-                line ? std::string(layout_depth_at(stream, keyword) * kIndentWidth, ' ') : std::string();
-            replacement += canonical_let_header(request.text, statement);
+            const std::size_t column = layout_depth_at(stream, keyword) * kIndentWidth;
+            std::string replacement = line ? std::string(column, ' ') : std::string();
+            replacement += canonical_let_header(request.text, stream.comments(), statement, column);
             if (overlaps_request(header) && stream.spelling(header) != replacement) {
                 edits.push_back({header, std::move(replacement)});
             }

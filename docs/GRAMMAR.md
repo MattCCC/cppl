@@ -1015,9 +1015,12 @@ No comment is dropped, and one between clauses or between arms keeps its place.
 On the line of the declarator, of a clause's `)` or of the `{`, `}` or `;` of an
 arm it stays on that line; on a line of its own it stays on one, indented as the
 clauses or the arms are, before the clause or the arm that follows it or after
-the last one. The lines a block comment goes on over move with it. What follows
-a line comment begins the next line. A construct that holds a comment where no
-rule here places one is left as written.
+the last one. The lines a block comment goes on over move with it. A comment
+between two words of a header, of `ensures (`, `let h : P = `,
+`label(bindings) => {`, `omit label by` or `where (`, stays between them, and
+binders with a comment among them are kept as written. What follows a line
+comment begins the next line. A construct that holds a comment where no rule
+here places one is left as written.
 
 ## 50. Rejected syntax
 

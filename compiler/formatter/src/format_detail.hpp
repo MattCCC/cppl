@@ -95,6 +95,13 @@ std::optional<FormatEdit> make_proves_edit(std::string_view text, const std::vec
 
 bool spans_overlap(source::ByteSpan lhs, source::ByteSpan rhs);
 
+// The ends of a gap, the whitespace and comments between two tokens: where the
+// one that begins at `offset` ends, and where the one that ends there begins.
+// `comments` are the unit's (`TokenStream::comments`). Defined in
+// format_comments.cpp.
+std::size_t gap_end(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset);
+std::size_t gap_begin(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset);
+
 // What a gap between two tokens of a construct this layer writes out anew
 // holds beside whitespace: its comments. `same_line` is what shares the line
 // the gap starts on, as a comment after the ')' of a clause or after the '{',
@@ -146,9 +153,12 @@ struct ArmRegion {
 // Defined in format_arms.cpp.
 source::ByteSpan nested_block(const frontend::ProofStatement& statement);
 
-// `let h : P = ` for a `let` with a body (RFC 0024): its words single-spaced,
-// its proposition as written. Defined in format_arms.cpp.
-std::string canonical_let_header(std::string_view text, const frontend::ProofStatement& statement);
+// `let h : P = ` for a `let` (RFC 0024): its words and the comments between
+// them single-spaced, its proposition as written. `column` is the statement's:
+// what follows a line comment begins the next line, a body's '{' at that column
+// and anything else one level deeper. Defined in format_arms.cpp.
+std::string canonical_let_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                 const frontend::ProofStatement& statement, std::size_t column);
 
 // Whether the last byte before `offset` that is not whitespace belongs to a
 // line comment (`comments` are the unit's, `TokenStream::comments`): what is

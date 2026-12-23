@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CASE-004 CASE-006 CASE-017 CONTRACT-003 CONTRACT-024 INDUCT-001 PROOF-012 WORD-003
+# SPEC: CASE-004 CASE-006 CASE-017 CONTRACT-003 CONTRACT-024 INDUCT-001 PROOF-012 PROOF-018 WORD-003
 # Formatting keeps the meaning of a unit (GRAMMAR.md 49). Each unit named here
 # is written out of layout under fixtures/negative/format/, so
 # `cppl-format --check` refuses it. `cppl-format -i` changes its whitespace
@@ -166,5 +166,22 @@ laid_out clause_comments 1 '    ;'
 laid_out clause_comments 1 '        : level(start) {}'
 laid_out clause_comments 1 '        invariant (true) /* always */'
 laid_out clause_comments 1 '    proves /* that */ (x == x) // of itself'
+
+# Comments between the words of a binding's header, around the arrow of an arm
+# and among its binders, in an omission and before a refinement's predicate:
+# each stays between the words it stands between.
+roundtrip header_comments
+laid_out header_comments 1 'type Positive = int where /* the bound */ (self > 0);'
+laid_out header_comments 1 '    (self < 10 /* strictly */);'
+laid_out header_comments 1 '    let /* its name */ h : x == x = same(x);'
+laid_out header_comments 1 '        = /* the law */ same(x);'
+laid_out header_comments 1 '    let f = // by the law alone'
+laid_out header_comments 1 '    let outer : x == x = // by reflexivity'
+laid_out header_comments 1 '    {'
+laid_out header_comments 1 '        let inner : x == x /* the same */ = {'
+laid_out header_comments 1 '        zero /* the base */ => /* at once */ {'
+laid_out header_comments 1 '        successor( /* the one before */ pred ) => // the step'
+laid_out header_comments 1 '        true // as given'
+laid_out header_comments 1 '        omit /* the other */ false by // what was assumed'
 
 echo "cppl-format keeps the meaning of every unit it lays out"
