@@ -266,6 +266,22 @@ bool apply(const resource::Function& function, resource::NodeState& current, con
     return true;
 }
 
+// How many times `held` is halved to become `share`: at least once, and none
+// where no number of halvings gives it.
+std::optional<std::uint32_t> halvings_to(resource::Fraction held, resource::Fraction share) {
+    for (std::uint32_t count = 1; count <= resource::kMaxFractionExponent; ++count) {
+        const std::optional<resource::Fraction> halved = resource::half(held);
+        if (!halved.has_value()) {
+            return std::nullopt;
+        }
+        if (*halved == share) {
+            return count;
+        }
+        held = *halved;
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 std::vector<resource::GhostStep> call_preparation(const resource::Certificate& document,
@@ -402,6 +418,46 @@ std::vector<resource::GhostStep> exit_drops(const resource::Function& function, 
         if (caller(region) &&
             std::ranges::none_of(planned, [&](const PlannedChunk& chunk) { return chunk.region == region; })) {
             steps.emplace_back(resource::DropChunk{static_cast<std::uint32_t>(index)});
+        }
+    }
+    // An object the function holds at more than the share its outcome gives
+    // back is halved down to that share, each other half given up: the
+    // postcondition states what is held at the exit, and the rest is given up
+    // (MEM-059). Only where halving reaches the share exactly; any other
+    // difference stays for the checker to refuse.
+    const bool returns = std::holds_alternative<resource::Return>(function.nodes[target].operation);
+    if (!returns && !function.contract.exceptional.has_value()) {
+        return steps;
+    }
+    const resource::ResourceState& outcome =
+        returns ? function.contract.normal.state : function.contract.exceptional->state;
+    resource::NodeState current{{}, state};
+    if (!steps.empty()) {
+        auto dropped = resource::derive_edge(function, current, steps);
+        if (!dropped) {
+            return steps;
+        }
+        current = std::move(dropped->state);
+    }
+    for (const resource::Chunk& back : outcome.chunks) {
+        const auto& chunks = current.resources.chunks;
+        const auto held = std::ranges::find_if(
+            chunks, [&](const resource::Chunk& chunk) { return chunk.footprint.region == back.footprint.region; });
+        if (held == chunks.end()) {
+            continue;
+        }
+        auto index = static_cast<std::uint32_t>(held - chunks.begin());
+        const std::optional<std::uint32_t> halvings = halvings_to(held->permission, back.permission);
+        for (std::uint32_t done = 0; halvings.has_value() && done < *halvings; ++done) {
+            if (!apply(function, current, resource::SplitPermission{index}, steps)) {
+                break;
+            }
+            // The halves are the last two chunks; the last is given up.
+            const auto last = static_cast<std::uint32_t>(current.resources.chunks.size() - 1);
+            if (!apply(function, current, resource::DropChunk{last}, steps)) {
+                break;
+            }
+            index = last - 1;
         }
     }
     return steps;

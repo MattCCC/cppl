@@ -921,6 +921,16 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   and fails on a certificate the checker accepted and the procedure refuses.
   This checks each recorded certificate. It is not a proof about the checker,
   and no ordinary compile runs it.
+- A resource summary that gives back less than it takes (`SPEC.md` MEM-059). A
+  function that takes an object `writable` and gives back only `readable` was
+  refused: it holds the whole object where it exits, and its outcome states a
+  share. The certificate now halves the permission on the edge into each exit
+  and gives up the other half, so the function is `Checked` and its caller
+  holds the share: it reads the object and lends the share on, and its write,
+  a second call that takes the whole and the end of a local's lifetime are
+  refused by the checker. No rule of the checker or of the calculus changes,
+  and a compile derives no such summary (`unit_resource_contract_calls_test`,
+  `tests/fixtures/negative/resource_contract_calls`).
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

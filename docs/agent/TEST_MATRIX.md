@@ -166,6 +166,7 @@ Manifest: `features/resource-lowering.yaml`
 | References, pointers, dynamic storage, calls, classes, RAII, moves, exceptional edges | positive, negative | not yet (`STATUS.md` "Memory model status") |
 | A certificate for each lowered program checked; for automatic storage, a read with no value, a release as if deleted, a double release, a use after end and a leak refused by the checker | positive, negative, adversarial | covered (`unit/resource_certificate_test.cpp` citing `MEM-011`, `MEM-012`, `MEM-013`, `MEM-018`, `MEM-019`; `resource-certificate-plan-per-node` to `resource-certificate-revise`) |
 | The same for dynamic storage: a mismatched delete, a double free and a use after free | negative, adversarial | not yet: dynamic storage is not lowered |
+| A function that takes an object `writable` and gives back only `readable`: the certificate halves the permission on the edge into each exit and gives up the other half; the caller holding the share reads the object and lends the share on. Refused by the checker: contents never written given back as initialized, a write through the share, a second call that takes the whole, and the return of a function whose local was passed | positive, negative, mutation | covered (`unit/resource_contract_calls_test.cpp` citing `MEM-059`, in C++17, C++20, C++23 and C++26; the refused programs written out in `fixtures/negative/resource_contract_calls`; `resource-exit-halves-to-share`, `resource-exit-gives-up-other-half` and `resource-exit-share-exact` in `scripts/test-mutations.sh`) |
 
 ### refinement-types
 

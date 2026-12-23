@@ -64,7 +64,9 @@ namespace cppl::obligations::detail {
 
 // The steps on an edge into an exit that give up what `state` holds of the
 // regions the contract designates and `planned`, the exit's plan, does not
-// list, guarded resources among them (MEM-059).
+// list, guarded resources among them, and that halve an object held at more
+// than the share the exit's outcome gives back down to that share, giving up
+// each other half (MEM-059).
 [[nodiscard]] std::vector<resource::GhostStep> exit_drops(const resource::Function& function, std::uint32_t target,
                                                           std::span<const PlannedChunk> planned,
                                                           const resource::ResourceState& state);
