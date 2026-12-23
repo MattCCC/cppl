@@ -370,8 +370,14 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
         return false;
     if (proof) {
         const auto& steps = proof->statements;
-        if (steps.size() == 1 && positions.contains(steps.front().reference))
-            return true;
+        // SCHEMA-098. No ordinary application reaches a concrete Law, which a
+        // typed claim cites. A Law read as mathematical that is no typed claim
+        // keeps its ordinary applications, whatever has cited it before.
+        if (steps.size() == 1) {
+            const auto ordinary = untyped.find(steps.front().reference);
+            if (ordinary == untyped.end() ? positions.contains(steps.front().reference) : !ordinary->second.read)
+                return true;
+        }
         // One exact of a Law that is not a typed claim stays an ordinary application.
         const bool application =
             steps.size() == 1 && steps.front().kind == frontend::ProofStatementKind::Exact &&

@@ -133,6 +133,8 @@ rules:
   - SCHEMA-094
   - SCHEMA-095
   - SCHEMA-097
+  - SCHEMA-098
+  - SCHEMA-099
   - COLLECTION-001
   - COLLECTION-002
   - COLLECTION-003
@@ -165,6 +167,8 @@ implementation:
   - compiler/driver/src/math_proof_statements.cpp
   - compiler/driver/src/math_proof_induction.cpp
   - compiler/driver/src/math_proof_selection.cpp
+  - compiler/driver/src/math_citation.cpp
+  - compiler/driver/src/math_concrete.cpp
   - compiler/driver/src/math_encode.cpp
   - compiler/driver/src/math_instances.cpp
   - compiler/driver/src/math_witness.cpp
@@ -236,6 +240,7 @@ tests:
     - tests/e2e/math_proof_induction.sh
     - tests/e2e/math_proof_bool_cases.sh
     - tests/e2e/math_selected_facts.sh
+    - tests/e2e/math_cited_laws.sh
     - tests/e2e/math_proof_grammar.sh
     - tests/e2e/math_algebra.sh
     - tests/e2e/math_collection_algebra.sh

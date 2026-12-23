@@ -264,7 +264,18 @@ bool TypedLaws::scalar_declaration(const Node& n, const frontend::ProofDeclarati
         return std::ranges::none_of(n[0].parts, [&](const Node& b) { return typed_quotient(*this, b[0].text); });
     if (n.form != Form::Schema)
         return false;
-    if (proof && proof->statements.size() == 1 && scalar_laws.contains(proof->statements.front().reference))
+    // SCHEMA-031, SCHEMA-098. One application of a scalar Law is a scalar
+    // certificate where that states the Law. Elsewhere a typed claim cites it.
+    const auto beyond = [](const auto& self, const Node& a) -> bool {
+        return a.form == Form::Forall || a.form == Form::Exists || a.form == Form::Match ||
+               std::ranges::any_of(a.parts, [&](const Node& part) { return self(self, part); });
+    };
+    const auto bound = [&](const Node& b) {
+        const auto& type = b[0].text;
+        return type == "@N" || type == "@Z" || type == "bool" || type == "@Fn" || quotients.contains(type);
+    };
+    if (proof && proof->statements.size() == 1 && scalar_laws.contains(proof->statements.front().reference) &&
+        std::ranges::all_of(n[0].parts, bound) && !beyond(beyond, n[1]) && !beyond(beyond, n[2]))
         return true;
     if (std::ranges::any_of(n[0].parts, [&](const auto& binder) { return quotients.contains(binder[0].text); }))
         return true;

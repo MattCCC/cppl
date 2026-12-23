@@ -1408,6 +1408,17 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   or the trusted base, and a false claim beside the same facts is refused
   as before (SCHEMA-097, `e2e_math_selected_facts`).
 
+- The body of a mathematical Law cites any earlier Law over mathematical
+  domains. Until now `exact`, `let` and `rewrite` took facts in scope and
+  Laws that are typed claims, so a Law with a type parameter or a named
+  premise could use neither the Laws of `<cppl/math/...>` nor a scalar Law.
+  The statement of such a Law, with `/`, `%`, partial subtraction, reads
+  without a witness and truth values as propositions, is read as a
+  mathematical Law and proven as a claim of its own beside the Law's own
+  obligation. A trusted Law, a member of a class, a Law over C++ types and
+  one whose statement has no typed form or no proof there are refused by
+  name. Nothing is added to the reader, the kernel or the trusted base
+  (SCHEMA-098, SCHEMA-099, `e2e_math_cited_laws`).
 ### Fixes
 
 - The resource checker of the memory safety profile refuses a certificate in

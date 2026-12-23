@@ -24,6 +24,8 @@ using Statements = std::span<const frontend::ProofStatement>;
 using Definitions = std::vector<std::pair<std::string, Node>>;
 
 Node rebuilt(const Node& n, std::vector<Node> parts);
+// The same expression, wherever each stands in the source.
+bool alike(const Node& a, const Node& b);
 std::size_t label(const Node& n);
 Node renamed(const Node& n, const std::string& from, const std::string& to);
 bool uses(const Node& n, const std::string& name);

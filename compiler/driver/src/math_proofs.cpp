@@ -343,7 +343,7 @@ N Body::inferred(const Sequent& frame, const std::string& evidence, const std::v
     unqualified(scope);
     const auto index = fact(frame, evidence);
     if (!index)
-        check(laws.positions.contains(evidence), law,
+        check(laws.cite(stream, law, evidence, obligations), law,
               "incompatible parametric Law application: '" + evidence +
                   "' is neither a fact in scope nor an earlier Law");
     const auto terms = actuals(arguments);
@@ -493,7 +493,7 @@ std::optional<std::size_t> Body::close(const Sequent& frame, const std::string& 
             return instantiated(frame, *index, arguments, std::move(whole), *antecedents == 0, range);
         }
     }
-    check(laws.positions.contains(name), law,
+    check(laws.cite(stream, law, name, obligations), law,
           "incompatible parametric Law application: '" + name + "' is neither a fact in scope nor an earlier Law");
     const Application application{name, &arguments};
     return laws.emit(law, frame, &application, attempt, range, obligations);
