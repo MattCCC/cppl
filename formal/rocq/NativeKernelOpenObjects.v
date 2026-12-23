@@ -35,9 +35,8 @@
    object of its filled tree (`walked_*`), hence one of the objects the
    registered statements speak of (`walk_*_whole`).
 
-   Not here: that the lambdas of the guarded text compute `walk_*` and leave
-   the store as it was. That is a run of the guarded program and is open; see
-   NativeKernelOpenCoverage. *)
+   That the lambdas of the guarded text compute `walk_*` and leave the store
+   as it was is a run of the guarded program: NativeKernelGuardWalks. *)
 From Stdlib Require Import String List ZArith Bool.
 From CppL Require Import Syntax Certificate NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxMachine
   NativeCxxSemantics NativeKernelProgram NativeKernelEncoding NativeKernelBoxes.

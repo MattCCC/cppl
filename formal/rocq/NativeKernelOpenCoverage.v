@@ -15,10 +15,10 @@
    - `whole_call_callable`, `whole_of_open`: an open call whose arguments pass
      both walks is a registered call, the one of the filled trees.
 
-   Stated here and not proved: the four statements about a run of the guarded
-   program (NativeKernelGuardText). They are definitions of propositions, as
-   the statements of tools/formal/audit/NativeObligations.v are; no theorem
-   of the repository has one of them as its type, and none is registered.
+   Stated here: the four statements about a run of the guarded program
+   (NativeKernelGuardText). They are definitions of propositions, as the
+   statements of tools/formal/audit/NativeObligations.v are, and none is
+   registered.
    - `native_kernel_refuses_gaps`: given a gap, `check` returns a Rejection or
      fails to get storage for it, and memory is as it was;
    - `native_kernel_terminates_on_gaps`: such a call ends;
@@ -27,9 +27,9 @@
    - `native_kernel_keeps_whole`: on arguments that pass both walks the
      guarded text ends as `ends_exactly` has the pinned text end on the
      registered call of the filled trees.
-   Each needs the run of the five lambdas from the guarded source: that a
-   walk returns `walk_*` of the object it is given, reads nothing it has not
-   found present, and leaves the store as it was. That run is open.
+   NativeKernelOpenRefusal proves the first three and NativeKernelOpenWhole
+   the last, from the run of the five lambdas of the guarded source
+   (NativeKernelGuardWalks).
 
    Not stated: the counterparts for Context::define. The guarded text of
    context.cpp is in RFC 0069 only, and a Definition object with gaps has no
@@ -302,7 +302,7 @@ Proof.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
-(* The statements about the run. None is proved.                             *)
+(* The statements about the run.                                             *)
 
 (* The ending of a call that was given a gap: a Rejection, or no storage for
    one; memory as it was. *)
