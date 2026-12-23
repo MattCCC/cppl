@@ -6,7 +6,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeCxxRepresentation NativeKernelEncoding NativeKernelInterface NativeKernelChecker
   NativeKernelArgumentOwners NativeKernelPublicStack NativeKernelAcceptance
   KernelEntry NativeObligations NativeUnrTarget NativeUnrOutcomes NativeUnrLimits
-  NativeUnrEntry NativeUnrGates.
+  NativeUnrEntry NativeUnrGates NativeUnrCleanup.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -58,11 +58,11 @@ Definition pieces c us payload t :=
 Definition check_cut c (es : list event) (o : outcome state rv) :=
   match o with
   | Returned t r =>
-      ((restored c t /\ exists e, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false e)) \/
+      ((cleaned c es t None /\ exists e, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false e)) \/
        exists v us bs,
          r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true v) /\
          In (DepthRead bs false) es /\ guard c bs false /\ pieces c us v t)
-  | Raised t x => restored c t /\ caused (machine c) es x
+  | Raised t x => cleaned c es t (Some x)
   | Undefined | Terminated => False
   end.
 
@@ -72,7 +72,8 @@ Theorem check_cut_sound : type_of_refines -> describe_kind_refines ->
 Proof.
   intros Types Describe Under c im es [t r|t x| |] Ready Cut; try contradiction.
   - destruct Cut as [[Rest No]|(v & us & bs & -> & _ & Guard & Calls)].
-    + apply returned_check; [exact Ready|exact Rest|now right].
+    + apply returned_check; [exact Ready| |now right].
+      exact (proj1 (cleanup_restores _ _ _ _ (proj1 (proj1 (caller_exact c im) (proj1 Ready))) Rest)).
     + pose proof (caller_supplied c im (proj1 Ready)) as Inputs.
       pose proof (prepared _ us Inputs) as Prep. unfold pieces in Calls.
       pose proof (prepared_retired c us) as End.
@@ -85,5 +86,7 @@ Proof.
       unfold retire_body in Pop. rewrite First,Last,Released in Pop. injection Pop as <-.
       apply returned_check; [exact Ready| |exact Replay].
       exact (conj eq_refl (Nat.le_trans _ _ _ Before Time)).
-  - exact (raised_check _ _ _ _ _ Ready (proj1 Cut) (proj2 Cut)).
+  - destruct (cleanup_restores _ _ _ _ (proj1 (proj1 (caller_exact c im) (proj1 Ready))) Cut)
+      as [Store Cause].
+    exact (raised_check _ _ _ _ _ Ready Store (Cause x eq_refl)).
 Qed.

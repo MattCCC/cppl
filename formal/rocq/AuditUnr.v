@@ -3,6 +3,8 @@ From CppL Require Import NativeUnrOutcomes.
 From CppL Require Import NativeUnrLimits.
 From CppL Require Import NativeUnrEntry NativeUnrCheck NativeUnrCompose.
 From CppL Require Import NativeUnrArmGuard NativeUnrProbe NativeUnrWitness.
+From CppL Require Import NativeUnrCleanup.
+From CppL Require Import NativeUnrKernel.
 
 Print Assumptions NativeUnrProgress.run_to_boundary.
 Print Assumptions NativeUnrProgress.continuation_exists.
@@ -33,3 +35,10 @@ Print Assumptions NativeUnrWitness.probe_cut.
 Print Assumptions NativeUnrWitness.possible_cut.
 Print Assumptions NativeUnrWitness.false_reflexivity.
 Print Assumptions NativeUnrWitness.out_of_fuel.
+Print Assumptions NativeUnrCleanup.cleanup_restores.
+Print Assumptions NativeUnrCleanup.no_caller_write.
+Print Assumptions NativeUnrCleanup.no_second_failure.
+Print Assumptions NativeUnrCleanup.nested_failure.
+Print Assumptions NativeUnrKernel.refinement_from_steps.
+Print Assumptions NativeUnrKernel.checked_boundary.
+Print Assumptions NativeUnrKernel.component_publication.

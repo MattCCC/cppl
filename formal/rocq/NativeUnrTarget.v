@@ -26,6 +26,10 @@ Inductive operation :=
 | Floating | Control | Throw | Unwind | Publish.
 Inductive event :=
 | Action : operation -> event
+| BeginCell : value -> event
+| EndCell : nat -> event
+| ChangeCell : bool -> place -> value -> event
+| Tick | CatchStorage
 | DepthRead : list Z -> bool -> event
 | RequestAt : nat -> nat -> list need -> event
 | Fault : operation -> event.
