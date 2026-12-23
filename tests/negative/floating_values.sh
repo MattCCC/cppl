@@ -154,7 +154,7 @@ refuse configured "$accepted" c++20 "-ffp-contract=off --config-user-dir=$run/co
     "clang++.cfg', whose options are not read for how floating-point code is evaluated (SPEC.md FLOAT-004)"
 for option in -ffp-model=fast -fno-honor-nans -fno-honor-infinities -funsafe-math-optimizations -fno-signed-zeros \
     -freciprocal-math -fassociative-math -fapprox-func -fexcess-precision=fast -fdenormal-fp-math=preserve-sign \
-    -fcx-limited-range -mllvm; do
+    -fcx-limited-range -mdaz-ftz -mllvm; do
     arguments="-ffp-contract=off $option"
     [ "$option" = -mllvm ] && arguments="-ffp-contract=off -mllvm -inline-threshold=1"
     refuse "option${option//[^a-z]/_}" "$accepted" c++20 "$arguments" "$returns" \

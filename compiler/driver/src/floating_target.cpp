@@ -90,6 +90,7 @@ constexpr auto kFamily = std::to_array<std::string_view>({
     "-fno-signed-zeros",
     "-fapprox-func",
     "-fdenormal-fp-math",
+    "-mdaz-ftz",
     "-fexcess-precision",
     "-fcx-",
     "-fno-cx-",
