@@ -149,7 +149,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | Row | What closes it | State |
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | proved for a group in which at most one operand takes a step (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), with `kernel_refined` for the machine that arranges it. Open for the 16 groups of `NativeUnrOrderSurvey.as_written` ([below](#the-groups-that-stay-as-written)) and for the parameters |
-| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved, and its premise about A for the machine of `source_host` (`NativeUnrPlatforms`); the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the host that joins them to client code is not written |
+| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), the premises of `NativeUnrAnswering` for it, among them that the kernel's client text does to a buffer only what its class offers ([below](#the-theorem-for-a-host-that-answers-itself)), and so `m7` for that host | the lemma is proved, and its premise about A for the machine of `source_host` (`NativeUnrPlatforms`); `m7` is proved for the host of every machine that meets the premises (`NativeUnrAnswering.answering_refined`, `every_start_labelled`); the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the machine that joins them to client code is not written, and none of the premises is proved of it |
 | `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
 | `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
@@ -269,6 +269,39 @@ answer at a time is known only once P has left that time, and P leaves it
 because A ends on a platform that already has every earlier answer. The proof
 therefore goes time by time and defines the platform afterwards, by a search for
 the step at which P leaves a time. It uses no axiom.
+
+### The theorem for a host that answers itself
+
+`NativeUnrAnswering` proves `m7` for the host of a machine P, as a section
+over P and the premises below. It names no container.
+
+`m7` speaks of the platform of the invocation that a start shows. An exception
+has to be one that this platform gives at a request of the run, and
+`Context::define` has to end as the model ends on it. For P that platform is
+the one `adaptive` finds, and it is known when the run is over. A start of the
+host therefore carries it as a label. `Calling i sigma pi` is the call `i`
+with the picks `sigma`, and what it shows is the call on the platform that has
+the ABI of `i` and says `pi` (`NativeUnrEveryPlatform.answered`). No
+transition reads the label. A start exists for the labels that match the run
+(`matching`): P ends, and the run of A under `pi` goes beside all of it.
+
+No call is left out by that. A call that owes what a caller of `source_host`
+owes, on a Context that any runs of P made, has a label for every sequence of
+picks (`every_start_labelled`). `every_call_refined` is the theorem read
+without labels: every such call is the call on one platform with the caller's
+ABI, and there it is represented and completes. The machine of `source_host`,
+answering itself what its platform says, meets every premise
+(`Plainly.plain_refined`), so the premises can be met.
+
+| Premise | What it asks of P |
+| --- | --- |
+| `simulated`, `timed`, `below_ends`, `first` | the premises of the lemma, with A the machine of the call |
+| `kept` | A reaches no configuration in `strays`. P may be stricter than A where client code does to a container what its class does not offer: a write to its cell or into an element, a library operation the class lacks. The steps of P say nothing there, and `source_host` lets all of it through. That the kernel's text does none of it is a fact about that text, to be proved by an induction over it once the machine names the library operation and the class of its object |
+| `fit` | what a platform must meet for P to be seen as A. It is a premise of every start and of nothing else, so it is in the statement. For FrameBuffer it is the question of row `frame-length` |
+| `exit_last`, `stops_exit`, `exits_seen` | an outcome P shows is the one A stopped with, and P stops nowhere else |
+| `sound` | a step of P whose event is a Fault shows as a lost configuration of A |
+| `traced_first`, `traced_step`, `cause_seen` | a request that the platform of A refuses is one that P made, with the same answer. A member function makes its request some steps before the step that shows, so P keeps what its events so far hold (`traced`) |
+| `fits_check`, `fits_define` | the platform of the two witnesses of `source_host` fits |
 
 ### The host of a container's text
 
@@ -622,7 +655,7 @@ The three relations between a host and the model are recorded as discharged in
 `make rocq-module MODULE=AuditUnrClosed COQ_DOCKER=1 JOBS=1` and likewise for
 `AuditUnrAdequacy`, `AuditUnrMachine`, `AuditUnr`, `AuditUnrScope`,
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
-`AuditUnrAdaptive`, `AuditDirected`, `AuditUnrBuffer` and
+`AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer` and
 `AuditUnrBufferRuns`. New statements
 are reviewed through the ordinary lock process. The full formal, native, replay
 and completion gates on a recorded release commit are still required.
