@@ -907,6 +907,20 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   that what the transcription accepts is derived by those rules. That the C++
   checker decides as the transcription does is not proven, and no claim rests
   on it.
+- A reference resource checker extracted from that transcription
+  (`resource/reference`; `TRUST.md` TCB-RES-005). A compile under the profile
+  whose environment names a file in `CPPL_CAPTURE_RESOURCE` appends to it one
+  record of each resource check: the evidence, the certificate and the
+  checker's verdict. With the variable unset nothing is written and nothing
+  changes, and a record that cannot be written refuses the compile. The
+  reference checker decides each record by the model's
+  `ResourceCheckProgram.check_program`, and takes a discharge by evidence only
+  where the model's kernel procedure accepts the proof of the closure of the
+  context and the proposition. `formal_resource_reference`, built where the
+  Rocq replay is, gives it the records of the memory-safety fixtures' compiles
+  and fails on a certificate the checker accepted and the procedure refuses.
+  This checks each recorded certificate. It is not a proof about the checker,
+  and no ordinary compile runs it.
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

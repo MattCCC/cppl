@@ -231,4 +231,11 @@ if(CPPL_BUILD_COQ_REPLAY)
     endforeach()
 endif()
 
+# The reference resource checker, extracted from the Rocq model, decides every
+# certificate the native checker decides for the memory-safety fixtures
+# (TRUST.md TCB-RES-005). A disagreement fails; none is waived.
+if(CPPL_BUILD_COQ_REPLAY)
+    include("${CMAKE_SOURCE_DIR}/resource/reference/reference.cmake")
+endif()
+
 cppl_claim_test_memory()

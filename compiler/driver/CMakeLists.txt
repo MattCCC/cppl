@@ -99,6 +99,7 @@ add_library(cppl_driver STATIC
     src/profile_inputs.cpp
     src/library_specification.cpp
     src/proof_cache_io.cpp
+    src/resource_capture.cpp
     src/resource_contracts.cpp
     src/resource_gate.cpp
     src/resource_implicit.cpp

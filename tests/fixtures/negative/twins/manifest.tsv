@@ -368,6 +368,7 @@ twin	memory_safety/no_runtime.cpp	negative/twins/memory_safety_no_runtime.cpp	er
 twin	memory_safety/unsafe_boundary.cpp	negative/twins/memory_safety_unsafe_boundary.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'read_cell' is not covered: its runtime operations are not modeled by the profile yet	-	--cppl-profile=memory-safe
 twin	memory_safety/unsafe_main.cpp	negative/twins/memory_safety_unsafe_main.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'main' is not covered: its runtime operations are not modeled by the profile yet	-	--cppl-profile=memory-safe
 twin	memory_safety/trusted_laws.cpp	negative/twins/memory_safety_trusted_laws.cpp	error \[policy\]: memory-safe-strict profile: the trusted law 'device_window' .*, which admits a memory proposition, is a program-specific memory-safety assumption	-	--cppl-profile=memory-safe-strict
+twin	resource_reference/shared.cpp	negative/twins/resource_reference_shared.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'shared' is not covered: SPEC.md MEM-063: the definedness of '/' of 'unsigned int' at .* is not proven	-	--cppl-profile=memory-safe
 refused	memory_safety/runtime_definitions.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/contextual_names.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/system_header.cpp	memory_safety/no_runtime.cpp	e2e/memory_safety_profile.sh	-	-

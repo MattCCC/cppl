@@ -98,7 +98,12 @@ for this dependency closure. The normal replay assumption checks, extraction,
 link and refinement transport check then run on that model. A build failure
 still fails the experiment. Only the selected tests judge the mutation.
 The runner discards both executables after each such case and rebuilds
-the audited originals before reporting success.
+the audited originals before reporting success. A changed
+`formal/rocq/ResourceReference.v`, which only the reference resource checker
+reads (`resource/reference`, `TRUST.md` TCB-RES-005), and a changed source of
+that checker take the build of `coq-replay-tests` instead, which makes that
+checker again in the model directory of the control; the runner discards it
+after each such case too.
 
 Every new check that stands between an input and a stronger result gets an
 entry, and the entry is shown caught before the commit that adds the check

@@ -18,6 +18,7 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "evidence_io.hpp"
+#include "resource_capture.hpp"
 #include "resource_implicit.hpp"
 #include "resource_isolation.hpp"
 #include "resource_meet_facts.hpp"
@@ -592,6 +593,11 @@ class Unit {
             return refuse_all("the decoded resource certificate does not preserve this runtime program and evidence");
         }
         const auto verdict = artifact::check_certificate(*decoded, evidence_text);
+        // The check as the reference checker reads it, where a record is
+        // asked for (TRUST.md TCB-RES-005); nothing otherwise.
+        if (!capture_resource_check(*decoded, evidence, verdict)) {
+            return refuse_all("the resource check could not be recorded for the reference checker");
+        }
         if (verdict.assurance != resource::Assurance::Checked || !verdict.assumptions.empty()) {
             const std::string where = verdict.lapse && verdict.lapse->function < members.size()
                                           ? lapsed(*functions_[members[verdict.lapse->function]].program, verdict.lapse)
