@@ -1037,10 +1037,12 @@ alias of an array type or by a template specialization with no `[` outside its
 template arguments, spelled with a builtin type transformation, with an
 initializer or with none (where Clang gives the expression no source extent,
 its tokens from its location to its last operand are read to name the form,
-never to admit it), or spelled by a macro that expands to an array bound or
-another expression, each refused for its spelling (`unit_resource_hardening_test`,
-`e2e_memory_safety_profile` with `dynamic_array_spellings.cpp`; a bound a macro
-writes and a scalar type a macro names are covered); a parenthesized type-id; cv-qualified
+never to admit it), each refused for its spelling (`unit_resource_hardening_test`,
+`e2e_memory_safety_profile` with `dynamic_array_spellings.cpp`), or, in a source
+whose macros are not yet replaced, spelled by a macro that expands to an array
+bound or another expression (`unit_resource_hardening_test`; a compile lowers
+the preprocessed unit, so an array type, a bound and a scalar type a macro
+writes are covered there); a parenthesized type-id; cv-qualified
 elements; placement other than `std::nothrow`; a non-throwing array whose
 initializer reads; a braced element. Refused by name under MEM-056: a unit
 declaring `operator new[]` or `operator delete[]`, `new[]` other than as the

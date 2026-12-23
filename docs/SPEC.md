@@ -7302,9 +7302,10 @@ leaves (MEM-017), and which C++ may find erroneous only at run time; a bound of 
 no object (C++ [expr.new]) and is not modeled; a bound of more elements than the lowering
 follows; a new-expression whose type is named by an alias of an array type or by a template
 specialization, with no `[` outside its template arguments, or spelled with a builtin type
-transformation, or by a macro that expands to an array bound or another expression, each refused
-for that spelling, whether or not Clang gives the expression a source extent; an array of more than one
-dimension, such as `new T[n][3]`, or of elements of any other type; an initializer whose element
+transformation, or, in a source whose macros are not yet replaced, by a macro that expands to an array
+bound or another expression, each refused for that spelling, whether or not Clang gives the expression
+a source extent (a compile lowers the preprocessed unit, where a macro is the text it expands to); an
+array of more than one dimension, such as `new T[n][3]`, or of elements of any other type; an initializer whose element
 is itself braced, designated, or not of type `T`; a placement other than `std::nothrow`; and
 `new[]` or `delete[]` anywhere MEM-056 refuses `new` or `delete`.
 
