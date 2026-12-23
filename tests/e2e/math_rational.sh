@@ -13,6 +13,7 @@ clang=$4
 recheck=$5
 root=$(cd "$(dirname "$0")/../.." && pwd)
 header=$root/stdlib/include/cppl/rational.hpp
+fixtures=$2/negative/math_rational
 mkdir -p "$3"
 cd "$(mktemp -d "$3/rational.XXXXXXXX")"
 
@@ -176,27 +177,31 @@ refuse reversed "mathematical declaration 'reversed': instantiated result differ
 # over the product of the denominators, which depends on the representative.
 # Damaged statements: a total order without equality, negation keeping the
 # order, a multiple of any rational but zero above every other, and an integer
-# as the sum of its neighbours.
-damage() {
+# as the sum of its neighbours. Each damaged header is written out in
+# fixtures/negative/math_rational beside the unit that includes it; it is the
+# header with the one line `from` replaced by `to`, and stays so.
+damaged() {
     local name=$1 law=$2 from=$3 to=$4
-    awk -v from="$from" -v to="$to" '$0 == from {print to; changed=1; next} {print} END {exit !changed}' \
-        "$header" > "$name.hpp"
-    printf '#include "%s.hpp"\n' "$name" > "$name.cpp"
+    if [[ $(diff "$header" "$fixtures/$name.hpp" | grep '^[<>]') != "< $from"$'\n'"> $to" ]]; then
+        echo "$fixtures/$name.hpp is not $header with the one line replaced" >&2
+        exit 1
+    fi
+    cp "$fixtures/$name.hpp" "$fixtures/$name.cpp" .
     refuse "$name" "law '$law' is not proven"
 }
-damage denominator ratio_denominator_positive \
+damaged denominator ratio_denominator_positive \
     '@def ratio_denominator(@Sigma(@Z n){@N} x) : @Z = toInt(snd(x) + @N(1));' \
     '@def ratio_denominator(@Sigma(@Z n){@N} x) : @Z = toInt(snd(x));'
-damage numerators ratio_sum_left \
+damaged numerators ratio_sum_left \
     '          pair(fst(x) * ratio_denominator(y) + fst(y) * ratio_denominator(x), snd(x) * snd(y) + snd(x) + snd(y));' \
     '          pair(fst(x) + fst(y), snd(x) * snd(y) + snd(x) + snd(y));'
-damage total rational_less_total '    proves (rational_less(a, b) || a == b || rational_less(b, a));' \
+damaged total rational_less_total '    proves (rational_less(a, b) || a == b || rational_less(b, a));' \
     '    proves (rational_less(a, b) || rational_less(b, a));'
-damage negated rational_negative_less \
+damaged negated rational_negative_less \
     '    proves (rational_less(rational_negative(a), rational_negative(b)) <==> rational_less(b, a));' \
     '    proves (rational_less(rational_negative(a), rational_negative(b)) <==> rational_less(a, b));'
-damage multiple rational_archimedean '    expects (h : rational_less(rational(@Z(0)), a))' \
+damaged multiple rational_archimedean '    expects (h : rational_less(rational(@Z(0)), a))' \
     '    expects (h : !(a == rational(@Z(0))))'
-damage embedded rational_embeds_sum '    proves (rational_sum(rational(m), rational(n)) == rational(m + n));' \
+damaged embedded rational_embeds_sum '    proves (rational_sum(rational(m), rational(n)) == rational(m + n));' \
     '    proves (rational_sum(rational(m), rational(n)) == rational(m + n + @Z(1)));'
 echo "rationals: $laws Laws, $proven obligations rechecked without assumptions"
