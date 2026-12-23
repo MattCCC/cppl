@@ -1,0 +1,164 @@
+(* The member functions of FrameBuffer against the runs of source_host.
+
+   Place under the M7 theorem. NativeUnrBufferAgreement compares the run of
+   each member function with the evaluator's library operation on the store
+   client code sees. NativeUnrRealize proves that the machine of source_host
+   reaches the evaluator's outcome from the library program. Put together:
+   where the text of a member function ends, the machine of source_host
+   comes from the program NativeUnrLibrary.call_method (or subscript, or the
+   conversion to a span) to what follows it, with the result client code is
+   handed and in the store client code sees then; or it is unwinding the
+   same exception in that store, with the cause of a failure of storage on
+   the way. That is what the host of the text shows for the last step of a
+   member call.
+
+   `machine` is the platform the machine of source_host asks and E' the
+   evaluator's. They answer alike, as NativeUnrRealize asks. The three
+   lemmas `method_runs`, `subscript_runs` and `span_runs` carry every
+   theorem of NativeUnrBufferAgreement over; the theorems after them do it
+   for each member function, and keep the premises of that module. Nothing
+   is said where the library operation is undefined. *)
+From Stdlib Require Import String List ZArith Bool Arith Lia.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeCxxHeap NativeCxxHeapLogic NativeKernelProgram NativeUnrTarget NativeUnrBufferMachine
+  NativeUnrBufferLibrary NativeUnrBufferSource NativeUnrBufferLogic NativeUnrBufferContracts
+  NativeUnrBufferAgreement.
+From CppL Require NativeUnrMachine NativeUnrLibrary NativeUnrRealize.
+Import ListNotations.
+Local Open Scope list_scope.
+
+Section Runs.
+(* E runs the text, E' is the evaluator's platform, `machine` the one the
+   machine of source_host asks. *)
+Variables E E' machine : platform.
+Hypothesis alike : forall op i ds, serve E' op i ds = serve machine op i ds.
+Variable enter : positive -> list rv -> NativeUnrMachine.command.
+Variable open : NativeUnrMachine.lambda -> list rv -> NativeUnrMachine.command.
+Local Abbreviation L := kernel_layout.
+Local Abbreviation F := kernel_anatomy.
+Local Abbreviation does := (bwp E (kernel_buffer E)).
+(* From the program, in the store s, the machine reaches the outcome. *)
+Local Abbreviation arrives := (NativeUnrRealize.reaches machine enter open).
+
+Lemma method_runs : forall m obj args s o,
+  (forall d, NativeCxxMachine.call_method E' L m obj args d s = Some o) ->
+  arrives (Some o) (NativeUnrLibrary.call_method L m obj args) s.
+Proof.
+  intros m obj args s o H. rewrite <- (H 0).
+  exact (NativeUnrRealize.realizes_call_method machine E' alike enter open 0 L m obj args s).
+Qed.
+Lemma subscript_runs : forall r i s o,
+  (forall d, NativeCxxMachine.subscript r i d s = Some o) ->
+  arrives (Some o) (NativeUnrLibrary.subscript r i) s.
+Proof.
+  intros r i s o H. rewrite <- (H 0).
+  exact (NativeUnrRealize.realizes_subscript machine enter open 0 r i s).
+Qed.
+Lemma span_runs : forall r s o,
+  (forall d, NativeCxxMachine.into E' L RSpan r d s = Some o) ->
+  arrives (Some o) (NativeUnrLibrary.into L RSpan r) s.
+Proof.
+  intros r s o H. rewrite <- (H 0).
+  exact (NativeUnrRealize.realizes_into machine E' alike enter open 0 L RSpan r s).
+Qed.
+
+(* size(). *)
+Theorem size_runs : forall t a g data xs cap h, buffer_at E t a g data xs cap h ->
+  does (member_call F 89 true false false (at_cell a) []) h (fun ns h' res =>
+    arrives (Some (Returned (view F h') (RVal (VSize (List.length xs)))))
+      (NativeUnrLibrary.call_method L MSize (RLoc (at_cell a)) []) (view F h)).
+Proof.
+  intros t a g data xs cap h H. eapply bwp_mono; [exact (size_agrees E E' t a g data xs cap h H)|].
+  intros ns h' res (_ & _ & _ & Lib). exact (method_runs _ _ _ _ _ Lib).
+Qed.
+(* operator[] within the size: the place of the element in the buffer. *)
+Theorem index_runs : forall t a g data xs cap i h, buffer_at E t a g data xs cap h -> word i ->
+  i < List.length xs ->
+  does (member_call F 93 true false false (at_cell a) [HVal (VSize i)]) h (fun ns h' res =>
+    arrives (Some (Returned (view F h') (RLoc (Place a (Some g) [PIdx i]))))
+      (NativeUnrLibrary.subscript (RLoc (at_cell a)) (VSize i)) (view F h)).
+Proof.
+  intros t a g data xs cap i h H W Lt. eapply bwp_mono; [exact (index_agrees E t a g data xs cap i h H W)|].
+  intros ns h' res (_ & Out). rewrite (proj2 (Nat.ltb_lt _ _) Lt) in Out.
+  destruct Out as (r & _ & _ & Lib). exact (subscript_runs _ _ _ _ Lib).
+Qed.
+(* operator std::span<const T>(): the span over the buffer. *)
+Theorem span_converts : forall t a g data xs cap h, buffer_at E t a g data xs cap h ->
+  does (member_call F 92 true false false (at_cell a) []) h (fun ns h' res =>
+    arrives (Some (Returned (view F h') (VSpan (Place a (Some g) []) 0 (List.length xs))))
+      (NativeUnrLibrary.into L RSpan (RLoc (at_cell a))) (view F h)).
+Proof.
+  intros t a g data xs cap h H. eapply bwp_mono; [exact (span_agrees E E' t a g data xs cap h H)|].
+  intros ns h' res (_ & r & _ & _ & Lib). exact (span_runs _ _ _ Lib).
+Qed.
+(* pop_back() on a buffer that is not empty. *)
+Theorem pop_back_runs : forall t a g data x xs cap h,
+  buffer_at E t a g data (x :: xs) cap h -> others_apart a data h ->
+  does (member_call F 98 true false true (at_cell a) []) h (fun ns h' res =>
+    arrives (Some (Returned (view F h') (RVal VUnit)))
+      (NativeUnrLibrary.call_method L MPopBack (RLoc (at_cell a)) []) (view F h)).
+Proof.
+  intros t a g data x xs cap h H Ap.
+  eapply bwp_mono; [exact (pop_back_agrees E E' t a g data (x :: xs) cap h H Ap)|].
+  intros ns h' res (_ & _ & _ & Lib). exact (method_runs _ _ _ _ _ Lib).
+Qed.
+(* clear(). *)
+Theorem clear_runs : forall t a g data xs cap h, buffer_at E t a g data xs cap h -> others_apart a data h ->
+  does (member_call F 99 true false true (at_cell a) []) h (fun ns h' res =>
+    arrives (Some (Returned (view F h') (RVal VUnit)))
+      (NativeUnrLibrary.call_method L MClear (RLoc (at_cell a)) []) (view F h)).
+Proof.
+  intros t a g data xs cap h H Ap. eapply bwp_mono; [exact (clear_agrees E E' t a g data xs cap h H Ap)|].
+  intros ns h' res (_ & _ & _ & Lib). exact (method_runs _ _ _ _ _ Lib).
+Qed.
+(* What a member function that may ask for storage ends in. *)
+Definition ended (h' : hstore) (res : ending hrv) : outcome state rv :=
+  match res with Normal _ => Returned (view F h') (RVal VUnit) | Thrown e => Raised (view F h') e end.
+(* reserve(k). *)
+Theorem reserve_runs : forall t a g data xs cap r h,
+  buffer_at E t a g data xs cap h -> others_apart a data h -> word r ->
+  answers_as E E' (next (client h)) t (cap - List.length xs) ->
+  (r <= cap \/ (Z.of_nat r <= max_size E t)%Z) ->
+  does (member_call F 95 true true true (at_cell a) [HVal (VSize r)]) h (fun ns h' res =>
+    arrives (Some (ended h' res))
+      (NativeUnrLibrary.call_method L MReserve (RLoc (at_cell a)) [RVal (VSize r)]) (view F h)).
+Proof.
+  intros t a g data xs cap r h H Ap W Ans Mx.
+  eapply bwp_mono; [exact (reserve_agrees E E' t a g data xs cap r h H Ap W Ans Mx)|].
+  intros ns h' res P. apply method_runs. unfold ended.
+  destruct res as [r0|e]; [exact (proj2 (proj2 (proj2 P))) | exact (proj2 (proj2 (proj2 P)))].
+Qed.
+(* push_back(const T&). *)
+Theorem push_back_copy_runs : forall t a g data xs cap l p v h,
+  buffer_at E t a g data xs cap h -> others_apart a data h ->
+  spot_fetch h l = Some v -> old_spot (next (autos h)) (next (blocks h)) l -> settled L t v ->
+  copying v <> CopyMoved -> fetch (memory (view F h)) p = Some v ->
+  answers_as E E' (next (client h)) t (cap - List.length xs) ->
+  (forall ds, serve E' (S (next (client h))) 0 ds = serve E (S (next (client h))) 0 ds) ->
+  (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
+  does (member_call F 96 true true true (at_cell a) [HLoc l]) h (fun ns h' res =>
+    arrives (Some (ended h' res))
+      (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RLoc p]) (view F h)).
+Proof.
+  intros t a g data xs cap l p v h H Ap Fl Old Sv Cp Fp Ans Same Mx.
+  eapply bwp_mono;
+    [exact (push_back_copy_agrees E E' t a g data xs cap l p v h H Ap Fl Old Sv Cp Fp Ans Same Mx)|].
+  intros ns h' res P. apply method_runs. unfold ended, pushed_agrees in *.
+  destruct res as [r0|e]; [exact (proj2 (proj2 P)) | exact (proj2 (proj2 (proj2 P)))].
+Qed.
+(* push_back(T&&) of a prvalue. *)
+Theorem push_back_move_runs : forall t a g data xs cap v h,
+  buffer_at E t a g data xs cap h -> others_apart a data h -> settled L t v ->
+  answers_as E E' (next (client h)) t (cap - List.length xs) ->
+  (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
+  does (member_call F 97 true true true (at_cell a) [HVal v]) h (fun ns h' res =>
+    arrives (Some (ended h' res))
+      (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RVal v]) (view F h)).
+Proof.
+  intros t a g data xs cap v h H Ap Sv Ans Mx.
+  eapply bwp_mono; [exact (push_back_move_agrees E E' t a g data xs cap v h H Ap Sv Ans Mx)|].
+  intros ns h' res P. apply method_runs. unfold ended, pushed_agrees in *.
+  destruct res as [r0|e]; [exact (proj2 (proj2 P)) | exact (proj2 (proj2 (proj2 P)))].
+Qed.
+
+End Runs.

@@ -292,8 +292,8 @@ without an object and a pointer outside its storage are Faults.
 ### What is proved of FrameBuffer
 
 The member functions of `FrameBuffer` run from their parsed text, one
-operation a step. `AuditUnrBuffer` prints the assumptions of what follows, and
-all are closed.
+operation a step. `AuditUnrBuffer` and `AuditUnrBufferRuns` print the
+assumptions of what follows, and all are closed.
 
 | Module | What it holds |
 | --- | --- |
@@ -304,6 +304,7 @@ all are closed.
 | `NativeUnrBufferLogic` | `reach` and `bwp`: the run from a configuration ends, without a Fault, in a state the postcondition holds of |
 | `NativeUnrBufferContracts` | `buffer_at`, one contract for each member function client code reaches, and the agreement of the allocator's questions with the library operation |
 | `NativeUnrBufferAgreement` | Each contract as a statement about the library operation of `source_host` on the store client code sees, and `handed`, what client code is given for a result that points into the storage |
+| `NativeUnrBufferRuns` | The same as runs of the machine of `source_host`: from the program of the library operation to what follows it |
 
 A contract holds for every platform and every store in which the buffer is
 represented. `buffer_at` says what that is: the header is the content of the
@@ -353,9 +354,16 @@ cell (`view_buffer`). On that store the library operation
 and under every platform that answers as the buffer's state says. It returns
 in the store client code sees after the text has returned. Or it throws the
 same exception at the same clock, with what client code sees unchanged.
-`NativeUnrRealize.realizes_call_method` turns that outcome into a run of the
-machine of `source_host`. Where the library operation is undefined, the
-theorem says so and states the exception of the text.
+Where the library operation is undefined, the theorem says so and states the
+exception of the text.
+
+`NativeUnrBufferRuns` joins these theorems with
+`NativeUnrRealize.realizes_call_method`. Where the text of a member function
+ends, the machine of `source_host` comes from the library program to what
+follows it, with the result client code is handed and in the store client code
+sees then. Or it is unwinding the same exception in that store. These are the
+theorems named `_runs`. They are what the host shows for the last step of a
+member call.
 
 A reference or a span into the storage is no value of client code. `handed`
 is what client code is given for it: the place of the element in the buffer,
