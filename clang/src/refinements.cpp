@@ -16,7 +16,9 @@
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -689,10 +691,46 @@ std::optional<std::string> validation_refusal(CXCursor call, CXCursor predicate,
     return std::nullopt;
 }
 
+namespace {
+
+// What `physical_offset` gives for the place `offset` of `file`, which is not
+// the unit's own text: a value with the highest bit set, which no offset of
+// that text has, and which two places of one file do not share.
+std::size_t offset_elsewhere(CXFile file, unsigned offset) {
+    std::uint64_t key = 0;
+    CXFileUniqueID identity{};
+    if (clang_getFileUniqueID(file, &identity) == 0) {
+        for (const unsigned long long part : identity.data) {
+            key = (key ^ part) * 0x100000001b3ULL;
+        }
+    }
+    constexpr std::size_t elsewhere = ~(std::numeric_limits<std::size_t>::max() >> 1U);
+    return elsewhere | (static_cast<std::size_t>(key * 0x9e3779b97f4a7c15ULL + offset) & ~elsewhere);
+}
+
+} // namespace
+
+// The offsets of a selection are offsets of the unit's own text, and whatever
+// is asked whether a declaration is one the frontend marked compares this with
+// them. A declaration of another file, which a module the unit imports or a
+// precompiled header keeps out of that text, stands at an offset of that file:
+// it is none of the unit's, whatever the unit declares at the same number
+// (SPEC.md REFINEOBL-001, TEMPLATE-001).
 std::size_t physical_offset(CXCursor cursor) {
+    const CXSourceLocation location = clang_getCursorLocation(cursor);
+    CXFile file = nullptr;
     unsigned offset = 0;
-    clang_getFileLocation(clang_getCursorLocation(cursor), nullptr, nullptr, nullptr, &offset);
-    return static_cast<std::size_t>(offset);
+    clang_getFileLocation(location, &file, nullptr, nullptr, &offset);
+    if (file == nullptr || clang_Location_isFromMainFile(location) != 0) {
+        return static_cast<std::size_t>(offset);
+    }
+    // A place a macro expands to is in no file as it stands; the place of the
+    // file it was resolved to is.
+    const CXSourceLocation resolved = clang_getLocationForOffset(clang_Cursor_getTranslationUnit(cursor), file, offset);
+    if (clang_Location_isFromMainFile(resolved) != 0) {
+        return static_cast<std::size_t>(offset);
+    }
+    return offset_elsewhere(file, offset);
 }
 
 } // namespace cppl::clangbridge::detail

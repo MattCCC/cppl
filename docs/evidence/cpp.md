@@ -61,7 +61,11 @@ the preprocessor's byte escapes once and the analysis projection restores
 the same path in a single directive. Written columns are recovered where
 the source still spells the tokens. Macro expansions and the runtime
 program use preprocessed columns. Physical offsets identify declarations
-even when their displayed positions coincide. `unit_lexer_test`,
+even when their displayed positions coincide. An offset names a declaration
+only in the unit's own text: a declaration of a header imported as a module
+has none there, so it is never read as the declaration the unit marks at the
+same offset (REFINEOBL-001, MODULE-001; `e2e_imported_offsets`,
+`negative_imported_offsets`, `unit_imported_offsets_test`). `unit_lexer_test`,
 `unit_projection_test`, `e2e_erasure_source_mapping` and
 `e2e_erasure_positions` check include flags, repeated locations, UTF-8,
 escaped names, diagnostics, debug information and executable observations

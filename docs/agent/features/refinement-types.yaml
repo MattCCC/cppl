@@ -122,7 +122,9 @@ tests:
     - tests/kernel/definitions_test.cpp
     - tests/unit/contracts_test_paths.cpp
     - tests/unit/evidence_test.cpp
+    - tests/unit/imported_offsets_test.cpp
   e2e:
+    - tests/e2e/imported_offsets.sh
     - tests/e2e/smt.sh
     - tests/e2e/refinement_types.sh
     - tests/e2e/refinement_flow.sh
@@ -149,7 +151,14 @@ tests:
     - tests/negative/indexed_calls.sh
     - tests/negative/sequenced_calls.sh
     - tests/negative/out_parameters.sh
+    - tests/negative/imported_offsets.sh
   fixtures:
+    - tests/fixtures/imported_offsets/consumer.cpp
+    - tests/fixtures/imported_offsets/raw.h
+    - tests/fixtures/imported_offsets/module.modulemap
+    - tests/fixtures/negative/imported_offsets/consumer.cpp
+    - tests/fixtures/negative/imported_offsets/raw.h
+    - tests/fixtures/negative/imported_offsets/module.modulemap
     - tests/fixtures/guarded_refinements.cpp
     - tests/fixtures/negative/guarded_refinements.cpp
     - tests/fixtures/refinement_types.cpp

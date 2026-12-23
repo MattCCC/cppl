@@ -1557,6 +1557,17 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   accepts both false claims. Two specializations libclang reports with one list of
   arguments, `size<1>` beside `size<static_cast<char>(1)>` and one template for two local
   classes of one name, which were refused, are each checked against their own contract.
+- Soundness: a declaration of another file was read as the declaration the unit marks at
+  the same offset. The declarations a unit marks are named by their offsets in its text,
+  and a header the unit imports as a module stays out of that text, so a declaration of it
+  has an offset of its own file. A plain alias `Raw` of `int` in such a header, at the
+  offset the unit declares the refinement `Positive` at, was read as that refinement: the
+  contract `result > 0` of a function returning its `Raw` parameter was proven from a
+  predicate no caller owes, and the program returned the -1 it was passed. An offset now
+  names a declaration only in the unit's own text, and a declaration of another file is
+  none of those the unit marks (`SPEC.md` REFINEOBL-001, MODULE-001;
+  `negative_imported_offsets`, `e2e_imported_offsets`, `unit_imported_offsets_test`).
+  Released 1.1.0 accepts the program.
 - Soundness: a lambda capturing by copy a class parameter the body writes read the
   parameter's current members as the copy, so a write between its creation and its call
   changed what the copy was taken to hold. Such a capture is refused (`SPEC.md`

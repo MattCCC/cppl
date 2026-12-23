@@ -279,6 +279,7 @@ refused	false_law.cpp	true_arithmetic_law.cpp	e2e/invalid_law.sh	-	-
 exempt	hello.cpp	-	ordinary C++ with no C++L in it	-	-
 exempt	modules/annex_main.cpp	-	ordinary C++ importer executing the verified module declaration in e2e/safety_subset.sh	-	-
 exempt	modules/exported_main.cpp	-	ordinary C++ importer executing the verified export in e2e/safety_subset.sh	-	-
+covered	imported_offsets/consumer.cpp	negative/imported_offsets/consumer.cpp	negative/imported_offsets.sh	-	-
 exempt	link_binding/impostor.cpp	-	ordinary C++ with no C++L in it: an object a link is given in place of the one a record is bound to	-	-
 exempt	link_binding/interposer.cpp	-	ordinary C++ with no C++L in it: a second, weak definition of a bound symbol	-	-
 exempt	contextual_identifiers.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
