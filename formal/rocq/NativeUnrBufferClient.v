@@ -16,9 +16,11 @@
    things are proved of it. The view of the store after it is what the
    operation of source_host makes of the view before it, and it fails
    exactly when that one fails. And it keeps `kept`, the invariant the
-   theorems about member calls ask for and give back. So from a store with
-   `kept` every step of client code and every member call that ends leads
-   to a store with `kept`, seen by client code as source_host holds it.
+   theorems about member calls ask for and give back; a write into an
+   element of a buffer keeps it where the elements stay settled. So from a
+   store with `kept` every such step of client code and every member call
+   that ends leads to a store with `kept`, seen by client code as
+   source_host holds it.
 
    - A read is a read of the view. `resolve` is where the value lies in the
      host's own store, which a member function needs for an argument it
@@ -26,13 +28,18 @@
      value client code reads, for every place but the one of a whole buffer
      (`resolve_whole`: client code reads the sequence there), and
      `resolve_none` that a place without a spot reads as nothing.
-   - A write is `assigned`. It is refused for a place in a cell of `owned`:
-     the class gives client code no way to write a buffer or an element
-     (copy and move are deleted, element access is const), so the host has
-     no meaning for it. source_host has one, and that difference is not
-     closed here: the host needs that the kernel's text never does it.
-     Everywhere else `assigned` is the write of source_host
-     (`assigned_view`).
+   - A write is `assigned`. In a cell that holds no buffer it writes the
+     place as it lies (`assigned_view`). In a live element of a buffer it
+     writes the storage, and a structural change moves the generation of
+     the buffer's cell on as well; it is the write of source_host into its
+     sequence, and fails where that fails: a generation that has passed, an
+     index past the size, a path the element does not have
+     (`assigned_inside`). It keeps `kept` exactly when the elements the
+     buffer then shows are settled (`kept_settled`), which is what growth
+     needs of them: relocation moves every element. The place of a whole
+     buffer has no write (`assigned_whole`): copy and move are deleted.
+     source_host has one, and the host needs that the kernel's text never
+     does it.
    - A cell begins with `declared`. A cell that begins as a buffer holds
      the header the default constructor returns and joins the set
      (`also`); client code sees the empty sequence there
@@ -56,6 +63,7 @@ Section Client.
 Variable E : platform.
 (* The client cells the host holds as buffers (NativeUnrBufferMachine.view). *)
 Variable owned : nat -> bool.
+Local Abbreviation L := kernel_layout.
 Local Abbreviation F := kernel_anatomy.
 Local Abbreviation does := (bwp E (kernel_buffer E)).
 Local Abbreviation view := (NativeUnrBufferMachine.view F owned).
@@ -213,10 +221,35 @@ Proof.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
-(* Writes. The host writes a client cell as it lies, and has no write for a
-   place in a buffer's cell. *)
+(* Writes. In a cell that holds no buffer the host writes the place as it
+   lies. In a live element of a buffer it writes the storage, where the
+   element is; a structural change also moves the generation of the
+   buffer's cell on (`renewed`), as the write of source_host does to the
+   cell of its sequence. The place of a whole buffer has no write. *)
+Definition renewed (a : nat) (h : hstore) : option hstore :=
+  match lookup a (memory (client h)) with
+  | Some c => spot_assign true h (Raw (at_cell a)) (contents c)
+  | None => None
+  end.
 Definition assigned (b : bool) (h : hstore) (p : place) (v : value) : option hstore :=
-  if owned (root p) then None else spot_assign b h (Raw p) v.
+  match resolve F owned h p with
+  | Some (Raw q) => if owned (root p) then None else spot_assign b h (Raw q) v
+  | Some (Slot q) =>
+      match spot_assign false h (Slot q) v with
+      | Some h1 => if b then renewed (root p) h1 else Some h1
+      | None => None
+      end
+  | _ => None
+  end.
+(* Outside the buffers that is the write of the place as it lies. *)
+Lemma assigned_plain : forall b h p v, owned (root p) = false -> assigned b h p v = spot_assign b h (Raw p) v.
+Proof.
+  intros b h p v Own. unfold assigned, resolve. rewrite Own.
+  destruct (lookup (root p) (memory (client h))) as [c|] eqn:Lc.
+  - destruct (current p c) eqn:Cur; [reflexivity|].
+    cbn [spot_assign]. unfold assign. rewrite Lc, Cur. reflexivity.
+  - cbn [spot_assign]. unfold assign. rewrite Lc. reflexivity.
+Qed.
 
 Lemma cells_update : forall (f : nat -> cell -> cell) a c M,
   map (fun x => (fst x, f (fst x) (snd x))) (update a c M) =
@@ -232,7 +265,7 @@ Theorem assigned_view : forall b h p v, owned (root p) = false ->
   option_map view (assigned b h p v) =
   option_map (fun M => State M (next (view h))) (assign b (memory (view h)) p v).
 Proof.
-  intros b h p v Own. unfold assigned. rewrite Own. cbn [spot_assign]. unfold assign.
+  intros b h p v Own. rewrite (assigned_plain b h p v Own). cbn [spot_assign]. unfold assign.
   rewrite (view_plain h (root p) Own).
   destruct (lookup (root p) (memory (client h))) as [c|]; [|reflexivity].
   destruct (current p c); [|reflexivity].
@@ -240,12 +273,20 @@ Proof.
   cbn [option_map]. f_equal. rewrite !view_cells. cbn [client blocks memory next].
   rewrite (cells_update (seen (memory (blocks h)))), (seen_plain _ _ _ Own). reflexivity.
 Qed.
-(* The host writes where `resolve` finds the place, as it lies. *)
-Lemma assigned_resolved : forall b h p v h', assigned b h p v = Some h' -> resolve F owned h p = Some (Raw p).
+(* The host writes only where `resolve` finds the place. *)
+Lemma assigned_resolved : forall b h p v h', assigned b h p v = Some h' -> exists l, resolve F owned h p = Some l.
 Proof.
-  intros b h p v h'. unfold assigned, resolve. destruct (owned (root p)); [discriminate|].
-  cbn [spot_assign]. unfold assign. destruct (lookup (root p) (memory (client h))) as [c|]; [|discriminate].
-  destruct (current p c); [intros _; reflexivity | discriminate].
+  intros b h p v h'. unfold assigned. destruct (resolve F owned h p) as [l|]; [|discriminate].
+  intros _. exists l. reflexivity.
+Qed.
+(* The place of a whole buffer has no write. *)
+Theorem assigned_whole : forall b h p v, owned (root p) = true -> NativeCxxValue.path p = [] ->
+  assigned b h p v = None.
+Proof.
+  intros b h p v Own Pp. unfold assigned, resolve. rewrite Own, Pp.
+  destruct (lookup (root p) (memory (client h))) as [c|]; [|reflexivity].
+  destruct (current p c); [|reflexivity].
+  destruct (sequence_of F (memory (blocks h)) (contents c)); reflexivity.
 Qed.
 (* A cell that holds no buffer may hold anything. *)
 Lemma kept_other : forall a c' M c A B m op q, owned a = false ->
@@ -264,13 +305,171 @@ Proof.
   - intros x y cx cy t t' b n n' k k' Ix Iy Ox Oy.
     exact (Dis x y cx cy t t' b n n' k k' (Old x cx Ix Ox) (Old y cy Iy Oy) Ox Oy).
 Qed.
-Theorem assigned_kept : forall b h p v h', kept h -> assigned b h p v = Some h' -> kept h'.
+Theorem assigned_kept : forall b h p v h', kept h -> owned (root p) = false ->
+  assigned b h p v = Some h' -> kept h'.
 Proof.
-  intros b [[M c] A [B m] op q] p v h' K. unfold assigned. destruct (owned (root p)) eqn:Own; [discriminate|].
+  intros b [[M c] A [B m] op q] p v h' K Own. rewrite (assigned_plain b _ p v Own).
   cbn [spot_assign client autos blocks operation asked memory next]. unfold assign.
   destruct (lookup (root p) M) as [cl|]; [|discriminate]. destruct (current p cl); [|discriminate].
   destruct (path_set (NativeCxxValue.path p) v (contents cl)) as [w|]; [|discriminate].
   intros Eq. injection Eq as <-. exact (kept_other _ _ M c A B m op q Own K).
+Qed.
+
+(* A write into a live element. In the sequence client code sees and in the
+   storage that holds it the same element is replaced, or neither is. *)
+Lemma update_same : forall a c (M : list (nat * cell)), lookup a M = Some c -> update a c M = M.
+Proof.
+  intros a c M. induction M as [|[b d] M IH]; intros H; [reflexivity|]. cbn [lookup] in H. cbn [update].
+  destruct (Nat.eqb_spec a b) as [->|Ne]; [injection H as ->; reflexivity | f_equal; exact (IH H)].
+Qed.
+Lemma list_set_inside : forall (A : Type) i (a : A) xs ys, i < List.length xs ->
+  exists xs', list_set i a xs = Some xs' /\ List.length xs' = List.length xs /\
+    list_set i a (xs ++ ys) = Some (xs' ++ ys).
+Proof.
+  intros A i. induction i as [|i IH]; intros a xs ys Lt; (destruct xs as [|x xs]; [cbn [List.length] in Lt; lia|]).
+  - exists (a :: xs). repeat split.
+  - cbn [List.length] in Lt. destruct (IH a xs ys ltac:(lia)) as (xs' & S1 & Len & S2).
+    exists (x :: xs'). cbn [list_set app List.length]. rewrite S1, S2, Len. repeat split.
+Qed.
+Lemma element_set : forall t xs ys i rest v, i < List.length xs ->
+  match path_set (PIdx i :: rest) v (VVec t xs) with
+  | Some w => exists xs', w = VVec t xs' /\ List.length xs' = List.length xs /\
+      path_set (PIdx i :: rest) v (VVec t (xs ++ ys)) = Some (VVec t (xs' ++ ys))
+  | None => path_set (PIdx i :: rest) v (VVec t (xs ++ ys)) = None
+  end.
+Proof.
+  intros t xs ys i rest v Lt. cbn [path_set step_get step_set]. rewrite (nth_error_app1 xs ys Lt).
+  destruct (nth_error xs i) as [u|] eqn:Nu; [|apply nth_error_None in Nu; lia].
+  destruct (path_set rest v u) as [u'|]; [|reflexivity].
+  destruct (list_set_inside _ i u' xs ys Lt) as (xs' & S1 & Len & S2). rewrite S1, S2. cbn [option_map].
+  exists xs'. split; [reflexivity|]. split; [exact Len | reflexivity].
+Qed.
+(* Every cell that holds a buffer shows a sequence of settled elements. *)
+Lemma kept_settled : forall h a g t zs, kept h -> owned a = true ->
+  lookup a (memory (view h)) = Some (Cell g (VVec t zs)) -> Forall (settled L t) zs.
+Proof.
+  intros h a g t zs K Own Lv. pose proof K as (_ & _ & Rep & _).
+  rewrite view_lookup in Lv. destruct (lookup a (memory (client h))) as [cl|] eqn:Lc; [|discriminate Lv].
+  destruct (Rep a cl (lookup_in _ _ _ Lc) Own) as (t' & data & xs & cap & H).
+  pose proof (view_buffer E owned t' a _ data xs cap h Own H) as Vb. rewrite view_lookup, Lc in Vb.
+  cbn [option_map] in Lv, Vb. rewrite Vb in Lv. injection Lv as _ <- <-.
+  destruct H as (_ & _ & _ & Stl & _). exact Stl.
+Qed.
+
+(* The write lemma for an element. At a place inside a cell that holds a
+   buffer the host's write is the write of source_host on the view: it
+   fails where that fails, and the view of its result is that result. It
+   keeps the invariant if the elements the cell then shows are settled,
+   and by `kept_settled` only then. *)
+Theorem assigned_inside : forall b h p v, kept h -> owned (root p) = true -> NativeCxxValue.path p <> [] ->
+  match assign b (memory (view h)) p v with
+  | None => assigned b h p v = None
+  | Some M' => exists h', assigned b h p v = Some h' /\ view h' = State M' (next (view h)) /\
+      ((forall g t zs, lookup (root p) M' = Some (Cell g (VVec t zs)) -> Forall (settled L t) zs) -> kept h')
+  end.
+Proof.
+  intros b [[M c] A [B m] op q] p v K Own Ne. set (h := HStore (State M c) A (State B m) op q) in *.
+  destruct (lookup (root p) M) as [[g hv]|] eqn:Lc.
+  2: { assert (Av : assign b (memory (view h)) p v = None).
+       { unfold assign. rewrite view_lookup. subst h. cbn [client memory]. rewrite Lc. reflexivity. }
+       rewrite Av. unfold assigned, resolve. subst h. cbn [client memory]. rewrite Lc. reflexivity. }
+  destruct (current p (Cell g hv)) eqn:Cur.
+  2: { assert (Av : assign b (memory (view h)) p v = None).
+       { unfold assign. rewrite view_lookup. subst h. cbn [client blocks memory]. rewrite Lc. cbn [option_map].
+         change (current p (seen B (root p) (Cell g hv))) with (current p (Cell g hv)). rewrite Cur. reflexivity. }
+       rewrite Av. unfold assigned, resolve. subst h. cbn [client memory]. rewrite Lc, Cur. reflexivity. }
+  pose proof K as (ND & _ & Rep & _).
+  destruct (Rep (root p) (Cell g hv) (lookup_in _ _ _ Lc) Own) as (t & data & xs & cap & H).
+  cbn [generation] in H.
+  pose proof (kept_content E owned h (root p) (Cell g hv) t g data xs cap K (lookup_in _ _ _ Lc) H) as Ecl.
+  cbn [contents] in Ecl. subst hv.
+  pose proof (view_buffer E owned t (root p) g data xs cap h Own H) as Vb.
+  pose proof H as (_ & Le & Fit & _ & Hd). cbn [blocks memory next] in Hd.
+  (* The write of source_host, on the sequence. *)
+  assert (Av : assign b (memory (view h)) p v =
+               match path_set (NativeCxxValue.path p) v (VVec t xs) with
+               | Some w => Some (update (root p) (Cell (if b then S g else g) w) (memory (view h)))
+               | None => None
+               end).
+  { unfold assign. rewrite Vb.
+    change (current p (Cell g (VVec t xs))) with (current p (Cell g (header F t data (List.length xs) cap))).
+    rewrite Cur. reflexivity. }
+  rewrite Av. clear Av.
+  (* Where the host finds the place. *)
+  assert (Rs : resolve F owned h p =
+               match NativeCxxValue.path p with
+               | [] => Some (Raw p)
+               | PIdx i :: rest =>
+                   match data with
+                   | Some bk => if Nat.ltb i (List.length xs) then Some (Slot (Place bk None (PIdx i :: rest))) else None
+                   | None => None
+                   end
+               | _ :: _ => None
+               end).
+  { unfold resolve. subst h. cbn [client blocks memory]. rewrite Lc, Cur, Own. cbn [contents].
+    rewrite (sequence_represented B t data xs cap); [|destruct data; [exact (proj2 Hd) | exact Hd] | exact Le].
+    rewrite header_parts_header, Nat2Z.id. destruct (NativeCxxValue.path p) as [|[] rest]; reflexivity. }
+  unfold assigned. rewrite Rs. clear Rs.
+  destruct (NativeCxxValue.path p) as [|st rest] eqn:Pp; [exfalso; exact (Ne eq_refl)|].
+  destruct st as [f|j|i| | | |j| ]; try reflexivity.
+  destruct data as [bk|].
+  2: { subst cap. destruct xs; [|cbn [List.length] in Le; lia]. destruct i; reflexivity. }
+  destruct Hd as (Ltb & gb & Hb).
+  change (bk < m) in Ltb. change (lookup bk B = Some (Cell gb (slots t xs cap))) in Hb.
+  destruct (Nat.ltb_spec i (List.length xs)) as [Lt|Ge].
+  2: { cbn [path_set step_get]. rewrite (proj2 (nth_error_None xs i) Ge). reflexivity. }
+  pose proof (element_set t xs (List.repeat vacant (cap - List.length xs)) i rest v Lt) as Es.
+  assert (Wb : spot_assign false h (Slot (Place bk None (PIdx i :: rest))) v =
+               match path_set (PIdx i :: rest) v (slots t xs cap) with
+               | Some w => Some (HStore (State M c) A (State (update bk (Cell gb w) B) m) op q)
+               | None => None
+               end).
+  { subst h. cbn [spot_assign client autos blocks operation asked memory next]. unfold assign.
+    cbn [root version NativeCxxValue.path]. rewrite Hb. cbn [contents generation].
+    destruct (path_set (PIdx i :: rest) v (slots t xs cap)); reflexivity. }
+  rewrite Wb. clear Wb. unfold slots.
+  destruct (path_set (PIdx i :: rest) v (VVec t xs)) as [w|] eqn:Ps; [|rewrite Es; reflexivity].
+  destruct Es as (xs' & -> & Len & Es). rewrite Es.
+  set (B' := update bk (Cell gb (VVec t (xs' ++ List.repeat vacant (cap - List.length xs)))) B).
+  set (g' := if b then S g else g).
+  set (hd := header F t (Some bk) (List.length xs) cap) in *.
+  assert (Keep : forall b0, Some b0 <> Some bk -> b0 < m -> lookup b0 B' = lookup b0 B).
+  { intros b0 Nb _. apply lookup_update_other. intros ->. apply Nb. reflexivity. }
+  assert (Hb' : lookup bk B' = Some (Cell gb (slots t xs' cap))).
+  { unfold B', slots. rewrite Len. exact (lookup_update_same bk _ B _ Hb). }
+  exists (HStore (State (update (root p) (Cell g' hd) M) c) A (State B' m) op q).
+  split; [|split].
+  - unfold g'. destruct b.
+    + unfold renewed. cbn [client memory]. rewrite Lc. cbn [contents spot_assign client autos blocks operation asked memory next].
+      unfold assign. cbn [root version NativeCxxValue.path at_cell]. rewrite Lc. reflexivity.
+    + rewrite (update_same (root p) (Cell g hd) M Lc). reflexivity.
+  - subst h. cbn [next].
+    refine (view_renewed owned (root p) (Some bk) g' hd (VVec t xs') M c c A A B m B' m op q op q Own _ Keep _).
+    + exact (kept_apart E owned _ t (root p) g (Some bk) xs cap K Own H).
+    + unfold hd. rewrite <- Len. apply view_represented; [exists gb; exact Hb' | rewrite Len; exact Le].
+  - intros Stl. subst h.
+    refine (kept_renewed E owned (root p) t g (Some bk) xs cap (Some bk) g' hd M c c A A B m B' m op q op q
+              K Own H _ Keep (Nat.le_refl c) (Nat.le_refl m) _).
+    + exists t, xs', cap. unfold buffer_at. cbn [client blocks memory next].
+      rewrite (lookup_update_same (root p) _ M _ Lc). unfold hd. rewrite Len.
+      split; [reflexivity|]. split; [exact Le|]. split; [exact Fit|]. split.
+      * apply (Stl g'). rewrite view_cells. cbn [client blocks memory].
+        rewrite (lookup_update_same (root p) _ _ (Cell g (VVec t xs))); [reflexivity|].
+        rewrite <- Vb, view_cells. reflexivity.
+      * split; [exact Ltb | exists gb; exact Hb'].
+    + intros b0 Eq. left. exact Eq.
+Qed.
+(* So the host's write is the write of source_host at every place but that
+   of a whole buffer. *)
+Theorem assigned_shows : forall b h p v, kept h -> owned (root p) = false \/ NativeCxxValue.path p <> [] ->
+  option_map view (assigned b h p v) =
+  option_map (fun M => State M (next (view h))) (assign b (memory (view h)) p v).
+Proof.
+  intros b h p v K Ok. destruct (owned (root p)) eqn:Own; [|exact (assigned_view b h p v Own)].
+  destruct Ok as [Ok|Ne]; [discriminate Ok|].
+  pose proof (assigned_inside b h p v K Own Ne) as H.
+  destruct (assign b (memory (view h)) p v) as [M'|]; [|rewrite H; reflexivity].
+  destruct H as (h' & -> & Vh & _). cbn [option_map]. rewrite Vh. reflexivity.
 Qed.
 
 (* ------------------------------------------------------------------------ *)

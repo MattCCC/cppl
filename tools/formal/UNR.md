@@ -361,7 +361,7 @@ assumptions of what follows, and all are closed.
 | `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, `nearer`, the well-founded order in which each step of a run that stops goes down, and `below`, that order on the configurations of a host | `NativeUnrBufferLogic` |
 | `NativeUnrBufferGetters` | The contracts of `capacity` and `data`, the two member functions the kernel's text never calls | `NativeUnrBufferContracts` |
 | `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room, the new buffer as a represented one, and the two limits of a count: that of the platform and that of the text | `NativeUnrBufferAgreement` |
-| `NativeUnrBufferClient` | The host's store under a step of client code: a read, a write, the clock, the beginning and the end of a cell, each against the store client code sees, and each keeping `kept` | `NativeUnrBufferAgreement`, `NativeUnrBufferAnswers` |
+| `NativeUnrBufferClient` | The host's store under a step of client code: a read, a write (also into an element of a buffer), the clock, the beginning and the end of a cell, each against the store client code sees, and each keeping `kept` | `NativeUnrBufferAgreement`, `NativeUnrBufferAnswers` |
 | `NativeUnrBufferReply` | `member_pol`, what the host says to the machine of `source_host` for a member call: the reply read off the header at the count of the call | `NativeUnrBufferAnswers`, `NativeUnrPlatforms` |
 
 The third column is the order in which the modules are built: each rests on the
@@ -552,9 +552,11 @@ place, moves the clock, begins a cell and ends the newest one.
 store, and a read is a read of the view. Two things are proved of every
 operation. The view of the store after it is what the operation of
 `source_host` makes of the view before it, and it fails exactly where that one
-fails. And it keeps `kept`. So from a store with `kept`, every step of client
-code and every member call that ends leads to a store with `kept`, which
-client code sees as `source_host` holds it.
+fails. And it keeps `kept`, with one premise for a write into an element of a
+buffer, given below. So from a store with `kept`, every step of client code
+that leaves the elements of the buffers settled and every member call that
+ends lead to a store with `kept`, which client code sees as `source_host`
+holds it.
 
 * A read is a read of the view. Every cell is seen at its own generation
   (`view_current`), and a cell outside `owned` as it lies (`view_plain`).
@@ -565,12 +567,29 @@ client code sees as `source_host` holds it.
   (`resolve_none`): its cell is gone, its generation has passed, or it is past
   the size of the buffer. At the place of a whole buffer the cell holds the
   header and client code reads the sequence (`resolve_whole`).
-* A write is `assigned`. Outside the buffers it is the write of `source_host`
-  (`assigned_view`). For a place in a buffer's cell the host has no write. The
-  class gives client code none: copy and move are deleted, and an element is
-  reached as `const`. `source_host` has one all the same, a write into its
-  sequence. That the kernel's text never does it is not proved here. The
-  inventory `kernel_uses_covered` says so of the syntax and of no run.
+* A write is `assigned`. It goes to the spot `resolve` finds. Outside the
+  buffers that is the cell, and the write is the write of `source_host`
+  (`assigned_view`, `assigned_kept`).
+  Inside an element of a buffer the spot is in the storage. The host writes
+  there, and where the write of `source_host` is structural it writes the
+  cell of the header again, so that the cell gets its next generation
+  (`renewed`). Client code then sees the write `source_host` makes into its
+  sequence, and the host has no write exactly where `source_host` has none: a
+  generation that has passed, an index at or past the size, a path the
+  element does not have (`assigned_inside`, `assigned_shows`). The class
+  reaches an element as `const`, so the kernel's text has no such write. With
+  the lemma the simulation does not need that fact.
+  It needs a smaller one. `kept` says that every element is settled, because
+  growth moves every element and the contracts of the member functions are
+  stated for settled ones. A write into an element keeps `kept` if the
+  elements the cell then shows are settled (`assigned_inside`), and only
+  then (`kept_settled`).
+  At the place of a whole buffer the host has no write (`assigned_whole`).
+  `source_host` would replace its sequence there, and the class gives client
+  code no such operation: copy and move are deleted. That the kernel's text
+  never does it, and never leaves an element that is not settled, is not
+  proved here. The inventory `kernel_uses_covered` says so of the syntax and
+  of no run.
 * The clock moves with `ticked`.
 * A cell begins with `declared`. A buffer's cell begins with the header the
   default constructor returns and joins `owned`; client code sees the empty
