@@ -768,7 +768,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   certificate binding operations, edges, states, rule applications, logical
   evidence, summaries, identities and configuration, and the verdicts are in
   `resource/include/cppl/resource`, and the same shapes in
-  `formal/rocq/Resource.v` (calculus `cppl-resource-0.3.0`).
+  `formal/rocq/Resource.v` (calculus `cppl-resource-0.4.0`).
 - Independent resource certificate checker of the memory safety profile (RFC
   0031 MSP-048; `SPEC.md` MEM-016 to MEM-022; `TRUST.md` 15.1): it chooses each
   node's rule by its operation, derives every proposition owed, replays every
@@ -1449,6 +1449,16 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   compile writes was accepted, and no release has the profile
   (`unit_resource_erasure_test`, `formal_resource_reference`,
   `tests/fixtures/negative/resource_reference`).
+- The resource calculus of the memory safety profile is
+  `cppl-resource-0.4.0`. A change to what a rule requires raises its version,
+  and two rules had come to refuse more under `cppl-resource-0.3.0`: the one
+  above, and giving up a stored leaf at a version whose contents a variable
+  names (`SPEC.md` MEM-062, MEM-071). `cppl-resource-0.3.0` had itself taken in
+  two others with stored pointers: a term that the execution evaluates mentions
+  no ghost parameter (MEM-020), and a lifetime starts or ends over at least one
+  leaf (MEM-011). A certificate of another version is refused (MEM-021), so one
+  of `cppl-resource-0.3.0` has to be made again by a compile. No release has
+  written one (`unit_resource_check_test`, `formal_resource_reference`).
 - A unit compiled with `-mdaz-ftz` has its floating-point code refused, as
   with every other option that relaxes IEEE 754: the option makes the program
   flush subnormal results to zero and read subnormal operands as zero, which

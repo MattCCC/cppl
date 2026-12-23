@@ -15,6 +15,7 @@
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
+#include "cppl/resource/version.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <cstdint>
@@ -224,8 +225,11 @@ CPPL_TEST(observations_transfer_nothing_and_grant_nothing) {
     CPPL_CHECK(disjoint.pre.chunks.empty());
     CPPL_CHECK(disjoint.live.empty());
 
-    // At return they have no outcome form in cppl-resource-0.3.0.
+    // At return they have no outcome form in the calculus, which the refusal
+    // names by the version certificates bind.
     CPPL_CHECK(refused_by(contract({}, {clause(Kind::Alive, {kP})}), "MEM-030"));
+    CPPL_CHECK(refusal(contract({}, {clause(Kind::Alive, {kP})})).find(resource::kResourceCalculusVersion) !=
+               std::string::npos);
     CPPL_CHECK(refused_by(contract({}, {clause(Kind::Aliases, {kP, kQ})}), "MEM-030"));
     CPPL_CHECK(refused_by(contract({}, {clause(Kind::Disjoint, {kP, kQ}, {var(0), var(0)})}), "MEM-030"));
     CPPL_CHECK(refused_by(contract({}, {clause(Kind::Disjoint, {kResult, kP}, {var(0), var(0)})}, true), "MEM-030"));

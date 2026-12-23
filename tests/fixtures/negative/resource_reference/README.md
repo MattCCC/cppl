@@ -44,7 +44,7 @@ unsigned shared(unsigned x, unsigned d)
 | `relative.disagreement` | `shared` | the obligation rests on one premise | evidence relative to a premise is no entry of the oracle (MEM-022) |
 | `closure.disagreement` | `shared` | the goal's outermost binder is a 64-bit type | the goal is not the closure over the function's logical types (MEM-020) |
 | `edge.disagreement` | `covered_value` | the last edge proof is removed | an edge has no proof (MEM-016) |
-| `calculus.disagreement` | `covered_value` | the binding names `cppl-resource-0.3.1` | not the calculus of the model (MEM-021) |
+| `calculus.disagreement` | `covered_value` | the binding names `cppl-resource-0.3.0`, the version before | not the calculus of the model (MEM-021) |
 | `kernel.disagreement` | `covered_value` | the binding names `cppl-kernel-0.18.1` | not the kernel of the evidence the record carries (MEM-021) |
 | `core.disagreement` | `covered_value` | the binding names `cppl-core-0.18.1` | not the core of the evidence the record carries (MEM-021) |
 | `operation.disagreement` | `covered_value` | the `End` is a `Write` | the node's proof does not fit the operation (MEM-017) |
