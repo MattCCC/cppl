@@ -16,15 +16,13 @@
 
 namespace cppl::formatter::detail {
 
-namespace {
-
-// Whether the line break at `offset` stands inside a block comment. One that
-// follows a line comment does not: the comment ends before it.
 bool within_comment(const std::vector<source::ByteSpan>& comments, std::size_t offset) {
     const auto next =
         std::ranges::upper_bound(comments, offset, {}, [](source::ByteSpan comment) { return comment.offset; });
     return next != comments.begin() && offset < std::prev(next)->end();
 }
+
+namespace {
 
 // The lines of [from, to), each without the whitespace around it, blank ones
 // left out. A line break inside a block comment ends no line.
@@ -46,16 +44,19 @@ std::vector<source::ByteSpan> lines_between(std::string_view text, const std::ve
     return lines;
 }
 
-// `line` as it reads with its first byte at `column`: the lines a block
-// comment goes on over move with it, by as many columns, and lose whitespace
-// only.
-std::string moved_line(std::string_view text, source::ByteSpan line, std::size_t column) {
+} // namespace
+
+std::string moved_line(std::string_view text, const std::vector<source::ByteSpan>& comments, source::ByteSpan line,
+                       std::size_t column) {
     const std::size_t written = line_start_column(text, line.offset);
     std::string moved;
     std::size_t cursor = line.offset;
     for (std::size_t newline = text.find('\n', cursor); newline < line.end(); newline = text.find('\n', cursor)) {
         moved.append(text.substr(cursor, newline + 1 - cursor));
         cursor = newline + 1;
+        if (!within_comment(comments, newline)) {
+            continue; // the whitespace that follows is the value of a string literal
+        }
         if (column > written && text[cursor] != '\n' && text[cursor] != '\r') {
             moved.append(column - written, ' ');
         }
@@ -67,7 +68,16 @@ std::string moved_line(std::string_view text, source::ByteSpan line, std::size_t
     return moved;
 }
 
-} // namespace
+std::size_t line_comments_end(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                              std::size_t offset) {
+    auto comment = std::ranges::lower_bound(comments, offset, {}, [](source::ByteSpan span) { return span.offset; });
+    while (comment != comments.end() &&
+           text.substr(offset, comment->offset - offset).find_first_not_of(" \t") == std::string_view::npos) {
+        offset = comment->end();
+        ++comment;
+    }
+    return offset;
+}
 
 bool ends_in_line_comment(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset) {
     const std::size_t last = offset == 0 ? std::string_view::npos : text.find_last_not_of(" \t\r\n", offset - 1);
@@ -116,7 +126,7 @@ GapComments gap_comments(std::string_view text, const std::vector<source::ByteSp
         } else {
             gap.lines += '\n';
             gap.lines += std::string(column, ' ');
-            gap.lines += moved_line(text, line, column);
+            gap.lines += moved_line(text, comments, line, column);
         }
     }
     return gap;

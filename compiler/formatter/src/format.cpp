@@ -37,6 +37,7 @@ using detail::keeps_every_byte;
 using detail::keyword_spelling;
 using detail::kIndentWidth;
 using detail::layout_depth_at;
+using detail::line_comments_end;
 using detail::line_number;
 using detail::line_start_column;
 using detail::make_arm_edit;
@@ -272,8 +273,9 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         // mask therefore starts at the keyword, with the whitespace before it,
         // so the whole C++L statement is withheld, as the clause path above
         // does: a binding's too, whose header may stand on the lines above
-        // its body's '{'.
-        cppl_spans.push_back(widen_over_whitespace(request.text, {keyword, block.end() - keyword}));
+        // its body's '{', and the comments on the line of its '}' with it.
+        const std::size_t end = line_comments_end(request.text, stream.comments(), block.end());
+        cppl_spans.push_back(widen_over_whitespace(request.text, {keyword, end - keyword}));
     }
     // The proposition `assume` or `let` states is C++L syntax (`==>`,
     // `forall (T x) { P }`) that clang-format would respace as C++, so it is

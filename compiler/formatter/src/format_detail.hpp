@@ -95,6 +95,22 @@ std::optional<FormatEdit> make_proves_edit(std::string_view text, const std::vec
 
 bool spans_overlap(source::ByteSpan lhs, source::ByteSpan rhs);
 
+// Whether the line break at `offset` stands inside a block comment. One that
+// follows a line comment does not: the comment ends before it. Defined in
+// format_comments.cpp.
+bool within_comment(const std::vector<source::ByteSpan>& comments, std::size_t offset);
+
+// `line` as it reads with its first byte at `column`: the lines a block
+// comment goes on over move with it, by as many columns, and lose whitespace
+// only; those a string literal goes on over stay as written. Defined in
+// format_comments.cpp.
+std::string moved_line(std::string_view text, const std::vector<source::ByteSpan>& comments, source::ByteSpan line,
+                       std::size_t column);
+
+// Where the comments end that share the line of the token ending at `offset`:
+// `offset` itself where there are none. Defined in format_comments.cpp.
+std::size_t line_comments_end(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset);
+
 // The ends of a gap, the whitespace and comments between two tokens: where the
 // one that begins at `offset` ends, and where the one that ends there begins.
 // `comments` are the unit's (`TokenStream::comments`). Defined in
