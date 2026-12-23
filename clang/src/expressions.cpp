@@ -34,6 +34,7 @@
 #include "statements.hpp"
 #include "static_storage.hpp"
 #include "sum_types.hpp"
+#include "symbols.hpp"
 #include "three_way.hpp"
 #include "types.hpp"
 #include "unconstructed_members.hpp"
@@ -814,7 +815,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                                                       "own (TRUST.md TCB-UNSAFE-004)");
         }
         Call call;
-        call.callee_usr = take(clang_getCursorUSR(referenced));
+        call.callee_usr = symbol_of(referenced);
         call.callee_name = qualified_name_of(referenced);
         call.dispatch = std::move(dispatched);
         // A validation expression reaches the analysis text as a call of its

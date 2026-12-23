@@ -134,9 +134,17 @@ a clause is the value the specialization was instantiated at, read back from
 Clang rather than substituted here.
 
 Proof identity separates the specializations structurally rather than by a rule
-of its own: obligations are keyed by Clang's USR, which already distinguishes
-`f<4>` from `f<5>`, so evidence for one specialization cannot discharge another
-(TEMPLATE-003). A contract that is true at one argument and false at another
+of its own: obligations are keyed by the name the bridge gives each declaration,
+which is Clang's USR while one declaration of the unit carries it. A USR embeds
+the template arguments and so distinguishes `f<4>` from `f<5>`. It does not
+tell every declaration apart: Clang prints two closure types of one scope alike,
+and two local classes of one name in one inline function, and leaves out an
+`enable_if` attribute and a trailing requires-clause that tell two overloads
+apart. Each further declaration that carries a USR is named by the USR and the
+symbol it is linked as, so evidence for one specialization or overload cannot
+discharge another (TEMPLATE-003, DECLCOVER-016; `e2e_declaration_names`,
+`negative_declaration_names`). A contract that is true at one argument and
+false at another
 fails only where it is false. A template nothing instantiates has no
 specialization to check, so it is refused rather than reported as verified: an
 uninstantiated contract states nothing this unit discharged.

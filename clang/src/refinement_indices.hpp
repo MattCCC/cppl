@@ -6,6 +6,7 @@
 #include "places.hpp"
 #include "refinement_scope.hpp"
 #include "statements.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -343,7 +344,9 @@ struct BindingScope {
     Bindings& bindings;
     std::size_t size = bindings.size();
     ~BindingScope() {
-        bindings.resize(size);
+        while (bindings.size() > size) {
+            bindings.pop_back();
+        }
     }
 };
 
@@ -929,8 +932,7 @@ inline std::optional<Index> evaluate(CXCursor cursor, const Bindings& bindings, 
     if (kind == CXCursor_CallExpr) {
         const auto function = clang_getCursorReferenced(cursor);
         const auto definition = clang_getCursorDefinition(function);
-        if (budget.scope && !budget.scope->guarded.empty() &&
-            budget.scope->guarded.contains(bridge::take(clang_getCursorUSR(function)))) {
+        if (budget.scope && !budget.scope->guarded.empty() && budget.scope->guarded.contains(symbol_of(function))) {
             budget.guarded_call = true;
             return std::nullopt;
         }

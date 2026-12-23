@@ -14,6 +14,7 @@
 #include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
+#include "symbols.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -56,7 +57,7 @@ struct IndexDefinitions {
             if (requirements.contains(offset) || std::ranges::any_of(parameters_of(cursor), [&](CXCursor parameter) {
                     return refinement_use(parameter, selection).has_value();
                 }))
-                scope.guarded.insert(bridge::take(clang_getCursorUSR(cursor)));
+                scope.guarded.insert(symbol_of(cursor));
         };
         if (!verified.empty())
             std::ranges::for_each(collector.functions, guarded);
@@ -66,7 +67,7 @@ struct IndexDefinitions {
             const auto kind = clang_getCursorKind(cursor);
             if ((kind == CXCursor_FunctionDecl || (kind == CXCursor_CXXMethod && clang_CXXMethod_isStatic(cursor))) &&
                 clang_isCursorDefinition(cursor) && std::ranges::contains(selection.pure_offsets, offset))
-                definitions.emplace(bridge::take(clang_getCursorUSR(cursor)), offset);
+                definitions.emplace(symbol_of(cursor), offset);
         }
     }
 

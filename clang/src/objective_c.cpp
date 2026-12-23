@@ -3,6 +3,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "places.hpp"
+#include "symbols.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -144,9 +145,8 @@ class Scan {
 
     Held record_held(CXType record, unsigned depth) {
         // Named by its declaration as well as its spelling: two local classes
-        // of one name in different functions are different records.
-        const std::string key =
-            take(clang_getCursorUSR(clang_getTypeDeclaration(record))) + " " + take(clang_getTypeSpelling(record));
+        // of one name are different records, in one function as in two.
+        const std::string key = symbol_of(clang_getTypeDeclaration(record)) + " " + take(clang_getTypeSpelling(record));
         if (const auto known = records_.find(key); known != records_.end()) {
             return known->second;
         }

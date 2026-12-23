@@ -14,6 +14,7 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -231,9 +232,9 @@ void GhostScan::collect_calls(CXCursor cursor, const std::string& ghost, unsigne
     if (clang_getCursorKind(cursor) == CXCursor_CallExpr && !mathematical_intrinsic_call(cursor)) {
         const CXCursor callee = clang_getCursorReferenced(cursor);
         if (!evaluates_silently(cursor)) {
-            calls.push_back(Function::GhostCall{
-                clang_Cursor_isNull(callee) != 0 ? std::string{} : take(clang_getCursorUSR(callee)),
-                take(clang_getCursorSpelling(cursor)), ghost, presumed_location(clang_getCursorLocation(cursor))});
+            calls.push_back(Function::GhostCall{clang_Cursor_isNull(callee) != 0 ? std::string{} : symbol_of(callee),
+                                                take(clang_getCursorSpelling(cursor)), ghost,
+                                                presumed_location(clang_getCursorLocation(cursor))});
         }
         // What a default argument the call relies on calls, the initializer
         // calls too (SPEC.md R.16). One that is not resolved has been

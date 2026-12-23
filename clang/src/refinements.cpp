@@ -8,6 +8,7 @@
 #include "places.hpp"
 #include "refinement_indices.hpp"
 #include "refinement_scope.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -57,8 +58,8 @@ struct IndexValues {
             // A pointer's initializer is not its target's body. Only
             // inspect an actual definition, including a concrete template
             // specialization whose body Clang made available.
-            if (scope.guarded.contains(take(clang_getCursorUSR(callee))) || clang_Cursor_isNull(definition) ||
-                (!clang_Cursor_isNull(primary) && scope.guarded.contains(take(clang_getCursorUSR(primary)))) ||
+            if (scope.guarded.contains(symbol_of(callee)) || clang_Cursor_isNull(definition) ||
+                (!clang_Cursor_isNull(primary) && scope.guarded.contains(symbol_of(primary))) ||
                 !refinement_indices::constant_body(definition) || may_apply_guard(definition, budget, depth + 1))
                 return true;
         }

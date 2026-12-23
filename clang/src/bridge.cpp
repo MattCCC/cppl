@@ -29,6 +29,7 @@
 #include "resource_lowering.hpp"
 #include "resource_statement.hpp"
 #include "signature.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -314,6 +315,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     TranslationUnit result;
     const detail::WideCharacterScope wide(request.wide_character);
     const detail::FloatingTargetScope floating(request.floating);
+    const detail::SymbolScope symbols(unit);
 
     // What every type below was resolved for. The caller compares it with the
     // target the program is compiled for (TRUST.md TCB-CLANG-006).
@@ -373,7 +375,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                 result.abi_runtime_digest = source::hash_bytes(std::string_view(bytes, size)).to_hex();
         }
         struct AbiVisit {
-            const std::vector<std::string>* expected;
+            const std::vector<AbiSymbol>* expected;
             TranslationUnit* result;
         } visit{&request.abi_symbols, &result};
         if (!detail::visit_declarations(
@@ -386,14 +388,15 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                         kind == CXCursor_Destructor) {
                         if (!clang_isCursorDefinition(cursor) || clang_getCursorLinkage(cursor) != CXLinkage_External)
                             return CXChildVisit_Continue;
-                        const auto usr = take(clang_getCursorUSR(cursor));
-                        if (std::ranges::find(*state.expected, usr) == state.expected->end())
+                        auto linkage = take(clang_Cursor_getMangling(cursor));
+                        auto symbol = detail::erased_symbol(*state.expected, cursor, linkage);
+                        if (!symbol)
                             return CXChildVisit_Continue;
                         Function found;
-                        found.usr = usr;
+                        found.usr = std::move(*symbol);
                         found.has_body = true;
                         found.external_linkage = true;
-                        found.linkage_name = take(clang_Cursor_getMangling(cursor));
+                        found.linkage_name = std::move(linkage);
                         found.abi_snapshot = detail::abi_snapshot(cursor);
                         state.result->functions.push_back(std::move(found));
                         return CXChildVisit_Continue;
@@ -611,9 +614,9 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     const DispatchIndex dispatch_index(clang_getTranslationUnitCursor(unit));
     for (const CXCursor& canonical : dispatch_index.methods()) {
         Override found;
-        found.usr = take(clang_getCursorUSR(canonical));
+        found.usr = detail::symbol_of(canonical);
         for (const CXCursor overridden : overridden_of(canonical)) {
-            found.overridden.push_back(take(clang_getCursorUSR(overridden)));
+            found.overridden.push_back(detail::symbol_of(overridden));
         }
         if (found.overridden.empty()) {
             continue;
@@ -624,9 +627,9 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     }
     for (const CXCursor& record : dispatch_index.widening_destructors()) {
         Override found;
-        found.usr = take(clang_getCursorUSR(record));
+        found.usr = detail::symbol_of(record);
         for (const CXCursor overridden : overridden_destructors(record)) {
-            found.overridden.push_back(take(clang_getCursorUSR(overridden)));
+            found.overridden.push_back(detail::symbol_of(overridden));
         }
         found.qualified_name = qualified_name_of(record) + "::~" + take(clang_getCursorSpelling(record));
         found.location = presumed_location(clang_getCursorLocation(record));
@@ -650,7 +653,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         std::unordered_set<std::string> stating_probes;
         for (const CXCursor& at : collector.selected) {
             if (take(clang_getCursorSpelling(at)) != probe.name ||
-                !stating_probes.insert(take(clang_getCursorUSR(at))).second) {
+                !stating_probes.insert(detail::symbol_of(at)).second) {
                 continue;
             }
             const CXCursor defined = clang_getCursorDefinition(at);
@@ -695,7 +698,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
 
     for (const CXCursor& cursor : collector.selected) {
         Function function;
-        function.usr = take(clang_getCursorUSR(cursor));
+        function.usr = detail::symbol_of(cursor);
         function.external_linkage = clang_getCursorLinkage(cursor) == CXLinkage_External;
         if (function.external_linkage) {
             function.linkage_name = take(clang_Cursor_getMangling(cursor));
@@ -745,12 +748,12 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                 function.abi_snapshot = detail::abi_snapshot(definition);
         }
         // A specialization records the template it came from and the arguments
-        // it was instantiated at. Its `usr` already differs per specialization,
+        // it was instantiated at. Its `usr` names it and no other declaration,
         // so this identifies which declaration's contract it carries without
         // ever merging two of them (SPEC.md TEMPLATE-001, TEMPLATE-003).
         std::optional<CXCursor> contract_declaration;
         if (primary.has_value()) {
-            function.primary_usr = take(clang_getCursorUSR(*primary));
+            function.primary_usr = detail::symbol_of(*primary);
             function.template_arguments = template_arguments_of(cursor, collector);
             // An implicit instantiation carries the contract written on the
             // primary, so it is keyed to the primary's declaration: the
@@ -795,7 +798,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             Function::Dispatch dispatch;
             dispatch.abstract = abstract_member(cursor);
             for (const CXCursor overridden : overridden_of(clang_getCanonicalCursor(cursor))) {
-                dispatch.overridden.push_back(take(clang_getCursorUSR(overridden)));
+                dispatch.overridden.push_back(detail::symbol_of(overridden));
             }
             function.dispatch = std::move(dispatch);
         }
@@ -851,7 +854,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                 std::optional<std::vector<std::size_t>> embedding;
                 const auto parents = overridden_of(clang_getCanonicalCursor(cursor));
                 const auto resolved = std::ranges::find_if(
-                    parents, [&](CXCursor method) { return take(clang_getCursorUSR(method)) == base_usr; });
+                    parents, [&](CXCursor method) { return detail::symbol_of(method) == base_usr; });
                 if (resolved == parents.end()) {
                     function.dispatch->receiver_maps.emplace_back(std::nullopt);
                     continue;

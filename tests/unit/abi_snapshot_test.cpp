@@ -44,7 +44,7 @@ bool corresponding(std::string_view target, std::string_view before, std::string
     CPPL_CHECK_EQ(other->usr, expected->usr);
 
     request.selection = {};
-    request.abi_symbols = {expected->usr};
+    request.abi_symbols = {{expected->usr, expected->linkage_name}};
     const auto erased = cppl::clangbridge::parse(request);
     CPPL_CHECK(erased.has_value());
     CPPL_CHECK(!erased->has_errors);

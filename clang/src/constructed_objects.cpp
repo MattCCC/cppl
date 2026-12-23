@@ -9,6 +9,7 @@
 #include "places.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -172,7 +173,7 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
                                .spelling = member_of(name, leaf.spelling)});
     }
     Call call;
-    call.callee_usr = take(clang_getCursorUSR(constructor));
+    call.callee_usr = symbol_of(constructor);
     call.callee_name = qualified_name_of(constructor);
     for (const std::size_t entry : entries) {
         Expr place;

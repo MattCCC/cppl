@@ -578,6 +578,12 @@ target_link_libraries(unit_default_arguments_test PRIVATE cppl_frontend cppl_ela
 cppl_add_unit_test(unit_abi_snapshot_test unit/abi_snapshot_test.cpp)
 target_link_libraries(unit_abi_snapshot_test PRIVATE cppl_clang)
 
+# Two declarations Clang gives one USR are named apart by the bridge, and the
+# scan of the erased runtime finds each by the symbol it is linked as (SPEC.md
+# TEMPLATE-003, DECLCOVER-016, BIND-001).
+cppl_add_unit_test(unit_declaration_names_test unit/declaration_names_test.cpp)
+target_link_libraries(unit_declaration_names_test PRIVATE cppl_clang)
+
 cppl_add_unit_test(unit_projection_test unit/projection_test.cpp unit/projection_test_erasure.cpp)
 target_link_libraries(unit_projection_test PRIVATE cppl_frontend cppl_erasure cppl_diagnostics)
 target_compile_definitions(unit_projection_test PRIVATE
@@ -1129,6 +1135,8 @@ cppl_add_script_test(e2e_refinement_index_resolution e2e/refinement_index_resolu
 cppl_add_script_test(e2e_refinement_flow e2e/refinement_flow.sh)
 cppl_add_script_test(e2e_verified_templates e2e/verified_templates.sh)
 cppl_add_script_test(negative_template_identity negative/template_identity.sh)
+cppl_add_script_test(e2e_declaration_names e2e/declaration_names.sh)
+cppl_add_script_test(negative_declaration_names negative/declaration_names.sh)
 cppl_add_script_test(e2e_trusted_assumptions e2e/trusted_assumptions.sh)
 cppl_add_script_test(negative_refinement_types negative/refinement_types.sh)
 cppl_add_script_test(negative_refined_payloads negative/refined_payloads.sh)

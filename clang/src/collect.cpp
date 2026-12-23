@@ -6,6 +6,7 @@
 #include "places.hpp"
 #include "refinements.hpp"
 #include "statements.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -116,13 +117,26 @@ bool is_member_function(CXCursorKind kind) {
            kind == CXCursor_Destructor;
 }
 
-// What tells an instantiated member apart, as a contract is paired with it
-// (`template_arguments_of`).
-TemplateArgument enclosing(std::string usr) {
+// What tells an instantiated member or a specialization apart, as a contract
+// is paired with it (`template_arguments_of`).
+TemplateArgument enclosing(std::string symbol) {
     TemplateArgument argument;
     argument.kind = TemplateArgument::Kind::Enclosing;
-    argument.spelling = std::move(usr);
+    argument.spelling = std::move(symbol);
     return argument;
+}
+
+// The specialization whose body names `specialization` among the probes of its
+// contract, or `specialization` itself where it is no probe: what pairs a
+// function template's specialization with the instantiation of its contract.
+// Nothing where two bodies name the probe, which is then neither's.
+TemplateArgument named_by(CXCursor specialization, const Collector& collector) {
+    std::string symbol = symbol_of(specialization);
+    const auto owner = collector.probe_owners.find(symbol);
+    if (owner == collector.probe_owners.end()) {
+        return enclosing(std::move(symbol));
+    }
+    return enclosing(owner->second);
 }
 
 } // namespace
@@ -137,10 +151,15 @@ TemplateArgument enclosing(std::string usr) {
 // never merges two specializations that differ in it.
 //
 // A member of a class template's specialization has none of its own, and a
-// probe of its contract is a member of the same specialization, whose USR holds
-// the arguments Clang instantiated it at. A member function template's are not
+// probe of its contract is a member of the same specialization, which is named
+// as the class Clang instantiated it in. A member function template's are not
 // read from libclang either: its contract is the one its own body names, so the
-// two are paired by that body's USR.
+// two are paired by the name of that body's function.
+//
+// A function template's are read, and paired by that body as well: what
+// libclang reads of two specializations may be alike where the specializations
+// are not, as an integral argument is its value without its type, and a class
+// its spelling, which two local classes share (SPEC.md TEMPLATE-003).
 std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Collector& collector) {
     std::vector<TemplateArgument> arguments;
     if (is_member_function(clang_getCursorKind(cursor))) {
@@ -148,11 +167,9 @@ std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Colle
         if (!pattern.has_value()) {
             return arguments;
         }
-        arguments.push_back(enclosing(take(clang_getCursorUSR(clang_getCursorSemanticParent(cursor)))));
+        arguments.push_back(enclosing(symbol_of(clang_getCursorSemanticParent(cursor))));
         if (clang_getCursorKind(*pattern) == CXCursor_FunctionTemplate) {
-            const std::string usr = take(clang_getCursorUSR(cursor));
-            const auto owner = collector.probe_owners.find(usr);
-            arguments.push_back(enclosing(owner == collector.probe_owners.end() ? usr : owner->second));
+            arguments.push_back(named_by(cursor, collector));
         }
         return arguments;
     }
@@ -197,6 +214,7 @@ std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Colle
         }
         arguments.push_back(std::move(argument));
     }
+    arguments.push_back(named_by(cursor, collector));
     return arguments;
 }
 
@@ -418,9 +436,9 @@ CXChildVisitResult collect_specializations(CXCursor cursor, CXCursor, CXClientDa
     if (const auto refined = refined_template_argument(cursor, *collector.selection)) {
         collector.refused_arguments.emplace_back(refined_template_argument_refusal(*refined), cursor);
     }
-    const auto usr = take(clang_getCursorUSR(referenced));
-    const bool known = std::ranges::any_of(
-        collector.specializations, [&](CXCursor candidate) { return take(clang_getCursorUSR(candidate)) == usr; });
+    const auto symbol = symbol_of(referenced);
+    const bool known = std::ranges::any_of(collector.specializations,
+                                           [&](CXCursor candidate) { return symbol_of(candidate) == symbol; });
     if (!known) {
         collector.specializations.push_back(referenced);
         // The instantiated body refers to this specialization's own contract

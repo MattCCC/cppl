@@ -1526,6 +1526,22 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   (`SPEC.md` EXPR-031; `e2e_written_types`, `negative_written_types`). Development builds of
   the memory-safety profile certified divisions by zero and reads of uninitialized locals
   for the same reason (MEM-048, MEM-063; `e2e_memory_safety_profile`).
+- Soundness: two declarations Clang gives one USR were one function to the verifier. A
+  USR leaves out an `enable_if` attribute and a trailing requires-clause, and names two
+  closure types of one scope alike, and two local classes of one name in one inline
+  function. Of two such overloads, or of two specializations of one template for such
+  types, one was proven and stood for both: a second body its contract is false of was
+  never checked, and a call that runs an overload that is not verified was proven by the
+  contract of the one that is, so a function proven to return 1 returned 2. Each
+  declaration is now named apart, by its USR and where another of the unit carries that
+  USR by the symbol it is linked as, in every proof, contract, call and interface record,
+  and each is checked against its own contract (`SPEC.md` TEMPLATE-003, DECLCOVER-015,
+  DECLCOVER-016; `e2e_declaration_names`, `negative_declaration_names`,
+  `unit_declaration_names_test`). Released 1.1.0 accepts the overloads, the closure types
+  and the local classes; a member of a class template it does not verify at all, so the
+  two members told apart by a requires-clause were accepted by development builds only.
+  Two verified overloads or members of that kind, which were refused or misproven, are
+  now each proven.
 - Soundness: a lambda capturing by copy a class parameter the body writes read the
   parameter's current members as the copy, so a write between its creation and its call
   changed what the copy was taken to hold. Such a capture is refused (`SPEC.md`

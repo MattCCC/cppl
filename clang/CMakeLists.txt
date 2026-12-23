@@ -138,6 +138,7 @@ add_library(cppl_clang STATIC
     src/sum_recognition.cpp
     src/sum_types.cpp
     src/switches.cpp
+    src/symbols.cpp
     src/three_way.cpp
     src/types.cpp
     src/unconstructed_members.cpp

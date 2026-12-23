@@ -8,6 +8,7 @@
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
+#include "symbols.hpp"
 #include "types.hpp"
 
 #include <array>
@@ -275,8 +276,7 @@ Expr computed_expression(const ValueCall& call, CXCursor cursor, const Signature
                          unsigned depth) {
     Call node;
     node.callee_name = source::describe_model(call.model);
-    node.callee_usr =
-        "cppl-library:" + node.callee_name + "#" + take(clang_getCursorUSR(clang_getCursorReferenced(cursor)));
+    node.callee_usr = "cppl-library:" + node.callee_name + "#" + symbol_of(clang_getCursorReferenced(cursor));
     node.library = source::LibraryCall{call.model, source::LibraryOperation::ComputeValue, 0};
     for (const CXCursor argument : call.arguments) {
         Expr value = build_expression(argument, signature, locals, depth + 1);

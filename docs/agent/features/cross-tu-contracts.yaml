@@ -85,6 +85,9 @@ implementation:
     - clang/src/calls.cpp
     - clang/src/collect.cpp
     - clang/src/formal.cpp
+    - clang/src/symbols.hpp
+    - clang/src/symbols.cpp
+    - clang/src/instantiations.cpp
   elaboration:
     - compiler/elaboration/src/elaborate.cpp
   vir:
@@ -149,7 +152,15 @@ tests:
     - tests/fixtures/cross_tu/ranked.hpp
     - tests/fixtures/cross_tu/ranked.cpp
     - tests/fixtures/negative/xtu_other_measure.cpp
+    - tests/fixtures/declaration_names.cpp
+    - tests/fixtures/declaration_names_constrained.cpp
+    - tests/fixtures/declaration_names_provider.cpp
+    - tests/fixtures/declaration_names_client.cpp
   negative:
+    - tests/negative/declaration_names.sh
+    - tests/fixtures/negative/declaration_names_claims.cpp
+    - tests/fixtures/negative/declaration_names_constrained.cpp
+    - tests/fixtures/negative/declaration_names_client.cpp
     - tests/fixtures/negative/xtu_transitive_differs.cpp
     - tests/fixtures/negative/xtu_measure_unrequested.cpp
     - tests/fixtures/negative/xtu_partial_request.cpp
@@ -187,6 +198,7 @@ tests:
     - tests/unit/dependencies_test.cpp
     - tests/unit/cross_unit_contracts_test.cpp
     - tests/unit/abi_snapshot_test.cpp
+    - tests/unit/declaration_names_test.cpp
     - tests/unit/default_arguments_test.cpp
     - tests/unit/lsp_interfaces_test.cpp
     - tests/unit/lsp_compile_commands_test.cpp
@@ -196,6 +208,7 @@ tests:
     - tests/fuzz/interface.cpp
   end_to_end:
     - tests/e2e/cross_tu.sh
+    - tests/e2e/declaration_names.sh
 
 required_test_categories:
   - recording, determinism, internal linkage not recorded
