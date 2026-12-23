@@ -328,6 +328,7 @@ assumptions of what follows, and all are closed.
 | `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, and `nearer`, the well-founded order in which each step of a run that stops goes down | `NativeUnrBufferLogic` |
 | `NativeUnrBufferGetters` | The contracts of `capacity` and `data`, the two member functions the kernel's text never calls | `NativeUnrBufferContracts` |
 | `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room, and the new buffer as a represented one | `NativeUnrBufferContracts` |
+| `NativeUnrBufferClient` | The host's store under a step of client code: a read, a write, the clock, the beginning and the end of a cell, each against the store client code sees, and each keeping `kept` | `NativeUnrBufferAgreement`, `NativeUnrBufferAnswers` |
 
 The third column is the order in which the modules are built: each rests on the
 modules named there and on what those rest on. Only `NativeUnrBufferRuns` rests
@@ -379,8 +380,8 @@ the default constructor returns is an empty buffer without storage, under
 every platform and whatever else the store holds (`buffer_at_fresh`). From
 there the contract of each member function that changes the buffer gives the
 representation back, and the others leave the buffer's cell and its storage as
-they were. That a step of client code keeps a buffer represented is not
-proved. It is an invariant of the host.
+they were. A step of client code keeps every buffer represented too. That is
+`kept` under the operations of `NativeUnrBufferClient`, described below.
 
 The text and the library operation differ in three places.
 
@@ -454,10 +455,51 @@ These theorems have three premises beyond the representation of the buffer.
   are false: a `clear` would change what client code sees in the other cell,
   and the library operation changes one cell.
 * For `push_back(const T&)`, the library reads at the place of the argument
-  the value the text reads. The host has to show that where it resolves the
-  place.
+  the value the text reads. `resolve_argument` proves it where the host
+  resolves the place, for every place but the one of a whole buffer.
 
-The host itself is not written.
+Between two member calls client code runs. The machine of `source_host` then
+reads its store (a place, the generation of a cell, or all of it), writes a
+place, moves the clock, begins a cell and ends the newest one.
+`NativeUnrBufferClient` gives the host an operation for each that changes the
+store, and a read is a read of the view. Two things are proved of every
+operation. The view of the store after it is what the operation of
+`source_host` makes of the view before it, and it fails exactly where that one
+fails. And it keeps `kept`. So from a store with `kept`, every step of client
+code and every member call that ends leads to a store with `kept`, which
+client code sees as `source_host` holds it.
+
+* A read is a read of the view. Every cell is seen at its own generation
+  (`view_current`), and a cell outside `owned` as it lies (`view_plain`).
+  `resolve` finds where the value lies in the host's own store, which a
+  member function needs for an argument it takes by reference. The value at
+  that spot is the value client code reads at the place (`resolve_reads`). A
+  place without a spot reads as nothing
+  (`resolve_none`): its cell is gone, its generation has passed, or it is past
+  the size of the buffer. At the place of a whole buffer the cell holds the
+  header and client code reads the sequence (`resolve_whole`).
+* A write is `assigned`. Outside the buffers it is the write of `source_host`
+  (`assigned_view`). For a place in a buffer's cell the host has no write. The
+  class gives client code none: copy and move are deleted, and an element is
+  reached as `const`. `source_host` has one all the same, a write into its
+  sequence. That the kernel's text never does it is not proved here. The
+  inventory `kernel_uses_covered` says so of the syntax and of no run.
+* The clock moves with `ticked`.
+* A cell begins with `declared`. A buffer's cell begins with the header the
+  default constructor returns and joins `owned`; client code sees the empty
+  sequence begin (`buffer_declared_view`, `buffer_declared_kept`).
+* The newest cell ends with `retired`. A buffer's cell ends after its
+  destructor has run. `destructor_ends` joins the two: where `source_host`
+  ends the cell, the host ends it too, the other cells show what they showed
+  although the storage is gone, and `kept` holds of what is left. Where
+  `source_host` cannot end the cell, neither can the host.
+
+`owned` may change where no cell is (`view_owned`, `kept_owned`), so the host
+can take the set from its frames. A store without a buffer has `kept` when its
+cells have distinct names below the counter (`kept_none`).
+
+The host itself is not written. These are statements about one operation on a
+store, and none is about a run of client code.
 
 ### Why the table needs another library map
 

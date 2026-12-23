@@ -3,12 +3,12 @@
    buffer, of the contract of every member function of the class, of each
    contract the kernel's text reaches as a statement about the library
    operation, of the order in which the steps of a member function go
-   down, and of the platform and the new buffer that meet the premises of
-   those statements. Every answer must be "Closed under the global
-   context". *)
+   down, of the platform and the new buffer that meet the premises of
+   those statements, and of the host's store under the steps of client
+   code. Every answer must be "Closed under the global context". *)
 From CppL Require Import NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferCode
   NativeUnrBufferLogic NativeUnrBufferContracts NativeUnrBufferAgreement NativeUnrBufferBound
-  NativeUnrBufferGetters NativeUnrBufferAnswers.
+  NativeUnrBufferGetters NativeUnrBufferAnswers NativeUnrBufferClient.
 
 (* The machine: it never sticks, a Fault stops it, its run is the only one,
    and its notes carry the allocator's questions in source order. *)
@@ -95,3 +95,30 @@ Print Assumptions NativeUnrBufferAnswers.answers_met.
 (* The premise about the buffer is met where a buffer begins: by a cell that
    holds what the default constructor returns. *)
 Print Assumptions NativeUnrBufferAnswers.buffer_at_fresh.
+
+(* The host's store under a step of client code: what a read, a write, the
+   clock, the beginning and the end of a cell do to the store client code
+   sees, and that each keeps the invariant of the member calls. *)
+Print Assumptions NativeUnrBufferClient.view_plain.
+Print Assumptions NativeUnrBufferClient.view_current.
+Print Assumptions NativeUnrBufferClient.fetch_plain.
+Print Assumptions NativeUnrBufferClient.resolve_none.
+Print Assumptions NativeUnrBufferClient.resolve_reads.
+Print Assumptions NativeUnrBufferClient.resolve_whole.
+Print Assumptions NativeUnrBufferClient.resolve_old.
+Print Assumptions NativeUnrBufferClient.resolve_argument.
+Print Assumptions NativeUnrBufferClient.assigned_view.
+Print Assumptions NativeUnrBufferClient.assigned_resolved.
+Print Assumptions NativeUnrBufferClient.assigned_kept.
+Print Assumptions NativeUnrBufferClient.ticked_view.
+Print Assumptions NativeUnrBufferClient.ticked_kept.
+Print Assumptions NativeUnrBufferClient.view_owned.
+Print Assumptions NativeUnrBufferClient.kept_owned.
+Print Assumptions NativeUnrBufferClient.kept_none.
+Print Assumptions NativeUnrBufferClient.declared_view.
+Print Assumptions NativeUnrBufferClient.declared_kept.
+Print Assumptions NativeUnrBufferClient.buffer_declared_view.
+Print Assumptions NativeUnrBufferClient.buffer_declared_kept.
+Print Assumptions NativeUnrBufferClient.retired_view.
+Print Assumptions NativeUnrBufferClient.retired_kept.
+Print Assumptions NativeUnrBufferClient.destructor_ends.
