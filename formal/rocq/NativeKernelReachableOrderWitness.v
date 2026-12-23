@@ -113,7 +113,7 @@ Theorem induction_site_reached : forall E kd M n c l a p f m d i q o t ty w s P 
   premise_reached E (induction_roles E kd c l a p f m d i q o t)
     (spread (induction_roles E kd c l a p f m d i q o t) (kernel E recursive_id)) (State M n).
 Proof.
-  intros * Kind Type Motive Width Fits Pointer Boxed Depth Fresh.
+  intros * Kind Typed Motive Width Fits Pointer Boxed Depth Fresh.
   exists under_function,(induction_environment c l a p f m d i q o t),kd,M,n.
   split;[reflexivity|]. split;[exact under_owner|]. split;[exact (under_sites kd)|].
   split;[reflexivity|]. split;[reflexivity|].
@@ -123,7 +123,7 @@ Proof.
     forall u r, b = BObj u r \/ b = BRef u r -> cell_named (induction_environment c l a p f m d i q o t) x r).
   { intros x b Get u r [->| ->];exists u;[left|right];exact Get. }
   split;[|split;[|split]].
-  - refine (InductionFrame _ _ kd t o ty w s P _ _ Type _ Motive Width Fits).
+  - refine (InductionFrame _ _ kd t o ty w s P _ _ Typed _ Motive Width Fits).
     + destruct Kind as [->|[-> Ok]];[now left|right;now split].
     + exact (Named "type" _ eq_refl _ _ (or_intror eq_refl)).
     + exact (Named "motive" _ eq_refl _ _ (or_introl eq_refl)).
