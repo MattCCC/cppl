@@ -945,8 +945,8 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   arrive with different versions of or that a loop's head joins, and every
   member of an object that is live where a call is given a pointer
   (`unit_resource_contents_test`, `unit_resource_contract_calls_test`,
-  `unit_resource_member_functions_test`,
-  `tests/fixtures/negative/resource_member_contents`).
+  `unit_resource_member_functions_test`, `e2e_memory_safety_profile` with
+  `member_values.cpp`, `tests/fixtures/negative/resource_member_contents`).
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

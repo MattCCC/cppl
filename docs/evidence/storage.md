@@ -1214,7 +1214,14 @@ automatic, the one `this` designates among them (`of_this.cpp`); a member has
 a version nothing names where routes arrive with different versions of it and
 at every loop head; and no member of an object that is live where a call is
 given a pointer is named, as no scalar object's contents are
-(`across_call.cpp`, `unit_resource_contract_calls_test`).
+(`across_call.cpp`, `unit_resource_contract_calls_test`). A compile covers
+such functions through the admission of its erased runtime unit:
+`member_values.cpp`, four functions that are not `verified` each dividing by a
+member an assignment wrote, is covered, and in its twin
+`member_values_unknown.cpp` each function is refused by the rule and the
+division whose definedness is not proven (`e2e_memory_safety_profile`); the
+certificates the covered unit's compile records are accepted by the reference
+checker of TCB-RES-005 as well (`formal_resource_reference`).
 
 Where routes meet with different named versions of an automatic scalar object,
 and at every loop head, the join version is named as well (MEM-061, MEM-062):

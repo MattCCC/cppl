@@ -430,6 +430,7 @@ covered	memory_safety/loop_signed.cpp	memory_safety/loop_relation.cpp	e2e/memory
 refused	memory_safety/loop_relation.cpp	memory_safety/loop_signed.cpp	e2e/memory_safety_profile.sh	-	-
 covered	memory_safety/definedness.cpp	memory_safety/definedness_unbounded.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/definedness_unbounded.cpp	memory_safety/definedness.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/member_values.cpp	negative/resource_member_contents/member_values_unknown.cpp	e2e/memory_safety_profile.sh	-	-
 covered	memory_safety/written_types.cpp	memory_safety/written_types_undefined.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/written_types_undefined.cpp	memory_safety/written_types.cpp	e2e/memory_safety_profile.sh	-	-
 covered	memory_safety/loop_once.cpp	memory_safety/loop_refused.cpp	e2e/memory_safety_profile.sh	-	-

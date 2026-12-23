@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: EXPR-031, MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-047, MEM-048, MEM-049, MEM-052, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058, MEM-059, MEM-060, MEM-061, MEM-063, MEM-064, MEM-066, MEM-067, MEM-069
+# SPEC: EXPR-031, MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-047, MEM-048, MEM-049, MEM-052, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058, MEM-059, MEM-060, MEM-061, MEM-062, MEM-063, MEM-064, MEM-066, MEM-067, MEM-069
 # RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
 # MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
 #
@@ -634,6 +634,30 @@ check_standard() {
     fi
     [ ! -e "$out/objects_dangling.o" ] || fail "a unit reading a member of an ended object wrote an object ($standard)"
     expect_line "$out/objects_dangling.err" "objects_dangling.cpp:17:10: error .*'member' is not covered: .*the access at [^ ]*objects_dangling.cpp:23:12 designates storage released at [^ ]*objects_dangling.cpp:19:5"
+    # MEM-062, MEM-066. The value an assignment stores in a member of a local
+    # object is the member's contents: a division by a member that a test of
+    # the same member bounds is proven defined and the unit is covered. A
+    # member written again before the division, another member divided by and
+    # a member only the object's initialization wrote are refused, the reason
+    # naming the rule and the division, and no object is written.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/member_values.cpp" -o "$out/member_values.o" \
+        --cppl-trust-report > "$out/member_values.report" 2> "$out/member_values.err" ||
+        fail "a division by a member holding the value its test saw was refused under the profile ($standard)"
+    expect_line "$out/member_values.report" "runtime-bearing definitions: 5 \\(5 checked, 0 conditional, 0 unchecked, 0 rejected\\)"
+    expect_line "$out/member_values.report" "^    checked: function assigned "
+    expect_line "$out/member_values.report" "^    checked: function through "
+    expect_line "$out/member_values.report" "^    checked: function nested "
+    expect_line "$out/member_values.report" "^    checked: function compounded "
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe \
+        -c "$FIXTURES/../negative/resource_member_contents/member_values_unknown.cpp" \
+        -o "$out/member_values_unknown.o" 2> "$out/member_values_unknown.err"; then
+        fail "a division by a member whose contents are unknown was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/member_values_unknown.o" ] || fail "a unit dividing by a member of unknown contents wrote an object ($standard)"
+    expect_line "$out/member_values_unknown.err" "member_values_unknown.cpp:19:10: error .*'rewritten' is not covered: SPEC\\.md MEM-063: the definedness of '/' of 'unsigned int' at [^ ]*member_values_unknown.cpp:24:16 is not proven: "
+    expect_line "$out/member_values_unknown.err" "member_values_unknown.cpp:29:10: error .*'other_member' is not covered: SPEC\\.md MEM-063: the definedness of '/' of 'unsigned int' at [^ ]*member_values_unknown.cpp:34:16 is not proven: "
+    expect_line "$out/member_values_unknown.err" "member_values_unknown.cpp:39:10: error .*'initialized_only' is not covered: SPEC\\.md MEM-063: the definedness of '/' of 'unsigned int' at [^ ]*member_values_unknown.cpp:42:16 is not proven: "
+    expect_line "$out/member_values_unknown.err" "3 of 4 runtime-bearing definitions refused"
     # MEM-067. Constructors and destructors the unit defines, in the class,
     # out of it and defaulted where defined, are covered against the summary
     # their rule derives, and so are functions constructing objects in nested
