@@ -14,9 +14,10 @@
 // releases the object the head needs, are refused by the checker's own rules.
 // Each case runs in C++17, C++20, C++23 and C++26.
 //
-// SPEC: MEM-020, MEM-059, MEM-061, MEM-065, MEM-069
+// SPEC: MEM-012, MEM-018, MEM-020, MEM-059, MEM-061, MEM-065, MEM-069
 
 #include "cppl/clang/resource_program.hpp"
+#include "cppl/kernel/types.hpp"
 #include "cppl/obligations/resource_contract.hpp"
 #include "cppl/testing/test.hpp"
 #include "resource_lowering.hpp"
@@ -65,6 +66,15 @@ Document lower_in_order(const Unit& unit, const std::vector<std::string_view>& n
         obligations::ResourceContract stated;
         stated.symbol = Unit::usr(cursor);
         stated.pointer_strides.assign(contract.pointers, 1);
+        const CXType result = clang_getCursorResultType(cursor);
+        if (clang_getCanonicalType(result).kind != CXType_Void) {
+            const auto scalar = clangbridge::detail::resource_scalar(result);
+            if (!scalar) {
+                document.refused = std::string(contract.function) + ": a result the test does not model";
+                return document;
+            }
+            stated.logical_result = kernel::Type{*scalar};
+        }
         stated.preconditions = contract.pre;
         stated.postconditions = contract.post;
         auto lowered = obligations::lower_resource_contract(stated);
@@ -151,8 +161,10 @@ constexpr std::string_view kSource = "struct Cell {\n"
 // and a reference relayed to a callee is read at the version the lowering
 // planned (MEM-020, MEM-059, MEM-061, MEM-065, MEM-069).
 CPPL_TEST(loop_heads_keep_what_a_contract_grants) {
+    // As a compile derives them: a capability is stated of the call, so of its
+    // end as well (MEM-059).
     const std::vector<Contract> contracts{
-        Contract{"zeroed", 1, {clause(Kind::Writable, 0)}, {clause(Kind::Readable, 0)}},
+        Contract{"zeroed", 1, {clause(Kind::Writable, 0)}, {clause(Kind::Writable, 0)}},
         Contract{"peeked", 1, {clause(Kind::Readable, 0)}, {clause(Kind::Readable, 0)}},
     };
     for (const std::string_view standard : kStandards) {
@@ -173,15 +185,17 @@ CPPL_TEST(loop_heads_keep_what_a_contract_grants) {
     }
 }
 
-// The twins: a body that ends or releases the object the head needs on its
-// next iteration is refused by the checker's rules, never accepted.
+// The twins: a body that ends the object the head needs on its next iteration
+// brings the head other chunks than it holds (MEM-018), and one that releases
+// an object the contract only lends has no authority to (MEM-012).
 CPPL_TEST(loops_that_end_what_their_head_needs_are_refused) {
-    const std::vector<Contract> contracts{Contract{"releases_in_loop", 1, {clause(Kind::Owns, 0)}, {}}};
+    const std::vector<Contract> contracts{
+        Contract{"releases_in_loop", 1, {clause(Kind::Writable, 0)}, {clause(Kind::Writable, 0)}}};
     for (const std::string_view standard : kStandards) {
         const Unit unit(kSource, standard);
-        expect_refused(decide_document(lower_in_order(unit, {"Life::~Life", "ends_in_loop"})), "ends_in_loop", "MEM-0",
-                       standard, __LINE__);
+        expect_refused(decide_document(lower_in_order(unit, {"Life::~Life", "ends_in_loop"})), "ends_in_loop",
+                       "MEM-018", standard, __LINE__);
         expect_refused(decide_document(lower_in_order(unit, {"releases_in_loop"}, contracts)), "releases_in_loop",
-                       "MEM-0", standard, __LINE__);
+                       "MEM-012", standard, __LINE__);
     }
 }

@@ -431,7 +431,7 @@ class Producer {
         }
         auto steps = layout_steps(program(), left, plan_[node], entails_); // MEM-061
         if (!steps) {
-            return std::unexpected("at " + where(node) + ": " + steps.error());
+            return std::unexpected("at " + where(node) + ": MEM-018: " + steps.error());
         }
         auto stepped = resource::derive_edge(program(), left, *steps);
         if (!stepped) {
@@ -521,7 +521,7 @@ class Producer {
         // An array's chunks are brought to its planned runs first (MEM-057).
         auto laid = layout_steps(program(), left, plan_[node], entails_); // MEM-061
         if (!laid) {
-            return std::unexpected("at " + where(node) + ": " + laid.error());
+            return std::unexpected("at " + where(node) + ": MEM-018: " + laid.error());
         }
         std::vector<resource::GhostStep> steps = std::move(*laid);
         const auto runs = [&](resource::RegionVar region) {
