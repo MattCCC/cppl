@@ -2877,7 +2877,7 @@ format-product-no-declarator	compiler/formatter/src/format_clang.cpp	text[token.
 format-mask-no-declarator	compiler/formatter/src/format_clang.cpp	text[token.span.offset] = token.is_punctuator("*") ? '%' : '^';	text[token.span.offset] = token.is_punctuator("*") ? '%' : '&';	^formatter_test$
 format-type-stars-kept	compiler/formatter/src/format_clang.cpp	if (reads_as_declarator && in_predicate && !std::ranges::contains(kAfterType, tokens[operand].text)) {	if (reads_as_declarator && in_predicate && !kAfterType.empty()) {	^formatter_test$
 format-prefix-star-kept	compiler/formatter/src/format_clang.cpp	std::ranges::contains(kPrefixes, before.text)) {	kPrefixes.empty()) {	^formatter_test$
-format-statement-withheld-from-keyword	compiler/formatter/src/format.cpp	std::size_t mask_start = keyword;	std::size_t mask_start = block.offset;	^formatter_test$
+format-statement-withheld-from-keyword	compiler/formatter/src/format.cpp	cppl_spans.push_back(widen_over_whitespace(request.text, {keyword, block.end() - keyword}));	cppl_spans.push_back(widen_over_whitespace(request.text, block));	^formatter_test$
 format-header-indentation-owned-once	compiler/formatter/src/format.cpp	if (leading.find_first_not_of(" \t") != std::string_view::npos || owned) {	if (leading.find_first_not_of(" \t") != std::string_view::npos || (owned && false)) {	^formatter_test$
 format-split-header-on-one-line	compiler/formatter/src/format_arms.cpp	header += written.substr(first, written.find_last_not_of(" \t\r\n") - first + 1);	header += written.substr(first);	^formatter_test$
 format-split-brace-below-line-comment	compiler/formatter/src/format_arms.cpp	if (ends_in_line_comment(text, comments, end)) {	if (ends_in_line_comment(text, comments, end) && false) {	^formatter_test$

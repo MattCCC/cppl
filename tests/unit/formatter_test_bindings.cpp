@@ -105,6 +105,35 @@ CPPL_TEST(nested_bindings_get_the_same_header_and_keep_their_line) {
                               "            exact y;\n") != std::string::npos);
 }
 
+#ifdef CPPL_TEST_FIXTURES_DIR
+// SPEC: PROOF-012
+// A binding whose name, annotation and `=` stand on lines of their own keeps
+// the '{' of its body: the lines of its header are withheld from clang-format,
+// which would join them in an edit that overlaps the header's and so takes the
+// brace with it. The header is `let h : P = {` on one line wherever it stands:
+// in a proof, in another binding's body and in an arm.
+CPPL_TEST(a_binding_with_its_header_on_several_lines_keeps_the_brace_of_its_body) {
+    const std::string formatted = formatted_once(unformatted_fixture("let_header"));
+    CPPL_CHECK_EQ(count_occurrences(formatted, "\n{\n    let h : x == x = {\n        refl;\n    }\n    exact h;\n}\n"),
+                  3U);
+    CPPL_CHECK(formatted.find("\n{\n    let h : x == x = same(x);\n    exact h;\n}\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("\n{\n    let outer : x == x = {\n"
+                              "        let inner : x == x = {\n"
+                              "            refl;\n"
+                              "        }\n"
+                              "        exact inner;\n"
+                              "    }\n"
+                              "    exact outer;\n"
+                              "}\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("        zero => {\n"
+                              "            let h : x == x = {\n"
+                              "                refl;\n"
+                              "            }\n"
+                              "            refl;\n"
+                              "        }\n") != std::string::npos);
+}
+#endif
+
 // Statements written on one line inside an arm or a binding's body each begin
 // a line of their own; a comment keeps its place, and only whitespace changes.
 CPPL_TEST(statements_on_one_line_in_an_arm_get_a_line_each) {

@@ -263,13 +263,9 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         // own '{' ("{cases s {"), in an edit that overlaps the header's. The
         // mask therefore starts at the keyword, with the whitespace before it,
         // so the whole C++L statement is withheld, as the clause path above
-        // does. The mask of a `let` starts at the line of its body's '{'.
-        std::size_t mask_start = keyword;
-        if (statement.kind == frontend::ProofStatementKind::Let) {
-            const std::size_t line_start = request.text.rfind('\n', block.offset);
-            mask_start = line_start == std::string::npos ? 0 : line_start;
-        }
-        cppl_spans.push_back(widen_over_whitespace(request.text, {mask_start, block.end() - mask_start}));
+        // does: a binding's too, whose header may stand on the lines above
+        // its body's '{'.
+        cppl_spans.push_back(widen_over_whitespace(request.text, {keyword, block.end() - keyword}));
     }
     // The proposition `assume` or `let` states is C++L syntax (`==>`,
     // `forall (T x) { P }`) that clang-format would respace as C++, so it is
