@@ -65,7 +65,7 @@ Lemma finish_definition : forall x s es u o,
   start H source_octets define_point s -> observe_arguments H s = Some (Define x) ->
   define_builds (context_definitions x) ->
   NativeUnrTarget.path H s es u -> observe_exit H u = Some o ->
-  extendable x /\ exists d, run_define (with_depth x d) = Some o.
+  extendable x /\ exists turns d, run_define (with_choice x turns d) = Some o.
 Proof.
   intros * Start Args Built Walk Exit.
   destruct (proj2 (Entries _ (or_intror eq_refl)) _ Start)
@@ -85,10 +85,10 @@ Theorem from_ancestry : forall ds token, ancestry ds token -> define_builds ds.
 Proof.
   intros ds token Prior. induction Prior as [|x s es u o t ds token Earlier IH Start Args Walk Exit Store Read].
   - constructor.
-  - destruct (finish_definition _ _ _ _ _ Start Args IH Walk Exit) as [Ready [d Run]].
+  - destruct (finish_definition _ _ _ _ _ Start Args IH Walk Exit) as [Ready (turns & d & Run)].
     destruct o as [a r|a e| |];try discriminate; injection Store as ->.
-    + exact (builds_more (with_depth x d) t r ds token IH (fun _ => Ready) Run Read).
-    + pose proof (source_definition_refinement (with_depth x d) Ready) as Well.
+    + exact (builds_more (with_choice x turns d) t r ds token IH (fun _ => choice_extendable _ _ _ Ready) Run Read).
+    + pose proof (source_definition_refinement (with_choice x turns d) (choice_extendable _ _ _ Ready)) as Well.
       rewrite Run in Well. destruct Well as (_ & _ & _ & _ & Same).
       change (fetch (memory t) (context_place x) = Some (context_before x)) in Same.
       rewrite Read in Same. unfold context_before in Same.
@@ -111,8 +111,8 @@ Proof.
     as (i & Observed & _ & _ & Earlier).
   rewrite Args in Observed. injection Observed as <-.
   destruct (finish_definition _ _ _ _ _ Start Args (from_ancestry _ _ Earlier) Walk Exit)
-    as [Ready [fuel Run]].
-  exact (new_revision_is_new (with_depth x fuel) t r d token Ready Clock Run Read).
+    as [Ready (turns & fuel & Run)].
+  exact (new_revision_is_new (with_choice x turns fuel) t r d token (choice_extendable _ _ _ Ready) Clock Run Read).
 Qed.
 
 Theorem images_and_steps : native_host_simulation H.
