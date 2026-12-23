@@ -123,6 +123,60 @@ does to the registered obligations. For the host this means:
   (`host-compiler`, `limits`, `exception-storage`, `single-thread`,
   `data-model`) lie below the machine.
 
+## Open obligations
+
+`kernel_refined` is a theorem about `source_host`. The rows of the trust
+inventory that are about the kernel's own text or about the machine can be
+closed by proofs. They are listed here with what closes each, and M7 is not
+closed while one of them is open. The other rows (`rocq-kernel`,
+`rocq-printer`, `text-transport`, `parser-adequacy`, `semantics-adequacy`,
+`standard-library`, `reference`, `sanitizers`, `host-compiler`,
+`single-thread`, `data-model`, `exception-storage`) are about the toolchain and
+remain assumptions.
+
+| Row | What closes it | State |
+| --- | --- | --- |
+| `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | open |
+| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer, and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved, the host is not written |
+| `library-primitives`, OrderedTable | The same for `ordered_table.hpp`. A table is a value the checker copies and moves, so reading one as a map needs the ownership of its nodes | open |
+| `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
+| `frame-length` | One of the two changes `NativeKernelFramesEndpoint` describes: the endings that hold of the source, or a contract of the platform that the three element types are objects of at most 2^31 bytes | waits for the owner |
+| `sorted-merge` | A `merge` that is undefined on unsorted ranges, and `product_merges_sorted` carried to the run of the machine. It changes a definition of the machine | open |
+| `empty-box` | RFC 0069 in `kernel/`. The proofs for its candidate text exist | waits for the owner |
+| `context-place` | A place of a Context reached through an element, an optional or an owning pointer that stays valid when its definitions grow, and `define_refines` for such places | open |
+| `revision-tokens` | The end of an object and the functions of a caller in what `NativeKernelReachedTokens` lets a caller reach | open |
+| `limits` | A bound on the nesting of calls in a run by the limits of its call, so that the stack a run needs is a stated demand on the platform | open |
+
+### One platform for a host that answers itself
+
+`source_host` leaves to the platform what a library sequence finds when it
+grows: its spare capacity, the capacity it asks for and each answer of the
+allocator. A host that runs the container's text has all three as facts of its
+state. What it answers at one time depends on the run up to then, so no
+platform is given with it. `NativeUnrAdaptive.adaptive` supplies the platform,
+for any two machines:
+
+* A has a platform and reads it only at the time of its configuration. A step
+  that depends on the answer moves the time on.
+* P has a step function and no platform. Each of its steps shows in A as no
+  step, and then P gets smaller in a well-founded order, or as the step of A
+  under an answer that P reads off its own configuration.
+* If A ends on every platform and reaches nothing bad on any, then there is one
+  platform on which every step of P is no step or the step of A. P ends too.
+
+`adaptive_shadow` puts the events of the two runs side by side. A may be
+stricter than P: where the step of A would end badly, nothing is asked of P's
+step, and since A reaches nothing bad P never stands there.
+`Example.premises_met` is an instance in which the platform has to follow what P
+says.
+
+A platform for each beginning of P's run is easy to write down and proves
+nothing, because the platforms differ and so do the runs of A on them. The
+answer at a time is known only once P has left that time, and P leaves it
+because A ends on a platform that already has every earlier answer. The proof
+therefore goes time by time and defines the platform afterwards, by a search for
+the step at which P leaves a time. It uses no axiom.
+
 ## Object-code evidence
 
 Run `bash tools/formal/verify_native_unr_arm.sh` from the repository root
@@ -165,6 +219,7 @@ The three relations between a host and the model are recorded as discharged in
 [relations.tsv](audit/relations.tsv). For a focused check run
 `make rocq-module MODULE=AuditUnrClosed COQ_DOCKER=1 JOBS=1` and likewise for
 `AuditUnrAdequacy`, `AuditUnrMachine`, `AuditUnr`, `AuditUnrScope`,
-`AuditUnrHistory`, `AuditUnrDiagnostic` and `AuditUnrArmStores`. New statements
+`AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores` and
+`AuditUnrAdaptive`. New statements
 are reviewed through the ordinary lock process. The full formal, native, replay
 and completion gates on a recorded release commit are still required.
