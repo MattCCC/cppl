@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/driver/coverage.hpp"
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
@@ -58,6 +59,10 @@ struct BufferCompileRequest {
     // stops once elaboration has resolved names, so nothing is proven. Empty
     // when nothing stands in the way (SPEC.md ARITH-014).
     std::string unverifiable;
+    // Read the unit's law coverage off the same compile once its claims are
+    // verified (BufferCompileOutcome::coverage), as `cppl check
+    // --coverage` does. What is verified is the same either way.
+    bool record_coverage = false;
 };
 
 // A contract of another unit a proven claim rests on, as the trust report names
@@ -218,6 +223,9 @@ struct BufferCompileOutcome {
     bool verified = false;
     std::vector<ObligationRecord> obligations;
     std::vector<ClaimRecord> claims;
+    // Which claims reference, exercise and constrain each entry, when
+    // `record_coverage` asked for it and verification ran. Empty otherwise.
+    LawCoverage coverage;
 };
 
 // Runs preprocess -> recognize -> project -> Clang parse -> elaborate ->

@@ -129,11 +129,11 @@ of its own, and says which statement was refused or which goal no statement was 
 statement `closes the goal` only in a proof the kernel accepted. At most 2000 goals of one
 proof are shown, and the report says when there were more (`e2e_explain_proofs`).
 `check`, `prove` and `explain` print JSON
-with `--cppl-json` (`negative_counterexamples`): the claims with their obligations, the goal in
+with `--json` (`negative_counterexamples`): the claims with their obligations, the goal in
 both forms, the states of each proof, the counterexample, and `complete`, which is false
 where the text says `not complete:`.
 `cppl trust-report` prints the text `--cppl-trust-report` prints beside a compile or, with
-`--cppl-json`, the JSON document of `--cppl-emit-trust-report=<file>`. It prints a report only
+`--json`, the JSON document of `--cppl-emit-trust-report=<file>`. It prints a report only
 when every file given verifies and Clang accepts it, and otherwise fails and says that there is
 none (`e2e_cli_commands`). The report counts partial-
 correctness contracts and loop-invariant obligations separately, lists every

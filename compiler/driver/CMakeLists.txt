@@ -49,6 +49,8 @@ add_library(cppl_driver STATIC
     src/arguments.cpp
     src/buffer_compile.cpp
     src/claims.cpp
+    src/coverage.cpp
+    src/coverage_report.cpp
     src/crash.cpp
     src/dependencies.cpp
     src/domain_preprocessing.cpp

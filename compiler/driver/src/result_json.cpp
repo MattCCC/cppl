@@ -126,6 +126,8 @@ void diagnostic_entry(Writer& json, const diagnostics::Diagnostic& diagnostic) {
     json.end_object();
 }
 
+} // namespace
+
 std::string_view spelled(obligations::ClaimKind kind) {
     switch (kind) {
         case obligations::ClaimKind::Law:
@@ -143,6 +145,8 @@ std::string_view spelled(obligations::ClaimKind kind) {
     }
     return "unknown";
 }
+
+namespace {
 
 void claim_entry(Writer& json, const ClaimRecord& claim, const std::vector<ObligationRecord>& obligations) {
     const bool contract = claim.kind == obligations::ClaimKind::Contract;

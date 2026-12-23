@@ -19,6 +19,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/driver/coverage.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/trust_report.hpp"
 #include "cppl/elaboration/elaborate.hpp"
@@ -138,6 +139,9 @@ struct PipelineRequest {
     // (ObligationRecord::proofs). What is verified is the same either way.
     bool record_proof_states = false;
     bool record_dependencies = false;
+    // Read the unit's law coverage off its VIR once verification has run
+    // (PipelineOutcome::coverage). What is verified is the same either way.
+    bool record_coverage = false;
 
     // Answers earlier proof searches found, offered to this unit's searches as
     // candidates the kernel checks again (TRUST.md 32.4). Null for none; it
@@ -172,6 +176,9 @@ struct PipelineOutcome {
     std::vector<ObligationRecord> obligations;
     // The claims those obligations belong to.
     std::vector<ClaimRecord> claims;
+    // Which claims name, exercise or constrain each entry, when asked for
+    // (PipelineRequest::record_coverage). A description nothing reads back.
+    LawCoverage coverage;
     std::vector<ProofNode> proof_graph;
 
     // The runtime program's scratch path, when one was produced (has_cppl

@@ -12,6 +12,7 @@
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/vir/module.hpp"
+#include "pipeline.hpp"
 
 #include <optional>
 #include <string>
@@ -29,5 +30,10 @@ namespace cppl::driver::detail {
 [[nodiscard]] std::vector<ClaimRecord> claims_of(const obligations::Program& program, const vir::Module& module,
                                                  const std::vector<obligations::ObligationResult>& results,
                                                  const obligations::TrustClosure& closure);
+
+// Sets `outcome.claims` from `claims_of`, and `outcome.coverage` from the same
+// verdicts when `request` asks for it (PipelineRequest::record_coverage).
+void record_claims(const PipelineRequest& request, const obligations::Program& program, const vir::Module& module,
+                   const std::vector<obligations::ObligationResult>& results, PipelineOutcome& outcome);
 
 } // namespace cppl::driver::detail

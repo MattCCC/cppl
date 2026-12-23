@@ -314,7 +314,7 @@ diagnostic states its goal, the kernel's reason for rejecting the evidence, the
 obligation's content-derived id and its status, and `cppl-lsp` publishes them as
 structured LSP diagnostics; the trust report has a JSON form
 (`--cppl-emit-trust-report=<file>`, `trust_report.cpp`), and `cppl check`,
-`cppl prove` and `cppl explain` print their results as JSON with `--cppl-json`.
+`cppl prove` and `cppl explain` print their results as JSON with `--json`.
 
 A failed obligation also states its goal a second time, as its author would
 write it: one note `assuming: ...` for each fact that may be used, and one note

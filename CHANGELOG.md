@@ -579,7 +579,7 @@ the only assurance for production code (`README.md`, "Status").
 - `cppl explain` walks a written proof: what is given and what is left to prove before each
   statement, each arm of a split, and the statement that was refused. Hover over a proof
   statement in an editor shows the same.
-- `cppl check`, `cppl prove` and `cppl explain` print their results as JSON with `--cppl-json`.
+- `cppl check`, `cppl prove` and `cppl explain` print their results as JSON with `--json`.
   `cppl prove` lists obligations under their law, proof or contract, says what became of each
   contract, and says `not complete:` where something refused is missing from the list.
 - Evidence named by `exact`, `apply`, `let` or `assume` is accepted when it and the goal are the
@@ -1857,7 +1857,7 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   change definition numbers. The key preserves the order of the dependencies.
 
 - `cppl trust-report` verifies its files and prints what each result rests on, as text or, with
-  `--cppl-json`, as JSON. It prints no report unless every file verifies and compiles
+  `--json`, as JSON. It prints no report unless every file verifies and compiles
   (`DEVELOPER_GUIDE.md` 18.4; `e2e_cli_commands`).
 - `cppl-lsp` refuses a rename that would change what any name means, answers semantic tokens
   for a range and as what changed, states goals on hover in the words of the source, and says
@@ -1885,6 +1885,11 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   as findings with stable codes, as text, JSON or SARIF 2.1.0. It keeps every
   status and counterexample, does not let a refusal be lowered or suppressed,
   and suppresses other findings only with a reason (`e2e_dev_lint`).
+- `cppl check --coverage` prints which claims reference, exercise and constrain
+  each enumerator, record member and verified function of a unit, as text or as the
+  `cppl-coverage-1` document with `--json`, read off the same compile and
+  changing nothing it verifies (`docs/DEVELOPER_GUIDE.md`, "Law coverage";
+  `e2e_law_coverage`, `unit_law_coverage_test`).
 - `cppl-mcp`, installed with it: a Model Context Protocol server that lets a coding
   agent check, prove, explain and lint the sources of one workspace
   (`tools/cppl-mcp/README.md`). `cppl_lint` answers with `cppl-dev lint`'s JSON for

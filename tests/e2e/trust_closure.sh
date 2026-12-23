@@ -29,7 +29,7 @@ test -n "$memory_id"
 "$CPPL" explain -std=c++20 "--cppl-obligation=$memory_id" "$FIXTURES/trust_closure.cpp" > "$run/memory.txt"
 grep -Fq "memory assumption $memory_id: TRUSTED" "$run/memory.txt"
 grep -Eq '^  admits: +readable\(registers, count\)$' "$run/memory.txt"
-"$CPPL" explain -std=c++20 "--cppl-obligation=$memory_id" --cppl-json "$FIXTURES/trust_closure.cpp" \
+"$CPPL" explain -std=c++20 "--cppl-obligation=$memory_id" --json "$FIXTURES/trust_closure.cpp" \
     > "$run/memory.json"
 for field in '"id": null' '"status": "TRUSTED"' '"used": false' '"kind": "readable"' \
     '"parameter": "registers"' '"extent": "count"' '"(count <= 64)"'; do

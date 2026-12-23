@@ -189,14 +189,14 @@ for standard in c++17 c++20 c++23 c++26; do
 
     # SPEC: FFI-010. The machine-readable command names every input by
     # effective language, including ordinary code with no checked claims.
-    (cd "$out" && "$CPPL" trust-report --cppl-json "-std=$standard" -I "$FIXTURES" \
+    (cd "$out" && "$CPPL" trust-report --json "-std=$standard" -I "$FIXTURES" \
         -x objective-c++ unit.cpp "$FIXTURES/ordinary.mm" > selected.json)
     sed -n '/^  "objective_cpp": {$/,/^  },$/p' "$out/selected.json" > "$out/scope"
     grep -Fq '"unit.cpp"' "$out/scope"
     grep -Fq '/ordinary.mm"' "$out/scope"
     grep -Fq '"objective_c": "UNVERIFIED"' "$out/scope"
     cp "$FIXTURES/domain.cpp" "$out/forced.mm"
-    "$CPPL" trust-report --cppl-json "-std=$standard" -x c++ "$out/forced.mm" > "$out/cpp.json"
+    "$CPPL" trust-report --json "-std=$standard" -x c++ "$out/forced.mm" > "$out/cpp.json"
     if grep -q '"objective_cpp":' "$out/cpp.json"; then
         echo "the JSON report of a C++ unit names an Objective-C++ unit" >&2
         exit 1

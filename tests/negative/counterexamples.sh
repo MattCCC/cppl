@@ -101,7 +101,7 @@ states "$nonlinear" "$false_when x = 1234" "$false_when x = 1234567, y = 997" \
     "$false_when d = 123456" "$false_when n = -123641" "to prove: x \\* 2000000 fits i32"
 [ "$(grep -c 'note: counterexample: .* x = 1234$' "$run/counterexample_nonlinear.err")" = 2 ] ||
     fail "missing the overflow witness or the separate Law"
-"$CPPL" explain --cppl-json -std=c++20 "$nonlinear" > "$run/nonlinear.json" 2> "$run/nonlinear.err" &&
+"$CPPL" explain --json -std=c++20 "$nonlinear" > "$run/nonlinear.json" 2> "$run/nonlinear.err" &&
     fail "witness changed a verdict"
 sed -n '/^  "diagnostics": \[$/,/^  \],$/p' "$run/nonlinear.json" > "$run/witnesses.json"
 for field in '"status": "UNRESOLVED"' '"counterexample_search": "found"' '"evaluation": "kernel_normalization"'; do
@@ -112,7 +112,7 @@ for value in -123641 1234 1234567 997 123456; do
 done
 
 for command in check prove explain; do
-    "$CPPL" "$command" --cppl-json -std=c++20 negative/counterexample_law_at_max.cpp \
+    "$CPPL" "$command" --json -std=c++20 negative/counterexample_law_at_max.cpp \
         > "$run/rejected.json" 2> "$run/rejected.err" && fail "JSON changed the verdict"
     grep -Fq '"schema": "cppl-diagnostics-1"' "$run/rejected.json"
     grep -Fq '"status": "UNRESOLVED"' "$run/rejected.json"
@@ -130,18 +130,18 @@ for command in check prove explain; do
     grep -Fq '"closed_collections": false' "$run/proof.json"
     grep -Fq '"evaluation": "kernel_normalization"' "$run/proof.json"
 done
-"$CPPL" explain --cppl-json -std=c++20 negative/counterexample_set.cpp \
+"$CPPL" explain --json -std=c++20 negative/counterexample_set.cpp \
     > "$run/closed.json" 2> "$run/closed.err" && fail "closed model changed the verdict"
 [ "$(grep -c '"closed_collections": true' "$run/closed.json")" = 2 ] || fail "lost closed collection restriction"
-"$CPPL" prove --cppl-json -std=c++20 negative/trusted_premise_still_owed.cpp \
+"$CPPL" prove --json -std=c++20 negative/trusted_premise_still_owed.cpp \
     > "$run/relative.json" 2> "$run/relative.err" && fail "trusted premise bypassed"
 grep -A1 '"offered_trusted_laws": \[' "$run/relative.json" | grep -Fq '"device_bound"'
-"$CPPL" explain --cppl-json -std=c++20 negative/counterexample_none_for_a_true_law.cpp \
+"$CPPL" explain --json -std=c++20 negative/counterexample_none_for_a_true_law.cpp \
     > "$run/unknown.json" 2> "$run/unknown.err" && fail "missing witness changed the verdict"
 grep -Fq '"counterexample": null' "$run/unknown.json"
 grep -Fq '"counterexample_search": "none_found"' "$run/unknown.json"
 grep -Fq '"counterexample_model": null' "$run/unknown.json"
-"$CPPL" prove --cppl-json -std=c++20 counterexamples.cpp > "$run/accepted.json"
+"$CPPL" prove --json -std=c++20 counterexamples.cpp > "$run/accepted.json"
 grep -Fq '"status": "PROVEN"' "$run/accepted.json"
 grep -Fq '"selection_found": true' "$run/accepted.json"
 grep -Fq '"counterexample_search": "not_run"' "$run/accepted.json"
@@ -195,7 +195,7 @@ grep -qx "  counterexample: the goal is false when x = 4294967295" "$run/max.out
 grep -qx "  assuming:       x <= 4294967295" "$run/max.out" ||
     fail "'cppl explain' did not state the precondition as an assumption"
 # The values stand with the obligation they refute, not only in its diagnostic.
-"$CPPL" prove --cppl-json -std=c++20 negative/counterexample_law_at_max.cpp 2> /dev/null |
+"$CPPL" prove --json -std=c++20 negative/counterexample_law_at_max.cpp 2> /dev/null |
     sed -n '/"obligations": \[$/,$p' > "$run/witness.json" || true
 grep -Fq '"value": "4294967295"' "$run/witness.json" ||
     fail "an obligation's JSON does not carry its counterexample"

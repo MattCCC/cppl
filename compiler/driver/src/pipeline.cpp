@@ -633,7 +633,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // rests on, so either is an internal error rather than a shorter report
     // (TRUST.md 2.10, TCB-REPORT-002, TCB-REPORT-006).
     outcome.counters.closure = obligations::close_trust(program, results);
-    outcome.claims = claims_of(program, elaborated.module, results, outcome.counters.closure);
+    record_claims(request, program, elaborated.module, results, outcome);
     // A trusted law admitting a memory proposition is recorded after the
     // obligations, and is an assumption like any other trusted law.
     for (std::size_t index = results.size(); index < outcome.obligations.size(); ++index) {
