@@ -986,7 +986,9 @@ Use the shared `cppl-format` engine through CLI, LSP or CI. Layout changes only
 whitespace: `==>`, `<==>` and an arm's `=>` stay contiguous wherever
 they are written. A preprocessor directive that holds one of them, a
 quantifier or a word that opens a C++L declaration or clause is left as
-written, its spacing included. Clauses require one
+written, its spacing included. The layout does not depend on whether lines end
+in LF or in CR LF, and every line of a document ends as most of its lines do, one
+inside a raw string too, where C++ reads either as one new-line. Clauses require one
 space before `(`, occur on continuation lines, and stand in grammar order. A contracted body's `{` is on the next line at declaration
 indentation. The braces of a dependent type open no block: they are closed up
 as its parentheses are, `@Sigma(@Z n){@N} x`, also where the type is the result

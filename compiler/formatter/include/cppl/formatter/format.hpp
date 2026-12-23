@@ -59,6 +59,9 @@ struct SyntaxFix {
 // a partial token, and formatting a range never reaches into an unrelated
 // region of the document (SPEC.md/GRAMMAR.md clause boundaries decide the
 // expansion, never a regex or a heuristic guess).
+//
+// Every line a request reaches ends as most lines of the document do, in LF or
+// in CR LF, and the layout does not depend on which.
 [[nodiscard]] FormatResult format_ranges(const FormatRequest& request, const std::vector<source::ByteSpan>& ranges);
 
 // Equivalent to `format_ranges(request, {})`.
