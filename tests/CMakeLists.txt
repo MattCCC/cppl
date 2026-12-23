@@ -970,6 +970,8 @@ cppl_add_script_test(conformance_format_roundtrip conformance/format_roundtrip.s
                      $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-format>)
 cppl_add_script_test(conformance_format_bindings format/format_bindings.sh
                      $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-format>)
+cppl_add_script_test(conformance_format_meaning format/format_meaning.sh
+                     $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-format>)
 
 # The documented examples are compiled by the compiler they document.
 add_test(NAME conformance_spec_examples

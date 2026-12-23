@@ -988,7 +988,11 @@ they are written. Clauses require one
 space before `(`, occur on continuation lines, and stand in grammar order. A contracted body's `{` is on the next line at declaration
 indentation. The braces of a dependent type open no block: they are closed up
 as its parentheses are, `@Sigma(@Z n){@N} x`, also where the type is the result
-of a definition. Other braces follow `.clang-format`. Proof arms are expanded,
+of a definition. Other braces follow `.clang-format`. The keyword of `cases`,
+`decompose` or `induction`, its subject and the `{` of its arms stand on one
+line, `cases f {`, one space apart, with the subject kept as written; after a
+line comment the `{` begins the next line at the keyword's indentation. Proof
+arms are expanded,
 with `label(bindings) => {` and one blank line between arms. A case omission is
 one line, `omit label by contradiction evidence;`, separated from its neighbours
 the same way, with the statement after `by` kept as written. A comment between

@@ -14,19 +14,6 @@ using namespace formatter_test_detail;
 
 using namespace cppl;
 
-namespace {
-
-// Formats `input`, checks that only whitespace changed and that a second
-// pass changes nothing, and returns the formatted text.
-std::string formatted_once(const std::string& input) {
-    const std::string once = format_text(input);
-    CPPL_CHECK_EQ(without_whitespace(once), without_whitespace(input));
-    CPPL_CHECK_EQ(format_text(once), once);
-    return once;
-}
-
-} // namespace
-
 CPPL_TEST(a_binding_with_a_written_proposition_gets_a_canonical_header) {
     const std::string formatted = formatted_once("law refl_le(unsigned x) proves(x<=x);\n"
                                                  "proof p(unsigned x) proves(x<=x){\n"
