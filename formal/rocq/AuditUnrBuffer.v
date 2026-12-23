@@ -133,9 +133,14 @@ Print Assumptions NativeUnrBufferClient.resolve_reads.
 Print Assumptions NativeUnrBufferClient.resolve_whole.
 Print Assumptions NativeUnrBufferClient.resolve_old.
 Print Assumptions NativeUnrBufferClient.resolve_argument.
+Print Assumptions NativeUnrBufferClient.assigned_plain.
 Print Assumptions NativeUnrBufferClient.assigned_view.
 Print Assumptions NativeUnrBufferClient.assigned_resolved.
+Print Assumptions NativeUnrBufferClient.assigned_whole.
 Print Assumptions NativeUnrBufferClient.assigned_kept.
+Print Assumptions NativeUnrBufferClient.kept_settled.
+Print Assumptions NativeUnrBufferClient.assigned_inside.
+Print Assumptions NativeUnrBufferClient.assigned_shows.
 Print Assumptions NativeUnrBufferClient.ticked_view.
 Print Assumptions NativeUnrBufferClient.ticked_kept.
 Print Assumptions NativeUnrBufferClient.view_owned.
