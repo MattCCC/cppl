@@ -29,11 +29,19 @@ Definition inputs i :=
       exists owners im, definition_image x owners im
   end.
 
+(* Translation depth belongs to the proof of the call. It is not a
+   field the native caller must supply or predict. *)
+Definition with_depth x d :=
+  Extension (host x) (host_low_byte_first x) d (store_before x)
+    (context_cell x) (context_path x) (context_definitions x) (context_revision x)
+    (given_id x) (given_name x) (given_parameters x) (given_result x)
+    (given_body x) (definition_argument x).
+
 Definition boundary i es o :=
   match i with
   | Check c _ => check_cut c es o
   | Define x =>
-      run_define x = Some o /\
+      (exists d, run_define (with_depth x d) = Some o) /\
       match o with Raised _ e => caused (host x) es e | _ => True end
   end.
 
@@ -71,8 +79,9 @@ Lemma boundary_sound : forall i es o, represented i -> boundary i es o -> post i
 Proof.
   intros [c im|x] es o Ready Done.
   - exact (check_cut_sound types descriptions evidence_ok _ _ _ _ Ready Done).
-  - destruct Done as [Run Failure]. split;[exact Failure|].
-    pose proof (definitions_ok x Ready) as Result. now rewrite Run in Result.
+  - destruct Done as [[d Run] Failure]. split;[exact Failure|].
+    pose proof (definitions_ok (with_depth x d) Ready) as Result.
+    rewrite Run in Result. destruct o; exact Result.
 Qed.
 
 Theorem compose : forall H, native_host_simulation H -> universal_native_refinement H.
