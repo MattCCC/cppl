@@ -931,6 +931,22 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   refused by the checker. No rule of the checker or of the calculus changes,
   and a compile derives no such summary (`unit_resource_contract_calls_test`,
   `tests/fixtures/negative/resource_contract_calls`).
+- The value of a class member under the memory safety profile (`SPEC.md`
+  MEM-062, MEM-066). A division by `t.b` was refused although a test of `t.b`
+  stood before it: no member's contents were named, so its two reads were not
+  known to be equal and the definedness MEM-063 owes was not proven. What `=`,
+  a compound assignment, an increment or a decrement stores in a scalar member
+  of an automatic class object is now named, the member being split from its
+  run at the write, so such a division is `Checked`, through a local pointer
+  to the object and in a member of class type too. The checker's rules are
+  unchanged. Still refused, since nothing names the contents: a member only an
+  initialization, a constructor or a copy wrote, an element of an array
+  member, a member of the object `this` designates, a member that routes
+  arrive with different versions of or that a loop's head joins, and every
+  member of an object that is live where a call is given a pointer
+  (`unit_resource_contents_test`, `unit_resource_contract_calls_test`,
+  `unit_resource_member_functions_test`,
+  `tests/fixtures/negative/resource_member_contents`).
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

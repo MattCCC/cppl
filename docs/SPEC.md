@@ -7090,12 +7090,17 @@ refused where a write, a lifetime start or an end establishes the version it nam
 or guarded resource holds it. A program breaking any of these is refused.
 The lowering names what an assignment `=`, an initializer, a parameter, and a compound
 assignment, an increment or a decrement MEM-063 admits store in an automatic scalar object, and
-nothing an array element or an object of dynamic storage duration stores, nor a version any
-object holds where a call is given a pointer. Where routes meet, and at a loop's head, it names
-the join version of such an object where every route's version is named or such a join, and
-each route assigns the join's variable the variable naming the version it arrives with, by an
-`Assign` just before the meet (MEM-061). The names are part of the program a certificate
-carries, written only where there are any (MEM-021).
+what such an assignment, compound assignment, increment or decrement stores in a scalar member
+of an automatic class object (MEM-066, MEM-067). It names nothing an initialization or a copy of
+a class object stores in a member, nothing an array element, an array member's among them, or
+an object of dynamic storage duration stores, nor a version any object holds where a call is
+given a pointer, each member's of a class object among them. Where routes meet, and at a loop's
+head, it names the join version of an automatic scalar object where every route's version is
+named or such a join, and each route assigns the join's variable the variable naming the
+version it arrives with, by an `Assign` just before the meet (MEM-061). A member keeps a named
+version where routes meet only where every route arrives with that one version; where they
+differ, and at every loop's head, it gets a version nothing names. The names are part of the
+program a certificate carries, written only where there are any (MEM-021).
 
 [MEM-063] **Definedness of values.** Before each operation the lowering admits whose behavior C++
 defines only under a condition on its operands, the program has a `require` node (MEM-017) of
@@ -7169,8 +7174,10 @@ the member: the program forms a pointer to it by `Member`, at its leaf offset in
 as MEM-049 and MEM-051 admit, `&s.m` forming the pointer without an access. The lowering follows
 the object's leaves as runs, as MEM-057 states for an array's elements, so each member has its own
 initialization state and version: a write splits an indeterminate run so that the member alone
-becomes initialized, and a read of a member never written is made all the same, and the checker
-refuses it (MEM-011). A local reference and a local pointer to such an object or to a scalar
+becomes initialized, a write whose value names the member's contents (MEM-062) splits the
+member from its run whatever the run's state, since named contents are stored in one leaf, and
+a read of a member never written is made all the same, and the checker refuses it (MEM-011). A
+local reference and a local pointer to such an object or to a scalar
 member of one are admitted as MEM-055 states for scalars; a pointer to a scalar member designates
 an array of one, and an array member's elements are offset as MEM-057 states. The object's
 lifetime ends and its storage is released where its scope ends, on every route out of it as

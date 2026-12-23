@@ -1188,6 +1188,34 @@ meet. The Rocq development states MEM-062 and proves that a read at a named
 version yields the naming variable's value and that every rule, ghost step,
 arrival and call keeps the contents (`TRUST.md` TCB-RES-005, MEM-023).
 
+What `=`, a compound assignment, an increment or a decrement stores in a scalar
+member of an automatic class object is named as well (MEM-062, MEM-066): the
+lowering makes the member a run of its own at the write, whatever its run held,
+since named contents are stored in one leaf, and the checker's rules are as
+they were. So a division by a member that a test of the same member bounds, by
+a member holding a value written, after a compound assignment, with another
+member written in between, through a local pointer to the object, by a member
+of a member of class type, and by a member written in the body of the loop
+that divides by it is `Checked`; a member written between the test and the
+use, a test of one member or object and a division by another, an element of
+an array member, a member only an initialization wrote, a member routes that
+wrote it meet with, and a member written before the loop whose body divides by
+it are refused, the definedness owed being proven by nothing
+(`unit_resource_contents_test`, in C++17, C++20, C++23 and C++26;
+the refused programs are written out in
+`tests/fixtures/negative/resource_member_contents/unnamed.cpp`). A member of a
+constructed object (MEM-067) is followed in the same way, with a destructor to
+call where its scope ends or without (`unit_resource_member_functions_test`).
+The rest are limits of the lowering and not of the calculus, each refused
+because the definedness owed is not proven, never accepted: nothing an
+initialization, a constructor or a copy of the object stores in a member is
+named (`constructed.cpp` beside it); nor is a member of an object that is not
+automatic, the one `this` designates among them (`of_this.cpp`); a member has
+a version nothing names where routes arrive with different versions of it and
+at every loop head; and no member of an object that is live where a call is
+given a pointer is named, as no scalar object's contents are
+(`across_call.cpp`, `unit_resource_contract_calls_test`).
+
 Where routes meet with different named versions of an automatic scalar object,
 and at every loop head, the join version is named as well (MEM-061, MEM-062):
 each route assigns the join's variable the variable naming the version it

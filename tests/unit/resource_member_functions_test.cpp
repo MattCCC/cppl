@@ -18,10 +18,14 @@
 // whatever its body writes), a call of a function that is not `const` through
 // a pointer holding only a share, and a write in a `const` function. Forms the
 // lowering
-// does not model are refused by name. The compile derives the summaries of a
-// unit's constructors, destructors and member functions until no more is
-// found, and its gate admits each program only where it states its rule's
-// form. Each case runs in C++17, C++20, C++23 and C++26.
+// does not model are refused by name. The value an assignment stores in a
+// member is followed into a division's definedness only where the object is
+// automatic: a constructed object's member is, a member of the object `this`
+// designates is not, nor is a member only a constructor initialized. The
+// compile derives the summaries of a unit's constructors, destructors and
+// member functions until no more is found, and its gate admits each program
+// only where it states its rule's form. Each case runs in C++17, C++20, C++23
+// and C++26.
 //
 // SPEC: MEM-010, MEM-011, MEM-013, MEM-019, MEM-032, MEM-058, MEM-059, MEM-065, MEM-066, MEM-067
 // TRUST.md TCB-MEM-006
@@ -42,7 +46,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <filesystem>
+#include <fstream>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -260,6 +267,64 @@ CPPL_TEST(misuses_of_member_calls_are_refused_by_the_checker) {
         const Document loose = lower_members(unit, {"Loose::touch"}, {});
         expect_refused(decide_document(loose, "Loose::touch", standard, __LINE__), "Loose::touch", "MEM-011", standard,
                        __LINE__);
+    }
+}
+
+namespace {
+
+// A refused program, written out beside this file's directory.
+std::string written_out(std::string_view name) {
+    const std::filesystem::path twins = std::filesystem::path(__FILE__).parent_path().parent_path() / "fixtures" /
+                                        "negative" / "resource_member_contents";
+    std::ifstream file(twins / (std::string(name) + ".cpp"));
+    std::ostringstream text;
+    text << file.rdbuf();
+    return text.str();
+}
+
+} // namespace
+
+// The value an assignment stores in a member is named only where the object
+// is automatic (MEM-062): the member of a constructed object, with a
+// destructor to call or without, is followed into a division's definedness
+// (MEM-063). Their twins are refused: a member of the object `this`
+// designates, which is the caller's, and a member only the constructor
+// initialized (`tests/fixtures/negative/resource_member_contents`).
+// SPEC: MEM-020, MEM-062, MEM-063, MEM-067
+CPPL_TEST(only_an_automatic_objects_assigned_members_are_named) {
+    const std::string accepted =
+        "struct Made { Made(unsigned start) : a(start), b(0u) {} unsigned a; unsigned b; };\n"
+        "struct Kept { Kept(unsigned start) : a(start), b(0u) {} ~Kept() { b = a; } unsigned a; unsigned b; };\n"
+        "unsigned made(unsigned x, unsigned d) {\n"
+        "    Made m(1u);\n"
+        "    m.b = d;\n"
+        "    if (m.b != 0u) { return x / m.b; }\n"
+        "    return 0u;\n"
+        "}\n"
+        "unsigned kept(unsigned x, unsigned d) {\n"
+        "    Kept k(1u);\n"
+        "    k.b = d;\n"
+        "    if (k.b != 0u) { return x / k.b; }\n"
+        "    return 0u;\n"
+        "}\n";
+    const std::string of_this = written_out("of_this");
+    const std::string constructed = written_out("constructed");
+    CPPL_CHECK(!of_this.empty());
+    CPPL_CHECK(!constructed.empty());
+    for (const std::string_view standard : kStandards) {
+        const Unit unit(accepted, standard);
+        for (const std::string_view name : {"made", "kept"}) {
+            const Document document = lower_members(unit, {"Made::Made", "Kept::Kept", "Kept::~Kept"}, {name});
+            expect_checked(decide_document(document, name, standard, __LINE__), name, standard, __LINE__);
+        }
+        const Unit member(of_this, standard);
+        const Document divide = lower_members(member, {"Cell::divide"}, {});
+        expect_refused(decide_document(divide, "Cell::divide", standard, __LINE__), "Cell::divide", "MEM-020", standard,
+                       __LINE__);
+        const Unit initialized(constructed, standard);
+        const Document only = lower_members(initialized, {"Made::Made"}, {"constructed_only"});
+        expect_refused(decide_document(only, "constructed_only", standard, __LINE__), "constructed_only", "MEM-020",
+                       standard, __LINE__);
     }
 }
 
