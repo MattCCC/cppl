@@ -525,6 +525,17 @@ reachable undefined behavior; exceptions, termination, normal rejection and
 model fuel exhaustion are distinct outcomes. It must not assume the very
 native-to-model correspondence it is meant to establish.
 
+`NativeUnrClosed.kernel_refined` proves this for a host that runs the text of
+the pinned sources one operation at a time (`NativeUnrHost.source_host`). The
+theorem has no premise. The host starts in every state in which a caller may
+call `check` or `Context::define`, on every platform. What separates it from
+the compiled kernel stays trusted: the reading of the text and the meaning of
+its forms, the library and container operations taken as whole operations, the
+source order of a group from which an object is moved, the initialization of
+parameters after all arguments, and everything below the abstract machine.
+[UNR.md](../tools/formal/UNR.md) lists these assumptions with their rows in the
+inventory. No component leaves the trusted computing base by this theorem.
+
 The execution model quantifies over `NativeCxxPlatform.platform`. Its
 contracts include the ABI sizes and alignments, library length limits and
 capacity policy, allocator refusals and operand selection. The model uses

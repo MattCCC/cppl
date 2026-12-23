@@ -2076,6 +2076,18 @@ links; each is listed with what checks it.
    The operating system and hardware remain trusted as for every C++L binary;
    see [TRUST.md](TRUST.md#55-native-kernel-correspondence-m7).
 
+`NativeUnrClosed.kernel_refined` states the refinement once more, of a machine
+that knows neither a depth nor an outcome of the interpreter.
+`NativeUnrHost.source_host` reads the program from the captured bytes, starts in
+every state in which a caller may call `check` or `Context::define`, and performs
+one operation at a time: an access, a request for storage, a call, a turn of a
+loop, a step of unwinding. Every run from such a state ends and meets no
+undefined operation. What `check` publishes is the goal given, the mathematical
+checker accepts it, and it holds in every model of the context. The definitions
+of a Context are those that earlier calls of `define` on the same machine
+appended to it. [UNR.md](../tools/formal/UNR.md) describes the host, the proof
+and what stays trusted.
+
 The first object-code comparison covers the two uses of `subtract_wide`
 in `Builder::subtract`. `NativeX86Wide.v` decodes the bytes in
 `NativeX86Bytes.v` and runs the supported x86-64 instructions up to the

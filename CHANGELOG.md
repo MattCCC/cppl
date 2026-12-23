@@ -1860,6 +1860,11 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   interpreter with native probes, including operand side effects. See
   `docs/STATUS.md` for the open correspondence of container heaps and
   evaluation order.
+- Prove the refinement for the text of the kernel sources run one operation at
+  a time, from every state in which a caller may call `check` or
+  `Context::define` and on every platform. Every such run ends, meets no
+  undefined operation and publishes only what the reference checker accepts.
+  See `tools/formal/UNR.md` for the host and what stays trusted.
 - Harden production kernel arithmetic and accounting: check substitution
   and depth successors, hypothesis-distance narrowing, normalization and
   certificate budgets, Builder variable-index casts and signed Wide
