@@ -138,7 +138,7 @@ remain assumptions.
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | open |
 | `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer, and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved, the host is not written |
-| `library-primitives`, OrderedTable | The same for `ordered_table.hpp`. A table is a value the checker copies and moves, so reading one as a map needs the ownership of its nodes | open |
+| `library-primitives`, OrderedTable | A library map in `source_host` that compares the keys the text compares, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | open |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
 | `frame-length` | One of the two changes `NativeKernelFramesEndpoint` describes: the endings that hold of the source, or a contract of the platform that the three element types are objects of at most 2^31 bytes | waits for the owner |
 | `sorted-merge` | A `merge` that is undefined on unsorted ranges, and `product_merges_sorted` carried to the run of the machine. It changes a definition of the machine | open |
@@ -159,16 +159,22 @@ for any two machines:
 * A has a platform and reads it only at the time of its configuration. A step
   that depends on the answer moves the time on.
 * P has a step function and no platform. Each of its steps shows in A as no
-  step, and then P gets smaller in a well-founded order, or as the step of A
-  under an answer that P reads off its own configuration.
+  step, and then P gets smaller in a well-founded order, or as a run of one or
+  more steps of A under answers that P reads off its own configuration. One
+  step of P may so stand for a whole operation of A, the step with which P
+  leaves a member function it ran from its text for instance.
 * If A ends on every platform and reaches nothing bad on any, then there is one
-  platform on which every step of P is no step or the step of A. P ends too.
+  platform on which every step of P is no step or that run of A. P ends too.
 
 `adaptive_shadow` puts the events of the two runs side by side. A may be
-stricter than P: where the step of A would end badly, nothing is asked of P's
+stricter than P: where the run of A would end badly, nothing is asked of P's
 step, and since A reaches nothing bad P never stands there.
 `Example.premises_met` is an instance in which the platform has to follow what P
 says.
+
+How P is seen and what it answers are functions of its configuration. Where
+they need more than the machine holds, such as what an operation began with, P
+is taken with that record added to its configurations.
 
 A platform for each beginning of P's run is easy to write down and proves
 nothing, because the platforms differ and so do the runs of A on them. The
@@ -176,6 +182,34 @@ answer at a time is known only once P has left that time, and P leaves it
 because A ends on a platform that already has every earlier answer. The proof
 therefore goes time by time and defines the platform afterwards, by a search for
 the step at which P leaves a time. It uses no axiom.
+
+### Why the table needs another library map
+
+The lemma asks that A can end as P ends. The library map of `source_host`
+cannot, for two reasons that are facts of the two texts.
+
+* `NativeUnrLibrary.position` finds a key by reading the rows from the smallest
+  one. `OrderedTable` descends a tree, so it compares the key with rows the
+  scan never reads: the root, when the key is in its left subtree.
+* A comparison can fail. `TypedTermOrder` calls `compare` (`arithmetic.cpp`),
+  which builds two `std::string` values to order two projections, two elements
+  or two float operations by their domain or type. Each may ask for storage
+  and be refused.
+
+So `find` of the text can end in `std::bad_alloc` at a comparison with the
+root, in a state in which the library `find` compares with other rows only and
+has no request to refuse. That run of the text is a permitted resource failure.
+No run of `source_host` shows it, and a statement about all platforms of
+`source_host` says nothing about it.
+
+The comparisons also move the time, because the order runs as kernel code. A
+map that makes other comparisons is therefore at another time after every
+operation, even where both succeed.
+
+What closes the row is a library map that holds the rows in the shape the text
+holds them in and compares in the order of the text, with `kernel_refined`
+proved again for it. Against that map the host of the text differs only in
+what a step of it may hide: the nodes, their owners and the rotations.
 
 ## Object-code evidence
 
