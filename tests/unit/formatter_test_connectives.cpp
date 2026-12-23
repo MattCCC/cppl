@@ -86,6 +86,58 @@ CPPL_TEST(equivalence_in_a_mathematical_law_is_spaced) {
                                       "    proves (Q <==> P);\n");
 }
 
+// A product or a mask after the name that begins a predicate, a premise or an
+// argument stays an operator before a parenthesis and before a `*` that reads
+// through a pointer, where clang-format alone reads a declarator
+// (`a *(b + c)`, `a **p`). The stars of a type and of a prefix stay theirs.
+CPPL_TEST(a_product_before_a_parenthesis_is_no_declarator) {
+    const std::string input =
+        "struct Cell { int level; };\n"
+        "law spread(@Z a,@Z b,@Z c) expects(h:a*(b+c)==c,g:c*(a+b)==a) proves(a*(b+c)==a*b+a*c);\n"
+        "verified int f(int a,int b,const int* p,const Cell* s) expects(p!=nullptr&&s!=nullptr) "
+        "expects(a**p>=0) expects(s->level*(a+b)>=0) expects(a&(b|1)) expects(g(a*(b+1),b&(a|1))) "
+        "expects(static_cast<const int**>(q)!=nullptr) expects(not*(p+1)) ensures(result==a*(b+1));\n"
+        "type Even = int where (self*(self+1)>=0);\n";
+    const std::string formatted = format_text(input);
+    for (const char* line :
+         {"    expects (h : a * (b + c) == c, g : c * (a + b) == a)\n", "    proves (a * (b + c) == a * b + a * c);\n",
+          "    expects (a * *p >= 0)\n", "    expects (s->level * (a + b) >= 0)\n", "    expects (a & (b | 1))\n",
+          "    expects (g(a * (b + 1), b & (a | 1)))\n", "    expects (static_cast<const int **>(q) != nullptr)\n",
+          "    expects (not *(p + 1))\n", "    ensures (result == a * (b + 1));\n",
+          "type Even = int where (self * (self + 1) >= 0);\n"}) {
+        CPPL_CHECK(formatted.find(line) != std::string::npos);
+    }
+    CPPL_CHECK_EQ(without_whitespace(formatted), without_whitespace(input));
+    CPPL_CHECK_EQ(format_text(formatted), formatted);
+}
+
+// GRAMMAR.md 3.1, 49: the braces of a dependent type hold a type or a
+// proposition and open no block. They are closed up in a parameter, in a
+// definition's result, nested and in a clause; the braces of a body stay a
+// block's, and an unclosed type changes nothing.
+CPPL_TEST(the_braces_of_a_dependent_type_open_no_block) {
+    const std::string input =
+        "@def sum(@Sigma(@Z n) { @N } x,@Sigma( @Z n ){@N} y) : @Sigma(@Z n) {\n    @N\n}\n"
+        "= pair(fst(x)+fst(y),snd(x));\n"
+        "law below(@N n,@Subtype(@N k){k<n&&n*k<n} x,@Pi(@N k,@Sized<@Z,k> s){@N} f) proves(value(x)<n);\n"
+        "law nested(@Sigma(@Z n){@Sigma(@Z m){@N}} p) proves(same(@Sigma(@Z n){@N},fst(p)));\n"
+        "int main(){return 0;}\n";
+    const std::string expected = "@def sum(@Sigma(@Z n){@N} x, @Sigma(@Z n){@N} y) : @Sigma(@Z n){@N} = "
+                                 "pair(fst(x) + fst(y), snd(x));\n"
+                                 "law below(@N n, @Subtype(@N k){k < n && n * k < n} x, @Pi(@N k, @Sized<@Z, k> s)"
+                                 "{@N} f)\n"
+                                 "    proves (value(x) < n);\n"
+                                 "law nested(@Sigma(@Z n){@Sigma(@Z m){@N}} p)\n"
+                                 "    proves (same(@Sigma(@Z n){@N}, fst(p)));\n"
+                                 "int main() {\n"
+                                 "    return 0;\n"
+                                 "}\n";
+    CPPL_CHECK_EQ(format_text(input), expected);
+    CPPL_CHECK_EQ(format_text(expected), expected);
+    const std::string unclosed = "@def left(@Sigma(@Z n) { @N x) : @Z = fst(x);\n";
+    CPPL_CHECK_EQ(without_whitespace(format_text(unclosed)), without_whitespace(unclosed));
+}
+
 // The body of a mathematical definition is laid out as C++ around its
 // connectives: no `>` of a connective closes a template list clang-format
 // guessed (`i<size(w) ==>`), and operators before one stay operators.

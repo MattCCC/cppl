@@ -47,8 +47,13 @@ is broken by the connectives' precedence (`&&` over `||` over `==>` over
 `<==>`), the parentheses as written are kept, and `->` is C++ member access
 laid out as C++. A clause is an expression, so `&&`, `*` and `&` in it are
 spaced as operators, `a < b && b < c ==> a < c`, also where a declaration
-would put a declarator. The connectives in the body of a mathematical
-definition (`@def`) stay whole and spaced in the same way.
+would put a declarator, `a * (b + c)` and `a * *p` at the start of a clause
+included. The connectives in the body of a mathematical definition (`@def`)
+stay whole and spaced in the same way.
+
+The braces of a dependent type hold a type or a proposition and open no
+block. They are closed up as its parentheses are, `@Sigma(@Z n){@N} x`, in a
+parameter and in the result of a definition alike.
 
 In a proof body, every `let` gets the header `let h : P = ` or `let h = `,
 with the annotation `P` (a proposition or a mathematical type) kept as

@@ -6,10 +6,12 @@
 #include "cppl/driver/scratch.hpp"
 #include "cppl/formatter/canonical_style.hpp"
 #include "cppl/formatter/format.hpp"
+#include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
 #include "format_detail.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <filesystem>
@@ -273,6 +275,77 @@ class ConnectiveScratch {
 } // namespace
 
 namespace detail {
+
+// The braces of a dependent type, `@Sigma(@Z n){@N}`, hold a type or a
+// proposition (GRAMMAR.md 3.1), but clang-format reads them as a function's
+// body or a braced list: it parts them from the parenthesis before them, and
+// after a definition's `:` it gives them lines of their own. It is handed
+// parentheses instead, which it closes up. Every offset stays what it was.
+std::string type_braces_as_parentheses(std::string_view text, const frontend::TokenStream& stream) {
+    const std::vector<frontend::Token>& tokens = stream.tokens();
+    // The token closing each parenthesis and brace, or 0 where none does.
+    std::vector<std::size_t> closing(tokens.size(), 0);
+    std::vector<std::size_t> open;
+    for (std::size_t index = 0; index < tokens.size(); ++index) {
+        if (tokens[index].is_punctuator("(") || tokens[index].is_punctuator("{")) {
+            open.push_back(index);
+        } else if (!open.empty() && (tokens[open.back()].is_punctuator("(") ? tokens[index].is_punctuator(")")
+                                                                            : tokens[index].is_punctuator("}"))) {
+            closing[open.back()] = index;
+            open.pop_back();
+        }
+    }
+    std::string laid_out(text);
+    for (std::size_t index = 0; index + 2 < tokens.size(); ++index) {
+        const frontend::Token& name = tokens[index + 1];
+        if (!tokens[index].is_punctuator("@") || tokens[index].span.end() != name.span.offset ||
+            (name.text != "Sigma" && name.text != "Subtype" && name.text != "Pi" && name.text != "Family") ||
+            !tokens[index + 2].is_punctuator("(") || closing[index + 2] == 0) {
+            continue;
+        }
+        const std::size_t brace = closing[index + 2] + 1;
+        if (brace < tokens.size() && tokens[brace].is_punctuator("{") && closing[brace] != 0) {
+            laid_out[tokens[brace].span.offset] = '(';
+            laid_out[tokens[closing[brace]].span.offset] = ')';
+        }
+    }
+    return laid_out;
+}
+
+// Where a predicate or an argument begins with a name, clang-format reads a
+// `*` or `&` after the name as a declarator's and writes `a *(b + c)` and
+// `a **p`. Before a parenthesis or a `*` that begins an operand it is a
+// product or a mask, and clang-format is handed `%` or `^`, which declare
+// nothing and group as it does (`^` looser than `&`, tighter than `|`).
+std::string operators_as_no_declarators(std::string text, const frontend::TokenStream& stream,
+                                        const std::vector<source::ByteSpan>& predicates) {
+    // The words after which `*` reads through a pointer and `&` takes an address.
+    constexpr auto kPrefixes = std::to_array<std::string_view>(
+        {"and", "bitand", "bitor", "compl", "const", "not", "or", "sizeof", "volatile", "xor"});
+    // What follows the stars of a type, as in `static_cast<int**>(p)`.
+    constexpr auto kAfterType = std::to_array<std::string_view>({")", ">", ",", "&", "&&", "const", "volatile"});
+    const std::vector<frontend::Token>& tokens = stream.tokens();
+    for (std::size_t index = 1; index + 1 < tokens.size(); ++index) {
+        const frontend::Token& token = tokens[index];
+        const frontend::Token& before = tokens[index - 1];
+        if ((!token.is_punctuator("*") && !token.is_punctuator("&")) || !before.is(frontend::TokenKind::Identifier) ||
+            std::ranges::contains(kPrefixes, before.text)) {
+            continue;
+        }
+        std::size_t operand = index + 1;
+        while (operand + 1 < tokens.size() && tokens[operand].is_punctuator("*")) {
+            ++operand;
+        }
+        const bool reads_as_declarator = operand != index + 1 || tokens[operand].is_punctuator("(");
+        const bool in_predicate = std::ranges::any_of(predicates, [&](source::ByteSpan span) {
+            return span.offset <= token.span.offset && token.span.offset < span.end();
+        });
+        if (reads_as_declarator && in_predicate && !std::ranges::contains(kAfterType, tokens[operand].text)) {
+            text[token.span.offset] = token.is_punctuator("*") ? '%' : '^';
+        }
+    }
+    return text;
+}
 
 // Runs clang-format over a scratch copy of `text`, restricted to `line_ranges`
 // (each a 1-based inclusive [first, last] pair), and returns its reported
