@@ -4,6 +4,7 @@ set -euo pipefail
 cppl=$1
 recheck=$5
 support=$(cd "$(dirname "$0")/../support" && pwd)
+fixtures=$2/negative/typed_laws
 mkdir -p "$3"
 cd "$(mktemp -d "$3/typed.XXXXXXXX")"
 
@@ -38,15 +39,14 @@ test "$(grep -c '(forall_elim ' one.ev)" = 1
 
 # TU-004, LAW-007. The consuming unit re-states both typed claims and
 # supplies its own application. Interface text is never proof authority.
-sed '/^law prop_compose/,$d' claims.cpp > provider.cpp
+# The units are written out in fixtures/negative/typed_laws. provider.cpp
+# states the first two Laws of claims.cpp. consumer.cpp restates them, the
+# first under another name, and adds a Law of its own. changed.cpp states
+# both with another premise and conclusion, and hidden.cpp states them in an
+# unnamed namespace: neither takes anything from the interface.
+cp "$fixtures/provider.cpp" "$fixtures/consumer.cpp" "$fixtures/changed.cpp" "$fixtures/hidden.cpp" .
 "$cppl" -std=c++20 -c provider.cpp -o provider.o --cppl-emit-interface=provider.cppli
 test "$(grep -c '^law ' provider.cppli)" = 2
-sed 's/binary_congruence/earlier/g' provider.cpp > consumer.cpp
-cat >> consumer.cpp <<'CPP'
-law consumer(@Type A, @Type B, @Fn<A,A,B> f, A x, A y, A z)
-    expects (x==y) proves (f(x,z)==f(y,z))
-{ exact binary_reordered(f,z,x,y); }
-CPP
 "$cppl" -std=c++20 -c consumer.cpp -o consumer.o --cppl-import-interface=provider.cppli \
     --cppl-emit-evidence=consumer.ev
 "$recheck" consumer.ev > consumer.log
@@ -55,12 +55,10 @@ test "$(grep -c 'typed Law imported from .*provider.cppli' consumer.ev)" = 2
 second=$(sed -n '2s/^PROVEN obligation typed:\([0-9a-f]*\):.*/\1/p' consumer.log)
 test "${#second}" = 64
 grep -Fq "(forall_elim 1 (d$second 0)" consumer.ev
-sed 's/== y/== x/g; s/(y,z)/(x,z)/g' provider.cpp > changed.cpp
 "$cppl" -std=c++20 -c changed.cpp -o changed.o --cppl-import-interface=provider.cppli \
     --cppl-emit-evidence=changed.ev
 "$recheck" changed.ev | grep -F '2 proven assumption-free'
 if grep -Fq 'typed Law imported from' changed.ev; then exit 1; fi
-{ echo 'namespace {'; cat provider.cpp; echo '}'; } > hidden.cpp
 "$cppl" -std=c++20 -c hidden.cpp -o hidden.o --cppl-emit-interface=hidden.cppli \
     --cppl-import-interface=provider.cppli --cppl-emit-evidence=hidden.ev
 if grep -q '^law ' hidden.cppli || grep -Fq 'typed Law imported from' hidden.ev; then exit 1; fi
