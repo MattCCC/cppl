@@ -1412,6 +1412,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   (`0xFF'FFu`). It now also refuses a recorded proof span over a word that
   `::` follows, which begins a C++ qualified name (ERASE-016, WORD-014,
   `formal_coq_erasure`). Verification and generated code are unchanged.
+- A verified function may read a local given a conditional in any order, in one
+  branch only, or not at all. A body such as `unsigned lo = a < b ? a : b;
+  unsigned hi = a < b ? b : a; return hi - lo;`, or one with a local
+  `cond ? x : y` it never reads, was refused with "return path is not proven"
+  although every path was proven (VERIFIED-027, `e2e_conditional_locals`).
+  What such a local calls and what its type requires is owed as before
+  (`negative_conditional_locals`).
 
 - A function named `proves`, `ensures` or `expects` called inside an
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,

@@ -62,10 +62,22 @@ struct CallVerification {
     std::size_t conditions = 0;
 };
 
+// A local the body gives a conditional, `unsigned low = a < b ? a : b;`, where
+// a condition decides it: the selection the local denotes there, and what the
+// function returns with the local left open, under one more binder than its
+// parameters. The local may be read anywhere in that value, or nowhere.
+struct DecidedLocal {
+    kernel::Term selection;
+    kernel::Term returned;
+};
+
 struct PathCondition {
     kernel::Proposition actual;
     kernel::Proposition abstract;
     std::size_t calls = 0;
+    // Set on the first path beneath the condition, which takes it and every
+    // later one true. A branch of the return tree decides no local.
+    std::optional<DecidedLocal> local = std::nullopt;
 };
 
 struct ReturnPath {

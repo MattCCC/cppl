@@ -660,6 +660,10 @@ std::expected<ContractVerification, Failure> build(const vir::Function& function
         ReturnPath path;
         CallBindings bindings;
         VersionBindings versions;
+        const auto refused = [](const Step& step) {
+            return step.binding == nullptr && !step.positive;
+        };
+        auto refusals = std::ranges::count_if(leaf.steps, refused);
         for (const auto& step : leaf.steps) {
             auto calls = append_calls(*step.value, function, contracts, plan, path, bindings, versions,
                                       pure_definitions, definitions, established, program, obligations);
@@ -702,6 +706,20 @@ std::expected<ContractVerification, Failure> build(const vir::Function& function
                 return std::unexpected(!actual ? actual.error() : abstract.error());
             path.conditions.push_back(PathCondition{kernel::predicate(*actual, step.positive),
                                                     kernel::predicate(*abstract, step.positive), path.calls.size()});
+            // The first path beneath a condition refuses neither it nor a later
+            // one. It records the local the condition decides, open in what the
+            // function returns once the local is bound.
+            refusals -= refused(step) ? 1 : 0;
+            if (step.decided != nullptr && step.positive && refusals == 0) {
+                const OpaqueBindings open{{step.decided->version, plan.parameters.size()}};
+                auto selection =
+                    lower_value(*step.conditional, definitions, plan.parameters.size(), nullptr, &versions);
+                auto rest = lower_value(step.decided->operands[1], definitions, plan.parameters.size() + 1, nullptr,
+                                        &versions, &open);
+                if (!selection || !rest)
+                    return std::unexpected(!selection ? selection.error() : rest.error());
+                path.conditions.back().local = DecidedLocal{std::move(*selection), std::move(*rest)};
+            }
         }
         auto calls = append_calls(*leaf.returned, function, contracts, plan, path, bindings, versions, pure_definitions,
                                   definitions, established, program, obligations);

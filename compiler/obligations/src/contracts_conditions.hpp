@@ -114,10 +114,14 @@ kernel::Proposition close(const ContractVerification& function, const ReturnPath
 // then holds on this path, or the value a local's version was given. Both are
 // taken where the body evaluates them, so a call inside either is proven there
 // and not where its value is eventually read.
+//
+// A guard that decides a local names it and the conditional it denotes there.
 struct Step {
     const vir::Expr* value;
     const vir::PlaceVersion* binding; // null for a guard
     bool positive;                    // the guard's outcome on this path
+    const vir::PlaceVersion* decided = nullptr;
+    const vir::Expr* conditional = nullptr;
 };
 
 struct Route {

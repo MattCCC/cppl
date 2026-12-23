@@ -333,12 +333,19 @@ number of intervening locals splits as a directly written one does, and a
 conditional whose arm reads an earlier conditional local resolves through it.
 Resolution is bounded without a fixed hop limit, because a version's value reads
 only versions established before it, and it does not cross a version boundary.
-A conditional local the returned value reads beneath another operation, as
-`return !both;` reads `both = p && q`, splits the same way, and the composition
-of the path proofs takes that `select` apart where the value has it, the motive
-abstracting it there and nowhere else (`assemble` in
-`compiler/automation/src/composition.cpp`; automation proposes, and the kernel's
-conditional elimination is what accepts it).
+Where a condition decides a local, the first path beneath it records the
+selection the local denotes there and what the function returns with the local
+left open (`DecidedLocal` in
+`compiler/obligations/include/cppl/obligations/contracts.hpp`). The composition
+of the path proofs uses that value as the motive, so it does not matter in which
+order the locals are read, whether two of them denote equal selections, or
+whether the returned value reads the local on every path, on one, or on none
+(`assemble` in `compiler/automation/src/composition.cpp`; automation proposes,
+and the kernel's conditional elimination is what accepts it). A local that a
+later conditional reads is not split where it is declared: the route follows it
+into the arm that reads it, and elsewhere the path states its conditional whole.
+`e2e_conditional_locals` and `negative_conditional_locals` pin both, with the
+calls and refinement crossings that a local nobody reads still owes.
 
 `&&`, `||` and `!` are modeled in a verified condition. They are not lowered as
 values — a proposition is not a value, and outside a condition they stay refused
