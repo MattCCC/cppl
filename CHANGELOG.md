@@ -1542,6 +1542,21 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   two members told apart by a requires-clause were accepted by development builds only.
   Two verified overloads or members of that kind, which were refused or misproven, are
   now each proven.
+- Soundness: an explicit specialization that is not `verified` was read as an
+  instantiation of its verified template and counted as proven. libclang gives an integral
+  template argument by its value without its type, so `width<2>` and the specialization
+  the program writes for `width<'\2'>` carried one list of arguments, and the written body
+  was checked against the contract instantiated for the other: a body returning 4 was
+  proven to return `sizeof(V)`, which is 1 for it, and a verified caller was proven by
+  that contract. A specialization the program writes is now the function it is. One marked
+  `verified` is checked against the contract written on it. One that is not states no
+  contract, so a verified function calling it is refused as one calling any other function
+  that states none, whether an expression names the specialization or only an instantiated
+  body does (`SPEC.md` TEMPLATE-003, DECLCOVER-027; `negative_specialization_arguments`,
+  `e2e_specialization_arguments`, `unit_specialization_kinds_test`). Released 1.1.0
+  accepts both false claims. Two specializations libclang reports with one list of
+  arguments, `size<1>` beside `size<static_cast<char>(1)>` and one template for two local
+  classes of one name, which were refused, are each checked against their own contract.
 - Soundness: a lambda capturing by copy a class parameter the body writes read the
   parameter's current members as the copy, so a write between its creation and its call
   changed what the copy was taken to hold. Such a capture is refused (`SPEC.md`

@@ -50,6 +50,8 @@ CXCursor stated_declaration(CXCursor primary, const Selection& selection);
 
 std::size_t stated_offset(CXCursor primary, const Selection& selection);
 
+bool explicit_specialization(CXCursor specialization, CXCursor primary, const Collector& collector);
+
 bool in_class_template(CXCursor function);
 
 std::string refined_template_argument_refusal(const RefinedTemplateArgument& refined);

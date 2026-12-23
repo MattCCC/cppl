@@ -657,6 +657,9 @@ declaration-name-function	clang/src/bridge.cpp	function.usr = detail::symbol_of(
 declaration-name-callee	clang/src/expressions.cpp	call.callee_usr = symbol_of(referenced);	call.callee_usr = take(clang_getCursorUSR(referenced));	^e2e_declaration_names$|^negative_declaration_names$
 declaration-name-contract-owner	clang/src/collect.cpp	std::string symbol = symbol_of(specialization);	std::string symbol = take(clang_getCursorUSR(specialization));	^unit_declaration_names_test$|^e2e_declaration_names$
 declaration-name-instantiation	clang/src/instantiations.cpp	std::string symbol = symbol_of(specialization);	std::string symbol = take(clang_getCursorUSR(specialization));	^e2e_declaration_names$
+explicit-specialization-named	clang/src/collect.cpp	    if (explicit_specialization(referenced, *primary, collector)) {	    if (false) {	^unit_specialization_kinds_test$|^negative_specialization_arguments$
+explicit-specialization-instantiated-body	clang/src/instantiations.cpp	primary.has_value() && explicit_specialization(specialization, *primary, collector)	primary.has_value() && false	^unit_specialization_kinds_test$|^negative_specialization_arguments$
+explicit-specialization-written	clang/src/collect.cpp	return clang_equalCursors(clang_getCanonicalCursor(function), canonical) != 0;	return clang_equalCursors(clang_getCanonicalCursor(function), canonical) != 0 || true;	^unit_specialization_kinds_test$
 default-argument-evaluated-at-call	clang/src/expressions.cpp	if (is_default_argument(argument)) {	if (false && is_default_argument(argument)) {	^e2e_default_arguments$|^negative_default_arguments$
 default-argument-refusal-named	clang/src/default_arguments.cpp	refused->reason = "the default argument of " + owner +	refused->reason = std::string() +	^negative_default_arguments$
 default-argument-reference-refused	clang/src/calls.cpp	if (is_default_argument(argument)) {	if (false && is_default_argument(argument)) {	^negative_default_arguments$

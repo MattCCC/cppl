@@ -175,6 +175,12 @@ std::vector<Diagnostic> collect_instantiations(CXIndex index, CXTranslationUnit 
                                 [&](CXCursor known) { return symbol_of(known) == symbol; })) {
             continue;
         }
+        // One the program writes, which only an instantiated body names, is
+        // no instantiation of the template.
+        const std::optional<CXCursor> primary = specialized_template(specialization);
+        if (primary.has_value() && explicit_specialization(specialization, *primary, collector)) {
+            continue;
+        }
         collector.specializations.push_back(specialization);
         clang_visitChildren(specialization, collect_specializations, &collector);
     }

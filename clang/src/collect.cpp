@@ -250,6 +250,33 @@ std::size_t stated_offset(CXCursor primary, const Selection& selection) {
     return physical_offset(stated_declaration(primary, selection));
 }
 
+// Whether `specialization` of the template `primary` is an explicit
+// specialization: a function the program writes at a place of its own, where
+// the walk of its declarations met it (`Collector::functions`). That walk
+// never meets an instantiation of a function template, implicit or explicit,
+// and a member instantiated with its class it meets only in a class the
+// program instantiates explicitly, at the place of the member it came from.
+//
+// An explicit specialization is no instantiation of the template. Where it is
+// `verified` it states its own contract and the walk selected it; where it is
+// not it states none: an ordinary function, which owes the template's contract
+// nothing and is not checked against it (SPEC.md DECLCOVER-027, TEMPLATE-003).
+bool explicit_specialization(CXCursor specialization, CXCursor primary, const Collector& collector) {
+    // What stands where the template is declared or defined was instantiated
+    // from it, which spares the search for nearly every specialization.
+    const std::size_t offset = physical_offset(specialization);
+    for (const CXCursor declaration :
+         {primary, clang_getCanonicalCursor(primary), clang_getCursorDefinition(primary)}) {
+        if (clang_Cursor_isNull(declaration) == 0 && physical_offset(declaration) == offset) {
+            return false;
+        }
+    }
+    const CXCursor canonical = clang_getCanonicalCursor(specialization);
+    return std::ranges::any_of(collector.functions, [&](CXCursor function) {
+        return clang_equalCursors(clang_getCanonicalCursor(function), canonical) != 0;
+    });
+}
+
 // Whether `function` is declared in a class template, or in a class nested in
 // one: the pattern of a member, which no program runs, rather than a member of
 // a class.
@@ -431,6 +458,9 @@ CXChildVisitResult collect_specializations(CXCursor cursor, CXCursor, CXClientDa
     const bool generated = !collector.selection->specification_prefix.empty() &&
                            name.starts_with(collector.selection->specification_prefix);
     if (!generated && std::ranges::find(collector.selection->offsets, offset) == collector.selection->offsets.end()) {
+        return CXChildVisit_Recurse;
+    }
+    if (explicit_specialization(referenced, *primary, collector)) {
         return CXChildVisit_Recurse;
     }
     if (const auto refined = refined_template_argument(cursor, *collector.selection)) {
