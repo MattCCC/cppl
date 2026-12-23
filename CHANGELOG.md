@@ -1405,6 +1405,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   of a Law, over a quotient with an ordinary carrier. They used to list a
   quantified variable without these limits, which SCHEMA-031 and the reader
   always had (`unit_quotient_reader_test`, `negative_typed_quotients`).
+- The formal erasure check of a build replay reads every spelling the compiler
+  accepts. It refused a unit with a claim by a qualified name, such as
+  `contradiction facts::same(x);`, with a raw string holding a bracket or a
+  quote in a clause, or with a digit separator after a hexadecimal letter
+  (`0xFF'FFu`). It now also refuses a recorded proof span over a word that
+  `::` follows, which begins a C++ qualified name (ERASE-016, WORD-014,
+  `formal_coq_erasure`). Verification and generated code are unchanged.
 
 - A function named `proves`, `ensures` or `expects` called inside an
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,

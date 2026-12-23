@@ -1925,7 +1925,14 @@ certifications to the byte projection, the recomputed report and the paired
 ABI checks. In both paths, `CompilationErasure.classified_at` assigns each
 masked byte a nonempty role recognized by `ErasureGrammar.v`. An inline body
 requires an adjacent Law header. The scanner checks boundaries and nesting
-while leaving C++ expressions inside balanced groups opaque. Build replay
+while leaving C++ expressions inside balanced groups opaque. It reads C++
+literals as C++ does: a bracket or a quote inside a string, a character or
+a raw string opens nothing, and a digit separator ends no number. A claim
+cites its evidence by a name or a qualified name (GRAMMAR 5). By
+`modifier_before_scope`, no checked plan erases a specifier word that `::`
+follows, past white space and directive lines: that word begins a C++
+qualified name (WORD-014). `ErasureSpellings.v` keeps accepted and refused
+spellings as computed examples. Build replay
 also reconstructs replacements and accounts for the bytes between field
 tokens, including the delimiters of refinement declarations.
 

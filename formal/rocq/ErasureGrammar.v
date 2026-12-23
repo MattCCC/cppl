@@ -12,7 +12,7 @@ Module ErasureGrammar.
 
 Inductive part :=
 | Word (spelling : list N)
-| Parens | Braces | Brackets | Punct (ch : N).
+| Parens | Braces | Brackets | Scope | Punct (ch : N).
 Definition space x := (9 <=? x) && (x <=? 13) || (x =? 32).
 Definition digit x := (48 <=? x) && (x <=? 57).
 Definition letter x := (65 <=? x) && (x <=? 90) || (97 <=? x) && (x <=? 122) ||
@@ -22,38 +22,65 @@ Definition matches w s := WireEquality.equal_list N.eqb w (encode_bytes s).
 Definition flush word acc := match word with [] => acc | _ => Word (rev word) :: acc end.
 Definition push (stack : list N) word acc p := match stack with
   | [] => p :: flush word acc | _ => acc end.
-Definition separator word xs := match word,xs with
-  | a::_,b::_ => digit a && word_char b | _,_ => false end.
+(* A word is read back to front. One that starts with a digit is a C++
+   preprocessing number, and takes `.` and a digit separator into it:
+   `0xFF'FF` is one, `u8'a'` is a character. *)
+Definition numeric word := digit (last word 0).
+Definition continues word x rest :=
+  word_char x || numeric word && ((x =? 46) || (x =? 39) && match rest with y::_ => word_char y | [] => false end).
+
+(* Where a scan stands: in code, in a string or character literal that ends
+   at [quote], just past a `\` there, or in a raw string literal: in the
+   delimiter before its `(`, in its text, or in what ends it. *)
+Inductive mode := Code | Quoted (quote : N) | Escaped (quote : N) | RawOpen | RawText | RawClose.
+Definition raw_prefix word := existsb (matches (rev word)) ["R"; "u8R"; "uR"; "UR"; "LR"].
+Definition delimiter_char x := negb (space x || (x =? 40) || (x =? 41) || (x =? 92)).
+Definition raw_end delimiter xs :=
+  let close := delimiter ++ [34] in WireEquality.equal_list N.eqb (firstn (List.length close) xs) close.
 
 (* Remember the expected closer, so crossed delimiters cannot widen a span.
-   Quote escapes and C++ digit separators do not change the nesting depth. *)
-Fixpoint scan (xs stack : list N) (quote : N) (escaped : bool) (word : list N) (acc : list part)
-    : option (list part) :=
+   What a literal holds does not change the nesting depth. A raw string ends
+   only at a `)` before its own delimiter and a quote. `::` is one token, as
+   in C++. Two colons apart are not. *)
+Fixpoint scan (xs stack : list N) (at_ : mode) (word : list N) (acc : list part) : option (list part) :=
   match xs with
-  | [] => match stack,quote with
-          | [],0 => Some (rev (flush word acc)) | _,_ => None end
+  | [] => match stack,at_ with
+          | [],Code => Some (rev (flush word acc)) | _,_ => None end
   | x::rest =>
-    if negb (quote =? 0) then
-      if escaped then scan rest stack quote false [] acc
-      else if x =? quote then scan rest stack 0 false [] acc
+    match at_ with
+    | Escaped quote => scan rest stack (Quoted quote) [] acc
+    | Quoted quote =>
+      if x =? quote then scan rest stack Code [] acc
       else if x =? 10 then None
-      else scan rest stack quote (x =? 92) [] acc
-    else if word_char x || ((x =? 39) && separator word rest) then
-      scan rest stack 0 false (x::word) acc
-    else if (x =? 34) || (x =? 39) then
-      if (x =? 34) && match word with 82::_ => true | _ => false end then None
-      else scan rest stack x false [] (push stack word acc (Punct x))
-    else if x =? 40 then scan rest (41::stack) 0 false [] (push stack word acc Parens)
-    else if x =? 91 then scan rest (93::stack) 0 false [] (push stack word acc Brackets)
-    else if x =? 123 then scan rest (125::stack) 0 false [] (push stack word acc Braces)
-    else if (x =? 41) || (x =? 93) || (x =? 125) then
-      match stack with
-      | close::outer => if x =? close then scan rest outer 0 false [] acc else None
-      | [] => None end
-    else if space x then scan rest stack 0 false [] (match stack with [] => flush word acc | _ => acc end)
-    else scan rest stack 0 false [] (push stack word acc (Punct x))
+      else scan rest stack (if x =? 92 then Escaped quote else Quoted quote) [] acc
+    | RawOpen =>
+      if x =? 40 then scan rest stack RawText (rev word) acc
+      else if delimiter_char x && Nat.ltb (List.length word) 16 then scan rest stack RawOpen (x::word) acc
+      else None
+    | RawText => scan rest stack (if (x =? 41) && raw_end word rest then RawClose else RawText) word acc
+    | RawClose => match word with
+                  | [] => scan rest stack Code [] acc
+                  | _::remaining => scan rest stack RawClose remaining acc end
+    | Code =>
+      if continues word x rest then scan rest stack Code (x::word) acc
+      else if (x =? 34) || (x =? 39) then
+        scan rest stack (if (x =? 34) && raw_prefix word then RawOpen else Quoted x) []
+             (push stack word acc (Punct x))
+      else if x =? 40 then scan rest (41::stack) Code [] (push stack word acc Parens)
+      else if x =? 91 then scan rest (93::stack) Code [] (push stack word acc Brackets)
+      else if x =? 123 then scan rest (125::stack) Code [] (push stack word acc Braces)
+      else if (x =? 41) || (x =? 93) || (x =? 125) then
+        match stack with
+        | close::outer => if x =? close then scan rest outer Code [] acc else None
+        | [] => None end
+      else if space x then scan rest stack Code [] (match stack with [] => flush word acc | _ => acc end)
+      else match rest with
+        | y::after => if (x =? 58) && (y =? 58) then scan after stack Code [] (push stack word acc Scope)
+                      else scan rest stack Code [] (push stack word acc (Punct x))
+        | [] => scan rest stack Code [] (push stack word acc (Punct x)) end
+    end
   end.
-Definition parts xs := scan xs [] 0 false [] [].
+Definition parts xs := scan xs [] Code [] [].
 
 Inductive role := EmptyRegion | Modifier | Ghost | Contradiction | Contract
                 | Law | InlineLaw | InlineBody | ProofBody | Mathematical.
@@ -112,6 +139,16 @@ Definition statement xs :=
   match rev xs with
   | Punct 59 :: _ :: _ => Nat.eqb (List.length (filter terminated xs)) 1
   | _ => false end.
+(* GRAMMAR 5 `evidence-reference`: names joined by `::`, then one argument
+   list or none. A leading `::` would make the word before it the first
+   component of a C++ qualified name (WORD-014). *)
+Fixpoint evidence_reference xs :=
+  match xs with
+  | Word n :: rest => named n && match rest with
+      | [] | [Parens] => true
+      | Scope :: more => evidence_reference more
+      | _ => false end
+  | _ => false end.
 Definition classify (xs : list N) : option role :=
   match parts xs with
   | Some [] => match xs with [] => Some EmptyRegion | _ => None end
@@ -120,10 +157,7 @@ Definition classify (xs : list N) : option role :=
     if matches w "verified" || matches w "unsafe" || matches w "pure" then
       if WireEquality.equal_list N.eqb xs w then Some Modifier else None
     else if matches w "ghost" then if statement rest then Some Ghost else None
-    else if matches w "contradiction" then
-      match rest with
-      | [Word n] | [Word n;Parens] => if named n then Some Contradiction else None
-      | _ => None end
+    else if matches w "contradiction" then if evidence_reference rest then Some Contradiction else None
     else if matches w "law" then
       match rest with Word n::Parens::tail => if named n then law_tail false tail else None | _ => None end
     else if matches w "trusted" then
@@ -252,8 +286,10 @@ Example mathematical_leading_space :
   mathematical (encode_bytes " @def one() : @N = 1;") = None.
 Proof. vm_compute. reflexivity. Qed.
 
+(* A word before `::` begins no split (WORD-014). *)
 Definition split xs :=
   match parts xs with
+  | Some (Word _::Scope::_) => false
   | Some (Word w::rest) =>
       (matches w "cases" || matches w "decompose") && match rev rest with
       | Braces :: _ :: _ =>

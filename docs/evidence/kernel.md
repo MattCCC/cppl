@@ -386,7 +386,9 @@ proves proof-byte noninterference at fixed layout and plan, and presence
 of each recorded validator and call in the output. `ErasureReplay.v`
 connects the observed projection, report and ABI checks to observation and
 scalar certification. `ErasureGrammar.v` checks the outer form of masked
-constructs against the preprocessed text. `ErasedExecution.v` compares a
+constructs against the preprocessed text, with C++ literals, raw strings and
+digit separators read as C++ reads them, and refuses a contextual word
+before `::` (WORD-014). `ErasedExecution.v` compares a
 second Clang parse of the erased program with the certified scalar unit.
 The proof covers every argument list in the scalar model, including
 refusal, and carries certified postconditions to the erased evaluator.

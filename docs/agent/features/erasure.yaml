@@ -70,6 +70,7 @@ implementation:
   formal:
     - formal/rocq/CompilationErasure.v
     - formal/rocq/ErasureGrammar.v
+    - formal/rocq/ErasureSpellings.v
     - formal/rocq/ErasureUnit.v
     - formal/rocq/ErasureCorrespondence.v
     - formal/rocq/ErasurePreservation.v

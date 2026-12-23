@@ -100,6 +100,15 @@ Print Assumptions ErasureGrammar.ErasureGrammar.law_tail_premises.
 Print Assumptions ErasureGrammar.ErasureGrammar.repeated_premises_law.
 Print Assumptions ErasureGrammar.ErasureGrammar.mathematical_law.
 Print Assumptions ErasureGrammar.ErasureGrammar.mathematical_runtime_after_definition.
+From CppL Require ErasureSpellings.
+Print Assumptions ErasureSpellings.ErasureSpellings.literals_in_clauses.
+Print Assumptions ErasureSpellings.ErasureSpellings.open_literals.
+Print Assumptions ErasureSpellings.ErasureSpellings.claim_forms.
+Print Assumptions ErasureSpellings.ErasureSpellings.no_claims.
+Print Assumptions ErasureSpellings.ErasureSpellings.words_before_a_scope.
+Print Assumptions ErasureSpellings.ErasureSpellings.split_forms.
+Print Assumptions ErasureSpellings.ErasureSpellings.modifiers.
+Print Assumptions ErasureSpellings.ErasureSpellings.modifiers_past_a_directive.
 From CppL Require ErasureCorrespondence ErasureReplay.
 From CppL Require ErasureSource ErasureLayout ErasureSemantics.
 Print Assumptions ErasureSource.ErasureSource.span_eq_exact.
@@ -132,6 +141,7 @@ From CppL Require ErasurePreservation.
 From CppL Require ErasedExecution.
 Print Assumptions CompilationErasure.CompilationErasure.classified_at.
 Print Assumptions CompilationErasure.CompilationErasure.inline_body_bound.
+Print Assumptions CompilationErasure.CompilationErasure.modifier_before_scope.
 Print Assumptions ErasedExecution.ErasedExecution.bound_projection_exact.
 Print Assumptions ErasedExecution.ErasedExecution.body_agrees_execution.
 Print Assumptions ErasedExecution.ErasedExecution.module_execution.

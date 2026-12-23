@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: ERASE-004, ERASE-005, ERASE-010, ERASE-012, ERASE-017, RUNTIMECHECK-011.
+# SPEC: ERASE-004, ERASE-005, ERASE-010, ERASE-012, ERASE-016, ERASE-017, RUNTIMECHECK-011, WORD-014.
 # Exercise the extracted model on files the driver actually sends to Clang.
 set -euo pipefail
 [[ $# == 4 ]] || exit 2
@@ -133,6 +133,64 @@ check_erasure "$work/mask" a > "$work/result"
 cmp "$work/expected" "$work/result"
 masked 'contradiction = side_effect()' ';'
 refuse "$work/mask" a 'ordinary assignment to contradiction'
+# GRAMMAR 5. A claim cites its evidence by a name or a qualified name.
+for text in 'contradiction first::lemma(x)' 'contradiction first :: inner::lemma'; do
+    masked "$text" ';'
+    check_erasure "$work/mask" a > "$work/result"
+    cmp "$work/expected" "$work/result"
+done
+for text in 'contradiction first::' 'contradiction first::(x)' 'contradiction first: :lemma' \
+    'contradiction first::lemma(x)(y)' 'contradiction first::value = 1'; do
+    masked "$text" ';'
+    refuse "$work/mask" a "$text"
+done
+# WORD-014. A contextual word before `::` begins a C++ qualified name. To
+# erase it alone, or the declaration it begins, would change the program.
+for word in verified pure unsafe; do
+    masked "$word" ' inner g();'
+    check_erasure "$work/mask" a > "$work/result"
+    cmp "$work/expected" "$work/result"
+    for rest in '::inner g();' ' ::inner g();' $'\n    ::inner g();'; do
+        masked "$word" "$rest"
+        refuse "$work/mask" a "$word before a scope"
+    done
+done
+for text in 'contradiction::lemma(x)' 'contradiction ::lemma' 'ghost::T g' 'expects::p(x)'; do
+    masked "$text" ';'
+    refuse "$work/mask" a "$text"
+done
+# The same past a directive line, which stays in the program.
+directive='#pragma x'
+for rest in ' inner g();' '::inner g();'; do
+    printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) (L (R ByteSpan (N 0) (N 4))) (L (R ByteSpan (N 5) (N %s))) (L))\n' \
+        "$(hex $'pure\n'"$directive"$'\n'"$rest")" "$(hex $'    \n'"$directive"$'\n'"$rest")" \
+        "$((${#directive} + 1))" > "$work/mask"
+    if [[ $rest == ' '* ]]; then
+        check_erasure "$work/mask" a > "$work/result"
+        cmp "$work/expected" "$work/result"
+    else
+        refuse "$work/mask" a 'specifier before a directive line and a scope'
+    fi
+done
+# A split is replaced by `;`, which would drop the value `cases::mode{1}`.
+for text in 'cases mode{1}' 'decompose pair{1}' 'cases::mode{1}' 'decompose ::pair{1}'; do
+    printf -v blank '%*s' "$((${#text} - 1))" ''
+    printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) (L) (L) (L (R Split (R ByteSpan (N 0) (N %s)))))\n' \
+        "$(hex "$text;")" "$(hex "$blank;;")" "${#text}" > "$work/mask"
+    if [[ $text == *::* ]]; then
+        refuse "$work/mask" a "$text"
+    else
+        check_erasure "$work/mask" a > "$work/result"
+        cmp "$work/expected" "$work/result"
+    fi
+done
+# A raw string has one of five prefixes. After a longer word the quote opens
+# an ordinary string, which ends at the next quote.
+masked 'law p() expects (LR"(a")") proves (true);'
+check_erasure "$work/mask" a > "$work/result"
+cmp "$work/expected" "$work/result"
+masked 'law p() expects (fooR"(a")") proves (true);'
+refuse "$work/mask" a 'a word ending like a raw string prefix'
 # CONTRACT-024. Every `expects` clause of a Law precedes its one `proves`.
 masked 'law p(int a) expects (a > 0) expects (a < 9) proves (a != 0);'
 check_erasure "$work/mask" a > "$work/result"
@@ -171,6 +229,41 @@ SOURCE
 capture "$work/repeated.cpp"
 change 'second premise spelling' "s/$(hex 'expects (b < c)')/$(hex 'exhibit (b < c)')/"
 change 'second postcondition spelling' "s/$(hex 'ensures (result >= b)')/$(hex 'ensured (result >= b)')/"
+# Claims that cite a proof by a qualified name, alone and in a split, and the
+# literals whose quotes and brackets are not code: a number with separators
+# after hexadecimal letters, characters with an encoding prefix, raw strings.
+capture "$root/tests/fixtures/evidence_scopes.cpp"
+change 'qualified evidence' "s/$(hex 'second::same(x);')/$(hex 'second::same= x;')/"
+cat > "$work/spellings.cpp" <<'SOURCE'
+namespace facts {
+proof same(unsigned x)
+    proves (x == x)
+{
+    refl;
+}
+} // namespace facts
+enum class Mode : unsigned { idle, busy };
+verified unsigned spelled(unsigned x, char c, Mode m)
+    expects (0u < x && x <= 0xFF'FFu)
+    expects (c != u8'a' && c != ')')
+    expects (m == Mode::idle && sizeof(R"(a)b)") == 4)
+    ensures (result == x)
+{
+    ghost unsigned long width = sizeof(R"x(}")x");
+    if (x == 0u) contradiction facts :: same(x);
+    cases m {
+        Mode::idle => {}
+        Mode::busy => { contradiction facts::same(x); }
+        unnamed(value) => { contradiction facts::same(x); }
+    }
+    return x;
+}
+SOURCE
+capture "$work/spellings.cpp"
+change 'separator' "s/$(hex "0xFF'FFu")/$(hex "x0FF'FFu")/"
+change 'character prefix' "s/$(hex "u8'a'")/$(hex "88'a'")/"
+change 'raw string prefix' "s/$(hex 'R"x(}")x"')/$(hex 'S"x(}")x"')/"
+change 'raw string delimiter' "s/$(hex '}")x"')/$(hex '}")y"')/"
 # Mathematical declarations reach the observation as the user wrote them:
 # an inductive type, a definition, a quotient and a lift, Laws over them and
 # a typed Law with two premises and a body of `let` forms are each replaced

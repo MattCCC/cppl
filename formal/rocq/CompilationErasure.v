@@ -188,6 +188,16 @@ Definition syntax_bytes xs ds s :=
 Definition role_of xs ds s := ErasureGrammar.classify (syntax_bytes xs ds s).
 Definition preceding_word xs s := match start s with
   | 0 => false | S i => ErasureGrammar.word_char (nth i xs 32%N) end.
+(* WORD-014. Whether `::` is the next token from [pos] on, past white space
+   and directive lines. The word before it is then the first component of a
+   C++ qualified name, `pure::inner g();`, and no C++L specifier. *)
+Fixpoint scope_follows (ds : list span) pos (xs : list byte) :=
+  match xs with
+  | [] => false
+  | x::rest =>
+    if ErasureGrammar.space x || in_spans ds pos then scope_follows ds (S pos) rest
+    else N.eqb x 58%N && match rest with y::_ => N.eqb y 58%N | [] => false end
+  end.
 Definition source_boundary xs ds es s :=
   match role_of xs ds s with
   | None => false
@@ -199,7 +209,8 @@ Definition source_boundary xs ds es s :=
     match r with
     | ErasureGrammar.InlineLaw => existsb (fun b => Nat.eqb (finish s) (start b) &&
         match role_of xs ds b with Some ErasureGrammar.InlineBody => true | _ => false end) es
-    | ErasureGrammar.Modifier => negb (ErasureGrammar.word_char (nth (finish s) xs 32%N))
+    | ErasureGrammar.Modifier => negb (ErasureGrammar.word_char (nth (finish s) xs 32%N)) &&
+        negb (scope_follows ds (finish s) (skipn (finish s) xs))
     | ErasureGrammar.Contradiction => N.eqb (nth (finish s) xs 0%N) 59%N
     | _ => true end
   end.
@@ -231,6 +242,16 @@ Proof.
   apply existsb_exists in E as [h [H T]]. apply andb_true_iff in T as [P Q]. apply Nat.eqb_eq in P.
   exists h. split; [assumption|]. split; [assumption|].
   destruct (role_of xs (directive_spans p) h) as [[]|]; first [reflexivity|discriminate].
+Qed.
+(* WORD-014. No checked plan erases a word that begins a C++ qualified name. *)
+Theorem modifier_before_scope : forall p xs s,
+  classified p xs = true -> In s (proof_spans p) ->
+  role_of xs (directive_spans p) s = Some ErasureGrammar.Modifier ->
+  scope_follows (directive_spans p) (finish s) (skipn (finish s) xs) = false.
+Proof.
+  intros p xs s E I R. unfold classified in E.
+  apply forallb_forall with (x:=s) in E; [|exact I]. unfold source_boundary in E. rewrite R in E.
+  apply andb_true_iff in E as [_ [_ F]%andb_true_iff]. now apply negb_true_iff.
 Qed.
 Definition check_snapshot snapshot :=
   match field "Compilation" WireField.Compilation.source snapshot, field "Compilation" WireField.Compilation.runtime snapshot, field "Compilation" WireField.Compilation.erasure_plan snapshot with
