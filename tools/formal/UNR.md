@@ -307,19 +307,24 @@ The member functions of `FrameBuffer` run from their parsed text, one
 operation a step. `AuditUnrBuffer` and `AuditUnrBufferRuns` print the
 assumptions of what follows, and all are closed.
 
-| Module | What it holds |
-| --- | --- |
-| `NativeUnrBufferMachine` | The store with its three kinds of names, the step function `bstep`, the Faults of storage, and `view`, the store client code sees |
-| `NativeUnrBufferLibrary` | The constructs `frame_buffer.hpp` is written in, as programs of that machine |
-| `NativeUnrBufferSource` | The parsed member functions turned into those programs (`member_body`, `member_call`), and what the kernel's text does with a buffer (`kernel_uses`) |
-| `NativeUnrBufferCode` | Each member function reduced once to its operations and proved equal to its translation, and the inventory of members and uses by computation |
-| `NativeUnrBufferLogic` | `reach` and `bwp`: the run from a configuration ends, without a Fault, in a state the postcondition holds of |
-| `NativeUnrBufferContracts` | `buffer_at`, one contract for each member function client code reaches, and the agreement of the allocator's questions with the library operation |
-| `NativeUnrBufferAgreement` | Each contract as a statement about the library operation of `source_host` on the store client code sees, and `handed`, what client code is given for a result that points into the storage |
-| `NativeUnrBufferRuns` | The same as runs of the machine of `source_host`: from the program of the library operation to what follows it |
-| `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, and `nearer`, the well-founded order in which each step of a run that stops goes down |
-| `NativeUnrBufferGetters` | The contracts of `capacity` and `data`, the two member functions the kernel's text never calls |
-| `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room |
+| Module | What it holds | Rests on |
+| --- | --- | --- |
+| `NativeUnrBufferMachine` | The store with its three kinds of names, the step function `bstep`, the Faults of storage, and `view`, the store client code sees | The values, the store and the platform of the bottom-up proofs (`NativeCxxValue`, `NativeCxxHeap`, `NativeCxxPlatform`) and the events of `NativeUnrTarget` |
+| `NativeUnrBufferLibrary` | The constructs `frame_buffer.hpp` is written in, as programs of that machine | `NativeUnrBufferMachine` |
+| `NativeUnrBufferSource` | The parsed member functions turned into those programs (`member_body`, `member_call`), and what the kernel's text does with a buffer (`kernel_uses`) | `NativeUnrBufferLibrary`, `NativeCxxParser`, `NativeKernelProgram` |
+| `NativeUnrBufferCode` | Each member function reduced once to its operations and proved equal to its translation, and the inventory of members and uses by computation | `NativeUnrBufferSource` |
+| `NativeUnrBufferLogic` | `reach` and `bwp`: the run from a configuration ends, without a Fault, in a state the postcondition holds of | `NativeUnrBufferLibrary`, `NativeCxxHeapLogic` |
+| `NativeUnrBufferContracts` | `buffer_at`, one contract for each member function client code reaches, and the agreement of the allocator's questions with the library operation | `NativeUnrBufferCode`, `NativeUnrBufferLogic`, `NativeKernelFrameBuffer` |
+| `NativeUnrBufferAgreement` | Each contract as a statement about the library operation of `source_host` on the store client code sees, and `handed`, what client code is given for a result that points into the storage | `NativeUnrBufferContracts`, `NativeCxxMachine` |
+| `NativeUnrBufferRuns` | The same as runs of the machine of `source_host`: from the program of the library operation to what follows it | `NativeUnrBufferAgreement`, `NativeUnrMachine`, `NativeUnrLibrary`, `NativeUnrRealize` |
+| `NativeUnrBufferBound` | `ends_in`, the number of steps to the end of a run, and `nearer`, the well-founded order in which each step of a run that stops goes down | `NativeUnrBufferLogic` |
+| `NativeUnrBufferGetters` | The contracts of `capacity` and `data`, the two member functions the kernel's text never calls | `NativeUnrBufferContracts` |
+| `NativeUnrBufferAnswers` | A platform that answers as a buffer's state says, for every platform of the text, every operation and every room, and the new buffer as a represented one | `NativeUnrBufferContracts` |
+
+The third column is the order in which the modules are built: each rests on the
+modules named there and on what those rest on. Only `NativeUnrBufferRuns` rests
+on the machine of `source_host`. A change to `NativeUnrMachine`,
+`NativeUnrLibrary` or `NativeUnrRealize` reaches no other module of the table.
 
 A contract holds for every platform and every store in which the buffer is
 represented. `buffer_at` says what that is: the header is the content of the
@@ -360,6 +365,14 @@ as the state says, and `answering_elsewhere` that it answers every request of
 every other operation as the platform of the text does. It serves one
 operation. The platform of the theorem has to serve every operation of a run,
 and the lemma makes that one.
+
+The premise about the buffer excludes nothing either. A cell that holds what
+the default constructor returns is an empty buffer without storage, under
+every platform and whatever else the store holds (`buffer_at_fresh`). From
+there the contract of each member function that changes the buffer gives the
+representation back, and the others leave the buffer's cell and its storage as
+they were. That a step of client code keeps a buffer represented is not
+proved. It is an invariant of the host.
 
 The text and the library operation differ in three places.
 
@@ -537,6 +550,7 @@ The three relations between a host and the model are recorded as discharged in
 `make rocq-module MODULE=AuditUnrClosed COQ_DOCKER=1 JOBS=1` and likewise for
 `AuditUnrAdequacy`, `AuditUnrMachine`, `AuditUnr`, `AuditUnrScope`,
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
-`AuditUnrAdaptive` and `AuditDirected`. New statements
+`AuditUnrAdaptive`, `AuditDirected`, `AuditUnrBuffer` and
+`AuditUnrBufferRuns`. New statements
 are reviewed through the ordinary lock process. The full formal, native, replay
 and completion gates on a recorded release commit are still required.
