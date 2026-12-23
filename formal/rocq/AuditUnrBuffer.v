@@ -2,12 +2,12 @@
    its parsed text, of the inventory of what the kernel's text does with a
    buffer, of the contract of every member function of the class, of each
    contract the kernel's text reaches as a statement about the library
-   operation, and of the order in which the steps of a member function go
-   down.
+   operation, of the order in which the steps of a member function go
+   down, and of the platform that meets the premises of those statements.
    Every answer must be "Closed under the global context". *)
 From CppL Require Import NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferCode
   NativeUnrBufferLogic NativeUnrBufferContracts NativeUnrBufferAgreement NativeUnrBufferBound
-  NativeUnrBufferGetters.
+  NativeUnrBufferGetters NativeUnrBufferAnswers.
 
 (* The machine: it never sticks, a Fault stops it, its run is the only one,
    and its notes carry the allocator's questions in source order. *)
@@ -80,3 +80,9 @@ Print Assumptions NativeUnrBufferBound.bounded.
 (* The two member functions the kernel's text never calls. *)
 Print Assumptions NativeUnrBufferGetters.capacity_contract.
 Print Assumptions NativeUnrBufferGetters.data_contract.
+
+(* The premises about the platform of the library operation are met by a
+   platform, for every platform of the text, every clock and every room. *)
+Print Assumptions NativeUnrBufferAnswers.answers_as_met.
+Print Assumptions NativeUnrBufferAnswers.answering_elsewhere.
+Print Assumptions NativeUnrBufferAnswers.answers_met.
