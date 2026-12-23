@@ -706,6 +706,17 @@ const char* const kMembers = "struct Pair {\n"
                              "        return x / o.inner.b;\n"
                              "    return 0u;\n"
                              "}\n"
+                             "verified unsigned across_meet(unsigned x, unsigned d)\n"
+                             "{\n"
+                             "    Pair t;\n"
+                             "    t.a = 0u;\n"
+                             "    t.b = d;\n"
+                             "    if (x > 3u)\n"
+                             "        t.a = 1u;\n"
+                             "    if (t.b != 0u)\n"
+                             "        return x / t.b;\n"
+                             "    return 0u;\n"
+                             "}\n"
                              "verified unsigned in_loop(unsigned x, unsigned d)\n"
                              "{\n"
                              "    Pair t;\n"
@@ -736,14 +747,14 @@ std::string written_out(std::string_view name) {
 // object is the contents of the member's version: a division by a member a
 // test of the same member bounds, by a member holding a value written, after
 // a compound assignment, with another member written in between, through a
-// local pointer to the object, in a member of class type, and by a member
-// written in the body of the loop that divides by it is defined (MEM-062,
-// MEM-063, MEM-066).
+// local pointer to the object, in a member of class type, by a member no
+// route into a meet wrote since, and by a member written in the body of the
+// loop that divides by it is defined (MEM-062, MEM-063, MEM-066).
 CPPL_TEST(a_members_assigned_value_is_its_contents) {
     for (const std::string_view standard : kStandards) {
         const auto lowered = lower(kMembers, standard);
-        for (const std::string_view name :
-             {"assigned", "reassigned", "stored", "compounded", "kept", "pointed", "nested", "in_loop"}) {
+        for (const std::string_view name : {"assigned", "reassigned", "stored", "compounded", "kept", "pointed",
+                                            "nested", "across_meet", "in_loop"}) {
             expect_checked(*lowered, name, standard, __LINE__);
         }
     }
