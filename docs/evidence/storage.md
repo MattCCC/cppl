@@ -393,7 +393,7 @@ provenance, extents, guarded resources), the modeled program a certificate is
 checked against, the judgment's shapes, the certificate and the verdicts, in
 `resource/include/cppl/resource`, with the same shapes stated in plain Coq in
 `formal/rocq/Resource.v` and held to them by `architecture_formal_model`
-(calculus `cppl-resource-0.3.0`). The independent checker
+(calculus `cppl-resource-0.4.0`). The independent checker
 (`resource/include/cppl/resource/check.hpp`, `resource/src/check*.cpp`;
 `TRUST.md` 15.1) implements every rule of MEM-017, the ghost steps of MEM-018,
 calls against checked, imported and asserted summaries with the reviewed

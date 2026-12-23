@@ -1,4 +1,4 @@
-(* The resource calculus of the memory safety profile, cppl-resource-0.3.0
+(* The resource calculus of the memory safety profile, cppl-resource-0.4.0
    (docs/SPEC.md 32.7, MEM-008 to MEM-022, MEM-070, MEM-071; docs/rfcs/0031
    section 5).
 
@@ -20,7 +20,7 @@ Open Scope Z_scope.
 
 (* The calculus this model states. tests/architecture/formal_model.sh requires
    it to be kResourceCalculusVersion in resource/include/cppl/resource/version.hpp. *)
-Definition calculus_version : string := "cppl-resource-0.3.0".
+Definition calculus_version : string := "cppl-resource-0.4.0".
 
 (* ------------------------------------------------------------------------ *)
 (* Identities (state.hpp: RegionVar, PointerVar, LogicalVar, Generation,    *)

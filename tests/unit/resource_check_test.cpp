@@ -563,8 +563,11 @@ CPPL_TEST(CertificateBoundToOtherEvidenceIsRefused) {
     fixture.evidence.digest = std::string(64, 'b');
     CPPL_CHECK(refused_by(fixture.check(), "MEM-021"));
     fixture.evidence.digest = kDigest;
-    fixture.certificate.binding.calculus = "cppl-resource-0.1.0";
-    CPPL_CHECK(refused_by(fixture.check(), "MEM-021"));
+    // Of another calculus, the version before this one among them.
+    for (const char* calculus : {"cppl-resource-0.1.0", "cppl-resource-0.3.0"}) {
+        fixture.certificate.binding.calculus = calculus;
+        CPPL_CHECK(refused_by(fixture.check(), "MEM-021"));
+    }
 }
 
 // SPEC: MEM-021
