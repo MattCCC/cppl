@@ -1,0 +1,6 @@
+From CppL Require Import NativeUnrCleanup NativeUnrArmDiagnostic.
+
+Print Assumptions NativeUnrCleanup.trace_effects.
+Print Assumptions NativeUnrArmDiagnostic.reaches_new.
+Print Assumptions NativeUnrArmDiagnostic.request_policy.
+Print Assumptions NativeUnrArmDiagnostic.diagnostic_failure.
