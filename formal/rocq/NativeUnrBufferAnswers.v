@@ -26,11 +26,41 @@
    cell and its storage as they were. The destructor ends the buffer: its
    contract gives no representation back.
 
-   What is not proved here: that a step of client code keeps a buffer
-   represented. That is an invariant of the host, which is not written. *)
+   That a step of client code keeps a buffer represented is proved in
+   NativeUnrBufferClient.
+
+   The third premise is about the count: push_back without room and reserve
+   beyond the capacity are compared for a count up to max_size E t only.
+   `fit` is what that asks of the platform: its limit for a sequence is the
+   limit frame_buffer.hpp has for itself, max_frame. The limit is a
+   parameter of the platform that says how long a sequence of the library
+   may be, and source_host holds a buffer as such a sequence, so a platform
+   with a lower limit describes a buffer that refuses earlier than the text
+   does. `unfit_differs` proves that the premise cannot be dropped: below
+   it, a count between the two limits ends the text and the library
+   operation with different exceptions, whatever the platform answers.
+   `fit_met` proves that it excludes no ABI and no answer of the allocator:
+   every platform has a fit one that differs in that limit alone. The
+   platform of the witnesses of M7 is not fit (`plain_unfit`).
+
+   `fit` does not reach a count above max_frame. There the text throws by
+   itself, without a request (NativeUnrBufferContracts.reserve_contract),
+   and the library operation is refused at a request. That is trust row
+   frame-length, and no premise on the platform closes it: the count of
+   reserve comes from the program. push_back gets there only from a buffer
+   of max_frame elements, which elements of two bytes or more exclude
+   (`fit_push`).
+
+   Without a premise on the platform: for a represented buffer the premise
+   about the count says exactly that the library operation does not ask
+   for a length beyond the limit of its platform (`reserve_count_valid`,
+   `append_count_valid`). A host that follows source_host only while its
+   library operations ask for no such length needs neither `fit` nor a
+   bound on the count. *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
-  NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferContracts.
+  NativeKernelFrameBuffer NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferContracts
+  NativeUnrBufferAgreement.
 Import ListNotations.
 Local Open Scope list_scope.
 
@@ -98,4 +128,135 @@ Corollary answers_met : forall E c t room,
   forall ds, serve (answering E c room) (S c) 0 ds = serve E (S c) 0 ds.
 Proof.
   intros E c t room. split; [apply answers_as_met|]. intros ds. apply answering_elsewhere. lia.
+Qed.
+
+(* The request allocator<T>::allocate makes itself is answered alike by
+   every platform that answers as the state says: it is for bytes, and
+   neither the spare capacity nor the growth nor the limit enters it. *)
+Lemma answers_slots : forall E E' c t room, answers_as E E' c t room ->
+  forall i s k, serve E' c i [Slots t s k] = serve E c i [Slots t s k].
+Proof.
+  intros E E' c t room (_ & Al & _ & _ & _ & Rf) i s k. cbn [serve demand_of]. rewrite Al.
+  destruct ((k * s <? 0) || (size_max <? k * s))%Z; [reflexivity|].
+  destruct (difference_max <? bytes (Request (k * s) (object_alignment E t)))%Z; [reflexivity|].
+  rewrite Rf. reflexivity.
+Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* The limit. *)
+Definition fit (E : platform) : Prop := forall t, (max_frame (object_size E t) <= max_size E t)%Z.
+(* The other half holds of every platform. *)
+Lemma fit_limit : forall E t, fit E -> max_size E t = max_frame (object_size E t).
+Proof. intros E t Ft. pose proof (max_size_frame E t). pose proof (Ft t). lia. Qed.
+(* The premise of the theorems about reserve, for every count the text
+   accepts. *)
+Lemma fit_reserve : forall E t r cap, fit E -> (Z.of_nat r <= max_frame (object_size E t))%Z ->
+  r <= cap \/ (Z.of_nat r <= max_size E t)%Z.
+Proof. intros E t r cap Ft Le. right. rewrite (fit_limit E t Ft). exact Le. Qed.
+(* The premise of the theorems about push_back, for every represented
+   buffer of elements of two bytes or more. *)
+Lemma fit_push : forall E t n cap, fit E -> (2 <= object_size E t)%Z -> n <= cap ->
+  (Z.of_nat cap * object_size E t <= difference_max)%Z -> n < cap \/ (Z.of_nat (S n) <= max_size E t)%Z.
+Proof.
+  intros E t n cap Ft Two Le Bytes. destruct (Nat.eq_dec n cap) as [->|Ne]; [right | left; lia].
+  rewrite (fit_limit E t Ft). pose proof (append_refusal_unreached E t cap Two Bytes). lia.
+Qed.
+
+(* max_frame is a limit a platform can have. *)
+Lemma frame_limit_bytes : forall s, (0 < s)%Z -> (0 <= max_frame s /\ max_frame s * s <= size_max)%Z.
+Proof.
+  intros s Pos. unfold max_frame, size_max, size_bits.
+  assert (D : (0 <= (2 ^ 64 - 1) / s)%Z) by (apply Z.div_pos; lia).
+  assert (M : ((2 ^ 64 - 1) / s * s <= 2 ^ 64 - 1)%Z) by (rewrite Z.mul_comm; apply Z.mul_div_le; lia).
+  split; [apply Z.min_glb; lia|].
+  apply Z.le_trans with ((2 ^ 64 - 1) / s * s)%Z; [|exact M].
+  apply Z.mul_le_mono_nonneg_r; [lia | apply Z.le_min_r].
+Qed.
+Lemma frame_limit_distance : forall s, (max_frame s <= difference_max)%Z.
+Proof. intros s. unfold max_frame, difference_max, size_bits. change (64 - 1)%Z with 63%Z. apply Z.le_min_l. Qed.
+Lemma frame_limit_largest : forall s, (0 < s)%Z -> (difference_max / s <= max_frame s)%Z.
+Proof.
+  intros s Pos. unfold max_frame, difference_max, size_bits. change (64 - 1)%Z with 63%Z. apply Z.min_glb.
+  - apply Z.div_le_upper_bound; [lia | nia].
+  - apply Z.div_le_mono; lia.
+Qed.
+(* E with the limit of the text. *)
+Definition fitted (E : platform) : platform :=
+  Platform (object_size E) (object_alignment E) (row_size E) (row_alignment E) (shared_size E)
+    (shared_alignment E) (fun t => max_frame (object_size E t)) (text_limit E) (inline_text E)
+    (NativeCxxPlatform.spare E) (NativeCxxPlatform.grown E) (buffer E) (NativeCxxPlatform.refuses E) (turn E)
+    (object_positive E) (object_aligned E) (object_multiple E) (row_positive E) (row_aligned E)
+    (row_holds E) (shared_positive E) (shared_aligned E) (object_bounded E)
+    (fun t => frame_limit_bytes _ (object_positive E t)) (fun t => frame_limit_distance _)
+    (fun t => frame_limit_largest _ (object_positive E t)) (text_limit_bytes E) (inline_text_fits E)
+    (spare_natural E).
+Lemma fitted_fit : forall E, fit (fitted E).
+Proof. intros E t. apply Z.le_refl. Qed.
+(* Every platform has a fit one with its ABI and its answers. *)
+Theorem fit_met : forall E, exists E', fit E' /\
+  object_size E' = object_size E /\ object_alignment E' = object_alignment E /\
+  NativeCxxPlatform.spare E' = NativeCxxPlatform.spare E /\ NativeCxxPlatform.grown E' = NativeCxxPlatform.grown E /\
+  buffer E' = buffer E /\ NativeCxxPlatform.refuses E' = NativeCxxPlatform.refuses E /\ turn E' = turn E.
+Proof. intros E. exists (fitted E). split; [apply fitted_fit|]. repeat split. Qed.
+(* The platform of the witnesses of M7 (NativeUnrWitness.sample,
+   NativeUnrClosed.offer) is not fit: its objects have 16 bytes and its
+   limit is difference_max / 16, half of what the text allows. *)
+Theorem plain_unfit : ~ fit plain_platform.
+Proof. intros Ft. specialize (Ft RUnit). revert Ft. vm_compute. intros H. apply H. reflexivity. Qed.
+
+(* The premise cannot be dropped. Where the platform's limit is below the
+   text's, a count between the two is asked of the allocator by the text
+   and refused for its bytes, and refused by the library operation for the
+   count: two exceptions that differ, whatever the platform answers. *)
+Theorem unfit_differs : forall E E' c t len room r,
+  answers_as E E' c t room -> (max_size E t < Z.of_nat r <= max_frame (object_size E t))%Z ->
+  serve E c 0 [Slots t (object_size E t) (Z.of_nat r)] <> serve E' c 0 [Reserve t len (Z.of_nat r)].
+Proof.
+  intros E E' c t len room r (_ & _ & Mx & _) (Lo & Hi) Eq.
+  pose proof (object_positive E t) as Pos. pose proof (max_size_largest E t) as Lg.
+  pose proof (frame_limit_distance (object_size E t)) as Fd.
+  pose proof (frame_limit_bytes (object_size E t) Pos) as (_ & Fb).
+  assert (Bytes : (difference_max < Z.of_nat r * object_size E t <= size_max)%Z).
+  { split.
+    - pose proof (Z.mul_succ_div_gt difference_max (object_size E t) Pos). nia.
+    - apply Z.le_trans with (max_frame (object_size E t) * object_size E t)%Z; [nia | exact Fb]. }
+  cbn [serve demand_of] in Eq. rewrite Mx in Eq.
+  destruct (Z.ltb_spec (Z.of_nat r * object_size E t) 0) as [Neg|_]; [lia|].
+  destruct (Z.ltb_spec size_max (Z.of_nat r * object_size E t)) as [Ov|_]; [lia|]. cbn [orb bytes] in Eq.
+  destruct (Z.ltb_spec difference_max (Z.of_nat r * object_size E t)) as [_|Sm]; [|lia].
+  destruct (Z.ltb_spec (max_size E t) (Z.of_nat r)) as [_|Ge]; [|lia].
+  cbn [invalid_length] in Eq. destruct (buffer E' c); [|discriminate Eq].
+  injection Eq as _ Ed. lia.
+Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* The count, read on the library operation.
+
+   For a represented buffer the premise about the count is exactly that the
+   request of the library operation is not for a length beyond the limit of
+   its platform. So a host needs no premise on the platform where the
+   library operation of source_host never asks for such a length. *)
+Lemma reserve_count_valid : forall E E' c t len r cap, max_size E' t = max_size E t ->
+  (Z.of_nat cap * object_size E t <= difference_max)%Z ->
+  (r <= cap \/ (Z.of_nat r <= max_size E t)%Z) <->
+  (forall a l, demand_of E' c (Reserve t len (Z.of_nat r)) <> Invalid a l).
+Proof.
+  intros E E' c t len r cap Mx Bytes. pose proof (existing_length E t _ Bytes) as Cap. cbn [demand_of].
+  rewrite Mx. split.
+  - intros Le a l. destruct (Z.ltb_spec (max_size E t) (Z.of_nat r)) as [Lt|_]; [lia|].
+    destruct (Z.of_nat r <=? room E' c t len)%Z; discriminate.
+  - intros H. right. destruct (Z.ltb_spec (max_size E t) (Z.of_nat r)) as [Lt|Le]; [|exact Le].
+    exfalso. exact (H _ _ eq_refl).
+Qed.
+Lemma append_count_valid : forall E E' c t n cap, max_size E' t = max_size E t ->
+  (Z.of_nat cap * object_size E t <= difference_max)%Z ->
+  (n < cap \/ (Z.of_nat (S n) <= max_size E t)%Z) <->
+  (forall a l, demand_of E' c (Append t (S n)) <> Invalid a l).
+Proof.
+  intros E E' c t n cap Mx Bytes. pose proof (existing_length E t _ Bytes) as Cap. cbn [demand_of].
+  rewrite Mx. split.
+  - intros Le a l. destruct (Z.ltb_spec (max_size E t) (Z.of_nat (S n))) as [Lt|_]; [lia|].
+    destruct (Z.of_nat (S n) <=? room E' c t (pred (S n)))%Z; discriminate.
+  - intros H. right. destruct (Z.ltb_spec (max_size E t) (Z.of_nat (S n))) as [Lt|Le]; [|exact Le].
+    exfalso. exact (H _ _ eq_refl).
 Qed.
