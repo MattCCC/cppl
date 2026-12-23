@@ -91,3 +91,46 @@ Proof.
   destruct (started_state us M n) as (j & -> & Time).
   split;[exact (below_later n j M B Time)|exact Reads].
 Qed.
+
+(* Retire just the cells allocated by install, in reverse order.
+   The caller owns all the other objects, including borrowed members. *)
+Definition retire s r (result : option state) :=
+  match r,result with
+  | RVal _,Some t => release (next s) t
+  | _,_ => result
+  end.
+
+Lemma retire_install : forall s r n,
+  let t := fst (install s r) in
+  next s <= next t /\ retire s r (Some (State (memory t) n)) = Some (State (memory s) n).
+Proof.
+  intros s [] n; cbn [install fst memory next retire release]; try rewrite Nat.eqb_refl;
+    (split; [lia|reflexivity]).
+Qed.
+
+Definition retire_inputs c result :=
+  let a := fst (install (before c) (context_argument c)) in
+  let b := fst (install a (goal_argument c)) in
+  let d := fst (install b (evidence_argument c)) in
+  retire (before c) (context_argument c)
+    (retire a (goal_argument c) (retire b (evidence_argument c)
+      (retire d (limits_argument c) result))).
+
+Theorem prepared_retired : forall c us n,
+  let '(s,_,_,_,_) := prepare c us in
+  next (before c) <= next s /\
+  retire_inputs c (Some (State (memory s) n)) = Some (State (memory (before c)) n).
+Proof.
+  intros c us n. unfold prepare,bind_inputs,retire_inputs.
+  pose proof (retire_install (before c) (context_argument c) n) as A.
+  destruct (install (before c) (context_argument c)) as [a ctx]. cbn [fst] in *.
+  pose proof (retire_install a (goal_argument c) n) as G.
+  destruct (install a (goal_argument c)) as [b q]. cbn [fst] in *.
+  pose proof (retire_install b (evidence_argument c) n) as K.
+  destruct (install b (evidence_argument c)) as [d k]. cbn [fst] in *.
+  pose proof (retire_install d (limits_argument c) n) as D.
+  destruct (install d (limits_argument c)) as [[M l] lim]. cbn [fst] in *.
+  destruct (started_state us M l) as (j & -> & Time).
+  destruct A as [L1 A]. destruct G as [L2 G]. destruct K as [L3 K]. destruct D as [L4 D].
+  cbn [memory next] in *. split;[lia|]. now rewrite D,K,G,A.
+Qed.

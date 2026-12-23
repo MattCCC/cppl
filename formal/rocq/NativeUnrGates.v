@@ -32,12 +32,12 @@ Definition start_second l s : option state :=
         (S (S (next s))))
   end.
 
-Definition successful_calls E N l ctx q k lim payload :=
-  exists t r u s a final,
+Definition successful_calls E N l ctx q k lim payload h final :=
+  exists t r u s a,
     ends (kernel E (check_function "validate_proposition" 0)
       [RLoc ctx; RLoc (at_cell l); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
       (State (local_frame N l 0) (S l)) (Returned t r) /\
-    passed r /\ start_second l t = Some u /\
+    passed r /\ start_second l t = Some u /\ h = S (next t) /\
     ends (kernel E (check_function "check_under" 0)
       [RLoc ctx; RLoc (at_cell l); RLoc (at_cell (S (next t))); RLoc q;
        RLoc k; RLoc lim; RVal (VInt (KI 32) 0)]) u (Returned s a) /\
@@ -100,7 +100,8 @@ Lemma second_cut : forall E N l ctx q k lim ds rev Q e L m g s a,
      RLoc lim; RVal (VInt (KI 32) 0)])
     (State (evidence_frame N l (S g) (S m) 0) (S (S m))) (Returned s a) -> passed a ->
   (exists z, evid_of_native e = Some z /\ checks ds L [] [] Q z) /\
-  below (S (next s)) (memory s) /\ extends N (memory s).
+  below (S (next s)) (memory s) /\ extends N (memory s) /\ S (S m) <= next s /\
+  exists gl ga, memory s = evidence_frame N l gl (S m) ga.
 Proof.
   intros * B C D Limit A G K H F T Time Run Pass.
   pose proof (fetch_root _ _ _ _ A B). pose proof (fetch_root _ _ _ _ G B).
@@ -132,33 +133,42 @@ Proof.
     cbn [update]. rewrite Nat.eqb_refl.
     split.
     { apply below_cons; [apply below_cons; [eapply below_later; [exact B|lia]|lia]|lia]. }
-    eapply extends_cons; [|exact B|lia]. eapply extends_cons; [apply extends_refl|exact B|lia].
+    split.
+    { eapply extends_cons; [|exact B|lia]. eapply extends_cons; [apply extends_refl|exact B|lia]. }
+    split;[exact Later|]. now exists gl,ga.
 Qed.
 
 (* The final result is obtained from the constructor, not supplied by
    the trace as a pre-validated Acceptance. *)
-Theorem calls_replay : forall c N l ctx q k lim v,
+Theorem calls_replay : forall c N l ctx q k lim v h final,
   supplied c -> below l N ->
   fetch N ctx = Some (enc_context (definitions c) (revision c)) ->
   fetch N q = Some (enc_prop (goal c)) -> fetch N k = Some (enc_evid (evidence c)) ->
   fetch N lim = Some (enc_limits (limits c)) ->
   (Z.of_nat (max_term_depth (limits c)) < 4294967295)%Z ->
-  successful_calls (machine c) N l ctx q k lim v ->
+  successful_calls (machine c) N l ctx q k lim v h final ->
+  (l <= next final /\ exists mid, release h final = Some mid /\
+    release l mid = Some (State N (next final))) /\
   replayable (definitions c) (revision c) (limits c) (goal c) (evidence c)
     (RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true v)).
 Proof.
-  intros c N l ctx q k lim v (_ & _ & _ & _ & _ & C & F & T & D) B A G K H Limit
-    (t & r & u & s & a & final & First & Pass & Init & Second & Good & Copy).
+  intros c N l ctx q k lim v h final (_ & _ & _ & _ & _ & C & F & T & D) B A G K H Limit
+    (t & r & u & s & a & First & Pass & Init & -> & Second & Good & Copy).
   apply lies_representable, context_member_fits in C. apply lies_representable, prop_fits' in F.
   apply lies_representable, evidence_fits in T. apply lies_representable, limits_member_fit in D.
   destruct (validation_cut _ _ _ _ _ _ _ _ _ _ _ _ B C D Limit A G H F First Pass)
     as [(Q & EQ & Valid) [Time [g Start]]].
   rewrite Start in Init. injection Init as <-. rewrite <- EQ in G,F.
   destruct (second_cut _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ B C D Limit A G K H
-    (proj1 (prop_fits_iff Q) F) T Time Second Good) as [(z & Decode & Test) [Below Ext]].
+    (proj1 (prop_fits_iff Q) F) T Time Second Good)
+    as [(z & Decode & Test) (Below & Ext & Later & gl & ga & Store)].
   pose proof (acceptance_made type_of_ok describe_kind_holds check_under_holds
     (machine c) ctx q _ _ _ _ _ _ _ Below Ext Ext A G F) as Made.
-  destruct (returned_wp _ _ _ _ _ _ _ Made Copy) as [_ [_ Value]].
+  destruct (returned_wp _ _ _ _ _ _ _ Made Copy) as [Mem [Clock Value]].
+  split.
+  { split;[lia|]. exists (State (local_frame N l gl) (next final)).
+    unfold release. rewrite Mem, Store. cbn [evidence_frame local_frame memory next].
+    now rewrite !Nat.eqb_refl. }
   unfold yields in Value. injection Value as ->.
   left. exists (VObj C_Acceptance [(F_proposition_, enc_of_prop Q);
     (F_revision, VShared (revision c)); (F_valid, VBool true)]),Q,z.
