@@ -2,8 +2,8 @@
    refuse them (RFC 0069). They are about the candidate text of
    NativeKernelGuardText, not about the pinned kernel, and no registered
    obligation rests on them. What rests on the proof of the whole checker is
-   in a part of its own, and so is what is about Context::define. *)
-From CppL Require AuditOpenWhole AuditOpenDefinition.
+   in parts of its own, and so is what is about Context::define. *)
+From CppL Require AuditOpenWhole AuditOpenDefinition AuditOpenSound.
 From CppL Require NativeKernelOpenObjects.
 Print Assumptions NativeKernelOpenObjects.walked_type.
 Print Assumptions NativeKernelOpenObjects.walked_term.
