@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-Accepted for C++L 1.2.0. SPEC COLLECTION-001, COLLECTION-002 and
+Accepted for C++L 1.2.0. SPEC COLLECTION-001 to COLLECTION-005 and
 COLLTERM-001 to COLLTERM-012 state the rules; GRAMMAR.md 3.1 gives the syntax
 of a collection literal. The trusted reader of typed evidence gains three
 forms and the rules that compute their observations. Nothing under `kernel/`
@@ -140,7 +140,7 @@ reader.
 ## Driver
 
 The encoder writes a term only in a position that does not observe the
-construction (COLLECTION-002), so the certificate of an observed construction
+construction (COLLECTION-004), so the certificate of an observed construction
 stays as it was. `Encode::expr` takes the construction that `Encode::operand`
 left as a value to `Encode::collection_value`, which builds the term with the
 one untrusted builder of `cppl/artifact/collection_terms.hpp`.

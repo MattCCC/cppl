@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: COLLECTION-002 COLLTERM-001 COLLTERM-002 COLLTERM-004 COLLTERM-007
+# SPEC: COLLECTION-002 COLLECTION-003 COLLECTION-005 COLLTERM-001 COLLTERM-002 COLLTERM-004 COLLTERM-007
 # A typed Law writes a collection by its elements: `@Seq<T>{a, b}`,
 # `@Set<T>{a, b}`, `@Map<K, V>{}`, or `{}` where its context gives the type. An
 # observation of a literal is computed from its elements, and a literal that

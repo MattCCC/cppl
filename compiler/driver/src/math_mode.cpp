@@ -232,7 +232,7 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
         }
         if (it->is_punctuator("@") && it->span.end() == next.span.offset && next.is_identifier("Fin"))
             return true;
-        // COLLECTION-002. A collection literal with its type, `@Seq<T>{...}`,
+        // COLLECTION-005. A collection literal with its type, `@Seq<T>{...}`,
         // exists only in a typed Law, whatever the parameters are. One pass
         // pairs each '<' of the body with its '>': the literal is the '<'
         // after `@Seq`, `@Set` or `@Map` whose '>' stands before '{'.
@@ -288,7 +288,7 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
         if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&
             !(it - 1)->is_punctuator("::") && !(it - 1)->is_punctuator(".") && !(it - 1)->is_punctuator("->"))
             return true;
-        // COLLECTION-002. So does the empty literal `{}` where an operand
+        // COLLECTION-005. So does the empty literal `{}` where an operand
         // stands: after '(', ',', '==', '!=', '?' or ':'.
         if (it->is_punctuator("{") && next.is_punctuator("}") &&
             ((it - 1)->is_punctuator("(") || (it - 1)->is_punctuator(",") || (it - 1)->is_punctuator("==") ||

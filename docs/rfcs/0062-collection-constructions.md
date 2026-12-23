@@ -9,10 +9,11 @@ projection of the domains carries constructions. Nothing under `kernel/`
 changes, the certificate grammar and the reader are unchanged, and no
 axiom, trusted Law or assumption is added.
 
-COLLECTION-001 and COLLECTION-002 extend the first version, which refused a
-read that holds a read of a construction and every construction that nothing
-observes. The first is expanded below, and the second is a collection term of
-[RFC 0068](0068-collection-terms.md), which changes the reader.
+COLLECTION-001 to COLLECTION-005 extend the first version, which had no
+literals and refused a read that holds a read of a construction and every
+construction that nothing observes. The reads and the literals are expanded
+below; a construction that nothing observes (COLLECTION-004) is a collection
+term of [RFC 0068](0068-collection-terms.md), which changes the reader.
 
 ## Motivation
 
@@ -93,7 +94,7 @@ and it encloses `p`. Where `p` is evaluated, `ck && bk` and `ck` are therefore
 equivalent, so the conjunction stays equivalent to `p` by the argument above.
 A read whose bound is not in scope as written, or only inside `p`, is refused.
 
-### Literals (COLLECTION-002)
+### Literals (COLLECTION-002, COLLECTION-003)
 
 An observed literal is read like a construction of its elements. Its size is
 their number. A read at `i` has the case `i == k` for each position `k`.

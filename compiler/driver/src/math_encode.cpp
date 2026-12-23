@@ -283,7 +283,7 @@ N Encode::implicit_witness(const N& collection, const N& key, const Node& n) con
         const auto bound = bound_of(collection, key, n);
         if (auto found = witnessed(bound))
             return std::move(*found);
-        // COLLECTION-002. Below a numeral size, a smaller numeral needs no
+        // COLLECTION-003. Below a numeral size, a smaller numeral needs no
         // fact, nor does the value of a finite index of exactly that many
         // positions (SCHEMA-029). A collection of numeral size is read by
         // its cases alone, so this witness never reaches the certificate.
@@ -570,7 +570,7 @@ N Encode::encoded(const Node& n) {
         const bool ordered = collection.tag == "seq" || collection.tag == "sized";
         if ((n.text == "at" || n.text == "contains") && node.parts.size() >= 2 && !collection.parts.empty() &&
             (collection.tag == "set" || collection.tag == "map" || (ordered && n.text == "contains"))) {
-            // COLLECTION-002, RFC 0068. A key or an element is a value: `{}`
+            // COLLECTION-004, RFC 0068. A key or an element is a value: `{}`
             // is the empty collection of its type and a construction the
             // collection term it denotes.
             const auto& key = collection.parts[0];

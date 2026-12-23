@@ -382,7 +382,7 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
     const auto uses = [&](const auto& self, const Node& n) -> bool {
         if (n.form == Form::Type && n.text == "@Fin")
             return true;
-        // COLLECTION-002. Only a typed Law reads a collection literal.
+        // COLLECTION-005. Only a typed Law reads a collection literal.
         if (collection_literal(n))
             return true;
         if (n.form == Form::Apply && (definitions.contains(n.text) || n.text == "branch"))

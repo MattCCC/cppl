@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPEC: COLLTERM-001 COLLTERM-004 COLLTERM-005 COLLTERM-006 COLLTERM-007
 # SPEC: COLLTERM-008 COLLTERM-009 COLLTERM-010 COLLTERM-012
-# SPEC: COLLECTION-002 SCHEMA-067 SCHEMA-074 SCHEMA-077 SCHEMA-091
+# SPEC: COLLECTION-004 SCHEMA-067 SCHEMA-074 SCHEMA-077 SCHEMA-091
 # A Law and a fact about every collection are applied at a construction. The
 # certificate holds the collection term that the construction denotes, the
 # reader computes what the Law or the fact observes of it, and the result is
