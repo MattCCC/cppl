@@ -1,8 +1,8 @@
 (* The two public calls on the machine. From every store and arguments a caller
-   may pass there is one complete run, and it ends as the refinement theorems of
-   the evaluator say. The order in which the platform takes the operands of a
-   group is any; that its number is no trial is arranged for the evaluator, not
-   asked of the platform. *)
+   may pass every run is complete, whatever is picked on the way, and ends as
+   the refinement theorems of the evaluator say. The order in which the
+   platform takes the operands of a group is any; that its number is no trial
+   is arranged for the evaluator, not asked of the platform. *)
 From Stdlib Require Import List ZArith Bool Arith Factorial.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeCxxLogic NativeCxxOrderBridge NativeKernelProgram NativeKernelEncoding NativeKernelRepresentation
@@ -20,13 +20,17 @@ Proof. reflexivity. Qed.
 
 Definition ending (i : invocation) (es : list event) (o : outcome state rv) : Prop :=
   runs (NativeUnrTarget.environment i) (entered captured) (opened captured) (launched i (symbol i)) es (Stopped o).
+(* Whatever is picked on the way, the call ends with o, and what it did until
+   then meets P. *)
+Definition ends (i : invocation) (P : list event -> Prop) (o : outcome state rv) : Prop :=
+  leads (NativeUnrTarget.environment i) (entered captured) (opened captured) P (launched i (symbol i)) (Stopped o).
 
-Lemma check_ends : forall c im, supplied c -> exists es o, ending (Check c im) es o /\ check_facts c es o.
+Lemma check_ends : forall c im, supplied c -> exists o, ends (Check c im) (fun es => check_facts c es o) o.
 Proof.
   intros c im (B & A1 & A2 & A3 & A4 & R1 & R2 & R3 & R4).
   apply lies_representable, context_member_fits in R1. apply lies_representable, prop_fits' in R2.
   apply lies_representable, evidence_fits in R3. apply lies_representable, limits_member_fit in R4.
-  unfold ending. rewrite same_entered, same_opened. unfold launched, check_facts, restored, replay.
+  unfold ends. rewrite same_entered, same_opened. unfold launched, check_facts, restored, replay.
   cbn [NativeUnrTarget.environment symbol arguments store_at].
   destruct c as [E low dep [M n] ds rev C P e L a b cv dv].
   cbn [machine low_byte_first depth before definitions revision model_context goal evidence limits context_argument goal_argument
@@ -35,14 +39,14 @@ Proof.
     B R1 R2 R3 R4 A1 A2 A3 A4) as (o & [N Ends] & Good).
   pose proof (call_runs E entry_point [a; b; cv; dv] N (State M n) o (Ends N (le_n N))) as Run.
   destruct o as [t r|t x| |]; try contradiction; destruct Good as (Mem & Time & Good).
-  - destruct Run as [es Run]. exists es, (Returned t r). exact (conj Run (conj (conj Mem Time) Good)).
-  - destruct Run as [es [Run Paid]]. exists es, (Raised t x). exact (conj Run (conj (conj Mem Time) (Paid Good))).
+  - exists (Returned t r). apply (leads_weaken _ _ _ _ _ _ Run). intros es _. exact (conj (conj Mem Time) Good).
+  - exists (Raised t x). apply (leads_weaken _ _ _ _ _ _ Run). intros es Paid. exact (conj (conj Mem Time) (Paid Good)).
 Qed.
 
-Lemma define_ends : forall x, extendable x -> exists es o,
-  ending (Define x) es o /\ boundary (Define x) es o /\ extends_well x (Some o).
+Lemma define_ends : forall x, extendable x -> exists o,
+  ends (Define x) (fun es => boundary (Define x) es o) o /\ extends_well x (Some o).
 Proof.
-  intros x Ready. unfold ending. rewrite same_entered, same_opened. unfold launched.
+  intros x Ready. unfold ends. rewrite same_entered, same_opened. unfold launched.
   cbn [NativeUnrTarget.environment symbol arguments store_at boundary].
   set (turns := fun n => fact widest + turn (host x) n).
   destruct (source_definition_terminates (with_choice x turns 0) (choice_extendable x turns 0 Ready)) as [d Done].
@@ -56,8 +60,8 @@ Proof.
   rewrite Ran in Well. apply choice_well in Well.
   pose proof (call_runs (host x) define_point _ d _ o Run) as Steps.
   destruct o as [t r|t e| |]; try contradiction.
-  - destruct Steps as [es Steps]. exists es, (Returned t r). split; [exact Steps|]. split; [|exact Well].
+  - exists (Returned t r). split; [|exact Well]. apply (leads_weaken _ _ _ _ _ _ Steps). intros es _.
     split; [exists turns, d; exact Ran | exact I].
-  - destruct Steps as [es [Steps Paid]]. exists es, (Raised t e). split; [exact Steps|]. split; [|exact Well].
+  - exists (Raised t e). split; [|exact Well]. apply (leads_weaken _ _ _ _ _ _ Steps). intros es Paid.
     split; [exists turns, d; exact Ran|]. exact (Paid (proj1 Well)).
 Qed.

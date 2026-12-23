@@ -4,13 +4,18 @@
    and knows of no depth. Where the evaluator ends at some depth, the machine
    ends in the same way: a theorem about an outcome of the evaluator is one
    about the run of the machine. The proof is an induction over the syntax, as
-   in NativeCxxProgramDepth. *)
+   in NativeCxxProgramDepth. A group of operands is the evaluator's in the
+   order of the platform, or as written where one is moved from; the machine
+   takes the first in the same order and the second in every order where at
+   most one operand does anything (NativeUnrOrder), as written otherwise
+   (realizes_operands). *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
   NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeCxxInduction NativeCxxEquations NativeCxxDepth
   NativeCxxProgramDepth NativeUnrMachine NativeUnrRealize.
-From CppL Require NativeUnrLibrary NativeUnrSource.
+From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrOrder.
 Module Text := NativeUnrSource.
+Module Order := NativeUnrOrder.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
@@ -147,19 +152,22 @@ Local Abbreviation orders := (orders platform_ enter open near).
 
 (* A call runs its body in a frame of its own. *)
 Lemma realizes_entered : forall (m : exec rv) (p : L.prog rv) (c : (rv -> command) -> command), realizes m p ->
-  (forall k K s, step platform_ enter open (Running (c k) K s) = Some (NativeUnrTarget.Action Control, Running (p Return) (Caller k :: K) s)) ->
+  (forall pick k K s, step platform_ enter open pick (Running (c k) K s)
+     = Some (NativeUnrTarget.Action Control, Running (p Return) (Caller k :: K) s)) ->
   realizes m c.
 Proof.
   intros m p c M E s. specialize (M s). destruct (m near s) as [[t a|t e| |]|]; try exact I; intros k K.
-  - destruct (M Return (Caller k :: K)) as [es R]. exists (NativeUnrTarget.Action Control :: (es ++ [NativeUnrTarget.Action Control])).
-    eapply Next; [apply E|]. eapply runs_last; [exact R | reflexivity].
-  - destruct (M Return (Caller k :: K)) as [es [R P]]. exists (NativeUnrTarget.Action Control :: (es ++ [NativeUnrTarget.Action Unwind])).
-    split; [eapply Next; [apply E|]; eapply runs_last; [exact R | reflexivity] | exact (paid_within _ _ [_] _ _ P)].
+  - eapply comes_step; [intros pick; apply E|]. eapply comes_trans; [exact (M Return (Caller k :: K))|].
+    eapply comes_one. intros pick. reflexivity.
+  - eapply leads_step; [apply paid_lasting | intros pick; apply E|].
+    eapply leads_behind; [apply paid_lasting | exact (M Return (Caller k :: K)) |]. eapply comes_one. intros pick. reflexivity.
 Qed.
 Lemma realizes_apply : forall m f args, realizes m (Text.lambda_program N global layout T f args) -> realizes m (Text.apply f args).
 Proof. intros m f args M. eapply realizes_entered; [exact M | reflexivity]. Qed.
 Lemma realizes_invoke : forall m i args p, realizes m p -> enter i args = p Return -> realizes m (Text.call i args).
-Proof. intros m i args p M E. eapply realizes_entered; [exact M|]. intros k K s. cbn [step perform Text.call]. rewrite E. reflexivity. Qed.
+Proof.
+  intros m i args p M E. eapply realizes_entered; [exact M|]. intros pick k K s. cbn [step perform Text.call]. rewrite E. reflexivity.
+Qed.
 
 Variable call : positive -> list rv -> exec rv.
 Hypothesis calls : forall i args, realizes (call i args) (Text.call i args).
@@ -347,13 +355,13 @@ Qed.
 (* Operands. *)
 Definition same_operand (u : operand) (v : L.operand) : Prop :=
   kind u = L.kind v /\ realizes (act u) (L.act v) /\ Forall silent (spent u)
-  /\ L.spends v = match spent u with [] => false | _ => true end.
+  /\ L.spends v = match spent u with [] => false | _ => true end /\ L.settled v.
 Definition same_operands : list operand -> list L.operand -> Prop := Forall2 same_operand.
 
 Lemma same_concerned : forall us vs, same_operands us vs ->
   concerned us = L.concerned vs /\ changing us = existsb L.acts vs /\ (all_spent us = [] <-> existsb L.spends vs = false).
 Proof.
-  intros us vs S. induction S as [|u v us vs (E & _ & _ & X) S (IH1 & IH2 & IH3)]; [repeat split; reflexivity|].
+  intros us vs S. induction S as [|u v us vs (E & _ & _ & X & _) S (IH1 & IH2 & IH3)]; [repeat split; reflexivity|].
   cbn [concerned L.concerned changing existsb all_spent]. unfold L.acts at 1. rewrite <- E, IH1, IH2, X.
   split; [reflexivity|]. split; [destruct (kind u), (spent u); reflexivity|].
   destruct (spent u); cbn [joined orb]; [exact IH3 | split; discriminate].
@@ -372,17 +380,23 @@ Qed.
    evaluator compares it. *)
 Lemma realizes_unsequenced : forall u v, same_operand u v -> spent u = [] -> same_operand (unsequenced u) (L.unsequenced v).
 Proof.
-  intros u v S Z. pose proof S as (E & M & X & Y). unfold unsequenced, L.unsequenced. rewrite <- E. destruct (kind u) eqn:Ku; try exact S.
-  split; [reflexivity|]. split; [|split; [exact X | exact Y]]. cbn [act L.act]. rewrite E in Ku. intros s.
+  intros u v S Z. pose proof S as (E & M & X & Y & _). unfold unsequenced, L.unsequenced. rewrite <- E. destruct (kind u) eqn:Ku; try exact S.
+  split; [reflexivity|]. split; [|split; [exact X | split; [exact Y | intros D; cbn [L.rests] in D; discriminate D]]]. cbn [act L.act]. rewrite E in Ku. intros s.
   unfold watched, chain, store_now. rewrite Z. cbn [places_named]. unfold ret at 1, steady. cbn [without].
   specialize (M s). destruct (act u near s) as [[t a|t e| |]|]; try exact I.
   - destruct (heap_same (memory t) (memory s)) eqn:H; [|exact I]. intros k K.
-    destruct (M (fun r => Unchanged (memory s) (k r)) K) as [es R].
-    exists (NativeUnrTarget.Action Access :: (es ++ [NativeUnrTarget.Action Access])). eapply Next; [reflexivity|].
-    eapply runs_last; [exact R|]. cbn [step perform]. rewrite H. reflexivity.
-  - intros k K. destruct (M (fun r => Unchanged (memory s) (k r)) K) as [es [R P]].
-    exists (NativeUnrTarget.Action Access :: es). split; [eapply Next; [reflexivity | exact R] | exact (paid_later _ _ [_] _ P)].
+    eapply comes_step; [intros pick; reflexivity|]. eapply comes_trans; [exact (M (fun r => Unchanged (memory s) (k r)) K)|].
+    eapply comes_one. intros pick. cbn [step perform]. rewrite H. reflexivity.
+  - intros k K. eapply leads_step; [apply paid_lasting | intros pick; reflexivity | exact (M (fun r => Unchanged (memory s) (k r)) K)].
 Qed.
+(* The operands as the evaluator takes them in a group, and those that rest. *)
+Lemma same_acting : forall c us vs, same_operands us vs -> Forall2 (fun u v => realizes (Order.acting c u) (L.act v)) us vs.
+Proof.
+  intros c us vs S. induction S as [|u v us vs U S IH]; constructor; [|exact IH]. unfold Order.acting.
+  destruct c; [destruct (kind u)|]; first [exact (realizes_watched _ _ U) | exact (proj1 (proj2 U))].
+Qed.
+Lemma same_settled : forall us vs, same_operands us vs -> Forall L.settled vs.
+Proof. intros us vs S. induction S as [|u v us vs U S IH]; constructor; [exact (proj2 (proj2 (proj2 (proj2 U)))) | exact IH]. Qed.
 Lemma realizes_in_turn : forall A c us vs, same_operands us vs -> forall (k : list rv -> exec A) k',
   (forall rs, List.length us = List.length rs -> realizes (k rs) (k' rs)) -> realizes (in_turn c us k) (L.in_turn vs k').
 Proof.
@@ -443,25 +457,33 @@ Proof.
   intros A b us vs S Few k k' K. unfold operands, L.operands. rewrite <- (same_interfere _ _ S). destruct (same_concerned _ _ S) as (_ & _ & Z).
   assert (Sp : forall rs, List.length us = List.length rs -> realizes (spread us k rs) (k' rs)).
   { intros rs H. rewrite (spread_over _ _ _ _ H). apply K. }
-  destruct (interfere us); cbn [andb]; [|apply realizes_in_turn; [exact S | intros rs _; apply K]].
+  destruct (interfere us) eqn:Int; cbn [andb]; [|apply realizes_in_turn; [exact S | intros rs _; apply K]].
   unfold among. destruct (free b us) eqn:F.
-  - assert (Fr : negb (b || existsb L.spends vs) = true).
-    { unfold free in F. destruct b; [discriminate|]. destruct (all_spent us); [|discriminate]. rewrite (proj1 Z eq_refl). reflexivity. }
-    rewrite Fr. intros s.
+  - assert (Fr : b = false /\ existsb L.spends vs = false).
+    { unfold free in F. destruct b; [discriminate|]. destruct (all_spent us); [|discriminate]. split; [reflexivity | exact (proj1 Z eq_refl)]. }
+    destruct Fr as [-> Fr]. cbn [negb]. rewrite Fr. intros s.
     assert (R : realizes (in_any_order (turn evaluator (next s)) us (spread us k)) (L.in_any_order (turn platform_ (next s)) vs k')).
     { unfold in_any_order, L.in_any_order. rewrite <- (Forall2_length S), (ordered_alike _ _ _ _ Few).
       apply realizes_each; [apply same_ordered, same_indexed, S|]. intros got.
       destruct (gathered (List.length us) 0 got) as [rs|] eqn:G; [|apply realizes_undefined]. apply Sp. symmetry. exact (gathered_length _ _ _ _ G). }
     specialize (R (State (memory s) (Datatypes.S (next s)))).
-    destruct (in_any_order _ us _ near _) as [[t a|t e| |]|]; try exact I; intros c K0; destruct (R c K0) as [es Q].
-    + exists (Tick :: es). eapply Next; [reflexivity | exact Q].
-    + destruct Q as [Q P]. exists (Tick :: es). split; [eapply Next; [reflexivity | exact Q] | exact (paid_later _ _ [_] _ P)].
-  - assert (Fr : negb (b || existsb L.spends vs) = false).
-    { unfold free in F. destruct b; [reflexivity|]. cbn [orb]. destruct (existsb L.spends vs); [reflexivity|]. rewrite (proj2 Z eq_refl) in F. discriminate. }
-    rewrite Fr. intros s. unfold tried.
-    assert (H : nth_error (trials b us) (turn evaluator (next s)) = None).
-    { apply nth_error_None. pose proof (few_trials b us [] false). pose proof (skips (next s)). unfold trials. lia. }
-    rewrite H. exact (realizes_in_turn _ _ _ _ S _ _ Sp s).
+    destruct (in_any_order _ us _ near _) as [[t a|t e| |]|]; try exact I; intros c K0.
+    + eapply comes_step; [intros pick; reflexivity | exact (R c K0)].
+    + eapply leads_step; [apply paid_lasting | intros pick; reflexivity | exact (R c K0)].
+  - assert (NoTrial : forall s, nth_error (trials b us) (turn evaluator (next s)) = None).
+    { intros s. apply nth_error_None. pose proof (few_trials b us [] false). pose proof (skips (next s)). unfold trials. lia. }
+    destruct b; cbn [negb].
+    + intros s. unfold tried. rewrite NoTrial. exact (realizes_in_turn _ _ _ _ S _ _ Sp s).
+    + assert (Sv : existsb L.spends vs = true).
+      { unfold free in F. destruct (existsb L.spends vs); [reflexivity|]. rewrite (proj2 Z eq_refl) in F. discriminate. }
+      rewrite Sv. destruct (Nat.leb (L.working vs) 1) eqn:W.
+      * (* A moved operand, and at most one that may do something: the
+           evaluator's order as written against every order of the machine. *)
+        intros s. unfold tried. rewrite NoTrial.
+        refine (Order.realizes_arrange _ _ _ _ _ _ (fun n => L.in_any_order n vs k') _ s). intros n.
+        apply Order.realizes_any_order; [apply same_acting, S | exact (same_settled _ _ S) | apply Nat.leb_le, W | | exact Sp].
+        intros ->. inversion S; subst. discriminate Int.
+      * intros s. unfold tried. rewrite NoTrial. exact (realizes_in_turn _ _ _ _ S _ _ Sp s).
 Qed.
 
 Lemma realizes_argument_list : forall (ev : expr -> exec rv) (ev' : expr -> L.prog rv) es, Forall (fun e => realizes (ev e) (ev' e)) es ->
@@ -507,15 +529,19 @@ Proof.
   intros es sc env ls F. induction F as [|e es He F IH]; intros C SE; [constructor|]. cbn [forallb] in C. split_plain.
   constructor; [apply He; assumption | apply IH; assumption].
 Qed.
-Lemma operand_realized : forall e sc env m p, realizes m p -> same_operand (operand_of N global T sc env e m) (Text.operand_of e p).
+(* The machine's operand rests where NativeUnrSource finds it to
+   (NativeUnrOrder.rests_settled). *)
+Lemma operand_realized : forall e sc env ls m, realizes m (eval' sc ls e) ->
+  same_operand (operand_of N global T sc env e m) (Text.operand_of e (Text.rests N global layout T sc ls e) (eval' sc ls e)).
 Proof.
-  intros e sc env m p M. split; [reflexivity|]. split; [exact M|]. cbn [operand_of spent Text.operand_of L.spends]. split.
+  intros e sc env ls m M. split; [reflexivity|]. split; [exact M|]. cbn [operand_of spent Text.operand_of L.spends]. split; [|split].
   - apply Forall_forall. intros x H. apply in_map_iff in H as [y [<- _]]. apply silent_object.
   - destruct (moved_names e); reflexivity.
+  - exact (Order.rests_settled N global layout T sc ls e).
 Qed.
 Lemma roles_realized : forall es sc env ls, Forall evaluates es -> forallb (plain_expr most) es = true -> linked env ls ->
   same_operands (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval sc env e)) es)
-    (Text.roles_in (Text.drops_self ls) (eval' sc ls) es).
+    (Text.roles_in (Text.drops_self ls) (Text.rests N global layout T sc ls) (eval' sc ls) es).
 Proof.
   intros es sc env ls F. induction F as [|e es He F IH]; intros C SE; [constructor|]. cbn [forallb] in C. split_plain.
   cbn [roles_in Text.roles_in]. rewrite (linked_drops _ _ e SE). destruct (drops_self env e); [apply IH; assumption|].
@@ -523,7 +549,7 @@ Proof.
 Qed.
 Lemma initial_roles_realized : forall es sc env ls, Forall evaluates es -> forallb (plain_expr most) es = true -> linked env ls ->
   same_operands (initial_roles (fun e => operand_of N global T sc env e (eval sc env e)) es)
-    (Text.roles_in (fun _ => false) (eval' sc ls) es).
+    (Text.roles_in (fun _ => false) (Text.rests N global layout T sc ls) (eval' sc ls) es).
 Proof.
   intros es sc env ls F. induction F as [|e es He F IH]; intros C SE; [constructor|]. cbn [forallb] in C. split_plain.
   cbn [initial_roles Text.roles_in]. constructor; [apply operand_realized, He; assumption | apply IH; assumption].
@@ -618,7 +644,7 @@ Proof.
   intros f es [Hf [_ Ff]] He. begin_expression.
   assert (Args : forall (k : list rv -> exec rv) k', (forall rs, realizes (k rs) (k' rs)) ->
     realizes (operands evaluator false (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval sc env e)) es) k)
-      (L.operands false (Text.roles_in (Text.drops_self ls) (eval' sc ls) es) k')).
+      (L.operands false (Text.roles_in (Text.drops_self ls) (Text.rests N global layout T sc ls) (eval' sc ls) es) k')).
   { intros k k' K. apply realizes_operands; [exact (roles_realized es sc env ls (all_expressions _ He) C2 SE) | apply roles_short; assumption | exact K]. }
   destruct f as [| | | | | |x targs|o m|o m| | | | | | | | | | | | |i|o through c i]; try exact (realizes_undefined _ _ _ _ _ _).
   - rewrite eval_call. cbn [Text.eval]. look_up SE; no_rule; [apply Args; assumption|].
@@ -735,9 +761,9 @@ Qed.
 Lemma binary_realized : forall o a b, expression a -> expression b -> evaluates (EBin o a b).
 Proof.
   intros o a b Ha Hb. begin_expression. rewrite eval_binary. cbv zeta.
-  assert (Sa : same_operand (operand_of N global T sc env a (eval sc env a)) (Text.operand_of a (eval' sc ls a)))
+  assert (Sa : same_operand (operand_of N global T sc env a (eval sc env a)) (Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a)))
     by (apply operand_realized, (proj1 Ha); assumption).
-  assert (Sb : same_operand (operand_of N global T sc env b (eval sc env b)) (Text.operand_of b (eval' sc ls b)))
+  assert (Sb : same_operand (operand_of N global T sc env b (eval sc env b)) (Text.operand_of b (Text.rests N global layout T sc ls b) (eval' sc ls b)))
     by (apply operand_realized, (proj1 Hb); assumption).
   assert (Free : forall e, keeps e = true -> spent (operand_of N global T sc env e (eval sc env e)) = [])
     by (intros e H; unfold keeps in H; cbn [operand_of spent]; destruct (moved_names e); [reflexivity | discriminate]).
@@ -750,15 +776,15 @@ Proof.
         then operands evaluator false (map unsequenced [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env b (eval sc env b)])
           (fun rs => match rs with [r; q] => x <- read r ; y <- read q ; v <- binary evaluator o x y ; ret (RVal v) | _ => undefined end)
         else r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary evaluator o x y ; ret (RVal v))
-      (if L.interfere [Text.operand_of a (eval' sc ls a); Text.operand_of b (eval' sc ls b)]
-        then L.operands false (map L.unsequenced [Text.operand_of a (eval' sc ls a); Text.operand_of b (eval' sc ls b)])
+      (if L.interfere [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of b (Text.rests N global layout T sc ls b) (eval' sc ls b)]
+        then L.operands false (map L.unsequenced [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of b (Text.rests N global layout T sc ls b) (eval' sc ls b)])
           (fun rs => match rs with
              | [r; q] => L.sequel (L.read r) (fun x => L.sequel (L.read q) (fun y => L.sequel (L.binary o x y) (fun v => L.done (RVal v))))
              | _ => L.fault Control end)
         else L.sequel (eval' sc ls a) (fun r => L.sequel (L.read r) (fun x => L.sequel (eval' sc ls b) (fun r => L.sequel (L.read r) (fun y =>
           L.sequel (L.binary o x y) (fun v => L.done (RVal v))))))) end).
   { intros H. assert (Both : same_operands [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env b (eval sc env b)]
-        [Text.operand_of a (eval' sc ls a); Text.operand_of b (eval' sc ls b)]) by (constructor; [exact Sa | constructor; [exact Sb | constructor]]).
+        [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of b (Text.rests N global layout T sc ls b) (eval' sc ls b)]) by (constructor; [exact Sa | constructor; [exact Sb | constructor]]).
     destruct o; try exact I; apply andb_prop in H as [Ka Kb]; rewrite <- (same_interfere _ _ Both); (destruct (interfere _); [|exact In]);
       (apply realizes_operands; [constructor; [apply realizes_unsequenced; [exact Sa | exact (Free a Ka)] |
          constructor; [apply realizes_unsequenced; [exact Sb | exact (Free b Kb)] | constructor]] | cbn [map List.length]; exact two | realize]). }

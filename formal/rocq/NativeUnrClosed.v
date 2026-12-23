@@ -1,7 +1,9 @@
 (* The refinement theorem for the host of NativeUnrHost, without a premise.
-   Given its platform the machine is deterministic, so the one complete run that
-   NativeUnrCalls has of a call is the invariant and the length of what is left
-   of it the rank. The history of a Context is read off how it was made. *)
+   Given its platform and the picks of its start the machine is deterministic,
+   so the one complete run of a start is the invariant and the length of what
+   is left of it the rank. NativeUnrCalls has it of every run of a call that it
+   ends as the boundary asks, whatever is picked: so of the run of every start.
+   The history of a Context is read off how it was made. *)
 From Stdlib Require Import List ZArith Bool Arith Lia Wellfounded.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxLogic
   NativeCxxRepresentation NativeKernelEncoding NativeKernelRepresentation NativeKernelImageStorage NativeKernelPublicStack
@@ -35,18 +37,22 @@ Qed.
 
 Lemma moves_once : forall s e t e' t', transition source_host s e t -> transition source_host s e' t' -> e = e' /\ t = t'.
 Proof.
-  intros [d f i|d E x] e t e' t'; cbn [transition source_host moves].
+  intros [d f i sigma|d E sigma n x] e t e' t'; cbn [transition source_host moves].
   - intros [-> ->] [-> ->]. split; reflexivity.
-  - intros (y & S & ->) (y' & S' & ->). rewrite S in S'. injection S' as -> ->. split; reflexivity.
+  - intros (y & Mv & ->) (y' & Mv' & ->). rewrite Mv in Mv'. injection Mv' as -> ->. split; reflexivity.
 Qed.
 Lemma exits_last : forall s o t, observe_exit source_host s = Some o -> ~ successor source_host t s.
 Proof.
-  intros [d f i|d E [c K s|e K s|p]] o t Exit; try discriminate Exit. intros [e (y & S & _)]. discriminate S.
+  intros [d f i sigma|d E sigma n [c K s|e K s|p]] o t Exit; try discriminate Exit. intros [e (y & Mv & _)]. discriminate Mv.
 Qed.
-Lemma walks : forall d E x es y, runs E (entered d) (opened d) x es y -> NativeUnrTarget.path source_host (At d E x) es (At d E y).
+(* The run of the machine with the picks of sigma is the path of the host. *)
+Lemma walks : forall d E sigma n x es y, drawn E (entered d) (opened d) sigma n x es y ->
+  NativeUnrTarget.path source_host (At d E sigma n x) es (At d E sigma (n + length es) y).
 Proof.
-  intros d E x es y R. induction R as [x|x e y es z S _ IH]; [constructor|]. econstructor; [|exact IH].
-  cbn [transition source_host moves]. now exists y.
+  intros d E sigma n x es y R. induction R as [n x|n x e y es z Mv _ IH]; cbn [length].
+  - rewrite Nat.add_0_r. constructor.
+  - econstructor; [|replace (n + S (length es)) with (S n + length es) by lia; exact IH].
+    cbn [transition source_host moves]. now exists y.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -57,35 +63,49 @@ Proof. intros [c im|x]; cbn [entry symbol]; vm_compute; reflexivity. Qed.
 Lemma of_the_kernel : forall octets d checker, octets = source_octets -> load_dispatch octets = Some (d, checker) -> d = captured.
 Proof. intros octets d checker -> L. rewrite dispatch_exact in L. congruence. Qed.
 
-Definition before_call (i : invocation) : configuration source_host := Entry captured (symbol i) i.
-Lemma may_begin : forall i, owed i -> made captured (context_given i) -> start source_host source_octets (symbol i) (before_call i).
-Proof. intros i O M. exists captured, entry_point, i. rewrite entries_found. exact (conj dispatch_exact (conj eq_refl (conj O (conj M eq_refl)))). Qed.
-Lemma beginnings : forall f s, start source_host source_octets f s ->
-  exists i, s = before_call i /\ f = symbol i /\ owed i /\ made captured (context_given i).
+Definition before_call (i : invocation) (sigma : nat -> nat) : configuration source_host := Entry captured (symbol i) i sigma.
+Lemma may_begin : forall i sigma, owed i -> made captured (context_given i) ->
+  start source_host source_octets (symbol i) (before_call i sigma).
 Proof.
-  intros f s (d & checker & i & L & N & O & M & ->). pose proof (of_the_kernel _ _ _ eq_refl L) as ->.
-  rewrite entries_found in N. injection N as <-. exists i. exact (conj eq_refl (conj eq_refl (conj O M))).
+  intros i sigma O M. exists captured, entry_point, i, sigma. rewrite entries_found.
+  exact (conj dispatch_exact (conj eq_refl (conj O (conj M eq_refl)))).
+Qed.
+Lemma beginnings : forall f s, start source_host source_octets f s ->
+  exists i sigma, s = before_call i sigma /\ f = symbol i /\ owed i /\ made captured (context_given i).
+Proof.
+  intros f s (d & checker & i & sigma & L & N & O & M & ->). pose proof (of_the_kernel _ _ _ eq_refl L) as ->.
+  rewrite entries_found in N. injection N as <-. exists i, sigma. exact (conj eq_refl (conj eq_refl (conj O M))).
 Qed.
 
-(* The complete run, seen from before the call. *)
-Lemma whole_path : forall i es o, ending i es o ->
-  NativeUnrTarget.path source_host (before_call i) (Action Control :: es) (At captured (NativeUnrTarget.environment i) (Stopped o)).
-Proof. intros i es o R. econstructor; [split; reflexivity|]. exact (walks _ _ _ _ _ R). Qed.
-Lemma whole_defined : forall i es o, ending i es o -> o <> Undefined -> Forall defined (Action Control :: es).
-Proof. intros i es o R N. constructor; [exact I|]. apply (runs_defined _ _ _ _ _ _ R). congruence. Qed.
+(* The complete run of the start with the picks of sigma, seen from before the
+   call. *)
+Definition drawn_to (i : invocation) (sigma : nat -> nat) (es : list event) (o : outcome state rv) : Prop :=
+  drawn (NativeUnrTarget.environment i) (entered captured) (opened captured) sigma 0 (launched i (symbol i)) es (Stopped o).
+Lemma whole_path : forall i sigma es o, drawn_to i sigma es o ->
+  NativeUnrTarget.path source_host (before_call i sigma) (Action Control :: es)
+    (At captured (NativeUnrTarget.environment i) sigma (length es) (Stopped o)).
+Proof. intros i sigma es o R. econstructor; [split; reflexivity|]. exact (walks _ _ _ _ _ _ _ R). Qed.
+Lemma whole_defined : forall i sigma es o, drawn_to i sigma es o -> o <> Undefined -> Forall defined (Action Control :: es).
+Proof.
+  intros i sigma es o R N. constructor; [exact I|]. apply (runs_defined _ _ _ _ _ _ (drawn_runs _ _ _ _ _ _ _ _ R)). congruence.
+Qed.
 
+(* Every run of a call ends as NativeUnrCalls says, so the one of the start
+   does. *)
 Theorem simulated : native_transition_simulation source_host.
 Proof.
-  intros i s Begins Args Ready. destruct (beginnings _ _ Begins) as (j & -> & _ & _ & _). injection Args as ->.
+  intros i s Begins Args Ready. destruct (beginnings _ _ Begins) as (j & sigma & -> & _ & _ & _). injection Args as ->.
   destruct i as [c im|x].
-  - destruct (check_ends c im Ready) as (es & o & R & Good).
-    refine (follows source_host moves_once exits_last (boundary (Check c im)) _ _ _ o (whole_path _ _ _ R) eq_refl
-      (whole_defined _ _ _ R _) _); [intros ->; exact Good|].
+  - destruct (check_ends c im Ready) as (o & Ends). destruct (leads_drawn _ _ _ _ _ _ Ends sigma 0) as (es & R & Good).
+    cbv beta in Good.
+    refine (follows source_host moves_once exits_last (boundary (Check c im)) _ _ _ o (whole_path _ _ _ _ R) eq_refl
+      (whole_defined _ _ _ _ R _) _); [intros ->; exact Good|].
     destruct o as [t r|t e| |]; try contradiction; [exact Good|].
     destruct Good as [Store (op & part & ds & Seen & Said)]. split; [exact Store|]. exists op, part, ds. split; [right; exact Seen | exact Said].
-  - destruct (define_ends x (represented_from_inputs built_admitted (Define x) Ready)) as (es & o & R & Good & Well).
-    refine (follows source_host moves_once exits_last (boundary (Define x)) _ _ _ o (whole_path _ _ _ R) eq_refl
-      (whole_defined _ _ _ R _) _); [intros ->; exact Well|].
+  - destruct (define_ends x (represented_from_inputs built_admitted (Define x) Ready)) as (o & Ends & Well).
+    destruct (leads_drawn _ _ _ _ _ _ Ends sigma 0) as (es & R & Good). cbv beta in Good.
+    refine (follows source_host moves_once exits_last (boundary (Define x)) _ _ _ o (whole_path _ _ _ _ R) eq_refl
+      (whole_defined _ _ _ _ R _) _); [intros ->; exact Well|].
     destruct Good as [Ran Cause]. split; [exact Ran|]. destruct o as [t r|t e| |]; try exact I.
     destruct Cause as (op & part & ds & Seen & Said). exists op, part, ds. split; [right; exact Seen | exact Said].
 Qed.
@@ -101,8 +121,10 @@ Proof.
   intros v M. induction M as [|x f es o t v M IH O N R Store Read]; intros ds token E.
   - destruct (context_unique _ _ _ _ E) as [<- <-]. constructor.
   - pose proof (entries_found (Define x)) as F. cbn [entry symbol] in F. rewrite F in N. injection N as <-. subst v.
-    exact (After source_host x (before_call (Define x)) _ _ o t ds token (IH _ _ eq_refl)
-      (may_begin (Define x) O M) eq_refl (whole_path (Define x) es o R) eq_refl Store Read).
+    (* The run that made it took some picks: it is the run of their start. *)
+    destruct (runs_drawn _ _ _ _ _ _ R 0 (fun _ => 0)) as (sigma & _ & D).
+    exact (After source_host x (before_call (Define x) sigma) _ _ o t ds token (IH _ _ eq_refl)
+      (may_begin (Define x) sigma O M) eq_refl (whole_path (Define x) sigma es o D) eq_refl Store Read).
 Qed.
 
 (* A caller that owes no more than C++ asks has what the refinement needs. *)
@@ -118,8 +140,8 @@ Qed.
    with a definition of the constant five. *)
 Lemma check_begins : exists s, start source_host source_octets entry_point s.
 Proof.
-  destruct sample_input as [im (Image & _ & Tables)]. exists (before_call (Check sample im)).
-  exact (may_begin (Check sample im) (conj Image Tables) (Empty captured)).
+  destruct sample_input as [im (Image & _ & Tables)]. exists (before_call (Check sample im) (fun _ => 0)).
+  exact (may_begin (Check sample im) (fun _ => 0) (conj Image Tables) (Empty captured)).
 Qed.
 Definition offer : extension := NativeKernelDefinitionWitnesses.offer_five plain_platform.
 Lemma offer_image : exists owners im, definition_image offer owners im.
@@ -136,12 +158,14 @@ Proof.
   split; [exact NativeKernelDefinitionWitnesses.start_below|]. split; [intros p E; discriminate E | exact offer_image].
 Qed.
 Lemma define_begins : exists s, start source_host source_octets define_point s.
-Proof. exists (before_call (Define offer)). exact (may_begin (Define offer) offer_owed (Empty captured)). Qed.
+Proof.
+  exists (before_call (Define offer) (fun _ => 0)). exact (may_begin (Define offer) (fun _ => 0) offer_owed (Empty captured)).
+Qed.
 
 Theorem entered_from_callers : native_entry_contract source_host.
 Proof.
   intros f Public. split; [destruct Public as [->| ->]; [exact check_begins | exact define_begins]|].
-  intros s Begins. destruct (beginnings _ _ Begins) as (i & -> & -> & O & M). exists i.
+  intros s Begins. destruct (beginnings _ _ Begins) as (i & sigma & -> & -> & O & M). exists i.
   split; [reflexivity|]. split; [reflexivity|]. split; [exact (owed_physical i O)|].
   destruct i as [c im|x]; exact (made_history _ M _ _ eq_refl).
 Qed.

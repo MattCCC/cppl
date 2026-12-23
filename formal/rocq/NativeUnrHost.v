@@ -3,9 +3,11 @@
    every state in which a caller may enter check or Context::define. The bytes
    are lexed, parsed and resolved, and the two functions found by their names,
    when a run starts; the evaluator of that text does not occur, nor a depth or
-   an outcome of one. The answers of the allocator and the orders in which
-   unordered operands run belong to the platform of a start, and every platform
-   has its starts. *)
+   an outcome of one. The answers of the allocator and the orders the machine
+   asks the platform for belong to the platform of a start, the orders it asks
+   nobody for (NativeUnrMachine.Arrange) to a sequence of picks of the start,
+   and every platform and every sequence has its starts. A Context is made by a
+   run in which the picks are any. *)
 From Stdlib Require Import String List ZArith Bool Arith.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform
   NativeCxxMachine NativeCxxLogic NativeCxxElaboration NativeCxxSemantics NativeKernelEncoding NativeKernelPublicStack
@@ -70,23 +72,26 @@ Inductive made (d : dispatch) : value -> Prop :=
 Definition context_given (i : invocation) : value :=
   match i with Check c _ => enc_context (definitions c) (revision c) | Define x => context_before x end.
 
-(* Before the call, and the machine from then on. *)
+(* Before the call, and the machine from then on. The orders the platform is
+   not asked for are those of sigma, a sequence fixed in the start: the n-th
+   transition of the machine takes sigma n for its pick. So a start has one
+   run, and there is a start for every sequence. *)
 Inductive situation : Type :=
-| Entry (d : dispatch) (f : positive) (i : invocation)
-| At (d : dispatch) (E : platform) (x : config).
+| Entry (d : dispatch) (f : positive) (i : invocation) (sigma : nat -> nat)
+| At (d : dispatch) (E : platform) (sigma : nat -> nat) (n : nat) (x : config).
 
 Definition begins (octets : list (list N * list N)) (f : positive) (s : situation) : Prop :=
-  exists d checker i, load_dispatch octets = Some (d, checker) /\ entry d i = Some f /\
-    owed i /\ made d (context_given i) /\ s = Entry d f i.
+  exists d checker i sigma, load_dispatch octets = Some (d, checker) /\ entry d i = Some f /\
+    owed i /\ made d (context_given i) /\ s = Entry d f i sigma.
 Definition moves (s : situation) (e : event) (t : situation) : Prop :=
   match s with
-  | Entry d f i => e = Action Control /\ t = At d (NativeUnrTarget.environment i) (launched i f)
-  | At d E x => exists y, step E (entered d) (opened d) x = Some (e, y) /\ t = At d E y
+  | Entry d f i sigma => e = Action Control /\ t = At d (NativeUnrTarget.environment i) sigma 0 (launched i f)
+  | At d E sigma n x => exists y, step E (entered d) (opened d) (sigma n) x = Some (e, y) /\ t = At d E sigma (S n) y
   end.
 
 Definition source_host : semantics := {|
   configuration := situation;
   start := begins;
-  observe_arguments := fun s => match s with Entry _ _ i => Some i | At _ _ _ => None end;
+  observe_arguments := fun s => match s with Entry _ _ i _ => Some i | At _ _ _ _ _ => None end;
   transition := moves;
-  observe_exit := fun s => match s with At _ _ (Stopped o) => Some o | _ => None end |}.
+  observe_exit := fun s => match s with At _ _ _ _ (Stopped o) => Some o | _ => None end |}.

@@ -253,8 +253,65 @@ Definition variable_named (sc : scope) (env : links) (x : string) : prog rv :=
 (* The function a lambda passes to itself is no operand. *)
 Definition drops_self (env : links) (e : expr) : bool :=
   match e with EId x _ => match assoc x env with Some (LFun _) => true | _ => false end | _ => false end.
-Definition operand_of (e : expr) (m : prog rv) : operand :=
-  Operand (role_of e) (match moved_names e with [] => false | _ => true end) m.
+Definition operand_of (e : expr) (still : bool) (m : prog rv) : operand :=
+  Operand (role_of e) (match moved_names e with [] => false | _ => true end) still m.
+(* An operand that does nothing: a literal, the name of an object, a member of
+   one that is no reference, such a name given up, or a braced value of one
+   element that is itself a value and is converted without a step. What it
+   hands on is read off the names in scope and off no store. *)
+Fixpoint resting (sc : scope) (env : links) (e : expr) : option rv :=
+  match e with
+  | EInt z s => match literal_value z s with Some v => Some (RVal v) | None => None end
+  | EBool b => Some (RVal (VBool b))
+  | EChr c => Some (RVal (VInt KChar c))
+  | ENull => Some (RVal (VPtr None))
+  | EThis => match this_place env with Some p => Some (RVal (VPtr (Some p))) | None => None end
+  | EId x _ =>
+      if String.eqb x "std::is_same_v" then None else
+      match assoc x env with
+      | Some (LObj _ p) | Some (LRef _ p) => Some (RLoc p)
+      | Some _ => None
+      | None =>
+          if existsb (fun f => String.eqb (fld_name f) x) (fields_of_class N (sc_class sc)) then
+            match this_place env, intern x with
+            | Some p, Some f => if member_of x (reference_fields T) then None else Some (RLoc (member p f))
+            | _, _ => None
+            end
+          else match enumerator N sc x with
+          | Some v => Some (RVal v)
+          | None => match scoped_lookup global sc x with Some v => Some (RVal v) | None => None end
+          end
+      end
+  | EMember a f =>
+      if member_of f (reference_fields T) then None else
+      match resting sc env a, intern f with
+      | Some (RLoc p), Some s => Some (RLoc (member p s))
+      | Some (RMove p), Some s => Some (RMove (member p s))
+      | _, _ => None
+      end
+  | ECall (EId f []) [a] =>
+      if gives_up f && negb (drops_self env a) then
+        match assoc f env, resting sc env a with
+        | None, Some r => Some match r with RLoc p => RMove p | _ => r end
+        | _, _ => None
+        end
+      else None
+  | EBraced t [a] =>
+      if drops_self env a then None else
+      match resolved sc t, resting sc env a with
+      | Some u, Some (RVal v) =>
+          if aggregate T u 1 then
+            match u with
+            | RSpan | RStr | RVec _ => None
+            | _ => match coerce layout conversion_depth u (VInit [v]) with Some w => Some (RVal w) | None => None end
+            end
+          else None
+      | _, _ => None
+      end
+  | _ => None
+  end%list.
+Definition rests (sc : scope) (env : links) (e : expr) : bool :=
+  match resting sc env e with Some _ => true | None => false end.
 
 (* Type arguments; the class of a generic lambda's parameter is its object's. *)
 Fixpoint type_arguments {A} (sc : scope) (env : links) (ts : list cty) (k : list (option rty) -> prog A) : prog A :=
@@ -301,10 +358,10 @@ Definition lambda_result (sc : scope) (r : option cty) : option result_kind :=
 
 (* The arguments of a call that are operands, each with how it is evaluated,
    and the elements of a braced list, which are initialized in order. *)
-Definition roles_in (skip : expr -> bool) (one : expr -> prog rv) : list expr -> list operand :=
+Definition roles_in (skip still : expr -> bool) (one : expr -> prog rv) : list expr -> list operand :=
   fix roles es := match es with
     | [] => []
-    | e :: es => if skip e then roles es else operand_of e (one e) :: roles es end%list.
+    | e :: es => if skip e then roles es else operand_of e (still e) (one e) :: roles es end%list.
 Definition argument_list (one : expr -> prog rv) : list expr -> prog (list value) :=
   fix values es := match es with
     | [] => done []
@@ -319,7 +376,7 @@ Definition instance (sc : scope) (env : links) (e : expr) : place -> prog rv :=
 
 (* Expressions. *)
 Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
-  let evals es k := operands false (roles_in (drops_self env) (eval sc env) es) k in
+  let evals es k := operands false (roles_in (drops_self env) (rests sc env) (eval sc env) es) k in
   match e with
   | EInt z s => v <- given Integer (literal_value z s) ; done (RVal v)
   | EBool b => done (RVal (VBool b))
@@ -348,7 +405,7 @@ Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
   | EList es => vs <- argument_list (eval sc env) es ; done (RVal (VInit vs))
   | EBraced t es =>
       match resolved sc t with
-      | Some u => operands true (roles_in (drops_self env) (eval sc env) es)
+      | Some u => operands true (roles_in (drops_self env) (rests sc env) (eval sc env) es)
           (fun rs => v <- constructed u true rs ; done (RVal v))
       | None => fault Construct
       end
@@ -370,7 +427,7 @@ Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
   (* The operands of a shift are ordered ([expr.shift]/4), those of the other
      operators unsequenced. *)
   | EBin op a b =>
-      let us := [operand_of a (eval sc env a); operand_of b (eval sc env b)]%list in
+      let us := [operand_of a (rests sc env a) (eval sc env a); operand_of b (rests sc env b) (eval sc env b)]%list in
       if match op with BShl | BShr => false | _ => interfere us end
       then operands false (map unsequenced us) (fun rs => match rs with
              | [r; q] => x <- read r ; y <- read q ; v <- binary op x y ; done (RVal v)
@@ -431,7 +488,7 @@ Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
 
 (* An initializer of an object of type t. *)
 Definition init_value (sc : scope) (env : links) (t : rty) (i : init) : prog value :=
-  let roles := roles_in (fun _ => false) (eval sc env) in
+  let roles := roles_in (fun _ => false) (rests sc env) (eval sc env) in
   match i with
   | INone => if aggregate T t 0 then given Construct (fresh layout 8 t) else fault Construct
   | IEq e => r <- eval sc env e ; into layout t r

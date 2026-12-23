@@ -49,28 +49,37 @@ outcome of the interpreter whose runs the bottom-up proofs are about.
 | --- | --- |
 | Program | `load_dispatch` applied to the bytes given to `start`. They are lexed, parsed and resolved, and `check` and `Context::define` are found by name. |
 | Starts | `begins`: every platform, store and argument that meets `owed`, with a Context that `made` accounts for. `owed` asks for arguments that are alive, have not been moved from and lie in memory as an image says. `made` is the default Context, or what a call of `define` left behind, whether it returned or threw. |
-| Steps | `NativeUnrMachine.step`: one access, creation or end of an object, request for storage, choice of an order, call, turn of a loop, throw or step of unwinding. The first operation without a meaning is a `Fault`. |
+| Steps | `NativeUnrMachine.step`: one access, creation or end of an object, request for storage, choice of an order, call, turn of a loop, throw or step of unwinding. The first operation without a meaning is a `Fault`. A step takes a number, the pick, and only the arrangement of a group with a moved operand reads it. |
 | Text | `NativeUnrSource` gives each form of the C++ subset its operations and `NativeUnrLibrary` those of each library operation. A function is entered when it is called. A loop is stepped for as long as it goes on, so one without an end would be an infinite path. |
 | Exits | The value returned or the exception, with the store after all cleanup. |
 
-The answers of the allocator and the order of each group of operands belong to
-the platform of a start. Every platform has its starts.
+The answers of the allocator and the order of each group of operands without
+a moved operand belong to the platform of a start. A group with a moved
+operand is taken in the order its step picks where at most one of its operands
+takes a step ([which groups](#the-groups-that-stay-as-written)), and a start
+fixes the picks of all its steps as a sequence. Every platform has its starts
+with every sequence.
 
-Four results say that the starts and steps leave nothing out:
+Five results say that the starts and steps leave nothing out:
 
 * `NativeUnrAdequacy.reached_calls_begin`: a program that begins with nothing
   and does to its objects what C++ lets it do, calls of the two functions
   included, makes each call within the contract from a start.
   `every_check_begins` and `every_define_begins` find the memory image and the
   logical context for such a call.
-* `NativeUnrAdequacy.chosen_on_the_way`: a run in which each order and each
-  answer of the allocator is chosen when it is asked for is the run of a start,
-  so it is defined and meets the postcondition.
+* `NativeUnrAdequacy.chosen_on_the_way`: a run in which each order, each pick
+  and each answer of the allocator is chosen when it is asked for is the run of
+  a start, so it is defined and meets the postcondition.
+* `NativeUnrOrder.orders_are_picks` and `NativeUnrAdequacy.every_order_taken`:
+  every order of a group that is arranged is the order of some pick, and where
+  the run of a start comes to such a group, a start with the same picks up to
+  there takes it in that order. By `ends_alike` the runs of a call end in the
+  same way whatever is picked.
 * `NativeUnrMachine.progress` and `NativeUnrChoices.undefined_faults`: only an
   exit has no next step, and undefined behavior is always preceded by a `Fault`.
 * `NativeUnrScenarios` computes complete runs from starts: a publication, a
-  refusal, an exhausted allocator, and a `define` whose Context a `check` then
-  publishes under.
+  refusal, an exhausted allocator, a `define` whose Context a `check` then
+  publishes under, and a `check` whose run arranges a group (`pick_occurs`).
 
 ## The proof
 
@@ -78,9 +87,9 @@ Four results say that the starts and steps leave nothing out:
 | --- | --- |
 | `NativeUnrClosed.kernel_refined` | `m7_from_local_rules` with the two theorems below |
 | `NativeUnrClosed.entered_from_callers` | The entry contract. `made_history` reads the ancestry of a Context off how it was made. |
-| `NativeUnrClosed.simulated` | The transition simulation. Given its platform the machine is deterministic. The complete run of a call is the invariant and the length of its rest the rank. |
-| `NativeUnrCalls.check_ends`, `define_ends` | The complete run of each call, from `NativeUnrRun.call_runs` and the bottom-up proofs `check_replayable`, `type_of_ok`, `describe_kind_holds`, `check_under_holds`, `source_definition_terminates` and `source_definition_refinement` |
-| `NativeUnrRun.call_runs` | Where the interpreter ends at some depth, the machine ends in the same way. `NativeUnrRealize` proves it for the library and `NativeUnrProgram` for the text, by induction over the syntax. |
+| `NativeUnrClosed.simulated` | The transition simulation. Given its platform and the picks of its start the machine is deterministic (`moves_once`). The complete run of a start is the invariant and the length of its rest the rank. |
+| `NativeUnrCalls.check_ends`, `define_ends` | Every run of each call ends as the boundary asks, whatever is picked (`NativeUnrMachine.leads`), from `NativeUnrRun.call_runs` and the bottom-up proofs `check_replayable`, `type_of_ok`, `describe_kind_holds`, `check_under_holds`, `source_definition_terminates` and `source_definition_refinement` |
+| `NativeUnrRun.call_runs` | Where the interpreter ends at some depth, every run of the machine ends in the same way. `NativeUnrRealize` proves it for the library, `NativeUnrOrder` for a group that is arranged and `NativeUnrProgram` for the text, by induction over the syntax. |
 | `NativeUnrContexts.contexts_after` | After `define` every Context in the store is the one written or was there before. |
 | `NativeUnrScope.m7_from_local_rules` | `NativeUnrHistory.refinement_from_history` and `NativeUnrScope.all_starts`. `from_ancestry` recovers `define_builds` by induction over the earlier calls. |
 | `NativeUnrKernel.refinement_from_steps` | `NativeUnrCompose.compose` with `built_admitted` and `source_definition_refinement` |
@@ -116,9 +125,11 @@ does to the registered obligations. For the host this means:
   short program over whole objects, not a sequence of accesses to their
   representation (`library-primitives`, `standard-library`, `special-members`,
   `frame-length`, `sorted-merge`).
-* The operands of a group from which an object is moved run in source order, and
-  parameters are initialized after all arguments (`evaluation-order`). The
-  order of every other group is the platform's.
+* A group from which an object is moved runs in source order where two or more
+  of its operands take a step, and parameters are initialized after all
+  arguments (`evaluation-order`). Where at most one operand takes a step the
+  group runs in every order, and the order of a group without a moved operand
+  is the platform's.
 * Compiler, ABI, stack depth, exception storage, single thread and data model
   (`host-compiler`, `limits`, `exception-storage`, `single-thread`,
   `data-model`) lie below the machine.
@@ -137,7 +148,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 
 | Row | What closes it | State |
 | --- | --- | --- |
-| `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | open |
+| `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | proved for a group in which at most one operand takes a step (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), with `kernel_refined` for the machine that arranges it. Open for the 16 groups of `NativeUnrOrderSurvey.as_written` ([below](#the-groups-that-stay-as-written)) and for the parameters |
 | `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), and `kernel_refined` for it by `NativeUnrAdaptive.adaptive` | the lemma is proved; the member functions run from their text with a contract for each ([what is proved](#what-is-proved-of-framebuffer)); the host that joins them to client code is not written |
 | `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
 | `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
@@ -148,6 +159,49 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | `context-place` | A place of a Context reached through an element, an optional or an owning pointer that stays valid when its definitions grow, and `define_refines` for such places | open |
 | `revision-tokens` | The end of an object and the functions of a caller in what `NativeKernelReachedTokens` lets a caller reach | open |
 | `limits` | A bound on the nesting of calls in a run by the limits of its call, so that the stack a run needs is a stated demand on the platform | open |
+
+### The groups that stay as written
+
+An operand rests if it takes no step: a literal, `this`, the name of an
+object, a member that is no reference, such a name given to `std::move` or
+`std::forward`, or a braced value of one value. `NativeUnrSource.resting`
+decides it from the names in scope, and what such an operand hands on no store
+decides (`NativeUnrOrder.rests_settled`). `NativeUnrLibrary.operands` arranges
+a group with a moved operand in which at most one operand does not rest: the
+step takes the order from its pick, every permutation is the order of some
+pick (`picks_are_orders`, `orders_are_picks`), and in each of them the machine
+ends as the interpreter ends in source order (`realizes_any_order`).
+
+`NativeUnrOrderSurvey` counts the groups of the kernel by the form of their
+operands, with a name taken for an object. The 457 functions that run from
+their text have 81 groups with a moved operand. In 65 of them at most one
+operand does not rest (`counted`). The 16 others run as written
+(`as_written`):
+
+| Functions | Group | Times |
+| --- | --- | --- |
+| `Reader::read`, `normalize_primitive` | `sum(std::move(*lhs), *rhs, ...)` | 3 |
+| `normalize_primitive` | `less(type, std::move(operands[i]), std::move(operands[j]))` | 4 |
+| `f1`, `f2` | `Term::float_primitive(op, Type::floating(f), {std::move(a), ...})` | 2 |
+| `all2`, `all3`, `induction_step` | `Proposition::for_all(Type{t}, ...)` over a call with a moved argument | 3 |
+| `strip_natural_guard` | `Proposition::for_all(all->binder, std::move(*rest))`, `Proposition::implication(*implication->premise, std::move(*rest))` | 2 |
+| `shift`, `instantiate` | `Term::primitive(primitive->op, primitive->type, std::move(arguments))` | 2 |
+
+`realizes_any_order` is false of such a group as it stands. The interpreter has
+an outcome for the source order alone, and that does not fix the outcome of
+another order where two operands take steps: the first may throw in a store in
+which the second, taken first, has no meaning. Two changes would close these
+groups:
+
+* The interpreter takes the order of such a group from the platform, as
+  `NativeCxxOperands.among` does where nothing is moved from. The bottom-up
+  proofs then have to hold in every order of the sixteen groups, and the
+  machine asks the platform as it does for the other groups.
+* The text names all operands but one before the call. That is a change in
+  `kernel/`.
+
+Parameters are still initialized after all arguments. `NativeCxxUnits` has the
+rule for arguments as units, and no host runs them so.
 
 ### One platform for a host that answers itself
 
