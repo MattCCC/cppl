@@ -247,7 +247,7 @@ laid_out arm_statements 1 '            exact the_first_one;'
 laid_out arm_statements 1 '            exact same_number(first_number, second_number * second_number + 1u);'
 laid_out arm_statements 1 '        let the_first_one = same_number('
 laid_out arm_statements 1 '        exact same_number(first_number, first_number);'
-laid_out arm_statements 1 '                exact stays(n, sizeof("a string literal is never parted, however far beyond the end of a line it reaches, in an arm"));'
+laid_out arm_statements 1 '                        "a string literal is never parted, however far beyond the end of a line it reaches, in an arm"));'
 laid_out arm_statements 1 '                    exact stays(n, 2ul + 2ul);'
 laid_out arm_statements 1 '            assume none : n  ==  0u;'
 

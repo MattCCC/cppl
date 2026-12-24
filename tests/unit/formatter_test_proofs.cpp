@@ -290,7 +290,9 @@ CPPL_TEST(a_long_string_literal_in_an_arm_stays_whole) {
                   "{\n"
                   "    induction n {\n"
                   "        zero => {\n"
-                  "            exact named(n * n, " +
+                  "            exact named(\n"
+                  "                n * n,\n"
+                  "                " +
                       literal +
                       ");\n"
                       "        }\n"

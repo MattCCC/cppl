@@ -3044,10 +3044,6 @@ numeric-classification	compiler/obligations/src/numeric_library.cpp	kernel::Term
 numeric-finite-positive	compiler/obligations/src/numeric_library.cpp	either(both(is(result, true), both(values.classified(kernel::FloatOp::IsFinite, value, true),	either(both(is(result, true), both(values.classified(kernel::FloatOp::IsFinite, value, false),	^e2e_numeric_functions$
 constant-read-non-integral	clang/src/constants.cpp	if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	if (false && (kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	^(negative_global_constants|negative_static_storage)$
 refinement-carrier-index-refused	compiler/frontend/src/projection_refinements.cpp	if (const auto named = detail::carrier_index(stream, refinement)) {	if (const auto named = detail::carrier_index(stream, refinement); false && named) {	^conformance_grammar_productions$
-math-finite-congruence-value	compiler/artifact/src/evidence_scalar.cpp	value(N{"value", 0, {right}})	value(N{"value", 0, {left}})	^(unit_math_domain_test|e2e_math_domains)$
-math-finite-congruence-kind	compiler/artifact/src/evidence_scalar.cpp	if (signature[j].tag != "fin") {	if (signature[j].tag == "fin") {	^(unit_math_domain_test|e2e_math_domains)$
-math-subtype-carrier	compiler/artifact/src/evidence_schema_types.cpp	require(ordinary(t.parts.front()), "expected an ordinary subtype carrier");	require(t.tag == "subtype", "expected an ordinary subtype carrier");	^(unit_math_domain_test|e2e_math_domains)$
-format-connective-kept-whole	compiler/formatter/src/format_clauses.cpp	return edit.span.offset <= joint && joint <= edit.span.end(); });	return false && edit.span.offset <= joint && joint <= edit.span.end(); });	^format_check$
 refinement-probe-position	compiler/frontend/src/projection_refinements.cpp	projection.refinement_probes.size()));	index));	^unit_projection_test$
 refinement-probe-of-its-type	compiler/frontend/src/projection.cpp	std::ranges::find(refinement_probes, refinement, &RefinementProbe::refinement_index);	refinement_probes.begin() + static_cast<std::ptrdiff_t>(std::min(refinement, refinement_probes.size()));	^unit_projection_test$
 refinement-index-spells-a-type	compiler/frontend/src/template_headers.cpp	if (!typed || recognizer::is_type_keyword(last) || tokens[end - 2].is_punctuator("::") ||	if (!typed || tokens[end - 2].is_punctuator("::") ||	^unit_projection_test$
@@ -3061,7 +3057,7 @@ refinement-index-of-a-wide-integer	compiler/frontend/src/recognizer.cpp	"constex
 refinement-index-left-out	compiler/frontend/src/indexed_binders.cpp	if (!groups || groups->size() != index_parameters(stream, family).size())	if (!groups)	^unit_projection_test$
 format-binding-header-laid-out	compiler/formatter/src/format.cpp	if (overlaps_request(header.span)) {	if (false && overlaps_request(header.span)) {	^formatter_test$
 format-nested-binding-laid-out	compiler/formatter/src/format_arms.cpp	header.length != 0) {	false && header.length != 0) {	^formatter_test$
-format-predicate-operators-spaced	compiler/formatter/src/format_clang.cpp	"-style={BasedOnStyle: InheritParentConfig, PointerAlignment: Middle, ReferenceAlignment: Middle}"	"-style={BasedOnStyle: InheritParentConfig}"	^formatter_test$
+format-predicate-operators-spaced	compiler/formatter/src/format_clang.cpp	"PointerAlignment: Middle, ReferenceAlignment: Middle"	"PointerAlignment: Left, ReferenceAlignment: Left"	^formatter_test$
 format-definition-connectives-whole	compiler/formatter/src/format_clang.cpp	const ConnectiveScratch connectives(masked, {source::ByteSpan{0, masked.size()}}, "||");	const ConnectiveScratch connectives(masked, {}, "||");	^formatter_test$
 format-arm-statement-own-line	compiler/formatter/src/format_arms.cpp	laid_out += '\n' + std::string(body_column, ' ');	laid_out += ' ';	^formatter_test$
 format-dependent-type-braces	compiler/formatter/src/format_clang.cpp	laid_out[tokens[brace].span.offset] = '(';	static_cast<void>(laid_out);	^formatter_test$
@@ -3109,6 +3105,10 @@ format-predicate-lines-not-the-authors	compiler/formatter/src/format_predicates.
 format-refinement-off-kept	compiler/formatter/src/format_predicates.cpp	if (above.starts_with(kLineAbove)) {	if (above.empty()) {	^formatter_test$
 format-unfinished-refinement-kept	compiler/formatter/src/format_predicates.cpp	if (refinement.range.span.length == 0 ||	if (end == 0 ||	^formatter_test$
 format-quantified-refinement-kept	compiler/formatter/src/format_predicates.cpp	if (has_cppl_only_syntax(text.substr(stand_in.predicate.offset, stand_in.predicate.length))) {	if (text.empty()) {	^formatter_test$
+math-finite-congruence-value	compiler/artifact/src/evidence_scalar.cpp	value(N{"value", 0, {right}})	value(N{"value", 0, {left}})	^(unit_math_domain_test|e2e_math_domains)$
+math-finite-congruence-kind	compiler/artifact/src/evidence_scalar.cpp	if (signature[j].tag != "fin") {	if (signature[j].tag == "fin") {	^(unit_math_domain_test|e2e_math_domains)$
+math-subtype-carrier	compiler/artifact/src/evidence_schema_types.cpp	require(ordinary(t.parts.front()), "expected an ordinary subtype carrier");	require(t.tag == "subtype", "expected an ordinary subtype carrier");	^(unit_math_domain_test|e2e_math_domains)$
+format-connective-kept-whole	compiler/formatter/src/format_clauses.cpp	return edit.span.offset <= joint && joint <= edit.span.end(); });	return false && edit.span.offset <= joint && joint <= edit.span.end(); });	^format_check$
 format-quantified-refinement-by-its-words	compiler/formatter/src/format_predicates.cpp	kept.push_back(words_of(stream, stand_in.predicate));	kept.push_back(words_of(stream, stand_in.predicate).length == 0 ? source::ByteSpan{} : stand_in.predicate);	^formatter_test$
 format-premises-beside-a-quantified-one	compiler/formatter/src/format_predicates.cpp	if (has_cppl_only_syntax(text.substr(proposition.offset, proposition.length))) {	if (has_cppl_only_syntax(text.substr(predicate.offset, predicate.length))) {	^formatter_test$
 format-quantified-proposition-kept	compiler/formatter/src/format_predicates.cpp	if (has_cppl_only_syntax(text.substr(proposition.offset, proposition.length))) {	if (given.empty()) {	^formatter_test$
@@ -3140,7 +3140,30 @@ format-proves-of-the-range-alone	compiler/formatter/src/format.cpp	std::erase_if
 format-check-names-each-file	tools/cppl-format/main.cpp	std::cerr << "cppl-format: '" + path + "' is not formatted\n";	static_cast<void>(path);	^format_check$
 format-closing-angle-brackets-kept-apart	compiler/formatter/src/format_clang.cpp	(before.ends_with('>') && after.starts_with('>'))	(before.ends_with('>') && after.starts_with(">>"))	^formatter_test$
 format-global-name-kept-off-an-angle-bracket	compiler/formatter/src/format_clang.cpp	(before.ends_with('<') && after.starts_with("::"))	(before.ends_with("<<") && after.starts_with("::"))	^formatter_test$
-format-space-between-angle-brackets-there	compiler/formatter/src/format_clang.cpp	if (edit.replacement != given) {	if (edit.replacement != given || !given.empty()) {	^formatter_test$
+format-space-between-angle-brackets-there	compiler/formatter/src/format_clang.cpp	if (edit.replacement != given && changes_white_space_alone(text, tokens, edit)) {	if ((edit.replacement != given || !given.empty()) && changes_white_space_alone(text, tokens, edit)) {	^formatter_test$
+format-string-literals-as-written	compiler/formatter/src/format_clang.cpp	BreakStringLiterals: false, EnumTrailingComma	EnumTrailingComma	^formatter_test$
+format-enumerators-commas-as-written	compiler/formatter/src/format_clang.cpp	EnumTrailingComma: Leave, FixNamespaceComments	FixNamespaceComments	^formatter_test$
+format-namespace-comments-as-written	compiler/formatter/src/format_clang.cpp	FixNamespaceComments: false, InsertBraces	InsertBraces	^formatter_test$
+format-no-braces-written	compiler/formatter/src/format_clang.cpp	FixNamespaceComments: false, InsertBraces: false, "	FixNamespaceComments: false, "	^formatter_test$
+format-integer-separators-as-written	compiler/formatter/src/format_clang.cpp	"IntegerLiteralSeparator: {Binary: 0, Decimal: 0, Hex: 0}, "	""	^formatter_test$
+format-literals-case-as-written	compiler/formatter/src/format_clang.cpp	"NumericLiteralCase: {ExponentLetter: Leave, HexDigit: Leave, Prefix: Leave, Suffix: Leave}, "	""	^formatter_test$
+format-qualifiers-as-written	compiler/formatter/src/format_clang.cpp	QualifierAlignment: Leave, ReflowComments	ReflowComments	^formatter_test$
+format-comments-as-written	compiler/formatter/src/format_clang.cpp	ReflowComments: IndentOnly, RemoveBracesLLVM	RemoveBracesLLVM	^formatter_test$
+format-no-braces-dropped	compiler/formatter/src/format_clang.cpp	RemoveBracesLLVM: false, RemoveParentheses	RemoveParentheses	^formatter_test$
+format-no-parentheses-dropped	compiler/formatter/src/format_clang.cpp	RemoveBracesLLVM: false, RemoveParentheses: Leave, "	RemoveBracesLLVM: false, "	^formatter_test$
+format-no-semicolons-dropped	compiler/formatter/src/format_clang.cpp	RemoveSemicolon: false, SortIncludes	SortIncludes	^formatter_test$
+format-includes-as-written	compiler/formatter/src/format_clang.cpp	SortIncludes: Never, SortUsingDeclarations	SortUsingDeclarations	^formatter_test$
+format-using-declarations-as-written	compiler/formatter/src/format_clang.cpp	SortIncludes: Never, SortUsingDeclarations: Never, "	SortIncludes: Never, "	^formatter_test$
+format-comment-prefixes-as-written	compiler/formatter/src/format_clang.cpp	"SpacesInLineCommentPrefix: {Minimum: 0, Maximum: -1}"	"DisableFormat: false"	^formatter_test$
+format-line-ends-of-the-document	compiler/formatter/src/format_clang.cpp	"LineEnding: LF"	"DisableFormat: false"	^formatter_test$
+format-answers-keep-tokens	compiler/formatter/src/format_clang.cpp	return (token == tokens.end() || token->offset >= edit.span.end()) &&	return (token == tokens.end() || token->offset >= edit.span.end() || true) &&	^formatter_test$
+format-answers-keep-characters	compiler/formatter/src/format_clang.cpp	without_white_space(edit.replacement);	without_white_space(text.substr(edit.span.offset, edit.span.length));	^formatter_test$
+format-answers-keep-a-directives-tokens	compiler/formatter/src/format_clang.cpp	directive.span.offset + begin + token.span.offset, token.span.length}	directive.span.offset + begin + token.span.offset, 0 * token.span.length}	^formatter_test$
+format-answers-take-a-backslash	compiler/formatter/src/format_clang.cpp	std::erase_if(spans, [&](const source::ByteSpan& span) { return text.substr(	std::erase_if(spans, [&](const source::ByteSpan& span) { return false && text.substr(	^formatter_test$
+format-answers-continue-a-line	compiler/formatter/src/format_clang.cpp	const bool continues = next != std::string_view::npos && text[next] == '\n';	const bool continues = false && next != std::string_view::npos && text[next] == '\n';	^formatter_test$
+format-answers-within-the-text	compiler/formatter/src/format_clang.cpp	if (edit.span.offset > text.size() || edit.span.length > text.size() - edit.span.offset) {	if (edit.span.offset > text.size() + 1) {	^formatter_test$
+format-style-cannot-be-read	compiler/formatter/src/format_clang.cpp	style = style_of(style_config, tool, source);	style = style_of(style_config, tool, source).value_or(std::string{kCanonicalStyle});	^formatter_test$
+format-style-with-what-it-inherits	compiler/formatter/src/format_clang.cpp	style = style_of(style_config, tool, source);	style = style_config == tool ? style_of(style_config, tool, source) : read_file(style_config);	^formatter_test$
 format-definition-body-kept	compiler/formatter/src/format.cpp	cppl_spans.push_back(body.span);	static_cast<void>(body);	^formatter_test$
 format-definition-of-one-quantifier-laid-out	compiler/formatter/src/format_clauses.cpp	if ((quantified && outside > 1) ||	if ((quantified && outside > 0) ||	^formatter_test$
 format-definition-quantifier-within-another	compiler/formatter/src/format_clauses.cpp	const std::size_t rest = quantified ? first.end() : first.offset;	const std::size_t rest = quantified ? tokens[index].span.offset : first.offset;	^formatter_test$

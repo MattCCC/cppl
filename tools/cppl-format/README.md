@@ -18,6 +18,14 @@ Ordinary C++ layout (indentation, line width, brace style, spacing) is
 delegated entirely to `clang-format`, using the repository's `.clang-format`
 by default. `cppl-format` does not reimplement any of that.
 
+It changes white space alone there. Whatever the configuration asks,
+`clang-format` is kept from all that would change a token or a comment:
+`cppl-format` sorts no `#include` and no `using` declaration, moves no
+qualifier, adds or drops no brace, parenthesis, comma or `;`, parts or rewrites
+no literal, adds no `// namespace` comment and wraps no comment. A comment moves
+with the code beside it. The lines of a document end as most of them do,
+whatever `LineEnding` says. Every other setting of the configuration applies.
+
 On top of `clang-format`'s output, `cppl-format` relocates C++L-specific
 declaration clauses so each begins its own continuation line, indented one
 level from the enclosing declaration or loop header, with the opening `{` on

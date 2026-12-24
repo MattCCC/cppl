@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <ios>
 #include <map>
 #include <optional>
@@ -54,42 +55,74 @@ std::optional<std::string> read_file(const std::filesystem::path& path) {
     return buffer.str();
 }
 
-// The `-style` argument clang-format is run with in `scratch`: the file a
-// request names, or the canonical C++L style, which is built into the formatter
-// so that an installed `cppl-format` or `cppl-lsp` formats the same way as the
-// build tree does, with no file of the source tree to find (`.clang-format`,
-// embedded by compiler/formatter/CMakeLists.txt). Nothing when that style
-// cannot be written.
-std::optional<std::string> style_argument(const std::string& style_config, const std::filesystem::path& scratch) {
-    if (!style_config.empty()) {
-        return "-style=file:" + style_config;
-    }
-    const std::filesystem::path canonical = scratch / "canonical.clang-format";
-    if (!driver::write_scratch_file(canonical, kCanonicalStyle)) {
-        return std::nullopt;
-    }
-    return "-style=file:" + canonical.string();
+// What clang-format is kept from, whatever a configuration asks of it: with
+// these options it writes, drops, reorders or parts tokens, or rewrites
+// comments, and layout changes white space alone (GRAMMAR.md 49). A comment
+// still moves with the code beside it.
+constexpr std::string_view kTokensAsWritten =
+    "BreakStringLiterals: false, EnumTrailingComma: Leave, FixNamespaceComments: false, InsertBraces: false, "
+    "IntegerLiteralSeparator: {Binary: 0, Decimal: 0, Hex: 0}, "
+    "NumericLiteralCase: {ExponentLetter: Leave, HexDigit: Leave, Prefix: Leave, Suffix: Leave}, "
+    "QualifierAlignment: Leave, ReflowComments: IndentOnly, RemoveBracesLLVM: false, RemoveParentheses: Leave, "
+    "RemoveSemicolon: false, SortIncludes: Never, SortUsingDeclarations: Never, "
+    "SpacesInLineCommentPrefix: {Minimum: 0, Maximum: -1}";
+
+// The text clang-format is given ends its lines in LF, whatever the document
+// does (`LineEndings`), and so does what it writes.
+constexpr std::string_view kLineEndsAsGiven = "LineEnding: LF";
+
+// What predicates are laid out with besides: pointer and reference punctuation
+// spaced on both sides. A predicate is an expression, so its `*`, `&` and `&&`
+// are operators. clang-format reads the parentheses of a clause on a
+// declaration's line as a parameter list, and the left operand of an assignment
+// (which is what a connective is handed to it as, see `ConnectiveScratch`) as a
+// declaration, and lays those operators out as declarators (`x* y`,
+// `a < b&& b < c`); spaced on both sides they read as the operators they are.
+constexpr std::string_view kOperatorsSpaced = "PointerAlignment: Middle, ReferenceAlignment: Middle";
+
+// The style of the file `style_config` as the clang-format `tool` reads it for
+// the scratch copy `source`. A configuration may take settings from one in a
+// directory above its own, which are none of the scratch directory's: they stand
+// in this one. Nothing when clang-format cannot read it.
+std::optional<std::string> style_of(const std::string& style_config, const std::string& tool,
+                                    const std::filesystem::path& source) {
+    const std::filesystem::path style = source.parent_path() / "style.yaml";
+    const driver::ProcessResult result =
+        driver::run_capturing_stdout(tool, {"-style=file:" + style_config, "--dump-config", source.string()}, style);
+    return result.started && result.exit_code == 0 ? read_file(style) : std::nullopt;
 }
 
-// The `-style` argument predicates are laid out with in `scratch`: the same
-// style, written there as the `.clang-format` of the scratch copy, with
-// pointer and reference punctuation spaced on both sides. A predicate is an
-// expression, so its `*`, `&` and `&&` are operators. clang-format reads the
-// parentheses of a clause on a declaration's line as a parameter list, and
-// the left operand of an assignment (which is what a connective is handed to
-// it as, see `ConnectiveScratch`) as a declaration, and lays those operators
-// out as declarators (`x* y`, `a < b&& b < c`); spaced on both sides they
-// read as the operators they are. Nothing when that style cannot be written.
-std::optional<std::string> predicate_style_argument(const std::string& style_config,
-                                                    const std::filesystem::path& scratch) {
+// The `-style` argument the clang-format `tool` is run with on the scratch copy
+// `source`: the file a request names, or the canonical C++L style, which is
+// built into the formatter so that an installed `cppl-format` or `cppl-lsp`
+// formats the same way as the build tree does, with no file of the source tree
+// to find (`.clang-format`, embedded by compiler/formatter/CMakeLists.txt). It
+// is written as the `.clang-format` beside the copy, and `settings` stand over
+// its own. Nothing, which is reported for `stem`, when that cannot be done.
+std::optional<std::string> style_argument(const std::string& style_config, const std::string& tool,
+                                          const std::filesystem::path& source,
+                                          std::initializer_list<std::string_view> settings, const std::string& stem,
+                                          std::vector<diagnostics::Diagnostic>& out) {
     std::optional<std::string> style = std::string{kCanonicalStyle};
     if (!style_config.empty()) {
-        style = read_file(style_config);
+        style = style_of(style_config, tool, source);
     }
-    if (!style.has_value() || !driver::write_scratch_file(scratch / ".clang-format", *style)) {
+    if (!style.has_value()) {
+        report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
+               "could not read the style '" + style_config + "' for '" + stem + "'");
         return std::nullopt;
     }
-    return "-style={BasedOnStyle: InheritParentConfig, PointerAlignment: Middle, ReferenceAlignment: Middle}";
+    if (!driver::write_scratch_file(source.parent_path() / ".clang-format", *style)) {
+        report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
+               "could not write the style for '" + stem + "'");
+        return std::nullopt;
+    }
+    std::string argument = "-style={BasedOnStyle: InheritParentConfig";
+    for (const std::string_view setting : settings) {
+        argument += ", ";
+        argument += setting;
+    }
+    return argument + "}";
 }
 
 // Decodes the handful of XML entities clang-format's own writer emits
@@ -148,13 +181,64 @@ bool joined_otherwise(std::string_view before, std::string_view after) {
     return (before.ends_with('>') && after.starts_with('>')) || (before.ends_with('<') && after.starts_with("::"));
 }
 
+// The tokens of `text`, those of its directives among them, in order.
+std::vector<source::ByteSpan> token_spans(std::string_view text) {
+    const frontend::TokenStream stream = frontend::lex(text, "");
+    std::vector<source::ByteSpan> spans;
+    for (const frontend::Token& token : stream.tokens()) {
+        spans.push_back(token.span);
+    }
+    for (const frontend::Directive& directive : stream.directives()) {
+        const std::string_view line = stream.spelling(directive.span);
+        const std::size_t hash = line.find_first_of("#%");
+        const std::size_t begin = hash == std::string_view::npos ? 0 : hash + (line[hash] == '%' ? 2 : 1);
+        const frontend::TokenStream body = frontend::lex(line.substr(std::min(begin, line.size())), "");
+        for (const frontend::Token& token : body.tokens()) {
+            spans.push_back({directive.span.offset + begin + token.span.offset, token.span.length});
+        }
+    }
+    // A backslash that continues a line is white space, not a token.
+    std::erase_if(spans, [&](const source::ByteSpan& span) { return text.substr(span.offset, span.length) == "\\"; });
+    std::ranges::sort(spans, {}, &source::ByteSpan::offset);
+    return spans;
+}
+
+// `text` without its white space, of which the backslash is part that continues
+// a line.
+std::string without_white_space(std::string_view text) {
+    std::string kept;
+    for (std::size_t at = 0; at < text.size(); ++at) {
+        const std::size_t next = text[at] == '\\' ? text.find_first_not_of(" \t", at + 1) : std::string_view::npos;
+        const bool continues = next != std::string_view::npos && text[next] == '\n';
+        if (!continues && !std::string_view(" \t\r\n\v\f").contains(text[at])) {
+            kept += text[at];
+        }
+    }
+    return kept;
+}
+
+// Whether `edit` changes white space of `text` alone (GRAMMAR.md 49): it touches
+// none of its `tokens`, a raw string's own white space being part of one, and
+// writes again what it takes of a comment. An option may ask for more that
+// `kTokensAsWritten` cannot take back, as `RawStringFormats` and the order of an
+// Objective-C property's attributes, lists that settings only add to.
+bool changes_white_space_alone(std::string_view text, const std::vector<source::ByteSpan>& tokens,
+                               const FormatEdit& edit) {
+    const auto token = std::ranges::upper_bound(tokens, edit.span.offset, {}, &source::ByteSpan::end);
+    return (token == tokens.end() || token->offset >= edit.span.end()) &&
+           without_white_space(text.substr(edit.span.offset, edit.span.length)) ==
+               without_white_space(edit.replacement);
+}
+
 // Parses exactly the shape `clang-format --output-replacements-xml` writes:
 // a flat sequence of `<replacement offset='N' length='N'>text</replacement>`
 // elements. Offsets/lengths are always plain decimal attributes in that
 // output, so this never needs general XML attribute parsing either. Two tokens
 // of `text`, which clang-format was given, that it would join and C++98 would
-// read otherwise keep one space between them.
+// read otherwise keep one space between them. What changes more than white space
+// is left out.
 std::vector<FormatEdit> parse_replacements_xml(std::string_view xml, std::string_view text) {
+    const std::vector<source::ByteSpan> tokens = token_spans(text);
     std::vector<FormatEdit> edits;
     std::size_t cursor = 0;
     while (true) {
@@ -193,12 +277,15 @@ std::vector<FormatEdit> parse_replacements_xml(std::string_view xml, std::string
         const std::string_view raw_text = xml.substr(tag_close + 1, end_tag - tag_close - 1);
         cursor = end_tag + std::string_view("</replacement>").size();
         FormatEdit edit{source::ByteSpan{*offset, *length}, decode_xml_text(raw_text)};
-        const std::string_view given = text.substr(std::min(edit.span.offset, text.size()), edit.span.length);
-        const std::string_view after = text.substr(std::min(edit.span.end(), text.size()));
-        if (edit.replacement.empty() && joined_otherwise(text.substr(0, edit.span.offset), after)) {
+        if (edit.span.offset > text.size() || edit.span.length > text.size() - edit.span.offset) {
+            continue;
+        }
+        const std::string_view given = text.substr(edit.span.offset, edit.span.length);
+        if (edit.replacement.empty() &&
+            joined_otherwise(text.substr(0, edit.span.offset), text.substr(edit.span.end()))) {
             edit.replacement = ' ';
         }
-        if (edit.replacement != given) {
+        if (edit.replacement != given && changes_white_space_alone(text, tokens, edit)) {
             edits.push_back(std::move(edit));
         }
     }
@@ -537,13 +624,12 @@ std::optional<std::vector<FormatEdit>> lay_out_cpp(std::string_view text, const 
         return std::nullopt;
     }
 
-    const std::optional<std::string> style = style_argument(style_config, scratch.path());
+    const std::string tool = clang_format.empty() ? std::string{CPPL_DEFAULT_CLANG_FORMAT} : clang_format;
+    const std::optional<std::string> style =
+        style_argument(style_config, tool, source_path, {kTokensAsWritten, kLineEndsAsGiven}, stem, out);
     if (!style.has_value()) {
-        report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
-               "could not write the canonical style for '" + stem + "'");
         return std::nullopt;
     }
-    const std::string tool = clang_format.empty() ? std::string{CPPL_DEFAULT_CLANG_FORMAT} : clang_format;
 
     const std::vector<std::string> arguments{*style, "--output-replacements-xml", source_path.string()};
 
@@ -638,13 +724,12 @@ std::vector<FormatEdit> format_expression_spans(std::string_view text, const std
         return {};
     }
 
-    const std::optional<std::string> style = predicate_style_argument(style_config, scratch.path());
+    const std::string tool = clang_format.empty() ? std::string{CPPL_DEFAULT_CLANG_FORMAT} : clang_format;
+    const std::optional<std::string> style = style_argument(
+        style_config, tool, source_path, {kTokensAsWritten, kLineEndsAsGiven, kOperatorsSpaced}, stem, out);
     if (!style.has_value()) {
-        report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
-               "could not write the canonical style for '" + stem + "'");
         return {};
     }
-    const std::string tool = clang_format.empty() ? std::string{CPPL_DEFAULT_CLANG_FORMAT} : clang_format;
 
     std::vector<std::string> arguments{*style, "--output-replacements-xml"};
     for (source::ByteSpan span : spans) {

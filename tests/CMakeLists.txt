@@ -864,7 +864,7 @@ cppl_add_unit_test(formatter_test unit/formatter_test.cpp unit/formatter_test_cl
                    unit/formatter_test_proofs.cpp unit/formatter_test_ranges.cpp unit/formatter_test_style.cpp
                    unit/formatter_test_connectives.cpp unit/formatter_test_bindings.cpp
                    unit/formatter_test_comments.cpp unit/formatter_test_lines.cpp unit/formatter_test_productions.cpp
-                   unit/formatter_test_refinements.cpp)
+                   unit/formatter_test_refinements.cpp unit/formatter_test_configuration.cpp)
 target_link_libraries(formatter_test PRIVATE cppl_formatter cppl_driver)
 target_compile_definitions(formatter_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}")

@@ -201,18 +201,21 @@ CPPL_TEST(a_quantified_predicate_is_kept_as_its_where_moves) {
                       wide);
 }
 
-// A literal too long for its line is kept whole, and what is around it is laid
-// out, in a clause as in a refinement.
+// A literal too long for its line is kept whole and begins one, and what is
+// around it is laid out, in a clause as in a refinement.
 CPPL_TEST(a_literal_too_long_for_its_line_is_kept_whole) {
     const std::string literal = "\"a literal " + std::string(110, 'x') + " that is long\"";
     CPPL_CHECK_EQ(
         formatted_once("type A=T where(self!=" + literal + ");\n" + "law same(T x) proves(x!=" + literal + ");\n"),
         "type A = T\n"
-        "    where (self != " +
+        "    where (\n"
+        "        self !=\n"
+        "        " +
             literal +
             ");\n"
             "law same(T x)\n"
-            "    proves (x != " +
+            "    proves (x !=\n"
+            "            " +
             literal + ");\n");
 }
 
