@@ -4654,6 +4654,9 @@ build/dev/bin/cppl-format -i include/account.hpp src/account.cpp
 build/dev/bin/cppl-format --check include/account.hpp src/account.cpp
 ```
 
+`--check` writes no file. It names each file that is not formatted, a line each
+on standard error, and exits 1 if there is one.
+
 The CLI, LSP document formatting and CI share one engine.
 
 Range formatting expands to a complete affected clause/block according to the
