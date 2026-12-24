@@ -1730,7 +1730,8 @@ whatever the parameters are. `{}` does so after `(`, `,`, `==`, `!=`, `?` or
 `:` in a Law with a parameter of a mathematical domain. A Law about a
 quotient over one scalar (SCHEMA-012) and a Law that writes a dictionary
 value are no typed Laws: a literal in one of them, or in a definition that
-no typed Law uses, is refused by name.
+only such Laws use, is refused by name. A definition that no Law uses is
+refused as unused, whatever it holds (SCHEMA-018).
 
 [COLLTERM-001] A collection value in the certificate of a typed Law is one
 of three terms (RFC 0068). No rule of the reader names the operation that
