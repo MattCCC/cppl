@@ -1,6 +1,5 @@
-#include "cppl/clang/ast.hpp"
 #include "cppl/clang/resource_program.hpp"
-#include "cppl/kernel/types.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "places.hpp"
@@ -122,18 +121,19 @@ ResourceLowering::Lowered<ResourceLowering::Routes> ResourceLowering::test_point
     const std::uint32_t node = emit(resource::TestNull{pointer}, at);
     Routes routes;
     open_ = {OpenEnd{node, resource::EdgeKind::NotNull}};
-    for (std::size_t index = 0; index < state_.unscoped.size(); ++index) {
-        if (state_.unscoped[index].guard != pointer) {
+    for (Live& guarded : state_.unscoped) {
+        if (guarded.guard != pointer) {
             continue;
         }
-        state_.unscoped[index].guard.reset();
-        const std::optional<resource::ObjectState> begins = state_.unscoped[index].begins;
+        guarded.guard.reset();
+        const std::optional<resource::ObjectState> begins = guarded.begins;
         if (!begins.has_value()) {
             continue;
         }
         const resource::PointerVar begun{program_.pointers++};
         const resource::Version contents = fresh_version();
-        LiveObject& object = state_.unscoped[index].object;
+        LiveObject& object = guarded.object;
+        // `emit` does not move what is live, so `object` still names it.
         emit(resource::Begin{begun, pointer, object.leaves, 1, *begins, contents}, at);
         object.pointer = begun;
         object.state = *begins;
@@ -141,7 +141,7 @@ ResourceLowering::Lowered<ResourceLowering::Routes> ResourceLowering::test_point
         if (!object.runs.empty()) {
             object.runs = {LiveRun{0, object.leaves, *begins, contents}}; // MEM-064
         }
-        state_.unscoped[index].begins.reset();
+        guarded.begins.reset();
     }
     routes.when_true = std::move(open_);
     routes.true_state = state_;

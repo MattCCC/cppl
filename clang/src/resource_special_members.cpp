@@ -213,7 +213,7 @@ ResourceLowering::Done ResourceLowering::prepare_special(CXCursor definition) {
         if (!lowered) {
             return std::unexpected(std::move(lowered.error()));
         }
-        const Special& probed = *probe.special_;
+        const Special probed = probe.special_.value_or(probing);
         special.outcome =
             runs_of(probed.returned ? probed.leaves
                                     : std::vector<resource::ObjectState>(leaves, resource::ObjectState::Indeterminate));
@@ -334,7 +334,7 @@ ResourceLowering::Done ResourceLowering::open_special(CXCursor definition) {
 ResourceLowering::Done ResourceLowering::initialize_member(const ClassField& field, std::optional<CXCursor> initializer,
                                                            CXCursor at) {
     Live* object = self();
-    if (object == nullptr) {
+    if (object == nullptr || !special_.has_value()) {
         return std::unexpected(
             resource_refusal(at, std::string(kCorrespondence), "the object a constructor makes was not found"));
     }
@@ -370,7 +370,7 @@ ResourceLowering::Done ResourceLowering::initialize_member(const ClassField& fie
                                               "initialized by '()' or '{}' only, and a scalar by one value"));
     }
     for (std::uint32_t leaf = 0; leaf < field.leaves; ++leaf) {
-        const kernel::IntType type = classes_[special_->layout].leaf_types[field.offset + leaf];
+        const kernel::IntType type = classes_[whole.layout].leaf_types[field.offset + leaf];
         Value value{kernel::Term::literal(type, 0), type};
         if (leaf < values.size()) {
             auto computed =
@@ -399,28 +399,29 @@ ResourceLowering::Done ResourceLowering::initialize_member(const ClassField& fie
 // summary's versions; a destructor ends the object (C++ [class.dtor]).
 void ResourceLowering::settle_special(CXCursor at) {
     Live* object = self();
-    if (object == nullptr) {
+    if (object == nullptr || !special_.has_value()) {
         return;
     }
-    if (special_->member) {
+    Special& special = *special_;
+    if (special.member) {
         settle_member(); // MEM-065
         return;
     }
     LiveObject& held = object->object;
-    if (special_->constructor) {
-        if (special_->probe) {
-            if (!special_->returned) {
-                special_->leaves.assign(held.leaves, resource::ObjectState::Initialized);
-                special_->returned = true;
+    if (special.constructor) {
+        if (special.probe) {
+            if (!special.returned) {
+                special.leaves.assign(held.leaves, resource::ObjectState::Initialized);
+                special.returned = true;
             }
             for (const LiveRun& run : held.runs) {
                 for (std::uint32_t leaf = run.lo; leaf < run.hi && leaf < held.leaves; ++leaf) {
-                    special_->leaves[leaf] = std::min(special_->leaves[leaf], run.state);
+                    special.leaves[leaf] = std::min(special.leaves[leaf], run.state);
                 }
             }
             return;
         }
-        held.runs = special_->outcome;
+        held.runs = special.outcome;
         held.state = resource::ObjectState::Initialized;
         for (const LiveRun& run : held.runs) {
             held.state = std::min(held.state, run.state);

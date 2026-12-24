@@ -253,6 +253,32 @@ ResourceLowering::Done ResourceLowering::lower_array(CXCursor variable, const st
     return {};
 }
 
+// The values of two `operands`, of which one is a pointer and the other of
+// integral type, evaluated left to right.
+auto ResourceLowering::pointer_and_index(const std::vector<CXCursor>& operands, unsigned depth)
+    -> Lowered<std::pair<PointerValue, Value>> {
+    if (is_pointer(operands[0])) {
+        auto pointer = pointer_value(operands[0], depth + 1);
+        if (!pointer) {
+            return std::unexpected(pointer.error());
+        }
+        auto index = value_of(operands[1], depth + 1);
+        if (!index) {
+            return std::unexpected(index.error());
+        }
+        return std::pair{std::move(*pointer), std::move(*index)};
+    }
+    auto index = value_of(operands[0], depth + 1);
+    if (!index) {
+        return std::unexpected(index.error());
+    }
+    auto pointer = pointer_value(operands[1], depth + 1);
+    if (!pointer) {
+        return std::unexpected(pointer.error());
+    }
+    return std::pair{std::move(*pointer), std::move(*index)};
+}
+
 // `E1[E2]`: `*((E1)+(E2))`, the operands evaluated left to right, one a
 // pointer and the other of integral type (C++ [expr.sub]).
 ResourceLowering::Lowered<ResourceLowering::Place> ResourceLowering::subscript_place(CXCursor expression,
@@ -262,29 +288,16 @@ ResourceLowering::Lowered<ResourceLowering::Place> ResourceLowering::subscript_p
         return std::unexpected(resource_refusal(expression, std::string(kCorrespondence),
                                                 "the operands of this subscript could not be resolved"));
     }
-    std::optional<PointerValue> base;
-    std::optional<Value> index;
-    for (const CXCursor operand : operands) {
-        if (is_pointer(operand)) {
-            auto pointer = pointer_value(operand, depth + 1);
-            if (!pointer) {
-                return std::unexpected(pointer.error());
-            }
-            base = std::move(*pointer);
-        } else {
-            auto value = value_of(operand, depth + 1);
-            if (!value) {
-                return std::unexpected(value.error());
-            }
-            index = std::move(*value);
-        }
+    const auto parts = pointer_and_index(operands, depth);
+    if (!parts) {
+        return std::unexpected(parts.error());
     }
-    auto moved = offset_by(*base, *index, false, expression);
+    auto moved = offset_by(parts->first, parts->second, false, expression);
     if (!moved) {
         return std::unexpected(moved.error());
     }
     const auto type = resource_scalar(clang_getCursorType(expression));
-    if (!type || !(*type == moved->type)) {
+    if (!type || !moved->pointer.has_value() || !(*type == moved->type)) {
         return std::unexpected(resource_refusal(expression, std::string(kCorrespondence),
                                                 "the element this subscript designates is not of its type"));
     }
@@ -322,24 +335,11 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::offs
         return std::unexpected(resource_refusal(expression, std::string(kCorrespondence),
                                                 "the operands of this pointer arithmetic could not be resolved"));
     }
-    std::optional<PointerValue> base;
-    std::optional<Value> index;
-    for (const CXCursor operand : operands) {
-        if (is_pointer(operand)) {
-            auto pointer = pointer_value(operand, depth + 1);
-            if (!pointer) {
-                return std::unexpected(pointer.error());
-            }
-            base = std::move(*pointer);
-        } else {
-            auto value = value_of(operand, depth + 1);
-            if (!value) {
-                return std::unexpected(value.error());
-            }
-            index = std::move(*value);
-        }
+    const auto parts = pointer_and_index(operands, depth);
+    if (!parts) {
+        return std::unexpected(parts.error());
     }
-    return offset_by(*base, *index, op == CXBinaryOperator_Sub, expression);
+    return offset_by(parts->first, parts->second, op == CXBinaryOperator_Sub, expression);
 }
 
 // The offset of `base` by `index` elements, or by its negation, into `into`

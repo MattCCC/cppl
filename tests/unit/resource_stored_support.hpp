@@ -165,12 +165,13 @@ struct Producer {
         for (bool progress = true; progress;) {
             progress = false;
             for (std::uint32_t node = 0; node < function.nodes.size(); ++node) {
-                if (done[node] || !known[node]) {
+                const std::optional<resource::NodeState>& given = known[node];
+                if (done[node] || !given) {
                     continue;
                 }
                 done[node] = true;
                 progress = true;
-                resource::NodeProof proof{*known[node], {}, std::nullopt, std::nullopt};
+                resource::NodeProof proof{*given, {}, std::nullopt, std::nullopt};
                 if (const auto found = plan.instantiations.find(node); found != plan.instantiations.end()) {
                     proof.instantiation = found->second;
                 }

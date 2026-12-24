@@ -17,12 +17,10 @@
 // must be rejected, and by MEM-020.
 
 #include "certificate_mutation_test_support.hpp"
-#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/resource/certificate.hpp"
-#include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/version.hpp"
 #include "cppl/testing/test.hpp"
@@ -34,7 +32,6 @@
 #include <iostream>
 #include <optional>
 #include <string>
-#include <utility>
 #include <variant>
 #include <vector>
 

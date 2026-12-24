@@ -11,7 +11,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 // How the Clang bridge models a resolved type, and how a diagnostic names what
 // it reads (types.cpp, where each is documented).

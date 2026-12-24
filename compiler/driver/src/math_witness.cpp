@@ -122,14 +122,14 @@ struct Applications {
         while (result->tag == "fn" && !result->parts.empty())
             result = &result->parts.back();
         if (match(*result, target, trial))
-            hints = std::move(trial);
+            hints.swap(trial);
         const auto from_input = [&](const N& input) {
             for (const auto& value : values) {
                 if (!fuel)
                     break;
                 trial = hints;
                 if (match(input, value.type, trial)) {
-                    hints = std::move(trial);
+                    hints.swap(trial);
                     break;
                 }
             }
@@ -148,6 +148,7 @@ struct Applications {
     // Take one digit of the tuple ordinal in the domain just opened.
     // No later argument is chosen before its earlier indices are known.
     const N* argument(const N& expected, std::size_t index, const Hints& hints, std::size_t& ordinal) {
+        const std::optional<std::size_t> known = index < hints.size() ? hints[index] : std::nullopt;
         std::array<const N*, kProposals> matches{};
         std::size_t count = 0;
         for (const auto& value : values) {
@@ -156,7 +157,7 @@ struct Applications {
                     return nullptr;
                 --fuel;
             }
-            if (value.type != expected || (index < hints.size() && hints[index] && &value != &values[*hints[index]]))
+            if (value.type != expected || (known && &value != &values[*known]))
                 continue;
             if (!ordinal)
                 return &value.term;

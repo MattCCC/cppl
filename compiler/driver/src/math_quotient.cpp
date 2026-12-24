@@ -1,6 +1,7 @@
 // SPEC: SCHEMA-012. Only the relation and a checked lift can open a
 // representative. Their side conditions are independent ordinary Laws.
 #include "math_elaboration.hpp"
+#include "math_schema.hpp"
 
 #include <string>
 #include <utility>

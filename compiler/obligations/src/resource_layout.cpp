@@ -9,6 +9,7 @@
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
+#include "planned_runs.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -39,24 +40,24 @@ class Layout {
   public:
     explicit Layout(std::vector<resource::Chunk> chunks) : chunks_(std::move(chunks)) {}
 
-    std::expected<void, std::string> region(resource::RegionVar region, std::vector<PlannedChunk> runs) {
-        std::ranges::sort(runs, {}, [](const PlannedChunk& run) { return run.leaves->lo; });
+    std::expected<void, std::string> region(resource::RegionVar region, std::vector<detail::PlannedRun> runs) {
+        std::ranges::sort(runs, {}, [](const detail::PlannedRun& run) { return run.leaves.lo; });
         for (std::size_t index = 1; index < runs.size(); ++index) {
-            if (runs[index - 1].leaves->hi != runs[index].leaves->lo) {
+            if (runs[index - 1].leaves.hi != runs[index].leaves.lo) {
                 return std::unexpected("the runs planned for an array do not follow one another");
             }
         }
-        for (const PlannedChunk& run : runs) {
-            if (run.leaves->lo >= run.leaves->hi) {
+        for (const detail::PlannedRun& run : runs) {
+            if (run.leaves.lo >= run.leaves.hi) {
                 return std::unexpected("a run planned for an array covers no leaf");
             }
-            for (const std::uint32_t cut : {run.leaves->lo, run.leaves->hi}) {
+            for (const std::uint32_t cut : {run.leaves.lo, run.leaves.hi}) {
                 if (auto split = split_at(region, cut); !split) {
                     return split;
                 }
             }
         }
-        for (const PlannedChunk& run : runs) {
+        for (const detail::PlannedRun& run : runs) {
             if (auto shaped = shape(region, run); !shaped) {
                 return shaped;
             }
@@ -107,10 +108,10 @@ class Layout {
 
     // The chunks inside one planned run take its state and version, then are
     // joined, the lowest first.
-    std::expected<void, std::string> shape(resource::RegionVar region, const PlannedChunk& run) {
+    std::expected<void, std::string> shape(resource::RegionVar region, const detail::PlannedRun& run) {
         const auto inside = [&](const resource::Chunk& chunk) {
             const auto lo = bound(chunk.footprint.lo);
-            return chunk.footprint.region == region && lo && *lo >= run.leaves->lo && *lo < run.leaves->hi;
+            return chunk.footprint.region == region && lo && *lo >= run.leaves.lo && *lo < run.leaves.hi;
         };
         for (bool changed = true; changed;) {
             changed = false;
@@ -174,16 +175,11 @@ std::expected<std::vector<resource::GhostStep>, std::string> layout_steps(const 
     }
     Layout layout(from.chunks);
     for (const resource::RegionVar region : regions) {
-        std::vector<PlannedChunk> runs;
-        for (const PlannedChunk& planned : plan) {
-            if (planned.region == region) {
-                if (!planned.leaves) {
-                    return std::unexpected("an array is planned both as runs and as one chunk");
-                }
-                runs.push_back(planned);
-            }
+        auto runs = detail::planned_runs(plan, region);
+        if (!runs) {
+            return std::unexpected(std::move(runs.error()));
         }
-        if (auto shaped = layout.region(region, std::move(runs)); !shaped) {
+        if (auto shaped = layout.region(region, std::move(*runs)); !shaped) {
             return std::unexpected(std::move(shaped.error()));
         }
     }

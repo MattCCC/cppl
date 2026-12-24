@@ -448,7 +448,12 @@ void forge_discharges(const Case& base, Tally& tally, const resource::Function& 
         const auto evidence = [&](const std::string& what, const auto& change) {
             std::vector<resource::EvidenceEntry> forged = obligations;
             change(forged[cited->obligation]);
-            put(base, tally, where + "'s " + which + ": " + what, base.certificate, forged);
+            std::string named = where;
+            named += "'s ";
+            named += which;
+            named += ": ";
+            named += what;
+            put(base, tally, named, base.certificate, forged);
         };
         evidence("unproven", [](auto& entry) { entry.status = resource::EvidenceEntry::Status::Unproven; });
         evidence("relative to no premise", [](auto& entry) {

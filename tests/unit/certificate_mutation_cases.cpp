@@ -4,7 +4,6 @@
 #include "certificate_mutation_test_support.hpp"
 #include "cppl/artifact/certificate.hpp"
 #include "cppl/clang/resource_program.hpp"
-#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -13,6 +12,7 @@
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/check.hpp"
 #include "cppl/resource/models/catalog.hpp"
+#include "cppl/resource/models/configuration.hpp"
 #include "cppl/resource/models/summaries.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
@@ -168,7 +168,9 @@ struct Producer {
     bool produce_node(const resource::Function& function, std::size_t position, std::uint32_t node,
                       std::vector<std::optional<resource::NodeState>>& known, resource::NodeProof& slot,
                       std::vector<resource::EdgeProof>& edges) {
-        resource::NodeProof proof{*known[node], {}, std::nullopt, std::nullopt};
+        const std::optional<resource::NodeState>& given = known[node];
+        CPPL_CHECK(given.has_value());
+        resource::NodeProof proof{*given, {}, std::nullopt, std::nullopt};
         if (const auto found = instantiations.find(node); found != instantiations.end()) {
             proof.instantiation = found->second;
         }

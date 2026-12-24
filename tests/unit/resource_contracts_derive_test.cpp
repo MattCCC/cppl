@@ -74,6 +74,12 @@ clangbridge::Function record(std::uint32_t declared, std::uint32_t defined, std:
     return made;
 }
 
+// The contract `record` gave `made`.
+clangbridge::StatedResourceContract& contract_of(clangbridge::Function& made) {
+    CPPL_CHECK(made.resource_contract.has_value());
+    return *made.resource_contract;
+}
+
 vir::Capability capability(std::uint32_t parameter, vir::CapabilityKind kind) {
     vir::Capability made;
     made.kind = kind;
@@ -209,13 +215,13 @@ CPPL_TEST(records_of_two_definitions_have_no_summary) {
     CPPL_CHECK(contains(refusal(apart), "two verified definitions of the unit have its identity"));
 
     clangbridge::Function returning = record(kDefined, kDefined, both());
-    returning.resource_contract->returns = true;
-    returning.resource_contract->result = kInt;
+    contract_of(returning).returns = true;
+    contract_of(returning).result = kInt;
     CPPL_CHECK(contains(refusal(derived({record(kDeclared, kDefined, both()), returning})),
                         "two verified definitions of the unit have its identity"));
 
     clangbridge::Function shaped = record(kDefined, kDefined, both());
-    shaped.resource_contract->parameters.back().pointee.reset();
+    contract_of(shaped).parameters.back().pointee.reset();
     CPPL_CHECK(contains(refusal(derived({record(kDeclared, kDefined, both()), shaped})),
                         "two verified definitions of the unit have its identity"));
 }
@@ -235,7 +241,7 @@ CPPL_TEST(declarations_the_verification_reads_otherwise_have_no_summary) {
 // record with no identity names no function.
 CPPL_TEST(a_function_stating_no_resource_contract_has_no_entry) {
     clangbridge::Function plain = record(kDefined, kDefined, {});
-    plain.resource_contract->parameters.clear();
+    contract_of(plain).parameters.clear();
     clangbridge::Function declared = plain;
     declared.location = at(kDeclared);
     CPPL_CHECK(derived({declared, plain}).empty());

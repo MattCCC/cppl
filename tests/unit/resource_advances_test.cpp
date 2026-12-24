@@ -34,7 +34,6 @@
 #include "resource_program_test_support.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <expected>
 #include <string>
 #include <string_view>

@@ -23,7 +23,6 @@
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
-#include "cppl/resource/state.hpp"
 #include "cppl/resource/version.hpp"
 #include "cppl/testing/test.hpp"
 #include "resource_gate.hpp"
@@ -125,6 +124,7 @@ void expect_checked(const Lowered& lowered, const std::vector<std::string_view>&
 // unit's lowered functions to it.
 std::vector<std::expected<void, std::string>> gate(const Lowered& lowered, const std::vector<std::string_view>& names) {
     std::vector<driver::detail::RuntimeFunction> functions;
+    functions.reserve(names.size());
     for (const std::string_view name : names) {
         functions.push_back(driver::detail::RuntimeFunction{
             &program_of(lowered, name), std::string(name), {}, function_named(lowered, name).usr, {}});
@@ -252,7 +252,7 @@ CPPL_TEST(a_call_whose_callee_has_no_checked_certificate_is_refused) {
         Document alone = document_of(*lowered, {"top"});
         const auto produced = produce(alone);
         CPPL_CHECK(!produced.has_value());
-        CPPL_CHECK(!produced.has_value() && produced.error().find("MEM-019") != std::string::npos);
+        CPPL_CHECK(produced.error().find("MEM-019") != std::string::npos);
 
         Document good = document_of(*lowered, {"top", "middle", "touch", "leaf"});
         CPPL_CHECK(produce(good).has_value());
@@ -327,32 +327,34 @@ CPPL_TEST(a_caller_of_a_function_that_is_not_covered_is_not_covered) {
         const auto judged = gate(*lowered, {"unread", "reads", "outer", "fine"});
         CPPL_CHECK_EQ(judged.size(), std::size_t{4});
         CPPL_CHECK(!judged[0].has_value());
-        CPPL_CHECK(!judged[1].has_value() &&
-                   judged[1].error().starts_with("it calls 'unread', which is not covered: resource certificate"));
-        CPPL_CHECK(!judged[2].has_value() && judged[2].error().starts_with("it calls 'reads', which is not covered: "
-                                                                           "it calls 'unread'"));
+        CPPL_CHECK(!judged[1].has_value());
+        CPPL_CHECK(judged[1].error().starts_with("it calls 'unread', which is not covered: resource certificate"));
+        CPPL_CHECK(!judged[2].has_value());
+        CPPL_CHECK(judged[2].error().starts_with("it calls 'reads', which is not covered: it calls 'unread'"));
         CPPL_CHECK(judged[3].has_value());
 
         // The callee is not among the functions the gate is given.
         const auto partial = gate(*lowered, {"reads", "fine"});
-        CPPL_CHECK(!partial[0].has_value() &&
-                   partial[0].error().find("does not define as a runtime definition") != std::string::npos);
+        CPPL_CHECK(!partial[0].has_value());
+        CPPL_CHECK(partial[0].error().find("does not define as a runtime definition") != std::string::npos);
         CPPL_CHECK(partial[1].has_value());
         // The callee is given with no program, and why.
         std::vector<driver::detail::RuntimeFunction> functions{
             {nullptr, "unread", {}, function_named(*lowered, "unread").usr, "its runtime operations are not modeled"},
             {&program_of(*lowered, "reads"), "reads", {}, function_named(*lowered, "reads").usr, {}}};
         const auto unmodeled = driver::detail::certify_runtime_unit(functions, kDigest, kConfiguration);
-        CPPL_CHECK(!unmodeled[1].has_value() &&
-                   unmodeled[1].error() ==
-                       "it calls 'unread', which is not covered: its runtime operations are not modeled");
+        CPPL_CHECK(!unmodeled[1].has_value());
+        CPPL_CHECK_EQ(unmodeled[1].error(),
+                      "it calls 'unread', which is not covered: its runtime operations are not modeled");
         // A program that names another definition is not covered.
         functions[1].symbol = function_named(*lowered, "fine").usr;
         const auto misnamed = driver::detail::certify_runtime_unit(functions, kDigest, kConfiguration);
-        CPPL_CHECK(!misnamed[1].has_value() && misnamed[1].error() == "the resource program names another definition");
+        CPPL_CHECK(!misnamed[1].has_value());
+        CPPL_CHECK_EQ(misnamed[1].error(), "the resource program names another definition");
         // A digest that is not one is no identity, and covers nothing.
         const auto unbound = driver::detail::certify_runtime_unit(functions, "not-a-digest", kConfiguration);
-        CPPL_CHECK(!unbound[0].has_value() && !unbound[1].has_value());
+        CPPL_CHECK(!unbound[0].has_value());
+        CPPL_CHECK(!unbound[1].has_value());
 
         const auto cycle = lower("verified int odd(int n);\n"
                                  "verified int even(int n)\n"
@@ -369,10 +371,12 @@ CPPL_TEST(a_caller_of_a_function_that_is_not_covered_is_not_covered) {
                                  "}\n",
                                  standard);
         const auto recursive = gate(*cycle, {"even", "odd", "above"});
-        CPPL_CHECK(!recursive[0].has_value() && recursive[0].error().find("recursion") != std::string::npos);
-        CPPL_CHECK(!recursive[1].has_value() && recursive[1].error().find("recursion") != std::string::npos);
-        CPPL_CHECK(!recursive[2].has_value() &&
-                   recursive[2].error().starts_with("it calls 'even', which is not covered: "));
+        CPPL_CHECK(!recursive[0].has_value());
+        CPPL_CHECK(recursive[0].error().find("recursion") != std::string::npos);
+        CPPL_CHECK(!recursive[1].has_value());
+        CPPL_CHECK(recursive[1].error().find("recursion") != std::string::npos);
+        CPPL_CHECK(!recursive[2].has_value());
+        CPPL_CHECK(recursive[2].error().starts_with("it calls 'even', which is not covered: "));
     }
 }
 
@@ -406,9 +410,9 @@ CPPL_TEST(a_call_of_a_callee_that_can_throw_is_refused) {
         CPPL_CHECK_EQ(judged.size(), std::size_t{4});
         CPPL_CHECK(judged[0].has_value());
         CPPL_CHECK(judged[1].has_value());
-        CPPL_CHECK(!judged[2].has_value() &&
-                   judged[2].error() == "it calls 'made', which can exit by an exception, and the resource program "
-                                        "makes no exceptional edge at a call yet (SPEC.md MEM-058)");
+        CPPL_CHECK(!judged[2].has_value());
+        CPPL_CHECK_EQ(judged[2].error(), "it calls 'made', which can exit by an exception, and the resource program "
+                                         "makes no exceptional edge at a call yet (SPEC.md MEM-058)");
         CPPL_CHECK(judged[3].has_value());
     }
 }

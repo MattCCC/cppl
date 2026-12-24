@@ -36,6 +36,7 @@
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/resource_certificate.hpp"
@@ -43,23 +44,25 @@
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
-#include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
 #include "cppl/resource/version.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 #include "resource_contracts.hpp"
 #include "resource_gate.hpp"
 #include "resource_lowering.hpp"
 
 #include <array>
+#include <clang-c/CXErrorCode.h>
+#include <clang-c/CXString.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <map>
-#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -276,7 +279,7 @@ Outcome certify(const Unit& unit, const clangbridge::detail::ResourceSummaries& 
 }
 
 void expect_checked(const Outcome& outcome, std::string_view standard, int line) {
-    if (!outcome.refused.empty()) {
+    if (!outcome.verdict.has_value()) {
         testing::fail(__FILE__, line, "refused in " + std::string(standard) + ": " + outcome.refused);
         return;
     }
@@ -652,17 +655,21 @@ CPPL_TEST(what_the_lowering_does_not_model_is_refused_by_name) {
         contracts.push_back(Contract{"sized", 1, {sized}, {}});
         const auto summaries = summaries_of(unit, contracts);
         const auto unknown = lower(unit, "calls_unknown", summaries);
-        CPPL_CHECK(!unknown.has_value() && unknown.error().rule == "MEM-059" &&
-                   unknown.error().message.find("whose resource contract the lowering is not given") !=
-                       std::string::npos);
+        CPPL_CHECK(!unknown.has_value());
+        CPPL_CHECK_EQ(unknown.error().rule, "MEM-059");
+        CPPL_CHECK(unknown.error().message.find("whose resource contract the lowering is not given") !=
+                   std::string::npos);
         const auto too_big = lower(unit, "sized", summaries);
-        CPPL_CHECK(!too_big.has_value() && too_big.error().rule == "MEM-059" &&
-                   too_big.error().message.find("a sized 'readable' or 'writable'") != std::string::npos);
+        CPPL_CHECK(!too_big.has_value());
+        CPPL_CHECK_EQ(too_big.error().rule, "MEM-059");
+        CPPL_CHECK(too_big.error().message.find("a sized 'readable' or 'writable'") != std::string::npos);
         const auto into_array = lower(unit, "element", summaries);
-        CPPL_CHECK(!into_array.has_value() && into_array.error().rule == "MEM-059");
+        CPPL_CHECK(!into_array.has_value());
+        CPPL_CHECK_EQ(into_array.error().rule, "MEM-059");
         // Given no summaries, a pointer parameter is refused as before.
         const auto plain = clangbridge::detail::lower_resource_program(unit.function("get"), unit.usr("get"), {});
-        CPPL_CHECK(!plain.has_value() && plain.error().rule == "MEM-052");
+        CPPL_CHECK(!plain.has_value());
+        CPPL_CHECK_EQ(plain.error().rule, "MEM-052");
     }
 }
 

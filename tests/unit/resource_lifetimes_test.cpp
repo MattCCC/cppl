@@ -20,7 +20,6 @@
 #include "cppl/testing/test.hpp"
 #include "resource_objects_support.hpp"
 
-#include <cstddef>
 #include <iostream>
 #include <string>
 #include <string_view>

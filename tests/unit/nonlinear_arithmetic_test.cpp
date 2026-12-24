@@ -116,7 +116,7 @@ CPPL_TEST(products_with_independent_factors_use_both_orders_and_signs) {
     const auto zero = lit(z, 0);
     const auto one = lit(z, 1);
     const auto ordered = [&](bool strict, bool reverse, bool signed_factor) {
-        const auto step = [&](k::Term small, k::Term large) {
+        const auto step = [&](const k::Term& small, const k::Term& large) {
             return le(z, small, strict ? d::minus(z, large, one) : large);
         };
         auto claim = step(mul(z, var(3), var(2)), mul(z, var(0), var(1)));

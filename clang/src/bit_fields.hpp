@@ -7,7 +7,6 @@
 #include <expected>
 #include <optional>
 #include <string>
-#include <vector>
 
 // Bit-fields of the program's own classes as the bridge models them (SPEC.md
 // DECLCOVER-011, CONSTRUCT-122), documented in bit_fields.cpp.

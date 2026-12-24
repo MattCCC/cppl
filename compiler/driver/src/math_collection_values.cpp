@@ -97,7 +97,8 @@ N literal_term(const N& value, artifact::TermScope scope, const Node& n) {
     check(value.tag == "@Map" && value.parts.size() == 1 && collection.parts.size() == 2, n,
           "a map literal is empty; add entries with put(m, k, v) (COLLECTION-002)");
     auto held = unread_value(collection.parts[1]);
-    check(held.has_value(), n, "a map holds values of @N, @Z or bool (SCHEMA-031)");
+    if (!held)
+        detail::reject(n, "a map holds values of @N, @Z or bool (SCHEMA-031)");
     return artifact::map_term(element, collection.parts[1], N{"bottom"}, std::move(*held));
 }
 

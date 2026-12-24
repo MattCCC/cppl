@@ -283,7 +283,7 @@ inline Document lower_document(const Unit& unit, const std::vector<Special>& spe
 }
 
 inline void expect_checked(const Decided& decided, std::string_view name, std::string_view standard, int line) {
-    if (!decided.refused.empty()) {
+    if (!decided.verdict.has_value()) {
         cppl::testing::fail(__FILE__, line, named(name, standard) + " has no certificate: " + decided.refused);
         return;
     }

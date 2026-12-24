@@ -9,12 +9,15 @@
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
+#include "cppl/testing/test.hpp"
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -62,7 +65,7 @@ std::vector<std::pair<std::string, std::function<void(resource::Chunk&)>>> chunk
     for (const auto state :
          {resource::ObjectState::Absent, resource::ObjectState::Indeterminate, resource::ObjectState::Initialized}) {
         changes.emplace_back("state " + resource::describe(state), [state](resource::Chunk& chunk) {
-            chunk.state = chunk.state == state ? static_cast<resource::ObjectState>(3) : state;
+            chunk.state = chunk.state == state ? std::bit_cast<resource::ObjectState>(std::uint8_t{3}) : state;
         });
     }
     changes.emplace_back("version + 1", [](resource::Chunk& chunk) { ++chunk.version.value; });
@@ -179,8 +182,9 @@ class NodeMutants {
                 input.resources.provenance.push_back(opened.provenance);
             });
             for (std::size_t chunk = 0; chunk < state.resources.guarded[guarded].chunks.size(); ++chunk) {
+                const std::string held = which + "chunk " + std::to_string(chunk) + " ";
                 for (const auto& [what, change] : changes) {
-                    input(function, node, which + "chunk " + std::to_string(chunk) + " " + what,
+                    input(function, node, held + what,
                           [&](resource::NodeState& input) { change(input.resources.guarded[guarded].chunks[chunk]); });
                 }
             }
@@ -240,6 +244,7 @@ class NodeMutants {
             put(base_, tally_, at(function, node) + " takes a chunk its rule does not", mutant);
             return;
         }
+        CPPL_CHECK(original.chunk.has_value());
         const auto& chunks = original.input.resources.chunks;
         for (std::uint32_t chunk = 0; chunk <= chunks.size(); ++chunk) {
             if (chunk == original.chunk) {
@@ -262,12 +267,13 @@ class NodeMutants {
     // and none.
     void stored_taken(std::size_t function, std::size_t node) {
         const resource::NodeProof& original = base_.certificate.functions[function].nodes[node];
+        CPPL_CHECK(original.chunk.has_value());
         const auto& stored = original.input.resources.stored;
         for (std::uint32_t leaf = 0; leaf <= stored.size(); ++leaf) {
             if (leaf == original.chunk) {
                 continue;
             }
-            if (leaf < stored.size() && original.chunk < stored.size() && stored[leaf] == stored[*original.chunk]) {
+            if (leaf < stored.size() && *original.chunk < stored.size() && stored[leaf] == stored[*original.chunk]) {
                 tally_.skip("a stored leaf equal to the one read");
                 continue;
             }
@@ -283,7 +289,9 @@ class NodeMutants {
     template <typename Change>
     void instantiated(std::size_t function, std::size_t node, const std::string& what, const Change& change) {
         Certificate mutant = base_.certificate;
-        change(*proof(mutant, function, node).instantiation);
+        std::optional<resource::Instantiation>& forged = proof(mutant, function, node).instantiation;
+        CPPL_CHECK(forged.has_value());
+        change(*forged);
         put(base_, tally_, at(function, node) + "'s instantiation: " + what, mutant);
     }
 

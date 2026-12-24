@@ -14,7 +14,6 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
-#include <cstdint>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -394,11 +393,11 @@ void mutate_text(const Case& base, Tally& tally) {
     for (const Token& token : tokens(text)) {
         const std::string spelled = text.substr(token.begin, token.end - token.begin);
         const auto value = std::stoull(spelled);
-        const std::string where = std::string(token.length ? "length " : "number ") + near(text, token.begin);
+        const std::string where = std::string(token.length ? "length " : "number ") + near(text, token.begin) + " ";
         const auto respell = [&](const std::string& what, const std::string& replacement) {
             std::string mutant = text;
             mutant.replace(token.begin, token.end - token.begin, replacement);
-            respelled(base, tally, where + " " + what, mutant);
+            respelled(base, tally, where + what, mutant);
         };
         respell("with a leading zero", "0" + spelled);
         respell("+ 1", std::to_string(value + 1));

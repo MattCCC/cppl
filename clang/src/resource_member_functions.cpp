@@ -229,7 +229,7 @@ ResourceLowering::Done ResourceLowering::prepare_member(CXCursor definition) {
 // into one chunk at the summary's version 1.
 void ResourceLowering::settle_member() {
     Live* object = self();
-    if (object == nullptr) {
+    if (object == nullptr || !special_.has_value()) {
         return;
     }
     LiveObject& held = object->object;
@@ -243,6 +243,10 @@ void ResourceLowering::settle_member() {
 // exit by an exception is refused, as a function with resource clauses is
 // (MEM-059).
 ResourceLowering::Done ResourceLowering::finish_member(CXCursor definition) {
+    if (!special_.has_value()) {
+        return std::unexpected(resource_refusal(definition, std::string(kCorrespondence),
+                                                "the object this member function works on was not found"));
+    }
     if (program_.contract.exceptional.has_value()) {
         return std::unexpected(refuse(
             definition, "a member function that may exit by an exception is not modeled by the resource program"));

@@ -253,7 +253,11 @@ class Producer {
         // settled, which is when the meet is produced.
         for (Deferred& edge : deferred_) {
             const std::uint32_t target = function.nodes[edge.node].edges[edge.index].target;
-            auto arrival = resource::arrive(edge.stepped.state, *known_[target]);
+            const std::optional<NodeState>& reached = known_[target];
+            if (!reached) {
+                return std::unexpected("no input is known for " + where(target));
+            }
+            auto arrival = resource::arrive(edge.stepped.state, *reached);
             if (!arrival) {
                 return std::unexpected("edge " + std::to_string(edge.index) + " of " + where(edge.node) + ": " +
                                        arrival.error());
@@ -628,30 +632,22 @@ class Producer {
             }
             const NodeState& left = kept;
             if (!known_[target]) {
-                if (meets_[target]) {
-                    auto meets = meeting(target, left);
-                    if (!meets) {
-                        return std::unexpected(std::move(meets.error()));
-                    }
-                    known_[target] = std::move(*meets);
-                } else {
-                    auto reaching = shaped(target, left);
-                    if (!reaching) {
-                        return std::unexpected(std::move(reaching.error()));
-                    }
-                    known_[target] = std::move(*reaching);
+                auto entering = meets_[target] ? meeting(target, left) : shaped(target, left);
+                if (!entering) {
+                    return std::unexpected(std::move(entering.error()));
                 }
                 // What a callee takes is split off or forgotten first (MEM-059).
                 if (const auto* call = std::get_if<resource::Call>(&function.nodes[target].operation)) {
-                    const auto prepared = detail::call_preparation(document_, function, *call, *known_[target]);
+                    const auto prepared = detail::call_preparation(document_, function, *call, *entering);
                     if (!prepared.empty()) {
-                        auto stepped = resource::derive_edge(function, *known_[target], prepared);
+                        auto stepped = resource::derive_edge(function, *entering, prepared);
                         if (!stepped) {
                             return std::unexpected(std::move(stepped.error()));
                         }
-                        known_[target] = std::move(stepped->state);
+                        *entering = std::move(stepped->state);
                     }
                 }
+                known_[target] = std::move(*entering);
             }
             const std::optional<NodeState>& reached = known_[target];
             if (!reached) {
@@ -681,7 +677,7 @@ class Producer {
             // the facts there it does not bring, and the meet gives up those
             // it does not entail, and the proof is made again (MEM-061).
             if (entails_ != nullptr && meets_[target] && started_[target] && target != 0) {
-                if (!keeps(node, target, stepped->state)) {
+                if (!keeps(node, target, reached->context, stepped->state)) {
                     restart_ = true;
                     return {};
                 }
@@ -705,8 +701,8 @@ class Producer {
             // facts there only those it brings too, such as the place of an
             // element one route alone reached (MEM-057).
             const bool settling = meets_[target] && !started_[target];
-            if (settling) {
-                narrow(*known_[target], stepped->state);
+            if (std::optional<NodeState>& settled = known_[target]; settling && settled) {
+                narrow(*settled, stepped->state);
             }
             // A route reaching a meet already produced, such as a loop's
             // back edge, that does not bring all of its context gives up what
@@ -756,10 +752,11 @@ class Producer {
     // takes the candidates every route that reached it entails: its loop's
     // value invariant where it is a loop's head.
     void adopt_invariant(std::uint32_t node) {
-        if (!meets_[node] || node == 0 || !known_[node]) {
+        std::optional<NodeState>& input = known_[node];
+        if (!meets_[node] || node == 0 || !input) {
             return;
         }
-        std::vector<kernel::Proposition>& context = known_[node]->context;
+        std::vector<kernel::Proposition>& context = input->context;
         if (node < excluded_.size()) {
             std::erase_if(context, [&](const kernel::Proposition& fact) {
                 return std::ranges::find(excluded_[node], fact) != excluded_[node].end();
@@ -796,11 +793,12 @@ class Producer {
     }
 
     // Whether the route from `node` leaving `arriving` entails every fact of
-    // meet `target`'s context; each it does not is given up there and
+    // `context`, meet `target`'s; each it does not is given up there and
     // recorded, with the route, for a refusal to name (MEM-061).
-    bool keeps(std::uint32_t node, std::uint32_t target, const NodeState& arriving) {
+    bool keeps(std::uint32_t node, std::uint32_t target, const std::vector<kernel::Proposition>& context,
+               const NodeState& arriving) {
         std::vector<kernel::Proposition> lost;
-        for (const kernel::Proposition& member : known_[target]->context) {
+        for (const kernel::Proposition& member : context) {
             if (std::ranges::find(arriving.context, member) == arriving.context.end() &&
                 !(*entails_)(resource::closure(program(), arriving.context, member))) {
                 lost.push_back(member);

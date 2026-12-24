@@ -13,6 +13,7 @@
 #include <clang-c/CXFile.h>
 #include <clang-c/Index.h>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace cppl::clangbridge::detail {

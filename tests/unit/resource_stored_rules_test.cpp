@@ -50,6 +50,9 @@ constexpr std::uint32_t kPair = 1;
 constexpr std::uint32_t kBlock = 2;
 constexpr std::uint32_t kFresh = 3;
 
+// A share: half of the whole permission.
+constexpr resource::Fraction kHalf{1, 1};
+
 resource::PointerVar p(std::uint32_t value) {
     return resource::PointerVar{value};
 }
@@ -274,7 +277,7 @@ CPPL_TEST(AStoreIsRefusedWhereItsPointerChunkSourceOrVersionIsNotItsOwn) {
     ended.chunks[1].footprint.generation = resource::Generation{1};
     CPPL_CHECK(refused(node(rules(store_second()), ended, 1), "MEM-013", "not of the region and generation"));
     resource::ResourceState shared = held;
-    shared.chunks[1].permission = resource::half(resource::Fraction::whole()).value();
+    shared.chunks[1].permission = kHalf;
     CPPL_CHECK(refused(node(rules(store_second()), shared, 1), "MEM-011", "held whole"));
     resource::ResourceState absent = held;
     absent.chunks[1].state = ObjectState::Absent;
@@ -495,7 +498,7 @@ CPPL_TEST(ACloseIsRefusedWhereTheLeafDoesNotHoldWhatItWouldOwn) {
     other.chunks.push_back(leaf(0, ObjectState::Initialized, 4));
     CPPL_CHECK(refused(steps(other, {close(1, 0)}), "MEM-071", "not the whole storage"));
     resource::ResourceState shared = held;
-    shared.chunks.front().permission = resource::half(resource::Fraction::whole()).value();
+    shared.chunks.front().permission = kHalf;
     CPPL_CHECK(refused(steps(shared, {close()}), "MEM-071", "not the whole storage"));
     resource::ResourceState absent = held;
     absent.chunks.front().state = ObjectState::Absent;
@@ -705,7 +708,7 @@ CPPL_TEST(ANodeStartsOnlyFromWellFormedStoredLeaves) {
         CPPL_CHECK(accepted(starting(closed_leaf(1, 3, nullness))));
     }
     std::vector<resource::Stored> malformed(8, open_leaf(1, 3, 2));
-    malformed[0].holder.permission = resource::half(resource::Fraction::whole()).value();
+    malformed[0].holder.permission = kHalf;
     malformed[1].holder.state = ObjectState::Indeterminate;
     malformed[2].holder.state = ObjectState::Absent;
     malformed[3].opened = p(5);
@@ -713,7 +716,9 @@ CPPL_TEST(ANodeStartsOnlyFromWellFormedStoredLeaves) {
     malformed[5].owns = one_int();
     malformed[6].opened.reset();
     malformed[7] = closed_leaf(1, 3, Nullness::NotNull);
-    malformed[7].owns->stride = 0;
+    resource::Ownership strideless = one_int();
+    strideless.stride = 0;
+    malformed[7].owns = strideless;
     for (const auto& stored : malformed) {
         CPPL_CHECK(refused(starting(stored), "MEM-015", "holds a malformed permission, form or stride"));
     }

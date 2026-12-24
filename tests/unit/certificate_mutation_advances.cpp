@@ -242,8 +242,11 @@ void forge_head_states(const Fill& fill, Tally& tally) {
             {
                 Plan forged = fill.plan;
                 const kernel::Term longer = resource::plus(*low.leaves->to, resource::integer(1));
-                forged[node][run].leaves->to = longer;
-                forged[node][run + 1].leaves->from = longer;
+                std::optional<obligations::PlannedLeaves>& below = forged[node][run].leaves;
+                std::optional<obligations::PlannedLeaves>& above = forged[node][run + 1].leaves;
+                CPPL_CHECK(below && above);
+                below->to = longer;
+                above->from = longer;
                 attempt(forged, where + "initializes one element more");
             }
             {
