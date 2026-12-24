@@ -21,7 +21,9 @@ states no results: a run's numbers belong to the run.
 1. **Checks every anchor first.** Each entry names its check by an exact source
    string, which must occur exactly once in its file. An anchor that no longer
    matches means the check is silently untested, so the run refuses to start
-   and names every stale entry before anything is built.
+   and names every stale entry before anything is built. It refuses an entry
+   that has not exactly five fields, or has an empty one, in the same way: where
+   a tab is missing the entry names no test, though its anchor still matches.
 2. **Copies the tree.** The source is copied into `build/mutations/run-*/source`
    without `.git`, build trees, `tmp` or editor state. No mutation ever touches
    the checkout.
