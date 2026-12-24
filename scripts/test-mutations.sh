@@ -3139,6 +3139,7 @@ math-unused-beside-concrete	compiler/driver/src/math_mode.cpp	indices, !checked.
 math-unused-quotient	compiler/driver/src/math_elaboration.cpp	(instantiated && used_.contains(node.text)))	used_.contains(node.text))	^negative_math_schemas$
 math-carriers-of-a-goal	compiler/driver/src/math_carriers.cpp	observed |= observes_quotient(goal, context);	static_cast<void>(observes_quotient(goal, context));	^e2e_typed_quotients$
 math-carriers-of-a-premise	compiler/driver/src/math_carriers.cpp	observed |= observes_quotient(given.parts[i], context);	static_cast<void>(observes_quotient(given.parts[i], context));	^e2e_typed_quotients$
+math-carriers-of-a-call	compiler/driver/src/math_carriers.cpp	return ((n.tag == "ref" || n.tag == "call") && n.slot < context.parts.size() &&	return (n.tag == "ref" && n.slot < context.parts.size() &&	^e2e_typed_quotients$
 math-carriers-goal-place	compiler/driver/src/math_carriers.cpp	computed.insert(premises.size());	computed.insert(premises.size() + 1);	^e2e_typed_quotients$
 math-carriers-premise-place	compiler/driver/src/math_carriers.cpp	computed.insert(i);	computed.insert(i + 1);	^e2e_typed_quotients$
 math-carriers-context	compiler/driver/src/math_carriers.cpp	context = reading->statement.parts[0];	static_cast<void>(reading->statement.parts[0]);	^e2e_typed_quotients$
@@ -3329,7 +3330,14 @@ quantified-pair	compiler/artifact/src/evidence_schema_types.cpp	require(ordinary
 quantified-binder-expanded	compiler/artifact/src/evidence_definitions.cpp	check_quantified(t, inner);	check_type(t, inner, false);	^unit_quotient_reader_test$
 quotient-in-definition-body	compiler/artifact/src/evidence_definitions.cpp	if (mentions_quotient(d))	if (false && mentions_quotient(d))	^unit_quotient_reader_test$
 quotient-in-relation	compiler/artifact/src/evidence_quotient.cpp	if (mentions_quotient(d.parts[2]) || mentions_quotient(d.parts[3]))	if (mentions_quotient(d.parts[2]))	^unit_quotient_reader_test$
-quotient-quantified-carrier	compiler/artifact/src/evidence_quotient.cpp	            n.parts[0] = carrier(n.parts[0]);	            (void)carrier(n.parts[0]);	^unit_quotient_reader_test$
+quotient-quantified-carrier	compiler/artifact/src/evidence_quotient.cpp	bind(n.parts[0], types);	types.push_back(n.parts[0]);	^unit_quotient_reader_test$
+quotient-called	compiler/artifact/src/evidence_quotient.cpp	if (n.tag == "call" && quotient_binder(n, types))	if (n.tag == "call" && quotient_binder(n, types) && types.empty())	^unit_quotient_reader_test$
+quotient-called-in-a-type	compiler/artifact/src/evidence_quotient.cpp	return (n.tag == "ref" || n.tag == "call") && n.slot < types.size()	return n.tag == "ref" && n.slot < types.size()	^unit_quotient_reader_test$
+quotient-match-subject	compiler/artifact/src/evidence_quotient.cpp	observe(n.parts[0]);	mark(n.parts[0], types, lifts);	^unit_quotient_reader_test$
+quotient-match-arm	compiler/artifact/src/evidence_quotient.cpp	observe(arm.parts.back());	mark(arm.parts.back(), types, lifts);	^unit_quotient_reader_test$
+quotient-function-result	compiler/artifact/src/evidence_quotient.cpp	observe(n.parts[1]);	mark(n.parts[1], types, lifts);	^unit_quotient_reader_test$
+quotient-function-parameter-type	compiler/artifact/src/evidence_quotient.cpp	bind(parameter, types);	types.push_back(parameter);	^unit_quotient_reader_test$
+quotient-type-of-a-binder	compiler/artifact/src/evidence_quotient.cpp	if (names_quotient_value(type, types))	if (names_quotient_value(type, {}))	^(unit_quotient_reader_test|negative_typed_quotients)$
 quotient-reading-premise	compiler/artifact/src/evidence_quotient.cpp	if (!computed.contains(i))	if (computed.empty())	^unit_quotient_reader_test$
 quotient-reading-goal	compiler/artifact/src/evidence_quotient.cpp	if (!computed.contains(premises.size()))	if (computed.empty())	^unit_quotient_reader_test$
 quotient-reading-of-a-certificate	compiler/artifact/src/evidence_schema.cpp	read ? read->computed : std::set<std::size_t>{});	read ? read->computed : std::set<std::size_t>{1});	^unit_quotient_reader_test$

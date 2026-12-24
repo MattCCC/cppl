@@ -78,6 +78,7 @@ class TypedDefinitions {
     void read_quotient(SchemaNode& d);
     SchemaNode carrier(const SchemaNode& type);
     std::optional<std::size_t> quotient_of(const SchemaNode& term, const Telescope& types) const;
+    void bind(SchemaNode& type, Telescope& types);
     void mark(SchemaNode& n, Telescope& types, std::set<std::size_t>& lifts);
     SchemaNode relation(std::size_t quotient, const SchemaNode& a, const SchemaNode& b, const Telescope& context);
     SchemaNode opened(const SchemaNode& statement);

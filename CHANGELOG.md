@@ -1587,6 +1587,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   of a Law, over a quotient with an ordinary carrier. They used to list a
   quantified variable without these limits, which SCHEMA-031 and the reader
   always had (`unit_quotient_reader_test`, `negative_typed_quotients`).
+- A Law about a value of a typed quotient is refused where it calls the value,
+  matches on it, takes it from an arm of a `match` or from a function, or names
+  it in the type of a parameter or of a quantified variable, as in
+  `@Fin<size(a)>`. SCHEMA-086 admits no such observation, and the reader let
+  these pass: the Law was proven of every representative, as one of the
+  carrier, and an equality in the predicate of a subtype compared the
+  representatives (`unit_quotient_reader_test`, `negative_typed_quotients`).
 - The formal erasure check of a build replay reads every spelling the compiler
   accepts. It refused a unit with a claim by a qualified name, such as
   `contradiction facts::same(x);`, with a raw string holding a bracket or a

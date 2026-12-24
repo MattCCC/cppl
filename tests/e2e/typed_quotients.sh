@@ -167,6 +167,10 @@ grep -Fq 'typed Law imported from' imported.ev
 "$recheck" imported.ev > imported.log
 grep -Fq '52 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 52 obligations,' imported.log
 
+# SCHEMA-086, SCHEMA-087. A Law observes a value of a quotient by a lift, and
+# calls, matches and measures values of the carriers.
+accept observations 22 < "$2/typed_quotient_observations.cpp"
+
 # SCHEMA-086. A value of a quotient is observed only by its lifts and by
 # equality: a projection of its carrier would tell equal values apart.
 refuse observed 'a value of a quotient is observed only by its lifts and by equality (SCHEMA-086)' <<CPP
