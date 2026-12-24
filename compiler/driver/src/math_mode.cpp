@@ -693,7 +693,7 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
         indices.insert(checked.used_definitions.begin(), checked.used_definitions.end());
         std::vector<std::string> fragments;
         try {
-            detail::Elaborator{}.run(unit, &fragments, indices);
+            detail::Elaborator{}.run(unit, &fragments, indices, !checked.untyped.empty());
         } catch (const Error&) {
             const auto index = fragments.empty() ? 0 : fragments.size() - 1;
             location = sources.at(index).location;

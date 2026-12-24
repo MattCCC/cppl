@@ -125,8 +125,10 @@ class Elaborator {
   public:
     // A non-null projection receives one fragment per source declaration.
     // The offline expander instead emits only requested concrete instances.
+    // `concrete` says that the source has Laws which are read as C++ and are no
+    // declarations of this unit (SCHEMA-008).
     std::string run(const Node& unit, std::vector<std::string>* projection = nullptr,
-                    const std::set<std::size_t>& typed = {});
+                    const std::set<std::size_t>& typed = {}, bool concrete = false);
     std::string general(const Node& law);
 };
 

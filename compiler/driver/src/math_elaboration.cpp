@@ -6,8 +6,10 @@
 #include <charconv>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -316,8 +318,33 @@ void Elaborator::reserve(const Node& node) {
     check(reserved_.insert(node.text).second, node, "duplicate declaration");
     check(!keyword(node.text) && node.text.find("__") == std::string::npos, node, "reserved mathematical name");
 }
-std::string Elaborator::run(const Node& unit, std::vector<std::string>* projection,
-                            const std::set<std::size_t>& typed) {
+
+namespace {
+// SCHEMA-018. The places of the Laws of a unit, of the declarations in `typed`,
+// which their claims have read, and of every definition that one of these
+// names. A declaration names earlier ones alone (check_order).
+std::set<std::size_t> reached(const Node& unit, const std::set<std::size_t>& typed) {
+    std::set<std::size_t> places;
+    std::set<std::string_view> names;
+    const auto read = [&](const auto& self, const Node& node) -> void {
+        names.insert(node.text);
+        for (const auto& part : node.parts)
+            self(self, part);
+    };
+    for (auto place = unit.parts.size(); place-- > 0;) {
+        const auto& node = unit[place];
+        if (node.form != Form::Schema && !typed.contains(place) && !names.contains(node.text))
+            continue;
+        places.insert(place);
+        for (const auto& part : node.parts)
+            read(read, part);
+    }
+    return places;
+}
+} // namespace
+
+std::string Elaborator::run(const Node& unit, std::vector<std::string>* projection, const std::set<std::size_t>& typed,
+                            bool concrete) {
     std::string output;
     bool instantiated = false;
     std::set<std::string> later;
@@ -330,6 +357,7 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
                 later.insert(ctor.text);
     }
     std::size_t remaining = std::size_t{16} * 1024 * 1024;
+    std::optional<std::set<std::size_t>> laws_reach;
     for (const auto& node : unit.parts) {
         auto& fragment = projection ? projection->emplace_back() : output;
         // A Law that stays as it is written (SCHEMA-008).
@@ -365,8 +393,14 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
             // in the certificate, including every referenced definition.
             if (typed.contains(projection->size() - 1))
                 used_.insert(node.text);
-            else
-                check_definition(node);
+            else {
+                // SCHEMA-018. This reading knows no type and no term that only
+                // typed Laws state, so it judges no definition that is unused.
+                if (!laws_reach)
+                    laws_reach = reached(unit, typed);
+                if (laws_reach->contains(projection->size() - 1))
+                    check_definition(node);
+            }
         }
         if (node.form == Form::Inductive) {
             if (projection && typed.contains(projection->size() - 1))
@@ -409,9 +443,19 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
         }
         declarations_.emplace(node.text, &node);
     }
-    check(instantiated, unit, projection ? "at least one Law is required" : "at least one concrete Law is required");
-    for (const auto& [name, decl] : declarations_)
-        check(used_.contains(name), *decl, "unused declaration");
+    check(instantiated || concrete, unit,
+          projection ? "at least one Law is required" : "at least one concrete Law is required");
+    // SCHEMA-018. The last unused declaration is one that no other names. The
+    // refusal is about the declaration that has the last fragment. A Law that
+    // is read as C++ reaches none.
+    for (auto place = unit.parts.size(); place-- > 0;) {
+        const auto& node = unit[place];
+        if (!declarations_.contains(node.text) || (instantiated && used_.contains(node.text)))
+            continue;
+        if (projection)
+            projection->resize(place + 1);
+        reject(node, "unused declaration (SCHEMA-018)");
+    }
     return output;
 }
 } // namespace cppl::driver::math::detail
