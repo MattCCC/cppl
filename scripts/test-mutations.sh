@@ -1423,6 +1423,13 @@ typed-law-whole-proof	compiler/artifact/src/evidence_relations.cpp	result = both
 typed-law-whole-length	compiler/artifact/src/evidence_relations.cpp	if (type.tag == "sized")	if (type.tag == "sized" || type.tag == "seq")	^e2e_typed_laws$
 typed-law-whole-bounds	compiler/artifact/src/evidence_relations.cpp	auto length = path(N{"size", 0, {a}}, N{"size", 0, {b}})	auto length = path(N{"size", 0, {a}}, N{"size", 0, {a}})	^e2e_typed_laws$
 typed-law-whole-guard	compiler/artifact/src/evidence_relations.cpp	return {"lt", 0, {index, N{"size", 0, {collection}}}}	return {"le", 0, {index, N{"size", 0, {collection}}}}	^e2e_typed_laws$
+typed-law-whole-below-condition	compiler/artifact/src/evidence_relations.cpp	if (!below(point.parts[0]) ||	if ((!below(point.parts[0]) && false) ||	^unit_evidence_test$
+typed-law-whole-below-order	compiler/artifact/src/evidence_relations.cpp	condition == N{"and", 0, {right, left}}	condition == N{"or", 0, {right, left}}	^unit_evidence_test$
+typed-law-whole-below-relation	compiler/artifact/src/evidence_relations.cpp	(same.tag != "eq" && same.tag != "heq")	(same.tag != "eq" && same.tag != "heq" && same.tag != "le")	^unit_evidence_test$
+typed-law-whole-below-read	compiler/artifact/src/evidence_relations.cpp	return term == N{"at", 0, {collection, index, condition}};	return term.tag == "at" && term.parts[0] != N{"at", 0, {collection, condition}};	^unit_evidence_test$
+typed-law-whole-below-first	compiler/artifact/src/evidence_relations.cpp	if ((inside(x, a, left) && inside(y, b, right))	if ((inside(y, b, right))	^unit_evidence_test$
+typed-law-whole-below-second	compiler/artifact/src/evidence_relations.cpp	if ((inside(x, a, left) && inside(y, b, right))	if ((inside(x, a, left))	^unit_evidence_test$
+typed-law-whole-below-turned	compiler/artifact/src/evidence_relations.cpp	(inside(y, a, left) && inside(x, b, right))	(inside(y, a, left) && inside(y, b, right))	^unit_evidence_test$
 typed-law-fiber-strict	compiler/artifact/src/evidence_scalar.cpp	const auto high = Concrete::numeric(Op::Less,	const auto high = Concrete::numeric(Op::LessEqual,	^unit_evidence_test$
 typed-law-fiber-binder	compiler/artifact/src/evidence_scalar.cpp	k::shift(upper.term, 1)	upper.term	^unit_evidence_test$
 typed-law-fiber-conjunction	compiler/artifact/src/evidence_scalar.cpp	range = P::conjunction(std::move(range),	range = P::disjunction(std::move(range),	^unit_evidence_test$
@@ -1641,6 +1648,26 @@ typed-law-symbolic-diagnostic	compiler/driver/src/math_typed.cpp	reason == "expe
 typed-law-decision-original	compiler/artifact/src/evidence_schema.cpp	reduction.decisions = mode.decisions;	reduction.decisions = true;	^unit_evidence_test$
 typed-law-decision-ordinal	compiler/driver/src/math_typed.cpp	statement.slot = 1;	statement.slot = 0;	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == b.tag && a.slot == b.slot &&	if ((positive || a.tag == "call") && a.tag == b.tag && a.slot == b.slot &&	^e2e_typed_laws$
+typed-law-stated-premise	compiler/artifact/src/evidence_schema.cpp	reduction.state(hypothesis);	static_cast<void>(hypothesis);	^unit_evidence_test$
+typed-law-stated-type	compiler/artifact/src/evidence_schema.cpp	reduction.state(guard);	static_cast<void>(guard);	^unit_evidence_test$
+typed-law-stated-conclusion	compiler/artifact/src/evidence_schema.cpp	if (assumption.tag == "imp")	if (assumption.tag == "imp" && assumption.parts.empty())	^unit_evidence_test$
+typed-law-stated-antecedent	compiler/artifact/src/evidence_schema.cpp	if (assumption.tag == "imp")	if (assumption.tag == "imp" && (state(assumption.parts[0]), true))	^unit_evidence_test$
+typed-law-stated-conjunct	compiler/artifact/src/evidence_schema.cpp	assumption.tag == "and" || assumption.tag == "or" || assumption.tag == "iff"	assumption.tag == "or" || assumption.tag == "iff"	^e2e_math_stated_equations$
+typed-law-stated-case	compiler/artifact/src/evidence_schema.cpp	assumption.tag == "and" || assumption.tag == "or" || assumption.tag == "iff"	assumption.tag == "and" || assumption.tag == "iff"	^unit_evidence_test$
+typed-law-stated-side	compiler/artifact/src/evidence_schema.cpp	assumption.tag == "and" || assumption.tag == "or" || assumption.tag == "iff"	assumption.tag == "and" || assumption.tag == "or"	^unit_evidence_test$
+typed-law-stated-index	compiler/artifact/src/evidence_schema.cpp	if (carriers(*a, *b)) {	if (carriers(*a, *b) && open == false) {	^e2e_math_stated_equations$
+typed-law-stated-constructor	compiler/artifact/src/evidence_schema.cpp	a->tag == "ctor" && b->tag == "ctor" && a->slot == b->slot	a->tag == "ctor" && b->tag == "ctor" && a->slot != b->slot	^e2e_math_stated_equations$
+typed-law-stated-lifted	compiler/artifact/src/evidence_schema.cpp	} else if (a->tag == "down")	} else if (a->tag == "down" && open == false)	^e2e_math_stated_equations$
+typed-law-stated-lifted-turned	compiler/artifact/src/evidence_schema.cpp	else if (b->tag == "down")	else if (b->tag == "down" && open == false)	^e2e_math_stated_equations$
+typed-law-stated-direction	compiler/artifact/src/evidence_schema.cpp	stated.push_back(encode_schema(directed(*a, *b)));	stated.push_back(encode_schema(N{"eq", 0, {*a, *b}}));	^unit_evidence_test$
+typed-law-stated-by-none	compiler/artifact/src/evidence_schema.cpp	std::ranges::find(stated, encode_schema(equation)) == stated.end()	stated.empty()	^unit_evidence_test$
+typed-law-stated-itself	compiler/artifact/src/evidence_schema.cpp	return P::disjunction(atom(equation), std::move(condition));	return condition;	^unit_evidence_test$
+typed-law-stated-congruence	compiler/artifact/src/evidence_schema.cpp	return P::disjunction(atom(equation), std::move(condition));	return atom(equation);	^unit_evidence_test$
+typed-law-stated-force	compiler/artifact/src/evidence_schema.cpp	state(antecedent);	static_cast<void>(antecedent);	^unit_evidence_test$
+typed-law-stated-scope	compiler/artifact/src/evidence_schema.cpp	stated.resize(scope);	static_cast<void>(scope);	^unit_evidence_test$
+typed-law-stated-arms	compiler/artifact/src/evidence_schema.cpp	return sufficient(a, b, std::move(arms));	return arms;	^unit_evidence_test$
+typed-law-stated-read	compiler/artifact/src/evidence_schema.cpp	return sufficient(a, b, std::move(carrier));	return carrier;	^unit_evidence_test$
+typed-law-stated-call	compiler/artifact/src/evidence_schema.cpp	return sufficient(a, b, std::move(out));	return out;	^unit_evidence_test$
 typed-law-structural	compiler/artifact/src/evidence_schema_io.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
 typed-law-missing	compiler/artifact/src/evidence_schema_io.cpp	if (entry.id.starts_with("typed:"))	if (entry.id == "typed:")	^unit_evidence_test$
@@ -3278,6 +3305,7 @@ math-selection-binders	compiler/driver/src/math_typed.cpp	edge.parts.push_back({
 math-selection-instance-terms	compiler/driver/src/math_typed.cpp	closing.parts.push_back(term);	(void)term;	^e2e_math_selected_facts$
 math-selection-body-claim	compiler/driver/src/math_proofs.cpp	if (const auto position = selected(claim, part))	if (const auto position = std::optional<std::size_t>{})	^e2e_math_selected_facts$
 math-selection-statement	compiler/driver/src/math_proofs.cpp	const auto position = proof::Body{*this, stream, law, location, obligations}.selected(sequent, range);	const std::optional<std::size_t> position{};	^e2e_math_selected_facts$
+math-cited-fact-closes	compiler/driver/src/math_proofs.cpp	if (arguments.empty()) {	if (arguments.empty() && frame.binders.empty()) {	^e2e_math_stated_equations$
 math-selection-scope	compiler/driver/src/math_proof_selection.cpp	if (context[i] == domain)	if (true)	^e2e_math_selected_facts$
 math-selection-antecedent-named	compiler/driver/src/math_proof_selection.cpp	frame.premises.push_back({"antecedent " + std::to_string(frame.premises.size()), split->first});	frame.premises.push_back({{}, split->first});	^e2e_math_selected_facts$
 math-citation-earlier	compiler/driver/src/math_citation.cpp	if (entry->second.span.offset < horizon) {	if (true) {	^e2e_math_cited_laws$
@@ -3616,6 +3644,17 @@ replay-terminal-terms	tools/formal/replay_driver.ml	EdgeInstance ([], nat (Atom 
 replay-terminal-closed-term	tools/formal/replay_driver.ml	when Stdlib.List.mem tag operations ->	when slotted w && Stdlib.List.mem tag operations ->	^formal_coq_typed_replay_boundary$
 replay-terminal-closed-relation	tools/formal/replay_driver.ml	("eq" | "heq" | "lt" | "le" | "contains" as tag) :: s :: kids) ->	("eq" | "heq" | "lt" | "le" | "contains" as tag) :: s :: kids) when slotted w ->	^formal_coq_typed_replay_boundary$
 replay-terminal-closed-successor	tools/formal/replay_driver.ml	Form [Atom "ctor"; s; t; x] when not (slotted t) ->	Form [Atom "ctor"; s; t; x] when slotted x && not (slotted t) ->	^formal_coq_typed_replay_boundary$
+replay-whole-verdict	tools/formal/replay_driver.ml	if not (sequence_check (number slots) hs a b) then raise Misaligned	if false && not (sequence_check (number slots) hs a b) then raise Misaligned	^formal_coq_typed_replay_boundary$
+replay-whole-bounds	tools/formal/replay_driver.ml	((bound i s p && bound i t q) || (bound i t p && bound i s q)) ->	(bound i s p || bound i t q || true) ->	^formal_coq_typed_replay_boundary$
+replay-whole-order	tools/formal/replay_driver.ml	((bound i s p && bound i t q) || (bound i t p && bound i s q)) ->	(bound i s p && bound i t q) ->	^formal_coq_typed_replay_boundary$
+replay-whole-part	tools/formal/replay_driver.ml	Form [Atom "and"; Atom "0"; p; q] -> Stdlib.List.append (points scope p) (points scope q)	Form [Atom "and"; Atom "0"; p; q] -> Stdlib.List.append (points scope p) (useless scope q)	^formal_coq_typed_replay_boundary$
+replay-whole-index	tools/formal/replay_driver.ml	let index scope = Form [Atom "ref"; Atom (Stdlib.string_of_int (Stdlib.List.length scope - 1))] in	let index _ = Form [Atom "ref"; Atom (Stdlib.string_of_int slots)] in	^formal_coq_typed_replay_boundary$
+replay-whole-nested	tools/formal/replay_driver.ml	then found else raise Nonlogical	then found else [SequenceOther]	^formal_coq_typed_replay_boundary$
+replay-whole-arm	tools/formal/replay_driver.ml	when compared s && i = at && bound i s p -> Some (reference s)	when compared s && i = at && p <> i -> Some (reference s)	^formal_coq_typed_replay_boundary$
+replay-whole-useless	tools/formal/replay_driver.ml	let useless scope p = if inert scope p then [SequenceOther] else raise Nonlogical in	let useless scope p = if inert scope p then [SequenceOther] else [SequenceOther] in	^formal_coq_typed_replay_boundary$
+replay-whole-element	tools/formal/replay_driver.ml	let opaque = function Form [Atom "rigid"; _] -> true | _ -> false in	let opaque = function Form _ -> true | _ -> false in	^formal_coq_typed_replay_boundary$
+replay-whole-sized	tools/formal/replay_driver.ml	| _ -> code n)]	| _ -> size s)]	^formal_coq_typed_replay_boundary$
+replay-whole-linked	tools/formal/replay_driver.ml	[SequenceSame (reference s, reference t)]	[SequenceSame (reference s, reference s)]	^formal_coq_typed_replay_boundary$
 replay-quotient-check	tools/formal/replay_driver.ml	if not (quotient_check quotients	if false && not (quotient_check quotients	^formal_coq_typed_replay_boundary$
 replay-quotient-relation	tools/formal/replay_driver.ml	SAtom (relation x, operands)	SAtom (intern (head tag (Atom "0") 2), operands)	^formal_coq_typed_replay_boundary$
 replay-quotient-lifts	tools/formal/replay_driver.ml	(lifts (conclusion :: given))	[]	^formal_coq_typed_replay_boundary$

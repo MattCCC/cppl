@@ -477,6 +477,7 @@ struct Reduction {
     detail::Relations relations;
     std::vector<N> context;
     std::deque<N> companions;
+    std::vector<std::string> stated;
     std::size_t fuel{kNodes * 4};
     bool decisions{};
     static kernel::Type token() {
@@ -527,6 +528,54 @@ struct Reduction {
         }
     }
 
+    // Equality symmetry is constructive. No ordering of the source
+    // values is involved in this choice of a canonical direction.
+    static N directed(const N& a, const N& b) {
+        return encode_schema(a) < encode_schema(b) ? N{"eq", 0, {a, b}} : N{"eq", 0, {b, a}};
+    }
+
+    // SCHEMA-029. The equations that an assumption in force can give: itself,
+    // a conjunct, a case or the conclusion of an implication, each as its
+    // exact reading in `equality` leaves it. Model: `given_equations`.
+    void state(const N& assumption) {
+        if (assumption.tag == "imp")
+            return state(assumption.parts[1]);
+        if (assumption.tag == "and" || assumption.tag == "or" || assumption.tag == "iff") {
+            state(assumption.parts[0]);
+            return state(assumption.parts[1]);
+        }
+        if (assumption.tag != "eq" && assumption.tag != "heq")
+            return;
+        const auto* a = &assumption.parts[0];
+        const auto* b = &assumption.parts[1];
+        for (bool open = true; open;) {
+            if (carriers(*a, *b)) {
+                a = &a->parts.front();
+                b = &b->parts.front();
+            } else if (a->tag == "ctor" && b->tag == "ctor" && a->slot == b->slot && a->parts.size() == 2 &&
+                       b->parts.size() == 2) {
+                a = &a->parts.back();
+                b = &b->parts.back();
+            } else if (a->tag == "down")
+                a = &a->parts[0].parts[0];
+            else if (b->tag == "down")
+                b = &b->parts[0].parts[0];
+            else
+                open = false;
+        }
+        stated.push_back(encode_schema(directed(*a, *b)));
+    }
+
+    // The condition implies the equation, which does not imply it. Where an
+    // assumption in force can give the equation itself, either one is enough.
+    // Model: `required_sound`, `assumption_required`.
+    P sufficient(const N& a, const N& b, P condition) {
+        auto equation = directed(a, b);
+        if (std::ranges::find(stated, encode_schema(equation)) == stated.end())
+            return condition;
+        return P::disjunction(atom(equation), std::move(condition));
+    }
+
     P equality(const N& a, const N& b, bool positive) {
         if (a == b)
             return truth();
@@ -548,7 +597,9 @@ struct Reduction {
                 auto yes = P::implication(guard, equality(a.parts[1], b, true));
                 auto no = P::implication(P::implication(std::move(guard), P::falsity()), equality(a.parts[2], b, true));
                 auto arms = P::conjunction(std::move(yes), std::move(no));
-                return decision ? P::conjunction(formula(*decision, false), std::move(arms)) : std::move(arms);
+                if (decision)
+                    arms = P::conjunction(formula(*decision, false), std::move(arms));
+                return sufficient(a, b, std::move(arms));
             }
             if (decisions && b.tag == "choice")
                 return equality(b, a, true);
@@ -577,9 +628,9 @@ struct Reduction {
         if (positive && (a.tag == "size" || a.tag == "at") && a.tag == b.tag &&
             infer_type(a.parts[0], context) == infer_type(b.parts[0], context)) {
             auto carrier = equality(a.parts[0], b.parts[0], true);
-            if (a.tag == "size")
-                return carrier;
-            return P::conjunction(std::move(carrier), equality(a.parts[1], b.parts[1], true));
+            if (a.tag == "at")
+                carrier = P::conjunction(std::move(carrier), equality(a.parts[1], b.parts[1], true));
+            return sufficient(a, b, std::move(carrier));
         }
         if (positive && a.tag == b.tag && a.slot == b.slot &&
             (a.tag == "call" || (a.tag == "invoke" && a.parts.front() == b.parts.front()) ||
@@ -591,11 +642,19 @@ struct Reduction {
             for (std::size_t i = first + 1; i < a.parts.size(); ++i)
                 if (a.parts[i] != b.parts[i])
                     out = P::conjunction(std::move(out), equality(a.parts[i], b.parts[i], true));
-            return out;
+            return sufficient(a, b, std::move(out));
         }
-        // Equality symmetry is constructive. No ordering of the source
-        // values is involved in this choice of a canonical direction.
-        return encode_schema(a) < encode_schema(b) ? atom(N{"eq", 0, {a, b}}) : atom(N{"eq", 0, {b, a}});
+        return atom(directed(a, b));
+    }
+
+    // An antecedent is in force for its conclusion alone.
+    P concluded(const N& antecedent, const N& conclusion, bool positive) {
+        const auto scope = stated.size();
+        if (positive)
+            state(antecedent);
+        auto out = formula(conclusion, positive);
+        stated.resize(scope);
+        return out;
     }
 
     P formula(const N& n, bool positive) {
@@ -625,13 +684,13 @@ struct Reduction {
         if (n.tag == "iff") {
             auto a = formula(n.parts[0], false);
             auto b = formula(n.parts[1], false);
-            auto ab = P::implication(std::move(a), formula(n.parts[1], positive));
-            auto ba = P::implication(std::move(b), formula(n.parts[0], positive));
+            auto ab = P::implication(std::move(a), concluded(n.parts[0], n.parts[1], positive));
+            auto ba = P::implication(std::move(b), concluded(n.parts[1], n.parts[0], positive));
             return P::conjunction(std::move(ab), std::move(ba));
         }
         if (n.tag == "imp") {
             auto left = formula(n.parts[0], false);
-            return P::implication(std::move(left), formula(n.parts[1], positive));
+            return P::implication(std::move(left), concluded(n.parts[0], n.parts[1], positive));
         }
         if (n.tag == "and" || n.tag == "or") {
             auto left = formula(n.parts[0], positive);
@@ -878,6 +937,10 @@ detail::ObligationBody detail::checked_leaf(Sequent leaf, std::size_t original, 
         reduction.relate(assumption);
     for (const auto& assumption : hypotheses)
         reduction.relate(assumption);
+    for (const auto& guard : guards)
+        reduction.state(guard);
+    for (const auto& hypothesis : hypotheses)
+        reduction.state(hypothesis);
     auto goal = reduction.formula(body, true);
     for (const auto& hypothesis : std::views::reverse(hypotheses))
         goal = P::implication(reduction.formula(hypothesis, false), std::move(goal));

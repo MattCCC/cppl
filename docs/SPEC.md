@@ -1552,10 +1552,17 @@ interchangeable in every term, including as arguments of a function
 or predicate. Every reading of a typed Law, structural or scalar, treats
 the identity of two such indices and the equation of their values as one
 proposition, in a premise and in the claim alike, also when an equation
-chain passes through indices of another bound. A dependent pair has no observation besides its two
-projections. `heq(x,y)` requires identical
-substituted value types and denotes their equality. An inequality is
-negation of that equality. Proposition equivalence uses `<==>`.
+chain passes through indices of another bound. An equation that a claim
+requires of two values of one function, two sizes, two reads or a
+conditional value follows from equal arguments, collections, indices or
+arms. That is sufficient and not necessary. An equation that a fact in
+force states, in a conjunct, in a case or as the conclusion of an
+implication, therefore also establishes itself once that case or the
+antecedent is established. It never establishes equal arguments. A
+dependent pair has no observation besides its two projections.
+`heq(x,y)` requires identical substituted value types and denotes their
+equality. An inequality is negation of that equality. Proposition
+equivalence uses `<==>`.
 Evidence, universe expressions, lifted handles, functions, families
 and dictionaries do not acquire a general equality operation.
 Compare finite indices and subtypes through their projected values and
@@ -2230,11 +2237,20 @@ undefined C++ arithmetic.
 Subset means membership implication at every point. Set equality by
 mutual inclusion, function equality from pointwise equality and
 structure equality from projections each require the corresponding
-justified extensionality rule. For dependent functions relate outputs
-in the fiber at each input. A selection from an existential requires
-a checked witness with the required scope or a separately justified
-selection principle. Neither the existence of an element at each point
-nor a finite selection constructs an unrestricted choice function.
+justified extensionality rule. The equality of two sequences in scope
+follows from equal sizes and equal reads at every natural index below
+both sizes, `forall(@N i){i < size(s) && i < size(t) ==> s[i] == t[i]}`
+(CXXTYPE-016). Each read has its own bound as witness, so the premise
+names no value of the element type, which may have none. Two sequences of
+one sized type have equal sizes. The premise may instead state equal
+conditional values at every natural index, `branch(i < size(s), u,
+at(s, i, u), d)` and the same of `t`. Equal reads without equal sizes and
+equal sizes without equal reads establish no equality. For dependent
+functions relate outputs in the fiber at each input. A selection from an
+existential requires a checked witness with the required scope or a
+separately justified selection principle. Neither the existence of an
+element at each point nor a finite selection constructs an unrestricted
+choice function.
 
 [SCHEMA-061] A real model must interpret the actual source ordered field and its
 embeddings exactly. For least-upper-bound completeness on a nonempty
@@ -2425,7 +2441,9 @@ bound variable of a premise never carries the name of a binder in
 scope. Evidence closes a goal only when its conclusion is identical to
 that goal, both as the reader reads them: witnesses resolved and
 definitions unfolded, with each `match` on a variable of the fact and
-each observation of it computed at the term that takes its place.
+each observation of it computed at the term that takes its place. A fact
+used without terms whose statement is the goal closes it (SCHEMA-073),
+also where the automation proves no such claim.
 Antecedents standing before the conclusion are owed in the scope of the
 use (PROOF-016). An earlier Law is applied under SCHEMA-067, and one that
 is no typed claim is cited under SCHEMA-098. A statement

@@ -396,6 +396,107 @@ let index_identification ctx given conclusion =
     if not (index_check entries hs g) then raise Misaligned
   with Nonlogical -> ()
 
+(* SCHEMA-060, CXXTYPE-016. A direct structural Law that concludes the
+   equality of two sequences from equations of sequences and sizes and from
+   universal premises is decided again by the extracted sequence_check. A
+   premise states equal reads below both sizes, each read with a guard as
+   its witness that guard_scope compares with the bound, or as two branches
+   whose first arm is the read. The reader uses a universal inside another
+   one at an instance, and @N has one. A premise that can give propositions
+   of the context and equations of elements of an opaque type alone is of no
+   use here. Any other premise, a size outside the simple terms or a binder
+   with a domain of its own leaves the verdict to the reader. *)
+let whole_sequence ctx given conclusion =
+  let slots = Stdlib.List.length ctx in
+  let number = Big_int_Z.big_int_of_int in
+  let entry types i =
+    if Big_int_Z.is_int_big_int i then Stdlib.List.nth_opt types (Big_int_Z.int_of_big_int i) else None in
+  let binder = entry ctx in
+  let sequence = function
+    | Some (Form (Atom ("seq" | "sized") :: Atom "0" :: _) as t) -> t
+    | _ -> raise Nonlogical in
+  let opaque = function Form [Atom "rigid"; _] -> true | _ -> false in
+  let rec element scope = function
+    | Form [Atom "ref"; i] -> (match entry scope (nat i) with Some t -> opaque t | None -> false)
+    | Form [Atom "at"; Atom "0"; Form [Atom "ref"; s]; _; _] ->
+        (match binder (nat s) with
+         | Some (Form (Atom ("seq" | "sized") :: Atom "0" :: t :: _)) -> opaque t
+         | _ -> false)
+    | Form [Atom ("branch" | "choice"); Atom "0"; _; x; _] -> element scope x
+    | _ -> false in
+  let rec inert scope = function
+    | Form [Atom "top"; Atom "0"] -> true
+    | Form [Atom "ref"; i] -> binder (nat i) = Some (Form [Atom "prop"; Atom "0"])
+    | Form [Atom ("and" | "or"); Atom "0"; p; q] -> inert scope p && inert scope q
+    | Form [Atom "imp"; Atom "0"; _; p] -> inert scope p
+    | Form [Atom "all"; Atom "0"; t; p] -> inert (Stdlib.List.append scope [t]) p
+    | Form [Atom ("eq" | "heq"); Atom "0"; x; y] -> element scope x && element scope y
+    | _ -> false in
+  let useless scope p = if inert scope p then [SequenceOther] else raise Nonlogical in
+  try
+    let a, b = match conclusion with
+      | Form [Atom ("eq" | "heq"); Atom "0"; a; b] -> (reference a, reference b)
+      | _ -> raise Nonlogical in
+    let domain = sequence (binder a) in
+    if slots > 64 || binder b <> Some domain then raise Nonlogical;
+    let codes = Stdlib.Hashtbl.create 8 in
+    let code t = match Stdlib.Hashtbl.find_opt codes t with
+      | Some n -> n
+      | None ->
+          let n = number (slots + Stdlib.Hashtbl.length codes) in
+          Stdlib.Hashtbl.add codes t n; n in
+    let size s =
+      let i = reference s in
+      if sequence (binder i) = domain then i else code (Form [Atom "size"; Atom "0"; s]) in
+    let natural = function
+      | Form [Atom "size"; Atom "0"; s] -> size s
+      | Form [Atom "nat_lit"; _] as t -> code t
+      | t when binder (reference t) = Some (Form [Atom "natural"; Atom "0"]) -> code t
+      | _ -> raise Nonlogical in
+    let index scope = Form [Atom "ref"; Atom (Stdlib.string_of_int (Stdlib.List.length scope - 1))] in
+    let bound i s p = p = Form [Atom "lt"; Atom "0"; i; Form [Atom "size"; Atom "0"; s]] in
+    let compared s = match s with Form [Atom "ref"; i] -> binder (nat i) = Some domain | _ -> false in
+    let arm at = function
+      | Form [Atom "branch"; Atom "0"; p; Form [Atom "at"; Atom "0"; s; i; Form [Atom "case_witness"; Atom "0"]]; _]
+      | Form [Atom "choice"; Atom "0"; p; Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; _]]; _]
+        when compared s && i = at && bound i s p -> Some (reference s)
+      | _ -> None in
+    let rec points scope = function
+      | Form [Atom "and"; Atom "0"; p; q] -> Stdlib.List.append (points scope p) (points scope q)
+      | Form [Atom "all"; Atom "0"; t; body] ->
+          let found = points (Stdlib.List.append scope [t]) body in
+          if t = Form [Atom "natural"; Atom "0"] || Stdlib.List.for_all (fun f -> f = SequenceOther) found
+          then found else raise Nonlogical
+      | Form [Atom "imp"; Atom "0"; Form [Atom "and"; Atom "0"; p; q];
+              Form [Atom ("eq" | "heq"); Atom "0"; Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; _]];
+                    Form [Atom "at"; Atom "0"; t; j; Form [Atom "guard_witness"; _]]]]
+        when compared s && compared t && i = index scope && j = i &&
+             ((bound i s p && bound i t q) || (bound i t p && bound i s q)) ->
+          [SequenceBelow (reference s, reference t)]
+      | Form [Atom ("eq" | "heq"); Atom "0"; x; y] as p ->
+          (match arm (index scope) x, arm (index scope) y with
+           | Some s, Some t -> [SequenceTotal (s, t)]
+           | _ -> useless scope p)
+      | p -> useless scope p in
+    let rec facts = function
+      | Form [Atom "named"; Atom "0"; p] -> facts p
+      | Form [Atom "and"; Atom "0"; p; q] -> Stdlib.List.append (facts p) (facts q)
+      | Form (Atom "all" :: _) as p -> points ctx p
+      | Form [Atom ("eq" | "heq"); Atom "0"; s; t] when compared s && compared t ->
+          [SequenceSame (reference s, reference t)]
+      | Form [Atom "eq"; Atom "0"; x; y] as p when not (inert ctx p) -> [SequenceSizes (natural x, natural y)]
+      | p -> useless ctx p in
+    let lengths = Stdlib.List.concat (Stdlib.List.mapi (fun i t -> match t with
+      | Form [Atom "sized"; Atom "0"; _; n] ->
+          let s = Form [Atom "ref"; Atom (Stdlib.string_of_int i)] in
+          [SequenceSizes (size s, match n with Form [Atom "size"; Atom "0"; _] -> natural n | _ -> code n)]
+      | Form (Atom ("fin" | "subtype" | "sigma") :: _) -> raise Nonlogical
+      | _ -> []) ctx) in
+    let hs = Stdlib.List.append lengths (Stdlib.List.concat_map facts given) in
+    if Stdlib.List.length hs > 128 then raise Nonlogical;
+    if not (sequence_check (number slots) hs a b) then raise Misaligned
+  with Nonlogical -> ()
+
 let schema_source raw =
   let prefix = "schema1 " in
   if not (Stdlib.String.starts_with ~prefix raw) then bad ();
@@ -809,7 +910,9 @@ let check_schema earlier id raw goal =
        guard_scope (Stdlib.List.concat [ctx; given; [conclusion]]);
        quotients earlier source;
        (match source, rest with
-        | Form (Atom "law" :: _), [Form [Atom "direct"; Atom "0"]] -> index_identification ctx given conclusion
+        | Form (Atom "law" :: _), [Form [Atom "direct"; Atom "0"]] ->
+            index_identification ctx given conclusion;
+            whole_sequence ctx given conclusion
         | _ -> ())
    | _ -> ());
   let scalar = Stdlib.String.starts_with ~prefix:"typed:scalar:" id in

@@ -223,6 +223,7 @@ tests:
     - tests/unit/evidence_test.cpp
     - tests/unit/evidence_test_typed.cpp
     - tests/unit/evidence_test_reads.cpp
+    - tests/unit/evidence_test_equations.cpp
     - tests/unit/evidence_test_collection_terms.cpp
     - tests/unit/evidence_test_collection_terms_adversarial.cpp
     - tests/unit/evidence_test_witnesses.cpp
@@ -246,6 +247,8 @@ tests:
     - tests/e2e/math_proof_bool_cases.sh
     - tests/e2e/math_selected_facts.sh
     - tests/e2e/math_cited_laws.sh
+    - tests/e2e/math_sequence_equality.sh
+    - tests/e2e/math_stated_equations.sh
     - tests/e2e/math_law_reading.sh
     - tests/e2e/typed_law_exchange.sh
     - tests/e2e/math_proof_grammar.sh

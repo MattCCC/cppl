@@ -24,4 +24,4 @@ Extraction "cppl_checker.ml" replay_execution_run replay_execution_prepare repla
   TypedLawReplay.eq_check TypedLawReplay.eq_apply TypedLawReplay.eq_fact
   TypedLawReplay.case_split_check TypedLawReplay.gcheck TypedLawReplay.index_check
   TypedLawReplay.index_fact_typed TypedLawReplay.index_goal_typed TypedLawReplay.terminal_check
-  TypedLawReplay.ttype TypedLawReplay.quotient_check.
+  TypedLawReplay.ttype TypedLawReplay.quotient_check TypedLawReplay.sequence_check.

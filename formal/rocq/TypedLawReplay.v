@@ -334,6 +334,22 @@ Section CollectionObservations.
         * exact (fun i => E (S i)).
   Qed.
 
+  (* CXXTYPE-016. The same principle with each read under its own bound, as
+     `CollectionTerms.list_read_ext` states it for dependent reads. No total
+     expression stands for a read outside its bound, so no term of the
+     element type is named and that type may have no value. *)
+  Theorem collection_sequence_guarded : forall (s t : list V),
+      length s = length t ->
+      (forall i, i < length s /\ i < length t ->
+          forall v w, nth_error s i = Some v -> nth_error t i = Some w -> v = w) ->
+      s = t.
+  Proof.
+    induction s as [|a s IH]; intros [|b t] L E; simpl in L; try discriminate; [reflexivity|].
+    injection L as L. f_equal.
+    - apply (E 0); [simpl; lia | reflexivity | reflexivity].
+    - apply (IH t L). intros i [Hs Ht]. apply (E (S i)). simpl. lia.
+  Qed.
+
   Theorem membership_transfer : forall (s t : K -> Prop) i j,
       (forall k, s k <-> t k) -> i = j -> s i -> t j.
   Proof. intros s t i j E ->. apply (proj1 (E j)). Qed.
@@ -3417,6 +3433,35 @@ Definition index_check ctx hs g :=
                         end) hs
   end.
 
+(* The closure links slots whose values are equal, at any type of values. *)
+Lemma closure_value : forall (A : Type) (value : nat -> A) eqs,
+    (forall e, In e eqs -> value (fst e) = value (snd e)) ->
+    forall fuel a seen, (forall x, In x seen -> value x = value a) ->
+    forall x, In x (index_closure fuel eqs seen) -> value x = value a.
+Proof.
+  intros A value eqs E fuel. induction fuel as [|k IH]; intros a seen S; [exact S|].
+  cbn [index_closure]. apply IH. intros x I.
+  apply nodup_In, in_app_or in I. destruct I as [I|I]; [exact (S x I)|].
+  unfold index_step in I. apply in_flat_map in I. destruct I as [[u w] [Ie Ix]].
+  pose proof (E (u, w) Ie) as V. cbn [fst snd] in Ix, V.
+  destruct (existsb (Nat.eqb u) seen) eqn:U.
+  - destruct Ix as [<-|[]]. apply existsb_exists in U. destruct U as [y [Y B]].
+    apply Nat.eqb_eq in B. subst y. rewrite <- V. exact (S u Y).
+  - destruct (existsb (Nat.eqb w) seen) eqn:W; [|destruct Ix].
+    destruct Ix as [<-|[]]. apply existsb_exists in W. destruct W as [y [Y B]].
+    apply Nat.eqb_eq in B. subst y. rewrite V. exact (S w Y).
+Qed.
+
+Lemma linked_value : forall (A : Type) (value : nat -> A) eqs a b,
+    (forall e, In e eqs -> value (fst e) = value (snd e)) ->
+    index_linked eqs a b = true -> value a = value b.
+Proof.
+  intros A value eqs a b E L. unfold index_linked in L. apply existsb_exists in L.
+  destruct L as [y [Y B]]. apply Nat.eqb_eq in B. subst y. symmetry.
+  apply (closure_value A value eqs E (List.length eqs) a [a]); [|exact Y].
+  intros x [<-|[]]. reflexivity.
+Qed.
+
 Section IndexSemantics.
   Context (iv : nat -> nat) (pv : nat -> list nat -> Prop).
 
@@ -3432,28 +3477,11 @@ Section IndexSemantics.
   Lemma index_closure_value : forall eqs, (forall e, In e eqs -> iv (fst e) = iv (snd e)) ->
       forall fuel a seen, (forall x, In x seen -> iv x = iv a) ->
       forall x, In x (index_closure fuel eqs seen) -> iv x = iv a.
-  Proof.
-    intros eqs E fuel. induction fuel as [|k IH]; intros a seen S; [exact S|].
-    cbn [index_closure]. apply IH. intros x I.
-    apply nodup_In, in_app_or in I. destruct I as [I|I]; [exact (S x I)|].
-    unfold index_step in I. apply in_flat_map in I. destruct I as [[u w] [Ie Ix]].
-    pose proof (E (u, w) Ie) as V. cbn [fst snd] in Ix, V.
-    destruct (existsb (Nat.eqb u) seen) eqn:U.
-    - destruct Ix as [<-|[]]. apply existsb_exists in U. destruct U as [y [Y B]].
-      apply Nat.eqb_eq in B. subst y. rewrite <- V. exact (S u Y).
-    - destruct (existsb (Nat.eqb w) seen) eqn:W; [|destruct Ix].
-      destruct Ix as [<-|[]]. apply existsb_exists in W. destruct W as [y [Y B]].
-      apply Nat.eqb_eq in B. subst y. rewrite V. exact (S w Y).
-  Qed.
+  Proof. exact (closure_value nat iv). Qed.
 
   Lemma index_linked_value : forall eqs a b, (forall e, In e eqs -> iv (fst e) = iv (snd e)) ->
       index_linked eqs a b = true -> iv a = iv b.
-  Proof.
-    intros eqs a b E L. unfold index_linked in L. apply existsb_exists in L.
-    destruct L as [y [Y B]]. apply Nat.eqb_eq in B. subst y. symmetry.
-    apply (index_closure_value eqs E (List.length eqs) a [a]); [|exact Y].
-    intros x [<-|[]]. reflexivity.
-  Qed.
+  Proof. exact (linked_value nat iv). Qed.
 
   Lemma index_all_linked_values : forall eqs xs ys, (forall e, In e eqs -> iv (fst e) = iv (snd e)) ->
       index_all_linked eqs xs ys = true -> map iv xs = map iv ys.
@@ -3480,6 +3508,97 @@ Proof.
     apply Nat.eqb_eq in P. subst q.
     rewrite <- (index_all_linked_values iv _ xs ys E L).
     exact (proj1 (Forall_forall _ _) F _ I).
+Qed.
+
+(* SCHEMA-060, CXXTYPE-016. The extracted check of a whole equality of two
+   sequences. A premise equates two sequences or two sizes, or states the
+   reads of two sequences equal at every index, below both sizes or as total
+   branch expressions. Any other universal premise is of no use here. The
+   slot of a sequence also numbers its size, and every other natural term has
+   a number past the slots. The conclusion must follow by linking sequences
+   through equations and through pairs whose reads are equal and whose sizes
+   are linked. Equal reads alone link nothing (`guarded_reads_need_sizes`). *)
+Inductive sequence_fact :=
+| SequenceSame (a b : nat) | SequenceSizes (x y : nat)
+| SequenceBelow (a b : nat) | SequenceTotal (a b : nat) | SequenceOther.
+
+Definition sequence_size {V : Type} slots (sv : nat -> list V) (nv : nat -> nat) x :=
+  if Nat.ltb x slots then List.length (sv x) else nv x.
+
+Definition sequence_fact_holds {V : Type} slots (sv : nat -> list V) (nv : nat -> nat) h : Prop :=
+  match h with
+  | SequenceSame a b => sv a = sv b
+  | SequenceSizes x y => sequence_size slots sv nv x = sequence_size slots sv nv y
+  | SequenceBelow a b => forall i, i < List.length (sv a) /\ i < List.length (sv b) ->
+      forall v w, nth_error (sv a) i = Some v -> nth_error (sv b) i = Some w -> v = w
+  | SequenceTotal a b => exists x y : nat -> V,
+      (forall i v, nth_error (sv a) i = Some v -> x i = v) /\
+      (forall i v, nth_error (sv b) i = Some v -> y i = v) /\ forall i, x i = y i
+  | SequenceOther => True
+  end.
+
+Definition sequence_fact_typed slots h :=
+  match h with
+  | SequenceSame a b | SequenceBelow a b | SequenceTotal a b => Nat.ltb a slots && Nat.ltb b slots
+  | SequenceSizes _ _ | SequenceOther => true
+  end.
+
+Definition sequence_sizes (hs : list sequence_fact) : list (nat * nat) :=
+  flat_map (fun h => match h with SequenceSame a b | SequenceSizes a b => [(a, b)] | _ => [] end) hs.
+
+Definition sequence_links (hs : list sequence_fact) : list (nat * nat) :=
+  flat_map (fun h => match h with
+                     | SequenceSame a b => [(a, b)]
+                     | SequenceBelow a b | SequenceTotal a b =>
+                         if index_linked (sequence_sizes hs) a b then [(a, b)] else []
+                     | SequenceSizes _ _ | SequenceOther => []
+                     end) hs.
+
+Definition sequence_check slots hs a b :=
+  Nat.leb slots 64 && Nat.leb (List.length hs) 128 && forallb (sequence_fact_typed slots) hs &&
+  Nat.ltb a slots && Nat.ltb b slots && index_linked (sequence_links hs) a b.
+
+Theorem sequence_check_sound : forall slots hs a b, sequence_check slots hs a b = true ->
+    forall (V : Type) (sv : nat -> list V) nv,
+    Forall (sequence_fact_holds slots sv nv) hs -> sv a = sv b.
+Proof.
+  intros slots hs a b C V sv nv F. unfold sequence_check in C.
+  repeat rewrite andb_true_iff in C. destruct C as [[[[_ T] _] _] L].
+  assert (S : forall e, In e (sequence_sizes hs) ->
+              sequence_size slots sv nv (fst e) = sequence_size slots sv nv (snd e)).
+  { intros e I. unfold sequence_sizes in I. apply in_flat_map in I as [h [Ih Ie]].
+    pose proof (proj1 (Forall_forall _ _) F h Ih) as H.
+    pose proof (proj1 (forallb_forall _ _) T h Ih) as D.
+    destruct h as [c d|x y|c d|c d|]; cbn [In sequence_fact_holds sequence_fact_typed] in Ie, H, D;
+      try contradiction; destruct Ie as [<-|[]]; cbn [fst snd]; [|exact H].
+    apply andb_true_iff in D as [Dc Dd]. unfold sequence_size. now rewrite Dc, Dd, H. }
+  assert (N : forall c d, Nat.ltb c slots && Nat.ltb d slots = true ->
+              index_linked (sequence_sizes hs) c d = true -> List.length (sv c) = List.length (sv d)).
+  { intros c d K J. apply andb_true_iff in K as [Kc Kd].
+    pose proof (linked_value nat (sequence_size slots sv nv) _ c d S J) as Q.
+    unfold sequence_size in Q. now rewrite Kc, Kd in Q. }
+  apply (linked_value (list V) sv (sequence_links hs)); [|exact L].
+  intros e I. unfold sequence_links in I. apply in_flat_map in I as [h [Ih Ie]].
+  pose proof (proj1 (Forall_forall _ _) F h Ih) as H.
+  pose proof (proj1 (forallb_forall _ _) T h Ih) as D.
+  destruct h as [c d|x y|c d|c d|]; cbn [In sequence_fact_holds sequence_fact_typed] in Ie, H, D;
+    try contradiction.
+  - destruct Ie as [<-|[]]. exact H.
+  - destruct (index_linked (sequence_sizes hs) c d) eqn:J; [|destruct Ie].
+    destruct Ie as [<-|[]]. exact (collection_sequence_guarded _ _ (N c d D J) H).
+  - destruct (index_linked (sequence_sizes hs) c d) eqn:J; [|destruct Ie].
+    destruct Ie as [<-|[]]. destruct H as [x [y [X [Y E]]]].
+    exact (collection_sequence _ _ x y (N c d D J) X Y E).
+Qed.
+
+(* The reads below both sizes say nothing about a longer sequence: the empty
+   sequence agrees with every sequence there. *)
+Theorem guarded_reads_need_sizes : forall (V : Type) (v : V),
+    sequence_fact_holds 2 (fun k => match k with 0 => [] | _ => [v] end) (fun _ => 0) (SequenceBelow 0 1) /\
+    @nil V <> [v] /\ sequence_check 2 [SequenceBelow 0 1] 0 1 = false.
+Proof.
+  intros V v. split; [|split; [discriminate | reflexivity]].
+  intros i [H _]. exfalso. simpl in H. lia.
 Qed.
 
 (* SCHEMA-089, SCHEMA-091 (RFC 0066). The two terminal edges
@@ -4883,3 +5002,91 @@ Proof. intros A xs i d d' L. now apply nth_indep. Qed.
    the sequent stronger: its proof proves the original one. *)
 Theorem sufficient_strengthening : forall (H C E : Prop), (C -> E) -> (H -> C) -> H -> E.
 Proof. intros H C E I P h. exact (I (P h)). Qed.
+
+(* SCHEMA-029, SCHEMA-068. The structural reduction over equations
+   (`Reduction` in evidence_schema.cpp). An equation that the sequent assumes
+   or decides is its own token, [meaning]. An equation that it requires
+   becomes a condition that implies it, [sufficient], such as the equations
+   of the arguments of two calls (`binary_congruence`). That condition has no
+   converse, so an equation that an assumption in force can give is required
+   as the disjunction of itself and the condition. *)
+Section StatedEquations.
+  Context {L : Type} (same : L -> L -> bool) (meaning sufficient : L -> Prop).
+  Hypothesis sufficient_meaning : forall e, sufficient e -> meaning e.
+
+  Inductive equational : Type :=
+  | EqTop | EqBottom | EqLeaf (e : L) | EqBoth (p q : equational) | EqEither (p q : equational)
+  | EqArrow (p q : equational) | EqIff (p q : equational).
+
+  Fixpoint equational_meaning p : Prop :=
+    match p with
+    | EqTop => True
+    | EqBottom => False
+    | EqLeaf e => meaning e
+    | EqBoth p q => equational_meaning p /\ equational_meaning q
+    | EqEither p q => equational_meaning p \/ equational_meaning q
+    | EqArrow p q => equational_meaning p -> equational_meaning q
+    | EqIff p q => (equational_meaning p -> equational_meaning q) /\ (equational_meaning q -> equational_meaning p)
+    end.
+
+  (* What an assumption can give: itself, a conjunct, a case or the
+     conclusion of an implication, never an antecedent. *)
+  Fixpoint given_equations p : list L :=
+    match p with
+    | EqTop | EqBottom => []
+    | EqLeaf e => [e]
+    | EqBoth p q | EqEither p q | EqIff p q => given_equations p ++ given_equations q
+    | EqArrow _ q => given_equations q
+    end.
+
+  (* The reduced goal under the equations given so far. The antecedent of an
+     implication is in force for its conclusion alone. *)
+  Fixpoint required (given : list L) p : Prop :=
+    match p with
+    | EqTop => True
+    | EqBottom => False
+    | EqLeaf e => if existsb (same e) given then meaning e \/ sufficient e else sufficient e
+    | EqBoth p q => required given p /\ required given q
+    | EqEither p q => required given p \/ required given q
+    | EqArrow p q => equational_meaning p -> required (given_equations p ++ given) q
+    | EqIff p q => (equational_meaning p -> required (given_equations p ++ given) q) /\
+                   (equational_meaning q -> required (given_equations q ++ given) p)
+    end.
+
+  Theorem required_sound : forall p given, required given p -> equational_meaning p.
+  Proof.
+    induction p as [| |e|p IHp q IHq|p IHp q IHq|p _ q IHq|p IHp q IHq]; intros given H; cbn in *.
+    - exact I.
+    - exact H.
+    - destruct (existsb (same e) given); [destruct H as [H|H]|]; auto.
+    - split; [apply (IHp given) | apply (IHq given)]; tauto.
+    - destruct H as [H|H]; [left; exact (IHp given H) | right; exact (IHq given H)].
+    - intro P. exact (IHq _ (H P)).
+    - destruct H as [F B]. split; intro P; [exact (IHq _ (F P)) | exact (IHp _ (B P))].
+  Qed.
+
+  Theorem stated_sequent_sound : forall hs p,
+      (Forall equational_meaning hs -> required (flat_map given_equations hs) p) ->
+      Forall equational_meaning hs -> equational_meaning p.
+  Proof. intros hs p R F. exact (required_sound p _ (R F)). Qed.
+
+  (* The disjunction loses nothing: an assumption proves its own statement.
+     Without it `f(x) == f(y)` under `P ==> f(x) == f(y)` and `P` asked for
+     `x == y`. *)
+  Hypothesis same_itself : forall e, same e e = true.
+  Theorem assumption_required : forall p given,
+      (forall e, In e (given_equations p) -> In e given) -> equational_meaning p -> required given p.
+  Proof.
+    induction p as [| |e|p IHp q IHq|p IHp q IHq|p _ q IHq|p IHp q IHq]; intros given S H; cbn in *.
+    - exact I.
+    - exact H.
+    - replace (existsb (same e) given) with true; [now left|]. symmetry. apply existsb_exists.
+      exists e. split; [apply S; now left | apply same_itself].
+    - split; [apply IHp | apply IHq]; try tauto; intros e E; apply S, in_or_app; tauto.
+    - destruct H as [H|H]; [left; apply IHp | right; apply IHq]; auto;
+        intros e E; apply S, in_or_app; tauto.
+    - intro P. apply IHq; auto. intros e E. apply in_or_app. right. auto.
+    - destruct H as [F B]. split; intro P; [apply IHq | apply IHp]; auto;
+        intros e E; apply in_or_app; right; apply S, in_or_app; tauto.
+  Qed.
+End StatedEquations.

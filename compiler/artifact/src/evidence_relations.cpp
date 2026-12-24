@@ -221,6 +221,15 @@ std::optional<SchemaNode> Relations::extensional(const N& a, const N& b, const s
         return term.tag == "choice" && term.parts[0] == condition &&
                term.parts[1] == N{"at", 0, {collection, index, condition}};
     };
+    // Under both bounds each read of a sequence has its own bound as witness.
+    // No arm stands for a read outside it, so no value of the element type is
+    // named. Model: `collection_sequence_guarded`.
+    const auto below = [&](const N& condition) {
+        return condition == N{"and", 0, {left, right}} || condition == N{"and", 0, {right, left}};
+    };
+    const auto inside = [&](const N& term, const N& collection, const N& condition) {
+        return term == N{"at", 0, {collection, index, condition}};
+    };
     const N* forward = nullptr;
     const N* reverse = nullptr;
     const N* values = nullptr;
@@ -240,6 +249,14 @@ std::optional<SchemaNode> Relations::extensional(const N& a, const N& b, const s
                     forward = fact;
                 if (ba || (ab && point.tag == "iff"))
                     reverse = fact;
+            } else if (sequence && point.tag == "imp") {
+                const auto& same = point.parts[1];
+                if (!below(point.parts[0]) || (same.tag != "eq" && same.tag != "heq"))
+                    return;
+                const auto& x = same.parts[0];
+                const auto& y = same.parts[1];
+                if ((inside(x, a, left) && inside(y, b, right)) || (inside(y, a, left) && inside(x, b, right)))
+                    values = fact;
             } else if (point.tag == "eq" || point.tag == "heq") {
                 const auto& x = point.parts[0];
                 const auto& y = point.parts[1];
