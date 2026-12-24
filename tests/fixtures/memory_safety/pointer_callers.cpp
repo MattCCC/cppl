@@ -36,8 +36,7 @@ verified unsigned maybe(unsigned* p)
     return 0u;
 }
 
-unsigned ended()
-{
+unsigned ended() {
     unsigned* q = nullptr;
     {
         unsigned x = 1u;
@@ -46,30 +45,26 @@ unsigned ended()
     return get(q);
 }
 
-unsigned released()
-{
+unsigned released() {
     unsigned* q = new unsigned(3u);
     delete q;
     return get(q);
 }
 
-unsigned twice()
-{
+unsigned twice() {
     unsigned x = 0u;
     both(&x, &x);
     x = 1u;
     return x;
 }
 
-unsigned read_after()
-{
+unsigned read_after() {
     unsigned x = 0u;
     put(&x);
     return x;
 }
 
-unsigned consumed()
-{
+unsigned consumed() {
     unsigned x = 2u;
     return maybe(&x);
 }

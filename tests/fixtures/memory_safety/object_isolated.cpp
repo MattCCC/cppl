@@ -4,7 +4,9 @@
 // class's destructor, another class and a function constructing only that
 // one stay covered (SPEC.md MEM-058, MEM-067).
 struct Early {
-    Early() { b = a; }
+    Early() {
+        b = a;
+    }
     ~Early() {}
     unsigned a;
     unsigned b;

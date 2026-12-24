@@ -16,8 +16,7 @@ verified void put(unsigned* p)
     *p = 5u;
 }
 
-int main()
-{
+int main() {
     unsigned x = 1u;
     put(&x);
     x = 2u;

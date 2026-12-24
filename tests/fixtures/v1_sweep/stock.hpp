@@ -60,7 +60,8 @@ verified Order make_order(unsigned id, unsigned units)
 
 // The order of two with more units, the first where they tie.
 verified Order larger(const Order& a, const Order& b)
-    ensures (result.units >= a.units && result.units >= b.units && (result.units == a.units || result.units == b.units));
+    ensures (result.units >= a.units && result.units >= b.units &&
+             (result.units == a.units || result.units == b.units));
 
 // Moves the order on top of `from` onto `to` where both allow it, and says
 // whether it did. The two may be one shelf, so the room on `to` is read after
@@ -80,7 +81,8 @@ verified unsigned reserve(unsigned have, unsigned want = 1u)
 // Which way an order on `side` moves the desk's position, in units.
 verified long long signed_units(Side side, unsigned units)
     expects (static_cast<unsigned>(side) <= 1u)
-    ensures ((side == Side::buy ==> result == units) && (side == Side::sell ==> result == -static_cast<long long>(units)));
+    ensures ((side == Side::buy ==> result == units) &&
+             (side == Side::sell ==> result == -static_cast<long long>(units)));
 
 // The position after buying `bought` and selling `sold`.
 verified long long net_position(unsigned bought, unsigned sold)

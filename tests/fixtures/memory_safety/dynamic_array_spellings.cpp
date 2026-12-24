@@ -15,40 +15,34 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-void library_alias()
-{
+void library_alias() {
     unsigned* p = new std::remove_reference_t<unsigned (&)[5]>();
     delete[] p;
 }
 
-void transformed()
-{
+void transformed() {
     unsigned* p = new __remove_reference_t(unsigned (&)[3]);
     delete[] p;
 }
 
-void macro_bare()
-{
+void macro_bare() {
     unsigned* p = new FOUR;
     delete[] p;
 }
 
-void macro_function()
-{
+void macro_function() {
     unsigned* p = new ARRAY(2);
     delete[] p;
 }
 
-unsigned macro_bound()
-{
+unsigned macro_bound() {
     unsigned* p = new unsigned[COUNT]{};
     unsigned v = p[1];
     delete[] p;
     return v;
 }
 
-unsigned macro_scalar(unsigned x)
-{
+unsigned macro_scalar(unsigned x) {
     unsigned* p = new SCALAR(x);
     unsigned v = *p;
     delete p;

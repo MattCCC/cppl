@@ -1,6 +1,10 @@
 // SPEC: CONSTRUCT-065
-struct Base { unsigned tag; };
-struct Derived : Base { unsigned extra; };
+struct Base {
+    unsigned tag;
+};
+struct Derived : Base {
+    unsigned extra;
+};
 
 verified unsigned probe(const Derived& item)
     ensures (result == item.tag)

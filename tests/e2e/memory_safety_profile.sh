@@ -462,7 +462,7 @@ check_standard() {
         fail "arithmetic not proven defined was admitted under the profile ($standard)"
     fi
     [ ! -e "$out/unbounded.o" ] || fail "a unit with arithmetic not proven defined wrote an object ($standard)"
-    expect_line "$out/unbounded.err" "definedness_unbounded.cpp:11:5: error .*'definedness_unbounded' is not covered: SPEC\\.md MEM-063: the definedness of '\\*' of 'int' at [^ ]*definedness_unbounded.cpp:14:17 is not proven: "
+    expect_line "$out/unbounded.err" "definedness_unbounded.cpp:11:5: error .*'definedness_unbounded' is not covered: SPEC\\.md MEM-063: the definedness of '\\*' of 'int' at [^ ]*definedness_unbounded.cpp:13:17 is not proven: "
     # MEM-047, MEM-048, MEM-049, EXPR-031. An expression that stands in a type
     # is no operand and no initializer: a cast converts its operand, a local
     # whose type is written with `decltype` or a template argument holds what
@@ -516,7 +516,7 @@ check_standard() {
     fi
     [ ! -e "$out/released_dynamic.o" ] || fail "a unit deleting twice wrote an object ($standard)"
     expect_line "$out/released_dynamic.err" "dynamic_released.cpp:14:6: error .*'deleted_twice' is not covered: resource certificate production refused: .*MEM-013"
-    expect_line "$out/released_dynamic.err" "dynamic_released.cpp:21:10: error .*'read_after_delete' is not covered: resource certificate production refused: .*MEM-013"
+    expect_line "$out/released_dynamic.err" "dynamic_released.cpp:20:10: error .*'read_after_delete' is not covered: resource certificate production refused: .*MEM-013"
     refuse_line "$out/released_dynamic.err" "'kept' is not covered"
     # MEM-052. A function reserved to the implementation, defined or called,
     # is refused by name; one of a namespace of the program's is not.
@@ -527,7 +527,7 @@ check_standard() {
     [ ! -e "$out/reserved.o" ] || fail "a unit defining a reserved function wrote an object ($standard)"
     expect_line "$out/reserved.err" "reserved_names.cpp:12:17: error .*'exit' is not covered: a function reserved to the implementation .*C language linkage"
     expect_line "$out/reserved.err" "reserved_names.cpp:14:10: error .*'continues' is not covered: a call of 'exit', a function reserved to the implementation"
-    expect_line "$out/reserved.err" "reserved_names.cpp:21:10: error .*'std::clamp_one' is not covered: .*namespace 'std', which is reserved"
+    expect_line "$out/reserved.err" "reserved_names.cpp:20:10: error .*'std::clamp_one' is not covered: .*namespace 'std', which is reserved"
     refuse_line "$out/reserved.err" "'own::exit' is not covered|'stays' is not covered|'kept' is not covered"
     expect_line "$out/reserved.err" "3 of 6 runtime-bearing definitions refused"
     # MEM-058. A function the checker refuses is named with its own reason,
@@ -538,8 +538,8 @@ check_standard() {
     fi
     [ ! -e "$out/isolated.o" ] || fail "a unit with a refused function wrote an object ($standard)"
     expect_line "$out/isolated.err" "calls_isolated.cpp:12:6: error .*'twice' is not covered: resource certificate production refused: .*MEM-013"
-    expect_line "$out/isolated.err" "calls_isolated.cpp:19:6: error .*'caller' is not covered: it calls 'twice', which is not covered: "
-    expect_line "$out/isolated.err" "calls_isolated.cpp:24:6: error .*'top' is not covered: it calls 'caller', which is not covered: "
+    expect_line "$out/isolated.err" "calls_isolated.cpp:18:6: error .*'caller' is not covered: it calls 'twice', which is not covered: "
+    expect_line "$out/isolated.err" "calls_isolated.cpp:22:6: error .*'top' is not covered: it calls 'caller', which is not covered: "
     refuse_line "$out/isolated.err" "'unrelated' is not covered|'alone' is not covered|'kept' is not covered"
     expect_line "$out/isolated.err" "3 of 6 runtime-bearing definitions refused"
     # MEM-052, MEM-058. A function at global namespace scope whose name the C
@@ -552,8 +552,8 @@ check_standard() {
     fi
     [ ! -e "$out/library_names.o" ] || fail "a unit defining a C library name wrote an object ($standard)"
     expect_line "$out/library_names.err" "reserved_library_names.cpp:14:5: error .*'abs' is not covered: a function reserved to the implementation .*'abs' is one the C standard library declares"
-    expect_line "$out/library_names.err" "reserved_library_names.cpp:19:10: error .*'calls_abs' is not covered: a call of 'abs', a function reserved to the implementation"
-    expect_line "$out/library_names.err" "reserved_library_names.cpp:25:5: error .*'__twice' is not covered: a function reserved to the implementation .*double underscore"
+    expect_line "$out/library_names.err" "reserved_library_names.cpp:18:10: error .*'calls_abs' is not covered: a call of 'abs', a function reserved to the implementation"
+    expect_line "$out/library_names.err" "reserved_library_names.cpp:23:5: error .*'__twice' is not covered: a function reserved to the implementation .*double underscore"
     refuse_line "$out/library_names.err" "'own::abs' is not covered|'stays' is not covered|'kept' is not covered"
     expect_line "$out/library_names.err" "3 of 6 runtime-bearing definitions refused"
     # MEM-052, MEM-058. A function declared `noreturn`, and a call of it, are
@@ -564,7 +564,7 @@ check_standard() {
     fi
     [ ! -e "$out/noreturn.o" ] || fail "a unit calling a function declared noreturn wrote an object ($standard)"
     expect_line "$out/noreturn.err" "noreturn_calls.cpp:11:19: error .*'stop' is not covered: .*declared 'noreturn'"
-    expect_line "$out/noreturn.err" "noreturn_calls.cpp:15:10: error .*'calls_stop' is not covered: a call of 'stop' .*declared 'noreturn'"
+    expect_line "$out/noreturn.err" "noreturn_calls.cpp:13:10: error .*'calls_stop' is not covered: a call of 'stop' .*declared 'noreturn'"
     refuse_line "$out/noreturn.err" "'plain' is not covered|'kept' is not covered"
     expect_line "$out/noreturn.err" "2 of 4 runtime-bearing definitions refused"
     # MEM-052, MEM-058. A member function declared `noreturn` is refused by
@@ -577,9 +577,9 @@ check_standard() {
         fail "a call of a member function declared noreturn was admitted under the profile ($standard)"
     fi
     [ ! -e "$out/noreturn_members.o" ] || fail "a unit calling a member function declared noreturn wrote an object ($standard)"
-    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:19:13: error .*'Latch::trip' is not covered: .*declared 'noreturn'"
+    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:21:13: error .*'Latch::trip' is not covered: .*declared 'noreturn'"
     expect_line "$out/noreturn_members.err" "noreturn_members.cpp:23:10: error .*'trips' is not covered: a call of member function 'trip' .*declared 'noreturn'"
-    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:42:10: error .*'calls_ends' is not covered: a call of 'ends' .*declared 'noreturn'"
+    expect_line "$out/noreturn_members.err" "noreturn_members.cpp:38:10: error .*'calls_ends' is not covered: a call of 'ends' .*declared 'noreturn'"
     refuse_line "$out/noreturn_members.err" "'kept' is not covered|'reads' is not covered|'ends' is not covered|'Latch::read' is not covered"
     expect_line "$out/noreturn_members.err" "3 of 7 runtime-bearing definitions refused"
     # RFC 0031 section 10. A function the profile does not model keeps the
@@ -593,11 +593,11 @@ check_standard() {
     [ ! -e "$out/classes.o" ] || fail "a unit with refused functions wrote an object ($standard)"
     expect_line "$out/classes.err" "refusal_classes.cpp:13:10: error \\[unsupported-semantics\\]: .*'unmodeled' is not covered: "
     expect_line "$out/classes.err" '^  .*refusal_classes.cpp:13:10: note: not modeled: the profile does not check this yet, which is not a finding that it is unsafe$'
-    expect_line "$out/classes.err" "refusal_classes.cpp:19:6: error \\[unsupported-semantics\\]: .*'deleted_twice' is not covered: resource certificate production refused: .*MEM-013"
-    expect_line "$out/classes.err" '^  .*refusal_classes.cpp:19:6: note: modeled and checked: the profile could not establish that it is memory-safe under SPEC.md MEM-013; the resource calculus is sound, not complete, so this is not a finding that it is unsafe$'
-    expect_line "$out/classes.err" "refusal_classes.cpp:26:6: error \\[unsupported-semantics\\]: .*'calls_deleted' is not covered: it calls 'deleted_twice', which is not covered: "
-    expect_line "$out/classes.err" '^  .*refusal_classes.cpp:26:6: note: modeled and checked: the profile could not establish that it is memory-safe under SPEC.md MEM-013;'
-    refuse_line "$out/classes.err" 'refusal_classes.cpp:13:10: note: modeled|refusal_classes.cpp:(19|26):6: note: not modeled'
+    expect_line "$out/classes.err" "refusal_classes.cpp:18:6: error \\[unsupported-semantics\\]: .*'deleted_twice' is not covered: resource certificate production refused: .*MEM-013"
+    expect_line "$out/classes.err" '^  .*refusal_classes.cpp:18:6: note: modeled and checked: the profile could not establish that it is memory-safe under SPEC.md MEM-013; the resource calculus is sound, not complete, so this is not a finding that it is unsafe$'
+    expect_line "$out/classes.err" "refusal_classes.cpp:24:6: error \\[unsupported-semantics\\]: .*'calls_deleted' is not covered: it calls 'deleted_twice', which is not covered: "
+    expect_line "$out/classes.err" '^  .*refusal_classes.cpp:24:6: note: modeled and checked: the profile could not establish that it is memory-safe under SPEC.md MEM-013;'
+    refuse_line "$out/classes.err" 'refusal_classes.cpp:13:10: note: modeled|refusal_classes.cpp:(18|24):6: note: not modeled'
     expect_line "$out/classes.err" "3 of 4 runtime-bearing definitions refused"
     # MEM-064. A `new` of an array type spelled through a template
     # specialization or a builtin type transformation is refused by name for
@@ -609,7 +609,7 @@ check_standard() {
     fi
     [ ! -e "$out/spellings.o" ] || fail "a unit with a 'new' of an array type spelled with no '[' wrote an object ($standard)"
     expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:18:6: error .*'library_alias' is not covered: .*with no '\\['.*MEM-064"
-    expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:24:6: error .*'transformed' is not covered: .*builtin type transformation.*MEM-064"
+    expect_line "$out/spellings.err" "dynamic_array_spellings.cpp:23:6: error .*'transformed' is not covered: .*builtin type transformation.*MEM-064"
     refuse_line "$out/spellings.err" "'macro_[a-z]*' is not covered|'kept' is not covered|MEM-047"
     expect_line "$out/spellings.err" "2 of 7 runtime-bearing definitions refused"
     # MEM-066. Local objects of a trivial class, each member written before
@@ -689,8 +689,8 @@ check_standard() {
         fail "a constructor reading a member it has not written was admitted ($standard)"
     fi
     expect_line "$out/object_isolated.err" "object_isolated.cpp:7:5: error .*'Early::Early' is not covered: resource certificate production refused: .*MEM-011"
-    expect_line "$out/object_isolated.err" "object_isolated.cpp:25:10: error .*'early' is not covered: it calls 'Early::Early', which is not covered: "
-    expect_line "$out/object_isolated.err" "object_isolated.cpp:30:10: error .*'also_early' is not covered: it calls 'Early::Early', which is not covered: "
+    expect_line "$out/object_isolated.err" "object_isolated.cpp:27:10: error .*'early' is not covered: it calls 'Early::Early', which is not covered: "
+    expect_line "$out/object_isolated.err" "object_isolated.cpp:32:10: error .*'also_early' is not covered: it calls 'Early::Early', which is not covered: "
     refuse_line "$out/object_isolated.err" "'Early::~Early' is not covered|'Counter::Counter' is not covered|'unrelated' is not covered"
     expect_line "$out/object_isolated.err" "3 of 8 runtime-bearing definitions refused"
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/object_unmodeled.cpp" \
@@ -805,10 +805,10 @@ check_standard() {
     [ ! -e "$out/pointer_callers.o" ] || fail "a unit with refused callers wrote an object ($standard)"
     held="resource certificate production refused: MEM-019: the caller does not hold a chunk the callee requires"
     expect_line "$out/pointer_callers.err" "pointer_callers.cpp:39:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'ended' is not covered: $held"
-    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:49:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'released' is not covered: $held"
-    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:56:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'twice' is not covered: $held"
-    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:64:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'read_after' is not covered: resource certificate production refused: .*MEM-011: .*a read needs initialized objects at the version it reads"
-    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:71:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'consumed' is not covered: resource certificate production refused: MEM-019: a return does not leave exactly its contract's outcome"
+    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:48:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'released' is not covered: $held"
+    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:54:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'twice' is not covered: $held"
+    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:61:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'read_after' is not covered: resource certificate production refused: .*MEM-011: .*a read needs initialized objects at the version it reads"
+    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:67:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'consumed' is not covered: resource certificate production refused: MEM-019: a return does not leave exactly its contract's outcome"
     expect_line "$out/pointer_callers.err" '5 of 9 runtime-bearing definitions refused'
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/pointer_contracts_unmodeled.cpp" \
         -o "$out/unmodeled.o" 2> "$out/unmodeled.err"; then
@@ -836,7 +836,7 @@ check_standard() {
         --cppl-trust-report > "$out/declared.report" 2> "$out/declared.err" ||
         fail "verified functions declared before their definitions were refused under the profile ($standard)"
     expect_line "$out/declared.report" '^  runtime-bearing definitions: 4 \(4 checked, 0 conditional, 0 unchecked, 0 rejected\)$'
-    expect_line "$out/declared.report" "^    checked: function counted .*relies on the proof, by the kernel in its verification, that its loop at [^ ]*declared_first.cpp:25:5 ends \\(SPEC\\.md MEM-060\\)"
+    expect_line "$out/declared.report" "^    checked: function counted .*relies on the proof, by the kernel in its verification, that its loop at [^ ]*declared_first.cpp:24:5 ends \\(SPEC\\.md MEM-060\\)"
     for function in before put stored; do
         expect_line "$out/declared.report" "^    checked: function $function "
     done
@@ -893,23 +893,23 @@ check_standard() {
     fi
     [ ! -e "$out/reference_misuses.o" ] || fail "a unit misusing references wrote an object ($standard)"
     held="resource certificate production refused: MEM-019: the caller does not hold a chunk the callee requires"
-    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:32:10: error .*'same_twice' is not covered: $held"
-    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:39:10: error .*'uninitialized' is not covered: $held"
-    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:45:10: error .*'out_parameter' is not covered: $held"
-    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:52:6: error .*'destroy' is not covered: .*MEM-012: .*released by delete without the authority to release it"
-    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:57:10: error .*'released' is not covered: .*MEM-017: .*names no chunk it holds"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:29:10: error .*'same_twice' is not covered: $held"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:35:10: error .*'uninitialized' is not covered: $held"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:40:10: error .*'out_parameter' is not covered: $held"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:46:6: error .*'destroy' is not covered: .*MEM-012: .*released by delete without the authority to release it"
+    expect_line "$out/reference_misuses.err" "reference_misuses.cpp:50:10: error .*'released' is not covered: .*MEM-017: .*names no chunk it holds"
     expect_line "$out/reference_misuses.err" "5 of 9 runtime-bearing definitions refused"
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/reference_unmodeled.cpp" \
         -o "$out/reference_unmodeled.o" 2> "$out/reference_unmodeled.err"; then
         fail "reference forms not modeled were admitted under the profile ($standard)"
     fi
-    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:20:10: error .*'moved' is not covered: parameter 'r' of 'moved', an rvalue reference of type 'unsigned int &&', is not modeled .*\\(SPEC\\.md MEM-069\\)"
-    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:25:10: error .*'whole' is not covered: parameter 'a' of 'whole', a reference to an array of type .*\\(SPEC\\.md MEM-069\\)"
-    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:30:11: error .*'same' is not covered: a function returning a reference of type 'unsigned int &' is not modeled .*\\(SPEC\\.md MEM-069\\)"
-    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:35:10: error .*'literal' is not covered: an argument for reference parameter 'r' that is a temporary the call materializes .*\\(SPEC\\.md MEM-069\\)"
-    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:41:5: error .*'Made::Made' is not covered: constructor 'Made', whose parameter 'x' is a reference, is not modeled .*\\(SPEC\\.md MEM-069\\)"
-    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:45:6: error .*'mixed' is not covered: function 'mixed', with both a reference parameter and a pointer parameter, is not modeled .*\\(SPEC\\.md MEM-069\\)"
-    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:50:10: error .*'indexed' is not covered: an element at an index that is not a literal within its array, .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:19:10: error .*'moved' is not covered: parameter 'r' of 'moved', an rvalue reference of type 'unsigned int &&', is not modeled .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:23:10: error .*'whole' is not covered: parameter 'a' of 'whole', a reference to an array of type .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:27:11: error .*'same' is not covered: a function returning a reference of type 'unsigned int &' is not modeled .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:31:10: error .*'literal' is not covered: an argument for reference parameter 'r' that is a temporary the call materializes .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:36:5: error .*'Made::Made' is not covered: constructor 'Made', whose parameter 'x' is a reference, is not modeled .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:40:6: error .*'mixed' is not covered: function 'mixed', with both a reference parameter and a pointer parameter, is not modeled .*\\(SPEC\\.md MEM-069\\)"
+    expect_line "$out/reference_unmodeled.err" "reference_unmodeled.cpp:44:10: error .*'indexed' is not covered: an element at an index that is not a literal within its array, .*\\(SPEC\\.md MEM-069\\)"
     expect_line "$out/reference_unmodeled.err" "7 of 9 runtime-bearing definitions refused"
     "$CPPL" "-std=$standard" --cppl-profile=memory-safe "$FIXTURES/reference_program.cpp" \
         -o "$out/reference_program" --cppl-trust-report > "$out/reference_program.report" \
@@ -925,7 +925,7 @@ check_standard() {
         -o "$out/reference_unsafe" --cppl-trust-report > "$out/reference_unsafe.report" \
         2> "$out/reference_unsafe.err" || fail "an executable with an unsafe binding function was refused ($standard)"
     expect_line "$out/reference_unsafe.report" '^  claim: +Unchecked$'
-    expect_line "$out/reference_unsafe.report" "^    conditional: function write \\(.*reference_program_unsafe.cpp:18:6\\), it rests on the unsafe function 'outside'"
+    expect_line "$out/reference_unsafe.report" "^    conditional: function write \\(.*reference_program_unsafe.cpp:17:6\\), it rests on the unsafe function 'outside'"
     expect_line "$out/reference_unsafe.report" '^    checked: function main '
     refuse_line "$out/reference_unsafe.report" '^    checked: function write '
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -x objective-c++ -c "$FIXTURES/covered_value.cpp" \

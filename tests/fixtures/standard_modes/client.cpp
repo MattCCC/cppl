@@ -5,7 +5,7 @@
 
 #if __cplusplus < 201103L
 // C++98/03 allow all these names and require the space between closing angles.
-template<class T> struct constexpr {
+template <class T> struct constexpr {
     T value;
 };
 static unsigned initial() {
@@ -13,10 +13,14 @@ static unsigned initial() {
     return nullptr.value.value;
 }
 #elif __cplusplus < 201402L
-template<class... Ts> constexpr unsigned count(Ts...) { return sizeof...(Ts); }
+template <class... Ts> constexpr unsigned count(Ts...) {
+    return sizeof...(Ts);
+}
 static unsigned initial() {
     static_assert(count(0, 1) == 2, "wrong pack length");
-    const auto add = [](unsigned a, unsigned b) noexcept { return a + b; };
+    const auto add = [](unsigned a, unsigned b) noexcept {
+        return a + b;
+    };
     return add(39u, count(0, 1));
 }
 #elif __cplusplus < 201703L
@@ -28,24 +32,43 @@ constexpr unsigned sum(unsigned n) {
 }
 static unsigned initial() {
     static_assert(sum(8) == 36u, "loop was not constant");
-    const auto add = [base = sum(8)](auto n) { return base + n; };
+    const auto add = [base = sum(8)](auto n) {
+        return base + n;
+    };
     return add(5u);
 }
 #elif __cplusplus < 202002L
-template<class... Ts> constexpr unsigned sum(Ts... xs) { return (xs + ...); }
-static unsigned initial() { return sum(20u, 21u); }
+template <class... Ts> constexpr unsigned sum(Ts... xs) {
+    return (xs + ...);
+}
+static unsigned initial() {
+    return sum(20u, 21u);
+}
 #elif __cplusplus < 202302L
-template<class T> concept readable = requires(T x) { x + 1u; };
-consteval unsigned initial() { return [](readable auto x) { return x + 1u; }(40u); }
+template <class T>
+concept readable = requires(T x) { x + 1u; };
+consteval unsigned initial() {
+    return [](readable auto x) {
+        return x + 1u;
+    }(40u);
+}
 #elif __cplusplus < 202400L
 constexpr unsigned initial() {
-    if consteval { return 1u; } else { return 41u; }
+    if consteval {
+        return 1u;
+    } else {
+        return 41u;
+    }
 }
 static_assert(initial() == 1u);
 #else
-template<class... Ts> constexpr unsigned second(Ts... values) { return values...[1]; }
+template <class... Ts> constexpr unsigned second(Ts... values) {
+    return values...[1];
+}
 static_assert(second(0u, 41u) == 41u);
-static unsigned initial() { return second(0u, 41u); }
+static unsigned initial() {
+    return second(0u, 41u);
+}
 #endif
 
 int main() {

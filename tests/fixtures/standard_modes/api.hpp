@@ -14,11 +14,17 @@ struct proof {
     MODE_MEMBER(verified);
     unsigned width;
 };
-template<class T> struct law {
-    static unsigned read(const T& packet) { return packet.verified; }
+template <class T> struct law {
+    static unsigned read(const T& packet) {
+        return packet.verified;
+    }
 };
-inline unsigned read(const proof& packet) { return law<proof>::read(packet); }
-inline unsigned read(unsigned n) { return n + 1u; }
+inline unsigned read(const proof& packet) {
+    return law<proof>::read(packet);
+}
+inline unsigned read(unsigned n) {
+    return n + 1u;
+}
 typedef unsigned (*callback)(unsigned);
 proof relay(proof packet, callback transform);
 } // namespace mode

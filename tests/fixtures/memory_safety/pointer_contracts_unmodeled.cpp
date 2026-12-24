@@ -21,7 +21,6 @@ verified unsigned first_of(unsigned* p, unsigned n)
     return *p;
 }
 
-unsigned plain(unsigned* p)
-{
+unsigned plain(unsigned* p) {
     return *p;
 }

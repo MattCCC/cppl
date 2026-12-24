@@ -2,13 +2,25 @@
 
 #ifdef CHECK_CONTRACT
 #if __cplusplus < 201103L
-proof nullptr(unsigned x) proves (x == x) { refl; }
+proof nullptr(unsigned x)
+    proves (x == x)
+{
+    refl;
+}
 #elif __cplusplus < 202002L
-proof concept(unsigned x) proves (x == x) { refl; }
+proof concept(unsigned x)
+    proves (x == x)
+{
+    refl;
+}
 #else
-proof reflexive(unsigned x) proves (x == x) { refl; }
+proof reflexive(unsigned x)
+    proves (x == x)
+{
+    refl;
+}
 #endif
-verified unsigned preserve(unsigned value) ensures (result == value)
+verified unsigned preserve(unsigned value) ensures(result == value)
 #else
 unsigned preserve(unsigned value)
 #endif

@@ -1,8 +1,12 @@
 // SPEC: CONSTRUCT-074
 #include <typeinfo>
 
-struct Base { virtual ~Base() = default; };
-struct Derived final : Base { unsigned value; };
+struct Base {
+    virtual ~Base() = default;
+};
+struct Derived final : Base {
+    unsigned value;
+};
 
 verified bool probe(Derived item)
     ensures (result == true)

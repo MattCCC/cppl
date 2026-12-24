@@ -12,8 +12,7 @@ verified unsigned counted(unsigned n)
 verified void put(unsigned* p)
     expects (writable(p));
 
-unsigned before(unsigned n)
-{
+unsigned before(unsigned n) {
     const unsigned got = counted(n);
     return got;
 }
@@ -37,8 +36,7 @@ verified void put(unsigned* p)
     *p = 5u;
 }
 
-unsigned stored()
-{
+unsigned stored() {
     unsigned x = 1u;
     put(&x);
     x = 2u;

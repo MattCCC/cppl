@@ -9,7 +9,9 @@
 // Conditional. The verified function gives the unit its checked erased bytes.
 struct Counter {
     Counter(unsigned start) : value(start), steps(0u) {}
-    ~Counter() { steps = value; }
+    ~Counter() {
+        steps = value;
+    }
     unsigned value;
     unsigned steps;
 };

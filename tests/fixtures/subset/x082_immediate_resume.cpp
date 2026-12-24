@@ -6,10 +6,18 @@ struct Input {
 };
 
 struct Promise {
-    unsigned get_return_object() noexcept { return 7u; }
-    std::suspend_never initial_suspend() noexcept { return {}; }
-    std::suspend_never final_suspend() noexcept { return {}; }
-    std::suspend_never yield_value(unsigned) noexcept { return {}; }
+    unsigned get_return_object() noexcept {
+        return 7u;
+    }
+    std::suspend_never initial_suspend() noexcept {
+        return {};
+    }
+    std::suspend_never final_suspend() noexcept {
+        return {};
+    }
+    std::suspend_never yield_value(unsigned) noexcept {
+        return {};
+    }
     void return_value(unsigned) noexcept {}
     void unhandled_exception() noexcept {}
 };
@@ -19,8 +27,12 @@ template <> struct std::coroutine_traits<unsigned, Input> {
 };
 
 struct Resume {
-    bool await_ready() noexcept { return false; }
-    bool await_suspend(std::coroutine_handle<>) noexcept { return false; }
+    bool await_ready() noexcept {
+        return false;
+    }
+    bool await_suspend(std::coroutine_handle<>) noexcept {
+        return false;
+    }
     void await_resume() noexcept {}
 };
 

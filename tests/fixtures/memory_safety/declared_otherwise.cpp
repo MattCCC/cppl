@@ -7,11 +7,9 @@ verified void put(unsigned* p)
 
 verified void put(unsigned* p)
     expects (readable(p))
-{
-}
+{}
 
-unsigned stored()
-{
+unsigned stored() {
     unsigned x = 1u;
     put(&x);
     x = 2u;

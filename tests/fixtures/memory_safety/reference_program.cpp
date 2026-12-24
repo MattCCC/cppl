@@ -16,25 +16,21 @@ verified unsigned leaf(unsigned value)
     return value;
 }
 
-unsigned read(const unsigned& r)
-{
+unsigned read(const unsigned& r) {
     return r;
 }
 
-void write(unsigned& r)
-{
+void write(unsigned& r) {
     r = 2u;
 }
 
-void swap_in(Pair& p)
-{
+void swap_in(Pair& p) {
     const unsigned t = p.a;
     p.a = p.b;
     p.b = t;
 }
 
-int main()
-{
+int main() {
     unsigned x = 1u;
     write(x);
     Pair p{1u, 2u};

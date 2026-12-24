@@ -10,23 +10,19 @@ verified unsigned leaf(unsigned value)
     return value;
 }
 
-unsigned read(const unsigned& r)
-{
+unsigned read(const unsigned& r) {
     return r;
 }
 
-void write(unsigned& r)
-{
+void write(unsigned& r) {
     r = 2u;
 }
 
-unsafe void outside(unsigned* p)
-{
+unsafe void outside(unsigned* p) {
     write(*p);
 }
 
-int main()
-{
+int main() {
     unsigned x = 1u;
     const unsigned y = read(x);
     if (y == 1u) {

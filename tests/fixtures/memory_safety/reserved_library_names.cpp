@@ -11,31 +11,26 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-int abs(int v)
-{
+int abs(int v) {
     return v;
 }
 
-unsigned calls_abs(unsigned a)
-{
+unsigned calls_abs(unsigned a) {
     int r = abs(1);
     return a;
 }
 
-int __twice(int v)
-{
+int __twice(int v) {
     return v;
 }
 
 namespace own {
-int abs(int v)
-{
+int abs(int v) {
     return v;
 }
 } // namespace own
 
-unsigned stays(unsigned a)
-{
+unsigned stays(unsigned a) {
     int r = own::abs(1);
     return a;
 }

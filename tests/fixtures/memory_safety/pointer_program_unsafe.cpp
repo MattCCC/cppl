@@ -11,13 +11,11 @@ verified unsigned get(unsigned* p)
     return *p;
 }
 
-unsafe unsigned outside(unsigned* p)
-{
+unsafe unsigned outside(unsigned* p) {
     return get(p + 1);
 }
 
-int main()
-{
+int main() {
     unsigned x = 1u;
     const unsigned got = get(&x);
     if (got == 1u) {

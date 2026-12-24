@@ -99,8 +99,7 @@ verified Order make_order(unsigned id, unsigned units)
 }
 
 verified Order larger(const Order& a, const Order& b)
-    ensures (result.units >= a.units && result.units >= b.units &&
-                                                              (result.units == a.units || result.units == b.units))
+    ensures (result.units >= a.units && result.units >= b.units && (result.units == a.units || result.units == b.units))
 {
     Order chosen = a;
     if (a.units < b.units) {
@@ -154,7 +153,8 @@ verified unsigned reserve(unsigned have, unsigned want)
 
 verified long long signed_units(Side side, unsigned units)
     expects (static_cast<unsigned>(side) <= 1u)
-    ensures ((side == Side::buy ==> result == units) && (side == Side::sell ==> result == -static_cast<long long>(units)))
+    ensures ((side == Side::buy ==> result == units) &&
+             (side == Side::sell ==> result == -static_cast<long long>(units)))
 {
     switch (side) {
         case Side::buy:

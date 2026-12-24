@@ -29,7 +29,10 @@ law image_once(@Type T, @Fn<T, T> f, @Fn<T, @Prop> p, @Fn<T, @Prop> q)
     expects (h : exists(T x){p(x)}, k : forall(T x){p(x) ==> p(f(x))}, l : forall(T x){p(x) ==> q(f(x))})
     proves (exists(T y){p(y)});
 
-@inductive Light { Stop; Go; }
+@inductive Light {
+    Stop;
+    Go;
+}
 
 law every_light(@Fn<Light, @Prop> p, Light l)
     expects (s : p(Stop), g : p(Go))

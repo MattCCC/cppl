@@ -9,8 +9,7 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-unsigned arrays_past_end(unsigned value)
-{
+unsigned arrays_past_end(unsigned value) {
     unsigned a[3] = {};
     a[1] = value;
     return a[3];

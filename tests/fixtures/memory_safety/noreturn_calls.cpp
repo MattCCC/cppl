@@ -8,17 +8,13 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-[[noreturn]] void stop(unsigned x)
-{
-}
+[[noreturn]] void stop(unsigned x) {}
 
-unsigned calls_stop(unsigned x)
-{
+unsigned calls_stop(unsigned x) {
     stop(x);
     return x;
 }
 
-unsigned plain(unsigned x)
-{
+unsigned plain(unsigned x) {
     return x;
 }

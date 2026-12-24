@@ -38,8 +38,7 @@ verified unsigned forward(unsigned* p)
     return got;
 }
 
-unsigned local_passed()
-{
+unsigned local_passed() {
     unsigned x = 1u;
     const unsigned got = get(&x);
     put(&x);
@@ -47,14 +46,12 @@ unsigned local_passed()
     return got + x;
 }
 
-unsigned pointer_passed()
-{
+unsigned pointer_passed() {
     unsigned x = 4u;
     unsigned* q = &x;
     return get(q);
 }
 
-unsigned none_passed()
-{
+unsigned none_passed() {
     return maybe(nullptr);
 }

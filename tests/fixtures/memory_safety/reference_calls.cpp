@@ -21,40 +21,38 @@ struct Pair {
 
 struct Cell {
     unsigned v;
-    void take(const unsigned& x) { v = x; }
-    void give(unsigned& out) const { out = v; }
+    void take(const unsigned& x) {
+        v = x;
+    }
+    void give(unsigned& out) const {
+        out = v;
+    }
 };
 
-unsigned read(const unsigned& r)
-{
+unsigned read(const unsigned& r) {
     return r;
 }
 
-void write(unsigned& r)
-{
+void write(unsigned& r) {
     r = 2u;
 }
 
-void swap_in(Pair& p)
-{
+void swap_in(Pair& p) {
     const unsigned t = p.a;
     p.a = p.b;
     p.b = t;
 }
 
-unsigned first(const Pair& p)
-{
+unsigned first(const Pair& p) {
     return p.a;
 }
 
-static unsigned twice(const unsigned& r)
-{
+static unsigned twice(const unsigned& r) {
     const unsigned once = read(r);
     return once + r;
 }
 
-unsigned callers()
-{
+unsigned callers() {
     unsigned x = 1u;
     write(x);
     unsigned a[3] = {1u, 2u, 3u};
