@@ -1,5 +1,6 @@
 // SPEC: UNSAFE-005, EXPR-002
 // FLAGS: -finstrument-functions
+// REFUSED: with '-finstrument-functions' its functions call one that the program may define
 // With this option every function calls a hook another unit may define, so a
 // call between two reads may change what the second one reads.
 

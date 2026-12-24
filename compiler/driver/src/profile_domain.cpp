@@ -122,6 +122,7 @@ constexpr auto kLinkWords = std::to_array<std::string_view>({
 // Clang unchanged, and the profile refuses the mcount calls it inserts.
 constexpr auto kEmissionPrefixes = std::to_array<std::string_view>({
     "-fsanitize=",
+    "-fsanitize-coverage",
     "-fprofile-generate",
     "-fprofile-instr-generate",
     "-fcs-profile-generate",

@@ -1,8 +1,9 @@
 #include "call_variants.hpp"
 
-#include "cppl/driver/options.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/profile.hpp"
+#include "pipeline.hpp"
 #include "target.hpp"
 
 #include <algorithm>
@@ -10,11 +11,17 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace cppl::driver::detail {
 
 namespace {
+
+// What declares a variant of a function: the directive or the attribute as it is
+// written, and the place of the declaration behind it.
+struct CallVariant {
+    std::string written;
+    source::SourceLocation location;
+};
 
 // Whether `text` says `#pragma omp ... variant`: `declare variant`, what opens a
 // region of them, and either spelled as one word.
@@ -70,10 +77,9 @@ std::optional<CallVariant> variant_directive(const frontend::TokenStream& stream
     return std::nullopt;
 }
 
-} // namespace
-
-std::optional<CallVariant> declared_variant(const std::string& clang, const std::vector<std::string>& arguments,
-                                            Language language, const frontend::TokenStream& stream) {
+// The first variant the unit declares, where Clang has OpenMP on or cannot say.
+// The analysis does not show which calls it replaces.
+std::optional<CallVariant> declared_variant(const PipelineRequest& request, const frontend::TokenStream& stream) {
     std::optional<CallVariant> found = variant_directive(stream);
     if (!found.has_value()) {
         found = variant_attribute(stream);
@@ -84,8 +90,42 @@ std::optional<CallVariant> declared_variant(const std::string& clang, const std:
     // `-fopenmp-simd` turns the directives on and defines no `_OPENMP`. What
     // both do is give the unit OpenMP's attributes.
     const std::optional<std::string> answer =
-        expansion_of(clang, arguments, language, "#if __has_cpp_attribute(omp::directive)\non\n#else\noff\n#endif\n");
+        expansion_of(request.clang, request.clang_arguments, request.language,
+                     "#if __has_cpp_attribute(omp::directive)\non\n#else\noff\n#endif\n");
     return answer == "off" ? std::nullopt : found;
+}
+
+// Whether an argument may ask Clang to insert calls. What it asks for exactly
+// only the compile job says.
+bool may_insert_calls(std::string_view argument) {
+    return argument == "-p" || argument == "-pg" || argument.contains("instrument") || argument.contains("sanitize") ||
+           argument.contains("coverage") || argument.contains("profile");
+}
+
+} // namespace
+
+std::optional<UnseenCalls> unseen_calls(const PipelineRequest& request, const CompileTarget& target,
+                                        const frontend::TokenStream& stream) {
+    if (const std::optional<CallVariant> variant = declared_variant(request, stream)) {
+        return UnseenCalls{"OpenMP may call another function than the one a call names, by '" + variant->written +
+                               "', so no call of the unit is verified; remove the variant (SPEC.md DECLCOVER-021)",
+                           variant->location};
+    }
+    if (request.profile != source::MemoryProfile::Ordinary ||
+        (target.configuration_files.empty() && std::ranges::none_of(request.clang_arguments, may_insert_calls))) {
+        return std::nullopt;
+    }
+    const auto option = inserted_calls(request.clang, request.clang_arguments, request.language);
+    if (!option.has_value()) {
+        return UnseenCalls{"'" + request.original_path + "' is not verified: " + option.error(), {}};
+    }
+    if (!option->has_value()) {
+        return std::nullopt;
+    }
+    return UnseenCalls{"'" + request.original_path + "' is not verified: with '" + **option +
+                           "' its functions call one that the program may define where no call stands, and nothing "
+                           "shows what that one changes; verify the unit without the option (SPEC.md UNSAFE-005)",
+                       {}};
 }
 
 } // namespace cppl::driver::detail

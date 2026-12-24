@@ -662,6 +662,13 @@ packed-members-copy	clang/src/misaligned_storage.cpp	runs_nothing(clang_getCurso
 packed-members-created	clang/src/misaligned_storage.cpp	creates(clang_getCursorType(call), call);	static_cast<void>(call);	^negative_packed_members$
 packed-members-created-in-a-list	clang/src/misaligned_storage.cpp	creates(type, list);	static_cast<void>(list);	^negative_packed_members$
 packed-members-created-by-a-constructor	clang/src/misaligned_storage.cpp	creates(object_, body);	static_cast<void>(body);	^negative_packed_members$
+inserted-calls-refused	compiler/driver/src/call_variants.cpp	if (!option->has_value()) {	if (option.has_value()) {	^negative_inserted_calls$
+inserted-calls-configured	compiler/driver/src/call_variants.cpp	if (request.profile != source::MemoryProfile::Ordinary ||	if (true ||	^negative_inserted_calls$
+inserted-calls-entry	compiler/driver/src/target.cpp	return option.starts_with("-finstrument-function") || option == "-pg"	return option == "-finstrument-functions" || option == "-pg"	^negative_inserted_calls$
+inserted-calls-xray	compiler/driver/src/target.cpp	 || option == "-fxray-instrument" ||	 ||	^negative_inserted_calls$
+inserted-calls-coverage	compiler/driver/src/target.cpp	option.starts_with("-fsanitize-coverage-trace-") || option == "-fsanitize-coverage-indirect-calls" ||	option == "-fsanitize-coverage-trace-pc" || option == "-fsanitize-coverage-indirect-calls" ||	^negative_inserted_calls$
+inserted-calls-edges	compiler/driver/src/target.cpp	return edges == job.end() || counts ? std::nullopt : std::optional(*edges);	return edges == job.end() || counts || true ? std::nullopt : std::optional(*edges);	^negative_inserted_calls$
+inserted-calls-counters	compiler/driver/src/target.cpp	return edges == job.end() || counts ? std::nullopt : std::optional(*edges);	return edges == job.end() || (counts && false) ? std::nullopt : std::optional(*edges);	^negative_inserted_calls$
 openmp-variant-directive	compiler/driver/src/call_variants.cpp	return rest.starts_with("omp") && rest.contains("variant");	return rest.starts_with("omp declare") && rest.contains("variant");	^negative_openmp_variants$
 openmp-variant-attribute	compiler/driver/src/call_variants.cpp	if (openmp && variant) {	if (openmp && variant && false) {	^negative_openmp_variants$
 openmp-variant-by-the-macro	compiler/driver/src/call_variants.cpp	#if __has_cpp_attribute(omp::directive)	#if defined(_OPENMP)	^negative_openmp_variants$
