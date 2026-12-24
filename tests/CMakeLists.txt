@@ -298,6 +298,13 @@ if(CPPL_ENABLE_ASAN)
     set_property(TEST kernel_nested_values_test APPEND PROPERTY ENVIRONMENT_MODIFICATION
                  "ASAN_OPTIONS=string_append::detect_stack_use_after_return=0")
 endif()
+# ThreadSanitizer does not carry a recursion that deep: the destructors of the
+# test's own input, one call inside the other for each level, kill the run from
+# a nesting between 30000 and 60000 on, after the visit of the kernel returned.
+# The test shares nothing between its threads, so it is not run under it.
+if(CPPL_ENABLE_TSAN)
+    set_property(TEST kernel_nested_values_test PROPERTY DISABLED TRUE)
+endif()
 cppl_add_unit_test(kernel_guard_allocation_test kernel/guard_allocation_test.cpp)
 target_link_libraries(kernel_guard_allocation_test PRIVATE cppl_kernel)
 
