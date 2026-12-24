@@ -4,6 +4,7 @@
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "cppl/source/representation.hpp"
 #include "default_arguments.hpp"
 #include "lowering.hpp"
@@ -21,6 +22,7 @@
 #include <iterator>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -49,9 +51,62 @@ using bridge::children_of;
 using bridge::strip_parens;
 using bridge::take;
 
-std::optional<Type> array_parameter(CXType written) {
-    const CXType canonical = clang_getCanonicalType(written);
+namespace {
+
+// Whether `definition` names its parameter `at`.
+bool names_parameter(CXCursor definition, std::size_t at) {
+    const std::vector<CXCursor> parameters = parameters_of(definition);
+    if (at >= parameters.size()) {
+        return true;
+    }
+    struct Search {
+        CXCursor parameter = clang_getNullCursor();
+        bool found = false;
+    };
+    Search search{parameters[at]};
+    clang_visitChildren(
+        definition,
+        [](CXCursor cursor, CXCursor, CXClientData data) {
+            auto& state = *static_cast<Search*>(data);
+            state.found = clang_equalCursors(cursor, state.parameter) == 0 &&
+                          clang_equalCursors(clang_getCursorReferenced(cursor), state.parameter) != 0;
+            return state.found ? CXChildVisit_Break : CXChildVisit_Recurse;
+        },
+        &search);
+    return search.found;
+}
+
+} // namespace
+
+std::optional<Type> array_parameter(CXCursor function, CXCursor parameter, std::size_t offset,
+                                    const Selection& selection, std::span<const CXCursor> selected) {
+    const CXType canonical = clang_getCanonicalType(clang_getCursorType(parameter));
     if (clang_getArrayElementType(canonical).kind == CXType_Invalid) {
+        return std::nullopt;
+    }
+    // The binder of a Law or a proof stands for a value, an array's too.
+    const bool projected = !selection.specification_prefix.empty() &&
+                           take(clang_getCursorSpelling(function)).starts_with(selection.specification_prefix);
+    if (projected || std::ranges::contains(selection.law_offsets, offset)) {
+        return std::nullopt;
+    }
+    const std::vector<CXCursor> parameters = parameters_of(function);
+    const auto found =
+        std::ranges::find_if(parameters, [&](CXCursor other) { return clang_equalCursors(other, parameter) != 0; });
+    const auto at = static_cast<std::size_t>(std::distance(parameters.begin(), found));
+    // Code this unit does not define is checked where it is defined.
+    const CXCursor code = clang_getCursorDefinition(function);
+    const bool in_code = clang_Cursor_isNull(code) == 0 && names_parameter(code, at);
+    const auto stated_of_it = [&](CXCursor probe) {
+        return std::ranges::contains(selection.contract_probes,
+                                     Selection::ClauseOwner{take(clang_getCursorSpelling(probe)), offset});
+    };
+    const auto names_it = [&](CXCursor probe) {
+        const CXCursor stating = clang_getCursorDefinition(probe);
+        return clang_Cursor_isNull(stating) != 0 || names_parameter(stating, at);
+    };
+    if (!in_code &&
+        std::ranges::none_of(selected, [&](CXCursor probe) { return stated_of_it(probe) && names_it(probe); })) {
         return std::nullopt;
     }
     Type refused;

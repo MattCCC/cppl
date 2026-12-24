@@ -53,8 +53,15 @@ struct Selection {
     struct ClauseOwner {
         std::string probe;
         std::size_t function_offset = 0;
+        bool operator==(const ClauseOwner&) const = default;
     };
     std::vector<ClauseOwner> clause_owners;
+
+    // The same for every function that states a part of the contract: a clause,
+    // its proposition where that is no plain condition, the measure, and the
+    // memberships of the parameters and the result. What one names, the
+    // contract names.
+    std::vector<ClauseOwner> contract_probes = {};
 
     // The refinement types declared in this unit (SPEC.md 17). Clang resolves
     // their aliases like any other, so the bridge needs the names to tell a

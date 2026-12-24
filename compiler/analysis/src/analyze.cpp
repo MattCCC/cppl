@@ -54,6 +54,8 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
             request.selection.refinements[index].validation_calls.push_back(use.function_use);
     }
     request.selection.clause_owners.clear();
+    auto& stated = request.selection.contract_probes;
+    stated.clear();
     for (const frontend::ContractFunctions& contract : projection.contract_functions) {
         if (contract.function_index >= syntax.verified_functions.size())
             continue;
@@ -65,6 +67,23 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
             request.selection.clause_owners.push_back({precondition, *offset});
         for (const auto& membership : contract.dependent_parameters)
             request.selection.clause_owners.push_back({membership.name, *offset});
+        const auto state = [&](const std::string& probe) {
+            if (!probe.empty())
+                stated.push_back({probe, *offset});
+        };
+        state(contract.postcondition_name);
+        std::ranges::for_each(contract.further_postcondition_names, state);
+        std::ranges::for_each(contract.precondition_names, state);
+        std::ranges::for_each(contract.measure_names, state);
+        state(contract.dependent_result.name);
+        std::ranges::for_each(contract.dependent_parameters, state, &frontend::MembershipProbe::name);
+    }
+    // What is no plain C++ condition is stated by a function of its own, and the
+    // clause's is only declared.
+    for (const auto& probe : projection.proposition_probes) {
+        const auto clause = std::ranges::find(stated, probe.owner, &clangbridge::Selection::ClauseOwner::probe);
+        if (clause != stated.end())
+            clause->probe = probe.name;
     }
     for (const auto& declaration : projection.declaration_offsets)
         request.selection.offsets.push_back(declaration.analysis);

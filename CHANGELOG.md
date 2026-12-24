@@ -1567,14 +1567,16 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   destructor also where an alias names the type of `p`. 1.1.0 takes such an object
   for a scalar, so what the exception destroys on its way owes nothing
   (CLASS-005, EXCEPT-001, `negative_unsafe_exits_adversarial`).
-- A parameter of a verified function that is written as an array is refused. It is
-  a pointer to storage of the caller's, but 1.1.0 reads it as an array of the
-  function's own: `verified unsigned claims(unsigned values[4], unsigned
-  other[4])` that writes 1 to `values[0]` and then 2 to `other[0]` is proven to
-  leave 1 in `values[0]`, which `claims(shared, shared)` shows false. Write the
-  pointer, and state the capability to reach what it designates in an `expects`
-  clause. The binder of a Law or a proof stands for a value, an array's too, and
-  is accepted as before (VERIFIED-036, VERIFIED-038, `negative_pointer_spellings`).
+- A parameter of a verified function that is written as an array is refused where
+  the function or a clause of its contract names it. It is a pointer to storage of
+  the caller's, but 1.1.0 reads it as an array of the function's own: `verified
+  unsigned claims(unsigned values[4], unsigned other[4])` that writes 1 to
+  `values[0]` and then 2 to `other[0]` is proven to leave 1 in `values[0]`, which
+  `claims(shared, shared)` shows false. Write the pointer, and state the capability
+  to reach what it designates in an `expects` clause. A parameter that neither
+  names, and the binder of a Law or a proof, which stands for a value, an array's
+  too, are accepted as before (VERIFIED-036, VERIFIED-038,
+  `negative_pointer_spellings`).
 - A proof of a class names a Law of that class of its own object:
   `exact single(x);` supplies the members of the object before `x`, as for a
   proof of the class (LAW-006, `e2e_class_law_evidence`). It was refused as

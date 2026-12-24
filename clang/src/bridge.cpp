@@ -917,10 +917,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                                       ? detail::DestructorModel::ProofBinder
                                   : destroyed ? detail::DestructorModel::Scoped
                                               : detail::DestructorModel::Refused;
-            // The binder of a Law or a proof stands for a value, an array's too.
-            const bool binder =
-                projected_expression || std::ranges::contains(request.selection.law_offsets, function.analysis_offset);
-            auto special = binder ? std::nullopt : detail::array_parameter(written);
+            auto special = detail::array_parameter(cursor, parameter, function.analysis_offset, request.selection,
+                                                   collector.selected);
             if (!special)
                 special = detail::collection_type(written, 0, &definitions.scope, parameter, &parameter_scope);
             Type parameter_type =

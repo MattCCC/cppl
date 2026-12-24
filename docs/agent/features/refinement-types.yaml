@@ -60,8 +60,8 @@ implementation:
     # A refinement of a whole record or array is owed of every version of an
     # object tracked member by member (owing_objects, owing_in_turn).
     - clang/src/refined_objects.cpp
-    # A parameter written as an array is a pointer, and refused
-    # (array_parameter).
+    # A parameter written as an array is a pointer, and refused where the
+    # function or its contract names it (array_parameter).
     - clang/src/passed_objects.cpp
     # What a pointer designates, with the refinement its spelling names
     # (written_pointee, BodyLowering::pointee_type).

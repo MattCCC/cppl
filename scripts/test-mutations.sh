@@ -3070,9 +3070,18 @@ builtin-expect-undefined-callee	clang/src/expectations.cpp	if (clang_Cursor_isNu
 builtin-expect-virtual-callee	clang/src/expectations.cpp	if (clang_CXXMethod_isVirtual(callee) != 0) {	if (clang_CXXMethod_isVirtual(callee) > 1) {	^negative_builtin_expect$
 builtin-expect-default-argument	clang/src/expectations.cpp	if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index)))) {	if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index))) && false) {	^negative_builtin_expect$
 builtin-expect-followed-to-a-bound	clang/src/expectations.cpp	if (met >= kMaxConstructs) {	if (met >= kMaxConstructs && false) {	^unit_expectations_test$
-array-parameter-refused	clang/src/bridge.cpp	auto special = binder ? std::nullopt : detail::array_parameter(written);	auto special = binder ? std::nullopt : std::optional<Type>{};	^negative_pointer_spellings$
-array-binder-of-a-law	clang/src/bridge.cpp	projected_expression || std::ranges::contains(request.selection.law_offsets, function.analysis_offset);	projected_expression;	^negative_pointer_spellings$
-array-binder-of-a-proof	clang/src/bridge.cpp	projected_expression || std::ranges::contains(request.selection.law_offsets, function.analysis_offset);	std::ranges::contains(request.selection.law_offsets, function.analysis_offset);	^negative_pointer_spellings$
+array-parameter-refused	clang/src/passed_objects.cpp	return refused;	return std::nullopt;	^negative_pointer_spellings$
+array-binder-of-a-law	clang/src/passed_objects.cpp	if (projected || std::ranges::contains(selection.law_offsets, offset)) {	if (projected) {	^negative_pointer_spellings$
+array-binder-of-a-proof	clang/src/passed_objects.cpp	take(clang_getCursorSpelling(function)).starts_with(selection.specification_prefix);	false;	^negative_pointer_spellings$
+array-parameter-nothing-names	clang/src/passed_objects.cpp	if (!in_code &&	if (!in_code && false &&	^negative_(struct_values|pointer_spellings)$
+array-parameter-the-code-names	clang/src/passed_objects.cpp	const bool in_code = clang_Cursor_isNull(code) == 0 && names_parameter(code, at);	const bool in_code = clang_Cursor_isNull(code) == 0 && false;	^negative_pointer_spellings$
+array-parameter-a-clause-names	clang/src/passed_objects.cpp	return stated_of_it(probe) && names_it(probe); })) {	return stated_of_it(probe) && names_it(probe) && false; })) {	^negative_pointer_spellings$
+array-parameter-expects-names	compiler/analysis/src/analyze.cpp	std::ranges::for_each(contract.precondition_names, state);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-another-ensures-names	compiler/analysis/src/analyze.cpp	std::ranges::for_each(contract.further_postcondition_names, state);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-decreases-names	compiler/analysis/src/analyze.cpp	std::ranges::for_each(contract.measure_names, state);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-an-index-names	compiler/analysis/src/analyze.cpp	std::ranges::for_each(contract.dependent_parameters, state, &frontend::MembershipProbe::name);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-a-result-index-names	compiler/analysis/src/analyze.cpp	state(contract.dependent_result.name);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-a-proposition-names	compiler/analysis/src/analyze.cpp	if (clause != stated.end())	if (clause != stated.end() && false)	^negative_pointer_spellings$
 comma-proposition-refused	clang/src/bridge.cpp	refuse(detail::stated_comma_refusals(collector));	static_cast<void>(detail::stated_comma_refusals(collector));	^negative_comma_propositions$
 comma-proposition-enclosed	clang/src/stated_commas.cpp	(clang_getCursorKind(cursor) != CXCursor_ParenExpr &&	(true &&	^negative_comma_propositions$
 comma-proposition-converted	clang/src/stated_commas.cpp	clang_equalRanges(clang_getCursorExtent(cursor), clang_getCursorExtent(parts.front())) == 0)) {	true)) {	^negative_comma_propositions$
