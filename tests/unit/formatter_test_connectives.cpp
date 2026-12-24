@@ -106,8 +106,7 @@ CPPL_TEST(a_product_before_a_parenthesis_is_no_declarator) {
           "    expects (a * *p >= 0)\n", "    expects (s->level * (a + b) >= 0)\n", "    expects (a & (b | 1))\n",
           "    expects (g(a * (b + 1), b & (a | 1)))\n", "    expects (static_cast<const int **>(q) != nullptr)\n",
           "    expects (not *(p + 1))\n", "    expects (at<a * (b + 1), b & (a | 1), a * *p>(b))\n",
-          "    ensures (result == a * (b + 1));\n",
-          "type Even = int where (self * (self + 1) >= 0);\n"}) {
+          "    ensures (result == a * (b + 1));\n", "type Even = int where (self * (self + 1) >= 0);\n"}) {
         CPPL_CHECK(formatted.find(line) != std::string::npos);
     }
     CPPL_CHECK_EQ(without_whitespace(formatted), without_whitespace(input));
@@ -171,6 +170,31 @@ CPPL_TEST(an_equals_sign_joined_to_the_arguments_of_a_type_is_spaced) {
     CPPL_CHECK_EQ(format_text(expected), expected);
     const std::string unclosed = "@def left(@Seq<@Z s) : @Prop = a >= b;\n";
     CPPL_CHECK(format_text(unclosed).ends_with(" >= b;\n"));
+}
+
+// GRAMMAR.md 49: C++98 reads the `>>` that closes two lists of template
+// arguments as a shift and the `<:` of `<::` as a `[`. Where the source keeps
+// them apart one space does, in ordinary C++, a refinement and a clause; where
+// it joins them they stay joined.
+CPPL_TEST(a_space_between_angle_brackets_is_kept) {
+    const std::string input =
+        "std::vector<std::vector<int> >rows;\n"
+        "std::vector<std::vector<std::vector<int>\t>\n>cubes;\n"
+        "std::vector<  ::std::string >names;\n"
+        "std::vector<std::vector<int>>joined;\n"
+        "std::vector<::std::string>others;\n"
+        "type Held = int where(known<std::vector<int>  >(self));\n"
+        "verified int f(int x) expects(known<std::vector<int>  >(x)&&known<  ::std::string>(x));\n";
+    const std::string expected = "std::vector<std::vector<int> > rows;\n"
+                                 "std::vector<std::vector<std::vector<int> > > cubes;\n"
+                                 "std::vector< ::std::string> names;\n"
+                                 "std::vector<std::vector<int>> joined;\n"
+                                 "std::vector<::std::string> others;\n"
+                                 "type Held = int where (known<std::vector<int> >(self));\n"
+                                 "verified int f(int x)\n"
+                                 "    expects (known<std::vector<int> >(x) && known< ::std::string>(x));\n";
+    CPPL_CHECK_EQ(format_text(input), expected);
+    CPPL_CHECK(document_result(expected).edits.empty());
 }
 
 // The body of a mathematical definition is laid out as C++ around its

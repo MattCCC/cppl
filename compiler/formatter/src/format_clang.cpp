@@ -140,11 +140,21 @@ std::string decode_xml_text(std::string_view text) {
     return out;
 }
 
+// Whether C++98 reads `before` and `after` joined as another token: the `>`s that
+// close two lists of template arguments, `> >`, are a shift there, and the `<:`
+// of `< ::` is a digraph. Later standards read them alike, as clang-format does,
+// which joins them; nothing in a unit says which standard it is compiled in.
+bool joined_otherwise(std::string_view before, std::string_view after) {
+    return (before.ends_with('>') && after.starts_with('>')) || (before.ends_with('<') && after.starts_with("::"));
+}
+
 // Parses exactly the shape `clang-format --output-replacements-xml` writes:
 // a flat sequence of `<replacement offset='N' length='N'>text</replacement>`
 // elements. Offsets/lengths are always plain decimal attributes in that
-// output, so this never needs general XML attribute parsing either.
-std::vector<FormatEdit> parse_replacements_xml(std::string_view xml) {
+// output, so this never needs general XML attribute parsing either. Two tokens
+// of `text`, which clang-format was given, that it would join and C++98 would
+// read otherwise keep one space between them.
+std::vector<FormatEdit> parse_replacements_xml(std::string_view xml, std::string_view text) {
     std::vector<FormatEdit> edits;
     std::size_t cursor = 0;
     while (true) {
@@ -181,8 +191,16 @@ std::vector<FormatEdit> parse_replacements_xml(std::string_view xml) {
             break;
         }
         const std::string_view raw_text = xml.substr(tag_close + 1, end_tag - tag_close - 1);
-        edits.push_back(FormatEdit{source::ByteSpan{*offset, *length}, decode_xml_text(raw_text)});
         cursor = end_tag + std::string_view("</replacement>").size();
+        FormatEdit edit{source::ByteSpan{*offset, *length}, decode_xml_text(raw_text)};
+        const std::string_view given = text.substr(std::min(edit.span.offset, text.size()), edit.span.length);
+        const std::string_view after = text.substr(std::min(edit.span.end(), text.size()));
+        if (edit.replacement.empty() && joined_otherwise(text.substr(0, edit.span.offset), after)) {
+            edit.replacement = ' ';
+        }
+        if (edit.replacement != given) {
+            edits.push_back(std::move(edit));
+        }
     }
     return edits;
 }
@@ -526,7 +544,7 @@ std::optional<std::vector<FormatEdit>> lay_out_cpp(std::string_view text, const 
         return std::nullopt;
     }
 
-    std::vector<FormatEdit> replacements = parse_replacements_xml(*xml);
+    std::vector<FormatEdit> replacements = parse_replacements_xml(*xml, connectives.text());
     std::ranges::sort(replacements, comes_before);
     find_columns(connectives, replacements, columns);
 
@@ -634,7 +652,7 @@ std::vector<FormatEdit> format_expression_spans(std::string_view text, const std
     }
 
     std::vector<FormatEdit> edits;
-    for (FormatEdit& edit : parse_replacements_xml(*xml)) {
+    for (FormatEdit& edit : parse_replacements_xml(*xml, connectives.text())) {
         const std::optional<std::size_t> begin = connectives.to_original(edit.span.offset);
         const std::optional<std::size_t> end = connectives.to_original(edit.span.end());
         if (!begin || !end || connectives.touches_connective(edit.span.offset, edit.span.end()))
