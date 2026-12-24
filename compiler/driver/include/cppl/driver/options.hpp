@@ -186,6 +186,10 @@ struct Options {
 // language mode it was verified in (SPEC.md TUBOUND-005).
 [[nodiscard]] std::string selected_standard(const std::vector<std::string>& arguments);
 
+// Whether `arguments` ask Clang for no warnings. They ask C++L for none of its
+// own then either (SPEC.md WORD-018).
+[[nodiscard]] bool silences_warnings(const std::vector<std::string>& arguments);
+
 // Clang's C dialect names, without the -std= prefix. C++ standards must
 // never select the C reading of a shared header or a native source.
 [[nodiscard]] bool is_c_standard(std::string_view standard);

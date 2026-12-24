@@ -21,8 +21,8 @@ namespace cppl::obligations {
 // A proven law that an interface leaves out, since it has no room for it.
 struct LeftOutLaw {
     std::string name;
-    // Where it stands, and whether that is the source file of the unit and not
-    // a header. The laws of a library have neither.
+    // Where it stands, which an interface does not say of the laws of a unit of
+    // a library, and whether that is the source file of a unit and not a header.
     source::SourceLocation location{};
     bool own = false;
 };
@@ -31,6 +31,9 @@ struct LeftOutLaw {
 struct ExportedLaws {
     std::vector<artifact::LawRecord> recorded;
     std::vector<LeftOutLaw> omitted;
+    // The names of those among both that stand in the source file of the unit,
+    // or of a unit of the library.
+    std::vector<std::string> own{};
 };
 
 // The laws of `program` another unit may take the proof of: each the kernel
@@ -47,9 +50,12 @@ struct ExportedLaws {
                                          std::string_view unit);
 
 // The laws that the interface of a library records of those which the
-// interfaces of its units do, under the same bounds. One record of a statement
-// that two units proved is enough, since whoever states it checks whichever is
-// kept. It has the names that both give it.
+// interfaces of its units do, under the same bounds: first those that stand in
+// the source files of the units, then those of their headers, each by name. One
+// record of a statement that two units proved is enough, since whoever states
+// it checks whichever is kept. It has the names that both give it. The order of
+// `units` changes nothing. The laws left out are in the order of their names,
+// also those that a unit has left out already and no other records.
 [[nodiscard]] ExportedLaws joined_laws(const std::vector<const artifact::Interface*>& units);
 
 // Gives `recorded` the laws, and the names of those left out.

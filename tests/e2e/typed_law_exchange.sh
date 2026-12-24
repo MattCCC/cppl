@@ -7,7 +7,8 @@
 # something else, in an unnamed namespace, under another name or as C++ takes
 # nothing, and an interface that is damaged is refused. An interface names each
 # Law that it has no room for, and a unit that states one is refused with that
-# reason.
+# reason. What the interface of a library records does not depend on the order in
+# which the command names its units.
 set -euo pipefail
 cppl=$1
 fixtures=$2/typed_law_exchange
@@ -124,7 +125,7 @@ same "without the header" "$all" "$(grep -c '^PROVEN ' algebra_user.report)"
 # Law of the unit is recorded with all that its proof names nevertheless. Each
 # of the others is recorded or named as one that is left out, unless its sides
 # are equal by definition, so that every unit proves it.
-"$cppl" -std=c++20 -I"$root/stdlib/include" -c library_provider.cpp -o library_provider.o \
+"$cppl" -std=c++20 -I"$root/stdlib/include" -c library_provider.cpp -o library.o \
     --cppl-emit-interface=library.cppli --cppl-emit-evidence=library_provider.ev 2> library_provider.err
 proven library_provider
 [ ! -s library_provider.err ] || fail "a warning on the Laws of headers" library_provider.err
@@ -144,7 +145,8 @@ same solutions_agree "$(claims solutions_agree library_provider.report)" "$(clai
 # verified, and a warning names the Law, which no other unit has with its proof.
 bounds="an interface records at most 16384 claims of laws, with at most 16777216 bytes of evidence in all"
 bounds="$bounds (SPEC.md SCHEMA-100)"
-"$cppl" -std=c++20 -c wide_provider.cpp -o wide_provider.o --cppl-emit-interface=wide.cppli 2> wide_provider.err
+"$cppl" -std=c++20 -I"$root/stdlib/include" -c wide_provider.cpp -o wide.o --cppl-emit-interface=wide.cppli \
+    2> wide_provider.err
 warning="the verification interface leaves out the law 'bits_of_words': $bounds"
 grep -Fxq "wide_provider.cpp:3:5: warning [verification-interface]: $warning" wide_provider.err ||
     fail "no warning on a Law that does not fit" wide_provider.err
@@ -152,6 +154,10 @@ same "warnings" 1 "$(grep -c 'warning' wide_provider.err)"
 same "small_words in the interface" 1 "$(records small_words wide.cppli)"
 same "bits_of_words in the interface" 0 "$(records bits_of_words wide.cppli)"
 grep -Fxq 'omits bits_of_words' wide.cppli || fail "the interface does not name the Law that it leaves out"
+# An interface names the Laws of the source file, recorded or not, and none of a
+# header.
+printf 'own %s\n' bits_of_words small_words | diff - <(grep '^own ' wide.cppli)
+printf 'own %s\n' solutions_agree | diff - <(grep '^own ' library.cppli)
 
 # refuse UNIT ERROR REASON [OPTION]...: the unit is refused with both texts and
 # one error, and leaves no output behind.
@@ -218,11 +224,11 @@ changed() {
 # The names of a claim only say for which Laws it is asked. The claims of
 # 'strong' prove this Law of another name by what they state, and that of
 # 'every_light' does not.
-changed '{ print } / strong$/ { print "also course_of_values" }' renamed.cppli
+changed '{ print } /^law .* strong$/ { print "also course_of_values" }' renamed.cppli
 "$cppl" -std=c++20 -c other_name.cpp -o renamed.o --cppl-import-interface=renamed.cppli --cppl-emit-evidence=renamed.ev
 proven renamed
 same course_of_values "$(records strong provider.cppli)" "$(claims course_of_values renamed.report)"
-changed '{ print } / every_light$/ { print "also course_of_values" }' misnamed.cppli
+changed '{ print } /^law .* every_light$/ { print "also course_of_values" }' misnamed.cppli
 refuse other_name "$(typed course_of_values)" \
     "the claim of 'course_of_values' in 'misnamed.cppli' states another proposition (SCHEMA-100)" \
     --cppl-import-interface=misnamed.cppli
@@ -241,7 +247,7 @@ refuse other_words "law 'bits_of_words' is not proven" "$(left_out bits_of_words
 "$cppl" -std=c++20 -c left_out.cpp -o held.o --cppl-import-interface=library.cppli \
     --cppl-import-interface=algebra.cppli --cppl-emit-evidence=held.ev
 proven held
-changed '/^(law|also|evidence) / { next } { print }
+changed '/^(law|also|evidence|own) / { next } { print }
     END { print "omits scaled\nomits scaled_by_each\nomits strong\nomits twice_wider" }' full.cppli
 full=--cppl-import-interface=full.cppli
 refuse user "$(typed strong)" "$(left_out strong full.cppli)" "$full"
@@ -250,20 +256,41 @@ refuse changed_quantified "law 'scaled_by_each' is not proven" "$(left_out scale
 refuse read_as_cpp "law 'twice_wider' is not proven" "$(left_out twice_wider full.cppli)" "$full"
 refuse hidden "$(typed strong)" "a Law in an unnamed namespace takes no claim from an interface (LAW-007)" "$full"
 
-# The interface of a library has the bounds of one unit's. The units come in the
-# order in which the command names their interfaces.
+# The interface of a library has the bounds of one unit's. The Laws of the source
+# files of its units come before those of the headers, so the order in which the
+# command names the units changes nothing.
 "$cppl" -std=c++20 -I"$root/stdlib/include" -c provider.cpp -o member.o --cppl-emit-interface=member.cppli
-# library NAME INTERFACE INTERFACE
+# library NAME UNIT...: a library of these units, and what its interface says of Laws.
 library() {
-    "$cppl" --emit-static-lib library_provider.o member.o -o "lib$1.a" "--cppl-import-interface=$2" \
-        "--cppl-import-interface=$3" "--cppl-emit-interface=$1.cppli"
+    local name=$1 objects=() interfaces=() unit
+    shift
+    for unit in "$@"; do
+        objects+=("$unit.o")
+        interfaces+=("--cppl-import-interface=$unit.cppli")
+    done
+    "$cppl" --emit-static-lib "${objects[@]}" -o "lib$name.a" "${interfaces[@]}" "--cppl-emit-interface=$name.cppli" \
+        2> "$name.err"
+    grep -E '^(law|also|evidence|omits|own) ' "$name.cppli" > "$name.laws"
 }
-library last library.cppli member.cppli
-refuse user "$(typed strong)" "$(left_out strong last.cppli)" --cppl-import-interface=last.cppli
-library first member.cppli library.cppli
-"$cppl" -std=c++20 -c user.cpp -o member_user.o --cppl-import-interface=first.cppli --cppl-emit-evidence=member_user.ev
+library first member wide library
+library last library wide member
+cmp first.laws last.laws || fail "the order of the units decides what the interface of a library records"
+"$cppl" -std=c++20 -c user.cpp -o member_user.o --cppl-import-interface=last.cppli --cppl-emit-evidence=member_user.ev
 proven member_user
 diff <(grep -o '^PROVEN obligation [^ ]*' user.report) <(grep -o '^PROVEN obligation [^ ]*' member_user.report)
+refuse left_out "$(typed group_cancel_right)" "$(left_out group_cancel_right last.cppli)" \
+    --cppl-import-interface=last.cppli
+# A Law of a source file that is left out brings a warning, one of a header none.
+{
+    echo "cppl: warning: $warning"
+    echo "cppl: note: a unit that states such a law without a proof is refused unless it proves the law itself"
+} | diff - last.err || fail "no warning on a Law of a source file"
+library headers library member
+grep -Fxq 'omits group_cancel_right' headers.cppli || fail "the interface of the library has room for every Law"
+[ ! -s headers.err ] || fail "a warning on the Laws of headers" headers.err
+"$cppl" --emit-static-lib -w wide.o -o libwide.a --cppl-import-interface=wide.cppli --cppl-emit-interface=silent.cppli \
+    2> silent.err
+grep -Fxq 'omits bits_of_words' silent.cppli && [ ! -s silent.err ] || fail "'-w' leaves a warning" silent.err
 
 # damaged PROGRAM ERROR REASON: user.cpp is refused with an interface that was
 # changed so.
@@ -276,11 +303,11 @@ damaged() {
 # one which the certificate reduces to.
 light="mathematical declaration 'every_light'"
 broken="the claim of 'every_light' in 'damaged.cppli' is damaged (SCHEMA-100)"
-damaged '/ every_light$/ { print; getline; sub(/\(cases%200\)/, "(cases%201)") } { print }' "$light" "$broken"
-damaged '/ every_light$/ { print; getline; gsub(/\(var%202\)/, "(var%201)") } { print }' "$light" "$broken"
+damaged '/^law .* every_light$/ { print; getline; sub(/\(cases%200\)/, "(cases%201)") } { print }' "$light" "$broken"
+damaged '/^law .* every_light$/ { print; getline; gsub(/\(var%202\)/, "(var%201)") } { print }' "$light" "$broken"
 # A claim that another one names is missing.
-damaged '/ image_exists$/ { getline; next } { print }' "$(typed image_of_image)" \
+damaged '/^law .* image_exists$/ { getline; next } { print }' "$(typed image_of_image)" \
     "the claim of 'image_of_image' in 'damaged.cppli' names a claim that no imported interface holds (SCHEMA-100)"
 # The kernel does not accept the proof.
-damaged '/ every_light$/ { print; getline; gsub(/\(hyp%200\)/, "(hyp%201)") } { print }' \
+damaged '/^law .* every_light$/ { print; getline; gsub(/\(hyp%200\)/, "(hyp%201)") } { print }' \
     "law 'every_light' is not proven" "the kernel did not accept the evidence"

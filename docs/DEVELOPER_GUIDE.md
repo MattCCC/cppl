@@ -3927,13 +3927,18 @@ cppl client.o liblibrary.a -o program --cppl-import-interface=client.cppli \
 
 The library's interface names the library and every object it was built from
 by SHA-256, and holds its units' records, each bound to its object; a unit
-compiles against it as against its units' interfaces. A link names the library
-as a file, not with `-l`, so that it can read it: an archive is checked member
-by member, a shared library by the symbols it exports, and the library loaded
-at run time is assumed to be the one bound (`SPEC.md` BIND-002, BIND-007). A
-shared library's record of a function it does not export is kept, marked
-`unexported`: a unit relies on it only through the library's own records, and
-a call of its own to that function is refused the record.
+compiles against it as against its units' interfaces. It has the same room for
+Laws as the interface of one unit and takes those of the units' source files
+first, in whatever order you name the units. cppl warns you when one of those
+does not fit.
+
+A link names the library as a file, not with `-l`, so that it can read it: an
+archive is checked member by member, a shared library by the symbols it
+exports, and the library loaded at run time is assumed to be the one bound
+(`SPEC.md` BIND-002, BIND-007). A shared library's record of a function it
+does not export is kept, marked `unexported`: a unit relies on it only through
+the library's own records, and a call of its own to that function is refused
+the record.
 
 What the caller gets is exactly what it states. The contract the calling unit
 relies on is the one it builds from its own declaration of the function; the

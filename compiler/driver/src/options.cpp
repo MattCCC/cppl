@@ -462,6 +462,11 @@ std::string selected_standard(const std::vector<std::string>& arguments) {
     return standard;
 }
 
+bool silences_warnings(const std::vector<std::string>& arguments) {
+    return std::ranges::contains(arguments, std::string_view("-w")) ||
+           std::ranges::contains(arguments, std::string_view("--no-warnings"));
+}
+
 Options parse(int argc, const char* const* argv) {
     Options options;
     options.clang = CPPL_DEFAULT_CLANG;

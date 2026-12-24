@@ -3099,7 +3099,9 @@ mathematical Law it writes the claim with every claim that the proof names,
 and `math_exchange.cpp` in the driver issues them again in the importing
 unit (SCHEMA-100). An interface has a bound on the evidence of its Laws. It
 names the Laws that it has no room for, which is the reason that the importing
-unit gives where it refuses one of them. Contract records
+unit gives where it refuses one of them. The Laws of a source file come before
+those of the headers, in the interface of a unit and in that of a library,
+which `joined_laws` makes from those of its units. Contract records
 follow the separate implementation-binding path. For a compile-and-link
 command with imports, `one_step_link.cpp` replaces each source in its input
 slot with the compiled object and validates the resulting link before

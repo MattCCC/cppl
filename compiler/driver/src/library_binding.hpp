@@ -14,6 +14,7 @@
 
 #include "cppl/artifact/interface.hpp"
 #include "cppl/driver/options.hpp"
+#include "cppl/obligations/law_exchange.hpp"
 #include "link_binding.hpp"
 #include "native_files.hpp"
 
@@ -23,6 +24,7 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <vector>
 
 namespace cppl::driver::detail {
 
@@ -42,6 +44,8 @@ struct LibraryInterface {
     artifact::Interface recorded;
     std::size_t units = 0;      // the imported unit interfaces whose objects the library was built from
     std::size_t unexported = 0; // records of functions a shared library does not export as code, marked so
+    // The laws it has no room for (SPEC.md SCHEMA-100).
+    std::vector<obligations::LeftOutLaw> omitted;
 };
 
 // Binds the records of the units a library was built from to the library the
@@ -61,7 +65,8 @@ void print_library_binding(const LibraryInterface& bound, std::ostream& out);
 // Runs a link cppl drives that imports interfaces (SPEC.md BIND-004 to
 // BIND-008): validates it, and links nothing when validation fails; then lets
 // the native toolchain link, and, when the link builds `library`, writes its
-// interface. Returns the command's exit status.
+// interface and warns where that has no room for a law of a source file of its
+// units (SCHEMA-100). Returns the command's exit status.
 [[nodiscard]] int run_bound_link(const Options& options, const std::optional<LibraryOutput>& library);
 
 } // namespace cppl::driver::detail

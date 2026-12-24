@@ -1492,8 +1492,9 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   its own source file before those of the headers, and a Law only with all that
   its proof names. It names each Law that it has no room for: a unit that states
   one without a proof is refused with that reason, and the unit that writes the
-  interface is warned where the Law is one of its own source file (SCHEMA-100,
-  `e2e_typed_law_exchange`).
+  interface is warned where the Law is one of its own source file. The interface
+  of a library does the same with the Laws of the source files of its units, in
+  whatever order the command names them (SCHEMA-100, `e2e_typed_law_exchange`).
 - A binding without a proposition, such as `let r = LengthSymmetric(a, b);`,
   works in the body of a Law about quotient values, and so does a fact at a
   term that the automation does not try, as in `exact h(raised(q));`. The

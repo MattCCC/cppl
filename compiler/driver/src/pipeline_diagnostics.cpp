@@ -19,6 +19,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -141,25 +142,32 @@ void warn_partial_contracts(const obligations::Program& program, const vir::Modu
 }
 
 // SPEC: SCHEMA-100, LAW-007
-// Warns where the interface of the unit has no room for laws of its own source
-// file. No other unit has those with their proofs, as every unit that includes
-// a header has its laws. The unit itself is verified: what is refused is each
-// unit that states such a law without a proof.
-void warn_omitted_laws(const std::vector<obligations::LeftOutLaw>& omitted, diagnostics::Engine& engine) {
+// The first is named and the others are counted. No other unit has the laws of
+// a source file with their proofs, as every unit that includes a header has its
+// laws.
+std::string omitted_laws(const std::vector<obligations::LeftOutLaw>& omitted, std::string_view where) {
     const auto first = std::ranges::find_if(omitted, &obligations::LeftOutLaw::own);
     if (first == omitted.end()) {
-        return;
+        return {};
     }
     const auto others = std::count_if(std::next(first), omitted.end(), [](const auto& law) { return law.own; });
+    return "the verification interface leaves out the law '" + artifact::displayed(first->name) + "'" +
+           (others == 0 ? std::string{} : " and " + std::to_string(others) + " more of " + std::string(where)) + ": " +
+           artifact::law_bounds();
+}
+
+// The unit itself is verified: what is refused is each unit that states such a
+// law without a proof.
+void warn_omitted_laws(const std::vector<obligations::LeftOutLaw>& omitted, diagnostics::Engine& engine) {
     diagnostics::Diagnostic diagnostic;
+    diagnostic.message = omitted_laws(omitted, "this file");
+    if (diagnostic.message.empty()) {
+        return;
+    }
     diagnostic.severity = diagnostics::Severity::Warning;
     diagnostic.category = diagnostics::Category::VerificationInterface;
-    diagnostic.location = first->location;
-    diagnostic.message = "the verification interface leaves out the law '" + first->name + "'" +
-                         (others == 0 ? std::string{} : " and " + std::to_string(others) + " more of this file") +
-                         ": " + artifact::law_bounds();
-    diagnostic.notes.push_back(diagnostics::Note{
-        "a unit that states such a law without a proof is refused unless it proves the law itself", first->location});
+    diagnostic.location = std::ranges::find_if(omitted, &obligations::LeftOutLaw::own)->location;
+    diagnostic.notes.push_back(diagnostics::Note{std::string(kOmittedLawNote), diagnostic.location});
     engine.report(std::move(diagnostic));
 }
 
