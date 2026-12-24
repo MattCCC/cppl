@@ -426,9 +426,12 @@ std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>&
                 copy[last] = '}';
                 break;
             case Form::Name: {
+                // Over several lines, the name on the last one, which clang-format
+                // sets behind the 'x' that begins it, ends where that line does.
                 const std::size_t line = last - detail::line_start_column(text, last);
+                const std::size_t behind = line + detail::line_start_column(text, span.offset) + 2;
                 copy[span.offset] = 'x';
-                fill(std::max(span.offset, text.find_first_not_of(" \t", line)), last, 'x');
+                fill(line > span.offset ? behind : span.offset, last, 'x');
                 copy[last] = ';';
                 break;
             }

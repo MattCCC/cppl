@@ -276,6 +276,19 @@ CPPL_TEST(the_comment_after_an_assumption_over_two_lines_stays_whole) {
                   head + first + second + "; // as it was given above\n    refl;\n}\n");
 }
 
+// The comments of two lines stand below each other, that of an assumption where
+// its last line ends.
+CPPL_TEST(a_comment_is_aligned_with_that_of_an_assumption_over_two_lines) {
+    const std::string text = "proof p(unsigned x)\n"
+                             "    proves (x == x)\n"
+                             "{\n"
+                             "    assume h : x == x &&\n"
+                             "               x == x; // one\n"
+                             "    refl;              // two\n"
+                             "}\n";
+    CPPL_CHECK_EQ(formatted_once(text), text);
+}
+
 // SPEC: CASE-004 CASE-006
 // Before and after the arrow of an arm and between the words of an omission.
 // Binders with a comment among them are used as written.

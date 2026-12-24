@@ -2161,6 +2161,15 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   follow the line their declaration begins on, the declaration stands below its
   template header, and the initializers and the body begin a line each, as in
   the guide's examples (GRAMMAR.md section 49, `formatter_test`, `format_check`).
+- `cppl-format` and LSP formatting changed more than white space where the style
+  asked clang-format for it: they sorted `#include`s, wrote `// namespace`
+  comments and wrapped comments longer than the line, and a configuration could
+  have them drop braces or rewrite literals. clang-format is now kept from
+  whatever changes a token or a comment; every other setting applies as before
+  (GRAMMAR.md section 49, `formatter_test`).
+- `cppl-format` and LSP formatting set a comment below an assumption of several
+  lines at a column where nothing stood. The comments of such lines now stand
+  below each other (`formatter_test`).
 - The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
   order and a second `proves`, `invariant` or `decreases` name SPEC.md
   CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit
@@ -2204,12 +2213,6 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   it: `byte.value == 178` decides `byte.value &= mask` where the operand is an `unsigned`,
   and `flag.set == 1` decides it for a `bool`
   (`e2e_compound_integer_types`, `negative_compound_integer_types`).
-- `cppl-format` and LSP formatting changed more than white space where the style
-  asked clang-format for it: they sorted `#include`s, wrote `// namespace`
-  comments and wrapped comments longer than the line, and a configuration could
-  have them drop braces or rewrite literals. clang-format is now kept from
-  whatever changes a token or a comment; every other setting applies as before
-  (GRAMMAR.md section 49, `formatter_test`).
 - The evidence of one goal is bounded while it is built. A goal that would need more is
   refused as not proven; it used to take the memory of the machine
   (`negative_bit_term_bound`).
