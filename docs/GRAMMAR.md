@@ -994,7 +994,10 @@ The short induction statement ends with `;`.
 ## 49. Canonical formatting
 
 Use the shared `cppl-format` engine through CLI, LSP or CI. Layout changes only
-whitespace: `==>`, `<==>` and an arm's `=>` stay contiguous wherever
+whitespace: whatever the configuration asks of clang-format, no include or
+declaration is sorted, no qualifier moved, no brace, parenthesis, comma or `;`
+added or dropped, no literal parted or rewritten, and no comment added or wrapped.
+`==>`, `<==>` and an arm's `=>` stay contiguous wherever
 they are written. A preprocessor directive that holds one of them, a
 quantifier or a word that opens a C++L declaration or clause is left as
 written, its spacing included. The layout does not depend on whether lines end

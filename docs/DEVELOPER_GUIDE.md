@@ -4685,7 +4685,11 @@ The CLI, LSP document formatting and CI share one engine.
 Range formatting expands to a complete affected clause/block according to the
 established range policy; on-type formatting is conservative.
 
-Ordinary C++ layout comes from clang-format.
+Ordinary C++ layout comes from clang-format, which changes white space alone here.
+Whatever its configuration asks, no `#include` or `using` declaration is sorted, no
+qualifier is moved, no brace, parenthesis, comma or `;` is added or dropped, no literal
+is parted or rewritten, no `// namespace` comment is added and no comment is wrapped;
+and the lines of a file end as most of them do. Every other setting applies.
 
 The repository style uses:
 
