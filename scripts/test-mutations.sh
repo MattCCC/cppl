@@ -21,10 +21,10 @@
 # --coq-replay selects the optional extracted checker instead of the native
 # compiler. The ordinary anchor check covers both without requiring Coq.
 #
-# --check-anchors only checks that every selected entry's anchor occurs exactly
-# once in its file, and builds nothing. CTest runs it (ci_mutation_anchors), so
-# an anchor that stops matching fails the ordinary suite, not only the next
-# mutation run.
+# --check-anchors only checks that every selected entry has its five fields and
+# that its anchor occurs exactly once in its file, and builds nothing. CTest runs
+# it (ci_mutation_anchors), so an anchor that stops matching fails the ordinary
+# suite, not only the next mutation run.
 #
 # --reuse builds in the copy an earlier run left, brought up to date with the
 # checkout, rather than in a new one: the build is incremental, and no second
@@ -4156,6 +4156,20 @@ if [ "$replay" = OFF ] && [ ${#only[@]} -gt 0 ] && [ "$proof_system" -eq 0 ]; th
     while IFS= read -r entry; do
         case "$(spec_file "$entry")" in kernel/derived/*) ;; *) proof_system=0; break ;; esac
     done <<< "$names"
+fi
+
+# An entry that misses a tab takes the tests it names for a part of its
+# replacement and names none, while its anchor still matches.
+malformed=$(awk -F'\t' '
+    NR == FNR { chosen[$0]; next }
+    $0 == "" || !($1 in chosen) { next }
+    NF != 5 { printf " %s(%d fields)", $1, NF; next }
+    { for (i = 1; i <= NF; ++i) if ($i == "") { printf " %s(field %d empty)", $1, i; break } }
+' <(printf '%s\n' "$names") <(printf '%s\n' "$mutations"))
+
+if [ -n "$malformed" ]; then
+    echo "Mutation entries are five fields separated by tabs, none of them empty:$malformed" >&2
+    exit 1
 fi
 
 # An anchor is an exact source string, so ordinary reformatting of the code it
