@@ -50,14 +50,17 @@ evidence() {
 # roundtrip NAME: fixtures/negative/format/NAME.cpp is out of layout;
 # formatting it changes whitespace only, keeps its evidence in every standard,
 # and a second pass changes nothing. With every line ending in CR LF it gets the
-# same layout, and every line still ends so.
+# same layout, and every line still ends so. `roundtrip NAME STD...` checks a
+# unit C++17 cannot read, one with a concept, in the standards named.
 roundtrip() {
-    local name=$1 std
+    local name=$1 std standards=(c++17 c++20 c++23)
+    shift
+    [ $# -eq 0 ] || standards=("$@")
     cp "$FIXTURES/negative/format/$name.cpp" "$name.cpp"
     if "$CPPL_FORMAT" --check "$name.cpp" > /dev/null 2>&1; then
         fail "$name is already canonical, so formatting it tests nothing"
     fi
-    for std in c++17 c++20 c++23; do
+    for std in "${standards[@]}"; do
         evidence "$name" "$std" before
     done
     cp "$name.cpp" "$name.original.cpp"
@@ -74,7 +77,7 @@ roundtrip() {
     awk '{ printf "%s\r\n", $0 }' "$name.once.cpp" > "$name.crlf.expected"
     "$CPPL_FORMAT" -i "$name.crlf.cpp" || fail "cppl-format refused $name with CR LF"
     cmp -s "$name.crlf.cpp" "$name.crlf.expected" || fail "the layout of $name depends on its line endings"
-    for std in c++17 c++20 c++23; do
+    for std in "${standards[@]}"; do
         evidence "$name" "$std" after
         diff -u "$name.before.$std.norm" "$name.after.$std.norm" > "$name.$std.diff" \
             || fail "formatting $name changed its evidence in $std" "$name.$std.diff"
@@ -239,5 +242,38 @@ laid_out arm_statements 1 '        exact same_number(first_number, first_number)
 laid_out arm_statements 1 '                exact stays(n, sizeof("a string literal is never parted, however far beyond the end of a line it reaches, in an arm"));'
 laid_out arm_statements 1 '                    exact stays(n, 2ul + 2ul);'
 laid_out arm_statements 1 '            assume none : n  ==  0u;'
+
+# The productions no unit above has. What follows the clauses, a
+# mem-initializer, `= 0` or a `try` block, stays on the line of the last one,
+# and the statement after `by` is kept as written.
+roundtrip productions
+laid_out productions 1 '        ensures (level == start) : level(start) {}'
+laid_out productions 1 '        ensures (old(level) <= 10u)'
+laid_out productions 1 '    verified unsigned operator[](unsigned index) const'
+laid_out productions 1 '    verified explicit operator unsigned() const'
+laid_out productions 1 '        ensures (result >= 3u) = 0;'
+laid_out productions 1 '    ensures (result <= 8u) try { return throwing(value); } catch (int) {'
+laid_out productions 1 '    if (validate<Percentage>(raw)) {'
+laid_out productions 1 '    invariant (x <= 20u)'
+laid_out productions 1 '    induction x;'
+laid_out productions 1 '        contradiction same(x);'
+laid_out productions 1 '        omit Flag::off by contradiction  none;'
+laid_out productions 1 '        components(count) => {'
+
+# Constraints in a template's header and after a declarator with a contract, and
+# explicit instantiations.
+roundtrip template_productions c++20 c++23
+laid_out template_productions 1 '    requires(sizeof(T) == 4)'
+laid_out template_productions 1 '    requires(sizeof(T) <= 8)'
+laid_out template_productions 1 '        requires Word<T>'
+laid_out template_productions 1 'template unsigned in_the_header<unsigned>(unsigned);'
+
+# Collections written by their elements, a family of types and a function as
+# arguments of a mathematical Law.
+roundtrip math_terms
+laid_out math_terms 1 '    proves (@Seq<T>{a, b}[@N(1)] == b);'
+laid_out math_terms 1 '    proves (!contains(@Set<@Z>{}, x) && !contains(@Map<@Z, @N>{}, x));'
+laid_out math_terms 1 '    exact family_reflexive(family(@N k) { @Sized<@Z, k> }, n, x);'
+laid_out math_terms 1 '    exact applied(lambda(@Z x) { x + @Z(1) }, a);'
 
 echo "cppl-format keeps the meaning of every unit it lays out"

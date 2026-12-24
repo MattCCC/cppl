@@ -2945,6 +2945,7 @@ format-assignment-stands-for-a-nested-binding	compiler/formatter/src/format_arms
 format-nested-right-hand-side-given	compiler/formatter/src/format_arms.cpp	statements.push_back({{value, nested.span.end() - value}, Form::Written});	static_cast<void>(value);	^formatter_test$
 format-arm-statement-given	compiler/formatter/src/format_arms.cpp	statements.push_back({nested.span, Form::Written});	static_cast<void>(nested.span);	^formatter_test$
 format-assumption-in-an-arm-as-written	compiler/formatter/src/format_arms.cpp	} else if (nested.proposition.length == 0) {	} else {	^formatter_test$
+format-pure-specifier-after-the-clauses	compiler/formatter/src/format_clauses.cpp	return offset < text.size() && text[offset] == ';' ? "" : " ";	return offset < text.size() && (text[offset] == ';' || text[offset] == '=') ? "" : " ";	^formatter_test$
 clause-word-without-parenthesis	compiler/frontend/src/recognizer_declarators.cpp	is_specification_clause(token)) {	is_specification_clause(token) && tokens[cursor + 1].is_punctuator("(")) {	^conformance_grammar_productions$
 pure-verified-order	compiler/frontend/src/recognizer_scan.cpp	if (is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	if (false && is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	^conformance_grammar_productions$
 math-declaration-without-law	compiler/driver/src/pipeline.cpp	(!syntax.laws.empty() || frontend::writes_mathematics(stream))	(!syntax.laws.empty())	^conformance_grammar_productions$
