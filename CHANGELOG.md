@@ -1568,6 +1568,15 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   flush subnormal results to zero and read subnormal operands as zero, which
   the model does not compute. Such a unit was verified before (FLOAT-004,
   `negative_floating_values`).
+- A unit with C++L for an Apple system is compiled with the SDK that
+  `-isysroot` names. With `-c` or `-S`, and in a link checked against imported
+  records, 1.0.0 and 1.1.0 left the option out of that compile, as if it named
+  headers alone. The object then said that it was built with the SDK of a Clang
+  configuration file, such as Homebrew's, or with none, and where no option
+  names the system, `-isysroot iPhoneOS.sdk` gave an object for macOS without
+  an error. The analysis is now given the options the program is compiled with,
+  so a unit is refused where an option that selects its target is lost
+  (COMPAT-ARGS-001, `integration_sdk_options`, `unit_driver_arguments_test`).
 - A call `__builtin_expect(e, c)` is refused where evaluating `c`, which the
   call does, is not shown to be defined and without effect. Development builds
   since 1.1.0 took every `c` Clang folds to a value, so undefined behavior such

@@ -164,11 +164,12 @@ struct CompileTarget {
 // asked to, so no unit is ever read, let alone analysed, in that mode.
 [[nodiscard]] std::optional<std::string> argument_editing_environment();
 
-// `arguments` as the analysis is to be given them: without the configuration
-// files they name, and followed by an instruction to read no configuration
-// file by default, the configuration files the driver reads, as it found them,
-// the driver's target triple and its language mode.
-[[nodiscard]] std::vector<std::string> analysis_arguments(const std::vector<std::string>& arguments,
+// The arguments `unit` is given, as the analysis is to be given them: those the
+// runtime program is compiled with (`runtime_arguments`), without the
+// configuration files they name, and followed by an instruction to read no
+// configuration file by default, the configuration files the driver reads, as
+// it found them, the driver's target triple and its language mode.
+[[nodiscard]] std::vector<std::string> analysis_arguments(const std::vector<std::string>& unit,
                                                           const CompileTarget& target);
 
 } // namespace cppl::driver::detail

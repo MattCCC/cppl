@@ -1826,6 +1826,13 @@ driver-preprocessing-options-unread	compiler/driver/src/arguments.cpp	if (!repla
 driver-preprocessing-options-kept-for-sources	compiler/driver/src/arguments.cpp	preprocessing = preprocessing || !unpreprocessed_input(options.arguments[index]);	preprocessing = preprocessing || false;	^integration_driver_inputs$
 driver-unpreprocessed-inputs	compiler/driver/src/arguments.cpp	return path.find(".so.") != std::string_view::npos ||	return false && path.find(".so.") != std::string_view::npos &&	^integration_driver_inputs$
 driver-search-options-unread-without-link	compiler/driver/src/arguments.cpp	if (separate(kSeparate) || (compile_only && separate(kSearchSeparate))) {	if (separate(kSeparate) || (false && compile_only && separate(kSearchSeparate))) {	^integration_driver_inputs$
+driver-sdk-kept-for-apple-systems	compiler/driver/src/arguments.cpp	if (argument.starts_with("-isysroot") && reads_sdk(target)) {	if (false && argument.starts_with("-isysroot") && reads_sdk(target)) {	^unit_driver_arguments_test$
+driver-sdk-unread-elsewhere	compiler/driver/src/arguments.cpp	if (target.empty()) {	if (true || target.empty()) {	^unit_driver_arguments_test$
+driver-sdk-target-not-known	compiler/driver/src/arguments.cpp	if (target.empty()) {	if (false && target.empty()) {	^unit_driver_arguments_test$
+driver-sdk-target-of-the-unit	compiler/driver/src/pipeline.cpp	outcome.target = target->effective;	(void)target->effective;	^integration_sdk_options$
+driver-sdk-target-of-a-piped-unit	compiler/driver/src/driver.cpp	outcome.target = target->effective;	(void)target->effective;	^integration_sdk_options$
+driver-sdk-target-of-a-checked-link	compiler/driver/src/one_step_link.cpp	compile_arguments(alone, replaced, overlay, target);	compile_arguments(alone, replaced, overlay, target.empty() ? target : "wasm32");	^integration_sdk_options$
+analysis-options-of-the-compile	compiler/driver/src/target.cpp	runtime_arguments(unit, target.effective);	unit;	^unit_driver_arguments_test$
 driver-dependency-file-named	compiler/driver/src/arguments.cpp	if (!named_file) {	if (false) {	^integration_driver_inputs$
 msp-strongest-policy-governs	compiler/driver/src/memory_safety.cpp	return left < right ? right : left;	return left == right ? left : right;	^unit_memory_safety_test$|^unit_driver_options_test$|^e2e_memory_safety_profile$
 msp-claim-never-promoted	compiler/driver/src/memory_safety.cpp	claim.outcome = weaker(claim.outcome, outcome);	claim.outcome = outcome;	^unit_memory_safety_test$

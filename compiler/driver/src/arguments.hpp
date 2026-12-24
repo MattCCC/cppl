@@ -13,6 +13,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::driver::detail {
@@ -36,13 +37,22 @@ namespace cppl::driver::detail {
 // the build asked for, where Clang would write it.
 [[nodiscard]] std::vector<std::string> dependency_output(const Options& options, const Input& input);
 
+// `arguments`, which name no input, as the compile of a runtime program for
+// `target` is given them where nothing is linked: without the options only
+// preprocessing reads. The analysis is given these and no others, so an option
+// the compile lost would be lost to it too, and what it then resolves is not
+// what the driver compiles the source for (COMPAT-ARGS-001).
+[[nodiscard]] std::vector<std::string> runtime_arguments(const std::vector<std::string>& arguments,
+                                                         std::string_view target);
+
 // The command the C++ compiler runs, each verified unit replaced by its
 // runtime program. With `overlay` (`runtime_overlay`) an Objective-C++ unit
 // keeps the name it was given, and the overlay reads its runtime program in
-// its place.
+// its place. `target` is the triple the units were analyzed for; one list of
+// options holds for every unit of a command, so one target does.
 [[nodiscard]] std::vector<std::string> compile_arguments(const Options& options,
                                                          const std::map<std::size_t, std::string>& replacements,
-                                                         const std::string& overlay = {});
+                                                         const std::string& overlay, std::string_view target);
 
 // Preserve the original spelling, include search and diagnostic paths when
 // Clang reads scratch copies of source files.

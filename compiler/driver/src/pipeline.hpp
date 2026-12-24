@@ -175,6 +175,10 @@ struct PipelineOutcome {
     std::vector<ClaimRecord> claims;
     std::vector<ProofNode> proof_graph;
 
+    // The triple the unit was analyzed for, which is the one the driver
+    // compiles it for (CompileTarget::effective). Empty before that is known.
+    std::string target;
+
     // The runtime program's scratch path, when one was produced (has_cppl
     // and not failed before erasure). Empty otherwise.
     std::string runtime_path;

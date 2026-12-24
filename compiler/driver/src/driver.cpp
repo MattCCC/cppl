@@ -67,6 +67,8 @@ struct UnitOutcome {
     bool has_cppl = false;
     int exit_code = 0;
     std::string runtime_path;
+    // The triple that program is compiled for. Empty where it is not known.
+    std::string target;
     // What the unit's verification interface records (SPEC.md TUBOUND-002).
     std::vector<std::string> files;
     std::vector<artifact::Entry> exported;
@@ -215,7 +217,12 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     detail::PipelineOutcome result = detail::run_pipeline(request, engine);
     outcome.has_cppl = result.has_cppl || restored;
     outcome.runtime_path = result.runtime_path;
+    outcome.target = std::move(result.target);
     if (restored && !result.has_cppl) {
+        // It holds nothing to analyze, so nothing has asked for its target.
+        if (const auto target = detail::compile_target(options.clang, request.clang_arguments, input.language)) {
+            outcome.target = target->effective;
+        }
         // Named after the source, as the runtime program of any unit is, since
         // Clang names side files after it.
         const std::filesystem::path runtime = scratch / (std::filesystem::path(stem).stem().string() + ".ii");
@@ -571,6 +578,8 @@ int run_driver(int argc, const char* const* argv) {
     }
     detail::ProofCache cache(options);
     std::map<std::size_t, std::string> replacements;
+    // What those are compiled for: one target, as one list of options holds for all.
+    std::string target;
     detail::Results results;
     int failure_exit_code = 1;
     bool failed = false;
@@ -624,6 +633,7 @@ int run_driver(int argc, const char* const* argv) {
         }
         if (outcome.has_cppl && !outcome.runtime_path.empty()) {
             replacements.emplace(input.argument_index, outcome.runtime_path);
+            target = std::move(outcome.target);
         }
         files = std::move(outcome.files);
         exported = std::move(outcome.exported);
@@ -704,12 +714,12 @@ int run_driver(int argc, const char* const* argv) {
     const Stage compiling{"running the C++ compiler"};
     if (one_step) {
         if (const int status =
-                detail::run_one_step_link(options, replacements, overlay_file, relied, scratch.path(), summary);
+                detail::run_one_step_link(options, replacements, overlay_file, target, relied, scratch.path(), summary);
             status != 0) {
             return fail_with(status);
         }
     } else {
-        const ProcessResult result = run_compiler(compile_arguments(options, replacements, overlay_file));
+        const ProcessResult result = run_compiler(compile_arguments(options, replacements, overlay_file, target));
         // A signalled compiler is reported, not impersonated. Returning its
         // `128 + signal` as this process's own status is indistinguishable from
         // `cppl` itself crashing, so the crash report never runs and a build

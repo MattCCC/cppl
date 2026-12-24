@@ -308,10 +308,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // The unit's own language, whatever the scratch file is named, so the
     // analysis is made in the mode the program is compiled in (RFC 0032
     // CLI-002, CLI-008).
-    parse_request.arguments.emplace_back("-x");
-    parse_request.arguments.emplace_back(preprocessed_type(request.language));
+    parse_request.arguments.insert(parse_request.arguments.end(), {"-x", preprocessed_type(request.language), "-w"});
     parse_request.objective_c = request.language == Language::ObjectiveCpp;
-    parse_request.arguments.emplace_back("-w");
     if (request.imports != nullptr) {
         for (const obligations::ImportedEntry& imported : request.imports->entries) {
             if (!imported.entry.unsafe.empty()) {
@@ -343,6 +341,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         outcome.failed = true;
         return outcome;
     }
+    outcome.target = target->effective;
 
     // analyze() may have iterated the projection to resolve proof binding
     // types; the resolved analysis text is what Clang actually parsed, so it
