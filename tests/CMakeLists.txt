@@ -999,7 +999,9 @@ add_test(NAME format_check
                  $<TARGET_FILE:cppl-format> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/format_check")
 set_tests_properties(format_check PROPERTIES
     LABELS "format;script"
-    TIMEOUT ${CPPL_TEST_TIMEOUT})
+    TIMEOUT ${CPPL_TEST_TIMEOUT}
+    PROCESSORS ${CPPL_TEST_JOBS}
+    ENVIRONMENT "CPPL_TEST_JOBS=${CPPL_TEST_JOBS}")
 
 cppl_add_script_test(conformance_ordinary_cpp conformance/ordinary_cpp.sh)
 cppl_add_script_test(conformance_standard_modes conformance/standard_modes.sh)

@@ -28,48 +28,20 @@ file(
     "${PROJECT_SOURCE_DIR}/tests/fixtures/*.hpp"
 )
 
-# `negative/` fixtures are deliberately malformed and pin the diagnostics the
-# compiler must produce for them: a law carrying `decreases`, an unterminated
-# construct, a clause written out of grammar order. Canonicalizing one would
-# rewrite the very defect under test -- the formatter moves a law's `decreases`
-# after its `proves`, which is the error `refused_declarations.sh` asserts on.
-# They are held exactly as written.
-list(
-    FILTER CPPL_L_FORMAT_FILES
-    EXCLUDE REGEX
-    "/tests/fixtures/negative/"
-)
-
-# `directives/` fixtures write preprocessor directives inside C++L
-# declarations, which erasure keeps where they stand (SPEC.md ERASE-017).
-# cppl-format leaves a declaration with a directive in it as written, but one
-# fixture puts a `_Pragma` macro between clauses, whose line canonical layout
-# would join to the clause before it; and the hand-erased reference keeps every
-# line where it was, which canonical blank lines would not.
-list(
-    FILTER CPPL_L_FORMAT_FILES
-    EXCLUDE REGEX
-    "/tests/fixtures/directives/"
-)
-
-# `positions/` fixtures write ordinary C++ after a C++L construct on the same
-# line, and observe its column (SPEC.md ERASE-018); canonical layout would move
-# it to a line of its own, and the hand-erased reference keeps every column
-# where it was.
-list(
-    FILTER CPPL_L_FORMAT_FILES
-    EXCLUDE REGEX
-    "/tests/fixtures/positions/"
-)
-
-# `erasure_lines.cpp` breaks each construct over several lines to observe that
-# erasure keeps them all (SPEC.md ERASE-005), its refinements too, which fit on
-# one and which canonical layout would join.
-list(
-    FILTER CPPL_L_FORMAT_FILES
-    EXCLUDE REGEX
-    "/tests/fixtures/erasure_lines\\.cpp$"
-)
+# Some fixtures keep the layout they are written in, which is what they are
+# there to show. The list names each with its reason, and the test
+# `format_check` reads it too, so that both look at the same files.
+set(CPPL_L_AS_WRITTEN_LIST "${PROJECT_SOURCE_DIR}/tests/format/as_written.txt")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CPPL_L_AS_WRITTEN_LIST}")
+file(STRINGS "${CPPL_L_AS_WRITTEN_LIST}" CPPL_L_AS_WRITTEN REGEX "^[^#]")
+foreach(CPPL_L_PATH IN LISTS CPPL_L_AS_WRITTEN)
+    string(REPLACE "." "\\." CPPL_L_PATH "${CPPL_L_PATH}")
+    list(
+        FILTER CPPL_L_FORMAT_FILES
+        EXCLUDE REGEX
+        "/tests/fixtures/${CPPL_L_PATH}"
+    )
+endforeach()
 
 list(
     SORT CPPL_L_FORMAT_FILES
