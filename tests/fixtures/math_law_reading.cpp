@@ -39,7 +39,10 @@ law at_scalars(@Z x, bool b)
     let d = same(bool, b);
 }
 
-@inductive Light { Stop; Go; }
+@inductive Light {
+    Stop;
+    Go;
+}
 
 law at_light(@N n)
     proves (n == n)

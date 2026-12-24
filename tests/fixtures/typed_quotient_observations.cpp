@@ -3,14 +3,24 @@
 // it, and a Law observes the quotient value by that lift. The negative twins write the call, the match, the
 // function or the type in the Law, where it would tell two equal values of the quotient apart.
 
-@inductive Light { Stop; Go; Wait; }
+@inductive Light {
+    Stop;
+    Go;
+    Wait;
+}
 @quotient Length(@Seq<@Z> a, @Seq<@Z> b) = size(a) == size(b);
 @lift length(Length a) : @N = size(a);
 @quotient Start(@Fn<@N, @Z> f, @Fn<@N, @Z> g) = f(@N(0)) == g(@N(0));
 @lift first(Start f) : @Z = f(@N(0));
-@quotient Moving(Light a, Light b) =
-    match(a) { Stop => @Z(0), Go => @Z(1), Wait => @Z(0) } == match(b) { Stop => @Z(0), Go => @Z(1), Wait => @Z(0) };
-@lift speed(Moving l) : @Z = match(l) { Stop => @Z(0), Go => @Z(1), Wait => @Z(0) };
+@quotient Moving(Light a, Light b) = match(a) {
+    Stop => @Z(0), Go => @Z(1), Wait => @Z(0)
+}
+== match(b) {
+    Stop => @Z(0), Go => @Z(1), Wait => @Z(0)
+};
+@lift speed(Moving l) : @Z = match(l) {
+    Stop => @Z(0), Go => @Z(1), Wait => @Z(0)
+};
 @def head(@Seq<@Z> s, @Z d) : @Z = @N(0) < size(s) ? s[@N(0)] : d;
 @def heading(@Fn<@N, @Seq<@Z>> rows) : @N = size(rows(@N(0)));
 
@@ -33,8 +43,8 @@ law matched(Light l, @Z z)
     expects (h : match(l) { Stop => @Z(0), Go => @Z(1), Wait => @Z(2) } == z)
     proves (z == match(l) { Stop => @Z(0), Go => @Z(1), Wait => @Z(2) });
 law selected(Light l, @Seq<@Z> a, @Seq<@Z> b, @Z d, @Z z)
-    expects (h : head(match(l) { Stop => a, Go => b, Wait => a }, d) == z)
-    proves (z == head(match(l) { Stop => a, Go => b, Wait => a }, d));
+    expects (h : head(match(l){Stop => a, Go => b, Wait => a}, d) == z)
+    proves (z == head(match(l){Stop => a, Go => b, Wait => a}, d));
 law repeated(@Seq<@Z> a, @N n)
     expects (h : heading(lambda(@N i){a}) == n)
     proves (n == heading(lambda(@N i){a}));

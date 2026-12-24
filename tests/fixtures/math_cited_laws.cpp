@@ -63,7 +63,7 @@ law power_at(@Z n)
 law image_power_at(@Fn<@Z, @Z> f, @Z x)
     expects (all : forall(@Z y) { y * y <= y * y * y * y })
     proves ((f(x) * f(x) + f(x)) * (f(x) * f(x) + f(x)) <=
-            (f(x) * f(x) + f(x)) * (f(x) * f(x) + f(x)) * (f(x) * f(x) + f(x)) * (f(x) * f(x) + f(x)))
+           (f(x) * f(x) + f(x)) * (f(x) * f(x) + f(x)) * (f(x) * f(x) + f(x)) * (f(x) * f(x) + f(x)))
 {
     exact power_at(f(x));
 }
