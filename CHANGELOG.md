@@ -1568,6 +1568,11 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   flush subnormal results to zero and read subnormal operands as zero, which
   the model does not compute. Such a unit was verified before (FLOAT-004,
   `negative_floating_values`).
+- Floating-point code is verified where Clang reads a configuration file, as
+  the Clang of Homebrew does. The options of the file count as those of the
+  command line do and come before them. A file that holds more than options
+  written as plain words is still refused, and the message says so
+  (FLOAT-004, `e2e_floating_values`, `negative_floating_values`).
 - A message names a function of the standard library without the namespace
   that libc++ keeps for its version: `std::plus`, not `std::__1::plus`
   (`negative_operator_calls`, `negative_library_members`).

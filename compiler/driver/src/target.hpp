@@ -32,6 +32,10 @@ namespace cppl::driver::detail {
 [[nodiscard]] std::optional<std::string> ask_driver(const std::string& clang, const std::vector<std::string>& arguments,
                                                     const std::filesystem::path& answer);
 
+// What `path` holds, an answer of the Clang driver or a file it reads, or
+// nothing when it cannot be read or is longer than either is.
+[[nodiscard]] std::optional<std::string> read_answer(const std::filesystem::path& path);
+
 // The C++ language mode the driver compiles in, as its `__cplusplus` and its
 // `__STRICT_ANSI__` say: what makes a signed shift's value defined or not
 // (SPEC.md 29.4, ARITH-014).

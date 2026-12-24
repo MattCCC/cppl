@@ -36,7 +36,9 @@ constexpr std::size_t kMaxAnswerBytes = std::size_t{4} << 20U;
 // The longest triple believed. Clang's are a few dozen bytes.
 constexpr std::size_t kMaxTripleBytes = 256;
 
-std::optional<std::string> read_bounded(const std::filesystem::path& path) {
+} // namespace
+
+std::optional<std::string> read_answer(const std::filesystem::path& path) {
     std::ifstream stream(path, std::ios::binary);
     if (!stream) {
         return std::nullopt;
@@ -52,6 +54,8 @@ std::optional<std::string> read_bounded(const std::filesystem::path& path) {
     }
     return text;
 }
+
+namespace {
 
 // The single line a `-print-*` question is answered with, or nothing when the
 // answer is not one plain triple.
@@ -184,7 +188,7 @@ std::vector<std::vector<std::string>> asked_jobs(const std::string& clang, const
     const auto listed = scratch.path() / "mode.jobs";
     const ProcessResult result = run_capturing_stderr(clang, asked, listed);
     const auto listing =
-        result.started && !result.signaled && result.exit_code == 0 ? read_bounded(listed) : std::nullopt;
+        result.started && !result.signaled && result.exit_code == 0 ? read_answer(listed) : std::nullopt;
     return listing ? compile_jobs(*listing) : std::vector<std::vector<std::string>>{};
 }
 
@@ -442,7 +446,7 @@ std::optional<std::string> ask_driver(const std::string& clang, const std::vecto
     if (!result.started || result.signaled || result.exit_code != 0) {
         return std::nullopt;
     }
-    return read_bounded(answer);
+    return read_answer(answer);
 }
 
 namespace {
@@ -591,7 +595,7 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
         asked.insert(asked.end(), {"-Qunused-arguments", "-E", "-###", "-x", source_type(language), probe.string()});
         const auto result = run_capturing_stderr(clang, asked, listed);
         const auto listing =
-            result.started && !result.signaled && result.exit_code == 0 ? read_bounded(listed) : std::nullopt;
+            result.started && !result.signaled && result.exit_code == 0 ? read_answer(listed) : std::nullopt;
         auto jobs = listing ? compile_jobs(*listing) : std::vector<std::vector<std::string>>{};
         return jobs.empty() ? std::nullopt : std::optional(std::move(jobs.front()));
     };

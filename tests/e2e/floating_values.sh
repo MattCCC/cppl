@@ -48,8 +48,11 @@ for standard in c++17 c++20 c++23 c++26; do
     grep -Eq '^Floating-point-environment-dependent claims: +39$' "$run/report"
     [ "$(grep -cF -- "$environment, in its own contract or body" "$run/report")" = 38 ]
     grep -A1 -F 'contract of ordered_integers' "$run/report" |
-        grep -qF -- "$environment, through a verified call it makes"
-    ! grep -F 'contract of identity' "$run/report" | grep -q 'environment'
+        { grep -qF -- "$environment, through a verified call it makes" && cat > /dev/null; }
+    if grep -F 'contract of identity' "$run/report" | { grep -q 'environment' && cat > /dev/null; }; then
+        echo "the integer contract of 'identity' is reported resting on the environment in $standard" >&2
+        exit 1
+    fi
     grep -Eq '^    "floating_environment_dependent_claims": 39,$' "$run/report.json"
     [ "$(grep -c '^      "floating_environment": {$' "$run/report.json")" = 39 ]
     [ "$(grep -c '^      "floating_environment": null,$' "$run/report.json")" = 3 ]
@@ -74,6 +77,20 @@ grep -Eq '^Function contracts proven: +40$' "$run/strict.report"
 grep -Eq '^Unresolved obligations: +0$' "$run/strict.report"
 test "$("$run/strict")" = "$expected"
 
+# The options of a configuration file count as those of the command line do,
+# and come before them: it may turn contraction off itself, and what it turns
+# on the command line turns off again.
+mkdir "$run/config"
+for held in '# how this program is compiled\n\n  -Wall -DUNUSED=1\n-ffp-contract=off\n:' '-ffp-contract=fast\n:-ffp-contract=off'; do
+    # shellcheck disable=SC2059 # the text holds the line ends
+    printf -- "${held%:*}" > "$run/config/clang++.cfg"
+    # shellcheck disable=SC2086 # an option or none
+    "$CPPL" -std=c++20 "--config-user-dir=$run/config" ${held##*:} "$FIXTURES/floating_values.cpp" \
+        -o "$run/configured" --cppl-trust-report > "$run/configured.report"
+    grep -Eq '^Function contracts proven: +40$' "$run/configured.report"
+    test "$("$run/configured")" = "$expected"
+done
+
 # --- Through an interface ----------------------------------------------------
 # A contract proven over floating values, recorded in a verification interface,
 # carries the environment as a model; a unit that imports it and states no
@@ -94,7 +111,7 @@ printf '#include "ordered.hpp"\n\nverified bool next(int a)\n    expects (a < 10
     "$CPPL" -std=c++20 -c client.cpp -o client.o --cppl-import-interface=ordered.cppli --cppl-trust-report \
         --cppl-emit-trust-report=client.json > client.report
     grep -Eq '^Floating-point-environment-dependent claims: +1$' client.report
-    grep -A1 -F 'contract of next' client.report | grep -qF -- "$environment, through an imported contract"
+    grep -A1 -F 'contract of next' client.report | { grep -qF -- "$environment, through an imported contract" && cat > /dev/null; }
     grep -Eq '^Library-model-dependent claims: +0$' client.report
     grep -Eq '^Assumption-free claims: +0$' client.report
     grep -q '^        "through": "imported_contract"$' client.json
