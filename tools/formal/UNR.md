@@ -885,10 +885,10 @@ These theorems have three premises beyond the representation of the buffer.
   about the member functions that are granted storage take the premise, as
   the hypothesis `Space` of `NativeUnrBufferAgreement` and
   `NativeUnrBufferRuns`: `reserve_runs`, `reserve_count_runs`,
-  `push_back_copy_runs`, `push_back_copy_any` and `push_back_move_runs`. No
-  statement about a host is built from them yet. The host of FrameBuffer will
-  state the premise where `fit` stands now, and `docs/TRUST.md` records it
-  with that theorem. `kernel_platform_premises_test` reads the limits of the
+  `push_back_copy_runs`, `push_back_copy_any` and `push_back_move_runs`.
+  `NativeUnrKernelMembers.allocator` is `bounded` of a platform and meets it
+  (`allocator_space`). A host asks that allocator, so it takes no premise about
+  the size of a block. `kernel_platform_premises_test` reads the limits of the
   host's library and of the buffer and asks the host's allocator for such a
   block, except under a sanitizer, whose allocator ends the process there. A
   pass is evidence about the machine that runs the test and discharges
@@ -914,17 +914,21 @@ These theorems have three premises beyond the representation of the buffer.
   the length (`lopsided_not_nested`, `lopsided_reserve`,
   `nested_reserve_not_a_law`). A platform with one size for every type meets
   the premise for every table (`plain_nested`), and `bounded` keeps it
-  (`bounded_nested`). Three things are not proved yet: that the bytes of the
-  sequence of `ArithmeticFact` of a run lie within that distance, the table of
-  the kernel's classes with the member of `ArithmeticFact` in it, and the
-  theorem that uses both for the `reserve`. No theorem takes the premise yet.
-  It goes to `docs/TRUST.md` with the host's theorem. The same test compares
-  the two sizes on the host when it is compiled.
+  (`bounded_nested`). `NativeUnrKernelMembers.kernel_parts` is the table for the
+  kernel, read off the declarations of its classes. The member of
+  `ArithmeticFact` is in it (`fact_has_proposition`), and
+  `NativeUnrKernelMembers.fit` is the premise for that table. On a platform
+  that meets it, a sequence of `Proposition` may be as long as a sequence of
+  `ArithmeticFact` (`roomy_by`, `roomy_within`). The same test compares the two
+  sizes on the host when it is compiled.
 * The cell is one the host holds as a buffer, and the host's invariant `kept`
-  holds. `kept` says that the cells of client code have distinct names below
-  the counter, that every cell of `owned` is a represented buffer, that no two
-  of them name the same storage, and that the capacity of each is zero or
-  below `max_size`. `kept_apart` derives that what the other
+  holds. `kept` says that the cells of client code have names below the
+  counter, that every cell of `owned` is the only one of its name and a
+  represented buffer, that no two of them name the same storage, and that the
+  capacity of each is zero or below `max_size`. It does not ask for distinct
+  names of all cells: a caller of `define` owes a store whose names lie below
+  the counter, and there is a start of `define` whose store has a name twice
+  (`NativeUnrBufferStarts.names_may_repeat`). `kept_apart` derives that what the other
   cells show does not depend on the storage of this buffer. Each `_agrees` and
   `_runs` theorem of a member function that changes the store gives `kept`
   back for the store the call ends in, so the host owes it at its start and
@@ -948,13 +952,13 @@ These theorems have three premises beyond the representation of the buffer.
   Where the request is refused, both sides throw and neither has read the
   object. Where the element is made, `push_back_copy_runs` asks that the
   object can be read and copied, and that it converts if its copy returns.
-  Where the element is made and the object fails that, the library machine
-  faults (`push_back_copy_faults`), as the text does. `push_back_copy_any`
-  joins the two for an element type that is none of the four and neither a
-  string nor a vector, which a braced list or a pair of iterators initializes
-  by more than a conversion. There the library machine faults, or the text
-  ends as the library operation does and `kept` holds again. So the host owes
-  no fact about the object.
+  Where the element is made and the object fails that, the library operation
+  is undefined at every depth (`push_back_copy_wrong`), and the text faults.
+  `push_back_copy_any` joins the two for an element type that is none of the
+  four and neither a string nor a vector, which a braced list or a pair of
+  iterators initializes by more than a conversion. There the library operation
+  is undefined, or the text ends as it does and `kept` holds again. So the
+  host owes no fact about the object.
 
 Between two member calls client code runs. The machine of `source_host` then
 reads its store (a place, the generation of a cell, or all of it), writes a
@@ -1012,7 +1016,7 @@ holds it.
 
 `owned` may change where no cell is (`view_owned`, `kept_owned`), so the host
 can take the set from its frames. A store without a buffer has `kept` when its
-cells have distinct names below the counter (`kept_none`).
+cells have names below the counter (`kept_none`).
 
 These are statements about one operation on a store. `NativeUnrBufferHost`
 puts the operations into a machine.
@@ -1039,14 +1043,24 @@ with the host's operation of `NativeUnrBufferClient` on the store. A call
   host runs the text `j_text (member own h i args)` on its own store. When the
   text returns, client code goes on with what `j_back` makes of the result:
   the result as client code names it, the cells that hold a buffer then, and
-  the store. When the text throws, client code unwinds.
+  the store. A result that client code cannot name is a Fault. When the text
+  throws, client code unwinds.
 * `JLacking`: on a buffer the host holds, nothing the class gives client code.
 
-`join` and `member` are parameters of the module. Which calls the machine of
-`source_host` makes for a member function, and with which arguments, is fixed by
-the marks of its text
+`join` and `member` are parameters of the module, and `NativeUnrBufferJoin`
+fixes them for the kernel. Which calls the machine of `source_host` makes for a
+member function, and with which arguments, is fixed by the marks of its text
 ([above](#where-the-text-meets-a-class-a-host-runs)): `NativeUnrMarks.mark_at`
-says which member a number is, and the object is the first argument.
+says which member a number is, and the object is the first argument. No number
+of a function stands in the module, so a kernel with other numbers has its own
+`join`.
+
+`NativeUnrBufferCalls` says what A does in such a call. From the library
+program under the frame of the call A comes to what follows the call, with the
+value or the exception of the evaluator's operation, or it is lost where that
+operation has no meaning (`deed_back`, `constructor_back`). On the way it
+leaves the ghost of `NativeUnrOpaque` as it was, and the one request it may be
+refused is the one that made the exception.
 
 `seen_as` relates P to A. While client code runs, A has the same command and
 frames in the store `view own h`, and `tidy own h` holds: `kept`, and every
@@ -1526,7 +1540,8 @@ The three relations between a host and the model are recorded as discharged in
 `AuditUnrAdequacy`, `AuditUnrMachine`, `AuditUnr`, `AuditUnrScope`,
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
 `AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer`,
-`AuditUnrBufferRuns`, `AuditUnrTable`, `AuditUnrTableRuns`,
+`AuditUnrBufferRuns`, `AuditUnrBufferEndpoint`, `AuditUnrTable`,
+`AuditUnrTableRuns`,
 `AuditUnrTableKernel`, `AuditUnrSpecial`, `AuditLent`, `AuditUnrOpaque`,
 `AuditUnrMarks`, `AuditUnrNesting`, `AuditUnrStopped`,
 `AuditAddressSpace` and `AuditMembers`. New statements are reviewed through the

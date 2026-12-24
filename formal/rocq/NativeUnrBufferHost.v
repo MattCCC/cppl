@@ -80,11 +80,12 @@ Inductive joined : Type :=
 (* A member call: the text the host runs, the spare capacity of the buffer
    as the call begins, and what client code gets when the text returns in
    a store with a result: the result as client code names it, the cells
-   that hold a buffer then, and the store. *)
+   that hold a buffer then, and the store. None where the result is nothing
+   client code can name (NativeUnrBufferAgreement.handed): that is a fault. *)
 Record joint := Joint {
   j_text : bcommand;
   j_room : nat;
-  j_back : hstore -> hrv -> rv * (nat -> bool) * hstore }.
+  j_back : hstore -> hrv -> option (rv * (nat -> bool) * hstore) }.
 
 (* A call in progress: the function and its arguments, what follows the
    call, and the host as the call began. *)
@@ -226,8 +227,10 @@ Definition inside (m : pending) (x : bconfig) : pconfig :=
 Definition pleave (m : pending) (x : bconfig) : option (event * pconfig) :=
   match x with
   | BStopped (Returned h r) =>
-      let '(r', own', h') := j_back (joint_of m) h r in
-      Some (Action Control, PRunning (p_next m r') (p_frames m) own' h')
+      match j_back (joint_of m) h r with
+      | Some (r', own', h') => Some (Action Control, PRunning (p_next m r') (p_frames m) own' h')
+      | None => Some (pwrong Control)
+      end
   | BStopped (Raised h e) => Some (Action Unwind, PUnwound e (p_frames m) (p_held m) h)
   | BStopped Undefined => Some (pwrong Control)
   | BStopped Terminated => Some (Action Unwind, PStopped Terminated)
@@ -249,7 +252,7 @@ Proof.
   exfalso. destruct x as [c K h|e K h|[h r|h e| |]]; cbn [pleave] in H.
   - destruct (bstep E text (BRunning c K h)) as [[e0 x']|] eqn:S; [discriminate H | cbn [bstep] in S; discriminate S].
   - destruct (bstep E text (BUnwound e K h)) as [[e0 x']|] eqn:S; [discriminate H | cbn [bstep] in S; discriminate S].
-  - destruct (j_back (joint_of m) h r) as [[r' own'] h']. discriminate H.
+  - destruct (j_back (joint_of m) h r) as [[[r' own'] h']|]; discriminate H.
   - discriminate H.
   - discriminate H.
   - discriminate H.
@@ -268,7 +271,8 @@ Proof.
       rewrite (bfault_stops E text _ _ _ S). reflexivity.
     + destruct (bstep E text (BUnwound e K h)) as [[e0 x']|] eqn:S; [|discriminate H]. injection H as -> <-.
       rewrite (bfault_stops E text _ _ _ S). reflexivity.
-    + destruct (j_back (joint_of m) h r) as [[r' own'] h']. discriminate H.
+    + destruct (j_back (joint_of m) h r) as [[[r' own'] h']|]; [discriminate H|].
+      unfold pwrong in H. injection H as _ <-. reflexivity.
     + discriminate H.
     + unfold pwrong in H. injection H as _ <-. reflexivity.
     + discriminate H.
@@ -525,12 +529,12 @@ Proof.
   intros [M n]. unfold view, bare. cbn [client blocks memory next]. f_equal.
   induction M as [|[x [g v]] M IH]; [reflexivity|]. cbn [map]. rewrite IH. reflexivity.
 Qed.
-Theorem bare_sees : forall sigma c K s, NoDup (map fst (memory s)) ->
+Theorem bare_sees : forall sigma c K s,
   (forall x cl, In (x, cl) (memory s) -> x < next s) ->
   seen_as (sigma, PRunning c K (fun _ => false) (bare s)) (sigma, Running c K s).
 Proof.
-  intros sigma c K s ND Bel. split; [reflexivity|]. cbn [snd]. rewrite <- (bare_view s) at 2. constructor. split.
-  - apply kept_none; [exact ND | exact Bel | intros; reflexivity].
+  intros sigma c K s Bel. split; [reflexivity|]. cbn [snd]. rewrite <- (bare_view s) at 2. constructor. split.
+  - apply kept_none; [exact Bel | intros; reflexivity].
   - intros x Ox. discriminate Ox.
 Qed.
 
