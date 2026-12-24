@@ -887,6 +887,91 @@ Lemma keeps_map_find : forall n less p key, order_keeps less -> value_under n ke
 Proof. intros. unfold map_find. keep. Qed.
 Lemma keeps_map_erase : forall n less p key, order_keeps less -> value_under n key -> keeps_from n rv_under (map_erase layout less p key).
 Proof. intros. unfold map_erase. keep. Qed.
+(* Maps ordered by a comparison of the program, searched as the platform
+   names, over a comparison that keeps tokens. *)
+Definition order_keeps_at (less : precedes_at) : Prop :=
+  forall n a b, rv_under n a -> rv_under n b -> keeps_from n anything (less a b).
+Lemma keeps_turn_digit : forall n, keeps_from n anything (turn_digit refuse).
+Proof. intros n d s o L S E. unfold turn_digit in E. injection E as <-. split; [exact (later_tick s S) | exact I]. Qed.
+Lemma keeps_consult : forall rows n, keeps_from n anything (consult refuse rows).
+Proof.
+  intros rows. unfold consult. generalize (code_width rows) 0. intros count.
+  induction count as [|count IH]; intros said n; cbn [turn_number].
+  - apply keeps_ret; [apply mono_anything | exact I].
+  - apply (keeps_chain _ _ n anything); [apply keeps_turn_digit|]. intros n' c L _. apply IH.
+Qed.
+Lemma keeps_directed : forall rows ask fuel spare b n, (forall q, keeps_from n anything (ask q)) ->
+  keeps_from n anything (directed refuse rows ask fuel spare b).
+Proof.
+  intros rows ask fuel. induction fuel as [|fuel IH]; intros spare b n A; cbn [directed]; [apply keeps_undefined|].
+  destruct (inconsistent b); [apply keeps_undefined|].
+  apply (keeps_chain _ _ n anything); [apply keeps_consult|]. intros n' c L _. cbv zeta.
+  assert (A' : forall q, keeps_from n' anything (ask q)) by (intros q; exact (keeps_weaken _ _ _ _ _ L (A q))).
+  assert (Put : forall q spare', keeps_from n' anything (a <- ask q ; directed refuse rows ask fuel spare' (learn q a b))).
+  { intros q spare'. apply (keeps_chain _ _ n' anything); [apply A'|]. intros n'' a L' _. apply IH.
+    intros q'. exact (keeps_weaken _ _ _ _ _ L' (A' q')). }
+  assert (Done : keeps_from n' anything (ret b)) by (apply keeps_ret; [apply mono_anything | exact I]).
+  destruct (question_of rows c) as [q|].
+  - destruct (unanswered q b); [apply Put|]. destruct spare as [|less]; [|apply Put]. destruct (pinned b); [exact Done | apply Put].
+  - destruct (pinned b); [exact Done | apply Put].
+Qed.
+Lemma keeps_sought : forall rows ask n, (forall q, keeps_from n anything (ask q)) ->
+  keeps_from n anything (sought refuse rows ask).
+Proof.
+  intros rows ask n A. unfold sought.
+  destruct (Nat.eqb rows 0); [apply keeps_ret; [apply mono_anything | exact I] | apply keeps_directed, A].
+Qed.
+Lemma keeps_again : forall rows ask b n, (forall q, keeps_from n anything (ask q)) ->
+  keeps_from n anything (again refuse rows ask b).
+Proof.
+  intros rows ask b n A. unfold again.
+  destruct (Nat.eqb rows 0); [apply keeps_ret; [apply mono_anything | exact I] | apply keeps_directed, A].
+Qed.
+Lemma keeps_ask_row : forall less p key q n, order_keeps_at less -> rv_under n key -> keeps_from n anything (ask_row less p key q).
+Proof.
+  intros less p key q n O K. unfold ask_row. apply (keeps_chain _ _ n anything); [apply keeps_part|]. intros n' r L _.
+  apply (rv_mono _ _ _ L) in K. destruct q; apply O; first [exact K | exact I].
+Qed.
+Lemma keeps_find_row : forall less p key rows n, order_keeps_at less -> rv_under n key ->
+  keeps_from n anything (find_row refuse less p key rows).
+Proof.
+  intros less p key rows n O K. unfold find_row. apply (keeps_chain _ _ n anything).
+  - apply keeps_sought. intros q. apply keeps_ask_row; assumption.
+  - intros n' b L _. apply keeps_ret; [apply mono_anything | exact I].
+Qed.
+(* The body gets the key as it was given or as an object to move from: no
+   value. *)
+Lemma keeps_keyed : forall A n (P : nat -> A -> Prop) k a body, rv_under n a ->
+  (forall r q, rv_under n r -> keeps_from n P (body r q)) -> keeps_from n P (keyed layout k a body).
+Proof.
+  intros A n P k a body H B. unfold keyed. destruct a as [v|q|q].
+  - cbn [rv_under] in H. apply (keeps_chain _ _ n value_under).
+    + apply keeps_of_option; [apply mono_value | intros w E; eapply coerce_under; [exact free | exact E | exact H]].
+    + intros n' w L W. apply keeps_cell; [exact W | intros q; exact (keeps_weaken _ _ _ _ _ L (B (RMove q) q I))].
+  - apply (keeps_chain _ _ n value_under); [apply keeps_load|]. intros n' v L _.
+    destruct (has_type k v); [exact (keeps_weaken _ _ _ _ _ L (B (RLoc q) q I)) | apply keeps_undefined].
+  - apply (keeps_chain _ _ n value_under); [apply keeps_load|]. intros n' v L _.
+    destruct (has_type k v); [exact (keeps_weaken _ _ _ _ _ L (B (RMove q) q I)) | apply keeps_undefined].
+Qed.
+Lemma keeps_compared_find : forall n less p a, order_keeps_at less -> rv_under n a ->
+  keeps_from n rv_under (compared_find refuse layout less p a).
+Proof.
+  intros n less p a O H. unfold compared_find. apply (keeps_chain _ _ n map_under); [apply keeps_as_map|].
+  intros n' [[[o k] w] rows] L _. apply keeps_keyed; [exact (rv_mono _ _ _ L H)|]. intros _ q _.
+  apply (keeps_chain _ _ n' anything); [apply keeps_find_row; [exact O | exact I]|]. intros n'' at_ L' _.
+  apply (keeps_chain _ _ n'' value_under); [apply keeps_iterator|]. intros n3 it L3 It.
+  apply keeps_ret; [apply mono_rv | exact It].
+Qed.
+Lemma keeps_compared_emplace : forall n less p a row, order_keeps_at less -> rv_under n a -> keeps_from n value_under row ->
+  keeps_from n rv_under (compared_emplace refuse layout less p a row).
+Proof.
+  intros n less p a row O H R. unfold compared_emplace. apply (keeps_chain _ _ n map_under); [apply keeps_as_map|].
+  intros n' [[[o k] w] rows] L Rows. unfold map_under in Rows. cbn [snd] in Rows.
+  apply keeps_keyed; [exact (rv_mono _ _ _ L H)|]. intros key q Key.
+  apply (keeps_chain _ _ n' anything); [apply keeps_find_row; [exact O | exact I]|]. intros n'' at_ L' _.
+  apply (keeps_weaken _ _ _ _ _ L) in R. lift L'. keep.
+  apply keeps_again. intros q'. apply keeps_ask_row; [exact O | under_tac].
+Qed.
 Lemma keeps_observe : forall n m v, keeps_from n value_under (observe m v).
 Proof. intros. unfold observe. destruct m; keep. Qed.
 #[local] Hint Resolve keeps_observe : tokens.
@@ -896,7 +981,7 @@ Ltac apply_any ::= first [apply keeps_copy | apply keeps_obtain | apply keeps_re
   | apply keeps_initialize | apply keeps_into | apply keeps_reference | apply keeps_store_converted | apply keeps_assign_from
   | apply keeps_compound | apply keeps_pointee | apply keeps_subscript | apply keeps_holds | apply keeps_get_if
   | apply keeps_get_alternative | apply keeps_visit | apply keeps_position | apply keeps_map_emplace | apply keeps_map_subscript
-  | apply keeps_map_find | apply keeps_map_erase | apply keeps_append].
+  | apply keeps_map_find | apply keeps_map_erase | apply keeps_compared_find | apply keeps_compared_emplace | apply keeps_append].
 Lemma keeps_call_method : forall n m r rs, rv_under n r -> rvs_under n rs -> keeps_from n rv_under (call_method refuse layout m r rs).
 Proof. intros n m r rs H Hs. unfold call_method. destruct m; destruct rs as [|a [|b [|c rs]]]; keep. Qed.
 Lemma keeps_to_string : forall n v, keeps_from n value_under (to_string refuse v).
@@ -933,7 +1018,8 @@ Ltac apply_any ::= first [apply keeps_copy | apply keeps_obtain | apply keeps_re
   | apply keeps_initialize | apply keeps_into | apply keeps_reference | apply keeps_store_converted | apply keeps_assign_from
   | apply keeps_compound | apply keeps_pointee | apply keeps_subscript | apply keeps_holds | apply keeps_get_if
   | apply keeps_get_alternative | apply keeps_visit | apply keeps_position | apply keeps_map_emplace | apply keeps_map_subscript
-  | apply keeps_map_find | apply keeps_map_erase | apply keeps_append | apply keeps_call_method | apply keeps_make_unique
+  | apply keeps_map_find | apply keeps_map_erase | apply keeps_compared_find | apply keeps_compared_emplace
+  | apply keeps_append | apply keeps_call_method | apply keeps_make_unique
   | apply keeps_merged | apply keeps_push_all].
 Lemma keeps_merge : forall n less a b out, (forall n a b, keeps_from n anything (less a b)) ->
   keeps_from n rv_under (merge refuse less a b out).

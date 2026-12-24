@@ -56,7 +56,11 @@ Record platform : Type := Platform {
      only ever asked for what an object can be. *)
   refuses : nat -> nat -> request -> bool;
   (* The compiler: which operand of an expression that C++ leaves unordered it
-     evaluates first; one past the last stands for the leftmost. *)
+     evaluates first; one past the last stands for the leftmost. And the
+     library: which comparison a search in a map ordered by a function of the
+     program issues next. The search reads the number of the comparison in
+     binary, one digit at a counter, the digit being whether the number here
+     is odd (NativeCxxMachine.consult, question_of); 0 names none. *)
   turn : nat -> nat;
   (* ---------------------------------------------------------------------- *)
   (* [expr.sizeof], [basic.align]: an object has at least one byte, an

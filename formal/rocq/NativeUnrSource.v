@@ -86,24 +86,58 @@ Definition map_order (us : users) (o : option sym) : precedes :=
   end.
 Definition with_order {A} (us : users) (p : place) (k : precedes -> prog A) : prog A :=
   m <- as_map p ; k (map_order us (fst (fst (fst m)))).
+(* The comparison of a map that a class of the program orders: its call
+   operator, on the two keys where they are. *)
+Definition map_compare (us : users) (c : sym) : precedes_at := fun a b =>
+  match for_class c us with
+  | Some i => r <- call i [RVal (VObj c []); a; b] ; v <- read r ; truthy v
+  | None => fault Control
+  end.
+(* By the order of the map at p: the comparison of the class that orders it,
+   or the order of its keys, as `with_order` gives it. *)
+Definition by_order {A} (us : users) (p : place) (program : precedes_at -> prog A) (natural : precedes -> prog A) : prog A :=
+  m <- as_map p ;
+  match fst (fst (fst m)) with
+  | Some c => program (map_compare us c)
+  | None => natural (map_order us None)
+  end.
+(* operator[] of a map that a function of the program orders has no rule:
+   the kernel has none. *)
 Definition index_any (us : users) (r i : rv) : prog rv :=
   v <- read r ;
   match v, r with
-  | VMap _ _ _ _, (RLoc p | RMove p) => key <- obtain i ; with_order us p (fun less => map_subscript layout less p key)
+  | VMap None _ _ _, (RLoc p | RMove p) => key <- obtain i ; with_order us p (fun less => map_subscript layout less p key)
+  | VMap (Some _) _ _ _, _ => fault Library
   | _, _ => n <- read i ; subscript r n
+  end.
+(* The members of a map that a function of the program orders. The arguments
+   are given as they are: the key is copied or moved from only into a new row,
+   and so is the mapped value. Erasure is by iterator; by key it has no rule,
+   and the kernel has none. emplace of std::map is run as try_emplace. *)
+Definition compared_method (less : precedes_at) (m : string) (p : place) (args : list rv) : prog rv :=
+  match args with
+  | [a] => if String.eqb m "find" then compared_find layout less p a
+           else if String.eqb m "erase" then
+             x <- obtain a ;
+             match x with VIter _ _ => map_erase layout natural_order p x | _ => fault Library end
+           else fault Library
+  | [a; b] => compared_emplace layout less p a (obtain b)
+  | [a; b; c] => compared_emplace layout less p a (v <- obtain b ; w <- obtain c ; done (VInit [v; w]))
+  | _ => fault Library
   end.
 Definition map_method (us : users) (m : string) (object : rv) (args : list rv) : prog rv :=
   located object (fun p =>
-    with_order us p (fun less =>
-      match args with
-      | [a] => key <- obtain a ;
-               if String.eqb m "find" then map_find layout less p key
-               else if String.eqb m "erase" then map_erase layout less p key else fault Library
-      | [a; b] => key <- obtain a ; v <- obtain b ; map_emplace layout less p key (done v)
-      | [a; b; c] => key <- obtain a ; v <- obtain b ; w <- obtain c ;
-                     map_emplace layout less p key (done (VInit [v; w]))
-      | _ => fault Library
-      end)).
+    by_order us p (fun less => compared_method less m p args)
+      (fun less =>
+        match args with
+        | [a] => key <- obtain a ;
+                 if String.eqb m "find" then map_find layout less p key
+                 else if String.eqb m "erase" then map_erase layout less p key else fault Library
+        | [a; b] => key <- obtain a ; v <- obtain b ; map_emplace layout less p key (done v)
+        | [a; b; c] => key <- obtain a ; v <- obtain b ; w <- obtain c ;
+                       map_emplace layout less p key (done (VInit [v; w]))
+        | _ => fault Library
+        end)).
 Definition library_method (us : users) (m : string) (object : rv) (args : list rv) : prog rv :=
   if member_of m ["find"; "erase"; "emplace"; "try_emplace"] then map_method us m object args
   else match assoc m library_methods with

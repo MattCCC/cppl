@@ -281,6 +281,99 @@ Lemma realizes_map_erase : forall less less' p key, orders less less' -> realize
 Proof. intros. unfold map_erase, L.map_erase. realize. Qed.
 Hint Resolve realizes_map_emplace realizes_map_subscript realizes_map_find realizes_map_erase : realizing.
 
+(* Maps that a function of the program orders. A search reads a number of the
+   platform by whether it is odd, so the evaluator's platform and the
+   machine's name the same comparisons where their numbers are odd at the
+   same counters. *)
+Section Search.
+Hypothesis digits_alike : forall n, Nat.modulo (turn evaluator n) 2 = Nat.modulo (turn platform_ n) 2.
+
+Definition orders_at (less : precedes_at) (less' : L.precedes_at) : Prop := forall a b, realizes (less a b) (less' a b).
+Lemma realizes_turn_digit : realizes (turn_digit evaluator) L.turn_digit.
+Proof. intros s. unfold reaches, turn_digit. intros k K. rewrite digits_alike. lastly. Qed.
+Lemma realizes_turn_number : forall count said, realizes (turn_number evaluator count said) (L.turn_number count said).
+Proof.
+  induction count as [|count IH]; intros said; cbn [turn_number L.turn_number]; [apply realizes_ret|].
+  apply realizes_sequel; [apply realizes_turn_digit | intros d; apply IH].
+Qed.
+Lemma realizes_consult : forall rows, realizes (consult evaluator rows) (L.consult rows).
+Proof. intros rows. unfold consult, L.consult. apply realizes_turn_number. Qed.
+Lemma realizes_directed : forall rows ask ask', (forall q, realizes (ask q) (ask' q)) ->
+  forall fuel spare b, realizes (directed evaluator rows ask fuel spare b) (L.directed rows ask' fuel spare b).
+Proof.
+  intros rows ask ask' A. induction fuel as [|fuel IH]; intros spare b; cbn [directed L.directed]; [apply realizes_undefined|].
+  destruct (inconsistent b); [apply realizes_undefined|].
+  apply realizes_sequel; [apply realizes_consult|]. intros c. cbv zeta.
+  assert (Put : forall q more, realizes (chain (ask q) (fun a => directed evaluator rows ask fuel more (learn q a b)))
+                                        (L.sequel (ask' q) (fun a => L.directed rows ask' fuel more (learn q a b)))).
+  { intros q more. apply realizes_sequel; [apply A | intros a; apply IH]. }
+  assert (Rest : forall more,
+    realizes (if pinned b then ret b else chain (ask (fallback b)) (fun a => directed evaluator rows ask fuel more (learn (fallback b) a b)))
+             (if pinned b then L.done b
+              else L.sequel (ask' (fallback b)) (fun a => L.directed rows ask' fuel more (learn (fallback b) a b)))).
+  { intros more. destruct (pinned b); [apply realizes_ret | apply Put]. }
+  destruct (question_of rows c) as [q|]; [|apply Rest].
+  destruct (unanswered q b); [apply Put|]. destruct spare as [|less]; [apply Rest | apply Put].
+Qed.
+Lemma realizes_sought : forall rows ask ask', (forall q, realizes (ask q) (ask' q)) ->
+  realizes (sought evaluator rows ask) (L.sought rows ask').
+Proof.
+  intros rows ask ask' A. unfold sought, L.sought. destruct (Nat.eqb rows 0); [apply realizes_ret | apply realizes_directed, A].
+Qed.
+Lemma realizes_again : forall rows ask ask' b, (forall q, realizes (ask q) (ask' q)) ->
+  realizes (again evaluator rows ask b) (L.again rows ask' b).
+Proof.
+  intros rows ask ask' b A. unfold again, L.again. destruct (Nat.eqb rows 0); [apply realizes_ret | apply realizes_directed, A].
+Qed.
+Lemma realizes_ask_row : forall less less' p key q, orders_at less less' ->
+  realizes (ask_row less p key q) (L.ask_row less' p key q).
+Proof.
+  intros less less' p key q O. unfold ask_row, L.ask_row. apply realizes_sequel; [apply realizes_part|].
+  intros r. destruct q; apply O.
+Qed.
+Lemma realizes_find_row : forall less less' p key rows, orders_at less less' ->
+  realizes (find_row evaluator less p key rows) (L.find_row less' p key rows).
+Proof.
+  intros less less' p key rows O. unfold find_row, L.find_row.
+  apply realizes_sequel; [apply realizes_sought; intros q; apply realizes_ask_row, O | intros b; apply realizes_ret].
+Qed.
+Lemma realizes_keyed : forall A k a (body : rv -> place -> exec A) (body' : rv -> place -> L.prog A),
+  (forall key q, realizes (body key q) (body' key q)) -> realizes (keyed layout k a body) (L.keyed layout k a body').
+Proof.
+  intros A k a body body' B. unfold keyed, L.keyed. destruct a as [v|q|q].
+  - apply realizes_sequel; [apply realizes_given|]. intros w. apply realizes_cell. intros q. apply B.
+  - apply realizes_sequel; [apply realizes_load|]. intros v. destruct (has_type k v); [apply B | apply realizes_undefined].
+  - apply realizes_sequel; [apply realizes_load|]. intros v. destruct (has_type k v); [apply B | apply realizes_undefined].
+Qed.
+Lemma realizes_compared_find : forall less less' p a, orders_at less less' ->
+  realizes (compared_find evaluator layout less p a) (L.compared_find layout less' p a).
+Proof.
+  intros less less' p a O. unfold compared_find, L.compared_find.
+  apply realizes_sequel; [apply realizes_as_map|]. intros [[[o k] w] rows]. cbv beta iota zeta.
+  apply realizes_keyed. intros key q.
+  apply realizes_sequel; [apply realizes_find_row, O|]. intros at_.
+  apply realizes_sequel; [apply realizes_iterator|]. intros it. apply realizes_ret.
+Qed.
+Lemma realizes_compared_emplace : forall less less' p a row row', orders_at less less' -> realizes row row' ->
+  realizes (compared_emplace evaluator layout less p a row) (L.compared_emplace layout less' p a row').
+Proof.
+  intros less less' p a row row' O R. unfold compared_emplace, L.compared_emplace.
+  apply realizes_sequel; [apply realizes_as_map|]. intros [[[o k] w] rows]. cbv beta iota zeta.
+  apply realizes_keyed. intros key q.
+  apply realizes_sequel; [apply realizes_find_row, O|]. intros at_.
+  destruct (snd at_).
+  - apply realizes_sequel; [apply realizes_iterator|]. intros it. apply realizes_ret.
+  - apply realizes_sequel; [apply realizes_acquire|]. intros _.
+    apply realizes_sequel; [apply realizes_obtain|]. intros x.
+    apply realizes_sequel; [apply realizes_given|]. intros x'.
+    apply realizes_sequel; [exact R|]. intros v.
+    apply realizes_sequel; [apply realizes_given|]. intros v'.
+    apply realizes_sequel; [apply realizes_again; intros q'; apply realizes_ask_row, O|]. intros _.
+    apply realizes_sequel; [apply realizes_store|]. intros _.
+    apply realizes_sequel; [apply realizes_iterator|]. intros it. apply realizes_ret.
+Qed.
+End Search.
+
 Lemma realizes_observe : forall m v, realizes (observe m v) (L.observe m v).
 Proof. intros m v. unfold observe, L.observe. destruct m; realize. Qed.
 Hint Resolve realizes_observe : realizing.

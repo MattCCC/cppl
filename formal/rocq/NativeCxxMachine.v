@@ -132,6 +132,66 @@ Fixpoint copy_demands (v : value) : list need * bool :=
   end.
 Definition copy_needs (v : value) : list need := fst (copy_demands v).
 
+(* The comparisons of a search in a map that a function of the program
+   orders. Which rows a member compares the key with is not the program's to
+   say: ordered_table.hpp walks a tree whose shape its history gave it, and the
+   standard leaves the comparisons of std::map open. The search below issues
+   the comparisons the platform names; NativeCxxDirected proves that on sorted
+   rows it ends at the row the scan of the rows ends at.
+
+   One comparison: is row j before the key, or the key before row j. *)
+Inductive row_question : Type := RowFirst (j : nat) | KeyFirst (j : nat).
+Definition row_of (q : row_question) : nat := match q with RowFirst j | KeyFirst j => j end.
+
+(* What the answers say of a key and sorted rows: how many rows are before
+   the key, and up to which row the key is not before the row. The second
+   number is the first, or one more when a row is equivalent to the key. *)
+Record bounds : Type := Bounds { before_min : nat; before_max : nat; upto_min : nat; upto_max : nat }.
+
+(* What each interval says of the other. *)
+Definition tighten (b : bounds) : bounds :=
+  let lo := Nat.max (upto_min b) (before_min b) in
+  let hi := Nat.min (upto_max b) (S (before_max b)) in
+  Bounds (Nat.max (before_min b) (Nat.pred lo)) (Nat.min (before_max b) hi) lo hi.
+Definition learn (q : row_question) (answer : bool) (b : bounds) : bounds :=
+  tighten match q, answer with
+          | RowFirst j, true => Bounds (Nat.max (before_min b) (S j)) (before_max b) (upto_min b) (upto_max b)
+          | RowFirst j, false => Bounds (before_min b) (Nat.min (before_max b) j) (upto_min b) (upto_max b)
+          | KeyFirst j, true => Bounds (before_min b) (before_max b) (upto_min b) (Nat.min (upto_max b) j)
+          | KeyFirst j, false => Bounds (before_min b) (before_max b) (Nat.max (upto_min b) (S j)) (upto_max b)
+          end.
+(* The answer is not determined yet. *)
+Definition unanswered (q : row_question) (b : bounds) : bool :=
+  match q with
+  | RowFirst j => andb (Nat.leb (before_min b) j) (Nat.ltb j (before_max b))
+  | KeyFirst j => andb (Nat.leb (upto_min b) j) (Nat.ltb j (upto_max b))
+  end.
+(* The answers have decided the row. *)
+Definition pinned (b : bounds) : bool :=
+  andb (Nat.eqb (before_min b) (before_max b)) (Nat.eqb (upto_min b) (upto_max b)).
+(* No sorted rows give these answers. *)
+Definition inconsistent (b : bounds) : bool :=
+  orb (Nat.ltb (before_max b) (before_min b)) (Nat.ltb (upto_max b) (upto_min b)).
+(* The row, and whether the key is there. *)
+Definition seated (b : bounds) : nat * bool := (before_min b, Nat.ltb (before_min b) (upto_min b)).
+Definition bounds_gap (b : bounds) : nat := (before_max b - before_min b) + (upto_max b - upto_min b).
+(* A question that is unanswered while the row is not decided. *)
+Definition fallback (b : bounds) : row_question :=
+  if Nat.ltb (before_min b) (before_max b) then RowFirst (before_min b) else KeyFirst (upto_min b).
+(* The question a number of the platform names among n rows, and the number
+   of a question. 0 names none. *)
+Definition question_of (n c : nat) : option row_question :=
+  match c with
+  | 0 => None
+  | S c => Some (if Nat.even c then RowFirst (Nat.div2 c mod n) else KeyFirst (Nat.div2 c mod n))
+  end.
+Definition code_of (q : row_question) : nat := match q with RowFirst j => S (2 * j) | KeyFirst j => S (S (2 * j)) end.
+(* How many questions a search hears although their answer is determined. *)
+Definition slack (rows : nat) : nat := 2 * rows + 4.
+(* How many binary digits spell the number of any question among n rows, and
+   of none: the numbers up to 2 * n. *)
+Definition code_width (rows : nat) : nat := S (Nat.log2 (2 * rows)).
+
 Section Machine.
 
 Variable refuse : platform.
@@ -632,6 +692,95 @@ Definition map_erase (less : precedes) (p : place) (x : value) : exec rv :=
       if snd at_ then store true p (VMap o k w (remove_at (fst at_) rows)) ;; ret (RVal (VSize 1))
       else ret (RVal (VSize 0))
   end.
+
+(* A map that a function of the program orders. The function gets the two
+   keys where they are: the key of a row in the map, and the key the caller
+   gave. The search asks the platform which comparison to issue. *)
+Definition precedes_at := rv -> rv -> exec bool.
+
+(* The platform names a question in binary. What it gives at a counter is one
+   digit, its parity: the numbers of a platform that are one order of two
+   operands (NativeCxxOperands.ordered) are one digit. *)
+Definition turn_digit : exec nat := fun _ s =>
+  Some (Returned (State (memory s) (S (next s))) (Nat.modulo (turn refuse (next s)) 2)).
+Fixpoint turn_number (count said : nat) : exec nat :=
+  match count with 0 => ret said | S count => d <- turn_digit ; turn_number count (2 * said + d) end.
+(* The number the platform gives a search among `rows` rows, from its first
+   digit to its last. *)
+Definition consult (rows : nat) : exec nat := turn_number (code_width rows) 0.
+(* The search among `rows` rows, where `ask` runs a comparison. It keeps what
+   the answers say as `bounds`, returns only when they have decided the row,
+   asks a question of its own when the platform names none that is
+   unanswered, and hears at most `spare` questions whose answer is determined.
+   Answers that no sorted rows give make it undefined. `fuel` is what the
+   bounds and those questions can use up. *)
+Fixpoint directed (rows : nat) (ask : row_question -> exec bool) (fuel spare : nat) (b : bounds) : exec bounds :=
+  match fuel with
+  | 0 => undefined
+  | S fuel =>
+      if inconsistent b then undefined
+      else
+        c <- consult rows ;
+        let put q spare := (a <- ask q ; directed rows ask fuel spare (learn q a b)) in
+        let rest spare := if pinned b then ret b else put (fallback b) spare in
+        match question_of rows c with
+        | Some q => if unanswered q b then put q spare
+                    else match spare with S less => put q less | 0 => rest 0 end
+        | None => rest spare
+        end
+  end.
+(* A search from nothing known. A map without rows compares nothing. *)
+Definition sought (rows : nat) (ask : row_question -> exec bool) : exec bounds :=
+  if Nat.eqb rows 0 then ret (Bounds 0 0 0 0)
+  else directed rows ask (2 * rows + slack rows + 1) (slack rows) (Bounds 0 rows 0 rows).
+(* Comparisons after the row is decided: libstdc++ compares again once it has
+   taken the storage of a new row. *)
+Definition again (rows : nat) (ask : row_question -> exec bool) (b : bounds) : exec bounds :=
+  if Nat.eqb rows 0 then ret b else directed rows ask (S (slack rows)) (slack rows) b.
+
+(* A comparison of `key` with a row of the map at p. *)
+Definition ask_row (less : precedes_at) (p : place) (key : rv) (q : row_question) : exec bool :=
+  r <- part p (PRow (row_of q)) ;
+  match q with
+  | RowFirst _ => less (RLoc (member r s_first)) key
+  | KeyFirst _ => less key (RLoc (member r s_first))
+  end.
+(* The row of the key, and whether the key is there. *)
+Definition find_row (less : precedes_at) (p : place) (key : rv) (rows : nat) : exec (nat * bool) :=
+  b <- sought rows (ask_row less p key) ; ret (seated b).
+(* The key of an operation, where the comparison reads it: the object of the
+   caller, or for a prvalue a temporary that lasts as long as the operation
+   and that the new row is moved from. A key of another type has no run. *)
+Definition keyed {A} (k : rty) (a : rv) (body : rv -> place -> exec A) : exec A :=
+  match a with
+  | RVal v => v <- of_option (coerce conversion_depth k v) ; with_cell v (fun q => body (RMove q) q)
+  | RLoc q | RMove q => v <- load q ; if has_type k v then body a q else undefined
+  end.
+(* find: nothing is copied. *)
+Definition compared_find (less : precedes_at) (p : place) (a : rv) : exec rv :=
+  m <- as_map p ;
+  let '(_, k, _, rows) := m in
+  keyed k a (fun _ q =>
+    at_ <- find_row less p (RLoc q) (List.length rows) ;
+    it <- iterator p (if snd at_ then fst at_ else List.length rows) ; ret (RVal it)).
+(* try_emplace, in the order of ordered_table.hpp: the search; where the key
+   is there, nothing is taken from the arguments; where it is not, the storage
+   of the row, the key from its argument, the mapped value (`row`), the
+   comparisons a library repeats, and then the row is in the map. A failure
+   on the way leaves the map as it was. *)
+Definition compared_emplace (less : precedes_at) (p : place) (a : rv) (row : exec value) : exec rv :=
+  m <- as_map p ;
+  let '(o, k, w, rows) := m in
+  keyed k a (fun key q =>
+    at_ <- find_row less p (RLoc q) (List.length rows) ;
+    if snd at_ then it <- iterator p (fst at_) ; ret (RVal (VPair it (VBool false)))
+    else
+      acquire [Row k w] ;;
+      x <- obtain key ; x <- of_option (coerce conversion_depth k x) ;
+      v <- row ; v <- of_option (coerce conversion_depth w v) ;
+      _ <- again (List.length rows) (ask_row less p (RVal x)) (Bounds (fst at_) (fst at_) (fst at_) (fst at_)) ;
+      store true p (VMap o k w (insert_at (fst at_) (x, v) rows)) ;;
+      it <- iterator p (fst at_) ; ret (RVal (VPair it (VBool true)))).
 
 Inductive method : Type :=
 | MSize | MEmpty | MPushBack | MEmplaceBack | MClear | MReserve | MPopBack | MFront

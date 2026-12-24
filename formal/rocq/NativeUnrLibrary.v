@@ -308,6 +308,73 @@ Definition map_erase (less : precedes) (p : place) (x : value) : prog rv :=
       else done (RVal (VSize 0))
   end.
 
+(* A map that a function of the program orders (NativeCxxMachine.directed).
+   The function gets the two keys where they are, and the platform is asked
+   which comparison to issue: a digit of its number at each Choose. *)
+Definition precedes_at := rv -> rv -> prog bool.
+Definition turn_digit : prog nat := c <- choose ; done (Nat.modulo c 2).
+Fixpoint turn_number (count said : nat) : prog nat :=
+  match count with 0 => done said | S count => d <- turn_digit ; turn_number count (2 * said + d) end.
+Definition consult (rows : nat) : prog nat := turn_number (code_width rows) 0.
+Fixpoint directed (rows : nat) (ask : row_question -> prog bool) (fuel spare : nat) (b : bounds) : prog bounds :=
+  match fuel with
+  | 0 => fault Library
+  | S fuel =>
+      if inconsistent b then fault Library
+      else
+        c <- consult rows ;
+        let put q spare := (a <- ask q ; directed rows ask fuel spare (learn q a b)) in
+        let rest spare := if pinned b then done b else put (fallback b) spare in
+        match question_of rows c with
+        | Some q => if unanswered q b then put q spare
+                    else match spare with S less => put q less | 0 => rest 0 end
+        | None => rest spare
+        end
+  end.
+Definition sought (rows : nat) (ask : row_question -> prog bool) : prog bounds :=
+  if Nat.eqb rows 0 then done (Bounds 0 0 0 0)
+  else directed rows ask (2 * rows + slack rows + 1) (slack rows) (Bounds 0 rows 0 rows).
+Definition again (rows : nat) (ask : row_question -> prog bool) (b : bounds) : prog bounds :=
+  if Nat.eqb rows 0 then done b else directed rows ask (S (slack rows)) (slack rows) b.
+Definition ask_row (less : precedes_at) (p : place) (key : rv) (q : row_question) : prog bool :=
+  r <- part p (PRow (row_of q)) ;
+  match q with
+  | RowFirst _ => less (RLoc (member r s_first)) key
+  | KeyFirst _ => less key (RLoc (member r s_first))
+  end.
+Definition find_row (less : precedes_at) (p : place) (key : rv) (rows : nat) : prog (nat * bool) :=
+  b <- sought rows (ask_row less p key) ; done (seated b).
+(* The key of an operation, where the comparison reads it. *)
+Definition keyed {A} (k : rty) (a : rv) (body : rv -> place -> prog A) : prog A :=
+  match a with
+  | RVal v => v <- given Construct (coerce layout conversion_depth k v) ; with_cell v (fun q => body (RMove q) q)
+  | RLoc q | RMove q => v <- load q ; if has_type k v then body a q else fault Library
+  end.
+(* find: nothing is copied. *)
+Definition compared_find (less : precedes_at) (p : place) (a : rv) : prog rv :=
+  m <- as_map p ;
+  let '(_, k, _, rows) := m in
+  keyed k a (fun _ q =>
+    at_ <- find_row less p (RLoc q) (List.length rows) ;
+    it <- iterator p (if snd at_ then fst at_ else List.length rows) ; done (RVal it)).
+(* try_emplace, in the order of ordered_table.hpp: the search; where the key
+   is there, nothing is taken from the arguments; where it is not, the storage
+   of the row, the key from its argument, the mapped value (`row`), the
+   comparisons a library repeats, and then the row is in the map. *)
+Definition compared_emplace (less : precedes_at) (p : place) (a : rv) (row : prog value) : prog rv :=
+  m <- as_map p ;
+  let '(o, k, w, rows) := m in
+  keyed k a (fun key q =>
+    at_ <- find_row less p (RLoc q) (List.length rows) ;
+    if snd at_ then it <- iterator p (fst at_) ; done (RVal (VPair it (VBool false)))
+    else
+      acquire [Row k w] ;;
+      x <- obtain key ; x <- given Construct (coerce layout conversion_depth k x) ;
+      v <- row ; v <- given Construct (coerce layout conversion_depth w v) ;
+      _ <- again (List.length rows) (ask_row less p (RVal x)) (Bounds (fst at_) (fst at_) (fst at_) (fst at_)) ;
+      store true p (VMap o k w (insert_at (fst at_) (x, v) rows)) ;;
+      it <- iterator p (fst at_) ; done (RVal (VPair it (VBool true)))).
+
 (* Members of the containers. *)
 Definition observe (m : method) (v : value) : prog value :=
   match m, v with

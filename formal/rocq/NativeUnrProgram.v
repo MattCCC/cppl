@@ -149,6 +149,7 @@ Local Abbreviation open := (Text.lambda_body N global layout T).
 Variable near : nat.
 Local Abbreviation realizes := (realizes platform_ enter open near).
 Local Abbreviation orders := (orders platform_ enter open near).
+Local Abbreviation orders_at := (orders_at platform_ enter open near).
 
 (* A call runs its body in a frame of its own. *)
 Lemma realizes_entered : forall (m : exec rv) (p : L.prog rv) (c : (rv -> command) -> command), realizes m p ->
@@ -193,10 +194,47 @@ Proof.
 Qed.
 Lemma realizes_index_any : forall us r i, realizes (index_any layout evaluator call us r i) (Text.index_any layout us r i).
 Proof. intros us r i. unfold index_any, Text.index_any. realize; apply realizes_with_order; intros; eauto with realizing. Qed.
+(* A map that a class of the program orders. Its search reads a number of the
+   platform by whether it is odd, and the evaluator's platform orders two
+   operands as the machine's does: their numbers are odd at the same
+   counters. *)
+Lemma bits_alike : forall n, Nat.modulo (turn evaluator n) 2 = Nat.modulo (turn platform_ n) 2.
+Proof.
+  intros n. pose proof (ordered_alike nat 2 [0; 1] n two) as H. cbn [ordered] in H.
+  pose proof (Nat.mod_upper_bound (turn evaluator n) 2 ltac:(lia)) as A.
+  pose proof (Nat.mod_upper_bound (turn platform_ n) 2 ltac:(lia)) as B.
+  revert H A B. generalize (Nat.modulo (turn evaluator n) 2) (Nat.modulo (turn platform_ n) 2).
+  intros [|[|a]] [|[|b]] H A B; try lia; try reflexivity; cbn [taken_out] in H; discriminate H.
+Qed.
+Lemma realizes_map_compare : forall us c, orders_at (map_compare call us c) (Text.map_compare us c).
+Proof. intros us c a b. unfold map_compare, Text.map_compare. realize. Qed.
+Lemma realizes_by_order : forall A us p (k : precedes_at -> exec A) (k' : L.precedes_at -> L.prog A)
+    (m : precedes -> exec A) (m' : L.precedes -> L.prog A),
+  (forall less less', orders_at less less' -> realizes (k less) (k' less')) ->
+  (forall less less', orders less less' -> realizes (m less) (m' less')) ->
+  realizes (by_order call us p k m) (Text.by_order us p k' m').
+Proof.
+  intros A us p k k' m m' K M. unfold by_order, Text.by_order. apply realizes_sequel; [realize|]. intros x.
+  destruct (fst (fst (fst x))) as [c|]; [apply K, realizes_map_compare | apply M, realizes_map_order].
+Qed.
+Lemma realizes_compared_method : forall less less' m p args, orders_at less less' ->
+  realizes (compared_method layout evaluator less m p args) (Text.compared_method layout less' m p args).
+Proof.
+  intros less less' m p args O. unfold compared_method, Text.compared_method.
+  destruct args as [|a [|b [|c [|d args]]]]; try apply realizes_undefined.
+  - destruct (String.eqb m "find"); [apply realizes_compared_find; first [exact bits_alike | exact O]|].
+    destruct (String.eqb m "erase"); [|apply realizes_undefined].
+    apply realizes_sequel; [realize|]. intros x. destruct x; try apply realizes_undefined.
+    apply realizes_map_erase, orders_natural.
+  - apply realizes_compared_emplace; first [exact bits_alike | exact alike | exact O | realize].
+  - apply realizes_compared_emplace; first [exact bits_alike | exact alike | exact O | realize].
+Qed.
 Lemma realizes_map_method : forall us m r args, realizes (map_method layout evaluator call us m r args) (Text.map_method layout us m r args).
 Proof.
-  intros us m r args. unfold map_method, Text.map_method. apply realizes_located. intros p. apply realizes_with_order. intros less less' O.
-  destruct args as [|a [|b [|c [|d args]]]]; realize; apply realizes_map_emplace; auto; realize.
+  intros us m r args. unfold map_method, Text.map_method. apply realizes_located. intros p. apply realizes_by_order.
+  - intros less less' O. apply realizes_compared_method, O.
+  - intros less less' O.
+    destruct args as [|a [|b [|c [|d args]]]]; realize; apply realizes_map_emplace; auto; realize.
 Qed.
 Hint Resolve realizes_index_any realizes_map_method : realizing.
 Lemma realizes_library_method : forall us m r args,

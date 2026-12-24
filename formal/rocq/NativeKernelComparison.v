@@ -221,6 +221,19 @@ Proof.
   intros refuse k k' M n B K K' L L'. unfold enc_factors in *. numerals. enter. run'.
   all: leave; unfold yields, flt; rewrite ?length_map in *; booleans.
 Qed.
+(* The same on the two keys where they are: the key of a row of the map and
+   the key a member of the map was given. *)
+Lemma factor_order_at : forall refuse a b k k' M n,
+  below n M -> gives M a (enc_factors k) -> gives M b (enc_factors k') ->
+  every term_fits k -> every term_fits k' -> fits_size (List.length k) -> fits_size (List.length k') ->
+  pure (kernel refuse (here "FactorOrder::operator()" 0) [RVal (VObj C_FactorOrder []); a; b]) M n
+    (yields (VBool (flt k k'))) only_allocation.
+Proof.
+  intros refuse a b k k' M n B A1 A2 K K' L L'. unfold enc_factors in *. enter.
+  cbn [located]. apply pure_cell; [below_tac|]. intros M1 p1 n1 B1 Ln X1 F1.
+  repeat bind. known_bounds. numerals. run'.
+  all: leave; unfold yields, flt; rewrite ?length_map in *; booleans.
+Qed.
 
 End Terms.
 #[export] Hint Resolve describe_spec compare_types_spec compare_spec compare_lists_spec factor_order_spec : kernel_specs.
