@@ -67,6 +67,8 @@ Print Assumptions NativeUnrBufferAgreement.kept_apart.
 Print Assumptions NativeUnrBufferAgreement.kept_renewed.
 Print Assumptions NativeUnrBufferAgreement.kept_later.
 Print Assumptions NativeUnrBufferAgreement.kept_seen.
+Print Assumptions NativeUnrBufferAgreement.kept_within.
+Print Assumptions NativeUnrBufferAgreement.kept_push_fits.
 Print Assumptions NativeUnrBufferAgreement.constructor_agrees.
 Print Assumptions NativeUnrBufferAgreement.destructor_agrees.
 Print Assumptions NativeUnrBufferAgreement.size_agrees.
@@ -126,6 +128,7 @@ Print Assumptions NativeUnrBufferAnswers.fit_met.
 Print Assumptions NativeUnrBufferAnswers.library_unfit.
 Print Assumptions NativeUnrBufferAnswers.plain_unfit.
 Print Assumptions NativeUnrBufferAnswers.unfit_differs.
+Print Assumptions NativeUnrBufferAnswers.full_differs.
 Print Assumptions NativeUnrBufferAnswers.valid_count_frame.
 Print Assumptions NativeUnrBufferAnswers.reserve_count_valid.
 Print Assumptions NativeUnrBufferAnswers.append_count_valid.

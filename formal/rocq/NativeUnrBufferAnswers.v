@@ -29,12 +29,20 @@
    That a step of client code keeps a buffer represented is proved in
    NativeUnrBufferClient.
 
-   The third premise is about the count: push_back without room and reserve
-   beyond the capacity are compared for a count up to max_size E t only.
-   For a represented buffer that says exactly that the library operation
-   does not ask for a length beyond the limit of its platform
-   (`reserve_count_valid`, `append_count_valid`). A host takes the premise
-   in that form, about the configuration of source_host.
+   The third premise is about the count: reserve beyond the capacity is
+   compared for a count up to max_size E t only. For a represented buffer
+   that says exactly that the library operation does not ask for a length
+   beyond the limit of its platform (`reserve_count_valid`). A host takes
+   the premise in that form, about the configuration of source_host.
+
+   push_back without room has the same bound on its count
+   (`append_count_valid`), and there it is no premise. The host's invariant
+   holds every capacity at zero or below max_size E t
+   (NativeUnrBufferAgreement.kept, kept_push_fits), which a count the
+   allocator granted is on a platform that grants no block of 2^62 bytes or
+   more (NativeCxxAddressSpace.addressable, granted_below). `full_differs`
+   shows what the clause is for: at a buffer of max_size E t elements the
+   text and the library operation end an append with different exceptions.
 
    The limit of the platform, max_size E t, is how long a sequence of the
    library may be. The text has a limit of its own, max_frame, and the two
@@ -45,8 +53,9 @@
    the greatest distance in an object: such a count is at most max_size E t
    (NativeCxxPlatform.existing_length). So a bound on the lengths of the
    buffers of a run and on the size of their elements puts both out of
-   reach. That bound is the contract of trust row frame-length. It is not
-   proved here.
+   reach. That bound is what trust row frame-length is about. For an append
+   it follows from the premise on the platform, as said above. For the
+   count of a reserve it is not proved here.
 
    `fit` is no premise of any theorem about a host and no contract of a
    platform. It says that the limit of the platform is max_frame, and it
@@ -152,8 +161,9 @@ Qed.
 (* The two limits.
 
    `fit`: the limit of the platform is the limit of the text. It is no
-   premise of a theorem about a host and no library meets it; what follows
-   shows what a bound on the count is needed for. *)
+   premise of a theorem about a host, and not every library meets it (libc++
+   does, libstdc++ does not); what follows shows what a bound on the count
+   is needed for. *)
 Definition fit (E : platform) : Prop := forall t, (max_frame (object_size E t) <= max_size E t)%Z.
 (* The other half holds of every platform. *)
 Lemma fit_limit : forall E t, fit E -> max_size E t = max_frame (object_size E t).
@@ -163,8 +173,10 @@ Proof. intros E t Ft. pose proof (max_size_frame E t). pose proof (Ft t). lia. Q
 Lemma fit_reserve : forall E t r cap, fit E -> (Z.of_nat r <= max_frame (object_size E t))%Z ->
   r <= cap \/ (Z.of_nat r <= max_size E t)%Z.
 Proof. intros E t r cap Ft Le. right. rewrite (fit_limit E t Ft). exact Le. Qed.
-(* And the premise of the theorems about push_back, for every represented
-   buffer of elements of two bytes or more. *)
+(* And the bound on the count of a push_back, for every represented buffer
+   of elements of two bytes or more. The theorems about push_back do not ask
+   for it: they have it of every platform that is addressable
+   (NativeUnrBufferAgreement.kept_push_fits). *)
 Lemma fit_push : forall E t n cap, fit E -> (2 <= object_size E t)%Z -> n <= cap ->
   (Z.of_nat cap * object_size E t <= difference_max)%Z -> n < cap \/ (Z.of_nat (S n) <= max_size E t)%Z.
 Proof.
@@ -256,6 +268,53 @@ Proof.
   destruct (Z.ltb_spec (max_size E t) (Z.of_nat r)) as [_|Ge]; [|lia].
   cbn [invalid_length] in Eq. destruct (buffer E' c); [|discriminate Eq].
   injection Eq as _ Ed. lia.
+Qed.
+
+(* What goes wrong without the clause of NativeUnrBufferAgreement.kept on
+   the capacity. A buffer that is full at max_size E t elements can be
+   represented: its bytes may lie within the greatest distance. An append
+   there is refused by the library operation for its count. The text
+   refuses by its own max_size() where that is the same number, and
+   otherwise asks its allocator for a block beyond the greatest distance.
+   The right side is the exception NativeUnrBufferContracts.pushed_back
+   gives the text there. The two are never the same exception, whatever the
+   platforms answer. *)
+Theorem full_differs : forall E E' c t n,
+  answers_as E E' c t 0 -> Z.of_nat n = max_size E t ->
+  serve E' c 0 [Append t (S n)] <>
+  (if (Z.of_nat n =? max_frame (object_size E t))%Z then Some (ArrayLengthFailure None)
+   else serve E c 0 [Slots t (object_size E t) (Z.of_nat (S n))]).
+Proof.
+  intros E E' c t n (_ & _ & Mx & _) Full Eq.
+  pose proof (object_positive E t) as Pos. pose proof (max_size_largest E t) as Lg.
+  pose proof (max_size_distance E t) as Md.
+  assert (Lib : serve E' c 0 [Append t (S n)] =
+                Some (invalid_length E' c (Append t (S n)) (Z.of_nat (S n)) (max_size E' t))).
+  { cbn [serve demand_of]. rewrite (proj2 (Z.ltb_lt (max_size E' t) (Z.of_nat (S n)))) by lia. reflexivity. }
+  rewrite Lib in Eq. cbn [invalid_length] in Eq.
+  destruct (Z.eqb_spec (Z.of_nat n) (max_frame (object_size E t))) as [Last|More].
+  - destruct (buffer E' c); discriminate Eq.
+  - assert (Big : (difference_max < Z.of_nat (S n) * object_size E t)%Z).
+    { pose proof (Z.mul_succ_div_gt difference_max (object_size E t) Pos) as Gt.
+      assert (object_size E t * Z.succ (difference_max / object_size E t) <=
+              object_size E t * Z.of_nat (S n))%Z by (apply Z.mul_le_mono_nonneg_l; lia).
+      lia. }
+    cbn [serve demand_of] in Eq.
+    destruct (Z.ltb_spec (Z.of_nat (S n) * object_size E t) 0) as [Neg|_]; [lia|]. cbn [orb] in Eq.
+    destruct (Z.ltb_spec size_max (Z.of_nat (S n) * object_size E t)) as [Over|Within].
+    + (* More than std::size_t holds: refused before the allocator is asked. *)
+      cbn [invalid_length] in Eq. destruct (buffer E' c); [|discriminate Eq]. injection Eq as _ Es.
+      unfold size_max, difference_max, size_bits in *. lia.
+    + (* More than the greatest distance. The numbers in the two exceptions
+         agree only for an element of one byte, and there the count is
+         max_frame. *)
+      cbn [bytes] in Eq.
+      destruct (Z.ltb_spec difference_max (Z.of_nat (S n) * object_size E t)) as [_|Small]; [|lia].
+      destruct (buffer E' c); [|discriminate Eq]. injection Eq as Ew Ed.
+      assert (One : object_size E t = 1%Z).
+      { apply (Z.mul_reg_l _ _ (Z.of_nat (S n))); [lia|]. rewrite Z.mul_1_r. symmetry. exact Ew. }
+      apply More. rewrite One. unfold max_frame. rewrite Z.div_1_r.
+      unfold difference_max, size_bits in *. lia.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
