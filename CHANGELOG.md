@@ -2118,6 +2118,10 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   and `cppl-recheck` are unchanged, and so is every claim's outcome over the fixture
   suite (`unit_refutation_test`, `unit_nonlinear_arithmetic_test`,
   `unit_automation_compositions_test`, [compile time and memory](docs/evidence/1.2.0.md#compile-time-and-memory)).
+- Every compile reads the tokens of its unit in less time, also of a unit that holds no
+  C++L. For a unit that includes `<iostream>` the compiler's own process executed 2.9
+  times the instructions of 1.1.0 and now executes 1.3 times as many. The tokens read are
+  the same (`unit_lexer_test`, `negative_integer_domains`).
 - Under a memory safety profile, the compile certifies functions of a standalone scalar
   slice with the resource checker. Every other definition stays refused as not modeled.
 

@@ -17,11 +17,36 @@ namespace cppl::frontend {
 
 namespace {
 
-// Longest match wins, so longer punctuators are listed first.
-constexpr auto kPunctuators = std::to_array<std::string_view>(
-    {"<<=", ">>=", "->*", "...", "<=>", "::", "->", "++", "--", "<<", ">>", ".*", "<=", ">=", "==", "!=", "&&",
-     "||",  "+=",  "-=",  "*=",  "/=",  "%=", "^=", "&=", "|=", "##", "{",  "}",  "[",  "]",  "(",  ")",  ";",
-     ":",   "?",   ".",   "+",   "-",   "*",  "/",  "%",  "^",  "&",  "|",  "~",  "!",  "=",  "<",  ">"});
+// The punctuators of more than one character. Longest match wins, so longer ones
+// are listed first.
+constexpr auto kPunctuators =
+    std::to_array<std::string_view>({"<<=", ">>=", "->*", "...", "<=>", "::", "->", "++", "--",
+                                     "<<",  ">>",  ".*",  "<=",  ">=",  "==", "!=", "&&", "||",
+                                     "+=",  "-=",  "*=",  "/=",  "%=",  "^=", "&=", "|=", "##"});
+
+// The characters that stand second in one of them. Most punctuators of a
+// program are followed by none, and need not be looked for in the list.
+constexpr auto kSecondCharacters = [] {
+    std::array<bool, 256> second{};
+    for (const std::string_view punctuator : kPunctuators) {
+        second.at(static_cast<unsigned char>(punctuator.at(1))) = true;
+    }
+    return second;
+}();
+
+// How long the punctuator is that `text` starts with. A character that begins
+// no other token and none of the longer punctuators is one of its own.
+std::size_t punctuator_length(std::string_view text) {
+    if (text.size() < 2 || !kSecondCharacters.at(static_cast<unsigned char>(text[1]))) {
+        return 1;
+    }
+    for (const std::string_view punctuator : kPunctuators) {
+        if (text.starts_with(punctuator)) {
+            return punctuator.size();
+        }
+    }
+    return 1;
+}
 
 bool is_identifier_start(unsigned char character) {
     return std::isalpha(character) != 0 || character == '_' || character >= 0x80;
@@ -80,6 +105,11 @@ struct LiteralPrefix {
 LiteralPrefix match_literal_prefix(std::string_view text, std::size_t offset) {
     static constexpr std::array<std::string_view, 5> kEncodings = {"u8", "u", "U", "L", ""};
 
+    // No literal starts with another character than these.
+    constexpr std::string_view kFirst = "\"'uULR";
+    if (!kFirst.contains(text[offset])) {
+        return LiteralPrefix{};
+    }
     for (std::string_view encoding : kEncodings) {
         if (text.compare(offset, encoding.size(), encoding) != 0) {
             continue;
@@ -359,15 +389,7 @@ class Lexer {
             return;
         }
 
-        for (std::string_view punctuator : kPunctuators) {
-            if (text_.compare(offset_, punctuator.size(), punctuator) == 0) {
-                offset_ += punctuator.size();
-                push(TokenKind::Punctuator, start, start_column);
-                return;
-            }
-        }
-
-        ++offset_;
+        offset_ += punctuator_length(text_.substr(offset_));
         push(TokenKind::Punctuator, start, start_column);
     }
 
@@ -561,9 +583,33 @@ std::string directive_body(std::string_view directive) {
     return joined_lines(directive.substr(start), false, nullptr);
 }
 
+namespace {
+
+// Whether `text` may hold a domain token, read from its bytes alone. An `@` of
+// ordinary C++ stands in a comment or a literal, before no name of a domain,
+// and such a text need not be lexed. False only where there is none, with
+// trigraphs or without.
+bool may_write_domain(std::string_view text) {
+    for (auto at = text.find('@'); at != std::string_view::npos; at = text.find('@', at + 1)) {
+        auto end = at + 1;
+        while (end < text.size() && is_identifier_continue(static_cast<unsigned char>(text[end])))
+            ++end;
+        const auto name = text.substr(at + 1, end - at - 1);
+        if (domain_name(name) || mathematical_binder(name) || mathematical_declaration(name))
+            return true;
+        // A spliced line may stand before the name, or in the middle of it.
+        const auto rest = text.substr(end);
+        if (rest.starts_with('\\') || rest.starts_with(R"(??/)"))
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
 std::vector<std::size_t> domain_offsets(std::string_view text, bool trigraphs) {
     std::vector<std::size_t> offsets;
-    if (!text.contains('@'))
+    if (!may_write_domain(text))
         return offsets;
     std::string joined;
     std::vector<std::size_t> positions;

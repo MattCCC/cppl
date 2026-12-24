@@ -79,6 +79,26 @@ CPPL_TEST(trigraphs_precede_line_splices_only_when_enabled) {
     CPPL_CHECK(cppl::frontend::domain_offsets(text) == disabled);
 }
 
+// SPEC: CXXTYPE-008. A text is passed over unread only where no `@` of it may
+// begin a domain. The one domain of each of these texts is found, whole or
+// spliced, beside each `@` of ordinary C++.
+CPPL_TEST(the_only_domain_of_a_text_is_found) {
+    const std::string plain = "// @param x @\n[[deprecated(\"a@b\")]] int f(); @interface\n/* @\\param @Zed */\n";
+    CPPL_CHECK(cppl::frontend::domain_offsets(plain).empty());
+    CPPL_CHECK(cppl::frontend::domain_offsets(plain, true).empty());
+
+    const std::vector<std::string> domains = {"@Z", "@\\\nZ", "@Ma\\ \np", "@def", "@Ty\\\r\npe"};
+    for (const std::string& domain : domains) {
+        const std::vector<std::size_t> first{0};
+        CPPL_CHECK(cppl::frontend::domain_offsets(domain) == first);
+        CPPL_CHECK(cppl::frontend::domain_offsets(domain + " a;\n" + plain, true) == first);
+    }
+    const std::string trigraph = "@Se?"
+                                 "?/\nq<int> a;";
+    CPPL_CHECK(cppl::frontend::domain_offsets(trigraph, true) == std::vector<std::size_t>{0});
+    CPPL_CHECK(cppl::frontend::domain_offsets(trigraph).empty());
+}
+
 // SPEC: CXXTYPE-008
 CPPL_TEST(domain_tokens_in_directive_arguments) {
     const std::string text = "#if SELECT(@Z)\n#elif SELECT(@Map)\n#endif\n"
@@ -193,6 +213,51 @@ CPPL_TEST(a_directive_runs_on_over_the_lines_a_backslash_continues_it_to) {
     const Token* after = find(stream, "after");
     CPPL_CHECK(after != nullptr);
     CPPL_CHECK_EQ(stream.location_of(*after).line, 4u);
+}
+
+// C++ [lex.pptoken]: the longest sequence of characters that makes a token is
+// read, also where nothing stands between it and the next.
+CPPL_TEST(the_longest_punctuator_is_read) {
+    const std::vector<std::string> longer = {"<<=", ">>=", "->*", "...", "<=>", "::", "->", "++", "--",
+                                             "<<",  ">>",  ".*",  "<=",  ">=",  "==", "!=", "&&", "||",
+                                             "+=",  "-=",  "*=",  "/=",  "%=",  "^=", "&=", "|=", "##"};
+    std::string text;
+    std::vector<std::string> written;
+    for (const std::string& punctuator : longer) {
+        text += "a" + punctuator;
+        written.insert(written.end(), {"a", punctuator});
+    }
+    for (const char character : std::string("{}[]();:?.+-*/%^&|~!=,@$`\\><")) {
+        text += "a";
+        text += character;
+        written.insert(written.end(), {"a", std::string(1, character)});
+    }
+
+    const TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+
+    std::vector<std::string> read;
+    for (const Token& token : stream.tokens()) {
+        if (token.kind != TokenKind::EndOfFile) {
+            read.emplace_back(token.text);
+        }
+    }
+    CPPL_CHECK_EQ(read, written);
+}
+
+// C++ [lex.string], [lex.ccon]
+CPPL_TEST(a_literal_is_one_token_with_its_encoding_prefix) {
+    const std::vector<std::string> prefixes = {"", "u8", "u", "U", "L"};
+    const std::vector<std::string> bodies = {"\"a\"", "R\"(b \" c)\"", "'d'"};
+    for (const std::string& prefix : prefixes) {
+        for (const std::string& body : bodies) {
+            const std::string text = "x " + prefix + body + " y";
+            const TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+            CPPL_CHECK_EQ(stream.tokens().size(), std::size_t{4});
+            const Token& literal = stream.tokens().at(1);
+            CPPL_CHECK_EQ(std::string(literal.text), prefix + body);
+            CPPL_CHECK(literal.kind == (body == "'d'" ? TokenKind::CharLiteral : TokenKind::StringLiteral));
+        }
+    }
 }
 
 CPPL_TEST(text_inside_literals_is_not_code) {
