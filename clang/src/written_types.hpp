@@ -8,6 +8,14 @@
 // Clang, so only that spelling names one (SPEC.md REFINE-004).
 namespace cppl::clangbridge::detail {
 
+// A type, and the declaration or the expression that writes it.
+struct WrittenType {
+    CXCursor owner;
+    CXType type;
+};
+
+std::optional<WrittenType> computed_from(CXCursor owner, CXType written);
+
 std::optional<CXCursor> written_family(CXCursor owner, CXType written, CXCursor declaration,
                                        std::optional<CXCursor> occurrence);
 

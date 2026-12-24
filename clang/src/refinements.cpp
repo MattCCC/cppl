@@ -397,8 +397,11 @@ std::string unfollowed_spelling(CXType written) {
            "refinement or its base type directly";
 }
 
+namespace {
+
 // The refinements a declaration's written type names, outermost first (SPEC.md
-// 17, 18).
+// 17, 18). With `computed`, a type that `auto` or `decltype` computes is read
+// where it is written.
 //
 // Clang canonicalizes `Percentage` to `int`, which is exactly right for the
 // runtime program and loses the verification-level identity, so the alias
@@ -410,9 +413,10 @@ std::string unfollowed_spelling(CXType written) {
 // values are not reachable through the type. They stand as the declaration's own
 // leading children, after the reference to the alias template, where Clang has
 // already evaluated them.
-std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(CXCursor declared, CXType written,
-                                                                         const RefinementScope& known,
-                                                                         std::span<const CXCursor>* applications) {
+std::expected<std::vector<Refinement>, RefinementFailure> named_refinements(CXCursor declared, CXType written,
+                                                                            const RefinementScope& known,
+                                                                            std::span<const CXCursor>* applications,
+                                                                            bool computed) {
     const auto fail = [](Category category, std::string message) {
         return std::unexpected(RefinementFailure{category, std::move(message)});
     };
@@ -429,6 +433,16 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(CXCurso
     IndexBindings outer_bindings;
     std::vector<CXCursor> visited;
     for (unsigned step = 0; step < kMaxExpressionDepth; ++step) {
+        if (const auto origin = computed ? computed_from(argument_owner, written) : std::nullopt) {
+            argument_owner = origin->owner;
+            written = clang_getNonReferenceType(origin->type);
+            // The operands of a construction are no indices of its type.
+            arguments = clang_isExpression(clang_getCursorKind(argument_owner)) != 0
+                            ? std::vector<source::RefinementIndex>{}
+                            : refinement_arguments(argument_owner, values);
+            outer_bindings.clear();
+            continue;
+        }
         std::optional<CXCursor> occurrence;
         if (applications && step == 0 && !applications->empty())
             occurrence = applications->front();
@@ -552,6 +566,23 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(CXCurso
         outer_bindings = std::move(bindings);
     }
     return fail(Category::UnsupportedSemantics, "refinement alias chain exceeds the analysis limit");
+}
+
+} // namespace
+
+// The refinements `written`, the type `declared` writes, names. One that
+// `decltype` computes is refused.
+std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(CXCursor declared, CXType written,
+                                                                         const RefinementScope& known,
+                                                                         std::span<const CXCursor>* applications) {
+    return named_refinements(declared, written, known, applications, false);
+}
+
+// The refinements of the whole object `declaration` declares, whose type is
+// followed as that of the elements of a sequence is (written_element_type).
+std::expected<std::vector<Refinement>, RefinementFailure> object_refinements(CXCursor declaration,
+                                                                             const RefinementScope& known) {
+    return named_refinements(declaration, clang_getCursorType(declaration), known, nullptr, true);
 }
 
 // The element type of a modeled sequence as `written` spells it, with the

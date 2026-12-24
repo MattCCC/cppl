@@ -212,12 +212,6 @@ bool spells(CXType spelled, CXType element) {
            clang_equalTypes(clang_getUnqualifiedType(canonical), clang_getUnqualifiedType(element)) != 0;
 }
 
-// A type, and the declaration that writes it.
-struct WrittenType {
-    CXCursor owner;
-    CXType type;
-};
-
 // The variable, parameter or member `expression` names, with the type it is
 // declared to have.
 std::optional<WrittenType> named_object(CXCursor expression) {
@@ -283,6 +277,14 @@ std::optional<WrittenType> spelled_at(CXCursor value, CXType written) {
 
 } // namespace
 
+// Where the type is written that `written`, which `owner` writes as `auto` or as
+// `decltype(E)`, stands for. Nothing for any other type and for an expression
+// that does not lead there.
+std::optional<WrittenType> computed_from(CXCursor owner, CXType written) {
+    const auto value = typed_by(owner, written);
+    return value ? spelled_at(*value, written) : std::nullopt;
+}
+
 // The same argument as it is spelled where aliases and alias templates lead,
 // which keeps the alias a refinement is named by. Clang canonicalizes
 // `std::vector<Positive>` to `std::vector<int>`, the runtime type, and loses it.
@@ -305,12 +307,10 @@ CXType written_element_type(CXCursor owner, CXType written) {
             written = clang_Type_getNamedType(written);
             continue;
         }
-        if (const auto value = typed_by(owner, written)) {
-            if (const auto origin = spelled_at(*value, written)) {
-                owner = origin->owner;
-                written = origin->type;
-                continue;
-            }
+        if (const auto origin = computed_from(owner, written)) {
+            owner = origin->owner;
+            written = origin->type;
+            continue;
         }
         const CXCursor declaration = clang_getTypeDeclaration(written);
         // A substituted template parameter leads to no declaration, and

@@ -141,6 +141,7 @@ tests:
   positive:
     - tests/fixtures/element_spellings.cpp
     - tests/fixtures/element_spellings_unrefined.cpp
+    - tests/fixtures/container_refinements.cpp
     - tests/fixtures/containers.cpp
     - tests/fixtures/container_crossings.cpp
     - tests/fixtures/container_array_empty.cpp
@@ -213,6 +214,10 @@ tests:
     - tests/negative/element_spellings.sh
     - tests/fixtures/negative/element_spellings/false_contracts.cpp
     - tests/fixtures/negative/element_spellings/false_views.cpp
+    - tests/negative/container_refinements.sh
+    - tests/fixtures/negative/container_refinements/changed.cpp
+    - tests/fixtures/negative/container_refinements/made.cpp
+    - tests/fixtures/negative/container_refinements/views.cpp
     - tests/fixtures/negative/sequence_attack_first_of_empty.cpp
     - tests/fixtures/negative/sequence_attack_iterator.cpp
     - tests/fixtures/negative/sequence_attack_last_of_empty.cpp
