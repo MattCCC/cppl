@@ -1041,6 +1041,9 @@ but after a line comment. A proposition that holds a quantifier is kept as
 written, from its first word to its last; the names, the commas and the other
 premises of its clause, and the line breaks between its premises, are laid out
 as in one without a quantifier, `expects (h : forall (T x) { P }, k : a == b)`.
+The body of a definition is kept as written too, from its first word to its `;`,
+where a quantifier in it stands beside another proposition or within one; a body
+that is one quantified proposition is laid out, `= forall(T x) { P };`.
 
 No comment is dropped, and one between clauses or between arms keeps its place.
 On the line of the declarator, of a clause's `)`, of the `;` of an arm, or of

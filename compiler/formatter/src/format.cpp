@@ -35,6 +35,7 @@ using detail::declaration_start;
 using detail::directive_spells_cppl;
 using detail::gap_on_line;
 using detail::keeps_every_byte;
+using detail::kept_definition_bodies;
 using detail::keyword_spelling;
 using detail::kIndentWidth;
 using detail::lay_out_clauses;
@@ -199,6 +200,10 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         if (directive_spells_cppl(request.text.substr(directive.span.offset, directive.span.length))) {
             cppl_spans.push_back(directive.span);
         }
+    }
+    for (const CpplStatement& body : kept_definition_bodies(request.text, stream)) {
+        cppl_spans.push_back(body.span);
+        statements.push_back(body);
     }
 
     // A declaration led by a macro whose expansion the formatter cannot see

@@ -360,6 +360,12 @@ std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>&
             case Form::Word: // line breaks too: nothing in the span is laid out by the copy
                 copy.replace(span.offset, span.length, std::string(span.length - 1, 'x') + ';');
                 break;
+            case Form::Body: {
+                std::string line(std::min(text.find('\n', span.offset), last) - span.offset, 'x');
+                line.resize(span.length - 1, ' ');
+                copy.replace(span.offset, span.length, line + ';');
+                break;
+            }
         }
     }
     return copy;

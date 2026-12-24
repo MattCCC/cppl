@@ -3057,6 +3057,10 @@ format-check-names-each-file	tools/cppl-format/main.cpp	std::cerr << "cppl-forma
 format-closing-angle-brackets-kept-apart	compiler/formatter/src/format_clang.cpp	(before.ends_with('>') && after.starts_with('>'))	(before.ends_with('>') && after.starts_with(">>"))	^formatter_test$
 format-global-name-kept-off-an-angle-bracket	compiler/formatter/src/format_clang.cpp	(before.ends_with('<') && after.starts_with("::"))	(before.ends_with("<<") && after.starts_with("::"))	^formatter_test$
 format-space-between-angle-brackets-there	compiler/formatter/src/format_clang.cpp	if (edit.replacement != given) {	if (edit.replacement != given || !given.empty()) {	^formatter_test$
+format-definition-body-kept	compiler/formatter/src/format.cpp	cppl_spans.push_back(body.span);	static_cast<void>(body);	^formatter_test$
+format-definition-of-one-quantifier-laid-out	compiler/formatter/src/format_clauses.cpp	if ((quantified && outside > 1) ||	if ((quantified && outside > 0) ||	^formatter_test$
+format-definition-quantifier-within-another	compiler/formatter/src/format_clauses.cpp	const std::size_t rest = quantified ? first.end() : first.offset;	const std::size_t rest = quantified ? tokens[index].span.offset : first.offset;	^formatter_test$
+format-definition-measured-by-its-first-line	compiler/formatter/src/format_clang.cpp	std::string line(std::min(text.find('\n', span.offset), last) - span.offset, 'x');	std::string line(1, 'x');	^formatter_test$
 format-equals-joined-to-a-type	compiler/formatter/src/format_clang.cpp	joined = frontend::joined_equals(tokens, index)) {	joined = frontend::joined_equals(tokens, index + tokens.size())) {	^formatter_test$
 joined-equals-follow-a-type-word	compiler/frontend/src/type_arguments.cpp	tokens[at - 2].is_punctuator("@") && tokens[at - 2].span.end() == tokens[at - 1].span.offset;	!tokens[at - 2].is(TokenKind::EndOfFile);	^unit_recognizer_test$
 joined-equals-word-beside-its-sign	compiler/frontend/src/type_arguments.cpp	tokens[at - 2].span.end() == tokens[at - 1].span.offset;	tokens[at - 2].span.end() <= tokens[at - 1].span.offset;	^unit_recognizer_test$

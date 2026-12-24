@@ -2076,6 +2076,10 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   second as a digraph, so a unit compiled with `-std=c++98` was refused once it
   was formatted. A space that parts them now stays (GRAMMAR.md section 49,
   `formatter_test`, `conformance_standard_modes`).
+- `cppl-format` closed up the quantifiers in the body of a definition that joins
+  several, `(forall(T a){P} && forall(T b){Q}) && R`, and gave the last one a
+  block. Such a body is now kept as written; one that is a single quantified
+  proposition is laid out as before (GRAMMAR.md section 49, `formatter_test`).
 - The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
   order and a second `proves`, `invariant` or `decreases` name SPEC.md
   CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit
