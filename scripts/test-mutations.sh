@@ -3302,6 +3302,11 @@ math-observed-premise-polarity	compiler/artifact/src/evidence_scalar.cpp	if (rew
 math-rigid-set-guard	compiler/artifact/src/evidence_collections.cpp	(guard || infer_type(n.parts[0], context).tag == "map"))	(infer_type(n.parts[0], context).tag == "map"))	^e2e_math_types$
 math-rigid-set-level	compiler/artifact/src/evidence_telescopes.cpp	t.tag == "seq" || t.tag == "sized" || t.tag == "set" || t.tag == "map"	t.tag == "seq" || t.tag == "sized" || t.tag == "map"	^e2e_math_types$
 converted-booleans-opposite-sense	compiler/automation/src/converted_booleans.cpp	const bool equal = (comparison->op == k::PrimOp::Equal) == (stated->value == 1);	const bool equal = comparison->op == k::PrimOp::Equal;	^unit_arithmetic_test$
+converted-negation-read	compiler/automation/src/converted_booleans.cpp	negates = negates || (converts && step->op == k::PrimOp::Not);	negates = negates || (false && converts && step->op == k::PrimOp::Not);	^(unit_arithmetic_test|e2e_builtin_expect)$
+converted-negation-after-a-constant	compiler/automation/src/converted_booleans.cpp	if (std::holds_alternative<k::Literal>(lhs->node))	if (false && std::holds_alternative<k::Literal>(lhs->node))	^(unit_arithmetic_test|e2e_builtin_expect)$
+converted-negation-either-value	compiler/automation/src/converted_booleans.cpp	for (const k::Wide value : {k::Wide{1}, k::Wide{0}}) {	for (const k::Wide value : {k::Wide{1}}) {	^(unit_arithmetic_test|e2e_builtin_expect)$
+converted-negation-other-value	compiler/automation/src/converted_booleans.cpp	auto opposite = substituted(fact.proposition, hypothesis(1), boolean, 1 - value, hypothesis(0));	auto opposite = substituted(fact.proposition, hypothesis(1), boolean, value, hypothesis(0));	^(unit_arithmetic_test|e2e_builtin_expect)$
+converted-negation-beside-its-opposite	compiler/automation/src/converted_booleans.cpp	if (stated_anywhere(valued(*boolean, value)))	if (stated_anywhere(valued(*boolean, value)) || stated_anywhere(valued(*boolean, 1 - value)))	^(unit_arithmetic_test|e2e_builtin_expect)$
 friend-specifier-skipped	compiler/frontend/src/recognizer.cpp	tokens[index - 1].is_identifier("friend")) {	false) {	^e2e_clause_placement$
 friend-verified-refused	compiler/frontend/src/recognizer_state.hpp	if (refuse_unsupported && written_between(tokens, specifiers_start(tokens, index), *name, "friend")) {	if (false) {	^e2e_clause_placement$
 MUTATIONS

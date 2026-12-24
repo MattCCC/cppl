@@ -56,17 +56,37 @@ for standard in c++17 c++20 c++23; do
     "$run/tested-$standard"
 done
 
-for standard in c++17 c++20 c++23 c++26; do
-    if ! "$CPPL" "-std=$standard" "$FIXTURES/builtin_expect_constants.cpp" -o "$run/constants-$standard" \
-        "--cppl-emit-evidence=$run/constants-$standard.ev" > "$run/constants-$standard.log" 2>&1; then
-        echo "builtin_expect_constants.cpp was refused ($standard)" >&2
-        cat "$run/constants-$standard.log" >&2
+# Every integer constant expression is an expectation, and a condition under a
+# hint says what it says without one: `likely(!b)` compares a converted `!b`
+# with 0, which is the value of `b`.
+for name in builtin_expect_constants converted_negations; do
+    for standard in c++17 c++20 c++23 c++26; do
+        output="$run/$name-$standard"
+        if ! "$CPPL" "-std=$standard" "$FIXTURES/$name.cpp" -o "$output" "--cppl-emit-evidence=$output.ev" \
+            > "$output.log" 2>&1; then
+            echo "$name.cpp was refused ($standard)" >&2
+            cat "$output.log" >&2
+            exit 1
+        fi
+        "$RECHECK" "$output.ev" > "$output.recheck"
+        grep -Eq '^cppl-recheck: ([1-9][0-9]*) proven assumption-free, .* 0 trusted, 0 rejected of \1 obligations' \
+            "$output.recheck"
+        "$output"
+    done
+done
+
+if "$CPPL" -std=c++20 "$FIXTURES/negative/converted_negations.cpp" -o "$run/negations" > "$run/negations.log" 2>&1; then
+    echo "a contract that states the opposite of its condition was accepted" >&2
+    exit 1
+fi
+test ! -e "$run/negations"
+for function in 7:5-hinted 16:5-hinted_against 25:5-hinted_conjunction 34:5-converted 43:5-compared 53:5-supposed; do
+    if ! grep -qF "converted_negations.cpp:${function%%-*}: error [proof-failure]: verified function '${function#*-}' does not satisfy its contract" \
+        "$run/negations.log"; then
+        echo "${function#*-} was not refused for its contract" >&2
+        cat "$run/negations.log" >&2
         exit 1
     fi
-    "$RECHECK" "$run/constants-$standard.ev" > "$run/constants-$standard.recheck"
-    grep -Eq '^cppl-recheck: ([1-9][0-9]*) proven assumption-free, .* 0 trusted, 0 rejected of \1 obligations' \
-        "$run/constants-$standard.recheck"
-    "$run/constants-$standard"
 done
 
 refuse() {

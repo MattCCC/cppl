@@ -125,27 +125,47 @@ std::optional<std::pair<k::Proposition, k::ProofTerm>> substituted(const k::Prop
     return std::pair{std::move(instance), std::move(proof)};
 }
 
+k::ProofTerm hypothesis(std::uint32_t index) {
+    return k::ProofTerm::hypothesis(k::HypothesisIndex{index});
+}
+
+// Evidence for any goal from evidence for `fact`, which arithmetic refutes, or
+// nothing where it does not.
+std::optional<k::ProofTerm> refuted(Refuter& refuter, std::span<const k::Type> binders, k::Proposition fact,
+                                    k::ProofTerm evidence) {
+    const std::array<k::Proposition, 1> stated{fact};
+    auto certificate = refuter.refute(binders, stated, k::Proposition::falsity());
+    if (!certificate)
+        return std::nullopt;
+    std::vector<k::ArithmeticFact> facts;
+    facts.push_back(k::ArithmeticFact{std::move(fact), k::Box<k::ProofTerm>{std::move(evidence)}});
+    return k::ProofTerm::falsity_elimination(
+        k::ProofTerm::linear_arithmetic(std::move(facts), std::move(*certificate)));
+}
+
+// Evidence for `boolean == value` by cases on `boolean`, from `impossible`,
+// which closes any goal under the hypothesis that it has the other value.
+k::ProofTerm by_cases(const k::Term& boolean, k::Wide value, k::ProofTerm impossible) {
+    auto when_true = k::ProofTerm::implication_introduction(valued(boolean, value), hypothesis(0));
+    auto when_false = k::ProofTerm::implication_introduction(valued(boolean, 1 - value), std::move(impossible));
+    if (value == 0)
+        std::swap(when_true, when_false);
+    return k::ProofTerm::conditional_elimination(kTruth, boolean, truth(1), truth(0),
+                                                 k::shift(valued(boolean, value), 1), std::move(when_true),
+                                                 std::move(when_false));
+}
+
 // Evidence, under the hypotheses `fact` (index 2) and `known == value`
 // (index 1) and `other == opposite` (index 0), that these cannot all hold.
 std::optional<k::ProofTerm> impossible(Refuter& refuter, std::span<const k::Type> binders, const k::Proposition& fact,
                                        const k::Term& known, k::Wide value, const k::Term& other, k::Wide opposite) {
-    const auto hypothesis = [](std::uint32_t index) {
-        return k::ProofTerm::hypothesis(k::HypothesisIndex{index});
-    };
     auto first = substituted(fact, hypothesis(2), known, value, hypothesis(1));
     if (!first)
         return std::nullopt;
     auto both = substituted(first->first, std::move(first->second), other, opposite, hypothesis(0));
     if (!both)
         return std::nullopt;
-    const std::array<k::Proposition, 1> stated{both->first};
-    auto certificate = refuter.refute(binders, stated, k::Proposition::falsity());
-    if (!certificate)
-        return std::nullopt;
-    std::vector<k::ArithmeticFact> facts;
-    facts.push_back(k::ArithmeticFact{std::move(both->first), k::Box<k::ProofTerm>{std::move(both->second)}});
-    return k::ProofTerm::falsity_elimination(
-        k::ProofTerm::linear_arithmetic(std::move(facts), std::move(*certificate)));
+    return refuted(refuter, binders, std::move(both->first), std::move(both->second));
 }
 
 // Evidence for `other == result` from evidence for `fact`, which relates
@@ -156,29 +176,75 @@ std::optional<k::ProofTerm> impossible(Refuter& refuter, std::span<const k::Type
 std::optional<k::ProofTerm> derived(Refuter& refuter, std::span<const k::Type> binders, const k::ArithmeticFact& fact,
                                     const k::ArithmeticFact& stated, const k::Term& known, k::Wide value,
                                     const k::Term& other, k::Wide result) {
-    const auto conclusion = valued(other, result);
-    const auto branch_case = [&](k::Wide branch) -> std::optional<k::ProofTerm> {
-        auto proof = branch == result ? std::optional<k::ProofTerm>{k::ProofTerm::hypothesis(k::HypothesisIndex{0})}
-                                      : impossible(refuter, binders, fact.proposition, known, value, other, branch);
-        if (!proof)
-            return std::nullopt;
-        return k::ProofTerm::implication_introduction(valued(other, branch), std::move(*proof));
-    };
-    auto when_true = branch_case(1);
-    if (!when_true)
+    auto opposite = impossible(refuter, binders, fact.proposition, known, value, other, 1 - result);
+    if (!opposite)
         return std::nullopt;
-    auto when_false = branch_case(0);
-    if (!when_false)
-        return std::nullopt;
-    auto body = k::ProofTerm::conditional_elimination(kTruth, other, truth(1), truth(0), k::shift(conclusion, 1),
-                                                      std::move(*when_true), std::move(*when_false));
     const auto premise = valued(known, value);
-    const auto step = k::Proposition::implication(premise, conclusion);
+    const auto step = k::Proposition::implication(premise, valued(other, result));
     const auto lemma = k::Proposition::implication(fact.proposition, step);
     auto proof = k::ProofTerm::implication_introduction(
-        fact.proposition, k::ProofTerm::implication_introduction(premise, std::move(body)));
+        fact.proposition,
+        k::ProofTerm::implication_introduction(premise, by_cases(other, result, std::move(*opposite))));
     auto applied = k::ProofTerm::implication_elimination(lemma, std::move(proof), *fact.evidence);
     return k::ProofTerm::implication_elimination(step, std::move(applied), *stated.evidence);
+}
+
+// `b` where `side` is a conversion of `!b` to an integer type, through any
+// further conversions and negations around them. Arithmetic reads `T(b)` as the
+// value of `b`, and `!b` as a Boolean of its own.
+std::optional<k::Term> converted_negation(const k::Context& context, std::span<const k::Type> binders,
+                                          const k::Term& side) {
+    const k::Term* term = &side;
+    bool converts = false;
+    bool negates = false;
+    while (const auto* step = std::get_if<k::Prim>(&term->node)) {
+        if (step->arguments.size() != 1 || (step->op != k::PrimOp::Convert && step->op != k::PrimOp::Not))
+            break;
+        converts = converts || step->op == k::PrimOp::Convert;
+        negates = negates || (converts && step->op == k::PrimOp::Not);
+        term = &step->arguments.front();
+    }
+    if (!negates || !plain(*term))
+        return std::nullopt;
+    const auto type = k::type_of(context, binders, *term);
+    return type && *type == kTruth ? std::optional{*term} : std::nullopt;
+}
+
+// The Boolean `b` where `fact` compares a conversion of `!b` with a constant,
+// `T(!b) != 0` or `T(!b) == 1`, or states such a comparison true or false.
+std::optional<k::Term> negation_compared(const k::Context& context, std::span<const k::Type> binders,
+                                         const k::Proposition& fact) {
+    const auto* equality = std::get_if<k::Eq>(&fact.node);
+    if (equality == nullptr || !equality->type.is_integer())
+        return std::nullopt;
+    const k::Term* lhs = &equality->lhs;
+    const k::Term* rhs = &equality->rhs;
+    if (const auto* comparison = std::get_if<k::Prim>(&lhs->node);
+        comparison != nullptr && k::is_comparison(comparison->op) && comparison->arguments.size() == 2) {
+        lhs = &comparison->arguments[0];
+        rhs = &comparison->arguments[1];
+    }
+    if (std::holds_alternative<k::Literal>(lhs->node))
+        std::swap(lhs, rhs);
+    return std::holds_alternative<k::Literal>(rhs->node) ? converted_negation(context, binders, *lhs) : std::nullopt;
+}
+
+// `boolean == value` with evidence, where arithmetic refutes `fact` with the
+// other value in the place of `boolean`. Closed as the implication
+// `fact -> boolean == value` and applied, as `derived` is.
+std::optional<k::ArithmeticFact> decided(Refuter& refuter, std::span<const k::Type> binders,
+                                         const k::ArithmeticFact& fact, const k::Term& boolean, k::Wide value) {
+    auto opposite = substituted(fact.proposition, hypothesis(1), boolean, 1 - value, hypothesis(0));
+    auto impossible =
+        opposite ? refuted(refuter, binders, std::move(opposite->first), std::move(opposite->second)) : std::nullopt;
+    if (!impossible)
+        return std::nullopt;
+    const auto conclusion = valued(boolean, value);
+    auto proof =
+        k::ProofTerm::implication_introduction(fact.proposition, by_cases(boolean, value, std::move(*impossible)));
+    return k::ArithmeticFact{
+        conclusion, k::Box<k::ProofTerm>{k::ProofTerm::implication_elimination(
+                        k::Proposition::implication(fact.proposition, conclusion), std::move(proof), *fact.evidence)}};
 }
 
 } // namespace
@@ -186,17 +252,32 @@ std::optional<k::ProofTerm> derived(Refuter& refuter, std::span<const k::Type> b
 std::vector<k::ArithmeticFact> converted_boolean_facts(Refuter& refuter, std::span<const k::Type> binders,
                                                        const std::vector<k::ArithmeticFact>& known) {
     std::vector<k::ArithmeticFact> found;
-    std::vector<std::pair<std::size_t, Related>> relations;
-    for (std::size_t index = 0; index < known.size(); ++index) {
-        if (auto relation = related(refuter.context(), binders, known[index].proposition))
-            relations.emplace_back(index, std::move(*relation));
-    }
-    if (relations.empty())
-        return found;
     const auto stated_anywhere = [&](const k::Proposition& proposition) {
         return std::ranges::contains(known, proposition, &k::ArithmeticFact::proposition) ||
                std::ranges::contains(found, proposition, &k::ArithmeticFact::proposition);
     };
+    std::vector<std::pair<std::size_t, Related>> relations;
+    for (std::size_t index = 0; index < known.size(); ++index) {
+        const k::Proposition& proposition = known[index].proposition;
+        if (auto relation = related(refuter.context(), binders, proposition)) {
+            relations.emplace_back(index, std::move(*relation));
+            continue;
+        }
+        const auto boolean = negation_compared(refuter.context(), binders, proposition);
+        // Where the other value is stated, the one the fact decides refutes it.
+        for (const k::Wide value : {k::Wide{1}, k::Wide{0}}) {
+            if (!boolean || found.size() >= kMaxConvertedBooleanFacts)
+                break;
+            if (stated_anywhere(valued(*boolean, value)))
+                continue;
+            if (auto fact = decided(refuter, binders, known[index], *boolean, value)) {
+                found.push_back(std::move(*fact));
+                break;
+            }
+        }
+    }
+    if (relations.empty())
+        return found;
     // A derived value may decide a further relation; each round reads the
     // facts the one before it found, and a round that finds none ends it.
     for (bool progress = true; progress && found.size() < kMaxConvertedBooleanFacts;) {
