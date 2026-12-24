@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace recognizer_test_detail;
@@ -523,6 +524,42 @@ CPPL_TEST(a_let_annotation_closed_by_an_angle_ends_before_the_equals_sign) {
     CPPL_CHECK_EQ(statements[2].evidence, std::string("f"));
     CPPL_CHECK_EQ(spelled(statements[3].proposition), std::string("size(@Seq<int>{}) >= 0u"));
     CPPL_CHECK_EQ(statements[3].evidence, std::string("lemma"));
+}
+
+// A comparison among type arguments stands in parentheses and closes none of
+// them, and the arguments of a template among them close before they do. Two
+// comparisons open and close no arguments, and a `=` inside brackets ends no
+// annotation. A list that its statement leaves open ends at no later `>=`.
+CPPL_TEST(a_let_annotation_ends_where_its_type_arguments_do) {
+    const std::string text = "proof b(unsigned x)\n    proves (second(x))\n{\n"
+                             "    let i:@Fin<(x > 1u ? x : 2u)>=j;\n"
+                             "    let p:@Seq<std::pair<int, @Seq<int>>>=q;\n"
+                             "    let v:@Map<int, std::vector<int>>=w;\n"
+                             "    let o : @Seq<int = r;\n"
+                             "    let c : x >= y || x < y || y >= x = lemma(x);\n"
+                             "    let d : holds(@Seq<int>= s) = lemma(x);\n"
+                             "    exact c;\n}\n";
+    Recognized result;
+    recognize(text, result);
+    CPPL_CHECK(!result.engine.has_errors());
+    const auto& statements = result.syntax.proofs[0].statements;
+    const std::vector<std::pair<std::string, std::string>> expected = {
+        {"@Fin<(x > 1u ? x : 2u)>", "j"},          {"@Seq<std::pair<int, @Seq<int>>>", "q"},
+        {"@Map<int, std::vector<int>>", "w"},      {"@Seq<int", "r"},
+        {"x >= y || x < y || y >= x", "lemma(x)"}, {"holds(@Seq<int>= s)", "lemma(x)"},
+    };
+    CPPL_CHECK_EQ(statements.size(), expected.size() + 1);
+    for (std::size_t index = 0; index < expected.size(); ++index) {
+        const cppl::source::ByteSpan annotation = statements[index].proposition;
+        const cppl::source::ByteSpan value = statements[index].value;
+        CPPL_CHECK_EQ(text.substr(annotation.offset, annotation.length), expected[index].first);
+        CPPL_CHECK_EQ(text.substr(value.offset, value.length), expected[index].second);
+    }
+
+    // `@` and the word of a type stand together.
+    Recognized apart;
+    recognize("proof b(unsigned x)\n    proves (second(x))\n{\n    let t : @ Seq<int>= s;\n    exact t;\n}\n", apart);
+    CPPL_CHECK(apart.engine.has_errors());
 }
 
 // A `<` directly after a mathematical type word opens type arguments, so the

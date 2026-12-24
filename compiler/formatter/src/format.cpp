@@ -57,7 +57,7 @@ using detail::spans_overlap;
 using detail::splits_operator;
 using detail::template_header_break;
 using detail::touches_as_written;
-using detail::type_braces_as_parentheses;
+using detail::type_brackets_as_parentheses;
 using detail::widen_over_whitespace;
 
 namespace {
@@ -147,7 +147,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     // clang-format reads a C++L connective as the C++ tokens it is written
     // with and would space them apart; no edit of its may touch one.
     const std::vector<std::size_t> joints = operator_joints(stream);
-    const std::string cpp_text = type_braces_as_parentheses(request.text, stream);
+    const std::string cpp_text = type_brackets_as_parentheses(request.text, stream);
     const PredicateLayout predicates = lay_out_predicates(reading, request.text, cpp_text, clauses,
                                                           request.clang_format, style_config, stem, result.diagnostics);
 

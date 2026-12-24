@@ -1000,9 +1000,11 @@ inside a raw string too, where C++ reads either as one new-line. Clauses require
 space before `(`, occur on continuation lines, and stand in grammar order. A contracted body's `{` is on the next line at declaration
 indentation. The braces of a dependent type open no block: they are closed up
 as its parentheses are, `@Sigma(@Z n){@N} x`, also where the type is the result
-of a definition. Other braces follow `.clang-format`. The keyword of `cases`,
-`decompose` or `induction`, its subject and the `{` of its arms stand on one
-line, `cases f {`, one space apart, with the subject kept as written; after a
+of a definition. The `=` after the arguments of a type is a token of its own
+(§3.1) and spaced as one, `@def same(@Seq<@Z> s) : @Seq<@Z> = s;`, also where the
+source joins it to their `>`. Other braces follow `.clang-format`. The keyword of
+`cases`, `decompose` or `induction`, its subject and the `{` of its arms stand on
+one line, `cases f {`, one space apart, with the subject kept as written; after a
 line comment the `{` begins the next line at the keyword's indentation. A
 binding's header is one line too, `let h : P = ` or `let h = `, with the
 annotation kept as written and the `{` of a body on that line, wherever the

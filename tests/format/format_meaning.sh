@@ -283,6 +283,15 @@ laid_out quantified_premises 1 '    expects (mono : forall(@N x,@N y){x<=y ==> f
 laid_out quantified_premises 1 '    expects (i < k, a : forall(@N j){j<k ==> P(j)}, m > k)'
 laid_out quantified_premises 1 '    expects (l : a < b, g : c > b)'
 
+# A `=` that C++ joins to the `>` of a type's arguments is a token of its own,
+# after the result of a definition and after the annotation of a binding.
+roundtrip joined_equals
+laid_out joined_equals 1 '@def same(@Seq<@Z> s) : @Seq<@Z> = s;'
+laid_out joined_equals 1 '@def nested(@Seq<@Seq<@Z>> s) : @Seq<@Seq<@Z>> = s;'
+laid_out joined_equals 1 '@def small(@N n, @Fin<n> i) : @Fin<n> = i;'
+laid_out joined_equals 1 '    let t : @Seq<@Z> = same(s);'
+laid_out joined_equals 1 '    let u : @Seq<@Seq<@Z>> = nested(@Seq<@Seq<@Z>>{t});'
+
 # The productions no unit above has. What follows the clauses, a
 # mem-initializer, `= 0` or a `try` block, stays on the line of the last one,
 # and the statement after `by` is kept as written.

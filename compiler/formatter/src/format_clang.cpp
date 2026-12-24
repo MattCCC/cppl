@@ -7,6 +7,7 @@
 #include "cppl/formatter/canonical_style.hpp"
 #include "cppl/formatter/format.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/frontend/type_arguments.hpp"
 #include "cppl/source/location.hpp"
 #include "format_detail.hpp"
 
@@ -376,8 +377,11 @@ namespace detail {
 // proposition (GRAMMAR.md 3.1), but clang-format reads them as a function's
 // body or a braced list: it parts them from the parenthesis before them, and
 // after a definition's `:` it gives them lines of their own. It is handed
-// parentheses instead, which it closes up. Every offset stays what it was.
-std::string type_braces_as_parentheses(std::string_view text, const frontend::TokenStream& stream) {
+// parentheses instead, which it closes up, and for the angle brackets of a type
+// whose last one C++ joins to a `=`, `: @Seq<@Z>= s`, where it would lay out one
+// token and the frontend reads two (`joined_equals`). Every offset stays what it
+// was.
+std::string type_brackets_as_parentheses(std::string_view text, const frontend::TokenStream& stream) {
     const std::vector<frontend::Token>& tokens = stream.tokens();
     // The token closing each parenthesis and brace, or 0 where none does.
     std::vector<std::size_t> closing(tokens.size(), 0);
@@ -403,6 +407,12 @@ std::string type_braces_as_parentheses(std::string_view text, const frontend::To
         if (brace < tokens.size() && tokens[brace].is_punctuator("{") && closing[brace] != 0) {
             laid_out[tokens[brace].span.offset] = '(';
             laid_out[tokens[closing[brace]].span.offset] = ')';
+        }
+    }
+    for (std::size_t index = 0; index < tokens.size(); ++index) {
+        if (const std::optional<frontend::JoinedEquals> joined = frontend::joined_equals(tokens, index)) {
+            laid_out[tokens[index].span.offset] = '(';
+            laid_out[tokens[joined->token].span.offset + joined->closing - 1] = ')';
         }
     }
     return laid_out;

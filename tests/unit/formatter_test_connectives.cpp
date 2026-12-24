@@ -138,6 +138,38 @@ CPPL_TEST(the_braces_of_a_dependent_type_open_no_block) {
     CPPL_CHECK_EQ(without_whitespace(format_text(unclosed)), without_whitespace(unclosed));
 }
 
+// GRAMMAR.md 3.1, 49: C++ reads the `>` that closes a type's arguments and a
+// `=` after it as one operator, C++L as two tokens, and the `=` is spaced as
+// after any other type. A comparison that ends in `=` stays whole, and a type
+// that nothing closes changes nothing.
+CPPL_TEST(an_equals_sign_joined_to_the_arguments_of_a_type_is_spaced) {
+    const std::string input = "@def same(@Seq<@Z> s):@Seq<@Z>=s;\n"
+                              "@def nested(@Seq<@Seq<@Z>> s):@Seq<@Seq<@Z>>=s;\n"
+                              "@def deep(@Seq<@Seq<@Seq<@Z>>> s):@Seq<@Seq<@Seq<@Z>>>=s;\n"
+                              "@def mapped(@Map<@Z,@Fn<@N,@Z>> m) : @Map<@Z,@Fn<@N,@Z>>= m;\n"
+                              "@def small(@N n,@Fin<n+@N(1)> i):@Fin<n+@N(1)>=i;\n"
+                              "@lift speed(Moving l):@Seq<@Z>=once(l);\n"
+                              "@def least(@Z a,@Z b):@Prop=a>=b;\n"
+                              "law bound(@Seq<@Z> s) proves(s==s){let t:@Seq<@Z>=s;let u:@Seq<@Seq<@Z>>=w;}\n";
+    const std::string expected = "@def same(@Seq<@Z> s) : @Seq<@Z> = s;\n"
+                                 "@def nested(@Seq<@Seq<@Z>> s) : @Seq<@Seq<@Z>> = s;\n"
+                                 "@def deep(@Seq<@Seq<@Seq<@Z>>> s) : @Seq<@Seq<@Seq<@Z>>> = s;\n"
+                                 "@def mapped(@Map<@Z, @Fn<@N, @Z>> m) : @Map<@Z, @Fn<@N, @Z>> = m;\n"
+                                 "@def small(@N n, @Fin<n + @N(1)> i) : @Fin<n + @N(1)> = i;\n"
+                                 "@lift speed(Moving l) : @Seq<@Z> = once(l);\n"
+                                 "@def least(@Z a, @Z b) : @Prop = a >= b;\n"
+                                 "law bound(@Seq<@Z> s)\n"
+                                 "    proves (s == s)\n"
+                                 "{\n"
+                                 "    let t : @Seq<@Z> = s;\n"
+                                 "    let u : @Seq<@Seq<@Z>> = w;\n"
+                                 "}\n";
+    CPPL_CHECK_EQ(format_text(input), expected);
+    CPPL_CHECK_EQ(format_text(expected), expected);
+    const std::string unclosed = "@def left(@Seq<@Z s) : @Prop = a >= b;\n";
+    CPPL_CHECK(format_text(unclosed).ends_with(" >= b;\n"));
+}
+
 // The body of a mathematical definition is laid out as C++ around its
 // connectives: no `>` of a connective closes a template list clang-format
 // guessed (`i<size(w) ==>`), and operators before one stay operators.

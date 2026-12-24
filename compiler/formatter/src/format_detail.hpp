@@ -193,10 +193,11 @@ std::optional<FormatEdit> make_arm_edit(std::string_view text, const std::vector
                                         const ArmRegion& region, const std::vector<FormatEdit>& cpp_edits);
 
 // The text clang-format is given, as long as `text`: the braces of a dependent
-// type (`@Sigma(@Z n){@N}`) written as parentheses, and in a predicate a `*`
-// or `&` that it would read as a declarator's (`a *(b + c)`) written as an
-// operator that declares nothing. Defined in format_clang.cpp.
-std::string type_braces_as_parentheses(std::string_view text, const frontend::TokenStream& stream);
+// type (`@Sigma(@Z n){@N}`) and the angle brackets of a type that C++ joins to
+// a `=` (`@Seq<@Z>= s`) written as parentheses, and in a predicate a `*` or `&`
+// that it would read as a declarator's (`a *(b + c)`) written as an operator
+// that declares nothing. Defined in format_clang.cpp.
+std::string type_brackets_as_parentheses(std::string_view text, const frontend::TokenStream& stream);
 std::string operators_as_no_declarators(std::string text, const frontend::TokenStream& stream,
                                         const std::vector<source::ByteSpan>& predicates);
 
@@ -318,7 +319,7 @@ struct PredicateLayout {
 // Lays out the predicates of `clauses` and of every refinement in one run of
 // clang-format. A proposition that holds a quantifier (`has_cppl_only_syntax`)
 // is kept as written, and the premises beside it are laid out around it.
-// `cpp_text` is `text` as `type_braces_as_parentheses` gives it. Defined in
+// `cpp_text` is `text` as `type_brackets_as_parentheses` gives it. Defined in
 // format_predicates.cpp.
 PredicateLayout lay_out_predicates(const LayoutReading& reading, std::string_view text, std::string_view cpp_text,
                                    const std::vector<const frontend::Clause*>& clauses, const std::string& clang_format,
