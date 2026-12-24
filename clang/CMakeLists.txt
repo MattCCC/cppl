@@ -59,6 +59,7 @@ add_library(cppl_clang STATIC
     src/ghost.cpp
     src/ghost_types.cpp
     src/handlers.cpp
+    src/implementation_entities.cpp
     src/initializer_effects.cpp
     src/instantiations.cpp
     src/intrinsics.cpp

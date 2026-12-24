@@ -7,6 +7,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
+#include "implementation_entities.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
@@ -41,8 +42,8 @@
 // of the program's own whose members the names bind directly, a built-in
 // array, and a `std::pair`, a `std::tuple` or a `std::array`, whose names bind
 // the component or element `std::get` designates, are decomposed. Any other
-// class the standard library declares, or any class in a program that
-// specializes `std::tuple_size`, may be decomposed through a `get` this does
+// class the standard library declares, or any class in a unit where the program
+// or a header specializes `std::tuple_size`, may be decomposed through a `get` this does
 // not model, and is refused, as are a class with a base and a name whose member is an object rather than
 // one modeled value. A name bound to a bit-field designates the bit-field: a
 // read of it is the bit-field's storage widened to its declared type, as any
@@ -73,9 +74,6 @@ struct TupleSizeScan {
 
 CXChildVisitResult scan_tuple_size(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {
     auto& scan = *static_cast<TupleSizeScan*>(data);
-    if (clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) != 0) {
-        return CXChildVisit_Continue;
-    }
     const CXCursorKind kind = clang_getCursorKind(cursor);
     if (kind == CXCursor_Namespace || kind == CXCursor_LinkageSpec) {
         if (scan.depth >= kMaxExpressionDepth) {
@@ -89,17 +87,18 @@ CXChildVisitResult scan_tuple_size(CXCursor cursor, CXCursor /*parent*/, CXClien
     }
     const bool record = kind == CXCursor_StructDecl || kind == CXCursor_ClassDecl || kind == CXCursor_ClassTemplate ||
                         kind == CXCursor_ClassTemplatePartialSpecialization;
-    const std::string name = take(clang_getCursorSpelling(cursor));
-    if (record && (name == "tuple_size" || name.starts_with("tuple_size<")) && declared_in_std(cursor)) {
+    const std::string name = record ? take(clang_getCursorSpelling(cursor)) : std::string();
+    if ((name == "tuple_size" || name.starts_with("tuple_size<")) && declared_in_std(cursor) &&
+        !implementation_entity(cursor)) {
         scan.found = true;
         return CXChildVisit_Break;
     }
     return CXChildVisit_Continue;
 }
 
-// Whether the program, outside the system headers, declares a specialization
-// of `std::tuple_size`, which would make a class of its own decomposed
-// through `get` rather than by its members.
+// Whether the program or a third party's header declares a specialization of
+// `std::tuple_size` beside the library's own, which would make a class of the
+// program's decomposed through `get` rather than by its members.
 bool specializes_tuple_size(CXCursor anywhere) {
     TupleSizeScan scan;
     clang_visitChildren(clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(anywhere)), scan_tuple_size,

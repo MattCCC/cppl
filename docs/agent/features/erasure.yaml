@@ -98,6 +98,11 @@ tests:
   negative:
     - tests/negative/erasure.sh
     - tests/negative/ghost_state.sh
+    - tests/negative/third_party_headers.sh
+    - tests/fixtures/negative/third_party_friend_operator.cpp
+    - tests/fixtures/negative/third_party_friend_member.cpp
+    - tests/fixtures/negative/third_party_friend_hash.cpp
+    - tests/fixtures/negative/third_party_friend_hidden.cpp
   unit:
     - tests/unit/projection_test_erasure.cpp
     - tests/unit/header_erasure_test.cpp

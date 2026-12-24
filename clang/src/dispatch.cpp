@@ -3,6 +3,7 @@
 #include "call_objects.hpp"
 #include "constructors.hpp"
 #include "defaulted_members.hpp"
+#include "implementation_entities.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 #include "symbols.hpp"
@@ -10,7 +11,6 @@
 #include "unsafe.hpp"
 
 #include <algorithm>
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <expected>
@@ -194,9 +194,13 @@ DispatchIndex::DispatchIndex(CXCursor unit) {
         [](CXCursor cursor, CXCursor, CXClientData data) {
             auto& state = *static_cast<Visit*>(data);
             const CXCursorKind kind = clang_getCursorKind(cursor);
-            const bool program = clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) == 0;
-            const bool provided = kind == CXCursor_Destructor && program && !first_defaulted(cursor) &&
-                                  clang_CXXMethod_isDeleted(cursor) == 0;
+            const bool templated = kind == CXCursor_ClassTemplate ||
+                                   kind == CXCursor_ClassTemplatePartialSpecialization || kind == CXCursor_StructDecl ||
+                                   kind == CXCursor_ClassDecl;
+            const bool destroys = kind == CXCursor_Destructor && clang_CXXMethod_isVirtual(cursor) != 0;
+            const bool program = (templated || destroys) && !implementation_entity(cursor);
+            const bool provided =
+                destroys && program && !first_defaulted(cursor) && clang_CXXMethod_isDeleted(cursor) == 0;
             if ((kind == CXCursor_CXXMethod || provided) && clang_CXXMethod_isVirtual(cursor) != 0) {
                 const CXCursor canonical = clang_getCanonicalCursor(cursor);
                 const std::string usr = usr_of(canonical);
@@ -215,9 +219,6 @@ DispatchIndex::DispatchIndex(CXCursor unit) {
             }
             // A class template, or a class declared in one deriving from a
             // base its arguments decide, overrides in its specializations.
-            const bool templated = kind == CXCursor_ClassTemplate ||
-                                   kind == CXCursor_ClassTemplatePartialSpecialization || kind == CXCursor_StructDecl ||
-                                   kind == CXCursor_ClassDecl;
             if (templated && program) {
                 Template found{qualified_name_of(cursor), {}, {}};
                 for (const CXCursor child : children_of(cursor)) {

@@ -210,12 +210,6 @@ bool literal_enumeration(CXCursor enumeration) {
     });
 }
 
-// A name the implementation reserves (C++ [lex.name]).
-bool reserved(std::string_view name) {
-    return name.size() >= 2 && name[0] == '_' &&
-           (name[1] == '_' || std::isupper(static_cast<unsigned char>(name[1])) != 0);
-}
-
 } // namespace
 
 namespace instantiation {
@@ -259,35 +253,6 @@ CXCursor template_of(CXCursor pattern) {
         scope = clang_getCursorSemanticParent(scope);
     }
     return pattern;
-}
-
-// Whether a declaration is the implementation's own: written in a system
-// header, and in namespace `std` or in a namespace whose name the
-// implementation reserves (`__gnu_cxx`), or, outside every namespace, either
-// reserved by name or neither a template nor a specialization of one, as the C
-// library's types and functions are. A library installed as a system header
-// under a namespace of its own is not the implementation's, so its templates
-// are held to the rule the program's are.
-bool standard(CXCursor declaration) {
-    if (clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) == 0) {
-        return false;
-    }
-    std::optional<std::string> outermost;
-    CXCursor top = declaration;
-    for (unsigned depth = 0; depth < kMaxDepth; ++depth) {
-        const CXCursor scope = clang_getCursorSemanticParent(top);
-        if (is_null(scope) || kind_of(scope) == CXCursor_TranslationUnit) {
-            break;
-        }
-        if (kind_of(scope) == CXCursor_Namespace) {
-            outermost = spelling(scope);
-        }
-        top = scope;
-    }
-    if (outermost.has_value()) {
-        return *outermost == "std" || reserved(*outermost);
-    }
-    return reserved(spelling(top)) || (!is_template(kind_of(top)) && is_null(clang_getSpecializedCursorTemplate(top)));
 }
 
 // Whether `cursor` contains the keyword `requires`: a constraint, whose

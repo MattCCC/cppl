@@ -59,8 +59,6 @@ std::string qualified(CXCursor cursor);
 
 CXCursor template_of(CXCursor pattern);
 
-bool standard(CXCursor declaration);
-
 bool states_constraint(CXCursor cursor);
 
 bool inert_member(CXCursor member);
@@ -174,6 +172,11 @@ class Checker {
     // TCB-SOURCE-010). What it is instantiated at is the program's, and is
     // checked: its signature, its type, and every specialization enclosing it.
     std::optional<Hazard> implementation_hazard(CXCursor declaration, unsigned depth);
+
+    // A class template of the implementation's that the program or a third
+    // party's header specializes partially, named: an instantiation of it may be
+    // one of that specialization, which is held to the rule of the program's.
+    std::optional<Hazard> partial_specialization_hazard(CXCursor declaration);
 
     // A member of a specialization of a template outside the implementation.
     // Reading a data member, a member type or an enumerator instantiates the

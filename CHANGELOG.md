@@ -1828,6 +1828,20 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 
 Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses them.
 
+- Soundness: a third party's header was taken for the standard library's where the build
+  names its directory with `-isystem` or the header says `#pragma GCC system_header`. What
+  it declares was then trusted, or not seen, in seven ways: a class template that overrides
+  a virtual function of its base; a destructor, provided or generated, that overrides a
+  verified virtual one; a specialization of `std::tuple_size`, after which a structured
+  binding names what `get` returns; a specialization of `std::default_delete`, whose deleter
+  may write; an operator template that a comparison in a Law considers; a member template
+  outside every namespace, or a specialization of a template of the library's, that a Law
+  instantiates; and a verified function that writes what the same expression reads. Each let
+  a false contract be proven, and each is refused now in such a header as it is in an
+  ordinary one. What is the library's own is read from the names C++ keeps for it. In every
+  header a Law no longer instantiates a class template of the library's that somebody else
+  specializes partially, which an ordinary header hid as well (`SPEC.md` CLASS-016,
+  CONSTRUCT-112, ERASE-019, EXPR-002; `negative_third_party_headers`).
 - Soundness: a verified function with a loop that does not end returned. C++ lets a
   compiler assume that a loop without an observable effect ends, and from `-O1` on Clang
   deletes such a loop. A contract proven for partial correctness, of every return, then met

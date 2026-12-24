@@ -5,6 +5,7 @@
 #include "constructors.hpp"
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
+#include "implementation_entities.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
@@ -13,7 +14,6 @@
 #include "unsafe.hpp"
 
 #include <algorithm>
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <optional>
@@ -27,9 +27,9 @@ namespace cppl::clangbridge::detail {
 
 namespace {
 
-// A function of the program: an ordinary function or a member function a
-// verified body may call, which neither the standard library nor a system
-// header declares. A library function's effects are its model's (SPEC.md
+// A function of the program or of a third party's header: an ordinary function or
+// a member function a verified body may call, whose effects its declaration
+// states. An implementation's own function has those its model gives it (SPEC.md
 // STDMODEL-018).
 std::optional<CXCursor> program_callee(CXCursor call) {
     if (clang_getCursorKind(call) != CXCursor_CallExpr) {
@@ -40,7 +40,7 @@ std::optional<CXCursor> program_callee(CXCursor call) {
     if (kind != CXCursor_FunctionDecl && kind != CXCursor_CXXMethod && kind != CXCursor_ConversionFunction) {
         return std::nullopt;
     }
-    if (declared_in_std(callee) || clang_Location_isInSystemHeader(clang_getCursorLocation(callee)) != 0) {
+    if (implementation_entity(callee)) {
         return std::nullopt;
     }
     return callee;
@@ -50,7 +50,7 @@ std::optional<CXCursor> program_callee(CXCursor call) {
 std::optional<CXCursor> program_constructor(CXCursor construction) {
     const CXCursor constructor = clang_getCursorReferenced(construction);
     if (clang_getCursorKind(constructor) != CXCursor_Constructor || !provided_construction(construction).has_value() ||
-        declared_in_std(constructor) || clang_Location_isInSystemHeader(clang_getCursorLocation(constructor)) != 0) {
+        implementation_entity(constructor)) {
         return std::nullopt;
     }
     return constructor;
