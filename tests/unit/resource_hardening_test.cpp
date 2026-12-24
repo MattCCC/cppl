@@ -463,10 +463,7 @@ CPPL_TEST(an_attribute_of_a_header_function_at_a_verified_functions_offset_refus
 
 namespace {
 
-const char* const kReserved = "extern \"C\" int abs(int v)\n"
-                              "{\n"
-                              "    return v;\n"
-                              "}\n"
+const char* const kReserved = "extern \"C\" int abs(int v);\n"
                               "extern \"C\" int own_c(int v)\n"
                               "{\n"
                               "    return v;\n"
@@ -514,11 +511,13 @@ const char* const kReserved = "extern \"C\" int abs(int v)\n"
 // `std`, is refused by name; so is one with C++ linkage at global namespace
 // scope whose name the C library declares, whatever its signature
 // ([extern.names]); a function of the same name in a namespace of the
-// program's is called as any other.
+// program's is called as any other. The C library's own is one the unit does
+// not define, for it may define none under that symbol (DECLCOVER-031).
 CPPL_TEST(a_call_of_a_function_reserved_to_the_implementation_is_refused) {
     for (const std::string_view standard : kStandards) {
         const auto lowered = lower(kReserved, standard);
-        expect_refused_by_name(*lowered, "absolute", "MEM-058", "it has C language linkage", standard, __LINE__);
+        expect_refused_by_name(*lowered, "absolute", "MEM-058", "a call of 'abs', which this unit does not define",
+                               standard, __LINE__);
         expect_refused_by_name(*lowered, "own", "MEM-058", "it has C language linkage", standard, __LINE__);
         expect_refused_by_name(*lowered, "standard", "MEM-058", "the namespace 'std'", standard, __LINE__);
         expect_refused_by_name(*lowered, "overloaded", "MEM-058", "is one the C standard library declares", standard,

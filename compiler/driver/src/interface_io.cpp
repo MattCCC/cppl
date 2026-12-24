@@ -2,6 +2,7 @@
 
 #include "cppl/artifact/interface.hpp"
 #include "cppl/clang/bridge.hpp"
+#include "cppl/clang/library_symbols.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/dependencies.hpp"
 #include "cppl/driver/options.hpp"
@@ -225,6 +226,18 @@ std::optional<std::string> unknown_model(const artifact::Interface& recorded) {
     return std::nullopt;
 }
 
+// Why no call can rest on a contract recorded for `symbol`, or nothing where one
+// can. Whatever a unit proved of a function whose symbol the compiler takes for
+// the library's or its own, a call of it runs as the library's (SPEC.md
+// DECLCOVER-031).
+std::optional<std::string> taken_symbol(const std::string& symbol, const std::string& target) {
+    const clangbridge::OwnedSymbol owned = clangbridge::symbol_owner(symbol, target);
+    if (owned.owner == clangbridge::SymbolOwner::Program) {
+        return std::nullopt;
+    }
+    return "its symbol is not the program's to give: " + clangbridge::describe(owned);
+}
+
 } // namespace
 
 std::optional<source::Digest> digest_of_regular_file(const std::filesystem::path& path, std::uintmax_t limit) {
@@ -394,6 +407,17 @@ obligations::Imports read_imports(const std::vector<std::string>& paths, const a
             imports.omitted.push_back(obligations::OmittedLaw{path, name});
         }
         for (const artifact::Entry& entry : recorded->entries) {
+            if (const std::optional<std::string> taken = taken_symbol(entry.linkage, configuration.target);
+                taken.has_value()) {
+                report(engine,
+                       "verification interface '" + path + "' records a contract of '" +
+                           artifact::displayed(entry.name) + "' that no call can rest on: " + *taken,
+                       "give the function another name or C++ linkage and rebuild the unit that defines it (SPEC.md "
+                       "DECLCOVER-031)");
+                refuse(entry.symbol, path, *taken);
+                accepted.erase(entry.symbol);
+                continue;
+            }
             obligations::ImportedEntry imported{path, entry, artifact::identify(entry)};
             if (refused.contains(entry.symbol)) {
                 continue;

@@ -10,6 +10,8 @@ covered	interop/meter.cpp	negative/wasm_unguarded.cpp	e2e/wasm.sh	-	-
 covered	interop/platform.cpp	negative/ffi_platform_read.cpp	e2e/ffi_platform.sh	-	-
 twin	c_interop/bridge.cpp	negative/twins/c_interop_bridge.cpp	error \[proof-failure\]: return path 'bridge_clip path 1' does not satisfy its contract	-	-std=c++26
 twin	c_interop/consumer.cpp	negative/twins/c_interop_consumer.cpp	error \[kernel-rejection\]: return path 'bridge_checked path 1' does not satisfy its contract	c_interop/bridge.cpp	-std=c++26
+covered	own_symbols.cpp	negative/taken_symbols/functions.cpp	negative/taken_symbols.sh	-	-
+covered	library_symbols.cpp	negative/taken_symbols/own_abs.cpp	negative/taken_symbols.sh	-	-
 exempt	standard_modes/client.cpp	-	ordinary native client with no verification claim	-	-
 refused	standard_modes/keyword.cpp	standard_modes/provider.cpp	conformance/standard_modes.sh	-	-
 twin	standard_modes/provider.cpp	negative/twins/standard_modes_provider.cpp	error \[proof-failure\]: verified function 'preserve' does not satisfy its contract	-	-std=c++26 -DEXPECT_MODE=202400L -DCHECK_CONTRACT

@@ -39,16 +39,23 @@ bool in_std(CXCursor declaration) {
            clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit;
 }
 
+bool system_declaration(CXCursor declaration) {
+    if (clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) == 0)
+        return false;
+    const CXCursor definition = clang_getCursorDefinition(declaration);
+    return clang_Cursor_isNull(definition) != 0 ||
+           clang_Location_isInSystemHeader(clang_getCursorLocation(definition)) != 0;
+}
+
 bool standard_math_function(CXCursor function) {
     const CXCursor declaration = clang_getCanonicalCursor(function);
+    if (!system_declaration(declaration))
+        return false;
     if (in_std(declaration))
         return true;
     const CXCursor scope = bridge::enclosing_scope(declaration);
-    const CXCursor definition = clang_getCursorDefinition(function);
     return clang_getCursorKind(scope) == CXCursor_Namespace && take(clang_getCursorSpelling(scope)) == "__math" &&
-           in_std(scope) && clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) != 0 &&
-           (clang_Cursor_isNull(definition) != 0 ||
-            clang_Location_isInSystemHeader(clang_getCursorLocation(definition)) != 0);
+           in_std(scope);
 }
 
 namespace {
@@ -98,7 +105,7 @@ source::RepresentationKind modeled_function(CXCursor callee) {
     }
     const CXCursor primary = clang_getSpecializedCursorTemplate(callee);
     if (clang_Cursor_isNull(primary) != 0 || clang_getCursorKind(primary) != CXCursor_FunctionTemplate ||
-        !in_std(clang_getCanonicalCursor(primary))) {
+        !in_std(clang_getCanonicalCursor(primary)) || !system_declaration(clang_getCanonicalCursor(primary))) {
         return K::None;
     }
     const std::string name = take(clang_getCursorSpelling(primary));

@@ -1,18 +1,18 @@
-// Functions reserved to the implementation: one with C language linkage, which
-// may be a function of the C library whose meaning the compiler assumes, and
-// one in namespace `std`. Neither is covered, nor is a call of either; a
-// function of the same name in a namespace of the program's is, and so is its
-// caller (SPEC.md MEM-052, MEM-058).
+// Functions reserved to the implementation: one with C language linkage, whose
+// symbol is its plain name, and one in namespace `std`. Neither is covered, nor
+// is a call of either; a function of the same name in a namespace of the
+// program's is, and so is its caller (SPEC.md MEM-052, MEM-058). One with C
+// linkage and a name of the C library is refused in every unit (DECLCOVER-031).
 verified unsigned kept(unsigned value)
     ensures (result == value)
 {
     return value;
 }
 
-extern "C" void exit(int) {}
+extern "C" void leave(int) {}
 
 unsigned continues(unsigned value) {
-    exit(0);
+    leave(0);
     return value;
 }
 
@@ -23,10 +23,10 @@ unsigned clamp_one(unsigned value) {
 } // namespace std
 
 namespace own {
-void exit(int) {}
+void leave(int) {}
 } // namespace own
 
 unsigned stays(unsigned value) {
-    own::exit(0);
+    own::leave(0);
     return value;
 }

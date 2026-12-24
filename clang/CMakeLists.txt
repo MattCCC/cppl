@@ -67,6 +67,7 @@ add_library(cppl_clang STATIC
     src/library_arguments.cpp
     src/library_functions.cpp
     src/library_predicates.cpp
+    src/library_symbols.cpp
     src/smart_pointers.cpp
     src/scalar_lifetimes.cpp
     src/coroutines.cpp
@@ -140,6 +141,7 @@ add_library(cppl_clang STATIC
     src/sum_recognition.cpp
     src/sum_types.cpp
     src/switches.cpp
+    src/symbol_refusals.cpp
     src/symbols.cpp
     src/three_way.cpp
     src/types.cpp

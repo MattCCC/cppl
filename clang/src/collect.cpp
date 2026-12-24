@@ -302,6 +302,44 @@ bool in_class_template(CXCursor function) {
     return false;
 }
 
+// Whether `declaration` stands in a file other than the unit's own text, which
+// the offsets of a selection are in: a header may declare another function at
+// an offset the unit's text has a verified one at.
+static bool in_another_file(CXCursor declaration) {
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(declaration);
+    CXFile own = clang_getFile(unit, take(clang_getTranslationUnitSpelling(unit)).c_str());
+    CXFile file = nullptr;
+    clang_getFileLocation(clang_getCursorLocation(declaration), &file, nullptr, nullptr, nullptr);
+    return file != nullptr && own != nullptr && clang_File_isEqual(file, own) == 0;
+}
+
+// Whether `function` is a declaration its author marked `verified`. A
+// specialization is verified through the template marked so.
+bool marked_verified(CXCursor function, const Selection& selection) {
+    const std::optional<CXCursor> primary = specialized_template(function);
+    const CXCursor stated = primary.has_value() ? stated_declaration(*primary, selection) : function;
+    return std::ranges::contains(selection.verified_offsets, physical_offset(stated)) && !in_another_file(stated);
+}
+
+// Every declaration of each verified function, those included that do not say
+// `verified` and declare a function one of which does.
+std::vector<CXCursor> verified_declarations(const Collector& collector) {
+    std::vector<CXCursor> declarations = collector.functions;
+    declarations.insert(declarations.end(), collector.selected.begin(), collector.selected.end());
+    std::vector<CXCursor> verified;
+    for (const CXCursor declaration : declarations) {
+        if (marked_verified(declaration, *collector.selection)) {
+            verified.push_back(clang_getCanonicalCursor(declaration));
+        }
+    }
+    std::erase_if(declarations, [&](CXCursor declaration) {
+        const CXCursor canonical = clang_getCanonicalCursor(declaration);
+        return std::ranges::none_of(verified,
+                                    [&](CXCursor known) { return clang_equalCursors(known, canonical) != 0; });
+    });
+    return declarations;
+}
+
 std::string refined_template_argument_refusal(const RefinedTemplateArgument& refined) {
     return "refinement '" + refined.refinement + "' is written as a template argument of '" + refined.template_name +
            "', whose instantiation holds it as its base type, where nothing charges its predicate; a refinement is a "

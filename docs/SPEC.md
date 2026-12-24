@@ -14827,6 +14827,21 @@ C++ ABI meaning; C++L metadata stays outside native ABI.
 - Erasure of C++L-only metadata must leave the ordinary C++ declaration/runtime entity
   meaning intact.
 
+[DECLCOVER-031] A native compiler knows functions of the C library, of the C++ runtime and of
+its own by their symbols: it may replace a call of one, assume of it what it knows of the
+library's, and call it where the source has no call. A translation unit with C++L must therefore
+define no function, and no variable of static or thread storage duration, under a symbol that the
+native compiler takes for one of these, whether or not the definition is verified or used. No
+claim may rest on the contract of a function that has such a symbol, wherever it is defined and
+however its contract reaches the unit. The symbol is the one in the object file, after assembler
+labels and pragmas and without the prefix the target adds. A name alone decides nothing, except
+where the native compiler knows a function by its name and its C language linkage. A function that
+a system header defines is the library's own, and so is one that a system header declares and the
+program declares again without defining it. What an implementation takes to be known of a library
+function applies to the library's own alone, never to a function that the program declares or
+defines under its name, in namespace `std` or elsewhere. Under the strict memory profile the same
+holds of a translation unit without C++L (MEM-058).
+
 ## S.23 deduction guide
 
 [DECLCOVER-024] Runtime/source domain: template deduction rule. The instantiated entity/model is the one

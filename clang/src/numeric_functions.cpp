@@ -34,11 +34,14 @@ namespace {
 
 using K = source::RepresentationKind;
 
-// Whether `function` is the function of the C library named `name`: declared in
-// the global scope with C language linkage, a name [extern.names] reserves to
-// the implementation there.
+// Whether `function` is the function of the C library named `name`: declared by
+// a system header in the global scope with C language linkage, where the program
+// may declare it again but defines none. A program can declare a function of its
+// own under the name, although [extern.names] reserves it there, and that one
+// does whatever its definition says.
 bool c_library_function(CXCursor function, const std::string& name) {
-    if (clang_getCursorKind(bridge::enclosing_scope(function)) != CXCursor_TranslationUnit) {
+    if (clang_getCursorKind(bridge::enclosing_scope(function)) != CXCursor_TranslationUnit ||
+        (!system_declaration(function) && !system_declaration(clang_getCanonicalCursor(function)))) {
         return false;
     }
     const std::string mangled = take(clang_Cursor_getMangling(function));

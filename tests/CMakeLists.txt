@@ -611,6 +611,13 @@ target_link_libraries(unit_abi_snapshot_test PRIVATE cppl_clang)
 cppl_add_unit_test(unit_declaration_names_test unit/declaration_names_test.cpp)
 target_link_libraries(unit_declaration_names_test PRIVATE cppl_clang)
 
+# The symbols the compiler takes for the library's or its own, compared with the
+# tables of the LLVM the analysis links (SPEC.md DECLCOVER-031, MEM-052).
+cppl_add_unit_test(unit_library_symbols_test unit/library_symbols_test.cpp)
+target_link_libraries(unit_library_symbols_test PRIVATE cppl_clang)
+get_target_property(cppl_llvm_include LibClang::LibClang INTERFACE_INCLUDE_DIRECTORIES)
+target_compile_definitions(unit_library_symbols_test PRIVATE "CPPL_LLVM_INCLUDE=\"${cppl_llvm_include}\"")
+
 # An explicit specialization is a function the program writes, verified where
 # it is marked and ordinary where it is not, and never an instantiation of the
 # template it specializes (SPEC.md TEMPLATE-003, DECLCOVER-027).
@@ -1352,6 +1359,10 @@ cppl_add_script_test(negative_objective_c_in_checked_code negative/objective_c_i
 # 0032 CLI-029).
 cppl_add_script_test(e2e_objective_cpp_c_linkage e2e/objective_cpp_c_linkage.sh)
 cppl_add_script_test(negative_linkage_specification negative/linkage_specification.sh)
+# Definitions under a symbol the native compiler takes for the library's or its
+# own, and claims that rest on one (SPEC.md DECLCOVER-031).
+cppl_add_script_test(negative_taken_symbols negative/taken_symbols.sh)
+cppl_add_script_test(e2e_own_symbols e2e/own_symbols.sh)
 # RFC 0032 CLI-026 and CLI-033 require execution on Apple's runtimes.
 # Only portable builds may skip these tests when the SDK or device is missing.
 cppl_add_script_test(e2e_objective_cpp_swift_macos e2e/objective_cpp_swift_macos.sh)
