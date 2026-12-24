@@ -119,25 +119,45 @@ std::string_view trimmed(std::string_view text) {
     return text;
 }
 
-// The words of a pragma's text, separated by blanks and parentheses.
-std::vector<std::string_view> words(std::string_view text) {
+// The words of `text` that `separators` keep apart.
+std::vector<std::string_view> words(std::string_view text, std::string_view separators) {
     std::vector<std::string_view> found;
-    std::size_t start = 0;
-    while (start < text.size()) {
-        while (start < text.size() &&
-               (text[start] == ' ' || text[start] == '\t' || text[start] == '(' || text[start] == ')')) {
-            ++start;
-        }
-        std::size_t end = start;
-        while (end < text.size() && text[end] != ' ' && text[end] != '\t' && text[end] != '(' && text[end] != ')') {
-            ++end;
-        }
-        if (end > start) {
-            found.push_back(text.substr(start, end - start));
-        }
-        start = end;
+    std::size_t start = text.find_first_not_of(separators);
+    while (start != std::string_view::npos) {
+        const std::size_t end = std::min(text.find_first_of(separators, start), text.size());
+        found.push_back(text.substr(start, end - start));
+        start = text.find_first_not_of(separators, end);
     }
     return found;
+}
+
+// The options a configuration file of Clang holds, where each of its lines is
+// blank, a comment or options written as plain words. Quotes, a line continued
+// on the next, a file it includes, `<CFGDIR>` and an option that `$` moves
+// behind the command line have readings of Clang's own: a file with any of
+// them is not read.
+std::optional<std::vector<std::string>> plain_options(const std::string& file) {
+    const std::optional<std::string> text = read_answer(file);
+    if (!text.has_value()) {
+        return std::nullopt;
+    }
+    std::vector<std::string> options;
+    for (const std::string_view written : words(*text, "\n")) {
+        const std::string_view line = trimmed(written);
+        if (line.starts_with('#')) {
+            continue;
+        }
+        const bool plain = std::ranges::all_of(line, [](char byte) {
+            return byte == '\t' || (byte >= ' ' && byte <= '~' && !std::string_view("\"'\\@$<>").contains(byte));
+        });
+        if (!plain) {
+            return std::nullopt;
+        }
+        for (const std::string_view option : words(line, " \t")) {
+            options.emplace_back(option);
+        }
+    }
+    return options;
 }
 
 bool floating_pragma_words(const std::vector<std::string_view>& pragma) {
@@ -232,7 +252,7 @@ std::optional<std::string> floating_pragma(std::string_view preprocessed) {
             continue;
         }
         const std::string_view text = trimmed(line.substr(6));
-        if (floating_pragma_words(words(text))) {
+        if (floating_pragma_words(words(text, " \t()"))) {
             return std::string(text);
         }
     }
@@ -276,14 +296,24 @@ clangbridge::FloatingTarget floating_target(const std::string& clang, const std:
     const auto refused = [](std::string reason) {
         return clangbridge::FloatingTarget{false, std::move(reason)};
     };
-    if (!configuration_files.empty()) {
-        return refused("the driver reads the configuration file '" + configuration_files.front() +
-                       "', whose options are not read for how floating-point code is evaluated" + std::string(kRule));
-    }
     if (std::optional<std::string> reason = floating_macros_refusal(macros)) {
         return refused(std::move(*reason));
     }
-    if (std::optional<std::string> reason = floating_options_refusal(arguments)) {
+    // The driver reads the options of its configuration files before those of
+    // the command line.
+    std::vector<std::string> options;
+    for (const std::string& file : configuration_files) {
+        const std::optional<std::vector<std::string>> held = plain_options(file);
+        if (!held.has_value()) {
+            return refused("the driver reads the configuration file '" + file +
+                           "', which holds more than plain options, so how floating-point code is evaluated is not "
+                           "read from it" +
+                           std::string(kRule));
+        }
+        options.insert(options.end(), held->begin(), held->end());
+    }
+    options.insert(options.end(), arguments.begin(), arguments.end());
+    if (std::optional<std::string> reason = floating_options_refusal(options)) {
         return refused(std::move(*reason));
     }
     const std::optional<std::string> method = evaluation_method(clang, arguments, language);

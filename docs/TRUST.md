@@ -2491,8 +2491,11 @@ exponent ranges, infinities, NaNs and subnormals, `__FINITE_MATH_ONLY__ 0`, no
 (`-ffp-contract=off` or `-ffp-model=strict`, the last one written deciding),
 since Clang contracts by default in C++, and name no other option of the
 floating-point family outside a list of those that only restore IEEE 754 or
-bear on nothing modeled; `-Xclang`, `-mllvm`, `-Xarch` and a configuration file
-refuse; and the preprocessed unit, its headers and `_Pragma`s included, has no
+bear on nothing modeled; `-Xclang`, `-mllvm` and `-Xarch` refuse; the options
+of a configuration file the driver reads count as those of the command line, and
+come before them, where every line of the file is blank, a comment or options
+written as plain words, and any other file refuses; and the preprocessed unit,
+its headers and `_Pragma`s included, has no
 pragma that bears on floating-point evaluation (`STDC`, `float_control`,
 `fenv_access`, `fp_contract`, `clang fp`, `GCC optimize`). Anything else leaves
 every floating type unmodeled, with the reason named where one is used, so a

@@ -146,12 +146,27 @@ refuse no_sse2 "$run/x87.cpp" c++20 "--target=x86_64-unknown-linux-gnu -ffp-cont
     "$x87_return" "$x87_reason"
 refuse x87 "$run/x87.cpp" c++20 "--target=i386-unknown-linux-gnu -ffp-contract=off -march=i386 -c" \
     "$x87_return" "$x87_reason"
-# A configuration file the driver reads may name any option: it is refused,
-# whatever it holds.
+# The driver reads the options of a configuration file before those of the
+# command line: one that bears on evaluation refuses there as here, and
+# contraction that the command line turns on again is on.
 mkdir "$run/config"
-printf -- '-ffp-contract=fast\n' > "$run/config/clang++.cfg"
-refuse configured "$accepted" c++20 "-ffp-contract=off --config-user-dir=$run/config" "$returns" \
-    "clang++.cfg', whose options are not read for how floating-point code is evaluated (SPEC.md FLOAT-004)"
+configured="-ffp-contract=off --config-user-dir=$run/config"
+printf -- '# relaxed\n-Wall -fno-signed-zeros\n' > "$run/config/clang++.cfg"
+refuse configured "$accepted" c++20 "$configured" "$returns" \
+    "the program is compiled with '-fno-signed-zeros', which bears on floating-point evaluation in a way this compiler does not model (SPEC.md FLOAT-004)"
+printf -- '-ffp-contract=off\n' > "$run/config/clang++.cfg"
+refuse configured_first "$accepted" c++20 "-ffp-contract=on --config-user-dir=$run/config" "$returns" \
+    "floating-point contraction is not turned off"
+# What a file holds beyond options written as plain words is Clang's to read:
+# an option it moves behind the command line, a file it includes, quotes and a
+# continued line refuse.
+printf -- '-fno-signed-zeros\n' > "$run/config/more.cfg"
+for held in '$-ffp-contract=fast' '@more.cfg' '"-fno-signed-zeros"' '-fno-signed-\
+zeros' '-DROOT=<CFGDIR>'; do
+    printf '%s\n' "$held" > "$run/config/clang++.cfg"
+    refuse configured_otherwise "$accepted" c++20 "$configured" "$returns" \
+        "clang++.cfg', which holds more than plain options, so how floating-point code is evaluated is not read from it (SPEC.md FLOAT-004)"
+done
 for option in -ffp-model=fast -fno-honor-nans -fno-honor-infinities -funsafe-math-optimizations -fno-signed-zeros \
     -freciprocal-math -fassociative-math -fapprox-func -fexcess-precision=fast -fdenormal-fp-math=preserve-sign \
     -fcx-limited-range -mdaz-ftz -mllvm; do
