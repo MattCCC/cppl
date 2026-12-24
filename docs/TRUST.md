@@ -882,6 +882,8 @@ requires a modeled service witness for the exception.
 `recorded_profile` fixes a script for each starting state and policy.
 It leaves argument and parameter binding interleavings open. The 110
 checked sites have an exit prediction independent of source success.
+A platform that serves every request which the replay itself makes
+(`grants_replay`) excludes the storage failure.
 These results permute the arguments of one call. The calls nested in
 them run in the order the platform chooses, or in source order where
 an operand is moved from. Establishing these premises for reachable

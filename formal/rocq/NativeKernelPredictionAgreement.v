@@ -19,6 +19,7 @@ From CppL Require Import NativeKernelAdaptiveSites NativeKernelOrderPeak.
 From CppL Require Import NativeKernelOrderProfiles.
 From CppL Require Import NativeKernelOrderClassification NativeKernelPredictedCalls NativeKernelComparisonExits NativeKernelOuterPrediction NativeKernelLogic NativeKernelPredictedDepth.
 From CppL Require Import NativeKernelRecordedPeak NativeKernelDeliveryPartition NativeKernelAdaptivePrediction.
+From CppL Require Import NativeKernelRunRequests NativeKernelPolicyRequests.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -104,15 +105,24 @@ Proof.
   - exists b,t,e. auto.
 Qed.
 
-Theorem policies_granted : always_allocates E -> forall pick,
+(* ps are texts of the operands and body is one of k: of a policy it is asked
+   that E grants the replay in the order that this policy takes. *)
+Theorem policies_granted : forall ps body, written E us ps -> (forall rs, performs E (k rs) (body rs)) ->
+  forall pick, grants_policy E pick us k ps body (NativeCxxOrderBridge.started us (State M n)) ->
   exists b t, cutoff (policy_call pick us k) (State M n) b (response p t) /\
     memory t = M /\ n <= next t.
-Proof. intros Grant pick. exact (grant_delivery _ _ _ _ _ Grant (Policies pick)). Qed.
+Proof.
+  intros ps body Texts Body pick Grant. refine (delivered_unfailed E M n p _ _ (Policies pick)).
+  exact (policy_outcome E pick us k ps body _ Texts Body Grant).
+Qed.
 
-Theorem policies_granted_unique : always_allocates E ->
+(* One policy that E grants is enough. *)
+Theorem policies_granted_unique : forall ps body, written E us ps -> (forall rs, performs E (k rs) (body rs)) ->
+  (exists pick, grants_policy E pick us k ps body (NativeCxxOrderBridge.started us (State M n))) ->
   forall q, adaptive_delivery E M n q us k -> q = p.
 Proof.
-  intros Grant q Other. destruct (policies_granted Grant (scripted [])) as (b & t & Cut & _).
+  intros ps body Texts Body [pick Grant] q Other.
+  destruct (policies_granted ps body Texts Body pick Grant) as (b & t & Cut & _).
   apply (policies_unique _ _ _ (cutoff_start _ _ _ _ Cut));[|assumption].
   destruct p;[unfold refusal;auto|unfold refusal,only_allocation;discriminate].
 Qed.

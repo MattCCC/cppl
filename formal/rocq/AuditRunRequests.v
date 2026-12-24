@@ -1,0 +1,35 @@
+(* The platforms that grant a run or a replay: what they must do, what follows,
+   and three runs of the kernel that a platform which refuses most requests
+   grants. *)
+From CppL Require NativeKernelRunRequests NativeKernelPolicyRequests NativeKernelSiteRequests NativeKernelGrantedCheck NativeKernelGrantedSite
+  NativeKernelGrantedPrediction.
+
+Print Assumptions NativeKernelRunRequests.refused_request.
+Print Assumptions NativeKernelRunRequests.granted_outcome.
+Print Assumptions NativeKernelRunRequests.choosing_names_no_trial.
+Print Assumptions NativeKernelRunRequests.kernel_performed.
+Print Assumptions NativeKernelRunRequests.unrefused_grants.
+Print Assumptions NativeKernelRunRequests.counted_grants.
+Print Assumptions NativeKernelPolicyRequests.planned_performed.
+Print Assumptions NativeKernelPolicyRequests.attempts_taken.
+Print Assumptions NativeKernelPolicyRequests.policy_outcome.
+Print Assumptions NativeKernelSiteRequests.site_parts.
+Print Assumptions NativeKernelSiteRequests.site_plain.
+Print Assumptions NativeKernelSiteRequests.expression_performed.
+Print Assumptions NativeKernelSiteRequests.site_written.
+Print Assumptions NativeKernelSiteRequests.replay_outcome.
+Print Assumptions NativeKernelSiteRequests.source_outcome.
+Print Assumptions NativeKernelGrantedCheck.meagre_refuses.
+Print Assumptions NativeKernelGrantedCheck.check_granted.
+Print Assumptions NativeKernelGrantedCheck.check_replayed.
+Print Assumptions NativeKernelGrantedCheck.check_returns.
+Print Assumptions NativeKernelGrantedCheck.short_not_granted.
+Print Assumptions NativeKernelGrantedSite.site_reached.
+Print Assumptions NativeKernelGrantedSite.site_granted.
+Print Assumptions NativeKernelGrantedSite.site_replays.
+Print Assumptions NativeKernelGrantedPrediction.frugal_refuses.
+Print Assumptions NativeKernelGrantedPrediction.product_reached.
+Print Assumptions NativeKernelGrantedPrediction.product_ready.
+Print Assumptions NativeKernelGrantedPrediction.product_source_granted.
+Print Assumptions NativeKernelGrantedPrediction.product_granted.
+Print Assumptions NativeKernelGrantedPrediction.product_predicted.

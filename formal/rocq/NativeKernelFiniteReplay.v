@@ -5,6 +5,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeCxxSemantics NativeCxxEquations NativeKernelProgram NativeKernelDepth
   NativeKernelEntryOrder NativeKernelCallSites NativeKernelVariableOrder NativeKernelFloatFactoryResults.
 From CppL Require Import NativeKernelDirectDepths NativeKernelDirectReplay NativeKernelMotivePrediction.
+From CppL Require Import NativeKernelRunRequests.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -127,18 +128,23 @@ Proof.
   split;congruence.
 Qed.
 
-Definition always_allocates E := forall e, only_allocation e -> ~served E e.
-
-Theorem finite_granted : forall E t r s m, always_allocates E ->
+Lemma finite_unfailed : forall E t r s m,
+  (forall d u e, m d s = Some (Raised u e) -> storage_failure e = false) ->
   finite_replay E t r s m ->
   (exists d u, m d s = Some (Returned u r) /\ memory u = memory t) /\
   forall d o, m d s = Some o -> exists u, o = Returned u r /\ memory u = memory t.
 Proof.
-  intros * Grant [[h [a Done]] All].
+  intros * Safe [[h [a Done]] All].
   assert (Post : forall d o, m d s = Some o -> exists u, o = Returned u r /\ memory u = memory t).
-  { intros d o Exit. destruct (All d o Exit) as [Ok Step].
-    destruct Ok as [u Same|u e Same Fail].
+  { intros d o Exit. destruct (All d o Exit) as [Ok _]. destruct Ok as [u Same|u e Same Fail].
     - now exists u.
-    - exfalso. exact (Grant e Fail Step). }
+    - exfalso. unfold only_allocation in Fail. pose proof (Safe d u e Exit). congruence. }
   split;[|exact Post]. destruct (Post h a Done) as (u & -> & Same). now exists h,u.
 Qed.
+
+(* p is a text of m, and E grants what its run from s asks for. *)
+Theorem finite_granted : forall E t r s m p, performs E m p -> grants E p s ->
+  finite_replay E t r s m ->
+  (exists d u, m d s = Some (Returned u r) /\ memory u = memory t) /\
+  forall d o, m d s = Some o -> exists u, o = Returned u r /\ memory u = memory t.
+Proof. intros * Runs Grant. apply finite_unfailed. exact (granted_outcome E m p s Runs Grant). Qed.
