@@ -224,10 +224,17 @@ struct CpplStatement {
         Written,    // C++ in such a block: what is written there
         End,        // what ends a refinement's line before its `where`: `;`
         Word,       // the line that ends in a refinement's predicate: `xxxxx;`
+        Body,       // a definition's body and its `;`, as wide as its first line: `xxxxx   ;`
     };
     source::ByteSpan span;
     Form form = Form::Loop;
 };
+
+// The bodies of mathematical definitions that are kept as written, from their
+// first word to their `;`: those in which a quantifier stands beside another
+// proposition, `= (forall(T a) { P } && Q) && R;`, or within one. Defined in
+// format_clauses.cpp.
+std::vector<CpplStatement> kept_definition_bodies(std::string_view text, const frontend::TokenStream& stream);
 
 // What `canonical_premise_header` writes of a statement without a block: an
 // assumption whole, a binding up to its `=`, and nothing, an empty span, of any

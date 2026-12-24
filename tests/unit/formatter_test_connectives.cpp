@@ -219,6 +219,35 @@ CPPL_TEST(connectives_in_a_definition_body_are_kept_whole_and_spaced) {
     CPPL_CHECK_EQ(format_text(formatted), formatted);
 }
 
+// GRAMMAR.md 49: clang-format closes a quantifier that stands beside another
+// proposition or within one up as a call and a braced list, so the body that
+// holds it is kept as written, from its first word to its `;`. What stands
+// before and after it is laid out, by the room its first line takes, and so is a
+// body that is one quantified proposition.
+CPPL_TEST(a_definition_whose_quantifier_is_not_its_whole_body_keeps_that_body) {
+    const std::string group = "(forall(T a, T b) { f(a, b)==f(b,a) } &&\n"
+                              "       exists (T a) { a == e }) &&\n\n   holds(T,f) ;";
+    const std::string within = "both(T, forall(T a) { a==a });";
+    const std::string implied = "forall(T a) { a==e } ==> e==e;";
+    const std::string nested = "forall(T a) { exists(T b) { a==b } };";
+    const std::string wide = "holds(T, one_more_name_that_takes_its_room) && (forall(T a) { a == e } &&\n"
+                             "    exists(T a) { a == e });";
+    const std::string input =
+        "@def group(@Type T,@Fn<T,T,T> f,T e):@Prop=" + group + "\n@def within(@Type T):@Prop=\n  " + within +
+        "\n@def implied(@Type T,T e)\n  :@Prop=" + implied + "\n@def nested(@Type T):@Prop=" + nested +
+        "\n@def wide(@Type T,@Fn<T,T,T> f,T e):@Prop=" + wide +
+        "\n@def only(@Type T,T e):@Prop=forall(T a){a==e};int  after;\n";
+    const std::string formatted =
+        "@def group(@Type T, @Fn<T, T, T> f, T e) : @Prop = " + group + "\n@def within(@Type T) : @Prop = " + within +
+        "\n@def implied(@Type T, T e) : @Prop = " + implied + "\n@def nested(@Type T) : @Prop = " + nested +
+        "\n@def wide(@Type T, @Fn<T, T, T> f, T e)\n    : @Prop = " + wide +
+        "\n@def only(@Type T, T e) : @Prop = forall(T a) { a == e };\nint after;\n";
+    CPPL_CHECK_EQ(format_text(input), formatted);
+    CPPL_CHECK(document_result(formatted).edits.empty());
+    const std::string unfinished = "@def open(@Type T) : @Prop = (forall(T a) { a == a }";
+    CPPL_CHECK_EQ(without_whitespace(format_text(unfinished)), without_whitespace(unfinished));
+}
+
 // A long proposition is broken after a connective or a conjunction, never
 // inside a connective, and the broken lines keep every token as written.
 CPPL_TEST(a_long_implication_breaks_without_parting_a_connective) {

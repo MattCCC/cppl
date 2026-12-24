@@ -152,6 +152,46 @@ bool directive_spells_cppl(std::string_view directive) {
     return false;
 }
 
+// clang-format lays a body that is one quantified proposition out as a block,
+// `= forall(T a) { P };`. A quantifier anywhere else in a body it reads as a call
+// and a braced list and closes up, `(forall(T a){P} && Q)`, as in a predicate
+// (`has_cppl_only_syntax`).
+std::vector<CpplStatement> kept_definition_bodies(std::string_view text, const frontend::TokenStream& stream) {
+    const std::vector<frontend::Token>& tokens = stream.tokens();
+    std::vector<CpplStatement> bodies;
+    for (std::size_t index = 1; index < tokens.size(); ++index) {
+        if (!tokens[index - 1].is_punctuator("@") ||
+            (!tokens[index].is_identifier("def") && !tokens[index].is_identifier("lift"))) {
+            continue;
+        }
+        std::optional<std::size_t> equals;
+        std::size_t depth = 0;
+        std::size_t outside = 0; // the tokens of the body that no bracket holds
+        for (; index < tokens.size() && (depth > 0 || !tokens[index].is_punctuator(";")); ++index) {
+            const frontend::Token& token = tokens[index];
+            if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
+                ++depth;
+            } else if (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")) {
+                depth -= std::min(depth, std::size_t{1});
+            } else if (depth == 0 && equals) {
+                ++outside;
+            } else if (depth == 0 && token.is_punctuator("=")) {
+                equals = index;
+            }
+        }
+        if (!equals || index == tokens.size()) {
+            continue; // of no body, or of one still being written
+        }
+        const source::ByteSpan first = tokens[*equals + 1].span;
+        const bool quantified = has_cppl_only_syntax(tokens[*equals + 1].text);
+        const std::size_t rest = quantified ? first.end() : first.offset;
+        if ((quantified && outside > 1) || has_cppl_only_syntax(text.substr(rest, tokens[index].span.offset - rest))) {
+            bodies.push_back({{first.offset, tokens[index].span.end() - first.offset}, CpplStatement::Form::Body});
+        }
+    }
+    return bodies;
+}
+
 std::string_view predicate_text(std::string_view text, source::ByteSpan span, const PredicateText& reformatted) {
     const auto found = reformatted.find(span.offset);
     if (found != reformatted.end()) {
