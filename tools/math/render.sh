@@ -3,7 +3,8 @@
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
-library=$(realpath -e "${1:?library.ir}")
+library=$(realpath "${1:?library.ir}")
+[[ -e $library ]]
 run=$(cd "${2:?fresh scratch directory}" && pwd)
 cd "$run"
 mkdir "$run/math"

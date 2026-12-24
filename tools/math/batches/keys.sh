@@ -3,7 +3,7 @@
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
-db=$(realpath -e "${1:-$here/../backlog/batches}")
+db=$(cd "${1:-$here/../backlog/batches}" && pwd -P)
 cd "$db"
 sha256sum --quiet -c manifest
 gzip -dc keys.gz | awk -F '\t' 'BEGIN{OFS=FS}

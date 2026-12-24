@@ -15,6 +15,10 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/quotient-bounds.XXXXXX")
 
+# The messages below spell std::int64_t as Linux does. On macOS it is `long long`.
+int64='long'
+if [ "$(uname -s)" = Darwin ]; then int64='long long'; fi
+
 refuse() {
     local name="$1"
     shift
@@ -38,6 +42,8 @@ refuse() {
     fi
     local diagnostic
     for diagnostic in "$@"; do
+        diagnostic=${diagnostic//"'long'"/"'$int64'"}
+        diagnostic=${diagnostic//"(long)"/"($int64)"}
         if ! grep -qF "$diagnostic" "$run/$name.log"; then
             echo "$name did not fail for the stated reason: $diagnostic" >&2
             cat "$run/$name.log" >&2

@@ -22,7 +22,7 @@ awk 'BEGIN {
     print "D1","lean","Std.HashMap.trailing","Test",tree " v:1","-","-"
 }' > sample.ir
 bash "$here/family.sh" dictionary sample.ir first > selected
-[[ $(wc -l < selected) == 1 && $(wc -l < first/rejected.tsv) == 5 ]]
+[[ $(wc -l < selected) -eq 1 && $(wc -l < first/rejected.tsv) -eq 5 ]]
 grep -Fq 'math_Option_std_HashMap_2eread_5ffirst(@Map<@Z,@Z> m5, @Z k6, @Z v7) proves (((contains(m5, k6) ? at(m5, k6) : v7) == v7));' selected
 LC_ALL=C sort -r sample.ir > reversed.ir
 bash "$here/family.sh" dictionary reversed.ir second | cmp - selected

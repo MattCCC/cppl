@@ -6,7 +6,7 @@ decode_family() {
     local ns=$1 digest=$2 input out=$4 common root work public reference
     common=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
     root=$(cd "$common/../../../.." && pwd)
-    input=$(realpath -e "$3")
+    input=$(realpath "$3")
     [[ -f $input && $(wc -c < "$input") -le 8388608 ]] || exit 2
     mkdir -p -- "$(dirname "$out")"
     mkdir -m 700 -- "$out"

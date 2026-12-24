@@ -149,7 +149,7 @@ diff -r "$run/cache" "$run/cache-again" > /dev/null || fail "two caches filled b
 
 # ---- bounded directory, including pre-existing entries ---------------------
 
-bytes=$(cat "$run/cache"/*.evidence | wc -c)
+bytes=$(($(cat "$run/cache"/*.evidence | wc -c)))
 limited() {
     local name="$1" dir="$2" limit="$3"
     compile "$run/v1.cpp" "$run/$name" --cppl-proof-cache-limit="$limit" --cppl-proof-cache="$dir" \

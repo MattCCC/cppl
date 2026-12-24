@@ -75,7 +75,7 @@ exhaust() {
         } { print }' "$interface" > "$tampered/edited-$at.cppli"
         case_run probe "$tampered/edited-$at.cppli" "it is corrupt" "it is format version"
         edited=$((edited + 1))
-        head -n "$((at - 1))" "$interface" > "$tampered/cut-before-line-$at.cppli"
+        awk -v at="$at" 'NR < at' "$interface" > "$tampered/cut-before-line-$at.cppli"
         case_run probe "$tampered/cut-before-line-$at.cppli" "it is truncated" "it is corrupt" "it is empty" \
             "it is format version" "it is not a C++L verification interface"
     done
