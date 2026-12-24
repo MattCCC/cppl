@@ -2814,7 +2814,6 @@ scalar certificate or prove through its concrete form (SCHEMA-098) is
 asked for too, where the interface holds no other record of it. A Law that
 is read as C++ here takes no such claim, also where only its proof made it
 a mathematical one in the other unit (SCHEMA-008).
-
 An interface, that of a library included, records at most 16384 claims of
 Laws, with at most 16 MiB of evidence in all. The Laws of the unit's own
 source file are recorded before those of the headers that it includes. The
