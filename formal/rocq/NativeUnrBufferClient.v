@@ -292,11 +292,13 @@ Qed.
 Lemma kept_other : forall a c' M c A B m op q, owned a = false ->
   kept (HStore (State M c) A (State B m) op q) -> kept (HStore (State (update a c' M) c) A (State B m) op q).
 Proof.
-  intros a c' M c A B m op q Own (ND & Bel & Rep & Dis). cbn [client blocks memory next] in ND, Bel, Rep, Dis.
+  intros a c' M c A B m op q Own (ND & Bel & Rep & Dis & Sp).
+  cbn [client blocks memory next] in ND, Bel, Rep, Dis, Sp.
   assert (Old : forall x cl, In (x, cl) (update a c' M) -> owned x = true -> In (x, cl) M).
   { intros x cl I Ox. apply (in_update_other a c' x cl M I). intros ->. rewrite Own in Ox. discriminate. }
   unfold NativeUnrBufferAgreement.kept. cbn [client blocks memory next].
-  split; [rewrite keys_update; exact ND|]. split; [|split].
+  split; [rewrite keys_update; exact ND|]. split; [|split; [|split]].
+  4: { intros x cl t data n cap I Ox. exact (Sp x cl t data n cap (Old x cl I Ox) Ox). }
   - intros x cl I. assert (Ix : In x (map fst M)) by (rewrite <- (keys_update a c' M); exact (in_map fst _ _ I)).
     apply in_map_iff in Ix as ([x' cl'] & Ex & I'). cbn [fst] in Ex. subst x'. exact (Bel x cl' I').
   - intros x cl I Ox. destruct (Rep x cl (Old x cl I Ox) Ox) as (t & data & xs & cap & H).
@@ -450,7 +452,8 @@ Proof.
   - intros Stl. subst h.
     refine (kept_renewed E owned (root p) t g (Some bk) xs cap (Some bk) g' hd M c c A A B m B' m op q op q
               K Own H _ Keep (Nat.le_refl c) (Nat.le_refl m) _).
-    + exists t, xs', cap. unfold buffer_at. cbn [client blocks memory next].
+    + exists t, xs', cap. split; [|exact (kept_within E owned _ t (root p) g (Some bk) xs cap K Own H)].
+      unfold buffer_at. cbn [client blocks memory next].
       rewrite (lookup_update_same (root p) _ M _ Lc). unfold hd. rewrite Len.
       split; [reflexivity|]. split; [exact Le|]. split; [exact Fit|]. split.
       * apply (Stl g'). rewrite view_cells. cbn [client blocks memory].
@@ -494,19 +497,21 @@ Qed.
 Lemma kept_owned : forall owned' h, (forall x cl, In (x, cl) (memory (client h)) -> owned' x = owned x) ->
   kept h -> NativeUnrBufferAgreement.kept E owned' h.
 Proof.
-  intros owned' h Same (ND & Bel & Rep & Dis). split; [exact ND|]. split; [exact Bel|]. split.
+  intros owned' h Same (ND & Bel & Rep & Dis & Sp). split; [exact ND|]. split; [exact Bel|]. split; [|split].
   - intros x cl I Ox. rewrite (Same x cl I) in Ox. exact (Rep x cl I Ox).
   - intros x y cx cy t t' b n n' k k' Ix Iy Ox Oy. rewrite (Same x cx Ix) in Ox. rewrite (Same y cy Iy) in Oy.
     exact (Dis x y cx cy t t' b n n' k k' Ix Iy Ox Oy).
+  - intros x cl t data n cap I Ox. rewrite (Same x cl I) in Ox. exact (Sp x cl t data n cap I Ox).
 Qed.
 (* A store in which the host holds no buffer. *)
 Lemma kept_none : forall h, NoDup (map fst (memory (client h))) ->
   (forall x cl, In (x, cl) (memory (client h)) -> x < next (client h)) ->
   (forall x cl, In (x, cl) (memory (client h)) -> owned x = false) -> kept h.
 Proof.
-  intros h ND Bel Plain. split; [exact ND|]. split; [exact Bel|]. split.
+  intros h ND Bel Plain. split; [exact ND|]. split; [exact Bel|]. split; [|split].
   - intros x cl I Ox. rewrite (Plain x cl I) in Ox. discriminate.
   - intros x y cx cy t t' b n n' k k' Ix _ Ox. rewrite (Plain x cx Ix) in Ox. discriminate.
+  - intros x cl t data n cap I Ox. rewrite (Plain x cl I) in Ox. discriminate.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -532,10 +537,15 @@ Lemma kept_declared : forall owned' v h, kept h ->
   (owned' (next (client h)) = true -> exists t, v = header F t None 0 0) ->
   NativeUnrBufferAgreement.kept E owned' (declared v h).
 Proof.
-  intros owned' v [[M c] A [B m] op q] (ND & Bel & Rep & Dis) Same New.
-  cbn [client blocks memory next] in ND, Bel, Rep, Dis, Same, New.
+  intros owned' v [[M c] A [B m] op q] (ND & Bel & Rep & Dis & Sp) Same New.
+  cbn [client blocks memory next] in ND, Bel, Rep, Dis, Sp, Same, New.
   unfold NativeUnrBufferAgreement.kept, declared. cbn [client blocks memory next autos operation asked map fst].
-  split; [|split; [|split]].
+  split; [|split; [|split; [|split]]].
+  5: { (* A buffer begins without storage; the others are as they were. *)
+       intros x cl t data n cap [Eq|I] Ox Hx.
+       - injection Eq as <- <-. destruct (New Ox) as (t0 & ->). cbn [contents] in Hx.
+         destruct (header_capacity _ _ _ _ _ _ _ _ Hx) as (_ & <-). left. reflexivity.
+       - pose proof (Bel x cl I) as Lt. rewrite (Same x Lt) in Ox. exact (Sp x cl t data n cap I Ox Hx). }
   - constructor; [|exact ND]. intros I. apply in_map_iff in I as ([x cl] & Ex & I). cbn [fst] in Ex. subst x.
     pose proof (Bel c cl I). lia.
   - intros x cl [Eq|I]; [injection Eq as <- _; lia | pose proof (Bel x cl I); lia].
@@ -622,12 +632,13 @@ Lemma kept_tail : forall a cl M c A A' B B' m op q op' q',
      lookup b B' = lookup b B) ->
   kept (HStore (State M c) A' (State B' m) op' q').
 Proof.
-  intros a cl M c A A' B B' m op q op' q' K Keep. pose proof K as (ND & Bel & Rep & Dis).
-  cbn [client blocks memory next map fst] in ND, Bel, Rep, Dis. inversion ND as [|? ? Nin ND']; subst.
+  intros a cl M c A A' B B' m op q op' q' K Keep. pose proof K as (ND & Bel & Rep & Dis & Sp).
+  cbn [client blocks memory next map fst] in ND, Bel, Rep, Dis, Sp. inversion ND as [|? ? Nin ND']; subst.
   assert (Other : forall x cx, In (x, cx) M -> x <> a).
   { intros x cx I ->. apply Nin. exact (in_map fst _ _ I). }
   unfold NativeUnrBufferAgreement.kept. cbn [client blocks memory next].
-  split; [exact ND'|]. split; [intros x cx I; exact (Bel x cx (or_intror I))|]. split.
+  split; [exact ND'|]. split; [intros x cx I; exact (Bel x cx (or_intror I))|]. split; [|split].
+  3: { intros x cx t data n cap I. exact (Sp x cx t data n cap (or_intror I)). }
   - intros x cx I Ox. destruct (Rep x cx (or_intror I) Ox) as (t & data & xs & cap & H).
     pose proof (kept_content E owned _ x cx t _ data xs cap K (or_intror I) H) as Ecx.
     exists t, data, xs, cap. destruct H as (Hc & Le & Fit & Sx & Hd). cbn [client blocks memory next lookup] in Hc, Hd.
@@ -659,7 +670,7 @@ Theorem destructor_ends : forall t a g data xs cap h, kept h -> owned a = true -
 Proof.
   intros t a g data xs cap [[M c] A [B m] op q] K Own H.
   pose proof (kept_apart E owned _ t a g data xs cap K Own H) as (ND & Apart).
-  pose proof K as (_ & _ & _ & Dis). cbn [client blocks memory next] in ND, Apart, Dis.
+  pose proof K as (_ & _ & _ & Dis & _). cbn [client blocks memory next] in ND, Apart, Dis.
   eapply bwp_mono; [exact (destructor_contract E t a g data xs cap M c A B m op q H)|].
   intros ns h' res (_ & -> & ->). split; [reflexivity|].
   rewrite <- retired_view, !retired_head. cbn [client blocks memory next autos operation asked].

@@ -510,17 +510,30 @@ storage the header names and below its size.
 
 These theorems have three premises beyond the representation of the buffer.
 
-* The count is within the capacity or at most `max_size`. For a represented
-  buffer this says exactly that the library operation does not ask for a
-  length beyond the limit of its platform (`reserve_count_valid`,
-  `append_count_valid`). A host takes it in that form, as a premise about the
-  configuration of `source_host` at a member call. Such a count is within
-  `max_frame` too, so the text does not throw by itself (`valid_count_frame`).
-  The premise holds for every count whose bytes lie within the greatest
-  distance in an object (`NativeCxxPlatform.existing_length`). So a bound on
-  the lengths of the buffers of a run and on the size of their elements gives
-  it. That bound is the contract of the `frame-length` row. It is not proved
-  here.
+* The platform is addressable, and the count of a `reserve` is within the
+  capacity or at most `max_size`. For a represented buffer the bound on the
+  count says exactly that the library operation does not ask for a length
+  beyond the limit of its platform (`reserve_count_valid`). A host takes it in
+  that form, as a premise about the configuration of `source_host` at a call
+  of `reserve`. Such a count is within `max_frame` too, so the text does not
+  throw by itself (`valid_count_frame`). The bound holds for every count whose
+  bytes lie within the greatest distance in an object
+  (`NativeCxxPlatform.existing_length`). So a bound on the lengths of the
+  buffers of a run and on the size of their elements gives it. For the count
+  of a `reserve` that is the open part of the `frame-length` row. It is not
+  proved here.
+
+  A `push_back` has the same bound on its count (`append_count_valid`) and no
+  premise for it. `kept` holds every capacity at zero or below `max_size`, so
+  a buffer that is full takes one more element within the limit
+  (`kept_within`, `kept_push_fits`). A capacity is zero where a buffer begins
+  and is otherwise a count the allocator granted, which is below the limit on
+  an addressable platform (`granted_below`, below). `reserve_agrees` and
+  `pushed_back_agrees` use the premise on the platform there and nowhere else.
+  Without the clause the theorems are false. A buffer of `max_size` elements
+  is then represented, and an append there ends the text and the library
+  operation with different exceptions, whatever the platforms answer
+  (`full_differs`).
 
   The premise is not a contract of the platform. `fit` says that the limit of
   the platform for a sequence is `max_frame`. libc++ has that limit: its
@@ -550,21 +563,26 @@ These theorems have three premises beyond the representation of the buffer.
   (`addressable_never_full`). `bounded E` is E with an allocator that also
   refuses every block of 2^62 bytes or more. It is addressable and answers
   every smaller request as E does (`bounded_addressable`, `bounded_same`), so
-  the premise excludes no layout, library or allocation policy. No theorem
-  about a host takes the premise yet. The host of FrameBuffer will state it
-  where `fit` stands now, and `docs/TRUST.md` records it with that theorem,
-  beside a test that reads the limits of the host's library and asks its
-  allocator for such a block.
+  the premise excludes no layout, library or allocation policy. The theorems
+  about the member functions that are granted storage take the premise, as
+  the hypothesis `Space` of `NativeUnrBufferAgreement` and
+  `NativeUnrBufferRuns`: `reserve_runs`, `reserve_count_runs`,
+  `push_back_copy_runs`, `push_back_copy_any` and `push_back_move_runs`. No
+  statement about a host is built from them yet. The host of FrameBuffer will
+  state the premise where `fit` stands now, and `docs/TRUST.md` records it
+  with that theorem, beside a test that reads the limits of the host's library
+  and asks its allocator for such a block.
 * The cell is one the host holds as a buffer, and the host's invariant `kept`
   holds. `kept` says that the cells of client code have distinct names below
-  the counter, that every cell of `owned` is a represented buffer, and that no
-  two of them name the same storage. `kept_apart` derives that what the other
+  the counter, that every cell of `owned` is a represented buffer, that no two
+  of them name the same storage, and that the capacity of each is zero or
+  below `max_size`. `kept_apart` derives that what the other
   cells show does not depend on the storage of this buffer. Each `_agrees` and
   `_runs` theorem of a member function that changes the store gives `kept`
   back for the store the call ends in, so the host owes it at its start and
-  across the steps of client code only. Without the last clause the theorems
-  are false: a `clear` would change what client code sees in the other cell,
-  and the library operation changes one cell.
+  across the steps of client code only. Without the clause on the storage the
+  theorems are false: a `clear` would change what client code sees in the
+  other cell, and the library operation changes one cell.
 * For `push_back(const T&)`, the library reads at the place of the argument
   the value the text reads. `resolve_argument` proves it where the host
   resolves the place, for every place but the one of a whole buffer.

@@ -20,13 +20,19 @@
    takes the host's invariant `kept` about the cells it holds as buffers
    (`owned`) and gives it back for the store the call ends in, so a host
    can go on from there. Nothing is said where the library operation is
-   undefined. *)
+   undefined.
+
+   `Space` is the one premise about the platform that runs the text
+   (NativeCxxAddressSpace.addressable: no block of 2^62 bytes or more is
+   granted). The theorems of the members that may ask for storage take it,
+   reserve and the two push_back; with it `kept` bounds every capacity below
+   max_size E t, so a push_back has no premise on its count. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeCxxHeap NativeCxxHeapLogic NativeKernelProgram NativeUnrTarget NativeUnrBufferMachine
   NativeUnrBufferLibrary NativeUnrBufferSource NativeUnrBufferLogic NativeUnrBufferContracts
   NativeUnrBufferAgreement.
-From CppL Require NativeCxxLogic NativeUnrMachine NativeUnrLibrary NativeUnrRealize.
+From CppL Require NativeCxxLogic NativeCxxAddressSpace NativeUnrMachine NativeUnrLibrary NativeUnrRealize.
 Import ListNotations.
 Local Open Scope list_scope.
 
@@ -39,6 +45,8 @@ Variable enter : positive -> list rv -> NativeUnrMachine.command.
 Variable open : NativeUnrMachine.lambda -> list rv -> NativeUnrMachine.command.
 (* The client cells that hold a buffer (NativeUnrBufferMachine.view). *)
 Variable owned : nat -> bool.
+(* The platform of the text grants no block of 2^62 bytes or more. *)
+Hypothesis Space : NativeCxxAddressSpace.addressable E.
 Local Abbreviation L := kernel_layout.
 Local Abbreviation F := kernel_anatomy.
 Local Abbreviation does := (bwp E (kernel_buffer E)).
@@ -142,7 +150,7 @@ Theorem reserve_runs : forall t a g data xs cap r h,
       (NativeUnrLibrary.call_method L MReserve (RLoc (at_cell a)) [RVal (VSize r)]) (view h)).
 Proof.
   intros t a g data xs cap r h K Own H W Ans Mx.
-  eapply bwp_mono; [exact (reserve_agrees E E' owned t a g data xs cap r h K Own H W Ans Mx)|].
+  eapply bwp_mono; [exact (reserve_agrees E E' owned Space t a g data xs cap r h K Own H W Ans Mx)|].
   intros ns h' res P. unfold ended. destruct res as [r0|e].
   - destruct P as (_ & _ & K' & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
   - destruct P as (_ & K' & _ & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
@@ -162,7 +170,8 @@ Theorem reserve_count_runs : forall t a g data xs cap arg l z h,
       (NativeUnrLibrary.call_method L MReserve (RLoc (at_cell a)) [arg]) (view h)).
 Proof.
   intros t a g data xs cap arg l z h K Own H R Ans Mx.
-  eapply bwp_mono; [exact (reserve_count_agrees E E' owned t a g data xs cap arg l z h K Own H R Ans Mx)|].
+  eapply bwp_mono;
+    [exact (reserve_count_agrees E E' owned Space t a g data xs cap arg l z h K Own H R Ans Mx)|].
   intros ns h' res P. unfold ended. destruct res as [r0|e].
   - destruct P as (_ & _ & K' & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
   - destruct P as (_ & K' & _ & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
@@ -179,15 +188,14 @@ Theorem push_back_copy_runs : forall t a g data xs cap l p v w h,
      match copy_gives E (S (next (client h))) v w with Normal _ => converted L t v w | Thrown _ => True end) ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (forall ds, serve E' (S (next (client h))) 0 ds = serve E (S (next (client h))) 0 ds) ->
-  (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   does (member_call F 96 true true true (at_cell a) [HLoc l]) h (fun ns h' res =>
     kept h' /\
     arrives (Some (ended h' res))
       (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RLoc p]) (view h)).
 Proof.
-  intros t a g data xs cap l p v w h K Own H Src Ans Same Mx.
+  intros t a g data xs cap l p v w h K Own H Src Ans Same.
   eapply bwp_mono;
-    [exact (push_back_copy_agrees E E' owned t a g data xs cap l p v w h K Own H Src Ans Same Mx)|].
+    [exact (push_back_copy_agrees E E' owned Space t a g data xs cap l p v w h K Own H Src Ans Same)|].
   intros ns h' res P. unfold ended, pushed_agrees in *. destruct res as [r0|e].
   - destruct P as (_ & (data' & cap' & _ & K') & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
   - destruct P as (_ & K' & _ & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
@@ -196,10 +204,9 @@ Qed.
    read or copied, or does not convert once its copy has returned), the
    library machine faults. *)
 Theorem push_back_copy_faults : forall t a g data xs cap p h,
-  owned a = true -> buffer_at E t a g data xs cap h ->
+  kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (forall ds, serve E' (S (next (client h))) 0 ds = serve E (S (next (client h))) 0 ds) ->
-  (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   makes E t xs cap (next (client h)) 0 = true -> t <> RSpan ->
   match fetch (memory (view h)) p with
   | None => True
@@ -209,8 +216,8 @@ Theorem push_back_copy_faults : forall t a g data xs cap p h,
   end ->
   arrives (Some Undefined) (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RLoc p]) (view h).
 Proof.
-  intros t a g data xs cap p h Own H Ans Same Mx Mk Ns Bad. apply method_runs. intros d.
-  exact (push_back_copy_wrong E E' owned t a g data xs cap p h Own H Ans Same Mx Mk Ns Bad d).
+  intros t a g data xs cap p h K Own H Ans Same Mk Ns Bad. apply method_runs. intros d.
+  exact (push_back_copy_wrong E E' owned t a g data xs cap p h K Own H Ans Same Mk Ns Bad d).
 Qed.
 (* push_back(const T&) of whatever lies at the place. For an element type of
    which every value converts by a conversion alone, and to a settled value
@@ -223,38 +230,37 @@ Theorem push_back_copy_any : forall t a g data xs cap l p h,
   spot_fetch h l = fetch (memory (view h)) p -> old_spot (next (autos h)) (next (blocks h)) l ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (forall ds, serve E' (S (next (client h))) 0 ds = serve E (S (next (client h))) 0 ds) ->
-  (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   arrives (Some Undefined) (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RLoc p]) (view h) \/
   does (member_call F 96 true true true (at_cell a) [HLoc l]) h (fun ns h' res =>
     kept h' /\
     arrives (Some (ended h' res))
       (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RLoc p]) (view h)).
 Proof.
-  intros t a g data xs cap l p h K Own H El Un Fl Old Ans Same Mx.
+  intros t a g data xs cap l p h K Own H El Un Fl Old Ans Same.
   assert (Ns : t <> RSpan) by (intros ->; discriminate El).
   destruct (makes E t xs cap (next (client h)) 0) eqn:Mk.
   2: { right. apply (push_back_copy_runs t a g data xs cap l p VUnit VUnit h K Own H);
-         [|exact Ans | exact Same | exact Mx].
+         [|exact Ans | exact Same].
        intros Mk'. rewrite Mk in Mk'. discriminate Mk'. }
   destruct (fetch (memory (view h)) p) as [v|] eqn:Fp.
-  2: { left. apply (push_back_copy_faults t a g data xs cap p h Own H Ans Same Mx Mk Ns). rewrite Fp. exact I. }
+  2: { left. apply (push_back_copy_faults t a g data xs cap p h K Own H Ans Same Mk Ns). rewrite Fp. exact I. }
   destruct (NativeCxxLogic.proper v) eqn:Pv.
-  2: { left. apply (push_back_copy_faults t a g data xs cap p h Own H Ans Same Mx Mk Ns). rewrite Fp.
+  2: { left. apply (push_back_copy_faults t a g data xs cap p h K Own H Ans Same Mk Ns). rewrite Fp.
        left. exact Pv. }
   assert (Cm : copying v = CopyMoved \/ copying v <> CopyMoved)
     by (destruct (copying v); (left; reflexivity) || (right; discriminate)).
   destruct Cm as [Cm|Cm].
-  { left. apply (push_back_copy_faults t a g data xs cap p h Own H Ans Same Mx Mk Ns). rewrite Fp.
+  { left. apply (push_back_copy_faults t a g data xs cap p h K Own H Ans Same Mk Ns). rewrite Fp.
     right. left. exact Cm. }
   destruct (copy_returns E (S (next (client h))) v) eqn:Cr.
   2: { right. apply (push_back_copy_runs t a g data xs cap l p v v h K Own H);
-         [|exact Ans | exact Same | exact Mx].
+         [|exact Ans | exact Same].
        intros _. destruct (copy_thrown E (S (next (client h))) v v Cr) as (e & Ce). rewrite Ce.
        exact (conj Fl (conj Old (conj Pv (conj Cm (conj Ns (conj Fp I)))))). }
   destruct (coerce L conversion_depth t v) as [w|] eqn:Co.
-  2: { left. apply (push_back_copy_faults t a g data xs cap p h Own H Ans Same Mx Mk Ns). rewrite Fp.
+  2: { left. apply (push_back_copy_faults t a g data xs cap p h K Own H Ans Same Mk Ns). rewrite Fp.
        right. right. split; [exact (unranged_all t v Un)|]. split; [exact Cr | exact Co]. }
-  right. apply (push_back_copy_runs t a g data xs cap l p v w h K Own H); [|exact Ans | exact Same | exact Mx].
+  right. apply (push_back_copy_runs t a g data xs cap l p v w h K Own H); [|exact Ans | exact Same].
   intros _. rewrite (copy_returned E (S (next (client h))) v w Cr).
   exact (conj Fl (conj Old (conj Pv (conj Cm (conj Ns (conj Fp
     (converted_elemental L t v w El (unranged_all t v Un) Co))))))).
@@ -263,14 +269,13 @@ Qed.
 Theorem push_back_move_runs : forall t a g data xs cap v h,
   kept h -> owned a = true -> buffer_at E t a g data xs cap h -> settled L t v ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
-  (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   does (member_call F 97 true true true (at_cell a) [HVal v]) h (fun ns h' res =>
     kept h' /\
     arrives (Some (ended h' res))
       (NativeUnrLibrary.call_method L MPushBack (RLoc (at_cell a)) [RVal v]) (view h)).
 Proof.
-  intros t a g data xs cap v h K Own H Sv Ans Mx.
-  eapply bwp_mono; [exact (push_back_move_agrees E E' owned t a g data xs cap v h K Own H Sv Ans Mx)|].
+  intros t a g data xs cap v h K Own H Sv Ans.
+  eapply bwp_mono; [exact (push_back_move_agrees E E' owned Space t a g data xs cap v h K Own H Sv Ans)|].
   intros ns h' res P. unfold ended, pushed_agrees in *. destruct res as [r0|e].
   - destruct P as (_ & (data' & cap' & _ & K') & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
   - destruct P as (_ & K' & _ & Lib). split; [exact K' | exact (method_runs _ _ _ _ _ Lib)].
