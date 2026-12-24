@@ -158,16 +158,12 @@ struct ArmRegion {
 // Defined in format_arms.cpp.
 source::ByteSpan nested_block(const frontend::ProofStatement& statement);
 
-// Whether a statement is a `let` of a right-hand side, which has no block.
-// Defined in format_arms.cpp.
-bool binds_value(const frontend::ProofStatement& statement);
-
-// `let h : P =` for a `let` (RFC 0024): its words and the comments between
-// them single-spaced, its proposition as written. `column` is the statement's:
-// what follows a line comment begins the next line one level deeper. Defined in
-// format_arms.cpp.
-std::string canonical_let_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
-                                 const frontend::ProofStatement& statement, std::size_t column);
+// `assume h : P;`, or `let h : P =` for a `let` (RFC 0024): its words and the
+// comments between them single-spaced, its proposition as written. `column` is
+// the statement's: what follows a line comment begins the next line one level
+// deeper. Defined in format_arms.cpp.
+std::string canonical_premise_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                     const frontend::ProofStatement& statement, std::size_t column);
 
 // Whether the last byte before `offset` that is not whitespace belongs to a
 // line comment (`comments` are the unit's, `TokenStream::comments`): what is
@@ -176,7 +172,7 @@ std::string canonical_let_header(std::string_view text, const std::vector<source
 bool ends_in_line_comment(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset);
 
 // The header of a statement this layer lays out, up to what it introduces: a
-// binding's (`canonical_let_header`), or the keyword of a case split or an
+// binding's (`canonical_premise_header`), or the keyword of a case split or an
 // induction and its subject, `cases f `, up to the '{' of its arms, which
 // stands at `column` on the next line where a line comment ends the header.
 // Defined in format_arms.cpp.
@@ -205,6 +201,7 @@ std::string operators_as_no_declarators(std::string text, const frontend::TokenS
 struct CpplStatement {
     enum class Form : std::uint8_t {
         Loop,       // a case split, an induction or a binding with a body: `for(;;){ }`
+        Name,       // an assumption: `xxxxx;`
         Assignment, // a binding of a right-hand side, up to its `=`: `xxxxx =`
         Block,      // the body of an arm, or the block of a statement in one: `{ }`
         Written,    // C++ in such a block: what is written there
@@ -213,9 +210,15 @@ struct CpplStatement {
     Form form = Form::Loop;
 };
 
+// What `canonical_premise_header` writes of a statement without a block: an
+// assumption whole, a binding up to its `=`, and nothing, an empty span, of any
+// other statement. Defined in format_arms.cpp.
+CpplStatement one_line_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                              const frontend::ProofStatement& statement);
+
 // What the block of `statement` holds: the blocks in it and its statements,
-// each of them C++ to clang-format but for a header this layer lays out and an
-// assumption, which it keeps as written. Defined in format_arms.cpp.
+// each of them C++ to clang-format but for a header this layer lays out.
+// Defined in format_arms.cpp.
 void collect_block_statements(std::string_view text, const std::vector<source::ByteSpan>& comments,
                               const frontend::ProofStatement& statement, std::vector<CpplStatement>& statements);
 

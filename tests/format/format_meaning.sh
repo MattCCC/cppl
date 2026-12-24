@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CASE-004 CASE-006 CASE-017 CONTRACT-003 CONTRACT-024 INDUCT-001 PROOF-012 PROOF-018 WORD-003
+# SPEC: CASE-004 CASE-006 CASE-017 CONTRACT-003 CONTRACT-024 INDUCT-001 PROOF-008 PROOF-012 PROOF-018 WORD-003
 # Formatting keeps the meaning of a unit (GRAMMAR.md 49). Each unit named here
 # is written out of layout under fixtures/negative/format/, so
 # `cppl-format --check` refuses it. `cppl-format -i` changes its whitespace
@@ -242,6 +242,18 @@ laid_out arm_statements 1 '        exact same_number(first_number, first_number)
 laid_out arm_statements 1 '                exact stays(n, sizeof("a string literal is never parted, however far beyond the end of a line it reaches, in an arm"));'
 laid_out arm_statements 1 '                    exact stays(n, 2ul + 2ul);'
 laid_out arm_statements 1 '            assume none : n  ==  0u;'
+
+# An assumption in every place one may stand, with a space on one side of its
+# colon or on none, over several lines and with comments between its words:
+# each is written `assume h : P;`.
+roundtrip assumptions
+laid_out assumptions 2 '    assume none : n == 0u;'
+laid_out assumptions 1 '    assume /* its name */ none // and what it states'
+laid_out assumptions 1 '        : /* as given */ n == 0u /* no more */;'
+laid_out assumptions 1 '    assume first : n == 0u; // the one the claim follows from'
+laid_out assumptions 1 '    assume second : m == 1u;'
+laid_out assumptions 2 '            assume none : n == 0u;'
+laid_out assumptions 1 '        assume none : n == 0u;'
 
 # The productions no unit above has. What follows the clauses, a
 # mem-initializer, `= 0` or a `try` block, stays on the line of the last one,

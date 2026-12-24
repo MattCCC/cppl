@@ -1007,14 +1007,17 @@ line comment the `{` begins the next line at the keyword's indentation. A
 binding's header is one line too, `let h : P = ` or `let h = `, with the
 annotation kept as written and the `{` of a body on that line, wherever the
 source breaks the header; its right-hand side is laid out as an assignment's,
-from the next line on where the header leaves it no room. Proof
+from the next line on where the header leaves it no room. An assumption is
+written `assume h : P;`, a space on both sides of the colon and none before the
+`;`, with the proposition kept as written, wherever it stands: at the top of a
+proof's body, in an arm or in a binding's body. Proof
 arms are expanded,
 with `label(bindings) => {` and one blank line between arms. A case omission is
 one line, `omit label by contradiction evidence;`, separated from its neighbours
 the same way, with the statement after `by` kept as written. A statement of an arm or of a
 binding's body begins a line one level deeper than its block, no blank line
-before it, and is laid out as one at the top of a proof's body is. An `assume`
-there is kept as written, a string literal is never parted, and one that holds
+before it, and is laid out as one at the top of a proof's body is. A string
+literal is never parted, and one that holds
 a line break, a raw one or one continued with a backslash, keeps the lines it
 continues on as written: their whitespace is its value. A case split in a verified body
 is a statement of that body, as a split, an induction and a binding are of a
@@ -1032,7 +1035,7 @@ the `{` or `}` of an arm, a split or a binding it stays on that line; on a line
 of its own it stays on one, indented as the clauses or the arms are, before the
 clause or the arm that follows it or after the last one. The lines a block
 comment goes on over move with it. A comment
-between two words of a header, of `ensures (`, `let h : P = `,
+between two words of a header, of `ensures (`, `let h : P = `, `assume h : P;`,
 `label(bindings) => {`, `omit label by` or `where (`, stays between them, and
 binders with a comment among them are kept as written. What follows a line
 comment begins the next line. A construct that holds a comment where no rule

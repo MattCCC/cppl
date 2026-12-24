@@ -55,14 +55,15 @@ The braces of a dependent type hold a type or a proposition and open no
 block. They are closed up as its parentheses are, `@Sigma(@Z n){@N} x`, in a
 parameter and in the result of a definition alike.
 
-In a proof body, every `let` gets the header `let h : P = ` or `let h = `,
-with the annotation `P` (a proposition or a mathematical type) kept as
-written; a body `{ ... }` is laid out as a block, and the right-hand side of
-any other binding is laid out as C++:
+In a proof body, every assumption is written `assume h : P;` and every `let`
+gets the header `let h : P = ` or `let h = `, with `P` (a proposition, or the
+mathematical type of a `let`) kept as written; a body `{ ... }` is laid out as
+a block, and the right-hand side of any other binding is laid out as C++:
 
 ```cpp
 // before
-proof p(unsigned x) proves (x <= x) {
+proof p(unsigned x) proves (x == 0u ==> x <= x) {
+  assume h:x == 0u;
   let a:x<=x=refl_le( x );
     let b=refl_le(x);
   exact a;
@@ -70,8 +71,9 @@ proof p(unsigned x) proves (x <= x) {
 
 // after
 proof p(unsigned x)
-    proves (x <= x)
+    proves (x == 0u ==> x <= x)
 {
+    assume h : x == 0u;
     let a : x<=x = refl_le(x);
     let b = refl_le(x);
     exact a;

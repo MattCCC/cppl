@@ -159,6 +159,29 @@ CPPL_TEST(range_inside_a_split_lays_out_the_split_and_the_whitespace_around_it) 
                   "return  0;}\n");
 }
 
+// SPEC: PROOF-008
+// A request that reaches one line of an assumption lays out the whole of it and
+// its indentation, and no other statement. One beside it leaves it as written.
+CPPL_TEST(range_inside_an_assumption_lays_out_that_assumption) {
+    const std::string input = "proof p(unsigned x) proves(x==0u){\n"
+                              "    assume g:x==0u;\n"
+                              "  assume h\n"
+                              " :x==0u;\n"
+                              "    exact  h;}\n";
+    CPPL_CHECK_EQ(format_ranges_text(input, {source::ByteSpan{input.find("h\n"), 1}}),
+                  "proof p(unsigned x) proves(x==0u){\n"
+                  "    assume g:x==0u;\n"
+                  "    assume h : x==0u;\n"
+                  "    exact  h;}\n");
+    CPPL_CHECK_EQ(format_ranges_text(input, {source::ByteSpan{input.find("exact"), 1}}),
+                  "proof p(unsigned x) proves(x==0u){\n"
+                  "    assume g:x==0u;\n"
+                  "  assume h\n"
+                  " :x==0u;\n"
+                  "    exact h;\n"
+                  "}\n");
+}
+
 // -----------------------------------------------------------------------------
 // On-type formatting
 // -----------------------------------------------------------------------------
