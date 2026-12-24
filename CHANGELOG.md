@@ -1568,6 +1568,9 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   flush subnormal results to zero and read subnormal operands as zero, which
   the model does not compute. Such a unit was verified before (FLOAT-004,
   `negative_floating_values`).
+- A message names a function of the standard library without the namespace
+  that libc++ keeps for its version: `std::plus`, not `std::__1::plus`
+  (`negative_operator_calls`, `negative_library_members`).
 - A unit with C++L for an Apple system is compiled with the SDK that
   `-isysroot` names. With `-c` or `-S`, and in a link checked against imported
   records, 1.0.0 and 1.1.0 left the option out of that compile, as if it named
