@@ -131,16 +131,16 @@ Qed.
 Lemma lifted_left : forall l l' a kk v h r row i b,
   heights_ok (Branch l a kk v h r) -> avl_balanced (tshape (Branch l a kk v h r)) ->
   heights_ok l' -> avl_balanced (tshape l') -> height_gap (tshape l) (tshape l') 1 ->
-  rows l' = insert_at i row (rows l) -> i <= List.length (cells l) -> Permutation (cells l') (b :: cells l) ->
+  rows l' = insert_at i row (rows l) -> i <= List.length (cells l) -> cells l' = insert_at i b (cells l) ->
   let t' := hrebalance (Branch l' a kk v h r) in
-  rows t' = insert_at i row (rows (Branch l a kk v h r)) /\ Permutation (cells t') (b :: cells (Branch l a kk v h r)) /\
+  rows t' = insert_at i row (rows (Branch l a kk v h r)) /\ cells t' = insert_at i b (cells (Branch l a kk v h r)) /\
   heights_ok t' /\ avl_balanced (tshape t') /\ height_gap (tshape (Branch l a kk v h r)) (tshape t') 1.
 Proof.
-  intros l l' a kk v h r row i b [Hl [Hr Eh]] Av Hl' Al' Gl Rw Le Pm t'.
+  intros l l' a kk v h r row i b [Hl [Hr Eh]] Av Hl' Al' Gl Rw Le Cw t'.
   cbn [NativeKernelOrderedTableHeights.shape avl_balanced] in Av. destruct Av as [Al [Ar Gp]].
   subst t'. rewrite rows_rebalance, cells_rebalance. cbn [rows cells].
   split; [rewrite Rw; symmetry; apply insert_at_app; rewrite rows_cells; exact Le|].
-  split; [exact (Permutation_app_tail (a :: cells r) Pm)|].
+  split; [rewrite Cw; symmetry; apply insert_at_app; exact Le|].
   split; [apply heights_rebalance; assumption|].
   rewrite (shape_rebalance l' a kk v h r Hl' Hr). cbn [NativeKernelOrderedTableHeights.shape].
   exact (rebalance_after_single_change _ (tshape l) (tshape r) (tshape l') (tshape r) (kk, v) (kk, v)
@@ -149,13 +149,13 @@ Qed.
 Lemma lifted_right : forall l a kk v h r r' row i b,
   heights_ok (Branch l a kk v h r) -> avl_balanced (tshape (Branch l a kk v h r)) ->
   heights_ok r' -> avl_balanced (tshape r') -> height_gap (tshape r) (tshape r') 1 ->
-  rows r' = insert_at i row (rows r) -> Permutation (cells r') (b :: cells r) ->
+  rows r' = insert_at i row (rows r) -> cells r' = insert_at i b (cells r) ->
   let t' := hrebalance (Branch l a kk v h r') in
   rows t' = insert_at (S (List.length (cells l)) + i) row (rows (Branch l a kk v h r)) /\
-  Permutation (cells t') (b :: cells (Branch l a kk v h r)) /\
+  cells t' = insert_at (S (List.length (cells l)) + i) b (cells (Branch l a kk v h r)) /\
   heights_ok t' /\ avl_balanced (tshape t') /\ height_gap (tshape (Branch l a kk v h r)) (tshape t') 1.
 Proof.
-  intros l a kk v h r r' row i b [Hl [Hr Eh]] Av Hr' Ar' Gr Rw Pm t'.
+  intros l a kk v h r r' row i b [Hl [Hr Eh]] Av Hr' Ar' Gr Rw Cw t'.
   cbn [NativeKernelOrderedTableHeights.shape avl_balanced] in Av. destruct Av as [Al [Ar Gp]].
   subst t'. rewrite rows_rebalance, cells_rebalance. cbn [rows cells].
   split.
@@ -164,7 +164,12 @@ Proof.
       by (rewrite length_app, rows_cells; cbn [List.length]; lia).
     replace (rows l ++ (kk, v) :: rows r) with ((rows l ++ [(kk, v)]) ++ rows r) by (rewrite <- app_assoc; reflexivity).
     rewrite insert_at_shift, <- app_assoc. reflexivity. }
-  split; [apply perm_right; exact Pm|].
+  split.
+  { rewrite Cw.
+    replace (S (List.length (cells l)) + i) with (List.length (cells l ++ [a]) + i)
+      by (rewrite length_app; cbn [List.length]; lia).
+    replace (cells l ++ a :: cells r) with ((cells l ++ [a]) ++ cells r) by (rewrite <- app_assoc; reflexivity).
+    rewrite insert_at_shift, <- app_assoc. reflexivity. }
   split; [apply heights_rebalance; assumption|].
   rewrite (shape_rebalance l a kk v h r' Hl Hr'). cbn [NativeKernelOrderedTableHeights.shape].
   exact (rebalance_after_single_change _ (tshape l) (tshape r) (tshape l) (tshape r') (kk, v) (kk, v)
@@ -290,7 +295,7 @@ Definition grown (ans : nat -> hrv) (cq gq : nat) (cc : sym) (pre post : list (s
       touches (b :: cq :: cells t) (memory (blocks h2)) (memory (blocks h')) /\
       exists t', lookup cq (memory (blocks h')) = Some (Cell gq (holder cc pre post f (owner_of t'))) /\
         nodes_in (memory (blocks h')) p t' /\
-        rows t' = insert_at i row (rows t) /\ Permutation (cells t') (b :: cells t) /\
+        rows t' = insert_at i row (rows t) /\ cells t' = insert_at i b (cells t) /\
         heights_ok t' /\ avl_balanced (tshape t') /\ height_gap (tshape t) (tshape t') 1
   end.
 (* From every end of the row program the run goes on to the end of insert. *)
@@ -438,7 +443,7 @@ Proof.
         exists (Branch Leaf m2 kx vx 1 Leaf).
         split; [rewrite lookup_cons_ne by lia; eapply lookup_put_same; exact Lq2|].
         split; [cbn [nodes_in]; split; [eexists; apply lookup_cons_eq | split; exact I]|].
-        split; [reflexivity|]. split; [apply Permutation_refl|].
+        split; [reflexivity|]. split; [reflexivity|].
         split; [cbn [heights_ok]; repeat split|].
         split; [cbn; unfold height_gap; cbn; repeat split; lia | unfold height_gap; cbn; lia].
       * tidy. osteps. apply OHere. split; [reflexivity|]. eexists _, (Thrown e). split; [reflexivity|].
@@ -490,7 +495,8 @@ Proof.
            unfold grown in Gr. cbn [client operation asked autos memory next blocks] in Gr, Ea, Hn4, Fr, Bl, Fm.
            cbn [cells] in Fr, Fm. destruct Gr as (-> & -> & -> & -> & Le' & Gr). subst Au2.
            destruct x as [row|e].
-           ++ destruct Gr as (-> & -> & Sp & To & l' & La' & Nl' & Rw & Pm & Hl' & Al' & Gl').
+           ++ destruct Gr as (-> & -> & Sp & To & l' & La' & Nl' & Rw & Cw & Hl' & Al' & Gl').
+              assert (Pm : Permutation (cells l') (m2 :: cells l)) by (rewrite Cw; apply insert_at_perm).
               assert (Nqm : cq <> m2) by (intros ->; apply Fm; left; reflexivity).
               assert (Lq' : lookup cq M' = Some (Cell gq (holder cc pre post f (owner a)))).
               { rewrite (To cq (notin3 cq m2 a (cells l) Nqm Nqa Nql)), (Fr cq (or_introl eq_refl)). exact Lq. }
@@ -522,7 +528,7 @@ Proof.
                   [left; exact (eq_sym E0) | right; apply in_or_app; right; left; exact E0
                   | right; apply in_or_app; left; exact I0]. }
               exists (hrebalance (Branch l' a kk v h r)). split; [exact Lq''|]. split; [exact N''|].
-              exact (lifted_left l l' a kk v h r row i m2 Hh Av Hl' Al' Gl' Rw Li Pm).
+              exact (lifted_left l l' a kk v h r row i m2 Hh Av Hl' Al' Gl' Rw Li Cw).
            ++ destruct Gr as [-> Eb]. injection Eb as -> ->. tidy. osteps.
               apply OHere. split; [reflexivity|]. eexists _, (Thrown e). split; [reflexivity|].
               unfold grown. cbn [client operation asked autos memory next blocks]. repeat split; try reflexivity; lia.
@@ -566,7 +572,8 @@ Proof.
                  unfold grown in Gr. cbn [client operation asked autos memory next blocks] in Gr, Ea, Hn5, Fr, Bl, Fm.
                  cbn [cells] in Fr, Fm. destruct Gr as (-> & -> & -> & -> & Le' & Gr). subst Au2.
                  destruct x as [row|e].
-                 --- destruct Gr as (-> & -> & Sp & To & r2 & La' & Nr' & Rw & Pm & Hr' & Ar' & Gr').
+                 --- destruct Gr as (-> & -> & Sp & To & r2 & La' & Nr' & Rw & Cw & Hr' & Ar' & Gr').
+                     assert (Pm : Permutation (cells r2) (m2 :: cells r)) by (rewrite Cw; apply insert_at_perm).
                      assert (Nqm : cq <> m2) by (intros ->; apply Fm; left; reflexivity).
                      assert (Lq' : lookup cq M' = Some (Cell gq (holder cc pre post f (owner a)))).
                      { rewrite (To cq (notin3 cq m2 a (cells r) Nqm Nqa Nqr)), (Fr cq (or_introl eq_refl)). exact Lq. }
@@ -598,7 +605,7 @@ Proof.
                          [left; exact (eq_sym E0) | right; apply in_or_app; right; left; exact E0
                          | right; apply in_or_app; right; right; exact I0]. }
                      exists (hrebalance (Branch l a kk v h r2)). split; [exact Lq''|]. split; [exact N''|].
-                     exact (lifted_right l a kk v h r r2 row i m2 Hh Av Hr' Ar' Gr' Rw Pm).
+                     exact (lifted_right l a kk v h r r2 row i m2 Hh Av Hr' Ar' Gr' Rw Cw).
                  --- destruct Gr as [-> Eb]. injection Eb as -> ->. tidy. osteps.
                      apply OHere. split; [reflexivity|]. eexists _, (Thrown e). split; [reflexivity|].
                      unfold grown. cbn [client operation asked autos memory next blocks].

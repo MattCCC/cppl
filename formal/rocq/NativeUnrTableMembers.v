@@ -461,7 +461,7 @@ Theorem subscript_natural : forall C A n B m op q ks c z v0 t cq gq,
                touches (m :: cq :: cells t) B (memory (blocks h')) /\
                exists t', lookup cq (memory (blocks h')) = Some (Cell gq (table_object t')) /\
                  nodes_in (memory (blocks h')) None t' /\
-                 rows t' = insert_at i (VInt c z, v0) (rows t) /\ Permutation (cells t') (m :: cells t) /\
+                 rows t' = insert_at i (VInt c z, v0) (rows t) /\ cells t' = insert_at i m (cells t) /\
                  heights_ok t' /\ avl_balanced (tshape t') /\ height_gap (tshape t) (tshape t') 1
            end
        end).
