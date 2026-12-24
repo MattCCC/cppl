@@ -77,6 +77,7 @@ implementation:
     - compiler/frontend/src/recognizer_state.hpp
     - compiler/frontend/src/recognizer_functions.cpp
     - compiler/frontend/src/recognizer_statements.cpp
+    - compiler/frontend/src/template_headers.cpp
     - compiler/frontend/include/cppl/frontend/projection.hpp
     - compiler/frontend/src/projection_declarations.cpp
     - compiler/frontend/src/projection_paths.cpp
@@ -130,7 +131,10 @@ tests:
     - tests/fixtures/sequenced_calls.cpp
     - tests/fixtures/equivalence/termination.cpp
     - tests/fixtures/partial_correctness.cpp
+    - tests/fixtures/template_argument_commas.cpp
   negative:
+    - tests/negative/bracketed_declarators.sh
+    - tests/fixtures/negative/template_argument_commas/measures.cpp
     - tests/negative/termination.sh
     - tests/negative/sequenced_calls.sh
     - tests/fixtures/negative/sequenced_calls.cpp
@@ -163,6 +167,7 @@ tests:
     - tests/kernel/definitions_test.cpp
     - tests/unit/evidence_test.cpp
     - tests/unit/recognizer_test_contracts.cpp
+    - tests/unit/recognizer_test_declarators.cpp
     - tests/unit/trust_closure_test.cpp
     - tests/unit/lsp_server_test.cpp
   end_to_end:

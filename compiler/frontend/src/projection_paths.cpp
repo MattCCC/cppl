@@ -31,7 +31,6 @@ using detail::projector::Generated;
 using detail::projector::generated_edit;
 using detail::projector::Projector;
 using detail::projector::resume_at;
-using detail::projector::spelled_tokens;
 
 namespace {
 
@@ -441,11 +440,13 @@ void Projector::project_path_splits() {
 }
 
 void Projector::project_explicit_instantiations() {
-    // An explicit instantiation instantiates a body in this unit, but Clang's
-    // cursor API exposes no cursor for it, so nothing would reach the
-    // specialization that now has a contract to discharge. A reference to it
-    // supplies the same edge an ordinary use would, and the specialization is
-    // then collected exactly as every other one is (SPEC.md TEMPLATE-001).
+    // An explicit instantiation instantiates a body in this unit, which is found
+    // by the contract it names, whatever instantiates it
+    // (clang/src/instantiations.cpp). Clang's cursor API exposes no cursor for
+    // the instantiation itself, so nothing would read the template arguments
+    // written in it, among which a refinement is refused as it is wherever else
+    // a specialization is named (SPEC.md STDMODEL-020). A reference to the
+    // specialization states them where they are read.
     //
     // The reference is an edit, so it exists only in the analysis text. The
     // runtime text keeps the instantiation the author wrote and gains nothing,
@@ -458,22 +459,28 @@ void Projector::project_explicit_instantiations() {
         // so nothing about them depends on this recognition (AGENTS.md 2).
         const bool verified_here =
             std::ranges::any_of(syntax.verified_functions, [&](const VerifiedFunction& candidate) {
-                // An instantiated member is found by the body instantiated for
-                // it, whatever access its name has here.
+                // A member is left out: its name may have no access here, where
+                // C++ lets an explicit instantiation state it all the same.
                 return candidate.templated() && !candidate.explicit_specialization && !candidate.member &&
                        candidate.function_name == instantiation.function_name;
             });
-        if (!verified_here) {
+        if (!verified_here || !instantiation.states_arguments) {
             continue;
         }
         const std::string name = options.generated_prefix + "instantiate_" + std::to_string(index) +
                                  (options.unit_key.empty() ? "" : "_" + options.unit_key);
-        std::string reference = "\n";
+        Generated reference;
+        reference += "\n";
         reference += line_directive(instantiation.location.line, instantiation.location.file);
-        reference +=
-            "[[maybe_unused]] static auto " + name + " = &" + spelled_tokens(stream, instantiation.id_expression) + ";";
+        reference += "[[maybe_unused]] static ";
+        reference += instantiation.before_name.empty()
+                         ? "auto " + name
+                         : instantiation.before_name + "(*" + name + ") " + instantiation.after_name;
+        reference += " = &";
+        reference += at_written_position(stream, instantiation.id_expression);
+        reference += ";";
         reference += resume_at(stream, instantiation.insertion_offset);
-        edits.push_back(Edit{source::ByteSpan{instantiation.insertion_offset, 0}, std::move(reference)});
+        edits.push_back(generated_edit(source::ByteSpan{instantiation.insertion_offset, 0}, std::move(reference)));
     }
 }
 

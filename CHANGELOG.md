@@ -146,10 +146,32 @@ the only assurance for production code (`README.md`, "Status").
   Clang as a type named `verified`, the second as a member function it could
   not resolve. Contract clauses on every other declarator form are verified
   in C++17/20/23 (`e2e_clause_placement`).
+- A verified function is read past what the brackets of its declaration hold.
+  Parentheses, braces or a comparison in the template arguments of a return
+  type or of an explicit specialization, `Is<(2)>::type f(int x)`, parentheses
+  around the name, `int (f)(int x)`, an attribute after it, a condition of
+  `explicit`, and brackets in the head of a class or a namespace,
+  `struct alignas(8) S`, made the declaration be refused, mostly by an error of
+  C++ in the text left over (`negative_bracketed_declarators`).
+- An explicit instantiation of a verified template may leave its arguments to be
+  deduced, `template int f(int);`, name one of several overloads, and have its
+  name in parentheses; each was refused, by an error that named a generated
+  variable or as "not instantiated". A refinement among written arguments is
+  refused where it is written, also in parentheses (STDMODEL-020). Still refused
+  is a qualified name with arguments that two templates of the namespace fit,
+  `template int n::f<int>(int);`: write it inside the namespace, or without the
+  arguments.
+- A comma between template arguments, `f<a, b>(c)`, separates neither two
+  components of `decreases` nor two arguments of a proof; such text was cut in
+  two there and refused.
 - A Boolean `b` is known from a comparison of the converted `!b` with a
   constant. `if (__builtin_expect(!!(!b), 1))` and
   `expects (static_cast<int>(!b) != 0)` said nothing of `b`, so a contract that
   rests on it was refused (`e2e_builtin_expect`).
+- A clause that a proof or a Law does not take is refused once, where it stands:
+  a second `proves` was reported as a missing body, and `invariant` on a Law by
+  Clang as an unknown name. A second `decreases` is told to list the components
+  of its measure in one clause, no longer to join them by `&&`.
 - An override that requires more or guarantees less than the function it
   overrides is explained over its own parameter names, `result` and the
   values a written parameter holds after the call, not "binder 1".

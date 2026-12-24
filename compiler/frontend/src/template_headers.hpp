@@ -28,6 +28,20 @@ std::optional<std::size_t> bracket_start(const std::vector<Token>& tokens, std::
 // `<` is at `open`, or nothing where it is not one. A `>>` may close two lists.
 std::optional<std::size_t> list_end(const std::vector<Token>& tokens, std::size_t open);
 
+// The index of the `<` opening the list the `>` or `>>` at `close` closes, the
+// outer one of the two a `>>` closes, at most `limit` tokens before it, or
+// nothing where it closes none.
+std::optional<std::size_t> list_start(const std::vector<Token>& tokens, std::size_t close, std::size_t limit);
+
+// The index past the template argument list whose `<` is at `open` in an
+// expression that ends at `end`, or nothing where the `<` compares. C++ decides
+// which by what the name before it denotes, which is Clang's to say. Read as
+// tokens, `f<a, b>(c)` is also the end of one expression, `f < a`, and the
+// beginning of the next, `b > (c)`; `comparisons` is whether two that compare
+// may stand there, and only what cannot be read so is then a list.
+std::optional<std::size_t> arguments_end(const std::vector<Token>& tokens, std::size_t open, std::size_t end,
+                                         bool comparisons);
+
 // The index past the requires-clause whose `requires` is at `index` (C++
 // [temp.pre]): primary expressions joined by `&&` and `||`, each parenthesized,
 // a requires-expression or a qualified name with its template arguments.

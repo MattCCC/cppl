@@ -195,6 +195,67 @@ CPPL_TEST(a_constraint_naming_a_parameter_is_stated_after_the_parameters) {
     CPPL_CHECK(projection.runtime.find("f(unsigned x, C<decltype(x)> auto y)") != std::string::npos);
 }
 
+// SPEC: STDMODEL-020, TEMPLATE-001
+// The template arguments written in an explicit instantiation reach Clang in a
+// reference to the specialization, by the type the instantiation declares, so an
+// overloaded name is resolved as C++ resolves it there. An instantiation that
+// leaves its arguments to be deduced writes none. Nor is a reference written to
+// a template that is not verified, or to a member, whose name may have no access
+// there. The program keeps the instantiations and gains nothing.
+CPPL_TEST(the_arguments_of_an_explicit_instantiation_reach_clang_in_a_reference) {
+    const std::string text = "template <class T> verified T same(T x) ensures (result == x) { return x; }\n"
+                             "template <class T> T other(T x) { return x; }\n"
+                             "struct Box { template <class T> verified T keep(T x) ensures (result == x) { return x; } "
+                             "};\n"
+                             "template int same<int>(int);\n"
+                             "template long (same<long>)(long);\n"
+                             "template char ::same<char>(char);\n"
+                             "template short same(short);\n"
+                             "template bool same<>(bool);\n"
+                             "template int other<int>(int);\n"
+                             "template int Box::keep<int>(int);\n";
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+    cppl::diagnostics::Engine engine;
+    const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(syntax.explicit_instantiations.size(), std::size_t{7});
+
+    cppl::frontend::ProjectionOptions options;
+    options.generated_prefix = "p_";
+    const cppl::frontend::Projection projection = cppl::frontend::project(stream, syntax, options);
+    const cppl::frontend::TokenStream analysis = cppl::frontend::lex(projection.analysis, "main.cpp");
+    // The declaration of the reference `name`, its tokens run together, and the
+    // line and the column at which what it refers to stands, which are those of
+    // the instantiation, so an argument is refused where it was written.
+    const auto reference = [&](const std::string& name) {
+        const std::vector<cppl::frontend::Token>& tokens = analysis.tokens();
+        std::string declaration;
+        std::string place;
+        bool named = false;
+        for (std::size_t at = 1; at < tokens.size() && !(named && tokens[at - 1].is_punctuator(";")); ++at) {
+            if (tokens[at].is_identifier("static") && !named) {
+                declaration.clear();
+            }
+            named = named || tokens[at].is_identifier(name);
+            if (named && tokens[at - 1].is_punctuator("&")) {
+                const cppl::source::SourceLocation location = analysis.location_of(tokens[at]);
+                place = std::to_string(location.line) + ":" + std::to_string(location.column);
+            }
+            declaration += tokens[at].text;
+        }
+        return named ? place + " " + declaration : std::string{};
+    };
+    CPPL_CHECK_EQ(reference("p_instantiate_0"), std::string("4:14 staticint(*p_instantiate_0)(int)=&same<int>;"));
+    CPPL_CHECK_EQ(reference("p_instantiate_1"), std::string("5:16 staticlong((*p_instantiate_1))(long)=&same<long>;"));
+    CPPL_CHECK_EQ(reference("p_instantiate_2"), std::string("6:15 staticautop_instantiate_2=&::same<char>;"));
+    for (const char* unwritten : {"p_instantiate_3", "p_instantiate_4", "p_instantiate_5", "p_instantiate_6"}) {
+        CPPL_CHECK(projection.analysis.find(unwritten) == std::string::npos);
+    }
+    CPPL_CHECK(projection.runtime.find("p_instantiate") == std::string::npos);
+    CPPL_CHECK(projection.runtime.find("template long (same<long>)(long);\ntemplate char ::same<char>(char);\n") !=
+               std::string::npos);
+}
+
 CPPL_TEST(the_analysis_program_carries_the_proposition_a_proof_claims) {
     cppl::diagnostics::Engine engine;
     const cppl::frontend::TokenStream stream = cppl::frontend::lex(kUnit, "main.cpp");

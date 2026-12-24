@@ -623,10 +623,11 @@ struct PureMarker {
 // `template T f<args>(params);` (SPEC.md TEMPLATE-001).
 //
 // It instantiates the body in this unit, so the specialization it names has a
-// contract to discharge here. Clang's cursor API exposes no cursor for the
-// instantiation itself, so the specialization is reached the way every other
-// one is -- from a reference to it, which the projector emits into the analysis
-// text alone.
+// contract to discharge here, and the body is found by that contract
+// (clang/src/instantiations.cpp). Clang's cursor API exposes no cursor for the
+// instantiation itself, so the template arguments written in it are read from a
+// reference to the specialization, which the projector emits into the analysis
+// text alone (SPEC.md STDMODEL-020).
 //
 // `extern template ...` is an instantiation declaration, not a definition: it
 // instantiates nothing here and is deliberately not recorded.
@@ -638,6 +639,20 @@ struct ExplicitInstantiation {
     // written. A reference is built from this spelling rather than rebuilt from
     // parts, so which specialization it denotes stays Clang's to resolve.
     source::ByteSpan id_expression;
+
+    // Whether the name states template arguments, `f<int>` but not `f` or
+    // `f<>`, which C++ deduces from the declared type.
+    bool states_arguments = false;
+
+    // What the declaration states before and after the id-expression, its
+    // attributes left out: with a declarator in place of the name, they declare
+    // what refers to the specialization of that type, the one C++ instantiates
+    // among those the arguments leave open (C++ [temp.deduct.decl]). Both are
+    // empty where the name is qualified: it may be a class member's, and the
+    // types written after it are looked up in the scope it is a member of (C++
+    // [basic.lookup.unqual]).
+    std::string before_name;
+    std::string after_name;
 
     // Just past the `;`, where the reference is emitted.
     std::size_t insertion_offset = 0;

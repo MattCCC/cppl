@@ -9,6 +9,7 @@
 #include "template_headers.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -18,32 +19,43 @@
 
 namespace cppl::frontend {
 
+using detail::recognizer::is_keyword;
+using detail::recognizer::is_one_of;
 using detail::recognizer::matching_bracket;
 
 namespace {
 
-// The longest attribute or alignment a class head is read back over.
+// The longest attribute, alignment or list of template arguments the head of a
+// class or a namespace is read back over.
 constexpr std::size_t kMaxSpecifierTokens = 1024;
 
-// The first token of the alignment or attribute whose `)` is at `close`,
-// `alignas(8)`, `__attribute__((packed))` or `__declspec(align(8))`, which a
-// class head may state before its name, or nothing where the parentheses are a
-// function's parameters.
-std::optional<std::size_t> class_specifier_start(const std::vector<Token>& tokens, std::size_t close) {
-    const std::optional<std::size_t> open = detail::templates::bracket_start(tokens, close, kMaxSpecifierTokens);
-    if (!open.has_value() || *open == 0) {
-        return std::nullopt;
+// The first token of the part of a head whose brackets close at `close`: an
+// attribute, `[[deprecated("old")]]`, the arguments of a template,
+// `<sizeof(int)>`, or `alignas(8)`, `__attribute__((packed))`,
+// `__declspec(align(8))` or `decltype(b)` with its word. What such a part holds
+// is no part of the head itself. Nothing where the token closes none, as the
+// `)` of a function's parameters does not.
+std::optional<std::size_t> head_part_start(const std::vector<Token>& tokens, std::size_t close) {
+    const bool parenthesis = tokens[close].is_punctuator(")");
+    if (!parenthesis && !tokens[close].is_punctuator("]")) {
+        return detail::templates::list_start(tokens, close, kMaxSpecifierTokens);
     }
-    const Token& word = tokens[*open - 1];
-    const bool specifier =
-        word.is_identifier("alignas") || word.is_identifier("__attribute__") || word.is_identifier("__declspec");
-    return specifier ? std::optional<std::size_t>{*open - 1} : std::nullopt;
+    const std::optional<std::size_t> open = detail::templates::bracket_start(tokens, close, kMaxSpecifierTokens);
+    if (!parenthesis || !open.has_value()) {
+        return open;
+    }
+    constexpr auto words = std::to_array<std::string_view>({"alignas", "__attribute__", "__declspec", "decltype"});
+    return *open > 0 && is_one_of(tokens[*open - 1], words) ? std::optional{*open - 1} : std::nullopt;
 }
 
 // The `class`, `struct` or `union` of the class head ending at `brace`, or
 // nothing where it has none.
 std::optional<std::size_t> class_key_before(const std::vector<Token>& tokens, std::size_t brace) {
     for (std::size_t cursor = brace; cursor > 0; --cursor) {
+        if (const std::optional<std::size_t> part = head_part_start(tokens, cursor - 1)) {
+            cursor = *part + 1;
+            continue;
+        }
         const Token& token = tokens[cursor - 1];
         if (token.is_punctuator(";") || token.is_punctuator("{") || token.is_punctuator("}")) {
             break;
@@ -78,8 +90,15 @@ ScopeKind scope_kind_before(const std::vector<Token>& tokens, std::size_t brace)
         return ScopeKind::Block;
     }
     for (std::size_t cursor = brace; cursor > 0; --cursor) {
+        // `struct alignas(8) Frame : Base<sizeof(int)> {` is a class head, not
+        // a function's, whatever parentheses its parts hold.
+        if (const std::optional<std::size_t> part = head_part_start(tokens, cursor - 1)) {
+            cursor = *part + 1;
+            continue;
+        }
         const Token& token = tokens[cursor - 1];
-        if (token.is_punctuator(";") || token.is_punctuator("{") || token.is_punctuator("}")) {
+        if (token.is_punctuator(";") || token.is_punctuator("{") || token.is_punctuator("}") ||
+            token.is_punctuator(")")) {
             break;
         }
         if (token.is_identifier("namespace")) {
@@ -88,14 +107,6 @@ ScopeKind scope_kind_before(const std::vector<Token>& tokens, std::size_t brace)
         if (token.is_identifier("class") || token.is_identifier("struct") || token.is_identifier("union") ||
             token.is_identifier("enum")) {
             return ScopeKind::Class;
-        }
-        if (token.is_punctuator(")")) {
-            // `struct alignas(8) Frame {` is a class head, not a function's.
-            if (const std::optional<std::size_t> specifier = class_specifier_start(tokens, cursor - 1)) {
-                cursor = *specifier + 1;
-                continue;
-            }
-            return ScopeKind::Block;
         }
     }
     return ScopeKind::Block;
@@ -166,7 +177,8 @@ bool is_loop_clause(const std::vector<Token>& tokens, std::size_t index) {
 
 // Whether the tokens strictly between `open` and `close` form a declarator a
 // declaration could name in parentheses: pointer and reference operators and
-// cv-qualifiers, one name, and array bounds, as in `(x)`, `(*p)` or `(a[2])`.
+// cv-qualifiers, one name, and array bounds, as in `(x)`, `(*p)` or `(a[2])`. A
+// keyword of C++, as in `(true)`, is no name.
 bool parenthesized_declarator(const std::vector<Token>& tokens, std::size_t open, std::size_t close) {
     std::size_t cursor = open + 1;
     while (cursor < close && (tokens[cursor].is_punctuator("*") || tokens[cursor].is_punctuator("&") ||
@@ -174,7 +186,7 @@ bool parenthesized_declarator(const std::vector<Token>& tokens, std::size_t open
                               tokens[cursor].is_identifier("volatile"))) {
         ++cursor;
     }
-    if (cursor >= close || tokens[cursor].kind != TokenKind::Identifier) {
+    if (cursor >= close || tokens[cursor].kind != TokenKind::Identifier || is_keyword(tokens[cursor])) {
         return false;
     }
     ++cursor;

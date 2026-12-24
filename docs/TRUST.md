@@ -1638,7 +1638,7 @@ If an implementation creates a transformed analysis view and a distinct runtime 
 
 **[TCB-SOURCE-007]** Runtime-bearing lowering, such as refinement aliases, MUST be canonical and semantically constrained by `SPEC.md`; arbitrary source rewriting MUST NOT hide behind the term "erasure".
 
-The analysis text may also carry a reference whose only purpose is to make the C++ authority expose an entity it otherwise reports no cursor for, such as the specialization an explicit instantiation names. Which entity that reference denotes is resolved by the C++ authority, not by the text that names it.
+The analysis text may also carry a reference whose only purpose is to make the C++ authority expose an entity it otherwise reports no cursor for, such as the specialization an explicit instantiation names, with the template arguments written there. Which entity that reference denotes is resolved by the C++ authority, not by the text that names it. No proof rests on that reference being written: the instantiated body is found by the contract it names (`clang/src/instantiations.cpp`), and the reference only lets the written template arguments be checked as those of every other named specialization are.
 
 **[TCB-SOURCE-008]** An analysis-only reference emitted to make an entity reachable MUST name it with the spelling the source used, and MUST NOT select among candidate entities itself. What it reaches is then whatever ordinary C++ name lookup and template argument resolution select, which is the same authority every other construct is resolved by (`TCB-CLANG-002`).
 

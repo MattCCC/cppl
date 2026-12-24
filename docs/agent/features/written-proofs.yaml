@@ -74,7 +74,10 @@ tests:
     - tests/fixtures/value_bindings.cpp
     - tests/fixtures/value_bindings_written.cpp
     - tests/fixtures/complementary_orders.cpp
+    - tests/fixtures/template_argument_commas.cpp
   negative:
+    - tests/fixtures/negative/proof_clauses.cpp
+    - tests/fixtures/negative/template_argument_commas/proof_terms.cpp
     - tests/fixtures/negative/complementary_orders.cpp
     - tests/fixtures/negative/complementary_floating_orders.cpp
     - tests/fixtures/negative/foundation_transport.cpp
@@ -100,6 +103,7 @@ tests:
   unit:
     - tests/unit/quantified_propositions_test.cpp
     - tests/unit/recognizer_test_proofs.cpp
+    - tests/unit/recognizer_test_declarators.cpp
     - tests/unit/trust_closure_test.cpp
 
 completion_requires:
