@@ -192,6 +192,17 @@ standard_case() {
     refuse ambiguous "could not identify a single Apple deployment target" \
         -std="$std" -target arm64-apple-ios15.0-simulator -Xclang -triple -Xclang arm64-apple-ios15.0.0-simulator \
         -c twice.mm -o ambiguous.o --cppl-emit-interface=ambiguous.cppli
+    # Clang compiles in several jobs where each stage is saved or bitcode is
+    # embedded. All of them are the one compile, with one target and one kind
+    # of semantics, so what is recorded is what a single job gives.
+    local stages
+    for stages in -save-temps=obj -fembed-bitcode; do
+        accept "staged$stages" -std="$std" -target arm64-apple-ios15.0-simulator -fobjc-arc "$stages" -c twice.mm \
+            -o "staged$stages.o" --cppl-emit-interface="staged$stages.cppli"
+        grep -Fxq 'target arm64-apple-ios15.0.0-simulator' "staged$stages.cppli"
+        [ "$(language "staged$stages.cppli")" = "$(language simulator.cppli)" ] ||
+            fail "$stages records another language mode: $(language "staged$stages.cppli")"
+    done
     accept macos -std="$std" -target arm64-apple-darwin -mmacosx-version-min=12.0 -c twice.cpp \
         -o macos.o --cppl-emit-interface=macos.cppli
     grep -Fxq 'target arm64-apple-macosx12.0.0' macos.cppli

@@ -1728,8 +1728,13 @@ both print queries. In that case the effective target for TCB-CLANG-006
 comes from the single `-triple` of the driver's `-cc1` compile job
 (`-###`). Analysis must match it exactly. Interfaces and JSON reports use
 the job's deployment target, including the OS version and simulator
-environment. Missing or ambiguous jobs fail closed. This relies on the
-same Clang driver and job listing as the Objective-C++ language mode.
+environment. With `-save-temps` or `-fembed-bitcode` the driver splits the
+compile into several jobs, each of which reads what the one before it
+wrote, and every one of them has to name that target. A missing or
+ambiguous job fails closed, and so does a program compiled more than once,
+for several architectures or for a device. This relies on the same Clang
+driver and job listing as the Objective-C++ language mode, whose semantics
+are read from every job in the same way.
 An SDK that `-isysroot` names decides that target where no option does,
 so the compile of the runtime program is given it for every Apple system
 (`reads_sdk` in `compiler/driver/src/arguments.cpp`,
@@ -2384,6 +2389,8 @@ A proof about C++ execution is meaningful only when the formal model matches the
 **[TCB-UB-002]** The absence of an observed runtime failure does not establish defined behavior.
 
 **[TCB-UB-003]** A verifier may reject semantics it cannot model, but MUST NOT silently assume the undefined-behavior precondition.
+
+**[TCB-UB-004]** Where a contract is partial because of a loop, the program built MUST NOT use the assumption of C++ that the loop ends ([intro.progress], `SPEC.md` CORRECT-007). Clang and LLVM are trusted to honor `-fno-finite-loops` in that compile; a compile of the erased text by any other means is outside the claim.
 
 In this implementation (RFC 0019) the precondition TCB-ARITH-003 names is an
 obligation of its own. A signed `+`, `-`, `*` or unary `-` is stated with the
