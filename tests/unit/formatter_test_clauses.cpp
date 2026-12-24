@@ -101,16 +101,18 @@ CPPL_TEST(a_premise_with_a_quantifier_ends_at_a_comma_between_premises) {
                   "    proves (x == x);\n");
 }
 
-// A premise too long for the rest of its line breaks where it does beside a name
-// as long as the quantified proposition.
+// A premise too long for a line breaks where it does beside a name as long as
+// the quantified proposition.
 CPPL_TEST(a_premise_beside_a_quantified_one_breaks_by_the_width_of_both) {
     const auto law_with = [](const std::string& premise) {
         return "law same(@Z alpha,@Z beta) expects(h:" + premise +
-               ",k:alpha+beta+alpha+beta+alpha+beta+alpha+beta+alpha+beta==alpha+beta+alpha) proves(beta==beta);\n";
+               ",k:alpha+beta+alpha+beta+alpha+beta+alpha+beta+alpha+beta+alpha+beta==alpha+beta+alpha) "
+               "proves(beta==beta);\n";
     };
     const std::string quantified = "forall(@Z x){x*x==x}";
     const std::string name(quantified.size(), 'q');
     std::string without = formatted_once(law_with(name));
+    CPPL_CHECK(without.contains(",\n             k : alpha"));
     CPPL_CHECK(without.contains(" ==\n"));
     without.replace(without.find(name), name.size(), quantified);
     CPPL_CHECK_EQ(formatted_once(law_with(quantified)), without);
@@ -140,23 +142,238 @@ CPPL_TEST(premises_that_compare_are_not_read_as_angle_brackets) {
                   "    proves (a < b);\n");
 }
 
-// Where such a clause breaks between two premises, or holds a comment there, it
-// stays as written.
-CPPL_TEST(a_line_break_between_premises_beside_a_quantifier_stays) {
+// Nor are the `<` of one operand and the `>` of the next one, `a < b && c > (d)`,
+// in the clause of a declaration or a loop, a refinement or a term of a proof,
+// and in a clause whose first word is too long for its line.
+CPPL_TEST(operands_that_compare_are_not_read_as_angle_brackets) {
+    // Each `$` stands for the predicate.
+    const std::string clauses = "type Held(int v, int a, D d) = int where ($);\n"
+                                "law held(int v, int a, D d)\n"
+                                "    expects ($)\n"
+                                "    proves ($);\n"
+                                "law long_word(int v, int a, D d)\n"
+                                "    proves (" +
+                                std::string(110, 'n') +
+                                " ||\n"
+                                "            ($));\n"
+                                "verified int count(int v, int a, D d)\n"
+                                "    expects ($)\n"
+                                "    ensures ($)\n"
+                                "    decreases ($)\n"
+                                "{\n"
+                                "    while (v < a)\n"
+                                "        invariant ($)\n"
+                                "        decreases ($)\n"
+                                "    {\n"
+                                "        --v;\n"
+                                "    }\n"
+                                "    return 0;\n"
+                                "}\n";
+    const std::string terms = "proof known(int v, int a, D d)\n"
+                              "    proves ($)\n"
+                              "{\n"
+                              "    let step : v == v = held($);\n"
+                              "    rewrite numbers::held($, $);\n"
+                              "    exact held($);\n"
+                              "}\n";
+    const auto with = [](std::string unit, const std::string& predicate) {
+        for (std::size_t at = unit.find('$'); at != std::string::npos; at = unit.find('$', at)) {
+            unit.replace(at, 1, predicate);
+        }
+        return unit;
+    };
+    for (const std::string predicate :
+         {"v < 1000 && v > -1000", "v < a || v > (d)", "v < a && v > d.e", "v < a ? v > (d) : v > -1",
+          "v < a ==> v > (d)", "v < a <==> v > -1", "f(v < a ==> v > (d)) && v < a ==> v > -1",
+          "is_one<(A < B)>(v) && v < a ==> v > d.e"}) {
+        std::string joined = predicate;
+        std::erase(joined, ' ');
+        CPPL_CHECK_EQ(formatted_once(with(clauses, joined)), with(clauses, predicate));
+        if (!predicate.contains("==>")) { // a term is C++
+            CPPL_CHECK_EQ(formatted_once(with(terms, joined)), with(terms, predicate));
+        }
+    }
+}
+
+// Such a clause breaks between two premises where one without a quantifier
+// does: behind a comma whose next premise does not fit, behind a quantified
+// proposition over several lines and after a line comment. A line break written
+// between two premises is no other one.
+CPPL_TEST(a_clause_with_a_quantifier_breaks_after_its_commas) {
+    const std::string premises = "h : forall(@Z x){x*x==x}, k : alpha + beta + alpha == beta + alpha + beta,\n"
+                                 "             m : beta + alpha + beta == alpha + beta + alpha, "
+                                 "exists(@Z y){y==alpha + beta}, n : alpha == beta";
+    std::string on_one_line = premises;
+    for (std::size_t at = on_one_line.find('\n'); at != std::string::npos; at = on_one_line.find('\n', at)) {
+        on_one_line.replace(at, on_one_line.find_first_not_of(' ', at + 1) - at, " ");
+    }
+    CPPL_CHECK_EQ(formatted_once("law same(@Z alpha, @Z beta) expects(" + on_one_line + ") proves(alpha==alpha);\n"),
+                  "law same(@Z alpha, @Z beta)\n"
+                  "    expects (" +
+                      premises +
+                      ")\n"
+                      "    proves (alpha == alpha);\n");
     CPPL_CHECK_EQ(formatted_once("law same(@Z a)\n"
-                                 "    expects (h:forall(@Z x){\n"
+                                 "    expects (g:a==a,\n"
+                                 "             h:forall(@Z x){\n"
                                  "                 x==x\n"
                                  "             },\n"
                                  "             k:a==a, // k\n"
                                  "             m /* m */:   a==a,n:a==a)\n"
                                  "    proves (a == a);\n"),
                   "law same(@Z a)\n"
-                  "    expects (h : forall(@Z x){\n"
+                  "    expects (g : a == a, h : forall(@Z x){\n"
                   "                 x==x\n"
                   "             },\n"
                   "             k : a == a, // k\n"
-                  "             m /* m */: a == a, n : a == a)\n"
+                  "             m /* m */ : a == a, n : a == a)\n"
                   "    proves (a == a);\n");
+    CPPL_CHECK_EQ(formatted_once("law same(@Z a) expects(h:forall(@Z x){\n"
+                                 "  x==x\n"
+                                 "}, k:a==a,m:a==a) proves(a==a);\n"),
+                  "law same(@Z a)\n"
+                  "    expects (h : forall(@Z x){\n"
+                  "  x==x\n"
+                  "},\n"
+                  "             k : a == a, m : a == a)\n"
+                  "    proves (a == a);\n");
+}
+
+// A quantified premise too long for its line begins behind the '(' like any
+// other, and what follows it is aligned there.
+CPPL_TEST(a_quantified_premise_too_long_for_its_line_stands_behind_the_parenthesis) {
+    const std::string premise = "h : forall(@Z x, @Z y){ (x + y + " + std::string(90, '1') + ") * x == x * (y + x) }";
+    CPPL_CHECK_EQ(formatted_once("law same(@Z a, @Z b) expects(" + premise + ",k:a==b,\nm:b==a) proves(a==b);\n"),
+                  "law same(@Z a, @Z b)\n"
+                  "    expects (" +
+                      premise +
+                      ",\n"
+                      "             k : a == b, m : b == a)\n"
+                      "    proves (a == b);\n");
+}
+
+// Below a line comment behind its '(' a predicate is indented from the clause,
+// one level deeper than its keyword.
+CPPL_TEST(a_predicate_below_a_comment_behind_the_parenthesis_is_indented_from_its_clause) {
+    CPPL_CHECK_EQ(formatted_once("struct s {\n"
+                                 "    verified int f(int n) const expects(// why\n"
+                                 "n>0&&n<9) ensures(result==n){return n;}\n"
+                                 "};\n"
+                                 "law g(int n) proves(// why\n"
+                                 "n==n);\n"),
+                  "struct s {\n"
+                  "    verified int f(int n) const\n"
+                  "        expects ( // why\n"
+                  "            n > 0 && n < 9)\n"
+                  "        ensures (result == n)\n"
+                  "    {\n"
+                  "        return n;\n"
+                  "    }\n"
+                  "};\n"
+                  "law g(int n)\n"
+                  "    proves ( // why\n"
+                  "        n == n);\n");
+}
+
+// The further lines of a predicate are aligned behind the '(' of its clause,
+// wherever the clause stands: its name, the declaration's depth and the line of
+// a loop below an `if` without braces all move it.
+CPPL_TEST(a_predicate_too_long_for_its_line_is_aligned_behind_its_parenthesis) {
+    const std::string left = "self != 1111111111u && self != 2222222222u && self != 3333333333u && self != 4444444444u";
+    const std::string right = "self != 5555555555u";
+    const auto broken = [&](const std::string& head, std::size_t column) {
+        return std::string(column, ' ') + head + " (" + left + " &&\n" + std::string(column + head.size() + 2, ' ') +
+               right + ")";
+    };
+    const std::string written = "(" + left + "&&" + right + ")";
+    CPPL_CHECK_EQ(formatted_once("law kept(unsigned self) expects" + written + " proves" + written + ";\n" +
+                                 "struct s{\nverified unsigned f(unsigned self) const expects" + written + " ensures" +
+                                 written + " decreases" + written + "{\n" + "if(self>0u)\nwhile(self>1u) invariant" +
+                                 written + " decreases" + written + "{--self;}\nreturn self;}\n};\n"),
+                  "law kept(unsigned self)\n" + broken("expects", 4) + "\n" + broken("proves", 4) +
+                      ";\n"
+                      "struct s {\n"
+                      "    verified unsigned f(unsigned self) const\n" +
+                      broken("expects", 8) + "\n" + broken("ensures", 8) + "\n" + broken("decreases", 8) +
+                      "\n"
+                      "    {\n"
+                      "        if (self > 0u)\n"
+                      "            while (self > 1u)\n" +
+                      broken("invariant", 16) + "\n" + broken("decreases", 16) +
+                      "\n"
+                      "            {\n"
+                      "                --self;\n"
+                      "            }\n"
+                      "        return self;\n"
+                      "    }\n"
+                      "};\n");
+}
+
+// A clause may fill its line. What stands behind the last one on that line, a
+// `;` or a pure specifier, takes room there; the '{' of a body does not.
+CPPL_TEST(a_clause_fills_its_line_with_what_stands_behind_it) {
+    constexpr std::size_t kColumnLimit = 120;
+    const auto check = [](const std::string& before, const std::string& written, const std::string& laid_out,
+                          const std::string& after) {
+        const std::size_t behind_the_parenthesis = before.size() - before.rfind('\n') - 1;
+        const std::size_t room = kColumnLimit - behind_the_parenthesis - laid_out.find('\n');
+        const std::string left = std::string(40, 'a') + " &&";
+        const std::string fits = left + " " + std::string(room - left.size() - 1, 'b');
+        const std::string broken =
+            left + "\n" + std::string(behind_the_parenthesis, ' ') + fits.substr(left.size() + 1);
+        CPPL_CHECK_EQ(formatted_once(before + fits + written + after), before + fits + laid_out + after);
+        CPPL_CHECK_EQ(formatted_once(before + fits + "b" + written + after), before + broken + "b" + laid_out + after);
+    };
+    check("verified bool filled(bool a)\n    ensures (", ")\n", ")\n", "{\n    return a;\n}\n");
+    check("law filled(bool a)\n    proves (", ") ;\n", ");\n", "law other(bool a)\n    proves (a);\n");
+    check("struct s {\n    virtual verified bool filled(bool a) const\n        ensures (", ")=0;\n", ") = 0;\n",
+          "};\n");
+}
+
+// `// clang-format off` holds for the predicates below it, up to the comment
+// that ends it.
+CPPL_TEST(a_predicate_below_clang_format_off_is_kept) {
+    CPPL_CHECK_EQ(formatted_once("// clang-format off\n"
+                                 "law one(int x)\n"
+                                 "    expects (x<1 /* kept */)\n"
+                                 "    proves (x==x);\n"
+                                 "// clang-format on\n"
+                                 "law two(int x)\n"
+                                 "    expects (x<1)\n"
+                                 "    proves (x==x);\n"),
+                  "// clang-format off\n"
+                  "law one(int x)\n"
+                  "    expects (x<1 /* kept */)\n"
+                  "    proves (x==x);\n"
+                  "// clang-format on\n"
+                  "law two(int x)\n"
+                  "    expects (x < 1)\n"
+                  "    proves (x == x);\n");
+    const std::string below_off = "verified int counted(int x)\n"
+                                  "    ensures (result == x)\n"
+                                  "{\n"
+                                  "    // clang-format off\n"
+                                  "    while (x>0)\n"
+                                  "        invariant (x>0||x==0)\n"
+                                  "    {\n"
+                                  "    }\n"
+                                  "    // clang-format on\n";
+    CPPL_CHECK_EQ(formatted_once(below_off + "    while (x>0)\n"
+                                             "        invariant (x>0||x==0)\n"
+                                             "    {\n"
+                                             "    }\n"
+                                             "    return x;\n"
+                                             "}\n"
+                                             "law three(int x)\n"
+                                             "    proves (x==x);\n"),
+                  below_off + "    while (x > 0)\n"
+                              "        invariant (x > 0 || x == 0)\n"
+                              "    {\n"
+                              "    }\n"
+                              "    return x;\n"
+                              "}\n"
+                              "law three(int x)\n"
+                              "    proves (x == x);\n");
 }
 
 CPPL_TEST(law_formal_equality_stays_inside_clause) {

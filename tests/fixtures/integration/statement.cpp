@@ -65,8 +65,8 @@ verified long long statement_total(std::span<const char> text, std::vector<long 
     std::size_t line = 0ul;
     while (line < amounts.size())
         invariant (line <= amounts.size() && amounts.size() <= 10000ul &&
-                  total >= -100000000ll * static_cast<long long>(line) &&
-                  total <= 100000000ll * static_cast<long long>(line))
+                   total >= -100000000ll * static_cast<long long>(line) &&
+                   total <= 100000000ll * static_cast<long long>(line))
         decreases (amounts.size() - line)
     {
         const long long amount = amounts[line];

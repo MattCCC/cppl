@@ -50,13 +50,13 @@ verified unsigned remainder_by_100(unsigned n)
 // SPEC: CASE-015
 verified int label_size(int n, int k)
     ensures ((k < 1 || k > 12 ==> result == 0) && result >= 0 && result <= 31 && (result != 0 ==> result >= 28) &&
-            (result == 31 ==> (k == 1 || k == 3 || k == 5 || k == 7 || k == 8 || k == 10 || k == 12)) &&
-            (result == 30 ==> (k == 4 || k == 6 || k == 9 || k == 11)) && (result == 29 ==> k == 2) &&
-            (result == 28 ==> k == 2 && !((n % 4 == 0 && n % 100 != 0) || n % 400 == 0)) &&
-            (k == 1 || k == 3 || k == 5 || k == 7 || k == 8 || k == 10 || k == 12 ==> result == 31) &&
-            (k == 4 || k == 6 || k == 9 || k == 11 ==> result == 30) &&
-            (k == 2 && ((n % 4 == 0 && n % 100 != 0) || n % 400 == 0) ==> result == 29) &&
-            (k == 2 && !((n % 4 == 0 && n % 100 != 0) || n % 400 == 0) ==> result == 28))
+             (result == 31 ==> (k == 1 || k == 3 || k == 5 || k == 7 || k == 8 || k == 10 || k == 12)) &&
+             (result == 30 ==> (k == 4 || k == 6 || k == 9 || k == 11)) && (result == 29 ==> k == 2) &&
+             (result == 28 ==> k == 2 && !((n % 4 == 0 && n % 100 != 0) || n % 400 == 0)) &&
+             (k == 1 || k == 3 || k == 5 || k == 7 || k == 8 || k == 10 || k == 12 ==> result == 31) &&
+             (k == 4 || k == 6 || k == 9 || k == 11 ==> result == 30) &&
+             (k == 2 && ((n % 4 == 0 && n % 100 != 0) || n % 400 == 0) ==> result == 29) &&
+             (k == 2 && !((n % 4 == 0 && n % 100 != 0) || n % 400 == 0) ==> result == 28))
 {
     switch (k) {
         case 1:
@@ -115,7 +115,7 @@ verified bool accumulate(uint64_t first, uint64_t count, int64_t cap, int64_t& o
     int64_t value = 0;
     for (uint64_t index = first; index < first + count; index += 1u)
         invariant (index >= first && index <= first + count && (index == first ==> value == 0) &&
-                  (index > first ==> value >= 0 && value <= cap))
+                   (index > first ==> value >= 0 && value <= cap))
         decreases (first + count - index)
     {
         const int64_t digit = static_cast<int64_t>(index % 10u);

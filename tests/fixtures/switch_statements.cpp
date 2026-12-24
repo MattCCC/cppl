@@ -13,7 +13,7 @@ enum Plain : unsigned { one = 1, two = 2 };
 // into 2, and 3 is left at the end of the body.
 verified unsigned fall_through(unsigned x)
     ensures ((x == 1u && result == 11u) || (x == 2u && result == 10u) || (x == 3u && result == 100u) ||
-            (x != 1u && x != 2u && x != 3u && result == 0u))
+             (x != 1u && x != 2u && x != 3u && result == 0u))
 {
     unsigned y = 0u;
     switch (x) {
@@ -81,7 +81,7 @@ verified unsigned no_default(unsigned x)
 // enumerator is a case value of the promoted condition's type.
 verified unsigned colour(Color c)
     ensures ((c != Color::red || result == 1u) && (c != Color::green || result == 2u) &&
-                                          (c != Color::blue || result == 3u) && result <= 3u)
+             (c != Color::blue || result == 3u) && result <= 3u)
 {
     switch (c) {
         case Color::red:
@@ -158,7 +158,7 @@ verified unsigned loop_in_switch(unsigned x)
 // A switch in a case: the inner `break` leaves only the inner switch.
 verified unsigned nested(unsigned x, unsigned z)
     ensures ((x == 1u && z == 2u && result == 12u) || (x == 1u && z != 2u && result == 10u) ||
-            (x != 1u && result == 0u))
+             (x != 1u && result == 0u))
 {
     unsigned y = 0u;
     switch (x) {
@@ -187,8 +187,7 @@ verified unsigned bump(unsigned& c, unsigned before)
 // once whichever case is taken.
 verified unsigned once(unsigned start)
     expects (start < 10u)
-    ensures ((start == 0u && result == 11u) || (start == 1u && result == 22u) ||
-            (start >= 2u && result == start + 31u))
+    ensures ((start == 0u && result == 11u) || (start == 1u && result == 22u) || (start >= 2u && result == start + 31u))
 {
     unsigned c = start;
     unsigned seen = 0u;

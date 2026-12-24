@@ -24,8 +24,8 @@ struct Reading {
 // the postcondition only where `has_value()` shows it held.
 verified std::optional<Reading> at_level(const Reading& value, int target)
     ensures (result.has_value() ==> ((*result).level == target && target >= 0 && target <= 6 &&
-                                    (target >= value.level ==> (*result).count == value.count) &&
-                                    (target < value.level ==> (*result).count == value.count / 10)))
+                                     (target >= value.level ==> (*result).count == value.count) &&
+                                     (target < value.level ==> (*result).count == value.count / 10)))
 {
     if (target < 0 || target > 6 || value.level < 0 || value.level > 6) {
         return std::nullopt;
@@ -55,7 +55,7 @@ struct Matched {
 // (SPEC.md R.6; `negative/optional_payload_aliased_outputs.cpp`).
 verified bool matched(const Reading& a, const Reading& b, Matched& out)
     ensures (result ==> (out.a.level == (old(a.level) > old(b.level) ? old(a.level) : old(b.level)) &&
-                        out.b.level == out.a.level && out.a.count == old(a.count) && out.b.count == old(b.count)))
+                         out.b.level == out.a.level && out.a.count == old(a.count) && out.b.count == old(b.count)))
 {
     const int target = a.level > b.level ? a.level : b.level;
     const std::optional<Reading> levelledA = at_level(a, target);
@@ -71,7 +71,7 @@ verified bool matched(const Reading& a, const Reading& b, Matched& out)
 // SPEC: STDMODEL-003, SPECEXPR-002
 verified std::optional<Reading> added(const Reading& a, const Reading& b)
     ensures (result.has_value() ==>
-            ((*result).level == (a.level > b.level ? a.level : b.level) && (*result).count == a.count + b.count))
+             ((*result).level == (a.level > b.level ? a.level : b.level) && (*result).count == a.count + b.count))
 {
     Matched pair;
     const bool fits = matched(a, b, pair);
@@ -89,7 +89,7 @@ verified std::optional<Reading> added(const Reading& a, const Reading& b)
 // The callee's payload, read in its postcondition, is what this one's reads.
 verified std::optional<Reading> subtracted(const Reading& a, const Reading& b)
     ensures (result.has_value() ==>
-            ((*result).level == (a.level > b.level ? a.level : b.level) && (*result).count == a.count - b.count))
+             ((*result).level == (a.level > b.level ? a.level : b.level) && (*result).count == a.count - b.count))
 {
     if (b.count == INT64_MIN) {
         return std::nullopt;
@@ -101,7 +101,7 @@ verified std::optional<Reading> subtracted(const Reading& a, const Reading& b)
 // A scalar payload read in the postcondition under its state.
 verified std::optional<int> compared(const Reading& a, const Reading& b)
     ensures (result.has_value() ==> ((*result == -1 || *result == 0 || *result == 1) &&
-                                    (*result == -1) == (a.count < b.count) && (*result == 0) == (a.count == b.count)))
+                                     (*result == -1) == (a.count < b.count) && (*result == 0) == (a.count == b.count)))
 {
     Matched pair;
     const bool fits = matched(a, b, pair);

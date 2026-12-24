@@ -22,12 +22,12 @@ struct Halving {
 verified Halving halve_evenly(long long value, int limit)
     expects (limit >= 0 && limit <= 6)
     ensures (result.steps >= 0 && result.steps <= limit &&
-            (value != 0 ==> CPPL_POWER_CASES(value, result.rest, result.steps)))
+             (value != 0 ==> CPPL_POWER_CASES(value, result.rest, result.steps)))
 {
     Halving halving{value, 0};
     while (halving.steps < limit && halving.rest % 2 == 0)
         invariant (halving.steps >= 0 && halving.steps <= limit &&
-                  (value != 0 ==> CPPL_POWER_CASES(value, halving.rest, halving.steps)))
+                   (value != 0 ==> CPPL_POWER_CASES(value, halving.rest, halving.steps)))
         decreases (static_cast<unsigned>(limit - halving.steps))
     {
         halving.rest /= 2;

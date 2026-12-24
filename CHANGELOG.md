@@ -2050,6 +2050,20 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   new header stood at one place. The formatter now returns no two edits that
   begin at one place, and the tool makes them in the order it returns them
   (`formatter_test`, `lsp_formatting_test`, `conformance_format_meaning`).
+- `cppl-format` laid out the predicate of a clause at another column than the
+  one the clause stands at: its further lines were not aligned with its first
+  one, a clause that holds a quantifier kept the line breaks it was written
+  with, and a comment of several lines in a predicate moved again with every
+  run, so that such a file never passed `--check`. The further lines now stand
+  behind the `(` of the clause wherever that comes to stand, a clause with a
+  quantifier breaks after its commas where any other does, and a second run
+  changes nothing (GRAMMAR.md section 49, `formatter_test`, `format_check`,
+  `conformance_format_meaning`).
+- `cppl-format` read two comparisons in a clause as the angle brackets of a
+  template: `expects (v < 1000 && v > -1000)` came out as
+  `expects (v<1000 && v> - 1000)`, and `v < a ==> v > (d)` lost its spaces in a
+  clause and in a refinement. They are now spaced as the comparisons they are
+  (`formatter_test`).
 - The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
   order and a second `proves`, `invariant` or `decreases` name SPEC.md
   CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit

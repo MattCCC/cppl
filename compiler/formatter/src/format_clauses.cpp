@@ -17,17 +17,17 @@
 
 namespace cppl::formatter {
 
+using detail::canonical_clause_head;
 using detail::ClauseRegion;
 using detail::end_column;
 using detail::ends_in_line_comment;
 using detail::gap_comments;
-using detail::gap_on_line;
 using detail::GapComments;
-using detail::keyword_spelling;
 using detail::kIndentWidth;
 using detail::line_start_column;
 using detail::predicate_text;
 using detail::PredicateText;
+using detail::with_moved_comments;
 
 namespace detail {
 
@@ -160,20 +160,27 @@ std::string_view predicate_text(std::string_view text, source::ByteSpan span, co
     return text.substr(span.offset, span.length); // defensive fallback: never seen by the batch call
 }
 
+std::string canonical_clause_head(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                  const frontend::Clause& clause, std::size_t column) {
+    std::string written(keyword_spelling(clause.kind));
+    written += gap_on_line(text, comments, clause.keyword.end(), clause.expression.offset - 1, column + kIndentWidth);
+    return written;
+}
+
 } // namespace detail
 
 namespace {
 
-// One clause, `expects (P)`. The predicate text is Clang's own clang-format
-// output for that expression (`reformatted`): this layer relocates clauses, it
-// never reimplements the expression spacing clang-format already owns. A
-// comment between the keyword and its '(' stays between them.
+// One clause, `expects (P)`, whose keyword stands at `column`. The predicate
+// text is Clang's own clang-format output for that expression (`reformatted`):
+// this layer relocates clauses, it never reimplements the expression spacing
+// clang-format already owns.
 std::string canonical_clause(std::string_view text, const std::vector<source::ByteSpan>& comments,
                              const frontend::Clause& clause, std::size_t column, const PredicateText& reformatted) {
-    std::string written(keyword_spelling(clause.kind));
-    written += gap_on_line(text, comments, clause.keyword.end(), clause.expression.offset - 1, column + kIndentWidth);
+    std::string written = canonical_clause_head(text, comments, clause, column);
     written += '(';
-    written += predicate_text(text, clause.expression, reformatted);
+    written += with_moved_comments(text, comments, clause.expression,
+                                   predicate_text(text, clause.expression, reformatted), end_column(written, column));
     written += ')';
     return written;
 }

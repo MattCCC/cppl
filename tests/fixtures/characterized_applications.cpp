@@ -7,13 +7,13 @@
 // A loop with a measure, characterized by what it returns for each exponent.
 verified pure std::int64_t power_of_three(int k)
     ensures ((k < 0 || k > 4 ==> result == 1) && (k == 0 ==> result == 1) && (k == 1 ==> result == 3) &&
-            (k == 2 ==> result == 9) && (k == 3 ==> result == 27) && (k == 4 ==> result == 81))
+             (k == 2 ==> result == 9) && (k == 3 ==> result == 27) && (k == 4 ==> result == 81))
 {
     std::int64_t power = 1;
     if (k >= 0 && k <= 4) {
         for (int step = 0; step < k; ++step)
             invariant (step >= 0 && step <= k && k <= 4 && (step == 0 ==> power == 1) && (step == 1 ==> power == 3) &&
-                      (step == 2 ==> power == 9) && (step == 3 ==> power == 27) && (step == 4 ==> power == 81))
+                       (step == 2 ==> power == 9) && (step == 3 ==> power == 27) && (step == 4 ==> power == 81))
             decreases (static_cast<unsigned>(k - step))
         {
             power *= 3;

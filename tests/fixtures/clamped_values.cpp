@@ -14,7 +14,7 @@ constexpr int kWidest = 8;
 verified int clamped(int value, int low, int high)
     expects (low <= high)
     ensures (result >= low && result <= high && (value < low ==> result == low) && (value > high ==> result == high) &&
-            (value >= low && value <= high ==> result == value))
+             (value >= low && value <= high ==> result == value))
 {
     return std::clamp(value, low, high);
 }

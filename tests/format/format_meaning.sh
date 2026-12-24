@@ -277,18 +277,28 @@ laid_out refinements 1 'type Calibrated(unsigned lowest, unsigned highest) = uns
 laid_out refinements 1 '    where (within(self, lowest, highest) && within(highest, lowest, 4000u));'
 
 # Premises beside a quantified one: names, commas and the premises without a
-# quantifier are laid out, what is quantified and a break between two premises
-# stay as written.
+# quantifier are laid out, and what is quantified stays as written.
 roundtrip quantified_premises
 laid_out quantified_premises 1 '    expects (a : forall(@N j){j<k ==> P(j)}, b : i < k + @N(1))'
 laid_out quantified_premises 1 '    expects (forall(@N j) { j < k ==> P(j) }, i < k + @N(1))'
 laid_out quantified_premises 1 '    expects (a : forall(@N j){j<k ==> P(j)})'
 laid_out quantified_premises 1 '    proves (exists(@N m){k<m});'
 laid_out quantified_premises 1 '            }, // the values below k'
-laid_out quantified_premises 1 '            b : i + @N(1) < k)'
+laid_out quantified_premises 1 '             b : i + @N(1) < k)'
 laid_out quantified_premises 1 '    expects (mono : forall(@N x,@N y){x<=y ==> f(x)<=f(y)}, h : a <= b)'
 laid_out quantified_premises 1 '    expects (i < k, a : forall(@N j){j<k ==> P(j)}, m > k)'
 laid_out quantified_premises 1 '    expects (l : a < b, g : c > b)'
+
+# Clauses too long for a line: each further line is aligned behind the `(` of
+# its clause, beside a quantified premise too, and the lines of a comment move
+# with it.
+roundtrip long_clauses
+laid_out long_clauses 1 '        expects (first <= second && second <= third && third <= fourth && fourth < 1000u && first < 1000u)'
+laid_out long_clauses 1 '                 (result == fourth || result > fourth))'
+laid_out long_clauses 1 '                                         above it */'
+laid_out long_clauses 1 '                       (left <= start || left > start) && (left > 5u || left <= 5u))'
+laid_out long_clauses 1 '             below : i < k, above : k > i, same : i == i)'
+laid_out long_clauses 1 '             other : beta < alpha + beta + @N(1))'
 
 # A `=` that C++ joins to the `>` of a type's arguments is a token of its own,
 # after the result of a definition and after the annotation of a binding.

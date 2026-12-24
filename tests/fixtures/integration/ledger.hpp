@@ -45,5 +45,5 @@ struct Ledger {
 // direction.
 verified long long directed(Direction direction, long long magnitude)
     expects (static_cast<int>(direction) >= 0 && static_cast<int>(direction) <= 1 && magnitude >= 0ll &&
-            magnitude <= 999999ll)
+             magnitude <= 999999ll)
     ensures (-999999ll <= result && result <= 999999ll);

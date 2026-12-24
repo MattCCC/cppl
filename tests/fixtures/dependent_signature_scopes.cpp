@@ -116,7 +116,7 @@ verified unsigned reached(const unsigned n, const outer::Span<n> i)
 }
 
 law spelled(unsigned n, Index<n> i, outer::Index<n> j, outer::inner::Index<n> k)
-    proves (i<n && j <= n && k> n);
+    proves (i < n && j <= n && k > n);
 
 verified unsigned called()
     ensures (result <= 16u)

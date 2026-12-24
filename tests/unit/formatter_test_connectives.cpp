@@ -87,8 +87,9 @@ CPPL_TEST(equivalence_in_a_mathematical_law_is_spaced) {
 }
 
 // A product or a mask after the name that begins a predicate, a premise or an
-// argument stays an operator before a parenthesis and before a `*` that reads
-// through a pointer, where clang-format alone reads a declarator
+// argument, one of a template included, stays an operator before a parenthesis
+// and before a `*` that reads through a pointer, where clang-format reads a
+// declarator in template arguments and anywhere but in a condition
 // (`a *(b + c)`, `a **p`). The stars of a type and of a prefix stay theirs.
 CPPL_TEST(a_product_before_a_parenthesis_is_no_declarator) {
     const std::string input =
@@ -96,14 +97,16 @@ CPPL_TEST(a_product_before_a_parenthesis_is_no_declarator) {
         "law spread(@Z a,@Z b,@Z c) expects(h:a*(b+c)==c,g:c*(a+b)==a) proves(a*(b+c)==a*b+a*c);\n"
         "verified int f(int a,int b,const int* p,const Cell* s) expects(p!=nullptr&&s!=nullptr) "
         "expects(a**p>=0) expects(s->level*(a+b)>=0) expects(a&(b|1)) expects(g(a*(b+1),b&(a|1))) "
-        "expects(static_cast<const int**>(q)!=nullptr) expects(not*(p+1)) ensures(result==a*(b+1));\n"
+        "expects(static_cast<const int**>(q)!=nullptr) expects(not*(p+1)) "
+        "expects(at<a*(b+1),b&(a|1),a**p>(b)) ensures(result==a*(b+1));\n"
         "type Even = int where (self*(self+1)>=0);\n";
     const std::string formatted = format_text(input);
     for (const char* line :
          {"    expects (h : a * (b + c) == c, g : c * (a + b) == a)\n", "    proves (a * (b + c) == a * b + a * c);\n",
           "    expects (a * *p >= 0)\n", "    expects (s->level * (a + b) >= 0)\n", "    expects (a & (b | 1))\n",
           "    expects (g(a * (b + 1), b & (a | 1)))\n", "    expects (static_cast<const int **>(q) != nullptr)\n",
-          "    expects (not *(p + 1))\n", "    ensures (result == a * (b + 1));\n",
+          "    expects (not *(p + 1))\n", "    expects (at<a * (b + 1), b & (a | 1), a * *p>(b))\n",
+          "    ensures (result == a * (b + 1));\n",
           "type Even = int where (self * (self + 1) >= 0);\n"}) {
         CPPL_CHECK(formatted.find(line) != std::string::npos);
     }

@@ -35,7 +35,8 @@ struct Meter : Switch, Counter {
     unsigned total;
 
     verified explicit Meter(unsigned value)
-        ensures (count == 0u && step == 1u && hits.step == 1u && limit.count == 9u && limit.step == 2u && total == value) : total(value) {}
+        ensures (count == 0u && step == 1u && hits.step == 1u && limit.count == 9u && limit.step == 2u &&
+                 total == value) : total(value) {}
 
     verified Meter(unsigned value, unsigned from)
         ensures (count == from && hits.count == 0u && limit.count == 3u && total == value) : Counter(from), limit(3u), total(value) {}

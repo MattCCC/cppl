@@ -72,7 +72,7 @@ verified bool negated_route(bool enabled, unsigned& calls)
 
 verified unsigned guarded_test(bool run, bool first, unsigned& target)
     ensures ((run ==> (target == (first ? 4u : 5u) && result == target)) &&
-            (!run ==> (target == old(target) && result == 0u)))
+             (!run ==> (target == old(target) && result == 0u)))
 {
     auto set = [&target](unsigned value) {
         target = value;

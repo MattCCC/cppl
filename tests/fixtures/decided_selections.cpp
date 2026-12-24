@@ -5,8 +5,8 @@
 // nested under the last bound are ever split.
 verified bool fits(int width, int kind, int length)
     ensures (result == (width >= 100 && width <= 500 && kind >= 1 && kind <= 9 && length >= 1 &&
-                       length <= (kind == 3 ? (((width % 3 == 0 && width % 5 != 0) || width % 7 == 0) ? 40 : 35)
-                                            : (kind == 2 || kind == 5 || kind == 7 || kind == 8 ? 60 : 80))))
+                        length <= (kind == 3 ? (((width % 3 == 0 && width % 5 != 0) || width % 7 == 0) ? 40 : 35)
+                                             : (kind == 2 || kind == 5 || kind == 7 || kind == 8 ? 60 : 80))))
 {
     if (width < 100 || width > 500) {
         return false;

@@ -2,7 +2,6 @@
 // idempotency across features and over the fixture corpus.
 
 #include "cppl/diagnostics/diagnostic.hpp"
-#include "cppl/formatter/format.hpp"
 #include "cppl/testing/test.hpp"
 #include "formatter_test_support.hpp"
 
@@ -170,7 +169,7 @@ CPPL_TEST(formatting_does_not_change_number_of_cppl_clause_keywords) {
                               "}\n"
                               "law l(int x) proves(x==x);\n";
     const std::string formatted = format_text(input);
-    for (const std::string& keyword : {"expects", "ensures", "invariant", "proves"}) {
+    for (const std::string keyword : {"expects", "ensures", "invariant", "proves"}) {
         CPPL_CHECK_EQ(count_occurrences(input, keyword), count_occurrences(formatted, keyword));
     }
 }

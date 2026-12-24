@@ -49,13 +49,14 @@ laid out as C++. A clause is an expression, so `&&`, `*` and `&` in it are
 spaced as operators, `a < b && b < c ==> a < c`, also where a declaration
 would put a declarator, `a * (b + c)` and `a * *p` at the start of a clause
 included. The connectives in the body of a mathematical definition (`@def`)
-stay whole and spaced in the same way.
+stay whole and spaced in the same way. The further lines of a clause too long
+for one are aligned behind its `(`.
 
 A proposition that holds a quantifier is kept as written. The names and commas
 of its clause and the premises beside it are laid out all the same, so
 `expects(a:forall(@N j){j < k ==> P(j)},b:i<k)` becomes
-`expects (a : forall(@N j){j < k ==> P(j)}, b : i < k)`. A line break between two
-of them stays where it is, and none is added.
+`expects (a : forall(@N j){j < k ==> P(j)}, b : i < k)`, and the clause breaks
+after its commas where one without a quantifier does.
 
 The braces of a dependent type hold a type or a proposition and open no
 block. They are closed up as its parentheses are, `@Sigma(@Z n){@N} x`, in a
