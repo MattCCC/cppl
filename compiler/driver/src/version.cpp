@@ -1,5 +1,6 @@
 #include "version.hpp"
 
+#include "arguments.hpp"
 #include "cppl/artifact/interface.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/driver/options.hpp"
@@ -111,7 +112,7 @@ void name_version(const Options& options) {
     constexpr std::string_view kVersion = "CPPL version " CPPL_VERSION "\n";
     if (std::ranges::contains(options.arguments, std::string("--version"))) {
         std::cout << kVersion;
-    } else if (options.positional.empty() && std::ranges::contains(options.arguments, std::string("-v"))) {
+    } else if (options.positional.empty() && verbose(options)) {
         std::cerr << kVersion;
     }
 }

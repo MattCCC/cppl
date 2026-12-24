@@ -11,6 +11,7 @@
 #   - an object rebuilt since its interface was written, another object in its
 #     place, the object replaced on disk after binding, and the object not
 #     linked: no input is the object the interface is bound to;
+#   - such a link beside an option that prints, or with its inputs after `--`;
 #   - a missing binding: a unit's claims rest on a record no imported
 #     interface binds to an input of the link;
 #   - a record bound to a symbol its object does not define, or defines only
@@ -114,6 +115,24 @@ in_standard() {
     )
     # The native linker takes each of them; only the binding refuses.
     "$CLANG" client.o relay.o impostor.o -o impostor-native.bin
+
+    # SPEC: BIND-004 -- no other argument has such a link go unchecked. `-v`
+    # prints beside it, and after `--` an input may be named as an option is.
+    refused verbose_link "$unbound" -v client.o relay.o impostor.o "${imports[@]}"
+    refused verbose_spelled "$unbound" client.o relay.o impostor.o "${imports[@]}" --verbose
+    cp client.o ./-E
+    if "$CPPL" "${imports[@]}" -o dashed.bin -- -E relay.o impostor.o > dashed.out 2> dashed.err; then
+        fail "accepted an unbound object named after '--'"
+    fi
+    [ ! -e dashed.bin ] || fail "dashed.bin was written"
+    grep -Eq -- "$unbound" dashed.err || { cat dashed.err >&2; fail "the link after '--' was not checked"; }
+    # With an option that only asks Clang nothing is checked, and nothing linked.
+    local asks
+    for asks in -E -M -MM --version '-###' -dumpversion -dumpmachine -print-search-dirs -print-prog-name \
+        -print-file-name; do
+        "$CPPL" "$asks" client.o relay.o impostor.o "${imports[@]}" -o asked.bin > asked.out 2> asked.err || true
+        [ ! -e asked.bin ] || fail "'$asks' had a link go unchecked"
+    done
 
     # SPEC: BIND-004 -- the claims of relay and client rest on bounded_add,
     # and no imported interface binds that record.

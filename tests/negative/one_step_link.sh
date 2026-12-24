@@ -79,6 +79,7 @@ in_standard() {
     cmp -s bounded.o rebuilt/bounded.o && fail "the rebuilt object is the same object, so this shows nothing"
     refused rebuilt_object "$unbound" "-std=$standard" client.cpp relay.o rebuilt/bounded.o
     refused impostor "$unbound" "-std=$standard" client.cpp relay.o impostor.o
+    refused verbose_impostor "$unbound" "-std=$standard" -v client.cpp relay.o impostor.o
     refused unlinked "$unbound" "-std=$standard" client.cpp relay.o
 
     # SPEC: BIND-006 -- another input defines bounded_add, weakly, which the

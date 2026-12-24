@@ -975,13 +975,17 @@ done
 
 # A command that hands its arguments to Clang unread, or compiles nothing,
 # never silently drops the profile.
-for passthrough in -v -E --version; do
+for passthrough in -E --version; do
     if "$CPPL" --cppl-profile=memory-safe "$passthrough" -c "$FIXTURES/no_runtime.cpp" -o "$run/passthrough.o" \
         > /dev/null 2> "$run/passthrough.err"; then
         fail "'$passthrough' dropped the profile"
     fi
     expect_line "$run/passthrough.err" "^cppl: error: '--cppl-profile=memory-safe' decides a memory-safety claim about what a command compiles"
 done
+# `-v` prints beside a compile, and its claim is decided as without it.
+"$CPPL" --cppl-profile=memory-safe -v -c "$FIXTURES/no_runtime.cpp" -o "$run/verbose.o" --cppl-trust-report \
+    > "$run/verbose.report" 2> /dev/null || fail "'-v' had the profile refuse a unit it accepts"
+expect_line "$run/verbose.report" '^  claim: +Checked memory safety$'
 
 # Clang's own `--profile` is Clang's: it reaches the Clang driver, which
 # reports on it, under the profile and outside it alike.

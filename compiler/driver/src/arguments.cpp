@@ -48,6 +48,24 @@ std::size_t option_span(const Options& options, std::size_t index) {
     return end - index;
 }
 
+namespace {
+
+// Whether an option has Clang print each command it runs, beside running it.
+bool prints_commands(std::string_view option) {
+    return option == "-v" || option == "--verbose";
+}
+
+} // namespace
+
+bool verbose(const Options& options) {
+    for (std::size_t index = 0; index < options.arguments.size(); index += option_span(options, index)) {
+        if (prints_commands(options.arguments[index])) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The user's command line with the parts that select output and inputs removed,
 // so the same configuration can drive preprocessing and semantic analysis.
 // Every input goes, whatever it is: another source, an object or a library is
@@ -56,6 +74,7 @@ std::size_t option_span(const Options& options, std::size_t index) {
 // input (`-x` in each spelling, `-ObjC`, `-ObjC++`): each command that reads a
 // unit names the unit's own language before it, which an option left here
 // could override for one unit and not another (RFC 0032 CLI-001, CLI-002).
+// So does `-v`: a command that only asks Clang prints nothing of its own.
 // Everything that affects C++ meaning is kept (ARCHITECTURE.md 80).
 //
 // An option goes with every value it has and none it does not, and a value is
@@ -81,8 +100,9 @@ std::vector<std::string> base_arguments(const Options& options) {
             argument == "-Xclang" && span == 2 && options.arguments[index + 1] == "-emit-module-interface";
         const bool removed =
             emit_interface || argument == "-o" || argument == "-c" || argument == "-S" || is_input[index] ||
-            (!option_value(options, index) && (argument == "-x" || argument == "--language" || argument == "-ObjC" ||
-                                               argument == "-ObjC++" || joined_language(argument).has_value()));
+            (!option_value(options, index) &&
+             (argument == "-x" || argument == "--language" || argument == "-ObjC" || argument == "-ObjC++" ||
+              joined_language(argument).has_value() || prints_commands(argument)));
         if (!removed) {
             for (std::size_t kept = index; kept < index + span; ++kept) {
                 arguments.push_back(options.arguments[kept]);

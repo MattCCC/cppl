@@ -100,6 +100,30 @@ CPPL_TEST(a_value_that_reads_as_an_option_is_still_a_value) {
     CPPL_CHECK_EQ(output.output, std::string("-o"));
 }
 
+// SPEC: BIND-004. A command is handed to Clang unread only where an option has
+// Clang compile and link nothing. With `-v` it does both.
+CPPL_TEST(only_an_option_that_asks_is_handed_on_unread) {
+    for (const char* asks : {"-E", "-M", "-MM", "--version", "-###", "-dumpversion", "-dumpmachine",
+                             "-print-search-dirs", "-print-prog-name", "-print-file-name"}) {
+        CPPL_CHECK(read({asks, "main.o"}).passthrough);
+        CPPL_CHECK(!read({"-Xlinker", asks, "main.o"}).passthrough);
+        CPPL_CHECK(!read({"main.o", "--", asks}).passthrough);
+    }
+    CPPL_CHECK(!read({"-v", "main.o"}).passthrough);
+    CPPL_CHECK(!read({"--verbose", "main.o"}).passthrough);
+}
+
+// `--` ends the options. It is not handed on, so what a command made of these
+// arguments adds after them is still read, and an input never reads as an option.
+CPPL_TEST(every_argument_after_the_options_end_names_an_input) {
+    const Options options = read({"-o", "--", "-c", "main.cpp", "--", "-E", "--", "other.o"});
+    CPPL_CHECK(options.arguments ==
+               (std::vector<std::string>{"-o", "--", "-c", "main.cpp", "./-E", "./--", "other.o"}));
+    CPPL_CHECK_EQ(options.output, std::string("--"));
+    CPPL_CHECK_EQ(values_of(options), (std::vector<std::size_t>{1}));
+    CPPL_CHECK_EQ(options.positional, (std::vector<std::size_t>{3, 4, 5, 6}));
+}
+
 // SPEC: ARITH-014
 CPPL_TEST(the_standard_is_never_read_from_a_value) {
     const Options options = read({"-std=c++20", "-Xanalyzer", "-std=c++11", "main.cpp"});

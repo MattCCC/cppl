@@ -23,7 +23,13 @@ namespace cppl::driver::detail {
 // How many arguments the option at `index` spans with its values.
 [[nodiscard]] std::size_t option_span(const Options& options, std::size_t index);
 
-// The command line without its inputs and the options that select an output.
+// Whether the command has Clang print each command it runs (`-v`). The commands
+// that make the program print so: the preprocessing of each unit, its compile
+// and the link.
+[[nodiscard]] bool verbose(const Options& options);
+
+// The command line without its inputs, the options that select an output, and
+// `-v`.
 [[nodiscard]] std::vector<std::string> base_arguments(const Options& options);
 
 // The options that have the preprocessing of `input` write the dependency file

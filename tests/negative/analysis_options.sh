@@ -88,6 +88,24 @@ accept host_plain "$host"
 refuse host_with_flag "$contract_false" "$host" "$other_char"
 accept other_with_flag "$other" "$other_char"
 
+# `-v` prints the commands that make the program, the preprocessing and the
+# compile, and no other: the unit is verified and compiled as without it.
+for option in -v --verbose; do
+    refuse "printing_host$option" "$contract_false" "$host" "$option" "$other_char"
+    accept "printing_other$option" "$other" "$option" "$other_char"
+    [ "$(grep -cE '^ "[^"]*" -cc1 ' "printing_other$option.err")" = 2 ] ||
+        fail "'$option' did not print the two commands that preprocess and compile the unit"
+done
+
+# A unit named after `--`, which ends the options.
+"$CPPL" -std=c++17 "$other_char" -o ended_other -- "$TARGET/$other.cpp" 2> ended_other.err ||
+    { cat ended_other.err >&2; fail "refused a unit named after '--'"; }
+[ "$(./ended_other)" = "${proven[$other]}" ] || fail "the unit named after '--' was compiled with other options"
+if "$CPPL" -std=c++17 "$other_char" -o ended_host -- "$TARGET/$host.cpp" 2> ended_host.err; then
+    fail "accepted a false contract in a unit named after '--'"
+fi
+grep -Eq -- "$contract_false" ended_host.err || { cat ended_host.err >&2; fail "refused for another reason: ended_host"; }
+
 # ---- an option's value is its option's ------------------------------------
 #
 # Clang's driver reads the argument after each of these options as its value.

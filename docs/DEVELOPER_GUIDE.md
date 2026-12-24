@@ -3909,7 +3909,8 @@ Before linking, cppl checks that each interface is bound to an object the link
 names, that each record's symbol is defined there and by no other input, and
 that every record a linked unit's claims rest on is held by one of them; a
 rebuilt or replaced object, a missing interface or an interposed symbol refuses
-the link (`SPEC.md` BIND-004 to BIND-006). A compile alone reports what it
+the link (`SPEC.md` BIND-004 to BIND-006). `cppl -v` checks the link as well and
+prints the commands that Clang runs. A compile alone reports what it
 relies on as conditional, pending that link.
 
 You can also pass a source file and the objects it uses to one command.
@@ -4971,7 +4972,9 @@ cppl trust-report -std=c++20 source.cpp        # verify, and say what the result
 --help` describes a command; `cppl --help-hidden` lists Clang's options.
 `cppl --version`, or `cppl -v` without an input, prints Clang's answer, whose
 first version build systems read, then C++L's version; `cppl --cppl-version`
-prints the whole release record (`INSTALL.md`). `cppl-format`, `cppl-lsp`, `cppl-recheck`, `cppl-dev` and
+prints the whole release record (`INSTALL.md`). With an input, `cppl -v`
+verifies it as without `-v`, and Clang prints the commands that preprocess,
+compile and link the program. `cppl-format`, `cppl-lsp`, `cppl-recheck`, `cppl-dev` and
 `cppl-mcp` take `--help` (`-h`) and `--version` (`-v`) too.
 
 All of them but `build` keep every other flag, so the same build line works
