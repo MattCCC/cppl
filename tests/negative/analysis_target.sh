@@ -132,7 +132,9 @@ refuse char_configured "$CLANG" "$contract_false" "$TARGET/$host_char.cpp" "${co
 mkdir "$run/libclang-config"
 printf -- '%s\n' "$other_char" > "$run/libclang-config/clang.cfg"
 unconfigured_version=$("$CLANG" --config-user-dir="$run/libclang-config" --version)
-if grep -q "^Configuration file:" <<< "$unconfigured_version"; then
+# A driver may read a configuration file of its own installation all the same,
+# as Homebrew's does.
+if grep -q "^Configuration file: .*libclang-config" <<< "$unconfigured_version"; then
     fail "the driver reads clang.cfg as well, so this case shows nothing"
 fi
 accept char_unconfigured "$CLANG" "$TARGET/$host_char.cpp" --config-user-dir="$run/libclang-config"

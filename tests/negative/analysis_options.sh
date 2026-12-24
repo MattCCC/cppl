@@ -115,8 +115,10 @@ grep -Eq -- "$contract_false" ended_host.err || { cat ended_host.err >&2; fail "
 # other. Options of each kind the driver's table has: `Separate` ones in each
 # spelling, a `JoinedOrSeparate` one written alone, one that names what it
 # applies to joined to it and reads the next argument too (`JoinedAndSeparate`),
-# and one that reads three values (`MultiArg`).
+# and one that reads three values (`MultiArg`), the last a file that the linker
+# of an Apple system puts into the program.
 mkdir include
+echo contents > include/section
 values=(
     "--include-directory include"
     "-Xanalyzer value"
@@ -126,7 +128,7 @@ values=(
     "-dumpdir dump"
     "-iapinotes-modules include"
     "-Xopenmp-target=host value"
-    "-sectcreate segment section include"
+    "-sectcreate segment section include/section"
 )
 for value in "${values[@]}"; do
     read -ra option <<< "$value"
