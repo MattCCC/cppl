@@ -375,11 +375,13 @@ in the [trust inventory](../tools/formal/audit/residual_trust.tsv).
 | Allocation and resource limits | `PARTIAL` | `published_intervals` covers validation and matching evidence pushes. `protect_cut` covers pending nodes and all modeled release orders after interrupted subtraction. Actual cleanup, host reservations, depth and translation bounds remain open. |
 | Clang 22 x86-64 `Builder::subtract` | `PARTIAL` | For an empty left table, `instruction_expression` recovers the difference and `scan_writes` checks the final tree and grants. `machine_diagnostic` reaches both overflow allocation calls. Nonempty cloning, callees, error construction and unwinding remain open. |
 | Publication and replay | `PARTIAL` | `callable_paths` connects interpreted publication to semantic truth and arithmetic replay for callable inputs, selected orders and modeled allocation schedules. Equality with the actual host decision remains open. |
-| Release verification | `PARTIAL` | The full native audit at `0438a061` covered 15,163 theorems and 771 specification definitions. All 24 registered obligations passed within their stated scope. The 13 external dependencies and the open host correspondence still require review for release. |
+| Release verification | `PARTIAL` | The full native audit on `0438a061` covered 15,163 theorems and 771 specification definitions. All 24 registered obligations passed within their stated scope. The 13 external dependencies and the open host correspondence still require review for release. |
 
 The [verification evidence](evidence/1.2.0.md#native-kernel-checks) records
-the tested revisions and configurations. The development comparisons
-covered 2,157,408 host states, 79,976 Rocq states and 192 rule verdicts.
+the tested revisions and configurations.
+
+A new full audit is pending.
+The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 
 See [proof scope](KERNEL.md#171-native-execution-refinement-m7),
 [trust boundaries](TRUST.md#55-native-kernel-correspondence-m7),
