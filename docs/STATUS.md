@@ -32,7 +32,7 @@ records fixes and changes by release.
 | `VERIFIED`    | Implementation exists and additionally satisfies the project's required formal or equivalence checks for that component. |
 | `BLOCKED`     | Work cannot safely proceed until another semantic or architectural issue is resolved.                                    |
 | `NOT STARTED` | No implementation work exists yet.                                                                                       |
-| `NOT PLANNED` | Outside the implementation plan. |
+| `NOT PLANNED` | Outside the implementation plan.                                                                                         |
 
 # Promotion rules
 
@@ -58,18 +58,18 @@ set of guarantees.
 No release candidate has completed these gates. The [development measurements](evidence/1.2.0.md)
 identify the builds used for individual checks.
 
-| Group | Current limit or remaining evidence |
-| --- | --- |
-| Production readiness | Release candidate selection and maintainer review of the kernel are open. |
-| Semantic completeness | The [grammar inventory](#grammar-coverage) is checked. Review against all mandatory specification rules remains open. |
-| M5 and M6 | `IMPLEMENTED`. Repeat the [integrated replay checks](evidence/m5-m6.md) on the release commit. |
-| M7 | `PARTIAL`. [Native refinement](#native-kernel-refinement-m7) still requires universal correspondence and release validation. |
-| Mechanical verification in Rocq | `PARTIAL`. The [model proofs](evidence/kernel.md#mathematical-model) require a release audit. |
-| Regression and adversarial tests | A full mutation run reported survivors and build errors. A clean full run is outstanding. |
+| Group                                   | Current limit or remaining evidence                                                                                                                                   |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production readiness                    | Release candidate selection and maintainer review of the kernel are open.                                                                                             |
+| Semantic completeness                   | The [grammar inventory](#grammar-coverage) is checked. Review against all mandatory specification rules remains open.                                                 |
+| M5 and M6                               | `IMPLEMENTED`. Repeat the [integrated replay checks](evidence/m5-m6.md) on the release commit.                                                                        |
+| M7                                      | `PARTIAL`. [Native refinement](#native-kernel-refinement-m7) still requires universal correspondence and release validation.                                          |
+| Mechanical verification in Rocq         | `PARTIAL`. The [model proofs](evidence/kernel.md#mathematical-model) require a release audit.                                                                         |
+| Regression and adversarial tests        | A full mutation run reported survivors and build errors. A clean full run is outstanding.                                                                             |
 | Compatibility, ABI and interoperability | Exported verified functions have declaration checks (TCB-ABI-001). The [RFC 0032 matrix](evidence/1.2.0.md#rfc-0032-acceptance-matrix) needs macOS and iOS execution. |
-| Performance | [Development measurements](evidence/1.2.0.md#compile-time-and-memory) are available. Comparison with an earlier release remains open. |
-| Diagnostics and reproducibility | The release record is open. |
-| External validation | [One small project](evidence/1.2.0.md#validation-on-an-external-project) has been checked. Larger projects remain open. |
+| Performance                             | [Development measurements](evidence/1.2.0.md#compile-time-and-memory) are available. Comparison with an earlier release remains open.                                 |
+| Diagnostics and reproducibility         | The release record is open.                                                                                                                                           |
+| External validation                     | [One small project](evidence/1.2.0.md#validation-on-an-external-project) has been checked. Larger projects remain open.                                               |
 
 # What C++L does not currently claim
 
@@ -105,70 +105,70 @@ Documentation of a feature is not evidence that the feature has been implemented
 
 # Core language status
 
-| Capability                    | Status        |
-| ----------------------------- | ------------- |
-| C++L language mission         | `IMPLEMENTED` |
-| Genuine C++ superset model    | `IMPLEMENTED` |
-| `law` declarations            | `IMPLEMENTED` |
-| [Mathematical Law schemas](#mathematical-law-schemas) | `PARTIAL` |
-| rejection of Law `ensures`    | `IMPLEMENTED` |
-| `proves` clauses              | `IMPLEMENTED` |
-| proof declarations            | `IMPLEMENTED` |
-| scoped proof references       | `IMPLEMENTED` |
-| proof identifier keywords     | `IMPLEMENTED` |
-| `refl` / `exact` / `apply`    | `IMPLEMENTED` |
-| proof instantiation `q(t)`    | `IMPLEMENTED` |
-| `expects` clauses on laws     | `IMPLEMENTED` |
-| `assume`                      | `IMPLEMENTED` |
-| `rewrite`                     | `IMPLEMENTED` |
-| `contradiction`               | `IMPLEMENTED` |
-| multi-statement proof bodies  | `IMPLEMENTED` |
-| proof `let`                   | `IMPLEMENTED` |
-| inferred `let h = e;`         | `IMPLEMENTED` |
-| value `let s : D = init;`     | `IMPLEMENTED` |
-| complementary comparisons     | `IMPLEMENTED` |
-| proof case analysis `cases`   | `IMPLEMENTED` |
-| case splits in verified code  | `IMPLEMENTED` |
-| `bool` cases `true`/`false`   | `IMPLEMENTED` |
-| proposition types             | `IMPLEMENTED` |
-| explicit `Eq<T>` propositions | `IMPLEMENTED` |
-| direct proposition proofs     | `IMPLEMENTED` |
-| universal quantification      | `IMPLEMENTED` |
-| implication                   | `IMPLEMENTED` |
-| conjunction                   | `IMPLEMENTED` |
-| logical equivalence           | `IMPLEMENTED` |
-| disjunction                   | `IMPLEMENTED` |
-| existential quantification    | `IMPLEMENTED` |
-| dependent types               | `IMPLEMENTED` |
-| symbolic refinement indices   | `IMPLEMENTED` |
-| indexed collection membership | `IMPLEMENTED` |
-| refinement types              | `IMPLEMENTED` |
-| algebraic data types          | `NOT PLANNED` |
-| runtime pattern matching      | `NOT PLANNED` |
-| impossible-state elimination  | `IMPLEMENTED` |
-| impossible runtime paths      | `IMPLEMENTED` |
-| definitional equality         | `IMPLEMENTED` |
-| propositional equality        | `IMPLEMENTED` |
-| normalization                 | `IMPLEMENTED` |
-| `induction`                   | `IMPLEMENTED` |
-| well-founded recursion        | `IMPLEMENTED` |
-| termination checking          | `IMPLEMENTED` |
-| `expects` on functions        | `IMPLEMENTED` |
-| `ensures` on functions        | `IMPLEMENTED` |
-| `old(e)` entry values         | `IMPLEMENTED` |
-| `pure`                        | `IMPLEMENTED` |
-| `verified`                    | `IMPLEMENTED` |
-| verified-call composition     | `IMPLEMENTED` |
-| path-sensitive `if`/`else`    | `IMPLEMENTED` |
-| integer comparison predicates | `IMPLEMENTED` |
-| locals and assignments        | `IMPLEMENTED` |
-| `invariant` on loops          | `IMPLEMENTED` |
-| partial-correctness contracts | `IMPLEMENTED` |
-| `ghost`                       | `IMPLEMENTED` |
-| `unsafe`                      | `IMPLEMENTED` |
-| `trusted`                     | `IMPLEMENTED` |
-| `decreases`                   | `IMPLEMENTED` |
-| proof erasure                 | `IMPLEMENTED` |
+| Capability                                            | Status        |
+| ----------------------------------------------------- | ------------- |
+| C++L language mission                                 | `IMPLEMENTED` |
+| Genuine C++ superset model                            | `IMPLEMENTED` |
+| `law` declarations                                    | `IMPLEMENTED` |
+| [Mathematical Law schemas](#mathematical-law-schemas) | `PARTIAL`     |
+| rejection of Law `ensures`                            | `IMPLEMENTED` |
+| `proves` clauses                                      | `IMPLEMENTED` |
+| proof declarations                                    | `IMPLEMENTED` |
+| scoped proof references                               | `IMPLEMENTED` |
+| proof identifier keywords                             | `IMPLEMENTED` |
+| `refl` / `exact` / `apply`                            | `IMPLEMENTED` |
+| proof instantiation `q(t)`                            | `IMPLEMENTED` |
+| `expects` clauses on laws                             | `IMPLEMENTED` |
+| `assume`                                              | `IMPLEMENTED` |
+| `rewrite`                                             | `IMPLEMENTED` |
+| `contradiction`                                       | `IMPLEMENTED` |
+| multi-statement proof bodies                          | `IMPLEMENTED` |
+| proof `let`                                           | `IMPLEMENTED` |
+| inferred `let h = e;`                                 | `IMPLEMENTED` |
+| value `let s : D = init;`                             | `IMPLEMENTED` |
+| complementary comparisons                             | `IMPLEMENTED` |
+| proof case analysis `cases`                           | `IMPLEMENTED` |
+| case splits in verified code                          | `IMPLEMENTED` |
+| `bool` cases `true`/`false`                           | `IMPLEMENTED` |
+| proposition types                                     | `IMPLEMENTED` |
+| explicit `Eq<T>` propositions                         | `IMPLEMENTED` |
+| direct proposition proofs                             | `IMPLEMENTED` |
+| universal quantification                              | `IMPLEMENTED` |
+| implication                                           | `IMPLEMENTED` |
+| conjunction                                           | `IMPLEMENTED` |
+| logical equivalence                                   | `IMPLEMENTED` |
+| disjunction                                           | `IMPLEMENTED` |
+| existential quantification                            | `IMPLEMENTED` |
+| dependent types                                       | `IMPLEMENTED` |
+| symbolic refinement indices                           | `IMPLEMENTED` |
+| indexed collection membership                         | `IMPLEMENTED` |
+| refinement types                                      | `IMPLEMENTED` |
+| algebraic data types                                  | `NOT PLANNED` |
+| runtime pattern matching                              | `NOT PLANNED` |
+| impossible-state elimination                          | `IMPLEMENTED` |
+| impossible runtime paths                              | `IMPLEMENTED` |
+| definitional equality                                 | `IMPLEMENTED` |
+| propositional equality                                | `IMPLEMENTED` |
+| normalization                                         | `IMPLEMENTED` |
+| `induction`                                           | `IMPLEMENTED` |
+| well-founded recursion                                | `IMPLEMENTED` |
+| termination checking                                  | `IMPLEMENTED` |
+| `expects` on functions                                | `IMPLEMENTED` |
+| `ensures` on functions                                | `IMPLEMENTED` |
+| `old(e)` entry values                                 | `IMPLEMENTED` |
+| `pure`                                                | `IMPLEMENTED` |
+| `verified`                                            | `IMPLEMENTED` |
+| verified-call composition                             | `IMPLEMENTED` |
+| path-sensitive `if`/`else`                            | `IMPLEMENTED` |
+| integer comparison predicates                         | `IMPLEMENTED` |
+| locals and assignments                                | `IMPLEMENTED` |
+| `invariant` on loops                                  | `IMPLEMENTED` |
+| partial-correctness contracts                         | `IMPLEMENTED` |
+| `ghost`                                               | `IMPLEMENTED` |
+| `unsafe`                                              | `IMPLEMENTED` |
+| `trusted`                                             | `IMPLEMENTED` |
+| `decreases`                                           | `IMPLEMENTED` |
+| proof erasure                                         | `IMPLEMENTED` |
 
 The mission row covers the pipeline from Laws to native output for the
 supported subset. The ledger and cross-feature tests exercise that pipeline
@@ -200,11 +200,11 @@ between the native decoder and those models remains open.
 
 # Grammar coverage
 
-| Check | Status | Regression |
-| --- | --- | --- |
-| EBNF inventory and stage mappings | `IMPLEMENTED` | `architecture_grammar_coverage` |
+| Check                                                  | Status        | Regression                      |
+| ------------------------------------------------------ | ------------- | ------------------------------- |
+| EBNF inventory and stage mappings                      | `IMPLEMENTED` | `architecture_grammar_coverage` |
 | Rule citations in the suites linked to each production | `IMPLEMENTED` | `architecture_grammar_coverage` |
-| Registered regression citations for core rules | `IMPLEMENTED` | `architecture_grammar_coverage` |
+| Registered regression citations for core rules         | `IMPLEMENTED` | `architecture_grammar_coverage` |
 
 The [production matrix](agent/GRAMMAR_COVERAGE.tsv) links 91 productions
 to 109 registered suites. These include 31 schema productions, ten concrete
@@ -223,41 +223,41 @@ These checks establish traceability. Semantic completeness remains open.
 
 # Proof system status
 
-| Capability                           | Status        |
-| ------------------------------------ | ------------- |
-| Core proof calculus                  | `IMPLEMENTED` |
-| Propositions-as-types model          | `IMPLEMENTED` |
-| Trusted proof kernel architecture    | `IMPLEMENTED` |
-| Kernel implementation                | `IMPLEMENTED` |
-| Proof-term representation            | `IMPLEMENTED` |
-| Proof-term binary/serialized format  | `IMPLEMENTED` |
-| Equality checking                    | `IMPLEMENTED` |
-| Substitution                         | `IMPLEMENTED` |
-| Dependent application of type families | `IMPLEMENTED` |
-| Universal introduction               | `IMPLEMENTED` |
-| Universal elimination                | `IMPLEMENTED` |
-| Implication introduction             | `IMPLEMENTED` |
-| Implication elimination              | `IMPLEMENTED` |
-| Hypothesis context                   | `IMPLEMENTED` |
-| Equality substitution (rewriting)    | `IMPLEMENTED` |
-| Conditional elimination              | `IMPLEMENTED` |
-| Machine-arithmetic normal form       | `IMPLEMENTED` |
-| Linear arithmetic (certificates)     | `IMPLEMENTED` |
-| Conjunction introduction/elimination | `IMPLEMENTED` |
-| Disjunction introduction/elimination | `IMPLEMENTED` |
-| Falsity elimination                  | `IMPLEMENTED` |
-| Existential introduction/elimination | `IMPLEMENTED` |
-| Induction checking                   | `IMPLEMENTED` |
-| Dedicated refinement kernel rules    | `NOT PLANNED` |
-| Normalization engine                 | `IMPLEMENTED` |
+| Capability                                                | Status        |
+| --------------------------------------------------------- | ------------- |
+| Core proof calculus                                       | `IMPLEMENTED` |
+| Propositions-as-types model                               | `IMPLEMENTED` |
+| Trusted proof kernel architecture                         | `IMPLEMENTED` |
+| Kernel implementation                                     | `IMPLEMENTED` |
+| Proof-term representation                                 | `IMPLEMENTED` |
+| Proof-term binary/serialized format                       | `IMPLEMENTED` |
+| Equality checking                                         | `IMPLEMENTED` |
+| Substitution                                              | `IMPLEMENTED` |
+| Dependent application of type families                    | `IMPLEMENTED` |
+| Universal introduction                                    | `IMPLEMENTED` |
+| Universal elimination                                     | `IMPLEMENTED` |
+| Implication introduction                                  | `IMPLEMENTED` |
+| Implication elimination                                   | `IMPLEMENTED` |
+| Hypothesis context                                        | `IMPLEMENTED` |
+| Equality substitution (rewriting)                         | `IMPLEMENTED` |
+| Conditional elimination                                   | `IMPLEMENTED` |
+| Machine-arithmetic normal form                            | `IMPLEMENTED` |
+| Linear arithmetic (certificates)                          | `IMPLEMENTED` |
+| Conjunction introduction/elimination                      | `IMPLEMENTED` |
+| Disjunction introduction/elimination                      | `IMPLEMENTED` |
+| Falsity elimination                                       | `IMPLEMENTED` |
+| Existential introduction/elimination                      | `IMPLEMENTED` |
+| Induction checking                                        | `IMPLEMENTED` |
+| Dedicated refinement kernel rules                         | `NOT PLANNED` |
+| Normalization engine                                      | `IMPLEMENTED` |
 | Kernel termination checker (recursive kernel definitions) | `IMPLEMENTED` |
-| Serialized proof certificate format  | `IMPLEMENTED` |
-| Kernel fuzzing (in-suite, structural) | `IMPLEMENTED` |
-| Kernel fuzzing (persistent fuzz target) | `IMPLEMENTED` |
-| Kernel property testing              | `IMPLEMENTED` |
-| Kernel rejection tests               | `IMPLEMENTED` |
-| Mechanized core calculus             | `IMPLEMENTED` |
-| Meta-theory / soundness proofs       | `IMPLEMENTED` |
+| Serialized proof certificate format                       | `IMPLEMENTED` |
+| Kernel fuzzing (in-suite, structural)                     | `IMPLEMENTED` |
+| Kernel fuzzing (persistent fuzz target)                   | `IMPLEMENTED` |
+| Kernel property testing                                   | `IMPLEMENTED` |
+| Kernel rejection tests                                    | `IMPLEMENTED` |
+| Mechanized core calculus                                  | `IMPLEMENTED` |
+| Meta-theory / soundness proofs                            | `IMPLEMENTED` |
 
 These rows cover the nineteen-rule calculus of `cppl-core-0.18.0`.
 The native kernel checks a proof term against its proposition. The
@@ -318,12 +318,12 @@ Correspondence with native execution remains open.
 
 ## Reference checker and evidence
 
-| Replay component | Implementation | Regression evidence |
-| --- | --- | --- |
-| M5 executable reference checker and differential runner | `IMPLEMENTED` | `formal_coq_samples`, `formal_coq_stress_0` through `formal_coq_stress_7` |
-| M5 observation and accounting protocol | `IMPLEMENTED` | `formal_capture_ledgers`, `formal_coq_capture_smoke`, `formal_coq_closure_protocol` |
-| M6 typed evidence and indexed collection snapshots | `IMPLEMENTED` | `formal_coq_evidence`, `formal_coq_refinement` |
-| M6 anchored multi-unit replay and tamper rejection | `IMPLEMENTED` | `formal_coq_build_replay`, `formal_replay_build_snapshot` |
+| Replay component                                        | Implementation | Regression evidence                                                                 |
+| ------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------- |
+| M5 executable reference checker and differential runner | `IMPLEMENTED`  | `formal_coq_samples`, `formal_coq_stress_0` through `formal_coq_stress_7`           |
+| M5 observation and accounting protocol                  | `IMPLEMENTED`  | `formal_capture_ledgers`, `formal_coq_capture_smoke`, `formal_coq_closure_protocol` |
+| M6 typed evidence and indexed collection snapshots      | `IMPLEMENTED`  | `formal_coq_evidence`, `formal_coq_refinement`                                      |
+| M6 anchored multi-unit replay and tamper rejection      | `IMPLEMENTED`  | `formal_coq_build_replay`, `formal_replay_build_snapshot`                           |
 
 **M5 is `IMPLEMENTED`.** The [reference checker](evidence/kernel.md#reference-checker)
 agreed with the native kernel on 260,110 differential samples and all
@@ -351,31 +351,31 @@ compiled C++ kernel is still open. M5 and M6 have separate release checks.
 
 ### Native kernel verification results
 
-| M7 objective | Status | What the proof covers | Required for completion |
-| --- | --- | --- | --- |
-| Universal native refinement | `PARTIAL` | `check_holds` connects the captured `check` to the model. `source_refinement` and `source_termination` cover admitted interpreter calls. | Relate every reachable host execution from entry to return or unwind to the model, including every permitted evaluation order. |
-| Execution semantics | `PARTIAL` | The interpreter models object storage, arithmetic, container operations, allocation failures and exception paths. | Establish representation, library behavior, resource limits, object lifetimes and unwinding for every reachable C++ operation. |
-| Exclusion of reachable undefined behavior | `PARTIAL` | `completed_live_check` excludes undefined and terminated exits for the modeled completions it covers. `written_bytes_safe` proves bounds, alignment and byte preservation for every coefficient store on a checked path. | Derive the necessary invariants and bounds from native inputs and preserve them at each step, including failed calls. |
-| Universal native soundness | `PARTIAL` | `source_soundness` and `source_consistency` hold in the interpreter. `refinement-suffices` proves the implication from refinement. | Compose native refinement and UB exclusion with mathematical soundness for every published Acceptance and audit the dependencies. |
+| M7 objective                              | Status    | What the proof covers                                                                                                                                                                                                    | Required for completion                                                                                                           |
+| ----------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Universal native refinement               | `PARTIAL` | `check_holds` connects the captured `check` to the model. `source_refinement` and `source_termination` cover admitted interpreter calls.                                                                                 | Relate every reachable host execution from entry to return or unwind to the model, including every permitted evaluation order.    |
+| Execution semantics                       | `PARTIAL` | The interpreter models object storage, arithmetic, container operations, allocation failures and exception paths.                                                                                                        | Establish representation, library behavior, resource limits, object lifetimes and unwinding for every reachable C++ operation.    |
+| Exclusion of reachable undefined behavior | `PARTIAL` | `completed_live_check` excludes undefined and terminated exits for the modeled completions it covers. `written_bytes_safe` proves bounds, alignment and byte preservation for every coefficient store on a checked path. | Derive the necessary invariants and bounds from native inputs and preserve them at each step, including failed calls.             |
+| Universal native soundness                | `PARTIAL` | `source_soundness` and `source_consistency` hold in the interpreter. `refinement-suffices` proves the implication from refinement.                                                                                       | Compose native refinement and UB exclusion with mathematical soundness for every published Acceptance and audit the dependencies. |
 
 Each component status below applies to the scope in its row. `PROVEN`
 describes the named mathematical result. Trusted dependencies are listed
 in the [trust inventory](../tools/formal/audit/residual_trust.tsv).
 
-| Component | Status | Verified scope and remaining boundary |
-| --- | --- | --- |
-| Source capture | `IMPLEMENTED` | `source_bytes_exact` checks the parser input against a separate hex capture of all 32 pinned paths and files. Host file identity and delivery of the byte dump remain trusted. |
-| Parsing and entry resolution | `IMPLEMENTED` | `source-is-parsed` and `entry-point` are `PROVEN` for the captured text. Parser adequacy remains trusted. |
-| C++ interpreter and reference checker | `IMPLEMENTED` | All 54 [registered obligations](../tools/formal/audit/obligations.tsv) are `PROVEN` in their stated semantics. Agreement of `NativeCxx*.v` with host C++ remains trusted. |
-| Checker control and evidence | `IMPLEMENTED` | Interpreter proofs cover all 19 evidence forms, substitution, induction, typing, normalization, arithmetic tables, the linear Builder and certificate checking. |
-| Caller storage and repeated calls | `PARTIAL` | `image_execution` derives a unique completion for each modeled plan. `retry_execution` reuses the caller image across returns and exceptions with no intervening writes. Complete host histories and pointer origins remain open. |
-| Evaluation order | `PARTIAL` | `entry_argument_order` covers both public guards. Of 956 direct sites, `classified_partition` separates 854 conditional return proofs and 102 checked sites. General interleavings, conversions, exceptional orders and calls outside that inventory remain open. |
-| `FrameBuffer` | `PARTIAL` | `recorded_execution` accounts for every recorded event boundary. When the conservative range fits, `single_reservation` gives one layout across all these snapshots and the completed or interrupted binder prefix. Native storage and lifetime preservation across all mutations remain open. |
-| `OrderedTable` | `PARTIAL` | `container_replay` and `subtract_composed` cover represented tables, borrowing, edits, zero removal and failures. The native tree representation and allocator history must hold across all callers. |
-| Allocation and resource limits | `PARTIAL` | `published_intervals` covers validation and matching evidence pushes. `protect_cut` covers pending nodes and all modeled release orders after interrupted subtraction. Actual cleanup, host reservations, depth and translation bounds remain open. |
-| Clang 22 x86-64 `Builder::subtract` | `PARTIAL` | For an empty left table, `instruction_expression` recovers the difference and `scan_writes` checks the final tree and grants. `machine_diagnostic` reaches both overflow allocation calls. Nonempty cloning, callees, error construction and unwinding remain open. |
-| Publication and replay | `PARTIAL` | `callable_paths` connects interpreted publication to semantic truth and arithmetic replay for callable inputs, selected orders and modeled allocation schedules. Equality with the actual host decision remains open. |
-| Release verification | `PARTIAL` | The full native audit on `0438a061` covered 15,163 theorems and 771 specification definitions. All 24 registered obligations passed within their stated scope. The 13 external dependencies and the open host correspondence still require review for release. |
+| Component                             | Status        | Verified scope and remaining boundary                                                                                                                                                                                                                                                          |
+| ------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source capture                        | `IMPLEMENTED` | `source_bytes_exact` checks the parser input against a separate hex capture of all 32 pinned paths and files. Host file identity and delivery of the byte dump remain trusted.                                                                                                                 |
+| Parsing and entry resolution          | `IMPLEMENTED` | `source-is-parsed` and `entry-point` are `PROVEN` for the captured text. Parser adequacy remains trusted.                                                                                                                                                                                      |
+| C++ interpreter and reference checker | `IMPLEMENTED` | All 54 [registered obligations](../tools/formal/audit/obligations.tsv) are `PROVEN` in their stated semantics. Agreement of `NativeCxx*.v` with host C++ remains trusted.                                                                                                                      |
+| Checker control and evidence          | `IMPLEMENTED` | Interpreter proofs cover all 19 evidence forms, substitution, induction, typing, normalization, arithmetic tables, the linear Builder and certificate checking.                                                                                                                                |
+| Caller storage and repeated calls     | `PARTIAL`     | `image_execution` derives a unique completion for each modeled plan. `retry_execution` reuses the caller image across returns and exceptions with no intervening writes. Complete host histories and pointer origins remain open.                                                              |
+| Evaluation order                      | `PARTIAL`     | `entry_argument_order` covers both public guards. Of 956 direct sites, `classified_partition` separates 854 conditional return proofs and 102 checked sites. General interleavings, conversions, exceptional orders and calls outside that inventory remain open.                              |
+| `FrameBuffer`                         | `PARTIAL`     | `recorded_execution` accounts for every recorded event boundary. When the conservative range fits, `single_reservation` gives one layout across all these snapshots and the completed or interrupted binder prefix. Native storage and lifetime preservation across all mutations remain open. |
+| `OrderedTable`                        | `PARTIAL`     | `container_replay` and `subtract_composed` cover represented tables, borrowing, edits, zero removal and failures. The native tree representation and allocator history must hold across all callers.                                                                                           |
+| Allocation and resource limits        | `PARTIAL`     | `published_intervals` covers validation and matching evidence pushes. `protect_cut` covers pending nodes and all modeled release orders after interrupted subtraction. Actual cleanup, host reservations, depth and translation bounds remain open.                                            |
+| Clang 22 x86-64 `Builder::subtract`   | `PARTIAL`     | For an empty left table, `instruction_expression` recovers the difference and `scan_writes` checks the final tree and grants. `machine_diagnostic` reaches both overflow allocation calls. Nonempty cloning, callees, error construction and unwinding remain open.                            |
+| Publication and replay                | `PARTIAL`     | `callable_paths` connects interpreted publication to semantic truth and arithmetic replay for callable inputs, selected orders and modeled allocation schedules. Equality with the actual host decision remains open.                                                                          |
+| Release verification                  | `PARTIAL`     | The full native audit on `0438a061` covered 15,163 theorems and 771 specification definitions. All 24 registered obligations passed within their stated scope. The 13 external dependencies and the open host correspondence still require review for release.                                 |
 
 The [verification evidence](evidence/1.2.0.md#native-kernel-checks) records
 the tested revisions and configurations.
@@ -394,27 +394,27 @@ The [Linux x86-64 release check](CI.md#c-integration-release-check) exercises
 these profiles with Clang 22. Each `IMPLEMENTED` rating applies to the
 scope in its row. [Release approval](#120-release-criteria) remains open.
 
-| Capability | Status | Tested scope | Sample checks |
-| --- | --- | --- | --- |
-| Clang-based C++ semantic integration | `IMPLEMENTED` | Driver and libclang release, target and configuration checks | `negative_analysis_target` |
-| Clang AST bridge | `IMPLEMENTED` | [Resolved declarations, conversions and layouts](evidence/cpp.md#semantic-bridge) | `unit_abi_snapshot_test` |
-| Source mapping | `IMPLEMENTED` | Presumed paths, locations and debug info | `e2e_erasure_source_mapping` |
-| C++ name lookup reuse | `IMPLEMENTED` | Argument-dependent lookup and contextual names | `conformance_ordinary_cpp` |
-| C++ overload-resolution reuse | `IMPLEMENTED` | Constrained overloads and operator calls | `e2e_operator_calls` |
-| C++ template interoperability | `IMPLEMENTED` | [Per-specialization contracts](evidence/cpp.md#templates-and-constraints) | `e2e_verified_templates` |
-| C++ `constexpr` interoperability | `IMPLEMENTED` | Clang constant evaluation in the selected standard | `conformance_ordinary_cpp` |
-| C++ exceptions model | `IMPLEMENTED` | [Normal and exceptional paths](evidence/contracts.md#exceptions), handlers and cleanup | `e2e_exception_handlers` |
-| C++ RTTI model | `IMPLEMENTED` | [Known complete objects](evidence/cpp.md#runtime-type-information), cast chains, class identity and null tests | `e2e_rtti`, `e2e_verified_observations` |
-| Local closure aliases and named calls | `IMPLEMENTED` | Shared mutable captures, direct copies and generic specializations | `e2e_verified_observations`, `negative_lambdas` |
-| Named module verification interfaces | `IMPLEMENTED` | [Exported contracts, Law replay and trust dependencies](evidence/cpp.md#c-language-modes) with a matching consumer declaration | `e2e_named_modules`, `e2e_safety_subset`, `e2e_law_exchange` |
-| C++ ABI preservation | `IMPLEMENTED` | Native calls, signatures and layouts after erasure | `e2e_abi_equivalence` |
-| libc++ interoperability | `IMPLEMENTED` | Matching library on both sides of the link | `e2e_native_interop` |
-| Existing native library interoperability | `IMPLEMENTED` | Separately built C and C++ archive | `e2e_native_interop` |
-| C interoperability | `IMPLEMENTED` | C linkage, dialect selection and native clients of erased headers | `e2e_c_interop`, `negative_c_interop`, `e2e_erased_headers` |
-| Objective-C++ interoperability | `IMPLEMENTED` | [Checked C++ regions](evidence/cpp.md#interoperability) and native Objective-C with GNU libobjc | `e2e_objective_cpp_programs`, `e2e_objective_cpp_libraries` |
-| JNI interoperability | `IMPLEMENTED` | Generated JNI headers and JVM calls under `-Xcheck:jni` | `e2e_jni` |
-| N-API interoperability | `IMPLEMENTED` | Node-API v8 callbacks and invalid arguments | `e2e_napi` |
-| WASM target compatibility | `IMPLEMENTED` | [Freestanding wasm32 execution and wasm64 compilation](evidence/cpp.md#jni-node-api-and-webassembly) | `e2e_wasm`, `e2e_wasm_runtime` |
+| Capability                               | Status        | Tested scope                                                                                                                   | Sample checks                                                |
+| ---------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Clang-based C++ semantic integration     | `IMPLEMENTED` | Driver and libclang release, target and configuration checks                                                                   | `negative_analysis_target`                                   |
+| Clang AST bridge                         | `IMPLEMENTED` | [Resolved declarations, conversions and layouts](evidence/cpp.md#semantic-bridge)                                              | `unit_abi_snapshot_test`                                     |
+| Source mapping                           | `IMPLEMENTED` | Presumed paths, locations and debug info                                                                                       | `e2e_erasure_source_mapping`                                 |
+| C++ name lookup reuse                    | `IMPLEMENTED` | Argument-dependent lookup and contextual names                                                                                 | `conformance_ordinary_cpp`                                   |
+| C++ overload-resolution reuse            | `IMPLEMENTED` | Constrained overloads and operator calls                                                                                       | `e2e_operator_calls`                                         |
+| C++ template interoperability            | `IMPLEMENTED` | [Per-specialization contracts](evidence/cpp.md#templates-and-constraints)                                                      | `e2e_verified_templates`                                     |
+| C++ `constexpr` interoperability         | `IMPLEMENTED` | Clang constant evaluation in the selected standard                                                                             | `conformance_ordinary_cpp`                                   |
+| C++ exceptions model                     | `IMPLEMENTED` | [Normal and exceptional paths](evidence/contracts.md#exceptions), handlers and cleanup                                         | `e2e_exception_handlers`                                     |
+| C++ RTTI model                           | `IMPLEMENTED` | [Known complete objects](evidence/cpp.md#runtime-type-information), cast chains, class identity and null tests                 | `e2e_rtti`, `e2e_verified_observations`                      |
+| Local closure aliases and named calls    | `IMPLEMENTED` | Shared mutable captures, direct copies and generic specializations                                                             | `e2e_verified_observations`, `negative_lambdas`              |
+| Named module verification interfaces     | `IMPLEMENTED` | [Exported contracts, Law replay and trust dependencies](evidence/cpp.md#c-language-modes) with a matching consumer declaration | `e2e_named_modules`, `e2e_safety_subset`, `e2e_law_exchange` |
+| C++ ABI preservation                     | `IMPLEMENTED` | Native calls, signatures and layouts after erasure                                                                             | `e2e_abi_equivalence`                                        |
+| libc++ interoperability                  | `IMPLEMENTED` | Matching library on both sides of the link                                                                                     | `e2e_native_interop`                                         |
+| Existing native library interoperability | `IMPLEMENTED` | Separately built C and C++ archive                                                                                             | `e2e_native_interop`                                         |
+| C interoperability                       | `IMPLEMENTED` | C linkage, dialect selection and native clients of erased headers                                                              | `e2e_c_interop`, `negative_c_interop`, `e2e_erased_headers`  |
+| Objective-C++ interoperability           | `IMPLEMENTED` | [Checked C++ regions](evidence/cpp.md#interoperability) and native Objective-C with GNU libobjc                                | `e2e_objective_cpp_programs`, `e2e_objective_cpp_libraries`  |
+| JNI interoperability                     | `IMPLEMENTED` | Generated JNI headers and JVM calls under `-Xcheck:jni`                                                                        | `e2e_jni`                                                    |
+| N-API interoperability                   | `IMPLEMENTED` | Node-API v8 callbacks and invalid arguments                                                                                    | `e2e_napi`                                                   |
+| WASM target compatibility                | `IMPLEMENTED` | [Freestanding wasm32 execution and wasm64 compilation](evidence/cpp.md#jni-node-api-and-webassembly)                           | `e2e_wasm`, `e2e_wasm_runtime`                               |
 
 [Lambda coverage](evidence/cpp.md#lambda-expressions) remains `PARTIAL`.
 General RTTI verification under COVERAGE-029 remains open. [Foreign calls
@@ -422,15 +422,15 @@ and callers](#ffi-status) have separate trust boundaries.
 
 # C++ standard compatibility
 
-| C++ mode | Status | Representative coverage | Sample checks |
-| --- | --- | --- | --- |
-| C++98/03 | `IMPLEMENTED` | Both spellings, nested templates and names that become keywords in C++11 | `conformance_standard_modes`, `unit_words_test`, `unit_projection_test` |
-| C++11 | `IMPLEMENTED` | Variadic templates, lambdas, `noexcept` and `static_assert` | `conformance_standard_modes`, `unit_words_test` |
-| C++14 | `IMPLEMENTED` | Generic lambdas, init-capture and loops in `constexpr` functions | `conformance_standard_modes` |
-| C++17 | `IMPLEMENTED` | Folds, aligned aggregates and `noexcept` callbacks | `conformance_standard_modes`, `conformance_ordinary_cpp` |
-| C++20 | `IMPLEMENTED` | Concepts, constrained overloads, `consteval` and native module imports | `conformance_standard_modes`, `conformance_ordinary_cpp`, `conformance_words_as_cpp` |
-| C++23 | `IMPLEMENTED` | Both branches of `if consteval` and native module imports | `conformance_standard_modes`, `conformance_ordinary_cpp`, `conformance_words_as_cpp` |
-| C++26 | `IMPLEMENTED` | Clang 22 (`c++26` / `c++2c`), native pack indexing, module imports and distinct library model bindings | `conformance_standard_modes`, `conformance_ordinary_cpp`, `conformance_words_as_cpp`, `unit_resource_models_test` |
+| C++ mode | Status        | Representative coverage                                                                                | Sample checks                                                                                                     |
+| -------- | ------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| C++98/03 | `IMPLEMENTED` | Both spellings, nested templates and names that become keywords in C++11                               | `conformance_standard_modes`, `unit_words_test`, `unit_projection_test`                                           |
+| C++11    | `IMPLEMENTED` | Variadic templates, lambdas, `noexcept` and `static_assert`                                            | `conformance_standard_modes`, `unit_words_test`                                                                   |
+| C++14    | `IMPLEMENTED` | Generic lambdas, init-capture and loops in `constexpr` functions                                       | `conformance_standard_modes`                                                                                      |
+| C++17    | `IMPLEMENTED` | Folds, aligned aggregates and `noexcept` callbacks                                                     | `conformance_standard_modes`, `conformance_ordinary_cpp`                                                          |
+| C++20    | `IMPLEMENTED` | Concepts, constrained overloads, `consteval` and native module imports                                 | `conformance_standard_modes`, `conformance_ordinary_cpp`, `conformance_words_as_cpp`                              |
+| C++23    | `IMPLEMENTED` | Both branches of `if consteval` and native module imports                                              | `conformance_standard_modes`, `conformance_ordinary_cpp`, `conformance_words_as_cpp`                              |
+| C++26    | `IMPLEMENTED` | Clang 22 (`c++26` / `c++2c`), native pack indexing, module imports and distinct library model bindings | `conformance_standard_modes`, `conformance_ordinary_cpp`, `conformance_words_as_cpp`, `unit_resource_models_test` |
 
 [Mode and ABI tests](evidence/cpp.md#c-language-modes) cover ordinary C++
 on Linux x86-64 with Clang 22. Each mode also checks a scalar contract,
@@ -607,15 +607,15 @@ selected calls. A verified caller can use a callee's postcondition to
 establish its dependent result. Functions characterized solely by their
 contracts remain restricted to the clauses specified in SPECEXPR-006.
 
-| Collection index operation | Status | Regression |
-| --- | --- | --- |
-| Explicit integral conversions, promotions and shifts | `IMPLEMENTED` | `e2e_integer_domains`, `negative_integer_domains_adversarial` |
-| Pure scalar expressions, including unguarded verified calls | `IMPLEMENTED` | `collection_bound_calls.cpp`, `negative_integer_domains_adversarial` |
-| Selected guarded scalar calls, refined arguments and dependent results | `IMPLEMENTED` | `e2e_dependent_applications`, `negative_integer_domains_adversarial`, `unit_vir_archive_test` |
-| Contract-characterized bounds at fixed clause arguments | `IMPLEMENTED` | `e2e_dependent_applications`, `unit_quantified_propositions_test`, `negative_characterized_applications` |
-| Guard checks before folding constant indices and alias defaults | `IMPLEMENTED` | `negative_integer_domains_adversarial`, `e2e_refinement_index_resolution` |
-| Quantifier positions in postconditions, function invariants and entry snapshots | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
-| Predecessor and zero-arm positions in induction | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
+| Collection index operation                                                      | Status        | Regression                                                                                               |
+| ------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
+| Explicit integral conversions, promotions and shifts                            | `IMPLEMENTED` | `e2e_integer_domains`, `negative_integer_domains_adversarial`                                            |
+| Pure scalar expressions, including unguarded verified calls                     | `IMPLEMENTED` | `collection_bound_calls.cpp`, `negative_integer_domains_adversarial`                                     |
+| Selected guarded scalar calls, refined arguments and dependent results          | `IMPLEMENTED` | `e2e_dependent_applications`, `negative_integer_domains_adversarial`, `unit_vir_archive_test`            |
+| Contract-characterized bounds at fixed clause arguments                         | `IMPLEMENTED` | `e2e_dependent_applications`, `unit_quantified_propositions_test`, `negative_characterized_applications` |
+| Guard checks before folding constant indices and alias defaults                 | `IMPLEMENTED` | `negative_integer_domains_adversarial`, `e2e_refinement_index_resolution`                                |
+| Quantifier positions in postconditions, function invariants and entry snapshots | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions`                                                |
+| Predecessor and zero-arm positions in induction                                 | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions`                                                |
 
 [Collection observations](evidence/proofs.md#collection-observations)
 cover mathematical values. [Standard library models](#standard-library-verification-status)
@@ -623,15 +623,15 @@ cover the runtime containers.
 
 # Termination status
 
-| Capability                   | Status        |
-| ---------------------------- | ------------- |
+| Capability                    | Status        |
+| ----------------------------- | ------------- |
 | Recursive calls with measures | `IMPLEMENTED` |
-| Explicit `decreases` clauses | `IMPLEMENTED` |
-| Well-founded recursion       | `IMPLEMENTED` |
-| Termination checker          | `IMPLEMENTED` |
-| Mutual recursion policy      | `IMPLEMENTED` |
-| Termination diagnostics      | `IMPLEMENTED` |
-| Nontermination isolation     | `IMPLEMENTED` |
+| Explicit `decreases` clauses  | `IMPLEMENTED` |
+| Well-founded recursion        | `IMPLEMENTED` |
+| Termination checker           | `IMPLEMENTED` |
+| Mutual recursion policy       | `IMPLEMENTED` |
+| Termination diagnostics       | `IMPLEMENTED` |
+| Nontermination isolation      | `IMPLEMENTED` |
 
 Recursive calls and continuing loop paths must decrease their declared
 unsigned or natural measures, lexicographically for lists. Totality also
@@ -644,24 +644,24 @@ These rows cover modeled operations in verified bodies, the scope of
 [Safety obligations and regression tests](evidence/storage.md#safety-obligations)
 describe what each check establishes.
 
-| Capability                            | Status        | Checked in the verified subset |
-| ------------------------------------- | ------------- | ------------------------------ |
-| Signed-overflow reasoning             | `IMPLEMENTED` | Representability after promotion, including signed minimum divided by −1 |
-| Division-by-zero reasoning            | `IMPLEMENTED` | Nonzero divisors for both division and remainder |
-| Shift validity                        | `IMPLEMENTED` | Count, promoted operands and language-mode rules |
-| Bounds checking                       | `IMPLEMENTED` | Array, capability region and container extents |
-| Nullability reasoning                 | `IMPLEMENTED` | Null observations, guarded grants and literal null arguments |
+| Capability                            | Status        | Checked in the verified subset                                             |
+| ------------------------------------- | ------------- | -------------------------------------------------------------------------- |
+| Signed-overflow reasoning             | `IMPLEMENTED` | Representability after promotion, including signed minimum divided by −1   |
+| Division-by-zero reasoning            | `IMPLEMENTED` | Nonzero divisors for both division and remainder                           |
+| Shift validity                        | `IMPLEMENTED` | Count, promoted operands and language-mode rules                           |
+| Bounds checking                       | `IMPLEMENTED` | Array, capability region and container extents                             |
+| Nullability reasoning                 | `IMPLEMENTED` | Null observations, guarded grants and literal null arguments               |
 | Object lifetime model                 | `IMPLEMENTED` | Tracked locals, temporaries, live owners and container storage generations |
-| Reference validity                    | `IMPLEMENTED` | Binding, selected elements, supported return sources and invalidation |
-| Pointer arithmetic                    | `IMPLEMENTED` | Built-in subscripts and dereferenced sums in either operand order |
-| Pointer provenance                    | `IMPLEMENTED` | Original array or pointer root, version, extent and access grant |
-| Aliasing                              | `IMPLEMENTED` | Shared versions and invalidation of possibly overlapping storage |
-| Move semantics                        | `IMPLEMENTED` | Memberwise moves, owner transfer and sequence invalidation |
-| Destruction                           | `IMPLEMENTED` | Preconditions and order at modeled scope exits and during unwinding |
-| Uninitialized reads                   | `IMPLEMENTED` | Definite assignment along every evaluated path |
+| Reference validity                    | `IMPLEMENTED` | Binding, selected elements, supported return sources and invalidation      |
+| Pointer arithmetic                    | `IMPLEMENTED` | Built-in subscripts and dereferenced sums in either operand order          |
+| Pointer provenance                    | `IMPLEMENTED` | Original array or pointer root, version, extent and access grant           |
+| Aliasing                              | `IMPLEMENTED` | Shared versions and invalidation of possibly overlapping storage           |
+| Move semantics                        | `IMPLEMENTED` | Memberwise moves, owner transfer and sequence invalidation                 |
+| Destruction                           | `IMPLEMENTED` | Preconditions and order at modeled scope exits and during unwinding        |
+| Uninitialized reads                   | `IMPLEMENTED` | Definite assignment along every evaluated path                             |
 | Cast validity                         | `IMPLEMENTED` | Selected conversions, same-type reference identity and checked class casts |
-| Data race reasoning                   | `IMPLEMENTED` | Confinement of thread-local state and exclusion of unmodeled interference |
-| Implementation of C++ safety analysis | `IMPLEMENTED` | Definedness obligations and rejection of unsupported operations |
+| Data race reasoning                   | `IMPLEMENTED` | Confinement of thread-local state and exclusion of unmodeled interference  |
+| Implementation of C++ safety analysis | `IMPLEMENTED` | Definedness obligations and rejection of unsupported operations            |
 
 A pointer offset still needs the original access grant. The verifier
 rejects a one-past dereference and cannot establish general provenance
@@ -728,10 +728,10 @@ and floating environment access.
 
 # Verified C++ subset status
 
-| Capability                                   | Status        |
-| -------------------------------------------- | ------------- |
-| Explicit V1 verified subset (RFC 0022)       | `IMPLEMENTED` |
-| Annex X constructs verified in a body        | `IMPLEMENTED` |
+| Capability                             | Status        |
+| -------------------------------------- | ------------- |
+| Explicit V1 verified subset (RFC 0022) | `IMPLEMENTED` |
+| Annex X constructs verified in a body  | `IMPLEMENTED` |
 
 The [Annex X manifest](../tests/fixtures/subset/manifest.tsv) classifies
 151 constructs. The [subset tests](evidence/storage.md#annex-x-and-refused-programs)
@@ -742,17 +742,17 @@ verification interfaces. Other uses still require a matching semantic model.
 
 # Unsafe and trusted boundary status
 
-| Capability                          | Status        |
-| ----------------------------------- | ------------- |
-| `unsafe` syntax                     | `IMPLEMENTED` |
-| `trusted law`                       | `IMPLEMENTED` |
-| Trusted memory propositions         | `IMPLEMENTED` |
-| Unsafe-to-verified transition rules | `IMPLEMENTED` |
-| Unsafe dependency reporting         | `IMPLEMENTED` |
-| Trust propagation                   | `IMPLEMENTED` |
-| Assumption closure                  | `IMPLEMENTED` |
+| Capability                             | Status        |
+| -------------------------------------- | ------------- |
+| `unsafe` syntax                        | `IMPLEMENTED` |
+| `trusted law`                          | `IMPLEMENTED` |
+| Trusted memory propositions            | `IMPLEMENTED` |
+| Unsafe-to-verified transition rules    | `IMPLEMENTED` |
+| Unsafe dependency reporting            | `IMPLEMENTED` |
+| Trust propagation                      | `IMPLEMENTED` |
+| Assumption closure                     | `IMPLEMENTED` |
 | Trust reporting (closures, categories) | `IMPLEMENTED` |
-| Trust report output (text and JSON) | `IMPLEMENTED` |
+| Trust report output (text and JSON)    | `IMPLEMENTED` |
 
 [Trusted memory propositions](evidence/boundaries.md#trusted-memory-propositions)
 cover declarations and explicit entry requests in verified free functions
@@ -770,19 +770,19 @@ and [TRUST.md](TRUST.md).
 The [Linux x86-64 integration profile](CI.md#c-integration-release-check)
 checks each boundary within the scope shown here.
 
-| Boundary | Status | Tested scope | Sample checks |
-| --- | --- | --- | --- |
-| C | `IMPLEMENTED` | [C90 through C23](evidence/cpp.md#interoperability), static and shared ELF libraries, structs, buffers and callbacks | `e2e_c_interop`, `negative_c_interop`, `e2e_native_interop`, `e2e_erased_headers` |
-| Objective-C++ | `IMPLEMENTED` | Checked C++ regions, native programs and ELF libraries with GNU libobjc | `e2e_objective_cpp_programs`, `e2e_objective_cpp_libraries`, `negative_objective_c_in_checked_code` |
-| Objective-C++ file selection | `IMPLEMENTED` | Clang suffixes, language flags and interface modes | `unit_driver_languages_test`, `negative_objective_cpp_interfaces` |
-| Objective-C++ region erasure | `IMPLEMENTED` | Native messages, ARC and C linkage | `e2e_objective_cpp`, `e2e_objective_cpp_arc`, `e2e_objective_cpp_c_linkage` |
-| JNI | `IMPLEMENTED` | Generated headers and JVM calls under `-Xcheck:jni` | `e2e_jni` |
-| N-API | `IMPLEMENTED` | Node-API v8 callbacks and invalid arguments | `e2e_napi` |
-| WASM imports/exports | `IMPLEMENTED` | Freestanding wasm32 module and host calls | `e2e_wasm`, `e2e_wasm_runtime` |
-| Inline assembly | `IMPLEMENTED` | GNU operands, clobbers and rejection of unmodeled jumps | `e2e_ffi_platform`, `negative_cross_tu` |
-| OS APIs | `IMPLEMENTED` | POSIX reads, error paths and output buffer effects | `e2e_ffi_platform` |
-| Verified FFI contract format | `IMPLEMENTED` | Versioned C17 and C++20 scalar prototypes and contracts | `e2e_ffi_contracts` |
-| FFI contract checker | `IMPLEMENTED` | Signature matching, proof replay, object and shared library reproduction | `e2e_ffi_contracts` |
+| Boundary                     | Status        | Tested scope                                                                                                         | Sample checks                                                                                       |
+| ---------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| C                            | `IMPLEMENTED` | [C90 through C23](evidence/cpp.md#interoperability), static and shared ELF libraries, structs, buffers and callbacks | `e2e_c_interop`, `negative_c_interop`, `e2e_native_interop`, `e2e_erased_headers`                   |
+| Objective-C++                | `IMPLEMENTED` | Checked C++ regions, native programs and ELF libraries with GNU libobjc                                              | `e2e_objective_cpp_programs`, `e2e_objective_cpp_libraries`, `negative_objective_c_in_checked_code` |
+| Objective-C++ file selection | `IMPLEMENTED` | Clang suffixes, language flags and interface modes                                                                   | `unit_driver_languages_test`, `negative_objective_cpp_interfaces`                                   |
+| Objective-C++ region erasure | `IMPLEMENTED` | Native messages, ARC and C linkage                                                                                   | `e2e_objective_cpp`, `e2e_objective_cpp_arc`, `e2e_objective_cpp_c_linkage`                         |
+| JNI                          | `IMPLEMENTED` | Generated headers and JVM calls under `-Xcheck:jni`                                                                  | `e2e_jni`                                                                                           |
+| N-API                        | `IMPLEMENTED` | Node-API v8 callbacks and invalid arguments                                                                          | `e2e_napi`                                                                                          |
+| WASM imports/exports         | `IMPLEMENTED` | Freestanding wasm32 module and host calls                                                                            | `e2e_wasm`, `e2e_wasm_runtime`                                                                      |
+| Inline assembly              | `IMPLEMENTED` | GNU operands, clobbers and rejection of unmodeled jumps                                                              | `e2e_ffi_platform`, `negative_cross_tu`                                                             |
+| OS APIs                      | `IMPLEMENTED` | POSIX reads, error paths and output buffer effects                                                                   | `e2e_ffi_platform`                                                                                  |
+| Verified FFI contract format | `IMPLEMENTED` | Versioned C17 and C++20 scalar prototypes and contracts                                                              | `e2e_ffi_contracts`                                                                                 |
+| FFI contract checker         | `IMPLEMENTED` | Signature matching, proof replay, object and shared library reproduction                                             | `e2e_ffi_contracts`                                                                                 |
 
 C exports preserve native linkage. The [supported Objective-C++ profile](evidence/cpp.md#interoperability)
 uses Clang 22, C++17, C++20, C++23 or C++26 and GNU libobjc on Linux x86-64.
@@ -875,38 +875,38 @@ are available to external authors. Clients control edits and retries. AI output 
 
 # Developer tooling status
 
-| Tool                                 | Status        |
-| ------------------------------------ | ------------- |
-| Clang-compatible driver              | `PROTOTYPE`   |
-| `cppl build`                         | `PROTOTYPE`   |
-| `cppl check`                         | `PROTOTYPE`   |
-| `cppl prove`                         | `PROTOTYPE`   |
-| `cppl explain`                       | `PROTOTYPE`   |
-| `cppl trust-report`                  | `IMPLEMENTED` |
-| LSP: sync and diagnostics            | `IMPLEMENTED` |
-| LSP/CLI: canonical clause formatting | `PROTOTYPE`   |
-| LSP: case completion and hover       | `PROTOTYPE`   |
-| LSP: C++ and C++L completion         | `PROTOTYPE`   |
-| LSP: signature help                  | `PROTOTYPE`   |
-| LSP: hover over C++ and C++L names   | `PROTOTYPE`   |
-| LSP: verification status in editors  | `PROTOTYPE`   |
-| LSP: code actions                    | `PROTOTYPE`   |
-| LSP: semantic tokens (all names)     | `PROTOTYPE`   |
-| LSP: definition and declaration      | `PROTOTYPE`   |
-| LSP: references and highlights       | `PROTOTYPE`   |
-| LSP: document outline                | `PROTOTYPE`   |
-| LSP: folding and selection ranges    | `PROTOTYPE`   |
-| LSP: build flags (compile_commands)  | `PROTOTYPE`   |
-| LSP: imported verification interfaces | `PROTOTYPE`  |
-| LSP: inlay hints                     | `PROTOTYPE`   |
-| LSP: background compiles, cancel     | `PROTOTYPE`   |
-| LSP: workspace index and symbols     | `PROTOTYPE`   |
-| LSP: rename                          | `PROTOTYPE`   |
-| IDE proof goals                      | `PROTOTYPE`   |
-| Proof navigation                     | `PROTOTYPE`   |
-| Counterexample UI                    | `PROTOTYPE`   |
-| Structured diagnostics               | `IMPLEMENTED` |
-| Installed package and archive        | `PARTIAL`     |
+| Tool                                  | Status        |
+| ------------------------------------- | ------------- |
+| Clang-compatible driver               | `PROTOTYPE`   |
+| `cppl build`                          | `PROTOTYPE`   |
+| `cppl check`                          | `PROTOTYPE`   |
+| `cppl prove`                          | `PROTOTYPE`   |
+| `cppl explain`                        | `PROTOTYPE`   |
+| `cppl trust-report`                   | `IMPLEMENTED` |
+| LSP: sync and diagnostics             | `IMPLEMENTED` |
+| LSP/CLI: canonical clause formatting  | `PROTOTYPE`   |
+| LSP: case completion and hover        | `PROTOTYPE`   |
+| LSP: C++ and C++L completion          | `PROTOTYPE`   |
+| LSP: signature help                   | `PROTOTYPE`   |
+| LSP: hover over C++ and C++L names    | `PROTOTYPE`   |
+| LSP: verification status in editors   | `PROTOTYPE`   |
+| LSP: code actions                     | `PROTOTYPE`   |
+| LSP: semantic tokens (all names)      | `PROTOTYPE`   |
+| LSP: definition and declaration       | `PROTOTYPE`   |
+| LSP: references and highlights        | `PROTOTYPE`   |
+| LSP: document outline                 | `PROTOTYPE`   |
+| LSP: folding and selection ranges     | `PROTOTYPE`   |
+| LSP: build flags (compile_commands)   | `PROTOTYPE`   |
+| LSP: imported verification interfaces | `PROTOTYPE`   |
+| LSP: inlay hints                      | `PROTOTYPE`   |
+| LSP: background compiles, cancel      | `PROTOTYPE`   |
+| LSP: workspace index and symbols      | `PROTOTYPE`   |
+| LSP: rename                           | `PROTOTYPE`   |
+| IDE proof goals                       | `PROTOTYPE`   |
+| Proof navigation                      | `PROTOTYPE`   |
+| Counterexample UI                     | `PROTOTYPE`   |
+| Structured diagnostics                | `IMPLEMENTED` |
+| Installed package and archive         | `PARTIAL`     |
 
 See [driver, editor and installation coverage](evidence/tooling.md)
 for the supported operations and their limits.
@@ -919,19 +919,19 @@ The broader targets for complete implementations in COVERAGE-081 through
 COVERAGE-096 remain open, as does independent verification of the library
 implementations themselves.
 
-| Area                       | Status        | Tested subset |
-| -------------------------- | ------------- | ------------- |
+| Area                       | Status        | Tested subset                                                                       |
+| -------------------------- | ------------- | ----------------------------------------------------------------------------------- |
 | Primitive types            | `IMPLEMENTED` | Integer comparisons, representability, unsigned bit queries and floating predicates |
-| `std::array`               | `IMPLEMENTED` | Fixed products, element places, bounds and whole-array reads |
-| `std::span`                | `IMPLEMENTED` | Dynamic extent, capabilities and view invalidation |
-| `std::optional`            | `IMPLEMENTED` | Engagement, payload access and updates, comparisons and `value_or` |
-| `std::variant`             | `IMPLEMENTED` | Indexed alternatives, valueless state, payload access and updates, comparisons |
-| `std::expected`            | `IMPLEMENTED` | Value and error states, guarded access, updates, comparisons and fallbacks |
-| `std::vector`              | `IMPLEMENTED` | Length, element access, mutations and storage generations |
-| `std::string`              | `IMPLEMENTED` | Length, character access, mutations and storage generations |
-| Smart pointers             | `IMPLEMENTED` | Closed groups of local unique, shared and weak handles to scalars |
-| Standard algorithms        | `IMPLEMENTED` | Numeric selection, midpoint and whole-array algorithms with default comparisons |
-| libc++ specification layer | `IMPLEMENTED` | Release and ABI binding for public summaries and imported dependencies |
+| `std::array`               | `IMPLEMENTED` | Fixed products, element places, bounds and whole-array reads                        |
+| `std::span`                | `IMPLEMENTED` | Dynamic extent, capabilities and view invalidation                                  |
+| `std::optional`            | `IMPLEMENTED` | Engagement, payload access and updates, comparisons and `value_or`                  |
+| `std::variant`             | `IMPLEMENTED` | Indexed alternatives, valueless state, payload access and updates, comparisons      |
+| `std::expected`            | `IMPLEMENTED` | Value and error states, guarded access, updates, comparisons and fallbacks          |
+| `std::vector`              | `IMPLEMENTED` | Length, element access, mutations and storage generations                           |
+| `std::string`              | `IMPLEMENTED` | Length, character access, mutations and storage generations                         |
+| Smart pointers             | `IMPLEMENTED` | Closed groups of local unique, shared and weak handles to scalars                   |
+| Standard algorithms        | `IMPLEMENTED` | Numeric selection, midpoint and whole-array algorithms with default comparisons     |
+| libc++ specification layer | `IMPLEMENTED` | Release and ABI binding for public summaries and imported dependencies              |
 
 [Model coverage](evidence/library.md) includes invalidation, storage
 generations and negative tests.
@@ -957,14 +957,14 @@ proof fact of it (`e2e_concurrency`).
 
 # Proof caching status
 
-| Capability | Status | Scope |
-| --- | --- | --- |
+| Capability                            | Status        | Scope                                                                                                                                             |
+| ------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Incremental verification architecture | `IMPLEMENTED` | Local Ninja builds schedule changed units and consumers of their interfaces. Every scheduled compile regenerates obligations and checks evidence. |
-| Proof dependency graph | `IMPLEMENTED` | Source locations, unit-local VIR IDs, claim and interface dependencies, checked evidence and transitive definitions in trust reports. |
-| Content-addressed proof cache | `IMPLEMENTED` | Canonical proof-search entries in a directory or in memory for one command. |
-| Semantic invalidation | `IMPLEMENTED` | Search questions, their dependencies and verifier identity (TCB-CACHE-007). |
-| Deterministic proof artifacts | `IMPLEMENTED` | Canonical evidence for the proof selected. |
-| Cross-build proof reuse | `IMPLEMENTED` | Local directory shared across compatible builds, with each candidate rechecked. |
+| Proof dependency graph                | `IMPLEMENTED` | Source locations, unit-local VIR IDs, claim and interface dependencies, checked evidence and transitive definitions in trust reports.             |
+| Content-addressed proof cache         | `IMPLEMENTED` | Canonical proof-search entries in a directory or in memory for one command.                                                                       |
+| Semantic invalidation                 | `IMPLEMENTED` | Search questions, their dependencies and verifier identity (TCB-CACHE-007).                                                                       |
+| Deterministic proof artifacts         | `IMPLEMENTED` | Canonical evidence for the proof selected.                                                                                                        |
+| Cross-build proof reuse               | `IMPLEMENTED` | Local directory shared across compatible builds, with each candidate rechecked.                                                                   |
 
 [Cache and incremental build tests](evidence/tooling.md#proof-cache)
 require each reused proof candidate to pass the kernel for the current goal.
@@ -1038,26 +1038,26 @@ The [V1 gates](ROADMAP.md#v1-release-gates) concern 1.0.0. Their evidence
 covers the subset defined for that release. A met gate can therefore
 coexist with incomplete coverage of a broader feature in 1.2.0.
 
-| Gate | What it covers | Status | Met |
-| --- | --- | --- | --- |
-| [G1](evidence/v1.md#v1-closure-syntax-g1) | C++L syntax | `IMPLEMENTED` | yes |
-| [G2](evidence/v1.md#v1-closure-laws-and-kernel-checked-proofs-g2) | Laws and kernel-checked proofs | `IMPLEMENTED` | yes |
-| [G3](evidence/v1.md#v1-closure-dependent-and-indexed-relationships-g3) | Dependent and indexed relationships | `IMPLEMENTED` | yes |
-| [G4](evidence/v1.md#v1-closure-refinement-types-g4) | Refinement types, static and runtime-checked construction | `IMPLEMENTED` | yes |
-| [G5](evidence/v1.md#v1-closure-equality-g5) | Equality | `IMPLEMENTED` | yes |
-| [G6](evidence/v1.md#v1-closure-induction-g6) | Induction | `IMPLEMENTED` | yes |
-| [G7](evidence/v1.md#v1-closure-termination-g7) | Termination | `IMPLEMENTED` | yes |
-| [G8](evidence/v1.md#v1-closure-contracts-g8) | Contracts, within and across translation units | `IMPLEMENTED` | yes |
-| [G9](evidence/v1.md#v1-closure-unsafe-and-trusted-boundaries-g9) | Explicit unsafe and trusted boundaries | `IMPLEMENTED` | yes |
-| [G10](evidence/v1.md#v1-closure-c-safety-semantics-g10) | C++ safety semantics of the verified subset | `IMPLEMENTED` | yes |
-| [G11](evidence/v1.md#v1-closure-proof-erasure-and-native-output-g11) | Proof erasure and native output | `IMPLEMENTED` | yes |
-| [G12](evidence/v1.md#v1-closure-trust-reporting-g12) | Trust reporting | `IMPLEMENTED` | yes |
-| [G13](evidence/v1.md#v1-closure-kernel-assurance-mechanized-model-g13) | Kernel assurance: mechanized model | `IMPLEMENTED` | yes |
-| [G14](evidence/v1.md#v1-closure-adversarial-testing-g14) | Kernel and verifier assurance: adversarial testing | `IMPLEMENTED` | yes |
-| [G15](evidence/v1.md#v1-closure-correspondence-tcb-g15) | Correspondence TCB | `IMPLEMENTED` | yes |
-| [G16](evidence/v1.md#v1-closure-artifact-provenance-g16) | Artifact provenance | `IMPLEMENTED` | yes |
-| [G17](#v1-closure-stability-g17) | Stability of the specification and the proof system | `IMPLEMENTED` | yes |
-| [G18](evidence/v1.md#v1-closure-delivery) | Delivery: platforms, ABI and release | `IMPLEMENTED` | when `release.yml` attests the `v1.0.0` archive |
+| Gate                                                                   | What it covers                                            | Status        | Met                                             |
+| ---------------------------------------------------------------------- | --------------------------------------------------------- | ------------- | ----------------------------------------------- |
+| [G1](evidence/v1.md#v1-closure-syntax-g1)                              | C++L syntax                                               | `IMPLEMENTED` | yes                                             |
+| [G2](evidence/v1.md#v1-closure-laws-and-kernel-checked-proofs-g2)      | Laws and kernel-checked proofs                            | `IMPLEMENTED` | yes                                             |
+| [G3](evidence/v1.md#v1-closure-dependent-and-indexed-relationships-g3) | Dependent and indexed relationships                       | `IMPLEMENTED` | yes                                             |
+| [G4](evidence/v1.md#v1-closure-refinement-types-g4)                    | Refinement types, static and runtime-checked construction | `IMPLEMENTED` | yes                                             |
+| [G5](evidence/v1.md#v1-closure-equality-g5)                            | Equality                                                  | `IMPLEMENTED` | yes                                             |
+| [G6](evidence/v1.md#v1-closure-induction-g6)                           | Induction                                                 | `IMPLEMENTED` | yes                                             |
+| [G7](evidence/v1.md#v1-closure-termination-g7)                         | Termination                                               | `IMPLEMENTED` | yes                                             |
+| [G8](evidence/v1.md#v1-closure-contracts-g8)                           | Contracts, within and across translation units            | `IMPLEMENTED` | yes                                             |
+| [G9](evidence/v1.md#v1-closure-unsafe-and-trusted-boundaries-g9)       | Explicit unsafe and trusted boundaries                    | `IMPLEMENTED` | yes                                             |
+| [G10](evidence/v1.md#v1-closure-c-safety-semantics-g10)                | C++ safety semantics of the verified subset               | `IMPLEMENTED` | yes                                             |
+| [G11](evidence/v1.md#v1-closure-proof-erasure-and-native-output-g11)   | Proof erasure and native output                           | `IMPLEMENTED` | yes                                             |
+| [G12](evidence/v1.md#v1-closure-trust-reporting-g12)                   | Trust reporting                                           | `IMPLEMENTED` | yes                                             |
+| [G13](evidence/v1.md#v1-closure-kernel-assurance-mechanized-model-g13) | Kernel assurance: mechanized model                        | `IMPLEMENTED` | yes                                             |
+| [G14](evidence/v1.md#v1-closure-adversarial-testing-g14)               | Kernel and verifier assurance: adversarial testing        | `IMPLEMENTED` | yes                                             |
+| [G15](evidence/v1.md#v1-closure-correspondence-tcb-g15)                | Correspondence TCB                                        | `IMPLEMENTED` | yes                                             |
+| [G16](evidence/v1.md#v1-closure-artifact-provenance-g16)               | Artifact provenance                                       | `IMPLEMENTED` | yes                                             |
+| [G17](#v1-closure-stability-g17)                                       | Stability of the specification and the proof system       | `IMPLEMENTED` | yes                                             |
+| [G18](evidence/v1.md#v1-closure-delivery)                              | Delivery: platforms, ABI and release                      | `IMPLEMENTED` | when `release.yml` attests the `v1.0.0` archive |
 
 ## V1 closure: stability (G17)
 
