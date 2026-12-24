@@ -319,24 +319,25 @@ void Projector::project_path_splits() {
         // then refuses by name.
         if (split.function_index < syntax.verified_functions.size() && helped.insert(split.function_index).second) {
             const VerifiedFunction& verified = syntax.verified_functions[split.function_index];
-            const std::size_t before = verified.template_header.length != 0 ? verified.template_header.offset
-                                       : verified.placeholders.empty()      ? verified.keyword.offset
-                                                                            : verified.declaration_offset;
+            // The helpers stand before the declaration, its header, specifiers
+            // and attributes included, none of which is about them.
+            const std::size_t before =
+                verified.template_header.length != 0 ? verified.template_header.offset : verified.declaration_offset;
             std::string declared = "\n";
             declared += line_directive(verified.function_location.line, verified.function_location.file);
-            declared += "template<class T, class = void> struct ";
-            declared += completes;
-            declared += " { static constexpr bool value = false; }; template<class T> struct ";
-            declared += completes;
-            declared +=
-                "<T, decltype(void(sizeof(T)))> { static constexpr bool value = true; }; template<class T> struct ";
-            declared += binder_type;
-            // Inside a class the helper is a member, and a static one, so that a
-            // static member function's split resolves it without an object.
-            declared += verified.member ? " { using type = T; }; template<class T> static T& "
-                                        : " { using type = T; }; template<class T> T& ";
-            declared += binder_value;
-            declared += "();\n";
+            // Inside a class the helpers are members. One of a class template
+            // may not reuse the name of the class's parameter (C++
+            // [temp.local]), so theirs has a generated name. The function is a
+            // static one, so that a static member function's split resolves it
+            // without an object.
+            const std::string subject = options.generated_prefix + "subject";
+            const std::string header = "template<class " + subject + "> ";
+            declared += "template<class " + subject + ", class = void> struct " + completes;
+            declared += " { static constexpr bool value = false; }; " + header + "struct " + completes;
+            declared += "<" + subject + ", decltype(void(sizeof(" + subject + ")))>";
+            declared += " { static constexpr bool value = true; }; " + header + "struct " + binder_type;
+            declared += " { using type = " + subject + "; }; " + header + (verified.member ? "static " : "");
+            declared += subject + "& " + binder_value + "();\n";
             declared += resume_at(stream, before);
             edits.push_back(Edit{source::ByteSpan{before, 0}, std::move(declared)});
         }

@@ -1530,6 +1530,19 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   is accepted in place of what computes it (ARITH-019,
   `negative_builtin_expect`, `unit_expectations_test`). No release accepted any
   of this: 1.1.0 refuses every call of the builtin.
+- A unit that holds a refinement type, an instantiated verified template and a
+  `cases` or `decompose` in a verified function is compiled again. Development
+  builds since 1.1.0 crashed on it: they took a class template that the compiler
+  declares for the split for a function to verify, whose missing result type
+  libclang dereferences (`e2e_case_split`).
+- A case split is verified in a function that has a specifier, an attribute or a
+  linkage specification before `verified`, as in `static verified`, in a member
+  of a class template with a parameter `T`, and, where an arm binds something,
+  in a member of an ordinary class. 1.1.0 refuses these with errors about names
+  the author has not written: the declarations that the split needs stood
+  between the words of the function's own, took the name `T` again and counted
+  as templates of the program's (CASE-017, CASE-021, ERASE-019, `e2e_case_split`,
+  `negative_case_splits`).
 - A proof of a class names a Law of that class of its own object:
   `exact single(x);` supplies the members of the object before `x`, as for a
   proof of the class (LAW-006, `e2e_class_law_evidence`). It was refused as

@@ -340,7 +340,10 @@ std::optional<Hazard> Checker::member_candidates(CXCursor owner, const std::func
             }
             continue;
         }
-        if (!matches(spelling(member))) {
+        // The projection declares what a case split's binder is initialized
+        // with as a member, which is no part of the program.
+        const std::string name = spelling(member);
+        if (!matches(name) || generated_name(name)) {
             continue;
         }
         if (kind == CXCursor_FunctionTemplate) {
@@ -348,7 +351,7 @@ std::optional<Hazard> Checker::member_candidates(CXCursor owner, const std::func
         }
         if (is_function(kind)) {
             if (auto hazard = type_hazard(clang_getCursorType(member), depth + 1)) {
-                return considered(std::move(hazard), member, spelling(member));
+                return considered(std::move(hazard), member, name);
             }
         }
     }

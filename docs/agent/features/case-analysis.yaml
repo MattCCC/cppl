@@ -148,6 +148,7 @@ tests:
     - tests/fixtures/structural_cases.cpp
     - tests/fixtures/expected_cases.cpp
     - tests/fixtures/case_split.cpp
+    - tests/fixtures/case_split_helpers.cpp
     - tests/fixtures/case_split_as_cpp_name.cpp
     - tests/fixtures/bool_cases.cpp
   negative:
@@ -156,6 +157,7 @@ tests:
     - tests/negative/structural_cases.sh
     - tests/negative/case_providers.sh
     - tests/negative/case_splits.sh
+    - tests/fixtures/negative/case_split_helpers.cpp
     - tests/fixtures/negative/split_needed_for_contract.cpp
     - tests/fixtures/negative/split_stale_after_write.cpp
     - tests/fixtures/negative/split_alias_write.cpp
