@@ -1,4 +1,4 @@
-// SPEC: CLASS-030
+// SPEC: EXPR-029, CONSTRUCT-078
 // What a closure captured, and when.
 
 verified unsigned true_copy_is_taken_when_made()

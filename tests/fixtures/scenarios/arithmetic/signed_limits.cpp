@@ -1,4 +1,4 @@
-// SPEC: ARITH-006, DEFINEDBEHAVIOR-001
+// SPEC: ARITH-002, DEFINEDBEHAVIOR-001
 // Signed operations are owed to stay in range, at the limits of the type.
 
 constexpr int kLeast = -2147483647 - 1;

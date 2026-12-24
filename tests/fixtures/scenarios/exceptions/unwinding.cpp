@@ -1,4 +1,4 @@
-// SPEC: EXCEPT-001, CLASS-020
+// SPEC: EXCEPT-001, EXCEPTCONCUR-004, CLASS-020
 // Destructors run while an exception passes, and code behind a `throw` never
 // does.
 

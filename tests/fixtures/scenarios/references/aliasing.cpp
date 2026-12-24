@@ -1,4 +1,4 @@
-// SPEC: DEFINEDBEHAVIOR-004, EXPR-002
+// SPEC: STORAGE-002, STORAGE-011, EXPR-002
 // Two names may reach one object, and a write through one changes both.
 
 verified unsigned false_two_references_are_apart(unsigned& a, unsigned& b)

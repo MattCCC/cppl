@@ -1,4 +1,4 @@
-// SPEC: STDMODEL-001, DEFINEDBEHAVIOR-018
+// SPEC: STDMODEL-001, DEFINEDBEHAVIOR-027
 // Small library functions, whose preconditions are easy to miss.
 #include <algorithm>
 #include <cstdlib>

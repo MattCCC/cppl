@@ -1,4 +1,4 @@
-// SPEC: STDMODEL-001, DEFINEDBEHAVIOR-018
+// SPEC: STDMODEL-006, STDMODEL-012, STDMODEL-013, DEFINEDBEHAVIOR-027
 // A vector at its boundaries: empty, full, resized, moved from, copied.
 #include <cstddef>
 #include <utility>

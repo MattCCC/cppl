@@ -1,4 +1,4 @@
-// SPEC: CONTRACT-005, CLASS-006
+// SPEC: CLASS-008, CLASS-010, CONTRACT-008
 // Member functions: what `const` keeps, what `mutable` gives up, which overload
 // a call selects, static members, operators.
 

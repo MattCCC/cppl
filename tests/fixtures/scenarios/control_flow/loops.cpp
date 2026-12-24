@@ -1,4 +1,4 @@
-// SPEC: LOOP-001, TERMINATION-001
+// SPEC: LOOP-002, LOOP-005, LOOP-006
 // Loops at their boundaries: no turn, one turn, an exit from the middle, a
 // measure that does not go down.
 

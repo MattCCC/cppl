@@ -1,4 +1,4 @@
-// SPEC: ARITH-004
+// SPEC: ARITH-006
 // Unsigned arithmetic wraps modulo two to the width, at every width.
 
 verified unsigned true_greatest_plus_one()

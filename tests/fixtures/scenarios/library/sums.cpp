@@ -1,4 +1,4 @@
-// SPEC: STDMODEL-001, CASE-009
+// SPEC: STDMODEL-003, STDMODEL-004, CASE-001
 // Optionals, variants and expected values in each of their states.
 #include <expected>
 #include <optional>

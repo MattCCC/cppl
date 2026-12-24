@@ -1,4 +1,4 @@
-// SPEC: ARITH-009
+// SPEC: CONSTRUCT-035, CONSTRUCT-036, CONSTRUCT-037
 // Bitwise operations, and the identities programs rely on.
 #include <bit>
 
