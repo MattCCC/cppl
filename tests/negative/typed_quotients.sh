@@ -51,8 +51,9 @@ wanted="a Law before 'Fraction' with exactly these parameters, premises and conc
 
 # SCHEMA-096. Almost the statement of the claim: the premises or the
 # parameters in another order, or one premise more.
-for case in premise_order:28 parameter_order:28 further_premise:27 later_law:19; do
-    name=typed_quotient_${case%:*}
+for case in typed_quotient_premise_order:28 typed_quotient_parameter_order:28 typed_quotient_further_premise:27 \
+    typed_quotient_later_law:19; do
+    name=${case%:*}
     at="$name.cpp:${case#*:}:1:"
     refuse "$name" 1 \
         "$at error [kernel-rejection]: law 'FractionTransitive' is not proven" \
@@ -82,13 +83,17 @@ refuse typed_quotient_quantified_definition 1 \
 
 # SCHEMA-086. A Law calls no value of a quotient, matches on none, takes none from
 # a match or a function, and names none in the type of a binder.
-for case in called:7 matched:9 selected:9 repeated:8; do
-    refuse "typed_quotient_${case%:*}" 1 \
-        "typed_quotient_${case%:*}.cpp:${case#*:}:5: error [cppl-syntax]: mathematical declaration '${case%:*}': a value of a quotient is observed only by its lifts and by equality (SCHEMA-086) at '${case%:*}'"
+for case in typed_quotient_called:7 typed_quotient_matched:9 typed_quotient_selected:9 typed_quotient_repeated:8; do
+    name=${case%:*}
+    law=${name#typed_quotient_}
+    refuse "$name" 1 \
+        "$name.cpp:${case#*:}:5: error [cppl-syntax]: mathematical declaration '$law': a value of a quotient is observed only by its lifts and by equality (SCHEMA-086) at '$law'"
 done
-for case in indexed:7 measured:6 restricted:7; do
-    refuse "typed_quotient_${case%:*}" 1 \
-        "typed_quotient_${case%:*}.cpp:${case#*:}:5: error [cppl-syntax]: mathematical declaration '${case%:*}': the type of a binder names no value of a quotient (SCHEMA-086) at '${case%:*}'"
+for case in typed_quotient_indexed:7 typed_quotient_measured:6 typed_quotient_restricted:7; do
+    name=${case%:*}
+    law=${name#typed_quotient_}
+    refuse "$name" 1 \
+        "$name.cpp:${case#*:}:5: error [cppl-syntax]: mathematical declaration '$law': the type of a binder names no value of a quotient (SCHEMA-086) at '$law'"
 done
 
 # SCHEMA-085, SCHEMA-086, SCHEMA-087. The statement of a Law builds no
@@ -105,9 +110,9 @@ refuse typed_quotient_doubled 2 \
     "typed_quotient_doubled.cpp:8:5: error [kernel-rejection]: law 'leaked' is not proven"
 
 # SCHEMA-078, SCHEMA-086. The type of a binding is no quotient and names none.
-for case in declared declared_inside; do
-    refuse "typed_quotient_$case" 1 \
-        "typed_quotient_$case.cpp:12:5: error [cppl-syntax]: mathematical declaration 'declared': a 'let' is of no quotient type, and 'Length' is a quotient: a quotient type is admitted only as the type of a Law or lift parameter, of a variable quantified in a Law's statement and of a definition result (SCHEMA-086); declare the term of the carrier type at 'Length'"
+for name in typed_quotient_declared typed_quotient_declared_inside; do
+    refuse "$name" 1 \
+        "$name.cpp:12:5: error [cppl-syntax]: mathematical declaration 'declared': a 'let' is of no quotient type, and 'Length' is a quotient: a quotient type is admitted only as the type of a Law or lift parameter, of a variable quantified in a Law's statement and of a definition result (SCHEMA-086); declare the term of the carrier type at 'Length'"
 done
 
 # SCHEMA-073, SCHEMA-096. The Law with the statement of the claim is false.
