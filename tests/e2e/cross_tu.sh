@@ -199,10 +199,13 @@ calls 'sensor', whose termination is not established" "client-$standard.err" ||
     # written by hand, whatever interface was written or read, at both levels.
     # An interface is bound to the object its compile writes, so the compile
     # that writes one writes the object, byte for byte the one written without.
+    # The compiler adds `-fno-finite-loops` to both units: to library for the
+    # loop of `count_up`, and to client, whose `counted_up` calls it, because a
+    # record does not say why its contract is partial (SPEC.md CORRECT-007).
     for level in -O0 -O2; do
         base="$standard$level"
         assembly "$base.library" "$CPPL" "-std=$standard" "$level" library.cpp
-        assembly "$base.library.reference" "$CLANG" "-std=$standard" "$level" library.reference.cpp
+        assembly "$base.library.reference" "$CLANG" "-std=$standard" "$level" -fno-finite-loops library.reference.cpp
         same_code "library ($standard, $level)" "$base.library" "$base.library.reference"
         "$CPPL" "-std=$standard" "$level" -c library.cpp -o "$base.library.bound.o" \
             "--cppl-emit-interface=$base.library.cppli"
@@ -211,7 +214,7 @@ calls 'sensor', whose termination is not established" "client-$standard.err" ||
             fail "writing an interface changed the object of library ($standard, $level)"
         assembly "$base.client" "$CPPL" "-std=$standard" "$level" client.cpp "--cppl-import-interface=$interface" \
             "--cppl-import-interface=middle-$standard.cppli"
-        assembly "$base.client.reference" "$CLANG" "-std=$standard" "$level" client.reference.cpp
+        assembly "$base.client.reference" "$CLANG" "-std=$standard" "$level" -fno-finite-loops client.reference.cpp
         same_code "client ($standard, $level)" "$base.client" "$base.client.reference"
     done
 

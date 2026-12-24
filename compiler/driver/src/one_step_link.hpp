@@ -9,6 +9,7 @@
 //
 // This header is a private implementation detail of cppl_driver.
 
+#include "arguments.hpp"
 #include "cppl/artifact/interface.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/trust_report.hpp"
@@ -43,7 +44,7 @@ namespace cppl::driver::detail {
 // in `summary`, and the trust report the command asked for is printed then.
 // Returns the command's exit status: nothing is linked when a source does not
 // compile or validation fails.
-[[nodiscard]] int run_one_step_link(const Options& options, const std::map<std::size_t, std::string>& replacements,
+[[nodiscard]] int run_one_step_link(const Options& options, const RuntimePrograms& replacements,
                                     const std::string& overlay, std::string_view target,
                                     const std::map<std::size_t, std::vector<artifact::Dependency>>& relies,
                                     const std::filesystem::path& scratch, TrustSummary& summary);

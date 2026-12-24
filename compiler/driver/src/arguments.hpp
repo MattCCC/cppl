@@ -29,6 +29,10 @@ namespace cppl::driver::detail {
 // and the link.
 [[nodiscard]] bool verbose(const Options& options);
 
+// Whether the command writes the module interface of its unit, which the units
+// that import the module are compiled from.
+[[nodiscard]] bool emits_module_interface(const Options& options);
+
 // The command line without its inputs, the options that select an output, and
 // `-v`.
 [[nodiscard]] std::vector<std::string> base_arguments(const Options& options);
@@ -36,6 +40,17 @@ namespace cppl::driver::detail {
 // The options that have the preprocessing of `input` write the dependency file
 // the build asked for, where Clang would write it.
 [[nodiscard]] std::vector<std::string> dependency_output(const Options& options, const Input& input);
+
+// The runtime program a verified unit is compiled from.
+struct RuntimeProgram {
+    std::string path;
+    // Whether a contract of the unit is partial because of a loop, which Clang
+    // then must not take to end (SPEC.md CORRECT-007).
+    bool loops_may_not_end = false;
+};
+
+// Those of a command, each by its unit's place in Options::arguments.
+using RuntimePrograms = std::map<std::size_t, RuntimeProgram>;
 
 // `arguments`, which name no input, as the compile of a runtime program for
 // `target` is given them where nothing is linked: without the options only
@@ -50,8 +65,7 @@ namespace cppl::driver::detail {
 // keeps the name it was given, and the overlay reads its runtime program in
 // its place. `target` is the triple the units were analyzed for; one list of
 // options holds for every unit of a command, so one target does.
-[[nodiscard]] std::vector<std::string> compile_arguments(const Options& options,
-                                                         const std::map<std::size_t, std::string>& replacements,
+[[nodiscard]] std::vector<std::string> compile_arguments(const Options& options, const RuntimePrograms& replacements,
                                                          const std::string& overlay, std::string_view target);
 
 // Preserve the original spelling, include search and diagnostic paths when
@@ -66,8 +80,7 @@ namespace cppl::driver::detail {
 // Clang compiles of the source, and the same on every run (RFC 0032 CLI-010,
 // CLI-025). Empty when no Objective-C++ unit is replaced, and nothing when a
 // path cannot be made absolute.
-[[nodiscard]] std::optional<std::string> runtime_overlay(const Options& options,
-                                                         const std::map<std::size_t, std::string>& replacements);
+[[nodiscard]] std::optional<std::string> runtime_overlay(const Options& options, const RuntimePrograms& replacements);
 
 // Makes a command that verifies and writes nothing of the command `cppl check`,
 // `cppl prove`, `cppl explain` or `cppl trust-report` was given: the build's own, with every option

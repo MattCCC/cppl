@@ -9,6 +9,7 @@
 #include "cppl/testing/test.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -78,6 +79,23 @@ void refused(const std::string& written, const std::vector<HeaderReading>& readi
     CPPL_CHECK(!erased(written, readings, engine).has_value());
     CPPL_CHECK(engine.has_errors());
     CPPL_CHECK(mentions(engine, reason));
+}
+
+// The line of the loop that `written` is refused for, or 0 where it is erased.
+std::uint32_t endless_at(const std::string& written) {
+    const std::string read = "# 1 \"half.h\"\n" + written;
+    cppl::diagnostics::Engine engine;
+    if (erased(written, {HeaderReading{"C++", read}}, engine).has_value()) {
+        return 0;
+    }
+    CPPL_CHECK_EQ(engine.diagnostics().size(), std::size_t{1});
+    CPPL_CHECK(mentions(engine, "itself, and its compiler lets it return there where this loop does not end"));
+    return engine.diagnostics().front().location.line;
+}
+
+// A verified function defined with the statements `body`, which begin line 2.
+std::string verified_with(const std::string& body) {
+    return "verified inline unsigned f(unsigned n) ensures (result == 1u) {\n" + body + "return 1u;}\n";
 }
 
 } // namespace
@@ -283,6 +301,155 @@ CPPL_TEST(clauses_on_a_function_that_is_not_verified_are_refused) {
     const std::string written = "inline int half(int value) expects (value >= 0);\n";
     const std::string read = "# 1 \"half.h\"\n" + written;
     refused(written, {HeaderReading{"C++", read}}, "which is not 'verified'");
+}
+
+// Whoever includes an erased header compiles the definitions it holds, and a
+// compiler takes their loops to end. One that is not shown to end is refused,
+// in whatever form it is written and wherever in the body it stands.
+// SPEC: CORRECT-007
+CPPL_TEST(a_definition_with_a_loop_not_shown_to_end_is_refused) {
+    const std::string turning = "while (n != 0u) { n = n + 2u; }\n";
+    for (const std::string& body :
+         {turning, std::string("while (n != 0u) invariant (n >= 0u) { n = n + 2u; }\n"),
+          std::string("for (; n != 0u;) { n = n + 2u; }\n"),
+          std::string("for (; n != 0u; n = n != 3u ? n + 2u : 3u) {}\n"), std::string("for (id n in list) {}\n"),
+          std::string("do { n = n + 2u; } while (n != 0u);\n"), "[&] { " + turning + " }();\n"}) {
+        CPPL_CHECK_EQ(endless_at(verified_with(body)), 2u);
+    }
+    // Beside loops that nothing is refused for, and within one of them.
+    for (const std::string& body : {"while (n != 0u) decreases (n) { n = n - 1u;\n" + turning + "}\n",
+                                    "for (unsigned each : list) {\n" + turning + "}\n",
+                                    "do decreases (n) { n = n - 1u; } while (n != 0u);\n" + turning,
+                                    "unsafe { while (n != 0u) {} }\n" + turning}) {
+        CPPL_CHECK_EQ(endless_at(verified_with(body)), 3u);
+    }
+}
+
+// SPEC: CORRECT-007
+CPPL_TEST(a_definition_whose_loops_are_shown_to_end_is_erased) {
+    for (const std::string body :
+         {"while (n != 0u) decreases (n) { n = n - 1u; }\n", "do decreases (n) { n = n - 1u; } while (n != 0u);\n",
+          "do invariant (n > 0u) decreases (n) { n = n - 1u; } while (n != 0u);\n",
+          "for (unsigned each : list) { n = each; }\n", "for (unsigned at = 0u; unsigned each : list) { n = each; }\n",
+          "for (unsigned each : [&] { n = 0u; return list; }()) { n = each; }\n",
+          "unsafe { while (n != 0u) { n = n + 2u; } }\n", "n = 0u;\n"}) {
+        CPPL_CHECK_EQ(endless_at(verified_with(body)), 0u);
+    }
+}
+
+// The definition is refused wherever the header writes it: marked itself, or
+// apart from the declaration that states the contract, where only its name
+// tells whose it is.
+// SPEC: CORRECT-007
+CPPL_TEST(a_definition_apart_from_its_contract_is_refused_for_its_loop) {
+    const std::string turning = " {\n    while (n != 0u) { n = n + 2u; }\n    return 1u;\n}\n";
+    const std::string contract = " ensures (result == 1u)";
+    const std::string member = "struct C { verified unsigned f(unsigned n)" + contract + "; };";
+    const std::vector<std::string> headers = {
+        "\ntemplate <typename T> verified unsigned f(T n)" + contract + turning,
+        "\nstruct C { verified unsigned f(unsigned n)" + contract + turning + "};\n",
+        "verified unsigned f(unsigned n)" + contract + ";\ninline unsigned f(unsigned n)" + turning,
+        "extern \"C\" { verified unsigned f(unsigned n)" + contract + ";\ninline unsigned f(unsigned n)" + turning +
+            "}\n",
+        "namespace m { verified unsigned f(unsigned n)" + contract + "; }\ninline unsigned m::f(unsigned n)" + turning,
+        member + "\ninline unsigned C::f(unsigned n)" + turning,
+        "template <class T> struct C { verified unsigned f(T n)" + contract +
+            "; };\ntemplate <class T> unsigned C<T>::f(T n)" + turning,
+        "struct C { verified C(unsigned n) ensures (a == n); unsigned a; };\ninline C::C(unsigned n) : a{n}" + turning,
+        "struct C { verified C(int n) ensures (a == n); int a, b; };\ninline C::C(int n) : a{n}, b{n}" + turning,
+        "template <class T> verified unsigned f(T n)" + contract +
+            ";\ntemplate <class T> unsigned f(T n) requires requires { n + n; } && requires { n - n; }" + turning,
+        "template <class T> verified unsigned f(T n)" + contract +
+            ";\ntemplate <class T> unsigned f(T n) requires requires { n + n; } || requires { n - n; }" + turning,
+        "struct C { verified ~C() ensures (a == 0u); unsigned a; };\ninline C::~C()" + turning,
+        "struct C { verified bool operator==(C n) const ensures (result); };\ninline bool C::operator==(C n) const" +
+            turning,
+        "verified unsigned f(unsigned n)" + contract + ";\ninline unsigned f(unsigned n) try" + turning +
+            "catch (...) { return 1u; }\n",
+        "verified unsigned f(unsigned n)" + contract + ";\nauto (*f(unsigned n))(int) -> int" + turning};
+    for (const std::string& written : headers) {
+        CPPL_CHECK_EQ(endless_at(written), 3u);
+    }
+    // The handler of a function-try-block belongs to the definition.
+    CPPL_CHECK_EQ(endless_at("verified unsigned f(unsigned n)" + contract +
+                             ";\ninline unsigned f(unsigned n) try { return 1u; } catch (...)" + turning),
+                  3u);
+    // A class may be called by another name than its own.
+    const std::string renamed = "\ninline unsigned D::f(unsigned n)" + turning;
+    const std::vector<std::string> classes = {member + "using D = C;" + renamed, member + "typedef C D;" + renamed,
+                                              member + "typedef C B, D;" + renamed,
+                                              member + "namespace m { struct D {}; } using D = C;" + renamed,
+                                              member + "namespace m { struct D {}; } typedef C D;" + renamed};
+    for (const std::string& written : classes) {
+        CPPL_CHECK_EQ(endless_at(written), 3u);
+    }
+    CPPL_CHECK_EQ(endless_at("namespace m { struct D {}; } typedef struct C { verified unsigned f(unsigned n)" +
+                             contract + "; } D;\ninline unsigned D::f(unsigned n)" + turning),
+                  3u);
+    // And a namespace by the name of a class.
+    CPPL_CHECK_EQ(endless_at("namespace k { struct m {}; } namespace m { verified unsigned f(unsigned n)" + contract +
+                             "; }\ninline unsigned m::f(unsigned n)" + turning),
+                  3u);
+}
+
+// Its loops are not looked at where a function has no contract, or where the
+// class shows that it is not the verified one of its name.
+// SPEC: CORRECT-007
+CPPL_TEST(a_loop_of_a_function_that_is_not_verified_is_kept) {
+    const std::string turning = " {\n    while (n != 0u) { n = n + 2u; }\n    return 1u;\n}\n";
+    const std::string contract = " ensures (result == 1u);\n";
+    const std::string other = " { unsigned f(unsigned n); };\ninline unsigned B::f(unsigned n)" + turning;
+    const std::vector<std::string> headers = {
+        "verified unsigned f(unsigned n)" + contract + "inline unsigned g(unsigned n)" + turning,
+        "verified unsigned f(unsigned n)" + contract + "const unsigned one = f(1u);\ninline unsigned g(unsigned n)" +
+            turning,
+        "verified unsigned f(unsigned n)" + contract + "inline unsigned g(unsigned n) { if (f(n) == 1u)" + turning +
+            "return 0u; }\n",
+        "verified unsigned fold(unsigned n)" + contract + "inline unsigned f(unsigned n)" + turning,
+        "verified unsigned f(unsigned n)" + contract + "struct B" + other,
+        "struct C { verified unsigned f(unsigned n)" + contract + "};\nstruct B" + other,
+        "struct C { verified unsigned f(unsigned n)" + contract + "};\nclass [[nodiscard]] alignas(8) B" + other,
+        "struct C { verified unsigned f(unsigned n)" + contract + "};\ninline unsigned f(unsigned n)" + turning,
+        "struct C { verified ~C() ensures (a == 0u); unsigned a; C(unsigned n); };\ninline C::C(unsigned n)" + turning};
+    for (const std::string& written : headers) {
+        CPPL_CHECK_EQ(endless_at(written), 0u);
+    }
+}
+
+// The header is refused where it states the contract or writes the definition,
+// though another file writes the other. A header that only includes both is
+// not: each file it includes is erased, or left as it is, on its own.
+// SPEC: CORRECT-007, TU-006
+CPPL_TEST(a_loop_is_refused_in_the_header_that_states_the_contract_or_defines_the_function) {
+    const std::string contract = " unsigned f(unsigned n) ensures (result == 1u)";
+    const std::string body = " { while (n != 0u) { n = n + 2u; } return 1u; }\n";
+    const std::string defined = "inline unsigned f(unsigned n)" + body;
+    // What half.h writes on its first line, what the header has that its second
+    // line includes, and what half.h writes after that.
+    const auto written = [](const std::string& first, const std::string& last) {
+        return first + "\n#include \"inner.h\"\n" + last;
+    };
+    const auto read = [](const std::string& first, const std::string& inner, const std::string& last) {
+        return "# 1 \"half.h\"\n" + first + "\n# 1 \"inner.h\" 1\n" + inner + "# 3 \"half.h\" 2\n" + last;
+    };
+    const std::string reason = "every unit that includes the erased header compiles 'f' itself";
+    const std::string defined_here = read("", "verified" + contract + ";\n", defined);
+    refused(written("", defined), {HeaderReading{"C++", defined_here}}, reason);
+    const std::string declared_here = read("verified" + contract + ";", defined, "");
+    refused(written("verified" + contract + ";", ""), {HeaderReading{"C++", declared_here}}, reason);
+    const std::string looping_here = read("", "verified inline" + contract + "\n", body);
+    refused(written("", body), {HeaderReading{"C++", looping_here}}, reason);
+    // The function is named here, and its contract and its body are each
+    // another header's.
+    const std::string named = "inline unsigned f(unsigned n)\n";
+    const std::string named_here =
+        read("", "verified" + contract + ";\n", named + "# 1 \"body.h\" 1\n" + body + "# 5 \"half.h\" 2\n");
+    refused(written("", named + "#include \"body.h\"\n"), {HeaderReading{"C++", named_here}}, reason);
+
+    const std::string nothing_here = read("", "verified" + contract + ";\n" + defined, "");
+    cppl::diagnostics::Engine engine;
+    CPPL_CHECK(erased(written("", ""), {HeaderReading{"C++", nothing_here}}, engine).has_value());
+    CPPL_CHECK(mentions(engine, "'inner.h', which 'half.h' includes, writes C++L"));
 }
 
 // SPEC: TU-006

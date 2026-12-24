@@ -1221,6 +1221,10 @@ cppl_add_script_test(e2e_termination_definedness e2e/termination_definedness.sh)
 # A contract proven for partial correctness only is warned about where it is
 # compiled, with every reason it is partial.
 cppl_add_script_test(e2e_partial_correctness e2e/partial_correctness.sh)
+# A unit with a contract that a loop makes partial is compiled without assuming
+# that the loop ends, and nothing that assumes it is accepted.
+cppl_add_script_test(e2e_unending_loops e2e/unending_loops.sh)
+cppl_add_script_test(negative_unending_loops negative/unending_loops.sh)
 cppl_add_script_test(negative_termination negative/termination.sh)
 cppl_add_script_test(negative_termination_definedness negative/termination_definedness.sh)
 cppl_add_script_test(negative_ghost_state negative/ghost_state.sh)

@@ -135,16 +135,7 @@ std::optional<TemplateDefinition> definition_at(const TokenStream& stream, std::
         definition.function_name = "~" + definition.function_name;
         --first;
     }
-    if (const std::size_t qualified = qualified_name_start(tokens, first); qualified != first) {
-        // The component before the last `::` names the class.
-        for (std::size_t at = qualified; at < first; ++at) {
-            if (tokens[at].is_punctuator("<")) {
-                at = templates::list_end(tokens, at).value_or(first) - 1;
-            } else if (tokens[at].kind == TokenKind::Identifier) {
-                definition.class_name = tokens[at].text;
-            }
-        }
-    }
+    definition.class_name = qualifying_scope(tokens, first);
     definition.declaration_offset = tokens[from].span.offset;
     definition.body_open = tokens[body].span.end();
     definition.placeholders = placeholder_types(tokens, open + 1, close);
@@ -156,6 +147,18 @@ std::optional<TemplateDefinition> definition_at(const TokenStream& stream, std::
 }
 
 } // namespace
+
+std::string_view qualifying_scope(const std::vector<Token>& tokens, std::size_t first) {
+    std::string_view scope;
+    for (std::size_t at = qualified_name_start(tokens, first); at < first; ++at) {
+        if (tokens[at].is_punctuator("<")) {
+            at = templates::list_end(tokens, at).value_or(first) - 1;
+        } else if (tokens[at].kind == TokenKind::Identifier) {
+            scope = tokens[at].text;
+        }
+    }
+    return scope;
+}
 
 std::string function_signature(const std::vector<Token>& tokens, std::size_t open, std::size_t suffix_end) {
     const std::size_t close = matching_parenthesis(tokens, open);

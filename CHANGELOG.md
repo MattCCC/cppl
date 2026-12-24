@@ -1828,6 +1828,18 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 
 Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses them.
 
+- Soundness: a verified function with a loop that does not end returned. C++ lets a
+  compiler assume that a loop without an observable effect ends, and from `-O1` on Clang
+  deletes such a loop. A contract proven for partial correctness, of every return, then met
+  a return the function never makes: `is_even(3)`, whose loop steps by two until it meets
+  3, returned 1 where its contract states 0. This program 1.2.0 accepts as 1.1.0 does, and
+  compiles it, as every unit with a contract that a loop makes partial, under
+  `-fno-finite-loops`; a unit without one is compiled as before. Refused by name are the
+  ways to bring the assumption back: `-ffinite-loops`, an LLVM option that forces an
+  attribute on a function, and a module interface or an erased header that hands such a
+  function, inline or a template, to other compiles. A `decreases` from which the loop is
+  shown to end makes each of them right again (`SPEC.md` CORRECT-007; `e2e_unending_loops`,
+  `negative_unending_loops`, `negative_erased_headers`).
 - Soundness: an expression that stands in a type, a qualifier or a template argument list
   was read as an operand of the construct that writes it. A function returning
   `static_cast<decltype(x)>(y)` was proven to return `x`, one returning `decltype(x)()`,

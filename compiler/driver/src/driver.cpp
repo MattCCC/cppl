@@ -66,7 +66,7 @@ struct UnitOutcome {
     bool failed = false;
     bool has_cppl = false;
     int exit_code = 0;
-    std::string runtime_path;
+    detail::RuntimeProgram runtime;
     // The triple that program is compiled for. Empty where it is not known.
     std::string target;
     // What the unit's verification interface records (SPEC.md TUBOUND-002).
@@ -179,7 +179,8 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.language = input.language;
     request.objective_c_words = reads_objective_c(input);
     request.profile = options.profile;
-    request.emit = {options.emit_projection, options.emit_evidence, !options.emit_interface.empty()};
+    request.emit = {options.emit_projection, options.emit_evidence, !options.emit_interface.empty(),
+                    detail::emits_module_interface(options)};
     request.imports = &imports;
     request.record_proof_states = options.command == Command::Explain;
     request.record_dependencies =
@@ -216,7 +217,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
 
     detail::PipelineOutcome result = detail::run_pipeline(request, engine);
     outcome.has_cppl = result.has_cppl || restored;
-    outcome.runtime_path = result.runtime_path;
+    outcome.runtime = {result.runtime_path, result.loops_may_not_end};
     outcome.target = std::move(result.target);
     if (restored && !result.has_cppl) {
         // It holds nothing to analyze, so nothing has asked for its target.
@@ -229,7 +230,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
         std::error_code error;
         std::filesystem::copy_file(preprocessed_path, runtime, std::filesystem::copy_options::overwrite_existing,
                                    error);
-        outcome.runtime_path = error ? preprocessed_path.string() : runtime.string();
+        outcome.runtime.path = error ? preprocessed_path.string() : runtime.string();
     }
     outcome.failed = result.failed;
     outcome.files = result.files;
@@ -299,7 +300,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
         BoundaryScan* boundaries = nullptr;
         if (request.record_dependencies)
             boundaries = &summary.boundary_scans.emplace_back(BoundaryScan{input.path});
-        detail::scan_unit(options, input, outcome.has_cppl ? outcome.runtime_path : preprocessed_path.string(),
+        detail::scan_unit(options, input, outcome.has_cppl ? outcome.runtime.path : preprocessed_path.string(),
                           result.counters.unsafe_boundaries,
                           summary.memory_safety ? summary.memory_safety->domain : ordinary,
                           summary.memory_safety ? std::string_view(result.runtime_digest) : std::string_view{},
@@ -577,7 +578,7 @@ int run_driver(int argc, const char* const* argv) {
         summary.memory_safety->domain.requested = options.profile_requests;
     }
     detail::ProofCache cache(options);
-    std::map<std::size_t, std::string> replacements;
+    detail::RuntimePrograms replacements;
     // What those are compiled for: one target, as one list of options holds for all.
     std::string target;
     detail::Results results;
@@ -631,8 +632,8 @@ int run_driver(int argc, const char* const* argv) {
             }
             continue;
         }
-        if (outcome.has_cppl && !outcome.runtime_path.empty()) {
-            replacements.emplace(input.argument_index, outcome.runtime_path);
+        if (outcome.has_cppl && !outcome.runtime.path.empty()) {
+            replacements.emplace(input.argument_index, outcome.runtime);
             target = std::move(outcome.target);
         }
         files = std::move(outcome.files);

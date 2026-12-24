@@ -184,9 +184,10 @@ revision. The checks below apply to the release commit.
   `CHANGELOG.md` with its reason. Interfaces, evidence and caches of another semantics
   are refused, never reinterpreted (`e2e_cross_tu`, `negative_cross_tu`,
   `TRUST.md` TCB-VERSION-002).
-- [ ] Erased code and symbols equal those of the handwritten C++
-  (`e2e_erasure_equivalence`), and the ABI statement of `COMPATIBILITY.md` holds for the
-  supported target.
+- [ ] Erased code and symbols equal those of the handwritten C++ compiled under
+  the same options (`e2e_erasure_equivalence`), `-fno-finite-loops` among them where a
+  contract is partial because of a loop (`SPEC.md` CORRECT-007), and the ABI statement
+  of `COMPATIBILITY.md` holds for the supported target.
 - [ ] The acceptance matrix of [RFC 0032](rfcs/0032-clang-language-interoperability.md)
   passes for its initial delivery, or `STATUS.md` names each configuration not shown.
 

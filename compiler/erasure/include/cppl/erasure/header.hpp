@@ -38,6 +38,8 @@ struct HeaderReading {
 //   - writes a construct whose erasure is a lowering to C++, not a deletion:
 //     a refinement type, a validation or a case split;
 //   - writes contract clauses on a function that is not verified;
+//   - defines a verified function with a loop that is not shown to end, which
+//     the compilers of its native consumers take to end;
 //   - spells a construct through a macro's expansion or across another file;
 //   - writes a construct around text a reading does not read;
 //   - writes a word that begins a C++L construct on a line no reading reads,

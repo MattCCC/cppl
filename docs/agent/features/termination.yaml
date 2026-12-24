@@ -16,7 +16,8 @@ summary: >
   contracts as the induction hypothesis, and the group is established whole or
   not at all. A contract is total when every loop and callee it depends on
   terminates, and a function that asks to terminate and is not is refused.
-  Measures erase; no runtime counter is added.
+  Measures erase; no runtime counter is added. A unit with a contract that a
+  loop makes partial is compiled without the assumption that its loops end.
 
 normative_sources:
   spec:
@@ -57,6 +58,7 @@ rules:
   - CORRECT-004
   - CORRECT-005
   - CORRECT-006
+  - CORRECT-007
   - LOOP-001
   - LOOP-002
   - LOOP-005
@@ -81,6 +83,8 @@ implementation:
     - compiler/frontend/include/cppl/frontend/projection.hpp
     - compiler/frontend/src/projection_declarations.cpp
     - compiler/frontend/src/projection_paths.cpp
+    - compiler/frontend/include/cppl/frontend/unmeasured_loops.hpp
+    - compiler/frontend/src/unmeasured_loops.cpp
   clang:
     - clang/src/bridge.cpp
     - clang/src/control.cpp
@@ -106,9 +110,15 @@ implementation:
     - compiler/automation/src/composition.cpp
     - compiler/automation/src/arithmetic_rewriting.cpp
     - compiler/automation/src/evidence.cpp
+  erasure:
+    - compiler/erasure/src/header.cpp
   driver:
     - compiler/driver/src/pipeline.hpp
     - compiler/driver/src/pipeline.cpp
+    - compiler/driver/src/pipeline_diagnostics.cpp
+    - compiler/driver/src/arguments.cpp
+    - compiler/driver/src/target.cpp
+    - compiler/driver/src/one_step_link.cpp
     - compiler/driver/src/driver.cpp
 
 interactions:
@@ -123,6 +133,8 @@ interactions:
   - function templates, with measures checked at each specialization
   - trust closure over a recursion group
   - erasure
+  - the assumption of C++ that a loop ends, and each option that asks for it
+  - module interfaces and erased headers, whose functions other compiles generate
 
 tests:
   positive:
@@ -132,6 +144,11 @@ tests:
     - tests/fixtures/equivalence/termination.cpp
     - tests/fixtures/partial_correctness.cpp
     - tests/fixtures/template_argument_commas.cpp
+    - tests/fixtures/unending_loops/own.cpp
+    - tests/fixtures/unending_loops/ending.cpp
+    - tests/fixtures/unending_loops/plain_interface.cpp
+    - tests/fixtures/unending_loops/measured_interface.cpp
+    - tests/fixtures/shared_headers/ending_loops.h
   negative:
     - tests/negative/bracketed_declarators.sh
     - tests/fixtures/negative/template_argument_commas/measures.cpp
@@ -160,6 +177,17 @@ tests:
     - tests/fixtures/negative/termination_template_measure.cpp
     - tests/fixtures/negative/termination_recursive_definition.cpp
     - tests/fixtures/negative/unverified_termination.cpp
+    - tests/negative/unending_loops.sh
+    - tests/fixtures/negative/unending_loops/inline_interface.cpp
+    - tests/fixtures/negative/unending_loops/constexpr_interface.cpp
+    - tests/fixtures/negative/unending_loops/template_interface.cpp
+    - tests/fixtures/negative/unending_loops/caller_interface.cpp
+    - tests/fixtures/negative/unending_loops/recursion.cpp
+    - tests/fixtures/negative/unending_loops/extern_template.cpp
+    - tests/negative/erased_headers.sh
+    - tests/fixtures/negative/shared_headers/unmeasured_inline.h
+    - tests/fixtures/negative/shared_headers/unmeasured_template.h
+    - tests/fixtures/negative/shared_headers/unmeasured_definition.h
     - tests/negative/verified_loops.sh
     - tests/negative/verified_calls.sh
     - tests/negative/verified_functions.sh
@@ -170,11 +198,13 @@ tests:
     - tests/unit/recognizer_test_declarators.cpp
     - tests/unit/trust_closure_test.cpp
     - tests/unit/lsp_server_test.cpp
+    - tests/unit/header_erasure_test.cpp
   end_to_end:
     - tests/e2e/verified_calls.sh
     - tests/e2e/termination.sh
     - tests/e2e/sequenced_calls.sh
     - tests/e2e/partial_correctness.sh
+    - tests/e2e/unending_loops.sh
     - tests/e2e/verified_loops.sh
     - tests/e2e/impossible_path.sh
     - tests/e2e/erasure_equivalence.sh
@@ -195,6 +225,9 @@ required_test_categories:
   - ghost measures
   - totality reported and each partial contract named
   - each partial contract warned about where it is compiled, with every reason, and no total one
+  - a loop that does not end runs on in the program built, in every form, at -O2
+  - every way by which Clang would assume that such a loop ends refused, by name
+  - a unit whose loops are shown to end compiled exactly as Clang compiles it
   - diagnostics naming the measures compared
   - erasure equivalence, no runtime counter
 
@@ -204,4 +237,5 @@ completion_requires:
   - a recursion group is established only when every member is proven
   - a contract is total only when every loop and callee terminates
   - a function that asks to terminate and does not is refused
+  - a function whose contract is partial because of a loop returns only where the loop ends
   - measures erase and add no runtime code

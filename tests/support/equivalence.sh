@@ -7,6 +7,10 @@
 # added parameter all show up in it, including on a path no test input takes.
 # It is text, so no object-file tool is needed to read it on any platform.
 #
+# Both are made under the same options. The compiler adds one of its own,
+# `-fno-finite-loops`, to a unit with a loop that no `decreases` shows to end
+# (SPEC.md CORRECT-007), so the twin of such a unit is compiled with it too.
+#
 # The one line removed is the `.file` directive ELF assembly opens with. It
 # names the source file, and the two sides of a comparison are compiled from
 # differently named files on purpose.

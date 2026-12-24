@@ -107,9 +107,10 @@ compared() {
         echo "the directives unit ($standard) and its reference behave differently" >&2
         exit 1
     fi
+    # The compiler adds the option for the loop in `count` (SPEC.md CORRECT-007).
     for level in -O0 -O2; do
         assembly "$base$level.cppl" "$CPPL" "-std=$standard" "$level" "$fixture"
-        assembly "$base$level.reference" "$CLANG" "-std=$standard" "$level" "$reference"
+        assembly "$base$level.reference" "$CLANG" "-std=$standard" "$level" -fno-finite-loops "$reference"
         same_code "directives ($standard, $level)" "$base$level.cppl" "$base$level.reference"
     done
 }
