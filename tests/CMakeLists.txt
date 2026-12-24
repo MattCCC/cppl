@@ -2115,6 +2115,10 @@ set_tests_properties(formal_replay_build_snapshot PROPERTIES
 cppl_add_unit_test(unit_evidence_authority_test unit/evidence_authority_test.cpp)
 target_link_libraries(unit_evidence_authority_test PRIVATE cppl_driver)
 
+cppl_add_unit_test(unit_code_meaning_test unit/code_meaning_test.cpp)
+target_include_directories(unit_code_meaning_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_code_meaning_test PRIVATE cppl_driver)
+
 add_test(NAME formal_capture_ledgers
          COMMAND bash "${CPPL_BOUNDED}" bash
                  "${CMAKE_CURRENT_SOURCE_DIR}/formal/capture_ledgers.sh")

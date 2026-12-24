@@ -49,6 +49,7 @@ add_library(cppl_driver STATIC
     src/arguments.cpp
     src/buffer_compile.cpp
     src/claims.cpp
+    src/code_meaning.cpp
     src/crash.cpp
     src/dependencies.cpp
     src/domain_preprocessing.cpp
@@ -58,9 +59,11 @@ add_library(cppl_driver STATIC
     src/explain.cpp
     src/explain_states.cpp
     src/floating_target.cpp
+    src/function_code.cpp
     src/header_erasure.cpp
     src/help.cpp
     src/interface_io.cpp
+    src/ir_text.cpp
     src/library_binding.cpp
     src/link_binding.cpp
     src/math_collection_values.cpp
@@ -116,6 +119,7 @@ add_library(cppl_driver STATIC
     src/termination_evidence.cpp
     src/trust_report.cpp
     src/trust_report_text.cpp
+    src/unit_code.cpp
     src/version.cpp
     src/withdrawal.cpp)
 
