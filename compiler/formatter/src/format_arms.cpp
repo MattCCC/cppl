@@ -17,8 +17,7 @@
 namespace cppl::formatter {
 
 using detail::apply_expression_edits;
-using detail::binds_value;
-using detail::canonical_let_header;
+using detail::canonical_premise_header;
 using detail::canonical_statement_header;
 using detail::end_column;
 using detail::gap_begin;
@@ -28,6 +27,7 @@ using detail::GapComments;
 using detail::keeps_every_byte;
 using detail::kIndentWidth;
 using detail::nested_block;
+using detail::one_line_header;
 using detail::spans_overlap;
 
 namespace detail {
@@ -36,16 +36,24 @@ source::ByteSpan nested_block(const frontend::ProofStatement& statement) {
     return statement.arms_span.length != 0 ? statement.arms_span : statement.body_span;
 }
 
-bool binds_value(const frontend::ProofStatement& statement) {
-    return statement.kind == frontend::ProofStatementKind::Let && statement.value.length != 0;
+CpplStatement one_line_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                              const frontend::ProofStatement& statement) {
+    if (statement.kind == frontend::ProofStatementKind::Assume) {
+        return {statement.span, CpplStatement::Form::Name};
+    }
+    if (statement.kind == frontend::ProofStatementKind::Let && statement.value.length != 0) {
+        const std::size_t begin = statement.span.offset;
+        return {{begin, gap_begin(text, comments, statement.value.offset) - begin}, CpplStatement::Form::Assignment};
+    }
+    return {};
 }
 
-// A binding's header: `let h : P =` with the written annotation kept byte for
-// byte, or `let h =` when none is written. A comment between two of its words
-// stays between them.
-std::string canonical_let_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
-                                 const frontend::ProofStatement& statement, std::size_t column) {
-    std::string header = "let";
+// `assume h : P;`, or a binding's header: `let h : P =`, or `let h =` where no
+// annotation is written. The proposition is kept byte for byte, and a comment
+// between two words stays between them.
+std::string canonical_premise_header(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                     const frontend::ProofStatement& statement, std::size_t column) {
+    std::string header(text.substr(statement.keyword.offset, statement.keyword.length));
     std::size_t cursor = statement.keyword.end();
     // `word` at `offset`, after what stands between it and the word before it.
     const auto append = [&](std::size_t offset, std::string_view word) {
@@ -58,7 +66,16 @@ std::string canonical_let_header(std::string_view text, const std::vector<source
         append(gap_end(text, comments, cursor), ":");
         append(statement.proposition.offset, text.substr(statement.proposition.offset, statement.proposition.length));
     }
-    append(gap_end(text, comments, cursor), "=");
+    const std::size_t last = gap_end(text, comments, cursor);
+    if (statement.kind == frontend::ProofStatementKind::Let) {
+        append(last, "=");
+        return header;
+    }
+    header += gap_on_line(text, comments, cursor, last, column + kIndentWidth);
+    if (!ends_in_line_comment(text, comments, last)) {
+        header.pop_back(); // no space parts a `;` from what it ends
+    }
+    header += ';';
     return header;
 }
 
@@ -74,7 +91,7 @@ std::string canonical_statement_header(std::string_view text, const std::vector<
                                        const frontend::ProofStatement& statement, std::size_t column) {
     if (statement.kind == frontend::ProofStatementKind::Let) {
         const std::size_t brace = statement.body_span.offset;
-        return canonical_let_header(text, comments, statement, column) +
+        return canonical_premise_header(text, comments, statement, column) +
                gap_on_line(text, comments, gap_begin(text, comments, brace), brace, column);
     }
     std::string header(text.substr(statement.keyword.offset, statement.keyword.length));
@@ -118,17 +135,17 @@ void collect_block_statements(std::string_view text, const std::vector<source::B
     using Form = CpplStatement::Form;
     const auto collect = [&](const std::vector<frontend::ProofStatement>& held) {
         for (const frontend::ProofStatement& nested : held) {
-            const std::size_t begin = nested.span.offset;
             if (nested_block(nested).length != 0) {
                 statements.push_back({nested_block(nested), Form::Block});
                 collect_block_statements(text, comments, nested, statements);
-            } else if (binds_value(nested)) {
-                const std::size_t value = gap_begin(text, comments, nested.value.offset);
-                statements.push_back({{begin, value - begin}, Form::Assignment});
-                statements.push_back({{value, nested.span.end() - value}, Form::Written});
-            } else if (nested.proposition.length == 0) {
-                statements.push_back({nested.span, Form::Written});
+                continue;
             }
+            const CpplStatement header = one_line_header(text, comments, nested);
+            if (header.span.length != 0) {
+                statements.push_back(header);
+            }
+            const std::size_t rest = nested.span.offset + header.span.length;
+            statements.push_back({{rest, nested.span.end() - rest}, Form::Written});
         }
     };
     for (const frontend::ProofArm& arm : statement.arms) {
@@ -239,10 +256,12 @@ std::string canonical_body_block(std::string_view text, const std::vector<source
             laid_out += header;
             laid_out +=
                 canonical_arm_block(text, comments, statement, body_column, end_column(header, body_column), cpp_edits);
-        } else if (binds_value(statement)) {
-            laid_out += canonical_let_header(text, comments, statement, body_column);
-            const std::size_t equals = gap_begin(text, comments, statement.value.offset) - 1;
-            laid_out += laid_out_from(text, statement, equals, cpp_edits).substr(1); // past the header's `=`
+        } else if (const source::ByteSpan header = one_line_header(text, comments, statement).span;
+                   header.length != 0) {
+            laid_out += canonical_premise_header(text, comments, statement, body_column);
+            // What follows the last byte of the header: the right-hand side of
+            // a binding after its `=`, nothing after the `;` of an assumption.
+            laid_out += laid_out_from(text, statement, header.end() - 1, cpp_edits).substr(1);
         } else {
             laid_out += laid_out_from(text, statement, statement.span.offset, cpp_edits);
         }

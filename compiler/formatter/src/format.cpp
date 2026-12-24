@@ -22,8 +22,7 @@ namespace cppl::formatter {
 
 using detail::apply_expression_edits;
 using detail::ArmRegion;
-using detail::binds_value;
-using detail::canonical_let_header;
+using detail::canonical_premise_header;
 using detail::canonical_statement_header;
 using detail::ClauseRegion;
 using detail::collect_arm_regions;
@@ -35,7 +34,6 @@ using detail::CpplStatement;
 using detail::declaration_start;
 using detail::directive_spells_cppl;
 using detail::format_expression_spans;
-using detail::gap_begin;
 using detail::gap_on_line;
 using detail::has_cppl_only_syntax;
 using detail::keeps_every_byte;
@@ -50,6 +48,7 @@ using detail::make_arm_edit;
 using detail::make_clause_edit;
 using detail::make_proves_edit;
 using detail::nested_block;
+using detail::one_line_header;
 using detail::operator_joints;
 using detail::operators_as_no_declarators;
 using detail::predicate_text;
@@ -95,13 +94,15 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
             all_arm_regions.push_back(ArmRegion{&split.statement});
         }
     }
-    // A binding of a right-hand side at the top of a proof. One inside a nested
-    // block is laid out with that block (`make_arm_edit`).
-    std::vector<const frontend::ProofStatement*> bindings;
+    // The assumptions and the bindings of a right-hand side at the top of a
+    // proof, each with its header. One inside a nested block is laid out with
+    // that block (`make_arm_edit`).
+    std::vector<std::pair<const frontend::ProofStatement*, CpplStatement>> premises;
     for (const frontend::ProofDeclaration& proof : syntax.proofs) {
         for (const frontend::ProofStatement& statement : proof.statements) {
-            if (binds_value(statement)) {
-                bindings.push_back(&statement);
+            const CpplStatement header = one_line_header(request.text, stream.comments(), statement);
+            if (header.span.length != 0) {
+                premises.emplace_back(&statement, header);
             }
         }
     }
@@ -222,43 +223,23 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         cppl_spans.push_back(widen_over_whitespace(request.text, region.span));
     }
     // A statement is withheld from its keyword on, a binding of a right-hand
-    // side up to its `=`: the header may stand on the lines above the '{'. The
-    // line breaks and the indentation before the keyword are clang-format's.
+    // side up to its `=`: the header may stand on the lines above the '{', and
+    // the proposition it states is C++L (`==>`, `forall (T x) { P }`) that
+    // clang-format would respace as C++. The line breaks and the indentation
+    // before the keyword are clang-format's.
     std::vector<CpplStatement> statements;
     for (const ArmRegion& region : all_arm_regions) {
         const std::size_t keyword = region.statement->keyword.offset;
         statements.push_back({{keyword, nested_block(*region.statement).end() - keyword}});
     }
-    for (const frontend::ProofStatement* binding : bindings) {
-        const std::size_t keyword = binding->keyword.offset;
-        const std::size_t end = gap_begin(request.text, stream.comments(), binding->value.offset);
-        statements.push_back({{keyword, end - keyword}, CpplStatement::Form::Assignment});
+    for (const auto& [statement, header] : premises) {
+        statements.push_back(header);
     }
     for (const CpplStatement& statement : statements) {
         cppl_spans.push_back(statement.span);
     }
     for (const ArmRegion& region : all_arm_regions) {
         collect_block_statements(request.text, stream.comments(), *region.statement, statements);
-    }
-    // The proposition `assume` or `let` states is C++L syntax (`==>`,
-    // `forall (T x) { P }`) that clang-format would respace as C++, so it is
-    // withheld byte for byte; the statement's line is still indented.
-    const auto withhold_propositions = [&](auto&& self,
-                                           const std::vector<frontend::ProofStatement>& statements) -> void {
-        for (const frontend::ProofStatement& statement : statements) {
-            if ((statement.kind == frontend::ProofStatementKind::Assume ||
-                 statement.kind == frontend::ProofStatementKind::Let) &&
-                statement.proposition.length != 0) {
-                cppl_spans.push_back(statement.proposition);
-            }
-            for (const frontend::ProofArm& arm : statement.arms) {
-                self(self, arm.statements);
-            }
-            self(self, statement.body);
-        }
-    };
-    for (const frontend::ProofDeclaration& proof : syntax.proofs) {
-        withhold_propositions(withhold_propositions, proof.statements);
     }
 
     // clang-format lays a macro's body out as C++, parting C++L's implication
@@ -321,8 +302,8 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
             edits.push_back(std::move(*edit));
         }
     }
-    // The header of a statement, from its keyword: `cases f {`, `let h : P = {`
-    // or, up to the right-hand side, `let h : P =`.
+    // The header of a statement, from its keyword: `cases f {`, `let h : P = {`,
+    // `assume h : P;` or, up to the right-hand side, `let h : P =`.
     const auto lay_out_header = [&](source::ByteSpan header, std::string replacement) {
         if (stream.spelling(header) != replacement) {
             edits.push_back({header, std::move(replacement)});
@@ -352,13 +333,11 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
             {keyword, block.offset - keyword},
             canonical_statement_header(request.text, stream.comments(), statement, region.declaration_column));
     }
-    for (const frontend::ProofStatement* binding : bindings) {
-        const std::size_t keyword = binding->keyword.offset;
-        const source::ByteSpan header{keyword,
-                                      gap_begin(request.text, stream.comments(), binding->value.offset) - keyword};
-        if (overlaps_request(header)) {
-            laid_out.push_back({header, CpplStatement::Form::Assignment});
-            lay_out_header(header, canonical_let_header(request.text, stream.comments(), *binding, columns[keyword]));
+    for (const auto& [statement, header] : premises) {
+        if (overlaps_request(header.span)) {
+            laid_out.push_back(header);
+            lay_out_header(header.span, canonical_premise_header(request.text, stream.comments(), *statement,
+                                                                 columns[header.span.offset]));
         }
     }
 

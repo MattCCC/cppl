@@ -1,14 +1,17 @@
-// Formatter tests (formatter_test): the four `let` forms of GRAMMAR.md 5 and
-// the member and index notation of mathematical units. A binding's header is
-// `let h : P = ` or `let h = `, its annotation kept as written, its right-hand
-// side laid out as C++; formatting changes whitespace only, keeps every
-// comment and is idempotent.
+// Formatter tests (formatter_test): `assume` and the four `let` forms of
+// GRAMMAR.md 5 and the member and index notation of mathematical units. An
+// assumption is `assume h : P;` and a binding's header `let h : P = ` or
+// `let h = `, what is stated kept as written, the right-hand side of a binding
+// laid out as C++; formatting changes whitespace only, keeps every comment and
+// is idempotent.
 
 #include "cppl/formatter/format.hpp"
 #include "cppl/testing/test.hpp"
 #include "formatter_test_support.hpp"
 
+#include <array>
 #include <string>
+#include <string_view>
 
 using namespace formatter_test_detail;
 
@@ -51,6 +54,106 @@ CPPL_TEST(a_binding_proposition_with_connectives_is_kept_byte_for_byte) {
                                                  "}\n");
     CPPL_CHECK(formatted.find("\n    let w : (x==x ==> x==x) = lemma(x);\n") != std::string::npos);
     CPPL_CHECK(formatted.find("\n    let e : x==x <==> x==x = same(x);\n") != std::string::npos);
+}
+
+// The spellings of one assumption: without a space on either side of the colon
+// or on one side only, with more than one, and with each word on its own line.
+constexpr auto kAssumptions = std::to_array<std::string_view>({"assume h:x  ==0u;", "assume h :x  ==0u;",
+                                                               "assume h: x  ==0u;", "assume  h  :  x  ==0u  ;",
+                                                               "assume h : x  ==0u ;", "assume\n h\n  :\nx  ==0u\n;"});
+
+// SPEC: PROOF-008
+// An assumption is `assume h : P;`, a space on both sides of its colon and none
+// before its `;`, however it is written, and what it states is kept as written.
+CPPL_TEST(an_assumption_at_the_top_of_a_proof_has_a_space_on_both_sides_of_its_colon) {
+    for (const std::string_view assumption : kAssumptions) {
+        CPPL_CHECK_EQ(
+            formatted_once("proof p(unsigned x) proves(x==0u==>x==0u){\n" + std::string(assumption) + "exact h;}\n"),
+            "proof p(unsigned x)\n"
+            "    proves (x == 0u ==> x == 0u)\n"
+            "{\n"
+            "    assume h : x  ==0u;\n"
+            "    exact h;\n"
+            "}\n");
+    }
+}
+
+// SPEC: CASE-006 PROOF-008
+// One in an arm is written as one at the top of a proof's body is.
+CPPL_TEST(an_assumption_in_an_arm_has_a_space_on_both_sides_of_its_colon) {
+    for (const std::string_view assumption : kAssumptions) {
+        CPPL_CHECK_EQ(formatted_once("proof p(bool b,unsigned x) proves(x==x){\n"
+                                     "cases b{true=>{" +
+                                     std::string(assumption) +
+                                     "exact h;}\n"
+                                     "false=>{refl;}}\n"
+                                     "}\n"),
+                      "proof p(bool b, unsigned x)\n"
+                      "    proves (x == x)\n"
+                      "{\n"
+                      "    cases b {\n"
+                      "        true => {\n"
+                      "            assume h : x  ==0u;\n"
+                      "            exact h;\n"
+                      "        }\n"
+                      "\n"
+                      "        false => {\n"
+                      "            refl;\n"
+                      "        }\n"
+                      "    }\n"
+                      "}\n");
+    }
+}
+
+// SPEC: PROOF-008 PROOF-012
+// So is one in the body of a binding.
+CPPL_TEST(an_assumption_in_a_bindings_body_has_a_space_on_both_sides_of_its_colon) {
+    for (const std::string_view assumption : kAssumptions) {
+        CPPL_CHECK_EQ(formatted_once("proof p(unsigned x) proves(x==x){\n"
+                                     "let k:x==0u ==> x==0u={" +
+                                     std::string(assumption) +
+                                     "exact h;}\n"
+                                     "refl;}\n"),
+                      "proof p(unsigned x)\n"
+                      "    proves (x == x)\n"
+                      "{\n"
+                      "    let k : x==0u ==> x==0u = {\n"
+                      "        assume h : x  ==0u;\n"
+                      "        exact h;\n"
+                      "    }\n"
+                      "    refl;\n"
+                      "}\n");
+    }
+}
+
+// SPEC: PROOF-008
+// A unit whose assumptions are canonical gets no edit, whatever they state: a
+// proposition of C++L or one over several lines.
+CPPL_TEST(a_canonical_assumption_gets_no_edit) {
+    const std::string canonical = "proof p(bool b, unsigned x)\n"
+                                  "    proves (x == x)\n"
+                                  "{\n"
+                                  "    assume h : x == 0u; // as given\n"
+                                  "    assume i : forall(unsigned k){k==k}==>  b;\n"
+                                  "    cases b {\n"
+                                  "        true => {\n"
+                                  "            assume j : x == 0u ||\n"
+                                  "                       x == 1u;\n"
+                                  "            refl;\n"
+                                  "        }\n"
+                                  "\n"
+                                  "        false => {\n"
+                                  "            let k : x == x = {\n"
+                                  "                assume l : ::none(x);\n"
+                                  "                refl;\n"
+                                  "            }\n"
+                                  "            exact k;\n"
+                                  "        }\n"
+                                  "    }\n"
+                                  "}\n";
+    const formatter::FormatResult result = document_result(canonical);
+    CPPL_CHECK(result.ok);
+    CPPL_CHECK(result.edits.empty());
 }
 
 CPPL_TEST(bindings_in_a_mathematical_law_body_use_every_form) {

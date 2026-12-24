@@ -223,6 +223,58 @@ CPPL_TEST(comments_in_a_bindings_header_stay_between_its_words) {
                   "}\n");
 }
 
+// SPEC: PROOF-008
+// Between any two words of an assumption and before its `;`, at the top of a
+// proof's body and in an arm. What follows a line comment begins the next line,
+// one level in.
+CPPL_TEST(comments_in_an_assumption_stay_between_its_words) {
+    CPPL_CHECK_EQ(formatted_once("proof p(unsigned x) proves(x==x){\n"
+                                 "assume/* a */h/* b */:/* c */x==0u/* d */;\n"
+                                 "assume // e\n"
+                                 "i // f\n"
+                                 ": // g\n"
+                                 "x==0u // h\n"
+                                 "; // i\n"
+                                 "induction x{zero=>{assume  /* j */  z  /* k */:x==0u  /* l */  ;refl;}\n"
+                                 "successor(y)=>{assume s// m\n"
+                                 ":y==y// n\n"
+                                 ";refl;}}}\n"),
+                  "proof p(unsigned x)\n"
+                  "    proves (x == x)\n"
+                  "{\n"
+                  "    assume /* a */ h /* b */ : /* c */ x==0u /* d */;\n"
+                  "    assume // e\n"
+                  "        i // f\n"
+                  "        : // g\n"
+                  "        x==0u // h\n"
+                  "        ; // i\n"
+                  "    induction x {\n"
+                  "        zero => {\n"
+                  "            assume /* j */ z /* k */ : x==0u /* l */;\n"
+                  "            refl;\n"
+                  "        }\n"
+                  "\n"
+                  "        successor(y) => {\n"
+                  "            assume s // m\n"
+                  "                : y==y // n\n"
+                  "                ;\n"
+                  "            refl;\n"
+                  "        }\n"
+                  "    }\n"
+                  "}\n");
+}
+
+// SPEC: PROOF-008
+// After an assumption over two lines, too long for one, there is room for a
+// comment on the second: it stays there whole.
+CPPL_TEST(the_comment_after_an_assumption_over_two_lines_stays_whole) {
+    const std::string first = "    assume h : " + std::string(80, 'a') + " &&\n";
+    const std::string second = std::string(15, ' ') + std::string(70, 'b');
+    const std::string head = "proof p(unsigned x)\n    proves (x == x)\n{\n";
+    CPPL_CHECK_EQ(formatted_once(head + first + second + "   ;   // as it was given above\n    refl;\n}\n"),
+                  head + first + second + "; // as it was given above\n    refl;\n}\n");
+}
+
 // SPEC: CASE-004 CASE-006
 // Before and after the arrow of an arm and between the words of an omission.
 // Binders with a comment among them are used as written.

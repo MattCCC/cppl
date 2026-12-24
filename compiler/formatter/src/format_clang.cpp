@@ -278,10 +278,12 @@ class ConnectiveScratch {
 // join to the line before. A statement of C++L would leave a gap no C++ body
 // has, `if (b)` without a body, and what follows it would be laid out as part
 // of the statement before it. So a C++ statement stands for it: a loop for one
-// that holds a block, from its keyword to its '}', and for a binding up to its
-// right-hand side an assignment to a name as wide as its header, around the
-// header's comments. The blocks inside that block keep their braces, which say
-// how deep what they hold stands, and the C++ in them is given as written.
+// that holds a block, from its keyword to its '}', for an assumption a name
+// whose last line is as wide as its own, where a comment may follow it, and for
+// a binding up to its right-hand side an assignment to a name as wide as its
+// header, around the header's comments. The blocks inside that block keep their
+// braces, which say how deep what they hold stands, and the C++ in them is
+// given as written.
 std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>& comments,
                      const std::vector<source::ByteSpan>& excluded,
                      const std::vector<detail::CpplStatement>& statements) {
@@ -309,6 +311,13 @@ std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>&
                 copy.replace(span.offset, kLoop.size(), kLoop);
                 copy[last] = '}';
                 break;
+            case Form::Name: {
+                const std::size_t line = last - detail::line_start_column(text, last);
+                copy[span.offset] = 'x';
+                fill(std::max(span.offset, text.find_first_not_of(" \t", line)), last, 'x');
+                copy[last] = ';';
+                break;
+            }
             case Form::Assignment:
                 fill(span.offset, detail::gap_begin(text, comments, last), 'x');
                 copy[last] = '=';

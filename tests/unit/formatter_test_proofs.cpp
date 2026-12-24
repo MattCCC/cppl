@@ -250,6 +250,31 @@ CPPL_TEST(a_statement_in_an_arm_is_laid_out_as_one_of_a_proofs_body) {
         "}\n");
 }
 
+// SPEC: CASE-006
+// An induction without arms has a subject and no block, and in an arm it is
+// laid out as at the top of a proof's body.
+CPPL_TEST(an_induction_without_arms_is_laid_out_in_an_arm_too) {
+    CPPL_CHECK_EQ(formatted_once("proof p(bool b,unsigned x) proves(x==x){\n"
+                                 "cases b{true=>{induction   x  ;}\n"
+                                 "false=>{refl;}}\n"
+                                 "induction   x  ;\n"
+                                 "}\n"),
+                  "proof p(bool b, unsigned x)\n"
+                  "    proves (x == x)\n"
+                  "{\n"
+                  "    cases b {\n"
+                  "        true => {\n"
+                  "            induction x;\n"
+                  "        }\n"
+                  "\n"
+                  "        false => {\n"
+                  "            refl;\n"
+                  "        }\n"
+                  "    }\n"
+                  "    induction x;\n"
+                  "}\n");
+}
+
 // A string literal is never parted: clang-format would write one its line has
 // no room for as two, and this layer adds no byte.
 CPPL_TEST(a_long_string_literal_in_an_arm_stays_whole) {
