@@ -15106,6 +15106,11 @@ It is not permission to ignore a C++ rule omitted from the examples.
 ## T.11 misaligned access
 
 - [DEFINEDBEHAVIOR-011] The verifier MUST prove alignment required by the accessed type/operation.
+- A packed class, and an alignment that a variable or an alias states, may place storage
+  at a lower alignment than its type has. Reading, writing or copying it by its name
+  requires the alignment it has there. A reference or a pointer to it, a call of a member
+  function on it, and a function of its class that creates, assigns or destroys it there
+  require the alignment of the type.
 - The obligation is path-sensitive and is owed only on runtime paths that evaluate the
   operation, preserving ordinary C++ short-circuiting and control flow.
 - A proof that ignores the operation result does not remove the defined-behavior

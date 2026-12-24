@@ -17,19 +17,10 @@ struct __attribute__((packed)) Packed {
     Inner inner;
 };
 
-typedef unsigned Aligned __attribute__((aligned(16)));
-
 verified void clear(Inner& object)
     ensures (object.value == 0u)
 {
     object.value = 0u;
-}
-
-verified void clear_aligned(Aligned* place)
-    expects (writable(place))
-    ensures (*place == 0u)
-{
-    *place = 0u;
 }
 
 verified unsigned false_reference_into_a_packed_object()
@@ -45,14 +36,6 @@ verified unsigned false_member_call_on_a_packed_object()
 {
     Packed packed{'a', {1u}};
     return packed.inner.read();
-}
-
-verified unsigned false_less_aligned_argument()
-    ensures (result == 0u)
-{
-    unsigned plain[3] = {1u, 1u, 1u};
-    clear_aligned(&plain[1]);
-    return plain[1];
 }
 
 // Reading and writing the member by value lets the compiler use what it knows.

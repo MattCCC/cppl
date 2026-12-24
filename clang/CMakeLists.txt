@@ -76,6 +76,7 @@ add_library(cppl_clang STATIC
     src/numeric_functions.cpp
     src/loops.cpp
     src/lowering.cpp
+    src/misaligned_storage.cpp
     src/nested_calls.cpp
     src/nested_effects.cpp
     src/object_parts.cpp

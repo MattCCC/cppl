@@ -1595,6 +1595,12 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   reason are a pointer or a reference to an alias that is aligned better than
   its type, and the attributes `align_value`, `leaf` and `noescape`
   (DECLCOVER-021, `negative_assumed_storage`).
+- A reference or a pointer to a member of a packed class is refused, and so is a
+  call of a member function on one and an object with a constructor of its own
+  created there. What each does is compiled for the alignment of the type, which
+  the member does not have, so the access was undefined where the proof said it
+  was not. Reading, writing and copying such a member by its name is verified as
+  before (DEFINEDBEHAVIOR-011, `negative_packed_members`).
 - The init-statement of a range-based `for`, `for (init; x : range)`, is read
   where it stands: such a loop is verified, and in an unsafe block what the
   statement writes is no longer missed. A claim about a variable written only
