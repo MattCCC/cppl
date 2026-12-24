@@ -181,8 +181,8 @@ namespace {
 
 // What the specialization `written` of `alias_template` gives for `named`,
 // `const` aside, where that is a parameter of the template, or its pack, whose
-// first argument this is, and `named` otherwise.
-CXType given_for(CXCursor alias_template, CXType named, CXType written) {
+// first argument this is. Nothing otherwise.
+std::optional<CXType> given_for(CXCursor alias_template, CXType named, CXType written) {
     const auto canonical = [](CXType type) {
         return take(clang_getTypeSpelling(clang_getUnqualifiedType(clang_getCanonicalType(type))));
     };
@@ -199,7 +199,7 @@ CXType given_for(CXCursor alias_template, CXType named, CXType written) {
         }
         ++at;
     }
-    return named;
+    return std::nullopt;
 }
 
 // Whether `spelled` is the canonical type `element`, to which an alias template
@@ -295,9 +295,14 @@ std::optional<WrittenType> computed_from(CXCursor owner, CXType written) {
 // specialization gives the canonical argument, and a refinement it hides is
 // refused where it is written (library_arguments.cpp). An invalid type where the
 // spelling is not followed.
-CXType written_element_type(CXCursor owner, CXType written) {
-    constexpr CXType kUnfollowed{CXType_Invalid, {nullptr, nullptr}};
+//
+// The owner given with it writes the element as an argument of the template
+// that its own type is a specialization of. That need not be `owner`: an alias
+// template may name the element itself, whatever its arguments are.
+WrittenType written_element_type(CXCursor owner, CXType written) {
+    const WrittenType kUnfollowed{clang_getNullCursor(), {CXType_Invalid, {nullptr, nullptr}}};
     const CXType element = first_argument(written);
+    const WrittenType canonical{clang_getNullCursor(), element};
     for (unsigned step = 0; step < kMaxExpressionDepth && element.kind != CXType_Invalid; ++step) {
         if (written.kind == CXType_LValueReference || written.kind == CXType_RValueReference) {
             written = clang_getPointeeType(written);
@@ -316,7 +321,7 @@ CXType written_element_type(CXCursor owner, CXType written) {
         // A substituted template parameter leads to no declaration, and
         // `decltype` of an expression to none either.
         if (clang_getCursorKind(declaration) == CXCursor_NoDeclFound)
-            return spelled_canonically(written) ? element : kUnfollowed;
+            return spelled_canonically(written) ? canonical : kUnfollowed;
         const auto family = written_family(owner, written, declaration, std::nullopt);
         if (family && clang_getCursorKind(*family) == CXCursor_TypeAliasTemplateDecl) {
             const auto parts = children_of(*family);
@@ -324,9 +329,11 @@ CXType written_element_type(CXCursor owner, CXType written) {
             if (alias == parts.end())
                 return kUnfollowed;
             // The pattern spells the element, or the parameter that is it.
-            const CXType named = written_element_type(*alias, clang_getTypedefDeclUnderlyingType(*alias));
-            const CXType given = named.kind == CXType_Invalid ? named : given_for(*family, named, written);
-            return spells(given, element) ? given : kUnfollowed;
+            const WrittenType named = written_element_type(*alias, clang_getTypedefDeclUnderlyingType(*alias));
+            const auto given =
+                named.type.kind == CXType_Invalid ? std::nullopt : given_for(*family, named.type, written);
+            const WrittenType held = given ? WrittenType{owner, *given} : named;
+            return spells(held.type, element) ? held : kUnfollowed;
         }
         const CXType underlying = clang_getTypedefDeclUnderlyingType(declaration);
         if (underlying.kind != CXType_Invalid) {
@@ -337,8 +344,8 @@ CXType written_element_type(CXCursor owner, CXType written) {
         // Only a type spelled with the name of the class has the arguments of it.
         const CXType argument = clang_Type_getTemplateArgumentAsType(written, 0);
         if (family && template_name(written) == take(clang_getCursorSpelling(declaration)) && spells(argument, element))
-            return argument;
-        return clang_Cursor_isNull(owner) != 0 ? element : kUnfollowed;
+            return {owner, argument};
+        return clang_Cursor_isNull(owner) != 0 ? canonical : kUnfollowed;
     }
     return kUnfollowed;
 }

@@ -164,7 +164,7 @@ std::optional<Expr> BodyLowering::lower_range_for(CXCursor statement, const Cont
             return reject("loop variable '" + variable + "' has type '" + type.spelling + "', which is not modeled");
         }
         if (refinements != nullptr) {
-            auto resolved = refinements_of(range.variable, value_type, *refinements);
+            auto resolved = value_refinements(range.variable, *refinements);
             if (!resolved) {
                 return reject(resolved.error().message);
             }

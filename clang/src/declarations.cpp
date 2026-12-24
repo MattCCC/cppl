@@ -304,11 +304,7 @@ std::expected<std::vector<Refinement>, std::string> declared_refinements(CXCurso
     if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr) {
         return std::vector<Refinement>{};
     }
-    const CXCursor declared = clang_getCursorReferenced(named);
-    const CXType written = clang_getCursorType(declared);
-    const CXTypeKind spelled = clang_getCanonicalType(written).kind;
-    const bool reference = spelled == CXType_LValueReference || spelled == CXType_RValueReference;
-    auto resolved = refinements_of(declared, reference ? reference_value_type(written) : written, known);
+    auto resolved = value_refinements(clang_getCursorReferenced(named), known);
     if (!resolved) {
         return std::unexpected(std::move(resolved.error().message));
     }
@@ -420,7 +416,7 @@ std::optional<Expr> BodyLowering::lower_object_reference(CXCursor declaration, c
                       "' outside its extent, which is undefined (SPEC.md DEFINEDBEHAVIOR-006)");
     }
     if (refinements != nullptr) {
-        auto stated = refinements_of(declaration, reference_value_type(clang_getCursorType(declaration)), *refinements);
+        auto stated = value_refinements(declaration, *refinements);
         if (!stated) {
             return reject(stated.error().message);
         }
@@ -454,10 +450,7 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
     // refined_objects.cpp).
     Type object = type;
     if (refinements != nullptr) {
-        const CXType written = clang_getCursorType(declaration);
-        const CXTypeKind spelled = clang_getCanonicalType(written).kind;
-        const bool reference = spelled == CXType_LValueReference || spelled == CXType_RValueReference;
-        auto resolved = refinements_of(declaration, reference ? reference_value_type(written) : written, *refinements);
+        auto resolved = value_refinements(declaration, *refinements);
         if (!resolved) {
             return reject(resolved.error().message);
         }
@@ -753,7 +746,7 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         return reject(unmodeled_local(declaration, name, type.spelling));
     }
     if (refinements != nullptr) {
-        auto resolved = refinements_of(declaration, value_type, *refinements);
+        auto resolved = value_refinements(declaration, *refinements);
         if (!resolved)
             return reject(resolved.error().message);
         type.refinements = std::move(*resolved);

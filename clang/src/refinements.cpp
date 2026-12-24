@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <span>
@@ -116,6 +117,14 @@ CXCursor owning_alias_template(CXCursor alias) {
             break;
     }
     return found;
+}
+
+// The alias an alias template makes one of its specializations by, the null
+// cursor where it states none.
+CXCursor pattern_of(CXCursor alias_template) {
+    const auto parts = children_of(alias_template);
+    const auto alias = std::ranges::find(parts, CXCursor_TypeAliasDecl, clang_getCursorKind);
+    return alias == parts.end() ? clang_getNullCursor() : *alias;
 }
 
 IndexBindings index_bindings(CXCursor alias_template, const std::vector<source::RefinementIndex>& arguments) {
@@ -224,8 +233,54 @@ struct ExactIndexApplication {
     std::optional<std::vector<source::RefinementIndex>> arguments;
 };
 
+// Where the types and templates that `parts` of a declaration name stand in its
+// text, in order. One that `::` follows, with its arguments, is a scope of the
+// next.
+std::vector<unsigned> named_types(const std::vector<CXCursor>& parts, const IndexTokens& written) {
+    const auto& tokens = written.tokens;
+    // Past the expression that begins at a token, whose `<` and `>` are its own.
+    const auto past = [&](std::size_t at) {
+        for (const auto part : parts) {
+            const auto range =
+                clang_isExpression(clang_getCursorKind(part)) ? index_extent(part, written.file) : std::nullopt;
+            if (range && range->first == tokens[at].begin) {
+                while (at < tokens.size() && tokens[at].begin < range->second)
+                    ++at;
+                return at;
+            }
+        }
+        return at + 1;
+    };
+    std::vector<unsigned> names;
+    unsigned scope = 0; // where the scope read last ends
+    for (const auto part : parts) {
+        const auto kind = clang_getCursorKind(part);
+        unsigned offset = 0;
+        clang_getFileLocation(clang_getCursorLocation(part), nullptr, nullptr, nullptr, &offset);
+        if ((kind != CXCursor_TypeRef && kind != CXCursor_TemplateRef) || offset < scope)
+            continue;
+        auto next = static_cast<std::size_t>(
+                        std::distance(tokens.begin(), std::ranges::find(tokens, offset, &IndexTokens::Token::begin))) +
+                    1;
+        int open = next < tokens.size() && tokens[next].spelling == "<" ? 1 : 0;
+        for (next += static_cast<std::size_t>(open); open > 0 && next < tokens.size();) {
+            const auto& token = tokens[next].spelling;
+            open += token == "<" ? 1 : token == ">" ? -1 : token == ">>" ? -2 : 0;
+            next = past(next);
+        }
+        if (next < tokens.size() && tokens[next].spelling == "::")
+            scope = tokens[next].begin;
+        else
+            names.push_back(offset);
+    }
+    return names;
+}
+
+// The indices of the application of `alias_template` that `owner` writes: the one
+// at `occurrence`, or the one that names the type read of it. Nothing is resolved
+// where no such application stands there, or where the template takes a type.
 ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_template, const IndexBindings& outer,
-                                              std::optional<CXCursor> occurrence, IndexValues& values) {
+                                              std::optional<CXCursor> occurrence, bool argument, IndexValues& values) {
     if (clang_getCursorKind(alias_template) != CXCursor_TypeAliasTemplateDecl)
         return {};
     const auto identity = clang_getCanonicalCursor(alias_template);
@@ -255,6 +310,17 @@ ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_tem
     clang_getFileLocation(clang_getCursorLocation(*reference), &file, nullptr, nullptr, &offset);
     if (!file || !clang_File_isEqual(file, tokens->file))
         return {true, std::nullopt};
+    // libclang passes over an alias of a reference, and over one whose type
+    // carries an attribute, to the type behind it. `owner` then names that alias
+    // first, and the family of this type as an argument at most, with the
+    // indices of another application (SPEC.md REFINE-015).
+    if (!occurrence) {
+        const auto names = named_types(children, *tokens);
+        const bool written_there =
+            argument ? names.size() == 2 && names.back() == offset : !names.empty() && names.front() == offset;
+        if (!written_there)
+            return {};
+    }
     const auto& written = tokens->tokens;
     const auto named = std::ranges::find(written, offset, &IndexTokens::Token::begin);
     if (named == written.end() || named + 1 == written.end() || (named + 1)->spelling != "<")
@@ -330,59 +396,16 @@ ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_tem
     return {true, std::move(arguments)};
 }
 
-std::vector<source::RefinementIndex> refinement_arguments(CXCursor declared, IndexValues& values,
-                                                          const IndexBindings& bindings = {}) {
-    std::vector<source::RefinementIndex> arguments;
-    const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declared);
-    // In a member, variable or parameter, index arguments are written in the
-    // type, before the declared name; a member's default initializer, like a
-    // variable's or a parameter's default, comes after it. (An alias declares
-    // its name before its type.)
-    unsigned name_offset = 0;
-    const CXCursorKind declared_kind = clang_getCursorKind(declared);
-    if (declared_kind == CXCursor_FieldDecl || declared_kind == CXCursor_VarDecl ||
-        declared_kind == CXCursor_ParmDecl) {
-        clang_getFileLocation(clang_getCursorLocation(declared), nullptr, nullptr, nullptr, &name_offset);
-    }
-    for (const CXCursor child : written_children_of(declared)) {
-        if (!clang_Cursor_isNull(initializer) && clang_equalCursors(child, initializer))
-            break;
-        unsigned child_offset = 0;
-        clang_getFileLocation(clang_getCursorLocation(child), nullptr, nullptr, nullptr, &child_offset);
-        if (name_offset != 0 && child_offset > name_offset)
-            break;
-        const auto kind = clang_getCursorKind(child);
-        if (kind == CXCursor_TemplateRef || kind == CXCursor_TypeRef || kind == CXCursor_NamespaceRef)
-            continue;
-        if (clang_isDeclaration(kind) || clang_isStatement(kind))
-            break;
-        if (auto forwarded = values.read(child, bindings)) {
-            arguments.push_back(*forwarded);
-            continue;
-        }
-        // The independent Clang fallback is only for a nondependent
-        // application. Never bypass a failed binding-aware evaluation.
-        if (!bindings.empty() || values.needs_check(child))
-            break;
-        if (CXEvalResult evaluated = clang_Cursor_Evaluate(child)) {
-            const bool integral = clang_EvalResult_getKind(evaluated) == CXEval_Int;
-            const auto size = clang_Type_getSizeOf(clang_getCanonicalType(clang_getCursorType(child)));
-            // libclang's integer evaluation accessors are 64-bit. Never let
-            // an unsupported wider argument be truncated into a valid index.
-            if (integral && size > 0 && size <= 8) {
-                const auto value =
-                    clang_EvalResult_isUnsignedInt(evaluated) != 0
-                        ? source::RefinementIndex::from_unsigned(clang_EvalResult_getAsUnsigned(evaluated))
-                        : source::RefinementIndex{clang_EvalResult_getAsLongLong(evaluated)};
-                clang_EvalResult_dispose(evaluated);
-                arguments.push_back(value);
-                continue;
-            }
-            clang_EvalResult_dispose(evaluated);
-        }
-        break;
-    }
-    return arguments;
+bool is_reference(CXType type) {
+    return type.kind == CXType_LValueReference || type.kind == CXType_RValueReference;
+}
+
+// Whether an alias template takes a type or a template, which no index is.
+bool takes_types(CXCursor alias_template) {
+    return std::ranges::any_of(children_of(alias_template), [](CXCursor parameter) {
+        const auto kind = clang_getCursorKind(parameter);
+        return kind == CXCursor_TemplateTypeParameter || kind == CXCursor_TemplateTemplateParameter;
+    });
 }
 
 } // namespace
@@ -399,9 +422,14 @@ std::string unfollowed_spelling(CXType written) {
 
 namespace {
 
-// The refinements a declaration's written type names, outermost first (SPEC.md
-// 17, 18). With `computed`, a type that `auto` or `decltype` computes is read
-// where it is written.
+// How a written type is read.
+struct Reading {
+    bool argument = false; // as an argument of the template that its owner's type is a specialization of
+    bool computed = false; // where it is written, if `auto` or `decltype` computes it
+    bool referred = false; // through a reference, as the type referred to
+};
+
+// The refinements a written type names, outermost first (SPEC.md 17, 18).
 //
 // Clang canonicalizes `Percentage` to `int`, which is exactly right for the
 // runtime program and loses the verification-level identity, so the alias
@@ -410,44 +438,45 @@ namespace {
 // alias is followed to the type it stands for.
 //
 // An indexed refinement was applied at values rather than at types, and those
-// values are not reachable through the type. They stand as the declaration's own
-// leading children, after the reference to the alias template, where Clang has
-// already evaluated them.
-std::expected<std::vector<Refinement>, RefinementFailure> named_refinements(CXCursor declared, CXType written,
-                                                                            const RefinementScope& known,
-                                                                            std::span<const CXCursor>* applications,
-                                                                            bool computed) {
+// values are not reachable through the type. They stand in what writes it, after
+// the reference to the alias template. A type that is followed to another keeps
+// the owner of that one with it, and the values its alias template was given:
+// what no owner writes has no indices, and those of another application are never
+// taken for them (SPEC.md REFINE-015).
+std::expected<std::vector<Refinement>, RefinementFailure> named_refinements(
+    WrittenType written, const RefinementScope& known, Reading reading,
+    std::span<const CXCursor>* applications = nullptr) {
     const auto fail = [](Category category, std::string message) {
         return std::unexpected(RefinementFailure{category, std::move(message)});
     };
     std::vector<Refinement> found;
     if (known.empty())
         return found;
-    if (written.kind == CXType_Invalid)
+    if (written.type.kind == CXType_Invalid)
         return fail(Category::Internal, "no type to read refinements of"); // libclang would dereference it
-    // Never use an enclosing collection's other index expressions as
-    // arguments of this component. Each requires its own resolved reference.
     IndexValues values{known};
-    auto arguments = applications ? std::vector<source::RefinementIndex>{} : refinement_arguments(declared, values);
-    CXCursor argument_owner = declared;
     IndexBindings outer_bindings;
     std::vector<CXCursor> visited;
+    const auto follow = [&](const WrittenType& next, IndexBindings bindings = {}) {
+        written = next;
+        reading.argument = false;
+        outer_bindings = std::move(bindings);
+    };
     for (unsigned step = 0; step < kMaxExpressionDepth; ++step) {
-        if (const auto origin = computed ? computed_from(argument_owner, written) : std::nullopt) {
-            argument_owner = origin->owner;
-            written = clang_getNonReferenceType(origin->type);
-            // The operands of a construction are no indices of its type.
-            arguments = clang_isExpression(clang_getCursorKind(argument_owner)) != 0
-                            ? std::vector<source::RefinementIndex>{}
-                            : refinement_arguments(argument_owner, values);
-            outer_bindings.clear();
+        if (const auto origin = reading.computed ? computed_from(written.owner, written.type) : std::nullopt) {
+            follow(*origin);
+            continue;
+        }
+        const bool refers = reading.referred && is_reference(clang_getCanonicalType(written.type));
+        if (refers && is_reference(written.type)) {
+            written.type = clang_getPointeeType(written.type);
             continue;
         }
         std::optional<CXCursor> occurrence;
         if (applications && step == 0 && !applications->empty())
             occurrence = applications->front();
         const auto resolved_declaration =
-            written_family(argument_owner, written, clang_getTypeDeclaration(written), occurrence);
+            written_family(written.owner, written.type, clang_getTypeDeclaration(written.type), occurrence);
         if (!resolved_declaration)
             return fail(Category::UnsupportedSemantics,
                         "an indexed type application has no unique resolved declaration (SPEC.md REFINE-015, DEP-006)");
@@ -455,15 +484,22 @@ std::expected<std::vector<Refinement>, RefinementFailure> named_refinements(CXCu
         CXCursor alias_template = clang_getNullCursor();
         if (clang_getCursorKind(declaration) == CXCursor_TypeAliasTemplateDecl) {
             alias_template = declaration;
-            const auto children = children_of(declaration);
-            const auto alias = std::ranges::find_if(
-                children, [](CXCursor child) { return clang_getCursorKind(child) == CXCursor_TypeAliasDecl; });
-            if (alias == children.end())
+            declaration = pattern_of(declaration);
+            if (clang_Cursor_isNull(declaration))
                 return fail(Category::Elaboration, "refinement alias template has no resolved alias declaration");
-            declaration = *alias;
         } else if (clang_getCursorKind(declaration) == CXCursor_TypeAliasDecl) {
             alias_template = owning_alias_template(declaration);
         }
+        const CXCursorKind kind = clang_getCursorKind(declaration);
+        const bool named_by_alias =
+            kind == CXCursor_TypeAliasDecl || kind == CXCursor_TypedefDecl || kind == CXCursor_TypeAliasTemplateDecl;
+        if (refers && (!named_by_alias || takes_types(alias_template))) {
+            // An argument or an expression says what is referred to. Its type is
+            // known, and nothing that writes it.
+            follow({clang_getNullCursor(), clang_getNonReferenceType(written.type)});
+            continue;
+        }
+        std::vector<source::RefinementIndex> arguments;
         if (!clang_Cursor_isNull(alias_template)) {
             if (applications && step == 0) {
                 if (!occurrence)
@@ -471,7 +507,8 @@ std::expected<std::vector<Refinement>, RefinementFailure> named_refinements(CXCu
                                 "missing collection argument reference (SPEC.md CXXTYPE-015, REFINE-015)");
                 *applications = applications->subspan(1);
             }
-            auto exact = exact_index_application(argument_owner, alias_template, outer_bindings, occurrence, values);
+            auto exact = exact_index_application(written.owner, alias_template, outer_bindings, occurrence,
+                                                 reading.argument, values);
             if (values.guarded)
                 return fail(Category::UnsupportedSemantics,
                             "a constant refinement index cannot discharge a call precondition "
@@ -482,24 +519,23 @@ std::expected<std::vector<Refinement>, RefinementFailure> named_refinements(CXCu
             if (exact.resolved_reference) {
                 if (!exact.arguments)
                     return fail(Category::Elaboration,
-                                "an indexed type application has incomplete or ambiguous argument metadata "
-                                "(SPEC.md REFINE-015, DEP-002)");
+                                "an application of '" + take(clang_getCursorSpelling(alias_template)) +
+                                    "' has incomplete or ambiguous index arguments (SPEC.md REFINE-015, DEP-002)");
                 arguments = std::move(*exact.arguments);
             }
         }
-        const CXCursorKind kind = clang_getCursorKind(declaration);
-        if (kind != CXCursor_TypeAliasDecl && kind != CXCursor_TypedefDecl && kind != CXCursor_TypeAliasTemplateDecl) {
+        if (!named_by_alias) {
             // A substituted template parameter leads to no declaration either,
             // and is followed as the canonical type it spells.
             const bool unnamed = clang_Cursor_isNull(declaration) != 0 || kind == CXCursor_NoDeclFound ||
                                  kind == CXCursor_TemplateTypeParameter;
             // `@N` and `@Z` are reached by a using-declaration, which libclang
             // does not follow either; no program can give another type that name.
-            const std::string named = take(clang_getTypeSpelling(clang_getUnqualifiedType(written)));
-            const bool domain =
-                mathematical_domain(clang_getCanonicalType(written)).has_value() && (named == "$N" || named == "$Z");
-            if (written.kind == CXType_Unexposed && unnamed && !domain && !spelled_canonically(written))
-                return fail(Category::UnsupportedSemantics, unfollowed_spelling(written));
+            const std::string named = take(clang_getTypeSpelling(clang_getUnqualifiedType(written.type)));
+            const bool domain = mathematical_domain(clang_getCanonicalType(written.type)).has_value() &&
+                                (named == "$N" || named == "$Z");
+            if (written.type.kind == CXType_Unexposed && unnamed && !domain && !spelled_canonically(written.type))
+                return fail(Category::UnsupportedSemantics, unfollowed_spelling(written.type));
             return found;
         }
         if (std::ranges::any_of(visited, [&](CXCursor previous) { return clang_equalCursors(previous, declaration); }))
@@ -529,7 +565,7 @@ std::expected<std::vector<Refinement>, RefinementFailure> named_refinements(CXCu
                     return fail(Category::Elaboration, "refinement '" + entry->name +
                                                            "' has unresolved or ill-typed index arguments "
                                                            "(SPEC.md REFINE-015, DEP-002)");
-            } else if (!arguments.empty() || !clang_Cursor_isNull(alias_template)) {
+            } else if (!clang_Cursor_isNull(alias_template)) {
                 return fail(Category::Elaboration,
                             "unindexed refinement '" + entry->name + "' has unexpected template arguments");
             }
@@ -555,15 +591,11 @@ std::expected<std::vector<Refinement>, RefinementFailure> named_refinements(CXCu
                 clang_equalTypes(canonical, clang_getCanonicalType(clang_getCursorType(children.front()))))
                 return found;
         }
-        written = underlying;
         // Read a fresh application of the inner alias. For a dependent alias
         // template, substitute only its actual bound parameter declarations;
         // names, spelling and argument position in another template are not
         // evidence of identity. Constant expressions still use Clang's evaluator.
-        auto bindings = index_bindings(alias_template, arguments);
-        arguments = refinement_arguments(declaration, values, bindings);
-        argument_owner = declaration;
-        outer_bindings = std::move(bindings);
+        follow({declaration, underlying}, index_bindings(alias_template, arguments));
     }
     return fail(Category::UnsupportedSemantics, "refinement alias chain exceeds the analysis limit");
 }
@@ -571,37 +603,80 @@ std::expected<std::vector<Refinement>, RefinementFailure> named_refinements(CXCu
 } // namespace
 
 // The refinements `written`, the type `declared` writes, names. One that
-// `decltype` computes is refused.
+// `decltype` computes is refused, and a reference has none of its own.
 std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(CXCursor declared, CXType written,
                                                                          const RefinementScope& known,
                                                                          std::span<const CXCursor>* applications) {
-    return named_refinements(declared, written, known, applications, false);
+    return named_refinements({declared, written}, known, {}, applications);
+}
+
+// The refinements of the value `declaration` names: those of what it refers to,
+// however the reference is spelled, where its type is one.
+std::expected<std::vector<Refinement>, RefinementFailure> value_refinements(CXCursor declaration,
+                                                                            const RefinementScope& known) {
+    return named_refinements({declaration, clang_getCursorType(declaration)}, known, {.referred = true});
 }
 
 // The refinements of the whole object `declaration` declares, whose type is
 // followed as that of the elements of a sequence is (written_element_type).
 std::expected<std::vector<Refinement>, RefinementFailure> object_refinements(CXCursor declaration,
                                                                              const RefinementScope& known) {
-    return named_refinements(declaration, clang_getCursorType(declaration), known, nullptr, true);
+    return named_refinements({declaration, clang_getCursorType(declaration)}, known,
+                             {.computed = true, .referred = true});
+}
+
+// The refinements of the unit that a use of them does not lead to, each refused
+// where it is declared: every use would be read at the base type alone, and its
+// predicate owed by no write (SPEC.md REFINE-003, REFINE-010). libclang gives the
+// type behind the attribute for each alias that leads to one, the refinement's
+// own included. A reference is no value a predicate could restrict, and the type
+// referred to is all that is left of one in a reference to it ([dcl.ref]).
+std::vector<Diagnostic> hidden_refinement_refusals(CXTranslationUnit unit, const ParseRequest& request) {
+    std::vector<Diagnostic> refusals;
+    auto* const file = clang_getFile(unit, request.path.c_str());
+    for (const Selection::Refinement& refinement : request.selection.refinements) {
+        if (file == nullptr || !std::in_range<unsigned>(refinement.alias_offset))
+            continue;
+        CXCursor alias = clang_getCursor(
+            unit, clang_getLocationForOffset(unit, file, static_cast<unsigned>(refinement.alias_offset)));
+        if (clang_getCursorKind(alias) == CXCursor_TypeAliasTemplateDecl)
+            alias = pattern_of(alias);
+        if (clang_getCursorKind(alias) != CXCursor_TypeAliasDecl)
+            continue;
+        const CXType own = clang_getCursorType(alias);
+        const bool hidden = clang_equalCursors(clang_getCanonicalCursor(clang_getTypeDeclaration(own)),
+                                               clang_getCanonicalCursor(alias)) == 0;
+        if (!hidden && !is_reference(clang_getCanonicalType(own)))
+            continue;
+        refusals.push_back(
+            {Severity::Error, Category::UnsupportedSemantics,
+             "refinement '" + refinement.name + "' has a base type " +
+                 (hidden ? "that carries an attribute, which hides the refinement where a declaration names it; write "
+                           "the base type without the attribute (SPEC.md REFINE-003)"
+                         : "that is a reference, which has no value a predicate could restrict; refine the type "
+                           "referred to (SPEC.md REFINE-001)"),
+             bridge::presumed_location(clang_getCursorLocation(alias))});
+    }
+    return refusals;
 }
 
 // The element type of a modeled sequence as `written` spells it, with the
 // refinements that spelling names (SPEC.md 17.6, RFC 0020 §6). A spelling that
 // is not followed is refused where it could hide one.
 std::expected<Type, std::string> sequence_element(CXCursor declared, CXType written, const RefinementScope* known) {
-    CXType element = written_element_type(declared, written);
-    if (element.kind == CXType_Invalid && (known == nullptr || known->empty())) {
-        element = first_argument(written);
+    WrittenType element = written_element_type(declared, written);
+    if (element.type.kind == CXType_Invalid && (known == nullptr || known->empty())) {
+        element.type = first_argument(written);
     }
-    if (element.kind == CXType_Invalid) {
+    if (element.type.kind == CXType_Invalid) {
         return std::unexpected("its element type could not be read from how its type is written");
     }
-    Type converted = convert_type(element);
+    Type converted = convert_type(element.type);
     if (!scalar_type(converted)) {
         return std::unexpected("its element type '" + converted.spelling + "' is not modeled");
     }
     if (known != nullptr) {
-        auto refinements = refinements_of(declared, element, *known);
+        auto refinements = named_refinements(element, *known, {.argument = true});
         if (!refinements) {
             return std::unexpected("its element type has " + refinements.error().message);
         }
@@ -618,7 +693,7 @@ std::expected<std::vector<Refinement>, RefinementFailure> array_element_refineme
     if (known.empty()) {
         return std::vector<Refinement>{};
     }
-    std::vector<CXType> stated{written_element_type(clang_getNullCursor(), written)};
+    std::vector<CXType> stated{written_element_type(clang_getNullCursor(), written).type};
     if (stated.front().kind == CXType_Invalid) {
         return std::unexpected(RefinementFailure{Category::UnsupportedSemantics, unfollowed_spelling(written)});
     }
