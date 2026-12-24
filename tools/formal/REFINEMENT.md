@@ -272,8 +272,10 @@ section is the maintainers' reference for the mechanics.
   function of the kernel sources leaves the tokens of the store below the
   counter, and `tokens_start_below` that the first store holds none.
   `revision_is_new` is the obligation that, on such a store, no object carries
-  the revision `define` issues. What the code of a caller does to its store
-  between calls is the `revision-tokens` row of `audit/residual_trust.tsv`.
+  the revision `define` issues. That a caller which is a program of this
+  semantics calls `define` on no other store is proved beside the registry
+  (below). A caller the semantics does not run is the `revision-tokens` row of
+  `audit/residual_trust.tsv`.
 - **Objects.** `calls_leave_objects` is the obligation that every function of
   the kernel sources ends with exactly the objects it was called with, when it
   returns and when it raises, on every platform. Its premises are those of
@@ -291,8 +293,12 @@ section is the maintainers' reference for the mechanics.
   carry no token, the store premises of `extendable` and of `revision_is_new`
   are theorems (`reached_cells_below`, `reached_below`), so
   `reached_extendable` leaves a caller of `define` the Context, the
-  Definition and the host to answer for. The store in the middle of a run of
-  such a function is not among them.
+  Definition and the host to answer for. The store on which such a function
+  calls another one in the middle of its run is among them:
+  `NativeKernelCallPoints.caller_calls_reached` says so of every call in the
+  run of a caller, at any depth and whatever the run does afterwards, and
+  `middle_extendable` and `middle_revision_is_new` say of a call of `define`
+  there what holds of one between two runs.
   Statements are fixed in `audit/statements.lock`; obligations and trust are
   in `audit/obligations.tsv` and `audit/residual_trust.tsv`.
   `verify_native_obligations.sh` lists open rows; `--complete` fails while one

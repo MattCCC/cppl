@@ -39,9 +39,9 @@ Definition ends_on {A} (o : outcome state A) (t : state) : Prop :=
    carry only such tokens, and returns or raises: of any program whose tables
    carry no token, the functions it calls being ones that keep the tokens, as
    its own and the kernel's are (caller_keeps). What a function returned is
-   such a value, and so is one that carries no token. A store in the middle of
-   a run of a function is not among these: the evaluator names the store a
-   run starts on and the one it ends on, and no other. *)
+   such a value, and so is one that carries no token. The store on which a
+   function calls another one in the middle of its run is among these as well
+   and needs no step of its own: NativeKernelCallPoints. *)
 Inductive reached : state -> Prop :=
 | reached_start : reached (State [] 0)
 | reached_keep : forall s v, reached s -> (forall k, NativeObligations.carries k v = true -> (k < next s)%nat) ->
