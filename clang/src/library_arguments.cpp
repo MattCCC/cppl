@@ -132,9 +132,12 @@ std::optional<RefinedTemplateArgument> refined_library_argument(CXCursor cursor,
         }
         if (is_alias(clang_getCursorKind(named))) {
             // An alias of such a specialization hides it, and an alias
-            // template its class from the arguments that follow.
+            // template its class from the arguments that follow. No type tells
+            // what the pattern of an alias template names, so a refinement
+            // there is refused whatever holds it.
             CXCursor alias = named;
-            if (clang_getCursorKind(named) == CXCursor_TypeAliasTemplateDecl) {
+            const bool pattern = clang_getCursorKind(named) == CXCursor_TypeAliasTemplateDecl;
+            if (pattern) {
                 for (const CXCursor part : children_of(named)) {
                     if (clang_getCursorKind(part) == CXCursor_TypeAliasDecl) {
                         alias = part;
@@ -146,7 +149,7 @@ std::optional<RefinedTemplateArgument> refined_library_argument(CXCursor cursor,
                     }
                 }
             }
-            if (auto hidden = refined_library_argument(alias, refused, known, nested, depth + 1)) {
+            if (auto hidden = refined_library_argument(alias, refused, known, nested || pattern, depth + 1)) {
                 return hidden;
             }
         } else if (kind == CXCursor_TemplateRef) {
@@ -169,7 +172,7 @@ std::optional<RefinedTemplateArgument> refined_library_use(CXCursor cursor,
     const CXTypeKind declared = clang_getCanonicalType(clang_getCursorType(cursor)).kind;
     const bool reference = declared == CXType_LValueReference || declared == CXType_RValueReference;
     const bool designates = declared == CXType_Pointer || (reference && kind == CXCursor_VarDecl);
-    return refined_library_argument(cursor, designates ? LibraryTemplates::Contents : LibraryTemplates::Sums, known);
+    return refined_library_argument(cursor, designates ? LibraryTemplates::Every : LibraryTemplates::Sums, known);
 }
 
 } // namespace cppl::clangbridge::detail

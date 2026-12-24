@@ -149,7 +149,8 @@ add_library(cppl_clang STATIC
     src/unwinding.cpp
     src/value_initialization.cpp
     src/write_scan.cpp
-    src/writes.cpp)
+    src/writes.cpp
+    src/written_types.cpp)
 
 target_include_directories(cppl_clang PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

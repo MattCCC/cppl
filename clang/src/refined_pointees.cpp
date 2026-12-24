@@ -8,6 +8,7 @@
 #include "places.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
+#include "written_types.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>

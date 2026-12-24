@@ -18,6 +18,7 @@
 #include "sum_types.hpp"
 #include "types.hpp"
 #include "write_scan.hpp"
+#include "written_types.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -74,7 +75,7 @@ CXType element_type(CXType array) {
     }
     if (canonical.kind == CXType_Record &&
         library_kind(clang_getTypeDeclaration(canonical)) == source::RepresentationKind::StdArray) {
-        const CXType element = written_element_type(array);
+        const CXType element = written_element_type(clang_getNullCursor(), array);
         return element.kind == CXType_Invalid ? clang_Type_getTemplateArgumentAsType(canonical, 0) : element;
     }
     return CXType{CXType_Invalid, {nullptr, nullptr}};

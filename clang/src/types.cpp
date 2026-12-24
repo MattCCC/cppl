@@ -17,6 +17,7 @@
 #include "product_types.hpp"
 #include "refinement_scope.hpp"
 #include "refinements.hpp"
+#include "written_types.hpp"
 
 #include <algorithm>
 #include <clang-c/CXSourceLocation.h>
@@ -681,14 +682,7 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references, const 
                 // accept writes the declaration says it refuses, so it is
                 // refused instead (SPEC.md STDMODEL-020).
                 if (!array && known != nullptr) {
-                    const CXType written = written_element_type(type);
-                    auto stated =
-                        written.kind == CXType_Invalid
-                            ? std::expected<std::vector<Refinement>, RefinementFailure>{std::unexpected(
-                                  RefinementFailure{Category::UnsupportedSemantics,
-                                                    "an element type that could not be read from how the type is "
-                                                    "written"})}
-                            : refinements_of(clang_getNullCursor(), written, *known);
+                    const auto stated = array_element_refinements(type, *known);
                     if (!stated || !stated->empty()) {
                         model.rejection = stated ? "its element type is written as the refinement '" +
                                                        stated->front().name +
