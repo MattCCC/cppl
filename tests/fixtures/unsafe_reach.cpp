@@ -389,6 +389,57 @@ verified bool moved_on()
     return w[0] == before;
 }
 
+verified bool moved_over()
+    ensures (result)
+{
+    std::vector<unsigned> v{1u, 2u};
+    std::vector<unsigned> w{3u};
+    w = std::move(v);
+    const unsigned before = w[0];
+    tick();
+    return w[0] == before;
+}
+
+struct Own {
+    unsigned value;
+    verified explicit Own(unsigned x)
+        ensures (value == x)
+        : value(x)
+    {}
+};
+
+struct Copy {
+    unsigned value;
+    verified Copy(const Own& o, unsigned)
+        ensures (value == o.value)
+        : value(o.value)
+    {}
+};
+
+verified unsigned a_temporary_in_a_list()
+    ensures (result == 1u)
+{
+    const Copy copy{Own(1u), draw()};
+    return copy.value;
+}
+
+// The guard ends first, and its block reaches nothing of the other object.
+struct Shallow {
+    unsigned depth;
+    verified ~Shallow()
+        expects (depth <= 3u)
+        ensures (true)
+    {}
+};
+
+verified void beside_a_destructor()
+    ensures (true)
+{
+    Shallow shallow{1u};
+    Guard guard;
+    guard.held = shallow.depth;
+}
+
 // The elements of a braced list are read in the order they are written.
 verified unsigned listed_before(unsigned& r)
     ensures (result == old(r))
@@ -527,6 +578,9 @@ int main() {
     check("beside_a_kept_element", beside_a_kept_element());
     check("beside_another_copy", beside_another_copy() == 1u);
     check("moved_on", moved_on());
+    check("moved_over", moved_over());
+    check("a_temporary_in_a_list", a_temporary_in_a_list() == 1u);
+    beside_a_destructor();
     held();
     check("listed_before", listed_before(shared) == 7u);
     held();

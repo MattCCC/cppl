@@ -285,6 +285,58 @@ verified unsigned beside_a_handed_name()
     return y;
 }
 
+// An assignment moves the elements on as an initialization does.
+verified bool moved_over()
+    ensures (result)
+{
+    std::vector<unsigned> v{1u, 2u};
+    std::vector<unsigned> w{3u};
+    keep(v[0]);
+    w = std::move(v);
+    const unsigned before = w[0];
+    tick();
+    return w[0] == before;
+}
+
+struct Copy {
+    unsigned value;
+    verified Copy(const Self& s, unsigned)
+        ensures (value == s.value)
+        : value(s.value)
+    {
+    }
+};
+
+// The constructor of the temporary kept its address, and the elements of a
+// braced list are evaluated in the order they are written.
+verified unsigned a_temporary_in_a_list()
+    ensures (result == 1u)
+{
+    const Copy copy{Self(1u), draw()};
+    return copy.value;
+}
+
+// The last element ends first, and its block writes the one before it.
+struct Tail {
+    unsigned id;
+    verified ~Tail()
+        expects (id <= 3u)
+        ensures (true)
+    {
+        unsafe {
+            if (id == 0u) {
+                this[-1].id = 99u;
+            }
+        }
+    }
+};
+
+verified void the_element_before()
+    ensures (true)
+{
+    Tail row[2]{{1u}, {0u}};
+}
+
 int main() {
     return 0;
 }
