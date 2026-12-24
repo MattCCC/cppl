@@ -18,7 +18,6 @@
 #include <map>
 #include <optional>
 #include <set>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -28,35 +27,33 @@
 namespace cppl::driver::detail {
 namespace {
 
+// The whole of a file. A pipe has no size to ask for, and a stream buffer
+// inserted into a stream goes over one character at a time, so it is read by
+// blocks: every header of a unit is read here, and its preprocessed text.
 std::optional<std::string> bytes(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file)
         return std::nullopt;
-    std::ostringstream content;
-    content << file.rdbuf();
-    if (file.bad() || content.bad())
+    std::string content;
+    std::string block(65536, '\0');
+    while (file.read(block.data(), static_cast<std::streamsize>(block.size())) || file.gcount() > 0)
+        content.append(block, 0, static_cast<std::size_t>(file.gcount()));
+    if (file.bad())
         return std::nullopt;
-    return content.str();
+    return content;
 }
 
 ProcessResult failure(std::string reason) {
     return ProcessResult{.error = "protecting mathematical domain tokens (SPEC.md CXXTYPE-008): " + std::move(reason)};
 }
 
-// Where `text`, what Clang preprocessed `input` to, holds a domain token
-// without `marker` before its name, if it does. A protected token keeps its
-// marker through every expansion, so this one was read from a source no pass
-// protected, such as a precompiled header or an option handed to the
+// Where `text`, what Clang preprocessed `input` to, holds a domain token, if it
+// does. A protected token keeps the marker before its name through every
+// expansion, and names no domain with it, so this one was read from a source no
+// pass protected, such as a precompiled header or an option handed to the
 // preprocessor itself, or a macro put it together from an `@` and a name it was
 // given. Either way a macro may have chosen which domain it names.
-std::optional<std::string> unprotected_domain(std::string_view text, std::string_view marker,
-                                              const std::string& input) {
-    bool unmarked = false;
-    for (auto at = text.find('@'); at != std::string_view::npos && !unmarked; at = text.find('@', at + 1)) {
-        unmarked = marker.empty() || !text.substr(at + 1).starts_with(marker);
-    }
-    if (!unmarked)
-        return std::nullopt;
+std::optional<std::string> unprotected_domain(std::string_view text, const std::string& input) {
     const std::vector<std::size_t> offsets = frontend::domain_offsets(text);
     if (offsets.empty())
         return std::nullopt;
@@ -127,10 +124,12 @@ struct Domains {
 
     // An implicit language default, a configuration file or an explicit
     // option can enable trigraphs. Ask the actual preprocessor once, only
-    // when an input can contain both a trigraph and a domain. A translated
-    // hash starts a directive, an untranslated sequence does not.
+    // when an input holds a trigraph and, read one way or the other, a
+    // domain. A translated hash starts a directive, an untranslated sequence
+    // does not.
     bool prepare(std::string_view text) {
-        if (trigraphs.has_value() || !text.contains('@') || !text.contains("??"))
+        if (trigraphs.has_value() || !text.contains("??") ||
+            (frontend::domain_offsets(text, false).empty() && frontend::domain_offsets(text, true).empty()))
             return true;
         const auto source = scratch / ("probe" + std::filesystem::path(primary).extension().string());
         const auto output = scratch / "mode.i";
@@ -379,7 +378,7 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
     const auto text = bytes(output);
     if (!text)
         return failure("could not read the preprocessed form of '" + input + "'");
-    if (auto unprotected = unprotected_domain(*text, domains.marker, input))
+    if (auto unprotected = unprotected_domain(*text, input))
         return failure(std::move(*unprotected));
     if (domains.files.empty() && !domains.command_defines)
         return process;
