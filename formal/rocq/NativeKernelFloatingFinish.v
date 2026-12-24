@@ -62,37 +62,102 @@ Proof.
   all: try close. all: leave; unfold yields; rewrite enc_term_fprim; reflexivity.
 Qed.
 
-Definition helper_frame (two : bool) o F x y (body : environment -> exec rv) :=
+(* The same constructor when the type is given up, as the helpers now call it:
+   the type is the newest object, and it is left moved from on both ways out,
+   since its parameter is made before anything can ask for storage. *)
+Theorem float_unary_moved : forall E a c g o T x M n
+    (Q : state -> rv -> Prop) (X : state -> exception_kind -> Prop),
+  below n M -> c < n ->
+  gives ((c, Cell g (enc_ty T)) :: M) a (VEnum E_FloatOp (Z.of_nat (fop_number o))) ->
+  ty_fits T -> term_fits x ->
+  (forall m, n <= m -> Q (State ((c, Cell g VMoved) :: M) m) (RVal (enc_of_term (FPrim o T [x])))) ->
+  (forall m e, n <= m -> only_allocation e -> X (State ((c, Cell g VMoved) :: M) m) e) ->
+  wp (kernel E (term_header "Term::float_primitive" 0)
+    [a;RMove (at_cell c);RVal (VInit [enc_of_term x])]) Q X
+    (State ((c, Cell g (enc_ty T)) :: M) n).
+Proof.
+  intros * B L A1 Ty X1 K R.
+  pose proof (below_cons n c (Cell g VMoved) M B L) as After.
+  pose proof (below_cons n c (Cell g (enc_ty T)) M B L) as Before.
+  enter. fact_run.
+  all: change (moved_from (enc_ty T)) with VMoved.
+  all: first
+    [ apply R;[lia|assumption]
+    | lazymatch goal with |- _ _ (RVal ?v) =>
+        replace v with (enc_of_term (FPrim o T [x])) by (rewrite enc_term_fprim;reflexivity);
+        apply K;lia end ].
+Qed.
+
+Theorem float_binary_moved : forall E a c g o T x y M n
+    (Q : state -> rv -> Prop) (X : state -> exception_kind -> Prop),
+  below n M -> c < n ->
+  gives ((c, Cell g (enc_ty T)) :: M) a (VEnum E_FloatOp (Z.of_nat (fop_number o))) ->
+  ty_fits T -> term_fits x -> term_fits y ->
+  (forall m, n <= m ->
+    Q (State ((c, Cell g VMoved) :: M) m) (RVal (enc_of_term (FPrim o T [x;y])))) ->
+  (forall m e, n <= m -> only_allocation e -> X (State ((c, Cell g VMoved) :: M) m) e) ->
+  wp (kernel E (term_header "Term::float_primitive" 0)
+    [a;RMove (at_cell c);RVal (VInit [enc_of_term x;enc_of_term y])]) Q X
+    (State ((c, Cell g (enc_ty T)) :: M) n).
+Proof.
+  intros * B L A1 Ty X1 Y1 K R.
+  pose proof (below_cons n c (Cell g VMoved) M B L) as After.
+  pose proof (below_cons n c (Cell g (enc_ty T)) M B L) as Before.
+  enter. fact_run.
+  all: change (moved_from (enc_ty T)) with VMoved.
+  all: first
+    [ apply R;[lia|assumption]
+    | lazymatch goal with |- _ _ (RVal ?v) =>
+        replace v with (enc_of_term (FPrim o T [x;y])) by (rewrite enc_term_fprim;reflexivity);
+        apply K;lia end ].
+Qed.
+
+(* The frame of a helper: its parameters, then the declaration of the text
+   (helper_declares), then the body in the environment that the declaration
+   makes. *)
+Definition helper_frame E sc (two : bool) o F x y (body : environment -> exec rv) :=
   with_cell (op_value o) (fun op =>
   with_cell (V_fmt F) (fun _ =>
   with_cell (enc_of_term x) (fun _ =>
-  if two then with_cell (enc_of_term y) (fun _ => body (helper_locals true (root op)))
-  else body (helper_locals false (root op))))).
+  if two then with_cell (enc_of_term y) (fun _ => typed_cell E sc (helper_locals true (root op)) body)
+  else typed_cell E sc (helper_locals false (root op)) body))).
 
 Definition helper_post {A} M two n o F (P : A -> Prop) :=
-  returns (helper_spent M two n o F) (S (helper_next two n)) P.
+  returns (typed_spent M two n o F) (typed_next two n) P.
 
-Lemma close_helper_frame : forall M two n o F x y body P X,
-  wp (body (helper_locals two n)) (helper_post M two n o F P) (helper_post M two n o F X)
-    (State (helper_live M two n o F x y) (helper_next two n)) ->
-  pure (helper_frame two o F x y body) M n P X.
+Lemma close_helper_frame : forall E sc M two n o F x y body P X, below n M ->
+  wp (body (typed_locals two n)) (helper_post M two n o F P) (helper_post M two n o F X)
+    (State (typed_live M two n o F x y) (typed_next two n)) ->
+  pure (helper_frame E sc two o F x y body) M n P X.
 Proof.
-  intros * [[[N j] r|[N j] ex| |] [[d End] Good]];try contradiction;
+  intros * B [[[N j] r|[N j] ex| |] [[d End] Good]];try contradiction;
     destruct Good as [Memory [Size H]];cbn [memory next] in *;subst N.
+  all: destruct (floating_type_time E sc (helper_locals two n) (helper_live M two n o F x y)
+      (helper_next two n) (at_cell (S n)) F
+      (helper_fresh M two n o F (enc_of_term x) (enc_of_term y) B)
+      (helper_reads_format M two n o F (enc_of_term x) (enc_of_term y))) as [l TypeStep].
   - exists (Returned (State M j) r). split.
-    + exists d. intros m Ge. specialize (End m Ge).
-      destruct two;cbn [helper_live helper_heap helper_next app] in End;
+    + exists (Nat.max d l). intros m Ge.
+      pose proof (typed_cell_runs rv E sc M two n o F x y body l TypeStep m ltac:(lia)) as Cell.
+      rewrite (End m ltac:(lia)) in Cell. unfold release in Cell.
+      cbn [typed_spent typed_heap memory next] in Cell. rewrite Nat.eqb_refl in Cell.
+      destruct two;cbn [helper_live helper_heap helper_next app] in Cell;
         unfold helper_frame,with_cell;cbn [next memory root at_cell];
-        rewrite End;unfold release;
+        rewrite Cell;unfold release;
         repeat (cbn [helper_spent helper_heap app memory next];rewrite Nat.eqb_refl);reflexivity.
-    + split;[reflexivity|]. split;[destruct two;cbn [helper_next next] in *;lia|exact H].
+    + split;[reflexivity|].
+      split;[unfold typed_next,type_cell in Size;destruct two;cbn [helper_next next] in *;lia|exact H].
   - exists (Raised (State M j) ex). split.
-    + exists d. intros m Ge. specialize (End m Ge).
-      destruct two;cbn [helper_live helper_heap helper_next app] in End;
+    + exists (Nat.max d l). intros m Ge.
+      pose proof (typed_cell_runs rv E sc M two n o F x y body l TypeStep m ltac:(lia)) as Cell.
+      rewrite (End m ltac:(lia)) in Cell. unfold release in Cell.
+      cbn [typed_spent typed_heap memory next] in Cell. rewrite Nat.eqb_refl in Cell.
+      destruct two;cbn [helper_live helper_heap helper_next app] in Cell;
         unfold helper_frame,with_cell;cbn [next memory root at_cell];
-        rewrite End;unfold release;
+        rewrite Cell;unfold release;
         repeat (cbn [helper_spent helper_heap app memory next];rewrite Nat.eqb_refl);reflexivity.
-    + split;[reflexivity|]. split;[destruct two;cbn [helper_next next] in *;lia|exact H].
+    + split;[reflexivity|].
+      split;[unfold typed_next,type_cell in Size;destruct two;cbn [helper_next next] in *;lia|exact H].
 Qed.
 
 Definition floating_term (two : bool) o F x y :=
@@ -107,20 +172,29 @@ Qed.
 
 Lemma helper_final_call : forall E M two n o F x y, below n M ->
   term_fits x -> (two = true -> term_fits y) ->
-  pure (kernel E floating_term_id (floating_values (at_cell n) F (helper_values two x y)))
-    (helper_spent M two n o F) (S (helper_next two n))
-    (yields (enc_of_term (floating_term two o F x y))) only_allocation.
+  wp (kernel E floating_term_id
+      (floating_values (at_cell n) (at_cell (type_cell two n)) (helper_values two x y)))
+    (helper_post M two n o F (yields (enc_of_term (floating_term two o F x y))))
+    (helper_post M two n o F only_allocation)
+    (State (typed_taken M two n o F) (typed_next two n)).
 Proof.
   intros * B X Y.
-  pose proof (helper_operator M two n o F VMoved VMoved) as Read.
   pose proof (helper_fresh M two n o F VMoved VMoved B) as Bound.
-  assert (Fresh : below (S (helper_next two n)) (helper_spent M two n o F)).
-  { eapply below_later;[exact Bound|lia]. }
+  assert (Fresh : below (typed_next two n) (helper_spent M two n o F)).
+  { eapply below_later;[exact Bound|unfold typed_next,type_cell;lia]. }
+  assert (Read : gives (typed_taken M two n o F) (RLoc (at_cell n)) (op_value o)).
+  { unfold typed_taken,typed_heap,gives.
+    rewrite fetch_there by (unfold type_cell;destruct two;cbn [root at_cell helper_next];lia).
+    exact (helper_operator M two n o F VMoved VMoved). }
   destruct two.
-  - exact (float_binary_list E (RLoc (at_cell n)) (RVal (enc_ty (TFloat F))) o (TFloat F)
-      x y _ _ Fresh Read eq_refl I X (Y eq_refl)).
-  - exact (float_unary_list E (RLoc (at_cell n)) (RVal (enc_ty (TFloat F))) o (TFloat F)
-      x _ _ Fresh Read eq_refl I X).
+  - exact (float_binary_moved E (RLoc (at_cell n)) (type_cell true n) 0 o (TFloat F) x y _ _ _ _
+      Fresh ltac:(unfold typed_next;lia) Read I X (Y eq_refl)
+      (fun m Ge => conj eq_refl (conj Ge eq_refl))
+      (fun m e Ge Only => conj eq_refl (conj Ge Only))).
+  - exact (float_unary_moved E (RLoc (at_cell n)) (type_cell false n) 0 o (TFloat F) x _ _ _ _
+      Fresh ltac:(unfold typed_next;lia) Read I X
+      (fun m Ge => conj eq_refl (conj Ge eq_refl))
+      (fun m e Ge Only => conj eq_refl (conj Ge Only))).
 Qed.
 
 Definition floating_body_plan E sc two env (m : exec rv) :=
@@ -129,37 +203,37 @@ Definition floating_body_plan E sc two env (m : exec rv) :=
 
 Theorem helper_arranged_result : forall E sc M two n o F x y, below n M ->
   term_fits x -> (two = true -> term_fits y) ->
-  forall m, floating_body_plan E sc two (helper_locals two n) m ->
+  forall m, floating_body_plan E sc two (typed_locals two n) m ->
   wp m (helper_post M two n o F (yields (enc_of_term (floating_term two o F x y))))
     (helper_post M two n o F only_allocation)
-    (State (helper_live M two n o F x y) (helper_next two n)).
+    (State (typed_live M two n o F x y) (typed_next two n)).
 Proof.
   intros * B X Y m (order & run & Plan & ->).
   destruct (helper_final_call E M two n o F x y B X Y) as [r [End Post]].
   exists r. split;[|exact Post].
-  exact (proj2 (helper_arranged rv E sc M two n o F x y B order run Plan
+  exact (proj2 (helper_arranged rv E sc M two n o F x y order run Plan
     (kernel E floating_term_id) r) End).
 Qed.
 
 Theorem helper_scoped : forall E sc M two n o F x y, below n M ->
   term_fits x -> (two = true -> term_fits y) ->
   forall body : environment -> exec rv,
-    floating_body_plan E sc two (helper_locals two n) (body (helper_locals two n)) ->
-    pure (helper_frame two o F x y body) M n
+    floating_body_plan E sc two (typed_locals two n) (body (typed_locals two n)) ->
+    pure (helper_frame E sc two o F x y body) M n
       (yields (enc_of_term (floating_term two o F x y))) only_allocation.
 Proof.
-  intros * B X Y body Plan. apply close_helper_frame.
+  intros * B X Y body Plan. apply (close_helper_frame E sc M two n o F x y body _ _ B).
   exact (helper_arranged_result E sc M two n o F x y B X Y _ Plan).
 Qed.
 
 Theorem framed_order : forall E sc M two n o F x y, below n M ->
   term_fits x -> (two = true -> term_fits y) ->
-  let env := helper_locals two n in
+  let env := typed_locals two n in
   let us := fact_args E sc env (floating_arguments two) in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run ->
-      pure (helper_frame two o F x y (fun _ => run (kernel E floating_term_id)))
+      pure (helper_frame E sc two o F x y (fun _ => run (kernel E floating_term_id)))
         M n (yields (enc_of_term (floating_term two o F x y))) only_allocation.
 Proof.
   intros * B X Y env us order Perm. split;[now apply every_order|].

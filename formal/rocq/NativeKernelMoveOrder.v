@@ -73,5 +73,5 @@ Qed.
 
 Example move_inventory :
   (length (flat_map (fun fn => move_calls (snd fn)) kernel_functions),
-   length (flat_map (fun fn => compound_calls (snd fn)) kernel_functions)) = (36, 258).
+   length (flat_map (fun fn => compound_calls (snd fn)) kernel_functions)) = (38, 256).
 Proof. vm_compute. reflexivity. Qed.

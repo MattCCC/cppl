@@ -9,7 +9,7 @@ BEGIN {
     print "From CppL Require Import AuditTools Syntax Semantics Certificate NativeCxxSyntax NativeKernelProgram KernelEntry NativeObligations NativeWitnesses" (extra ? " " extra : "") "."
     print "From CppL Require Linear NativeCxxParser NativeCxxElaboration NativeKernelParsing NativeKernelCheckRefinement NativeKernelText NativeRecursiveLifetime"
     print "  NativeCxxOrderBridge NativeKernelVerdict NativeKernelAdmittedContexts NativeKernelDefinitionRefinement NativeKernelDefinitionWitnesses"
-    print "  NativeKernelTokens.\n"
+    print "  NativeKernelTokens NativeKernelOpenRefusal NativeKernelOpenWhole NativeKernelOpenDefinitionRefusal NativeKernelOpenDefinitionWhole.\n"
 }
 /^#/ { next }
 NF != 6 || $1 !~ /^[a-z][a-z-]*$/ || $4 == "" || $6 == "" || ($1 in seen) ||

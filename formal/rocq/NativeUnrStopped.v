@@ -12,10 +12,10 @@
    the calls that wait, on the size of their frames, on all that one step does
    inside, as the copy, the end or the comparison of a nested object.
 
-   - any_stop, any_stop_callable: whatever is allowed, a run ends, no operation
-     of it is undefined, and at an exit that it reaches holds what kernel_refined
-     says of that exit, with what is published there. Too small a stack takes an
-     answer away and makes none wrong.
+   - any_stop, any_stop_callable, any_stop_gap: whatever is allowed, a run ends,
+     no operation of it is undefined, and at an exit that it reaches holds what
+     kernel_refined says of that exit, with what is published there. Too small a
+     stack takes an answer away and makes none wrong.
    - any_room: on the platform that has room for `room` waiting calls and no
      more, a run that stands still without an exit stopped at a call for which
      there was no room.
@@ -65,11 +65,25 @@ Theorem any_stop_callable : forall c im s, start stopping source_octets entry_po
   forall es t, NativeUnrTarget.path stopping s es t -> Forall NativeUnrTarget.defined es /\
     forall o, observe_exit stopping t = Some o -> (forall u, ~ successor stopping u t) /\ callable_post c es o.
 Proof.
-  intros c im s Begins Obs Call. destruct (proj2 kernel_refined c im s Begins Obs Call) as [Ends Paths].
+  intros c im s Begins Obs Call. destruct (proj1 (proj2 kernel_refined) c im s Begins Obs Call) as [Ends Paths].
   split; [exact (stopping_ends s Ends)|].
   intros es t W. destruct (Paths es t (stopping_path s es t W)) as [Def Exit]. split; [exact Def|].
   intros o Out. change (observe_exit source_host t = Some o) in Out. rewrite Out in Exit. destruct Exit as [Last Good].
   exact (conj (stopping_last t Last) Good).
+Qed.
+
+(* A call whose goal or evidence has a gap: if it answers, it refuses. *)
+Theorem any_stop_gap : forall c im s, start stopping source_octets entry_point s ->
+  observe_arguments stopping s = Some (CheckGap c im) -> open_callable c -> Acc (successor stopping) s /\
+  forall es t, NativeUnrTarget.path stopping s es t -> Forall NativeUnrTarget.defined es /\
+    forall o, observe_exit stopping t = Some o -> (forall u, ~ successor stopping u t) /\ refuses_gap c (Some o) /\
+      match o with Raised _ x => caused (open_machine c) es x | _ => True end.
+Proof.
+  intros c im s Begins Obs Call. destruct (proj2 (proj2 kernel_refined) c im s Begins Obs Call) as [Ends Paths].
+  split; [exact (stopping_ends s Ends)|].
+  intros es t W. destruct (Paths es t (stopping_path s es t W)) as [Def Exit]. split; [exact Def|].
+  intros o Out. change (observe_exit source_host t = Some o) in Out. rewrite Out in Exit. destruct Exit as (Last & Refuses).
+  exact (conj (stopping_last t Last) Refuses).
 Qed.
 End Stopping.
 

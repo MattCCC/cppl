@@ -1,4 +1,4 @@
-(* The successful diagnostic allocation. The block ends at 0x614,
+(* The successful diagnostic allocation. The block ends at 0x838,
    before the stack guard and return sequence. The byte image and
    the logical check exit are separate conclusions. *)
 From Stdlib Require Import List String ZArith Lia.
@@ -26,7 +26,7 @@ Definition error_image ptr (text obj : buffer) r :=
 
 Definition transfer ptr out :=
   exists ws h r,
-    stores store_words literal ptr = Some (ws,0x614) /\
+    stores store_words literal ptr = Some (ws,0x838) /\
     replay ws (blank X0) (blank X19) = Some (h,r) /\
     error_image ptr h r (refusal 4 diagnostic_text) /\
     spelled (digits 8 ptr) = ptr /\
@@ -59,7 +59,7 @@ Theorem diagnostic_return : forall c im b p ptr out,
   policy (machine c) (S (next (before c))) ->
   refuses (machine c) (S (next (before c))) 0 (Request 56 1) = false ->
   separated ptr out ->
-  exists bs, diagnostic_request b p = Some (bs,4294967295,(56,0x2b8)) /\
+  exists bs, diagnostic_request b p = Some (bs,4294967295,(56,0x374)) /\
     transfer ptr out /\
     check_cut c (granted_trace c bs) (Returned (after_diagnostic c) (refusal 4 diagnostic_text)) /\
     post (Check c im) (granted_trace c bs) (Returned (after_diagnostic c) (refusal 4 diagnostic_text)).

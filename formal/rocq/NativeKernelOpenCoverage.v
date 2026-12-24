@@ -1,5 +1,5 @@
-(* What the guarded text of `check` has to do on every object it can be
-   given, and how the objects of the registered statements lie among them.
+(* What `check` has to do on every object it can be given (RFC 0069), and how
+   the objects of the registered statements lie among them.
 
    Proved here, of the model alone (NativeKernelOpenObjects):
    - `filled_any_of_*`: closing the gaps of the tree of a native object gives
@@ -15,32 +15,28 @@
    - `whole_call_callable`, `whole_of_open`: an open call whose arguments pass
      both walks is a registered call, the one of the filled trees.
 
-   Stated here: the four statements about a run of the guarded program
-   (NativeKernelGuardText). They are definitions of propositions, as the
-   statements of tools/formal/audit/NativeObligations.v are, and none is
-   registered.
+   What a run of `check` has to do is stated in
+   tools/formal/audit/NativeObligations.v, for an `open_call`:
    - `native_kernel_refuses_gaps`: given a gap, `check` returns a Rejection or
-     fails to get storage for it, and memory is as it was;
+     fails to get storage, and memory is as it was;
    - `native_kernel_terminates_on_gaps`: such a call ends;
    - `gap_refusal_reachable`: some call with a gap is refused, so the first
      statement is not empty;
-   - `native_kernel_keeps_whole`: on arguments that pass both walks the
-     guarded text ends as `ends_exactly` has the pinned text end on the
-     registered call of the filled trees.
+   - `native_kernel_keeps_whole`: on arguments that pass both walks `check`
+     ends as `ends_exactly` has it end on the registered call of the filled
+     trees.
    NativeKernelOpenRefusal proves the first three and NativeKernelOpenWhole
-   the last, from the run of the five lambdas of the guarded source
-   (NativeKernelGuardWalks). A Rejection is one of the endings the last
-   statement allows for any arguments; that the guard refuses no whole ones is
-   NativeKernelGuardPasses.guard_moves_the_counter.
+   the last. A Rejection is one of the endings the last statement allows for
+   any arguments; that the guard refuses no whole ones is
+   NativeKernelGuardPasses.guard_passes_or_fails.
 
-   Context::define has counterparts of the four: NativeKernelOpenDefinition
-   states them, of the program with both files of the candidate changed. *)
+   Context::define has counterparts of the four in NativeKernelOpenDefinition. *)
 From Stdlib Require Import String List ZArith Bool Permutation.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel EvidenceReplay ContextAdmission
   NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeCxxOperands NativeCxxPermutations
   NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelRepresentation NativeCxxLogic KernelEntry
-  NativeObligations NativeKernelEvidence NativeKernelOpenObjects NativeKernelGuardText.
+  NativeObligations NativeKernelEvidence NativeKernelOpenObjects.
 Import ListNotations.
 
 (* ------------------------------------------------------------------------ *)
@@ -236,37 +232,8 @@ Proof.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
-(* One call of the guarded `check` on any objects of the two classes.        *)
+(* One call of `check` on any objects of the two classes.                    *)
 
-Record open_call := OpenCall {
-  open_machine : platform; open_low_byte_first : bool; open_depth : nat; open_before : state;
-  open_definitions : list definition; open_revision : option nat; open_model : context;
-  open_goal : any_prop; open_evidence : any_evid; open_limits : core_limits;
-  open_context_argument : rv; open_goal_argument : rv; open_evidence_argument : rv; open_limits_argument : rv }.
-Definition open_lies (c : open_call) (v : value) : Prop :=
-  native (open_machine c) (open_low_byte_first c) kernel_underlying [v].
-(* NativeObligations.callable, with the two objects any of their class. *)
-Definition open_callable (c : open_call) : Prop :=
-  below (next (open_before c)) (memory (open_before c)) /\
-  context_of (open_definitions c) (open_model c) /\
-  argument_is (open_before c) (enc_context (open_definitions c) (open_revision c)) (open_context_argument c) /\
-  argument_is (open_before c) (enc_any_prop (open_goal c)) (open_goal_argument c) /\
-  argument_is (open_before c) (enc_any_evid (open_evidence c)) (open_evidence_argument c) /\
-  argument_is (open_before c) (enc_limits (open_limits c)) (open_limits_argument c) /\
-  open_lies c (enc_context (open_definitions c) (open_revision c)) /\ open_lies c (enc_any_prop (open_goal c)) /\
-  open_lies c (enc_any_evid (open_evidence c)) /\ open_lies c (enc_limits (open_limits c)).
-Definition open_run (c : open_call) : option (outcome state rv) :=
-  guarded (open_machine c) guarded_check_point
-    [open_context_argument c; open_goal_argument c; open_evidence_argument c; open_limits_argument c]
-    (open_depth c) (open_before c).
-Definition has_gap (c : open_call) : Prop :=
-  walk_prop (open_goal c) = false \/ walk_evid (open_evidence c) = false.
-
-(* The registered call of an open one: the trees with their gaps closed. *)
-Definition whole_call (c : open_call) : call :=
-  Call (open_machine c) (open_low_byte_first c) (open_depth c) (open_before c) (open_definitions c)
-    (open_revision c) (open_model c) (filled_prop (open_goal c)) (filled_evid (open_evidence c)) (open_limits c)
-    (open_context_argument c) (open_goal_argument c) (open_evidence_argument c) (open_limits_argument c).
 (* The open call of a registered one. *)
 Definition open_of (c : call) : open_call :=
   OpenCall (machine c) (low_byte_first c) (depth c) (before c) (definitions c) (revision c) (model_context c)
@@ -302,40 +269,10 @@ Proof.
   unfold open_callable, open_lies, open_of. project. rewrite EP, Ee. exact H.
 Qed.
 
-(* ------------------------------------------------------------------------ *)
-(* The statements about the run.                                             *)
-
-(* The ending of a call that was given a gap: a Rejection, or no storage for
-   one; memory as it was. *)
-Definition refuses_gap (c : open_call) (o : option (outcome state rv)) : Prop :=
-  match o with
-  | None => True
-  | Some (Returned after r) =>
-      (exists v, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v)) /\
-      memory after = memory (open_before c)
-  | Some (Raised after e) =>
-      memory after = memory (open_before c) /\ storage_failure e = true /\ failure_of (open_machine c) e
-  | Some Undefined => False
-  | Some Terminated => False
-  end.
-Definition native_kernel_refuses_gaps : Prop := forall c,
-  open_callable c -> has_gap c -> refuses_gap c (open_run c).
-Definition native_kernel_terminates_on_gaps : Prop := forall c, open_callable c -> has_gap c ->
-  exists d, forall more,
-    guarded (open_machine c) guarded_check_point
-      [open_context_argument c; open_goal_argument c; open_evidence_argument c; open_limits_argument c]
-      (d + more)%nat (open_before c) <> None.
-Definition gap_refusal_reachable : Prop := exists c after v,
-  open_callable c /\ has_gap c /\
-  open_run c = Some (Returned after (RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v))).
-(* On whole arguments the guarded text keeps the guarantee of the pinned one. *)
-Definition native_kernel_keeps_whole : Prop := forall c, open_callable c ->
-  walk_prop (open_goal c) = true -> walk_evid (open_evidence c) = true ->
-  ends_exactly (whole_call c) (open_run c).
-
-(* What the last statement gives of the calls the registered statements speak
-   of: the guarded text ends on them as the pinned text is registered to. *)
-Theorem guarded_ends_exactly : native_kernel_keeps_whole ->
+(* What `native_kernel_keeps_whole` gives of the calls the other registered
+   statements speak of: each of them, taken as an open call, ends as it is
+   registered to. *)
+Theorem open_ends_exactly : native_kernel_keeps_whole ->
   forall c, callable c -> fits_prop (goal c) -> fits_evid (evidence c) -> ends_exactly c (open_run (open_of c)).
 Proof.
   intros Keeps c H FP Fe. destruct (registered_call_is_open c H FP Fe) as (Open & WP & We).

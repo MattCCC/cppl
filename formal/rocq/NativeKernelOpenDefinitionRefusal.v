@@ -1,5 +1,5 @@
-(* What the guarded `Context::define` does with a Definition that has a gap: the
-   first three statements of NativeKernelOpenDefinition, proved.
+(* What `Context::define` does with a Definition that has a gap: the first three
+   statements of NativeKernelOpenDefinition, proved.
 
    A call with a valueless variant in a parameter type, in the result type or
    anywhere in the body ends, with a CoreError or without storage for it or for
@@ -12,8 +12,8 @@
    (`each_definition_gap_refused`, `definition_gap_refused_somewhere`). *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic
-  NativeCxxFrames NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelRepresentation NativeKernelInterface NativeKernelLogic NativeKernelContext NativeKernelDefine NativeKernelDefinitionRefinement
-  ContextAdmission NativeObligations NativeKernelSoundness NativeKernelOpenObjects NativeKernelOpenDefinition NativeKernelGuardDefineText NativeKernelGuardDefineRun NativeKernelGuardDefineEntry.
+  NativeCxxFrames NativeCxxRepresentation NativeKernelProgram NativeKernelDepth NativeKernelEncoding NativeKernelRepresentation NativeKernelInterface NativeKernelLogic NativeKernelContext NativeKernelDefine
+  NativeKernelDefinitionRefinement ContextAdmission NativeObligations NativeKernelSoundness NativeKernelOpenObjects NativeKernelOpenDefinition NativeKernelGuardDefineEntry.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -51,53 +51,71 @@ Proof. intros x M H. unfold open_handed_over. destruct (open_definition_argument
 
 (* The CoreError a call with a gap is answered with on a Context that holds ds:
    the identifier is tested first, then the types are walked, then the body. *)
-Definition declined_as (e : value) : rv := RVal (VExp RUnit (RClass C_CoreError) false e).
 Definition gap_answer (ds : list definition) (d : any_definition) (r : rv) : Prop :=
   match definition_of ds (any_id d) with
-  | Some _ => exists text, r = declined_as (error_of 0 text)
-  | None => r = declined_as (gap_error d)
+  | Some _ => exists text, r = core_refusal (error_of 0 text)
+  | None => r = core_refusal (gap_error d)
   end.
 Theorem definition_gap_refused : forall refuse p arg d ds r M n, below n M -> passes M arg (enc_any_definition d) -> fits_index (any_id d) ->
   (forall M', passed M arg M' -> fetch M' p = Some (enc_context ds r)) -> walk_definition d = false ->
-  wp (candidate refuse define_point [RLoc p; arg])
-    (fun t res => gap_answer ds d res /\ passed M arg (memory t))
-    (fun t x => only_allocation x /\ passed M arg (memory t)) (State M n).
+  wp (kernel refuse define_point [RLoc p; arg])
+    (fun t res => gap_answer ds d res /\ n <= next t /\ passed M arg (memory t))
+    (fun t x => only_allocation x /\ n <= next t /\ passed M arg (memory t)) (State M n).
 Proof.
-  intros refuse p arg d ds r M n B G Fi Fp Gap. unfold gap_answer. eapply guarded_call; [exact B | exact G | exact Fi | exact Fp | | |]; cbn [memory].
-  - intros M' m x Pd _ X. auto.
-  - intros M' m text Pd _ Held. destruct (definition_of ds (any_id d)); [|contradiction]. split; [|exact Pd]. exists text. reflexivity.
-  - intros M' k m Pd Lk Lm Bk New. rewrite New. eapply wp_mono; [apply (guard_refuses refuse p (at_cell k) d); [below_tac | fetch_tac | exact Gap] | |].
-    + intros t c (m' & -> & _ & ->). unfold declined. apply wp_ret. split; [reflexivity|]. cbn [memory next]. split; [reflexivity | exact Pd].
-    + intros t x (m' & -> & _ & X). split; [reflexivity|]. cbn [memory next]. auto.
+  intros refuse p arg d ds r M n B G Fi Fp Gap. apply wp_enter. rewrite define_body_binds. apply wp_chain.
+  (* The parameter is made, which leaves the store M' of the caller, or a copy of
+     it gets no storage. *)
+  change (into refuse kernel_layout (RClass C_Definition) arg) with (chain (obtain refuse arg) (initialize refuse kernel_layout (RClass C_Definition))).
+  apply wp_chain. eapply wp_obtain_passed;
+    [exact G | reflexivity | apply any_definition_copies | reflexivity | reflexivity | unfold enc_any_definition, VPair; intros x y X; discriminate X | |].
+  2: { intros x X Pd. split; [exact X | split; [exact (Nat.le_succ_diag_r n) | exact Pd]]. }
+  intros M' k Pd Lk. apply wp_initialize_same; [reflexivity|]. apply wp_cell.
+  assert (Bk : below k M') by (eapply passed_below; [exact Pd | eapply below_later; [exact B | exact Lk]]).
+  (* The body, with the parameter in the cell k. *)
+  eapply (define_enters refuse p (at_cell k) ds r d);
+    [below_tac | eapply fetch_extends; [exact (Fp M' Pd) | extends_tac] | fetch_tac | exact Fi | | | |].
+  - intros m x Lm X. split; [reflexivity | split; [exact X | split; [cbn [next]; lia | exact Pd]]].
+  - intros m text Lm Held. split; [reflexivity | split; [|split; [cbn [next]; lia | exact Pd]]]. unfold gap_answer.
+    destruct (definition_of ds (any_id d)); [exists text; reflexivity | contradiction].
+  - intros m Lm New _. split; [reflexivity | split; [|split; [cbn [next]; lia | exact Pd]]]. unfold gap_answer. rewrite New. reflexivity.
+  - intros m _ _ Whole. rewrite Gap in Whole. discriminate Whole.
 Qed.
-Lemma answer_is_error : forall ds d r, gap_answer ds d r -> exists e, r = declined_as e.
+Lemma answer_is_error : forall ds d r, gap_answer ds d r -> exists e, r = core_refusal e.
 Proof. intros ds d r H. unfold gap_answer in H. destruct (definition_of ds (any_id d)); [destruct H as [text H]|]; eexists; exact H. Qed.
 
-Lemma definition_gap_ends : forall x, open_extendable x -> definition_has_gap x -> exists o,
-  ends (candidate (open_host x) candidate_define_point (open_define_arguments x)) (open_store x) o /\
+(* On every platform: of its own one an extendable call asks only where objects
+   lie. *)
+Lemma definition_gap_ends : forall refuse x, open_extendable x -> definition_has_gap x -> exists o,
+  ends (kernel refuse define_point (open_define_arguments x)) (open_store x) o /\
   match o with
-  | Returned t r => gap_answer (open_held x) (open_given x) r /\ passed (memory (open_store x)) (open_definition_argument x) (memory t)
-  | Raised t e => only_allocation e /\ passed (memory (open_store x)) (open_definition_argument x) (memory t)
+  | Returned t r => gap_answer (open_held x) (open_given x) r /\ next (open_store x) <= next t /\
+      passed (memory (open_store x)) (open_definition_argument x) (memory t)
+  | Raised t e => only_allocation e /\ next (open_store x) <= next t /\
+      passed (memory (open_store x)) (open_definition_argument x) (memory t)
   | Undefined | Terminated => False
   end.
 Proof.
-  intros x Hx Gap. rewrite (proj1 candidate_define_is_there). unfold open_define_arguments.
+  intros refuse x Hx Gap. unfold open_define_arguments.
   pose proof (open_argument_passes x Hx) as G. pose proof (open_definition_index x Hx) as Fi. pose proof (open_context_passed x) as Fc.
   pose proof (proj1 Hx) as B. destruct (open_store x) as [M n] eqn:St. cbn [memory next] in *.
-  apply (definition_gap_refused (open_host x) (open_context_place x) (open_definition_argument x) (open_given x) (open_held x) (open_held_revision x) M n B G Fi);
+  apply (definition_gap_refused refuse (open_context_place x) (open_definition_argument x) (open_given x) (open_held x) (open_held_revision x) M n B G Fi);
     [intros M' Pd; exact (Fc M' Hx Pd) | exact Gap].
 Qed.
+Lemma passed_refuses : forall x M, open_extendable x -> passed (memory (open_store x)) (open_definition_argument x) M ->
+  open_handed_over x M /\ fetch M (open_context_place x) = Some (open_context_before x).
+Proof. intros x M Hx Pd. exact (conj (open_handed_over_passed x _ Pd) (open_context_passed x _ Hx Pd)). Qed.
 
 Lemma definition_gap_run : forall x o, open_extendable x -> definition_has_gap x -> open_run_define x = Some o ->
   match o with Returned _ r => gap_answer (open_held x) (open_given x) r | _ => True end /\ refuses_definition x (Some o).
 Proof.
-  intros x o' Hx Gap E. unfold open_run_define in E. fold (open_define_arguments x) in E. destruct (definition_gap_ends x Hx Gap) as [o [[N R] H]].
-  pose proof (candidate_deeper _ _ _ _ _ (Nat.max (open_host_depth x) N) _ (Nat.le_max_l _ _) E) as E'.
+  intros x o' Hx Gap E. unfold open_run_define in E. fold (open_define_arguments x) in E.
+  destruct (definition_gap_ends (open_host x) x Hx Gap) as [o [[N R] H]].
+  pose proof (kernel_deeper _ _ _ _ _ (Nat.max (open_host_depth x) N) _ (Nat.le_max_l _ _) E) as E'.
   rewrite (R (Nat.max (open_host_depth x) N) (Nat.le_max_r _ _)) in E'. injection E' as ->.
-  destruct o' as [t r|t e| |]; cbn [refuses_definition]; try contradiction; destruct H as [H Pd].
-  - split; [exact H|]. split; [exact (answer_is_error _ _ _ H)|]. exact (conj (open_handed_over_passed x _ Pd) (open_context_passed x _ Hx Pd)).
-  - split; [exact I|]. split; [exact H|]. split; [|exact (conj (open_handed_over_passed x _ Pd) (open_context_passed x _ Hx Pd))].
-    destruct (candidate_refused _ _ _ _ _ _ _ E H) as (op & i & ds & S). exact (serve_failure _ op ds i e S).
+  destruct o' as [t r|t e| |]; cbn [refuses_definition]; try contradiction; destruct H as (H & _ & Pd).
+  - split; [exact H|]. exact (conj (answer_is_error _ _ _ H) (passed_refuses x _ Hx Pd)).
+  - split; [exact I|]. split; [exact H|]. split; [|exact (passed_refuses x _ Hx Pd)].
+    destruct (kernel_refused _ _ _ _ _ _ _ E H) as (op & i & ds & S). exact (serve_failure _ op ds i e S).
 Qed.
 Theorem definition_refuses_gaps : native_definition_refuses_gaps.
 Proof.
@@ -111,7 +129,7 @@ Proof. intros x after r Hx Gap E. exact (proj1 (definition_gap_run x _ Hx Gap E)
 
 Theorem definition_terminates_on_gaps : native_definition_terminates_on_gaps.
 Proof.
-  intros x Hx Gap. destruct (definition_gap_ends x Hx Gap) as [o [[N R] _]]. exists N. intros more. fold (open_define_arguments x).
+  intros x Hx Gap. destruct (definition_gap_ends (open_host x) x Hx Gap) as [o [[N R] _]]. exists N. intros more. fold (open_define_arguments x).
   rewrite (R (N + more) ltac:(lia)). discriminate.
 Qed.
 
@@ -155,4 +173,14 @@ Proof. split; [refused_definition_now | split; [refused_definition_now | split; 
 Theorem definition_gap_refused_somewhere : definition_gap_refusal_reachable.
 Proof.
   destruct each_definition_gap_refused as [(Hx & Gap & after & detail & R) _]. eexists _, after, _. exact (conj Hx (conj Gap R)).
+Qed.
+
+(* Calls that meet the premises of the statements, with a gap and without. *)
+Theorem a_definition_with_a_gap : exists (x : open_extension) (_ : open_extendable x) (_ : definition_has_gap x), True.
+Proof. destruct definition_gap_refused_somewhere as (x & _ & _ & Hx & Gap & _). exists x, Hx, Gap. exact I. Qed.
+Theorem a_whole_definition : exists (x : open_extension) (_ : open_extendable x) (_ : walk_definition (open_given x) = true), True.
+Proof.
+  pose (d := AnyDefinition 0 "f" [byte_type] byte_type (AnyVar 0)).
+  assert (Hx : open_extendable (plain_open_extension d)) by (apply plain_open_extendable; vm_compute; reflexivity).
+  exists (plain_open_extension d), Hx, eq_refl. exact I.
 Qed.

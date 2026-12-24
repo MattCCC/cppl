@@ -18,8 +18,10 @@ Definition strip_natural_guard_source : list string := [
   "        if (index == std::numeric_limits<std::uint32_t>::max())";
   "            return std::nullopt;";
   "        auto rest = strip_natural_guard(*all->body, index + 1);";
-  "        if (rest)";
-  "            return Proposition::for_all(all->binder, std::move(*rest));";
+  "        if (rest) {";
+  "            const Type& binder = all->binder;";
+  "            return Proposition::for_all(binder, std::move(*rest));";
+  "        }";
   "        return std::nullopt;";
   "    }";
   "    if (const auto* implication = std::get_if<Implies>(&body.node)) {";
@@ -27,8 +29,10 @@ Definition strip_natural_guard_source : list string := [
   "            return *implication->conclusion;";
   "        }";
   "        auto rest = strip_natural_guard(*implication->conclusion, index);";
-  "        if (rest)";
-  "            return Proposition::implication(*implication->premise, std::move(*rest));";
+  "        if (rest) {";
+  "            const Proposition& premise = *implication->premise;";
+  "            return Proposition::implication(premise, std::move(*rest));";
+  "        }";
   "    }";
   "    return std::nullopt;";
   "}"
@@ -59,8 +63,10 @@ Definition induction_step_source : list string := [
   "            ? natural_guard(n)";
   "            : predicate(Term::primitive(PrimOp::Less, binder, {n, Term::literal(binder, maximum_value(binder))}), true);";
   "    Proposition next = instantiate(shift(body, 1, 1), successor);";
+  "    Type binder_type{binder};";
   "    return Proposition::for_all(";
-  "        Type{binder}, Proposition::implication(std::move(range), Proposition::implication(body, std::move(next))));";
+  "        std::move(binder_type),";
+  "        Proposition::implication(std::move(range), Proposition::implication(body, std::move(next))));";
   "}"
 ].
 

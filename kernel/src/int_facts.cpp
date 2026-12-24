@@ -41,12 +41,17 @@ Proposition implies(Proposition premise, Proposition conclusion) {
     return Proposition::implication(std::move(premise), std::move(conclusion));
 }
 
+// The statement under the outer binder is named before the call that binds
+// it: at most one argument expression then does more than name an object, so
+// the order in which the argument expressions are evaluated decides nothing.
 Proposition all2(const IntType& t, Proposition p) {
-    return Proposition::for_all(Type{t}, Proposition::for_all(Type{t}, std::move(p)));
+    Proposition inner = Proposition::for_all(Type{t}, std::move(p));
+    return Proposition::for_all(Type{t}, std::move(inner));
 }
 
 Proposition all3(const IntType& t, Proposition p) {
-    return Proposition::for_all(Type{t}, all2(t, std::move(p)));
+    Proposition inner = all2(t, std::move(p));
+    return Proposition::for_all(Type{t}, std::move(inner));
 }
 
 // `quot(x, d) * d` fits, under `premise` (x is #1 and d #0).

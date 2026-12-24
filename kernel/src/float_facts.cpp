@@ -27,12 +27,17 @@ Term var(std::uint32_t index) {
     return Term::variable(VarIndex{index});
 }
 
+// The type is named before the call that moves the operands: at most one
+// argument expression then does more than name an object, so the order in
+// which the argument expressions are evaluated decides nothing.
 Term f1(FloatOp op, FloatFormat f, Term a) {
-    return Term::float_primitive(op, Type::floating(f), {std::move(a)});
+    Type type = Type::floating(f);
+    return Term::float_primitive(op, std::move(type), {std::move(a)});
 }
 
 Term f2(FloatOp op, FloatFormat f, Term a, Term b) {
-    return Term::float_primitive(op, Type::floating(f), {std::move(a), std::move(b)});
+    Type type = Type::floating(f);
+    return Term::float_primitive(op, std::move(type), {std::move(a), std::move(b)});
 }
 
 Proposition is1(Term t) {

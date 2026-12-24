@@ -209,6 +209,8 @@ Definition load (p : place) : exec value := fun _ s =>
   end.
 Definition peek (p : place) : exec value := fun _ s =>
   match fetch (memory s) p with Some v => Some (Returned s v) | None => Some Undefined end.
+(* The store as it is. *)
+Definition store_now : exec (list (nat * cell)) := fun _ s => Some (Returned s (memory s)).
 Definition store (structural : bool) (p : place) (v : value) : exec unit := fun _ s =>
   match assign structural (memory s) p v with
   | Some m => Some (Returned (State m (next s)) tt)
@@ -892,8 +894,22 @@ Definition to_string (v : value) : exec value :=
       let s := NilZero.string_of_int (Z.to_int z) in acquire [Text (String.length s)] ;; ret (VStr s)
   | _ => undefined
   end.
+(* The type of the object an argument is. *)
+Definition type_at (M : list (nat * cell)) (r : rv) : rty :=
+  match r with
+  | RVal v => object_type v
+  | RLoc p | RMove p => match fetch M p with Some v => object_type v | None => RAny end
+  end.
+(* std::make_unique<T>(x) asks for the storage of one T and then makes the
+   object from x ([expr.new]: the allocation comes before the initialization).
+   A type parameter of a class template has no name here; it is the type of x,
+   and the object x says which that is. The look at x takes nothing: where the
+   storage is refused, x holds what it held. It is defined in every store:
+   where nothing lies at x, or what was moved from, the type stays without a
+   name and the initialization is undefined. *)
 Definition make_unique (t : rty) (r : rv) : exec value :=
-  acquire [Object t] ;; v <- into t r ; ret (VUniq (Some v)).
+  u <- match t with RAny => M <- store_now ; ret (type_at M r) | _ => ret t end ;
+  acquire [Object u] ;; v <- into t r ; ret (VUniq (Some v)).
 (* A shared_ptr is only an identity here; the counter makes it new. *)
 Definition make_shared : exec value :=
   acquire [Shared] ;; fun _ s => Some (Returned (State (memory s) (S (next s))) (VShared (Some (next s)))).

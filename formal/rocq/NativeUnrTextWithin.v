@@ -9,9 +9,14 @@
    - a member of a marked class is one (member_calls), an object of such a class
      has a constructor and a destructor (SDecl), an entry of a function may
      convert an argument to a std::span (function_calls);
-   - a lambda is one more than its body (ELambda). It may call the lambdas that
-     have a name where it stands, so what follows the declaration of a lambda
-     starts from the sum (named_calls), not from the larger of the two;
+   - a member of the ordered table is one, wherever the text enters it
+     (here_calls, given_calls_of);
+   - a lambda is one more than its body (ELambda). Where it is given a name, a
+     call of that name counts it (ECall). So a lambda that calls another one
+     counts one more than that one, and lambdas that do not call each other take
+     turns. What follows a declaration finds the name and its count
+     (names_after). Of a name that is given twice the larger one is taken
+     (calls_named);
    - operands, branches, loops and handlers take turns: the largest counts.
 
    A lambda that is given to itself has no such number, so the texts of
@@ -37,51 +42,76 @@ Local Open Scope list_scope.
 Fixpoint largest (ns : list nat) : nat := match ns with [] => 0 | n :: ns => Nat.max n (largest ns) end.
 Definition one_of {A} (o : option A) : nat := match o with Some _ => 1 | None => 0 end.
 
-(* A name that the function declares of a marked class. *)
+(* The lambdas that have a name, and what each counts. *)
+Local Abbreviation counted := (list (string * nat)).
+Fixpoint calls_named (ns : counted) (x : string) : nat :=
+  match ns with [] => 0 | (y, n) :: ns => if String.eqb y x then Nat.max n (calls_named ns x) else calls_named ns x end.
+
+(* A name that the function declares of a marked class, or a table. *)
+Definition here_calls (here : bool) : nat := if here then 1 else 0.
 Definition member_calls (Mk : Marks.marks) (sc : scope) (e : expr) : nat :=
-  match e with EId x _ => one_of (Marks.declared_class Mk sc x) | _ => 0 end.
-Fixpoint expr_calls (Mk : Marks.marks) (sc : scope) (e : expr) {struct e} : nat :=
+  Nat.max (here_calls (Marks.table_here Mk sc e)) match e with EId x _ => one_of (Marks.declared_class Mk sc x) | _ => 0 end.
+(* An object that leaves by the move constructor of the table in it. *)
+Definition given_calls_of (Mk : Marks.marks) (sc : scope) (e : expr) : nat :=
+  match e with EId x _ => here_calls (Marks.given_here Mk sc x) | _ => 0 end.
+Fixpoint expr_calls (Mk : Marks.marks) (sc : scope) (ns : counted) (e : expr) {struct e} : nat :=
   match e with
-  | EMember a _ | EArrow a _ | EUn _ a | ECast _ a | EExpand a | EMethod a _ _ _ => expr_calls Mk sc a
-  | EIndex a b => Nat.max (member_calls Mk sc a) (Nat.max (expr_calls Mk sc a) (expr_calls Mk sc b))
-  | EAssign a b | EOpAssign _ a b | EBin _ a b => Nat.max (expr_calls Mk sc a) (expr_calls Mk sc b)
-  | ECall f es => Nat.max (match f with EMember a _ => member_calls Mk sc a | _ => 0 end)
-      (Nat.max (expr_calls Mk sc f) (largest (map (expr_calls Mk sc) es)))
-  | EBraced _ es | EList es => largest (map (expr_calls Mk sc) es)
-  | ECond x a b => Nat.max (expr_calls Mk sc x) (Nat.max (expr_calls Mk sc a) (expr_calls Mk sc b))
-  | ELambda _ _ _ b => S (stmt_calls Mk sc b)
+  | EArrow a _ => Nat.max (here_calls (Marks.iterator_here Mk sc a)) (expr_calls Mk sc ns a)
+  | EMember a _ | EUn _ a | ECast _ a | EExpand a | EMethod a _ _ _ => expr_calls Mk sc ns a
+  | EIndex a b => Nat.max (member_calls Mk sc a) (Nat.max (expr_calls Mk sc ns a) (expr_calls Mk sc ns b))
+  | EAssign a b | EOpAssign _ a b | EBin _ a b => Nat.max (expr_calls Mk sc ns a) (expr_calls Mk sc ns b)
+  | ECall f es => Nat.max (match f with EMember a _ => member_calls Mk sc a | EId x _ => calls_named ns x | _ => 0 end)
+      (Nat.max (expr_calls Mk sc ns f) (largest (map (expr_calls Mk sc ns) es)))
+  | EBraced _ es | EList es => largest (map (expr_calls Mk sc ns) es)
+  | ECond x a b => Nat.max (expr_calls Mk sc ns x) (Nat.max (expr_calls Mk sc ns a) (expr_calls Mk sc ns b))
+  | ELambda _ _ _ b => S (stmt_calls Mk sc ns b)
   | _ => 0
   end
-with stmt_calls (Mk : Marks.marks) (sc : scope) (s : stmt) {struct s} : nat :=
+with stmt_calls (Mk : Marks.marks) (sc : scope) (ns : counted) (s : stmt) {struct s} : nat :=
   match s with
-  | SSeq a b => Nat.max (stmt_calls Mk sc a) (named_calls Mk sc a + stmt_calls Mk sc b)
-  | SBlock a => stmt_calls Mk sc a
-  | SExpr e | SBind _ _ e | SReturn (Some e) => expr_calls Mk sc e
-  | SDecl t _ i => Nat.max (one_of (Text.constructed_class Mk t i)) (init_calls Mk sc i)
-  | SReturnList es => largest (map (expr_calls Mk sc) es)
-  | SIf _ f x a b => Nat.max (stmt_calls Mk sc f)
-      (named_calls Mk sc f + Nat.max (condition_calls Mk sc x) (Nat.max (stmt_calls Mk sc a) (stmt_calls Mk sc b)))
-  | SWhile x a => Nat.max (condition_calls Mk sc x) (stmt_calls Mk sc a)
-  | SFor f x e a => Nat.max (stmt_calls Mk sc f)
-      (named_calls Mk sc f + Nat.max (expr_calls Mk sc x) (Nat.max (expr_calls Mk sc e) (stmt_calls Mk sc a)))
-  | SForRange _ _ e a => Nat.max (expr_calls Mk sc e) (stmt_calls Mk sc a)
-  | SSwitch e gs => Nat.max (expr_calls Mk sc e) (largest (map (fun g => stmt_calls Mk sc (snd g)) gs))
-  | STry a hs => Nat.max (stmt_calls Mk sc a) (largest (map (fun h => stmt_calls Mk sc (snd h)) hs))
+  | SSeq a b => Nat.max (stmt_calls Mk sc ns a) (stmt_calls Mk sc (names_after Mk sc ns a) b)
+  | SBlock a => stmt_calls Mk sc ns a
+  | SExpr e | SBind _ _ e => expr_calls Mk sc ns e
+  | SReturn (Some e) => Nat.max (given_calls_of Mk sc e) (expr_calls Mk sc ns e)
+  | SDecl t _ i => Nat.max (one_of (Text.constructed_class Mk t i)) (init_calls Mk sc ns i)
+  | SReturnList es => largest (map (expr_calls Mk sc ns) es)
+  | SIf _ f x a b => Nat.max (stmt_calls Mk sc ns f) (Nat.max (condition_calls Mk sc (names_after Mk sc ns f) x)
+      (Nat.max (stmt_calls Mk sc (names_after Mk sc ns f) a) (stmt_calls Mk sc (names_after Mk sc ns f) b)))
+  | SWhile x a => Nat.max (condition_calls Mk sc ns x) (stmt_calls Mk sc ns a)
+  | SFor f x e a => Nat.max (stmt_calls Mk sc ns f) (Nat.max (expr_calls Mk sc (names_after Mk sc ns f) x)
+      (Nat.max (expr_calls Mk sc (names_after Mk sc ns f) e) (stmt_calls Mk sc (names_after Mk sc ns f) a)))
+  | SForRange _ _ e a => Nat.max (here_calls (Marks.table_here Mk sc e)) (Nat.max (expr_calls Mk sc ns e) (stmt_calls Mk sc ns a))
+  | SSwitch e gs => Nat.max (expr_calls Mk sc ns e) (largest (map (fun g => stmt_calls Mk sc ns (snd g)) gs))
+  | STry a hs => Nat.max (stmt_calls Mk sc ns a) (largest (map (fun h => stmt_calls Mk sc ns (snd h)) hs))
   | _ => 0
   end
-(* The lambdas a statement gives a name in the scope it stands in. *)
-with named_calls (Mk : Marks.marks) (sc : scope) (s : stmt) {struct s} : nat :=
+(* The names where ns are found and the statement has run, in the scope it
+   stands in. *)
+with names_after (Mk : Marks.marks) (sc : scope) (ns : counted) (s : stmt) {struct s} : counted :=
   match s with
-  | SSeq a b => named_calls Mk sc a + named_calls Mk sc b
-  | SDecl _ _ (IEq (ELambda _ _ _ b)) => S (stmt_calls Mk sc b)
-  | _ => 0
+  | SSeq a b => names_after Mk sc (names_after Mk sc ns a) b
+  | SDecl _ x (IEq (ELambda _ _ _ b)) => (x, S (stmt_calls Mk sc ns b)) :: ns
+  | _ => ns
   end
-with init_calls (Mk : Marks.marks) (sc : scope) (i : init) {struct i} : nat :=
-  match i with INone => 0 | IEq e => expr_calls Mk sc e | IParen es | IBrace es => largest (map (expr_calls Mk sc) es) end
-with condition_calls (Mk : Marks.marks) (sc : scope) (x : condition) {struct x} : nat :=
-  match x with CExpr e | CDecl _ _ e => expr_calls Mk sc e end.
+with init_calls (Mk : Marks.marks) (sc : scope) (ns : counted) (i : init) {struct i} : nat :=
+  match i with INone => 0 | IEq e => expr_calls Mk sc ns e | IParen es | IBrace es => largest (map (expr_calls Mk sc ns) es) end
+with condition_calls (Mk : Marks.marks) (sc : scope) (ns : counted) (x : condition) {struct x} : nat :=
+  match x with CExpr e | CDecl _ _ e => expr_calls Mk sc ns e end.
+(* Default arguments and the initializers of members find no such name. *)
 Definition default_calls (Mk : Marks.marks) (sc : scope) (o : option expr) : nat :=
-  match o with Some e => expr_calls Mk sc e | None => 0 end.
+  match o with Some e => expr_calls Mk sc [] e | None => 0 end.
+
+(* The bound of a lambda, by its name: b, and what the names count for it. *)
+Definition beyond (b : nat) (ns : counted) (x : string) : nat := b + calls_named ns x.
+Lemma beyond_more : forall b b' ns x, b <= b' -> beyond b ns x <= beyond b' ns x.
+Proof. intros b b' ns x Le. unfold beyond. lia. Qed.
+Lemma names_kept : forall Mk sc s b ns x, beyond b ns x <= beyond b (names_after Mk sc ns s) x.
+Proof.
+  intros Mk sc s. induction s as [|a IHa a' IHa'| | |t y i| | | | | | | | | | | | | |]; intros ? ? ?; try exact (le_n _); cbn [names_after].
+  - eapply Nat.le_trans; [apply IHa | apply IHa'].
+  - destruct i as [|e| |]; try exact (le_n _). destruct e; try exact (le_n _).
+    unfold beyond. cbn [calls_named]. destruct (String.eqb _ _); lia.
+Qed.
 
 (* No lambda is given to itself: none is declared whose first parameter is
    `self`, which is how the evaluator and the machine tell one. *)
@@ -129,10 +159,10 @@ Definition selfless_function (N : names) (f : func) : bool :=
 Definition around_calls (N : names) (Mk : Marks.marks) (n : nat) (f : func) : nat :=
   let sc := scope_of f in
   Nat.max 1 (Nat.max n (Nat.max (largest (map (default_calls Mk sc) (fn_defaults f)))
-    (Nat.max (largest (map (fun i => init_calls Mk sc (snd i)) (fn_inits f)))
-      (largest (map (fun x => init_calls Mk sc (fld_init x)) (fields_of_class N (fn_class f))))))).
+    (Nat.max (largest (map (fun i => init_calls Mk sc [] (snd i)) (fn_inits f)))
+      (largest (map (fun x => init_calls Mk sc [] (fld_init x)) (fields_of_class N (fn_class f))))))).
 Definition function_calls (N : names) (Mk : Marks.marks) (f : func) : nat :=
-  around_calls N Mk (match fn_body f with Some b => stmt_calls Mk (scope_of f) b | None => 0 end) f.
+  around_calls N Mk (match fn_body f with Some b => stmt_calls Mk (scope_of f) [] b | None => 0 end) f.
 
 (* A function whose body declares objects, then a lambda that is given to
    itself, and then goes on (NativeUnrTurns.run_given); n unrollings of the
@@ -147,7 +177,8 @@ Definition given_calls (N : names) (Mk : Marks.marks) (n : nat) (f : func) : nat
   let sc := scope_of f in
   around_calls N Mk (match fn_body f with
     | Some (SBlock (SSeq first (SSeq (SDecl _ _ (IEq (ELambda _ (_ :: _) _ body))) last))) =>
-        Nat.max (stmt_calls Mk sc first) (named_calls Mk sc first + n * S (stmt_calls Mk sc body) + stmt_calls Mk sc last)
+        let ns := names_after Mk sc [] first in
+        Nat.max (stmt_calls Mk sc [] first) (n * S (stmt_calls Mk sc ns body) + stmt_calls Mk sc ns last)
     | _ => 0 end) f.
 
 (* ------------------------------------------------------------------------ *)
@@ -176,9 +207,11 @@ Variable c : nat.
 Hypothesis calls : forall i code args, realizes c (call i args) (Text.call (Marks.variant (Marks.mk_limit Mk) i code) args).
 Hypothesis marked : forall i mk args, Marks.mark_at Mk i = Some mk ->
   enter i args = Text.member_program layout T Mk i mk args Return.
+Hypothesis tabled : forall i u args, Marks.table_at Mk i = Some u ->
+  enter i args = Text.table_program layout T Mk i u args Return.
 
-Local Abbreviation links_in := (linked platform_ enter N global layout T Mk near).
-Local Abbreviation continues_in := (continues platform_ enter N global layout T Mk near).
+Local Abbreviation links_in b ns := (linked platform_ enter N global layout T Mk near (beyond b ns)).
+Local Abbreviation continues_in w b ns := (continues platform_ enter N global layout T Mk near w (beyond b ns)).
 Local Abbreviation operands_in := (same_operands platform_ enter N global layout T Mk near).
 Local Abbreviation operand_in := (same_operand platform_ enter N global layout T Mk near).
 Local Abbreviation eval := (eval N global layout evaluator T call).
@@ -192,19 +225,19 @@ Local Abbreviation init_value' := (Text.init_value N global layout T Mk).
 Local Abbreviation test' := (Text.test N global layout T Mk).
 Hint Resolve realizes_field_access : nested.
 
-(* What a part needs is said once for all bounds: where every lambda that has a
-   name is realized within b, and c is no more than that, the part is realized
-   within b and what it counts. What follows a statement finds the lambdas that
-   the statement gave a name. *)
-Definition evaluates (e : expr) : Prop := plain_expr most e = true -> selfless_expr e = true -> forall sc env ls b w,
-  links_in b env ls -> c <= b -> b + expr_calls Mk sc e <= w -> realizes w (eval sc env e) (eval' sc ls e).
-Definition executes (s : stmt) : Prop := plain_stmt most s = true -> selfless_stmt s = true -> forall sc kind current env ls k k' b w,
-  links_in b env ls -> c <= b -> b + stmt_calls Mk sc s <= w -> continues_in w (b + named_calls Mk sc s) k k' ->
+(* What a part needs is said once for all bounds and all names: where a lambda
+   is realized within b and what ns counts for its name, and c is no more than b,
+   the part is realized within b and what it counts under ns. What follows a
+   statement finds the names that the statement leaves (names_after). *)
+Definition evaluates (e : expr) : Prop := plain_expr most e = true -> selfless_expr e = true -> forall sc env ls ns b w,
+  links_in b ns env ls -> c <= b -> b + expr_calls Mk sc ns e <= w -> realizes w (eval sc env e) (eval' sc ls e).
+Definition executes (s : stmt) : Prop := plain_stmt most s = true -> selfless_stmt s = true -> forall sc kind current env ls k k' ns b w,
+  links_in b ns env ls -> c <= b -> b + stmt_calls Mk sc ns s <= w -> continues_in w b (names_after Mk sc ns s) k k' ->
   realizes w (exec_stmt sc kind current env s k) (exec_stmt' sc kind current ls s k').
-Definition initializes (i : init) : Prop := plain_init most i = true -> selfless_init i = true -> forall sc env ls t b w,
-  links_in b env ls -> c <= b -> b + init_calls Mk sc i <= w -> realizes w (init_value sc env t i) (init_value' sc ls t i).
-Definition tests (x : condition) : Prop := plain_condition most x = true -> selfless_condition x = true -> forall sc env ls k k' b w,
-  links_in b env ls -> c <= b -> b + condition_calls Mk sc x <= w -> (forall env ls y, links_in b env ls -> realizes w (k env y) (k' ls y)) ->
+Definition initializes (i : init) : Prop := plain_init most i = true -> selfless_init i = true -> forall sc env ls t ns b w,
+  links_in b ns env ls -> c <= b -> b + init_calls Mk sc ns i <= w -> realizes w (init_value sc env t i) (init_value' sc ls t i).
+Definition tests (x : condition) : Prop := plain_condition most x = true -> selfless_condition x = true -> forall sc env ls k k' ns b w,
+  links_in b ns env ls -> c <= b -> b + condition_calls Mk sc ns x <= w -> (forall env ls y, links_in b ns env ls -> realizes w (k env y) (k' ls y)) ->
   realizes w (test sc env x k) (test' sc ls x k').
 Definition body_of (e : expr) : Prop := match e with ELambda _ _ _ b => executes b | _ => True end.
 Definition expression (e : expr) : Prop :=
@@ -217,15 +250,15 @@ Ltac split_plain :=
   repeat match goal with
   | H : _ && _ = true |- _ => let A := fresh "C" in let B := fresh "C" in apply andb_prop in H as [A B]
   end.
-Ltac count := cbn [expr_calls stmt_calls named_calls init_calls condition_calls default_calls largest map] in *.
+Ltac count := cbn [expr_calls stmt_calls names_after init_calls condition_calls default_calls largest map] in *.
 Ltac close := first [eassumption | lia].
 (* A part, by what is known of it. *)
 Ltac part H := eapply H; [close | close | close | close | lia].
 
-Lemma all_evaluate : forall es sc env ls b w, Forall evaluates es -> forallb (plain_expr most) es = true -> forallb selfless_expr es = true ->
-  links_in b env ls -> c <= b -> b + largest (map (expr_calls Mk sc) es) <= w -> Forall (fun e => realizes w (eval sc env e) (eval' sc ls e)) es.
+Lemma all_evaluate : forall es sc env ls ns b w, Forall evaluates es -> forallb (plain_expr most) es = true -> forallb selfless_expr es = true ->
+  links_in b ns env ls -> c <= b -> b + largest (map (expr_calls Mk sc ns) es) <= w -> Forall (fun e => realizes w (eval sc env e) (eval' sc ls e)) es.
 Proof.
-  intros es sc env ls b w F. induction F as [|e es He F IH]; intros C Sf SE Low Fits; [constructor|]. cbn [forallb map largest] in *. split_plain.
+  intros es sc env ls ns b w F. induction F as [|e es He F IH]; intros C Sf SE Low Fits; [constructor|]. cbn [forallb map largest] in *. split_plain.
   constructor; [part He | apply IH; close].
 Qed.
 Lemma operand_realized : forall e sc env ls w m, realizes w m (eval' sc ls e) ->
@@ -236,21 +269,21 @@ Proof.
   - destruct (moved_names e); reflexivity.
   - exact (Order.rests_settled N global layout T Mk sc ls e).
 Qed.
-Lemma roles_realized : forall es sc env ls b w, Forall evaluates es -> forallb (plain_expr most) es = true -> forallb selfless_expr es = true ->
-  links_in b env ls -> c <= b -> b + largest (map (expr_calls Mk sc) es) <= w ->
+Lemma roles_realized : forall es sc env ls ns b w, Forall evaluates es -> forallb (plain_expr most) es = true -> forallb selfless_expr es = true ->
+  links_in b ns env ls -> c <= b -> b + largest (map (expr_calls Mk sc ns) es) <= w ->
   operands_in w (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval sc env e)) es)
     (Text.roles_in (Text.drops_self ls) (Text.rests N global layout T sc ls) (eval' sc ls) es).
 Proof.
-  intros es sc env ls b w F. induction F as [|e es He F IH]; intros C Sf SE Low Fits; [constructor|]. cbn [forallb map largest] in *. split_plain.
+  intros es sc env ls ns b w F. induction F as [|e es He F IH]; intros C Sf SE Low Fits; [constructor|]. cbn [forallb map largest] in *. split_plain.
   cbn [roles_in Text.roles_in]. rewrite (Base.linked_drops _ _ _ _ _ _ _ _ _ _ e (linked_plain _ _ _ _ _ _ _ _ _ _ _ SE)).
   destruct (drops_self env e); [apply IH; close|]. constructor; [apply operand_realized; part He | apply IH; close].
 Qed.
-Lemma initial_roles_realized : forall es sc env ls b w, Forall evaluates es -> forallb (plain_expr most) es = true ->
-  forallb selfless_expr es = true -> links_in b env ls -> c <= b -> b + largest (map (expr_calls Mk sc) es) <= w ->
+Lemma initial_roles_realized : forall es sc env ls ns b w, Forall evaluates es -> forallb (plain_expr most) es = true ->
+  forallb selfless_expr es = true -> links_in b ns env ls -> c <= b -> b + largest (map (expr_calls Mk sc ns) es) <= w ->
   operands_in w (initial_roles (fun e => operand_of N global T sc env e (eval sc env e)) es)
     (Text.roles_in (fun _ => false) (Text.rests N global layout T sc ls) (eval' sc ls) es).
 Proof.
-  intros es sc env ls b w F. induction F as [|e es He F IH]; intros C Sf SE Low Fits; [constructor|]. cbn [forallb map largest] in *. split_plain.
+  intros es sc env ls ns b w F. induction F as [|e es He F IH]; intros C Sf SE Low Fits; [constructor|]. cbn [forallb map largest] in *. split_plain.
   cbn [initial_roles Text.roles_in]. constructor; [apply operand_realized; part He | apply IH; close].
 Qed.
 Lemma operands_realized : forall w A b us vs, operands_in w us vs -> List.length us <= most -> forall (k : list rv -> exec A) k',
@@ -259,38 +292,39 @@ Proof. intros. eapply realizes_operands; eassumption. Qed.
 Lemma all_expressions : forall es, Forall expression es -> Forall evaluates es.
 Proof. intros es F. eapply Forall_impl; [|exact F]. intros e H. apply H. Qed.
 
-Lemma realizes_inner : forall sc kind current env ls s b w, executes s -> plain_stmt most s = true -> selfless_stmt s = true ->
-  links_in b env ls -> c <= b -> b + stmt_calls Mk sc s <= w ->
+Lemma realizes_inner : forall sc kind current env ls s ns b w, executes s -> plain_stmt most s = true -> selfless_stmt s = true ->
+  links_in b ns env ls -> c <= b -> b + stmt_calls Mk sc ns s <= w ->
   realizes w (exec_stmt sc kind current env s (fun _ => ret CNext)) (exec_stmt' sc kind current ls s (fun _ => L.done CNext)).
-Proof. intros sc kind current env ls s b w H C Sf SE Low Fits. eapply H; [close.. |]. intros ? ? ?. apply realizes_ret. Qed.
-Lemma realizes_body : forall sc kind s env ls b w, executes s -> plain_stmt most s = true -> selfless_stmt s = true ->
-  links_in b env ls -> c <= b -> b + stmt_calls Mk sc s <= w ->
+Proof. intros sc kind current env ls s ns b w H C Sf SE Low Fits. eapply H; [close.. |]. intros ? ? ?. apply realizes_ret. Qed.
+Lemma realizes_body : forall sc kind s env ls ns b w, executes s -> plain_stmt most s = true -> selfless_stmt s = true ->
+  links_in b ns env ls -> c <= b -> b + stmt_calls Mk sc ns s <= w ->
   realizes w (x <- exec_stmt sc kind None env s (fun _ => ret CNext) ; returned kind x) (Text.body_in N global layout T Mk sc kind s ls).
 Proof.
-  intros sc kind s env ls b w H C Sf SE Low Fits. unfold Text.body_in.
+  intros sc kind s env ls ns b w H C Sf SE Low Fits. unfold Text.body_in.
   apply realizes_sequel; [eapply realizes_inner; close | intros x; apply realizes_returned].
 Qed.
-Lemma realizes_closure : forall s sc kind ps args env ls b w, executes s -> plain_stmt most s = true -> selfless_stmt s = true ->
-  links_in b env ls -> c <= b -> b + S (stmt_calls Mk sc s) <= w ->
+Lemma realizes_closure : forall s sc kind ps args env ls ns b w, executes s -> plain_stmt most s = true -> selfless_stmt s = true ->
+  links_in b ns env ls -> c <= b -> b + S (stmt_calls Mk sc ns s) <= w ->
   realizes w (closure sc kind ps s env args) (Text.apply (Lambda false sc kind ps s ls) args).
 Proof.
-  intros s sc kind ps args env ls b w H C Sf SE Low Fits. apply (realizes_more _ _ _ _ (S (b + stmt_calls Mk sc s))); [lia|].
+  intros s sc kind ps args env ls ns b w H C Sf SE Low Fits. apply (realizes_more _ _ _ _ (S (b + stmt_calls Mk sc ns s))); [lia|].
   apply (realizes_apply _ _ _ _ _ _ _ _ (Text.lambda_program N global layout T Mk (Lambda false sc kind ps s ls) args)); [|reflexivity].
   eapply realizes_bind_params; [exact alike | exact SE |]. intros e e' He. eapply realizes_body; close.
 Qed.
 (* A lambda that is passed to itself, unrolled n times: each time one call and
    the calls of its body. *)
-Lemma realizes_turns : forall s sc kind ps env ls b, executes s -> plain_stmt most s = true -> selfless_stmt s = true ->
-  links_in b env ls -> c <= b -> forall n args,
-  realizes (b + n * S (stmt_calls Mk sc s)) (unrolled n (fun self => closure sc kind ps s (("self"%string, BFun self) :: env)) args)
+Lemma realizes_turns : forall s sc kind ps env ls ns b, executes s -> plain_stmt most s = true -> selfless_stmt s = true ->
+  links_in b ns env ls -> c <= b -> forall n args,
+  realizes (b + n * S (stmt_calls Mk sc ns s)) (unrolled n (fun self => closure sc kind ps s (("self"%string, BFun self) :: env)) args)
     (Text.apply (Lambda true sc kind ps s ls) args).
 Proof.
-  intros s sc kind ps env ls b H C Sf SE Low. apply (realizes_unrolled _ _ _ _ b (stmt_calls Mk sc s)
+  intros s sc kind ps env ls ns b H C Sf SE Low. apply (realizes_unrolled _ _ _ _ b (stmt_calls Mk sc ns s)
     (fun self => closure sc kind ps s (("self"%string, BFun self) :: env)) (Text.apply (Lambda true sc kind ps s ls))).
   intros d self Le Same args.
   apply (realizes_apply _ _ _ _ _ _ _ _ (Text.lambda_program N global layout T Mk (Lambda true sc kind ps s ls) args)); [|reflexivity].
-  eapply realizes_bind_params with (b := d); [exact alike | |].
-  - apply linked_cons; [exact Same | exact (linked_more _ _ _ _ _ _ _ _ _ _ _ _ Le SE)].
+  eapply realizes_bind_params with (b := beyond d ns); [exact alike | |].
+  - apply linked_cons; [intros bs; eapply realizes_more; [|exact (Same bs)]; unfold beyond; lia|].
+    eapply linked_more; [|exact SE]. intros x. exact (beyond_more _ _ ns x Le).
   - intros e e' He. eapply realizes_body; close.
 Qed.
 
@@ -306,14 +340,15 @@ Ltac piece :=
 Ltac pieces := repeat (cbv beta iota zeta; first [assumption | solve [eauto 2 with nested] | piece | realize_step]).
 Ltac begin_expression :=
   let C := fresh "C" in let Sf := fresh "C" in
-  intros C Sf sc env ls b w SE Low Fits; cbn [plain_expr] in C; cbn [selfless_expr] in Sf; count; split_plain;
+  intros C Sf sc env ls ns b w SE Low Fits; cbn [plain_expr] in C; cbn [selfless_expr] in Sf; count; split_plain;
   assert (Wide : c <= w) by lia.
 Ltac begin_statement :=
   let C := fresh "C" in let Sf := fresh "C" in
-  intros C Sf sc kind current env ls k k' b w SE Low Fits K; cbn [plain_stmt plain_init plain_expr plain_condition] in C;
+  intros C Sf sc kind current env ls k k' ns b w SE Low Fits K;
+  assert (K0 : continues_in w b ns k k') by (intros ? ? ?; apply K; eapply linked_more; [|eassumption]; intros ?; apply names_kept);
+  cbn [plain_stmt plain_init plain_expr plain_condition] in C;
   cbn [selfless_stmt selfless_init selfless_expr selfless_condition] in Sf; count; split_plain;
-  assert (Wide : c <= w) by lia;
-  assert (K0 : continues_in w b k k') by (intros ? ? ?; apply K; eapply linked_more; [|eassumption]; lia).
+  assert (Wide : c <= w) by lia.
 Ltac look_up H :=
   let A := fresh "A" in
   match type of H with linked _ _ _ _ _ _ _ _ ?b ?env ?ls =>
@@ -324,11 +359,11 @@ Ltac look_up H :=
     end
   end.
 
-Lemma instances_realized : forall fs sc env ls b w, Forall expression fs -> forallb (plain_expr most) fs = true -> forallb selfless_expr fs = true ->
-  links_in b env ls -> c <= b -> b + largest (map (expr_calls Mk sc) fs) <= w ->
+Lemma instances_realized : forall fs sc env ls ns b w, Forall expression fs -> forallb (plain_expr most) fs = true -> forallb selfless_expr fs = true ->
+  links_in b ns env ls -> c <= b -> b + largest (map (expr_calls Mk sc ns) fs) <= w ->
   Forall2 (fun f f' => forall p, realizes w (f p) (f' p)) (instances N global layout evaluator T call sc env fs) (map (Text.instance N sc ls) fs).
 Proof.
-  intros fs sc env ls b w He. induction He as [|f fs Hf He IH]; intros C Sf SE Low Fits; [constructor|]. cbn [forallb map largest] in *. split_plain.
+  intros fs sc env ls ns b w He. induction He as [|f fs Hf He IH]; intros C Sf SE Low Fits; [constructor|]. cbn [forallb map largest] in *. split_plain.
   specialize (IH ltac:(assumption) ltac:(assumption) SE Low ltac:(lia)).
   destruct f as [| | | | | | | | | | | | | | | | | | | |cs ps r s| |]; cbn [instances map]; (constructor; [|exact IH]);
     try (intros ?; apply realizes_undefined).
@@ -337,18 +372,18 @@ Proof.
   destruct (result_of N sc r) as [rk|]; intros p; [|apply realizes_undefined].
   eapply realizes_closure; close.
 Qed.
-Lemma visit_realized : forall es sc env ls b w, Forall expression es -> forallb (plain_expr most) es = true -> forallb selfless_expr es = true ->
-  links_in b env ls -> c <= b -> b + largest (map (expr_calls Mk sc) es) <= w ->
+Lemma visit_realized : forall es sc env ls ns b w, Forall expression es -> forallb (plain_expr most) es = true -> forallb selfless_expr es = true ->
+  links_in b ns env ls -> c <= b -> b + largest (map (expr_calls Mk sc ns) es) <= w ->
   realizes w (visit_call N global layout evaluator T call sc env es) (match es with
     | a :: fs => L.sequel (eval' sc ls a) (fun x => Text.visit_instances (map (Text.instance N sc ls) fs) x)
     | [] => L.fault Library end).
 Proof.
-  intros es sc env ls b w He C Sf SE Low Fits. unfold visit_call. destruct es as [|a fs]; no_rule.
+  intros es sc env ls ns b w He C Sf SE Low Fits. unfold visit_call. destruct es as [|a fs]; no_rule.
   apply Forall_cons_iff in He as [Ha He]. cbn [forallb map largest] in *. split_plain. apply realizes_sequel; [part (proj1 Ha)|]. intros x.
   apply realizes_visit. eapply instances_realized; close.
 Qed.
-Lemma merge_realized : forall es sc env ls b w, Forall expression es -> forallb (plain_expr most) es = true -> forallb selfless_expr es = true ->
-  links_in b env ls -> c <= b -> b + largest (map (expr_calls Mk sc) es) <= w ->
+Lemma merge_realized : forall es sc env ls ns b w, Forall expression es -> forallb (plain_expr most) es = true -> forallb selfless_expr es = true ->
+  links_in b ns env ls -> c <= b -> b + largest (map (expr_calls Mk sc ns) es) <= w ->
   realizes w (merge_call N global layout evaluator T call sc env es) (match es with
     | [a; a'; o; ELambda _ ps _ body] =>
         L.sequel (eval' sc ls a) (fun x => L.sequel (eval' sc ls a') (fun y => L.sequel (eval' sc ls o) (fun z =>
@@ -356,7 +391,7 @@ Lemma merge_realized : forall es sc env ls b w, Forall expression es -> forallb 
             (fun r => Text.truth (casts T) r)) x y z)))
     | _ => L.fault Library end).
 Proof.
-  intros es sc env ls b w He C Sf SE Low Fits. unfold merge_call. destruct es as [|a [|a' [|o [|[] [|e es]]]]]; no_rule.
+  intros es sc env ls ns b w He C Sf SE Low Fits. unfold merge_call. destruct es as [|a [|a' [|o [|[] [|e es]]]]]; no_rule.
   apply Forall_cons_iff in He as [Ha He]. apply Forall_cons_iff in He as [Hb He]. apply Forall_cons_iff in He as [Ho He].
   apply Forall_inv in He. destruct He as [_ [Hl _]]. cbn [body_of] in Hl. cbn [forallb plain_expr selfless_expr] in *. count. split_plain.
   assert (Wide : c <= w) by lia.
@@ -368,9 +403,15 @@ Qed.
 (* A name of a marked class is counted where the machine finds one. *)
 Lemma object_counted : forall sc ls o k, Text.object_class Mk sc ls o = Some k -> member_calls Mk sc o = 1.
 Proof.
-  intros sc ls o k H. destruct o; try discriminate H. cbn [Text.object_class member_calls] in *.
-  destruct (assoc _ ls) as [[]|]; try discriminate H; rewrite H; reflexivity.
+  intros sc ls o k H. destruct o; try discriminate H. unfold member_calls. cbn [Text.object_class] in *.
+  destruct (assoc _ ls) as [[]|]; try discriminate H; rewrite H; destruct (Marks.table_here _ _ _); reflexivity.
 Qed.
+(* A table, an iterator of one and an object with one in it are counted where
+   the machine finds one. *)
+Lemma here_counted : forall here b n w, b + Nat.max (here_calls here) n <= w -> here = true -> S b <= w.
+Proof. intros here b n w Fits ->. cbn [here_calls] in Fits. lia. Qed.
+Lemma member_counted : forall sc o b n w, b + Nat.max (member_calls Mk sc o) n <= w -> Marks.table_here Mk sc o = true -> S b <= w.
+Proof. intros sc o b n w Fits H. unfold member_calls in Fits. rewrite H in Fits. cbn [here_calls] in Fits. lia. Qed.
 Lemma call_realized : forall f es, expression f -> Forall expression es -> evaluates (ECall f es).
 Proof.
   intros f es [Hf [_ Ff]] He. begin_expression.
@@ -379,7 +420,7 @@ Proof.
       (L.operands false (Text.roles_in (Text.drops_self ls) (Text.rests N global layout T sc ls) (eval' sc ls) es) k')).
   { intros k k' K. apply operands_realized; [eapply roles_realized; [exact (all_expressions _ He) | close.. | lia] | apply roles_short; assumption | exact K]. }
   destruct f as [| | | | | |x targs|o m|o m| | | | | | | | | | | | |i|o through k i]; try exact (realizes_undefined _ _ _ _ _ _ _); count.
-  - rewrite eval_call. cbn [Text.eval]. look_up SE; no_rule; [apply Args; intros rs; eapply realizes_more; [|apply A]; lia|].
+  - rewrite eval_call. cbn [Text.eval]. look_up SE; no_rule; [apply Args; intros rs; eapply realizes_more; [|apply A]; unfold beyond; lia|].
     destruct (String.eqb x "std::visit"); [eapply visit_realized; [exact He | close.. | lia]|].
     destruct (String.eqb x "std::ranges::merge"); [eapply merge_realized; [exact He | close.. | lia]|].
     destruct (is_library x && negb (String.eqb x "std::string")).
@@ -388,7 +429,7 @@ Proof.
   - rewrite eval_method. cbn [Text.eval]. apply realizes_sequel; [part Ff|]. intros r.
     destruct (Text.object_class Mk sc ls o) as [k|] eqn:Ob; apply Args; intros rs.
     + rewrite (object_counted _ _ _ _ Ob) in Fits. eapply realizes_marked_method; first [eassumption | lia].
-    + eapply realizes_library_method; first [eassumption | lia].
+    + eapply realizes_table_method; first [eassumption | intros Here; pose proof (member_counted _ _ _ _ _ Fits Here); lia].
   - rewrite eval_arrow_method. apply realizes_sequel; [part Ff|].
     intros r. apply realizes_sequel; [eapply realizes_arrow; eassumption|]. intros q. apply Args. intros rs. eapply realizes_library_method; eassumption.
   - rewrite eval_function. apply Args. intros rs. eapply realizes_more; [exact Wide | apply calls].
@@ -420,8 +461,10 @@ Proof.
   unfold lambda_declaration. cbn [Text.exec_stmt]. unfold Text.lambda_result.
   change (match r with Some t => kind_of N sc t | None => Some (ByValue RAny) end) with (result_of N sc r).
   destruct (result_of N sc r) as [rk|]; [|apply realizes_undefined].
-  assert (Run : forall ps, links_in (b + S (stmt_calls Mk sc body)) ((x, BFun (closure sc rk ps body env)) :: env) ((x, LFun (Lambda false sc rk ps body ls)) :: ls)).
-  { intros qs. apply linked_cons; [|eapply linked_more; [|exact SE]; lia]. intros args. eapply realizes_closure; close. }
+  assert (Run : forall ps, links_in b ((x, S (stmt_calls Mk sc ns body)) :: ns)
+    ((x, BFun (closure sc rk ps body env)) :: env) ((x, LFun (Lambda false sc rk ps body ls)) :: ls)).
+  { intros qs. apply linked_cons; [|eapply linked_more; [|exact SE]; intros y; exact (names_kept Mk sc (SDecl t x (IEq (ELambda cs qs r body))) b ns y)].
+    intros args. eapply realizes_closure; [exact Hb | close.. | unfold beyond; cbn [calls_named]; rewrite String.eqb_refl; lia]. }
   destruct ps as [|[u y] qs]; [apply K, Run|]. destruct (String.eqb y "self"); [discriminate | apply K, Run].
 Qed.
 
@@ -433,27 +476,29 @@ Proof.
     | [x] => Text.declare N layout Mk sc t x (RLoc p) ls (fun ls => exec_stmt' sc kind current ls a (fun _ => L.done CNext))
     | _ => Text.declare_names layout sc t xs (RLoc p) ls (fun ls => exec_stmt' sc kind current ls a (fun _ => L.done CNext)) end).
   assert (B : forall p, realizes w (body p) (body' p)).
-  { assert (Ka : continues_in w b (fun env => exec_stmt sc kind current env a (fun _ => ret CNext)) (fun ls => exec_stmt' sc kind current ls a (fun _ => L.done CNext)))
+  { assert (Ka : continues_in w b ns (fun env => exec_stmt sc kind current env a (fun _ => ret CNext)) (fun ls => exec_stmt' sc kind current ls a (fun _ => L.done CNext)))
       by (intros ? ? ?; eapply realizes_inner; close).
     intros p. unfold body, body', element_body.
     destruct xs as [|x [|y xs]]; [| eapply realizes_declare; [exact alike | exact SE | exact Ka] |]; (eapply realizes_declare_names; [exact alike | exact SE | exact Ka]). }
   assert (O : forall r, realizes w (ps <- elements r ; for_each ps body) (L.sequel (L.elements r) (fun ps => L.for_each ps body')))
     by (intros r; apply realizes_sequel; [eauto with nested | intros ps; apply realizes_for_each, B]).
-  assert (Forwards : realizes w (forwards N global layout evaluator T call sc env e body) (L.sequel (eval' sc ls e) (fun r => Text.range_over r body'))).
-  { unfold forwards, Text.range_over. cbv zeta. apply realizes_sequel; [part He|]. intros [v|p|p]; [destruct v|..]; cbv beta iota;
+  assert (Forwards : realizes w (forwards N global layout evaluator T call sc env e body) (L.sequel (eval' sc ls e) (fun r => Text.range_from Mk sc e r body'))).
+  { apply realizes_sequel; [part He|]. intros r. eapply realizes_range_from; [eassumption.. | | exact B |];
+      [intros Here; pose proof (here_counted _ _ _ _ Fits Here); lia|].
+    unfold range_over, Text.range_over. destruct r as [v|p|p]; [destruct v|..]; cbv beta iota zeta;
       lazymatch goal with |- realizes_in _ _ _ _ _ (with_cell _ _) _ => apply realizes_cell; intros ? | _ => idtac end; apply O. }
   destruct e as [| | | | | | | | | |f es| | | | | | | | | | | |]; try exact Forwards. destruct f; try exact Forwards.
   destruct es as [|e [|e' es]]; try exact Forwards. cbn [on_reversed]. destruct (String.eqb _ "std::views::reverse"); [|exact Forwards].
   apply Forall_inv in Ie. cbn [plain_expr selfless_expr forallb] in *. count. split_plain.
   apply realizes_sequel; [part Ie|]. intros r. apply realizes_sequel; [eauto with nested|]. intros ps. apply realizes_for_each, B.
 Qed.
-Lemma groups_realized : forall gs sc kind current env ls b w v, Forall (fun g => executes (snd g)) gs ->
-  forallb (fun g => plain_stmt most (snd g)) gs = true -> forallb (fun g => selfless_stmt (snd g)) gs = true -> links_in b env ls -> c <= b ->
-  b + largest (map (fun g => stmt_calls Mk sc (snd g)) gs) <= w ->
+Lemma groups_realized : forall gs sc kind current env ls ns b w v, Forall (fun g => executes (snd g)) gs ->
+  forallb (fun g => plain_stmt most (snd g)) gs = true -> forallb (fun g => selfless_stmt (snd g)) gs = true -> links_in b ns env ls -> c <= b ->
+  b + largest (map (fun g => stmt_calls Mk sc ns (snd g)) gs) <= w ->
   same_groups platform_ enter open near w (switch_groups N global layout evaluator T call sc env kind current v gs)
     (Text.switch_groups N sc (fun s => exec_stmt' sc kind current ls s (fun _ => L.done CNext)) v gs).
 Proof.
-  intros gs sc kind current env ls b w v Hg. unfold same_groups. induction Hg as [|[ls0 a] gs Ha Hg IH]; intros C Sf SE Low Fits; [constructor|].
+  intros gs sc kind current env ls ns b w v Hg. unfold same_groups. induction Hg as [|[ls0 a] gs Ha Hg IH]; intros C Sf SE Low Fits; [constructor|].
   cbn [forallb snd map largest switch_groups Text.switch_groups] in *. split_plain.
   constructor; [|apply IH; close]. split; [reflexivity|]. cbn [snd]. eapply realizes_inner; close.
 Qed.
@@ -468,7 +513,7 @@ Proof.
   intros a hs Ha Hh. begin_statement. rewrite exec_try. apply realizes_then; [|apply K0, SE].
   apply realizes_catching; [eapply realizes_inner; close|]. intros ex.
   assert (Hs : forallb (fun h => plain_stmt most (snd h)) hs = true -> forallb (fun h => selfless_stmt (snd h)) hs = true ->
-    b + largest (map (fun h => stmt_calls Mk sc (snd h)) hs) <= w ->
+    b + largest (map (fun h => stmt_calls Mk sc ns (snd h)) hs) <= w ->
     match handler N global layout evaluator T call sc env kind ex hs, Text.handler ex (fun s => exec_stmt' sc kind (Some ex) ls s (fun _ => L.done CNext)) hs with
     | Some m, Some p => realizes w m p | None, None => True | _, _ => False end).
   { clear K K0. induction Hh as [|[t h] hs Hs Hh IH]; intros C' Sf' Fits'; [exact I|]. cbn [forallb snd map largest handler Text.handler] in *. split_plain.
@@ -481,7 +526,7 @@ Proof.
   assert (Plain : realizes w (r <- eval sc env e ; finish layout evaluator kind r) (L.sequel (eval' sc ls e) (fun r => Text.finish layout kind r)))
     by (apply realizes_sequel; [part He | intros r; apply realizes_finish; exact alike]).
   destruct e; try exact Plain. destruct kind; [|exact Plain]. cbn [Text.exec_stmt]. look_up SE; try exact Plain.
-  apply realizes_sequel; [eauto with nested|]. intros v. apply realizes_sequel; [eauto with nested | realize].
+  apply realizes_sequel; [eapply realizes_leaving; [eassumption|]; intros Here; pose proof (here_counted _ _ _ _ Fits Here); lia|]. intros v. apply realizes_sequel; [eauto with nested | realize].
 Qed.
 Lemma throw_realized : forall o, executes (SThrow o).
 Proof.
@@ -562,12 +607,13 @@ Proof.
     destruct ts as [|[a [|u us]| | | | | | | | ] [|t [|t' ts]]]; no_rule. look_up SE; no_rule. destruct (resolved N sc t); no_rule. realize.
   - intros a f [Ha _]. split; [begin_expression; rewrite eval_member; cbn [Text.eval]; pieces | split; [exact I | exact Ha]].
   - intros a f [Ha _]. split; [begin_expression; rewrite eval_arrow; cbn [Text.eval] | split; [exact I | exact Ha]].
-    apply realizes_sequel; [part Ha|]. intros r. apply realizes_sequel; [eapply realizes_arrow; eassumption|]. intros q. pieces.
+    apply realizes_sequel; [part Ha|]. intros r. apply realizes_sequel; [|intros q; pieces].
+    eapply realizes_table_arrow; first [eassumption | intros Here; pose proof (here_counted _ _ _ _ Fits Here); lia].
   - intros a a' Ha Hb. simple_form. rewrite eval_index. cbn [Text.eval].
     apply realizes_sequel; [part (proj1 Ha)|]. intros r. apply realizes_sequel; [part (proj1 Hb)|]. intros j.
     destruct (Text.object_class Mk sc ls a) as [k|] eqn:Ob.
     + rewrite (object_counted _ _ _ _ Ob) in Fits. eapply realizes_marked_index; first [eassumption | lia].
-    + eapply realizes_index_any; first [eassumption | lia].
+    + eapply realizes_table_index; first [eassumption | intros Here; pose proof (member_counted _ _ _ _ _ Fits Here); lia].
   - intros f es Hf He. split; [exact (call_realized f es Hf He) | split; [exact I | exact (all_expressions es He)]].
   - intros t es He. simple_form. rewrite eval_braced. cbn [Text.eval]. destruct (resolved N sc t); [|apply realizes_undefined].
     apply operands_realized; [eapply roles_realized; [exact (all_expressions _ He) | close.. | lia] | apply roles_short; assumption |].
@@ -590,7 +636,7 @@ Proof.
   - begin_statement. apply K0, SE.
   - intros a a' Ha Hb. begin_statement.
     eapply Ha; [close | close | exact SE | close | lia |]. intros e e' He. eapply Hb; [close | close | exact He | lia | lia |].
-    intros i i' Hi. apply K. eapply linked_more; [|exact Hi]. lia.
+    intros i i' Hi. exact (K i i' Hi).
   - intros a Ha. begin_statement. apply realizes_then; [eapply realizes_inner; close | apply K0, SE].
   - intros e He. begin_statement. apply realizes_sequel; [part (proj1 He) | intros _; apply K0, SE].
   - exact declaration_realized.
@@ -619,21 +665,21 @@ Proof.
   - begin_statement. apply realizes_ret.
   - intros o _. exact (throw_realized o).
   - exact try_realized.
-  - split; [|exact I]. intros C Sf sc env ls t b w SE Low Fits.
+  - split; [|exact I]. intros C Sf sc env ls t ns b w SE Low Fits.
     change (realizes w (if aggregate T t 0 then of_option (fresh layout 8 t) else undefined)
       (if aggregate T t 0 then L.given Construct (fresh layout 8 t) else L.fault Construct)).
     destruct (aggregate T t 0); realize.
-  - intros e He. split; [|exact He]. intros C Sf sc env ls t b w SE Low Fits. count. apply realizes_sequel; [part (proj1 He)|].
+  - intros e He. split; [|exact He]. intros C Sf sc env ls t ns b w SE Low Fits. count. apply realizes_sequel; [part (proj1 He)|].
     intros r. apply realizes_into; exact alike.
-  - intros es He. split; [|exact (all_expressions es He)]. intros C Sf sc env ls t b w SE Low Fits. count. cbn [plain_init selfless_init] in *. split_plain.
+  - intros es He. split; [|exact (all_expressions es He)]. intros C Sf sc env ls t ns b w SE Low Fits. count. cbn [plain_init selfless_init] in *. split_plain.
     apply (operands_realized w value); [eapply initial_roles_realized; [exact (all_expressions _ He) | close.. | lia] | apply initial_roles_short; assumption |].
     intros rs. apply realizes_constructed; exact alike.
-  - intros es He. split; [|exact I]. intros C Sf sc env ls t b w SE Low Fits. count. cbn [plain_init selfless_init] in *. split_plain.
+  - intros es He. split; [|exact I]. intros C Sf sc env ls t ns b w SE Low Fits. count. cbn [plain_init selfless_init] in *. split_plain.
     apply (operands_realized w value); [eapply initial_roles_realized; [exact (all_expressions _ He) | close.. | lia] | apply initial_roles_short; assumption |].
     intros rs. apply realizes_constructed; exact alike.
-  - intros e [He _]. split; [|exact He]. intros C Sf sc env ls k k' b w SE Low Fits K. count.
+  - intros e [He _]. split; [|exact He]. intros C Sf sc env ls k k' ns b w SE Low Fits K. count.
     apply realizes_sequel; [part He|]. intros r. apply realizes_sequel; [eapply realizes_truth; close | intros y; apply K, SE].
-  - intros t x e [He _]. split; [|exact I]. intros C Sf sc env ls k k' b w SE Low Fits K. count. assert (Wide : c <= w) by lia.
+  - intros t x e [He _]. split; [|exact I]. intros C Sf sc env ls k k' ns b w SE Low Fits K. count. assert (Wide : c <= w) by lia.
     rewrite test_declaration. apply realizes_sequel; [part He|]. intros r. eapply realizes_declare; [exact alike | exact SE|]. intros i i' Hi.
     pose proof Hi as Hj. destruct Hj as [|[y v] [y' l] i i' [E B] Hj]; [apply realizes_undefined|]. cbn [fst snd] in E, B. subst y'.
     destruct v, l; cbn [matched] in B; try contradiction; try apply realizes_undefined; destruct B as [_ <-];
@@ -649,7 +695,7 @@ Lemma initialization_realized : forall i, initializes i.
 Proof. intros i. exact (proj1 (proj1 (proj2 (proj2 syntax_realized)) i)). Qed.
 Lemma execution_realized : forall s, executes s.
 Proof. exact (proj1 (proj2 syntax_realized)). Qed.
-Lemma links_none : links_in c [] [].
+Lemma links_none : links_in c [] [] [].
 Proof. constructor. Qed.
 
 Lemma realizes_complete : forall A sc f args w (k : list rv -> exec A) k', forallb (plain_default most) (fn_defaults f) = true ->
@@ -669,17 +715,17 @@ Proof.
 Qed.
 Lemma member_given : forall inits x i sc, assoc x inits = Some i -> forallb (fun i => plain_init most (snd i)) inits = true ->
   forallb (fun i => selfless_init (snd i)) inits = true ->
-  plain_init most i = true /\ selfless_init i = true /\ init_calls Mk sc i <= largest (map (fun i => init_calls Mk sc (snd i)) inits).
+  plain_init most i = true /\ selfless_init i = true /\ init_calls Mk sc [] i <= largest (map (fun i => init_calls Mk sc [] (snd i)) inits).
 Proof.
   intros inits x i sc E C Sf. induction inits as [|[y j] inits IH]; cbn [assoc forallb snd map largest] in *; [discriminate E|]. split_plain.
   destruct (String.eqb _ _); [injection E as <-; repeat split; [assumption | assumption | lia]|].
   destruct (IH E ltac:(assumption) ltac:(assumption)) as (P & S & L). repeat split; [exact P | exact S | lia].
 Qed.
-Lemma realizes_init_members : forall sc env ls this inits fields w, links_in c env ls ->
+Lemma realizes_init_members : forall sc env ls this inits fields w, links_in c [] env ls ->
   forallb (fun i => plain_init most (snd i)) inits = true -> forallb (fun i => selfless_init (snd i)) inits = true ->
-  c + largest (map (fun i => init_calls Mk sc (snd i)) inits) <= w ->
+  c + largest (map (fun i => init_calls Mk sc [] (snd i)) inits) <= w ->
   forallb (fun x => plain_init most (fld_init x)) fields = true -> forallb (fun x => selfless_init (fld_init x)) fields = true ->
-  c + largest (map (fun x => init_calls Mk sc (fld_init x)) fields) <= w ->
+  c + largest (map (fun x => init_calls Mk sc [] (fld_init x)) fields) <= w ->
   realizes w (init_members N global layout evaluator T call sc env this inits fields) (Text.init_members N global layout T Mk sc ls this inits fields).
 Proof.
   intros sc env ls this inits fields w SE Ci Si Fi. induction fields as [|f fields IH]; intros Cf Sf Ff; cbn [init_members Text.init_members]; [apply realizes_ret|].
@@ -705,7 +751,7 @@ Proof.
   2: { destruct (fn_noexcept f); try apply realizes_quiet;
        repeat match goal with |- context [match ?x with _ => _ end] => destruct x end; realize. }
   destruct (kind_of N (scope_of f) (fn_return f)) as [kind|]; [|apply realizes_undefined].
-  assert (Run : forall env ls args, links_in c env ls -> realizes w
+  assert (Run : forall env ls args, links_in c [] env ls -> realizes w
     (complete N global layout evaluator T call (scope_of f) f args (fun args => bind_params N layout evaluator (scope_of f) (fn_params f) args env (fun env =>
        x <- exec_stmt (scope_of f) kind None env body (fun _ => ret CNext) ; returned kind x)))
     (Text.complete N global layout T Mk (scope_of f) f args (fun args => Text.bind_entry N layout Mk (scope_of f) code 0 (fn_params f) args ls
@@ -713,7 +759,7 @@ Proof.
   { intros env ls bs SE. apply realizes_complete; [assumption | assumption | lia |]. intros rs.
     eapply realizes_bind_entry; [exact alike | exact marked | lia | exact SE |]. intros e e' He.
     eapply realizes_body; [apply execution_realized | close.. | lia]. }
-  assert (This : forall p, links_in c [("this"%string, BRef RAny p)] [("this"%string, LRef RAny p)]) by (intros p; apply linked_cons; [split; reflexivity | constructor]).
+  assert (This : forall p, links_in c [] [("this"%string, BRef RAny p)] [("this"%string, LRef RAny p)]) by (intros p; apply linked_cons; [split; reflexivity | constructor]).
   assert (All : forall (m : exec rv) p, realizes w m p -> realizes w (if fn_noexcept f then quiet m else m) (if fn_noexcept f then L.quiet p else p))
     by (intros m p M; destruct (fn_noexcept f); [apply realizes_quiet, M | exact M]).
   apply All. destruct (_ || _); [apply Run; constructor|]. destruct (String.eqb (fn_name f) _).
@@ -751,9 +797,9 @@ Proof.
   unfold Text.lambda_result. change (match r with Some t => kind_of N (scope_of f) t | None => Some (ByValue RAny) end) with (result_of N (scope_of f) r).
   rewrite Rk. match goal with H : String.eqb y "self" = true |- _ => rewrite H end.
   eapply execution_realized; [close | close | | | |].
-  - apply linked_cons with (b := c + named_calls Mk (scope_of f) first + n * S (stmt_calls Mk (scope_of f) body)).
-    + intros bs. apply realizes_turns; [apply execution_realized | assumption | assumption | exact Hi | lia].
-    + eapply linked_more; [|exact Hi]. lia.
+  - apply linked_cons with (b := beyond (c + n * S (stmt_calls Mk (scope_of f) (names_after Mk (scope_of f) [] first) body)) (names_after Mk (scope_of f) [] first)).
+    + intros bs. eapply realizes_more; [|apply realizes_turns; [apply execution_realized | assumption | assumption | exact Hi | lia]]. unfold beyond. lia.
+    + eapply linked_more; [|exact Hi]. intros z. apply beyond_more. lia.
   - lia.
   - lia.
   - intros ? ? ?. apply realizes_ret.

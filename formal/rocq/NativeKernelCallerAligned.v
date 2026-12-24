@@ -31,7 +31,7 @@ From CppL Require Import NativeKernelCallerLoop NativeKernelFactBranch.
 
 From CppL Require Import NativeKernelCallerFinish.
 
-From CppL Require Import NativeKernelCallerScope NativeKernelFactRoot
+From CppL Require Import NativeKernelCallerScope NativeKernelFactRoot NativeKernelGuardEntry
   NativeKernelAcceptance NativeKernelPublicBindings NativeKernelPublicTrace
   NativeKernelValidation NativeKernelRepresentation NativeKernelRefutes
   KernelEntry NativeObligations NativeKernelSoundness NativeKernelFrameBufferPublication.
@@ -44,27 +44,29 @@ From CppL Require Import NativeKernelCallerPublic NativeKernelCallerTrace.
 
 (* Both guards run from exactly the same state, including the
    generation after clear() and the allocation index after validation.
+   The cell of the locals is w, where the block of the guard ended.
    The projection may still hit a storage exception or refuse. *)
-Definition fixed_guard c N l ctx q proof lim g m w t result :=
+Definition fixed_guard c N l w ctx q proof lim g m v t result :=
   let E := machine c in
   let a := context_argument c in let b := goal_argument c in
   let u := evidence_argument c in let d := limits_argument c in
   let M := memory (before c) in let n := next (before c) in
     parameters M n a b u d (definitions c) (revision c) (goal c) (evidence c)
       (limits c) N l ctx q proof lim /\
-    S (S l) <= m /\
+    inspected E N (S l) w ctx q proof lim /\
+    S w <= m /\
     ends (kernel E (check_function "validate_proposition" 0)
-      [RLoc ctx; RLoc (at_cell (S l)); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
-      (State (local_frame N (S l) 0) (S (S l)))
-      (Returned (State (local_frame N (S l) g) m) (RVal (VExp RUnit (RClass C_Rejection) true w))) /\
+      [RLoc ctx; RLoc (at_cell w); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
+      (State (local_frame N w 0) (S w))
+      (Returned (State (local_frame N w g) m) (RVal (VExp RUnit (RClass C_Rejection) true v))) /\
     ends (kernel E (check_function "check_under" 0)
-      [RLoc ctx; RLoc (at_cell (S l)); RLoc (at_cell (S m)); RLoc q; RLoc proof; RLoc lim; RVal (VInt (KI 32) 0)])
-      (guard_state N (S l) g m) (Returned t result) /\ passed result /\
+      [RLoc ctx; RLoc (at_cell w); RLoc (at_cell (S m)); RLoc q; RLoc proof; RLoc lim; RVal (VInt (KI 32) 0)])
+      (guard_state N w g m) (Returned t result) /\ passed result /\
     pure (linear_arguments E a b u d) M n
-      (guard_return E N (S l) ctx q proof lim g m) (guard_raise E N (S l) ctx q proof lim g m).
+      (guard_return E N w ctx q proof lim g m) (guard_raise E N w ctx q proof lim g m).
 
-Definition common_guard c := exists N l ctx q proof lim g m w t result,
-  fixed_guard c N l ctx q proof lim g m w t result.
+Definition common_guard c := exists N l w ctx q proof lim g m v t result,
+  fixed_guard c N l w ctx q proof lim g m v t result.
 
 Lemma replay_linear_guard : forall c P fs k,
   callable c -> public_execution c -> supported_call c P ->
@@ -74,24 +76,25 @@ Lemma replay_linear_guard : forall c P fs k,
   common_guard c.
 Proof.
   intros c P fs k (B & _ & A & G & K & D & _)
-    (N & l & ctx & q & proof & lim & Params &
-     g & m & gl & ga & last & r & result & Later & _ & Valid & [w ->] & Check & Pass & _)
+    (N & l & w & ctx & q & proof & lim & Params & Inspected &
+     g & m & gl & ga & last & r & result & Later & _ & Valid & [v ->] & Check & Pass & _)
     (C & L & Bound & FP & Fit) Goal Evidence Validate Under System Refute.
   pose proof Params as (M0 & n0 & M1 & n1 & M2 & n2 & _ & _ & _ & _ & Below & _ &
     Context & ReadG & ReadE & Limits).
-  apply (below_later _ (S l)) in Below; [|lia].
-  unfold common_guard. exists N,l,ctx,q,proof,lim,g,m,w,
-    (State (evidence_frame N (S l) gl (S m) ga) last),result.
-  unfold fixed_guard. split; [exact Params|]. split; [exact Later|]. split; [exact Valid|].
+  apply (below_later _ w) in Below; [|exact (Nat.lt_le_incl _ _ (proj1 Inspected))].
+  unfold common_guard. exists N,l,w,ctx,q,proof,lim,g,m,v,
+    (State (evidence_frame N w gl (S m) ga) last),result.
+  unfold fixed_guard. split; [exact Params|]. split; [exact Inspected|]. split; [exact Later|]. split; [exact Valid|].
   split; [exact Check|]. split; [exact Pass|].
   destruct (before c) as [M n] eqn:Initial. cbn [memory next] in B, Params |- *.
   eapply replay_bindings; [exact B|exact A|exact G|exact K|exact D|exact Params|].
   rewrite Goal in ReadG. rewrite Evidence in ReadE, Fit.
   destruct (public_place _ _ _ _ g _ Below Later ReadG) as [Q AQ].
   destruct (public_place _ _ _ _ g _ Below Later ReadE) as [Ev AE].
-  eapply after_validation with (ds := definitions c) (P := P) (fs := fs) (k := k); [exact Limits|exact Bound|exact Later|exact Valid|].
+  eapply after_validation with (ds := definitions c) (P := P) (fs := fs) (k := k);
+    [exact Limits|exact Bound|exact Inspected|exact Later|exact Valid|].
   exact (linear_at_caller (machine c) Validate Under System Refute (definitions c)
-    (limits c) [] [] (RLoc ctx) (S l) (S m) P fs k _ (S (S m)) q proof lim 0
+    (limits c) [] [] (RLoc ctx) w (S m) P fs k _ (S (S m)) q proof lim 0
     (public_stacks _ _ _ _ _ _ _ g _ Below C L Bound Context Limits Later)
     Fit FP Q AQ Ev AE).
 Qed.

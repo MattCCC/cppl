@@ -114,7 +114,7 @@ Definition platform_failure (E : platform) (e : exception_kind) : Prop :=
         e = invalid_length E op d asked limit /\ (limit < asked)%Z /\ limit_of E limit
     | Ask r =>
         (e = AllocationFailure /\ valid_request r /\ refuses E op part r = true) \/
-        (e = ArrayLengthFailure (Some (bytes r, difference_max)) /\ (difference_max < bytes r)%Z)
+        (e = StorageFailure (bytes r, difference_max) /\ (difference_max < bytes r)%Z)
     end.
 
 Lemma platform_failure_of : forall E e, platform_failure E e -> NativeObligations.failure_of E e.

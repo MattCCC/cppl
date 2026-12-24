@@ -13,7 +13,7 @@ From CppL Require Import Syntax Semantics Typing Certificate Checker Linear Kern
   NativeKernelFrameBufferReturn NativeKernelFrameBufferCheck NativeKernelEvidence
   NativeKernelPropositions NativeKernelCheckRefinement NativeKernelFrameBufferNested NativeKernelFrameBufferStart
   NativeKernelFrameBufferValidation NativeKernelFrameBufferPrefix NativeKernelRepresentation
-  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelAcceptance
+  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelGuardEntry NativeKernelAcceptance
   NativeKernelFrameBufferPublication NativeKernelFrameBufferPasses NativeKernelFrameBufferReuse NativeKernelFrameBufferSecond
   NativeKernelFrameBufferJoined NativeKernelAllocationAgreement NativeKernelFrameBufferChoice NativeKernelFrameBufferPolicy
   NativeKernelLogic NativeKernelValidation NativeKernelValidationSpace NativeKernelValidationPeak
@@ -83,41 +83,44 @@ Proof.
 Qed.
 
 Definition projected c P :=
-  forall N l ctx q k lim g m r,
+  forall N l w ctx q k lim g m r,
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim ->
-    validation_call (machine c) N (S l) ctx q lim g m r -> passed r ->
-    validation_projection (machine c) P N (S l) q g m.
+    inspected (machine c) N (S l) w ctx q k lim ->
+    validation_call (machine c) N w ctx q lim g m r -> passed r ->
+    validation_projection (machine c) P N w q g m.
 
 Lemma project_inputs : forall (under_ok : forall E, check_under_at E) c P,
   goal c = native_of_prop P -> supported_call c P -> projected c P.
 Proof.
-  intros under_ok c P Goal (C & D & Limit & Fit & _) N l ctx q k lim g m r
-    (M0 & n0 & M1 & n1 & M2 & n2 & _ & _ & _ & _ & B & _ & A & G & _ & H) Validate Good.
+  intros under_ok c P Goal (C & D & Limit & Fit & _) N l w ctx q k lim g m r
+    (M0 & n0 & M1 & n1 & M2 & n2 & _ & _ & _ & _ & B & _ & A & G & _ & H) Inspected Validate Good.
   rewrite Goal in G.
-  exact (validation_ticks under_ok _ _ _ _ _ _ _ _ _ _ _ _ _ (below_later _ _ _ B (Nat.le_succ_diag_r l)) C D Limit A G H Fit Validate Good).
+  exact (validation_ticks under_ok _ _ _ _ _ _ _ _ _ _ _ _ _ (below_later _ _ _ B (Nat.lt_le_incl _ _ (proj1 Inspected)))
+    C D Limit A G H Fit Validate Good).
 Qed.
 
 Definition guard_timing c P :=
-  exists N l ctx q k lim m r gl ga last a,
+  exists N l w ctx q k lim m r gl ga last a,
     let g := length (traversal P []) in
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    validation_call (machine c) N (S l) ctx q lim g m r /\ passed r /\
-    validation_projection (machine c) P N (S l) q g m /\
-    ends (kernel (machine c) (check_function "check_under" 0) (under_args ctx (S l) (S m) q k lim))
-      (State (evidence_frame N (S l) (S g) (S m) 0) (S (S m)))
-      (Returned (State (evidence_frame N (S l) gl (S m) ga) last) a) /\ passed a.
+    inspected (machine c) N (S l) w ctx q k lim /\
+    validation_call (machine c) N w ctx q lim g m r /\ passed r /\
+    validation_projection (machine c) P N w q g m /\
+    ends (kernel (machine c) (check_function "check_under" 0) (under_args ctx w (S m) q k lim))
+      (State (evidence_frame N w (S g) (S m) 0) (S (S m)))
+      (Returned (State (evidence_frame N w gl (S m) ga) last) a) /\ passed a.
 
 Lemma projection_issued : forall c P ts Q e, projected c P -> buffer_execution c ts Q e ->
   guard_timing c P.
 Proof.
   intros c P ts Q e Project
-    (N & l & ctx & q & k & lim & g & m & r & gl & ga & last & a &
-     Params & Validate & Good & Check & Pass & _).
-  pose proof (Project _ _ _ _ _ _ _ _ _ Params Validate Good) as Timing.
-  pose proof (proj1 Timing) as Eq. subst g. exists N, l, ctx, q, k, lim, m, r, gl, ga, last, a.
-  exact (conj Params (conj Validate (conj Good (conj Timing (conj Check Pass))))).
+    (N & l & w & ctx & q & k & lim & g & m & r & gl & ga & last & a &
+     Params & Inspected & Validate & Good & Check & Pass & _).
+  pose proof (Project _ _ _ _ _ _ _ _ _ _ Params Inspected Validate Good) as Timing.
+  pose proof (proj1 Timing) as Eq. subst g. exists N, l, w, ctx, q, k, lim, m, r, gl, ga, last, a.
+  exact (conj Params (conj Inspected (conj Validate (conj Good (conj Timing (conj Check Pass)))))).
 Qed.

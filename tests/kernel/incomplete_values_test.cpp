@@ -90,6 +90,30 @@ template <typename T> void take(k::Box<T>& box) {
     const k::Box<T> taken{std::move(box)};
     static_cast<void>(taken);
 }
+// The object with one Box of the alternative it holds emptied. It is moved
+// throughout, since copying an empty Box throws at the caller.
+template <typename Object, typename Alternative, typename Held>
+Object emptied(Object object, k::Box<Held> Alternative::* box) {
+    take(std::get<Alternative>(object.node).*box);
+    return object;
+}
+
+k::ProofTerm qed() {
+    return k::ProofTerm::reflexivity();
+}
+k::ArithmeticCertificate farkas() {
+    return k::ArithmeticCertificate{k::FarkasSum{}};
+}
+k::ArithmeticCertificate halves(k::ArithmeticCertificate at_most_zero, k::ArithmeticCertificate at_least_one) {
+    return k::ArithmeticCertificate{k::IntegerSplit{{{0, 1}},
+                                                    0,
+                                                    k::Box<k::ArithmeticCertificate>{std::move(at_most_zero)},
+                                                    k::Box<k::ArithmeticCertificate>{std::move(at_least_one)}}};
+}
+k::ArithmeticCertificate branches(k::ArithmeticCertificate first, k::ArithmeticCertificate second) {
+    return k::ArithmeticCertificate{k::DisjunctionCases{0, k::Box<k::ArithmeticCertificate>{std::move(first)},
+                                                        k::Box<k::ArithmeticCertificate>{std::move(second)}}};
+}
 
 enum class Ending : std::uint8_t { Accepted, Refused, Escaped };
 struct Verdict {
@@ -173,6 +197,7 @@ CPPL_TEST(the_depth_limit_is_refused_before_the_arguments_are_read) {
     const Verdict result = verdict(valueless_proposition(), valueless_proof(), limits);
     CPPL_CHECK(result.ending == Ending::Refused);
     CPPL_CHECK(result.kind == k::RejectionKind::CoreFailure);
+    CPPL_CHECK_EQ(result.detail, std::string{"depth limit leaves no room for a checked successor"});
 }
 
 CPPL_TEST(a_valueless_variant_in_the_goal_is_refused_by_value) {
@@ -227,6 +252,8 @@ CPPL_TEST(an_empty_box_in_the_goal_is_refused_as_a_malformed_proposition) {
     k::Proposition right = k::Proposition::disjunction(identity(), identity());
     take(std::get<k::Or>(right.node).right);
     CPPL_CHECK(refuses_goal(right));
+    CPPL_CHECK(refuses_goal(emptied(k::Proposition::conjunction(identity(), identity()), &k::And::right)));
+    CPPL_CHECK(refuses_goal(emptied(k::Proposition::disjunction(identity(), identity()), &k::Or::left)));
 
     // The gap is found wherever it is, not only where a rule would read first.
     // The object is moved, since copying an empty Box throws at the caller.
@@ -293,10 +320,228 @@ CPPL_TEST(a_valueless_certificate_no_longer_escapes_as_bad_variant_access) {
     std::vector<k::ArithmeticFact> stated;
     stated.push_back(k::ArithmeticFact{valueless_proposition(), k::Box<k::ProofTerm>{k::ProofTerm::reflexivity()}});
     CPPL_CHECK(refuses_proof(identity(), k::ProofTerm::linear_arithmetic(std::move(stated), leaf)));
-    std::vector<k::ArithmeticFact> emptied;
-    emptied.push_back(k::ArithmeticFact{identity(), k::Box<k::ProofTerm>{k::ProofTerm::reflexivity()}});
-    take(emptied.back().evidence);
-    CPPL_CHECK(refuses_proof(identity(), k::ProofTerm::linear_arithmetic(std::move(emptied), leaf)));
+    std::vector<k::ArithmeticFact> hollow;
+    hollow.push_back(k::ArithmeticFact{identity(), k::Box<k::ProofTerm>{k::ProofTerm::reflexivity()}});
+    take(hollow.back().evidence);
+    CPPL_CHECK(refuses_proof(identity(), k::ProofTerm::linear_arithmetic(std::move(hollow), leaf)));
+
+    // A fact after a whole one, and a gap below the evidence of a fact.
+    std::vector<k::ArithmeticFact> later;
+    later.push_back(k::ArithmeticFact{identity(), k::Box<k::ProofTerm>{qed()}});
+    later.push_back(k::ArithmeticFact{identity(), k::Box<k::ProofTerm>{k::ProofTerm::falsity_elimination(
+                                                      k::ProofTerm::forall_introduction(valueless_type(), qed()))}});
+    CPPL_CHECK(refuses_proof(identity(), k::ProofTerm::linear_arithmetic(std::move(later), leaf)));
+}
+
+CPPL_TEST(a_gap_in_either_part_of_a_split_or_of_a_case_distinction_is_found) {
+    const auto found = [](k::ArithmeticCertificate certificate) {
+        return refuses_proof(identity(), k::ProofTerm::linear_arithmetic({}, std::move(certificate)));
+    };
+    CPPL_CHECK(found(halves(valueless_certificate(), farkas())));
+    CPPL_CHECK(found(halves(farkas(), valueless_certificate())));
+    CPPL_CHECK(found(branches(valueless_certificate(), farkas())));
+    CPPL_CHECK(found(branches(farkas(), valueless_certificate())));
+    CPPL_CHECK(found(emptied(halves(farkas(), farkas()), &k::IntegerSplit::at_most_zero)));
+    CPPL_CHECK(found(emptied(halves(farkas(), farkas()), &k::IntegerSplit::at_least_one)));
+    CPPL_CHECK(found(emptied(branches(farkas(), farkas()), &k::DisjunctionCases::first)));
+    CPPL_CHECK(found(emptied(branches(farkas(), farkas()), &k::DisjunctionCases::second)));
+    // Below whole certificates on both sides.
+    CPPL_CHECK(
+        found(halves(branches(farkas(), farkas()), branches(farkas(), halves(valueless_certificate(), farkas())))));
+    CPPL_CHECK(found(branches(halves(farkas(), farkas()),
+                              halves(emptied(branches(farkas(), farkas()), &k::DisjunctionCases::first), farkas()))));
+}
+
+// Every part of every alternative, one at a time. A part the visit passed over
+// would let the object through to the code that reads it.
+CPPL_TEST(a_gap_in_any_part_of_a_type_or_of_a_term_is_found) {
+    const auto over = [](k::Type binder) {
+        return refuses_goal(k::Proposition::for_all(std::move(binder), identity()));
+    };
+    CPPL_CHECK(over(valueless_type()));
+    CPPL_CHECK(over(k::Type::indexed(valueless_type(), 4)));
+    CPPL_CHECK(over(k::Type::value("cppl:test:pair", {valueless_type(), u32})));
+    CPPL_CHECK(over(k::Type::value("cppl:test:pair", {u32, valueless_type()})));
+    CPPL_CHECK(over(k::Type::value("cppl:test:outer",
+                                   {u32, k::Type::indexed(k::Type::value("cppl:test:inner", {valueless_type()}), 2)})));
+
+    const auto with = [](k::Term side) {
+        return refuses_goal(k::Proposition::equality(u32, std::move(side), zero()));
+    };
+    CPPL_CHECK(with(valueless_term()));
+    CPPL_CHECK(with(k::Term::call(k::DefId{0}, {valueless_term(), zero()})));
+    CPPL_CHECK(with(k::Term::call(k::DefId{0}, {zero(), valueless_term()})));
+    CPPL_CHECK(with(sum(valueless_term(), zero())));
+    CPPL_CHECK(with(sum(zero(), valueless_term())));
+    CPPL_CHECK(with(k::Term::project(valueless_type(), 0, zero())));
+    CPPL_CHECK(with(k::Term::project(u32, 0, valueless_term())));
+    CPPL_CHECK(with(k::Term::element(valueless_type(), zero(), zero())));
+    CPPL_CHECK(with(k::Term::element(u32, valueless_term(), zero())));
+    CPPL_CHECK(with(k::Term::element(u32, zero(), valueless_term())));
+    CPPL_CHECK(with(k::Term::float_primitive(k::FloatOp::FNeg, valueless_type(), {zero()})));
+    CPPL_CHECK(with(k::Term::float_primitive(k::FloatOp::FAdd, u32, {valueless_term(), zero()})));
+    CPPL_CHECK(with(k::Term::float_primitive(k::FloatOp::FAdd, u32, {zero(), valueless_term()})));
+    // Below terms of three kinds, and in a type a term below carries.
+    CPPL_CHECK(with(sum(zero(), k::Term::call(k::DefId{0}, {k::Term::project(u32, 0, valueless_term())}))));
+    CPPL_CHECK(with(sum(k::Term::element(u32, k::Term::project(valueless_type(), 0, zero()), zero()), zero())));
+}
+
+CPPL_TEST(a_valueless_variant_in_any_part_of_any_rule_is_found) {
+    using Rule = k::ProofTerm;
+    const auto found = [](const k::ProofTerm& evidence) {
+        return refuses_proof(identity(), evidence);
+    };
+    const auto none = valueless_proof;
+    const auto no_claim = valueless_proposition;
+    const auto no_term = valueless_term;
+    const auto no_type = valueless_type;
+    const auto claim = identity;
+
+    CPPL_CHECK(found(Rule::forall_introduction(no_type(), qed())));
+    CPPL_CHECK(found(Rule::forall_introduction(u32, none())));
+    CPPL_CHECK(found(Rule::forall_elimination(no_claim(), qed(), zero())));
+    CPPL_CHECK(found(Rule::forall_elimination(claim(), none(), zero())));
+    CPPL_CHECK(found(Rule::forall_elimination(claim(), qed(), no_term())));
+    CPPL_CHECK(found(Rule::implication_introduction(no_claim(), qed())));
+    CPPL_CHECK(found(Rule::implication_introduction(claim(), none())));
+    CPPL_CHECK(found(Rule::implication_elimination(no_claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::implication_elimination(claim(), none(), qed())));
+    CPPL_CHECK(found(Rule::implication_elimination(claim(), qed(), none())));
+    CPPL_CHECK(found(Rule::conjunction_introduction(none(), qed())));
+    CPPL_CHECK(found(Rule::conjunction_introduction(qed(), none())));
+    CPPL_CHECK(found(Rule::conjunction_elimination(no_claim(), qed(), true)));
+    CPPL_CHECK(found(Rule::conjunction_elimination(claim(), none(), true)));
+    CPPL_CHECK(found(Rule::disjunction_introduction(none(), true)));
+    CPPL_CHECK(found(Rule::disjunction_elimination(no_claim(), qed(), qed(), qed())));
+    CPPL_CHECK(found(Rule::disjunction_elimination(claim(), none(), qed(), qed())));
+    CPPL_CHECK(found(Rule::disjunction_elimination(claim(), qed(), none(), qed())));
+    CPPL_CHECK(found(Rule::disjunction_elimination(claim(), qed(), qed(), none())));
+    CPPL_CHECK(found(Rule::falsity_elimination(none())));
+    CPPL_CHECK(found(Rule::unsigned_induction(no_type(), qed(), qed())));
+    CPPL_CHECK(found(Rule::unsigned_induction(u32, none(), qed())));
+    CPPL_CHECK(found(Rule::unsigned_induction(u32, qed(), none())));
+    CPPL_CHECK(found(Rule::existential_introduction(no_type(), zero(), claim(), qed())));
+    CPPL_CHECK(found(Rule::existential_introduction(u32, no_term(), claim(), qed())));
+    CPPL_CHECK(found(Rule::existential_introduction(u32, zero(), no_claim(), qed())));
+    CPPL_CHECK(found(Rule::existential_introduction(u32, zero(), claim(), none())));
+    CPPL_CHECK(found(Rule::existential_elimination(no_claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::existential_elimination(claim(), none(), qed())));
+    CPPL_CHECK(found(Rule::existential_elimination(claim(), qed(), none())));
+    CPPL_CHECK(found(Rule::equality_elimination(no_type(), zero(), zero(), claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::equality_elimination(u32, no_term(), zero(), claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::equality_elimination(u32, zero(), no_term(), claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::equality_elimination(u32, zero(), zero(), no_claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::equality_elimination(u32, zero(), zero(), claim(), none(), qed())));
+    CPPL_CHECK(found(Rule::equality_elimination(u32, zero(), zero(), claim(), qed(), none())));
+    CPPL_CHECK(found(Rule::conditional_elimination(no_type(), zero(), zero(), zero(), claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::conditional_elimination(u32, no_term(), zero(), zero(), claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::conditional_elimination(u32, zero(), no_term(), zero(), claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::conditional_elimination(u32, zero(), zero(), no_term(), claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::conditional_elimination(u32, zero(), zero(), zero(), no_claim(), qed(), qed())));
+    CPPL_CHECK(found(Rule::conditional_elimination(u32, zero(), zero(), zero(), claim(), none(), qed())));
+    CPPL_CHECK(found(Rule::conditional_elimination(u32, zero(), zero(), zero(), claim(), qed(), none())));
+    CPPL_CHECK(found(Rule::float_fact(0, {no_type(), u32})));
+    CPPL_CHECK(found(Rule::float_fact(0, {u32, no_type()})));
+    CPPL_CHECK(found(Rule::int_fact(0, {no_type(), u32})));
+    CPPL_CHECK(found(Rule::int_fact(0, {u32, no_type()})));
+
+    // A gap below what a rule states: in a type or a term of a proposition, and
+    // in a rule below two others.
+    CPPL_CHECK(found(Rule::forall_elimination(k::Proposition::for_all(no_type(), claim()), qed(), zero())));
+    CPPL_CHECK(found(Rule::implication_introduction(k::Proposition::equality(u32, zero(), no_term()), qed())));
+    CPPL_CHECK(found(Rule::conjunction_introduction(
+        qed(), Rule::disjunction_introduction(Rule::existential_elimination(claim(), qed(), none()), false))));
+}
+
+CPPL_TEST(an_empty_box_in_any_part_of_any_rule_is_found) {
+    using Rule = k::ProofTerm;
+    const auto found = [](const k::ProofTerm& evidence) {
+        return refuses_proof(identity(), evidence);
+    };
+    const auto claim = identity;
+
+    CPPL_CHECK(found(emptied(Rule::forall_introduction(u32, qed()), &k::ForallIntroduction::body)));
+    const auto instance = [&] {
+        return Rule::forall_elimination(claim(), qed(), zero());
+    };
+    CPPL_CHECK(found(emptied(instance(), &k::ForallElimination::quantified)));
+    CPPL_CHECK(found(emptied(instance(), &k::ForallElimination::evidence)));
+    const auto assumed = [&] {
+        return Rule::implication_introduction(claim(), qed());
+    };
+    CPPL_CHECK(found(emptied(assumed(), &k::ImplicationIntroduction::premise)));
+    CPPL_CHECK(found(emptied(assumed(), &k::ImplicationIntroduction::body)));
+    const auto applied = [&] {
+        return Rule::implication_elimination(claim(), qed(), qed());
+    };
+    CPPL_CHECK(found(emptied(applied(), &k::ImplicationElimination::implication)));
+    CPPL_CHECK(found(emptied(applied(), &k::ImplicationElimination::evidence)));
+    CPPL_CHECK(found(emptied(applied(), &k::ImplicationElimination::premise)));
+    const auto both = [] {
+        return Rule::conjunction_introduction(qed(), qed());
+    };
+    CPPL_CHECK(found(emptied(both(), &k::ConjunctionIntroduction::left)));
+    CPPL_CHECK(found(emptied(both(), &k::ConjunctionIntroduction::right)));
+    const auto one = [&] {
+        return Rule::conjunction_elimination(claim(), qed(), false);
+    };
+    CPPL_CHECK(found(emptied(one(), &k::ConjunctionElimination::conjunction)));
+    CPPL_CHECK(found(emptied(one(), &k::ConjunctionElimination::evidence)));
+    CPPL_CHECK(found(emptied(Rule::disjunction_introduction(qed(), false), &k::DisjunctionIntroduction::evidence)));
+    const auto either = [&] {
+        return Rule::disjunction_elimination(claim(), qed(), qed(), qed());
+    };
+    CPPL_CHECK(found(emptied(either(), &k::DisjunctionElimination::disjunction)));
+    CPPL_CHECK(found(emptied(either(), &k::DisjunctionElimination::evidence)));
+    CPPL_CHECK(found(emptied(either(), &k::DisjunctionElimination::left_case)));
+    CPPL_CHECK(found(emptied(either(), &k::DisjunctionElimination::right_case)));
+    CPPL_CHECK(found(emptied(Rule::falsity_elimination(qed()), &k::FalsityElimination::evidence)));
+    const auto induction = [] {
+        return Rule::unsigned_induction(u32, qed(), qed());
+    };
+    CPPL_CHECK(found(emptied(induction(), &k::UnsignedInduction::base)));
+    CPPL_CHECK(found(emptied(induction(), &k::UnsignedInduction::step)));
+    const auto witnessed = [&] {
+        return Rule::existential_introduction(u32, zero(), claim(), qed());
+    };
+    CPPL_CHECK(found(emptied(witnessed(), &k::ExistentialIntroduction::body)));
+    CPPL_CHECK(found(emptied(witnessed(), &k::ExistentialIntroduction::evidence)));
+    const auto opened = [&] {
+        return Rule::existential_elimination(claim(), qed(), qed());
+    };
+    CPPL_CHECK(found(emptied(opened(), &k::ExistentialElimination::existential)));
+    CPPL_CHECK(found(emptied(opened(), &k::ExistentialElimination::evidence)));
+    CPPL_CHECK(found(emptied(opened(), &k::ExistentialElimination::consequence)));
+    const auto rewritten = [&] {
+        return Rule::equality_elimination(u32, zero(), zero(), claim(), qed(), qed());
+    };
+    CPPL_CHECK(found(emptied(rewritten(), &k::EqualityElimination::motive)));
+    CPPL_CHECK(found(emptied(rewritten(), &k::EqualityElimination::equality)));
+    CPPL_CHECK(found(emptied(rewritten(), &k::EqualityElimination::evidence)));
+    const auto chosen = [&] {
+        return Rule::conditional_elimination(u32, zero(), zero(), zero(), claim(), qed(), qed());
+    };
+    CPPL_CHECK(found(emptied(chosen(), &k::ConditionalElimination::motive)));
+    CPPL_CHECK(found(emptied(chosen(), &k::ConditionalElimination::true_case)));
+    CPPL_CHECK(found(emptied(chosen(), &k::ConditionalElimination::false_case)));
+}
+
+// What waits to be visited does not depend on how much waits: many parts of
+// one variant, and many variants one below another.
+CPPL_TEST(a_gap_is_found_in_a_wide_and_in_a_long_object) {
+    std::vector<k::Term> arguments(300, zero());
+    arguments.push_back(valueless_term());
+    arguments.insert(arguments.end(), 300, zero());
+    CPPL_CHECK(refuses_goal(k::Proposition::equality(u32, k::Term::call(k::DefId{0}, std::move(arguments)), zero())));
+
+    k::ProofTerm chain = valueless_proof();
+    k::Proposition nested = k::Proposition::equality(u32, valueless_term(), zero());
+    for (std::uint32_t level = 0; level < 2000; ++level) {
+        chain = k::ProofTerm::conjunction_introduction(qed(), std::move(chain));
+        nested = k::Proposition::conjunction(identity(), std::move(nested));
+    }
+    CPPL_CHECK(refuses_proof(identity(), chain));
+    CPPL_CHECK(refuses_goal(nested));
 }
 
 CPPL_TEST(an_empty_box_in_the_evidence_is_refused_as_a_malformed_proof_term) {
@@ -331,39 +576,66 @@ CPPL_TEST(define_refuses_a_valueless_type_or_body_and_keeps_the_context) {
     const auto body = [] {
         return k::Term::literal(u32.integer_type(), 0);
     };
-    const auto refused = [](k::Context& context, k::Definition definition, k::CoreErrorKind kind) {
+    const auto refused = [](k::Context& context, k::Definition definition, k::CoreErrorKind kind,
+                            const std::string& detail) {
         try {
             const auto defined = context.define(std::move(definition));
-            return !defined.has_value() && defined.error().kind == kind;
+            return !defined.has_value() && defined.error().kind == kind &&
+                   (detail.empty() || defined.error().detail == detail);
         } catch (const std::bad_variant_access&) {
             return false;
         }
     };
+    const std::string type_gap = "definition holds a valueless type";
+    const std::string body_gap = "definition body holds a valueless term or type";
     k::Context context;
-    CPPL_CHECK(refused(context, k::Definition{k::DefId{0}, "parameter", {u32, valueless_type()}, u32, body()},
-                       k::CoreErrorKind::MalformedType));
-    CPPL_CHECK(refused(context, k::Definition{k::DefId{0}, "result", {}, valueless_type(), body()},
-                       k::CoreErrorKind::MalformedType));
-    CPPL_CHECK(refused(context,
-                       k::Definition{k::DefId{0}, "nested", {k::Type::indexed(valueless_type(), 2)}, u32, body()},
-                       k::CoreErrorKind::MalformedType));
-    CPPL_CHECK(refused(context, k::Definition{k::DefId{0}, "body", {}, u32, valueless_term()},
-                       k::CoreErrorKind::MalformedPrimitive));
-    CPPL_CHECK(refused(context, k::Definition{k::DefId{0}, "argument", {}, u32, sum(body(), valueless_term())},
-                       k::CoreErrorKind::MalformedPrimitive));
-    CPPL_CHECK(refused(context,
-                       k::Definition{k::DefId{0}, "carried", {}, u32, k::Term::project(valueless_type(), 0, body())},
-                       k::CoreErrorKind::MalformedPrimitive));
+    // What was accepted in the context before stays evidence in it for as long
+    // as the context is as it was.
+    const auto earlier = k::check(context, identity(), qed(), {});
+    CPPL_CHECK(earlier.has_value());
+    const auto in_type = [&](std::vector<k::Type> parameters, k::Type result) {
+        return refused(context, k::Definition{k::DefId{0}, "type", std::move(parameters), std::move(result), body()},
+                       k::CoreErrorKind::MalformedType, type_gap);
+    };
+    CPPL_CHECK(in_type({valueless_type()}, u32));
+    CPPL_CHECK(in_type({u32, valueless_type()}, u32));
+    CPPL_CHECK(in_type({valueless_type(), u32, u32}, u32));
+    CPPL_CHECK(in_type({}, valueless_type()));
+    CPPL_CHECK(in_type({u32}, valueless_type()));
+    CPPL_CHECK(in_type({k::Type::indexed(valueless_type(), 2)}, u32));
+    CPPL_CHECK(in_type({k::Type::value("cppl:test:pair", {u32, valueless_type()})}, u32));
+    CPPL_CHECK(in_type({}, k::Type::value("cppl:test:pair", {k::Type::indexed(valueless_type(), 2), u32})));
+    const auto in_body = [&](k::Term term) {
+        return refused(context, k::Definition{k::DefId{0}, "body", {u32}, u32, std::move(term)},
+                       k::CoreErrorKind::MalformedPrimitive, body_gap);
+    };
+    CPPL_CHECK(in_body(valueless_term()));
+    CPPL_CHECK(in_body(sum(body(), valueless_term())));
+    CPPL_CHECK(in_body(sum(valueless_term(), body())));
+    CPPL_CHECK(in_body(k::Term::call(k::DefId{7}, {body(), valueless_term()})));
+    CPPL_CHECK(in_body(k::Term::project(valueless_type(), 0, body())));
+    CPPL_CHECK(in_body(k::Term::project(u32, 0, valueless_term())));
+    CPPL_CHECK(in_body(k::Term::element(valueless_type(), body(), body())));
+    CPPL_CHECK(in_body(k::Term::element(u32, body(), valueless_term())));
+    CPPL_CHECK(in_body(k::Term::float_primitive(k::FloatOp::FNeg, valueless_type(), {body()})));
+    CPPL_CHECK(in_body(k::Term::float_primitive(k::FloatOp::FNeg, u32, {valueless_term()})));
+    CPPL_CHECK(in_body(sum(body(), k::Term::project(k::Type::indexed(valueless_type(), 2), 0, body()))));
+    // A gap in a type is named before one in the body.
+    CPPL_CHECK(refused(context, k::Definition{k::DefId{0}, "both", {valueless_type()}, u32, valueless_term()},
+                       k::CoreErrorKind::MalformedType, type_gap));
     CPPL_CHECK_EQ(context.definition_count(), 0u);
+    CPPL_CHECK(earlier->matches_context(context));
 
     // The context is as it was: the same identifier is still free, and a whole
-    // definition is admitted as before.
+    // definition is admitted as before. That changes the context, and what was
+    // accepted before is evidence in it no longer.
     CPPL_CHECK(context.define(k::Definition{k::DefId{0}, "zero", {}, u32, body()}).has_value());
     CPPL_CHECK_EQ(context.definition_count(), 1u);
+    CPPL_CHECK(!earlier->matches_context(context));
 
     // An identifier already taken is still the first refusal.
     CPPL_CHECK(refused(context, k::Definition{k::DefId{0}, "again", {}, u32, valueless_term()},
-                       k::CoreErrorKind::DuplicateDefinition));
+                       k::CoreErrorKind::DuplicateDefinition, {}));
     CPPL_CHECK_EQ(context.definition_count(), 1u);
 }
 
@@ -372,7 +644,8 @@ CPPL_TEST(type_of_refuses_a_valueless_term_or_type_by_value) {
     const auto refused = [](std::span<const k::Type> locals, const k::Term& term) {
         try {
             const auto type = k::type_of({}, locals, term);
-            return !type.has_value() && type.error().kind == k::CoreErrorKind::MalformedPrimitive;
+            return !type.has_value() && type.error().kind == k::CoreErrorKind::MalformedPrimitive &&
+                   type.error().detail == "term or local type holds a valueless variant";
         } catch (const std::bad_variant_access&) {
             return false;
         }
@@ -393,7 +666,8 @@ CPPL_TEST(normalize_refuses_a_valueless_term_by_value) {
     const auto refused = [](const k::Term& term) {
         try {
             const auto normal = k::normalize({}, term, {});
-            return !normal.has_value() && normal.error().kind == k::CoreErrorKind::MalformedPrimitive;
+            return !normal.has_value() && normal.error().kind == k::CoreErrorKind::MalformedPrimitive &&
+                   normal.error().detail == "term holds a valueless variant";
         } catch (const std::bad_variant_access&) {
             return false;
         }

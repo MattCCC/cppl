@@ -34,7 +34,7 @@ Proof. apply partition_by_function. exact split_pairs. Qed.
 
 Theorem paired_total :
   (length direct_calls,length (by_function binder_sites),length (by_function classified_sites),
-    length (by_function paired_sites),length (by_function after_pairs)) = (950,813,82,8,47).
+    length (by_function paired_sites),length (by_function after_pairs)) = (956,819,82,8,47).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma no_prop_remainder : forall k f, after_pairs (recursive_prop k) f = [].

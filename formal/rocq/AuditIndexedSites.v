@@ -6,7 +6,16 @@ Print Assumptions NativeKernelIndexedRead.move_index_read.
 Print Assumptions NativeKernelIndexedRead.operands_base.
 Print Assumptions NativeKernelIndexedRead.arguments_base.
 Print Assumptions NativeKernelIndexedSites.indexed_counts.
+Print Assumptions NativeKernelIndexedSites.move_name_read.
 Print Assumptions NativeKernelIndexedSites.normalize_indices.
+Print Assumptions NativeKernelIndexedSites.vector_index_place.
+Print Assumptions NativeKernelIndexedSites.bound_location.
+Print Assumptions NativeKernelIndexedSites.reference_declared.
+Print Assumptions NativeKernelIndexedSites.declare_reference.
+Print Assumptions NativeKernelIndexedSites.declared_location.
+Print Assumptions NativeKernelIndexedSites.lhs_declared.
+Print Assumptions NativeKernelIndexedSites.named_arguments.
+Print Assumptions NativeKernelIndexedSites.normalize_named.
 Print Assumptions NativeKernelIndexedSites.float_indices.
 Print Assumptions NativeKernelIndexedSites.type_indices.
 Print Assumptions NativeKernelIndexedSites.stale_vector_is_not_a_base.

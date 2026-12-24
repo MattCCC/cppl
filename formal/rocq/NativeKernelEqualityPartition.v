@@ -48,7 +48,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (eq
 
 Theorem equation_totals :
   (length direct_calls,length (by_function witness_body),length (by_function equation_class),
-    length (by_function after_equations),length (by_function equation_checked)) = (950,844,100,6,108).
+    length (by_function after_equations),length (by_function equation_checked)) = (956,853,100,3,108).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma equation_class_checked : forall id f p,

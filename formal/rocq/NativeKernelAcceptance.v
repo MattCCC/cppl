@@ -9,7 +9,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelTrees NativeKernelLogic NativeKernelTypes NativeKernelBoxes NativeKernelInterface NativeKernelSubstitution
   NativeKernelTerms NativeKernelDescriptions NativeKernelPropositions
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes NativeKernelUnder NativeKernelValidation
-  NativeKernelRefutes NativeKernelContextAgreement KernelEntry NativeObligations NativeKernelSoundness.
+  NativeKernelRefutes NativeKernelContextAgreement KernelEntry NativeObligations NativeKernelSoundness NativeKernelGuardEntry.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -129,27 +129,30 @@ Lemma check_replayable : forall refuse a b c d ds revision P e L M n,
   argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
   pure (kernel refuse entry_point [a; b; c; d]) M n (replayable ds revision L P e) only_allocation.
 Proof.
-  intros refuse a b c d ds revision P e L M n B Fds FP Fe FL Ga Gb Gc Gd. unfold entry_point. enter.
+  intros refuse a b c d ds revision P e L M n B Fds FP Fe FL Ga Gb Gc Gd. apply pure_enter. rewrite check_body_binds.
   eapply pure_argument; [exact B | exact Ga | reflexivity | right; reflexivity |]. intros M0 p0 n0 B0 L0 X0 F0.
   eapply pure_argument; [exact B0 | eapply argument_later; [exact Gb | extends_tac] | reflexivity | right; reflexivity |]. intros M1 p1 n1 B1 L1 X1 F1.
   eapply pure_argument; [exact B1 | eapply argument_later; [exact Gc | extends_tac] | reflexivity | right; reflexivity |]. intros M2 p2 n2 B2 L2 X2 F2.
   eapply pure_argument; [exact B2 | eapply argument_later; [exact Gd | extends_tac] | reflexivity | right; reflexivity |]. intros M3 p3 n3 B3 L3 X3 F3.
-  clear Ga Gb Gc Gd. unfold pure. fgo.
-  1: unfold limits_fit, fits_index in FL; lia.
-  1: leave; right; eexists; reflexivity.
-  all: try solve [uncaught_storage; leave; reflexivity].
-  assert (Dmax : (Z.of_nat (max_term_depth L) < 4294967295)%Z) by (apply Z.le_neq; split; [unfold limits_fit in FL; numerals; lia | exact D]).
+  clear Ga Gb Gc Gd. unfold pure.
+  eapply (check_enters_whole refuse (kernel refuse) (kernel_beside_itself refuse) p0 p1 p2 p3 P e L M3 n3);
+    [exact B3 | exact FP | exact Fe | exact FL | fetch_tac | fetch_tac | exact F3 | | |].
+  1: intros m x Lm Ox; split; [reflexivity | split; [exact Lm | exact Ox]].
+  1: intros m Lm; split; [reflexivity | split; [exact Lm | right; eexists; reflexivity]].
+  (* The guard lets whole objects through, and the cell of the locals is the
+     one at which its block ended. *)
+  intros w [Lw _] Dmax. pose proof (below_later _ _ _ B3 (Nat.lt_le_incl _ _ Lw)) as Bw. run_statements. fgo.
   pose proof (fetch_root _ _ _ _ F0 B0) as R0. pose proof (fetch_root _ _ _ _ F1 B1) as R1.
   pose proof (fetch_root _ _ _ _ F2 B2) as R2. pose proof (fetch_root _ _ _ _ F3 B3) as R3.
   apply (wp_alike _ _ _ _ _ _ _ (validate_from_zero refuse _ _ _ _)).
-  eapply (call_alone refuse (S (native_prop_size P)) (fun Q _ => validate_ok refuse Q) ds L [] (RLoc p0) (S n3) (RLoc p1) (RLoc p3) 0 P);
+  eapply (call_alone refuse (S (native_prop_size P)) (fun Q _ => validate_ok refuse Q) ds L [] (RLoc p0) w (RLoc p1) (RLoc p3) 0 P);
     [lia | public_state | gives_tac | exact FP | away_tac | lia | |].
   2: { intros gl vl m x Lm Ax. cbn [update]; rewrite ?Nat.eqb_refl. destruct x; try discriminate Ax; fgo. }
-  intros gl m r Lm V. cbn [update]; rewrite ?Nat.eqb_refl. destruct V as [[[w ->] (Q & EQ & VQ)] | (v & -> & (k & text & _ & ->))].
+  intros gl m r Lm V. cbn [update]; rewrite ?Nat.eqb_refl. destruct V as [[[v0 ->] (Q & EQ & VQ)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
   apply encoded_prop in EQ. subst P. fgo.
   apply (wp_alike _ _ _ _ _ _ _ (under_from_zero refuse _ _ _ _ _ _)).
-  eapply (call_under refuse (check_under_ok refuse) ds L [] [] (RLoc p0) (S n3) (S m) (RLoc p1) (RLoc p2) (RLoc p3) 0 Q e);
+  eapply (call_under refuse (check_under_ok refuse) ds L [] [] (RLoc p0) w (S m) (RLoc p1) (RLoc p2) (RLoc p3) 0 Q e);
     [public_state | gives_tac | apply prop_fits_iff; exact FP | away_tac | gives_tac | exact Fe | away_tac | lia | |].
   2: { intros gl' vl ga va m' x Lm' Hx. cbn [update]; rewrite ?Nat.eqb_refl, update_cons by lia; cbn [update]; rewrite ?Nat.eqb_refl.
        destruct Hx as [Hx|Hx]; [destruct x; try discriminate Hx | subst x]; forget_unused; fgo.

@@ -59,8 +59,9 @@ Definition model_accepts (c : call) (P : prop) : Prop :=
 
 (* The request that stopped the operation. The library rejects an invalid
    count before asking the allocator. A valid request can only be refused by
-   the allocator, and an array larger than the largest object has its own
-   exception. The reported count and limit must be those of that request. *)
+   the allocator, and a request for more bytes than the largest object has is
+   a kind of std::bad_alloc of its own. The reported count and limit must be
+   those of that request. *)
 Definition failure_of (E : platform) (e : exception_kind) : Prop :=
   exists op part d,
     match demand_of E op d with
@@ -69,7 +70,7 @@ Definition failure_of (E : platform) (e : exception_kind) : Prop :=
         e = invalid_length E op d asked limit /\ (limit < asked)%Z /\ limit_of E limit
     | Ask r =>
         (e = AllocationFailure /\ valid_request r /\ refuses E op part r = true) \/
-        (e = ArrayLengthFailure (Some (bytes r, difference_max)) /\ (difference_max < bytes r)%Z)
+        (e = StorageFailure (bytes r, difference_max) /\ (difference_max < bytes r)%Z)
     end.
 (* Every way a run can end. An acceptance publishes the goal given, and the
    model accepts it; the caller's objects are as they were. Only a failure to
@@ -513,3 +514,145 @@ Definition definition_exhaustion_reachable : Prop := exists x after,
   extendable x /\ run_define x = Some (Raised after AllocationFailure).
 Definition defined_context_reachable : Prop := exists c published,
   callable c /\ definitions c <> [] /\ admitted (rows_of (definitions c)) /\ source_says c = Publishes published.
+
+(* ------------------------------------------------------------------------ *)
+(* Objects with a gap (RFC 0069).                                            *)
+
+(* An exception or a move leaves a variant without a value or a Box without
+   its object, and a caller can hand such an object over. NativeKernelOpenObjects
+   has the trees of all objects of the two classes (`any_prop`, `any_evid`),
+   the object of each (`enc_any_prop`, `enc_any_evid`), and what the guard of
+   the kernel decides: `walk_prop` and `walk_evid` are true where no gap is. *)
+From CppL Require Import NativeKernelOpenObjects.
+
+(* One call of check on any objects of the two classes. *)
+Record open_call := OpenCall {
+  open_machine : platform; open_low_byte_first : bool; open_depth : nat; open_before : state;
+  open_definitions : list definition; open_revision : option nat; open_model : context;
+  open_goal : any_prop; open_evidence : any_evid; open_limits : core_limits;
+  open_context_argument : rv; open_goal_argument : rv; open_evidence_argument : rv; open_limits_argument : rv }.
+Definition open_lies (c : open_call) (v : value) : Prop :=
+  native (open_machine c) (open_low_byte_first c) kernel_underlying [v].
+(* As `callable`, with the two objects any of their class. *)
+Definition open_callable (c : open_call) : Prop :=
+  below (next (open_before c)) (memory (open_before c)) /\
+  context_of (open_definitions c) (open_model c) /\
+  argument_is (open_before c) (enc_context (open_definitions c) (open_revision c)) (open_context_argument c) /\
+  argument_is (open_before c) (enc_any_prop (open_goal c)) (open_goal_argument c) /\
+  argument_is (open_before c) (enc_any_evid (open_evidence c)) (open_evidence_argument c) /\
+  argument_is (open_before c) (enc_limits (open_limits c)) (open_limits_argument c) /\
+  open_lies c (enc_context (open_definitions c) (open_revision c)) /\ open_lies c (enc_any_prop (open_goal c)) /\
+  open_lies c (enc_any_evid (open_evidence c)) /\ open_lies c (enc_limits (open_limits c)).
+Definition open_run (c : open_call) : option (outcome state rv) :=
+  kernel (open_machine c) entry_point
+    [open_context_argument c; open_goal_argument c; open_evidence_argument c; open_limits_argument c]
+    (open_depth c) (open_before c).
+Definition has_gap (c : open_call) : Prop :=
+  walk_prop (open_goal c) = false \/ walk_evid (open_evidence c) = false.
+(* The registered call of an open one: the trees with their gaps closed. *)
+Definition whole_call (c : open_call) : call :=
+  Call (open_machine c) (open_low_byte_first c) (open_depth c) (open_before c) (open_definitions c)
+    (open_revision c) (open_model c) (filled_prop (open_goal c)) (filled_evid (open_evidence c)) (open_limits c)
+    (open_context_argument c) (open_goal_argument c) (open_evidence_argument c) (open_limits_argument c).
+
+(* The ending of a call that was given a gap: a Rejection, or no storage for
+   one; memory as it was. *)
+Definition refuses_gap (c : open_call) (o : option (outcome state rv)) : Prop :=
+  match o with
+  | None => True
+  | Some (Returned after r) =>
+      (exists v, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v)) /\
+      memory after = memory (open_before c)
+  | Some (Raised after e) =>
+      memory after = memory (open_before c) /\ storage_failure e = true /\ failure_of (open_machine c) e
+  | Some Undefined => False
+  | Some Terminated => False
+  end.
+Definition native_kernel_refuses_gaps : Prop := forall c,
+  open_callable c -> has_gap c -> refuses_gap c (open_run c).
+Definition native_kernel_terminates_on_gaps : Prop := forall c, open_callable c -> has_gap c ->
+  exists d, forall more,
+    kernel (open_machine c) entry_point
+      [open_context_argument c; open_goal_argument c; open_evidence_argument c; open_limits_argument c]
+      (d + more)%nat (open_before c) <> None.
+Definition gap_refusal_reachable : Prop := exists c after v,
+  open_callable c /\ has_gap c /\
+  open_run c = Some (Returned after (RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v))).
+(* On whole arguments the call ends as the registered call of the filled trees. *)
+Definition native_kernel_keeps_whole : Prop := forall c, open_callable c ->
+  walk_prop (open_goal c) = true -> walk_evid (open_evidence c) = true ->
+  ends_exactly (whole_call c) (open_run c).
+
+(* A Definition is an identifier, a name, the types of the parameters, a result
+   type and a body, of which every type and term may have a gap. *)
+Record any_definition := AnyDefinition {
+  any_id : nat; any_name : string; any_parameters : list any_type; any_result : any_type; any_body : any_term }.
+Definition enc_any_definition (d : any_definition) : value :=
+  VObj C_Definition
+    [(F_id, VObj C_DefId [(F_value, V_index (any_id d))]); (F_name, VStr (any_name d));
+     (F_parameters, VVec (RClass C_Type) (map enc_any_type (any_parameters d))); (F_result, enc_any_type (any_result d));
+     (F_body, enc_any_term (any_body d))].
+Definition walk_definition (d : any_definition) : bool :=
+  forallb walk_type (any_parameters d) && walk_type (any_result d) && walk_term (any_body d).
+
+(* `extension`, with the Definition any of its class. *)
+Record open_extension := OpenExtension {
+  open_host : platform; open_host_low_byte_first : bool; open_host_depth : nat; open_store : state;
+  open_context_cell : nat; open_context_path : list step;
+  open_held : list definition; open_held_revision : option nat;
+  open_given : any_definition;
+  open_definition_argument : rv }.
+Definition open_context_place (x : open_extension) : place := Place (open_context_cell x) None (open_context_path x).
+Definition open_context_before (x : open_extension) : value := enc_context (open_held x) (open_held_revision x).
+Definition open_hosted (x : open_extension) (v : value) : Prop :=
+  native (open_host x) (open_host_low_byte_first x) kernel_underlying [v].
+(* As `extendable`. *)
+Definition open_extendable (x : open_extension) : Prop :=
+  below (next (open_store x)) (memory (open_store x)) /\
+  fetch (memory (open_store x)) (open_context_place x) = Some (open_context_before x) /\
+  admitted (rows_of (open_held x)) /\
+  argument_is (open_store x) (enc_any_definition (open_given x)) (open_definition_argument x) /\
+  (forall p, open_definition_argument x = RMove p -> apart p (open_context_place x)) /\
+  open_hosted x (open_context_before x) /\ open_hosted x (enc_any_definition (open_given x)).
+Definition open_run_define (x : open_extension) : option (outcome state rv) :=
+  kernel (open_host x) define_point [RLoc (open_context_place x); open_definition_argument x] (open_host_depth x) (open_store x).
+Definition definition_has_gap (x : open_extension) : Prop := walk_definition (open_given x) = false.
+(* The registered extension of the same call, with the gaps of the body closed. *)
+Definition whole_extension (x : open_extension) : extension :=
+  Extension (open_host x) (open_host_low_byte_first x) (open_host_depth x) (open_store x) (open_context_cell x) (open_context_path x)
+    (open_held x) (open_held_revision x) (any_id (open_given x)) (any_name (open_given x)) (any_parameters (open_given x))
+    (any_result (open_given x)) (filled_term (any_body (open_given x))) (open_definition_argument x).
+
+(* The store once the parameter is made: as it was, except that an object moved
+   from is left moved from, as `handed_over` has it. *)
+Definition open_handed_over (x : open_extension) (M : heap) : Prop :=
+  match open_definition_argument x with
+  | RVal _ | RLoc _ => M = memory (open_store x)
+  | RMove p => assign false (memory (open_store x)) p VMoved = Some M
+  end.
+(* The ending of a call that was given a gap: a CoreError, or no storage for the
+   parameter or for the error. The Context is as it was, and so is every other
+   object of the caller but one the Definition was moved from. *)
+Definition refuses_definition (x : open_extension) (o : option (outcome state rv)) : Prop :=
+  match o with
+  | None => True
+  | Some (Returned after r) =>
+      (exists e, r = RVal (VExp RUnit (RClass C_CoreError) false e)) /\
+      open_handed_over x (memory after) /\ fetch (memory after) (open_context_place x) = Some (open_context_before x)
+  | Some (Raised after e) =>
+      storage_failure e = true /\ failure_of (open_host x) e /\
+      open_handed_over x (memory after) /\ fetch (memory after) (open_context_place x) = Some (open_context_before x)
+  | Some Undefined => False
+  | Some Terminated => False
+  end.
+Definition native_definition_refuses_gaps : Prop := forall x,
+  open_extendable x -> definition_has_gap x -> refuses_definition x (open_run_define x).
+Definition native_definition_terminates_on_gaps : Prop := forall x, open_extendable x -> definition_has_gap x ->
+  exists d, forall more,
+    kernel (open_host x) define_point [RLoc (open_context_place x); open_definition_argument x] (d + more)%nat (open_store x) <> None.
+Definition definition_gap_refusal_reachable : Prop := exists x after e,
+  open_extendable x /\ definition_has_gap x /\
+  open_run_define x = Some (Returned after (RVal (VExp RUnit (RClass C_CoreError) false e))).
+(* On a whole Definition the call ends as the registered extension does. *)
+Definition native_definition_keeps_whole : Prop := forall x, open_extendable x -> walk_definition (open_given x) = true ->
+  extends_well (whole_extension x) (open_run_define x).

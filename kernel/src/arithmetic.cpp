@@ -190,18 +190,28 @@ class Reader {
             if (!rhs) {
                 return rhs;
             }
+            // The sums are named before the call that moves one of them: at
+            // most one argument expression then does more than name an object,
+            // so the order in which the argument expressions are evaluated
+            // decides nothing.
             switch (primitive->op) {
-                case PrimOp::AddWrap:
-                    return sum(std::move(*lhs), *rhs, Wide{1});
-                case PrimOp::SubWrap:
+                case PrimOp::AddWrap: {
+                    Work& into = *lhs;
+                    const Work& added = *rhs;
+                    return sum(std::move(into), added, Wide{1});
+                }
+                case PrimOp::SubWrap: {
                     // Subtracting is adding the additive inverse, -1 * rhs.
-                    return sum(std::move(*lhs), *rhs, minus_one(type_));
+                    Work& into = *lhs;
+                    const Work& added = *rhs;
+                    return sum(std::move(into), added, minus_one(type_));
+                }
                 default:
                     return product(*lhs, *rhs);
             }
         }
         // Anything else of this type is opaque: a factor of degree one.
-        work.terms.emplace(std::vector<Term>{term}, Wide{1});
+        work.terms.try_emplace(std::vector<Term>{term}, Wide{1});
         return work;
     }
 
@@ -623,7 +633,10 @@ std::expected<Term, CoreError> normalize_primitive(PrimOp op, IntType type, std:
             if (!rhs) {
                 return std::unexpected(rhs.error());
             }
-            auto difference = reader.sum(std::move(*lhs), *rhs, minus_one(type));
+            // Named before the call, as in `Reader::read`.
+            Work& into = *lhs;
+            const Work& added = *rhs;
+            auto difference = reader.sum(std::move(into), added, minus_one(type));
             if (!difference) {
                 return std::unexpected(difference.error());
             }
@@ -640,14 +653,23 @@ std::expected<Term, CoreError> normalize_primitive(PrimOp op, IntType type, std:
             return op == PrimOp::Equal ? equal : negate(std::move(equal));
         }
 
-        case PrimOp::Less:
-            return less(type, std::move(operands[0]), std::move(operands[1]));
-        case PrimOp::Greater:
-            return less(type, std::move(operands[1]), std::move(operands[0]));
-        case PrimOp::LessEqual:
-            return negate(less(type, std::move(operands[1]), std::move(operands[0])));
-        case PrimOp::GreaterEqual:
-            return negate(less(type, std::move(operands[0]), std::move(operands[1])));
+        // The first operand moved is named before the call, as in `Reader::read`.
+        case PrimOp::Less: {
+            Term& lhs = operands[0];
+            return less(type, std::move(lhs), std::move(operands[1]));
+        }
+        case PrimOp::Greater: {
+            Term& lhs = operands[1];
+            return less(type, std::move(lhs), std::move(operands[0]));
+        }
+        case PrimOp::LessEqual: {
+            Term& lhs = operands[1];
+            return negate(less(type, std::move(lhs), std::move(operands[0])));
+        }
+        case PrimOp::GreaterEqual: {
+            Term& lhs = operands[0];
+            return negate(less(type, std::move(lhs), std::move(operands[1])));
+        }
 
         case PrimOp::AddFits:
         case PrimOp::SubFits:

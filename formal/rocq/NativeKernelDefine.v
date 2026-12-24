@@ -13,7 +13,7 @@ From CppL Require Import Syntax Semantics Typing Normalize Linear NativeContextA
   NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees
   NativeKernelLogic NativeKernelTypes NativeKernelInterface NativeKernelTerms NativeKernelDescriptions
   NativeKernelSubstitution NativeKernelContext NativeKernelPrimitiveTypes NativeKernelNormalization NativeKernelSizes
-  NativeKernelDefinitions NativeKernelFloatTypes EvidenceReplay ContextAdmission.
+  NativeKernelGuardEntry NativeKernelGuardDefineEntry NativeKernelDefinitions NativeKernelFloatTypes EvidenceReplay ContextAdmission.
 From CppL Require NativeObligations.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -372,7 +372,7 @@ Lemma define_core_at : forall refuse a q g v0 arg ds r id name Ps R t M n,
     (fun s e => exists M', passed M arg M' /\ returns M' n only_allocation s e) (State M n).
 Proof.
   intros refuse a q g v0 arg ds r id name Ps R t M n B La Fq Hds G Fi Fn Fl Fp FR Ft.
-  enter. crun.
+  apply wp_enter. change (context_function "Context::define" 0) with NativeObligations.define_point. rewrite define_body_binds. crun.
   (* The parameter: a copy, a move or the temporary itself. *)
   eapply wp_obtain_passed;
     [exact G | reflexivity | apply raw_definition_copies; assumption | reflexivity | reflexivity
@@ -385,11 +385,15 @@ Proof.
   pose proof (B1 _ _ La1) as Ha.
   eapply (wp_mono _ _ (defines_at M1 a q v0 ds id name Ps R t n) _ (returns M1 n only_allocation));
     [| intros s res H; exists M1; split; [exact Pd | exact H] | intros s e H; exists M1; split; [exact Pd | exact H]].
-  clear B La G. unfold raw_definition. numerals.
-  crun.
-  (* The identifier is new or not. *)
-  all: destruct (definition_of ds id) as [old|] eqn:Old.
-  all: try match goal with Y : points _ (option_map _ _) _ |- _ => cbn [option_map] in Y end. all: crun.
+  clear B La G. lazymatch goal with |- wp (with_cell _ ?k) ?Q ?E ?s => change (wp (with_cell (raw_definition id name Ps R t) k) Q E s) end.
+  unfold raw_definition. numerals.
+  (* The identifier is held, or the guard lets the definition through. *)
+  apply wp_cell; cbv beta. eapply (define_enters_whole refuse (Place a None q) _ ds r id name Ps R t);
+    [ below_tac | fetch_tac | unfold NativeObligations.definition_object; fetch_tac | exact Fi | exact Fp | exact FR | exact Ft
+    | intros m x Lm Ox; split; [reflexivity | leave; exact Ox]
+    | intros m text Lm _; split; [reflexivity|]; unfold defines_at; cbn [next memory]; split; [lia|]; right;
+      split; [eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia] | reflexivity]
+    | intros m Lm Old; unfold define_rest, define_result; run_statements; crun ].
   (* validate_type on each parameter, until one is refused. *)
   all: try match goal with |- wp (ps <- elements (RLoc ?q); _) _ _ (State ?N ?k) =>
     eapply (wp_each_element (fun i s => memory s = N /\ k <= next s /\ forall j T, j < i -> nth_error Ps j = Some T ->

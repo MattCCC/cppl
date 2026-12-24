@@ -8,8 +8,10 @@
    taken for an object, and the braced value is decided by resting itself with
    no local name in scope. The operands of an operator always work.
 
-   as_written is the list this leaves to the order of the text; it is what is
-   open of the row evaluation-order for the operands of a group. *)
+   as_written is the list this leaves to the order of the text. It is empty:
+   in every counted group of the kernel at most one operand works, so of the
+   row evaluation-order nothing is open for the operands of a group. What the
+   row keeps open is the order in which the parameters are initialized. *)
 From Stdlib Require Import String List ZArith Bool Arith.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxMachine NativeCxxSemantics
   NativeCxxOperands NativeKernelProgram.
@@ -134,30 +136,15 @@ Definition line (x : positive * func * (nat * string * list expr)) : positive * 
    operand, those with at most one working operand and those with more. *)
 Theorem counted :
   (List.length from_text, List.length all_groups, List.length (filter (fun x => Nat.leb (works x) 1) all_groups),
-   List.length (filter (fun x => Nat.leb 2 (works x)) all_groups)) = (457, 81, 65, 16).
+   List.length (filter (fun x => Nat.leb 2 (works x)) all_groups)) = (457, 81, 81, 0).
 Proof. vm_compute. reflexivity. Qed.
 
 (* No operator has a moved operand beside one it has to do with. *)
 Theorem no_operator : filter (fun x => match x with (_, _, (k, _, _)) => Nat.eqb k 2 end) all_groups = [].
 Proof. vm_compute. reflexivity. Qed.
 
-(* The groups that run as written. *)
-Theorem as_written : map line (filter (fun x => Nat.leb 2 (works x)) all_groups) =
-  [(295%positive, "Reader::read", 2, "this.Reader::sum() <= W:std::move(*lhs) ; W:*rhs ; r:T{#}");
-   (295%positive, "Reader::read", 3, "this.Reader::sum() <= W:std::move(*lhs) ; W:*rhs ; W:minus_one(type_)");
-   (313%positive, "normalize_primitive", 3, "reader.Reader::sum() <= W:std::move(*lhs) ; W:*rhs ; W:minus_one(type)");
-   (313%positive, "normalize_primitive", 2, "less() <= r:type ; W:std::move(operands[#]) ; W:std::move(operands[#])");
-   (313%positive, "normalize_primitive", 2, "less() <= r:type ; W:std::move(operands[#]) ; W:std::move(operands[#])");
-   (313%positive, "normalize_primitive", 2, "less() <= r:type ; W:std::move(operands[#]) ; W:std::move(operands[#])");
-   (313%positive, "normalize_primitive", 2, "less() <= r:type ; W:std::move(operands[#]) ; W:std::move(operands[#])");
-   (337%positive, "f1", 2, "Term::float_primitive() <= r:op ; W:Type::floating(f) ; W:{std::move(a)}");
-   (338%positive, "f2", 2, "Term::float_primitive() <= r:op ; W:Type::floating(f) ; W:{std::move(a), std::move(b)}");
-   (418%positive, "all2", 2, "Proposition::for_all() <= W:T{t} ; W:Proposition::for_all(T{t}, std::move(p))");
-   (419%positive, "all3", 2, "Proposition::for_all() <= W:T{t} ; W:all2(t, std::move(p))");
-   (470%positive, "strip_natural_guard", 2, "Proposition::for_all() <= W:all->binder ; W:std::move(*rest)");
-   (470%positive, "strip_natural_guard", 2, "Proposition::implication() <= W:*implication->premise ; W:std::move(*rest)");
-   (473%positive, "induction_step", 2,
-    "Proposition::for_all() <= W:T{binder} ; W:Proposition::implication(std::move(range), Proposition::implication(body, std::move(next)))");
-   (478%positive, "shift", 2, "Term::primitive() <= W:primitive->op ; W:primitive->type ; r:std::move(arguments)");
-   (480%positive, "instantiate", 2, "Term::primitive() <= W:primitive->op ; W:primitive->type ; r:std::move(arguments)")].
+(* The groups that run as written: none. Where a second operand of a group
+   with a moved operand would work, the kernel names it in a declaration before
+   the call, so that at most one operand of the group works. *)
+Theorem as_written : map line (filter (fun x => Nat.leb 2 (works x)) all_groups) = [].
 Proof. vm_compute. reflexivity. Qed.

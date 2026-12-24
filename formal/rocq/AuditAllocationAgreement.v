@@ -132,6 +132,8 @@ Print Assumptions NativeKernelAllocationAgreement.checker_propagates.
 Print Assumptions NativeKernelAllocationAgreement.body_agreement.
 Print Assumptions NativeKernelAllocationAgreement.allocator_agreement.
 Print Assumptions NativeKernelAllocationAgreement.allocator_returns.
+Print Assumptions NativeKernelAllocationAgreement.allocation_handler.
+Print Assumptions NativeKernelAllocationAgreement.array_length_handler.
 Print Assumptions NativeKernelAllocationAgreement.recovered_results.
 Print Assumptions NativeKernelAllocationAgreement.exceptional_handlers.
 

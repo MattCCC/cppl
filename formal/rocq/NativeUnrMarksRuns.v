@@ -109,7 +109,7 @@ Fixpoint kept (live : list place) (ms : list met) : option (list place) :=
   end.
 
 (* The members a run of the host meets. *)
-Definition host_marks : Marks.marks := Marks.program_marks (functions captured).
+Definition host_marks : Marks.marks := Marks.program_marks (symbols captured) (functions captured).
 Definition met_by (n : nat) (i : invocation) : list met :=
   meetings (NativeUnrTarget.environment i) (entered captured) (opened captured) host_marks n (launched i (symbol i)).
 (* The run has returned or thrown within n steps, has kept the discipline and
@@ -127,6 +127,9 @@ Definition roles_met (n : nat) (i : invocation) : list (Marks.role * bool) :=
 Lemma after_steps_runs : forall n i, exists es,
   runs (NativeUnrTarget.environment i) (entered captured) (opened captured) (launched i (symbol i)) es (after_steps n i).
 Proof. intros n i. apply drive_runs. Qed.
+(* An allocator that grants what the guard of the entry asks for, with which a
+   run of check begins, and nothing after. *)
+Definition after_the_guard : platform := spent_from 50.
 (* A run of the host that the refusal of the allocator ends calls the
    destructor of a marked class on its way out: the machine unwinds, and the
    frame of the object holds the call. *)
@@ -138,20 +141,20 @@ Theorem unwinding_destroys : exists c im es j p k e K s mk fs t,
   runs (NativeUnrTarget.environment (Check c im)) (entered captured) (opened captured)
     (Running (Invoke j [RLoc p] k) (Unwinding e :: K) s) fs (Stopped (Raised t AllocationFailure)).
 Proof.
-  destruct (asks_begins true 1) as [im B]; [vm_compute; reflexivity|]. set (i := Check (asks true 1) im).
-  set (n := steps_to (NativeUnrTarget.environment i) (entered captured) (opened captured) (destroys_unwinding host_marks) 900
+  destruct (asks_begins after_the_guard 1) as [im B]; [vm_compute; reflexivity|]. set (i := Check (asks after_the_guard 1) im).
+  set (n := steps_to (NativeUnrTarget.environment i) (entered captured) (opened captured) (destroys_unwinding host_marks) 1000
               (launched i (symbol i))).
   assert (D : destroys_unwinding host_marks (after_steps n i) = true) by (vm_compute; reflexivity).
-  assert (H : match drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 900 (after_steps n i) with
+  assert (H : match drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 1000 (after_steps n i) with
               | Stopped o => runs_out o | _ => false end = true) by (vm_compute; reflexivity).
   destruct (after_steps_runs n i) as [es R].
   apply destroys_unwinding_exact in D as (j & p & k & e & K & s & mk & X & A & Ro). rewrite X in R, H.
-  destruct (drive_runs (NativeUnrTarget.environment i) (entered captured) (opened captured) 900
+  destruct (drive_runs (NativeUnrTarget.environment i) (entered captured) (opened captured) 1000
     (Running (Invoke j [RLoc p] k) (Unwinding e :: K) s)) as [fs F].
-  destruct (drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 900
+  destruct (drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 1000
     (Running (Invoke j [RLoc p] k) (Unwinding e :: K) s)) as [| |[t r|t x| |]]; try discriminate H.
   destruct x; try discriminate H.
-  exists (asks true 1), im, es, j, p, k, e, K, s, mk, fs, t. exact (conj B (conj R (conj A (conj Ro F)))).
+  exists (asks after_the_guard 1), im, es, j, p, k, e, K, s, mk, fs, t. exact (conj B (conj R (conj A (conj Ro F)))).
 Qed.
 
 (* The runs of NativeUnrScenarios: check publishing a goal, refusing another,
@@ -159,8 +162,8 @@ Qed.
    arranged; define; and check under the Context define left. Each keeps the
    discipline. *)
 Theorem runs_keep_marks : forall im,
-  keeps 600 (Check (asks false 0) im) = true /\ keeps 900 (Check (asks false 1) im) = true /\
-  keeps 900 (Check (asks true 1) im) = true /\ keeps 2000 (Check asks_sum im) = true /\
+  keeps 800 (Check (asks plain_platform 0) im) = true /\ keeps 1000 (Check (asks plain_platform 1) im) = true /\
+  keeps 1000 (Check (asks after_the_guard 1) im) = true /\ keeps 2000 (Check asks_sum im) = true /\
   keeps 400 (Define offer) = true /\ keeps 1500 (Check asks_five im) = true.
 Proof. intros im. split; [|split; [|split; [|split; [|split]]]]; vm_compute; reflexivity. Qed.
 (* What each of them meets, in the order of the run. For these goals, which are
@@ -173,7 +176,16 @@ Definition met_in_check (unwinding : bool) : list (Marks.role * bool) :=
   [(Marks.Constructs, false); (Marks.Spans, false); (Marks.Spans, false); (Marks.Method "clear", false);
    (Marks.Constructs, false); (Marks.Destroys, unwinding); (Marks.Destroys, unwinding)].
 Theorem runs_meet_marks : forall im,
-  roles_met 600 (Check (asks false 0) im) = met_in_check false /\ roles_met 900 (Check (asks false 1) im) = met_in_check false /\
-  roles_met 900 (Check (asks true 1) im) = met_in_check true /\ roles_met 2000 (Check asks_sum im) = met_in_check false /\
+  roles_met 800 (Check (asks plain_platform 0) im) = met_in_check false /\
+  roles_met 1000 (Check (asks plain_platform 1) im) = met_in_check false /\
+  roles_met 1000 (Check (asks after_the_guard 1) im) = met_in_check true /\ roles_met 2000 (Check asks_sum im) = met_in_check false /\
   roles_met 400 (Define offer) = [] /\ roles_met 1500 (Check asks_five im) = met_in_check false.
 Proof. intros im. split; [|split; [|split; [|split; [|split]]]]; vm_compute; reflexivity. Qed.
+(* The guard of the entry (RFC 0069) makes no object of a marked class: where
+   the allocator refuses its first request, or an object has a gap, the run
+   meets none. *)
+Theorem guard_meets_no_marks : forall im,
+  keeps 1000 (Check (asks (example_platform true) 1) im) = true /\ roles_met 1000 (Check (asks (example_platform true) 1) im) = [] /\
+  roles_met 200 (CheckGap gap_in_goal im) = [] /\ roles_met 200 (CheckGap gap_in_evidence im) = [] /\
+  roles_met 200 (DefineGap bodiless) = [].
+Proof. intros im. split; [|split; [|split; [|split]]]; vm_compute; reflexivity. Qed.

@@ -10,8 +10,8 @@
      of a map by a function, so it takes S c (realizes_marked_method); the
      constructor, the destructor and the conversion to a std::span call nothing
      and take 1 (realizes_nothing, realizes_declare_handed);
-   - a lambda that has a name. The names say how deep it nests: linked b env ls
-     is NativeUnrProgram.linked where every lambda of env is realized within b.
+   - a lambda that has a name. The names say how deep each nests: linked b env ls
+     is NativeUnrProgram.linked where a lambda named x is realized within b x.
      What binds names further on keeps b, and a larger b will do as well
      (linked_more);
    - nothing else. The frames of a scope, a handler or a group are no calls.
@@ -56,8 +56,10 @@ Variable c : nat.
 Hypothesis calls : forall i code args, realizes_in c (call i args) (Text.call (Marks.variant (Marks.mk_limit Mk) i code) args).
 Hypothesis marked : forall i mk args, Marks.mark_at Mk i = Some mk ->
   enter i args = Text.member_program layout T Mk i mk args Return.
+Hypothesis tabled : forall i u args, Marks.table_at Mk i = Some u ->
+  enter i args = Text.table_program layout T Mk i u args Return.
 
-(* Names: every lambda of env nests at most b calls, its own among them. *)
+(* Names: a lambda of env named x nests at most b x calls, its own among them. *)
 Definition matched (b : nat) (x : binding) (l : link) : Prop :=
   match x, l with
   | BObj t p, LObj u q | BRef t p, LRef u q => t = u /\ p = q
@@ -66,13 +68,13 @@ Definition matched (b : nat) (x : binding) (l : link) : Prop :=
   | BFun g, LFun f => forall args, realizes_in b (g args) (Text.apply f args)
   | _, _ => False
   end.
-Definition linked (b : nat) (env : environment) (ls : links) : Prop :=
-  Forall2 (fun x y => fst x = fst y /\ matched b (snd x) (snd y)) env ls.
+Definition linked (b : string -> nat) (env : environment) (ls : links) : Prop :=
+  Forall2 (fun x y => fst x = fst y /\ matched (b (fst x)) (snd x) (snd y)) env ls.
 
-Lemma linked_more : forall b b' env ls, b <= b' -> linked b env ls -> linked b' env ls.
+Lemma linked_more : forall b b' env ls, (forall x, b x <= b' x) -> linked b env ls -> linked b' env ls.
 Proof.
   intros b b' env ls Le H. induction H as [|[x v] [y l] env ls [E B] H IH]; constructor; [|exact IH]. split; [exact E|].
-  cbn [snd] in *. destruct v, l; cbn [matched] in *; try exact B. intros args. exact (realizes_more _ _ _ _ _ _ _ _ _ Le (B args)).
+  cbn [fst snd] in *. destruct v, l; cbn [matched] in *; try exact B. intros args. exact (realizes_more _ _ _ _ _ _ _ _ _ (Le x) (B args)).
 Qed.
 (* The names as NativeUnrProgram has them. *)
 Lemma linked_plain : forall b env ls, linked b env ls -> Base.linked platform_ enter N global layout T Mk near env ls.
@@ -81,12 +83,12 @@ Proof.
   cbn [snd] in *. destruct v, l; cbn [matched Base.matched] in *; try exact B. intros args. exact (realizes_bounded _ _ _ _ _ _ _ _ (B args)).
 Qed.
 Lemma linked_assoc : forall b env ls, linked b env ls -> forall x,
-  match assoc x env, assoc x ls with Some v, Some l => matched b v l | None, None => True | _, _ => False end.
+  match assoc x env, assoc x ls with Some v, Some l => matched (b x) v l | None, None => True | _, _ => False end.
 Proof.
   intros b env ls H x. induction H as [|[y v] [y' l] env ls [E B] H IH]; cbn [assoc fst snd] in *; [exact I|].
-  subst y'. destruct (String.eqb _ _); [exact B | exact IH].
+  subst y'. destruct (String.eqb _ _) eqn:Q; [|exact IH]. apply String.eqb_eq in Q. subst. exact B.
 Qed.
-Lemma linked_cons : forall b x v l env ls, matched b v l -> linked b env ls -> linked b ((x, v) :: env) ((x, l) :: ls).
+Lemma linked_cons : forall b x v l env ls, matched (b x) v l -> linked b env ls -> linked b ((x, v) :: env) ((x, l) :: ls).
 Proof. intros. constructor; [split; [reflexivity | assumption] | assumption]. Qed.
 Ltac look_up H :=
   let A := fresh "A" in
@@ -105,7 +107,7 @@ Variable w : nat.
 Local Abbreviation realizes := (NativeUnrWithin.realizes_in platform_ enter open near w).
 Local Abbreviation orders := (NativeUnrWithin.orders platform_ enter open near w).
 Local Abbreviation orders_at := (NativeUnrWithin.orders_at platform_ enter open near w).
-Definition continues {A} (b : nat) (k : environment -> exec A) (k' : links -> L.prog A) : Prop :=
+Definition continues {A} (b : string -> nat) (k : environment -> exec A) (k' : links -> L.prog A) : Prop :=
   forall env ls, linked b env ls -> realizes (k env) (k' ls).
 
 (* A look at an object, ahead of what is realized whatever is seen; what a call
@@ -254,6 +256,81 @@ Proof.
   destruct (Marks.chosen_found _ _ _ _ _ C) as (mk & At & _ & Ro). eapply realizes_more; [exact Room|].
   apply (realizes_invoke _ _ _ _ c _ f [r; i] (Text.index_any layout (functors T) r i)); [apply realizes_index_any; lia|].
   rewrite (marked f mk [r; i] At). unfold Text.member_program. rewrite Ro. reflexivity.
+Qed.
+
+(* A member of the table is one call deeper too, where the text names a table
+   or an iterator of one (`here`), and only there. *)
+Lemma realizes_table_call : forall w here, (here = true -> S c <= w) -> forall u r args m p, realizes_in c m p -> realizes_in w m p ->
+  (forall i, Marks.table_entry Mk u (Text.forms args) = Some i -> Text.table_program layout T Mk i u (r :: args) = p) ->
+  realizes_in w m (Text.table_call Mk here u r args p).
+Proof.
+  intros w here Room u r args m p R Rw E. unfold Text.table_call. destruct here; [|exact Rw].
+  destruct (Marks.table_entry Mk u (Text.forms args)) as [i|] eqn:F; [|exact Rw]. eapply realizes_more; [exact (Room eq_refl)|].
+  apply (realizes_invoke _ _ _ _ c m i (r :: args) p R).
+  rewrite (tabled i u _ (Marks.table_entry_found _ _ _ _ F)), (E i eq_refl). reflexivity.
+Qed.
+Lemma realizes_table_method : forall w here, c <= w -> (here = true -> S c <= w) -> forall m r args,
+  realizes_in w (library_method layout evaluator call (functors T) m r args) (Text.table_method layout T Mk here m r args).
+Proof.
+  intros w here Low Room m r args. apply (realizes_table_call w here Room); [apply realizes_library_method; lia.. |]. intros i F.
+  unfold Text.table_program. rewrite F, Pos.eqb_refl. reflexivity.
+Qed.
+Lemma realizes_table_index : forall w here, c <= w -> (here = true -> S c <= w) -> forall r i,
+  realizes_in w (index_any layout evaluator call (functors T) r i)
+    (Text.table_call Mk here Marks.Subscripts r [i] (Text.index_any layout (functors T) r i)).
+Proof. intros w here Low Room r i. apply (realizes_table_call w here Room); [apply realizes_index_any; lia.. | reflexivity]. Qed.
+Lemma realizes_table_arrow : forall w here, c <= w -> (here = true -> S c <= w) -> forall r,
+  realizes_in w (arrow call (arrows T) r) (Text.table_call Mk here Marks.Follows r [] (Text.arrow (arrows T) r)).
+Proof. intros w here Low Room r. apply (realizes_table_call w here Room); [apply realizes_arrow; lia.. | reflexivity]. Qed.
+(* The move constructor calls nothing. *)
+Lemma realizes_leaving : forall w sc x p, (Marks.given_here Mk sc x = true -> 1 <= w) -> realizes_in w (load p) (Text.leaving Mk sc x p).
+Proof.
+  intros w sc x p Room. unfold Text.leaving. destruct (Marks.given_here Mk sc x); [|eauto with nested].
+  destruct (Marks.table_entry Mk Marks.Gives [true]) as [i|] eqn:F; [|eauto with nested].
+  assert (E : forall d s, load p d s = (a <- (v <- load p ; ret (RVal v)) ; read a) d s)
+    by (intros d s; unfold chain; destruct (load p d s) as [[t v|t e| |]|]; reflexivity).
+  intros s. rewrite E. revert s. refine (realizes_sequel _ _ _ _ _ _ _ _ _ _ _ _ _); [|intros a; eauto with nested].
+  eapply realizes_more; [exact (Room eq_refl)|].
+  apply (realizes_invoke _ _ _ _ 0 _ i [RMove p] (L.sequel (L.load p) (fun v => L.done (RVal v)))); [realize|].
+  rewrite (tabled i _ _ (Marks.table_entry_found _ _ _ _ F)). reflexivity.
+Qed.
+Lemma realizes_turns_over : forall w, 1 <= w -> forall star step (body : place -> exec control) body',
+  Marks.table_at Mk star = Some Marks.Reads -> Marks.table_at Mk step = Some Marks.Advances -> (forall p, realizes_in w (body p) (body' p)) ->
+  forall rows it last, realizes_in w (turned rows it last body) (Text.turns_over star step rows it last body').
+Proof.
+  intros w Room star step body body' Star Step B rows. induction rows as [|rows IH]; intros it last; cbn [turned Text.turns_over];
+    (destruct (Text.same_spot it last); [apply realizes_ret|]); [apply realizes_undefined|].
+  destruct it as [v|p|p]; [|apply realizes_undefined | apply realizes_undefined].
+  destruct v as [| | | | | | | | | | | | | | |q n| | | | |]; try apply realizes_undefined.
+  match goal with |- NativeUnrWithin.realizes_in _ _ _ _ _ (chain (body ?r) ?rest) _ =>
+    change (chain (body r) rest) with (chain (ret (RLoc r)) (fun x => chain (match x with RLoc q => body q | _ => undefined end) rest)) end.
+  apply realizes_sequel.
+  { eapply realizes_more; [exact Room|].
+    apply (realizes_invoke _ _ _ _ 0 _ star [RVal (VIter q n)] (L.done (RLoc (Text.row_at q n)))); [apply realizes_ret|]. rewrite (tabled _ _ _ Star). reflexivity. }
+  intros x. apply realizes_sequel; [destruct x; [apply realizes_undefined | apply B | apply realizes_undefined]|].
+  intros z. destruct z; try apply realizes_ret;
+    (change (turned rows (RVal (VIter q (S n))) last body) with (chain (ret (RVal (VIter q (S n)))) (fun it => turned rows it last body));
+     apply realizes_sequel; [|intros it; apply IH]; eapply realizes_more; [exact Room|];
+     apply (realizes_invoke _ _ _ _ 0 _ step [RVal (VIter q n)] (L.done (RVal (VIter q (S n))))); [apply realizes_ret|]; rewrite (tabled _ _ _ Step); reflexivity).
+Qed.
+Lemma realizes_range_from : forall w sc e, (Marks.table_here Mk sc e = true -> S c <= w) -> forall r (body : place -> exec control) body',
+  (forall p, realizes_in w (body p) (body' p)) -> realizes_in w (range_over r body) (Text.range_over r body') ->
+  realizes_in w (range_over r body) (Text.range_from Mk sc e r body').
+Proof.
+  intros w sc e Room r body body' B Old. unfold Text.range_from. destruct (Marks.table_here Mk sc e); [|exact Old]. specialize (Room eq_refl).
+  destruct (Marks.table_entry Mk (Marks.Calls "begin") []) as [first|] eqn:First; [|exact Old].
+  destruct (Marks.table_entry Mk (Marks.Calls "end") []) as [past|] eqn:Past; [|exact Old].
+  destruct (Marks.table_entry Mk Marks.Reads []) as [star|] eqn:Star; [|exact Old].
+  destruct (Marks.table_entry Mk Marks.Advances []) as [step|] eqn:Step; [|exact Old]. destruct r as [v|p|p]; [exact Old | | exact Old].
+  assert (At : forall m i, Marks.table_entry Mk (Marks.Calls m) [] = Some i ->
+    realizes_in w (library_method layout evaluator call (functors T) m (RLoc p) []) (Text.call i [RLoc p])).
+  { intros m i F. eapply realizes_more; [exact Room|].
+    apply (realizes_invoke _ _ _ _ c _ i [RLoc p] (Text.library_method layout (functors T) m (RLoc p) [])); [apply realizes_library_method; lia|].
+    rewrite (tabled i _ _ (Marks.table_entry_found _ _ _ _ F)). unfold Text.table_program. cbn [Text.forms map]. rewrite F, Pos.eqb_refl. reflexivity. }
+  intros s. rewrite (range_by_iterator layout evaluator call (functors T) p body near s). revert s.
+  refine (realizes_sequel _ _ _ _ _ _ _ _ _ _ _ _ _); [eauto with nested|]. intros v. destruct v; try exact Old.
+  apply realizes_sequel; [exact (At _ _ First)|]. intros it. apply realizes_sequel; [exact (At _ _ Past)|]. intros last.
+  apply realizes_turns_over; [lia | exact (Marks.table_entry_found _ _ _ _ Star) | exact (Marks.table_entry_found _ _ _ _ Step) | exact B].
 Qed.
 
 (* What calls no function of the program but through its parts. *)

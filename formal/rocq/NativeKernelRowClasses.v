@@ -85,11 +85,11 @@ Qed.
 Theorem row_storage_cases : forall route j t ex, n <= j ->
   ends (selected_row f i es E env F route) (State M j) (Raised t ex) ->
   memory t = M /\ j <= next t /\
-  (ex = AllocationFailure \/ (exists k, ex = LengthFailure k) \/ (exists k, ex = ArrayLengthFailure k)).
+  (ex = AllocationFailure \/ (exists k, ex = StorageFailure k) \/ (exists k, ex = LengthFailure k) \/ (exists k, ex = ArrayLengthFailure k)).
 Proof.
   intros * Le End. destruct both_row_classes as [r Good].
   pose proof (unique_factory_exit _ _ _ _ _ (proj2 (Good route j Le)) End) as H.
   inversion H; subst. split; [reflexivity|]. split; [assumption|].
-  destruct ex; unfold only_allocation in *; try discriminate; eauto.
+  destruct ex; unfold only_allocation in *; try discriminate; eauto 6.
 Qed.
 End Combined.

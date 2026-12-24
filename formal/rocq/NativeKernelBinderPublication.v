@@ -13,7 +13,7 @@ From CppL Require Import Syntax Semantics Typing Certificate Checker Linear Kern
   NativeKernelFrameBufferReturn NativeKernelFrameBufferCheck NativeKernelEvidence
   NativeKernelPropositions NativeKernelCheckRefinement NativeKernelFrameBufferNested NativeKernelFrameBufferStart
   NativeKernelFrameBufferValidation NativeKernelFrameBufferPrefix NativeKernelRepresentation
-  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelAcceptance
+  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelGuardEntry NativeKernelAcceptance
   NativeKernelFrameBufferPublication NativeKernelFrameBufferPasses NativeKernelFrameBufferReuse NativeKernelFrameBufferSecond
   NativeKernelFrameBufferJoined NativeKernelAllocationAgreement NativeKernelFrameBufferChoice NativeKernelFrameBufferPolicy
   NativeKernelLogic NativeKernelValidation NativeKernelValidationSpace NativeKernelValidationPeak
@@ -35,33 +35,34 @@ Definition buffer_execution c ts Q e :=
   let cap := binder_peak (native_of_prop P) in
   let p := input_slot 4 in
   let base := fresh_checker (definitions c) (revision c) L P (evidence c) in
-  exists N l ctx q k lim g m r gl ga last a,
+  exists N l w ctx q k lim g m r gl ga last a,
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) L N l ctx q k lim /\
+    inspected E N (S l) w ctx q k lim /\
     ends (kernel E (check_function "validate_proposition" 0)
-      [RLoc ctx; RLoc (at_cell (S l)); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
-      (State (local_frame N (S l) 0) (S (S l))) (Returned (State (local_frame N (S l) g) m) r) /\
+      [RLoc ctx; RLoc (at_cell w); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
+      (State (local_frame N w 0) (S w)) (Returned (State (local_frame N w g) m) r) /\
     passed r /\
     let h := S m in
-    let V := evidence_frame N (S l) (S g) h 0 in
-    let t := State (evidence_frame N (S l) gl h ga) last in
-    ends (kernel E (check_function "check_under" 0) (under_args ctx (S l) h q k lim)) (State V (S h)) (Returned t a) /\
+    let V := evidence_frame N w (S g) h 0 in
+    let t := State (evidence_frame N w gl h ga) last in
+    ends (kernel E (check_function "check_under" 0) (under_args ctx w h q k lim)) (State V (S h)) (Returned t a) /\
     passed a /\
-    (forall f, rescheduled_under E ctx (S l) h q k lim V t a f) /\
+    (forall f, rescheduled_under E ctx w h q k lim V t a f) /\
     wp (binder_pass E P)
       (fun s _ =>
         matched E 0 1 p (traversal P []) (fresh_source P) 5 base 6 [] cap s None /\
         wp (clear_source E)
           (fun s' _ => s' = s /\
-            wp (clear_checker E (S l))
-              (fun v _ => v = State (local_frame N (S l) (S g)) h)
-              (fun _ _ => False) (State (local_frame N (S l) g) h) /\
-            stacks_at E s' (State V (S h)) (S l) h [] [] cap 0 /\
+            wp (clear_checker E w)
+              (fun v _ => v = State (local_frame N w (S g)) h)
+              (fun _ _ => False) (State (local_frame N w g) h) /\
+            stacks_at E s' (State V (S h)) w h [] [] cap 0 /\
             wp (source_layers E ts p)
-              (fun u _ => nested_run E (definitions c) L [] [] (RLoc ctx) (RLoc lim) (S l) h V (S h)
+              (fun u _ => nested_run E (definitions c) L [] [] (RLoc ctx) (RLoc lim) w h V (S h)
                 ts cap 0 p q k Q e 0 (next s') u)
-              (stopped_at E (S l) h ts [] [] cap 0 p q Q (next s') V (S h)) s')
+              (stopped_at E w h ts [] [] cap 0 p q Q (next s') V (S h)) s')
           (fun _ _ => False) s)
       (fun s x => matched E 0 1 p (traversal P []) (fresh_source P) 5 base 6 [] cap s (Some x))
       (State (fresh_source P) 5).
@@ -70,18 +71,18 @@ Lemma use_retained_array : forall c ts Q e,
   handoff c ts Q e -> prop_fits (quantified ts Q) -> fits_evid (introductions ts e) ->
   length ts <= S (max_term_depth (limits c)) -> buffer_execution c ts Q e.
 Proof.
-  intros c ts Q e (N & l & ctx & q & k & lim & g & m & r & gl & ga & last & a &
-    Params & _ & _ & Validate & Yes & Inputs & Check & Pass & Rerun & _) Fit Ready Depth.
+  intros c ts Q e (N & l & w & ctx & q & k & lim & g & m & r & gl & ga & last & a &
+    Params & Inspected & _ & _ & Validate & Yes & Inputs & Check & Pass & Rerun & _) Fit Ready Depth.
   destruct Inputs as [Start [AQ [AK [Read [ProofRead _]]]]].
-  exists N, l, ctx, q, k, lim, g, m, r, gl, ga, last, a.
-  split; [exact Params|]. split; [exact Validate|]. split; [exact Yes|].
+  exists N, l, w, ctx, q, k, lim, g, m, r, gl, ga, last, a.
+  split; [exact Params|]. split; [exact Inspected|]. split; [exact Validate|]. split; [exact Yes|].
   split; [exact Check|]. split; [exact Pass|]. split; [exact Rerun|].
-  eapply wp_mono; [exact (binder_buffers (machine c) _ (revision c) _ _ (evidence c) N (S l) g m
+  eapply wp_mono; [exact (binder_buffers (machine c) _ (revision c) _ _ (evidence c) N w g m
     (RLoc ctx) (RLoc lim) Fit Start)| |auto].
   intros [M n] val [Trace [Bound [Obj [Parent Clear]]]]. split; [exact Trace|].
   eapply wp_mono; [exact Clear| |auto].
   intros s' _ [-> [Reset Live]]. split; [reflexivity|]. split; [exact Reset|]. split; [exact Live|].
-  exact (nested_check (machine c) _ _ [] [] (RLoc ctx) (RLoc lim) (S l) (S m) _ _ ts _ 0
+  exact (nested_check (machine c) _ _ [] [] (RLoc ctx) (RLoc lim) w (S m) _ _ ts _ 0
     (input_slot 4) q k Q e 0 M n Start Bound Live Obj AQ AK Parent Read ProofRead Fit Ready Depth).
 Qed.
 

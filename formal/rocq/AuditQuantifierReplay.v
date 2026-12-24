@@ -1,6 +1,15 @@
 From CppL Require NativeKernelQuantifierReplay.
-Print Assumptions NativeKernelQuantifierReplay.spent_mask.
+Print Assumptions NativeKernelQuantifierReplay.naming_exact.
+Print Assumptions NativeKernelQuantifierReplay.moving_trials.
 Print Assumptions NativeKernelQuantifierReplay.quant_trials.
+Print Assumptions NativeKernelQuantifierReplay.spent_mask.
 Print Assumptions NativeKernelQuantifierReplay.quant_after.
 Print Assumptions NativeKernelQuantifierReplay.quant_moves.
+Print Assumptions NativeKernelQuantifierReplay.tail_moves.
+Print Assumptions NativeKernelQuantifierReplay.moving_exact.
+Print Assumptions NativeKernelQuantifierReplay.quant_exact_now.
+Print Assumptions NativeKernelQuantifierReplay.inner_exact_now.
+Print Assumptions NativeKernelQuantifierReplay.inner_moves.
+Print Assumptions NativeKernelQuantifierReplay.moving_agreement.
 Print Assumptions NativeKernelQuantifierReplay.quant_agreement.
+Print Assumptions NativeKernelQuantifierReplay.inner_agreement.

@@ -1,6 +1,10 @@
 From CppL Require NativeKernelQuantifierReads.
+Print Assumptions NativeKernelQuantifierReads.moving_object.
 Print Assumptions NativeKernelQuantifierReads.quant_object.
+Print Assumptions NativeKernelQuantifierReads.moving_read.
 Print Assumptions NativeKernelQuantifierReads.quant_move_read.
+Print Assumptions NativeKernelQuantifierReads.moving_type_read.
 Print Assumptions NativeKernelQuantifierReads.quant_type_read.
+Print Assumptions NativeKernelQuantifierReads.moving_first_read.
 Print Assumptions NativeKernelQuantifierReads.quant_first_read.
 Print Assumptions NativeKernelQuantifierReads.quant_whole.

@@ -65,8 +65,8 @@ Proof.
     intros f r [F _]. unfold append_trace. rewrite <- reserve_append.
     rewrite (scheduled_request _ _ _ _ _ _ _ _ F).
     destruct (serve _ _ _ _) as [d|]; [exact (conj eq_refl A)|].
-    destruct A as [A|[? [? [_ A]]]]; discriminate.
-  - destruct A as [A|[? [? [Bad _]]]]; [|discriminate].
+    destruct A as [A|[[? [? [_ A]]]|[? [? [_ A]]]]]; discriminate.
+  - destruct A as [A|[[? [? [Bad _]]]|[? [? [Bad _]]]]]; [|discriminate|discriminate].
     destruct Copy as [Fit Result].
     destruct (element_events E j stop q x Fit) as [Time Run].
     exists ((i, Some (cap - n)) :: copy_events j q x). split; [cbn; lia|].

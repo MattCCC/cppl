@@ -1,5 +1,5 @@
 (* The taken edge of the guard reaches the allocation for the
-   50-character diagnostic. Mach-O has BR26 __Znwm at 0x2b4. The
+   50-character diagnostic. Mach-O has BR26 __Znwm at 0x370. The
    object has a zero immediate there, not a loaded allocator address.
    This proof stops at the call and treats service outcomes separately. *)
 From Stdlib Require Import List String ZArith Bool Lia.
@@ -29,7 +29,7 @@ Definition allocation_block code pc :=
 Definition diagnostic_request b p :=
   match execute_guard guard_text (octet b) (address b + offset p) 0x21c with
   | Some (bs,w,pc) =>
-      if pc =? 0x2b0 then
+      if pc =? 0x36c then
         option_map (fun args => (bs,w,args)) (allocation_block allocation_text pc)
       else None
   | None => None
@@ -38,7 +38,7 @@ Definition diagnostic_request b p :=
 Theorem reaches_new : forall c b p,
   low_byte_first c = true -> decode true b p = Some (limits c) ->
   (Z.of_nat (max_term_depth (limits c)) = 4294967295 <->
-    exists bs, diagnostic_request b p = Some (bs,4294967295,(56,0x2b8)) /\ guard c bs true).
+    exists bs, diagnostic_request b p = Some (bs,4294967295,(56,0x374)) /\ guard c bs true).
 Proof.
   intros * Little Read.
   destruct (instruction_guard _ _ _ Little Read) as (bs & flag & Hit & Test & _).
@@ -87,7 +87,7 @@ Theorem diagnostic_failure : forall c im b p,
   Z.of_nat (max_term_depth (limits c)) = 4294967295 ->
   policy (machine c) (S (next (before c))) ->
   refuses (machine c) (S (next (before c))) 0 (Request 56 1) = true ->
-  exists bs, diagnostic_request b p = Some (bs,4294967295,(56,0x2b8)) /\
+  exists bs, diagnostic_request b p = Some (bs,4294967295,(56,0x374)) /\
     post (Check c im) (failure_trace c bs) (Raised (after_failure c) AllocationFailure).
 Proof.
   intros * Ready Little Read Max Policy Refusal.

@@ -8,7 +8,8 @@ From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCx
   NativeCxxLogic NativeCxxOrderBridge NativeKernelProgram NativeKernelEncoding NativeKernelRepresentation
   NativeKernelSourceDispatch KernelEntry NativeObligations NativeKernelSoundness NativeKernelAcceptance
   NativeKernelCheckRefinement NativeKernelArgumentOwners NativeKernelDefinitionRefinement
-  NativeUnrMachine NativeUnrRealize NativeUnrRun NativeUnrOutcomes NativeUnrCheck NativeUnrCompose NativeUnrHost.
+  NativeKernelOpenRefusal NativeKernelOpenDefinitionRefusal NativeKernelOpenCaller
+  NativeUnrMachine NativeUnrRealize NativeUnrRun NativeUnrOutcomes NativeUnrCheck NativeUnrGap NativeUnrCompose NativeUnrHost.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -65,4 +66,33 @@ Proof.
     split; [exists turns, d; exact Ran | exact I].
   - exists (Raised t e). split; [|exact Well]. apply (leads_weaken _ _ _ _ _ _ Steps). intros es Paid.
     split; [exists turns, d; exact Ran|]. exact (Paid (proj1 Well)).
+Qed.
+
+(* The same calls with a gap in the goal, the evidence or the Definition. *)
+Lemma check_gap_ends : forall c im, open_supplied c -> has_gap c -> exists o, ends (CheckGap c im) (fun es => gap_facts c es o) o.
+Proof.
+  intros c im (B & A1 & A2 & A3 & A4 & _ & _ & _ & R4) Gap. apply open_representable, limits_member_fit in R4.
+  unfold ends. rewrite same_entered, same_opened. unfold launched, gap_facts. cbn [NativeUnrTarget.environment symbol arguments store_at].
+  destruct c as [E low dep [M n] ds rev C P e L a b cv dv]. unfold has_gap in Gap.
+  cbn [open_machine open_low_byte_first open_depth open_before open_definitions open_revision open_model open_goal open_evidence open_limits
+    open_context_argument open_goal_argument open_evidence_argument open_limits_argument memory next] in *.
+  destruct (gap_refused (choosing_as E) a b cv dv ds rev P e L M n B R4 A1 A2 A3 A4 Gap) as (o & [N Ends] & Good).
+  pose proof (call_runs E entry_point [a; b; cv; dv] N (State M n) o (Ends N (le_n N))) as Run.
+  destruct o as [t r|t x| |]; try contradiction; destruct Good as (Mem & Time & Good).
+  - exists (Returned t r). apply (leads_weaken _ _ _ _ _ _ Run). intros es _. split; [exact (conj Mem Time)|]. rewrite Good. eexists. reflexivity.
+  - exists (Raised t x). apply (leads_weaken _ _ _ _ _ _ Run). intros es Paid. exact (conj (conj Mem Time) (Paid Good)).
+Qed.
+Lemma define_gap_ends : forall x, open_extendable x -> definition_has_gap x -> exists o,
+  ends (DefineGap x) (fun es => boundary (DefineGap x) es o) o.
+Proof.
+  intros x Ready Gap. unfold ends. rewrite same_entered, same_opened. unfold launched.
+  cbn [NativeUnrTarget.environment symbol arguments store_at boundary].
+  destruct (definition_gap_ends (choosing_as (open_host x)) x Ready Gap) as (o & [N Ends] & Good).
+  pose proof (call_runs (open_host x) define_point (open_define_arguments x) N (open_store x) o (Ends N (le_n N))) as Run.
+  destruct o as [t r|t e| |]; try contradiction; destruct Good as (Good & Time & Pd).
+  - exists (Returned t r). apply (leads_weaken _ _ _ _ _ _ Run). intros es _. split; [|exact I].
+    exact (conj (conj (answer_is_error _ _ _ Good) (passed_refuses x _ Ready Pd)) Time).
+  - exists (Raised t e). apply (leads_weaken _ _ _ _ _ _ Run). intros es Paid. pose proof (Paid Good) as Cause. split; [|exact Cause].
+    destruct Cause as (op & part & ds & _ & Failed).
+    exact (conj (conj Good (conj (serve_failure _ _ _ _ _ Failed) (passed_refuses x _ Ready Pd))) Time).
 Qed.

@@ -19,7 +19,11 @@ All module names below refer to [formal/rocq](../../formal/rocq).
 ## The statement
 
 `NativeUnrTarget` fixes the interface of a host before any invariant is chosen,
-and `m7 H` is `universal_native_refinement H /\ every_callable H`.
+and `m7 H` is `universal_native_refinement H /\ every_callable H /\ every_gap H`.
+A start shows one of four calls. In `Check` and `Define` the goal, the evidence
+and the Definition are whole. In `CheckGap` and `DefineGap` one of them has a gap:
+an empty Box, or a variant that an exception left without a value. Together they
+are all objects of the declared types.
 
 `universal_native_refinement` requires nonempty starts at both public
 symbols on `source_octets`, successful observation of every start, and
@@ -36,9 +40,15 @@ context with the same tables. Admitted definitions have a model and exclude
 publication of falsity. `Context::define` must satisfy `extends_well`, including
 the moved argument, updated subobject and fresh revision. These predicates
 come from [NativeObligations.v](audit/NativeObligations.v).
+A call with a gap publishes nothing: `check` answers with a Rejection
+(`refuses_gap`) and `define` with a `CoreError` (`refuses_definition`), or either
+raises the exception of a request for storage that failed. The Context is as it
+was, and so is every other object of the caller but a Definition that was moved
+from.
 The second conjunct, `every_callable`, also derives exact exits and soundness
 for projected callable checks without using admission, construction history,
 stack ordering or existence of a model. Its consistency result takes a model.
+The third, `every_gap`, does the same for a `check` with a gap.
 
 ## The host
 
@@ -48,20 +58,32 @@ outcome of the interpreter whose runs the bottom-up proofs are about.
 | Part | Definition |
 | --- | --- |
 | Program | `load_dispatch` applied to the bytes given to `start`. They are lexed, parsed and resolved, and `check` and `Context::define` are found by name. |
-| Starts | `begins`: every platform, store and argument that meets `owed`, with a Context that `made` accounts for. `owed` asks for arguments that are alive, have not been moved from and lie in memory as an image says. `made` is the default Context, or what a call of `define` left behind, whether it returned or threw. |
+| Starts | `begins`: every platform, store and argument that meets `owed`, with a Context that `made` accounts for. `owed` asks for arguments that are alive, are objects of the declared types and lie in memory as an image says. Whether an object is whole decides only which of the four calls the start is of. `made` is the default Context, or what a call of `define` left behind, whether it returned or threw and whether or not its Definition had a gap. |
 | Steps | `NativeUnrMachine.step`: one access, creation or end of an object, request for storage, choice of an order, call, turn of a loop, throw or step of unwinding. The first operation without a meaning is a `Fault`. A step takes a number, the pick, and only the arrangement of a group with a moved operand reads it. |
-| Text | `NativeUnrSource` gives each form of the C++ subset its operations and `NativeUnrLibrary` those of each library operation. A function is entered when it is called. Where the text makes an object of a marked class (`NativeUnrMarks.marked_classes`, today `FrameBuffer`), lets it end or calls a member of it, the machine calls the member by its number, and that number enters the operation of `NativeUnrLibrary` on the object ([the marks](#where-the-text-meets-a-class-a-host-runs)). A loop is stepped for as long as it goes on, so one without an end would be an infinite path. |
+| Text | `NativeUnrSource` gives each form of the C++ subset its operations and `NativeUnrLibrary` those of each library operation. A function is entered when it is called. Where the text makes an object of a marked class (`NativeUnrMarks.marked_classes`, today `FrameBuffer`), lets it end or calls a member of it, the machine calls the member by its number, and that number enters the operation of `NativeUnrLibrary` on the object ([the marks](#where-the-text-meets-a-class-a-host-runs)). The members of the kernel's `OrderedTable` and of its iterator are called by their numbers too. A loop is stepped for as long as it goes on, so one without an end would be an infinite path. |
 | Exits | The value returned or the exception, with the store after all cleanup. |
 
 The answers of the allocator and the order of each group of operands without
 a moved operand belong to the platform of a start. A group with a moved
 operand is taken in the order its step picks where at most one of its operands
-takes a step ([which groups](#the-groups-that-stay-as-written)), and a start
-fixes the picks of all its steps as a sequence. Every platform has its starts
-with every sequence.
+takes a step, which holds of every such group of the kernel
+([the groups](#the-groups-with-a-moved-operand)), and a start fixes the picks
+of all its steps as a sequence. Every platform has its starts with every
+sequence.
 
-Five results say that the starts and steps leave nothing out:
+Six results say that the starts and steps leave nothing out:
 
+* `NativeUnrClosed.every_object_enters`: whatever objects of the declared types a
+  caller hands over, whole or not, passed in any of the ways there are, some
+  start has exactly these arguments on this store and platform, with every
+  sequence of picks. What a caller owes besides is that the store and the
+  arguments lie in memory, that the Context is one that was made, and that the
+  Definition is not moved out of the Context it goes into. An object that was
+  moved from is one of these objects: the defaulted moves leave a null Box and an
+  empty vector or string. `VMoved` is only the model's word for a place that has
+  no value here, and a caller inside the semantics that passes one has no run.
+  `NativeUnrAdequacy.every_object_begins` says the same of the Contexts a program
+  gets hold of.
 * `NativeUnrAdequacy.reached_calls_begin`: a program that begins with nothing
   and does to its objects what C++ lets it do, calls of the two functions
   included, makes each call within the contract from a start.
@@ -79,7 +101,11 @@ Five results say that the starts and steps leave nothing out:
   exit has no next step, and undefined behavior is always preceded by a `Fault`.
 * `NativeUnrScenarios` computes complete runs from starts: a publication, a
   refusal, an exhausted allocator, a `define` whose Context a `check` then
-  publishes under, and a `check` whose run arranges a group (`pick_occurs`).
+  publishes under, and a `check` whose run arranges a group (`pick_occurs`). It
+  computes a `check` of a goal and one with an evidence that has an empty Box
+  (`gap_in_goal_refused`, `gap_in_evidence_refused`), and a history in which
+  `define` refuses a Definition whose body has no kind and then appends a whole
+  one to the same Context (`refused_then_defined`).
 
 ## The proof
 
@@ -90,19 +116,23 @@ Five results say that the starts and steps leave nothing out:
 | `NativeUnrClosed.simulated` | The transition simulation. Given its platform and the picks of its start the machine is deterministic (`moves_once`). The complete run of a start is the invariant and the length of its rest the rank. |
 | `NativeUnrCalls.check_ends`, `define_ends` | Every run of each call ends as the boundary asks, whatever is picked (`NativeUnrMachine.leads`), from `NativeUnrRun.call_runs` and the bottom-up proofs `check_replayable`, `type_of_ok`, `describe_kind_holds`, `check_under_holds`, `source_definition_terminates` and `source_definition_refinement` |
 | `NativeUnrRun.call_runs` | Where the interpreter ends at some depth, every run of the machine ends in the same way. `NativeUnrRealize` proves it for the library, `NativeUnrOrder` for a group that is arranged and `NativeUnrProgram` for the text, by induction over the syntax. |
-| `NativeUnrContexts.contexts_after` | After `define` every Context in the store is the one written or was there before. |
-| `NativeUnrScope.m7_from_local_rules` | `NativeUnrHistory.refinement_from_history` and `NativeUnrScope.all_starts`. `from_ancestry` recovers `define_builds` by induction over the earlier calls. |
+| `NativeUnrCalls.check_gap_ends`, `define_gap_ends` | The same for the calls with a gap, from `NativeKernelOpenRefusal.gap_refused` and `NativeKernelOpenDefinitionRefusal.definition_gap_refused`. The guard of the kernel (RFC 0069) visits every node of what it was given before anything else reads one. |
+| `NativeUnrContexts.contexts_after`, `contexts_after_gap` | After `define` every Context in the store is the one written or was there before. After a call with a gap each was there before, in the same place. |
+| `NativeUnrScope.m7_from_local_rules` | `NativeUnrHistory.refinement_from_history`, `NativeUnrScope.all_starts` and `all_gaps`. `from_ancestry` recovers `define_builds` by induction over the earlier calls. |
 | `NativeUnrKernel.refinement_from_steps` | `NativeUnrCompose.compose` with `built_admitted` and `source_definition_refinement` |
 | `NativeUnrProgress.run_to_boundary` | Well-founded descent and preservation on every machine edge. `continuation_exists` gives a finite completion after any prefix. `any_fault_blocks` excludes hiding a bad choice. |
 | `NativeUnrOutcomes.replay_result`, `NativeUnrScope.any_context` | `checked_in_context`, `admitted_models` where applicable, `kernel_check_at_normal_sound` and `check_certificate_sound` |
 
 `NativeUnrCheck.check_cut` is a second way to reach the boundary of a check, from
-three separate component runs (`cut_reaches_boundary`). `component_publication`
-exercises it on 8-bit reflexivity.
+the run of the guard's block and three separate component runs
+(`cut_reaches_boundary`). `component_publication` exercises it on 8-bit
+reflexivity.
 
 ### Changes to the intermediate rules
 
-The target, `m7` and the two contracts of `NativeUnrHistory` are as first
+The target asks more than it first did: with the guard of RFC 0069 in the
+kernel's text it has the two calls with a gap, and `m7` its third part. What it
+said of whole objects, and the two contracts of `NativeUnrHistory`, are as first
 stated. The boundary between a host and the mathematics now asks less of a host:
 
 * `boundary (Define x)` accepts an execution of the interpreter at any depth and
@@ -110,7 +140,8 @@ stated. The boundary between a host and the mathematics now asks less of a host:
   `with_depth`). A host cannot know either.
 * `boundary (Check c im)` is `check_facts`: the caller's store is back, and the
   result replays or its exception was paid for. The former boundary `check_cut`
-  implies it.
+  implies it. `boundary (CheckGap c im)` is `gap_facts`: the caller's store is
+  back, and the result is a Rejection or its exception was paid for.
 
 ## What stays trusted
 
@@ -125,11 +156,12 @@ does to the registered obligations. For the host this means:
   short program over whole objects, not a sequence of accesses to their
   representation (`library-primitives`, `standard-library`, `special-members`,
   `frame-length`, `sorted-merge`).
-* A group from which an object is moved runs in source order where two or more
-  of its operands take a step, and parameters are initialized after all
-  arguments (`evaluation-order`). Where at most one operand takes a step the
-  group runs in every order, and the order of a group without a moved operand
-  is the platform's.
+* Parameters are initialized after all arguments (`evaluation-order`). The
+  arguments themselves are evaluated in every order: that of a group without a
+  moved operand is the platform's, and a group with one runs in the order its
+  step picks, because at most one of its operands takes a step. The machine
+  would run a group with two such operands in source order. The kernel has
+  none.
 * Compiler, ABI, stack depth, exception storage, single thread and data model
   (`host-compiler`, `limits`, `exception-storage`, `single-thread`,
   `data-model`) lie below the machine.
@@ -148,14 +180,14 @@ standard says for the one `std::map` of the kernel; the table has that part.
 
 | Row | What closes it | State |
 | --- | --- | --- |
-| `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | proved for a group in which at most one operand takes a step (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), with `kernel_refined` for the machine that arranges it. Open for the 16 groups of `NativeUnrOrderSurvey.as_written` ([below](#the-groups-that-stay-as-written)) and for the parameters |
+| `evaluation-order` | A step of the machine that initializes each by-value parameter with its own argument, as one unit, and takes the units of a call in every order C++ permits, and `kernel_refined` for that machine | the order of the argument expressions is closed: at most one operand takes a step in each group of the kernel with a moved operand (`NativeUnrOrderSurvey.counted`, `as_written`), `source_host` takes such a group in the order its step picks (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), and `kernel_refined` is proved for it ([below](#the-groups-with-a-moved-operand)). |
 | `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), the premises of `NativeUnrAnswering` for it, among them that the kernel's client text does to a buffer only what its class offers ([below](#the-theorem-for-a-host-that-answers-itself)), and so `m7` for that host | the lemma is proved, and its premise about A for the machine of `source_host` (`NativeUnrPlatforms`); `m7` is proved for the host of every machine that meets the premises (`NativeUnrAnswering.answering_refined`, `every_start_labelled`); the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the text of `source_host` calls each member by its number ([the marks](#where-the-text-meets-a-class-a-host-runs)); the `join` that hands these calls to the machine of `NativeUnrBufferHost` is not written, and none of the premises is proved of that machine |
 | `library-primitives`, OrderedTable | The host that runs `ordered_table.hpp` from its text by the same lemma, over the map `source_host` has now: it issues the comparisons the platform names, hands the comparison the keys where they are, and takes the key and the mapped value only into a new row ([below](#why-the-table-needs-another-library-map)) | `source_host` searches as the platform names and `kernel_refined` is proved for it; the member functions run from their text on a machine of their own, each with a contract, and every call the kernel makes of a table is proved to agree with the library's operation ([what is proved](#what-is-proved-of-orderedtable)). Open: no host runs that machine yet |
-| `standard-library`, the map of `Work` | One point is left. `source_host` searches the one `std::map` of the kernel (`arithmetic.cpp`) as the platform names, and asks for the storage of a new row after the search and before it takes the key and the mapped value, as libstdc++ does in `try_emplace`. But `emplace` runs as `try_emplace`, and that the map is empty at its one call, `arithmetic.cpp:204`, is not proved. Any one of three closes it: `emplace` modelled as the library does it, the row and the key before the search; a proof that the map is empty at that call; `try_emplace` written in `kernel/` (owner). What is assumed of libstdc++ is then what the standard says of the comparisons, and that `try_emplace` asks for storage after its search | open: `emplace` runs as `try_emplace`, and the map is not proved empty at `arithmetic.cpp:204`. The search and the order of `try_emplace` are in `source_host`, and `kernel_refined` is proved for it |
+| `standard-library`, the map of `Work` | `source_host` searches the one `std::map` of the kernel (`arithmetic.cpp`) as the platform names, and asks for the storage of a new row after the search and before it takes the key and the mapped value, as libstdc++ does in `try_emplace`, the one operation with which the kernel adds a row. What is assumed of libstdc++ is what the standard says of the comparisons, and that `try_emplace` asks for storage after its search | closed for the kernel's text: the search and the order of `try_emplace` are in `source_host`, and `kernel_refined` is proved for it. The one call that was written `emplace` is `try_emplace` now ([why nothing else changed](#why-the-table-needs-another-library-map)) |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
 | `frame-length` | The premise `NativeCxxAddressSpace.addressable` (no block of 2^62 bytes or more is granted) in the statement for the host of FrameBuffer, with the bound on a count as its consequence, and the premise recorded in `docs/TRUST.md` in place of this row. The owner chose it over the two changes `NativeKernelFramesEndpoint` describes | the premise and what follows from it for an append are proved ([below](#the-host-of-a-containers-text)); no host takes it yet. The count of the one `reserve` is open: it needs a second premise, `NativeCxxMembers.nested` (a class is no smaller than a member), which is stated and proved to be needed, and no theorem uses it yet |
 | `sorted-merge` | A `merge` that is undefined on unsorted ranges, and `product_merges_sorted` carried to the run of the machine. It changes a definition of the machine | open |
-| `empty-box` | RFC 0069 in `kernel/`. The proofs for its candidate text exist | waits for the owner |
+| `empty-box` | RFC 0069 in `kernel/`, and starts for the calls on objects with a gap, so that `m7` speaks of every object of the declared types | closed. The kernel's text visits every node before it reads one, and `kernel_refined` covers `CheckGap` and `DefineGap` (`NativeUnrScope.every_gap`, `NativeUnrCalls.check_gap_ends`, `define_gap_ends`). `NativeUnrClosed.every_object_enters`: whatever objects a caller hands over, whole or not, some start has exactly these. An object that was moved from is one of them, because the defaulted moves leave a null Box and an empty vector or string; `VMoved` is only the model's word for a place that has no value here, and a caller inside the semantics that passes one has no run. What the moves leave is the row `special-members`. The row stays in the trust inventory for a caller the semantics does not run |
 | `context-place` | A place of a Context reached through an element, an optional or an owning pointer that stays valid when its definitions grow, and `define_refines` for such places | open |
 | `revision-tokens` | That the store a function is on in the middle of its run, where a caller that is itself a program calls `define`, is one of those `NativeKernelReachedTokens.reached` names: a theorem over the evaluator beside `NativeCxxProgramTokens.run_function_keeps` that changes no definition | closed. `NativeKernelCallPoints.caller_calls_reached`: each call in the run of a caller whose tables carry no token, of one of its own functions or of one outside, at any depth and whatever the run does afterwards, is on a reached store, with arguments that carry only tokens below the counter. `middle_reached` says it of a call of `define`; `middle_extendable` and `middle_revision_is_new` say of that call what is said of one between two runs. A run makes a call where what it ends in depends on the answer (`NativeCxxCallPoints.makes_call`), so a call that ends the run counts. `reached` has no new step: its stores are exactly those whose tokens are below the counter and whose objects lie in the order of their age (`reached_iff`). `NativeKernelCallPointWitnesses` runs a caller, read from C++ text, that calls `define` between two copies of its Context. The row stays in the trust inventory for a caller the semantics does not run |
 | `limits` | That the stack a run needs is a stated demand on the platform, and that a platform which does not meet it changes no answer. The limits alone do not bound the nesting (`NativeUnrNestingReached.limit_is_no_depth`), and a bound by the limits and the arguments together says little ([below](#how-deep-the-calls-of-a-run-nest)) | closed. The demand is room for `D * S lambdas + turns` calls that wait, for any depth `D` at which the interpreter ends the call: every start has such a `D`, and the refinement holds of that start on a platform with that room (`NativeUnrStopped.enough_room`). Where the platform stops the thread, at a call or within a copy, an end or a comparison (each is one step here, and compiled it recurses as deep as the object is nested), the run ends, no operation before the stop is undefined, and at an exit that is reached holds what `kernel_refined` says of it (`any_stop`, `any_stop_callable`). The row stays in the trust inventory for one sentence: a used-up stack stops the thread |
@@ -218,7 +250,9 @@ it by one at most, and only a call does (`step_nesting`, `step_raises`).
 Both counts are computed from the text, and no statement writes them down.
 `lambdas` [3] is the largest count of a function: the lambdas and the members of
 a marked class that may be open at once in one run of its body
-(`NativeUnrTextWithin.function_calls`). `D` does not count those calls. `turns`
+(`NativeUnrTextWithin.function_calls`). A lambda counts one more than its body,
+and one that has a name counts where that name is called, so two lambdas that do
+not call each other take turns. `D` does not count those calls. `turns`
 [66] belongs to `valid` of `is_supported(const Type&)`, the one lambda of the
 kernel that is given to itself. A turn of it uses up the interpreter's loop
 depth and not `D`; the literal in its guard bounds the turns
@@ -253,7 +287,7 @@ allows the steps after which at most `room` calls wait.
 | --- | --- |
 | `NativeUnrStopped.enough_room` | For every start of `check` and of `Context::define` there is a depth at which the interpreter ends the call. For every such `D` and every platform with room for `D * S lambdas + turns` calls or more, the refinement holds of that start as it does on `source_host`: no run is stopped, and each comes to its exit |
 | `NativeUnrStopped.any_room` | With less room, a run that stands still without an exit stopped at a call for which there was no room |
-| `NativeUnrStopped.any_stop`, `any_stop_callable` | The platform may stop the thread at any step, in the middle of a copy too: a run ends, no operation of it is undefined, and at an exit that it reaches holds what `kernel_refined` says of that exit |
+| `NativeUnrStopped.any_stop`, `any_stop_callable`, `any_stop_gap` | The platform may stop the thread at any step, in the middle of a copy too: a run ends, no operation of it is undefined, and at an exit that it reaches holds what `kernel_refined` says of that exit. A call whose goal or evidence has a gap still refuses where it answers |
 
 A stack that is too small takes an answer away and makes none wrong. What is
 left to the platform is that a used-up stack stops the thread, by the guard page
@@ -485,11 +519,12 @@ So the calls are stated of the text itself.
   that is gone is `Fault Access` (`reference_gone`). On the place of a whole cell
   the `Anchor` asks all that a look at the object asks (`whole_there`), and the
   kernel puts no object of the class into another (`kernel_types_plain`). The
-  number of a member and a number past the functions of the program enter
-  something only with the marks; every other number enters what it enters without
-  them (`number_text`), and the kernel calls neither of the two by itself: not in
-  its text (`kernel_types_plain`) and not by an operator, a conversion or a
-  destructor of its classes (`kernel_operators_plain`).
+  number of a member, of a marked class or of the ordered table (below), and a
+  number past the functions of the program enter something only with the marks;
+  every other number enters what it enters without them (`number_text`). The
+  kernel calls none of these by itself: not in its text (`kernel_types_plain`,
+  `numbers_untabled`) and not by an operator, a conversion or a destructor of its
+  classes (`kernel_operators_plain`, `operators_untabled`).
 * The survey then repeats the decisions of the translation over the syntax of
   every function of the kernel, with its parameters, its default arguments and
   the initializers of a constructor, and lists each place (`kernel_sites`,
@@ -513,7 +548,59 @@ So the calls are stated of the text itself.
   `runs_meet_marks` lists what each run meets: the same 7 calls in each of the
   five runs of `check`, of the member functions only `clear`, and none in the run
   of `define`. In the run that the refusal of the allocator ends, the destructors
-  are called while the machine unwinds (`unwinding_destroys`).
+  are called while the machine unwinds (`unwinding_destroys`). Its allocator
+  grants what the guard of the entry asks for and nothing after, since the guard
+  makes no object of a marked class: a run that ends in it meets none
+  (`guard_meets_no_marks`).
+
+The kernel's `OrderedTable` is used in more ways than a marked class: it is a
+member of other objects and is moved with them, its members are templates, and a
+loop goes through it by its iterator. What `NativeUnrMarks` reads off the program
+for it stands in lists of its own (`table_marks`): the members a client enters,
+each with what the text does to enter it (`table_use`) and which arguments it
+takes; where a function names a table, as `x`, `x.f` or `x->f`; the names it
+gives to iterators of a table; and the names of the objects with a table in them
+that it returns.
+
+| Where | What the machine does |
+| --- | --- |
+| `t.m(args)` and `t[k]` on a table | The member is called, the table first (`table_method`, `table_call`) |
+| `it->f` on an iterator of a table | `operator->` of the iterator is called, and `f` is taken of what it gives |
+| A range-based `for` over a table | `begin` and `end` are called, once each. A turn calls `operator*` of the iterator before its body and `operator++` after it (`range_from`, `turns_over`) |
+| `return x;` where `x` has a table in it | The object leaves by the move of its members, so the table in it by its move constructor, which is called on the place of `x` (`leaving`) |
+
+Each of these numbers enters what the machine did in place before
+(`NativeUnrSource.table_program`): `library_method`, `index_any`, the look of
+`->`, the row the iterator stands at, the next row, and for the move constructor
+the value of the object, which stays in its cell, since the cell ends next. The
+lemmas are `realizes_table_call`, `realizes_table_method`,
+`realizes_table_index`, `realizes_table_arrow`, `realizes_range_from` and
+`realizes_leaving`. They hold for every table of marks in which the number of a
+member enters that member (`tabled`, for the kernel `NativeUnrRun.kernel_tabled`),
+so these lists are not trusted either.
+
+The translation knows names here and no types. `NativeUnrTableSurvey` compares
+what it finds with the typed text of the kernel (`NativeUnrTableUses`), every
+expression of it, in both directions:
+
+* An expression is found to be a table exactly where its type is `OrderedTable`
+  (`tables_marked`). `x` of `x->f` is found to be an iterator of one exactly where
+  its type is that, and no member function is called through one
+  (`iterators_marked`, `iterators_called`). A returned name is found to leave by
+  the move of a table exactly where its type has one in it (`returns_marked`).
+* Every call of a member of a table and every subscript of one enters one member,
+  that with the name in the text, whichever arguments are rvalues (`calls_enter`,
+  `subscripts_enter`). A loop, a `->` and such a return enter the members named
+  above (`loops_enter`, `iterators_enter`, `returns_enter`).
+* There are 43 places, written out with their functions and their tables
+  (`table_sites_are`, `table_sites_counted`): 6 loops, 4 times `->`, 3 returns and
+  30 calls. The calls are 14 of `emplace`, 4 of `end`, 3 each of `find`, `empty`
+  and `try_emplace`, 2 of `operator[]` and one of `erase`.
+
+A copy of an object with a table in it has no mark. The kernel takes only an
+`Expression` as a whole (`NativeUnrTableUses.holders_taken`), and a host sees its
+copy in the commands: the object is read, then the storage for the copy is asked
+for.
 
 What is not proved:
 
@@ -531,8 +618,6 @@ What is not proved:
   (`index_any`, which loads the object once more to see what it is) and the
   entries of a function, which belong to client code, are for the `join` of the
   host to meet.
-* The two marks a table needs that are no member calls: a range-for over a table
-  and the copy of a value that holds one.
 
 ### The host of a container's text
 
@@ -549,8 +634,7 @@ runs the text of `OrderedTable` yet. The host P runs `frame_buffer.hpp` or
   ([above](#where-the-text-meets-a-class-a-host-runs)). `source_host` enters the
   operation of its library by that number: its runs have the steps of the call
   besides and end as they did. P looks at the object and starts the member
-  function's text when it is a container of the kernel. `FrameBuffer` is marked;
-  `OrderedTable` is not yet.
+  function's text when it is a container of the kernel. Both classes are marked.
 * P keeps three kinds of names apart: the cells of client code, the automatic
   objects of a member function, and the storage an allocator hands out. A
   member function takes no name and no time of client code, except where the
@@ -1041,12 +1125,14 @@ for the table.
 | `NativeUnrTableCompared` | The uses under `TypedTermOrder` against the operations of the library | `NativeUnrTableParked`, `NativeUnrTableEnds`, `NativeUnrTableAgreement` |
 | `NativeCxxTyping` | Every expression of an elaborated program with its type and its place, as a list | `NativeCxxElaboration` |
 | `NativeUnrTableUses` | What the text of the kernel does with its tables, by computation | `NativeCxxTyping`, `NativeUnrTableCompared` |
+| `NativeUnrTableSurvey` | [Where the text enters a member](#where-the-text-meets-a-class-a-host-runs) of the table, against its types | `NativeUnrTableUses`, `NativeUnrRun` |
 
 The third column is again the order in which the modules are built.
 `NativeUnrTablePosition` and `NativeUnrTableSearch` rest on the library of
 `source_host`, and with them `NativeUnrTableAgreement`,
-`NativeUnrTableCompared` and `NativeUnrTableUses`. A change to
-`NativeUnrMachine` or `NativeUnrLibrary` reaches no other module of the table.
+`NativeUnrTableCompared` and `NativeUnrTableUses`; `NativeUnrTableSurvey` rests on
+its text. A change to `NativeUnrMachine` or `NativeUnrLibrary` reaches no other
+module of the table.
 
 There is one store and one allocator. A node of a table is a cell of the
 storage the elements of a buffer lie in, and both texts take the names of new
@@ -1316,14 +1402,22 @@ is the run of some platform (`NativeUnrChoices.free_covered`,
 
 Maps under the natural order of their keys keep `position`; the kernel's are
 tables from `std::uint32_t`, whose comparison has no effect and cannot fail.
-Three things are not modelled. `operator[]` and erasure by key of a map that a
+Two things are not modelled. `operator[]` and erasure by key of a map that a
 comparison of the program orders are undefined in the interpreter and a library
-fault in `source_host`; the kernel has neither. `emplace` of `std::map` runs as
-`try_emplace`, which is not what libstdc++ does where the map has rows: it
-takes the storage and the key before it searches. The one call,
-`arithmetic.cpp:204`, is on a map declared empty in the same function, and no
-theorem says that it is empty there; the row `standard-library` of the table
-above is open for that.
+fault in `source_host`; the kernel has neither. The machine runs `emplace` of
+`std::map` as `try_emplace`, and the kernel has no `emplace` of a map.
+
+The one call that was written `emplace`, in `Reader::read`, says `try_emplace`
+now, and nothing else changed with it. The map is empty there, because the
+function declares it empty and no path from the declaration to the call fills
+it. Up to the call the two forms are one text, so the list's array, the
+vector's buffer, the copy of the term and the mapped value are made alike. In
+an empty map neither form compares anything: libc++ 22 runs both through
+`__emplace_unique`, libstdc++ 13 writes `emplace` of a key and a value as it
+writes `try_emplace`, and each asks for one row, moves the key into it, which
+cannot throw, and links it. A probe that logged each request, release and
+comparison, undisturbed and with each request refused, found the same events in
+28 pairs of runs with clang and libc++ and with g++ 13.3 and libstdc++.
 
 ## Object-code evidence
 
@@ -1337,11 +1431,11 @@ This optional comparison is specific to the relocatable Mach-O layout.
 * `NativeUnrLimits` checks the live generation, address bounds and alignment
   for the 32-byte, 8-aligned CoreLimits layout. Its six loads omit padding.
   `NativeUnrArmGuard` decodes the three instructions at 0x21c and proves
-  the two successor offsets 0x228 and 0x2b0 from the four depth bytes.
+  the two successor offsets 0x228 and 0x36c from the four depth bytes.
 * `NativeUnrArmDiagnostic` reaches the unrelocated allocator call with 56
   bytes. `request_policy` makes the string growth assumptions explicit.
   `diagnostic_failure` proves a modeled refusal and balanced unwind.
-* `NativeUnrArmStores` replays the success stores from 0x2b8 to 0x614,
+* `NativeUnrArmStores` replays the success stores from 0x374 to 0x838,
   checks both destination ranges and reuses `NativeKernelDiagnosticText.message_bytes`.
   `NativeUnrArmRejection.diagnostic_return` relates the constructed
   long string, error kind and discriminator to the rejection cut. The

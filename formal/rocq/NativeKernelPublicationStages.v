@@ -8,7 +8,7 @@ From CppL Require Import Syntax NativeExecution NativeCxxSyntax NativeCxxValue
   NativeKernelCheckRefinement NativeKernelValidationSpace NativeKernelFrameBufferContext
   NativeKernelFrameBufferLayers NativeKernelFrameBufferNested NativeKernelFrameBufferPrefix
   NativeKernelFrameBufferPublication KernelEntry NativeObligations NativeKernelSoundness
-  NativeKernelPublicTrace NativeKernelPublicExecution NativeKernelPublicSpace
+  NativeKernelGuardEntry NativeKernelPublicTrace NativeKernelPublicExecution NativeKernelPublicSpace
   NativeKernelPublicFrames NativeKernelPublicReuse NativeKernelPublicTicks
   NativeKernelPublicValidator NativeKernelBinderTraversal NativeKernelCombinedBindings
   NativeKernelEvidenceClock NativeKernelEvidenceIntervals NativeKernelEvidenceRequests
@@ -32,32 +32,33 @@ Definition stages c after r ts Q e :=
   let P := quantified ts Q in
   let g := length (traversal P []) in
   let cap := binder_peak (goal c) in
-  exists N l ctx q k lim m result gl ga last a,
+  exists N l w ctx q k lim m result gl ga last a,
     let h := S m in
-    let V := evidence_frame N (S l) (S g) h 0 in
-    let W := evidence_frame N (S l) gl h ga in
+    let V := evidence_frame N w (S g) h 0 in
+    let W := evidence_frame N w gl h ga in
     let t := State W last in
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    S (S l) <= m /\ S h + 2 * length ts <= last /\
-    validation_call E N (S l) ctx q lim g m result /\ passed result /\
-    validation_projection E P N (S l) q g m /\
-    (forall pick types, ends (evaluate_validation E pick types ctx (at_cell (S l)) q k lim)
-      (State (local_frame N (S l) 0) (S (S l))) (Returned (State (local_frame N (S l) g) m) result)) /\
-    inputs_live E (definitions c) (limits c) ctx q k lim P (introductions ts e) N (S l) (S g) h /\
-    stack_checkpoint E (State (spare_heap cap P) 5) (State V (S h)) (S l) h [] [] cap 0 /\
-    physical_reuse E (definitions c) (limits c) ctx (S l) h q k lim V ts Q e /\
-    ends (kernel E (check_function "check_under" 0) (under_args ctx (S l) h q k lim))
+    inspected E N (S l) w ctx q k lim /\
+    S w <= m /\ S h + 2 * length ts <= last /\
+    validation_call E N w ctx q lim g m result /\ passed result /\
+    validation_projection E P N w q g m /\
+    (forall pick types, ends (evaluate_validation E pick types ctx (at_cell w) q k lim)
+      (State (local_frame N w 0) (S w)) (Returned (State (local_frame N w g) m) result)) /\
+    inputs_live E (definitions c) (limits c) ctx q k lim P (introductions ts e) N w (S g) h /\
+    stack_checkpoint E (State (spare_heap cap P) 5) (State V (S h)) w h [] [] cap 0 /\
+    physical_reuse E (definitions c) (limits c) ctx w h q k lim V ts Q e /\
+    ends (kernel E (check_function "check_under" 0) (under_args ctx w h q k lim))
       (State V (S h)) (Returned t a) /\ passed a /\
-    (forall pick types, ends (evaluate_evidence E pick types ctx (at_cell (S l)) (at_cell h) q k lim)
+    (forall pick types, ends (evaluate_evidence E pick types ctx (at_cell w) (at_cell h) q k lim)
       (State V (S h)) (Returned t a)) /\
     introduction_ticks E ts 0 (S h) last /\
     construction c ctx q W last /\
-    counter_replay E N (S l) q g m last ts Q
+    counter_replay E N w q g m last ts Q
       (fun f => replay_execution c after r f /\
-        rescheduled_validation E N (S l) ctx q lim P g m result f /\
-        rescheduled_under E ctx (S l) h q k lim V t a f).
+        rescheduled_validation E N w ctx q lim P g m result f /\
+        rescheduled_under E ctx w h q k lim V t a f).
 
 Lemma trace_stages : forall c after r ts Q e,
   public_execution c -> (forall f, replay_execution c after r f) ->
@@ -67,19 +68,20 @@ Lemma trace_stages : forall c after r ts Q e,
 Proof.
   intros c after r ts Q e Trace Repeat Goal Ev Supported Depth.
   pose proof (public_peak check_under_holds _ _ Trace Goal Supported) as Space.
-  destruct Trace as (N & l & ctx & q & k & lim & Params &
+  destruct Trace as (N & l & w & ctx & q & k & lim & Params & Inspected &
     g & m & gl & ga & last & result & a & Time & Later & Validate & Good & Check & Pass & Build).
-  pose proof (project_inputs check_under_holds _ _ Goal Supported _ _ _ _ _ _ _ _ _
-    Params Validate Good) as Timing.
+  pose proof (project_inputs check_under_holds _ _ Goal Supported _ _ _ _ _ _ _ _ _ _
+    Params Inspected Validate Good) as Timing.
   pose proof (proj1 Timing) as Gen. subst g.
   set (g := length (traversal (quantified ts Q) [])) in *.
-  exists N,l,ctx,q,k,lim,m,result,gl,ga,last,a.
-  split;[exact Params|]. split;[exact Time|].
+  exists N,l,w,ctx,q,k,lim,m,result,gl,ga,last,a.
+  split;[exact Params|]. split;[exact Inspected|]. split;[exact Time|].
   destruct Params as (M0 & n0 & M1 & n1 & M2 & n2 & _ & _ & _ & _ & B & _ & A & G & K & H).
+  apply (below_later _ w) in B;[|exact (Nat.lt_le_incl _ _ (proj1 Inspected))].
   destruct Supported as (C & D & Limit & Fit & Ready).
   rewrite Goal in G,Space. rewrite Ev in K,Ready.
   pose proof (live_arguments (machine c) _ _ _ _ _ _ _ (quantified ts Q) (introductions ts e)
-    N (S l) (S g) (S m) (below_later _ _ _ B (Nat.le_succ_diag_r l)) ltac:(lia) C D Limit A G K H Space) as Live.
+    N w (S g) (S m) B ltac:(lia) C D Limit A G K H Space) as Live.
   pose proof (accepted_introductions check_under_holds _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
     Live Fit Ready Check Pass) as Paid.
   split;[exact (ticks_bound _ _ _ _ _ Paid)|].
@@ -92,11 +94,11 @@ Proof.
   { apply reused_storage. exact (reuse_from_entry _ _ _ _ _ _ _ _ _ _ _ _ _ _ Live Fit Ready Depth). }
   split;[exact Check|]. split;[exact Pass|]. split.
   { intros pick types. eapply interleaved_evidence;[|discriminate|exact Check].
-    exact (proj2 (evidence_extends (S l) N (S g) (S m) 0 (below_later _ _ _ B (Nat.le_succ_diag_r l)) ltac:(lia))). }
+    exact (proj2 (evidence_extends w N (S g) (S m) 0 B ltac:(lia))). }
   split;[exact Paid|]. split;[exact Build|].
-  eapply assign_both_passes;[exact (below_later _ _ _ B (Nat.le_succ_diag_r l))|exact G|exact Fit|exact Ready|exact Timing|exact Live|exact Paid|].
+  eapply assign_both_passes;[exact B|exact G|exact Fit|exact Ready|exact Timing|exact Live|exact Paid|].
   intro f. split;[exact (Repeat f)|]. split.
-  - exact (repeat_validator check_under_holds _ _ _ _ _ _ _ _ _ _ _ _ _ (below_later _ _ _ B (Nat.le_succ_diag_r l)) C D Limit A G H Fit Validate Good f).
+  - exact (repeat_validator check_under_holds _ _ _ _ _ _ _ _ _ _ _ _ _ B C D Limit A G H Fit Validate Good f).
   - exact (repeat_under check_under_holds _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Live Fit Ready Check Pass f).
 Qed.
 

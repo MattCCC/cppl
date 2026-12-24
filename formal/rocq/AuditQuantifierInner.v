@@ -1,3 +1,6 @@
 From CppL Require NativeKernelQuantifierInner.
 Print Assumptions NativeKernelQuantifierInner.quant_inner_exact.
+Print Assumptions NativeKernelQuantifierInner.outer_orders.
+Print Assumptions NativeKernelQuantifierInner.swapped_pair.
+Print Assumptions NativeKernelQuantifierInner.outer_arranged.
 Print Assumptions NativeKernelQuantifierInner.nested_available.

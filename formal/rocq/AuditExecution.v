@@ -66,6 +66,7 @@ Print Assumptions NativeCxxPlatform.size_computation_exact.
 Print Assumptions NativeCxxPlatform.demand_sized.
 Print Assumptions NativeCxxPlatform.demand_invalid.
 Print Assumptions NativeCxxPlatform.serve_justified.
+Print Assumptions NativeCxxPlatform.served_storage.
 Print Assumptions NativeCxxPlatform.serve_held.
 Print Assumptions NativeCxxPlatform.existing_length.
 Print Assumptions NativeCxxPlatform.existing_length_of.
@@ -76,6 +77,8 @@ Print Assumptions NativeCxxPlatform.existing_distance.
 Print Assumptions NativeCxxPlatform.reserve_over_limit.
 Print Assumptions NativeCxxPlatform.reserve_length_failure.
 Print Assumptions NativeCxxPlatform.slots_array_failure.
+Print Assumptions NativeCxxPlatform.beyond_distance.
+Print Assumptions NativeCxxPlatform.slots_storage_failure.
 Print Assumptions NativeCxxPlatform.object_request_result.
 
 From CppL Require NativeCxxProgramDepth.

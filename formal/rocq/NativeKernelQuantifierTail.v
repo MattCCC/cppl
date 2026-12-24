@@ -29,15 +29,24 @@ Local Open Scope list_scope.
 
 Definition quant_heap M i g P : heap := (i,Cell g (enc_of_prop P)) :: M.
 Definition spent_heap M i g : heap := (i,Cell g VMoved) :: M.
-Definition quant_local env M a i w s :=
-  quant_names env a i /\ root a <> i /\ fetch M a = Some (V_int w s).
+(* The locals that a call which moves the object of x meets: the object is the
+   newest cell, and the integer type that `t` names is another. *)
+Definition moving_local x env M a i w s :=
+  moving_names x env a i /\ root a <> i /\ fetch M a = Some (V_int w s).
+Definition quant_local := moving_local "p".
+Definition outer_local := moving_local "inner".
 
-Lemma local_reads : forall env M a i w s g P, quant_local env M a i w s ->
+Lemma moving_reads : forall x env M a i w s g P, moving_local x env M a i w s ->
   fetch (quant_heap M i g P) a = Some (V_int w s) /\
   fetch (spent_heap M i g) a = Some (V_int w s).
 Proof.
   intros * [_ [Other Get]]. unfold quant_heap,spent_heap. now rewrite !fetch_there by assumption.
 Qed.
+
+Lemma local_reads : forall env M a i w s g P, quant_local env M a i w s ->
+  fetch (quant_heap M i g P) a = Some (V_int w s) /\
+  fetch (spent_heap M i g) a = Some (V_int w s).
+Proof. exact (moving_reads "p"). Qed.
 
 Lemma quant_mask : forall M i g P,
   without [at_cell i] (quant_heap M i g P) = Some (spent_heap M i g).
@@ -46,16 +55,22 @@ Proof.
   rewrite (assign_here false i g (enc_of_prop P) [] VMoved VMoved M eq_refl). reflexivity.
 Qed.
 
+Lemma moving_roles : forall x E sc env M a i w s triple,
+  moving_local x env M a i w s ->
+  fact_args E sc env [quant_first triple;moving_expr x] =
+    [fact_arg E sc env (quant_first triple);fact_arg E sc env (moving_expr x)].
+Proof.
+  intros * [[Name _] _].
+  pose proof (proj1 (named_cell E sc env M "t" a ltac:(discriminate) Name)) as Keep.
+  destruct triple;[|reflexivity]. unfold fact_args,call_roles.
+  cbn [roles_in quant_first]. now rewrite Keep.
+Qed.
+
 Lemma quant_roles : forall E sc env M a i w s triple,
   quant_local env M a i w s ->
   fact_args E sc env (quant_tail triple) =
     [fact_arg E sc env (quant_first triple);fact_arg E sc env moved_p].
-Proof.
-  intros * [[Name _] _].
-  pose proof (proj1 (named_cell E sc env M "t" a ltac:(discriminate) Name)) as Keep.
-  destruct triple;[|reflexivity]. unfold fact_args,call_roles,quant_tail.
-  cbn [roles_in quant_first]. now rewrite Keep.
-Qed.
+Proof. exact (moving_roles "p"). Qed.
 
 Lemma quant_tail_step : forall E sc env M j a i g w s P triple,
   type_resolves sc -> quant_local env M a i w s ->

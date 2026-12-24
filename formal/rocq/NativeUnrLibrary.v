@@ -467,8 +467,11 @@ Definition to_string (v : value) : prog value :=
       let s := NilZero.string_of_int (Z.to_int z) in acquire [Text (String.length s)] ;; done (VStr s)
   | _ => fault Library
   end.
+(* Where T has no name the object x says its type: a look at the store before
+   the storage is asked for, which takes nothing (NativeCxxMachine.make_unique). *)
 Definition make_unique (t : rty) (r : rv) : prog value :=
-  acquire [Object t] ;; v <- into t r ; done (VUniq (Some v)).
+  u <- match t with RAny => M <- Remember ; done (type_at M r) | _ => done t end ;
+  acquire [Object u] ;; v <- into t r ; done (VUniq (Some v)).
 Definition make_shared : prog value := acquire [Shared] ;; n <- issue ; done (VShared (Some n)).
 Definition ordering (f : comparison -> bool) (v : value) : prog value :=
   match v with VOrder c => done (VBool (f c)) | _ => fault Library end.

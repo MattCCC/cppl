@@ -7,6 +7,7 @@ From CppL Require Import NativePublicSource NativeConfiguredCheck NativeRecursiv
 From CppL Require Import NativeValidatorSource NativeFrameSafety NativeExecution NativeDepthChecker.
 From CppL Require Import NativeCheckerGrammar NativeCheckerProgram NativeCheckerTrace NativeFrameBuffer.
 From CppL Require Import Syntax Semantics NativeBudget.
+From CppL Require NativeTypingSource.
 Import ListNotations.
 Local Open Scope string_scope.
 @@frame_conditional_motive@@
@@ -15,7 +16,10 @@ Local Open Scope string_scope.
 @@frame_implication_body@@
 @@frame_hypothesis_read@@
 @@acceptance_tail@@
+(* The two fragments are one function: public_check_source is `check` without
+   the block of its guard (RFC 0069), public_guard_source is that block. *)
 @@public_check_source@@
+@@public_guard_source@@
 @@validator_check_source@@
 @@checker_dispatch_source@@
 @@frame_buffer_source@@
@@ -95,6 +99,12 @@ Proof.
   destruct (live_matches h goal (prop_layout P) && live_matches h evidence (evid_layout e)); [|reflexivity].
   now rewrite public_execute_configured.
 Qed.
+(* The two fragments cover the function, and the second is one block: nothing
+   that runs after the guard is missing from the program above. What the block
+   does is proved of the kernel's own text (NativeKernelGuardPasses). *)
+Example captured_public_guard : NativeTypingSource.one_block public_guard_source = true.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions captured_public_guard.
 Print Assumptions captured_public_program.
 Print Assumptions captured_public_program_mutations.
 Print Assumptions captured_public_execution.

@@ -12,9 +12,10 @@ From Stdlib Require Import List ZArith Bool Arith Lia Permutation.
 From CppL Require NativeCxxOperands NativeUnrLibrary NativeUnrOrder.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxLogic
   NativeCxxRepresentation NativeKernelEncoding NativeKernelRepresentation NativeKernelImageStorage NativeKernelPublicStack
-  NativeKernelArgumentOwners NativeKernelCallerLifetime NativeKernelSourceDispatch NativeSourceOctets KernelEntry NativeObligations
-  NativeKernelAdmittedContexts NativeUnrProgress NativeUnrMachine NativeUnrOutcomes NativeUnrCheck NativeUnrCompose NativeUnrKernel
-  NativeUnrHistory NativeUnrScope NativeUnrHost NativeUnrCalls NativeUnrContexts NativeUnrClosed NativeUnrChoices.
+  NativeKernelArgumentOwners NativeKernelCallerLifetime NativeKernelArgumentImage NativeKernelSourceDispatch NativeSourceOctets
+  KernelEntry NativeObligations NativeKernelAdmittedContexts NativeKernelOpenRefusal NativeKernelOpenDefinitionRefusal
+  NativeKernelOpenCaller NativeUnrProgress NativeUnrMachine NativeUnrOutcomes NativeUnrCheck NativeUnrGap NativeUnrCompose
+  NativeUnrKernel NativeUnrHistory NativeUnrScope NativeUnrHost NativeUnrCalls NativeUnrContexts NativeUnrClosed NativeUnrChoices.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -43,6 +44,17 @@ Proof. intros i P o es p L R. exact (leads_ends _ _ _ _ _ _ L _ _ R). Qed.
 Lemma context_there : forall x owners im, definition_image x owners im ->
   fetch (memory (store_before x)) (context_place x) = Some (context_before x).
 Proof. intros x owners im (_ & Context & _). exact (borrow_fetch _ _ _ _ Context). Qed.
+(* What a call within the contract is given is what the refinement needs. *)
+Lemma made_inputs : forall i, owed i -> made captured (context_given i) -> inputs i.
+Proof.
+  intros i O M. pose proof (owed_physical i O) as Raw.
+  destruct i as [c im|x|c im|x]; cbn [context_given] in M; pose proof (made_history _ M _ _ eq_refl) as Past;
+    apply (from_ancestry source_host entered_from_callers simulated) in Past.
+  - exact (conj (proj1 Raw) (conj Past (proj2 Raw))).
+  - exact (conj (proj1 Raw) (conj Past (proj2 Raw))).
+  - exact (conj (proj1 Raw) (conj (proj1 (proj2 Raw)) (conj Past (proj2 (proj2 Raw))))).
+  - exact (conj (proj1 Raw) (conj (proj1 (proj2 Raw)) (conj Past (proj2 (proj2 Raw))))).
+Qed.
 
 Theorem contexts_were_made : (forall s, reached s -> forall ds token, held s (enc_context ds token) -> made captured (enc_context ds token)) /\
   (forall v, had v -> forall ds token, v = enc_context ds token -> made captured v).
@@ -52,20 +64,25 @@ Proof.
     (P0 := fun v _ => forall ds token, v = enc_context ds token -> made captured v).
   - intros ds token [p F]. discriminate F.
   - intros s t _ _ From IH ds token H. exact (IH ds token H ds token eq_refl).
-  - intros i es o t _ Before O Had IH R Store ds token [q F]. destruct i as [c im|x].
+  - intros i es o t _ Before O Had IH R Store ds token [q F]. destruct i as [c im|x|c im|x].
     + destruct (check_ends c im (caller_supplied c im (proj1 O))) as (o' & Ends).
       destruct (ends_once _ _ _ _ _ Ends R) as [<- Good]. cbv beta in Good. apply Before. exists q.
       cbn [store_at]. destruct o as [u r|u e| |]; try contradiction; injection Store as ->; destruct Good as [[Mem _] _];
         rewrite <- Mem; exact F.
-    + pose proof (IH _ _ eq_refl) as Given. cbn [context_given] in Given.
-      pose proof (made_history _ Given _ _ eq_refl) as Past. apply (from_ancestry source_host entered_from_callers simulated) in Past.
-      assert (Ready : extendable x).
-      { apply (represented_from_inputs built_admitted (Define x)). destruct (owed_physical _ O) as (B & Apart & Image).
-        exact (conj B (conj Past (conj Apart Image))). }
+    + pose proof (IH _ _ eq_refl) as Given.
+      pose proof (represented_from_inputs built_admitted _ (made_inputs (Define x) O Given)) as Ready. cbn [represented] in Ready.
       destruct (define_ends x Ready) as (o' & Ends & Well). destruct (ends_once _ _ _ _ _ Ends R) as [<- _].
       destruct (contexts_after x o t q ds token Well Store F) as [[p Old]|New].
       * apply Before. exists p. exact Old.
       * exact (Defined captured x define_point es o t _ Given O (entries_found (Define x)) R Store New).
+    + destruct (check_gap_ends c im (open_caller_supplied c im (proj1 O)) (proj1 (proj2 O))) as (o' & Ends).
+      destruct (ends_once _ _ _ _ _ Ends R) as [<- Good]. cbv beta in Good. apply Before. exists q.
+      cbn [store_at]. destruct o as [u r|u e| |]; try contradiction; injection Store as ->; destruct Good as [[Mem _] _];
+        rewrite <- Mem; exact F.
+    + pose proof (IH _ _ eq_refl) as Given.
+      destruct (represented_from_inputs built_admitted _ (made_inputs (DefineGap x) O Given)) as [Ready Gap].
+      destruct (define_gap_ends x Ready Gap) as (o' & Ends). destruct (ends_once _ _ _ _ _ Ends R) as [<- [[Refused _] _]].
+      apply Before. exists q. exact (contexts_after_gap x o t q ds token Refused Store F).
   - intros ds token _. constructor.
   - intros s v _ IH H ds token E. subst v. exact (IH ds token H).
 Qed.
@@ -75,7 +92,7 @@ Qed.
 Theorem reached_calls_begin : forall i sigma, owed i -> had (context_given i) ->
   start source_host source_octets (symbol i) (before_call i sigma).
 Proof.
-  intros i sigma O H. apply may_begin; [exact O|]. destruct i as [c im|x]; exact (proj2 contexts_were_made _ H _ _ eq_refl).
+  intros i sigma O H. apply may_begin; [exact O|]. destruct i as [c im|x|c im|x]; exact (proj2 contexts_were_made _ H _ _ eq_refl).
 Qed.
 (* The picks decide no ending. What a run of a call within the contract has
    ended in, with whatever picks, the path of each of its starts ends in. *)
@@ -85,14 +102,12 @@ Theorem ends_alike : forall i es o, owed i -> made captured (context_given i) ->
 Proof.
   intros i es o O M R sigma.
   assert (L : exists P p, ends i P p).
-  { destruct i as [c im|x].
+  { pose proof (represented_from_inputs built_admitted i (made_inputs i O M)) as Ready. destruct i as [c im|x|c im|x].
     - destruct (check_ends c im (caller_supplied c im (proj1 O))) as (p & Ends). now exists (fun es => check_facts c es p), p.
-    - cbn [context_given] in M. pose proof (made_history _ M _ _ eq_refl) as Past.
-      apply (from_ancestry source_host entered_from_callers simulated) in Past.
-      assert (Ready : extendable x).
-      { apply (represented_from_inputs built_admitted (Define x)). destruct (owed_physical _ O) as (B & Apart & Image).
-        exact (conj B (conj Past (conj Apart Image))). }
-      destruct (define_ends x Ready) as (p & Ends & _). now exists (fun es => boundary (Define x) es p), p. }
+    - destruct (define_ends x Ready) as (p & Ends & _). now exists (fun es => boundary (Define x) es p), p.
+    - destruct (check_gap_ends c im (open_caller_supplied c im (proj1 O)) (proj1 (proj2 O))) as (p & Ends).
+      now exists (fun es => gap_facts c es p), p.
+    - destruct (define_gap_ends x (proj1 Ready) (proj2 Ready)) as (p & Ends). now exists (fun es => boundary (DefineGap x) es p), p. }
   destruct L as (P & p & Ends). destruct (ends_once _ _ _ _ _ Ends R) as [-> _].
   destruct (leads_drawn _ _ _ _ _ _ Ends sigma 0) as (fs & D & _). exists fs. exact (whole_path _ _ _ _ D).
 Qed.
@@ -128,6 +143,35 @@ Proof.
   apply (reached_calls_begin (Define x)); [|exact H]. split; [exact B|]. split; [exact Out|].
   exists owners, im. exact (conj Image (conj Context Given)).
 Qed.
+(* The same of all objects of the declared types, with a gap or whole
+   (NativeUnrClosed.every_object_enters): what such a program hands to one of
+   the two functions is what a start has. *)
+Theorem every_object_begins :
+  (forall c, live (open_before c) -> open_slots c (memory (open_before c)) = true ->
+    native (open_machine c) (open_low_byte_first c) kernel_underlying (owners_of (memory (open_before c)) (open_arguments c)) ->
+    had (enc_context (open_definitions c) (open_revision c)) -> forall sigma, exists i,
+    start source_host source_octets entry_point (before_call i sigma) /\ arguments i = open_arguments c /\
+      store_at i = open_before c /\ NativeUnrTarget.environment i = open_machine c) /\
+  (forall x owners, below (next (open_store x)) (memory (open_store x)) ->
+    native (open_host x) (open_host_low_byte_first x) kernel_underlying owners ->
+    exposes (memory (open_store x)) owners (RLoc (open_context_place x)) (open_context_before x) ->
+    exposes (memory (open_store x)) owners (open_definition_argument x) (enc_any_definition (open_given x)) ->
+    (forall p, open_definition_argument x = RMove p -> root p = open_context_cell x ->
+      forall rest, NativeCxxValue.path p <> open_context_path x ++ rest) ->
+    had (open_context_before x) -> forall sigma, exists i,
+    start source_host source_octets define_point (before_call i sigma) /\ arguments i = open_define_arguments x /\
+      store_at i = open_store x /\ NativeUnrTarget.environment i = open_host x).
+Proof.
+  split.
+  - intros c L S N H sigma. destruct (proj2 (open_caller_complete c) (conj L (conj S N))) as [im Image].
+    pose proof (proj2 contexts_were_made _ H _ _ eq_refl) as Made. pose proof (made_history _ Made _ _ eq_refl) as Past.
+    apply (from_ancestry source_host entered_from_callers simulated), built_admitted, admitted_context_exists in Past as [C Of].
+    destruct c as [E low dep s ds rev C0 P e lim a b d f].
+    exact (proj1 every_object_enters (OpenCall E low dep s ds rev C P e lim a b d f) im sigma Image Of Made).
+  - intros x owners B N Context Given Out H sigma. apply image_exact in N as [im Image].
+    exact (proj2 every_object_enters x owners im sigma B Out (conj Image (conj Context Given))
+      (proj2 contexts_were_made _ H _ _ eq_refl)).
+Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* Orders, answers and picks chosen on the way.                              *)
@@ -140,9 +184,14 @@ Definition answered (t : nat -> nat) (r : nat -> nat -> request -> bool) (i : in
   | Define x => Define (Extension (answering (host x) t r) (host_low_byte_first x) (host_depth x) (store_before x) (context_cell x)
       (context_path x) (context_definitions x) (context_revision x) (given_id x) (given_name x) (given_parameters x)
       (given_result x) (given_body x) (definition_argument x))
+  | CheckGap c im => CheckGap (OpenCall (answering (open_machine c) t r) (open_low_byte_first c) (open_depth c) (open_before c)
+      (open_definitions c) (open_revision c) (open_model c) (open_goal c) (open_evidence c) (open_limits c) (open_context_argument c)
+      (open_goal_argument c) (open_evidence_argument c) (open_limits_argument c)) im
+  | DefineGap x => DefineGap (OpenExtension (answering (open_host x) t r) (open_host_low_byte_first x) (open_host_depth x) (open_store x)
+      (open_context_cell x) (open_context_path x) (open_held x) (open_held_revision x) (open_given x) (open_definition_argument x))
   end.
 Lemma owed_answered : forall t r i, owed i -> owed (answered t r i).
-Proof. intros t r [c im|x] O; exact O. Qed.
+Proof. intros t r [c im|x|c im|x] O; exact O. Qed.
 
 (* A run of a call in which every pick is free is the path of a start of that
    call, on the same platform: some sequence names its picks beforehand. *)
@@ -175,7 +224,7 @@ Proof.
                 (At captured (NativeUnrTarget.environment (answered t r i)) sigma (length es) z)).
   { econstructor; [split; reflexivity|]. apply (walks captured _ sigma 0). destruct i; exact R. }
   split; [exact B|]. split; [exact W|].
-  assert (P : symbol i = entry_point \/ symbol i = define_point) by (destruct i; [left | right]; reflexivity).
+  assert (P : symbol i = entry_point \/ symbol i = define_point) by (destruct i; [left | right | left | right]; reflexivity).
   destruct (proj2 (proj1 kernel_refined _ P) _ B) as (j & Args & _ & _ & _ & Good). injection Args as <-.
   destruct (Good _ _ W) as [Safe Last]. split; [exact (Forall_inv_tail Safe)|].
   intros o ->. exact (proj2 Last).

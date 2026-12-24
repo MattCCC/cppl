@@ -49,7 +49,7 @@ Definition after_move_calls id f :=
 
 Theorem nested_pair_count :
   let pending := remaining_groups kernel_functions in
-  (length pending, length (filter two_direct pending)) = (181,106).
+  (length pending, length (filter two_direct pending)) = (179,106).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem move_read_split : forall id f,
@@ -62,5 +62,5 @@ Proof.
 Qed.
 
 Theorem move_read_counts :
-  (length (by_function extra_move_calls),length (by_function after_move_calls)) = (14,167).
+  (length (by_function extra_move_calls),length (by_function after_move_calls)) = (12,167).
 Proof. vm_compute. reflexivity. Qed.

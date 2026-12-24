@@ -68,6 +68,8 @@ Proof.
   pose proof HL as HL'. destruct HL' as (HL1 & HL2 & HL3 & HL4 & HL5 & HL6). numerals.
   enter. repeat bind. shapes. known_members. numerals.
   crun. all: try (leave; errors).
+  (* The handler of std::bad_variant_access lets the failure of a request for storage pass. *)
+  all: try solve [uncaught_storage; leave; first [assumption | reflexivity]].
   all: lazymatch goal with |- wp (kernel _ _ [RLoc ?pa; RLoc ?pb; RLoc ?pc; RLoc (at_cell ?q); RVal (VInt ?l ?z)]) _ _ (State ?N ?k) =>
     roots_below;
     eapply wp_mono;
@@ -82,8 +84,8 @@ Proof.
       let Et := fresh "Et" in let Y := fresh "Y" in let mt := fresh "mt" in let nt := fresh "nt" in
       intros s0 r0 [(st & Hs & Lt & Et) Y]; destruct s0 as [mt nt]; cbn [memory next] in Et, Lt; subst mt; rewrite update_head ] end.
   all: crun. all: try (leave; first [assumption | reflexivity | errors]).
+  all: try solve [uncaught_storage; leave; first [assumption | reflexivity]].
   all: try (leave; left; eexists; split; [reflexivity|];
             match goal with HT : term_fits ?T /\ ?T = _ |- _ => cbn [Z.to_nat] in HT; rewrite ?Nat.sub_0_r in HT; exact HT end).
- 
 Qed.
 End Normalization.

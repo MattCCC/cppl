@@ -5,7 +5,9 @@ From CppL Require Import Syntax Semantics Typing Normalize Linear NativeContextA
   NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic
   NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees
   NativeKernelLogic NativeKernelTypes NativeKernelInterface NativeKernelTerms NativeKernelDescriptions
-  NativeKernelSubstitution NativeKernelContext NativeKernelPrimitiveTypes NativeKernelNormalization NativeKernelSizes.
+  NativeKernelSubstitution NativeKernelContext NativeKernelPrimitiveTypes NativeKernelNormalization NativeKernelSizes
+  NativeKernelGuardEntry NativeKernelGuardDefineEntry.
+From CppL Require NativeObligations.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -105,6 +107,18 @@ Ltac parameters_ok :=
     destruct (Hb j T) as (U & AU); [rewrite length_map; apply nth_error_Some; congruence | exact Ej | eapply admitted_ok; exact AU]
   end.
 
+(* The object of a definition of the model, as any Definition object. *)
+Lemma enc_definition_object : forall id name Ps R t, enc_definition (Def id name Ps R t) =
+  NativeObligations.definition_object id name (map encode_native_type Ps) (encode_native_type R) (native_of_term t).
+Proof.
+  intros id name Ps R t. unfold enc_definition, NativeObligations.definition_object. cbn [def_id def_name def_parameters def_result def_body].
+  rewrite map_map. reflexivity.
+Qed.
+Lemma tys_fit : forall Ts, every ty_fits Ts -> every fits_type (map encode_native_type Ts).
+Proof.
+  intros Ts H. apply every_forall, Forall_map. eapply Forall_impl; [|apply every_forall, H]. intros T HT. apply ty_fits_iff, HT.
+Qed.
+
 Section Definitions.
 Hypothesis float_literal_type_ok : float_literal_type_refines.
 Hypothesis float_primitive_type_ok : float_primitive_type_refines.
@@ -120,9 +134,15 @@ Proof.
   assert (F : fetch M (at_cell a) = Some (enc_context ds r)) by (eapply fetch_cell; exact La).
   assert (FTR : fits_type (encode_native_type dR)) by (apply ty_fits_iff; exact FR).
   pose proof (B _ _ La) as Ha.
-  enter. repeat bind. crun.
-  all: destruct (definition_of ds di) as [old|] eqn:Old.
-  all: try match goal with Y : points _ (option_map _ _) _ |- _ => cbn [option_map] in Y end. all: crun.
+  apply wp_enter. change (context_function "Context::define" 0) with NativeObligations.define_point. rewrite define_body_binds.
+  repeat lazymatch goal with |- wp (with_cell _ _) _ _ _ => fail | |- _ => step end.
+  (* The identifier is held, or the guard lets the definition through. *)
+  all: apply wp_cell; cbv beta; eapply (define_enters_whole refuse (at_cell a) _ ds r di dn (map encode_native_type dps) (encode_native_type dR) (native_of_term dbody));
+    [ below_tac | fetch_tac | rewrite <- enc_definition_object; fetch_tac | exact Fi | apply tys_fit; exact Fp | exact FTR | apply term_fits_iff; exact Fb
+    | intros m x Lm Ox; split; [reflexivity | leave; exact Ox]
+    | intros m text Lm _; split; [reflexivity|]; unfold defines; cbn [next memory]; split; [lia|]; right;
+      split; [eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia] | reflexivity]
+    | intros m Lm Old; unfold define_rest, define_result; run_statements; crun ].
   all: try match goal with |- wp (ps <- elements (RLoc ?q); _) _ _ (State ?N ?k) =>
     eapply (wp_each_element (fun i s => memory s = N /\ k <= next s /\ forall j T, j < i -> nth_error dps j = Some T ->
        exists U, admit_native_type (encode_native_type T) = Some U) N);

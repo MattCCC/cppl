@@ -17,7 +17,15 @@
    object: a reference is bound to it when it is there (bind_present), and a
    function that takes a std::span of it is entered by the number that makes it
    call the conversion (Marks.variant). That the kernel names such an object in
-   no other place is computed over its text (NativeUnrMarksSurvey). *)
+   no other place is computed over its text (NativeUnrMarksSurvey).
+
+   The ordered table is a map of the library here. Where the text calls a member
+   of one, subscripts one, follows an iterator of one, loops over one or gives
+   back an object with one in it, the machine enters the member of
+   detail::OrderedTable or of its iterator by its number, and that number enters
+   the operation that is run in place where there is no mark (table_call,
+   table_program). That these are all uses of a table is computed against the
+   typed text of the kernel (NativeUnrTableSurvey). *)
 From Stdlib Require Import ZArith List String Bool Arith.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
   NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeUnrMachine
@@ -201,6 +209,38 @@ Definition member_program (i : positive) (mk : Marks.mark) (args : list rv) : pr
       end
   | Marks.Index, [object; j] => index_any (functors T) object j
   | Marks.Spans, [object] => v <- into layout RSpan object ; done (RVal v)
+  | _, _ => fault Control
+  end%list.
+
+(* A member of the table or of its iterator is entered by its number where the
+   text names one (Marks.table_marks), the object first. Elsewhere, and for
+   arguments no member takes, the operation is run in place. *)
+Definition table_call (here : bool) (u : Marks.table_use) (object : rv) (args : list rv) (library : prog rv) : prog rv :=
+  if here then
+    match Marks.table_entry M u (forms args) with Some i => call i (object :: args)%list | None => library end
+  else library.
+Definition table_method (here : bool) (m : string) (object : rv) (args : list rv) : prog rv :=
+  table_call here (Marks.Calls m) object args (library_method (functors T) m object args).
+(* The row an iterator stands at. *)
+Definition row_at (q : place) (n : nat) : place := Place (root q) (version q) (path q ++ [PRow n])%list.
+(* What such a number enters: of the table the operation of the library, `->`
+   of an iterator as it is run in place. The iterator of a loop is no object
+   of the machine: its members take it as a value and look at no table, since
+   the loop looks at the table once, before its first turn (range_from). The
+   move constructor gives the value of the object; the machine leaves it in
+   the cell, which ends next. *)
+Definition table_program (i : positive) (u : Marks.table_use) (args : list rv) : prog rv :=
+  match u, args with
+  | Marks.Calls m, object :: args =>
+      match Marks.table_entry M u (forms args) with
+      | Some j => if Pos.eqb i j then library_method (functors T) m object args else fault Control
+      | None => fault Control
+      end
+  | Marks.Subscripts, [object; j] => index_any (functors T) object j
+  | Marks.Follows, [r] => arrow (arrows T) r
+  | Marks.Reads, [RVal (VIter q n)] => done (RLoc (row_at q n))
+  | Marks.Advances, [RVal (VIter q n)] => done (RVal (VIter q (S n)))
+  | Marks.Gives, [RMove p] => v <- load p ; done (RVal v)
   | _, _ => fault Control
   end%list.
 
@@ -522,6 +562,44 @@ Definition range_over (r : rv) (body : place -> prog control) : prog control :=
   | RVal (VInit vs) => with_cell (VVec RAny vs) (fun p => over (RLoc p))
   | RVal v => with_cell v (fun p => over (RLoc p))
   end.
+(* A loop over a table goes by the iterator from begin() to end(), with a call
+   of `*` and one of `++` in every turn ([stmt.ranged]/1). It ends when the two
+   iterators are equal; `rows` is only what bounds the recursion. *)
+Definition same_spot (a b : rv) : bool :=
+  match a, b with RVal (VIter _ m), RVal (VIter _ n) => Nat.eqb m n | _, _ => false end.
+Fixpoint turns_over (star step : positive) (rows : nat) (it last : rv) (body : place -> prog control) : prog control :=
+  if same_spot it last then done CNext else
+  match rows with
+  | O => fault Control
+  | S rows =>
+      x <- call star [it]%list ;
+      c <- match x with RLoc q => body q | _ => fault Control end ;
+      match c with
+      | CBreak => done CNext
+      | CReturn r => done (CReturn r)
+      | CNext | CContinue => it <- call step [it]%list ; turns_over star step rows it last body
+      end
+  end.
+Definition range_from (sc : scope) (e : expr) (r : rv) (body : place -> prog control) : prog control :=
+  if Marks.table_here M sc e then
+    match Marks.table_entry M (Marks.Calls "begin") [], Marks.table_entry M (Marks.Calls "end") [],
+          Marks.table_entry M Marks.Reads [], Marks.table_entry M Marks.Advances [], r with
+    | Some first, Some past, Some star, Some step, RLoc p =>
+        v <- load p ;
+        match v with
+        | VMap _ _ _ rows =>
+            it <- call first [r] ; last <- call past [r] ; turns_over star step (List.length rows) it last body
+        | _ => range_over r body
+        end
+    | _, _, _, _, _ => range_over r body
+    end%list
+  else range_over r body.
+(* The value of the object x at p as `return x;` takes it. An object with a
+   table in it leaves by the move constructor of the table. *)
+Definition leaving (sc : scope) (x : string) (p : place) : prog value :=
+  if Marks.given_here M sc x then
+    match Marks.table_entry M Marks.Gives [true]%list with Some i => a <- call i [RMove p]%list ; read a | None => load p end
+  else load p.
 Definition lambda_result (sc : scope) (r : option cty) : option result_kind :=
   match r with Some t => kind_of N sc t | None => Some (ByValue RAny) end.
 
@@ -568,13 +646,13 @@ Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
       r <- eval sc env a ;
       match intern f with Some s => field_access (member_of f (reference_fields T)) s r | None => fault Access end
   | EArrow a f =>
-      r <- eval sc env a ; q <- arrow (arrows T) r ;
+      r <- eval sc env a ; q <- table_call (Marks.iterator_here M sc a) Marks.Follows r [] (arrow (arrows T) r) ;
       match intern f with Some s => field_access (member_of f (reference_fields T)) s q | None => fault Access end
   | EIndex a i =>
       r <- eval sc env a ; j <- eval sc env i ;
       match object_class sc env a with
       | Some c => marked_index c r j
-      | None => index_any (functors T) r j
+      | None => table_call (Marks.table_here M sc a) Marks.Subscripts r [j] (index_any (functors T) r j)
       end
   | EList es => vs <- argument_list (eval sc env) es ; done (RVal (VInit vs))
   | EBraced t es =>
@@ -659,7 +737,7 @@ Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
       r <- eval sc env a ;
       match object_class sc env a with
       | Some c => evals es (marked_method c m r)
-      | None => evals es (library_method (functors T) m r)
+      | None => evals es (table_method (Marks.table_here M sc a) m r)
       end
   | ECall (EArrow a m) es => r <- eval sc env a ; q <- arrow (arrows T) r ; evals es (library_method (functors T) m q)
   | ECall _ _ | EExpand _ | ELambda _ _ _ _ | EFunction _ | EMethod _ _ _ _ => fault Control
@@ -750,7 +828,7 @@ Fixpoint exec_stmt (sc : scope) (kind : result_kind) (current : option exception
       match e, kind with
       | EId x _, ByValue t =>
           match assoc x env with
-          | Some (LObj _ p) => v <- load p ; w <- initialize layout t v ; done (CReturn (RVal w))
+          | Some (LObj _ p) => v <- leaving sc x p ; w <- initialize layout t v ; done (CReturn (RVal w))
           | _ => r <- eval sc env e ; finish kind r
           end
       | _, _ => r <- eval sc env e ; finish kind r
@@ -783,7 +861,7 @@ Fixpoint exec_stmt (sc : scope) (kind : result_kind) (current : option exception
         | [x] => declare sc t x (RLoc p) env (fun env => exec_stmt sc kind current env a (fun _ => done CNext))
         | _ => declare_names sc t xs (RLoc p) env (fun env => exec_stmt sc kind current env a (fun _ => done CNext))
         end in
-      let forwards := r <- eval sc env e ; range_over r body in
+      let forwards := r <- eval sc env e ; range_from sc e r body in
       then_ (on_reversed e (fun a => r <- eval sc env a ; ps <- elements r ; for_each (rev ps) body) forwards) (k env)
   | SSwitch e groups =>
       r <- eval sc env e ; v <- read r ;
@@ -870,16 +948,20 @@ Definition run_function (code : BinNums.N) (f : func) (args : list rv) : prog rv
   | _, _ => fault Control
   end.
 
-(* What a call runs: the number of a member of a marked class enters the
-   operation of the library, every other number the function it is an entry of
-   (Marks.entry_of), with the code of the entry. The command ends the frame of
-   its caller with the result. *)
+(* What a call runs: the number of a member of a marked class or of the table
+   enters the operation of the library, every other number the function it is an
+   entry of (Marks.entry_of), with the code of the entry. The command ends the
+   frame of its caller with the result. *)
 Definition function_program (function : positive -> option func) (i : positive) (args : list rv) : prog rv :=
   match Marks.mark_at M i with
   | Some mk => member_program i mk args
   | None =>
-      let e := Marks.entry_of (Marks.mk_limit M) i in
-      match function (fst e) with Some f => run_function (snd e) f args | None => fault Control end
+      match Marks.table_at M i with
+      | Some u => table_program i u args
+      | None =>
+          let e := Marks.entry_of (Marks.mk_limit M) i in
+          match function (fst e) with Some f => run_function (snd e) f args | None => fault Control end
+      end
   end.
 Definition lambda_program (f : lambda) (args : list rv) : prog rv :=
   match f with Lambda itself sc kind ps body env =>

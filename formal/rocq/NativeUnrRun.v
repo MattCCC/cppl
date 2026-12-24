@@ -59,11 +59,12 @@ Qed.
 
 (* What the kernel's text marks (NativeUnrMarks): the members of FrameBuffer,
    the names its functions give to objects of the class, and the functions that
-   take a std::span. The number of a member enters the operation of the
-   library; every other number is an entry of a function. The marks are
-   written out where they are used, as NativeUnrHost writes them for the
-   program of a dispatch, so that the two texts are the same by unfolding. *)
-Abbreviation kernel_marks := (Marks.program_marks kernel_functions).
+   take a std::span; and what it does with its ordered table. The number of a
+   member enters the operation of the library; every other number is an entry
+   of a function. NativeUnrHost writes the same marks for the program of a
+   dispatch, so the two texts are the same by unfolding. The marks have a name
+   so that a computation over all functions evaluates them once. *)
+Definition kernel_marks : Marks.marks := Marks.program_marks kernel_names kernel_functions.
 Definition kernel_enter : positive -> list rv -> command :=
   Text.function_body kernel_names kernel_global kernel_layout kernel_tables kernel_marks kernel_function.
 Definition kernel_open : lambda -> list rv -> command :=
@@ -72,6 +73,20 @@ Definition kernel_open : lambda -> list rv -> command :=
 Lemma kernel_marked : forall i mk args, Marks.mark_at kernel_marks i = Some mk ->
   kernel_enter i args = Text.member_program kernel_layout kernel_tables kernel_marks i mk args Return.
 Proof. intros i mk args H. unfold kernel_enter, Text.function_body, Text.function_program. rewrite H. reflexivity. Qed.
+(* A member of the table is no member of a marked class. *)
+Lemma kernel_apart :
+  forallb (fun x => match Marks.mark_at kernel_marks (fst x) with None => true | Some _ => false end)
+    (Marks.tb_members (Marks.mk_tables kernel_marks)) = true.
+Proof. vm_cast_no_check (eq_refl true). Qed.
+Lemma kernel_tabled : forall i u args, Marks.table_at kernel_marks i = Some u ->
+  kernel_enter i args = Text.table_program kernel_layout kernel_tables kernel_marks i u args Return.
+Proof.
+  intros i u args H. unfold kernel_enter, Text.function_body, Text.function_program. rewrite H.
+  assert (U : Marks.mark_at kernel_marks i = None); [|rewrite U; reflexivity]. unfold Marks.table_at in H.
+  destruct (table_lookup i (Marks.tb_members (Marks.mk_tables kernel_marks))) as [tm|] eqn:L; [|discriminate H].
+  pose proof (proj1 (forallb_forall _ _) kernel_apart _ (Marks.lookup_in _ _ _ _ L)) as K. cbn [fst] in K.
+  destruct (Marks.mark_at kernel_marks i); [discriminate K | reflexivity].
+Qed.
 
 (* No function below the heap level has the number of a member, and every
    entry of one is found again from its number: the limit of the entries is
@@ -92,6 +107,20 @@ Proof.
     destruct (Marks.mark_at kernel_marks i); [discriminate K | reflexivity].
   - apply Marks.entry_variant. exact (Marks.function_below Marks.marked_classes kernel_functions i f T).
 Qed.
+(* Nor has any of them, or an entry of one, the number of a member of the
+   table. *)
+Lemma kernel_untabled :
+  forallb (fun f => at_heap_level (snd f) || match Marks.table_at kernel_marks (fst f) with None => true | Some _ => false end)
+    kernel_functions = true.
+Proof. vm_cast_no_check (eq_refl true). Qed.
+Lemma kernel_entry_untabled : forall i f code, kernel_function i = Some f ->
+  Marks.table_at kernel_marks (Marks.variant (Marks.mk_limit kernel_marks) i code) = None.
+Proof.
+  intros i f code H. unfold kernel_function in H. destruct (table_lookup i kernel_functions) as [g|] eqn:T; [|discriminate].
+  destruct (at_heap_level g) eqn:C; [discriminate|]. destruct code as [|c]; [|exact (Marks.variant_untabled kernel_names kernel_functions i c)].
+  cbn [Marks.variant]. pose proof (proj1 (forallb_forall _ _) kernel_untabled _ (Marks.lookup_in _ _ _ _ T)) as K. cbn [fst snd] in K. rewrite C in K.
+  destruct (Marks.table_at kernel_marks i); [discriminate K | reflexivity].
+Qed.
 
 (* Every entry of a function is realized as the function is. *)
 Theorem kernel_entered : forall E near depth i code args,
@@ -104,9 +133,10 @@ Proof.
   apply (realizes_invoke E kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near _ _ args
     (Text.run_function kernel_names kernel_global kernel_layout kernel_tables kernel_marks code f args)).
   - exact (realizes_run_function E (choosing_as E) (answers_alike E) widest ltac:(unfold widest; lia) (tries_none E) (orders_alike E)
-      kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near _ IH kernel_marked code f args
+      kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near _ IH kernel_marked kernel_tabled code f args
       (kernel_function_plain i f F)).
-  - unfold kernel_enter, Text.function_body, Text.function_program. rewrite Un, En. cbn [fst snd]. rewrite F. reflexivity.
+  - unfold kernel_enter, Text.function_body, Text.function_program. rewrite Un, (kernel_entry_untabled i f code F), En.
+    cbn [fst snd]. rewrite F. reflexivity.
 Qed.
 Theorem kernel_realized : forall E near depth i args,
   realizes E kernel_enter kernel_open near (kernel_at (choosing_as E) depth i args) (Text.call i args).

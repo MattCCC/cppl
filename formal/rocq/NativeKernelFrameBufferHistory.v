@@ -137,7 +137,7 @@ Proof.
         (element_width E t) H B eq_refl K)| |].
     + intros [N p] v [Win [_ [Step Change]]]. cbn [next memory] in Win, Step, Change.
       destruct (reserve_matches_indexed E t m _ _ _ _ n p Len Bound Step Win) as [i [I A]].
-      specialize (A 0). destruct A as [A|[? [? [Bad _]]]]; [|discriminate].
+      specialize (A 0). destruct A as [A|[[? [? [Bad _]]]|[? [? [Bad _]]]]]; [|discriminate|discriminate].
       set (W := update c (Cell (S g) (VVec t xs)) V).
       assert (B' : below p N /\ buffer_rep E t a c (State N p) (State W (S m)) xs (Nat.max cap k)).
       { pose proof (Forall_inv (serve_held _ _ _ _ (eq_sym A))) as Fit.
@@ -179,7 +179,7 @@ Proof.
       intros f [F _]. apply wp_chain. unfold checker_reserve at 1.
       eapply reserve_method; [exact L|reflexivity|exact K|].
       rewrite (scheduled_request _ _ _ _ _ _ _ _ F). specialize (A 0).
-      destruct (serve _ _ _ _) as [d|]; [|destruct A as [A|[? [? [_ A]]]]; discriminate].
+      destruct (serve _ _ _ _) as [d|]; [|destruct A as [A|[[? [? [_ A]]]|[? [? [_ A]]]]]; discriminate].
       split; [cbn; lia|]. split; [exact A|].
       split; [exact Bound|]. split; [now exists data|now exists g].
 Qed.

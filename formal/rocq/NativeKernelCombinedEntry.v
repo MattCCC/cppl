@@ -12,7 +12,8 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelRepresentation NativeKernelCheckRefinement NativeKernelFrameBufferPublication
   NativeKernelRecursivePublication NativeKernelFrameWalks NativeKernelRoutedEvidence NativeKernelRoutedPublication
   NativeCxxOperands NativeCxxParameterCell NativeCxxParameterOrder NativeKernelGuardParameters
-  NativeKernelGuardBindingOrder NativeKernelInterleavedGuards NativeKernelCombinedBindings NativeKernelInitializedRoot NativeKernelInitializedValidator.
+  NativeKernelGuardBindingOrder NativeKernelInterleavedGuards NativeKernelCombinedBindings NativeKernelInitializedRoot NativeKernelInitializedValidator
+  NativeKernelGuardEntry.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -46,6 +47,13 @@ Definition validation_at_zero (validator : rv -> rv -> rv -> rv -> rv -> exec rv
      X (State (update l (Cell gl vl) N) m) x) ->
   wp (validator (RLoc a) (RLoc (at_cell l)) (RLoc p) (RLoc d) (RVal (VInt (KI 32) 0))) Q X (State N n).
 
+(* The guard over the arguments calls neither function that is replaced. *)
+Lemma both_guards_beside : forall refuse validator guard, kernel_beside refuse (both_guards refuse validator guard).
+Proof.
+  intros refuse validator guard i args K. unfold beside_checks in K. apply negb_true_iff, orb_false_elim in K as [Under Validate].
+  unfold both_guards. rewrite Validate. unfold with_guard. rewrite Under. reflexivity.
+Qed.
+
 Section Public.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -67,30 +75,25 @@ Lemma checked_entry : forall validator call_guard refuse a b c d ds revision P e
   argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
   pure (kernel_body refuse (both_guards refuse validator call_guard) entry_point [a; b; c; d]) M n (replayable ds revision L P e) only_allocation.
 Proof using.
-  intros validator call_guard refuse a b c d ds revision P e L M n Validate Cases B Fds FP Fe FL Ga Gb Gc Gd.
-  lazymatch goal with |- pure _ _ _ ?R ?X =>
-    let source := constr:(fun test guard a b c d => kernel_body refuse (both_guards refuse test guard) entry_point [a; b; c; d]) in
-    let body := eval residual in source in
-    let applied := eval cbv beta in (body validator call_guard a b c d) in
-    change (pure applied M n R X)
-  end.
+  intros validator call_guard refuse a b c d ds revision P e L M n Validate Cases B Fds FP Fe FL Ga Gb Gc Gd. rewrite check_body_binds.
   eapply pure_argument; [exact B | exact Ga | reflexivity | right; reflexivity |]. intros M0 p0 n0 B0 L0 X0 F0.
   eapply pure_argument; [exact B0 | eapply argument_later; [exact Gb | extends_tac] | reflexivity | right; reflexivity |]. intros M1 p1 n1 B1 L1 X1 F1.
   eapply pure_argument; [exact B1 | eapply argument_later; [exact Gc | extends_tac] | reflexivity | right; reflexivity |]. intros M2 p2 n2 B2 L2 X2 F2.
   eapply pure_argument; [exact B2 | eapply argument_later; [exact Gd | extends_tac] | reflexivity | right; reflexivity |]. intros M3 p3 n3 B3 L3 X3 F3.
-  clear Ga Gb Gc Gd. unfold pure. fgo.
-  1: unfold limits_fit, fits_index in FL; lia.
-  1: leave; right; eexists; reflexivity.
-  all: try solve [uncaught_storage; leave; reflexivity].
-  assert (Dmax : (Z.of_nat (max_term_depth L) < 4294967295)%Z) by (apply Z.le_neq; split; [unfold limits_fit in FL; numerals; lia | exact D]).
+  clear Ga Gb Gc Gd. unfold pure.
+  eapply (check_enters_whole refuse (both_guards refuse validator call_guard) (both_guards_beside refuse validator call_guard) p0 p1 p2 p3 P e L M3 n3);
+    [exact B3 | exact FP | exact Fe | exact FL | fetch_tac | fetch_tac | exact F3 | | |].
+  1: intros m x Lm Ox; split; [reflexivity | split; [exact Lm | exact Ox]].
+  1: intros m Lm; split; [reflexivity | split; [exact Lm | right; eexists; reflexivity]].
+  intros w [Lw _] Dmax. pose proof (below_later _ _ _ B3 (Nat.lt_le_incl _ _ Lw)) as Bw. run_statements. fgo.
   pose proof (fetch_root _ _ _ _ F0 B0) as R0. pose proof (fetch_root _ _ _ _ F1 B1) as R1.
   pose proof (fetch_root _ _ _ _ F2 B2) as R2. pose proof (fetch_root _ _ _ _ F3 B3) as R3.
-  eapply (Validate ds L p0 (S n3) p1 p3); [public_state | gives_tac | exact FP | away_tac | |].
+  eapply (Validate ds L p0 w p1 p3); [public_state | gives_tac | exact FP | away_tac | |].
   2: { intros gl vl m x Lm Ax. cbn [update]; rewrite ?Nat.eqb_refl. destruct x; try discriminate Ax; fgo. }
-  intros gl m r Lm V. cbn [update]; rewrite ?Nat.eqb_refl. destruct V as [[[w ->] (Q & EQ & VQ)] | (v & -> & (k & text & _ & ->))].
+  intros gl m r Lm V. cbn [update]; rewrite ?Nat.eqb_refl. destruct V as [[[v0 ->] (Q & EQ & VQ)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
   apply encoded_prop in EQ. subst P. fgo.
-  eapply (Cases ds L p0 (S n3) (S m) p1 p2 p3 Q);
+  eapply (Cases ds L p0 w (S m) p1 p2 p3 Q);
     [public_state | fetch_tac | apply prop_fits_iff; exact FP | away_tac | fetch_tac | exact Fe | away_tac | |].
   2: { intros gl' vl ga va m' x Lm' Hx. cbn [update]; rewrite ?Nat.eqb_refl, update_cons by lia; cbn [update]; rewrite ?Nat.eqb_refl.
        destruct Hx as [Hx|Hx]; [destruct x; try discriminate Hx | subst x]; forget_unused; fgo.

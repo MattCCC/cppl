@@ -780,6 +780,10 @@ Ltac keep_base :=
 
 Ltac keep := repeat (cbv beta iota zeta; unpack; first [assumption | keep_base]).
 
+Lemma keeps_store_now : forall n, keeps_from n anything store_now.
+Proof. intros n d s o L S E. injection E as <-. split; [exact (later_refl s S) | exact I]. Qed.
+#[export] Hint Resolve keeps_store_now : tokens.
+
 Section Library.
 Variable refuse : platform.
 Variable layout : sym -> option (list (sym * rty * option value)).
@@ -1102,8 +1106,6 @@ Proof.
   intros n ps d s o L S E. unfold take_away in E. destruct (without ps (memory s)) as [M|] eqn:W; injection E as <-; [|exact I].
   destruct (without_under _ _ _ _ W S) as [H F]. split; [|exact I]. split; [exact H | split; [cbn; lia | exact F]].
 Qed.
-Lemma keeps_store_now : forall n, keeps_from n anything store_now.
-Proof. intros n d s o L S E. injection E as <-. split; [exact (later_refl s S) | exact I]. Qed.
 Lemma keeps_steady : forall n ps M, keeps_from n anything (steady ps M).
 Proof.
   intros n ps M d s o L S E. unfold steady in E. injection E as <-.
@@ -1114,7 +1116,7 @@ Proof.
   intros n r d s o L S E. unfold read_whole in E. injection E as <-.
   destruct (readable _ r); [split; [exact (later_refl s S) | exact I] | exact I].
 Qed.
-#[export] Hint Resolve keeps_places_named keeps_take_away keeps_store_now keeps_steady keeps_read_whole : tokens.
+#[export] Hint Resolve keeps_places_named keeps_take_away keeps_steady keeps_read_whole : tokens.
 Lemma keeps_watched : forall n u, operand_keeps u -> keeps_from n rv_under (watched u).
 Proof. intros n u [A S]. unfold watched. keep. Qed.
 #[export] Hint Resolve keeps_watched : tokens.

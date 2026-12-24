@@ -11,7 +11,7 @@
 From Stdlib Require Import String List ZArith Bool Arith.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform
   NativeCxxMachine NativeCxxLogic NativeCxxElaboration NativeCxxSemantics NativeKernelEncoding NativeKernelPublicStack
-  NativeKernelSourceDispatch KernelEntry NativeObligations NativeUnrMachine NativeUnrCompose NativeUnrHistory.
+  NativeKernelSourceDispatch KernelEntry NativeObligations NativeKernelOpenCaller NativeUnrMachine NativeUnrCompose NativeUnrHistory.
 From CppL Require NativeUnrMarks NativeUnrSource.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -24,16 +24,23 @@ Definition define_index (d : dispatch) : option positive :=
   | [] => None
   end.
 Definition entry (d : dispatch) (i : invocation) : option positive :=
-  match i with Check _ _ => check_index d | Define _ => define_index d end.
+  match i with Check _ _ | CheckGap _ _ => check_index d | Define _ | DefineGap _ => define_index d end.
 
 (* The physical part of an invocation: what is passed, and the store. *)
 Definition arguments (i : invocation) : list rv :=
   match i with
   | Check c _ => [context_argument c; goal_argument c; evidence_argument c; limits_argument c]
   | Define x => [RLoc (context_place x); definition_argument x]
+  | CheckGap c _ => [open_context_argument c; open_goal_argument c; open_evidence_argument c; open_limits_argument c]
+  | DefineGap x => [RLoc (open_context_place x); open_definition_argument x]
   end.
 Definition store_at (i : invocation) : state :=
-  match i with Check c _ => before c | Define x => store_before x end.
+  match i with
+  | Check c _ => before c
+  | Define x => store_before x
+  | CheckGap c _ => open_before c
+  | DefineGap x => open_store x
+  end.
 Definition launched (i : invocation) (f : positive) : config := Running (Invoke f (arguments i) Return) [] (store_at i).
 
 (* The text of a function and of a lambda in the program of d. The classes
@@ -43,15 +50,20 @@ Definition launched (i : invocation) (f : positive) : config := Running (Invoke 
    library on the object. *)
 Definition entered (d : dispatch) : positive -> list rv -> command :=
   NativeUnrSource.function_body (symbols d) (fun n => look (constants d) n) (fun c => table_lookup c (fields d))
-    (operations d) (NativeUnrMarks.program_marks (functions d)) (dispatch_function d).
+    (operations d) (NativeUnrMarks.program_marks (symbols d) (functions d)) (dispatch_function d).
 Definition opened (d : dispatch) : lambda -> list rv -> command :=
   NativeUnrSource.lambda_body (symbols d) (fun n => look (constants d) n) (fun c => table_lookup c (fields d))
-    (operations d) (NativeUnrMarks.program_marks (functions d)).
+    (operations d) (NativeUnrMarks.program_marks (symbols d) (functions d)).
 
-(* What a caller owes. The objects it names are alive, have not been moved from
-   and lie in memory as the image says; the logical context of a check is the
-   one its definitions denote. What define moves from is no part of the Context,
-   whose definitions C++ lets nobody else change. *)
+(* What a caller owes. The objects it names are alive, are objects of the
+   declared types and lie in memory as the image says; the logical context of a
+   check is the one its definitions denote. What define moves from is no part of
+   the Context, whose definitions C++ lets nobody else change. Nothing is owed
+   about the parts of an object: with a gap in the goal, the evidence or the
+   Definition the call is one of the last two. So what a move left behind can be
+   passed as well, being an object of its class with an empty Box, an empty
+   vector or an empty string in it; what cannot is a place the semantics gives
+   no value at all (VMoved), which no read of a caller inside it gets past. *)
 Definition owed (i : invocation) : Prop :=
   match i with
   | Check c im => check_caller c im (before c) = true /\ context_of (definitions c) (model_context c)
@@ -60,6 +72,12 @@ Definition owed (i : invocation) : Prop :=
       (forall p, definition_argument x = RMove p -> root p = context_cell x ->
         forall rest, NativeCxxValue.path p <> context_path x ++ rest) /\
       exists owners im, definition_image x owners im
+  | CheckGap c im => open_caller c im (open_before c) = true /\ has_gap c /\ context_of (open_definitions c) (open_model c)
+  | DefineGap x =>
+      below (next (open_store x)) (memory (open_store x)) /\ definition_has_gap x /\
+      (forall p, open_definition_argument x = RMove p -> root p = open_context_cell x ->
+        forall rest, NativeCxxValue.path p <> open_context_path x ++ rest) /\
+      exists owners im, open_definition_image x owners im
   end.
 
 (* The Contexts there are. The members of a Context are private: a caller gets
@@ -72,9 +90,19 @@ Inductive made (d : dispatch) : value -> Prop :=
     made d (context_before x) -> owed (Define x) -> define_index d = Some f ->
     runs (host x) (entered d) (opened d) (launched (Define x) f) es (Stopped o) ->
     final_store o = Some t -> fetch (memory t) (context_place x) = Some v ->
+    made d v
+| Refused x f es o t v :
+    made d (open_context_before x) -> owed (DefineGap x) -> define_index d = Some f ->
+    runs (open_host x) (entered d) (opened d) (launched (DefineGap x) f) es (Stopped o) ->
+    final_store o = Some t -> fetch (memory t) (open_context_place x) = Some v ->
     made d v.
 Definition context_given (i : invocation) : value :=
-  match i with Check c _ => enc_context (definitions c) (revision c) | Define x => context_before x end.
+  match i with
+  | Check c _ => enc_context (definitions c) (revision c)
+  | Define x => context_before x
+  | CheckGap c _ => enc_context (open_definitions c) (open_revision c)
+  | DefineGap x => open_context_before x
+  end.
 
 (* Before the call, and the machine from then on. The orders the platform is
    not asked for are those of sigma, a sequence fixed in the start: the n-th

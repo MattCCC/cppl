@@ -10,7 +10,7 @@ Local Open Scope Z_scope.
 Definition copy_failure (E : platform) (op : nat) (ds : list need) (e : exception_kind) : Prop :=
   exists d r, In d ds /\ demand_of E op d = Ask r /\
     ((e = AllocationFailure /\ valid_request r /\ exists part, refuses E op part r = true) \/
-     (e = ArrayLengthFailure (Some (bytes r, difference_max)) /\ difference_max < bytes r)).
+     (e = StorageFailure (bytes r, difference_max) /\ difference_max < bytes r)).
 
 Lemma serve_copy_failure : forall E op ds part e,
   Forall (fun d => forall a l, demand_of E op d <> Invalid a l) ds ->

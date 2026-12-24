@@ -27,7 +27,7 @@ Qed.
 Example float_inventory :
   (length normalization_sites, occurrence_counts floating_bodies in_float_normalization,
    length other_sites, length (filter from_local_body other_sites),
-   length (filter from_indexed_body other_sites)) = (30,[9;1],9,5,4).
+   length (filter from_indexed_body other_sites)) = (28,[9;1],9,5,4).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition other_bodies :=

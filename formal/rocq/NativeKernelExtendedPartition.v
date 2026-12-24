@@ -50,7 +50,7 @@ Proof. apply partition_by_function, split_extended. Qed.
 
 Theorem extended_counts :
   (length direct_calls,length (by_function extended_body),length (by_function after_constant)) =
-  (950,802,148).
+  (956,808,148).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition extended_ready id f p env s :=

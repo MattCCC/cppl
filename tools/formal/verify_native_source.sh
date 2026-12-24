@@ -60,9 +60,9 @@ COQC="$coqc" bash tools/formal/check.sh "$out" --native-inputs
     audit_input NativeBuilderInput 71
     audit_input NativeCertificateInput 9
     audit_input NativeSubstitutionInput 6
-    audit_input NativeCheckerFrameInput 58
+    audit_input NativeCheckerFrameInput 59
     audit_input NativeTypingRowsInput 3
-    audit_input NativeTypingInput 16
+    audit_input NativeTypingInput 17
     echo "Native Rocq assumption audit: $local_closed closed in $local_modules modules; details: $out/Native*Input.audit"
 )
 # Detect ordinary source drift during the run, without treating this as a

@@ -14,11 +14,13 @@ Import ListNotations.
 Local Open Scope Z_scope.
 
 (* max_size(), the allocator's distance bound and absence of an aligned
-   interval are three distinct causes. Preserve the source diagnostic. *)
+   interval are three distinct causes. Preserve the source diagnostic. The
+   first is the buffer's own std::bad_array_new_length; the other two are
+   std::bad_alloc, the second with the bytes that no object can have. *)
 Definition storage_error E t k :=
   if max_frame (object_size E t) <? Z.of_nat k then ArrayLengthFailure None
   else if difference_max <? stride E t k
-       then ArrayLengthFailure (Some (stride E t k,difference_max))
+       then StorageFailure (stride E t k,difference_max)
        else AllocationFailure.
 
 Theorem shortage_slots : forall E t cap k bs start stop result,

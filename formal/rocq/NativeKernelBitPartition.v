@@ -35,7 +35,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (bi
 
 Theorem bit_totals :
   (length direct_calls,length (by_function bit_body),length (by_function class_body),
-    length (by_function after_bits)) = (950,829,94,27).
+    length (by_function after_bits)) = (956,840,94,22).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition bit_ready id f p env s :=

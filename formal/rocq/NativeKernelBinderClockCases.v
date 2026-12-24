@@ -44,9 +44,9 @@ Theorem guards_have_time : forall c P, guard_timing c P ->
     passed r /\ 2 * S l + length (traversal P []) <= 2 * m /\
     issued (machine c) (native_of_prop P) 0 (S l) m.
 Proof.
-  intros c P (N & l & ctx & q & k & lim & m & r & gl & ga & last & a &
-    Params & Validate & Good & [_ [Requests _]] & _).
-  exists N, (S l), ctx, q, lim, m, r. split; [exact Validate|]. split; [exact Good|].
+  intros c P (N & l & w & ctx & q & k & lim & m & r & gl & ga & last & a &
+    Params & Inspected & Validate & Good & [_ [Requests _]] & _).
+  exists N, w, ctx, q, lim, m, r. split; [exact Validate|]. split; [exact Good|].
   split; [rewrite change_count; exact (issued_minimum _ _ _ _ _ Requests)|exact Requests].
 Qed.
 

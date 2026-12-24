@@ -1,5 +1,6 @@
 From CppL Require NativeKernelNonMapOrder.
 Print Assumptions NativeKernelNonMapOrder.normalize_plain_order.
+Print Assumptions NativeKernelNonMapOrder.normalize_plain_named.
 Print Assumptions NativeKernelNonMapOrder.float_plain_order.
 Print Assumptions NativeKernelNonMapOrder.type_plain_order.
 Print Assumptions NativeKernelNonMapOrder.list_plain_order.

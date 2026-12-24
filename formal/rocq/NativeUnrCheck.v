@@ -1,10 +1,11 @@
 (* A cut for a host proof of check.cpp. A successful return must
-   expose the actual guard bytes and the three component executions.
-   No successful execution of the whole public checker is presumed. *)
+   expose the actual bytes of the depth test, the run of the guard's
+   block and the three component executions. No successful execution
+   of the whole public checker is presumed. *)
 From Stdlib Require Import List ZArith Lia.
-From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxOperands
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxLogic NativeCxxOperands
   NativeCxxRepresentation NativeKernelEncoding NativeKernelInterface NativeKernelChecker
-  NativeKernelArgumentOwners NativeKernelPublicStack NativeKernelAcceptance
+  NativeKernelArgumentOwners NativeKernelPublicStack NativeKernelGuardEntry NativeKernelAcceptance
   KernelEntry NativeObligations NativeUnrTarget NativeUnrOutcomes NativeUnrLimits
   NativeUnrEntry NativeUnrGates NativeUnrCleanup.
 Import ListNotations.
@@ -49,11 +50,15 @@ Definition retire_body c h l final :=
   | None => None
   end.
 
+(* The block of the guard (RFC 0069) is run between the depth test and the three
+   calls. It leaves the store as it was, and the cell of the locals is the one
+   that has the number l at which it ended. *)
 Definition pieces c us payload t :=
   let '(s,ctx,q,k,lim) := prepare c us in
-  exists h final,
-    successful_calls (machine c) (memory s) (next s) ctx q k lim payload h final /\
-    retire_body c h (next s) final = Some t.
+  exists l h final,
+    inspected (machine c) (memory s) (next s) l ctx q k lim /\
+    successful_calls (machine c) (memory s) l ctx q k lim payload h final /\
+    retire_body c h l final = Some t.
 
 Definition check_cut c (es : list event) (o : outcome state rv) :=
   match o with
@@ -94,12 +99,12 @@ Proof.
       pose proof (prepared_retired c us) as End.
       destruct (prepare c us) as [[[[s ctx] q] k] lim].
       destruct Prep as (B & A & G & K & H).
-      destruct Calls as (h & final & Runs & Pop).
-      destruct (calls_replay Types Describe Under _ _ _ _ _ _ _ _ _ _ Inputs B A G K H
+      destruct Calls as (l & h & final & [Le _] & Runs & Pop).
+      destruct (calls_replay Types Describe Under _ _ _ _ _ _ _ _ _ _ Inputs (below_later _ _ _ B Le) A G K H
         (successor_room _ _ Guard) Runs) as [(Time & mid & First & Last) Replay].
       destruct (End (next final)) as [Before Released].
       unfold retire_body in Pop. rewrite First,Last,Released in Pop. injection Pop as <-.
-      exact (conj (conj eq_refl (Nat.le_trans _ _ _ Before Time)) Replay).
+      exact (conj (conj eq_refl (Nat.le_trans _ _ _ Before (Nat.le_trans _ _ _ Le Time))) Replay).
   - destruct (cleanup_below _ _ _ _ (proj1 Inputs) Cut) as [Store Cause].
     exact (conj Store (Cause x eq_refl)).
 Qed.

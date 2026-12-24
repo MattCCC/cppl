@@ -1,14 +1,14 @@
 (* Every Definition object a caller can hand to `Context::define`, the
-   incomplete ones included, and what the guarded text of `define` has to do
-   with it.
+   incomplete ones included, and what `define` has to do with it (RFC 0069).
 
    A Definition is an identifier, a name, the types of the parameters, a result
    type and a body (context.hpp). It holds no Box, so its only gap is a variant
    without a value, in one of the types or anywhere in the body:
    `any_definition` is its tree and `enc_any_definition` its object, made of
-   the trees and objects of NativeKernelOpenObjects. `walk_definition` is the
-   guard of the candidate (NativeKernelGuardDefineText): the walk over every
-   parameter type, over the result type and over the body.
+   the trees and objects of NativeKernelOpenObjects. `walk_definition` is what
+   the guard of `define` decides: the walk over every parameter type, over the
+   result type and over the body. The three stand with the statements in
+   tools/formal/audit/NativeObligations.v.
 
    `define` takes the Definition by value. Its parameter is made by a copy or
    by a move before the first statement runs, and it is destroyed when the call
@@ -19,40 +19,28 @@
 
    `walked_definition`, `fits_walk_definition`: a Definition that passes is the
    object of a registered one, and every registered one that lies in memory
-   passes. The statements are the counterparts of those of
-   NativeKernelOpenCoverage, about the program with both files of the candidate
-   changed:
+   passes. The registered statements are the counterparts of those about
+   `check`:
    - `native_definition_refuses_gaps`: given a gap, `define` returns a
      CoreError or fails to get storage, for its parameter or for the error, and
      the Context is as it was;
    - `native_definition_terminates_on_gaps`: such a call ends;
    - `definition_gap_refusal_reachable`: some call with a gap is refused;
-   - `native_definition_keeps_whole`: a Definition that passes the walks ends
-     as `extends_well` has the pinned text end.
+   - `native_definition_keeps_whole`: on a Definition that passes the walks
+     `define` ends as `extends_well` has the registered extension end.
    NativeKernelOpenDefinitionRefusal proves the first three and
    NativeKernelOpenDefinitionWhole the last. *)
 From Stdlib Require Import String List ZArith Bool.
 From CppL Require Import Syntax NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeCxxSemantics NativeCxxLogic NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelValues NativeKernelRepresentation
-  ContextAdmission NativeObligations NativeKernelOpenObjects NativeKernelOpenCoverage NativeKernelGuardDefineText.
+  ContextAdmission NativeObligations NativeKernelOpenObjects NativeKernelOpenCoverage.
 Import ListNotations.
 
 (* ------------------------------------------------------------------------ *)
 (* The tree and its object.                                                  *)
 
-Record any_definition := AnyDefinition {
-  any_id : nat; any_name : string; any_parameters : list any_type; any_result : any_type; any_body : any_term }.
-Definition enc_any_definition (d : any_definition) : value :=
-  VObj C_Definition
-    [(F_id, VObj C_DefId [(F_value, V_index (any_id d))]); (F_name, VStr (any_name d));
-     (F_parameters, VVec (RClass C_Type) (map enc_any_type (any_parameters d))); (F_result, enc_any_type (any_result d));
-     (F_body, enc_any_term (any_body d))].
 Definition any_of_definition (id : nat) (name : string) (parameters : list raw_type) (result : raw_type) (body : native_term) : any_definition :=
   AnyDefinition id name parameters result (any_of_term body).
-
-(* The guard of the candidate. *)
-Definition walk_definition (d : any_definition) : bool :=
-  forallb walk_type (any_parameters d) && walk_type (any_result d) && walk_term (any_body d).
 (* The registered object of a definition whose body has its gaps closed. *)
 Definition filled_definition (d : any_definition) : value :=
   definition_object (any_id d) (any_name d) (any_parameters d) (any_result d) (filled_term (any_body d)).
@@ -95,36 +83,8 @@ Proof.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
-(* One call of the guarded `define` on any object of the class.              *)
+(* One call of `define` on any object of the class.                          *)
 
-(* NativeObligations.extension, with the Definition any of its class. *)
-Record open_extension := OpenExtension {
-  open_host : platform; open_host_low_byte_first : bool; open_host_depth : nat; open_store : state;
-  open_context_cell : nat; open_context_path : list step;
-  open_held : list definition; open_held_revision : option nat;
-  open_given : any_definition;
-  open_definition_argument : rv }.
-Definition open_context_place (x : open_extension) : place := Place (open_context_cell x) None (open_context_path x).
-Definition open_context_before (x : open_extension) : value := enc_context (open_held x) (open_held_revision x).
-Definition open_hosted (x : open_extension) (v : value) : Prop :=
-  native (open_host x) (open_host_low_byte_first x) kernel_underlying [v].
-(* NativeObligations.extendable. *)
-Definition open_extendable (x : open_extension) : Prop :=
-  below (next (open_store x)) (memory (open_store x)) /\
-  fetch (memory (open_store x)) (open_context_place x) = Some (open_context_before x) /\
-  admitted (rows_of (open_held x)) /\
-  argument_is (open_store x) (enc_any_definition (open_given x)) (open_definition_argument x) /\
-  (forall p, open_definition_argument x = RMove p -> apart p (open_context_place x)) /\
-  open_hosted x (open_context_before x) /\ open_hosted x (enc_any_definition (open_given x)).
-Definition open_run_define (x : open_extension) : option (outcome state rv) :=
-  candidate (open_host x) candidate_define_point [RLoc (open_context_place x); open_definition_argument x] (open_host_depth x) (open_store x).
-Definition definition_has_gap (x : open_extension) : Prop := walk_definition (open_given x) = false.
-
-(* The registered extension of the same call, with the gaps of the body closed. *)
-Definition whole_extension (x : open_extension) : extension :=
-  Extension (open_host x) (open_host_low_byte_first x) (open_host_depth x) (open_store x) (open_context_cell x) (open_context_path x)
-    (open_held x) (open_held_revision x) (any_id (open_given x)) (any_name (open_given x)) (any_parameters (open_given x))
-    (any_result (open_given x)) (filled_term (any_body (open_given x))) (open_definition_argument x).
 (* The open extension of a registered one. *)
 Definition open_of_extension (x : extension) : open_extension :=
   OpenExtension (host x) (host_low_byte_first x) (host_depth x) (store_before x) (context_cell x) (context_path x)
@@ -150,40 +110,3 @@ Proof.
   split; [|exact W]. rewrite <- (walked_definition _ W) in E. unfold open_extendable, open_hosted.
   cbn [open_given open_of_extension]. rewrite E. exact H.
 Qed.
-
-(* ------------------------------------------------------------------------ *)
-(* The statements about the run.                                             *)
-
-(* The store once the parameter is made: as it was, except that an object moved
-   from is left moved from (NativeObligations.handed_over). *)
-Definition open_handed_over (x : open_extension) (M : heap) : Prop :=
-  match open_definition_argument x with
-  | RVal _ | RLoc _ => M = memory (open_store x)
-  | RMove p => assign false (memory (open_store x)) p VMoved = Some M
-  end.
-(* The ending of a call that was given a gap: a CoreError, or no storage for the
-   parameter or for the error. The Context is as it was, and so is every other
-   object of the caller but one the Definition was moved from. *)
-Definition refuses_definition (x : open_extension) (o : option (outcome state rv)) : Prop :=
-  match o with
-  | None => True
-  | Some (Returned after r) =>
-      (exists e, r = RVal (VExp RUnit (RClass C_CoreError) false e)) /\
-      open_handed_over x (memory after) /\ fetch (memory after) (open_context_place x) = Some (open_context_before x)
-  | Some (Raised after e) =>
-      storage_failure e = true /\ failure_of (open_host x) e /\
-      open_handed_over x (memory after) /\ fetch (memory after) (open_context_place x) = Some (open_context_before x)
-  | Some Undefined => False
-  | Some Terminated => False
-  end.
-Definition native_definition_refuses_gaps : Prop := forall x,
-  open_extendable x -> definition_has_gap x -> refuses_definition x (open_run_define x).
-Definition native_definition_terminates_on_gaps : Prop := forall x, open_extendable x -> definition_has_gap x ->
-  exists d, forall more,
-    candidate (open_host x) candidate_define_point [RLoc (open_context_place x); open_definition_argument x] (d + more)%nat (open_store x) <> None.
-Definition definition_gap_refusal_reachable : Prop := exists x after e,
-  open_extendable x /\ definition_has_gap x /\
-  open_run_define x = Some (Returned after (RVal (VExp RUnit (RClass C_CoreError) false e))).
-(* On a whole Definition the guarded text keeps the guarantee of the pinned one. *)
-Definition native_definition_keeps_whole : Prop := forall x, open_extendable x -> walk_definition (open_given x) = true ->
-  extends_well (whole_extension x) (open_run_define x).

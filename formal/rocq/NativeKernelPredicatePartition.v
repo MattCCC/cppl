@@ -55,7 +55,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (co
 
 Theorem condition_totals :
   (length direct_calls,length (by_function condition_body),length (by_function condition_class),
-    length (by_function after_predicate)) = (950,840,95,15).
+    length (by_function after_predicate)) = (956,851,95,10).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition condition_ready id f p env st :=

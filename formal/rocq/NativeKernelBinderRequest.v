@@ -37,7 +37,7 @@ Proof.
   unfold append_trace in *. rewrite (proj1 Paid) in Earlier.
   destruct (serve F i 0 [Append binders (S h)]) as [e|].
   - destruct Trace as [-> Failed]. split; [lia|].
-    intros ->. destruct Failed as [Bad|[p [r [Bad _]]]]; discriminate.
+    intros ->. destruct Failed as [Bad|[[p [r [Bad _]]]|[p [r [Bad _]]]]]; discriminate.
   - destruct Earlier as [Size _]. destruct Trace as [-> _]. lia.
 Qed.
 

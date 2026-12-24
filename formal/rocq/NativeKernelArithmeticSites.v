@@ -26,7 +26,7 @@ Qed.
 Example arithmetic_inventory :
   (length numeric_sites, occurrence_counts integer_bodies in_integer_normalization,
    length after_arithmetic, length (filter from_local_body after_arithmetic),
-   length (filter from_indexed_body after_arithmetic)) = (37,[1;1;1;4],2,2,0).
+   length (filter from_indexed_body after_arithmetic)) = (35,[1;1;1;4],2,2,0).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition last_bodies :=

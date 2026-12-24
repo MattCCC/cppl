@@ -79,7 +79,7 @@ Definition occurrence_counts ids xs :=
 
 Example independent_inventory :
   (length standalone_sites, length independent_sites, occurrence_counts local_bodies independent_sites) =
-    (39, 25, [9;1;1;2;1;1;1;3;1;1;1;3]).
+    (37, 23, [9;1;1;0;1;1;1;3;1;1;1;3]).
 Proof. vm_compute. reflexivity. Qed.
 
 Example indexed_inventory :
@@ -110,7 +110,7 @@ Proof. apply classify_occurrences. Qed.
 Example branch_inventory :
   (length branch_occurrences, occurrence_counts branch_bodies branch_occurrences,
    length outside_branches, length (filter from_local_body outside_branches),
-   length (filter from_indexed_body outside_branches)) = (9, [4;2;3], 30, 20, 10).
+   length (filter from_indexed_body outside_branches)) = (7, [4;0;3], 30, 20, 10).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition predicate_sites :=
@@ -154,5 +154,5 @@ Example sites_with_typing :
   let rest := filter (fun p => negb (reached p)) standalone_sites in
   (length (filter reached standalone_sites), occurrence_counts with_typing standalone_sites,
    length rest, length (filter from_local_body rest), length (filter from_indexed_body rest)) =
-    (14, [5;4;2;3], 25, 20, 5).
+    (12, [5;4;0;3], 25, 20, 5).
 Proof. vm_compute. reflexivity. Qed.

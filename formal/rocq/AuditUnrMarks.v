@@ -1,4 +1,22 @@
 From CppL Require Import NativeUnrMarks NativeUnrMarksSurvey NativeUnrProgram NativeUnrRun NativeUnrMarksRuns.
+From CppL Require NativeUnrTableSurvey.
+
+(* The marks of the ordered table. The survey of its places is one query, for
+   each of its theorems walks the whole typed text. *)
+Print Assumptions NativeUnrMarks.table_entry_found.
+Print Assumptions NativeUnrProgram.realizes_table_call.
+Print Assumptions NativeUnrProgram.realizes_table_method.
+Print Assumptions NativeUnrProgram.realizes_table_index.
+Print Assumptions NativeUnrProgram.realizes_table_arrow.
+Print Assumptions NativeUnrProgram.realizes_leaving.
+Print Assumptions NativeUnrProgram.range_by_iterator.
+Print Assumptions NativeUnrProgram.realizes_range_from.
+Print Assumptions NativeUnrRun.kernel_tabled.
+Print Assumptions NativeUnrTableSurvey.tables_marked NativeUnrTableSurvey.iterators_marked NativeUnrTableSurvey.iterators_called
+  NativeUnrTableSurvey.returns_marked NativeUnrTableSurvey.calls_enter NativeUnrTableSurvey.subscripts_enter
+  NativeUnrTableSurvey.loops_enter NativeUnrTableSurvey.iterators_enter NativeUnrTableSurvey.returns_enter
+  NativeUnrTableSurvey.numbers_untabled NativeUnrTableSurvey.operators_untabled NativeUnrTableSurvey.table_sites_are
+  NativeUnrTableSurvey.table_sites_counted.
 
 Print Assumptions NativeUnrMarks.chosen_found.
 Print Assumptions NativeUnrMarks.chosen_by_category.
@@ -52,3 +70,4 @@ Print Assumptions NativeUnrRun.kernel_entered.
 Print Assumptions NativeUnrMarksRuns.unwinding_destroys.
 Print Assumptions NativeUnrMarksRuns.runs_keep_marks.
 Print Assumptions NativeUnrMarksRuns.runs_meet_marks.
+Print Assumptions NativeUnrMarksRuns.guard_meets_no_marks.

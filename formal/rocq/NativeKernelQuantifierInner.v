@@ -41,48 +41,73 @@ Lemma quant_inner_exact : forall E sc env M j a i g w s P triple,
       act (fact_arg E sc env (quant_action triple)) d st.
 Proof.
   intros * Resolve Local order run Plan d st.
-  destruct (local_reads env M a i w s g P Local) as [Get After].
-  assert (K : kind (fact_arg E sc env (quant_first triple)) = Name \/
-              kind (fact_arg E sc env (quant_first triple)) = Action).
-  { destruct triple;[now left|now right]. }
-  assert (No : spent (fact_arg E sc env (quant_first triple)) = []) by (destruct triple;reflexivity).
-  pose proof (proj1 Local) as Names.
-  pose proof (quant_move_read E sc env (quant_heap M i g P) j a i Names) as R.
-  assert (L : reads_now (act (fact_arg E sc env (quant_first triple))) st (quant_value triple a w s)).
-  { intros h. exact (proj2 (quant_first_read E sc env _ a i w s triple Resolve Names Get) h j). }
-  pose proof (quant_roles E sc env M a i w s triple Local) as Roles.
-  rewrite Roles in Plan. rewrite (simple_pair_exact _ _ _ _ _ _ L R order run Plan).
+  destruct (inner_exact_now E sc env M j a i g w s P triple Resolve Local order run Plan
+    (kernel E (quant_inner triple)) d) as [Same _].
   unfold quant_action,fact_arg,argument_role. cbn [operand_of act]. rewrite eval_function.
-  change (kernel E (quant_inner triple) [quant_value triple a w s;RMove (at_cell i)] d st =
-    operands E false (fact_args E sc env (quant_tail triple)) (kernel E (quant_inner triple)) d st).
-  rewrite Roles. symmetry.
-  refine (masked_pair_exact rv E (fact_arg E sc env (quant_first triple)) (fact_arg E sc env moved_p)
-    (quant_name sc env) st (at_cell i) (spent_heap M i g)
-    (quant_value triple a w s) (RMove (at_cell i)) K eq_refl No eq_refl
-    (quant_object sc env (quant_heap M i g P) j a i Names) (quant_mask M i g P) _
-    (quant_whole _ _ _ _ triple After) L R (kernel E (quant_inner triple)) d).
-  intros h. exact (proj2 (quant_first_read E sc env _ a i w s triple Resolve Names After) h j).
+  symmetry. exact Same.
 Qed.
 
-Definition paired_arguments E sc env triple (inner : evaluation rv) :=
-  [fact_arg E sc env quant_type;
-   replay_operand (fact_arg E sc env (quant_action triple)) (inner (kernel E (quant_inner triple)))].
+(* The outer call has two operands, so an order of them is one of two. *)
+Definition outer_order E sc env (swapped : bool) :=
+  if swapped then [fact_arg E sc env moved_inner;fact_arg E sc env quant_type]
+  else [fact_arg E sc env quant_type;fact_arg E sc env moved_inner].
 
+Lemma outer_orders : forall E sc env order,
+  Permutation order (fact_args E sc env quant_args) <->
+  exists swapped, order = outer_order E sc env swapped.
+Proof.
+  intros. change (fact_args E sc env quant_args) with
+    [fact_arg E sc env quant_type;fact_arg E sc env moved_inner]. split.
+  - intros Perm. destruct (Permutation_length_2_inv (Permutation_sym Perm)) as [->| ->];
+      [now exists false|now exists true].
+  - intros [[] ->];[apply perm_swap|apply Permutation_refl].
+Qed.
+
+Definition outer_run E sc env (swapped : bool) : evaluation rv :=
+  if swapped then fun k => (y <- act (fact_arg E sc env moved_inner) ;
+    x <- act (fact_arg E sc env quant_type) ; k [x;y])
+  else in_turn false (fact_args E sc env quant_args).
+
+Lemma swapped_pair : forall u v,
+  arranged rv [u;v] [v;u] (fun k => y <- act v ; x <- act u ; k [x;y]).
+Proof. intros u v. exact (choose_argument rv [u] v [] _ _ (source_order rv [u])). Qed.
+
+Lemma outer_arranged : forall E sc env swapped,
+  arranged rv (fact_args E sc env quant_args) (outer_order E sc env swapped) (outer_run E sc env swapped).
+Proof.
+  intros E sc env []; unfold outer_run,outer_order.
+  - exact (swapped_pair (fact_arg E sc env quant_type) (fact_arg E sc env moved_inner)).
+  - exact (source_order rv (fact_args E sc env quant_args)).
+Qed.
+
+(* The block of all2 or all3 with the operands of its first call in one order
+   and those of its second in another, which may depend on the place that the
+   object of `inner` got. *)
 Definition quant_nested E sc env triple (m : exec rv) :=
-  exists first inner second outer,
+  exists first inner rest,
     arranged rv (fact_args E sc env (quant_tail triple)) first inner /\
-    arranged rv (paired_arguments E sc env triple inner) second outer /\
-    m = outer (kernel E universal_id).
+    (forall c, let names := named_env c env in
+      exists second outer, arranged rv (fact_args E sc names quant_args) second outer /\
+        rest names = outer (kernel E universal_id)) /\
+    m = named_statement E env (inner (kernel E (quant_inner triple))) rest.
 
+(* Every order of the first call with every choice of the second is such a
+   run. *)
 Theorem nested_available : forall E sc env triple first,
   Permutation first (fact_args E sc env (quant_tail triple)) ->
   exists inner, arranged rv (fact_args E sc env (quant_tail triple)) first inner /\
-    forall second, Permutation second (paired_arguments E sc env triple inner) ->
-    exists outer, arranged rv (paired_arguments E sc env triple inner) second outer /\
-      quant_nested E sc env triple (outer (kernel E universal_id)).
+    forall swapped : place -> bool, exists rest,
+      (forall c, let names := named_env c env in
+        rest names = outer_run E sc names (swapped c) (kernel E universal_id)) /\
+      quant_nested E sc env triple (named_statement E env (inner (kernel E (quant_inner triple))) rest).
 Proof.
   intros * Perm. destruct (every_order rv _ _ Perm) as [inner A].
-  exists inner. split;[exact A|]. intros second Reorder.
-  destruct (every_order rv _ _ Reorder) as [outer B].
-  exists outer. split;[exact B|]. exists first,inner,second,outer. now split;[|split].
+  exists inner. split;[exact A|]. intros swapped.
+  exists (fun names => match names with
+    | (_,BObj _ c) :: _ => outer_run E sc names (swapped c) (kernel E universal_id)
+    | _ => undefined end).
+  split;[intros c;reflexivity|].
+  eexists;eexists;eexists. split;[exact A|]. split;[|reflexivity].
+  intros c names. exists (outer_order E sc names (swapped c)),(outer_run E sc names (swapped c)).
+  split;[exact (outer_arranged E sc names (swapped c))|reflexivity].
 Qed.

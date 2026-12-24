@@ -29,7 +29,7 @@ Example condition_inventory :
   (length schedule_sites, occurrence_counts condition_bodies condition_sites,
    length outside_conditions, length (filter from_local_body outside_conditions),
    length (filter from_indexed_body outside_conditions)) =
-    (20,[1;1],19,14,5).
+    (18,[1;1],19,14,5).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition remaining_helpers :=

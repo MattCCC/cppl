@@ -10,6 +10,7 @@
 #include "cppl/testing/test.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <new>
@@ -52,6 +53,26 @@ constexpr bool kSanitizedAllocator = false;
 #else
 constexpr bool kSanitizedAllocator = false;
 #endif
+
+constexpr std::size_t kSize = std::numeric_limits<std::size_t>::max();
+enum class Answer : std::uint8_t { kGranted, kStorageFailure, kLengthFailure };
+
+// What std::allocator says to a request for count objects. The count is read at
+// run time and the block kept in a volatile object, so the request is made.
+template <class T> Answer answer_to(std::size_t count) {
+    volatile std::size_t asked = count;
+    const std::size_t n = asked;
+    try {
+        std::allocator<T> allocator;
+        T* volatile block = allocator.allocate(n);
+        allocator.deallocate(block, n);
+    } catch (const std::bad_array_new_length&) {
+        return Answer::kLengthFailure;
+    } catch (const std::bad_alloc&) {
+        return Answer::kStorageFailure;
+    }
+    return Answer::kGranted;
+}
 } // namespace
 
 CPPL_TEST(the_limit_of_a_sequence_covers_every_count_that_fits) {
@@ -78,4 +99,20 @@ CPPL_TEST(no_block_of_the_limit_is_granted) {
         refused = true;
     }
     CPPL_CHECK(refused);
+}
+
+// NativeExecution.StorageFailure: a request for more bytes than any object can
+// have, whose size is still a std::size_t, ends in std::bad_alloc and not in
+// std::bad_array_new_length, which [allocator.members] keeps for a size that is
+// none. NativeCxxPlatform.serve answers both without asking the allocator.
+CPPL_TEST(a_size_no_object_can_have_ends_in_bad_alloc) {
+    if (kSanitizedAllocator) {
+        return;
+    }
+    CPPL_CHECK(answer_to<std::byte>(1) == Answer::kGranted);
+    CPPL_CHECK(answer_to<std::byte>(kDistance + 1) == Answer::kStorageFailure);
+    CPPL_CHECK(answer_to<k::Term>(kDistance / sizeof(k::Term) + 1) == Answer::kStorageFailure);
+    CPPL_CHECK(answer_to<k::Proposition>(kDistance / sizeof(k::Proposition) + 1) == Answer::kStorageFailure);
+    CPPL_CHECK(answer_to<k::Term>(kSize / sizeof(k::Term)) == Answer::kStorageFailure);
+    CPPL_CHECK(answer_to<k::Term>(kSize / sizeof(k::Term) + 1) == Answer::kLengthFailure);
 }

@@ -42,7 +42,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (na
 
 Theorem nan_totals :
   (length direct_calls,length (by_function scale_body),length (by_function nan_class),
-    length (by_function after_nan),length (by_function nan_checked)) = (950,841,98,11,106).
+    length (by_function after_nan),length (by_function nan_checked)) = (956,852,98,6,106).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma nan_class_checked : forall id f p, In p (nan_class id f) -> In p (nan_checked id f).

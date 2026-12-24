@@ -53,6 +53,18 @@ Proof.
   exact (successful_agreement _ _ _ _ _ _ _ _ (allocator_agreement E F Turns i args)).
 Qed.
 
+(* What a handler of a storage failure takes. One of std::bad_alloc takes both
+   of its kinds and the std::bad_array_new_length derived from it, one of the
+   derived class takes that class alone. *)
+Lemma allocation_handler : forall e,
+  catches (Some (TyRef (TyConst (TyName "std::bad_alloc" [])))) e =
+  match e with AllocationFailure | StorageFailure _ | ArrayLengthFailure _ => true | _ => false end.
+Proof. intros []; reflexivity. Qed.
+Lemma array_length_handler : forall e,
+  catches (Some (TyRef (TyConst (TyName "std::bad_array_new_length" [])))) e =
+  match e with ArrayLengthFailure _ => true | _ => false end.
+Proof. intros []; reflexivity. Qed.
+
 (* If a failure could be caught and converted to an ordinary value,
    the conclusion would be false even with identical trial selection. *)
 Definition recover E := catching (acquire E [Shared] ;; ret true)

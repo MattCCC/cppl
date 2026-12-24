@@ -37,9 +37,15 @@ Definition frame_view (E : platform) (m i j n cap : nat) : platform :=
      spare_natural := fun op => ltac:(cbv beta; destruct (Nat.eqb op m); [apply Nat2Z.is_nonneg | apply spare_natural]) |}.
 
 (* C++ can catch bad_array_new_length distinctly from bad_alloc. An explicit
-   throw carries no diagnostic pair, unlike a failed request in the checker. *)
+   throw carries no diagnostic pair, unlike a failed request in the checker.
+   The checker's vector refuses a count beyond the library's max_size by its
+   length. The buffer's own limit is max_frame, which can be more: for a count
+   between the two the buffer asks its allocator for more bytes than any object
+   can have, and a std::bad_alloc that says so leaves the source where the
+   checker's vector throws bad_array_new_length. *)
 Definition same_allocation (x y : option exception_kind) : Prop :=
-  x = y \/ exists p q, x = Some (ArrayLengthFailure p) /\ y = Some (ArrayLengthFailure q).
+  x = y \/ (exists p q, x = Some (ArrayLengthFailure p) /\ y = Some (ArrayLengthFailure q)) \/
+  exists a q, x = Some (StorageFailure (a, difference_max)) /\ y = Some (ArrayLengthFailure (Some q)).
 
 Lemma frame_room : forall E t i j n cap m,
   n <= cap -> (Z.of_nat cap * object_size E t <= difference_max)%Z ->
@@ -62,7 +68,7 @@ Lemma slots_served : forall E t i k,
   (Z.of_nat k <= max_frame (object_size E t))%Z ->
   serve E i 0 [Slots t (object_size E t) (Z.of_nat k)] =
     if (difference_max <? Z.of_nat k * object_size E t)%Z
-    then Some (ArrayLengthFailure (Some ((Z.of_nat k * object_size E t)%Z, difference_max)))
+    then Some (StorageFailure ((Z.of_nat k * object_size E t)%Z, difference_max))
     else if refuses E i 0 (array E t (Z.of_nat k)) then Some AllocationFailure else None.
 Proof.
   intros E t i k K. pose proof (object_positive E t) as P.
@@ -85,15 +91,17 @@ Proof.
     rewrite frame_room by assumption. pose proof (existing_length E t _ C).
     rewrite (proj2 (Z.ltb_ge _ _)) by lia. rewrite (proj2 (Z.leb_le _ _) Le). reflexivity.
   - destruct (Z.ltb_spec (max_frame (object_size E t)) (Z.of_nat k)) as [Too|Fits].
-    + subst o. exists start. split; [lia|]. split; [lia|]. split; [lia|]. intros j. right. cbn [serve demand_of max_size frame_view].
+    + subst o. exists start. split; [lia|]. split; [lia|]. split; [lia|]. intros j. right; left. cbn [serve demand_of max_size frame_view].
       pose proof (frame_limit E t). rewrite (proj2 (Z.ltb_lt _ _)) by lia. cbn [invalid_length buffer frame_view].
       rewrite Nat.eqb_refl. do 2 eexists. split; reflexivity.
     + destruct R as [i [I <-]]. exists i. split; [lia|]. split; [lia|]. split; [lia|]. intros j. rewrite slots_served by exact Fits.
       cbn [serve demand_of max_size frame_view]. rewrite frame_room by assumption.
       destruct (Z.ltb_spec (max_size E t) (Z.of_nat k)) as [Big|Ok].
-      * assert (Out : (difference_max < Z.of_nat k * object_size E t)%Z).
+      * (* Beyond the library's limit and within the buffer's: the allocator is
+           asked for more than any object can have, the vector asks nothing. *)
+        assert (Out : (difference_max < Z.of_nat k * object_size E t)%Z).
         { apply Z.nle_gt. intros B. pose proof (existing_length E t _ B). lia. }
-        rewrite (proj2 (Z.ltb_lt _ _) Out). right. cbn [invalid_length buffer frame_view].
+        rewrite (proj2 (Z.ltb_lt _ _) Out). right; right. cbn [invalid_length buffer frame_view].
         rewrite Nat.eqb_refl. do 2 eexists. split; reflexivity.
       * rewrite (proj2 (Z.leb_gt _ _)) by lia.
         unfold capacity_for. cbn [NativeCxxPlatform.grown refuses frame_view].
@@ -194,7 +202,7 @@ Proof.
   pose proof (holds_size _ _ _ _ _ _ _ H) as N.
   eapply wp_mono; [exact (frame_reserve_recorded E t _ M n a data xs cap p k (element_width E t) H B P K)| |].
   - intros s v [R [-> [_ T]]]. destruct (reserve_matches E t m _ _ _ _ N C R) as [i D].
-    destruct (D (S m)) as [D'|[d [f [A _]]]]; [|discriminate].
+    destruct (D (S m)) as [D'|[[d [f [A _]]]|[d [f [A _]]]]]; [|discriminate|discriminate].
     exists i. unfold operation. eapply reserve_method; [exact L | exact G | exact K|]. rewrite <- D'.
     split; [reflexivity|]. split; [reflexivity|]. unfold buffer_rep. cbn [memory].
     split.
@@ -209,7 +217,7 @@ Proof.
     destruct (reserve_matches E t m _ _ _ _ N C R) as [i D]. specialize (D (S m)). exists i. unfold operation.
     eapply reserve_method; [exact L | exact G | exact K|].
     destruct (serve _ _ _ _) as [f|]; [split; [reflexivity|exact D]|].
-    destruct D as [D|[d [f [_ D]]]]; discriminate.
+    destruct D as [D|[[d [f [_ D]]]|[d [f [_ D]]]]]; discriminate.
 Qed.
 
 (* Model the two overloads with the same argument category in each store. *)
@@ -232,9 +240,9 @@ Proof.
   destruct a as [e|].
   - subst o. exists 0. specialize (D 0). rewrite reserve_append in D.
     unfold push_result. destruct (serve _ _ _ _); [exact D|].
-    destruct D as [D|[d [f [_ D]]]]; discriminate.
+    destruct D as [D|[[d [f [_ D]]]|[d [f [_ D]]]]]; discriminate.
   - destruct H as [j <-]. exists j. specialize (D j). rewrite reserve_append in D.
-    destruct D as [D | [d [f [A _]]]]; [|discriminate].
+    destruct D as [D | [[d [f [A _]]]|[d [f [A _]]]]]; [|discriminate|discriminate].
     unfold push_result. rewrite <- D. left. destruct move; cbn [argument_at into_result]; [reflexivity|].
     rewrite view_copy. reflexivity.
 Qed.
@@ -258,12 +266,12 @@ Proof.
   specialize (Match j). rewrite reserve_append in Match. exists i, j.
   unfold push_positions. split.
   - split; [exact B|]. split; [lia|]. split; [exact U|]. split; [exact Time|].
-    intros Alloc. rewrite Alloc in Match. destruct Match as [->|[d [f [_ Bad]]]]; [|discriminate].
+    intros Alloc. rewrite Alloc in Match. destruct Match as [->|[[d [f [_ Bad]]]|[d [f [_ Bad]]]]]; [|discriminate|discriminate].
     destruct A as [Fit _]. destruct move; exact Fit.
   - unfold push_result. destruct a as [e|].
     + subst o. destruct (serve _ _ _ _); [exact Match|].
-      destruct Match as [Bad|[d [f [_ Bad]]]]; discriminate.
-    + destruct A as [_ <-]. destruct Match as [Eq|[d [f [Bad _]]]]; [|discriminate].
+      destruct Match as [Bad|[[d [f [_ Bad]]]|[d [f [_ Bad]]]]]; discriminate.
+    + destruct A as [_ <-]. destruct Match as [Eq|[[d [f [Bad _]]]|[d [f [Bad _]]]]]; [|discriminate|discriminate].
       rewrite <- Eq. left. destruct move; cbn [argument_at into_result]; [reflexivity|].
       rewrite view_copy. reflexivity.
 Qed.
@@ -356,7 +364,7 @@ Proof.
   cbn [memory] in H, L. pose proof (holds_size _ _ _ _ _ _ _ H) as N.
   eapply wp_mono; [exact (pushed_indexed E t M n a data xs cap move p x M1 H B T Sx (A data H))| |].
   - intros s v [R [-> [d D]]].
-    destruct (append_matches_indexed E t m _ _ _ _ q _ _ _ _ N C R) as [i [j [Order [Z|[b [f [Bad _]]]]]]]; [|discriminate].
+    destruct (append_matches_indexed E t m _ _ _ _ q _ _ _ _ N C R) as [i [j [Order [Z|[[b [f [Bad _]]]|[b [f [Bad _]]]]]]]]; [|discriminate|discriminate].
     exists i, j. split; [exact Order|]. unfold operation. eapply push_method; [exact L | exact U | exact Sx | exact K|]. rewrite <- Z.
     intros k Bound. split; [reflexivity|]. split; [reflexivity|]. split; [exists g; split; [exact L|reflexivity]|].
     unfold buffer_rep. cbn [memory]. split.
@@ -367,7 +375,7 @@ Proof.
     destruct (append_matches_indexed E t m _ _ _ _ q _ _ _ _ N C R) as [i [j [Order D]]]. exists i, j. split; [exact Order|]. unfold operation.
     eapply push_method; [exact L | exact U | exact Sx | exact K|].
     destruct (push_result _ _ _ _ _ _) as [f|]; [intros; split; [reflexivity|exact D]|].
-    destruct D as [D|[d [f [_ D]]]]; discriminate.
+    destruct D as [D|[[d [f [_ D]]]|[d [f [_ D]]]]]; discriminate.
 Qed.
 
 Theorem push_step : forall E t M n a V m c xs cap move p q x M1 V1,

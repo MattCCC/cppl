@@ -17,7 +17,8 @@ From Stdlib Require Import List ZArith Bool Arith Factorial Lia.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxLogic
   NativeCxxOrderBridge NativeKernelProgram NativeKernelDepth NativeKernelEncoding NativeKernelRepresentation
   NativeKernelSourceDispatch NativeSourceOctets KernelEntry NativeObligations NativeKernelSoundness NativeKernelAcceptance NativeKernelCheckRefinement
-  NativeKernelArgumentOwners NativeKernelDefinitionRefinement NativeUnrMachine NativeUnrRun NativeUnrCheck NativeUnrCompose
+  NativeKernelArgumentOwners NativeKernelDefinitionRefinement NativeKernelOpenRefusal NativeKernelOpenDefinitionRefusal
+  NativeKernelOpenCaller NativeUnrMachine NativeUnrRun NativeUnrCheck NativeUnrCompose
   NativeUnrHistory NativeUnrHost NativeUnrCalls NativeUnrClosed NativeUnrEveryPlatform NativeUnrAnswering
   NativeUnrNesting NativeUnrRunWithin NativeUnrValid.
 Import ListNotations.
@@ -47,7 +48,7 @@ Definition orderly (o : outcome state rv) : Prop := match o with Returned _ _ | 
 Lemma ready_ends : forall i, ready i -> exists o N, orderly o /\ forall d, N <= d ->
   kernel (choosing_as (NativeUnrTarget.environment i)) (symbol i) (arguments i) d (store_at i) = Some o.
 Proof.
-  intros [c im|x] R; cbn [ready] in R.
+  intros [c im|x|c im|x] R; cbn [ready] in R.
   - destruct R as (B & A1 & A2 & A3 & A4 & R1 & R2 & R3 & R4).
     apply lies_representable, context_member_fits in R1. apply lies_representable, prop_fits' in R2.
     apply lies_representable, evidence_fits in R3. apply lies_representable, limits_member_fit in R4.
@@ -60,6 +61,15 @@ Proof.
     exists o, N. split; [destruct o; try contradiction; exact I | exact Ends].
   - set (numbers := fun n => fact widest + turn (host x) n).
     destruct (extension_guarantee (with_choice x numbers 0) (choice_extendable x numbers 0 R)) as (o & [N Ends] & Good).
+    exists o, N. split; [destruct o; try contradiction; exact I | exact Ends].
+  - destruct R as [(B & A1 & A2 & A3 & A4 & _ & _ & _ & R4) Gap]. apply open_representable, limits_member_fit in R4.
+    cbn [NativeUnrTarget.environment symbol arguments store_at].
+    destruct c as [E low dep [M n] ds rev C P e L a b cv dv]. unfold has_gap in Gap.
+    cbn [open_machine open_low_byte_first open_depth open_before open_definitions open_revision open_model open_goal open_evidence open_limits
+      open_context_argument open_goal_argument open_evidence_argument open_limits_argument memory next] in *.
+    destruct (gap_refused (choosing_as E) a b cv dv ds rev P e L M n B R4 A1 A2 A3 A4 Gap) as (o & [N Ends] & Good).
+    exists o, N. split; [destruct o; try contradiction; exact I | exact Ends].
+  - destruct (definition_gap_ends (choosing_as (open_host x)) x (proj1 R) (proj2 R)) as (o & [N Ends] & Good).
     exists o, N. split; [destruct o; try contradiction; exact I | exact Ends].
 Qed.
 Lemma ends_orderly : forall i near D o, ready i ->
@@ -107,7 +117,7 @@ Qed.
 Lemma owed_history : forall i, owed i -> made captured (context_given i) -> ready i.
 Proof.
   intros i O M. apply (owed_ready i O).
-  destruct i as [c im|x];
+  destruct i as [c im|x|c im|x];
     exact (from_ancestry source_host entered_from_callers simulated _ _ (NativeUnrClosed.made_history _ M _ _ eq_refl)).
 Qed.
 

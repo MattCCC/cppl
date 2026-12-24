@@ -10,7 +10,7 @@ From CppL Require Import Syntax Semantics Typing Certificate Checker Linear Kern
   NativeKernelFrameBufferReturn NativeKernelFrameBufferCheck NativeKernelEvidence
   NativeKernelPropositions NativeKernelCheckRefinement NativeKernelFrameBufferNested NativeKernelFrameBufferStart
   NativeKernelFrameBufferValidation NativeKernelFrameBufferPrefix NativeKernelRepresentation
-  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelAcceptance
+  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelGuardEntry NativeKernelAcceptance
   NativeKernelFrameBufferPublication NativeKernelFrameBufferPasses NativeKernelFrameBufferReuse NativeKernelFrameBufferSecond
   NativeKernelFrameBufferJoined NativeKernelAllocationAgreement NativeKernelFrameBufferChoice NativeKernelFrameBufferPolicy
   NativeKernelLogic NativeKernelValidation NativeKernelValidationSpace NativeKernelValidationPeak
@@ -37,34 +37,35 @@ Local Opaque kernel next_check checker_layers source_layers
 Definition physical_handoff c ts Q e :=
   let E := machine c in
   let P := quantified ts Q in
-  exists N l ctx q k lim g m r gl ga last a,
+  exists N l w ctx q k lim g m r gl ga last a,
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    S (S l) <= m /\ S (S m) <= last /\
+    inspected E N (S l) w ctx q k lim /\
+    S w <= m /\ S (S m) <= last /\
     ends (kernel E (check_function "validate_proposition" 0)
-      [RLoc ctx; RLoc (at_cell (S l)); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
-      (State (local_frame N (S l) 0) (S (S l))) (Returned (State (local_frame N (S l) g) m) r) /\
+      [RLoc ctx; RLoc (at_cell w); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
+      (State (local_frame N w 0) (S w)) (Returned (State (local_frame N w g) m) r) /\
     passed r /\
     let h := S m in
-    let V := evidence_frame N (S l) (S g) h 0 in
-    let t := State (evidence_frame N (S l) gl h ga) last in
-    inputs_live E (definitions c) (limits c) ctx q k lim P (introductions ts e) N (S l) (S g) h /\
-    ends (kernel E (check_function "check_under" 0) (under_args ctx (S l) h q k lim)) (State V (S h)) (Returned t a) /\
+    let V := evidence_frame N w (S g) h 0 in
+    let t := State (evidence_frame N w gl h ga) last in
+    inputs_live E (definitions c) (limits c) ctx q k lim P (introductions ts e) N w (S g) h /\
+    ends (kernel E (check_function "check_under" 0) (under_args ctx w h q k lim)) (State V (S h)) (Returned t a) /\
     passed a /\
-    (forall f, rescheduled_under E ctx (S l) h q k lim V t a f) /\
-    physical_reuse E (definitions c) (limits c) ctx (S l) h q k lim V ts Q e.
+    (forall f, rescheduled_under E ctx w h q k lim V t a f) /\
+    physical_reuse E (definitions c) (limits c) ctx w h q k lim V ts Q e.
 
 
 Theorem handoff_storage : forall c ts Q e,
   handoff c ts Q e -> physical_handoff c ts Q e.
 Proof.
   intros * Run. unfold handoff in Run. unfold physical_handoff.
-  destruct Run as (N & l & ctx & q & k & lim & g & m & r & gl & ga & last & a &
-    Params & Early & Late & Val & Pass & Live & Checked & A & Replays & Reused).
-  exists N,l,ctx,q,k,lim,g,m,r,gl,ga,last,a.
-  exact (conj Params (conj Early (conj Late (conj Val (conj Pass
-    (conj Live (conj Checked (conj A (conj Replays (reused_storage _ _ _ _ _ _ _ _ _ _ _ _ _ Reused)))))))))).
+  destruct Run as (N & l & w & ctx & q & k & lim & g & m & r & gl & ga & last & a &
+    Params & Inspected & Early & Late & Val & Pass & Live & Checked & A & Replays & Reused).
+  exists N,l,w,ctx,q,k,lim,g,m,r,gl,ga,last,a.
+  exact (conj Params (conj Inspected (conj Early (conj Late (conj Val (conj Pass
+    (conj Live (conj Checked (conj A (conj Replays (reused_storage _ _ _ _ _ _ _ _ _ _ _ _ _ Reused))))))))))).
 Qed.
 
 Definition physical_publication c after r v :=

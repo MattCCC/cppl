@@ -246,9 +246,9 @@ Proof. intros Ft. specialize (Ft RUnit). revert Ft. vm_compute. intros H. apply 
 
 (* What goes wrong without a bound on the count. Where the platform's limit
    is below the text's, a count between the two is asked of the allocator
-   by the text and refused for its bytes, and refused by the library
-   operation for the count: two exceptions that differ, whatever the
-   platform answers. *)
+   by the text, which has no storage for so many bytes (std::bad_alloc), and
+   refused by the library operation for the count (the exception of a
+   length): two exceptions that differ, whatever the platform answers. *)
 Theorem unfit_differs : forall E E' c t len room r,
   answers_as E E' c t room -> (max_size E t < Z.of_nat r <= max_frame (object_size E t))%Z ->
   serve E c 0 [Slots t (object_size E t) (Z.of_nat r)] <> serve E' c 0 [Reserve t len (Z.of_nat r)].
@@ -266,8 +266,7 @@ Proof.
   destruct (Z.ltb_spec size_max (Z.of_nat r * object_size E t)) as [Ov|_]; [lia|]. cbn [orb bytes] in Eq.
   destruct (Z.ltb_spec difference_max (Z.of_nat r * object_size E t)) as [_|Sm]; [|lia].
   destruct (Z.ltb_spec (max_size E t) (Z.of_nat r)) as [_|Ge]; [|lia].
-  cbn [invalid_length] in Eq. destruct (buffer E' c); [|discriminate Eq].
-  injection Eq as _ Ed. lia.
+  cbn [invalid_length] in Eq. destruct (buffer E' c); discriminate Eq.
 Qed.
 
 (* What goes wrong without the clause of NativeUnrBufferAgreement.kept on
@@ -305,16 +304,11 @@ Proof.
     + (* More than std::size_t holds: refused before the allocator is asked. *)
       cbn [invalid_length] in Eq. destruct (buffer E' c); [|discriminate Eq]. injection Eq as _ Es.
       unfold size_max, difference_max, size_bits in *. lia.
-    + (* More than the greatest distance. The numbers in the two exceptions
-         agree only for an element of one byte, and there the count is
-         max_frame. *)
+    + (* More than the greatest distance: the allocator has no storage, and
+         std::bad_alloc is the exception of no length. *)
       cbn [bytes] in Eq.
       destruct (Z.ltb_spec difference_max (Z.of_nat (S n) * object_size E t)) as [_|Small]; [|lia].
-      destruct (buffer E' c); [|discriminate Eq]. injection Eq as Ew Ed.
-      assert (One : object_size E t = 1%Z).
-      { apply (Z.mul_reg_l _ _ (Z.of_nat (S n))); [lia|]. rewrite Z.mul_1_r. symmetry. exact Ew. }
-      apply More. rewrite One. unfold max_frame. rewrite Z.div_1_r.
-      unfold difference_max, size_bits in *. lia.
+      destruct (buffer E' c); discriminate Eq.
 Qed.
 
 (* ------------------------------------------------------------------------ *)

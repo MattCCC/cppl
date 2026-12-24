@@ -30,7 +30,9 @@ Ltac replay_plain :=
     | |- Forall _ [] => apply Forall_nil
     | |- Forall _ (_ :: _) => apply Forall_cons
     end;
-  try first [lazymatch goal with |- reads_here _ (act (fact_arg _ _ _ (ECall _ _))) =>
+  try first [lazymatch goal with |- reads_here _ (act (fact_arg _ _ _ (ECall (EId "std::move" []) [EId _ []]))) =>
+            unfold fact_arg, argument_role; cbn [operand_of act]; apply move_name_read; assumption end
+        | lazymatch goal with |- reads_here _ (act (fact_arg _ _ _ (ECall _ _))) =>
             unfold fact_arg, argument_role; cbn [operand_of act]; apply plain_move; [assumption | plain_here] end
         | lazymatch goal with |- reads_here _ (act (fact_arg _ _ _ (EIndex _ _))) =>
             unfold fact_arg, argument_role; cbn [operand_of act]; apply plain_index; [plain_here | reflexivity] end
@@ -47,6 +49,33 @@ Proof.
   assert (Base : forall x, memory x = memory s -> plain_base E (scope_of f) env x (EId "operands" []))
     by (intros x Mx; apply (local_plain E _ env x "operands" _ _ eq_refl B); unfold no_map; rewrite Mx; exact F).
   replay_plain.
+Qed.
+
+(* The same with the binding of `lhs` that the text makes. Where the element
+   named is an object, the declaration `Term& lhs = operands[z];` hands the
+   rest of its block the environment with `lhs` bound to it, in the same state,
+   and the call is replayed there. NativeKernelIndexedSites.vector_index_place
+   gives the premise about the element for a vector. *)
+Theorem normalize_plain_named : forall E f env s ty p z es kind current
+    (k : environment -> exec control) d t c q,
+  In (z, es) (named_calls (arithmetic_function "normalize_primitive" 0)) ->
+  assoc "operands" env = Some (BObj ty p) ->
+  no_map s p ->
+  assoc "std::move" env = None ->
+  exec_stmt kernel_names kernel_global kernel_layout E kernel_tables (kernel E) (scope_of f) kind current env
+    (names_operand z) k d s = Some (Returned t c) ->
+  eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E) (scope_of f) env
+    (EIndex (EId "operands" []) (EInt z SufNone)) d s = Some (Returned s (RLoc q)) ->
+  exists u, k (("lhs", BRef u q) :: env) d s = Some (Returned t c) /\
+    call_replayed E f (("lhs", BRef u q) :: env) es s.
+Proof.
+  intros * Site B F Move Run Element. unfold names_operand in Run.
+  apply reference_declared in Run as (w & r & Arg & Decl); [|reflexivity|discriminate].
+  rewrite Element in Arg. injection Arg as <- <-.
+  apply declared_location in Decl as [u Bound]; [|reflexivity].
+  exists u. split; [exact Bound|].
+  apply (normalize_plain_order E f (("lhs", BRef u q) :: env) s ty p es); [|exact B|exact F|exact Move].
+  rewrite named_arguments in Site. exact (in_combine_r _ _ _ _ Site).
 Qed.
 
 Theorem float_plain_order : forall E f env s ty p es,

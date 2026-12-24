@@ -318,7 +318,29 @@ Ltac advance_generation :=
   | |- wp (store (negb (is_scalar (VObj _ _))) _ _) _ _ _ =>
       cbn [is_scalar negb]
   end.
-Ltac fact_step := first [advance_generation | fact_extra | fitting_result | copy_once | obtain_once | step].
+(* A braced list tried alone after another operand's object is gone: what it
+   gave is a list of objects, none of them moved from. step decides this for
+   an object and for a place, not for a list. *)
+Lemma copies_listed : forall v vs,
+  copying v = CopyOk -> copying (VInit vs) = CopyOk -> copying (VInit (v :: vs)) = CopyOk.
+Proof.
+  intros v vs H K.
+  change (copying (VInit (v :: vs))) with (match copying v with CopyOk => copying (VInit vs) | r => r end).
+  rewrite H. exact K.
+Qed.
+Ltac copying_listed :=
+  lazymatch goal with
+  | |- copying (VInit []) = _ => reflexivity
+  | |- copying (VInit (_ :: _)) = _ => apply copies_listed; [copying_tac | copying_listed]
+  end.
+Ltac whole_listed :=
+  lazymatch goal with |- wp (NativeCxxOperands.read_whole (RVal (VInit ?vs))) _ _ _ =>
+    apply NativeCxxOrder.wp_read_whole;
+    [ cbn [NativeCxxOperands.readable]; unfold NativeCxxOperands.whole_value;
+      let C := fresh "C" in assert (C : copying (VInit vs) = CopyOk) by copying_listed; rewrite C; reflexivity
+    | cbv beta iota; try exact Logic.I ] end.
+(* whole_listed comes last: it runs only where step has no answer. *)
+Ltac fact_step := first [advance_generation | fact_extra | fitting_result | copy_once | obtain_once | step | whole_listed].
 (* A branch the facts already exclude. *)
 Ltac excluded :=
   exfalso;

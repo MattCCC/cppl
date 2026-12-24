@@ -95,5 +95,5 @@ Example guard_counts :
    tally (check_function "validate_proposition" 0) proved_calls,
    tally (check_function "check_under" 0) proved_calls,
    tally (check_function "check_under" 0) effect_calls) =
-  (950, 749, 201, 19, 21, 3).
+  (956, 757, 199, 19, 21, 3).
 Proof. vm_compute. reflexivity. Qed.
