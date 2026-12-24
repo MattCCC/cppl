@@ -319,9 +319,36 @@ Proof.
   intros p xs. induction xs as [|x xs IH]; cbn [push_all]; [follow|]. apply follows_chain; [apply follows_append; intros; follow | intros _; exact IH].
 Qed.
 Hint Resolve follows_push_all : runs.
+(* The test of a merge. A comparison that ended ends the same way deeper, so
+   its verdict is the same, and the test lets no exception out. *)
+Lemma follows_not_before : forall c c', follows c c' -> follows (not_before c) (not_before c').
+Proof.
+  intros c c' H s. unfold not_before. specialize (H s). destruct (c near s) as [[t [|]|t e| |]|]; cbv beta iota in *.
+  - rewrite H. reflexivity.
+  - rewrite H. reflexivity.
+  - destruct H as [-> _]. destruct (storage_failure e); reflexivity.
+  - rewrite H. reflexivity.
+  - rewrite H. reflexivity.
+  - exact I.
+Qed.
+Lemma follows_before_none : forall less less' p j count i, (forall a b, follows (less a b) (less' a b)) ->
+  follows (before_none less p j i count) (before_none less' p j i count).
+Proof.
+  intros less less' p j count i L. revert i. induction count as [|count IH]; intros i; cbn [before_none]; [follow|].
+  apply follows_chain; [|intros _; apply IH]. apply follows_not_before. unfold comes_before.
+  do 2 (apply follows_chain; [apply follows_part | intros]). apply L.
+Qed.
+Lemma follows_sorted_range : forall less less' p n, (forall a b, follows (less a b) (less' a b)) ->
+  follows (sorted_range less p n) (sorted_range less' p n).
+Proof.
+  intros less less' p n L. induction n as [|n IH]; cbn [sorted_range]; [follow|].
+  apply follows_chain; [exact IH | intros _; apply follows_before_none, L].
+Qed.
 Lemma follows_merge : forall less less' a b out, (forall a b, follows (less a b) (less' a b)) ->
   follows (merge refuse less a b out) (merge refuse less' a b out).
-Proof. intros less less' a b out L. unfold merge. follow. apply follows_merged, L. Qed.
+Proof.
+  intros less less' a b out L. unfold merge. follow; first [apply follows_sorted_range, L | apply follows_merged, L].
+Qed.
 Lemma follows_elements : forall r, follows (elements r) (elements r).
 Proof. intros. unfold elements, span_places. follow. Qed.
 Lemma follows_members_of : forall p, follows (members_of p) (members_of p).

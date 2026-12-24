@@ -14,7 +14,7 @@
 From Stdlib Require Import String List ZArith Ascii Bool Arith Lia DecimalString DecimalZ.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeUnrMachine.
-From CppL Require NativeUnrLibrary.
+From CppL Require NativeUnrLibrary NativeCxxSortedMerge.
 Module L := NativeUnrLibrary.
 Import ListNotations.
 Local Open Scope exec_scope.
@@ -419,9 +419,65 @@ Proof.
   apply realizes_sequel; [apply realizes_append; intros; realize | intros _; exact IH].
 Qed.
 Hint Resolve realizes_push_all : realizing.
+(* A test that the evaluator runs and discards is no step of the machine: it
+   ends in the state it started from, or the evaluator has no meaning. *)
+Lemma realizes_tested : forall A (t : exec unit) (m : exec A) p,
+  NativeCxxSortedMerge.as_found t -> realizes m p -> realizes (t ;; m) p.
+Proof.
+  intros A t m p T M s. destruct (NativeCxxSortedMerge.after_test _ t m near s T) as [[_ E]|[[_ E]|[[_ E]|[_ E]]]]; rewrite E;
+    [apply M | exact I | exact I | exact I].
+Qed.
+(* The evaluator's merge tests its ranges first and the machine's does not:
+   where the test fails nothing is said of the machine. *)
 Lemma realizes_merge : forall less less' a b out, (forall a b, realizes (less a b) (less' a b)) ->
   realizes (merge evaluator less a b out) (L.merge less' a b out).
-Proof. intros less less' a b out H. unfold merge, L.merge. realize. apply realizes_merged, H. Qed.
+Proof.
+  intros less less' a b out H. unfold merge, L.merge.
+  repeat (cbv beta iota zeta; lazymatch goal with
+    | |- realizes (chain (sorted_range _ _ _) _) _ => fail
+    | |- _ => first [assumption | solve [eauto 2 with realizing] | realize_step]
+    end).
+  do 2 (apply realizes_tested; [apply NativeCxxSortedMerge.sorted_range_leaves|]). realize. apply realizes_merged, H.
+Qed.
+(* What the test says of the machine, for a host whose merge is to fault
+   where the requirement does not hold. The machine's comparison says no: from
+   the store s it comes to what follows it with `false`, or to the unwinding
+   of a failure to get storage that it paid for, whatever waits. *)
+Definition says_no (c : L.prog bool) (s : state) : Prop :=
+  (exists t, forall k K, comes (Running (c k) K s) (Running (k false) K t)) \/
+  (exists t e, storage_failure e = true /\ forall k K, leads (paid e) (Running (c k) K s) (Unwound e K t)).
+(* Every pair i <= j of the vector a range names is tested so: element j
+   against element i, where they are. *)
+Definition pairs_tested (less : place -> place -> L.prog bool) (r : rv) (s : state) : Prop :=
+  match r with
+  | RLoc p => forall t xs c i j, fetch (memory s) p = Some (VVec t xs) -> lookup (root p) (memory s) = Some c ->
+      i <= j -> j < List.length xs ->
+      says_no (less (extend (generation c) p (PIdx j)) (extend (generation c) p (PIdx i))) s
+  | _ => True
+  end.
+Lemma passed_pairs_tested : forall less less' r s, (forall x y, realizes (less x y) (less' x y)) ->
+  NativeCxxSortedMerge.range_passes less r near s -> pairs_tested less' r s.
+Proof.
+  intros less less' r s R P. destruct r as [|p|]; try exact I. intros t xs c i j F Lc Lij Lj.
+  pose proof (NativeCxxSortedMerge.passed_pair less p near s t xs c i j F Lc
+    (proj1 (NativeCxxSortedMerge.sorted_range_all_pairs less p _ near s) (P _ _ F) i j Lij Lj)) as T.
+  specialize (R (extend (generation c) p (PIdx j)) (extend (generation c) p (PIdx i)) s).
+  destruct (less _ _ near s) as [[u [|]|u e| |]|]; cbv beta iota in T, R; try contradiction.
+  - left. exists u. exact R.
+  - right. exists u, e. split; [exact T | exact R].
+Qed.
+(* A merge of the evaluator that returned or threw: every pair of both ranges
+   is tested by the machine's comparison, in the store of the call. *)
+Theorem merge_pairs_tested : forall less less' a b out s o,
+  (forall x y, realizes (less x y) (less' x y)) ->
+  merge evaluator less a b out near s = Some o ->
+  match o with Returned _ _ | Raised _ _ => True | _ => False end ->
+  pairs_tested less' a s /\ pairs_tested less' b s.
+Proof.
+  intros less less' a b out s o R M O.
+  destruct (NativeCxxSortedMerge.merge_requires _ _ _ _ _ _ _ _ M) as [Pa Pb]; [destruct o; try contradiction; discriminate..|].
+  split; eapply passed_pairs_tested; eassumption.
+Qed.
 Lemma realizes_elements : forall r, realizes (elements r) (L.elements r).
 Proof. intros. unfold elements, L.elements, span_places, L.span_places. realize. Qed.
 Lemma realizes_members_of : forall p, realizes (members_of p) (L.members_of p).

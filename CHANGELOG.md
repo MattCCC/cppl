@@ -2490,6 +2490,9 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   sixteen calls, and one `emplace` of a map became `try_emplace`. The
   refinement now holds for every order of these arguments. Results and errors
   are the same. Five helpers move one value more.
+- Refuse a `std::ranges::merge` of ranges that are not sorted in the model of
+  the library, as C++ does, and prove that the one merge of the kernel runs on
+  sorted ranges.
 - Harden production kernel arithmetic and accounting: check substitution
   and depth successors, hypothesis-distance narrowing, normalization and
   certificate budgets, Builder variable-index casts and signed Wide

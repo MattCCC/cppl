@@ -2,6 +2,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger
   NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxAllocationAgreement NativeCxxAllocationLibrary.
+From CppL Require NativeCxxSortedMerge.
 Import ListNotations.
 Local Open Scope exec_scope.
 
@@ -38,6 +39,17 @@ Proof.
   intros p xs. induction xs as [|x xs IH]; cbn [push_all]; [pair_up|]. apply agree_chain; [apply agree_append; intros; pair_up | intros _; exact IH].
 Qed.
 Hint Resolve agree_push_all : pairs.
+(* The test of a merge returns nothing but the state it was given, so two
+   tests that both return agree, whatever their comparisons are. *)
+Lemma agree_sorted_range : forall less less' p n, agrees d (sorted_range less p n) (sorted_range less' p n).
+Proof.
+  intros less less' p n s.
+  destruct (sorted_range less p n d s) as [o|] eqn:A; [|right; left; exact I].
+  destruct (sorted_range less' p n d s) as [o'|] eqn:B; [|right; right; exact I].
+  destruct (NativeCxxSortedMerge.sorted_range_leaves _ _ _ _ _ _ A) as [->|[->| ->]]; [|right; left; exact I..].
+  destruct (NativeCxxSortedMerge.sorted_range_leaves _ _ _ _ _ _ B) as [->|[->| ->]]; [left; reflexivity | right; right; exact I..].
+Qed.
+Hint Resolve agree_sorted_range : pairs.
 Lemma agree_merge : forall less less' a b out, (forall a b, agrees d (less a b) (less' a b)) ->
   agrees d (merge E less a b out) (merge F less' a b out).
 Proof. intros less less' a b out L. unfold merge. pair_up. apply agree_merged, L. Qed.

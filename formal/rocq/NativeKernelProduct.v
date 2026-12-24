@@ -6,6 +6,7 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials NativeKernelSizes NativeKernelDescriptions NativeKernelArithmetic
   NativeKernelCells NativeKernelReader NativeKernelWork NativeKernelTreeCopies.
+From CppL Require NativeCxxSortedMerge NativeKernelSortedFactors.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -64,6 +65,38 @@ Proof.
 Qed.
 End Merge.
 
+(* ------------------------------------------------------------------------ *)
+(* std::ranges::merge requires each range to be sorted by the comparison, and
+   the merge of the model tests it (NativeCxxMachine.sorted_range). A sorted
+   list of factors passes on every platform, with the store and the counter
+   as they were. *)
+Section Range.
+Variables (M : heap) (less : place -> place -> exec bool) (p : place) (t : rty) (a : list term).
+Hypothesis Fp : fetch M p = Some (VVec t (map enc_of_term a)).
+Hypothesis Less : forall x y pa pb n, below n M -> In x a -> In y a -> fetch M pa = Some (enc_of_term x) -> fetch M pb = Some (enc_of_term y) ->
+  pure (less pa pb) M n (fun c => c = tlt x y) only_allocation.
+
+Lemma wp_sorted_terms : forall n (Q : state -> unit -> Prop) E,
+  below n M -> NativeKernelSortedFactors.sorted_factors a -> Q (State M n) tt ->
+  wp (sorted_range less p (List.length (map enc_of_term a))) Q E (State M n).
+Proof.
+  intros n Q E B Sa HQ. apply NativeCxxSortedMerge.wp_sorted_range; [|exact HQ].
+  intros i j Lij Lj. rewrite length_map in Lj.
+  destruct (nth_error a i) as [x|] eqn:Ni; [|apply nth_error_None in Ni; lia].
+  destruct (nth_error a j) as [y|] eqn:Nj; [|apply nth_error_None in Nj; lia].
+  destruct (place_current M p _ Fp) as (c & Lp & Cp).
+  unfold comes_before. apply wp_chain. eapply wp_part_at; [exact Lp | exact Cp|]. apply wp_chain. eapply wp_part_at; [exact Lp | exact Cp|].
+  eapply wp_pure; [apply (Less y x) | |].
+  - exact B.
+  - exact (nth_error_In _ _ Nj).
+  - exact (nth_error_In _ _ Ni).
+  - eapply fetch_extend; [exact Lp | exact Fp |]. cbn [step_get]. rewrite nth_error_map, Nj. reflexivity.
+  - eapply fetch_extend; [exact Lp | exact Fp |]. cbn [step_get]. rewrite nth_error_map, Ni. reflexivity.
+  - intros n' c' _ ->. exact (Sa i j x y Lij Ni Nj).
+  - intros n' e _ X. exact X.
+Qed.
+End Range.
+
 Lemma wp_push_terms : forall refuse c t rest ts xs g n (Q : state -> unit -> Prop) E,
   (forall g' n', n <= n' ->
     Q (State ((c, Cell g' (VVec t (xs ++ map enc_of_term ts))) :: rest) n') tt) ->
@@ -88,8 +121,14 @@ Section Product.
 Variables (refuse : platform) (w : nat) (s : bool) (L : core_limits).
 Hypotheses (S : int_ty_ok w s = true) (W : fits_width w) (Lf : limits_fit L).
 
+(* The run stops at the merge and at each test of its ranges. *)
 Ltac product_run :=
-  repeat (first [spends Lf | (tryif lazymatch goal with |- wp (merged _ _ _ _ _ _ _ _) _ _ _ => idtac end then fail else reader_step) | split_if]).
+  repeat (first [spends Lf
+    | (tryif lazymatch goal with
+             | |- wp (merged _ _ _ _ _ _ _ _) _ _ _ => idtac
+             | |- wp (sorted_range _ _ _) _ _ _ => idtac
+             end then fail else reader_step)
+    | split_if]).
 
 (* The monomials a product runs through, the constant as the one of no factor. *)
 Definition enc_pair (m : mono) : value := VObj 1%positive [(2%positive, enc_factors (fst m)); (3%positive, V_wide (snd m))].
@@ -153,6 +192,14 @@ Proof.
   - destruct (Z.eqb (snd p) 0) in H; [contradiction|]. destruct H as [<-|[]].
     split; [split; [exact I|unfold fits_size; cbn; lia]|exact C].
 Qed.
+(* The factors of a monomial the product runs through are sorted where those
+   of the polynomial are. *)
+Lemma member_sorted : forall p i m, NativeKernelSortedFactors.sorted_keys (fst p) -> nth_error (each p) i = Some m ->
+  NativeKernelSortedFactors.sorted_factors (fst m).
+Proof.
+  intros p i m K H. pose proof (NativeKernelSortedFactors.each_sorted_keys p K) as E.
+  unfold NativeKernelSortedFactors.sorted_keys in E. rewrite Forall_forall in E. exact (E m (nth_error_In _ _ H)).
+Qed.
 
 Definition compare_factor := NativeKernelComparison.compare_spec NativeKernelDescriptions.describe_type_spec.
 #[local] Hint Resolve compare_factor : kernel_specs.
@@ -180,11 +227,12 @@ Lemma product_spec : forall pl q pr pa pb l r z M n,
   fetch M pa = Some (enc_work w s l) -> fetch M pb = Some (enc_work w s r) ->
   lookup q M = Some (Cell 0 (VInt (KU 64) z)) -> fits_word z -> root pr <> q -> root pl <> q -> root pa <> q -> root pb <> q ->
   poly_fits w l -> poly_fits w r ->
+  NativeKernelSortedFactors.sorted_keys (fst l) -> NativeKernelSortedFactors.sorted_keys (fst r) ->
   wp (kernel refuse (here "Reader::product" 0) [RLoc pr; RLoc pa; RLoc pb])
     (fun u x => stepped q M n u /\ expects (RClass C_Work) (enc_work w s) (fun p => poly_fits w p /\ p = pprod (tmod w) l r) x)
     (fun u e => stepped q M n u /\ only_allocation e) (State M n).
 Proof.
-  intros pl q pr pa pb l r z M n B Fr Fl Fa Fb Lq Z Nr Nl Na Nb Pl Pr.
+  intros pl q pr pa pb l r z M n B Fr Fl Fa Fb Lq Z Nr Nl Na Nb Pl Pr Kl Kr.
   assert (Wd : w <= 64) by (destruct (supported_cases w s S) as [[-> _] | ?]; lia).
   assert (Rr : root pr < n) by (exact (fetch_root _ _ _ _ Fr B)).
   assert (Rl : root pl < n) by (exact (fetch_root _ _ _ _ Fl B)).
@@ -240,8 +288,30 @@ Proof.
       | let st := fresh "st" in intros st (z2 & acc2 & g2 & n2 & Z2 & Ln2 & Pacc2 & Eacc2 & ->); rewrite length_map, firstn_all in Eacc2 ]
     end end end.
       all: try solve [product_failure | unfold fits_size, fits_index in *; lia].
+    (* ranges::merge requires each range to be sorted by its comparison, and
+       the factors of a monomial are. *)
+      1: { eapply wp_sorted_terms with (a:=fst lm).
+      1: { cbn [memory]; own_fetch. }
+      1: { intros x y pa' pb' nx Bx Ix Iy Fx Fy.
+           apply every_forall in Tl. rewrite Forall_forall in Tl.
+           pose proof (Tl _ Ix) as Tx. specialize (Tl _ Iy). unfold pure. own_run.
+           all: try solve [leave; reflexivity | leave; assumption | leave; unfold tlt; destruct (tcmp x y); reflexivity].
+      }
+      1: below_tac.
+      1: exact (member_sorted _ _ _ Kl Ei).
+      product_run.
+      eapply wp_sorted_terms with (a:=fst rm).
+      1: { cbn [memory]; own_fetch. }
+      1: { intros x y pa' pb' nx Bx Ix Iy Fx Fy.
+           apply every_forall in Tr. rewrite Forall_forall in Tr.
+           pose proof (Tr _ Ix) as Tx. specialize (Tr _ Iy). unfold pure. own_run.
+           all: try solve [leave; reflexivity | leave; assumption | leave; unfold tlt; destruct (tcmp x y); reflexivity].
+      }
+      1: below_tac.
+      1: exact (member_sorted _ _ _ Kr Ej).
+      product_run.
     (* The comparison passed to ranges::merge uses the source implementation. *)
-      1: { eapply wp_merged with (a:=fst lm) (b:=fst rm).
+      eapply wp_merged with (a:=fst lm) (b:=fst rm).
       1: { cbn [memory]; own_fetch. }
       1: { cbn [memory]; own_fetch. }
       1: { intros x y pa' pb' nx Bx Ix Iy Fx Fy.

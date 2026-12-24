@@ -20,7 +20,7 @@
 From Stdlib Require Import String List ZArith Ascii Bool Arith Lia DecimalString DecimalZ.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeUnrMachine NativeUnrRealize NativeUnrNesting.
-From CppL Require NativeUnrLibrary NativeUnrSource.
+From CppL Require NativeUnrLibrary NativeUnrSource NativeCxxSortedMerge.
 Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 Import ListNotations.
@@ -482,9 +482,24 @@ Proof.
   apply realizes_sequel; [apply realizes_append; intros; realize | intros _; exact IH].
 Qed.
 Hint Resolve realizes_push_all : nested.
+(* The machine does not make the comparisons of the test: no call of theirs
+   waits on its stack. *)
+Lemma realizes_tested : forall A (t : exec unit) (m : exec A) p,
+  NativeCxxSortedMerge.as_found t -> realizes m p -> realizes (t ;; m) p.
+Proof.
+  intros A t m p T M s. destruct (NativeCxxSortedMerge.after_test _ t m near s T) as [[_ E]|[[_ E]|[[_ E]|[_ E]]]]; rewrite E;
+    [apply M | exact I | exact I | exact I].
+Qed.
 Lemma realizes_merge : forall less less' a b out, (forall a b, realizes (less a b) (less' a b)) ->
   realizes (merge evaluator less a b out) (L.merge less' a b out).
-Proof. intros less less' a b out H. unfold merge, L.merge. realize. apply realizes_merged, H. Qed.
+Proof.
+  intros less less' a b out H. unfold merge, L.merge.
+  repeat (cbv beta iota zeta; lazymatch goal with
+    | |- realizes (chain (sorted_range _ _ _) _) _ => fail
+    | |- _ => first [assumption | solve [eauto 2 with nested] | realize_step]
+    end).
+  do 2 (apply realizes_tested; [apply NativeCxxSortedMerge.sorted_range_leaves|]). realize. apply realizes_merged, H.
+Qed.
 Lemma realizes_elements : forall r, realizes (elements r) (L.elements r).
 Proof. intros. unfold elements, L.elements, span_places, L.span_places. realize. Qed.
 Lemma realizes_members_of : forall p, realizes (members_of p) (L.members_of p).

@@ -28,6 +28,9 @@ Print Assumptions NativeCxxCallPoints.runs_keyed.
 Print Assumptions NativeCxxCallPoints.runs_compared_find.
 Print Assumptions NativeCxxCallPoints.runs_compared_emplace.
 Print Assumptions NativeCxxCallPoints.runs_merged.
+Print Assumptions NativeCxxCallPoints.runs_not_before.
+Print Assumptions NativeCxxCallPoints.runs_before_none.
+Print Assumptions NativeCxxCallPoints.runs_sorted_range.
 Print Assumptions NativeCxxCallPoints.runs_merge.
 Print Assumptions NativeCxxCallPoints.runs_then.
 Print Assumptions NativeCxxCallPoints.runs_repeat_at.
