@@ -1585,6 +1585,12 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   texts whether a defaulted member of the library throws. A refusal of a
   function whose layout does change now says what differs (TUBOUND-004,
   `unit_abi_snapshot_test`, `e2e_library_values`).
+- A unit in which OpenMP declares a variant of a function is refused at the
+  variant. OpenMP calls the variant where a call names the function, so a
+  contract could be proven of a function the program did not call
+  (DECLCOVER-021, `negative_openmp_variants`).
+- The body of a verified function may be written in digraphs, `<%` and `%>`
+  (SRCCOMPAT-001, `scenario_lexical_digraphs`).
 - A unit with C++L for an Apple system is compiled with the SDK that
   `-isysroot` names. With `-c` or `-S`, and in a link checked against imported
   records, 1.0.0 and 1.1.0 left the option out of that compile, as if it named

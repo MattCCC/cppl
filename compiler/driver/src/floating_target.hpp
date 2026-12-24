@@ -33,6 +33,12 @@ namespace cppl::driver::detail {
 // evaluated or lets it read the floating-point environment, as written.
 [[nodiscard]] std::optional<std::string> floating_pragma(std::string_view preprocessed);
 
+// `target`, or one that models no floating-point type where `preprocessed` has
+// such a pragma: it changes how the code after it is evaluated, or lets it read
+// the environment, whatever the options say (SPEC.md FLOAT-004).
+[[nodiscard]] clangbridge::FloatingTarget under_pragmas(clangbridge::FloatingTarget target,
+                                                        std::string_view preprocessed);
+
 // `__FLT_EVAL_METHOD__` as the driver expands it for a unit of `language`
 // under `arguments`, or nothing when it could not be asked.
 [[nodiscard]] std::optional<std::string> evaluation_method(const std::string& clang,

@@ -711,4 +711,35 @@ std::vector<std::string> analysis_arguments(const std::vector<std::string>& unit
     return given;
 }
 
+std::optional<std::string> expansion_of(const std::string& clang, const std::vector<std::string>& arguments,
+                                        Language language, std::string_view text) {
+    const ScratchDirectory scratch;
+    const std::filesystem::path probe = scratch.path() / "expansion.cpp";
+    if (scratch.path().empty() || !write_scratch_file(probe, text)) {
+        return std::nullopt;
+    }
+    std::vector<std::string> asked;
+    for (std::size_t index = 0; index < arguments.size();) {
+        const std::size_t end = std::min(arguments.size(), index + 1 + separate_values(arguments[index]));
+        if (!arguments[index].starts_with("-M")) {
+            asked.insert(asked.end(), arguments.begin() + static_cast<std::ptrdiff_t>(index),
+                         arguments.begin() + static_cast<std::ptrdiff_t>(end));
+        }
+        index = end;
+    }
+    asked.insert(asked.end(), {"-Wno-everything", "-x", source_type(language), "-E", "-P", probe.string()});
+    const std::optional<std::string> answer = ask_driver(clang, asked, scratch.path() / "expansion.out");
+    if (!answer.has_value()) {
+        return std::nullopt;
+    }
+    std::string_view value = *answer;
+    while (!value.empty() && (value.back() == '\n' || value.back() == '\r' || value.back() == ' ')) {
+        value.remove_suffix(1);
+    }
+    while (!value.empty() && (value.front() == '\n' || value.front() == ' ')) {
+        value.remove_prefix(1);
+    }
+    return std::string(value);
+}
+
 } // namespace cppl::driver::detail

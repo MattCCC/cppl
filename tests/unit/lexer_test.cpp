@@ -244,6 +244,25 @@ CPPL_TEST(the_longest_punctuator_is_read) {
     CPPL_CHECK_EQ(read, written);
 }
 
+// C++ [lex.digraph], [lex.pptoken]
+// SPEC: SRCCOMPAT-001
+CPPL_TEST(a_digraph_is_read_as_the_bracket_it_stands_for) {
+    const std::string text = "a <% b<:i:> %> c<::d <:::e:> f<::>";
+
+    const TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+
+    std::vector<std::string> read;
+    std::vector<std::string> written;
+    for (const Token& token : stream.tokens()) {
+        if (token.kind == TokenKind::Punctuator) {
+            read.emplace_back(token.text);
+            written.emplace_back(stream.spelling(token.span));
+        }
+    }
+    CPPL_CHECK_EQ(read, (std::vector<std::string>{"{", "[", "]", "}", "<", "::", "[", "::", "]", "[", "]"}));
+    CPPL_CHECK_EQ(written, (std::vector<std::string>{"<%", "<:", ":>", "%>", "<", "::", "<:", "::", ":>", "<:", ":>"}));
+}
+
 // C++ [lex.string], [lex.ccon]
 CPPL_TEST(a_literal_is_one_token_with_its_encoding_prefix) {
     const std::vector<std::string> prefixes = {"", "u8", "u", "U", "L"};

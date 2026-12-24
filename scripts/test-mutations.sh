@@ -631,6 +631,12 @@ library-destruction-deallocation	clang/src/library_destruction.cpp	return found.
 library-destruction-elements	clang/src/library_destruction.cpp	return owning->allocator != at && runs(clang_Type_getTemplateArgumentAsType(type, at));	return owning->allocator != at && owning->allocator == at && runs(clang_Type_getTemplateArgumentAsType(type, at));	^negative_struct_values$
 library-destruction-owned	clang/src/library_destruction.cpp	return runs(owned) || (owned.kind == CXType_Record && deletes_by_program(owned));	return owned.kind == CXType_Record && deletes_by_program(owned);	^negative_struct_values$
 asserting-attribute-type	clang/src/asserting_attributes.cpp	.ends_with("__attribute__((noreturn))")	.starts_with("__attribute__((noreturn))")	^negative_verified_functions$
+openmp-variant-directive	compiler/driver/src/call_variants.cpp	return rest.starts_with("omp") && rest.contains("variant");	return rest.starts_with("omp declare") && rest.contains("variant");	^negative_openmp_variants$
+openmp-variant-attribute	compiler/driver/src/call_variants.cpp	if (openmp && variant) {	if (openmp && variant && false) {	^negative_openmp_variants$
+openmp-variant-by-the-macro	compiler/driver/src/call_variants.cpp	#if __has_cpp_attribute(omp::directive)	#if defined(_OPENMP)	^negative_openmp_variants$
+openmp-variant-without-openmp	compiler/driver/src/call_variants.cpp	return answer == "off" ? std::nullopt : found;	return answer == "off" ? found : found;	^negative_openmp_variants$
+digraph-as-written	compiler/frontend/src/lexer.cpp	token.text = primary_spelling(token.text);	static_cast<void>(primary_spelling(token.text));	^unit_lexer_test$|^negative_openmp_variants$
+digraph-before-a-scope	compiler/frontend/src/lexer.cpp	if (text.starts_with("<::") && 	if (false && text.starts_with("<::") && 	^unit_lexer_test$
 asserting-attribute-const	clang/src/asserting_attributes.cpp	result = "const";	result.reset();	^negative_verified_functions$
 asserting-attribute-pure	clang/src/asserting_attributes.cpp	result = "pure";	result.reset();	^negative_verified_functions$
 asserting-attribute-named	clang/src/asserting_attributes.cpp	if (std::ranges::find(kAsserting, name) != kAsserting.end()) {	if (false && std::ranges::find(kAsserting, name) != kAsserting.end()) {	^negative_verified_functions$

@@ -8,7 +8,8 @@
 #   true_*      a verified function, law or proof of this name must be PROVEN
 #               and have no error in it
 #   false_*     one of this name is wrong: an error names it or stands in it, or
-#               one of its obligations is UNRESOLVED
+#               one of its obligations is UNRESOLVED; in a unit that is to be
+#               refused, it is not proven
 #   // REFUSED: TEXT     the unit is refused with an error that contains TEXT
 #   // STANDARDS: A B    the standards it is read in, c++23 when not stated
 #   // FLAGS: A B        options every command gets
@@ -155,7 +156,7 @@ for standard in "${standards[@]}"; do
             unnamed+=("$name")
         fi
     done < "$run/false"
-    if [ "${#unnamed[@]}" -gt 0 ]; then
+    if [ "${#unnamed[@]}" -gt 0 ] && [ ! -s "$run/refused" ]; then
         report "UNNAMED ${unnamed[*]}: false, and the compiler says nothing about them in $standard"
     fi
     if [ -s "$run/refused" ]; then

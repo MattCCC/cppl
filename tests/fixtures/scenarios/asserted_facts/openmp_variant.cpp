@@ -1,5 +1,6 @@
 // SPEC: DECLCOVER-021, EXPR-022
 // FLAGS: -fopenmp-simd
+// REFUSED: OpenMP may call another function than the one a call names
 // OpenMP replaces the call of `one` by a call of its variant, so the program
 // computes 3 and not 2.
 unsigned other() {

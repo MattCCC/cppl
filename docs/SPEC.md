@@ -14784,7 +14784,10 @@ that no obligation states -- that it does not return, what it reads or writes, w
 its pointers are -- leaves the program undefined, or computing another value, where
 the fact does not hold. An implementation that does not prove the fact MUST refuse
 the attribute on a verified function, on any of its declarations, and one that runs
-code no statement shows, such as `cleanup`, in a verified body. A likelihood
+code no statement shows, such as `cleanup`, in a verified body. It MUST also refuse
+an annotation by which the compiler calls another function than the one a call
+names, such as a variant OpenMP declares, unless it verifies the call against that
+function. A likelihood
 attribute, `[[likely]]` or `[[unlikely]]`, changes nothing a statement computes
 (C++ [dcl.attr.likelihood]): a statement or label it marks is verified as that
 statement or label. Any other statement attribute that an implementation does not

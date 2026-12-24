@@ -36,6 +36,12 @@ namespace cppl::driver::detail {
 // nothing when it cannot be read or is longer than either is.
 [[nodiscard]] std::optional<std::string> read_answer(const std::filesystem::path& path);
 
+// What `text` expands to in a unit of `language` compiled by `clang` with
+// `arguments`, without the blank ends, or nothing when it could not be asked.
+[[nodiscard]] std::optional<std::string> expansion_of(const std::string& clang,
+                                                      const std::vector<std::string>& arguments, Language language,
+                                                      std::string_view text);
+
 // The C++ language mode the driver compiles in, as its `__cplusplus` and its
 // `__STRICT_ANSI__` say: what makes a signed shift's value defined or not
 // (SPEC.md 29.4, ARITH-014).
