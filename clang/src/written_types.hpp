@@ -8,7 +8,8 @@
 // Clang, so only that spelling names one (SPEC.md REFINE-004).
 namespace cppl::clangbridge::detail {
 
-// A type, and the declaration or the expression that writes it.
+// A type, and the declaration or the expression that writes it: the null cursor
+// where none that does is known.
 struct WrittenType {
     CXCursor owner;
     CXType type;
@@ -24,6 +25,6 @@ bool spelled_canonically(CXType written);
 CXType written_array_element(CXType written);
 CXType written_pointee(CXType written);
 CXType first_argument(CXType written);
-CXType written_element_type(CXCursor owner, CXType written);
+WrittenType written_element_type(CXCursor owner, CXType written);
 
 } // namespace cppl::clangbridge::detail

@@ -28,8 +28,12 @@ struct RefinementFailure {
 // applications. Consume only the reference for this written argument.
 std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
     CXCursor declared, CXType written, const RefinementScope& known, std::span<const CXCursor>* applications = nullptr);
+std::expected<std::vector<Refinement>, RefinementFailure> value_refinements(CXCursor declaration,
+                                                                            const RefinementScope& known);
 std::expected<std::vector<Refinement>, RefinementFailure> object_refinements(CXCursor declaration,
                                                                              const RefinementScope& known);
+
+std::vector<Diagnostic> hidden_refinement_refusals(CXTranslationUnit unit, const ParseRequest& request);
 
 std::string unfollowed_spelling(CXType written);
 

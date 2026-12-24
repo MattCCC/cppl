@@ -535,7 +535,7 @@ std::optional<Expr> BodyLowering::make_reference(CXCursor lambda, CXCursor varia
         return lower_object_reference(variable, spelled, type, declaring, rest, depth);
     }
     if (refinements != nullptr) {
-        auto refined = refinements_of(variable, referred, *refinements);
+        auto refined = value_refinements(variable, *refinements);
         if (!refined) {
             return reject(std::move(refined.error().message));
         }
@@ -756,7 +756,7 @@ std::optional<Expr> BodyLowering::bind_arguments(const ClosureCall& call, unsign
         return bind_object(parameter, argument, type, called, locals, following, depth);
     }
     if (refinements != nullptr) {
-        auto refined = refinements_of(parameter, value_type, *refinements);
+        auto refined = value_refinements(parameter, *refinements);
         if (!refined) {
             return reject(std::move(refined.error().message));
         }
@@ -830,7 +830,7 @@ std::optional<Expr> BodyLowering::bind_object(CXCursor parameter, CXCursor argum
     }
     const CXType referred = reference_value_type(written);
     if (refinements != nullptr) {
-        auto refined = refinements_of(parameter, referred, *refinements);
+        auto refined = value_refinements(parameter, *refinements);
         if (!refined) {
             return reject(std::move(refined.error().message));
         }

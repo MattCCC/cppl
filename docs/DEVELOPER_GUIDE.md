@@ -1262,6 +1262,15 @@ has no runtime representation. A dependent application such as `Index<N>` follow
 ordinary C++ template substitution; the refined base declaration must be visible
 at instantiation.
 
+An alias or an alias template may name an application, of a reference to it too:
+through `template <unsigned N> using Slot = Index<10u - N>&;` a `Slot<1u>` refers to an
+`Index<9u>`. Clang does not lead to the application behind a second reference
+(`Slot<1u>&`), a reference named by an alias template that takes a type, or an alias whose
+type carries an attribute: its index is refused as unresolved, and the parameter has to
+name the refinement itself. The base type of a refinement is a type of values: one that is
+a reference or carries a type attribute is refused (`SPEC.md` REFINE-001, REFINE-003,
+REFINE-015).
+
 An index may also be a value known only as a name: a binder of a quantifier, a
 parameter of a Law or proof, or a `const` parameter of a verified function taken by
 value, which a trailing result type may name as well. Both the parameter the index names

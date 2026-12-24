@@ -22,6 +22,7 @@
 #include <array>
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -246,7 +247,7 @@ CPPL_TEST(what_a_sequence_holds_is_read_as_it_is_written) {
         const Unit unit(kSequences, standard);
         for (const auto& [name, spelling] : kHeld) {
             const CXCursor owner = variable(unit, name);
-            const CXType element = detail::written_element_type(owner, clang_getCursorType(owner));
+            const CXType element = detail::written_element_type(owner, clang_getCursorType(owner)).type;
             const std::string shown =
                 element.kind == CXType_Invalid ? std::string() : spelled(clang_getTypeSpelling(element));
             if (shown != spelling) {
@@ -258,8 +259,51 @@ CPPL_TEST(what_a_sequence_holds_is_read_as_it_is_written) {
         // Without the declaration nothing leads to the alias template, and the
         // class states what it holds.
         const CXType written = clang_getCursorType(variable(unit, "by_template"));
-        CPPL_CHECK_EQ(spelled(clang_getTypeSpelling(detail::written_element_type(clang_getNullCursor(), written))),
-                      std::string("unsigned int"));
+        const detail::WrittenType element = detail::written_element_type(clang_getNullCursor(), written);
+        CPPL_CHECK(clang_Cursor_isNull(element.owner) != 0);
+        CPPL_CHECK_EQ(spelled(clang_getTypeSpelling(element.type)), std::string("unsigned int"));
+    }
+}
+
+// The refinement of an element holds at the indices of the application that gives
+// the element. An application in another argument, or of an alias whose type
+// carries an attribute, which libclang passes over, is none of it (SPEC.md
+// REFINE-015).
+CPPL_TEST(the_indices_of_an_element_are_those_of_the_application_that_gives_it) {
+    constexpr std::string_view kIndexed = "template <unsigned n> using Below = unsigned;\n"
+                                          "template <class T> struct Sequence {};\n"
+                                          "template <class T> using Listed = Sequence<T>;\n"
+                                          "template <class, class T> using Second = Sequence<T>;\n"
+                                          "using Nines = Sequence<Below<9u>>;\n"
+                                          "using Marked = Below<7u> [[clang::annotate_type(\"marked\")]];\n"
+                                          "extern Sequence<Below<3u>> plain;\n"
+                                          "extern Listed<Below<4u>> by_argument;\n"
+                                          "extern Nines by_pattern;\n"
+                                          "extern Second<Below<1u>, Marked> behind_an_attribute;\n"
+                                          "extern Second<Below<1u>, Below<2u>> of_two;\n";
+    const std::vector<clangbridge::Selection::Refinement> declared{
+        {.name = "Below", .probe = "__cppl_refine_Below", .index_count = 1, .alias_offset = kIndexed.find("Below")}};
+    const detail::RefinementScope known{declared, {}};
+    struct Indexed {
+        std::string_view variable;
+        std::uint64_t index; // 0 where none is read
+    };
+    constexpr std::array kIndices = {
+        Indexed{"plain", 3},  Indexed{"by_argument", 4}, Indexed{"by_pattern", 9}, Indexed{"behind_an_attribute", 0},
+        Indexed{"of_two", 0},
+    };
+    for (const std::string_view standard : kStandards) {
+        const Unit unit(kIndexed, standard);
+        for (const auto& [name, index] : kIndices) {
+            const CXCursor owner = variable(unit, name);
+            const auto element = detail::sequence_element(owner, clang_getCursorType(owner), &known);
+            CPPL_CHECK_EQ(element.has_value(), index != 0);
+            if (element) {
+                CPPL_CHECK_EQ(element->refinements.size(), std::size_t{1});
+                CPPL_CHECK(element->refinements.front().arguments ==
+                           std::vector{source::RefinementIndex::from_unsigned(index)});
+            }
+        }
     }
 }
 

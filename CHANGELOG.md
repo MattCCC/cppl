@@ -1834,6 +1834,20 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   none of those the unit marks (`SPEC.md` REFINEOBL-001, MODULE-001;
   `negative_imported_offsets`, `e2e_imported_offsets`, `unit_imported_offsets_test`).
   Released 1.1.0 accepts the program.
+- Soundness: an indexed refinement was read at the indices of another application, or not
+  at all. Clang passes over an alias of a reference, and over one whose type carries an
+  attribute, to the type behind it, and the indices were then taken from what the
+  declaration writes first. With `template <unsigned N> using Slot = Below<10u - N>&`, a
+  function writing 8 through a `Slot<9u>`, which refers to a value below 1, was proven, and
+  one returning what a `Slot<1u>&` refers to was proven to return 0. The indices are now
+  those of the application that names the refinement, wherever an alias, an alias template,
+  a default or a scope leads to it, which also makes such a parameter usable at its own
+  index. Where the declaration names the family in another place than its type has it in,
+  it is refused (`SPEC.md` REFINE-015, DEP-002; `negative_index_spellings`,
+  `unit_written_types_test`). A refinement whose base type is a reference or carries a type
+  attribute, to which no use leads, lost its predicate without a word and is refused where
+  it is declared (REFINE-001, REFINE-003). Released 1.1.0 accepts the write, the read
+  through the second reference and those base types.
 - Soundness: a lambda capturing by copy a class parameter the body writes read the
   parameter's current members as the copy, so a write between its creation and its call
   changed what the copy was taken to hold. Such a capture is refused (`SPEC.md`

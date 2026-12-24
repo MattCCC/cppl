@@ -132,7 +132,6 @@ using detail::physical_offset;
 using detail::qualified_name_of;
 using detail::receiver_premises;
 using detail::ReceiverLeaf;
-using detail::reference_value_type;
 using detail::ReferenceModel;
 using detail::refined_library_use;
 using detail::refined_template_argument;
@@ -427,6 +426,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         result.has_errors = result.has_errors || !refusals.empty();
         std::ranges::move(refusals, std::back_inserter(result.diagnostics));
     };
+    if (!result.has_errors)
+        refuse(detail::hidden_refinement_refusals(unit, request));
     Collector collector;
     collector.selection = &request.selection;
     if (!detail::visit_declarations(index, unit, detail::collect, &collector))
@@ -769,8 +770,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         // Clang canonicalizes away, so it is recovered from the written type here
         // (SPEC.md 17.3): a refined parameter carries its predicate into the body,
         // and a refined result states one at every return.
-        const auto attach_refinements = [&](Type& type, CXCursor declaration, CXType written) {
-            auto resolved = refinements_of(declaration, written, definitions.scope);
+        const auto attach_refinements = [&](Type& type, CXCursor declaration, auto resolved) {
             if (resolved) {
                 type.refinements = std::move(*resolved);
             } else {
@@ -779,7 +779,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                                               presumed_location(clang_getCursorLocation(declaration))});
             }
         };
-        attach_refinements(function.result, cursor, clang_getCursorResultType(cursor));
+        attach_refinements(function.result, cursor,
+                           refinements_of(cursor, clang_getCursorResultType(cursor), definitions.scope));
 
         // A member function's implicit object: one reference parameter per
         // leaf, standing before the written ones (SPEC.md CLASS-008). One this
@@ -924,8 +925,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
             Type parameter_type =
                 special ? std::move(*special)
                         : convert_type(written, 0, ReferenceModel::Referent, &definitions.scope, lifetime);
-            attach_refinements(parameter_type, parameter,
-                               source::aliases_storage(passing) ? reference_value_type(written) : written);
+            attach_refinements(parameter_type, parameter, detail::value_refinements(parameter, definitions.scope));
             function.parameters.push_back(
                 Parameter{detail::bridge::parameter_spelling(parameter), std::move(parameter_type), passing});
         }

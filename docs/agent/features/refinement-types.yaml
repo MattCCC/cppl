@@ -163,6 +163,8 @@ tests:
     - tests/negative/imported_offsets.sh
     - tests/negative/pointer_spellings.sh
     - tests/negative/element_spellings.sh
+    # The indices are those of the application that names the refinement.
+    - tests/negative/index_spellings.sh
     - tests/negative/container_refinements.sh
     # Volatile storage beside the capabilities that reach it, which grant no
     # read of it, and what a write of it leaves known and owes.
@@ -204,6 +206,10 @@ tests:
     - tests/fixtures/negative/element_spellings/hidden_members.cpp
     - tests/fixtures/negative/element_spellings/hidden_refinements.cpp
     - tests/fixtures/negative/element_spellings/unfollowed.cpp
+    - tests/fixtures/index_spellings.cpp
+    - tests/fixtures/negative/index_spellings/false_contracts.cpp
+    - tests/fixtures/negative/index_spellings/hidden_bases.cpp
+    - tests/fixtures/negative/index_spellings/other_applications.cpp
     - tests/fixtures/container_refinements.cpp
     - tests/fixtures/negative/container_refinements/changed.cpp
     - tests/fixtures/negative/container_refinements/made.cpp
