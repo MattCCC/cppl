@@ -131,10 +131,11 @@ std::vector<std::string> asking_only(const std::vector<std::string>& arguments) 
     return asked;
 }
 
-// The arguments of the compile job a `clang -###` listing shows, each as the
-// listing quotes it: in double quotes, a quote or backslash inside escaped by
-// a backslash. Nothing when no job compiles (`"-cc1"`).
-std::optional<std::vector<std::string>> compile_job(std::string_view listing) {
+// The arguments of each compile job (`"-cc1"`) a `clang -###` listing shows, in
+// order, each argument as the listing quotes it: in double quotes, a quote or
+// backslash inside escaped by a backslash.
+std::vector<std::vector<std::string>> compile_jobs(std::string_view listing) {
+    std::vector<std::vector<std::string>> jobs;
     std::size_t start = 0;
     while (start < listing.size()) {
         std::size_t end = listing.find('\n', start);
@@ -160,29 +161,35 @@ std::optional<std::vector<std::string>> compile_job(std::string_view listing) {
             }
             job.push_back(std::move(argument));
         }
-        return job;
+        jobs.push_back(std::move(job));
     }
-    return std::nullopt;
+    return jobs;
+}
+
+// The compile jobs Clang runs for a unit of `language` under `arguments`: one,
+// or one for each architecture they name and each stage they have it save.
+// None when it cannot be asked.
+std::vector<std::vector<std::string>> asked_jobs(const std::string& clang, const std::vector<std::string>& arguments,
+                                                 Language language, const std::string& action) {
+    const ScratchDirectory scratch;
+    const auto probe = scratch.path() / (language == Language::ObjectiveCpp ? "mode.mm" : "mode.cpp");
+    if (scratch.path().empty() || !write_scratch_file(probe, ""))
+        return {};
+    // An input or an option that only a link reads is unused here, which fails
+    // the question where the arguments make that warning an error.
+    std::vector<std::string> asked = asking_only(arguments);
+    asked.insert(asked.end(), {"-Qunused-arguments", "-x", source_type(language), action, "-###", probe.string()});
+    const auto listed = scratch.path() / "mode.jobs";
+    const ProcessResult result = run_capturing_stderr(clang, asked, listed);
+    const auto listing =
+        result.started && !result.signaled && result.exit_code == 0 ? read_bounded(listed) : std::nullopt;
+    return listing ? compile_jobs(*listing) : std::vector<std::vector<std::string>>{};
 }
 
 // A probe must identify a single compiler invocation. In particular, never
 // read the first slice of a multi-architecture build as the entire job.
-std::optional<std::vector<std::string>> single_job(const std::string& clang, const std::vector<std::string>& arguments,
-                                                   Language language, const std::string& action) {
-    const ScratchDirectory scratch;
-    const auto probe = scratch.path() / (language == Language::ObjectiveCpp ? "mode.mm" : "mode.cpp");
-    if (scratch.path().empty() || !write_scratch_file(probe, ""))
-        return std::nullopt;
-    std::vector<std::string> asked = asking_only(arguments);
-    asked.insert(asked.end(), {"-x", source_type(language), action, "-###", probe.string()});
-    const auto listed = scratch.path() / "mode.jobs";
-    const ProcessResult result = run_capturing_stderr(clang, asked, listed);
-    if (!result.started || result.signaled || result.exit_code != 0)
-        return std::nullopt;
-    const auto listing = read_bounded(listed);
-    if (!listing || listing->find("\"-cc1\"") != listing->rfind("\"-cc1\""))
-        return std::nullopt;
-    return compile_job(*listing);
+std::optional<std::vector<std::string>> single_job(std::vector<std::vector<std::string>> jobs) {
+    return jobs.size() == 1 ? std::optional(std::move(jobs.front())) : std::nullopt;
 }
 
 // Whether a compile-job option sets Objective-C, block or exception semantics:
@@ -229,7 +236,7 @@ std::string LanguageMode::identity() const {
 
 std::expected<std::string, std::string> objective_c_semantics(const std::string& clang,
                                                               const std::vector<std::string>& arguments) {
-    const auto job = single_job(clang, arguments, Language::ObjectiveCpp, "-fsyntax-only");
+    const auto job = single_job(asked_jobs(clang, arguments, Language::ObjectiveCpp, "-fsyntax-only"));
     if (!job.has_value()) {
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which Objective-C semantics it compiles the program with");
@@ -419,15 +426,13 @@ std::optional<std::string> ask_driver(const std::string& clang, const std::vecto
     return read_bounded(answer);
 }
 
-std::expected<std::string, std::string> deployment_target(const std::string& clang,
-                                                          const std::vector<std::string>& arguments, Language language,
-                                                          const std::string& selected) {
-    if (!selected.contains("-apple-"))
-        return selected;
+namespace {
+
+// The Apple deployment target of a unit's compile job.
+std::expected<std::string, std::string> apple_deployment(const std::optional<std::vector<std::string>>& job) {
     // Clang 22 prints e.g. arm64-apple-macos12.0 for both triple queries,
     // but cc1 and libclang use arm64-apple-macosx12.0.0. Do not normalize
     // strings locally or drop a deployment version or simulator suffix.
-    const auto job = single_job(clang, arguments, language, "-c");
     if (job && job->size() >= 4 && (*job)[1] == "-cc1" && (*job)[2] == "-triple" &&
         std::ranges::count(*job, "-triple") == 1) {
         const auto triple = triple_answer((*job)[3]);
@@ -435,6 +440,16 @@ std::expected<std::string, std::string> deployment_target(const std::string& cla
             return *triple;
     }
     return std::unexpected("could not identify a single Apple deployment target in the Clang compile job");
+}
+
+} // namespace
+
+std::expected<std::string, std::string> deployment_target(const std::string& clang,
+                                                          const std::vector<std::string>& arguments, Language language,
+                                                          const std::string& selected) {
+    if (!selected.contains("-apple-"))
+        return selected;
+    return apple_deployment(single_job(asked_jobs(clang, arguments, language, "-c")));
 }
 
 std::expected<CompileTarget, std::string> compile_target(const std::string& clang,
@@ -482,13 +497,36 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
     }
     target.triple = *triple;
     target.effective = *effective;
-    if (*effective == *triple && triple->contains("-apple-")) {
-        auto deployment = deployment_target(clang, arguments, language, *triple);
-        if (!deployment)
-            return std::unexpected(deployment.error());
-        target.effective = std::move(*deployment);
-    }
     target.configuration_files = configuration_files(*version);
+
+    // SPEC: ARITH-014
+    // The driver's own program replaces an argument that begins with `@` with
+    // those the file holds. One that stands behind an option, as in
+    // `-mllvm=@file` or `-I@file`, it hands on, and the compiler proper
+    // replaces it: the program is compiled with options that the analysis is
+    // made without.
+    const bool apple = *effective == *triple && triple->contains("-apple-");
+    const bool named = std::ranges::any_of(arguments, [](std::string_view arg) { return arg.contains('@'); });
+    const bool hands_on = named || !target.configuration_files.empty();
+    if (apple || hands_on) {
+        const auto jobs = asked_jobs(clang, arguments, language, "-c");
+        if (hands_on) {
+            if (jobs.empty())
+                return std::unexpected("could not check whether Clang's compile job reads a response file");
+            for (const auto& job : jobs) {
+                const auto file = std::ranges::find_if(job, [](std::string_view arg) { return arg.starts_with('@'); });
+                if (file != job.end())
+                    return std::unexpected("Clang compiles it with the arguments that the response file '" + *file +
+                                           "' holds, and the analysis does not read them (SPEC.md ARITH-014)");
+            }
+        }
+        if (apple) {
+            auto deployment = apple_deployment(single_job(jobs));
+            if (!deployment)
+                return std::unexpected(deployment.error());
+            target.effective = std::move(*deployment);
+        }
+    }
 
     // CXXTYPE-008 requires access to the bytes Clang tokenizes. A caller
     // can replace a file or load precompiled definitions before a macro
@@ -499,11 +537,12 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
         const auto listed = scratch.path() / "source.jobs";
         if (!write_scratch_file(probe, ""))
             return std::nullopt;
-        asked.insert(asked.end(), {"-E", "-###", "-x", source_type(language), probe.string()});
+        asked.insert(asked.end(), {"-Qunused-arguments", "-E", "-###", "-x", source_type(language), probe.string()});
         const auto result = run_capturing_stderr(clang, asked, listed);
         const auto listing =
             result.started && !result.signaled && result.exit_code == 0 ? read_bounded(listed) : std::nullopt;
-        return listing ? compile_job(*listing) : std::nullopt;
+        auto jobs = listing ? compile_jobs(*listing) : std::vector<std::vector<std::string>>{};
+        return jobs.empty() ? std::nullopt : std::optional(std::move(jobs.front()));
     };
     if (!target.configuration_files.empty() || std::ranges::any_of(arguments, [](std::string_view arg) {
             return arg.contains("vfsoverlay") || arg.contains("remap-file") || arg.contains("include-pch") ||

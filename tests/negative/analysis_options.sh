@@ -239,6 +239,40 @@ refuse response_other "$response" "$other" @other.rsp
 refuse response_as_value "$response" "$other" -Xanalyzer @other.rsp -w
 same_as_clang response_ordinary @other.rsp
 
+# One that stands behind an option the driver's own program hands on, and the
+# compiler proper replaces it: the file makes `char` unsigned, in the spelling
+# the compiler proper has. In whatever option it stands, on the command line or
+# in a configuration file, the unit is refused.
+printf -- '%s\n' -inline-threshold=100 -fno-signed-char > nested.rsp
+printf -- '-mllvm=@%s\n' "$run/nested.rsp" > nested.cfg
+nested="is not verified: Clang compiles it with the arguments that the response file '@[^']*nested.rsp' holds"
+refuse nested_host "$nested" "$host" -mllvm=@nested.rsp
+refuse nested_other "$nested" "$other" -mllvm=@nested.rsp
+refuse nested_for_host "$nested" "$host" -Xarch_host -mllvm=@nested.rsp
+refuse nested_directory "$nested" "$host" -I@nested.rsp
+refuse nested_configured "$nested" "$host" --config="$run/nested.cfg"
+"$CPPL" ordinary.cpp -mllvm=@nested.rsp -o nested_ordinary
+"$CLANG" ordinary.cpp -mllvm=@nested.rsp -o nested_ordinary.clang
+[ "$(./nested_ordinary)" = "$(./nested_ordinary.clang)" ] ||
+    fail "a unit without C++L was not compiled as clang++ compiles it under -mllvm=@nested.rsp"
+# A name that holds the character elsewhere is no such file.
+mkdir include@2
+accept nested_name "$host" -Iinclude@2
+# A library that only the link reads leaves the question to be answered.
+accept nested_name_linked "$host" -Werror -Iinclude@2 -lm
+# With each stage saved the compile is several jobs, and each is read. Apple's
+# deployment target is read from one alone.
+if [ "$(uname -s)" != Darwin ]; then
+    accept nested_name_saved "$host" -save-temps -Iinclude@2
+    refuse nested_saved "$nested" "$host" -save-temps -mllvm=@nested.rsp
+fi
+# A driver that does not say what it runs leaves the question open.
+printf '#!/usr/bin/env bash\nfor given in "$@"; do [ "$given" != "-###" ] || exit 1; done\nexec "%s" "$@"\n' \
+    "$CLANG" > silent-clang++
+chmod +x silent-clang++
+refuse nested_unanswered "is not verified: could not check whether Clang's compile job reads a response file" \
+    "$host" "--cppl-clang=$run/silent-clang++" -Iinclude@2
+
 override="is not verified: the environment variable CCC_OVERRIDE_OPTIONS is set"
 export CCC_OVERRIDE_OPTIONS="+$other_char"
 refuse override_host "$override" "$host"

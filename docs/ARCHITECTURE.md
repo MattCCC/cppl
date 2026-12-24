@@ -4013,9 +4013,10 @@ values and the next. Which arguments are an option's values is read from Clang
 22's option table (`driver::separate_values`), so no option takes another
 argument as its value in the analysis and not in the compile. What the
 driver's own program edits before it reads its arguments, libclang never sees:
-a unit with C++L is refused when an argument names a response file (`@file`) or
-`CCC_OVERRIDE_OPTIONS` is set, and a unit without C++L is compiled as the driver
-compiles it.
+a unit with C++L is refused when an argument names a response file (`@file`),
+also behind an option that the driver hands to the compiler proper
+(`-mllvm=@file`), or `CCC_OVERRIDE_OPTIONS` is set, and a unit without C++L is
+compiled as the driver compiles it.
 
 On a native C build with a C standard and implicit `.c` or `.i` inputs,
 the final invocation selects Clang's C driver mode before any explicit

@@ -1495,6 +1495,10 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   check that each is bound to an object it links. Every argument after `--`
   names an input, one spelled like an option too (BIND-004, ARITH-014,
   `negative_link_binding`, `negative_analysis_options`).
+- A response file that stands behind an option (`-mllvm=@file`, `-I@file`)
+  refuses a unit with C++L, as one named alone does. The Clang driver hands such
+  a file on, and the compiler proper compiled the program with the options it
+  holds, which the analysis never read (ARITH-014, `negative_analysis_options`).
 - A unit states a mathematical Law of another one without its proof. With the
   interface of that unit the Law takes the claims of the proof, which are
   written anew at their places in this unit, read by the reader and checked by
