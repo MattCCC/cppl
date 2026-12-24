@@ -3715,7 +3715,7 @@ the existing libclang trust boundary (TCB-ABI-001, ABI-001).
 
 **[TCB-ABI-002]** Cross-language/foreign ABI assumptions MUST be explicit in compatibility/trust metadata where they affect verified behavior.
 
-For each verified function of external linkage this implementation also compares two observations of the ABI. The erased bytes are parsed once more by Clang without any C++L, for the same target, and the observed symbol, calling convention, parameter and result types, sizes, alignments, field and base offsets, virtual overrides and enumeration types (`clang/src/abi_snapshot.hpp`) must equal those of the analysed declaration. A difference or an unresolved layout refuses the compile. This detects a lowering that changed a declaration. Both observations come from the same Clang, so it is no proof that the native backend implements the ABI (TCB-ABI-001).
+For each verified function of external linkage this implementation also compares two observations of the ABI. The erased bytes are parsed once more by Clang without any C++L, for the same target, and the observed symbol, calling convention, parameter and result types, sizes, alignments, field and base offsets, virtual overrides and enumeration types (`clang/src/abi_snapshot.hpp`) must equal those of the analysed declaration. The exception specification of a member that its class defaults without writing one is left out of both: Clang works it out only once something asks for it, and it follows from the members and bases, which are compared. A difference or an unresolved layout refuses the compile. This detects a lowering that changed a declaration. Both observations come from the same Clang, so it is no proof that the native backend implements the ABI (TCB-ABI-001).
 
 ---
 

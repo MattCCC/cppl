@@ -855,7 +855,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             if (!expected || !actual || count != 1 || !expected->abi_snapshot || !actual->abi_snapshot ||
                 expected->linkage_name != actual->linkage_name || *expected->abi_snapshot != *actual->abi_snapshot) {
                 report(engine, diagnostics::Category::UnsupportedSemantics,
-                       "the erased runtime ABI of '" + entry.symbol + "' does not match the verified definition");
+                       "the erased runtime ABI of '" + entry.symbol + "' does not match the verified definition" +
+                           abi_difference(expected, actual));
                 outcome.failed = true;
                 return outcome;
             }

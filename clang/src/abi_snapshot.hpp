@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -41,7 +42,7 @@ class AbiSnapshot {
                 return std::nullopt;
         }
         source::Hasher hasher;
-        hasher.update_field("cppl-clang-signature-v1");
+        hasher.update_field("cppl-clang-signature-v2");
         for (const auto& observed : fields_)
             hasher.update_field(observed);
         return hasher.finish();
@@ -231,6 +232,47 @@ class AbiSnapshot {
                                                                       : known;
     }
 
+    // Whether the first declaration of `member` writes an exception
+    // specification. One whose tokens Clang does not give may do so.
+    static bool states_exceptions(CXCursor member) {
+        const auto first = clang_getCanonicalCursor(member);
+        const auto unit = clang_Cursor_getTranslationUnit(first);
+        CXToken* tokens = nullptr;
+        unsigned count = 0;
+        clang_tokenize(unit, clang_getCursorExtent(first), &tokens, &count);
+        struct Cleanup {
+            CXTranslationUnit unit;
+            CXToken* tokens;
+            unsigned count;
+            ~Cleanup() {
+                clang_disposeTokens(unit, tokens, count);
+            }
+        } cleanup{unit, tokens, count};
+        if (count == 0 || count > 4096 || tokens == nullptr)
+            return true;
+        for (unsigned i = 0; i < count; ++i) {
+            const auto text = bridge::take(clang_getTokenSpelling(unit, tokens[i]));
+            if (text == "noexcept" || text == "throw")
+                return true;
+        }
+        return false;
+    }
+
+    // The type of a member function and what it says of exceptions. A member
+    // defaulted where it is declared gets that from the members and bases of its
+    // class, and Clang works it out only once something asks for it, which one of
+    // two units may do and the other not. Those members and bases are observed in
+    // both, so nothing is lost where it is observed as implied.
+    static std::pair<std::string, std::string> signature_of(CXCursor member) {
+        auto spelling = bridge::take(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(member))));
+        if (!first_defaulted(member) || states_exceptions(member))
+            return {std::move(spelling), std::to_string(clang_getCursorExceptionSpecificationType(member))};
+        constexpr std::string_view none = " noexcept";
+        if (spelling.ends_with(none))
+            spelling.resize(spelling.size() - none.size());
+        return {std::move(spelling), "implied"};
+    }
+
     // A use in just one unit can instantiate a storage constructor's
     // dependent noexcept. Bind that constructor to its template declaration
     // in both units. Only a nullary constructor inside a library sequence
@@ -253,8 +295,8 @@ class AbiSnapshot {
                        field(signature);
             }
         }
-        return field(bridge::take(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(member))))) &&
-               field(std::to_string(exception));
+        auto [signature, exceptions] = signature_of(member);
+        return field(std::move(signature)) && field(std::move(exceptions));
     }
 
     bool type(CXType written, unsigned depth, bool direct_argument = false, bool storage = false) {
@@ -514,15 +556,15 @@ class AbiSnapshot {
             if (!clang_CXXMethod_isVirtual(member))
                 continue;
             ++virtual_count;
+            auto [type_of_member, exceptions] = signature_of(member);
             if (!field("virtual") || !field(identity_of(member)) ||
-                !field(bridge::take(clang_Cursor_getMangling(member))) ||
-                !field(bridge::take(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(member))))) ||
+                !field(bridge::take(clang_Cursor_getMangling(member))) || !field(std::move(type_of_member)) ||
                 !field(std::to_string(clang_CXXMethod_isPureVirtual(member))) || !attributes(member))
                 return false;
             const auto signature = clang_getCanonicalType(clang_getCursorType(member));
             if (signature.kind != CXType_FunctionProto ||
                 !field(std::to_string(static_cast<unsigned>(clang_getFunctionTypeCallingConv(signature)))) ||
-                !field(std::to_string(clang_getExceptionSpecificationType(signature))) ||
+                !field(std::move(exceptions)) ||
                 !field(std::to_string(static_cast<unsigned>(clang_Type_getCXXRefQualifier(signature)))) ||
                 !field(std::to_string(clang_CXXMethod_isConst(member))) ||
                 !field(std::to_string(clang_isFunctionTypeVariadic(signature))))
