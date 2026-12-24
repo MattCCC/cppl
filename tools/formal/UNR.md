@@ -598,8 +598,11 @@ These theorems have three premises beyond the representation of the buffer.
   `push_back_copy_runs`, `push_back_copy_any` and `push_back_move_runs`. No
   statement about a host is built from them yet. The host of FrameBuffer will
   state the premise where `fit` stands now, and `docs/TRUST.md` records it
-  with that theorem, beside a test that reads the limits of the host's library
-  and asks its allocator for such a block.
+  with that theorem. `kernel_platform_premises_test` reads the limits of the
+  host's library and of the buffer and asks the host's allocator for such a
+  block, except under a sanitizer, whose allocator ends the process there. A
+  pass is evidence about the machine that runs the test and discharges
+  nothing.
 
   The count of a `reserve` needs a second fact. The kernel has one `reserve`
   of a FrameBuffer: a buffer of `Proposition` is asked for as many elements as
@@ -625,8 +628,8 @@ These theorems have three premises beyond the representation of the buffer.
   sequence of `ArithmeticFact` of a run lie within that distance, the table of
   the kernel's classes with the member of `ArithmeticFact` in it, and the
   theorem that uses both for the `reserve`. No theorem takes the premise yet.
-  It goes to `docs/TRUST.md` with the host's theorem, beside a test that
-  compares the two sizes on the host.
+  It goes to `docs/TRUST.md` with the host's theorem. The same test compares
+  the two sizes on the host when it is compiled.
 * The cell is one the host holds as a buffer, and the host's invariant `kept`
   holds. `kept` says that the cells of client code have distinct names below
   the counter, that every cell of `owned` is a represented buffer, that no two
