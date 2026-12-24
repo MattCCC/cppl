@@ -1448,6 +1448,40 @@ is the same relation with the induction the proofs go by (`stands_lies`,
 `NativeUnrSpecialCode.table_called` carries the contracts of the members of a
 table over to this machine.
 
+### What is proved of a Context inside a container
+
+A caller may keep a Context in a vector, an optional or an owning pointer and
+extend it there. In the machine such a place carries the generation of its cell,
+and `define` writes to its object twice, so the machine has no run of it there,
+though C++ has. `NativeKernelLent.lent` is the way a caller calls the kernel for
+such a place: the function runs on the Context as on an object of its own, and a
+Context it wrote to is put back, its definitions under a name not used before.
+That rule is read and not proved; no definition of the machine changes. For a
+call through it:
+
+* `NativeKernelLentDefine.lent_define_refines` and `lent_define_terminates`:
+  `define` ends, and it leaves the extended Context at the caller's place and
+  the rest of the store as it was, or the Context as it was.
+  `lent_define_builds`: what it leaves was built by `define`, so the next call
+  has its premises.
+* `NativeKernelLentCheck.lent_check_exact`, `lent_check_sound` and
+  `lent_check_terminates`: `check` ends as it does for a Context of its own, and
+  what it publishes holds in every model of the definitions.
+* `NativeKernelLentPlaces.definitions_end`: every place into the definitions
+  that was found before the call reads nothing after it, as the references and
+  iterators of a vector that has grown are invalid in C++.
+  `apart_reads_as_before` and `holders_stay` say what stays.
+* `NativeKernelLentCallers.lent_middle_lendable` and
+  `lent_middle_revision_is_new`: a call in the middle of a caller's run has the
+  premises of these theorems, and the revision it issues is new.
+* `NativeUnrLent.loan_begins` and `check_loan_begins`: the call inside is a
+  start of the host, so `kernel_refined` speaks of it.
+
+`NativeKernelLentWitnesses.callers_run` computes twelve callers written in C++.
+Those that extend a Context in a container have no run without `lent` and the
+one of C++ with it, and the two that read what C++ has ended have none either
+way.
+
 ## Object-code evidence
 
 Run `bash tools/formal/verify_native_unr_arm.sh` from the repository root
@@ -1493,7 +1527,7 @@ The three relations between a host and the model are recorded as discharged in
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
 `AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer`,
 `AuditUnrBufferRuns`, `AuditUnrTable`, `AuditUnrTableRuns`,
-`AuditUnrTableKernel`, `AuditUnrSpecial`, `AuditUnrOpaque`,
+`AuditUnrTableKernel`, `AuditUnrSpecial`, `AuditLent`, `AuditUnrOpaque`,
 `AuditUnrMarks`, `AuditUnrNesting`, `AuditUnrStopped`,
 `AuditAddressSpace` and `AuditMembers`. New statements are reviewed through the
 ordinary lock process. The full formal, native, replay and completion gates on a
