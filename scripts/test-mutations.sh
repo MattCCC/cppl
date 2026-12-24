@@ -3240,7 +3240,7 @@ format-short-induction-in-an-arm-given	compiler/formatter/src/format_arms.cpp	st
 format-assumption-laid-out	compiler/formatter/src/format_arms.cpp	if (statement.kind == frontend::ProofStatementKind::Assume) {	if (false && statement.kind == frontend::ProofStatementKind::Assume) {	^formatter_test$
 format-no-space-before-an-assumptions-end	compiler/formatter/src/format_arms.cpp	header.pop_back();	static_cast<void>(header);	^formatter_test$
 format-assumptions-end-below-a-line-comment	compiler/formatter/src/format_arms.cpp	if (!ends_in_line_comment(text, comments, last)) {	if (true) {	^formatter_test$
-format-name-as-wide-as-its-last-line	compiler/formatter/src/format_clang.cpp	fill(std::max(span.offset, text.find_first_not_of(" \t", line)), last, 'x');	fill(line < last ? span.offset : last, last, 'x');	^formatter_test$
+format-name-as-wide-as-its-last-line	compiler/formatter/src/format_clang.cpp	fill(line > span.offset ? behind : span.offset, last, 'x');	fill(behind > last ? behind : span.offset, last, 'x');	^formatter_test$
 format-pure-specifier-after-the-clauses	compiler/formatter/src/format_clauses.cpp	return next == ';' ? "" : " ";	return next == ';' || next == '=' ? "" : " ";	^formatter_test$
 format-mem-initializers-begin-a-line	compiler/formatter/src/format_clauses.cpp	if (next == ':' || ends_in_line_comment(	if (ends_in_line_comment(	^formatter_test$
 format-mem-initializers-measured-from-their-line	compiler/formatter/src/format.cpp	statements.push_back({block, CpplStatement::Form::Clauses});	static_cast<void>(block);	^formatter_test$
