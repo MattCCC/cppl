@@ -1246,7 +1246,9 @@ leave it fails normalization with `NormalizationBudgetExhausted` ("an integer of
 @Z leaves the magnitude 2^127 - 1 the core holds"), and the arithmetic
 translation, which normalizes every term it reads, rejects with it. Every bound, when exceeded, rejects the evidence (`TRUST.md`
 TCB-CORE-007): exhausting a resource is never success and never an assumption.
-The compiler checks every obligation with the defaults.
+The compiler checks every obligation with the defaults. `kernel_limits_test`
+checks each limit at its amount and one past it, and over generated derivations
+that evidence accepted under a limit is accepted under every greater one.
 
 The functions below `check` and `Context::define` recurse as deep as the
 arguments are nested, so the thread that makes the call needs stack in
@@ -1302,7 +1304,7 @@ proves nothing about soundness (`TRUST.md` TCB-TEST-001).
   `adversarial_kernel_test.cpp`, `malformed_test.cpp`, `induction_test.cpp`,
   `existential_test.cpp`, `integer_domain_test.cpp`, `arithmetic_test.cpp`,
   `float_test.cpp`, `int_facts_test.cpp`,
-  `definedness_test.cpp`, `paths_test.cpp`,
+  `definedness_test.cpp`, `paths_test.cpp`, `limits_test.cpp`,
   `value_model_test.cpp` and `evidence_regression_test.cpp` state, rule by rule,
   valid evidence that must be accepted and the nearest invalid evidence that
   must be rejected: wrong binders, wrong sides, forged hypotheses, capture,
@@ -1696,11 +1698,11 @@ by it, so the M2 premise is discharged. Its remaining conditions are on the
 interpretation, not the checker: it gives each admitted definition the meaning
 of its body, as it already gives each observation and call a value of its type.
 Termination is by construction: unfolding is bounded by fuel, where the kernel
-bounds it by the limits of section 14. One table of 197 terms,
+bounds it by the limits of section 14. One table of terms,
 `tests/kernel/normalization_edges.tsv`, ties the model's computation to the
 kernel's: every primitive at widths 1 to 64, signed and unsigned, at the edges
 of its type (wrapping at the maximum and minimum, the least signed value over
--1, division and remainder by zero, narrowing and sign-changing conversion), the
+-1, division and remainder by zero, conversion between every two of the types), the
 folds that hold for every value of a variable (`x - x`, `x * 0`, `x + x` at
 width 1, comparisons against the bounds, equal selection arms, `x / 1`, `x % 0`),
 and every primitive typed at `@Z` past the machine widths' edges, up to the magnitude
@@ -1779,7 +1781,7 @@ kernel keeps it, its variables merged, in increasing order and with nonzero
 coefficients; either side disagreeing with a row fails.
 
 A third, `tests/kernel/check_edges.tsv`, ties the model's checker to the
-kernel's: 193 propositions, each with evidence and whether the checker accepts
+kernel's: propositions, each with evidence and whether the checker accepts
 it. Every rule has an acceptance and its near misses: a binder, hypothesis,
 side, restatement, motive, premise, witness or certificate that is wrong in
 exactly one place, a hypothesis out of scope or shifted wrongly under a binder
@@ -1805,15 +1807,21 @@ case analysis on a boolean, refused with its cases traded; and induction over
 a guarded natural, also under a further binder and after a premise, refused
 where the guard is absent, names another variable, is inside a premise, a
 conjunction or an existential, or is stated at a signed machine integer, and
-where the step does not suppose it.
+where the step does not suppose it; an instance that a capture would change;
+each rule offered for the connective of another; a motive that leaves its hole
+unused; a literal, an operand and a part of a proposition of the wrong type or
+out of range; and a certificate of no weight, scaled, or naming a constraint the
+system lacks.
 `kernel_check_edges_test` checks each with
 the kernel, and `tools/formal/check.sh` states each verdict as an `Example` of
 the model's `check`, with its normalizer and its translation, proven by
 computation.
 
 A fourth, `tests/kernel/float_edges.tsv`, ties the float evaluation of
-section 9 to the IEEE 754 model: 83 operations on encodings, with the vectors
-of `formal/rocq/FloatExamples.v` among them. It has a row for every float
+section 9 to the IEEE 754 model: operations on encodings, with the vectors
+of `formal/rocq/FloatExamples.v` among them and every operation and comparison on
+every two of the special values, as a processor that follows IEEE 754 computes
+them. It has a row for every float
 primitive and for the canonicity of a literal: the ties of rounding, overflow
 at exactly half a spacing past the largest value, subnormal results and the
 signs they keep, the infinities, NaN and the signed zeros as operands,
