@@ -92,7 +92,7 @@ refuse optional_payload_wrong_member \
 # SPEC: STDMODEL-003, ARITH-008
 # A payload converted from a wider integer owes that the value fits.
 refuse optional_payload_narrowed \
-    "optional_payload_narrowed.cpp:12:12: error [kernel-rejection]: an operation in verified function 'narrowed' is not shown to have defined behavior: unrepresentable conversion: 'a#0' of type 'long' is not shown to be a value of 'int'"
+    "optional_payload_narrowed.cpp:11:12: error [kernel-rejection]: an operation in verified function 'narrowed' is not shown to have defined behavior: unrepresentable conversion: 'a#0' of type 'long long' is not shown to be a value of 'int'"
 # SPEC: STDMODEL-003, ARITH-011
 # A pure body's read is no definition's, and owes its state as a body's does.
 refuse optional_payload_in_definition "optional_payload_in_definition.cpp:12:12: $(owed payload 'std::optional::operator*')"

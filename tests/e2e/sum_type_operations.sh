@@ -30,13 +30,16 @@ expect() {
 erased() {
     local fixture="$1" standard="$2"
     shift 2
+    # The text of the unit alone: a header of the library may use any word.
+    awk -v unit="/$fixture" '/^# [0-9]+ "/ { split($0, part, "\""); own = substr(part[2], length(part[2]) - length(unit) + 1) == unit; next } own' \
+        "$run/runtime.cpp" > "$run/own.cpp"
     for written in "$@"; do
-        if ! grep -Fq -e "$written" "$run/runtime.cpp"; then
+        if ! grep -Fq -e "$written" "$run/own.cpp"; then
             echo "the runtime program of $fixture lost: $written" >&2
             exit 1
         fi
     done
-    if grep -Eq '\b(verified|ensures|expects|invariant|cases|some|none|abort|__builtin_trap)\b' "$run/runtime.cpp"; then
+    if grep -Eq '\b(verified|ensures|expects|invariant|cases|some|none|abort|__builtin_trap)\b' "$run/own.cpp"; then
         echo "formal syntax or a runtime check survived the erasure of $fixture" >&2
         exit 1
     fi

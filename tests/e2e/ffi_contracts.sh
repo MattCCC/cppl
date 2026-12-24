@@ -41,7 +41,8 @@ for language in c cpp; do
     "$vir" evidence < model > proof
     "$clang" --no-default-config "${flags[@]}" -nostdinc -Werror -O0 -c "$source" -o api.o
     "$clang" --no-default-config "${flags[@]}" -I"$examples" -Werror -c "$caller" -o caller.o
-    "$clang" --no-default-config caller.o api.o -o client
+    # The link alone needs what a configuration file says of the system libraries.
+    "$clang" caller.o api.o -o client
     ./client
     bind="bind-$language"
     args=("$source" "$spec" model proof api.o)

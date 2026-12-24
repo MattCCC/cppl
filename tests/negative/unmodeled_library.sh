@@ -20,6 +20,8 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/unmodeled-library.XXXXXX")
 
+source "$(dirname "$0")/../support/libcxx.sh"
+
 fail() {
     echo "$1" >&2
     exit 1
@@ -416,6 +418,8 @@ CPP
 check
 
 # SPEC: STDOBL-028
+# libc++ has no std::move_only_function.
+if [ -z "$(libcxx_binding "$CLANG" -std=c++23)" ]; then
 begin library23_move_only c++23 <<'CPP'
 #include <functional>
 CPP
@@ -431,3 +435,4 @@ verified int moved_callable(std::move_only_function<int(int)>& f, int x)
 
 CPP
 check
+fi

@@ -4,6 +4,10 @@
 #include <utility>
 
 #if __cplusplus < 201103L
+// libc++ gives C++98 one of these names as a macro.
+#ifdef nullptr
+#undef nullptr
+#endif
 // C++98/03 allow all these names and require the space between closing angles.
 template <class T> struct constexpr {
     T value;

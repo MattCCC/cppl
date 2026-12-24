@@ -31,6 +31,11 @@ fail() {
     exit 1
 }
 
+source "$(dirname "$0")/../support/libcxx.sh"
+# With libc++ a claim that uses a model rests on its release too (TCB-LIB-022).
+binding=$(libcxx_binding "$CLANG" -std=c++20)
+binding="${binding% model}"
+
 # One line per claim of a JSON trust report: its kind and subject, then each
 # category of its closure. An entry reached only through what the claim uses is
 # marked '~'; an imported contract lists, in brackets, what its record rests on.
@@ -123,6 +128,12 @@ agree() {
 # expect_closures <JSON report>: the closures follow on stdin, in report order.
 expect_closures() {
     closures "$1" > "$1.closures"
+    if [ -n "$binding" ]; then
+        grep -Fq ",$binding" "$1.closures" || ! grep -Fq 'models:std::' "$1.closures" ||
+            fail "no claim of $(basename "$1") rests on $binding"
+        sed "s/,$binding\\( model\\)\\{0,1\\}~\\{0,1\\}//g" "$1.closures" > "$1.common"
+        mv "$1.common" "$1.closures"
+    fi
     if ! diff -u /dev/stdin "$1.closures" > "$1.diff"; then
         cat "$1.diff" >&2
         fail "the closures of $(basename "$1") are not the ones the fixture is built to have"

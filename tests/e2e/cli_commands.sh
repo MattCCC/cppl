@@ -59,10 +59,12 @@ false_law="$FIXTURES/false_law.cpp"
 division="$FIXTURES/negative/arith_division_by_zero.cpp"
 
 # --- build: the compile `cppl` runs without a command ------------------------
-expect 0 plain -std=c++20 "$identity" -o plain.bin
-expect 0 build build -std=c++20 "$identity" -o build.bin
-cmp -s plain.bin build.bin || fail "'cppl build' produced another program than 'cppl'"
-[ "$(./build.bin)" = 41 ] || fail "the program 'cppl build' produced does not run"
+# A linker may write the name of the program into it, so both have the same.
+mkdir by-default by-build
+expect 0 plain -std=c++20 "$identity" -o by-default/program
+expect 0 build build -std=c++20 "$identity" -o by-build/program
+cmp -s by-default/program by-build/program || fail "'cppl build' produced another program than 'cppl'"
+[ "$(./by-build/program)" = 41 ] || fail "the program 'cppl build' produced does not run"
 expect 1 build_false build -std=c++20 "$false_law" -o build_false.bin
 [ ! -e build_false.bin ] || fail "'cppl build' produced a program for a false law"
 grep -q "error \[kernel-rejection\]: law 'add_one_changes_nothing' is not proven" build_false.err ||
