@@ -15,7 +15,7 @@ refused() {
     } > "$run/$name.cpp"
     if "$CPPL" -std=c++23 "$run/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
         [ -e "$run/$name" ] || grep -Eq 'PROVEN|internal error' "$run/$name.log" ||
-        ! grep -F "error [$kind]" "$run/$name.log" | grep -Fq "$reason"; then
+        ! grep -F "error [$kind]" "$run/$name.log" | { grep -Fq "$reason" && cat > /dev/null; }; then
         echo "expected $name to be refused for $reason" >&2
         cat "$run/$name.log" >&2
         exit 1

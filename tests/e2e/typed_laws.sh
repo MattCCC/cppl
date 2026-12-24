@@ -1922,7 +1922,7 @@ CPP
 grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 9 obligations' decisions.log
 test "$(grep -c 'typed Law imported from .*decisions.cppli' decisions.ev)" = 8
 test "$(grep -c 'schema1 (law 1 ' decisions.ev)" = 8
-sed -n '13p' decisions.ev | grep -Fq 'schema1 (law 0 '
+sed -n '13p' decisions.ev | { grep -Fq 'schema1 (law 0 ' && cat > /dev/null; }
 grep -Fq '(forall_elim 0 ' decisions.ev
 if grep -Eq 'useYes|whenFalse|@Fn' decisions.ii; then exit 1; fi
 sed '6s/(iff 0 /(imp 0 /' decisions.ev > partial-decision.ev
@@ -2320,7 +2320,7 @@ if grep -E '^law .*([Rr]eflexive|Symmetric|Transitive|Independent)' quotients.cp
 "$recheck" consumer-q.ev > consumer-q.log
 grep -Fq '16 proven assumption-free' consumer-q.log
 grep -Fq 'typed Law imported from' consumer-q.ev
-if sed -n '6,9p' consumer-q.ev | grep -q 'typed Law imported from'; then exit 1; fi
+if sed -n '6,9p' consumer-q.ev | { grep -q 'typed Law imported from' && cat > /dev/null; }; then exit 1; fi
 # With another lift the unit proves its 16 obligations, and the three that
 # depend on the lift (lines 9 to 11 of the evidence) take nothing from the
 # interface.
@@ -2332,7 +2332,7 @@ cp "$fixtures/quotients_changed_lift.cpp" changed-q.cpp
     --cppl-emit-evidence=changed-q.ev
 "$recheck" changed-q.ev > changed-q.log
 grep -Fq '16 proven assumption-free' changed-q.log
-if sed -n '9,11p' changed-q.ev | grep -q 'typed Law imported from'; then exit 1; fi
+if sed -n '9,11p' changed-q.ev | { grep -q 'typed Law imported from' && cat > /dev/null; }; then exit 1; fi
 
 reject_quotient() {
     local status=0
@@ -3112,7 +3112,7 @@ CPP
 grep -Fq '39 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 39 obligations' bodies.log
 test "$(grep -c '(cut 0 (assumption 0)' bodies.ev)" = 10
 # A body of one closing statement is that statement's claim.
-grep -F ':partial ' bodies.ev | grep -Fvq '(cut 0'
+grep -F ':partial ' bodies.ev | { grep -Fvq '(cut 0' && cat > /dev/null; }
 test "$(grep -c ':partial ' bodies.ev)" = 1
 # Tampered steps keep their length. Each is refused by the reader.
 damage() {

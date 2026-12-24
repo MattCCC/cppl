@@ -27,7 +27,7 @@ unmet() {
 # told <log> <place> <note>: the error at a place carries the note, which names
 # a file by its name alone here.
 told() {
-    if ! sed -E 's#(^| )[^ ]*/([a-z_]+\.cpp)#\1\2#g' "$run/$1.log" | grep -F -- "$2: note: " | grep -qF -- "$3"; then
+    if ! sed -E 's#(^| )[^ ]*/([a-z_]+\.cpp)#\1\2#g' "$run/$1.log" | grep -F -- "$2: note: " | { grep -qF -- "$3" && cat > /dev/null; }; then
         echo "$1 has no note at $2: $3" >&2
         cat "$run/$1.log" >&2
         exit 1

@@ -135,7 +135,7 @@ done
 [ "$(grep -c '"closed_collections": true' "$run/closed.json")" = 2 ] || fail "lost closed collection restriction"
 "$CPPL" prove --cppl-json -std=c++20 negative/trusted_premise_still_owed.cpp \
     > "$run/relative.json" 2> "$run/relative.err" && fail "trusted premise bypassed"
-grep -A1 '"offered_trusted_laws": \[' "$run/relative.json" | grep -Fq '"device_bound"'
+grep -A1 '"offered_trusted_laws": \[' "$run/relative.json" | { grep -Fq '"device_bound"' && cat > /dev/null; }
 "$CPPL" explain --cppl-json -std=c++20 negative/counterexample_none_for_a_true_law.cpp \
     > "$run/unknown.json" 2> "$run/unknown.err" && fail "missing witness changed the verdict"
 grep -Fq '"counterexample": null' "$run/unknown.json"

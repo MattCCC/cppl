@@ -38,7 +38,7 @@ refuse() {
             echo "$name was accepted under $std" >&2
             exit 1
         fi
-        grep -F "$name.cpp:$position: error [" "$name.err" | grep -Fq "$message" || { cat "$name.err" >&2; exit 1; }
+        grep -F "$name.cpp:$position: error [" "$name.err" | { grep -Fq "$message" && cat > /dev/null; } || { cat "$name.err" >&2; exit 1; }
         test ! -e "$name.ev"
     done
 }

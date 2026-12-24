@@ -26,7 +26,7 @@ reject() {
             echo "accepted under $standard" >&2
             exit 1
         fi
-        grep -F "unit.cpp:$position: error [" "$dir/log" | grep -Fq -- "$reason" || {
+        grep -F "unit.cpp:$position: error [" "$dir/log" | { grep -Fq -- "$reason" && cat > /dev/null; } || {
             cat "$dir/log" >&2
             exit 1
         }

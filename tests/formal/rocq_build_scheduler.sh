@@ -248,7 +248,7 @@ for architecture in x86_64 aarch64 amd64 arm64; do
     TEST_DOCKER_ARCH="$architecture" DOCKER_DEFAULT_PLATFORM='' CPPL_FORMAL_CACHE=1 docker_frontend coq-module 8 Leaf
     grep -qx "$expected build" "$TEST_DOCKER_LOG.platform"
     grep -qx "$expected run" "$TEST_DOCKER_LOG.platform"
-    if grep -E ' (build|run)$' "$TEST_DOCKER_LOG.platform" | grep -qv "^$expected "; then
+    if grep -E ' (build|run)$' "$TEST_DOCKER_LOG.platform" | { grep -qv "^$expected " && cat > /dev/null; }; then
         echo "formal build/run used a non-native platform" >&2; exit 1
     fi
 done

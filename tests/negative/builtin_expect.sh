@@ -42,7 +42,7 @@ refuse() {
         exit 1
     fi
     while [ "$#" -gt 0 ]; do
-        if ! grep -F "$name.cpp:$1: error [unsupported-semantics]: " "$log" | grep -qF -- "$2"; then
+        if ! grep -F "$name.cpp:$1: error [unsupported-semantics]: " "$log" | { grep -qF -- "$2" && cat > /dev/null; }; then
             echo "$name did not fail at $1 for the stated reason in $standard: $2" >&2
             cat "$log" >&2
             exit 1

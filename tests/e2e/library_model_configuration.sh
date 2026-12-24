@@ -133,7 +133,7 @@ for standard in c++17 c++20 c++23 c++26; do
             fail "a refused configuration was reported as bound ($name, $standard)"
         [ "$(json_member "$json" 'd["memory_safety"]["library_models"][0]["binding"]')" = null ] ||
             fail "a refused configuration was given a binding ($name, $standard)"
-        json_member "$json" 'd["memory_safety"]["library_models"][0]["refusal"]' | grep -Fq -- "$reason" ||
+        json_member "$json" 'd["memory_safety"]["library_models"][0]["refusal"]' | { grep -Fq -- "$reason" && cat > /dev/null; } ||
             fail "the refusal is not reported by name ($name, $standard)"
     }
     refused debug "libstdc++'s debug mode (_GLIBCXX_DEBUG)" "$run/sizes.cpp" -D_GLIBCXX_DEBUG

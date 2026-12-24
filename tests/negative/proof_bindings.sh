@@ -61,7 +61,7 @@ refuse proof_binding_value_for_proposition \
     "proof_binding_value_for_proposition.cpp:11:32: error [elaboration]: 'e' states a proposition, which evidence or a body proves"
 refuse proof_binding_const \
     "proof_binding_const.cpp:14:5: error [cppl-syntax]: 'const' does not begin a proof statement"
-if sed "s/proof_binding_const//g" "$run/proof_binding_const.log" | grep -qi "binding"; then
+if sed "s/proof_binding_const//g" "$run/proof_binding_const.log" | { grep -qi "binding" && cat > /dev/null; }; then
     echo "'const proof' was described as a binding" >&2
     exit 1
 fi

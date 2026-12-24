@@ -157,10 +157,10 @@ CPP
 accept bindings 52 < "$2/typed_quotient_bindings.cpp"
 for name in turned chained back counted carried around within reached lifted owed beside; do
     grep -E "law proposition [0-9]+:$name " bindings.ev > claims.txt
-    tail -n 1 claims.txt | grep -qE '\(law 0 \(context 0 (\(prop 0\) )?\(quot 0\)'
+    tail -n 1 claims.txt | { grep -qE '\(law 0 \(context 0 (\(prop 0\) )?\(quot 0\)' && cat > /dev/null; }
 done
 grep -E 'law proposition [0-9]+:lifted ' bindings.ev > claims.txt
-head -n 1 claims.txt | grep -Fq '(law 0 (context 0 (seq 0 (integer 0)) (integer 0)'
+head -n 1 claims.txt | { grep -Fq '(law 0 (context 0 (seq 0 (integer 0)) (integer 0)' && cat > /dev/null; }
 "$cppl" -std=c++20 -c bindings.cpp -o bindings.o --cppl-emit-interface=bindings.cppli
 "$cppl" -std=c++20 -fsyntax-only bindings.cpp --cppl-import-interface=bindings.cppli --cppl-emit-evidence=imported.ev
 grep -Fq 'typed Law imported from' imported.ev
@@ -177,7 +177,7 @@ accept observations 22 < "$2/typed_quotient_observations.cpp"
 accept constructions 62 < "$2/typed_quotient_constructions.cpp"
 for name in additive commutes image at_law at_fact named; do
     grep -E "law proposition [0-9]+:$name " constructions.ev > claims.txt
-    tail -n 1 claims.txt | grep -qE '\((law|numeric) 0 \(context 0 \(quot [0-9]+\) \(quot [0-9]+\)'
+    tail -n 1 claims.txt | { grep -qE '\((law|numeric) 0 \(context 0 \(quot [0-9]+\) \(quot [0-9]+\)' && cat > /dev/null; }
 done
 
 # SCHEMA-086. A value of a quotient is observed only by its lifts and by

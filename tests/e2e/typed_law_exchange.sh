@@ -61,10 +61,10 @@ for law in strong image_of_image image_there image_there_too image_once image_ex
 done
 [ "$(records strong provider.cppli)" -gt 3 ] || fail "the proof of 'strong' has no claims of its own"
 # One claim is recorded for two Laws, and another for a Law and a step of one.
-grep -A 1 '^law [0-9a-f]* image_there$' provider.cppli | grep -Fxq 'also image_there_too' ||
-    fail "'image_there' and 'image_there_too' have a claim each"
-grep -A 1 '^law [0-9a-f]* image_of_image$' provider.cppli | grep -Fxq 'also image_once' ||
-    fail "'image_once' has a claim of its own"
+grep -A 1 '^law [0-9a-f]* image_there$' provider.cppli > there
+grep -Fxq 'also image_there_too' there || fail "'image_there' and 'image_there_too' have a claim each"
+grep -A 1 '^law [0-9a-f]* image_of_image$' provider.cppli > once
+grep -Fxq 'also image_once' once || fail "'image_once' has a claim of its own"
 same "wider in the interface" 1 "$(records wider provider.cppli)"
 # A Law that is no typed claim in the unit that proves it is none here either.
 # The interface has a claim of each of them for the body that cites it, which

@@ -70,10 +70,10 @@ refuse inferred_binding "    let s = step(x);" "    let s = step(x + 9u);"
 # The compiler's own rendering of what is owed writes `==>`, grouping
 # included, and never an old spelling (an equivalence is rendered as its two
 # implications).
-grep -F 'note: to prove:' left_implication.log | grep -Fq '((x > 0 ==> y > 0) ==> ' \
+grep -F 'note: to prove:' left_implication.log | { grep -Fq '((x > 0 ==> y > 0) ==> ' && cat > /dev/null; } \
     || fail "the goal of left_implication is not rendered with '==>'" left_implication.log
-grep -F 'note: to prove:' tight_equivalence.log | grep -Fq '((a ==> b) ==> ' \
+grep -F 'note: to prove:' tight_equivalence.log | { grep -Fq '((a ==> b) ==> ' && cat > /dev/null; } \
     || fail "the goal of tight_equivalence is not rendered with '==>'" tight_equivalence.log
-if grep -F 'note: to prove:' ./*.log | grep -Eq ' (<)?-> '; then
+if grep -F 'note: to prove:' ./*.log | { grep -Eq ' (<)?-> ' && cat > /dev/null; }; then
     fail "a goal is rendered with an old spelling of a connective"
 fi

@@ -245,7 +245,7 @@ refuse_claims() {
         cat "$run/$name.log" >&2
         exit 1
     fi
-    if grep 'error \[' "$run/$name.log" | grep -qvE 'error \[(kernel-rejection|proof-failure)\]'; then
+    if grep 'error \[' "$run/$name.log" | { grep -qvE 'error \[(kernel-rejection|proof-failure)\]' && cat > /dev/null; }; then
         echo "$name was refused for something other than its claims" >&2
         cat "$run/$name.log" >&2
         exit 1

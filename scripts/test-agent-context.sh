@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 context() { bash scripts/cppl-context "$@"; }
-context math | grep -Eq '^[1-9][0-9]* laws$'
-context math --backlog | grep -Eq '^proof [1-9][0-9]*$'
+context math | { grep -Eq '^[1-9][0-9]* laws$' && cat > /dev/null; }
+context math --backlog | { grep -Eq '^proof [1-9][0-9]*$' && cat > /dev/null; }
 bash tools/math/backlog.sh verify
 context math kernel-rejection --backlog | grep -Fx 'Next page --offset 12'
 if context math square --backlog --detail; then exit 1; fi
@@ -12,12 +12,12 @@ context math math_Z_square_nonneg --detail | grep -F 'proves ((0 <= (a * a)))'
 context math math_ | grep -Fx 'Next page --offset 12'
 if context math square --detail; then exit 1; fi
 if output=$(context math square --budget 5) || [[ -n $output ]]; then exit 1; fi
-context locks | grep -Eq '^tools/formal/audit/specification.lock [1-9][0-9]*$'
+context locks | { grep -Eq '^tools/formal/audit/specification.lock [1-9][0-9]*$' && cat > /dev/null; }
 context locks BoundedKernel.bounded_kernel_sound | grep -E ' BoundedKernel\.bounded_kernel_sound$'
-context locks Certificate.add_coeff --detail | grep -Eq ' Certificate\.add_coeff [a-f0-9]{64}$'
+context locks Certificate.add_coeff --detail | { grep -Eq ' Certificate\.add_coeff [a-f0-9]{64}$' && cat > /dev/null; }
 context mutations kernel/src/check.cpp | grep -F ' reflexivity-equality kernel/src/check.cpp'
-context mutations recorded-law-premise-order --detail | grep -q 'CompilationReplay.v'
-context mutations divide-sign --detail | grep -q 'semantics/mutations.tsv'
+context mutations recorded-law-premise-order --detail | { grep -q 'CompilationReplay.v' && cat > /dev/null; }
+context mutations divide-sign --detail | { grep -q 'semantics/mutations.tsv' && cat > /dev/null; }
 context locks Kernel | grep -F 'Showing 15 of'
 if context mutations reflexivity --detail; then exit 1; fi
 if output=$(context locks Kernel --budget 20); then

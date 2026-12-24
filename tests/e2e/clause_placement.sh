@@ -40,7 +40,7 @@ reject() {
     fi
     test ! -e "$run/$name"
     if [ "$(grep -c 'error' "$run/$name.log")" != 1 ] ||
-        ! grep -F -- "$name.cpp:$position: error" "$run/$name.log" | grep -Fq -- "$text"; then
+        ! grep -F -- "$name.cpp:$position: error" "$run/$name.log" | { grep -Fq -- "$text" && cat > /dev/null; }; then
         echo "$name was not refused once at $position for: $text" >&2
         cat "$run/$name.log" >&2
         exit 1

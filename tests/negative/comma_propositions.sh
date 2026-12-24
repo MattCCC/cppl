@@ -48,7 +48,7 @@ refuse() {
             exit 1
         fi
         for place in "$@"; do
-            if ! grep -F "$name.cpp:$place: error [unsupported-semantics]: " "$log" | grep -qF -- "$reason"; then
+            if ! grep -F "$name.cpp:$place: error [unsupported-semantics]: " "$log" | { grep -qF -- "$reason" && cat > /dev/null; }; then
                 echo "$name was not refused at $place in $standard: $reason" >&2
                 cat "$log" >&2
                 exit 1
