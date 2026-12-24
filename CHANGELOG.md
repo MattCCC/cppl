@@ -1577,6 +1577,24 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   names, and the binder of a Law or a proof, which stands for a value, an array's
   too, are accepted as before (VERIFIED-036, VERIFIED-038,
   `negative_pointer_spellings`).
+- The elements of a sequence are those of the class its type names. With
+  `template <class> using Words = std::vector<unsigned>;` 1.1.0 takes a
+  `Words<int>` to hold values of type `int`, which is the argument of the alias
+  template, and proves that each is at most 2147483647, which 4000000000 is not. It
+  reads a span behind such a template so too, and refuses a body that writes an
+  element over a conversion the body does not make (STDMODEL-010, STDMODEL-014,
+  `negative_element_spellings`, `unit_written_types_test`).
+- A refinement that an alias template hides is refused as STDMODEL-020 says: one
+  its pattern names of the elements of an array or a sequence, one given to its
+  second parameter where a member is such an array, and one of a component of the
+  pair a pointer designates. A write to a local vector whose type `decltype` or
+  `auto` takes from one with refined elements owes the refinement. 1.1.0 reads
+  each as the base type, so that such a write owes nothing (STDMODEL-020,
+  STDMODEL-027, `negative_element_spellings`).
+- In a unit that declares no refinement type a sequence is verified however its
+  type gives its elements: by a trait, `std::conditional_t`, a default argument
+  or a member template of a class template. 1.1.0 refuses these
+  (`negative_element_spellings`).
 - A proof of a class names a Law of that class of its own object:
   `exact single(x);` supplies the members of the object before `x`, as for a
   proof of the class (LAW-006, `e2e_class_law_evidence`). It was refused as

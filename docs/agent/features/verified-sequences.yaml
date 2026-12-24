@@ -96,6 +96,8 @@ implementation:
     - clang/src/sequence_statements.cpp
     - clang/src/sequences.cpp
     - clang/src/types.cpp
+    # The element type as the declaration writes it (written_element_type).
+    - clang/src/written_types.cpp
   vir:
     - vir/include/cppl/vir/expr.hpp
     - vir/include/cppl/vir/module.hpp
@@ -135,7 +137,10 @@ interactions:
 tests:
   unit:
     - tests/unit/abi_snapshot_test.cpp
+    - tests/unit/written_types_test.cpp
   positive:
+    - tests/fixtures/element_spellings.cpp
+    - tests/fixtures/element_spellings_unrefined.cpp
     - tests/fixtures/containers.cpp
     - tests/fixtures/container_crossings.cpp
     - tests/fixtures/container_array_empty.cpp
@@ -205,6 +210,9 @@ tests:
     - tests/negative/sequence_attacks.sh
     - tests/negative/sequence_generations.sh
     - tests/negative/sequence_boundaries.sh
+    - tests/negative/element_spellings.sh
+    - tests/fixtures/negative/element_spellings/false_contracts.cpp
+    - tests/fixtures/negative/element_spellings/false_views.cpp
     - tests/fixtures/negative/sequence_attack_first_of_empty.cpp
     - tests/fixtures/negative/sequence_attack_iterator.cpp
     - tests/fixtures/negative/sequence_attack_last_of_empty.cpp

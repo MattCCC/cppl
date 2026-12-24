@@ -15,6 +15,7 @@
 #include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
+#include "written_types.hpp"
 
 #include <cctype>
 #include <clang-c/Index.h>
@@ -96,19 +97,15 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
     // member of one is refused where its refinements are read (STDMODEL-020).
     if (const std::optional<StdArrayShape> shape = std_array_shape(written); shape.has_value()) {
         if (known != nullptr) {
-            const CXType element = written_element_type(written);
-            auto stated =
-                element.kind == CXType_Invalid
-                    ? std::expected<std::vector<Refinement>, RefinementFailure>{std::unexpected(RefinementFailure{
-                          Category::UnsupportedSemantics, "an element type that could not be read from how the type is "
-                                                          "written"})}
-                    : refinements_of(clang_getNullCursor(), element, *known);
-            if (!stated || !stated->empty()) {
-                return "member '" + spelling + "' is a std::array whose element type " +
-                       (stated ? "is written as the refinement '" + stated->front().name +
-                                     "', which std::array does not state; a built-in array of that refinement has "
-                                     "refined elements (SPEC.md STDMODEL-020)"
-                               : "has " + stated.error().message);
+            const auto stated = array_element_refinements(written, *known);
+            if (!stated) {
+                return "member '" + spelling + "' has " + stated.error().message;
+            }
+            if (!stated->empty()) {
+                return "member '" + spelling + "' is a std::array whose element type is written as the refinement '" +
+                       stated->front().name +
+                       "', which std::array does not state; a built-in array of that refinement has refined elements "
+                       "(SPEC.md STDMODEL-020)";
             }
         }
         for (long long position = 0; position < shape->count; ++position) {

@@ -10,6 +10,7 @@
 #include "refinement_scope.hpp"
 #include "symbols.hpp"
 #include "types.hpp"
+#include "written_types.hpp"
 
 #include <algorithm>
 #include <clang-c/CXFile.h>
@@ -18,12 +19,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <iterator>
 #include <limits>
 #include <optional>
 #include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -225,53 +224,6 @@ struct ExactIndexApplication {
     std::optional<std::vector<source::RefinementIndex>> arguments;
 };
 
-// REFINE-015. For an alias template whose carrier is a record or enum,
-// clang_getTypeDeclaration may return the carrier's declaration, even
-// though the written type still has the alias's template arguments.
-// Recover the actual TemplateRef from the type's owner. Spelling only
-// filters out references to other templates (including nested arguments).
-// Identity, the argument list and the alias chain are checked as usual.
-std::optional<CXCursor> written_family(CXCursor owner, CXType written, CXCursor declaration,
-                                       std::optional<CXCursor> occurrence) {
-    if (written.kind != CXType_Unexposed || clang_Type_getNumTemplateArguments(written) < 0 ||
-        !clang_isDeclaration(clang_getCursorKind(declaration)) ||
-        clang_getCursorKind(declaration) == CXCursor_TypeAliasTemplateDecl)
-        return declaration;
-    const auto spelling = take(clang_getTypeSpelling(written));
-    std::string_view head(spelling);
-    const auto open = head.find('<');
-    if (open == std::string_view::npos)
-        return declaration;
-    head = head.substr(0, open);
-    const auto last = head.find_last_of(" :");
-    if (last != std::string_view::npos)
-        head.remove_prefix(last + 1);
-    std::optional<CXCursor> selected;
-    if (!clang_Cursor_isNull(owner)) {
-        for (const auto child : written_children_of(owner)) {
-            if (clang_getCursorKind(child) != CXCursor_TemplateRef || take(clang_getCursorSpelling(child)) != head)
-                continue;
-            const auto target = clang_getCursorReferenced(child);
-            // Distinct namespaces may use the same short name for two
-            // families in one map. Only this argument's alias can match.
-            if (occurrence && clang_getCursorKind(target) == CXCursor_TypeAliasTemplateDecl &&
-                !clang_equalLocations(clang_getCursorLocation(child), clang_getCursorLocation(*occurrence)))
-                continue;
-            if (clang_Cursor_isNull(target) || (selected && !clang_equalCursors(*selected, target)))
-                return std::nullopt;
-            selected = target;
-        }
-    }
-    if (selected && clang_getCursorKind(*selected) == CXCursor_TypeAliasTemplateDecl)
-        return selected;
-    // A real class specialization names its own template. Never silently
-    // use a different underlying record if the alias reference is missing.
-    if (head != take(clang_getCursorSpelling(declaration)) ||
-        clang_Type_getNumTemplateArguments(clang_getCanonicalType(written)) < 0)
-        return std::nullopt;
-    return declaration;
-}
-
 ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_template, const IndexBindings& outer,
                                               std::optional<CXCursor> occurrence, IndexValues& values) {
     if (clang_getCursorKind(alias_template) != CXCursor_TypeAliasTemplateDecl)
@@ -431,24 +383,6 @@ std::vector<source::RefinementIndex> refinement_arguments(CXCursor declared, Ind
         break;
     }
     return arguments;
-}
-
-// Whether `written` has the name of its canonical type, as a substituted
-// template parameter does, and so names no refinement. A using-declaration may
-// name a refinement that is called what its base type is called, so the names
-// are compared in full.
-bool spelled_canonically(CXType written) {
-    const CXType canonical = clang_getCanonicalType(written);
-    if (take(clang_getTypeSpelling(written)) != take(clang_getTypeSpelling(canonical)))
-        return false;
-    const CXCursor declaration = clang_getTypeDeclaration(canonical);
-    if (clang_getCursorKind(declaration) == CXCursor_NoDeclFound)
-        return true;
-    CXPrintingPolicy policy = clang_getCursorPrintingPolicy(declaration);
-    const bool same = take(clang_getFullyQualifiedName(written, policy, 1)) ==
-                      take(clang_getFullyQualifiedName(canonical, policy, 1));
-    clang_PrintingPolicy_dispose(policy);
-    return same;
 }
 
 } // namespace
@@ -620,118 +554,14 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(CXCurso
     return fail(Category::UnsupportedSemantics, "refinement alias chain exceeds the analysis limit");
 }
 
-// Stop at the array, before resolving aliases of its element. Those aliases
-// carry the predicates a write or an argument crossing owes (REFINE-055).
-CXType written_array_element(CXType written) {
-    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-        if (written.kind == CXType_ConstantArray)
-            return clang_getArrayElementType(written);
-        if (written.kind == CXType_Elaborated) {
-            written = clang_Type_getNamedType(written);
-            continue;
-        }
-        const auto underlying = clang_getTypedefDeclUnderlyingType(clang_getTypeDeclaration(written));
-        if (underlying.kind == CXType_Invalid)
-            return clang_getArrayElementType(spelled_canonically(written) ? clang_getCanonicalType(written) : written);
-        written = underlying;
-    }
-    return CXType{CXType_Invalid, {nullptr, nullptr}};
-}
-
-namespace {
-
-// The argument the pattern of `alias_template` points to, `T*` or `const T*`,
-// in its specialization `written`. That pattern names no type but the
-// parameter, so only the argument may name a refinement.
-CXType pointed_argument(CXType written, CXCursor alias_template, CXCursor alias) {
-    const auto named = children_of(alias);
-    const auto parts = children_of(alias_template);
-    const auto parameter = std::ranges::find_if(parts, [&](CXCursor part) {
-        return named.size() == 1 && clang_equalCursors(part, clang_getCursorReferenced(named.front())) != 0;
-    });
-    return parameter == parts.end() ? CXType{CXType_Invalid, {nullptr, nullptr}}
-                                    : clang_Type_getTemplateArgumentAsType(
-                                          written, static_cast<unsigned>(std::distance(parts.begin(), parameter)));
-}
-
-} // namespace
-
-// What the pointer type `written` designates, as it is written where aliases
-// and alias templates lead: that spelling carries the predicates a write
-// through the pointer owes (SPEC.md 17.3). A type that is not a pointer, or
-// one spelled so that a refinement could be missed, gives an invalid type.
-CXType written_pointee(CXType written) {
-    constexpr CXType kUnfollowed{CXType_Invalid, {nullptr, nullptr}};
-    const CXType canonical = clang_getCanonicalType(written);
-    if (canonical.kind != CXType_Pointer)
-        return kUnfollowed;
-    const CXType designated = clang_getPointeeType(canonical);
-    CXType argument = kUnfollowed;
-    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-        if (const CXType pointee = clang_getPointeeType(written); pointee.kind != CXType_Invalid) {
-            if (clang_equalTypes(clang_getCanonicalType(pointee), designated) != 0)
-                return pointee;
-            // A pattern that depends on its parameter. What it adds to the
-            // argument is `const` at most.
-            const bool substituted = argument.kind != CXType_Invalid &&
-                                     clang_isVolatileQualifiedType(designated) == 0 &&
-                                     clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(argument)),
-                                                      clang_getUnqualifiedType(designated)) != 0;
-            return substituted ? argument : kUnfollowed;
-        }
-        CXCursor declaration = clang_getTypeDeclaration(written);
-        argument = kUnfollowed;
-        if (clang_getCursorKind(declaration) == CXCursor_TypeAliasTemplateDecl) {
-            const auto parts = children_of(declaration);
-            const auto alias = std::ranges::find(parts, CXCursor_TypeAliasDecl, clang_getCursorKind);
-            if (alias == parts.end())
-                return kUnfollowed;
-            argument = pointed_argument(written, declaration, *alias);
-            declaration = *alias;
-        }
-        const CXType underlying = clang_getTypedefDeclUnderlyingType(declaration);
-        if (underlying.kind == CXType_Invalid)
-            return spelled_canonically(written) ? designated : kUnfollowed;
-        written = underlying;
-    }
-    return kUnfollowed;
-}
-
 // The element type of a modeled sequence as `written` spells it, with the
-// refinements that spelling names (SPEC.md 17.6, RFC 0020 §6).
-//
-// Clang canonicalizes `std::vector<Positive>` to `std::vector<int>`, which is
-// the runtime type and loses what verification needs, so the written type is
-// followed through its aliases to the specialization as written, whose first
-// argument keeps the alias a refinement is named by. A spelling this cannot
-// follow is refused rather than read as an unrefined element.
-// The first template argument of a specialization as `written` spells it, past
-// references, elaboration and aliases, or an invalid type when the spelling
-// cannot be followed.
-CXType written_element_type(CXType written) {
-    for (unsigned step = 0; step < kMaxExpressionDepth; ++step) {
-        if (written.kind == CXType_LValueReference || written.kind == CXType_RValueReference) {
-            written = clang_getPointeeType(written);
-            continue;
-        }
-        if (clang_Type_getNumTemplateArguments(written) >= 1) {
-            return clang_Type_getTemplateArgumentAsType(written, 0);
-        }
-        if (written.kind == CXType_Elaborated) {
-            written = clang_Type_getNamedType(written);
-            continue;
-        }
-        const CXType underlying = clang_getTypedefDeclUnderlyingType(clang_getTypeDeclaration(written));
-        if (underlying.kind == CXType_Invalid) {
-            break;
-        }
-        written = underlying;
-    }
-    return CXType{CXType_Invalid, {nullptr, nullptr}};
-}
-
+// refinements that spelling names (SPEC.md 17.6, RFC 0020 §6). A spelling that
+// is not followed is refused where it could hide one.
 std::expected<Type, std::string> sequence_element(CXCursor declared, CXType written, const RefinementScope* known) {
-    const CXType element = written_element_type(written);
+    CXType element = written_element_type(declared, written);
+    if (element.kind == CXType_Invalid && (known == nullptr || known->empty())) {
+        element = first_argument(written);
+    }
     if (element.kind == CXType_Invalid) {
         return std::unexpected("its element type could not be read from how its type is written");
     }
@@ -747,6 +577,35 @@ std::expected<Type, std::string> sequence_element(CXCursor declared, CXType writ
         converted.refinements = std::move(*refinements);
     }
     return converted;
+}
+
+// The refinements the element type of the `std::array` `written` names, each a
+// reason to refuse it (SPEC.md STDMODEL-020). Nothing here leads from the type to
+// an alias template, so a refinement given to one is taken for its element's.
+std::expected<std::vector<Refinement>, RefinementFailure> array_element_refinements(CXType written,
+                                                                                    const RefinementScope& known) {
+    if (known.empty()) {
+        return std::vector<Refinement>{};
+    }
+    std::vector<CXType> stated{written_element_type(clang_getNullCursor(), written)};
+    if (stated.front().kind == CXType_Invalid) {
+        return std::unexpected(RefinementFailure{Category::UnsupportedSemantics, unfollowed_spelling(written)});
+    }
+    const CXType array = clang_getNonReferenceType(written);
+    for (int at = 0; at < clang_Type_getNumTemplateArguments(array); ++at) {
+        stated.push_back(clang_Type_getTemplateArgumentAsType(array, static_cast<unsigned>(at)));
+    }
+    for (const CXType type : stated) {
+        // An argument that is a value, as the extent is, is no type.
+        if (type.kind == CXType_Invalid) {
+            continue;
+        }
+        if (auto refinements = refinements_of(clang_getNullCursor(), type, known);
+            !refinements || !refinements->empty()) {
+            return refinements;
+        }
+    }
+    return std::vector<Refinement>{};
 }
 
 // RUNTIMECHECK-018. A prefix is not authority to assume a predicate.

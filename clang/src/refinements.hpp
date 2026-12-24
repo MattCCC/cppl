@@ -31,11 +31,9 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
 
 std::string unfollowed_spelling(CXType written);
 
-CXType written_element_type(CXType written);
-CXType written_array_element(CXType written);
-CXType written_pointee(CXType written);
-
 std::expected<Type, std::string> sequence_element(CXCursor declared, CXType written, const RefinementScope* known);
+std::expected<std::vector<Refinement>, RefinementFailure> array_element_refinements(CXType written,
+                                                                                    const RefinementScope& known);
 
 std::size_t physical_offset(CXCursor cursor);
 

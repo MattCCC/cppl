@@ -461,24 +461,18 @@ std::optional<std::string> refined_component(CXType written, const RefinementSco
         return "its component types could not be read from how the type is written";
     }
     for (const CXType component : components) {
+        auto refinements = refinements_of(clang_getNullCursor(), component, known);
         // An array's element type is read as it is written there, too.
-        const std::vector<CXType> stated = family_of(component) == K::StdArray
-                                               ? std::vector<CXType>{component, written_element_type(component)}
-                                               : std::vector<CXType>{component};
-        for (const CXType type : stated) {
-            if (type.kind == CXType_Invalid) {
-                return "a component's element type could not be read from how it is written";
-            }
-            const auto refinements = refinements_of(clang_getNullCursor(), type, known);
-            if (!refinements) {
-                return "a component type has " + refinements.error().message;
-            }
-            if (!refinements->empty()) {
-                return "a component type is written as the refinement '" + refinements->front().name + "', which " +
-                       name +
-                       " does not state of what it holds; a struct's member declared at that refinement does "
-                       "(SPEC.md STDMODEL-020)";
-            }
+        if (refinements && refinements->empty() && family_of(component) == K::StdArray) {
+            refinements = array_element_refinements(component, known);
+        }
+        if (!refinements) {
+            return "a component type has " + refinements.error().message;
+        }
+        if (!refinements->empty()) {
+            return "a component type is written as the refinement '" + refinements->front().name + "', which " + name +
+                   " does not state of what it holds; a struct's member declared at that refinement does "
+                   "(SPEC.md STDMODEL-020)";
         }
         if (is_product_type(component)) {
             if (std::optional<std::string> refined = refined_component(component, known, depth + 1)) {

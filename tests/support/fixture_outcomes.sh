@@ -2,11 +2,15 @@
 # What a fixture is accepted or refused with. Sourced, never run, by a script
 # that sets `CPPL`, `FIXTURES`, `RECHECK` and its own directory `run`.
 
+# The standards a fixture is compiled in. A script names fewer where a fixture
+# uses what the earlier ones do not have.
+standards=(c++17 c++20 c++23 c++26)
+
 # accept <fixture>: the fixture verifies in every standard, the kernel accepts
 # its evidence again with nothing trusted, and its program returns 0.
 accept() {
     local fixture="$1" standard output
-    for standard in c++17 c++20 c++23 c++26; do
+    for standard in "${standards[@]}"; do
         output="$run/$fixture-$standard"
         if ! "$CPPL" "-std=$standard" "$FIXTURES/$fixture.cpp" "--cppl-emit-evidence=$output.ev" -o "$output" \
             > "$output.log" 2>&1; then
@@ -28,7 +32,7 @@ refuse() {
     local fixture="$1" file standard status log stated at
     file=$(basename "$fixture").cpp
     shift
-    for standard in c++17 c++26; do
+    for standard in "${standards[0]}" "${standards[${#standards[@]} - 1]}"; do
         status=0
         stated=0
         log="$run/$(basename "$fixture")-$standard.log"

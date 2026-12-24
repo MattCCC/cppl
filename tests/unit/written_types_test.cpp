@@ -17,6 +17,7 @@
 #include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "resource_objects_support.hpp"
+#include "written_types.hpp"
 
 #include <array>
 #include <clang-c/Index.h>
@@ -138,6 +139,126 @@ CPPL_TEST(what_an_array_holds_is_read_as_it_is_written) {
     CPPL_CHECK_EQ(held("row"), std::string("Ordered"));
     CPPL_CHECK_EQ(held("member_row"), std::string("Pair"));
     CPPL_CHECK(held("computed_row").empty());
+}
+
+// The arguments of an alias template are its own, and libclang gives the class
+// for the type such a template names, so the element of a sequence is read where
+// the alias template is written: at the declaration.
+CPPL_TEST(what_a_sequence_holds_is_read_as_it_is_written) {
+    constexpr std::string_view kSequences =
+        "using Ordered = unsigned;\n"
+        "template <class T, class A = int> struct Sequence {};\n"
+        "template <class> using Words = Sequence<Ordered>;\n"
+        "template <class T> using Listed = Sequence<T>;\n"
+        "template <class, class T> using Second = Sequence<T>;\n"
+        "template <int, template <class> class, class T> using Third = Sequence<T>;\n"
+        "template <class T> using Again = Third<0, Listed, T>;\n"
+        "template <int, class... T> using Packed = Sequence<T...>;\n"
+        "template <class T> using Constant = Sequence<const T>;\n"
+        "template <class T> using Shared = Sequence<volatile T>;\n"
+        "template <class T> using Formed = Sequence<T*>;\n"
+        "template <class T = Ordered> using Defaulted = Sequence<T>;\n"
+        "template <class T> struct Family { using Row = Sequence<Ordered>; };\n"
+        "using Named = Words<int>;\n"
+        "extern Sequence<Ordered> plain;\n"
+        "extern const Named& by_alias;\n"
+        "extern Words<int> by_template;\n"
+        "extern Listed<Ordered> by_argument;\n"
+        "extern Second<unsigned, Ordered> by_second_argument;\n"
+        "extern Third<0, Listed, Ordered> by_third_argument;\n"
+        "extern Again<Ordered> by_two_templates;\n"
+        "extern Packed<0, Ordered, int> by_a_pack;\n"
+        "extern Constant<Ordered> of_constants;\n"
+        "extern Family<int>::Row by_member;\n"
+        "extern Shared<Ordered> of_volatiles;\n"
+        "extern Formed<Ordered> of_pointers;\n"
+        "extern Defaulted<> by_default;\n"
+        "extern decltype(plain) computed;\n"
+        "extern decltype(by_second_argument) computed_by_template;\n"
+        "extern decltype((by_second_argument)) computed_by_expression;\n"
+        "extern decltype(Second<unsigned, Ordered>()) computed_by_construction;\n"
+        "extern decltype(sizeof(int) == 4 ? by_second_argument : by_second_argument) computed_by_choice;\n"
+        "Second<unsigned, Ordered> made();\n"
+        "extern decltype(made()) computed_by_call;\n"
+        "namespace own { template <class, class T> using Sequence = ::Sequence<T>; }\n"
+        "own::Sequence<unsigned, Ordered> made_by_name();\n"
+        "struct Holder { Second<unsigned, Ordered> stated; static own::Sequence<unsigned, Ordered> several(); };\n"
+        "extern decltype(Holder::stated) computed_by_scoped_name;\n"
+        "extern decltype(Holder::several()) computed_by_scoped_call;\n"
+        "auto made_by_auto() { return Sequence<Ordered>(); }\n"
+        "namespace std {\n"
+        "template <class T> struct Choice { using type = Sequence<T>; };\n"
+        "template <class T> using Chosen = typename Choice<T>::type;\n"
+        "template <class T> Chosen<T> choose(T value);\n"
+        "template <class T> Chosen<T> choose_from(Sequence<T> values);\n"
+        "}\n"
+        "Second<unsigned, Ordered> taken(Second<unsigned, Ordered> given) {\n"
+        "    auto copied = given;\n"
+        "    const auto returned = made();\n"
+        "    auto returned_by_name = made_by_name();\n"
+        "    auto returned_by_auto = made_by_auto();\n"
+        "    auto returned_by_library = std::choose<Ordered>(1u);\n"
+        "    auto returned_of_a_sequence = std::choose_from(given);\n"
+        "    auto constructed = Sequence<Ordered>();\n"
+        "    auto constructed_by_template = Second<unsigned, Ordered>();\n"
+        "    auto constructed_by_copy = Second<unsigned, Ordered>(given);\n"
+        "    auto chosen = sizeof(int) == 4 ? given : copied;\n"
+        "    return copied;\n"
+        "}\n"
+        "extern Ordered no_sequence;\n";
+    constexpr std::array kHeld = {
+        Designated{"plain", "Ordered"},
+        Designated{"by_alias", "Ordered"},
+        Designated{"by_template", "Ordered"},
+        Designated{"by_argument", "Ordered"},
+        Designated{"by_second_argument", "Ordered"},
+        Designated{"by_third_argument", "Ordered"},
+        Designated{"by_two_templates", "Ordered"},
+        Designated{"by_a_pack", "Ordered"},
+        Designated{"of_constants", "Ordered"},
+        Designated{"by_member", "Ordered"},
+        Designated{"of_volatiles", ""},
+        Designated{"of_pointers", ""},
+        Designated{"by_default", ""},
+        Designated{"computed", "Ordered"},
+        Designated{"computed_by_template", "Ordered"},
+        Designated{"computed_by_expression", "Ordered"},
+        Designated{"computed_by_construction", "Ordered"},
+        Designated{"computed_by_choice", ""},
+        Designated{"computed_by_call", "Ordered"},
+        Designated{"computed_by_scoped_name", "Ordered"},
+        Designated{"computed_by_scoped_call", "Ordered"},
+        Designated{"copied", "Ordered"},
+        Designated{"returned", "Ordered"},
+        Designated{"returned_by_name", "Ordered"},
+        Designated{"returned_by_auto", "Ordered"},
+        Designated{"returned_by_library", "unsigned int"},
+        Designated{"returned_of_a_sequence", ""},
+        Designated{"constructed", "Ordered"},
+        Designated{"constructed_by_template", "Ordered"},
+        Designated{"constructed_by_copy", "Ordered"},
+        Designated{"chosen", ""},
+        Designated{"no_sequence", ""},
+    };
+    for (const std::string_view standard : kStandards) {
+        const Unit unit(kSequences, standard);
+        for (const auto& [name, spelling] : kHeld) {
+            const CXCursor owner = variable(unit, name);
+            const CXType element = detail::written_element_type(owner, clang_getCursorType(owner));
+            const std::string shown =
+                element.kind == CXType_Invalid ? std::string() : spelled(clang_getTypeSpelling(element));
+            if (shown != spelling) {
+                testing::fail(__FILE__, __LINE__,
+                              std::string(name) + " holds '" + std::string(spelling) + "', read as '" + shown +
+                                  "' in " + std::string(standard));
+            }
+        }
+        // Without the declaration nothing leads to the alias template, and the
+        // class states what it holds.
+        const CXType written = clang_getCursorType(variable(unit, "by_template"));
+        CPPL_CHECK_EQ(spelled(clang_getTypeSpelling(detail::written_element_type(clang_getNullCursor(), written))),
+                      std::string("unsigned int"));
+    }
 }
 
 CPPL_TEST(what_a_reference_refers_to_is_read_as_it_is_written) {

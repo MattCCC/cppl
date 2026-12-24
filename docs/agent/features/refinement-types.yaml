@@ -63,10 +63,12 @@ implementation:
     # A parameter written as an array is a pointer, and refused where the
     # function or its contract names it (array_parameter).
     - clang/src/passed_objects.cpp
-    # What a pointer designates, with the refinement its spelling names
-    # (written_pointee, BodyLowering::pointee_type).
+    # What a pointer designates and what a sequence holds, with the refinement
+    # the spelling names (written_pointee, written_element_type,
+    # BodyLowering::pointee_type).
     - clang/src/refined_pointees.cpp
     - clang/src/refinements.cpp
+    - clang/src/written_types.cpp
     - clang/src/types.cpp
     - clang/src/writes.cpp
   frontend:
@@ -160,6 +162,7 @@ tests:
     - tests/negative/out_parameters.sh
     - tests/negative/imported_offsets.sh
     - tests/negative/pointer_spellings.sh
+    - tests/negative/element_spellings.sh
   fixtures:
     - tests/fixtures/imported_offsets/consumer.cpp
     - tests/fixtures/imported_offsets/raw.h
@@ -192,6 +195,11 @@ tests:
     - tests/fixtures/negative/pointer_spellings/unfollowed_signatures.cpp
     - tests/fixtures/array_parameters.cpp
     - tests/fixtures/negative/array_parameters.cpp
+    - tests/fixtures/element_spellings.cpp
+    - tests/fixtures/negative/element_spellings/broken_elements.cpp
+    - tests/fixtures/negative/element_spellings/hidden_members.cpp
+    - tests/fixtures/negative/element_spellings/hidden_refinements.cpp
+    - tests/fixtures/negative/element_spellings/unfollowed.cpp
 
 required_test_categories:
   - local initialization

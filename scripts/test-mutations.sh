@@ -683,12 +683,12 @@ unsafe-reaches-whole-object	clang/src/unsafe.cpp	reach(other);	(void)other;	^neg
 unsafe-refined-container-refused	clang/src/unsafe.cpp	held.has_value() && !held->element.refinements.empty()) {	held.has_value() && false && !held->element.refinements.empty()) {	^negative_sequence_attacks$|^negative_sequence_boundaries$
 array-reference-element-refinement	clang/src/types.cpp	type = reference_value_type(type);	type = canonical;	^negative_refined_references$
 hidden-refinement-spelling-refused	clang/src/refinements.cpp	if (written.kind == CXType_Unexposed && unnamed &&	if (false && written.kind == CXType_Unexposed && unnamed &&	^negative_refinement_types$
-written-type-named-in-full	clang/src/refinements.cpp	const bool same = take(clang_getFullyQualifiedName(written, policy, 1)) ==	const bool same = true || take(clang_getFullyQualifiedName(written, policy, 1)) ==	^(unit_written_types_test|negative_pointer_spellings)$
+written-type-named-in-full	clang/src/written_types.cpp	const bool same = take(clang_getFullyQualifiedName(written, policy, 1)) ==	const bool same = true || take(clang_getFullyQualifiedName(written, policy, 1)) ==	^(unit_written_types_test|negative_pointer_spellings)$
 missing-written-type	clang/src/refinements.cpp	if (written.kind == CXType_Invalid)	if (false && written.kind == CXType_Invalid)	^unit_written_types_test$
-pointee-of-a-pattern	clang/src/refinements.cpp	argument = pointed_argument(written, declaration, *alias);	argument = (static_cast<void>(pointed_argument(written, declaration, *alias)), kUnfollowed);	^(unit_written_types_test|negative_pointer_spellings)$
-pointee-of-a-volatile-pattern	clang/src/refinements.cpp	clang_isVolatileQualifiedType(designated) == 0 &&	true &&	^unit_written_types_test$
-pointee-of-a-computed-type	clang/src/refinements.cpp	return spelled_canonically(written) ? designated : kUnfollowed;	return designated;	^unit_written_types_test$
-element-of-an-array-parameter	clang/src/refinements.cpp	clang_getArrayElementType(spelled_canonically(written) ? clang_getCanonicalType(written) : written);	clang_getArrayElementType(written);	^negative_pointer_spellings$
+pointee-of-a-pattern	clang/src/written_types.cpp	argument = pointed_argument(written, declaration, *alias);	argument = (static_cast<void>(pointed_argument(written, declaration, *alias)), kUnfollowed);	^(unit_written_types_test|negative_pointer_spellings)$
+pointee-of-a-volatile-pattern	clang/src/written_types.cpp	clang_isVolatileQualifiedType(designated) == 0 &&	true &&	^unit_written_types_test$
+pointee-of-a-computed-type	clang/src/written_types.cpp	return spelled_canonically(written) ? designated : kUnfollowed;	return designated;	^unit_written_types_test$
+element-of-an-array-parameter	clang/src/written_types.cpp	clang_getArrayElementType(spelled_canonically(written) ? clang_getCanonicalType(written) : written);	clang_getArrayElementType(written);	^negative_pointer_spellings$
 reference-spelled-by-a-pattern	clang/src/access.cpp	? clang_getNonReferenceType(written)	? clang_getPointeeType(written)	^(unit_written_types_test|negative_pointer_spellings)$
 unfollowed-pointee-refused	clang/src/refined_pointees.cpp	if (refinements != nullptr && !refinements->empty()) {	if (false && refinements != nullptr && !refinements->empty()) {	^negative_pointer_spellings$
 refined-pointee-by-an-alias	clang/src/refined_pointees.cpp	const std::expected<CXType, std::string> pointee = pointee_type(pointer);	const std::expected<CXType, std::string> pointee = clang_getPointeeType(clang_getCursorType(pointer));	^negative_pointer_spellings$
@@ -1906,7 +1906,7 @@ member-disjoint-symbolic-other	clang/src/places.hpp	other.path[step].kind == Pla
 reference-object-leaves-external	clang/src/body_entry.cpp	member.external = true;	member.external = false;	^negative_member_storage$
 reference-object-post-state	clang/src/lowering.cpp	} else if (designated.has_value()) {	} else if (false) {	^negative_member_storage$|^negative_refused_twins$
 reference-object-refined-whole	clang/src/body_entry.cpp	                lowering.register_refined_object(parameters[index], parameter.type);	                lowering.register_refined_object(parameters[index], Type{});	^(negative_member_storage|negative_refined_references|negative_refined_objects)$
-receiver-std-array-refined-element	clang/src/signature.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_member_storage$
+receiver-std-array-refined-element	clang/src/signature.cpp	if (!stated->empty()) {	if (false) {	^negative_member_storage$
 nested-effect-unsequenced	clang/src/nested_effects.cpp	sequenced = separated(other.at, write.at) ||	sequenced = separated(other.at, write.at) || true ||	^negative_nested_effects$
 nested-effect-postfix-value	clang/src/writes.cpp	return rest(settled, effect_of(statement) == Effect::Postfix	return rest(settled, false && effect_of(statement) == Effect::Postfix	^e2e_nested_effects$
 nested-effect-conditional	clang/src/nested_effects.cpp	        if (evaluation == Evaluation::Conditional) {	        if (false) {	^negative_nested_effects$
@@ -3103,6 +3103,27 @@ array-parameter-decreases-names	compiler/analysis/src/analyze.cpp	std::ranges::f
 array-parameter-an-index-names	compiler/analysis/src/analyze.cpp	std::ranges::for_each(contract.dependent_parameters, state, &frontend::MembershipProbe::name);	static_cast<void>(0);	^negative_pointer_spellings$
 array-parameter-a-result-index-names	compiler/analysis/src/analyze.cpp	state(contract.dependent_result.name);	static_cast<void>(0);	^negative_pointer_spellings$
 array-parameter-a-proposition-names	compiler/analysis/src/analyze.cpp	if (clause != stated.end())	if (clause != stated.end() && false)	^negative_pointer_spellings$
+spelled-element-of-an-alias-template	clang/src/written_types.cpp	if (family && clang_getCursorKind(*family) == CXCursor_TypeAliasTemplateDecl) {	if (family && false) {	^(unit_written_types_test|negative_element_spellings)$
+spelled-element-by-its-argument	clang/src/written_types.cpp	return clang_Type_getTemplateArgumentAsType(written, at);	return clang_Type_getTemplateArgumentAsType(written, at & 0U);	^(unit_written_types_test|negative_element_spellings)$
+spelled-element-behind-other-parameters	clang/src/written_types.cpp	} else if (kind != CXCursor_NonTypeTemplateParameter && kind != CXCursor_TemplateTemplateParameter) {	} else {	^unit_written_types_test$
+spelled-element-of-a-pack	clang/src/written_types.cpp	if (spelling == own || spelling == own + "...")	if (spelling == own)	^(unit_written_types_test|negative_element_spellings)$
+spelled-element-volatile	clang/src/written_types.cpp	return clang_isVolatileQualifiedType(canonical) == clang_isVolatileQualifiedType(element) &&	return true &&	^unit_written_types_test$
+spelled-element-formed-by-a-pattern	clang/src/written_types.cpp	clang_equalTypes(clang_getUnqualifiedType(canonical), clang_getUnqualifiedType(element)) != 0;	true;	^unit_written_types_test$
+spelled-element-of-the-class-named	clang/src/written_types.cpp	if (family && template_name(written) == take(clang_getCursorSpelling(declaration)) && spells(argument, element))	if (family && spells(argument, element))	^unit_written_types_test$
+spelled-element-of-no-declaration	clang/src/written_types.cpp	return spelled_canonically(written) ? element : kUnfollowed;	return element;	^unit_written_types_test$
+spelled-element-by-decltype	clang/src/written_types.cpp	if (!take(clang_getTypeSpelling(clang_getUnqualifiedType(written))).starts_with("decltype("))	if (true || !take(clang_getTypeSpelling(clang_getUnqualifiedType(written))).starts_with("decltype("))	^(unit_written_types_test|negative_element_spellings)$
+spelled-element-by-auto	clang/src/written_types.cpp	if (written.kind == CXType_Auto) {	if (written.kind == CXType_Auto && owner.data[0] == nullptr) {	^(unit_written_types_test|negative_element_spellings)$
+spelled-element-of-a-scoped-name	clang/src/written_types.cpp	if (const auto object = named_object(value))	if (const auto object = named_object(value); object && written.kind == CXType_Invalid)	^(unit_written_types_test|negative_element_spellings)$
+spelled-element-by-a-construction	clang/src/written_types.cpp	return WrittenType{value, clang_getCursorType(value)};	return std::nullopt;	^unit_written_types_test$
+spelled-element-made-by-the-library	clang/src/written_types.cpp	return in_std(callee) ? made_by_library(value, written)	return !in_std(callee) && in_std(callee) ? made_by_library(value, written)	^unit_written_types_test$
+spelled-element-taken-by-the-library	clang/src/written_types.cpp	clang_getCanonicalType(clang_getCursorType(operand)).kind == CXType_Record)	clang_getCanonicalType(clang_getCursorType(operand)).kind == CXType_Invalid)	^unit_written_types_test$
+spelled-element-of-a-moved-object	clang/src/written_types.cpp	return named_object(bridge::strip_parens(moved_operand_of(copied).value_or(copied)));	return named_object(bridge::strip_parens(copied));	^negative_element_spellings$
+spelled-element-unfollowed-beside-a-refinement	clang/src/refinements.cpp	if (element.kind == CXType_Invalid && (known == nullptr || known->empty())) {	if (element.kind == CXType_Invalid) {	^negative_element_spellings$
+spelled-element-unfollowed-without-one	clang/src/refinements.cpp	if (element.kind == CXType_Invalid && (known == nullptr || known->empty())) {	if (element.kind == CXType_Invalid && known == nullptr) {	^negative_element_spellings$
+spelled-element-of-an-array-without-one	clang/src/refinements.cpp	if (known.empty()) {	if (known.empty() && false) {	^negative_element_spellings$
+spelled-element-given-to-an-alias-template	clang/src/refinements.cpp	stated.push_back(clang_Type_getTemplateArgumentAsType(array, static_cast<unsigned>(at)));	static_cast<void>(clang_Type_getTemplateArgumentAsType(array, static_cast<unsigned>(at)));	^negative_element_spellings$
+spelled-element-hidden-by-a-pattern	clang/src/library_arguments.cpp	refined_library_argument(alias, refused, known, nested || pattern, depth + 1)	refined_library_argument(alias, refused, known, nested, depth + 1)	^negative_element_spellings$
+spelled-component-behind-a-pointer	clang/src/library_arguments.cpp	designates ? LibraryTemplates::Every : LibraryTemplates::Sums	designates ? LibraryTemplates::Contents : LibraryTemplates::Sums	^negative_element_spellings$
 comma-proposition-refused	clang/src/bridge.cpp	refuse(detail::stated_comma_refusals(collector));	static_cast<void>(detail::stated_comma_refusals(collector));	^negative_comma_propositions$
 comma-proposition-enclosed	clang/src/stated_commas.cpp	(clang_getCursorKind(cursor) != CXCursor_ParenExpr &&	(true &&	^negative_comma_propositions$
 comma-proposition-converted	clang/src/stated_commas.cpp	clang_equalRanges(clang_getCursorExtent(cursor), clang_getCursorExtent(parts.front())) == 0)) {	true)) {	^negative_comma_propositions$
