@@ -14,66 +14,66 @@ bash "$here/run.sh" math-public.ir out
 [[ $(wc -l < out/origins.tsv) -eq $(wc -l < out/candidates.tsv) ]]
 cut -f3 math-public.ir | sort > names
 { cut -f2 out/origins.tsv; cut -f1 out/rejected.tsv; } | sort | cmp - names
-grep -F 'law math_List_multiset_add_5fcomm(' out/candidates.tsv | grep -qF '@Map<@Z,@N>'
-grep -F 'law math_List_multiset_count_5ferase_5fself(' out/candidates.tsv | grep -qF ' - @N(1)'
-grep -F 'law math_List_multiset_cons_5fle_5fcons(' out/candidates.tsv | grep -qF ' <= '
-grep -F 'law math_List_multiset_cons_5fsubset_5fcons(' out/candidates.tsv | grep -qF ' ==> '
-grep -F 'law math_List_multiset_card_5fcons(' out/candidates.tsv | grep -qF 'exists (@Seq<@N>'
-grep -F 'law math_List_multiset_mem_5fIco(' out/candidates.tsv | grep -qF '(e4 <= e6) && (e6 < e5)'
-grep -F 'law math_List_multiset_map_5fcons(' out/candidates.tsv | grep -qF '(at(tally2, j) + '
-grep -F 'law math_List_multiset_prod_5fmap_5fmul(' out/candidates.tsv | grep -qF 'at(acc1, @N(0)) == @Z(1)'
-grep -F 'law math_List_multiset_sum_5fmap_5fadd(' out/candidates.tsv | grep -qF 'at(acc1, @N(0)) == @Z(0)'
-grep -F 'law math_List_multiset_range_5fadd(' out/candidates.tsv | grep -qF '(key1 < n1) ? @N(0)'
-grep -F 'law math_List_multiset_card_5ftoFinset(' out/candidates.tsv | grep -qF 'exists (@Seq<@N> ones'
-grep -F 'law math_List_multiset_sup_5fcons(' out/candidates.tsv | grep -qF 'value1 <= peak1'
+grep -F 'law math_List_multiset_add_5fcomm(' out/candidates.tsv | { grep -qF '@Map<@Z,@N>' && cat > /dev/null; }
+grep -F 'law math_List_multiset_count_5ferase_5fself(' out/candidates.tsv | { grep -qF ' - @N(1)' && cat > /dev/null; }
+grep -F 'law math_List_multiset_cons_5fle_5fcons(' out/candidates.tsv | { grep -qF ' <= ' && cat > /dev/null; }
+grep -F 'law math_List_multiset_cons_5fsubset_5fcons(' out/candidates.tsv | { grep -qF ' ==> ' && cat > /dev/null; }
+grep -F 'law math_List_multiset_card_5fcons(' out/candidates.tsv | { grep -qF 'exists (@Seq<@N>' && cat > /dev/null; }
+grep -F 'law math_List_multiset_mem_5fIco(' out/candidates.tsv | { grep -qF '(e4 <= e6) && (e6 < e5)' && cat > /dev/null; }
+grep -F 'law math_List_multiset_map_5fcons(' out/candidates.tsv | { grep -qF '(at(tally2, j) + ' && cat > /dev/null; }
+grep -F 'law math_List_multiset_prod_5fmap_5fmul(' out/candidates.tsv | { grep -qF 'at(acc1, @N(0)) == @Z(1)' && cat > /dev/null; }
+grep -F 'law math_List_multiset_sum_5fmap_5fadd(' out/candidates.tsv | { grep -qF 'at(acc1, @N(0)) == @Z(0)' && cat > /dev/null; }
+grep -F 'law math_List_multiset_range_5fadd(' out/candidates.tsv | { grep -qF '(key1 < n1) ? @N(0)' && cat > /dev/null; }
+grep -F 'law math_List_multiset_card_5ftoFinset(' out/candidates.tsv | { grep -qF 'exists (@Seq<@N> ones' && cat > /dev/null; }
+grep -F 'law math_List_multiset_sup_5fcons(' out/candidates.tsv | { grep -qF 'value1 <= peak1' && cat > /dev/null; }
 grep -F 'law math_List_multiset_filterMap_5fcons_5fsome(' out/candidates.tsv |
-    grep -qF 'contains(partial3, at(m5, j)) && (at(partial3, at(m5, j)) == point2)'
-grep -F 'law math_List_multiset_pmap_5fcons(' out/candidates.tsv | grep -qF 'contains(p3, e'
-grep -F 'law math_List_multiset_foldr_5fcons(' out/candidates.tsv | grep -qF 'contains(weight3, at(m7, j))'
+    { grep -qF 'contains(partial3, at(m5, j)) && (at(partial3, at(m5, j)) == point2)' && cat > /dev/null; }
+grep -F 'law math_List_multiset_pmap_5fcons(' out/candidates.tsv | { grep -qF 'contains(p3, e' && cat > /dev/null; }
+grep -F 'law math_List_multiset_foldr_5fcons(' out/candidates.tsv | { grep -qF 'contains(weight3, at(m7, j))' && cat > /dev/null; }
 grep -F 'law math_List_multiset_gcd_5fcons(' out/candidates.tsv |
-    grep -qF '(probe1 == @N(0)) ? value2 : (value2 % probe1)'
+    { grep -qF '(probe1 == @N(0)) ? value2 : (value2 % probe1)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_lcm_5fcons(' out/candidates.tsv |
-    grep -qF '(value2 == @N(0)) ? probe1 : (probe1 % value2)'
+    { grep -qF '(value2 == @N(0)) ? probe1 : (probe1 % value2)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_pair_5fcomm(' out/candidates.tsv |
-    grep -qF '((key1 == e3) ? @N(1) : @N(0)) + ((key1 == e2)'
+    { grep -qF '((key1 == e3) ? @N(1) : @N(0)) + ((key1 == e2)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_cons_5fproduct(' out/candidates.tsv |
-    grep -qF '* (contains(m5, second1)'
+    { grep -qF '* (contains(m5, second1)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_join_5fcons(' out/candidates.tsv |
-    grep -qF 'contains(at(bags3, j), point3)'
+    { grep -qF 'contains(at(bags3, j), point3)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_mem_5fbind(' out/candidates.tsv |
-    grep -qF 'at(total1, j) + (contains(kernelMap5, at(m4, j))'
+    { grep -qF 'at(total1, j) + (contains(kernelMap5, at(m4, j))' && cat > /dev/null; }
 grep -F 'law math_List_multiset_mem_5fdisjSum(' out/candidates.tsv |
-    grep -qF '(isRight5 ? (contains(m4, tagged5) ? at(m4, tagged5) : @N(0)) : (contains(m3, tagged5)'
+    { grep -qF '(isRight5 ? (contains(m4, tagged5) ? at(m4, tagged5) : @N(0)) : (contains(m3, tagged5)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_map_5fdisjSum(' out/candidates.tsv |
-    grep -qF '@Map<@Z,@Z> rightFn6, @Map<@Z,@Z> sumFn6'
+    { grep -qF '@Map<@Z,@Z> rightFn6, @Map<@Z,@Z> sumFn6' && cat > /dev/null; }
 grep -F 'law math_List_multiset_disjSum_5fstrictMono_5fleft(' out/candidates.tsv |
-    grep -qF '(!(forall (@Z item) { (((contains(larger, item)'
+    { grep -qF '(!(forall (@Z item) { (((contains(larger, item)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_length_5fndinsert_5fof_5fmem(' out/candidates.tsv |
-    grep -qF '? @N(0) : @N(1))) == size(items4)'
+    { grep -qF '? @N(0) : @N(1))) == size(items4)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_prod_5ftoList(' out/candidates.tsv |
-    grep -qF '(at(acc1, j) * at(m3, j))'
+    { grep -qF '(at(acc1, j) * at(m3, j))' && cat > /dev/null; }
 grep -F 'law math_List_multiset_attach_5fmap_5fval(' out/candidates.tsv |
-    grep -qF '(at(m2, j) == point2)'
+    { grep -qF '(at(m2, j) == point2)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_Nat_2eantidiagonal_5fsucc_5fsucc_27(' out/candidates.tsv |
-    grep -qF '((@N(0) < first1) && (@N(0) < second1))'
+    { grep -qF '((@N(0) < first1) && (@N(0) < second1))' && cat > /dev/null; }
 grep -F 'law math_List_multiset_Nat_2emem_5fantidiagonal(' out/candidates.tsv |
-    grep -qF '((tuple2 + snd2) == n1) ? @N(1) : @N(0)'
+    { grep -qF '((tuple2 + snd2) == n1) ? @N(1) : @N(0)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_Nat_2emap_5fswap_5fantidiagonal(' out/candidates.tsv |
-    grep -qF '((second1 + first1) == n1)'
+    { grep -qF '((second1 + first1) == n1)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_prod_5feq_5ffoldr(' out/candidates.tsv |
-    grep -qF '(@Z(1) * at(acc1, size(m3)))'
+    { grep -qF '(@Z(1) * at(acc1, size(m3)))' && cat > /dev/null; }
 grep -F 'law math_List_multiset_sum_5feq_5ffoldl(' out/candidates.tsv |
-    grep -qF '(@Z(0) + at(acc1, size(m3)))'
+    { grep -qF '(@Z(0) + at(acc1, size(m3)))' && cat > /dev/null; }
 grep -F 'law math_List_multiset_foldr_5fswap(' out/candidates.tsv |
-    grep -qF 'contains(weight3, at(m6, j))'
+    { grep -qF 'contains(weight3, at(m6, j))' && cat > /dev/null; }
 grep -F 'law math_List_multiset_inf_5fcoe(' out/candidates.tsv |
-    grep -qF '@Seq<@N> list4, @Map<@N,@N> hist1, @N peak2'
+    { grep -qF '@Seq<@N> list4, @Map<@N,@N> hist1, @N peak2' && cat > /dev/null; }
 grep -F 'law math_List_multiset_map_5ferase(' out/candidates.tsv |
-    grep -qF '(contains(hist4, e7) ? at(hist4, e7) : @N(0))) && (key2 == (contains(f5, e7)'
+    { grep -qF '(contains(hist4, e7) ? at(hist4, e7) : @N(0))) && (key2 == (contains(f5, e7)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_sum_5ferase(' out/candidates.tsv |
-    grep -qF '((at(m3, j) == e4) && (at(seen2, j) == @N(0))) ? @Z(0) : at(m3, j)'
+    { grep -qF '((at(m3, j) == e4) && (at(seen2, j) == @N(0))) ? @Z(0) : at(m3, j)' && cat > /dev/null; }
 grep -F 'law math_List_multiset_prod_5fmap_5ferase(' out/candidates.tsv |
-    grep -qF '((at(m4, j) == e7) && (at(seen2, j) == @N(0))) ? @Z(1) : (contains(f5, at(m4, j))'
+    { grep -qF '((at(m4, j) == e7) && (at(seen2, j) == @N(0))) ? @Z(1) : (contains(f5, at(m4, j))' && cat > /dev/null; }
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.map_erase"{if(!sub(/Function.Injective/,"Function.Surjective",$5))exit 2;print}
     $3=="Multiset.prod_erase"{if(!sub(/DecidableEq/,"Unknown",$5))exit 2;print}

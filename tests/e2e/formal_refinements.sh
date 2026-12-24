@@ -141,7 +141,7 @@ for standard in c++17 c++20 c++23 c++26; do
         'using Even = unsigned;' 'using SmallFour = Four;'; do
         grep -Fq -- "$alias" "$run/runtime.$standard.cpp" || fail "the erased program does not declare: $alias"
     done
-    if sed -n '/^using Four = unsigned;/,$p' "$run/runtime.$standard.cpp" | grep -Eq '\b(forall|exists|Eq<|where)\b|->'; then
+    if sed -n '/^using Four = unsigned;/,$p' "$run/runtime.$standard.cpp" | { grep -Eq '\b(forall|exists|Eq<|where)\b|->' && cat > /dev/null; }; then
         fail "a predicate survived erasure in $standard" "$run/runtime.$standard.cpp"
     fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.$standard.cpp" \

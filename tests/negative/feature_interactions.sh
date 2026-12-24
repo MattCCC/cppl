@@ -133,7 +133,7 @@ grep -Eq '^Laws proven: +2$' "$run/witness_defined.log" ||
     fail "the witnesses in range are not reported proven" "$run/witness_defined.log"
 sed -e 's/2147483646/2147483647/' -e 's/, 2147483647) })/, -2147483647 - 1) })/' \
     -e 's/== 2147483647 })/== -2147483647 - 1 })/' "$run/witness_defined.cpp" > "$run/witness_wraps.cpp"
-grep -c -- '-2147483647 - 1' "$run/witness_wraps.cpp" | grep -qx 2 || fail "the wrapping witnesses were not written"
+grep -c -- '-2147483647 - 1' "$run/witness_wraps.cpp" | { grep -qx 2 && cat > /dev/null; } || fail "the wrapping witnesses were not written"
 refuse witness_wraps \
     "witness_wraps.cpp:1:5: error [kernel-rejection]: law 'fits' is not proven" \
     "witness_wraps.cpp:3:5: error [kernel-rejection]: law 'fits_condition' is not proven" \

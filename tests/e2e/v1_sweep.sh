@@ -167,7 +167,7 @@ in_standard() {
     # partial correctness of what passes through the unsafe block.
     [ ! -s stock.err ] || { cat stock.err >&2; fail "stock.cpp warned ($standard)"; }
     for unit in intake desk; do
-        if grep -v '^  ' "$unit.err" | grep -vq 'warning \[partial-correctness\]'; then
+        if grep -v '^  ' "$unit.err" | { grep -vq 'warning \[partial-correctness\]' && cat > /dev/null; }; then
             cat "$unit.err" >&2
             fail "$unit.cpp reported something other than partial correctness ($standard)"
         fi

@@ -54,10 +54,10 @@ reject() {
         fi
         test ! -e "$name/unit.$std.o"
         [ "$(grep -c ': error \[' "$name/log.$std")" = 1 ] || fail "$name: not exactly one error in $std" "$name/log.$std"
-        grep -F "unit.cpp:$position: error [" "$name/log.$std" | grep -qF -- "$message" \
+        grep -F "unit.cpp:$position: error [" "$name/log.$std" | { grep -qF -- "$message" && cat > /dev/null; } \
             || fail "$name: expected '$message' at $position in $std" "$name/log.$std"
         if [ -n "$note" ]; then
-            grep -F "unit.cpp:$position: note: " "$name/log.$std" | grep -qF -- "$note" \
+            grep -F "unit.cpp:$position: note: " "$name/log.$std" | { grep -qF -- "$note" && cat > /dev/null; } \
                 || fail "$name: expected the note '$note' in $std" "$name/log.$std"
         fi
     done

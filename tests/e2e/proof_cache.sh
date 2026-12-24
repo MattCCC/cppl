@@ -256,7 +256,7 @@ for edited in unrelated contract; do
     expect "$run/memory-$edited.stats" absent="$((6 + new))" reused="$kept" recorded="$((6 + new))" refused=0 rejected=0
 done
 # An unrelated edit leaves every entry of the callee and its caller in use.
-LC_ALL=C comm -23 <(entries "$run/keys-pair") <(entries "$run/keys-unrelated") | grep -q . &&
+LC_ALL=C comm -23 <(entries "$run/keys-pair") <(entries "$run/keys-unrelated") | { grep -q . && cat > /dev/null; } &&
     fail "an edit to a function neither calls changed a question the callee or its caller asks"
 [ "$(count "$run/edited-unrelated.stats" reused)" -ge "$(entries "$run/keys-pair" | wc -l)" ] ||
     fail "an unrelated edit did not reuse every entry of the callee and its caller"

@@ -63,8 +63,8 @@ sh ai/generate-context.sh full "$rev" > "$tmp/full"
 sh ai/generate-context.sh full "$rev" > "$tmp/full-again"
 cmp "$tmp/full" "$tmp/full-again"
 grep -qx alpha "$tmp/quick"
-! grep -qx beta "$tmp/quick"
-! grep -qx dirty "$tmp/full"
+! grep -qx beta "$tmp/quick" || { echo "the quick context holds the text of the full one" >&2; exit 1; }
+! grep -qx dirty "$tmp/full" || { echo "the context holds text that is not committed" >&2; exit 1; }
 grep -qx beta "$tmp/full"
 # Missing documents must fail without emitting partial content.
 printf 'quick\tllms.txt\nquick\tdocs/QUICKSTART.md\n' > ai/context-manifest.tsv

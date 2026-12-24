@@ -141,7 +141,10 @@ for standard in c++17 c++20 c++23 c++26; do
     grep -Eq '^Laws proven: +1$' "$run/cast.report"
     grep -q '^cast:' "$run/cast.d"
     grep -q 'domain-cast.hpp' "$run/cast.d"
-    ! grep -q 'error:' "$run/cast.err"
+    if grep -q 'error:' "$run/cast.err"; then
+        cat "$run/cast.err" >&2
+        exit 1
+    fi
     "$run/cast"
 
     "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/exact_products.cpp" -o "$run/products" \
@@ -182,7 +185,7 @@ for standard in c++17 c++20 c++23 c++26; do
     grep -Eq '^Unresolved obligations: +0$' "$run/collections.report"
     grep -Eq '^Trusted external axioms: +0$' "$run/collections.report"
     "$run/collections"
-    if grep -v '^# [0-9]' "$run/collections.cpp" | grep -Eq '@|\$math|\$Seq|\$Set|\$Map'; then
+    if grep -v '^# [0-9]' "$run/collections.cpp" | { grep -Eq '@|\$math|\$Seq|\$Set|\$Map' && cat > /dev/null; }; then
         echo 'a mathematical collection survived erasure' >&2
         exit 1
     fi
@@ -203,7 +206,7 @@ for standard in c++17 c++20 c++23 c++26; do
     grep -Eq '^Unresolved obligations: +0$' "$run/membership.report"
     grep -Eq '^Trusted external axioms: +0$' "$run/membership.report"
     "$run/membership"
-    if grep -v '^# [0-9]' "$run/membership.cpp" | grep -Eq '@|\$math|\$Seq|\$Set|\$Map'; then
+    if grep -v '^# [0-9]' "$run/membership.cpp" | { grep -Eq '@|\$math|\$Seq|\$Set|\$Map' && cat > /dev/null; }; then
         echo 'a refinement collection survived erasure' >&2
         exit 1
     fi

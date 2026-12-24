@@ -140,7 +140,7 @@ if "$CPPL" -std=c++20 --cppl-profile=memory-safe-strict -c "$FIXTURES/plain.cpp"
     fail "the strict profile accepts definitions under taken symbols" "$run/strict.log"
 fi
 for name in ffs lowest bzero count; do
-    grep "'[a-z:()]*$name'" "$run/strict.log" | grep -qF "it has a symbol that is not the program's to give" ||
+    grep "'[a-z:()]*$name'" "$run/strict.log" | { grep -qF "it has a symbol that is not the program's to give" && cat > /dev/null; } ||
         fail "the strict profile does not name '$name' and its symbol" "$run/strict.log"
 done
 

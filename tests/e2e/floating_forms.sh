@@ -30,7 +30,10 @@ for standard in c++17 c++20 c++23 c++26; do
     test "$("$run/program")" = "$expected"
     grep -Fq 'f += 0.1;' "$run/runtime.cpp"
     grep -Fq 'n *= 1.5;' "$run/runtime.cpp"
-    ! grep -Fq 'double before' "$run/runtime.cpp"
+    if grep -Fq 'double before' "$run/runtime.cpp"; then
+        echo "a ghost reached the program in $standard" >&2
+        exit 1
+    fi
     "$CLANG" "-std=$standard" -ffp-contract=off -x c++-cpp-output "$run/runtime.cpp" -o "$run/erased"
     test "$("$run/erased")" = "$expected"
 done

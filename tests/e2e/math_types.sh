@@ -92,7 +92,7 @@ grep -Fq '(call 0 (ref 2)' quotientCalls.ev
 cp quotientCalls.cpp consumer.cpp
 "$cppl" -std=c++20 -fsyntax-only consumer.cpp --cppl-import-interface=quotientCalls.cppli \
     --cppl-emit-evidence=consumer.ev
-"$recheck" consumer.ev | grep -Fq '8 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected'
+"$recheck" consumer.ev | { grep -Fq '8 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected' && cat > /dev/null; }
 grep -Fq 'typed Law imported from' consumer.ev
 refuse quotientUnrelated kernel-rejection <<CPP
 $quotient

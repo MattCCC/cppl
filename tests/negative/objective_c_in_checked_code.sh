@@ -79,7 +79,7 @@ exceptional="is not modeled in checked code: its paths end in Objective-C except
 # <line> of <unit>. Its column is not checked: Clang counts it in the text with
 # macros expanded, and under ARC `__strong` and `__weak` are macros.
 refused_at() {
-    if ! grep -F -- "$4" "$run/$1.log" | grep -qF "$2:$3:"; then
+    if ! grep -F -- "$4" "$run/$1.log" | { grep -qF "$2:$3:" && cat > /dev/null; }; then
         echo "$1 was not refused on line $3 of $2: $4" >&2
         cat "$run/$1.log" >&2
         exit 1

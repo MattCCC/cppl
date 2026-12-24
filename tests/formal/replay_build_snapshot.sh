@@ -121,7 +121,7 @@ refuse_before_emitter() {
     if verify > "$work/report" 2> "$work/log"; then echo 'unexpected replay success' >&2; exit 1; fi
     grep -Fq "$expected" "$work/log"
     [[ ! -s $work/emitter.calls ]]
-    ! grep -q 'BUILD-REPLAY COMPLETE' "$work/report"
+    ! grep -q 'BUILD-REPLAY COMPLETE' "$work/report" || { echo "an incomplete replay is reported complete" >&2; exit 1; }
 }
 # Extra hidden root entry.
 : > "$work/bundle/.unexpected"
@@ -144,7 +144,7 @@ mv "$work/saved" "$work/bundle/program"
 # Persistent changes during replay must not publish success.
 cp "$work/bundle/units/first/object.o" "$work/saved"
 if TEST_MUTATE_ARTIFACT=1 verify > "$work/report" 2> "$work/log"; then exit 1; fi
-! grep -q 'BUILD-REPLAY COMPLETE' "$work/report"
+! grep -q 'BUILD-REPLAY COMPLETE' "$work/report" || { echo "an incomplete replay is reported complete" >&2; exit 1; }
 mv "$work/saved" "$work/bundle/units/first/object.o"
 verify > "$work/report"
 grep -qx 'BUILD-REPLAY COMPLETE 2' "$work/report"
@@ -152,7 +152,7 @@ grep -qx 'BUILD-REPLAY COMPLETE 2' "$work/report"
 : > "$work/checker.calls"
 if TEST_MUTATE_DEPENDENCY=1 verify > "$work/report" 2> "$work/log"; then exit 1; fi
 grep -Fq 'binding changed during transaction' "$work/log"
-! grep -q 'BUILD-REPLAY COMPLETE' "$work/report"
+! grep -q 'BUILD-REPLAY COMPLETE' "$work/report" || { echo "an incomplete replay is reported complete" >&2; exit 1; }
 printf 'header\n' > "$work/shared.hpp"
 verify > "$work/report"
 grep -qx 'BUILD-REPLAY COMPLETE 2' "$work/report"

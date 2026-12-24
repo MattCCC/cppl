@@ -91,7 +91,7 @@ standard_case() {
     accept twice_cpp -std="$std" -c twice.cpp -o twice_cpp.o --cppl-emit-interface=twice_cpp.cppli
     [ "$(grep -c '^language ' twice_cpp.cppli)" = 1 ] || fail "twice_cpp.cppli records no single language mode"
     grep -qx "language $identity" twice_cpp.cppli || fail "twice_cpp.cppli does not record exactly 'language $identity'"
-    if grep -v '^\(unit\|source\|library\|object\) ' twice_cpp.cppli | grep -qi 'objc\|objective'; then
+    if grep -v '^\(unit\|source\|library\|object\) ' twice_cpp.cppli | { grep -qi 'objc\|objective' && cat > /dev/null; }; then
         fail "twice_cpp.cppli records Objective-C semantics for a C++ unit"
     fi
     accept cpp_client -std="$std" -c client.cpp -o cpp_client.o --cppl-import-interface=twice_cpp.cppli

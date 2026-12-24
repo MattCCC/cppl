@@ -279,7 +279,7 @@ touch "$record/extra"; refuse extra-artifact; rm "$record/extra"
 # coexist with a canonical batch or escape comparison.
 mv "$record/batch-0.evidence" "$work/original.evidence"
 cp "$work/fixture.wire" "$record/batch-0.wire"
-"$check" "$records" "$emitter" "$checker" | grep -q '^M5 COMPLETE '
+"$check" "$records" "$emitter" "$checker" | { grep -q '^M5 COMPLETE ' && cat > /dev/null; }
 cp "$record/batch-0.wire" "$work/saved"
 printf 'PROVEN 0\n' > "$record/batch-0.wire"; refuse partial-private-verdict
 mv "$work/saved" "$record/batch-0.wire"
@@ -305,5 +305,5 @@ mv "$work/inputs.saved" "$record/inputs"
 cp "$record/batch-0.wire" "$record/batch-0.evidence"; refuse ambiguous-batch
 rm "$record/batch-0.evidence" "$record/batch-0.wire"
 mv "$work/original.evidence" "$record/batch-0.evidence"
-"$check" "$records" "$emitter" "$checker" | grep -q '^M5 COMPLETE '
+"$check" "$records" "$emitter" "$checker" | { grep -q '^M5 COMPLETE ' && cat > /dev/null; }
 printf '%s\n' 'M5/M6 closure protocol: build mutations, verdict-stream and exact input-ledger refusals passed (mock processes only)'

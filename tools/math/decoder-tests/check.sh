@@ -237,8 +237,8 @@ grep -Fxq 'lean Nat.badGcd natural-operand' factors.err
 awk -v rejected=factors.refused -f "$here/translate.awk" factors.trees > factors.out
 [[ ! -s factors.refused && $(wc -l < factors.out) -eq 3 ]]
 grep -Fq 'proves (((x % 2) != 0))' factors.out
-grep -F 'Nat.gcdTest' factors.out | grep -F '(x % z)' | grep -Fq '(z % divisor)'
-grep -F 'Nat.lcmTest' factors.out | grep -F '(z % x)' | grep -Fq '(divisor % z)'
+grep -F 'Nat.gcdTest' factors.out | grep -F '(x % z)' | { grep -Fq '(z % divisor)' && cat > /dev/null; }
+grep -F 'Nat.lcmTest' factors.out | grep -F '(z % x)' | { grep -Fq '(divisor % z)' && cat > /dev/null; }
 awk 'BEGIN {
     OFS="\t"
     z="i:Corelib.Numbers.BinNums.Z:0 "
@@ -256,9 +256,9 @@ awk -v rejected=graphs.err -f "$here/decode.awk" graphs.ir > graphs.trees
 grep -Fxq 'lean Int.wrong natural-operand' graphs.err
 awk -v rejected=graphs.refused -f "$here/translate.awk" graphs.trees > graphs.out
 [[ ! -s graphs.refused && $(wc -l < graphs.out) -eq 3 ]]
-grep -F 'Z.signed' graphs.out | grep -F '(y >= 0)' | grep -Fq '(forall (@Z divisor)'
-grep -F 'Z.pair' graphs.out | grep -F 'divisor % @N(' | grep -Fq '(forall (@N divisor)'
-grep -F 'Z.strict' graphs.out | grep -Fq '(forall (@Z witness1) { (x == witness1) })'
+grep -F 'Z.signed' graphs.out | grep -F '(y >= 0)' | { grep -Fq '(forall (@Z divisor)' && cat > /dev/null; }
+grep -F 'Z.pair' graphs.out | grep -F 'divisor % @N(' | { grep -Fq '(forall (@N divisor)' && cat > /dev/null; }
+grep -F 'Z.strict' graphs.out | { grep -Fq '(forall (@Z witness1) { (x == witness1) })' && cat > /dev/null; }
 
 # A routed List Nat specialization is tied to the exact nested theorem.
 awk 'BEGIN {

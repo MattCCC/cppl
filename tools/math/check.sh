@@ -192,7 +192,7 @@ if awk -v manifest=guard.ids -f "$here/guard-form.awk" no-guard.tsv > changed.ts
 fi
 printf 'Finset.test\tlaw math_Finset_test(@Set<@Z> s1, @Z item) proves ((contains(s1, item) && false));\n' > form.tsv
 printf 'Finset.test\n' > form.ids
-awk -v manifest=form.ids -f "$here/proof-form.awk" form.tsv | grep -Fq '? false : false'
+awk -v manifest=form.ids -f "$here/proof-form.awk" form.tsv | { grep -Fq '? false : false' && cat > /dev/null; }
 sed 's/ : false)/ : true)/' "$here/proof-form.awk" > wrong-form.awk
 if awk -v manifest=form.ids -f wrong-form.awk form.tsv 2> form.err; then fail "changed truth table"; fi
 grep -q 'truth table mismatch' form.err
@@ -307,7 +307,7 @@ awk -F '\t' '$3=="Fin.succAbove_pred_of_le" {
 awk -v rejected=pred-proof.err -f "$here/fin.awk" pred-proof.ir > pred-proof.out
 grep -q 'bound-proof' pred-proof.err
 [[ ! -s pred-proof.out ]]
-grep -F 'math_Z_fdiv_eq_ediv_of_dvd(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
+grep -F 'math_Z_fdiv_eq_ediv_of_dvd(' laws | { grep -Fq '((a % b) < 0) != (b < 0)' && cat > /dev/null; }
 bash "$here/list-tests/check.sh"
 bash "$here/decoder-tests/check.sh"
 # A payload read cannot substitute another parameter for its membership proof.
@@ -336,8 +336,8 @@ BEGIN {
     if(collectionName("List.take₂")!="List.qualified_take_e2_82_82")exit 1
 }
 AWK
-grep -F 'math_Z_div_mod(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
-grep -F 'math_Z_emod_lt_of_pos(' laws | grep -Fq '((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b))'
+grep -F 'math_Z_div_mod(' laws | { grep -Fq '((a % b) < 0) != (b < 0)' && cat > /dev/null; }
+grep -F 'math_Z_emod_lt_of_pos(' laws | { grep -Fq '((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b))' && cat > /dev/null; }
 awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$6="-"; print; exit}' "$here/library.ir" > missing.ir
 if awk -f "$here/dependencies.awk" missing.ir 2> deps.log; then fail "missing type dependency"; fi
 grep -q '^missing dependency' deps.log

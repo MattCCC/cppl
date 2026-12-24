@@ -126,7 +126,7 @@ grep -Eq "^[0-9]+ obligations: [0-9]+ PROVEN, [1-9][0-9]* TRUSTED, 0 UNRESOLVED$
 # only when every one of them is.
 expect 0 prove_claims prove -std=c++20 "$FIXTURES/counterexamples.cpp"
 grep -A1 "^$FIXTURES/counterexamples.cpp:[0-9:]*: contract of 'ratio': PROVEN, \([0-9]*\) of \1 obligations proven$" \
-    prove_claims.out | grep -q "^  $FIXTURES/counterexamples.cpp:[0-9:]*: PROVEN .*'ratio' \[obligation " ||
+    prove_claims.out | { grep -q "^  $FIXTURES/counterexamples.cpp:[0-9:]*: PROVEN .*'ratio' \[obligation " && cat > /dev/null; } ||
     fail "'cppl prove' did not list a contract's obligations under it"
 grep -q "^$FIXTURES/counterexamples.cpp:[0-9:]*: PROVEN law proposition 'successor_of_a_value_below_max_is_larger' " \
     prove_claims.out || fail "'cppl prove' did not report a law as a claim of its own"
@@ -138,13 +138,13 @@ grep -q "^  $division:7:12: UNRESOLVED operation has defined behavior 'divided_b
 # A case a proof omits stands under the law that proof is for.
 expect 0 prove_omitted prove -std=c++20 "$FIXTURES/omitted_case.cpp"
 grep -A1 ": PROVEN law proposition 'residual_omitted' " prove_omitted.out |
-    grep -q "^  .*: PROVEN .*'case 'unnamed' of proof 'residual_omitted_holds'' " ||
+    { grep -q "^  .*: PROVEN .*'case 'unnamed' of proof 'residual_omitted_holds'' " && cat > /dev/null; } ||
     fail "'cppl prove' did not list an omitted case under the law it is proven for"
 
 # The same in JSON: claims name their obligations, obligations their claim.
 expect 1 claims_json prove --cppl-json -std=c++20 "$division"
 grep -q '"complete": true' claims_json.out || fail "a report of every obligation is not said to be complete"
-grep -A7 '"kind": "contract"' claims_json.out | grep -q '"status": "UNRESOLVED"' ||
+grep -A7 '"kind": "contract"' claims_json.out | { grep -q '"status": "UNRESOLVED"' && cat > /dev/null; } ||
     fail "a contract with an unproven obligation is not UNRESOLVED as JSON"
 for field in '"to_prove": "y != 0"' '"y >= 0"' '"claim": 0' "\"$division_id\""; do
     grep -qF "$field" claims_json.out || fail "'cppl prove --cppl-json' does not state $field"

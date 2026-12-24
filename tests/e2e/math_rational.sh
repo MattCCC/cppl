@@ -47,7 +47,7 @@ for name in RationalReflexive RationalSymmetric RationalTransitive rational_sumI
     grep -Fq "law proposition $((${#name})):$name " header.ev
 done
 # A line marker names the header; every other line of it is gone.
-if grep -v '^#' header.ii | grep -Eq '@|law |ratio|Rational'; then exit 1; fi
+if grep -v '^#' header.ii | { grep -Eq '@|law |ratio|Rational' && cat > /dev/null; }; then exit 1; fi
 
 # Clients compute with fractions, chain the order, divide by three and cancel
 # it. `struct Rational` is C++ and does not meet the quotient's name.
@@ -94,7 +94,7 @@ grep -Fq "$(proven_in client.report) proven assumption-free, 0 proven relative t
 status=0
 ./client || status=$?
 test "$status" = 7
-if grep -v '^#' client.ii | grep -Eq '@|law |ratio'; then exit 1; fi
+if grep -v '^#' client.ii | { grep -Eq '@|law |ratio' && cat > /dev/null; }; then exit 1; fi
 "$clang" -std=c++20 -x c++-cpp-output client.ii -o native
 status=0
 ./native || status=$?

@@ -48,7 +48,7 @@ refuse() {
             fail "$name was accepted in $std" "$name.$std.log"
         fi
         test ! -e "$name.$std.o" || fail "$name left an object in $std"
-        grep -F "$name.cpp:$position: error" "$name.$std.log" | grep -Fq "$message" ||
+        grep -F "$name.cpp:$position: error" "$name.$std.log" | { grep -Fq "$message" && cat > /dev/null; } ||
             fail "$name: expected '$message' at $position in $std" "$name.$std.log"
     done
 }
