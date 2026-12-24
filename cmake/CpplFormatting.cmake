@@ -62,6 +62,15 @@ list(
     "/tests/fixtures/positions/"
 )
 
+# `erasure_lines.cpp` breaks each construct over several lines to observe that
+# erasure keeps them all (SPEC.md ERASE-005), its refinements too, which fit on
+# one and which canonical layout would join.
+list(
+    FILTER CPPL_L_FORMAT_FILES
+    EXCLUDE REGEX
+    "/tests/fixtures/erasure_lines\\.cpp$"
+)
+
 list(
     SORT CPPL_L_FORMAT_FILES
 )

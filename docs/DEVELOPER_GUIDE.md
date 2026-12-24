@@ -4641,7 +4641,7 @@ continuation lines
 one canonical space before `(` for clause-like constructs
 verified pure
 expanded proof arms
-inline refinement `where`
+refinement `where` on the line of its base type, or on the next one if too long
 old(x) with expression-like spacing
 ```
 

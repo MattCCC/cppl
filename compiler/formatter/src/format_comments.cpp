@@ -137,6 +137,14 @@ std::string gap_on_line(std::string_view text, const std::vector<source::ByteSpa
     return gap;
 }
 
+bool on_one_line(std::string_view text, const std::vector<source::ByteSpan>& comments, source::ByteSpan span) {
+    const std::vector<source::ByteSpan> lines = lines_between(text, comments, span.offset, span.end());
+    return std::ranges::all_of(lines, [&](source::ByteSpan line) {
+        return line.offset == lines.front().offset || text.substr(line.offset, 2) == "//" ||
+               ends_in_line_comment(text, comments, line.offset);
+    });
+}
+
 source::ByteSpan widen_over_comments(const frontend::TokenStream& stream, source::ByteSpan span) {
     const std::vector<frontend::Token>& tokens = stream.tokens();
     const auto offset_of = [](const frontend::Token& token) {

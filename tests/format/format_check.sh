@@ -22,10 +22,15 @@ run=$(mktemp -d "$WORK/format_check.XXXXXX")
 # compiler must produce for them. The formatter would canonicalize exactly the
 # defect under test (it reorders a law's `decreases` after its `proves`), so
 # they are held byte-for-byte as written.
+#
+# `erasure_lines.cpp` is excluded by name. It breaks each construct over several
+# lines to observe that erasure keeps them all (SPEC.md ERASE-005), its
+# refinements too, which fit on one and which the formatter would join.
 uncanonical=""
 for fixture in "$FIXTURES"/*.cpp "$FIXTURES"/include/*.hpp "$FIXTURES"/equivalence/*.cpp \
     "$FIXTURES"/equivalence/tampered/*.cpp "$FIXTURES"/cross_tu/*.cpp "$FIXTURES"/cross_tu/*.hpp; do
     [ -e "$fixture" ] || continue
+    [ "$fixture" != "$FIXTURES/erasure_lines.cpp" ] || continue
     if ! "$CPPL_FORMAT" --check "$fixture" > /dev/null 2>&1; then
         uncanonical="$uncanonical $fixture"
     fi

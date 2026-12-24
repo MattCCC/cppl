@@ -83,10 +83,17 @@ proof p(unsigned x)
 Formatting changes whitespace only; the evidence of a formatted program is
 that of the original.
 
-Refinement `where` clauses stay inline and are never relocated:
+Refinement `where` clauses stay on their declaration and are never relocated.
+One follows the base type on its line where the declaration fits the column
+limit there. Otherwise it begins the next line, indented as a continuation line
+is, and its predicate is wrapped as a C++ expression:
 
 ```cpp
 type Percentage = int where (self >= 0 && self <= 100);
+
+type Reading = int
+    where ((self >= 0 && self <= 100) || (self >= 1000 && self <= 2000 && self != 1500) || self == 4000 ||
+           self == 4500 || self == 5000);
 ```
 
 ---
