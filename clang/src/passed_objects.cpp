@@ -49,6 +49,20 @@ using bridge::children_of;
 using bridge::strip_parens;
 using bridge::take;
 
+std::optional<Type> array_parameter(CXType written) {
+    const CXType canonical = clang_getCanonicalType(written);
+    if (clang_getArrayElementType(canonical).kind == CXType_Invalid) {
+        return std::nullopt;
+    }
+    Type refused;
+    refused.spelling = take(clang_getTypeSpelling(canonical));
+    refused.representation.rejection =
+        "a parameter written as an array is a pointer to storage of the caller's, which other names may designate "
+        "(C++ [dcl.fct]); write the pointer, and state the capability to reach what it designates in an 'expects' "
+        "clause (SPEC.md VERIFIED-036, VERIFIED-038)";
+    return refused;
+}
+
 bool destroyed_as_passed(CXCursor parameter) {
     const CXType written = clang_getCursorType(parameter);
     // One written as an array is a pointer ([dcl.fct]).
