@@ -6,6 +6,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxLogic.
+From CppL Require NativeCxxSortedMerge.
 Import ListNotations.
 Local Open Scope exec_scope.
 
@@ -1018,13 +1019,22 @@ Lemma keeps_push_all : forall p xs n, values_under n xs -> keeps_from n anything
 Proof.
   intros p xs. induction xs as [|x xs IH]; intros n H; cbn [push_all]; keep.
 Qed.
+(* The test of a merge ends in the state it started from: no token is made,
+   whatever its comparisons do. *)
+Lemma keeps_as_found : forall t n, NativeCxxSortedMerge.as_found t -> keeps_from n anything t.
+Proof.
+  intros t n T d s o L S E. destruct (T _ _ _ E) as [->|[->| ->]]; cbn [kept]; [|exact I | exact I].
+  split; [apply later_refl, S | exact I].
+Qed.
+Lemma keeps_sorted_range : forall less p k n, keeps_from n anything (sorted_range less p k).
+Proof. intros less p k n. apply keeps_as_found, NativeCxxSortedMerge.sorted_range_leaves. Qed.
 Ltac apply_any ::= first [apply keeps_copy | apply keeps_obtain | apply keeps_read | apply keeps_located | apply keeps_spanned
   | apply keeps_initialize | apply keeps_into | apply keeps_reference | apply keeps_store_converted | apply keeps_assign_from
   | apply keeps_compound | apply keeps_pointee | apply keeps_subscript | apply keeps_holds | apply keeps_get_if
   | apply keeps_get_alternative | apply keeps_visit | apply keeps_position | apply keeps_map_emplace | apply keeps_map_subscript
   | apply keeps_map_find | apply keeps_map_erase | apply keeps_compared_find | apply keeps_compared_emplace
   | apply keeps_append | apply keeps_call_method | apply keeps_make_unique
-  | apply keeps_merged | apply keeps_push_all].
+  | apply keeps_merged | apply keeps_push_all | apply keeps_sorted_range].
 Lemma keeps_merge : forall n less a b out, (forall n a b, keeps_from n anything (less a b)) ->
   keeps_from n rv_under (merge refuse less a b out).
 Proof. intros n less a b out Lt. unfold merge. keep. Qed.

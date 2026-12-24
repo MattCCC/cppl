@@ -955,6 +955,38 @@ Definition swap (a b : rv) : exec rv :=
       store (negb (is_scalar x)) q x ;; ret (RVal VUnit)
   | _, _ => undefined
   end.
+(* std::ranges::merge requires both ranges to be sorted by the comparison it
+   is given ([alg.merge]/2): for every element and every one at or after it,
+   comp(the later, the earlier) is false ([alg.sorting.general]/5). The
+   algorithm does not make these comparisons, so each is run from the store as
+   it is and only its answer is kept: the store and the counter stay as they
+   were. It has to say no. One that finds no storage says nothing of its pair,
+   and one that ends without a store ends the merge as it did, which is how
+   every form here hands that on. *)
+Definition not_before (c : exec bool) : exec unit := fun d s =>
+  match c d s with
+  | Some (Returned _ false) => Some (Returned s tt)
+  | Some (Raised _ e) => if storage_failure e then Some (Returned s tt) else Some Undefined
+  | Some (Returned _ true) | Some Undefined => Some Undefined
+  | Some Terminated => Some Terminated
+  | None => None
+  end.
+(* Whether element j of the vector at p comes before element i. *)
+Definition comes_before (less : place -> place -> exec bool) (p : place) (j i : nat) : exec bool :=
+  b <- part p (PIdx j) ; a <- part p (PIdx i) ; less b a.
+(* Element j is before none of the `count` elements from i on. *)
+Fixpoint before_none (less : place -> place -> exec bool) (p : place) (j i count : nat) : exec unit :=
+  match count with
+  | O => ret tt
+  | S count => not_before (comes_before less p j i) ;; before_none less p j (S i) count
+  end.
+(* The first n elements are sorted: every pair of them, an element with itself
+   included, whatever the comparison is. *)
+Fixpoint sorted_range (less : place -> place -> exec bool) (p : place) (n : nat) : exec unit :=
+  match n with
+  | O => ret tt
+  | S n => sorted_range less p n ;; before_none less p n 0 (S n)
+  end.
 (* std::ranges::merge into a back_inserter: the first range wins ties. *)
 Fixpoint merged (fuel : nat) (less : place -> place -> exec bool) (p q : place) (i j : nat)
     (xs ys : list value) : exec (list value) :=
@@ -983,6 +1015,7 @@ Definition merge (less : place -> place -> exec bool) (a b out : rv) : exec rv :
       x <- load p ; y <- load q ; z <- load o ;
       match x, y, z with
       | VVec _ xs, VVec _ ys, VVec t zs =>
+          sorted_range less p (List.length xs) ;; sorted_range less q (List.length ys) ;;
           r <- merged (S (List.length xs + List.length ys)) less p q 0 0 xs ys ;
           push_all o r ;; ret (RVal VUnit)
       | _, _, _ => undefined

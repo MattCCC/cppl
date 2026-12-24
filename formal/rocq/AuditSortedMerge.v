@@ -1,0 +1,54 @@
+From CppL Require NativeCxxSortedMerge.
+Print Assumptions NativeCxxSortedMerge.not_before_as_found.
+Print Assumptions NativeCxxSortedMerge.after_test.
+Print Assumptions NativeCxxSortedMerge.passed_then.
+Print Assumptions NativeCxxSortedMerge.tested_then.
+Print Assumptions NativeCxxSortedMerge.then_as_found.
+Print Assumptions NativeCxxSortedMerge.before_none_as_found.
+Print Assumptions NativeCxxSortedMerge.sorted_range_leaves.
+Print Assumptions NativeCxxSortedMerge.before_none_pairs.
+Print Assumptions NativeCxxSortedMerge.sorted_range_all_pairs.
+Print Assumptions NativeCxxSortedMerge.unsorted_fails.
+Print Assumptions NativeCxxSortedMerge.range_cell.
+Print Assumptions NativeCxxSortedMerge.part_at.
+Print Assumptions NativeCxxSortedMerge.comes_before_at.
+Print Assumptions NativeCxxSortedMerge.passed_pair.
+Print Assumptions NativeCxxSortedMerge.chain_equal.
+Print Assumptions NativeCxxSortedMerge.load_returns.
+Print Assumptions NativeCxxSortedMerge.load_then.
+Print Assumptions NativeCxxSortedMerge.merge_sorted.
+Print Assumptions NativeCxxSortedMerge.merge_requires.
+Print Assumptions NativeCxxSortedMerge.merge_unsorted.
+Print Assumptions NativeCxxSortedMerge.wp_not_before.
+Print Assumptions NativeCxxSortedMerge.wp_before_none.
+Print Assumptions NativeCxxSortedMerge.wp_sorted_range.
+Print Assumptions NativeCxxSortedMerge.unsorted_undefined.
+Print Assumptions NativeCxxSortedMerge.unchecked_merges_unsorted.
+Print Assumptions NativeCxxSortedMerge.distant_pair_undefined.
+Print Assumptions NativeCxxSortedMerge.reflexive_pair_undefined.
+Print Assumptions NativeCxxSortedMerge.sorted_merges.
+Print Assumptions NativeCxxSortedMerge.refused_comparison_unexamined.
+From CppL Require NativeCxxDepth.
+Print Assumptions NativeCxxDepth.follows_not_before.
+Print Assumptions NativeCxxDepth.follows_before_none.
+Print Assumptions NativeCxxDepth.follows_sorted_range.
+Print Assumptions NativeCxxDepth.follows_merge.
+From CppL Require NativeCxxAllocationControl.
+Print Assumptions NativeCxxAllocationControl.agree_sorted_range.
+Print Assumptions NativeCxxAllocationControl.agree_merge.
+From CppL Require NativeCxxTokens.
+Print Assumptions NativeCxxTokens.keeps_as_found.
+Print Assumptions NativeCxxTokens.keeps_sorted_range.
+Print Assumptions NativeCxxTokens.keeps_merge.
+From CppL Require NativeKernelProduct.
+Print Assumptions NativeKernelProduct.wp_sorted_terms.
+Print Assumptions NativeKernelProduct.member_sorted.
+Print Assumptions NativeKernelProduct.product_spec.
+From CppL Require NativeUnrRealize.
+Print Assumptions NativeUnrRealize.realizes_tested.
+Print Assumptions NativeUnrRealize.realizes_merge.
+Print Assumptions NativeUnrRealize.passed_pairs_tested.
+Print Assumptions NativeUnrRealize.merge_pairs_tested.
+From CppL Require NativeUnrWithin.
+Print Assumptions NativeUnrWithin.realizes_tested.
+Print Assumptions NativeUnrWithin.realizes_merge.

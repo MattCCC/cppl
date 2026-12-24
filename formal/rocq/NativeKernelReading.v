@@ -6,6 +6,7 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials NativeKernelSizes NativeKernelDescriptions NativeKernelArithmetic
   NativeKernelCells NativeKernelReader NativeKernelWork NativeKernelProduct.
+From CppL Require NativeKernelSortedFactors.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -84,11 +85,14 @@ Ltac sums :=
       | let N2 := fresh "N" in let n2 := fresh "n" in let E2 := fresh "E" in let L2 := fresh "L" in
         intros [N2 n2] ? (E2 & L2 & ?)];
     cbn [memory next] in *; subst end.
+(* The factors of what the reader built are sorted, as the merges of the
+   product require. *)
 Ltac products :=
   lazymatch goal with |- wp (kernel _ _ [RLoc _; RLoc ?pa; RLoc ?pb]) _ _ (State ?N ?m) =>
     eapply wp_mono;
       [eapply (product_spec refuse w s L S W Lf); [below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | cbn [memory]; own_fetch | cbn [memory]; own_fetch
-                          | lookup_tac | eassumption | lia | lia | cbn [root extend at_cell] in *; lia | cbn [root extend at_cell] in *; lia | eassumption | eassumption]
+                          | lookup_tac | eassumption | lia | lia | cbn [root extend at_cell] in *; lia | cbn [root extend at_cell] in *; lia | eassumption | eassumption
+                          | apply NativeKernelSortedFactors.read_sorted_keys | apply NativeKernelSortedFactors.read_sorted_keys]
       | let N2 := fresh "N" in let n2 := fresh "n" in let z3 := fresh "z" in let Z3 := fresh "Z" in let E3 := fresh "E" in let L3 := fresh "L" in
         let p1 := fresh "p" in let P1 := fresh "P" in let E1 := fresh "E" in let ke := fresh "ke" in let se := fresh "se" in let Ke := fresh "Ke" in
         intros [N2 n2] ? ((z3 & Z3 & E3 & L3) & [(p1 & -> & P1 & E1) | (? & -> & (ke & se & Ke & ->))])

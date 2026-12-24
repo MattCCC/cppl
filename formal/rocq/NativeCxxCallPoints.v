@@ -15,6 +15,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine
   NativeCxxOperands NativeCxxTokens.
+From CppL Require NativeCxxSortedMerge.
 Import ListNotations.
 Local Open Scope exec_scope.
 
@@ -299,6 +300,25 @@ Proof.
   pose proof X as X'. pose proof Y as Y'. apply Forall_cons_iff in X' as [_ X']. apply Forall_cons_iff in Y' as [_ Y'].
   destruct a1; (bind_runs; [apply keeps_merged; assumption | apply IH; assumption|]; apply runs_refl).
 Qed.
+(* The test of a merge. It keeps nothing of a comparison but its answer, and
+   hands a halt of one on. *)
+Lemma runs_not_before : forall n c c', runs_as n c c' -> runs_as n (not_before c) (not_before c').
+Proof.
+  intros n c c' R d s L Gs. unfold not_before. destruct (R d s L Gs) as [<- | [H ->]]; [left; reflexivity | halting].
+Qed.
+Lemma runs_before_none : forall less less' p j count i n, (forall n a b, runs_as n (less a b) (less' a b)) ->
+  runs_as n (before_none less p j i count) (before_none less' p j i count).
+Proof.
+  intros less less' p j count. induction count as [|count IH]; intros i n R; cbn [before_none]; [apply runs_refl|].
+  apply (runs_chain _ _ n anything); [apply keeps_as_found, NativeCxxSortedMerge.not_before_as_found | | intros n' _ _ _; apply IH, R].
+  apply runs_not_before. unfold comes_before. do 2 (bind_runs; [apply keeps_part | apply runs_refl|]). apply R.
+Qed.
+Lemma runs_sorted_range : forall less less' p k n, (forall n a b, runs_as n (less a b) (less' a b)) ->
+  runs_as n (sorted_range less p k) (sorted_range less' p k).
+Proof.
+  intros less less' p k. induction k as [|k IH]; intros n R; cbn [sorted_range]; [apply runs_refl|].
+  apply (runs_chain _ _ n anything); [apply keeps_sorted_range | apply IH, R | intros n' _ _ _; apply runs_before_none, R].
+Qed.
 Lemma runs_merge : forall n less less' a b out, (forall n a b, keeps_from n anything (less a b)) ->
   (forall n a b, runs_as n (less a b) (less' a b)) -> runs_as n (merge refuse less a b out) (merge refuse less' a b out).
 Proof.
@@ -307,6 +327,7 @@ Proof.
   do 3 (bind_runs; [apply keeps_load | apply runs_refl|]).
   destruct a; try apply runs_refl. destruct a0; try apply runs_refl. destruct a1; try apply runs_refl.
   repeat match goal with H : value_under _ (VVec _ _) |- _ => apply under_vec in H end.
+  do 2 (bind_runs; [apply keeps_sorted_range | apply runs_sorted_range; assumption|]).
   bind_runs; [apply keeps_merged; assumption | apply runs_merged; assumption|]. apply runs_refl.
 Qed.
 End Library.
