@@ -269,6 +269,7 @@ From CppL Require AuditCapabilityMembers.
 From CppL Require AuditReachableOrder.
 From CppL Require AuditTokens.
 From CppL Require AuditReachedTokens.
+From CppL Require AuditCallPoints.
 From CppL Require AuditOpenObjects.
 From CppL Require AuditBufferHistories.
 From CppL Require AuditBufferCheck.
