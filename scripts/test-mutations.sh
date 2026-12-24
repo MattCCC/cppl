@@ -3524,6 +3524,22 @@ quotient-claim-name-namespace	compiler/driver/src/math_mode.cpp	return depth == 
 quotient-claim-name-definition	compiler/driver/src/math_elaboration.cpp	(node.form == Form::Definition || node.form == Form::Lift)) {	node.form == Form::Lift) {	^negative_typed_quotients$
 quotient-claim-name-each	compiler/driver/src/math_elaboration.cpp	independence_name(node.text, ++ordinal), node.line});	independence_name(node.text, 1 + 0 * ordinal++), node.line});	^e2e_typed_quotients$
 quotient-claim-name-ordinal	compiler/driver/src/math_elaboration.cpp	(ordinal > 1 ? std::to_string(ordinal) : std::string{})	std::to_string(ordinal)	^e2e_typed_quotients$
+quotient-body-carrier	compiler/driver/src/math_encode.cpp	local.representatives = true;	local.representatives = false;	^e2e_typed_quotients$
+quotient-body-result	compiler/driver/src/math_encode.cpp	local.expr((*decl)[2], value)	local.expr((*decl)[2], result)	^e2e_typed_quotients$
+quotient-body-boolean	compiler/driver/src/math_encode.cpp	(*decl)[2], value), value);	(*decl)[2], value), result);	^e2e_typed_quotients$
+quotient-body-argument	compiler/driver/src/math_encode.cpp	const auto formal = seen(formals[use.parts.size()]);	const auto& formal = formals[use.parts.size()];	^e2e_typed_quotients$
+quotient-body-applied-lift	compiler/driver/src/math_encode.cpp	return seen(helpers->declarations.parts[value.slot].parts[2]);	return helpers->declarations.parts[value.slot].parts[2];	^e2e_typed_quotients$
+quotient-body-call	compiler/driver/src/math_encode.cpp	found != slot_types.end() ? seen(found->second) : N{};	found != slot_types.end() ? found->second : N{};	^e2e_typed_quotients$
+quotient-body-function	compiler/driver/src/math_constructions.cpp	auto signature = seen(found->second);	auto signature = found->second;	^e2e_typed_quotients$
+quotient-statement-carrier	compiler/driver/src/math_encode.cpp	representatives && type.tag == "quot"	type.tag == "quot"	^negative_typed_quotients$
+quotient-statement-built	compiler/driver/src/math_constructions.cpp	check(type_of(args.back()).tag != "quot", arg,	check(true, arg,	^negative_typed_quotients$
+quotient-evidence-carrier	compiler/driver/src/math_encode.cpp	    representatives = true;	    representatives = false;	^e2e_typed_quotients$
+quotient-evidence-law	compiler/driver/src/math_typed.cpp	edge.parts.push_back(encoder.evidence_term(actual));	edge.parts.push_back(encoder.expr(actual));	^e2e_typed_quotients$
+quotient-evidence-fact	compiler/driver/src/math_typed.cpp	closing.parts.push_back(encoder.evidence_term(term));	closing.parts.push_back(encoder.expr(term));	^e2e_typed_quotients$
+quotient-evidence-read	compiler/driver/src/math_proofs.cpp	terms.push_back(encoder.evidence_term(actual));	terms.push_back(encoder.expr(actual));	^e2e_typed_quotients$
+quotient-let-type	compiler/driver/src/math_proofs.cpp	(annotation.form == Form::Name && typed_quotient(laws, annotation.text))	false	^negative_typed_quotients$
+quotient-let-refused	compiler/driver/src/math_typed_quotient.cpp	check(!typed_quotient(laws, type.text), type,	check(true, type,	^negative_typed_quotients$
+quotient-let-inside	compiler/driver/src/math_typed_quotient.cpp	refuse_quotient_type(laws, part);	(void)part;	^negative_typed_quotients$
 math-observed-choice-arms	compiler/artifact/src/evidence_scalar.cpp	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[1]), value(n.parts[2])}}	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[2]), value(n.parts[1])}}	^e2e_math_types$
 math-observed-premise-truth	compiler/artifact/src/evidence_scalar.cpp	return N{"top"};	return N{"bottom"};	^e2e_math_types$
 math-observed-premise-polarity	compiler/artifact/src/evidence_scalar.cpp	if (rewriting && sign < 0 && (n.tag == "all" || n.tag == "some")) {	if (rewriting && sign != 0 && (n.tag == "all" || n.tag == "some")) {	^e2e_math_types$

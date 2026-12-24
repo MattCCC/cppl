@@ -82,7 +82,16 @@ struct Encode {
     std::map<std::size_t, artifact::SchemaNode> slot_types;
     std::map<std::string, std::size_t> parameters;
     std::map<std::string, std::vector<std::string>> families;
+    // SCHEMA-077, SCHEMA-087. Whether a quotient value is its carrier value
+    // here: in the body of a definition and in evidence, as the reader reads
+    // both, and in no statement.
+    bool representatives{};
 
+    // The type that a value declared of `type` has in this scope.
+    artifact::SchemaNode seen(const artifact::SchemaNode& type) const;
+    // SCHEMA-077. A term of evidence. Evidence follows the statement it is
+    // for, so this scope reads no proposition of the source after it.
+    artifact::SchemaNode evidence_term(const Node& n);
     std::size_t index(const Node& n) const;
     static std::size_t number(const Node& n);
     static std::size_t numeral(const Node& n);

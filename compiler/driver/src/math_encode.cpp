@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-030, SCHEMA-076
+// SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-030, SCHEMA-076, SCHEMA-077, SCHEMA-087
 #include "math_encode.hpp"
 
 #include "cppl/artifact/evidence.hpp"
@@ -246,7 +246,9 @@ N Encode::definition(const Node& n) {
         for (const auto& formal : (*decl)[0].parts)
             context.parts.push_back(local.bind(formal));
         auto result = local.type((*decl)[1]);
-        auto body = boolean_term(local.expr((*decl)[2], result), result);
+        local.representatives = true;
+        const auto value = local.seen(result);
+        auto body = boolean_term(local.expr((*decl)[2], value), value);
         N entry{"definition", 0, {N{"name_" + n.text}, std::move(context), std::move(result), std::move(body)}};
         --helpers->depth;
         helpers->unit.used_definitions.insert(position);
@@ -266,7 +268,7 @@ N Encode::definition(const Node& n) {
         else if (use.parts.size() < formals.size()) {
             // The type of a formal is written in the scope of the
             // definition: it types `{}` here only where it names no binder.
-            const auto& formal = formals[use.parts.size()];
+            const auto formal = seen(formals[use.parts.size()]);
             use.parts.push_back(boolean_term(expr(argument, closed(formal) ? formal : N{}), formal));
         } else
             use.parts.push_back(expr(argument));
@@ -346,12 +348,13 @@ N Encode::type_of(const N& value) const {
         const auto found = slot_types.find(value.slot);
         if (found == slot_types.end())
             return {};
+        auto declared = seen(found->second);
         if (tag == "ref")
-            return found->second;
-        return found->second.tag == "fn" ? found->second.parts.back() : N{};
+            return declared;
+        return declared.tag == "fn" ? declared.parts.back() : N{};
     }
     if (tag == "use" && helpers && value.slot < helpers->declarations.parts.size())
-        return helpers->declarations.parts[value.slot].parts[2];
+        return seen(helpers->declarations.parts[value.slot].parts[2]);
     if (construction(value))
         return construction_type(value);
     // RFC 0068. A collection term states its own type.
@@ -406,6 +409,17 @@ N Encode::guarded(const Node& n, N guard, const N& expected) {
     auto result = expr(n, expected);
     guards.resize(outer);
     return result;
+}
+
+// SCHEMA-086. The declared type of a quotient value names an entry of the
+// statement's definitions, which holds the carrier.
+N Encode::seen(const N& type) const {
+    return representatives && type.tag == "quot" ? helpers->declarations.parts.at(type.slot).parts.at(2) : type;
+}
+
+N Encode::evidence_term(const Node& n) {
+    representatives = true;
+    return expr(n);
 }
 
 // SCHEMA-085, RFC 0068. A term in a position that does not observe it, such
@@ -610,7 +624,9 @@ N Encode::encoded(const Node& n) {
         // A copy: encoding an argument that binds a variable replaces the
         // slot types, so no reference into them survives it.
         const auto found = slot_types.find(call.slot);
-        const N signature = found != slot_types.end() && found->second.tag == "fn" ? found->second : N{};
+        N signature = found != slot_types.end() ? seen(found->second) : N{};
+        if (signature.tag != "fn")
+            signature = N{};
         for (const auto& arg : n[0].parts) {
             const auto position = call.parts.size();
             if (position + 1 < signature.parts.size()) {

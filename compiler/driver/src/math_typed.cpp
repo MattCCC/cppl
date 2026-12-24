@@ -495,7 +495,7 @@ N applied(const Node& law, const TypedLaws& laws, const Sequent& sequent, const 
             if (actual.form == Form::Name && actual.text != "true" && actual.text != "false")
                 check(encoder.slots.contains(actual.text) || laws.constructors.contains(actual.text), actual,
                       "expected a bound parametric argument");
-            edge.parts.push_back(encoder.expr(actual));
+            edge.parts.push_back(encoder.evidence_term(actual));
         }
     }
     return edge;
@@ -585,7 +585,7 @@ std::size_t TypedLaws::conclude(const Node& law, const Sequent& sequent, std::ve
     if (terminal) {
         N closing{terminal->tag, terminal->slot};
         for (const auto& term : terminal->terms)
-            closing.parts.push_back(encoder.expr(term));
+            closing.parts.push_back(encoder.evidence_term(term));
         for (const auto& term : terminal->read)
             closing.parts.push_back(term);
         edge = steps.empty() ? std::move(closing) : N{"cut", 0, {std::move(closing)}};

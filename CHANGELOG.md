@@ -1698,6 +1698,20 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   these pass: the Law was proven of every representative, as one of the
   carrier, and an equality in the predicate of a subtype compared the
   representatives (`unit_quotient_reader_test`, `negative_typed_quotients`).
+- The body of a definition or lift, and a term of evidence, build a collection
+  from a value of a typed quotient. `@lift joined(Length a, Length b) : Length =
+  concat(a, b);` was refused with "'concat' builds a sequence from a sequence",
+  and so were a literal `{}` or `false` that takes its type from a quotient,
+  the conversion `@Z(a)` of such a value and `exact counted(concat(a, b));`.
+  SCHEMA-087 gives the body the carrier values, and SCHEMA-077 the evidence.
+  The statement of a Law builds no collection from a quotient value, and the
+  refusal now names SCHEMA-086 (`e2e_typed_quotients`,
+  `negative_typed_quotients`).
+- A quotient as the type of a `let` in the body of a mathematical Law, or a type
+  former that names one, is refused by SCHEMA-086 at the binding. `let s :
+  Length = a;` was read as a binding of evidence and refused because `a` "is
+  neither a fact in scope nor an earlier Law" (SCHEMA-078,
+  `negative_typed_quotients`).
 - The formal erasure check of a build replay reads every spelling the compiler
   accepts. It refused a unit with a claim by a qualified name, such as
   `contradiction facts::same(x);`, with a raw string holding a bracket or a

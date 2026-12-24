@@ -20,6 +20,9 @@ struct TypedLaws;
 // Law that mentions one of them.
 [[nodiscard]] bool typed_quotient_unit(const TypedLaws& laws, const Node& n);
 [[nodiscard]] bool typed_quotient(const TypedLaws& laws, std::string_view name);
+// Refuses the type of a `let` (SCHEMA-078) that is a quotient or names one: a
+// term of a proof is a carrier value.
+void refuse_quotient_type(const TypedLaws& laws, const Node& type);
 // Checks the declaration and proves the equivalence Laws of a quotient (QR2)
 // or the independence Laws of a lift (QR4), each by the earlier Law that has
 // its statement (SCHEMA-096) or by the automation, or checks a Law.

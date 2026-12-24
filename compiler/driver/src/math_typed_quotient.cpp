@@ -169,6 +169,16 @@ bool typed_quotient(const TypedLaws& laws, std::string_view name) {
     return found != laws.definitions.end() && found->second.second->form == Form::Quotient;
 }
 
+void refuse_quotient_type(const TypedLaws& laws, const Node& type) {
+    check(!typed_quotient(laws, type.text), type,
+          "a 'let' is of no quotient type, and '" + type.text +
+              "' is a quotient: a quotient type is admitted only as the type of a Law or lift parameter, of a variable "
+              "quantified in a Law's statement and of a definition result (SCHEMA-086); declare the term of the "
+              "carrier type");
+    for (const auto& part : type.parts)
+        refuse_quotient_type(laws, part);
+}
+
 bool typed_quotient_unit(const TypedLaws& laws, const Node& n) {
     if (n.form == Form::Quotient || n.form == Form::Lift)
         return true;

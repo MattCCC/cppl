@@ -84,8 +84,8 @@ gains one declaration form beside `definition`:
 proposition checked under `S...` followed by two binders of type `C` (slots
 `n` and `n+1` for `n` static binders).
 
-A type refers to a declaration by its ordinal among the quotient
-declarations read so far and instantiates its static binders:
+A type refers to a declaration by its position in the block, where
+definitions and lifts count too, and instantiates its static binders:
 
 ```text
 (quot k A...)
@@ -93,7 +93,11 @@ declarations read so far and instantiates its static binders:
 
 A lift is an ordinary `(definition name_f (context ...) U F)` whose context
 contains one or more binders of a `quot` type. In `F` such a binder has the
-carrier type of its quotient: the body sees the representative.
+carrier type of its quotient: the body sees the representative. So does a term
+of evidence, which the reader takes over the carriers (SCHEMA-077). The
+compiler encodes both that way: `concat(a, b)`, a literal `{}` in the place of
+`a` and `@Z(a)` are typed at the carrier. In a statement and in `R` the
+compiler keeps the quotient type of a value, and QR5 holds.
 
 ### Reader rules
 
@@ -130,10 +134,11 @@ carrier type of its quotient: the body sees the representative.
   an arm of a choice or branch whose guard does not observe it. `value`,
   `fst`, `snd`, `size`, `at`, `heq`, `decide` of an equality at a quotient
   and a quotient value as a choice guard operand are refused by name. So are
-  a call of such a value, a `match` on one or with one as an arm, and a
-  function whose body is one. The type of a binder names no value of a
-  quotient, not even in a lift or an equality: types are compared as they are
-  written, so equal values of the quotient would give different types.
+  a call of such a value, a collection constructed from one, a `match` on one
+  or with one as an arm, and a function whose body is one. The type of a
+  binder names no value of a quotient, not even in a lift or an equality:
+  types are compared as they are written, so equal values of the quotient
+  would give different types.
 - QR6. Opening. After the Law is typed, and before reduction, the reader
   rewrites it: each `quot` binder takes its carrier; each `eq` whose operands
   infer a `quot` type becomes `R` instantiated at the static arguments and
