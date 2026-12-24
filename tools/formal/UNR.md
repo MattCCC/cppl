@@ -150,7 +150,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | proved for a group in which at most one operand takes a step (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), with `kernel_refined` for the machine that arranges it. Open for the 16 groups of `NativeUnrOrderSurvey.as_written` ([below](#the-groups-that-stay-as-written)) and for the parameters |
 | `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), the premises of `NativeUnrAnswering` for it, among them that the kernel's client text does to a buffer only what its class offers ([below](#the-theorem-for-a-host-that-answers-itself)), and so `m7` for that host | the lemma is proved, and its premise about A for the machine of `source_host` (`NativeUnrPlatforms`); `m7` is proved for the host of every machine that meets the premises (`NativeUnrAnswering.answering_refined`, `every_start_labelled`); the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the machine that joins them to client code is not written, and none of the premises is proved of it |
-| `library-primitives`, OrderedTable | The host that runs `ordered_table.hpp` from its text by the same lemma, over the map `source_host` has now: it issues the comparisons the platform names, hands the comparison the keys where they are, and takes the key and the mapped value only into a new row ([below](#why-the-table-needs-another-library-map)) | `source_host` searches as the platform names and `kernel_refined` is proved for it; the host of the text is open |
+| `library-primitives`, OrderedTable | The host that runs `ordered_table.hpp` from its text by the same lemma, over the map `source_host` has now: it issues the comparisons the platform names, hands the comparison the keys where they are, and takes the key and the mapped value only into a new row ([below](#why-the-table-needs-another-library-map)) | `source_host` searches as the platform names and `kernel_refined` is proved for it; the member functions run from their text on a machine of their own, each with a contract ([what is proved](#what-is-proved-of-orderedtable)). Open: no host runs that machine yet, and of the agreement with the library operations only the position of a key under `std::less` is proved |
 | `standard-library`, the map of `Work` | One point is left. `source_host` searches the one `std::map` of the kernel (`arithmetic.cpp`) as the platform names, and asks for the storage of a new row after the search and before it takes the key and the mapped value, as libstdc++ does in `try_emplace`. But `emplace` runs as `try_emplace`, and that the map is empty at its one call, `arithmetic.cpp:204`, is not proved. Any one of three closes it: `emplace` modelled as the library does it, the row and the key before the search; a proof that the map is empty at that call; `try_emplace` written in `kernel/` (owner). What is assumed of libstdc++ is then what the standard says of the comparisons, and that `try_emplace` asks for storage after its search | open: `emplace` runs as `try_emplace`, and the map is not proved empty at `arithmetic.cpp:204`. The search and the order of `try_emplace` are in `source_host`, and `kernel_refined` is proved for it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
 | `frame-length` | The premise `NativeCxxAddressSpace.addressable` (no block of 2^62 bytes or more is granted) in the statement for the host of FrameBuffer, with the bound on a count as its consequence, and the premise recorded in `docs/TRUST.md` in place of this row. The owner chose it over the two changes `NativeKernelFramesEndpoint` describes | the premise and what follows from it for an append are proved ([below](#the-host-of-a-containers-text)); no host takes it yet. The count of the one `reserve` is open: it needs a second premise, `NativeCxxMembers.nested` (a class is no smaller than a member), which is stated and proved to be needed, and no theorem uses it yet |
@@ -341,10 +341,10 @@ has no rule yet.
 ### The host of a container's text
 
 This is the design for the two `library-primitives` rows. The member functions
-of `FrameBuffer` are proved ([below](#what-is-proved-of-framebuffer)). The
-host and everything about `OrderedTable` are not. The host P runs
-`frame_buffer.hpp` or `ordered_table.hpp` from its text and everything else as
-`source_host` does.
+of both classes are proved ([FrameBuffer](#what-is-proved-of-framebuffer),
+[OrderedTable](#what-is-proved-of-orderedtable)). The host is not, and no host
+runs the text of `OrderedTable` yet. The host P runs `frame_buffer.hpp` or
+`ordered_table.hpp` from its text and everything else as `source_host` does.
 
 * Client code is the same commands in both hosts. For that the text of
   `NativeUnrSource` no longer writes a library operation out into the commands
@@ -800,6 +800,132 @@ through its library program to what `j_back` returns. That is the theorem of
 `NativeUnrBufferRuns` for the member function. Both need the `join` of the
 kernel.
 
+### What is proved of OrderedTable
+
+The member functions of `OrderedTable` run from their parsed text too, one
+operation a step, on a machine of their own. `AuditUnrTable` and
+`AuditUnrTableRuns` print the assumptions of what follows, and all are closed.
+No host runs this machine yet. Nothing here speaks of a step of client code,
+and the row `library-primitives` stays open for the table.
+
+| Module | What it holds | Rests on |
+| --- | --- | --- |
+| `NativeUnrTableMachine` | The step function `tstep` over the store of the machine of `FrameBuffer`, with what a table needs beyond it: the storage of a node, a comparison the program answers, and the end of what a value owns | `NativeUnrBufferMachine` |
+| `NativeUnrTableLibrary` | The constructs `ordered_table.hpp` is written in, as programs of that machine, and a value that holds a table as the owner of its root (`planted`) | `NativeUnrTableMachine` |
+| `NativeUnrTableSource` | The parsed member functions turned into those programs (`member_body`, `kernel_table`) | `NativeUnrTableLibrary`, `NativeCxxParser`, `NativeKernelProgram` |
+| `NativeUnrTableCode` | Each member function reduced once to its operations, proved equal to its translation and to be what a call of it runs, and the inventory of the members by computation | `NativeUnrTableSource` |
+| `NativeUnrTableLogic` | `reach` and `twp`, as for `FrameBuffer`, and `opens` and `otwp` for a member that compares keys | `NativeUnrTableLibrary`, `NativeCxxHeapLogic` |
+| `NativeUnrTableTree` | The tree in the storage, the record of a search, the program that makes a row, and the contracts of `empty`, `end`, the constructor of an iterator, `*` and `->` | `NativeUnrTableCode`, `NativeUnrTableLogic`, `NativeKernelOrderedTable` |
+| `NativeUnrTableGoals`, `NativeUnrTableGoals2` | The statements of the contracts of the members that change or copy the tree | `NativeUnrTableTree` and the functions on trees of the heap proofs |
+| `NativeUnrTableHeights`, `NativeUnrTableRotate`, `NativeUnrTableRebalance` | `height`, `refresh`, `balance`, the two rotations and `rebalance` | `NativeUnrTableGoals`, and each on the one before it |
+| `NativeUnrTableDelete` | The end of the owner of a tree | `NativeUnrTableGoals` |
+| `NativeUnrTableDetach`, `NativeUnrTableRemove` | `detach_first` and `remove` | `NativeUnrTableRebalance`, `NativeUnrTableDelete` |
+| `NativeUnrTableClone` | The constructor of a node in a copy, `clone`, and the copy constructor of a table | `NativeUnrTableGoals2`, `NativeUnrTableHeights`, `NativeUnrTableDelete` |
+| `NativeUnrTableRead` | `==` of iterators, `begin`, `++` and `find` | `NativeUnrTableTree` |
+| `NativeUnrTableInsert` | `insert`, with the constructor of a node | `NativeUnrTableRead`, `NativeUnrTableRebalance` |
+| `NativeUnrTableMembers` | `try_emplace`, `emplace`, `operator[]` and `erase` | `NativeUnrTableInsert`, `NativeUnrTableRemove` |
+| `NativeUnrTableNames` | The names of the storage are apart in every run of this machine and of the machine of `FrameBuffer` | `NativeUnrTableLogic`, `NativeUnrBufferLogic` |
+| `NativeUnrTableBound` | The height of a table whose keys are distinct integers of at most 32 bits | `NativeOrderedBalance` |
+| `NativeUnrTableRank` | The rank at which a search under `std::less` ends | `NativeUnrTableInsert` |
+| `NativeUnrTablePosition` | That this is the position the library of `source_host` finds | `NativeUnrTableRank`, `NativeUnrLibrary` |
+
+The third column is again the order in which the modules are built. Only
+`NativeUnrTablePosition` rests on the library of `source_host`. A change to
+`NativeUnrMachine` or `NativeUnrLibrary` reaches no other module of the table.
+
+There is one store and one allocator. A node of a table is a cell of the
+storage the elements of a buffer lie in, and both texts take the names of new
+cells from one counter. The node is the object the heap proofs write
+(`NativeKernelOrderedTable.node`), a `std::unique_ptr` to it names its cell,
+and the tree is `nodes_in` read over that storage. So the facts the heap proofs
+have about trees serve here as they are.
+
+A contract holds for every platform and every store in which the table is
+represented: its root owns a balanced tree, each node lies in a cell of its
+own, and the heights and the parents recorded in the nodes are right. The
+contract says that the run of the member function ends and has no Fault. It
+gives the record of the run and the store at the end, in which everything the
+member function does not name is as it was.
+
+* `empty`, `begin`, `end`, `find`, `++`, `*`, `->` and `==` of iterators write
+  nothing outside their own objects and ask the allocator for nothing.
+* `erase` leaves the rows without the one it found, on a tree that is balanced
+  again and has one cell less. Where it finds none, or where a comparison
+  throws, the storage is as it was.
+* The copy of a table asks for one row for each node, in the order in which the
+  nodes are made, and is the same tree on new cells. Where a request is
+  refused, every node made before it is gone again.
+* `try_emplace`, `emplace` and `operator[]` ask for one row, after the search
+  and only where the key is not there.
+
+A member that compares keys is stated for every answer. Where a class of the
+program orders the table, the comparison is client code and the machine waits
+at it. `opens` then says that the statement holds after every answer, whatever
+client code did to its own part of the store in the meantime, and where the
+comparison throws (`opens_next`). Under `std::less` the comparison reads two
+integers and is no step of client code, and the run goes to its end with the
+answers of the integers (`opens_natural`). In both cases each comparison is on
+record with what the two keys were. `descent` is the record of a search that
+came to its end: it names the rank it reached and the node it found, or none.
+On rows in the order of their keys the rank is where the key belongs
+(`descent_natural`), and it is the position `NativeUnrLibrary.position` finds,
+with the same answer (`descent_position`).
+
+A member that may put a row into the table goes on in one of four ways
+(`puts`): the key is there, a comparison threw, the storage of the row was
+refused, or the row is about to be made. In the last the run stands at the
+program that makes the row from the arguments (`row_of`), and the caller is
+given the way from every end of that program to the end of the member
+(`ascends`). At that end the table has the row at the rank of the search, on a
+tree that is balanced again, or making the row threw and the table is as it
+was. The run is handed over there because the row is made from objects of
+client code: a copy may ask for storage, a move changes its source, and either
+may throw. `ascends_row` is the rule that takes the way, and
+`subscript_natural` closes one member with it, `operator[]` under `std::less`.
+
+The members that change or copy a table have premises beyond its
+representation.
+
+* The names of the storage are apart and below the next name (`numbered`).
+  The machine gives back the first cell of a name, so a second cell of that
+  name would still be there after the node has gone (`remove_goal_holds`).
+  Every step of this machine and of the machine of `FrameBuffer` keeps the
+  premise (`numbered_step`, `numbered_bstep`), because the two share the
+  storage, and so do a comparison and a write through a reference
+  (`numbered_client`, `numbered_assign`). It holds before the first request
+  (`numbered_none`).
+* The tree is lower than 2^28, which keeps every height within `int`. That is
+  proved for keys that are distinct integers of at most 32 bits
+  (`natural_depth`). For a table that the program orders it is a premise about
+  the run.
+* Under `std::less` the keys are integers of one kind.
+* The end of a key or of a mapped value frees no node (`inert`). For a copy of
+  the table, the copies of its keys and mapped values ask for nothing
+  (`plain_rows`). That the tables of the kernel meet this is not proved here.
+
+Under `std::less` the text and the library operations of `source_host` differ
+in two places. `map_emplace` makes the key and the mapped value before it asks
+for the storage of the row, and the text asks first. The two agree where making
+the row asks for nothing and cannot throw. And `map_erase` returns the number
+of the rows it took out, where the text returns a `bool`.
+
+What is not proved:
+
+* A host that runs this machine beside client code and the function of the
+  program at a comparison, with the premises of `NativeUnrAnswering` for it.
+* The agreement of the member functions with the library operations, but for
+  the position of a key.
+* The move constructor and the two assignments of a table do not run from their
+  text. A table is moved and assigned here as a value is.
+* Where a later part of the copy of a value fails, the machine leaves the parts
+  already copied: the nodes of a table among them stay in the storage. In C++
+  they end. No event and no request depends on that, but that their end is
+  defined is not shown. The copy of a table alone does end its nodes
+  (`clone_goal_holds`).
+
+`valid`, `tree_height` and `invariant` have no program here. The tests of the
+header use them, and the kernel does not call them.
+
 ### Why the table needs another library map
 
 The lemma asks that A can end as P ends. A library map that finds a key by
@@ -945,7 +1071,7 @@ The three relations between a host and the model are recorded as discharged in
 `AuditUnrAdequacy`, `AuditUnrMachine`, `AuditUnr`, `AuditUnrScope`,
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
 `AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer`,
-`AuditUnrBufferRuns`, `AuditUnrOpaque`, `AuditAddressSpace` and
-`AuditMembers`. New statements
+`AuditUnrBufferRuns`, `AuditUnrTable`, `AuditUnrTableRuns`, `AuditUnrOpaque`,
+`AuditAddressSpace` and `AuditMembers`. New statements
 are reviewed through the ordinary lock process. The full formal, native, replay
 and completion gates on a recorded release commit are still required.
