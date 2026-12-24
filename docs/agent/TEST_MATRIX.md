@@ -73,6 +73,23 @@ asserts failure passes for the wrong reason as soon as an unrelated error
 appears — the existing `tests/negative/refinement_types.sh` does this correctly
 by requiring that no `PROVEN` status is reported and that an error is emitted.
 
+## Scenarios
+
+`tests/fixtures/scenarios/` holds edge cases of the language, one folder per
+topic. A scenario states its own result: a claim named `true_*` must be proven,
+a claim named `false_*` must not be, and `// REFUSED: TEXT` gives what the
+refusal of the whole unit must say. A scenario with a `main` and nothing false
+in it is also built and run. `tests/e2e/scenario.sh` checks one file and reports
+every claim that comes out wrong, and CMake registers one test for each file:
+
+```sh
+ctest --test-dir build/dev -L scenario --output-on-failure
+```
+
+To cover another edge case, add a claim to a file or a file to a folder; no
+other list names it. A false claim reported as `UNSOUND` is a defect of the
+compiler. Repair the compiler, never the claim.
+
 ## Per-feature matrices
 
 ### resource-calculus
