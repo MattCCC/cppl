@@ -414,9 +414,9 @@ std::vector<Function::ExposedCall> BodyLowering::argument_sites(CXCursor definit
             if (clang_Cursor_isNull(callee) != 0) {
                 return CXChildVisit_Recurse;
             }
-            const std::vector<CXCursor> parameters = parameters_of(callee);
-            for (unsigned index = 0; index < parameters.size(); ++index) {
-                if (destroyed_as_passed(parameters[index])) {
+            const std::vector<CXCursor> passed = parameters_of(callee);
+            for (unsigned index = 0; index < passed.size(); ++index) {
+                if (destroyed_as_passed(passed[index])) {
                     collect_passing(*found.lowering, cursor, callee, index, found.sites);
                 }
             }

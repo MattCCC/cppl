@@ -83,24 +83,24 @@ static bool write_unit(Writer& writer, const frontend::TokenStream& stream, cons
     std::vector<ErasureRecipe> recipes;
     recipes.reserve(syntax.refinement_types.size() + syntax.validations.size() + syntax.path_splits.size());
     for (const auto& type : syntax.refinement_types) {
-        recipes.push_back(
-            {type.range.span, AliasInput{type.name_span, type.indexed ? tokens_in(stream, type.indices) : Spans{},
-                                         tokens_in(stream, type.base), tokens_in(stream, type.predicate)}});
+        recipes.emplace_back(type.range.span,
+                             AliasInput{type.name_span, type.indexed ? tokens_in(stream, type.indices) : Spans{},
+                                        tokens_in(stream, type.base), tokens_in(stream, type.predicate)});
     }
     for (const auto& call : syntax.validations) {
         if (call.refinement_index >= syntax.refinement_types.size())
             return false;
-        recipes.push_back(
-            {call.callee, ValidationInput{tokens_in(stream, call.callee),
-                                          syntax.refinement_types[call.refinement_index].range.span.offset}});
+        recipes.emplace_back(call.callee,
+                             ValidationInput{tokens_in(stream, call.callee),
+                                             syntax.refinement_types[call.refinement_index].range.span.offset});
     }
     for (const auto& split : syntax.path_splits)
-        recipes.push_back({split.span, SplitInput{}});
+        recipes.emplace_back(split.span, SplitInput{});
     const auto carrier = [&](source::ByteSpan span) {
         const auto arity = frontend::dependent_arity(stream, span);
         if (!arity)
             return false;
-        recipes.push_back({span, CarrierInput{tokens_in(stream, span), *arity}});
+        recipes.emplace_back(span, CarrierInput{tokens_in(stream, span), *arity});
         return true;
     };
     for (const auto& function : syntax.verified_functions) {
@@ -111,13 +111,21 @@ static bool write_unit(Writer& writer, const frontend::TokenStream& stream, cons
             if (!carrier(parameter.span))
                 return false;
     }
-    std::ranges::sort(recipes, {}, [](const ErasureRecipe& x) { return x.span.offset; });
+    // In the order of the text. Their positions are sorted, so each recipe is
+    // moved once.
+    std::vector<std::size_t> order(recipes.size());
+    std::ranges::generate(order, [next = std::size_t{0}]() mutable { return next++; });
+    std::ranges::sort(order, {}, [&](std::size_t at) { return std::pair{recipes[at].span.offset, at}; });
+    std::vector<ErasureRecipe> ordered;
+    ordered.reserve(recipes.size());
+    for (const auto at : order)
+        ordered.push_back(std::move(recipes[at]));
     const auto proofs = erasure::proof_only_spans(syntax);
     // Version 2: a runtime test names the declaration it resolves to.
     if (ast)
-        writer.record("ErasedExecution", 2U, path, stream.text(), runtime, proofs, directives, recipes, *ast);
+        writer.record("ErasedExecution", 2U, path, stream.text(), runtime, proofs, directives, ordered, *ast);
     else
-        writer.record("ErasureUnit", 2U, path, stream.text(), runtime, proofs, directives, recipes);
+        writer.record("ErasureUnit", 2U, path, stream.text(), runtime, proofs, directives, ordered);
     return true;
 }
 

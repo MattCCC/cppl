@@ -283,8 +283,8 @@ void read_statement(std::string_view line, bool heading, Statement& statement) {
         }
         if (token->kind == TokenKind::Punctuation) {
             constexpr std::string_view kKnown = "()[]{}<>=*!:|";
-            depth += token->opens() ? 1 : 0;
-            depth -= token->closes() && depth > 0 ? 1 : 0;
+            depth += token->opens() ? 1U : 0U;
+            depth -= token->closes() && depth > 0 ? 1U : 0U;
             statement.understood = statement.understood && kKnown.contains(token->text);
         }
         if (token->kind == TokenKind::Word) {
@@ -322,8 +322,8 @@ std::optional<Token> called(const Statement& statement) {
                             statement.tokens[at + 1].is("(")))) {
             return token;
         }
-        depth += token.opens() ? 1 : 0;
-        depth -= token.closes() && depth > 0 ? 1 : 0;
+        depth += token.opens() ? 1U : 0U;
+        depth -= token.closes() && depth > 0 ? 1U : 0U;
     }
     return std::nullopt;
 }

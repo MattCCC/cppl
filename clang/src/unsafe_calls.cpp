@@ -134,7 +134,7 @@ void running_calls(UnsafeEffects& effects, const std::vector<ChosenArm>& chosen_
             const std::size_t earlier = found.calls.size();
             running_calls(effects, chosen_arms, children[index], whole,
                           always && !conditional_operand(expression, index), found, depth + 1);
-            running += found.calls.size() > earlier ? 1 : 0;
+            running += found.calls.size() > earlier ? 1U : 0U;
         }
     }
     for (const UnsafeEffects::Call& call : effects.calls_at(expression)) {

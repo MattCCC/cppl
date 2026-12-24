@@ -160,7 +160,7 @@ inline std::size_t declared_preconditions(const vir::Function& function) {
         return 0;
     std::size_t result = function.contract->preconditions.size();
     for (std::size_t i = function.constructed.value_or(0); i < function.parameters.size(); ++i)
-        result += membership_required(function.parameters[i].type) ? 1 : 0;
+        result += membership_required(function.parameters[i].type) ? 1U : 0U;
     if (!function.constructed)
         result += function.object_premises.size();
     return result;

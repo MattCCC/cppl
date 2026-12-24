@@ -428,7 +428,7 @@ std::optional<std::string> refusal_of(CXCursor cursor) {
 
 struct Scan {
     const std::string* prefix = nullptr;
-    std::optional<std::string> refusal;
+    std::optional<std::string> refusal = std::nullopt;
 };
 
 CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {

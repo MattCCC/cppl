@@ -50,17 +50,17 @@ enum class Purity : std::uint8_t {
 // Putting them in `preconditions` would conjoin them into the goal, which is
 // exactly the rejected option.
 struct Contract {
-    std::vector<Expr> preconditions;
-    std::vector<Capability> capabilities;
+    std::vector<Expr> preconditions = {};
+    std::vector<Capability> capabilities = {};
     Expr postcondition;
-    source::SourceRange range;
+    source::SourceRange range = {};
 
     // The components of a `decreases` measure over the parameters, in order,
     // when the function asks that it terminate (SPEC.md TERMINATION-004). Every
     // recursive call owes a strictly smaller tuple, and the contract is then a
     // total-correctness claim.
-    std::vector<Expr> measures;
-    source::SourceRange measure_range;
+    std::vector<Expr> measures = {};
+    source::SourceRange measure_range = {};
 };
 
 struct MemoryUse {
@@ -105,7 +105,7 @@ struct Function {
     // function that is not virtual.
     struct Dispatch {
         bool abstract = false;
-        std::vector<SymbolId> overridden;
+        std::vector<SymbolId> overridden = {};
         std::size_t receiver = 0;
         // The Clang-resolved, injective embedding of each base receiver's
         // leaves into this receiver. Never inferred from names or types.

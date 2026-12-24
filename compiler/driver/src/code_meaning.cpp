@@ -178,7 +178,7 @@ class Meanings::PartWriter {
                 attributes(statement, true);
                 return true;
             }
-            calls_ += does == "call" ? 1 : 0;
+            calls_ += does == "call" ? 1U : 0U;
             say(statement, 0);
             attributes(statement, true);
         }

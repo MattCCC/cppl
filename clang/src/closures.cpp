@@ -818,9 +818,9 @@ std::vector<std::pair<unsigned, unsigned>> bound_parameters(CXCursor root) {
         root,
         [](CXCursor cursor, CXCursor parent, CXClientData data) {
             auto& found = *static_cast<std::vector<std::pair<unsigned, unsigned>>*>(data);
-            if (const CXCursor bound = capture_initializer(cursor, parent);
-                clang_Cursor_isNull(bound) == 0 && is_reference(clang_getCursorReferenced(cursor))) {
-                if (const auto access = resolve_access(bound)) {
+            if (const CXCursor initializer = capture_initializer(cursor, parent);
+                clang_Cursor_isNull(initializer) == 0 && is_reference(clang_getCursorReferenced(cursor))) {
+                if (const auto access = resolve_access(initializer)) {
                     found.emplace_back(clang_hashCursor(clang_getCursorReferenced(cursor)),
                                        clang_hashCursor(access->declaration));
                 }

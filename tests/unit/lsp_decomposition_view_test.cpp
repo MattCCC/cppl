@@ -335,8 +335,8 @@ ProofStatement cases_in(const std::string& text, std::size_t keyword, const std:
     const std::size_t open = text.find('{', keyword);
     std::size_t close = open;
     for (std::size_t depth = 0; close < text.size(); ++close) {
-        depth += text[close] == '{' ? 1 : 0;
-        depth -= text[close] == '}' ? 1 : 0;
+        depth += text[close] == '{' ? 1U : 0U;
+        depth -= text[close] == '}' ? 1U : 0U;
         if (depth == 0) {
             break;
         }

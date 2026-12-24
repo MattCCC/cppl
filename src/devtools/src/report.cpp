@@ -61,9 +61,9 @@ void require(bool condition, const std::string& what) {
     }
 }
 
-const Value& member(const Value& object, const std::string& name) {
+const Value& member(const Value& object, std::string_view name) {
     const Value* found = object.find(name);
-    require(found != nullptr, "no '" + name + "'");
+    require(found != nullptr, "no '" + std::string(name) + "'");
     return *found;
 }
 

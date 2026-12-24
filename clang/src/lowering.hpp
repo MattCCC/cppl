@@ -110,24 +110,24 @@ struct BodyLowering {
         Type type;
         bool pointee = false; // what the pointer `declaration` designates
     };
-    std::vector<RefinedObject> refined_objects;
+    std::vector<RefinedObject> refined_objects = {};
     CXCursor current_statement = clang_getNullCursor();
     // Which callees may write through a `const` access path they are handed,
     // through an unsafe block (TRUST.md TCB-UNSAFE-004).
     UnsafeEffects* unsafe_effects = nullptr;
     std::uint32_t next_version = 0;
     std::uint32_t next_loop = 0;
-    std::vector<const LoopFrame*> frames;
-    std::vector<const SwitchFrame*> switch_frames;
-    std::vector<std::string> consumed_invariants;
-    std::vector<std::string> consumed_contradictions;
-    std::vector<Function::SplitSubject> consumed_splits;
-    std::vector<std::string> consumed_unsafe;
+    std::vector<const LoopFrame*> frames = {};
+    std::vector<const SwitchFrame*> switch_frames = {};
+    std::vector<std::string> consumed_invariants = {};
+    std::vector<std::string> consumed_contradictions = {};
+    std::vector<Function::SplitSubject> consumed_splits = {};
+    std::vector<std::string> consumed_unsafe = {};
 
     // The pointer parameters, by callable position, that the route being
     // lowered tested not null. None can be reassigned in a verified body.
-    std::vector<std::uint32_t> tested_not_null;
-    std::string rejection;
+    std::vector<std::uint32_t> tested_not_null = {};
+    std::string rejection = {};
     bool executable_state = true;
     source::SourceLocation completion_location = {};
 
@@ -136,11 +136,11 @@ struct BodyLowering {
     // pointer, so a write through a pointer cannot reach it. Escape is
     // permanent and computed for the whole body, never per program point: a
     // pointer formed on one path may be written through on another.
-    std::unordered_set<unsigned> escaped;
+    std::unordered_set<unsigned> escaped = {};
 
     // Locals some unmodeled write could reach, which is a stricter question
     // than `escaped` answers. See `unconfined_locals`.
-    std::unordered_set<unsigned> unconfined;
+    std::unordered_set<unsigned> unconfined = {};
 
     // The versions whose refinement validity is established (SPEC.md
     // REFINE-060, CLASS-010): the version a place entered the body with, which
@@ -153,7 +153,7 @@ struct BodyLowering {
     // normal return is charged the refinement of such a version, and of no
     // other (REFINE-061, REFINE-062). Absence is the default, so a version
     // established by a route not listed here fails closed.
-    std::unordered_set<std::uint32_t> valid_versions;
+    std::unordered_set<std::uint32_t> valid_versions = {};
 
     // Dereference places formed while lowering the statement in hand, awaiting
     // the binding that gives each one an entry value.
@@ -165,14 +165,14 @@ struct BodyLowering {
     // The entries themselves rather than indices into a `Locals`: each
     // statement form lowers over its own copy of the locals, so an index would
     // not survive back to where the binding is emitted.
-    std::vector<Local> formed_derefs;
+    std::vector<Local> formed_derefs = {};
     // The first version established inside the scope whose binding the places
     // formed now await: what stands before it is bound around that binding.
     std::uint32_t formed_floor = 0;
     // The value an element place formed at a term holds, by its version, where
     // that is the tracked element its indices select (`selected_value`).
-    std::unordered_map<std::uint32_t, Expr> selected_values;
-    std::vector<ChosenArm> chosen_arms; // the arm each route evaluates of a selection a statement computes
+    std::unordered_map<std::uint32_t, Expr> selected_values = {};
+    std::vector<ChosenArm> chosen_arms = {}; // the arm each route evaluates of a selection a statement computes
 
     // The value each leaf of a struct a call may have written takes afterwards,
     // by the leaf's post-call version: its member of the struct's post-state
@@ -181,7 +181,7 @@ struct BodyLowering {
     // written is, and `unknown` binds it to this value instead of leaving it
     // unknown. Versions are unique within a body, so a version names exactly
     // one such leaf.
-    std::unordered_map<std::uint32_t, Expr> rebound_leaves;
+    std::unordered_map<std::uint32_t, Expr> rebound_leaves = {};
 
     // The memory capabilities this body may rely on, by the parameter index of
     // the pointer each one names. These come from the contract's `expects`
@@ -204,10 +204,10 @@ struct BodyLowering {
 
     // The reference parameters of a constructor whose objects share no storage
     // with the one it constructs (`designates_apart`).
-    std::unordered_set<unsigned> apart_parameters;
+    std::unordered_set<unsigned> apart_parameters = {};
 
     // The standard-library models this body's lowering used (RFC 0020 §10).
-    std::set<source::RepresentationKind> library_models;
+    std::set<source::RepresentationKind> library_models = {};
     bool closed_owners = false;
     bool scalar_lifetimes = false;
 
@@ -503,8 +503,8 @@ struct BodyLowering {
     // each read of which is a value of its own, and why a version unsafe code
     // left a place at holds nothing stated earlier.
     bool runs_unsafe = false;
-    std::unordered_set<std::uint32_t> torn;
-    std::unordered_map<std::uint32_t, std::string> causes;
+    std::unordered_set<std::uint32_t> torn = {};
+    std::unordered_map<std::uint32_t, std::string> causes = {};
 
     // `throw` on the path (exceptions.cpp).
     std::optional<Expr> lower_throw(CXCursor thrown, const Continuation& next, const Locals& locals, unsigned depth);
@@ -650,7 +650,7 @@ struct BodyLowering {
                          const std::vector<Local>& leaves);
     // The value of each such element whose refinement is known to hold, by the
     // version the first of its places was formed at.
-    std::unordered_map<std::uint32_t, Local> held_elements;
+    std::unordered_map<std::uint32_t, Local> held_elements = {};
     void settle_reached(const std::vector<const Local*>& writers, Local& reached, std::uint32_t before) const;
     [[nodiscard]] std::expected<std::vector<Refinement>, std::string> selected_refinements(
         const ResolvedAccess& access) const;
@@ -733,8 +733,8 @@ struct BodyLowering {
         const std::vector<CXCursor>* scope = nullptr; // the statement list that declares it
         std::string name;
     };
-    std::vector<Destruction> destructions;
-    std::vector<Function::ExposedCall> exposed_calls;
+    std::vector<Destruction> destructions = {};
+    std::vector<Function::ExposedCall> exposed_calls = {};
     // A parameter passed by value whose destruction runs a destructor of the
     // program's, alive until the function ends (passed_objects.cpp).
     std::optional<std::string> schedule_parameter(CXCursor parameter, const Type& type, const std::string& name,
@@ -765,8 +765,8 @@ struct BodyLowering {
         std::optional<std::string> refusal;
         bool ended = false; // an exception has destroyed the object already
     };
-    Unwinding unwinding;      // from where lowering stands
-    Unwinding body_unwinding; // from the body, every initialization done
+    Unwinding unwinding = {};      // from where lowering stands
+    Unwinding body_unwinding = {}; // from the body, every initialization done
     void plan_unwinding(CXCursor record, bool whole);
     [[nodiscard]] Unwinding unwinding_at(const ConstructionPlan& plan, std::size_t step) const;
     [[nodiscard]] bool unwinds_object() const;
@@ -820,8 +820,8 @@ struct BodyLowering {
         Paused& operator=(const Paused&) = delete;
         ~Paused();
     };
-    std::vector<Watch*> watches;
-    std::vector<ThrowingSite> covered_sites;
+    std::vector<Watch*> watches = {};
+    std::vector<ThrowingSite> covered_sites = {};
     CXCursor excepting_declarator = clang_getNullCursor(); // whose normal continuation is being lowered
     void observe(const Continuation* reached, const Locals& state, Paused& paused);
     [[nodiscard]] std::vector<Function::ExposedCall> statement_throwing_sites(CXCursor statement) const;
@@ -868,8 +868,8 @@ struct BodyLowering {
         const Thrown* thrown = nullptr;
         CXCursor handler = clang_getNullCursor();
     };
-    std::vector<TryFrame*> tries;
-    std::vector<Handling> handling;
+    std::vector<TryFrame*> tries = {};
+    std::vector<Handling> handling = {};
     [[nodiscard]] TryFrame* catching(const Continuation* from) const;
     [[nodiscard]] const Thrown* rethrown(const Continuation* from) const;
     [[nodiscard]] bool excepting(const Continuation& next, const Locals& locals) const;
@@ -891,7 +891,7 @@ struct BodyLowering {
     // Lambdas (closure_lowering.cpp): a closure local and its copies, a call
     // whose lambda's body is lowered where it stands, and a return, which
     // leaves that body for its caller or returns from the function.
-    std::vector<InlineFrame*> inlines;
+    std::vector<InlineFrame*> inlines = {};
     using Resume = std::function<std::optional<Expr>(const Locals&, Expr)>;
     std::optional<Expr> lower_closure(const std::vector<CXCursor>& declared, std::size_t index,
                                       const Continuation& next, const Locals& locals, unsigned depth);

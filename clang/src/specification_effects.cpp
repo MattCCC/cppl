@@ -51,7 +51,7 @@ std::optional<std::string> written_with(CXCursor cursor) {
 }
 
 struct Scan {
-    std::optional<std::string> refusal;
+    std::optional<std::string> refusal = std::nullopt;
 };
 
 CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {
@@ -80,7 +80,7 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
 
 struct Clauses {
     const std::string* prefix = nullptr;
-    std::optional<std::string> refusal;
+    std::optional<std::string> refusal = std::nullopt;
 };
 
 CXChildVisitResult visit_clauses(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {

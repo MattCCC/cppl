@@ -348,8 +348,8 @@ std::optional<Use> use_of(CXCursor cursor) {
 struct Scan {
     const std::string* prefix = nullptr;
     CXCursor body = clang_getNullCursor();
-    std::optional<bool> closed_owners;
-    std::optional<std::string> refusal;
+    std::optional<bool> closed_owners = std::nullopt;
+    std::optional<std::string> refusal = std::nullopt;
 };
 
 std::string refusal_of(const Use& use, CXCursor at) {

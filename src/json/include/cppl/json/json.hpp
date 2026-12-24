@@ -120,7 +120,7 @@ class Value {
     // Object member lookup. Returns nullptr when this is not an object or
     // has no such member, so callers can handle a missing/optional field
     // instead of throwing (the LSP spec has many optional request fields).
-    [[nodiscard]] const Value* find(const std::string& key) const noexcept {
+    [[nodiscard]] const Value* find(std::string_view key) const noexcept {
         if (type_ != Type::Object) {
             return nullptr;
         }
@@ -132,7 +132,7 @@ class Value {
         return nullptr;
     }
 
-    [[nodiscard]] std::optional<std::string> find_string(const std::string& key) const {
+    [[nodiscard]] std::optional<std::string> find_string(std::string_view key) const {
         const Value* value = find(key);
         if (value == nullptr || !value->is_string()) {
             return std::nullopt;
@@ -140,7 +140,7 @@ class Value {
         return value->as_string();
     }
 
-    [[nodiscard]] std::optional<double> find_number(const std::string& key) const {
+    [[nodiscard]] std::optional<double> find_number(std::string_view key) const {
         const Value* value = find(key);
         if (value == nullptr || !value->is_number()) {
             return std::nullopt;
