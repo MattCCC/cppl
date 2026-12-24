@@ -14,6 +14,7 @@
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
+#include "planned_runs.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -51,16 +52,16 @@ class Ranges {
           entails_(entails),
           chunks_(from.resources.chunks) {}
 
-    std::expected<void, std::string> region(resource::RegionVar region, const std::vector<PlannedChunk>& runs) {
+    std::expected<void, std::string> region(resource::RegionVar region, const std::vector<detail::PlannedRun>& runs) {
         std::vector<kernel::Term> bounds;
         for (std::size_t index = 0; index < runs.size(); ++index) {
-            if (index > 0 && !(upper_bound(*runs[index - 1].leaves) == lower_bound(*runs[index].leaves))) {
+            if (index > 0 && !(upper_bound(runs[index - 1].leaves) == lower_bound(runs[index].leaves))) {
                 return std::unexpected("the runs planned for an array do not follow one another");
             }
             if (index == 0) {
-                bounds.push_back(lower_bound(*runs[index].leaves));
+                bounds.push_back(lower_bound(runs[index].leaves));
             }
-            bounds.push_back(upper_bound(*runs[index].leaves));
+            bounds.push_back(upper_bound(runs[index].leaves));
         }
         std::optional<kernel::Term> previous;
         for (const kernel::Term& bound : bounds) {
@@ -76,7 +77,7 @@ class Ranges {
             }
         }
         std::vector<resource::Chunk> shaped;
-        for (const PlannedChunk& run : runs) {
+        for (const detail::PlannedRun& run : runs) {
             auto made = shape(region, run);
             if (!made) {
                 return std::unexpected(std::move(made.error()));
@@ -219,9 +220,9 @@ class Ranges {
 
     // The chunks from the run's lower bound to its upper one, each given the
     // run's state and version, joined into one, the lowest first.
-    std::expected<resource::Chunk, std::string> shape(resource::RegionVar region, const PlannedChunk& run) {
-        const kernel::Term lo = lower_bound(*run.leaves);
-        const kernel::Term hi = upper_bound(*run.leaves);
+    std::expected<resource::Chunk, std::string> shape(resource::RegionVar region, const detail::PlannedRun& run) {
+        const kernel::Term lo = lower_bound(run.leaves);
+        const kernel::Term hi = upper_bound(run.leaves);
         std::vector<resource::Chunk> pieces;
         for (kernel::Term at = lo; !(at == hi);) {
             const auto next = std::ranges::find_if(chunks_, [&](const resource::Chunk& chunk) {
@@ -309,16 +310,11 @@ std::expected<std::vector<resource::GhostStep>, std::string> layout_steps(const 
     }
     Ranges ranges(function, from, entails);
     for (const resource::RegionVar region : regions) {
-        std::vector<PlannedChunk> runs;
-        for (const PlannedChunk& planned : plan) {
-            if (planned.region == region) {
-                if (!planned.leaves) {
-                    return std::unexpected("an array is planned both as runs and as one chunk");
-                }
-                runs.push_back(planned);
-            }
+        const auto runs = detail::planned_runs(plan, region);
+        if (!runs) {
+            return std::unexpected(runs.error());
         }
-        if (auto shaped = ranges.region(region, runs); !shaped) {
+        if (auto shaped = ranges.region(region, *runs); !shaped) {
             return std::unexpected(std::move(shaped.error()));
         }
     }

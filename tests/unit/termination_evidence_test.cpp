@@ -225,8 +225,7 @@ CPPL_TEST(a_precondition_of_any_kind_refuses_the_loops) {
     CPPL_CHECK(contains(refusal(premised.collect(), "c:@F@f#i#"), "states a precondition"));
 
     Builder capable = counted();
-    capable.module.functions.front().contract.emplace();
-    capable.module.functions.front().contract->capabilities.emplace_back();
+    capable.module.functions.front().contract.emplace().capabilities.emplace_back();
     CPPL_CHECK(contains(refusal(capable.collect(), "c:@F@f#i#"), "states a precondition"));
 }
 

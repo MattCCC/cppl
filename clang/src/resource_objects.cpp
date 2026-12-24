@@ -717,8 +717,7 @@ ResourceLowering::Lowered<ResourceLowering::ObjectPlace> ResourceLowering::membe
     const std::vector<CXCursor> operands = operands_of(access);
     // A member named alone in a constructor or destructor is one of the
     // object `this` designates (MEM-067).
-    if (operands.empty() && self() != nullptr) {
-        Live* object = self();
+    if (Live* object = self(); operands.empty() && object != nullptr && object->layout.has_value()) {
         return ObjectPlace{object->object.pointer, object->object.region, object, *object->layout, 0, 0, true};
     }
     if (operands.size() != 1) {

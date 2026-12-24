@@ -288,6 +288,7 @@ class ResourceLowering {
 
     // Arrays and pointer arithmetic (resource_arrays.cpp, MEM-057).
     Done lower_array(CXCursor variable, const std::string& name, std::vector<CXCursor> initializer);
+    Lowered<std::pair<PointerValue, Value>> pointer_and_index(const std::vector<CXCursor>& operands, unsigned depth);
     Lowered<Place> subscript_place(CXCursor expression, unsigned depth);
     Lowered<PointerValue> decayed_pointer(CXCursor array);
     Lowered<PointerValue> offset_pointer(CXCursor expression, unsigned depth);

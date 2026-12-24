@@ -1,7 +1,6 @@
 #include "resource_call_steps.hpp"
 
 #include "cppl/kernel/term.hpp"
-#include "cppl/kernel/types.hpp"
 #include "cppl/obligations/resource_certificate.hpp"
 #include "cppl/obligations/resource_contract.hpp"
 #include "cppl/resource/certificate.hpp"

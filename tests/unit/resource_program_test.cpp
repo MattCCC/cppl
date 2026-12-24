@@ -609,8 +609,9 @@ CPPL_TEST(each_verified_declaration_names_the_definition_its_body_is) {
             CPPL_CHECK(*declared.resource_contract == *defined.resource_contract);
         }
         const std::vector<const clangbridge::Function*> put = records_of("put");
-        if (!put.empty() && put.front()->resource_contract.has_value()) {
-            const clangbridge::StatedResourceContract& stated = *put.front()->resource_contract;
+        CPPL_CHECK(!put.empty());
+        if (const auto& contract = put.front()->resource_contract; contract.has_value()) {
+            const clangbridge::StatedResourceContract& stated = *contract;
             CPPL_CHECK_EQ(stated.parameters.size(), std::size_t{1});
             CPPL_CHECK(!stated.parameters.empty());
             CPPL_CHECK(stated.parameters.front().pointer);

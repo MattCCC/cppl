@@ -120,7 +120,7 @@ Decided decide_document(const Document& document) {
 using Problems = std::vector<std::string>;
 
 void checked(Problems& problems, const Decided& decided, std::string_view name, std::string_view standard) {
-    if (!decided.refused.empty()) {
+    if (!decided.verdict.has_value()) {
         problems.push_back(named(name, standard) + " has no certificate: " + decided.refused);
     } else if (decided.verdict->assurance != resource::Assurance::Checked || !decided.verdict->assumptions.empty()) {
         problems.push_back(named(name, standard) + " is not checked: " + decided.verdict->refusal);

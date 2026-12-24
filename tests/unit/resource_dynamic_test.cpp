@@ -31,7 +31,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -273,8 +272,8 @@ CPPL_TEST(new_and_delete_lower_to_their_operations) {
             const auto& acquire = std::get<resource::Acquire>(tested.nodes[acquires.front()].operation);
             CPPL_CHECK(acquire.may_return_null);
             CPPL_CHECK(!has_edge(tested.nodes[acquires.front()], resource::EdgeKind::Exceptional));
-            CPPL_CHECK(guarded.live[acquires.front() + 1].size() == 1 &&
-                       guarded.live[acquires.front() + 1].front().guarded);
+            CPPL_CHECK_EQ(guarded.live[acquires.front() + 1].size(), std::size_t{1});
+            CPPL_CHECK(guarded.live[acquires.front() + 1].front().guarded);
         }
         const auto tests = all_of_kind<resource::TestNull>(tested);
         CPPL_CHECK_EQ(tests.size(), std::size_t{1});

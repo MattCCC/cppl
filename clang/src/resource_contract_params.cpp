@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Pointer parameters and resource contracts (SPEC.md MEM-059).
@@ -273,7 +274,10 @@ ResourceLowering::Done ResourceLowering::lower_contract_parameters(CXCursor defi
             alias.designates = designated->region;
         }
         state_.live.push_back(alias);
-        const resource::Chunk* held = designated.has_value() ? required(*summary, *designated) : nullptr;
+        if (!designated.has_value()) {
+            continue;
+        }
+        const resource::Chunk* held = required(*summary, *designated);
         if (held == nullptr) {
             continue;
         }
@@ -386,7 +390,10 @@ void ResourceLowering::after_call(const resource::Summary& callee, const std::ve
             continue;
         }
         const std::optional<Designated> designated = designated_by(callee, resource::PointerVar{index});
-        const resource::Chunk* taken = designated.has_value() ? required(callee, *designated) : nullptr;
+        if (!designated.has_value()) {
+            continue;
+        }
+        const resource::Chunk* taken = required(callee, *designated);
         if (taken == nullptr) {
             continue;
         }

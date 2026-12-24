@@ -171,6 +171,13 @@ void expect_refused_by_name(const Lowered& lowered, std::string_view name, std::
     }
 }
 
+// Lowered, whatever the checker says of it.
+void expect_lowered(const Lowered& lowered, std::string_view name, std::string_view standard, int line) {
+    if (!function_named(lowered, name).resource_program.has_value()) {
+        fail_later(line, named(name, standard) + " was refused by the lowering: " + refusal_of(lowered, name).message);
+    }
+}
+
 std::size_t members_of(const resource::Function& program) {
     std::size_t count = 0;
     for (const auto& node : program.nodes) {
@@ -623,8 +630,10 @@ CPPL_TEST(the_function_at_fault_is_named_or_bisected) {
     };
     const auto named_fault = driver::detail::function_at_fault(
         order, driver::detail::DocumentDecision{false, std::size_t{17}, "named", "MEM-019"}, refusing(3));
-    CPPL_CHECK(named_fault.function == 17 && named_fault.reason == "named" && decisions == 0);
+    CPPL_CHECK(named_fault.function == 17);
+    CPPL_CHECK(named_fault.reason == "named");
     CPPL_CHECK(named_fault.rule == "MEM-019");
+    CPPL_CHECK(decisions == 0);
     for (const std::size_t culprit :
          {std::size_t{0}, std::size_t{1}, std::size_t{500}, std::size_t{998}, std::size_t{999}}) {
         decisions = 0;
@@ -639,7 +648,10 @@ CPPL_TEST(the_function_at_fault_is_named_or_bisected) {
     const auto single = driver::detail::function_at_fault(
         std::span<const std::size_t>(order).first(1), driver::detail::DocumentDecision{false, std::nullopt, "one", {}},
         refusing(0));
-    CPPL_CHECK(single.function == 0 && single.reason == "one" && single.rule.empty() && decisions == 0);
+    CPPL_CHECK(single.function == 0);
+    CPPL_CHECK(single.reason == "one");
+    CPPL_CHECK(single.rule.empty());
+    CPPL_CHECK(decisions == 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -704,10 +716,7 @@ CPPL_TEST(a_name_reserved_to_the_implementation_is_refused_defined_or_called) {
         expect_refused_by_name(*lowered, "enumerated", "MEM-052", "an enumerator reserved to the implementation",
                                standard, __LINE__);
         for (const std::string_view name : {"namespaced", "underscored", "member"}) {
-            if (!function_named(*lowered, name).resource_program.has_value()) {
-                fail_later(__LINE__, named(name, standard) + " was refused by the lowering: " +
-                                         function_named(*lowered, name).resource_refusal->message);
-            }
+            expect_lowered(*lowered, name, standard, __LINE__);
         }
         expect_covered(*lowered, "local", standard, __LINE__);
         expect_covered(*lowered, "enumerated_own", standard, __LINE__);
@@ -854,10 +863,7 @@ CPPL_TEST(a_call_of_a_noreturn_function_or_of_main_is_refused) {
         }
         expect_refused_by_name(*lowered, "calls_main", "MEM-058", "'main' shall not be used", standard, __LINE__);
         for (const std::string_view name : {"calls_plain", "calls_own_main"}) {
-            if (!function_named(*lowered, name).resource_program.has_value()) {
-                fail_later(__LINE__, named(name, standard) + " was refused by the lowering: " +
-                                         function_named(*lowered, name).resource_refusal->message);
-            }
+            expect_lowered(*lowered, name, standard, __LINE__);
         }
     }
     settle(__LINE__);
@@ -886,10 +892,7 @@ CPPL_TEST(a_call_of_a_function_with_an_attribute_that_cannot_be_read_is_refused)
         // `noreturn` in fact: refused, read or not.
         expect_refused_by_name(*lowered, "calls_expanded", "MEM-058", "'noreturn'", standard, __LINE__);
         expect_refused_by_name(*lowered, "calls_counted", "MEM-058", kUnreadable, standard, __LINE__);
-        if (!function_named(*lowered, "calls_plain").resource_program.has_value()) {
-            fail_later(__LINE__, named("calls_plain", standard) + " was refused by the lowering: " +
-                                     function_named(*lowered, "calls_plain").resource_refusal->message);
-        }
+        expect_lowered(*lowered, "calls_plain", standard, __LINE__);
     }
     settle(__LINE__);
 }

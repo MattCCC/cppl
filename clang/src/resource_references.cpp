@@ -523,9 +523,12 @@ void ResourceLowering::after_references(const std::vector<Bound>& bound) {
         }
         if (!each.leaf.has_value()) {
             held.runs = {LiveRun{0, held.leaves, resource::ObjectState::Initialized, version}};
+            summarize(held);
+            continue;
         }
+        const std::uint32_t leaf = *each.leaf;
         for (LiveRun& run : held.runs) {
-            if (each.leaf.has_value() && run.lo == *each.leaf && run.hi == *each.leaf + 1) {
+            if (run.lo == leaf && run.hi == leaf + 1) {
                 run.state = resource::ObjectState::Initialized;
                 run.version = version;
             }
@@ -534,7 +537,7 @@ void ResourceLowering::after_references(const std::vector<Bound>& bound) {
         // at the version planned for the object's first run, which no chunk
         // may hold then: that run, where it is another, gets a version of its
         // own too, its contents no longer named (MEM-018, MEM-062).
-        if (each.leaf.has_value() && held.runs.front().lo != *each.leaf) {
+        if (held.runs.front().lo != leaf) {
             held.runs.front().version = fresh_version();
         }
         summarize(held);

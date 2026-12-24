@@ -7,7 +7,6 @@
 
 #include <clang-c/Index.h>
 #include <optional>
-#include <vector>
 
 // The proof-only mathematical integers `@Z` and `@N` as the bridge reads them
 // (SPEC.md 19.1), documented in domains.cpp.

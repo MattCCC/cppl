@@ -1,4 +1,3 @@
-#include "cppl/clang/ast.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -7,7 +6,7 @@
 #include "places.hpp"
 #include "resource_lowering.hpp"
 
-#include <algorithm>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -488,10 +487,10 @@ ResourceLowering::Lowered<resource::RegionVar> ResourceLowering::lower_new(CXCur
             return std::unexpected(evaluated.error());
         }
         if (program_.nodes.size() != before) {
-            return std::unexpected(refuse(*form->value, "the initializer of a non-throwing 'new' that reads an "
-                                                        "object is not modeled by the resource program: whether it "
-                                                        "is evaluated where the allocation fails is not pinned "
-                                                        "down"));
+            return std::unexpected(refuse(form->value.value_or(expression),
+                                          "the initializer of a non-throwing 'new' that reads an object is not modeled "
+                                          "by the resource program: whether it is evaluated where the allocation fails "
+                                          "is not pinned down"));
         }
         made.object.storage = into;
         made.object.pointer = into;

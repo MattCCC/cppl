@@ -158,36 +158,37 @@ void mutate_stored(const Case& base, Tally& tally) {
 
 // SPEC: MEM-021, MEM-070, MEM-071
 CPPL_TEST(every_stored_leaf_forged_is_rejected) {
-    for (const std::optional<Case>& base : cases()) {
-        if (!base) {
+    for (const std::optional<Case>& made : cases()) {
+        if (!made) {
             cppl::testing::fail(__FILE__, __LINE__, "a stored-leaf case has no certificate");
             continue;
         }
-        const resource::Verdict verdict = certificate_mutation::check(*base, base->certificate, base->obligations);
+        const Case& base = *made;
+        const resource::Verdict verdict = certificate_mutation::check(base, base.certificate, base.obligations);
         if (verdict.assurance != resource::Assurance::Checked) {
-            cppl::testing::fail(__FILE__, __LINE__, base->name + " is not checked: " + verdict.refusal);
+            cppl::testing::fail(__FILE__, __LINE__, base.name + " is not checked: " + verdict.refusal);
             continue;
         }
-        const std::string text = cppl::artifact::write_certificate(base->certificate);
+        const std::string text = cppl::artifact::write_certificate(base.certificate);
         const auto read = cppl::artifact::read_certificate(text);
         if (!read || cppl::artifact::write_certificate(*read) != text) {
-            cppl::testing::fail(__FILE__, __LINE__, base->name + "'s text does not read back as itself");
+            cppl::testing::fail(__FILE__, __LINE__, base.name + "'s text does not read back as itself");
         }
         Tally tally;
-        certificate_mutation::mutate_nodes(*base, tally);
-        certificate_mutation::mutate_edges(*base, tally);
-        certificate_mutation::mutate_identities(*base, tally);
-        certificate_mutation::mutate_text(*base, tally);
+        certificate_mutation::mutate_nodes(base, tally);
+        certificate_mutation::mutate_edges(base, tally);
+        certificate_mutation::mutate_identities(base, tally);
+        certificate_mutation::mutate_text(base, tally);
         const std::size_t common = tally.mutants;
-        mutate_stored(*base, tally);
-        std::cout << "     " << base->name << ": " << tally.mutants << " mutants rejected, " << tally.mutants - common
+        mutate_stored(base, tally);
+        std::cout << "     " << base.name << ": " << tally.mutants << " mutants rejected, " << tally.mutants - common
                   << " of them stored leaves forged";
         for (const auto& [reason, count] : tally.skipped) {
             std::cout << "; " << count << " skipped as " << reason;
         }
         std::cout << '\n';
         if (tally.mutants == common) {
-            cppl::testing::fail(__FILE__, __LINE__, base->name + " has no stored-leaf mutant");
+            cppl::testing::fail(__FILE__, __LINE__, base.name + " has no stored-leaf mutant");
         }
         for (const auto& what : tally.accepted) {
             cppl::testing::fail(__FILE__, __LINE__, "not rejected: " + what);

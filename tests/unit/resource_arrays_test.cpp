@@ -221,7 +221,7 @@ CPPL_TEST(an_array_is_lowered_as_one_region_of_its_elements) {
         CPPL_CHECK(split[1].state == resource::ObjectState::Indeterminate);
         const auto& written = runs.live[write + 1].front().runs;
         CPPL_CHECK_EQ(written.size(), std::size_t{3});
-        CPPL_CHECK(written.size() == 3 && written[1].state == resource::ObjectState::Initialized);
+        CPPL_CHECK(written[1].state == resource::ObjectState::Initialized);
     }
 }
 
