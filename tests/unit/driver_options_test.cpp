@@ -113,6 +113,32 @@ CPPL_TEST(only_an_option_that_asks_is_handed_on_unread) {
     CPPL_CHECK(!read({"--verbose", "main.o"}).passthrough);
 }
 
+// Clang's driver reads each of these as `-MD` or `-MMD`, and so does every
+// command made of the arguments: a question that writes no dependency file, and
+// the preprocessing that names the unit's object in it.
+CPPL_TEST(a_dependency_file_is_asked_for_in_one_spelling) {
+    using Arguments = std::vector<std::string>;
+    const auto read_as = [](const Arguments& given) {
+        return read(given).arguments;
+    };
+    CPPL_CHECK_EQ(read_as({"-Wp,-MD,unit.d"}), (Arguments{"-MD", "-MF", "unit.d"}));
+    CPPL_CHECK_EQ(read_as({"-Wp,-MMD,unit.d"}), (Arguments{"-MMD", "-MF", "unit.d"}));
+    CPPL_CHECK_EQ(read_as({"-Wp,,-MD,,unit.d,"}), (Arguments{"-MD", "-MF", "unit.d"}));
+    CPPL_CHECK_EQ(read_as({"-Wp,-MD"}), (Arguments{"-MD"}));
+    // The driver drops any other number of values.
+    CPPL_CHECK_EQ(read_as({"-Wp,-MMD,unit.d,-MT,name"}), (Arguments{"-MMD"}));
+    CPPL_CHECK_EQ(read_as({"--write-dependencies", "--write-user-dependencies"}), (Arguments{"-MD", "-MMD"}));
+    // Handed on after another option, `-MD` is one the driver does not read. A
+    // value is no option at all.
+    for (const Arguments& kept : std::vector<Arguments>{
+             {"-MD"}, {"-Wp,"}, {"-Wp,-DX=1,-MD,unit.d"}, {"-Wp,-MF,unit.d"}, {"-Xanalyzer", "-Wp,-MD,unit.d"}}) {
+        CPPL_CHECK_EQ(read_as(kept), kept);
+    }
+    const Options options = read({"-Wp,-MD,unit.d", "main.cpp"});
+    CPPL_CHECK_EQ(values_of(options), (std::vector<std::size_t>{2}));
+    CPPL_CHECK_EQ(options.positional, (std::vector<std::size_t>{3}));
+}
+
 // `--` ends the options. It is not handed on, so what a command made of these
 // arguments adds after them is still read, and an input never reads as an option.
 CPPL_TEST(every_argument_after_the_options_end_names_an_input) {

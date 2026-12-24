@@ -1811,7 +1811,10 @@ source:
   with another target than the source has, and the unit is refused;
 - `-MD` and `-MMD` write the dependency file where Clang would for the build's
   command, `-MF` or else beside the output, naming the target Clang would name,
-  `-MT` or `-MQ` or else the output;
+  `-MT` or `-MQ` or else the output. What Clang's driver reads as one of them is
+  read so for every command and question of `cppl`: `--write-dependencies`,
+  `--write-user-dependencies`, `-Wp,-MD` and, with `-MF file`, `-Wp,-MD,file`
+  and `-Wp,-MMD,file`, the last of which the Linux kernel is built with;
 - an output Clang names after its input when no `-o` names it, such as the
   object of `-c`, is named after the source.
 
