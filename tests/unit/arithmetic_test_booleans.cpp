@@ -21,6 +21,7 @@
 #include "refuter.hpp"
 #include "selections.hpp"
 
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -602,6 +603,83 @@ CPPL_TEST(converted_booleans_give_nothing_else) {
         derive_from(equal(kI32, converted_to(kI32, kFirst), converted_to(kI32, negated)), is(kFirst, true)).empty());
     CPPL_CHECK(
         derive_from(equal(kI32, converted_to(kI32, kFirst), converted_to(kI32, kFirst)), is(kFirst, true)).empty());
+}
+
+namespace {
+
+k::Term negation_of(const k::Term& boolean) {
+    return k::Term::primitive(k::PrimOp::Not, k::kBoolean, {boolean});
+}
+
+} // namespace
+
+// SPEC: ARITH-008, EQ-007. `T(!b)` compared with a constant, as the condition
+// `static_cast<long>(!b)` compares it with 0, is the value of `b` at every
+// width, the one-bit signed type and `@Z` included. Where the other value is
+// stated, the two contradict each other; where the same one is, nothing is new.
+CPPL_TEST(a_converted_negation_compared_with_a_constant_gives_the_value) {
+    const auto unrelated = holds(k::PrimOp::Less, kI32, var(2), var(1));
+    for (const k::IntType& target : {kI32, kU8, kI1, k::kMathInteger}) {
+        const auto once = converted_to(target, negation_of(kSecond));
+        const auto twice = converted_to(target, negation_of(negation_of(kSecond)));
+        const auto zero = lit(target, 0);
+        const std::vector<std::pair<k::Proposition, bool>> relations{
+            {is(compare(k::PrimOp::NotEqual, target, once, zero), true), false},
+            {is(compare(k::PrimOp::NotEqual, target, zero, once), true), false},
+            {is(compare(k::PrimOp::NotEqual, target, twice, zero), true), true},
+            {is(compare(k::PrimOp::NotEqual, target, once, zero), false), true},
+            {is(compare(k::PrimOp::Equal, target, once, zero), true), true},
+            {equal(target, once, zero), true}};
+        for (const auto& [relation, value] : relations) {
+            for (const auto& stated : {unrelated, is(kSecond, !value)}) {
+                const auto derived = derive_from(relation, stated);
+                CPPL_CHECK(derived.size() == 1);
+                if (derived.size() != 1) {
+                    continue;
+                }
+                CPPL_CHECK(derived[0].proposition == is(kSecond, value));
+                CPPL_CHECK(closes(relation, stated, is(kSecond, value), *derived[0].evidence));
+                CPPL_CHECK(!closes(relation, stated, is(kSecond, !value), *derived[0].evidence));
+            }
+            CPPL_CHECK(derive_from(relation, is(kSecond, value)).empty());
+        }
+    }
+}
+
+// Nothing follows from a comparison both values satisfy, from one with a value
+// that is no constant, from a conversion without a negation, which arithmetic
+// reads itself, or for the negation of an equality, whose truth is stated by the
+// equality.
+CPPL_TEST(a_converted_negation_gives_nothing_else) {
+    const auto unrelated = holds(k::PrimOp::Less, kI32, var(2), var(1));
+    const auto once = converted_to(kI32, negation_of(kSecond));
+    CPPL_CHECK(derive_from(holds(k::PrimOp::Less, kI32, once, lit(kI32, 2)), unrelated).empty());
+    CPPL_CHECK(derive_from(holds(k::PrimOp::NotEqual, kI32, once, var(2)), unrelated).empty());
+    CPPL_CHECK(
+        derive_from(holds(k::PrimOp::NotEqual, kI32, converted_to(kI32, kSecond), lit(kI32, 0)), unrelated).empty());
+    const auto matches = compare(k::PrimOp::Equal, kI32, var(1), var(0));
+    CPPL_CHECK(
+        derive_from(holds(k::PrimOp::NotEqual, kI32, converted_to(kI32, negation_of(matches)), lit(kI32, 0)), unrelated)
+            .empty());
+}
+
+// The search uses it: under the condition `T(!b) != 0`, `b ? 0 : 1` is 1 and no
+// other value, and `b` cannot hold as well.
+CPPL_TEST(a_converted_negation_selects_on_its_operand) {
+    for (const k::IntType& target : {kI32, kU8, k::kMathInteger}) {
+        const auto condition =
+            holds(k::PrimOp::NotEqual, target, converted_to(target, negation_of(var(0))), lit(target, 0));
+        const auto selected = [&](std::int64_t value) {
+            return equal(kI32, lit(kI32, value), select(kI32, var(0), lit(kI32, 0), lit(kI32, 1)));
+        };
+        const auto under = [&](std::vector<k::Proposition> premises, k::Proposition conclusion) {
+            return quantify({type(k::kBoolean)}, imply_all(std::move(premises), std::move(conclusion)));
+        };
+        CPPL_CHECK(proven(under({condition}, selected(1))));
+        CPPL_CHECK(not_accepted_from_automation(under({condition}, selected(0))));
+        CPPL_CHECK(proven(under({condition, is(var(0), true)}, k::Proposition::falsity())));
+        CPPL_CHECK(not_accepted_from_automation(under({condition, is(var(0), false)}, k::Proposition::falsity())));
+    }
 }
 
 // The search uses the derived value: a read guarded by `j < n` where

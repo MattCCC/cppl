@@ -146,6 +146,10 @@ the only assurance for production code (`README.md`, "Status").
   Clang as a type named `verified`, the second as a member function it could
   not resolve. Contract clauses on every other declarator form are verified
   in C++17/20/23 (`e2e_clause_placement`).
+- A Boolean `b` is known from a comparison of the converted `!b` with a
+  constant. `if (__builtin_expect(!!(!b), 1))` and
+  `expects (static_cast<int>(!b) != 0)` said nothing of `b`, so a contract that
+  rests on it was refused (`e2e_builtin_expect`).
 - An override that requires more or guarantees less than the function it
   overrides is explained over its own parameter names, `result` and the
   values a written parameter holds after the call, not "binder 1".

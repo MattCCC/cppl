@@ -201,6 +201,7 @@ tests:
     - tests/unit/expectations_test.cpp
     - tests/e2e/builtin_expect.sh
     - tests/fixtures/builtin_expect_constants.cpp
+    - tests/fixtures/converted_negations.cpp
     - tests/fixtures/builtin_expect/allocation.cpp
     - tests/fixtures/builtin_expect/class_object.cpp
     - tests/fixtures/builtin_expect/comma_write.cpp
@@ -247,6 +248,7 @@ tests:
     - tests/fixtures/negative/overflow_builtins_claims.cpp
     - tests/fixtures/negative/overflow_builtins_refusals.cpp
     - tests/fixtures/negative/overflow_builtins_ill_formed.cpp
+    - tests/fixtures/negative/converted_negations.cpp
     - tests/negative/builtin_expect.sh
     - tests/fixtures/negative/builtin_expect/allocation.cpp
     - tests/fixtures/negative/builtin_expect/class_object.cpp

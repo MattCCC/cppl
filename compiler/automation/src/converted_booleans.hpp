@@ -23,6 +23,10 @@ inline constexpr std::size_t kMaxConvertedBooleanFacts = 16;
 // linear arithmetic. Nothing is assumed; the kernel checks every step where
 // a proof cites the fact. Booleans that are a negation or an integer
 // equality state their truth otherwise and are left out.
+//
+// Nor is a negation left unread that is converted and compared with a constant:
+// `T(!b) != 0`, as the condition `static_cast<long>(!b)` states it, is the value
+// of `b`, found by the same cases on it.
 [[nodiscard]] std::vector<kernel::ArithmeticFact> converted_boolean_facts(
     Refuter& refuter, std::span<const kernel::Type> binders, const std::vector<kernel::ArithmeticFact>& known);
 
