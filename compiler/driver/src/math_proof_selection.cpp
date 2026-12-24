@@ -143,7 +143,7 @@ std::size_t claim(Body& body, const Sequent& declared, const source::SourceRange
         for (auto& instance : instances(facts.parts[i], context)) {
             // SCHEMA-077. A read in the instance names the selected fact
             // that states its condition; the reader refuses any other read.
-            body.established.push_back(body.restated(listed, chosen.premises, instance.stated));
+            body.established.push_back(stated_beside(listed, chosen.premises, instance.stated));
             if (offer({{}, nullptr, &body.established.back(), frame.binders.size()}, instance.stated))
                 used.emplace_back(i, std::move(instance));
         }
@@ -158,7 +158,7 @@ std::size_t claim(Body& body, const Sequent& declared, const source::SourceRange
     // SCHEMA-091. Each selected instance is claimed from its fact and is a
     // premise from then on.
     for (auto& [index, instance] : used) {
-        body.established.push_back(body.restated(facts, frame.premises, instance.stated));
+        body.established.push_back(stated_beside(facts, frame.premises, instance.stated));
         auto stands = frame;
         stands.goal = nullptr;
         stands.established = &body.established.back();

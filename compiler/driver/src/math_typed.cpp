@@ -454,6 +454,7 @@ void encode_sequent(const Sequent& sequent, Encode& encoder, N& context, N& give
         goal = *sequent.established;
     else
         goal = sequent.goal ? encoder.expr(*sequent.goal) : N{"top"};
+    state_over_carriers(sequent, encoder, context, given, goal);
 }
 
 namespace {
@@ -513,8 +514,7 @@ artifact::SchemaNode TypedLaws::concluded(const Node& law, const Sequent& sequen
     encode_sequent(open, encoder, context, given, goal);
     auto edge = applied(law, *this, sequent, application, encoder, context);
     N statement{"law", 0, {std::move(context), std::move(given), std::move(goal), std::move(edge)}};
-    if (!helpers.declarations.parts.empty())
-        statement.parts.push_back(std::move(helpers.declarations));
+    add_definitions(statement, helpers);
     const auto schema = artifact::encode_schema(statement);
     check(!schema.empty() && schema.size() <= available, law, "typed Law reduction limit");
     auto result = artifact::applied_schema(schema, claims);
@@ -532,14 +532,13 @@ bool TypedLaws::observable(const Sequent& sequent) {
     encode_sequent(sequent, encoder, context, given, goal);
     N statement{"numeric", 0, {std::move(context), std::move(given), std::move(goal), N{"direct"}}};
     statement.slot = std::ranges::any_of(statement.parts[0].parts, mixed_signature) ? 1 : 0;
-    if (!helpers.declarations.parts.empty())
-        statement.parts.push_back(std::move(helpers.declarations));
+    add_definitions(statement, helpers);
     const auto schema = artifact::encode_schema(statement);
     return !schema.empty() && schema.size() <= available && artifact::reduce_schema(schema, claims).has_value();
 }
 
 Sequent declared_sequent(const Node& law) {
-    Sequent sequent;
+    Sequent sequent{.law = &law};
     for (const auto& binder : law[0].parts) {
         check(binder.text != law.text, binder, "binder shadows Law name");
         sequent.binders.push_back(&binder);
@@ -601,8 +600,7 @@ std::size_t TypedLaws::conclude(const Node& law, const Sequent& sequent, std::ve
         edge.parts.push_back(std::move(step));
     }
     N statement{"law", 0, {std::move(context), std::move(given), std::move(goal), std::move(edge)}};
-    if (!helpers.declarations.parts.empty())
-        statement.parts.push_back(std::move(helpers.declarations));
+    add_definitions(statement, helpers);
     result.schema = artifact::encode_schema(statement);
     check(!result.schema.empty() && result.schema.size() <= available, law, "typed Law reduction limit");
     auto claim = artifact::reduce_schema(result.schema, claims);
@@ -624,16 +622,16 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
     EncodeHelpers helpers{*this};
     encoder.helpers = &helpers;
     encoder.structures = &structures;
-    N context{"context"}, given{"given"}, goal, edge{"direct"};
+    N context{"context"}, given{"given"}, goal, proof{"direct"};
     encode_sequent(sequent, encoder, context, given, goal);
     if (application)
-        edge = applied(law, *this, sequent, *application, encoder, context);
+        proof = applied(law, *this, sequent, *application, encoder, context);
     obligations::Obligation result;
     result.subject = law.text;
     result.range = range;
-    N statement{"law", 0, {context, given, goal, edge}};
-    if (!helpers.declarations.parts.empty())
-        statement.parts.push_back(std::move(helpers.declarations));
+    N statement{"law", 0, {context, given, goal, std::move(proof)}};
+    add_definitions(statement, helpers);
+    const auto edge = statement.parts[3];
     // Arithmetic in the bound alone does not make an arbitrary
     // predicate on finite indices into a scalar predicate.
     // At an exact application the only finite domain may occur in a

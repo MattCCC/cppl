@@ -1480,6 +1480,15 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   interface records the Laws of its own source file before those of the headers,
   and a Law only with all that its proof names (SCHEMA-100,
   `e2e_typed_law_exchange`).
+- A binding without a proposition, such as `let r = LengthSymmetric(a, b);`,
+  works in the body of a Law about quotient values, and so does a fact at a
+  term that the automation does not try, as in `exact h(raised(q));`. The
+  proposition that the reader computes there is over the carriers, and it was
+  refused beside a value of the quotient as an observation of that value. The
+  claims of the body that hold it are now stated over the carriers. The claim
+  of the Law is the Law as written, and a proposition that the source writes
+  still observes a quotient value only by a lift or by equality (SCHEMA-077,
+  SCHEMA-086, `e2e_typed_quotients`).
 
 ### Fixes
 

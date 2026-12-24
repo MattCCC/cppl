@@ -75,11 +75,6 @@ struct Body {
     // position or throws. A claim it does not prove as it stands is tried
     // over a selection of its facts (SCHEMA-097).
     std::size_t proven(const Sequent& claim, const source::SourceRange& part);
-    // SCHEMA-077. A proposition as the reader reads it, stated again beside
-    // `premises`, which `facts` lists as the reader reads them: each read
-    // names what states its condition. A read whose condition nothing
-    // states keeps it, and the reader refuses a claim that carries it.
-    N restated(const N& facts, const std::vector<Premise>& premises, N proposition) const;
     // math_proof_selection.cpp, SCHEMA-097. The claim of a sequent through
     // the claim over a selection of its facts, or nothing: an attempt that
     // leads to no proof leaves no claim behind.

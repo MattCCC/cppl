@@ -86,8 +86,10 @@ class TypedDefinitions {
   public:
     void read(SchemaNode& declarations);
     // SCHEMA-086 to SCHEMA-088. Reads a Law over quotients as a Law over
-    // their carriers before anything else reads it (QR6).
-    void open(SchemaNode& law, const std::vector<SchemaClaim>& prefix);
+    // their carriers before anything else reads it (QR6). `computed` holds the
+    // places of the propositions that a writer names as read already
+    // (SchemaReading), and is empty for a certificate.
+    void open(SchemaNode& law, const std::vector<SchemaClaim>& prefix, const std::set<std::size_t>& computed);
     void reflection(const SchemaNode& premise, const Telescope& context);
     void expand(SchemaNode& n, const Telescope& context);
     void finish() const;

@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-031, SCHEMA-086, SCHEMA-087, SCHEMA-088 (RFC 0064).
+// SPEC: SCHEMA-031, SCHEMA-077, SCHEMA-086, SCHEMA-087, SCHEMA-088 (RFC 0064).
 // Quotients of typed Law units at the reader: a Law over a quotient is read
 // over its carrier, equality at the quotient is its relation, and the
 // reader admits the quotient and its lifts only after the claims that make
@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <expected>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -71,8 +72,8 @@ Prefix equivalence() {
     return prefix;
 }
 
-bool refused(const std::expected<a::SchemaClaim, std::string>& claim, std::string_view reason) {
-    return !claim.has_value() && claim.error() == reason;
+template <class T> bool refused(const std::expected<T, std::string>& result, std::string_view reason) {
+    return !result.has_value() && result.error() == reason;
 }
 
 const N symmetric = law({quot, quot}, {N{"eq", 0, {ref(0), ref(1)}}}, N{"eq", 0, {ref(1), ref(0)}}, {quotient()});
@@ -130,6 +131,29 @@ CPPL_TEST(quotient_values_are_observed_only_by_equality_and_lifts) {
     const auto heterogeneous = law({quot, quot}, {}, N{"heq", 0, {ref(0), ref(1)}}, {quotient()});
     CPPL_CHECK(refused(reduce(heterogeneous, prefix),
                        "an equality at a quotient compares two values of that quotient (SCHEMA-086)"));
+}
+
+// SCHEMA-077, SCHEMA-086. A writer gives the reader back what a reading
+// computed: propositions over the carrier, at the places it names, beside
+// propositions of the source. A certificate names no such place.
+CPPL_TEST(quotient_reading_takes_back_only_the_propositions_that_a_writer_names) {
+    const auto prefix = equivalence();
+    const N equal{"eq", 0, {ref(0), ref(1)}};
+    const auto statement = law({quot, quot}, {equal, related(1, 0), equal}, related(0, 1), {quotient()});
+    const auto read = [&](std::set<std::size_t> computed) {
+        return a::expanded_schema(a::encode_schema(statement), prefix, {}, {}, std::move(computed));
+    };
+    const auto reading = read({1, 3});
+    CPPL_CHECK(reading.has_value());
+    if (!reading)
+        return;
+    CPPL_CHECK(reading->statement.parts[0] == (N{"context", 0, {carrier, carrier}}));
+    CPPL_CHECK(reading->statement.parts[1] == (N{"given", 0, {related(0, 1), related(1, 0), related(0, 1)}}));
+    CPPL_CHECK(reading->statement.parts[2] == related(0, 1));
+    const std::string_view reason = "a value of a quotient is observed only by its lifts and by equality (SCHEMA-086)";
+    for (const auto& computed : {std::set<std::size_t>{}, {1}, {3}, {0, 2, 3}, {0, 1, 2}})
+        CPPL_CHECK(refused(read(computed), reason));
+    CPPL_CHECK(refused(reduce(statement, prefix), reason));
 }
 
 // SCHEMA-086. The quotient type stands only where the reading is defined,

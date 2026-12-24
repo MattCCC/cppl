@@ -225,7 +225,8 @@ void TypedDefinitions::require_claims(std::size_t lift, const SchemaNode& law, c
                           "of each quotient parameter (SCHEMA-087)"};
 }
 
-void TypedDefinitions::open(SchemaNode& law, const std::vector<SchemaClaim>& prefix) {
+void TypedDefinitions::open(SchemaNode& law, const std::vector<SchemaClaim>& prefix,
+                            const std::set<std::size_t>& computed) {
     if (law.parts.size() < 4)
         return;
     for (const auto& part : law.parts)
@@ -241,9 +242,12 @@ void TypedDefinitions::open(SchemaNode& law, const std::vector<SchemaClaim>& pre
             binder = carrier(binder);
     }
     std::set<std::size_t> lifts;
-    for (auto& premise : law.parts[1].parts)
-        mark(premise, types, lifts);
-    mark(law.parts[2], types, lifts);
+    auto& premises = law.parts[1].parts;
+    for (std::size_t i = 0; i < premises.size(); ++i)
+        if (!computed.contains(i))
+            mark(premises[i], types, lifts);
+    if (!computed.contains(premises.size()))
+        mark(law.parts[2], types, lifts);
     for (std::size_t i = 0; i < 4; ++i)
         if (contains(law.parts[i], "quot"))
             throw Invalid{kQuotientPlaces};
