@@ -745,7 +745,10 @@ unsafe-call-beside-a-constructor	clang/src/product_types.cpp	leaves[leaf].beside
 unsafe-call-ends-capability	clang/src/expressions.cpp	if (std::optional<std::string> ended = ended_capability(signature, operands, call, referenced)) {	if (std::optional<std::string> ended = std::optional<std::string>{}) {	^negative_unsafe_reach$
 unsafe-call-cause-told	clang/src/unsafe_calls.cpp	causes.insert_or_assign(place.version, cause);	static_cast<void>(cause);	^negative_unsafe_reach$
 unsafe-call-keeps-handed	clang/src/unsafe_calls.cpp	unsafe_effects->kept_by(evaluated, state.kept);	static_cast<void>(evaluated);	^negative_unsafe_reach$
-unsafe-call-keeps-object	clang/src/unsafe_calls.cpp	    state.kept.objects.insert(clang_hashCursor(declaration));	    static_cast<void>(state);	^negative_unsafe_reach$
+unsafe-call-keeps-object	clang/src/constructed_objects.cpp	keep_object(declaration, after);	static_cast<void>(declaration);	^negative_unsafe_reach$
+unsafe-call-keeps-destroyed	clang/src/destructions.cpp	keep_object(root, after);	static_cast<void>(root);	^negative_unsafe_reach$
+unsafe-call-keeps-made	clang/src/unsafe_calls.cpp	return unsafe_effects->holds_declared(declaration, initializer, held);	return false;	^negative_unsafe_reach$
+unsafe-call-keeps-moved	clang/src/sequence_statements.cpp	keep_object(state[*root].declaration, state);	static_cast<void>(state);	^negative_unsafe_reach$
 unsafe-call-keeps-elements	clang/src/unsafe.cpp	if ((reached[index] || lent) && !entry.referent.has_value()) {	if ((reached[index] || (false && lent)) && !entry.referent.has_value()) {	^negative_unsafe_reach$
 unsafe-call-keeps-elements-alone	clang/src/unsafe_effects.cpp	if (lends_elements(argument, by_reference, kept.elements)) {	if (false && lends_elements(argument, by_reference, kept.elements)) {	^negative_unsafe_reach$
 unsafe-call-keeps-named-part	clang/src/write_scan.cpp	kind != CXCursor_ParmDecl && !decomposition_of(declaration).has_value()) {	kind != CXCursor_ParmDecl) {	^negative_unsafe_reach$
@@ -755,7 +758,7 @@ unsafe-class-parameter-held	clang/src/body_entry.cpp	entry.kept.objects.insert(c
 unsafe-unmodeled-parameter-held	clang/src/body_entry.cpp	} else if (lowering.runs_unsafe && clang_getCanonicalType(passed).kind == CXType_Record) {	} else if (false && clang_getCanonicalType(passed).kind == CXType_Record) {	^negative_unsafe_reach$
 unsafe-constant-object-kept	clang/src/unsafe_calls.cpp	if (constant_storage(place)) {	if (false && constant_storage(place)) {	^negative_unsafe_reach$
 unsafe-mutable-member-written	clang/src/unsafe.cpp	!grants_write(type);	(clang_isConstQualifiedType(type) != 0 || !grants_write(type));	^negative_unsafe_reach$
-unsafe-local-made-anew	clang/src/declarations.cpp	anew.kept.erase(made);	static_cast<void>(made);	^negative_unsafe_reach$
+unsafe-local-made-anew	clang/src/declarations.cpp	clang_hashCursor(declaration); locals.kept.contains(made)) {	clang_hashCursor(declaration); false && locals.kept.contains(made)) {	^negative_unsafe_reach$
 call-statement-silent-temporaries	clang/src/control.cpp	if (clang_getCursorKind(inner) == CXCursor_CallExpr && temporaries_destroy_silently(statement)) {	if (clang_getCursorKind(inner) == CXCursor_CallExpr && (temporaries_destroy_silently(statement) || true)) {	^negative_sequence_generations$
 compile-time-constant-expression	clang/src/expressions.cpp	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr) {	if (false && (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr)) {	^e2e_safety_subset$
 static-assertion-decided-by-clang	clang/src/declarations.cpp	    if (clang_getCursorKind(declaration) == CXCursor_StaticAssert) {	    if (false && clang_getCursorKind(declaration) == CXCursor_StaticAssert) {	^e2e_safety_subset$

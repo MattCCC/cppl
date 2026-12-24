@@ -80,7 +80,10 @@ refuse unsafe_reach/kept \
     176:5 "loop invariant 'in_an_earlier_round loop at line 176 invariant 2' is not preserved by an iteration" \
     194:12 "$(unmet on_one_path 1)" 204:12 "$(unmet elements_of_a_constant 1)" 215:12 "$(unmet moved_on 1)" \
     226:14 "$(unmet returned 1)" 234:5 "$(unmet behind_a_destructor 1)" 242:5 "$(unmet read_by_a_constructor 1)" \
-    264:16 "$(unmet before_an_exception 2)" 285:12 "$(unmet beside_a_handed_name 1)"
+    264:16 "$(unmet before_an_exception 2)" 285:12 "$(unmet beside_a_handed_name 1)" \
+    298:5 "law 'moved_over element index' is not proven" 298:12 "$(unmet moved_over 1)" \
+    316:17 "$(unmet a_temporary_in_a_list 1)" \
+    337:10 "call-site precondition for 'the_element_before -> Tail::~Tail' is not proven"
 
 # A capability of the contract ends at the call as it does at a block.
 owed() {
