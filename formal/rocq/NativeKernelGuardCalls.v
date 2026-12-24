@@ -128,10 +128,31 @@ Lemma kept_with_order : forall A p (k k' : precedes -> exec A),
 Proof. intros A p k k' K. unfold with_order. apply follows_chain; [follow|]. intros m. apply K, kept_map_order. Qed.
 Lemma kept_index_any : forall r i, follows (index_any layout refuse call us r i) (index_any layout refuse call' us r i).
 Proof. intros r i. unfold index_any. follow; apply kept_with_order; intros; auto with runs. Qed.
+Lemma kept_map_compare : forall c, orders_at allowed near far (map_compare call us c) (map_compare call' us c).
+Proof.
+  intros c a b. unfold map_compare.
+  destruct (for_class c us) as [i|] eqn:E; [|follow]. apply follows_chain; [apply calls, (kept_user known us users_kept c i E) | follow].
+Qed.
+Lemma kept_by_order : forall A p (k k' : precedes_at -> exec A) (m m' : precedes -> exec A),
+  (forall less less', orders_at allowed near far less less' -> follows (k less) (k' less')) ->
+  (forall less less', orders allowed near far less less' -> follows (m less) (m' less')) ->
+  follows (by_order call us p k m) (by_order call' us p k' m').
+Proof.
+  intros A p k k' m m' K M. unfold by_order. apply follows_chain; [follow|]. intros x.
+  destruct (fst (fst (fst x))); [apply K, kept_map_compare | apply M, kept_map_order].
+Qed.
+Lemma kept_compared_method : forall less less' m p args, orders_at allowed near far less less' ->
+  follows (compared_method layout refuse less m p args) (compared_method layout refuse less' m p args).
+Proof.
+  intros less less' m p args O. unfold compared_method.
+  destruct args as [|a [|b [|c [|d args]]]]; follow; eapply follows_compared_emplace; eauto; follow.
+Qed.
 Lemma kept_map_method : forall m r args, follows (map_method layout refuse call us m r args) (map_method layout refuse call' us m r args).
 Proof.
-  intros m r args. unfold map_method. apply follows_located. intros p. apply kept_with_order. intros less less' O.
-  destruct args as [|a [|b [|c [|d args]]]]; follow; apply (follows_map_emplace refuse allowed refusal others); auto; follow.
+  intros m r args. unfold map_method. apply follows_located. intros p. apply kept_by_order.
+  - intros less less' O. apply kept_compared_method, O.
+  - intros less less' O.
+    destruct args as [|a [|b [|c [|d args]]]]; follow; apply (follows_map_emplace refuse allowed refusal others); auto; follow.
 Qed.
 Lemma kept_library_method : forall m r args, follows (library_method layout refuse call us m r args) (library_method layout refuse call' us m r args).
 Proof.

@@ -218,6 +218,64 @@ Lemma follows_map_erase : forall less less' p key, orders less less' ->
 Proof. intros. unfold map_erase. follow. Qed.
 Hint Resolve follows_map_emplace follows_map_subscript follows_map_find follows_map_erase : runs.
 
+(* Maps ordered by a comparison of the program, searched as the platform
+   names, over two comparisons that follow one another. *)
+Definition orders_at (less less' : precedes_at) : Prop := forall a b, follows (less a b) (less' a b).
+Lemma follows_turn_digit : follows (turn_digit refuse) (turn_digit refuse).
+Proof. intros s. reflexivity. Qed.
+Lemma follows_consult : forall rows, follows (consult refuse rows) (consult refuse rows).
+Proof.
+  intros rows. unfold consult. generalize (code_width rows) 0. intros count.
+  induction count as [|count IH]; intros said; cbn [turn_number]; [follow|].
+  apply follows_chain; [apply follows_turn_digit|]. intros d. apply IH.
+Qed.
+Lemma follows_directed : forall rows ask ask' fuel spare b, (forall q, follows (ask q) (ask' q)) ->
+  follows (directed refuse rows ask fuel spare b) (directed refuse rows ask' fuel spare b).
+Proof.
+  intros rows ask ask' fuel. induction fuel as [|fuel IH]; intros spare b A; cbn [directed]; [follow|].
+  destruct (inconsistent b); [follow|]. apply follows_chain; [apply follows_consult|]. intros c. cbv zeta.
+  assert (Put : forall q spare', follows (a <- ask q ; directed refuse rows ask fuel spare' (learn q a b))
+                                         (a <- ask' q ; directed refuse rows ask' fuel spare' (learn q a b))).
+  { intros q spare'. apply follows_chain; [apply A|]. intros a. apply IH, A. }
+  destruct (question_of rows c) as [q|].
+  - destruct (unanswered q b); [apply Put|]. destruct spare as [|less]; [|apply Put]. destruct (pinned b); [follow | apply Put].
+  - destruct (pinned b); [follow | apply Put].
+Qed.
+Lemma follows_sought : forall rows ask ask', (forall q, follows (ask q) (ask' q)) ->
+  follows (sought refuse rows ask) (sought refuse rows ask').
+Proof. intros rows ask ask' A. unfold sought. destruct (Nat.eqb rows 0); [follow | apply follows_directed, A]. Qed.
+Lemma follows_again : forall rows ask ask' b, (forall q, follows (ask q) (ask' q)) ->
+  follows (again refuse rows ask b) (again refuse rows ask' b).
+Proof. intros rows ask ask' b A. unfold again. destruct (Nat.eqb rows 0); [follow | apply follows_directed, A]. Qed.
+Lemma follows_ask_row : forall less less' p key q, orders_at less less' -> follows (ask_row less p key q) (ask_row less' p key q).
+Proof. intros less less' p key q O. unfold ask_row. apply follows_chain; [follow|]. intros r. destruct q; apply O. Qed.
+Lemma follows_find_row : forall less less' p key rows, orders_at less less' ->
+  follows (find_row refuse less p key rows) (find_row refuse less' p key rows).
+Proof.
+  intros less less' p key rows O. unfold find_row.
+  apply follows_chain; [apply follows_sought; intros q; apply follows_ask_row, O | follow].
+Qed.
+Lemma follows_keyed : forall A k a (body body' : rv -> place -> exec A), (forall r q, follows (body r q) (body' r q)) ->
+  follows (keyed layout k a body) (keyed layout k a body').
+Proof. intros A k a body body' B. unfold keyed. destruct a as [v|q|q]; follow; apply B. Qed.
+Lemma follows_compared_find : forall less less' p a, orders_at less less' ->
+  follows (compared_find refuse layout less p a) (compared_find refuse layout less' p a).
+Proof.
+  intros less less' p a O. unfold compared_find. apply follows_chain; [follow|]. intros [[[o k] w] rows].
+  apply follows_keyed. intros _ q. apply follows_chain; [apply follows_find_row, O | follow].
+Qed.
+Lemma follows_compared_emplace : forall less less' p a row row', orders_at less less' -> follows row row' ->
+  follows (compared_emplace refuse layout less p a row) (compared_emplace refuse layout less' p a row').
+Proof.
+  intros less less' p a row row' O R. unfold compared_emplace. apply follows_chain; [follow|]. intros [[[o k] w] rows].
+  apply follows_keyed. intros key q. apply follows_chain; [apply follows_find_row, O|]. intros at_.
+  destruct (snd at_); [follow|].
+  apply follows_chain; [follow|]. intros _. apply follows_chain; [follow|]. intros x. apply follows_chain; [follow|]. intros x'.
+  apply follows_chain; [exact R|]. intros v. apply follows_chain; [follow|]. intros v'.
+  apply follows_chain; [apply follows_again; intros q'; apply follows_ask_row, O | follow].
+Qed.
+Hint Resolve follows_compared_find follows_compared_emplace : runs.
+
 Lemma follows_observe : forall m v, follows (observe m v) (observe m v).
 Proof. intros m v. unfold observe. destruct m; follow. Qed.
 Hint Resolve follows_observe : runs.
@@ -334,7 +392,8 @@ Ltac follow := repeat (cbv beta iota zeta; first [assumption | solve [eauto 2 wi
   follows_initialize follows_into follows_store_converted follows_assign_from follows_truthy follows_integer follows_order_int
   follows_equality follows_binary follows_compound follows_prefix_unary follows_cast follows_pointee follows_subscript
   follows_holds follows_get_if follows_get_alternative follows_position follows_as_map follows_iterator orders_natural
-  follows_map_emplace follows_map_subscript follows_map_find follows_map_erase follows_observe follows_call_method
+  follows_map_emplace follows_map_subscript follows_map_find follows_map_erase follows_compared_find follows_compared_emplace
+  follows_observe follows_call_method
   follows_to_string follows_make_unique follows_ordering follows_bit_width follows_limit_max follows_extremum
   follows_overflowing follows_swap follows_elements follows_members_of : runs.
 

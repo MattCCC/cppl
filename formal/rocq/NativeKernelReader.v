@@ -6,6 +6,8 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials NativeKernelSizes NativeKernelDescriptions NativeKernelArithmetic
   NativeKernelCells.
+From Stdlib Require Sorting.Sorted.
+From CppL Require NativeCxxSearch NativeCxxDirected NativeComparatorLaws.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -51,6 +53,85 @@ Proof.
   intros w l H. apply every_forall in H. rewrite Forall_map. eapply Forall_impl; [|exact H].
   intros m (_ & Lk & Tk & _). split; assumption.
 Qed.
+(* The map of a Work is searched as the platform directs (NativeCxxDirected),
+   by FactorOrder::operator() on the key of a row and the key of the caller,
+   each where it is. The order is a strict weak order: two keys neither of
+   which precedes the other are one key. *)
+Lemma flt_same : forall a b, flt a b = false -> flt b a = false -> a = b.
+Proof.
+  intros a b E F.
+  assert (N : forall x y, flt x y = false -> NativeComparatorLaws.factor_key_cmp x y <> Lt).
+  { intros x y H C. apply NativeComparatorLaws.factor_order_exact in C. congruence. }
+  apply N in E. apply N in F. apply NativeComparatorLaws.factor_key_eq.
+  pose proof (NativeComparatorLaws.factor_key_reverse a b) as R.
+  destruct (NativeComparatorLaws.factor_key_cmp a b); [reflexivity|contradiction|].
+  destruct (NativeComparatorLaws.factor_key_cmp b a); cbn in R; try discriminate. contradiction.
+Qed.
+Lemma factor_weak_order : NativeCxxSearch.weak_order (list term) factors_fit flt.
+Proof.
+  split; [intros a _; exact (flt_irreflexive a)|]. split.
+  - intros a b c _ _ _. exact (flt_trans a b c).
+  - intros a b c _ _ _ Ab Ba Bc Cb. pose proof (flt_same a b Ab Ba) as ->. pose proof (flt_same b c Bc Cb) as ->.
+    split; apply flt_irreflexive.
+Qed.
+Lemma factor_map_compare : forall refuse us,
+  for_class C_FactorOrder us = Some (here "FactorOrder::operator()" 0) ->
+  NativeCxxDirected.compares_at (list term) enc_factors factors_fit flt (map_compare (kernel refuse) us C_FactorOrder).
+Proof.
+  intros refuse us F a b x y M n B Ga Gb [A La] [A' Lb]. unfold map_compare. cbv beta iota. rewrite F.
+  unfold pure. apply wp_chain.
+  eapply wp_pure; [exact (factor_order_at describe_type_spec refuse a b x y M n B Ga Gb A A' La Lb) | |].
+  - intros n' r L ->. apply wp_chain. unfold read. apply wp_ret. apply wp_truthy_bool.
+    unfold returns. cbn [memory next]. split; [reflexivity | split; [exact L | reflexivity]].
+  - intros n' e L X. unfold returns. cbn [memory next]. split; [reflexivity | split; [exact L | exact X]].
+Qed.
+(* Monomials in factor order have sorted keys. *)
+Lemma ordered_keys_sorted : forall l, ordered l -> Sorted.StronglySorted (fun x y => flt x y = true) (map fst l).
+Proof.
+  intros l. induction l as [|m l IH]; intros Ord; cbn [map]; [constructor|].
+  destruct Ord as [Hd Ord]. constructor; [exact (IH Ord)|].
+  apply Forall_forall. intros k Ik. apply in_map_iff in Ik. destruct Ik as [m' [<- Ik]]. exact (Hd m' Ik).
+Qed.
+(* The search of the rows of a Work for a key ends at the slot of the key,
+   with the store as it was. `count` is the number of the rows as the
+   operation wrote it. *)
+Lemma wp_find_row_factors : forall refuse less p key o kt wt w l k count (Q : state -> nat * bool -> Prop) E M n,
+  NativeCxxDirected.compares_at (list term) enc_factors factors_fit flt less -> below n M ->
+  fetch M p = Some (VMap o kt wt (map factor_row l)) -> gives M key (enc_factors k) ->
+  ordered l -> every (mono_fits w) l -> factors_fit k -> count = List.length l ->
+  (forall n', n <= n' -> Q (State M n') (slot k l)) ->
+  (forall n' x, n <= n' -> only_allocation x -> E (State M n') x) ->
+  wp (find_row refuse less p key count) Q E (State M n).
+Proof.
+  intros refuse less p key o kt wt w l k count Q E M n C B Fp G Ord F Fk -> HQ HE.
+  rewrite <- (length_map factor_row l).
+  apply (NativeCxxDirected.wp_find_row refuse (list term) enc_factors factors_fit flt factor_weak_order less p key o kt wt
+           (map factor_row l) (map fst l) k Q E M n C B Fp G).
+  - apply factor_rows_keys.
+  - exact (factor_keys_fit w l F).
+  - exact Fk.
+  - exact (ordered_keys_sorted l Ord).
+  - intros n' L. rewrite seat_slot. exact (HQ n' L).
+  - exact HE.
+Qed.
+(* The comparisons a library repeats before it links a new row leave the
+   store as it was too; their answers decide nothing. *)
+Lemma wp_again_factors : forall refuse less p key o kt wt w l k j count (Q : state -> bounds -> Prop) E M n,
+  NativeCxxDirected.compares_at (list term) enc_factors factors_fit flt less -> below n M ->
+  fetch M p = Some (VMap o kt wt (map factor_row l)) -> gives M key (enc_factors k) ->
+  ordered l -> every (mono_fits w) l -> factors_fit k -> slot k l = (j, false) -> count = List.length l ->
+  (forall n' b, n <= n' -> Q (State M n') b) ->
+  (forall n' x, n <= n' -> only_allocation x -> E (State M n') x) ->
+  wp (again refuse count (ask_row less p key) (Bounds j j j j)) Q E (State M n).
+Proof.
+  intros refuse less p key o kt wt w l k j count Q E M n C B Fp G Ord F Fk Ej -> HQ HE.
+  rewrite <- (length_map factor_row l).
+  assert (Sj : NativeCxxMaps.seat (list term) flt k (map fst l) = (j, false)) by (rewrite seat_slot; exact Ej).
+  pose proof (NativeCxxDirected.wp_again_row refuse (list term) enc_factors factors_fit flt factor_weak_order less p key o kt wt
+           (map factor_row l) (map fst l) k Q E M n C B Fp G (factor_rows_keys l) (factor_keys_fit w l F) Fk
+           (ordered_keys_sorted l Ord)) as R.
+  rewrite Sj in R. cbn [fst snd] in R. exact (R eq_refl HQ HE).
+Qed.
 (* Where the search ends: the row of the key, or the place a row of it goes to. *)
 Lemma slot_cases : forall k l,
   (exists j c, slot k l = (j, true) /\ @nth_error mono l j = Some (k, c) /\ j < List.length l /\
@@ -90,18 +171,39 @@ Ltac store_coefficient :=
        repeat (apply assign_there; [cbn [root]; lia | ]); eapply assign_coefficient; [lookup_tac | exact Nj]
       | let Rj := fresh "Rj" in assert (Rj : @nth_error mono (@replace_at mono j (k, y) l) j = Some (k, y)) by (apply nth_replace_at, (row_there _ _ _ _ Nj));
         unfold enc_work, enc_terms; cbn [fst snd]; rewrite ?update_update; cbv beta iota] end end.
+(* The key a search is given: a value, or what the store holds at a place. *)
+Ltac factor_key :=
+  lazymatch goal with
+  | |- gives _ (RVal _) _ => reflexivity
+  | |- gives _ (RLoc _) _ => cbn [gives memory]; own_fetch
+  end.
+(* The search of the map of a Work, and the comparisons repeated before a new
+   row is linked: each by its rule, the first by where the key is found. *)
 Ltac find_factors :=
-  lazymatch goal with |- wp (position ?less (VVec ?t (map enc_of_term ?k)) (map factor_row ?l) ?i) ?Q ?E ?st =>
-    change (wp (position less (enc_factors k) (map factor_row l) i) Q E st);
-    eapply (wp_position _ enc_factors factors_fit flt _ _ (map fst l));
-    [eapply factor_map_order; reflexivity | below_tac | apply factor_rows_keys | eapply factor_keys_fit; eassumption | split; assumption | |];
-    rewrite ?seat_slot;
-    let j := fresh "j" in let c := fresh "c" in let Ej := fresh "Ej" in let Nj := fresh "Nj" in let Lj := fresh "Lj" in let Aj := fresh "Aj" in
-    let l' := fresh "l" in let Zj := fresh "Zj" in let Ij := fresh "Ij" in let Mj := fresh "Mj" in
-    destruct (slot_cases k l) as [(j & c & Ej & Nj & Lj & Aj) | (j & l' & Ej & Nj & Lj & Zj & Ij & Aj & Mj)];
-    [match goal with Wr : forall i d, nth_error l i = Some (k, d) -> _ |- _ => pose proof (Wr j c Nj) end
-      | assert (fits_wide (snd (k, 0%Z))) by (cbn [snd]; unfold fits_wide; lia)];
-    rewrite ?Ej; cbn [fst snd Nat.add] end.
+  lazymatch goal with
+  | |- wp (find_row _ _ _ _ (List.length [])) ?Q ?E ?s =>
+      refine (wp_now _ _ s (0, false) Q E s (fun _ => eq_refl) _); cbv beta iota
+  | |- wp (again _ (List.length []) _ ?b) ?Q ?E ?s =>
+      refine (wp_now _ _ s b Q E s (fun _ => eq_refl) _); cbv beta iota
+  | |- wp (find_row _ _ ?p ?key _) _ _ _ =>
+      eapply (wp_find_row_factors _ _ p key);
+      [ eapply factor_map_compare; reflexivity | below_tac | cbn [memory]; own_fetch | factor_key
+      | eassumption | eassumption | split; assumption | rewrite ?length_map; reflexivity
+      | lazymatch goal with |- forall n', _ -> _ _ (slot ?k ?l) =>
+          let j := fresh "j" in let c := fresh "c" in let Ej := fresh "Ej" in let Nj := fresh "Nj" in let Lj := fresh "Lj" in
+          let Aj := fresh "Aj" in let l' := fresh "l" in let Zj := fresh "Zj" in let Ij := fresh "Ij" in let Mj := fresh "Mj" in
+          destruct (slot_cases k l) as [(j & c & Ej & Nj & Lj & Aj) | (j & l' & Ej & Nj & Lj & Zj & Ij & Aj & Mj)];
+          [ match goal with Wr : forall i d, nth_error l i = Some (k, d) -> _ |- _ => pose proof (Wr j c Nj) end
+          | assert (fits_wide (snd (k, 0%Z))) by (cbn [snd]; unfold fits_wide; lia) ];
+          rewrite ?Ej; cbn [fst snd] end
+      | ]
+  | |- wp (again _ _ (ask_row _ ?p ?key) _) _ _ _ =>
+      eapply (wp_again_factors _ _ p key);
+      [ eapply factor_map_compare; reflexivity | below_tac | cbn [memory]; own_fetch | factor_key
+      | eassumption | eassumption | split; assumption | eassumption | rewrite ?length_map; reflexivity
+      | let n1 := fresh "again_n" in let b := fresh "again_b" in let L := fresh "again_L" in intros n1 b L
+      | ]
+  end.
 
 (* A coefficient made by the ring of the type, or an error. *)
 Lemma ring_outcome : forall w z r, w <= 64 -> ring_result w z r ->

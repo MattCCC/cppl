@@ -29,6 +29,7 @@ Declare Reduction residual := lazy -[
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat range_over for_each elements members_of
   then_ anchor among watched run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
   field_access member truth dereference arrow index_any call_member finish with_order construct
+  by_order map_compare compared_find compared_emplace natural_order
   VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number].
 
 (* The body of a function for any arguments; then the arguments. *)
@@ -705,6 +706,10 @@ Ltac step :=
     | repeat _ _ _ => fail
     | recursive _ _ => fail
     | for_each _ _ => fail
+    | find_row _ _ _ _ (List.length []) => refine (wp_now _ _ s (0, false) Q E s (fun _ => eq_refl) _); cbv beta iota
+    | again _ (List.length []) _ ?b => refine (wp_now _ _ s b Q E s (fun _ => eq_refl) _); cbv beta iota
+    | find_row _ _ _ _ _ => fail
+    | again _ _ _ _ => fail
     | _ _ => open m Q E s
     end
   | HK : forall t a, _ -> ?K t a |- ?K _ _ => apply HK; clear HK K; cbv beta iota

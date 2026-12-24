@@ -123,10 +123,29 @@ Lemma agree_index_any : forall us r i, agrees depth (index_any layout left_alloc
 Proof.
   intros us r i. unfold index_any. pair_up; apply agree_with_order; intros; auto with pairs.
 Qed.
+Lemma agree_map_compare : forall us c, orders_at depth (map_compare call us c) (map_compare call' us c).
+Proof. intros us c a b. unfold map_compare. pair_up. Qed.
+Lemma agree_by_order : forall A us p (k k' : precedes_at -> exec A) (m m' : precedes -> exec A),
+  (forall less less', orders_at depth less less' -> agrees depth (k less) (k' less')) ->
+  (forall less less', orders depth less less' -> agrees depth (m less) (m' less')) ->
+  agrees depth (by_order call us p k m) (by_order call' us p k' m').
+Proof.
+  intros A us p k k' m m' K M. unfold by_order. apply agree_chain; [pair_up|]. intros x.
+  destruct (fst (fst (fst x))); [apply K, agree_map_compare | apply M, agree_map_order].
+Qed.
+Lemma agree_compared_method : forall less less' m p args, orders_at depth less less' ->
+  agrees depth (compared_method layout left_alloc less m p args) (compared_method layout right_alloc less' m p args).
+Proof.
+  intros less less' m p args O. unfold compared_method.
+  destruct args as [|a [|b [|c [|d args]]]]; pair_up;
+    first [apply agree_compared_find | apply agree_compared_emplace]; auto; pair_up.
+Qed.
 Lemma agree_map_method : forall us m r args, agrees depth (map_method layout left_alloc call us m r args) (map_method layout right_alloc call' us m r args).
 Proof.
-  intros us m r args. unfold map_method. apply agree_located. intros p. apply agree_with_order. intros less less' O.
-  destruct args as [|a [|b [|c [|d args]]]]; pair_up; apply agree_map_emplace; auto; pair_up.
+  intros us m r args. unfold map_method. apply agree_located. intros p. apply agree_by_order.
+  - intros less less' O. apply agree_compared_method, O.
+  - intros less less' O.
+    destruct args as [|a [|b [|c [|d args]]]]; pair_up; apply agree_map_emplace; auto; pair_up.
 Qed.
 Hint Resolve agree_index_any agree_map_method : pairs.
 Lemma agree_library_method : forall us m r args, agrees depth (library_method layout left_alloc call us m r args) (library_method layout right_alloc call' us m r args).

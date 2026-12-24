@@ -7,6 +7,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExe
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelCells NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear.
 From CppL Require NativeTermOrder NativeTermIdentity.
+From CppL Require NativeCxxSearch NativeCxxDirected.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -125,6 +126,31 @@ Proof.
     unfold returns. cbn [memory next]. split; [reflexivity | split; [exact L | reflexivity]].
   - intros n' e L X. unfold returns. cbn [memory next]. split; [reflexivity | split; [exact L | exact X]].
 Qed.
+
+(* The same on the two keys where they are: the key of a row of a table and
+   the key a member of the table was given. *)
+Lemma typed_order_at : forall refuse a b k k' M n,
+  below n M -> gives M a (enc_key k) -> gives M b (enc_key k') -> key_fits k -> key_fits k' ->
+  pure (kernel refuse (here "TypedTermOrder::operator()" 0) [RVal (VObj C_TypedTermOrder []); a; b]) M n
+    (yields (VBool (key_ltb k k'))) only_allocation.
+Proof.
+  intros refuse a b [[w s] t] [[w' s'] t'] M n B A1 A2 [W T] [W' T']. unfold enc_key, enc_typed, enc_int in *. numerals.
+  enter. cbn [located]. apply pure_cell; [below_tac|]. intros M1 p1 n1 B1 Ln X1 F1.
+  repeat bind. order_run.
+  all: leave; unfold yields, key_ltb; destruct (Nat.eqb_spec w w'); try lia;
+    destruct s, s'; cbn [Bool.eqb sign_number] in *; try discriminate; try reflexivity; booleans.
+Qed.
+(* The comparison a member of a table of the Builder runs. *)
+Lemma typed_map_compare : forall refuse us,
+  for_class C_TypedTermOrder us = Some (here "TypedTermOrder::operator()" 0) ->
+  NativeCxxDirected.compares_at (nat * bool * term) enc_key key_fits key_ltb (map_compare (kernel refuse) us C_TypedTermOrder).
+Proof.
+  intros refuse us F a b x y M n B A Bk Fx Fy. unfold map_compare. rewrite F.
+  unfold pure. apply wp_chain. eapply wp_pure; [exact (typed_order_at refuse a b x y M n B A Bk Fx Fy) | |].
+  - intros n' r L Y. unfold yields in Y. subst r. apply wp_chain. unfold read. apply wp_ret. apply wp_truthy_bool.
+    unfold returns. cbn [memory next]. split; [reflexivity | split; [exact L | reflexivity]].
+  - intros n' e L X. unfold returns. cbn [memory next]. split; [reflexivity | split; [exact L | exact X]].
+Qed.
 End Order.
 
 (* ------------------------------------------------------------------------ *)
@@ -187,6 +213,69 @@ Proof.
       destruct Hle as [H|<-].
       * rewrite (same_key_lt _ _ H), (proj2 (key_ltb_lt _ _) H). reflexivity.
       * rewrite same_key_refl. replace (key_ltb k k) with false by (symmetry; apply key_ltb_false, key_lt_irrefl). reflexivity.
+Qed.
+
+(* A table searched as the platform names the comparisons (NativeCxxDirected):
+   the order is a strict weak one, and on sorted keys the search ends at the
+   row the search along the rows ends at. *)
+Lemma typed_weak_order : NativeCxxSearch.weak_order (nat * bool * term) key_fits key_ltb.
+Proof.
+  split; [intros a _; apply key_ltb_false, key_lt_irrefl|]. split.
+  - intros a b c _ _ _ E F. apply key_ltb_lt in E, F. apply key_ltb_lt. exact (key_lt_trans a b c E F).
+  - intros a b c _ _ _ Ab Ba Bc Cb. apply key_ltb_false in Ab, Ba, Bc, Cb.
+    assert (a = b) as -> by (destruct (key_lt_total a b) as [H|[H|H]]; [contradiction | exact H | contradiction]).
+    split; apply key_ltb_false; assumption.
+Qed.
+Lemma sorted_ltb : forall ks, StronglySorted key_lt ks -> StronglySorted (fun x y => key_ltb x y = true) ks.
+Proof.
+  intros ks S. induction S as [|a l S IH Hd]; constructor; [exact IH|].
+  eapply Forall_impl; [|exact Hd]. intros b L. apply key_ltb_lt. exact L.
+Qed.
+Lemma seat_keys : forall k ks, StronglySorted key_lt ks ->
+  seat (nat * bool * term) key_ltb k ks = (keys_below k ks, key_in k ks).
+Proof.
+  intros k ks. induction ks as [|k1 ks IH]; intros S; [reflexivity|].
+  apply StronglySorted_inv in S as [S F]. cbn [seat]. unfold keys_below, key_in in *. cbn [filter existsb].
+  destruct (key_ltb k1 k) eqn:Lt.
+  - rewrite (IH S). cbn [fst snd List.length]. apply key_ltb_lt in Lt. rewrite (same_key_gt _ _ Lt). reflexivity.
+  - pose proof (key_not_below k k1 Lt) as Hle. destruct (keys_above_none k ks (keys_above_le k k1 ks F Hle)) as [B1 B2].
+    unfold keys_below, key_in in B1, B2. rewrite B1, B2, orb_false_r. f_equal.
+    destruct Hle as [H|<-].
+    + rewrite (same_key_lt _ _ H), (proj2 (key_ltb_lt _ _) H). reflexivity.
+    + rewrite same_key_refl. replace (key_ltb k k) with false by (symmetry; apply key_ltb_false, key_lt_irrefl). reflexivity.
+Qed.
+(* The search of the rows of a table in the store, for the key where it is.
+   `count` is the number of the rows however it is written. *)
+Lemma wp_find_row_keys : forall refuse less p key o kt wt rows ks k count (Q : state -> nat * bool -> Prop) E M n,
+  NativeCxxDirected.compares_at (nat * bool * term) enc_key key_fits key_ltb less -> below n M ->
+  fetch M p = Some (VMap o kt wt rows) -> gives M key (enc_key k) ->
+  map fst rows = map enc_key ks -> StronglySorted key_lt ks -> every key_fits ks -> key_fits k ->
+  count = List.length rows ->
+  (forall n', n <= n' -> Q (State M n') (keys_below k ks, key_in k ks)) ->
+  (forall n' x, n <= n' -> only_allocation x -> E (State M n') x) ->
+  wp (find_row refuse less p key count) Q E (State M n).
+Proof.
+  intros refuse less p key o kt wt rows ks k count Q E M n C B Fp G Hm So F Fk -> HQ HE.
+  eapply (NativeCxxDirected.wp_find_row refuse _ enc_key key_fits key_ltb typed_weak_order);
+    [exact C | exact B | exact Fp | exact G | exact Hm | apply every_forall; exact F | exact Fk | exact (sorted_ltb ks So) | | exact HE].
+  intros n' L. rewrite (seat_keys k ks So). exact (HQ n' L).
+Qed.
+(* The comparisons a library repeats once it has the storage of a new row,
+   for a key the table lacks. *)
+Lemma wp_again_keys : forall refuse less p key o kt wt rows ks k count (Q : state -> bounds -> Prop) E M n,
+  NativeCxxDirected.compares_at (nat * bool * term) enc_key key_fits key_ltb less -> below n M ->
+  fetch M p = Some (VMap o kt wt rows) -> gives M key (enc_key k) ->
+  map fst rows = map enc_key ks -> StronglySorted key_lt ks -> every key_fits ks -> key_fits k ->
+  key_in k ks = false -> count = List.length rows ->
+  (forall n' b, n <= n' -> Q (State M n') b) ->
+  (forall n' x, n <= n' -> only_allocation x -> E (State M n') x) ->
+  wp (again refuse count (ask_row less p key)
+        (Bounds (keys_below k ks) (keys_below k ks) (keys_below k ks) (keys_below k ks))) Q E (State M n).
+Proof.
+  intros refuse less p key o kt wt rows ks k count Q E M n C B Fp G Hm So F Fk Miss -> HQ HE.
+  pose proof (NativeCxxDirected.wp_again_row refuse _ enc_key key_fits key_ltb typed_weak_order less p key o kt wt rows ks k Q E M n
+                C B Fp G Hm (proj1 (every_forall _ _ _) F) Fk (sorted_ltb ks So)) as R.
+  rewrite (seat_keys k ks So) in R. cbn [fst snd] in R. exact (R Miss HQ HE).
 Qed.
 
 Lemma sorted_key_at : forall ks k, StronglySorted key_lt ks -> key_in k ks = true -> nth_error ks (keys_below k ks) = Some k.
@@ -721,32 +810,49 @@ Proof. repeat split. Qed.
 Lemma division_rows_sorted : forall dt, division_keys_increasing dt -> StronglySorted key_lt dt.
 Proof. intros dt H. unfold division_keys_increasing in H. induction H as [|x l H IH F]; constructor; [exact IH|].
   eapply Forall_impl; [|exact F]. intros [[w' s'] t'] K. destruct x as [[w s] t]. exact K. Qed.
-Ltac key_order := match goal with C : compare_refines |- _ => eapply (typed_map_order C); reflexivity end.
+Ltac key_order := match goal with C : compare_refines |- _ => eapply (typed_map_compare C); reflexivity end.
 Ltac key_fit := cbn [key_fits]; split; [first [assumption | eapply int_ty_ok_width; eassumption] | assumption].
+(* The key an object of the Builder holds. *)
+Ltac typed_key_of v :=
+  lazymatch v with
+  | VObj _ [(_, VObj _ [(_, VInt _ (Z.of_nat ?w)); (_, VEnum _ (Z.of_nat (sign_number ?s)))]); (_, enc_of_term ?t)] => constr:((w, s, t))
+  | enc_key ?k => constr:(k)
+  | enc_typed ?w ?s ?t => constr:((w, s, t))
+  end.
+(* The key a member of a table was given, where it is. *)
+Ltac with_key M key cont :=
+  lazymatch key with
+  | RVal ?v => let k := typed_key_of v in cont k
+  | RLoc ?q =>
+      let v := fresh "v" in let F := fresh "F" in
+      evar (v : value); assert (F : fetch M q = Some v) by (subst v; cbn [memory]; own_fetch);
+      let x := eval unfold v in v in
+      let k := typed_key_of x in clear F; clear v; cont k
+  end.
+Ltac key_given := cbn [gives memory]; first [reflexivity | own_fetch].
+Ltac table_keys := first [apply var_rows_keys | apply value_rows_keys | apply division_rows_keys].
+Ltac table_sorted :=
+  first [ match goal with V : var_table ?vt _ |- StronglySorted _ (map key_of ?vt) => exact (sorted_rows _ _ (proj1 V)) end
+        | match goal with V : value_table ?xt _ |- StronglySorted _ (map key_of ?xt) => exact (sorted_rows _ _ (proj1 V)) end
+        | match goal with V : division_table ?dt _ |- StronglySorted _ ?dt => exact (division_rows_sorted _ (proj1 V)) end ].
+Ltac table_fit :=
+  first [eapply var_keys_fit; eassumption | eapply value_keys_fit; eassumption | eapply division_keys_fit; eassumption].
+Ltac table_count := rewrite ?length_map; reflexivity.
+(* The search of a table for the key of a member, and the comparisons after
+   the storage of a new row. *)
 Ltac find_key :=
   lazymatch goal with
-  | |- wp (?f ?less ?key ?rows ?i) ?Q ?E ?st =>
-      lazymatch type of rows with list (value * value) => idtac end;
-      lazymatch key with VObj _ [(_, VObj _ [(_, VInt _ (Z.of_nat ?w)); (_, VEnum _ (Z.of_nat (sign_number ?s)))]); (_, enc_of_term ?t)] =>
-      change (wp (position less (enc_key (w, s, t)) rows i) Q E st) end
-  end;
-  cbn [fst];
-  lazymatch goal with
-  | |- wp (position _ _ (map var_row ?vt) _) _ _ _ =>
-      eapply (wp_position_keys _ _ (map key_of vt));
-      [key_order | below_tac | apply var_rows_keys
-      | match goal with V : var_table vt _ |- _ => exact (sorted_rows _ _ (proj1 V)) end
-      | eapply var_keys_fit; eassumption | key_fit | | ]
-  | |- wp (position _ _ (map value_row ?xt) _) _ _ _ =>
-      eapply (wp_position_keys _ _ (map key_of xt));
-      [key_order | below_tac | apply value_rows_keys
-      | match goal with V : value_table xt _ |- _ => exact (sorted_rows _ _ (proj1 V)) end
-      | eapply value_keys_fit; eassumption | key_fit | | ]
-  | |- wp (position _ _ (map division_row ?dt) _) _ _ _ =>
-      eapply (wp_position_keys _ _ dt);
-      [key_order | below_tac | apply division_rows_keys
-      | match goal with V : division_table dt _ |- _ => exact (division_rows_sorted _ (proj1 V)) end
-      | eapply division_keys_fit; eassumption | key_fit | | ]
+  | |- wp (find_row _ _ ?p ?key _) _ _ (State ?M _) =>
+      with_key M key ltac:(fun k =>
+        eapply (wp_find_row_keys _ _ p key _ _ _ _ _ k);
+        [key_order | below_tac | cbn [memory]; own_fetch | key_given | table_keys | table_sorted | table_fit | key_fit
+        | table_count | | ])
+  | |- wp (again _ _ (ask_row _ ?p ?key) _) _ _ (State ?M _) =>
+      with_key M key ltac:(fun k =>
+        eapply (wp_again_keys _ _ p key _ _ _ _ _ k);
+        [key_order | below_tac | cbn [memory]; own_fetch | key_given | table_keys | table_sorted | table_fit | key_fit
+        | assumption | table_count
+        | let n1 := fresh "again_n" in let b := fresh "again_b" in let L := fresh "again_L" in intros n1 b L; cbv beta iota | ])
   end.
 (* What the search decides, as facts about the model's tables. *)
 Ltac key_decided Kin :=
@@ -808,7 +914,8 @@ Ltac builder_step := first [ match goal with
   | |- forall n' : nat, _ <= n' -> _ => let n1 := fresh "n" in let L := fresh "L" in intros n1 L
   | |- forall (n' : nat) (x : exception_kind), _ <= n' -> _ =>
       let n1 := fresh "n" in let x := fresh "x" in let L := fresh "L" in let X := fresh "X" in intros n1 x L X
-  | |- wp (?f _ _ ?rows _) _ _ _ => lazymatch type of rows with list (value * value) => find_key end
+  | |- wp (find_row _ _ _ _ _) _ _ _ => find_key
+  | |- wp (again _ _ _ _) _ _ _ => find_key
   | |- wp (destroying _ _) _ _ _ => apply wp_destroying
   | |- wp (if negb true then _ else _) _ _ _ => apply wp_branch_not
   | |- wp (if negb false then _ else _) _ _ _ => apply wp_branch_not end | step ].

@@ -150,8 +150,8 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | proved for a group in which at most one operand takes a step (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), with `kernel_refined` for the machine that arranges it. Open for the 16 groups of `NativeUnrOrderSurvey.as_written` ([below](#the-groups-that-stay-as-written)) and for the parameters |
 | `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), the premises of `NativeUnrAnswering` for it, among them that the kernel's client text does to a buffer only what its class offers ([below](#the-theorem-for-a-host-that-answers-itself)), and so `m7` for that host | the lemma is proved, and its premise about A for the machine of `source_host` (`NativeUnrPlatforms`); `m7` is proved for the host of every machine that meets the premises (`NativeUnrAnswering.answering_refined`, `every_start_labelled`); the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the machine that joins them to client code is not written, and none of the premises is proved of it |
-| `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
-| `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
+| `library-primitives`, OrderedTable | The host that runs `ordered_table.hpp` from its text by the same lemma, over the map `source_host` has now: it issues the comparisons the platform names, hands the comparison the keys where they are, and takes the key and the mapped value only into a new row ([below](#why-the-table-needs-another-library-map)) | `source_host` searches as the platform names and `kernel_refined` is proved for it; the host of the text is open |
+| `standard-library`, the map of `Work` | One point is left. `source_host` searches the one `std::map` of the kernel (`arithmetic.cpp`) as the platform names, and asks for the storage of a new row after the search and before it takes the key and the mapped value, as libstdc++ does in `try_emplace`. But `emplace` runs as `try_emplace`, and that the map is empty at its one call, `arithmetic.cpp:204`, is not proved. Any one of three closes it: `emplace` modelled as the library does it, the row and the key before the search; a proof that the map is empty at that call; `try_emplace` written in `kernel/` (owner). What is assumed of libstdc++ is then what the standard says of the comparisons, and that `try_emplace` asks for storage after its search | open: `emplace` runs as `try_emplace`, and the map is not proved empty at `arithmetic.cpp:204`. The search and the order of `try_emplace` are in `source_host`, and `kernel_refined` is proved for it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
 | `frame-length` | The premise `NativeCxxAddressSpace.addressable` (no block of 2^62 bytes or more is granted) in the statement for the host of FrameBuffer, with the bound on a count as its consequence, and the premise recorded in `docs/TRUST.md` in place of this row. The owner chose it over the two changes `NativeKernelFramesEndpoint` describes | the premise and what follows from it for an append are proved ([below](#the-host-of-a-containers-text)); no host takes it yet. The count of the one `reserve` is open: it needs a second premise, `NativeCxxMembers.nested` (a class is no smaller than a member), which is stated and proved to be needed, and no theorem uses it yet |
 | `sorted-merge` | A `merge` that is undefined on unsorted ranges, and `product_merges_sorted` carried to the run of the machine. It changes a definition of the machine | open |
@@ -802,22 +802,23 @@ kernel.
 
 ### Why the table needs another library map
 
-The lemma asks that A can end as P ends. The library map of `source_host`
-cannot, for two reasons that are facts of the two texts.
+The lemma asks that A can end as P ends. A library map that finds a key by
+reading the rows from the smallest one, as `NativeUnrLibrary.position` does and
+as the map of `source_host` did under every order, cannot, for two reasons that
+are facts of the two texts.
 
-* `NativeUnrLibrary.position` finds a key by reading the rows from the smallest
-  one. `OrderedTable` descends a tree, so it compares the key with rows the
-  scan never reads: the root, when the key is in its left subtree.
+* `OrderedTable` descends a tree, so it compares the key with rows the scan
+  never reads: the root, when the key is in its left subtree.
 * A comparison can fail. `TypedTermOrder` calls `compare` (`arithmetic.cpp`),
   which builds two `std::string` values to order two projections, two elements
   or two float operations by their domain or type. Each may ask for storage
   and be refused.
 
 So `find` of the text can end in `std::bad_alloc` at a comparison with the
-root, in a state in which the library `find` compares with other rows only and
-has no request to refuse. That run of the text is a permitted resource failure.
-No run of `source_host` shows it, and a statement about all platforms of
-`source_host` says nothing about it.
+root, in a state in which a scan compares with other rows only and has no
+request to refuse. That run of the text is a permitted resource failure. No
+run of a host that scans shows it, and a statement about all platforms of such
+a host says nothing about it.
 
 The comparisons also move the time, because the order runs as kernel code. A
 map that makes other comparisons is therefore at another time after every
@@ -828,12 +829,12 @@ The same holds of the one `std::map` of the kernel, `Work::terms` in
 factors. The standard does not say which comparisons a member issues.
 libstdc++ asks `comp(row, key)` down its tree and `comp(key, row)` once, and
 `try_emplace` then takes the storage of the new row and compares twice more. A
-refusal at a comparison the scan does not make is a run the map of
-`source_host` does not have, so the assumption that libstdc++ meets the
-standard does not carry `kernel_refined` to that map.
+refusal at a comparison the scan does not make is a run a scanning map does
+not have, so the assumption that libstdc++ meets the standard does not carry a
+theorem about a scanning map to that one.
 
 What closes both is a map that keeps its rows as `source_host` keeps them and
-leaves the comparisons to the platform. `NativeCxxDirected.directed` is that
+leaves the comparisons to the platform. `NativeCxxMachine.directed` is that
 search:
 
 * The platform names the row to compare with the key, which way round, and
@@ -844,11 +845,12 @@ search:
 * It hears a bounded number of questions whose answer the earlier ones
   determine, which libstdc++ asks after it has taken storage.
 
-`wp_search` proves the rule of the scan for it on every platform. On rows
-sorted by a strict weak order that the comparison computes it ends at the row
-the scan ends at, with the store as it was and no exception but a failed
-allocation. `NativeKernelMapDirected` states that rule for each map of the
-kernel. `unsorted_rows_part` shows that sorted rows are needed.
+`NativeCxxDirected.wp_find_row` and `wp_again_row` prove the rule of the scan
+for it on every platform. On rows sorted by a strict weak order that the
+comparison computes it ends at the row the scan ends at, with the store as it
+was and no exception but a failed allocation. `NativeKernelMapDirected` states
+that rule for each map of the kernel that a comparison of the program orders.
+`unsorted_rows_part` shows that sorted rows are needed.
 
 The walk of the table's text is the search of the platform that names the row
 of the node the walk stands at (`walk_asks`, `walk_left`, `walk_right`,
@@ -857,17 +859,47 @@ which is what `adaptive` is for. A `std::map` that meets the standard is the
 search of some platform. The examples of `NativeCxxDirected` follow both on
 three rows; the general statements belong to the hosts and are not proved.
 
-`source_host` still scans. Three changes are open with the search, and
-`kernel_refined` has to be proved again after them:
+`source_host` searches so where the order of a map is a comparison of the
+program (`TypedTermOrder` in `linear.cpp`, `FactorOrder` in `arithmetic.cpp`),
+and `kernel_refined` is proved for it:
 
-* The search takes the place of `position` where the order is a comparison of
-  the program. The proofs about `linear.cpp` and `arithmetic.cpp` that take a
-  run of `position` as given then take the rule above.
-* The map hands the comparison the two keys as values. The text hands it
-  references to the caller's key and to the key in the row.
-* The map copies the key before it searches, also in `find`, and moves from a
-  key given as an rvalue even when the row exists. The text copies or moves
-  the key into the new row after the search, and `find` copies nothing.
+* `find` and `try_emplace` run the search (`NativeCxxMachine.compared_find`,
+  `compared_emplace`; `NativeUnrLibrary` has the same two for the host). The
+  proofs about `linear.cpp` and `arithmetic.cpp` that took a run of `position`
+  as given take the rule above.
+* The comparison gets the two keys where they are: the key of the row as an
+  lvalue of the row, the caller's key as it was given. A key given as a
+  prvalue is in a cell for the time of the operation.
+* `find` copies nothing. `try_emplace` searches first. When the key is there
+  it returns the iterator and false, and has neither copied nor moved from the
+  key nor obtained the mapped value. When it is not, it asks for the storage
+  of the row, takes the key into it, obtains the mapped value, hears the
+  comparisons the platform names after that, and stores the map. A failure at
+  any of these leaves the map as it was. `refused_at_the_root`,
+  `hit_takes_nothing`, `row_refused` and `row_made` show each on three rows.
+* The search reads the number of a comparison in binary, one digit at a
+  counter (`consult`). `kernel_refined` runs the evaluator on the platform of
+  the machine with every turn moved by a factorial, which keeps whether a turn
+  is odd and not the turn (`NativeUnrProgram.bits_alike`).
+
+Every question about a row of the map has such a number, and the platforms
+that spell it at the counters the search reads next name it (`consult_names`,
+`consult_names_none`). That some platform names every comparison of a whole
+search is an argument and not a theorem: a search reads each digit at a counter
+of its own, each digit is a choice of the machine, and a run in which the
+choices are made on the way is the run of some platform
+(`NativeUnrChoices.free_covered`, `NativeUnrAdequacy.chosen_on_the_way`).
+
+Maps under the natural order of their keys keep `position`; the kernel's are
+tables from `std::uint32_t`, whose comparison has no effect and cannot fail.
+Three things are not modelled. `operator[]` and erasure by key of a map that a
+comparison of the program orders are undefined in the interpreter and a library
+fault in `source_host`; the kernel has neither. `emplace` of `std::map` runs as
+`try_emplace`, which is not what libstdc++ does where the map has rows: it
+takes the storage and the key before it searches. The one call,
+`arithmetic.cpp:204`, is on a map declared empty in the same function, and no
+theorem says that it is empty there; the row `standard-library` of the table
+above is open for that.
 
 ## Object-code evidence
 

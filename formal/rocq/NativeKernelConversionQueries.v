@@ -25,8 +25,13 @@ Local Open Scope exec_scope.
     unfold returns; cbn [memory next]; rewrite ?convert_index by assumption;
     split; [reflexivity | split; [lia | cbv beta]]
   end.
+(* The steps stop at the search of the range table while its key is not
+   written as an index. A member of the table arrives there with the order
+   of the table decided, a subscript with the table still to project. *)
 #[local] Ltac range_step :=
-  first [progress cbn [spent] | index_group | lazymatch goal with |- context [map_order _ _ (fst _)] => progress cbn [fst] end].
+  first [progress cbn [spent] | index_group
+        | lazymatch goal with |- context [map_order _ _ (fst _)] => progress cbn [fst] end
+        | lazymatch goal with |- wp (?f (map_order _ _ None) _ (map range_row _) _) _ _ _ => cbn [fst] end].
 
 (* Factor the type call out of the selected conversion body. The order
    at this recursive query can differ from the member's operand order. *)

@@ -90,6 +90,74 @@ Lemma agree_map_erase : forall less less' p key, orders less less' ->
 Proof. intros. unfold map_erase. pair_up. Qed.
 Hint Resolve agree_map_erase : pairs.
 
+(* The search of a map that a class of the program orders reads which
+   comparison comes next from the platform, so two platforms agree on it when
+   they name the same turns; their storage decisions may differ. *)
+Section Search.
+Hypothesis turns : forall n, turn F n = turn E n.
+Definition orders_at (less less' : precedes_at) : Prop := forall a b, agrees d (less a b) (less' a b).
+Lemma agree_turn_digit : agrees d (turn_digit E) (turn_digit F).
+Proof using turns. intros s. left. unfold turn_digit. rewrite turns. reflexivity. Qed.
+Lemma agree_consult : forall rows, agrees d (consult E rows) (consult F rows).
+Proof using turns.
+  intros rows. unfold consult. generalize (code_width rows) 0. intros count.
+  induction count as [|count IH]; intros said; cbn [turn_number]; [apply same_execution|].
+  apply agree_chain; [apply agree_turn_digit|]. intros c. apply IH.
+Qed.
+Lemma agree_directed : forall rows ask ask' fuel spare b, (forall q, agrees d (ask q) (ask' q)) ->
+  agrees d (directed E rows ask fuel spare b) (directed F rows ask' fuel spare b).
+Proof using turns.
+  intros rows ask ask' fuel. induction fuel as [|fuel IH]; intros spare b A; cbn [directed]; [apply same_execution|].
+  destruct (inconsistent b); [apply same_execution|]. apply agree_chain; [apply agree_consult|]. intros c. cbv zeta.
+  assert (Put : forall q spare', agrees d (a <- ask q ; directed E rows ask fuel spare' (learn q a b))
+                                          (a <- ask' q ; directed F rows ask' fuel spare' (learn q a b))).
+  { intros q spare'. apply agree_chain; [apply A|]. intros a. apply IH, A. }
+  destruct (question_of rows c) as [q|].
+  - destruct (unanswered q b); [apply Put|]. destruct spare as [|fewer]; [|apply Put].
+    destruct (pinned b); [apply same_execution | apply Put].
+  - destruct (pinned b); [apply same_execution | apply Put].
+Qed.
+Lemma agree_sought : forall rows ask ask', (forall q, agrees d (ask q) (ask' q)) ->
+  agrees d (sought E rows ask) (sought F rows ask').
+Proof using turns. intros rows ask ask' A. unfold sought. destruct (Nat.eqb rows 0); [apply same_execution | apply agree_directed, A]. Qed.
+Lemma agree_again : forall rows ask ask' b, (forall q, agrees d (ask q) (ask' q)) ->
+  agrees d (again E rows ask b) (again F rows ask' b).
+Proof using turns. intros rows ask ask' b A. unfold again. destruct (Nat.eqb rows 0); [apply same_execution | apply agree_directed, A]. Qed.
+Lemma agree_ask_row : forall less less' p key q, orders_at less less' -> agrees d (ask_row less p key q) (ask_row less' p key q).
+Proof. intros less less' p key q O. unfold ask_row. apply agree_chain; [apply same_execution|]. intros r. destruct q; apply O. Qed.
+Lemma agree_find_row : forall less less' p key rows, orders_at less less' ->
+  agrees d (find_row E less p key rows) (find_row F less' p key rows).
+Proof using turns.
+  intros less less' p key rows O. unfold find_row.
+  apply agree_chain; [apply agree_sought; intros q; apply agree_ask_row, O | intros b; apply same_execution].
+Qed.
+Lemma agree_keyed : forall A k a (body body' : rv -> place -> exec A), (forall r q, agrees d (body r q) (body' r q)) ->
+  agrees d (keyed layout k a body) (keyed layout k a body').
+Proof.
+  intros A k a body body' B. unfold keyed. destruct a as [v|q|q].
+  - apply agree_chain; [apply same_execution|]. intros v'. apply agree_cell. intros q. apply B.
+  - apply agree_chain; [apply same_execution|]. intros v. destruct (has_type k v); [apply B | apply same_execution].
+  - apply agree_chain; [apply same_execution|]. intros v. destruct (has_type k v); [apply B | apply same_execution].
+Qed.
+Lemma agree_compared_find : forall less less' p a, orders_at less less' ->
+  agrees d (compared_find E layout less p a) (compared_find F layout less' p a).
+Proof using turns.
+  intros less less' p a O. unfold compared_find. apply agree_chain; [apply same_execution|]. intros [[[o k] w] rows].
+  apply agree_keyed. intros _ q. apply agree_chain; [apply agree_find_row, O | intros at_; apply same_execution].
+Qed.
+Lemma agree_compared_emplace : forall less less' p a row row', orders_at less less' -> agrees d row row' ->
+  agrees d (compared_emplace E layout less p a row) (compared_emplace F layout less' p a row').
+Proof using turns.
+  intros less less' p a row row' O R. unfold compared_emplace. apply agree_chain; [apply same_execution|]. intros [[[o k] w] rows].
+  apply agree_keyed. intros key q. apply agree_chain; [apply agree_find_row, O|]. intros at_.
+  destruct (snd at_); [apply same_execution|].
+  apply agree_chain; [apply agree_acquire|]. intros _. apply agree_chain; [apply agree_obtain|]. intros x.
+  apply agree_chain; [apply same_execution|]. intros x'.
+  apply agree_chain; [exact R|]. intros v. apply agree_chain; [apply same_execution|]. intros v'.
+  apply agree_chain; [apply agree_again; intros q'; apply agree_ask_row, O | intros b; apply same_execution].
+Qed.
+End Search.
+
 End Library.
 
 #[export] Hint Resolve agree_make_shared agree_copy agree_obtain

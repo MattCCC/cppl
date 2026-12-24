@@ -130,20 +130,41 @@ Proof.
   intros n' m L _. apply (keeps_weaken _ n); [exact L | apply K, map_order_keeps].
 Qed.
 
+Lemma map_compare_keeps : forall us c, order_keeps_at (map_compare call us c).
+Proof. intros us c n a b A B. unfold map_compare. keep2. Qed.
+Lemma keeps_by_order : forall A n us p (P : nat -> A -> Prop) k m, (forall less, order_keeps_at less -> keeps_from n P (k less)) ->
+  (forall less, order_keeps less -> keeps_from n P (m less)) -> keeps_from n P (by_order call us p k m).
+Proof.
+  intros A n us p P k m K M. unfold by_order. apply (keeps_chain _ _ n map_under); [apply keeps_as_map|].
+  intros n' x L _. apply (keeps_weaken _ n); [exact L|].
+  destruct (fst (fst (fst x))); [apply K, map_compare_keeps | apply M, map_order_keeps].
+Qed.
+
 Ltac apply_any ::= first [apply keeps_copy | apply keeps_obtain | apply keeps_read | apply keeps_located | apply keeps_spanned
   | apply keeps_initialize | apply keeps_into | apply keeps_reference | apply keeps_store_converted | apply keeps_assign_from
   | apply keeps_compound | apply keeps_pointee | apply keeps_subscript | apply keeps_holds | apply keeps_get_if
   | apply keeps_get_alternative | apply keeps_visit | apply keeps_position | apply keeps_map_emplace | apply keeps_map_subscript
-  | apply keeps_map_find | apply keeps_map_erase | apply keeps_append | apply keeps_call_method | apply keeps_make_unique
+  | apply keeps_map_find | apply keeps_map_erase | apply keeps_compared_find | apply keeps_compared_emplace
+  | apply keeps_append | apply keeps_call_method | apply keeps_make_unique
   | apply keeps_merged | apply keeps_push_all | apply keeps_merge
   | apply keeps_call_member | apply keeps_truth | apply keeps_dereference | apply keeps_arrow | apply keeps_field_access
   | apply keeps_with_order].
 
 Lemma keeps_index_any : forall n us r i, rv_under n r -> rv_under n i -> keeps_from n rv_under (index_any layout refuse call us r i).
 Proof. intros n us r i H J. unfold index_any. keep2. Qed.
+Lemma keeps_compared_method : forall n less m p args, order_keeps_at less -> rvs_under n args ->
+  keeps_from n rv_under (compared_method layout refuse less m p args).
+Proof.
+  intros n less m p args O Hs. unfold compared_method. destruct args as [|a [|b [|c [|d args]]]]; keep2.
+  exact natural_keeps.
+Qed.
 Lemma keeps_map_method : forall n us m r args, rv_under n r -> rvs_under n args ->
   keeps_from n rv_under (map_method layout refuse call us m r args).
-Proof. intros n us m r args H Hs. unfold map_method. destruct args as [|a [|b [|c [|d args]]]]; keep2. Qed.
+Proof.
+  intros n us m r args H Hs. unfold map_method. apply keeps_located; [exact H|]. intros p. apply keeps_by_order.
+  - intros less O. apply keeps_compared_method; assumption.
+  - intros less O. destruct args as [|a [|b [|c [|d args]]]]; keep2.
+Qed.
 Lemma keeps_library_method : forall n us m r args, rv_under n r -> rvs_under n args ->
   keeps_from n rv_under (library_method layout refuse call us m r args).
 Proof.

@@ -415,24 +415,61 @@ Definition map_order (us : users) (o : option sym) : precedes :=
   end.
 Definition with_order {A} (us : users) (p : place) (k : precedes -> exec A) : exec A :=
   m <- as_map p ; k (map_order us (fst (fst (fst m)))).
+(* The comparison of a map that a class of the program orders: its call
+   operator, on the two keys where they are. `map_order` is the same call on
+   two prvalues; the members of such a map run this one (NativeCxxMachine,
+   `compared_find` and `compared_emplace`). *)
+Definition map_compare (us : users) (c : sym) : precedes_at := fun a b =>
+  match for_class c us with
+  | Some i => r <- call i [RVal (VObj c []); a; b] ; v <- read r ; truthy v
+  | None => undefined
+  end.
+(* By the order of the map at p: the comparison of the class that orders it,
+   or the order of its keys, as `with_order` gives it. *)
+Definition by_order {A} (us : users) (p : place) (program : precedes_at -> exec A) (natural : precedes -> exec A) : exec A :=
+  m <- as_map p ;
+  match fst (fst (fst m)) with
+  | Some c => program (map_compare us c)
+  | None => natural (map_order us None)
+  end.
+(* operator[] of a map that a function of the program orders is not modelled:
+   the kernel has none. *)
 Definition index_any (us : users) (r i : rv) : exec rv :=
   v <- read r ;
   match v, r with
-  | VMap _ _ _ _, (RLoc p | RMove p) => key <- obtain refuse i ; with_order us p (fun less => map_subscript refuse layout less p key)
+  | VMap None _ _ _, (RLoc p | RMove p) => key <- obtain refuse i ; with_order us p (fun less => map_subscript refuse layout less p key)
+  | VMap (Some _) _ _ _, _ => undefined
   | _, _ => n <- read i ; subscript r n
+  end.
+(* The members of a map that a function of the program orders. The arguments
+   are given as they are: the key is copied or moved from only into a new row,
+   and so is the mapped value. Erasure is by iterator; by key it is not
+   modelled, and the kernel has none. emplace of std::map is run as
+   try_emplace. *)
+Definition compared_method (less : precedes_at) (m : string) (p : place) (args : list rv) : exec rv :=
+  match args with
+  | [a] => if String.eqb m "find" then compared_find refuse layout less p a
+           else if String.eqb m "erase" then
+             x <- obtain refuse a ;
+             match x with VIter _ _ => map_erase layout natural_order p x | _ => undefined end
+           else undefined
+  | [a; b] => compared_emplace refuse layout less p a (obtain refuse b)
+  | [a; b; c] => compared_emplace refuse layout less p a (v <- obtain refuse b ; w <- obtain refuse c ; ret (VInit [v; w]))
+  | _ => undefined
   end.
 Definition map_method (us : users) (m : string) (object : rv) (args : list rv) : exec rv :=
   located object (fun p =>
-    with_order us p (fun less =>
-      match args with
-      | [a] => key <- obtain refuse a ;
-               if String.eqb m "find" then map_find layout less p key
-               else if String.eqb m "erase" then map_erase layout less p key else undefined
-      | [a; b] => key <- obtain refuse a ; v <- obtain refuse b ; map_emplace refuse layout less p key (ret v)
-      | [a; b; c] => key <- obtain refuse a ; v <- obtain refuse b ; w <- obtain refuse c ;
-                     map_emplace refuse layout less p key (ret (VInit [v; w]))
-      | _ => undefined
-      end)).
+    by_order us p (fun less => compared_method less m p args)
+      (fun less =>
+        match args with
+        | [a] => key <- obtain refuse a ;
+                 if String.eqb m "find" then map_find layout less p key
+                 else if String.eqb m "erase" then map_erase layout less p key else undefined
+        | [a; b] => key <- obtain refuse a ; v <- obtain refuse b ; map_emplace refuse layout less p key (ret v)
+        | [a; b; c] => key <- obtain refuse a ; v <- obtain refuse b ; w <- obtain refuse c ;
+                       map_emplace refuse layout less p key (ret (VInit [v; w]))
+        | _ => undefined
+        end)).
 Definition library_method (us : users) (m : string) (object : rv) (args : list rv) : exec rv :=
   if member_of m ["find"; "erase"; "emplace"; "try_emplace"] then map_method us m object args
   else match assoc m library_methods with
