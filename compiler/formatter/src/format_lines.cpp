@@ -38,7 +38,7 @@ LineEndings::LineEndings(std::string_view document) {
             returns_.push_back(text_.size());
             continue;
         }
-        lines += document[at] == '\n' ? 1 : 0;
+        lines += document[at] == '\n' ? 1U : 0U;
         text_ += document[at];
     }
     crlf_ = returns_.size() > lines - returns_.size();

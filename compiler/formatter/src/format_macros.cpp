@@ -243,7 +243,7 @@ class Definitions {
             if (directive[at] == '\\' && at + 1 < directive.size() &&
                 (directive[at + 1] == '\n' || directive[at + 1] == '\r')) {
                 line += ' ';
-                at += directive[at + 1] == '\r' && at + 2 < directive.size() && directive[at + 2] == '\n' ? 2 : 1;
+                at += directive[at + 1] == '\r' && at + 2 < directive.size() && directive[at + 2] == '\n' ? 2U : 1U;
                 continue;
             }
             line += directive[at];
