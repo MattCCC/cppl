@@ -23,9 +23,10 @@
 #
 # Exit 77 fails ci-macos-llvm and skips the test in portable builds.
 # That covers a host other than macOS, no
-# SDK or Swift compiler for the platform, and no simulator device that boots;
-# the build and link are still checked when only the device is missing. This
-# test runs in the macOS CI job; it is validated there and nowhere else.
+# SDK or Swift compiler for the platform, an Xcode that has not installed its
+# system components, and no simulator device that boots; the build and link are
+# still checked when only the device is missing. This test runs in the macOS CI
+# job; it is validated there and nowhere else.
 set -euo pipefail
 
 CPPL="$1"
@@ -128,6 +129,10 @@ case "$platform" in
         }
         ;;
     ios-simulator)
+        # Where Xcode has system components left to install, simctl installs them
+        # before it answers, and waits for an administrator to allow it.
+        xcodebuild -checkFirstLaunchStatus > /dev/null 2>&1 ||
+            skip "built and linked for the iOS simulator in ${standards[*]}, but Xcode has system components left to install ('xcodebuild -runFirstLaunch'), without which simctl lists no device"
         # The last iPhone of the newest iOS runtime xcrun lists as available.
         device_line=$(xcrun simctl list devices available |
             awk '/^-- / { ios = ($2 == "iOS"); next } ios && /iPhone/ { line = $0 } END { print line }')

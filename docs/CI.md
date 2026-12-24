@@ -773,7 +773,9 @@ make ci
 and exports it as `LLVM_ROOT`. No Homebrew path is committed anywhere.
 
 `ci-macos-llvm` enables `CPPL_REQUIRE_APPLE_INTEROP`. Install Xcode with
-the macOS and iOS Simulator SDKs, Swift and an available iPhone simulator.
+the macOS and iOS Simulator SDKs, Swift and an available iPhone simulator,
+and run `xcodebuild -runFirstLaunch` once: until its system components are
+installed, `simctl` asks an administrator for them and lists no device.
 The Objective-C++ programs, Foundation with ARC on and off, and the Swift
 bridge on macOS and the simulator must run. A missing runtime or a device
 that fails to boot fails this preset. Portable builds can report a skip.
