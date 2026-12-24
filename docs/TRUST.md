@@ -28,8 +28,9 @@ It decides a Law over the quotients of its definitions block again
 (`quotient_check`): the earlier typed Laws, whichever reading proved
 them, must state the relation an equivalence and each lift used
 independent of the representative, and a quotient value may be observed
-only by equality and its lifts. A lift or relation that it cannot state in its fragment
-leaves the Law to the native reader alone.
+only by equality and its lifts. It decides the places of these values in every
+node. A lift, a relation or another node that it cannot state in its fragment
+leaves the rest of the Law to the native reader alone.
 The private decoder and the binding to the original source remain
 part of the correspondence boundary. A typed entry must be
 assumption-free. The reader reconstructs the obligation

@@ -409,10 +409,12 @@ let statement raw =
 
 (* SCHEMA-089, SCHEMA-091. The terminal edges `induction` and `instance`
    and the steps before them are decided again by the extracted
-   terminal_check. Equal subtrees without slots get equal codes. A node the
-   reader expands, such as a collection term (RFC 0068), resolves or reads
-   through a witness, and a binder type that mentions a slot, leave the
-   verdict to the reader alone. *)
+   terminal_check. An operation, a relation and a constructor are read by
+   their operands, closed or not: a premise at a literal states the written
+   instance. Any other subtree without slots is one constant, equal subtrees
+   having equal codes. A node the reader expands, such as a collection term
+   (RFC 0068), resolves or reads through a witness, and a binder type that
+   mentions a slot, leave the verdict to the reader alone. *)
 let terminal_edge = function
   | Form (Atom ("induction" | "instance") :: _) -> true
   | Form (Atom "cut" :: Atom "0" :: Form (Atom ("induction" | "instance") :: _) :: _) -> true
@@ -450,15 +452,15 @@ let terminal earlier ctx premises conclusion edge goal =
     let operations = ["add"; "sub"; "mul"; "toInt"; "size"; "value"; "fst"; "snd"; "natSub"; "natDiv";
                       "natMod"; "truncDiv"; "truncMod"; "euclidDiv"; "euclidMod"] in
     let rec term w =
-      if not (slotted w) then SOp (intern (Form [Atom "#leaf"; w]), [])
-      else match w with
-        | Form [Atom "ref"; i] -> SVar (nat i)
-        | Form [Atom "ctor"; s; t; x] when not (slotted t) -> SOp (intern (Form [Atom "#ctor"; s; t]), [term x])
-        | Form (Atom "call" :: s :: kids) when below s ->
-            SOp (intern (head "call" s kids), Stdlib.List.map term kids)
-        | Form (Atom tag :: s :: kids) when Stdlib.List.mem tag operations ->
-            SOp (intern (head tag s kids), Stdlib.List.map term kids)
-        | _ -> raise Nonlogical in
+      match w with
+      | Form [Atom "ref"; i] -> SVar (nat i)
+      | Form [Atom "ctor"; s; t; x] when not (slotted t) -> SOp (intern (Form [Atom "#ctor"; s; t]), [term x])
+      | Form (Atom "call" :: s :: kids) when below s ->
+          SOp (intern (head "call" s kids), Stdlib.List.map term kids)
+      | Form (Atom tag :: s :: kids) when Stdlib.List.mem tag operations ->
+          SOp (intern (head tag s kids), Stdlib.List.map term kids)
+      | _ when not (slotted w) -> SOp (intern (Form [Atom "#leaf"; w]), [])
+      | _ -> raise Nonlogical in
     let typed t = intern (Form [Atom "#type"; t]) in
     let rec form w =
       match w with
@@ -471,9 +473,9 @@ let terminal earlier ctx premises conclusion edge goal =
       | Form [Atom "all"; Atom "0"; t; b] when not (slotted t) -> SAll (typed t, form b)
       | Form [Atom "some"; Atom "0"; t; b] when not (slotted t) -> SSome (typed t, form b)
       | Form (Atom ("all" | "some") :: _) -> raise Nonlogical
-      | _ when not (slotted w) -> SAtom (intern (Form [Atom "#leaf"; w]), [])
       | Form (Atom ("eq" | "heq" | "lt" | "le" | "contains" as tag) :: s :: kids) ->
           SAtom (intern (head tag s kids), Stdlib.List.map term kids)
+      | _ when not (slotted w) -> SAtom (intern (Form [Atom "#leaf"; w]), [])
       | Form (Atom "call" :: s :: kids) when below s -> SAtom (intern (head "call" s kids), Stdlib.List.map term kids)
       | _ -> raise Nonlogical in
     let premise = function
@@ -728,6 +730,60 @@ let quotient_law earlier ctx given conclusion entries =
   let exemptable = not (Stdlib.List.exists (function Form (Atom "named" :: _) -> true | _ -> false) given) in
   if not (quotient_check quotients (lifts (conclusion :: given)) equality exemptable claims scope facts goal)
   then raise Misaligned
+(* SCHEMA-086. The places of a value of a quotient are decided for the whole
+   statement, also where a node that quotient_law does not read leaves the
+   rest to the reader. The value stands beside another of its quotient in an
+   equality, at a parameter of that quotient in the call of a lift, or as an
+   arm of a choice that is itself such a value. The body of a lambda, the
+   subject and an arm of a match, a called function and any other operand
+   observe it, and the type of a binder names none. *)
+let quotient_places entries ctx formulas =
+  let item values i =
+    let n = nat i in
+    if Big_int_Z.lt_big_int n (Big_int_Z.big_int_of_int (Stdlib.List.length values))
+    then Some (Stdlib.List.nth values (Big_int_Z.int_of_big_int n)) else None in
+  let bound env i = match item env i with Some t when quotient_type t -> Some t | _ -> None in
+  let signature k = match item entries k with
+    | Some (Form [Atom "definition"; _; _; Form (Atom "context" :: Atom "0" :: params); r; _]) -> (params, r)
+    | _ -> ([], Form []) in
+  let rec value env = function
+    | Form [Atom "ref"; i] -> bound env i
+    | Form (Atom "use" :: k :: _) -> let r = Stdlib.snd (signature k) in if quotient_type r then Some r else None
+    | Form [Atom "choice"; Atom "0"; _; a; b] ->
+        let q = value env a in
+        if value env b <> q then raise Misaligned;
+        q
+    | _ -> None in
+  let rec named env = function
+    | Form (Atom ("ref" | "call") :: i :: _) when bound env i <> None -> true
+    | Form xs -> Stdlib.List.exists (named env) xs
+    | Atom _ -> false in
+  let bind env t =
+    if named env t then raise Misaligned;
+    Stdlib.List.append env [t] in
+  let rec place env w =
+    let observed env x =
+      if value env x <> None then raise Misaligned;
+      place env x in
+    match w with
+    | Form [Atom ("all" | "some"); Atom "0"; t; b] -> place (bind env t) b
+    | Form [Atom "lambda"; Atom "0"; Form (Atom "params" :: Atom "0" :: ts); b] ->
+        observed (Stdlib.List.fold_left bind env ts) b
+    | Form [Atom "step"; _; _; b] -> observed (Stdlib.List.append env [Form [Atom "field"]]) b
+    | Form [Atom "eq"; Atom "0"; a; b] ->
+        if value env a <> value env b then raise Misaligned;
+        place env a; place env b
+    | Form [Atom "choice"; Atom "0"; c; a; b] -> observed env c; place env a; place env b
+    | Form (Atom "use" :: k :: kids) ->
+        let params = Stdlib.fst (signature k) in
+        Stdlib.List.iteri (fun i x ->
+          let q = value env x in
+          if q <> None && Stdlib.List.nth_opt params i <> q then raise Misaligned;
+          place env x) kids
+    | Form (Atom "call" :: s :: _) when bound env s <> None -> raise Misaligned
+    | Form (Atom _ :: Atom _ :: kids) -> Stdlib.List.iter (observed env) kids
+    | Form _ | Atom _ -> () in
+  Stdlib.List.iter (place (Stdlib.List.fold_left bind [] ctx)) formulas
 let quotients earlier = function
   | Form (Atom _ :: Atom _ :: Form (Atom "context" :: Atom "0" :: ctx) :: Form (Atom "given" :: Atom "0" :: given) ::
           conclusion :: edge :: block) ->
@@ -740,6 +796,7 @@ let quotients earlier = function
            if not (Stdlib.List.for_all (fun t -> quotient_type t || admitted t) ctx &&
                    Stdlib.List.for_all admitted (conclusion :: given) && not (mentions "quot" edge))
            then raise Misaligned;
+           quotient_places entries ctx (conclusion :: given);
            (try quotient_law earlier ctx given conclusion entries with Nonlogical -> ())
        | _ -> ())
   | _ -> ()
