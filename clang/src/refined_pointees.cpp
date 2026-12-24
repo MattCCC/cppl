@@ -82,15 +82,32 @@ Expr BodyLowering::pointee_at(const Locals& locals, const ObjectLevel& level, CX
     return assembled(locals, level, *level.pointee, level.type, level.path, at);
 }
 
+// The type of what `pointer` designates, as it is written where a refinement of
+// it could be named. In a unit that declares none its canonical type is all it
+// is.
+std::expected<CXType, std::string> BodyLowering::pointee_type(CXCursor pointer) const {
+    const CXType declared = clang_getCursorType(pointer);
+    if (const CXType written = written_pointee(declared); written.kind != CXType_Invalid) {
+        return written;
+    }
+    if (refinements != nullptr && !refinements->empty()) {
+        return std::unexpected(unfollowed_spelling(declared));
+    }
+    return clang_getPointeeType(clang_getCanonicalType(declared));
+}
+
 // The type of the object `pointer` designates, with the refinements it is
 // written with, where one states a refinement of a whole object.
 std::expected<std::optional<Type>, std::string> BodyLowering::refined_pointee(CXCursor pointer) const {
     if (refinements == nullptr) {
         return std::optional<Type>{};
     }
-    const CXType pointee = clang_getPointeeType(clang_getCursorType(pointer));
-    Type object = convert_type(pointee, 0, ReferenceModel::Opaque, refinements);
-    auto stated = refinements_of(pointer, pointee, *refinements);
+    const std::expected<CXType, std::string> pointee = pointee_type(pointer);
+    if (!pointee) {
+        return std::unexpected(pointee.error());
+    }
+    Type object = convert_type(*pointee, 0, ReferenceModel::Opaque, refinements);
+    auto stated = refinements_of(pointer, *pointee, *refinements);
     if (!stated) {
         return std::unexpected("the pointee of '" + take(clang_getCursorSpelling(pointer)) + "' has " +
                                stated.error().message);
@@ -131,7 +148,7 @@ bool BodyLowering::form_refined_pointee(const ResolvedAccess& access, const std:
     }
     const std::string designated =
         "'" + take(clang_getCursorSpelling(access.declaration)) + "' designates an object of type '" +
-        take(clang_getTypeSpelling(clang_getPointeeType(clang_getCursorType(access.declaration)))) +
+        take(clang_getTypeSpelling(pointee_type(access.declaration).value_or(CXType{CXType_Invalid, {}}))) +
         "', which states a refinement of a whole object";
     const Type* level = &**object;
     std::size_t into = access.indexes_region ? 1 : 0;

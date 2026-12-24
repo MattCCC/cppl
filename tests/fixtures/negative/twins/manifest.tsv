@@ -495,6 +495,7 @@ twin	product_values.cpp	negative/twins/product_values.cpp	error \[(kernel-reject
 twin	sum_member_calls.cpp	negative/twins/sum_member_calls.cpp	error \[(kernel-rejection|proof-failure)\]: .*'after_clear( path [0-9]+)?' does not satisfy its contract	-	-
 twin	sum_members.cpp	negative/twins/sum_members.cpp	error \[(kernel-rejection|proof-failure)\]: .*'cleared( path [0-9]+)?' does not satisfy its contract	-	-
 covered	pointer_updates.cpp	negative/pointer_update_claims.cpp	negative/pointer_updates.sh	-	-
+covered	pointer_spellings.cpp	negative/pointer_spellings/broken_refinements.cpp	negative/pointer_spellings.sh	-	-
 covered	refinement_index_resolution.cpp	negative/refinement_index_wrong_static.cpp	e2e/refinement_index_resolution.sh	-	-
 covered	refinement_index_updates.cpp	negative/refinement_index_updates.cpp	e2e/refinement_index_resolution.sh	-	-
 covered	quantified_witnesses.cpp	negative/quantified_witnesses.cpp	e2e/existential.sh	-	-

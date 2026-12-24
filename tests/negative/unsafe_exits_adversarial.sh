@@ -164,14 +164,16 @@ for standard in c++17 c++20; do
 
     # SPEC: CLASS-005, EXCEPT-001
     # What the block runs that no construct this implementation reads shows
-    # unable to throw, a destructor a 'delete' runs, an iterator's increment,
-    # a tuple's 'get', a capture's copy, a member's or base's constructor, a
-    # constructor template, a closure's copy, a specialization of a class
-    # template, a conversion a braced list applies and a 'thread_local'
-    # initialized on its first use, runs the destructor, in the block, through
-    # a function whose block holds it and in a constructor's block.
+    # unable to throw, a destructor a 'delete' runs, also of a pointer whose
+    # type an alias names, an iterator's increment, a tuple's 'get', a
+    # capture's copy, a member's or base's constructor, a constructor template,
+    # a closure's copy, a specialization of a class template, a conversion a
+    # braced list applies and a 'thread_local' initialized on its first use,
+    # runs the destructor, in the block, through a function whose block holds it
+    # and in a constructor's block.
     refuse unsafe_exits_adv_unread "$standard" \
         "$(unwound deleted_held)" \
+        "$(unwound deleted_by_alias_held)" \
         "$(unwound member_held)" \
         "$(unwound base_held)" \
         "$(unwound argument_held)" \

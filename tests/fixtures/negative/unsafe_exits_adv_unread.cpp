@@ -490,3 +490,17 @@ verified unsigned explicit_tl_held(unsigned v)
     lock.held = 0u;
     return v;
 }
+
+using Owner = Raising*;
+
+verified unsigned deleted_by_alias_held(unsigned v)
+    ensures (result == v)
+{
+    Lock lock{1u, 0u};
+    unsafe {
+        Owner owner = made();
+        delete owner;
+    }
+    lock.held = 0u;
+    return v;
+}

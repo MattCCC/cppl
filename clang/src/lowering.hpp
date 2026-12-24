@@ -629,6 +629,7 @@ struct BodyLowering {
     [[nodiscard]] std::expected<std::vector<Refinement>, std::string> selected_refinements(
         const ResolvedAccess& access) const;
     // Such an object a pointer parameter designates (refined_pointees.cpp).
+    [[nodiscard]] std::expected<CXType, std::string> pointee_type(CXCursor pointer) const;
     [[nodiscard]] std::expected<std::optional<Type>, std::string> refined_pointee(CXCursor pointer) const;
     bool register_refined_pointee(CXCursor pointer);
     bool form_refined_pointee(const ResolvedAccess& access, const std::vector<Expr>& terms, std::size_t root,

@@ -361,7 +361,7 @@ std::string construct_named(CXCursorKind kind) {
 bool deletes_scalar(CXCursor cursor) {
     const std::vector<CXCursor> operand = children_of(cursor);
     return clang_getCursorKind(cursor) == CXCursor_CXXDeleteExpr && operand.size() == 1 &&
-           !class_of(clang_getPointeeType(clang_getCursorType(operand.front()))).has_value();
+           !class_of(clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(operand.front())))).has_value();
 }
 
 struct ThrowScan {
