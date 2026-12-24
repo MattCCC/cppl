@@ -8,6 +8,9 @@ recheck=$5
 mkdir -p "$3"
 cd "$(mktemp -d "$3/bindings.XXXXXXXX")"
 
+# SCHEMA-077. `across` keeps a quantified fact, introduces a variable of the
+# goal behind it and takes the fact at another term: the variable that the fact
+# quantifies is not the one introduced.
 cat > bindings.cpp <<'CPP'
 law first(@Type T,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,T x) expects(forall(T a){P(a)==>Q(a)},P(x)) proves(Q(x));
 law second(@Type T,@Fn<T,@Prop> Q,@Fn<T,@Prop> R,T x) expects(forall(T a){Q(a)==>R(a)},Q(x)) proves(R(x));
@@ -54,6 +57,14 @@ law late(@Type T,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,T c) expects(pq : forall(T a){P(a
     assume hb : P(b);
     exact step;
 }
+law across(@Type T,@Prop G,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,T c) expects(pq : forall(T a){P(a)==>Q(a)},pc : P(c))
+    proves(G ==> forall(T b){P(b) ==> Q(c)})
+{
+    let kept = pq;
+    assume g : G;
+    assume hb : P(b);
+    exact kept(c);
+}
 law lookup(@N i,@Seq<@Z> s,@Z x) expects(h : i<size(s),at(s,i,h)==x) proves(x==at(s,i,h));
 law read(@Seq<@Z> s,@Z x,@N i) expects(k : i<size(s),e : at(s,i,k)==x) proves(x==at(s,i,k))
 {
@@ -93,7 +104,7 @@ CPP
 for std in c++17 c++20 c++23; do
     "$cppl" -std=$std -fsyntax-only bindings.cpp --cppl-emit-evidence=bindings.$std.ev
     "$recheck" bindings.$std.ev > report.$std
-    grep -Fq '44 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 44 obligations,' \
+    grep -Fq '47 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 47 obligations,' \
         report.$std
 done
 cmp bindings.c++17.ev bindings.c++20.ev
