@@ -476,6 +476,33 @@ std::expected<std::string, std::string> deployment_target(const std::string& cla
     return apple_deployment(one_compile(asked_jobs(clang, arguments, language, "-c")));
 }
 
+std::expected<std::optional<std::string>, std::string> assumed_end_of_loops(const std::string& clang,
+                                                                            const std::vector<std::string>& arguments,
+                                                                            Language language) {
+    const auto asked = asked_jobs(clang, arguments, language, "-c");
+    if (asked.empty())
+        return std::unexpected("the Clang driver '" + clang +
+                               "' could not be asked whether it takes the loops of the program to end");
+    for (const auto& job : asked) {
+        for (std::size_t index = 0; index < job.size(); ++index) {
+            const std::string& option = job[index];
+            // The compiler proper obeys it wherever it stands beside
+            // `-fno-finite-loops`.
+            if (option == "-ffinite-loops")
+                return option;
+            if (option != "-mllvm" || index + 1 == job.size())
+                continue;
+            // These give functions the attributes they name, `willreturn` and
+            // `mustprogress` among them, and LLVM reads one dash or two.
+            std::string_view name = job[++index];
+            name.remove_prefix(std::min(name.find_first_not_of('-'), name.size()));
+            if (name.starts_with("force-attribute") || name.starts_with("forceattrs-csv-path"))
+                return "-mllvm " + job[index];
+        }
+    }
+    return std::nullopt;
+}
+
 std::expected<CompileTarget, std::string> compile_target(const std::string& clang,
                                                          const std::vector<std::string>& arguments, Language language) {
     const ScratchDirectory scratch;

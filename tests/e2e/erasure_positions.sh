@@ -90,9 +90,10 @@ compared() {
     tokens "$base.runtime.tokens" "$CLANG" "$standard" "$base.runtime.ii"
     tokens "$base.reference.tokens" "$CLANG" "$standard" "$reference"
     same_text "positions ($standard)" "$base.runtime.tokens" "$base.reference.tokens"
+    # The compiler adds the option for the loop of `counted` (SPEC.md CORRECT-007).
     for level in -O0 -O2; do
         assembly "$base$level.cppl" "$CPPL" "-std=$standard" "$level" "$fixture"
-        assembly "$base$level.reference" "$CLANG" "-std=$standard" "$level" "$reference"
+        assembly "$base$level.reference" "$CLANG" "-std=$standard" "$level" -fno-finite-loops "$reference"
         same_code "positions ($standard, $level)" "$base$level.cppl" "$base$level.reference"
     done
 }

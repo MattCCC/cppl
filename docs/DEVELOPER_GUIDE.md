@@ -2351,6 +2351,23 @@ silences C++L's other warnings. A `decreases` clause on the loop makes it go
 away; a function that must terminate states its own `decreases`, which turns a
 missing measure into the refusal above.
 
+The program `cppl` builds returns from such a function only where its loop ends.
+C++ lets a compiler assume that a loop without an observable effect ends
+([intro.progress]). From `-O1` on Clang then deletes the loop, and the function
+would return where its loop does not end, and its postcondition be false there.
+So `cppl` compiles a unit with a contract that a loop makes partial with
+`-fno-finite-loops`, and where such a contract is concerned it refuses
+
+- `-ffinite-loops`, however it reaches Clang, and the options by which LLVM
+  gives a function attributes by name;
+- to write a C++ module interface that hands on such a function that is inline
+  or a template, or an erased header (15.5) that defines one, since another
+  compile generates its code.
+
+A `decreases` on the loop lifts each of these refusals. So does the definition
+of the function in a source file, neither inline nor a template, except that the
+options stay refused for that source file (`SPEC.md` CORRECT-007).
+
 Proof-producing computation must terminate even without a written measure.
 
 Runtime verification is partial correctness unless termination is requested or
@@ -4105,6 +4122,12 @@ with the object `cppl -c half.cpp` writes; it is an unchecked caller, and
 nothing it does is counted as verified. C++L code includes `half.h` itself and imports the
 interface of the unit that defines `half` (15.4): the erased header states no
 contract, so a C++L caller that includes it instead cannot rely on `half`'s.
+
+A verified function that the header itself defines, inline or a template, is
+compiled by each unit that includes the erased header, and its compiler may
+assume that a loop ends. So the header is refused where a loop of such a
+function has neither a `decreases` nor a range to run over, naming the loop
+(`SPEC.md` CORRECT-007).
 
 To try a complete C17 client from the repository root, keep the installed
 header and client in the same directory. This keeps the original annotated

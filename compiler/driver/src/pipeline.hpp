@@ -93,6 +93,9 @@ struct PipelineRequest {
         // Whether to set the outcome's `laws`, for the verification interface
         // the caller writes (--cppl-emit-interface).
         bool laws = false;
+        // Whether the unit's C++ module interface is written, from which the
+        // units that import the module compile its inline functions themselves.
+        bool module_interface = false;
     };
     Emission emit;
 
@@ -189,6 +192,10 @@ struct PipelineOutcome {
     // Content identity of the checked erased bytes, not of the source path.
     // The runtime-domain scan compares its actual input against this digest.
     std::string runtime_digest;
+    // Whether a contract of a function the unit defines is partial because of a
+    // loop, so Clang must compile the runtime program without the assumption
+    // that its loops end (SPEC.md CORRECT-007).
+    bool loops_may_not_end = false;
     // What the memory safety profile's scan of the unit takes from its verification.
     ProfileInputs profile_inputs;
 

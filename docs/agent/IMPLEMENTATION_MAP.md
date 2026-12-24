@@ -664,8 +664,8 @@ Not built: ghost state of class, pointer or array type, which is refused.
 Manifest: `features/termination.yaml`
 
 Normative sources: `TERMINATION-001`–`TERMINATION-008` (SPEC §22),
-`CORRECT-001`–`CORRECT-006` (SPEC §23), `LOOP-001`, `LOOP-003`, `LOOP-006`,
-`LOOP-007` (SPEC §24); GRAMMAR §25–§27; `TRUST.md` §12.1.
+`CORRECT-001`–`CORRECT-007` (SPEC §23), `LOOP-001`, `LOOP-003`, `LOOP-006`,
+`LOOP-007` (SPEC §24); GRAMMAR §25–§27; `TRUST.md` §12.1, §17.
 
 ### Components
 
@@ -678,7 +678,9 @@ Normative sources: `TERMINATION-001`–`TERMINATION-008` (SPEC §22),
 | elaboration | Read a function's measure into `vir::Contract::measures`, a template's at each specialization's own arguments. | `compiler/elaboration/src/elaborate_contracts.cpp` |
 | obligations | Owe a lexicographic descent on every continuing loop path and every call within a recursion group; find recursion groups; state and reserve a group before building it; refuse recursion without a measure and measures of different lengths; settle totality and refuse a `decreases` function that is not total. | `compiler/obligations/src/contracts_termination.cpp` |
 | automation | Suppose a group member's contract before it is established; establish a group whole. | `compiler/automation/src/composition.cpp` |
-| trust closure, driver | A group member is proven only with its group; count measures and recursive call measures; name each partial-correctness contract, and warn at it with the loops, unsafe blocks and partial callees `settle_totality` recorded. | `compiler/obligations/src/trust.cpp`, `compiler/driver/src/pipeline.cpp`, `compiler/driver/src/driver.cpp` |
+| trust closure, driver | A group member is proven only with its group; count measures and recursive call measures; name each partial-correctness contract, and warn at it with the loops, unsafe blocks and partial callees `settle_totality` recorded. | `compiler/obligations/src/trust.cpp`, `compiler/driver/src/pipeline_diagnostics.cpp`, `compiler/driver/src/driver.cpp` |
+| loops that need not end | Tell whether a loop makes a contract of a function with a body here partial: one of its own, one of a callee, or a reason that is not recorded, as an imported contract has none; an unsafe block alone does not count, since no fact is drawn from it. Compile such a unit under `-fno-finite-loops`, put before the options of the command; one command has one list of options, so it holds for each of its units. Refuse what the compile job says that lets Clang or LLVM take a loop to end all the same, and a module interface with such a function of vague linkage (CORRECT-007). | `compiler/driver/src/pipeline_diagnostics.cpp` (`partial_by_a_loop`, `loops_may_not_end`), `compiler/driver/src/target.cpp` (`assumed_end_of_loops`), `compiler/driver/src/arguments.cpp` (`compile_arguments`, `emits_module_interface`), `compiler/driver/src/one_step_link.cpp` |
+| loops in an erased header | A header is erased from its text, without an analysis. Find, in the text of each reading, the first loop without `decreases` in the definition of each verified function, a definition apart from the contract found by its name; range-based loops, whose measure is generated, and those of an unsafe block do not count. Refuse the header that writes the contract, the definition or the loop (CORRECT-007). | `compiler/frontend/src/unmeasured_loops.cpp`, `compiler/erasure/src/header.cpp` (`refuse_endless`) |
 
 ### Required behavior
 
@@ -692,6 +694,8 @@ a recursion group          is established only when every member is proven
 a contract                 is total when every loop and callee terminates
 a `decreases` function     that is not total is refused
 a partial contract         is warned about, never refused, with every reason
+a loop not shown to end    is compiled without assuming that it ends, and what
+                           would assume it is refused
 a measure                  erases, and no counter is added
 ```
 
@@ -704,6 +708,8 @@ tests/e2e/termination.sh                      counts, the named partial contract
 tests/e2e/sequenced_calls.sh                 mixed measures on a dispatched call and a loop with a writing call
 tests/negative/sequenced_calls.sh            membership at entry and on the next loop head
 tests/negative/termination.sh                 every rejection, written out in tests/fixtures/negative/
+tests/e2e/unending_loops.sh                   each form of a loop that does not end runs on at -O2
+tests/negative/unending_loops.sh              each way to assume that it ends, refused
 tests/fixtures/equivalence/termination.cpp    erasure against a hand-erased twin
 ```
 

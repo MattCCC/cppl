@@ -187,6 +187,10 @@ compiler does what `STATUS.md` records as implemented, with the trust boundary
     a model of the checking judgment, with its normalization and arithmetic,
     sound (`KERNEL.md` 17), but the C++ kernel is not proven to implement it;
   - an ABI guarantee beyond Clang's own;
+  - what a compile other than its own makes of the erased text: a function
+    whose contract is partial because of a loop returns only where the loop
+    ends in the program `cppl` builds, and elsewhere a compiler may assume that
+    it does (`SPEC.md` CORRECT-007);
   - any platform other than Linux x86_64;
   - that a verified function's guarantees hold in an execution where ordinary
     or unverified code hands it a value that violates a parameter's refinement:

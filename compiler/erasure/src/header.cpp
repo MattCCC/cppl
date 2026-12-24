@@ -5,6 +5,7 @@
 #include "cppl/erasure/erase.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/frontend/unmeasured_loops.hpp"
 #include "cppl/source/location.hpp"
 
 #include <algorithm>
@@ -287,6 +288,25 @@ void refuse_undeletable(const Reading& reading, diagnostics::Engine& engine) {
     }
 }
 
+// SPEC: CORRECT-007
+// Refuses each verified function whose definition the erased header keeps with a
+// loop that is not shown to end: whoever includes it compiles that loop, and a
+// C++ or C compiler takes it to end. One the header only declares is compiled
+// from the unit that defines it.
+void refuse_endless(const Reading& reading, diagnostics::Engine& engine) {
+    for (const frontend::UnmeasuredLoop& loop : frontend::unmeasured_loops(reading.stream, reading.syntax)) {
+        if (own_token(reading, loop.contract) || own_token(reading, loop.definition) ||
+            own_token(reading, loop.keyword)) {
+            refuse(engine, loop.location,
+                   "every unit that includes the erased header compiles '" + loop.function_name +
+                       "' itself, and its compiler lets it return there where this loop does not end (SPEC.md "
+                       "CORRECT-007)",
+                   "state a 'decreases' from which the loop is shown to end, or define the function in a source "
+                   "file, which is compiled without that assumption");
+        }
+    }
+}
+
 // Marks, in `blank`, the bytes of the header that write the proof-only `span`
 // of `reading`. A span wholly in another file is that file's to erase: the
 // header keeps its `#include`. Refused is a span that the header writes only in
@@ -557,6 +577,7 @@ std::optional<std::string> erase_header(std::string_view written, std::string_vi
                 read_lines.insert(line);
             }
             refuse_undeletable(reading, own);
+            refuse_endless(reading, own);
             for (const source::ByteSpan& span : proof_only_spans(reading.syntax)) {
                 mark_construct(reading, header, span, blank, included, own);
             }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: ERASE-002, ERASE-003, ERASE-004, ERASE-005, ERASE-006, ERASE-007, ERASE-010, ERASE-016
-# SPEC: ERASEMATRIX-001, ERASEMATRIX-002, WORD-008, CORPUS-033
+# SPEC: ERASEMATRIX-001, ERASEMATRIX-002, WORD-008, CORPUS-033, CORRECT-007
 # TRUST.md TCB-ERASE-001, TCB-ERASE-002, TCB-ERASE-003, TCB-ERASE-004, TCB-ERASE-010
 #
 # Erased C++L behaves as, and is the same code as, the same program written in
@@ -17,6 +17,10 @@
 # where what is left is what runs. Identical code is what rules out a hidden
 # check that happens to pass on the test input, a proof-only branch, a tag or a
 # field, and a changed signature, on paths no input takes as well.
+#
+# Both are compiled under the same options. The compiler adds one of its own,
+# `-fno-finite-loops`, where a contract is partial because of a loop (SPEC.md
+# CORRECT-007), and the twin of such a program is compiled with it too.
 #
 # The runtime program the compiler hands Clang must also be the twin's text:
 # token for token once both are preprocessed, whatever the spacing, comments
@@ -95,14 +99,27 @@ equivalent() {
     done
 }
 
+# The fixtures with a loop that no `decreases` shows to end, which the compiler
+# warns of and compiles without assuming that it does.
+unending=' contextual_words contracts ghost_state path_splits refinements unsafe_boundaries '
+
 # equivalent_in <fixture> <standard> <expected output> <trust-report line>...
 equivalent_in() {
     local fixture="$1" standard="$2" expected="$3"
     shift 3
-    local level line output
+    local level line output loops='' listed=''
     local base="$run/$fixture-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/$fixture.cpp" -o "$base.cppl" --cppl-trust-report \
-        "--cppl-emit-projection=$base.runtime.ii" > "$base.report"
+        "--cppl-emit-projection=$base.runtime.ii" > "$base.report" 2> "$base.err" || {
+        cat "$base.err" >&2
+        exit 1
+    }
+    ! grep -q "states no 'decreases'" "$base.err" || loops=-fno-finite-loops
+    [[ "$unending" != *" $fixture "* ]] || listed=-fno-finite-loops
+    if [ "$loops" != "$listed" ]; then
+        echo "$fixture ($standard) is on the list of those with a loop not shown to end, or is warned of, and not both" >&2
+        exit 1
+    fi
     for line in 'Unresolved obligations: +0' "$@"; do
         if ! grep -Eq "^$line\$" "$base.report"; then
             echo "$fixture ($standard) does not report '$line'" >&2
@@ -120,7 +137,7 @@ equivalent_in() {
     tokens "$base.reference.tokens" "$CLANG" "$standard" "$FIXTURES/$fixture.reference.cpp"
     same_text "$fixture ($standard)" "$base.runtime.tokens" "$base.reference.tokens"
 
-    "$CLANG" "-std=$standard" "$FIXTURES/$fixture.reference.cpp" -o "$base.reference"
+    "$CLANG" "-std=$standard" ${loops:+"$loops"} "$FIXTURES/$fixture.reference.cpp" -o "$base.reference"
     output=$("$base.cppl")
     if [ "$output" != "$expected" ]; then
         printf '%s (%s) printed\n%s\nexpected\n%s\n' "$fixture" "$standard" "$output" "$expected" >&2
@@ -133,7 +150,8 @@ equivalent_in() {
 
     for level in -O0 -O2; do
         assembly "$base$level.cppl" "$CPPL" "-std=$standard" "$level" "$FIXTURES/$fixture.cpp"
-        assembly "$base$level.reference" "$CLANG" "-std=$standard" "$level" "$FIXTURES/$fixture.reference.cpp"
+        assembly "$base$level.reference" "$CLANG" "-std=$standard" "$level" ${loops:+"$loops"} \
+            "$FIXTURES/$fixture.reference.cpp"
         same_code "$fixture ($standard, $level)" "$base$level.cppl" "$base$level.reference"
     done
 }

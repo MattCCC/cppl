@@ -754,7 +754,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     for (const std::string& fault : outcome.counters.closure.faults) {
         report(engine, diagnostics::Category::Internal, "what a claim rests on cannot be reported: " + fault);
     }
-    warn_partial_contracts(program, elaborated.module, outcome.counters.closure, engine);
+    settle_partial_contracts(request, program, elaborated.module, unit, outcome, engine);
     // What an interface of this unit would record. The driver writes it only
     // once the whole unit, and its object, were produced without error.
     outcome.exported = obligations::exported_contracts(program, outcome.counters.closure);

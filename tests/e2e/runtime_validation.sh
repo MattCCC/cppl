@@ -165,9 +165,11 @@ REPORT
         [ "$("$base.reference" "$input")" = "$("$base" "$input")" ] ||
             fail "the program and its erasure by hand behave differently on $input ($standard)"
     done
+    # The compiler adds the option for the loop of `validated_halvings`, which no
+    # measure shows to end (SPEC.md CORRECT-007).
     for level in -O0 -O2; do
         assembly "$base$level.cppl" "$CPPL" "-std=$standard" "$level" "$fixture"
-        assembly "$base$level.reference" "$CLANG" "-std=$standard" "$level" "$reference"
+        assembly "$base$level.reference" "$CLANG" "-std=$standard" "$level" -fno-finite-loops "$reference"
         same_code "runtime_validation ($standard, $level)" "$base$level.cppl" "$base$level.reference"
     done
 }

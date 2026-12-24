@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: TU-006, TU-007, TU-008, TU-009, TU-010
+# SPEC: TU-006, TU-007, TU-008, TU-009, TU-010, CORRECT-007
 #
 # Every header `--cppl-emit-erased-header` must refuse, and every command it
 # must refuse, in every supported standard (RFC 0032 CLI-032).
@@ -8,12 +8,15 @@
 # delete faithfully, or C++L the compiler refuses; fixtures/shared_headers/
 # half.h is refused where its configuration leaves a contract unread. A header
 # C++ cannot read is refused, and so is one whose erased form C reads otherwise
-# than it reads the header. Each is refused with its reason, and writes no
-# erased header, not even in part.
+# than it reads the header. So is one that defines a verified function with a
+# loop not shown to end: the units that include the erased header compile it,
+# and their compiler may take the loop to end. Each is refused with its reason,
+# and writes no erased header, not even in part.
 # Beside the two refused for what their configuration does not read, the same
 # header with the macro that selects the line is erased, and the header
 # included_construct.h, refused through the header that includes it, is
-# erased on its own.
+# erased on its own. Beside those refused for a loop, ending_loops.h, whose
+# loops are shown to end, is verified and erased.
 set -euo pipefail
 
 CPPL="$1"
@@ -96,6 +99,25 @@ headers() {
         "the refinement type 'Small' cannot be erased from a shared header"
     refused_header unchecked_clauses "$NEGATIVE/unchecked_clauses.h" \
         "the contract of 'half', which is not 'verified', cannot be erased from a shared header"
+    # An inline function, a template, and a definition apart from its contract.
+    local endless="error [unsupported-semantics]: every unit that includes the erased header compiles 'halted' itself, and its compiler lets it return there where this loop does not end (SPEC.md CORRECT-007)"
+    refused_header unmeasured_inline "$NEGATIVE/unmeasured_inline.h" "unmeasured_inline.h:8:5: $endless"
+    refused_header unmeasured_template "$NEGATIVE/unmeasured_template.h" "unmeasured_template.h:9:5: $endless"
+    refused_header unmeasured_definition "$NEGATIVE/unmeasured_definition.h" "unmeasured_definition.h:7:5: $endless"
+    erase "ending_loops.$s" "$FIXTURES/shared_headers/ending_loops.h" "-std=$s"
+    cat > "$run/ending_loops.$s/unit.cpp" <<'CPP'
+#include "ending_loops.h"
+verified unsigned drained_apart(unsigned)
+    ensures (result == 0u)
+{
+    return 0u;
+}
+unsigned drained_all(unsigned n) {
+    return drained(n) + drained_as(n) + drained_apart(n);
+}
+CPP
+    "$CPPL" "-std=$s" -w "-I$FIXTURES/shared_headers" -c "$run/ending_loops.$s/unit.cpp" \
+        -o "$run/ending_loops.$s/unit.o" || fail "ending_loops.h ($s) states what is not proven of it"
     refused_header leftover_word "$NEGATIVE/leftover_word.h" "is not accepted by Clang as C++"
     refused_header enclosing_unread "$NEGATIVE/enclosing_unread.h" \
         "this C++L construct encloses line 7, which C++ does not read"

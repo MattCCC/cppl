@@ -5385,6 +5385,16 @@ on that partial call.
 [CORRECT-006] Reports MUST distinguish partial-correctness contracts from total-correctness
 contracts.
 
+[CORRECT-007] A partial-correctness contract is a claim about the program that the
+implementation builds, and there a function MUST NOT return where its loop does
+not end. C++ lets an implementation assume that a loop without an observable
+effect ends ([intro.progress]). That assumption MUST NOT be used in the code
+generated for a function whose contract is partial because of a loop, its own or
+that of a function it calls. Whatever would bring it back MUST be refused: a
+command that asks for it, and a module interface or an erased header (TU-006)
+from which another compile generates the code of such a function. A program made
+of the erased text by any other means is outside the claim.
+
 ---
 
 # 24. Loop invariants

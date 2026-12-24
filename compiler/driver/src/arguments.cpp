@@ -55,11 +55,26 @@ bool prints_commands(std::string_view option) {
     return option == "-v" || option == "--verbose";
 }
 
+// Whether the option at `index` has Clang write the unit's module interface.
+bool module_interface_option(const Options& options, std::size_t index) {
+    return options.arguments[index] == "-Xclang" && option_span(options, index) == 2 &&
+           options.arguments[index + 1] == "-emit-module-interface";
+}
+
 } // namespace
 
 bool verbose(const Options& options) {
     for (std::size_t index = 0; index < options.arguments.size(); index += option_span(options, index)) {
         if (prints_commands(options.arguments[index])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool emits_module_interface(const Options& options) {
+    for (std::size_t index = 0; index < options.arguments.size(); index += option_span(options, index)) {
+        if (module_interface_option(options, index)) {
             return true;
         }
     }
@@ -96,10 +111,9 @@ std::vector<std::string> base_arguments(const Options& options) {
         const std::size_t span = option_span(options, index);
         // Emitting a module interface is an output action, like -c. Keep
         // it on the erased compilation only, never on a target probe.
-        const bool emit_interface =
-            argument == "-Xclang" && span == 2 && options.arguments[index + 1] == "-emit-module-interface";
         const bool removed =
-            emit_interface || argument == "-o" || argument == "-c" || argument == "-S" || is_input[index] ||
+            module_interface_option(options, index) || argument == "-o" || argument == "-c" || argument == "-S" ||
+            is_input[index] ||
             (!option_value(options, index) &&
              (argument == "-x" || argument == "--language" || argument == "-ObjC" || argument == "-ObjC++" ||
               joined_language(argument).has_value() || prints_commands(argument)));
@@ -277,8 +291,11 @@ std::vector<std::string> runtime_arguments(const std::vector<std::string>& argum
 // were read when each unit was, and are left out rather than reported unused;
 // so are `-ObjC` and `-ObjC++` when no input is left whose language they
 // select, each having had its own selected already.
-std::vector<std::string> compile_arguments(const Options& options,
-                                           const std::map<std::size_t, std::string>& replacements,
+//
+// Where a loop of a unit may not end, Clang is kept from the assumption that it
+// does (SPEC.md CORRECT-007). One list of options holds for every input, so the
+// others of the command are compiled without the assumption as well.
+std::vector<std::string> compile_arguments(const Options& options, const RuntimePrograms& replacements,
                                            const std::string& overlay, std::string_view target) {
     // What Clang still reads as a source by its name, and what it still reads
     // as a source in the language `-x` selects for it.
@@ -300,6 +317,11 @@ std::vector<std::string> compile_arguments(const Options& options,
     }
     std::vector<std::string> arguments;
     arguments.reserve(options.arguments.size() + 2);
+    // It stands before those of the command, the last of which may lack the
+    // value it takes.
+    if (std::ranges::any_of(replacements, [](const auto& unit) { return unit.second.loops_may_not_end; })) {
+        arguments.emplace_back("-fno-finite-loops");
+    }
     if (!overlay.empty()) {
         arguments.emplace_back("-vfsoverlay");
         arguments.push_back(overlay);
@@ -332,7 +354,7 @@ std::vector<std::string> compile_arguments(const Options& options,
         // An Objective-C++ unit is named as it was given, and the overlay
         // reads its runtime program in its place (`runtime_overlay`).
         arguments.push_back(language == Language::ObjectiveCpp && !overlay.empty() ? options.arguments[index]
-                                                                                   : replacement->second);
+                                                                                   : replacement->second.path);
         if (more_inputs_follow) {
             arguments.emplace_back("-x");
             arguments.push_back(input != options.inputs.end() && !input->explicit_type.empty() ? input->explicit_type
@@ -367,15 +389,14 @@ std::string json_string(std::string_view text) {
 
 } // namespace
 
-std::optional<std::string> runtime_overlay(const Options& options,
-                                           const std::map<std::size_t, std::string>& replacements) {
+std::optional<std::string> runtime_overlay(const Options& options, const RuntimePrograms& replacements) {
     std::map<std::string, std::string> files;
     for (const auto& [index, runtime] : replacements) {
         const auto input = std::ranges::find(options.inputs, index, &Input::argument_index);
         if (input == options.inputs.end() || input->language != Language::ObjectiveCpp) {
             continue;
         }
-        files.emplace(input->path, runtime);
+        files.emplace(input->path, runtime.path);
     }
     return file_overlay(files);
 }

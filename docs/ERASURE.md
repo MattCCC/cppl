@@ -227,16 +227,18 @@ header under one configuration. It replaces written C++L text with spaces,
 retaining directives, includes and surrounding C++ at their original
 positions. It checks the readings accepted by the supported language modes,
 with C++ required. Constructs supplied by macros and forms needing runtime
-replacement, such as a refinement declaration, are refused. A native client
-can compile against the output. A verified client needs the contract-bearing
-declaration and the matching verification interface to rely on the contract
-(TU-006 through TU-008, [header tests](../tests/e2e/erased_headers.sh)).
+replacement, such as a refinement declaration, are refused. So is a verified
+function that the header defines with a loop not shown to end: a native client
+compiles it, and its compiler may assume that the loop ends (CORRECT-007). A
+native client can compile against the output. A verified client needs the
+contract-bearing declaration and the matching verification interface to rely on
+the contract (TU-006 through TU-008, [header tests](../tests/e2e/erased_headers.sh)).
 
 ## Scope of the evidence
 
 | Evidence | What it establishes |
 | --- | --- |
-| [Hand-erased programs](../tests/e2e/erasure_equivalence.sh) and [ABI tests](../tests/e2e/abi_equivalence.sh) | Regression comparisons of retained tokens, behavior and generated code for selected fixtures, plus native interoperability checks. Cross-target assembly comparisons cover code generation only. |
+| [Hand-erased programs](../tests/e2e/erasure_equivalence.sh) and [ABI tests](../tests/e2e/abi_equivalence.sh) | Regression comparisons of retained tokens, behavior and generated code for selected fixtures, plus native interoperability checks. Both programs are compiled under the same options, with `-fno-finite-loops` where a contract is partial because of a loop, as `cppl` adds it there (CORRECT-007). Cross-target assembly comparisons cover code generation only. |
 | [Whole-program erasure](../formal/rocq/ErasureSemantics.v) | For ordered contextual syntax, `language_erasure` relates the source reading to the erasure algorithm. `runtime_erasure` lifts this to any fixed C++ observation relation over the ordered list of named units. |
 | Build replay (M6) | For accepted unit records, `erasure_correct` relates the mathematical output to the recorded runtime bytes. `observable_erasure` transfers possible observations both ways under the same interpretation. |
 | [Scalar execution certificate](../tools/formal/REFINEMENT.md#checking-scalar-execution-after-erasure) | On its admitted fragment, the evaluators for the recorded analysis AST, VIR and erased AST agree. This result has narrower input requirements than the whole-program byte correspondence. |

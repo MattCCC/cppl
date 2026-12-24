@@ -171,6 +171,10 @@ std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const 
 
 std::vector<PlaceholderType> placeholder_types(const std::vector<Token>& tokens, std::size_t from, std::size_t to);
 
+// Defined in recognizer_definitions.cpp. The class or namespace that the name at
+// `first` is qualified by, the component before its last `::`, or nothing.
+std::string_view qualifying_scope(const std::vector<Token>& tokens, std::size_t first);
+
 // Defined in recognizer_definitions.cpp. The types of the parameters whose list
 // opens at `open`, and the qualifiers and trailing return type after it up to
 // `suffix_end`, as their tokens, without the names the parameters declare: what

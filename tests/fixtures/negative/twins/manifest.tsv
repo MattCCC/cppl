@@ -117,6 +117,10 @@ twin	operator_calls.cpp	negative/twins/operator_calls.cpp	error \[kernel-rejecti
 twin	member_specifiers.cpp	negative/twins/member_specifiers.cpp	error \[kernel-rejection\]: return path 'through_objects path [0-9]+' does not satisfy its contract	-	-
 twin	member_forms_cxx23.cpp	negative/twins/member_forms_cxx23.cpp	error \[kernel-rejection\]: return path 'through_operators path [0-9]+' does not satisfy its contract	-	-
 twin	partial_correctness.cpp	negative/twins/partial_correctness.cpp	error \[kernel-rejection\]: return path 'loop_nodec path [0-9]+' does not satisfy its contract	-	-
+twin	unending_loops/own.cpp	negative/twins/unending_loops_own.cpp	error \[kernel-rejection\]: return path 'stepped_do path [0-9]+' does not satisfy its contract	-	-
+twin	unending_loops/ending.cpp	negative/twins/unending_loops_ending.cpp	error \[kernel-rejection\]: loop measure 'counted loop at line [0-9]+ measure' is not shown to decrease on every iteration	-	-
+covered	unending_loops/plain_interface.cpp	negative/unending_loops/caller_interface.cpp	negative/unending_loops.sh	-	-
+covered	unending_loops/measured_interface.cpp	negative/unending_loops/inline_interface.cpp	negative/unending_loops.sh	-	-
 twin	if_statements.cpp	negative/twins/if_statements.cpp	error \[proof-failure\]: return path 'expression_init path [0-9]+' does not satisfy its contract	-	-
 twin	switch_statements.cpp	negative/twins/switch_statements.cpp	error \[proof-failure\]: return path 'fall_through path [0-9]+' does not satisfy its contract	-	-
 twin	likelihood_attributes.cpp	negative/twins/likelihood_attributes.cpp	return path 'marked_labels path [0-9]+' does not satisfy its contract	-	-

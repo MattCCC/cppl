@@ -245,12 +245,12 @@ std::optional<std::string> saved_objects_problem(const Options& options) {
 // The command that compiles the input at `source`, its place in
 // Options::arguments, to `object`, as the command given would: with every
 // option that affects it, from its runtime program when it is a verified unit.
-std::vector<std::string> compiling(const Options& options, std::size_t source,
-                                   const std::map<std::size_t, std::string>& replacements, const std::string& overlay,
-                                   std::string_view target, const std::filesystem::path& object) {
+std::vector<std::string> compiling(const Options& options, std::size_t source, const RuntimePrograms& replacements,
+                                   const std::string& overlay, std::string_view target,
+                                   const std::filesystem::path& object) {
     Options alone = naming(options, {{source, options.arguments[source]}});
     alone.compile_only = true;
-    std::map<std::size_t, std::string> replaced;
+    RuntimePrograms replaced;
     std::vector<std::string> dependencies;
     if (const auto runtime = replacements.find(source); runtime != replacements.end()) {
         replaced.emplace(alone.positional.front(), runtime->second);
@@ -295,9 +295,8 @@ std::optional<std::string> one_step_problem(const Options& options) {
     return saved_objects_problem(options);
 }
 
-int run_one_step_link(const Options& options, const std::map<std::size_t, std::string>& replacements,
-                      const std::string& overlay, std::string_view target,
-                      const std::map<std::size_t, std::vector<artifact::Dependency>>& relies,
+int run_one_step_link(const Options& options, const RuntimePrograms& replacements, const std::string& overlay,
+                      std::string_view target, const std::map<std::size_t, std::vector<artifact::Dependency>>& relies,
                       const std::filesystem::path& scratch, TrustSummary& summary) {
     // What the link names in place of each input: the object a source was
     // compiled to, and every other input as it was given.

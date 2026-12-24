@@ -117,6 +117,14 @@ struct LanguageMode {
                                                                         const std::vector<std::string>& arguments,
                                                                         Language language, const std::string& selected);
 
+// The option of the compile job for `arguments` under which Clang takes a loop
+// to end, or a function to return, that nothing shows to, however the
+// arguments spell it: `-ffinite-loops`, or an LLVM option that gives functions
+// attributes by name. Nothing where there is none. Fails when the job cannot be
+// asked for (SPEC.md CORRECT-007).
+[[nodiscard]] std::expected<std::optional<std::string>, std::string> assumed_end_of_loops(
+    const std::string& clang, const std::vector<std::string>& arguments, Language language);
+
 struct CompileTarget {
     // The target triple the driver selects for the arguments
     // (`-print-target-triple`). The analysis is given it explicitly.
