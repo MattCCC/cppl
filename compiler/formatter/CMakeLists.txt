@@ -12,7 +12,8 @@ add_library(cppl_formatter STATIC
     src/format_clauses.cpp
     src/format_comments.cpp
     src/format_lines.cpp
-    src/format_macros.cpp)
+    src/format_macros.cpp
+    src/format_predicates.cpp)
 
 target_include_directories(cppl_formatter PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

@@ -1026,8 +1026,11 @@ one level deeper as the unbraced body of `if`, `else`, `while`, `for` or `do`
 and under a `case` label, its arms follow the same rules, and the statement
 after its closing `}` starts a line of its own. The clauses of a loop stand one
 level deeper than the loop, wherever that stands. `where` stays on the
-refinement declaration subject to normal ColumnLimit wrapping. Predicates use
-the same indentation and line-width configuration as C++ expressions.
+refinement declaration subject to normal ColumnLimit wrapping: it follows the
+base type on its line where the declaration, a comment behind it included, fits
+the column limit there, and otherwise begins the next line at the configuration's
+continuation indentation, wherever the source broke the line. Predicates use the
+same indentation and line-width configuration as C++ expressions.
 
 No comment is dropped, and one between clauses or between arms keeps its place.
 On the line of the declarator, of a clause's `)`, of the `;` of an arm, or of

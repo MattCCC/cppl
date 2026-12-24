@@ -283,7 +283,8 @@ class ConnectiveScratch {
 // a binding up to its right-hand side an assignment to a name as wide as its
 // header, around the header's comments. The blocks inside that block keep their
 // braces, which say how deep what they hold stands, and the C++ in them is
-// given as written.
+// given as written. A refinement is C++ up to its `where (P)`, which a name
+// stands for (`add_tail`).
 std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>& comments,
                      const std::vector<source::ByteSpan>& excluded,
                      const std::vector<detail::CpplStatement>& statements) {
@@ -333,6 +334,12 @@ std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>&
                 break;
             case Form::Written:
                 give(span);
+                break;
+            case Form::End:
+                copy[last] = ';';
+                break;
+            case Form::Word: // line breaks too: nothing in the span is laid out by the copy
+                copy.replace(span.offset, span.length, std::string(span.length - 1, 'x') + ';');
                 break;
         }
     }

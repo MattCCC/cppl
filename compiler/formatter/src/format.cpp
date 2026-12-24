@@ -20,7 +20,7 @@
 
 namespace cppl::formatter {
 
-using detail::apply_expression_edits;
+using detail::add_tail;
 using detail::ArmRegion;
 using detail::canonical_premise_header;
 using detail::canonical_statement_header;
@@ -33,14 +33,13 @@ using detail::comes_before;
 using detail::CpplStatement;
 using detail::declaration_start;
 using detail::directive_spells_cppl;
-using detail::format_expression_spans;
 using detail::gap_on_line;
 using detail::has_cppl_only_syntax;
 using detail::keeps_every_byte;
 using detail::keyword_spelling;
 using detail::kIndentWidth;
 using detail::lay_out_cpp;
-using detail::layout_depth_at;
+using detail::lay_out_predicates;
 using detail::line_number;
 using detail::line_start_column;
 using detail::LineEndings;
@@ -50,11 +49,10 @@ using detail::make_proves_edit;
 using detail::nested_block;
 using detail::one_line_header;
 using detail::operator_joints;
-using detail::operators_as_no_declarators;
-using detail::predicate_text;
-using detail::PredicateText;
+using detail::PredicateLayout;
 using detail::ProofRegion;
 using detail::read_for_layout;
+using detail::RefinementTail;
 using detail::requested_cpp_edits;
 using detail::spans_overlap;
 using detail::splits_operator;
@@ -136,22 +134,18 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
 
     // Every predicate this pass may relocate, reformatted through Clang in one
     // batched call (AGENTS.md 14: never reimplement C++ expression spacing).
-    // Collected up front so `canonical_clause_block`/`canonical_proves_block`/
-    // the `where` replacement below can all read back already-canonical
-    // predicate text instead of copying source bytes verbatim.
+    // Collected up front so `canonical_clause_block`/`canonical_proves_block`
+    // can read back already-canonical predicate text instead of copying source
+    // bytes verbatim. A refinement's comes with the place of its `where`.
     // A predicate spelling C++L-only syntax is withheld from the batch: see
     // `has_cppl_only_syntax`. `predicate_text` then falls back to its source
     // bytes, which is the canonical form for those constructs.
     std::vector<source::ByteSpan> predicate_spans;
-    predicate_spans.reserve(syntax.refinement_types.size());
     const auto collect = [&](source::ByteSpan span) {
         if (!has_cppl_only_syntax(request.text.substr(span.offset, span.length))) {
             predicate_spans.push_back(span);
         }
     };
-    for (const auto& refinement : syntax.refinement_types) {
-        collect(refinement.predicate);
-    }
     for (const ClauseRegion& region : all_regions) {
         for (const frontend::Clause* clause : region.clauses) {
             collect(clause->expression);
@@ -165,48 +159,13 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     // with and would space them apart; no edit of its may touch one.
     const std::vector<std::size_t> joints = operator_joints(stream);
     const std::string cpp_text = type_braces_as_parentheses(request.text, stream);
-    PredicateText reformatted_predicates;
-    if (!predicate_spans.empty()) {
-        std::vector<diagnostics::Diagnostic> predicate_diagnostics;
-        std::vector<FormatEdit> predicate_edits =
-            format_expression_spans(operators_as_no_declarators(cpp_text, stream, predicate_spans), predicate_spans,
-                                    request.clang_format, style_config, stem, predicate_diagnostics);
-        std::erase_if(predicate_edits, [&](const FormatEdit& edit) { return splits_operator(edit, joints); });
-        result.diagnostics.insert(result.diagnostics.end(), predicate_diagnostics.begin(), predicate_diagnostics.end());
-        for (source::ByteSpan span : predicate_spans) {
-            std::vector<FormatEdit> within;
-            std::ranges::copy_if(predicate_edits, std::back_inserter(within),
-                                 [&](const FormatEdit& edit) { return spans_overlap(edit.span, span); });
-            reformatted_predicates.emplace(span.offset, apply_expression_edits(request.text, span, within));
-        }
-    }
+    const PredicateLayout predicates = lay_out_predicates(reading, request.text, cpp_text, predicate_spans,
+                                                          request.clang_format, style_config, stem, result.diagnostics);
 
     std::vector<FormatEdit> edits;
     // What this layer lays out, whether the request reaches it or not, and what
     // stays as written: clang-format lays out the C++ around it (`lay_out_cpp`).
     std::vector<source::ByteSpan> cppl_spans;
-
-    // `where` is part of the refinement declaration, not a continuation
-    // clause. Mask its predicate from clang-format just as other clauses are
-    // masked; C++ function-call spacing must not change specification spacing.
-    for (const auto& refinement : syntax.refinement_types) {
-        const auto where = std::ranges::find_if(stream.tokens(), [&](const auto& token) {
-            return token.is_identifier("where") && token.span.offset >= refinement.base.end() &&
-                   token.span.end() < refinement.predicate.offset;
-        });
-        if (where == stream.tokens().end())
-            continue;
-        const source::ByteSpan span{where->span.offset, refinement.predicate.end() + 1 - where->span.offset};
-        cppl_spans.push_back(span);
-        std::string replacement = "where";
-        replacement += gap_on_line(request.text, stream.comments(), where->span.end(), refinement.predicate.offset - 1,
-                                   (layout_depth_at(stream, where->span.offset) + 1) * kIndentWidth);
-        replacement += '(';
-        replacement += predicate_text(request.text, refinement.predicate, reformatted_predicates);
-        replacement += ')';
-        if (overlaps_request(span) && stream.spelling(span) != replacement)
-            edits.push_back({span, std::move(replacement)});
-    }
 
     for (const ClauseRegion& region : all_regions) {
         if (const std::optional<source::ByteSpan> header_break =
@@ -240,6 +199,17 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     }
     for (const ArmRegion& region : all_arm_regions) {
         collect_block_statements(request.text, stream.comments(), *region.statement, statements);
+    }
+    // A refinement is C++ up to the end of its base type. One the request does
+    // not reach stays as written.
+    for (const RefinementTail& tail : predicates.refinements) {
+        const std::string_view written = std::string_view(request.text).substr(tail.span.offset, tail.span.length);
+        const std::string_view laid_out = overlaps_request(tail.span) ? tail.text : written;
+        cppl_spans.push_back(tail.span);
+        add_tail(statements, tail, laid_out);
+        if (laid_out != written) {
+            edits.push_back({tail.span, tail.text});
+        }
     }
 
     // clang-format lays a macro's body out as C++, parting C++L's implication
@@ -287,7 +257,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
             region.declaration_column = columns[*region.loop];
         }
         if (std::optional<FormatEdit> edit =
-                make_clause_edit(request.text, stream.comments(), region, reformatted_predicates);
+                make_clause_edit(request.text, stream.comments(), region, predicates.clauses);
             edit.has_value()) {
             edits.push_back(std::move(*edit));
         }
@@ -297,7 +267,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
             continue;
         }
         if (std::optional<FormatEdit> edit =
-                make_proves_edit(request.text, stream.comments(), region, reformatted_predicates);
+                make_proves_edit(request.text, stream.comments(), region, predicates.clauses);
             edit.has_value()) {
             edits.push_back(std::move(*edit));
         }

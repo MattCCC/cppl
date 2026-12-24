@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CASE-004 CASE-006 CASE-017 CONTRACT-003 CONTRACT-024 INDUCT-001 PROOF-008 PROOF-012 PROOF-018 WORD-003
+# SPEC: CASE-004 CASE-006 CASE-017 CONTRACT-003 CONTRACT-024 INDUCT-001 PROOF-008 PROOF-012 PROOF-018 REFINE-001 WORD-003
 # Formatting keeps the meaning of a unit (GRAMMAR.md 49). Each unit named here
 # is written out of layout under fixtures/negative/format/, so
 # `cppl-format --check` refuses it. `cppl-format -i` changes its whitespace
@@ -254,6 +254,20 @@ laid_out assumptions 1 '    assume first : n == 0u; // the one the claim follows
 laid_out assumptions 1 '    assume second : m == 1u;'
 laid_out assumptions 2 '            assume none : n == 0u;'
 laid_out assumptions 1 '        assume none : n == 0u;'
+
+# Refinements that fit on one line with their `where` on the next one, and that
+# do not with their `where` on the first: each has the one layout its length
+# gives it, and the predicate of one too long is broken as an expression.
+roundtrip refinements
+laid_out refinements 1 'type Small = unsigned where (self < 10u && self != 7u);'
+laid_out refinements 1 'type Index(unsigned n) = unsigned where (self < n);'
+laid_out refinements 1 'type Digit = unsigned // of a decimal number'
+laid_out refinements 1 '    where (self <= 9u);'
+laid_out refinements 1 'type Reading = unsigned'
+laid_out refinements 1 '    where (within(self, 10u, 100u) || within(self, 1000u, 2000u) && self != 1500u || self == 4000u ||'
+laid_out refinements 1 '           self == 4500u); // valid'
+laid_out refinements 1 'type Calibrated(unsigned lowest, unsigned highest) = unsigned'
+laid_out refinements 1 '    where (within(self, lowest, highest) && within(highest, lowest, 4000u));'
 
 # The productions no unit above has. What follows the clauses, a
 # mem-initializer, `= 0` or a `try` block, stays on the line of the last one,

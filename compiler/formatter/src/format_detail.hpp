@@ -133,6 +133,10 @@ GapComments gap_comments(std::string_view text, const std::vector<source::ByteSp
 std::string gap_on_line(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t from,
                         std::size_t to, std::size_t column);
 
+// Whether `span` stands on one line, but for the lines that a line comment
+// begins or ends. Defined in format_comments.cpp.
+bool on_one_line(std::string_view text, const std::vector<source::ByteSpan>& comments, source::ByteSpan span);
+
 // `span`, which begins and ends at a token, with the comments between it and
 // the tokens next to it. Defined in format_comments.cpp.
 source::ByteSpan widen_over_comments(const frontend::TokenStream& stream, source::ByteSpan span);
@@ -205,6 +209,8 @@ struct CpplStatement {
         Assignment, // a binding of a right-hand side, up to its `=`: `xxxxx =`
         Block,      // the body of an arm, or the block of a statement in one: `{ }`
         Written,    // C++ in such a block: what is written there
+        End,        // what ends a refinement's line before its `where`: `;`
+        Word,       // the line that ends in a refinement's predicate: `xxxxx;`
     };
     source::ByteSpan span;
     Form form = Form::Loop;
@@ -290,6 +296,38 @@ struct LayoutReading {
     // see, from its line to its end, which is left exactly as written.
     std::vector<source::ByteSpan> as_written;
 };
+
+// What follows the base type of a refinement, from the end of that type through
+// the `;`, and how it is laid out: ` where (P);` where the declaration fits the
+// column limit on one line, and otherwise a line break, the indentation of a
+// continuation line and `where (P);`, the predicate broken as an expression
+// there.
+struct RefinementTail {
+    source::ByteSpan span;
+    std::size_t column = 0; // the declaration's
+    std::string text;
+};
+
+// `clauses` holds the predicates of the clauses and proofs asked for,
+// `refinements` one tail for each refinement of the unit.
+struct PredicateLayout {
+    PredicateText clauses;
+    std::vector<RefinementTail> refinements;
+};
+
+// Lays out `predicates`, those of clauses and proofs, and every refinement's in
+// one run of clang-format. `cpp_text` is `text` as `type_braces_as_parentheses`
+// gives it. Defined in format_predicates.cpp.
+PredicateLayout lay_out_predicates(const LayoutReading& reading, std::string_view text, std::string_view cpp_text,
+                                   const std::vector<source::ByteSpan>& predicates, const std::string& clang_format,
+                                   const std::string& style_config, const std::string& stem,
+                                   std::vector<diagnostics::Diagnostic>& out);
+
+// Adds what clang-format is given for `tail` when it reads `text`: a name as
+// wide as it after the base type, or, where it stands on lines of its own, the
+// end of that type's line and a name as wide as the last of them. Defined in
+// format_predicates.cpp.
+void add_tail(std::vector<CpplStatement>& statements, const RefinementTail& tail, std::string_view text);
 
 LayoutReading read_for_layout(std::string_view text, std::string_view path);
 
