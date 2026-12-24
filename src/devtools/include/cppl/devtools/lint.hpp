@@ -161,7 +161,7 @@ struct Unit {
     std::optional<json::Value> trust_report;
     // Why a unit that verifies has no trust report: an error finding, since
     // the rules that read the report could not run.
-    std::string report_failure;
+    std::string report_failure = {};
 };
 
 // Refuses, with Failure, a value that is not a `cppl-diagnostics-1` document or

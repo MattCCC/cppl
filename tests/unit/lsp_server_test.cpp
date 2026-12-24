@@ -376,7 +376,7 @@ CPPL_TEST(completion_and_hover_do_not_require_a_diagnostic_publisher) {
     id.uri = "file:///nopublisher.cpp";
     const CompletionList completion = server.text_document_completion(id, Position{0, 20});
     CPPL_CHECK(
-        std::ranges::any_of(completion.items, [](const CompletionItem& item) { return item.label == "main()"; }));
+        std::ranges::any_of(completion.items, [](const CompletionItem& offered) { return offered.label == "main()"; }));
     const std::optional<Hover> hover = server.text_document_hover(id, Position{0, 4});
     CPPL_CHECK(hover.has_value());
     if (hover.has_value()) {

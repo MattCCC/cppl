@@ -717,8 +717,8 @@ Expr receiver_argument(const CallObject& object, const std::vector<PlaceStep>& p
         // UNSAFE-005).
         whole_value = read_place(locals, *whole, at);
         from = locals[*whole].path.size();
-    } else if (std::ranges::none_of(locals, [&](const Local& entry) {
-                   return clang_equalCursors(entry.declaration, object.declaration) != 0;
+    } else if (std::ranges::none_of(locals, [&](const Local& local) {
+                   return clang_equalCursors(local.declaration, object.declaration) != 0;
                })) {
         whole_value = by_value();
     }

@@ -181,7 +181,7 @@ void expect_lowered(const Lowered& lowered, std::string_view name, std::string_v
 std::size_t members_of(const resource::Function& program) {
     std::size_t count = 0;
     for (const auto& node : program.nodes) {
-        count += std::holds_alternative<resource::Member>(node.operation) ? 1 : 0;
+        count += std::holds_alternative<resource::Member>(node.operation) ? 1U : 0U;
     }
     return count;
 }

@@ -40,10 +40,10 @@ struct Premise {
 struct Sequent {
     // The Law whose claim or proof states it.
     const Node* law{};
-    std::vector<const Node*> binders;
+    std::vector<const Node*> binders = {};
     // How many binders the Law itself declares. The rest were introduced.
     std::size_t parameters{};
-    std::vector<Premise> premises;
+    std::vector<Premise> premises = {};
     const Node* goal{};
     // The goal in typed form, in place of `goal`, where no source states it.
     const artifact::SchemaNode* established{};

@@ -276,32 +276,34 @@ class EdgeMutants {
             [&](const auto& ghost) {
                 using Step = std::decay_t<decltype(ghost)>;
                 if constexpr (std::is_same_v<Step, resource::SplitRange>) {
-                    chunk_choices(ghost.chunk, [](auto& step, std::uint32_t to) {
-                        std::get<resource::SplitRange>(step).chunk = to;
+                    chunk_choices(ghost.chunk, [](auto& target, std::uint32_t to) {
+                        std::get<resource::SplitRange>(target).chunk = to;
                     });
-                    bump("split one leaf later", [](auto& step) {
-                        auto& split = std::get<resource::SplitRange>(step);
+                    bump("split one leaf later", [](auto& target) {
+                        auto& split = std::get<resource::SplitRange>(target);
                         split.at = resource::plus(split.at, resource::integer(1));
                     });
                 } else if constexpr (std::is_same_v<Step, resource::JoinRange> ||
                                      std::is_same_v<Step, resource::JoinPermission>) {
-                    chunk_choices(ghost.first, [](auto& step, std::uint32_t to) { std::get<Step>(step).first = to; });
-                    chunk_choices(ghost.second, [](auto& step, std::uint32_t to) { std::get<Step>(step).second = to; });
+                    chunk_choices(ghost.first,
+                                  [](auto& target, std::uint32_t to) { std::get<Step>(target).first = to; });
+                    chunk_choices(ghost.second,
+                                  [](auto& target, std::uint32_t to) { std::get<Step>(target).second = to; });
                     if constexpr (std::is_same_v<Step, resource::JoinRange>) {
-                        bump("joined at another version", [](auto& step) { ++std::get<Step>(step).version.value; });
+                        bump("joined at another version", [](auto& target) { ++std::get<Step>(target).version.value; });
                     }
                 } else if constexpr (std::is_same_v<Step, resource::DropRelease>) {
                     for (std::uint32_t other = 0; other <= state.releases.size(); ++other) {
                         if (other != ghost.token) {
                             bump("pointed at authority " + std::to_string(other),
-                                 [other](auto& step) { std::get<Step>(step).token = other; });
+                                 [other](auto& target) { std::get<Step>(target).token = other; });
                         }
                     }
                 } else if constexpr (std::is_same_v<Step, resource::DropGuarded>) {
                     for (std::uint32_t other = 0; other <= state.guarded.size(); ++other) {
                         if (other != ghost.guarded) {
                             bump("pointed at guarded " + std::to_string(other),
-                                 [other](auto& step) { std::get<Step>(step).guarded = other; });
+                                 [other](auto& target) { std::get<Step>(target).guarded = other; });
                         }
                     }
                 } else if constexpr (std::is_same_v<Step, resource::Close> || std::is_same_v<Step, resource::Weaken> ||
@@ -310,9 +312,11 @@ class EdgeMutants {
                     // (certificate_mutation_stored.cpp).
                     stored_retargets(ghost, state, bump);
                 } else {
-                    chunk_choices(ghost.chunk, [](auto& step, std::uint32_t to) { std::get<Step>(step).chunk = to; });
+                    chunk_choices(ghost.chunk,
+                                  [](auto& target, std::uint32_t to) { std::get<Step>(target).chunk = to; });
                     if constexpr (std::is_same_v<Step, resource::Revise>) {
-                        bump("revised to another version", [](auto& step) { ++std::get<Step>(step).version.value; });
+                        bump("revised to another version",
+                             [](auto& target) { ++std::get<Step>(target).version.value; });
                     }
                 }
             },

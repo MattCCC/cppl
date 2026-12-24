@@ -42,8 +42,8 @@ using detail::reject;
 struct Search {
     std::size_t fuel{4096};
     bool introduce_first{};
-    std::deque<P> hypotheses;
-    std::vector<const P*> active;
+    std::deque<P> hypotheses = {};
+    std::vector<const P*> active = {};
 
     std::optional<E> introduce(const P& premise, const P& goal, std::size_t depth) {
         hypotheses.push_back(premise);

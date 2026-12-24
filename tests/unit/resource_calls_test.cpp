@@ -153,7 +153,7 @@ const resource::Call& call_at(const resource::Function& program, std::size_t nod
 std::size_t calls_in(const resource::Function& program) {
     std::size_t count = 0;
     for (const resource::Node& node : program.nodes) {
-        count += std::holds_alternative<resource::Call>(node.operation) ? 1 : 0;
+        count += std::holds_alternative<resource::Call>(node.operation) ? 1U : 0U;
     }
     return count;
 }

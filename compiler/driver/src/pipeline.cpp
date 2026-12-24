@@ -383,10 +383,10 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     const obligations::CaseAutomation cases =
         [cache = request.search_cache](const kernel::Context& context,
                                        const kernel::Proposition& claim) -> std::optional<kernel::ProofTerm> {
-        std::optional<automation::Evidence> evidence = automation::propose(context, claim, cache);
-        if (!evidence.has_value())
+        std::optional<automation::Evidence> found = automation::propose(context, claim, cache);
+        if (!found.has_value())
             return std::nullopt;
-        return std::move(evidence->proof);
+        return std::move(found->proof);
     };
     std::vector<obligations::ProofTrace> traces;
     obligations::Program program = obligations::generate(elaborated.module, elaborated, engine,

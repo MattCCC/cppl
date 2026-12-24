@@ -549,7 +549,7 @@ std::vector<std::string> without_handed(const std::vector<std::string>& argument
                 left.push_back(handed[word].text);
             }
         }
-        index += arguments[index] == kHandsNext ? 1 : 0;
+        index += arguments[index] == kHandsNext ? 1U : 0U;
     }
     return left;
 }

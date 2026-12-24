@@ -145,8 +145,8 @@ Statement value_statement(std::string_view text) {
     bool layout = false;
     for (std::size_t index = 0; index < whole.tokens.size(); ++index) {
         const Token& token = whole.tokens[index];
-        depth += token.opens() ? 1 : 0;
-        depth -= token.closes() && depth > 0 ? 1 : 0;
+        depth += token.opens() ? 1U : 0U;
+        depth -= token.closes() && depth > 0 ? 1U : 0U;
         if (token.is("alias") || token.is("ifunc")) {
             return whole;
         }

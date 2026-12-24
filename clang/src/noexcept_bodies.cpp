@@ -83,7 +83,7 @@ struct Scan {
     CXCursor declaration = clang_getNullCursor();
     std::string function;
     std::vector<CXCursor> caught;
-    std::optional<std::string> refusal;
+    std::optional<std::string> refusal = std::nullopt;
 };
 
 std::string line_of(CXCursor cursor) {

@@ -34,8 +34,8 @@ std::vector<Choice> choices_of(const Statement& phi) {
         std::size_t begin = end;
         do {
             --begin;
-            depth += tokens[begin].closes() ? 1 : 0;
-            depth -= tokens[begin].opens() ? 1 : 0;
+            depth += tokens[begin].closes() ? 1U : 0U;
+            depth -= tokens[begin].opens() ? 1U : 0U;
         } while (begin > 0 && depth > 0);
         found.push_back(Choice{begin, end - 3, tokens[end - 2].text});
         if (begin == 0 || !tokens[begin - 1].is(",")) {
@@ -61,8 +61,8 @@ std::string_view written_variable(const Statement& statement) {
             if (depth == 0 && tokens[index].is(",") && tokens[index + 1].is("ptr")) {
                 return tokens[index + 2].kind == TokenKind::Local ? tokens[index + 2].text : std::string_view{};
             }
-            depth += tokens[index].opens() ? 1 : 0;
-            depth -= tokens[index].closes() && depth > 0 ? 1 : 0;
+            depth += tokens[index].opens() ? 1U : 0U;
+            depth -= tokens[index].closes() && depth > 0 ? 1U : 0U;
         }
         return {};
     }

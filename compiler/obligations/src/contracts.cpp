@@ -400,7 +400,7 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             group.size() > 1 || std::ranges::find(candidates[group.front()].callees, group.front()) !=
                                     candidates[group.front()].callees.end();
         if (!recursive) {
-            pending.push_back(Unit{group, false});
+            pending.push_back(Unit{{group.front()}, false});
             continue;
         }
         // Find an unbroken chain of ranked, verified overrides from each
@@ -612,18 +612,18 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
     // The first node on a cycle crossing units reached from `from`, if any.
     const auto reaches_crossing = [&graph, &crossing](std::size_t from) -> std::optional<std::size_t> {
         std::vector<bool> seen(graph.size(), false);
-        std::vector<std::size_t> pending{from};
+        std::vector<std::size_t> open{from};
         seen[from] = true;
-        while (!pending.empty()) {
-            const std::size_t at = pending.back();
-            pending.pop_back();
+        while (!open.empty()) {
+            const std::size_t at = open.back();
+            open.pop_back();
             if (crossing[at]) {
                 return at;
             }
             for (const std::size_t next : graph[at]) {
                 if (!seen[next]) {
                     seen[next] = true;
-                    pending.push_back(next);
+                    open.push_back(next);
                 }
             }
         }
@@ -644,11 +644,11 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                    "'";
         };
         std::vector<std::size_t> previous(graph.size(), graph.size());
-        std::vector<std::size_t> pending{start};
+        std::vector<std::size_t> queue{start};
         std::optional<std::size_t> last;
         std::size_t next = 0;
-        while (next < pending.size() && !last.has_value()) {
-            const std::size_t at = pending[next++];
+        while (next < queue.size() && !last.has_value()) {
+            const std::size_t at = queue[next++];
             for (const std::size_t target : graph[at]) {
                 if (target == start) {
                     last = at;
@@ -656,7 +656,7 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
                 }
                 if (crossing[target] && previous[target] == graph.size()) {
                     previous[target] = at;
-                    pending.push_back(target);
+                    queue.push_back(target);
                 }
             }
         }

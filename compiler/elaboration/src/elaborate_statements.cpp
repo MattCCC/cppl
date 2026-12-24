@@ -49,9 +49,9 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
     // Where each name `assume` bound is written, beside it, for editors.
     std::vector<source::SourceLocation> assumed_at;
     const auto note_resolution = [names](ResolvedName::Kind kind, const frontend::ProofStatement& statement,
-                                         const source::SourceLocation& declaration) {
+                                         const source::SourceLocation& declared_at) {
         if (names != nullptr && statement.reference_location.is_valid()) {
-            names->push_back(ResolvedName{kind, statement.reference, statement.reference_location, declaration});
+            names->push_back(ResolvedName{kind, statement.reference, statement.reference_location, declared_at});
         }
     };
     // What each name in `assumed` states, and where it was bound: the subjects
@@ -225,12 +225,12 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
     // `restated` is false only for a case subject, whose resolved form the
     // provider decomposes into aliases; those stay as resolved, and the subject
     // is restated for the step separately.
-    const auto convert_probe = [&](const std::vector<std::string>& names, std::size_t& next,
+    const auto convert_probe = [&](const std::vector<std::string>& projections, std::size_t& next,
                                    const source::SourceLocation& location,
                                    bool restated = true) -> std::optional<vir::Expr> {
-        if (next >= names.size())
+        if (next >= projections.size())
             return std::nullopt;
-        auto expression = convert_projected(request, names[next++], location, next_expression_id,
+        auto expression = convert_projected(request, projections[next++], location, next_expression_id,
                                             "statement of " + described(declaration), engine);
         if (!expression)
             return expression;

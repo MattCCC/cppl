@@ -172,8 +172,7 @@ std::optional<Expr> BodyLowering::lower_sequence_statement(const SequenceCall& c
     }
 
     // Versions in evaluation order: the pushed value, then the effects.
-    const std::optional<std::uint32_t> pushed_version =
-        pushed ? std::optional<std::uint32_t>{next_version++} : std::nullopt;
+    const std::uint32_t pushed_version = pushed ? next_version++ : 0;
     const std::string where = "'" + qualified + "' at " + describe_location(statement);
     std::vector<CallEffect> effects;
     effects.push_back(new_generation(state[*root], where));
@@ -211,7 +210,7 @@ std::optional<Expr> BodyLowering::lower_sequence_statement(const SequenceCall& c
     }
     body = bind(discarded, anonymous_place("library call"), std::move(value), std::move(*body), statement);
     if (pushed) {
-        body = bind(*pushed_version, anonymous_place("element pushed into " + name), std::move(*pushed),
+        body = bind(pushed_version, anonymous_place("element pushed into " + name), std::move(*pushed),
                     std::move(*body), statement, element_type);
     }
     return body;

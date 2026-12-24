@@ -62,17 +62,17 @@ void require(bool valid, std::string_view message) {
         throw json::Error(std::string(message));
 }
 
-const Value& field(const Value& object, const std::string& name) {
+const Value& field(const Value& object, std::string_view name) {
     const auto* value = object.find(name);
     if (!value)
-        throw json::Error("missing field " + name);
+        throw json::Error("missing field " + std::string(name));
     return *value;
 }
 
 void fields(const Value& object, std::initializer_list<std::string_view> names) {
     require(object.as_object().size() == names.size(), "missing or unexpected field");
     for (const auto name : names)
-        static_cast<void>(field(object, std::string(name)));
+        static_cast<void>(field(object, name));
 }
 
 static bool printable(std::string_view text) {

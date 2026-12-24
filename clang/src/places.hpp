@@ -94,7 +94,7 @@ struct Local {
         source::RepresentationKind family = source::RepresentationKind::None;
         std::optional<std::size_t> allocation;
     };
-    std::optional<Owner> owner;
+    std::optional<Owner> owner = std::nullopt;
     // Not a place: `index_value < extent`, owed of a place formed earlier by an
     // access whose capability states another extent (SPEC.md VERIFIED-038).
     bool bound_only = false;
@@ -129,7 +129,7 @@ struct Local {
     // no write but one to its local reaches it.
     bool tracks_initialization = false;
 
-    std::vector<PlaceStep> path;
+    std::vector<PlaceStep> path = {};
     std::string spelling; // how this place is written, for diagnostics
 
     // The pointee of a pointer, rather than storage a declaration names. The
@@ -176,13 +176,13 @@ struct Local {
     // A term, not a count: `readable(p, n)` bounds a region by a value that is
     // never a literal, and no enumeration of elements can recover it (SPEC.md
     // 12.10, STORAGE-005).
-    std::vector<Expr> extent;
+    std::vector<Expr> extent = {};
 
     // The value of each index that is a term, in the order the path takes their
     // steps, lowered where the place was formed so it denotes the versions
     // current there. A pointee selected by a subscript on the pointer has that
     // subscript's value first, a constant one included.
-    std::vector<Expr> index_value;
+    std::vector<Expr> index_value = {};
 
     // A binder of an arm of a case split on this path, rather than storage: a
     // name for the value the arm's case exposes. It has no version, is never

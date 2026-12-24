@@ -24,7 +24,7 @@ using json::Value;
 // populated module is exposed. json::Error covers narrowing accessors.
 void require(bool valid, std::string_view message);
 void fields(const Value& object, std::initializer_list<std::string_view> names);
-const Value& field(const Value& object, const std::string& name);
+const Value& field(const Value& object, std::string_view name);
 std::string identifier(const Value& value);
 json::Value canonical(const Value& input);
 json::Value parse(std::string_view text, std::size_t limit);

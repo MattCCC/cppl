@@ -268,12 +268,12 @@ struct Conditional {
 // invariants).
 struct PlaceVersion {
     std::uint32_t version = 0;
-    Place place;
+    Place place = {};
     std::vector<Expr> operands; // value, body
 
     // The type the place was declared with, which is the erased type of the
     // value together with any refinement the declaration named (SPEC.md 17.2).
-    Type declared;
+    Type declared = {};
 
     friend bool operator==(const PlaceVersion&, const PlaceVersion&) = default;
 };

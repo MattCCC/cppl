@@ -386,8 +386,8 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
         return std::tuple{at.file, at.line, at.column};
     };
     // Each application is distinct, even for repeated calls to the same Law.
-    using Applications = std::map<std::pair<std::size_t, std::size_t>, MemoryDependency>;
-    std::vector<Applications> memory(program.contracts.size());
+    using MemoryByCall = std::map<std::pair<std::size_t, std::size_t>, MemoryDependency>;
+    std::vector<MemoryByCall> memory(program.contracts.size());
     for (auto& declaration : closure.memory_assumptions)
         declaration.used = false;
     for (std::size_t i = 0; i < memory.size(); ++i) {
@@ -407,7 +407,7 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
             memory[i].emplace(std::pair{i, j}, use);
         }
     }
-    const auto applications = [](const Applications& found) {
+    const auto applications = [](const MemoryByCall& found) {
         std::vector<MemoryDependency> uses;
         for (const auto& [site, use] : found)
             uses.push_back(use);
