@@ -24,6 +24,33 @@ obligation_prove() {
     )
 }
 
+# obligation_asked PART...: every name that a Print Assumptions of the parts
+# asks about. One command may ask about several, over several lines: Rocq
+# answers it once, and walks what they share once.
+obligation_asked() {
+    awk '
+        FNR == 1 { asking = 0 }
+        /^Print Assumptions / { asking = 1; sub(/^Print Assumptions /, "") }
+        asking {
+            last = sub(/\.[ \t]*$/, "")
+            for (i = 1; i <= NF; i++) print $i
+            if (last) asking = 0
+        }
+    ' "$@"
+}
+
+# obligation_unasked NAMES SOURCE...: the theorems and corollaries of the
+# sources that are not among the names. A name inside a module of its file counts
+# for the file.
+obligation_unasked() {
+    awk '
+        FILENAME == ARGV[1] { name = $1; sub(/\..*\./, ".", name); asked[name] = 1; next }
+        FNR == 1 { module = FILENAME; sub(/^.*\//, "", module); sub(/\.v$/, "", module) }
+        $1 ~ /^(Theorem|Corollary)$/ { name = $2; sub(/[:(].*$/, "", name); stated[module "." name] = 1 }
+        END { for (t in stated) if (!(t in asked)) print t }
+    ' "$@" | sort
+}
+
 # obligation_closed MODEL MODULE: every Print Assumptions of it is answered
 # with none.
 obligation_closed() {

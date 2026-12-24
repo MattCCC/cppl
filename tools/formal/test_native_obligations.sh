@@ -59,6 +59,20 @@ for name in no-header unnamed duplicate extra-field; do
     fi
 done
 
+# A query may name several theorems over several lines. What no query names is
+# reported, and a comment that speaks of it is no query.
+printf '%s\n' 'Print Assumptions NativeA.one.' '(* Print Assumptions NativeA.four. *)' \
+    'Print Assumptions NativeA.two NativeA.Inner.three' '  NativeB.one.' 'Definition four := 4.' > "$work/AuditAsked.v"
+printf '%s\n' 'Theorem one : True.' 'Theorem two: True.' 'Corollary three : True.' 'Theorem four(n : nat) : True.' \
+    'Lemma five : True.' > "$work/NativeA.v"
+printf '%s\n' NativeA.one NativeA.two NativeA.Inner.three NativeB.one > "$work/names"
+if obligation_asked "$work/AuditAsked.v" | cmp -s - "$work/names" &&
+    [[ $(obligation_unasked "$work/names" "$work/NativeA.v") == NativeA.four ]]; then
+    result asked-names ok 'several names in one query'
+else
+    result asked-names no 'the names of a query are misread'
+fi
+
 cp "$cases/NativeObligationMutants.v" "$model"
 (cd "$model" && "$COQC" -q -Q . CppL NativeObligationMutants.v) > "$work/mutants.log" 2>&1 ||
     { cat "$work/mutants.log" >&2; echo 'the mutants themselves do not build' >&2; exit 1; }

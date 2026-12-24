@@ -118,6 +118,12 @@ obligation is open, a `defect` is recorded, a theorem is not audited and locked,
 or the semantics gate has not passed on the same tree. An obligation is closed
 only by proving it; its statement must not be weakened.
 
+A theorem counts as audited where a `Print Assumptions` of an `Audit*.v` names
+it by its module. One command may name several: Rocq then walks what they share
+once, which matters for theorems about a host, where one walk takes about 90
+seconds. A conjunction made of them does not count, because the gate reads and
+locks the statement of each name.
+
 `audit/residual_trust.tsv` lists what remains trusted. Every run prints it.
 
 ## 3. Mutation tests

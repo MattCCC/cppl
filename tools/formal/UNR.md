@@ -158,7 +158,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | `empty-box` | RFC 0069 in `kernel/`. The proofs for its candidate text exist | waits for the owner |
 | `context-place` | A place of a Context reached through an element, an optional or an owning pointer that stays valid when its definitions grow, and `define_refines` for such places | open |
 | `revision-tokens` | That the store a function is on in the middle of its run, where a caller that is itself a program calls `define`, is one of those `NativeKernelReachedTokens.reached` names: a theorem over the evaluator beside `NativeCxxProgramTokens.run_function_keeps` that changes no definition | closed. `NativeKernelCallPoints.caller_calls_reached`: each call in the run of a caller whose tables carry no token, of one of its own functions or of one outside, at any depth and whatever the run does afterwards, is on a reached store, with arguments that carry only tokens below the counter. `middle_reached` says it of a call of `define`; `middle_extendable` and `middle_revision_is_new` say of that call what is said of one between two runs. A run makes a call where what it ends in depends on the answer (`NativeCxxCallPoints.makes_call`), so a call that ends the run counts. `reached` has no new step: its stores are exactly those whose tokens are below the counter and whose objects lie in the order of their age (`reached_iff`). `NativeKernelCallPointWitnesses` runs a caller, read from C++ text, that calls `define` between two copies of its Context. The row stays in the trust inventory for a caller the semantics does not run |
-| `limits` | A bound on the nesting of calls in a run by the limits of its call, so that the stack a run needs is a stated demand on the platform | open |
+| `limits` | A bound on the nesting of calls in a run by the arguments and the limits of its call, so that the stack a run needs is a stated demand on the platform. The limits alone do not bound it (`NativeUnrNestingReached.limit_is_no_depth`) | proved up to the depth of the interpreter ([below](#how-deep-the-calls-of-a-run-nest)): where the interpreter ends the call of a start at depth `D`, no situation of a run from that start has more than `D * S lambdas + turns` calls that wait, on every platform and for every order that is picked (`NativeUnrHostWithin.start_nests`). Open: a bound on `D` by the arguments and the limits. There is a `D` for every start, and it is found by running the interpreter. Open besides, and no part of that theorem: a copy, the end and a comparison of an object are one step of the machine, and compiled they recurse as deep as the object is nested |
 
 ### The groups that stay as written
 
@@ -202,6 +202,53 @@ groups:
 
 Parameters are still initialized after all arguments. `NativeCxxUnits` has the
 rule for arguments as units, and no host runs them so.
+
+### How deep the calls of a run nest
+
+The nesting of a configuration is the number of calls that wait for their end,
+the `Caller` frames of its stack (`NativeUnrNesting.nesting`). One step raises
+it by one at most, and only a call does (`step_nesting`, `step_raises`).
+
+| Result | What it says |
+| --- | --- |
+| `NativeUnrRunWithin.kernel_realized_within`, `call_nests` | For every platform, every function below the heap level, all arguments and every store: a call that `kernel_at` ends at depth `D` nests at most `D * S lambdas + turns` calls, whatever is picked |
+| `NativeUnrHostWithin.start_nests` | For every start of `source_host`, of `check` and of `Context::define`: the interpreter ends its call at some depth, and at whatever depth `D` it does, every situation on every path from the start nests at most `D * S lambdas + turns` calls. It has no premise but the start |
+| `NativeUnrHostWithin.call_bounded` | One number bounds a call for all sequences of picks |
+
+Both counts are computed from the text, and no statement writes them down.
+`lambdas` [3] is the largest count of a function: the lambdas and the members of
+a marked class that may be open at once in one run of its body
+(`NativeUnrTextWithin.function_calls`). `D` does not count those calls. `turns`
+[66] belongs to `valid` of `is_supported(const Type&)`, the one lambda of the
+kernel that is given to itself. A turn of it uses up the interpreter's loop
+depth and not `D`; the literal in its guard bounds the turns
+(`NativeUnrValid.valid_turns`). They are added once and not for each level of
+`D`: the list of the functions with such a lambda is computed and has one entry
+(`one_turning`; a second one makes the proof fail), and the run of that function
+is its run on a kernel without it (`valid_turns`), so what it calls is bounded
+without `turns` (`without_within`).
+
+Neither part can be left out, and `D` cannot be read as `max_term_depth`
+(`NativeUnrNestingReached`, computed runs; `D` is the least at which the
+interpreter ends the call):
+
+| Call | `D` | nests | bound |
+| --- | --- | --- | --- |
+| `is_supported` on a type nested 66 deep (`turns_reached`) | 2 | 67 | 74 |
+| `check` on `1 + 2 = 3` by reflexivity (`ordinary_nests`) | 10 | 13 | 106 |
+| `check`, a projection from such a type five levels down in a term (`both_parts_needed`) | 13 | 82 | 118 |
+| `check` with `max_term_depth` 3, evidence that states a premise with a term nested 30 deep (`limit_is_no_depth`) | 66 | 97 | 330, and 78 with 3 for `D` |
+
+No run is known that reaches the factor `S lambdas` [4], and none is shown to be
+impossible. Where a term is typed each level of `D` nests two calls, a function
+and the lambda it gives to `std::visit`.
+
+What is owed is a bound on `D`. It needs that the calls the interpreter makes
+are those of a call graph read off the text; for each of the 21 groups of
+functions that call themselves what descends with each call, a limit
+(`check_under`, `type_of`), a constant of the text (the scopes of `Builder`) or
+the height of what is described or shifted; and the heights of the goals that
+rules derive.
 
 ### One platform for a host that answers itself
 
@@ -1305,7 +1352,7 @@ The three relations between a host and the model are recorded as discharged in
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
 `AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer`,
 `AuditUnrBufferRuns`, `AuditUnrTable`, `AuditUnrTableRuns`,
-`AuditUnrTableKernel`, `AuditUnrOpaque`, `AuditUnrMarks`, `AuditAddressSpace`
-and `AuditMembers`. New statements are reviewed through the ordinary lock
-process. The full formal, native, replay and completion gates on a recorded
-release commit are still required.
+`AuditUnrTableKernel`, `AuditUnrOpaque`, `AuditUnrMarks`, `AuditUnrNesting`,
+`AuditAddressSpace` and `AuditMembers`. New statements are reviewed through the
+ordinary lock process. The full formal, native, replay and completion gates on a
+recorded release commit are still required.
