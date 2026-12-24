@@ -10521,7 +10521,10 @@ proof-object encoding to `FOUNDATIONS.md`. The source semantics below are mandat
 [STDMODEL-001] C++L does not replace the C++ standard library. When a complete conforming implementation
 verifies code using the standard abstractions below, its formal model MUST agree with the
 selected standard-library semantics. Exact vendor/library availability belongs in
-`COMPATIBILITY.md`; implementation progress belongs in `STATUS.md`.
+`COMPATIBILITY.md`; implementation progress belongs in `STATUS.md`. A model holds of what the
+selected library gives: its classes, its functions and the instantiations of its templates, one that
+the program names explicitly included. It holds of no class that the program or a third party's
+header defines or specializes in namespace `std`, and of no function that one of them adds there.
 
 ## J.1 `std::array<T,N>`
 
@@ -14850,8 +14853,11 @@ where the native compiler knows a function by its name and its C language linkag
 a system header defines is the library's own, and so is one that a system header declares and the
 program declares again without defining it. What an implementation takes to be known of a library
 function applies to the library's own alone, never to a function that the program declares or
-defines under its name, in namespace `std` or elsewhere. Under the strict memory profile the same
-holds of a translation unit without C++L (MEM-058).
+defines under its name, in namespace `std` or elsewhere. The functions of the standard library call
+one another, so a translation unit with C++L must neither specialize a function template of the
+standard library's nor one member of a class of its ([namespace.std]), but for `std::swap` of a class
+or an enumeration. Under the strict memory profile the same holds of a translation unit without C++L
+(MEM-058).
 
 ## S.23 deduction guide
 

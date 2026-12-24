@@ -209,7 +209,7 @@ bool call_may_write(CXCursor call) {
     }
     const CXCursor callee = clang_getCursorReferenced(call);
     const CXCursorKind kind = clang_getCursorKind(callee);
-    if (kind == CXCursor_Constructor && declared_in_std(callee)) {
+    if (kind == CXCursor_Constructor && library_entity(callee)) {
         bool names = false;
         clang_visitChildren(
             call,

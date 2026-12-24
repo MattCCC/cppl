@@ -11,8 +11,10 @@
 #include "defaulted_members.hpp"
 #include "domains.hpp"
 #include "enumerations.hpp"
+#include "implementation_entities.hpp"
 #include "library_arguments.hpp"
 #include "library_destruction.hpp"
+#include "library_functions.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
 #include "refinement_scope.hpp"
@@ -441,6 +443,9 @@ std::string describe_location(CXCursor at) {
     return where.file + ":" + std::to_string(where.line);
 }
 
+// The model a class template of the standard library's has, for a
+// specialization the library gives. One the program writes out is a class of
+// the program's, whatever it is named (TRUST.md TCB-LIB-002).
 source::RepresentationKind library_kind(CXCursor declaration) {
     using K = source::RepresentationKind;
     CXCursor primary = clang_getSpecializedCursorTemplate(declaration);
@@ -456,32 +461,24 @@ source::RepresentationKind library_kind(CXCursor declaration) {
     // This is declaration identity in the canonical standard namespace, not a
     // spelling of a source type. Alias expansion and substitution precede it.
     const std::string name = take(clang_getCursorSpelling(primary));
-    if (name == "variant")
-        return K::Variant;
-    if (name == "optional")
-        return K::Optional;
-    if (name == "expected")
-        return K::Expected;
-    if (name == "pair")
-        return K::Pair;
-    if (name == "tuple")
-        return K::Tuple;
-    if (name == "array")
-        return K::StdArray;
     // The standard sequences verified code may use (RFC 0020 §1). Which
     // specializations of them are modeled is decided with their arguments, in
     // `sequence_refusal`.
-    if (name == "vector")
-        return K::Vector;
-    if (name == "basic_string")
-        return K::String;
-    if (name == "span")
-        return K::Span;
-    return K::Record;
+    const K kind = name == "variant"        ? K::Variant
+                   : name == "optional"     ? K::Optional
+                   : name == "expected"     ? K::Expected
+                   : name == "pair"         ? K::Pair
+                   : name == "tuple"        ? K::Tuple
+                   : name == "array"        ? K::StdArray
+                   : name == "vector"       ? K::Vector
+                   : name == "basic_string" ? K::String
+                   : name == "span"         ? K::Span
+                                            : K::Record;
+    return kind == K::Record || library_entity(declaration) ? kind : K::Record;
 }
 
-// Whether `type`, canonical, is a specialization of the standard class template
-// `name` (inline namespaces are transparent, as in `library_kind`).
+// Whether `type`, canonical, is a specialization the library gives of its class
+// template `name` (inline namespaces are transparent, as in `library_kind`).
 bool is_standard_template(CXType type, std::string_view name) {
     const CXCursor declaration = clang_getTypeDeclaration(clang_getCanonicalType(type));
     CXCursor primary = clang_getSpecializedCursorTemplate(declaration);
@@ -489,13 +486,7 @@ bool is_standard_template(CXType type, std::string_view name) {
         return false;
     }
     primary = clang_getCanonicalCursor(primary);
-    CXCursor parent = bridge::enclosing_scope(primary);
-    while (clang_getCursorKind(parent) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(parent) != 0) {
-        parent = bridge::enclosing_scope(parent);
-    }
-    return clang_getCursorKind(parent) == CXCursor_Namespace && take(clang_getCursorSpelling(parent)) == "std" &&
-           clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit &&
-           take(clang_getCursorSpelling(primary)) == name;
+    return take(clang_getCursorSpelling(primary)) == name && in_std(primary) && library_entity(declaration);
 }
 
 // The same 64-bit pattern an integer literal of the underlying type carries.

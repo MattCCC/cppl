@@ -11,4 +11,10 @@ namespace cppl::clangbridge::detail {
 // held to the rules the program's are, a system header's as any other.
 bool implementation_entity(CXCursor declaration);
 
+// Whether `declaration` is a class, a function or a member of one that the
+// standard library gives in namespace `std`, judged where it is defined: what a
+// model of the library's may speak of. One the program gives there is not, a
+// specialization of a library template and of one of its members included.
+bool library_entity(CXCursor declaration);
+
 } // namespace cppl::clangbridge::detail

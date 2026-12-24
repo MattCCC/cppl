@@ -1,8 +1,8 @@
 #include "sum_members.hpp"
 
 #include "access.hpp"
-#include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
+#include "implementation_entities.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "sum_types.hpp"
@@ -49,11 +49,11 @@ bool names_constants(CXCursor cursor, unsigned depth) {
             const CXCursor named = clang_getCursorReferenced(cursor);
             return clang_getCursorKind(named) == CXCursor_EnumConstantDecl ||
                    (clang_getCursorKind(named) == CXCursor_VarDecl &&
-                    take(clang_getCursorSpelling(named)) == "nullopt" && declared_in_std(named));
+                    take(clang_getCursorSpelling(named)) == "nullopt" && library_entity(named));
         }
         case CXCursor_CallExpr: {
             const CXCursor callee = clang_getCursorReferenced(cursor);
-            if (clang_getCursorKind(callee) != CXCursor_Constructor || !declared_in_std(enclosing_record(callee))) {
+            if (clang_getCursorKind(callee) != CXCursor_Constructor || !library_entity(callee)) {
                 return false;
             }
             break;

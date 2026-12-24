@@ -1,5 +1,6 @@
 #include "coroutines.hpp"
 
+#include "implementation_entities.hpp"
 #include "library_functions.hpp"
 #include "noexcept_bodies.hpp"
 #include "places.hpp"
@@ -30,8 +31,7 @@ CXCursor record_of(CXType type) {
 
 bool never_suspends(CXType type) {
     const auto record = record_of(type);
-    return clang_getCursorKind(record) == CXCursor_StructDecl && in_std(record) &&
-           clang_Location_isInSystemHeader(clang_getCursorLocation(record)) &&
+    return clang_getCursorKind(record) == CXCursor_StructDecl && in_std(record) && library_entity(record) &&
            take(clang_getCursorSpelling(record)) == "suspend_never";
 }
 
@@ -169,9 +169,7 @@ bool immediate_await(const std::vector<CXCursor>& parts, const Signature& signat
     const auto handle = clang_getCanonicalType(clang_getCursorType(formal));
     const auto body = method_body(resume, record, "await_resume", 0, signature);
     return is_standard_template(handle, "coroutine_handle") &&
-           clang_Type_getTemplateArgumentAsType(handle, 0).kind == CXType_Void &&
-           clang_Location_isInSystemHeader(clang_getCursorLocation(record_of(handle))) && body &&
-           children_of(*body).empty();
+           clang_Type_getTemplateArgumentAsType(handle, 0).kind == CXType_Void && body && children_of(*body).empty();
 }
 
 bool returns_ready(CXCursor call, CXCursor promise, std::string_view name, int arity, const Signature& signature) {

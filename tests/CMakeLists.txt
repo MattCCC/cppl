@@ -1323,6 +1323,7 @@ cppl_add_script_test(negative_element_spellings negative/element_spellings.sh $<
 cppl_add_script_test(negative_index_spellings negative/index_spellings.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_assumed_storage negative/assumed_storage.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_openmp_variants negative/openmp_variants.sh)
+cppl_add_script_test(negative_own_specializations negative/own_specializations.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_unsafe_reach negative/unsafe_reach.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_container_refinements negative/container_refinements.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_volatile_storage negative/volatile_storage.sh $<TARGET_FILE:cppl-recheck>)

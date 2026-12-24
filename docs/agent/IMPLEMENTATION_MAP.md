@@ -883,6 +883,7 @@ tests/negative/verified_functions.sh      asserting attributes refused (fixtures
 tests/negative/assumed_storage.sh         restrict and assumed alignment refused, in declarations and bodies
 tests/negative/openmp_variants.sh         calls OpenMP may replace refused, and accepted where it is off
 tests/negative/taken_symbols.sh           definitions, contracts and imports under a symbol the compiler takes
+tests/negative/own_specializations.sh     what the program specializes, defines or adds in namespace std
 tests/e2e/own_symbols.sh                  the same names under symbols of the program's own, run
 tests/unit/library_symbols_test.cpp       the table of taken symbols against those of the installed LLVM
 tests/negative/interface_fields.sh        the binding fields edited and resealed
@@ -1486,6 +1487,7 @@ Manifest: `features/standard-library.yaml`
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
+| Identity of the library | Tell what the library gives from what the program or a third party's header defines, specializes or adds in namespace `std` (`library_entity`, `library_kind`, `is_standard_template`; STDMODEL-001). | `clang/src/implementation_entities.cpp`, `clang/src/types.cpp` |
 | Scalar and array calls | Resolve the public declaration, complete ranges and native operand types. Use one term for clauses and summaries (STDMODEL-001, STDOBL-043). | `clang/src/library_predicates.cpp`, `compiler/obligations/src/computed_library.cpp` |
 | Sum comparisons | Compare active states and held payloads. Keep floating comparisons distinct from datum equality. Check fallback arguments on both paths (STDMODEL-003 through STDMODEL-005, FLOAT-003). | `clang/src/sum_types.cpp`, `compiler/obligations/src/library.cpp`, `compiler/obligations/src/float_terms.cpp` |
 | Local smart pointers | Track the allocation held by each local handle, enforce live ownership and route pointee access through shared storage (STDOBL-024 through STDOBL-026). | `clang/src/smart_pointers.cpp`, `clang/src/writes.cpp` |

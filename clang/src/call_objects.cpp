@@ -6,6 +6,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
+#include "implementation_entities.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -107,19 +108,9 @@ bool declared_in_std(CXCursor function) {
 }
 
 // Whether `record` is a class the library declares rather than the program:
-// one in namespace `std`, or one a system header declares.
+// one it gives in namespace `std`, or one a system header declares.
 bool library_record(CXCursor record) {
-    CXCursor outer = record;
-    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-        const CXCursor parent = clang_getCursorSemanticParent(outer);
-        const CXCursorKind kind = clang_getCursorKind(parent);
-        if (kind != CXCursor_StructDecl && kind != CXCursor_ClassDecl && kind != CXCursor_ClassTemplate &&
-            kind != CXCursor_ClassTemplatePartialSpecialization) {
-            break;
-        }
-        outer = parent;
-    }
-    return declared_in_std(outer) || clang_Location_isInSystemHeader(clang_getCursorLocation(record)) != 0;
+    return library_entity(record) || clang_Location_isInSystemHeader(clang_getCursorLocation(record)) != 0;
 }
 
 namespace {
@@ -514,7 +505,7 @@ CXCursor designated_object(CXCursor expression) {
     if (kind == CXCursor_CallExpr && clang_Cursor_getNumArguments(expression) == 1) {
         const CXCursor function = clang_getCursorReferenced(expression);
         const std::string name = take(clang_getCursorSpelling(function));
-        if ((name == "move" || name == "forward") && declared_in_std(function)) {
+        if ((name == "move" || name == "forward") && library_entity(function)) {
             return strip_parens(clang_Cursor_getArgument(expression, 0));
         }
     }

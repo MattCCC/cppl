@@ -2,12 +2,12 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
-#include "call_objects.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "expressions.hpp"
+#include "implementation_entities.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
 #include "signature.hpp"
@@ -257,7 +257,7 @@ std::optional<ProductComparison> product_comparison(CXCursor cursor) {
     const CXCursor callee = clang_getCursorReferenced(cursor);
     const std::string name = take(clang_getCursorSpelling(callee));
     if (clang_getCursorKind(callee) != CXCursor_FunctionDecl || (name != "operator==" && name != "operator!=") ||
-        !declared_in_std(callee) || clang_Cursor_getNumArguments(callee) != 2) {
+        !library_entity(callee) || clang_Cursor_getNumArguments(callee) != 2) {
         return std::nullopt;
     }
     ProductComparison comparison;

@@ -1,11 +1,11 @@
 #include "access.hpp"
-#include "call_objects.hpp"
 #include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "expressions.hpp"
+#include "implementation_entities.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -54,7 +54,7 @@ bool holds_mutable(CXType type, std::vector<CXCursor>& seen, unsigned depth) {
         return false;
     }
     seen.push_back(declaration);
-    if (declared_in_std(declaration)) {
+    if (library_entity(declaration)) {
         for (int index = 0; index < clang_Type_getNumTemplateArguments(type); ++index) {
             if (holds_mutable(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(index)), seen,
                               depth + 1)) {

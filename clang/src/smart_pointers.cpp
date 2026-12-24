@@ -4,6 +4,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "default_arguments.hpp"
+#include "implementation_entities.hpp"
 #include "library_functions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
@@ -37,13 +38,6 @@ using bridge::children_of;
 using bridge::strip_parens;
 using bridge::take;
 
-bool system_entity(CXCursor declaration) {
-    const auto definition = clang_getCursorDefinition(declaration);
-    return clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) != 0 &&
-           (clang_Cursor_isNull(definition) != 0 ||
-            clang_Location_isInSystemHeader(clang_getCursorLocation(definition)) != 0);
-}
-
 CXType element_type(CXType owner) {
     return clang_getCanonicalType(clang_Type_getTemplateArgumentAsType(clang_getCanonicalType(owner), 0));
 }
@@ -76,7 +70,7 @@ std::optional<Member> member(CXCursor cursor) {
         return std::nullopt;
     const auto method = clang_getCursorReferenced(cursor);
     const auto kind = clang_getCursorKind(method);
-    if ((kind != CXCursor_CXXMethod && kind != CXCursor_ConversionFunction) || !system_entity(method))
+    if ((kind != CXCursor_CXXMethod && kind != CXCursor_ConversionFunction) || !library_entity(method))
         return std::nullopt;
     const auto children = children_of(cursor);
     const int arity = clang_Cursor_getNumArguments(cursor);
@@ -133,7 +127,7 @@ std::optional<NullTest> null_test(CXCursor cursor) {
         const auto callee = clang_getCursorReferenced(cursor);
         const auto name = take(clang_getCursorSpelling(callee));
         if ((name != "operator==" && name != "operator!=") || clang_getCursorKind(callee) != CXCursor_FunctionDecl ||
-            !system_entity(callee) || !in_std(clang_getCanonicalCursor(callee)))
+            !library_entity(callee) || !in_std(clang_getCanonicalCursor(callee)))
             return std::nullopt;
         operands[0] = clang_Cursor_getArgument(cursor, 0);
         operands[1] = clang_Cursor_getArgument(cursor, 1);
@@ -155,7 +149,7 @@ std::optional<NullTest> null_test(CXCursor cursor) {
 bool factory(CXCursor call, K kind) {
     const auto function = clang_getCursorReferenced(call);
     if (clang_getCursorKind(call) != CXCursor_CallExpr || clang_getCursorKind(function) != CXCursor_FunctionDecl ||
-        !system_entity(function))
+        !library_entity(function))
         return false;
     const auto primary = clang_getSpecializedCursorTemplate(function);
     if (clang_getCursorKind(primary) != CXCursor_FunctionTemplate || !in_std(clang_getCanonicalCursor(primary)))
@@ -230,7 +224,7 @@ bool owner_initializer(CXCursor written, K kind) {
     if (const auto call = member(init))
         return kind == K::SharedPtr && call->name == "lock" && call->arguments.empty();
     const auto constructor = clang_getCursorReferenced(init);
-    if (clang_getCursorKind(constructor) != CXCursor_Constructor || !system_entity(constructor))
+    if (clang_getCursorKind(constructor) != CXCursor_Constructor || !library_entity(constructor))
         return false;
     if (count == 0)
         return true;
@@ -302,8 +296,7 @@ bool transfer(Local::Owner& target, CXCursor method, CXCursor argument, Locals& 
 
 source::RepresentationKind smart_pointer_kind(CXType type) {
     const auto object = clang_getCanonicalType(type);
-    if (object.kind != CXType_Record || clang_isVolatileQualifiedType(object) != 0 ||
-        !system_entity(clang_getTypeDeclaration(object)))
+    if (object.kind != CXType_Record || clang_isVolatileQualifiedType(object) != 0)
         return K::None;
     if (!is_standard_template(object, "unique_ptr") && !is_standard_template(object, "shared_ptr") &&
         !is_standard_template(object, "weak_ptr"))
@@ -314,8 +307,7 @@ source::RepresentationKind smart_pointer_kind(CXType type) {
         return K::None;
     if (is_standard_template(object, "unique_ptr") && clang_Type_getNumTemplateArguments(object) == 2) {
         const auto deleter = clang_getCanonicalType(clang_Type_getTemplateArgumentAsType(object, 1));
-        if (is_standard_template(deleter, "default_delete") && system_entity(clang_getTypeDeclaration(deleter)) &&
-            clang_equalTypes(element, element_type(deleter)) != 0)
+        if (is_standard_template(deleter, "default_delete") && clang_equalTypes(element, element_type(deleter)) != 0)
             return K::UniquePtr;
     }
     if (is_standard_template(object, "shared_ptr"))
