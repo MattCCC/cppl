@@ -303,6 +303,34 @@ answering itself what its platform says, meets every premise
 | `traced_first`, `traced_step`, `cause_seen` | a request that the platform of A refuses is one that P made, with the same answer. A member function makes its request some steps before the step that shows, so P keeps what its events so far hold (`traced`) |
 | `fits_check`, `fits_define` | the platform of the two witnesses of `source_host` fits |
 
+### What client code never does to an object
+
+`NativeUnrOpaque` is the first half of the induction that `kept` asks for. It
+is about any machine of `NativeUnrMachine` and any class whose constructor and
+member functions are calls of the machine.
+
+* A cell is held from the call of a constructor on its whole place, straight
+  after the cell begins. A member called on the whole place of a cell is
+  granted that cell for the time of its body.
+* `ok_cmd` judges the text of a command. It may read the whole place of a held
+  cell and write inside one only under the grant, and may pass the whole place
+  on. A value says which places it keeps: a cell that may keep places into
+  held cells is lax, and what is read through a place of any other cell keeps
+  none. Arguments and results have one of four modes for that.
+* `clean_step` proves that every step keeps a configuration that meets the
+  judgement. `clean_sane` proves that such a configuration is none the host of
+  the class cannot follow (`astray`). `clean_good` proves that every cell holds
+  what a chosen predicate allows, and `clean_admits` that every call is one
+  its function admits, with arguments in its modes.
+
+The hypotheses are about the bodies of the functions and lambdas of a program.
+No theorem meets them for the kernel's text yet. The translation has to make
+the constructor and the members of a class calls first, and a check of the
+translated text then has to prove the hypotheses. `Instance` meets them for a
+class with a constructor and a member, and a caller that keeps a pointer into
+its object and reads through it. A class that is copied or moved as a whole
+has no rule yet.
+
 ### The host of a container's text
 
 This is the design for the two `library-primitives` rows. The member functions
@@ -847,7 +875,7 @@ The three relations between a host and the model are recorded as discharged in
 `make rocq-module MODULE=AuditUnrClosed COQ_DOCKER=1 JOBS=1` and likewise for
 `AuditUnrAdequacy`, `AuditUnrMachine`, `AuditUnr`, `AuditUnrScope`,
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
-`AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer` and
-`AuditUnrBufferRuns`. New statements
+`AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer`,
+`AuditUnrBufferRuns`, `AuditUnrOpaque` and `AuditAddressSpace`. New statements
 are reviewed through the ordinary lock process. The full formal, native, replay
 and completion gates on a recorded release commit are still required.
