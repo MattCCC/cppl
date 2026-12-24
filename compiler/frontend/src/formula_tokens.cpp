@@ -5,6 +5,7 @@
 #include "cppl/source/line_directive.hpp"
 #include "cppl/source/location.hpp"
 #include "formal_projection.hpp"
+#include "template_headers.hpp"
 
 #include <algorithm>
 #include <array>
@@ -131,46 +132,19 @@ std::string copied(const TokenStream& stream, source::ByteSpan expression) {
            std::string(stream.spelling(span_of(stream.tokens(), begin, end))) + "\n";
 }
 
-namespace {
-
-// The names an index parameter list declares: the last identifier of each
-// parameter before any default argument. The type names the declarations
-// use, such as `std` and `size_t` in `std::size_t n`, are not among them.
-std::vector<std::string_view> index_names(const TokenStream& stream, const RefinementType& family) {
-    const auto& tokens = stream.tokens();
-    const auto [first, last] = token_range(stream, family.indices);
-    std::vector<std::string_view> names;
-    std::size_t nesting = 0;
-    bool initializer = false;
-    std::string_view name;
-    for (auto i = first; i <= last; ++i) {
-        const auto token = i < last ? tokens[i].text : std::string_view(",");
-        if (token == "(" || token == "[" || token == "{" || token == "<") {
-            ++nesting;
-        } else if (token == ")" || token == "]" || token == "}" || token == ">" || token == ">>") {
-            const std::size_t closed = token == ">>" ? 2 : 1;
-            nesting = nesting > closed ? nesting - closed : 0;
-        } else if (token == "," && nesting == 0) {
-            if (!name.empty())
-                names.push_back(name);
-            name = {};
-            initializer = false;
-        } else if (token == "=" && nesting == 0) {
-            initializer = true;
-        } else if (nesting == 0 && !initializer && tokens[i].kind == TokenKind::Identifier) {
-            name = token;
-        }
-    }
-    return names;
+std::vector<templates::Parameter> index_parameters(const TokenStream& stream, const RefinementType& refinement) {
+    if (!refinement.indexed)
+        return {};
+    const auto [first, last] = token_range(stream, refinement.indices);
+    return templates::parameters_between(stream.tokens(), first, last);
 }
 
-} // namespace
-
 std::optional<std::size_t> carrier_index(const TokenStream& stream, const RefinementType& family) {
-    if (!family.indexed)
-        return std::nullopt;
-    const auto names = index_names(stream, family);
     const auto& tokens = stream.tokens();
+    std::vector<std::string_view> names;
+    for (const auto& index : index_parameters(stream, family))
+        if (const auto name = templates::parameter_name(tokens, index))
+            names.push_back(*name);
     const auto [first, last] = token_range(stream, family.base);
     for (auto i = first; i < last; ++i)
         if (tokens[i].kind == TokenKind::Identifier && std::ranges::find(names, tokens[i].text) != names.end())

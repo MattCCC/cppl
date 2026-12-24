@@ -25,10 +25,10 @@ using detail::recognizer::tokens_span;
 
 namespace {
 
-constexpr std::array<std::string_view, 23> kTypeKeywords = {
-    "void",     "bool",     "char",   "char8_t", "char16_t", "char32_t", "wchar_t",  "short",
-    "int",      "long",     "float",  "double",  "signed",   "unsigned", "auto",     "const",
-    "volatile", "typename", "struct", "class",   "enum",     "decltype", "constexpr"};
+constexpr std::array<std::string_view, 24> kTypeKeywords = {
+    "void",     "bool",     "char",   "char8_t", "char16_t", "char32_t", "wchar_t",   "short",
+    "int",      "long",     "float",  "double",  "signed",   "unsigned", "auto",      "const",
+    "volatile", "typename", "struct", "class",   "enum",     "decltype", "constexpr", "__int128"};
 
 } // namespace
 

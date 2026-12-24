@@ -260,17 +260,7 @@ std::string joined(const std::vector<Token>& tokens, std::size_t from, std::size
     return text;
 }
 
-// One parameter of a template header: its tokens, and the `=` before its
-// default argument, or its end where it has none.
-struct Parameter {
-    std::size_t begin = 0;
-    std::size_t end = 0;
-    std::size_t value = 0;
-
-    [[nodiscard]] bool defaulted() const {
-        return value != end;
-    }
-};
+} // namespace
 
 std::vector<Parameter> parameters_between(const std::vector<Token>& tokens, std::size_t from, std::size_t to) {
     std::vector<Parameter> parameters;
@@ -304,24 +294,30 @@ std::vector<Parameter> parameters_between(const std::vector<Token>& tokens, std:
     return parameters;
 }
 
-// The name `parameter` declares, or nothing where it declares none. A name is
-// the last identifier of the declaration, `unsigned N` or `typename... Ts`,
-// after something that is neither a `::`, whose qualified name is a type, nor a
-// cv-qualifier alone; or it stands in the parentheses of a pointer or reference
+// A name is the last identifier of the declaration, `unsigned N` or
+// `typename... Ts`, before its bounds and attributes. Before it stands a type:
+// neither a `::`, whose qualified name is a type itself, nor only what may lead
+// one, a cv-qualifier or the `enum` of `enum E`; `class T` declares the type
+// parameter `T`. Or it stands in the parentheses of a pointer or reference
 // declarator, `int (*F)(int)`.
 std::optional<std::string_view> parameter_name(const std::vector<Token>& tokens, const Parameter& parameter) {
     const auto qualifier = [&](std::size_t index) {
         return tokens[index].is_identifier("const") || tokens[index].is_identifier("volatile");
     };
-    const std::size_t end = parameter.value;
-    if (end < parameter.begin + 2) {
+    const std::size_t begin = parameter.begin;
+    std::size_t end = parameter.value;
+    while (begin < end && tokens[end - 1].is_punctuator("]")) {
+        end = bracket_start(tokens, end - 1, end - 1 - begin).value_or(begin);
+    }
+    if (end < begin + 2) {
         return std::nullopt;
     }
     const Token& last = tokens[end - 1];
     if (last.kind == TokenKind::Identifier) {
         bool typed = false;
-        for (std::size_t index = parameter.begin; index + 1 < end; ++index) {
-            typed = typed || !qualifier(index);
+        for (std::size_t index = begin; index + 1 < end; ++index) {
+            typed = typed || !(qualifier(index) || tokens[index].is_identifier("enum") ||
+                               tokens[index].is_identifier("struct") || tokens[index].is_identifier("union"));
         }
         if (!typed || recognizer::is_type_keyword(last) || tokens[end - 2].is_punctuator("::") ||
             tokens[end - 2].is_identifier("template")) {
@@ -329,7 +325,7 @@ std::optional<std::string_view> parameter_name(const std::vector<Token>& tokens,
         }
         return last.text;
     }
-    for (std::size_t index = parameter.begin; index < end; ++index) {
+    for (std::size_t index = begin; index < end; ++index) {
         if (tokens[index].is_punctuator("<")) {
             const std::optional<std::size_t> arguments = list_end(tokens, index);
             if (!arguments.has_value()) {
@@ -352,8 +348,6 @@ std::optional<std::string_view> parameter_name(const std::vector<Token>& tokens,
     }
     return std::nullopt;
 }
-
-} // namespace
 
 std::string parameter_list(const std::vector<AddedParameter>& added) {
     std::string list;

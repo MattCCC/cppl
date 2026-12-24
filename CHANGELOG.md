@@ -2048,9 +2048,16 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   `type Index(std::size_t n) = std::size_t where (self < n);`, was not symbolic:
   the type names of its index declaration were taken for indices, so
   `forall (std::size_t n, Index<n> i) { i < n }` failed as a C++ constant
-  expression. Only the declared index names count now. A base type that does
-  name an index is refused by name at that index, where Clang's error at a
-  column past the end of the line used to stand (REFINE-016, DEP-006, DEP-007,
+  expression. Only the declared index names count now, and an index without a
+  name, `type Low(unsigned) = unsigned where (self < 5u);`, declares none. A base
+  type that does name an index is refused by name at that index, where Clang's
+  error at a column past the end of the line used to stand (REFINE-016, DEP-006,
+  DEP-007, `conformance_grammar_productions`).
+- An index of a refinement family may have a default argument, as in
+  `type Least(unsigned n, unsigned m = 3u) = unsigned where (self < n && self < m);`,
+  applied as `Least<9u>` in the type of a verified function's parameter or result.
+  Clang refused the family for a "missing default argument on parameter 'self'".
+  Proof-only text may not name a family that has one (REFINE-015, ERASE-019,
   `conformance_grammar_productions`).
 - `cppl-format` and LSP formatting split `==>` and `<==>` into `== >` and
   `<= =>`, and a match arm's `=>` into `= >`, when clang-format laid out a

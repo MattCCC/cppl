@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::frontend::detail::templates {
@@ -51,6 +52,27 @@ std::optional<std::size_t> constraint_end(const std::vector<Token>& tokens, std:
 // The index past the template header whose `template` is at `index`, its
 // requires-clause included, or nothing where the tokens are not one.
 std::optional<std::size_t> header_end(const std::vector<Token>& tokens, std::size_t index);
+
+// One parameter of a template header, or an index of a refinement type, whose
+// family lowers to a template with such a header: its tokens, and the `=` before
+// its default argument, or its end where it has none.
+struct Parameter {
+    std::size_t begin = 0;
+    std::size_t end = 0;
+    std::size_t value = 0;
+
+    [[nodiscard]] bool defaulted() const {
+        return value != end;
+    }
+};
+
+// The parameters the tokens from `from` to `to` declare, one between two commas
+// of the list. A comma in brackets or in a type's own arguments parts none.
+std::vector<Parameter> parameters_between(const std::vector<Token>& tokens, std::size_t from, std::size_t to);
+
+// The name `parameter` declares, or nothing where it declares none, as
+// `unsigned`, `std::size_t` and `Count` do: what they spell is a type.
+std::optional<std::string_view> parameter_name(const std::vector<Token>& tokens, const Parameter& parameter);
 
 // A template header as a generated declaration under it is written.
 struct Header {

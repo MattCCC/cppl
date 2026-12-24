@@ -49,9 +49,9 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
     for (const auto& use : projection.validation_lookups) {
         if (use.validation >= syntax.validations.size())
             continue;
-        const auto index = syntax.validations[use.validation].refinement_index;
-        if (index < request.selection.refinements.size())
-            request.selection.refinements[index].validation_calls.push_back(use.function_use);
+        // `refinements` holds one entry per probe, in the order of the probes.
+        if (const auto probe = projection.refinement_probe(syntax.validations[use.validation].refinement_index))
+            request.selection.refinements[*probe].validation_calls.push_back(use.function_use);
     }
     request.selection.clause_owners.clear();
     auto& stated = request.selection.contract_probes;
@@ -145,9 +145,10 @@ std::expected<void, std::string> check_validations(const frontend::TokenStream& 
             return std::unexpected("duplicate or unknown validation site (SPEC.md RUNTIMECHECK-018)");
         visited[use.validation] = true;
         const auto& site = syntax.validations[use.validation];
-        if (site.refinement_index >= lookup.refinement_probes.size())
+        const auto stated = lookup.refinement_probe(site.refinement_index);
+        if (!stated)
             return std::unexpected("validation has no refinement declaration (SPEC.md RUNTIMECHECK-018)");
-        const auto& probe = lookup.refinement_probes[site.refinement_index];
+        const auto& probe = lookup.refinement_probes[*stated];
         request.validation_lookups.push_back(
             {use.type_use, probe.alias_offset, use.function_use, probe.predicate_offset, probe.name, site.location});
     }

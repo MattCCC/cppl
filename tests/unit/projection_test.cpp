@@ -30,6 +30,18 @@ std::size_t count_newlines(std::string_view text) {
     return static_cast<std::size_t>(std::ranges::count(text, '\n'));
 }
 
+// The projection of `text`, a unit without a syntax error, its generated names
+// beginning with `p_`. What the projection refuses is in its diagnostics.
+cppl::frontend::Projection projected(const std::string& text) {
+    cppl::diagnostics::Engine engine;
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+    const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    cppl::frontend::ProjectionOptions options;
+    options.generated_prefix = "p_";
+    return cppl::frontend::project(stream, syntax, options);
+}
+
 } // namespace
 
 CPPL_TEST(physical_declarations_stay_distinct_when_displayed_locations_repeat) {
@@ -798,4 +810,107 @@ CPPL_TEST(a_clause_expression_keeps_its_written_position_in_the_analysis) {
     }
     CPPL_CHECK(result_found);
     CPPL_CHECK(parameter_found);
+}
+
+// SPEC: REFINE-015, REFINE-016, DEP-007
+// A family whose base type names an index is refused and has no probe, so the
+// probes after it stand one place before their refinement types. Each keeps its
+// own offsets: where the analysis text declares its alias and its predicate.
+CPPL_TEST(the_probe_after_a_refused_family_keeps_its_own_offsets) {
+    const cppl::frontend::Projection projection = projected("type Row(unsigned n) = Cells<n> where (true);\n"
+                                                            "type Small = unsigned where (self < 5u);\n"
+                                                            "type Low(unsigned n) = unsigned where (self < n);\n");
+    CPPL_CHECK_EQ(projection.diagnostics.size(), std::size_t{1});
+    CPPL_CHECK_EQ(projection.refinement_probes.size(), std::size_t{2});
+    CPPL_CHECK(!projection.refinement_probe(0).has_value());
+    CPPL_CHECK_EQ(projection.refinement_probe(1).value_or(9), std::size_t{0});
+    CPPL_CHECK_EQ(projection.refinement_probe(2).value_or(9), std::size_t{1});
+    const auto analysis_at = [&](std::size_t offset) {
+        return std::string_view(projection.analysis).substr(std::min(offset, projection.analysis.size()));
+    };
+    for (const cppl::frontend::RefinementProbe& probe : projection.refinement_probes) {
+        CPPL_CHECK(analysis_at(probe.alias_offset).starts_with(probe.name + " = unsigned;"));
+        CPPL_CHECK(analysis_at(probe.predicate_offset).starts_with(probe.probe + "(unsigned "));
+    }
+}
+
+// SPEC: REFINE-015, DEP-007
+// Only a name that the index list declares makes a base type depend on an index.
+// An index may have none: the type it spells, in whatever form, is not one.
+CPPL_TEST(a_base_type_depends_on_the_names_its_indices_declare) {
+    // The index that the refusal of such a family names, `none` where the family
+    // is accepted, and the whole message of any other refusal.
+    const auto named = [](const std::string& indices, const std::string& base) {
+        const cppl::frontend::Projection projection =
+            projected("type R(" + indices + ") = " + base + " where (true);\n");
+        std::string index = projection.diagnostics.empty() ? "none" : projection.diagnostics.front().message;
+        const std::string_view names = "its base type names the index '";
+        if (const std::size_t at = index.find(names); at != std::string::npos) {
+            index.erase(0, at + names.size());
+            index.erase(index.find('\''));
+        }
+        return index;
+    };
+    const std::string none = "none";
+    CPPL_CHECK_EQ(named("unsigned", "unsigned"), none);
+    CPPL_CHECK_EQ(named("Count", "Count"), none);
+    CPPL_CHECK_EQ(named("unsigned long", "unsigned long"), none);
+    CPPL_CHECK_EQ(named("unsigned __int128", "unsigned __int128"), none);
+    CPPL_CHECK_EQ(named("std::size_t", "std::size_t"), none);
+    CPPL_CHECK_EQ(named("const Count", "Count"), none);
+    CPPL_CHECK_EQ(named("Count const", "Count"), none);
+    CPPL_CHECK_EQ(named("enum Color", "enum Color"), none);
+    CPPL_CHECK_EQ(named("struct Pair", "struct Pair"), none);
+    CPPL_CHECK_EQ(named("union Word", "union Word"), none);
+    CPPL_CHECK_EQ(named("Count*", "Count"), none);
+    CPPL_CHECK_EQ(named("Cells<2>", "Cells<2>"), none);
+    CPPL_CHECK_EQ(named("Count (*)(Count)", "Count"), none);
+    CPPL_CHECK_EQ(named("unsigned n, Count = Count(3)", "Count"), none);
+    CPPL_CHECK_EQ(named("unsigned n", "Cells<n>"), std::string("n"));
+    CPPL_CHECK_EQ(named("unsigned, Count n = 3u", "Cells<n>"), std::string("n"));
+    CPPL_CHECK_EQ(named("Count const n", "Cells<n>"), std::string("n"));
+    CPPL_CHECK_EQ(named("enum Color c", "Cells<c>"), std::string("c"));
+    CPPL_CHECK_EQ(named("Count n [[maybe_unused]]", "Cells<n>"), std::string("n"));
+    CPPL_CHECK_EQ(named("const int bounds[2]", "Cells<bounds[0]>"), std::string("bounds"));
+    CPPL_CHECK_EQ(named("Count (*make)(Count)", "decltype(make(1u))"), std::string("make"));
+    CPPL_CHECK_EQ(named("class T", "T"), std::string("T"));
+}
+
+// SPEC: REFINE-015
+// One index is one parameter of the predicate, however many commas its type or
+// its default argument holds. The default argument belongs to the alias: `self`
+// follows the indices and has none.
+CPPL_TEST(each_index_is_one_parameter_of_the_predicate) {
+    const cppl::frontend::Projection projection =
+        projected("type Low(std::conditional_t<true, unsigned, int> n, unsigned = larger(2u, 3u)) = unsigned\n"
+                  "    where (self < n);\n"
+                  "type Small = unsigned where (self < 5u);\n");
+    CPPL_CHECK(projection.diagnostics.empty());
+    CPPL_CHECK_EQ(projection.refinement_probes.size(), std::size_t{2});
+    CPPL_CHECK_EQ(projection.refinement_probes.front().index_count, std::size_t{2});
+    CPPL_CHECK_EQ(projection.refinement_probes.back().index_count, std::size_t{0});
+    CPPL_CHECK(projection.analysis.contains("template <std::conditional_t<true, unsigned, int> n, "
+                                            "unsigned = larger(2u, 3u)> using Low = unsigned;"));
+    CPPL_CHECK(projection.analysis.contains("p_refinement_0(std::conditional_t<true, unsigned, int> n, unsigned, "
+                                            "unsigned self)"));
+    CPPL_CHECK(projection.analysis.contains("p_refinement_1(unsigned self)"));
+}
+
+// SPEC: REFINE-015, DEP-006
+// A symbolic application writes each index. One with fewer or more is the C++
+// type as written, whose arguments, and the defaults of those left out, are
+// Clang's to judge.
+CPPL_TEST(a_symbolic_application_writes_each_index) {
+    const auto kept_as_written = [](const std::string& application) {
+        const std::string parameters = "(unsigned n, " + application + " i)";
+        const cppl::frontend::Projection projection =
+            projected("type Low(unsigned n, unsigned m = 3u) = unsigned where (self < n && self < m);\n"
+                      "law low" +
+                      parameters + " proves (i < n);\n");
+        CPPL_CHECK(projection.diagnostics.empty());
+        return projection.analysis.contains(parameters);
+    };
+    CPPL_CHECK(!kept_as_written("Low<n, 4u>"));
+    CPPL_CHECK(kept_as_written("Low<n>"));
+    CPPL_CHECK(kept_as_written("Low<n, 4u, n>"));
 }

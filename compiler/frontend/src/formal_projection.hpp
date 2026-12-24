@@ -4,6 +4,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/projection.hpp"
+#include "template_headers.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -36,6 +37,9 @@ struct FormulaContext {
     std::string_view generated_prefix = {};
     std::string_view unit_key = {};
 };
+
+// The indices a refinement type declares, none where it is no family.
+std::vector<templates::Parameter> index_parameters(const TokenStream& stream, const RefinementType& refinement);
 
 // Whether an indexed family's carrier has an index-independent type-id that
 // the analysis projection can bind at the family declaration site.

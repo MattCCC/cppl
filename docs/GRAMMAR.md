@@ -623,9 +623,12 @@ refinement-application ::= qualified-id "<" argument-expression-list ">"
 type Index(std::size_t n) = std::size_t where (self < n);
 ```
 
-Index declarations are typed; applications use `Index<4>`. Indices are in scope
-in the predicate. There is no alternate untyped index or call-style application.
-Dependent names and template substitution use Clang's ordinary C++ rules.
+Index declarations are typed; applications use `Index<4>`. As in any C++
+parameter declaration, an index's name is optional, and so is a default argument,
+which stands for an index left out where the others are constant expressions.
+Indices are in scope in the predicate. There is no alternate untyped index or
+call-style application. Dependent names and template substitution use Clang's
+ordinary C++ rules.
 
 An index that names a binder or a parameter is a symbolic index, `Index<n>`. It
 is written only where SPEC.md DEP-006 allows it. An index expression containing

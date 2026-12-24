@@ -48,7 +48,8 @@ std::optional<std::vector<std::pair<std::size_t, std::size_t>>> binder_groups(
     std::span<const source::ByteSpan> defaults = {});
 
 // The application whose tokens are `[first, closing]`, its `>` at `closing`, as
-// the type of the value named `name_of_value`; nothing for any other type.
+// the type of the value named `name_of_value`; nothing for any other type, nor
+// for one whose indices are fewer or more than the family declares.
 std::optional<IndexedBinder> indexed_type(const TokenStream& stream, std::size_t first, std::size_t closing,
                                           std::string name_of_value, const FormulaContext& context);
 
