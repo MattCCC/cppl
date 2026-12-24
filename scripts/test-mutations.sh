@@ -1072,6 +1072,10 @@ virtual-open-dispatch	clang/src/dispatch.cpp	if (linkage == CXLinkage_Internal |
 virtual-templated-override	clang/src/dispatch.cpp	if (auto templated = signature.dispatch->templated_override(callee)) {	if (auto templated = signature.dispatch->templated_override(callee); false) {	^negative_virtual_functions$
 virtual-unsafe-override	clang/src/dispatch.cpp	if (writes_unsafely(signature.unsafe_effects, target)) {	if (false && writes_unsafely(signature.unsafe_effects, target)) {	^negative_virtual_functions$
 virtual-qualified-abstract	clang/src/dispatch.cpp	if (abstract_member(callee)) {	if (false && abstract_member(callee)) {	^negative_virtual_functions$
+virtual-operator-dispatched	clang/src/dispatch.cpp	return !names_its_class;	return !names_its_class && clang_Cursor_isDynamicCall(call) != 0;	^negative_virtual_functions$
+virtual-callee-of-the-call	clang/src/dispatch.cpp	clang_equalCursors(clang_getCursorReferenced(named), callee) != 0 &&	true &&	^negative_virtual_functions$
+virtual-callee-names-class	clang/src/dispatch.cpp	clang_Cursor_isDynamicCall(named) == 0;	true;	^negative_virtual_functions$
+virtual-operator-boundary	clang/src/runtime_domain.cpp	if (detail::dispatched_dynamically(cursor, target))	if (clang_Cursor_isDynamicCall(cursor) != 0)	^e2e_trust_report_json$
 override-unverified-refused	compiler/elaboration/src/elaborate.cpp	if (verified_symbols.contains(override.usr)) {	if (true || verified_symbols.contains(override.usr)) {	^negative_virtual_functions$
 override-precondition-checked	compiler/obligations/src/contracts_overrides.cpp	owed.push_back(substitution(program, Origin::OverridePrecondition, function, base, range,	if (false) owed.push_back(substitution(program, Origin::OverridePrecondition, function, base, range,	^negative_virtual_functions$|^negative_verified_methods$
 override-postcondition-checked	compiler/obligations/src/contracts_overrides.cpp	owed.push_back(substitution(program, Origin::OverridePostcondition, function, base,	if (false) owed.push_back(substitution(program, Origin::OverridePostcondition, function, base,	^negative_virtual_functions$|^negative_verified_methods$

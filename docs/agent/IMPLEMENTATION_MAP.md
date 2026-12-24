@@ -975,7 +975,7 @@ TCB-DISPATCH-004); RFC 0025.
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | recognizer | Read `verified` after `virtual` and before a pure-specifier, like any member function's. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`) |
-| bridge | Index every virtual member function of the unit with what it overrides (`DispatchIndex`); record each function's dispatch, abstract or not (`Function::dispatch`), and the unit's overrides (`TranslationUnit::overrides`); admit a dynamic call only in a closed world and name its targets (`dispatch_of`, `open_dispatch`, `templated_override`). | `clang/src/dispatch.cpp`, `clang/src/bridge.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/call_objects.cpp` |
+| bridge | Index every virtual member function of the unit with what it overrides (`DispatchIndex`); record each function's dispatch, abstract or not (`Function::dispatch`), and the unit's overrides (`TranslationUnit::overrides`); take a call of a virtual function as dynamic unless a member access names the class (`dispatched_dynamically`, which the runtime scan asks too); admit a dynamic call only in a closed world and name its targets (`dispatch_of`, `open_dispatch`, `templated_override`). | `clang/src/dispatch.cpp`, `clang/src/bridge.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/call_objects.cpp` |
 | elaboration | Carry dispatch into VIR; refuse an unverified override where declared, `pure` and capabilities on a virtual function, and a body calling an unverified target. | `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/elaborate_contracts.cpp` |
 | obligations | Build the two substitution obligations of each override (`check_overrides`), refuse one that may write a place the overridden function may not, compare their measures, an abstract function's contract (`build_abstract`); rely on every dispatch target (`contracts_evaluation.cpp`); put every override a dispatched call may reach in its recursion group. | `compiler/obligations/src/contracts_overrides.cpp`, `compiler/obligations/src/contracts.cpp`, `compiler/obligations/src/contracts_evaluation.cpp` |
 | automation | Establish an abstract function with no conditions; explain a failed substitution. | `compiler/automation/src/composition.cpp`, `compiler/automation/src/evidence.cpp` |
@@ -989,7 +989,8 @@ an override                 owes P_base ==> P_over and, under P_base,
 an unverified override      of a verified function is refused where declared
 a pure virtual function     with no definition states a contract, no claim
 a dispatched call           owes P_static, supposes Q_static, relies on every
-                            override's contract
+                            override's contract; `b(x)` and `b[i]` on a virtual
+                            operator are such calls
 an open class               (external linkage, not final) refuses the call, but on
                             an object whose dynamic type the call shows: a
                             variable, a parameter, a member, or the object a
@@ -1011,6 +1012,7 @@ the program                 erases with virtual tables and symbols unchanged
 
 ```text
 tests/fixtures/virtual_functions.cpp               every accepted form
+tests/fixtures/virtual_operators.cpp               the same by a call written as an operator
 tests/fixtures/polymorphic_bases.cpp               bases with members, constructors, destructors
 tests/e2e/virtual_functions.sh                     counts, output, erasure in c++17/20/23/26
 tests/negative/virtual_functions.sh                every refusal, tests/fixtures/negative/virtual_*.cpp

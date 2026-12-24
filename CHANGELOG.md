@@ -1979,6 +1979,18 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   EXCEPT-001, EXCEPTCONCUR-002, CLASS-004, CLASS-005; `docs/TRUST.md`
   TCB-EXCEPT-002, TCB-OBJ-012; `e2e_exceptional_flow`,
   `negative_exceptional_flow`).
+- Soundness: a virtual `operator()` or `operator[]` called as an operator, `b(x)` or
+  `b[i]`, was taken to run the function the call resolves to, whatever the dynamic type
+  of `b`. An override no contract is checked for, in a class template, then ran in its
+  place: a function proven to return at most 5 returned 50, and a subscript proven to be
+  below 4 read past the end of an array. Nor was anything asked of an override that
+  writes its object in unsafe code, of one that throws, or of a recursion that such a
+  call closes. A call of a virtual function is now dispatched in every form but one, a
+  member access that names the class, such as `b.Base::operator()(x)`, so the operator
+  form is accepted and refused as the same call by name is. The trust report lists it
+  as a dynamic call too (`SPEC.md` CLASS-016 to CLASS-018, TUBOUND-001; `docs/TRUST.md`
+  TCB-DISPATCH-001; `e2e_virtual_functions`, `negative_virtual_functions`,
+  `e2e_trust_report_json`). Released 1.1.0 accepts these programs.
 - `cppl-format` read a `#define` continued by backslashes as its first line
   followed by code, so a verified declaration after a macro written over
   several lines was formatted as plain C++: its clauses were pulled onto the

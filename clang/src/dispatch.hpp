@@ -86,6 +86,13 @@ std::optional<std::string> open_dispatch(CXCursor method);
 // contract then describes its overrides and no body of its own.
 bool abstract_member(CXCursor method);
 
+// Whether `call`, a call of `callee`, runs the override that the dynamic type of
+// its object selects. Of a virtual function every call does but one that names
+// it by a member access with its class, `b.Base::f()` ([class.virtual]): one
+// written as an operator, `b(x)` or `b[i]`, does too, and so does one whose form
+// is not known here.
+bool dispatched_dynamically(CXCursor call, CXCursor callee);
+
 struct Signature;
 
 // Every override a call of virtual function `callee` may run in its place, by

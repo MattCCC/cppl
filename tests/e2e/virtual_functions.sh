@@ -2,7 +2,8 @@
 # SPEC: CONTRACT-014, CLASS-006, CLASS-013, CLASS-016, CLASS-017, CONTRACTCOMP-009
 # SPEC: BOUNDARYEX-007, CORPUS-031, CONSTRUCT-059, CONSTRUCT-146, CONSTRUCT-147
 #
-# Verified virtual functions (`fixtures/virtual_functions.cpp`): each is
+# Verified virtual functions (`fixtures/virtual_functions.cpp`), and virtual
+# operators called as operators (`fixtures/virtual_operators.cpp`): each is
 # verified against its own contract, each override is checked substitutable
 # for the function it overrides, and a call through a base is verified from
 # the base's contract. In every supported standard each contract is proven with
@@ -20,6 +21,7 @@ mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/virtual-functions.XXXXXX")
 
 expected=$'3 4 4\n5 6\n4 4\n4 4 5\n7 9\n1 0 6 0\n7 0'
+operators=$'5 6 6 7\n7 9 10 12\n3 7 9\n21 10 1 12\n13 13'
 
 # SPEC: CLASS-021, TERMINATION-005, TERMINATION-007
 cat > "$run/ranked.cpp" <<'CPP'
@@ -78,6 +80,25 @@ for standard in c++17 c++20 c++23 c++26; do
     test "$("$run/bases")" = $'16 4 7 10\n10 11'
     "$CLANG" "-std=$standard" -x c++-cpp-output "$run/bases.ii" -o "$run/bases-erased"
     test "$("$run/bases-erased")" = $'16 4 7 10\n10 11'
+    # SPEC: CONTRACT-014, CLASS-006, CLASS-016, CLASS-017, CLASS-020, CLASS-021, BOUNDARYEX-007
+    # Virtual operators called as operators, and operators nothing dispatches.
+    # A static call operator and a subscript with two indices begin with C++23.
+    contracts=20 calls=10
+    case "$standard" in c++23 | c++26) contracts=22 calls=11 ;; esac
+    "$CPPL" "-std=$standard" "$FIXTURES/virtual_operators.cpp" -o "$run/operators" \
+        --cppl-trust-report "--cppl-emit-projection=$run/operators.ii" > "$run/operators.report"
+    for line in "Function contracts proven: +$contracts" '  partial correctness only: +0' \
+        "Call preconditions proven: +$calls" 'Unresolved obligations: +0' 'Trusted external axioms: +0' \
+        'Unsafe regions: +0'; do
+        if ! grep -Eq "^$line\$" "$run/operators.report"; then
+            echo "virtual_operators ($standard) does not report '$line'" >&2
+            cat "$run/operators.report" >&2
+            exit 1
+        fi
+    done
+    test "$("$run/operators")" = "$operators"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/operators.ii" -o "$run/operators-erased"
+    test "$("$run/operators-erased")" = "$operators"
     "$CPPL" "-std=$standard" "$FIXTURES/virtual_functions.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +28' '  partial correctness only: +0' 'Call preconditions proven: +4' \

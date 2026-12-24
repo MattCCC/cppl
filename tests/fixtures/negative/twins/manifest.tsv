@@ -165,6 +165,7 @@ twin	verified_storage.cpp	negative/twins/verified_storage.cpp	error \[kernel-rej
 twin	written_proof.cpp	negative/twins/written_proof.cpp	error \[kernel-rejection\]: proof 'identity_is_its_own_inverse_holds' does not establish law 'identity	-	-
 twin	equivalence/virtual_functions.cpp	negative/twins/equivalence_virtual_functions.cpp	error \[kernel-rejection\]: override 'Exact::reading' requires more than 'Meter::reading', which it overrides	-	-
 covered	polymorphic_bases.cpp	negative/polymorphic_bases_claims.cpp	negative/virtual_functions.sh	-	-
+covered	virtual_operators.cpp	negative/virtual_operator_dispatch.cpp	negative/virtual_functions.sh	-	-
 twin	virtual_functions.cpp	negative/twins/virtual_functions.cpp	error \[kernel-rejection\]: override 'Cube::sides' does not guarantee the postcondition of 'Square::sides', which it overrides	-	-
 covered	case_split.cpp	negative/split_after_call.cpp	negative/case_splits.sh	-	-
 covered	case_split_helpers.cpp	negative/case_split_helpers.cpp	negative/case_splits.sh	-	-
