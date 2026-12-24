@@ -557,9 +557,13 @@ bool Walk::reaches_other_calls(std::size_t own) const {
     return false;
 }
 
+// Unsafe code that ran earlier on the path may hold the address of what a call
+// handed it, and write it where a call in this expression runs some (TRUST.md
+// TCB-UNSAFE-002).
 bool Walk::confined(const Touch& write) const {
     return !write.key.external && !escaped_.contains(write.key.storage) && !unconfined_.contains(write.key.storage) &&
-           clang_Cursor_isNull(write.declaration) == 0 && plain_storage(clang_getCursorType(write.declaration));
+           !locals_.kept.contains(write.key.storage) && clang_Cursor_isNull(write.declaration) == 0 &&
+           plain_storage(clang_getCursorType(write.declaration));
 }
 
 void Walk::finish() {
@@ -637,7 +641,26 @@ using effects::Evaluation;
 using effects::Use;
 using effects::Walk;
 
-std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor statement, const Locals& locals) {
+CXCursor evaluated_last(CXCursor statement, const std::vector<ChosenArm>& chosen) {
+    const CXCursorKind kind = clang_getCursorKind(statement);
+    const std::vector<CXCursor> parts = children_of(statement);
+    CXCursor value = statement;
+    if (kind == CXCursor_VarDecl) {
+        value = clang_Cursor_getVarDeclInitializer(statement);
+    } else if (kind == CXCursor_DeclStmt || kind == CXCursor_ReturnStmt || kind == CXCursor_CXXThrowExpr) {
+        value = parts.size() == 1 ? parts.front() : clang_getNullCursor();
+        if (kind == CXCursor_DeclStmt && clang_Cursor_isNull(value) == 0) {
+            return evaluated_last(value, chosen);
+        }
+    } else if (assigns(statement) && parts.size() == 2) {
+        value = parts[1];
+    }
+    return clang_Cursor_isNull(value) != 0 || clang_isExpression(clang_getCursorKind(value)) == 0
+               ? clang_getNullCursor()
+               : unwrapped(aggregates::copied_value(given_object(value, chosen)));
+}
+
+std::optional<SideEffects> BodyLowering::nested_effects(CXCursor statement, const Locals& locals) {
     Walk walk(locals, chosen_arms, escaped, unconfined, signature.cxx17_or_later, unsafe_effects);
     walk.verified = signature.verified;
     const CXCursorKind kind = clang_getCursorKind(statement);
@@ -679,7 +702,7 @@ std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor st
         const CXTypeKind result = clang_getCanonicalType(clang_getCursorResultType(returning)).kind;
         if (parts.size() != 1 || clang_Cursor_isNull(returning) != 0 || result == CXType_LValueReference ||
             result == CXType_RValueReference) {
-            return std::vector<EffectEvent>{};
+            return SideEffects{};
         }
         walk.whole = unwrapped(aggregates::copied_value(given_object(parts.front(), chosen_arms)));
         walk.visit(parts.front(), Use::Value, Evaluation::Always, false, 0);
@@ -702,13 +725,13 @@ std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor st
         walk.whole = strip_parens(statement);
         walk.visit(strip_parens(statement), Use::Other, Evaluation::Always, false, 0);
     } else {
-        return std::vector<EffectEvent>{};
+        return SideEffects{};
     }
     walk.finish();
     if (walk.refusal) {
         return reject(*walk.refusal);
     }
-    return std::move(walk.events);
+    return SideEffects{std::move(walk.events), statement, evaluated_last(statement, chosen_arms)};
 }
 
 // A loop's condition is evaluated once each iteration, where the loop's head
@@ -716,16 +739,15 @@ std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor st
 // `switch` once, before either branch or any comparison; its effects are
 // lowered before it as a statement's are. A loop counts what its condition
 // writes among the places it carries.
-std::optional<std::vector<EffectEvent>> BodyLowering::condition_effects(CXCursor condition, const Locals& locals) {
+std::optional<SideEffects> BodyLowering::condition_effects(CXCursor condition, const Locals& locals) {
     return value_effects(condition, condition, locals);
 }
 
 // The side effects inside `value`, a full-expression read for its value, whose
 // lowering evaluates `whole`, itself or the value it copies, after them.
-std::optional<std::vector<EffectEvent>> BodyLowering::value_effects(CXCursor value, CXCursor whole,
-                                                                    const Locals& locals) {
+std::optional<SideEffects> BodyLowering::value_effects(CXCursor value, CXCursor whole, const Locals& locals) {
     if (clang_Cursor_isNull(value) != 0 || clang_isExpression(clang_getCursorKind(value)) == 0) {
-        return std::vector<EffectEvent>{};
+        return SideEffects{};
     }
     Walk walk(locals, chosen_arms, escaped, unconfined, signature.cxx17_or_later, unsafe_effects);
     walk.verified = signature.verified;
@@ -735,7 +757,7 @@ std::optional<std::vector<EffectEvent>> BodyLowering::value_effects(CXCursor val
     if (walk.refusal) {
         return reject(*walk.refusal);
     }
-    return std::move(walk.events);
+    return SideEffects{std::move(walk.events), value, walk.whole};
 }
 
 } // namespace cppl::clangbridge::detail

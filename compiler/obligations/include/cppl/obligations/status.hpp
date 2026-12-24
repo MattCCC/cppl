@@ -40,6 +40,12 @@ std::string describe(Status status);
                                                       const std::vector<TrustedPremise>& premises,
                                                       const std::string& reason);
 
+// Why values the claim of `obligation` reads hold nothing stated before unsafe
+// code ran that may have written them, each reason once: those the claim itself
+// names or, where it names none, those a fact it rests on relates to what it
+// names. For a diagnostic of a claim that is not proven (SPEC.md VERIFIED-042).
+[[nodiscard]] std::vector<std::string> lost_facts(const Obligation& obligation);
+
 // The outcome of one obligation.
 //
 // `Proven` cannot be constructed without a kernel Acceptance, and the

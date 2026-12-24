@@ -327,7 +327,7 @@ std::optional<Expr> BodyLowering::lower_ghost_declaration(const std::vector<CXCu
         const auto replay = [&](const Locals& state) {
             return lower_ghost_declaration(declared, index, next, state, depth + 1);
         };
-        return lower_selection(*selected, replay, locals, depth);
+        return lower_selection(*selected, declared[index], replay, locals, depth);
     }
     // The places one declarator reads are bound around it and what follows, as
     // a statement's are.

@@ -11,6 +11,7 @@
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/source/digest.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/verifier_semantics.hpp"
 #include "target.hpp"
 
@@ -485,6 +486,20 @@ obligations::Imports read_imports(const std::vector<std::string>& paths, const a
         imports.refused.push_back(std::move(entry));
     }
     return imports;
+}
+
+std::vector<clangbridge::Selection::RecordedFunction> recorded_functions(const obligations::Imports& imports) {
+    std::vector<clangbridge::Selection::RecordedFunction> functions;
+    functions.reserve(imports.entries.size());
+    for (const obligations::ImportedEntry& imported : imports.entries) {
+        clangbridge::Selection::RecordedFunction recorded{imported.entry.symbol, std::nullopt};
+        if (!imported.entry.unsafe.empty()) {
+            const artifact::UnsafeBlock& block = imported.entry.unsafe.front();
+            recorded.unsafe = source::SourceLocation{block.file, block.line, block.column};
+        }
+        functions.push_back(std::move(recorded));
+    }
+    return functions;
 }
 
 std::expected<std::vector<std::string>, std::string> files_read(const std::string& clang,

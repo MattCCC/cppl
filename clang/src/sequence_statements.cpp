@@ -5,7 +5,6 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
-#include "expressions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
@@ -140,27 +139,30 @@ std::optional<Expr> BodyLowering::lower_sequence_statement(const SequenceCall& c
 
     std::optional<Expr> pushed;
     if (pushed_argument) {
-        if (!materialize(*pushed_argument, state)) {
+        pushed = operand_value(*pushed_argument, state);
+        if (!pushed) {
             return std::nullopt;
         }
-        pushed = build_expression(*pushed_argument, signature, state, 0);
         if (!std::holds_alternative<Unsupported>(pushed->node) && !same_modeled_value(element_type, pushed->type)) {
             return reject("pushing '" + pushed->type.spelling + "' into '" + name + "' of element type '" +
                           element_type.spelling + "' is a conversion that is not modeled");
         }
     }
-    std::vector<Expr> arguments{read_root(state, *root, statement), read_root(state, *root, statement)};
+    std::optional<Expr> reserved;
     if (count_argument) {
-        if (!materialize(*count_argument, state)) {
+        reserved = operand_value(*count_argument, state);
+        if (!reserved) {
             return std::nullopt;
         }
-        Expr count = build_expression(*count_argument, signature, state, 0);
-        if (!std::holds_alternative<Unsupported>(count.node) &&
-            !same_modeled_value(state[*root].type.projections.front(), count.type)) {
-            return reject("reserving '" + count.type.spelling + "' elements of '" + name +
+        if (!std::holds_alternative<Unsupported>(reserved->node) &&
+            !same_modeled_value(state[*root].type.projections.front(), reserved->type)) {
+            return reject("reserving '" + reserved->type.spelling + "' elements of '" + name +
                           "' is a conversion to its size type that is not modeled");
         }
-        arguments.push_back(std::move(count));
+    }
+    std::vector<Expr> arguments{read_root(state, *root, statement), read_root(state, *root, statement)};
+    if (reserved) {
+        arguments.push_back(std::move(*reserved));
     }
     if (source) {
         arguments.push_back(read_root(state, *source, statement));
@@ -185,6 +187,11 @@ std::optional<Expr> BodyLowering::lower_sequence_statement(const SequenceCall& c
             if (std::ranges::find(invalidated, changed) == invalidated.end()) {
                 invalidated.push_back(changed);
             }
+        }
+        // What unsafe code may reach of the storage it takes over, it reaches
+        // from here on under this container's name.
+        if (held_where_made(state[*root].declaration, statement, state)) {
+            keep_object(state[*root].declaration, state);
         }
     }
     Type nothing;
@@ -399,26 +406,33 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
                     (count == 2 && (formal(1).kind == CXType_Char_S || formal(1).kind == CXType_Char_U)))) {
             // `S v(n)` holds `n` value-initialized elements; `S v(n, x)` holds
             // `n` copies of `x`. Either value enters the element type.
-            if (!materialize(constructed->arguments[0], declaring)) {
+            // C++ orders neither argument before the other.
+            if (!begin_unordered(initializer, clang_getNullCursor(), declaring, Parts::Operands)) {
                 return std::nullopt;
             }
-            Expr size = build_expression(constructed->arguments[0], signature, declaring, 0);
-            if (!std::holds_alternative<Unsupported>(size.node) && !same_modeled_value(length, size.type)) {
-                return reject("the length of '" + name + "' is '" + size.type.spelling +
+            std::optional<Expr> size = operand_value(constructed->arguments[0], declaring);
+            if (!size) {
+                return std::nullopt;
+            }
+            if (!std::holds_alternative<Unsupported>(size->node) && !same_modeled_value(length, size->type)) {
+                return reject("the length of '" + name + "' is '" + size->type.spelling +
                               "', a conversion to its size type that is not modeled");
             }
-            arguments.push_back(std::move(size));
+            arguments.push_back(std::move(*size));
             if (count == 2) {
-                if (!materialize(constructed->arguments[1], declaring)) {
+                std::optional<Expr> fill = operand_value(constructed->arguments[1], declaring);
+                if (!fill) {
                     return std::nullopt;
                 }
-                Expr fill = build_expression(constructed->arguments[1], signature, declaring, 0);
-                if (!std::holds_alternative<Unsupported>(fill.node) && !same_modeled_value(element_type, fill.type)) {
+                if (!std::holds_alternative<Unsupported>(fill->node) && !same_modeled_value(element_type, fill->type)) {
                     return reject("the fill value of '" + name + "' is a conversion that is not modeled");
                 }
-                charged.emplace_back(std::move(fill), element_type);
+                charged.emplace_back(std::move(*fill), element_type);
             } else if (scalar_type(element_type)) {
                 charged.emplace_back(scalar_constant(element_type, 0, written_initializer), element_type);
+            }
+            if (!end_unordered(declaring)) {
+                return std::nullopt;
             }
         } else if (family == K::String && count == 1 &&
                    clang_getCursorKind(strip_parens(constructed->arguments.front())) == CXCursor_StringLiteral) {

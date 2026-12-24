@@ -109,6 +109,10 @@ std::optional<Expr> BodyLowering::lower_braced(CXCursor list, const std::string&
         return reject("'" + written + "' of type '" + type.spelling +
                       "' is not assembled from the members its braced list initializes");
     }
+    // The arguments of a pair or a tuple have been read (`initial_value`).
+    if (!locals.unordered.has_value() && !end_unordered(state)) {
+        return std::nullopt;
+    }
     std::optional<Expr> body = rest(std::move(*whole), state);
     if (!body) {
         return std::nullopt;

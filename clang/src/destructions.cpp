@@ -21,6 +21,7 @@
 #include <optional>
 #include <ranges>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -264,8 +265,6 @@ std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLower
                 return unmodeled("it is not defined in this translation unit");
             if (!std::ranges::contains(*signature.verified, physical_offset(target)))
                 return unmodeled("it is not verified");
-            if (writes_unsafely(signature.unsafe_effects, target))
-                return unmodeled("its unsafe code may write storage its contract does not name");
             auto receiver = receiver_of(target, refinements);
             if (!receiver)
                 return std::unexpected(receiver.error());
@@ -480,6 +479,13 @@ std::optional<Expr> BodyLowering::run_destruction(const std::vector<DestructionS
         return then(locals);
     if (index > steps.size() || clang_Cursor_isNull(root) || steps.size() > kMaxExpressionDepth)
         return reject("malformed destruction plan");
+    return forming(clang_Cursor_isNull(at) ? root : at,
+                   [&] { return run_destruction_step(steps, index, root, locals, at, then); });
+}
+
+std::optional<Expr> BodyLowering::run_destruction_step(const std::vector<DestructionStep>& steps, std::size_t index,
+                                                       CXCursor root, const Locals& locals, CXCursor at,
+                                                       const Branch& then) {
     const auto& step = steps[index];
     const auto where = clang_Cursor_isNull(at) ? root : at;
     const auto receiver = receiver_of(step.destructor, refinements);
@@ -508,6 +514,12 @@ std::optional<Expr> BodyLowering::run_destruction(const std::vector<DestructionS
         call.arguments.push_back(std::move(read));
         after[*entry].destroyed = true;
     }
+    // Unsafe code the destructor runs may change whatever it reaches, the rest
+    // of the object it is part of included.
+    if (runs_unsafe && unsafe_effects->of(step.destructor))
+        keep_object(root, after);
+    if (!run_unsafely(where, step.destructor, after))
+        return std::nullopt;
     auto rest = run_destruction(steps, index + 1, root, after, at, then);
     if (!rest)
         return std::nullopt;
@@ -575,13 +587,34 @@ std::optional<Expr> BodyLowering::returning(Expr value, const Locals& locals, CX
             return finish_return(value, state, at);
         });
     }
+    // Unsafe code of a destructor that runs now may write the returned object
+    // where such code holds its address: C++ may make it in place of the local it
+    // is returned from, and a call returned makes it ([class.copy.elision]).
+    std::optional<std::string> written;
+    if (runs_unsafe && value.type.kind == TypeKind::Value) {
+        std::unordered_set<unsigned> held = locals.kept.declarations();
+        held.insert(escaped.begin(), escaped.end());
+        for (const Destruction& scheduled : destructions) {
+            const auto step = std::ranges::find_if(
+                scheduled.steps, [&](const DestructionStep& run) { return unsafe_effects->of(run.destructor); });
+            if (!written.has_value() && step != scheduled.steps.end() &&
+                live_entry(locals, scheduled.declaration).has_value() && unsafe_effects->returns_held(at, held)) {
+                written = change_by(unsafe_effects->run_of(at, step->destructor), "the returned object");
+            }
+        }
+    }
     const std::uint32_t version = next_version++;
     Expr read;
     read.type = value.type;
     read.location = value.location;
     read.node = PlaceRef{version, anonymous_place("return value")};
     std::optional<Expr> body = leave_scopes(nullptr, locals, at, [&](const Locals& state) -> std::optional<Expr> {
-        return finish_return(read, state, at);
+        if (!written.has_value()) {
+            return finish_return(read, state, at);
+        }
+        return with_unknown(
+            read.type, "return value", *written, at,
+            [&](Expr left) { return finish_return(std::move(left), state, at); }, *written);
     });
     if (!body) {
         return std::nullopt;

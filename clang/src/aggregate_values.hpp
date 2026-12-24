@@ -181,6 +181,7 @@ struct ArgumentGroup {
     std::optional<std::vector<std::size_t>> base;
     Type type;             // the struct's, as the parameter is declared at
     bool writable = false; // bound by a reference the callee may write through
+    bool constant = false; // part of a complete `const` object, which no code may write
 };
 
 // The group of places a struct expression designates, when this body tracks

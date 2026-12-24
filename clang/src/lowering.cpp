@@ -11,6 +11,7 @@
 #include "places.hpp"
 #include "signature.hpp"
 #include "types.hpp"
+#include "unsafe.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -73,7 +74,7 @@ std::size_t return_paths(const Expr& expression) {
 // write this body never modeled can reach. Widening any of these means
 // establishing the accounting first, never relaxing the test.
 bool BodyLowering::confined_element(const Local& entry) const {
-    return entry.symbolic && !entry.is_deref() && !entry.external &&
+    return entry.symbolic && !entry.is_deref() && !entry.external && !entry.held &&
            !unconfined.contains(clang_hashCursor(entry.declaration));
 }
 
@@ -84,7 +85,14 @@ Expr BodyLowering::bind_formed_derefs(Expr body, CXCursor at) {
     // A bound owed of an earlier place may read what this statement binds.
     std::ranges::stable_partition(formed_derefs, [](const Local& entry) { return !entry.bound_only; });
     for (const Local& entry : std::ranges::reverse_view(formed_derefs)) {
-        if (!entry.bound_only) {
+        // A place unsafe code left at a version of its own owes nothing more.
+        if (entry.left.has_value()) {
+            body = bind_left(entry, std::move(body), at);
+            continue;
+        }
+        if (!entry.bound_only && torn.contains(entry.version)) {
+            body = bind_left(entry, std::move(body), at);
+        } else if (!entry.bound_only) {
             Locals one{entry};
             // An element selected at a term among places this body tracks is
             // the one its indices select (`selected_value`); any other is caller
@@ -150,8 +158,9 @@ void BodyLowering::owe_bound(Expr index, Expr extent) {
 // `parameter`. `writable` does not entail `readable` and `readable` does
 // not entail `writable`: an output buffer may be written and not read
 // (RFC 0014 §3).
-const StatedCapability* BodyLowering::granted_capability(std::uint32_t parameter, Capability::Kind kind) const {
-    if (capabilities == nullptr || revoked_by.has_value()) {
+const StatedCapability* BodyLowering::granted_capability(const Locals& state, std::uint32_t parameter,
+                                                         Capability::Kind kind) const {
+    if (capabilities == nullptr || state.revoked.has_value()) {
         return nullptr;
     }
     // A capability stated under `p == nullptr ||` is held only on a route that
@@ -163,22 +172,21 @@ const StatedCapability* BodyLowering::granted_capability(std::uint32_t parameter
     return at == capabilities->end() ? nullptr : &*at;
 }
 
-bool BodyLowering::granted(std::uint32_t parameter, Capability::Kind kind) const {
-    return granted_capability(parameter, kind) != nullptr;
+bool BodyLowering::granted(const Locals& state, std::uint32_t parameter, Capability::Kind kind) const {
+    return granted_capability(state, parameter, kind) != nullptr;
 }
 
 // Why dereferencing pointer parameter `spelling` is refused for want of the
 // capability `required`.
-std::string BodyLowering::capability_refusal(const std::string& spelling, Capability::Kind required) const {
+std::string BodyLowering::capability_refusal(const Locals& state, const std::string& spelling,
+                                             Capability::Kind required) const {
     const bool writing = required == Capability::Kind::Writable;
     const bool nullable = capabilities != nullptr && std::ranges::any_of(*capabilities, [&](const auto& stated) {
                               return stated.nullable && stated.kind == required && stated.spelling == spelling;
                           });
     return std::string(writing ? "writing through '" : "reading '") + spelling + "' requires '" +
            (writing ? "writable(" : "readable(") + spelling + ")', " +
-           (revoked_by.has_value()
-                ? "which no longer holds after the unsafe block at " + revoked_by->file + ":" +
-                      std::to_string(revoked_by->line) + ": what that block did to the storage was not checked"
+           (state.revoked.has_value() ? revocation(*state.revoked)
             : nullable ? "which the contract states only where '" + spelling + "' is not null, and no test of '" +
                              spelling + " != nullptr' leads here"
                        : "which was not established; 'p != nullptr' does not imply it");

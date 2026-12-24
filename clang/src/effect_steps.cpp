@@ -7,11 +7,13 @@
 #include "nested_effects.hpp"
 #include "places.hpp"
 #include "statements.hpp"
+#include "unsafe.hpp"
 
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -29,24 +31,37 @@ std::optional<Expr> BodyLowering::lower_loop_condition(CXCursor condition, const
                                                        const Locals& locals, unsigned depth) {
     const Decide decide = [&](const Branch& taken, const Branch& untaken,
                               const Locals& entered) -> std::optional<Expr> {
-        const std::optional<std::vector<EffectEvent>> events = condition_effects(condition, entered);
-        if (!events) {
+        const std::optional<SideEffects> effects = condition_effects(condition, entered);
+        if (!effects) {
             return std::nullopt;
         }
-        if (events->empty()) {
+        if (effects->events.empty()) {
             return lower_condition(condition, taken, untaken, entered, depth);
         }
-        return lower_effects(*events, 0, entered, depth, [&](const Locals& state) {
+        return lower_effects(*effects, entered, depth, [&](const Locals& state) {
             return lower_condition(condition, taken, untaken, state, depth + 1);
         });
     };
     return lower_deciding(condition, next, locals, depth, when_true, when_false, decide);
 }
 
-// The effects `events` lists from `index` on, each lowered as its own step in
-// the order listed, then `finish`, which reads what each yielded.
-std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& events, std::size_t index,
-                                                const Locals& locals, unsigned depth, const Branch& finish) {
+// The effects a full-expression holds, each lowered as its own step in the order
+// listed, then `finish`, which reads what each yielded. A call of it that runs
+// unsafe code and is no step itself may run between any two of them.
+std::optional<Expr> BodyLowering::lower_effects(const SideEffects& effects, const Locals& locals, unsigned depth,
+                                                const Branch& finish) {
+    return forming(effects.expression, [&]() -> std::optional<Expr> {
+        Locals state = locals;
+        if (!begin_unordered(effects.expression, effects.whole, state, Parts::Steps)) {
+            return std::nullopt;
+        }
+        return lower_effects_from(effects.events, 0, state, depth, finish);
+    });
+}
+
+// Those of `events` from `index` on.
+std::optional<Expr> BodyLowering::lower_effects_from(const std::vector<EffectEvent>& events, std::size_t index,
+                                                     const Locals& locals, unsigned depth, const Branch& finish) {
     if (depth > kMaxExpressionDepth) {
         return reject("an expression with side effects inside it nests deeper than the bridge allows");
     }
@@ -54,9 +69,20 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
         return finish(locals);
     }
     const EffectEvent& event = events[index];
-    const auto yielding = [&](const Locals& state, Expr value) -> std::optional<Expr> {
+    // What follows the step, which left `left`. A write of an object, and the
+    // body of a closure, are ordered as a whole against such calls, so a step
+    // that ended the region goes on in it.
+    const auto after_step = [&](const Locals& left, const Branch& rest) -> std::optional<Expr> {
+        if (!locals.unordered.has_value()) {
+            return rest(left);
+        }
+        Locals state = left;
+        state.unordered = locals.unordered;
+        return stay_unordered(state) ? rest(state) : std::nullopt;
+    };
+    const auto yield = [&](const Locals& state, Expr value) -> std::optional<Expr> {
         chosen_arms.push_back(ChosenArm{event.cursor, std::nullopt, std::move(value), true, false});
-        std::optional<Expr> rest = lower_effects(events, index + 1, state, depth + 1, finish);
+        std::optional<Expr> rest = lower_effects_from(events, index + 1, state, depth + 1, finish);
         const bool read = chosen_arms.back().read;
         chosen_arms.pop_back();
         // An element read before a later element's effect must be what the
@@ -91,6 +117,24 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
                           "own");
         }
         return rest;
+    };
+    // Unsafe code of a call that makes an object here may keep its address, and
+    // another such call write it before the expression reads it.
+    const bool held = locals.unordered.has_value() && locals.unordered->several &&
+                      (event.kind == EffectEvent::Kind::Member || event.kind == EffectEvent::Kind::Braced) &&
+                      unsafe_effects->holds_made(event.cursor);
+    const auto yielding = [&](const Locals& left, Expr value) -> std::optional<Expr> {
+        return after_step(left, [&](const Locals& state) -> std::optional<Expr> {
+            if (!held) {
+                return yield(state, std::move(value));
+            }
+            Type type = value.type;
+            type.refinements.clear();
+            const std::string made = "the object a call that runs unsafe code makes in this expression";
+            return with_unknown(
+                type, made, made, event.cursor, [&](Expr unknown) { return yield(state, std::move(unknown)); },
+                change_by(locals.unordered->run, made));
+        });
     };
     // A checked arithmetic builtin writes the object it is handed the address
     // of and yields whether its result overflowed (overflow_builtins.cpp).
@@ -134,12 +178,10 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
         });
     }
     // A temporary a verified constructor makes yields the object's value, its
-    // places staying its own (constructed_objects.cpp).
+    // places staying its own (constructed_objects.cpp). What unsafe code that
+    // may run after the construction leaves in them is read there already.
     if (event.kind == EffectEvent::Kind::Constructed) {
-        return forming(event.cursor, [&] {
-            return lower_temporary(event.cursor, locals, depth,
-                                   [&](const Locals& made, Expr value) { return yielding(made, std::move(value)); });
-        });
+        return forming(event.cursor, [&] { return lower_temporary(event.cursor, locals, depth, yield); });
     }
     return forming(event.cursor, [&]() -> std::optional<Expr> {
         // The comma's right operand runs only after the left's effects.
@@ -158,11 +200,12 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
             return std::nullopt;
         }
         if (event.kind == EffectEvent::Kind::Discard) {
+            const Branch following = [&](const Locals& after) {
+                return lower_effects_from(events, index + 1, after, depth + 1, finish);
+            };
             return sequence_evaluated(event.cursor, std::move(*value),
                                       anonymous_place("the discarded operand of a comma"), state, invalidated,
-                                      [&](const Locals& owed, const Expr&) {
-                                          return lower_effects(events, index + 1, owed, depth + 1, finish);
-                                      });
+                                      [&](const Locals& owed, const Expr&) { return after_step(owed, following); });
         }
         // A call computing an index or a braced member is always a step.
         // Other operands that only read storage can yield the read directly.

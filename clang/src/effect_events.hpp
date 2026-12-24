@@ -2,6 +2,7 @@
 
 #include <clang-c/Index.h>
 #include <cstdint>
+#include <vector>
 
 namespace cppl::clangbridge::detail {
 
@@ -34,5 +35,14 @@ struct EffectEvent {
 
 // Whether `event` makes an object nothing else in the expression names.
 [[nodiscard]] bool makes_object(const EffectEvent& event);
+
+// The side effects inside the full-expression `expression`, in that order, and
+// the call or the construction evaluated after all of them, `whole`, where the
+// statement that holds it lowers it as a step of its own.
+struct SideEffects {
+    std::vector<EffectEvent> events = {};
+    CXCursor expression = clang_getNullCursor();
+    CXCursor whole = clang_getNullCursor();
+};
 
 } // namespace cppl::clangbridge::detail

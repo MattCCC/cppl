@@ -419,7 +419,8 @@ no longer stand at the positions an access numbers members by, and tracking the
 object anyway once put the place of `s.b` where an access to `s.a` resolved: a
 claim false at run time was proven (`negative/member_numbering_gap.cpp`). Such
 an object's modeled members are still read by name, as projections of the value
-it arrived with (`fixtures/untracked_members.cpp`).
+it arrived with, until unsafe code runs, which may hold its address
+(`fixtures/untracked_members.cpp`, `negative/unsafe_reach/places.cpp`).
 
 ## Refinement crossings
 

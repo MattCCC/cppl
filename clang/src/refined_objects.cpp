@@ -310,6 +310,7 @@ void BodyLowering::hold_refinement(const RefinedElement& element, Local whole, c
         })) {
         return;
     }
+    whole.held = state.kept.contains(clang_hashCursor(whole.declaration));
     if (leaves.empty() || !confined_element(whole) || !std::ranges::all_of(leaves, &Local::assigned)) {
         return;
     }

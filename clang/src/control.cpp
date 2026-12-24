@@ -126,6 +126,9 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
         return reject("more than " + std::to_string(kMaxExpressionDepth) +
                       " nested or consecutive statements on one path are not modeled");
     }
+    if (locals.unordered.has_value()) {
+        return once_ordered(locals, [&](const Locals& ended) { return lower_statements(from, ended, depth); });
+    }
     // A statement being lowered with an exceptional continuation is told what
     // it has written on its way here (unwinding.cpp).
     Paused paused;
@@ -308,18 +311,18 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         const auto replay = [&](const Locals& state) {
             return forming(statement, [&] { return lower_statement_form(statement, next, state, depth + 1); });
         };
-        return lower_selection(*selected, replay, locals, depth);
+        return lower_selection(*selected, statement, replay, locals, depth);
     }
     // Side effects inside the statement's expressions are lowered first, each
     // as a write of its own (nested_effects.cpp). A comma that is the whole
     // statement is two statements, below.
     if (kind != CXCursor_BinaryOperator || clang_getCursorBinaryOperatorKind(statement) != CXBinaryOperator_Comma) {
-        const std::optional<std::vector<EffectEvent>> effects = nested_effects(statement, locals);
+        const std::optional<SideEffects> effects = nested_effects(statement, locals);
         if (!effects) {
             return std::nullopt;
         }
-        if (!effects->empty()) {
-            return lower_effects(*effects, 0, locals, depth, [&](const Locals& state) {
+        if (!effects->events.empty()) {
+            return lower_effects(*effects, locals, depth, [&](const Locals& state) {
                 return lower_statement(statement, next, state, depth + 1);
             });
         }
@@ -374,9 +377,12 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     if (const auto input = empty_assembly_input(statement)) {
         // The register value is discarded, but computing it owes every
         // ordinary defined-behavior obligation on this path.
-        Expr value = build_expression(*input, signature, locals, 0);
+        Locals state = locals;
+        if (!begin_unordered(*input, clang_getNullCursor(), state))
+            return std::nullopt;
+        Expr value = build_expression(*input, signature, state, 0);
         const auto version = next_version++;
-        auto body = lower_statements(next, locals, depth + 1);
+        auto body = lower_statements(next, state, depth + 1);
         if (!body)
             return std::nullopt;
         return bind(version, anonymous_place("assembly input"), std::move(value), std::move(*body), statement);
@@ -591,8 +597,8 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
             return lower_condition(value, when_true, when_false, locals, depth + 1, if_condition, route_effects);
         }
         // The only implicit arms are the short-circuit results.
-        return clang_getCursorBinaryOperatorKind(condition) == CXBinaryOperator_LOr ? when_true(locals)
-                                                                                    : when_false(locals);
+        return once_ordered(locals, clang_getCursorBinaryOperatorKind(condition) == CXBinaryOperator_LOr ? when_true
+                                                                                                         : when_false);
     }
     if (kind == CXCursor_ParenExpr) {
         const auto inner = children_of(condition);
@@ -637,12 +643,12 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
     // are lowered on the route that evaluates it, in the order C++ evaluates
     // them, before it (SPEC.md EXPR-015, ARITH-017).
     if (route_effects) {
-        const std::optional<std::vector<EffectEvent>> events = condition_effects(condition, locals);
-        if (!events) {
+        const std::optional<SideEffects> effects = condition_effects(condition, locals);
+        if (!effects) {
             return std::nullopt;
         }
-        if (!events->empty()) {
-            return lower_effects(*events, 0, locals, depth, [&](const Locals& state) {
+        if (!effects->events.empty()) {
+            return lower_effects(*effects, locals, depth, [&](const Locals& state) {
                 return lower_condition(condition, when_true, when_false, state, depth + 1);
             });
         }
@@ -655,9 +661,14 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
     // reach it and nowhere else.
     return forming(condition, [&]() -> std::optional<Expr> {
         Locals state = locals;
-        if (!signature.clause && !form_places(condition, state))
+        if (!begin_unordered(condition, clang_getNullCursor(), state) ||
+            (!signature.clause && !form_places(condition, state)))
             return std::nullopt;
         Expr value = runtime_value(build_expression(condition, signature, state, 0), signature.clause);
+        keep_handed(condition, state);
+        // The branch, or the other operand of `&&` or `||`, runs after it.
+        if (!end_unordered(state))
+            return std::nullopt;
         // The route a test of a pointer parameter against `nullptr` leads to
         // where it is not null holds what the contract states of it there
         // (SPEC.md VERIFIED-046).
@@ -699,7 +710,7 @@ std::optional<Expr> BodyLowering::lower_writing_leaf(CXCursor leaf, const Branch
         Locals state = locals;
         std::vector<std::size_t> invalidated;
         std::optional<Expr> value = evaluate(leaf, state, invalidated);
-        if (!value)
+        if (!value || !end_unordered(state))
             return std::nullopt;
         std::optional<Expr> taken = when_true(state);
         std::optional<Expr> untaken = taken ? when_false(state) : std::nullopt;
@@ -824,15 +835,14 @@ std::optional<Expr> BodyLowering::lower_branch(CXCursor statement, const std::ve
     const Decide decide = [&](const Branch& taken, const Branch& untaken,
                               const Locals& entered) -> std::optional<Expr> {
         const bool routes = splits_routes(parts[0]);
-        const std::optional<std::vector<EffectEvent>> events =
-            routes ? std::vector<EffectEvent>{} : condition_effects(parts[0], entered);
-        if (!events) {
+        const std::optional<SideEffects> effects = routes ? SideEffects{} : condition_effects(parts[0], entered);
+        if (!effects) {
             return std::nullopt;
         }
-        if (events->empty()) {
+        if (effects->events.empty()) {
             return lower_condition(parts[0], taken, untaken, entered, depth, true, routes);
         }
-        return lower_effects(*events, 0, entered, depth, [&](const Locals& state) {
+        return lower_effects(*effects, entered, depth, [&](const Locals& state) {
             return lower_condition(parts[0], taken, untaken, state, depth + 1, true);
         });
     };

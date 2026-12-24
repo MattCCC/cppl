@@ -144,6 +144,10 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
                       "', whose unsafe code may write storage it is handed by reference to const, and what a "
                       "construction leaves there is not modeled (TRUST.md TCB-UNSAFE-004)");
     }
+    const bool last = !state.evaluates_more();
+    if (!begin_unordered(construction, construction, state, Parts::Operands)) {
+        return std::nullopt;
+    }
     for (int position = 0; position < count; ++position) {
         const CXCursor argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(position));
         if (names(argument, declaration)) {
@@ -153,13 +157,16 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
         }
         if (is_default_argument(argument)) {
             passed.push_back(lower_default_argument(construction, constructor, static_cast<unsigned>(position),
-                                                    argument, signature, depth));
+                                                    argument, signature, state, depth));
             continue;
         }
         if (!form_places(argument, state)) {
             return std::nullopt;
         }
         passed.push_back(runtime_value(build_expression(argument, signature, state, 0, false), signature.clause));
+    }
+    if (last && !end_unordered(state)) {
+        return std::nullopt;
     }
     // The object's places as the call enters: storage nothing has given a value.
     Locals before = state;
@@ -214,7 +221,17 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
         declaring.push_back(std::move(flag));
     }
 
-    std::optional<Expr> body = rest(declaring);
+    // Unsafe code the constructor runs may keep the address of the object and
+    // of what it is handed, and change what it reaches beside them.
+    Locals after = declaring;
+    keep_handed(construction, after);
+    if (runs_unsafe && unsafe_effects->of(constructor)) {
+        keep_object(declaration, after);
+    }
+    if (last ? !run_unsafely(construction, constructor, after, before.versions()) : !stay_unordered(after)) {
+        return std::nullopt;
+    }
+    std::optional<Expr> body = rest(after);
     if (!body) {
         return std::nullopt;
     }

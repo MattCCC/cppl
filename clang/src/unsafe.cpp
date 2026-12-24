@@ -4,7 +4,6 @@
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
 #include "closures.hpp"
-#include "constructors.hpp"
 #include "continuation.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -16,7 +15,7 @@
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
-#include "symbols.hpp"
+#include "types.hpp"
 #include "write_scan.hpp"
 
 #include <algorithm>
@@ -25,8 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <iterator>
-#include <map>
+#include <functional>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -47,31 +45,6 @@ using bridge::strip_parens;
 using bridge::take;
 
 namespace {
-
-// The functions a definition calls, by Clang's resolution of each call in it.
-// A call Clang leaves overloaded names every candidate.
-std::vector<CXCursor> called_functions(CXCursor definition) {
-    std::vector<CXCursor> called;
-    clang_visitChildren(
-        definition,
-        [](CXCursor cursor, CXCursor, CXClientData data) {
-            if (clang_getCursorKind(cursor) != CXCursor_CallExpr) {
-                return CXChildVisit_Recurse;
-            }
-            auto& found = *static_cast<std::vector<CXCursor>*>(data);
-            const CXCursor referenced = clang_getCursorReferenced(cursor);
-            if (clang_getCursorKind(referenced) == CXCursor_OverloadedDeclRef) {
-                for (unsigned index = 0; index < clang_getNumOverloadedDecls(referenced); ++index) {
-                    found.push_back(clang_getOverloadedDecl(referenced, index));
-                }
-            } else if (clang_Cursor_isNull(referenced) == 0) {
-                found.push_back(referenced);
-            }
-            return CXChildVisit_Recurse;
-        },
-        &called);
-    return called;
-}
 
 unsigned file_offset(CXSourceLocation location) {
     unsigned offset = 0;
@@ -110,7 +83,12 @@ std::expected<Expr, std::string> unknown_value(const Type& type, const std::stri
         return std::unexpected("the value would have to satisfy the refinement '" + type.refinements.front().name +
                                "', which nothing establishes of it");
     }
-    if (scalar) {
+    // A sum or a container is held as one value.
+    using K = source::RepresentationKind;
+    const bool whole = type.kind == TypeKind::Value && !carries_refinement(type) &&
+                       (aggregates::held_whole(type) || type.representation.kind == K::Vector ||
+                        type.representation.kind == K::String);
+    if (scalar || whole) {
         Place place = BodyLowering::anonymous_place(spelling);
         value.node = PlaceRef{next, place};
         leaves.push_back(UnknownVersion{next++, std::move(place), type, {}});
@@ -309,81 +287,6 @@ bool library_const_subscript(CXCursor callee) {
 
 } // namespace
 
-UnsafeEffects::UnsafeEffects(std::string prefix, const std::vector<std::string>& imported)
-    : prefix_(std::move(prefix)),
-      imported_(imported.begin(), imported.end()) {}
-
-bool UnsafeEffects::of(CXCursor callee) {
-    const std::string key = key_of(callee);
-    if (const auto known = known_.find(key); known != known_.end()) {
-        return known->second;
-    }
-    struct Node {
-        bool effects = false;
-        std::vector<std::string> callees;
-    };
-    std::map<std::string, Node> nodes;
-    std::vector<CXCursor> pending{callee};
-    while (!pending.empty()) {
-        const CXCursor current = pending.back();
-        pending.pop_back();
-        const std::string current_key = key_of(current);
-        if (nodes.contains(current_key) || known_.contains(current_key)) {
-            continue;
-        }
-        Node& node = nodes[current_key];
-        // A function Clang gives no identity cannot be told apart from one
-        // that holds an unsafe block.
-        if (current_key.empty() || imported_.contains(current_key)) {
-            node.effects = true;
-            continue;
-        }
-        const CXCursor definition = clang_getCursorDefinition(current);
-        // No C++L construct, an unsafe block included, stands in a system
-        // header, and a function this unit does not define is known only by
-        // the interface that records it.
-        if (prefix_.empty() || clang_Cursor_isNull(definition) != 0 ||
-            clang_Location_isInSystemHeader(clang_getCursorLocation(definition)) != 0) {
-            continue;
-        }
-        if (!unsafe_blocks_in(definition, prefix_).empty()) {
-            node.effects = true;
-            continue;
-        }
-        std::vector<CXCursor> callees = called_functions(definition);
-        std::ranges::copy(implicit_constructors(definition), std::back_inserter(callees));
-        for (const CXCursor called : callees) {
-            node.callees.push_back(key_of(called));
-            pending.push_back(called);
-        }
-    }
-    for (bool grew = true; grew;) {
-        grew = false;
-        for (auto& entry : nodes) {
-            Node& node = entry.second;
-            if (node.effects) {
-                continue;
-            }
-            node.effects = std::ranges::any_of(node.callees, [&](const std::string& called) {
-                if (const auto found = nodes.find(called); found != nodes.end()) {
-                    return found->second.effects;
-                }
-                const auto known = known_.find(called);
-                return known != known_.end() && known->second;
-            });
-            grew = grew || node.effects;
-        }
-    }
-    for (const auto& entry : nodes) {
-        known_.emplace(entry.first, entry.second.effects);
-    }
-    return known_.at(key);
-}
-
-std::string UnsafeEffects::key_of(CXCursor function) {
-    return symbol_of(clang_getCanonicalCursor(function));
-}
-
 // The declaration the projector put just inside an unsafe block's `{`, when
 // `statement` is such a block (SPEC.md 26). A nested block has none: it is part
 // of the region holding it.
@@ -418,6 +321,10 @@ std::vector<CXCursor> unsafe_blocks_in(CXCursor root, const std::string& prefix,
         found.insert(found.end(), inner.begin(), inner.end());
     }
     return found;
+}
+
+UnsafeRun unsafe_block(CXCursor marker) {
+    return UnsafeRun{"the unsafe block at " + describe_location(marker), ""};
 }
 
 bool writes_unsafely(UnsafeEffects* effects, CXCursor callee) {
@@ -578,12 +485,24 @@ bool may_rebind(CXCursor root, CXCursor declaration, UnsafeEffects* effects) {
     return rebinds(root, declaration, effects, casts_away_const(root), 0);
 }
 
+bool constant_storage(const Local& entry) {
+    const CXCursorKind kind = clang_getCursorKind(entry.declaration);
+    if ((kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl) || entry.is_deref() || entry.external ||
+        entry.referent.has_value() || entry.formed_at.has_value() || entry.lifetime_anchor) {
+        return false;
+    }
+    const CXType type = clang_getCanonicalType(clang_getCursorType(entry.declaration));
+    return type.kind != CXType_LValueReference && type.kind != CXType_RValueReference && !grants_write(type);
+}
+
 // The places an unsafe block could have written: a pointee, the storage a
 // reference parameter designates, and any local whose address this body
 // takes or that an unsafe block of this body names. The last set is the
 // `escaped` one, which `extract_body` widens by every name an unsafe block
 // uses, because such a block may keep an address and write through it later
-// (TRUST.md TCB-UNSAFE-002). A reference is followed to its storage.
+// (TRUST.md TCB-UNSAFE-002). Unsafe code a call ran on this path may have kept
+// the address of what it was handed, which `kept` lists. A reference is
+// followed to its storage.
 std::vector<std::size_t> BodyLowering::unsafe_reach(const Locals& locals) const {
     std::vector<bool> reached(locals.size(), false);
     for (std::size_t index = 0; index < locals.size(); ++index) {
@@ -591,8 +510,9 @@ std::vector<std::size_t> BodyLowering::unsafe_reach(const Locals& locals) const 
         if (entry.binder.has_value() || entry.fixes_indices) {
             continue;
         }
+        const unsigned declared = clang_hashCursor(entry.declaration);
         const bool reachable =
-            entry.is_deref() || entry.external || escaped.contains(clang_hashCursor(entry.declaration));
+            entry.is_deref() || entry.external || escaped.contains(declared) || locals.kept.objects.contains(declared);
         if (!reachable) {
             continue;
         }
@@ -634,13 +554,48 @@ std::vector<std::size_t> BodyLowering::unsafe_reach(const Locals& locals) const 
             }
         }
     }
+    // Of a container whose elements alone a call was handed, those: its length
+    // and the storage it owns stay as they are.
     std::vector<std::size_t> found;
     for (std::size_t index = 0; index < reached.size(); ++index) {
-        if (reached[index] && !locals[index].referent.has_value()) {
+        const Local& entry = locals[index];
+        const bool lent =
+            entry.formed_at.has_value() && locals.kept.elements.contains(clang_hashCursor(entry.declaration));
+        if ((reached[index] || lent) && !entry.referent.has_value()) {
             found.push_back(index);
         }
     }
     return found;
+}
+
+// `rest` of a value of `type` nothing establishes, which a diagnostic names
+// `spelling`, and `cause` why; `refused` says where one that cannot be formed was
+// wanted.
+std::optional<Expr> BodyLowering::with_unknown(const Type& type, const std::string& spelling,
+                                               const std::string& refused, CXCursor at,
+                                               const std::function<std::optional<Expr>(Expr)>& rest,
+                                               const std::string& cause) {
+    std::vector<UnknownVersion> leaves;
+    std::expected<Expr, std::string> value = unknown_value(type, spelling, at, next_version, leaves, 0);
+    if (!value) {
+        return reject(refused + ": " + value.error());
+    }
+    std::optional<Expr> body = rest(std::move(*value));
+    for (UnknownVersion& leaf : std::views::reverse(leaves)) {
+        if (!body) {
+            break;
+        }
+        Expr chosen;
+        chosen.type = body->type;
+        chosen.location = presumed_location(clang_getCursorLocation(at));
+        leaf.operands.push_back(std::move(*body));
+        if (!cause.empty()) {
+            causes.emplace(leaf.version, cause);
+        }
+        chosen.node = std::move(leaf);
+        body = std::move(chosen);
+    }
+    return body;
 }
 
 // An unsafe block on this path (SPEC.md 26, INTERACT-018, BOUNDARYEX-010).
@@ -710,32 +665,11 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
     }
 
     Locals state = locals;
-    const std::vector<std::size_t> reached = unsafe_reach(state);
-    // A refined element type is a content invariant of the container's
-    // storage, and nothing obliges the block to leave only such values in
-    // it (STDMODEL-020, TCB-UNSAFE-003).
-    for (const std::size_t index : reached) {
-        if (const std::optional<Local::Sequence>& held = state[index].sequence;
-            held.has_value() && !held->element.refinements.empty()) {
-            return reject("the unsafe block at " + at + " may write the elements of '" + state[index].spelling +
-                          "', whose elements must satisfy '" + held->element.refinements.front().name +
-                          "'; nothing obliges it to leave only such values there, so a container whose element "
-                          "type is refined is not reached by an unsafe block");
-        }
-    }
-    for (const std::size_t index : reached) {
-        // The block may have replaced or ended a container's storage: every
-        // view of it formed before is stale (STDMODEL-015).
-        const std::uint32_t before = state[index].version;
-        new_generation(state[index], "the unsafe block at " + at);
-        settle_reached({}, state[index], before);
+    const std::optional<std::vector<std::size_t>> changed = unsafe_effect(unsafe_block(marker), state);
+    if (!changed.has_value()) {
+        return std::nullopt;
     }
     consumed_unsafe.push_back(name);
-    const std::optional<source::SourceLocation> enclosing = revoked_by;
-    if (!revoked_by.has_value()) {
-        revoked_by = where;
-    }
-    revoke_references(state);
     const auto leaving = [&](CXCursor exit) -> std::optional<Expr> {
         if (clang_getCursorKind(exit) != CXCursor_ReturnStmt) {
             return lower_statement(exit, next, state, depth + 1);
@@ -743,25 +677,9 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
         if (result_type.kind == TypeKind::Void) {
             return returning(void_value(exit), state, exit);
         }
-        std::vector<UnknownVersion> leaves;
-        std::expected<Expr, std::string> returned = unknown_value(
-            result_type, "the value the unsafe block at " + at + " returns", exit, next_version, leaves, 0);
-        if (!returned) {
-            return reject("a return from inside the unsafe block at " + at + ": " + returned.error());
-        }
-        std::optional<Expr> path = returning(std::move(*returned), state, exit);
-        for (UnknownVersion& leaf : std::views::reverse(leaves)) {
-            if (!path) {
-                break;
-            }
-            Expr chosen;
-            chosen.type = path->type;
-            chosen.location = presumed_location(clang_getCursorLocation(exit));
-            leaf.operands.push_back(std::move(*path));
-            chosen.node = std::move(leaf);
-            path = std::move(chosen);
-        }
-        return path;
+        return with_unknown(result_type, "the value the unsafe block at " + at + " returns",
+                            "a return from inside the unsafe block at " + at, exit,
+                            [&](Expr returned) { return returning(std::move(returned), state, exit); });
     };
     std::optional<Expr> body = lower_statements(next, state, depth + 1);
     for (const CXCursor exit : std::views::reverse(exits)) {
@@ -788,11 +706,10 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
         chosen.node = UnknownVersion{version, std::move(taken), boolean_type(), {std::move(branch)}};
         body = std::move(chosen);
     }
-    revoked_by = enclosing;
     if (!body) {
         return std::nullopt;
     }
-    for (const std::size_t index : std::views::reverse(reached)) {
+    for (const std::size_t index : std::views::reverse(*changed)) {
         *body = unknown(state, index, std::move(*body), block);
     }
     Expr region;

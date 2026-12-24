@@ -113,6 +113,9 @@ std::optional<Expr> BodyLowering::write_payload(const PayloadAccess& target, CXC
         return reject(refused->reason);
     }
     Locals state = before;
+    if (!begin_unordered(target.call.object, clang_getNullCursor(), state)) {
+        return std::nullopt;
+    }
     const std::optional<std::size_t> object = updated_local(target.call.object, state);
     if (!object) {
         return std::nullopt;
@@ -121,6 +124,9 @@ std::optional<Expr> BodyLowering::write_payload(const PayloadAccess& target, CXC
         target, read_place(state, state[*object].referent.value_or(*object), target.call.object), statement);
     if (const auto* refused = std::get_if<Unsupported>(&payload.node)) {
         return reject(refused->reason);
+    }
+    if (!end_unordered(state)) {
+        return std::nullopt;
     }
     const std::expected<Type, std::string> written = written_member(payload.type, target.path);
     if (!written) {
@@ -173,6 +179,9 @@ std::optional<Expr> BodyLowering::update_payload(const PayloadAccess& target, CX
         return std::nullopt;
     }
     Locals state = locals;
+    if (!begin_unordered(statement, clang_getNullCursor(), state)) {
+        return std::nullopt;
+    }
     const std::optional<std::size_t> object = updated_local(target.call.object, state);
     if (!object) {
         return std::nullopt;
@@ -197,7 +206,7 @@ std::optional<Expr> BodyLowering::update_payload(const PayloadAccess& target, CX
         return reject("this member of " + payload_name(target) + " is not one this body can state");
     }
     std::optional<Expr> value = updated_value(statement, *op, *written, payload_name(target), *previous, state);
-    if (!value) {
+    if (!value || !end_unordered(state)) {
         return std::nullopt;
     }
     const std::uint32_t version = next_version++;

@@ -8,6 +8,7 @@
 // This header is a private implementation detail of cppl_driver.
 
 #include "cppl/artifact/interface.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/obligations/interface.hpp"
@@ -53,6 +54,12 @@ namespace cppl::driver::detail {
 [[nodiscard]] obligations::Imports read_imports(const std::vector<std::string>& paths,
                                                 const artifact::Configuration& configuration,
                                                 diagnostics::Engine& engine);
+
+// The functions of other units whose contracts `imports` offers, each with the
+// first unsafe block its contract rests on, as the analysis of a unit asks for
+// them (TRUST.md TCB-UNSAFE-004).
+[[nodiscard]] std::vector<clangbridge::Selection::RecordedFunction> recorded_functions(
+    const obligations::Imports& imports);
 
 // Every file Clang's preprocessor reads to preprocess `input` under
 // `arguments`, as Clang itself lists them in a dependency rule: the input, each

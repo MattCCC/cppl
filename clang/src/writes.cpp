@@ -95,9 +95,7 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
     if (is_sequence_subscript(target)) {
         const std::size_t before = locals.size();
         const auto element = resolve_sequence_element(target, locals, Capability::Kind::Writable);
-        for (std::size_t index = before; index < locals.size(); ++index) {
-            formed_derefs.push_back(locals[index]);
-        }
+        await_binding(locals, before);
         return element;
     }
     const auto access = resolve_access(target);
@@ -125,11 +123,7 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
         // A pointee written for the first time still needs an entry value:
         // the write establishes the next version, and the version before it
         // must exist for that to be well formed.
-        for (std::size_t index = before; index < locals.size(); ++index) {
-            if (locals[index].is_deref()) {
-                formed_derefs.push_back(locals[index]);
-            }
-        }
+        await_binding(locals, before);
         return storage;
     }
     // A symbolic subscript is written through the same place machinery as
@@ -146,11 +140,7 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
                           "' has no modeled writable storage: the object it designates is read here, and its "
                           "post-state is not stated member by member");
         }
-        for (std::size_t index = before; index < locals.size(); ++index) {
-            if (locals[index].symbolic) {
-                formed_derefs.push_back(locals[index]);
-            }
-        }
+        await_binding(locals, before);
         return storage;
     }
     // A member of the implicit object whose storage may overlap another
@@ -302,10 +292,16 @@ std::optional<Expr> BodyLowering::assign_then(CXCursor statement, const Locals& 
     if (operands.size() != 2) {
         return reject("an assignment requires a target and a value");
     }
-    if (const std::optional<PayloadAccess> payload = payload_access(operands[0])) {
-        return assign_payload(*payload, statement, operands[1], locals, rest);
+    // Before C++17 the value may be evaluated between the reads that select what
+    // it is assigned to, so a call in it running unsafe code stands beside them.
+    Locals state = locals;
+    if (!signature.cxx17_or_later && !begin_unordered(statement, clang_getNullCursor(), state, Parts::Operands)) {
+        return std::nullopt;
     }
-    return assignment_operand(operands[1], locals, [&](const Locals& after, Expr value) {
+    if (const std::optional<PayloadAccess> payload = payload_access(operands[0])) {
+        return assign_payload(*payload, statement, operands[1], state, rest);
+    }
+    return assignment_operand(operands[1], state, [&](const Locals& after, Expr value) {
         return assign_value(statement, operands[0], std::move(value), after, rest);
     });
 }
@@ -335,8 +331,11 @@ std::optional<Expr> BodyLowering::assignment_operand(CXCursor given, const Local
 std::optional<Expr> BodyLowering::assign_value(CXCursor statement, CXCursor target, Expr value, const Locals& locals,
                                                const AfterWrite& rest) {
     Locals state = locals;
+    if (!begin_unordered(target, clang_getNullCursor(), state)) {
+        return std::nullopt;
+    }
     const std::optional<std::size_t> local = written_local(target, state);
-    if (!local) {
+    if (!local || !end_unordered(state)) {
         return std::nullopt;
     }
     const Type type = state[*local].type;
@@ -457,9 +456,7 @@ std::optional<std::size_t> BodyLowering::updated_local(CXCursor target, Locals& 
                                      : std::nullopt;
         }
     }
-    for (std::size_t formed = before; formed < state.size(); ++formed) {
-        formed_derefs.push_back(state[formed]);
-    }
+    await_binding(state, before);
     return written_local(target, state);
 }
 
@@ -473,7 +470,12 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
         return update_payload(*payload, statement, locals, rest);
     }
 
+    // The place is read after the amount is evaluated, whose calls may run
+    // unsafe code that reaches it.
     Locals state = locals;
+    if (!begin_unordered(statement, clang_getNullCursor(), state)) {
+        return std::nullopt;
+    }
     const std::optional<std::size_t> local = updated_local(operands[0], state);
     if (!local) {
         return std::nullopt;
@@ -484,7 +486,7 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
     const Type stored = state[written].type;
     const std::string name = state[written].spelling;
     std::optional<Expr> value = updated_value(statement, *op, stored, name, previous, state);
-    if (!value) {
+    if (!value || !end_unordered(state)) {
         return std::nullopt;
     }
     return write_then(written, std::move(*value), statement, state, [&](const Locals& updated) {

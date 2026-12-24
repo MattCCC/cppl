@@ -113,12 +113,17 @@ verified std::size_t room_left(const Shelf& shelf)
 // Books every request whose units one order may carry, while the shelf has
 // room and the desk's configuration allows, numbering the orders from
 // `first_id`. The configuration is read in another unit's unsafe block, so
-// this claim rests on it.
+// this claim rests on it. That block may change whatever code outside `book`
+// reaches, the shelf included: what was stated of the shelf before the call no
+// longer holds after it, and a shelf without its bound is emptied.
 verified std::size_t book(Shelf& shelf, const std::vector<unsigned>& requested, unsigned first_id)
     expects (shelf.size <= 8u)
     ensures (shelf.size <= 8u && result <= requested.size() && (result > 0u ==> shelf.size > 0u))
 {
     const std::size_t limit = configured_slots();
+    if (shelf.size > kSlots) {
+        shelf.size = 0u;
+    }
     std::size_t booked = 0u;
     for (std::size_t i = 0u; i < requested.size(); ++i)
         invariant (i <= requested.size() && booked <= i && shelf.size <= 8u && (booked > 0u ==> shelf.size > 0u))

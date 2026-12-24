@@ -114,9 +114,10 @@ std::expected<CXCursor, std::string> default_argument_of(CXCursor callee, unsign
 // C++ lets a default argument use no parameter, no local and no `this`
 // ([dcl.fct.default]), so it is lowered with none of the caller's in scope:
 // anything of the caller's state it would read is refused, never read in place
-// of what C++ reads.
+// of what C++ reads. What unsafe code of a function it calls may change is
+// followed in the caller's state, `caller` (unsafe_calls.cpp).
 Expr lower_default_argument(CXCursor call, CXCursor callee, unsigned index, CXCursor argument,
-                            const Signature& signature, unsigned depth) {
+                            const Signature& signature, const Locals& caller, unsigned depth) {
     const std::expected<CXCursor, std::string> initializer = default_argument_of(callee, index);
     if (!initializer) {
         Expr refused = unsupported_expression(call, initializer.error() + " (SPEC.md R.16)");
@@ -125,7 +126,11 @@ Expr lower_default_argument(CXCursor call, CXCursor callee, unsigned index, CXCu
     }
     const Signature declaration_scope{
         {}, std::nullopt, signature.clause, signature.refinements, signature.unsafe_effects};
-    Expr lowered = build_expression(*initializer, declaration_scope, Locals{}, depth + 1);
+    Locals none;
+    if (caller.unordered.has_value()) {
+        none.unordered = Locals::Unordered{caller.unordered->run, clang_getNullCursor(), nullptr};
+    }
+    Expr lowered = build_expression(*initializer, declaration_scope, none, depth + 1);
     attribute_to_default(lowered, default_owner(callee, index), 0);
     return lowered;
 }

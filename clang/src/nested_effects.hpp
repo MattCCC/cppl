@@ -1,6 +1,7 @@
 #pragma once
 
 #include "signature.hpp"
+#include "statements.hpp"
 #include "unsafe.hpp"
 
 #include <clang-c/Index.h>
@@ -49,6 +50,11 @@ enum class Effect : std::uint8_t { None, Assignment, Update, Postfix };
 // A condition `&&` or `||` splits into the routes C++ evaluates its operands
 // on, inside parentheses or a `!` (BodyLowering::lower_condition).
 [[nodiscard]] bool splits_routes(CXCursor condition);
+
+// The call or the construction `statement` evaluates after every other part of
+// it, which its lowering gives a step of its own: the whole of a call statement,
+// or of the value that initializes a local, is returned, thrown or assigned.
+[[nodiscard]] CXCursor evaluated_last(CXCursor statement, const std::vector<ChosenArm>& chosen);
 
 // What a call of a function of the program writes of the storage it is
 // handed: the argument of each parameter that binds it by mutable reference,

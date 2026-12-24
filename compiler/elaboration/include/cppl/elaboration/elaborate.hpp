@@ -14,6 +14,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace cppl::elaboration {
@@ -111,6 +112,12 @@ struct Result {
     vir::Module module;
     std::vector<FunctionRejection> rejected_functions;
     std::map<std::string, source::SourceLocation> required_index_definitions = {};
+
+    // Why nothing stated earlier of a place holds of its value at a version
+    // unsafe code may have left it at, by the function's symbol and that
+    // version (`clangbridge::Function::unknown_causes`). For a diagnostic only,
+    // so no part of the module (TRUST.md TCB-VIR-003).
+    std::map<std::string, std::unordered_map<std::uint32_t, std::string>> unknown_causes = {};
 
     // Every name a proof statement uses that elaboration resolved, in the order
     // it resolved them.

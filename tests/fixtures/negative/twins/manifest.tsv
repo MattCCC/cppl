@@ -508,6 +508,11 @@ covered	array_parameters.cpp	negative/array_parameters.cpp	negative/pointer_spel
 covered	element_spellings.cpp	negative/element_spellings/false_contracts.cpp	negative/element_spellings.sh	-	-
 covered	element_spellings_unrefined.cpp	negative/element_spellings/unfollowed.cpp	negative/element_spellings.sh	-	-
 covered	index_spellings.cpp	negative/index_spellings/false_contracts.cpp	negative/index_spellings.sh	-	-
+covered	unsafe_reach.cpp	negative/unsafe_reach/calls.cpp	negative/unsafe_reach.sh	-	-
+covered	unsafe_reach_views.cpp	negative/unsafe_reach/views.cpp	negative/unsafe_reach.sh	-	-
+covered	unsafe_reach_units/provider.cpp	negative/unsafe_reach/client.cpp	negative/unsafe_reach.sh	-	-
+covered	unsafe_reach_units/middle.cpp	negative/unsafe_reach/client.cpp	negative/unsafe_reach.sh	-	-
+covered	unsafe_reach_units/client.cpp	negative/unsafe_reach/client.cpp	negative/unsafe_reach.sh	-	-
 covered	container_refinements.cpp	negative/container_refinements/changed.cpp	negative/container_refinements.sh	-	-
 covered	volatile_storage.cpp	negative/volatile_storage/reads.cpp	negative/volatile_storage.sh	-	-
 covered	refinement_index_resolution.cpp	negative/refinement_index_wrong_static.cpp	e2e/refinement_index_resolution.sh	-	-

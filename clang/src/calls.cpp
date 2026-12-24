@@ -265,11 +265,18 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
             return chosen->constant;
         cursor = read_through(*chosen->arm);
     }
-    if (!form_places(cursor, state)) {
+    // Calls running unsafe code that the operands make run before the call this
+    // expression is, in no order against what else the operands evaluate
+    // (unsafe_calls.cpp).
+    const bool last = !state.evaluates_more();
+    if (!begin_unordered(cursor, cursor, state) || !form_places(cursor, state)) {
         return std::nullopt;
     }
     Expr value = runtime_value(build_expression(cursor, signature, state, 0, true), signature.clause);
-    auto* call = std::get_if<Call>(&value.node);
+    if (last && !end_unordered(state)) {
+        return std::nullopt;
+    }
+    const auto* call = std::get_if<Call>(&value.node);
     if (!call)
         return value;
     // A payload read, a value constructed by a case-analysis summary and a
@@ -278,6 +285,36 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     // STDOBL-043).
     if (call->library.has_value() &&
         (source::is_sum(call->library->container) || source::is_value_function(call->library->container)))
+        return value;
+    const bool modeled = call->library.has_value();
+    const std::vector<std::uint32_t> made_at = state.versions();
+    std::optional<Expr> called = call_effects(cursor, std::move(value), state, invalidated);
+    if (!called) {
+        return std::nullopt;
+    }
+    // Unsafe code the callee runs reaches what a block of this body would here,
+    // beside what the call hands it, whose storage it may reach again from now on
+    // (TRUST.md TCB-UNSAFE-004). Among calls C++ leaves unordered, another may
+    // run after this one and change what it left.
+    keep_handed(cursor, state);
+    if (!last) {
+        return stay_unordered(state) ? std::move(called) : std::nullopt;
+    }
+    // A call whose value a cast hands on unchanged is one of the operands, whose
+    // unsafe code ran above.
+    const bool own = !modeled && clang_getCursorKind(cursor) == CXCursor_CallExpr;
+    if (own && !run_unsafely(cursor, resolved_callee(cursor), state, made_at)) {
+        return std::nullopt;
+    }
+    return called;
+}
+
+// What a call `value` is leaves in the storage it hands its callee, and in
+// whatever may be that storage.
+std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Locals& state,
+                                               std::vector<std::size_t>& invalidated) {
+    auto* call = std::get_if<Call>(&value.node);
+    if (!call)
         return value;
     const auto callee = resolved_callee(cursor);
     const auto params = parameters_of(callee);
@@ -446,6 +483,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
                 aggregates::argument_group(argument, bound, state, frame_of(signature))) {
             group->argument = offset + static_cast<std::uint32_t>(index);
             group->writable = source::may_write(passing);
+            group->constant = constant_storage(state[group->leaves.front()]);
             groups.push_back(std::move(*group));
             continue;
         }
@@ -573,7 +611,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     std::vector<std::size_t> targets;
     std::vector<std::size_t> written_storage;
     for (const Position& position : positions) {
-        if (position.writable || unsafe_callee) {
+        if (position.writable || (unsafe_callee && !constant_storage(state[position.storage]))) {
             written_storage.push_back(position.storage);
         }
     }
@@ -679,11 +717,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     // A struct handed by reference leaves one post-state value, of which only
     // the callee's postcondition is supposed (TRUST.md TCB-AGGREGATE-001).
     const aggregates::GroupCall struct_call{cursor, callee, unsafe_callee, &groups, &targets, reached_by_a_write};
-    std::vector<std::uint32_t> entered;
-    entered.reserve(state.size());
-    for (const Local& entry : state) {
-        entered.push_back(entry.version);
-    }
+    const std::vector<std::uint32_t> entered = state.versions();
     if (StructHooks hooks(*this); !aggregates::post_states(hooks, struct_call, state, invalidated, call->effects)) {
         return std::nullopt;
     }
@@ -716,7 +750,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     if (object.has_value() && callee_receiver.has_value() && (callee_receiver->writes() || unsafe_callee)) {
         for (std::size_t other = 0; other < state.size(); ++other) {
             const Local& entry = state[other];
-            if (entry.referent || entry.is_deref() != object->through_pointer ||
+            if (entry.referent || entry.is_deref() != object->through_pointer || constant_storage(entry) ||
                 std::ranges::find(targets, other) != targets.end() ||
                 clang_equalCursors(entry.declaration, object->declaration) == 0 ||
                 entry.path.size() < object->path.size() ||

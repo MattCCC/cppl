@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace cppl::obligations {
@@ -176,6 +177,10 @@ struct Obligation {
     // the values it gives them; never part of the obligation's identity and
     // never read by anything that decides it.
     std::vector<std::string> binder_names = {};
+    // Why nothing stated before unsafe code ran holds of a value it may have
+    // left, by the position of that value's quantifier among the same. For a
+    // diagnostic only, as those names are.
+    std::map<std::size_t, std::string> binder_causes = {};
     std::string schema{};
     std::string schema_origin{};
 
@@ -344,6 +349,10 @@ struct Program {
     std::vector<Obligation> obligations;
     // How a diagnostic writes a part of a value of each type the unit names.
     Observations observations;
+    // Why nothing stated earlier of a place holds of its value at a version
+    // unsafe code may have left it at, by the function's symbol and that
+    // version. For a diagnostic only (`Obligation::binder_causes`).
+    std::map<std::string, std::unordered_map<std::uint32_t, std::string>> unknown_causes = {};
     // Admitted definitions only an application owing their preconditions may
     // unfold. None is in the map of total definitions, so a lowering not told
     // of these refuses an application rather than owing nothing for it.

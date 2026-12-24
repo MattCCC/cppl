@@ -6,6 +6,7 @@
 #include "dispatch.hpp"
 #include "lowering.hpp"
 #include "noexcept_bodies.hpp"
+#include "object_parts.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 #include "symbols.hpp"
@@ -65,56 +66,6 @@ std::optional<Function::ExposedCall> throwing_site(CXCursor cursor, const std::s
     return Function::ExposedCall{named ? symbol_of(callee) : std::string(),
                                  named ? qualified_name_of(callee) : std::string("a function a value designates"),
                                  std::string(), at};
-}
-
-// The class type an object of `type` is, through any array.
-std::optional<CXType> record_type(CXType type) {
-    CXType canonical = clang_getCanonicalType(type);
-    for (unsigned depth = 0; canonical.kind == CXType_ConstantArray && depth < kMaxExpressionDepth; ++depth) {
-        canonical = clang_getCanonicalType(clang_getArrayElementType(canonical));
-    }
-    return canonical.kind == CXType_Record ? std::optional<CXType>(canonical) : std::nullopt;
-}
-
-// The definition of the class an object of `type` is, through any array.
-std::optional<CXCursor> class_of(CXType type) {
-    const std::optional<CXType> record = record_type(type);
-    if (!record.has_value()) {
-        return std::nullopt;
-    }
-    const CXCursor declaration = clang_getTypeDeclaration(*record);
-    const CXCursor definition = clang_getCursorDefinition(declaration);
-    return clang_Cursor_isNull(definition) == 0 ? definition : declaration;
-}
-
-// The members and bases of class type `record`, as Clang instantiated them: a
-// specialization of a class template shows no member cursor of its own.
-std::vector<CXCursor> parts_of(CXType record) {
-    std::vector<CXCursor> parts;
-    const auto collect = [](CXCursor part, CXClientData data) {
-        static_cast<std::vector<CXCursor>*>(data)->push_back(part);
-        return CXVisit_Continue;
-    };
-    clang_Type_visitFields(record, collect, &parts);
-    clang_visitCXXBaseClasses(record, collect, &parts);
-    return parts;
-}
-
-// The constructors and the destructor class type `record` has, those C++
-// declares for it and those it inherits included, as Clang instantiated them.
-std::vector<CXCursor> special_members(CXType record) {
-    std::vector<CXCursor> members;
-    clang_visitCXXMethods(
-        record,
-        [](CXCursor method, CXClientData data) {
-            const CXCursorKind kind = clang_getCursorKind(method);
-            if (kind == CXCursor_Constructor || kind == CXCursor_Destructor) {
-                static_cast<std::vector<CXCursor>*>(data)->push_back(method);
-            }
-            return CXVisit_Continue;
-        },
-        &members);
-    return members;
 }
 
 // Whether class `record`, or the template it instantiates, declares a
@@ -253,25 +204,6 @@ bool initialized_on_use(CXCursor reference) {
     const CXCursorKind kind = clang_getCursorKind(initializer);
     return kind != CXCursor_IntegerLiteral && kind != CXCursor_FloatingLiteral && kind != CXCursor_CharacterLiteral &&
            kind != CXCursor_CXXBoolLiteralExpr && kind != CXCursor_CXXNullPtrLiteralExpr;
-}
-
-// The default member initializers initializing an object of `type` may run,
-// its members' and its bases' included, where Clang supplies them.
-void member_initializers(CXType type, std::vector<CXCursor>& found, unsigned depth) {
-    const std::optional<CXType> record = record_type(type);
-    if (!record.has_value() || depth > kMaxExpressionDepth) {
-        return;
-    }
-    for (const CXCursor part : parts_of(*record)) {
-        if (clang_getCursorKind(part) == CXCursor_FieldDecl) {
-            for (const CXCursor initializer : children_of(part)) {
-                if (clang_isExpression(clang_getCursorKind(initializer)) != 0) {
-                    found.push_back(initializer);
-                }
-            }
-        }
-        member_initializers(clang_getCursorType(part), found, depth + 1);
-    }
 }
 
 // The statements and expressions unsafe code may hold that this

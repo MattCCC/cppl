@@ -147,6 +147,9 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
         return program;
     }
     program.observations = detail::names::observations_of(module);
+    if (inputs.unknown_causes != nullptr) {
+        program.unknown_causes = *inputs.unknown_causes;
+    }
     DefinitionMap definitions;
     std::map<std::string, Failure> deferred;
     // A verified pure function whose body is not a definition only for its

@@ -47,13 +47,13 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
         return reject("the operand of this 'throw' could not be resolved");
     }
     ExceptionalExit exit;
+    Locals state = locals;
     const std::optional<UnstatedObject> unstated = unstated_object(operand.front(), refinements);
     if (!unstated.has_value()) {
         if (requires_program_destruction(clang_getCursorType(operand.front()))) {
             return reject("the value this 'throw' throws is not modeled: the exception object's destructor runs "
                           "program code (SPEC.md EXCEPTCONCUR-001)");
         }
-        Locals state = locals;
         std::vector<std::size_t> invalidated;
         auto value = evaluate(operand.front(), state, invalidated);
         if (!value) {
@@ -66,7 +66,9 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
         // exceptional edge must forget those writes, whereas a successful
         // return carries the updated versions into cleanup and the handler.
         const auto* call = std::get_if<Call>(&value->node);
-        if (!invalidated.empty() || (call && !call->effects.empty())) {
+        // Code of the call outside its contract, an unsafe block's, may leave
+        // new versions too, though the call itself records no write.
+        if (!invalidated.empty() || (call && !call->effects.empty()) || state.versions() != locals.versions()) {
             Paused paused;
             observe(nullptr, state, paused);
             return sequence_evaluated(thrown, std::move(*value), anonymous_place("the thrown value"), state,
@@ -79,12 +81,12 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
         }
         exit.operands.push_back(std::move(*value));
     }
-    if (excepting(next, locals) || unwinding.refusal.has_value()) {
+    if (excepting(next, state) || unwinding.refusal.has_value()) {
         Thrown object;
         object.type = clang_getCursorType(operand.front());
         object.allocates = unstated.has_value() && unstated->allocates;
         if (exit.operands.empty()) {
-            return unwind(locals, thrown, &next, object, depth);
+            return unwind(state, thrown, &next, object, depth);
         }
         const std::uint32_t version = next_version++;
         Expr read;
@@ -92,7 +94,7 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
         read.location = exit.operands.front().location;
         read.node = PlaceRef{version, anonymous_place("the thrown value")};
         object.value.push_back(std::move(read));
-        std::optional<Expr> unwound = unwind(locals, thrown, &next, object, depth);
+        std::optional<Expr> unwound = unwind(state, thrown, &next, object, depth);
         if (!unwound) {
             return std::nullopt;
         }

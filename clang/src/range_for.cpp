@@ -301,7 +301,7 @@ std::optional<Expr> BodyLowering::initialize_range_variable(const RangeIteration
     std::optional<std::size_t> element;
     if (range.sequence) {
         const std::vector<PlaceStep> path{PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0}};
-        if (!element_capability(range.region,
+        if (!element_capability(state, range.region,
                                 range.writable ? Capability::Kind::Writable : Capability::Kind::Readable)) {
             return std::nullopt;
         }
@@ -316,9 +316,7 @@ std::optional<Expr> BodyLowering::initialize_range_variable(const RangeIteration
     if (!element) {
         return std::nullopt;
     }
-    for (std::size_t formed = before; formed < state.size(); ++formed) {
-        formed_derefs.push_back(state[formed]);
-    }
+    await_binding(state, before);
     const std::string name = take(clang_getCursorSpelling(range.variable));
     // Binding a reference to the element does not read it (SPEC.md
     // DEFINEDBEHAVIOR-010): only a copy does.

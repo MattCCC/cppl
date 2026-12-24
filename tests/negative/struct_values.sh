@@ -186,10 +186,9 @@ verified unsigned f() ensures (result == 2u) {
 }
 CPP
 
-# Every member a call may write must be followed, and a member of a by-value
-# parameter this body never writes is not: it would keep the value it arrived
-# with.
-refuse untracked_member_of_a_written_struct "would keep reading the value it held before the call" <<'CPP'
+# Every member a call may write is followed, one of a by-value parameter that
+# this body never writes included: it does not keep the value it arrived with.
+refuse unsafe_callee_parameter_member_not_kept "$contract" <<'CPP'
 verified unsigned f(Config c) ensures (result == c.step) { c.limit = 5u; unsigned t = touch(c); return c.step; }
 CPP
 

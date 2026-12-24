@@ -175,8 +175,10 @@ bool in_member(const Local& entry, const CapturedCopy& member) {
 }
 
 // The names of the variables a lambda copies, and of its copies, exchange what
-// they mean: done once as its body comes into view, and once as it leaves.
+// they mean: done once as its body comes into view, and once as it leaves. What
+// unsafe code may hold the address of is known by name, so it is either then.
 void exchange_copies(const std::vector<CapturedCopy>& copies, Locals& state) {
+    keep_copies(copies, state);
     for (Local& entry : state) {
         const auto held = std::ranges::find_if(copies, [&](const CapturedCopy& captured) {
             const bool copy = clang_equalCursors(entry.declaration, captured.copy) != 0;
@@ -246,6 +248,9 @@ const Type& BodyLowering::outcome_type() const {
 // A return: from the lambda whose body is being lowered where it was called,
 // or from the function.
 std::optional<Expr> BodyLowering::give_back(Expr value, const Locals& locals, CXCursor at) {
+    if (locals.unordered.has_value()) {
+        return once_ordered(locals, [&](const Locals& ended) { return give_back(std::move(value), ended, at); });
+    }
     if (inlines.empty()) {
         return returning(std::move(value), locals, at);
     }
@@ -709,9 +714,14 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         return lowered;
     };
     // A named closure already holds its initializers. An immediate one
-    // introduces them once, in the scope of this call (EXPR-029).
-    const Branch invoke = [&](const Locals& made) {
-        return bind_arguments(*call, 0, made, run, depth);
+    // introduces them once, in the scope of this call (EXPR-029). C++ does not
+    // order the arguments among themselves; the body runs after all of them.
+    const Branch invoke = [&](const Locals& made) -> std::optional<Expr> {
+        Locals state = made;
+        if (!begin_unordered(cursor, cursor, state, Parts::Operands)) {
+            return std::nullopt;
+        }
+        return bind_arguments(*call, 0, state, run, depth);
     };
     if (immediate && !captures->initialized.empty()) {
         return make_initialized(call->lambda, captures->initialized, 0, created, invoke, depth);
@@ -782,9 +792,9 @@ std::optional<Expr> BodyLowering::bind_arguments(const ClosureCall& call, unsign
     // had written it, with none of the caller's names in scope (SPEC.md R.16;
     // C++ [dcl.fct.default]).
     std::vector<std::size_t> invalidated;
-    std::optional<Expr> value =
-        defaulted ? std::optional<Expr>(lower_default_argument(call.call, callee, position, argument, signature, depth))
-                  : evaluate(argument, inner, invalidated);
+    std::optional<Expr> value = defaulted ? std::optional<Expr>(lower_default_argument(
+                                                call.call, callee, position, argument, signature, inner, depth))
+                                          : evaluate(argument, inner, invalidated);
     if (!value) {
         return std::nullopt;
     }
@@ -826,7 +836,14 @@ std::optional<Expr> BodyLowering::bind_object(CXCursor parameter, CXCursor argum
                       "call; declare the object as a local and pass it (SPEC.md CONSTRUCT-078)");
     }
     if (!binds_reference(written) || binds_temporary(argument)) {
-        return lower_object(parameter, spelled, type, locals, rest, depth, argument);
+        const Branch bound = [&](const Locals& declaring) {
+            Locals state = declaring;
+            if (held_where_made(parameter, argument, state)) {
+                keep_object(parameter, state);
+            }
+            return rest(state);
+        };
+        return lower_object(parameter, spelled, type, locals, bound, depth, argument);
     }
     const CXType referred = reference_value_type(written);
     if (refinements != nullptr) {

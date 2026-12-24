@@ -77,6 +77,7 @@ add_library(cppl_clang STATIC
     src/lowering.cpp
     src/nested_calls.cpp
     src/nested_effects.cpp
+    src/object_parts.cpp
     src/objective_c.cpp
     src/out_parameters.cpp
     src/passed_objects.cpp
@@ -149,6 +150,8 @@ add_library(cppl_clang STATIC
     src/unconstructed_members.cpp
     src/unmodeled_library.cpp
     src/unsafe.cpp
+    src/unsafe_calls.cpp
+    src/unsafe_effects.cpp
     src/unwinding.cpp
     src/value_initialization.cpp
     src/write_scan.cpp

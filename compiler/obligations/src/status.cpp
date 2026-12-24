@@ -20,6 +20,7 @@
 #include <deque>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -27,6 +28,98 @@
 #include <vector>
 
 namespace cppl::obligations {
+
+namespace {
+
+// More reasons than these are left out of a diagnostic.
+constexpr std::size_t kMaxLostFacts = 4;
+
+// Adds the quantifiers `term` names, by position among the `depth` it stands
+// under.
+void named_in(const kernel::Term& term, std::size_t depth, std::set<std::size_t>& found) {
+    if (const auto* variable = std::get_if<kernel::Var>(&term.node)) {
+        if (variable->index.value < depth) {
+            found.insert(depth - 1 - variable->index.value);
+        }
+        return;
+    }
+    std::visit(
+        [&](const auto& node) {
+            if constexpr (requires { node.arguments; }) {
+                for (const kernel::Term& argument : node.arguments) {
+                    named_in(argument, depth, found);
+                }
+            }
+        },
+        term.node);
+}
+
+void named_in(const kernel::Proposition& proposition, std::size_t depth, std::set<std::size_t>& found) {
+    std::visit(
+        [&](const auto& node) {
+            if constexpr (requires { node.lhs; }) {
+                named_in(node.lhs, depth, found);
+                named_in(node.rhs, depth, found);
+            } else if constexpr (requires { node.body; }) {
+                named_in(*node.body, depth + 1, found);
+            } else if constexpr (requires { node.premise; }) {
+                named_in(*node.premise, depth, found);
+                named_in(*node.conclusion, depth, found);
+            } else if constexpr (requires { node.left; }) {
+                named_in(*node.left, depth, found);
+                named_in(*node.right, depth, found);
+            }
+        },
+        proposition.node);
+}
+
+} // namespace
+
+std::vector<std::string> lost_facts(const Obligation& obligation) {
+    if (obligation.binder_causes.empty()) {
+        return {};
+    }
+    // What the claim supposes, and the claim beneath it.
+    std::vector<std::set<std::size_t>> facts;
+    const kernel::Proposition* claim = &obligation.goal;
+    std::size_t depth = 0;
+    while (true) {
+        if (const auto* bound = std::get_if<kernel::Forall>(&claim->node)) {
+            claim = &*bound->body;
+            ++depth;
+        } else if (const auto* supposed = std::get_if<kernel::Implies>(&claim->node)) {
+            named_in(*supposed->premise, depth, facts.emplace_back());
+            claim = &*supposed->conclusion;
+        } else {
+            break;
+        }
+    }
+    std::set<std::size_t> named;
+    named_in(*claim, depth, named);
+    std::vector<std::string> reasons;
+    const auto collect = [&] {
+        for (const auto& [position, reason] : obligation.binder_causes) {
+            if (named.contains(position) && !std::ranges::contains(reasons, reason) && reasons.size() < kMaxLostFacts) {
+                reasons.push_back(reason);
+            }
+        }
+    };
+    collect();
+    for (bool grew = reasons.empty(); grew;) {
+        grew = false;
+        for (const std::set<std::size_t>& fact : facts) {
+            if (std::ranges::any_of(fact, [&](std::size_t position) { return named.contains(position); })) {
+                const std::size_t before = named.size();
+                named.insert(fact.begin(), fact.end());
+                grew = grew || named.size() != before;
+            }
+        }
+    }
+    if (reasons.empty()) {
+        collect();
+    }
+    return reasons;
+}
 
 diagnostics::ProofFailure rejected_goal(const Program& program, const ObligationId& id, std::string origin,
                                         const std::string& subject, const kernel::Proposition& goal,

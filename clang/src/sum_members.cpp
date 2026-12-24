@@ -94,6 +94,10 @@ std::optional<Expr> initial_sum(BodyLowering& lowering, const BodyLowering::Aggr
             made.arguments.push_back(where);
         }
     }
+    const bool last = !state.evaluates_more();
+    if (!made.arguments.empty() && !lowering.begin_unordered(where, clang_getNullCursor(), state)) {
+        return std::nullopt;
+    }
     for (const CXCursor argument : made.arguments) {
         if (clang_getCursorKind(strip_parens(argument)) == CXCursor_InitListExpr) {
             return lowering.reject("'" + leaf.spelling + "' of type '" + leaf.type.spelling +
@@ -107,6 +111,9 @@ std::optional<Expr> initial_sum(BodyLowering& lowering, const BodyLowering::Aggr
     Expr value = sum_value(made, where, lowering.signature, state, 0);
     if (const auto* refused = std::get_if<Unsupported>(&value.node)) {
         return lowering.reject("initializing '" + leaf.spelling + "': " + refused->reason);
+    }
+    if (last && !lowering.end_unordered(state)) {
+        return std::nullopt;
     }
     lowering.library_models.insert(leaf.type.representation.kind);
     return value;

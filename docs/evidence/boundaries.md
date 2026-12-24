@@ -34,7 +34,16 @@ interface as resting on one -- is modeled as writing every reference, pointer
 and view it hands over, whatever their constness: the callee's contract
 describes each at the value the call leaves there, temporaries included, so no
 caller keeps a fact about a `const` argument that `const_cast` in the block
-could break (`TRUST.md` TCB-UNSAFE-004, `negative_unsafe_callees`).
+could break (`TRUST.md` TCB-UNSAFE-004, `negative_unsafe_callees`). Beside what
+it is handed, such a call changes whatever an unsafe block standing in its place
+could: what a reference, a pointer or `*this` designates, and each object whose
+address unsafe code was left with earlier, by a block, by an argument, as the
+object of a member function, as a returned object or as a class parameter taken
+by value. That holds wherever the call runs, a destructor, a default argument,
+a loop and another unit included, and the failed claim names the call and the
+block (`negative_unsafe_reach`). A local no unsafe code was handed, a `const`
+object, and the length of a container of which only an element was handed keep
+what is known of them.
 
 A runtime path claim can introduce a trusted logical premise into a verified
 body. An explicit entry request introduces a trusted storage permission.

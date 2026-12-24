@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -800,6 +801,12 @@ struct Function {
     // not to throw only where each of these is (SPEC.md EXCEPT-001,
     // EXCEPTCONCUR-002, TRUST.md TCB-EXCEPT-002). `local` is empty.
     std::vector<ExposedCall> throwing_sites;
+
+    // Why nothing stated earlier of a place holds of its value at a version
+    // unsafe code may have left it at, by that version. For a diagnostic only:
+    // what a claim that reads the value and fails is told (SPEC.md
+    // VERIFIED-042).
+    std::unordered_map<std::uint32_t, std::string> unknown_causes;
 
     // For a constructor whose body is lowered, one entry for each of those
     // leaves: whether its construction initializes it, from a mem-initializer,

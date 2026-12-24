@@ -290,8 +290,10 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
 // Records the locals and parameters `operand` may name a part of, in `found`.
 // A reference is another name for what it is bound to, and the loop variable of
 // a range-based `for` for an element of what the loop's hidden variables walk,
-// so whatever reaches storage through one reaches that storage. An expression no
-// access resolves may name a part of anything it names.
+// so whatever reaches storage through one reaches that storage. A name of a
+// structured binding that makes a copy is recorded itself, and stands for the
+// part of the copy it designates. An expression no access resolves may name a
+// part of anything it names.
 void record_storage(CXCursor operand, std::unordered_set<unsigned>& found, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
         return;
@@ -306,7 +308,7 @@ void record_storage(CXCursor operand, std::unordered_set<unsigned>& found, unsig
     }
     const CXCursor declaration = access->declaration;
     const CXCursorKind kind = clang_getCursorKind(declaration);
-    if (kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl) {
+    if (kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl && !decomposition_of(declaration).has_value()) {
         return;
     }
     found.insert(clang_hashCursor(declaration));

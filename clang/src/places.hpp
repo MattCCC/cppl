@@ -13,8 +13,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <memory>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 // The places a verified body tracks, and how an access names one: the storage
@@ -253,6 +255,14 @@ struct Local {
     std::optional<std::string> unreadable = std::nullopt;
     std::optional<std::string> revoked = std::nullopt;
 
+    // Not a place: the version unsafe code left one at, by the name that place
+    // has in its state, waiting for the statement being lowered to bind it
+    // (unsafe_calls.cpp).
+    std::optional<Place> left = std::nullopt;
+    // Of a place waiting to be bound: unsafe code may hold the address of its
+    // object (`Locals::kept`), so writes that owed no refinement may reach it.
+    bool held = false;
+
     [[nodiscard]] bool is_deref() const {
         return pointer.has_value();
     }
@@ -339,7 +349,96 @@ struct Local {
     }
 };
 
-using Locals = std::vector<Local>;
+// Unsafe code that ran, as a diagnostic names it: an unsafe block of the body,
+// or a call that runs one, and for a call why it does.
+struct UnsafeRun {
+    std::string what;
+    std::string why;
+};
+
+// The storage unsafe code may hold the address of, by the hash of what declares
+// it: an object, or the elements alone of a container, from which C++ gives no
+// way back to the object that owns them.
+struct HeldStorage {
+    std::unordered_set<unsigned> objects;
+    std::unordered_set<unsigned> elements;
+
+    [[nodiscard]] bool contains(unsigned declaration) const {
+        return objects.contains(declaration) || elements.contains(declaration);
+    }
+
+    // Whether all that `other` holds of `declaration` is held here.
+    [[nodiscard]] bool covers(const HeldStorage& other, unsigned declaration) const {
+        return objects.contains(declaration) ||
+               (!other.objects.contains(declaration) &&
+                (elements.contains(declaration) || !other.elements.contains(declaration)));
+    }
+
+    [[nodiscard]] std::unordered_set<unsigned> declarations() const {
+        std::unordered_set<unsigned> all = objects;
+        all.insert(elements.begin(), elements.end());
+        return all;
+    }
+
+    void add(const HeldStorage& other) {
+        objects.insert(other.objects.begin(), other.objects.end());
+        elements.insert(other.elements.begin(), other.elements.end());
+    }
+
+    void erase(unsigned declaration) {
+        objects.erase(declaration);
+        elements.erase(declaration);
+    }
+};
+
+// The state of a path: the places it tracks, and what the unsafe code that ran
+// on it may still do to them (unsafe.cpp).
+struct Locals : std::vector<Local> {
+    using std::vector<Local>::vector;
+
+    // What a call handed to unsafe code, which may have kept the address: every
+    // later run of unsafe code on the path reaches it (TRUST.md TCB-UNSAFE-002).
+    HeldStorage kept;
+
+    // The first unsafe code that ran on the path. From there on the path holds
+    // none of the capabilities its contract stated: that code may have ended a
+    // lifetime, released storage or moved a pointer's target, and nothing
+    // checked that it did not (SPEC.md VERIFIED-043, UNSAFE-003, ARCHITECTURE.md
+    // ARCH-UNSAFE-002). A loop that runs some is such a point for its every
+    // iteration and for what follows it.
+    std::optional<UnsafeRun> revoked;
+
+    // Calls that run unsafe code and stand inside the full-expression being
+    // lowered, which C++ does not order against what else it evaluates: a read
+    // of a place they reach may stand on either side of each, so every read is a
+    // value of its own (SPEC.md EXPR-002, unsafe_calls.cpp).
+    struct Unordered {
+        UnsafeRun run;
+        // The one whose operands C++ evaluates before any of them runs, where
+        // there is one, and the state those operands are read in.
+        CXCursor first = clang_getNullCursor();
+        std::shared_ptr<const Locals> before;
+        // Whether more of the full-expression is evaluated after the value in
+        // hand, so whoever began this ends it.
+        bool continues = false;
+        bool several = false; // more than one such call
+    };
+    std::optional<Unordered> unordered;
+
+    [[nodiscard]] bool evaluates_more() const {
+        return unordered.has_value() && unordered->continues;
+    }
+
+    // The version each entry is at.
+    [[nodiscard]] std::vector<std::uint32_t> versions() const {
+        std::vector<std::uint32_t> held;
+        held.reserve(size());
+        for (const Local& entry : *this) {
+            held.push_back(entry.version);
+        }
+        return held;
+    }
+};
 
 // The place an access expression names: the object it is ultimately rooted in,
 // and the path of projections taken into it.

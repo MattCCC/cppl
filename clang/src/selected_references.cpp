@@ -47,11 +47,11 @@ std::optional<Expr> BodyLowering::lower_selected_reference(CXCursor declaration,
         const std::optional<std::uint32_t> position = signature.position_of(selected->declaration);
         const bool constant = clang_isConstQualifiedType(
                                   clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(declaration)))) != 0;
-        const bool readable = position.has_value() && granted(*position, Capability::Kind::Readable);
-        const bool writable = position.has_value() && granted(*position, Capability::Kind::Writable);
+        const bool readable = position.has_value() && granted(declaring, *position, Capability::Kind::Readable);
+        const bool writable = position.has_value() && granted(declaring, *position, Capability::Kind::Writable);
         const Capability::Kind held =
             readable || (constant && !writable) ? Capability::Kind::Readable : Capability::Kind::Writable;
-        if (!reach_pointee(*selected, held, terms)) {
+        if (!reach_pointee(declaring, *selected, held, terms)) {
             return std::nullopt;
         }
     } else {
@@ -67,9 +67,7 @@ std::optional<Expr> BodyLowering::lower_selected_reference(CXCursor declaration,
         if (!form_elements(bound.named, declaring, *selected)) {
             return std::nullopt;
         }
-        for (std::size_t formed = before; formed < declaring.size(); ++formed) {
-            formed_derefs.push_back(declaring[formed]);
-        }
+        await_binding(declaring, before);
     }
     Local fixed{.declaration = declaration, .type = boolean_type(), .spelling = name};
     fixed.index_value = std::move(terms);
@@ -97,23 +95,21 @@ bool BodyLowering::form_referent(CXCursor named, bool constant, Locals& state) {
     if (!formed) {
         return false;
     }
-    for (std::size_t index = before; index < state.size(); ++index) {
-        formed_derefs.push_back(state[index]);
-    }
+    await_binding(state, before);
     return true;
 }
 
 // Why the storage `entry`, which a reference is bound to, may not be read
 // through it: a pointer designates it under a capability to write alone.
-std::optional<std::string> BodyLowering::unreadable_referent(const Local& entry) const {
+std::optional<std::string> BodyLowering::unreadable_referent(const Locals& state, const Local& entry) const {
     if (!entry.is_deref()) {
         return std::nullopt;
     }
     const std::optional<std::uint32_t> position = signature.position_of(entry.declaration);
-    if (position.has_value() && granted(*position, Capability::Kind::Readable)) {
+    if (position.has_value() && granted(state, *position, Capability::Kind::Readable)) {
         return std::nullopt;
     }
-    return capability_refusal(take(clang_getCursorSpelling(entry.declaration)), Capability::Kind::Readable);
+    return capability_refusal(state, take(clang_getCursorSpelling(entry.declaration)), Capability::Kind::Readable);
 }
 
 // No reference to what a pointer designates outlives the pointer's capability.
@@ -125,7 +121,7 @@ void BodyLowering::revoke_references(Locals& state) const {
         }
         const std::string pointer = take(clang_getCursorSpelling(state[*entry.referent].declaration));
         entry.revoked = "'" + entry.spelling + "' names what '" + pointer + "' designates, and " +
-                        capability_refusal(pointer, Capability::Kind::Readable);
+                        capability_refusal(state, pointer, Capability::Kind::Readable);
     }
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/clang/ast.hpp"
+#include "places.hpp"
 #include "signature.hpp"
 
 #include <clang-c/Index.h>
@@ -18,6 +19,6 @@ std::string default_owner(CXCursor callee, unsigned index);
 std::expected<CXCursor, std::string> default_argument_of(CXCursor callee, unsigned index);
 
 Expr lower_default_argument(CXCursor call, CXCursor callee, unsigned index, CXCursor argument,
-                            const Signature& signature, unsigned depth);
+                            const Signature& signature, const Locals& caller, unsigned depth);
 
 } // namespace cppl::clangbridge::detail

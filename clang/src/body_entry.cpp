@@ -127,6 +127,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                           .capabilities = capabilities};
     routed.chosen = &lowering.chosen_arms;
     lowering.function = cursor;
+    lowering.runs_unsafe = unsafe_effects.of(cursor);
     lowering.scalar_lifetimes =
         executable_state && !tried && !signature.receiver && lowering.closed_scalar_lifetimes(statements);
     lowering.invariant_forms = &invariant_forms;
@@ -352,7 +353,10 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         // versions carry its length, and its element places are formed on
         // access. A span parameter is not tracked: it is a value the call
         // fixed, whose elements are caller storage reached under a capability
-        // (RFC 0020 §3, §7).
+        // (RFC 0020 §3, §7). No code outside this function holds its address:
+        // a span's constructors keep none, and a trivially copyable object may
+        // reach the parameter as a copy, whatever kept the original's
+        // ([class.temporary]).
         if (source::is_sequence(parameter.type.representation.kind)) {
             const std::string name = take(clang_getCursorSpelling(parameters[index]));
             if (!parameter.type.representation.rejection.empty()) {
@@ -427,6 +431,11 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                                                .path = std::move(leaf.path),
                                                .spelling = std::move(leaf.spelling)});
                 }
+            } else if (lowering.runs_unsafe && clang_getCanonicalType(passed).kind == CXType_Record) {
+                // Unsafe code may write it all the same, so it is followed
+                // whole, as one a reference designates is.
+                candidates.push_back(Local{
+                    .declaration = parameters[index], .type = parameter.type, .spelling = name, .read_only = true});
             }
             continue;
         }
@@ -475,10 +484,12 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     }
     // A parameter this body does not track has one value throughout it, which
     // an unsafe block could change without the change being seen. Such a block
-    // is refused rather than followed by a stale value (SPEC.md UNSAFE-005).
+    // is refused rather than followed by a stale value (SPEC.md UNSAFE-005). So
+    // is one that may change an object followed whole for unsafe code alone.
     for (const CXCursor parameter : parameters) {
         const bool tracked = std::ranges::any_of(candidates, [&](const Local& candidate) {
-            return clang_equalCursors(candidate.declaration, parameter) != 0;
+            return clang_equalCursors(candidate.declaration, parameter) != 0 &&
+                   (candidate.external || !candidate.read_only);
         });
         if (tracked) {
             continue;
@@ -494,8 +505,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             }
         }
     }
-    // Every tracked parameter is followed where an unsafe block may reach it.
-    std::vector<bool> needed(candidates.size(), lowering.has_post_state() || !unsafe_blocks.empty());
+    // Every tracked parameter is followed where unsafe code may reach it.
+    std::vector<bool> needed(candidates.size(), lowering.has_post_state() || lowering.runs_unsafe);
     // A container parameter is always followed: its length is read through its
     // root wherever the body names it. So is an object the body destroys, whose
     // destructor is handed every member.
@@ -557,6 +568,16 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         if (constructed) {
             entry.back().assigned = false;
             entry.back().initialization = std::nullopt;
+        }
+    }
+    // Code outside this function may hold the address of an object it takes by
+    // value: C++ makes what a call or a constructor yields in the parameter's
+    // place, and a container moved into it brings its storage along
+    // ([dcl.init.general], [class.copy.elision]). So unsafe code this body runs
+    // reaches one from the start (TRUST.md TCB-UNSAFE-002).
+    for (const CXCursor parameter : parameters) {
+        if (clang_getCanonicalType(clang_getCursorType(parameter)).kind == CXType_Record) {
+            entry.kept.objects.insert(clang_hashCursor(parameter));
         }
     }
     // A parameter the definition assigns for its caller enters holding no
@@ -703,6 +724,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     function.path_contradictions = std::move(lowering.consumed_contradictions);
     function.path_splits = std::move(lowering.consumed_splits);
     function.unsafe_regions = std::move(lowering.consumed_unsafe);
+    function.unknown_causes = std::move(lowering.causes);
     function.exposed_calls = lowering.uncovered(std::move(lowering.exposed_calls));
     std::ranges::move(lowering.terminating_initializers(construction), std::back_inserter(function.exposed_calls));
     std::ranges::move(lowering.terminating_sites(scanned), std::back_inserter(function.exposed_calls));
