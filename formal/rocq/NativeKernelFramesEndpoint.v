@@ -2,7 +2,7 @@
 
    NativeKernelFramesRefusal shows that the exception frame_buffer.hpp throws
    for a length beyond its own limit is no failure the platform gave, and that
-   the registered endings of tools/formal/audit/NativeObligations.v admit it
+   the registered endings of tools/formal/audit/NativeObligations.v allow it
    nowhere. This module states the endings that are true of the source, beside
    the registered ones and without changing them, and says how the two are
    related. Nothing here is registered.

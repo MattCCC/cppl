@@ -83,7 +83,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
 Import ListNotations.
 
 (* ------------------------------------------------------------------------ *)
-(* The endpoint does not admit the exception the source raises.              *)
+(* The endpoint does not allow the exception the source raises.              *)
 
 (* A length the library found invalid always names the count and the limit. *)
 Lemma invalid_length_named : forall E op d asked limit,
