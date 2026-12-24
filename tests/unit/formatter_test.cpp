@@ -27,6 +27,7 @@
 
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace formatter_test_detail;
@@ -92,6 +93,56 @@ CPPL_TEST(format_result_edits_are_sorted_non_overlapping_and_within_original_buf
     const formatter::FormatResult result = document_result(input);
     CPPL_CHECK(result.ok);
     check_edits_well_formed(input, result.edits);
+}
+
+// A statement of C++L behind the `{` of its body gets a line break before it
+// and a header written anew, and both begin at its first byte. They are one
+// edit, for a document as for a range of it (`check_edits_well_formed`), so
+// that whoever makes the edits from the last to the first, by their offsets
+// alone, does not put the line break into the header.
+CPPL_TEST(no_two_edits_begin_at_one_offset) {
+    const std::vector<std::pair<std::string, std::string>> bodies{
+        {"{decompose s{components( count )=>{}}return s.count;}\n", "{\n"
+                                                                    "    decompose s {\n"
+                                                                    "        components(count) => {\n"
+                                                                    "        }\n"
+                                                                    "    }\n"
+                                                                    "    return s.count;\n"
+                                                                    "}\n"},
+        {"{cases b{true=>{refl;}false=>{refl;}}}\n", "{\n"
+                                                     "    cases b {\n"
+                                                     "        true => {\n"
+                                                     "            refl;\n"
+                                                     "        }\n"
+                                                     "\n"
+                                                     "        false => {\n"
+                                                     "            refl;\n"
+                                                     "        }\n"
+                                                     "    }\n"
+                                                     "}\n"},
+        {"{assume h:n==n;let k:n==n=h;let  m:n==n={exact k;}exact m;}\n", "{\n"
+                                                                          "    assume h : n==n;\n"
+                                                                          "    let k : n==n = h;\n"
+                                                                          "    let m : n==n = {\n"
+                                                                          "        exact k;\n"
+                                                                          "    }\n"
+                                                                          "    exact m;\n"
+                                                                          "}\n"},
+    };
+    for (const auto& [written, laid_out] : bodies) {
+        const bool statement = written.contains("return");
+        const std::string head =
+            statement ? "verified unsigned f(const Slot& s)\n    ensures (result == s.count)\n" // a body of C++
+                      : "proof p(bool b, int n)\n    proves (n == n)\n";
+        const std::string input = head + written;
+        CPPL_CHECK_EQ(formatted_once(input), head + laid_out);
+        CPPL_CHECK_EQ(format_ranges_text(input, {{head.size(), written.size()}}), head + laid_out);
+    }
+}
+
+CPPL_TEST(edits_are_made_in_their_order) {
+    CPPL_CHECK_EQ(formatter::apply_edits("ab cd", {{{0, 1}, "A"}, {{2, 1}, "\n"}, {{5, 0}, "."}}), "Ab\ncd.");
+    CPPL_CHECK_EQ(formatter::apply_edits("ab cd", {}), "ab cd");
 }
 
 CPPL_TEST(already_canonical_ordinary_cpp_is_a_no_op) {

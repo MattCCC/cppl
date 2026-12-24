@@ -25,6 +25,7 @@ using namespace cppl;
 }
 
 inline void check_edits_well_formed(const std::string& text, const std::vector<formatter::FormatEdit>& edits) {
+    std::size_t previous_offset = 0;
     std::size_t previous_end = 0;
     bool first = true;
 
@@ -38,24 +39,20 @@ inline void check_edits_well_formed(const std::string& text, const std::vector<f
         if (!first && edit.span.offset < previous_end) {
             fail_test("format edits are not sorted and non-overlapping");
         }
+        if (!first && edit.span.offset == previous_offset) {
+            fail_test("two format edits begin at one offset");
+        }
 
+        previous_offset = edit.span.offset;
         previous_end = edit.span.offset + edit.span.length;
         first = false;
     }
 }
 
+// As `cppl-format` makes them.
 inline std::string apply_edits(const std::string& text, const std::vector<formatter::FormatEdit>& edits) {
     check_edits_well_formed(text, edits);
-
-    std::string result;
-    std::size_t cursor = 0;
-    for (const formatter::FormatEdit& edit : edits) {
-        result.append(text, cursor, edit.span.offset - cursor);
-        result += edit.replacement;
-        cursor = edit.span.offset + edit.span.length;
-    }
-    result.append(text, cursor, text.size() - cursor);
-    return result;
+    return formatter::apply_edits(text, edits);
 }
 
 inline formatter::FormatRequest make_request(const std::string& text) {

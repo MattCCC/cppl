@@ -12,7 +12,6 @@
 #include <iterator>
 #include <map>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,6 +20,7 @@
 namespace cppl::formatter {
 
 using detail::add_tail;
+using detail::apply_expression_edits;
 using detail::ArmRegion;
 using detail::canonical_premise_header;
 using detail::canonical_statement_header;
@@ -364,13 +364,6 @@ namespace {
 // How many passes a whole document is formatted in at most.
 constexpr int kMaxDocumentPasses = 4;
 
-std::string with_edits(std::string text, const std::vector<FormatEdit>& edits) {
-    for (const FormatEdit& edit : std::views::reverse(edits)) {
-        text.replace(edit.span.offset, edit.span.length, edit.replacement);
-    }
-    return text;
-}
-
 // A pass decides where clang-format breaks a line from the layout it was
 // given, and its own edits can change that layout: a constructor's
 // mem-initializers joined onto its last clause's line are broken where the
@@ -384,7 +377,7 @@ FormatResult format_until_settled(const FormatRequest& request, const std::vecto
     if (!ranges.empty() || !first.ok || first.edits.empty()) {
         return first;
     }
-    std::string current = with_edits(request.text, first.edits);
+    std::string current = apply_edits(request.text, first.edits);
     bool repeated = false;
     for (int pass = 1; pass < kMaxDocumentPasses; ++pass) {
         FormatRequest next = request;
@@ -393,7 +386,7 @@ FormatResult format_until_settled(const FormatRequest& request, const std::vecto
         if (!again.ok || again.edits.empty()) {
             break;
         }
-        current = with_edits(std::move(current), again.edits);
+        current = apply_edits(current, again.edits);
         repeated = true;
     }
     if (!repeated) {
@@ -423,7 +416,29 @@ FormatRequest with_text_of(const LineEndings& endings, const FormatRequest& requ
             .virtual_path = request.virtual_path};
 }
 
+// `edits`, sorted by `comes_before`, with what is inserted at an offset, such
+// as the line break before a statement, joined to what replaces the bytes there,
+// such as the statement's header. An editor that makes edits from the last to
+// the first by their offsets alone would put the one into the other.
+std::vector<FormatEdit> one_at_each_offset(std::vector<FormatEdit> edits) {
+    std::vector<FormatEdit> joined;
+    joined.reserve(edits.size());
+    for (FormatEdit& edit : edits) {
+        if (!joined.empty() && joined.back().span.offset == edit.span.offset) {
+            joined.back().span.length += edit.span.length; // what is inserted has none
+            joined.back().replacement += edit.replacement;
+        } else {
+            joined.push_back(std::move(edit));
+        }
+    }
+    return joined;
+}
+
 } // namespace
+
+std::string apply_edits(std::string_view text, const std::vector<FormatEdit>& edits) {
+    return apply_expression_edits(text, {0, text.size()}, edits);
+}
 
 FormatResult format_ranges(const FormatRequest& request, const std::vector<source::ByteSpan>& ranges) {
     const LineEndings endings(request.text);
@@ -433,7 +448,7 @@ FormatResult format_ranges(const FormatRequest& request, const std::vector<sourc
         requested.push_back(endings.in_text(range));
     }
     FormatResult result = format_until_settled(with_text_of(endings, request), requested);
-    result.edits = endings.in_document(std::move(result.edits), requested);
+    result.edits = one_at_each_offset(endings.in_document(std::move(result.edits), requested));
     return result;
 }
 

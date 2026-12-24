@@ -109,6 +109,13 @@ laid_out split_keyword 1 '    cases f /* which way */ {'
 laid_out split_keyword 6 '        unnamed(v) => {'
 laid_out split_keyword 6 '    return 0;'
 
+# A case split behind the brace of its body, where a line break is put before
+# the keyword and the header is written anew at one place. The unit is small,
+# because how a sort orders equal elements depends on how many it sorts.
+roundtrip behind_the_brace
+laid_out behind_the_brace 1 '    decompose s {'
+laid_out behind_the_brace 1 '    cases b {'
+
 # A binding whose name, annotation and `=` stand on lines of their own, with a
 # body and without one, in a proof, in another binding's body and in an arm:
 # the `{` of its body is kept and stands on the line of `let`.

@@ -1,6 +1,5 @@
 #include "cppl/formatter/format.hpp"
 
-#include <algorithm>
 #include <exception>
 #include <fstream>
 #include <iostream>
@@ -93,14 +92,6 @@ bool write_file(const std::string& path, const std::string& content) {
     return static_cast<bool>(stream);
 }
 
-std::string apply_edits(std::string text, std::vector<cppl::formatter::FormatEdit> edits) {
-    std::ranges::sort(edits, [](const auto& lhs, const auto& rhs) { return lhs.span.offset > rhs.span.offset; });
-    for (const auto& edit : edits) {
-        text.replace(edit.span.offset, edit.span.length, edit.replacement);
-    }
-    return text;
-}
-
 // A CLI over cppl::formatter, the same engine cppl-lsp's document/range/
 // on-type formatting requests call: this tool and the editor always agree
 // (tools/cppl-lsp/README.md, tools/cppl-format/README.md).
@@ -157,7 +148,7 @@ int format_files(int argc, char** argv) {
             continue;
         }
 
-        const std::string formatted = apply_edits(*text, result.edits);
+        const std::string formatted = cppl::formatter::apply_edits(*text, result.edits);
         if (command_line.in_place) {
             if (!write_file(path, formatted)) {
                 std::cerr << "cppl-format: could not write '" << path << "'\n";
