@@ -1577,6 +1577,14 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   an error. The analysis is now given the options the program is compiled with,
   so a unit is refused where an option that selects its target is lost
   (COMPAT-ARGS-001, `integration_sdk_options`, `unit_driver_arguments_test`).
+- A unit with C++L gets the dependency file that Clang writes for its source
+  with `-Wp,-MD,file` and `-Wp,-MMD,file`, the second of which the Linux kernel
+  is built with, `-Wp,-MD`, `--write-dependencies` and
+  `--write-user-dependencies` too. 1.0.0 and 1.1.0 named a temporary file of
+  `cppl` as the target in it, or wrote none, and development builds since left
+  out the source and its headers, so a build did not compile the unit again
+  after a header had changed (COMPAT-ARGS-001, `integration_driver_inputs`,
+  `unit_driver_options_test`).
 - A call `__builtin_expect(e, c)` is refused where evaluating `c`, which the
   call does, is not shown to be defined and without effect. Development builds
   since 1.1.0 took every `c` Clang folds to a value, so undefined behavior such

@@ -1903,6 +1903,13 @@ driver-runtime-option-kept-with-values	compiler/driver/src/arguments.cpp	if (!op
 driver-options-end	compiler/driver/src/options.cpp	} else if (argument == "--" && values_left == 0) {	} else if (argument == "---" && values_left == 0) {	^negative_analysis_options$|^unit_driver_options_test$
 driver-options-end-not-a-value	compiler/driver/src/options.cpp	} else if (argument == "--" && values_left == 0) {	} else if (argument == "--") {	^unit_driver_options_test$
 driver-input-named-as-an-option	compiler/driver/src/options.cpp	argument.insert(0, "./");	argument.insert(0, "");	^negative_link_binding$|^unit_driver_options_test$
+driver-dependencies-spelled-out	compiler/driver/src/options.cpp	if (argument == "--write-dependencies") {	if (false) {	^integration_driver_inputs$|^unit_driver_options_test$
+driver-user-dependencies-spelled-out	compiler/driver/src/options.cpp	if (argument == "--write-user-dependencies") {	if (false) {	^integration_driver_inputs$|^unit_driver_options_test$
+driver-dependencies-handed-one-file	compiler/driver/src/options.cpp	if (handed.size() == 2) {	if (handed.size() >= 2) {	^integration_driver_inputs$|^unit_driver_options_test$
+driver-dependencies-handed-first	compiler/driver/src/options.cpp	if (handed.empty() || (handed.front() != "-MD" && handed.front() != "-MMD")) {	if (handed.empty()) {	^unit_driver_options_test$
+driver-dependencies-not-a-value	compiler/driver/src/options.cpp	values_left == 0 ? dependency_options(argument)	true ? dependency_options(argument)	^unit_driver_options_test$
+driver-dependencies-file-a-value	compiler/driver/src/options.cpp	options.option_value.push_back(at == 2);	options.option_value.push_back(false);	^unit_driver_options_test$
+driver-handed-values-empty	compiler/driver/src/options.cpp	if (!value.empty()) {	if (true) {	^unit_driver_options_test$
 driver-verbose-spelled-out	compiler/driver/src/arguments.cpp	return option == "-v" || option == "--verbose";	return option == "-v";	^negative_analysis_options$
 driver-verbose-questions-quiet	compiler/driver/src/arguments.cpp	joined_language(argument).has_value() || prints_commands(argument)));	joined_language(argument).has_value()));	^negative_analysis_options$
 driver-verbose-preprocessing	compiler/driver/src/driver.cpp	if (detail::verbose(options)) {	if (false && detail::verbose(options)) {	^negative_analysis_options$

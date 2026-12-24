@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -427,6 +428,45 @@ std::size_t separate_values(std::string_view argument) {
     return 0;
 }
 
+std::vector<std::string> handed_to_preprocessor(std::string_view argument) {
+    constexpr std::string_view kHands = "-Wp,";
+    std::vector<std::string> handed;
+    if (!argument.starts_with(kHands)) {
+        return handed;
+    }
+    for (const auto value : std::views::split(argument.substr(kHands.size()), ',')) {
+        if (!value.empty()) {
+            handed.emplace_back(value.begin(), value.end());
+        }
+    }
+    return handed;
+}
+
+namespace {
+
+// What Clang's driver reads an argument as that asks for a dependency file in
+// another spelling than `-MD` or `-MMD`. `-Wp,-MD,file`, as the Linux kernel is
+// built with, is `-MD -MF file`; after `-MD` the driver drops any other number
+// of values. None for any other argument.
+std::vector<std::string> dependency_options(std::string_view argument) {
+    if (argument == "--write-dependencies") {
+        return {"-MD"};
+    }
+    if (argument == "--write-user-dependencies") {
+        return {"-MMD"};
+    }
+    const std::vector<std::string> handed = handed_to_preprocessor(argument);
+    if (handed.empty() || (handed.front() != "-MD" && handed.front() != "-MMD")) {
+        return {};
+    }
+    if (handed.size() == 2) {
+        return {handed.front(), "-MF", handed.back()};
+    }
+    return {handed.front()};
+}
+
+} // namespace
+
 bool is_c_standard(std::string_view standard) {
     // Clang 22 LangStandards.def, including the deprecated ISO aliases.
     constexpr auto kStandards = std::to_array<std::string_view>({
@@ -627,6 +667,17 @@ Options parse(int argc, const char* const* argv) {
             argument.insert(0, "./");
         } else if (argument == "--" && values_left == 0) {
             inputs_only = true;
+            continue;
+        }
+
+        // Each command made of the arguments then treats a dependency file the
+        // same, however the build asks for it.
+        if (const auto asked = values_left == 0 ? dependency_options(argument) : std::vector<std::string>{};
+            !asked.empty()) {
+            for (std::size_t at = 0; at < asked.size(); ++at) {
+                options.arguments.push_back(asked[at]);
+                options.option_value.push_back(at == 2); // the file `-MF` names
+            }
             continue;
         }
 

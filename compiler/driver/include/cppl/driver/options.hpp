@@ -84,7 +84,9 @@ struct Input {
 //
 // Everything CPPL does not own is preserved in order and handed to Clang
 // unchanged: include paths, defines, warnings, target flags, optimization,
-// linker arguments (ARCHITECTURE.md 80).
+// linker arguments (ARCHITECTURE.md 80). An option for a dependency file is the
+// one exception: in each spelling Clang's driver reads as `-MD`, `-MMD` or one
+// of them with `-MF`, it stands here as those.
 struct Options {
     std::vector<std::string> arguments;
     // Whether each argument is a value of the option before it, as Clang's
@@ -179,6 +181,11 @@ struct Options {
 // with its values and the next, so no option takes another's argument as its
 // value in one command and not in another (SPEC.md ARITH-014).
 [[nodiscard]] std::size_t separate_values(std::string_view argument);
+
+// The options that `-Wp,` hands to Clang's preprocessor: the values between its
+// commas, the empty ones left out, as Clang's driver reads them. None for any
+// other argument.
+[[nodiscard]] std::vector<std::string> handed_to_preprocessor(std::string_view argument);
 
 // The C++ standard `arguments` select, as Clang reads them: the value of the
 // last `-std=`, `--std=` or `--std`, the one Clang obeys, or empty when none

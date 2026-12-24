@@ -10,9 +10,9 @@
 #   - the options only preprocessing reads (`-I`, `-isystem`, `-include`,
 #     `-MD`, ...) are not reported unused for a verified unit, so `-Werror`
 #     builds; an option Clang would report is still reported;
-#   - `-MD` and `-MMD` write the dependency file where Clang would, naming the
-#     target Clang would name, and `-c` without `-o` writes the object Clang
-#     would name.
+#   - `-MD` and `-MMD`, in each spelling the driver reads as one of them, write
+#     the dependency file where Clang would, naming the target Clang would name,
+#     and `-c` without `-o` writes the object Clang would name.
 set -euo pipefail
 
 CPPL="$1"
@@ -150,5 +150,28 @@ mkdir bare
 [ -f bare/configured.d ] || fail "-MD without -o or -MF wrote no configured.d: $(ls bare)"
 rule=$(head -1 bare/configured.d) && grep -q '^configured.o: ' <<< "$rule" || fail "-MD without -o names another target"
 [ "$(ls bare | wc -l)" -eq 2 ] || fail "a compile with no -o left more than its object and dependency file: $(ls bare)"
+
+# depfile_as_clang <name> <option...>: a spelling that Clang's driver reads as
+# one of these options writes what Clang writes when it reads the source, under
+# the same name, and leaves nothing else beside the object.
+depfile_as_clang() {
+    local name="$1"
+    shift
+    local options=(-w -I ../include -isystem ../system -include config.h "$@")
+    mkdir "$name.cppl" "$name.clang"
+    (cd "$name.clang" && "$CLANG" "${options[@]}" -E ../configured.cpp -o unit.o) || fail "$name: Clang fails"
+    (cd "$name.cppl" && "$CPPL" "${options[@]}" -c ../configured.cpp -o unit.o) || fail "$name failed"
+    [ "$(ls "$name.cppl")" = "$(ls "$name.clang")" ] ||
+        fail "$name left $(ls "$name.cppl" | tr '\n' ' ')where Clang leaves $(ls "$name.clang" | tr '\n' ' ')"
+    cmp "$name.cppl"/*.d "$name.clang"/*.d || fail "$name wrote another rule: $(head -3 "$name.cppl"/*.d)"
+}
+# The Linux kernel is built with the second.
+depfile_as_clang handed -Wp,-MD,file.d
+depfile_as_clang handed_user -Wp,-MMD,file.d
+depfile_as_clang handed_alone -Wp,-MD
+depfile_as_clang handed_more -Wp,-MMD,file.d,-MT,other
+depfile_as_clang handed_and_named -Wp,-MMD,file.d -MT other -MP
+depfile_as_clang spelled_out --write-dependencies
+depfile_as_clang spelled_out_user --write-user-dependencies -MF file.d
 
 echo "cppl takes objects, archives, every source extension and the preprocessing and dependency options as Clang does"
