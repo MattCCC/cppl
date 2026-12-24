@@ -2124,6 +2124,10 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   Clang refused the family for a "missing default argument on parameter 'self'".
   Proof-only text may not name a family that has one (REFINE-015, ERASE-019,
   `conformance_grammar_productions`).
+- A verified function template whose header writes bounds behind a parameter's
+  name, `template <const int Table[2]>`, was refused, its postcondition "not
+  resolved". It is verified for each of its instantiations as any other
+  (`conformance_grammar_productions`).
 - `cppl-format` and LSP formatting split `==>` and `<==>` into `== >` and
   `<= =>`, and a match arm's `=>` into `= >`, when clang-format laid out a
   predicate or an ordinary line holding them: a formatted mathematical Law
