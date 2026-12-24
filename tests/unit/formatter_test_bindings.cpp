@@ -91,7 +91,7 @@ CPPL_TEST(nested_bindings_get_the_same_header_and_keep_their_line) {
                                                  "  }\n"
                                                  "}\n");
     CPPL_CHECK(formatted.find("    let outer : x==x = {\n"
-                              "        let inner : x==x = k(x);   // first\n"
+                              "        let inner : x==x = k(x); // first\n"
                               "        let again = k(x);\n"
                               "        exact again;\n"
                               "    }\n") != std::string::npos);

@@ -280,10 +280,12 @@ class ConnectiveScratch {
 // of the statement before it. So a C++ statement stands for it: a loop for one
 // that holds a block, from its keyword to its '}', and for a binding up to its
 // right-hand side an assignment to a name as wide as its header, around the
-// header's comments.
+// header's comments. The blocks inside that block keep their braces, which say
+// how deep what they hold stands, and the C++ in them is given as written.
 std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>& comments,
                      const std::vector<source::ByteSpan>& excluded,
                      const std::vector<detail::CpplStatement>& statements) {
+    using Form = detail::CpplStatement::Form;
     std::string copy(text);
     const auto fill = [&](std::size_t from, std::size_t to, char with) {
         for (std::size_t offset = from; offset < std::min(to, copy.size()); ++offset) {
@@ -292,26 +294,37 @@ std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>&
             }
         }
     };
+    const auto give = [&](source::ByteSpan span) {
+        copy.replace(span.offset, span.length, text.substr(span.offset, span.length));
+    };
     for (const source::ByteSpan span : excluded) {
         fill(span.offset, span.end(), ' ');
     }
     for (const detail::CpplStatement& statement : statements) {
+        constexpr std::string_view kLoop = "for(;;){";
         const source::ByteSpan span = statement.span;
-        if (statement.block) {
-            constexpr std::string_view kLoop = "for(;;){";
-            if (span.length > kLoop.size()) {
+        const std::size_t last = span.end() - 1;
+        switch (statement.form) {
+            case Form::Loop: // no header is shorter: `cases a{`
                 copy.replace(span.offset, kLoop.size(), kLoop);
-                copy[span.end() - 1] = '}';
-            }
-            continue;
-        }
-        const std::size_t equals = span.end() - 1;
-        fill(span.offset, detail::gap_begin(text, comments, equals), 'x');
-        copy[equals] = '=';
-        for (const source::ByteSpan comment : comments) {
-            if (detail::spans_overlap(comment, span)) {
-                copy.replace(comment.offset, comment.length, text.substr(comment.offset, comment.length));
-            }
+                copy[last] = '}';
+                break;
+            case Form::Assignment:
+                fill(span.offset, detail::gap_begin(text, comments, last), 'x');
+                copy[last] = '=';
+                for (const source::ByteSpan comment : comments) {
+                    if (detail::spans_overlap(comment, span)) {
+                        give(comment);
+                    }
+                }
+                break;
+            case Form::Block:
+                copy[span.offset] = '{';
+                copy[last] = '}';
+                break;
+            case Form::Written:
+                give(span);
+                break;
         }
     }
     return copy;
@@ -522,7 +535,7 @@ std::vector<FormatEdit> requested_cpp_edits(std::string_view text, std::vector<F
         });
         const bool beside = std::ranges::any_of(statements, [&](const CpplStatement& statement) {
             return edit.span.end() == statement.span.offset ||
-                   (statement.block && edit.span.offset == statement.span.end());
+                   (statement.form == CpplStatement::Form::Loop && edit.span.offset == statement.span.end());
         });
         return excluded || (!in_range && !beside);
     });

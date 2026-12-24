@@ -204,6 +204,79 @@ CPPL_TEST(a_bindings_right_hand_side_is_laid_out_as_an_assignments) {
                       "}\n");
 }
 
+// SPEC: CASE-006 PROOF-012
+// A statement of an arm or of a binding's body is laid out as one at the top of
+// a proof's body is: a right-hand side its line has no room for begins the
+// next one, a call is broken only where it does not fit, and operators get
+// their spaces, those of C++L whole. What an assumption states is kept as
+// written.
+CPPL_TEST(a_statement_in_an_arm_is_laid_out_as_one_of_a_proofs_body) {
+    CPPL_CHECK_EQ(
+        formatted_once(
+            "proof q(bool b,unsigned n) proves(n==n){\n"
+            "cases b{true=>{\n"
+            "let bound:n==n\n"
+            "=same_number(first_number,second_number*second_number+second_number+second_number+1u);\n"
+            "exact  again( bound,\n"
+            "n*n );}\n"
+            "false=>{let inner:n==n={rewrite  again( bound , n*n );\n"
+            "exact again(inner_bound,second_number*second_number+second_number,second_number*second_number+1u,n);}\n"
+            "assume h : forall(unsigned k){k==k}==>  b;\n"
+            "rewrite again(match(c){Red=>Blue},b==>b);\n"
+            "exact  inner ;}}\n"
+            "}\n"),
+        "proof q(bool b, unsigned n)\n"
+        "    proves (n == n)\n"
+        "{\n"
+        "    cases b {\n"
+        "        true => {\n"
+        "            let bound : n==n =\n"
+        "                same_number(first_number, second_number * second_number + second_number + second_number + "
+        "1u);\n"
+        "            exact again(bound, n * n);\n"
+        "        }\n"
+        "\n"
+        "        false => {\n"
+        "            let inner : n==n = {\n"
+        "                rewrite again(bound, n * n);\n"
+        "                exact again(inner_bound, second_number * second_number + second_number,\n"
+        "                            second_number * second_number + 1u, n);\n"
+        "            }\n"
+        "            assume h : forall(unsigned k){k==k}==>  b;\n"
+        "            rewrite again(match(c){Red => Blue}, b ==> b);\n"
+        "            exact inner;\n"
+        "        }\n"
+        "    }\n"
+        "}\n");
+}
+
+// A string literal is never parted: clang-format would write one its line has
+// no room for as two, and this layer adds no byte.
+CPPL_TEST(a_long_string_literal_in_an_arm_stays_whole) {
+    const std::string literal = '"' + std::string(120, 'a') + " b\"";
+    CPPL_CHECK_EQ(formatted_once("proof p(unsigned n) proves(n==n){\n"
+                                 "induction n{zero=>{exact named(n*n," +
+                                 literal +
+                                 ");}\n"
+                                 "successor(m)=>{exact h;}}\n"
+                                 "}\n"),
+                  "proof p(unsigned n)\n"
+                  "    proves (n == n)\n"
+                  "{\n"
+                  "    induction n {\n"
+                  "        zero => {\n"
+                  "            exact named(n * n, " +
+                      literal +
+                      ");\n"
+                      "        }\n"
+                      "\n"
+                      "        successor(m) => {\n"
+                      "            exact h;\n"
+                      "        }\n"
+                      "    }\n"
+                      "}\n");
+}
+
 #ifdef CPPL_TEST_FIXTURES_DIR
 // SPEC: CASE-017
 // A case split or an induction written with the '{' of its arms below its

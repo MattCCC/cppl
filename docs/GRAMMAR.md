@@ -1006,13 +1006,15 @@ line, `cases f {`, one space apart, with the subject kept as written; after a
 line comment the `{` begins the next line at the keyword's indentation. A
 binding's header is one line too, `let h : P = ` or `let h = `, with the
 annotation kept as written and the `{` of a body on that line, wherever the
-source breaks the header; a right-hand side in a proof's body is laid out as an
-assignment's, from the next line on where the header leaves it no room. Proof
+source breaks the header; its right-hand side is laid out as an assignment's,
+from the next line on where the header leaves it no room. Proof
 arms are expanded,
 with `label(bindings) => {` and one blank line between arms. A case omission is
 one line, `omit label by contradiction evidence;`, separated from its neighbours
 the same way, with the statement after `by` kept as written. A statement of an arm or of a
-binding's body is indented to its block, and a string literal in it that holds
+binding's body begins a line one level deeper than its block, no blank line
+before it, and is laid out as one at the top of a proof's body is. An `assume`
+there is kept as written, a string literal is never parted, and one that holds
 a line break, a raw one or one continued with a backslash, keeps the lines it
 continues on as written: their whitespace is its value. A case split in a verified body
 is a statement of that body, as a split, an induction and a binding are of a

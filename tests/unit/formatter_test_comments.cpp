@@ -195,7 +195,11 @@ CPPL_TEST(comments_in_a_bindings_header_stay_between_its_words) {
                                  "  same(x);\n"
                                  "      let j : x == x = // h\n"
                                  "  { let k:x==x // i\n"
-                                 "=/* j */{refl;} exact k; }\n"
+                                 "=/* j */{refl;}\n"
+                                 "let l:x==x=/* k */same( x );\n"
+                                 "   let m = // l\n"
+                                 "     same( x );\n"
+                                 "exact k; }\n"
                                  "exact h;}\n"),
                   "proof p(unsigned x)\n"
                   "    proves (x == x)\n"
@@ -210,6 +214,9 @@ CPPL_TEST(comments_in_a_bindings_header_stay_between_its_words) {
                   "            = /* j */ {\n"
                   "            refl;\n"
                   "        }\n"
+                  "        let l : x==x = /* k */ same(x);\n"
+                  "        let m = // l\n"
+                  "            same(x);\n"
                   "        exact k;\n"
                   "    }\n"
                   "    exact h;\n"
@@ -305,7 +312,7 @@ CPPL_TEST(comments_on_the_line_of_a_brace_stay_there) {
                   "        }\n"
                   "\n"
                   "        false => {\n"
-                  "            refl;/* k */\n"
+                  "            refl; /* k */\n"
                   "        } /* l */\n"
                   "    } // m\n"
                   "}\n");
@@ -344,8 +351,9 @@ CPPL_TEST(what_follows_a_split_and_its_comment_begins_a_line) {
                   "}\n");
 }
 
-// The lines a block comment goes on over move with the statement before it. A
-// string literal's stay where they are: their whitespace is its value.
+// The lines a block comment goes on over move with it. A string literal's stay
+// where they are, for their whitespace is its value, and so does a comment
+// after them.
 CPPL_TEST(a_block_comment_in_an_arm_moves_whole_and_a_literal_does_not) {
     CPPL_CHECK_EQ(formatted_once("proof p(bool a) proves(a==a){\n"
                                  "    cases a {\n"
@@ -377,7 +385,56 @@ CPPL_TEST(a_block_comment_in_an_arm_moves_whole_and_a_literal_does_not) {
                   "        false => {\n"
                   "            exact h(R\"(a\n"
                   "  b)\"); /* as\n"
-                  "                     written */\n"
+                  "           written */\n"
+                  "        }\n"
+                  "    }\n"
+                  "}\n");
+}
+
+// On a line it shares, too: after the declarator and the ')' of a clause, after
+// the '{' and the '}' of an arm, a split and a binding and after a statement,
+// the lines a block comment goes on over stay below its first word.
+CPPL_TEST(the_lines_of_a_comment_that_shares_a_line_move_with_it) {
+    CPPL_CHECK_EQ(formatted_once("verified int f(int n)   /* a\n"
+                                 "                           b */ expects(n>0) /* c\n"
+                                 "                                                d */ {return n;}\n"
+                                 "proof p(bool a) proves(a==a){\n"
+                                 "cases a{ /* e\n"
+                                 "            f */\n"
+                                 "true=>{ /* g\n"
+                                 "           h */refl; /* i\n"
+                                 "                        j */ } /* k\n"
+                                 "                                  l */ false=>{\n"
+                                 "        let h:a==a={ /* m\n"
+                                 "                        n */ refl;} /* o\n"
+                                 "                                       p */ exact h;}}\n"
+                                 "}\n"),
+                  "verified int f(int n) /* a\n"
+                  "                         b */\n"
+                  "    expects (n > 0) /* c\n"
+                  "                       d */\n"
+                  "{\n"
+                  "    return n;\n"
+                  "}\n"
+                  "proof p(bool a)\n"
+                  "    proves (a == a)\n"
+                  "{\n"
+                  "    cases a { /* e\n"
+                  "                 f */\n"
+                  "        true => { /* g\n"
+                  "                     h */\n"
+                  "            refl; /* i\n"
+                  "                     j */\n"
+                  "        } /* k\n"
+                  "             l */\n"
+                  "\n"
+                  "        false => {\n"
+                  "            let h : a==a = { /* m\n"
+                  "                                n */\n"
+                  "                refl;\n"
+                  "            } /* o\n"
+                  "                 p */\n"
+                  "            exact h;\n"
                   "        }\n"
                   "    }\n"
                   "}\n");
