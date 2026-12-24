@@ -1793,7 +1793,11 @@ collection-zero-index	compiler/elaboration/src/elaborate_statements.cpp	if (!vis
 collection-index-equality	compiler/elaboration/include/cppl/elaboration/index_references.hpp	return type(type, equality->operand_type, 0, 0);	return equality != nullptr;	^negative_quantified_propositions$
 collection-index-cast	clang/src/collection_types.cpp	result.operation = conversion->written ? Op::Cast : Op::Convert;	result.operation = Op::Convert;	^e2e_integer_domains$
 analysis-target-compared	compiler/driver/src/pipeline.cpp	if (analyzed->unit.target != target->effective) {	if (false) {	^negative_analysis_target$
-apple-deployment-unique	compiler/driver/src/target.cpp	std::ranges::count(*job, "-triple") == 1) {	std::ranges::count(*job, "-triple") >= 1) {	^negative_objective_cpp_interfaces$
+apple-deployment-unique	compiler/driver/src/target.cpp	std::ranges::count(job, "-triple") != 1)	std::ranges::count(job, "-triple") < 1)	^negative_objective_cpp_interfaces$
+apple-deployment-of-each-stage	compiler/driver/src/target.cpp	return job_triple(stage) == target;	return job_triple(stage).has_value();	^negative_analysis_target$
+compile-stages-one-chain	compiler/driver/src/target.cpp	*std::next(output) != jobs[stage].back())	std::next(output)->empty())	^negative_analysis_target$
+compile-stages-written	compiler/driver/src/target.cpp	output == before.end() || std::next(output) == before.end() ||	output != before.end() &&	^negative_analysis_target$
+objective-c-semantics-of-each-stage	compiler/driver/src/target.cpp	return objective_c_options(job) != options;	return objective_c_options(job).empty();	^negative_analysis_target$
 apple-deployment-identity	compiler/driver/src/interface_io.cpp	configuration.target = std::move(*deployment);	configuration.target = std::move(triple);	^negative_objective_cpp_interfaces$
 analysis-target-named	compiler/driver/src/target.cpp	given.push_back("--target=" + target.triple);	(void)target.triple;	^negative_analysis_target$
 analysis-release-present	compiler/driver/src/target.cpp	if (driver.empty())	if (false && driver.empty())	^negative_analysis_target$

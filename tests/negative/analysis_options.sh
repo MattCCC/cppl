@@ -262,12 +262,9 @@ mkdir include@2
 accept nested_name "$host" -Iinclude@2
 # A library that only the link reads leaves the question to be answered.
 accept nested_name_linked "$host" -Werror -Iinclude@2 -lm
-# With each stage saved the compile is several jobs, and each is read. Apple's
-# deployment target is read from one alone.
-if [ "$(uname -s)" != Darwin ]; then
-    accept nested_name_saved "$host" -save-temps -Iinclude@2
-    refuse nested_saved "$nested" "$host" -save-temps -mllvm=@nested.rsp
-fi
+# With each stage saved the compile is several jobs, and each is read.
+accept nested_name_saved "$host" -save-temps -Iinclude@2
+refuse nested_saved "$nested" "$host" -save-temps -mllvm=@nested.rsp
 # A driver that does not say what it runs leaves the question open.
 printf '#!/usr/bin/env bash\nfor given in "$@"; do [ "$given" != "-###" ] || exit 1; done\nexec "%s" "$@"\n' \
     "$CLANG" > silent-clang++

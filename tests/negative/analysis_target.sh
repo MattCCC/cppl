@@ -199,4 +199,49 @@ unset REAL_CLANG REPORTED_RELEASE
 refuse two_architectures "$CLANG" "with multiple -arch options" \
     "$TARGET/$host_true.cpp" --target=x86_64-apple-macosx11 -arch x86_64 -arch arm64
 
+# A device beside the host is a second compile of the program, here even one for
+# the same target. The deployment target of an Apple system and the semantics of
+# Objective-C++, which an interface records, are those of one compile, so
+# neither is identified.
+apple=--target=arm64-apple-macosx12.0.0
+cp "$TARGET/widened.cpp" widened.mm
+refuse device_target "$CLANG" "could not identify a single Apple deployment target" \
+    "$TARGET/widened.cpp" "$apple" -fopenmp -fopenmp-targets=arm64-apple-macosx12.0.0
+refuse device_semantics "$CLANG" "could not be asked which Objective-C semantics it compiles the program with" \
+    -x objective-c++ widened.mm --target=x86_64-unknown-linux-gnu -fopenmp \
+    -fopenmp-targets=x86_64-unknown-linux-gnu --cppl-emit-interface=device_semantics.cppli
+
+# ---- one compile in several stages ------------------------------------------
+#
+# With `-save-temps` one job preprocesses the source and the next compiles what
+# it wrote: both together are the one compile. Stands in for a driver that says
+# something else of its second job than of its first: what the analysis is made
+# for is read from every job, so none is made for two that differ.
+staged="$run/staged-clang++"
+cat > "$staged" <<'DRIVER'
+#!/usr/bin/env bash
+for argument in "$@"; do
+    if [ "$argument" = '-###' ]; then
+        "$REAL_CLANG" "$@" 2>&1 |
+            awk -v first="$FIRST_JOB" -v second="$SECOND_JOB" '/"-cc1"/ && ++jobs == 2 { gsub(first, second) } 1' >&2
+        exit "${PIPESTATUS[0]}"
+    fi
+done
+exec "$REAL_CLANG" "$@"
+DRIVER
+chmod +x "$staged"
+export REAL_CLANG="$CLANG"
+staged_arc=(-x objective-c++ widened.mm "$apple" -save-temps=obj -fobjc-arc --cppl-emit-interface=arc.cppli)
+export FIRST_JOB=macosx12 SECOND_JOB=macosx12
+accept one_target "$staged" "$TARGET/widened.cpp" "$apple" -save-temps=obj
+SECOND_JOB=macosx13
+refuse two_targets "$staged" "could not identify a single Apple deployment target" \
+    "$TARGET/widened.cpp" "$apple" -save-temps=obj
+export FIRST_JOB=-fobjc-arc SECOND_JOB=-fobjc-arc
+accept one_semantics "$staged" "${staged_arc[@]}"
+SECOND_JOB=-fobjc-weak
+refuse two_semantics "$staged" "could not be asked which Objective-C semantics it compiles the program with" \
+    "${staged_arc[@]}"
+unset REAL_CLANG FIRST_JOB SECOND_JOB
+
 echo "every unit is verified for the target its program is compiled for, or refused"

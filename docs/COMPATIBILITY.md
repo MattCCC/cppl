@@ -1815,6 +1815,12 @@ source:
   read so for every command and question of `cppl`: `--write-dependencies`,
   `--write-user-dependencies`, `-Wp,-MD` and, with `-MF file`, `-Wp,-MD,file`
   and `-Wp,-MMD,file`, the last of which the Linux kernel is built with;
+- `-save-temps` keeps the bitcode, the assembly and the object of the runtime
+  program, and not its preprocessed text. With this option, as with
+  `-fembed-bitcode`, Clang splits the compile into several jobs. An Apple
+  deployment target and the semantics of Objective-C++ are read from every one
+  of them, and the unit is refused where two differ or where Clang compiles the
+  program more than once, as it does for a device beside the host;
 - an output Clang names after its input when no `-o` names it, such as the
   object of `-c`, is named after the source.
 

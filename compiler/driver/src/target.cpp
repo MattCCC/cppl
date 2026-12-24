@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -187,10 +188,19 @@ std::vector<std::vector<std::string>> asked_jobs(const std::string& clang, const
     return listing ? compile_jobs(*listing) : std::vector<std::vector<std::string>>{};
 }
 
-// A probe must identify a single compiler invocation. In particular, never
-// read the first slice of a multi-architecture build as the entire job.
-std::optional<std::vector<std::string>> single_job(std::vector<std::vector<std::string>> jobs) {
-    return jobs.size() == 1 ? std::optional(std::move(jobs.front())) : std::nullopt;
+// `jobs` where they compile one program once: a single job, or the stages that
+// `-save-temps` and `-fembed-bitcode` split it into, each of which reads what
+// the one before it wrote. None where the program is compiled several times,
+// for each of the architectures named or for a device beside the host: the
+// first of those must never be read as the entire compile.
+std::vector<std::vector<std::string>> one_compile(std::vector<std::vector<std::string>> jobs) {
+    for (std::size_t stage = 1; stage < jobs.size(); ++stage) {
+        const std::vector<std::string>& before = jobs[stage - 1];
+        const auto output = std::ranges::find(before, "-o");
+        if (output == before.end() || std::next(output) == before.end() || *std::next(output) != jobs[stage].back())
+            return {};
+    }
+    return jobs;
 }
 
 // Whether a compile-job option sets Objective-C, block or exception semantics:
@@ -202,6 +212,12 @@ bool objective_c_option(std::string_view option) {
            option.starts_with("-fconstant-string-class") || option.starts_with("-fconstant-cfstrings") ||
            option.starts_with("-fconstant-nsnumber-literals") || option.starts_with("-fconstant-nsarray-literals") ||
            option.starts_with("-fconstant-nsdictionary-literals");
+}
+
+std::vector<std::string> objective_c_options(const std::vector<std::string>& job) {
+    std::vector<std::string> options;
+    std::ranges::copy_if(job, std::back_inserter(options), objective_c_option);
+    return options;
 }
 
 // The runtimes this compiler identifies, by the kind `-fobjc-runtime=` names
@@ -237,17 +253,19 @@ std::string LanguageMode::identity() const {
 
 std::expected<std::string, std::string> objective_c_semantics(const std::string& clang,
                                                               const std::vector<std::string>& arguments) {
-    const auto job = single_job(asked_jobs(clang, arguments, Language::ObjectiveCpp, "-fsyntax-only"));
-    if (!job.has_value()) {
+    const auto jobs = one_compile(asked_jobs(clang, arguments, Language::ObjectiveCpp, "-fsyntax-only"));
+    const std::vector<std::string> options =
+        jobs.empty() ? std::vector<std::string>{} : objective_c_options(jobs.front());
+    // With `-save-temps` one job preprocesses the source and one reads what it
+    // wrote. The semantics are those of the compile where both have them.
+    if (jobs.empty() ||
+        std::ranges::any_of(jobs, [&](const auto& job) { return objective_c_options(job) != options; })) {
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which Objective-C semantics it compiles the program with");
     }
     std::string semantics;
     std::optional<std::string_view> runtime;
-    for (const std::string& option : *job) {
-        if (!objective_c_option(option)) {
-            continue;
-        }
+    for (const std::string& option : options) {
         if (option.starts_with("-fobjc-runtime=")) {
             runtime = std::string_view(option).substr(std::string_view("-fobjc-runtime=").size());
         }
@@ -429,17 +447,22 @@ std::optional<std::string> ask_driver(const std::string& clang, const std::vecto
 
 namespace {
 
-// The Apple deployment target of a unit's compile job.
-std::expected<std::string, std::string> apple_deployment(const std::optional<std::vector<std::string>>& job) {
+// The target a compile job names, where it names one alone.
+std::optional<std::string> job_triple(const std::vector<std::string>& job) {
+    if (job.size() < 4 || job[1] != "-cc1" || job[2] != "-triple" || std::ranges::count(job, "-triple") != 1)
+        return std::nullopt;
+    return triple_answer(job[3]);
+}
+
+// The Apple deployment target of a unit's compile, which each stage of it names.
+std::expected<std::string, std::string> apple_deployment(const std::vector<std::vector<std::string>>& stages) {
     // Clang 22 prints e.g. arm64-apple-macos12.0 for both triple queries,
     // but cc1 and libclang use arm64-apple-macosx12.0.0. Do not normalize
     // strings locally or drop a deployment version or simulator suffix.
-    if (job && job->size() >= 4 && (*job)[1] == "-cc1" && (*job)[2] == "-triple" &&
-        std::ranges::count(*job, "-triple") == 1) {
-        const auto triple = triple_answer((*job)[3]);
-        if (triple && triple->contains("-apple-"))
-            return *triple;
-    }
+    const std::optional<std::string> target = stages.empty() ? std::nullopt : job_triple(stages.front());
+    if (target && target->contains("-apple-") &&
+        std::ranges::all_of(stages, [&](const auto& stage) { return job_triple(stage) == target; }))
+        return *target;
     return std::unexpected("could not identify a single Apple deployment target in the Clang compile job");
 }
 
@@ -450,7 +473,7 @@ std::expected<std::string, std::string> deployment_target(const std::string& cla
                                                           const std::string& selected) {
     if (!selected.contains("-apple-"))
         return selected;
-    return apple_deployment(single_job(asked_jobs(clang, arguments, language, "-c")));
+    return apple_deployment(one_compile(asked_jobs(clang, arguments, language, "-c")));
 }
 
 std::expected<CompileTarget, std::string> compile_target(const std::string& clang,
@@ -522,7 +545,7 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
             }
         }
         if (apple) {
-            auto deployment = apple_deployment(single_job(jobs));
+            auto deployment = apple_deployment(one_compile(jobs));
             if (!deployment)
                 return std::unexpected(deployment.error());
             target.effective = std::move(*deployment);

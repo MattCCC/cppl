@@ -1585,6 +1585,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   out the source and its headers, so a build did not compile the unit again
   after a header had changed (COMPAT-ARGS-001, `integration_driver_inputs`,
   `unit_driver_options_test`).
+- `-save-temps` and `-fembed-bitcode` compile a unit with C++L for an Apple
+  system, and an Objective-C++ unit whose interface is written for any system.
+  Clang splits such a compile into several jobs, and development builds since
+  1.1.0 refused it: they read the deployment target and the Objective-C
+  semantics from a single job. They are now read from every job, which have to
+  agree (`TRUST.md` TCB-CLANG-006, `e2e_one_step_link`,
+  `negative_analysis_target`, `negative_objective_cpp_interfaces`).
 - A call `__builtin_expect(e, c)` is refused where evaluating `c`, which the
   call does, is not shown to be defined and without effect. Development builds
   since 1.1.0 took every `c` Clang folds to a value, so undefined behavior such
