@@ -3359,7 +3359,7 @@ math-exchange-goal	compiler/driver/src/math_exchange.cpp	if (reduced->goal != cl
 math-exchange-unnamed	compiler/driver/src/math_exchange.cpp	if ((first != last || !left_out.empty()) && unnamed(source_syntax, range.span.offset)) {	if ((first != last || !left_out.empty()) && unnamed(source_syntax, 0)) {	^e2e_typed_law_exchange$
 math-exchange-renumbered	compiler/driver/src/math_exchange.cpp	names.emplace(place, artifact::NamedClaim{*here,	names.emplace(place, artifact::NamedClaim{place,	^e2e_typed_law_exchange$
 math-exchange-place	compiler/artifact/src/evidence_claims.cpp	certificate.slot = *first;	(void)first;	^e2e_typed_law_exchange$
-math-exchange-shared	compiler/driver/src/math_exchange.cpp	if (!law)	if (law)	^e2e_typed_law_exchange$
+math-exchange-shared	compiler/driver/src/math_exchange.cpp	if (!last)	if (last)	^e2e_typed_law_exchange$
 math-exchange-undone	compiler/driver/src/math_exchange.cpp	attempt.undo();	(void)attempt;	^e2e_typed_law_exchange$
 math-exchange-citation	compiler/driver/src/math_exchange.cpp	typed.try_emplace(entry->second->origin, true).first->second &= claim;	typed.try_emplace(entry->second->origin, true).first->second |= claim;	^e2e_typed_law_exchange$
 math-exchange-published	compiler/driver/src/math_exchange.cpp	publish(law, *position);	(void)position;	^e2e_typed_law_exchange$
@@ -3370,27 +3370,49 @@ math-exchange-scalar-note	compiler/driver/src/math_scalar.cpp	!claim.empty() && 
 math-exchange-concrete-note	compiler/obligations/src/law_evidence.cpp	unstated.push_back(untaken_claim(imports, law.subject));	unstated.emplace_back();	^e2e_typed_law_exchange$
 math-exchange-note-unproven	compiler/obligations/src/law_evidence.cpp	if (scoped_evidence(program.context, law.goal, {}, {}, &automation).has_value()) {	if (!candidates.empty() && scoped_evidence(program.context, law.goal, {}, {}, &automation).has_value()) {	^e2e_typed_law_exchange$
 math-exchange-own-first	compiler/obligations/src/law_exchange.cpp	for (const bool own : {true, false}) {	for (const bool own : {false, true}) {	^e2e_typed_law_exchange$
-math-exchange-together	compiler/obligations/src/law_exchange.cpp	claim.needs.push_back(known->second);	(void)claim;	^e2e_typed_law_exchange$
+math-exchange-together	compiler/obligations/src/law_exchange.cpp	law.needs.push_back(needed);	(void)needed;	^e2e_typed_law_exchange$
 math-exchange-step-alone	compiler/obligations/src/law_exchange.cpp	if (laws[law].own == own && !laws[law].step && !taken[law]) {	if (laws[law].own == own && !taken[law]) {	^unit_law_exchange_test$
 math-exchange-room	compiler/artifact/include/cppl/artifact/interface.hpp	kMaxLawEvidenceBytes = std::size_t{16} << 20U;	kMaxLawEvidenceBytes = std::size_t{2} << 20U;	^unit_law_exchange_test$
-math-exchange-room-last-byte	compiler/artifact/src/interface_laws.cpp	law->evidence.empty() || laws.size() == kMaxLaws || held > kMaxLawEvidenceBytes	law->evidence.empty() || laws.size() == kMaxLaws || held >= kMaxLawEvidenceBytes	^unit_law_exchange_test$
-math-exchange-room-bytes	compiler/artifact/src/interface_laws.cpp	law->evidence.empty() || laws.size() == kMaxLaws || held > kMaxLawEvidenceBytes	law->evidence.empty() || laws.size() == kMaxLaws || held > kMaxBytes	^unit_law_exchange_test$
-math-exchange-room-claims	compiler/artifact/src/interface_laws.cpp	law->evidence.empty() || laws.size() == kMaxLaws || held > kMaxLawEvidenceBytes	law->evidence.empty() || held > kMaxLawEvidenceBytes	^unit_law_exchange_test$
-math-exchange-room-evidence	compiler/artifact/src/interface_laws.cpp	law->evidence.empty() || laws.size() == kMaxLaws || held > kMaxLawEvidenceBytes	laws.size() == kMaxLaws || held > kMaxLawEvidenceBytes	^unit_interface_test$
+math-exchange-room-last-byte	compiler/artifact/src/interface_laws.cpp	|| names > kMaxLaws || held > kMaxLawEvidenceBytes) {	|| names > kMaxLaws || held >= kMaxLawEvidenceBytes) {	^unit_law_exchange_test$
+math-exchange-room-bytes	compiler/artifact/src/interface_laws.cpp	|| names > kMaxLaws || held > kMaxLawEvidenceBytes) {	|| names > kMaxLaws || held > kMaxBytes) {	^unit_law_exchange_test$
+math-exchange-room-claims	compiler/artifact/src/interface_laws.cpp	|| names > kMaxLaws || held > kMaxLawEvidenceBytes) {	|| names > kMaxLaws + 1 || held > kMaxLawEvidenceBytes) {	^unit_law_exchange_test$
+math-exchange-room-evidence	compiler/artifact/src/interface_laws.cpp	if ((added && law->evidence.empty()) ||	if (false ||	^unit_interface_test$
 math-exchange-room-whole	compiler/artifact/src/interface_laws.cpp	laws.resize(before);	(void)before;	^unit_law_exchange_test$
-math-exchange-room-bytes-written	compiler/artifact/src/interface_laws.cpp	if (laws.size() == kMaxLaws || held > kMaxLawEvidenceBytes) {	if (laws.size() == kMaxLaws || held > kMaxBytes) {	^unit_interface_test$
-math-exchange-room-claims-written	compiler/artifact/src/interface_laws.cpp	if (laws.size() == kMaxLaws || held > kMaxLawEvidenceBytes) {	if (held > kMaxLawEvidenceBytes) {	^unit_interface_test$
+math-exchange-room-bytes-written	compiler/artifact/src/interface_laws.cpp	if (names > kMaxLaws || held > kMaxLawEvidenceBytes) {	if (names > kMaxLaws || held > kMaxBytes) {	^unit_interface_test$
+math-exchange-room-claims-written	compiler/artifact/src/interface_laws.cpp	if (names > kMaxLaws || held > kMaxLawEvidenceBytes) {	if (names > kMaxLaws + 1 || held > kMaxLawEvidenceBytes) {	^unit_interface_test$
 math-exchange-room-bytes-read	compiler/artifact/src/interface_laws.cpp	if (held > kMaxLawEvidenceBytes) {	if (held > kMaxBytes) {	^unit_interface_test$
-math-exchange-room-claims-read	compiler/artifact/src/interface_laws.cpp	if (recorded.laws.size() == kMaxLaws) {	if (false) {	^unit_interface_test$
-math-exchange-omitted	compiler/obligations/src/law_exchange.cpp	exported.omitted.push_back({laws[law].record.name, laws[law].location, laws[law].own});	(void)law;	^unit_law_exchange_test$
+math-exchange-room-claims-read	compiler/artifact/src/interface_laws.cpp	if (names == kMaxLaws) {	if (false) {	^unit_interface_test$
+math-exchange-names-recorded	compiler/artifact/src/interface_laws.cpp	: !claim_of(*known, name);	: false;	^unit_interface_test$
+math-exchange-names-added	compiler/artifact/src/interface_laws.cpp	added ? law->name != name : 	added ? false : 	^unit_interface_test$
+math-exchange-names-once	compiler/artifact/src/interface_laws.cpp	|| std::ranges::contains(record.aliases, name);	;	^unit_interface_test$
+math-exchange-names-undone	compiler/artifact/src/interface_laws.cpp	laws[record].aliases.pop_back();	(void)record;	^unit_interface_test$
+math-exchange-names-counted	compiler/artifact/src/interface_laws.cpp	(added ? 1U : 0U) + (another ? 1U : 0U);	(added ? 1U : 0U);	^unit_interface_test$
+math-exchange-names-held	compiler/artifact/src/interface_laws.cpp	names += 1 + known.aliases.size();	++names;	^unit_interface_test$
+math-exchange-names-written	compiler/artifact/src/interface_laws.cpp	names += 1 + law.aliases.size();	++names;	^unit_interface_test$
+math-exchange-names-empty	compiler/artifact/src/interface_laws.cpp	if (name.empty()) {	if (false) {	^unit_interface_test$
+math-exchange-names-own	compiler/artifact/src/interface_laws.cpp	if (!aliases || std::ranges::contains(law->aliases, law->name)) {	if (!aliases) {	^unit_interface_test$
+math-exchange-names-own-read	compiler/artifact/src/interface_laws.cpp	if (std::ranges::contains(*aliases, law.name)) {	if (false) {	^unit_interface_test$
+math-exchange-names-bound-read	compiler/artifact/src/interface_laws.cpp	take_names(parser, "also", kMaxLaws - names,	take_names(parser, "also", kMaxLaws,	^unit_interface_test$
+math-exchange-names-counted-read	compiler/artifact/src/interface_laws.cpp	names += aliases->size();	(void)names;	^unit_interface_test$
+math-exchange-names-read	compiler/artifact/src/interface_laws.cpp	law.aliases = std::move(*aliases);	(void)aliases;	^unit_interface_test$
+math-exchange-names-asked	compiler/driver/src/math_typed.cpp	recorded.emplace(name, &candidate);	(void)name;	^e2e_typed_law_exchange$
+math-exchange-names-reported	compiler/driver/src/math_exchange.cpp	artifact::claim_of(claim.record->record, law) ? law : claim.record->record.name;	claim.record->record.name;	^e2e_typed_law_exchange$
+math-exchange-names-told	compiler/driver/src/math_exchange.cpp	about(law.text, *claim.record,	about(claim.record->record.name, *claim.record,	^e2e_typed_law_exchange$
+math-exchange-names-noted	compiler/obligations/src/law_exchange.cpp	if (!artifact::claim_of(law.record, name)) {	if (law.record.name != name) {	^unit_law_exchange_test$
+math-exchange-names-step	compiler/obligations/src/law_exchange.cpp	if (laws[known->second].claim.name == law.claim.name) {	if (true) {	^unit_law_exchange_test$
+math-exchange-names-needed	compiler/obligations/src/law_exchange.cpp	needed = known->second;	(void)needed;	^unit_law_exchange_test$
+math-exchange-names-joined	compiler/obligations/src/law_exchange.cpp	std::ranges::for_each(record.aliases, add);	(void)add;	^unit_law_exchange_test$
+math-exchange-names-joined-once	compiler/obligations/src/law_exchange.cpp	if (named.emplace(identity, name).second) {	if (named.emplace(identity, name).second || true) {	^unit_law_exchange_test$
+math-exchange-names-part	compiler/obligations/src/law_exchange.cpp	if (!omitted.contains(name)) {	if (true) {	^unit_law_exchange_test$
+math-exchange-omitted	compiler/obligations/src/law_exchange.cpp	exported.omitted.push_back({std::string(laws[law].claim.name), laws[law].location, laws[law].own});	(void)law;	^unit_law_exchange_test$
 math-exchange-omitted-recorded	compiler/obligations/src/law_exchange.cpp	recorded.omitted.push_back(std::move(law.name));	(void)law;	^unit_law_exchange_test$
-math-exchange-omitted-encoded	compiler/artifact/src/interface_laws.cpp	omitted.push_back("omits " + encode(name) + "\n");	omitted.push_back("omits " + name + "\n");	^unit_interface_test$
-math-exchange-omitted-sorted	compiler/artifact/src/interface_laws.cpp	std::ranges::sort(omitted);	(void)recorded;	^unit_interface_test$
-math-exchange-omitted-once	compiler/artifact/src/interface_laws.cpp	omitted.erase(repeated.begin(), repeated.end());	(void)repeated;	^unit_interface_test$
-math-exchange-omitted-bound	compiler/artifact/src/interface_laws.cpp	if (omitted.size() > kMaxOmittedLaws) {	if (false) {	^unit_interface_test$
-math-exchange-omitted-bound-read	compiler/artifact/src/interface_laws.cpp	if (recorded.omitted.size() == kMaxOmittedLaws) {	if (false) {	^unit_interface_test$
-math-exchange-omitted-order-read	compiler/artifact/src/interface_laws.cpp	if (auto ordered = in_order(previous, left_out, "laws left out"); !ordered) {	if (auto ordered = in_order(previous, left_out, "laws left out"); false && !ordered) {	^unit_interface_test$
-math-exchange-omitted-read	compiler/artifact/src/interface_laws.cpp	recorded.omitted.push_back(std::move(*name));	(void)name;	^unit_interface_test$
+math-exchange-omitted-encoded	compiler/artifact/src/interface_laws.cpp	+ detail::encode(name) + "\n");	+ name + "\n");	^unit_interface_test$
+math-exchange-omitted-sorted	compiler/artifact/src/interface_laws.cpp	std::ranges::sort(lines);	(void)names;	^unit_interface_test$
+math-exchange-omitted-once	compiler/artifact/src/interface_laws.cpp	lines.erase(repeated.begin(), repeated.end());	(void)repeated;	^unit_interface_test$
+math-exchange-omitted-bound	compiler/artifact/src/interface_laws.cpp	if (omitted->size() > kMaxOmittedLaws) {	if (false) {	^unit_interface_test$
+math-exchange-omitted-bound-read	compiler/artifact/src/interface_laws.cpp	if (names.size() == room) {	if (names.size() > room) {	^unit_interface_test$
+math-exchange-omitted-order-read	compiler/artifact/src/interface_laws.cpp	if (auto ordered = detail::in_order(previous, named, what); !ordered) {	if (auto ordered = detail::in_order(previous, named, what); false && !ordered) {	^unit_interface_test$
+math-exchange-omitted-read	compiler/artifact/src/interface_laws.cpp	recorded.omitted = std::move(*omitted);	(void)omitted;	^unit_interface_test$
 math-exchange-omitted-imported	compiler/driver/src/interface_io.cpp	imports.omitted.push_back(obligations::OmittedLaw{path, name});	(void)name;	^e2e_typed_law_exchange$
 math-exchange-omitted-alone	compiler/driver/src/math_exchange.cpp	if (recorded.empty() && left_out.empty())	if (recorded.empty())	^e2e_typed_law_exchange$
 math-exchange-omitted-unnamed	compiler/driver/src/math_exchange.cpp	if ((first != last || !left_out.empty()) && unnamed(source_syntax, range.span.offset)) {	if (first != last && unnamed(source_syntax, range.span.offset)) {	^e2e_typed_law_exchange$
@@ -3401,7 +3423,7 @@ math-exchange-omitted-shown	compiler/obligations/src/law_exchange.cpp	artifact::
 math-exchange-omitted-unit	compiler/driver/src/driver.cpp	obligations::record_exported(recorded, std::move(laws));	recorded.laws = std::move(laws.recorded);	^e2e_typed_law_exchange$
 math-exchange-omitted-library	compiler/driver/src/library_binding.cpp	obligations::record_exported(recorded, obligations::joined_laws(interfaces));	recorded.laws = obligations::joined_laws(interfaces).recorded;	^e2e_typed_law_exchange$
 math-exchange-omitted-held	compiler/obligations/src/law_exchange.cpp	if (!held.contains(name)) {	if (!held.empty()) {	^unit_law_exchange_test$
-math-exchange-library-claims	compiler/obligations/src/law_exchange.cpp	name_claims(laws, law, document->obligations.front().schema, claims);	(void)document;	^unit_law_exchange_test$
+math-exchange-library-claims	compiler/obligations/src/law_exchange.cpp	name_claims(laws, law->second, needed, claims);	(void)needed;	^unit_law_exchange_test$
 math-exchange-warned	compiler/driver/src/driver.cpp	detail::warn_omitted_laws(outcome.laws.omitted, engine);	(void)engine;	^e2e_typed_law_exchange$
 math-exchange-warned-own	compiler/driver/src/pipeline_diagnostics.cpp	std::ranges::find_if(omitted, &obligations::LeftOutLaw::own);	omitted.begin();	^unit_law_exchange_test$
 math-exchange-warned-others	compiler/driver/src/pipeline_diagnostics.cpp	[](const auto& law) { return law.own; });	[](const auto&) { return true; });	^unit_law_exchange_test$

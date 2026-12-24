@@ -107,7 +107,7 @@ CPPL_TEST(a_library_records_the_laws_of_its_units_up_to_the_last_byte) {
 
     // A law that no interface has room for.
     const artifact::Interface wide = unit({law("wide", kRoom + 1), law("small", 1)});
-    const obligations::ExportedLaws alone = obligations::joined_laws({&wide});
+    const obligations::ExportedLaws alone = obligations::joined_laws({&wide, &wide});
     CPPL_CHECK(recorded(alone) == Names{"small"});
     CPPL_CHECK(left_out(alone) == Names{"wide"});
 
@@ -162,6 +162,55 @@ CPPL_TEST(a_library_records_a_mathematical_law_with_its_claims_or_leaves_it_out)
     CPPL_CHECK(recorded(past) == Names({"filler", "single", "cited"}));
 }
 
+// Laws whose certificates have the same text have one claim. It is recorded
+// under the name of each, whichever unit states it.
+CPPL_TEST(a_library_records_a_claim_under_the_name_of_each_of_its_laws) {
+    const artifact::LawRecord one = claim("one", 1);
+    const artifact::LawRecord two = claim("two", 1);
+    CPPL_CHECK(one.statement == two.statement);
+    artifact::LawRecord further = one;
+    further.aliases = {"again"};
+    const artifact::Interface first = unit({further});
+    const artifact::Interface second = unit({two});
+    const obligations::ExportedLaws joined = obligations::joined_laws({&first, &second});
+    const artifact::LawRecord all{one.statement, "one", one.evidence, {"again", "two"}};
+    CPPL_CHECK(joined.recorded == std::vector{all});
+    CPPL_CHECK(left_out(joined).empty());
+
+    // A step of the proofs of two laws has the names of both, whichever of them
+    // a certificate that names it belongs to.
+    artifact::LawRecord step = claim("near", 1);
+    step.aliases = {"far"};
+    const artifact::Interface steps = unit({step, claim("near", 2, &step, 0), claim("far", 3, &step, 0)});
+    const obligations::ExportedLaws both = obligations::joined_laws({&steps});
+    CPPL_CHECK(left_out(both).empty());
+    CPPL_CHECK_EQ(both.recorded.size(), std::size_t{3});
+    CPPL_CHECK(std::ranges::contains(both.recorded, step));
+}
+
+// A claim is a step of one law and the claim of another. Where there is no room
+// for the first law, only that one is left out, and its name on the claim does
+// not say that a library has it.
+CPPL_TEST(a_step_of_a_law_that_is_left_out_is_recorded_for_the_law_that_it_proves) {
+    artifact::LawRecord step = claim("whole", 1);
+    step.aliases = {"other"};
+    const artifact::LawRecord whole = claim("whole", 2, &step, 0);
+    const artifact::Interface laws = unit({step, whole});
+    CPPL_CHECK(left_out(obligations::joined_laws({&laws})).empty());
+
+    const std::size_t together = step.evidence.size() + whole.evidence.size();
+    const artifact::Interface filler = unit({law("filler", kRoom - together + 1)});
+    const obligations::ExportedLaws past = obligations::joined_laws({&filler, &laws});
+    CPPL_CHECK(left_out(past) == Names{"whole"});
+    CPPL_CHECK(recorded(past) == Names({"filler", "whole"}));
+    CPPL_CHECK(past.recorded.back().aliases == Names{"other"});
+
+    artifact::Interface part;
+    obligations::record_exported(part, past);
+    CPPL_CHECK(left_out(obligations::joined_laws({&part})) == Names{"whole"});
+    CPPL_CHECK(left_out(obligations::joined_laws({&part, &laws})) == Names{"whole"});
+}
+
 // What a report says of a law that an interface leaves out names the interface,
 // the law, the bound and the rule. The name of the interface is a path of the
 // build and is shown escaped.
@@ -178,6 +227,10 @@ CPPL_TEST(a_law_that_an_interface_leaves_out_is_told_by_name_and_rule) {
     // An interface that holds the claim of a mathematical law says so instead.
     imports.laws = {{"holds.cppli", claim("wide", 1)}};
     CPPL_CHECK(obligations::untaken_claim(imports, "wide").starts_with("'holds.cppli' holds a claim of a "));
+    CPPL_CHECK(obligations::untaken_claim(imports, "again").empty());
+    imports.laws.front().record.aliases = {"again"};
+    CPPL_CHECK(obligations::untaken_claim(imports, "again")
+                   .starts_with("'holds.cppli' holds a claim of a mathematical law 'again', but "));
 }
 
 // One warning names the first law of the unit's own file that its interface

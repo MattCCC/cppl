@@ -685,6 +685,14 @@ whatever its name. A record whose identity is not the hash of its
 certificate, or whose proposition is not the one that the certificate
 reduces to, is refused rather than passed over: no compiler writes one.
 
+A certificate does not say whose claim it is. Two Laws with one statement and
+one proof have the same claim, and the claim of a Law may be a step in the
+proof of another. Such a claim was recorded for the first of them alone, and a
+unit that stated the other was told that no interface holds a claim of it. The
+interface records it once and names each Law that it is the claim of. A name
+only selects which claims are asked for a Law. Whether one of them proves it
+is decided by what they state, so a name on the wrong claim proves nothing.
+
 Three ways were not taken. A name for a claim that does not depend on its
 place would change every certificate and the check that a claim names earlier
 ones only. Recording the written proof and running it again would let what

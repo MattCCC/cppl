@@ -24,6 +24,29 @@ law image_of_image(@Type T, @Fn<T, T> f, @Fn<T, @Prop> p, @Fn<T, @Prop> q)
     exact image_exists(T, f, p, q);
 }
 
+// The certificate of a claim does not say whose it is. The claim of this Law is
+// the first step of the proof before, and the two Laws after it have one.
+law image_once(@Type T, @Fn<T, T> f, @Fn<T, @Prop> p, @Fn<T, @Prop> q)
+    expects (h : exists(T x){p(x)}, k : forall(T x){p(x) ==> p(f(x))}, l : forall(T x){p(x) ==> q(f(x))})
+    proves (exists(T y){p(y)})
+{
+    exact image_exists(T, f, p, p);
+}
+
+law image_there(@Type T, @Fn<T, T> f, @Fn<T, @Prop> p, @Fn<T, @Prop> q)
+    expects (h : exists(T x){p(x)}, k : forall(T x){p(x) ==> q(f(x))})
+    proves (exists(T y){q(y)})
+{
+    exact image_exists(T, f, p, q);
+}
+
+law image_there_too(@Type T, @Fn<T, T> f, @Fn<T, @Prop> p, @Fn<T, @Prop> q)
+    expects (h : exists(T x){p(x)}, k : forall(T x){p(x) ==> q(f(x))})
+    proves (exists(T y){q(y)})
+{
+    exact image_exists(T, f, p, q);
+}
+
 // Strong induction, stated with a definition.
 @def below(@Fn<@N, @Prop> P, @N m) : @Prop = forall(@N i) { i < m ==> P(i) };
 

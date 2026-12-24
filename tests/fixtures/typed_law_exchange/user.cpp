@@ -16,6 +16,19 @@ law image_of_image(@Type A, @Fn<A, A> g, @Fn<A, @Prop> r, @Fn<A, @Prop> s)
     expects (some : exists(A x){r(x)}, keeps : forall(A x){r(x) ==> r(g(x))}, moves : forall(A x){r(x) ==> s(g(x))})
     proves (exists(A y){s(y)});
 
+// Each of these Laws has its claim in common with another one of provider.cpp.
+law image_there_too(@Type T, @Fn<T, T> f, @Fn<T, @Prop> p, @Fn<T, @Prop> q)
+    expects (h : exists(T x){p(x)}, k : forall(T x){p(x) ==> q(f(x))})
+    proves (exists(T y){q(y)});
+
+law image_there(@Type T, @Fn<T, T> f, @Fn<T, @Prop> p, @Fn<T, @Prop> q)
+    expects (h : exists(T x){p(x)}, k : forall(T x){p(x) ==> q(f(x))})
+    proves (exists(T y){q(y)});
+
+law image_once(@Type T, @Fn<T, T> f, @Fn<T, @Prop> p, @Fn<T, @Prop> q)
+    expects (h : exists(T x){p(x)}, k : forall(T x){p(x) ==> p(f(x))}, l : forall(T x){p(x) ==> q(f(x))})
+    proves (exists(T y){p(y)});
+
 @inductive Light { Stop; Go; }
 
 law every_light(@Fn<Light, @Prop> p, Light l)

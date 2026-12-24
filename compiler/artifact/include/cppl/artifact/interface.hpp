@@ -69,6 +69,7 @@ inline constexpr std::size_t kMaxEntryItems = std::size_t{1} << 14U;
 inline constexpr std::size_t kMaxObjects = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxRelies = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxSafetyItems = std::size_t{1} << 16U;
+// The claims of laws, each counted once for every law that it is the claim of.
 inline constexpr std::size_t kMaxLaws = std::size_t{1} << 14U;
 // The evidence of all the laws of one interface together, before it is escaped
 // (SPEC.md SCHEMA-100). An escaped byte is at most three, so a quarter of an
@@ -238,15 +239,30 @@ struct LawRecord {
     std::string name; // as the producing unit declares it, for a person to find it by
     // The evidence, as write_portable writes it. Untrusted text to any reader.
     std::string evidence;
+    // The other laws that this is the claim of: the certificate of a
+    // mathematical law does not say whose it is, so two laws may have one
+    // (SPEC.md SCHEMA-100). Like `name`, each only says for which law the claim
+    // is asked, never what the claim states.
+    std::vector<std::string> aliases = {};
 
     friend bool operator==(const LawRecord&, const LawRecord&) = default;
 };
 
-// Adds the laws of `group` to `laws`, all of them or none, and says whether
-// `laws` has them now. One whose statement is there already is not added again.
-// They are left out where `laws` would be more than an interface records
-// (SPEC.md SCHEMA-100), or where one of them has no evidence.
-[[nodiscard]] bool record_laws(std::vector<LawRecord>& laws, const std::vector<const LawRecord*>& group);
+// Whether `record` is the claim of a law of this name.
+[[nodiscard]] bool claim_of(const LawRecord& record, std::string_view name);
+
+// A claim to record for one law: `name` is the name of the record or another.
+struct NamedLaw {
+    const LawRecord* record = nullptr;
+    std::string_view name;
+};
+
+// Adds the claims of `group` to `laws`, all of them or none, and says whether
+// `laws` has them now. One whose statement is there already is not added again,
+// and the record that is there gets the name. They are left out where `laws`
+// would be more than an interface records (SPEC.md SCHEMA-100), or where one of
+// them has no evidence. The claim of two laws counts for both.
+[[nodiscard]] bool record_laws(std::vector<LawRecord>& laws, const std::vector<NamedLaw>& group);
 
 // What a refusal or a warning says of what an interface records of laws.
 [[nodiscard]] std::string law_bounds();

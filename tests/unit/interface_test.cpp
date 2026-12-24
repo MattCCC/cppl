@@ -112,6 +112,16 @@ void expect_refused(const std::string& text, std::string_view reason) {
     }
 }
 
+// Adds each claim of `group` under the name of its record.
+bool add(std::vector<artifact::LawRecord>& laws, const std::vector<const artifact::LawRecord*>& group) {
+    std::vector<artifact::NamedLaw> named;
+    named.reserve(group.size());
+    for (const artifact::LawRecord* const law : group) {
+        named.push_back({law, law->name});
+    }
+    return artifact::record_laws(laws, named);
+}
+
 } // namespace
 
 // SPEC: TUBOUND-002
@@ -698,7 +708,7 @@ CPPL_TEST(a_law_is_read_only_as_written) {
 // SPEC: SCHEMA-100
 CPPL_TEST(laws_past_what_an_interface_records_are_left_out_and_never_written) {
     const artifact::LawRecord one{hash_bytes("one law"), "one", "evidence"};
-    const artifact::LawRecord again{hash_bytes("one law"), "again", "other evidence"};
+    const artifact::LawRecord same{hash_bytes("one law"), "one", "other evidence"};
     const std::size_t room = artifact::kMaxLawEvidenceBytes - one.evidence.size();
     const artifact::LawRecord full{hash_bytes("a long law"), "full", std::string(room, 'p')};
     const artifact::LawRecord over{hash_bytes("a long law"), "over", std::string(room + 1, 'p')};
@@ -706,18 +716,18 @@ CPPL_TEST(laws_past_what_an_interface_records_are_left_out_and_never_written) {
     const artifact::LawRecord bare{hash_bytes("a bare law"), "bare", ""};
 
     std::vector<artifact::LawRecord> laws;
-    CPPL_CHECK(artifact::record_laws(laws, {&one}));
+    CPPL_CHECK(add(laws, {&one}));
     // The same statement again is held already.
-    CPPL_CHECK(artifact::record_laws(laws, {&again}));
+    CPPL_CHECK(add(laws, {&same}));
     CPPL_CHECK(laws == std::vector{one});
     // One byte too many, and a law without evidence, take nothing of their group.
-    CPPL_CHECK(!artifact::record_laws(laws, {&over}));
-    CPPL_CHECK(!artifact::record_laws(laws, {&last, &over}));
-    CPPL_CHECK(!artifact::record_laws(laws, {&last, &bare}));
+    CPPL_CHECK(!add(laws, {&over}));
+    CPPL_CHECK(!add(laws, {&last, &over}));
+    CPPL_CHECK(!add(laws, {&last, &bare}));
     CPPL_CHECK(laws == std::vector{one});
-    CPPL_CHECK(artifact::record_laws(laws, {&full, &one}));
+    CPPL_CHECK(add(laws, {&full, &one}));
     CPPL_CHECK(laws == std::vector({one, full}));
-    CPPL_CHECK(!artifact::record_laws(laws, {&last}));
+    CPPL_CHECK(!add(laws, {&last}));
     CPPL_CHECK(laws == std::vector({one, full}));
 
     std::vector<artifact::LawRecord> many;
@@ -726,10 +736,10 @@ CPPL_TEST(laws_past_what_an_interface_records_are_left_out_and_never_written) {
         many.push_back({hash_bytes("law " + std::to_string(law)), "one of many", "p"});
     }
     std::vector<artifact::LawRecord> most(many.begin(), many.end() - 1);
-    CPPL_CHECK(!artifact::record_laws(most, {&last, &one}));
-    CPPL_CHECK(artifact::record_laws(most, {&many.back()}));
+    CPPL_CHECK(!add(most, {&last, &one}));
+    CPPL_CHECK(add(most, {&many.back()}));
     CPPL_CHECK(most == many);
-    CPPL_CHECK(!artifact::record_laws(most, {&last}));
+    CPPL_CHECK(!add(most, {&last}));
 
     artifact::Interface recorded = sample();
     recorded.laws = {one, one};
@@ -738,6 +748,74 @@ CPPL_TEST(laws_past_what_an_interface_records_are_left_out_and_never_written) {
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
     recorded.laws = {{hash_bytes("one law"), "", "evidence"}};
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
+}
+
+// The certificate of a mathematical law does not say whose it is. The claim of
+// two laws is recorded once and under both names, and counts for both.
+//
+// SPEC: SCHEMA-100, TUBOUND-005
+CPPL_TEST(a_claim_of_two_laws_is_recorded_once_under_both_names) {
+    using Names = std::vector<std::string>;
+    const artifact::LawRecord one{hash_bytes("one law"), "one", "evidence"};
+    const artifact::LawRecord two{hash_bytes("one law"), "two", "the same evidence"};
+    const artifact::LawRecord both{one.statement, "one", "evidence", {"two"}};
+    const artifact::LawRecord bare{hash_bytes("a bare law"), "bare", ""};
+    std::vector<artifact::LawRecord> laws;
+    CPPL_CHECK(add(laws, {&one, &two, &one}));
+    CPPL_CHECK(add(laws, {&two}));
+    CPPL_CHECK(laws == std::vector{both});
+    CPPL_CHECK(artifact::claim_of(both, "one"));
+    CPPL_CHECK(artifact::claim_of(both, "two"));
+    CPPL_CHECK(!artifact::claim_of(both, "three"));
+    CPPL_CHECK(!artifact::claim_of(one, "two"));
+    // A group that is left out leaves no name behind.
+    CPPL_CHECK(!artifact::record_laws(laws, {{&one, "three"}, {&two, "four"}, {&bare, "bare"}}));
+    CPPL_CHECK(laws == std::vector{both});
+    // Evidence is written for one law, whose name it keeps.
+    laws.clear();
+    CPPL_CHECK(artifact::record_laws(laws, {{&one, "two"}}));
+    CPPL_CHECK(laws == std::vector{both});
+
+    artifact::Interface recorded = sample();
+    recorded.laws = {{one.statement, "one", "evidence", {"two laws", "again", "two laws"}}};
+    const std::string body = body_of(text_of(recorded));
+    const std::string law = "law " + one.statement.to_hex() + " one\n";
+    const std::string aliases = "also again\nalso two%20laws\n";
+    CPPL_CHECK(body.ends_with(law + aliases + "evidence evidence\n"));
+    const auto read = artifact::parse(resealed(body));
+    CPPL_CHECK(read.has_value());
+    CPPL_CHECK_EQ(read->laws.size(), std::size_t{1});
+    CPPL_CHECK(read->laws.front().aliases == Names({"again", "two laws"}));
+
+    const std::string disorder = "the names of a law are not in canonical order, or one is repeated";
+    expect_refused(resealed(replaced(body, aliases, aliases + "also two%20laws\n")), disorder);
+    expect_refused(resealed(replaced(body, aliases, aliases + "also other\n")), disorder);
+    expect_refused(resealed(replaced(body, aliases, "also one\n")), "a law has its own name a second time");
+    expect_refused(resealed(replaced(body, aliases, "also\n")), "'also' has 0 fields, not 1");
+    expect_refused(resealed(replaced(body, aliases, "also two laws\n")), "'also' has 2 fields, not 1");
+    expect_refused(resealed(body + "also late\n"), "where an entry or the checksum was expected");
+    for (const Names& names : {Names{""}, Names{"one"}, Names{"two", "one"}}) {
+        recorded.laws.front().aliases = names;
+        CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    }
+
+    // The name of the record is one of those that are counted.
+    recorded.laws.front().aliases.clear();
+    for (std::size_t number = 1; number < artifact::kMaxLaws; ++number) {
+        recorded.laws.front().aliases.push_back("law " + std::to_string(number));
+    }
+    const std::string most = body_of(text_of(recorded));
+    CPPL_CHECK(artifact::parse(resealed(most)).has_value());
+    const std::string past = "there is no room for the law 'one': an interface records at most 16384 claims of laws";
+    expect_refused(resealed(replaced(most, "evidence evidence\n", "also next\nevidence evidence\n")), past);
+    expect_refused(resealed(most + "law " + std::string(64, 'f') + " past\nevidence p\n"),
+                   "there is no room for the law 'past': ");
+    CPPL_CHECK(add(recorded.laws, {&one}));
+    CPPL_CHECK(!add(recorded.laws, {&two}));
+    recorded.laws.front().aliases.emplace_back("next");
+    const auto text = artifact::serialize(recorded);
+    CPPL_CHECK(!text.has_value());
+    CPPL_CHECK(text.error().starts_with(past));
 }
 
 // What does not fit is refused by the name of the law and by the rule, by the

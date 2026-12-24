@@ -368,6 +368,8 @@ TypedLaws::TypedLaws(const frontend::Syntax& syntax, const obligations::Imports*
         for (const auto& candidate : imports->laws) {
             candidates.emplace(candidate.record.statement.to_hex(), &candidate);
             recorded.emplace(candidate.record.name, &candidate);
+            for (const auto& name : candidate.record.aliases)
+                recorded.emplace(name, &candidate);
         }
 }
 
