@@ -12,7 +12,7 @@ From Stdlib Require Import String List ZArith Bool Arith.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform
   NativeCxxMachine NativeCxxLogic NativeCxxElaboration NativeCxxSemantics NativeKernelEncoding NativeKernelPublicStack
   NativeKernelSourceDispatch KernelEntry NativeObligations NativeUnrMachine NativeUnrCompose NativeUnrHistory.
-From CppL Require NativeUnrSource.
+From CppL Require NativeUnrMarks NativeUnrSource.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -36,13 +36,17 @@ Definition store_at (i : invocation) : state :=
   match i with Check c _ => before c | Define x => store_before x end.
 Definition launched (i : invocation) (f : positive) : config := Running (Invoke f (arguments i) Return) [] (store_at i).
 
-(* The text of a function and of a lambda in the program of d. *)
+(* The text of a function and of a lambda in the program of d. The classes
+   whose own text a host runs are marked (NativeUnrMarks): where the text makes
+   an object of one, lets it end or calls a member of it, the machine calls the
+   member by its number, and what that number enters is the operation of the
+   library on the object. *)
 Definition entered (d : dispatch) : positive -> list rv -> command :=
   NativeUnrSource.function_body (symbols d) (fun n => look (constants d) n) (fun c => table_lookup c (fields d))
-    (operations d) (dispatch_function d).
+    (operations d) (NativeUnrMarks.program_marks (functions d)) (dispatch_function d).
 Definition opened (d : dispatch) : lambda -> list rv -> command :=
   NativeUnrSource.lambda_body (symbols d) (fun n => look (constants d) n) (fun c => table_lookup c (fields d))
-    (operations d).
+    (operations d) (NativeUnrMarks.program_marks (functions d)).
 
 (* What a caller owes. The objects it names are alive, have not been moved from
    and lie in memory as the image says; the logical context of a check is the

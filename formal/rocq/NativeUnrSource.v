@@ -3,11 +3,27 @@
    role of an operand) are those of NativeCxxSemantics; what happens when the
    program runs is stated here, one operation after the other. A form without a
    rule is a Fault. A call and a lambda are entered when they are reached, so a
-   function has no meaning of its own beyond the steps of its body. *)
+   function has no meaning of its own beyond the steps of its body.
+
+   An object of a class whose own text a host runs (NativeUnrMarks) is a value
+   of the library here, and what is done to it an operation of the library. The
+   text does not run that operation in place: it calls the member, by the
+   number the member has among the functions of the program, with the object
+   first, and that number enters the operation (member_program). So a run shows
+   where such an object begins (Begin, then the call of the constructor on the
+   whole place), every member called on it, and its end (the call of the
+   destructor before the cell ends, at the end of the scope and on unwinding).
+   In these places the text itself neither reads nor writes the value of the
+   object: a reference is bound to it when it is there (bind_present), and a
+   function that takes a std::span of it is entered by the number that makes it
+   call the conversion (Marks.variant). That the kernel names such an object in
+   no other place is computed over its text (NativeUnrMarksSurvey). *)
 From Stdlib Require Import ZArith List String Bool Arith.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
   NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeUnrMachine
   NativeUnrLibrary.
+From CppL Require NativeUnrMarks.
+Module Marks := NativeUnrMarks.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope prog_scope.
@@ -26,12 +42,15 @@ Definition declared (env : links) : environment := map (fun x => (fst x, typed (
 
 Definition call (i : positive) (args : list rv) : prog rv := Invoke i args.
 Definition apply (f : lambda) (args : list rv) : prog rv := Apply f args.
+(* Of each argument, that it is an rvalue: a value or an object given up. *)
+Definition forms (args : list rv) : list bool := map (fun r => match r with RLoc _ => false | _ => true end) args.
 
 Section Program.
 Variable N : names.
 Variable global : string -> option value.
 Variable layout : sym -> option (list (sym * rty * option value)).
 Variable T : tables.
+Variable M : Marks.marks.
 Local Abbreviation intern := (intern N).
 Local Abbreviation resolved := (resolved N).
 
@@ -143,6 +162,48 @@ Definition library_method (us : users) (m : string) (object : rv) (args : list r
   else match assoc m library_methods with
        | Some k => call_method layout k object args | None => fault Library end.
 
+(* The marked class of which an expression is an object: a name that the
+   function declares of the class, bound to an object or to a reference. *)
+Definition object_class (sc : scope) (env : links) (e : expr) : option string :=
+  match e with
+  | EId x _ =>
+      match assoc x env with
+      | Some (LObj _ _) | Some (LRef _ _) => Marks.declared_class M sc x
+      | _ => None
+      end
+  | _ => None
+  end.
+(* A member of a marked class is called by its number, the object first: the
+   member the arguments choose. Where the class has none, the operation of the
+   library is run in place, as on an object of a class that is not marked. *)
+Definition marked_method (c m : string) (object : rv) (args : list rv) : prog rv :=
+  match Marks.chosen M c (Marks.Method m) (forms args) with
+  | Some i => call i (object :: args)%list
+  | None => library_method (functors T) m object args
+  end.
+Definition marked_index (c : string) (object i : rv) : prog rv :=
+  match Marks.chosen M c Marks.Index (forms [i]) with
+  | Some f => call f [object; i]
+  | None => index_any (functors T) object i
+  end.
+(* What the number of a member enters: the operation of the library on the
+   object. The constructor finds the object as the library has it from its
+   first moment and the destructor leaves it to the end of its cell, so neither
+   does a thing. A member function runs for the arguments that choose it and
+   for no others. *)
+Definition member_program (i : positive) (mk : Marks.mark) (args : list rv) : prog rv :=
+  match Marks.mark_role mk, args with
+  | Marks.Constructs, [RLoc _] | Marks.Destroys, [RLoc _] => done (RVal VUnit)
+  | Marks.Method m, object :: args =>
+      match Marks.chosen M (Marks.mark_class mk) (Marks.Method m) (forms args) with
+      | Some j => if Pos.eqb i j then library_method (functors T) m object args else fault Control
+      | None => fault Control
+      end
+  | Marks.Index, [object; j] => index_any (functors T) object j
+  | Marks.Spans, [object] => v <- into layout RSpan object ; done (RVal v)
+  | _, _ => fault Control
+  end%list.
+
 (* Objects of a type no constructor of the program makes. *)
 Definition construct (t : rty) (braces : bool) (args : list rv) : prog value :=
   match args with
@@ -232,15 +293,47 @@ Definition returned (kind : result_kind) (c : control) : prog rv :=
   | _, _ => fault Control
   end.
 
+(* A reference to an object of a marked class. The machine asks that the object
+   is there (Anchor), as `bind_reference` does by a look at it, so a reference
+   to one that is gone is as undefined; it does not look at the value. The
+   comparison of the type that `bind_reference` makes with the value is left
+   out: the type of a marked object is the one C++ gives the name
+   (kernel_types_plain, kernel_uniform in NativeUnrMarksSurvey). Where nothing
+   is known of the type (RAny), neither of the two looks. *)
+Definition bind_present {A} (t : rty) (r : rv) (k : place -> prog A) : prog A :=
+  match r with
+  | RVal _ => bind_reference layout t r k
+  | RLoc p | RMove p => match t with RAny => k p | _ => _ <- anchor p ; k p end
+  end.
 (* Names bound to an argument, an initializer or the members of an object. *)
 Definition declare {A} (sc : scope) (t : cty) (x : string) (r : rv) (env : links) (k : links -> prog A) : prog A :=
   match resolved sc t with
   | None => fault Construct
   | Some u =>
-      if is_reference t then bind_reference layout u r (fun p => k ((x, LRef u p) :: env)%list)
+      if is_reference t then
+        let bind p := k ((x, LRef u p) :: env)%list in
+        match Marks.named_class (Marks.mk_classes M) t with
+        | Some _ => bind_present u r bind
+        | None => bind_reference layout u r bind
+        end
       else
         let bind r := v <- into layout u r ; with_cell v (fun p => k ((x, LObj u p) :: env)%list) in
         match u with RSpan => spanned r bind | _ => bind r end
+  end.
+(* A parameter that takes a std::span, handed a marked object: where it is
+   bound, the conversion of the object's class is called, and the parameter is
+   the span that comes back. *)
+Definition declare_handed {A} (sc : scope) (c : option positive) (t : cty) (x : string) (r : rv) (env : links)
+    (k : links -> prog A) : prog A :=
+  match c, r, resolved sc t with
+  | Some i, RLoc p, Some RSpan =>
+      if is_reference t then declare sc t x r env k
+      else r' <- call i [RLoc p] ;
+           match r' with
+           | RVal v => with_cell v (fun q => k ((x, LObj RSpan q) :: env)%list)
+           | _ => fault Construct
+           end
+  | _, _, _ => declare sc t x r env k
   end.
 Fixpoint bind_names {A} (xs : list string) (ps : list place) (env : links) (k : links -> prog A) : prog A :=
   match xs, ps with
@@ -257,14 +350,43 @@ Fixpoint bind_params {A} (sc : scope) (ps : list param) (args : list rv) (env : 
   | p :: ps, a :: args => declare sc (par_type p) (par_name p) a env (fun env => bind_params sc ps args env k)
   | _, _ => fault Construct
   end.
+(* The parameters of an entry of a function: the code of the entry names the
+   positions at which a conversion is called (Marks.spanning). *)
+Fixpoint bind_entry {A} (sc : scope) (code : BinNums.N) (j : nat) (ps : list param) (args : list rv) (env : links)
+    (k : links -> prog A) : prog A :=
+  match ps, args with
+  | [], [] => k env
+  | p :: ps, a :: args =>
+      declare_handed sc (Marks.spanning M code j) (par_type p) (par_name p) a env
+        (fun env => bind_entry sc code (S j) ps args env k)
+  | _, _ => fault Construct
+  end.
 
-(* An object, with the destructor its class may have. *)
-Definition with_object {A} (t : rty) (v : value) (k : place -> prog A) : prog A :=
+(* An object, with the destructor its class may have. An object of the marked
+   class c is handed to the constructor of the class when its cell has begun
+   and to the destructor before the cell ends, at the end of the scope and on
+   unwinding. *)
+Definition constructor_of (c : option string) : option positive :=
+  match c with Some c => Marks.chosen M c Marks.Constructs [] | None => None end.
+Definition destructor_of (c : option string) : option positive :=
+  match c with Some c => Marks.chosen M c Marks.Destroys [] | None => None end.
+Definition with_object {A} (c : option string) (t : rty) (v : value) (k : place -> prog A) : prog A :=
   with_cell v (fun p =>
-    match destructor T t with
-    | None => k p
-    | Some i => destroying (_ <- call i [RLoc p] ; done tt) (k p)
+    let live :=
+      match match destructor T t with Some i => Some i | None => destructor_of c end with
+      | None => k p
+      | Some i => destroying (_ <- call i [RLoc p] ; done tt) (k p)
+      end in
+    match constructor_of c with
+    | Some i => _ <- call i [RLoc p] ; live
+    | None => live
     end).
+(* The marked class an object is default-constructed of. *)
+Definition constructed_class (t : cty) (i : init) : option string :=
+  match i with
+  | INone | IBrace [] => Marks.named_class (Marks.mk_classes M) t
+  | _ => None
+  end.
 
 Definition this_place (env : links) : option place :=
   match assoc "this" env with Some (LRef _ p) => Some p | _ => None end.
@@ -287,6 +409,19 @@ Definition variable_named (sc : scope) (env : links) (x : string) : prog rv :=
 (* The function a lambda passes to itself is no operand. *)
 Definition drops_self (env : links) (e : expr) : bool :=
   match e with EId x _ => match assoc x env with Some (LFun _) => true | _ => false end | _ => false end.
+(* What a call tells the function it enters: the positions at which it hands
+   over a marked object where the function takes a std::span, each with the
+   conversion of the object's class. Where there is none the code is 0, and the
+   number entered the function's own. *)
+Definition handed (sc : scope) (env : links) (i : positive) (es : list expr) : BinNums.N :=
+  Marks.encode (Marks.base M)
+    ((fix digits (es : list expr) (bs : list bool) : list nat :=
+        match es, bs with
+        | e :: es, b :: bs =>
+            (if b then match object_class sc env e with Some c => Marks.digit_of M c | None => 0 end else 0)
+              :: digits es bs
+        | _, _ => []
+        end%list) (filter (fun e => negb (drops_self env e)) es) (Marks.spans_of M i)).
 Definition operand_of (e : expr) (still : bool) (m : prog rv) : operand :=
   Operand (role_of e) (match moved_names e with [] => false | _ => true end) still m.
 (* An operand that does nothing: a literal, the name of an object, a member of
@@ -435,7 +570,12 @@ Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
   | EArrow a f =>
       r <- eval sc env a ; q <- arrow (arrows T) r ;
       match intern f with Some s => field_access (member_of f (reference_fields T)) s q | None => fault Access end
-  | EIndex a i => r <- eval sc env a ; j <- eval sc env i ; index_any (functors T) r j
+  | EIndex a i =>
+      r <- eval sc env a ; j <- eval sc env i ;
+      match object_class sc env a with
+      | Some c => marked_index c r j
+      | None => index_any (functors T) r j
+      end
   | EList es => vs <- argument_list (eval sc env) es ; done (RVal (VInit vs))
   | EBraced t es =>
       match resolved sc t with
@@ -511,11 +651,16 @@ Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
           | None => fault Control
           end
       end
-  | ECall (EFunction i) es => evals es (call i)
+  | ECall (EFunction i) es => evals es (call (Marks.variant (Marks.mk_limit M) i (handed sc env i es)))
   | ECall (EMethod a through c i) es =>
       r <- eval sc env a ;
       if through then q <- arrow (arrows T) r ; evals es (call_member c i q) else evals es (call_member c i r)
-  | ECall (EMember a m) es => r <- eval sc env a ; evals es (library_method (functors T) m r)
+  | ECall (EMember a m) es =>
+      r <- eval sc env a ;
+      match object_class sc env a with
+      | Some c => evals es (marked_method c m r)
+      | None => evals es (library_method (functors T) m r)
+      end
   | ECall (EArrow a m) es => r <- eval sc env a ; q <- arrow (arrows T) r ; evals es (library_method (functors T) m q)
   | ECall _ _ | EExpand _ | ELambda _ _ _ _ | EFunction _ | EMethod _ _ _ _ => fault Control
   end.
@@ -587,7 +732,8 @@ Fixpoint exec_stmt (sc : scope) (kind : result_kind) (current : option exception
       else match local_type N sc (declared env) t with
       | None => fault Construct
       | Some u => v <- init_value sc env u i ;
-          with_object u v (fun p => k ((x, LObj (declared_type N global T sc (declared env) u i) p) :: env)%list)
+          with_object (constructed_class t i) u v
+            (fun p => k ((x, LObj (declared_type N global T sc (declared env) u i) p) :: env)%list)
       end
   | SBind t xs e => r <- eval sc env e ; declare_names sc t xs r env k
   | SUsing x t =>
@@ -687,13 +833,13 @@ Fixpoint init_members (sc : scope) (env : links) (this : place) (inits : list (s
 
 Definition body_in (sc : scope) (kind : result_kind) (body : stmt) (env : links) : prog rv :=
   c <- exec_stmt sc kind None env body (fun _ => done CNext) ; returned kind c.
-Definition run_function (f : func) (args : list rv) : prog rv :=
+Definition run_function (code : BinNums.N) (f : func) (args : list rv) : prog rv :=
   let sc := scope_of f in
   let guarded (m : prog rv) := if fn_noexcept f then quiet m else m in
   match fn_body f, kind_of N sc (fn_return f) with
   | Some body, Some kind =>
       let run env args := complete sc f args (fun args =>
-        bind_params sc (fn_params f) args env (body_in sc kind body)) in
+        bind_entry sc code 0 (fn_params f) args env (body_in sc kind body)) in
       guarded
         (if String.eqb (fn_class f) "" || fn_static f then run [] args
          else if String.eqb (fn_name f) (fn_class f ++ "::constructor") then
@@ -724,9 +870,17 @@ Definition run_function (f : func) (args : list rv) : prog rv :=
   | _, _ => fault Control
   end.
 
-(* What a call runs. The command ends the frame of its caller with the result. *)
+(* What a call runs: the number of a member of a marked class enters the
+   operation of the library, every other number the function it is an entry of
+   (Marks.entry_of), with the code of the entry. The command ends the frame of
+   its caller with the result. *)
 Definition function_program (function : positive -> option func) (i : positive) (args : list rv) : prog rv :=
-  match function i with Some f => run_function f args | None => fault Control end.
+  match Marks.mark_at M i with
+  | Some mk => member_program i mk args
+  | None =>
+      let e := Marks.entry_of (Marks.mk_limit M) i in
+      match function (fst e) with Some f => run_function (snd e) f args | None => fault Control end
+  end.
 Definition lambda_program (f : lambda) (args : list rv) : prog rv :=
   match f with Lambda itself sc kind ps body env =>
     bind_params sc ps args (if itself then ("self", LFun f) :: env else env)%list (body_in sc kind body) end.

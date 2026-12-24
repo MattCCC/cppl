@@ -31,9 +31,17 @@ Proof.
   destruct (step E enter open 0 x) as [[e y]|] eqn:S; [|exists []; constructor].
   destruct (IH y) as [es R]. exists (e :: es). exact (Next _ _ _ 0 _ _ _ _ _ S R).
 Qed.
+(* The number of steps to the first group that is arranged, among the first n. *)
+Fixpoint steps_to_pick (n : nat) (x : config) : nat :=
+  match x, n with
+  | Running (Arrange _) _ _, _ | _, O => O
+  | _, S n => match step E enter open 0 x with Some (_, y) => S (steps_to_pick n y) | None => O end
+  end.
 End Drive.
 Definition after_steps (n : nat) (i : invocation) : config :=
   drive (NativeUnrTarget.environment i) (entered captured) (opened captured) n (launched i (symbol i)).
+Definition first_pick (i : invocation) : nat :=
+  steps_to_pick (NativeUnrTarget.environment i) (entered captured) (opened captured) 2000 (launched i (symbol i)).
 
 (* An ending that meets a test. *)
 Definition ends_in (n : nat) (i : invocation) (good : outcome state rv -> bool) : bool :=
@@ -122,12 +130,12 @@ Theorem pick_occurs : exists c im es k K s fs t r,
 Proof.
   destruct (imaged asks_sum eq_refl) as [im Image];
     [apply slots_are_reads; repeat split; intro d; reflexivity | vm_compute; reflexivity|].
-  set (i := Check asks_sum im).
-  assert (P : match after_steps 840 i with Running (Arrange _) _ _ => true | _ => false end = true) by (vm_compute; reflexivity).
-  assert (H : match drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 700 (after_steps 840 i) with
+  set (i := Check asks_sum im). set (n := first_pick i).
+  assert (P : match after_steps n i with Running (Arrange _) _ _ => true | _ => false end = true) by (vm_compute; reflexivity).
+  assert (H : match drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 700 (after_steps n i) with
               | Stopped o => publishes (enc_prop (goal asks_sum)) o | _ => false end = true) by (vm_compute; reflexivity).
-  destruct (drive_runs (NativeUnrTarget.environment i) (entered captured) (opened captured) 840 (launched i (symbol i))) as [es R].
-  fold (after_steps 840 i) in R. destruct (after_steps 840 i) as [c K s|e K s|o]; try discriminate P.
+  destruct (drive_runs (NativeUnrTarget.environment i) (entered captured) (opened captured) n (launched i (symbol i))) as [es R].
+  fold (after_steps n i) in R. destruct (after_steps n i) as [c K s|e K s|o]; try discriminate P.
   destruct c; try discriminate P.
   destruct (drive_runs (NativeUnrTarget.environment i) (entered captured) (opened captured) 700 (Running (Arrange k) K s)) as [fs F].
   destruct (drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 700 (Running (Arrange k) K s)) as [| |o];

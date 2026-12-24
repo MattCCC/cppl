@@ -38,7 +38,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia Permutation.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
   NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxOrder NativeCxxSemantics NativeUnrMachine NativeUnrRealize.
-From CppL Require NativeUnrLibrary NativeUnrSource.
+From CppL Require NativeUnrLibrary NativeUnrMarks NativeUnrSource.
 Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 Import ListNotations.
@@ -226,7 +226,8 @@ Variable N : names.
 Variable global : string -> option value.
 Variable layout : sym -> option (list (sym * rty * option value)).
 Variable T : tables.
-Local Abbreviation eval := (Text.eval N global layout T).
+Variable Mk : NativeUnrMarks.marks.
+Local Abbreviation eval := (Text.eval N global layout T Mk).
 Local Abbreviation resting := (Text.resting N global layout T).
 
 Lemma resting_done : forall sc env e r, resting sc env e = Some r -> forall k : rv -> command, eval sc env e k = k r.
