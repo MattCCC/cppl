@@ -283,6 +283,29 @@ void settle_partial_contracts(const PipelineRequest& request, const obligations:
     outcome.loops_may_not_end = loops_may_not_end(request, program, module, unit, engine);
 }
 
+// SPEC: TUBOUND-004, ABI-001
+std::string abi_difference(const clangbridge::Function* verified, const clangbridge::Function* erased) {
+    if (verified == nullptr || erased == nullptr) {
+        return ": it is not found in the erased text";
+    }
+    if (verified->linkage_name != erased->linkage_name) {
+        return ": its symbol is '" + verified->linkage_name + "', and '" + erased->linkage_name +
+               "' in the erased text";
+    }
+    if (!verified->abi_snapshot || !erased->abi_snapshot) {
+        return ": the layout of a type it takes or returns cannot be read";
+    }
+    const auto [left, right] = std::ranges::mismatch(*verified->abi_snapshot, *erased->abi_snapshot);
+    const auto observed = [](const std::vector<std::string>& snapshot, auto at) {
+        return at == snapshot.end() ? std::string("nothing") : "'" + *at + "'";
+    };
+    // What precedes the difference says what it is of.
+    const std::string after =
+        left == verified->abi_snapshot->begin() ? std::string() : " after '" + *std::prev(left) + "'";
+    return ": Clang reads " + observed(*verified->abi_snapshot, left) + after + ", and " +
+           observed(*erased->abi_snapshot, right) + " in the erased text";
+}
+
 // SPEC: SCHEMA-100, LAW-007
 // The first is named and the others are counted. No other unit has the laws of
 // a source file with their proofs, as every unit that includes a header has its

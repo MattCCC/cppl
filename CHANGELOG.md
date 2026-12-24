@@ -1576,6 +1576,15 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 - A message names a function of the standard library without the namespace
   that libc++ keeps for its version: `std::plus`, not `std::__1::plus`
   (`negative_operator_calls`, `negative_library_members`).
+- A product of factors of different widths, such as a `long long` times an
+  `int`, is proven to fit where the bounds of its factors show it. The bounds of
+  a factor were not used once it was converted (ARITH-008,
+  `scenario_arithmetic_bounded_products`).
+- A function that returns a `std::expected` is accepted in C++23 with libc++.
+  Its erased text was refused, as Clang had worked out only in one of the two
+  texts whether a defaulted member of the library throws. A refusal of a
+  function whose layout does change now says what differs (TUBOUND-004,
+  `unit_abi_snapshot_test`, `e2e_library_values`).
 - A unit with C++L for an Apple system is compiled with the SDK that
   `-isysroot` names. With `-c` or `-S`, and in a link checked against imported
   records, 1.0.0 and 1.1.0 left the option out of that compile, as if it named

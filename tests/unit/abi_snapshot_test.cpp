@@ -101,6 +101,28 @@ extern "C" Row CALL inspect(Row row) { return row; }
     CPPL_CHECK(!corresponding(targets[0], sysv, microsoft, function));
 }
 
+// SPEC: TUBOUND-004, ABI-001. Clang works out the exception specification of a
+// defaulted member once something asks for it. Whether something did is no
+// difference of the class, and one that is written is.
+CPPL_TEST(a_defaulted_member_is_the_same_before_and_after_it_is_asked_about) {
+    constexpr std::string_view function = "Row inspect(const Row& r) { return r; }";
+    const std::string plain = "struct Row { int n; Row(int); Row(const Row&) = default; ~Row() = default; "
+                              "Row& operator=(const Row&) = default; };";
+    const std::string stated = "struct Row { int n; Row(int); Row(const Row&) noexcept(false) = default; "
+                               "~Row() = default; Row& operator=(const Row&) = default; };";
+    const std::string asked = "\nstatic_assert(noexcept(Row(static_cast<const Row&>(*static_cast<Row*>(nullptr)))));"
+                              "\nstatic_assert(noexcept(*static_cast<Row*>(nullptr) = *static_cast<Row*>(nullptr)));";
+    const std::string dispatched =
+        "struct Row { int n; Row(int); Row(const Row&) = default; virtual ~Row() = default; };";
+    for (const auto target : targets) {
+        CPPL_CHECK(corresponding(target, plain, plain + asked, function));
+        CPPL_CHECK(corresponding(target, plain + asked, plain, function));
+        CPPL_CHECK(!corresponding(target, plain, stated, function));
+        CPPL_CHECK(corresponding(target, dispatched, dispatched + "\nvoid gone(Row* r) { delete r; }", function));
+        CPPL_CHECK(!corresponding(target, plain, dispatched, function));
+    }
+}
+
 CPPL_TEST(an_opaque_handle_does_not_need_a_definition) {
     for (const auto target : targets) {
         CPPL_CHECK(

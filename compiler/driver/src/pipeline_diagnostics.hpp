@@ -25,6 +25,9 @@ diagnostics::Category convert(clangbridge::Category category);
 void settle_partial_contracts(const PipelineRequest& request, const obligations::Program& program,
                               const vir::Module& module, const clangbridge::TranslationUnit& unit,
                               PipelineOutcome& outcome, diagnostics::Engine& engine);
+// The first thing the analysis of a function and that of its erased text observe
+// differently of its ABI, for the message that refuses it (TUBOUND-004).
+[[nodiscard]] std::string abi_difference(const clangbridge::Function* verified, const clangbridge::Function* erased);
 // What a warning says of the laws of a source file that a verification interface
 // has no room for, where `where` names the source files that it is about, or
 // nothing where it leaves out none of them.
