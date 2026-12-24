@@ -30,10 +30,6 @@ using bridge::take;
 
 namespace {
 
-bool generated_name(const std::string& name, const Selection& selection) {
-    return !selection.specification_prefix.empty() && name.starts_with(selection.specification_prefix);
-}
-
 // Whether `cursor` is a specialization whose contract is stated on a selected
 // declaration.
 bool stated_specialization(CXCursor cursor, const Selection& selection) {
@@ -75,7 +71,7 @@ std::optional<std::vector<std::pair<std::string, CXCursor>>> indexed_specializat
         if (clang_Cursor_isNull(referenced) != 0 || !specialized_template(referenced).has_value()) {
             return;
         }
-        const bool generated = generated_name(take(clang_getCursorSpelling(referenced)), *into.selection);
+        const bool generated = generated_name(referenced, *into.selection);
         if (!generated && !stated_specialization(referenced, *into.selection)) {
             return;
         }
@@ -189,7 +185,7 @@ std::vector<Diagnostic> collect_instantiations(CXIndex index, CXTranslationUnit 
     // neither (`template_arguments_of`).
     std::set<std::string> named;
     for (const CXCursor specialization : collector.specializations) {
-        if (generated_name(take(clang_getCursorSpelling(specialization)), selection)) {
+        if (generated_name(specialization, selection)) {
             continue;
         }
         const std::string owner = symbol_of(specialization);

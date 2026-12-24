@@ -40,6 +40,8 @@ struct Collector {
     std::vector<CXCursor> unverified_storage;
 };
 
+bool generated_name(CXCursor declaration, const Selection& selection);
+
 bool visit_declarations(CXIndex index, CXTranslationUnit unit, CXCursorVisitor visit, CXClientData context);
 
 std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Collector& collector);

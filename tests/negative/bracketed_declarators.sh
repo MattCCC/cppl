@@ -20,58 +20,11 @@ FIXTURES="$2"
 WORK="$3"
 RECHECK="$5"
 
+# shellcheck source=../support/fixture_outcomes.sh
+source "$(dirname "$0")/../support/fixture_outcomes.sh"
+
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/bracketed-declarators.XXXXXX")
-
-accept() {
-    local name="$1" standard output
-    for standard in c++17 c++20 c++23 c++26; do
-        output="$run/$name-$standard"
-        if ! "$CPPL" "-std=$standard" "$FIXTURES/$name.cpp" "--cppl-emit-evidence=$output.ev" -o "$output" \
-            > "$output.log" 2>&1; then
-            echo "$name was refused in $standard" >&2
-            cat "$output.log" >&2
-            exit 1
-        fi
-        "$RECHECK" "$output.ev" > "$output.recheck"
-        grep -Eq ' 0 trusted, 0 rejected of [1-9][0-9]* obligations' "$output.recheck"
-        "$output"
-    done
-}
-
-# refuse <fixture> <place> <reason>...: the fixture is refused in the first and
-# the last standard with an error for the reason at each place and nowhere else,
-# and produces no program.
-refuse() {
-    local fixture="$1" file standard status log stated
-    file=$(basename "$fixture").cpp
-    shift
-    for standard in c++17 c++26; do
-        status=0
-        stated=0
-        log="$run/$(basename "$fixture")-$standard.log"
-        "$CPPL" "-std=$standard" --cppl-trust-report "$FIXTURES/negative/$fixture.cpp" -o "$run/refused" \
-            > "$log" 2>&1 || status=$?
-        if [ "$status" -ne 1 ] || [ -e "$run/refused" ]; then
-            echo "$fixture was not refused in $standard: status $status" >&2
-            cat "$log" >&2
-            exit 1
-        fi
-        for ((at = 1; at < $#; at += 2)); do
-            if ! grep -F "$file:${!at}: error [" "$log" | grep -qF -- "${*:at+1:1}"; then
-                echo "$fixture was not refused at ${!at} in $standard: ${*:at+1:1}" >&2
-                cat "$log" >&2
-                exit 1
-            fi
-            stated=$((stated + 1))
-        done
-        if [ "$(grep -c ': error \[' "$log")" -ne "$stated" ]; then
-            echo "$fixture reported other errors than the $stated stated in $standard" >&2
-            cat "$log" >&2
-            exit 1
-        fi
-    done
-}
 
 unkept="does not satisfy its contract"
 
@@ -106,6 +59,9 @@ refined() {
 refuse function_instantiations/refined_arguments \
     44:19 "$(refined plain)" 45:19 "$(refined parenthesized)" 46:15 "$(refined overloaded)" \
     47:19 "$(refined overloaded)" 48:30 "$(refined numbers::qualified)"
+accept refined_instantiations
+refuse function_instantiations/refined_types \
+    11:12 "'narrowed' $unkept" 11:12 "'narrowed' $unkept" 11:12 "'narrowed' $unkept" 22:12 "'scaled' $unkept"
 
 accept template_argument_commas
 refuse template_argument_commas/measures \

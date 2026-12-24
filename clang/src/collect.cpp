@@ -35,11 +35,17 @@ namespace cppl::clangbridge::detail {
 using bridge::children_of;
 using bridge::take;
 
+// Whether the projector wrote the name of `declaration`. The driver refuses a
+// unit in which a name of the program begins with that prefix.
+bool generated_name(CXCursor declaration, const Selection& selection) {
+    return !selection.specification_prefix.empty() &&
+           take(clang_getCursorSpelling(declaration)).starts_with(selection.specification_prefix);
+}
+
 namespace {
 
 bool is_selected(CXCursor cursor, const Selection& selection) {
-    const std::string name = take(clang_getCursorSpelling(cursor));
-    if (!selection.specification_prefix.empty() && name.starts_with(selection.specification_prefix)) {
+    if (generated_name(cursor, selection)) {
         return true;
     }
 
@@ -409,12 +415,9 @@ CXChildVisitResult collect(CXCursor cursor, CXCursor, CXClientData data) {
     if (kind == CXCursor_FunctionDecl || member || kind == CXCursor_FunctionTemplate || kind == CXCursor_Constructor ||
         kind == CXCursor_Destructor) {
         collector.functions.push_back(cursor);
-        const auto name = take(clang_getCursorSpelling(cursor));
-        const bool generated = !collector.selection->specification_prefix.empty() &&
-                               name.starts_with(collector.selection->specification_prefix);
         const bool verified = std::ranges::find(collector.selection->verified_offsets, physical_offset(cursor)) !=
                               collector.selection->verified_offsets.end();
-        return generated || verified ? CXChildVisit_Continue : CXChildVisit_Recurse;
+        return verified || generated_name(cursor, *collector.selection) ? CXChildVisit_Continue : CXChildVisit_Recurse;
     }
     // A variable declared outside a verified body is storage ordinary C++
     // establishes without any obligation, so a refinement on it would be a fact
@@ -424,7 +427,11 @@ CXChildVisitResult collect(CXCursor cursor, CXCursor, CXClientData data) {
     // constructed, and every construction and write is checked where it happens
     // (SPEC.md 17.6). Declaring one is therefore sound, and the objects built
     // from it are what carry the obligations.
-    if (kind == CXCursor_VarDecl)
+    //
+    // The pointer the projector declares to what an explicit instantiation
+    // names has the type written there, which may name a refinement, and is no
+    // storage of the program.
+    if (kind == CXCursor_VarDecl && !generated_name(cursor, *collector.selection))
         collector.unverified_storage.push_back(cursor);
 
     return collector.selection->refinements.empty() ? CXChildVisit_Continue : CXChildVisit_Recurse;
@@ -457,11 +464,8 @@ CXChildVisitResult collect_specializations(CXCursor cursor, CXCursor, CXClientDa
     // checked here, or of a probe the projector generated for one. The
     // primary's own location is what the projector recorded, because that is
     // where the author wrote the declaration.
-    const auto offset = stated_offset(*primary, *collector.selection);
-    const auto name = take(clang_getCursorSpelling(referenced));
-    const bool generated = !collector.selection->specification_prefix.empty() &&
-                           name.starts_with(collector.selection->specification_prefix);
-    if (!generated && std::ranges::find(collector.selection->offsets, offset) == collector.selection->offsets.end()) {
+    if (!generated_name(referenced, *collector.selection) &&
+        !std::ranges::contains(collector.selection->offsets, stated_offset(*primary, *collector.selection))) {
         return CXChildVisit_Recurse;
     }
     if (explicit_specialization(referenced, *primary, collector)) {
