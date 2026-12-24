@@ -157,10 +157,11 @@ the only assurance for production code (`README.md`, "Status").
   deduced, `template int f(int);`, name one of several overloads, and have its
   name in parentheses; each was refused, by an error that named a generated
   variable or as "not instantiated". A refinement among written arguments is
-  refused where it is written, also in parentheses (STDMODEL-020). Still refused
-  is a qualified name with arguments that two templates of the namespace fit,
-  `template int n::f<int>(int);`: write it inside the namespace, or without the
-  arguments.
+  refused where it is written, also in parentheses (STDMODEL-020). One in the
+  type that is declared, `template Small f<int>(int);`, is owed by the body.
+  Still refused is a qualified name with arguments that two templates of the
+  namespace fit, `template int n::f<int>(int);`: write it inside the namespace,
+  or without the arguments.
 - A comma between template arguments, `f<a, b>(c)`, separates neither two
   components of `decreases` nor two arguments of a proof; such text was cut in
   two there and refused.

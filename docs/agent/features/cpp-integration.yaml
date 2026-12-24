@@ -140,6 +140,7 @@ tests:
     - tests/fixtures/standard_modes/client.cpp
     - tests/fixtures/standard_modes/import.cpp
     - tests/fixtures/function_instantiations.cpp
+    - tests/fixtures/refined_instantiations.cpp
     - tests/fixtures/c_interop/bridge.h
     - tests/fixtures/c_interop/bridge.cpp
     - tests/fixtures/c_interop/client.c
@@ -160,6 +161,7 @@ tests:
     - tests/fixtures/negative/function_instantiations/false_at_one_argument.cpp
     - tests/fixtures/negative/function_instantiations/false_contracts.cpp
     - tests/fixtures/negative/function_instantiations/refined_arguments.cpp
+    - tests/fixtures/negative/function_instantiations/refined_types.cpp
     - tests/fixtures/c_interop/invalid_c23.h
     - tests/negative/c_interop.sh
     - tests/fixtures/negative/ffi_assembly_jump.cpp
