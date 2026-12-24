@@ -286,10 +286,13 @@ section is the maintainers' reference for the mechanics.
   nothing else about those definitions of the caller.
   `NativeKernelReachedTokens` is evidence beside the registry, not a
   registered statement: on the stores reached from the first one by declaring
-  an object, assigning to one and calling a function of the kernel, the store
-  premises of `extendable` and of `revision_is_new` are theorems
-  (`reached_cells_below`, `reached_below`), so `reached_extendable` leaves a
-  caller of `define` the Context, the Definition and the host to answer for.
+  an object, assigning to one, the end of the newest one, calling a function
+  of the kernel and running to its end a function of a program whose tables
+  carry no token, the store premises of `extendable` and of `revision_is_new`
+  are theorems (`reached_cells_below`, `reached_below`), so
+  `reached_extendable` leaves a caller of `define` the Context, the
+  Definition and the host to answer for. The store in the middle of a run of
+  such a function is not among them.
   Statements are fixed in `audit/statements.lock`; obligations and trust are
   in `audit/obligations.tsv` and `audit/residual_trust.tsv`.
   `verify_native_obligations.sh` lists open rows; `--complete` fails while one

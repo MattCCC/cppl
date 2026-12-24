@@ -157,7 +157,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | `sorted-merge` | A `merge` that is undefined on unsorted ranges, and `product_merges_sorted` carried to the run of the machine. It changes a definition of the machine | open |
 | `empty-box` | RFC 0069 in `kernel/`. The proofs for its candidate text exist | waits for the owner |
 | `context-place` | A place of a Context reached through an element, an optional or an owning pointer that stays valid when its definitions grow, and `define_refines` for such places | open |
-| `revision-tokens` | The end of an object and the functions of a caller in what `NativeKernelReachedTokens` lets a caller reach | open |
+| `revision-tokens` | That the store a function is on in the middle of its run, where a caller that is itself a program calls `define`, is one of those `NativeKernelReachedTokens.reached` names: a theorem over the evaluator beside `NativeCxxProgramTokens.run_function_keeps` that changes no definition, or a clause for tokens in `NativeUnrOpaque.refs` for the machine. The end of an object and the functions of a caller are steps of `reached` now (`reached_end`, `reached_function`, `caller_keeps`) | a premise about the caller and no gap of the model; the theorem for the middle of a run is open |
 | `limits` | A bound on the nesting of calls in a run by the limits of its call, so that the stack a run needs is a stated demand on the platform | open |
 
 ### The groups that stay as written
