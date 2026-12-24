@@ -50,7 +50,7 @@ outcome of the interpreter whose runs the bottom-up proofs are about.
 | Program | `load_dispatch` applied to the bytes given to `start`. They are lexed, parsed and resolved, and `check` and `Context::define` are found by name. |
 | Starts | `begins`: every platform, store and argument that meets `owed`, with a Context that `made` accounts for. `owed` asks for arguments that are alive, have not been moved from and lie in memory as an image says. `made` is the default Context, or what a call of `define` left behind, whether it returned or threw. |
 | Steps | `NativeUnrMachine.step`: one access, creation or end of an object, request for storage, choice of an order, call, turn of a loop, throw or step of unwinding. The first operation without a meaning is a `Fault`. A step takes a number, the pick, and only the arrangement of a group with a moved operand reads it. |
-| Text | `NativeUnrSource` gives each form of the C++ subset its operations and `NativeUnrLibrary` those of each library operation. A function is entered when it is called. A loop is stepped for as long as it goes on, so one without an end would be an infinite path. |
+| Text | `NativeUnrSource` gives each form of the C++ subset its operations and `NativeUnrLibrary` those of each library operation. A function is entered when it is called. Where the text makes an object of a marked class (`NativeUnrMarks.marked_classes`, today `FrameBuffer`), lets it end or calls a member of it, the machine calls the member by its number, and that number enters the operation of `NativeUnrLibrary` on the object ([the marks](#where-the-text-meets-a-class-a-host-runs)). A loop is stepped for as long as it goes on, so one without an end would be an infinite path. |
 | Exits | The value returned or the exception, with the store after all cleanup. |
 
 The answers of the allocator and the order of each group of operands without
@@ -149,7 +149,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | Row | What closes it | State |
 | --- | --- | --- |
 | `evaluation-order` | A step of the machine that runs a group with a moved operand in every order C++ permits and initializes each by-value parameter with its own argument, and `kernel_refined` for that machine | proved for a group in which at most one operand takes a step (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), with `kernel_refined` for the machine that arranges it. Open for the 16 groups of `NativeUnrOrderSurvey.as_written` ([below](#the-groups-that-stay-as-written)) and for the parameters |
-| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), the premises of `NativeUnrAnswering` for it, among them that the kernel's client text does to a buffer only what its class offers ([below](#the-theorem-for-a-host-that-answers-itself)), and so `m7` for that host | the lemma is proved, and its premise about A for the machine of `source_host` (`NativeUnrPlatforms`); `m7` is proved for the host of every machine that meets the premises (`NativeUnrAnswering.answering_refined`, `every_start_labelled`); the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the machine that joins them to client code is not written, and none of the premises is proved of it |
+| `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), the premises of `NativeUnrAnswering` for it, among them that the kernel's client text does to a buffer only what its class offers ([below](#the-theorem-for-a-host-that-answers-itself)), and so `m7` for that host | the lemma is proved, and its premise about A for the machine of `source_host` (`NativeUnrPlatforms`); `m7` is proved for the host of every machine that meets the premises (`NativeUnrAnswering.answering_refined`, `every_start_labelled`); the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the text of `source_host` calls each member by its number ([the marks](#where-the-text-meets-a-class-a-host-runs)); the `join` that hands these calls to the machine of `NativeUnrBufferHost` is not written, and none of the premises is proved of that machine |
 | `library-primitives`, OrderedTable | The host that runs `ordered_table.hpp` from its text by the same lemma, over the map `source_host` has now: it issues the comparisons the platform names, hands the comparison the keys where they are, and takes the key and the mapped value only into a new row ([below](#why-the-table-needs-another-library-map)) | `source_host` searches as the platform names and `kernel_refined` is proved for it; the member functions run from their text on a machine of their own, each with a contract ([what is proved](#what-is-proved-of-orderedtable)). Open: no host runs that machine yet, and of the agreement with the library operations only the position of a key under `std::less` is proved |
 | `standard-library`, the map of `Work` | One point is left. `source_host` searches the one `std::map` of the kernel (`arithmetic.cpp`) as the platform names, and asks for the storage of a new row after the search and before it takes the key and the mapped value, as libstdc++ does in `try_emplace`. But `emplace` runs as `try_emplace`, and that the map is empty at its one call, `arithmetic.cpp:204`, is not proved. Any one of three closes it: `emplace` modelled as the library does it, the row and the key before the search; a proof that the map is empty at that call; `try_emplace` written in `kernel/` (owner). What is assumed of libstdc++ is then what the standard says of the comparisons, and that `try_emplace` asks for storage after its search | open: `emplace` runs as `try_emplace`, and the map is not proved empty at `arithmetic.cpp:204`. The search and the order of `try_emplace` are in `source_host`, and `kernel_refined` is proved for it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
@@ -296,7 +296,7 @@ answering itself what its platform says, meets every premise
 | Premise | What it asks of P |
 | --- | --- |
 | `simulated`, `timed`, `below_ends`, `first` | the premises of the lemma, with A the machine of the call |
-| `kept` | A reaches no configuration in `strays`. P may be stricter than A where client code does to a container what its class does not offer: a write to its cell or into an element, a library operation the class lacks. The steps of P say nothing there, and `source_host` lets all of it through. That the kernel's text does none of it is a fact about that text, to be proved by an induction over it once the machine names the library operation and the class of its object |
+| `kept` | A reaches no configuration in `strays`. P may be stricter than A where client code does to a container what its class does not offer: a write to its cell or into an element, a library operation the class lacks. The steps of P say nothing there, and `source_host` lets all of it through. That the kernel's text does none of it is a fact about that text, to be proved by an induction over it. The machine names the operation and the class of its object for that: each is a call of a member of the class ([the marks](#where-the-text-meets-a-class-a-host-runs)) |
 | `fit` | what a platform must meet for P to be seen as A. It is a premise of every start and of nothing else, so it is in the statement. For FrameBuffer it is the question of row `frame-length` |
 | `exit_last`, `stops_exit`, `exits_seen` | an outcome P shows is the one A stopped with, and P stops nowhere else |
 | `sound` | a step of P whose event is a Fault shows as a lost configuration of A |
@@ -328,15 +328,146 @@ member functions are calls of the machine.
   its function admits, with arguments in its modes.
 
 The hypotheses are about the bodies of the functions and lambdas of a program.
-No theorem meets them for the kernel's text yet. The translation has to make
-the constructor and the members of a class calls first, and a check of the
-translated text then has to prove the hypotheses. `Instance` meets them for a
+No theorem meets them for the kernel's text yet. The translation makes the
+constructor and the members of a marked class calls
+([below](#where-the-text-meets-a-class-a-host-runs)). A check of the translated
+text has to prove the hypotheses. `Instance` meets them for a
 class with a constructor and a member, and a caller that keeps a pointer into
 its object and reads through it. `Builder` meets them for an object of a
 second class that keeps such a span beside a count its member writes, in a
 cell that is not lax: the shape of the one object of the kernel that keeps a
 span over a buffer (`linear.cpp`). A class that is copied or moved as a whole
 has no rule yet.
+
+### Where the text meets a class a host runs
+
+The machine keeps a `FrameBuffer` as a value of its library and runs the
+operations of the library on it. A host that runs the class's own text has to
+see where an object of the class begins, where it ends and where a member of it
+is called. `NativeUnrSource` makes each of these a call of the machine, and
+`NativeUnrMarks` reads off the program what it needs for that: the members of
+the marked classes with what each is to the library (`role`), the names a
+function declares of a marked class (`declared_class`), and the functions that
+take a `std::span` by value. A second class is one more name in
+`marked_classes`.
+
+| Where | What the machine does |
+| --- | --- |
+| A declaration without an initializer, or with `{}` | The cell begins, and the default constructor is called on its whole place |
+| The end of the scope, and unwinding through it | The destructor is called on the whole place before the cell ends: in a `Noexcept` frame on the way out, and as the command of the `Destructor` frame that unwinding runs |
+| `x.m(args)` and `x[i]` on a name declared of the class | The member is called, the object first. Of two members of one name the arguments choose (`chosen`): an rvalue reference binds no lvalue, and where it binds it is the better of two references. So an lvalue takes `push_back(const T&)` and an rvalue `push_back(T&&)` (`chosen_by_category`, `kernel_push_back`) |
+| A parameter that takes a `std::span` by value and is given such an object | The callee calls the conversion of the object's class where it binds the parameter, after all arguments, and binds the span that comes back. This is the reading the row `evaluation-order` records for parameters, not a new one. The caller says which parameters are concerned by the number it enters, `i + limit * code` (`variant`); the interpreter knows only the function `i` |
+| A reference bound to such an object, a parameter or a name | The machine asks that the object is there (`Anchor`: its cell is live and the place is current) and binds the place. A reference to an object that is gone is `Fault Access`, as everywhere (`reference_gone`). The value is not looked at. The interpreter looks at it there to compare its type; the machine leaves the comparison out, because the type of a marked object is the one C++ gives the name (`kernel_types_plain`, `kernel_uniform`) |
+
+What the number of a member enters is the program of the library for that member
+and then the return (`NativeUnrSource.member_program`): nothing for the
+constructor and the destructor, `library_method` for a member function,
+`index_any` for `operator[]` and `into RSpan` for the conversion. A member
+function refuses arguments that would choose another member of its name. So the
+machine of `source_host` is still the library machine, and the interpreter is as
+it was.
+
+Realization is carried over a mark by `NativeUnrProgram.realizes_invoke`, as over
+any call. The lemmas set each mark against the operation the interpreter runs in
+place:
+
+* a member function and `operator[]`: `realizes_marked_method`,
+  `realizes_marked_index`;
+* the constructor and the destructor, which the interpreter does not have:
+  `realizes_nothing`, `realizes_ahead` and `realizes_undestroyed`, together
+  `realizes_with_object`;
+* the conversion at a parameter: `realizes_declare_handed`, and
+  `realizes_bind_entry` for the parameters of an entry. `realizes_run_function`
+  holds for every code, and by `NativeUnrRun.kernel_entered` every entry of a
+  function of the kernel is realized as the function is;
+* the reference bound to an object that is there: `realizes_unseen`, an `Anchor`
+  and then the rest. The look of the interpreter leaves the store as it was.
+  Where it finds a value, the object is there, which is all the `Anchor` asks
+  (`realizes_behind_look`); where it finds none, or one of another type, the
+  interpreter has no meaning.
+
+They hold for every table of marks in which the number of a member enters that
+member (`marked`, for the kernel `NativeUnrRun.kernel_marked`) and every entry of
+a function is realized as the function is (`calls`, for the kernel
+`NativeUnrRun.kernel_entered`). So the tables are not trusted: a wrong one would
+give a host of the class's text the wrong member and changes nothing
+`kernel_refined` says.
+
+The limit of the entries is computed from the functions of the program, one above
+the highest number (`marks_of`). `function_below` and `member_below` put every
+function and every member under it, `variant_unmarked` and `variant_no_function`
+say that an entry other than the first is the number of no member and of no
+function, and `NativeUnrRun.kernel_function_entry` finds the function and the
+code again from the number (`entry_variant`). A kernel that grows moves the limit
+with it. `kernel_unmarked` is computed and fails the build if a function below
+the heap level ever has the number of a member.
+
+Realization does not ask whether a member is called at all: a text that ran the
+operations of the library in place would be realized as well, and
+`kernel_refined` holds for a machine that leaves the destructor out on unwinding.
+So the calls are stated of the text itself.
+
+* `NativeUnrMarksSurvey` states them for every program. `declaration_text`,
+  `reference_text`, `method_text`, `index_text` and `call_text` say what the
+  translation makes of a declaration, a reference, a member function, a
+  subscript and a call of a function, and `declared_shape`, `method_shape`,
+  `index_shape` and `handed_shape` give the commands.
+* Realization speaks of the runs in which the interpreter has an outcome. That
+  the marks take no undefined step away but one, the comparison of the type at a
+  reference (the table above), is stated of the text too. The number of a member
+  enters the operation that the text would run in place, with every step of it
+  (`method_entered`, `index_entered`, `handed_entered`). A reference to an object
+  that is gone is `Fault Access` (`reference_gone`). On the place of a whole cell
+  the `Anchor` asks all that a look at the object asks (`whole_there`), and the
+  kernel puts no object of the class into another (`kernel_types_plain`). The
+  number of a member and a number past the functions of the program enter
+  something only with the marks; every other number enters what it enters without
+  them (`number_text`), and the kernel calls neither of the two by itself: not in
+  its text (`kernel_types_plain`) and not by an operator, a conversion or a
+  destructor of its classes (`kernel_operators_plain`).
+* The survey then repeats the decisions of the translation over the syntax of
+  every function of the kernel, with its parameters, its default arguments and
+  the initializers of a constructor, and lists each place (`kernel_sites`,
+  computed from the program). At this text there are 3 declarations, 23 calls of a
+  member, 70 references bound and 6 objects handed over as a `std::span`, to
+  `type_of` and to `arithmetic_system` (`kernel_census`), which take one by value
+  there (`kernel_handed`). The calls are 7 of `size`, one of `operator[]`, one of
+  `reserve`, 6 of `push_back(const T&)`, one of `push_back(T&&)`, 6 of `pop_back`
+  and one of `clear` (`kernel_calls`). No name of a marked object occurs anywhere
+  else, and a parameter of the class is given nothing but such a name
+  (`kernel_all_marked`). The class is named only as the type of a declared name or
+  of a reference to one (`kernel_types_plain`), a name has the same class wherever
+  a function binds it (`kernel_uniform`), and to the interpreter the type of each
+  is a sequence (`kernel_typed`), so none has a destructor of the program's own
+  (`kernel_undestroyed`). A change of the kernel's text that moves a count stops
+  the build there.
+* `NativeUnrMarksRuns` follows the runs of `NativeUnrScenarios` step by step and
+  takes down each member called with its place. In each run the constructor is
+  called on a fresh place, every other member on a live object and the
+  destructor once, and no object is left at the end (`runs_keep_marks`).
+  `runs_meet_marks` lists what each run meets: the same 7 calls in each of the
+  five runs of `check`, of the member functions only `clear`, and none in the run
+  of `define`. In the run that the refusal of the allocator ends, the destructors
+  are called while the machine unwinds (`unwinding_destroys`).
+
+What is not proved:
+
+* That the survey lists for every call what the translation does there. The
+  translation chooses a member by the value of the argument (`forms`), the
+  survey by its text (`written_rvalue`). The arguments that occur are a member of
+  a named object or of what a pointer points to, which is a place, or a call of
+  `size()`, an arithmetic result or a braced temporary, which is a value
+  (`kernel_arguments_plain`). The entry of a function is the one the survey lists
+  where the names among the arguments are bound to objects or references
+  (`handed_listed`).
+* That every run keeps to the marks. The runs above are six; for all runs this is
+  the induction of the section before.
+* Anything of the class's own text. The programs `operator[]` enters
+  (`index_any`, which loads the object once more to see what it is) and the
+  entries of a function, which belong to client code, are for the `join` of the
+  host to meet.
+* The two marks a table needs that are no member calls: a range-for over a table
+  and the copy of a value that holds one.
 
 ### The host of a container's text
 
@@ -347,11 +478,14 @@ runs the text of `OrderedTable` yet. The host P runs `frame_buffer.hpp` or
 `ordered_table.hpp` from its text and everything else as `source_host` does.
 
 * Client code is the same commands in both hosts. For that the text of
-  `NativeUnrSource` no longer writes a library operation out into the commands
-  of a run. It gives one command that names the operation, its object and its
-  arguments. `source_host` steps from it as it steps today, so its runs do not
-  change. P looks at the object and starts the member function's text when it
-  is a container of the kernel.
+  `NativeUnrSource` does not write an operation on a marked object out into the
+  commands of a run. It gives one command, the call of the member by its number
+  with the object first
+  ([above](#where-the-text-meets-a-class-a-host-runs)). `source_host` enters the
+  operation of its library by that number: its runs have the steps of the call
+  besides and end as they did. P looks at the object and starts the member
+  function's text when it is a container of the kernel. `FrameBuffer` is marked;
+  `OrderedTable` is not yet.
 * P keeps three kinds of names apart: the cells of client code, the automatic
   objects of a member function, and the storage an allocator hands out. A
   member function takes no name and no time of client code, except where the
@@ -760,8 +894,10 @@ with the host's operation of `NativeUnrBufferClient` on the store. A call
 * `JLacking`: on a buffer the host holds, nothing the class gives client code.
 
 `join` and `member` are parameters of the module. Which calls the machine of
-`source_host` makes for a member function, and with which arguments, is fixed
-where its programs are written.
+`source_host` makes for a member function, and with which arguments, is fixed by
+the marks of its text
+([above](#where-the-text-meets-a-class-a-host-runs)): `NativeUnrMarks.mark_at`
+says which member a number is, and the object is the first argument.
 
 `seen_as` relates P to A. While client code runs, A has the same command and
 frames in the store `view own h`, and `tidy own h` holds: `kept`, and every
@@ -1072,6 +1208,6 @@ The three relations between a host and the model are recorded as discharged in
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
 `AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer`,
 `AuditUnrBufferRuns`, `AuditUnrTable`, `AuditUnrTableRuns`, `AuditUnrOpaque`,
-`AuditAddressSpace` and `AuditMembers`. New statements
+`AuditUnrMarks`, `AuditAddressSpace` and `AuditMembers`. New statements
 are reviewed through the ordinary lock process. The full formal, native, replay
 and completion gates on a recorded release commit are still required.

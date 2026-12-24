@@ -12,11 +12,12 @@ From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCx
 Import ListNotations.
 Local Open Scope nat_scope.
 
-(* The program that the bytes hold is the one the evaluator was run on. *)
+(* The program that the bytes hold is the one the evaluator was run on, and its
+   marks are those of the kernel's functions. *)
 Lemma same_entered : entered captured = kernel_enter.
-Proof. reflexivity. Qed.
+Proof. unfold entered, kernel_enter. reflexivity. Qed.
 Lemma same_opened : opened captured = kernel_open.
-Proof. reflexivity. Qed.
+Proof. unfold opened, kernel_open. reflexivity. Qed.
 
 Definition ending (i : invocation) (es : list event) (o : outcome state rv) : Prop :=
   runs (NativeUnrTarget.environment i) (entered captured) (opened captured) (launched i (symbol i)) es (Stopped o).
