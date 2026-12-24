@@ -42,7 +42,9 @@ struct Table {
     }
 
     verified Table(const unsigned n, const Index<n> i)
-        ensures (width < n) : width(i) {}
+        ensures (width < n)
+        : width(i)
+    {}
 };
 
 verified unsigned members()

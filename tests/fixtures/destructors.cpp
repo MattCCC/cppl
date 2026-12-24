@@ -19,7 +19,9 @@ struct Depth {
 
     verified explicit Depth(unsigned start)
         expects (start <= 8u)
-        ensures (level == start) : level(start) {}
+        ensures (level == start)
+        : level(start)
+    {}
 
     verified ~Depth()
         expects (level <= 8u)

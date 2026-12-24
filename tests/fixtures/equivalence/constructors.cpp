@@ -14,7 +14,9 @@ struct Gauge {
 
     verified explicit Gauge(unsigned value)
         expects (value <= 100u)
-        ensures (level == value && scale == 10u) : level(value) {}
+        ensures (level == value && scale == 10u)
+        : level(value)
+    {}
 };
 
 struct Span {
@@ -23,11 +25,14 @@ struct Span {
 
     verified Span(unsigned base, unsigned width)
         expects (base <= 1000u && width <= 1000u)
-        ensures (low == base && high == base + width) : low(base),
-          high(low + width) {}
+        ensures (low == base && high == base + width)
+        : low(base), high(low + width)
+    {}
 
     verified Span()
-        ensures (low == 0u && high == 0u) : low{}, high{} {}
+        ensures (low == 0u && high == 0u)
+        : low{}, high{}
+    {}
 };
 
 struct Counter {
@@ -35,7 +40,9 @@ struct Counter {
     unsigned limit;
 
     verified Counter()
-        ensures (count == 0u) : count(0u) {}
+        ensures (count == 0u)
+        : count(0u)
+    {}
 };
 
 verified unsigned gauge_level(unsigned x)

@@ -20,7 +20,9 @@ struct Gauge {
 
     verified explicit Gauge(unsigned value)
         expects (value <= 100u)
-        ensures (level == value && scale == 10u && spare == value / 2u) : level(value) {
+        ensures (level == value && scale == 10u && spare == value / 2u)
+        : level(value)
+    {
         spare = level / 2u;
     }
 
@@ -39,8 +41,9 @@ struct Span {
 
     verified Span(unsigned base, unsigned width)
         expects (base <= 1000u && width <= 1000u)
-        ensures (low == base && high == base + width) : low(base),
-          high(low + width) {}
+        ensures (low == base && high == base + width)
+        : low(base), high(low + width)
+    {}
 };
 
 // A default constructor runs where the object is default-initialized, and a
@@ -51,7 +54,9 @@ struct Counter {
     unsigned limit;
 
     verified Counter()
-        ensures (count == 0u) : count{} {}
+        ensures (count == 0u)
+        : count{}
+    {}
 };
 
 // Members of a member class are default-initialized when no mem-initializer
@@ -68,7 +73,9 @@ struct Window {
     bool open;
 
     verified Window(unsigned top)
-        ensures (limits.floor == 1u && limits.ceiling == top && slots[0] == 0u && slots[1] == top && !open) : open(false) {
+        ensures (limits.floor == 1u && limits.ceiling == top && slots[0] == 0u && slots[1] == top && !open)
+        : open(false)
+    {
         limits.ceiling = top;
         slots[0] = 0u;
         slots[1] = top;
@@ -106,10 +113,9 @@ struct Segment {
     verified Segment(unsigned start, unsigned length)
         expects (start <= 1000u && length <= 1000u)
         ensures (from.x == start && from.y == 7u && to.x == start + length && to.y == start && marks[0] == length &&
-                 marks[1] == 0u && marks[2] == 0u && !closed) : from{start},
-          to{start + length, from.x},
-          marks{length},
-          closed{} {}
+                 marks[1] == 0u && marks[2] == 0u && !closed)
+        : from{start}, to{start + length, from.x}, marks{length}, closed{}
+    {}
 };
 
 verified unsigned gauge_level(unsigned x)
@@ -170,11 +176,14 @@ struct Meter {
 
     verified Meter(unsigned value, unsigned by)
         expects (by > 0u)
-        ensures (reading == value && step == by) : reading(value),
-          step(by) {}
+        ensures (reading == value && step == by)
+        : reading(value), step(by)
+    {}
 
     verified explicit Meter(unsigned value)
-        ensures (reading == value + 1u && step == 1u) : Meter(value, 1u) {
+        ensures (reading == value + 1u && step == 1u)
+        : Meter(value, 1u)
+    {
         reading += step;
     }
 };
@@ -184,7 +193,9 @@ struct Dial : Meter {
     unsigned marks;
 
     verified explicit Dial(unsigned value)
-        ensures (reading == value + 1u && marks == 12u) : Meter(value), marks(12u) {}
+        ensures (reading == value + 1u && marks == 12u)
+        : Meter(value), marks(12u)
+    {}
 };
 
 verified unsigned delegated(unsigned value)
@@ -211,18 +222,23 @@ struct Scale {
 
     verified explicit Scale(unsigned by, unsigned from = 3u)
         expects (from < 10u)
-        ensures (factor == by && offset == from) : factor(by),
-          offset(from) {}
+        ensures (factor == by && offset == from)
+        : factor(by), offset(from)
+    {}
 
     verified Scale()
-        ensures (factor == 2u && offset == 3u) : Scale(2u) {}
+        ensures (factor == 2u && offset == 3u)
+        : Scale(2u)
+    {}
 };
 
 struct Ruler : Scale {
     unsigned marks;
 
     verified explicit Ruler(unsigned by)
-        ensures (factor == by && offset == 3u && marks == 1u) : Scale(by), marks(1u) {}
+        ensures (factor == by && offset == 3u && marks == 1u)
+        : Scale(by), marks(1u)
+    {}
 };
 
 verified unsigned defaulted(unsigned by)

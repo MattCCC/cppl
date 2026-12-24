@@ -16,8 +16,9 @@ struct Ticket {
 
     verified explicit Ticket(unsigned from)
         expects (from <= 100u)
-        ensures (next == from + 1u && number == from) : next(from),
-          number(advance(next)) {}
+        ensures (next == from + 1u && number == from)
+        : next(from), number(advance(next))
+    {}
 };
 
 int main() {

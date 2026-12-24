@@ -217,8 +217,9 @@ class Gauge {
   public:
     verified Gauge(unsigned x)
         expects (x < 100u)
-        ensures (level.a == x && level.b == x + 1u && reads == 0u) : level{x, x + 1u},
-          reads(0u) {}
+        ensures (level.a == x && level.b == x + 1u && reads == 0u)
+        : level{x, x + 1u}, reads(0u)
+    {}
 
     verified void raise()
         expects (level.b < 1000u)

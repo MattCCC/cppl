@@ -63,7 +63,9 @@ struct Held {
     unsigned held;
 
     verified Held(unsigned values[4], unsigned given)
-        ensures (held == given) : held(given) {}
+        ensures (held == given)
+        : held(given)
+    {}
 
     verified unsigned read(unsigned values[4]) const
         ensures (result == held)

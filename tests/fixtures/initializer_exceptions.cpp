@@ -26,21 +26,27 @@ struct MemberFirst {
     unsigned kept;
 
     verified explicit MemberFirst(unsigned value)
-        ensures (lock.held == 0u && kept == value && value <= 10u) : lock{0u}, kept(checked(value)) {}
+        ensures (lock.held == 0u && kept == value && value <= 10u)
+        : lock{0u}, kept(checked(value))
+    {}
 };
 
 struct BaseFirst : Lock {
     unsigned kept;
 
     verified explicit BaseFirst(unsigned value)
-        ensures (held == 0u && kept == value && value <= 10u) : Lock{0u}, kept(checked(value)) {}
+        ensures (held == 0u && kept == value && value <= 10u)
+        : Lock{0u}, kept(checked(value))
+    {}
 };
 
 struct Slot {
     unsigned held;
 
     verified explicit Slot(unsigned from = 0u)
-        ensures (held == 0u && from <= 10u) : held(0u) {
+        ensures (held == 0u && from <= 10u)
+        : held(0u)
+    {
         if (from > 10u) {
             throw 3;
         }
@@ -56,7 +62,9 @@ struct Slots {
     Slot last;
 
     verified explicit Slots(unsigned value)
-        ensures (slots[1].held == 0u && last.held == 0u && value <= 10u) : last(value) {}
+        ensures (slots[1].held == 0u && last.held == 0u && value <= 10u)
+        : last(value)
+    {}
 };
 
 verified unsigned by_member(unsigned value)

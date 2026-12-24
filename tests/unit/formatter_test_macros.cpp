@@ -124,6 +124,24 @@ CPPL_TEST(linkage_and_a_macro_before_verified_lay_out_as_cppl) {
                                                 "}\n");
 }
 
+// The declaration begins with the macro, or with a specifier before it, wherever
+// its keyword stands, and its template header above that one.
+CPPL_TEST(macro_beside_another_specifier_begins_the_declaration) {
+    const std::string input = kExport +
+                              "template <typename T> verified T s(T v) ensures (result == v);\n"
+                              "template <typename T> EXPORT_API static verified T t(T v) ensures (result == v);\n"
+                              "template <typename T> static EXPORT_API verified T u(T v) ensures (result == v);\n";
+    CPPL_CHECK_EQ(format_text(input), kExport + "template <typename T>\n"
+                                                "verified T s(T v)\n"
+                                                "    ensures (result == v);\n"
+                                                "template <typename T>\n"
+                                                "EXPORT_API static verified T t(T v)\n"
+                                                "    ensures (result == v);\n"
+                                                "template <typename T>\n"
+                                                "static EXPORT_API verified T u(T v)\n"
+                                                "    ensures (result == v);\n");
+}
+
 CPPL_TEST(macro_before_a_member_or_a_template_lays_out_as_without_it) {
     const std::string input = kExport + "struct S {\n"
                                         "    EXPORT_API verified int m(int v) const expects (v >= 0) { return v; }\n"

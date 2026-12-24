@@ -303,7 +303,13 @@ class ConnectiveScratch {
 // header, around the header's comments. The blocks inside that block keep their
 // braces, which say how deep what they hold stands, and the C++ in them is
 // given as written. A refinement is C++ up to its `where (P)`, which a name
-// stands for (`add_tail`).
+// stands for (`add_tail`). A constructor ends where its clauses begin, and `a()`
+// begins another behind them: as wide as one indentation, it leaves the `:` of
+// the mem-initializers the column at which it begins a line in the document,
+// whether clang-format breaks the line before it or not, so that as many of them
+// share a line as fit on it there. A body that is not empty is a block behind
+// that one's own, so that its '{' begins a line, by which the comments behind it
+// are aligned.
 std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>& comments,
                      const std::vector<source::ByteSpan>& excluded,
                      const std::vector<detail::CpplStatement>& statements) {
@@ -324,6 +330,7 @@ std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>&
     }
     for (const detail::CpplStatement& statement : statements) {
         constexpr std::string_view kLoop = "for(;;){";
+        constexpr std::string_view kConstructor = ";a()";
         const source::ByteSpan span = statement.span;
         const std::size_t last = span.end() - 1;
         switch (statement.form) {
@@ -366,6 +373,15 @@ std::string cpp_copy(std::string_view text, const std::vector<source::ByteSpan>&
                 copy.replace(span.offset, span.length, line + ';');
                 break;
             }
+            case Form::Clauses: // no line breaks: an empty line before the `:` would stay one
+                copy.replace(span.offset, span.length, std::string(span.length, ' '));
+                copy.replace(span.offset, kConstructor.size(), kConstructor); // no clause is shorter
+                break;
+            case Form::EmptyBody: // where the '{' has a place to begin a line yet
+                if (std::string_view(copy).substr(span.offset, span.length).ends_with("  ")) {
+                    copy.replace(last - 1, 2, "{}");
+                }
+                break;
         }
     }
     return copy;
@@ -493,8 +509,9 @@ std::string operators_as_no_declarators(std::string text, const frontend::TokenS
 // statement in the place of.
 //
 // `columns` names offsets, each with the indentation clang-format gives the
-// line that holds it: this layer lays out a statement there, a loop's clauses
-// or the arms of a case split, where clang-format puts the statement.
+// line that holds it: this layer lays out what belongs to a declaration or a
+// statement there, its clauses or the arms of a case split, where clang-format
+// puts it.
 std::optional<std::vector<FormatEdit>> lay_out_cpp(std::string_view text, const std::vector<source::ByteSpan>& comments,
                                                    const std::vector<source::ByteSpan>& excluded_spans,
                                                    const std::vector<CpplStatement>& statements,

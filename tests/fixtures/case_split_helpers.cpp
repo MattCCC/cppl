@@ -115,7 +115,9 @@ struct Counter {
     unsigned count;
 
     explicit verified Counter(const Pair& pair)
-        ensures (count == pair.second) : count(pair.second) {
+        ensures (count == pair.second)
+        : count(pair.second)
+    {
         decompose pair {
             components(first, second) => {
             }

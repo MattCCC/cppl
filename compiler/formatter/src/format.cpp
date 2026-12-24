@@ -31,6 +31,7 @@ using detail::collect_proof_regions;
 using detail::collect_regions;
 using detail::comes_before;
 using detail::CpplStatement;
+using detail::declaration_line;
 using detail::declaration_start;
 using detail::directive_spells_cppl;
 using detail::gap_on_line;
@@ -58,7 +59,8 @@ using detail::RefinementTail;
 using detail::requested_cpp_edits;
 using detail::spans_overlap;
 using detail::splits_operator;
-using detail::template_header_break;
+using detail::template_header_before;
+using detail::TemplateHeader;
 using detail::touches_as_written;
 using detail::type_brackets_as_parentheses;
 using detail::widen_over_whitespace;
@@ -146,16 +148,24 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     // stays as written: clang-format lays out the C++ around it (`lay_out_cpp`).
     std::vector<source::ByteSpan> cppl_spans;
 
+    std::vector<CpplStatement> statements;
     for (const ClauseRegion& region : all_regions) {
-        if (const std::optional<source::ByteSpan> header_break =
-                template_header_break(request.text, region.declaration_offset);
-            header_break.has_value()) {
-            cppl_spans.push_back(*header_break);
-            if (overlaps_request(*header_break) &&
-                request.text.substr(header_break->offset, header_break->length) != "\n")
-                edits.push_back({*header_break, "\n"});
+        if (const std::optional<TemplateHeader> header =
+                template_header_before(request.text, region.declaration_offset)) {
+            cppl_spans.push_back(header->line_break);
         }
-        cppl_spans.push_back(widen_over_whitespace(request.text, region.span));
+        const source::ByteSpan block = widen_over_whitespace(request.text, region.span);
+        cppl_spans.push_back(block);
+        // The mem-initializers of a constructor begin a line of their own, and
+        // so does its body; clang-format breaks the lines between the two.
+        if (region.body_break) {
+            statements.push_back({block, CpplStatement::Form::Clauses});
+            const std::size_t body = region.body_break->end() + 1;
+            const bool empty = widen_over_whitespace(request.text, {body, 0}).end() == request.text.find('}', body);
+            if (!empty) {
+                statements.push_back({*region.body_break, CpplStatement::Form::EmptyBody});
+            }
+        }
     }
     for (const ProofRegion& region : all_proof_regions) {
         cppl_spans.push_back(widen_over_whitespace(request.text, region.span));
@@ -165,7 +175,6 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     // the proposition it states is C++L (`==>`, `forall (T x) { P }`) that
     // clang-format would respace as C++. The line breaks and the indentation
     // before the keyword are clang-format's.
-    std::vector<CpplStatement> statements;
     for (const ArmRegion& region : all_arm_regions) {
         const std::size_t keyword = region.statement->keyword.offset;
         statements.push_back({{keyword, nested_block(*region.statement).end() - keyword}});
@@ -213,13 +222,14 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     std::erase_if(statements,
                   [&](const CpplStatement& statement) { return touches_as_written(reading, statement.span); });
 
-    // A loop and a statement of C++L stand among the statements of a C++ body,
+    // A declaration, a loop and a statement of C++L stand among those of C++,
     // so clang-format says where their lines begin.
     std::map<std::size_t, std::size_t> columns;
     for (const ClauseRegion& region : all_regions) {
-        if (region.loop) {
-            columns.emplace(*region.loop, 0);
-        }
+        columns.emplace(declaration_line(request.text, region.declaration_offset), 0);
+    }
+    for (const ProofRegion& region : all_proof_regions) {
+        columns.emplace(declaration_line(request.text, region.declaration_offset), 0);
     }
     for (const CpplStatement& statement : statements) {
         columns.emplace(statement.span.offset, 0);
@@ -232,16 +242,43 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     }
     std::erase_if(*cpp_edits, [&](const FormatEdit& edit) { return splits_operator(edit, joints); });
 
+    const auto line_column = [&](std::size_t declaration) {
+        return columns[declaration_line(request.text, declaration)];
+    };
+    // What begins a line at the column of a declaration beside its clauses: the
+    // declaration after its template header, and the body of a constructor
+    // after its mem-initializers.
+    const auto begin_line = [&](source::ByteSpan space, std::size_t column) {
+        std::string line = "\n" + std::string(column, ' ');
+        if (std::string_view(request.text).substr(space.offset, space.length) != line) {
+            edits.push_back({space, std::move(line)});
+        }
+    };
+    for (ClauseRegion& region : all_regions) {
+        region.declaration_column = line_column(region.declaration_offset);
+        if (const std::optional<TemplateHeader> header =
+                template_header_before(request.text, region.declaration_offset);
+            header && overlaps_request(header->line_break)) {
+            begin_line(header->line_break, region.declaration_column);
+        }
+        if (const std::optional<source::ByteSpan>& space = region.body_break) {
+            std::erase_if(*cpp_edits, [&](const FormatEdit& edit) { return edit.span.end() == space->end(); });
+            if (overlaps_request(region.span) || overlaps_request(*space)) {
+                begin_line(*space, region.declaration_column);
+            }
+        }
+    }
+    for (ProofRegion& region : all_proof_regions) {
+        region.declaration_column = line_column(region.declaration_offset);
+    }
+
     // Each predicate the request reaches, laid out through Clang in one batched
     // call (AGENTS.md 14: never reimplement C++ expression spacing) at the
     // column its clause is written at.
     std::erase_if(all_regions, [&](const ClauseRegion& region) { return !overlaps_request(region.span); });
     std::erase_if(all_proof_regions, [&](const ProofRegion& region) { return !overlaps_request(region.span); });
     std::vector<PlacedClause> clauses;
-    for (ClauseRegion& region : all_regions) {
-        if (region.loop) {
-            region.declaration_column = columns[*region.loop];
-        }
+    for (const ClauseRegion& region : all_regions) {
         for (const frontend::Clause* clause : region.clauses) {
             clauses.push_back({clause, region.declaration_column + kIndentWidth});
         }
@@ -366,10 +403,10 @@ namespace {
 // How many passes a whole document is formatted in at most.
 constexpr int kMaxDocumentPasses = 4;
 
-// A pass decides where clang-format breaks a line from the layout it was
-// given, and its own edits can change that layout: a constructor's
-// mem-initializers joined onto its last clause's line are broken where the
-// clause block's old width was measured, and a second pass joins them again.
+// A pass has clang-format lay the C++ out as it is given, and its own edits can
+// change that: the comments behind the first lines of a body are aligned with
+// one behind the `{` of the body, which stands on the declarator's line until a
+// clause block between the two has put it on its own.
 // A whole document is therefore formatted again from its own output until a
 // pass changes nothing, a bounded number of times, and the change is one edit
 // over the bytes that differ, so formatting the result changes nothing. A

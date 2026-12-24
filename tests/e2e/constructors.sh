@@ -98,9 +98,9 @@ for standard in c++17 c++20 c++23 c++26; do
         echo "analysis scaffolding reached the runtime program ($standard)" >&2
         exit 1
     fi
-    for kept in '^ +: level\(value\) \{$' '^ +: low\(base\),$' '^ +high\(low \+ width\) \{\}$' \
-        '^ +: count\{\} \{\}$' '^ +: open\(false\) \{$' '^ +explicit Gauge\(unsigned value\)$' \
-        '^ +to\{start \+ length, from\.x\},$' \
+    for kept in '^ +: level\(value\)$' '^ +: low\(base\), high\(low \+ width\)$' \
+        '^ +: count\{\}$' '^ +: open\(false\)$' '^ +explicit Gauge\(unsigned value\)$' \
+        '^ +: from\{start\}, to\{start \+ length, from\.x\}, marks\{length\}, closed\{\}$' \
         '^Reading::Reading\(unsigned raw\) : value\(raw\), scale\(2u\) \{\}$'; do
         if ! grep -Eq "$kept" "$run/runtime.cpp"; then
             echo "the runtime program does not keep '$kept' ($standard)" >&2

@@ -2512,8 +2512,11 @@ rounding-used-cuts	compiler/refutation/src/refute.cpp	if ((*multipliers)[standin
 directive-spliced-lines	compiler/frontend/src/lexer.cpp	while (!is_marker && cursor < text_.size() && cursor > offset_ &&	while (false && cursor < text_.size() && cursor > offset_ &&	^unit_lexer_test$|^formatter_test$
 format-directive-withheld	compiler/formatter/src/format.cpp	if (directive_spells_cppl(request.text.substr(directive.span.offset, directive.span.length))) {	if (false) {	^formatter_test$
 format-directive-clause-words	compiler/formatter/src/format_clauses.cpp	{"verified", "law", "proof", "proves", "expects", "ensures", "decreases", "invariant"}) {	std::initializer_list<std::string_view>{}) {	^formatter_test$
-format-linkage-block-unindented	compiler/formatter/src/format_clauses.cpp	tokens[brace - 2].is_identifier("extern");	tokens[brace - 2].is_identifier("extern") && false;	^formatter_test$
-format-linkage-block-counted	compiler/formatter/src/format_clauses.cpp	const bool counts = !opens_namespace_body(tokens, index) && !opens_linkage_block(tokens, index);	const bool counts = !opens_namespace_body(tokens, index) && (true || !opens_linkage_block(tokens, index));	^formatter_test$
+format-declaration-below-its-template-header	compiler/formatter/src/format.cpp	begin_line(header->line_break, region.declaration_column);	begin_line(header->line_break, 0);	^formatter_test$
+format-declaration-line-of-its-template-header	compiler/formatter/src/format_clauses.cpp	return header ? header->offset : declaration_offset;	return header ? declaration_offset : declaration_offset;	^formatter_test$
+format-declaration-begins-with-its-specifiers	compiler/formatter/src/format_clauses.cpp	region.declaration_offset = unchecked ? verified.keyword.offset : verified.declaration_offset;	region.declaration_offset = unchecked ? verified.keyword.offset : verified.keyword.offset;	^formatter_test$
+format-macro-before-another-specifier	compiler/formatter/src/format_macros.cpp	reading.declaration_starts.lower_bound(offset);	reading.declaration_starts.find(offset);	^formatter_test$
+format-macro-of-a-later-declaration	compiler/formatter/src/format_macros.cpp	std::min(offset, led->second);	led->second;	^formatter_test$
 format-macro-blanked	compiler/formatter/src/format_macros.cpp	out[offset] = ' ';	static_cast<void>(out[offset]);	^formatter_test$
 format-macro-recognized-only	compiler/formatter/src/format_macros.cpp	return !recognized.contains(declaration.keyword);	return false && !recognized.contains(declaration.keyword);	^formatter_test$
 format-macro-specifiers-not-blanked	compiler/formatter/src/format_macros.cpp	if (!is_ordinary_specifier(before)) {	if (true || !is_ordinary_specifier(before)) {	^formatter_test$
@@ -3016,7 +3019,7 @@ format-comment-after-a-clause	compiler/formatter/src/format_clauses.cpp	lines +=
 format-comment-after-the-clauses	compiler/formatter/src/format_clauses.cpp	block += gap.lines;	static_cast<void>(gap.lines);	^formatter_test$
 format-comment-before-the-clauses	compiler/formatter/src/format_comments.cpp	begin = comment.offset;	static_cast<void>(begin);	^formatter_test$
 format-comment-before-a-parenthesis	compiler/formatter/src/format_clauses.cpp	written += gap_on_line(text, comments, clause.keyword.end(), clause.expression.offset - 1, column + kIndentWidth);	written += gap_on_line(text, comments, clause.keyword.end(), clause.keyword.end(), column + kIndentWidth);	^formatter_test$
-format-line-comment-ends-its-line	compiler/formatter/src/format_clauses.cpp	if (ends_in_line_comment(block, frontend::lex(block, "").comments(), block.size())) {	if (false && ends_in_line_comment(block, frontend::lex(block, "").comments(), block.size())) {	^formatter_test$
+format-line-comment-ends-its-line	compiler/formatter/src/format_clauses.cpp	|| ends_in_line_comment(block, frontend::lex(block, "").comments(), block.size())) {	|| (false && ends_in_line_comment(block, frontend::lex(block, "").comments(), block.size()))) {	^formatter_test$
 format-block-comment-one-comment	compiler/formatter/src/format_comments.cpp	return next != comments.begin() && offset < std::prev(next)->end();	return false && next != comments.begin() && offset < std::prev(next)->end();	^formatter_test$
 format-block-comment-moves-whole	compiler/formatter/src/format_comments.cpp	if (column > written && text[cursor] != '\n' && text[cursor] != '\r') {	if (false && column > written) {	^formatter_test$
 format-keeps-every-byte	compiler/formatter/src/format.cpp	return !keeps_every_byte(request.text, edit);	return false && !keeps_every_byte(request.text, edit);	^formatter_test$
@@ -3099,10 +3102,10 @@ format-comment-after-a-nested-brace	compiler/formatter/src/format_arms.cpp	block
 format-loop-stands-for-a-split	compiler/formatter/src/format_clang.cpp	copy.replace(span.offset, kLoop.size(), kLoop);	copy.replace(span.offset, 0, kLoop, 0, 0);	^formatter_test$
 format-assignment-stands-for-a-binding	compiler/formatter/src/format_clang.cpp	fill(span.offset, detail::gap_begin(text, comments, last), 'x');	fill(span.offset, detail::gap_begin(text, comments, last), ' ');	^formatter_test$
 format-comment-beside-a-bindings-name	compiler/formatter/src/format_clang.cpp	if (detail::spans_overlap(comment, span)) {	if (false && detail::spans_overlap(comment, span)) {	^formatter_test$
-format-split-line-from-clang-format	compiler/formatter/src/format.cpp	region.declaration_column = columns[keyword];	region.declaration_column = detail::layout_depth_at(stream, keyword) * kIndentWidth;	^formatter_test$
-format-loop-line-from-clang-format	compiler/formatter/src/format.cpp	region.declaration_column = columns[*region.loop];	region.declaration_column = detail::layout_depth_at(stream, *region.loop) * kIndentWidth;	^formatter_test$
+format-split-line-from-clang-format	compiler/formatter/src/format.cpp	region.declaration_column = columns[keyword];	region.declaration_column = line_start_column(request.text, keyword);	^formatter_test$
+format-declaration-line-from-clang-format	compiler/formatter/src/format.cpp	return columns[declaration_line(request.text, declaration)];	return line_start_column(request.text, declaration_line(request.text, declaration));	^formatter_test$
 format-whitespace-beside-a-statement	compiler/formatter/src/format_clang.cpp	return excluded || (!in_range && !beside);	return excluded || (!in_range && (!beside || true));	^formatter_test$
-format-style-measures-from-the-loop	compiler/formatter/src/format_clauses.cpp	region.declaration_column = stream.text().find_first_not_of(' ', line) - line;	region.declaration_column = layout_depth_at(stream, line) * kIndentWidth;	^formatter_test$
+format-style-measures-from-the-line	compiler/formatter/src/format_clauses.cpp	return text.find_first_not_of(' ', line) - line;	return 0 * (text.find_first_not_of(' ', line) - line);	^formatter_test$
 format-lines-end-as-most-do	compiler/formatter/src/format_lines.cpp	crlf_ = returns_.size() > lines - returns_.size();	crlf_ = !returns_.empty() && lines != 0;	^formatter_test$
 format-lines-written-with-cr-lf	compiler/formatter/src/format_lines.cpp	if (crlf_) {	if (false && crlf_) {	^formatter_test$
 format-lines-no-edit-parts-cr-lf	compiler/formatter/src/format_lines.cpp	std::ranges::lower_bound(returns_, at)	std::ranges::upper_bound(returns_, at)	^formatter_test$
@@ -3126,7 +3129,17 @@ format-assumption-laid-out	compiler/formatter/src/format_arms.cpp	if (statement.
 format-no-space-before-an-assumptions-end	compiler/formatter/src/format_arms.cpp	header.pop_back();	static_cast<void>(header);	^formatter_test$
 format-assumptions-end-below-a-line-comment	compiler/formatter/src/format_arms.cpp	if (!ends_in_line_comment(text, comments, last)) {	if (true) {	^formatter_test$
 format-name-as-wide-as-its-last-line	compiler/formatter/src/format_clang.cpp	fill(std::max(span.offset, text.find_first_not_of(" \t", line)), last, 'x');	fill(line < last ? span.offset : last, last, 'x');	^formatter_test$
-format-pure-specifier-after-the-clauses	compiler/formatter/src/format_clauses.cpp	return offset < text.size() && text[offset] == ';' ? "" : " ";	return offset < text.size() && (text[offset] == ';' || text[offset] == '=') ? "" : " ";	^formatter_test$
+format-pure-specifier-after-the-clauses	compiler/formatter/src/format_clauses.cpp	return next == ';' ? "" : " ";	return next == ';' || next == '=' ? "" : " ";	^formatter_test$
+format-mem-initializers-begin-a-line	compiler/formatter/src/format_clauses.cpp	if (next == ':' || ends_in_line_comment(	if (ends_in_line_comment(	^formatter_test$
+format-mem-initializers-measured-from-their-line	compiler/formatter/src/format.cpp	statements.push_back({block, CpplStatement::Form::Clauses});	static_cast<void>(block);	^formatter_test$
+format-mem-initializers-below-no-empty-line	compiler/formatter/src/format_clang.cpp	copy.replace(span.offset, span.length, std::string(span.length, ' '));	fill(span.offset, span.end(), ' ');	^formatter_test$
+format-constructor-body-begins-a-line	compiler/formatter/src/format.cpp	begin_line(*space, region.declaration_column);	static_cast<void>(space);	^formatter_test$
+format-constructor-body-with-its-clauses	compiler/formatter/src/format.cpp	if (overlaps_request(region.span) || overlaps_request(*space)) {	if (overlaps_request(*space)) {	^formatter_test$
+format-constructor-body-reached-by-its-brace	compiler/formatter/src/format.cpp	if (overlaps_request(region.span) || overlaps_request(*space)) {	if (overlaps_request(region.span)) {	^formatter_test$
+format-constructor-body-laid-out-once	compiler/formatter/src/format.cpp	return edit.span.end() == space->end(); });	return edit.span.end() == space->end() && false; });	^formatter_test$
+format-constructor-body-empty	compiler/formatter/src/format.cpp	if (!empty) {	if (true || !empty) {	^formatter_test$
+format-comments-by-a-constructors-brace	compiler/formatter/src/format_clang.cpp	copy.replace(last - 1, 2, "{}");	static_cast<void>(last);	^formatter_test$
+format-comment-before-a-constructors-brace	compiler/formatter/src/format_clang.cpp	if (std::string_view(copy).substr(span.offset, span.length).ends_with("  ")) {	if (span.length > 0) {	^formatter_test$
 clause-word-without-parenthesis	compiler/frontend/src/recognizer_declarators.cpp	is_specification_clause(token)) {	is_specification_clause(token) && tokens[cursor + 1].is_punctuator("(")) {	^conformance_grammar_productions$
 pure-verified-order	compiler/frontend/src/recognizer_scan.cpp	if (is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	if (false && is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	^conformance_grammar_productions$
 math-declaration-without-law	compiler/driver/src/pipeline.cpp	(!syntax.laws.empty() || frontend::writes_mathematics(stream))	(!syntax.laws.empty())	^conformance_grammar_productions$

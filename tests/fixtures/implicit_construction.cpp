@@ -9,10 +9,14 @@ struct Counter {
     unsigned step;
 
     verified Counter()
-        ensures (count == 0u && step == 1u) : count(0u), step(1u) {}
+        ensures (count == 0u && step == 1u)
+        : count(0u), step(1u)
+    {}
 
     verified explicit Counter(unsigned from, unsigned by = 2u)
-        ensures (count == from && step == by) : count(from), step(by) {}
+        ensures (count == from && step == by)
+        : count(from), step(by)
+    {}
 };
 
 struct Gauge {
@@ -20,7 +24,9 @@ struct Gauge {
 
     verified explicit Gauge(unsigned from = 4u)
         expects (from <= 8u)
-        ensures (level == from) : level(from) {}
+        ensures (level == from)
+        : level(from)
+    {}
 };
 
 struct Switch {
@@ -36,10 +42,14 @@ struct Meter : Switch, Counter {
 
     verified explicit Meter(unsigned value)
         ensures (count == 0u && step == 1u && hits.step == 1u && limit.count == 9u && limit.step == 2u &&
-                 total == value) : total(value) {}
+                 total == value)
+        : total(value)
+    {}
 
     verified Meter(unsigned value, unsigned from)
-        ensures (count == from && hits.count == 0u && limit.count == 3u && total == value) : Counter(from), limit(3u), total(value) {}
+        ensures (count == from && hits.count == 0u && limit.count == 3u && total == value)
+        : Counter(from), limit(3u), total(value)
+    {}
 };
 
 struct Panel {
@@ -48,7 +58,9 @@ struct Panel {
     unsigned seen;
 
     verified Panel()
-        ensures (gauges[0].level == 4u && gauges[1].level == 5u && spare.level == 4u && seen == 8u) : seen(gauges[0].level + gauges[1].level) {
+        ensures (gauges[0].level == 4u && gauges[1].level == 5u && spare.level == 4u && seen == 8u)
+        : seen(gauges[0].level + gauges[1].level)
+    {
         gauges[1].level = gauges[1].level + 1u;
     }
 };
@@ -58,7 +70,9 @@ struct Station {
     Panel panel;
 
     verified explicit Station(unsigned value)
-        ensures (meter.total == value && panel.seen == 8u) : meter(value) {}
+        ensures (meter.total == value && panel.seen == 8u)
+        : meter(value)
+    {}
 };
 
 verified unsigned measured(unsigned value)

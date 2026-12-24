@@ -42,6 +42,17 @@ A clause keyword and its `(` are separated by exactly one space,
 `expects (x > 0)`. A clause written several times (`expects` and `ensures`)
 keeps one line per clause, in source order.
 
+The mem-initializers of a constructor begin a line of their own between its
+clauses and its body, indented as the clauses are. They share that line where
+they fit on it and stand on a line each where they do not:
+
+```cpp
+    verified Span(unsigned n)
+        ensures (length == n && used == 0u)
+        : length(n), used(0u)
+    {}
+```
+
 Inside a clause, `==>` and `<==>` stay whole and spaced, a long proposition
 is broken by the connectives' precedence (`&&` over `||` over `==>` over
 `<==>`), the parentheses as written are kept, and `->` is C++ member access
@@ -168,9 +179,9 @@ cppl-format --clang-format=/opt/llvm/bin/clang-format -i path/to/file.cpp
 Formatting is idempotent: running `cppl-format -i` twice on the same file
 produces no further changes after the first pass. A whole document is
 formatted again from its own output until a pass changes nothing (at most four
-passes), because a pass can move a line break that a later pass would move
-again, such as a constructor's mem-initializers after its last contract
-clause. Range formatting is one pass.
+passes), because a pass can move what a later pass lays out by, such as the `{`
+of a body behind its contract, with which the comments of the body's first
+lines are aligned. Range formatting is one pass.
 
 The layout does not depend on line endings. Every line of a formatted document
 ends as most of its lines do, in LF or in CR LF, so a file that mixes the two

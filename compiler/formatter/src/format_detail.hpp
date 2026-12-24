@@ -24,18 +24,22 @@ namespace cppl::formatter::detail {
 
 // A declaration or loop header's clause block: the span to replace, the
 // comments before its first clause and after its last one included, the
-// clauses to re-emit inside it in source order, and the column the whole
-// declaration/loop starts at (clauses are indented one level past it, per the
-// canonical rule).
+// clauses to re-emit inside it in source order, and where the declaration or
+// the loop stands (clauses are indented one level past it, per the canonical
+// rule).
 struct ClauseRegion {
     source::ByteSpan span;
     std::vector<const frontend::Clause*> clauses;
+    // Its first byte, e.g. that of 'law', of 'while' or of the first specifier
+    // or attribute before 'verified', behind its template header.
+    std::size_t declaration_offset = 0;
+    // The indentation of its line (`declaration_line`): as written until
+    // clang-format, which indents that line, has laid the C++ out
+    // (`lay_out_cpp`).
     std::size_t declaration_column = 0;
-    std::size_t declaration_offset = 0; // the declaration's own first byte, e.g. 'law'/'verified'
-    // A loop's keyword. A loop is a statement of C++, whose line clang-format
-    // indents (`lay_out_cpp`); `declaration_column` is that line's indentation
-    // as written until then.
-    std::optional<std::size_t> loop = std::nullopt;
+    // The whitespace before the '{' of a constructor's body, where
+    // mem-initializers stand between it and the clauses.
+    std::optional<source::ByteSpan> body_break = std::nullopt;
 };
 
 // Defined in format_clauses.cpp.
@@ -69,9 +73,20 @@ std::string_view predicate_text(std::string_view text, source::ByteSpan span, co
 
 bool is_horizontal_or_newline(char c);
 
-std::optional<source::ByteSpan> template_header_break(std::string_view text, std::size_t declaration_offset);
+// A `template <...>` header with nothing but whitespace between it and the
+// declaration it introduces.
+struct TemplateHeader {
+    std::size_t offset = 0;
+    source::ByteSpan line_break; // the whitespace between its '>' and the declaration
+};
 
-std::size_t layout_depth_at(const frontend::TokenStream& stream, std::size_t offset);
+// Defined in format_clauses.cpp.
+std::optional<TemplateHeader> template_header_before(std::string_view text, std::size_t declaration_offset);
+
+// A byte of the line whose indentation a declaration's is: the first one of the
+// declaration, or of the template header before it. Defined in
+// format_clauses.cpp.
+std::size_t declaration_line(std::string_view text, std::size_t declaration_offset);
 
 std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, const frontend::Syntax& syntax);
 
@@ -81,6 +96,7 @@ std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, c
 struct ProofRegion {
     source::ByteSpan span; // as a `ClauseRegion`'s
     frontend::Clause proves;
+    std::size_t declaration_offset = 0; // as a `ClauseRegion`'s
     std::size_t declaration_column = 0;
 };
 
@@ -225,6 +241,8 @@ struct CpplStatement {
         End,        // what ends a refinement's line before its `where`: `;`
         Word,       // the line that ends in a refinement's predicate: `xxxxx;`
         Body,       // a definition's body and its `;`, as wide as its first line: `xxxxx   ;`
+        Clauses,    // the clauses before a constructor's `:`: the start of another one, `;a()`
+        EmptyBody,  // the whitespace before the '{' of a constructor's body: the other one's, `{}`
     };
     source::ByteSpan span;
     Form form = Form::Loop;
@@ -311,7 +329,7 @@ struct LayoutReading {
     frontend::Syntax syntax;
     // Each declaration led by macros the file defines as what CPPL reads past:
     // its keyword's first byte, and the declaration's own.
-    std::unordered_map<std::size_t, std::size_t> declaration_starts;
+    std::map<std::size_t, std::size_t> declaration_starts;
     // Each declaration led by a macro whose expansion the formatter cannot
     // see, from its line to its end, which is left exactly as written.
     std::vector<source::ByteSpan> as_written;
@@ -357,9 +375,9 @@ void add_tail(std::vector<CpplStatement>& statements, const RefinementTail& tail
 
 LayoutReading read_for_layout(std::string_view text, std::string_view path);
 
-// The first byte of the declaration whose keyword starts at `keyword`: before
-// the macros leading it, where it has any.
-std::size_t declaration_start(const LayoutReading& reading, std::size_t keyword);
+// The first byte of the declaration whose keyword, or the first specifier
+// before it, starts at `offset`: before the macros leading it, where it has any.
+std::size_t declaration_start(const LayoutReading& reading, std::size_t offset);
 
 // Whether an edit over `span` would change a declaration left as written.
 bool touches_as_written(const LayoutReading& reading, source::ByteSpan span);

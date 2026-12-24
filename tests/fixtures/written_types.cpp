@@ -24,7 +24,9 @@ struct Made {
     int v;
 
     verified Made(int n)
-        ensures (v == n) : v(n) {}
+        ensures (v == n)
+        : v(n)
+    {}
 };
 
 enum class Level { low, high };

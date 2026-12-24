@@ -36,8 +36,9 @@ struct Holder {
 
     verified Holder(unsigned v)
         expects (v < 100u)
-        ensures (seg.a.x == v && seg.a.y == 2u && seg.c == 0u && marks[0] == 1u && marks[1] == 0u && marks[2] == 0u) : seg{v, 2u},
-          marks{1u} {}
+        ensures (seg.a.x == v && seg.a.y == 2u && seg.c == 0u && marks[0] == 1u && marks[1] == 0u && marks[2] == 0u)
+        : seg{v, 2u}, marks{1u}
+    {}
 };
 
 struct Grid {
@@ -45,7 +46,9 @@ struct Grid {
 
     verified Grid(unsigned v)
         expects (v < 100u)
-        ensures (cells[0][0] == v && cells[0][1] == 2u && cells[1][0] == 3u && cells[1][1] == 0u) : cells{v, 2u, 3u} {}
+        ensures (cells[0][0] == v && cells[0][1] == 2u && cells[1][0] == 3u && cells[1][1] == 0u)
+        : cells{v, 2u, 3u}
+    {}
 };
 
 verified unsigned elided_local(unsigned v)

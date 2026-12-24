@@ -185,7 +185,9 @@ struct Lock {
     unsigned held;
     verified explicit Lock(unsigned value)
         expects (value == 0u)
-        ensures (held == value) : held(value) {}
+        ensures (held == value)
+        : held(value)
+    {}
     verified ~Lock()
         expects (held == 0u)
     {}
@@ -203,7 +205,9 @@ verified unsigned checked(unsigned x)
 struct Whole final : First, virtual Lock {
     unsigned value;
     verified explicit Whole(unsigned x)
-        ensures (held == 0u && left == 2u && value == x) : Lock(0u), First{2u}, value(checked(x)) {}
+        ensures (held == 0u && left == 2u && value == x)
+        : Lock(0u), First{2u}, value(checked(x))
+    {}
 };
 
 verified unsigned scoped(unsigned x)
