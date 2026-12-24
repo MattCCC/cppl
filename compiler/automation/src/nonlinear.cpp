@@ -705,6 +705,24 @@ class Leaf {
         return cached.bounds.empty() && !system_.variables.empty() ? nullptr : &cached.bounds;
     }
 
+    // The range of the value a conversion to `type` reads, where `type` holds
+    // all of it and the conversion so changes nothing.
+    std::optional<Range> kept_by_conversion(const k::IntType& type, const k::Term& term) {
+        const auto* conversion = std::get_if<k::Prim>(&term.node);
+        if (conversion == nullptr || conversion->op != k::PrimOp::Convert || conversion->arguments.size() != 1) {
+            return std::nullopt;
+        }
+        const auto source = k::type_of(refuter_.context(), binders_, conversion->arguments[0]);
+        if (!source || !source->is_integer()) {
+            return std::nullopt;
+        }
+        const auto before = range(conversion->arguments[0], source->integer_type());
+        if (!before || !k::is_representable(type, before->low) || !k::is_representable(type, before->high)) {
+            return std::nullopt;
+        }
+        return before;
+    }
+
     // Where the facts put a monomial's value, as `bounds` guesses it.
     std::pair<Wide, Wide> monomial_range(const k::IntType& type, const std::vector<k::Term>& factors, bool unwrapped) {
         std::pair<Wide, Wide> result{k::minimum_value(type), k::maximum_value(type)};
@@ -718,6 +736,11 @@ class Leaf {
             if (known.role == k::VariableRole::Value && known.type == type && known.term == key) {
                 result = {(*found)[index].low.value_or(result.first), (*found)[index].high.value_or(result.second)};
                 break;
+            }
+        }
+        if (factors.size() == 1) {
+            if (const auto before = kept_by_conversion(type, factors.front())) {
+                result = {std::max(result.first, before->low), std::min(result.second, before->high)};
             }
         }
         return result;
