@@ -145,12 +145,14 @@ in_standard() {
     states '^ "[^"]*" .*verbose\.bin' verbose.err
 
     # A link that imports no interface is the native link: nothing is checked
-    # and nothing is relied on.
-    "$CPPL" client.o relay.o bounded.o -o native.bin > native.out
+    # and nothing is relied on. A linker may write the name of the program into
+    # it, so both have the same.
+    mkdir -p by-cppl by-clang
+    "$CPPL" client.o relay.o bounded.o -o by-cppl/program > native.out
     [ ! -s native.out ] || fail "a link importing nothing printed: $(cat native.out)"
-    ./native.bin || fail "the natively linked program did not run ($standard)"
-    "$CLANG" client.o relay.o bounded.o -o by-clang.bin
-    cmp -s native.bin by-clang.bin || fail "a link importing nothing is not the native link ($standard)"
+    ./by-cppl/program || fail "the natively linked program did not run ($standard)"
+    "$CLANG" client.o relay.o bounded.o -o by-clang/program
+    cmp -s by-cppl/program by-clang/program || fail "a link importing nothing is not the native link ($standard)"
 }
 
 cases_begin "$run/cases"

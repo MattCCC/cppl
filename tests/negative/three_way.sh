@@ -11,9 +11,12 @@ set -euo pipefail
 CPPL="$1"
 FIXTURES="$2/negative"
 WORK="$3"
+CLANG="$4"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/three-way.XXXXXX")
+
+source "$(dirname "$0")/../support/libcxx.sh"
 
 # refuse <fixture> <standard> <diagnostic>...: refused with each diagnostic,
 # writing no program and claiming nothing proven.
@@ -69,5 +72,10 @@ for standard in c++20 c++23 c++26; do
     refuse three_way_pointer "$standard" "$(body earlier "$(operands 'int *')")"
     refuse three_way_stored "$standard" "$(body stored "local 'order' has type 'std::strong_ordering'")"
     refuse three_way_orderings "$standard" "$(body same_order "two orderings compared with each other are not modeled: a three-way comparison's result is tested only against literal 0 (SPEC.md CONSTRUCT-044)")"
-    refuse three_way_null "$standard" "$(body nulled "a three-way comparison's result is tested only against literal 0 (SPEC.md CONSTRUCT-044)")"
+    # libc++ does not accept the comparison at all.
+    if [ -n "$(libcxx_binding "$CLANG" "-std=$standard")" ]; then
+        refuse three_way_null "$standard" "error [cpp-semantic]: invalid operands to binary expression"
+    else
+        refuse three_way_null "$standard" "$(body nulled "a three-way comparison's result is tested only against literal 0 (SPEC.md CONSTRUCT-044)")"
+    fi
 done

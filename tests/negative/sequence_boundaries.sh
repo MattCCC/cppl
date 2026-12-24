@@ -14,12 +14,20 @@
 set -euo pipefail
 CPPL="$1"
 WORK="$3"
+CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/sequence-boundaries.XXXXXX")
 fail() {
     echo "$1" >&2
     exit 1
 }
+
+# Clang calls these types of libc++ by their short names.
+source "$(dirname "$0")/../support/libcxx.sh"
+wide='std::basic_string<wchar_t>' unicode='std::basic_string<char8_t>'
+if [ -n "$(libcxx_binding "$CLANG" -std=c++20)" ]; then
+    wide=std::wstring unicode=std::u8string
+fi
 
 # A unit gathers refused cases, each a verified function named for its case.
 # The unit must be refused and write no object; every error must carry a
@@ -1272,7 +1280,7 @@ verified unsigned n_span_static_extent()
 }
 
 CPP
-refused n_wstring "local 's' has type 'std::basic_string<wchar_t>', which is not modeled: only std::string, std::basic_string<char> with the standard traits and allocator, is modeled" <<'CPP'
+refused n_wstring "local 's' has type '$wide', which is not modeled: only std::string, std::basic_string<char> with the standard traits and allocator, is modeled" <<'CPP'
 verified unsigned n_wstring()
     ensures (result == result)
 {
@@ -1281,7 +1289,7 @@ verified unsigned n_wstring()
 }
 
 CPP
-refused n_u8string "local 's' has type 'std::basic_string<char8_t>', which is not modeled: only std::string, std::basic_string<char> with the standard traits and allocator, is modeled" <<'CPP'
+refused n_u8string "local 's' has type '$unicode', which is not modeled: only std::string, std::basic_string<char> with the standard traits and allocator, is modeled" <<'CPP'
 verified unsigned n_u8string()
     ensures (result == result)
 {
