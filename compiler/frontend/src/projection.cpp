@@ -34,7 +34,6 @@ using detail::projector::Generated;
 using detail::projector::Projector;
 using detail::projector::refuse_misplaced_directives;
 using detail::projector::resume_at;
-using detail::projector::spelled_indices;
 using detail::projector::spelled_tokens;
 
 namespace {
@@ -242,18 +241,14 @@ source::ByteSpan token_extent(const TokenStream& stream, const source::ByteSpan&
     return end > begin ? source::ByteSpan{begin, end - begin} : source::ByteSpan{};
 }
 
-// Index declarations use ordinary typed C++ parameter syntax. Never infer a
-// parameter type from the refined base or create an alternate syntax.
-std::string spelled_indices(const TokenStream& stream, const RefinementType& refinement) {
-    return spelled_tokens(stream, refinement.indices);
-}
-
 } // namespace detail::projector
 
 std::string canonical_lowering(const TokenStream& stream, const RefinementType& refinement) {
     std::string text;
+    // Index declarations use ordinary typed C++ parameter syntax. Never infer a
+    // parameter type from the refined base or create an alternate syntax.
     if (refinement.indexed) {
-        text += "template <" + spelled_indices(stream, refinement) + "> ";
+        text += "template <" + spelled_tokens(stream, refinement.indices) + "> ";
     }
     text += "using " + refinement.name + " = " + spelled_tokens(stream, refinement.base) + ";";
     // A validation expression of this unit tests values against the predicate
@@ -375,6 +370,13 @@ std::optional<std::size_t> Projection::declaration_offset(std::size_t original) 
             return declaration.analysis;
     }
     return std::nullopt;
+}
+
+std::optional<std::size_t> Projection::refinement_probe(std::size_t refinement) const {
+    const auto probe = std::ranges::find(refinement_probes, refinement, &RefinementProbe::refinement_index);
+    if (probe == refinement_probes.end())
+        return std::nullopt;
+    return static_cast<std::size_t>(probe - refinement_probes.begin());
 }
 
 Generated Projector::emit(std::string_view name, const Generated& parameters, const source::ByteSpan& expression,
@@ -595,8 +597,8 @@ void Projector::assemble() {
             // is its physical position in the complete analysis text known.
             projection.specification_functions[*edit.specification_index].analysis_offset += projection.analysis.size();
         }
-        if (edit.refinement_index.has_value()) {
-            auto& probe = projection.refinement_probes[*edit.refinement_index];
+        if (edit.refinement_probe.has_value()) {
+            auto& probe = projection.refinement_probes[*edit.refinement_probe];
             probe.alias_offset += projection.analysis.size();
             probe.predicate_offset += projection.analysis.size();
         }

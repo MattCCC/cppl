@@ -8,7 +8,9 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/projection.hpp"
 #include "formal_projection.hpp"
+#include "formula_tokens.hpp"
 #include "projector.hpp"
+#include "template_headers.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -28,7 +30,6 @@ using detail::projector::generated_edit;
 using detail::projector::lowering_moves_columns;
 using detail::projector::Projector;
 using detail::projector::resume_at;
-using detail::projector::spelled_indices;
 using detail::projector::spelled_tokens;
 using detail::projector::token_extent;
 
@@ -91,10 +92,12 @@ void Projector::project_refinements() {
         probe.refinement_index = index;
         probe.location = refinement.predicate_location;
 
-        std::string parameters = refinement.indexed ? spelled_indices(stream, refinement) : std::string{};
-        probe.index_count = parameters.empty() ? 0 : 1 + static_cast<std::size_t>(std::ranges::count(parameters, ','));
-        if (!parameters.empty()) {
-            parameters += ", ";
+        // The indices are parameters of the predicate, without their default
+        // arguments: these belong to the alias, and `self` follows the indices.
+        std::string parameters;
+        for (const detail::templates::Parameter& written : detail::index_parameters(stream, refinement)) {
+            parameters += spelled_tokens(stream, detail::span_of(stream.tokens(), written.begin, written.value)) + ", ";
+            ++probe.index_count;
         }
         // `self` is an ordinary parameter of the base type, which is what makes
         // it a name Clang resolves rather than one CPPL invents (SPEC.md 17.1).
@@ -184,8 +187,9 @@ void Projector::project_refinements() {
             projection.diagnostics.push_back(std::move(diagnostic));
         }
 
+        edits.push_back(generated_edit(refinement.range.span, std::move(replacement), std::nullopt,
+                                       projection.refinement_probes.size()));
         projection.refinement_probes.push_back(std::move(probe));
-        edits.push_back(generated_edit(refinement.range.span, std::move(replacement), std::nullopt, index));
     }
 }
 

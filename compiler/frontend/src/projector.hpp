@@ -86,7 +86,9 @@ struct Edit {
     source::ByteSpan span;
     std::string replacement;
     std::optional<std::size_t> specification_index = std::nullopt;
-    std::optional<std::size_t> refinement_index = std::nullopt;
+    // The place in `Projection::refinement_probes` of the probe it declares,
+    // not that of the refinement type in the unit: a refused one has no probe.
+    std::optional<std::size_t> refinement_probe = std::nullopt;
     std::vector<Projection::Copy> copies = {};
     // Whether it opens the declaration that stands at its offset, so that any
     // other text inserted there comes before it.
@@ -99,8 +101,8 @@ struct Edit {
 
 inline Edit generated_edit(const source::ByteSpan& span, Generated replacement,
                            std::optional<std::size_t> specification_index = std::nullopt,
-                           std::optional<std::size_t> refinement_index = std::nullopt) {
-    return Edit{span, std::move(replacement.text), specification_index, refinement_index,
+                           std::optional<std::size_t> refinement_probe = std::nullopt) {
+    return Edit{span, std::move(replacement.text), specification_index, refinement_probe,
                 std::move(replacement.copies)};
 }
 
@@ -118,8 +120,6 @@ std::string resume_at(const TokenStream& stream, std::size_t offset);
 std::string spelled_tokens(const TokenStream& stream, const source::ByteSpan& span);
 
 source::ByteSpan token_extent(const TokenStream& stream, const source::ByteSpan& span);
-
-std::string spelled_indices(const TokenStream& stream, const RefinementType& refinement);
 
 // The analysis text gives every Law, and every proof, a home no ordinary C++
 // can look into: a namespace with a reserved name, nested in the namespace the

@@ -104,8 +104,11 @@ std::optional<IndexedBinder> indexed_type(const TokenStream& stream, std::size_t
     const auto& family = context.syntax->refinement_types[*selected];
     if (!symbolic_carrier(stream, family))
         return std::nullopt;
+    // With another number of indices than the family declares, it is the C++ type
+    // as written, for Clang to judge: only there the default arguments of the
+    // alias stand for the indices left out.
     auto groups = binder_groups(tokens, open + 1, closing);
-    if (!groups || groups->empty())
+    if (!groups || groups->size() != index_parameters(stream, family).size())
         return std::nullopt;
     // Leave literal-only applications on the existing constant-index path.
     // A name, call, or expression involving a name can require symbolic

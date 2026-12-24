@@ -3044,6 +3044,17 @@ math-finite-congruence-value	compiler/artifact/src/evidence_scalar.cpp	value(N{"
 math-finite-congruence-kind	compiler/artifact/src/evidence_scalar.cpp	if (signature[j].tag != "fin") {	if (signature[j].tag == "fin") {	^(unit_math_domain_test|e2e_math_domains)$
 math-subtype-carrier	compiler/artifact/src/evidence_schema_types.cpp	require(ordinary(t.parts.front()), "expected an ordinary subtype carrier");	require(t.tag == "subtype", "expected an ordinary subtype carrier");	^(unit_math_domain_test|e2e_math_domains)$
 format-connective-kept-whole	compiler/formatter/src/format_clauses.cpp	return edit.span.offset <= joint && joint <= edit.span.end(); });	return false && edit.span.offset <= joint && joint <= edit.span.end(); });	^format_check$
+refinement-probe-position	compiler/frontend/src/projection_refinements.cpp	projection.refinement_probes.size()));	index));	^unit_projection_test$
+refinement-probe-of-its-type	compiler/frontend/src/projection.cpp	std::ranges::find(refinement_probes, refinement, &RefinementProbe::refinement_index);	refinement_probes.begin() + static_cast<std::ptrdiff_t>(std::min(refinement, refinement_probes.size()));	^unit_projection_test$
+refinement-index-spells-a-type	compiler/frontend/src/template_headers.cpp	if (!typed || recognizer::is_type_keyword(last) || tokens[end - 2].is_punctuator("::") ||	if (!typed || tokens[end - 2].is_punctuator("::") ||	^unit_projection_test$
+refinement-index-behind-a-qualifier	compiler/frontend/src/template_headers.cpp	typed = typed || !(qualifier(index) || tokens[index].is_identifier("enum") ||	typed = typed || !(tokens[index].is_identifier("enum") ||	^unit_projection_test$
+refinement-index-of-an-enumeration	compiler/frontend/src/template_headers.cpp	typed = typed || !(qualifier(index) || tokens[index].is_identifier("enum") ||	typed = typed || !(qualifier(index) ||	^unit_projection_test$
+refinement-index-of-a-class	compiler/frontend/src/template_headers.cpp	tokens[index].is_identifier("struct") || tokens[index].is_identifier("union"));	tokens[index].is_identifier("union"));	^unit_projection_test$
+refinement-index-before-its-bounds	compiler/frontend/src/template_headers.cpp	while (begin < end && tokens[end - 1].is_punctuator("]")) {	while (false && begin < end && tokens[end - 1].is_punctuator("]")) {	^unit_projection_test$
+refinement-index-counted-once	compiler/frontend/src/projection_refinements.cpp	++probe.index_count;	probe.index_count = static_cast<std::size_t>(std::ranges::count(parameters, ','));	^unit_projection_test$
+refinement-index-default-of-the-alias	compiler/frontend/src/projection_refinements.cpp	written.begin, written.value)) + ", ";	written.begin, written.end)) + ", ";	^unit_projection_test$
+refinement-index-of-a-wide-integer	compiler/frontend/src/recognizer.cpp	"constexpr", "__int128"};	"constexpr"};	^unit_projection_test$
+refinement-index-left-out	compiler/frontend/src/indexed_binders.cpp	if (!groups || groups->size() != index_parameters(stream, family).size())	if (!groups)	^unit_projection_test$
 format-binding-header-laid-out	compiler/formatter/src/format.cpp	if (overlaps_request(header.span)) {	if (false && overlaps_request(header.span)) {	^formatter_test$
 format-nested-binding-laid-out	compiler/formatter/src/format_arms.cpp	header.length != 0) {	false && header.length != 0) {	^formatter_test$
 format-predicate-operators-spaced	compiler/formatter/src/format_clang.cpp	"-style={BasedOnStyle: InheritParentConfig, PointerAlignment: Middle, ReferenceAlignment: Middle}"	"-style={BasedOnStyle: InheritParentConfig}"	^formatter_test$

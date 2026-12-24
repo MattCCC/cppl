@@ -247,6 +247,10 @@ struct Projection {
     std::vector<UnsafeBlockMarker> unsafe_blocks;
     std::vector<PropositionProbe> proposition_probes;
     std::vector<RefinementProbe> refinement_probes;
+    // Where the probe of the unit's refinement type `refinement` stands in
+    // `refinement_probes`. A refused refinement type has none, so the two lists
+    // do not run in step.
+    [[nodiscard]] std::optional<std::size_t> refinement_probe(std::size_t refinement) const;
     struct ValidationLookup {
         std::size_t validation;
         std::size_t type_use;

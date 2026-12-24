@@ -30,10 +30,19 @@ An index declared with a qualified type, as in
 `type Index(std::size_t n) = std::size_t where (self < n);`, is symbolic over
 earlier quantifier binders, Law parameters and verified parameters alike: only
 the names the index list declares make a carrier depend on an index, never the
-type names it spells. A base type that names an index has a carrier per index.
-The implementation states a family's predicate over one carrier, so such a
-family is refused at the index the base type names, with or without a symbolic
-application (`conformance_grammar_productions`, REFINE-016, DEP-006, DEP-007).
+type names it spells. An index may have no name, as a C++ parameter may:
+`type Low(unsigned) = unsigned where (self < 5u);` is applied as `Low<3u>`, and
+with `using Count = unsigned;` so is `type Few(Count) = Count where (self < 6u);`.
+An index is one argument of an application, however many commas its type holds.
+It may have a default argument, which stands for it in a type of the program run
+whose other indices are constant expressions. Proof-only text names no family
+that has one: the implementation refuses it as a template of the program's
+(ERASE-019).
+A base type that names an index has a carrier per index. The implementation
+states a family's predicate over one carrier, so such a family is refused at the
+index the base type names, with or without a symbolic application
+(`conformance_grammar_productions`, `unit_projection_test`, REFINE-016, DEP-006,
+DEP-007).
 
 In `e2e_dependent_applications`, a guarded call in a collection index
 owes its explicit preconditions and the domains of its by-value arguments.

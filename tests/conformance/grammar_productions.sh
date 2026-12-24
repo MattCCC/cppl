@@ -98,6 +98,125 @@ law cells(Grid<2, 3> g) proves (g.size == 6u);
 CPP
 refuse dependent_carrier_constant 3:58 "refinement type 'Grid': its base type names the index 'rows'"
 
+# Such a refusal is the one error: the refinement types after the family, and a
+# validation of one of them, are read as they are without it.
+cat > refused_family_first.cpp <<'CPP'
+#include <cstddef>
+template <std::size_t k> struct Cells { std::size_t size = k; };
+type Row(std::size_t n) = Cells<n> where (self.size == n);
+type Small = unsigned where (self < 5u);
+verified unsigned checked(unsigned x)
+    ensures (result < 5u)
+{
+    if (validate<Small>(x)) {
+        return x;
+    }
+    return 0u;
+}
+CPP
+refuse refused_family_first 3:33 "refinement type 'Row': its base type names the index 'n'"
+for std in c++17 c++20 c++23; do
+    [ "$(grep -c ': error' "refused_family_first.$std.log")" -eq 1 ] \
+        || fail "refused_family_first has another error in $std" "refused_family_first.$std.log"
+done
+
+# An index may have no name, as a C++ parameter may. What it spells is a type,
+# a keyword, an alias, a qualified name or an enumeration's, which the base type
+# may spell too. An application gives it an argument all the same.
+cat > unnamed_index.cpp <<'CPP'
+#include <cstddef>
+using Count = unsigned;
+enum Color { red, blue };
+type Low(unsigned) = unsigned where (self < 5u);
+type Few(Count) = Count where (self < 6u);
+type Tinted(enum Color) = enum Color where (self == red);
+type Under(unsigned n, std::size_t) = unsigned where (self < n);
+law low(Low<3u> i) proves (i < 5u);
+law under(unsigned n, Under<n, 2u> i) proves (i < n);
+verified unsigned kept(Low<3u> x)
+    ensures (result < 5u)
+{
+    return x;
+}
+verified Count few(Few<3u> x)
+    ensures (result < 6u)
+{
+    return x;
+}
+verified Color tinted(Tinted<blue> x)
+    ensures (result == red)
+{
+    return x;
+}
+verified unsigned symbolic(const unsigned n, const Low<n> x)
+    ensures (result < 5u)
+{
+    return x;
+}
+int main() {
+    return kept(4u) + few(5u) + symbolic(9u, 2u) == 11u && tinted(red) == red ? 0 : 1;
+}
+CPP
+accept unnamed_index 6
+cat > unnamed_index_wrong.cpp <<'CPP'
+type Low(unsigned) = unsigned where (self < 5u);
+law wrong(Low<3u> i) proves (i < 3u);
+CPP
+refuse unnamed_index_wrong 2:5 "law 'wrong' is not proven"
+
+# An index is one argument, however many commas its type holds, and its default
+# argument is the family's own: `self`, which follows the indices, has none.
+cat > counted_index.cpp <<'CPP'
+template <class, class Second> struct Pair { using second = Second; };
+type Below(Pair<int, unsigned>::second n) = unsigned where (self < n);
+type Least(unsigned n, unsigned m = 3u) = unsigned where (self < n && self < m);
+constexpr unsigned nine = 9u;
+law below(unsigned n, Below<n> i) proves (i < n);
+verified unsigned within(const unsigned n, const Below<n> i)
+    ensures (result < n)
+{
+    return i;
+}
+verified unsigned given(const Least<nine> i)
+    ensures (result < 3u)
+{
+    return i;
+}
+int main() { return within(4u, 3u) + given(2u) == 5u ? 0 : 1; }
+CPP
+accept counted_index 3
+
+# An application that leaves an index to its default is a C++ type, whose other
+# arguments are constants. The refusal of another names nothing that the unit
+# does not write.
+cat > left_out_index.cpp <<'CPP'
+type Least(unsigned n, unsigned m = 3u) = unsigned where (self < n && self < m);
+verified unsigned wrong(const unsigned n, const Least<n> i)
+    ensures (result < n)
+{
+    return i;
+}
+CPP
+refuse left_out_index 2:55 "non-type template argument is not a constant expression"
+for std in c++17 c++20 c++23; do
+    ! grep -q '__cppl_' "left_out_index.$std.log" \
+        || fail "left_out_index names a generated function in $std" "left_out_index.$std.log"
+done
+
+# A template header names a parameter before its bounds, so the contract of the
+# template is stated of each of its instantiations.
+cat > named_bounds.cpp <<'CPP'
+template <const int Table[2]>
+verified int kept(int x)
+    ensures (result == x)
+{
+    return x;
+}
+constexpr int table[2] = {1, 2};
+int main() { return kept<table>(0); }
+CPP
+accept named_bounds 1
+
 # GRAMMAR 3.1: a mathematical type closes its arguments before a defining
 # `=` however tightly it is written, so `@Fin<n>= i` is `@Fin<n> = i`.
 cat > closing_angle.cpp <<'CPP'
