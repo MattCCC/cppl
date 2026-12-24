@@ -1,4 +1,4 @@
-// SPEC: CONTRACT-005
+// SPEC: CONTRACTCOMP-012, CONSTRUCT-058
 // Member functions that return their object, so that calls can be chained.
 
 struct Meter {

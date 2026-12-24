@@ -1,4 +1,4 @@
-// SPEC: DEFINEDBEHAVIOR-001
+// SPEC: ARITH-005, DEFINEDBEHAVIOR-004, DEFINEDBEHAVIOR-005
 // STANDARDS: c++20 c++23
 // A shift is owed to stay below the width of the promoted left operand.
 

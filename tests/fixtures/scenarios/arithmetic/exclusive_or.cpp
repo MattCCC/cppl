@@ -1,4 +1,4 @@
-// SPEC: ARITH-009
+// SPEC: CONSTRUCT-037
 // Exclusive or, whose identities checksums and swaps rest on.
 
 verified unsigned true_with_itself(unsigned a)

@@ -1,4 +1,4 @@
-// SPEC: CONTRACT-001, CONTRACT-003, GHOST-001
+// SPEC: CONTRACT-001, CONTRACT-002, CONTRACT-003, GHOST-001
 // What a contract speaks of: entry values, results, ghosts, the caller's duty.
 
 verified void true_old_is_the_entry_value(unsigned& x)

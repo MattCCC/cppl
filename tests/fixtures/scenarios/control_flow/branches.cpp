@@ -1,4 +1,4 @@
-// SPEC: CONTRACT-001
+// SPEC: STMT-002, EXPR-015
 // Every path is looked at: `switch` with and without `break`, conditions with
 // effects, early returns, the comma, declarations in conditions.
 

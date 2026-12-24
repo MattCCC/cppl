@@ -1,4 +1,4 @@
-// SPEC: TERMINATION-004
+// SPEC: TERMINATION-004, TERMINATION-007
 // A recursive call is known by the contract alone, and its measure is owed to
 // go down.
 

@@ -1,4 +1,4 @@
-// SPEC: ARITH-003
+// SPEC: ARITH-003, EXPR-012, EXPR-013
 // A comparison is made at the common type, which turns a negative operand into
 // a large one when the other operand is unsigned.
 #include <utility>

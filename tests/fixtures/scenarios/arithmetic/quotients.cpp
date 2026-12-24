@@ -1,4 +1,4 @@
-// SPEC: ARITH-006, DEFINEDBEHAVIOR-001
+// SPEC: ARITH-004, ARITH-007, DEFINEDBEHAVIOR-002, DEFINEDBEHAVIOR-003
 // Division rounds toward zero, the remainder has the sign of the dividend, and
 // the divisor is owed not to be zero.
 

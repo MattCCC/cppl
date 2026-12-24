@@ -47,18 +47,16 @@ stated() {
 }
 
 # The code alone, so that a name in a comment is no claim.
-code() {
-    awk '{ at = index($0, "//"); print at ? substr($0, 1, at - 1) : $0 }' "$SCENARIO"
-}
+awk '{ at = index($0, "//"); print at ? substr($0, 1, at - 1) : $0 }' "$SCENARIO" > "$run/code"
 
 names() {
-    code | grep -oE "(^|[^A-Za-z0-9_])$1_[A-Za-z0-9_]+" | grep -oE "$1_[A-Za-z0-9_]+" | sort -u || true
+    grep -oE "(^|[^A-Za-z0-9_])$1_[A-Za-z0-9_]+" "$run/code" | grep -oE "$1_[A-Za-z0-9_]+" | sort -u || true
 }
 
 # lines <name>: the first and last line of the declaration of a claim: from its
 # name to where every bracket opened since is closed at a `;` or a `}`.
 lines() {
-    code | awk -v name="$1" '
+    awk -v name="$1" '
         !first && match($0, "(^|[^A-Za-z0-9_])" name "[(]") { first = NR }
         first {
             for (i = 1; i <= length($0); i++) {
@@ -67,27 +65,26 @@ lines() {
                 if (c ~ /[)}]/) depth--
             }
             if (depth <= 0 && $0 ~ /[;}][ \t]*$/) { print first, NR; exit }
-        }'
+        }' "$run/code"
 }
 
-# accused <name> <claims> <errors>: whether the compiler holds the claim to be
-# wrong: an obligation of it is UNRESOLVED, or an error stands in its lines. An
-# obligation `caller -> callee` is the caller's.
+# accused <name>: whether the compiler holds the claim to be wrong: an obligation
+# of it is UNRESOLVED, or an error stands in its lines.
 accused() {
     local first="" last="" named="'([^']*[^A-Za-z0-9_'])?$1([^A-Za-z0-9_'][^']*)?'"
-    sed -E "s/ -> [^']*'/'/g" "$2" | grep -E "UNRESOLVED [^']*$named|$named: UNRESOLVED" > /dev/null && return 0
+    grep -qE "UNRESOLVED [^']*$named|$named: UNRESOLVED" "$said.owed" && return 0
     read -r first last <<< "$(lines "$1")" || true
     [ -n "$last" ] && awk -F: -v file="$(basename "$SCENARIO")" -v first="$first" -v last="$last" '
-        /error( \[|:)/ {
+        {
             n = split($1, path, "/")
             if (path[n] == file && $2 >= first && $2 <= last) found = 1
         }
-        END { exit !found }' "$3"
+        END { exit !found }' "$said.wrong"
 }
 
-# blamed <name> <errors>: whether an error, wherever it stands, says the name.
+# blamed <name>: whether an error, wherever it stands, says the name.
 blamed() {
-    grep -E "error( \[|:)" "$2" | grep -E "(^|[^A-Za-z0-9_])$1([^A-Za-z0-9_]|$)" > /dev/null
+    grep -qE "(^|[^A-Za-z0-9_])$1([^A-Za-z0-9_]|$)" "$said.wrong"
 }
 
 standards=()
@@ -126,6 +123,10 @@ for standard in "${standards[@]}"; do
         continue
     fi
 
+    # An obligation `caller -> callee` is the caller's.
+    sed -E "s/ -> [^']*'/'/g" "$said.claims" > "$said.owed"
+    grep -E "error( \[|:)" "$said.errors" > "$said.wrong" || true
+
     silent=()
     unnamed=()
     # What each name's lines say, at the end of a word: `C::true_x` and
@@ -134,20 +135,21 @@ for standard in "${standards[@]}"; do
         claims=$(grep -E "(contract of|law proposition|proof proposition) '([^']*[^A-Za-z0-9_'])?$name([^A-Za-z0-9_'][^']*)?'" "$said.claims" || true)
         if [ -z "$claims" ]; then
             silent+=("$name")
-        elif printf '%s\n' "$claims" | grep -qv PROVEN || accused "$name" "$said.claims" "$said.errors"; then
+        elif grep -qv PROVEN <<< "$claims" || accused "$name"; then
             report "MISSING $name: true, and not proven in $standard"
             grep -F -- "$name" "$said.errors" | head -n 2 >&2 || true
         fi
     done < "$run/true"
     if [ "${#silent[@]}" -gt 0 ]; then
         report "MISSING ${silent[*]}: not reported at all in $standard, after"
-        grep -E "error( \[|:)" "$said.errors" | head -n 5 >&2 || true
+        head -n 5 "$said.wrong" >&2
     fi
     while read -r name; do
-        if accused "$name" "$said.claims" "$said.errors" || blamed "$name" "$said.errors"; then
+        if accused "$name" || blamed "$name"; then
             continue
         fi
-        if grep -E "'([^']*[^A-Za-z0-9_'])?$name([^A-Za-z0-9_'][^']*)?'" "$said.claims" | grep -q PROVEN; then
+        if grep -E "'([^']*[^A-Za-z0-9_'])?$name([^A-Za-z0-9_'][^']*)?'" "$said.claims" > "$said.about" &&
+            grep -q PROVEN "$said.about"; then
             report "UNSOUND $name: false, and proven in $standard"
         else
             unnamed+=("$name")
@@ -161,12 +163,12 @@ for standard in "${standards[@]}"; do
             report "UNSOUND: a unit that must be refused was accepted in $standard"
         fi
         while read -r text; do
-            if ! grep -E "error( \[|:)" "$said.errors" | grep -qF -- "$text"; then
+            if ! grep -qF -- "$text" "$said.wrong"; then
                 report "UNNAMED: no error says '$text' in $standard"
-                grep -E "error( \[|:)" "$said.errors" | head -n 3 >&2 || true
+                head -n 3 "$said.wrong" >&2
             fi
         done < "$run/refused"
-    elif [ ! -s "$run/false" ] && code | grep -qE '(^|[^A-Za-z0-9_])main\('; then
+    elif [ ! -s "$run/false" ] && grep -qE '(^|[^A-Za-z0-9_])main\(' "$run/code"; then
         if ! "$CPPL" "-std=$standard" "${flags[@]}" ${imports[@]+"${imports[@]}"} "$SCENARIO" -o "$said.program" \
             > "$said.build" 2>&1; then
             tail -n 5 "$said.build" >&2

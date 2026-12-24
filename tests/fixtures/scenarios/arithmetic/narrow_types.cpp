@@ -1,4 +1,4 @@
-// SPEC: ARITH-003
+// SPEC: ARITH-003, ARITH-008
 // Operands narrower than `int` are promoted, so the operation is one on `int`
 // and only the conversion back wraps.
 

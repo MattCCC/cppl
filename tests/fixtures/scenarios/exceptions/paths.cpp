@@ -1,4 +1,4 @@
-// SPEC: EXCEPT-001, CONTRACT-009
+// SPEC: EXCEPT-001, CLASS-002
 // A postcondition speaks of a normal return, and what is caught returns
 // normally.
 

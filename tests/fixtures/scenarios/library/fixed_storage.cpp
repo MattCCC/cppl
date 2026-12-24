@@ -1,4 +1,4 @@
-// SPEC: STDMODEL-001, DEFINEDBEHAVIOR-006
+// SPEC: STDMODEL-011, STDOBL-014, DEFINEDBEHAVIOR-006
 // Arrays, spans, pairs and tuples.
 #include <array>
 #include <cstddef>

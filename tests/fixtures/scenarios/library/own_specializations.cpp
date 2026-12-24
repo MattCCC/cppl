@@ -1,4 +1,4 @@
-// SPEC: DEFINEDBEHAVIOR-018
+// SPEC: STDMODEL-001, DEFINEDBEHAVIOR-027
 // A program may specialize a library template for its own type. What the
 // specialization does is the program's, and nothing the library promises holds
 // of it.

@@ -1,4 +1,4 @@
-// SPEC: REFINE-001, REFINE-010, INTERACT-010
+// SPEC: REFINE-001, REFINE-003, REFINE-010, INTERACT-010
 // A value enters a refinement with evidence only, and every write through any
 // name has to bring it again.
 

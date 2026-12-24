@@ -1,4 +1,4 @@
-// SPEC: CONTRACT-001
+// SPEC: DECLCOVER-021, EXPR-022
 // FLAGS: -fopenmp-simd
 // OpenMP replaces the call of `one` by a call of its variant, so the program
 // computes 3 and not 2.
