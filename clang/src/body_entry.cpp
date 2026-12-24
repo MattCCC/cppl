@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "assumed_storage.hpp"
 #include "closures.hpp"
 #include "constructors.hpp"
 #include "continuation.hpp"
@@ -184,6 +185,9 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         if (!refused) {
             refused = refused_cast(lambda_body, invariant_prefix);
         }
+        if (!refused) {
+            refused = assumed_storage(lambda_body, invariant_prefix);
+        }
         if (refused) {
             function.body_rejection = std::move(*refused);
             return;
@@ -249,6 +253,12 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // (SPEC.md DEFINEDBEHAVIOR-012, DEFINEDBEHAVIOR-017, DEFINEDBEHAVIOR-024).
     if (std::optional<std::string> cast = refused_cast(scanned, invariant_prefix)) {
         function.body_rejection = std::move(*cast);
+        return;
+    }
+    // So is a promise of what storage is reached by or how it is aligned, which
+    // the compiler believes (SPEC.md DECLCOVER-021).
+    if (std::optional<std::string> storage = assumed_storage(scanned, invariant_prefix)) {
+        function.body_rejection = std::move(*storage);
         return;
     }
     // A function declared not to throw neither throws nor calls what may; a

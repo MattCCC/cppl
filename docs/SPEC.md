@@ -14784,7 +14784,11 @@ that no obligation states -- that it does not return, what it reads or writes, w
 its pointers are -- leaves the program undefined, or computing another value, where
 the fact does not hold. An implementation that does not prove the fact MUST refuse
 the attribute on a verified function, on any of its declarations, and one that runs
-code no statement shows, such as `cleanup`, in a verified body. It MUST also refuse
+code no statement shows, such as `cleanup`, in a verified body. The qualifier
+`__restrict` is such an attribute: the compiler assumes that no other name reaches
+the object. So is an alias aligned better than the type it stands for, where a
+pointer or a reference designates storage by it, and an attribute that states what
+a pointer is aligned to. It MUST also refuse
 an annotation by which the compiler calls another function than the one a call
 names, such as a variant OpenMP declares, unless it verifies the call against that
 function. A likelihood

@@ -631,6 +631,16 @@ library-destruction-deallocation	clang/src/library_destruction.cpp	return found.
 library-destruction-elements	clang/src/library_destruction.cpp	return owning->allocator != at && runs(clang_Type_getTemplateArgumentAsType(type, at));	return owning->allocator != at && owning->allocator == at && runs(clang_Type_getTemplateArgumentAsType(type, at));	^negative_struct_values$
 library-destruction-owned	clang/src/library_destruction.cpp	return runs(owned) || (owned.kind == CXType_Record && deletes_by_program(owned));	return owned.kind == CXType_Record && deletes_by_program(owned);	^negative_struct_values$
 asserting-attribute-type	clang/src/asserting_attributes.cpp	.ends_with("__attribute__((noreturn))")	.starts_with("__attribute__((noreturn))")	^negative_verified_functions$
+assumed-storage-restrict-object	clang/src/asserting_attributes.cpp	if (restrict_qualified(declaration) || 	if (	^negative_assumed_storage$
+assumed-storage-restrict-parameter	clang/src/asserting_attributes.cpp	 || std::ranges::any_of(parameters_of(declaration), restrict_qualified)		^negative_assumed_storage$
+assumed-storage-restrict-body	clang/src/assumed_storage.cpp	if (restrict_qualified(declaration)) {	if (false && restrict_qualified(declaration)) {	^negative_assumed_storage$
+assumed-storage-better-alignment	clang/src/assumed_storage.cpp	return own > 0 && clang_Type_getAlignOf(designated) > own;	return own < 0 && clang_Type_getAlignOf(designated) > own;	^negative_assumed_storage$
+assumed-storage-any-other-alignment	clang/src/assumed_storage.cpp	return own > 0 && clang_Type_getAlignOf(designated) > own;	return own > 0 && clang_Type_getAlignOf(designated) != own;	^negative_assumed_storage$
+assumed-storage-template-argument	clang/src/assumed_storage.cpp	if (better_aligned(argument)) {	if (false && better_aligned(argument)) {	^negative_assumed_storage$
+assumed-storage-align-value-alias	clang/src/assumed_storage.cpp	        if (has_attribute(declaration, "align_value")) {	        if (false && has_attribute(declaration, "align_value")) {	^negative_assumed_storage$
+assumed-storage-signature	clang/src/asserting_attributes.cpp	name.has_value() ? std::nullopt : assumed_alignment(clang_getCursorType(declaration));	std::nullopt;	^negative_assumed_storage$
+assumed-storage-body	clang/src/body_entry.cpp	storage = assumed_storage(scanned, invariant_prefix)	storage = assumed_storage(clang_getNullCursor(), invariant_prefix)	^negative_assumed_storage$
+assumed-storage-in-an-unsafe-block	clang/src/assumed_storage.cpp	if (unsafe_marker_of(cursor, *scan.prefix).has_value()) {	if (false && unsafe_marker_of(cursor, *scan.prefix).has_value()) {	^negative_assumed_storage$
 openmp-variant-directive	compiler/driver/src/call_variants.cpp	return rest.starts_with("omp") && rest.contains("variant");	return rest.starts_with("omp declare") && rest.contains("variant");	^negative_openmp_variants$
 openmp-variant-attribute	compiler/driver/src/call_variants.cpp	if (openmp && variant) {	if (openmp && variant && false) {	^negative_openmp_variants$
 openmp-variant-by-the-macro	compiler/driver/src/call_variants.cpp	#if __has_cpp_attribute(omp::directive)	#if defined(_OPENMP)	^negative_openmp_variants$
