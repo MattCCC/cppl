@@ -40,6 +40,7 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     # dependencies, which capture checks before writing the compilation.
     if (type == "source::BoundIndex") members = members auxiliary("callee", "std::string")
     if (type == "obligations::Obligation") {
+        members = members auxiliary("binder_causes", "std::map<std::size_t, std::string>")
         members = members auxiliary("schema", "std::string")
         sub(/m_trusted,/, "m_trusted" auxiliary("local_schema", "bool") ",", members)
         members = members auxiliary("schema_origin", "std::string")
@@ -74,10 +75,13 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     # navigation links are outside the scalar observation. Check their position
     # and type just like the unprojected elaboration data above. A function
     # with a stated resource contract has a program or a refusal, and the scalar
-    # certificate refuses both (CompilationAstVir).
-    if (type == "clangbridge::Function")
+    # certificate refuses both (CompilationAstVir). Why a value left by unsafe
+    # code is unknown is told in a diagnostic and decides nothing.
+    if (type == "clangbridge::Function") {
+        sub(/m_throwing_sites/, "&" auxiliary("unknown_causes", "std::unordered_map<std::uint32_t, std::string>"), members)
         sub(/m_resource_refusal/, "&" auxiliary("resource_contract", "std::optional<clangbridge::StatedResourceContract>") \
             auxiliary("interface_type", "std::optional<source::Digest>"), members)
+    }
     if (type == "vir::Function") {
         sub(/m_linkage_name/, "&" auxiliary("interface_type", "std::optional<source::Digest>"), members)
         sub(/m_library_models/, "&" auxiliary("memory_uses", "std::vector<vir::MemoryUse>"), members)
@@ -91,7 +95,8 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
         members = members auxiliary("memory_uses", "std::vector<obligations::MemoryDependency>")
     }
     if (type == "obligations::Program") {
-        sub(/m_obligations/, "&" auxiliary("observations", "obligations::Observations"), members)
+        sub(/m_obligations/, "&" auxiliary("observations", "obligations::Observations") \
+            auxiliary("unknown_causes", "std::map<std::string, std::unordered_map<std::uint32_t, std::string>>"), members)
         sub(/m_guarded/, "&" auxiliary("law_statements", "std::vector<obligations::LawStatement>"), members)
         sub(/m_memory_assumptions/, "&" auxiliary("memory_rules", "std::vector<vir::MemoryAssumption>"), members)
         # The extended form writes recorded_laws last, after the common prefix.
