@@ -525,6 +525,7 @@ covered	math_cited_library.cpp	negative/math_cited_laws/false_use.cpp	e2e/math_c
 covered	math_sequence_equality.cpp	negative/math_sequence_equality/false_sizes.cpp	e2e/math_sequence_equality.sh	-	-
 covered	math_stated_equations.cpp	negative/math_stated_equations/false_condition.cpp	e2e/math_stated_equations.sh	-	-
 covered	math_law_reading.cpp	negative/math_law_reading/false_conclusion.cpp	e2e/math_law_reading.sh	-	-
+covered	math_scopes.cpp	negative/math_scopes/statement.cpp	e2e/math_scopes.sh	-	-
 covered	typed_law_exchange/provider.cpp	negative/typed_law_exchange/stronger_conclusion.cpp	e2e/typed_law_exchange.sh	-	-
 covered	typed_law_exchange/user.cpp	negative/typed_law_exchange/changed_definition.cpp	e2e/typed_law_exchange.sh	-	-
 covered	typed_law_exchange/library_provider.cpp	negative/typed_law_exchange/no_inverses.cpp	e2e/typed_law_exchange.sh	-	-
