@@ -247,7 +247,7 @@ std::optional<std::string> saved_objects_problem(const Options& options) {
 // option that affects it, from its runtime program when it is a verified unit.
 std::vector<std::string> compiling(const Options& options, std::size_t source,
                                    const std::map<std::size_t, std::string>& replacements, const std::string& overlay,
-                                   const std::filesystem::path& object) {
+                                   std::string_view target, const std::filesystem::path& object) {
     Options alone = naming(options, {{source, options.arguments[source]}});
     alone.compile_only = true;
     std::map<std::size_t, std::string> replaced;
@@ -261,7 +261,7 @@ std::vector<std::string> compiling(const Options& options, std::size_t source,
         dependencies = dependency_output(options, input);
     }
     std::vector<std::string> arguments = side_file_options(options, options.arguments[source]);
-    const std::vector<std::string> given = compile_arguments(alone, replaced, overlay);
+    const std::vector<std::string> given = compile_arguments(alone, replaced, overlay, target);
     arguments.insert(arguments.end(), given.begin(), given.end());
     arguments.insert(arguments.end(), dependencies.begin(), dependencies.end());
     // The last `-o` is the one Clang obeys.
@@ -296,7 +296,7 @@ std::optional<std::string> one_step_problem(const Options& options) {
 }
 
 int run_one_step_link(const Options& options, const std::map<std::size_t, std::string>& replacements,
-                      const std::string& overlay,
+                      const std::string& overlay, std::string_view target,
                       const std::map<std::size_t, std::vector<artifact::Dependency>>& relies,
                       const std::filesystem::path& scratch, TrustSummary& summary) {
     // What the link names in place of each input: the object a source was
@@ -322,7 +322,8 @@ int run_one_step_link(const Options& options, const std::map<std::size_t, std::s
         // option puts in a directory is named after the object.
         const std::filesystem::path object =
             saved_object(options, given).value_or(directory / (stem_of(given) + "-" + std::to_string(slot) + ".o"));
-        const ProcessResult result = run(options.clang, compiling(options, index, replacements, overlay, object));
+        const ProcessResult result =
+            run(options.clang, compiling(options, index, replacements, overlay, target, object));
         if (!result.started || result.signaled) {
             std::cerr << "cppl: error: " << result.error << "\n";
             return 1;

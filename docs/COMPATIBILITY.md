@@ -1796,10 +1796,19 @@ source:
 
 - when no input of the compile is left that Clang preprocesses, the options
   only preprocessing reads (include paths, forced includes, macro undefinitions,
-  dependency options and, when nothing is linked, `-isysroot`, `-F` and
-  `-stdlib=`) were read with each unit and are left out of the compile, which
-  would otherwise report them unused, so a `-Werror` build builds; an option
-  Clang would report unused for the source is still reported;
+  dependency options and, when nothing is linked, `-F`, `-stdlib=` and, for a
+  system that is not one of Apple's, `-isysroot`) were read with each unit and
+  are left out of the compile, which would otherwise report them unused, so a
+  `-Werror` build builds; an option Clang would report unused for the source is
+  still reported;
+- `-isysroot` stays in the compile for an Apple system, where Clang reads in the
+  SDK more than headers: the version of the SDK that a program says it was built
+  with and, where no option names them, the system it runs on, the version of
+  that and whether it is a simulator. The target that Clang resolves for the
+  source decides, on whichever host it compiles;
+- the analysis is given the options that the runtime program is compiled with.
+  One that selects the target and that the compile lost would leave the analysis
+  with another target than the source has, and the unit is refused;
 - `-MD` and `-MMD` write the dependency file where Clang would for the build's
   command, `-MF` or else beside the output, naming the target Clang would name,
   `-MT` or `-MQ` or else the output;

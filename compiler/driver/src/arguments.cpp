@@ -176,11 +176,35 @@ bool unpreprocessed_type(std::string_view type) {
     return std::ranges::find(kTypes, type) != kTypes.end();
 }
 
+// Whether the driver reads `-isysroot` wherever it compiles for `target`, and
+// not only where it preprocesses. It does for Apple's systems: the SDK gives the
+// version a program says it was built with and, where nothing else names them,
+// the system it runs on, the version of that and whether it is a simulator. A
+// target that is not known counts as one of them, since an option reported
+// unused is better than one lost unseen.
+bool reads_sdk(std::string_view target) {
+    constexpr auto kSystems = std::to_array<std::string_view>(
+        {"darwin", "macos", "ios", "tvos", "watchos", "xros", "visionos", "driverkit", "bridgeos"});
+    if (target.empty()) {
+        return true;
+    }
+    // The system stands after the architecture and the vendor. A triple such as
+    // `wasm32` names none.
+    const std::size_t vendor = target.find('-');
+    const std::size_t system = vendor == std::string_view::npos ? vendor : target.find('-', vendor + 1);
+    return system != std::string_view::npos &&
+           std::ranges::any_of(kSystems, [name = target.substr(system + 1)](std::string_view known) {
+               return name.starts_with(known);
+           });
+}
+
 // How many arguments, from `index`, an option spans that only preprocessing
 // reads, and that a compile of preprocessed text alone reports unused; 0 for
 // any other. The search paths and the standard library a link also reads are
-// among them only when nothing is linked.
-std::size_t preprocessing_only(const std::vector<std::string>& arguments, std::size_t index, bool compile_only) {
+// among them only when nothing is linked, and `-isysroot` then only where the
+// compile for `target` does not read it.
+std::size_t preprocessing_only(const std::vector<std::string>& arguments, std::size_t index, bool compile_only,
+                               std::string_view target) {
     constexpr auto kSeparate = std::to_array<std::string_view>({"-I",
                                                                 "-isystem",
                                                                 "-iquote",
@@ -216,6 +240,9 @@ std::size_t preprocessing_only(const std::vector<std::string>& arguments, std::s
             return argument.size() > option.size() && argument.starts_with(option);
         });
     };
+    if (argument.starts_with("-isysroot") && reads_sdk(target)) {
+        return 0;
+    }
     const std::size_t value = index + 1 < arguments.size() ? 2 : 1;
     if (separate(kSeparate) || (compile_only && separate(kSearchSeparate))) {
         return value;
@@ -228,6 +255,19 @@ std::size_t preprocessing_only(const std::vector<std::string>& arguments, std::s
 
 } // namespace
 
+std::vector<std::string> runtime_arguments(const std::vector<std::string>& arguments, std::string_view target) {
+    std::vector<std::string> kept;
+    for (std::size_t index = 0; index < arguments.size();) {
+        const std::size_t end = std::min(arguments.size(), index + 1 + separate_values(arguments[index]));
+        if (preprocessing_only(arguments, index, true, target) == 0) {
+            kept.insert(kept.end(), arguments.begin() + static_cast<std::ptrdiff_t>(index),
+                        arguments.begin() + static_cast<std::ptrdiff_t>(end));
+        }
+        index = end;
+    }
+    return kept;
+}
+
 // The command the C++ compiler runs: the build's own, with each verified unit
 // replaced by its runtime program. The program is preprocessed text, so its
 // unit's language is selected for it, whatever its scratch file is named (RFC
@@ -239,7 +279,7 @@ std::size_t preprocessing_only(const std::vector<std::string>& arguments, std::s
 // select, each having had its own selected already.
 std::vector<std::string> compile_arguments(const Options& options,
                                            const std::map<std::size_t, std::string>& replacements,
-                                           const std::string& overlay) {
+                                           const std::string& overlay, std::string_view target) {
     // What Clang still reads as a source by its name, and what it still reads
     // as a source in the language `-x` selects for it.
     bool named_sources = false;
@@ -273,7 +313,7 @@ std::vector<std::string> compile_arguments(const Options& options,
             // An option's value stays with its option, whatever it says, and an
             // option left out takes its values with it (SPEC.md ARITH-014).
             if (!option_value(options, index) &&
-                preprocessing_only(options.arguments, index, options.compile_only) != 0) {
+                preprocessing_only(options.arguments, index, options.compile_only, target) != 0) {
                 index += option_span(options, index) - 1;
                 continue;
             }

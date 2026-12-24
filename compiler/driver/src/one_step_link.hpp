@@ -18,6 +18,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::driver::detail {
@@ -34,7 +35,7 @@ namespace cppl::driver::detail {
 [[nodiscard]] std::optional<std::string> one_step_problem(const Options& options);
 
 // Compiles every source of a command that links in one step, each verified
-// unit's from its runtime program (`replacements` and `overlay`, as
+// unit's from its runtime program (`replacements`, `overlay` and `target`, as
 // `compile_arguments` takes them), to an object in `scratch`; validates the
 // link of the objects and the command's other inputs, against the records the
 // claims of each unit rest on, which `relies` holds by the unit's place in
@@ -43,7 +44,7 @@ namespace cppl::driver::detail {
 // Returns the command's exit status: nothing is linked when a source does not
 // compile or validation fails.
 [[nodiscard]] int run_one_step_link(const Options& options, const std::map<std::size_t, std::string>& replacements,
-                                    const std::string& overlay,
+                                    const std::string& overlay, std::string_view target,
                                     const std::map<std::size_t, std::vector<artifact::Dependency>>& relies,
                                     const std::filesystem::path& scratch, TrustSummary& summary);
 

@@ -1,5 +1,6 @@
 #include "target.hpp"
 
+#include "arguments.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/process.hpp"
@@ -620,7 +621,11 @@ std::optional<std::string> argument_editing_environment() {
     return std::nullopt;
 }
 
-std::vector<std::string> analysis_arguments(const std::vector<std::string>& arguments, const CompileTarget& target) {
+std::vector<std::string> analysis_arguments(const std::vector<std::string>& unit, const CompileTarget& target) {
+    // What the program is compiled with. An option its compile lost is lost
+    // here too, and where it decides the target, what the analysis resolves is
+    // no longer what the driver compiles the source for, and is refused.
+    const std::vector<std::string> arguments = runtime_arguments(unit, target.effective);
     // A configuration file the arguments name is read as the driver found it,
     // below, and not looked for again: libclang, which runs as a `clang` of its
     // own, does not search the driver's directory for a name without one, and

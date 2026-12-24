@@ -4011,7 +4011,11 @@ Each command handed on is the build's own, with its inputs and outputs taken
 out or the unit replaced, and it is cut only between one option with all its
 values and the next. Which arguments are an option's values is read from Clang
 22's option table (`driver::separate_values`), so no option takes another
-argument as its value in the analysis and not in the compile. What the
+argument as its value in the analysis and not in the compile. The compile of a
+runtime program leaves out the options only preprocessing reads, and
+`runtime_arguments` gives the analysis what that leaves: an option the compile
+lost is lost to the analysis too, and where it selects the target, the
+comparison above refuses the unit (`COMPATIBILITY.md` COMPAT-ARGS-001). What the
 driver's own program edits before it reads its arguments, libclang never sees:
 a unit with C++L is refused when an argument names a response file (`@file`),
 also behind an option that the driver hands to the compiler proper
