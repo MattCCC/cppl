@@ -648,8 +648,7 @@ std::vector<FormatEdit> format_expression_spans(std::string_view text, const std
             continue;
         edits.push_back({{*begin, *end - *begin}, std::move(edit.replacement)});
     }
-    std::ranges::sort(edits,
-                      [](const FormatEdit& lhs, const FormatEdit& rhs) { return lhs.span.offset < rhs.span.offset; });
+    std::ranges::sort(edits, comes_before);
     return edits;
 }
 

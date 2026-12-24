@@ -7,6 +7,7 @@
 #include "cppl/formatter/format.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/server.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <algorithm>
@@ -20,26 +21,11 @@ using namespace cppl;
 
 namespace {
 
-std::string apply_formatter_edits(const std::string& text, const std::vector<formatter::FormatEdit>& edits) {
-    std::vector<formatter::FormatEdit> sorted = edits;
-    std::sort(sorted.begin(), sorted.end(), [](const formatter::FormatEdit& a, const formatter::FormatEdit& b) {
-        return a.span.offset < b.span.offset;
-    });
-    std::string result;
-    std::size_t cursor = 0;
-    for (const formatter::FormatEdit& edit : sorted) {
-        result.append(text, cursor, edit.span.offset - cursor);
-        result += edit.replacement;
-        cursor = edit.span.offset + edit.span.length;
-    }
-    result.append(text, cursor, text.size() - cursor);
-    return result;
-}
-
 // Mirrors PositionMapper::position_to_byte_offset well enough for ASCII test
 // input (no multi-byte UTF-16 surrogate pairs), so the LSP TextEdit results
-// can be re-applied against the ORIGINAL text the same way apply_formatter_edits
-// does for FormatEdits, without duplicating cppl::lsp::PositionMapper.
+// can be re-applied against the ORIGINAL text the same way
+// `formatter::apply_edits` does for FormatEdits, without duplicating
+// cppl::lsp::PositionMapper. An editor may go by the offsets alone, as here.
 std::string apply_text_edits(const std::string& text, std::vector<lsp::TextEdit> edits) {
     std::vector<std::size_t> line_starts{0};
     for (std::size_t i = 0; i < text.size(); ++i) {
@@ -78,13 +64,15 @@ CPPL_TEST(lsp_document_formatting_matches_the_shared_engine_byte_for_byte) {
                              "    while (i < 3u) invariant (i <= 3u) { ++i; }\n"
                              "    return x;\n"
                              "}\n"
-                             "type NonNegative = int where (self >= 0);\n";
+                             "type NonNegative = int where (self >= 0);\n"
+                             "proof both(bool b) proves (b == b) {cases b{true=>{refl;}false=>{refl;}}}\n";
 
     formatter::FormatRequest request;
     request.text = text;
     const formatter::FormatResult engine_result = formatter::format_document(request);
     CPPL_CHECK(engine_result.ok);
-    const std::string engine_output = apply_formatter_edits(text, engine_result.edits);
+    const std::string engine_output = formatter::apply_edits(text, engine_result.edits);
+    CPPL_CHECK(engine_output.contains("\n    cases b {\n"));
 
     lsp::Server server;
     lsp::TextDocumentItem item;
@@ -115,7 +103,7 @@ CPPL_TEST(lsp_range_formatting_matches_the_shared_engine_over_the_same_range) {
     const formatter::FormatResult engine_result =
         formatter::format_ranges(request, {source::ByteSpan{line_pos, line_end - line_pos}});
     CPPL_CHECK(engine_result.ok);
-    const std::string engine_output = apply_formatter_edits(text, engine_result.edits);
+    const std::string engine_output = formatter::apply_edits(text, engine_result.edits);
 
     lsp::Server server;
     lsp::TextDocumentItem item;

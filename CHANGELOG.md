@@ -2011,6 +2011,13 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   parenthesis and before a `*` that reads through a pointer (`a *(b + c)`,
   `a **p`); it is now spaced as the operator it is (GRAMMAR.md section 49,
   `formatter_test`, `format_check`).
+- `cppl-format` damaged a split written behind the brace of its body:
+  `{decompose s{` came out as `{decompose s ose s{`, in a build with GCC and,
+  in a short file, in a build with Clang too. The tool put the formatter's
+  edits in order by their place alone, and a line break and the statement's
+  new header stood at one place. The formatter now returns no two edits that
+  begin at one place, and the tool makes them in the order it returns them
+  (`formatter_test`, `lsp_formatting_test`, `conformance_format_meaning`).
 - The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
   order and a second `proves`, `invariant` or `decreases` name SPEC.md
   CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit

@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::formatter {
@@ -33,11 +34,15 @@ struct FormatEdit {
 
 struct FormatResult {
     bool ok = false;
-    // Non-overlapping, sorted by ascending offset. Empty means the requested
-    // range(s) are already canonical.
+    // Non-overlapping, sorted by ascending offset, no two of them at one offset:
+    // their offsets alone say in which order they are made. Empty means the
+    // requested range(s) are already canonical.
     std::vector<FormatEdit> edits;
     std::vector<diagnostics::Diagnostic> diagnostics;
 };
+
+// `text` with `edits`, sorted as those of a FormatResult are, made in it.
+[[nodiscard]] std::string apply_edits(std::string_view text, const std::vector<FormatEdit>& edits);
 
 struct SyntaxFix {
     std::string title;
