@@ -292,3 +292,97 @@ all i64 imp eq u1 LessEqual i64 i64:0 v0 u1:1 eq i64 v0 v0	ind i64 refl alli i64
 all z imp eq u1 LessEqual z z:0 v0 u1:1 imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 v0	ind z impi eq u1 LessEqual z z:0 z:0 u1:1 refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 v0 impi eq u1 LessEqual z z:0 AddWrap z v0 z:1 u1:1 refl	accept
 all z imp eq u1 LessEqual z z:0 v0 u1:1 eq z v0 z:0	ind z refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq z v0 z:0 refl	refuse
 all z imp eq u1 LessEqual z z:0 v0 u1:1 eq u1 LessEqual z z:0 AddWrap z v0 z:1 u1:1	ind z refl alli z impi eq u1 LessEqual z z:0 v0 u1:1 impi eq u1 LessEqual z z:0 AddWrap z v0 z:1 u1:1 lin 1 eq u1 LessEqual z z:0 AddWrap z v0 z:1 u1:1 hyp 0 farkas 2 0:1 1:1	accept
+
+
+# An instance keeps a variable of the context apart from the binders inside:
+# instantiating forall x. forall y. x = y at the outer variable gives
+# forall y. x = y; refused where the goal names the inner variable twice, which
+# a capture would have made of it.
+imp all u32 all u32 eq u32 v1 v0 all u32 all u32 eq u32 v1 v0	impi all u32 all u32 eq u32 v1 v0 alli u32 alle all u32 all u32 eq u32 v1 v0 hyp 0 v0	accept
+imp all u32 all u32 eq u32 v1 v0 all u32 all u32 eq u32 v0 v0	impi all u32 all u32 eq u32 v1 v0 alli u32 alle all u32 all u32 eq u32 v1 v0 hyp 0 v0	refuse
+
+# Each rule answers its own connective and no other.
+or eq u8 u8:1 u8:1 eq u8 u8:2 u8:2	andi refl refl	refuse
+and eq u8 u8:1 u8:1 eq u8 u8:2 u8:2	ori refl left	refuse
+and eq u8 u8:1 u8:1 eq u8 u8:2 u8:2	refl	refuse
+all u8 eq u8 v0 v0	exi u8 u8:0 eq u8 v0 v0 refl	refuse
+ex u8 eq u8 v0 v0	alli u8 refl	refuse
+ex u8 eq u8 v0 v0	refl	refuse
+imp false false	impi false hyp 0	accept
+imp false false	hyp 0	refuse
+imp false false	refl	refuse
+false	impi false hyp 0	refuse
+false	falsee hyp 0	refuse
+eq u8 u8:1 u8:1	ande or eq u8 u8:1 u8:1 eq u8 u8:1 u8:1 ori refl left left	refuse
+eq u8 u8:1 u8:1	ore and eq u8 u8:1 u8:1 eq u8 u8:1 u8:1 andi refl refl impi eq u8 u8:1 u8:1 refl impi eq u8 u8:1 u8:1 refl	refuse
+eq u8 u8:3 u8:3	ande and eq u8 u8:2 u8:2 eq u8 u8:3 u8:3 ande and and eq u8 u8:2 u8:2 eq u8 u8:3 u8:3 eq u8 u8:4 u8:4 andi andi refl refl refl left right	accept
+eq u8 u8:3 u8:3	ande and eq u8 u8:2 u8:2 eq u8 u8:3 u8:3 ande and and eq u8 u8:2 u8:2 eq u8 u8:3 u8:3 eq u8 u8:4 u8:4 andi andi refl refl refl right left	refuse
+
+# Equality elimination: the motive is read at the equality's own type, may
+# leave the hole unused, still needs evidence for the equality then, and names
+# the hole, not a binder of its own, beneath a quantifier.
+all u32 all u32 imp eq u32 v1 v0 eq u32 v0 v1	alli u32 alli u32 impi eq u32 v1 v0 eqe u8 v1 v0 eq u32 v1 v0 hyp 0 refl	refuse
+all u32 imp eq u32 v0 u32:3 eq u32 u32:9 u32:9	alli u32 impi eq u32 v0 u32:3 eqe u32 v0 u32:3 eq u32 u32:9 u32:9 hyp 0 refl	accept
+eq u32 u32:9 u32:9	eqe u32 u32:1 u32:2 eq u32 u32:9 u32:9 refl refl	refuse
+all u32 imp eq u32 v0 u32:3 all u32 eq u32 AddWrap u32 v1 v0 AddWrap u32 u32:3 v0	alli u32 impi eq u32 v0 u32:3 eqe u32 v0 u32:3 all u32 eq u32 AddWrap u32 v1 v0 AddWrap u32 u32:3 v0 hyp 0 alli u32 refl	accept
+all u32 imp eq u32 v0 u32:3 all u32 eq u32 AddWrap u32 v1 v0 AddWrap u32 u32:3 v0	alli u32 impi eq u32 v0 u32:3 eqe u32 v0 u32:3 all u32 eq u32 AddWrap u32 v0 v0 AddWrap u32 u32:3 v0 hyp 0 alli u32 refl	refuse
+
+# Conditional elimination at another type than the selection's.
+all u32 eq u1 LessEqual u32 Select u32 Less u32 v0 u32:10 v0 u32:10 u32:10 u1:1	alli u32 cond u8 Less u32 v0 u32:10 v0 u32:10 eq u1 LessEqual u32 v0 u32:10 u1:1 impi eq u1 Less u32 v0 u32:10 u1:1 lin 1 eq u1 Less u32 v0 u32:10 u1:1 hyp 0 farkas 2 2:1 3:1 impi eq u1 Less u32 v0 u32:10 u1:0 refl	refuse
+
+# A literal lies in the range of its type, whose width is one a value has.
+eq u64 u64:18446744073709551615 u64:18446744073709551615	refl	accept
+eq u64 u64:18446744073709551616 u64:18446744073709551616	refl	refuse
+eq i64 i64:-9223372036854775808 i64:-9223372036854775808	refl	accept
+eq i64 i64:9223372036854775808 i64:9223372036854775808	refl	refuse
+eq i8 i8:-129 i8:-129	refl	refuse
+eq u8 u8:-1 u8:-1	refl	refuse
+eq u1 u1:2 u1:2	refl	refuse
+eq u0 u0:0 u0:0	refl	refuse
+eq i65 i65:1 i65:1	refl	refuse
+eq u8 u8:0 i8:0	refl	refuse
+
+# Every operand of a primitive has the primitive's type, a selection's
+# condition is a truth value, and a comparison's result is one.
+eq u8 AddWrap u8 u8:1 u16:1 u8:2	refl	refuse
+eq u16 AddWrap u8 u8:1 u8:1 u16:2	refl	refuse
+eq u8 Less u8 u8:1 u8:2 u8:1	refl	refuse
+eq u8 Select u8 u8:1 u8:2 u8:3 u8:2	refl	refuse
+eq u8 Select u8 u1:1 u8:2 u16:3 u8:2	refl	refuse
+eq u1 Not u1 u1:0 u1:1	refl	accept
+eq u1 Not u1 u1:0 u1:0	refl	refuse
+
+# Every part of a proposition is well formed, also one that nothing proves and
+# one that only the evidence writes.
+all u8 eq u8 v1 v1	alli u8 refl	refuse
+all u32 imp eq u32 v1 v1 eq u32 v0 v0	alli u32 impi eq u32 v1 v1 refl	refuse
+or eq u8 u8:1 u8:1 eq u8 v0 v0	ori refl left	refuse
+or eq u8 u8:1 u8:1 eq u8 u8:256 u8:256	ori refl left	refuse
+imp eq u8 u16:1 u8:1 eq u8 u8:1 u8:1	impi eq u8 u16:1 u8:1 refl	refuse
+all u65 eq u8 u8:1 u8:1	alli u65 refl	refuse
+eq u8 u8:1 u8:1	ande and eq u8 u8:1 u8:1 eq u8 v0 v0 andi refl refl left	refuse
+eq u8 u8:1 u8:1	impe imp eq u8 v0 v0 eq u8 u8:1 u8:1 impi eq u8 v0 v0 refl refl	refuse
+eq u8 u8:1 u8:1	eqe u8 u8:1 u8:1 eq u8 v5 v5 refl refl	refuse
+
+# Linear arithmetic: a certificate scaled by a constant refutes as before; one
+# that names a constraint the system does not have, one of no weight and an
+# empty one refute nothing. Strict bounds on an integer leave no value between
+# neighbours and one between 0 and 2.
+all u8 eq u1 LessEqual z Convert z v0 z:255 u1:1	alli u8 lin 0 farkas 3 1:5 2:5 4:5	accept
+all u8 eq u1 LessEqual z Convert z v0 z:255 u1:1	alli u8 lin 0 farkas 3 1:1 2:1 99:1	refuse
+all u8 eq u1 LessEqual z Convert z v0 z:255 u1:1	alli u8 lin 0 farkas 1 1:0	refuse
+all u8 eq u1 LessEqual z Convert z v0 z:255 u1:1	alli u8 lin 0 farkas 0	refuse
+all z imp eq u1 Less z z:0 v0 u1:1 imp eq u1 Less z v0 z:1 u1:1 false	alli z impi eq u1 Less z z:0 v0 u1:1 impi eq u1 Less z v0 z:1 u1:1 lin 2 eq u1 Less z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:1 u1:1 hyp 0 farkas 2 0:1 1:1	accept
+all z imp eq u1 Less z z:0 v0 u1:1 imp eq u1 Less z v0 z:2 u1:1 false	alli z impi eq u1 Less z z:0 v0 u1:1 impi eq u1 Less z v0 z:2 u1:1 lin 2 eq u1 Less z z:0 v0 u1:1 hyp 1 eq u1 Less z v0 z:2 u1:1 hyp 0 farkas 2 0:1 1:1	refuse
+
+# A product of two variables is one unknown, the same however its factors are
+# written, and says nothing of either factor.
+all z all z imp eq u1 Less z MulWrap z v0 v1 z:0 u1:1 eq u1 Less z MulWrap z v0 v1 z:1 u1:1	alli z alli z impi eq u1 Less z MulWrap z v0 v1 z:0 u1:1 lin 1 eq u1 Less z MulWrap z v0 v1 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept
+all z all z imp eq u1 Less z MulWrap z v0 v1 z:0 u1:1 eq u1 Less z MulWrap z v1 v0 z:1 u1:1	alli z alli z impi eq u1 Less z MulWrap z v0 v1 z:0 u1:1 lin 1 eq u1 Less z MulWrap z v0 v1 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	accept
+all z all z imp eq u1 Less z MulWrap z v0 v1 z:0 u1:1 eq u1 Less z v0 z:0 u1:1	alli z alli z impi eq u1 Less z MulWrap z v0 v1 z:0 u1:1 lin 1 eq u1 Less z MulWrap z v0 v1 z:0 u1:1 hyp 0 farkas 2 0:1 1:1	refuse
+
+# Induction over the widest unsigned type stops at its greatest value, and one
+# over a truth value at 1.
+all u64 eq u64 v0 v0	ind u64 refl alli u64 impi eq u1 Less u64 v0 u64:18446744073709551615 u1:1 impi eq u64 v0 v0 refl	accept
+all u64 eq u64 v0 v0	ind u64 refl alli u64 impi eq u1 Less u64 v0 u64:18446744073709551614 u1:1 impi eq u64 v0 v0 refl	refuse
+all u1 eq u1 v0 v0	ind u1 refl alli u1 impi eq u1 Less u1 v0 u1:1 u1:1 impi eq u1 v0 v0 refl	accept

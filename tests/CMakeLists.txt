@@ -317,6 +317,11 @@ target_link_libraries(kernel_model_oracle_test PRIVATE cppl_kernel cppl_kernel_t
 cppl_add_unit_test(kernel_derived_rules_test kernel/derived_rules_test.cpp)
 target_link_libraries(kernel_derived_rules_test PRIVATE cppl_kernel cppl_kernel_testing)
 
+# Each limit of docs/KERNEL.md 14 at its amount and one past it, and none of them
+# ever a reason to accept.
+cppl_add_unit_test(kernel_limits_test kernel/limits_test.cpp)
+target_link_libraries(kernel_limits_test PRIVATE cppl_kernel cppl_kernel_testing)
+
 cppl_add_unit_test(unit_digest_test unit/digest_test.cpp)
 target_link_libraries(unit_digest_test PRIVATE cppl_source)
 
