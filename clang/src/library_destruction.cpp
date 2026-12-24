@@ -1,6 +1,5 @@
 #include "library_destruction.hpp"
 
-#include "call_objects.hpp"
 #include "implementation_entities.hpp"
 #include "places.hpp"
 #include "types.hpp"
@@ -72,20 +71,9 @@ constexpr std::array<std::string_view, 20> kExceptions{
     "runtime_error", "range_error",  "overflow_error",    "underflow_error",     "bad_array_new_length",
     "bad_weak_ptr",  "format_error", "bad_function_call", "bad_optional_access", "bad_variant_access"};
 
-// Whether `declaration` is the library's own rather than a specialization that
-// the program or a third party's header gives ([namespace.std]). One nothing has
-// instantiated yet has no definition, and is placed where the template it would
-// come from is.
-bool defined_by_library(CXCursor declaration) {
-    const CXCursor definition = clang_getCursorDefinition(declaration);
-    const CXCursor written = clang_Cursor_isNull(definition) != 0 ? declaration : definition;
-    return declared_in_std(written) && implementation_entity(written);
-}
-
 bool library_template(CXType type, std::string_view name) {
     const CXType canonical = clang_getCanonicalType(type);
-    return canonical.kind == CXType_Record && is_standard_template(canonical, name) &&
-           defined_by_library(clang_getTypeDeclaration(canonical));
+    return canonical.kind == CXType_Record && is_standard_template(canonical, name);
 }
 
 // What `delete` finds in a class or a base of it ([expr.delete]): a virtual
@@ -153,14 +141,13 @@ CXType element_of(CXType type) {
 bool library_exception(CXType type) {
     type = clang_getCanonicalType(type);
     const CXCursor declaration = clang_getTypeDeclaration(type);
-    return type.kind == CXType_Record && clang_Type_getNumTemplateArguments(type) < 1 &&
-           defined_by_library(declaration) &&
+    return type.kind == CXType_Record && clang_Type_getNumTemplateArguments(type) < 1 && library_entity(declaration) &&
            std::ranges::contains(kExceptions, take(clang_getCursorSpelling(declaration)));
 }
 
 std::optional<bool> library_destruction(CXType type, const std::function<bool(CXType)>& runs) {
     type = clang_getCanonicalType(type);
-    if (type.kind != CXType_Record || !defined_by_library(clang_getTypeDeclaration(type))) {
+    if (type.kind != CXType_Record || !library_entity(clang_getTypeDeclaration(type))) {
         return std::nullopt;
     }
     const int arguments = clang_Type_getNumTemplateArguments(type);

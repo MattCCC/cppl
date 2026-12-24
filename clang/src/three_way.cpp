@@ -1,10 +1,10 @@
 #include "three_way.hpp"
 
-#include "call_objects.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "expressions.hpp"
+#include "implementation_entities.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -46,7 +46,7 @@ namespace {
 bool ordering_class(CXCursor declaration) {
     const std::string name = take(clang_getCursorSpelling(declaration));
     return (name == "strong_ordering" || name == "weak_ordering" || name == "partial_ordering") &&
-           declared_in_std(declaration);
+           library_entity(declaration);
 }
 
 bool is_ordering(CXType type) {
@@ -234,7 +234,7 @@ FloatOperation floating_relation(BinaryOp op) {
 std::optional<std::expected<ThreeWayTest, std::string>> three_way_test(CXCursor call) {
     const CXCursor callee = clang_getCursorReferenced(call);
     if (clang_Cursor_isNull(callee) != 0 || clang_getCursorKind(callee) != CXCursor_FunctionDecl ||
-        !declared_in_std(callee)) {
+        !library_entity(callee)) {
         return std::nullopt;
     }
     const std::string name = take(clang_getCursorSpelling(callee));

@@ -645,10 +645,26 @@ assumed-storage-align-value-alias	clang/src/assumed_storage.cpp	        if (has_
 assumed-storage-signature	clang/src/asserting_attributes.cpp	name.has_value() ? std::nullopt : assumed_alignment(clang_getCursorType(declaration));	std::nullopt;	^negative_assumed_storage$
 assumed-storage-body	clang/src/body_entry.cpp	storage = assumed_storage(scanned, invariant_prefix)	storage = assumed_storage(clang_getNullCursor(), invariant_prefix)	^negative_assumed_storage$
 assumed-storage-in-an-unsafe-block	clang/src/assumed_storage.cpp	if (unsafe_marker_of(cursor, *scan.prefix).has_value()) {	if (false && unsafe_marker_of(cursor, *scan.prefix).has_value()) {	^negative_assumed_storage$
+assumed-storage-not-deduced	clang/src/assumed_storage.cpp	designated.kind != CXType_Invalid && clang_equalTypes(designated, type) == 0	designated.kind != CXType_Invalid	^e2e_lambda_statements$
 openmp-variant-directive	compiler/driver/src/call_variants.cpp	return rest.starts_with("omp") && rest.contains("variant");	return rest.starts_with("omp declare") && rest.contains("variant");	^negative_openmp_variants$
 openmp-variant-attribute	compiler/driver/src/call_variants.cpp	if (openmp && variant) {	if (openmp && variant && false) {	^negative_openmp_variants$
 openmp-variant-by-the-macro	compiler/driver/src/call_variants.cpp	#if __has_cpp_attribute(omp::directive)	#if defined(_OPENMP)	^negative_openmp_variants$
 openmp-variant-without-openmp	compiler/driver/src/call_variants.cpp	return answer == "off" ? std::nullopt : found;	return answer == "off" ? found : found;	^negative_openmp_variants$
+library-entity-class	clang/src/types.cpp	return kind == K::Record || library_entity(declaration) ? kind : K::Record;	return kind;	^negative_own_specializations$|^negative_third_party_headers$
+library-entity-template	clang/src/types.cpp	 == name && in_std(primary) && library_entity(declaration);	 == name && in_std(primary);	^negative_own_specializations$
+library-entity-named-instantiation	clang/src/implementation_entities.cpp	*static_cast<bool*>(data) = true;	*static_cast<bool*>(data) = false;	^negative_own_specializations$
+library-entity-definition	clang/src/implementation_entities.cpp	return implementation_entity(definition_of(pattern));	return implementation_entity(pattern);	^negative_own_specializations$
+library-entity-move	clang/src/sequences.cpp	if (!in_std(callee) || !library_entity(callee)) {	if (!in_std(callee)) {	^negative_own_specializations$
+library-entity-moved-object	clang/src/call_objects.cpp	(name == "move" || name == "forward") && library_entity(function)	(name == "move" || name == "forward") && declared_in_std(function)	^negative_own_specializations$
+library-entity-alternative	clang/src/sum_recognition.cpp	call.name == "holds_alternative") && library_entity(callee)	call.name == "holds_alternative") && in_std(callee)	^negative_own_specializations$
+library-entity-sum-comparison	clang/src/sum_recognition.cpp	call.name == "operator!=") && library_entity(callee)	call.name == "operator!=") && in_std(callee)	^negative_own_specializations$
+library-entity-make-optional	clang/src/sum_recognition.cpp	call.name == "make_optional" && library_entity(callee)	call.name == "make_optional" && in_std(callee)	^negative_own_specializations$
+library-entity-component	clang/src/product_types.cpp	!library_entity(callee) || clang_Cursor_getNumTemplateArguments(callee) < 1	!declared_in_std(callee) || clang_Cursor_getNumTemplateArguments(callee) < 1	^negative_own_specializations$
+library-entity-product-comparison	clang/src/product_comparison.cpp	!library_entity(callee) || clang_Cursor_getNumArguments(callee) != 2	clang_Cursor_getNumArguments(callee) != 2	^negative_own_specializations$
+library-entity-limits	clang/src/numeric_functions.cpp	in_std(clang_getCanonicalCursor(primary)) && library_entity(function);	in_std(clang_getCanonicalCursor(primary));	^negative_own_specializations$
+library-function-replaced	clang/src/symbol_refusals.cpp	 != 0 && replaces_library_function(cursor)) {	 != 0 && false && replaces_library_function(cursor)) {	^negative_own_specializations$
+library-function-swap-of-a-scalar	clang/src/symbol_refusals.cpp	 != "swap" || (given != CXType_Record && given != CXType_Enum);	 != "swap" || (false && given != CXType_Record && given != CXType_Enum);	^negative_own_specializations$
+library-function-swap-of-a-class	clang/src/symbol_refusals.cpp	 != "swap" || (given != CXType_Record && given != CXType_Enum);	 != "exchange" || (given != CXType_Record && given != CXType_Enum);	^negative_own_specializations$
 digraph-as-written	compiler/frontend/src/lexer.cpp	token.text = primary_spelling(token.text);	static_cast<void>(primary_spelling(token.text));	^unit_lexer_test$|^negative_openmp_variants$
 digraph-before-a-scope	compiler/frontend/src/lexer.cpp	if (text.starts_with("<::") && 	if (false && text.starts_with("<::") && 	^unit_lexer_test$
 asserting-attribute-const	clang/src/asserting_attributes.cpp	result = "const";	result.reset();	^negative_verified_functions$

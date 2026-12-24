@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# SPEC: CLASS-016, CLASS-017, CLASS-020, CONSTRUCT-112, ERASE-019, EXPR-002
+# SPEC: CLASS-016, CLASS-017, CLASS-020, CONSTRUCT-112, ERASE-019, EXPR-002,
+# STDMODEL-001
 # TRUST.md TCB-DISPATCH-002, TCB-AGGREGATE-004, TCB-LIB-020, TCB-SOURCE-010
 #
 # A third party's header is not the implementation's, whatever way it is found.
@@ -88,6 +89,13 @@ refuse third_party_deleter \
     "third_party_deleter.cpp:9:19: error [unsupported-semantics]: verified function 'full' $body parameter 'owner' is passed by value, and destroying its type 'std::unique_ptr<library::Tracked>' may run a destructor the program provides" \
     "third_party_deleter.cpp:15:19: error [unsupported-semantics]: verified function 'partial' $body parameter 'owner' is passed by value, and destroying its type 'std::unique_ptr<library::Kept<unsigned int>>' may run a destructor the program provides"
 
+# Specializations of classes the library has models of.
+impure="it calls a function that is not declared pure, so its value is not a mathematical function of its arguments:"
+refuse third_party_models \
+    "third_party_models.cpp:6:15: error [unsupported-semantics]: verified function 'full' $body $impure 'std::optional::optional'" \
+    "third_party_models.cpp:13:15: error [unsupported-semantics]: verified function 'partial' $body $impure 'std::optional::optional'" \
+    "third_party_models.cpp:20:22: error [unsupported-semantics]: verified function 'sized' $body $impure 'std::array::size'"
+
 # Templates that define a friend where they are instantiated: a candidate of an
 # operator, a member of a class outside every namespace, a specialization of a
 # template of the library's, whose inline namespace the message may name, and a
@@ -113,7 +121,7 @@ for way in ordinary isystem pragma; do
         exit 1
     fi
     printed=$("$run/accepted.$way")
-    if [ "$printed" != "4 1 1 5 4 1" ]; then
+    if [ "$printed" != "4 1 1 5 4 1 0" ]; then
         echo "third_party_headers printed '$printed' ($way)" >&2
         exit 1
     fi

@@ -10,6 +10,7 @@
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
 #include "expressions.hpp"
+#include "implementation_entities.hpp"
 #include "lowering.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"
@@ -264,7 +265,7 @@ std::optional<ComponentAccess> component_access(CXCursor cursor) {
     }
     const CXCursor callee = clang_getCursorReferenced(cursor);
     if (clang_getCursorKind(callee) != CXCursor_FunctionDecl || take(clang_getCursorSpelling(callee)) != "get" ||
-        !declared_in_std(callee) || clang_Cursor_getNumTemplateArguments(callee) < 1 ||
+        !library_entity(callee) || clang_Cursor_getNumTemplateArguments(callee) < 1 ||
         clang_Cursor_getNumArguments(callee) != 1) {
         return std::nullopt;
     }
@@ -388,7 +389,7 @@ std::optional<ProductConstruction> product_construction(CXCursor cursor) {
     }
     if (!constructor && (clang_getCursorKind(callee) != CXCursor_FunctionDecl ||
                          take(clang_getCursorSpelling(callee)) != (family == K::Pair ? "make_pair" : "make_tuple") ||
-                         !declared_in_std(callee))) {
+                         !library_entity(callee))) {
         return std::nullopt;
     }
     std::vector<CXCursor> given;

@@ -5,6 +5,8 @@
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
+#include "implementation_entities.hpp"
+#include "library_functions.hpp"
 #include "places.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
@@ -29,17 +31,6 @@ namespace {
 
 using K = source::RepresentationKind;
 
-// Whether `declaration` is declared in namespace `std` itself, inline
-// namespaces being transparent.
-bool in_std(CXCursor declaration) {
-    CXCursor parent = bridge::enclosing_scope(declaration);
-    while (clang_getCursorKind(parent) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(parent) != 0) {
-        parent = bridge::enclosing_scope(parent);
-    }
-    return clang_getCursorKind(parent) == CXCursor_Namespace && take(clang_getCursorSpelling(parent)) == "std" &&
-           clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit;
-}
-
 } // namespace
 
 namespace sums {
@@ -62,7 +53,7 @@ bool comparable_composite(const Type& type, CXType written, unsigned depth) {
         type.projections.empty() || !type.representation.rejection.empty() || (depth == 0 && !modeled_payload(type)))
         return false;
     const CXCursor declaration = clang_getTypeDeclaration(native);
-    if (library_kind(declaration) != kind || clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) == 0)
+    if (library_kind(declaration) != kind)
         return false;
     const std::size_t first = sum ? 1 : 0;
     for (std::size_t index = first; index < type.projections.size(); ++index) {
@@ -84,12 +75,12 @@ CXType value_type(CXType type) {
     return clang_getUnqualifiedType(canonical);
 }
 
-// Whether `type` is the class `name` of namespace `std` itself, such as
-// `std::nullopt_t`, by declaration identity.
+// Whether `type` is the library's class `name` of namespace `std` itself, such
+// as `std::nullopt_t`, by declaration identity.
 bool is_standard_class(CXType type, std::string_view name) {
     const CXCursor declaration = clang_getTypeDeclaration(value_type(type));
     return clang_Cursor_isNull(declaration) == 0 && take(clang_getCursorSpelling(declaration)) == name &&
-           in_std(declaration);
+           in_std(declaration) && library_entity(declaration);
 }
 
 // Type-named alternatives retain their cv-qualification. Exactly one
@@ -284,23 +275,21 @@ std::optional<SumCall> sum_call(CXCursor cursor) {
         // optional itself and leave explicit casts and user types alone.
         if (kind == CXCursor_CXXMethod && count == 0 && (call.name == "has_value" || call.name == "reset") &&
             clang_CXXMethod_isStatic(callee) == 0 && clang_getCursorKind(call.object) == CXCursor_UnexposedExpr &&
-            clang_Location_isInSystemHeader(clang_getCursorLocation(callee)) != 0 &&
             in_std(clang_getCursorSemanticParent(callee)) && sum_kind(value_type(operated)) == K::None) {
             const auto receiver = strip_parens(call.object);
             const auto type = value_type(clang_getCursorType(receiver));
-            if (sum_kind(type) == K::Optional &&
-                clang_Location_isInSystemHeader(clang_getCursorLocation(clang_getTypeDeclaration(type))) != 0) {
+            if (sum_kind(type) == K::Optional) {
                 call.object = receiver;
                 operated = type;
             }
         }
     } else if (kind == CXCursor_FunctionDecl && count >= 1 &&
-               (call.name == "get" || call.name == "holds_alternative") && in_std(callee)) {
+               (call.name == "get" || call.name == "holds_alternative") && library_entity(callee)) {
         call.object = clang_Cursor_getArgument(cursor, 0);
         first = 1;
         operated = clang_getCursorType(call.object);
     } else if (kind == CXCursor_FunctionDecl && count == 2 &&
-               (call.name == "operator==" || call.name == "operator!=") && in_std(callee)) {
+               (call.name == "operator==" || call.name == "operator!=") && library_entity(callee)) {
         // Either side may be the value compared; the other is what it is
         // compared with, and which is written first makes no difference.
         const CXCursor left = clang_Cursor_getArgument(cursor, 0);
@@ -310,7 +299,7 @@ std::optional<SumCall> sum_call(CXCursor cursor) {
         call.arguments.push_back(held ? right : left);
         first = 2;
         operated = clang_getCursorType(call.object);
-    } else if (kind == CXCursor_FunctionDecl && call.name == "make_optional" && in_std(callee)) {
+    } else if (kind == CXCursor_FunctionDecl && call.name == "make_optional" && library_entity(callee)) {
         call.constructor = true;
         call.in_place = 1;
         operated = clang_getCursorType(cursor);

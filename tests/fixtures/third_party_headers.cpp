@@ -5,11 +5,13 @@
 // of `negative/third_party_headers.sh`.
 #include "counter.hpp"
 #include "mixin.hpp"
+#include "models.hpp"
 
 #include <algorithm>
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -83,11 +85,19 @@ verified unsigned counted()
     return index + was;
 }
 
+// The third party specializes `std::optional` for a class of its own.
+verified bool holds_nothing()
+    ensures (result == false)
+{
+    const std::optional<unsigned> none;
+    return none.has_value();
+}
+
 } // namespace
 
 int main() {
     unsigned x = 5u;
-    std::printf("%u %u %u %u %u %u\n", probe(Square()), first_name(Pair{1u, 2u}),
-                kept(x, std::make_unique<unsigned>(7u)), x, beside(2u), counted());
+    std::printf("%u %u %u %u %u %u %d\n", probe(Square()), first_name(Pair{1u, 2u}),
+                kept(x, std::make_unique<unsigned>(7u)), x, beside(2u), counted(), holds_nothing() ? 1 : 0);
     return 0;
 }

@@ -8,6 +8,8 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "expressions.hpp"
+#include "implementation_entities.hpp"
+#include "library_functions.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
@@ -358,8 +360,8 @@ Expr library_call(source::LibraryCall library, const Type& container, std::strin
     return expression;
 }
 
-// The argument of `std::move(x)`, when `cursor` is that call: the function
-// `move` Clang resolved in namespace `std`, never a spelling.
+// The argument of `std::move(x)`, when `cursor` is that call: the library's
+// function `move` Clang resolved in namespace `std`, never a spelling.
 std::optional<CXCursor> moved_operand_of(CXCursor cursor) {
     cursor = strip_parens(cursor);
     if (clang_getCursorKind(cursor) != CXCursor_CallExpr || clang_Cursor_getNumArguments(cursor) != 1) {
@@ -369,12 +371,7 @@ std::optional<CXCursor> moved_operand_of(CXCursor cursor) {
     if (clang_getCursorKind(callee) != CXCursor_FunctionDecl || take(clang_getCursorSpelling(callee)) != "move") {
         return std::nullopt;
     }
-    CXCursor parent = bridge::enclosing_scope(callee);
-    while (clang_getCursorKind(parent) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(parent) != 0) {
-        parent = bridge::enclosing_scope(parent);
-    }
-    if (clang_getCursorKind(parent) != CXCursor_Namespace || take(clang_getCursorSpelling(parent)) != "std" ||
-        clang_getCursorKind(bridge::enclosing_scope(parent)) != CXCursor_TranslationUnit) {
+    if (!in_std(callee) || !library_entity(callee)) {
         return std::nullopt;
     }
     return clang_Cursor_getArgument(cursor, 0);

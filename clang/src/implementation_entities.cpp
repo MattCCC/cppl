@@ -1,5 +1,6 @@
 #include "implementation_entities.hpp"
 
+#include "call_objects.hpp"
 #include "places.hpp"
 
 #include <algorithm>
@@ -19,7 +20,8 @@
 //   own. So a specialization written out there is the library's only where each
 //   declaration its arguments name is, and where each template parameter of a
 //   partial one has a reserved name: a library has to reserve every name it
-//   uses. An instantiation is judged by what it is instantiated from.
+//   uses. An instantiation is judged by the definition it is instantiated from,
+//   one the program names (`template class std::vector<Own>;`) as any other.
 // - A name that begins with two underscores, or with an underscore and a capital
 //   letter ([lex.name], [reserved.names]): of a namespace (`__gnu_cxx`), or of a
 //   declaration outside every namespace.
@@ -110,10 +112,51 @@ bool library_specialization(CXCursor specialization) {
     });
 }
 
+// What `declaration` is defined as, or itself where the unit does not define it.
+CXCursor definition_of(CXCursor declaration) {
+    const CXCursor definition = clang_getCursorDefinition(declaration);
+    return absent(definition) ? declaration : definition;
+}
+
+// Whether an explicit instantiation names the class `cursor`. libclang places it
+// where that is written, as it places a specialization the text writes out, but
+// its member functions are made from the template's.
+bool explicitly_instantiated(CXCursor cursor) {
+    if (!declares_class(cursor) || absent(clang_getSpecializedCursorTemplate(cursor))) {
+        return false;
+    }
+    bool made = false;
+    clang_visitCXXMethods(
+        clang_getCursorType(cursor),
+        [](CXCursor method, CXClientData data) {
+            if (absent(clang_getSpecializedCursorTemplate(method))) {
+                return CXVisit_Continue;
+            }
+            *static_cast<bool*>(data) = true;
+            return CXVisit_Break;
+        },
+        &made);
+    return made;
+}
+
 } // namespace
 
+bool library_entity(CXCursor declaration) {
+    const CXCursor given = definition_of(declaration);
+    CXCursor outermost = given;
+    for (unsigned depth = 0; depth < kMaxScopes; ++depth) {
+        const CXCursor scope = clang_getCursorSemanticParent(outermost);
+        if (!declares_class(scope)) {
+            break;
+        }
+        outermost = scope;
+    }
+    return declared_in_std(outermost) && implementation_entity(given);
+}
+
 bool implementation_entity(CXCursor declaration) {
-    if (clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) == 0) {
+    if (clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) == 0 &&
+        !explicitly_instantiated(declaration)) {
         return false;
     }
     std::string outermost;
@@ -136,8 +179,8 @@ bool implementation_entity(CXCursor declaration) {
             // the definition of that, and shows none of its arguments.
             if (!absent(pattern) &&
                 (same_place(scope, pattern) || same_place(scope, clang_getCanonicalCursor(pattern)) ||
-                 same_place(scope, clang_getCursorDefinition(pattern)))) {
-                return implementation_entity(pattern);
+                 same_place(scope, clang_getCursorDefinition(pattern)) || explicitly_instantiated(scope))) {
+                return implementation_entity(definition_of(pattern));
             }
             if (!absent(pattern) && !library_specialization(scope)) {
                 return false;

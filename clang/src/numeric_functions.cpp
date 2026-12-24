@@ -4,6 +4,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "floating.hpp"
+#include "implementation_entities.hpp"
 #include "library_functions.hpp"
 #include "places.hpp"
 #include "types.hpp"
@@ -82,8 +83,9 @@ constexpr auto kBuiltins =
     std::to_array<std::string_view>({"__builtin_inf", "__builtin_inff", "__builtin_nan", "__builtin_nanf",
                                      "__builtin_huge_val", "__builtin_huge_valf"});
 
-// Whether `function` is a static member of a specialization of the library's
-// `numeric_limits`.
+// Whether `function` is a static member of a specialization of `numeric_limits`
+// the library gives. The program's own may return one value to the compiler and
+// another where the program runs it.
 bool limits_member(CXCursor function) {
     if (clang_getCursorKind(function) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(function) == 0) {
         return false;
@@ -91,7 +93,7 @@ bool limits_member(CXCursor function) {
     const CXCursor owner = clang_getCursorSemanticParent(function);
     const CXCursor primary = clang_getSpecializedCursorTemplate(owner);
     return clang_Cursor_isNull(primary) == 0 && take(clang_getCursorSpelling(primary)) == "numeric_limits" &&
-           in_std(clang_getCanonicalCursor(primary));
+           in_std(clang_getCanonicalCursor(primary)) && library_entity(function);
 }
 
 // The integer Clang computes for `cursor`, its bits where it is unsigned.

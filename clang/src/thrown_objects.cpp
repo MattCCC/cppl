@@ -1,8 +1,8 @@
 #include "thrown_objects.hpp"
 
-#include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "defaulted_members.hpp"
+#include "implementation_entities.hpp"
 #include "library_destruction.hpp"
 #include "places.hpp"
 #include "refinement_scope.hpp"
@@ -77,7 +77,7 @@ bool runs_no_program_code(CXType type, const RefinementScope* refinements, Made&
         return true;
     }
     const CXCursor declaration = clang_getTypeDeclaration(type);
-    if (clang_getCursorKind(declaration) == CXCursor_UnionDecl || declared_in_std(declaration) ||
+    if (clang_getCursorKind(declaration) == CXCursor_UnionDecl || library_entity(declaration) ||
         user_constructor(type) || user_destructor(type)) {
         return false;
     }
@@ -118,7 +118,7 @@ bool makes_plainly(CXCursor operand, CXType type, bool& from_text) {
         }
         const CXType made = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(current)));
         if ((kind == CXCursor_CallExpr || kind == CXCursor_InitListExpr) && clang_equalTypes(made, type) == 0 &&
-            !declared_in_std(clang_getTypeDeclaration(made))) {
+            !library_entity(clang_getTypeDeclaration(made))) {
             return false;
         }
         const std::vector<CXCursor> inner = expressions_of(current);

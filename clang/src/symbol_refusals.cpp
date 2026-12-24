@@ -4,6 +4,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/clang/library_symbols.hpp"
+#include "implementation_entities.hpp"
 #include "places.hpp"
 
 #include <algorithm>
@@ -28,6 +29,10 @@
 // The symbol decides, not the name: a member, a function of internal linkage and
 // a C++ function have symbols of their own, and an assembler label gives any
 // function any symbol. What a system header defines is the library's own.
+//
+// A function of the standard library's that the program specializes, a member of
+// a class of its included, is called by the library's other functions as the
+// original would be.
 namespace cppl::clangbridge::detail {
 
 using bridge::presumed_location;
@@ -189,6 +194,24 @@ std::optional<Symbol> symbol_of(CXCursor declaration) {
 constexpr const char* kAnotherName = "give it another name or C++ linkage";
 constexpr const char* kAnotherUnit = "define it in a translation unit without C++L";
 
+// Whether the program writes out a specialization of a function template of the
+// standard library's, or of one member of a class template of its, which C++
+// lets it do for no member and only before C++20 for a function
+// ([namespace.std]). No model then says what the library's other functions do,
+// which call it. `std::swap` of a class or an enumeration is looked for where a
+// model exchanges two values (`overloads`).
+bool replaces_library_function(CXCursor declaration) {
+    const CXCursor pattern = clang_getSpecializedCursorTemplate(declaration);
+    const CXCursorKind scope = clang_getCursorKind(clang_getCursorSemanticParent(declaration));
+    const bool member = scope == CXCursor_StructDecl || scope == CXCursor_ClassDecl;
+    if (clang_Cursor_isNull(pattern) != 0 || (!member && !is_function(declaration)) || !library_entity(pattern) ||
+        library_entity(declaration)) {
+        return false;
+    }
+    const CXTypeKind given = clang_getCanonicalType(clang_Cursor_getTemplateArgumentType(declaration, 0)).kind;
+    return take(clang_getCursorSpelling(declaration)) != "swap" || (given != CXType_Record && given != CXType_Enum);
+}
+
 // What a declaration's symbol is taken for, or nothing where the symbol is the
 // program's to give.
 std::optional<TakenDefinition> taken(CXCursor declaration) {
@@ -259,11 +282,20 @@ CXChildVisitResult program_definition(CXCursor cursor, CXCursor parent, CXClient
     if ((declares || clang_getCursorKind(parent) == CXCursor_TranslationUnit) && in_system_header(cursor)) {
         return CXChildVisit_Continue;
     }
-    if (!declares) {
+    if (declares && generated_name(cursor, *walk.selection)) {
+        return CXChildVisit_Continue;
+    }
+    if (clang_isDeclaration(clang_getCursorKind(cursor)) != 0 && replaces_library_function(cursor)) {
+        if (!known(walk.found, cursor)) {
+            walk.found.push_back({cursor,
+                                  "it specializes what the standard library gives, whose other functions call it, and "
+                                  "nothing proves that it does what the library's does ([namespace.std])",
+                                  "write a function of the program's own instead"});
+        }
         return CXChildVisit_Recurse;
     }
-    if (generated_name(cursor, *walk.selection)) {
-        return CXChildVisit_Continue;
+    if (!declares) {
+        return CXChildVisit_Recurse;
     }
     std::optional<TakenDefinition> one = taken(cursor);
     if (one.has_value() && gives_definition(cursor) && !known(walk.found, cursor)) {

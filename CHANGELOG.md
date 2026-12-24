@@ -1602,6 +1602,17 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   `negative_head_initializers`, `scenario_unsafe_effects_range_for_initializer`).
 - The body of a verified function may be written in digraphs, `<%` and `%>`
   (SRCCOMPAT-001, `scenario_lexical_digraphs`).
+- A model of the standard library holds of what the library gives alone. A
+  class that the program specializes or defines in `std`, such as its own
+  `std::optional<T>`, and an overload that it adds there were taken for the
+  library's, so what they do not do could be proven of them. They are now
+  classes and functions of the program. An instantiation that the program names,
+  `template class std::optional<T>;`, stays the library's (STDMODEL-001,
+  `negative_own_specializations`, `negative_third_party_headers`).
+- A unit that specializes one function or one member of the standard library's,
+  `std::forward<T>` or `std::array<T, 3>::size`, is refused at it, since the
+  library's other functions call it. `std::swap` of a class or an enumeration
+  may be specialized (DECLCOVER-031, `negative_own_specializations`).
 - A unit with C++L for an Apple system is compiled with the SDK that
   `-isysroot` names. With `-c` or `-S`, and in a link checked against imported
   records, 1.0.0 and 1.1.0 left the option out of that compile, as if it named

@@ -11,6 +11,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "decompositions.hpp"
+#include "implementation_entities.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
@@ -277,24 +278,12 @@ bool called_as_operator(CXCursor call, CXCursor callee) {
     return !children.empty() && clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr;
 }
 
-// Whether `callee` is a `const` subscript of a class of namespace `std`, as
-// `s[i]` of a `std::span` is: it selects an element and, as the library
-// defines it, leaves its object as it was.
+// Whether `callee` is a `const` subscript of a class of the library's, as `s[i]`
+// of a `std::span` is: it selects an element and, as the library defines it,
+// leaves its object as it was.
 bool library_const_subscript(CXCursor callee) {
-    if (clang_CXXMethod_isConst(callee) == 0 || take(clang_getCursorSpelling(callee)) != "operator[]") {
-        return false;
-    }
-    std::string outermost;
-    CXCursor parent = clang_getCursorSemanticParent(callee);
-    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(parent) != CXCursor_TranslationUnit &&
-                             clang_Cursor_isNull(parent) == 0;
-         ++depth) {
-        if (clang_getCursorKind(parent) == CXCursor_Namespace) {
-            outermost = take(clang_getCursorSpelling(parent));
-        }
-        parent = clang_getCursorSemanticParent(parent);
-    }
-    return outermost == "std" && clang_getCursorKind(parent) == CXCursor_TranslationUnit;
+    return clang_CXXMethod_isConst(callee) != 0 && take(clang_getCursorSpelling(callee)) == "operator[]" &&
+           library_entity(callee);
 }
 
 } // namespace
