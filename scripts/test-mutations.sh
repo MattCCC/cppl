@@ -646,6 +646,22 @@ assumed-storage-signature	clang/src/asserting_attributes.cpp	name.has_value() ? 
 assumed-storage-body	clang/src/body_entry.cpp	storage = assumed_storage(scanned, invariant_prefix)	storage = assumed_storage(clang_getNullCursor(), invariant_prefix)	^negative_assumed_storage$
 assumed-storage-in-an-unsafe-block	clang/src/assumed_storage.cpp	if (unsafe_marker_of(cursor, *scan.prefix).has_value()) {	if (false && unsafe_marker_of(cursor, *scan.prefix).has_value()) {	^negative_assumed_storage$
 assumed-storage-not-deduced	clang/src/assumed_storage.cpp	designated.kind != CXType_Invalid && clang_equalTypes(designated, type) == 0	designated.kind != CXType_Invalid	^e2e_lambda_statements$
+packed-members-body	clang/src/body_entry.cpp	misaligned_storage(scanned, invariant_prefix)	misaligned_storage(clang_getNullCursor(), invariant_prefix)	^negative_packed_members$
+packed-members-lambda-body	clang/src/body_entry.cpp	refused = misaligned_storage(lambda_body, invariant_prefix);	refused = std::nullopt;	^negative_packed_members$
+packed-members-specification	clang/src/misaligned_storage.cpp	if (generated(function)) {	if (false && generated(function)) {	^negative_packed_members$
+packed-members-argument	clang/src/misaligned_storage.cpp	bound(argument, clang_getArgType(function, static_cast<unsigned>(parameter)));	by_name(argument);	^negative_packed_members$
+packed-members-argument-left-out	clang/src/misaligned_storage.cpp	if (parameter >= 0 && is_default_argument(argument)) {	if (false && parameter >= 0 && is_default_argument(argument)) {	^negative_packed_members$
+packed-members-object	clang/src/misaligned_storage.cpp	handed(parts.front());	by_name(parts.front());	^negative_packed_members$
+packed-members-capture	clang/src/misaligned_storage.cpp	bound(initializer, clang_getCursorType(clang_getCursorReferenced(part)));	by_name(initializer);	^negative_packed_members$
+packed-members-range	clang/src/misaligned_storage.cpp	handed(parts[at]);	by_name(parts[at]);	^negative_packed_members$
+packed-members-choice	clang/src/misaligned_storage.cpp	return otherwise.alignment < taken.alignment ? otherwise : taken;	return otherwise.alignment < taken.alignment ? taken : otherwise;	^negative_packed_members$
+packed-members-variable	clang/src/misaligned_storage.cpp	declared_alignment(declaration, whole), declaration	declared_alignment(declaration, whole) > 0 ? whole : whole, declaration	^negative_packed_members$
+packed-members-base	clang/src/misaligned_storage.cpp	return search.whole;	return whole;	^negative_packed_members$
+packed-members-value	clang/src/misaligned_storage.cpp	return same_type(type, from) && !reads_value(expression, operand) ? of(operand) : whole;	return same_type(type, from) ? of(operand) : whole;	^negative_packed_members$
+packed-members-copy	clang/src/misaligned_storage.cpp	runs_nothing(clang_getCursorType(call), false);	clang_isPODType(clang_getCanonicalType(clang_getCursorType(call))) != 0;	^negative_packed_members$
+packed-members-created	clang/src/misaligned_storage.cpp	creates(clang_getCursorType(call), call);	static_cast<void>(call);	^negative_packed_members$
+packed-members-created-in-a-list	clang/src/misaligned_storage.cpp	creates(type, list);	static_cast<void>(list);	^negative_packed_members$
+packed-members-created-by-a-constructor	clang/src/misaligned_storage.cpp	creates(object_, body);	static_cast<void>(body);	^negative_packed_members$
 openmp-variant-directive	compiler/driver/src/call_variants.cpp	return rest.starts_with("omp") && rest.contains("variant");	return rest.starts_with("omp declare") && rest.contains("variant");	^negative_openmp_variants$
 openmp-variant-attribute	compiler/driver/src/call_variants.cpp	if (openmp && variant) {	if (openmp && variant && false) {	^negative_openmp_variants$
 openmp-variant-by-the-macro	compiler/driver/src/call_variants.cpp	#if __has_cpp_attribute(omp::directive)	#if defined(_OPENMP)	^negative_openmp_variants$

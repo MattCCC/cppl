@@ -15,6 +15,7 @@
 #include "function_try.hpp"
 #include "ghost.hpp"
 #include "lowering.hpp"
+#include "misaligned_storage.hpp"
 #include "noexcept_bodies.hpp"
 #include "out_parameters.hpp"
 #include "places.hpp"
@@ -188,6 +189,9 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         if (!refused) {
             refused = assumed_storage(lambda_body, invariant_prefix);
         }
+        if (!refused) {
+            refused = misaligned_storage(lambda_body, invariant_prefix);
+        }
         if (refused) {
             function.body_rejection = std::move(*refused);
             return;
@@ -258,6 +262,13 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // So is a promise of what storage is reached by or how it is aligned, which
     // the compiler believes (SPEC.md DECLCOVER-021).
     if (std::optional<std::string> storage = assumed_storage(scanned, invariant_prefix)) {
+        function.body_rejection = std::move(*storage);
+        return;
+    }
+    // So are a reference and a pointer to storage that lies where its type does
+    // not allow, and a call of a member function on it (SPEC.md
+    // DEFINEDBEHAVIOR-011).
+    if (std::optional<std::string> storage = misaligned_storage(scanned, invariant_prefix)) {
         function.body_rejection = std::move(*storage);
         return;
     }

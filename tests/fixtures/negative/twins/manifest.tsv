@@ -512,6 +512,7 @@ covered	element_spellings.cpp	negative/element_spellings/false_contracts.cpp	neg
 covered	element_spellings_unrefined.cpp	negative/element_spellings/unfollowed.cpp	negative/element_spellings.sh	-	-
 covered	index_spellings.cpp	negative/index_spellings/false_contracts.cpp	negative/index_spellings.sh	-	-
 covered	assumed_storage.cpp	negative/assumed_storage/bodies.cpp	negative/assumed_storage.sh	-	-
+covered	packed_members.cpp	negative/packed_members/handed_on.cpp	negative/packed_members.sh	-	-
 covered	openmp_variants.cpp	negative/openmp_variants/declared.cpp	negative/openmp_variants.sh	-	-
 covered	own_specializations.cpp	negative/own_specializations/classes.cpp	negative/own_specializations.sh	-	-
 covered	unsafe_reach.cpp	negative/unsafe_reach/calls.cpp	negative/unsafe_reach.sh	-	-
