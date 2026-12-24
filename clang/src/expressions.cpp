@@ -68,6 +68,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     if (depth > kMaxExpressionDepth) {
         return unsupported_expression(cursor, "expression nests deeper than the bridge allows");
     }
+    if (std::optional<std::string> refused = volatile_read_refusal(cursor)) {
+        return unsupported_expression(cursor, std::move(*refused));
+    }
     // A selection the route being lowered evaluates one arm of is that arm, or
     // the constant no expression writes (statements.hpp `ChosenArm`).
     if (const ChosenArm* chosen = signature.chosen != nullptr ? chosen_for(*signature.chosen, cursor) : nullptr) {
@@ -429,9 +432,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                     return std::move(*promoted);
                 }
             }
-            return unsupported_expression(cursor, "implicit conversion from '" + take(clang_getTypeSpelling(nested)) +
-                                                      "' to '" + take(clang_getTypeSpelling(outer)) +
-                                                      "' is not modeled");
+            return unsupported_expression(cursor, implicit_conversion_refusal(outer, nested));
         }
         return build_expression(*inner, signature, locals, depth + 1);
     }

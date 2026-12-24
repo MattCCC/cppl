@@ -500,6 +500,7 @@ covered	array_parameters.cpp	negative/array_parameters.cpp	negative/pointer_spel
 covered	element_spellings.cpp	negative/element_spellings/false_contracts.cpp	negative/element_spellings.sh	-	-
 covered	element_spellings_unrefined.cpp	negative/element_spellings/unfollowed.cpp	negative/element_spellings.sh	-	-
 covered	container_refinements.cpp	negative/container_refinements/changed.cpp	negative/container_refinements.sh	-	-
+covered	volatile_storage.cpp	negative/volatile_storage/reads.cpp	negative/volatile_storage.sh	-	-
 covered	refinement_index_resolution.cpp	negative/refinement_index_wrong_static.cpp	e2e/refinement_index_resolution.sh	-	-
 covered	refinement_index_updates.cpp	negative/refinement_index_updates.cpp	e2e/refinement_index_resolution.sh	-	-
 covered	quantified_witnesses.cpp	negative/quantified_witnesses.cpp	e2e/existential.sh	-	-

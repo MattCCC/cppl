@@ -3192,7 +3192,11 @@ comma-proposition-of-a-proof	clang/src/stated_commas.cpp	name.starts_with(select
 comma-proposition-of-a-loop	clang/src/stated_commas.cpp	found.selection->specification_prefix + "invariant_"	found.selection->specification_prefix + "variant_"	^negative_comma_propositions$
 comma-proposition-loop-form	clang/src/stated_commas.cpp	form == forms.end() ? source::ProjectionShape{} : form->shape, true);	form == forms.end() || true ? source::ProjectionShape{} : form->shape, true);	^negative_comma_propositions$
 existential-defined-some-value	compiler/obligations/src/generate_propositions.cpp	required = named ? std::move(*some) : kernel::Proposition::disjunction(std::move(*every), std::move(*some));	required = named ? std::move(*some) : std::move(*every);	^e2e_repeated_clauses$
-clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0;	false;	^e2e_pointer_clauses$
+clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0);	false);	^e2e_pointer_clauses$
+volatile-read-refused	clang/src/conversions.cpp	(clang_isVolatileQualifiedType(inner) == 0 &&	(true &&	^negative_(volatile_storage|global_constants)$
+volatile-read-without-a-node-refused	clang/src/expressions.cpp	refused = volatile_read_refusal(cursor)) {	refused = std::optional<std::string>{}) {	^negative_volatile_storage$
+volatile-update-refused	clang/src/writes.cpp	refused = volatile_read_refusal(target)) {	refused = std::optional<std::string>{}) {	^negative_volatile_storage$
+volatile-by-its-access	clang/src/conversions.cpp	clang_getCanonicalType(clang_getCursorType(expression));	clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(expression)));	^negative_volatile_storage$
 typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(N{"value", 0, {a}}, N{"value", 0, {b}})	relations.path(N{"value", 0, {a}}, N{"value", 0, {a}})	^(unit_evidence_test|e2e_typed_laws)$
 typed-law-strict-order-numeric	compiler/driver/src/math_typed.cpp	n.tag == "le" || n.tag == "lt" ||	n.tag == "le" ||	^e2e_typed_laws$
 typed-law-boolean-cases	compiler/artifact/src/evidence_inductive.cpp	for (const auto* truth : {"top", "bottom"})	for (const auto* truth : {"top", "top"})	^(unit_evidence_test|e2e_typed_laws)$
