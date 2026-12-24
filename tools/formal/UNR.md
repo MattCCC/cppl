@@ -1419,6 +1419,35 @@ cannot throw, and links it. A probe that logged each request, release and
 comparison, undisturbed and with each request refused, found the same events in
 28 pairs of runs with clang and libc++ and with g++ 13.3 and libstdc++.
 
+### What is proved of the special members
+
+The abstract machine copies, moves and ends a whole value in one step, and a
+Box holds its object there. `NativeUnrSpecialLibrary` writes the same as C++
+says it, member by member in the order of declaration, over objects in cells: a
+Box holds the address of the cell where its object lies.
+`NativeUnrSpecialSource` reads the special members that Box, Acceptance,
+Context and OrderedTable write themselves from `box.hpp`, `check.hpp`,
+`context.hpp` and `ordered_table.hpp`, and `kernel_special` runs them.
+
+`NativeUnrSpecialGoals.stands` relates a value of the abstract machine to an
+object in cells and the cells that object owns, and `NativeUnrSpecialValues.lies`
+is the same relation with the induction the proofs go by (`stands_lies`,
+`lies_stands`). On every platform:
+
+| Operation | Theorem | What it says |
+| --- | --- | --- |
+| `get`, `*`, `->` and `get_if` of a Box | `NativeUnrSpecialCopy.access_goal_holds` | The object, or the exception of an empty Box. Nothing is asked and nothing changes. |
+| Copy | `NativeUnrSpecialCopy.clone_goal_holds`, `copy_goal_holds` | The copy asks for what the abstract copy asks for, in the same order. It has cells of its own, and where a request is refused the storage is as it was. |
+| Move into a new object | `NativeUnrSpecialMove.take_goal_holds` | The new object is the old one, and the source keeps what the text of its class leaves, or the standard and libstdc++ for a type of the library. |
+| What a move leaves | `NativeUnrSpecialValues.left_goal_holds` | It stands for what the abstract machine leaves, and owns no cell. |
+| Move assignment | `NativeUnrSpecialGive.give_goal_holds`, `settle_goal_holds` | From a temporary, and from an object that is not in the target nor the target in it: the target holds the source, and the cells the target owned are given back. |
+| Assignment to itself | `NativeUnrSpecialGive.self_goal_holds` | Nothing is asked and nothing changes, for a copy and for a move. |
+| End | `NativeUnrSpecialEnd.end_goal_holds` | The cells the object owns are given back, and no others. |
+| Comparison of two values | `NativeUnrSpecialValues.compared_goal_holds` | The comparison of the abstract machine is the comparison member by member that says why it stops. |
+
+`NativeUnrSpecialCode.table_called` carries the contracts of the members of a
+table over to this machine.
+
 ## Object-code evidence
 
 Run `bash tools/formal/verify_native_unr_arm.sh` from the repository root
@@ -1464,8 +1493,8 @@ The three relations between a host and the model are recorded as discharged in
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
 `AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer`,
 `AuditUnrBufferRuns`, `AuditUnrTable`, `AuditUnrTableRuns`,
-`AuditUnrTableKernel`, `AuditUnrOpaque`, `AuditUnrMarks`, `AuditUnrNesting`,
-`AuditUnrStopped`,
+`AuditUnrTableKernel`, `AuditUnrSpecial`, `AuditUnrOpaque`,
+`AuditUnrMarks`, `AuditUnrNesting`, `AuditUnrStopped`,
 `AuditAddressSpace` and `AuditMembers`. New statements are reviewed through the
 ordinary lock process. The full formal, native, replay and completion gates on a
 recorded release commit are still required.
