@@ -124,8 +124,8 @@ Theorem single_reservation : forall x,
     peel (quantified ts Q) (evidence c) (S (max_term_depth (limits c))) = (ts,Q,e) /\
     fixed_placement x (machine c) ts Q.
 Proof.
-  intros x (ts & Q & e & N & l & ctx & q & k & lim & g & m & result & gl & ga & last & a &
-    Goal & _ & Peel & _ & _ & _ & _ & _ & _ & _ & _ & Reserve) Live c.
+  intros x (ts & Q & e & N & l & w & ctx & q & k & lim & g & m & result & gl & ga & last & a &
+    Goal & _ & Peel & _ & _ & _ & _ & _ & _ & _ & _ & _ & Reserve) Live c.
   exists ts,Q,e. split;[exact Goal|]. split;[exact Peel|].
   exact (place_once _ _ _ _ _ _ _ _ Live (Reserve (reserved_range x) (cover_valid _))).
 Qed.
