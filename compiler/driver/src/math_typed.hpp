@@ -132,9 +132,10 @@ struct TypedLaws {
     // RFC 0066. The Laws of the unit as written, by name.
     std::map<std::string, const Node*> written;
     // SCHEMA-096. The claims of typed quotients and lifts, written as Laws,
-    // and the names of the claims of every quotient and lift (SCHEMA-040).
+    // and the names of the claims of every quotient and lift with the place of
+    // the declaration that states each (SCHEMA-040).
     std::deque<Node> stated;
-    std::set<std::string, std::less<>> claimed;
+    std::map<std::string, std::size_t, std::less<>> claimed;
     // Makes a proven Law citable by its name.
     void publish(const Node& law, std::size_t position);
     // SCHEMA-098. A Law of the unit that is no typed claim, as a body cites it.
@@ -149,8 +150,11 @@ struct TypedLaws {
         std::string refusal{};
     };
     std::multimap<std::string, Untyped, std::less<>> untyped;
-    // Where the Law begins whose body is being checked.
+    // Where the declaration begins that is being checked.
     std::size_t horizon{};
+    // SCOPE-001. The names of declarations that its proof does not see and does
+    // not take for its own.
+    Names hidden;
     // math_citation.cpp. Whether a name is evidence as an earlier Law. One
     // that is no typed claim yet becomes one here, or is refused with the
     // reason. `citing` is the Law whose body names it.

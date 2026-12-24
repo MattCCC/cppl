@@ -780,4 +780,17 @@ struct EvidenceCandidates {
                                                      const std::optional<ClassScope>& owner);
 [[nodiscard]] std::string proof_identity(const Syntax& syntax, const ProofDeclaration& proof);
 
+// The path of the innermost namespace that holds `offset`, empty at global scope.
+[[nodiscard]] std::vector<NamespaceStep> namespace_path(const Syntax& syntax, std::size_t offset);
+
+// Whether a declaration in the namespace `path` sees the members of `other`:
+// `other` is `path` or a namespace enclosing it, or is reached from one of those
+// only through unnamed and inline namespaces.
+[[nodiscard]] bool sees(const std::vector<NamespaceStep>& path, const std::vector<NamespaceStep>& other);
+
+// Whether what the `{` at `brace` holds stands at namespace scope where the
+// brace itself does, as in a namespace, a linkage specification or an export
+// block.
+[[nodiscard]] bool keeps_namespace_scope(const std::vector<Token>& tokens, std::size_t brace);
+
 } // namespace cppl::frontend

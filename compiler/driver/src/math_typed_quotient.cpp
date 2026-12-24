@@ -129,7 +129,7 @@ struct Declaration {
     // never assumed. `meaning` says what it states.
     void state(Node law, const std::string& meaning) {
         const Node& stated = laws.stated.emplace_back(std::move(law));
-        laws.claimed.insert(stated.text);
+        laws.claimed.emplace(stated.text, laws.horizon);
         check(!laws.positions.contains(stated.text), stated,
               "an earlier Law has the name of a claim that '" + node.text + "' states (SCHEMA-040)");
         const auto sequent = declared_sequent(stated);

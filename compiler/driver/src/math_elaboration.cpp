@@ -18,8 +18,13 @@ namespace cppl::driver::math::detail {
 namespace {
 constexpr std::size_t maximum_text = 65536;
 
+// Whether the text of a node names a declaration or a binding.
+bool refers(const Node& node) {
+    return node.form == Form::Name || node.form == Form::Apply || node.form == Form::Arm || node.form == Form::Member;
+}
+
 void check_order(const Node& node, const std::set<std::string>& later, const std::set<std::string>& earlier) {
-    if (node.form == Form::Name || node.form == Form::Apply || node.form == Form::Arm || node.form == Form::Member)
+    if (refers(node))
         check(!later.contains(node.text), node, "forward or recursive reference");
     if (node.form == Form::Binder)
         check(!later.contains(node.text) && !earlier.contains(node.text), node, "ambiguous binder");
@@ -74,6 +79,16 @@ std::string construct(const Node& node) {
 void check(bool valid, const Node& node, const std::string& reason) {
     if (!valid)
         reject(node, reason);
+}
+void check_scope(const Node& node, const Names& hidden) {
+    if (hidden.contains(node.text)) {
+        if (node.form == Form::Binder)
+            reject(node, "ambiguous binder");
+        if (refers(node))
+            reject(node, "a declaration of a namespace is found only in it and in those within it (SCOPE-001)");
+    }
+    for (const auto& child : node.parts)
+        check_scope(child, hidden);
 }
 std::string independence_name(const std::string& definition, std::size_t ordinal) {
     return definition + "Independent" + (ordinal > 1 ? std::to_string(ordinal) : std::string{});

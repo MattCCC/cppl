@@ -2,6 +2,7 @@
 
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "recognizer_state.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -84,16 +85,6 @@ std::optional<std::vector<NamespaceStep>> namespace_opened(const std::vector<Tok
     return steps;
 }
 
-std::vector<NamespaceStep> namespace_path(const Syntax& syntax, std::size_t offset) {
-    // Namespaces nest, so the last one opened around the offset is innermost.
-    for (const NamespaceScope& scope : std::views::reverse(syntax.namespaces)) {
-        if (scope.body.offset <= offset && offset < scope.body.end()) {
-            return scope.path;
-        }
-    }
-    return {};
-}
-
 static std::optional<std::size_t> refinement_candidate(const Syntax& syntax,
                                                        const std::vector<std::string_view>& qualifier, bool global,
                                                        std::string_view name, std::size_t offset, bool indexed_only) {
@@ -143,9 +134,28 @@ std::optional<std::size_t> validation_candidate(const Syntax& syntax, std::strin
 
 namespace cppl::frontend {
 
+std::vector<NamespaceStep> namespace_path(const Syntax& syntax, std::size_t offset) {
+    // Namespaces nest, so the last one opened around the offset is innermost.
+    for (const NamespaceScope& scope : std::views::reverse(syntax.namespaces)) {
+        if (scope.body.offset <= offset && offset < scope.body.end()) {
+            return scope.path;
+        }
+    }
+    return {};
+}
+
+bool sees(const std::vector<NamespaceStep>& path, const std::vector<NamespaceStep>& other) {
+    const auto parted = std::ranges::mismatch(path, other, {}, &NamespaceStep::name, &NamespaceStep::name);
+    return std::all_of(parted.in2, other.end(), [](const NamespaceStep& step) { return step.transparent; });
+}
+
+bool keeps_namespace_scope(const std::vector<Token>& tokens, std::size_t brace) {
+    return detail::recognizer::scope_kind_before(tokens, brace) == detail::recognizer::ScopeKind::Namespace;
+}
+
 std::string proof_identity(const Syntax& syntax, const ProofDeclaration& proof) {
     std::string result;
-    for (const NamespaceStep& step : detail::namespace_path(syntax, proof.name_span.offset)) {
+    for (const NamespaceStep& step : namespace_path(syntax, proof.name_span.offset)) {
         result += step.name + "::";
     }
     if (proof.owner) {
@@ -164,7 +174,7 @@ EvidenceCandidates evidence_candidates(const Syntax& syntax, const ProofStatemen
             names.emplace_back(step);
         }
     }
-    const auto here = detail::namespace_path(syntax, use.reference_span.offset);
+    const auto here = namespace_path(syntax, use.reference_span.offset);
     EvidenceCandidates found;
     // A member proof requires the object of its actual class. Keep an
     // inaccessible member only to explain a missing receiver.
@@ -201,7 +211,7 @@ EvidenceCandidates evidence_candidates(const Syntax& syntax, const ProofStatemen
         for (std::size_t i = 0; i < syntax.proofs.size(); ++i) {
             const auto& proof = syntax.proofs[i];
             if (proof.name == use.reference && !proof.owner && !(qualified && proof.inline_law) &&
-                detail::spells(detail::namespace_path(syntax, proof.name_span.offset), around, names)) {
+                detail::spells(namespace_path(syntax, proof.name_span.offset), around, names)) {
                 found.proofs.push_back(i);
             }
         }
@@ -209,7 +219,7 @@ EvidenceCandidates evidence_candidates(const Syntax& syntax, const ProofStatemen
         for (std::size_t i = 0; !qualified && i < syntax.laws.size(); ++i) {
             const auto& law = syntax.laws[i];
             if (law.name == use.reference && !law.owner &&
-                detail::spells(detail::namespace_path(syntax, law.name_span.offset), around, names)) {
+                detail::spells(namespace_path(syntax, law.name_span.offset), around, names)) {
                 found.laws.push_back(i);
             }
         }

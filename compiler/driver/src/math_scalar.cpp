@@ -314,7 +314,7 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
     Scalar encoder{*this, obligations};
     const auto publish = [&](const std::string& name, N role) {
         if (n.form != Form::Schema)
-            claimed.insert(name);
+            claimed.emplace(name, horizon);
         obligations::Obligation law;
         law.subject = name;
         law.range = {location, span};
@@ -394,6 +394,7 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
             for (const auto& arg : step.arguments) {
                 const auto actual = parse_argument(stream.spelling(arg.span));
                 refuse_literals(actual);
+                detail::check_scope(actual, hidden);
                 edge.parts.push_back(encoder.expr(actual));
             }
         check(proof->body.offset == span.end() && proof->body.end() <= stream.text().size(), n,

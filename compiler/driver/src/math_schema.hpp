@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -17,6 +19,7 @@ struct Error final : std::runtime_error {
           line(at),
           offset(byte) {}
 };
+using Names = std::set<std::string, std::less<>>;
 enum class Form : std::uint8_t {
     Name,
     Number,

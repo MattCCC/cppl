@@ -823,6 +823,23 @@ the same members, or the same keys with the same values. No operation builds or
 changes a collection, and none is related to a container such as `std::vector` by its
 type; state such a relation as a proposition (`SPEC.md` CXXTYPE-016).
 
+A definition for these Laws stands at namespace scope, in a namespace too. The same
+holds for an inductive type, a structure, a quotient and a lift. A Law finds the
+definitions of its own namespace and of the namespaces around it:
+
+```cpp
+namespace geometry {
+@def doubled(@N x) : @N = x + x;
+
+law doubled_sum(@N x, @N y)
+    proves (doubled(x) + y == y + doubled(x));
+}
+```
+
+No Law outside `geometry` can name `doubled`. The names of these declarations are
+still distinct in the whole unit, and no parameter or bound variable takes one
+(`SPEC.md` SCOPE-001, SCHEMA-018).
+
 There is no implicit conversion from an unbounded mathematical result to a
 machine result. Signed overflow and invalid memory operations remain proof
 obligations, even when an idealized mathematical identity would hold.
