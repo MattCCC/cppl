@@ -1486,7 +1486,8 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   the kernel. Until now a record of an interface served only where the
   automation wrote the same certificate, so a Law with a written proof was
   proven again in each unit. The statement has to be the same with every
-  definition unfolded, and a refusal says why a claim was not taken. An
+  definition unfolded, and a refusal says why a claim was not taken. Two Laws
+  whose proofs give the same claim are each found under their own name. An
   interface holds at most 16 MiB of evidence of Laws. It records the Laws of
   its own source file before those of the headers, and a Law only with all that
   its proof names. It names each Law that it has no room for: a unit that states

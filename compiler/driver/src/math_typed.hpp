@@ -89,7 +89,7 @@ struct TypedLaws {
     const frontend::Syntax& source_syntax;
     const obligations::Imports* interfaces;
     // The records of the imported interfaces by the identity of what they
-    // prove, and by the name of the Law that they are recorded for.
+    // prove, and by the name of each Law that they are recorded for.
     std::map<std::string, const obligations::ImportedLaw*> candidates;
     std::multimap<std::string, const obligations::ImportedLaw*> recorded;
     std::map<std::string, const Node*> structures;

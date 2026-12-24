@@ -47,8 +47,9 @@ struct ExportedLaws {
                                          std::string_view unit);
 
 // The laws that the interface of a library records of those which the
-// interfaces of its units do, under the same bounds. One record of a law that
-// two units proved is enough: whoever states it checks whichever is kept.
+// interfaces of its units do, under the same bounds. One record of a statement
+// that two units proved is enough, since whoever states it checks whichever is
+// kept. It has the names that both give it.
 [[nodiscard]] ExportedLaws joined_laws(const std::vector<const artifact::Interface*>& units);
 
 // Gives `recorded` the laws, and the names of those left out.

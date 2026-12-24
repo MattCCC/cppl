@@ -36,7 +36,7 @@ claims() {
     grep -c "law proposition '$1' at " "$2" || true
 }
 records() {
-    grep -c "^law [0-9a-f]* $1\$" "$2" || true
+    grep -cE "^(law [0-9a-f]*|also) $1\$" "$2" || true
 }
 # same LAW EXPECTED ACTUAL: two numbers of claims.
 same() {
@@ -53,11 +53,17 @@ proven user
 # Each claim of a Law comes from the interface, once, and so do those of the two
 # Laws that a proof of another names and this unit does not state.
 taken=0
-for law in strong image_of_image image_exists every_light twice_wider scaled scaled_by_each wider; do
+for law in strong image_of_image image_there image_there_too image_once image_exists every_light twice_wider scaled \
+    scaled_by_each wider; do
     same "$law" "$(records "$law" provider.cppli)" "$(claims "$law" user.report)"
     taken=$((taken + $(records "$law" provider.cppli)))
 done
 [ "$(records strong provider.cppli)" -gt 3 ] || fail "the proof of 'strong' has no claims of its own"
+# One claim is recorded for two Laws, and another for a Law and a step of one.
+grep -A 1 '^law [0-9a-f]* image_there$' provider.cppli | grep -Fxq 'also image_there_too' ||
+    fail "'image_there' and 'image_there_too' have a claim each"
+grep -A 1 '^law [0-9a-f]* image_of_image$' provider.cppli | grep -Fxq 'also image_once' ||
+    fail "'image_once' has a claim of its own"
 same "wider in the interface" 1 "$(records wider provider.cppli)"
 # A Law that is no typed claim in the unit that proves it is none here either.
 # The interface has a claim of each of them for the body that cites it, which
@@ -110,7 +116,7 @@ grep -q '^{' "$algebra" && ! grep -q '^{' algebra_user.cpp || fail "the Laws of 
     --cppl-emit-evidence=algebra_user.ev
 proven algebra_user
 all=$(grep -c '^PROVEN ' algebra_provider.report)
-same "in the interface of the header" "$all" "$(grep -c '^law ' algebra.cppli)"
+same "in the interface of the header" "$all" "$(grep -cE '^(law|also) ' algebra.cppli)"
 same "from the interface of the header" "$all" "$(grep -c 'typed Law imported from algebra.cppli' algebra_user.ev)"
 same "without the header" "$all" "$(grep -c '^PROVEN ' algebra_user.report)"
 
@@ -125,7 +131,7 @@ proven library_provider
 grep -Fxq 'omits group_cancel_right' library.cppli || fail "the interface has room for every Law"
 sed -nE "s/^PROVEN obligation .*: law proposition '([^']*)' at .*/\1/p" library_provider.report | sort -u > laws
 {
-    sed -nE 's/^(law [0-9a-f]*|omits) //p' library.cppli
+    sed -nE 's/^(law [0-9a-f]*|also|omits) //p' library.cppli
     grep -o "15:law proposition [0-9]*:[^ ]* (at [^)]*) 21:definitional-equality" library_provider.ev |
         sed -E 's/^15:law proposition [0-9]*:([^ ]*) .*/\1/'
 } | sort -u | diff laws - || fail "a Law is left out in silence"
@@ -174,6 +180,7 @@ other() {
 }
 refuse changed_premise "$(typed image_of_image)" "$(other image_of_image)" "$with"
 refuse stronger_conclusion "$(typed image_of_image)" "$(other image_of_image)" "$with"
+refuse shared_claim "$(typed image_there_too)" "$(other image_there_too)" "$with"
 refuse changed_definition "$(typed strong)" "$(other strong)" "$with"
 refuse changed_domain "$(typed strong)" "$(other strong)" "$with"
 refuse other_parameters "law 'widened' is not proven" "$(other widened)" "$with"
@@ -208,6 +215,18 @@ changed() {
     { cat body; echo "checksum ${hash%% *}"; } > "$2"
 }
 
+# The names of a claim only say for which Laws it is asked. The claims of
+# 'strong' prove this Law of another name by what they state, and that of
+# 'every_light' does not.
+changed '{ print } / strong$/ { print "also course_of_values" }' renamed.cppli
+"$cppl" -std=c++20 -c other_name.cpp -o renamed.o --cppl-import-interface=renamed.cppli --cppl-emit-evidence=renamed.ev
+proven renamed
+same course_of_values "$(records strong provider.cppli)" "$(claims course_of_values renamed.report)"
+changed '{ print } / every_light$/ { print "also course_of_values" }' misnamed.cppli
+refuse other_name "$(typed course_of_values)" \
+    "the claim of 'course_of_values' in 'misnamed.cppli' states another proposition (SCHEMA-100)" \
+    --cppl-import-interface=misnamed.cppli
+
 # A Law that an interface leaves out proves nothing. The refusal names the Law,
 # the interface, the bound and the rule, whether the unit reads the Law as a
 # mathematical one, by a scalar certificate, through its concrete form or as C++.
@@ -222,7 +241,7 @@ refuse other_words "law 'bits_of_words' is not proven" "$(left_out bits_of_words
 "$cppl" -std=c++20 -c left_out.cpp -o held.o --cppl-import-interface=library.cppli \
     --cppl-import-interface=algebra.cppli --cppl-emit-evidence=held.ev
 proven held
-changed '/^(law|evidence) / { next } { print }
+changed '/^(law|also|evidence) / { next } { print }
     END { print "omits scaled\nomits scaled_by_each\nomits strong\nomits twice_wider" }' full.cppli
 full=--cppl-import-interface=full.cppli
 refuse user "$(typed strong)" "$(left_out strong full.cppli)" "$full"

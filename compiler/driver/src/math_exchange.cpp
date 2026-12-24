@@ -44,13 +44,12 @@ struct Issued {
     kernel::ProofTerm proof;
 };
 
-std::string about(const obligations::ImportedLaw& record, const std::string& finding) {
-    return "the claim of '" + record.record.name + "' in '" + artifact::displayed(record.origin) + "' " + finding +
-           " (SCHEMA-100)";
+std::string about(const std::string& law, const obligations::ImportedLaw& record, const std::string& finding) {
+    return "the claim of '" + law + "' in '" + artifact::displayed(record.origin) + "' " + finding + " (SCHEMA-100)";
 }
 
 [[noreturn]] void damaged(const obligations::ImportedLaw& record) {
-    throw ProofFailure(about(record, "is damaged"));
+    throw ProofFailure(about(record.record.name, record, "is damaged"));
 }
 
 // The claim of a record, or nothing where the Law was not read as a typed one.
@@ -73,6 +72,7 @@ std::optional<Issued> issued(const obligations::ImportedLaw& record) {
 // The claim of a Law and those that its certificate names, issued in this unit.
 struct Exchange {
     TypedLaws& laws;
+    const std::string& law;
     const source::SourceRange& range;
     std::vector<obligations::Obligation>& obligations;
     // The claims that it names and those that they name, by the place that each
@@ -109,14 +109,15 @@ struct Exchange {
     }
 
     // Where the claim stands in this unit. One that another names is not issued
-    // twice.
-    std::optional<std::size_t> issue(Issued claim, bool law) {
+    // twice. It is named after the Law where the record is a claim of it, and
+    // else as the record is.
+    std::optional<std::size_t> issue(Issued claim, bool last) {
         if (!artifact::rename_claims(claim.certificate, names))
             damaged(*claim.record);
         obligations::Obligation result;
         result.schema = artifact::encode_schema(claim.certificate);
         result.id = {certificate_identity(result.schema)};
-        if (!law)
+        if (!last)
             for (std::size_t place = 0; place < laws.claims.size(); ++place)
                 if (laws.claims[place].identity == result.id.digest.to_hex() && !obligations.at(place).local_schema)
                     return place;
@@ -132,7 +133,7 @@ struct Exchange {
         if (reduced->goal != claim.goal ||
             (claim.certificate.tag == "law" && !artifact::uniform_schema_proof(claim.goal, claim.proof)))
             damaged(*claim.record);
-        result.subject = claim.record->record.name;
+        result.subject = artifact::claim_of(claim.record->record, law) ? law : claim.record->record.name;
         result.range = range;
         result.schema_origin = claim.record->origin;
         result.goal = std::move(claim.goal);
@@ -198,14 +199,14 @@ std::optional<std::size_t> TypedLaws::exchanged(const frontend::TokenStream& str
     const auto reading = proof::Body{*this, stream, law, location, obligations}.read(sequent, {}).statement.parts;
     for (const auto& claim : records) {
         const Attempt attempt{*this, obligations};
-        Exchange exchange{*this, range, obligations};
+        Exchange exchange{*this, law.text, range, obligations};
         const auto position = exchange.run(claim);
         // The parameters, the premises and the conclusion.
         if (position && std::equal(reading.begin(), reading.begin() + 3, claims.at(*position).statement.parts.begin()))
             return position;
         attempt.undo();
         if (unused.empty())
-            unused = about(*claim.record, position ? "states another proposition" : exchange.obstacle);
+            unused = about(law.text, *claim.record, position ? "states another proposition" : exchange.obstacle);
     }
     return {};
 }
