@@ -5,7 +5,9 @@
 # interface holds, issued again where the Law stands and checked again by the
 # reader and the kernel; without it the unit is refused. A Law that states
 # something else, in an unnamed namespace, under another name or as C++ takes
-# nothing, and an interface that is damaged is refused.
+# nothing, and an interface that is damaged is refused. An interface names each
+# Law that it has no room for, and a unit that states one is refused with that
+# reason.
 set -euo pipefail
 cppl=$1
 fixtures=$2/typed_law_exchange
@@ -90,17 +92,60 @@ diff <(grep -o '^PROVEN obligation [^ ]*' user.report) <(grep -o '^PROVEN obliga
 proven again
 diff <(grep -o '^PROVEN obligation [^ ]*' provider.report) <(grep -o '^PROVEN obligation [^ ]*' again.report)
 
-# The Laws of a header fill an interface. That of the unit is recorded with all
-# that its proof names nevertheless.
+# The Laws of <cppl/algebra.hpp> in a unit without the header and without their
+# proofs: the header with the body of each proof taken out. The interface of a
+# unit that includes the header holds every claim of them, and each is taken.
+algebra=$root/stdlib/include/cppl/algebra.hpp
+"$cppl" -std=c++20 -I"$root/stdlib/include" -c algebra_provider.cpp -o algebra_provider.o \
+    --cppl-emit-interface=algebra.cppli --cppl-emit-evidence=algebra_provider.ev
+proven algebra_provider
+awk '$0 == "#pragma once" { next }
+    $0 == "{" { body = 1; held = held ";"; next }
+    body { if ($0 == "}") body = 0; next }
+    { if (NR > 1) print held; held = $0 }
+    END { print held }' "$algebra" > algebra_user.cpp
+same "the Laws of the header" "$(grep -c '^law ' "$algebra")" "$(grep -c '^law ' algebra_user.cpp)"
+grep -q '^{' "$algebra" && ! grep -q '^{' algebra_user.cpp || fail "the Laws of the header have their proofs"
+"$cppl" -std=c++20 -c algebra_user.cpp -o algebra_user.o --cppl-import-interface=algebra.cppli \
+    --cppl-emit-evidence=algebra_user.ev
+proven algebra_user
+all=$(grep -c '^PROVEN ' algebra_provider.report)
+same "in the interface of the header" "$all" "$(grep -c '^law ' algebra.cppli)"
+same "from the interface of the header" "$all" "$(grep -c 'typed Law imported from algebra.cppli' algebra_user.ev)"
+same "without the header" "$all" "$(grep -c '^PROVEN ' algebra_user.report)"
+
+# The Laws of three headers have more evidence than an interface records. The
+# Law of the unit is recorded with all that its proof names nevertheless. Each
+# of the others is recorded or named as one that is left out, unless its sides
+# are equal by definition, so that every unit proves it.
 "$cppl" -std=c++20 -I"$root/stdlib/include" -c library_provider.cpp -o library_provider.o \
-    --cppl-emit-interface=library.cppli --cppl-emit-evidence=library_provider.ev
+    --cppl-emit-interface=library.cppli --cppl-emit-evidence=library_provider.ev 2> library_provider.err
 proven library_provider
-[ "$(grep -c '^law ' library.cppli)" -lt "$(grep -c '^PROVEN ' library_provider.report)" ] ||
-    fail "the interface records every claim, which tests no choice"
+[ ! -s library_provider.err ] || fail "a warning on the Laws of headers" library_provider.err
+grep -Fxq 'omits group_cancel_right' library.cppli || fail "the interface has room for every Law"
+sed -nE "s/^PROVEN obligation .*: law proposition '([^']*)' at .*/\1/p" library_provider.report | sort -u > laws
+{
+    sed -nE 's/^(law [0-9a-f]*|omits) //p' library.cppli
+    grep -o "15:law proposition [0-9]*:[^ ]* (at [^)]*) 21:definitional-equality" library_provider.ev |
+        sed -E 's/^15:law proposition [0-9]*:([^ ]*) .*/\1/'
+} | sort -u | diff laws - || fail "a Law is left out in silence"
 "$cppl" -std=c++20 -c library_user.cpp -o library_user.o --cppl-import-interface=library.cppli \
     --cppl-emit-evidence=library_user.ev
 proven library_user
 same solutions_agree "$(claims solutions_agree library_provider.report)" "$(claims solutions_agree library_user.report)"
+
+# A Law of the unit's own file that no interface has room for. The unit is
+# verified, and a warning names the Law, which no other unit has with its proof.
+bounds="an interface records at most 16384 claims of laws, with at most 16777216 bytes of evidence in all"
+bounds="$bounds (SPEC.md SCHEMA-100)"
+"$cppl" -std=c++20 -c wide_provider.cpp -o wide_provider.o --cppl-emit-interface=wide.cppli 2> wide_provider.err
+warning="the verification interface leaves out the law 'bits_of_words': $bounds"
+grep -Fxq "wide_provider.cpp:3:5: warning [verification-interface]: $warning" wide_provider.err ||
+    fail "no warning on a Law that does not fit" wide_provider.err
+same "warnings" 1 "$(grep -c 'warning' wide_provider.err)"
+same "small_words in the interface" 1 "$(records small_words wide.cppli)"
+same "bits_of_words in the interface" 0 "$(records bits_of_words wide.cppli)"
+grep -Fxq 'omits bits_of_words' wide.cppli || fail "the interface does not name the Law that it leaves out"
 
 # refuse UNIT ERROR REASON [OPTION]...: the unit is refused with both texts and
 # one error, and leaves no output behind.
@@ -147,9 +192,9 @@ refuse changed_scalar "law 'scaled' is not proven" "$(note scaled)" "$with"
 refuse changed_quantified "law 'scaled_by_each' is not proven" "$(note scaled_by_each)" "$with"
 refuse read_as_cpp "law 'twice_wider' is not proven" "$(note twice_wider)" "$with"
 
-# An interface that was changed after it was written, with its checksum made
-# anew: PROGRAM edits the records, and user.cpp is refused with TEXT.
-damaged() {
+# changed PROGRAM INTERFACE: that of provider.cpp with its records edited after
+# it was written and its checksum made anew.
+changed() {
     sed '$d' provider.cppli > original
     awk "$1" original > body
     if cmp -s original body; then
@@ -160,7 +205,51 @@ damaged() {
     else
         hash=$(shasum -a 256 < body)
     fi
-    { cat body; echo "checksum ${hash%% *}"; } > damaged.cppli
+    { cat body; echo "checksum ${hash%% *}"; } > "$2"
+}
+
+# A Law that an interface leaves out proves nothing. The refusal names the Law,
+# the interface, the bound and the rule, whether the unit reads the Law as a
+# mathematical one, by a scalar certificate, through its concrete form or as C++.
+left_out() {
+    echo "'$2' leaves out the law '$1': $bounds"
+}
+refuse left_out "$(typed group_cancel_right)" "$(left_out group_cancel_right library.cppli)" \
+    --cppl-import-interface=library.cppli
+refuse other_words "law 'bits_of_words' is not proven" "$(left_out bits_of_words wide.cppli)" \
+    --cppl-import-interface=wide.cppli
+# An interface beside it that has room for the Law proves it.
+"$cppl" -std=c++20 -c left_out.cpp -o held.o --cppl-import-interface=library.cppli \
+    --cppl-import-interface=algebra.cppli --cppl-emit-evidence=held.ev
+proven held
+changed '/^(law|evidence) / { next } { print }
+    END { print "omits scaled\nomits scaled_by_each\nomits strong\nomits twice_wider" }' full.cppli
+full=--cppl-import-interface=full.cppli
+refuse user "$(typed strong)" "$(left_out strong full.cppli)" "$full"
+refuse changed_scalar "law 'scaled' is not proven" "$(left_out scaled full.cppli)" "$full"
+refuse changed_quantified "law 'scaled_by_each' is not proven" "$(left_out scaled_by_each full.cppli)" "$full"
+refuse read_as_cpp "law 'twice_wider' is not proven" "$(left_out twice_wider full.cppli)" "$full"
+refuse hidden "$(typed strong)" "a Law in an unnamed namespace takes no claim from an interface (LAW-007)" "$full"
+
+# The interface of a library has the bounds of one unit's. The units come in the
+# order in which the command names their interfaces.
+"$cppl" -std=c++20 -I"$root/stdlib/include" -c provider.cpp -o member.o --cppl-emit-interface=member.cppli
+# library NAME INTERFACE INTERFACE
+library() {
+    "$cppl" --emit-static-lib library_provider.o member.o -o "lib$1.a" "--cppl-import-interface=$2" \
+        "--cppl-import-interface=$3" "--cppl-emit-interface=$1.cppli"
+}
+library last library.cppli member.cppli
+refuse user "$(typed strong)" "$(left_out strong last.cppli)" --cppl-import-interface=last.cppli
+library first member.cppli library.cppli
+"$cppl" -std=c++20 -c user.cpp -o member_user.o --cppl-import-interface=first.cppli --cppl-emit-evidence=member_user.ev
+proven member_user
+diff <(grep -o '^PROVEN obligation [^ ]*' user.report) <(grep -o '^PROVEN obligation [^ ]*' member_user.report)
+
+# damaged PROGRAM ERROR REASON: user.cpp is refused with an interface that was
+# changed so.
+damaged() {
+    changed "$1" damaged.cppli
     refuse user "$2" "$3" --cppl-import-interface=damaged.cppli
 }
 # The automation proves this Law, but the interface is refused: its certificate is

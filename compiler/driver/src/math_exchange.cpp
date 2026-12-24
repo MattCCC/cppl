@@ -15,6 +15,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/interface.hpp"
+#include "cppl/obligations/law_exchange.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "math_proof_body.hpp"
@@ -168,13 +169,15 @@ std::optional<std::size_t> TypedLaws::exchanged(const frontend::TokenStream& str
                                                 const source::SourceRange& range,
                                                 std::vector<obligations::Obligation>& obligations,
                                                 std::string& unused) {
-    if (recorded.empty())
+    const auto left_out = interfaces ? obligations::omitted_law(*interfaces, law.text) : std::string{};
+    if (recorded.empty() && left_out.empty())
         return {};
     const auto [first, last] = recorded.equal_range(law.text);
-    if (first != last && unnamed(source_syntax, range.span.offset)) {
+    if ((first != last || !left_out.empty()) && unnamed(source_syntax, range.span.offset)) {
         unused = "a Law in an unnamed namespace takes no claim from an interface (LAW-007)";
         return {};
     }
+    unused = left_out;
     std::vector<Issued> records;
     std::set<std::string> steps;
     for (auto entry = first; entry != last; ++entry)
@@ -188,7 +191,8 @@ std::optional<std::size_t> TypedLaws::exchanged(const frontend::TokenStream& str
     std::erase_if(records,
                   [&](const Issued& claim) { return steps.contains(claim.record->record.statement.to_hex()); });
     if (records.empty()) {
-        unused = "no imported interface holds a claim of '" + law.text + "' (SCHEMA-100)";
+        if (unused.empty())
+            unused = "no imported interface holds a claim of '" + law.text + "' (SCHEMA-100)";
         return {};
     }
     const auto reading = proof::Body{*this, stream, law, location, obligations}.read(sequent, {}).statement.parts;
@@ -214,7 +218,7 @@ std::size_t TypedLaws::bodiless(const frontend::TokenStream& stream, const Node&
         return *position;
     try {
         const auto position = automatic(stream, law, sequent, location, range, obligations);
-        if (auto& claim = obligations.at(position); recorded.contains(law.text) && unproven(claim))
+        if (auto& claim = obligations.at(position); !unused.empty() && unproven(claim))
             claim.explanation.push_back(std::move(unused));
         return position;
     } catch (const ProofFailure& failure) {

@@ -249,12 +249,20 @@ struct ImportedLaw {
     artifact::LawRecord record;
 };
 
+// A law another translation unit proved and its interface has no room for
+// (SPEC.md SCHEMA-100): why a unit that states it without a proof is refused.
+struct OmittedLaw {
+    std::string origin; // the interface file
+    std::string name;
+};
+
 // Every contract the interfaces a unit imports record, at most one per symbol,
-// and every law.
+// and every law, with the names of those that they leave out.
 struct Imports {
     std::vector<ImportedEntry> entries;
     std::vector<RefusedEntry> refused;
     std::vector<ImportedLaw> laws = {};
+    std::vector<OmittedLaw> omitted = {};
 
     [[nodiscard]] const ImportedEntry* find(std::string_view symbol) const;
     [[nodiscard]] const RefusedEntry* refusal(std::string_view symbol) const;

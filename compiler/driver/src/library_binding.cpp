@@ -5,6 +5,7 @@
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/process.hpp"
 #include "cppl/driver/scratch.hpp"
+#include "cppl/obligations/law_exchange.hpp"
 #include "cppl/source/digest.hpp"
 #include "interface_io.hpp"
 #include "link_binding.hpp"
@@ -243,13 +244,10 @@ std::expected<LibraryInterface, std::string> bind_library(const LibraryOutput& o
     bound.units = units->units.size();
     std::set<std::pair<std::string, std::string>> held;
     std::vector<artifact::Dependency> relies;
+    std::vector<const artifact::Interface*> interfaces;
     for (const BoundInterface* unit : units->units) {
         relies.insert(relies.end(), unit->recorded.relies.begin(), unit->recorded.relies.end());
-        // One record of a law two units proved is enough: whoever states it
-        // checks whichever is kept.
-        for (const artifact::LawRecord& law : unit->recorded.laws) {
-            artifact::record_law(recorded.laws, law);
-        }
+        interfaces.push_back(&unit->recorded);
         for (const artifact::Entry& entry : unit->recorded.entries) {
             held.emplace(entry.symbol, artifact::identify(entry).to_hex());
             artifact::Entry kept = entry;
@@ -269,6 +267,7 @@ std::expected<LibraryInterface, std::string> bind_library(const LibraryOutput& o
             recorded.entries.push_back(std::move(kept));
         }
     }
+    obligations::record_exported(recorded, obligations::joined_laws(interfaces));
     // What a unit of the library rests on that another unit of it records was
     // bound by this link; the rest a link of the library must bind too
     // (SPEC.md BIND-004).

@@ -9,6 +9,7 @@
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
+#include "cppl/source/location.hpp"
 
 #include <optional>
 #include <string>
@@ -17,23 +18,51 @@
 
 namespace cppl::obligations {
 
+// A proven law that an interface leaves out, since it has no room for it.
+struct LeftOutLaw {
+    std::string name;
+    // Where it stands, and whether that is the source file of the unit and not
+    // a header. The laws of a library have neither.
+    source::SourceLocation location{};
+    bool own = false;
+};
+
+// SPEC: SCHEMA-100
+struct ExportedLaws {
+    std::vector<artifact::LawRecord> recorded;
+    std::vector<LeftOutLaw> omitted;
+};
+
 // The laws of `program` another unit may take the proof of: each the kernel
 // accepted, whether an author or the search proved it, with the evidence
 // accepted (`accepted`, one per result) and every trusted law that evidence
-// supposes. A law whose sides are equal by definition is left out, since every
-// unit closes it at once, and so is one past what an interface may record: the
+// supposes. A law whose sides are equal by definition is not among them, since
+// every unit closes it at once. What an interface may record is bounded: the
 // laws that stand in `unit`, its source file, come before those of the headers,
 // and a mathematical law comes with every claim that its proof names (SPEC.md
 // SCHEMA-100). A law left out is proven anew by the unit that states it, or
 // refused there.
-[[nodiscard]] std::vector<artifact::LawRecord> exported_laws(
-    const Program& program, const std::vector<ObligationResult>& results,
-    const std::vector<std::optional<kernel::ProofTerm>>& accepted, std::string_view unit);
+[[nodiscard]] ExportedLaws exported_laws(const Program& program, const std::vector<ObligationResult>& results,
+                                         const std::vector<std::optional<kernel::ProofTerm>>& accepted,
+                                         std::string_view unit);
+
+// The laws that the interface of a library records of those which the
+// interfaces of its units do, under the same bounds. One record of a law that
+// two units proved is enough: whoever states it checks whichever is kept.
+[[nodiscard]] ExportedLaws joined_laws(const std::vector<const artifact::Interface*>& units);
+
+// Gives `recorded` the laws, and the names of those left out.
+void record_exported(artifact::Interface& recorded, ExportedLaws laws);
 
 // SPEC: SCHEMA-100
 // What a report says of a law this unit does not prove, where an imported
-// interface holds the claim of a mathematical law of that name, and this unit
-// states the law in a form that takes no such claim. Otherwise empty.
+// interface has no room for a law of that name. Otherwise empty.
+[[nodiscard]] std::string omitted_law(const Imports& imports, std::string_view name);
+
+// SPEC: SCHEMA-100
+// The same where an imported interface holds the claim of a mathematical law of
+// that name, and this unit states the law in a form that takes no such claim,
+// or where one leaves that law out. Otherwise empty.
 [[nodiscard]] std::string untaken_claim(const Imports& imports, std::string_view name);
 
 } // namespace cppl::obligations

@@ -2803,9 +2803,17 @@ is refused. A mathematical Law that this unit would otherwise state by a
 scalar certificate or prove through its concrete form (SCHEMA-098) is
 asked for too, where the interface holds no other record of it. A Law that
 is read as C++ here takes no such claim, also where only its proof made it
-a mathematical one in the other unit (SCHEMA-008). What an interface holds
-is bounded, and the Laws of the unit's own source file are recorded before
-those of the headers that it includes.
+a mathematical one in the other unit (SCHEMA-008).
+
+An interface, that of a library included, records at most 16384 claims of
+Laws, with at most 16 MiB of evidence in all. The Laws of the unit's own
+source file are recorded before those of the headers that it includes. The
+interface names each Law that it has no room for. A Law whose sides are equal
+by definition may be neither recorded nor named, since every unit proves it.
+A unit that states one of the named Laws without a proof is refused, unless
+another interface holds its claim or the automation proves it. The refusal
+names the Law, the interface, the bound and this rule. The unit that writes
+the interface is warned where a Law of its own source file is left out.
 
 ---
 

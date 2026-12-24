@@ -9,11 +9,14 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/source/digest.hpp"
+#include "cppl/source/location.hpp"
 #include "law_evidence.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -22,9 +25,11 @@
 namespace cppl::obligations {
 namespace {
 
-// A law that the unit may record.
+// A law that an interface may record. Without evidence it is one that no reader
+// would accept the evidence of.
 struct Recordable {
     artifact::LawRecord record;
+    source::SourceLocation location{};
     // It stands in the source file of the unit, not in a header.
     bool own = false;
     // The claims that the certificate of a mathematical law names, by their
@@ -34,20 +39,35 @@ struct Recordable {
     bool step = false;
 };
 
+// Finds the claims that `certificate`, the one of the law at `place`, names
+// among `laws`, where `claims` has their identities.
+void name_claims(std::vector<Recordable>& laws, std::size_t place, std::string_view certificate,
+                 const std::map<std::string, std::size_t>& claims) {
+    const auto read = artifact::decode_schema(certificate);
+    if (!read) {
+        return;
+    }
+    Recordable& claim = laws[place];
+    for (const artifact::NamedClaim& named : artifact::named_claims(*read)) {
+        if (const auto known = claims.find(named.identity); known != claims.end()) {
+            claim.needs.push_back(known->second);
+            laws[known->second].step |= laws[known->second].record.name == claim.record.name;
+        }
+    }
+}
+
 // SPEC: SCHEMA-100, TU-004
 // What an interface records is bounded. The laws of the unit's own file come
 // first, since no other unit has them with their proofs, as every unit that
 // includes a header has its laws. A mathematical law is recorded with the
 // claims that its proof names or not at all: no other unit could use it.
-std::vector<artifact::LawRecord> selected(std::vector<Recordable> laws) {
-    std::vector<artifact::LawRecord> recorded;
+ExportedLaws selected(const std::vector<Recordable>& laws) {
+    ExportedLaws exported;
     std::vector<bool> taken(laws.size());
-    std::size_t held = 0;
     const auto take = [&](std::size_t law) {
-        std::vector<std::size_t> group;
+        std::vector<const artifact::LawRecord*> group;
         std::vector<std::size_t> open{law};
         std::vector<bool> seen(taken);
-        std::size_t size = 0;
         while (!open.empty()) {
             const std::size_t next = open.back();
             open.pop_back();
@@ -55,19 +75,14 @@ std::vector<artifact::LawRecord> selected(std::vector<Recordable> laws) {
                 continue;
             }
             seen[next] = true;
-            group.push_back(next);
-            size += laws[next].record.evidence.size();
+            group.push_back(&laws[next].record);
             open.insert(open.end(), laws[next].needs.begin(), laws[next].needs.end());
         }
-        if (held + size > artifact::kMaxLawEvidenceBytes || recorded.size() + group.size() > artifact::kMaxLaws) {
-            return;
+        if (artifact::record_laws(exported.recorded, group)) {
+            taken = std::move(seen);
+        } else {
+            exported.omitted.push_back({laws[law].record.name, laws[law].location, laws[law].own});
         }
-        for (const std::size_t next : group) {
-            if (artifact::record_law(recorded, std::move(laws[next].record))) {
-                held += recorded.back().evidence.size();
-            }
-        }
-        taken = std::move(seen);
     };
     for (const bool own : {true, false}) {
         for (std::size_t law = 0; law < laws.size(); ++law) {
@@ -76,14 +91,13 @@ std::vector<artifact::LawRecord> selected(std::vector<Recordable> laws) {
             }
         }
     }
-    return recorded;
+    return exported;
 }
 
 } // namespace
 
-std::vector<artifact::LawRecord> exported_laws(const Program& program, const std::vector<ObligationResult>& results,
-                                               const std::vector<std::optional<kernel::ProofTerm>>& accepted,
-                                               std::string_view unit) {
+ExportedLaws exported_laws(const Program& program, const std::vector<ObligationResult>& results,
+                           const std::vector<std::optional<kernel::ProofTerm>>& accepted, std::string_view unit) {
     std::vector<Recordable> laws;
     std::map<std::string, std::size_t> claims;
     for (std::size_t index = 0; index < results.size() && index < accepted.size(); ++index) {
@@ -94,7 +108,8 @@ std::vector<artifact::LawRecord> exported_laws(const Program& program, const std
             law.local_schema || (law.schema.empty() && result.strategy == "definitional-equality")) {
             continue;
         }
-        const bool own = law.range.begin.file == unit;
+        const source::SourceLocation& at = law.range.begin;
+        const bool own = at.file == unit;
         if (!law.schema.empty()) {
             // A candidate for the identical local declaration. Edges must
             // resolve against the consumer's independently checked prefix.
@@ -116,20 +131,9 @@ std::vector<artifact::LawRecord> exported_laws(const Program& program, const std
                                                  {},
                                                  proof,
                                                  law.schema});
-                auto bytes = artifact::write_evidence(candidate);
-                if (!bytes.empty()) {
-                    Recordable claim{{law.id.digest, law.subject, std::move(bytes)}, own};
-                    if (const auto certificate = artifact::decode_schema(law.schema)) {
-                        for (const artifact::NamedClaim& named : artifact::named_claims(*certificate)) {
-                            if (const auto known = claims.find(named.identity); known != claims.end()) {
-                                claim.needs.push_back(known->second);
-                                laws[known->second].step |= laws[known->second].record.name == law.subject;
-                            }
-                        }
-                    }
-                    claims.emplace(law.id.digest.to_hex(), laws.size());
-                    laws.push_back(std::move(claim));
-                }
+                laws.push_back({{law.id.digest, law.subject, artifact::write_evidence(candidate)}, at, own});
+                name_claims(laws, laws.size() - 1, law.schema, claims);
+                claims.emplace(law.id.digest.to_hex(), laws.size() - 1);
             }
             continue;
         }
@@ -153,11 +157,56 @@ std::vector<artifact::LawRecord> exported_laws(const Program& program, const std
                                                                 std::move(premises),
                                                                 {},
                                                                 *proof});
-        if (evidence.has_value()) {
-            laws.push_back({artifact::LawRecord{*statement, law.subject, std::move(*evidence)}, own});
+        laws.push_back({{*statement, law.subject, std::move(evidence).value_or(std::string{})}, at, own});
+    }
+    return selected(laws);
+}
+
+ExportedLaws joined_laws(const std::vector<const artifact::Interface*>& units) {
+    std::vector<Recordable> laws;
+    std::map<std::string, std::size_t> claims;
+    for (const artifact::Interface* unit : units) {
+        for (const artifact::LawRecord& law : unit->laws) {
+            if (claims.emplace(law.statement.to_hex(), laws.size()).second) {
+                laws.push_back({law});
+            }
         }
     }
-    return selected(std::move(laws));
+    for (std::size_t law = 0; law < laws.size(); ++law) {
+        const auto document = artifact::read_evidence(laws[law].record.evidence);
+        if (document && document->obligations.size() == 1) {
+            name_claims(laws, law, document->obligations.front().schema, claims);
+        }
+    }
+    ExportedLaws joined = selected(laws);
+    std::set<std::string_view> held;
+    for (const artifact::LawRecord& law : joined.recorded) {
+        held.insert(law.name);
+    }
+    for (const artifact::Interface* unit : units) {
+        for (const std::string& name : unit->omitted) {
+            if (!held.contains(name)) {
+                joined.omitted.push_back({name});
+            }
+        }
+    }
+    return joined;
+}
+
+void record_exported(artifact::Interface& recorded, ExportedLaws laws) {
+    recorded.laws = std::move(laws.recorded);
+    for (LeftOutLaw& law : laws.omitted) {
+        recorded.omitted.push_back(std::move(law.name));
+    }
+}
+
+std::string omitted_law(const Imports& imports, std::string_view name) {
+    const auto omitted = std::ranges::find(imports.omitted, name, &OmittedLaw::name);
+    if (omitted == imports.omitted.end()) {
+        return {};
+    }
+    return "'" + artifact::displayed(omitted->origin) + "' leaves out the law '" + std::string(name) +
+           "': " + artifact::law_bounds();
 }
 
 std::string untaken_claim(const Imports& imports, std::string_view name) {
@@ -174,7 +223,7 @@ std::string untaken_claim(const Imports& imports, std::string_view name) {
         claim = &law;
     }
     if (claim == nullptr) {
-        return {};
+        return omitted_law(imports, name);
     }
     return "'" + artifact::displayed(claim->origin) + "' holds a claim of a mathematical law '" + std::string(name) +
            "', but this law states something else or is read as C++. A law that names a premise or states its "

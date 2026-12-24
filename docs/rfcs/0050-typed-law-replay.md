@@ -695,10 +695,22 @@ A Law that only its proof makes a mathematical one (SCHEMA-008) is read as
 C++ without that proof and takes no claim. Reading it as a mathematical one
 because of the interface would change which other proofs of the unit can
 name it. The refusal says how to state the Law instead: with a named premise,
-or with its conclusion behind an `@def`. The evidence of all Laws of an
-interface is bounded by 2 MiB, which that of `<cppl/algebra.hpp>` alone
-exceeds, and every unit that includes the header has those Laws with their
-proofs. The Laws of the unit's own source file are therefore recorded first.
+or with its conclusion behind an `@def`.
+
+What an interface holds is bounded, because each unit that imports it reads
+all of it. The evidence of its Laws was bounded by 2 MiB at first, which that
+of `<cppl/algebra.hpp>` alone exceeds, and a Law past the bound was dropped
+without a word: a unit that stated it was refused, and nothing said why the
+interface did not help. The bound is 16 MiB now, and an interface names each
+Law that it leaves out, so the refusal gives that reason. Of 54 headers with
+Laws, each included in a unit of its own, 34 lost some of them at 2 MiB, and
+12 do at 16 MiB. Every unit that includes a header has its Laws with their
+proofs. The Laws of the unit's own source file are therefore recorded first,
+and the unit is warned where one of those is left out. That is no error: the
+unit itself is proven, and an error would refuse every unit that includes one
+of the 12 headers and writes an interface. The interface of a library has the
+bounds of one unit's. It takes the Laws of its units in the order in which
+the command names their interfaces.
 
 ## Testing and unresolved questions
 
