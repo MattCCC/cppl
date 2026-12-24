@@ -2,8 +2,14 @@
 // An equation of function values, of sizes, of reads or of chosen values that
 // a premise states under a condition proves itself once the condition holds.
 // Equal arguments are enough for such an equation and not necessary.
-@structure Pointed(@Type T) { @Fn<T, T> step; T start; };
-@inductive Count { None; More(Count); }
+@structure Pointed(@Type T) {
+    @Fn<T, T> step;
+    T start;
+};
+@inductive Count {
+    None;
+    More(Count);
+}
 
 law follows(@Type T, @Fn<T, T> f, @Prop P, T a, T b)
     expects (p : P, d : P ==> f(b) == f(a))
