@@ -112,7 +112,8 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
         } else if (mathematical_declaration(name.text)) {
             refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
                    "'@" + std::string(name.text) + "' begins a mathematical declaration only at namespace scope",
-                   "write the declaration on its own, after a ';' or '}' outside every bracket (GRAMMAR.md 3.1)");
+                   "write the declaration on its own, in no brackets but the braces of a namespace or of a linkage "
+                   "specification (GRAMMAR.md 3.1)");
         } else if (name.text == "instantiate") {
             refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
                    "a C++L unit has no '@instantiate': a mathematical Law is proven generally",

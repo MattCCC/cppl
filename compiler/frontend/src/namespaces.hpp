@@ -14,9 +14,6 @@ namespace cppl::frontend::detail {
 
 std::optional<std::vector<NamespaceStep>> namespace_opened(const std::vector<Token>& tokens, std::size_t brace);
 
-// The path of the innermost namespace holding `offset`, empty at global scope.
-std::vector<NamespaceStep> namespace_path(const Syntax& syntax, std::size_t offset);
-
 // The indexed family `qualifier::name` written at `offset` names, by C++'s own
 // order of scopes: the nearest enclosing namespace the qualified name is found
 // from, an unnamed or inline namespace's members being found in the namespace

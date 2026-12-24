@@ -72,19 +72,22 @@ Node parse_source(const frontend::TokenStream& stream, source::ByteSpan span, so
     }
 }
 
-// Only stand-alone declarations at file scope enter this pass. Grouping
-// keeps a nested match body inside its definition. parse() independently
-// checks all tokens, including the end of the proposed replacement. A
-// declaration whose end is found is refused on its own through `refuse`,
-// and the next one is still read; one whose end is not found stops here.
+// Only stand-alone declarations at namespace scope enter this pass, those of a
+// namespace like those of the file (SCOPE-002). Grouping keeps a nested match
+// body inside its definition. parse() independently checks all tokens,
+// including the end of the proposed replacement. A declaration whose end is
+// found is refused on its own through `refuse`, and the next one is still read;
+// one whose end is not found stops here.
 std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::SourceLocation& location,
                                    std::string& subject, const std::function<void(const Error&)>& refuse) {
     std::vector<Auxiliary> found;
     const auto& tokens = stream.tokens();
+    // The brackets open around a token, without the braces of namespaces.
     std::size_t depth = 0;
     for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
         const auto& token = tokens[i];
-        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{"))
+        if (token.is_punctuator("(") || token.is_punctuator("[") ||
+            (token.is_punctuator("{") && (depth || !frontend::keeps_namespace_scope(tokens, i))))
             ++depth;
         if (depth && (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")))
             --depth;
@@ -95,7 +98,8 @@ std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::
         subject.clear();
         if (i + 2 < tokens.size() && tokens[i + 2].is(frontend::TokenKind::Identifier))
             subject = std::string(tokens[i + 2].text);
-        const bool alone = !i || tokens[i - 1].is_punctuator(";") || tokens[i - 1].is_punctuator("}");
+        const bool alone = !i || tokens[i - 1].is_punctuator(";") || tokens[i - 1].is_punctuator("}") ||
+                           tokens[i - 1].is_punctuator("{");
         const auto stop = [&](const char* reason) {
             return Error(1, alone ? reason : "expected a stand-alone mathematical declaration");
         };
@@ -135,19 +139,56 @@ std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::
     return found;
 }
 
-// Whether a declaration at this offset stands outside every brace, where the
-// mathematical declarations of a unit stand.
-bool at_file_scope(const frontend::TokenStream& stream, std::size_t offset) {
-    std::size_t depth = 0;
-    for (const auto& token : stream.tokens()) {
-        if (token.span.offset >= offset)
-            break;
-        if (token.is_punctuator("{"))
-            ++depth;
-        else if (depth && token.is_punctuator("}"))
-            --depth;
+using Path = std::vector<frontend::NamespaceStep>;
+
+// A name of an auxiliary declaration or of a constructor, and the namespace of
+// that declaration.
+struct Declared {
+    std::string name;
+    Path path;
+    bool type{};
+};
+
+// SCOPE-001. The declared names that a namespace sees, those of types among
+// them, and the names that it does not see.
+struct Visible {
+    Names names{};
+    Names types{};
+    Names hidden{};
+};
+
+Visible visible(const std::vector<Declared>& declared, const Path& here) {
+    Visible result;
+    for (const auto& entry : declared) {
+        const bool seen = frontend::sees(here, entry.path);
+        (seen ? result.names : result.hidden).insert(entry.name);
+        if (seen && entry.type)
+            result.types.insert(entry.name);
     }
-    return depth == 0;
+    std::erase_if(result.hidden, [&](const auto& name) { return result.names.contains(name); });
+    return result;
+}
+
+// Takes the names that a proof gives to its own terms out of `names`. No
+// expression names evidence.
+void drop_own(const std::vector<frontend::ProofStatement>& statements, Names& names) {
+    for (const auto& statement : statements) {
+        if (statement.kind == frontend::ProofStatementKind::Let)
+            names.erase(statement.reference);
+        drop_own(statement.body, names);
+        for (const auto& arm : statement.arms) {
+            for (const auto& binder : arm.binders)
+                names.erase(binder);
+            drop_own(arm.statements, names);
+        }
+    }
+}
+
+// Whether a Law stands in the same namespace as the mathematical declaration at
+// `offset`, which is a member of no class.
+bool beside(const frontend::Syntax& syntax, const frontend::LawDeclaration& law, std::size_t offset) {
+    return !law.owner &&
+           frontend::namespace_path(syntax, law.range.span.offset) == frontend::namespace_path(syntax, offset);
 }
 
 // A bool-only Law has no @-binder to distinguish a schema intrinsic
@@ -203,8 +244,6 @@ bool listed_premises(const frontend::TokenStream& stream, const frontend::LawDec
     }
     return false;
 }
-
-using Names = std::set<std::string, std::less<>>;
 
 // SCHEMA-008. The Law a written proof names of which every declaration the name
 // can mean is `claimed`: a Law proven as a mathematical one, which the C++
@@ -526,17 +565,27 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
     };
     try {
         auto helpers = auxiliaries(stream, location, subject, refuse);
-        Names names;
-        Names types;
+        std::vector<Declared> declared;
         for (const auto& helper : helpers) {
-            names.insert(helper.node.text);
-            if (helper.node.form == Form::Inductive || helper.node.form == Form::Quotient ||
-                helper.node.form == Form::Structure)
-                types.insert(helper.node.text);
+            const auto path = frontend::namespace_path(syntax, helper.source.span.offset);
+            declared.push_back({helper.node.text, path,
+                                helper.node.form == Form::Inductive || helper.node.form == Form::Quotient ||
+                                    helper.node.form == Form::Structure});
             if (helper.node.form == Form::Inductive)
                 for (const auto& ctor : helper.node.parts)
-                    names.insert(ctor.text);
+                    declared.push_back({ctor.text, path});
         }
+        // What the declaration at an offset sees. All of a namespace see the same.
+        std::map<std::string, Visible> views;
+        const auto around = [&](std::size_t offset) -> const Visible& {
+            const auto path = frontend::namespace_path(syntax, offset);
+            std::string spelled;
+            for (const auto& step : path)
+                spelled += step.name + "::";
+            const auto known = views.find(spelled);
+            return known != views.end() ? known->second
+                                        : views.emplace(std::move(spelled), visible(declared, path)).first->second;
+        };
         std::map<std::size_t, const frontend::ProofDeclaration*> bodies;
         for (const auto& proof : syntax.proofs)
             if (proof.inline_law)
@@ -573,7 +622,8 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
             subject = decl.name;
             try {
                 Node read{Form::List, "", 1};
-                if (mathematical(stream, syntax, decl, names, types, calls, uses_general ? proof : nullptr)) {
+                const auto& seen = around(span.offset);
+                if (mathematical(stream, syntax, decl, seen.names, seen.types, calls, uses_general ? proof : nullptr)) {
                     read = read_law(stream, decl, proof != nullptr, location);
                     selected.insert(decl.name);
                 } else if (!proof || claimed_evidence(syntax, decl, *proof, [&](std::size_t law) {
@@ -601,6 +651,7 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
             auto& current = sources[i];
             placed = current.span;
             checked.horizon = current.span.offset;
+            const auto& seen = around(current.span.offset);
             // SCHEMA-008. The proof of a Law that is a mathematical one because
             // of what it names: which Laws are claims is known here.
             if (unit[i].form == Form::List) {
@@ -617,9 +668,16 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
                 if (const auto reason = uncited(stream, *current.law); !reason.empty())
                     throw misread(named, reason);
                 BooleanCalls prefix;
-                mathematical(stream, syntax, *current.law, names, types, prefix, current.proof);
+                mathematical(stream, syntax, *current.law, seen.names, seen.types, prefix, current.proof);
                 unit.parts[i] = read_law(stream, *current.law, true, location);
             }
+            location = current.location;
+            subject = unit[i].text;
+            for (const auto& part : unit[i].parts)
+                detail::check_scope(part, seen.hidden);
+            checked.hidden = seen.hidden;
+            if (current.proof)
+                drop_own(current.proof->statements, checked.hidden);
             // SCHEMA-098. A Law that is no typed claim, for the body that cites it.
             const auto ordinarily = [&] {
                 if (unit[i].form == Form::Schema)
@@ -664,7 +722,7 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
                 if (n.form == Form::Type && n.text == "@Instance" && checked.structures.contains(n[0].text))
                     return std::ranges::any_of(n.parts.begin() + 1, n.parts.end(),
                                                [&](const Node& arg) { return self(self, arg); });
-                if ((n.form == Form::Apply || n.form == Form::Name) && names.contains(n.text) &&
+                if ((n.form == Form::Apply || n.form == Form::Name) && seen.names.contains(n.text) &&
                     !checked.definitions.contains(n.text) && !checked.inductives.contains(n.text) &&
                     !checked.constructors.contains(n.text))
                     return true;
@@ -684,7 +742,8 @@ std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& st
         // SCHEMA-040. A claim of a quotient or lift is a Law of the unit, so
         // no Law beside it takes its name, whichever way that Law is checked.
         for (const auto& decl : syntax.laws)
-            if (checked.claimed.contains(decl.name) && at_file_scope(stream, decl.range.span.offset)) {
+            if (const auto claim = checked.claimed.find(decl.name);
+                claim != checked.claimed.end() && beside(syntax, decl, claim->second)) {
                 location = decl.name_location;
                 subject = decl.name;
                 throw Error(1, "a quotient, definition or lift of the unit states a claim under this name "

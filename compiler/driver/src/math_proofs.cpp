@@ -234,6 +234,7 @@ const Node& Body::keep(Node n) {
 // place of its name.
 Node Body::parsed(const source::ByteSpan& span) {
     auto node = parse_argument(stream.spelling(span));
+    detail::check_scope(node, laws.hidden);
     for (const auto& [name, value] : definitions)
         node = unfolded(node, name, value, renamings);
     return node;

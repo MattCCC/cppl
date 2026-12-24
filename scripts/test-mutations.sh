@@ -509,8 +509,8 @@ memory-use-transitive	compiler/obligations/src/trust.cpp	changed = memory[index]
 memory-use-export	compiler/obligations/src/interface.cpp	for (const auto& use : claim.memory_uses) {	for (const auto& use : claim.memory_uses) { if (!use.name.empty()) continue;	^e2e_trusted_assumptions$
 memory-law-evidence-name	compiler/elaboration/src/elaborate_statements.cpp	(trusted || memory != 0)	(trusted || false)	^negative_trusted_dependencies$
 memory-law-overload-count	compiler/elaboration/src/elaborate_statements.cpp	candidates.laws.size() > 1	(candidates.laws.size() > 1 && memory < 2)	^negative_trusted_dependencies$
-evidence-proof-scope	compiler/frontend/src/namespaces.cpp	detail::spells(detail::namespace_path(syntax, proof.name_span.offset), around, names)	true	^negative_named_laws$
-evidence-law-scope	compiler/frontend/src/namespaces.cpp	detail::spells(detail::namespace_path(syntax, law.name_span.offset), around, names)	true	^negative_named_laws$
+evidence-proof-scope	compiler/frontend/src/namespaces.cpp	detail::spells(namespace_path(syntax, proof.name_span.offset), around, names)	true	^negative_named_laws$
+evidence-law-scope	compiler/frontend/src/namespaces.cpp	detail::spells(namespace_path(syntax, law.name_span.offset), around, names)	true	^negative_named_laws$
 evidence-qualified-hypothesis	compiler/elaboration/src/elaborate_statements.cpp	statement.evidence_scope.empty() && assumed[position - 1]	assumed[position - 1]	^negative_named_laws$
 evidence-shadowed-namespace	compiler/frontend/src/namespaces.cpp	if (!names.empty() && std::ranges::any_of(syntax.namespaces,	if (false && !names.empty() && std::ranges::any_of(syntax.namespaces,	^negative_named_laws$
 memory-law-index-domain	compiler/obligations/src/generate.cpp	program, definitions, assumption.parameters, assumption.dependent_parameters, std::move(body));	program, definitions, assumption.parameters, {}, std::move(body));	^e2e_trusted_assumptions$
@@ -3351,13 +3351,26 @@ math-reading-binding	compiler/driver/src/math_mode.cpp	self(self, step.body);	(v
 math-reading-arm	compiler/driver/src/math_mode.cpp	self(self, arm.statements);	(void)arm;	^e2e_math_law_reading$
 math-reading-proof	compiler/driver/src/math_mode.cpp	std::ranges::all_of(visible.proofs, body))	(std::ranges::all_of(visible.proofs, body) || true))	^e2e_math_law_reading$
 math-reading-refusal	compiler/driver/src/math_mode.cpp	if (const auto reason = uncited(stream, *current.law); !reason.empty())	if (const auto reason = uncited(stream, *current.law); false && !reason.empty())	^e2e_math_law_reading$
-math-reading-native	compiler/driver/src/math_mode.cpp	mathematical(stream, syntax, *current.law, names, types, prefix, current.proof);	(void)prefix;	^e2e_math_law_reading$
+math-reading-native	compiler/driver/src/math_mode.cpp	mathematical(stream, syntax, *current.law, seen.names, seen.types, prefix, current.proof);	(void)prefix;	^e2e_math_law_reading$
 math-reading-inner-type	compiler/driver/src/math_mode.cpp	if (types.contains(it->text) &&	if (false && types.contains(it->text) &&	^e2e_math_law_reading$
 math-reading-kept	compiler/driver/src/math_elaboration.cpp	if (node.form == Form::List)	if (false)	^e2e_math_law_reading$
 math-reading-quotient	compiler/driver/src/math_elaboration.cpp	check(d == declarations_.end() || d->second->form != Form::Quotient, node,	check(true, node,	^e2e_math_law_reading$
 math-reading-numeral	compiler/driver/src/math_encode.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
 math-reading-scalar-numeral	compiler/driver/src/math_scalar.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
 math-reading-division	compiler/driver/src/math_parser.cpp	if (!concrete && division(input))	if (false && !concrete && division(input))	^e2e_math_law_reading$
+math-scope-in-a-namespace	compiler/driver/src/math_mode.cpp	(token.is_punctuator("{") && (depth || !frontend::keeps_namespace_scope(tokens, i))))	token.is_punctuator("{"))	^e2e_math_scopes$
+math-scope-first-in-a-namespace	compiler/driver/src/math_mode.cpp	tokens[i - 1].is_punctuator("{");	tokens[i - 1].is_punctuator("}");	^e2e_math_scopes$
+math-scope-of-a-class	compiler/frontend/src/namespaces.cpp	scope_kind_before(tokens, brace) == detail::recognizer::ScopeKind::Namespace;	scope_kind_before(tokens, brace) != detail::recognizer::ScopeKind::Block;	^e2e_math_scopes$
+math-scope-unnamed-and-inline	compiler/frontend/src/namespaces.cpp	return std::all_of(parted.in2, other.end(), [](const NamespaceStep& step) { return step.transparent; });	return parted.in2 == other.end();	^e2e_math_scopes$
+math-scope-of-a-statement	compiler/driver/src/math_mode.cpp	detail::check_scope(part, seen.hidden);	(void)part;	^e2e_math_scopes$
+math-scope-of-a-proof	compiler/driver/src/math_proofs.cpp	detail::check_scope(node, laws.hidden);	(void)node;	^e2e_math_scopes$
+math-scope-of-a-scalar-proof	compiler/driver/src/math_scalar.cpp	detail::check_scope(actual, hidden);	(void)actual;	^e2e_math_scopes$
+math-scope-refused	compiler/driver/src/math_elaboration.cpp	if (hidden.contains(node.text)) {	if (false && hidden.contains(node.text)) {	^e2e_math_scopes$
+math-scope-binder	compiler/driver/src/math_elaboration.cpp	reject(node, "ambiguous binder");	(void)node;	^e2e_math_scopes$
+math-scope-own-term	compiler/driver/src/math_mode.cpp	names.erase(statement.reference);	(void)statement;	^e2e_math_scopes$
+math-scope-own-term-inside	compiler/driver/src/math_mode.cpp	drop_own(statement.body, names);	(void)statement;	^e2e_math_scopes$
+math-scope-own-binder	compiler/driver/src/math_mode.cpp	names.erase(binder);	(void)binder;	^e2e_math_scopes$
+math-scope-own-term-in-an-arm	compiler/driver/src/math_mode.cpp	drop_own(arm.statements, names);	(void)arm;	^e2e_math_scopes$
 math-exchange-parameters	compiler/driver/src/math_exchange.cpp	std::equal(reading.begin(), reading.begin() + 3, claims.at(*position).statement.parts.begin())	std::equal(reading.begin() + 1, reading.begin() + 3, claims.at(*position).statement.parts.begin() + 1)	^e2e_typed_law_exchange$
 math-exchange-premises	compiler/driver/src/math_exchange.cpp	std::equal(reading.begin(), reading.begin() + 3, claims.at(*position).statement.parts.begin())	reading[0] == claims.at(*position).statement.parts[0] && reading[2] == claims.at(*position).statement.parts[2]	^e2e_typed_law_exchange$
 math-exchange-conclusion	compiler/driver/src/math_exchange.cpp	reading.begin() + 3, claims.at(*position)	reading.begin() + 2, claims.at(*position)	^e2e_typed_law_exchange$
@@ -3563,10 +3576,12 @@ quotient-claim-citable	compiler/driver/src/math_typed_quotient.cpp	laws.publish(
 quotient-claim-explained	compiler/driver/src/math_typed_quotient.cpp	obligations.at(position).explanation = {meaning, means};	obligations.at(position).explanation.clear();	^e2e_typed_quotients$
 quotient-claim-described	compiler/driver/src/math_typed_quotient.cpp	" for '" + stated.text + "': " + meaning + "; " +	" for '" + stated.text + "'; " +	^negative_typed_quotients$
 quotient-claim-name-earlier	compiler/driver/src/math_typed_quotient.cpp	check(!laws.positions.contains(stated.text), stated,	check(true, stated,	^negative_typed_quotients$
-quotient-claim-name-taken	compiler/driver/src/math_typed_quotient.cpp	laws.claimed.insert(stated.text);	(void)laws;	^negative_typed_quotients$
-quotient-claim-name-scalar	compiler/driver/src/math_scalar.cpp	claimed.insert(name);	(void)name;	^negative_typed_quotients$
-quotient-claim-name-refused	compiler/driver/src/math_mode.cpp	checked.claimed.contains(decl.name) &&	false && checked.claimed.contains(decl.name) &&	^negative_typed_quotients$
-quotient-claim-name-namespace	compiler/driver/src/math_mode.cpp	return depth == 0;	return depth == 0 || offset != 0;	^e2e_typed_quotients$
+quotient-claim-name-taken	compiler/driver/src/math_typed_quotient.cpp	laws.claimed.emplace(stated.text, laws.horizon);	(void)laws;	^negative_typed_quotients$
+quotient-claim-name-scalar	compiler/driver/src/math_scalar.cpp	claimed.emplace(name, horizon);	(void)name;	^negative_typed_quotients$
+quotient-claim-name-refused	compiler/driver/src/math_mode.cpp	claim != checked.claimed.end() && beside	false && claim != checked.claimed.end() && beside	^negative_typed_quotients$
+quotient-claim-name-namespace	compiler/driver/src/math_mode.cpp	frontend::namespace_path(syntax, law.range.span.offset) == frontend::namespace_path(syntax, offset);	!syntax.laws.empty() && law.range.span.offset != offset;	^e2e_typed_quotients$
+quotient-claim-name-inside	compiler/driver/src/math_mode.cpp	frontend::namespace_path(syntax, law.range.span.offset) == frontend::namespace_path(syntax, offset);	frontend::namespace_path(syntax, law.range.span.offset).empty() && offset != 0;	^e2e_math_scopes$
+quotient-claim-name-member	compiler/driver/src/math_mode.cpp	return !law.owner &&	return	^e2e_math_scopes$
 quotient-claim-name-definition	compiler/driver/src/math_elaboration.cpp	(node.form == Form::Definition || node.form == Form::Lift)) {	node.form == Form::Lift) {	^negative_typed_quotients$
 quotient-claim-name-each	compiler/driver/src/math_elaboration.cpp	independence_name(node.text, ++ordinal), node.line});	independence_name(node.text, 1 + 0 * ordinal++), node.line});	^e2e_typed_quotients$
 quotient-claim-name-ordinal	compiler/driver/src/math_elaboration.cpp	(ordinal > 1 ? std::to_string(ordinal) : std::string{})	std::to_string(ordinal)	^e2e_typed_quotients$

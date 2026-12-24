@@ -63,6 +63,9 @@ struct Value {
 
 [[noreturn]] void reject(const Node& node, const std::string& reason);
 void check(bool valid, const Node& node, const std::string& reason);
+// SCOPE-001. Refuses a text that names a declaration which it does not see, or
+// binds the name of one. `hidden` holds the names of these declarations.
+void check_scope(const Node& node, const Names& hidden);
 // SCHEMA-087. The name of the claim that a definition is independent of the
 // representative of its `ordinal`-th quotient parameter, counted from one.
 std::string independence_name(const std::string& definition, std::size_t ordinal);

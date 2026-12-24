@@ -1480,6 +1480,14 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   rule too, no longer as an undeclared C++ name. The refusals of a bare
   numeral, `/` and `%` in a mathematical Law say what to write instead
   (SCHEMA-008, SCHEMA-012, SCHEMA-027, SCHEMA-037, `e2e_math_law_reading`).
+- A definition for mathematical Laws, `@def`, stands in a namespace and in a
+  linkage specification, and so does an `@inductive` type, a `@structure`, a
+  `@quotient` and a `@lift`. A Law, another definition and a written proof
+  find those of their own namespace and of the namespaces around it. Naming
+  one from outside is refused by its rule. Until now only the file scope held
+  them, and one in a namespace was refused with the advice to write it after
+  a `;` or `}` (SCOPE-001, SCOPE-002, SCHEMA-018, SCHEMA-040,
+  `e2e_math_scopes`).
 - A unit states a mathematical Law of another one without its proof. With the
   interface of that unit the Law takes the claims of the proof, which are
   written anew at their places in this unit, read by the reader and checked by

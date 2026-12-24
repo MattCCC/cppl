@@ -62,17 +62,6 @@ FormalScopes formal_scopes(const TokenStream& stream, const Syntax& syntax, cons
     const auto name_of = [&options, &key](const std::vector<NamespaceStep>& path) {
         return options.generated_prefix + "formal_" + source::hash_bytes(key(path)).to_short_hex(12);
     };
-    // Whether a declaration in `path` sees the members of `other`: `other` is
-    // `path` or a namespace enclosing it, or is reached from one of those only
-    // through unnamed and inline namespaces.
-    const auto sees = [](const std::vector<NamespaceStep>& path, const std::vector<NamespaceStep>& other) {
-        std::size_t shared = 0;
-        while (shared < path.size() && shared < other.size() && path[shared].name == other[shared].name) {
-            ++shared;
-        }
-        return std::all_of(other.begin() + static_cast<std::ptrdiff_t>(shared), other.end(),
-                           [](const NamespaceStep& step) { return step.transparent; });
-    };
 
     // Each scope the walk has entered, and the namespaces it opened if it is a
     // namespace. A Law or a proof stands at namespace scope, where every entry
