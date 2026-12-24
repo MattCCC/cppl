@@ -123,14 +123,14 @@ law beforeRight(@Sigma(@Z n){@N} x, @Sigma(@Z n){@N} y, @Sigma(@Z n){@N} z)
     let there : before(x, y) ==> before(x, z) = {
         assume l : before(x, y);
         exact exchangedRight(fst(x), toInt(snd(x) + @N(1)), fst(y), toInt(snd(y) + @N(1)), fst(z),
-        toInt(snd(z) + @N(1)));
+                             toInt(snd(z) + @N(1)));
     }
     let i : cross(z, y) = {
     }
     let back : before(x, z) ==> before(x, y) = {
         assume l : before(x, z);
         exact exchangedRight(fst(x), toInt(snd(x) + @N(1)), fst(z), toInt(snd(z) + @N(1)), fst(y),
-        toInt(snd(y) + @N(1)));
+                             toInt(snd(y) + @N(1)));
     }
 }
 

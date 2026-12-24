@@ -22,10 +22,12 @@ namespace cppl::formatter {
 
 using detail::apply_expression_edits;
 using detail::ArmRegion;
+using detail::binds_value;
 using detail::canonical_let_header;
 using detail::canonical_statement_header;
 using detail::ClauseRegion;
 using detail::collect_arm_regions;
+using detail::collect_block_statements;
 using detail::collect_proof_regions;
 using detail::collect_regions;
 using detail::comes_before;
@@ -94,11 +96,11 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         }
     }
     // A binding of a right-hand side at the top of a proof. One inside a nested
-    // block is laid out with that block (`canonical_arm_body`).
+    // block is laid out with that block (`make_arm_edit`).
     std::vector<const frontend::ProofStatement*> bindings;
     for (const frontend::ProofDeclaration& proof : syntax.proofs) {
         for (const frontend::ProofStatement& statement : proof.statements) {
-            if (statement.kind == frontend::ProofStatementKind::Let && statement.value.length != 0) {
+            if (binds_value(statement)) {
                 bindings.push_back(&statement);
             }
         }
@@ -230,10 +232,13 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     for (const frontend::ProofStatement* binding : bindings) {
         const std::size_t keyword = binding->keyword.offset;
         const std::size_t end = gap_begin(request.text, stream.comments(), binding->value.offset);
-        statements.push_back({{keyword, end - keyword}, false});
+        statements.push_back({{keyword, end - keyword}, CpplStatement::Form::Assignment});
     }
     for (const CpplStatement& statement : statements) {
         cppl_spans.push_back(statement.span);
+    }
+    for (const ArmRegion& region : all_arm_regions) {
+        collect_block_statements(request.text, stream.comments(), *region.statement, statements);
     }
     // The proposition `assume` or `let` states is C++L syntax (`==>`,
     // `forall (T x) { P }`) that clang-format would respace as C++, so it is
@@ -291,6 +296,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     if (!cpp_edits) {
         return result;
     }
+    std::erase_if(*cpp_edits, [&](const FormatEdit& edit) { return splits_operator(edit, joints); });
 
     for (ClauseRegion& region : all_regions) {
         if (!overlaps_request(region.span)) {
@@ -337,7 +343,8 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         laid_out.push_back({{keyword, block.end() - keyword}});
         region.declaration_column = columns[keyword];
         if (overlaps_request(block)) {
-            if (std::optional<FormatEdit> edit = make_arm_edit(request.text, stream, region); edit.has_value()) {
+            if (std::optional<FormatEdit> edit = make_arm_edit(request.text, stream.comments(), region, *cpp_edits);
+                edit.has_value()) {
                 edits.push_back(std::move(*edit));
             }
         }
@@ -350,7 +357,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         const source::ByteSpan header{keyword,
                                       gap_begin(request.text, stream.comments(), binding->value.offset) - keyword};
         if (overlaps_request(header)) {
-            laid_out.push_back({header, false});
+            laid_out.push_back({header, CpplStatement::Form::Assignment});
             lay_out_header(header, canonical_let_header(request.text, stream.comments(), *binding, columns[keyword]));
         }
     }
@@ -401,7 +408,6 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
 
     std::vector<FormatEdit> ordinary_edits =
         requested_cpp_edits(request.text, std::move(*cpp_edits), line_ranges, cppl_spans, laid_out);
-    std::erase_if(ordinary_edits, [&](const FormatEdit& edit) { return splits_operator(edit, joints); });
     edits.insert(edits.end(), std::make_move_iterator(ordinary_edits.begin()),
                  std::make_move_iterator(ordinary_edits.end()));
 

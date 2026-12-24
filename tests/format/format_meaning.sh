@@ -225,4 +225,19 @@ laid_out around_statements 1 '            invariant (i <= n)'
 laid_out around_statements 1 '    let the_first_one : first_number == first_number ='
 laid_out around_statements 1 '        same_number(first_number, second_number * second_number + second_number + 1u);'
 
+# Statements of an arm and of a binding's body that are too long for a line,
+# broken where they need not be or without spaces around their operators: each
+# is laid out as one at the top of a proof's body is. A string literal is never
+# parted, and what an assumption states is kept as written.
+roundtrip arm_statements
+laid_out arm_statements 1 '            let the_first_one : first_number == first_number ='
+laid_out arm_statements 1 '                same_number(first_number, second_number * second_number + second_number + second_number + 1u);'
+laid_out arm_statements 1 '            exact the_first_one;'
+laid_out arm_statements 1 '            exact same_number(first_number, second_number * second_number + 1u);'
+laid_out arm_statements 1 '        let the_first_one = same_number('
+laid_out arm_statements 1 '        exact same_number(first_number, first_number);'
+laid_out arm_statements 1 '                exact stays(n, sizeof("a string literal is never parted, however far beyond the end of a line it reaches, in an arm"));'
+laid_out arm_statements 1 '                    exact stays(n, 2ul + 2ul);'
+laid_out arm_statements 1 '            assume none : n  ==  0u;'
+
 echo "cppl-format keeps the meaning of every unit it lays out"

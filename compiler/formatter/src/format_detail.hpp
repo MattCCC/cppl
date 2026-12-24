@@ -10,6 +10,7 @@
 #include "cppl/source/location.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -98,21 +99,9 @@ std::optional<FormatEdit> make_proves_edit(std::string_view text, const std::vec
 
 bool spans_overlap(source::ByteSpan lhs, source::ByteSpan rhs);
 
-// Whether the line break at `offset` stands inside a block comment. One that
-// follows a line comment does not: the comment ends before it. Defined in
+// The column after `written`, which begins at `column`. Defined in
 // format_comments.cpp.
-bool within_comment(const std::vector<source::ByteSpan>& comments, std::size_t offset);
-
-// `line` as it reads with its first byte at `column`: the lines a block
-// comment goes on over move with it, by as many columns, and lose whitespace
-// only; those a string literal goes on over stay as written. Defined in
-// format_comments.cpp.
-std::string moved_line(std::string_view text, const std::vector<source::ByteSpan>& comments, source::ByteSpan line,
-                       std::size_t column);
-
-// Where the comments end that share the line of the token ending at `offset`:
-// `offset` itself where there are none. Defined in format_comments.cpp.
-std::size_t line_comments_end(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t offset);
+std::size_t end_column(std::string_view written, std::size_t column);
 
 // The ends of a gap, the whitespace and comments between two tokens: where the
 // one that begins at `offset` ends, and where the one that ends there begins.
@@ -131,11 +120,12 @@ struct GapComments {
     std::string lines;
 };
 
-// The comments of [from, to), the lines after the first one at `column`.
-// `comments` are the unit's (`TokenStream::comments`). Defined in
-// format_comments.cpp.
+// The comments of [from, to), the lines after the first one at `column`. What
+// stands before the gap ends at the column `end` once laid out, and the lines a
+// block comment goes on over move with it. `comments` are the unit's
+// (`TokenStream::comments`). Defined in format_comments.cpp.
 GapComments gap_comments(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t from,
-                         std::size_t to, std::size_t column);
+                         std::size_t to, std::size_t column, std::size_t end);
 
 // [from, to), a gap between two tokens that stand on one line: one space, or
 // its comments with one space around them. What follows a line comment begins
@@ -168,6 +158,10 @@ struct ArmRegion {
 // Defined in format_arms.cpp.
 source::ByteSpan nested_block(const frontend::ProofStatement& statement);
 
+// Whether a statement is a `let` of a right-hand side, which has no block.
+// Defined in format_arms.cpp.
+bool binds_value(const frontend::ProofStatement& statement);
+
 // `let h : P =` for a `let` (RFC 0024): its words and the comments between
 // them single-spaced, its proposition as written. `column` is the statement's:
 // what follows a line comment begins the next line one level deeper. Defined in
@@ -192,12 +186,11 @@ std::string canonical_statement_header(std::string_view text, const std::vector<
 // Defined in format_arms.cpp.
 void collect_arm_regions(const std::vector<frontend::ProofStatement>& statements, std::vector<ArmRegion>& regions);
 
-// The block of a region's statement, from its '{' to its '}'. `stream` reads
-// the unit: its comments, for the header of a statement nested in the block
-// (`canonical_statement_header`), and its tokens, for a string literal holding
-// a line break, which is copied as written.
-std::optional<FormatEdit> make_arm_edit(std::string_view text, const frontend::TokenStream& stream,
-                                        const ArmRegion& region);
+// The block of a region's statement, from its '{' to its '}'. `comments` are
+// the unit's (`TokenStream::comments`), and `cpp_edits` clang-format's layout
+// of the statements in the block (`collect_block_statements`).
+std::optional<FormatEdit> make_arm_edit(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                        const ArmRegion& region, const std::vector<FormatEdit>& cpp_edits);
 
 // The text clang-format is given, as long as `text`: the braces of a dependent
 // type (`@Sigma(@Z n){@N}`) written as parentheses, and in a predicate a `*`
@@ -207,13 +200,24 @@ std::string type_braces_as_parentheses(std::string_view text, const frontend::To
 std::string operators_as_no_declarators(std::string text, const frontend::TokenStream& stream,
                                         const std::vector<source::ByteSpan>& predicates);
 
-// A statement of C++L among C++ ones, as far as this layer lays it out: a case
-// split, an induction or a binding with a body from its keyword to its '}', and
-// a binding of a right-hand side, which is C++ itself, up to its `=`.
+// A span of C++L among C++ statements and what clang-format is given in its
+// place (`lay_out_cpp`).
 struct CpplStatement {
+    enum class Form : std::uint8_t {
+        Loop,       // a case split, an induction or a binding with a body: `for(;;){ }`
+        Assignment, // a binding of a right-hand side, up to its `=`: `xxxxx =`
+        Block,      // the body of an arm, or the block of a statement in one: `{ }`
+        Written,    // C++ in such a block: what is written there
+    };
     source::ByteSpan span;
-    bool block = true;
+    Form form = Form::Loop;
 };
+
+// What the block of `statement` holds: the blocks in it and its statements,
+// each of them C++ to clang-format but for a header this layer lays out and an
+// assumption, which it keeps as written. Defined in format_arms.cpp.
+void collect_block_statements(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                              const frontend::ProofStatement& statement, std::vector<CpplStatement>& statements);
 
 // The order edits are made in: what is inserted at an offset stands before what
 // replaces the bytes there. Defined in format_clauses.cpp.

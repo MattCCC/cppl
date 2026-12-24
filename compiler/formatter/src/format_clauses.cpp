@@ -18,12 +18,14 @@
 namespace cppl::formatter {
 
 using detail::ClauseRegion;
+using detail::end_column;
 using detail::ends_in_line_comment;
 using detail::gap_comments;
 using detail::gap_on_line;
 using detail::GapComments;
 using detail::keyword_spelling;
 using detail::kIndentWidth;
+using detail::line_start_column;
 using detail::predicate_text;
 using detail::PredicateText;
 
@@ -195,7 +197,8 @@ std::string canonical_clause_block(std::string_view text, const std::vector<sour
         std::string lines;
     };
     std::vector<Written> written;
-    GapComments gap = gap_comments(text, comments, span.offset, clauses.front()->keyword.offset, column);
+    GapComments gap = gap_comments(text, comments, span.offset, clauses.front()->keyword.offset, column,
+                                   line_start_column(text, span.offset));
     std::string block = gap.same_line;
     for (std::size_t i = 0; i < clauses.size(); ++i) {
         const frontend::Clause& clause = *clauses[i];
@@ -204,7 +207,7 @@ std::string canonical_clause_block(std::string_view text, const std::vector<sour
         lines += std::string(column, ' ');
         lines += canonical_clause(text, comments, clause, column, reformatted);
         const std::size_t next = i + 1 < clauses.size() ? clauses[i + 1]->keyword.offset : span.end();
-        gap = gap_comments(text, comments, clause.expression.end() + 1, next, column);
+        gap = gap_comments(text, comments, clause.expression.end() + 1, next, column, end_column(lines, 0));
         lines += gap.same_line;
         written.push_back({clause.kind, std::move(lines)});
     }
