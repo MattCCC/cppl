@@ -72,7 +72,10 @@ std::optional<std::string> assumed_alignment(CXType written) {
         if (step > kMaxExpressionDepth) {
             return "a type nested too deeply to be followed";
         }
-        if (const CXType designated = clang_getPointeeType(type); designated.kind != CXType_Invalid) {
+        // An `auto` that is not deduced yet, as in the pattern of a generic
+        // lambda, is given as its own pointee: it designates nothing so far.
+        if (const CXType designated = clang_getPointeeType(type);
+            designated.kind != CXType_Invalid && clang_equalTypes(designated, type) == 0) {
             if (better_aligned(designated)) {
                 return better_alignment_of(designated);
             }
