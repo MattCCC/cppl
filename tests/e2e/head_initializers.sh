@@ -23,17 +23,18 @@ fail() {
     exit 1
 }
 
-expected=$'8 7\n31 41\n0 9\n1 2\n3 8 9'
+expected=$'8 7\n31 41\n0 9\n1 2\n3 8 9\n5 5\n1'
 heads=('switch \(y = 7u; x\) \{' 'switch \(const unsigned before = advance\(n\); before % 3u\) \{'
     'switch \(const unsigned y = 3u; x\) \{' 'switch \(Gate gate\(1u\); x\) \{'
     'switch \(const unsigned one = 1u; const unsigned sum = x \+ one\) \{'
-    'switch \(const unsigned two = one \+ 1u; x\) \{')
+    'switch \(const unsigned two = one \+ 1u; x\) \{' 'for \(last = 5u; const unsigned value : values\)'
+    'for \(unsigned rounds = 0u; const unsigned value : values\)')
 
 for standard in c++17 c++20 c++23 c++26; do
     base="$run/$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/head_initializers.cpp" -o "$base" \
         --cppl-trust-report "--cppl-emit-projection=$base.runtime.cpp" > "$base.report"
-    for line in 'Function contracts proven: +8' '  partial correctness only: +0' \
+    for line in 'Function contracts proven: +10' '  partial correctness only: +0' \
         'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         grep -Eq "^$line\$" "$base.report" ||
             fail "head_initializers ($standard) does not report '$line'" "$base.report"

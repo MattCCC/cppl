@@ -1595,6 +1595,11 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   reason are a pointer or a reference to an alias that is aligned better than
   its type, and the attributes `align_value`, `leaf` and `noescape`
   (DECLCOVER-021, `negative_assumed_storage`).
+- The init-statement of a range-based `for`, `for (init; x : range)`, is read
+  where it stands: such a loop is verified, and in an unsafe block what the
+  statement writes is no longer missed. A claim about a variable written only
+  there was proven of its old value (UNSAFE-005, STDMODEL-019,
+  `negative_head_initializers`, `scenario_unsafe_effects_range_for_initializer`).
 - The body of a verified function may be written in digraphs, `<%` and `%>`
   (SRCCOMPAT-001, `scenario_lexical_digraphs`).
 - A unit with C++L for an Apple system is compiled with the SDK that

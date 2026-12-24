@@ -6,9 +6,9 @@
 # A range-based for is verified as C++ iterates it, so a claim it does not
 # establish is refused, and so is every way of using one this implementation
 # does not model: a range that is not a name, a range of a type it does not
-# model, an initialization statement it cannot see, an invariant that names
-# the loop variable it holds before, and an iteration that goes on after the
-# range's storage may have been replaced, which C++ leaves undefined.
+# model, an invariant that names the loop variable it holds before, and an
+# iteration that goes on after the range's storage may have been replaced,
+# which C++ leaves undefined.
 #
 # Each refused program has an accepted twin here that differs from it in one
 # thing, so the refusal is shown to come from that thing; the programs it
@@ -287,18 +287,18 @@ verified unsigned total() ensures (true) {
 }
 int main() { return 0; }
 CPP
-refuse a_range_with_an_initialization_statement "a range-based for with an initialization statement before its loop variable is not modeled" <<'CPP'
+accept a_range_with_an_initialization_statement <<'CPP'
 #include <vector>
 verified unsigned total(const std::vector<unsigned>& v) ensures (true) {
     unsigned sum = 0u;
     for (unsigned k = 1u; unsigned x : v) { sum += x + k; }
     return sum;
 }
-int main() { return 0; }
+int main() { return total({1u, 2u}) == 5u ? 0 : 1; }
 CPP
-# An initialization statement libclang does not expose would be a write the
-# model never saw: `total` is 5 here, never 0.
-refuse a_range_initializing_a_local "a range-based for with an initialization statement before its loop variable is not modeled" <<'CPP'
+# The initialization statement runs even where the range has no element: `total`
+# is 5 here, never 0.
+refuse a_range_initializing_a_local "return path 'total path 1' does not satisfy its contract" <<'CPP'
 #include <vector>
 verified unsigned total(const std::vector<unsigned>& v) ensures (result == 0u) {
     unsigned sum = 0u;

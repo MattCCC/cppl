@@ -10813,9 +10813,10 @@ the positions left, `length - i`, which is checked as a written measure is (LOOP
 establishes termination only by that check; a written one is checked in its place. The
 position is named by no clause, so an invariant states nothing about it, and an invariant holds
 at each head before the loop variable is initialized (LOOP-004), so it does not name the loop
-variable either. Every other range-based `for` -- a range that is not a name, a range of any
-other type, an initialization statement before the loop variable, a structured binding, an
-element of another type -- is refused by name.
+variable either. An initialization statement before the loop variable runs once, before the range
+is evaluated, in a scope that ends after the loop. Every other range-based `for` -- a range that
+is not a name, a range of any other type, a structured binding, an element of another type -- is
+refused by name.
 
 [STDMODEL-020] A refinement written as a template argument is its base type in the C++ type:
 `std::vector<Positive>` is the specialization `std::vector<unsigned>`, with that type's

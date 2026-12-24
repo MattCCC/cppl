@@ -15,6 +15,7 @@
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
+#include "statements.hpp"
 #include "types.hpp"
 #include "write_scan.hpp"
 
@@ -134,6 +135,17 @@ std::optional<std::string> collect_exits(CXCursor cursor, CXCursor block, unsign
     }
     if (kind == CXCursor_MSAsmStmt) {
         return "Microsoft inline assembly with unknown control flow";
+    }
+    // libclang shows no init-statement of these, and the analysis text writes
+    // it before them only where it can tell their bodies end.
+    if (kind == CXCursor_CXXForRangeStmt && range_for_initializes(cursor)) {
+        return "a range-based for with an init-statement whose body is no block";
+    }
+    if (kind == CXCursor_SwitchStmt) {
+        const std::optional<SelectionHead> head = selection_head(cursor);
+        if (!head.has_value() || head->separator.has_value()) {
+            return "a switch with an init-statement whose body is no block";
+        }
     }
     if (kind == CXCursor_ReturnStmt || (kind == CXCursor_GotoStmt && !label_inside(cursor, block)) ||
         (kind == CXCursor_BreakStmt && breakable == 0) || (kind == CXCursor_ContinueStmt && loops == 0)) {

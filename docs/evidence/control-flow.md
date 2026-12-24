@@ -216,15 +216,15 @@ end through every later label, so fall-through is a path like any other. A
 switch continues the loop around it. A condition variable is a local the
 condition initializes, lowered as a declaration is, so a side effect inside its
 initializer is a step before the dispatch, and `[[fallthrough]];` is an empty
-statement. An init-statement of a `switch` is one
+statement. An init-statement of a `switch` or of a range-based `for` is one
 libclang does not expose at all (not as a child, nor at its position), so the
 analysis text writes it as the statement C++ defines it to be, before the
-`switch` and in a block with it, where its objects end
+`switch` or the loop and in a block with it, where its objects end
 (`PROTOTYPE`; `e2e_head_initializers`, `negative_head_initializers`). Refused by
 name: a `case` or `default` label anywhere but directly in its switch's body
 (Duff's device), a statement before the first label, a GNU case range, an
-init-statement of a switch whose body is no block, and any init-statement of a
-range-based `for`. A
+init-statement of a `switch` whose body is no block, and one of a range-based
+`for` over a body the analysis does not delimit, such as a `do`. A
 comma operator as a statement, `a = 1, b = 2;`, or as a `for` increment,
 `++i, --j`, runs its operands in order as statements of their own
 (`e2e/switch_statements.sh`, `negative/switch_statements.sh`).
