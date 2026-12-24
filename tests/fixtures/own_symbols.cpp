@@ -130,11 +130,29 @@ struct Both {
 auto [stat, open] = Both{9, 10};
 const auto [clock, time] = Both{11, 12};
 
+// The base of a class declares nothing, so it has no symbol to ask for.
+struct Sounding {
+    int depth = 3;
+};
+struct Upper : virtual Sounding {
+    int upper = 4;
+};
+struct Lower : virtual Sounding {
+    int lower = 5;
+};
+struct Harbour : Upper, virtual Lower {
+    int berths = 6;
+};
+
 int main(int argc, char**) {
     static unsigned bzero = 4u;
     static auto [fork, link] = Both{13, 14};
     if (stat + open + clock + time + fork + link != 69) {
         return 3;
+    }
+    Harbour harbour;
+    if (harbour.depth + harbour.upper + harbour.lower + harbour.berths != 18) {
+        return 4;
     }
     const int n = 7 + argc;
     const bank::Cursor cursor{n};

@@ -51,9 +51,11 @@ bool is_function(CXCursor declaration) {
 
 // Whether `declaration` is of a variable of static or thread storage duration,
 // the instantiation of a variable template included, which libclang does not
-// expose as a variable.
+// expose as a variable. libclang takes any cursor it is asked about for a
+// declaration, and would read a base specifier as one.
 bool is_global_variable(CXCursor declaration) {
-    return clang_Cursor_hasVarDeclGlobalStorage(declaration) == 1;
+    return clang_isDeclaration(clang_getCursorKind(declaration)) != 0 &&
+           clang_Cursor_hasVarDeclGlobalStorage(declaration) == 1;
 }
 
 bool in_system_header(CXCursor declaration) {
