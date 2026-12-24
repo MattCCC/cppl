@@ -133,6 +133,39 @@ CPPL_TEST(quotient_values_are_observed_only_by_equality_and_lifts) {
                        "an equality at a quotient compares two values of that quotient (SCHEMA-086)"));
 }
 
+// SCHEMA-086. Whatever a value of the quotient stands in, it is not called,
+// matched on, taken from a match or a function, or named in the type of a
+// binder. A certificate that does so is refused before it is typed.
+CPPL_TEST(quotient_values_stand_in_no_call_match_function_or_type) {
+    const auto prefix = equivalence();
+    const auto stated = [&](const N& term) {
+        return reduce(law({quot, integer}, {}, N{"eq", 0, {term, term}}, {quotient()}), prefix);
+    };
+    const auto arm = [](const char* tag, std::size_t body) {
+        return N{tag, 0, {N{"name_Arm"}, ref(body)}};
+    };
+    const auto function = [](const N& parameter, std::size_t body) {
+        return N{"lambda", 0, {N{"params", 0, {parameter}}, ref(body)}};
+    };
+    const std::string_view observed = "a value of a quotient is observed only by its lifts and by equality "
+                                      "(SCHEMA-086)";
+    CPPL_CHECK(refused(stated(N{"call", 0, {ref(1)}}), observed));
+    CPPL_CHECK(refused(stated(N{"match", 0, {ref(0), arm("arm", 1)}}), observed));
+    CPPL_CHECK(refused(stated(N{"match", 0, {ref(1), arm("arm", 1), arm("arm", 0)}}), observed));
+    CPPL_CHECK(refused(stated(N{"match", 0, {ref(1), arm("step", 0)}}), observed));
+    CPPL_CHECK(refused(stated(function(integer, 0)), observed));
+    const std::string_view named = "the type of a binder names no value of a quotient (SCHEMA-086)";
+    for (const auto& bound : {N{"size", 0, {ref(0)}}, N{"call", 0, {ref(1)}}, N{"use", 0, {ref(0)}}}) {
+        const N index{"fin", 0, {bound}};
+        CPPL_CHECK(refused(reduce(law({quot, integer, index}, {}, N{"top"}, {quotient()}), prefix), named));
+        CPPL_CHECK(refused(stated(function(index, 1)), named));
+        for (const auto* quantifier : {"all", "some"}) {
+            const N statement{quantifier, 0, {index, N{"top"}}};
+            CPPL_CHECK(refused(reduce(law({quot, integer}, {}, statement, {quotient()}), prefix), named));
+        }
+    }
+}
+
 // SCHEMA-077, SCHEMA-086. A writer gives the reader back what a reading
 // computed: propositions over the carrier, at the places it names, beside
 // propositions of the source. A certificate names no such place.

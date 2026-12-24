@@ -24,7 +24,8 @@ using N = artifact::SchemaNode;
 
 // Whether a proposition of the reader observes a binder of a quotient type.
 bool observes_quotient(const N& n, const N& context) {
-    return (n.tag == "ref" && n.slot < context.parts.size() && context.parts[n.slot].tag == "quot") ||
+    return ((n.tag == "ref" || n.tag == "call") && n.slot < context.parts.size() &&
+            context.parts[n.slot].tag == "quot") ||
            std::ranges::any_of(n.parts, [&](const N& part) { return observes_quotient(part, context); });
 }
 

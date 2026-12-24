@@ -127,7 +127,11 @@ carrier type of its quotient: the body sees the representative.
   at its type, by passing it to a Law or lift parameter of that type, and as
   an arm of a choice or branch whose guard does not observe it. `value`,
   `fst`, `snd`, `size`, `at`, `heq`, `decide` of an equality at a quotient
-  and a quotient value as a choice guard operand are refused by name.
+  and a quotient value as a choice guard operand are refused by name. So are
+  a call of such a value, a `match` on one or with one as an arm, and a
+  function whose body is one. The type of a binder names no value of a
+  quotient, not even in a lift or an equality: types are compared as they are
+  written, so equal values of the quotient would give different types.
 - QR6. Opening. After the Law is typed, and before reduction, the reader
   rewrites it: each `quot` binder takes its carrier; each `eq` whose operands
   infer a `quot` type becomes `R` instantiated at the static arguments and

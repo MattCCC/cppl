@@ -33,6 +33,19 @@ N reference(std::size_t slot) {
     return {"ref", slot};
 }
 
+constexpr const char* kQuotientObserved =
+    "a value of a quotient is observed only by its lifts and by equality (SCHEMA-086)";
+
+// Whether `n` is, or calls, a binder of a quotient type.
+bool quotient_binder(const N& n, const Telescope& types) {
+    return (n.tag == "ref" || n.tag == "call") && n.slot < types.size() && types[n.slot].tag == "quot";
+}
+
+bool names_quotient_value(const N& n, const Telescope& types) {
+    return quotient_binder(n, types) ||
+           std::ranges::any_of(n.parts, [&](const N& part) { return names_quotient_value(part, types); });
+}
+
 bool proven(const N& expected, const std::vector<SchemaClaim>& prefix) {
     for (const auto& claim : prefix) {
         const auto& s = claim.statement;
@@ -109,40 +122,58 @@ SchemaNode TypedDefinitions::relation(std::size_t quotient, const SchemaNode& a,
     return related;
 }
 
+// QR5, QR6. The type of a binder names no representative, and the binder of
+// a quotient takes its carrier.
+void TypedDefinitions::bind(SchemaNode& type, Telescope& types) {
+    if (names_quotient_value(type, types))
+        throw Invalid{"the type of a binder names no value of a quotient (SCHEMA-086)"};
+    types.push_back(type);
+    if (type.tag == "quot")
+        type = carrier(type);
+}
+
 // QR5, QR6. Each quantified quotient variable takes its carrier, each
 // equality at a quotient is marked for its relation, and a quotient value
 // appears only as an operand of that equality, as an argument of a lift at
 // a parameter of its quotient, or as an arm of a choice that is itself one.
 void TypedDefinitions::mark(SchemaNode& n, Telescope& types, std::set<std::size_t>& lifts) {
+    // Any other place observes the value that stands there.
+    const auto observe = [&](SchemaNode& part) {
+        if (quotient_of(part, types))
+            throw Invalid{kQuotientObserved};
+        mark(part, types, lifts);
+    };
     if ((n.tag == "all" || n.tag == "some") && !n.slot && n.parts.size() == 2) {
-        types.push_back(n.parts[0]);
-        if (n.parts[0].tag == "quot")
-            n.parts[0] = carrier(n.parts[0]);
+        bind(n.parts[0], types);
         mark(n.parts[1], types, lifts);
         types.pop_back();
         return;
     }
     if (n.tag == "lambda" && !n.slot && n.parts.size() == 2) {
         const auto outer = types.size();
-        types.insert(types.end(), n.parts[0].parts.begin(), n.parts[0].parts.end());
-        mark(n.parts[1], types, lifts);
+        // A copy: a parameter of a quotient type stays one, and is refused.
+        for (auto parameter : n.parts[0].parts)
+            bind(parameter, types);
+        observe(n.parts[1]);
         types.resize(outer);
         return;
     }
     if (n.tag == "match" && !n.slot && !n.parts.empty()) {
-        mark(n.parts[0], types, lifts);
+        observe(n.parts[0]);
         for (std::size_t i = 1; i < n.parts.size(); ++i) {
             auto& arm = n.parts[i];
             const bool field = arm.tag == "step";
             if (field)
                 types.push_back(N{"field"});
             if (!arm.parts.empty())
-                mark(arm.parts.back(), types, lifts);
+                observe(arm.parts.back());
             if (field)
                 types.pop_back();
         }
         return;
     }
+    if (n.tag == "call" && quotient_binder(n, types))
+        throw Invalid{kQuotientObserved};
     if ((n.tag == "eq" || n.tag == "heq") && !n.slot && n.parts.size() == 2) {
         const auto left = quotient_of(n.parts[0], types);
         const auto right = quotient_of(n.parts[1], types);
@@ -165,7 +196,7 @@ void TypedDefinitions::mark(SchemaNode& n, Telescope& types, std::set<std::size_
                 (lift && i < lift->parts[1].parts.size() && lift->parts[1].parts[i] == N{"quot", *quotient}) ||
                 (n.tag == "choice" && n.parts.size() == 3 && i > 0);
             if (!admitted)
-                throw Invalid{"a value of a quotient is observed only by its lifts and by equality (SCHEMA-086)"};
+                throw Invalid{kQuotientObserved};
         }
         mark(child, types, lifts);
     }
@@ -178,9 +209,7 @@ SchemaNode TypedDefinitions::opened(const SchemaNode& statement) {
     auto law = statement;
     Telescope types, context;
     for (auto& binder : law.parts[0].parts) {
-        types.push_back(binder);
-        if (binder.tag == "quot")
-            binder = carrier(binder);
+        bind(binder, types);
         context.push_back(binder);
     }
     std::set<std::size_t> ignored;
@@ -236,11 +265,8 @@ void TypedDefinitions::open(SchemaNode& law, const std::vector<SchemaClaim>& pre
         return;
     const N written{"law", 0, {law.parts[0], law.parts[1], law.parts[2]}};
     Telescope types;
-    for (auto& binder : law.parts[0].parts) {
-        types.push_back(binder);
-        if (binder.tag == "quot")
-            binder = carrier(binder);
-    }
+    for (auto& binder : law.parts[0].parts)
+        bind(binder, types);
     std::set<std::size_t> lifts;
     auto& premises = law.parts[1].parts;
     for (std::size_t i = 0; i < premises.size(); ++i)

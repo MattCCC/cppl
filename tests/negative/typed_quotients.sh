@@ -2,12 +2,12 @@
 # SPEC: SCHEMA-031 SCHEMA-040 SCHEMA-074 SCHEMA-075 SCHEMA-077 SCHEMA-086 SCHEMA-087 SCHEMA-096
 # What an earlier Law does not prove about a quotient or a lift, which names
 # the claims of a declaration take, where no quantifier binds a quotient
-# value, and what a binding about quotient values does not prove. A Law proves
-# a claim only with exactly its parameters, premises and conclusion, in this
-# order, and only from before the declaration; a claim that rests on an
-# unproven Law is not proven. Each refusal of an unproven claim describes the
-# Law that would prove it. The accepted twins are the units of
-# `e2e/typed_quotients.sh`.
+# value, what a Law does not observe of one, and what a binding about quotient
+# values does not prove. A Law proves a claim only with exactly its parameters,
+# premises and conclusion, in this order, and only from before the declaration;
+# a claim that rests on an unproven Law is not proven. Each refusal of an
+# unproven claim describes the Law that would prove it. The accepted twins are
+# the units of `e2e/typed_quotients.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -78,6 +78,17 @@ refuse typed_quotient_quantified_pair 1 \
     "typed_quotient_quantified_pair.cpp:7:5: error [cppl-syntax]: mathematical declaration 'among': a quantifier binds an ordinary value; a pair, a subtype, a function and a quotient over one of them are bound only by a parameter (SCHEMA-031) at 'among'"
 refuse typed_quotient_quantified_definition 1 \
     "typed_quotient_quantified_definition.cpp:6:1: error [cppl-syntax]: mathematical declaration 'alone': a quotient type is admitted only as the type of a Law or lift parameter, of a variable quantified in a Law's statement and of a definition result (SCHEMA-086) at 'aloneIndependent'"
+
+# SCHEMA-086. A Law calls no value of a quotient, matches on none, takes none from
+# a match or a function, and names none in the type of a binder.
+for case in called:7 matched:9 selected:9 repeated:8; do
+    refuse "typed_quotient_${case%:*}" 1 \
+        "typed_quotient_${case%:*}.cpp:${case#*:}:5: error [cppl-syntax]: mathematical declaration '${case%:*}': a value of a quotient is observed only by its lifts and by equality (SCHEMA-086) at '${case%:*}'"
+done
+for case in indexed:7 measured:6 restricted:7; do
+    refuse "typed_quotient_${case%:*}" 1 \
+        "typed_quotient_${case%:*}.cpp:${case#*:}:5: error [cppl-syntax]: mathematical declaration '${case%:*}': the type of a binder names no value of a quotient (SCHEMA-086) at '${case%:*}'"
+done
 
 # SCHEMA-073, SCHEMA-096. The Law with the statement of the claim is false.
 refuse typed_quotient_unproven_law 1 \

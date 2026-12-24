@@ -1958,7 +1958,11 @@ quotients is read as the same Law over their carriers. Equality at a
 quotient compares two values of that quotient and denotes its relation.
 A quotient value is observed only by equality, by a lift at a parameter
 of its quotient and as an arm of a choice that is itself such a value;
-any other observation, such as `fst` of a quotient value, is refused.
+any other observation is refused, such as `fst` of a quotient value, a
+call of one, a `match` on one or with one as an arm, and a function whose
+result is one. The type of a parameter, of a quantified variable or of a
+parameter of a function names no quotient value: `@Fin<size(a)>` would be
+another type for another representative of `a`.
 The quotient is usable only after earlier claims of the unit, each
 proven by the kernel, state its relation reflexive, symmetric and
 transitive over carrier values, exactly as SCHEMA-039 displays them.
