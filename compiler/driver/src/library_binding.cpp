@@ -10,6 +10,7 @@
 #include "interface_io.hpp"
 #include "link_binding.hpp"
 #include "native_files.hpp"
+#include "pipeline_diagnostics.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -267,7 +268,9 @@ std::expected<LibraryInterface, std::string> bind_library(const LibraryOutput& o
             recorded.entries.push_back(std::move(kept));
         }
     }
-    obligations::record_exported(recorded, obligations::joined_laws(interfaces));
+    obligations::ExportedLaws laws = obligations::joined_laws(interfaces);
+    bound.omitted = laws.omitted;
+    obligations::record_exported(recorded, std::move(laws));
     // What a unit of the library rests on that another unit of it records was
     // bound by this link; the rest a link of the library must bind too
     // (SPEC.md BIND-004).
@@ -350,6 +353,10 @@ int run_bound_link(const Options& options, const std::optional<LibraryOutput>& l
         std::cerr << "cppl: error: cannot write verification interface '" << options.emit_interface
                   << "': " << written.error() << "\n";
         return 1;
+    }
+    const std::string omitted = omitted_laws(bound->omitted, "the source files of its units");
+    if (!omitted.empty() && !silences_warnings(options.arguments)) {
+        std::cerr << "cppl: warning: " << omitted << "\ncppl: note: " << kOmittedLawNote << "\n";
     }
     if (options.trust_report) {
         print_library_binding(*bound, std::cout);

@@ -5,6 +5,7 @@
 #include "interface_text.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <expected>
 #include <iterator>
@@ -42,6 +43,23 @@ std::optional<std::vector<std::string>> name_lines(std::string_view key, const s
     const auto repeated = std::ranges::unique(lines);
     lines.erase(repeated.begin(), repeated.end());
     return lines;
+}
+
+// The names of laws that stand after all the laws: the key of their lines, what
+// these laws are and how many of them an interface names.
+struct NameList {
+    std::string_view key;
+    std::string_view are;
+    std::size_t most;
+    std::vector<std::string> Interface::* names;
+};
+constexpr std::array kNameLists{
+    NameList{"omits", "left out", kMaxOmittedLaws, &Interface::omitted},
+    NameList{"own", "of a source file", kMaxOwnLaws, &Interface::own},
+};
+
+std::string too_many(const NameList& list) {
+    return "more than " + std::to_string(list.most) + " laws are " + std::string(list.are);
 }
 
 // The names in the lines of `key` that follow, at most `room` of them. `what`
@@ -162,15 +180,17 @@ std::expected<std::string, std::string> laws_text(const Interface& recorded) {
         }
     }
 
-    const auto omitted = name_lines("omits", recorded.omitted);
-    if (!omitted) {
-        return std::unexpected(std::string("a law that is left out has no name"));
-    }
-    if (omitted->size() > kMaxOmittedLaws) {
-        return std::unexpected("more than " + std::to_string(kMaxOmittedLaws) + " laws are left out");
-    }
-    for (const std::string& line : *omitted) {
-        text += line;
+    for (const NameList& list : kNameLists) {
+        const auto lines = name_lines(list.key, recorded.*list.names);
+        if (!lines) {
+            return std::unexpected("a law " + std::string(list.are) + " has no name");
+        }
+        if (lines->size() > list.most) {
+            return std::unexpected(too_many(list));
+        }
+        for (const std::string& line : *lines) {
+            text += line;
+        }
     }
     return text;
 }
@@ -245,12 +265,13 @@ std::expected<void, ParseError> parse_laws(Parser& parser, Interface& recorded) 
         recorded.laws.push_back(std::move(law));
     }
 
-    auto omitted = take_names(parser, "omits", kMaxOmittedLaws, "laws left out",
-                              "more than " + std::to_string(kMaxOmittedLaws) + " laws are left out");
-    if (!omitted) {
-        return std::unexpected(omitted.error());
+    for (const NameList& list : kNameLists) {
+        auto listed = take_names(parser, list.key, list.most, "laws " + std::string(list.are), too_many(list));
+        if (!listed) {
+            return std::unexpected(listed.error());
+        }
+        recorded.*list.names = std::move(*listed);
     }
-    recorded.omitted = std::move(*omitted);
     return {};
 }
 

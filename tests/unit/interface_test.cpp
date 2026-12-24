@@ -859,39 +859,60 @@ CPPL_TEST(an_interface_holds_the_evidence_of_laws_up_to_its_last_byte) {
 }
 
 // The laws that an interface leaves out are named after those that it records,
-// each once and in order. They are nothing that it records.
+// and then those of a source file, each once and in order. They are nothing
+// that it records.
 //
 // SPEC: SCHEMA-100, TUBOUND-005
-CPPL_TEST(the_laws_that_an_interface_leaves_out_are_read_only_as_written) {
+CPPL_TEST(the_names_of_laws_after_the_laws_are_read_only_as_written) {
+    using Names = std::vector<std::string>;
+    const std::string misplaced = "where an entry or the checksum was expected";
+    const auto check = [&](Names artifact::Interface::* names, const std::string& key, const std::string& are,
+                           std::size_t bound) {
+        artifact::Interface recorded = sample();
+        recorded.laws = {{hash_bytes("one law"), "one", "evidence"}};
+        const std::string without = body_of(text_of(recorded));
+        recorded.*names = {"the wide law", "a long law", "the wide law"};
+        const std::string body = body_of(text_of(recorded));
+        CPPL_CHECK_EQ(body, without + key + " a%20long%20law\n" + key + " the%20wide%20law\n");
+        const auto read = artifact::parse(resealed(body));
+        CPPL_CHECK(read.has_value() && read->laws == recorded.laws);
+        CPPL_CHECK(read.has_value() && (*read).*names == Names({"a long law", "the wide law"}));
+
+        const std::string disorder = "laws " + are + " are not in canonical order, or one is repeated";
+        expect_refused(resealed(body + key + " the%20wide%20law\n"), disorder);
+        expect_refused(resealed(body + key + " a%20law\n"), disorder);
+        expect_refused(resealed(body + key + "\n"), "'" + key + "' has 0 fields, not 1");
+        expect_refused(resealed(body + key + " two laws\n"), "'" + key + "' has 2 fields, not 1");
+        expect_refused(resealed(body + "law " + std::string(64, 'f') + " late\nevidence p\n"), misplaced);
+
+        recorded.*names = {""};
+        CPPL_CHECK(!artifact::serialize(recorded).has_value());
+        (recorded.*names).clear();
+        for (std::size_t law = 0; law < bound; ++law) {
+            (recorded.*names).push_back("law " + std::to_string(law));
+        }
+        const std::string most = text_of(recorded);
+        CPPL_CHECK(artifact::parse(most).has_value());
+        const std::string more = "more than " + std::to_string(bound) + " laws are " + are;
+        expect_refused(resealed(body_of(most) + key + " z\n"), more);
+        (recorded.*names).emplace_back("z");
+        CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    };
+    check(&artifact::Interface::omitted, "omits", "left out", 65536);
+    // As many as the claims that an interface records and the laws that it leaves
+    // out.
+    check(&artifact::Interface::own, "own", "of a source file", 16384 + 65536);
+
+    // A law may have its name in both, and each list has its place.
     artifact::Interface recorded = sample();
-    recorded.laws = {{hash_bytes("one law"), "one", "evidence"}};
-    const std::string without = body_of(text_of(recorded));
-    recorded.omitted = {"the wide law", "a long law", "the wide law"};
-    const std::string body = body_of(text_of(recorded));
-    CPPL_CHECK_EQ(body, without + "omits a%20long%20law\nomits the%20wide%20law\n");
-    const auto read = artifact::parse(resealed(body));
-    CPPL_CHECK(read.has_value() && read->laws == recorded.laws);
-    CPPL_CHECK(read.has_value() && read->omitted == std::vector<std::string>({"a long law", "the wide law"}));
-
-    const std::string disorder = "laws left out are not in canonical order, or one is repeated";
-    expect_refused(resealed(body + "omits the%20wide%20law\n"), disorder);
-    expect_refused(resealed(body + "omits a%20law\n"), disorder);
-    expect_refused(resealed(body + "omits\n"), "'omits' has 0 fields, not 1");
-    expect_refused(resealed(body + "omits two laws\n"), "'omits' has 2 fields, not 1");
-    expect_refused(resealed(body + "law " + std::string(64, 'f') + " late\nevidence p\n"),
-                   "where an entry or the checksum was expected");
-
-    recorded.omitted = {""};
-    CPPL_CHECK(!artifact::serialize(recorded).has_value());
-    recorded.omitted.clear();
-    for (std::size_t law = 0; law < artifact::kMaxOmittedLaws; ++law) {
-        recorded.omitted.push_back("law " + std::to_string(law));
-    }
-    const std::string most = text_of(recorded);
-    CPPL_CHECK(artifact::parse(most).has_value());
-    expect_refused(resealed(body_of(most) + "omits z\n"), "more than 65536 laws are left out");
-    recorded.omitted.emplace_back("z");
-    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    recorded.omitted = {"wide"};
+    recorded.own = {"wide"};
+    const std::string both = body_of(text_of(recorded));
+    CPPL_CHECK(both.ends_with("\nomits wide\nown wide\n"));
+    const auto read = artifact::parse(resealed(both));
+    CPPL_CHECK(read.has_value() && read->omitted == recorded.omitted);
+    CPPL_CHECK(read.has_value() && read->own == recorded.own);
+    expect_refused(resealed(both + "omits z\n"), misplaced);
 }
 
 // A shared library's interface marks the records of the functions it does not

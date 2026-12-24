@@ -15,11 +15,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <deque>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -110,6 +112,29 @@ ExportedLaws selected(const std::vector<Recordable>& laws) {
     return exported;
 }
 
+// How many trusted laws the evidence of a record supposes, or more than any does
+// where no reader would accept it.
+std::size_t supposed_by(const artifact::LawRecord& record) {
+    const auto document = artifact::read_evidence(record.evidence);
+    return document && document->obligations.size() == 1 ? document->obligations.front().premises.size()
+                                                         : std::numeric_limits<std::size_t>::max();
+}
+
+// SPEC: SCHEMA-100, TRUSTED-002
+// Whether a library keeps `record` rather than `other`, which states the same:
+// the one that supposes fewer trusted laws, as a unit prefers it too, then the
+// one with less evidence. Where neither tells them apart their text does, so
+// that nothing depends on the order in which a command names the units.
+bool preferred(const artifact::LawRecord& record, const artifact::LawRecord& other) {
+    if (record.evidence == other.evidence) {
+        return record.name < other.name;
+    }
+    const auto rank = [](const artifact::LawRecord& law) {
+        return std::tuple(supposed_by(law), law.evidence.size(), std::string_view(law.evidence));
+    };
+    return rank(record) < rank(other);
+}
+
 } // namespace
 
 ExportedLaws exported_laws(const Program& program, const std::vector<ObligationResult>& results,
@@ -178,26 +203,34 @@ ExportedLaws exported_laws(const Program& program, const std::vector<ObligationR
                                                                 *proof});
         add({*statement, law.subject, std::move(evidence).value_or(std::string{})}, law.range.begin);
     }
-    return selected(laws);
+    ExportedLaws exported = selected(laws);
+    for (const Recordable& law : laws) {
+        if (law.own) {
+            exported.own.emplace_back(law.claim.name);
+        }
+    }
+    return exported;
 }
 
 ExportedLaws joined_laws(const std::vector<const artifact::Interface*>& units) {
-    std::vector<Recordable> laws;
-    Claims claims;
     std::map<std::string, const artifact::LawRecord*> records;
-    std::set<std::pair<std::string, std::string_view>> named;
+    // The laws of all units by name and by what they state. They are taken in
+    // this order.
+    std::set<std::pair<std::string_view, std::string>> named;
+    std::set<std::string_view> own;
     // The names of the laws that some unit records with every claim.
     std::set<std::string_view> held;
     for (const artifact::Interface* unit : units) {
+        own.insert(unit->own.begin(), unit->own.end());
         const std::set<std::string_view> omitted(unit->omitted.begin(), unit->omitted.end());
         for (const artifact::LawRecord& record : unit->laws) {
             const std::string identity = record.statement.to_hex();
-            const artifact::LawRecord* const kept = records.emplace(identity, &record).first->second;
+            const auto [kept, first] = records.emplace(identity, &record);
+            if (!first && preferred(record, *kept->second)) {
+                kept->second = &record;
+            }
             const auto add = [&](std::string_view name) {
-                if (named.emplace(identity, name).second) {
-                    claims.emplace(identity, laws.size());
-                    laws.push_back({{kept, name}});
-                }
+                named.emplace(name, identity);
                 if (!omitted.contains(name)) {
                     held.insert(name);
                 }
@@ -205,6 +238,13 @@ ExportedLaws joined_laws(const std::vector<const artifact::Interface*>& units) {
             add(record.name);
             std::ranges::for_each(record.aliases, add);
         }
+    }
+
+    std::vector<Recordable> laws;
+    Claims claims;
+    for (const auto& [name, identity] : named) {
+        claims.emplace(identity, laws.size());
+        laws.push_back({{records.at(identity), name}, {}, own.contains(name)});
     }
     for (const auto& [identity, record] : records) {
         const auto document = artifact::read_evidence(record->evidence);
@@ -220,15 +260,20 @@ ExportedLaws joined_laws(const std::vector<const artifact::Interface*>& units) {
     for (const artifact::Interface* unit : units) {
         for (const std::string& name : unit->omitted) {
             if (!held.contains(name)) {
-                joined.omitted.push_back({name});
+                joined.omitted.push_back({name, {}, own.contains(name)});
             }
         }
     }
+    std::ranges::sort(joined.omitted, {}, &LeftOutLaw::name);
+    const auto repeated = std::ranges::unique(joined.omitted, {}, &LeftOutLaw::name);
+    joined.omitted.erase(repeated.begin(), repeated.end());
+    joined.own.assign(own.begin(), own.end());
     return joined;
 }
 
 void record_exported(artifact::Interface& recorded, ExportedLaws laws) {
     recorded.laws = std::move(laws.recorded);
+    recorded.own = std::move(laws.own);
     for (LeftOutLaw& law : laws.omitted) {
         recorded.omitted.push_back(std::move(law.name));
     }

@@ -313,8 +313,7 @@ bool has_implicit_c_source(const Options& options) {
 // `-w` silences CPPL's warnings as it silences Clang's (SPEC.md WORD-018). An
 // error is never silenced.
 void print_diagnostics(const diagnostics::Engine& engine, const Options& options) {
-    const bool silenced = std::ranges::contains(options.arguments, std::string("-w")) ||
-                          std::ranges::contains(options.arguments, std::string("--no-warnings"));
+    const bool silenced = silences_warnings(options.arguments);
     for (const diagnostics::Diagnostic& diagnostic : engine.diagnostics()) {
         if (silenced && diagnostic.severity == diagnostics::Severity::Warning) {
             continue;

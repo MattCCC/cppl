@@ -76,8 +76,10 @@ inline constexpr std::size_t kMaxLaws = std::size_t{1} << 14U;
 // interface is left for everything else that it holds.
 inline constexpr std::size_t kMaxLawEvidenceBytes = std::size_t{16} << 20U;
 static_assert(3 * kMaxLawEvidenceBytes <= kMaxBytes - (kMaxBytes / 4));
-// The names of the laws that an interface leaves out.
+// The names of the laws that an interface leaves out, and of those among all of
+// its laws that stand in a source file.
 inline constexpr std::size_t kMaxOmittedLaws = std::size_t{1} << 16U;
+inline constexpr std::size_t kMaxOwnLaws = kMaxLaws + kMaxOmittedLaws;
 
 // What must be the same where an interface is produced and where it is used for
 // a recorded contract to mean the same thing in both places (SPEC.md TUBOUND-005).
@@ -352,6 +354,11 @@ struct Interface {
     // SCHEMA-100). They are only shown, to say why another unit is refused such
     // a law, and decide nothing.
     std::vector<std::string> omitted;
+    // The names of those, recorded or left out, that stand in the source file
+    // of the unit, or of a unit of the library, and not in a header. A library
+    // records them before the others and warns where it has no room for one
+    // (SPEC.md SCHEMA-100). They decide nothing else.
+    std::vector<std::string> own;
 
     friend bool operator==(const Interface&, const Interface&) = default;
 };

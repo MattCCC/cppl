@@ -716,9 +716,17 @@ Laws, each included in a unit of its own, 34 lost some of them at 2 MiB, and
 proofs. The Laws of the unit's own source file are therefore recorded first,
 and the unit is warned where one of those is left out. That is no error: the
 unit itself is proven, and an error would refuse every unit that includes one
-of the 12 headers and writes an interface. The interface of a library has the
-bounds of one unit's. It takes the Laws of its units in the order in which
-the command names their interfaces.
+of the 12 headers and writes an interface.
+
+The interface of a library has the bounds of one unit's. At first it took the
+Laws in the order in which the command named the units, so that order decided
+which Laws it had room for, and the command said nothing of the others. It
+takes the Laws of the source files of its units first now and then those of
+the headers, each by name, and the command is warned where it leaves out one
+of a source file. A record does not say where its Law stands, so an interface
+names the Laws of the source file after all the others. Where two units prove
+one statement in two ways, the library keeps the proof that supposes fewer
+trusted Laws, and of two such proofs the shorter one.
 
 ## Testing and unresolved questions
 
