@@ -8,16 +8,14 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-unsigned address_designated(unsigned value)
-{
+unsigned address_designated(unsigned value) {
     unsigned a[2] = {};
     a[1] = value;
     unsigned* q = &a[1];
     return *q;
 }
 
-unsigned address_referenced(unsigned value)
-{
+unsigned address_referenced(unsigned value) {
     unsigned x = value;
     unsigned& r = x;
     unsigned* q = &r;

@@ -13,34 +13,29 @@ verified unsigned kept(unsigned value)
 struct Latch {
     unsigned v;
     [[noreturn]] void trip();
-    unsigned read() const { return v; }
+    unsigned read() const {
+        return v;
+    }
 };
 
-void Latch::trip()
-{
-}
+void Latch::trip() {}
 
-unsigned trips(unsigned x)
-{
+unsigned trips(unsigned x) {
     Latch latch{x};
     latch.trip();
     return x;
 }
 
-unsigned reads(unsigned x)
-{
+unsigned reads(unsigned x) {
     Latch latch{x};
     return latch.read();
 }
 
-void ends(unsigned x)
-{
-}
+void ends(unsigned x) {}
 
 __attribute__((noreturn)) void ends(unsigned x);
 
-unsigned calls_ends(unsigned x)
-{
+unsigned calls_ends(unsigned x) {
     ends(x);
     return x;
 }

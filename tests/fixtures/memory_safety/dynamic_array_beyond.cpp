@@ -9,8 +9,7 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-unsigned dynamic_array_beyond(unsigned value)
-{
+unsigned dynamic_array_beyond(unsigned value) {
     unsigned* p = new unsigned[3]{};
     p[1] = value;
     unsigned v = p[1] + p[3];

@@ -11,15 +11,13 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-void deleted_twice(unsigned x)
-{
+void deleted_twice(unsigned x) {
     unsigned* p = new unsigned(x);
     delete p;
     delete p;
 }
 
-unsigned read_after_delete(unsigned x)
-{
+unsigned read_after_delete(unsigned x) {
     unsigned* p = new unsigned(x);
     delete p;
     return *p;

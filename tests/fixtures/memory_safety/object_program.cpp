@@ -7,7 +7,9 @@
 // and C++26.
 struct Counter {
     Counter(unsigned start) : value(start) {}
-    ~Counter() { value = 0u; }
+    ~Counter() {
+        value = 0u;
+    }
     unsigned value;
 };
 
@@ -17,8 +19,7 @@ verified unsigned leaf(unsigned value)
     return value;
 }
 
-int main()
-{
+int main() {
     Counter c(2u);
     {
         Counter d(3u);

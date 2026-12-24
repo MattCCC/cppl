@@ -8,8 +8,7 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-int definedness_unbounded(int x, int d)
-{
+int definedness_unbounded(int x, int d) {
     if (0 <= x && d > 0) {
         int y = x * 2 + 1;
         y += 3;

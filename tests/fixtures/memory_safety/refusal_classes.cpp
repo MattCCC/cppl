@@ -10,20 +10,17 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-unsigned unmodeled(unsigned x)
-{
+unsigned unmodeled(unsigned x) {
     double scaled = x;
     return x;
 }
 
-void deleted_twice(unsigned x) noexcept
-{
+void deleted_twice(unsigned x) noexcept {
     unsigned* p = new unsigned(x);
     delete p;
     delete p;
 }
 
-void calls_deleted(unsigned x) noexcept
-{
+void calls_deleted(unsigned x) noexcept {
     deleted_twice(x);
 }

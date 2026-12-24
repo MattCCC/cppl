@@ -10,8 +10,7 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-int definedness(int x, int d)
-{
+int definedness(int x, int d) {
     if (0 <= x && x < 1000 && d > 0) {
         int y = x * 2 + 1;
         y += 3;

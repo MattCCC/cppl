@@ -12,28 +12,23 @@ verified unsigned leaf(unsigned value)
     return value;
 }
 
-unsigned read(const unsigned& r)
-{
+unsigned read(const unsigned& r) {
     return r;
 }
 
-unsigned moved(unsigned&& r)
-{
+unsigned moved(unsigned&& r) {
     return r;
 }
 
-unsigned whole(const unsigned (&a)[2])
-{
+unsigned whole(const unsigned (&a)[2]) {
     return a[0];
 }
 
-unsigned& same(unsigned& r)
-{
+unsigned& same(unsigned& r) {
     return r;
 }
 
-unsigned literal()
-{
+unsigned literal() {
     return read(1u);
 }
 
@@ -42,13 +37,11 @@ struct Made {
     unsigned v;
 };
 
-void mixed(unsigned* p, unsigned& r)
-{
+void mixed(unsigned* p, unsigned& r) {
     r = 1u;
 }
 
-unsigned indexed(unsigned i)
-{
+unsigned indexed(unsigned i) {
     unsigned a[2] = {1u, 2u};
     return read(a[i]);
 }

@@ -11,15 +11,13 @@ verified unsigned kept(unsigned value)
 
 extern "C" void exit(int) {}
 
-unsigned continues(unsigned value)
-{
+unsigned continues(unsigned value) {
     exit(0);
     return value;
 }
 
 namespace std {
-unsigned clamp_one(unsigned value)
-{
+unsigned clamp_one(unsigned value) {
     return value;
 }
 } // namespace std
@@ -28,8 +26,7 @@ namespace own {
 void exit(int) {}
 } // namespace own
 
-unsigned stays(unsigned value)
-{
+unsigned stays(unsigned value) {
     own::exit(0);
     return value;
 }

@@ -9,8 +9,7 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-unsigned address_past_end(unsigned value)
-{
+unsigned address_past_end(unsigned value) {
     unsigned a[2] = {};
     a[1] = value;
     unsigned* end = &a[2];

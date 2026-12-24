@@ -9,30 +9,25 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-void twice(unsigned x) noexcept
-{
+void twice(unsigned x) noexcept {
     unsigned* p = new unsigned(x);
     delete p;
     delete p;
 }
 
-void caller(unsigned x) noexcept
-{
+void caller(unsigned x) noexcept {
     twice(x);
 }
 
-void top(unsigned x) noexcept
-{
+void top(unsigned x) noexcept {
     caller(x);
 }
 
-unsigned unrelated(unsigned x)
-{
+unsigned unrelated(unsigned x) {
     unsigned y = x;
     return y;
 }
 
-unsigned alone(unsigned x)
-{
+unsigned alone(unsigned x) {
     return unrelated(x);
 }

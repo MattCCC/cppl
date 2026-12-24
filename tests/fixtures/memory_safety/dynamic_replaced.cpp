@@ -12,8 +12,7 @@ verified unsigned kept(unsigned value)
     return value;
 }
 
-unsigned dynamic_replaced(unsigned x)
-{
+unsigned dynamic_replaced(unsigned x) {
     unsigned* p = new unsigned(x);
     unsigned v = *p;
     delete p;

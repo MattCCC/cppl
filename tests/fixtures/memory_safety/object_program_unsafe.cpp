@@ -6,7 +6,9 @@
 // tests/e2e/memory_safety_profile.sh pins it in C++17, C++20, C++23 and C++26.
 struct Counter {
     Counter(unsigned start) : value(start) {}
-    ~Counter() { value = 0u; }
+    ~Counter() {
+        value = 0u;
+    }
     unsigned value;
 };
 
@@ -16,13 +18,11 @@ verified unsigned leaf(unsigned value)
     return value;
 }
 
-unsafe void outside(Counter* c)
-{
+unsafe void outside(Counter* c) {
     c->~Counter();
 }
 
-int main()
-{
+int main() {
     Counter c(2u);
     if (c.value == 2u) {
         return 0;

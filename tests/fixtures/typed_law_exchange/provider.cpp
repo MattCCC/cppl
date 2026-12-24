@@ -86,7 +86,10 @@ law strong(@Fn<@N, @Prop> P, @N n)
     exact step(n);
 }
 
-@inductive Light { Stop; Go; }
+@inductive Light {
+    Stop;
+    Go;
+}
 
 law every_light(@Fn<Light, @Prop> p, Light l)
     expects (s : p(Stop), g : p(Go))
