@@ -1585,6 +1585,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   out the source and its headers, so a build did not compile the unit again
   after a header had changed (COMPAT-ARGS-001, `integration_driver_inputs`,
   `unit_driver_options_test`).
+- A unit with C++L is refused when `-Wp,` or `-Xpreprocessor` hands the compiler
+  an option that its compile would lose, such as `-Wp,-fopenmp` or `-Wp,-O2`.
+  1.0.0 and 1.1.0 compiled the program without the option and said nothing, so a
+  parallel region ran on one thread. Macros, forced includes and header
+  directories handed on are read as before, and `-Wp,-CC`, `-Wp,-dI`, `-Wp,-MP`
+  and `-Wp,-MT,name` no longer change what `cppl` reads (COMPAT-ARGS-001,
+  `integration_handed_options`, `unit_driver_options_test`).
 - `-save-temps` and `-fembed-bitcode` compile a unit with C++L for an Apple
   system, and an Objective-C++ unit whose interface is written for any system.
   Clang splits such a compile into several jobs, and development builds since

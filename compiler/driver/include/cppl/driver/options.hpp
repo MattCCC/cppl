@@ -182,10 +182,33 @@ struct Options {
 // value in one command and not in another (SPEC.md ARITH-014).
 [[nodiscard]] std::size_t separate_values(std::string_view argument);
 
-// The options that `-Wp,` hands to Clang's preprocessor: the values between its
-// commas, the empty ones left out, as Clang's driver reads them. None for any
-// other argument.
-[[nodiscard]] std::vector<std::string> handed_to_preprocessor(std::string_view argument);
+// An option that `-Wp,` or `-Xpreprocessor` hands to the compiler proper.
+struct HandedOption {
+    std::string option;
+    std::string written; // what hands it on, as the command has it
+};
+
+// Everything the two hand on. Clang's driver gives it to the entire compile of a
+// source, whatever it is, and none of it to the compile of preprocessed text.
+struct HandedOptions {
+    // The options of the preprocessor and of header search, with their values:
+    // all they do is done once the source is preprocessed.
+    std::vector<std::string> preprocessing;
+    // The first of any other kind. The program may depend on it.
+    std::optional<HandedOption> other;
+};
+
+[[nodiscard]] HandedOptions handed_options(const std::vector<std::string>& arguments);
+
+// `arguments` without the options that say how preprocessed text is printed and
+// not how the source reads: `-C`, `-P`, `-dD` and their like, given themselves or
+// handed on. What CPPL preprocesses to read is printed the way CPPL reads it.
+[[nodiscard]] std::vector<std::string> without_printing(const std::vector<std::string>& arguments);
+
+// `arguments` without the options handed on that name the target or choose the
+// format of a dependency rule: `-MT name`, `-MP`, `-MV`. A rule that CPPL asks for
+// to read is written the way CPPL reads it.
+[[nodiscard]] std::vector<std::string> without_handed_rule(const std::vector<std::string>& arguments);
 
 // The C++ standard `arguments` select, as Clang reads them: the value of the
 // last `-std=`, `--std=` or `--std`, the one Clang obeys, or empty when none

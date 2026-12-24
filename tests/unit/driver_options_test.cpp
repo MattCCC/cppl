@@ -17,9 +17,13 @@
 #include <string>
 #include <vector>
 
+using cppl::driver::handed_options;
+using cppl::driver::HandedOptions;
 using cppl::driver::Options;
 using cppl::driver::parse;
 using cppl::driver::separate_values;
+using cppl::driver::without_handed_rule;
+using cppl::driver::without_printing;
 
 namespace {
 
@@ -137,6 +141,75 @@ CPPL_TEST(a_dependency_file_is_asked_for_in_one_spelling) {
     const Options options = read({"-Wp,-MD,unit.d", "main.cpp"});
     CPPL_CHECK_EQ(values_of(options), (std::vector<std::size_t>{2}));
     CPPL_CHECK_EQ(options.positional, (std::vector<std::size_t>{3}));
+}
+
+// SPEC: ARITH-014. What `-Wp,` and `-Xpreprocessor` hand on is one list, in the
+// order of the command. An option that is not known to be done once the source
+// is preprocessed is one the compile of its text would lose.
+CPPL_TEST(what_is_handed_to_the_preprocessor_is_told_apart) {
+    using Arguments = std::vector<std::string>;
+    const auto reads = [](const Arguments& given, const Arguments& words) {
+        const HandedOptions handed = handed_options(given);
+        CPPL_CHECK(!handed.other.has_value());
+        CPPL_CHECK_EQ(handed.preprocessing, words);
+    };
+    reads({}, {});
+    reads({"-O2", "-DX=1", "main.cpp"}, {});
+    reads({"-Wp,-DX=1,-UY"}, {"-DX=1", "-UY"});
+    reads({"-Wp,,-D,,X=1,"}, {"-D", "X=1"});
+    reads({"-Xpreprocessor", "-D", "-Xpreprocessor", "X=1"}, {"-D", "X=1"});
+    reads({"-Wp,-D", "-O2", "-Xpreprocessor", "X=1"}, {"-D", "X=1"});
+    reads({"-Wp,-D,-fopenmp"}, {"-D", "-fopenmp"}); // the name of a macro, if not a good one
+    reads({"-Wp,-MD,unit.d", "-Wp,-MP"}, {"-MP"});  // the first is the driver's own `-MD`
+    reads({"-Xclang", "-Wp,-fopenmp", "-Xlinker", "-Xpreprocessor", "-O2"}, {});
+    reads({"-Wp,-DX=1", "--", "-Wp,-fopenmp"}, {"-DX=1"});
+
+    const auto loses = [](const Arguments& given, const std::string& option, const std::string& written) {
+        const HandedOptions handed = handed_options(given);
+        CPPL_CHECK(handed.other.has_value());
+        CPPL_CHECK_EQ(handed.other->option, option);
+        CPPL_CHECK_EQ(handed.other->written, written);
+    };
+    loses({"-Wp,-fopenmp"}, "-fopenmp", "-Wp,-fopenmp");
+    loses({"-Xpreprocessor", "-fopenmp"}, "-fopenmp", "-Xpreprocessor -fopenmp");
+    loses({"-Wp,-DX=1,-O2,-fopenmp"}, "-O2", "-Wp,-DX=1,-O2,-fopenmp");
+    loses({"-Wp,-no-such-option"}, "-no-such-option", "-Wp,-no-such-option");
+    // `-DX` is one word, and what follows it is no value. `-D` alone lacks its own.
+    loses({"-Wp,-DX,X=1"}, "X=1", "-Wp,-DX,X=1");
+    loses({"-DX=1", "-Wp,-D", "main.cpp"}, "-D", "-Wp,-D");
+    // Names that only begin as a known one does.
+    for (const char* option : {"-Pfoo", "-Cfoo", "-dDx", "-dM", "-undefined", "-vx", "-MPx", "-MD", "-MF", "-Hx"}) {
+        loses({std::string("-Wp,-DX=1,") + option}, option, std::string("-Wp,-DX=1,") + option);
+    }
+}
+
+CPPL_TEST(what_cppl_reads_is_printed_as_it_reads_it) {
+    using Arguments = std::vector<std::string>;
+    CPPL_CHECK_EQ(without_printing({"-O2", "-DX=1", "main.cpp"}), (Arguments{"-O2", "-DX=1", "main.cpp"}));
+    CPPL_CHECK_EQ(without_printing({"-C", "-CC", "-P", "-dD", "-dI", "--comments", "--comments-in-macros",
+                                    "--no-line-commands", "-DX=1"}),
+                  (Arguments{"-DX=1"}));
+    CPPL_CHECK_EQ(without_printing({"-Wp,-C,-DX=1,-P", "-Wp,-dI", "-Xpreprocessor", "-CC", "main.cpp"}),
+                  (Arguments{"-Xpreprocessor", "-DX=1", "main.cpp"}));
+    // One that drops nothing is the command as it was written.
+    CPPL_CHECK_EQ(without_printing({"-Wp,-DX=1,-UY"}), (Arguments{"-Wp,-DX=1,-UY"}));
+    // A value is no option, wherever it stands.
+    CPPL_CHECK_EQ(without_printing({"-D", "-P", "-Wp,-D,-C", "-Xpreprocessor", "-I", "-Xpreprocessor", "-P"}),
+                  (Arguments{"-D", "-P", "-Wp,-D,-C", "-Xpreprocessor", "-I", "-Xpreprocessor", "-P"}));
+    CPPL_CHECK_EQ(without_printing({"-Wp,-P,-D", "-Wp,-C,-dD"}),
+                  (Arguments{"-Xpreprocessor", "-D", "-Xpreprocessor", "-C"}));
+    // Only inputs follow `--`.
+    CPPL_CHECK_EQ(without_printing({"-P", "--", "-P", "-C"}), (Arguments{"--", "-P", "-C"}));
+}
+
+CPPL_TEST(a_rule_that_cppl_reads_has_the_target_it_names) {
+    using Arguments = std::vector<std::string>;
+    CPPL_CHECK_EQ(without_handed_rule({"-Wp,-MT,name,-DX=1,-MP", "-Wp,-MQname,-MV", "main.cpp"}),
+                  (Arguments{"-Xpreprocessor", "-DX=1", "main.cpp"}));
+    CPPL_CHECK_EQ(without_handed_rule({"-Xpreprocessor", "-MT", "-Xpreprocessor", "name"}), Arguments{});
+    // The driver's own are for the caller to leave out, and `-MG` says how the
+    // source reads: whether a header may be missing.
+    CPPL_CHECK_EQ(without_handed_rule({"-MD", "-MT", "name", "-Wp,-MG"}), (Arguments{"-MD", "-MT", "name", "-Wp,-MG"}));
 }
 
 // `--` ends the options. It is not handed on, so what a command made of these

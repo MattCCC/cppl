@@ -1815,6 +1815,14 @@ source:
   read so for every command and question of `cppl`: `--write-dependencies`,
   `--write-user-dependencies`, `-Wp,-MD` and, with `-MF file`, `-Wp,-MD,file`
   and `-Wp,-MMD,file`, the last of which the Linux kernel is built with;
+- what `-Wp,` and `-Xpreprocessor` hand on is read with the source where it only
+  says how that reads: a macro, a forced include, a header directory, as in
+  `-Wp,-D_FORTIFY_SOURCE=3`. Where it only says how preprocessed text or a
+  dependency file is written (`-C`, `-P`, `-MP`, `-MT name`), the program is the
+  same. Clang gives any other option handed on to the compile of a source and to
+  no compile of preprocessed text, so the unit is refused, and the message names
+  the option. It is written itself where Clang's driver has it, as `-fopenmp`,
+  or after `-Xclang`, which reaches every compile;
 - `-save-temps` keeps the bitcode, the assembly and the object of the runtime
   program, and not its preprocessed text. With this option, as with
   `-fembed-bitcode`, Clang splits the compile into several jobs. An Apple

@@ -1861,6 +1861,7 @@ cppl_add_script_test(integration_signalled_compiler integration/signalled_compil
 cppl_add_script_test(integration_report_streams integration/report_streams.sh)
 cppl_add_script_test(integration_driver_inputs integration/driver_inputs.sh)
 cppl_add_script_test(integration_sdk_options integration/sdk_options.sh)
+cppl_add_script_test(integration_handed_options integration/handed_options.sh)
 
 # Linux x86-64 profile in STATUS.md. In the release preset every runtime
 # must run. Portable builds report missing SDKs and backends as skips.
@@ -1897,6 +1898,7 @@ set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
     e2e_named_modules e2e_law_exchange e2e_typed_laws
     e2e_contract_boundaries negative_contract_boundaries e2e_native_interop e2e_abi_equivalence
     e2e_ffi_contracts negative_c_interop integration_driver_inputs integration_sdk_options
+    integration_handed_options
     e2e_erased_headers negative_erased_headers e2e_erasure_source_mapping e2e_erasure_positions
     e2e_trust_report_json e2e_objective_cpp e2e_objective_cpp_arc e2e_objective_cpp_c_linkage
     negative_objective_cpp negative_objective_cpp_interfaces negative_objective_c_in_checked_code

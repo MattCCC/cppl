@@ -508,9 +508,10 @@ std::expected<std::vector<std::string>, std::string> files_read(const std::strin
                                                                 const std::filesystem::path& scratch) {
     // The build's own dependency options would name another file and another
     // target, or write a file the build owns.
+    const std::vector<std::string> given = without_handed_rule(arguments);
     std::vector<std::string> query;
-    for (std::size_t index = 0; index < arguments.size(); ++index) {
-        const std::string& argument = arguments[index];
+    for (std::size_t index = 0; index < given.size(); ++index) {
+        const std::string& argument = given[index];
         if (argument == "-MF" || argument == "-MT" || argument == "-MQ" || argument == "-MJ") {
             ++index;
             continue;

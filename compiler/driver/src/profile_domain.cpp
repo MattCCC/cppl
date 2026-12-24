@@ -476,6 +476,17 @@ void close_domain(const Options& options, const TrustSummary& summary, Domain& d
             false});
     }
 
+    // What `-Wp,` and `-Xpreprocessor` hand on reaches the compile of a unit
+    // without C++L, and not the preprocessed text the domain is read from.
+    if (const std::optional<HandedOption> handed = handed_options(options.arguments).other) {
+        domain.exclusions.push_back(
+            Exclusion{"'" + handed->written + "'",
+                      "it hands the compiler the option '" + handed->option +
+                          "', which the runtime domain was not analyzed with (RFC 0031 MSP-041)",
+                      {},
+                      false});
+    }
+
     for (std::size_t index = 0; index < options.arguments.size(); index += option_span(options, index)) {
         const std::string& argument = options.arguments[index];
         if (argument.starts_with('@')) {

@@ -81,9 +81,11 @@ std::optional<Options> split(const std::vector<std::string>& command) {
     return options;
 }
 
-// Queries must never overwrite the requested dependency and output files.
-std::optional<std::vector<std::string>> probe_arguments(const std::vector<std::string>& command,
+// Queries must never overwrite the requested dependency and output files, and
+// name the target of the rule they read.
+std::optional<std::vector<std::string>> probe_arguments(const std::vector<std::string>& given,
                                                         const std::filesystem::path* replacement = nullptr) {
+    const std::vector<std::string> command = without_handed_rule(given);
     const auto options = split(command);
     if (!options || (replacement && options->positional.size() != 1))
         return std::nullopt;
@@ -303,9 +305,10 @@ struct Domains {
 
 } // namespace
 
-ProcessResult preprocess_domains(const std::string& clang, const std::vector<std::string>& arguments,
+ProcessResult preprocess_domains(const std::string& clang, const std::vector<std::string>& given,
                                  const std::string& input, const std::filesystem::path& output, bool& restored) {
     restored = false;
+    const std::vector<std::string> arguments = without_printing(given);
     std::error_code error;
     // A named pipe is consumed once. Clang must read the same bytes from
     // the overlay for discovery, expansion and (via the .ii) compilation.
