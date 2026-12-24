@@ -297,9 +297,11 @@ operator's, a line marker after a long comment -- stays in the runtime program
 where it stands, the validator refuses a runtime program that lost one, and the
 analysed program is subject to it at the same point
 (`tests/e2e/erasure_directives.sh`, `SPEC.md` `ERASE-017`). One inside an
-expression or a statement C++L states is refused. `cppl-format` does not yet
-keep a directive written inside a C++L declaration when it lays the declaration
-out again, so the fixtures that hold one are excluded from the format check.
+expression or a statement C++L states is refused. `cppl-format` leaves a
+construct that holds a directive as written. The fixtures of this section are
+excluded from the format check for another reason: one writes a macro that
+expands to a `_Pragma` between two clauses, and the formatter would join its
+line to the clause before it.
 
 Erasure keeps every column as well as every line: a refinement's lowering is
 padded to its declaration's length, a validation calls a validator whose name

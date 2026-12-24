@@ -579,8 +579,7 @@ program erased by hand (`SPEC.md` `ERASE-017`). Between a function's contract
 clauses that is between its declarator and its body, where C++ admits no
 `#pragma`, so Clang refuses such a unit as it refuses the program erased by
 hand. A directive inside an expression or a statement C++L states is refused.
-`cppl-format` does not yet keep a directive written inside a C++L declaration
-when it lays the declaration out again.
+`cppl-format` leaves a C++L construct that holds a directive as written.
 
 **Known limitation: columns in a unit that uses C++L.** Such a unit is compiled
 from its preprocessed text, and the preprocessor writes a run of spaces or tabs
