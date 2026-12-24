@@ -56,6 +56,10 @@ bool explicit_specialization(CXCursor specialization, CXCursor primary, const Co
 
 bool in_class_template(CXCursor function);
 
+bool marked_verified(CXCursor function, const Selection& selection);
+
+std::vector<CXCursor> verified_declarations(const Collector& collector);
+
 std::string refined_template_argument_refusal(const RefinedTemplateArgument& refined);
 
 CXChildVisitResult collect(CXCursor cursor, CXCursor, CXClientData data);

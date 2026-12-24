@@ -1840,6 +1840,22 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   function, inline or a template, to other compiles. A `decreases` from which the loop is
   shown to end makes each of them right again (`SPEC.md` CORRECT-007; `e2e_unending_loops`,
   `negative_unending_loops`, `negative_erased_headers`).
+- Soundness: a function or a variable of the program under a symbol that the compiler takes
+  for the library's or its own was verified as it is written, and run as the library's. A
+  verified `extern "C" int ffs(int x)` that returns `x` returned 4 for 8 from `-O1` on; a
+  caller of `extern "C" int access(unsigned& state, int next)`, proven in another unit to
+  write `state`, read the value from before the call; the program's own `bzero` ran for
+  `Table t = {};`, and a variable `bzero` or `_Znwm` was called. What decides is the symbol,
+  which an assembler label, `#pragma redefine_extname`, an alias or the attribute `used`
+  gives too. A unit with C++L that defines one, verified or not, is refused with the name
+  and the symbol, and so are a verified declaration and an imported contract under one, those
+  that 1.1.0 recorded included; under `memory-safe-strict` so is the definition in a unit
+  without C++L. A function that is `static`, a member or of C++ linkage has another symbol and
+  keeps its name. The models of `std::abs`, `std::fabs`, `std::min`, `std::max`, `std::clamp`
+  and `std::midpoint`, and of the C library's `abs` and its like, hold for the library's own
+  functions alone, and no longer for one that the program declares or defines under the name
+  (`SPEC.md` DECLCOVER-031; `negative_taken_symbols`, `e2e_own_symbols`,
+  `unit_library_symbols_test`).
 - Soundness: an expression that stands in a type, a qualifier or a template argument list
   was read as an operand of the construct that writes it. A function returning
   `static_cast<decltype(x)>(y)` was proven to return `x`, one returning `decltype(x)()`,

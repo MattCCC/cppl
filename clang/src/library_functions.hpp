@@ -42,7 +42,13 @@ Expr computed_expression(const ValueCall& call, CXCursor cursor, const Signature
 // `std`, inline namespaces and linkage specifications being transparent.
 bool in_std(CXCursor declaration);
 
-// <cmath> also exports functions from libc++'s system namespace std::__math.
+// Whether `declaration` is the library's: it stands in a system header, and so
+// does its definition where the unit has one. A name does not make a function
+// the library's, for a program can declare or define one of its own under it.
+bool system_declaration(CXCursor declaration);
+
+// Whether `function` is the library's own of `std`, or of the namespace
+// std::__math, from which libc++'s <cmath> exports some.
 bool standard_math_function(CXCursor function);
 
 // The value of such a call: a library call whose summary states it, and what

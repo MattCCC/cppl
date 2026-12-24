@@ -2,12 +2,14 @@
 
 #include "collect.hpp"
 #include "constant_values.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "dispatch.hpp"
 #include "places.hpp"
 #include "resource_lowering.hpp"
 #include "resource_member_summaries.hpp"
+#include "symbol_refusals.hpp"
 
 #include <algorithm>
 #include <array>
@@ -356,13 +358,16 @@ class Scan {
         clang_disposeTokens(unit_, tokens, count);
     }
 
-    [[nodiscard]] std::vector<RuntimeDefinition> finish() {
+    [[nodiscard]] std::vector<RuntimeDefinition> finish(const std::vector<detail::TakenDefinition>& taken) {
         for (RuntimeDefinition& definition : found_) {
             if (definition.kind == RuntimeDefinitionKind::Function && !definition.symbol.empty() &&
                 unsafe_symbols_.contains(definition.symbol)) {
                 definition.unsafe = true;
                 definition.resource_program.reset();
             }
+        }
+        for (const detail::TakenDefinition& definition : taken) {
+            refuse(definition);
         }
         std::ranges::stable_sort(found_, {}, [](const RuntimeDefinition& definition) {
             return std::tie(definition.location.file, definition.location.line, definition.location.column);
@@ -371,6 +376,31 @@ class Scan {
     }
 
   private:
+    // A definition under a symbol the compiler takes for the library's or for
+    // its own is covered by nothing: code the unit does not show calls it, and
+    // a call of it need not run it. It is listed whatever it does, a variable
+    // that runs no code and a function declared `unsafe` among them.
+    void refuse(const detail::TakenDefinition& taken) {
+        const std::string symbol = take(clang_getCursorUSR(taken.declaration));
+        auto listed = std::ranges::find_if(found_, [&symbol](const RuntimeDefinition& definition) {
+            return !symbol.empty() && definition.symbol == symbol;
+        });
+        if (listed == found_.end()) {
+            RuntimeDefinition definition;
+            definition.kind = clang_Cursor_hasVarDeclGlobalStorage(taken.declaration) == 1
+                                  ? RuntimeDefinitionKind::StaticStorage
+                                  : RuntimeDefinitionKind::Function;
+            definition.name = qualified_name_of(taken.declaration);
+            definition.symbol = symbol;
+            definition.location = presumed_location(clang_getCursorLocation(taken.declaration));
+            listed = found_.insert(found_.end(), std::move(definition));
+        }
+        listed->reason =
+            "it has a symbol that is not the program's to give: " + taken.clause + " (SPEC.md DECLCOVER-031)";
+        listed->unsafe = false;
+        listed->resource_program.reset();
+    }
+
     void declaration(CXCursor cursor) {
         const CXCursorKind kind = clang_getCursorKind(cursor);
         if (is_function(kind)) {
@@ -857,7 +887,10 @@ std::expected<RuntimeDomain, std::string> scan_runtime_domain(const RuntimeDomai
     Scan scan(unit, request);
     scan.declarations_of(clang_getTranslationUnitCursor(unit));
     scan.explicit_instantiations();
-    domain.definitions = scan.finish();
+    const auto taken = detail::taken_definitions(index, unit, Selection{});
+    if (!taken)
+        return std::unexpected("Clang failed to enumerate the definitions of '" + request.path + "'");
+    domain.definitions = scan.finish(*taken);
     if (request.observe_boundaries) {
         for (const auto& definition : domain.definitions) {
             if (definition.kind != RuntimeDefinitionKind::FileScopeAssembly || definition.system_header)

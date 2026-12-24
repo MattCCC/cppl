@@ -525,10 +525,10 @@ check_standard() {
         fail "a function reserved to the implementation was admitted under the profile ($standard)"
     fi
     [ ! -e "$out/reserved.o" ] || fail "a unit defining a reserved function wrote an object ($standard)"
-    expect_line "$out/reserved.err" "reserved_names.cpp:12:17: error .*'exit' is not covered: a function reserved to the implementation .*C language linkage"
-    expect_line "$out/reserved.err" "reserved_names.cpp:14:10: error .*'continues' is not covered: a call of 'exit', a function reserved to the implementation"
+    expect_line "$out/reserved.err" "reserved_names.cpp:12:17: error .*'leave' is not covered: a function reserved to the implementation .*C language linkage"
+    expect_line "$out/reserved.err" "reserved_names.cpp:14:10: error .*'continues' is not covered: a call of 'leave', a function reserved to the implementation"
     expect_line "$out/reserved.err" "reserved_names.cpp:20:10: error .*'std::clamp_one' is not covered: .*namespace 'std', which is reserved"
-    refuse_line "$out/reserved.err" "'own::exit' is not covered|'stays' is not covered|'kept' is not covered"
+    refuse_line "$out/reserved.err" "'own::leave' is not covered|'stays' is not covered|'kept' is not covered"
     expect_line "$out/reserved.err" "3 of 6 runtime-bearing definitions refused"
     # MEM-058. A function the checker refuses is named with its own reason,
     # its callers as depending on it, and nothing else in the unit is refused.

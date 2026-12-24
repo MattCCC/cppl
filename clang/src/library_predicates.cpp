@@ -12,7 +12,6 @@
 #include "types.hpp"
 
 #include <array>
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <optional>
 #include <string>
@@ -49,14 +48,6 @@ bool standard_integer(CXType type) {
 bool same_type(CXType a, CXType b) {
     return clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(a)),
                             clang_getUnqualifiedType(clang_getCanonicalType(b))) != 0;
-}
-
-bool system_declaration(CXCursor declaration) {
-    if (clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) == 0)
-        return false;
-    const CXCursor definition = clang_getCursorDefinition(declaration);
-    return clang_Cursor_isNull(definition) != 0 ||
-           clang_Location_isInSystemHeader(clang_getCursorLocation(definition)) != 0;
 }
 
 K resolved_function(CXCursor function) {

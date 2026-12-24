@@ -31,6 +31,7 @@
 #include "resource_statement.hpp"
 #include "signature.hpp"
 #include "stated_commas.hpp"
+#include "symbol_refusals.hpp"
 #include "symbols.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
@@ -526,6 +527,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         return result;
     }
     refuse(detail::asserting_attribute_refusals(collector));
+    refuse(detail::symbol_refusals(index, unit, collector));
     refuse(detail::stated_comma_refusals(collector));
 
     // An erased return alias is not evidence. Check even ordinary declarations

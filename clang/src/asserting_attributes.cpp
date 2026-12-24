@@ -3,14 +3,10 @@
 #include "call_objects.hpp"
 #include "collect.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "places.hpp"
-#include "refinements.hpp"
 
 #include <algorithm>
 #include <array>
-#include <clang-c/CXFile.h>
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <optional>
 #include <string>
@@ -130,42 +126,11 @@ std::vector<Diagnostic> body_refusals(CXCursor function) {
     return refusals;
 }
 
-// Whether `declaration` stands in a file other than the unit's own text, which
-// the offsets of a selection are in: a header may declare another function at
-// an offset the unit's text has a verified one at.
-bool in_another_file(CXCursor declaration) {
-    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(declaration);
-    CXFile own = clang_getFile(unit, take(clang_getTranslationUnitSpelling(unit)).c_str());
-    CXFile file = nullptr;
-    clang_getFileLocation(clang_getCursorLocation(declaration), &file, nullptr, nullptr, nullptr);
-    return file != nullptr && own != nullptr && clang_File_isEqual(file, own) == 0;
-}
-
 } // namespace
 
 std::vector<Diagnostic> asserting_attribute_refusals(const Collector& collector) {
-    // A specialization is verified through the template marked `verified`, and
-    // every redeclaration through the function they declare.
-    const auto marked = [&](CXCursor function) {
-        const Selection& selection = *collector.selection;
-        const std::optional<CXCursor> primary = specialized_template(function);
-        const CXCursor stated = primary.has_value() ? stated_declaration(*primary, selection) : function;
-        return std::ranges::contains(selection.verified_offsets, physical_offset(stated)) && !in_another_file(stated);
-    };
-    std::vector<CXCursor> declarations = collector.functions;
-    declarations.insert(declarations.end(), collector.selected.begin(), collector.selected.end());
-    std::vector<CXCursor> verified;
-    for (const CXCursor declaration : declarations) {
-        if (marked(declaration)) {
-            verified.push_back(clang_getCanonicalCursor(declaration));
-        }
-    }
     std::vector<Diagnostic> refusals;
-    for (const CXCursor declaration : declarations) {
-        const CXCursor canonical = clang_getCanonicalCursor(declaration);
-        if (std::ranges::none_of(verified, [&](CXCursor known) { return clang_equalCursors(known, canonical) != 0; })) {
-            continue;
-        }
+    for (const CXCursor declaration : verified_declarations(collector)) {
         const std::optional<std::string> name = asserting_attribute(declaration);
         if (!name.has_value()) {
             continue;
@@ -178,7 +143,7 @@ std::vector<Diagnostic> asserting_attribute_refusals(const Collector& collector)
         }
     }
     for (const CXCursor function : collector.selected) {
-        if (marked(function)) {
+        if (marked_verified(function, *collector.selection)) {
             for (Diagnostic& refusal : body_refusals(function)) {
                 refusals.push_back(std::move(refusal));
             }

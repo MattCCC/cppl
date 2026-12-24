@@ -4129,6 +4129,17 @@ assume that a loop ends. So the header is refused where a loop of such a
 function has neither a `decreases` nor a range to run over, naming the loop
 (`SPEC.md` CORRECT-007).
 
+C linkage gives a function its plain name for its symbol, and some of these are
+taken. Clang and LLVM know the functions of the C library, some others such as
+`ffs`, `access` or `bzero`, and those of the C++ runtime by their symbols: a call
+of one may run as the library's, whatever the program's own definition says. A
+unit with C++L that defines a function, or a variable with static storage, under
+such a symbol is refused, verified or not, and so is a contract stated of one
+(`SPEC.md` DECLCOVER-031). An assembler label counts as the name it gives.
+Another name, `static` or C++ linkage makes the symbol the program's own, and so
+does a namespace for a variable; a replacement of `operator new` stands in a unit
+without C++L.
+
 To try a complete C17 client from the repository root, keep the installed
 header and client in the same directory. This keeps the original annotated
 header out of the client's quoted include search.
