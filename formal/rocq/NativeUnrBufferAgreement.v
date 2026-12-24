@@ -47,10 +47,13 @@
 
    `owned` is the set of client cells the host holds as buffers; the view
    shows a sequence for those cells only. `kept` is the host's invariant
-   about them: the cells of client code have distinct names below the
-   counter, every owned cell is a represented buffer (`buffer_at`), no two
-   owned cells name the same storage, and the capacity of each is zero or
-   below max_size E t. It gives `others_apart`
+   about them: the cells of client code have names below the counter, every
+   owned cell is the only one of its name and is a represented buffer
+   (`buffer_at`), no two owned cells name the same storage, and the capacity
+   of each is zero or below max_size E t. Names are not asked to be distinct
+   of the other cells, because a caller of Context::define may hand over a
+   store that has one twice (NativeUnrBufferStarts.names_may_repeat). `kept`
+   gives `others_apart`
    (kept_apart), which makes the view of the whole store follow from the
    view of one cell: what the other cells show depends neither on this
    buffer's storage nor on storage that is not handed out yet. Every
@@ -127,6 +130,26 @@ Proof.
   - left. exact H.
   - right. exact (IH H Nx).
 Qed.
+(* The store has one cell named a, or none. *)
+Definition once (a : nat) (M : list (nat * cell)) : Prop := NoDup (filter (Nat.eqb a) (map fst M)).
+Lemma once_among : forall a M, owned a = true -> NoDup (filter owned (map fst M)) -> once a M.
+Proof.
+  intros a M Own H. unfold once. induction (map fst M) as [|x l IH]; [constructor|]. cbn [filter] in *.
+  destruct (Nat.eqb_spec a x) as [<-|Ne].
+  - rewrite Own in H. inversion H as [|? ? Nin H']; subst. constructor; [|exact (IH H')].
+    intros I. apply Nin. apply filter_In in I as [I _]. apply filter_In. split; [exact I | exact Own].
+  - destruct (owned x); [|exact (IH H)]. inversion H as [|? ? Nin H']; subst. exact (IH H').
+Qed.
+Lemma once_head : forall a c M, once a ((a, c) :: M) -> ~ In a (map fst M).
+Proof.
+  intros a c M H I. unfold once in H. cbn [map fst filter] in H. rewrite Nat.eqb_refl in H.
+  inversion H as [|? ? Nin _]; subst. apply Nin. apply filter_In. split; [exact I | apply Nat.eqb_refl].
+Qed.
+Lemma once_tail : forall a b c M, once a ((b, c) :: M) -> once a M.
+Proof.
+  intros a b c M H. unfold once in *. cbn [map fst filter] in H. destruct (Nat.eqb a b); [|exact H].
+  inversion H; assumption.
+Qed.
 
 (* A header is seen as the sequence of its live elements. *)
 Lemma view_header : forall B t data n cap w, sequence_of F B (header F t data n cap) = Some w ->
@@ -181,7 +204,7 @@ Qed.
 (* The other cells. What they show does not depend on the storage `data` of
    the buffer in cell a, nor on storage that is not handed out yet. *)
 Definition others_apart (a : nat) (data : option nat) (h : hstore) : Prop :=
-  NoDup (map fst (memory (client h))) /\
+  once a (memory (client h)) /\
   forall x cl, In (x, cl) (memory (client h)) -> x <> a ->
     forall B', (forall b, Some b <> data -> b < next (blocks h) -> lookup b B' = lookup b (memory (blocks h))) ->
       seen B' x cl = seen (memory (blocks h)) x cl.
@@ -206,7 +229,7 @@ Proof.
   destruct data as [b|]; [rewrite (H b eq_refl)|]; reflexivity.
 Qed.
 Lemma others_apart_intro : forall a data h,
-  NoDup (map fst (memory (client h))) ->
+  once a (memory (client h)) ->
   (forall x cl, In (x, cl) (memory (client h)) -> x <> a -> owned x = true ->
      exists t data2 n cap, contents cl = header F t data2 n cap /\
        forall b, data2 = Some b -> Some b <> data /\ b < next (blocks h)) ->
@@ -219,18 +242,18 @@ Proof.
 Qed.
 
 Lemma cells_updated : forall (f f' : nat -> cell -> cell) a c M,
-  NoDup (map fst M) -> (forall x cl, In (x, cl) M -> x <> a -> f' x cl = f x cl) ->
+  once a M -> (forall x cl, In (x, cl) M -> x <> a -> f' x cl = f x cl) ->
   map (fun x => (fst x, f' (fst x) (snd x))) (update a c M) =
   update a (f' a c) (map (fun x => (fst x, f (fst x) (snd x))) M).
 Proof.
   intros f f' a c M. induction M as [|[b d] M IH]; intros ND Same; [reflexivity|].
-  cbn [map fst] in ND. inversion ND as [|? ? Nin ND']; subst.
   cbn [update map fst snd]. destruct (Nat.eqb_spec a b) as [->|Ne]; cbn [map fst snd].
-  - f_equal. apply map_ext_in. intros [x cl] I. cbn [fst snd]. f_equal. apply (Same x cl); [right; exact I|].
+  - pose proof (once_head _ _ _ ND) as Nin.
+    f_equal. apply map_ext_in. intros [x cl] I. cbn [fst snd]. f_equal. apply (Same x cl); [right; exact I|].
     intros ->. apply Nin. exact (in_map fst _ _ I).
   - f_equal.
     + f_equal. apply (Same b d); [left; reflexivity | auto].
-    + apply IH; [exact ND' | intros x cl I; apply Same; right; exact I].
+    + apply IH; [exact (once_tail _ _ _ _ ND) | intros x cl I; apply Same; right; exact I].
 Qed.
 
 (* The view after the buffer's cell was replaced and storage changed only
@@ -257,7 +280,7 @@ Lemma others_apart_renewed : forall a data data' g' v' M c c' A A' B m B' m' op 
 Proof.
   intros a data data' g' v' M c c' A A' B m B' m' op q op' q' (ND & Apart) Keep Le Fresh.
   cbn [client blocks memory next] in ND, Apart. split; cbn [client blocks memory next].
-  - rewrite keys_update. exact ND.
+  - unfold once. rewrite keys_update. exact ND.
   - intros x cl I Ne B'' Keep'. apply in_update_other in I; [|exact Ne].
     rewrite (Apart x cl I Ne B' Keep). apply (Apart x cl I Ne B''). intros b Nb Lt.
     rewrite <- (Keep b Nb Lt). apply Keep'; [|lia].
@@ -274,10 +297,11 @@ Proof.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
-(* The invariant of the host. The cells of client code have distinct names
-   below its clock, each cell that holds a buffer holds a represented one,
-   no two of them name the same storage, and the capacity of each is none or
-   below the limit of the platform for a sequence. Nothing is asked of a cell
+(* The invariant of the host. The cells of client code have names below its
+   clock, each cell that holds a buffer is the only one of its name and holds
+   a represented one, no two of them name the same storage, and the capacity
+   of each is none or below the limit of the platform for a sequence. Nothing
+   is asked of a cell
    that holds no buffer: client code writes there what it likes. Every
    theorem below about a member function that changes the store gives the
    invariant back.
@@ -292,7 +316,7 @@ Qed.
    library operation end an append with different exceptions
    (NativeUnrBufferAnswers.full_differs). *)
 Definition kept (h : hstore) : Prop :=
-  NoDup (map fst (memory (client h))) /\
+  NoDup (filter owned (map fst (memory (client h)))) /\
   (forall x cl, In (x, cl) (memory (client h)) -> x < next (client h)) /\
   (forall x cl, In (x, cl) (memory (client h)) -> owned x = true ->
      exists t data xs cap, buffer_at E t x (generation cl) data xs cap h) /\
@@ -302,23 +326,21 @@ Definition kept (h : hstore) : Prop :=
   (forall x cl t data n cap, In (x, cl) (memory (client h)) -> owned x = true ->
      contents cl = header F t data n cap -> cap = 0 \/ (Z.of_nat cap < max_size E t)%Z).
 
-Lemma in_lookup : forall a c (M : list (nat * cell)), NoDup (map fst M) -> In (a, c) M -> lookup a M = Some c.
+Lemma in_lookup : forall a c (M : list (nat * cell)), once a M -> In (a, c) M -> lookup a M = Some c.
 Proof.
-  intros a c M. induction M as [|[b d] M IH]; intros ND I; [destruct I|].
-  cbn [map fst] in ND. inversion ND as [|? ? Nin ND']; subst. cbn [lookup].
+  intros a c M. induction M as [|[b d] M IH]; intros ND I; [destruct I|]. cbn [lookup].
   destruct I as [Eq|I].
   - injection Eq as -> ->. rewrite Nat.eqb_refl. reflexivity.
-  - destruct (Nat.eqb_spec a b) as [->|Ne]; [|exact (IH ND' I)].
-    exfalso. apply Nin. exact (in_map fst _ _ I).
+  - destruct (Nat.eqb_spec a b) as [->|Ne]; [|exact (IH (once_tail _ _ _ _ ND) I)].
+    exfalso. apply (once_head _ _ _ ND). exact (in_map fst _ _ I).
 Qed.
 Lemma in_update_same : forall a c cl (M : list (nat * cell)),
-  NoDup (map fst M) -> In (a, cl) (update a c M) -> cl = c.
+  once a M -> In (a, cl) (update a c M) -> cl = c.
 Proof.
-  intros a c cl M. induction M as [|[b d] M IH]; intros ND I; [destruct I|].
-  cbn [map fst] in ND. inversion ND as [|? ? Nin ND']; subst. cbn [update] in I.
+  intros a c cl M. induction M as [|[b d] M IH]; intros ND I; [destruct I|]. cbn [update] in I.
   destruct (Nat.eqb_spec a b) as [->|Ne].
-  - destruct I as [Eq|I]; [congruence|]. exfalso. apply Nin. exact (in_map fst _ _ I).
-  - destruct I as [Eq|I]; [congruence | exact (IH ND' I)].
+  - destruct I as [Eq|I]; [congruence|]. exfalso. apply (once_head _ _ _ ND). exact (in_map fst _ _ I).
+  - destruct I as [Eq|I]; [congruence | exact (IH (once_tail _ _ _ _ ND) I)].
 Qed.
 (* A header names its storage. *)
 Lemma header_names : forall t t' data data' n n' k k',
@@ -335,10 +357,10 @@ Proof.
   split; [assumption | apply Nat2Z.inj; assumption].
 Qed.
 (* The content of a cell that holds a represented buffer. *)
-Lemma kept_content : forall h x cl t g data xs cap, kept h -> In (x, cl) (memory (client h)) ->
+Lemma kept_content : forall h x cl t g data xs cap, kept h -> owned x = true -> In (x, cl) (memory (client h)) ->
   buffer_at E t x g data xs cap h -> contents cl = header F t data (List.length xs) cap.
 Proof.
-  intros h x cl t g data xs cap (ND & _) I (Hc & _). rewrite (in_lookup _ _ _ ND I) in Hc.
+  intros h x cl t g data xs cap (ND & _) Ox I (Hc & _). rewrite (in_lookup _ _ _ (once_among _ _ Ox ND) I) in Hc.
   injection Hc as ->. reflexivity.
 Qed.
 (* The invariant gives what the theorems about one buffer ask of the other
@@ -347,9 +369,9 @@ Lemma kept_apart : forall h t a g data xs cap, kept h -> owned a = true ->
   buffer_at E t a g data xs cap h -> others_apart a data h.
 Proof.
   intros h t a g data xs cap K Own H. pose proof K as (ND & _ & Rep & Dis & _). pose proof H as (Hc & _).
-  apply others_apart_intro; [exact ND|]. intros x cl I Nx Ox.
+  apply others_apart_intro; [exact (once_among _ _ Own ND)|]. intros x cl I Nx Ox.
   destruct (Rep x cl I Ox) as (t2 & data2 & xs2 & cap2 & H2).
-  pose proof (kept_content _ _ _ _ _ _ _ _ K I H2) as Ecl.
+  pose proof (kept_content _ _ _ _ _ _ _ _ K Ox I H2) as Ecl.
   exists t2, data2, (List.length xs2), cap2. split; [exact Ecl|]. intros b ->. split.
   - intros Eq. apply Nx. symmetry in Eq. subst data.
     exact (Dis x a cl _ t2 t b _ _ _ _ I (lookup_in _ _ _ Hc) Ox Own Ecl eq_refl).
@@ -377,7 +399,7 @@ Proof.
   assert (Old : forall x cl, In (x, cl) (update a (Cell g' v') M) -> x <> a -> In (x, cl) M)
     by (intros x cl I Nx; exact (in_update_other _ _ _ _ _ I Nx)).
   assert (New : forall cl, In (a, cl) (update a (Cell g' v') M) -> cl = Cell g' v')
-    by (intros cl I; exact (in_update_same _ _ _ _ ND I)).
+    by (intros cl I; exact (in_update_same _ _ _ _ (once_among _ _ Own ND) I)).
   (* The storage of another buffer is not that of this one. *)
   assert (Other : forall x cl tx b nx kx, In (x, cl) M -> x <> a -> owned x = true ->
             contents cl = header F tx (Some b) nx kx -> Some b <> data).
@@ -389,7 +411,7 @@ Proof.
             buffer_at E tx x (generation cl) dx xsx capx
               (HStore (State (update a (Cell g' v') M) c') A' (State B' m') op' q')).
   { intros x cl tx dx xsx capx I Nx Ox Hx.
-    pose proof (kept_content _ _ _ _ _ _ _ _ K I Hx) as Ecl.
+    pose proof (kept_content _ _ _ _ _ _ _ _ K Ox I Hx) as Ecl.
     destruct Hx as (Hx & Lex & Fitx & Sx & Dx). cbn [client blocks memory next] in Hx, Dx.
     unfold buffer_at. cbn [client blocks memory next]. rewrite (lookup_update_other a x _ M Nx).
     split; [exact Hx|]. split; [exact Lex|]. split; [exact Fitx|]. split; [exact Sx|].
@@ -400,7 +422,7 @@ Proof.
             data' = Some b -> contents cy = header F ty (Some b) ny ky -> False).
   { intros y cy ty b ny ky Iy Ny Oy D Ey. pose proof (Old y cy Iy Ny) as Iy0.
     destruct (Rep y cy Iy0 Oy) as (t2 & d2 & xs2 & cap2 & H2).
-    pose proof (kept_content _ _ _ _ _ _ _ _ K Iy0 H2) as Ecy. rewrite Ey in Ecy.
+    pose proof (kept_content _ _ _ _ _ _ _ _ K Oy Iy0 H2) as Ecy. rewrite Ey in Ecy.
     pose proof (header_names _ _ _ _ _ _ _ _ Ecy) as D2. subst d2.
     destruct H2 as (_ & _ & _ & _ & Lt & _). cbn [blocks next] in Lt.
     destruct (Fresh b D) as [Was|Fr]; [|lia].
