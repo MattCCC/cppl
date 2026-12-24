@@ -1,0 +1,28 @@
+# The fixtures that keep the layout they are written in, a path below
+# tests/fixtures a line, a directory with its `/`. Canonical layout would take
+# from each what it is there to show. The target `format-check`
+# (cmake/CpplFormatting.cmake) and the test `format_check` read this list.
+#
+# Deliberately malformed, they pin the diagnostics the compiler must produce: a
+# law carrying `decreases`, an unterminated construct, a clause written out of
+# grammar order. The formatter moves a law's `decreases` after its `proves`,
+# which is the very error `refused_declarations.sh` asserts on.
+negative/
+# Preprocessor directives inside C++L declarations, which erasure keeps where
+# they stand (SPEC.md ERASE-017). cppl-format leaves a declaration with a
+# directive in it as written, but one fixture puts a `_Pragma` macro between
+# clauses, whose line canonical layout would join to the clause before it; and
+# the hand-erased reference keeps every line where it was, which canonical blank
+# lines would not.
+directives/
+# Ordinary C++ after a C++L construct on the same line, whose column the test
+# observes (SPEC.md ERASE-018); canonical layout would move it to a line of its
+# own, and the hand-erased reference keeps every column where it was.
+positions/
+# Each construct over several lines, to observe that erasure keeps them all
+# (SPEC.md ERASE-005), its refinements too, which fit on one and which canonical
+# layout would join.
+erasure_lines.cpp
+# Two loops on one line, which a report tells apart by their columns (SPEC.md
+# MEM-060); canonical layout would give each of them lines of its own.
+memory_safety/loop_counted.cpp
