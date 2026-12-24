@@ -25,6 +25,7 @@ enum class TokenKind : std::uint8_t {
 struct Token {
     TokenKind kind = TokenKind::EndOfFile;
     source::ByteSpan span;
+    // As it is written; a digraph by the bracket or brace it stands for.
     std::string_view text;
 
     // The user-visible position this token came from, after the preprocessor's

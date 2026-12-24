@@ -1,5 +1,6 @@
 #include "pipeline.hpp"
 
+#include "call_variants.hpp"
 #include "claims.hpp"
 #include "cppl/analysis/analyze.hpp"
 #include "cppl/artifact/evidence.hpp"
@@ -280,6 +281,17 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return outcome;
     }
 
+    if (const auto variant = declared_variant(request.clang, request.clang_arguments, request.language, stream)) {
+        report(engine, diagnostics::Category::UnsupportedSemantics,
+               "OpenMP may call another function than the one a call names, by '" + variant->written +
+                   "', so no call of the unit is verified; remove the variant (SPEC.md DECLCOVER-021)",
+               variant->location);
+        outcome.tokens = std::make_unique<frontend::TokenStream>(stream);
+        outcome.syntax = std::make_unique<frontend::Syntax>(std::move(syntax));
+        outcome.failed = true;
+        return outcome;
+    }
+
     const std::filesystem::path analysis_path = request.scratch / (request.stem + ".analysis.cpp");
     if (!write_scratch_file(analysis_path, initial_projection.analysis)) {
         report(engine, diagnostics::Category::Internal,
@@ -295,17 +307,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     parse_request.arguments = analysis_arguments(request.clang_arguments, *target);
     parse_request.wide_character = target->wide_character;
     parse_request.int_width = target->int_width;
-    parse_request.floating = target->floating;
+    parse_request.floating = under_pragmas(target->floating, initial_projection.analysis);
     parse_request.profile = request.profile;
-    // A pragma changes how floating-point code after it is evaluated, or lets
-    // it read the environment, whatever the options say (SPEC.md FLOAT-004).
-    if (parse_request.floating.modeled) {
-        if (const std::optional<std::string> pragma = floating_pragma(initial_projection.analysis)) {
-            parse_request.floating = clangbridge::FloatingTarget{
-                false, "the unit has '#pragma " + *pragma +
-                           "', which bears on how floating-point code is evaluated (SPEC.md FLOAT-004)"};
-        }
-    }
     // The unit's own language, whatever the scratch file is named, so the
     // analysis is made in the mode the program is compiled in (RFC 0032
     // CLI-002, CLI-008).

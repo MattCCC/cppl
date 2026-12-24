@@ -19,10 +19,13 @@ namespace {
 
 // The punctuators of more than one character. Longest match wins, so longer ones
 // are listed first.
-constexpr auto kPunctuators =
-    std::to_array<std::string_view>({"<<=", ">>=", "->*", "...", "<=>", "::", "->", "++", "--",
-                                     "<<",  ">>",  ".*",  "<=",  ">=",  "==", "!=", "&&", "||",
-                                     "+=",  "-=",  "*=",  "/=",  "%=",  "^=", "&=", "|=", "##"});
+constexpr auto kPunctuators = std::to_array<std::string_view>(
+    {"<<=", ">>=", "->*", "...", "<=>", "::", "->", "++", "--", "<<", ">>", ".*", "<=", ">=", "==", "!=",
+     "&&",  "||",  "+=",  "-=",  "*=",  "/=", "%=", "^=", "&=", "|=", "##", "<:", ":>", "<%", "%>"});
+
+// The other spelling of a bracket or a brace, and what it stands for ([lex.digraph]).
+constexpr auto kDigraphs =
+    std::to_array<std::pair<std::string_view, std::string_view>>({{"<:", "["}, {":>", "]"}, {"<%", "{"}, {"%>", "}"}});
 
 // The characters that stand second in one of them. Most punctuators of a
 // program are followed by none, and need not be looked for in the list.
@@ -40,12 +43,23 @@ std::size_t punctuator_length(std::string_view text) {
     if (text.size() < 2 || !kSecondCharacters.at(static_cast<unsigned char>(text[1]))) {
         return 1;
     }
+    // `<::` is `<` before `::`, unless what follows makes it `<:` ([lex.pptoken]).
+    if (text.starts_with("<::") && !text.starts_with("<:::") && !text.starts_with("<::>")) {
+        return 1;
+    }
     for (const std::string_view punctuator : kPunctuators) {
         if (text.starts_with(punctuator)) {
             return punctuator.size();
         }
     }
     return 1;
+}
+
+// The punctuator `text` spells: the primary one, where it is a digraph.
+std::string_view primary_spelling(std::string_view text) {
+    const auto* const digraph =
+        std::ranges::find(kDigraphs, text, &std::pair<std::string_view, std::string_view>::first);
+    return digraph == kDigraphs.end() ? text : digraph->second;
 }
 
 bool is_identifier_start(unsigned char character) {
@@ -356,6 +370,9 @@ class Lexer {
         token.kind = kind;
         token.span = source::ByteSpan{start, offset_ - start};
         token.text = text_.substr(start, offset_ - start);
+        if (kind == TokenKind::Punctuator) {
+            token.text = primary_spelling(token.text);
+        }
         token.file = file_index_;
         token.line = presumed_line_;
         token.column = start_column;

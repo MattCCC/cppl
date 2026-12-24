@@ -48,6 +48,7 @@ add_library(cppl_driver STATIC
     src/archive.cpp
     src/arguments.cpp
     src/buffer_compile.cpp
+    src/call_variants.cpp
     src/claims.cpp
     src/code_meaning.cpp
     src/crash.cpp

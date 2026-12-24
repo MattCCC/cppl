@@ -2,13 +2,11 @@
 
 #include "cppl/clang/bridge.hpp"
 #include "cppl/driver/options.hpp"
-#include "cppl/driver/scratch.hpp"
 #include "target.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -261,33 +259,17 @@ std::optional<std::string> floating_pragma(std::string_view preprocessed) {
 
 std::optional<std::string> evaluation_method(const std::string& clang, const std::vector<std::string>& arguments,
                                              Language language) {
-    const ScratchDirectory scratch;
-    const std::filesystem::path probe = scratch.path() / "evaluation.cpp";
-    if (scratch.path().empty() || !write_scratch_file(probe, "__FLT_EVAL_METHOD__\n")) {
-        return std::nullopt;
-    }
-    std::vector<std::string> asked;
-    for (std::size_t index = 0; index < arguments.size();) {
-        const std::size_t end = std::min(arguments.size(), index + 1 + separate_values(arguments[index]));
-        if (!arguments[index].starts_with("-M")) {
-            asked.insert(asked.end(), arguments.begin() + static_cast<std::ptrdiff_t>(index),
-                         arguments.begin() + static_cast<std::ptrdiff_t>(end));
+    return expansion_of(clang, arguments, language, "__FLT_EVAL_METHOD__\n");
+}
+
+clangbridge::FloatingTarget under_pragmas(clangbridge::FloatingTarget target, std::string_view preprocessed) {
+    if (target.modeled) {
+        if (const std::optional<std::string> pragma = floating_pragma(preprocessed)) {
+            return {false, "the unit has '#pragma " + *pragma +
+                               "', which bears on how floating-point code is evaluated" + std::string(kRule)};
         }
-        index = end;
     }
-    asked.insert(asked.end(), {"-Wno-everything", "-x", source_type(language), "-E", "-P", probe.string()});
-    const std::optional<std::string> answer = ask_driver(clang, asked, scratch.path() / "evaluation.out");
-    if (!answer.has_value()) {
-        return std::nullopt;
-    }
-    std::string_view value = *answer;
-    while (!value.empty() && (value.back() == '\n' || value.back() == '\r' || value.back() == ' ')) {
-        value.remove_suffix(1);
-    }
-    while (!value.empty() && (value.front() == '\n' || value.front() == ' ')) {
-        value.remove_prefix(1);
-    }
-    return std::string(value);
+    return target;
 }
 
 clangbridge::FloatingTarget floating_target(const std::string& clang, const std::vector<std::string>& arguments,
