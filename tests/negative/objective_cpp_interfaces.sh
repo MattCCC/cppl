@@ -79,8 +79,12 @@ standard_case() {
     mkdir -p "$dir"
     cp "$FIXTURES"/* "$dir/"
     cd "$dir"
-    local gnustep=(-fobjc-runtime=gnustep-2.0)
-    local arc=(-fobjc-runtime=gnustep-2.0 -fobjc-arc)
+    # GNUstep 2 has no Mach-O objects, so macOS compares two versions before it.
+    # Clang turns blocks on by default there.
+    local version=2.0 earlier=1.9 blocks=''
+    if [ "$(uname -s)" = Darwin ]; then version=1.9 earlier=1.8 blocks='-fblocks '; fi
+    local gnustep=(-fobjc-runtime="gnustep-$version")
+    local arc=(-fobjc-runtime="gnustep-$version" -fobjc-arc)
 
     # With RTTI and exceptions enabled, a C++ unit records the standard
     # alone, byte for byte, with nothing of Objective-C in it.
@@ -145,15 +149,16 @@ standard_case() {
     accept twice_gnustep -std="$std" "${gnustep[@]}" -c twice.mm -o twice_gnustep.o \
         --cppl-emit-interface=twice_gnustep.cppli
     case "$(language twice_gnustep.cppli)" in
-        "objective-c++ $identity -fobjc-runtime=gnustep-2.0 "*) ;;
+        "objective-c++ $identity $blocks-fobjc-runtime=gnustep-$version "*) ;;
         *) fail "twice_gnustep.cppli records the language mode '$(language twice_gnustep.cppli)'" ;;
     esac
     accept gnustep_client -std="$std" "${gnustep[@]}" -c client.mm -o gnustep_client.o \
         --cppl-import-interface=twice_gnustep.cppli
-    refuse other_runtime "$(other_mode twice_gnustep.cppli "[^']*-fobjc-runtime=gnustep-2\\.0[^']*" "[^']*-fobjc-runtime=gcc[^']*")" \
+    local recorded="[^']*-fobjc-runtime=gnustep-${version/./\\.}[^']*"
+    refuse other_runtime "$(other_mode twice_gnustep.cppli "$recorded" "[^']*-fobjc-runtime=gcc[^']*")" \
         -std="$std" -fobjc-runtime=gcc -c client.mm -o other_runtime.o --cppl-import-interface=twice_gnustep.cppli
-    refuse other_version "$(other_mode twice_gnustep.cppli "[^']*-fobjc-runtime=gnustep-2\\.0[^']*" "[^']*-fobjc-runtime=gnustep-1\\.9[^']*")" \
-        -std="$std" -fobjc-runtime=gnustep-1.9 -c client.mm -o other_version.o --cppl-import-interface=twice_gnustep.cppli
+    refuse other_version "$(other_mode twice_gnustep.cppli "$recorded" "[^']*-fobjc-runtime=gnustep-${earlier/./\\.}[^']*")" \
+        -std="$std" -fobjc-runtime="gnustep-$earlier" -c client.mm -o other_version.o --cppl-import-interface=twice_gnustep.cppli
 
     # Across ARC, either way, and across ARC exceptions.
     accept twice_arc -std="$std" "${arc[@]}" -c twice.mm -o twice_arc.o --cppl-emit-interface=twice_arc.cppli

@@ -19,7 +19,7 @@ awk 'BEGIN {
 awk -v rejected=set.err -f "$here/finset.awk" set.ir > set.out
 grep -Fq ' ==> contains(s2, item))' set.out
 grep -Fxq 'Set.other type-or-instance' set.err
-[[ $(wc -l < set.out) == 1 ]]
+[[ $(wc -l < set.out) -eq 1 ]]
 
 # Pass the actual nonmembership or disjointness proof to constructors.
 # Mutations retain the number of binders and change the observed operand.
@@ -52,7 +52,7 @@ BEGIN {
     emit("distinct",base "a:2 c:Iff a:2 c:Set.Nontrivial@[u] v:1 v:0 a:1 c:Not a:2 c:Set.Subsingleton@[u] v:1 v:0")
 }' > scoped.ir
 awk -v rejected=scoped.err -f "$here/finset.awk" scoped.ir > scoped.out
-[[ $(wc -l < scoped.out) == 6 && $(wc -l < scoped.err) == 5 ]]
+[[ $(wc -l < scoped.out) -eq 6 && $(wc -l < scoped.err) -eq 5 ]]
 for name in other_key not_proof wrong_pair; do
     grep -Fxq "Finset.$name proof" scoped.err
 done
@@ -89,7 +89,7 @@ BEGIN {
     print "D1","lean","GenericSet.other","Test",tree,"-","other"
 }' > algebra.ir
 awk -v rejected=algebra.err -f "$here/finset.awk" algebra.ir > algebra.out
-[[ $(wc -l < algebra.out) == 2 && $(wc -l < algebra.err) == 2 ]]
+[[ $(wc -l < algebra.out) -eq 2 && $(wc -l < algebra.err) -eq 2 ]]
 grep -Fq '(contains(s2, item) != contains(s2, item))' algebra.out
 grep -Fq '(!(!contains(s1, item)))' algebra.out
 grep -Fxq 'Finset.wrong_diff type-or-instance' algebra.err
@@ -108,7 +108,7 @@ awk 'BEGIN {
 awk -v rejected=fin.err -f "$here/fin.awk" fin.ir > fin.out
 grep -Fq '((n1 + 1) - (@N(0) + 1))' fin.out
 grep -Fxq 'Fin.other decision' fin.err
-[[ $(wc -l < fin.out) == 1 ]]
+[[ $(wc -l < fin.out) -eq 1 ]]
 
 printf '%s\n' \
     'MC.three: forall n : nat, @eq nat (Nat.add n (S (S (S O)))) (Nat.add (S (S (S O))) n)' \
@@ -124,7 +124,7 @@ grep -Fq '? @N(0) : (@N(0) % n)' scalar.out
 grep -Fq '? @Z(0) :' scalar.out
 grep -Fq '(@Z(1) * 1)' scalar.out
 grep -Fxq 'Z.invalid total-division' scalar.err
-[[ $(wc -l < scalar.out) == 5 ]]
+[[ $(wc -l < scalar.out) -eq 5 ]]
 
 printf '%s\n' \
     'Nat.bottom: forall n : nat, @eq nat (Nat.min n O) O' \
@@ -134,7 +134,7 @@ printf '%s\n' \
     'Z.modulus: forall z : Z, @eq Z (Z.tmod z Z0) (Z.add z Z0)' \
     'Nat.divides: forall n : nat, iff (dvd O n) (@eq nat n O)' > zero.trees
 awk -v rejected=zero.err -f "$here/translate.awk" zero.trees > zero.out
-[[ ! -s zero.err && $(wc -l < zero.out) == 6 ]]
+[[ ! -s zero.err && $(wc -l < zero.out) -eq 6 ]]
 grep -Fq '((n <= @N(0)) ? n : @N(0))' zero.out
 grep -Fq '((@Z(0) >= z) ? @Z(0) : z)' zero.out
 grep -Fq '@Z(((n >= @N(0)) ? n : @N(0)))' zero.out
@@ -169,12 +169,12 @@ awk 'BEGIN {
     print "D1","lean","Nat.instance","Test",x prime add "v:0 v:0","-","-"
 }' > natural.ir
 awk -v rejected=natural.err -f "$here/decode.awk" natural.ir > natural.trees
-[[ $(wc -l < natural.err) == 6 && $(wc -l < natural.trees) == 4 ]]
+[[ $(wc -l < natural.err) -eq 6 && $(wc -l < natural.trees) -eq 4 ]]
 grep -Fxq 'lean Nat.proof natural-operand' natural.err
 grep -Fxq 'lean Int.wrong natural-operand' natural.err
 grep -Fxq 'lean Nat.instance instance' natural.err
 awk -v rejected=natural.refused -f "$here/translate.awk" natural.trees > natural.out
-[[ ! -s natural.refused && $(wc -l < natural.out) == 4 ]]
+[[ ! -s natural.refused && $(wc -l < natural.out) -eq 4 ]]
 grep -Fq '((2 <= x) && (forall (@N factor) { ((x <= (factor + 2)) || ((x % (factor + 2)) != 0)) }))' natural.out
 grep -Fq '(forall (@N factor) { (((x % (factor + 2)) != 0) || ((y % (factor + 2)) != 0)) })' natural.out
 grep -Fq '((x == 0) ? ((x + x) == x) : (((x + x) % x) == (x % x)))' natural.out
@@ -210,7 +210,7 @@ grep -Fxq 'lean Nat.badDomain existential-predicate' q.err
 grep -Fxq 'lean Nat.tooLarge literal' q.err
 grep -Fxq 'rocq Stdlib.ZArith.BinInt.Z.invalid positive-literal' q.err
 awk -v rejected=q.refused -f "$here/translate.awk" q.trees > q.out
-[[ ! -s q.refused && $(wc -l < q.out) == 2 ]]
+[[ ! -s q.refused && $(wc -l < q.out) -eq 2 ]]
 grep -Fq 'exists (@N witness1) { (forall (@N witness2) { ((!(witness2 < witness1)) || (witness2 < x))' q.out
 grep -Fq 'proves ((@Z(2) < x))' q.out
 
@@ -235,7 +235,7 @@ grep -Fxq 'lean Nat.badParity instance' factors.err
 grep -Fxq 'lean Nat.badUnit instance' factors.err
 grep -Fxq 'lean Nat.badGcd natural-operand' factors.err
 awk -v rejected=factors.refused -f "$here/translate.awk" factors.trees > factors.out
-[[ ! -s factors.refused && $(wc -l < factors.out) == 3 ]]
+[[ ! -s factors.refused && $(wc -l < factors.out) -eq 3 ]]
 grep -Fq 'proves (((x % 2) != 0))' factors.out
 grep -F 'Nat.gcdTest' factors.out | grep -F '(x % z)' | grep -Fq '(z % divisor)'
 grep -F 'Nat.lcmTest' factors.out | grep -F '(z % x)' | grep -Fq '(divisor % z)'
@@ -255,7 +255,7 @@ awk 'BEGIN {
 awk -v rejected=graphs.err -f "$here/decode.awk" graphs.ir > graphs.trees
 grep -Fxq 'lean Int.wrong natural-operand' graphs.err
 awk -v rejected=graphs.refused -f "$here/translate.awk" graphs.trees > graphs.out
-[[ ! -s graphs.refused && $(wc -l < graphs.out) == 3 ]]
+[[ ! -s graphs.refused && $(wc -l < graphs.out) -eq 3 ]]
 grep -F 'Z.signed' graphs.out | grep -F '(y >= 0)' | grep -Fq '(forall (@Z divisor)'
 grep -F 'Z.pair' graphs.out | grep -F 'divisor % @N(' | grep -Fq '(forall (@N divisor)'
 grep -F 'Z.strict' graphs.out | grep -Fq '(forall (@Z witness1) { (x == witness1) })'
@@ -295,7 +295,7 @@ awk -v rejected=map.err -f "$here/finset.awk" map.ir > map.out
 grep -Fxq 'Set.badType type-or-instance' map.err
 grep -Fxq 'Set.badMap role' map.err
 grep -Fxq 'Set.badLevel map-signature' map.err
-[[ $(wc -l < map.out) == 1 ]]
+[[ $(wc -l < map.out) -eq 1 ]]
 grep -Fq '(!contains(s4, item)) || contains(s5, (contains(m3, item) ? at(m3, item) : @Z(0)))' map.out
 
 # Quantifier domains use the enclosing context. Their bodies shift both
@@ -312,7 +312,7 @@ awk 'BEGIN {
     print "D1","lean","Fin.badInstance","Test",bind prop,"-","-"
 }' > fin.ir
 awk -v rejected=fin.err -f "$here/fin.awk" fin.ir > fin.out
-[[ $(wc -l < fin.out) == 1 ]]
+[[ $(wc -l < fin.out) -eq 1 ]]
 grep -Fq '(exists (@N w3) { ((w3 < n1) && (i2 == w3)) })' fin.out
 grep -Fxq 'Fin.mismatch quantifier' fin.err
 grep -Fxq 'Fin.escape trailing' fin.err
@@ -325,7 +325,7 @@ awk 'BEGIN {
     print "D1","lean","IntervalInt.wrong","Test",p "c:instLatticeNat v:1 v:0","-","Set.wrong"
 }' > interval.ir
 awk -v rejected=interval.err -f "$here/interval.awk" interval.ir > interval.out
-[[ $(wc -l < interval.out) == 1 ]]
+[[ $(wc -l < interval.out) -eq 1 ]]
 grep -Fq '(exists (@Z z) { (((a1 <= z) && (z <= a2)) || ((a2 <= z) && (z <= a1))) })' interval.out
 grep -Fxq 'IntervalInt.wrong type-or-instance' interval.err
 
@@ -346,7 +346,7 @@ awk 'BEGIN {
     print "D1","lean","Set.dependent","Test",bind op,"-","-"
 }' > family.ir
 awk -v rejected=family.err -f "$here/finset.awk" family.ir > family.out
-[[ $(wc -l < family.out) == 2 ]]
+[[ $(wc -l < family.out) -eq 2 ]]
 grep -Fq '(exists (@Z e5) { (contains(r3, e5) && contains(at(r3, e5), e4)) })' family.out
 grep -Fq 'contains(b4, e5) && contains(at(b4, e5), e6)' family.out
 grep -Fxq 'Set.conflict universe' family.err
@@ -367,7 +367,7 @@ awk 'BEGIN {
     print "D1","lean","Array.wrongOp","Test",bind lt eq erase rhs,"-","-"
 }' > arrays.ir
 awk -v routeCollections=1 -v rejected=arrays.err -f "$here/direct.awk" -f "$here/list.awk" arrays.ir > arrays.out
-[[ $(wc -l < arrays.out) == 1 ]]
+[[ $(wc -l < arrays.out) -eq 1 ]]
 grep -Fq 'math_List_array_erase(' arrays.out
 grep -Fxq 'List.array_wrongSource bound-proof' arrays.err
 grep -q '^List.array_wrongOp ' arrays.err
@@ -390,12 +390,12 @@ awk 'BEGIN {
     print "D1","lean","Array.suffix","Test",args all start stop "v:1 c:Bool.true","-","-"
 }' > new.ir
 grep 'Set\.' new.ir | awk -v rejected=global.err -f "$here/finset.awk" > global.out
-[[ $(wc -l < global.out) == 1 ]]
+[[ $(wc -l < global.out) -eq 1 ]]
 grep -Fq 'contains(m3, arg1) ? at(m3, arg1) : arg1' global.out
 grep -Fxq 'Set.badFunction role' global.err
 grep -Fxq 'Set.badUniverse proposition' global.err
 grep 'Array\.' new.ir | awk -v routeCollections=1 -v rejected=ranges.err -f "$here/direct.awk" -f "$here/list.awk" > ranges.out
-[[ $(wc -l < ranges.out) == 1 ]]
+[[ $(wc -l < ranges.out) -eq 1 ]]
 grep -Fq 'math_List_array_every(' ranges.out
 grep -Fxq 'List.array_other range' ranges.err
 grep -q '^List.array_suffix ' ranges.err
@@ -420,7 +420,7 @@ awk 'BEGIN {
     print "D1","lean","List.wrongLookup","Test",bind eq get none,"-","-"
 }' > options.ir
 awk -v rejected=options.err -v trace=options.trace -f "$here/list.awk" options.ir > options.out
-[[ $(wc -l < options.out) == 2 && $(wc -l < options.trace) == 2 ]]
+[[ $(wc -l < options.out) -eq 2 && $(wc -l < options.trace) -eq 2 ]]
 grep -Fq 'proves ((!(n3 < size(s2))));' options.out
 grep -Fq 'math_List_branch(' options.out
 grep -Fxq 'List.wrongDecision type-or-instance' options.err
@@ -445,7 +445,7 @@ awk 'BEGIN {
     print "D1","lean","NestedNat.Finset.mix","Test",wrong,"-","Finset.mix"
 }' > intervals.ir
 awk -v rejected=intervals.err -f "$here/direct.awk" -f "$here/interval.awk" intervals.ir > intervals.out
-[[ $(wc -l < intervals.out) == 1 && $(wc -l < intervals.err) == 3 ]]
+[[ $(wc -l < intervals.out) -eq 1 && $(wc -l < intervals.err) -eq 3 ]]
 grep -Fq '(((a1 < a2) ? @N(0) : (a1 - a2)) <= a2) && (a2 < a1)' intervals.out
 grep -Fxq 'GenericNat.ext_Finset_dcast type-or-instance' intervals.err
 grep -Fxq 'GenericNat.ext_Finset_dorder type-or-instance' intervals.err
@@ -468,7 +468,7 @@ awk 'BEGIN {
     print "D1","lean","Option.wrongLevel","Test",bind eq call none,"-","-"
 }' > lookup.ir
 awk -v rejected=lookup.err -f "$here/maps.awk" lookup.ir > lookup.out
-[[ $(wc -l < lookup.out) == 1 && $(wc -l < lookup.err) == 3 ]]
+[[ $(wc -l < lookup.out) -eq 1 && $(wc -l < lookup.err) -eq 3 ]]
 grep -Fq 'math_Option_missing(@Z x3, @Map<@Z,@Z> g4) proves ((!contains(g4, x3)));' lookup.out
 grep -Fxq 'Option.wrongInput role' lookup.err
 grep -Fxq 'Option.wrongOutput carrier' lookup.err
@@ -485,7 +485,7 @@ awk 'BEGIN {
     print "D1","lean","Function.conflict","Test",bind test comp "v:1 v:0","-","-"
 }' > functions.ir
 awk -v rejected=functions.err -f "$here/maps.awk" functions.ir > functions.out
-[[ $(wc -l < functions.out) == 1 ]]
+[[ $(wc -l < functions.out) -eq 1 ]]
 grep -Fq 'contains(f4, (contains(f5, arg1) ? at(f5, arg1) : arg1))' functions.out
 grep -Fxq 'Function.reverse role' functions.err
 grep -Fxq 'Function.conflict universe-conflict' functions.err
@@ -516,7 +516,7 @@ awk -v rejected=scale.err -f "$here/decode.awk" scale.ir > scale.trees
 grep -Fxq 'lean Nat.badScale instance' scale.err
 grep -Fxq 'lean Bool.badQuant existential-predicate' scale.err
 awk -v rejected=scale.refused -f "$here/translate.awk" scale.trees > scale.out
-[[ ! -s scale.refused && $(wc -l < scale.out) == 2 ]]
+[[ ! -s scale.refused && $(wc -l < scale.out) -eq 2 ]]
 grep -Fq '(@Z(n) * x)' scale.out
 grep -Fq '(exists (bool witness1)' scale.out
 
@@ -535,7 +535,7 @@ awk 'BEGIN {
 awk -v rejected=regular.err -f "$here/decode.awk" regular.ir > regular.trees
 [[ $(grep -c ' instance$' regular.err) == 10 ]]
 awk -v rejected=regular.refused -f "$here/translate.awk" regular.trees > regular.out
-[[ ! -s regular.refused && $(wc -l < regular.out) == 10 ]]
+[[ ! -s regular.refused && $(wc -l < regular.out) -eq 10 ]]
 grep -Fq '(exists (@N witness1) { (x == (witness1 * witness1)) })' regular.out
 grep -Fq '(exists (@Z witness1) { (x == (witness1 * witness1)) })' regular.out
 [[ $(grep -Fc '((x * x) == x)' regular.out) == 2 ]]
@@ -553,7 +553,7 @@ awk 'BEGIN {
     print a "(exists (@N offset) { " p " })" b
     print a p ") proves ((startIndex == 1));"
 }' | awk -v trial=1 -v exposeOffset=1 -f "$here/guard-form.awk" > offsets.out
-[[ $(wc -l < offsets.out) == 1 ]]
+[[ $(wc -l < offsets.out) -eq 1 ]]
 grep -Fq '@N startIndex) expects (((startIndex < size(s)) && (exists (@N offset) { (offset < size(s)) }))) proves ((size(s) > 0));' offsets.out
 
 awk 'BEGIN {
@@ -571,7 +571,7 @@ awk 'BEGIN {
     print "D1","rocq",mc "domain","opaque",op,"-","-"
 }' > operators.ir
 awk -v rejected=operators.err -f "$here/decode.awk" operators.ir > operators.out
-[[ $(wc -l < operators.out) == 2 ]]
+[[ $(wc -l < operators.out) -eq 2 ]]
 grep -Fxq 'MC.left: forall x y z : nat, (@eq nat (Nat.sub (Nat.max x y) z) (Nat.max (Nat.sub x z) (Nat.sub y z)))' operators.out
 grep -Fxq 'MC.right: forall x y z : nat, (@eq nat (Nat.sub x (Nat.max y z)) (Nat.max (Nat.sub x y) (Nat.sub x z)))' operators.out
 grep -Fxq 'rocq mathcomp.boot.ssrnat.extra ssrfun-signature' operators.err

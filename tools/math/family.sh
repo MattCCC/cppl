@@ -4,7 +4,8 @@ set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 family=${1:?family}
-input=$(realpath -e "${2:?D1 input}")
+input=$(realpath "${2:?D1 input}")
+[[ -e $input ]]
 out=${3:?output directory}
 case "$family" in
     dictionary|vector|multiset) ;;

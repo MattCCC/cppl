@@ -4,7 +4,8 @@
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")/.." && pwd)
-library=$(realpath -e "${1:?selected library.ir}")
+library=$(realpath "${1:?selected library.ir}")
+[[ -e $library ]]
 mode=${2:?pinned D1 directory or --check}
 work=$(mktemp -d "$PWD/pins.XXXXXXXX")
 families=(multiset vector)

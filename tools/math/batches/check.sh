@@ -6,7 +6,7 @@ export LC_ALL=C
 [[ $# == 1 || $# == 2 ]] || { echo 'check.sh SCRATCH [ARCHIVE]' >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 math=$(dirname "$here")
-db=$(realpath -e "${2:-$math/backlog/batches}")
+db=$(cd "${2:-$math/backlog/batches}" && pwd -P)
 work=$(mktemp -d "$1/ledger.XXXXXXXX")
 (cd "$db" && sha256sum --quiet -c manifest)
 cd "$work"

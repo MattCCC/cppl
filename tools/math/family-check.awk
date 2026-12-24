@@ -21,7 +21,7 @@ FILENAME==ARGV[3]{
     name=$2;sub(/\./,"_",name)
     if(NF!=3 || $1!="lean" || !($2 in ready) ||
        index($3,"law math_" name "(")!=1 || $3!~/ proves \(.*\);$/ ||
-       length($3)>2048 || $3~/[;].|[[:cntrl:]#\\]|\/[/*]/)stop("invalid candidate")
+       length($3)>2048 || $3~/[;].|[[:cntrl:]#\\]|\/[\/*]/)stop("invalid candidate")
     delete ready[$2]
     print
 }

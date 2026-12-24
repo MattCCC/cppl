@@ -34,7 +34,7 @@ printf '%s\n' 'Nat.div_0_r: forall a : nat, (@eq nat (Nat.div a O) O)' \
     'Nat.mod_0_r: forall a : nat, (@eq nat (Nat.modulo a O) a)' |
     awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" |
     awk -v rejected=zero.err -f "$here/translate.awk" > zero.out
-[[ $(<zero.err) == 'Nat.mod_0_r reflexive' && $(wc -l < zero.out) == 1 &&
+[[ $(<zero.err) == 'Nat.mod_0_r reflexive' && $(wc -l < zero.out) -eq 1 &&
     $(<zero.out) == *'(@N(0) == 0)'* ]] || fail "zero branch translation"
 if echo 'Nat.div_lt: forall a : nat, (@eq nat (Nat.div a O) O)' |
     awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk"; then
@@ -239,8 +239,8 @@ if check_replay outside.replay "$batch.names" outside; then fail "premise define
 if check_replay twice.replay "$batch.names" twice; then fail "repeated premise definedness"; fi
 premise "$first" | sed 's/^PROVEN/REJECTED/' | replayed refused.replay
 if check_replay refused.replay "$batch.names" refused; then fail "rejected premise definedness"; fi
-: | replayed counted.replay
-sed -i 's/^cppl-recheck: \([0-9]*\) proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of \([0-9]*\) /cppl-recheck: \1 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 1\2 /' counted.replay
+: | replayed exact.replay
+sed 's/^cppl-recheck: \([0-9]*\) proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of \([0-9]*\) /cppl-recheck: \1 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 1\2 /' exact.replay > counted.replay
 if check_replay counted.replay "$batch.names" counted; then fail "miscounted replay"; fi
 printf '%s\n' 'law math_bad(@Z a) proves (a < a + 1);' 'law math_again(@Z b) proves (b < b + 1);' > "$run/dup"
 mkdir "$run/negative"
