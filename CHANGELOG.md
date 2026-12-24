@@ -2071,6 +2071,11 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 - `cppl-format --check` exited 1 without saying which of its files is not
   formatted. It now names each of them, a line each on standard error
   (`format_check`).
+- `cppl-format` joined the two `>` of `vector<vector<int> >` and the `<` and
+  `::` of `vector< ::std::string>`. C++98 reads the first as a shift and the
+  second as a digraph, so a unit compiled with `-std=c++98` was refused once it
+  was formatted. A space that parts them now stays (GRAMMAR.md section 49,
+  `formatter_test`, `conformance_standard_modes`).
 - The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
   order and a second `proves`, `invariant` or `decreases` name SPEC.md
   CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit
