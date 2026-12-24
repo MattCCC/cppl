@@ -5,11 +5,15 @@
 // `negative/head_initializers.sh` refuses each, naming the path or the call
 // where the claim fails.
 
+#include <vector>
+
 struct Gate {
     unsigned open;
 
     verified explicit Gate(unsigned value)
-        ensures (open == value) : open(value) {}
+        ensures (open == value)
+        : open(value)
+    {}
 
     verified ~Gate()
         expects (open == 0u)
@@ -69,6 +73,31 @@ verified unsigned left_open(const unsigned& x)
             break;
         default:
             break;
+    }
+    return x;
+}
+
+verified unsigned before_a_loop(const std::vector<unsigned>& values)
+    ensures (result == 0u)
+{
+    unsigned last = 0u;
+    for (last = 5u; const unsigned value : values)
+        invariant (last == 5u || last == 0u)
+    {
+        last = value;
+        last = 0u;
+    }
+    return last;
+}
+
+verified unsigned in_an_unsafe_block()
+    ensures (result == 1u)
+{
+    unsigned x = 1u;
+    unsafe {
+        const int values[2] = {1, 2};
+        for (x = 5u; const int value : values)
+            (void)value;
     }
     return x;
 }

@@ -62,6 +62,10 @@ struct SelectionHead {
 // guessing.
 [[nodiscard]] std::optional<SelectionHead> selection_head(CXCursor statement);
 
+// Whether a range-based `for` states an init-statement before its loop
+// variable, or has a head that cannot be read (range_for.cpp).
+[[nodiscard]] bool range_for_initializes(CXCursor statement);
+
 [[nodiscard]] bool is_switch_label(CXCursor statement);
 
 // Whether a `case` or `default` label of the switch being lowered stands

@@ -296,8 +296,12 @@ least-greatest-in-clause	compiler/obligations/src/generate_terms.cpp	least ? std
 midpoint-bounds	compiler/obligations/src/library.cpp	post.variable(count), true),	post.variable(0), true),	^e2e_library_values$
 clamp-rests-on-model	clang/src/sum_types.cpp	(source::is_sum(call->library->container) || source::is_value_function(call->library->container))) {	source::is_sum(call->library->container)) {	^e2e_clamped_values$
 switch-init-statement-refused	clang/src/switches.cpp	return reject("a 'switch' statement with an init-statement is modeled only where its body is a block");	(void)0;	^negative_head_initializers$
+unsafe-block-range-initializer	clang/src/unsafe.cpp	if (kind == CXCursor_CXXForRangeStmt && range_for_initializes(cursor)) {	if (false && kind == CXCursor_CXXForRangeStmt && range_for_initializes(cursor)) {	^negative_head_initializers$
+unsafe-block-switch-initializer	clang/src/unsafe.cpp	if (!head.has_value() || head->separator.has_value()) {	if (!head.has_value()) {	^negative_head_initializers$
+head-initializer-of-a-loop	compiler/frontend/src/projection_paths.cpp	if ((!keyword.is_identifier("switch") && !keyword.is_identifier("for")) || 	if (!keyword.is_identifier("switch") || 	^unit_projection_test$|^e2e_head_initializers$
+head-initializer-else-delimited	compiler/frontend/src/projection_paths.cpp	return otherwise ? statement_end(tokens, loops, *first + 2, depth + 1) : first;	return otherwise && depth > kMaxDepth ? statement_end(tokens, loops, *first + 2, depth + 1) : first;	^unit_projection_test$|^e2e_head_initializers$
 head-initializer-projected	compiler/frontend/src/projection_paths.cpp	if (!head || head->separators.size() != 1) {	if (head) {	^unit_projection_test$|^e2e_head_initializers$
-head-initializer-body-delimited	compiler/frontend/src/projection_paths.cpp	if (at >= tokens.size() || holders.contains(tokens[at].text) ||	if (at >= tokens.size() ||	^unit_projection_test$|^negative_head_initializers$
+head-initializer-body-delimited	compiler/frontend/src/projection_paths.cpp	depth > kMaxDepth || unfollowed.contains(tokens[at].text) ||	depth > kMaxDepth ||	^unit_projection_test$|^negative_head_initializers$
 head-initializer-directive-skipped	clang/src/statements.cpp	if (spelled == "#") {	if (false) {	^e2e_head_initializers$
 switch-nested-label-refused	clang/src/switches.cpp	if (holds_switch_label(statement)) {	if (false && holds_switch_label(statement)) {	^negative_switch_statements$
 switch-unreachable-prefix-refused	clang/src/switches.cpp	if (entries.empty() && !is_switch_label(statement)) {	if (false && entries.empty() && !is_switch_label(statement)) {	^negative_switch_statements$

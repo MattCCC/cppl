@@ -746,6 +746,8 @@ CPPL_TEST(an_init_statement_in_a_head_reaches_clang_as_a_statement_before_it) {
                              "    for (i = 1u; unsigned v : values)\n"
                              "        invariant (i <= 1u) { i = v; }\n"
                              "    for (unsigned k = 0u; k < n; ++k) { i = k; }\n"
+                             "    for (i = 2u; unsigned v : values) if (v) ++i; else while (v < i) { --i; } i = 4u;\n"
+                             "    for (i = 2u; unsigned v : values) do { ++i; } while (i < v);\n"
                              "    switch (i = 3u; n) case 0u: return i;\n"
                              "    return i;\n"
                              "}\n";
@@ -765,9 +767,13 @@ CPPL_TEST(an_init_statement_in_a_head_reaches_clang_as_a_statement_before_it) {
                std::string::npos);
     CPPL_CHECK(analysis.find("case 0u: {       y = 2u;\n#line 4 \"heads.cpp\"\n                 switch (\n") !=
                std::string::npos);
-    CPPL_CHECK(analysis.find("\n    for (i = 1u; unsigned v : values)\n") != std::string::npos);
+    CPPL_CHECK(analysis.find("\n    {    i = 1u;\n#line 7 \"heads.cpp\"\n    for (\n") != std::string::npos);
     CPPL_CHECK(analysis.find("\n    for (unsigned k = 0u; k < n; ++k) { i = k; }\n") != std::string::npos);
+    // The block ends where the body does, whatever statement that is.
+    CPPL_CHECK(analysis.find("{ --i; } }\n") != std::string::npos);
     // A body whose end is not delimited keeps its head.
+    CPPL_CHECK(analysis.find("\n    for (i = 2u; unsigned v : values) do { ++i; } while (i < v);\n") !=
+               std::string::npos);
     CPPL_CHECK(analysis.find("\n    switch (i = 3u; n) case 0u: return i;\n") != std::string::npos);
     CPPL_CHECK_EQ(std::ranges::count(analysis, '{'), std::ranges::count(analysis, '}'));
 
@@ -784,7 +790,7 @@ CPPL_TEST(an_init_statement_in_a_head_reaches_clang_as_a_statement_before_it) {
     CPPL_CHECK(stands("n", 4, 34));
     CPPL_CHECK(stands("break", 4, 57));
     CPPL_CHECK(stands("v", 7, 27));
-    CPPL_CHECK(stands("return", 11, 5));
+    CPPL_CHECK(stands("return", 13, 5));
 }
 
 CPPL_TEST(a_clause_expression_keeps_its_written_position_in_the_analysis) {

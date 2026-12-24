@@ -8,6 +8,7 @@
 #include "places.hpp"
 #include "refinements.hpp"
 #include "sequences.hpp"
+#include "statements.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -32,8 +33,6 @@ using bridge::children_of;
 using bridge::presumed_location;
 using bridge::strip_parens;
 using bridge::take;
-
-namespace {
 
 // Whether a range-based `for` states an initialization statement before its
 // loop variable, `for (init; x : range)`: a `;` in its header outside every
@@ -78,8 +77,6 @@ bool range_for_initializes(CXCursor statement) {
     return true;
 }
 
-} // namespace
-
 // A range-based `for` over a range this implementation models (SPEC.md
 // LOOP-001, LOOP-004, STMT-005, STDMODEL-019): a vector, a string or a span
 // this body names directly, or an array local. Anything else is refused
@@ -101,8 +98,8 @@ std::optional<Expr> BodyLowering::lower_range_for(CXCursor statement, const Cont
         return reject("a range-based for whose loop variable is a structured binding is not modeled");
     }
     if (range_for_initializes(statement)) {
-        return reject("a range-based for with an initialization statement before its loop variable is not "
-                      "modeled");
+        return reject("a range-based for with an initialization statement before its loop variable is modeled only "
+                      "where its body is a block");
     }
     RangeIteration range;
     range.statement = statement;
