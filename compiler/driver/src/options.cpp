@@ -7,6 +7,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -428,6 +429,10 @@ std::size_t separate_values(std::string_view argument) {
     return 0;
 }
 
+namespace {
+
+// The values that `-Wp,` holds between its commas, without the empty ones, as
+// Clang's driver reads them. None for any other argument.
 std::vector<std::string> handed_to_preprocessor(std::string_view argument) {
     constexpr std::string_view kHands = "-Wp,";
     std::vector<std::string> handed;
@@ -441,8 +446,6 @@ std::vector<std::string> handed_to_preprocessor(std::string_view argument) {
     }
     return handed;
 }
-
-namespace {
 
 // What Clang's driver reads an argument as that asks for a dependency file in
 // another spelling than `-MD` or `-MMD`. `-Wp,-MD,file`, as the Linux kernel is
@@ -465,7 +468,146 @@ std::vector<std::string> dependency_options(std::string_view argument) {
     return {handed.front()};
 }
 
+// How many of the values handed to the compiler proper an option of the
+// preprocessor or of header search takes up, its own name among them, and 0 for
+// any other option. The names are listed, and not those of the options that
+// change a program, so one that is not known is never taken for harmless.
+std::size_t preprocessing_values(std::string_view option) {
+    constexpr auto kAlone = std::to_array<std::string_view>(
+        {"-undef", "-ftrigraphs", "-fno-trigraphs", "-traditional-cpp", "-H", "-C", "-CC", "-P", "-dD", "-dI", "-MG",
+         "-MP", "-MV", "-sys-header-deps", "-nostdinc++", "-nostdsysteminc", "-nobuiltininc", "-v"});
+    constexpr auto kBeforeValue = std::to_array<std::string_view>(
+        {"-D", "-U", "-I", "-F", "-MT", "-MQ", "-include", "-imacros", "-isystem", "-iquote", "-idirafter",
+         "-iframework", "-iframeworkwithsysroot", "-isysroot", "-iwithsysroot", "-iprefix", "-iwithprefix",
+         "-iwithprefixbefore", "-cxx-isystem"});
+    constexpr auto kJoined =
+        std::to_array<std::string_view>({"-D", "-U", "-I", "-F", "-MT", "-MQ", "-isystem", "-iquote", "-idirafter",
+                                         "-iframework", "-isysroot", "--embed-dir="});
+    if (std::ranges::contains(kBeforeValue, option)) {
+        return 2;
+    }
+    const bool alone =
+        std::ranges::contains(kAlone, option) ||
+        std::ranges::any_of(kJoined, [option](std::string_view name) { return option.starts_with(name); });
+    return alone ? 1 : 0;
+}
+
+constexpr std::string_view kHandsNext = "-Xpreprocessor";
+
+// A word handed to the compiler proper, and which argument hands it on.
+struct HandedWord {
+    std::string text;
+    std::size_t argument = 0;
+};
+
+// All that a command hands on. The driver makes one list of it, in the order of
+// the command, so one argument may hold an option and the next one its value.
+std::vector<HandedWord> handed_words(const std::vector<std::string>& arguments) {
+    std::vector<HandedWord> handed;
+    for (std::size_t index = 0; index < arguments.size(); index += 1 + separate_values(arguments[index])) {
+        const std::string& argument = arguments[index];
+        if (argument == "--") {
+            break; // only inputs follow
+        }
+        if (argument == kHandsNext && index + 1 < arguments.size()) {
+            handed.push_back({arguments[index + 1], index});
+        } else if (dependency_options(argument).empty()) {
+            for (std::string& value : handed_to_preprocessor(argument)) {
+                handed.push_back({std::move(value), index});
+            }
+        }
+    }
+    return handed;
+}
+
+// `arguments` without the options handed on that `dropped` tells, each with its
+// value. What is left of an argument that hands on several is handed on word by
+// word, in the same order.
+std::vector<std::string> without_handed(const std::vector<std::string>& arguments, const auto& dropped) {
+    const std::vector<HandedWord> handed = handed_words(arguments);
+    std::vector<bool> kept(handed.size(), true);
+    for (std::size_t index = 0; index < handed.size();) {
+        const bool drops = dropped(std::string_view(handed[index].text));
+        const std::size_t words = std::max<std::size_t>(preprocessing_values(handed[index].text), 1);
+        for (const std::size_t end = std::min(handed.size(), index + words); index < end; ++index) {
+            kept[index] = !drops;
+        }
+    }
+    if (std::ranges::all_of(kept, std::identity{})) {
+        return arguments;
+    }
+    std::vector<std::string> left;
+    std::size_t word = 0;
+    for (std::size_t index = 0; index < arguments.size(); ++index) {
+        if (word == handed.size() || handed[word].argument != index) {
+            left.push_back(arguments[index]);
+            continue;
+        }
+        for (; word < handed.size() && handed[word].argument == index; ++word) {
+            if (kept[word]) {
+                left.emplace_back(kHandsNext);
+                left.push_back(handed[word].text);
+            }
+        }
+        index += arguments[index] == kHandsNext ? 1 : 0;
+    }
+    return left;
+}
+
+// Clang prints the text it preprocessed with its comments, with its directives
+// or without the lines that say where the text stands.
+constexpr auto kPrinting = std::to_array<std::string_view>(
+    {"-C", "-CC", "-P", "-dD", "-dI", "--comments", "--comments-in-macros", "--no-line-commands"});
+
 } // namespace
+
+HandedOptions handed_options(const std::vector<std::string>& arguments) {
+    const std::vector<HandedWord> handed = handed_words(arguments);
+    HandedOptions read;
+    for (std::size_t index = 0; index < handed.size();) {
+        const std::size_t values = preprocessing_values(handed[index].text);
+        // One that lacks its value takes the next argument of the compile job,
+        // which is an option of the driver's own.
+        if (values == 0 || values > handed.size() - index) {
+            if (!read.other.has_value()) {
+                const std::string& written = arguments[handed[index].argument];
+                read.other = HandedOption{handed[index].text,
+                                          written == kHandsNext ? written + " " + handed[index].text : written};
+            }
+            ++index;
+            continue;
+        }
+        for (const std::size_t end = index + values; index < end; ++index) {
+            read.preprocessing.push_back(handed[index].text);
+        }
+    }
+    return read;
+}
+
+std::vector<std::string> without_printing(const std::vector<std::string>& arguments) {
+    const auto prints = [](std::string_view option) {
+        return std::ranges::contains(kPrinting, option);
+    };
+    const std::vector<std::string> given = without_handed(arguments, prints);
+    std::vector<std::string> kept;
+    bool options = true;
+    for (std::size_t index = 0; index < given.size();) {
+        options = options && given[index] != "--"; // only inputs follow
+        const std::size_t end = options ? std::min(given.size(), index + 1 + separate_values(given[index])) : index + 1;
+        for (const bool dropped = options && prints(given[index]); index < end; ++index) {
+            if (!dropped) {
+                kept.push_back(given[index]);
+            }
+        }
+    }
+    return kept;
+}
+
+std::vector<std::string> without_handed_rule(const std::vector<std::string>& arguments) {
+    return without_handed(arguments, [](std::string_view option) {
+        return option.starts_with("-MT") || option.starts_with("-MQ") || option == "-MP" || option == "-MV";
+    });
+}
 
 bool is_c_standard(std::string_view standard) {
     // Clang 22 LangStandards.def, including the deprecated ISO aliases.

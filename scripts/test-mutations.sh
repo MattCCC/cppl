@@ -2033,6 +2033,15 @@ driver-dependencies-handed-first	compiler/driver/src/options.cpp	if (handed.empt
 driver-dependencies-not-a-value	compiler/driver/src/options.cpp	values_left == 0 ? dependency_options(argument)	true ? dependency_options(argument)	^unit_driver_options_test$
 driver-dependencies-file-a-value	compiler/driver/src/options.cpp	options.option_value.push_back(at == 2);	options.option_value.push_back(false);	^unit_driver_options_test$
 driver-handed-values-empty	compiler/driver/src/options.cpp	if (!value.empty()) {	if (true) {	^unit_driver_options_test$
+driver-handed-refused	compiler/driver/src/driver.cpp	return lost_option(input, *handed);	(void)lost_option(input, *handed);	^integration_handed_options$
+driver-handed-refused-in-text-alone	compiler/driver/src/driver.cpp	const detail::PipelineRequest::Rejection lost = lost_option(input, *handed);	const detail::PipelineRequest::Rejection lost{};	^integration_handed_options$
+driver-handed-refused-by-the-profile	compiler/driver/src/profile_domain.cpp	if (const std::optional<HandedOption> handed = handed_options(options.arguments).other) {	if (const std::optional<HandedOption> handed; handed.has_value()) {	^integration_handed_options$
+driver-handed-known	compiler/driver/src/options.cpp	return alone ? 1 : 0;	return 1;	^integration_handed_options$|^unit_driver_options_test$
+driver-handed-value-apart	compiler/driver/src/options.cpp	if (std::ranges::contains(kBeforeValue, option)) {	if (false) {	^unit_driver_options_test$
+driver-handed-rule-of-the-interface	compiler/driver/src/interface_io.cpp	const std::vector<std::string> given = without_handed_rule(arguments);	const std::vector<std::string>& given = arguments;	^integration_handed_options$
+driver-handed-rule-of-the-domains	compiler/driver/src/domain_preprocessing.cpp	const std::vector<std::string> command = without_handed_rule(given);	const std::vector<std::string>& command = given;	^integration_handed_options$
+driver-printing-left-out	compiler/driver/src/domain_preprocessing.cpp	const std::vector<std::string> arguments = without_printing(given);	const std::vector<std::string>& arguments = given;	^integration_handed_options$
+driver-printing-value	compiler/driver/src/options.cpp	const std::size_t end = options ? std::min(given.size(), index + 1 + separate_values(given[index])) : index + 1;	const std::size_t end = index + 1;	^unit_driver_options_test$
 driver-verbose-spelled-out	compiler/driver/src/arguments.cpp	return option == "-v" || option == "--verbose";	return option == "-v";	^negative_analysis_options$
 driver-verbose-questions-quiet	compiler/driver/src/arguments.cpp	joined_language(argument).has_value() || prints_commands(argument)));	joined_language(argument).has_value()));	^negative_analysis_options$
 driver-verbose-preprocessing	compiler/driver/src/driver.cpp	if (detail::verbose(options)) {	if (false && detail::verbose(options)) {	^negative_analysis_options$

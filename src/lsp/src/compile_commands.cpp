@@ -160,7 +160,7 @@ constexpr auto kSwitches = std::to_array<std::string_view>({"-pthread",
 // that pass an option on to a stage, the ones that cannot change how the text
 // reads or what it is compiled for are here; the others make the document
 // unverifiable in the editor (`unpassed_option`). `-mllvm` and `-mmlir` reach
-// only code generation.
+// only code generation. What `-Xpreprocessor` hands on is read apart.
 constexpr auto kDroppedWithValue =
     std::to_array<std::string_view>({"-o", "-MF", "-MT", "-MQ", "-MJ", "-x", "-Xclang", "-Xlinker", "-Xassembler",
                                      "-Xpreprocessor", "-mllvm", "-mmlir"});
@@ -168,6 +168,15 @@ constexpr auto kDroppedWithValue =
 // Flags followed by a separate value, kept with it: what the build compiles
 // for, and the standard it compiles in.
 constexpr auto kKeptWithValue = std::to_array<std::string_view>({"-target", "-arch", "-mthread-model", "--std"});
+
+// How the options begin that a command may hand to the preprocessor, with `-Wp,`
+// or `-Xpreprocessor`, for a document the editor verifies: those it hands on
+// again, and those that change what the preprocessor prints or the dependency
+// file and not how the text reads.
+constexpr auto kHandedOn = std::to_array<std::string_view>(
+    {"-D", "-U", "-I", "-F", "-include", "-imacros", "-isystem", "-iquote", "-idirafter"});
+constexpr auto kPrintingFlags = std::to_array<std::string_view>(
+    {"-H", "-C", "-P", "-dD", "-dI", "-v", "-MG", "-MP", "-MV", "-MT", "-MQ", "-sys-header-deps"});
 
 // Whether `argument` is a machine option: the class of options (`-m32`, `-mx32`,
 // `-mabi=`, `-mbig-endian`, `-mlong-double-64`, `-march=`, ...) that select the
@@ -181,19 +190,20 @@ bool one_of(std::string_view word, const auto& words) {
     return std::ranges::find(words, word) != words.end();
 }
 
+bool begins_with_one_of(std::string_view word, const auto& flags) {
+    return std::ranges::any_of(flags, [word](std::string_view flag) { return word.starts_with(flag); });
+}
+
 // Whether an option standing alone, its value joined to it, is passed on to
 // how the editor reads the text.
 bool passed_on(std::string_view argument) {
-    const auto prefixes = [argument](const auto& flags) {
-        return std::ranges::any_of(flags, [argument](std::string_view flag) { return argument.starts_with(flag); });
-    };
-    return prefixes(kValueFlags) || prefixes(kJoinedFlags) || one_of(argument, kSwitches) || machine_option(argument) ||
+    return begins_with_one_of(argument, kValueFlags) || begins_with_one_of(argument, kJoinedFlags) ||
+           one_of(argument, kSwitches) || machine_option(argument) ||
            (argument.starts_with("-O") && argument.size() <= 3);
 }
 
 bool ignorable_flag(std::string_view argument) {
-    return std::ranges::any_of(kIgnorableFlagPrefixes,
-                               [argument](std::string_view prefix) { return argument.starts_with(prefix); });
+    return begins_with_one_of(argument, kIgnorableFlagPrefixes);
 }
 
 std::string absolute(std::string_view path, const std::filesystem::path& directory) {
@@ -293,7 +303,8 @@ namespace {
 
 enum class Borrowing : std::uint8_t { None, C, Cpp };
 
-std::vector<std::string> collect_flags(const std::vector<std::string>& arguments,
+// The flags that a command, compiler first, gives for reading the text.
+std::vector<std::string> written_flags(const std::vector<std::string>& arguments,
                                        const std::filesystem::path& directory, Borrowing borrowing) {
     std::vector<std::string> kept;
     for (std::size_t index = 1; index < arguments.size(); ++index) {
@@ -353,6 +364,37 @@ std::vector<std::string> collect_flags(const std::vector<std::string>& arguments
     return kept;
 }
 
+// Those, and after them the ones the command hands on with `-Wp,` and
+// `-Xpreprocessor`, handed on again: Clang reads them after all others.
+std::vector<std::string> collect_flags(const std::vector<std::string>& arguments,
+                                       const std::filesystem::path& directory, Borrowing borrowing) {
+    std::vector<std::string> kept = written_flags(arguments, directory, borrowing);
+    std::vector<std::string> handed = driver::handed_options(arguments).preprocessing;
+    handed.insert(handed.begin(), "clang++");
+    for (std::string& flag : written_flags(handed, directory, Borrowing::None)) {
+        kept.emplace_back("-Xpreprocessor");
+        kept.push_back(std::move(flag));
+    }
+    return kept;
+}
+
+// The option handed on that the editor does not hand on again although the
+// program may read otherwise or be compiled otherwise with it, or nothing.
+std::optional<std::string> unpassed_handed_option(const std::vector<std::string>& arguments) {
+    const driver::HandedOptions handed = driver::handed_options(arguments);
+    if (handed.other.has_value()) {
+        return handed.other->option;
+    }
+    for (std::size_t index = 0; index < handed.preprocessing.size();
+         index += 1 + driver::separate_values(handed.preprocessing[index])) {
+        const std::string& option = handed.preprocessing[index];
+        if (!begins_with_one_of(option, kHandedOn) && !begins_with_one_of(option, kPrintingFlags)) {
+            return option;
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 std::vector<std::string> reading_flags(const std::vector<std::string>& arguments,
@@ -402,6 +444,9 @@ std::vector<std::string> language_selection(const std::vector<std::string>& argu
 std::optional<std::string> unpassed_option(const std::vector<std::string>& arguments,
                                            const std::filesystem::path& directory, const std::string& driver) {
     constexpr std::string_view kDriver = "--cppl-clang=";
+    if (const std::optional<std::string> handed = unpassed_handed_option(arguments)) {
+        return "'-Wp,' or '-Xpreprocessor' passes '" + *handed + "' on to the compiler, and the editor does not";
+    }
     for (std::size_t index = 1; index < arguments.size(); ++index) {
         const std::string_view argument = arguments[index];
         if (argument == "--") {

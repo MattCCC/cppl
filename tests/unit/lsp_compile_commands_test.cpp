@@ -206,6 +206,15 @@ CPPL_TEST(a_build_option_the_editor_cannot_pass_on_makes_the_document_unverified
     CPPL_CHECK(refused({"cppl", "-fno-elide-constructors", "-c", "a.cpp"}, "'-fno-elide-constructors'"));
     CPPL_CHECK(refused({"cppl", "-fdelayed-template-parsing", "-c", "a.cpp"}, "'-fdelayed-template-parsing'"));
     CPPL_CHECK(refused({"cppl", "-fplugin=evil.so", "-c", "a.cpp"}, "'-fplugin=evil.so'"));
+    // One handed on that the compile of the unit would lose, or that the editor
+    // does not hand on again although the text may read otherwise with it.
+    CPPL_CHECK(refused({"cppl", "-Wp,-fopenmp", "-c", "a.cpp"}, "'-fopenmp'"));
+    CPPL_CHECK(refused({"cppl", "-Xpreprocessor", "-fno-signed-char", "-c", "a.cpp"}, "'-fno-signed-char'"));
+    CPPL_CHECK(refused({"cppl", "-Wp,-undef", "-c", "a.cpp"}, "'-undef'"));
+    CPPL_CHECK(!unpassed_option({"cppl", "-Wp,-DX=1,-D_FORTIFY_SOURCE=3", "-Wp,-MD,a.d", "-Wp,-C,-MP", "-Xpreprocessor",
+                                 "-I", "-Xpreprocessor", "include", "-c", "a.cpp"},
+                                "/work/build", driver)
+                    .has_value());
     // One about code generation, instrumentation or diagnostics alone, or one
     // passed on, stands in the way of nothing.
     CPPL_CHECK(!unpassed_option({"cppl", "-fPIC", "-fno-omit-frame-pointer", "-fno-optimize-sibling-calls",

@@ -90,11 +90,12 @@ class CompileCommands {
 // compiles with, and that the editor does not pass on to its own compile,
 // described; or nothing. `reading_flags` drops each such option because it can
 // load code into Clang or names files the project chose: `-Xclang`, an option
-// for one architecture, a response file, a configuration file, and a Clang
-// driver (`--cppl-clang=`) other than `driver`, the editor's own, which may
-// select another target by its name alone. A document so compiled is not
-// verified in the editor, since what it would verify is not what the build
-// does (SPEC.md ARITH-014).
+// for one architecture, one that `-Wp,` or `-Xpreprocessor` hands to the
+// compiler and that is not a macro, a forced include or a header directory, a
+// response file, a configuration file, and a Clang driver (`--cppl-clang=`)
+// other than `driver`, the editor's own, which may select another target by its
+// name alone. A document so compiled is not verified in the editor, since what
+// it would verify is not what the build does (SPEC.md ARITH-014).
 [[nodiscard]] std::optional<std::string> unpassed_option(const std::vector<std::string>& arguments,
                                                          const std::filesystem::path& directory,
                                                          const std::string& driver);

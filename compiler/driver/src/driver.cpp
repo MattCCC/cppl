@@ -103,6 +103,16 @@ std::optional<std::string> read_file(const std::filesystem::path& path) {
     return buffer.str();
 }
 
+// Why a unit is refused whose compile would lose an option of the build: Clang's
+// driver gives what `-Wp,` and `-Xpreprocessor` hand on to the entire compile of
+// a source, whatever it is, and to no compile of preprocessed text.
+detail::PipelineRequest::Rejection lost_option(const Input& input, const HandedOption& handed) {
+    return {"'" + input.path + "' is compiled from its preprocessed text, and '" + handed.option + "', which '" +
+                handed.written + "' hands to the compiler, would not reach that compile (COMPAT-ARGS-001)",
+            "write '" + handed.option + "' itself where the Clang driver has it, or '-Xclang " + handed.option +
+                "', which reaches every compile"};
+}
+
 UnitOutcome compile_unit(const Options& options, const Input& input, const std::filesystem::path& scratch_root,
                          const obligations::Imports& imports, diagnostics::Engine& engine, TrustSummary& summary,
                          detail::ProofCache& cache) {
@@ -191,8 +201,9 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     // which the shared pipeline already does; this hook rejects those cases
     // from its result instead of recognizing the text a second time.
     const std::optional<std::string> response = response_file(options);
-    request.reject_if_cppl = [&input,
-                              &response](const frontend::Syntax&) -> std::optional<detail::PipelineRequest::Rejection> {
+    const std::optional<HandedOption> handed = handed_options(options.arguments).other;
+    request.reject_if_cppl = [&input, &response,
+                              &handed](const frontend::Syntax&) -> std::optional<detail::PipelineRequest::Rejection> {
         // Clang compiles it as C, Objective-C or another language, so none of
         // its C++L is read as C++ (RFC 0032 CLI-001).
         if (input.language == Language::Unsupported) {
@@ -212,6 +223,9 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
                 "the Clang driver compiles the program with the arguments the file holds, and libclang, which makes "
                 "the analysis a proof is about, does not read it; write them on the command line"};
         }
+        if (handed.has_value()) {
+            return lost_option(input, *handed);
+        }
         return std::nullopt;
     };
 
@@ -220,6 +234,12 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     outcome.runtime = {result.runtime_path, result.loops_may_not_end};
     outcome.target = std::move(result.target);
     if (restored && !result.has_cppl) {
+        if (handed.has_value()) {
+            const detail::PipelineRequest::Rejection lost = lost_option(input, *handed);
+            report(engine, diagnostics::Category::UnsupportedSemantics, lost.message, {}, lost.note);
+            outcome.failed = true;
+            return outcome;
+        }
         // It holds nothing to analyze, so nothing has asked for its target.
         if (const auto target = detail::compile_target(options.clang, request.clang_arguments, input.language)) {
             outcome.target = target->effective;
