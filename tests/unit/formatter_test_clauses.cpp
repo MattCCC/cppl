@@ -66,6 +66,99 @@ CPPL_TEST(law_forall_form_is_not_split_into_fake_clauses) {
     CPPL_CHECK(formatted.find("forall") != std::string::npos);
 }
 
+// The names and the commas of a clause that holds a quantifier, and the premises
+// beside the quantified one, are laid out as in a clause without one. What is
+// quantified is not, from its first word to its last.
+CPPL_TEST(premises_beside_a_quantified_one_are_laid_out) {
+    CPPL_CHECK_EQ(formatted_once("law same(@Z a,@Z b) expects(idem:forall(@Z x){x*x==x},k:a==a&&-b<b ,"
+                                 "exists(@Z y) { y==a },(a<b)==(b>a)) proves( forall(@Z x){x==x} );\n"),
+                  "law same(@Z a, @Z b)\n"
+                  "    expects (idem : forall(@Z x){x*x==x}, k : a == a && -b < b, "
+                  "exists(@Z y) { y==a }, (a < b) == (b > a))\n"
+                  "    proves (forall(@Z x){x==x});\n");
+
+    const auto law_with = [](const std::string& premise) {
+        return "law same(@Z a) expects(n   :" + premise + ",k:a==a ,(a<a)==(a>a)) proves(a==a);\n";
+    };
+    const std::string quantified = "forall(@Z x){x*x==x}";
+    std::string without = formatted_once(law_with("P"));
+    without.replace(without.find('P'), 1, quantified);
+    CPPL_CHECK_EQ(formatted_once(law_with(quantified)), without);
+}
+
+// A comma parts two premises outside brackets and type arguments, and a colon
+// ends a name only where the premise begins with one.
+CPPL_TEST(a_premise_with_a_quantifier_ends_at_a_comma_between_premises) {
+    CPPL_CHECK_EQ(formatted_once("law same(@Z a) expects((p?a:b)==a,q?a:b,m:@Map<@Z,@N>{}==e,"
+                                 "h:a<b&&f(a,b)&&forall(@Z x,@Z y){x==y}) proves(a==a);\n"
+                                 "law of_types(int x) expects(is_one<A,B>&&forall(int i){i==x}) proves(x==x);\n"),
+                  "law same(@Z a)\n"
+                  "    expects ((p ? a : b) == a, q ? a : b, m : @Map<@Z, @N>{} == e, "
+                  "h : a<b&&f(a,b)&&forall(@Z x,@Z y){x==y})\n"
+                  "    proves (a == a);\n"
+                  "law of_types(int x)\n"
+                  "    expects (is_one<A,B>&&forall(int i){i==x})\n"
+                  "    proves (x == x);\n");
+}
+
+// A premise too long for the rest of its line breaks where it does beside a name
+// as long as the quantified proposition.
+CPPL_TEST(a_premise_beside_a_quantified_one_breaks_by_the_width_of_both) {
+    const auto law_with = [](const std::string& premise) {
+        return "law same(@Z alpha,@Z beta) expects(h:" + premise +
+               ",k:alpha+beta+alpha+beta+alpha+beta+alpha+beta+alpha+beta==alpha+beta+alpha) proves(beta==beta);\n";
+    };
+    const std::string quantified = "forall(@Z x){x*x==x}";
+    const std::string name(quantified.size(), 'q');
+    std::string without = formatted_once(law_with(name));
+    CPPL_CHECK(without.contains(" ==\n"));
+    without.replace(without.find(name), name.size(), quantified);
+    CPPL_CHECK_EQ(formatted_once(law_with(quantified)), without);
+}
+
+// Two premises that compare are not the angle brackets of a template, with a
+// quantified one between them and without, and those of a type stay closed up.
+// The `>` of an implication closes none either.
+CPPL_TEST(premises_that_compare_are_not_read_as_angle_brackets) {
+    const std::string canonical =
+        "law one(@Z a, @Z b, @Z c, @Z d)\n"
+        "    expects (x : a < b, y : c > d)\n"
+        "    proves (a < b);\n"
+        "law two(@Z a, @Z b, @Z c, @Z d)\n"
+        "    expects (a < b, h : forall (@Z x) { x == x }, a + b < c + d, c > d && b >= a)\n"
+        "    proves (a < b);\n"
+        "law typed(@Z a, @Z b, @Z c)\n"
+        "    expects (a < b, s : size(@Seq<@Z>{a, b}) > c, @Seq<@Seq<@Z>>{} == e, f(a < b) > c)\n"
+        "    proves (a < b);\n"
+        "law implied(@Z a, @Z b, @Z c)\n"
+        "    expects (h : a < b ==> P(a), k : a < b <==> P(b), b > c)\n"
+        "    proves (a < c);\n";
+    CPPL_CHECK_EQ(formatted_once(canonical), canonical);
+    CPPL_CHECK_EQ(formatted_once("law one(@Z a,@Z b,@Z c,@Z d) expects(a<b,c>d,h:a+b<c) proves(a<b);\n"),
+                  "law one(@Z a, @Z b, @Z c, @Z d)\n"
+                  "    expects (a < b, c > d, h : a + b < c)\n"
+                  "    proves (a < b);\n");
+}
+
+// Where such a clause breaks between two premises, or holds a comment there, it
+// stays as written.
+CPPL_TEST(a_line_break_between_premises_beside_a_quantifier_stays) {
+    CPPL_CHECK_EQ(formatted_once("law same(@Z a)\n"
+                                 "    expects (h:forall(@Z x){\n"
+                                 "                 x==x\n"
+                                 "             },\n"
+                                 "             k:a==a, // k\n"
+                                 "             m /* m */:   a==a,n:a==a)\n"
+                                 "    proves (a == a);\n"),
+                  "law same(@Z a)\n"
+                  "    expects (h : forall(@Z x){\n"
+                  "                 x==x\n"
+                  "             },\n"
+                  "             k : a == a, // k\n"
+                  "             m /* m */: a == a, n : a == a)\n"
+                  "    proves (a == a);\n");
+}
+
 CPPL_TEST(law_formal_equality_stays_inside_clause) {
     const std::string input = "law eq(unsigned x) proves(Eq<unsigned>(x,x));\n";
     const std::string formatted = format_text(input);
