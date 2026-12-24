@@ -10,7 +10,6 @@
 #include "cppl/kernel/types.hpp"
 
 #include <bit>
-#include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -20,7 +19,9 @@ namespace cppl::testing::host_float {
 
 static_assert(std::numeric_limits<double>::is_iec559 && std::numeric_limits<float>::is_iec559,
               "the host oracle needs IEEE 754 binary64 and binary32");
-static_assert(FLT_EVAL_METHOD == 0, "the host oracle needs operations evaluated in their own format");
+// The compiler's own macro, not FLT_EVAL_METHOD: with Clang 22 the macOS 27 SDK
+// defines no INFINITY where <cfloat> stands before <cmath>, and <random> needs it.
+static_assert(__FLT_EVAL_METHOD__ == 0, "the host oracle needs operations evaluated in their own format");
 
 namespace k = cppl::kernel;
 
