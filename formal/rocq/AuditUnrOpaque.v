@@ -10,3 +10,6 @@ Print Assumptions NativeUnrOpaque.runs_sane.
 Print Assumptions NativeUnrOpaque.starts_sane.
 Print Assumptions NativeUnrOpaque.Instance.caller_sane.
 Print Assumptions NativeUnrOpaque.Instance.caller_good.
+Print Assumptions NativeUnrOpaque.part_write_refused.
+Print Assumptions NativeUnrOpaque.Builder.caller_sane.
+Print Assumptions NativeUnrOpaque.Builder.caller_good.
