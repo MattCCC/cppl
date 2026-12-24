@@ -25,14 +25,23 @@
    of the Begin meets, and the ghost does not record it. A place is tight when
    its cell is not lax. A value is ok when it is good and every place it keeps
    is tight and, but for the base of a span, not the whole of a held cell. It
-   is strict when it keeps no place of a held cell at all. A cell keeps a
-   strict value unless it is lax. So what is read through a place out of a
-   value is strict, and a place read out of a cell that is not lax may be
-   written through. An argument and a result have a mode: Whole, the whole
-   place of a held cell, to be passed on; Shared, an ok value or a place to
-   read through, of a lax cell too; Strict, a strict value or a tight place to
-   read through; Owned, a strict value or a tight place outside the held
-   cells, to be written through and moved from.
+   is strict when, but for the base of a span again, it keeps no place of a
+   held cell at all. A cell keeps a strict value unless it is lax. So what is
+   read through a place out of a value is strict, and a pointer, a reference
+   or an iterator read out of a cell that is not lax may be written through.
+
+   A span is a view. Its base may be the whole place of a held cell in a
+   strict value too, so a cell that is not lax may keep a span over an object
+   of the class. Nothing is written through the span for that: the base is
+   only followed to an element, a write through an element is a write inside
+   the cell of the base, and the rule for a write asks the grant of a held
+   cell whatever the place came from (part_write_refused).
+
+   An argument and a result have a mode: Whole, the whole place of a held
+   cell, to be passed on; Shared, an ok value or a place to read through, of a
+   lax cell too; Strict, a strict value or a tight place to read through;
+   Owned, a strict value or a tight place outside the held cells, to be
+   written through and moved from.
 
    ok_cmd W g m c says that the text of c keeps to this in the world W, the
    addresses given out so far with the held and the lax ones among them, under
@@ -57,7 +66,11 @@
    member, takes, gives, admits, good and of fine, accepts and yields for the
    lambdas. Module Instance meets the hypotheses with a constructor, a member
    and a caller that keeps a pointer into its object in a lax cell and reads
-   through it, so they can be met. *)
+   through it, so they can be met. Module Builder meets them with an object
+   of a second class that keeps a span over an object of the class beside a
+   count, in a cell that is not lax: a member of the second class reads
+   through the span and writes the count, and the caller keeps a place of the
+   count. *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeUnrMachine.
 From CppL Require NativeCxxLogic NativeUnrTarget.
@@ -228,6 +241,15 @@ Qed.
 (* A held cell is not lax, so every place of it is tight. *)
 Lemma held_tight : forall W p, sound W -> In (root p) (held W) -> tight W p.
 Proof. intros W p (H & _ & D) J. split; [exact (H _ J) | exact (D _ J)]. Qed.
+(* A place with a step is no whole place, so it may be read under every grant
+   once its cell is given out: a field, and an element a span is followed to. *)
+Lemma inner_place : forall a v l st, ~ whole (Place a v (l ++ [st])).
+Proof.
+  intros a v l st Wh. unfold whole in Wh. cbn [path] in Wh.
+  apply app_eq_nil in Wh. destruct Wh as [_ Wh]. discriminate Wh.
+Qed.
+Lemma inner_read : forall W g a v l st, a < bound W -> ok_place W g (Place a v (l ++ [st])).
+Proof. intros W g a v l st B. split; [exact B|]. intros Wh. destruct (inner_place _ _ _ _ Wh). Qed.
 
 (* A value and all the values inside it. *)
 Fixpoint nodes (v : value) : list value :=
@@ -397,24 +419,47 @@ Proof.
   intros P t xs H F x X. change (In x (VVec t xs :: flat_map nodes xs)) in X. destruct X as [<-|X]; [exact H|].
   apply in_flat_map in X. destruct X as (y & Y & X). rewrite Forall_forall in F. exact (F _ Y _ X).
 Qed.
+(* And of an object, by its fields. *)
+Lemma every_obj : forall (P : value -> Prop) c fs,
+  P (VObj c fs) -> Forall (fun x => every P (snd x)) fs -> every P (VObj c fs).
+Proof.
+  intros P c fs H F x X. change (In x (VObj c fs :: flat_map (fun y => nodes (snd y)) fs)) in X.
+  destruct X as [<-|X]; [exact H|].
+  apply in_flat_map in X. destruct X as (y & Y & X). rewrite Forall_forall in F. exact (F _ Y _ X).
+Qed.
 
 (* What a value says of the place it keeps itself. A pointer, a reference
    member and an iterator keep a tight place that is not the whole of a held
    cell. The base of a span is tight and may be the whole of a held cell: it
-   is only followed to an element. *)
+   is only followed to an element, by a part of it, and the machine makes no
+   iterator of a span. *)
 Definition refs (W : world) (x : value) : Prop :=
   match x with
   | VPtr (Some p) | VRef p | VIter p _ => ok_ref W p
   | VSpan p _ _ => tight W p
   | _ => True
   end.
-(* The same of a value that may be written through: no place of a held cell,
-   the base of a span included. *)
+(* The same of a value that a cell keeps unless it is lax. A pointer, a
+   reference member and an iterator keep a place of no held cell: such a place
+   may be written through. The base of a span is tight and no more, as refs
+   has it: a span is read through, and a write through an element of it is
+   judged where it is made, by the cell of the element. *)
 Definition frees (W : world) (x : value) : Prop :=
-  match x with VPtr (Some p) | VRef p | VIter p _ | VSpan p _ _ => free W p | _ => True end.
-(* A value all of whose places may be kept, and one that is apart from the held cells. *)
+  match x with
+  | VPtr (Some p) | VRef p | VIter p _ => free W p
+  | VSpan p _ _ => tight W p
+  | _ => True
+  end.
+(* So frees asks nothing of a span that refs does not. *)
+Lemma span_frees : forall W p f c, refs W (VSpan p f c) -> frees W (VSpan p f c).
+Proof. intros W p f c. cbn [refs frees]. tauto. Qed.
+(* A value all of whose places may be kept, and one that is apart from the
+   held cells but for the bases of its spans. *)
 Definition kept (W : world) (v : value) : Prop := every (refs W) v.
 Definition apart (W : world) (v : value) : Prop := every (frees W) v.
+(* What apart says of a span itself: the clause of frees, and nothing more. *)
+Lemma apart_span_tight : forall W p f c, apart W (VSpan p f c) -> tight W p.
+Proof. intros W p f c A. exact (A _ (nodes_self _)). Qed.
 
 Lemma refs_later : forall W W' x, later W W' -> refs W x -> refs W' x.
 Proof.
@@ -426,7 +471,7 @@ Lemma frees_later : forall W W' x, later W W' -> frees W x -> frees W' x.
 Proof.
   intros W W' x L.
   destruct x as [k z|e z|s|c fs|t xs|t o|t e ok u|u|j u|o|o|ord kt vt rows|[q|]|q|q fi co|q j|c|xs| | |k];
-    first [exact (fun r => r) | exact (free_later _ _ _ L)].
+    first [exact (fun r => r) | exact (free_later _ _ _ L) | exact (tight_later _ _ _ L)].
 Qed.
 Lemma refs_set : forall W st w v u, step_set st w v = Some u -> refs W v -> refs W u.
 Proof.
@@ -558,6 +603,21 @@ Proof. intros W a v (_ & _ & D) H. exact (fits_strict _ _ _ (D _ H)). Qed.
 (* What is read through a tight place is strict, in every later world. *)
 Lemma tight_reads : forall W W' p v, later W W' -> tight W p -> fits W' (root p) v -> strict_val W' v.
 Proof. intros W W' p v L T. exact (fits_strict _ _ _ (proj2 (tight_later _ _ _ L T))). Qed.
+(* So is what is read through an element of a span that an ok value keeps,
+   whatever cell the base is of: the base is tight. *)
+Lemma span_reads : forall W W' p f c x,
+  later W W' -> ok_val W (VSpan p f c) -> fits W' (root p) x -> strict_val W' x.
+Proof.
+  intros W W' p f c x L (K & _). pose proof (K _ (nodes_self _)) as T. cbn [refs] in T.
+  exact (tight_reads _ _ _ _ L T).
+Qed.
+(* A span that is ok is strict, over a held cell too: its base is the one
+   place it keeps. *)
+Lemma span_strict : forall W p f c, ok_val W (VSpan p f c) -> strict_val W (VSpan p f c).
+Proof.
+  intros W p f c V. split; [exact V|]. apply every_leaf; [reflexivity|].
+  exact (span_frees _ _ _ _ (proj1 V _ (nodes_self _))).
+Qed.
 Lemma fits_get : forall W a p v w, path_get p v = Some w -> fits W a v -> fits W a w.
 Proof.
   intros W a p v w G ((K & Gd) & D). split; [split; [exact (kept_get _ _ _ _ G K) | exact (good_path_get _ _ _ Gd G)]|].
@@ -846,6 +906,29 @@ Proof.
   - split; [assumption|]. split; [assumption|].
     match goal with H : member i = true |- _ => rewrite H end.
     eexists. eexists. split; [reflexivity|]. split; assumption.
+Qed.
+(* And what follows a read and a part is ok in every later world. *)
+Lemma ok_load_next : forall W g m p k, ok_cmd W g m (Load p k) ->
+  forall W' v, later W W' -> fits W' (root p) v -> ok_cmd W' g m (k v).
+Proof. intros W g m p k C. inversion C. assumption. Qed.
+Lemma ok_peek_next : forall W g m p k, ok_cmd W g m (Peek p k) ->
+  forall W' v, later W W' -> fits W' (root p) v -> ok_cmd W' g m (k v).
+Proof. intros W g m p k C. inversion C. assumption. Qed.
+Lemma ok_part_next : forall W g m p st k, ok_cmd W g m (Part p st k) ->
+  forall W' n, later W W' -> root p < bound W' -> ok_cmd W' g m (k (extend n p st)).
+Proof. intros W g m p st k C. inversion C. assumption. Qed.
+
+(* No grant, no write through a part of a place of a held cell, however the
+   place was come by. The base of a span over an object of the class is such a
+   place, and an element is reached by a part of it: a span opens a held cell
+   to reading only. *)
+Theorem part_write_refused : forall W g m p st b v k,
+  sound W -> In (root p) (held W) -> g <> Some (root p) ->
+  ~ ok_cmd W g m (Part p st (fun q => Write b q v (k q))).
+Proof.
+  intros W g m p st b v k Sd H N C.
+  pose proof (ok_part_next _ _ _ _ _ _ C W 0 (later_refl _ Sd) (proj1 Sd _ H)) as Cw. cbv beta in Cw.
+  exact (N (ok_write_held _ _ _ _ _ _ _ Cw H)).
 Qed.
 
 (* What is under a frame of the stack. *)
@@ -1488,3 +1571,293 @@ Proof.
   - reflexivity.
 Qed.
 End Instance.
+
+(* The hypotheses can be met where a cell that is not lax keeps a span over an
+   object of the class: the shape of the kernel's Builder. The constructor
+   makes a buffer a sequence of one number, and the member of the class gives
+   a span over its object as the library makes one of a sequence: the base is
+   the whole place of the held cell. A caller declares a buffer and takes the
+   span of it. It declares an object of a second class with the span in one
+   field and a count in the other, in a cell that is not lax, and keeps a
+   pointer to the count in another cell that is not lax. A member of the
+   second class, handed its object as a place to write through, reads the
+   first element through the span and writes it to the count. The caller reads
+   the count through its pointer and returns it as a strict value. *)
+Module Builder.
+Definition begins (i : positive) : bool := Pos.eqb i 1.
+Definition member (i : positive) : bool := Pos.eqb i 2.
+Definition takes (i : positive) (n : nat) : mode := if Pos.eqb i 4 then Owned else Strict.
+Definition gives (i : positive) : mode := Strict.
+Definition admits (i : positive) (args : list rv) : Prop := True.
+Definition fine (W : world) (f : lambda) : Prop := True.
+Definition accepts (f : lambda) (n : nat) : mode := Shared.
+Definition yields (f : lambda) : mode := Shared.
+Definition good : value -> Prop := sized (fun _ n => n <= 1).
+
+(* The fields of an object of the second class: the span and the count. *)
+Definition views (o : place) : place := NativeCxxValue.member o 1%positive.
+Definition count (o : place) : place := NativeCxxValue.member o 2%positive.
+Definition object (s : value) : value := VObj 1%positive [(1%positive, s); (2%positive, VSize 0)].
+
+Definition construct (p : place) : command := Write true p (VVec RAny [VSize 7]) (Return (RVal VUnit)).
+(* The conversion of a buffer to a span. *)
+Definition view (p : place) : command :=
+  Load p (fun v => match v with
+                   | VVec _ xs => Part p (PIdx 0) (fun q =>
+                       Return (RVal (VSpan (Place (root p) (version q) (path p)) 0 (List.length xs))))
+                   | VSpan _ _ _ => Return (RVal v)
+                   | _ => Stuck NativeUnrTarget.Construct
+                   end).
+(* The member of the second class: the first element of the span to the count. *)
+Definition bump (o : place) : command :=
+  Load (views o) (fun s => match s with
+                           | VSpan b f _ => Part b (PIdx (f + 0)) (fun q =>
+                               Load q (fun x => Write false (count o) x (Return (RVal VUnit))))
+                           | _ => Stuck NativeUnrTarget.Library
+                           end).
+(* Reads the pointer the cell c keeps, and then the count it points to. *)
+Definition reads (c : place) : command :=
+  Load c (fun w => match w with
+                   | VPtr (Some q) => Load q (fun x => Leave (Leave (Leave (Return (RVal x)))))
+                   | _ => Stuck NativeUnrTarget.Library
+                   end).
+Definition keeps (o : place) : command :=
+  Begin (VPtr (Some (count o))) (fun c => Invoke 4 [RLoc o] (fun _ => reads c)).
+Definition holds (r : rv) : command :=
+  match r with RVal s => Begin (object s) keeps | _ => Stuck NativeUnrTarget.Library end.
+Definition caller : command :=
+  Begin VMoved (fun b => Invoke 1 [RLoc b] (fun _ => Invoke 2 [RLoc b] holds)).
+Definition enter (i : positive) (args : list rv) : command :=
+  if Pos.eqb i 1 then match args with [RLoc p] => construct p | _ => Stuck NativeUnrTarget.Control end
+  else if Pos.eqb i 2 then match args with RLoc p :: _ => view p | _ => Stuck NativeUnrTarget.Control end
+  else if Pos.eqb i 3 then caller
+  else if Pos.eqb i 4 then match args with [RLoc o] => bump o | _ => Stuck NativeUnrTarget.Control end
+  else Stuck NativeUnrTarget.Control.
+Definition open (f : lambda) (args : list rv) : command := Return (RVal VUnit).
+
+Local Abbreviation ok_cmd := (ok_cmd begins member takes gives admits fine accepts yields good).
+
+Lemma fine_later : forall W W' f, later W W' -> fine W f -> fine W' f.
+Proof. intros W W' f _ F. exact F. Qed.
+Lemma good_get : forall st v w, good v -> step_get st v = Some w -> good w.
+Proof. exact (sized_step_get _). Qed.
+Lemma good_set : forall st w v u, good w -> good v -> step_set st w v = Some u -> good u.
+Proof. exact (sized_step_set _). Qed.
+
+Lemma unit_strict : forall W, strict_val good W VUnit.
+Proof. intros W. split; [split|]; apply every_leaf; first [reflexivity | exact I]. Qed.
+Lemma moved_strict : forall W, strict_val good W VMoved.
+Proof. intros W. split; [split|]; apply every_leaf; first [reflexivity | exact I]. Qed.
+Lemma buffer_strict : forall W, strict_val good W (VVec RAny [VSize 7]).
+Proof.
+  intros W. split; [split|];
+    (apply every_vec; [first [exact I | cbn; lia]
+                      | apply Forall_cons; [apply every_leaf; first [reflexivity | exact I] | apply Forall_nil]]).
+Qed.
+(* A span over a tight place is strict, over a held cell too. *)
+Lemma span_tight : forall W p f c, tight W p -> strict_val good W (VSpan p f c).
+Proof.
+  intros W p f c T. apply span_strict. split; apply every_leaf; first [reflexivity | exact T | exact I].
+Qed.
+Lemma pointer_strict : forall W q, free W q -> strict_val good W (VPtr (Some q)).
+Proof.
+  intros W q F. split; [split|]; apply every_leaf; first [reflexivity | exact (free_ref _ _ F) | exact F | exact I].
+Qed.
+(* An object of the second class is strict where the span it keeps is. *)
+Lemma object_strict : forall W s, strict_val good W s -> strict_val good W (object s).
+Proof.
+  intros W s ((K & G) & A). split; [split|];
+    (apply every_obj; [exact I|]; apply Forall_cons; [first [exact K | exact G | exact A]|];
+     apply Forall_cons; [apply every_leaf; first [reflexivity | exact I] | apply Forall_nil]).
+Qed.
+
+Lemma construct_ok : forall W p, root p < bound W -> ok_cmd W (Some (root p)) Strict (construct p).
+Proof.
+  intros W p B. apply OkWrite; [exact B | intros _; reflexivity | exact (strict_fits _ _ _ _ (buffer_strict W))|].
+  intros W' _. apply OkReturn. exact (unit_strict W').
+Qed.
+(* The member gives a span whose base is the place of its object: strict, for
+   the base is tight, though it is the whole of a held cell under the grant. *)
+Lemma view_ok : forall W g p, ok_place W g p -> tight W p -> ok_cmd W g Strict (view p).
+Proof.
+  intros W g p P T. apply OkLoad; [exact P|]. intros W' v LW F.
+  destruct v as [k z|e z|s|c0 fs|t xs|t o|t e ok u|u|j u|o|o|ord kt vt rows|q|q|q fi co|q j|c0|xs| | |k];
+    try apply OkStuck.
+  - apply OkPart. intros X n LX _. apply OkReturn. apply span_tight.
+    exact (tight_later _ _ _ (later_trans _ _ _ LW LX) T).
+  - apply OkReturn. exact (tight_reads _ _ _ _ _ LW T F).
+Qed.
+(* The member of the second class reads an element through the span its
+   object keeps and writes the count: its object is no held cell, and what it
+   reads through the span is strict. *)
+Lemma bump_ok : forall W o, free W o -> ok_cmd W None Strict (bump o).
+Proof.
+  intros W o (T & N). apply OkLoad; [exact (inner_read _ _ _ _ _ _ (proj1 T))|]. intros W' s LW F.
+  pose proof (tight_reads _ _ _ _ _ LW T F) as S.
+  destruct s as [k z|e z|s|c0 fs|t xs|t o'|t e ok u|u|j u|o'|o'|ord kt vt rows|q|q|q fi co|q j|c0|xs| | |k];
+    try apply OkStuck.
+  apply OkPart. intros X n LX B. apply OkLoad; [exact (inner_read _ _ _ _ _ _ B)|]. intros Y x LY Fx.
+  pose proof (span_reads good _ _ _ _ _ _ (later_trans _ _ _ LX LY) (proj1 S) Fx) as Sx.
+  pose proof (free_later _ _ _ (later_trans _ _ _ LW (later_trans _ _ _ LX LY)) (conj T N)) as ((Bo & _) & No).
+  apply OkWrite; [exact Bo | intros J; destruct (No J) | exact (strict_fits _ _ _ _ Sx)|].
+  intros Z _. apply OkReturn. exact (unit_strict Z).
+Qed.
+(* What is read through the pointer out of a cell that is not lax is strict. *)
+Lemma reads_ok : forall W g c, ok_place W g c -> tight W c -> ok_cmd W g Strict (reads c).
+Proof.
+  intros W g c P T. apply OkLoad; [exact P|]. intros W' w LW F.
+  destruct w as [k z|e z|s|c0 fs|t xs|t o|t e ok u|u|j u|o|o|ord kt vt rows|[q|]|q|q fi co|q j|c0|xs| | |k];
+    try apply OkStuck.
+  destruct (tight_reads _ _ _ _ _ LW T F) as (_ & A). pose proof (A _ (nodes_self _)) as Fq. cbn [frees] in Fq.
+  apply OkLoad; [exact (readable_place _ _ _ (ok_ref_readable _ _ (free_ref _ _ Fq)))|].
+  intros X x LX Fx. apply OkLeave. intros Y LY. apply OkLeave. intros Z LZ. apply OkLeave. intros U LU.
+  apply OkReturn.
+  exact (strict_val_later _ _ _ _ (later_trans _ _ _ LY (later_trans _ _ _ LZ LU))
+           (tight_reads _ _ _ _ _ LX (proj1 Fq) Fx)).
+Qed.
+(* The pointer to the count is kept in a cell that is not lax, and the object
+   is handed to the member as a place to write through. *)
+Lemma keeps_ok : forall W g o, free W o -> ok_cmd W g Strict (keeps o).
+Proof.
+  intros W g o Fo. apply OkBegin; [exact (pointer_strict W (count o) Fo)|]. intros W' LW.
+  pose proof (later_sound _ _ LW) as Sd.
+  apply OkInvoke; [reflexivity | reflexivity | exact I | |].
+  - split; [|exact I]. exact (free_later _ _ _ (later_trans _ _ _ LW (later_grow _ Sd)) Fo).
+  - intros X r LX _. pose proof (later_bound _ _ LX) as B. cbn in B.
+    destruct (grown_plain _ _ Sd LX) as (Nh & Nl).
+    apply reads_ok; (split; [cbn; lia|]); [intros _ J; destruct (Nh J) | exact Nl].
+Qed.
+(* The object keeps the span in a cell that is not lax. *)
+Lemma holds_ok : forall W g r, ok_at good W Strict r -> ok_cmd W g Strict (holds r).
+Proof.
+  intros W g [s|p|p] Hr; try apply OkStuck. apply OkBegin; [exact (object_strict _ _ Hr)|]. intros W' LW.
+  pose proof (later_sound _ _ LW) as Sd.
+  destruct (grown_plain _ _ Sd (later_refl _ (sound_grow _ Sd))) as (Nh & Nl).
+  apply keeps_ok. split; [split; [cbn; lia | exact Nl] | exact Nh].
+Qed.
+Lemma caller_ok : forall W g, ok_cmd W g Strict caller.
+Proof.
+  intros W g.
+  apply (OkConstruct begins member takes gives admits fine accepts yields good W g Strict VMoved 1%positive _
+           (fun b _ => Invoke 2 [RLoc b] holds)).
+  - exact (moved_strict W).
+  - reflexivity.
+  - intros p. reflexivity.
+  - intros p. exact I.
+  - intros W' X r _ LX _. apply OkMember; [reflexivity | reflexivity | exact I | | exact I|].
+    + left. exists (at_cell (bound W')). split; [reflexivity|]. split; [reflexivity|].
+      exact (held_tight X (at_cell (bound W')) (later_sound _ _ LX) (built_held _ _ LX)).
+    + intros Y x _ Hx. apply holds_ok. exact Hx.
+Qed.
+
+Lemma enter_free : forall W i args, sound W -> begins i = false -> member i = false -> admits i args ->
+  ok_args good W (takes i) 0 args -> ok_cmd W None (gives i) (enter i args).
+Proof.
+  intros W i args Sd Hb Hm _ Ha. unfold enter, gives. unfold begins in Hb. unfold member in Hm. rewrite Hb, Hm.
+  destruct (Pos.eqb_spec i 3) as [->|_]; [apply caller_ok|].
+  destruct (Pos.eqb_spec i 4) as [->|_]; [|apply OkStuck].
+  destruct args as [|[v|p|p] [|r rest]]; try apply OkStuck. destruct Ha as (Ho & _).
+  exact (bump_ok _ _ Ho).
+Qed.
+Lemma enter_member_object : forall W i p rest, sound W -> begins i = false -> member i = true ->
+  admits i (RLoc p :: rest) -> whole p -> tight W p -> ok_args good W (takes i) 1 rest ->
+  ok_cmd W (Some (root p)) (gives i) (enter i (RLoc p :: rest)).
+Proof.
+  intros W i p rest _ _ Hm _ _ T _. unfold member in Hm. apply Pos.eqb_eq in Hm. subst i.
+  exact (view_ok _ _ _ (conj (proj1 T) (fun _ _ => eq_refl)) T).
+Qed.
+Lemma enter_member_other : forall W i r rest, sound W -> begins i = false -> member i = true ->
+  admits i (r :: rest) -> cell_of r = None -> ok_at good W (takes i 0) r ->
+  ok_args good W (takes i) 1 rest -> ok_cmd W None (gives i) (enter i (r :: rest)).
+Proof.
+  intros W i r rest _ _ Hm _ _ Ho _. unfold member in Hm. apply Pos.eqb_eq in Hm. subst i.
+  destruct r as [v|p|p]; [apply OkStuck | | apply OkStuck].
+  exact (view_ok _ _ _ (readable_place _ _ _ (ok_ref_readable _ _ Ho)) (proj1 Ho)).
+Qed.
+Lemma enter_constructor : forall W c p, sound W -> begins c = true -> admits c [RLoc p] ->
+  whole p -> In (root p) (held W) -> ok_cmd W (Some (root p)) (gives c) (enter c [RLoc p]).
+Proof.
+  intros W c p Sd Hb _ _ Hin. unfold begins in Hb. apply Pos.eqb_eq in Hb. subst c.
+  exact (construct_ok _ _ (proj1 Sd _ Hin)).
+Qed.
+Lemma open_fine : forall W f args, sound W -> fine W f -> ok_args good W (accepts f) 0 args ->
+  ok_cmd W None (yields f) (open f args).
+Proof. intros W f args _ _ _. apply OkReturn. exact (proj1 (unit_strict W)). Qed.
+
+(* No run of the caller goes astray, from any ok store. *)
+Theorem caller_sane : forall E s L es y, sound (World (next s) [] L) -> ok_store good (World (next s) [] L) s ->
+  runs E enter open (Running (Invoke 3 [] Return) [] s) es y ->
+  exists G, follows E enter open begins member gives yields (Ghost (next s) [] [(None, Strict)])
+              (Running (Invoke 3 [] Return) [] s) es G y /\ ~ astray begins G y.
+Proof.
+  intros E s L es y Sd Hs R.
+  exact (starts_sane E enter open begins member takes gives admits fine accepts yields good good_get good_set
+           enter_free enter_member_object enter_member_other enter_constructor open_fine
+           3 [] s L es y eq_refl eq_refl I Sd Hs I R).
+Qed.
+(* And every cell of every state of such a run keeps a good value. *)
+Theorem caller_good : forall E s L es y t a d, sound (World (next s) [] L) ->
+  ok_store good (World (next s) [] L) s -> runs E enter open (Running (Invoke 3 [] Return) [] s) es y ->
+  store_of y = Some t -> lookup a (memory t) = Some d -> good (contents d).
+Proof.
+  intros E s L es y t a d Sd Hs R St Lk.
+  destruct (clean_runs E enter open begins member takes gives admits fine accepts yields good good_get good_set
+              enter_free enter_member_object enter_member_other enter_constructor open_fine _ _ _ R _
+              (clean_starts begins member takes gives admits fine accepts yields good
+                 3 [] s L eq_refl eq_refl I Sd Hs I)) as (G & _ & C).
+  exact (clean_good begins member takes gives admits fine accepts yields good _ _ _ _ _ C St Lk).
+Qed.
+
+(* The object is strict although the base of its span is the whole place of a
+   held cell, which is no place to write through. *)
+Example object_kept : strict_val good (World 1 [0] []) (object (VSpan (at_cell 0) 0 1)) /\
+  ~ free (World 1 [0] []) (at_cell 0).
+Proof.
+  split.
+  - apply object_strict, span_tight. split; [cbn; lia | intros []].
+  - intros (_ & N). exact (N (or_introl eq_refl)).
+Qed.
+(* An iterator at the base of that span would keep the whole place of the held
+   cell, which no value may. The machine makes no iterator of a span; one of
+   the buffer itself is made by a load of its whole place, so under the grant
+   only, and is a result or an argument in no mode. *)
+Example iterator_refused : forall i m, ~ ok_at good (World 1 [0] []) m (RVal (VIter (at_cell 0) i)).
+Proof.
+  intros i m H. assert (K : kept (World 1 [0] []) (VIter (at_cell 0) i)).
+  { destruct m; [destruct H | exact (proj1 H) | exact (proj1 (proj1 H)) | exact (proj1 (proj1 H))]. }
+  destruct (K _ (nodes_self _)) as (_ & N). exact (N eq_refl (or_introl eq_refl)).
+Qed.
+(* The member may read through the span and may not write through it: with
+   the element written in place of the count it is refused, in a world where
+   its object keeps a span over a held cell. *)
+Definition scribble (o : place) : command :=
+  Load (views o) (fun s => match s with
+                           | VSpan b f _ => Part b (PIdx (f + 0)) (fun q => Write false q VUnit (Return (RVal VUnit)))
+                           | _ => Stuck NativeUnrTarget.Library
+                           end).
+Example scribble_refused : ~ ok_cmd (World 2 [0] []) None Strict (scribble (at_cell 1)).
+Proof.
+  assert (Sd : sound (World 2 [0] [])).
+  { split; [|split]; cbn; [intros a [<-|[]]; lia | intros a [] | intros a _ []]. }
+  intros C.
+  assert (F : fits good (World 2 [0] []) 1 (VSpan (at_cell 0) 0 1)).
+  { apply strict_fits, span_tight. split; [cbn; lia | intros []]. }
+  pose proof (ok_load_next begins member takes gives admits fine accepts yields good _ _ _ _ _ C _ _
+                (later_refl _ Sd) F) as Cp. cbv beta iota in Cp.
+  exact (part_write_refused begins member takes gives admits fine accepts yields good
+           (World 2 [0] []) None Strict (at_cell 0) (PIdx (0 + 0)) false VUnit (fun _ => Return (RVal VUnit))
+           Sd (or_introl eq_refl) (fun e => ltac:(discriminate e)) Cp).
+Qed.
+
+(* And the caller has a run to the end: the member of the second class has
+   written the element of the buffer to the count, which the caller reads
+   through the pointer it kept. *)
+Example caller_returns : forall E, exists es G t,
+  follows E enter open begins member gives yields (Ghost 0 [] [(None, Strict)])
+    (Running (Invoke 3 [] Return) [] (State [] 0)) es G (Stopped (Returned t (RVal (VSize 7)))) /\ objects G = [0].
+Proof.
+  intros E. eexists. eexists. eexists. split.
+  - repeat (eapply (FollowsNext _ _ _ _ _ _ _ 0); [reflexivity|]). apply FollowsRest.
+  - reflexivity.
+Qed.
+End Builder.

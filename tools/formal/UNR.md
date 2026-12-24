@@ -314,9 +314,13 @@ member functions are calls of the machine.
   granted that cell for the time of its body.
 * `ok_cmd` judges the text of a command. It may read the whole place of a held
   cell and write inside one only under the grant, and may pass the whole place
-  on. A value says which places it keeps: a cell that may keep places into
-  held cells is lax, and what is read through a place of any other cell keeps
-  none. Arguments and results have one of four modes for that.
+  on. A value says which places it keeps: a cell that may keep a pointer, a
+  reference or an iterator into a held cell is lax, and what is read through
+  a place of any other cell keeps none. A span is not counted: its base may
+  be the whole place of a held cell in any cell, because the base is only
+  followed to an element, and a write through an element needs the grant of
+  the cell like every other write (`part_write_refused`). Arguments and
+  results have one of four modes for that.
 * `clean_step` proves that every step keeps a configuration that meets the
   judgement. `clean_sane` proves that such a configuration is none the host of
   the class cannot follow (`astray`). `clean_good` proves that every cell holds
@@ -328,7 +332,10 @@ No theorem meets them for the kernel's text yet. The translation has to make
 the constructor and the members of a class calls first, and a check of the
 translated text then has to prove the hypotheses. `Instance` meets them for a
 class with a constructor and a member, and a caller that keeps a pointer into
-its object and reads through it. A class that is copied or moved as a whole
+its object and reads through it. `Builder` meets them for an object of a
+second class that keeps such a span beside a count its member writes, in a
+cell that is not lax: the shape of the one object of the kernel that keeps a
+span over a buffer (`linear.cpp`). A class that is copied or moved as a whole
 has no rule yet.
 
 ### The host of a container's text
