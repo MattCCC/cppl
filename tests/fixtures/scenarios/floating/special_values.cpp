@@ -1,7 +1,8 @@
-// SPEC: FLOAT-001
+// SPEC: FLOAT-001, FLOAT-003
 // FLAGS: -ffp-contract=off
 // NaN, the two zeros, infinities and rounding, where the rules of real numbers
-// stop.
+// stop. A division by zero and an operation that leaves the range of its type
+// have no defined behavior in C++, whatever IEC 60559 gives them.
 #include <limits>
 
 verified bool false_equal_to_itself(double x)
@@ -45,7 +46,7 @@ verified bool true_zeros_are_equal()
     return x == y;
 }
 
-verified bool true_zeros_divide_differently()
+verified bool false_divides_by_zeros()
     ensures (result == false)
 {
     const double x = 0.0;
@@ -82,7 +83,7 @@ verified bool false_sum_in_any_order()
     return (big + one) + one == big + (one + one);
 }
 
-verified bool true_infinity_minus_infinity()
+verified bool false_infinity_minus_infinity()
     ensures (result == false)
 {
     const double x = std::numeric_limits<double>::infinity();
@@ -90,11 +91,25 @@ verified bool true_infinity_minus_infinity()
     return y == y;
 }
 
-verified bool true_overflow_is_infinite()
+verified bool false_overflow_is_infinite()
     ensures (result == true)
 {
     const double x = std::numeric_limits<double>::max();
     return x * 2.0 == std::numeric_limits<double>::infinity();
+}
+
+verified bool true_infinity_is_above()
+    ensures (result == true)
+{
+    const double x = std::numeric_limits<double>::infinity();
+    return x > std::numeric_limits<double>::max() && -x < std::numeric_limits<double>::lowest();
+}
+
+verified double true_largest_halved(double x)
+    expects (x == 1.0e308)
+    ensures (result == 5.0e307)
+{
+    return x / 2.0;
 }
 
 verified float true_float_and_double_tenth()
