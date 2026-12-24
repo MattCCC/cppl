@@ -59,7 +59,10 @@ of them stays where it is, and none is added.
 
 The braces of a dependent type hold a type or a proposition and open no
 block. They are closed up as its parentheses are, `@Sigma(@Z n){@N} x`, in a
-parameter and in the result of a definition alike.
+parameter and in the result of a definition alike. The `=` after the arguments
+of a type is a token of its own, which C++ would read together with their `>`:
+`@def same(@Seq<@Z> s):@Seq<@Z>=s;` becomes
+`@def same(@Seq<@Z> s) : @Seq<@Z> = s;`.
 
 In a proof body, every assumption is written `assume h : P;` and every `let`
 gets the header `let h : P = ` or `let h = `, with `P` (a proposition, or the

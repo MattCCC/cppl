@@ -33,6 +33,7 @@ add_library(cppl_frontend STATIC
     src/recognizer_statements.cpp
     src/structure.cpp
     src/template_headers.cpp
+    src/type_arguments.cpp
     src/words.cpp)
 
 target_include_directories(cppl_frontend PUBLIC

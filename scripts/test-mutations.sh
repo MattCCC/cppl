@@ -2993,6 +2993,16 @@ format-greater-of-a-connective	compiler/formatter/src/format_predicates.cpp	!std
 format-premises-of-one-clause-compared	compiler/formatter/src/format_predicates.cpp	if (propositions.size() > 1) {	if (propositions.size() > clauses.size() + 1) {	^formatter_test$
 format-break-between-premises-kept	compiler/formatter/src/format_predicates.cpp	if (gap.find_first_not_of(" \t") != std::string_view::npos) {	if (gap.find_first_not_of(" \t\n") != std::string_view::npos) {	^formatter_test$
 format-quantified-refinement-kept-in-place	compiler/formatter/src/format_predicates.cpp	&& !inside_any(kept, moved.span)) {	&& moved.span.offset < text.size()) {	^formatter_test$
+format-equals-joined-to-a-type	compiler/formatter/src/format_clang.cpp	joined = frontend::joined_equals(tokens, index)) {	joined = frontend::joined_equals(tokens, index + tokens.size())) {	^formatter_test$
+joined-equals-follow-a-type-word	compiler/frontend/src/type_arguments.cpp	tokens[at - 2].is_punctuator("@") && tokens[at - 2].span.end() == tokens[at - 1].span.offset;	!tokens[at - 2].is(TokenKind::EndOfFile);	^unit_recognizer_test$
+joined-equals-word-beside-its-sign	compiler/frontend/src/type_arguments.cpp	tokens[at - 2].span.end() == tokens[at - 1].span.offset;	tokens[at - 2].span.end() <= tokens[at - 1].span.offset;	^unit_recognizer_test$
+joined-equals-nested-lists	compiler/frontend/src/type_arguments.cpp	++lists;	static_cast<void>(lists);	^unit_recognizer_test$
+joined-equals-skip-brackets	compiler/frontend/src/type_arguments.cpp	at = *past - 1;	static_cast<void>(*past);	^unit_recognizer_test$
+joined-equals-close-two-lists	compiler/frontend/src/type_arguments.cpp	? std::size_t{2} : 1);	? std::size_t{1} : 1);	^unit_recognizer_test$
+joined-equals-stop-at-the-statement	compiler/frontend/src/type_arguments.cpp	} else if (token.is_punctuator(";") ||	} else if (token.is_punctuator("?") ||	^unit_recognizer_test$
+joined-equals-stop-at-a-bracket	compiler/frontend/src/type_arguments.cpp	token.is_punctuator(")") ||	token.is_punctuator("?") ||	^formatter_test$
+let-annotation-ends-at-a-joined-equals	compiler/frontend/src/recognizer_proofs.cpp	return {joined->token, joined->closing};	return {equals, 0 * joined->closing};	^unit_recognizer_test$
+let-annotation-skips-brackets	compiler/frontend/src/recognizer_proofs.cpp	at = detail::templates::bracket_end(tokens, at).value_or(equals) - 1;	static_cast<void>(detail::templates::bracket_end(tokens, at));	^unit_recognizer_test$
 format-long-literal-in-a-predicate-kept	compiler/formatter/src/format_predicates.cpp	if (keeps_every_byte(text, moved) && 	if (	^formatter_test$
 format-line-ends-before-a-lower-where	compiler/formatter/src/format_predicates.cpp	statements.push_back({{tail.span.offset, 1}, CpplStatement::Form::End});	static_cast<void>(statements);	^formatter_test$
 format-comment-behind-a-lower-where	compiler/formatter/src/format_predicates.cpp	width -= std::min(width, line_break + tail.column);	width -= std::min(width, tail.column);	^formatter_test$

@@ -4,6 +4,7 @@
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/frontend/type_arguments.hpp"
 #include "cppl/source/location.hpp"
 #include "recognizer_state.hpp"
 #include "template_headers.hpp"
@@ -194,10 +195,9 @@ static std::size_t top_level(const std::vector<Token>& tokens, std::size_t from,
 }
 
 // Where a `let` annotation ends: the first `=` outside brackets that is no part
-// of `<==>`, as `top_level` finds it, or a `>=` or `>>=` whose `>`s close the
-// type arguments of a mathematical type the annotation opened, as in
-// `let t : @Seq<int>= s;`, which C++ lexes as one token (GRAMMAR.md 3.1).
-// `closing` counts the bytes of that token that belong to the annotation.
+// of `<==>`, as `top_level` finds it, or the one C++ joins to the type arguments
+// before it, as in `let t : @Seq<int>= s;` (`joined_equals`). `closing` counts
+// the bytes of that token that belong to the annotation.
 struct AnnotationEnd {
     std::size_t equals = 0;
     std::size_t closing = 0;
@@ -205,28 +205,15 @@ struct AnnotationEnd {
 
 static AnnotationEnd annotation_end(const std::vector<Token>& tokens, std::size_t from, std::size_t body_close) {
     const std::size_t equals = top_level(tokens, from, body_close, "=");
-    std::size_t angles = 0;
-    std::size_t depth = 0;
     for (std::size_t at = from; at < equals; ++at) {
         const Token& candidate = tokens[at];
         if (candidate.is_punctuator("(") || candidate.is_punctuator("[") || candidate.is_punctuator("{")) {
-            ++depth;
-        } else if (candidate.is_punctuator(")") || candidate.is_punctuator("]") || candidate.is_punctuator("}")) {
-            if (depth == 0)
-                break;
-            --depth;
-        } else if (depth == 0 && candidate.is_punctuator(";")) {
+            at = detail::templates::bracket_end(tokens, at).value_or(equals) - 1;
+        } else if (candidate.is_punctuator(")") || candidate.is_punctuator("]") || candidate.is_punctuator("}") ||
+                   candidate.is_punctuator(";")) {
             break;
-        } else if (candidate.is_punctuator("<") && at >= from + 2 && tokens[at - 1].kind == TokenKind::Identifier &&
-                   tokens[at - 2].is_punctuator("@") && tokens[at - 2].span.end() == tokens[at - 1].span.offset) {
-            ++angles;
-        } else if (angles != 0 && candidate.is_punctuator(">")) {
-            --angles;
-        } else if (angles >= 2 && candidate.is_punctuator(">>")) {
-            angles -= 2;
-        } else if (depth == 0 && ((angles == 1 && candidate.is_punctuator(">=")) ||
-                                  (angles == 2 && candidate.is_punctuator(">>=")))) {
-            return {at, angles};
+        } else if (const std::optional<JoinedEquals> joined = joined_equals(tokens, at)) {
+            return {joined->token, joined->closing};
         }
     }
     return {equals, 0};
