@@ -269,6 +269,20 @@ laid_out refinements 1 '           self == 4500u); // valid'
 laid_out refinements 1 'type Calibrated(unsigned lowest, unsigned highest) = unsigned'
 laid_out refinements 1 '    where (within(self, lowest, highest) && within(highest, lowest, 4000u));'
 
+# Premises beside a quantified one: names, commas and the premises without a
+# quantifier are laid out, what is quantified and a break between two premises
+# stay as written.
+roundtrip quantified_premises
+laid_out quantified_premises 1 '    expects (a : forall(@N j){j<k ==> P(j)}, b : i < k + @N(1))'
+laid_out quantified_premises 1 '    expects (forall(@N j) { j < k ==> P(j) }, i < k + @N(1))'
+laid_out quantified_premises 1 '    expects (a : forall(@N j){j<k ==> P(j)})'
+laid_out quantified_premises 1 '    proves (exists(@N m){k<m});'
+laid_out quantified_premises 1 '            }, // the values below k'
+laid_out quantified_premises 1 '            b : i + @N(1) < k)'
+laid_out quantified_premises 1 '    expects (mono : forall(@N x,@N y){x<=y ==> f(x)<=f(y)}, h : a <= b)'
+laid_out quantified_premises 1 '    expects (i < k, a : forall(@N j){j<k ==> P(j)}, m > k)'
+laid_out quantified_premises 1 '    expects (l : a < b, g : c > b)'
+
 # The productions no unit above has. What follows the clauses, a
 # mem-initializer, `= 0` or a `try` block, stays on the line of the last one,
 # and the statement after `by` is kept as written.

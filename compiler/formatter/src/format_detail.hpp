@@ -308,18 +308,20 @@ struct RefinementTail {
     std::string text;
 };
 
-// `clauses` holds the predicates of the clauses and proofs asked for,
-// `refinements` one tail for each refinement of the unit.
+// `clauses` holds the predicates of the clauses asked for, `refinements` one
+// tail for each refinement of the unit.
 struct PredicateLayout {
     PredicateText clauses;
     std::vector<RefinementTail> refinements;
 };
 
-// Lays out `predicates`, those of clauses and proofs, and every refinement's in
-// one run of clang-format. `cpp_text` is `text` as `type_braces_as_parentheses`
-// gives it. Defined in format_predicates.cpp.
+// Lays out the predicates of `clauses` and of every refinement in one run of
+// clang-format. A proposition that holds a quantifier (`has_cppl_only_syntax`)
+// is kept as written, and the premises beside it are laid out around it.
+// `cpp_text` is `text` as `type_braces_as_parentheses` gives it. Defined in
+// format_predicates.cpp.
 PredicateLayout lay_out_predicates(const LayoutReading& reading, std::string_view text, std::string_view cpp_text,
-                                   const std::vector<source::ByteSpan>& predicates, const std::string& clang_format,
+                                   const std::vector<const frontend::Clause*>& clauses, const std::string& clang_format,
                                    const std::string& style_config, const std::string& stem,
                                    std::vector<diagnostics::Diagnostic>& out);
 

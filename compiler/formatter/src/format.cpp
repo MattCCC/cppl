@@ -34,7 +34,6 @@ using detail::CpplStatement;
 using detail::declaration_start;
 using detail::directive_spells_cppl;
 using detail::gap_on_line;
-using detail::has_cppl_only_syntax;
 using detail::keeps_every_byte;
 using detail::keyword_spelling;
 using detail::kIndentWidth;
@@ -137,29 +136,19 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     // Collected up front so `canonical_clause_block`/`canonical_proves_block`
     // can read back already-canonical predicate text instead of copying source
     // bytes verbatim. A refinement's comes with the place of its `where`.
-    // A predicate spelling C++L-only syntax is withheld from the batch: see
-    // `has_cppl_only_syntax`. `predicate_text` then falls back to its source
-    // bytes, which is the canonical form for those constructs.
-    std::vector<source::ByteSpan> predicate_spans;
-    const auto collect = [&](source::ByteSpan span) {
-        if (!has_cppl_only_syntax(request.text.substr(span.offset, span.length))) {
-            predicate_spans.push_back(span);
-        }
-    };
+    std::vector<const frontend::Clause*> clauses;
     for (const ClauseRegion& region : all_regions) {
-        for (const frontend::Clause* clause : region.clauses) {
-            collect(clause->expression);
-        }
+        clauses.insert(clauses.end(), region.clauses.begin(), region.clauses.end());
     }
     for (const ProofRegion& region : all_proof_regions) {
-        collect(region.proves.expression);
+        clauses.push_back(&region.proves);
     }
 
     // clang-format reads a C++L connective as the C++ tokens it is written
     // with and would space them apart; no edit of its may touch one.
     const std::vector<std::size_t> joints = operator_joints(stream);
     const std::string cpp_text = type_braces_as_parentheses(request.text, stream);
-    const PredicateLayout predicates = lay_out_predicates(reading, request.text, cpp_text, predicate_spans,
+    const PredicateLayout predicates = lay_out_predicates(reading, request.text, cpp_text, clauses,
                                                           request.clang_format, style_config, stem, result.diagnostics);
 
     std::vector<FormatEdit> edits;

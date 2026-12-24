@@ -96,10 +96,11 @@ bool splits_operator(const FormatEdit& edit, const std::vector<std::size_t>& joi
 //
 // clang-format is a C++ tool. It reads a quantifier as a call followed by a
 // braced initializer list, deleting the spacing SPEC.md 8 writes
-// (`forall (T x) { P }` becomes `forall(T x){P}`), so a predicate spelling
+// (`forall (T x) { P }` becomes `forall(T x){P}`), so a proposition spelling
 // one keeps its source text and this layer does not claim Clang's authority
 // (AGENTS.md 14) over syntax Clang does not have. Ordinary C++ predicates,
-// member access `->` included, still go through Clang.
+// member access `->` included, and the premises beside such a proposition
+// still go through Clang.
 bool has_cppl_only_syntax(std::string_view predicate) {
     for (std::string_view quantifier : {"forall", "exists"}) {
         for (std::size_t at = predicate.find(quantifier); at != std::string_view::npos;

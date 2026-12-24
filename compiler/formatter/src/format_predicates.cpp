@@ -92,15 +92,111 @@ bool inside_any(const std::vector<source::ByteSpan>& spans, source::ByteSpan inn
         spans, [inner](source::ByteSpan span) { return span.offset <= inner.offset && inner.end() <= span.end(); });
 }
 
+// The first token at `offset` or after it.
+std::vector<frontend::Token>::const_iterator token_at(const frontend::TokenStream& stream, std::size_t offset) {
+    return std::ranges::lower_bound(stream.tokens(), offset, {},
+                                    [](const frontend::Token& token) { return token.span.offset; });
+}
+
+// `span` from its first word to its last.
+source::ByteSpan words_of(const frontend::TokenStream& stream, source::ByteSpan span) {
+    const auto first = token_at(stream, span.offset);
+    const auto past = token_at(stream, span.end());
+    return first == past ? span
+                         : source::ByteSpan{first->span.offset, std::prev(past)->span.end() - first->span.offset};
+}
+
+// The proposition of each premise of `clause`, after the name `h :` it may
+// have (GRAMMAR.md 3.1). A comma parts two premises where it parts the
+// components of a measure, outside brackets and template arguments.
+std::vector<source::ByteSpan> propositions_of(const frontend::TokenStream& stream, const frontend::Clause& clause) {
+    std::vector<source::ByteSpan> propositions;
+    for (const frontend::MeasureComponent& premise : frontend::measure_components(stream, clause)) {
+        source::ByteSpan proposition = premise.expression;
+        const auto name = token_at(stream, proposition.offset);
+        if (name->is(frontend::TokenKind::Identifier) && std::next(name)->is_punctuator(":") &&
+            std::next(name, 2)->span.offset < proposition.end()) {
+            const std::size_t begin = std::next(name, 2)->span.offset;
+            proposition = {begin, proposition.end() - begin};
+        }
+        if (proposition.length != 0) {
+            propositions.push_back(proposition);
+        }
+    }
+    return propositions;
+}
+
+// Between two premises clang-format reads the `<` of one and the `>` of another
+// as angle brackets, `a<b, c> d`. A `<` that its own proposition does not close
+// compares, and `given` holds a `>` in its place, which is spaced and binds as
+// it does and opens nothing. The `>` of a connective is one of `joints`, and
+// closes nothing (`operator_joints`).
+void hide_comparisons(std::string& given, const frontend::TokenStream& stream, const std::vector<std::size_t>& joints,
+                      const std::vector<source::ByteSpan>& propositions) {
+    for (const source::ByteSpan proposition : propositions) {
+        std::vector<std::size_t> open;
+        std::size_t depth = 0;
+        for (auto token = token_at(stream, proposition.offset); token->span.offset < proposition.end(); ++token) {
+            if (token->is_punctuator("(") || token->is_punctuator("[") || token->is_punctuator("{")) {
+                ++depth;
+            } else if (token->is_punctuator(")") || token->is_punctuator("]") || token->is_punctuator("}")) {
+                --depth;
+            } else if (depth == 0 && token->is_punctuator("<")) {
+                open.push_back(token->span.offset);
+            } else if (depth == 0 && (token->is_punctuator(">") || token->is_punctuator(">>")) &&
+                       !std::ranges::binary_search(joints, token->span.offset)) {
+                open.resize(open.size() - std::min(open.size(), token->span.length));
+            }
+        }
+        for (const std::size_t less : open) {
+            given[less] = '>';
+        }
+    }
+}
+
+// `clause`, one of whose propositions clang-format cannot lay out, with each as
+// `lay_out` gives it and the names and commas between them spaced as in C++:
+// `h : P, k : Q`. A comment or a line break between two of them stays, with the
+// whitespace around it.
+template <typename LayOut>
+std::string space_premises(const frontend::TokenStream& stream, std::string_view text, const frontend::Clause& clause,
+                           const LayOut& lay_out) {
+    std::string spaced;
+    std::size_t cursor = clause.expression.offset;
+    std::string_view before;
+    const auto add = [&](source::ByteSpan word, std::string_view spelling, std::string_view laid_out) {
+        const std::string_view gap = text.substr(cursor, word.offset - cursor);
+        if (gap.find_first_not_of(" \t") != std::string_view::npos) {
+            spaced += gap;
+        } else if (before == "," || before == ":" || spelling == ":") {
+            spaced += ' ';
+        }
+        spaced += laid_out;
+        cursor = word.end();
+        before = spelling;
+    };
+    const auto add_words_up_to = [&](std::size_t offset) {
+        for (auto word = token_at(stream, cursor); word->span.offset < offset; ++word) {
+            add(word->span, word->text, text.substr(word->span.offset, word->span.length));
+        }
+    };
+    for (const source::ByteSpan proposition : propositions_of(stream, clause)) {
+        add_words_up_to(proposition.offset);
+        add(proposition, {}, lay_out(proposition));
+    }
+    add_words_up_to(clause.expression.end());
+    add({clause.expression.end(), 0}, {}, {});
+    return spaced;
+}
+
 // Blanks in `text` the line breaks between two tokens of `span`, but for those
 // in `kept`: where a predicate breaks is clang-format's to say. One beside a
 // comment stays, as it does in a C++ expression.
 void blank_line_breaks(std::string& text, const frontend::TokenStream& stream, source::ByteSpan span,
                        const std::vector<source::ByteSpan>& kept) {
     const std::vector<frontend::Token>& tokens = stream.tokens();
-    auto token = std::ranges::lower_bound(tokens, span.offset, {},
-                                          [](const frontend::Token& candidate) { return candidate.span.offset; });
-    for (; token != tokens.end() && std::next(token) != tokens.end(); ++token) {
+    for (auto token = token_at(stream, span.offset); token != tokens.end() && std::next(token) != tokens.end();
+         ++token) {
         const source::ByteSpan gap{token->span.end(), std::next(token)->span.offset - token->span.end()};
         if (gap.end() >= span.end()) {
             break;
@@ -148,7 +244,7 @@ bool breaks_a_line(std::string_view text, source::ByteSpan span, const std::vect
 } // namespace
 
 PredicateLayout lay_out_predicates(const LayoutReading& reading, std::string_view text, std::string_view cpp_text,
-                                   const std::vector<source::ByteSpan>& predicates, const std::string& clang_format,
+                                   const std::vector<const frontend::Clause*>& clauses, const std::string& clang_format,
                                    const std::string& style_config, const std::string& stem,
                                    std::vector<diagnostics::Diagnostic>& out) {
     const frontend::TokenStream& stream = reading.stream;
@@ -156,15 +252,40 @@ PredicateLayout lay_out_predicates(const LayoutReading& reading, std::string_vie
     PredicateLayout layout;
     std::vector<StandIn> stand_ins = refinement_stand_ins(reading, text, layout.refinements);
 
-    // A refinement's predicate that is not C++ is kept as written. To
-    // clang-format it is a name as long.
+    // A proposition that is not C++ is kept as written, from its first word to
+    // its last. To clang-format it is a name as long.
+    const auto is_cpp = [&](source::ByteSpan span) {
+        return !has_cppl_only_syntax(text.substr(span.offset, span.length));
+    };
     std::vector<source::ByteSpan> kept;
+    std::vector<source::ByteSpan> predicates; // the clauses, or what of them is C++
+    std::vector<source::ByteSpan> premises;   // of the clauses with more than one
+    for (const frontend::Clause* clause : clauses) {
+        const std::vector<source::ByteSpan> propositions = propositions_of(stream, *clause);
+        if (propositions.size() > 1) {
+            premises.insert(premises.end(), propositions.begin(), propositions.end());
+        }
+        // Where no other premise stands beside it, nothing of its clause is
+        // asked for, and it stays in the text given as it is.
+        if (is_cpp(clause->expression)) {
+            predicates.push_back(clause->expression);
+        } else if (std::ranges::any_of(propositions, is_cpp)) {
+            for (const source::ByteSpan proposition : propositions) {
+                (is_cpp(proposition) ? predicates : kept).push_back(proposition);
+            }
+        }
+    }
     std::vector<source::ByteSpan> cpp_predicates = predicates;
     for (const StandIn& stand_in : stand_ins) {
-        const bool cpp = !has_cppl_only_syntax(text.substr(stand_in.predicate.offset, stand_in.predicate.length));
-        (cpp ? cpp_predicates : kept).push_back(stand_in.predicate);
+        if (is_cpp(stand_in.predicate)) {
+            cpp_predicates.push_back(stand_in.predicate);
+        } else {
+            kept.push_back(words_of(stream, stand_in.predicate));
+        }
     }
+    const std::vector<std::size_t> joints = operator_joints(stream);
     std::string given = operators_as_no_declarators(std::string(cpp_text), stream, cpp_predicates);
+    hide_comparisons(given, stream, joints, premises);
     std::string written(text);
     for (const StandIn& stand_in : stand_ins) {
         given.replace(stand_in.where.offset, kWhere.size(), kWhile);
@@ -197,7 +318,6 @@ PredicateLayout lay_out_predicates(const LayoutReading& reading, std::string_vie
     // `span` of the document, which stands at `at` in the text given, laid out.
     // An edit that writes more than whitespace parts a literal or a comment
     // that is too long for its line, which stays whole.
-    const std::vector<std::size_t> joints = operator_joints(stream);
     const auto laid_out = [&](std::size_t at, source::ByteSpan span) {
         std::vector<FormatEdit> within;
         for (const FormatEdit& edit : edits) {
@@ -211,8 +331,15 @@ PredicateLayout lay_out_predicates(const LayoutReading& reading, std::string_vie
         }
         return apply_expression_edits(written, span, within);
     };
-    for (const source::ByteSpan predicate : predicates) {
-        layout.clauses.emplace(predicate.offset, laid_out(in_scratch(predicate.offset), predicate));
+    // clang-format lays out the whole line of what it is asked for.
+    const auto lay_out = [&](source::ByteSpan predicate) {
+        return is_cpp(predicate) ? laid_out(in_scratch(predicate.offset), predicate)
+                                 : std::string(text.substr(predicate.offset, predicate.length));
+    };
+    for (const frontend::Clause* clause : clauses) {
+        layout.clauses.emplace(clause->expression.offset, is_cpp(clause->expression)
+                                                              ? lay_out(clause->expression)
+                                                              : space_premises(stream, text, *clause, lay_out));
     }
     for (const StandIn& stand_in : stand_ins) {
         const std::size_t indented = stand_in.line_break.size();

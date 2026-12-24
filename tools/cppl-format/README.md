@@ -51,6 +51,12 @@ would put a declarator, `a * (b + c)` and `a * *p` at the start of a clause
 included. The connectives in the body of a mathematical definition (`@def`)
 stay whole and spaced in the same way.
 
+A proposition that holds a quantifier is kept as written. The names and commas
+of its clause and the premises beside it are laid out all the same, so
+`expects(a:forall(@N j){j < k ==> P(j)},b:i<k)` becomes
+`expects (a : forall(@N j){j < k ==> P(j)}, b : i < k)`. A line break between two
+of them stays where it is, and none is added.
+
 The braces of a dependent type hold a type or a proposition and open no
 block. They are closed up as its parentheses are, `@Sigma(@Z n){@N} x`, in a
 parameter and in the result of a definition alike.

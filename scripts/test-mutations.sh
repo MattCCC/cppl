@@ -2980,7 +2980,18 @@ format-comment-lines-move-with-where	compiler/formatter/src/format_predicates.cp
 format-predicate-lines-not-the-authors	compiler/formatter/src/format_predicates.cpp	text.begin() + static_cast<std::ptrdiff_t>(gap.end()), '\n', ' ');	text.begin() + static_cast<std::ptrdiff_t>(gap.end()), '\n', '\n');	^formatter_test$
 format-refinement-off-kept	compiler/formatter/src/format_predicates.cpp	if (above.starts_with(kLineAbove)) {	if (above.empty()) {	^formatter_test$
 format-unfinished-refinement-kept	compiler/formatter/src/format_predicates.cpp	if (refinement.range.span.length == 0 ||	if (end == 0 ||	^formatter_test$
-format-quantified-refinement-kept	compiler/formatter/src/format_predicates.cpp	(cpp ? cpp_predicates : kept).push_back(stand_in.predicate);	(cpp || kept.empty() ? cpp_predicates : kept).push_back(stand_in.predicate);	^formatter_test$
+format-quantified-refinement-kept	compiler/formatter/src/format_predicates.cpp	if (is_cpp(stand_in.predicate)) {	if (is_cpp(stand_in.predicate) || comments.empty()) {	^formatter_test$
+format-quantified-refinement-by-its-words	compiler/formatter/src/format_predicates.cpp	kept.push_back(words_of(stream, stand_in.predicate));	kept.push_back(words_of(stream, stand_in.predicate).length == 0 ? source::ByteSpan{} : stand_in.predicate);	^formatter_test$
+format-premises-beside-a-quantified-one	compiler/formatter/src/format_predicates.cpp	if (std::ranges::any_of(propositions, is_cpp)) {	if (propositions.empty()) {	^formatter_test$
+format-quantified-proposition-kept	compiler/formatter/src/format_predicates.cpp	return is_cpp(predicate) ? laid_out(in_scratch(predicate.offset), predicate)	return !predicates.empty() ? laid_out(in_scratch(predicate.offset), predicate)	^formatter_test$
+format-quantified-proposition-stands-as-a-name	compiler/formatter/src/format_predicates.cpp	given.replace(predicate.offset, predicate.length, predicate.length, 'x');	given.replace(predicate.offset, 0, 0, 'x');	^formatter_test$
+format-premise-name-beside-a-quantifier	compiler/formatter/src/format_predicates.cpp	if (name->is(frontend::TokenKind::Identifier) && std::next(name)->is_punctuator(":") &&	if (premise.expression.length == 0 && std::next(name)->is_punctuator(":") &&	^formatter_test$
+format-space-before-a-premises-colon	compiler/formatter/src/format_predicates.cpp	} else if (before == "," || before == ":" || spelling == ":") {	} else if (before == "," || before == ":") {	^formatter_test$
+format-space-after-a-premises-comma	compiler/formatter/src/format_predicates.cpp	} else if (before == "," || before == ":" || spelling == ":") {	} else if (before == ":" || spelling == ":") {	^formatter_test$
+format-premises-that-compare	compiler/formatter/src/format_predicates.cpp	given[less] = '>';	given[less] = '<';	^formatter_test$
+format-greater-of-a-connective	compiler/formatter/src/format_predicates.cpp	!std::ranges::binary_search(joints, token->span.offset)) {	(joints.empty() || token->span.length != 0)) {	^formatter_test$
+format-premises-of-one-clause-compared	compiler/formatter/src/format_predicates.cpp	if (propositions.size() > 1) {	if (propositions.size() > clauses.size() + 1) {	^formatter_test$
+format-break-between-premises-kept	compiler/formatter/src/format_predicates.cpp	if (gap.find_first_not_of(" \t") != std::string_view::npos) {	if (gap.find_first_not_of(" \t\n") != std::string_view::npos) {	^formatter_test$
 format-quantified-refinement-kept-in-place	compiler/formatter/src/format_predicates.cpp	&& !inside_any(kept, moved.span)) {	&& moved.span.offset < text.size()) {	^formatter_test$
 format-long-literal-in-a-predicate-kept	compiler/formatter/src/format_predicates.cpp	if (keeps_every_byte(text, moved) && 	if (	^formatter_test$
 format-line-ends-before-a-lower-where	compiler/formatter/src/format_predicates.cpp	statements.push_back({{tail.span.offset, 1}, CpplStatement::Form::End});	static_cast<void>(statements);	^formatter_test$

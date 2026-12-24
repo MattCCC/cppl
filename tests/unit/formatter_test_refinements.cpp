@@ -191,8 +191,8 @@ CPPL_TEST(a_quantified_predicate_is_kept_as_its_where_moves) {
                                  wide),
                   "type A = int where (forall(int i){i>self});\n"
                   "type B = int\n"
-                  "    where ( forall(int i){\n"
-                  "  i>self} );\n"
+                  "    where (forall(int i){\n"
+                  "  i>self});\n"
                   "type Listed(int n) = int\n"
                   "    where " +
                       wide);
