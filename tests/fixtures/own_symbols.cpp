@@ -121,8 +121,21 @@ unsigned access = 2u;
 static unsigned memset = 5u;
 const unsigned memmove = 6u;
 
+// The variable of a structured binding has no name. Its symbol is mangled from
+// the names of its parts.
+struct Both {
+    int left;
+    int right;
+};
+auto [stat, open] = Both{9, 10};
+const auto [clock, time] = Both{11, 12};
+
 int main(int argc, char**) {
     static unsigned bzero = 4u;
+    static auto [fork, link] = Both{13, 14};
+    if (stat + open + clock + time + fork + link != 69) {
+        return 3;
+    }
     const int n = 7 + argc;
     const bank::Cursor cursor{n};
     bank::Cursor* const allocated = new bank::Cursor{n};

@@ -145,11 +145,11 @@ bool is_pattern(CXCursor declaration) {
 }
 
 // Whether `symbol` is what C++ mangles a declaration named `name` to, which
-// writes the name into it: `_ZN1n5countE`, `?count@n@@3HA`. A structured binding
-// has no name.
+// writes the name into it: `_ZN1n5countE`, `?count@n@@3HA`. The variable of a
+// structured binding has no name, and Clang spells it by its parts: `[a, b]`.
 bool mangles(const std::string& symbol, const std::string& name) {
-    return name.empty() || symbol.find(std::to_string(name.size()) + name) != std::string::npos ||
-           symbol.starts_with("?" + name + "@");
+    return name.empty() || name.starts_with('[') ||
+           symbol.find(std::to_string(name.size()) + name) != std::string::npos || symbol.starts_with("?" + name + "@");
 }
 
 // The symbol of a function or variable, or nothing where C++ mangles it and it
