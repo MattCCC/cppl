@@ -1248,6 +1248,13 @@ translation, which normalizes every term it reads, rejects with it. Every bound,
 TCB-CORE-007): exhausting a resource is never success and never an assumption.
 The compiler checks every obligation with the defaults.
 
+The functions below `check` and `Context::define` recurse as deep as the
+arguments are nested, so the thread that makes the call needs stack in
+proportion to that nesting. `max_term_depth` bounds it for what the kernel
+validates. It does not bound it for what a rejection describes: a proposition
+that evidence states is written out before anything has validated it, and it is
+copied and destroyed whatever its nesting.
+
 The float folds (section 9) add no limit: every integer they form is proven
 to stay below 2^128, for `fof_int` of any value the kernel holds
 (`kadd_width`, `kmul_width`, `kdiv_width`, `norm_width` and `shift_wrap` in

@@ -1,0 +1,42 @@
+From CppL Require Import NativeUnrNesting NativeUnrWithin NativeUnrOrderWithin NativeUnrTurns NativeUnrValid NativeUnrProgramWithin
+  NativeUnrTextWithin NativeUnrRunWithin NativeUnrHostWithin NativeUnrNestingReached.
+
+Print Assumptions NativeUnrNesting.step_nesting.
+Print Assumptions NativeUnrNesting.step_raises.
+Print Assumptions NativeUnrNesting.call_raises.
+Print Assumptions NativeUnrNesting.within_along.
+Print Assumptions NativeUnrNesting.within_onward.
+Print Assumptions NativeUnrNesting.leads_within.
+Print Assumptions NativeUnrWithin.realizes_bounded.
+Print Assumptions NativeUnrWithin.realizes_entered.
+Print Assumptions NativeUnrWithin.realizes_unrolled.
+Print Assumptions NativeUnrWithin.bounded_call.
+Print Assumptions NativeUnrOrderWithin.realizes_any_order.
+Print Assumptions NativeUnrOrderWithin.realizes_arrange.
+Print Assumptions NativeUnrTurns.alike_unrolled.
+Print Assumptions NativeUnrValid.valid_turn.
+Print Assumptions NativeUnrValid.valid_turns.
+Print Assumptions NativeUnrProgramWithin.linked_plain.
+Print Assumptions NativeUnrProgramWithin.realizes_marked_method.
+Print Assumptions NativeUnrProgramWithin.realizes_marked_index.
+Print Assumptions NativeUnrProgramWithin.realizes_operands.
+Print Assumptions NativeUnrTextWithin.syntax_realized.
+Print Assumptions NativeUnrTextWithin.realizes_run_function.
+Print Assumptions NativeUnrTextWithin.realizes_run_given.
+Print Assumptions NativeUnrRunWithin.lambdas_most.
+Print Assumptions NativeUnrRunWithin.one_turning.
+Print Assumptions NativeUnrRunWithin.kernel_selfless.
+Print Assumptions NativeUnrRunWithin.valid_counted.
+Print Assumptions NativeUnrRunWithin.without_within.
+Print Assumptions NativeUnrRunWithin.valid_within.
+Print Assumptions NativeUnrRunWithin.kernel_entered_within.
+Print Assumptions NativeUnrRunWithin.kernel_realized_within.
+Print Assumptions NativeUnrRunWithin.call_nests.
+Print Assumptions NativeUnrNestingReached.turns_reached.
+
+(* What rests on the host is asked in one query: each query walks the whole
+   closure of the host. *)
+Print Assumptions NativeUnrHostWithin.ready_ends NativeUnrHostWithin.ready_nests
+  NativeUnrHostWithin.start_nests NativeUnrHostWithin.call_bounded
+  NativeUnrNestingReached.reaches_within NativeUnrNestingReached.ordinary_nests
+  NativeUnrNestingReached.both_parts_needed NativeUnrNestingReached.limit_is_no_depth.

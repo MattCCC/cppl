@@ -73,7 +73,7 @@ parts=()
 for source in "$root"/formal/rocq/Audit*.v; do
     parts+=("$model/${source##*/}")
 done
-sed -n 's/^Print Assumptions \(.*\)\.$/\1/p' "${parts[@]}" | sort -u > "$out/listed"
+obligation_asked "${parts[@]}" | sort -u > "$out/listed"
 # The theorems of the audit itself that discharge a premise are read as well.
 { cat "$out/listed"; awk -F '\t' '!/^#/ && $2 == "discharged" && $3 ~ /^NativeWitnesses\./ {print $3}' "$audit/relations.tsv"; } |
     sort -u > "$out/audited"
@@ -123,19 +123,9 @@ else
     fail 'a refinement premise is not accounted for'
 fi
 
-# Every theorem of the native development is named by Audit.v, whose
+# Every theorem of the native development is named by a part of the audit, whose
 # Print Assumptions is the statement that it is proven.
-awk '
-    FNR == 1 { module = FILENAME; sub(/^.*\//, "", module); sub(/\.v$/, "", module) }
-    module ~ /^Audit/ {
-        if ($1 == "Print" && $2 == "Assumptions") {
-            name = $3; sub(/\.$/, "", name); sub(/\..*\./, ".", name); audited[name] = 1
-        }
-        next
-    }
-    $1 ~ /^(Theorem|Corollary)$/ { name = $2; sub(/[:(].*$/, "", name); stated[module "." name] = 1 }
-    END { for (t in stated) if (!(t in audited)) print t }
-' "${parts[@]}" "$root"/formal/rocq/Native*.v | sort > "$out/unaudited"
+obligation_unasked "$out/listed" "$root"/formal/rocq/Native*.v > "$out/unaudited"
 [[ ! -s $out/unaudited ]] || unresolved "unaudited	theorems Audit.v does not name	$(wc -l < "$out/unaudited")	$out/unaudited"
 
 # Nothing turns a check of Rocq's kernel off.

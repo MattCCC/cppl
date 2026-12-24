@@ -566,6 +566,12 @@ parameters after all arguments, and everything below the abstract machine.
 [UNR.md](../tools/formal/UNR.md) lists these assumptions with their rows in the
 inventory. No component leaves the trusted computing base by this theorem.
 
+The stack is part of what lies below: `check` and `Context::define` need it in
+proportion to the nesting of the goal, the evidence and the definitions they are
+given. `NativeUnrHostWithin.start_nests` bounds the calls that wait in a run by
+the depth at which the interpreter ends the call. A bound of that depth by the
+arguments is open (row `limits`).
+
 The execution model quantifies over `NativeCxxPlatform.platform`. Its
 contracts include the ABI sizes and alignments, library length limits and
 capacity policy, allocator refusals and operand selection. The model uses
