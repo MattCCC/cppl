@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-031 SCHEMA-040 SCHEMA-074 SCHEMA-075 SCHEMA-077 SCHEMA-086 SCHEMA-087 SCHEMA-096
+# SPEC: SCHEMA-031 SCHEMA-040 SCHEMA-074 SCHEMA-075 SCHEMA-077 SCHEMA-078 SCHEMA-085 SCHEMA-086 SCHEMA-087 SCHEMA-096
 # What an earlier Law does not prove about a quotient or a lift, which names
 # the claims of a declaration take, where no quantifier binds a quotient
-# value, what a Law does not observe of one, and what a binding about quotient
-# values does not prove. A Law proves a claim only with exactly its parameters,
-# premises and conclusion, in this order, and only from before the declaration;
-# a claim that rests on an unproven Law is not proven. Each refusal of an
-# unproven claim describes the Law that would prove it. The accepted twins are
-# the units of `e2e/typed_quotients.sh`.
+# value, what a Law does not observe of one or build from one, what a binding
+# about quotient values does not prove, and that no binding has the type of a
+# quotient. A Law proves a claim only with exactly its parameters, premises and
+# conclusion, in this order, and only from before the declaration; a claim that
+# rests on an unproven Law is not proven. Each refusal of an unproven claim
+# describes the Law that would prove it. The accepted twins are the units of
+# `e2e/typed_quotients.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -88,6 +89,25 @@ done
 for case in indexed:7 measured:6 restricted:7; do
     refuse "typed_quotient_${case%:*}" 1 \
         "typed_quotient_${case%:*}.cpp:${case#*:}:5: error [cppl-syntax]: mathematical declaration '${case%:*}': the type of a binder names no value of a quotient (SCHEMA-086) at '${case%:*}'"
+done
+
+# SCHEMA-085, SCHEMA-086, SCHEMA-087. The statement of a Law builds no
+# collection from a quotient parameter, a relation builds none from the result
+# of a lift, and a lift that returns what it builds respects no relation that
+# only counts the elements.
+built="'concat' builds no collection from a value of a quotient, which is observed only by its lifts and by equality (SCHEMA-086)"
+refuse typed_quotient_constructed 1 \
+    "typed_quotient_constructed.cpp:8:5: error [cppl-syntax]: mathematical declaration 'constructed': $built at 'a'"
+refuse typed_quotient_related 1 \
+    "typed_quotient_related.cpp:7:1: error [cppl-syntax]: mathematical declaration 'Thrice': $built at 'doubled'"
+refuse typed_quotient_doubled 2 \
+    "typed_quotient_doubled.cpp:6:1: error [kernel-rejection]: law 'doubledIndependent' is not proven" \
+    "typed_quotient_doubled.cpp:8:5: error [kernel-rejection]: law 'leaked' is not proven"
+
+# SCHEMA-078, SCHEMA-086. The type of a binding is no quotient and names none.
+for case in declared declared_inside; do
+    refuse "typed_quotient_$case" 1 \
+        "typed_quotient_$case.cpp:12:5: error [cppl-syntax]: mathematical declaration 'declared': a 'let' is of no quotient type, and 'Length' is a quotient: a quotient type is admitted only as the type of a Law or lift parameter, of a variable quantified in a Law's statement and of a definition result (SCHEMA-086); declare the term of the carrier type at 'Length'"
 done
 
 # SCHEMA-073, SCHEMA-096. The Law with the statement of the claim is false.

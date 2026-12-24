@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-085, SCHEMA-076, SCHEMA-030, CXXTYPE-016, COLLECTION-001 to COLLECTION-004
+// SPEC: SCHEMA-085, SCHEMA-076, SCHEMA-030, SCHEMA-086, CXXTYPE-016, COLLECTION-001 to COLLECTION-004
 // Collection constructions in typed Laws. An observed construction never
 // reaches a statement: each observation of it becomes its meaning over
 // observations of its operands, so the reader checks only nodes it already
@@ -201,9 +201,12 @@ std::optional<N> Encode::function(const N& f) const {
     if (f.tag != "ref" || !f.parts.empty())
         return {};
     const auto found = slot_types.find(f.slot);
-    if (found == slot_types.end() || found->second.tag != "fn" || found->second.parts.size() != 2)
+    if (found == slot_types.end())
         return {};
-    return found->second;
+    auto signature = seen(found->second);
+    if (signature.tag != "fn" || signature.parts.size() != 2)
+        return {};
+    return signature;
 }
 
 // SCHEMA-085. The operands are checked here, because an observation such
@@ -219,8 +222,13 @@ N Encode::construct(const Node& n) {
               " (SCHEMA-085)");
     std::vector<N> args;
     args.reserve(written.size());
-    for (const auto& arg : written)
+    for (const auto& arg : written) {
         args.push_back(operand(arg));
+        check(type_of(args.back()).tag != "quot", arg,
+              "'" + name +
+                  "' builds no collection from a value of a quotient, which is observed only by its lifts and " +
+                  "by equality (SCHEMA-086)");
+    }
     // COLLECTION-002. `{}` takes its type from the other operands.
     if (name == "concat" || name.starts_with("set_")) {
         args[0] = empty_of(std::move(args[0]), type_of(args[1]));

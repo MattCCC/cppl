@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-070 to SCHEMA-075, SCHEMA-077, SCHEMA-078, PROOF-006 to PROOF-016, PROOF-018
+// SPEC: SCHEMA-070 to SCHEMA-075, SCHEMA-077, SCHEMA-078, SCHEMA-086, PROOF-006 to PROOF-016, PROOF-018
 // The written proof of a mathematical Law (GRAMMAR.md 3.1, 5). Every statement
 // becomes a claim over the sequent that stands where it is written. The Law's
 // own claim is the cut over those claims. Nothing here decides validity: the
@@ -276,7 +276,7 @@ artifact::SchemaReading Body::read(const Sequent& frame, const std::vector<Node>
     std::vector<N> terms;
     for (const auto& actual : arguments) {
         check(structural(actual), actual, "unsupported mathematical argument");
-        terms.push_back(encoder.expr(actual));
+        terms.push_back(encoder.evidence_term(actual));
     }
     std::vector<N> sorts;
     if (sort)
@@ -373,9 +373,12 @@ void Body::fresh(const Sequent& frame, const std::string& name) {
 // SCHEMA-078. Whether the annotation of a `let` writes a type: a type
 // former, `bool`, an inductive type, a type parameter in scope or a type
 // family in scope at its indices. Any other annotation is a proposition.
+// SCHEMA-086. A quotient, or a type former that names one, is refused here.
 bool Body::type(const Sequent& frame, const Node& annotation) const {
-    if (annotation.form == Form::Type)
+    if (annotation.form == Form::Type || (annotation.form == Form::Name && typed_quotient(laws, annotation.text))) {
+        refuse_quotient_type(laws, annotation);
         return true;
+    }
     if (annotation.form != Form::Name && annotation.form != Form::Apply)
         return false;
     const bool applied = annotation.form == Form::Apply;

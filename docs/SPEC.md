@@ -1966,10 +1966,11 @@ quotient compares two values of that quotient and denotes its relation.
 A quotient value is observed only by equality, by a lift at a parameter
 of its quotient and as an arm of a choice that is itself such a value;
 any other observation is refused, such as `fst` of a quotient value, a
-call of one, a `match` on one or with one as an arm, and a function whose
-result is one. The type of a parameter, of a quantified variable or of a
-parameter of a function names no quotient value: `@Fin<size(a)>` would be
-another type for another representative of `a`.
+call of one, a collection constructed from one (SCHEMA-085), a `match` on
+one or with one as an arm, and a function whose result is one. The type
+of a parameter, of a quantified variable or of a parameter of a function
+names no quotient value: `@Fin<size(a)>` would be another type for another
+representative of `a`.
 The quotient is usable only after earlier claims of the unit, each
 proven by the kernel, state its relation reflexive, symmetric and
 transitive over carrier values, exactly as SCHEMA-039 displays them.
@@ -1981,9 +1982,14 @@ and no fact is assumed.
 
 [SCHEMA-087] A definition or lift with a parameter of a typed quotient
 binds values only. Its body sees the carrier value of each quotient
-parameter, and of a quotient result. It is usable only after one earlier
-claim per quotient parameter `x` states, over the definition's
-parameters and one more value `x'` of that quotient, `x == x' ==>
+parameter, and of a quotient result. Such a value has the type of the
+carrier there: a construction (SCHEMA-085) and a conversion (SCHEMA-027)
+take it as they take any value of that type, and a literal that takes its
+type from its place (COLLECTION-002) is of the carrier. The relation of a
+quotient is no such body: the result of a lift is a quotient value in it.
+A definition or lift is usable only after one earlier claim per quotient
+parameter `x` states, over the definition's parameters and one more value
+`x'` of that quotient, `x == x' ==>
 f(..., x, ...) == f(..., x', ...)`: equality at the result, so the
 result's relation for a quotient result, and `<==>` for a `@Prop`
 result. The declaration states these claims as Laws of the unit, named
@@ -2487,17 +2493,21 @@ the carrier of the quotient, as every statement that the reader checked
 is (SCHEMA-086). A claim of the body that holds it states its other
 facts and its goal over the carriers too. A quotient value in evidence
 stands for its carrier value there, so a term is of the domain that it
-instantiates when their carriers are the same type. A proposition that
-the source writes observes a quotient value only as SCHEMA-086 admits,
-and the claim of the Law is its statement as written.
+instantiates when their carriers are the same type, and a term constructs
+a collection from it as the body of a lift does (SCHEMA-087). A
+proposition that the source writes observes a quotient value only as
+SCHEMA-086 admits, and the claim of the Law is its statement as written.
 
 [SCHEMA-078] In the body of a mathematical Law, `let s : D = init;`
 (PROOF-019) names a term when the annotation `D` writes a type: a type
 former, `bool`, an inductive type, a type parameter in scope, or a type
 family in scope at its indices. Any other annotation is a proposition,
-and the binding is a proof binding. `init` MUST have the type `D` where
-the binding stands. The reader computes both types, and the binding is
-refused when they differ. Every later statement of the body reads `s`
+and the binding is a proof binding. A term of a proof is a carrier value
+(SCHEMA-077), so the annotation is the carrier type, and one that is a
+quotient, or a type former that names one, is refused (SCHEMA-086).
+`init` MUST have the type `D` where the binding stands. The reader
+computes both types, and the binding is refused when they differ. Every
+later statement of the body reads `s`
 as `init`: the term takes the place of the name before the statement is
 read, a variable that the statement binds and `init` mentions is
 renamed first, and an applied name that stands for a function literal

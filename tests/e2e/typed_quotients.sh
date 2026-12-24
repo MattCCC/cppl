@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-040 SCHEMA-077 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-091 SCHEMA-096
+# SPEC: SCHEMA-040 SCHEMA-077 SCHEMA-085 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-091 SCHEMA-096
 # Typed quotients (RFC 0064): a quotient over a pair or function carrier is
 # read as its relation, its equivalence and each lift's independence are
 # proven Laws before any use, each by the automation or by an earlier Law with
@@ -170,6 +170,15 @@ grep -Fq '52 proven assumption-free, 0 proven relative to trusted premises, 0 tr
 # SCHEMA-086, SCHEMA-087. A Law observes a value of a quotient by a lift, and
 # calls, matches and measures values of the carriers.
 accept observations 22 < "$2/typed_quotient_observations.cpp"
+
+# SCHEMA-077, SCHEMA-085, SCHEMA-087. The body of a definition or lift and a
+# term of evidence build collections from the carrier value of a quotient, and
+# the Laws are stated over the quotients.
+accept constructions 62 < "$2/typed_quotient_constructions.cpp"
+for name in additive commutes image at_law at_fact named; do
+    grep -E "law proposition [0-9]+:$name " constructions.ev > claims.txt
+    tail -n 1 claims.txt | grep -qE '\((law|numeric) 0 \(context 0 \(quot [0-9]+\) \(quot [0-9]+\)'
+done
 
 # SCHEMA-086. A value of a quotient is observed only by its lifts and by
 # equality: a projection of its carrier would tell equal values apart.

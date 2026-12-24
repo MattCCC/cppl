@@ -517,6 +517,7 @@ covered	conditional_locals.cpp	negative/conditional_locals.cpp	negative/conditio
 covered	typed_quotient_rational.cpp	negative/typed_quotient_unproven_lift.cpp	negative/typed_quotients.sh	-	-
 covered	typed_quotient_bindings.cpp	negative/typed_quotient_binding_goal.cpp	negative/typed_quotients.sh	-	-
 covered	typed_quotient_observations.cpp	negative/typed_quotient_called.cpp	negative/typed_quotients.sh	-	-
+covered	typed_quotient_constructions.cpp	negative/typed_quotient_constructed.cpp	negative/typed_quotients.sh	-	-
 covered	math_selected_facts.cpp	negative/math_selected_facts/false_beside.cpp	e2e/math_selected_facts.sh	-	-
 covered	math_cited_laws.cpp	negative/math_cited_laws/false_law.cpp	e2e/math_cited_laws.sh	-	-
 covered	math_cited_library.cpp	negative/math_cited_laws/false_use.cpp	e2e/math_cited_laws.sh	-	-
