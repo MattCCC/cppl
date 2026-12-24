@@ -8,10 +8,11 @@
 # breaks that: an override that requires more or guarantees less, one that is
 # not verified, one another unit or a template specialization may declare, one
 # that writes more or states a larger measure, and a recursion closed by a
-# dispatched call with no measure to compare. Each must fail for
-# its own reason, stated where it was written, and none may be described as
-# proven. The accepted half is `fixtures/virtual_functions.cpp`, driven by
-# `e2e/virtual_functions.sh`.
+# dispatched call with no measure to compare, whether the call names the
+# function or is written as an operator. Each must fail for its own reason,
+# stated where it was written, and none may be described as proven. The accepted
+# half is `fixtures/virtual_functions.cpp` and `fixtures/virtual_operators.cpp`,
+# driven by `e2e/virtual_functions.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -130,6 +131,58 @@ refuse virtual_dispatch_recursion \
     "virtual_dispatch_recursion.cpp:34:12: note: a recursive call dispatched on the object's dynamic type is verified only where each override it may run states a measure checked to be at most that of the function it names (SPEC.md TERMINATION-007, CLASS-021)" \
     "virtual_dispatch_recursion.cpp:34:12: error [proof-failure]: the termination of verified function 'walk' is not established: it calls 'Node::size', which reaches it again, and it states no measure" \
     "virtual_dispatch_recursion.cpp:27:16: error [proof-failure]: the termination of verified function 'Pair::size' is not established: it calls 'walk', which reaches it again, and it states no measure"
+
+# SPEC: CLASS-006, CLASS-016, CLASS-017, CLASS-018, EXCEPTCONCUR-002, TERMINATION-007, TUBOUND-001
+# TRUST.md TCB-DISPATCH-001, TCB-DISPATCH-002, TCB-UNSAFE-004
+# A virtual operator called as an operator, `b(x)` or `b[i]`, is dispatched as it
+# is when called by its name: the functions of a pair, `f` and `f_by_name`,
+# differ in the form of the call alone and are refused for one reason.
+source="virtual_operator_template_override.cpp"
+body="has a body this implementation cannot state as a value:"
+templated="$body 'Loud', a class template or a class of one, derives from a base and declares a member"
+hidden="in a class no declaration of this unit shows; a call dispatched on the object's dynamic type could run that override, which is not checked against the contract (SPEC.md CLASS-016)"
+call="$templated 'operator()', so a specialization of it may override 'Meter::operator()' $hidden"
+subscript="$templated 'operator[]', so a specialization of it may override 'Meter::operator[]' $hidden"
+refuse virtual_operator_template_override \
+    "$source:36:19: error [unsupported-semantics]: verified function 'called' $call" \
+    "$source:42:19: error [unsupported-semantics]: verified function 'called_by_name' $call" \
+    "$source:49:19: error [unsupported-semantics]: verified function 'indexed' $subscript" \
+    "$source:56:19: error [unsupported-semantics]: verified function 'indexed_by_name' $subscript" \
+    "$source:67:23: error [unsupported-semantics]: verified function 'Holder::held' $call" \
+    "$source:73:23: error [unsupported-semantics]: verified function 'Holder::held_by_name' $call"
+
+source="virtual_operator_dispatch.cpp"
+unverified="$body its call to 'Gauge::operator()' is dispatched on the object's dynamic type and may run 'Unverified::operator()', which is not verified (SPEC.md CLASS-016)"
+clause="is not modeled by this implementation: a virtual call is not modeled here: it runs whichever override the object's dynamic type selects (SPEC.md CLASS-016)"
+writing="$body a call dispatched on the object's dynamic type may run 'Counting::operator()', which has unsafe code that may write the object it runs on, storage of a derived class included; such a call is verified only where its target is statically determined (TRUST.md TCB-UNSAFE-004, SPEC.md CLASS-016)"
+throwing="in a function declared not to throw, and that call is not shown not to end by an exception, which would end the program through std::terminate, not an exit any path models (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002)"
+elsewhere="since 'Open' has external linkage and neither it nor the function is final; a call dispatched on the object's dynamic type could run that override, which this unit cannot check against the contract (SPEC.md TUBOUND-001, CLASS-016)"
+overridden="may be overridden in a class another translation unit declares, $elsewhere"
+index="its call to 'Node::operator[]' is dispatched on the object's dynamic type and may run"
+node="its call to 'Node::operator()' is dispatched on the object's dynamic type and may run"
+unchecked="whose measure is not checked against one"
+refuse virtual_operator_dispatch \
+    "$source:19:14: error [unsupported-semantics]: 'Unverified::operator()' overrides verified function 'Gauge::operator()' and is not verified" \
+    "$source:32:19: error [unsupported-semantics]: verified function 'passed' $unverified" \
+    "$source:38:19: error [unsupported-semantics]: verified function 'passed_by_name' $unverified" \
+    "$source:46:14: error [unsupported-semantics]: the precondition of verified function 'supposed' $clause" \
+    "$source:53:14: error [unsupported-semantics]: the precondition of verified function 'supposed_by_name' $clause" \
+    "$source:83:19: error [unsupported-semantics]: verified function 'kept' $writing" \
+    "$source:91:19: error [unsupported-semantics]: verified function 'kept_by_name' $writing" \
+    "$source:107:5: error [kernel-rejection]: return path 'kept_past_block path 1' does not satisfy its contract" \
+    "$source:117:5: error [kernel-rejection]: return path 'kept_past_block_by_name path 1' does not satisfy its contract" \
+    "$source:142:19: error [unsupported-semantics]: verified function 'silent' $body it calls 'Quiet::operator()' at line 145 $throwing" \
+    "$source:148:19: error [unsupported-semantics]: verified function 'silent_by_name' $body it calls 'Quiet::operator()' at line 151 $throwing" \
+    "$source:174:16: error [proof-failure]: the termination of verified function 'Node::own' is not established: $index 'Pair::operator[]', $unchecked 'Node::operator[]' states" \
+    "$source:180:16: error [proof-failure]: the termination of verified function 'Node::own_by_name' is not established: $index 'Triple::operator[]', $unchecked 'Node::operator[]' states" \
+    "$source:188:31: error [proof-failure]: the termination of verified function 'Pair::operator()' is not established: $node 'Pair::operator()', $unchecked 'Node::operator()' states" \
+    "$source:204:31: error [proof-failure]: the termination of verified function 'Triple::operator()' is not established: $node 'Triple::operator()', $unchecked 'Node::operator()' states" \
+    "$source:188:31: error [proof-failure]: the termination of verified function 'Pair::operator()' is not established: it calls 'Node::operator()', which reaches it again, and it states no measure" \
+    "$source:204:31: error [proof-failure]: the termination of verified function 'Triple::operator()' is not established: it calls 'Node::operator()', which reaches it again, and it states no measure" \
+    "$source:233:19: error [unsupported-semantics]: verified function 'open' $body 'Open::operator()' $overridden" \
+    "$source:239:19: error [unsupported-semantics]: verified function 'open_by_name' $body 'Open::operator()' $overridden" \
+    "$source:245:19: error [unsupported-semantics]: verified function 'open_index' $body 'Open::operator[]' $overridden" \
+    "$source:251:19: error [unsupported-semantics]: verified function 'open_index_by_name' $body 'Open::operator[]' $overridden"
 
 # SPEC: CLASS-005, CLASS-015, CLASS-016, CLASS-017, CLASS-020, CONTRACT-014
 # A call that may reach a pure virtual function while an object of an abstract

@@ -222,8 +222,15 @@ cat > "$run/second.cpp" <<'CPP'
 verified unsigned discard(unsigned x) ensures (result == 0u) { return 0u; }
 extern "C" int board(int);
 int local(int i) { return i; }
-struct Port { virtual int sample() { return 7; } };
+struct Port {
+    virtual int sample() { return 7; }
+    virtual int operator()(int n) { return n; }
+    virtual int operator[](int n) { return n; }
+    virtual int operator-() { return 1; }
+};
 int sample(Port& p) { return p.sample(); }
+int operators(Port& p) { return p(1) + p[2] + -p; }
+int named(Port& p) { return p.Port::sample() + p.Port::operator()(3) + p.Port::operator[](4) + p.Port::operator-(); }
 int run(int (*callback)(int)) {
     asm volatile("");
     return board(local(callback(0)));
@@ -238,7 +245,13 @@ grep -q 'UNVERIFIED external_call board ' "$run/two.report" || fail "missing ext
 for kind in external_call indirect_call dynamic_call assembly; do
     grep -q "\"kind\": \"$kind\"" "$run/two.json" || fail "missing $kind"
 done
-[ "$(grep -c '"status": "UNVERIFIED"' "$run/two.json")" = 4 ] || fail "unexpected boundary count"
+# A virtual operator called as an operator is dispatched as a function called by
+# its name is; a call that names the class runs the function it names.
+for name in 'sample' 'operator()' 'operator[]' 'operator-'; do
+    [ "$(grep -cF "UNVERIFIED dynamic_call Port::$name " "$run/two.report")" = 1 ] ||
+        fail "the call of Port::$name on the object's dynamic type is not one boundary"
+done
+[ "$(grep -c '"status": "UNVERIFIED"' "$run/two.json")" = 7 ] || fail "unexpected boundary count"
 if grep -q 'UNVERIFIED .* local ' "$run/two.report"; then
     fail "a local definition was classified as foreign"
 fi

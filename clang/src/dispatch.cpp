@@ -325,12 +325,27 @@ bool abstract_member(CXCursor method) {
            clang_Cursor_isNull(clang_getCursorDefinition(method)) != 0;
 }
 
+bool dispatched_dynamically(CXCursor call, CXCursor callee) {
+    if (clang_CXXMethod_isVirtual(callee) == 0) {
+        return false;
+    }
+    const std::vector<CXCursor> children = children_of(call);
+    const CXCursor named = children.empty() ? clang_getNullCursor() : bridge::strip_parens(children.front());
+    // Asked of a call, libclang answers no for every form but `b.f()`, an
+    // operator's among them, whose function no member access names. Asked of the
+    // member access, it answers no only where that names a class.
+    const bool names_its_class = clang_getCursorKind(named) == CXCursor_MemberRefExpr &&
+                                 clang_equalCursors(clang_getCursorReferenced(named), callee) != 0 &&
+                                 clang_Cursor_isDynamicCall(named) == 0;
+    return !names_its_class;
+}
+
 std::expected<std::vector<std::string>, std::string> dispatch_of(CXCursor call, CXCursor callee,
                                                                  const Signature& signature) {
     // `b.Base::f()` names its target: the body of the function it names runs,
     // and the call is that function's like any statically bound member call
     // (SPEC.md CLASS-008). A function with no body has nothing to run.
-    if (clang_Cursor_isDynamicCall(call) == 0) {
+    if (!dispatched_dynamically(call, callee)) {
         if (abstract_member(callee)) {
             return std::unexpected("the call names pure virtual function '" + qualified_name_of(callee) +
                                    "' by qualification, and it has no body in this unit to run; its contract "

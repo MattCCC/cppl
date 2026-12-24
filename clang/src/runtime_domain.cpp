@@ -4,6 +4,7 @@
 #include "constant_values.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
+#include "dispatch.hpp"
 #include "places.hpp"
 #include "resource_lowering.hpp"
 #include "resource_member_summaries.hpp"
@@ -106,7 +107,7 @@ CXChildVisitResult boundary_site(CXCursor cursor, CXCursor /*parent*/, CXClientD
     CXCursor target = clang_getNullCursor();
     if (kind == CXCursor_CallExpr) {
         target = clang_getCursorReferenced(cursor);
-        if (clang_Cursor_isDynamicCall(cursor) != 0)
+        if (detail::dispatched_dynamically(cursor, target))
             boundary = BoundaryKind::DynamicCall;
         else if (!is_function(clang_getCursorKind(target)))
             boundary = BoundaryKind::IndirectCall;

@@ -100,6 +100,7 @@ interactions:
   - overrides that say override, final or nothing, and local classes that override
   - abstract interfaces and abstract overrides of them
   - calls through a base reference, a base pointer under readable, and the implicit object
+  - virtual operators called as operators, which are dispatched as calls by name are
   - qualified calls, which run the function they name
   - final classes and final functions of external linkage
   - class templates that may override in a specialization
@@ -112,6 +113,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/virtual_functions.cpp
+    - tests/fixtures/virtual_operators.cpp
     - tests/fixtures/sequenced_calls.cpp
     - tests/fixtures/polymorphic_bases.cpp
     - tests/fixtures/equivalence/virtual_functions.cpp
@@ -134,6 +136,8 @@ tests:
     - tests/fixtures/negative/polymorphic_bases_claims.cpp
     - tests/fixtures/negative/virtual_effects.cpp
     - tests/fixtures/negative/virtual_dispatch_recursion.cpp
+    - tests/fixtures/negative/virtual_operator_dispatch.cpp
+    - tests/fixtures/negative/virtual_operator_template_override.cpp
     - tests/fixtures/negative/methods_virtual_function.cpp
     - tests/fixtures/negative/methods_implicit_override.cpp
     - tests/fixtures/negative/methods_virtual_call.cpp
@@ -155,6 +159,7 @@ required_test_categories:
   - an unverified override refused where declared, local classes included
   - a dispatched call through an open class refused, through a final class or function accepted
   - a call a class template may reach refused
+  - a call written as an operator accepted and refused as the same call by name is
   - a qualified call accepted, and one naming a pure virtual function refused
   - a call through a pointer with and without readable
   - an override with unsafe code refused at the dispatched call
