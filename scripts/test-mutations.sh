@@ -3070,6 +3070,9 @@ builtin-expect-undefined-callee	clang/src/expectations.cpp	if (clang_Cursor_isNu
 builtin-expect-virtual-callee	clang/src/expectations.cpp	if (clang_CXXMethod_isVirtual(callee) != 0) {	if (clang_CXXMethod_isVirtual(callee) > 1) {	^negative_builtin_expect$
 builtin-expect-default-argument	clang/src/expectations.cpp	if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index)))) {	if (is_default_argument(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index))) && false) {	^negative_builtin_expect$
 builtin-expect-followed-to-a-bound	clang/src/expectations.cpp	if (met >= kMaxConstructs) {	if (met >= kMaxConstructs && false) {	^unit_expectations_test$
+array-parameter-refused	clang/src/bridge.cpp	auto special = binder ? std::nullopt : detail::array_parameter(written);	auto special = binder ? std::nullopt : std::optional<Type>{};	^negative_pointer_spellings$
+array-binder-of-a-law	clang/src/bridge.cpp	projected_expression || std::ranges::contains(request.selection.law_offsets, function.analysis_offset);	projected_expression;	^negative_pointer_spellings$
+array-binder-of-a-proof	clang/src/bridge.cpp	projected_expression || std::ranges::contains(request.selection.law_offsets, function.analysis_offset);	std::ranges::contains(request.selection.law_offsets, function.analysis_offset);	^negative_pointer_spellings$
 comma-proposition-refused	clang/src/bridge.cpp	refuse(detail::stated_comma_refusals(collector));	static_cast<void>(detail::stated_comma_refusals(collector));	^negative_comma_propositions$
 comma-proposition-enclosed	clang/src/stated_commas.cpp	(clang_getCursorKind(cursor) != CXCursor_ParenExpr &&	(true &&	^negative_comma_propositions$
 comma-proposition-converted	clang/src/stated_commas.cpp	clang_equalRanges(clang_getCursorExtent(cursor), clang_getCursorExtent(parts.front())) == 0)) {	true)) {	^negative_comma_propositions$

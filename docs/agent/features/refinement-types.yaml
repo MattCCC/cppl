@@ -60,6 +60,9 @@ implementation:
     # A refinement of a whole record or array is owed of every version of an
     # object tracked member by member (owing_objects, owing_in_turn).
     - clang/src/refined_objects.cpp
+    # A parameter written as an array is a pointer, and refused
+    # (array_parameter).
+    - clang/src/passed_objects.cpp
     # What a pointer designates, with the refinement its spelling names
     # (written_pointee, BodyLowering::pointee_type).
     - clang/src/refined_pointees.cpp
@@ -187,6 +190,8 @@ tests:
     - tests/fixtures/negative/pointer_spellings/several_arrays.cpp
     - tests/fixtures/negative/pointer_spellings/unfollowed.cpp
     - tests/fixtures/negative/pointer_spellings/unfollowed_signatures.cpp
+    - tests/fixtures/array_parameters.cpp
+    - tests/fixtures/negative/array_parameters.cpp
 
 required_test_categories:
   - local initialization

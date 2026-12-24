@@ -11,6 +11,11 @@
 // provides (passed_objects.cpp, SPEC.md CLASS-020).
 namespace cppl::clangbridge::detail {
 
+// The type of a parameter written as an array, which is refused: libclang gives
+// it the array type, but it is a pointer, and what it designates is no object
+// of its function's own.
+[[nodiscard]] std::optional<Type> array_parameter(CXType written);
+
 // Whether `parameter` is an object of its function's own, so passed by value,
 // whose destruction runs a destructor the program provides.
 [[nodiscard]] bool destroyed_as_passed(CXCursor parameter);

@@ -50,4 +50,17 @@ refuse pointer_spellings/unfollowed_signatures \
     28:65 "$(unfollowed "$computed")" 29 "$(unfollowed "$computed")" 29 "$(unfollowed "$computed")" \
     30 "$(unfollowed "$computed")"
 
+# A parameter written as an array is a pointer to storage of the caller's.
+accept array_parameters
+written() {
+    printf '%s' "'$1' has a parameter of type 'unsigned int$2', which is not modeled"
+}
+refuse array_parameters \
+    7:19 "$(written claims '[4]')" 15:19 "$(written by_alias '[4]')" 22:19 "$(written of_unknown_extent '[]')" \
+    28:19 "$(written of_several_arrays '[2][3]')" 37:14 "$(written Holder::Holder '[4]')" \
+    46:23 "$(written Holder::member '[4]')" 55:12 "$(written by_template '[4]')" 65:15 "$(written head '[2]')"
+grep -qF "note: a parameter written as an array is a pointer to storage of the caller's, which other names may \
+designate (C++ [dcl.fct]); write the pointer, and state the capability to reach what it designates in an 'expects' \
+clause (SPEC.md VERIFIED-036, VERIFIED-038)" "$run/array_parameters-c++17.log"
+
 echo 'what a pointer or a reference designates does not depend on how its type is spelled'
