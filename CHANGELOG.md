@@ -1592,6 +1592,9 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   semantics from a single job. They are now read from every job, which have to
   agree (`TRUST.md` TCB-CLANG-006, `e2e_one_step_link`,
   `negative_analysis_target`, `negative_objective_cpp_interfaces`).
+- A crash of the Linux x86-64 `cppl` under Rosetta, as in a container on an
+  Apple machine, ends the process by its signal after one report. The report
+  was repeated until the handler's own stack ran out (`unit_crash_report_test`).
 - A call `__builtin_expect(e, c)` is refused where evaluating `c`, which the
   call does, is not shown to be defined and without effect. Development builds
   since 1.1.0 took every `c` Clang folds to a value, so undefined behavior such
