@@ -56,6 +56,7 @@ check_at	discharged	NativeKernelRefutes.check_all	all recursively nested arithme
 impl_promise	discharged	NativeKernelPrimitiveTypes.type_of_impl_below	type recursion at every size
 norm_promise	discharged	NativeKernelNormalization.normalize_impl_below	normalizer recursion at every size
 subst_promise	discharged	NativeKernelNormalizationSubstitute.substitute_below	substitution recursion at every size
+performs	discharged	NativeKernelRunRequests.kernel_performed	the machine's program for a call of the kernel does what the evaluator computes, at every entry; operands and sites by NativeKernelSiteRequests.expression_performed
 refines_contract	parameter	NativeDispatchContracts	overriding of virtual members; the kernel has none
 site_refines	parameter	RefinementTranslation	translation validation, per site
 simulation	parameter	RefinementTrace	simulation between any two transition systems

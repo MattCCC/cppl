@@ -3170,6 +3170,27 @@ body runs. When the body runs, the cutoff is the maximum of the
 argument and body cutoffs. This covers the outer argument actions.
 Nested calls inside an action run as the platform orders them.
 
+These results allow a storage exception. No platform rules it out for
+every request, since each refuses an array of more than `size_max`
+bytes. `NativeKernelRunRequests.grants` asks the platform to serve the
+requests of one run alone, those that `NativeUnrMachine` makes when it
+performs the same text. `refused_request` proves that a storage
+exception of the interpreter answers one of them. `grants_replay` is the
+premise for the replay of a site by one policy. Under it
+`adaptive_uninterrupted` gives the value and the heap of the source call
+from one depth on, common to all policies that the platform grants, and
+`granted_prediction` the predicted outcome under `comparison_ready`.
+
+Each premise is met by a platform that has storage only for the
+operations at which the run or the replay asks. `check_granted` computes
+one for the call of `check` on `1 + 2 = 3`, and by `site_granted` it
+also grants every replay of the call of `check_under` in that run.
+`product_granted` computes one for every replay of a call of `p2` in
+`int_row`, whose two nested calls run in either order. Without storage
+at the last operation at which it asks, the first run ends in an
+allocation failure and the platform does not grant it
+(`short_not_granted`).
+
 `examine` checks positional scripts in sequence, returning the first
 failure with its reason. `examination_criterion` relates success to
 both completion at the tested depth and the exit predicate at every

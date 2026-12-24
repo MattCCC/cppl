@@ -6,7 +6,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeKernelEntryOrder NativeKernelCallSites NativeKernelVariableOrder NativeKernelFloatFactoryResults.
 From CppL Require Import NativeKernelDirectDepths NativeKernelDirectReplay NativeKernelMotivePrediction.
 From CppL Require Import NativeKernelPredictedCalls NativeKernelComparisonExits NativeKernelOuterPrediction NativeKernelLogic.
-From CppL Require Import NativeKernelFiniteReplay NativeKernelDirectCutoff.
+From CppL Require Import NativeKernelRunRequests NativeKernelFiniteReplay NativeKernelDirectCutoff.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -131,14 +131,20 @@ Proof.
   exists t,u. repeat split;congruence.
 Qed.
 
-Theorem grant_delivery : forall E M n p m, always_allocates E -> delivers E M n p m ->
+Lemma delivered_unfailed : forall E M n p m,
+  (forall d t e, m d (State M n) = Some (Raised t e) -> storage_failure e = false) ->
+  delivers E M n p m ->
   exists k t, cutoff m (State M n) k (response p t) /\ memory t = M /\ n <= next t.
 Proof.
-  intros * Grant (k & o & Cut & Post).
-  assert (Safe : ~refusal o).
-  { destruct (delivery_model _ _ _ _ _ Post) as [[Fail [t [e [-> Service]]]]|[No _]].
-    - exfalso. exact (Grant e Fail Service).
-    - exact No. }
-  destruct (delivered_response _ _ _ _ _ Post Safe) as (t & -> & Heap & Ge).
+  intros * Safe (k & o & Cut & Post).
+  assert (Free : ~refusal o).
+  { destruct o as [t r|t e| |];try (intros No;exact No). intros Fail. unfold refusal,only_allocation in Fail.
+    rewrite (Safe k t e (cutoff_start _ _ _ _ Cut)) in Fail. discriminate Fail. }
+  destruct (delivered_response _ _ _ _ _ Post Free) as (t & -> & Heap & Ge).
   exists k,t. now repeat split.
 Qed.
+
+(* q is a text of m, and E grants what its run asks for. *)
+Theorem grant_delivery : forall E M n p m q, performs E m q -> grants E q (State M n) -> delivers E M n p m ->
+  exists k t, cutoff m (State M n) k (response p t) /\ memory t = M /\ n <= next t.
+Proof. intros * Runs Grant. apply delivered_unfailed. exact (granted_outcome E m q _ Runs Grant). Qed.

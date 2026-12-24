@@ -16,6 +16,7 @@ From CppL Require Import NativeKernelAdaptiveDepths NativeKernelAdaptiveLogic.
 From CppL Require Import NativeKernelAdaptiveReplay NativeKernelDirectCutoff.
 From CppL Require Import NativeKernelAdaptiveSites NativeKernelOrderTrace NativeKernelTraceReplay NativeKernelOrderPartition NativeKernelOrderResults NativeKernelOrderPrefix NativeKernelOrderExecution NativeKernelOrderProbe NativeKernelProbeDepth.
 From CppL Require Import NativeKernelOrderInterrupt.
+From CppL Require Import NativeKernelRunRequests NativeKernelPolicyRequests.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -89,11 +90,15 @@ Proof.
   - exfalso. exact (proj2 (stopped_defined d) (proj1 (probe_interrupted _ _ _ _ ForcedTermination) Step)).
 Qed.
 
-Theorem granted_probe : always_allocates E ->
+(* ps are texts of the operands and body is one of k. *)
+Theorem granted_probe : forall ps body, written E us ps -> (forall rs, performs E (k rs) (body rs)) ->
+  grants_policy E pick us k ps body s ->
   exists d u args, invoked pick us d s u args /\ length args = length us /\
     exists v, k args d u = Some (Returned v r) /\ memory v = memory t.
 Proof.
-  intros Grant. destruct (proj1 (finite_granted _ _ _ _ _ Grant Replay)) as (d & v & Done & Heap).
+  intros ps body Texts Body Grant.
+  destruct (proj1 (finite_unfailed _ _ _ _ _ (policy_outcome E pick us k ps body s Texts Body Grant) Replay))
+    as (d & v & Done & Heap).
   apply probe_success in Done as (u & args & Step & Result).
   exists d,u,args. split;[assumption|]. split.
   - exact (proj1 (proj2 (probe_parameters _ _ _ _ _ _ Step))).

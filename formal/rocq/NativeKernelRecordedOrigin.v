@@ -17,6 +17,7 @@ From CppL Require Import NativeKernelAdaptiveReplay NativeKernelDirectCutoff.
 From CppL Require Import NativeKernelAdaptiveSites NativeKernelOrderTrace NativeKernelTraceReplay NativeKernelOrderPartition NativeKernelOrderResults NativeKernelOrderPrefix NativeKernelOrderExecution NativeKernelOrderProbe NativeKernelProbeDepth.
 From CppL Require Import NativeKernelOrderInterrupt.
 From CppL Require Import NativeKernelArgumentCutoff NativeKernelReplayInterrupt NativeKernelRecordedPeak.
+From CppL Require Import NativeKernelRunRequests NativeKernelSiteRequests.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -139,12 +140,15 @@ Theorem recorded_granted_body : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
   row_source E f env i es d (State M n) = Some (Returned t r) ->
-  always_allocates E -> let us := entry_roles E (kernel E) f env es in
-  forall pick, exists u, memory u = memory t /\
+  names_no_trial E -> forall ls, text_names E env ls ->
+  let us := entry_roles E (kernel E) f env es in
+  forall pick, grants_replay E f env ls i es pick (State M n) ->
+  exists u, memory u = memory t /\
     body_exit pick us (kernel E i) (NativeCxxOrderBridge.started us (State M n)) (Returned u r).
 Proof.
-  intros * Owner Fresh Input Good Src Granted us pick.
-  destruct (proj1 (finite_granted _ _ _ _ _ Granted
+  intros * Owner Fresh Input Good Src Trials ls Names us pick Grant.
+  destruct (proj1 (finite_unfailed _ _ _ _ _
+    (replay_outcome E Trials id f i es env ls Owner (recorded_member _ _ _ _ _ _ Input) Names pick _ Grant)
     (recorded_adaptive _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src pick))) as (j & u & Return & Same).
   exists u. exact (proj2 (recorded_return_origin _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src pick j u r Return)).
 Qed.

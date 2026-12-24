@@ -20,6 +20,7 @@ From CppL Require Import NativeKernelOrderProfiles.
 From CppL Require Import NativeKernelOrderClassification NativeKernelPredictedCalls NativeKernelComparisonExits NativeKernelOuterPrediction NativeKernelLogic NativeKernelPredictedDepth.
 From CppL Require Import NativeKernelRecordedPeak NativeKernelDeliveryPartition NativeKernelAdaptivePrediction.
 From CppL Require Import NativeKernelPredictionAgreement.
+From CppL Require Import NativeKernelRunRequests NativeKernelSiteRequests.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -129,21 +130,26 @@ Qed.
 Theorem granted_prediction : forall id f i es E env M n,
   In (id,f) kernel_functions -> In (i,es) (body_sites f) ->
   below n M -> comparison_ready id f i es env M -> valid_environment E env ->
-  always_allocates E ->
-  exists p b, (exists t, memory t = M /\ n <= next t /\
+  names_no_trial E -> forall ls, text_names E env ls ->
+  exists p b, (grants E (call_text f ls i es) (State M n) -> exists t, memory t = M /\ n <= next t /\
     forall d, b <= d -> row_source E f env i es d (State M n) = Some (response p t)) /\
-  forall pick, exists t, memory t = M /\ n <= next t /\
+  forall pick, grants_replay E f env ls i es pick (State M n) -> exists t, memory t = M /\ n <= next t /\
     forall d, b <= d -> adaptive_call E f env i es pick d (State M n) = Some (response p t).
 Proof.
-  intros * Owner Member Fresh Inputs Good Grant.
-  destruct (prediction_bound _ _ _ _ _ _ _ _ Owner Member Fresh Inputs Good) as (p & b & Source & Bound).
-  destruct (grant_delivery _ _ _ _ _ Grant Source) as (a & t & Cut & Heap & High).
+  intros * Owner Member Fresh Inputs Good Trials ls Names.
+  destruct (prediction_bound _ _ _ _ _ _ _ _ Owner Member Fresh Inputs Good) as (p & b & (a & o & Cut & Post) & Bound).
   exists p,(a+b). split.
-  - exists t. split;[assumption|]. split;[assumption|]. intros d Le.
+  - intros Grant.
+    destruct (delivered_unfailed E M n p _ (source_outcome E Trials id f i es env ls Owner Member Names _ Grant)
+      (ex_intro _ a (ex_intro _ o (conj Cut Post)))) as (c & t & First & Heap & High).
+    destruct (cutoff_unique _ _ _ _ _ _ Cut First) as [<- ->].
+    exists t. split;[assumption|]. split;[assumption|]. intros d Le.
     apply (proj2 (cutoff_result _ _ _ _ Cut d _)). split;[lia|reflexivity].
-  - intros pick. destruct (Bound pick) as (o & D & Done).
-    destruct (delivery_model _ _ _ _ _ D) as [[Fail (v & e & -> & Request)]|[Ok _]].
-    + exfalso. exact (Grant e Fail Request).
-    + destruct (delivered_response _ _ _ _ _ D Ok) as (v & -> & Same & Later).
-      exists v. split;[assumption|]. split;[assumption|]. intros. apply Done. lia.
+  - intros pick Grant. destruct (Bound pick) as (v & D & Done).
+    assert (Free : ~refusal v).
+    { destruct v as [t r|t e| |];try (intros No;exact No). intros Fail. unfold refusal,only_allocation in Fail.
+      rewrite (replay_outcome E Trials id f i es env ls Owner Member Names pick _ Grant b t e (Done b (le_n _))) in Fail.
+      discriminate Fail. }
+    destruct (delivered_response _ _ _ _ _ D Free) as (t & -> & Same & Later).
+    exists t. split;[assumption|]. split;[assumption|]. intros d Le. apply Done. lia.
 Qed.

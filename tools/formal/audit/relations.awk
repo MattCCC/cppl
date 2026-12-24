@@ -8,9 +8,10 @@ function fail(text) { print "premise audit: " text > "/dev/stderr"; errors++ }
 function bare(name) { sub(/^@/, "", name); sub(/^.*\./, "", name); return name }
 function refining(name) {
     # The native recursions also state their induction hypotheses at a
-    # particular size, builder level, platform or certificate.
+    # particular size, builder level, platform or certificate. performs says
+    # of a program of the machine that it does what the evaluator computes.
     return name ~ /(refines|refine|refinement|simulation|corresponds|correspondence|contract)(_at)?$/ ||
-           name ~ /^(value_at_level|check_under_at|check_at|impl_promise|norm_promise|subst_promise)$/
+           name ~ /^(value_at_level|check_under_at|check_at|impl_promise|norm_promise|subst_promise|performs)$/
 }
 # The relations a discharge depends on, depth first; a cycle is circular.
 function walk(relation, path,    count, i, premise) {

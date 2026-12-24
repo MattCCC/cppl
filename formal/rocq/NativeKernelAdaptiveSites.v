@@ -14,6 +14,7 @@ From CppL Require Import NativeKernelOrderUniform NativeKernelOrderStability.
 From CppL Require Import NativeCxxArgumentOrder NativeKernelFiniteReplay.
 From CppL Require Import NativeKernelAdaptiveDepths NativeKernelAdaptiveLogic.
 From CppL Require Import NativeKernelAdaptiveReplay NativeKernelDirectCutoff.
+From CppL Require Import NativeKernelRunRequests NativeKernelSiteRequests.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -134,14 +135,17 @@ Theorem adaptive_uninterrupted : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
   row_source E f env i es d (State M n) = Some (Returned t r) ->
-  always_allocates E ->
-  exists bound, forall pick, exists u, memory u = memory t /\
-    forall j, bound <= j -> adaptive_call E f env i es pick j (State M n) = Some (Returned u r).
+  names_no_trial E -> forall ls, text_names E env ls ->
+  exists bound, forall pick, grants_replay E f env ls i es pick (State M n) ->
+    exists u, memory u = memory t /\
+      forall j, bound <= j -> adaptive_call E f env i es pick j (State M n) = Some (Returned u r).
 Proof.
-  intros * Owner Fresh Input Good Src Grant.
+  intros * Owner Fresh Input Good Src Trials ls Names.
   destruct (recorded_uniform _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src) as [bound Uniform].
-  exists bound. intro pick. destruct (Uniform pick) as (o & [Exit Denied] & Done).
+  exists bound. intros pick Grant. destruct (Uniform pick) as (o & [Exit _] & Done).
   destruct Exit as [u Same|u e Same Fail].
   - exists u. now split.
-  - exfalso. exact (Grant e Fail Denied).
+  - exfalso. unfold only_allocation in Fail.
+    rewrite (replay_outcome E Trials id f i es env ls Owner (recorded_member _ _ _ _ _ _ Input) Names pick _ Grant
+      bound u e (Done bound (le_n _))) in Fail. discriminate Fail.
 Qed.
