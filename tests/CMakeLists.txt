@@ -551,6 +551,9 @@ cppl_add_unit_test(unit_certificate_mutation_test unit/certificate_mutation_test
     unit/certificate_mutation_stored.cpp)
 target_link_libraries(unit_certificate_mutation_test PRIVATE cppl_analysis cppl_artifact cppl_automation
     cppl_obligations cppl_resource cppl_resource_models cppl_kernel cppl_diagnostics)
+# It checks more than two million mutants one after another.
+math(EXPR certificate_mutation_limit "3 * ${CPPL_TEST_TIMEOUT}")
+set_tests_properties(unit_certificate_mutation_test PROPERTIES TIMEOUT ${certificate_mutation_limit})
 
 # The standard-library models: the configuration each is bound to, and the
 # table of what each operation does to memory (SPEC.md STDOBL-044 to 055).
