@@ -41,6 +41,7 @@ using detail::recognizer::LoopClauses;
 using detail::recognizer::matching_brace;
 using detail::recognizer::matching_parenthesis;
 using detail::recognizer::mem_initializers_end;
+using detail::recognizer::past_attributes;
 using detail::recognizer::Recognizer;
 using detail::recognizer::record_unchecked_clauses;
 using detail::recognizer::report;
@@ -100,40 +101,6 @@ bool declaration_prefix(const std::vector<Token>& tokens, std::size_t first, std
             angles = angles > 2 ? angles - 2 : 0;
     }
     return true;
-}
-
-// The first token after the attributes that lead the declaration at `first`:
-// `[[...]]`, `__attribute__((...))`, `__declspec(...)` and `alignas(...)`, in
-// any number and order. Attributes keep their C++ placement and meaning
-// (GRAMMAR.md 40), so neither their words nor their parentheses are read as
-// the declaration's.
-std::size_t past_attributes(const std::vector<Token>& tokens, std::size_t first) {
-    std::size_t at = first;
-    while (at + 1 < tokens.size()) {
-        if (tokens[at].is_punctuator("[") && tokens[at + 1].is_punctuator("[")) {
-            std::size_t depth = 0;
-            std::size_t close = at;
-            for (; close < tokens.size(); ++close) {
-                if (tokens[close].is_punctuator("["))
-                    ++depth;
-                else if (tokens[close].is_punctuator("]") && --depth == 0)
-                    break;
-            }
-            if (close >= tokens.size() || !tokens[close - 1].is_punctuator("]"))
-                return at;
-            at = close + 1;
-        } else if ((tokens[at].is_identifier("__attribute__") || tokens[at].is_identifier("__declspec") ||
-                    tokens[at].is_identifier("alignas")) &&
-                   tokens[at + 1].is_punctuator("(")) {
-            const std::size_t close = matching_parenthesis(tokens, at + 1);
-            if (close >= tokens.size())
-                return at;
-            at = close + 1;
-        } else {
-            return at;
-        }
-    }
-    return at;
 }
 
 } // namespace

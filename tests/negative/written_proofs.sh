@@ -168,6 +168,29 @@ if grep -q "unknown type name\|error: expected" "$run/proof_forms.log"; then
     exit 1
 fi
 
+# A proof concludes once and has no other clause, and a Law has premises and a
+# conclusion. Each clause too many is one error where it stands, whatever stands
+# around it, and a proof with a body is never told that it needs one.
+refuse proof_clauses
+while IFS='|' read -r place reason; do
+    if ! grep -qF "proof_clauses.cpp:$place: error [cppl-syntax]: $reason" "$run/proof_clauses.log"; then
+        echo "a clause too many was not refused at $place: $reason" >&2
+        cat "$run/proof_clauses.log" >&2
+        exit 1
+    fi
+done <<'REASONS'
+5:5|use one 'proves' clause; combine conjoined predicates with '&&' (SPEC.md CONTRACT-003, CONTRACT-024)
+12:5|a proof declaration has no 'decreases' clause
+18:5|a proof declaration has no 'invariant' clause
+26:5|a proof declaration has no 'ensures' clause
+32:5|a Law has only 'expects' and 'proves' clauses
+REASONS
+if [ "$(grep -c ': error ' "$run/proof_clauses.log")" -ne 5 ]; then
+    echo "a clause too many was refused for another reason too" >&2
+    cat "$run/proof_clauses.log" >&2
+    exit 1
+fi
+
 # SPEC: EDGECASE-083
 # Circular evidence is not evidence.
 refuse cyclic_proofs
@@ -186,7 +209,8 @@ grep -q "repeated_clauses.cpp:18:5: error.*use one 'proves' clause; combine conj
     "$run/repeated_clauses.log"
 grep -q "repeated_clauses.cpp:24:5: error.*use one 'invariant' clause; combine conjoined predicates with '&&'" \
     "$run/repeated_clauses.log"
-grep -q "repeated_clauses.cpp:33:5: error.*use one 'decreases' clause; combine conjoined predicates with '&&'" \
+# Conjoined, two measures would be one Boolean, which is no measure.
+grep -qF "repeated_clauses.cpp:33:5: error [cppl-syntax]: use one 'decreases' clause; list the components of a lexicographic measure in it, as in 'decreases (outer, inner)' (SPEC.md CONTRACT-003, TERMINATION-004)" \
     "$run/repeated_clauses.log"
 grep -q "use one 'invariant' clause; combine conjoined predicates with '&&'" \
     "$run/repeated_clauses.log"

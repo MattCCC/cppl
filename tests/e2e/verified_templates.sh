@@ -324,9 +324,8 @@ int main() { return static_cast<int>(pick<4u>(0u) + pick<8u>(1u)); }
 CPP
 
 # An explicit instantiation instantiates the body in this unit, so the
-# specialization it names has a contract to discharge here. Clang's cursor API
-# exposes no cursor for the instantiation itself, so the specialization is
-# reached from a reference the projector emits into the analysis text alone.
+# specialization it names has a contract to discharge here. The body is found by
+# that contract, as every instantiated body is (clang/src/instantiations.cpp).
 # SPEC: TEMPLATE-001
 accept an_explicit_instantiation_is_checked 1 <<'CPP'
 template <unsigned N>

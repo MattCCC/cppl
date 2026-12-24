@@ -35,6 +35,11 @@ bool read_law(const TokenStream& stream, std::size_t index, diagnostics::Engine&
         return false;
     }
 
+    // `invariant` belongs to a function's or a loop's clauses. No C++ declarator
+    // is followed by such a word, so it is refused by name, as `decreases` is.
+    const auto clause_written = [&](std::size_t at) {
+        return tokens[at].is_identifier("invariant") ? std::optional{ClauseKind::Invariant} : clause_kind(tokens[at]);
+    };
     const bool draft = mode == RecognitionMode::Draft;
     const auto head = [&] {
         law.name = std::string(tokens[index + 1].text);
@@ -48,7 +53,7 @@ bool read_law(const TokenStream& stream, std::size_t index, diagnostics::Engine&
     };
 
     std::size_t cursor = close + 1;
-    if (cursor >= tokens.size() || !clause_kind(tokens[cursor]).has_value()) {
+    if (cursor >= tokens.size() || !clause_written(cursor).has_value()) {
         // Still ordinary C++. A draft keeps where a clause would make it a Law.
         if (draft) {
             head();
@@ -61,7 +66,7 @@ bool read_law(const TokenStream& stream, std::size_t index, diagnostics::Engine&
     head();
 
     while (cursor < tokens.size()) {
-        const std::optional<ClauseKind> kind = clause_kind(tokens[cursor]);
+        const std::optional<ClauseKind> kind = clause_written(cursor);
         if (!kind.has_value()) {
             break;
         }
@@ -91,8 +96,11 @@ bool read_law(const TokenStream& stream, std::size_t index, diagnostics::Engine&
             report(engine, stream, tokens[cursor], diagnostics::Category::CpplSyntax,
                    "'" + std::string(tokens[cursor].text) + "' requires an expression");
         }
-        law.clauses.push_back(clause);
-        if (*kind == ClauseKind::Decreases) {
+        // Where an `invariant` stands among a Law's clauses says nothing more.
+        if (*kind != ClauseKind::Invariant) {
+            law.clauses.push_back(clause);
+        }
+        if (*kind == ClauseKind::Decreases || *kind == ClauseKind::Invariant) {
             report(engine, stream, tokens[cursor], diagnostics::Category::CpplSyntax,
                    "a Law has only 'expects' and 'proves' clauses");
         }

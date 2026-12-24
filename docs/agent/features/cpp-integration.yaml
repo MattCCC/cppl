@@ -95,6 +95,7 @@ implementation:
   frontend:
     - compiler/frontend/src/words.cpp
     - compiler/frontend/src/projection_declarations.cpp
+    - compiler/frontend/src/projection_paths.cpp
     - compiler/elaboration/src/elaborate_proofs.cpp
   driver:
     - compiler/driver/src/driver.cpp
@@ -138,6 +139,7 @@ tests:
     - tests/fixtures/standard_modes/provider.cpp
     - tests/fixtures/standard_modes/client.cpp
     - tests/fixtures/standard_modes/import.cpp
+    - tests/fixtures/function_instantiations.cpp
     - tests/fixtures/c_interop/bridge.h
     - tests/fixtures/c_interop/bridge.cpp
     - tests/fixtures/c_interop/client.c
@@ -154,6 +156,10 @@ tests:
     - tools/cppl-vir/examples/ffi.json
   negative:
     - tests/fixtures/standard_modes/keyword.cpp
+    - tests/negative/bracketed_declarators.sh
+    - tests/fixtures/negative/function_instantiations/false_at_one_argument.cpp
+    - tests/fixtures/negative/function_instantiations/false_contracts.cpp
+    - tests/fixtures/negative/function_instantiations/refined_arguments.cpp
     - tests/fixtures/c_interop/invalid_c23.h
     - tests/negative/c_interop.sh
     - tests/fixtures/negative/ffi_assembly_jump.cpp

@@ -21,6 +21,7 @@ namespace cppl::frontend {
 using detail::recognizer::at_declaration_start;
 using detail::recognizer::first_module_import;
 using detail::recognizer::Recognizer;
+using detail::recognizer::tokens_span;
 
 namespace {
 
@@ -86,11 +87,12 @@ std::size_t skip_back_over_linkage(const std::vector<Token>& tokens, std::size_t
     return index;
 }
 
-// The `__attribute__` or `__declspec` of the GNU or Microsoft attribute ending
-// just before `index`, `__attribute__((visibility("hidden")))` or
-// `__declspec(dllexport)`, or `index` when the tokens before it are not one. A
-// function exported with C linkage is often spelled with one.
-std::size_t skip_back_over_extension_attribute(const std::vector<Token>& tokens, std::size_t index) {
+// The word of the specifier ending just before `index` with an operand in
+// parentheses, or `index` when the tokens before it are not one: a GNU or
+// Microsoft attribute, `__attribute__((visibility("hidden")))` or
+// `__declspec(dllexport)`, as a function exported with C linkage is often
+// spelled with, or a constructor's `explicit (sizeof(T) > 1)`.
+std::size_t skip_back_over_specifier_operand(const std::vector<Token>& tokens, std::size_t index) {
     if (index < 3 || !tokens[index - 1].is_punctuator(")")) {
         return index;
     }
@@ -99,12 +101,13 @@ std::size_t skip_back_over_extension_attribute(const std::vector<Token>& tokens,
         if (tokens[scan].is_punctuator(")")) {
             ++depth;
         } else if (tokens[scan].is_punctuator("(") && --depth == 0) {
-            const bool attribute = scan > 0 && (tokens[scan - 1].is_identifier("__attribute__") ||
-                                                tokens[scan - 1].is_identifier("__declspec"));
-            return attribute ? scan - 1 : index;
+            const bool specifier = scan > 0 && (tokens[scan - 1].is_identifier("__attribute__") ||
+                                                tokens[scan - 1].is_identifier("__declspec") ||
+                                                tokens[scan - 1].is_identifier("explicit"));
+            return specifier ? scan - 1 : index;
         }
         if (scan == 0) {
-            return index; // unbalanced: not an attribute after all
+            return index; // unbalanced: not a specifier after all
         }
     }
 }
@@ -131,7 +134,7 @@ std::size_t specifiers_start(const std::vector<Token>& tokens, std::size_t index
         }
         if (const std::size_t skipped =
                 std::min({skip_back_over_attribute(tokens, index), skip_back_over_linkage(tokens, index),
-                          skip_back_over_extension_attribute(tokens, index)});
+                          skip_back_over_specifier_operand(tokens, index)});
             skipped != index) {
             index = skipped;
             continue;
@@ -276,30 +279,6 @@ std::size_t matching_parenthesis(const std::vector<Token>& tokens, std::size_t o
     return tokens.size();
 }
 
-// The `>` closing the argument list opened at `open`.
-//
-// Angle brackets are not self-delimiting in C++, so this stops at a token that
-// cannot appear inside an argument list rather than scanning to end of file.
-// It is only ever used to find where a declarator's parameter list begins;
-// which specialization the arguments denote is Clang's to resolve.
-std::size_t matching_angle_bracket(const std::vector<Token>& tokens, std::size_t open) {
-    std::size_t depth = 0;
-    for (std::size_t index = open; index < tokens.size(); ++index) {
-        if (tokens[index].is_punctuator("<")) {
-            ++depth;
-        } else if (tokens[index].is_punctuator(">")) {
-            --depth;
-            if (depth == 0) {
-                return index;
-            }
-        } else if (tokens[index].is_punctuator(";") || tokens[index].is_punctuator("{") ||
-                   tokens[index].kind == TokenKind::EndOfFile) {
-            break;
-        }
-    }
-    return tokens.size();
-}
-
 std::size_t matching_bracket(const std::vector<Token>& tokens, std::size_t open) {
     std::size_t depth = 0;
     for (std::size_t index = open; index < tokens.size(); ++index) {
@@ -354,6 +333,16 @@ bool is_specification_clause(const Token& token) {
     return clause_kind(token).has_value() || token.is_identifier("invariant");
 }
 
+std::size_t past_clauses_and_body(const std::vector<Token>& tokens, std::size_t at) {
+    while (at + 1 < tokens.size() && is_specification_clause(tokens[at]) && tokens[at + 1].is_punctuator("(")) {
+        at = matching_parenthesis(tokens, at + 1) + 1;
+    }
+    if (at < tokens.size() && tokens[at].is_punctuator("{")) {
+        at = matching_brace(tokens, at);
+    }
+    return std::min(at + 1, tokens.size());
+}
+
 } // namespace detail::recognizer
 
 namespace {
@@ -371,7 +360,11 @@ std::optional<std::string> out_of_sequence(ClauseKind kind, const std::vector<Cl
         rule;
     const bool repeatable = kind == ClauseKind::Expects || kind == ClauseKind::Ensures;
     if (!repeatable && std::ranges::contains(seen, kind)) {
-        return "use one '" + describe(kind) + "' clause; combine conjoined predicates with '&&'" + rule;
+        // A measure is compared component by component, never conjoined.
+        return kind == ClauseKind::Decreases
+                   ? "use one 'decreases' clause; list the components of a lexicographic measure in it, as in "
+                     "'decreases (outer, inner)' (SPEC.md CONTRACT-003, TERMINATION-004)"
+                   : "use one '" + describe(kind) + "' clause; combine conjoined predicates with '&&'" + rule;
     }
     if (std::ranges::contains(seen, ClauseKind::Decreases)) {
         return "'" + describe(kind) + "' must precede 'decreases'" + order;
@@ -421,38 +414,39 @@ std::vector<MeasureComponent> measure_components(const TokenStream& stream, cons
     const std::vector<Token>& tokens = stream.tokens();
     const auto first = std::ranges::lower_bound(tokens, clause.expression.offset, {},
                                                 [](const Token& token) { return token.span.offset; });
+    const auto past = std::ranges::partition_point(first, tokens.end(), [&](const Token& token) {
+        return token.kind != TokenKind::EndOfFile && token.span.end() <= clause.expression.end();
+    });
+    const auto last = static_cast<std::size_t>(past - tokens.begin());
     std::vector<MeasureComponent> components;
-    std::optional<std::size_t> start;
-    std::size_t end = clause.expression.offset;
-    std::size_t depth = 0;
-    const auto close = [&] {
+    std::size_t start = static_cast<std::size_t>(first - tokens.begin());
+    const auto close = [&](std::size_t end) {
         MeasureComponent component;
-        if (start.has_value()) {
-            component.expression = source::ByteSpan{tokens[*start].span.offset, end - tokens[*start].span.offset};
-            component.location = stream.location_of(tokens[*start]);
+        if (start < end) {
+            component.expression = tokens_span(tokens[start], tokens[end - 1]);
+            component.location = stream.location_of(tokens[start]);
         }
         components.push_back(component);
-        start.reset();
+        start = end + 1;
     };
-    for (auto token = first; token != tokens.end() && token->span.end() <= clause.expression.end(); ++token) {
-        if (token->kind == TokenKind::EndOfFile) {
-            break;
+    // A comma inside brackets or template arguments separates no components. No
+    // comparison is a measure, unless it is a condition, so `f<a, b>(c)` is one
+    // component and never two that compare (SPEC.md TERMINATION-005).
+    bool condition = false;
+    for (std::size_t at = start; at < last; ++at) {
+        const Token& token = tokens[at];
+        if (token.is_punctuator(",")) {
+            close(at);
+            condition = false;
+        } else if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
+            at = detail::templates::bracket_end(tokens, at).value_or(last) - 1;
+        } else if (const std::optional<std::size_t> end =
+                       detail::templates::arguments_end(tokens, at, last, condition)) {
+            at = *end - 1;
         }
-        if (depth == 0 && token->is_punctuator(",")) {
-            close();
-            continue;
-        }
-        if (token->is_punctuator("(") || token->is_punctuator("[") || token->is_punctuator("{")) {
-            ++depth;
-        } else if ((token->is_punctuator(")") || token->is_punctuator("]") || token->is_punctuator("}")) && depth > 0) {
-            --depth;
-        }
-        if (!start.has_value()) {
-            start = static_cast<std::size_t>(token - tokens.begin());
-        }
-        end = token->span.end();
+        condition = condition || token.is_punctuator("?");
     }
-    close();
+    close(last);
     return components;
 }
 

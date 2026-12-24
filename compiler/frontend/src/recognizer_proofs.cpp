@@ -6,6 +6,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
 #include "recognizer_state.hpp"
+#include "template_headers.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -28,7 +29,8 @@ namespace {
 // its bytes go to Clang through the projection, which is what keeps C++
 // expression meaning in one place (SPEC.md 7.3, ARCHITECTURE.md 7). A `<`
 // directly after a mathematical type word, as in `@Sized<@Z, n>`, opens a type
-// argument list, so a comma before its closing `>` separates nothing.
+// argument list, so a comma before its closing `>` separates nothing. Nor does
+// one among the arguments of a template, `static_cast<std::pair<int, int>>(x)`.
 bool read_proof_arguments(const TokenStream& stream, std::size_t open, std::size_t close, diagnostics::Engine& engine,
                           std::vector<ProofArgument>& arguments) {
     const std::vector<Token>& tokens = stream.tokens();
@@ -59,6 +61,9 @@ bool read_proof_arguments(const TokenStream& stream, std::size_t open, std::size
                     return false;
                 }
                 --depth;
+            } else if (depth == 0 && angles == 0) {
+                // Two arguments may compare, as in `p(a < b, c > (d))`.
+                index = detail::templates::arguments_end(tokens, index, close, true).value_or(index + 1) - 1;
             }
             continue;
         }
@@ -854,28 +859,32 @@ bool try_proof(const TokenStream& stream, std::size_t index, diagnostics::Engine
     };
     // A proof states its premises in its proposition and constructs its
     // evidence, so a clause or a qualifier of a law is refused by name and
-    // never reaches Clang (GRAMMAR.md 4).
+    // never reaches Clang (GRAMMAR.md 4). No C++ declarator is followed by a
+    // clause word.
+    const auto refuse_clause = [&](std::size_t at) {
+        const std::string word(tokens[at].text);
+        if (word == "proves") {
+            report(engine, stream, tokens[at], diagnostics::Category::CpplSyntax,
+                   "use one 'proves' clause; combine conjoined predicates with '&&' (SPEC.md CONTRACT-003, "
+                   "CONTRACT-024)");
+            return;
+        }
+        report(engine, stream, tokens[at], diagnostics::Category::CpplSyntax,
+               "a proof declaration has no '" + word + "' clause",
+               word == "expects" ? "state the premise in the proposition, as in 'proves (P ==> Q)', or declare a law, "
+                                   "whose 'expects' clauses are its premises"
+                                 : "a proof states one proposition, in its 'proves' clause (GRAMMAR.md 4)");
+    };
     const bool trusted = index > 0 && tokens[index - 1].is_identifier("trusted");
-    if (close + 1 < tokens.size() && (trusted || tokens[close + 1].is_identifier("expects"))) {
+    if (close + 1 < tokens.size() &&
+        (trusted || (is_specification_clause(tokens[close + 1]) && !tokens[close + 1].is_identifier("proves")))) {
         if (trusted) {
             report(engine, stream, tokens[index - 1], diagnostics::Category::CpplSyntax, "a proof is never trusted",
                    "a proposition assumed without proof is a 'trusted law ... ;' (SPEC.md 27)");
         } else {
-            report(engine, stream, tokens[close + 1], diagnostics::Category::CpplSyntax,
-                   "a proof declaration has no 'expects' clause",
-                   "state the premise in the proposition, as in 'proves (P ==> Q)', or declare a law, whose "
-                   "'expects' clauses are its premises");
+            refuse_clause(close + 1);
         }
-        std::size_t end = close + 1;
-        while (end + 1 < tokens.size() &&
-               (tokens[end].is_identifier("expects") || tokens[end].is_identifier("proves")) &&
-               tokens[end + 1].is_punctuator("(")) {
-            end = matching_parenthesis(tokens, end + 1) + 1;
-        }
-        if (end < tokens.size() && tokens[end].is_punctuator("{")) {
-            end = matching_brace(tokens, end);
-        }
-        next_index = std::min(end + 1, tokens.size());
+        next_index = past_clauses_and_body(tokens, close + 1);
         return true;
     }
     if (close >= tokens.size() || close + 1 >= tokens.size() || !tokens[close + 1].is_identifier("proves")) {
@@ -911,20 +920,25 @@ bool try_proof(const TokenStream& stream, std::size_t index, diagnostics::Engine
         proof.proposition_location = stream.location_of(tokens[proves]);
     };
 
-    if (proves_close + 1 >= tokens.size() || !tokens[proves_close + 1].is_punctuator("{")) {
-        report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax, "a proof declaration has a body",
-               "a proof constructs evidence, so it ends with '{ ... }' rather than ';'");
+    const std::size_t body_open = proves_close + 1;
+    if (body_open >= tokens.size() || !tokens[body_open].is_punctuator("{")) {
+        const bool clause = body_open < tokens.size() && is_specification_clause(tokens[body_open]);
+        if (clause) {
+            refuse_clause(body_open);
+        } else {
+            report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax, "a proof declaration has a body",
+                   "a proof constructs evidence, so it ends with '{ ... }' rather than ';'");
+        }
         if (draft) {
             head();
             claim();
             proof.range.span = tokens_span(tokens[index], tokens[proves_close]);
             proof.completeness = Completeness::AwaitingBody;
         }
-        next_index = proves_close + 1;
+        next_index = clause ? past_clauses_and_body(tokens, body_open) : body_open;
         return true;
     }
 
-    const std::size_t body_open = proves_close + 1;
     const std::size_t body_close = matching_brace(tokens, body_open);
     if (body_close >= tokens.size()) {
         report(engine, stream, tokens[body_open], diagnostics::Category::CpplSyntax, "unterminated proof body");

@@ -214,6 +214,9 @@ covered	builtin_expect/through_pointer.cpp	negative/builtin_expect/through_point
 covered	builtin_expect/unfollowed_construct.cpp	negative/builtin_expect/unfollowed_construct.cpp	negative/builtin_expect.sh	-	-
 covered	builtin_expect/virtual_call.cpp	negative/builtin_expect/virtual_call.cpp	negative/builtin_expect.sh	-	-
 covered	converted_negations.cpp	negative/converted_negations.cpp	e2e/builtin_expect.sh	-	-
+covered	bracketed_declarators.cpp	negative/bracketed_declarators/return_types.cpp	negative/bracketed_declarators.sh	-	-
+covered	function_instantiations.cpp	negative/function_instantiations/false_contracts.cpp	negative/bracketed_declarators.sh	-	-
+covered	template_argument_commas.cpp	negative/template_argument_commas/measures.cpp	negative/bracketed_declarators.sh	-	-
 covered	sum_type_operations.cpp	negative/sum_stale_payload.cpp	negative/sum_type_operations.sh	-	-
 covered	expected_operations.cpp	negative/sum_value_of_error.cpp	negative/sum_type_operations.sh	-	-
 covered	contradiction.cpp	negative/contradiction_structured_goal_satisfiable.cpp	negative/contradictions.sh	-	-

@@ -109,6 +109,8 @@ implementation:
   frontend:
     - compiler/frontend/include/cppl/frontend/syntax.hpp
     - compiler/frontend/src/recognizer_functions.cpp
+    - compiler/frontend/src/recognizer_declarators.cpp
+    - compiler/frontend/src/template_headers.cpp
     - compiler/frontend/src/projection_declarations.cpp
     - compiler/frontend/src/projector.hpp
   clang:
@@ -157,7 +159,14 @@ tests:
     - tests/fixtures/post_state_calls.cpp
     - tests/fixtures/member_specifiers.cpp
     - tests/fixtures/member_forms_cxx23.cpp
+    - tests/fixtures/bracketed_declarators.cpp
   negative:
+    - tests/negative/bracketed_declarators.sh
+    - tests/fixtures/negative/bracketed_declarators/loop_keyword.cpp
+    - tests/fixtures/negative/bracketed_declarators/names.cpp
+    - tests/fixtures/negative/bracketed_declarators/return_types.cpp
+    - tests/fixtures/negative/bracketed_declarators/scopes.cpp
+    - tests/fixtures/negative/bracketed_declarators/specializations.cpp
     - tests/negative/verified_methods.sh
     - tests/fixtures/negative/methods_false_postcondition.cpp
     - tests/fixtures/negative/methods_stale_member_after_call.cpp

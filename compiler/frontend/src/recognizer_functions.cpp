@@ -19,6 +19,22 @@
 
 namespace cppl::frontend {
 
+namespace {
+
+using detail::recognizer::past_attributes;
+
+// The tokens from `from` to `to` without the attributes among them, each
+// followed by a space.
+std::string spelled_without_attributes(const std::vector<Token>& tokens, std::size_t from, std::size_t to) {
+    std::string text;
+    for (std::size_t at = past_attributes(tokens, from); at < to; at = past_attributes(tokens, at + 1)) {
+        text += std::string(tokens[at].text) + ' ';
+    }
+    return text;
+}
+
+} // namespace
+
 namespace detail::recognizer {
 
 // `template T f<args>(params);` at namespace scope: an explicit instantiation
@@ -42,11 +58,15 @@ bool try_explicit_instantiation(const TokenStream& stream, const std::vector<Tok
     if (!name.has_value()) {
         return false;
     }
+    const std::size_t parameters = declarator_parameters(tokens, *name);
+    if (parameters >= tokens.size() || !tokens[parameters].is_punctuator("(")) {
+        return false;
+    }
     // The declaration ends at the first `;` outside any bracket. A definition
     // would have a body instead, which is not an explicit instantiation.
     std::size_t depth = 0;
     std::size_t end = tokens.size();
-    for (std::size_t cursor = *name; cursor < tokens.size(); ++cursor) {
+    for (std::size_t cursor = parameters; cursor < tokens.size(); ++cursor) {
         const Token& token = tokens[cursor];
         if (token.is_punctuator("(") || token.is_punctuator("[")) {
             ++depth;
@@ -65,22 +85,18 @@ bool try_explicit_instantiation(const TokenStream& stream, const std::vector<Tok
     if (end == tokens.size()) {
         return false;
     }
-    // The id-expression runs from the qualified name to the parameter list.
-    std::size_t parameters = tokens.size();
-    for (std::size_t cursor = *name; cursor < end; ++cursor) {
-        if (tokens[cursor].is_punctuator("(")) {
-            parameters = cursor;
-            break;
-        }
-    }
-    if (parameters == tokens.size()) {
-        return false;
-    }
     const std::size_t start = qualified_name_start(tokens, *name);
+    const std::size_t arguments = declarator_name_end(tokens, *name);
+    const std::size_t past = declarator_id_end(tokens, *name);
     instantiation.function_name = declarator_name_text(tokens, *name);
     instantiation.location = stream.location_of(tokens[*name]);
     instantiation.id_expression =
-        source::ByteSpan{tokens[start].span.offset, tokens[parameters].span.offset - tokens[start].span.offset};
+        source::ByteSpan{tokens[start].span.offset, tokens[past - 1].span.end() - tokens[start].span.offset};
+    instantiation.states_arguments = past > arguments && !tokens[arguments + 1].is_punctuator(">");
+    if (start == *name) {
+        instantiation.before_name = spelled_without_attributes(tokens, index + 1, *name);
+        instantiation.after_name = spelled_without_attributes(tokens, past, end);
+    }
     instantiation.insertion_offset = tokens[end].span.end();
     instantiation.insertion_line = tokens[end].line;
     next_index = end + 1;
@@ -246,13 +262,8 @@ std::size_t mem_initializers_end(const std::vector<Token>& tokens, std::size_t f
     std::size_t cursor = from;
     while (cursor < tokens.size()) {
         while (cursor < tokens.size() && !tokens[cursor].is_punctuator("(") && !tokens[cursor].is_punctuator("{")) {
-            if (tokens[cursor].is_punctuator("<")) {
-                cursor = matching_angle_bracket(tokens, cursor);
-                if (cursor >= tokens.size()) {
-                    return tokens.size();
-                }
-            }
-            ++cursor;
+            cursor = tokens[cursor].is_punctuator("<") ? templates::list_end(tokens, cursor).value_or(tokens.size())
+                                                       : cursor + 1;
         }
         if (cursor >= tokens.size()) {
             return tokens.size();

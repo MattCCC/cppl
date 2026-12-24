@@ -552,8 +552,10 @@ retain the formal connective/intrinsic identity separately.
 
 A probe may also exist to make an entity *reachable* rather than to ask a
 question about one. An explicit instantiation instantiates a body in this unit,
-but Clang's cursor API exposes no cursor for the instantiation, so nothing would
-reach the specialization that now has a contract to discharge.
+which is found by the contract it names as every instantiated body is. But
+Clang's cursor API exposes no cursor for the instantiation itself, so nothing
+would read the specialization as it is written there, with its template
+arguments.
 
 **[ARCH-PROBE-005]** Where a C++ entity that must be verified is not reachable
 through Clang's cursor API, the projector MAY emit an analysis-only reference

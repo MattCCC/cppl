@@ -556,7 +556,8 @@ target_compile_definitions(unit_words_test PRIVATE
     CPPL_TEST_SPEC="${PROJECT_SOURCE_DIR}/docs/SPEC.md")
 
 cppl_add_unit_test(unit_recognizer_test unit/recognizer_test.cpp unit/recognizer_test_proofs.cpp
-                   unit/recognizer_test_contracts.cpp unit/recognizer_test_claims.cpp unit/recognizer_test_unsafe.cpp)
+                   unit/recognizer_test_contracts.cpp unit/recognizer_test_declarators.cpp
+                   unit/recognizer_test_claims.cpp unit/recognizer_test_unsafe.cpp)
 target_link_libraries(unit_recognizer_test PRIVATE cppl_frontend cppl_diagnostics)
 
 # Objective-C's own `@` and containers in an Objective-C++ unit, and C++
@@ -1244,6 +1245,7 @@ cppl_add_script_test(e2e_pointer_clauses e2e/pointer_clauses.sh $<TARGET_FILE:cp
 cppl_add_script_test(e2e_builtin_expect e2e/builtin_expect.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_builtin_expect negative/builtin_expect.sh)
 cppl_add_script_test(e2e_clause_placement e2e/clause_placement.sh)
+cppl_add_script_test(negative_bracketed_declarators negative/bracketed_declarators.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_entry_values negative/entry_values.sh)
 cppl_add_script_test(e2e_bit_fields e2e/bit_fields.sh)
 cppl_add_script_test(e2e_bit_field_bindings e2e/bit_field_bindings.sh)

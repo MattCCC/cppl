@@ -35,8 +35,6 @@ bool at_declaration_start(const std::vector<Token>& tokens, std::size_t index, D
 
 std::size_t matching_parenthesis(const std::vector<Token>& tokens, std::size_t open);
 
-std::size_t matching_angle_bracket(const std::vector<Token>& tokens, std::size_t open);
-
 std::size_t matching_bracket(const std::vector<Token>& tokens, std::size_t open);
 
 std::size_t matching_brace(const std::vector<Token>& tokens, std::size_t open);
@@ -44,6 +42,9 @@ std::size_t matching_brace(const std::vector<Token>& tokens, std::size_t open);
 std::optional<ClauseKind> clause_kind(const Token& token);
 
 bool is_specification_clause(const Token& token);
+
+// The token past the clauses from `at` on and the body or `;` after them.
+std::size_t past_clauses_and_body(const std::vector<Token>& tokens, std::size_t at);
 
 inline void report(diagnostics::Engine& engine, const source::SourceLocation& location, diagnostics::Category category,
                    std::string message, std::string note = {}) {
@@ -103,6 +104,8 @@ bool names_a_scope(const std::vector<Token>& tokens, std::size_t index);
 
 bool is_specifier(const std::vector<Token>& tokens, std::size_t index, std::string_view word);
 
+bool is_keyword(const Token& token);
+
 // The decl-specifiers C++ admits after a type name, before the declarator:
 // `verified const c{};` and `verified static s;` declare variables of a type
 // named `verified`, and `verified constexpr f();` a function returning one.
@@ -113,7 +116,15 @@ inline constexpr auto kSpecifiersAfterType = std::to_array<std::string_view>(
 // Defined in recognizer_declarators.cpp.
 bool is_one_of(const Token& token, std::span<const std::string_view> words);
 
+std::size_t past_attributes(const std::vector<Token>& tokens, std::size_t first);
+
 bool specifier_introduces_declaration(const std::vector<Token>& tokens, std::size_t index);
+
+std::size_t declarator_name_end(const std::vector<Token>& tokens, std::size_t name);
+
+std::size_t declarator_id_end(const std::vector<Token>& tokens, std::size_t name);
+
+std::size_t declarator_start(const std::vector<Token>& tokens, std::size_t name);
 
 std::size_t declarator_parameters(const std::vector<Token>& tokens, std::size_t name);
 
@@ -225,24 +236,12 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         return false;
     }
 
-    // An explicit specialization's declarator is `name<args>(...)`, so the
-    // parameter list opens after the arguments rather than after the name, and
-    // an operator function's opens after its operator: the `()` of
-    // `operator()` is its name, not its parameters.
-    const bool operator_function = tokens[*name].is_identifier("operator");
     // A conversion function names a type where an operator function names its
     // operator, and states no return type before its name: the type it
     // converts to is the type it returns, and the contract's `result` is a
     // value of it (SPEC.md CONSTRUCT-063).
-    const bool conversion = operator_function && conversion_function(tokens, *name);
-    std::size_t open = declarator_parameters(tokens, *name);
-    if (!operator_function && open < tokens.size() && tokens[open].is_punctuator("<")) {
-        const std::size_t arguments_close = matching_angle_bracket(tokens, open);
-        if (arguments_close >= tokens.size()) {
-            return false;
-        }
-        open = arguments_close + 1;
-    }
+    const bool conversion = tokens[*name].is_identifier("operator") && conversion_function(tokens, *name);
+    const std::size_t open = declarator_parameters(tokens, *name);
     if (open >= tokens.size() || !tokens[open].is_punctuator("(")) {
         return false;
     }
@@ -268,11 +267,14 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     // A constructor states no return type: its name is its class's, after
     // nothing but the specifiers a constructor admits, and its contract has no
     // `result` (SPEC.md CONTRACT-011, CLASS-004).
-    bool constructor = member && !class_name.empty() && tokens[*name].is_identifier(class_name) &&
-                       *name + 1 < tokens.size() && tokens[*name + 1].is_punctuator("(");
+    bool constructor = member && !class_name.empty() && tokens[*name].is_identifier(class_name);
     for (std::size_t specifier = type_start; constructor && specifier < *name; ++specifier) {
         constructor = tokens[specifier].is_identifier("explicit") || tokens[specifier].is_identifier("inline") ||
                       tokens[specifier].is_identifier("constexpr");
+        // `explicit (c)` states a condition (C++ [dcl.fct.spec]).
+        if (tokens[specifier].is_identifier("explicit") && tokens[specifier + 1].is_punctuator("(")) {
+            specifier = matching_parenthesis(tokens, specifier + 1);
+        }
     }
     // Nor does a destructor: its name is `~` and its class's, after the
     // specifiers a destructor admits (SPEC.md CONTRACT-012, CLASS-005).
@@ -283,7 +285,8 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         destructor = tokens[specifier].is_identifier("inline") || tokens[specifier].is_identifier("constexpr") ||
                      tokens[specifier].is_identifier("virtual");
     }
-    if (type_start >= *name && !constructor && !conversion) {
+    const std::size_t declarator = declarator_start(tokens, *name);
+    if (type_start >= declarator && !constructor && !conversion) {
         report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
                "a verified function states a return type before its name");
         return false;
@@ -291,7 +294,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     if (conversion) {
         type_start = *name + 1;
     }
-    const std::size_t type_end = conversion ? open : *name;
+    const std::size_t type_end = conversion ? open : declarator;
     std::optional<std::vector<source::ByteSpan>> specifiers =
         constructor || destructor ? std::vector<source::ByteSpan>{}
                                   : declaration_specifiers_among(stream, type_start, type_end, engine);

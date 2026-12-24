@@ -8,6 +8,7 @@
 #include "recognizer_state.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -97,6 +98,70 @@ std::optional<std::size_t> list_end(const std::vector<Token>& tokens, std::size_
         }
     }
     return std::nullopt;
+}
+
+std::optional<std::size_t> list_start(const std::vector<Token>& tokens, std::size_t close, std::size_t limit) {
+    if (close >= tokens.size() || (!tokens[close].is_punctuator(">") && !tokens[close].is_punctuator(">>"))) {
+        return std::nullopt;
+    }
+    const std::size_t first = close > limit ? close - limit : 0;
+    std::size_t depth = 0;
+    for (std::size_t past = close + 1; past > first; --past) {
+        const Token& token = tokens[past - 1];
+        if (closes(token)) {
+            const std::optional<std::size_t> start = bracket_start(tokens, past - 1, past - 1 - first);
+            if (!start.has_value()) {
+                return std::nullopt;
+            }
+            past = *start + 1;
+        } else if (opens(token) || token.is_punctuator(";")) {
+            return std::nullopt;
+        } else if (token.is_punctuator(">")) {
+            ++depth;
+        } else if (token.is_punctuator(">>")) {
+            depth += 2;
+        } else if (token.is_punctuator("<") && --depth == 0) {
+            return past - 1;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> arguments_end(const std::vector<Token>& tokens, std::size_t open, std::size_t end,
+                                         bool comparisons) {
+    constexpr auto casts =
+        std::to_array<std::string_view>({"const_cast", "dynamic_cast", "reinterpret_cast", "static_cast"});
+    constexpr auto operands = std::to_array<std::string_view>({"(", "[", "+", "-", "*", "&", "!", "~", "++", "--"});
+    const std::optional<std::size_t> past = list_end(tokens, open);
+    if (!past.has_value() || *past > end) {
+        return std::nullopt;
+    }
+    // The type of a cast follows its word, and no comparison ends at its `>`.
+    if (*past == end || (open > 0 && recognizer::is_one_of(tokens[open - 1], casts))) {
+        return past;
+    }
+    // A name or a literal after the `>` is the operand of a comparison, for
+    // none follows a list. Of the other tokens these alone may begin one.
+    const Token& next = tokens[*past];
+    if (next.kind != TokenKind::Punctuator) {
+        return std::nullopt;
+    }
+    if (std::ranges::find(operands, next.text) == operands.end()) {
+        return past;
+    }
+    // A type is no operand, `f<int, 3>(x)`, and a comparison may be the
+    // condition a `?` follows, `f < a ? 1 : 2, b > (x)`.
+    bool condition = false;
+    for (std::size_t at = open + 1; at + 1 < *past; ++at) {
+        if (opens(tokens[at])) {
+            at = bracket_end(tokens, at).value_or(*past) - 1;
+        } else if (recognizer::is_type_keyword(tokens[at]) && !opens(tokens[at + 1])) {
+            return past;
+        } else {
+            condition = condition || tokens[at].is_punctuator("?");
+        }
+    }
+    return comparisons || condition ? std::nullopt : past;
 }
 
 namespace {

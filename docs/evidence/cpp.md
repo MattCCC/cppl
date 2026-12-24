@@ -178,15 +178,27 @@ check both kinds, and two specializations whose arguments libclang reports
 alike, each against its own contract.
 
 An explicit instantiation, `template unsigned f<4u>(unsigned);`, instantiates
-the body in this unit, so the specialization it names is checked here. libclang
-exposes no cursor for the instantiation itself, so the specialization is reached
-the way every other one is -- from a reference to it -- which the projector
-emits into the analysis text alone. The runtime text keeps the instantiation the
-author wrote, and the reference reaches no object file. Each instantiation is
-its own specialization: a contract true at one argument and false at another is
-refused whichever order they are written in. `extern template` is an
-instantiation declaration rather than a definition, so it instantiates nothing
-here and is still reported as uninstantiated (TEMPLATE-001).
+the body in this unit, so the specialization it names is checked here, whether
+its arguments are written or deduced from the declared type, as in
+`template int g(int);`, and whether the name is in parentheses, is overloaded or
+names a member function template. The body is found by the contract it names, as
+every instantiated body is. libclang exposes no cursor for the instantiation,
+so where it names a function outside a class with template arguments, the
+projector emits a reference to the specialization, of the declared type, into
+the analysis text alone, and a refinement among those arguments is refused where
+it is written (STDMODEL-020). The runtime text keeps the instantiation the
+author wrote, and the reference reaches no object file. The arguments written
+for a member function template are not read, since its name may have no access
+where the reference stands: a refinement among them is not refused, and the body
+is verified at its base type. A reference by a qualified name does not state the
+declared type, whose names C++ looks up in the scope of that name. So
+`template int n::g<int>(int);` is refused where two templates `n::g` leave open
+which one is meant; written inside the namespace, or without its arguments, it
+is accepted. Each instantiation is its own specialization: a contract true at
+one argument and false at another is refused whichever order they are written in.
+`extern template` is an instantiation declaration rather than a definition, so
+it instantiates nothing here and is still reported as uninstantiated
+(TEMPLATE-001). `negative_bracketed_declarators` checks these forms.
 
 A variadic template is checked the same way, at each pack it is instantiated
 at (`SPEC.md` G.9). The body names its probes with each pack expanded,
