@@ -1901,6 +1901,11 @@ driver-verbose-questions-quiet	compiler/driver/src/arguments.cpp	joined_language
 driver-verbose-preprocessing	compiler/driver/src/driver.cpp	if (detail::verbose(options)) {	if (false && detail::verbose(options)) {	^negative_analysis_options$
 analysis-configuration-found-once	compiler/driver/src/target.cpp	if (!names_configuration) {	if (true || !names_configuration) {	^negative_analysis_options$
 analysis-response-file-refused	compiler/driver/src/driver.cpp	if (response.has_value()) {	if (false) {	^negative_analysis_options$
+analysis-nested-response-file	compiler/driver/src/target.cpp	if (file != job.end())	if (false && file != job.end())	^negative_analysis_options$
+analysis-nested-response-file-sought	compiler/driver/src/target.cpp	return arg.contains('@');	return arg.starts_with('@');	^negative_analysis_options$
+analysis-nested-response-file-configured	compiler/driver/src/target.cpp	const bool hands_on = named || !target.configuration_files.empty();	const bool hands_on = named;	^negative_analysis_options$
+analysis-nested-response-file-unanswered	compiler/driver/src/target.cpp	return std::unexpected("could not check whether Clang's compile job reads a response file");	static_cast<void>(jobs);	^negative_analysis_options$
+analysis-question-unused-arguments	compiler/driver/src/target.cpp	{"-Qunused-arguments", "-x", source_type(language), action, "-###", probe.string()}	{"-x", source_type(language), action, "-###", probe.string()}	^negative_analysis_options$
 counterexample-implication-unknown	compiler/automation/src/model.cpp	return premise == Truth::True && conclusion == Truth::False ? Truth::False : Truth::Unknown;	return conclusion == Truth::False ? Truth::False : Truth::Unknown;	^unit_counterexample_test$
 counterexample-disjunction-unknown	compiler/automation/src/model.cpp	return left == Truth::False && right == Truth::False ? Truth::False : Truth::Unknown;	return right == Truth::False ? Truth::False : Truth::Unknown;	^unit_counterexample_test$
 counterexample-instances-sampled	compiler/automation/src/model.cpp	Truth result = covered ? exhausts : Truth::Unknown;	Truth result = covered || !whole ? exhausts : Truth::Unknown;	^unit_counterexample_test$
