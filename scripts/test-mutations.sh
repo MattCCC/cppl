@@ -3536,6 +3536,9 @@ replay-terminal-goal	tools/formal/replay_driver.ml	if goal <> PImp (PFalse, PFal
 replay-terminal-successor	tools/formal/replay_driver.ml	Form [Atom "ref"; Atom "0"]; Form [Atom "nat_lit"; Atom "1"]	Form [Atom "ref"; Atom "0"]; Form [Atom "nat_lit"; Atom "0"]	^formal_coq_typed_replay_boundary$
 replay-terminal-chain	tools/formal/replay_driver.ml	Form [Atom "ctor"; Atom "1"; t; Form [Atom "ref"; Atom "0"]]	Form [Atom "ctor"; Atom "0"; t]	^formal_coq_typed_replay_boundary$
 replay-terminal-terms	tools/formal/replay_driver.ml	EdgeInstance ([], nat (Atom i), Stdlib.List.map term ts)	EdgeInstance ([], nat (Atom i), Stdlib.List.rev_map term ts)	^formal_coq_typed_replay_boundary$
+replay-terminal-closed-term	tools/formal/replay_driver.ml	when Stdlib.List.mem tag operations ->	when slotted w && Stdlib.List.mem tag operations ->	^formal_coq_typed_replay_boundary$
+replay-terminal-closed-relation	tools/formal/replay_driver.ml	("eq" | "heq" | "lt" | "le" | "contains" as tag) :: s :: kids) ->	("eq" | "heq" | "lt" | "le" | "contains" as tag) :: s :: kids) when slotted w ->	^formal_coq_typed_replay_boundary$
+replay-terminal-closed-successor	tools/formal/replay_driver.ml	Form [Atom "ctor"; s; t; x] when not (slotted t) ->	Form [Atom "ctor"; s; t; x] when slotted x && not (slotted t) ->	^formal_coq_typed_replay_boundary$
 replay-quotient-check	tools/formal/replay_driver.ml	if not (quotient_check quotients	if false && not (quotient_check quotients	^formal_coq_typed_replay_boundary$
 replay-quotient-relation	tools/formal/replay_driver.ml	SAtom (relation x, operands)	SAtom (intern (head tag (Atom "0") 2), operands)	^formal_coq_typed_replay_boundary$
 replay-quotient-lifts	tools/formal/replay_driver.ml	(lifts (conclusion :: given))	[]	^formal_coq_typed_replay_boundary$
@@ -3543,6 +3546,15 @@ replay-quotient-exempt	tools/formal/replay_driver.ml	let exemptable = not (	let 
 replay-quotient-canonical	tools/formal/replay_driver.ml	-> Form [Atom "#quot"; canonical.(j)] |	-> Form [Atom "#quot"; Atom (Stdlib.string_of_int j)] |	^formal_coq_typed_replay_boundary$
 replay-quotient-admitted	tools/formal/replay_driver.ml	Stdlib.List.for_all admitted (conclusion :: given)	true	^formal_coq_typed_replay_boundary$
 replay-quotient-forged	tools/formal/replay_driver.ml	Stdlib.List.exists (mentions "quotient_eq")	Stdlib.List.exists (mentions "#none")	^formal_coq_typed_replay_boundary$
+replay-quotient-places	tools/formal/replay_driver.ml	quotient_places entries ctx (conclusion :: given);	quotient_places entries ctx [conclusion];	^formal_coq_typed_replay_boundary$
+replay-quotient-operand	tools/formal/replay_driver.ml	Stdlib.List.iter (observed env) kids	Stdlib.List.iter (place env) kids	^formal_coq_typed_replay_boundary$
+replay-quotient-body	tools/formal/replay_driver.ml	observed (Stdlib.List.fold_left bind env ts) b	place (Stdlib.List.fold_left bind env ts) b	^formal_coq_typed_replay_boundary$
+replay-quotient-arm	tools/formal/replay_driver.ml	observed (Stdlib.List.append env [Form [Atom "field"]]) b	place (Stdlib.List.append env [Form [Atom "field"]]) b	^formal_coq_typed_replay_boundary$
+replay-quotient-called	tools/formal/replay_driver.ml	Form (Atom "call" :: s :: _) when bound env s <> None -> raise Misaligned	Form (Atom "call" :: s :: _) when bound env s <> None -> ()	^formal_coq_typed_replay_boundary$
+replay-quotient-compared	tools/formal/replay_driver.ml	if value env a <> value env b then raise Misaligned;	if false && value env a <> value env b then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-quotient-choice	tools/formal/replay_driver.ml	if value env b <> q then raise Misaligned;	if false && value env b <> q then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-quotient-parameter	tools/formal/replay_driver.ml	if q <> None && Stdlib.List.nth_opt params i <> q then	if false && Stdlib.List.nth_opt params i <> q then	^formal_coq_typed_replay_boundary$
+replay-quotient-binder	tools/formal/replay_driver.ml	if named env t then raise Misaligned;	if false && named env t then raise Misaligned;	^formal_coq_typed_replay_boundary$
 replay-quotient-readings	tools/formal/replay_driver.ml	Form (Atom ("law" | "numeric") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	Form (Atom "law" :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	^formal_coq_typed_replay_boundary$
 replay-quotient-scalar	tools/formal/replay_driver.ml	Form (Atom ("law" | "numeric") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	Form (Atom ("law" | "numeric" | "scalar") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	^formal_coq_typed_replay_boundary$
 resource-reference-unrecorded-refused	compiler/driver/src/resource_gate.cpp	if (!capture_resource_check(*decoded, evidence, verdict)) {	if (!capture_resource_check(*decoded, evidence, verdict) && false) {	^formal_resource_reference$

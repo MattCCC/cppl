@@ -187,6 +187,19 @@ induction "(fn 0 $peano (prop 0))" "$(p "(ctor 0 $peano)") (all 0 $peano (imp 0 
     "(all 0 $peano $(p '(ref 1)'))" '(induction 0)' 0 $'PROVEN 0\nCOMPLETE 1\n'
 induction "(fn 0 $peano (prop 0))" "$(p "(ctor 0 $peano)") (all 0 $peano (imp 0 $(p '(ref 1)') $(p "(ctor 0 $peano)")))" \
     "(all 0 $peano $(p '(ref 1)'))" '(induction 0)' 1 $'REFUSED\n'
+# A premise at a closed term states the written instance: an operation, a
+# relation and a successor of closed terms are read by their operands.
+closed_instance() { check "$(document "$truth" "$closed" "$(terminal "$1" "$2" "$3" "(instance 0 $4)")")" "$5" "$6"; }
+image='(fn 0 (natural 0) (prop 0)) (fn 0 (natural 0) (natural 0))'
+above() { printf '(imp 0 (le 0 (nat_lit 1) %s) %s)' "$(next "$1")" "$(p "$(next "(call 1 $1)")")"; }
+closed_instance "$image" "(all 0 (natural 0) $(above '(ref 2)'))" "$(above '(nat_lit 0)')" '(nat_lit 0)' 0 $'PROVEN 0\nCOMPLETE 1\n'
+closed_instance "$image" "(all 0 (natural 0) $(above '(ref 2)'))" "$(above '(nat_lit 1)')" '(nat_lit 0)' 1 $'REFUSED\n'
+closed_instance "$image" "(all 0 (natural 0) $(above '(ref 2)'))" \
+    "(imp 0 (le 0 (nat_lit 1) (nat_lit 1)) $(p "$(next '(call 1 (nat_lit 0))')"))" '(nat_lit 0)' 1 $'REFUSED\n'
+successors="(all 0 $peano $(p "(ctor 1 $peano (ref 1))"))"
+closed_instance "(fn 0 $peano (prop 0))" "$successors" "$(p "(ctor 1 $peano (ctor 0 $peano))")" "(ctor 0 $peano)" \
+    0 $'PROVEN 0\nCOMPLETE 1\n'
+closed_instance "(fn 0 $peano (prop 0))" "$successors" "$(p "(ctor 0 $peano)")" "(ctor 0 $peano)" 1 $'REFUSED\n'
 # An enumeration has no successor.
 bits='(data 0 (name_Bit 0) (variant 0 (name_Low 0)) (variant 0 (name_High 0)))'
 induction "(fn 0 $bits (prop 0))" "$(p "(ctor 0 $bits)")" "(all 0 $bits $(p '(ref 1)'))" '(induction 0)' 1 $'REFUSED\n'
@@ -288,4 +301,59 @@ prove "$(over "$E" '' "$(pointwise 0 0 1)" '')" "$(over "$E $E" "$(pointwise 0 1
     "$(over "$E $E $E" "$(pointwise 0 1 3) $(pointwise 1 2 3)" "$(pointwise 0 2 3)" '')" \
     "$(over '(quot 0) (quot 0)' '(eq 0 (ref 0) (ref 1))' '(eq 0 (use 1 (ref 0)) (use 1 (ref 1)))' \
         " (definitions 0 (quotient 0 (name_Ext 0) (context 0) $E $(pointwise 0 1 2)) $head)")"
+# The place of a value of a quotient is decided in every node, also where the
+# reader computes the rest of the Law: no call, match or lambda takes or gives
+# one, an equality has two of them or none, no type of a binder names one, and
+# a choice of two is one. Each Law restates its premise, so its proof is valid.
+equivalence() {
+    reflexive=$(over "$1" '' "$("$2" 0 0)" '')
+    symmetric=$(over "$1 $1" "$("$2" 0 1)" "$("$2" 1 0)" '')
+    transitive=$(over "$1 $1 $1" "$("$2" 0 1) $("$2" 1 2)" "$("$2" 0 2)" '')
+}
+restated() { over "$1" "(named 0 $2)" "$2" " (definitions 0 $3)"; }
+# placed CONTEXT FORMULA PLAIN VALUE DEFINITIONS: the formula has a slot at %s.
+# It is proven with the slot PLAIN and refused with VALUE, of the quotient.
+placed() {
+    prove "$reflexive" "$symmetric" "$transitive" "$(restated "$1" "${2/\%s/$3}" "$5")"
+    refuse "$reflexive" "$symmetric" "$transitive" "$(restated "$1" "${2/\%s/$4}" "$5")"
+}
+flags='(data 0 (name_Light 0) (variant 0 (name_Stop 0)) (variant 0 (name_Go 0)))'
+always() { printf '(top 0)'; }
+any="(quotient 0 (name_Any 0) (context 0) $flags (top 0))"
+matched() { printf '(match 0 (ref %s) (arm 0 (name_Stop 0) %s) (arm 1 (name_Go 0) %s))' "$1" "$2" "$3"; }
+shown="(eq 0 $(matched %s '(int_lit 0)' '(int_lit 1)') (int_lit 0))"
+equivalence "$flags" always
+placed "(quot 0) $flags" "$shown" 1 0 "$any"
+placed "$flags $flags (quot 0)" \
+    "(eq 0 $(matched 0 '(decide 0 (eq 0 (ref 1) (ref %s)))' '(decide 0 (top 0))') (decide 0 (top 0)))" 0 2 "$any"
+refuse "$reflexive" "$symmetric" "$transitive" "$(over '(quot 0)' "${shown/\%s/0}" '(top 0)' " (definitions 0 $any)")"
+started() { printf '(eq 0 (call %s (nat_lit 0)) (call %s (nat_lit 0)))' "$1" "$2"; }
+equivalence "$E" started
+placed "(quot 0) $E $flags" "(eq 0 $(matched 2 '(call %s (nat_lit 1))' '(int_lit 0)') (int_lit 0))" 1 0 \
+    "(quotient 0 (name_Start 0) (context 0) $E $(started 0 1))"
+W='(seq 0 (integer 0))'
+alike() { printf '(eq 0 (size 0 (ref %s)) (size 0 (ref %s)))' "$1" "$2"; }
+equivalence "$W" alike
+length="(quotient 0 (name_Length 0) (context 0) $W $(alike 0 1))"
+counted="(definition 0 (name_count 0) (context 0 $W) (natural 0) (size 0 (ref 0)))"
+headed="(definition 0 (name_first 0) (context 0 (fn 0 (natural 0) $W)) (natural 0) (size 0 (call 0 (nat_lit 0))))"
+some() { printf '(lt 0 (nat_lit 0) (use 1 %s))' "$1"; }
+placed "$flags $W (quot 0)" "$(some "$(matched 0 '(ref 1)' '(ref %s)')")" 1 2 "$length $counted"
+stepped=$(some '(match 0 (ref 0) (arm 0 (name_Zero 0) (ref 1)) (step 1 (name_Next 0) (ref %s)))')
+placed "$peano $W (quot 0)" "$stepped" 1 2 "$length $counted"
+placed "$peano $W" "(all 0 (quot 0) $stepped)" 1 2 "$length $counted"
+placed "$W (quot 0)" "$(some '(lambda 0 (params 0 (natural 0)) (ref %s))')" 0 1 "$length $headed"
+placed "$W (quot 0)" '(all 0 (fin 0 (size 0 (ref %s))) (lt 0 (value 0 (ref 2)) (nat_lit 9)))' 0 1 "$length"
+linked='(subtype 0 (natural 0) (eq 0 (ref 0) (ref 1)))'
+prove "$reflexive" "$symmetric" "$transitive" "$(restated "$W $W $linked (quot 0)" '(eq 0 (ref 3) (ref 3))' "$length")"
+refuse "$reflexive" "$symmetric" "$transitive" "$(restated "(quot 0) (quot 0) $linked" '(eq 0 (ref 0) (ref 0))' "$length")"
+count_of="${counted/"$W"/(quot 0)}"
+respects=$(over '(quot 0) (quot 0)' '(eq 0 (ref 0) (ref 1))' '(eq 0 (use 1 (ref 0)) (use 1 (ref 1)))' \
+    " (definitions 0 $length $count_of)")
+either() { some "(choice 0 (lt 0 (nat_lit 0) (ref 3)) (ref 0) (ref $1))"; }
+between() { refuse "$reflexive" "$symmetric" "$transitive" "$respects" "$(restated "$1" "$2" "$length $3")"; }
+prove "$reflexive" "$symmetric" "$transitive" "$respects" \
+    "$(restated "(quot 0) (quot 0) $W (natural 0)" "$(either 1)" "$length $count_of")"
+between "(quot 0) (quot 0) $W (natural 0)" "$(either 2)" "$count_of"
+between "(quot 0) (quot 0) $W (natural 0)" "$(either 1)" "$counted"
 echo "typed replay boundary: $count cases"

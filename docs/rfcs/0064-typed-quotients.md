@@ -16,7 +16,9 @@ ordinary value type; it binds no pair, subtype or function (SCHEMA-031), and so
 no value of a quotient over one of them. A definition
 may return a dependent pair. The Rocq counterparts of QR2 to QR6 and of the
 pair rules are in `TypedLawReplay.v`, so the reference checker decides a Law
-over quotients again. The library header `<cppl/rational.hpp>` defines the
+over quotients again. It decides where a value of a quotient may stand (QR5)
+also in a Law whose other nodes it leaves to the reader, such as one with a
+`match` or a `lambda`. The library header `<cppl/rational.hpp>` defines the
 rational numbers as the quotient `Rational` (see "Rationals"). It is a library
 type and no domain: `@Q` and `@R` stay refused, because the set of `@` domain
 constructors is closed (CXXTYPE-005).

@@ -401,8 +401,9 @@ the only assurance for production code (`README.md`, "Status").
   its step among the premises in force; a premise instance closes the goal
   only when the premise at the written terms, each of its binder's type, is
   the goal. The extracted reference checker decides both edges again
-  (`terminal_check`, proven sound in `TypedLawReplay.v`) (SCHEMA-089,
-  SCHEMA-091, `unit_evidence_test`, `formal_coq_typed_replay_boundary`).
+  (`terminal_check`, proven sound in `TypedLawReplay.v`), a premise at a
+  literal included (SCHEMA-089, SCHEMA-091, `unit_evidence_test`,
+  `formal_coq_typed_replay_boundary`, `formal_coq_math_selected_facts`).
   Verification results change: Laws proven by `induction` and by a written
   instance of a premise are proven.
 - The extracted reference checker decides a typed Law over a quotient again
@@ -410,7 +411,8 @@ the only assurance for production code (`README.md`, "Status").
   quotient as its carrier). It refuses such a Law unless earlier claims, in
   either reading of a typed Law, state the relation an equivalence and each
   lift used independent of the representative, and refuses a quotient value
-  observed other than by equality or a lift, a quotient type inside another
+  observed other than by equality or a lift, also in a node that it otherwise
+  leaves to the C++ reader such as a `match`, a quotient type inside another
   type and a written `quotient_eq` (SCHEMA-086 to SCHEMA-088,
   `formal_coq_typed_replay_boundary`, `formal_coq_typed_quotients`).
   The evidence reader reads a quotient Law's definitions before its

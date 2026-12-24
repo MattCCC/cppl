@@ -72,11 +72,13 @@ if(CPPL_BUILD_COQ_REPLAY)
                 bash "${CMAKE_SOURCE_DIR}/tests/e2e/math_proof_induction.sh" $<TARGET_FILE:cppl>
                 "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/formal_coq_math_proof_induction" "${CPPL_DEFAULT_CLANG}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/compare-evidence.sh")
-    # SCHEMA-007, SCHEMA-029, SCHEMA-076, SCHEMA-086, COLLTERM-001. The corpora
-    # of the other readings the reference checker decides again, compared alike.
+    # SCHEMA-007, SCHEMA-029, SCHEMA-076, SCHEMA-086, SCHEMA-097, COLLTERM-001.
+    # The corpora of the other readings the reference checker decides again and
+    # of the edges that the driver writes for facts, compared alike.
     set(compared formal_coq_typed_laws formal_coq_math_proof_induction)
     foreach(laws collection_constructions collection_literals collection_notation collection_terms
-            math_proof_bool_cases math_types typed_quotients)
+            math_cited_laws math_proof_bindings math_proof_bool_cases math_rational math_selected_facts math_types
+            typed_law_exchange typed_quotients)
         add_test(NAME formal_coq_${laws}
             COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_${laws}"
                     bash "${CMAKE_SOURCE_DIR}/tests/e2e/${laws}.sh" $<TARGET_FILE:cppl>
