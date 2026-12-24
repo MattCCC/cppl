@@ -1318,13 +1318,13 @@ and macOS. It opens one file, requests a hover immediately, then reports
 the median, 95th percentile and number of nonempty replies for each method.
 Use `--json FILE` to append one JSON object per run. See `--help` for options.
 
-The figures below come from the original benchmark on 2026-09-24 on an Apple M3 Max (16 cores, 48 GiB, macOS
-26.6), against clangd 22.1.8, the server Clang itself provides. The workspace
-was this repository at `e0287f0`, configured so that `build/` holds its
-compilation database of 209 commands. The file was `src/lsp/src/server.cpp`,
-with 20 repetitions at each of three names. Each server ran three times,
-alternating and cold: clangd's saved index was moved away before each run.
-Each figure is the median of the three runs.
+The figures below come from the original benchmark on 2026-09-24, both servers
+on one computer, against clangd 22.1.8, the server Clang itself provides. The
+workspace was this repository at `e0287f0`, configured so that `build/` holds
+its compilation database of 209 commands. The file was
+`src/lsp/src/server.cpp`, with 20 repetitions at each of three names. Each
+server ran three times, alternating and cold: clangd's saved index was moved
+away before each run. Each figure is the median of the three runs.
 
 | | cppl-lsp | clangd |
 | --- | --- | --- |
