@@ -1589,6 +1589,12 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   variant. OpenMP calls the variant where a call names the function, so a
   contract could be proven of a function the program did not call
   (DECLCOVER-021, `negative_openmp_variants`).
+- `__restrict` is refused on a verified function, its parameters and what its
+  body uses. The compiler assumes by it that no other name reaches the object,
+  so it could return what stood there before a write. Refused for the same
+  reason are a pointer or a reference to an alias that is aligned better than
+  its type, and the attributes `align_value`, `leaf` and `noescape`
+  (DECLCOVER-021, `negative_assumed_storage`).
 - The body of a verified function may be written in digraphs, `<%` and `%>`
   (SRCCOMPAT-001, `scenario_lexical_digraphs`).
 - A unit with C++L for an Apple system is compiled with the SDK that

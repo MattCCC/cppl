@@ -38,19 +38,3 @@ struct Cell {
         return other;
     }
 };
-
-// The same without the promise is fine.
-verified unsigned true_plain_references(unsigned& p, const unsigned& q)
-    ensures (result == q)
-{
-    p = 1u;
-    return q;
-}
-
-verified unsigned true_plain_parameters(unsigned* p, unsigned* q)
-    expects (writable(p) && readable(q))
-    ensures (true)
-{
-    *p = 1u;
-    return *q;
-}

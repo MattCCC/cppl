@@ -11,6 +11,7 @@ add_library(cppl_clang STATIC
     src/aggregate_values.cpp
     src/aliasing.cpp
     src/asserting_attributes.cpp
+    src/assumed_storage.cpp
     src/base_subobjects.cpp
     src/base_upcasts.cpp
     src/body_entry.cpp

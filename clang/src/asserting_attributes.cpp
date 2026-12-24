@@ -1,9 +1,11 @@
 #include "asserting_attributes.hpp"
 
+#include "assumed_storage.hpp"
 #include "call_objects.hpp"
 #include "collect.hpp"
 #include "cppl/clang/ast.hpp"
 #include "places.hpp"
+#include "signature.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,7 +17,7 @@
 #include <vector>
 
 // Attributes Clang compiles a function by, and its calls, as if a fact held of
-// it: `noreturn`, that it never returns; `const` and `pure`, what it reads and
+// it: `noreturn`, that it never returns, and `leaf`, that it does not call back; `const` and `pure`, what it reads and
 // writes; `nonnull` and the rest, what its pointers are. No obligation states
 // the fact, and the program is undefined, or compiled to compute another
 // value, where it does not hold (SPEC.md DECLCOVER-021). An attribute that
@@ -27,8 +29,11 @@ using bridge::take;
 
 namespace {
 
-constexpr std::array<std::string_view, 8> kAsserting{"noreturn", "_Noreturn",      "nonnull",     "returns_nonnull",
-                                                     "malloc",   "assume_aligned", "alloc_align", "alloc_size"};
+constexpr auto kAsserting = std::to_array<std::string_view>(
+    {"noreturn", "_Noreturn", "nonnull", "returns_nonnull", "malloc", "malloc_span", "assume_aligned", "alloc_align",
+     "alloc_size", "align_value", "leaf", "noescape", "callback", "assume",
+     // `__declspec(restrict)` is `malloc` and `__declspec(noalias)` near `pure`.
+     "restrict", "noalias"});
 
 // The name an attribute is written by, without its scope, its arguments and
 // the underscores it may be wrapped in. libclang names the kind of `const` and
@@ -56,9 +61,11 @@ std::string attribute_name(CXCursor attribute) {
 }
 
 Diagnostic refused_assertion(const std::string& name, const std::string& function, CXCursor at) {
+    const std::string kind = name == "__restrict" ? "qualifier" : "attribute";
     return {Severity::Error, Category::UnsupportedSemantics,
-            "attribute '" + name + "' on " + function +
-                " asserts a fact the compiler assumes and nothing proves; remove the attribute (SPEC.md DECLCOVER-021)",
+            kind + " '" + name + "' on " + function +
+                " asserts a fact the compiler assumes and nothing proves; remove the " + kind +
+                " (SPEC.md DECLCOVER-021)",
             presumed_location(clang_getCursorLocation(at))};
 }
 
@@ -69,6 +76,9 @@ std::optional<std::string> asserting_attribute(CXCursor declaration) {
     if (take(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(declaration))))
             .ends_with("__attribute__((noreturn))")) {
         return "noreturn";
+    }
+    if (restrict_qualified(declaration) || std::ranges::any_of(parameters_of(declaration), restrict_qualified)) {
+        return "__restrict";
     }
     std::optional<std::string> found;
     clang_visitChildren(
@@ -128,15 +138,27 @@ std::vector<Diagnostic> body_refusals(CXCursor function) {
 
 } // namespace
 
+bool has_attribute(CXCursor declaration, std::string_view name) {
+    return std::ranges::any_of(bridge::children_of(declaration), [&](CXCursor child) {
+        return clang_getCursorKind(child) == CXCursor_UnexposedAttr && attribute_name(child) == name;
+    });
+}
+
 std::vector<Diagnostic> asserting_attribute_refusals(const Collector& collector) {
     std::vector<Diagnostic> refusals;
     for (const CXCursor declaration : verified_declarations(collector)) {
+        const std::string function = "verified function '" + bridge::qualified_name_of(declaration) + "'";
         const std::optional<std::string> name = asserting_attribute(declaration);
-        if (!name.has_value()) {
+        const std::optional<std::string> aligned =
+            name.has_value() ? std::nullopt : assumed_alignment(clang_getCursorType(declaration));
+        if (!name.has_value() && !aligned.has_value()) {
             continue;
         }
-        Diagnostic refusal =
-            refused_assertion(*name, "verified function '" + bridge::qualified_name_of(declaration) + "'", declaration);
+        Diagnostic refusal = name.has_value()
+                                 ? refused_assertion(*name, function, declaration)
+                                 : Diagnostic{Severity::Error, Category::UnsupportedSemantics,
+                                              function + " designates storage by " + *aligned + unproven_alignment(),
+                                              presumed_location(clang_getCursorLocation(declaration))};
         if (std::ranges::none_of(refusals,
                                  [&](const Diagnostic& known) { return known.location == refusal.location; })) {
             refusals.push_back(std::move(refusal));
