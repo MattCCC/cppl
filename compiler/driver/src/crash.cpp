@@ -168,8 +168,12 @@ extern "C" void on_signal(int number, siginfo_t* information, void*) {
         report(describe(number), static_cast<std::uint64_t>(number),
                information != nullptr ? information->si_addr : nullptr);
     }
-    // The handler was reset when it ran, so this ends the process the way the
-    // operating system meant to, and a caller still sees the signal.
+    // The default action ends the process the way the operating system meant
+    // to, and a caller still sees the signal. `SA_RESETHAND` has restored it
+    // where the system does as POSIX says. Rosetta, under which the x86-64
+    // build runs on an Apple machine, does not for a handler with
+    // `SA_NODEFER`, and `raise` would run this one again without end.
+    static_cast<void>(::signal(number, SIG_DFL));
     static_cast<void>(::raise(number));
     // `raise` returns if the signal is blocked while this handler runs, which
     // leaves a fault that cannot be resumed looping forever. Nothing about the
