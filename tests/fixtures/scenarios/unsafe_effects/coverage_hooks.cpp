@@ -1,5 +1,6 @@
 // SPEC: UNSAFE-005, EXPR-002
 // FLAGS: -fsanitize-coverage=trace-pc
+// REFUSED: with '-fsanitize-coverage-trace-pc' its functions call one that the program may define
 // Every branch calls a hook another unit may define.
 
 verified unsigned false_hook_at_a_branch(const unsigned& x, bool b)

@@ -281,11 +281,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return outcome;
     }
 
-    if (const auto variant = declared_variant(request.clang, request.clang_arguments, request.language, stream)) {
-        report(engine, diagnostics::Category::UnsupportedSemantics,
-               "OpenMP may call another function than the one a call names, by '" + variant->written +
-                   "', so no call of the unit is verified; remove the variant (SPEC.md DECLCOVER-021)",
-               variant->location);
+    if (const auto unseen = unseen_calls(request, *target, stream)) {
+        report(engine, diagnostics::Category::UnsupportedSemantics, unseen->reason, unseen->location);
         outcome.tokens = std::make_unique<frontend::TokenStream>(stream);
         outcome.syntax = std::make_unique<frontend::Syntax>(std::move(syntax));
         outcome.failed = true;

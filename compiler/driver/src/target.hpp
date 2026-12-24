@@ -135,6 +135,16 @@ struct LanguageMode {
 [[nodiscard]] std::expected<std::optional<std::string>, std::string> assumed_end_of_loops(
     const std::string& clang, const std::vector<std::string>& arguments, Language language);
 
+// The option of the compile job for `arguments` by which Clang puts calls into
+// the functions of the program that their text does not show, of functions the
+// program may define, however the arguments spell it: at the entry and the exit
+// of each (`-finstrument-functions`, `-pg`, `-fxray-instrument`), or where one
+// branches, compares, divides, reads, writes or calls (`-fsanitize-coverage=`).
+// Nothing where there is none. Fails when the job cannot be asked for (SPEC.md
+// UNSAFE-005).
+[[nodiscard]] std::expected<std::optional<std::string>, std::string> inserted_calls(
+    const std::string& clang, const std::vector<std::string>& arguments, Language language);
+
 struct CompileTarget {
     // The target triple the driver selects for the arguments
     // (`-print-target-triple`). The analysis is given it explicitly.

@@ -1595,6 +1595,12 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   reason are a pointer or a reference to an alias that is aligned better than
   its type, and the attributes `align_value`, `leaf` and `noescape`
   (DECLCOVER-021, `negative_assumed_storage`).
+- A unit with C++L is refused under an option that has Clang call a hook where no
+  call stands: `-finstrument-functions`, `-pg`, `-fxray-instrument` and the kinds
+  of `-fsanitize-coverage=` that call one. The program may define the hook, so it
+  could change what a verified function had read without the proof seeing it.
+  Counters, profiles and sanitizers are accepted as before (UNSAFE-005,
+  `negative_inserted_calls`).
 - A reference or a pointer to a member of a packed class is refused, and so is a
   call of a member function on one and an object with a constructor of its own
   created there. What each does is compiled for the alignment of the type, which

@@ -5614,7 +5614,7 @@ independently established proof
 
 ## 26.3 Unsafe dependencies
 
-[UNSAFE-005] If a verified proposition depends on a fact produced only by unsafe code and no checked or trusted evidence establishes that fact, the proposition remains unresolved. Unsafe code may write every object that C++ lets it reach, through an address it was given, one it kept earlier or a name of its own, so a fact about such an object does not hold after an unsafe block or after a call that runs one (VERIFIED-042).
+[UNSAFE-005] If a verified proposition depends on a fact produced only by unsafe code and no checked or trusted evidence establishes that fact, the proposition remains unresolved. Unsafe code may write every object that C++ lets it reach, through an address it was given, one it kept earlier or a name of its own, so a fact about such an object does not hold after an unsafe block or after a call that runs one (VERIFIED-042). The same holds of code the C++ compiler has the program run where no call stands, such as the hook a profiling option inserts: an implementation that does not follow what it may write MUST refuse the option for a unit with verified functions.
 
 ---
 

@@ -507,6 +507,43 @@ std::expected<std::optional<std::string>, std::string> assumed_end_of_loops(cons
     return std::nullopt;
 }
 
+namespace {
+
+// The option by which the compile job `job` has Clang insert calls. A type of
+// coverage alone calls a function at each edge, unless the job counts there.
+std::optional<std::string> inserting_option(const std::vector<std::string>& job) {
+    const auto calls = std::ranges::find_if(job, [](std::string_view option) {
+        return option.starts_with("-finstrument-function") || option == "-pg" || option == "-fxray-instrument" ||
+               option.starts_with("-fsanitize-coverage-trace-") || option == "-fsanitize-coverage-indirect-calls" ||
+               option.starts_with("-fsanitize-coverage-stack-depth-callback-min=");
+    });
+    if (calls != job.end())
+        return *calls;
+    const bool counts = std::ranges::any_of(job, [](std::string_view option) {
+        return option == "-fsanitize-coverage-inline-8bit-counters" ||
+               option == "-fsanitize-coverage-inline-bool-flag" || option == "-fsanitize-coverage-stack-depth";
+    });
+    const auto edges = std::ranges::find_if(
+        job, [](std::string_view option) { return option.starts_with("-fsanitize-coverage-type="); });
+    return edges == job.end() || counts ? std::nullopt : std::optional(*edges);
+}
+
+} // namespace
+
+std::expected<std::optional<std::string>, std::string> inserted_calls(const std::string& clang,
+                                                                      const std::vector<std::string>& arguments,
+                                                                      Language language) {
+    const auto asked = asked_jobs(clang, arguments, language, "-c");
+    if (asked.empty())
+        return std::unexpected("the Clang driver '" + clang +
+                               "' could not be asked whether it puts calls into the functions of the program");
+    for (const auto& job : asked) {
+        if (std::optional<std::string> option = inserting_option(job))
+            return option;
+    }
+    return std::nullopt;
+}
+
 std::expected<CompileTarget, std::string> compile_target(const std::string& clang,
                                                          const std::vector<std::string>& arguments, Language language) {
     const ScratchDirectory scratch;
