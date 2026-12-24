@@ -475,6 +475,16 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
         }
     }
 
+    // A refinement of the whole sequence is owed of the value it is made with and
+    // of every later version of its root (SPEC.md REFINE-042).
+    if (refinements != nullptr) {
+        auto resolved = object_refinements(declaration, *refinements);
+        if (!resolved) {
+            return reject(resolved.error().message);
+        }
+        root.type.refinements = std::move(*resolved);
+    }
+
     // Versions are numbered in evaluation order: what enters an element
     // first, then the constructed value, then the listed elements.
     std::vector<std::uint32_t> charged_versions;
@@ -529,7 +539,7 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
         *body = unknown(declaring, changed, std::move(*body), declaration);
     }
     body = bind(root.version, place_of(declaring, root_index), std::move(constructed_value), std::move(*body),
-                declaration, type);
+                declaration, root.type);
     // A value entering an element owes the element type's refinement where
     // it enters, before the construction that stores it.
     for (std::size_t position = charged.size(); position > 0; --position) {

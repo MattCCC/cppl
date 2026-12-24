@@ -1595,6 +1595,14 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   type gives its elements: by a trait, `std::conditional_t`, a default argument
   or a member template of a class template. 1.1.0 refuses these
   (`negative_element_spellings`).
+- A local whose type refines a whole vector, string or span owes the predicate
+  where it is made and wherever it is changed, as a local of any other refined
+  type does, also where `auto` or `decltype` takes the type from another. What
+  reads it later relies on that, as at the head of a loop. With
+  `type NonEmpty = std::vector<unsigned> where (self.size() > 0u);` 1.1.0
+  accepts `NonEmpty values;`, `values.clear()`, a copy of any vector and a call
+  that may empty it, and charges nothing (REFINE-003, REFINE-010, REFINE-042,
+  `negative_container_refinements`, `unit_written_types_test`).
 - A proof of a class names a Law of that class of its own object:
   `exact single(x);` supplies the members of the object before `x`, as for a
   proof of the class (LAW-006, `e2e_class_law_evidence`). It was refused as

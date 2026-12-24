@@ -21,6 +21,7 @@
 
 #include <array>
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -64,6 +65,7 @@ constexpr std::string_view kSource = "struct Pair { unsigned a; unsigned b; };\n
                                      "extern decltype(row) computed_row;\n"
                                      "extern decltype(static_cast<Ordered*>(nullptr)) computed;\n"
                                      "extern Ordered no_pointer;\n"
+                                     "extern decltype(no_pointer) computed_object;\n"
                                      "extern Ordered& reference;\n"
                                      "extern Reference<Ordered> reference_by_argument;\n";
 
@@ -291,4 +293,24 @@ CPPL_TEST(a_type_that_may_hide_a_refinement_is_refused_and_a_missing_one_is_an_e
     const auto missing = detail::refinements_of(plain, clang_getCursorResultType(plain), known);
     CPPL_CHECK(!missing.has_value());
     CPPL_CHECK(missing.error().category == clangbridge::Category::Internal);
+}
+
+// `decltype` is followed for the whole object of a sequence, as it is for what
+// that holds, and is refused in every other type.
+CPPL_TEST(a_refinement_behind_a_computed_type_is_found_or_refused) {
+    const Unit unit(kSource, "c++20");
+    const CXCursor alias = clang_getTypeDeclaration(clang_getCursorType(variable(unit, "no_pointer")));
+    const std::vector<clangbridge::Selection::Refinement> declared{
+        {.name = "Percentage", .probe = "__cppl_refine_Percentage", .alias_offset = detail::physical_offset(alias)}};
+    const detail::RefinementScope known{declared, {}};
+
+    const CXCursor computed = variable(unit, "computed_object");
+    const auto refused = detail::refinements_of(computed, clang_getCursorType(computed), known);
+    CPPL_CHECK(!refused.has_value());
+    CPPL_CHECK_EQ(refused.error().message, detail::unfollowed_spelling(clang_getCursorType(computed)));
+
+    const auto followed = detail::object_refinements(computed, known);
+    CPPL_CHECK(followed.has_value());
+    CPPL_CHECK_EQ(followed->size(), std::size_t{1});
+    CPPL_CHECK_EQ(followed->front().name, std::string("Percentage"));
 }

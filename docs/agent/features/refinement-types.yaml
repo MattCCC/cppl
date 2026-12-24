@@ -163,6 +163,7 @@ tests:
     - tests/negative/imported_offsets.sh
     - tests/negative/pointer_spellings.sh
     - tests/negative/element_spellings.sh
+    - tests/negative/container_refinements.sh
   fixtures:
     - tests/fixtures/imported_offsets/consumer.cpp
     - tests/fixtures/imported_offsets/raw.h
@@ -200,6 +201,10 @@ tests:
     - tests/fixtures/negative/element_spellings/hidden_members.cpp
     - tests/fixtures/negative/element_spellings/hidden_refinements.cpp
     - tests/fixtures/negative/element_spellings/unfollowed.cpp
+    - tests/fixtures/container_refinements.cpp
+    - tests/fixtures/negative/container_refinements/changed.cpp
+    - tests/fixtures/negative/container_refinements/made.cpp
+    - tests/fixtures/negative/container_refinements/views.cpp
 
 required_test_categories:
   - local initialization
