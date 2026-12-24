@@ -1713,6 +1713,25 @@ cppl_add_script_test(negative_cross_feature negative/cross_feature.sh)
 cppl_add_script_test(e2e_v1_sweep e2e/v1_sweep.sh)
 cppl_add_script_test(negative_v1_sweep negative/v1_sweep.sh)
 
+# One test for every scenario (fixtures/scenarios/), which states in itself what
+# must be proven, what must not be and what must be refused (e2e/scenario.sh):
+# `ctest -L scenario` runs them alone.
+file(GLOB_RECURSE cppl_scenarios CONFIGURE_DEPENDS
+     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/scenarios"
+     "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/scenarios/*.cpp")
+list(FILTER cppl_scenarios EXCLUDE REGEX "\\.unit\\.cpp$")
+foreach(scenario IN LISTS cppl_scenarios)
+    string(REGEX REPLACE "\\.cpp$" "" test "scenario_${scenario}")
+    string(REPLACE "/" "_" test "${test}")
+    add_test(NAME ${test}
+             COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/${test}"
+                     bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/scenario.sh"
+                     $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}/scenarios/${scenario}" "${CPPL_TEST_WORK}/${test}")
+    set_tests_properties(${test} PROPERTIES
+        LABELS "scenario;script"
+        TIMEOUT ${CPPL_TEST_TIMEOUT})
+endforeach()
+
 # Erasure against programs written without C++L: runtime behaviour and code,
 # native ABI across a translation-unit boundary, and source positions.
 cppl_add_script_test(e2e_erasure_equivalence e2e/erasure_equivalence.sh)

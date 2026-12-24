@@ -26,3 +26,6 @@ erasure_lines.cpp
 # Two loops on one line, which a report tells apart by their columns (SPEC.md
 # MEM-060); canonical layout would give each of them lines of its own.
 memory_safety/loop_counted.cpp
+# Spliced lines and digraphs, which canonical layout would join or move.
+scenarios/lexical/spellings.cpp
+scenarios/lexical/digraphs.cpp

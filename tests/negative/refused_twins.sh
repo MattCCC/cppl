@@ -6,7 +6,8 @@
 # the same program with one thing false, does: if the twin were accepted too,
 # the fixture's acceptance would prove nothing. `fixtures/negative/twins/
 # manifest.tsv` gives every fixture outside `negative/`, `subset/` (which
-# carries its own twins, e2e/safety_subset.sh) and `include/`, and other than a
+# carries its own twins, e2e/safety_subset.sh), `scenarios/` (which states its
+# false claims itself, e2e/scenario.sh) and `include/`, and other than a
 # hand-written erasure (`*.reference.cpp`), exactly one row:
 #
 #   twin      its twin, written out in negative/twins/, is compiled here with the
@@ -43,7 +44,8 @@ rows() {
 }
 
 # Every fixture has one row, and every row names a fixture.
-(cd "$FIXTURES" && find . -name '*.cpp' ! -path './negative/*' ! -path './subset/*' ! -path './include/*' \
+(cd "$FIXTURES" && find . -name '*.cpp' ! -path './negative/*' ! -path './subset/*' ! -path './scenarios/*' \
+    ! -path './include/*' \
     ! -name '*.reference.cpp' | sed 's#^\./##' | sort) > "$run/fixtures"
 rows | cut -f2 | sort > "$run/rows"
 if ! diff -u "$run/fixtures" "$run/rows" > "$run/coverage.diff"; then
