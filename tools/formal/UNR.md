@@ -153,7 +153,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | `library-primitives`, OrderedTable | A map in `source_host` that issues the comparisons the platform names, as `NativeCxxDirected.search` does, `kernel_refined` for it, and then the host that runs `ordered_table.hpp` from its text by the same lemma. The map of `source_host` cannot stand for the text as it is ([below](#why-the-table-needs-another-library-map)) | the search and its rule are proved; `source_host` does not use it |
 | `standard-library`, the map of `Work` | The same search for the one `std::map` of the kernel (`arithmetic.cpp`), with the storage of a new row asked for where the library asks for it. What is assumed of libstdc++ is then what the standard says | the search and its rule are proved; `source_host` does not use it |
 | `special-members` | Box's members, and the moves of an Acceptance and a Context that no call names, run from their text | open |
-| `frame-length` | The premise `NativeCxxAddressSpace.addressable` (no block of 2^62 bytes or more is granted) in the statement for the host of FrameBuffer, with the bound on a count as its consequence, and the premise recorded in `docs/TRUST.md` in place of this row. The owner chose it over the two changes `NativeKernelFramesEndpoint` describes | the premise and what follows from it for an append are proved ([below](#the-host-of-a-containers-text)); no host takes it yet, and the count of the one `reserve` is open |
+| `frame-length` | The premise `NativeCxxAddressSpace.addressable` (no block of 2^62 bytes or more is granted) in the statement for the host of FrameBuffer, with the bound on a count as its consequence, and the premise recorded in `docs/TRUST.md` in place of this row. The owner chose it over the two changes `NativeKernelFramesEndpoint` describes | the premise and what follows from it for an append are proved ([below](#the-host-of-a-containers-text)); no host takes it yet. The count of the one `reserve` is open: it needs a second premise, `NativeCxxMembers.nested` (a class is no smaller than a member), which is stated and proved to be needed, and no theorem uses it yet |
 | `sorted-merge` | A `merge` that is undefined on unsorted ranges, and `product_merges_sorted` carried to the run of the machine. It changes a definition of the machine | open |
 | `empty-box` | RFC 0069 in `kernel/`. The proofs for its candidate text exist | waits for the owner |
 | `context-place` | A place of a Context reached through an element, an optional or an owning pointer that stays valid when its definitions grow, and `define_refines` for such places | open |
@@ -549,7 +549,7 @@ These theorems have three premises beyond the representation of the buffer.
   (`NativeCxxPlatform.existing_length`). So a bound on the lengths of the
   buffers of a run and on the size of their elements gives it. For the count
   of a `reserve` that is the open part of the `frame-length` row. It is not
-  proved here.
+  proved here; what it needs is stated below (`NativeCxxMembers.nested`).
 
   A `push_back` has the same bound on its count (`append_count_valid`) and no
   premise for it. `kept` holds every capacity at zero or below `max_size`, so
@@ -600,6 +600,33 @@ These theorems have three premises beyond the representation of the buffer.
   state the premise where `fit` stands now, and `docs/TRUST.md` records it
   with that theorem, beside a test that reads the limits of the host's library
   and asks its allocator for such a block.
+
+  The count of a `reserve` needs a second fact. The kernel has one `reserve`
+  of a FrameBuffer: a buffer of `Proposition` is asked for as many elements as
+  a sequence of `ArithmeticFact` holds (`check.cpp`). That sequence exists, so
+  its bytes lie within the greatest distance in an object, and the count is
+  within the limit for a sequence of `Proposition` when a `Proposition` is no
+  larger than an `ArithmeticFact` (`NativeCxxPlatform.existing_length_of`,
+  `existing_reserve`). An `ArithmeticFact` has a member of type `Proposition`,
+  and the storage of a member that is not a reference lies within the storage
+  of its object ([intro.object]), so every implementation of C++ gives that.
+  The record of a platform does not: it gives each type a size of its own and
+  relates two sizes only for a row of a map (`row_holds`). So the fact is
+  stated as the premise `NativeCxxMembers.nested`: for a table of the member
+  types of each class, a class is no smaller than such a member. From it the
+  count is within the limit and room for it is not refused for the length
+  (`nested_count`, `nested_reserve`). The premise is needed: `lopsided` meets
+  every law of a platform, a class there is smaller than a member, and room
+  for as many of the member as a sequence of the class may hold is refused for
+  the length (`lopsided_not_nested`, `lopsided_reserve`,
+  `nested_reserve_not_a_law`). A platform with one size for every type meets
+  the premise for every table (`plain_nested`), and `bounded` keeps it
+  (`bounded_nested`). Three things are not proved yet: that the bytes of the
+  sequence of `ArithmeticFact` of a run lie within that distance, the table of
+  the kernel's classes with the member of `ArithmeticFact` in it, and the
+  theorem that uses both for the `reserve`. No theorem takes the premise yet.
+  It goes to `docs/TRUST.md` with the host's theorem, beside a test that
+  compares the two sizes on the host.
 * The cell is one the host holds as a buffer, and the host's invariant `kept`
   holds. `kept` says that the cells of client code have distinct names below
   the counter, that every cell of `owned` is a represented buffer, that no two
@@ -876,6 +903,7 @@ The three relations between a host and the model are recorded as discharged in
 `AuditUnrAdequacy`, `AuditUnrMachine`, `AuditUnr`, `AuditUnrScope`,
 `AuditUnrHistory`, `AuditUnrDiagnostic`, `AuditUnrArmStores`,
 `AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer`,
-`AuditUnrBufferRuns`, `AuditUnrOpaque` and `AuditAddressSpace`. New statements
+`AuditUnrBufferRuns`, `AuditUnrOpaque`, `AuditAddressSpace` and
+`AuditMembers`. New statements
 are reviewed through the ordinary lock process. The full formal, native, replay
 and completion gates on a recorded release commit are still required.
