@@ -49,7 +49,7 @@ verified unsigned read_through(const Triple& triple)
 verified void write_through(Quad& quad, unsigned value)
     expects (value < 10u)
     ensures (quad.low == value && quad.high == old(quad.high) && quad.middle == old(quad.middle) &&
-            quad.last == value + 1u)
+             quad.last == value + 1u)
 {
     quad.low = value;
     quad.last = value + 1u;

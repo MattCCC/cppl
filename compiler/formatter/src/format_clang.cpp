@@ -418,11 +418,11 @@ std::string type_brackets_as_parentheses(std::string_view text, const frontend::
     return laid_out;
 }
 
-// Where a predicate or an argument begins with a name, clang-format reads a
-// `*` or `&` after the name as a declarator's and writes `a *(b + c)` and
-// `a **p`. Before a parenthesis or a `*` that begins an operand it is a
-// product or a mask, and clang-format is handed `%` or `^`, which declare
-// nothing and group as it does (`^` looser than `&`, tighter than `|`).
+// Among the arguments of a template, clang-format reads a `*` or `&` after a
+// name as a declarator's and writes `at<a *(b + c)>(x)` and `at<a * * p>(x)`.
+// Before a parenthesis or a `*` that begins an operand it is a product or a
+// mask, and clang-format is handed `%` or `^`, which declare nothing and group
+// as it does (`^` looser than `&`, tighter than `|`).
 std::string operators_as_no_declarators(std::string text, const frontend::TokenStream& stream,
                                         const std::vector<source::ByteSpan>& predicates) {
     // The words after which `*` reads through a pointer and `&` takes an address.
@@ -568,20 +568,13 @@ std::vector<FormatEdit> requested_cpp_edits(std::string_view text, std::vector<F
     return edits;
 }
 
-// Runs clang-format once over the UNMASKED original document, restricted via
-// repeated `--offset`/`--length` pairs to exactly `spans` (clause/proof/
-// refinement predicate byte ranges), and returns its replacements as
-// `FormatEdit`s in ORIGINAL byte offsets, sorted by offset.
+// Runs clang-format once over `text`, in which every predicate asked for stands
+// where C++ has an expression (`lay_out_clauses`, `lay_out_refinements`),
+// restricted via repeated `--offset`/`--length` pairs to `spans`, and returns
+// its replacements as `FormatEdit`s in the offsets of `text`, sorted by offset.
 //
 // Predicates are reformatted this way, rather than by hand-rolling operator
 // spacing, per AGENTS.md 14: Clang is the authority on C++ expression syntax.
-// clang-format's `-offset`/`-length` restriction (unlike `-lines`) still sees
-// the true, complete, UNMASKED document while only being permitted to touch
-// bytes inside the given ranges - verified directly: it reformats `x>=0`
-// inside `expects(x>=0)` to `x >= 0` and reports no replacement whose span
-// reaches outside the predicate, so the surrounding clause syntax (which this
-// layer owns, not clang-format) is never at risk of being rejoined or
-// reinterpreted by this call.
 std::vector<FormatEdit> format_expression_spans(std::string_view text, const std::vector<source::ByteSpan>& spans,
                                                 const std::string& clang_format, const std::string& style_config,
                                                 const std::string& stem, std::vector<diagnostics::Diagnostic>& out) {

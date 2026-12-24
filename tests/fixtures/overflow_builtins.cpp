@@ -150,8 +150,8 @@ verified bool overflow_cause(std::int64_t left, std::int64_t right, std::int64_t
 // arguments to int. A product can also be proved safe from a size limit.
 verified bool sum_signed(signed char a, signed char b, signed char& v)
     ensures (result == (a + b > 127 || a + b < -128) && v == (a + b > 127    ? a + b - 256
-                                                             : a + b < -128 ? a + b + 256
-                                                                            : a + b))
+                                                              : a + b < -128 ? a + b + 256
+                                                                             : a + b))
 {
     return __builtin_add_overflow(a, b, &v);
 }
@@ -170,8 +170,8 @@ verified bool prod_unsigned(unsigned char a, unsigned char b, unsigned char& v)
 
 verified bool diff_signed(signed char a, signed char b, signed char& v)
     ensures (result == (a - b > 127 || a - b < -128) && v == (a - b > 127    ? a - b - 256
-                                                             : a - b < -128 ? a - b + 256
-                                                                            : a - b))
+                                                              : a - b < -128 ? a - b + 256
+                                                                             : a - b))
 {
     return __builtin_sub_overflow(a, b, &v);
 }
@@ -189,9 +189,7 @@ verified bool prod_signed(signed char a, signed char b, signed char& v)
 }
 
 verified bool twice(signed char a, signed char& v)
-    ensures (result == (a < -64 || a > 63) && v == (a < -64  ? 2 * a + 256
-                                                   : a > 63 ? 2 * a - 256
-                                                            : 2 * a))
+    ensures (result == (a < -64 || a > 63) && v == (a < -64 ? 2 * a + 256 : a > 63 ? 2 * a - 256 : 2 * a))
 {
     return __builtin_mul_overflow(a, static_cast<signed char>(2), &v);
 }

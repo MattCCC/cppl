@@ -28,7 +28,7 @@ law both(unsigned x, unsigned y, unsigned z, unsigned w)
     proves ((choose(x, y, z) == x && choose(y, x, w) == w) || (choose(x, y, z) == z && choose(y, x, w) == y) || x == y);
 law nested(unsigned x, unsigned y, unsigned z, unsigned w)
     proves (choose(x, y, choose(y, z, w)) == x || choose(x, y, choose(y, z, w)) == y ||
-           choose(x, y, choose(y, z, w)) == w);
+            choose(x, y, choose(y, z, w)) == w);
 
 law rhs(unsigned x, unsigned y, unsigned z)
     proves (x == choose(x, y, z) || z == choose(x, y, z));
@@ -45,7 +45,7 @@ law late(unsigned x, unsigned y, unsigned z)
 
 law arithmetic(unsigned x, unsigned y, unsigned z, unsigned h)
     proves ((choose(x, y, z) * h + 1u) % 17u == (h * x + 1u) % 17u ||
-           (choose(x, y, z) * h + 1u) % 17u == (h * z + 1u) % 17u);
+            (choose(x, y, z) * h + 1u) % 17u == (h * z + 1u) % 17u);
 
 verified unsigned selected_plus(unsigned x, unsigned y, unsigned z, unsigned h)
     ensures ((result == x + h && x < y) || (result == h + z && x >= y))

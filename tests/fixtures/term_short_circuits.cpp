@@ -65,11 +65,11 @@ struct Outcome {
 // by the proof search (docs/STATUS.md).
 verified Outcome compare(std::int64_t seen, std::int64_t wanted, std::int64_t allowance, int scale)
     ensures (result.scale == scale &&
-            (((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted) ||
-              seen - wanted == INT64_MIN) ==>
-             (result.state == Verdict::Unknown && result.gap == 0 && result.allowance == 0)) &&
-            ((!((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted)) &&
-              seen - wanted != INT64_MIN) ==> (result.gap == seen - wanted && result.allowance == allowance)))
+             (((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted) ||
+               seen - wanted == INT64_MIN) ==>
+              (result.state == Verdict::Unknown && result.gap == 0 && result.allowance == 0)) &&
+             ((!((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted)) &&
+               seen - wanted != INT64_MIN) ==> (result.gap == seen - wanted && result.allowance == allowance)))
 {
     Outcome result;
     result.scale = scale;

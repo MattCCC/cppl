@@ -4676,6 +4676,7 @@ Canonical C++L rules are:
 one parenthesized clause of each kind
 grammar order
 continuation lines
+the further lines of a long clause behind its `(`
 one canonical space before `(` for clause-like constructs
 verified pure
 expanded proof arms

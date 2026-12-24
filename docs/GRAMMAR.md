@@ -1032,11 +1032,13 @@ refinement declaration subject to normal ColumnLimit wrapping: it follows the
 base type on its line where the declaration, a comment behind it included, fits
 the column limit there, and otherwise begins the next line at the configuration's
 continuation indentation, wherever the source broke the line. Predicates use the
-same indentation and line-width configuration as C++ expressions. A proposition
-that holds a quantifier is kept as written, from its first word to its last, and
-no line break between two premises of its clause is added or removed; the names,
-the commas and the other premises of that clause are laid out as in one without
-a quantifier, `expects (h : forall (T x) { P }, k : a == b)`.
+same indentation and line-width configuration as C++ expressions: a further line
+of a clause's predicate is aligned behind the clause's `(`, as that of an `if`'s
+condition is, wherever the clause stands, and no line is broken behind that `(`
+but after a line comment. A proposition that holds a quantifier is kept as
+written, from its first word to its last; the names, the commas and the other
+premises of its clause, and the line breaks between its premises, are laid out
+as in one without a quantifier, `expects (h : forall (T x) { P }, k : a == b)`.
 
 No comment is dropped, and one between clauses or between arms keeps its place.
 On the line of the declarator, of a clause's `)`, of the `;` of an arm, or of

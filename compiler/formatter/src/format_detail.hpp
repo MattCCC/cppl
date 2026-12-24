@@ -48,12 +48,11 @@ inline constexpr std::size_t kIndentWidth = 4; // .clang-format: IndentWidth 4
 // Defined in format_clauses.cpp.
 std::string_view keyword_spelling(frontend::ClauseKind kind);
 
-// A predicate span's already-clang-formatted text, looked up by its original
+// A clause's predicate as clang-format lays it out, looked up by its original
 // offset. Populated once per `format_ranges_once` call from a single batched
-// clang-format invocation (`format_expression_spans`) over every clause/
-// proof/refinement predicate in the document, so this layer relocates
-// clauses and reads back Clang's own expression formatting rather than
-// reimplementing operator spacing (AGENTS.md 14).
+// clang-format invocation (`lay_out_clauses`), so this layer relocates clauses
+// and reads back Clang's own expression formatting rather than reimplementing
+// operator spacing (AGENTS.md 14).
 using PredicateText = std::unordered_map<std::size_t, std::string>;
 
 // The offsets inside a C++L connective written as adjacent C++ tokens (`==>`,
@@ -89,6 +88,13 @@ struct ProofRegion {
 std::vector<ProofRegion> collect_proof_regions(const frontend::TokenStream& stream, const frontend::Syntax& syntax);
 
 source::ByteSpan widen_over_whitespace(std::string_view text, source::ByteSpan span);
+
+// What stands before the '(' of `clause`, `expects `, where its keyword stands
+// at `column`. A comment between the two stays there; what follows a line
+// comment begins the next line, one level deeper. Defined in
+// format_clauses.cpp.
+std::string canonical_clause_head(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                  const frontend::Clause& clause, std::size_t column);
 
 // `comments` are the unit's (`TokenStream::comments`).
 std::optional<FormatEdit> make_clause_edit(std::string_view text, const std::vector<source::ByteSpan>& comments,
@@ -132,6 +138,12 @@ GapComments gap_comments(std::string_view text, const std::vector<source::ByteSp
 // the next line, at `column`. Defined in format_comments.cpp.
 std::string gap_on_line(std::string_view text, const std::vector<source::ByteSpan>& comments, std::size_t from,
                         std::size_t to, std::size_t column);
+
+// `laid_out`, what `span` of `text` reads as once it is laid out, where it
+// begins at `column`: the lines that a block comment in it goes on over move
+// with the comment, by as many columns. Defined in format_comments.cpp.
+std::string with_moved_comments(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                source::ByteSpan span, std::string_view laid_out, std::size_t column);
 
 // Whether `span` stands on one line, but for the lines that a line comment
 // begins or ends. Defined in format_comments.cpp.
@@ -309,22 +321,26 @@ struct RefinementTail {
     std::string text;
 };
 
-// `clauses` holds the predicates of the clauses asked for, `refinements` one
-// tail for each refinement of the unit.
-struct PredicateLayout {
-    PredicateText clauses;
-    std::vector<RefinementTail> refinements;
+// Lays out the tail of every refinement of the unit, or the predicates of
+// `clauses`, in one run of clang-format. A proposition that holds a quantifier
+// (`has_cppl_only_syntax`) is kept as written, and what stands beside it is
+// laid out around it. `cpp_text` is `text` as `type_brackets_as_parentheses`
+// gives it. Defined in format_predicates.cpp.
+std::vector<RefinementTail> lay_out_refinements(const LayoutReading& reading, std::string_view text,
+                                                std::string_view cpp_text, const std::string& clang_format,
+                                                const std::string& style_config, const std::string& stem,
+                                                std::vector<diagnostics::Diagnostic>& out);
+
+// A clause, and the column its keyword is written at.
+struct PlacedClause {
+    const frontend::Clause* clause = nullptr;
+    std::size_t column = 0;
 };
 
-// Lays out the predicates of `clauses` and of every refinement in one run of
-// clang-format. A proposition that holds a quantifier (`has_cppl_only_syntax`)
-// is kept as written, and the premises beside it are laid out around it.
-// `cpp_text` is `text` as `type_brackets_as_parentheses` gives it. Defined in
-// format_predicates.cpp.
-PredicateLayout lay_out_predicates(const LayoutReading& reading, std::string_view text, std::string_view cpp_text,
-                                   const std::vector<const frontend::Clause*>& clauses, const std::string& clang_format,
-                                   const std::string& style_config, const std::string& stem,
-                                   std::vector<diagnostics::Diagnostic>& out);
+PredicateText lay_out_clauses(const LayoutReading& reading, std::string_view text, std::string_view cpp_text,
+                              std::vector<PlacedClause> clauses, const std::string& clang_format,
+                              const std::string& style_config, const std::string& stem,
+                              std::vector<diagnostics::Diagnostic>& out);
 
 // Adds what clang-format is given for `tail` when it reads `text`: a name as
 // wide as it after the base type, or, where it stands on lines of its own, the

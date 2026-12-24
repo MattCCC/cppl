@@ -34,14 +34,14 @@ verified void set_right(Right& base, unsigned value)
 // those the callee writes.
 verified void write_second(Both& both, unsigned value)
     ensures (both.right == value && both.left == old(both.left) && both.spare == old(both.spare) &&
-            both.own == old(both.own))
+             both.own == old(both.own))
 {
     set_right(both, value);
 }
 
 verified void write_cast(Both& both, unsigned value)
     ensures (both.right == value && both.left == old(both.left) && both.spare == old(both.spare) &&
-            both.own == old(both.own))
+             both.own == old(both.own))
 {
     set_right(static_cast<Right&>(both), value);
 }
@@ -128,7 +128,7 @@ verified void set_lower(Lower& base, unsigned value)
 // through a path of two conversions, and read as the object's one member.
 verified unsigned shared_root(Diamond& diamond, unsigned value)
     ensures (result == value && diamond.upper == old(diamond.upper) && diamond.lower == old(diamond.lower) &&
-            diamond.own == old(diamond.own))
+             diamond.own == old(diamond.own))
 {
     set_lower(diamond, value);
     return diamond.root;
@@ -160,7 +160,7 @@ verified unsigned assigned(const Both& both)
 // An assignment to a base of an object leaves the rest of the object.
 verified void assign_base(Both& both, const Right& right)
     ensures (both.right == old(right.right) && both.spare == old(right.spare) && both.left == old(both.left) &&
-            both.own == old(both.own))
+             both.own == old(both.own))
 {
     static_cast<Right&>(both) = right;
 }

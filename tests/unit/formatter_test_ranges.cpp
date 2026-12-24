@@ -244,6 +244,41 @@ CPPL_TEST(on_type_mid_token_edits_never_escape_the_smallest_safe_unit) {
     }
 }
 
+// A range is laid out in one pass, so a loop that this pass moves has its
+// clauses broken, and the comments in them moved, by where it comes to stand.
+CPPL_TEST(a_range_breaks_a_loops_clauses_where_the_loop_comes_to_stand) {
+    const std::string chain = "n != 1111111111u && n != 2222222222u && n != 3333333333u && n != 4444444444u && "
+                              "n != 5555555555u";
+    const std::string input = "verified unsigned f(unsigned n)\n"
+                              "    ensures (result == n)\n"
+                              "{\n"
+                              "                      while (n > 0u) invariant (" +
+                              chain +
+                              "&&n>1u)\n"
+                              "                          decreases (n /* a\n"
+                              "                                          b */)\n"
+                              "    {\n"
+                              "    }\n"
+                              "    return n;\n"
+                              "}\n";
+    const std::string laid_out = "verified unsigned f(unsigned n)\n"
+                                 "    ensures (result == n)\n"
+                                 "{\n"
+                                 "    while (n > 0u)\n"
+                                 "        invariant (" +
+                                 chain +
+                                 " &&\n"
+                                 "                   n > 1u)\n"
+                                 "        decreases (n /* a\n"
+                                 "                        b */)\n"
+                                 "    {\n"
+                                 "    }\n"
+                                 "    return n;\n"
+                                 "}\n";
+    CPPL_CHECK_EQ(format_text(input), laid_out);
+    CPPL_CHECK_EQ(format_ranges_text(input, {{0, input.size()}}), laid_out);
+}
+
 CPPL_TEST(on_type_empty_document_returns_no_edits) {
     formatter::FormatRequest request = make_request("");
     const formatter::FormatResult result = formatter::format_on_type(request, 0, "\n");

@@ -75,7 +75,7 @@ verified void halt(Flags& flags)
 verified Flags make(unsigned count)
     expects (count <= 7u)
     ensures (result.count == count && result.ready == 1u && result.delta == -3 && result.mode == Mode::Run &&
-            result.armed && result.wide == 4000000000u)
+             result.armed && result.wide == 4000000000u)
 {
     Flags flags{1u, count, -3, Mode::Run, true, 4000000000u};
     return flags;

@@ -83,7 +83,8 @@ law stored(@Fn<@N, @Prop> P, @Seq<@Z> s, @N i, @N k)
     proves (@Z(0) <= s[i] + @Z(1));
 
 law stored_later(@Fn<@N, @Prop> P, @Seq<@Z> s, @N i, @Z d)
-    expects (b : @Z(0) <= d, h : i < size(s), a : forall(@N j){j < size(s) ==> @Z(0) <= s[j]}, c : forall(@N j){j < i ==> P(j)})
+    expects (b : @Z(0) <= d, h : i < size(s), a : forall(@N j){j < size(s) ==> @Z(0) <= s[j]},
+             c : forall(@N j){j < i ==> P(j)})
     proves (@Z(0) <= s[i] + d);
 
 // An antecedent of the goal that guards a read is the fact that the read
@@ -196,7 +197,7 @@ law cases_beside(@Fn<@N, @Prop> P, Count c, @N i, @N k)
 law opaque_beside(@Fn<@N, @Prop> P, Count c, @N k)
     expects (a : forall(@N j){j < k ==> P(j)})
     proves (match(c){Zero => k, Succ(p) => match(p){Zero => k, Succ(q) => k + @N(1)}} + @N(0) ==
-           match(c){Zero => k, Succ(p) => match(p){Zero => k, Succ(q) => k + @N(1)}});
+            match(c){Zero => k, Succ(p) => match(p){Zero => k, Succ(q) => k + @N(1)}});
 
 // The cases of a truth value that is no binder, written and found, beside
 // the quantified fact.

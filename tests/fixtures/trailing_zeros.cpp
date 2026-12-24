@@ -49,12 +49,12 @@ struct Scientific {
 // rather than stated outright.
 verified Scientific lowered(Scientific number)
     ensures (number.mantissa != 0 ==>
-            CPPL_TENS_CASES(number.mantissa, result.mantissa, number.exponent - result.exponent))
+             CPPL_TENS_CASES(number.mantissa, result.mantissa, number.exponent - result.exponent))
 {
     Scientific lower = number;
     while (lower.exponent > 0 && lower.mantissa % 10 == 0)
         invariant (number.mantissa != 0 ==>
-                  CPPL_TENS_CASES(number.mantissa, lower.mantissa, number.exponent - lower.exponent))
+                   CPPL_TENS_CASES(number.mantissa, lower.mantissa, number.exponent - lower.exponent))
         decreases (static_cast<unsigned>(lower.exponent))
     {
         lower.mantissa /= 10;

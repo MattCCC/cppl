@@ -32,7 +32,7 @@ verified bool empty(std::optional<int> count)
 }
 
 verified bool is_seven(std::optional<int> count)
-    ensures ((result == true ==> count.has_value()) && (count.has_value() &&* count == 7 ==> result))
+    ensures ((result == true ==> count.has_value()) && (count.has_value() && *count == 7 ==> result))
 {
     return count == 7;
 }

@@ -37,8 +37,9 @@ using detail::gap_on_line;
 using detail::keeps_every_byte;
 using detail::keyword_spelling;
 using detail::kIndentWidth;
+using detail::lay_out_clauses;
 using detail::lay_out_cpp;
-using detail::lay_out_predicates;
+using detail::lay_out_refinements;
 using detail::line_number;
 using detail::line_start_column;
 using detail::LineEndings;
@@ -48,7 +49,8 @@ using detail::make_proves_edit;
 using detail::nested_block;
 using detail::one_line_header;
 using detail::operator_joints;
-using detail::PredicateLayout;
+using detail::PlacedClause;
+using detail::PredicateText;
 using detail::ProofRegion;
 using detail::read_for_layout;
 using detail::RefinementTail;
@@ -79,7 +81,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     for (ClauseRegion& region : all_regions) {
         region.declaration_offset = declaration_start(reading, region.declaration_offset);
     }
-    const std::vector<ProofRegion> all_proof_regions = collect_proof_regions(stream, syntax);
+    std::vector<ProofRegion> all_proof_regions = collect_proof_regions(stream, syntax);
     std::vector<ArmRegion> all_arm_regions;
     for (const frontend::ProofDeclaration& proof : syntax.proofs) {
         collect_arm_regions(proof.statements, all_arm_regions);
@@ -131,25 +133,12 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     }
     const std::string& style_config = request.style_config;
 
-    // Every predicate this pass may relocate, reformatted through Clang in one
-    // batched call (AGENTS.md 14: never reimplement C++ expression spacing).
-    // Collected up front so `canonical_clause_block`/`canonical_proves_block`
-    // can read back already-canonical predicate text instead of copying source
-    // bytes verbatim. A refinement's comes with the place of its `where`.
-    std::vector<const frontend::Clause*> clauses;
-    for (const ClauseRegion& region : all_regions) {
-        clauses.insert(clauses.end(), region.clauses.begin(), region.clauses.end());
-    }
-    for (const ProofRegion& region : all_proof_regions) {
-        clauses.push_back(&region.proves);
-    }
-
     // clang-format reads a C++L connective as the C++ tokens it is written
     // with and would space them apart; no edit of its may touch one.
     const std::vector<std::size_t> joints = operator_joints(stream);
     const std::string cpp_text = type_brackets_as_parentheses(request.text, stream);
-    const PredicateLayout predicates = lay_out_predicates(reading, request.text, cpp_text, clauses,
-                                                          request.clang_format, style_config, stem, result.diagnostics);
+    const std::vector<RefinementTail> refinements = lay_out_refinements(
+        reading, request.text, cpp_text, request.clang_format, style_config, stem, result.diagnostics);
 
     std::vector<FormatEdit> edits;
     // What this layer lays out, whether the request reaches it or not, and what
@@ -191,7 +180,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     }
     // A refinement is C++ up to the end of its base type. One the request does
     // not reach stays as written.
-    for (const RefinementTail& tail : predicates.refinements) {
+    for (const RefinementTail& tail : refinements) {
         const std::string_view written = std::string_view(request.text).substr(tail.span.offset, tail.span.length);
         const std::string_view laid_out = overlaps_request(tail.span) ? tail.text : written;
         cppl_spans.push_back(tail.span);
@@ -238,25 +227,33 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     }
     std::erase_if(*cpp_edits, [&](const FormatEdit& edit) { return splits_operator(edit, joints); });
 
+    // Each predicate the request reaches, laid out through Clang in one batched
+    // call (AGENTS.md 14: never reimplement C++ expression spacing) at the
+    // column its clause is written at.
+    std::erase_if(all_regions, [&](const ClauseRegion& region) { return !overlaps_request(region.span); });
+    std::erase_if(all_proof_regions, [&](const ProofRegion& region) { return !overlaps_request(region.span); });
+    std::vector<PlacedClause> clauses;
     for (ClauseRegion& region : all_regions) {
-        if (!overlaps_request(region.span)) {
-            continue;
-        }
         if (region.loop) {
             region.declaration_column = columns[*region.loop];
         }
-        if (std::optional<FormatEdit> edit =
-                make_clause_edit(request.text, stream.comments(), region, predicates.clauses);
+        for (const frontend::Clause* clause : region.clauses) {
+            clauses.push_back({clause, region.declaration_column + kIndentWidth});
+        }
+    }
+    for (const ProofRegion& region : all_proof_regions) {
+        clauses.push_back({&region.proves, region.declaration_column + kIndentWidth});
+    }
+    const PredicateText predicates = lay_out_clauses(reading, request.text, cpp_text, std::move(clauses),
+                                                     request.clang_format, style_config, stem, result.diagnostics);
+    for (const ClauseRegion& region : all_regions) {
+        if (std::optional<FormatEdit> edit = make_clause_edit(request.text, stream.comments(), region, predicates);
             edit.has_value()) {
             edits.push_back(std::move(*edit));
         }
     }
     for (const ProofRegion& region : all_proof_regions) {
-        if (!overlaps_request(region.span)) {
-            continue;
-        }
-        if (std::optional<FormatEdit> edit =
-                make_proves_edit(request.text, stream.comments(), region, predicates.clauses);
+        if (std::optional<FormatEdit> edit = make_proves_edit(request.text, stream.comments(), region, predicates);
             edit.has_value()) {
             edits.push_back(std::move(*edit));
         }

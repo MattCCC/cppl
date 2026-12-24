@@ -18,7 +18,7 @@
 // SPEC: EQ-010
 verified unsigned scaled(unsigned a, unsigned b, unsigned c, unsigned d)
     expects (a <= 1000u && b <= 1000u && c <= 1000u && d <= 1000u && a + c == 2u * b + 3u * d && a + b == c + d &&
-            2u * a + 3u * d == b + c)
+             2u * a + 3u * d == b + c)
     ensures (result == 4u * d)
 {
     return a;
@@ -27,7 +27,7 @@ verified unsigned scaled(unsigned a, unsigned b, unsigned c, unsigned d)
 // The same equalities over signed unknowns, each sum owing that it fits.
 verified int signed_scaled(int a, int b, int c, int d)
     expects (a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000 && d >= 0 && d <= 1000 &&
-            a + c == 2 * b + 3 * d && a + b == c + d && 2 * a + 3 * d == b + c)
+             a + c == 2 * b + 3 * d && a + b == c + d && 2 * a + 3 * d == b + c)
     ensures (result == 4 * d)
 {
     return a;

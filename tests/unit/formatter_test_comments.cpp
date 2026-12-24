@@ -492,6 +492,49 @@ CPPL_TEST(the_lines_of_a_comment_that_shares_a_line_move_with_it) {
                   "}\n");
 }
 
+// Inside a clause's predicate, too: the clause moves, the spaces before the
+// comment go, and a second run moves nothing any more. So it is where the
+// clause's '(' stands on a line of its own below a line comment. clang-format
+// leaves an expression alone that such a comment ends.
+CPPL_TEST(the_lines_of_a_comment_in_a_predicate_move_with_it) {
+    CPPL_CHECK_EQ(formatted_once("verified int f(int n) expects(n>0/* a\n"
+                                 "                                    b\n"
+                                 "\n"
+                                 "                                  c */&&n<9) ensures(result==n){\n"
+                                 "        while(n>0) invariant(n>0||/* d\n"
+                                 "                                      e */n<1){--n;}\n"
+                                 "return n;}\n"
+                                 "law g(int n) proves // f\n"
+                                 "(n==n /* g\n"
+                                 "         h */);\n"
+                                 "law h(int n) proves(f(/* i\n"
+                                 "              j */ n,n)==n);\n"),
+                  "verified int f(int n)\n"
+                  "    expects (n > 0 /* a\n"
+                  "                      b\n"
+                  "\n"
+                  "                    c */\n"
+                  "             && n < 9)\n"
+                  "    ensures (result == n)\n"
+                  "{\n"
+                  "    while (n > 0)\n"
+                  "        invariant (n > 0 || /* d\n"
+                  "                                e */\n"
+                  "                   n < 1)\n"
+                  "    {\n"
+                  "        --n;\n"
+                  "    }\n"
+                  "    return n;\n"
+                  "}\n"
+                  "law g(int n)\n"
+                  "    proves // f\n"
+                  "        (n==n /* g\n"
+                  "                 h */);\n"
+                  "law h(int n)\n"
+                  "    proves (f(/* i\n"
+                  "      j */ n, n) == n);\n");
+}
+
 // Between `where` and the predicate's parenthesis, and inside it.
 CPPL_TEST(comments_around_a_refinements_predicate_are_kept) {
     CPPL_CHECK_EQ(formatted_once("type A=int where/* a */(self>0);\n"

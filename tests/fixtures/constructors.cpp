@@ -106,7 +106,7 @@ struct Segment {
     verified Segment(unsigned start, unsigned length)
         expects (start <= 1000u && length <= 1000u)
         ensures (from.x == start && from.y == 7u && to.x == start + length && to.y == start && marks[0] == length &&
-                marks[1] == 0u && marks[2] == 0u && !closed) : from{start},
+                 marks[1] == 0u && marks[2] == 0u && !closed) : from{start},
           to{start + length, from.x},
           marks{length},
           closed{} {}

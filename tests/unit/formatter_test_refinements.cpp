@@ -187,14 +187,17 @@ CPPL_TEST(a_quantified_predicate_is_kept_as_its_where_moves) {
                                  "    where(forall(int i){i>self}) ;\n"
                                  "type B=int where( forall(int i){\n"
                                  "  i>self} );\n"
-                                 "type Listed(int n)=int where" +
-                                 wide),
+                                 "type Spaced(int n)=int where( " +
+                                 wide.substr(1) + "type Listed(int n)=int where" + wide),
                   "type A = int where (forall(int i){i>self});\n"
                   "type B = int\n"
                   "    where (forall(int i){\n"
                   "  i>self});\n"
-                  "type Listed(int n) = int\n"
+                  "type Spaced(int n) = int\n"
                   "    where " +
+                      wide +
+                      "type Listed(int n) = int\n"
+                      "    where " +
                       wide);
 }
 
@@ -235,16 +238,16 @@ CPPL_TEST(a_range_inside_a_refinement_joins_its_where) {
 // a directive and one that is not finished stay as written, and `where` as an
 // ordinary name is C++.
 CPPL_TEST(a_refinement_without_a_layout_is_left_as_written) {
-    for (const std::string& kept : {"// clang-format off\n"
-                                    "type A=int\n"
-                                    "  where(self>0&&\n"
-                                    "  self<9);\n"
-                                    "// clang-format on\n",
-                                    "type A = int where\n"
-                                    "#pragma pack(push, 1)\n"
-                                    "  (self<10u);\n",
-                                    "type A = int\n"
-                                    "  where(self>0)\n"}) {
+    for (const std::string kept : {"// clang-format off\n"
+                                   "type A=int\n"
+                                   "  where(self>0&&\n"
+                                   "  self<9);\n"
+                                   "// clang-format on\n",
+                                   "type A = int where\n"
+                                   "#pragma pack(push, 1)\n"
+                                   "  (self<10u);\n",
+                                   "type A = int\n"
+                                   "  where(self>0)\n"}) {
         CPPL_CHECK_EQ(formatted_once(kept), kept);
     }
     CPPL_CHECK_EQ(formatted_once("int f(int where){return\n"

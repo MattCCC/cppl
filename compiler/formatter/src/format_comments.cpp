@@ -137,6 +137,26 @@ std::string gap_on_line(std::string_view text, const std::vector<source::ByteSpa
     return gap;
 }
 
+std::string with_moved_comments(std::string_view text, const std::vector<source::ByteSpan>& comments,
+                                source::ByteSpan span, std::string_view laid_out, std::size_t column) {
+    const frontend::TokenStream stream = frontend::lex(laid_out, "");
+    auto written =
+        std::ranges::lower_bound(comments, span.offset, {}, [](source::ByteSpan comment) { return comment.offset; });
+    std::string moved;
+    std::size_t cursor = 0;
+    for (const source::ByteSpan comment : stream.comments()) {
+        if (written == comments.end()) {
+            break;
+        }
+        moved.append(laid_out.substr(cursor, comment.offset - cursor));
+        moved += moved_line(text, *written, end_column(moved, column));
+        cursor = comment.end();
+        ++written;
+    }
+    moved.append(laid_out.substr(cursor));
+    return moved;
+}
+
 bool on_one_line(std::string_view text, const std::vector<source::ByteSpan>& comments, source::ByteSpan span) {
     const std::vector<source::ByteSpan> lines = lines_between(text, comments, span.offset, span.end());
     return std::ranges::all_of(lines, [&](source::ByteSpan line) {

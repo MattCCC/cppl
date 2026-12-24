@@ -98,7 +98,7 @@ verified long long guarded_sum(std::span<const long long> in)
     std::size_t i = 0ul;
     while (i < in.size())
         invariant (i <= in.size() && in.size() <= 4096ul && total >= -1000000ll * static_cast<long long>(i) &&
-                  total <= 1000000ll * static_cast<long long>(i))
+                   total <= 1000000ll * static_cast<long long>(i))
         decreases (in.size() - i)
     {
         const long long value = in[i];
