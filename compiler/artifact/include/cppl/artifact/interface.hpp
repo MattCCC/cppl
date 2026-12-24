@@ -51,15 +51,16 @@ inline constexpr std::string_view kMagic = "cppl-verification-interface";
 // the policy, the claim and the domain of its unit (SPEC.md MEM-053); one
 // compiled under the ordinary rules records none of it.
 // An interface of a unit that proved laws also carries their evidence, for the
-// kernel of a unit stating one of them to check (SPEC.md TU-004, LAW-007); one
-// of a unit that proved none carries nothing of it.
+// kernel of a unit stating one of them to check (SPEC.md TU-004, LAW-007), and
+// names the laws it has no room for (SCHEMA-100); one of a unit that proved
+// none carries nothing of it.
 // Version 5 distinguishes validation expressions with the same presumed
 // location and refinement, even across imports (RUNTIMECHECK-015).
 inline constexpr std::uint32_t kFormatVersion = 5;
 
 // Bounds on what a reader accepts and a writer produces. A reader never scans or
 // allocates past them, whatever the input claims.
-inline constexpr std::size_t kMaxBytes = std::size_t{16} << 20U;
+inline constexpr std::size_t kMaxBytes = std::size_t{64} << 20U;
 inline constexpr std::size_t kMaxLineBytes = std::size_t{64} << 10U;
 inline constexpr std::size_t kMaxEntries = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxSources = std::size_t{1} << 16U;
@@ -69,9 +70,13 @@ inline constexpr std::size_t kMaxObjects = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxRelies = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxSafetyItems = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxLaws = std::size_t{1} << 14U;
-// The evidence of all the laws of one interface together, before it is escaped,
-// which leaves room for everything else an interface holds.
-inline constexpr std::size_t kMaxLawEvidenceBytes = std::size_t{2} << 20U;
+// The evidence of all the laws of one interface together, before it is escaped
+// (SPEC.md SCHEMA-100). An escaped byte is at most three, so a quarter of an
+// interface is left for everything else that it holds.
+inline constexpr std::size_t kMaxLawEvidenceBytes = std::size_t{16} << 20U;
+static_assert(3 * kMaxLawEvidenceBytes <= kMaxBytes - (kMaxBytes / 4));
+// The names of the laws that an interface leaves out.
+inline constexpr std::size_t kMaxOmittedLaws = std::size_t{1} << 16U;
 
 // What must be the same where an interface is produced and where it is used for
 // a recorded contract to mean the same thing in both places (SPEC.md TUBOUND-005).
@@ -237,10 +242,14 @@ struct LawRecord {
     friend bool operator==(const LawRecord&, const LawRecord&) = default;
 };
 
-// Adds `law` to `laws`, unless a law of the same statement is there or the laws
-// would be more than an interface records. Whether it was added: a law left out
-// is proven anew by whoever states it.
-bool record_law(std::vector<LawRecord>& laws, LawRecord law);
+// Adds the laws of `group` to `laws`, all of them or none, and says whether
+// `laws` has them now. One whose statement is there already is not added again.
+// They are left out where `laws` would be more than an interface records
+// (SPEC.md SCHEMA-100), or where one of them has no evidence.
+[[nodiscard]] bool record_laws(std::vector<LawRecord>& laws, const std::vector<const LawRecord*>& group);
+
+// What a refusal or a warning says of what an interface records of laws.
+[[nodiscard]] std::string law_bounds();
 
 // A native file evidence is bound to: its SHA-256, which is what a link
 // compares, and its name when the binding was made, which is provenance only
@@ -323,6 +332,10 @@ struct Interface {
     // The laws the unit, or the units of the library, proved outright. They bind
     // no object and no link relies on them.
     std::vector<LawRecord> laws;
+    // The names of those of which `laws` has no room for every claim (SPEC.md
+    // SCHEMA-100). They are only shown, to say why another unit is refused such
+    // a law, and decide nothing.
+    std::vector<std::string> omitted;
 
     friend bool operator==(const Interface&, const Interface&) = default;
 };

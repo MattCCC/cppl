@@ -1486,8 +1486,11 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   automation wrote the same certificate, so a Law with a written proof was
   proven again in each unit. The statement has to be the same with every
   definition unfolded, and a refusal says why a claim was not taken. An
-  interface records the Laws of its own source file before those of the headers,
-  and a Law only with all that its proof names (SCHEMA-100,
+  interface holds at most 16 MiB of evidence of Laws. It records the Laws of
+  its own source file before those of the headers, and a Law only with all that
+  its proof names. It names each Law that it has no room for: a unit that states
+  one without a proof is refused with that reason, and the unit that writes the
+  interface is warned where the Law is one of its own source file (SCHEMA-100,
   `e2e_typed_law_exchange`).
 - A binding without a proposition, such as `let r = LengthSymmetric(a, b);`,
   works in the body of a Law about quotient values, and so does a fact at a

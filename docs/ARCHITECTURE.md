@@ -3097,7 +3097,9 @@ trusted declarations and submits it to the kernel. A proof using that Law
 inherits its premises through `generate_written_proofs.cpp`. For a
 mathematical Law it writes the claim with every claim that the proof names,
 and `math_exchange.cpp` in the driver issues them again in the importing
-unit (SCHEMA-100). Contract records
+unit (SCHEMA-100). An interface has a bound on the evidence of its Laws. It
+names the Laws that it has no room for, which is the reason that the importing
+unit gives where it refuses one of them. Contract records
 follow the separate implementation-binding path. For a compile-and-link
 command with imports, `one_step_link.cpp` replaces each source in its input
 slot with the compiled object and validates the resulting link before

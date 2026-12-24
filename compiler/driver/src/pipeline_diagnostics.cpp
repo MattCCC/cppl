@@ -1,8 +1,10 @@
 #include "pipeline_diagnostics.hpp"
 
+#include "cppl/artifact/interface.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/obligations/contracts.hpp"
+#include "cppl/obligations/law_exchange.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/location.hpp"
@@ -13,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iterator>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -135,6 +138,29 @@ void warn_partial_contracts(const obligations::Program& program, const vir::Modu
         }
         engine.report(std::move(diagnostic));
     }
+}
+
+// SPEC: SCHEMA-100, LAW-007
+// Warns where the interface of the unit has no room for laws of its own source
+// file. No other unit has those with their proofs, as every unit that includes
+// a header has its laws. The unit itself is verified: what is refused is each
+// unit that states such a law without a proof.
+void warn_omitted_laws(const std::vector<obligations::LeftOutLaw>& omitted, diagnostics::Engine& engine) {
+    const auto first = std::ranges::find_if(omitted, &obligations::LeftOutLaw::own);
+    if (first == omitted.end()) {
+        return;
+    }
+    const auto others = std::count_if(std::next(first), omitted.end(), [](const auto& law) { return law.own; });
+    diagnostics::Diagnostic diagnostic;
+    diagnostic.severity = diagnostics::Severity::Warning;
+    diagnostic.category = diagnostics::Category::VerificationInterface;
+    diagnostic.location = first->location;
+    diagnostic.message = "the verification interface leaves out the law '" + first->name + "'" +
+                         (others == 0 ? std::string{} : " and " + std::to_string(others) + " more of this file") +
+                         ": " + artifact::law_bounds();
+    diagnostic.notes.push_back(diagnostics::Note{
+        "a unit that states such a law without a proof is refused unless it proves the law itself", first->location});
+    engine.report(std::move(diagnostic));
 }
 
 } // namespace cppl::driver::detail

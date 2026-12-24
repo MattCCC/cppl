@@ -692,23 +692,127 @@ CPPL_TEST(a_law_is_read_only_as_written) {
     expect_refused(resealed(body.substr(0, laws) + "evidence stray\n"), "where an entry or the checksum was expected");
 }
 
+// Laws are added to those of an interface together or not at all, up to the last
+// byte of evidence that it records.
+//
+// SPEC: SCHEMA-100
 CPPL_TEST(laws_past_what_an_interface_records_are_left_out_and_never_written) {
+    const artifact::LawRecord one{hash_bytes("one law"), "one", "evidence"};
+    const artifact::LawRecord again{hash_bytes("one law"), "again", "other evidence"};
+    const std::size_t room = artifact::kMaxLawEvidenceBytes - one.evidence.size();
+    const artifact::LawRecord full{hash_bytes("a long law"), "full", std::string(room, 'p')};
+    const artifact::LawRecord over{hash_bytes("a long law"), "over", std::string(room + 1, 'p')};
+    const artifact::LawRecord last{hash_bytes("a last law"), "last", "p"};
+    const artifact::LawRecord bare{hash_bytes("a bare law"), "bare", ""};
+
     std::vector<artifact::LawRecord> laws;
-    CPPL_CHECK(artifact::record_law(laws, {hash_bytes("one law"), "one", "evidence"}));
-    // The same statement again, and more evidence than all laws may have.
-    CPPL_CHECK(!artifact::record_law(laws, {hash_bytes("one law"), "again", "other evidence"}));
-    CPPL_CHECK(!artifact::record_law(
-        laws, {hash_bytes("a long law"), "long", std::string(artifact::kMaxLawEvidenceBytes, 'p')}));
-    CPPL_CHECK_EQ(laws.size(), std::size_t{1});
+    CPPL_CHECK(artifact::record_laws(laws, {&one}));
+    // The same statement again is held already.
+    CPPL_CHECK(artifact::record_laws(laws, {&again}));
+    CPPL_CHECK(laws == std::vector{one});
+    // One byte too many, and a law without evidence, take nothing of their group.
+    CPPL_CHECK(!artifact::record_laws(laws, {&over}));
+    CPPL_CHECK(!artifact::record_laws(laws, {&last, &over}));
+    CPPL_CHECK(!artifact::record_laws(laws, {&last, &bare}));
+    CPPL_CHECK(laws == std::vector{one});
+    CPPL_CHECK(artifact::record_laws(laws, {&full, &one}));
+    CPPL_CHECK(laws == std::vector({one, full}));
+    CPPL_CHECK(!artifact::record_laws(laws, {&last}));
+    CPPL_CHECK(laws == std::vector({one, full}));
+
+    std::vector<artifact::LawRecord> many;
+    many.reserve(artifact::kMaxLaws);
+    for (std::size_t law = 0; law < artifact::kMaxLaws; ++law) {
+        many.push_back({hash_bytes("law " + std::to_string(law)), "one of many", "p"});
+    }
+    std::vector<artifact::LawRecord> most(many.begin(), many.end() - 1);
+    CPPL_CHECK(!artifact::record_laws(most, {&last, &one}));
+    CPPL_CHECK(artifact::record_laws(most, {&many.back()}));
+    CPPL_CHECK(most == many);
+    CPPL_CHECK(!artifact::record_laws(most, {&last}));
 
     artifact::Interface recorded = sample();
-    recorded.laws = {laws.front(), laws.front()};
+    recorded.laws = {one, one};
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
-    recorded.laws = {{hash_bytes("one law"), "one", ""}};
+    recorded.laws = {bare};
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
     recorded.laws = {{hash_bytes("one law"), "", "evidence"}};
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
-    recorded.laws = {{hash_bytes("one law"), "one", std::string(artifact::kMaxLawEvidenceBytes + 1, 'p')}};
+}
+
+// What does not fit is refused by the name of the law and by the rule, by the
+// writer and by the reader, and one byte less is written and read back.
+//
+// SPEC: SCHEMA-100, TUBOUND-005
+CPPL_TEST(an_interface_holds_the_evidence_of_laws_up_to_its_last_byte) {
+    const auto refused = [](const artifact::Interface& recorded, std::string_view law) {
+        const auto text = artifact::serialize(recorded);
+        return !text && text.error() == "there is no room for the law '" + std::string(law) +
+                                            "': an interface records at most 16384 claims of laws, with at most "
+                                            "16777216 bytes of evidence in all (SPEC.md SCHEMA-100)";
+    };
+    // Every byte of the evidence is escaped, so no interface has more of it.
+    artifact::Interface recorded = sample();
+    recorded.laws = {{hash_bytes("one law"), "one", "\n"},
+                     {hash_bytes("a long law"), "long", std::string(artifact::kMaxLawEvidenceBytes - 1, '%')}};
+    std::ranges::sort(recorded.laws, {}, [](const artifact::LawRecord& law) { return law.statement.to_hex(); });
+    const std::string text = text_of(recorded);
+    CPPL_CHECK(text.size() > 3 * artifact::kMaxLawEvidenceBytes);
+    const auto read = artifact::parse(text);
+    CPPL_CHECK(read.has_value() && read->laws == recorded.laws);
+
+    const std::string law = "law " + std::string(64, 'f') + " past%20it\n";
+    const std::string body = body_of(text);
+    expect_refused(resealed(body + law + "evidence p\n"),
+                   "there is no room for the law 'past it': an interface records at most 16384 claims of laws, with "
+                   "at most 16777216 bytes of evidence in all (SPEC.md SCHEMA-100)");
+    recorded.laws.push_back({hash_bytes("a last law"), "past it", "p"});
+    CPPL_CHECK(refused(recorded, "past it"));
+
+    recorded.laws.clear();
+    for (std::size_t number = 0; number < artifact::kMaxLaws; ++number) {
+        recorded.laws.push_back({hash_bytes("law " + std::to_string(number)), "one of many", "p"});
+    }
+    const std::string many = text_of(recorded);
+    CPPL_CHECK(artifact::parse(many).has_value());
+    expect_refused(resealed(body_of(many) + law + "evidence p\n"), "there is no room for the law 'past it': ");
+    recorded.laws.push_back({hash_bytes("a last law"), "past it", "p"});
+    CPPL_CHECK(refused(recorded, "past it"));
+}
+
+// The laws that an interface leaves out are named after those that it records,
+// each once and in order. They are nothing that it records.
+//
+// SPEC: SCHEMA-100, TUBOUND-005
+CPPL_TEST(the_laws_that_an_interface_leaves_out_are_read_only_as_written) {
+    artifact::Interface recorded = sample();
+    recorded.laws = {{hash_bytes("one law"), "one", "evidence"}};
+    const std::string without = body_of(text_of(recorded));
+    recorded.omitted = {"the wide law", "a long law", "the wide law"};
+    const std::string body = body_of(text_of(recorded));
+    CPPL_CHECK_EQ(body, without + "omits a%20long%20law\nomits the%20wide%20law\n");
+    const auto read = artifact::parse(resealed(body));
+    CPPL_CHECK(read.has_value() && read->laws == recorded.laws);
+    CPPL_CHECK(read.has_value() && read->omitted == std::vector<std::string>({"a long law", "the wide law"}));
+
+    const std::string disorder = "laws left out are not in canonical order, or one is repeated";
+    expect_refused(resealed(body + "omits the%20wide%20law\n"), disorder);
+    expect_refused(resealed(body + "omits a%20law\n"), disorder);
+    expect_refused(resealed(body + "omits\n"), "'omits' has 0 fields, not 1");
+    expect_refused(resealed(body + "omits two laws\n"), "'omits' has 2 fields, not 1");
+    expect_refused(resealed(body + "law " + std::string(64, 'f') + " late\nevidence p\n"),
+                   "where an entry or the checksum was expected");
+
+    recorded.omitted = {""};
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    recorded.omitted.clear();
+    for (std::size_t law = 0; law < artifact::kMaxOmittedLaws; ++law) {
+        recorded.omitted.push_back("law " + std::to_string(law));
+    }
+    const std::string most = text_of(recorded);
+    CPPL_CHECK(artifact::parse(most).has_value());
+    expect_refused(resealed(body_of(most) + "omits z\n"), "more than 65536 laws are left out");
+    recorded.omitted.emplace_back("z");
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
 }
 

@@ -527,6 +527,8 @@ covered	typed_law_exchange/provider.cpp	negative/typed_law_exchange/stronger_con
 covered	typed_law_exchange/user.cpp	negative/typed_law_exchange/changed_definition.cpp	e2e/typed_law_exchange.sh	-	-
 covered	typed_law_exchange/library_provider.cpp	negative/typed_law_exchange/no_inverses.cpp	e2e/typed_law_exchange.sh	-	-
 covered	typed_law_exchange/library_user.cpp	negative/typed_law_exchange/no_inverses.cpp	e2e/typed_law_exchange.sh	-	-
+covered	typed_law_exchange/algebra_provider.cpp	negative/typed_law_exchange/left_out.cpp	e2e/typed_law_exchange.sh	-	-
+covered	typed_law_exchange/wide_provider.cpp	negative/typed_law_exchange/other_words.cpp	e2e/typed_law_exchange.sh	-	-
 covered	law_exchange/user.cpp	law_exchange/user_changed.cpp	e2e/law_exchange.sh	-	-
 covered	law_exchange/user_names.cpp	law_exchange/user_stronger.cpp	e2e/law_exchange.sh	-	-
 covered	law_exchange/relative.cpp	law_exchange/relative_altered.cpp	e2e/law_exchange.sh	-	-

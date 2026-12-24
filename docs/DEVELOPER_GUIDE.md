@@ -3907,6 +3907,12 @@ Laws, declare each of those trusted premises locally too. The importer
 checks the proof against your declaration and reports those dependencies.
 See `tests/fixtures/law_exchange` for a complete example.
 
+A mathematical Law can be declared without its proof in the same way, as
+in `tests/fixtures/typed_law_exchange`. An interface has room for a
+bounded amount of evidence of such Laws (SPEC.md SCHEMA-100). cppl warns
+you when a Law of the unit does not fit, and refuses a unit that declares
+such a Law and does not prove it.
+
 A library cppl builds from such units gets an interface of its own:
 
 ```sh

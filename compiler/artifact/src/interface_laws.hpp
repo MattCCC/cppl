@@ -13,6 +13,9 @@
 // into pieces of one fixed size, the last one shorter, which keeps one spelling
 // for one text.
 //
+// After them `omits <name>` names each law of which the interface has no room
+// for every claim (SCHEMA-100).
+//
 // This header is a private implementation detail of cppl_artifact.
 
 #include "cppl/artifact/interface.hpp"
@@ -24,11 +27,12 @@
 namespace cppl::artifact::detail {
 
 // The laws' lines, each ending in a newline, in the order of their statements,
-// or why they could not be read back as written: a law with no name or no
-// evidence, two laws of one statement, or more than a reader accepts.
+// and the names of those left out in theirs, each once, or why they could not
+// be read back as written: a law with no name or no evidence, two laws of one
+// statement, or more than a reader accepts.
 [[nodiscard]] std::expected<std::string, std::string> laws_text(const Interface& recorded);
 
-// Reads every law that follows into `recorded`.
+// Reads every law that follows, and every name of one left out, into `recorded`.
 [[nodiscard]] std::expected<void, ParseError> parse_laws(Parser& parser, Interface& recorded);
 
 } // namespace cppl::artifact::detail

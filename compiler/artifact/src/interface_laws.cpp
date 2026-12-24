@@ -20,20 +20,35 @@ namespace {
 constexpr std::size_t kPieceBytes = std::size_t{16} << 10U;
 static_assert((3 * kPieceBytes) + 16 <= kMaxLineBytes);
 
+// SPEC: SCHEMA-100
+std::string no_room(std::string_view law) {
+    return "there is no room for the law '" + displayed(law) + "': " + law_bounds();
+}
+
 } // namespace
 
-bool record_law(std::vector<LawRecord>& laws, LawRecord law) {
-    std::size_t held = law.evidence.size();
-    if (held > kMaxLawEvidenceBytes || laws.size() == kMaxLaws) {
-        return false;
-    }
+std::string law_bounds() {
+    return "an interface records at most " + std::to_string(kMaxLaws) + " claims of laws, with at most " +
+           std::to_string(kMaxLawEvidenceBytes) + " bytes of evidence in all (SPEC.md SCHEMA-100)";
+}
+
+bool record_laws(std::vector<LawRecord>& laws, const std::vector<const LawRecord*>& group) {
+    const std::size_t before = laws.size();
+    std::size_t held = 0;
     for (const LawRecord& known : laws) {
         held += known.evidence.size();
-        if (known.statement == law.statement || held > kMaxLawEvidenceBytes) {
+    }
+    for (const LawRecord* law : group) {
+        if (std::ranges::contains(laws, law->statement, &LawRecord::statement)) {
+            continue;
+        }
+        held += law->evidence.size();
+        if (law->evidence.empty() || laws.size() == kMaxLaws || held > kMaxLawEvidenceBytes) {
+            laws.resize(before);
             return false;
         }
+        laws.push_back(*law);
     }
-    laws.push_back(std::move(law));
     return true;
 }
 
@@ -48,10 +63,10 @@ std::expected<std::string, std::string> laws_text(const Interface& recorded) {
             return std::unexpected(std::string("a law has no name or no evidence"));
         }
         held += law.evidence.size();
+        if (laws.size() == kMaxLaws || held > kMaxLawEvidenceBytes) {
+            return std::unexpected(no_room(law.name));
+        }
         laws.emplace_back(law.statement.to_hex(), &law);
-    }
-    if (laws.size() > kMaxLaws || held > kMaxLawEvidenceBytes) {
-        return std::unexpected(std::string("more laws, or more evidence for them, than an interface may record"));
     }
     std::ranges::sort(laws);
 
@@ -68,6 +83,24 @@ std::expected<std::string, std::string> laws_text(const Interface& recorded) {
             text += "evidence " + encode(evidence.substr(start, kPieceBytes)) + "\n";
         }
     }
+
+    std::vector<std::string> omitted;
+    omitted.reserve(recorded.omitted.size());
+    for (const std::string& name : recorded.omitted) {
+        if (name.empty()) {
+            return std::unexpected(std::string("a law that is left out has no name"));
+        }
+        omitted.push_back("omits " + encode(name) + "\n");
+    }
+    std::ranges::sort(omitted);
+    const auto repeated = std::ranges::unique(omitted);
+    omitted.erase(repeated.begin(), repeated.end());
+    if (omitted.size() > kMaxOmittedLaws) {
+        return std::unexpected("more than " + std::to_string(kMaxOmittedLaws) + " laws are left out");
+    }
+    for (const std::string& line : omitted) {
+        text += line;
+    }
     return text;
 }
 
@@ -80,12 +113,9 @@ std::expected<void, ParseError> parse_laws(Parser& parser, Interface& recorded) 
             return std::unexpected(line.error());
         }
         if (!line->has_value()) {
-            return {};
+            break;
         }
         const Line& opening = **line;
-        if (recorded.laws.size() == kMaxLaws) {
-            return malformed("more than " + std::to_string(kMaxLaws) + " laws are recorded", opening);
-        }
         // Ordered by statement, so no law is recorded twice.
         if (!previous.empty() && !(previous < opening.fields[1])) {
             return malformed("laws are not in canonical order, or one is recorded twice", opening);
@@ -98,6 +128,9 @@ std::expected<void, ParseError> parse_laws(Parser& parser, Interface& recorded) 
         auto name = text_field(opening, 2);
         if (!name) {
             return std::unexpected(name.error());
+        }
+        if (recorded.laws.size() == kMaxLaws) {
+            return malformed(no_room(*name), opening);
         }
         LawRecord law{*statement, std::move(*name), {}};
         bool ended = false;
@@ -120,9 +153,7 @@ std::expected<void, ParseError> parse_laws(Parser& parser, Interface& recorded) 
             ended = text->size() < kPieceBytes;
             held += text->size();
             if (held > kMaxLawEvidenceBytes) {
-                return malformed("the laws' evidence is larger than the " + std::to_string(kMaxLawEvidenceBytes) +
-                                     " bytes an interface may record",
-                                 piece_line);
+                return malformed(no_room(law.name), piece_line);
             }
             law.evidence += *text;
         }
@@ -130,6 +161,30 @@ std::expected<void, ParseError> parse_laws(Parser& parser, Interface& recorded) 
             return malformed("a law is recorded with no evidence", opening);
         }
         recorded.laws.push_back(std::move(law));
+    }
+
+    previous = {};
+    while (true) {
+        const auto line = parser.take_if("omits", 1);
+        if (!line) {
+            return std::unexpected(line.error());
+        }
+        if (!line->has_value()) {
+            return {};
+        }
+        const Line& left_out = **line;
+        if (recorded.omitted.size() == kMaxOmittedLaws) {
+            return malformed("more than " + std::to_string(kMaxOmittedLaws) + " laws are left out", left_out);
+        }
+        if (auto ordered = in_order(previous, left_out, "laws left out"); !ordered) {
+            return ordered;
+        }
+        previous = left_out.text;
+        auto name = text_field(left_out, 1);
+        if (!name) {
+            return std::unexpected(name.error());
+        }
+        recorded.omitted.push_back(std::move(*name));
     }
 }
 

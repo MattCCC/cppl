@@ -25,6 +25,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/obligations/interface.hpp"
+#include "cppl/obligations/law_exchange.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/profile.hpp"
 #include "math_mode.hpp"
@@ -195,8 +196,9 @@ struct PipelineOutcome {
     // The contracts this unit proved, as its verification interface records
     // them (SPEC.md TUBOUND-002). Set once verification has run.
     std::vector<artifact::Entry> exported;
-    // The laws it proved, with their evidence, when asked for (Emission::laws).
-    std::vector<artifact::LawRecord> laws;
+    // The laws it proved, with their evidence, when asked for (Emission::laws),
+    // and those that an interface has no room for.
+    obligations::ExportedLaws laws;
 
     // Aggregate verification counts, for callers that report a trust summary
     // (the CLI). The LSP does not need these and may ignore them.

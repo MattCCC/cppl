@@ -184,7 +184,7 @@ std::optional<source::Digest> stated_identity(const kernel::Context& context, co
 
 void take_recorded_laws(const vir::Module& module, const Imports& imports, const CaseAutomation& automation,
                         Program& program) {
-    if (imports.laws.empty()) {
+    if (imports.laws.empty() && imports.omitted.empty()) {
         return;
     }
     Offered offered;

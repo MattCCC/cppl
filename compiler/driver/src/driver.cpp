@@ -12,6 +12,7 @@
 #include "cppl/driver/trust_report.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/obligations/interface.hpp"
+#include "cppl/obligations/law_exchange.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/location.hpp"
@@ -26,6 +27,7 @@
 #include "native_files.hpp"
 #include "one_step_link.hpp"
 #include "pipeline.hpp"
+#include "pipeline_diagnostics.hpp"
 #include "profile_artifacts.hpp"
 #include "profile_domain.hpp"
 #include "proof_cache_io.hpp"
@@ -68,7 +70,7 @@ struct UnitOutcome {
     // What the unit's verification interface records (SPEC.md TUBOUND-002).
     std::vector<std::string> files;
     std::vector<artifact::Entry> exported;
-    std::vector<artifact::LawRecord> laws;
+    obligations::ExportedLaws laws;
     // Every record of another unit the unit's claims rest on (SPEC.md BIND-003).
     std::vector<artifact::Dependency> relies;
     // What became of each obligation, for `cppl prove` and `cppl explain`.
@@ -222,7 +224,10 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     outcome.failed = result.failed;
     outcome.files = result.files;
     outcome.exported = result.exported;
-    outcome.laws = result.laws;
+    outcome.laws = std::move(result.laws);
+    if (!outcome.failed) {
+        detail::warn_omitted_laws(outcome.laws.omitted, engine);
+    }
     outcome.relies = detail::relied_records(result.counters.closure);
     outcome.obligations = result.obligations;
     outcome.claims = result.claims;
@@ -583,7 +588,7 @@ int run_driver(int argc, const char* const* argv) {
 
     std::vector<std::string> files;
     std::vector<artifact::Entry> exported;
-    std::vector<artifact::LawRecord> laws;
+    obligations::ExportedLaws laws;
     std::vector<artifact::Dependency> relies;
     // What each unit relies on, by its place in Options::arguments, for a
     // link the same command validates.
@@ -766,7 +771,7 @@ int run_driver(int argc, const char* const* argv) {
         }
         recorded.sources = std::move(*sources);
         recorded.entries = std::move(exported);
-        recorded.laws = std::move(laws);
+        obligations::record_exported(recorded, std::move(laws));
         recorded.relies = std::move(relies);
         // Under a profile, what the compile claimed, for every reader to judge
         // by (SPEC.md MEM-053).

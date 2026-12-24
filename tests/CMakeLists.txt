@@ -294,6 +294,11 @@ cppl_add_unit_test(unit_interface_test unit/interface_test.cpp)
 target_link_libraries(unit_interface_test PRIVATE cppl_artifact)
 cppl_add_unit_test(unit_interface_safety_test unit/interface_safety_test.cpp)
 target_link_libraries(unit_interface_safety_test PRIVATE cppl_artifact)
+# Which laws an interface records, and what is said of those that it leaves out
+# (SPEC.md SCHEMA-100).
+cppl_add_unit_test(unit_law_exchange_test unit/law_exchange_test.cpp)
+target_include_directories(unit_law_exchange_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_law_exchange_test PRIVATE cppl_driver cppl_obligations cppl_artifact cppl_diagnostics)
 
 # Proof evidence: the format, its strict reader, and the recheck that puts every
 # proof to the kernel (TRUST.md "Independent rechecking").
