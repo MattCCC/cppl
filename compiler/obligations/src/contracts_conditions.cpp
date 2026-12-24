@@ -233,6 +233,17 @@ std::unexpected<Failure> Conditions::fail(std::string reason, const source::Sour
     return std::unexpected(Failure{std::move(reason), location, {}});
 }
 
+void Conditions::name_unknown(Scope& scope, const vir::Place& place, std::uint32_t version,
+                              const source::SourceLocation& location) const {
+    scope.names.emplace(scope.binders.size(), names::of_place(place, location));
+    if (const auto causes = program_.unknown_causes.find(function_.symbol.usr);
+        causes != program_.unknown_causes.end()) {
+        if (const auto cause = causes->second.find(version); cause != causes->second.end()) {
+            scope.causes.emplace(scope.binders.size(), cause->second);
+        }
+    }
+}
+
 kernel::Proposition Conditions::close(const Scope& scope, kernel::Proposition goal) const {
     return weakest_precondition(plan_.parameters, scope.events, std::move(goal));
 }
@@ -276,6 +287,7 @@ void Conditions::emit(const Scope& scope, Origin origin, std::string subject, co
         }
         obligation.binder_names.push_back(std::move(name));
     }
+    obligation.binder_causes = scope.causes;
     source::Hasher hasher;
     hasher.update_field("partial-correctness-v1");
     hasher.update_field(identify_goal(program_.context, obligation.subject, obligation.goal).digest.to_short_hex(64));
@@ -299,7 +311,7 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
             scope.opaque.contains(unknown->version))
             return fail("malformed mutation version", location);
         scope.opaque.emplace(unknown->version, scope.binders.size());
-        scope.names.emplace(scope.binders.size(), names::of_place(unknown->place, location));
+        name_unknown(scope, unknown->place, unknown->version, location);
         scope.binders.push_back(*type);
         scope.events.emplace_back(*type);
         // A confined havoc keeps the one fact the place's type states: the
@@ -753,7 +765,7 @@ std::expected<void, Failure> Conditions::enter(const vir::Loop& loop, const vir:
     }
     for (std::size_t index = 0; index < carried; ++index) {
         head.opaque.emplace(loop.heads[index], head.binders.size());
-        head.names.emplace(head.binders.size(), names::of_place(loop.places[index], location));
+        name_unknown(head, loop.places[index], loop.heads[index], location);
         head.binders.push_back(types[index]);
         head.events.emplace_back(types[index]);
     }

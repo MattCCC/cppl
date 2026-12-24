@@ -675,6 +675,13 @@ std::optional<std::string> BodyLowering::default_initialized(CXType declared, co
 // of that zero as one given a value does.
 std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Locals& state,
                                                 std::vector<std::size_t>& invalidated, CXCursor at) {
+    // Unsafe code of a call among the arguments of a pair or a tuple runs in no
+    // order against what its constructor reads of the others: the region goes on
+    // to the last member, whose caller ends it (unsafe_calls.cpp).
+    if (clang_Cursor_isNull(leaf.beside) == 0 &&
+        !begin_unordered(leaf.beside, clang_getNullCursor(), state, Parts::Operands)) {
+        return std::nullopt;
+    }
     if (leaf.selected.empty() && aggregates::held_whole(leaf.type)) {
         return initial_sum(*this, leaf, state, at);
     }

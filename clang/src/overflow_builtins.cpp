@@ -265,6 +265,10 @@ std::optional<Expr> BodyLowering::overflow_then(CXCursor call, const Locals& loc
                       "' calls a function that writes storage, which is not "
                       "modeled inside an expression; write the call as a statement of its own");
     }
+    // It writes once its operands are evaluated.
+    if (!end_unordered(state)) {
+        return std::nullopt;
+    }
     const source::SourceLocation location = presumed_location(clang_getCursorLocation(call));
     Expr stored;
     stored.type = type;

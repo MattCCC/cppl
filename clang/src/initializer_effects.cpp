@@ -34,11 +34,12 @@ using bridge::presumed_location;
 
 std::optional<Expr> BodyLowering::lower_initializer_effects(const ConstructionStep& step, const Locals& locals,
                                                             const Branch& finish) {
-    const std::optional<std::vector<EffectEvent>> events =
+    const std::optional<SideEffects> effects =
         value_effects(step.written, aggregates::copied_value(step.written), locals);
-    if (!events.has_value()) {
+    if (!effects.has_value()) {
         return std::nullopt;
     }
+    const std::vector<EffectEvent>& events = effects->events;
     const std::string here =
         " in the initializer at line " + std::to_string(presumed_location(clang_getCursorLocation(step.written)).line);
     if (!signature.receiver.has_value()) {
@@ -48,19 +49,19 @@ std::optional<Expr> BodyLowering::lower_initializer_effects(const ConstructionSt
         return reject(*reason);
     }
     const bool calls = writes_of(unwrapped(aggregates::copied_value(step.written)), unsafe_effects).has_value();
-    if (events->empty() && !calls) {
+    if (events.empty() && !calls) {
         return finish(locals);
     }
     // What a body writes is read from the constructor's definition, outside
     // which a default member initializer stands.
-    if (!events->empty() && clang_getCursorKind(step.at) == CXCursor_FieldDecl) {
+    if (!events.empty() && clang_getCursorKind(step.at) == CXCursor_FieldDecl) {
         return reject("a side effect" + here +
                       " stands in a default member initializer, which is not modeled; write it as a mem-initializer or "
                       "in the constructor's body (SPEC.md CLASS-004, EXPR-002)");
     }
     // A lambda written here stands outside the body, whose scans read what a
     // lambda's body runs.
-    if (std::ranges::any_of(*events,
+    if (std::ranges::any_of(events,
                             [](const EffectEvent& event) { return event.kind == EffectEvent::Kind::Closure; })) {
         return reject("a lambda called" + here +
                       " is not modeled; call it in the constructor's body (SPEC.md CLASS-004, CONSTRUCT-078)");
@@ -84,13 +85,13 @@ std::optional<Expr> BodyLowering::lower_initializer_effects(const ConstructionSt
         const std::optional<std::size_t> place =
             written[leaf] ? find_local(locals, signature.receiver->record, places[leaf].path) : std::nullopt;
         if (written[leaf] && (!place.has_value() || !locals[*place].assigned)) {
-            return reject((events->empty() ? "the call" + here + " may write" : "a side effect" + here + " writes") +
+            return reject((events.empty() ? "the call" + here + " may write" : "a side effect" + here + " writes") +
                           " '" + places[leaf].spelling +
                           "' before the construction gives it a value: no object lives there yet, so the write is "
                           "undefined (C++ [basic.life], SPEC.md CLASS-004, DEFINEDBEHAVIOR-010)");
         }
     }
-    return lower_effects(*events, 0, locals, 0, finish);
+    return lower_effects(*effects, locals, 0, finish);
 }
 
 } // namespace cppl::clangbridge::detail

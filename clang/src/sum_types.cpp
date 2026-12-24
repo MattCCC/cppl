@@ -888,6 +888,9 @@ std::optional<Expr> BodyLowering::lower_sum_statement(const SumCall& call, CXCur
         return lower_sum_swap(call, statement, next, locals, depth);
     }
     Locals state = locals;
+    if (!begin_unordered(statement, clang_getNullCursor(), state)) {
+        return std::nullopt;
+    }
     for (const CXCursor argument : call.arguments) {
         if (!materialize(argument, state)) {
             return std::nullopt;
@@ -910,6 +913,9 @@ std::optional<Expr> BodyLowering::lower_sum_statement(const SumCall& call, CXCur
     Expr value = sum_value(call, statement, signature, state, 0);
     if (const auto* refused = std::get_if<Unsupported>(&value.node)) {
         return reject(refused->reason);
+    }
+    if (!end_unordered(state)) {
+        return std::nullopt;
     }
     if (!same_modeled_value(state[*local].type, value.type)) {
         return reject("writing '" + state[*local].spelling + "' of type '" + state[*local].type.spelling + "' with '" +
@@ -948,12 +954,15 @@ std::optional<Expr> BodyLowering::lower_sum_swap(const SumCall& call, CXCursor s
                       "' may call a 'swap' the program declares for a payload, whose effects are not modeled there");
     }
     Locals state = locals;
+    if (!begin_unordered(statement, clang_getNullCursor(), state)) {
+        return std::nullopt;
+    }
     const std::optional<std::size_t> left = updated_local(call.object, state);
     if (!left) {
         return std::nullopt;
     }
     const std::optional<std::size_t> right = updated_local(call.arguments.front(), state);
-    if (!right) {
+    if (!right || !end_unordered(state)) {
         return std::nullopt;
     }
     const Expr first = read_place(state, state[*left].referent.value_or(*left), call.object);

@@ -214,8 +214,10 @@ class Conditions {
     // RUNTIMECHECK-010).
     struct Scope {
         std::vector<kernel::Type> binders; // the parameters, then each fresh value
-        // What a diagnostic calls a fresh value, by its position among them.
+        // What a diagnostic calls a fresh value, by its position among them, and
+        // why nothing stated earlier holds of one unsafe code may have left.
         std::map<std::size_t, std::string> names;
+        std::map<std::size_t, std::string> causes;
         std::vector<PredicateStep> events;
         CallBindings calls;
         VersionBindings versions;
@@ -245,6 +247,10 @@ class Conditions {
     };
 
     static std::unexpected<Failure> fail(std::string reason, const source::SourceLocation& location);
+
+    // Names the value of `place` at `version`, which the path binds next.
+    void name_unknown(Scope& scope, const vir::Place& place, std::uint32_t version,
+                      const source::SourceLocation& location) const;
 
     // `goal` under everything the path supposes.
     [[nodiscard]] kernel::Proposition close(const Scope& scope, kernel::Proposition goal) const;

@@ -804,17 +804,14 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                                                           "assignment of its own (SPEC.md VERIFIED-040)");
             }
         }
-        // A callee whose unsafe code may write what it is handed writes, as far
-        // as this body can tell, every reference, pointer and view it is handed
-        // and its object (TRUST.md TCB-UNSAFE-004). That write is followed only
-        // where the call is a statement, an initializer or an assignment of its
-        // own; anywhere else it would go unseen.
-        if (!sequenced_call && writes_unsafely(signature.unsafe_effects, referenced)) {
-            return unsupported_expression(cursor, "'" + qualified_name_of(referenced) +
-                                                      "' has unsafe code that may write what it is handed, so a call "
-                                                      "to it requires a statement, initializer or assignment of its "
-                                                      "own (TRUST.md TCB-UNSAFE-004)");
+        // Unsafe code the callee runs changes what no part of its signature
+        // says, which is followed only where the lowering expects it (TRUST.md
+        // TCB-UNSAFE-004).
+        if (auto refused = sequenced_call ? std::nullopt : unsafe_call_refusal(signature, locals, referenced)) {
+            return unsupported_expression(cursor, std::move(*refused));
         }
+        const std::optional<Locals> earlier = operands_before(locals, cursor);
+        const Locals& operands = earlier ? *earlier : locals;
         Call call;
         call.callee_usr = symbol_of(referenced);
         call.callee_name = qualified_name_of(referenced);
@@ -841,7 +838,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                 const auto path = receiver_path(*object, leaf.path);
                 if (!path)
                     return unsupported_expression(cursor, "the callee's receiver leaf has no exact storage path");
-                Expr argument = receiver_argument(*object, *path, leaf, signature, locals, cursor);
+                Expr argument = receiver_argument(*object, *path, leaf, signature, operands, cursor);
                 if (std::holds_alternative<Unsupported>(argument.node)) {
                     return argument;
                 }
@@ -859,14 +856,14 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             const CXCursor argument = call_argument(cursor, referenced, static_cast<unsigned>(index));
             if (std::optional<std::string> early = unconstructed_for_override(
                     argument, clang_Cursor_getArgument(referenced, static_cast<unsigned>(index)), referenced, signature,
-                    locals)) {
+                    operands)) {
                 return unsupported_expression(cursor, std::move(*early));
             }
             // An argument the call does not write is its parameter's default,
             // evaluated here as though written here (SPEC.md R.16).
             if (is_default_argument(argument)) {
                 call.arguments.push_back(lower_default_argument(cursor, referenced, static_cast<unsigned>(index),
-                                                                argument, signature, depth));
+                                                                argument, signature, operands, depth));
                 continue;
             }
             // A container's data pointer is admitted here and nowhere else: as
@@ -875,7 +872,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             if (const std::optional<SequenceCall> data = sequence_call(strip_parens(argument));
                 data && !data->constructor && data->name == "data" && data->arguments.empty() &&
                 source::is_sequence(data->family)) {
-                Expr subject = build_expression(data->object, signature, locals, depth + 1);
+                Expr subject = build_expression(data->object, signature, operands, depth + 1);
                 if (std::holds_alternative<Unsupported>(subject.node)) {
                     call.arguments.push_back(std::move(subject));
                     continue;
@@ -891,11 +888,14 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                 continue;
             }
             if (std::optional<Expr> passed =
-                    passed_object(referenced, static_cast<unsigned>(index), argument, signature, locals)) {
+                    passed_object(referenced, static_cast<unsigned>(index), argument, signature, operands)) {
                 call.arguments.push_back(std::move(*passed));
                 continue;
             }
-            call.arguments.push_back(build_expression(argument, signature, locals, depth + 1));
+            call.arguments.push_back(build_expression(argument, signature, operands, depth + 1));
+        }
+        if (std::optional<std::string> ended = ended_capability(signature, operands, call, referenced)) {
+            return unsupported_expression(cursor, std::move(*ended));
         }
 
         Expr expr;

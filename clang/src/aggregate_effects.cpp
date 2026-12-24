@@ -209,13 +209,13 @@ std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, con
 }
 
 // A struct the callee may write -- through a mutable reference, or through any
-// reference when its unsafe code may write what it is handed (TRUST.md
-// TCB-UNSAFE-004) -- may have any of its places written, which reaches
-// whatever may be one of them.
+// reference to an object that is not `const` when its unsafe code may write
+// what it is handed (TRUST.md TCB-UNSAFE-004) -- may have any of its places
+// written, which reaches whatever may be one of them.
 void reach_written(const std::vector<ArgumentGroup>& groups, bool unsafe_callee,
                    std::vector<std::size_t>& written_storage) {
     for (const ArgumentGroup& group : groups) {
-        if (group.writable || unsafe_callee) {
+        if (group.writable || (unsafe_callee && !group.constant)) {
             written_storage.insert(written_storage.end(), group.leaves.begin(), group.leaves.end());
             written_storage.insert(written_storage.end(), group.others.begin(), group.others.end());
         }
@@ -241,7 +241,7 @@ bool post_states(Lowering& body, const GroupCall& call, Locals& state, std::vect
     };
     std::vector<std::pair<const ArgumentGroup*, std::uint32_t>> earlier_states;
     for (const ArgumentGroup& group : *call.groups) {
-        const bool written = group.writable || call.unsafe_callee;
+        const bool written = group.writable || (call.unsafe_callee && !group.constant);
         if (!written && std::ranges::none_of(group.leaves, call.reached_by_a_write) &&
             std::ranges::none_of(group.others, call.reached_by_a_write)) {
             continue;

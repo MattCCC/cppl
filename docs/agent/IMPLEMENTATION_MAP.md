@@ -515,6 +515,7 @@ Normative sources: `UNSAFE-001`–`UNSAFE-005` (SPEC §26), `BOUNDARYEX-010`
 | recognizer | Read an unsafe block and an unsafe declaration, decided C++-first once the unit is read; refuse `unsafe` with `verified` or `pure`, a contract on an unsafe function, one outside namespace scope, and proof syntax inside a block. | `compiler/frontend/src/recognizer_settle.cpp`, `compiler/frontend/include/cppl/frontend/syntax.hpp` |
 | projection | Blank the keyword; open each block of the analysis text with a marker declaration named where `unsafe` was written. | `compiler/frontend/src/projection.cpp` |
 | bridge | Never lower a block: give every place it may reach an unknown version, widen what any block names to escaped and unconfined, revoke capabilities on the path after it, refuse control leaving it and a parameter it may rebind unfollowed; record it as an `UnsafeRegion`. | `clang/src/unsafe.cpp`, `clang/src/lowering.cpp` (`extract_body`), `clang/include/cppl/clang/ast.hpp` |
+| calls that run unsafe code | Decide which functions may run a block, by what they call, dispatch to, destroy and initialize, to a fixed point, and by the record of another unit's interface; what a call leaves such code an address of; and, with the one function a block uses, what may have changed where the call stands, in a full-expression that does not order it too. Keep why a version is unknown in a table beside the body, for the note of a claim that fails. Every `Call` is formed behind `unsafe_call_refusal` and `ended_capability`, so a new way to form one asks both. | `clang/src/unsafe_effects.cpp` (`UnsafeEffects`), `clang/src/unsafe_calls.cpp` (`unsafe_effect`, `begin_unordered`), `clang/src/object_parts.cpp`, `compiler/driver/src/interface_io.cpp` (`recorded_functions`), `compiler/obligations/src/status.cpp` (`lost_facts`) |
 | elaboration | Convert regions; resolve unsafe functions by identity; refuse one as verified, as pure, or as a callee outside a block, and a pure function holding a block. | `compiler/elaboration/src/elaborate.cpp` |
 | obligations | Revoke call capabilities after a region, at the loop head too; record each region on its contract. | `compiler/obligations/src/contracts_conditions.cpp`, `compiler/obligations/src/contracts_evaluation.cpp`, `compiler/obligations/include/cppl/obligations/contracts.hpp` |
 | trust closure | Join regions across verified calls to a fixed point; give path and case claims of a body the regions of its contract. | `compiler/obligations/src/trust.cpp`, `compiler/obligations/include/cppl/obligations/trust.hpp` |
@@ -529,7 +530,11 @@ an unsafe block             establishes no fact; what it may reach is unknown
                             after it and keeps no refinement
 a local an unsafe block     is reachable from every unsafe block of the body
 names
-a capability                does not survive an unsafe block
+a call that runs an unsafe  changes what a block at its place would, wherever
+block                       it runs, before its postcondition holds
+storage handed to unsafe    is reachable from every later block and every later
+code                        call that runs one
+a capability                does not survive an unsafe block, nor such a call
 control                     passes through an unsafe block
 an unsafe function          is not verified, not pure, states no contract, and
                             is called from a verified path only in a block
@@ -547,7 +552,7 @@ unsafe x storage and aliasing          UNSAFE-005, TCB-UNSAFE-002
 unsafe x memory capabilities           VERIFIED-043, TCB-UNSAFE-003
 unsafe x loop invariants               INTERACT-018
 unsafe x runtime path claims           VERIFIED-023, UNSAFE-004
-unsafe x verified-call composition     TCB-REPORT-005
+unsafe x verified-call composition     TCB-REPORT-005, VERIFIED-042, TCB-UNSAFE-004
 unsafe x pure                          PURE-005, UNSAFE-002
 unsafe x trusted                       SPEC §26.1, ARCH-UNSAFE-001
 unsafe x erasure                       ERASE-003
@@ -559,6 +564,7 @@ unsafe x erasure                       ERASE-003
 tests/fixtures/unsafe_boundary.cpp                every accepted use
 tests/e2e/unsafe_boundary.sh                      the whole unsafe section, determinism, two units, erasure
 tests/negative/unsafe_boundary.sh                 every rejection, written out in tests/fixtures/negative/
+tests/negative/unsafe_reach.sh                    what a call that runs a block may change, with the accepted twins
 tests/fixtures/equivalence/unsafe_boundaries.cpp  erasure against a hand-erased twin
 ```
 

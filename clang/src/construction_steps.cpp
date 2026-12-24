@@ -40,22 +40,50 @@ std::optional<Expr> BodyLowering::lower_subobject_construction(const Constructio
     if (!signature.receiver || !step.subobject_call)
         return reject("a subobject construction step has no resolved receiver");
     // A call no expression makes stands where its subobject is declared.
-    const bool implicit = clang_Cursor_isNull(step.subobject_call->construction) != 0;
-    const auto construction = implicit ? step.at : step.subobject_call->construction;
-    const auto target = step.subobject_call->constructor;
-    const auto& receiver = *signature.receiver;
-    Locals after = locals;
+    const SubobjectCall& made = *step.subobject_call;
+    const Receiver& receiver = *signature.receiver;
+    const auto construction = clang_Cursor_isNull(made.construction) != 0 ? step.at : made.construction;
+    return forming(construction, [&] { return construct_subobject(step, made, receiver, locals, rest); });
+}
+
+std::optional<Expr> BodyLowering::construct_subobject(const ConstructionStep& step, const SubobjectCall& made,
+                                                      const Receiver& receiver, const Locals& locals,
+                                                      const Branch& rest) {
+    const bool implicit = clang_Cursor_isNull(made.construction) != 0;
+    const auto construction = implicit ? step.at : made.construction;
+    const auto target = made.constructor;
     Call call;
     call.callee_usr = symbol_of(target);
     call.callee_name = qualified_name_of(target);
     if (call.callee_usr.empty())
         return reject("a subobject constructor has no resolved symbol");
+    // The arguments are read before the call, in the state it is made in.
+    Locals after = locals;
+    std::vector<Expr> passed;
+    if (!begin_unordered(construction, construction, after, Parts::Operands))
+        return std::nullopt;
+    const int count = clang_Cursor_getNumArguments(implicit ? target : construction);
+    if (count < 0 || count != clang_Cursor_getNumArguments(target))
+        return reject("a subobject constructor's arguments differ from the resolved declaration");
+    for (int i = 0; i < count; ++i) {
+        const auto argument = clang_Cursor_getArgument(implicit ? target : construction, static_cast<unsigned>(i));
+        auto value =
+            implicit || is_default_argument(argument)
+                ? lower_default_argument(construction, target, static_cast<unsigned>(i), argument, signature, after, 0)
+                : runtime_value(build_expression(argument, signature, after, 0, false), signature.clause);
+        if (const auto* unsupported = std::get_if<Unsupported>(&value.node))
+            return reject("an unmodeled subobject constructor argument: " + unsupported->reason);
+        passed.push_back(std::move(value));
+    }
+    if (!end_unordered(after))
+        return std::nullopt;
+    const std::vector<std::uint32_t> made_at = after.versions();
     std::vector<std::size_t> flags;
     std::vector<std::size_t> entries;
     for (const auto& [leaf, ready] : step.receiver_embedding) {
         if (leaf >= receiver.leaves.size())
             return reject("a subobject constructor names an invalid receiver leaf");
-        const auto entry = find_local(locals, receiver.record, receiver.leaves[leaf].path);
+        const auto entry = find_local(after, receiver.record, receiver.leaves[leaf].path);
         if (!entry || *entry >= after.size() || std::ranges::contains(entries, *entry))
             return reject("a subobject constructor does not name unique uninitialized storage");
         auto& member = after[*entry];
@@ -68,7 +96,7 @@ std::optional<Expr> BodyLowering::lower_subobject_construction(const Constructio
         Expr place;
         place.type = member.type;
         place.location = presumed_location(clang_getCursorLocation(construction));
-        place.node = PlaceRef{member.version, place_of(locals, *entry)};
+        place.node = PlaceRef{member.version, place_of(after, *entry)};
         call.arguments.push_back(std::move(place));
         const auto version = next_version++;
         call.effects.push_back(CallEffect{static_cast<std::uint32_t>(call.arguments.size() - 1), version, member.type});
@@ -91,20 +119,16 @@ std::optional<Expr> BodyLowering::lower_subobject_construction(const Constructio
                 reached.push_back(changed);
         }
     }
-    const int count = clang_Cursor_getNumArguments(implicit ? target : construction);
-    if (count < 0 || count != clang_Cursor_getNumArguments(target))
-        return reject("a subobject constructor's arguments differ from the resolved declaration");
-    for (int i = 0; i < count; ++i) {
-        const auto argument = clang_Cursor_getArgument(implicit ? target : construction, static_cast<unsigned>(i));
-        auto value =
-            implicit || is_default_argument(argument)
-                ? lower_default_argument(construction, target, static_cast<unsigned>(i), argument, signature, 0)
-                : runtime_value(build_expression(argument, signature, locals, 0, false), signature.clause);
-        if (const auto* unsupported = std::get_if<Unsupported>(&value.node))
-            return reject("an unmodeled subobject constructor argument: " + unsupported->reason);
-        call.arguments.push_back(std::move(value));
-    }
-    auto body = owing_objects(after, construction, rest);
+    for (Expr& argument : passed)
+        call.arguments.push_back(std::move(argument));
+    // Unsafe code the constructor runs may keep the address of what it is
+    // handed, and change what it reaches beside its own subobject.
+    Locals changed_by = after;
+    if (!implicit)
+        keep_handed(construction, changed_by);
+    if (!run_unsafely(construction, target, changed_by, made_at))
+        return std::nullopt;
+    auto body = owing_objects(changed_by, construction, rest);
     if (!body)
         return std::nullopt;
     for (const auto flag : std::ranges::reverse_view(flags))
@@ -209,6 +233,11 @@ std::optional<Expr> BodyLowering::lower_construction_step(const ConstructionPlan
 std::optional<Expr> BodyLowering::lower_initialization(const ConstructionPlan& plan, std::size_t step,
                                                        const Locals& locals, const Branch& rest) {
     const ConstructionStep& initialization = plan.steps[step];
+    // The arguments of a pair or a tuple, which its constructor reads once all
+    // of them are evaluated, are read up to its last (`initial_value`).
+    const bool beside = clang_Cursor_isNull(initialization.beside) == 0;
+    if (locals.unordered.has_value() && !beside)
+        return once_ordered(locals, [&](const Locals& ended) { return lower_initialization(plan, step, ended, rest); });
     if (initialization.subobject_call)
         return lower_subobject_construction(initialization, locals, rest);
     const Branch initialize = [&](const Locals& state) {
@@ -216,8 +245,12 @@ std::optional<Expr> BodyLowering::lower_initialization(const ConstructionPlan& p
     };
     if (clang_Cursor_isNull(initialization.written) != 0)
         return initialize(locals);
-    return forming(initialization.written,
-                   [&] { return lower_initializer_effects(initialization, locals, initialize); });
+    return forming(initialization.written, [&]() -> std::optional<Expr> {
+        Locals state = locals;
+        if (beside && !begin_unordered(initialization.beside, clang_getNullCursor(), state, Parts::Operands))
+            return std::nullopt;
+        return lower_initializer_effects(initialization, state, initialize);
+    });
 }
 
 // The places the initialization at `step` of `plan` gives a value, each taking

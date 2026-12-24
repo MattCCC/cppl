@@ -1936,6 +1936,29 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   attribute, to which no use leads, lost its predicate without a word and is refused where
   it is declared (REFINE-001, REFINE-003). Released 1.1.0 accepts the write, the read
   through the second reference and those base types.
+- Soundness: a call of a verified function that runs an unsafe block was taken to change
+  only what the call hands over. The block may write a global a reference parameter of the
+  caller names, a member of `*this`, the elements and the length of a container behind a
+  reference, and a local whose address unsafe code kept earlier. With `tick` incrementing
+  `counter` in a block, a function of `const unsigned& x` proven to read the same value
+  before and after `tick()` read two for `counter`, and an index proven in bounds before
+  such a call read past its array. Such a call now changes what an unsafe block at its
+  place would, wherever it runs: in an expression, a condition, a loop, a default argument,
+  a closure, an operator, a constructor or a destructor, and across units, where the
+  interface says whether a contract rests on a block. An object handed to unsafe code by
+  reference, pointer or view, or as the object of a member function, stays reachable for
+  it; so does an object such a function returned, and from entry on a class object taken by
+  value, which C++ may make where a caller's unsafe code knows it. The callee's contract
+  still holds of the storage afterwards, a `const` object and a local no unsafe code was
+  handed keep their values, and a container keeps its length where only an element of it was
+  handed over. A capability of the contract ends at such a call as at a block, so a pointer
+  is neither read through nor handed to a function that requires one afterwards. Where a
+  claim now fails, a note names the call, the place it may change and the block
+  (`SPEC.md` VERIFIED-042, VERIFIED-043, UNSAFE-005; `negative_unsafe_reach`). One
+  expression that makes several such calls, one of which returns a class object whose
+  address the callee kept, is refused. Released 1.1.0 accepts the false claims. A claim about
+  storage that such a block does leave alone needs that said by the callee's contract, a copy
+  taken before the call, or a check after it.
 - Soundness: a lambda capturing by copy a class parameter the body writes read the
   parameter's current members as the copy, so a write between its creation and its call
   changed what the copy was taken to hold. Such a capture is refused (`SPEC.md`

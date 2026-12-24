@@ -41,6 +41,7 @@
 #include "evidence_io.hpp"
 #include "explain.hpp"
 #include "floating_target.hpp"
+#include "interface_io.hpp"
 #include "library_specification.hpp"
 #include "math_mode.hpp"
 #include "pipeline_diagnostics.hpp"
@@ -311,11 +312,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     parse_request.arguments.insert(parse_request.arguments.end(), {"-x", preprocessed_type(request.language), "-w"});
     parse_request.objective_c = request.language == Language::ObjectiveCpp;
     if (request.imports != nullptr) {
-        for (const obligations::ImportedEntry& imported : request.imports->entries) {
-            if (!imported.entry.unsafe.empty()) {
-                parse_request.selection.unsafe_symbols.push_back(imported.entry.symbol);
-            }
-        }
+        parse_request.selection.recorded_functions = recorded_functions(*request.imports);
     }
 
     const std::expected<analysis::Result, std::string> analyzed =

@@ -99,14 +99,14 @@ std::optional<Expr> BodyLowering::lower_switch_dispatch(const SwitchHeader& head
                                                         unsigned depth) {
     const Continuation decided; // where the condition is evaluated; nothing is lowered from it
     const Branch dispatch = [&](const Locals& entered) -> std::optional<Expr> {
-        const std::optional<std::vector<EffectEvent>> events = condition_effects(header.condition, entered);
-        if (!events) {
+        const std::optional<SideEffects> effects = condition_effects(header.condition, entered);
+        if (!effects) {
             return std::nullopt;
         }
-        if (events->empty()) {
+        if (effects->events.empty()) {
             return dispatch_switch(header, entered, depth, decided);
         }
-        return lower_effects(*events, 0, entered, depth,
+        return lower_effects(*effects, entered, depth,
                              [&](const Locals& state) { return dispatch_switch(header, state, depth + 1, decided); });
     };
     const auto dispatched = [&] {

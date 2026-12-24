@@ -153,16 +153,21 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
         mark_sequence_writes(*header.increment, locals, written);
     }
     mark_sequence_writes(header.body, locals, written);
-    // An unsafe block in the loop may write whatever it reaches on any
-    // iteration, so each such place is carried: at the head it is a fresh
-    // value no fact from before the loop describes (SPEC.md LOOP-005). And
-    // an iteration, like what follows the loop, may come after the block,
-    // so none of them holds a contract's capability.
-    const std::vector<CXCursor> unsafe_inside = unsafe_blocks_in(header.body, invariant_prefix);
-    if (!unsafe_inside.empty()) {
-        for (const std::size_t index : unsafe_reach(locals)) {
-            written[index] = true;
+    // Unsafe code in the loop, a block or one a call runs, may write whatever
+    // it reaches on any iteration, and may have kept the address of what an
+    // earlier one handed it. So each such place is carried: at the head it is a
+    // fresh value no fact from before the loop describes (SPEC.md LOOP-005,
+    // TRUST.md TCB-UNSAFE-004). And an iteration, like what follows the loop,
+    // may come after that code, so none of them holds a contract's capability.
+    const std::optional<UnsafeRun> inside = unsafe_in_loop(header, frame.head);
+    std::vector<bool> reached(locals.size(), false);
+    if (inside.has_value()) {
+        for (const std::size_t index : unsafe_reach(frame.head)) {
+            reached[index] = !constant_storage(frame.head[index]);
+            written[index] = written[index] || reached[index];
         }
+        frame.head.revoked = frame.head.revoked.has_value() ? frame.head.revoked : inside;
+        revoke_references(frame.head);
     }
     // A local not yet assigned that an iteration may write is, at the head,
     // assigned or not as the iterations before left it, so its flag is
@@ -174,15 +179,6 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
         }
         written[flag.value()] = true;
     }
-    const std::optional<source::SourceLocation> enclosing_revocation = revoked_by;
-    if (!unsafe_inside.empty() && !revoked_by.has_value()) {
-        if (const std::optional<CXCursor> marker = unsafe_marker_of(unsafe_inside.front(), invariant_prefix)) {
-            revoked_by = presumed_location(clang_getCursorLocation(*marker));
-        }
-    }
-    if (!unsafe_inside.empty()) {
-        revoke_references(frame.head);
-    }
     for (std::size_t index = 0; index < locals.size(); ++index) {
         if (written[index]) {
             frame.carried.push_back(index);
@@ -190,6 +186,9 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
             // generation no view formed before the loop was formed at.
             new_generation(frame.head[index],
                            "the loop at " + describe_location(header.statement) + ", which may change it");
+            if (inside.has_value() && reached[index]) {
+                state_cause(frame.head[index], *inside, index);
+            }
             // The head version is the value any iteration leaves, each of
             // whose writes owed the refinement of every object it lies in:
             // the head owes nothing more of it (refined_objects.cpp).
@@ -314,7 +313,6 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
                 Conditional{{range_condition(*header.range, frame.head), std::move(*once), std::move(*after)}};
         }
     }
-    revoked_by = enclosing_revocation;
     if (!decided) {
         return std::nullopt;
     }
@@ -375,7 +373,8 @@ std::optional<Expr> BodyLowering::end_iteration(const LoopFrame& frame, bool aft
                 return reject("a loop's locals went out of step with its head");
             }
             const bool carried = std::ranges::find(frame.carried, index) != frame.carried.end();
-            if (!carried && state[index].version != frame.head[index].version) {
+            if ((!carried && state[index].version != frame.head[index].version) ||
+                !frame.head.kept.covers(state.kept, clang_hashCursor(state[index].declaration))) {
                 return reject("'" + take(clang_getCursorSpelling(state[index].declaration)) +
                               "' is written inside a loop in a way this implementation does not track");
             }

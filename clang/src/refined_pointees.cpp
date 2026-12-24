@@ -178,7 +178,7 @@ bool BodyLowering::form_refined_pointee(const ResolvedAccess& access, const std:
                                  "write leaves";
         return false;
     }
-    if (!reach_pointee(access, Capability::Kind::Readable, terms)) {
+    if (!reach_pointee(state, access, Capability::Kind::Readable, terms)) {
         rejection = designated +
                     "; a write of part of it owes that of all it leaves, the members not written "
                     "included: " +

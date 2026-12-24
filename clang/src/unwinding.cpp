@@ -143,7 +143,8 @@ std::vector<Function::ExposedCall> BodyLowering::declarator_throwing_sites(CXCur
 // that is before it, as a condition does. An unsafe block run there may have
 // ended a lifetime before the exception as after it, so the exceptional
 // continuation holds no capability either and passes through the same region
-// (SPEC.md UNSAFE-003).
+// (SPEC.md UNSAFE-003). So may the unsafe code a call runs, which may have kept
+// the address of what the call handed it as well (TRUST.md TCB-UNSAFE-004).
 std::optional<Expr> BodyLowering::lower_excepting(CXCursor at, const Continuation& next, const Locals& locals,
                                                   const std::vector<Function::ExposedCall>& sites, unsigned depth,
                                                   const std::function<std::optional<Expr>()>& normal_arm,
@@ -176,15 +177,18 @@ std::optional<Expr> BodyLowering::lower_excepting(CXCursor at, const Continuatio
             entry.sequence->invalidated =
                 "the exception that may end the statement at line " + std::to_string(where.line);
         }
+        if (const auto cause = watch.causes.find(index); cause != watch.causes.end()) {
+            causes.emplace(entry.version, cause->second);
+        }
         written.push_back(index);
     }
-    const std::optional<source::SourceLocation> enclosing = revoked_by;
-    if (watch.unsafe.has_value()) {
-        revoked_by = revoked_by.value_or(watch.unsafe->second);
+    state.unordered.reset();
+    if (watch.ran.has_value()) {
+        state.kept.add(watch.kept);
+        state.revoked = state.revoked.has_value() ? state.revoked : watch.ran;
         revoke_references(state);
     }
     std::optional<Expr> exceptional = unwind(state, at, &next, Thrown{}, depth);
-    revoked_by = enclosing;
     if (!exceptional) {
         return std::nullopt;
     }

@@ -2827,8 +2827,49 @@ them. A block that named `i`, even to pass it by value, could have kept its
 address and written through it later, so `i` would be unknown after it and the
 invariant would not be preserved. Name in a block only what it needs.
 
-No memory capability survives a block either: writing through a pointer after
-one, or passing it to a verified function that requires `writable`, is refused.
+A call of a verified function that runs a block, itself or through what it
+calls, leaves the same places unknown as a block in its place would. What the
+callee's contract says of an argument or of the result still holds; anything
+else about storage that other code can reach has to be read before the call,
+checked after it, or stated by the callee. The caller's own locals keep their
+facts unless one was handed to unsafe code by reference, by pointer, by view or
+as the object of a member function:
+
+<!-- cppl-example: verify -->
+
+```cpp
+namespace {
+unsigned samples = 0u;
+} // namespace
+
+verified void record_sample()
+    ensures (true)
+{
+    unsafe {
+        ++samples;
+    }
+}
+
+verified unsigned read_before(const unsigned& level)
+    ensures (result == old(level))
+{
+    const unsigned seen = level;
+    record_sample();
+    return seen;
+}
+```
+
+`level` may name `samples`, so returning `level` in place of `seen` is refused:
+
+```text
+error [kernel-rejection]: return path 'read_before path 1' does not satisfy its contract
+note: the call of 'record_sample' at guide.cpp:17 may change 'level': 'record_sample' holds the
+      unsafe block at guide.cpp:8 (SPEC.md VERIFIED-042, TRUST.md TCB-UNSAFE-004)
+```
+
+No memory capability survives a block, or a call that runs one, either: writing
+through a pointer after one, or passing it to a verified function that requires
+`writable`, is refused.
 Control goes on after the block, so a `return`, a `goto`, or a `break` or
 `continue` out of it is refused, and so is proof syntax inside it. An unsafe
 function is neither verified nor pure and states no contract; a verified body

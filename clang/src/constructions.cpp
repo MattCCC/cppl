@@ -595,6 +595,7 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
                 seen[*at] = true;
                 ConstructionStep step{*at, inner.initializer, std::nullopt, base->written->value};
                 step.selected = inner.selected;
+                step.beside = inner.beside;
                 if (inner.value_initialized || inner.member_initializer.has_value()) {
                     step.written = clang_getNullCursor();
                     step.constant = inner.member_initializer.value_or(0);
@@ -675,6 +676,7 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
                     }
                     ConstructionStep step{*at, inner.initializer, std::nullopt, written->value};
                     step.selected = inner.selected;
+                    step.beside = inner.beside;
                     if (inner.value_initialized || inner.member_initializer.has_value()) {
                         step.written = clang_getNullCursor();
                         step.constant = inner.member_initializer.value_or(0);

@@ -87,6 +87,11 @@ const FunctionRejection* Result::rejection(const vir::SymbolId& symbol) const {
 Result elaborate(const Request& request, diagnostics::Engine& engine) {
     Result result;
     result.required_index_definitions = request.unit.required_index_definitions;
+    for (const clangbridge::Function& function : request.unit.functions) {
+        if (!function.unknown_causes.empty()) {
+            result.unknown_causes.emplace(function.usr, function.unknown_causes);
+        }
+    }
     if (!detail::elaborator::valid_proof_names(request, engine)) {
         return result;
     }

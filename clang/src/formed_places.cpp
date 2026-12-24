@@ -17,6 +17,7 @@
 #include "static_storage.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
+#include "unsafe.hpp"
 #include "write_scan.hpp"
 #include "written_types.hpp"
 
@@ -198,13 +199,14 @@ std::optional<BodyLowering::PointeeBounds> BodyLowering::pointee_bounds(const Re
 // Naming the object `access` selects through a pointer, whatever is then done
 // with it: the capability `required` of the pointer, and the bound of every
 // subscript.
-std::optional<BodyLowering::PointeeBounds> BodyLowering::reach_pointee(const ResolvedAccess& access,
+std::optional<BodyLowering::PointeeBounds> BodyLowering::reach_pointee(const Locals& state,
+                                                                       const ResolvedAccess& access,
                                                                        Capability::Kind required,
                                                                        const std::vector<Expr>& terms) {
     const std::optional<std::uint32_t> position = signature.position_of(access.declaration);
-    const StatedCapability* stated = position.has_value() ? granted_capability(*position, required) : nullptr;
+    const StatedCapability* stated = position.has_value() ? granted_capability(state, *position, required) : nullptr;
     if (stated == nullptr) {
-        return reject(capability_refusal(take(clang_getCursorSpelling(access.declaration)), required));
+        return reject(capability_refusal(state, take(clang_getCursorSpelling(access.declaration)), required));
     }
     std::optional<PointeeBounds> bounds = pointee_bounds(access, *stated, terms);
     if (!bounds) {
@@ -284,9 +286,10 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     const StatedCapability* stated =
         at == parameters.end()
             ? nullptr
-            : granted_capability(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);
+            : granted_capability(state, signature.position(static_cast<std::size_t>(at - parameters.begin())),
+                                 required);
     if (stated == nullptr) {
-        rejection = capability_refusal(spelled, required);
+        rejection = capability_refusal(state, spelled, required);
         return std::nullopt;
     }
     std::optional<PointeeBounds> bounds = pointee_bounds(*access, *stated, terms);
@@ -636,7 +639,7 @@ std::optional<std::size_t> BodyLowering::resolve_sequence_element(CXCursor curso
         return reject(region.error());
     }
     library_models.insert(call->family);
-    if (!element_capability(*region, required)) {
+    if (!element_capability(state, *region, required)) {
         return std::nullopt;
     }
     const auto access = resolve_access(strip_parens(cursor));
@@ -654,17 +657,16 @@ std::optional<std::size_t> BodyLowering::resolve_sequence_element(CXCursor curso
 // parameter's elements are caller storage, reached only under the
 // capability the contract states, which an unsafe block revokes. Refuses,
 // naming the capability, where it may not.
-bool BodyLowering::element_capability(const ElementRegion& region, Capability::Kind required) {
-    if (!region.parameter.has_value() || granted(*region.parameter, required)) {
+bool BodyLowering::element_capability(const Locals& state, const ElementRegion& region, Capability::Kind required) {
+    if (!region.parameter.has_value() || granted(state, *region.parameter, required)) {
         return true;
     }
     const std::string spelled = take(clang_getCursorSpelling(region.declaration));
     const std::string kind = required == Capability::Kind::Writable ? "writable(" : "readable(";
     reject(std::string(required == Capability::Kind::Writable ? "writing an element of '" : "reading an element of '") +
            spelled + "' requires '" + kind + spelled + ")', " +
-           (revoked_by.has_value()
-                ? "which no longer holds after the unsafe block at " + revoked_by->file + ":" +
-                      std::to_string(revoked_by->line) + ": what that block did to the storage was not checked"
+           (state.revoked.has_value()
+                ? revocation(*state.revoked)
                 : "which was not established: a span does not make the storage it views valid (SPEC.md "
                   "STDMODEL-016)"));
     return false;
@@ -705,11 +707,7 @@ bool BodyLowering::materialize(CXCursor cursor, Locals& state) {
     if (!materialize_derefs(cursor, state)) {
         return false;
     }
-    for (std::size_t index = before; index < state.size(); ++index) {
-        if (state[index].is_deref() || state[index].symbolic) {
-            formed_derefs.push_back(state[index]);
-        }
-    }
+    await_binding(state, before);
     return true;
 }
 
@@ -772,7 +770,7 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
     // the callee has no place of it to read: a virtual call reads what its
     // dispatch selects by, and C++ defines a member call only on a live
     // object (SPEC.md CLASS-011, CLASS-016).
-    if (receiver->leaves.empty() && !reach_pointee(object->access, Capability::Kind::Readable, terms)) {
+    if (receiver->leaves.empty() && !reach_pointee(state, object->access, Capability::Kind::Readable, terms)) {
         return std::nullopt;
     }
     for (const ReceiverLeaf& leaf : receiver->leaves) {
@@ -785,7 +783,7 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
         }
         PointeeBounds bounds;
         for (const Capability::Kind kind : required) {
-            auto checked = reach_pointee(object->access, kind, terms);
+            auto checked = reach_pointee(state, object->access, kind, terms);
             if (!checked) {
                 return std::nullopt;
             }
@@ -827,6 +825,11 @@ bool BodyLowering::form_indices(const ResolvedAccess& access, Locals& state, uns
 
 bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
+        return true;
+    }
+    // What the innermost call running unsafe code reads was formed before any of
+    // them ran (`begin_unordered`).
+    if (state.unordered.has_value() && clang_equalCursors(state.unordered->first, cursor) != 0) {
         return true;
     }
     // COVERAGE-029. A classified query either does not evaluate the
@@ -963,11 +966,7 @@ bool BodyLowering::form_places(CXCursor cursor, Locals& state) {
     if (!materialize_derefs(cursor, state)) {
         return false;
     }
-    for (std::size_t index = formed; index < state.size(); ++index) {
-        if (state[index].is_deref() || state[index].symbolic) {
-            formed_derefs.push_back(state[index]);
-        }
-    }
+    await_binding(state, formed);
     return true;
 }
 

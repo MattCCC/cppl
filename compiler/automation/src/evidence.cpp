@@ -464,6 +464,9 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             for (std::size_t line = headline ? 1 : 0; line < obligation.explanation.size(); ++line) {
                 diagnostic.notes.push_back(diagnostics::Note{obligation.explanation[line], location});
             }
+            for (std::string& reason : obligations::lost_facts(obligation)) {
+                diagnostic.notes.push_back(diagnostics::Note{std::move(reason), location});
+            }
             auto& detail = diagnostic.proof.emplace(obligations::rejected_goal(
                 program, obligation.id, obligations::describe(obligation.origin), obligation.subject, obligation.goal,
                 obligation.binder_names, premises, verdict.reason()));

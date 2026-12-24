@@ -210,7 +210,8 @@ namespace cppl::obligations {
 // both sizes, accepts for a required equation the one that an assumption in
 // force states beside equal arguments, and refuses a value of a typed quotient
 // in every place but its equality and its lifts (SCHEMA-060, SCHEMA-029,
-// SCHEMA-086).
+// SCHEMA-086). A call that runs unsafe code changes what an unsafe block at its
+// place would (VERIFIED-042, TRUST.md TCB-UNSAFE-004).
 inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-29";
 
 // A contract another translation unit proved, offered to this one by the

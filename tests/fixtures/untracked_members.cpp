@@ -4,10 +4,11 @@
 //
 // A parameter whose type has a member this implementation does not model is not
 // tracked as places. Its modeled members are still read by name, as projections
-// of the value the parameter arrived with. An unsafe block that does not name a
-// parameter does not disturb it, one whose class has a private member included.
-// An object passed by reference is one place, read as the value it holds where
-// the read stands.
+// of the value the parameter arrived with. Unsafe code may hold the address of
+// an object taken by value, whether or not a block names it (TRUST.md
+// TCB-UNSAFE-002), so what a contract says of one is read before the block, of
+// one whose class has a private member too. An object passed by reference is one
+// place, read as the value it holds where the read stands.
 #include <cstdio>
 
 struct Gap {
@@ -19,8 +20,9 @@ struct Gap {
 verified unsigned read_b(Gap s)
     ensures (result == s.b)
 {
+    const unsigned b = s.b;
     unsafe {}
-    return s.b;
+    return b;
 }
 
 struct Hidden {
@@ -38,10 +40,11 @@ unsafe unsigned observe(unsigned value) {
 verified unsigned keep(Hidden s)
     ensures (result == s.x)
 {
+    const unsigned x = s.x;
     unsafe {
         observe(1u);
     }
-    return s.x;
+    return x;
 }
 
 struct Pair {

@@ -603,7 +603,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         std::vector<StatedCapability> capabilities;
     };
     std::vector<StatedContract> stated_capabilities;
-    UnsafeEffects unsafe_effects(request.selection.specification_prefix, request.selection.unsafe_symbols);
+    UnsafeEffects unsafe_effects(request.selection.specification_prefix, request.selection.recorded_functions);
     // Every virtual member function of the unit with what overrides it, and
     // every override with what it overrides, whether verified or not: a call
     // through a base may run any of them (SPEC.md CLASS-006, CLASS-017).
@@ -680,6 +680,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                 stated.extent = capability.extent;
                 stated.nullable = capability.nullable;
                 stated.spelling = capability.pointer.spelling;
+                unsafe_effects.states_capability(owner->function_offset, stated.parameter);
                 contract.capabilities.push_back(std::move(stated));
             }
             const auto known = std::ranges::find_if(stated_capabilities, [&](const StatedContract& other) {

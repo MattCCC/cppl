@@ -530,6 +530,7 @@ std::optional<std::string> BodyLowering::product_leaves(const Type& type, CXType
         return named + "is constructed from a call that may write storage beside another argument that reads some, and "
                        "C++ does not order the two; write the call as a statement of its own (SPEC.md EXPR-002)";
     }
+    const std::size_t first = leaves.size();
     for (std::size_t index = 0; index < components.size(); ++index) {
         if (leaves.size() >= kMaxTrackedLeaves) {
             return "'" + written + "' has more tracked members than the proof resource limit allows";
@@ -569,6 +570,11 @@ std::optional<std::string> BodyLowering::product_leaves(const Type& type, CXType
         if (auto refusal = collect_leaves(component, element, spelled, path, leaves, components[index])) {
             return refusal;
         }
+    }
+    // The constructor reads each argument through a reference, after a call
+    // among the others that may have changed it (`initial_value`).
+    for (std::size_t leaf = first; components.size() > 1 && leaf < leaves.size(); ++leaf) {
+        leaves[leaf].beside = given;
     }
     return std::nullopt;
 }

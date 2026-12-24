@@ -3563,7 +3563,10 @@ the checked function entity.
 [VERIFIED-042] An unverified or foreign call with no checked effect summary is conservatively
 assumed capable of modifying every mutable region it can access through its
 arguments, reachable objects, globals/statics, escaped aliases, callbacks,
-virtual dispatch and other C++-permitted mechanisms. A verifier may preserve a
+virtual dispatch and other C++-permitted mechanisms. The same holds of a call of
+a verified function whose execution may run unsafe code, its own or that of a
+function it calls: what checked statements establish says nothing of what that
+code writes (UNSAFE-005). A verifier may preserve a
 fact only when it proves that the call cannot affect the place on which the fact
 depends.
 
@@ -5611,7 +5614,7 @@ independently established proof
 
 ## 26.3 Unsafe dependencies
 
-[UNSAFE-005] If a verified proposition depends on a fact produced only by unsafe code and no checked or trusted evidence establishes that fact, the proposition remains unresolved.
+[UNSAFE-005] If a verified proposition depends on a fact produced only by unsafe code and no checked or trusted evidence establishes that fact, the proposition remains unresolved. Unsafe code may write every object that C++ lets it reach, through an address it was given, one it kept earlier or a name of its own, so a fact about such an object does not hold after an unsafe block or after a call that runs one (VERIFIED-042).
 
 ---
 

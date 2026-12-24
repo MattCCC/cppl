@@ -94,6 +94,8 @@ struct ConstructionStep {
     // The steps from the whole value `written` gives to the leaf's own
     // (AggregateLeaf::selected).
     std::vector<PlaceStep> selected = {};
+    // The pair or tuple `written` is one argument of (AggregateLeaf::beside).
+    CXCursor beside = clang_getNullCursor();
     // Whether an exception leaving this step may find a part of the very base
     // or member it initializes constructed, whose destructor the program
     // provides and C++ then runs ([except.ctor]).

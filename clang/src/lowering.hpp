@@ -124,13 +124,6 @@ struct BodyLowering {
     std::vector<Function::SplitSubject> consumed_splits;
     std::vector<std::string> consumed_unsafe;
 
-    // Where the path being lowered passed through an unsafe block, if it has.
-    // From there on the path holds none of the capabilities its contract stated:
-    // the block may have ended a lifetime, released storage or moved a pointer's
-    // target, and nothing checked that it did not (SPEC.md UNSAFE-003,
-    // ARCHITECTURE.md ARCH-UNSAFE-002). A loop that holds an unsafe block is
-    // such a point for its every iteration and for what follows it.
-    std::optional<source::SourceLocation> revoked_by;
     // The pointer parameters, by callable position, that the route being
     // lowered tested not null. None can be reassigned in a verified body.
     std::vector<std::uint32_t> tested_not_null;
@@ -318,6 +311,7 @@ struct BodyLowering {
         // or a tuple is constructed from one of other components.
         std::optional<Type> through = std::nullopt;
         CXType written{CXType_Invalid, {nullptr, nullptr}}; // of a leaf held whole: its C++ type
+        CXCursor beside = clang_getNullCursor(); // the pair or tuple whose constructor reads it, all arguments ready
     };
 
     // The lowering's own state: the capabilities it may rely on, the one write, a
@@ -329,12 +323,14 @@ struct BodyLowering {
     // `stated` states an extent, checks the first object for `*p` or `p->m`.
     void owe_bound(Expr index, Expr extent);
     void owe_extent(const StatedCapability& stated);
-    [[nodiscard]] const StatedCapability* granted_capability(std::uint32_t parameter, Capability::Kind kind) const;
-    [[nodiscard]] bool granted(std::uint32_t parameter, Capability::Kind kind) const;
+    [[nodiscard]] const StatedCapability* granted_capability(const Locals& state, std::uint32_t parameter,
+                                                             Capability::Kind kind) const;
+    [[nodiscard]] bool granted(const Locals& state, std::uint32_t parameter, Capability::Kind kind) const;
     // The callable position of the pointer parameter `condition` compares with
     // `nullptr`, and whether its being true means the pointer is not null.
     [[nodiscard]] std::optional<std::pair<std::uint32_t, bool>> null_test(CXCursor condition) const;
-    [[nodiscard]] std::string capability_refusal(const std::string& spelling, Capability::Kind required) const;
+    [[nodiscard]] std::string capability_refusal(const Locals& state, const std::string& spelling,
+                                                 Capability::Kind required) const;
     bool has_post_state() const;
     Expr completed(Expr value, const Locals& locals, CXCursor at);
     Expr void_value(CXCursor at) const;
@@ -357,8 +353,8 @@ struct BodyLowering {
     };
     std::optional<PointeeBounds> pointee_bounds(const ResolvedAccess& access, const StatedCapability& stated,
                                                 const std::vector<Expr>& terms);
-    std::optional<PointeeBounds> reach_pointee(const ResolvedAccess& access, Capability::Kind required,
-                                               const std::vector<Expr>& terms);
+    std::optional<PointeeBounds> reach_pointee(const Locals& state, const ResolvedAccess& access,
+                                               Capability::Kind required, const std::vector<Expr>& terms);
     [[nodiscard]] std::uint64_t tracked_extent(const Locals& state, CXCursor declaration,
                                                const std::vector<PlaceStep>& path, std::size_t step) const;
     std::optional<std::size_t> resolve_symbolic_element(Locals& state, const ResolvedAccess& access);
@@ -369,7 +365,7 @@ struct BodyLowering {
     static std::optional<std::size_t> find_symbolic(const Locals& locals, CXCursor declaration,
                                                     const std::vector<PlaceStep>& path, const std::vector<Expr>& terms);
     std::optional<std::size_t> resolve_sequence_element(CXCursor cursor, Locals& state, Capability::Kind required);
-    bool element_capability(const ElementRegion& region, Capability::Kind required);
+    bool element_capability(const Locals& state, const ElementRegion& region, Capability::Kind required);
     std::optional<std::size_t> sequence_element_at(Locals& state, const ElementRegion& region,
                                                    const std::vector<PlaceStep>& path, Expr index, Expr length,
                                                    std::string spelling);
@@ -414,6 +410,7 @@ struct BodyLowering {
         return result;
     }
     std::optional<Expr> evaluate(CXCursor cursor, Locals& state, std::vector<std::size_t>& invalidated);
+    std::optional<Expr> call_effects(CXCursor cursor, Expr value, Locals& state, std::vector<std::size_t>& invalidated);
     std::optional<Expr> lower_call(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
 
     // A modeled sequence's statements: a mutator, and a local's construction
@@ -441,8 +438,8 @@ struct BodyLowering {
                                              unsigned depth);
     std::optional<Expr> lower_returned(CXCursor value, CXCursor statement, const Locals& locals, unsigned depth);
     [[nodiscard]] std::optional<SelectedValue> selection_to_split(CXCursor statement) const;
-    std::optional<Expr> lower_selection(const SelectedValue& selected, const Branch& replay, const Locals& locals,
-                                        unsigned depth);
+    std::optional<Expr> lower_selection(const SelectedValue& selected, CXCursor within, const Branch& replay,
+                                        const Locals& locals, unsigned depth);
     std::optional<Expr> lower_for(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
     // `if_condition`: the condition is an `if` statement's, which may be,
     // whole or under `!`, a call that writes, evaluated as a step of its own.
@@ -475,10 +472,39 @@ struct BodyLowering {
                                                const Locals& head, unsigned depth);
     std::optional<Expr> advance_range(const LoopFrame& frame, const Locals& locals, unsigned depth);
 
-    // An unsafe block on the path (unsafe.cpp).
+    // An unsafe block on the path (unsafe.cpp), and a call that runs one, with
+    // the effect both have (unsafe_calls.cpp).
     [[nodiscard]] std::vector<std::size_t> unsafe_reach(const Locals& locals) const;
     std::optional<Expr> lower_unsafe(CXCursor block, CXCursor marker, const Continuation& next, const Locals& locals,
                                      unsigned depth);
+    std::optional<std::vector<std::size_t>> unsafe_effect(const UnsafeRun& run, Locals& state,
+                                                          const std::vector<std::uint32_t>& entered = {});
+    void state_cause(const Local& place, const UnsafeRun& run, std::size_t index);
+    void leave_unknown(const std::vector<std::size_t>& changed, const Locals& state);
+    bool run_unsafely(CXCursor at, CXCursor callee, Locals& state, const std::vector<std::uint32_t>& entered = {});
+    [[nodiscard]] std::optional<UnsafeRun> unsafe_in_loop(const LoopHeader& header, Locals& head) const;
+    void keep_handed(CXCursor evaluated, Locals& state) const;
+    void keep_object(CXCursor declaration, Locals& state) const;
+    [[nodiscard]] bool held_where_made(CXCursor declaration, CXCursor initializer, const Locals& locals) const;
+    // How a full-expression is lowered: as one value, operand by operand, or
+    // after steps of its own, which may write what its other parts read.
+    enum class Parts : unsigned char { One, Operands, Steps };
+    bool begin_unordered(CXCursor expression, CXCursor whole, Locals& state, Parts parts = Parts::One);
+    bool stay_unordered(Locals& state);
+    bool end_unordered(Locals& state);
+    std::optional<Expr> once_ordered(const Locals& locals, const Branch& rest);
+    std::optional<Expr> with_unknown(const Type& type, const std::string& spelling, const std::string& refused,
+                                     CXCursor at, const std::function<std::optional<Expr>(Expr)>& rest,
+                                     const std::string& cause = {});
+    std::optional<Expr> operand_value(CXCursor operand, Locals& state);
+    void await_binding(const Locals& state, std::size_t from);
+    Expr bind_left(const Local& entry, Expr body, CXCursor at);
+    // Whether this function may run unsafe code (`UnsafeEffects`), the versions
+    // each read of which is a value of its own, and why a version unsafe code
+    // left a place at holds nothing stated earlier.
+    bool runs_unsafe = false;
+    std::unordered_set<std::uint32_t> torn;
+    std::unordered_map<std::uint32_t, std::string> causes;
 
     // `throw` on the path (exceptions.cpp).
     std::optional<Expr> lower_throw(CXCursor thrown, const Continuation& next, const Locals& locals, unsigned depth);
@@ -595,7 +621,7 @@ struct BodyLowering {
     std::optional<Expr> lower_selected_reference(CXCursor declaration, const std::string& name,
                                                  const BoundObject& bound, const Locals& locals, const Branch& rest);
     bool form_referent(CXCursor named, bool constant, Locals& state);
-    [[nodiscard]] std::optional<std::string> unreadable_referent(const Local& entry) const;
+    [[nodiscard]] std::optional<std::string> unreadable_referent(const Locals& state, const Local& entry) const;
     void revoke_references(Locals& state) const;
 
     // Objects whose type states a refinement over the whole (refined_objects.cpp):
@@ -664,6 +690,8 @@ struct BodyLowering {
                                                                    unsigned delegation_depth = 0);
     std::optional<Expr> lower_subobject_construction(const ConstructionStep& step, const Locals& locals,
                                                      const Branch& rest);
+    std::optional<Expr> construct_subobject(const ConstructionStep& step, const SubobjectCall& made,
+                                            const Receiver& receiver, const Locals& locals, const Branch& rest);
     std::optional<Expr> lower_whole_member(const ConstructionStep& member, const Locals& locals, const Branch& rest);
     [[nodiscard]] std::optional<std::string> default_initialized_member(const ConstructionPlan& plan,
                                                                         const Locals& locals) const;
@@ -722,6 +750,8 @@ struct BodyLowering {
                                                     const std::string& name, const Continuation& next);
     std::optional<Expr> run_destruction(const std::vector<DestructionStep>& steps, std::size_t index, CXCursor root,
                                         const Locals& locals, CXCursor at, const Branch& then);
+    std::optional<Expr> run_destruction_step(const std::vector<DestructionStep>& steps, std::size_t index,
+                                             CXCursor root, const Locals& locals, CXCursor at, const Branch& then);
     std::optional<Expr> finish_return(Expr value, const Locals& locals, CXCursor at);
     // What C++ destroys of the object a constructor constructs where an
     // exception leaves the construction (construction_unwinding.cpp): the
@@ -776,6 +806,12 @@ struct BodyLowering {
         bool lost = false; // a state with fewer entries was seen
         // The first unsafe block the statement runs: its marker, and where it stands.
         std::optional<std::pair<std::string, source::SourceLocation>> unsafe = std::nullopt;
+        // The first unsafe code it runs, a block or a call's, what such code may
+        // hold the address of (`Locals::kept`), and why the entries it reached
+        // hold nothing stated earlier.
+        std::optional<UnsafeRun> ran = std::nullopt;
+        HeldStorage kept = {};
+        std::unordered_map<std::size_t, std::string> causes = {};
     };
     struct Paused {
         std::vector<Watch*> held;
@@ -932,14 +968,15 @@ struct BodyLowering {
                                       const Locals& state, const Branch& rest);
 
     // Side effects inside a full-expression (nested_effects.cpp).
-    [[nodiscard]] std::optional<std::vector<EffectEvent>> nested_effects(CXCursor statement, const Locals& locals);
-    [[nodiscard]] std::optional<std::vector<EffectEvent>> condition_effects(CXCursor condition, const Locals& locals);
-    [[nodiscard]] std::optional<std::vector<EffectEvent>> value_effects(CXCursor value, CXCursor whole,
-                                                                        const Locals& locals);
-    // Each effect from `index` on, in order, then `finish`, which reads the
-    // value each yielded where it stands.
-    std::optional<Expr> lower_effects(const std::vector<EffectEvent>& events, std::size_t index, const Locals& locals,
-                                      unsigned depth, const Branch& finish);
+    [[nodiscard]] std::optional<SideEffects> nested_effects(CXCursor statement, const Locals& locals);
+    [[nodiscard]] std::optional<SideEffects> condition_effects(CXCursor condition, const Locals& locals);
+    [[nodiscard]] std::optional<SideEffects> value_effects(CXCursor value, CXCursor whole, const Locals& locals);
+    // Each effect in order, then `finish`, which reads the value each yielded
+    // where it stands.
+    std::optional<Expr> lower_effects(const SideEffects& effects, const Locals& locals, unsigned depth,
+                                      const Branch& finish);
+    std::optional<Expr> lower_effects_from(const std::vector<EffectEvent>& events, std::size_t index,
+                                           const Locals& locals, unsigned depth, const Branch& finish);
     // A loop's condition, its side effects lowered first; `next` follows the loop.
     std::optional<Expr> lower_loop_condition(CXCursor condition, const Continuation& next, const Branch& when_true,
                                              const Branch& when_false, const Locals& locals, unsigned depth);

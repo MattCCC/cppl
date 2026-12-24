@@ -53,6 +53,7 @@ rules:
   - WORD-011
   - PURE-005
   - VERIFIED-013
+  - VERIFIED-042
   - VERIFIED-043
 
 depends_on:
@@ -73,7 +74,10 @@ implementation:
     - clang/src/bridge.cpp
     - clang/src/calls.cpp
     - clang/src/lowering.cpp
+    - clang/src/object_parts.cpp
     - clang/src/unsafe.cpp
+    - clang/src/unsafe_calls.cpp
+    - clang/src/unsafe_effects.cpp
   elaboration:
     - compiler/elaboration/include/cppl/elaboration/elaborate.hpp
     - compiler/elaboration/src/elaborate.cpp
@@ -114,8 +118,18 @@ interactions:
 tests:
   positive:
     - tests/fixtures/unsafe_boundary.cpp
+    - tests/fixtures/unsafe_reach.cpp
+    - tests/fixtures/unsafe_reach_views.cpp
+    - tests/fixtures/unsafe_reach_units/client.cpp
     - tests/fixtures/equivalence/unsafe_boundaries.cpp
   negative:
+    - tests/negative/unsafe_reach.sh
+    - tests/fixtures/negative/unsafe_reach/calls.cpp
+    - tests/fixtures/negative/unsafe_reach/places.cpp
+    - tests/fixtures/negative/unsafe_reach/kept.cpp
+    - tests/fixtures/negative/unsafe_reach/capabilities.cpp
+    - tests/fixtures/negative/unsafe_reach/views.cpp
+    - tests/fixtures/negative/unsafe_reach/client.cpp
     - tests/negative/unsafe_boundary.sh
     - tests/fixtures/negative/unsafe_false_postcondition.cpp
     - tests/fixtures/negative/unsafe_result_has_no_facts.cpp
@@ -152,6 +166,8 @@ required_test_categories:
   - a false postcondition across a block is refused
   - a refinement written inside a block is not kept
   - an address kept by one block and written by a later one
+  - a call that runs a block, for each way a call runs and each place it reaches
+  - storage a callee's unsafe code was handed, returned or made in place
   - storage a reference parameter designates
   - a loop counter a block writes, and one it never names
   - a pointer a block may rebind, and capabilities after a block
@@ -169,7 +185,7 @@ required_test_categories:
 
 completion_requires:
   - an unsafe block never adds a fact, a refinement, or a capability
-  - every place a block may reach is unknown after it
+  - every place a block may reach is unknown after it, and after a call that runs it
   - no claim resting on a block is reported assumption-free
   - an unsafe block adds no trusted assumption
   - a claim resting on a block the report cannot name fails the build

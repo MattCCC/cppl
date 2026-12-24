@@ -585,6 +585,9 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
                                   .spelling = leaf.spelling});
     }
 
+    // The arguments of a pair or a tuple have been read (`initial_value`).
+    if (!locals.unordered.has_value() && !end_unordered(declaring))
+        return std::nullopt;
     std::optional<Expr> body = initialized(declaring);
     if (!body)
         return std::nullopt;
@@ -607,10 +610,25 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
 
 std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>& declared, std::size_t index,
                                                     const Continuation& next, const Locals& locals, unsigned depth) {
+    // Unsafe code may hold the address of what the declarator before declares,
+    // from where its initializer made it (unsafe_calls.cpp).
+    if (index > 0 &&
+        held_where_made(declared[index - 1], clang_Cursor_getVarDeclInitializer(declared[index - 1]), locals)) {
+        Locals held = locals;
+        keep_object(declared[index - 1], held);
+        return lower_declaration(declared, index, next, held, depth);
+    }
     if (index == declared.size()) {
         return lower_statements(next, locals, depth + 1);
     }
     const CXCursor declaration = declared[index];
+    // Each time a loop's body runs it declares an object of its own, in storage
+    // no address kept before designates ([basic.stc.auto]).
+    if (const unsigned made = clang_hashCursor(declaration); locals.kept.contains(made)) {
+        Locals anew = locals;
+        anew.kept.erase(made);
+        return lower_declaration(declared, index, next, anew, depth);
+    }
     const std::string name = take(clang_getCursorSpelling(declaration));
     // A declarator after the first is initialized while the locals those
     // before it declared are alive, so one that may end by an exception then
@@ -780,9 +798,7 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         if (!referent) {
             return std::nullopt;
         }
-        for (std::size_t formed = before; formed < declaring.size(); ++formed) {
-            formed_derefs.push_back(declaring[formed]);
-        }
+        await_binding(declaring, before);
         if (!declaring[*referent].formed_at.has_value()) {
             return reject("reference '" + name +
                           "' binds an element of a span parameter; a reference is bound only to an element of a "
@@ -810,7 +826,7 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         // yet assigned, or storage no capability lets the body read, may be
         // bound; a read through the reference is a read of it, and owes what
         // one owes (C++ [dcl.init.ref]).
-        unreadable = unreadable_referent(declaring[*referent]);
+        unreadable = unreadable_referent(declaring, declaring[*referent]);
         if (!declaring[*referent].assigned || unreadable.has_value()) {
             const std::uint32_t version = next_version++;
             declaring.push_back(Local{

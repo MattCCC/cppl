@@ -11,11 +11,13 @@
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace cppl::elaboration {
@@ -51,6 +53,8 @@ struct GenerationInputs {
     std::span<const DefinitionRefusal> rejected_functions = {};
     // Source-level applications expanded to primitive index operations.
     const std::map<std::string, source::SourceLocation>* required_index_definitions = nullptr;
+    // `Program::unknown_causes`, where a source adapter knows any.
+    const std::map<std::string, std::unordered_map<std::uint32_t, std::string>>* unknown_causes = nullptr;
 };
 
 // Turns VIR and the Laws stated over it into explicit proof obligations, and

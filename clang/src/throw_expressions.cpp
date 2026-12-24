@@ -253,11 +253,14 @@ std::optional<Expr> BodyLowering::route_throws(CXCursor value, const Continuatio
         return route_throws(value, next, state, depth + 1, normal);
     };
     if (const auto* selection = std::get_if<SelectedValue>(&route)) {
-        return lower_selection(*selection, resume, locals, depth);
+        return lower_selection(*selection, value, resume, locals, depth);
     }
     if (const auto* prior = std::get_if<ReadBefore>(&route)) {
         return forming(prior->expression, [&]() -> std::optional<Expr> {
             Locals state = locals;
+            if (!begin_unordered(value, clang_getNullCursor(), state, Parts::Steps)) {
+                return std::nullopt;
+            }
             std::vector<std::size_t> invalidated;
             auto read = evaluate(prior->expression, state, invalidated);
             if (!read || !invalidated.empty() || std::holds_alternative<Call>(read->node)) {
@@ -274,12 +277,14 @@ std::optional<Expr> BodyLowering::route_throws(CXCursor value, const Continuatio
         });
     }
     if (const auto* comma = std::get_if<Comma>(&route)) {
-        auto events = value_effects(comma->left, comma->left, locals);
-        if (!events) {
+        auto effects = value_effects(comma->left, comma->left, locals);
+        if (!effects) {
             return std::nullopt;
         }
-        events->push_back(EffectEvent{EffectEvent::Kind::Discard, comma->left});
-        return lower_effects(*events, 0, locals, depth, [&](const Locals& state) {
+        effects->events.push_back(EffectEvent{EffectEvent::Kind::Discard, comma->left});
+        effects->expression = value;
+        effects->whole = clang_getNullCursor();
+        return lower_effects(*effects, locals, depth, [&](const Locals& state) {
             chosen_arms.push_back(ChosenArm{comma->expression, comma->right, {}, false, false, true});
             auto result = resume(state);
             chosen_arms.pop_back();
