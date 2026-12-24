@@ -220,9 +220,13 @@ std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Colle
 
 // Whether `cursor` is a specialization of a function template or a member
 // instantiated with its class template, and if so the primary template, or the
-// member of the class template, it came from.
+// member of the class template, it came from. A specialization of a class
+// template, such as one the projector writes for a case split, has template
+// arguments too and is no function.
 std::optional<CXCursor> specialized_template(CXCursor cursor) {
-    if (!is_member_function(clang_getCursorKind(cursor)) && clang_Cursor_getNumTemplateArguments(cursor) <= 0) {
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    if (!is_member_function(kind) &&
+        (kind != CXCursor_FunctionDecl || clang_Cursor_getNumTemplateArguments(cursor) <= 0)) {
         return std::nullopt;
     }
     const CXCursor primary = clang_getSpecializedCursorTemplate(cursor);

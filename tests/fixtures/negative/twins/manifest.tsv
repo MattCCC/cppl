@@ -163,6 +163,7 @@ twin	equivalence/virtual_functions.cpp	negative/twins/equivalence_virtual_functi
 covered	polymorphic_bases.cpp	negative/polymorphic_bases_claims.cpp	negative/virtual_functions.sh	-	-
 twin	virtual_functions.cpp	negative/twins/virtual_functions.cpp	error \[kernel-rejection\]: override 'Cube::sides' does not guarantee the postcondition of 'Square::sides', which it overrides	-	-
 covered	case_split.cpp	negative/split_after_call.cpp	negative/case_splits.sh	-	-
+covered	case_split_helpers.cpp	negative/case_split_helpers.cpp	negative/case_splits.sh	-	-
 covered	container_crossings.cpp	negative/capability_non_null.cpp	negative/containers.sh	-	-
 covered	container_results.cpp	negative/container_results.cpp	negative/containers.sh	-	-
 covered	container_views.cpp	negative/container_views.cpp	negative/containers.sh	-	-

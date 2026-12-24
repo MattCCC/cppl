@@ -45,6 +45,24 @@ for standard in c++17 c++20 c++23 c++26; do
     test "$("$run/erased")" = "$("$run/program")"
 done
 
+# SPEC: CASE-017, CASE-021, CASE-022, TEMPLATE-001, REFINE-019, CLASS-008
+# What a split needs of its subject's type is written beside its function. It is
+# no function to verify, whatever refinement types and instantiated templates
+# the unit holds, and it stands before the declaration, in any class.
+for standard in c++17 c++20 c++23 c++26; do
+    "$CPPL" "-std=$standard" "$FIXTURES/case_split_helpers.cpp" -o "$run/helpers" \
+        --cppl-trust-report "--cppl-emit-projection=$run/helpers.cpp" > "$run/helpers.report"
+    grep -Eq '^Proof declarations proven: +1$' "$run/helpers.report"
+    grep -Eq '^Function contracts proven: +13$' "$run/helpers.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/helpers.report"
+    grep -Eq '^Trusted external axioms: +0$' "$run/helpers.report"
+    "$run/helpers"
+    if grep -q '__cppl_split' "$run/helpers.cpp"; then
+        echo "what a split needs of its subject's type reached the program ($standard)" >&2
+        exit 1
+    fi
+done
+
 # SPEC: WORD-012
 # Where `cases` names a type, the statement is a declaration with a braced
 # initializer, as C++ reads it, and the implementation says it is not a split.

@@ -106,4 +106,32 @@ refuse split_outside_verified "a case split on a runtime path is checked only in
 refuse split_arm_closes_goal "'refl' has no goal to close in a case split on a runtime path"
 refuse split_after_claim "nothing after a contradiction in this arm is reached"
 
+# SPEC: CASE-017, CASE-021, TEMPLATE-001, REFINE-019, CLASS-008
+# What a split needs of its subject's type is written beside its function and
+# takes the place of nothing that is to be verified: each false contract is
+# refused where it stands, and nothing else is.
+refuse case_split_helpers "proof 'always_left' does not establish what it claims"
+while read -r line function; do
+    if ! grep -q "case_split_helpers.cpp:$line:[0-9]*: error \[.*'$function\( path [0-9]*\)\{0,1\}'" \
+        "$run/case_split_helpers.log"; then
+        echo "the false contract of $function at line $line of case_split_helpers was not refused" >&2
+        cat "$run/case_split_helpers.log" >&2
+        exit 1
+    fi
+done << 'REFUSED'
+26 grown
+33 uncapped
+43 part
+56 chosen
+59 always_left
+86 Box::read
+100 Box::of
+117 Counter::Counter
+128 Counter::flag
+139 marked
+149 linked
+171 scaled
+REFUSED
+test "$(grep -c ': error \[' "$run/case_split_helpers.log")" -eq 14
+
 echo 'case splits on runtime paths are refused wherever a fact would outlive its version or a state would lose its arm'
