@@ -1539,6 +1539,12 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   specification expression, where a more local binder hides an outer name as
   section 8 states; the same Law with a type parameter or a premise list
   refuses the binder (`negative_math_declaration_errors`).
+- A mathematical declaration that no Law reaches is refused as "unused
+  declaration (SCHEMA-018)" at that declaration, no longer at the last Law of
+  the unit. A definition with a type or a term that only typed Laws state was
+  refused for that, as in "unknown type constructor at '@Sigma'", and beside
+  Laws that are all read as C++ the reason was that a Law is required
+  (`negative_math_schemas`).
 - A quantifier over a pair, a subtype or a function, or over a quotient of
   them, is refused as "a quantifier binds an ordinary value; ..."
   (SCHEMA-031), no longer as "invalid typed signature". SCHEMA-086 and its

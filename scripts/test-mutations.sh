@@ -3089,6 +3089,10 @@ math-case-automatic	compiler/driver/src/math_proofs.cpp	statement.kind = fronten
 math-case-enumeration	compiler/driver/src/math_proof_induction.cpp	else if (statement.keyword.length == 0 &&	else if (false &&	^e2e_math_proof_induction$
 math-binder-shadow	compiler/driver/src/math_elaboration.cpp	if (!scope.emplace(name.text, std::move(value)).second)	if (scope.insert_or_assign(name.text, std::move(value)).second && false)	^negative_math_declaration_errors$
 math-binder-shadow-position	compiler/driver/src/math_elaboration.cpp	name.offset);	std::string_view::npos);	^negative_math_declaration_errors$
+math-unused-judged	compiler/driver/src/math_elaboration.cpp	if (laws_reach->contains(projection->size() - 1))	if (!laws_reach->empty() || projection->empty())	^negative_math_schemas$
+math-unused-place	compiler/driver/src/math_elaboration.cpp	projection->resize(place + 1);	(void)place;	^negative_math_schemas$
+math-unused-beside-concrete	compiler/driver/src/math_mode.cpp	indices, !checked.untyped.empty());	indices, false);	^negative_math_schemas$
+math-unused-quotient	compiler/driver/src/math_elaboration.cpp	(instantiated && used_.contains(node.text)))	used_.contains(node.text))	^negative_math_schemas$
 math-recovery-each	compiler/driver/src/math_mode.cpp	++refused;	throw error;	^negative_math_declaration_errors$
 math-recovery-stop	compiler/driver/src/math_mode.cpp	if (refused != 0)	if (false)	^negative_math_declaration_errors$
 math-recovery-auxiliary	compiler/driver/src/math_mode.cpp	        i = end;	        throw Error(1, "stop");	^negative_math_declaration_errors$

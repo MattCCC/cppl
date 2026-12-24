@@ -210,6 +210,17 @@ refuse scalar_unknown_domain \
     "2:14: error [cppl-syntax]: '@Q' is not a C++L mathematical domain: the domains are @N, @Z, @Seq, @Set and @Map (SPEC.md CXXTYPE-005)" \
     "2:14: note: write the complete mathematical domain name immediately after '@'"
 
+# SCHEMA-018. Accepted units with one declaration more, which no Law reaches.
+# That is the reason given, at the declaration itself: also where only a typed
+# Law could state its type, and where every Law of the unit is read as C++. Of
+# two such declarations it is the one that no other names.
+unused="unused declaration (SCHEMA-018)"
+refuse unused_pair_result "4:1: $m 'whole': $unused at 'whole'"
+refuse unused_after_use "5:1: $m 'fourfold': $unused at 'fourfold'"
+refuse unused_inductive "4:1: $m 'Light': $unused at 'Light'"
+refuse unused_beside_concrete_law "4:1: $m 'twice': $unused at 'twice'"
+refuse unused_quotient_beside_concrete_law "4:1: $m 'Level': $unused at 'Level'"
+
 # Every unit written out for this suite is one of the cases above.
 for unit in "$fixtures"/*.cpp; do
     basename "$unit" .cpp
