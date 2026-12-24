@@ -56,7 +56,10 @@
    Elements must be settled because relocation loads every one of them: a
    buffer holding a moved-from object of a class cannot grow here (it can in
    C++, where the move constructor decides), which is stricter and not
-   laxer. *)
+   laxer. The object push_back(const T&) copies need not be settled: the
+   element is what the conversion of its copy gives (`argument_copy`,
+   NativeUnrBufferLogic.coerce_elemental), and append looks at the object
+   only where it makes the element (`makes`). *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxHeap NativeCxxHeapLogic NativeKernelProgram
@@ -1045,30 +1048,49 @@ Definition copy_asks (v : value) : bool :=
 Definition copy_notes (c : nat) (v : value) : list note :=
   if copy_asks v then [Acquired c (copy_needs v) (serve E c 0 (copy_needs v))] else [].
 Definition copy_clock (c : nat) (v : value) : nat := if copy_asks v then S c else c.
-Definition copy_gives (c : nat) (v : value) : ending value :=
+(* w is the element the copy converts to, where the copy returns. *)
+Definition copy_gives (c : nat) (v w : value) : ending value :=
   if copy_asks v then
     match serve E c 0 (copy_needs v) with
     | Some e => Thrown e
-    | None => match copying v with CopyEmptyBox => Thrown InvalidBoxFailure | _ => Normal v end
+    | None => match copying v with CopyEmptyBox => Thrown InvalidBoxFailure | _ => Normal w end
     end
-  else Normal v.
-(* push_back(const T&): the argument is any object that was there before the
-   call, an element of the same buffer included. *)
-Lemma argument_copy : forall t l v M c A n B m,
-  spot_fetch (HStore (State M c) (State A n) (State B m) 0 0) l = Some v -> old_spot n m l ->
-  settled L t v -> copying v <> CopyMoved ->
-  argument t (HLoc l) M c A n B m (looked l v ++ copy_notes c v) (copy_clock c v) A (copy_gives c v).
+  else Normal w.
+Definition copy_returns (c : nat) (v : value) : bool :=
+  match copy_gives c v v with Normal _ => true | Thrown _ => false end.
+Lemma copy_thrown : forall c v w, copy_returns c v = false -> exists e, copy_gives c v w = Thrown e.
 Proof.
-  intros t l v M c A n B m Fl Old Sv Cp. split; [exact I|]. split.
-  - unfold copy_gives. destruct (copy_asks v); [|exact Sv]. destruct (serve E c 0 (copy_needs v)); [exact I|].
-    destruct (copying v); [exact Sv | exact I | exact Sv].
+  intros c v w. unfold copy_returns, copy_gives. destruct (copy_asks v); [|discriminate].
+  destruct (serve E c 0 (copy_needs v)) as [e|]; [intros _; exists e; reflexivity|].
+  destruct (copying v); try discriminate. intros _. eexists. reflexivity.
+Qed.
+Lemma copy_returned : forall c v w, copy_returns c v = true -> copy_gives c v w = Normal w.
+Proof.
+  intros c v w. unfold copy_returns, copy_gives. destruct (copy_asks v); [|reflexivity].
+  destruct (serve E c 0 (copy_needs v)); [discriminate|]. destruct (copying v); try discriminate; reflexivity.
+Qed.
+(* push_back(const T&): the argument is any object that was there before the
+   call, an element of the same buffer included. It need not be settled: it is
+   read, copied, and what the copy returns is converted to the element w. *)
+Lemma argument_copy : forall t l v w M c A n B m,
+  spot_fetch (HStore (State M c) (State A n) (State B m) 0 0) l = Some v -> old_spot n m l ->
+  proper v = true -> copying v <> CopyMoved -> t <> RSpan ->
+  match copy_gives c v w with Normal _ => converted L t v w | Thrown _ => True end ->
+  argument t (HLoc l) M c A n B m (looked l v ++ copy_notes c v) (copy_clock c v) A (copy_gives c v w).
+Proof.
+  intros t l v w M c A n B m Fl Old Pv Cp Ns Cw. split; [exact I|]. split.
+  - revert Cw. unfold copy_gives. destruct (copy_asks v); [|intros Cw; exact (proj2 (proj2 Cw))].
+    destruct (serve E c 0 (copy_needs v)); [intros _; exact I|].
+    destruct (copying v); [intros Cw; exact (proj2 (proj2 Cw)) | intros _; exact I | intros Cw; exact (proj2 (proj2 Cw))].
   - intros T n' N m' op q Q HT HN HQ. cbn [taking]. exists v.
     split; [exact (eq_trans (spot_fetch_under l M c T A n' N B m' op q n m c n m 0 0 Old HT HN) Fl)|].
-    split; [exact Sv|]. unfold ticked. cbn [client next memory autos blocks operation asked].
-    revert HQ. unfold copy_notes, copy_clock, copy_gives, copy_asks.
+    split; [exact Pv|]. split; [exact Ns|]. unfold ticked. cbn [client next memory autos blocks operation asked].
+    revert Cw HQ. unfold copy_notes, copy_clock, copy_gives, copy_asks.
     destruct (copying v); [destruct (owns_storage v) | | contradiction];
-      try destruct (serve E c 0 (copy_needs v)); cbv beta iota; intros HQ;
-      first [exact HQ | rewrite app_nil_r in HQ; exact HQ].
+      try destruct (serve E c 0 (copy_needs v)); cbv beta iota; intros Cw HQ;
+      first [exact HQ | (rewrite app_nil_r in HQ; exact HQ)
+            | (exists w; split; [exact Cw | exact HQ])
+            | (exists w; split; [exact Cw | rewrite app_nil_r in HQ; exact HQ])].
 Qed.
 (* push_back(T&&) of a prvalue: the argument is the temporary j the call made;
    a scalar stays, anything else is left moved from. *)
@@ -1091,6 +1113,25 @@ Proof.
     cbn [spot_assign autos memory next client blocks operation asked].
     rewrite (assign_under T A (put j (moved_from v) A) false (at_cell j) (moved_from v) Fresh);
       [reflexivity|]. rewrite (assign_cell _ _ _ _ _ Lk). rewrite (update_put _ _ _ _ _ Lk). reflexivity.
+Qed.
+
+(* Where append makes the element: with room, or without it below the length
+   of the largest frame once the allocator has granted the storage for one
+   more. Elsewhere it throws before it looks at its argument. *)
+Definition makes (t : rty) (xs : list value) (cap op q : nat) : bool :=
+  (List.length xs <? cap) ||
+  (negb (Z.of_nat (List.length xs) =? max_frame (object_size E t))%Z &&
+   match serve E op q [Slots t (object_size E t) (Z.of_nat (S (List.length xs)))] with
+   | None => true
+   | Some _ => false
+   end).
+Lemma makes_room : forall t xs cap op q, List.length xs < cap -> makes t xs cap op q = true.
+Proof. intros t xs cap op q Room. unfold makes. rewrite (proj2 (Nat.ltb_lt _ _) Room). reflexivity. Qed.
+Lemma makes_granted : forall t xs cap op q,
+  Z.of_nat (List.length xs) <> max_frame (object_size E t) ->
+  serve E op q [Slots t (object_size E t) (Z.of_nat (S (List.length xs)))] = None -> makes t xs cap op q = true.
+Proof.
+  intros t xs cap op q More Sv. unfold makes. rewrite Sv, (proj2 (Z.eqb_neq _ _) More). apply orb_true_r.
 Qed.
 
 (* What append leaves: see append_code for the paths. *)
@@ -1135,16 +1176,17 @@ Definition appended (t : rty) (a : nat) (data : option nat) (xs : list value) (c
    storage is returned and the size grows. *)
 Lemma append_code : forall t a g data xs cap w M c A n B m op q ns c' A' rw,
   buffer_at t a g data xs cap (HStore (State M c) (State A n) (State B m) op q) ->
-  argument t w M c A n B m ns c' A' rw ->
+  (makes t xs cap op q = true -> argument t w M c A n B m ns c' A' rw) ->
   does (code_102 E t kernel_ops (Raw (at_cell a)) w) (HStore (State M c) (State A n) (State B m) op q)
     (appended t a data xs cap M c A n B m op q ns c' A' rw).
 Proof.
-  intros t a g data xs cap w M c A n B m op q ns c' A' rw H (_ & Sx & Arg) kk K.
+  intros t a g data xs cap w M c A n B m op q ns c' A' rw H Made kk K.
   pose proof H as (Hc & Le & Fit & Hs & Hd). cbn [client memory blocks next] in Hc, Hd.
   pose proof (fits_word _ _ Fit) as Wc. assert (Wn : word (List.length xs)) by exact (word_le _ _ Wc Le).
   unfold appended, code_102. open. go. compare. go.
   destruct (Nat.ltb_spec (List.length xs) cap) as [Room|Full].
-  - rewrite (proj2 (Z.ltb_lt (Z.of_nat (List.length xs)) (Z.of_nat cap))) by lia. tidy.
+  - destruct (Made (makes_room t xs cap op q Room)) as (_ & _ & Arg).
+    rewrite (proj2 (Z.ltb_lt (Z.of_nat (List.length xs)) (Z.of_nat cap))) by lia. tidy.
     destruct data as [b|]; [|subst cap; lia]. destruct Hd as (Lt & gb & Hb).
     rewrite (slots_vacant t xs cap Room) in Hb. go.
     eapply reach_offset; [exact (fetch_cell _ _ _ _ Hb) | rewrite length_app; cbn [List.length]; lia |].
@@ -1180,7 +1222,8 @@ Proof.
       rewrite (proj2 (Z.ltb_ge (max_frame (object_size E t)) (Z.of_nat (S (List.length xs))))) by lia.
       destruct (serve E op q [Slots t (object_size E t) (Z.of_nat (S (List.length xs)))]) as [e|] eqn:Sv.
       * intros (-> & -> & ->). tidy. go. throws. auto.
-      * intros (-> & -> & ->). tidy. go.
+      * destruct (Made (makes_granted t xs cap op q More Sv)) as (_ & _ & Arg).
+        intros (-> & -> & ->). tidy. go.
         eapply reach_offset;
           [exact (fetch_cell _ _ _ _ (lookup_cons_eq _ _ _)) | rewrite repeat_length; lia |].
         replace (Z.to_nat (Z.of_nat 0 + Z.of_nat (List.length xs))) with (List.length xs) by lia.
@@ -1251,7 +1294,7 @@ Qed.
 (* push_back(const T&): append(value). *)
 Lemma push_back_copy_body : forall t a g data xs cap l M c A n B m op q ns c' rw,
   buffer_at t a g data xs cap (HStore (State M c) (State A n) (State B m) op q) ->
-  argument t (HLoc l) M c A n B m ns c' A rw ->
+  (makes t xs cap op q = true -> argument t (HLoc l) M c A n B m ns c' A rw) ->
   does (body t 96 [HLoc (Raw (at_cell a)); HLoc l]) (HStore (State M c) (State A n) (State B m) op q)
     (appended t a data xs cap M c A n B m op q ns c' A rw).
 Proof.
@@ -1288,7 +1331,7 @@ Proof.
     [reflexivity
     | rewrite code_102_move; eapply append_code;
       [eapply buffer_at_later; [exact H | apply Nat.le_refl]
-      | exact (argument_move t n 0 v M c _ (S n) B m (lookup_cons_eq _ _ _) (Nat.lt_succ_diag_r n) Sv)] |].
+      | intros _; exact (argument_move t n 0 v M c _ (S n) B m (lookup_cons_eq _ _ _) (Nat.lt_succ_diag_r n) Sv)] |].
   rewrite Top. intros ms h1 res. unfold appended.
   destruct (Nat.ltb_spec (List.length xs) cap) as [Room|Full].
   - intros (-> & -> & b & -> & ->). cbn [lands]. go. returns. rewrite ?app_nil_r. eauto 10.
@@ -1349,7 +1392,7 @@ Definition pushed_back (t : rty) (a g : nat) (data : option nat) (xs : list valu
 
 Lemma push_back_rule : forall i args t a g data xs cap M c A n B m op q n0 ns c' rw,
   buffer_at t a g data xs cap (HStore (State M c) (State A n) (State B m) op q) ->
-  match rw with Normal x => settled L t x | Thrown _ => True end ->
+  (makes t xs cap c 0 = true -> match rw with Normal x => settled L t x | Thrown _ => True end) ->
   does (body t i (HLoc (Raw (at_cell a)) :: args)) (HStore (State M (S c)) (State A n) (State B m) c 0)
     (appended t a data xs cap M (S c) A n0 B m c 0 ns c' A rw) ->
   does (member_call F i true true true (at_cell a) args) (HStore (State M c) (State A n) (State B m) op q)
@@ -1368,7 +1411,8 @@ Proof.
       cbn [client memory next autos blocks operation asked]. rewrite (update_over_put _ _ _ _ _ _ Hc).
       split; [reflexivity|].
       apply buffer_at_grown; cbn [client memory next autos blocks operation asked];
-        [exact (lookup_update_same _ _ _ _ Hc) | lia | exact Fit | exact Hs | exact Sx
+        [exact (lookup_update_same _ _ _ _ Hc) | lia | exact Fit | exact Hs
+        | exact (Sx (makes_room t xs cap c 0 Room))
         | split; [exact Lt | exists gb; exact (lookup_put_same _ _ _ _ _ Hb)]].
     + destruct Ap as (-> & ->). cbn [opening app]. eexists. repeat (split; [reflexivity|]).
       eapply buffer_at_later; [exact H | apply Nat.le_refl].
@@ -1385,7 +1429,8 @@ Proof.
            split; [reflexivity|]. unfold renewed. cbn [client memory next autos blocks operation asked].
            rewrite (update_over_put _ _ _ _ _ _ Hc). split; [reflexivity|].
            apply buffer_at_grown; cbn [client memory next autos blocks operation asked];
-             [exact (lookup_update_same _ _ _ _ Hc) | lia | exact (granted_fits _ _ _ _ Sv) | exact Hs | exact Sx
+             [exact (lookup_update_same _ _ _ _ Hc) | lia | exact (granted_fits _ _ _ _ Sv) | exact Hs
+             | exact (Sx (makes_granted t xs cap c 0 More Sv))
              | split; [lia | exists 0; apply lookup_cons_eq]].
         -- destruct Ap as (-> & ->). cbn [opening app]. eexists. repeat (split; [reflexivity|]).
            eapply buffer_at_later; [exact H | apply Nat.le_succ_diag_r].
@@ -1394,22 +1439,29 @@ Qed.
 (* push_back(const T&) with any object that was there before the call as its
    argument, an element of this buffer included: the element is a copy, made
    as the library sequence makes it (it may ask for storage at the client
-   clock after the operation's own, and may throw). *)
-Theorem push_back_copy_contract : forall t a g data xs cap l v M c A n B m op q,
+   clock after the operation's own, and may throw), and then converted. The
+   object is looked at only where the element is made; there it must be one
+   that can be read and copied, and convert to an element w if the copy
+   returns. It need not be settled: w is what the buffer then holds. *)
+Theorem push_back_copy_contract : forall t a g data xs cap l v w M c A n B m op q,
   buffer_at t a g data xs cap (HStore (State M c) (State A n) (State B m) op q) ->
-  spot_fetch (HStore (State M c) (State A n) (State B m) op q) l = Some v -> old_spot n m l ->
-  settled L t v -> copying v <> CopyMoved ->
+  (makes t xs cap c 0 = true ->
+     spot_fetch (HStore (State M c) (State A n) (State B m) op q) l = Some v /\ old_spot n m l /\
+     proper v = true /\ copying v <> CopyMoved /\ t <> RSpan /\
+     match copy_gives (S c) v w with Normal _ => converted L t v w | Thrown _ => True end) ->
   does (member_call F 96 true true true (at_cell a) [HLoc l]) (HStore (State M c) (State A n) (State B m) op q)
     (pushed_back t a g data xs cap M c A B m (looked l v ++ copy_notes (S c) v) (copy_clock (S c) v)
-       (copy_gives (S c) v)).
+       (copy_gives (S c) v w)).
 Proof.
-  intros t a g data xs cap l v M c A n B m op q H Fl Old Sv Cp.
-  assert (Arg : argument t (HLoc l) M (S c) A n B m (looked l v ++ copy_notes (S c) v) (copy_clock (S c) v) A
-                  (copy_gives (S c) v)).
-  { apply argument_copy; [|exact Old | exact Sv | exact Cp].
+  intros t a g data xs cap l v w M c A n B m op q H Src.
+  assert (Arg : makes t xs cap c 0 = true ->
+                argument t (HLoc l) M (S c) A n B m (looked l v ++ copy_notes (S c) v) (copy_clock (S c) v) A
+                  (copy_gives (S c) v w)).
+  { intros Mk. destruct (Src Mk) as (Fl & Old & Pv & Cp & Ns & Cw).
+    apply argument_copy; [|exact Old | exact Pv | exact Cp | exact Ns | exact Cw].
     exact (eq_trans (spot_fetch_under l M (S c) [] A n [] B m 0 0 n m c n m op q Old (Forall_nil _) (Forall_nil _))
              Fl). }
-  eapply push_back_rule; [exact H | exact (proj1 (proj2 Arg)) |].
+  eapply push_back_rule; [exact H | intros Mk; exact (proj1 (proj2 (Arg Mk))) |].
   eapply push_back_copy_body; [eapply buffer_at_later; [exact H | apply Nat.le_refl] | exact Arg].
 Qed.
 (* push_back(T&&) with a prvalue: the element is the value itself. *)
@@ -1419,7 +1471,7 @@ Theorem push_back_move_contract : forall t a g data xs cap v M c A n B m op q,
     (pushed_back t a g data xs cap M c A B m [] (S c) (Normal v)).
 Proof.
   intros t a g data xs cap v M c A n B m op q H Sv.
-  eapply push_back_rule; [exact H | exact Sv |].
+  eapply push_back_rule; [exact H | intros _; exact Sv |].
   eapply push_back_move_body; [eapply buffer_at_later; [exact H | apply Nat.le_refl] | exact Sv].
 Qed.
 

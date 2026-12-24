@@ -16,6 +16,8 @@ Print Assumptions NativeUnrBufferRuns.clear_runs.
 Print Assumptions NativeUnrBufferRuns.reserve_runs.
 Print Assumptions NativeUnrBufferRuns.reserve_count_runs.
 Print Assumptions NativeUnrBufferRuns.push_back_copy_runs.
+Print Assumptions NativeUnrBufferRuns.push_back_copy_faults.
+Print Assumptions NativeUnrBufferRuns.push_back_copy_any.
 Print Assumptions NativeUnrBufferRuns.push_back_move_runs.
 
 (* The reply read off the header: a platform that says it at the count of a
