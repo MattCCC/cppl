@@ -44,6 +44,12 @@ Print Assumptions NativeUnrBufferContracts.push_back_move_contract.
    older object and by the temporary of push_back(T&&). *)
 Print Assumptions NativeUnrBufferContracts.argument_copy.
 Print Assumptions NativeUnrBufferContracts.argument_move.
+(* The object a copy is made of need not be settled: what a conversion gives
+   for an element type is. *)
+Print Assumptions NativeUnrBufferLogic.coerce_elemental.
+Print Assumptions NativeUnrBufferLogic.initialize_elemental.
+Print Assumptions NativeUnrBufferLogic.converted_settled.
+Print Assumptions NativeUnrBufferLogic.converted_class.
 
 (* The allocator is asked what the library operation asks it, under every
    platform that answers as the buffer's state says. *)
@@ -71,6 +77,8 @@ Print Assumptions NativeUnrBufferAgreement.clear_agrees.
 Print Assumptions NativeUnrBufferAgreement.reserve_agrees.
 Print Assumptions NativeUnrBufferAgreement.reserve_count_agrees.
 Print Assumptions NativeUnrBufferAgreement.push_back_copy_agrees.
+Print Assumptions NativeUnrBufferAgreement.library_copy_wrong.
+Print Assumptions NativeUnrBufferAgreement.push_back_copy_wrong.
 Print Assumptions NativeUnrBufferAgreement.push_back_move_agrees.
 
 (* The steps left to the end of a run are a well-founded order, and a

@@ -28,7 +28,11 @@
      request (trust row frame-length; NativeUnrBufferContracts, header).
    - push_back(const T&) is compared when the library reads at the place of
      its argument the value the text reads at its spot. The host shows that
-     where it resolves the place (NativeUnrBufferMachine.resolve).
+     where it resolves the place (NativeUnrBufferMachine.resolve). The
+     object need not be settled, and it is looked at only where the element
+     is made (NativeUnrBufferContracts.makes): there it can be read and
+     copied and converts if its copy returns (`push_back_copy_agrees`), or
+     the library operation is undefined (`push_back_copy_wrong`).
    - `owned a = true` and `kept`, below.
    Where the library operation is undefined (pop_back on an empty buffer,
    operator[] past the end) the text throws InvalidFrameAccess. Both are
@@ -480,29 +484,60 @@ Proof.
   destruct (X.into E' L t arg d (State (memory s) (S (next s)))) as [[s1 x|s1 e| |]|]; try reflexivity.
   destruct (assign true (memory s1) (at_cell a) (VVec t (xs ++ [x]))); reflexivity.
 Qed.
-(* The element the library takes from an lvalue is a copy, and from a prvalue
-   the value itself (NativeCxxMachine.into on a settled value). *)
-Lemma library_copy : forall s p v t d, fetch (memory s) p = Some v -> settled L t v -> copying v <> CopyMoved ->
+(* The element the library takes from an lvalue is a copy, converted where
+   the copy returns (NativeCxxMachine.into), and from a prvalue the value
+   itself where it is settled. *)
+Lemma library_copy : forall s p v w t d, fetch (memory s) p = Some v -> proper v = true ->
+  copying v <> CopyMoved -> t <> RSpan ->
+  match copy_gives E' (next s) v w with Normal _ => converted L t v w | Thrown _ => True end ->
   X.into E' L t (RLoc p) d s =
   Some (if copy_asks v then
           match serve E' (next s) 0 (copy_needs v) with
           | Some e => Raised (State (memory s) (S (next s))) e
           | None => match copying v with
                     | CopyEmptyBox => Raised (State (memory s) (S (next s))) InvalidBoxFailure
-                    | _ => Returned (State (memory s) (S (next s))) v
+                    | _ => Returned (State (memory s) (S (next s))) w
                     end
           end
-        else Returned s v).
+        else Returned s w).
 Proof.
-  intros s p v t d Fv Sv Cp. pose proof Sv as (Ns & (Pv & _) & _).
+  intros s p v w t d Fv Pv Cp Ns Cw.
   assert (Into : X.into E' L t (RLoc p) = X.chain (X.obtain E' (RLoc p)) (fun w => X.initialize E' L t w)).
   { destruct t; try reflexivity. contradiction. }
   rewrite Into. unfold X.obtain, X.chain. rewrite (load_proper s p v d Fv Pv). cbv beta iota.
-  unfold X.copy, copy_asks.
+  revert Cw. unfold X.copy, copy_gives, copy_asks.
   destruct (copying v); [destruct (owns_storage v) | | exfalso; apply Cp; reflexivity];
     unfold X.chain, X.acquire, X.ret, X.raise;
-    try destruct (serve E' (next s) 0 (copy_needs v)); cbv beta iota;
-    rewrite ?(NativeCxxHeapLogic.initialize_settled E' L t v Sv); reflexivity.
+    try destruct (serve E' (next s) 0 (copy_needs v)); cbv beta iota; intros Cw;
+    try rewrite (machine_initialize_converted L E' t v w _ _ Cw); reflexivity.
+Qed.
+(* An object that is gone, cannot be read or cannot be copied, or one that
+   does not convert once its copy has returned, gives the library no element:
+   the operation has no meaning there, as the text has none. *)
+Lemma library_copy_wrong : forall s p t d, t <> RSpan ->
+  match fetch (memory s) p with
+  | None => True
+  | Some v => proper v = false \/ copying v = CopyMoved \/
+      (ranged t v = false /\ copy_returns E' (next s) v = true /\ coerce L conversion_depth t v = None)
+  end ->
+  X.into E' L t (RLoc p) d s = Some Undefined.
+Proof.
+  intros s p t d Ns Bad.
+  assert (Into : X.into E' L t (RLoc p) = X.chain (X.obtain E' (RLoc p)) (fun w => X.initialize E' L t w)).
+  { destruct t; try reflexivity. contradiction. }
+  rewrite Into. unfold X.obtain, X.chain. revert Bad.
+  destruct (fetch (memory s) p) as [v|] eqn:Fv; intros Bad.
+  2: { unfold X.load. rewrite Fv. reflexivity. }
+  destruct (proper v) eqn:Pv.
+  2: { unfold X.load. rewrite Fv. destruct v; try discriminate Pv; reflexivity. }
+  rewrite (load_proper s p v d Fv Pv). cbv beta iota.
+  destruct Bad as [Bad|[Cm|(R & Cr & Co)]]; [discriminate Bad| |].
+  - unfold X.copy. rewrite Cm. reflexivity.
+  - revert Cr. unfold copy_returns, copy_gives, copy_asks, X.copy.
+    destruct (copying v); [destruct (owns_storage v) | | ];
+      unfold X.chain, X.acquire, X.ret, X.raise;
+      try destruct (serve E' (next s) 0 (copy_needs v)); cbv beta iota; try discriminate; intros _;
+      first [reflexivity | (rewrite (machine_initialize_unranged L E' t v R), Co; reflexivity)].
 Qed.
 Lemma library_value : forall s v t d, settled L t v -> X.into E' L t (RVal v) d s = Some (Returned s v).
 Proof.
@@ -862,7 +897,8 @@ Lemma pushed_back_agrees : forall t a g data xs cap v arg M c A n B m op q ns c'
   answers_as E E' c t (cap - List.length xs) ->
   (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
   match rw with Normal x => x = v | Thrown _ => True end ->
-  (forall d, X.into E' L t arg d
+  (serve E' c 0 [Append t (S (List.length xs))] = None ->
+   forall d, X.into E' L t arg d
        (State (memory (view (HStore (State M c) (State A n) (State B m) op q))) (S c)) =
      Some match rw with
           | Normal x => Returned (State (memory (view (HStore (State M c) (State A n) (State B m) op q))) c') x
@@ -888,8 +924,8 @@ Proof.
          end
      end).
   { intros d. rewrite (library_push_back (view h) a g t xs arg d V).
-    change (next (view h)) with c. destruct (serve E' c 0 [Append t (S (List.length xs))]); [reflexivity|].
-    rewrite (Into d). destruct rw as [x|e]; [|reflexivity].
+    change (next (view h)) with c. destruct (serve E' c 0 [Append t (S (List.length xs))]) eqn:Sa; [reflexivity|].
+    rewrite (Into eq_refl d). destruct rw as [x|e]; [|reflexivity].
     cbn [memory next]. rewrite (assign_cell_bump _ _ _ _ _ V). reflexivity. }
   unfold pushed_back, pushed_agrees. cbv zeta. intros (n' & P). revert P.
   destruct (Nat.ltb_spec (List.length xs) cap) as [Room|Full].
@@ -946,33 +982,101 @@ Proof.
            intros d. rewrite (Lib d). reflexivity.
 Qed.
 
+(* The library asks as the text does: with room, or where its request for one
+   more element is granted, append makes the element, and the other way
+   round. *)
+Lemma library_asks_made : forall t xs cap c,
+  answers_as E E' c t (cap - List.length xs) ->
+  (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
+  serve E' c 0 [Append t (S (List.length xs))] = None -> makes E t xs cap c 0 = true.
+Proof.
+  intros t xs cap c Ans Mx Sa.
+  destruct (Nat.ltb_spec (List.length xs) cap) as [Room|Full]; [exact (makes_room E t xs cap c 0 Room)|].
+  assert (Mr : (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) by (destruct Mx as [Mx|Mx]; [lia | exact Mx]).
+  assert (Ans0 : answers_as E E' c t 0) by (replace 0 with (cap - List.length xs) by lia; exact Ans).
+  rewrite (append_asks_alike E E' c 0 t (List.length xs) Ans0 Mr) in Sa.
+  apply makes_granted; [|exact Sa]. pose proof (max_size_frame t). lia.
+Qed.
+Lemma made_library_asks : forall t xs cap c,
+  answers_as E E' c t (cap - List.length xs) -> (Z.of_nat cap * object_size E t <= difference_max)%Z ->
+  (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
+  makes E t xs cap c 0 = true -> serve E' c 0 [Append t (S (List.length xs))] = None.
+Proof.
+  intros t xs cap c Ans Fit Mx Mk. destruct (Nat.ltb_spec (List.length xs) cap) as [Room|Full].
+  - exact (append_room_alike E E' c 0 t (List.length xs) cap Ans Room Fit).
+  - assert (Mr : (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) by (destruct Mx as [Mx|Mx]; [lia | exact Mx]).
+    assert (Ans0 : answers_as E E' c t 0) by (replace 0 with (cap - List.length xs) by lia; exact Ans).
+    rewrite (append_asks_alike E E' c 0 t (List.length xs) Ans0 Mr).
+    revert Mk. unfold makes. rewrite (proj2 (Nat.ltb_ge _ _) Full). cbn [orb].
+    destruct (serve E c 0 [Slots t (object_size E t) (Z.of_nat (S (List.length xs)))]); [|reflexivity].
+    rewrite andb_false_r. discriminate.
+Qed.
+
 (* push_back(const T&). The library reads the argument at its place p and
    finds the value v the text finds at its spot l; it copies it at the clock
-   after the operation's own, where E' answers as E does. *)
-Theorem push_back_copy_agrees : forall t a g data xs cap l p v h,
+   after the operation's own, where E' answers as E does, and converts what
+   the copy returns to the element w. The object is looked at only where the
+   element is made (NativeUnrBufferContracts.makes): where the request is
+   refused, nothing is asked of it. *)
+Theorem push_back_copy_agrees : forall t a g data xs cap l p v w h,
   kept h -> owned a = true -> buffer_at E t a g data xs cap h ->
-  spot_fetch h l = Some v -> old_spot (next (autos h)) (next (blocks h)) l -> settled L t v ->
-  copying v <> CopyMoved -> fetch (memory (view h)) p = Some v ->
+  (makes E t xs cap (next (client h)) 0 = true ->
+     spot_fetch h l = Some v /\ old_spot (next (autos h)) (next (blocks h)) l /\ proper v = true /\
+     copying v <> CopyMoved /\ t <> RSpan /\ fetch (memory (view h)) p = Some v /\
+     match copy_gives E (S (next (client h))) v w with Normal _ => converted L t v w | Thrown _ => True end) ->
   answers_as E E' (next (client h)) t (cap - List.length xs) ->
   (forall ds, serve E' (S (next (client h))) 0 ds = serve E (S (next (client h))) 0 ds) ->
   (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
-  does (member_call F 96 true true true (at_cell a) [HLoc l]) h (pushed_agrees t a g data xs cap v (RLoc p) h).
+  does (member_call F 96 true true true (at_cell a) [HLoc l]) h (pushed_agrees t a g data xs cap w (RLoc p) h).
 Proof.
-  intros t a g data xs cap l p v [[M c] [A n] [B m] op q] K Own H Fl Old Sv Cp Fp Ans Same Mx.
-  cbn [client autos blocks next] in Old, Ans, Same.
-  eapply bwp_mono; [exact (push_back_copy_contract E t a g data xs cap l v M c A n B m op q H Fl Old Sv Cp)|].
+  intros t a g data xs cap l p v w [[M c] [A n] [B m] op q] K Own H Src Ans Same Mx.
+  cbn [client autos blocks next] in Src, Ans, Same.
+  eapply bwp_mono.
+  { apply (push_back_copy_contract E t a g data xs cap l v w M c A n B m op q H). intros Mk.
+    destruct (Src Mk) as (Fl & Old & Pv & Cp & Ns & _ & Cw).
+    exact (conj Fl (conj Old (conj Pv (conj Cp (conj Ns Cw))))). }
   intros ms h' res P.
-  eapply (pushed_back_agrees t a g data xs cap v (RLoc p) M c A n B m op q _ _ (copy_gives E (S c) v));
+  eapply (pushed_back_agrees t a g data xs cap w (RLoc p) M c A n B m op q _ _ (copy_gives E (S c) v w));
     [exact K | exact Own | exact H | exact Ans | exact Mx | | | | exact P].
   - unfold copy_gives. destruct (copy_asks v); [|reflexivity].
     destruct (serve E (S c) 0 (copy_needs v)); [exact I|]. destruct (copying v); [reflexivity | exact I | reflexivity].
-  - intros d.
+  - intros Sa d. destruct (Src (library_asks_made t xs cap c Ans Mx Sa)) as (Fl & Old & Pv & Cp & Ns & Fp & Cw).
     rewrite (library_copy (State (memory (view (HStore (State M c) (State A n) (State B m) op q))) (S c))
-               p v t d Fp Sv Cp).
-    cbn [next memory]. rewrite (Same (copy_needs v)).
-    unfold copy_gives, copy_clock. destruct (copy_asks v); [|reflexivity].
-    destruct (serve E (S c) 0 (copy_needs v)); [reflexivity|]. destruct (copying v); reflexivity.
+               p v w t d Fp Pv Cp Ns).
+    + cbn [next memory]. rewrite (Same (copy_needs v)).
+      unfold copy_gives, copy_clock. destruct (copy_asks v); [|reflexivity].
+      destruct (serve E (S c) 0 (copy_needs v)); [reflexivity|]. destruct (copying v); reflexivity.
+    + cbn [next]. revert Cw. unfold copy_gives. rewrite (Same (copy_needs v)). exact (fun x => x).
   - unfold copy_clock. destruct (copy_asks v); lia.
+Qed.
+(* Where append makes the element and the object at p gives none, the library
+   operation has no meaning: on the library machine the call is a fault, as
+   the text is on the host. *)
+Theorem push_back_copy_wrong : forall t a g data xs cap p h,
+  owned a = true -> buffer_at E t a g data xs cap h ->
+  answers_as E E' (next (client h)) t (cap - List.length xs) ->
+  (forall ds, serve E' (S (next (client h))) 0 ds = serve E (S (next (client h))) 0 ds) ->
+  (List.length xs < cap \/ (Z.of_nat (S (List.length xs)) <= max_size E t)%Z) ->
+  makes E t xs cap (next (client h)) 0 = true -> t <> RSpan ->
+  match fetch (memory (view h)) p with
+  | None => True
+  | Some v => proper v = false \/ copying v = CopyMoved \/
+      (ranged t v = false /\ copy_returns E (S (next (client h))) v = true /\
+       coerce L conversion_depth t v = None)
+  end ->
+  forall d, library MPushBack (RLoc (at_cell a)) [RLoc p] d (view h) = Some Undefined.
+Proof.
+  intros t a g data xs cap p h Own H Ans Same Mx Mk Ns Bad d.
+  pose proof H as (Hc & Le & Fit & Hs & Hd).
+  pose proof (view_buffer t a g data xs cap h Own H) as V.
+  rewrite (library_push_back (view h) a g t xs (RLoc p) d V).
+  change (next (view h)) with (next (client h)).
+  rewrite (made_library_asks t xs cap (next (client h)) Ans Fit Mx Mk).
+  rewrite (library_copy_wrong (State (memory (view h)) (S (next (client h)))) p t d Ns); [reflexivity|].
+  revert Bad. cbn [memory next]. destruct (fetch (memory (view h)) p) as [v|]; intros Bad; [|exact I].
+  destruct Bad as [B|[B|(R & Cr & Co)]]; [left; exact B | right; left; exact B | right; right].
+  split; [exact R|]. split; [|exact Co]. revert Cr. unfold copy_returns, copy_gives.
+  rewrite (Same (copy_needs v)). exact (fun x => x).
 Qed.
 
 (* push_back(T&&) of a prvalue: the element is the value itself. *)
@@ -987,7 +1091,7 @@ Proof.
   intros ms h' res P.
   eapply (pushed_back_agrees t a g data xs cap v (RVal v) M c A n B m op q _ _ (Normal v));
     [exact K | exact Own | exact H | exact Ans | exact Mx | reflexivity | | | exact P].
-  - intros d. exact (library_value _ v t d Sv).
+  - intros _ d. exact (library_value _ v t d Sv).
   - lia.
 Qed.
 

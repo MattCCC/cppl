@@ -569,6 +569,27 @@ These theorems have three premises beyond the representation of the buffer.
   the value the text reads. `resolve_argument` proves it where the host
   resolves the place, for every place but the one of a whole buffer.
 
+  Nothing else is asked of the object pushed. It need not be settled. Both
+  sides copy it and convert what the copy returns, and the element stored is
+  what the conversion gives. For every element type but an integer, a
+  `std::unique_ptr`, a `std::span` and the type of any value, that is a
+  settled value (`coerce_elemental`, `initialize_elemental`). The kernel's
+  element types are classes. The four are real exceptions: an uninitialized
+  integer converts to itself, and a `std::unique_ptr` may own a node.
+
+  The text looks at the object only where it makes the element, which is with
+  room, or once the allocator has granted the storage for one more (`makes`).
+  Where the request is refused, both sides throw and neither has read the
+  object. Where the element is made, `push_back_copy_runs` asks that the
+  object can be read and copied, and that it converts if its copy returns.
+  Where the element is made and the object fails that, the library machine
+  faults (`push_back_copy_faults`), as the text does. `push_back_copy_any`
+  joins the two for an element type that is none of the four and neither a
+  string nor a vector, which a braced list or a pair of iterators initializes
+  by more than a conversion. There the library machine faults, or the text
+  ends as the library operation does and `kept` holds again. So the host owes
+  no fact about the object.
+
 Between two member calls client code runs. The machine of `source_host` then
 reads its store (a place, the generation of a cell, or all of it), writes a
 place, moves the clock, begins a cell and ends the newest one.

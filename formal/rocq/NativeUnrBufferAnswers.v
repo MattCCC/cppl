@@ -50,17 +50,19 @@
 
    `fit` is no premise of any theorem about a host and no contract of a
    platform. It says that the limit of the platform is max_frame, and it
-   is here to show what goes wrong without the bound. The libraries are
-   not fit: their limit is the greatest distance divided by the size of an
-   element, about half of max_frame for every element of two bytes or more
-   (`library_unfit`), and the platform of the witnesses of M7 is such a
-   one (`plain_unfit`). `unfit_differs` proves that on a platform that is
-   not fit a count between the two limits ends the text and the library
-   operation with different exceptions, whatever the platform answers.
-   Under `fit` the premise holds for every count up to max_frame
-   (`fit_reserve`, `fit_push`), and `fit_met` gives a fit platform for
-   every ABI and every allocator. It gives no real one: the limit is the
-   one constant a library fixes. *)
+   is here to show what goes wrong without the bound. Not every library
+   is fit. libc++ is: its vector::max_size() is the smaller of SIZE_MAX /
+   sizeof(T) and PTRDIFF_MAX as a count, which is max_frame. libstdc++ is
+   not: its limit is PTRDIFF_MAX / sizeof(T), the greatest distance
+   divided by the size of an element, about half of max_frame for every
+   element of two bytes or more (`library_unfit`), and the platform of the
+   witnesses of M7 is such a one (`plain_unfit`). `unfit_differs` proves
+   that on a platform that is not fit a count between the two limits ends
+   the text and the library operation with different exceptions, whatever
+   the platform answers. Under `fit` the premise holds for every count up
+   to max_frame (`fit_reserve`, `fit_push`), and `fit_met` gives a fit
+   platform for every ABI and every allocator. It does not say which real
+   platform is fit: the limit is the one constant a library fixes. *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeKernelFrameBuffer NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferContracts
@@ -208,9 +210,11 @@ Theorem fit_met : forall E, exists E', fit E' /\
   NativeCxxPlatform.spare E' = NativeCxxPlatform.spare E /\ NativeCxxPlatform.grown E' = NativeCxxPlatform.grown E /\
   buffer E' = buffer E /\ NativeCxxPlatform.refuses E' = NativeCxxPlatform.refuses E /\ turn E' = turn E.
 Proof. intros E. exists (fitted E). split; [apply fitted_fit|]. repeat split. Qed.
-(* The libraries are not fit. libstdc++ and libc++ limit a vector to the
-   greatest distance divided by the size of an element, which for an
-   element of two bytes or more is below max_frame. *)
+(* A library that limits a vector to the greatest distance divided by the
+   size of an element is not fit: for an element of two bytes or more that
+   is below max_frame. libstdc++ has this limit (PTRDIFF_MAX / sizeof(T)).
+   libc++ has not: its limit is the smaller of SIZE_MAX / sizeof(T) and
+   PTRDIFF_MAX as a count, which is max_frame. *)
 Theorem library_unfit : forall E t, (2 <= object_size E t <= difference_max)%Z ->
   max_size E t = (difference_max / object_size E t)%Z -> ~ fit E.
 Proof.

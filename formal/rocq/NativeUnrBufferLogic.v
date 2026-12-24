@@ -28,6 +28,7 @@ From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxHeap NativeCxxHeapLogic NativeUnrTarget
   NativeUnrBufferMachine NativeUnrBufferLibrary.
+From CppL Require NativeCxxUnits.
 Import ListNotations.
 Local Open Scope list_scope.
 
@@ -302,6 +303,95 @@ Proof.
 Qed.
 Lemma into_plain : forall t r, t <> RSpan -> into L t r = sequel (obtain r) (initialize L t).
 Proof. intros t r H. destruct t; try reflexivity. contradiction. Qed.
+
+(* An element made from a value that is not settled. Making it is a
+   conversion alone, unless the value is a range that two iterators give or a
+   braced list a vector copies its elements out of: there
+   NativeCxxMachine.initialize reads the store or asks the allocator, and the
+   host has no text for it. *)
+Definition ranged (t : rty) (v : value) : bool :=
+  match t, v with
+  | RStr, VInit [VIter _ O; VIter _ _] => true
+  | RVec _, VInit (_ :: _) => true
+  | _, _ => false
+  end.
+Lemma initialize_unranged : forall t v, ranged t v = false ->
+  initialize L t v = given Construct (coerce L conversion_depth t v).
+Proof.
+  intros t v R. unfold initialize.
+  repeat first [reflexivity | discriminate R
+    | match goal with |- context [match ?x with _ => _ end] => is_var x; destruct x end].
+Qed.
+Lemma machine_initialize_unranged : forall E t v, ranged t v = false ->
+  NativeCxxMachine.initialize E L t v = of_option (coerce L conversion_depth t v).
+Proof.
+  intros E t v R. unfold NativeCxxMachine.initialize.
+  repeat first [reflexivity | discriminate R
+    | match goal with |- context [match ?x with _ => _ end] => is_var x; destruct x end].
+Qed.
+
+(* The types of which every value a conversion gives is settled: the value has
+   the outermost constructor of its type, so it is neither moved from nor a
+   std::unique_ptr that owns a node, and converting it again changes nothing
+   (NativeCxxUnits.coerce_fixed). Four types are not such. An integer: an
+   uninitialized one converts to itself. A std::unique_ptr: it may own a node.
+   The type of any value: every value converts to itself. A std::span is no
+   element. The element types of the kernel's buffers are classes. *)
+Definition elemental (t : rty) : bool :=
+  match t with RInt _ | RSpan | RUniq _ | RAny => false | _ => true end.
+Lemma coerce_shape : forall f t v w, elemental t = true -> coerce L (S f) t v = Some w ->
+  proper w = true /\ node_of w = None.
+Proof.
+  intros f t v w El H. destruct t; try discriminate El; destruct v; NativeCxxUnits.coerce_cases H.
+  all: cbn [has_type] in *; try discriminate.
+  all: repeat match goal with
+       | Hx : match ?x with _ => _ end = true |- _ => is_var x; destruct x; cbv beta iota in Hx; try discriminate Hx
+       | Hx : has_type _ ?x = true |- _ => is_var x; destruct x; cbn [has_type] in Hx; try discriminate Hx
+       end.
+  all: split; reflexivity.
+Qed.
+Lemma coerce_elemental : forall t v w, elemental t = true -> coerce L conversion_depth t v = Some w ->
+  settled L t w.
+Proof.
+  intros t v w El H. split; [intros ->; discriminate El|]. split; [exact (coerce_shape _ t v w El H)|].
+  pose proof (NativeCxxUnits.coerce_not_braced L _ t v w H) as Nb.
+  pose proof (NativeCxxUnits.coerce_fixed L _ t v w H 11) as Fx.
+  destruct w; try exact Fx. exfalso. exact (Nb _ eq_refl).
+Qed.
+(* So what a successful initialization of an element of such a type returns is
+   settled, whatever it was made from: an lvalue of any stored value may be
+   pushed, and the element is what the conversion gave. *)
+Theorem initialize_elemental : forall E t v d s s' w, elemental t = true ->
+  NativeCxxMachine.initialize E L t v d s = Some (Returned s' w) -> settled L t w.
+Proof.
+  intros E t v d s s' w El H. destruct (NativeCxxUnits.initialize_settled E L t v d s s' w H) as [_ Fx].
+  exact (coerce_elemental t w w El Fx).
+Qed.
+
+(* v converts to the element w of type t, by a conversion alone. *)
+Definition converted (t : rty) (v w : value) : Prop :=
+  ranged t v = false /\ coerce L conversion_depth t v = Some w /\ settled L t w.
+Lemma initialize_converted : forall t v w (k : value -> bcommand), converted t v w -> initialize L t v k = k w.
+Proof. intros t v w k (R & C & _). rewrite (initialize_unranged t v R), C. reflexivity. Qed.
+Lemma machine_initialize_converted : forall E t v w d s, converted t v w ->
+  NativeCxxMachine.initialize E L t v d s = Some (Returned s w).
+Proof. intros E t v w d s (R & C & _). rewrite (machine_initialize_unranged E t v R), C. reflexivity. Qed.
+(* A settled value converts to itself, and for an elemental type every value
+   that converts at all converts to an element. *)
+Lemma converted_settled : forall t v, settled L t v -> converted t v v.
+Proof.
+  intros t v S. pose proof S as (_ & _ & C).
+  split; [|split; [|exact S]]; destruct v; try contradiction; try exact C; destruct t; reflexivity.
+Qed.
+Lemma converted_elemental : forall t v w, elemental t = true -> ranged t v = false ->
+  coerce L conversion_depth t v = Some w -> converted t v w.
+Proof. intros t v w El R C. split; [exact R|]. split; [exact C | exact (coerce_elemental t v w El C)]. Qed.
+Lemma converted_class : forall c v w, coerce L conversion_depth (RClass c) v = Some w -> converted (RClass c) v w.
+Proof. intros c v w C. apply converted_elemental; [reflexivity | reflexivity | exact C]. Qed.
+(* The types of which no value is a range: all but a string and a vector. *)
+Definition unranged (t : rty) : bool := match t with RStr | RVec _ => false | _ => true end.
+Lemma unranged_all : forall t v, unranged t = true -> ranged t v = false.
+Proof. intros t v U. destruct t; try discriminate U; reflexivity. Qed.
 Lemma binary_exact : forall op c x l y d z (k : value -> bcommand),
   both c l = Some d -> in_kind d x = true -> in_kind d y = true -> exact_result op x y = Some z -> in_kind d z = true ->
   match op with BAdd | BSub => True | _ => False end ->
@@ -540,20 +630,24 @@ Qed.
 
 (* An element of type t from an expression. What the argument must be for
    that to have a meaning, and what it leaves: a copy reads its source and,
-   where the element owns storage, asks for it at the client's clock; a move
-   reads its source and leaves it moved from; a value is taken as it is. *)
+   where the object owns storage, asks for it at the client's clock, and what
+   the copy returns is converted to the element; a move reads its source and
+   leaves it moved from; a value is taken as it is. The source of a copy need
+   not be settled: it must be an object that can be read and copied, and
+   convert where the copy returns. *)
 Definition taking (t : rty) (r : hrv) (h : hstore) (Q : list note -> hstore -> ending value -> Prop) : Prop :=
   match r with
   | HVal v => settled L t v /\ Q [] h (Normal v)
-  | HLoc l => exists v, spot_fetch h l = Some v /\ settled L t v /\
+  | HLoc l => exists v, spot_fetch h l = Some v /\ proper v = true /\ t <> RSpan /\
       match copying v with
       | CopyOk =>
           if owns_storage v then
             match serve E (next (client h)) 0 (copy_needs v) with
             | Some e => Q (looked l v ++ [Acquired (next (client h)) (copy_needs v) (Some e)]) (ticked h) (Thrown e)
-            | None => Q (looked l v ++ [Acquired (next (client h)) (copy_needs v) None]) (ticked h) (Normal v)
+            | None => exists w, converted L t v w /\
+                Q (looked l v ++ [Acquired (next (client h)) (copy_needs v) None]) (ticked h) (Normal w)
             end
-          else Q (looked l v) h (Normal v)
+          else exists w, converted L t v w /\ Q (looked l v) h (Normal w)
       | CopyEmptyBox =>
           match serve E (next (client h)) 0 (copy_needs v) with
           | Some e => Q (looked l v ++ [Acquired (next (client h)) (copy_needs v) (Some e)]) (ticked h) (Thrown e)
@@ -571,16 +665,16 @@ Proof.
   intros t r h Q T k K. destruct r as [v|l|l].
   - destruct T as [S HQ]. rewrite into_plain by apply S. unfold sequel, obtain, done.
     rewrite initialize_settled by exact S. exact (landed E enter _ k K h (Normal v) Q HQ).
-  - destruct T as (v & Fv & S & T). rewrite into_plain by apply S. unfold sequel, obtain, load.
-    eapply reach_load; [exact Fv | exact (proj1 (proj1 (proj2 S))) |]. cbv beta. unfold copy.
+  - destruct T as (v & Fv & Pv & Ns & T). rewrite into_plain by exact Ns. unfold sequel, obtain, load.
+    eapply reach_load; [exact Fv | exact Pv |]. cbv beta. unfold copy.
     destruct (copying v); [| |contradiction].
     + destruct (owns_storage v).
       * unfold sequel, acquire, done. apply reach_acquire; [intros e Sv | intros Sv]; rewrite Sv in T.
         -- apply reach_here. exists (ticked h), (Thrown e). split; [reflexivity | exact T].
-        -- rewrite initialize_settled by exact S. apply reach_here. exists (ticked h), (Normal v).
-           split; [reflexivity | exact T].
-      * unfold done. rewrite initialize_settled by exact S. apply reach_here. exists h, (Normal v).
-        split; [reflexivity | rewrite app_nil_r; exact T].
+        -- destruct T as (w & Cw & T). rewrite (initialize_converted L t v w _ Cw). apply reach_here.
+           exists (ticked h), (Normal w). split; [reflexivity | exact T].
+      * destruct T as (w & Cw & T). unfold done. rewrite (initialize_converted L t v w _ Cw). apply reach_here.
+        exists h, (Normal w). split; [reflexivity | rewrite app_nil_r; exact T].
     + unfold sequel, acquire, throw. apply reach_acquire; [intros e Sv | intros Sv]; rewrite Sv in T.
       * apply reach_here. exists (ticked h), (Thrown e). split; [reflexivity | exact T].
       * apply reach_raise. apply reach_here. exists (ticked h), (Thrown InvalidBoxFailure). split; [reflexivity | exact T].
