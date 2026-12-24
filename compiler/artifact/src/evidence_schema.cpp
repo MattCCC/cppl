@@ -22,6 +22,7 @@
 #include <map>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -705,7 +706,7 @@ std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, con
             definitions.read(law.parts.back());
             law.parts.pop_back();
         }
-        definitions.open(law, prefix);
+        definitions.open(law, prefix, read ? read->computed : std::set<std::size_t>{});
         auto& ctx = law.parts[0];
         auto& given = law.parts[1];
         require(ctx.tag == "context" && !ctx.slot && given.tag == "given" && !given.slot &&
@@ -840,9 +841,9 @@ std::expected<SchemaNode, std::string> applied_schema(std::string_view certifica
 
 std::expected<SchemaReading, std::string> expanded_schema(std::string_view certificate,
                                                           const std::vector<SchemaClaim>& prefix,
-                                                          std::vector<SchemaNode> terms,
-                                                          std::vector<SchemaNode> sorts) {
-    SchemaReading reading{{}, std::move(terms), {}, std::move(sorts)};
+                                                          std::vector<SchemaNode> terms, std::vector<SchemaNode> sorts,
+                                                          std::set<std::size_t> computed) {
+    SchemaReading reading{{}, std::move(terms), {}, std::move(sorts), std::move(computed)};
     if (auto claim = reduce(certificate, prefix, nullptr, nullptr, &reading); !claim)
         return std::unexpected(claim.error());
     return reading;

@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,7 +20,21 @@ struct EncodeHelpers {
     artifact::SchemaNode declarations{"definitions"};
     std::size_t depth{};
     std::size_t instances{};
+    // Whether the sequent is stated over carriers, with every definition of
+    // its propositions unfolded.
+    bool carriers{};
 };
+
+// math_carriers.cpp, SCHEMA-077, SCHEMA-086. States an encoded sequent over
+// the carriers of its quotients where a proposition that only evidence states
+// observes a quotient value, and leaves any other sequent as it is.
+void state_over_carriers(const Sequent& sequent, Encode& encoder, artifact::SchemaNode& context,
+                         artifact::SchemaNode& given, artifact::SchemaNode& goal);
+// Adds the definitions that were encoded for a statement as its last part. The
+// reader refuses one that is not used, so a statement over carriers keeps and
+// numbers those that it and the `terms` read with it still name.
+void add_definitions(artifact::SchemaNode& statement, EncodeHelpers& helpers,
+                     std::span<artifact::SchemaNode> terms = {});
 
 // SCHEMA-076. The guard where a proposition fails, without a double negation.
 [[nodiscard]] artifact::SchemaNode negated(const artifact::SchemaNode& p);

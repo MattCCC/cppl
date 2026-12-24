@@ -2460,6 +2460,14 @@ proposition must be written.
 A binding proved by a body writes its proposition (PROOF-017). The
 proposition of a binding stays as established when the body later
 introduces a binder.
+Where a variable in scope has a quotient type, the proposition is over
+the carrier of the quotient, as every statement that the reader checked
+is (SCHEMA-086). A claim of the body that holds it states its other
+facts and its goal over the carriers too. A quotient value in evidence
+stands for its carrier value there, so a term is of the domain that it
+instantiates when their carriers are the same type. A proposition that
+the source writes observes a quotient value only as SCHEMA-086 admits,
+and the claim of the Law is its statement as written.
 
 [SCHEMA-078] In the body of a mathematical Law, `let s : D = init;`
 (PROOF-019) names a term when the annotation `D` writes a type: a type

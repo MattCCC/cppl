@@ -38,6 +38,8 @@ struct Premise {
     std::size_t scope{};
 };
 struct Sequent {
+    // The Law whose claim or proof states it.
+    const Node* law{};
     std::vector<const Node*> binders;
     // How many binders the Law itself declares. The rest were introduced.
     std::size_t parameters{};
@@ -61,6 +63,13 @@ bool structural(const Node& n);
 [[nodiscard]] Sequent declared_sequent(const Node& law);
 void encode_sequent(const Sequent& sequent, Encode& encoder, artifact::SchemaNode& context, artifact::SchemaNode& given,
                     artifact::SchemaNode& goal);
+// SCHEMA-077. A proposition as the reader reads it, stated again beside
+// `premises`, which `facts` lists as the reader reads them: each read names
+// what states its condition. A read whose condition nothing states keeps it,
+// and the reader refuses a claim that carries it.
+[[nodiscard]] artifact::SchemaNode stated_beside(const artifact::SchemaNode& facts,
+                                                 const std::vector<Premise>& premises,
+                                                 artifact::SchemaNode proposition);
 // math_concrete.cpp, SCHEMA-099. A concrete Law, as parse_concrete reads it,
 // as a mathematical Law states it, for a claim that its written proof or the
 // automation proves.

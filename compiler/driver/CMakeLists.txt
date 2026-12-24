@@ -75,6 +75,7 @@ add_library(cppl_driver STATIC
     src/math_mode.cpp
     src/math_scalar.cpp
     src/math_typed.cpp
+    src/math_carriers.cpp
     src/math_typed_quotient.cpp
     src/math_witness.cpp
     src/math_parser.cpp

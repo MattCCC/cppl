@@ -13,6 +13,7 @@
 #include "math_proof_body.hpp"
 #include "math_schema.hpp"
 #include "math_typed.hpp"
+#include "math_typed_quotient.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -253,11 +254,12 @@ bool Body::same(const Sequent& frame, const Node& a, const Node& b) {
     EncodeHelpers helpers{laws};
     encoder.helpers = &helpers;
     encoder.structures = &laws.structures;
-    N context{"context"}, given{"given"}, first;
+    N context{"context"}, given{"given"}, goal;
     auto scoped = frame;
-    scoped.goal = &a;
+    scoped.goal = nullptr;
     scoped.established = nullptr;
-    encode_sequent(scoped, encoder, context, given, first);
+    encode_sequent(scoped, encoder, context, given, goal);
+    const auto first = encoder.expr(a);
     return first == encoder.expr(b);
 }
 
@@ -280,8 +282,7 @@ artifact::SchemaReading Body::read(const Sequent& frame, const std::vector<Node>
     if (sort)
         sorts.push_back(encoder.type(*sort));
     N statement{"law", 0, {std::move(context), std::move(given), std::move(goal), N{"direct"}}};
-    if (!helpers.declarations.parts.empty())
-        statement.parts.push_back(std::move(helpers.declarations));
+    add_definitions(statement, helpers, terms);
     const auto schema = artifact::encode_schema(statement);
     check(!schema.empty() && schema.size() <= laws.available, law, "typed Law reduction limit");
     auto reading = artifact::expanded_schema(schema, laws.claims, std::move(terms), std::move(sorts));
@@ -503,8 +504,15 @@ std::size_t Body::instantiated(const Sequent& frame, std::size_t index, const st
     claim.established = &established.back();
     const TypedLaws::Terminal edge{"instance", index, terms};
     const auto position = laws.conclude(law, claim, {}, range, obligations, &edge);
-    if (exact)
-        return position;
+    if (exact) {
+        // SCHEMA-086. The claim of a computed instance about quotient values
+        // is stated over their carriers. A goal that the source writes is
+        // claimed as written, with the quotients that its Law declares.
+        const bool over_quotient = std::ranges::any_of(
+            frame.binders, [&](const Node* binder) { return typed_quotient(laws, (*binder)[0].text); });
+        return frame.goal && over_quotient ? laws.conclude(law, frame, {lemma(position)}, range, obligations)
+                                           : position;
+    }
     auto inner = frame;
     inner.premises.push_back({{}, nullptr, &established.back(), frame.binders.size()});
     const auto last = proven(inner, range);
@@ -596,11 +604,6 @@ std::size_t Body::proven(const Sequent& claim, const source::SourceRange& part) 
         laws.available = spent;
         throw;
     }
-}
-
-N Body::restated(const N& facts, const std::vector<Premise>& premises, N proposition) const {
-    Restated{facts, premises}.apply(proposition);
-    return proposition;
 }
 
 // SCHEMA-070. The claim of a body is the declared sequent. A body of one
@@ -777,6 +780,12 @@ std::size_t Body::proceed(const Sequent& declared, Sequent frame, std::vector<N>
     }
 }
 } // namespace proof
+
+artifact::SchemaNode stated_beside(const artifact::SchemaNode& facts, const std::vector<Premise>& premises,
+                                   artifact::SchemaNode proposition) {
+    proof::Restated{facts, premises}.apply(proposition);
+    return proposition;
+}
 
 std::size_t TypedLaws::prove(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
                              const std::vector<frontend::ProofStatement>& statements, source::SourceLocation& location,

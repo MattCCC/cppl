@@ -9,6 +9,7 @@
 #include <expected>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -143,11 +144,17 @@ struct SchemaReading {
     std::vector<SchemaNode> types;
     // SCHEMA-078. Types written in that scope, checked as a binder's is.
     std::vector<SchemaNode> sorts;
+    // SCHEMA-086. The places of the premises that an earlier reading gave,
+    // and the number of premises for such a goal: they state carrier values
+    // where a source proposition states values of a quotient. Only a writer
+    // names them; every proposition of a certificate is read as a source one.
+    std::set<std::size_t> computed;
 };
 [[nodiscard]] std::expected<SchemaReading, std::string> expanded_schema(std::string_view certificate,
                                                                         const std::vector<SchemaClaim>& prefix,
                                                                         std::vector<SchemaNode> terms,
-                                                                        std::vector<SchemaNode> sorts = {});
+                                                                        std::vector<SchemaNode> sorts = {},
+                                                                        std::set<std::size_t> computed = {});
 // A typed proposition stated where `from` binders were in force, restated
 // where `to` are. With an argument, the binder at `from` is that term.
 [[nodiscard]] std::expected<SchemaNode, std::string> rebase_schema(const SchemaNode& proposition, std::size_t from,

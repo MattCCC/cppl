@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-040 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-096
+# SPEC: SCHEMA-040 SCHEMA-077 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-091 SCHEMA-096
 # Typed quotients (RFC 0064): a quotient over a pair or function carrier is
 # read as its relation, its equivalence and each lift's independence are
 # proven Laws before any use, each by the automation or by an earlier Law with
@@ -149,6 +149,23 @@ law DiffTransitivity(Diff a, Diff b, Diff c) expects (g : a == b, h : b == c) pr
 }
 law DiffTurned(Diff a, Diff b) expects (g : a == b) proves (b == a);
 CPP
+
+# SCHEMA-077, SCHEMA-091. A binding about quotient values that writes no
+# proposition, and a fact at a lift that the automation does not try, are claims
+# over the carriers. The last claim of each Law is the Law as it is written, over
+# its quotients, and an importer proves the same claims.
+accept bindings 52 < "$2/typed_quotient_bindings.cpp"
+for name in turned chained back counted carried around within reached lifted owed beside; do
+    grep -E "law proposition [0-9]+:$name " bindings.ev > claims.txt
+    tail -n 1 claims.txt | grep -qE '\(law 0 \(context 0 (\(prop 0\) )?\(quot 0\)'
+done
+grep -E 'law proposition [0-9]+:lifted ' bindings.ev > claims.txt
+head -n 1 claims.txt | grep -Fq '(law 0 (context 0 (seq 0 (integer 0)) (integer 0)'
+"$cppl" -std=c++20 -c bindings.cpp -o bindings.o --cppl-emit-interface=bindings.cppli
+"$cppl" -std=c++20 -fsyntax-only bindings.cpp --cppl-import-interface=bindings.cppli --cppl-emit-evidence=imported.ev
+grep -Fq 'typed Law imported from' imported.ev
+"$recheck" imported.ev > imported.log
+grep -Fq '52 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 52 obligations,' imported.log
 
 # SCHEMA-086. A value of a quotient is observed only by its lifts and by
 # equality: a projection of its carrier would tell equal values apart.

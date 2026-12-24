@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-031 SCHEMA-040 SCHEMA-086 SCHEMA-087 SCHEMA-096
+# SPEC: SCHEMA-031 SCHEMA-040 SCHEMA-074 SCHEMA-075 SCHEMA-077 SCHEMA-086 SCHEMA-087 SCHEMA-096
 # What an earlier Law does not prove about a quotient or a lift, which names
-# the claims of a declaration take, and where no quantifier binds a quotient
-# value. A Law proves a claim only with exactly its parameters, premises and
-# conclusion, in this order, and only from before the declaration; a claim
-# that rests on an unproven Law is not proven. Each refusal of an unproven
-# claim describes the Law that would prove it. The accepted twins are the
-# units of `e2e/typed_quotients.sh`.
+# the claims of a declaration take, where no quantifier binds a quotient
+# value, and what a binding about quotient values does not prove. A Law proves
+# a claim only with exactly its parameters, premises and conclusion, in this
+# order, and only from before the declaration; a claim that rests on an
+# unproven Law is not proven. Each refusal of an unproven claim describes the
+# Law that would prove it. The accepted twins are the units of
+# `e2e/typed_quotients.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -81,6 +82,23 @@ refuse typed_quotient_quantified_definition 1 \
 # SCHEMA-073, SCHEMA-096. The Law with the statement of the claim is false.
 refuse typed_quotient_unproven_law 1 \
     "typed_quotient_unproven_law.cpp:7:5: error [kernel-rejection]: law 'sameNumerator' is not proven"
+
+# SCHEMA-074, SCHEMA-075, SCHEMA-077, SCHEMA-086. What a binding without a
+# proposition states over the carriers is evidence for itself and for nothing
+# else, and beside it a written proposition observes a quotient value only by a
+# lift or by equality.
+refuse typed_quotient_binding_goal 1 \
+    "typed_quotient_binding_goal.cpp:11:5: error [cppl-syntax]: mathematical declaration 'wrong': the evidence states another proposition than the goal"
+refuse typed_quotient_binding_open 1 \
+    "typed_quotient_binding_open.cpp:8:5: error [kernel-rejection]: mathematical declaration 'wrong': typed Law is not proven for the goal that the body leaves open"
+refuse typed_quotient_binding_observed 1 \
+    "typed_quotient_binding_observed.cpp:12:5: error [cppl-syntax]: mathematical declaration 'observed': a value of a quotient is observed only by its lifts and by equality (SCHEMA-086) at 'observed'"
+refuse typed_quotient_binding_compared 1 \
+    "typed_quotient_binding_compared.cpp:12:5: error [cppl-syntax]: mathematical declaration 'compared': an equality at a quotient compares two values of that quotient (SCHEMA-086) at 'compared'"
+refuse typed_quotient_binding_term 1 \
+    "typed_quotient_binding_term.cpp:12:5: error [cppl-syntax]: mathematical declaration 'wrong': the evidence states another proposition than the goal"
+refuse typed_quotient_binding_bound 1 \
+    "typed_quotient_binding_bound.cpp:16:5: error [cppl-syntax]: mathematical declaration 'wrong': missing or mismatched index proof"
 
 # SCHEMA-040. The names of the claims are taken by the declaration.
 refuse typed_quotient_claim_name 1 \

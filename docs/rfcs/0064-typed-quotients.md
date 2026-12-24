@@ -208,6 +208,24 @@ refusal describes the Law that would prove it. The names of the claims are
 taken (SCHEMA-040): no other declaration of the unit at file scope may have
 one.
 
+### Bindings without a proposition
+
+`let r = LengthSymmetric(a, b);` states what the claim concludes at `a` and
+`b` (SCHEMA-077): `size(b) == size(a)`, a proposition over representatives
+that no statement over the quotient may contain (QR5). Such a claim of a body
+is stated over the carriers as a whole, its context, its other premises and
+its goal opened by QR6. A lemma is compared with the opened sequent anyway
+(SCHEMA-072), so the claim that uses it does not change, and the claim of the
+Law keeps its quotients: a Law that one such claim proves is the cut over it.
+
+The compiler has the reader open the sequent, with the computed propositions
+in their places: a proposition written beside a binding may name it as the
+bound of a read. Those places are an argument of `expanded_schema`, the
+function by which a writer reads a statement back, and no part of a
+certificate, so the reader accepts no further one. The compiler does not
+replace the computed proposition by a written one. `size(b) == size(a)` has
+none, and `b == a` is what the reader opens, not what it computed.
+
 ## Grammar
 
 - `pair(a, b)`: the dependent pair constructor, the inverse of `fst` and

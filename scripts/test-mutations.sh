@@ -3137,6 +3137,21 @@ math-unused-judged	compiler/driver/src/math_elaboration.cpp	if (laws_reach->cont
 math-unused-place	compiler/driver/src/math_elaboration.cpp	projection->resize(place + 1);	(void)place;	^negative_math_schemas$
 math-unused-beside-concrete	compiler/driver/src/math_mode.cpp	indices, !checked.untyped.empty());	indices, false);	^negative_math_schemas$
 math-unused-quotient	compiler/driver/src/math_elaboration.cpp	(instantiated && used_.contains(node.text)))	used_.contains(node.text))	^negative_math_schemas$
+math-carriers-of-a-goal	compiler/driver/src/math_carriers.cpp	observed |= observes_quotient(goal, context);	static_cast<void>(observes_quotient(goal, context));	^e2e_typed_quotients$
+math-carriers-of-a-premise	compiler/driver/src/math_carriers.cpp	observed |= observes_quotient(given.parts[i], context);	static_cast<void>(observes_quotient(given.parts[i], context));	^e2e_typed_quotients$
+math-carriers-goal-place	compiler/driver/src/math_carriers.cpp	computed.insert(premises.size());	computed.insert(premises.size() + 1);	^e2e_typed_quotients$
+math-carriers-premise-place	compiler/driver/src/math_carriers.cpp	computed.insert(i);	computed.insert(i + 1);	^e2e_typed_quotients$
+math-carriers-context	compiler/driver/src/math_carriers.cpp	context = reading->statement.parts[0];	static_cast<void>(reading->statement.parts[0]);	^e2e_typed_quotients$
+math-carriers-premise-witness	compiler/driver/src/math_carriers.cpp	given.parts[i] = stated_beside(facts, premises, facts.parts[i]);	given.parts[i] = facts.parts[i];	^e2e_typed_quotients$
+math-carriers-goal-witness	compiler/driver/src/math_carriers.cpp	goal = stated_beside(facts, premises, reading->statement.parts[2]);	goal = reading->statement.parts[2];	^e2e_typed_quotients$
+math-carriers-named-premise	compiler/driver/src/math_carriers.cpp	if (!premises[i].name.empty())	if (premises[i].name.empty())	^e2e_typed_quotients$
+math-carriers-definitions-kept	compiler/driver/src/math_carriers.cpp	if (used[i]) {	if (used[i] || i != 0) {	^e2e_typed_quotients$
+math-carriers-definitions-within	compiler/driver/src/math_carriers.cpp	self(self, definitions[n.slot]);	static_cast<void>(definitions[n.slot]);	^e2e_typed_quotients$
+math-carriers-definitions-of-terms	compiler/driver/src/math_carriers.cpp	visit(visit, term);	static_cast<void>(term);	^e2e_typed_quotients$
+math-carriers-definitions-numbered	compiler/driver/src/math_carriers.cpp	each(renumber);	static_cast<void>(renumber);	^e2e_typed_quotients$
+math-carriers-definitions-numbered-within	compiler/driver/src/math_carriers.cpp	renumber(renumber, definition);	static_cast<void>(definition);	^e2e_typed_quotients$
+math-carriers-law-as-written	compiler/driver/src/math_proofs.cpp	return frame.goal && over_quotient ? laws.conclude	return false && frame.goal && over_quotient ? laws.conclude	^e2e_typed_quotients$
+math-carriers-law-once	compiler/driver/src/math_proofs.cpp	return frame.goal && over_quotient ? laws.conclude	return over_quotient ? laws.conclude	^e2e_typed_quotients$
 math-recovery-each	compiler/driver/src/math_mode.cpp	++refused;	throw error;	^negative_math_declaration_errors$
 math-recovery-stop	compiler/driver/src/math_mode.cpp	if (refused != 0)	if (false)	^negative_math_declaration_errors$
 math-recovery-auxiliary	compiler/driver/src/math_mode.cpp	        i = end;	        throw Error(1, "stop");	^negative_math_declaration_errors$
@@ -3315,6 +3330,9 @@ quantified-binder-expanded	compiler/artifact/src/evidence_definitions.cpp	check_
 quotient-in-definition-body	compiler/artifact/src/evidence_definitions.cpp	if (mentions_quotient(d))	if (false && mentions_quotient(d))	^unit_quotient_reader_test$
 quotient-in-relation	compiler/artifact/src/evidence_quotient.cpp	if (mentions_quotient(d.parts[2]) || mentions_quotient(d.parts[3]))	if (mentions_quotient(d.parts[2]))	^unit_quotient_reader_test$
 quotient-quantified-carrier	compiler/artifact/src/evidence_quotient.cpp	            n.parts[0] = carrier(n.parts[0]);	            (void)carrier(n.parts[0]);	^unit_quotient_reader_test$
+quotient-reading-premise	compiler/artifact/src/evidence_quotient.cpp	if (!computed.contains(i))	if (computed.empty())	^unit_quotient_reader_test$
+quotient-reading-goal	compiler/artifact/src/evidence_quotient.cpp	if (!computed.contains(premises.size()))	if (computed.empty())	^unit_quotient_reader_test$
+quotient-reading-of-a-certificate	compiler/artifact/src/evidence_schema.cpp	read ? read->computed : std::set<std::size_t>{});	read ? read->computed : std::set<std::size_t>{1});	^unit_quotient_reader_test$
 quotient-claim-first-law	compiler/driver/src/math_typed_quotient.cpp	entry.second < found->second	entry.second > found->second	^e2e_typed_quotients$
 quotient-claim-parameters	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(0) == statement.parts.at(0)	!prior.parts.empty()	^e2e_typed_quotients$
 quotient-claim-premises	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(1) == statement.parts.at(1)	!prior.parts.empty()	^negative_typed_quotients$
