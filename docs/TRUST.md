@@ -18,6 +18,11 @@ It also splits a `bool` Law over propositions and predicates of `bool`
 values into its cases again, recomputes the guards in scope at every read
 whose witness is a guard, and decides a direct Law over finite indices
 linked by the equations of their values.
+It decides a direct Law that concludes the equality of two sequences
+(`sequence_check`): their sizes and their reads below both sizes must be
+equal by its premises. A premise that can state the sequences or their sizes
+in another way, such as an equation behind an implication, leaves the Law to
+the native reader alone.
 It decides an `induction` or `instance` edge again, after the
 `intro` and Law steps before it, when the context, the premises and
 the terms are in its first-order fragment (`terminal_check`). Outside
@@ -101,6 +106,30 @@ its own body, and a case omitted in such a body has an identity of its own
 version decided none of this, so its interfaces are refused and its
 proof-cache entries are ignored (TUBOUND-005, TUBOUND-013). No kernel rule or
 axiom changes.
+
+Verification semantics `cppl-verification-29` change what the reader requires
+of an [equality that the premises state](rfcs/0050-typed-law-replay.md#equalities-that-the-premises-state).
+The equality of two sequences needs equal sizes and equal reads below both
+sizes, and no value for the reads outside (SCHEMA-060). An equation of
+function values, sizes, reads or conditional values is required as itself or
+by equal arguments where an assumption in force states it, and by equal
+arguments alone everywhere else (SCHEMA-029). Each rule replaces a required
+equation by propositions that imply it: `collection_sequence_guarded` and
+`required_sound` in `formal/rocq/TypedLawReplay.v` prove both, under the same
+correspondence of the C++ code with the model. The extracted checker decides
+the first rule again. It leaves to the native reader a Law whose premise states
+an equation under a condition. Version 29 also reads
+SCHEMA-086 in full. A value of a typed quotient is refused as the head of a
+call, as the subject or an arm of a `match`, as the result of a function and in
+the type of a parameter or of a quantified variable. Version 28 stands for
+both readings of that rule, because the refusals followed it without a version
+of their own. An interface of version 28 is refused and its proof-cache entries
+are ignored (TUBOUND-005, TUBOUND-013). Evidence names no verification
+semantics. Evidence that an earlier compiler wrote is accepted as before, with
+three exceptions: a Law over such a quotient value is refused, and the goal is
+now another one for a Law that requires an equation which one of its assumptions
+states, and for a Law that requires the equality of two sequences beside equal
+sizes and equal reads below both. No kernel rule or axiom changes.
 
 The typed certificate checks the natural offset and exact level of each
 instantiated sort, ordered dictionary projections and capture-avoiding

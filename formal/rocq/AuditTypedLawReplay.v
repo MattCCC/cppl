@@ -112,6 +112,8 @@ Print Assumptions TypedLawReplay.case_logical_sound.
 Print Assumptions TypedLawReplay.case_split_check_sound.
 Print Assumptions TypedLawReplay.index_closure_value.
 Print Assumptions TypedLawReplay.index_check_sound.
+Print Assumptions TypedLawReplay.sequence_check_sound.
+Print Assumptions TypedLawReplay.guarded_reads_need_sizes.
 Print Assumptions TypedLawReplay.chain_induction.
 Print Assumptions TypedLawReplay.induction_edge.
 Print Assumptions TypedLawReplay.induction_substitution.
@@ -189,6 +191,10 @@ Print Assumptions TypedLawReplay.membership_transfer.
 Print Assumptions TypedLawReplay.collection_set.
 Print Assumptions TypedLawReplay.collection_map.
 Print Assumptions TypedLawReplay.collection_sequence.
+Print Assumptions TypedLawReplay.collection_sequence_guarded.
+Print Assumptions TypedLawReplay.required_sound.
+Print Assumptions TypedLawReplay.stated_sequent_sound.
+Print Assumptions TypedLawReplay.assumption_required.
 Print Assumptions TypedLawReplay.read_transfer.
 Print Assumptions TypedLawReplay.size_transfer.
 Print Assumptions TypedLawReplay.predicate_transport.

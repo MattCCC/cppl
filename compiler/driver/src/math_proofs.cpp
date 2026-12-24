@@ -468,7 +468,7 @@ std::optional<std::size_t> Body::close(const Sequent& frame, const std::string& 
                 antecedents = before(std::move(*instance));
         if (!antecedents)
             return {};
-        if (arguments.empty())
+        if (arguments.empty() && *antecedents != 0)
             return laws.emit(law, frame, nullptr, false, range, obligations);
         // SCHEMA-091. The automation instantiates a fact only at the terms
         // it collects; otherwise the reader's `instance` edge states it. A
@@ -481,6 +481,12 @@ std::optional<std::size_t> Body::close(const Sequent& frame, const std::string& 
             return position;
         } catch (const ProofFailure&) {
             direct.undo();
+            // SCHEMA-073. A fact without terms is the goal itself: one of the
+            // premises, whatever a reading keeps of either.
+            if (arguments.empty()) {
+                const TypedLaws::Terminal edge{"assumption"};
+                return laws.conclude(law, frame, {}, range, obligations, &edge);
+            }
             // SCHEMA-077. The claim reads the instance again: each read
             // names its witness, as the reader resolves it.
             Restated restated{reading.statement.parts.at(1), frame.premises};

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-007 SCHEMA-076 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-089 SCHEMA-091 COLLTERM-001 COLLTERM-004
+# SPEC: SCHEMA-007 SCHEMA-060 SCHEMA-076 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-089 SCHEMA-091 CXXTYPE-016
+# SPEC: COLLTERM-001 COLLTERM-004
 # SCHEMA-007. The extracted checker rebuilds a `bool` split from the Law's
 # source (case_split_check in TypedLawReplay.v): the same valid structural
 # proof is refused once the declaration no longer states the proven cases.
@@ -146,6 +147,78 @@ check "$(document "$identity" "$trivial" "$(direct "$carried" "$(value 2 3) (cal
     0 $'PROVEN 0\nCOMPLETE 1\n'
 check "$(document "$identity" "$trivial" "$(direct "$carried" "$(value 2 2) (call 1 (ref 2))" '(call 1 (ref 3))')")" \
     1 $'REFUSED\n'
+
+# SCHEMA-060, CXXTYPE-016. A whole equality of two sequences needs equal sizes
+# and equal reads (sequence_check in TypedLawReplay.v), whatever the proven
+# goal. `P : @Prop` is slot 1, `s, t, u : seq<T>` are 2 to 4, `n : @N` is 5 and
+# `x : T` is 6; the index of a universal premise is 7.
+sequences='(sort 0) (prop 0) (seq 0 (rigid 0)) (seq 0 (rigid 0)) (seq 0 (rigid 0)) (natural 0) (rigid 0)'
+sizes() { printf '(eq 0 (size 0 (ref %s)) (size 0 (ref %s)))' "$1" "$2"; }
+inside() { printf '(lt 0 (ref %s) (size 0 (ref %s)))' "${2:-7}" "$1"; }
+at_index() { printf '(at 0 (ref %s) (ref %s) (guard_witness %s))' "$1" "${3:-7}" "$2"; }
+everywhere() { printf '(all 0 (natural 0) %s)' "$1"; }
+# reads S T INDEX: the reads of S and T at INDEX are equal below both sizes.
+reads() {
+    printf '(imp 0 (and 0 %s %s) (eq 0 %s %s))' "$(inside "$1" "$3")" "$(inside "$2" "$3")" \
+        "$(at_index "$1" 0 "$3")" "$(at_index "$2" 1 "$3")"
+}
+below() { everywhere "$(reads "$1" "$2" 7)"; }
+# arm S BOUND: the read of S as an arm under the bound of BOUND, S itself by default.
+arm() { printf '(branch 0 %s (at 0 (ref %s) (ref 7) (case_witness 0)) (ref 6))' "$(inside "${2:-$1}")" "$1"; }
+sequent() { check "$(document "$identity" "$trivial" "$(direct "$1" "$2" "$3")")" "${@:4}"; }
+whole() { sequent "$sequences" "$1" "${2:-"(eq 0 (ref 2) (ref 3))"}" 0 $'PROVEN 0\nCOMPLETE 1\n'; }
+unproven() { sequent "$sequences" "$1" "${2:-"(eq 0 (ref 2) (ref 3))"}" 1 $'REFUSED\n'; }
+whole "$(sizes 2 3) $(below 2 3)"
+whole "$(sizes 3 2) (named 0 $(below 2 3))" '(eq 0 (ref 3) (ref 2))'
+whole "(and 0 $(below 3 2) $(sizes 2 3))"
+whole "$(sizes 2 3) $(everywhere "(imp 0 (and 0 $(inside 3) $(inside 2)) (eq 0 $(at_index 2 1) $(at_index 3 0)))")"
+whole "$(sizes 2 3) $(everywhere "(and 0 (eq 0 (ref 6) (ref 6)) (imp 0 (and 0 $(inside 2) $(inside 3)) (eq 0 $(at_index 2 1) $(at_index 3 2))))")"
+whole "$(sizes 2 3) $(everywhere "(eq 0 $(arm 2) $(arm 3))")"
+# The sizes through a natural, and through an equation of sequences.
+whole "(eq 0 (size 0 (ref 2)) (ref 5)) (eq 0 (ref 5) (size 0 (ref 3))) $(below 2 3)"
+whole "(eq 0 (ref 2) (ref 4)) $(sizes 4 3) $(below 2 3)"
+whole "$(sizes 4 3) $(below 4 3) (eq 0 (ref 4) (ref 2))" '(eq 0 (ref 4) (ref 3))'
+# Two sequences of one sized type have equal sizes.
+vectors='(sort 0) (natural 0) (sized 0 (rigid 0) (ref 1)) (sized 0 (rigid 0) (ref 1))'
+sequent "$vectors" "$(everywhere "$(reads 2 3 4)")" '(heq 0 (ref 2) (ref 3))' 0 $'PROVEN 0\nCOMPLETE 1\n'
+sequent "$vectors" '(top 0)' '(heq 0 (ref 2) (ref 3))' 1 $'REFUSED\n'
+# Equal reads alone, equal sizes alone, either of them for another sequence.
+unproven "$(below 2 3)"
+unproven "$(sizes 2 3)"
+unproven "$(everywhere "(eq 0 $(arm 2) $(arm 3))")"
+unproven "$(sizes 2 4) $(below 2 3)"
+unproven "$(sizes 2 3) $(below 2 4)"
+unproven "$(sizes 2 3) $(below 2 2)"
+unproven "$(sizes 2 3) $(below 2 3)" '(eq 0 (ref 2) (ref 4))'
+# Equal reads at one index, under a further condition, in the other arms or
+# under the bound of another sequence.
+unproven "$(sizes 2 3) $(everywhere "$(reads 2 3 5)")"
+unproven "$(sizes 2 3) $(everywhere "(imp 0 (and 0 (and 0 $(inside 2) $(inside 3)) (ref 1)) (eq 0 $(at_index 2 0) $(at_index 3 1)))")"
+unproven "$(sizes 2 3) $(everywhere "(or 0 (ref 1) $(everywhere '(top 0)'))")"
+unproven "$(sizes 2 3) $(everywhere "(eq 0 $(arm 2) (branch 0 $(inside 3) (ref 6) (ref 6)))")"
+unproven "$(sizes 2 3) $(everywhere "(eq 0 $(arm 2 4) $(arm 3))")"
+# Premises that can give equations of elements alone are of no use either.
+unproven "$(sizes 2 3) (all 0 (rigid 0) (eq 0 (ref 6) (ref 7)))"
+unproven "$(sizes 2 3) (ref 1) (imp 0 (ref 1) (eq 0 (ref 6) (ref 6)))"
+# A universal inside another one holds at an instance: at its own index, and
+# not at the outer one. Whether the outer type has a value, and what holds of
+# a bound sequence, is for the reader.
+whole "$(sizes 2 3) $(everywhere "$(everywhere "$(reads 2 3 8)")")"
+unproven "$(sizes 2 3) $(everywhere "$(everywhere "$(reads 2 3 7)")")"
+whole "$(sizes 2 3) (all 0 (rigid 0) $(everywhere "$(reads 2 3 8)"))"
+whole "$(sizes 2 3) (all 0 (seq 0 (rigid 0)) $(everywhere "$(reads 2 7 8)"))"
+# What may state the sequences or their sizes otherwise is for the reader: an
+# equation behind an implication, an instance of a universal, a contradiction,
+# or a row that two sequences are equal to.
+whole '(imp 0 (ref 1) (eq 0 (ref 2) (ref 3))) (ref 1)'
+whole "$(everywhere '(eq 0 (ref 2) (ref 3))')"
+whole "$(everywhere "$(sizes 2 3)") $(below 2 3)"
+whole "$(sizes 2 3) $(everywhere '(bottom 0)')"
+whole "$(sizes 2 3) $(everywhere '(lt 0 (size 0 (ref 2)) (ref 7))')"
+whole '(all 0 (rigid 0) (eq 0 (ref 2) (ref 3)))'
+nested='(sort 0) (seq 0 (rigid 0)) (seq 0 (rigid 0)) (seq 0 (seq 0 (rigid 0)))'
+equal_rows() { everywhere "(eq 0 (branch 0 $(inside 3 4) (at 0 (ref 3) (ref 4) (case_witness 0)) (ref 1)) (ref $1))"; }
+sequent "$nested" "$(equal_rows 1) $(equal_rows 2)" '(eq 0 (ref 1) (ref 2))' 0 $'PROVEN 0\nCOMPLETE 1\n'
 
 # SCHEMA-089, SCHEMA-091. A premise instance and an induction, with the
 # steps before them, are decided again by terminal_check in TypedLawReplay.v.

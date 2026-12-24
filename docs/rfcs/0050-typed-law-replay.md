@@ -626,6 +626,46 @@ scalar step first, a claim that needs a fact which mixes an abstract
 proposition with a scalar one, and a premise that applied evidence owes
 (PROOF-016) and that only a selection would prove.
 
+## Equalities that the premises state
+
+The equality of two sequences of the context follows from equal sizes and
+from a universal premise that states equal reads (SCHEMA-060). At first that
+premise had to compare total conditional values, `branch(i < size(s), u,
+at(s, i, u), d)`, and so to name an element `d` of the type. A Law over a
+type that may have no value could not state it. The premise can now be
+`forall(@N i){i < size(s) && i < size(t) ==> s[i] == t[i]}`, the meaning
+that `==` with a collection construction already has (SCHEMA-085,
+COLLTERM-009). The reader compares it node by node: the two bounds in either
+order, each read at the bound variable with its own bound as witness, the
+equation in either direction, alone or as a conjunct of the universal. The
+sizes are equal by the equations in force or by one sized type. A further
+condition, another index, another case or the reads of another sequence is
+another premise and proves nothing. The claim is replaced by the premises
+themselves. The model proves the step without an element of the type
+(`collection_sequence_guarded`), and the reference checker decides such a
+claim again from its source (`sequence_check`).
+
+A required equation of two values of one function is replaced by the
+equations of the arguments, which imply it and do not follow from it. A
+premise `P ==> f(x) == f(y)` with `P` in force therefore proved everything
+but its own conclusion: the claim asked for `x == y`. Where an assumption in
+force can give the equation, the claim is now the disjunction of the equation
+and that condition, and the same holds for sizes, for reads and for the arms
+of a conditional value. An assumption gives itself, the conjuncts and cases
+of what it gives, and the conclusion of an implication, never an antecedent.
+The antecedent of an implication in the goal is in force for its conclusion
+alone. Either disjunct implies the equation (`required_sound`), and an
+assumption proves its own statement (`assumption_required`). Every other
+claim is replaced as before, by the same proposition. Trying the equation
+alone was not chosen, because a Law that states an equation under a condition
+and has equal arguments was proven by those.
+
+An equation in the middle of a chain is not found where a premise states it
+under a condition, or where it is the equality of two sequences that equal
+reads give: state it first, as in `let e : f(x) == f(y) = d;`. The scalar
+reading of SCHEMA-068 is unchanged, and so are the premises that prove the
+equality of two sets or of two maps.
+
 ## Taking claims from an interface
 
 At first a unit used a recorded typed claim only where its own automation

@@ -293,6 +293,34 @@ Print Assumptions case_split_execution_sound.
    conclusion holds at every value of the indices satisfying the premises. *)
 Print Assumptions TypedLawReplay.index_check_sound.
 
+(* SCHEMA-060, CXXTYPE-016. The extracted decision of a whole equality of two
+   sequences: equal sizes and equal reads, each read under its own bound or
+   as the arm of a total branch. Reads alone do not decide it. *)
+Print Assumptions TypedLawReplay.sequence_check_sound.
+Print Assumptions TypedLawReplay.guarded_reads_need_sizes.
+
+(* SCHEMA-029, SCHEMA-068. A replayed structural proof whose required
+   equations are replaced by conditions that imply them, or by the disjunction
+   of the condition and the equation where an assumption states it, proves the
+   sequent that was read. *)
+Theorem stated_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    atom p e (L : Type) (same : L -> L -> bool) (meaning sufficient : L -> Prop) hs q,
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    (forall l, sufficient l -> meaning l) ->
+    (TypedLawReplay.body atom p ->
+       List.Forall (TypedLawReplay.equational_meaning meaning) hs ->
+       TypedLawReplay.required same meaning sufficient
+         (List.flat_map TypedLawReplay.given_equations hs) q) ->
+    List.Forall (TypedLawReplay.equational_meaning meaning) hs ->
+    TypedLawReplay.equational_meaning meaning q.
+Proof.
+  intros C M atom p e L same meaning sufficient hs q U E S R.
+  apply (TypedLawReplay.stated_sequent_sound same meaning sufficient S hs q).
+  exact (R (proj2 (typed_execution_sound C M atom p e U E))).
+Qed.
+Print Assumptions stated_execution_sound.
+Print Assumptions TypedLawReplay.assumption_required.
+
 (* SCHEMA-089, SCHEMA-091. The extracted decision of the terminal edges
    `induction` and `instance` after their steps: the goal holds in every
    environment of the context that satisfies the premises, given the

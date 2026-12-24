@@ -301,7 +301,7 @@ cppl_add_unit_test(unit_evidence_test unit/evidence_test.cpp)
 target_sources(unit_evidence_test PRIVATE unit/evidence_test_typed.cpp unit/evidence_test_symbolic.cpp
                                            unit/evidence_test_proofs.cpp unit/evidence_test_laws.cpp
                                            unit/evidence_test_terminal.cpp unit/evidence_test_witnesses.cpp
-                                           unit/evidence_test_reads.cpp)
+                                           unit/evidence_test_reads.cpp unit/evidence_test_equations.cpp)
 target_link_libraries(unit_evidence_test PRIVATE cppl_artifact cppl_kernel_derived)
 
 # Collection terms: what the reader of typed Laws computes from one and what it
@@ -1576,6 +1576,8 @@ cppl_add_script_test(e2e_math_proof_induction e2e/math_proof_induction.sh $<TARG
 cppl_add_script_test(e2e_math_proof_bool_cases e2e/math_proof_bool_cases.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_selected_facts e2e/math_selected_facts.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_cited_laws e2e/math_cited_laws.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_math_sequence_equality e2e/math_sequence_equality.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_math_stated_equations e2e/math_stated_equations.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_law_reading e2e/math_law_reading.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_typed_law_exchange e2e/typed_law_exchange.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_proof_grammar e2e/math_proof_grammar.sh $<TARGET_FILE:cppl-recheck>)

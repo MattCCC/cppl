@@ -206,7 +206,12 @@ namespace cppl::obligations {
 // identity of its own, and admits collection terms and the congruent reading in
 // the certificate of a typed Law (ARITH-019, PROOF-018, COLLTERM-001,
 // SCHEMA-094).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-28";
+// Version 29 proves two sequences equal from equal sizes and equal reads below
+// both sizes, accepts for a required equation the one that an assumption in
+// force states beside equal arguments, and refuses a value of a typed quotient
+// in every place but its equality and its lifts (SCHEMA-060, SCHEMA-029,
+// SCHEMA-086).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-29";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

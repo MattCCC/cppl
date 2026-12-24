@@ -12,7 +12,7 @@ It extends 1.1.0's verified subset and its proof system, and amends the language
 specification and the kernel calculus through the RFCs below. The specification
 and grammar remain open to changes until release. The
 kernel is `cppl-kernel-0.18.0`, the formal core `cppl-core-0.18.0` and the verification
-semantics `cppl-verification-28`. The compiler rejects older interfaces and
+semantics `cppl-verification-29`. The compiler rejects older interfaces and
 ignores older proof-cache entries. Interface format 5 records the originating
 function and physical call offset for each runtime validation. Distinct calls
 that share a location through `#line` remain distinct in imported contracts.
@@ -417,6 +417,12 @@ the only assurance for production code (`README.md`, "Status").
   `formal_coq_typed_replay_boundary`, `formal_coq_typed_quotients`).
   The evidence reader reads a quotient Law's definitions before its
   statement and types `pair(a, b)`. Verification results are unchanged.
+- The extracted reference checker decides a typed Law again that concludes
+  the equality of two sequences from equations and universal premises
+  (`sequence_check`, proven sound in `TypedLawReplay.v`). It refuses the Law
+  unless the sizes and the reads below both sizes are equal by its premises,
+  whatever goal the evidence proves (SCHEMA-060,
+  `formal_coq_typed_replay_boundary`, `formal_coq_math_sequence_equality`).
 - The automation instantiates a universal premise for a conjunct that does
   not read all of its binders: an unread binder takes a parameter of its
   type, and none is invented when no parameter has that type (FORALL-001,
@@ -1492,6 +1498,21 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   of the Law is the Law as written, and a proposition that the source writes
   still observes a quotient value only by a lift or by equality (SCHEMA-077,
   SCHEMA-086, `e2e_typed_quotients`).
+- Two sequences are equal when their sizes are equal and their reads are equal
+  at every index below both sizes: `expects (n : size(s) == size(t), h :
+  forall(@N i){i < size(s) && i < size(t) ==> s[i] == t[i]}) proves (s == t)`,
+  over every element type. Until now the premise had to give a value for the
+  reads outside, so the Law needed an element of the type and could not be
+  stated of a type that may have none. Two sequences of one sized type need the
+  reads alone (SCHEMA-060, CXXTYPE-016, `e2e_math_sequence_equality`).
+- An equation of function values, sizes, reads or conditional values that a
+  premise states under a condition proves itself once the condition holds. From
+  `P` and `P ==> f(b) == f(a)` the Law `f(b) == f(a)` was refused, because the
+  reader asked for `b == a`, which is sufficient and not necessary. It now
+  requires either one, and as before `b == a` alone where no assumption in force
+  states the equation. A fact in scope that is the goal closes it by `exact d;`
+  also where the automation does not prove the claim (SCHEMA-029, SCHEMA-074,
+  `e2e_math_stated_equations`).
 
 ### Fixes
 

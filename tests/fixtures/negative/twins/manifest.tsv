@@ -519,6 +519,8 @@ covered	typed_quotient_observations.cpp	negative/typed_quotient_called.cpp	negat
 covered	math_selected_facts.cpp	negative/math_selected_facts/false_beside.cpp	e2e/math_selected_facts.sh	-	-
 covered	math_cited_laws.cpp	negative/math_cited_laws/false_law.cpp	e2e/math_cited_laws.sh	-	-
 covered	math_cited_library.cpp	negative/math_cited_laws/false_use.cpp	e2e/math_cited_laws.sh	-	-
+covered	math_sequence_equality.cpp	negative/math_sequence_equality/false_sizes.cpp	e2e/math_sequence_equality.sh	-	-
+covered	math_stated_equations.cpp	negative/math_stated_equations/false_condition.cpp	e2e/math_stated_equations.sh	-	-
 covered	math_law_reading.cpp	negative/math_law_reading/false_conclusion.cpp	e2e/math_law_reading.sh	-	-
 covered	typed_law_exchange/provider.cpp	negative/typed_law_exchange/stronger_conclusion.cpp	e2e/typed_law_exchange.sh	-	-
 covered	typed_law_exchange/user.cpp	negative/typed_law_exchange/changed_definition.cpp	e2e/typed_law_exchange.sh	-	-
