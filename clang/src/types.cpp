@@ -935,7 +935,11 @@ std::string qualified_name_of(CXCursor cursor) {
     while (!clang_Cursor_isNull(parent) && clang_getCursorKind(parent) != CXCursor_TranslationUnit &&
            !clang_isInvalid(clang_getCursorKind(parent))) {
         std::string name = take(clang_getCursorSpelling(parent));
-        if (!name.empty()) {
+        // A library keeps its versions apart in an inline namespace of a
+        // reserved name, `std::__1`, that no program writes.
+        const bool version = clang_getCursorKind(parent) == CXCursor_Namespace &&
+                             clang_Cursor_isInlineNamespace(parent) != 0 && name.starts_with("__");
+        if (!name.empty() && !version) {
             parts.push_back(std::move(name));
         }
         const CXCursor next = clang_getCursorSemanticParent(parent);
