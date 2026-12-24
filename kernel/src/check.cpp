@@ -21,6 +21,7 @@
 #include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace cppl::kernel {
 
@@ -670,6 +671,269 @@ std::expected<Acceptance, Rejection> check(const Context& context, const Proposi
     if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {
         return reject(RejectionKind::CoreFailure, "depth limit leaves no room for a checked successor");
     }
+
+    // A caller's object can be incomplete: an exception thrown while a variant
+    // is assigned leaves the variant valueless, and a Box that was moved from
+    // is empty. Such an object is no proposition and no proof, and reading it
+    // throws. Both arguments are therefore visited once before anything is
+    // checked. What is still to be visited waits in the vectors below and not
+    // on the call stack, so an object nested to any depth is visited within
+    // the stack of this one call. The visit reads nothing it has not found
+    // present. Only a request for the storage of a vector can fail, and that
+    // failure leaves the call as every other failure to get storage does.
+    {
+        std::vector<const Type*> types;
+        std::vector<const Term*> terms;
+        std::vector<const ArithmeticCertificate*> certificates;
+        std::vector<const Proposition*> propositions;
+        std::vector<const ProofTerm*> proofs;
+        // Each of these leaves waiting what it is given. Its answer is no only
+        // for a Box that holds no object.
+        const auto defer_type = [&](const Type& item) -> bool {
+            types.push_back(&item);
+            return true;
+        };
+        const auto defer_types = [&](const std::vector<Type>& items) -> bool {
+            for (const Type& item : items) {
+                types.push_back(&item);
+            }
+            return true;
+        };
+        const auto defer_term = [&](const Term& item) -> bool {
+            terms.push_back(&item);
+            return true;
+        };
+        const auto defer_terms = [&](const std::vector<Term>& items) -> bool {
+            for (const Term& item : items) {
+                terms.push_back(&item);
+            }
+            return true;
+        };
+        const auto defer_certificate = [&](const Box<ArithmeticCertificate>& box) -> bool {
+            const ArithmeticCertificate* held = box.get_if();
+            if (held == nullptr) {
+                return false;
+            }
+            certificates.push_back(held);
+            return true;
+        };
+        const auto defer_proposition = [&](const Box<Proposition>& box) -> bool {
+            const Proposition* held = box.get_if();
+            if (held == nullptr) {
+                return false;
+            }
+            propositions.push_back(held);
+            return true;
+        };
+        const auto defer_proof = [&](const Box<ProofTerm>& box) -> bool {
+            const ProofTerm* held = box.get_if();
+            if (held == nullptr) {
+                return false;
+            }
+            proofs.push_back(held);
+            return true;
+        };
+        // Each of these answers whether one variant holds one of its
+        // alternatives and each Box of that alternative an object, and leaves
+        // waiting what the alternative holds.
+        const auto visit_type = [&](const Type& current) -> bool {
+            if (std::holds_alternative<IntType>(current.node) || std::holds_alternative<FloatType>(current.node)) {
+                return true;
+            }
+            if (const auto* indexed = std::get_if<IndexedType>(&current.node)) {
+                return defer_types(indexed->element);
+            }
+            if (const auto* value = std::get_if<ValueType>(&current.node)) {
+                return defer_types(value->projections);
+            }
+            return false;
+        };
+        const auto visit_term = [&](const Term& current) -> bool {
+            if (std::holds_alternative<Var>(current.node) || std::holds_alternative<Literal>(current.node) ||
+                std::holds_alternative<FloatLiteral>(current.node)) {
+                return true;
+            }
+            if (const auto* call = std::get_if<Call>(&current.node)) {
+                return defer_terms(call->arguments);
+            }
+            if (const auto* primitive = std::get_if<Prim>(&current.node)) {
+                return defer_terms(primitive->arguments);
+            }
+            if (const auto* projection = std::get_if<Projection>(&current.node)) {
+                return defer_type(projection->domain) && defer_terms(projection->arguments);
+            }
+            if (const auto* element = std::get_if<Element>(&current.node)) {
+                return defer_type(element->domain) && defer_terms(element->arguments);
+            }
+            if (const auto* operation = std::get_if<FloatPrim>(&current.node)) {
+                return defer_type(operation->type) && defer_terms(operation->arguments);
+            }
+            return false;
+        };
+        const auto visit_certificate = [&](const ArithmeticCertificate& current) -> bool {
+            if (std::holds_alternative<FarkasSum>(current.node)) {
+                return true;
+            }
+            if (const auto* split = std::get_if<IntegerSplit>(&current.node)) {
+                return defer_certificate(split->at_most_zero) && defer_certificate(split->at_least_one);
+            }
+            if (const auto* cases = std::get_if<DisjunctionCases>(&current.node)) {
+                return defer_certificate(cases->first) && defer_certificate(cases->second);
+            }
+            return false;
+        };
+        const auto visit_proposition = [&](const Proposition& current) -> bool {
+            if (std::holds_alternative<Falsity>(current.node)) {
+                return true;
+            }
+            if (const auto* equality = std::get_if<Eq>(&current.node)) {
+                return defer_type(equality->type) && defer_term(equality->lhs) && defer_term(equality->rhs);
+            }
+            if (const auto* quantified = std::get_if<Forall>(&current.node)) {
+                return defer_type(quantified->binder) && defer_proposition(quantified->body);
+            }
+            if (const auto* existential = std::get_if<Exists>(&current.node)) {
+                return defer_type(existential->binder) && defer_proposition(existential->body);
+            }
+            if (const auto* implication = std::get_if<Implies>(&current.node)) {
+                return defer_proposition(implication->premise) && defer_proposition(implication->conclusion);
+            }
+            if (const auto* conjunction = std::get_if<And>(&current.node)) {
+                return defer_proposition(conjunction->left) && defer_proposition(conjunction->right);
+            }
+            if (const auto* disjunction = std::get_if<Or>(&current.node)) {
+                return defer_proposition(disjunction->left) && defer_proposition(disjunction->right);
+            }
+            return false;
+        };
+        const auto visit_proof = [&](const ProofTerm& current) -> bool {
+            if (std::holds_alternative<Reflexivity>(current.node) || std::holds_alternative<Hypothesis>(current.node)) {
+                return true;
+            }
+            if (const auto* rule = std::get_if<ForallIntroduction>(&current.node)) {
+                return defer_type(rule->binder) && defer_proof(rule->body);
+            }
+            if (const auto* rule = std::get_if<ForallElimination>(&current.node)) {
+                return defer_proposition(rule->quantified) && defer_proof(rule->evidence) && defer_term(rule->argument);
+            }
+            if (const auto* rule = std::get_if<ImplicationIntroduction>(&current.node)) {
+                return defer_proposition(rule->premise) && defer_proof(rule->body);
+            }
+            if (const auto* rule = std::get_if<ImplicationElimination>(&current.node)) {
+                return defer_proposition(rule->implication) && defer_proof(rule->evidence) &&
+                       defer_proof(rule->premise);
+            }
+            if (const auto* rule = std::get_if<ConjunctionIntroduction>(&current.node)) {
+                return defer_proof(rule->left) && defer_proof(rule->right);
+            }
+            if (const auto* rule = std::get_if<ConjunctionElimination>(&current.node)) {
+                return defer_proposition(rule->conjunction) && defer_proof(rule->evidence);
+            }
+            if (const auto* rule = std::get_if<DisjunctionIntroduction>(&current.node)) {
+                return defer_proof(rule->evidence);
+            }
+            if (const auto* rule = std::get_if<DisjunctionElimination>(&current.node)) {
+                return defer_proposition(rule->disjunction) && defer_proof(rule->evidence) &&
+                       defer_proof(rule->left_case) && defer_proof(rule->right_case);
+            }
+            if (const auto* rule = std::get_if<FalsityElimination>(&current.node)) {
+                return defer_proof(rule->evidence);
+            }
+            if (const auto* rule = std::get_if<UnsignedInduction>(&current.node)) {
+                return defer_type(rule->binder) && defer_proof(rule->base) && defer_proof(rule->step);
+            }
+            if (const auto* rule = std::get_if<ExistentialIntroduction>(&current.node)) {
+                return defer_type(rule->binder) && defer_term(rule->witness) && defer_proposition(rule->body) &&
+                       defer_proof(rule->evidence);
+            }
+            if (const auto* rule = std::get_if<ExistentialElimination>(&current.node)) {
+                return defer_proposition(rule->existential) && defer_proof(rule->evidence) &&
+                       defer_proof(rule->consequence);
+            }
+            if (const auto* rule = std::get_if<EqualityElimination>(&current.node)) {
+                return defer_type(rule->type) && defer_term(rule->lhs) && defer_term(rule->rhs) &&
+                       defer_proposition(rule->motive) && defer_proof(rule->equality) && defer_proof(rule->evidence);
+            }
+            if (const auto* rule = std::get_if<ConditionalElimination>(&current.node)) {
+                return defer_type(rule->type) && defer_term(rule->condition) && defer_term(rule->when_true) &&
+                       defer_term(rule->when_false) && defer_proposition(rule->motive) &&
+                       defer_proof(rule->true_case) && defer_proof(rule->false_case);
+            }
+            if (const auto* rule = std::get_if<LinearArithmetic>(&current.node)) {
+                for (const ArithmeticFact& fact : rule->facts) {
+                    propositions.push_back(&fact.proposition);
+                    if (!defer_proof(fact.evidence)) {
+                        return false;
+                    }
+                }
+                certificates.push_back(&rule->certificate);
+                return true;
+            }
+            if (const auto* rule = std::get_if<FloatFact>(&current.node)) {
+                return defer_types(rule->types);
+            }
+            if (const auto* rule = std::get_if<IntFact>(&current.node)) {
+                return defer_types(rule->types);
+            }
+            return false;
+        };
+        // Whether everything that waits is whole. Each turn takes one variant
+        // from the vectors. The answer is yes only once nothing waits.
+        const auto whole = [&]() -> bool {
+            while (true) {
+                if (!types.empty()) {
+                    const Type* current = types[types.size() - 1];
+                    types.pop_back();
+                    if (!visit_type(*current)) {
+                        return false;
+                    }
+                    continue;
+                }
+                if (!terms.empty()) {
+                    const Term* current = terms[terms.size() - 1];
+                    terms.pop_back();
+                    if (!visit_term(*current)) {
+                        return false;
+                    }
+                    continue;
+                }
+                if (!certificates.empty()) {
+                    const ArithmeticCertificate* current = certificates[certificates.size() - 1];
+                    certificates.pop_back();
+                    if (!visit_certificate(*current)) {
+                        return false;
+                    }
+                    continue;
+                }
+                if (!propositions.empty()) {
+                    const Proposition* current = propositions[propositions.size() - 1];
+                    propositions.pop_back();
+                    if (!visit_proposition(*current)) {
+                        return false;
+                    }
+                    continue;
+                }
+                if (!proofs.empty()) {
+                    const ProofTerm* current = proofs[proofs.size() - 1];
+                    proofs.pop_back();
+                    if (!visit_proof(*current)) {
+                        return false;
+                    }
+                    continue;
+                }
+                return true;
+            }
+        };
+        propositions.push_back(&proposition);
+        if (!whole()) {
+            return reject(RejectionKind::MalformedProposition, "proposition holds a valueless variant or an empty Box");
+        }
+        proofs.push_back(&proof);
+        if (!whole()) {
+            return reject(RejectionKind::MalformedProofTerm, "proof term holds a valueless variant or an empty Box");
+        }
+    }
+
     FrameBuffer<Type> locals;
 
     if (auto well_formed = validate_proposition(context, locals, proposition, limits, 0); !well_formed) {

@@ -193,7 +193,6 @@ Fixpoint without (ps : list place) (M : list (nat * cell)) : option (list (nat *
   end%list.
 Definition take_away (ps : list place) : exec unit := fun _ s =>
   Some match without ps (memory s) with Some N => Returned (State N (next s)) tt | None => Undefined end.
-Definition store_now : exec (list (nat * cell)) := fun _ s => Some (Returned s (memory s)).
 (* Every object but those at ps is as it was in M. *)
 Definition steady (ps : list place) (M : list (nat * cell)) : exec unit := fun _ s =>
   Some match without ps M, without ps (memory s) with

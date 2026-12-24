@@ -1,4 +1,4 @@
-(* A64 at 0x2b8 after the call to operator new. X0 is the allocation,
+(* A64 at 0x374 after the call to operator new. X0 is the allocation,
    X19 the indirect result, and the PAGE21/PAGOF12 pair addresses
    l_.str.6. Project the stores on two distinct writable objects.
    None in a byte slot is indeterminate, never a zero byte. *)
@@ -12,7 +12,7 @@ Local Open Scope list_scope.
 Definition store_words : list Z :=
   [0x528e4de8;0x79006008;0x90000008;0x91000108;0xad400500;0xad000400;
    0x3dc00900;0x3d800800;0x3900c81f;0x52800088;0x39000268;0x52800648;
-   0xa900a260;0xd2800708;0xf2f00008;0xf9000e68;0x3906467f;0x140000c6].
+   0xa900a260;0xd2800708;0xf2f00008;0xf9000e68;0x3906467f;0x14000120].
 
 Definition literal : list Z :=
   [0x64;0x65;0x70;0x74;0x68;0x20;0x6c;0x69;0x6d;0x69;0x74;0x20;0x6c;0x65;0x61;0x76;
@@ -51,7 +51,7 @@ Definition stores (code src : list Z) ptr :=
         Store X19 8 (digits 8 ptr ++ digits 8 (immediate size));
         Store X19 (byte_offset cap 8) (digits 8 (immediate lo + 2^48 * immediate hi));
         Store X19 (byte_offset side 1) [0]],
-       0x2fc + 4 * signed_value 26 (Z.land br 0x3ffffff))
+       0x3b8 + 4 * signed_value 26 (Z.land br 0x3ffffff))
     else None
   | _ => None
   end.
@@ -91,7 +91,7 @@ Definition readback ptr code src :=
    Five unused allocation bytes stay indeterminate. *)
 Theorem readback_exact : forall ptr,
   readback ptr store_words literal =
-    Some (0x614,map Some (message_bytes diagnostic_text),repeat None 5,
+    Some (0x838,map Some (message_bytes diagnostic_text),repeat None 5,
       Some (Some 4),map Some (digits 8 ptr),map Some (digits 8 50),
       map Some (digits 8 (2^63 + 56)),Some (Some 0)).
 Proof. intros. reflexivity. Qed.

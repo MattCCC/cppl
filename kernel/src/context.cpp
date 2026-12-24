@@ -414,6 +414,106 @@ std::expected<void, CoreError> Context::define(Definition definition) {
                     "def#" + std::to_string(definition.id.value) + " is already defined");
     }
 
+    // A caller's object can be incomplete: an exception thrown while a variant
+    // is assigned leaves the variant valueless. Such an object is no type and
+    // no term, and reading it throws. The types and the body are therefore
+    // visited once before anything is checked. What is still to be visited
+    // waits in the vectors below and not on the call stack, so an object
+    // nested to any depth is visited within the stack of this one call. The
+    // visit reads nothing it has not found present. Only a request for the
+    // storage of a vector can fail, and that failure leaves the call as every
+    // other failure to get storage does.
+    {
+        std::vector<const Type*> types;
+        std::vector<const Term*> terms;
+        // Each of these leaves waiting what it is given.
+        const auto defer_type = [&](const Type& item) -> bool {
+            types.push_back(&item);
+            return true;
+        };
+        const auto defer_types = [&](const std::vector<Type>& items) -> bool {
+            for (const Type& item : items) {
+                types.push_back(&item);
+            }
+            return true;
+        };
+        const auto defer_term = [&](const Term& item) -> bool {
+            terms.push_back(&item);
+            return true;
+        };
+        const auto defer_terms = [&](const std::vector<Term>& items) -> bool {
+            for (const Term& item : items) {
+                terms.push_back(&item);
+            }
+            return true;
+        };
+        // Each of these answers whether one variant holds one of its
+        // alternatives, and leaves waiting what the alternative holds.
+        const auto visit_type = [&](const Type& current) -> bool {
+            if (std::holds_alternative<IntType>(current.node) || std::holds_alternative<FloatType>(current.node)) {
+                return true;
+            }
+            if (const auto* indexed = std::get_if<IndexedType>(&current.node)) {
+                return defer_types(indexed->element);
+            }
+            if (const auto* value = std::get_if<ValueType>(&current.node)) {
+                return defer_types(value->projections);
+            }
+            return false;
+        };
+        const auto visit_term = [&](const Term& current) -> bool {
+            if (std::holds_alternative<Var>(current.node) || std::holds_alternative<Literal>(current.node) ||
+                std::holds_alternative<FloatLiteral>(current.node)) {
+                return true;
+            }
+            if (const auto* call = std::get_if<Call>(&current.node)) {
+                return defer_terms(call->arguments);
+            }
+            if (const auto* primitive = std::get_if<Prim>(&current.node)) {
+                return defer_terms(primitive->arguments);
+            }
+            if (const auto* projection = std::get_if<Projection>(&current.node)) {
+                return defer_type(projection->domain) && defer_terms(projection->arguments);
+            }
+            if (const auto* element = std::get_if<Element>(&current.node)) {
+                return defer_type(element->domain) && defer_terms(element->arguments);
+            }
+            if (const auto* operation = std::get_if<FloatPrim>(&current.node)) {
+                return defer_type(operation->type) && defer_terms(operation->arguments);
+            }
+            return false;
+        };
+        // Whether everything that waits is whole. Each turn takes one variant
+        // from the vectors. The answer is yes only once nothing waits.
+        const auto whole = [&]() -> bool {
+            while (true) {
+                if (!types.empty()) {
+                    const Type* current = types[types.size() - 1];
+                    types.pop_back();
+                    if (!visit_type(*current)) {
+                        return false;
+                    }
+                    continue;
+                }
+                if (!terms.empty()) {
+                    const Term* current = terms[terms.size() - 1];
+                    terms.pop_back();
+                    if (!visit_term(*current)) {
+                        return false;
+                    }
+                    continue;
+                }
+                return true;
+            }
+        };
+        if (!defer_types(definition.parameters) || !defer_type(definition.result) || !whole()) {
+            return fail(CoreErrorKind::MalformedType, "definition holds a valueless type");
+        }
+        if (!defer_term(definition.body) || !whole()) {
+            return fail(CoreErrorKind::MalformedPrimitive, "definition body holds a valueless term or type");
+        }
+    }
+
     for (const Type& parameter : definition.parameters) {
         if (auto valid = validate_type(parameter); !valid) {
             return valid;
@@ -451,19 +551,25 @@ const Definition* Context::lookup(DefId id) const noexcept {
 }
 
 std::expected<Type, CoreError> type_of(const Context& context, std::span<const Type> locals, const Term& term,
-                                       const CoreLimits& limits) {
+                                       const CoreLimits& limits) try {
     if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {
         return fail(CoreErrorKind::DepthLimitExceeded, "depth limit leaves no room for a checked successor");
     }
     return type_of_impl(context, locals, term, limits, 0);
+} catch (const std::bad_variant_access&) {
+    // The term, or a type it or a binder it names carries, is a variant that an
+    // exception left valueless. Nothing has been changed, so the call refuses.
+    return fail(CoreErrorKind::MalformedPrimitive, "term or local type holds a valueless variant");
 }
 
-std::expected<Term, CoreError> normalize(const Context& context, const Term& term, const CoreLimits& limits) {
+std::expected<Term, CoreError> normalize(const Context& context, const Term& term, const CoreLimits& limits) try {
     if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {
         return fail(CoreErrorKind::DepthLimitExceeded, "depth limit leaves no room for a checked successor");
     }
     std::uint64_t steps = 0;
     return normalize_impl(context, term, limits, steps, 0);
+} catch (const std::bad_variant_access&) {
+    return fail(CoreErrorKind::MalformedPrimitive, "term holds a valueless variant");
 }
 
 std::string describe(const Context& context, const Term& term) {

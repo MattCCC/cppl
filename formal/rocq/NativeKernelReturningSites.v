@@ -57,16 +57,20 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (st
 
 Theorem step_totals :
   (length direct_calls,length (by_function step_body),length (by_function comparison_class),
-    length (by_function after_step)) = (950,846,102,2).
+    length (by_function after_step)) = (956,854,102,0).
 Proof. vm_compute. reflexivity. Qed.
 
-Definition step_bindings env M := exists p a b w s, step_input env M p a b w s.
+(* The class of the step and the class behind it hold no site on the text that
+   names the type before the call (step_sites_code, after_step_code): the calls
+   of induction_step, f1 and f2 are static move sites, which the class of the
+   static moves covers. A site of either class would be ready as it stands;
+   there is none. *)
 Definition step_ready id f p env st :=
-  format_ready id f p env st \/ (In p (step_sites id f) /\ step_bindings env (memory st)).
+  format_ready id f p env st \/ In p (step_sites id f).
 
 Lemma step_member : forall id f p env st, step_ready id f p env st -> In p (step_body id f).
 Proof.
-  intros * [R|[R _]];apply in_or_app;[left;exact (format_member _ _ _ _ _ R)|now right].
+  intros * [R|R];apply in_or_app;[left;exact (format_member _ _ _ _ _ R)|now right].
 Qed.
 
 Theorem step_result : forall id f i es,
@@ -79,25 +83,9 @@ Theorem step_result : forall id f i es,
     forall run, arranged rv us order run -> ends (run (kernel E i))
       (if free false us then NativeCxxOrderBridge.begun us (State M j) else State M j) (Returned t v).
 Proof.
-  intros * Owner E env M j t v B [X|[Site Bind]] Src.
+  intros * Owner E env M j t v B [X|Site] Src.
   - exact (format_result id f i es Owner E env M j t v B X Src).
-  - destruct (step_shape id f i es Owner Site) as [-> [-> Scope]].
-    destruct Bind as (p & a & b & w & sign & Input).
-    intros us order Perm. split;[now apply every_order|].
-    unfold recursive_source in Src. rewrite eval_function in Src.
-    intros run Plan. exact (step_order rv E (scope_of f) env M j p a b w sign Scope Input
-      (kernel E universal_id) t v Src order run Plan).
-Qed.
-
-Theorem last_moving_shape : forall id f i es,
-  In (id,f) kernel_functions -> In (i,es) (after_step id f) ->
-  i = floating_term_id /\ exists two, es = floating_arguments two.
-Proof.
-  intros * Owner Site.
-  assert (Member : In (i,es) (by_function after_step)).
-  { unfold by_function. apply in_flat_map. exists (id,f). now split. }
-  rewrite after_step_code in Member.
-  destruct Member as [H|[H|[]]];injection H as <- <-;split;[reflexivity|now exists false|reflexivity|now exists true].
+  - exfalso. exact (step_sites_none id f (i,es) Owner Site).
 Qed.
 
 Definition returning_calls id f := step_body id f ++ after_step id f.
@@ -117,7 +105,7 @@ Proof. apply partition_by_function. exact returning_split. Qed.
 
 Theorem classified_totals :
   (length direct_calls,length (by_function returning_calls),length (by_function comparison_class),
-    length (by_function comparison_checked)) = (950,848,102,110).
+    length (by_function comparison_checked)) = (956,854,102,110).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem classified_member : forall id f p, In p (body_sites f) <->
@@ -128,16 +116,13 @@ Proof.
   - exact (Permutation_in p (Permutation_sym (returning_split id f))).
 Qed.
 
-Definition floating_bindings env M es := exists two o p F ps,
-  es = floating_arguments two /\ moving_input env M two o p F ps.
 Definition returning_ready id f i es env st :=
-  step_ready id f (i,es) env st \/
-  (In (i,es) (after_step id f) /\ floating_bindings env (memory st) es).
+  step_ready id f (i,es) env st \/ In (i,es) (after_step id f).
 
 Lemma returning_member : forall id f i es env st, returning_ready id f i es env st ->
   In (i,es) (returning_calls id f).
 Proof.
-  intros * [R|[R _]];apply in_or_app;[left;exact (step_member _ _ _ _ _ R)|now right].
+  intros * [R|R];apply in_or_app;[left;exact (step_member _ _ _ _ _ R)|now right].
 Qed.
 
 Theorem returning_order : forall id f i es, In (id,f) kernel_functions ->
@@ -149,16 +134,7 @@ Theorem returning_order : forall id f i es, In (id,f) kernel_functions ->
     forall run, arranged rv us order run -> ends (run (kernel E i))
       (if free false us then NativeCxxOrderBridge.begun us (State M j) else State M j) (Returned t v).
 Proof.
-  intros * Owner E env M j t v B [X|[Site Bind]] Src.
+  intros * Owner E env M j t v B [X|Site] Src.
   - exact (step_result id f i es Owner E env M j t v B X Src).
-  - destruct (last_moving_shape id f i es Owner Site) as [-> _].
-    destruct Bind as (two & o & p & F & ps & -> & Input).
-    intros us order Perm. split;[now apply every_order|].
-    unfold recursive_source in Src. rewrite eval_function in Src.
-    assert (Moved : free false us = false).
-    { exact (eq_trans (f_equal (free false) (floating_roles_exact E (scope_of f) env two o (proj1 Input)))
-        (floating_moves E (scope_of f) env two)). }
-    rewrite Moved. intros run Plan.
-    exact (floating_return rv E (scope_of f) env M j two o p F ps B Input
-      (kernel E floating_term_id) t v Src order run Plan).
+  - exfalso. exact (after_step_none id f (i,es) Owner Site).
 Qed.

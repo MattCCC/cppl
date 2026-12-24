@@ -25,18 +25,19 @@
    `index` are not faithful on it: the standard has the first throw and the
    second return variant_npos. The value is therefore fit for a text that
    asks only those two questions before anything else, which is what the
-   walks of RFC 0069 do, and for no statement about the pinned text on such
-   an object.
+   guard of `check` and of `Context::define` does (RFC 0069). Of a text that
+   visits such an object unasked, a run says nothing.
 
-   `walk_*` are the five walks of the candidate (NativeKernelGuardText,
-   `check_guard`), alternative for alternative and conjunct for conjunct.
+   `walk_*` are the five walks of that guard as functions of the trees,
+   alternative for alternative and conjunct for conjunct. The source keeps
+   what is left to visit in vectors instead of calling itself.
    `filled_*` is the tree that is left when every gap is closed with the
    smallest tree. The theorems: an object a walk passes is the registered
    object of its filled tree (`walked_*`), hence one of the objects the
    registered statements speak of (`walk_*_whole`).
 
-   That the lambdas of the guarded text compute `walk_*` and leave the store
-   as it was is a run of the guarded program: NativeKernelGuardWalks. *)
+   That the lambdas of the source compute `walk_*` and leave the store as it
+   was is a run of `check`: NativeKernelGuardWalks. *)
 From Stdlib Require Import String List ZArith Bool.
 From CppL Require Import Syntax Certificate NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxMachine
   NativeCxxSemantics NativeKernelProgram NativeKernelEncoding NativeKernelBoxes.
@@ -426,7 +427,7 @@ Fixpoint enc_any_evid_node (e : any_evid) : value :=
 Definition enc_any_evid (e : any_evid) : value := VObj C_ProofTerm [(F_node, enc_any_evid_node e)].
 
 (* ------------------------------------------------------------------------ *)
-(* The five walks of the guarded text.                                       *)
+(* The five walks of the guard.                                              *)
 
 (* whole_type: an integer or a float type; an indexed type whose elements
    pass; a value type whose projections pass; nothing else. *)

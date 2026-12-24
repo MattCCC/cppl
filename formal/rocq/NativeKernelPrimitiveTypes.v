@@ -111,6 +111,8 @@ Proof.
   enter. bind. apply (pure_span _ _ _ (map enc_ty (rev G))); [below_tac | eapply span_shows_extends; eauto |].
   intros sp f t0 before after MS M2 p2 n2 XS Fsp Lb B2 L2 X2 F2. repeat bind. shapes. known_members. numerals.
   crun. all: try (leave; errors). all: try (leave; left; eexists; split; [reflexivity | assumption]).
+  (* The handler of std::bad_variant_access lets the failure of a request for storage pass. *)
+  all: uncaught_storage; leave; first [assumption | reflexivity].
 Qed.
 
 (* The type checker as NativeKernelInterface states it. *)

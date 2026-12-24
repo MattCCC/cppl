@@ -72,7 +72,7 @@ Qed.
 
 Theorem exact_counts :
   (length direct_calls,length (by_function exact_sites),
-    length (by_function classified_sites),length (by_function after_premises)) = (950,805,82,63).
+    length (by_function classified_sites),length (by_function after_premises)) = (956,811,82,63).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem recursive_count :

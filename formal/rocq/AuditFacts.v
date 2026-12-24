@@ -13,6 +13,7 @@ Print Assumptions NativeKernelFactSteps.wp_switch_default.
 Print Assumptions NativeKernelFactSteps.wp_switch_none.
 Print Assumptions NativeKernelFactSteps.label_int_hit.
 Print Assumptions NativeKernelFactSteps.label_int_miss.
+Print Assumptions NativeKernelFactSteps.copies_listed.
 Print Assumptions NativeKernelFactSteps.nzero_fits.
 Print Assumptions NativeKernelFactSteps.one_fits.
 Print Assumptions NativeKernelFactSteps.min_fits.

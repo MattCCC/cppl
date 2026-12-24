@@ -26,7 +26,7 @@ Qed.
 Example rounding_inventory :
   (length rounded_sites, occurrence_counts last_bodies in_finalization,
    length after_rounding, occurrence_counts last_bodies after_rounding) =
-  (38,[1;0],1,[0;1]).
+  (36,[1;0],1,[0;1]).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem finalization_caller : forall i p, In (i,p) in_finalization -> i = round_id.

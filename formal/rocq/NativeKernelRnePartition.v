@@ -56,7 +56,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (rn
 
 Theorem rne_totals :
   (length direct_calls,length (by_function rne_body),length (by_function class_body),
-    length (by_function after_rounding)) = (950,835,94,21).
+    length (by_function after_rounding)) = (956,846,94,16).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem rne_sites_return : forall id f i es,

@@ -1,8 +1,6 @@
-(* Objects an exception or a move left incomplete, and the guard that would
-   refuse them (RFC 0069). They are about the candidate text of
-   NativeKernelGuardText, not about the pinned kernel, and no registered
-   obligation rests on them. What rests on the proof of the whole checker is
-   in parts of its own, and so is what is about Context::define. *)
+(* Objects an exception or a move left incomplete, and the guard of `check` that
+   refuses them (RFC 0069). What rests on the proof of the whole checker is in
+   parts of its own, and so is what is about Context::define. *)
 From CppL Require AuditOpenWhole AuditOpenDefinition AuditOpenSound.
 From CppL Require NativeKernelOpenObjects.
 Print Assumptions NativeKernelOpenObjects.walked_type.
@@ -15,8 +13,6 @@ Print Assumptions NativeKernelOpenObjects.walk_term_whole.
 Print Assumptions NativeKernelOpenObjects.walk_prop_whole.
 Print Assumptions NativeKernelOpenObjects.walk_certificate_whole.
 Print Assumptions NativeKernelOpenObjects.walk_evid_whole.
-From CppL Require NativeKernelGuardText.
-Print Assumptions NativeKernelGuardText.guarded_program_is_source.
 From CppL Require NativeKernelOpenCoverage.
 Print Assumptions NativeKernelOpenCoverage.fits_walk_type.
 Print Assumptions NativeKernelOpenCoverage.fits_walk_term.
@@ -27,42 +23,53 @@ Print Assumptions NativeKernelOpenCoverage.prop_is_open.
 Print Assumptions NativeKernelOpenCoverage.evid_is_open.
 Print Assumptions NativeKernelOpenCoverage.whole_call_callable.
 Print Assumptions NativeKernelOpenCoverage.registered_call_is_open.
-Print Assumptions NativeKernelOpenCoverage.guarded_ends_exactly.
+Print Assumptions NativeKernelOpenCoverage.open_ends_exactly.
 From CppL Require NativeKernelGuardCalls.
 Print Assumptions NativeKernelGuardCalls.kept_syntax.
 Print Assumptions NativeKernelGuardCalls.kept_run_function.
-From CppL Require NativeKernelGuardRun.
-Print Assumptions NativeKernelGuardRun.shared_names.
-Print Assumptions NativeKernelGuardRun.shared_tables.
-Print Assumptions NativeKernelGuardRun.shared_layouts.
-Print Assumptions NativeKernelGuardRun.shared_constants.
-Print Assumptions NativeKernelGuardRun.shared_functions.
-Print Assumptions NativeKernelGuardRun.check_point.
-Print Assumptions NativeKernelGuardRun.guarded_check_is.
-Print Assumptions NativeKernelGuardRun.tables_kept.
-Print Assumptions NativeKernelGuardRun.kernel_kept.
-Print Assumptions NativeKernelGuardRun.check_kept.
-Print Assumptions NativeKernelGuardRun.kernel_to_guarded.
-Print Assumptions NativeKernelGuardRun.guarded_deeper.
-Print Assumptions NativeKernelGuardRun.guarded_refused.
-Print Assumptions NativeKernelGuardRun.guarded_ends.
-Print Assumptions NativeKernelGuardRun.guarded_check_ends.
+From CppL Require NativeKernelGuardVectors.
+Print Assumptions NativeKernelGuardVectors.wp_push.
+Print Assumptions NativeKernelGuardVectors.wp_turn.
 From CppL Require NativeKernelGuardWalks.
-Print Assumptions NativeKernelGuardWalks.type_walk.
-Print Assumptions NativeKernelGuardWalks.term_walk.
-Print Assumptions NativeKernelGuardWalks.proposition_walk.
-Print Assumptions NativeKernelGuardWalks.certificate_walk.
-Print Assumptions NativeKernelGuardWalks.proof_walk.
-Print Assumptions NativeKernelGuardWalks.declared_walks.
+Print Assumptions NativeKernelGuardWalks.check_tree_is.
+Print Assumptions NativeKernelGuardWalks.defer_type_spec.
+Print Assumptions NativeKernelGuardWalks.defer_types_spec.
+Print Assumptions NativeKernelGuardWalks.defer_term_spec.
+Print Assumptions NativeKernelGuardWalks.defer_terms_spec.
+Print Assumptions NativeKernelGuardWalks.defer_certificate_spec.
+Print Assumptions NativeKernelGuardWalks.defer_proposition_spec.
+Print Assumptions NativeKernelGuardWalks.defer_proof_spec.
+Print Assumptions NativeKernelGuardWalks.visit_type_spec.
+Print Assumptions NativeKernelGuardWalks.visit_term_spec.
+Print Assumptions NativeKernelGuardWalks.visit_certificate_spec.
+Print Assumptions NativeKernelGuardWalks.visit_proposition_spec.
+Print Assumptions NativeKernelGuardWalks.visit_proof_spec.
+Print Assumptions NativeKernelGuardWalks.whole_spec.
+Print Assumptions NativeKernelGuardWalks.declared_guard.
 From CppL Require NativeKernelGuardEntry.
-Print Assumptions NativeKernelGuardEntry.gap_refused.
+Print Assumptions NativeKernelGuardEntry.check_block_is.
+Print Assumptions NativeKernelGuardEntry.guard_is_declared.
+Print Assumptions NativeKernelGuardEntry.guard_runs.
+Print Assumptions NativeKernelGuardEntry.kernel_beside_itself.
+Print Assumptions NativeKernelGuardEntry.check_enters.
+Print Assumptions NativeKernelGuardEntry.check_enters_whole.
 From CppL Require NativeKernelGuardPasses.
-Print Assumptions NativeKernelGuardPasses.pinned_check_is.
-Print Assumptions NativeKernelGuardPasses.guard_is_inserted.
-Print Assumptions NativeKernelGuardPasses.guard_moves_the_counter.
+Print Assumptions NativeKernelGuardPasses.entries_are_not_called.
+Print Assumptions NativeKernelGuardPasses.guard_passes_or_fails.
+Print Assumptions NativeKernelGuardPasses.define_guard_passes_or_fails.
+Print Assumptions NativeKernelGuardPasses.handlers_take_bad_variant_access.
 From CppL Require NativeKernelOpenRefusal.
+Print Assumptions NativeKernelOpenRefusal.gap_refused.
 Print Assumptions NativeKernelOpenRefusal.kernel_refuses_gaps.
 Print Assumptions NativeKernelOpenRefusal.gap_refusal_is.
 Print Assumptions NativeKernelOpenRefusal.kernel_terminates_on_gaps.
 Print Assumptions NativeKernelOpenRefusal.each_gap_refused_somewhere.
 Print Assumptions NativeKernelOpenRefusal.gap_refused_somewhere.
+Print Assumptions NativeKernelOpenRefusal.a_call_with_a_gap.
+Print Assumptions NativeKernelOpenRefusal.a_whole_call.
+From CppL Require NativeKernelOpenCaller.
+Print Assumptions NativeKernelOpenCaller.open_caller_complete.
+Print Assumptions NativeKernelOpenCaller.caller_of_whole.
+Print Assumptions NativeKernelOpenCaller.open_caller_live.
+Print Assumptions NativeKernelOpenCaller.open_caller_supplied.
+Print Assumptions NativeKernelOpenCaller.open_caller_later.

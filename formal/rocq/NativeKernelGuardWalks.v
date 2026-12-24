@@ -1,324 +1,376 @@
-(* The five walks of the guarded `check` (RFC 0069), run from their source.
+(* The guard of `check` (RFC 0069), run from its source.
 
-   `whole_type`, `whole_term`, `whole_proposition`, `whole_certificate` and
-   `whole_proof` are recursive generic lambdas in the body of `check`. Each is
-   taken here from the tree of that body (`type_lambda` to `proof_lambda`) and
-   run as the evaluator runs it (`walk`), with the lambdas declared before it
-   as functions of which only the specification is known. The theorems: given
-   the object of a tree, with or without gaps (NativeKernelOpenObjects), a walk
-   returns what `walk_*` says of the tree, leaves the store as it was, asks
-   for no storage and throws nothing. *)
+   The guard is a block in the body of `check`: five vectors of pointers, one
+   for each kind of tree; seven lambdas that leave waiting what they are given
+   (`defer_*`), five that take one variant apart (`visit_*`), and `whole`,
+   whose loop takes one variant from the vectors at each turn. Each lambda is
+   taken here from the tree of that body and run as the evaluator runs it
+   (`lambda_run`), with the lambdas declared before it as functions of which
+   only the specification is known. The specifications are those of
+   NativeKernelGuardVectors over the trees with or without gaps of
+   NativeKernelOpenObjects: a `defer_*` adds the walk of its tree to the
+   answer of what waits and its variants to the weight; a `visit_*` that
+   answers yes has replaced a variant by what it holds, one variant fewer, and
+   answers no only where the walk of the specification does; `whole` answers
+   what the walks say of everything that waits, and leaves nothing waiting
+   when that is yes. Any of them may fail to get storage for a vector. The
+   loop is followed with the weight as its measure: nothing here assumes that
+   it ends. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Certificate NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxOperands
-  NativeCxxSemantics NativeCxxEquations NativeCxxLogic NativeCxxFrames NativeCxxDepth NativeCxxProgramDepth NativeKernelProgram NativeKernelDepth NativeKernelObjects NativeKernelEncoding
-  NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelSizes NativeKernelBoxes NativeKernelOpenObjects NativeKernelGuardText NativeKernelGuardRun.
+  NativeCxxSemantics NativeCxxEquations NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelDepth NativeKernelObjects NativeKernelEncoding
+  NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelBoxes NativeKernelOpenObjects NativeKernelGuardVectors KernelEntry.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
+Local Open Scope list_scope.
 
-(* The statements of `check`: the depth test, the five walks, the two
-   refusals, and the statements of the pinned text after them. *)
+(* The tree of `check`. *)
+Definition no_function : func := Func "" "" false "" false false false [] [] [] (TyName "void" []) [] None.
+Definition check_tree : func := Eval vm_compute in match kernel_function entry_point with Some f => f | None => no_function end.
+Theorem check_tree_is : kernel_function entry_point = Some check_tree.
+Proof. vm_compute. reflexivity. Qed.
+(* Its statements: the depth test, the block of the guard, and those that
+   check. The block: the five vectors, the thirteen lambdas, and the two
+   refusals. *)
 Definition check_block : stmt := Eval vm_compute in
-  match fn_body guarded_check_function with Some (STry (SBlock b) _) => b | _ => SSkip end.
+  match fn_body check_tree with Some (STry (SBlock b) _) => b | _ => SSkip end.
 Fixpoint after (n : nat) (s : stmt) : stmt := match n, s with O, _ => s | S n, SSeq _ b => after n b | _, _ => SSkip end.
+Definition first_of (s : stmt) : stmt := match s with SSeq a _ => a | _ => s end.
+Definition guard_block : stmt := Eval vm_compute in match first_of (after 1 check_block) with SBlock b => b | _ => SSkip end.
 Definition declares (s : stmt) : expr := match s with SSeq (SDecl _ _ (IEq e)) _ => e | _ => ENull end.
-Definition type_lambda : expr := Eval vm_compute in declares (after 1 check_block).
-Definition term_lambda : expr := Eval vm_compute in declares (after 2 check_block).
-Definition proposition_lambda : expr := Eval vm_compute in declares (after 3 check_block).
-Definition certificate_lambda : expr := Eval vm_compute in declares (after 4 check_block).
-Definition proof_lambda : expr := Eval vm_compute in declares (after 5 check_block).
-Definition check_scope : scope := Eval vm_compute in scope_of guarded_check_function.
+Definition check_scope : scope := Eval vm_compute in scope_of check_tree.
+Definition defer_type_lambda : expr := Eval vm_compute in declares (after 5 guard_block).
+Definition defer_types_lambda : expr := Eval vm_compute in declares (after 6 guard_block).
+Definition defer_term_lambda : expr := Eval vm_compute in declares (after 7 guard_block).
+Definition defer_terms_lambda : expr := Eval vm_compute in declares (after 8 guard_block).
+Definition defer_certificate_lambda : expr := Eval vm_compute in declares (after 9 guard_block).
+Definition defer_proposition_lambda : expr := Eval vm_compute in declares (after 10 guard_block).
+Definition defer_proof_lambda : expr := Eval vm_compute in declares (after 11 guard_block).
+Definition visit_type_lambda : expr := Eval vm_compute in declares (after 12 guard_block).
+Definition visit_term_lambda : expr := Eval vm_compute in declares (after 13 guard_block).
+Definition visit_certificate_lambda : expr := Eval vm_compute in declares (after 14 guard_block).
+Definition visit_proposition_lambda : expr := Eval vm_compute in declares (after 15 guard_block).
+Definition visit_proof_lambda : expr := Eval vm_compute in declares (after 16 guard_block).
+Definition whole_lambda : expr := Eval vm_compute in declares (after 17 guard_block).
 
-(* A recursive generic lambda in a function of the scope sc: its body on a self,
-   and the function that is its own self. *)
-Definition walk_in (sc : scope) (refuse : platform) (env : environment) (e : expr) (self : list rv -> exec rv) (args : list rv) : exec rv :=
+(* A lambda of a function of the scope sc, as the evaluator runs it. *)
+Definition lambda_run (sc : scope) (refuse : platform) (env : environment) (e : expr) (args : list rv) : exec rv :=
   match e with
-  | ELambda _ (_ :: qs) r body =>
+  | ELambda _ ps r body =>
       match result_of kernel_names sc r with
-      | Some kind => closure kernel_names kernel_global kernel_layout refuse kernel_tables (kernel refuse) sc kind qs body (("self", BFun self) :: env)%list args
+      | Some kind => closure kernel_names kernel_global kernel_layout refuse kernel_tables (kernel refuse) sc kind ps body env args
       | None => undefined end
   | _ => undefined end.
-Definition walk_once := walk_in check_scope.
-Definition walk (refuse : platform) (env : environment) (e : expr) : list rv -> exec rv := recursive (walk_once refuse env e).
 
-(* A function that answers alike however deep its calls go. *)
-Definition alike_at_depths (F : list rv -> exec rv) : Prop :=
-  forall (near far : nat) args, (near <= far)%nat -> follows (fun _ => True) near far (F args) (F args).
-Definition steady_names (env : environment) : Prop := Forall (fun x => match snd x with BFun F => alike_at_depths F | _ => True end) env.
-Lemma steady_same : forall env near far, steady_names env -> near <= far -> same_names (fun _ => True) near far env env.
-Proof.
-  intros env near far S L. induction S as [|[x b] env B S IH]; [constructor|]. constructor; [|exact IH].
-  split; [reflexivity|]. cbn [snd] in *. destruct b; try reflexivity. intros args. apply B, L.
-Qed.
-Lemma walk_uniform : forall sc refuse env e, clean_expr e = true -> steady_names env -> uniform (walk_in sc refuse env e).
-Proof.
-  intros sc refuse env e C S near far L self self' H args. unfold walk_in.
-  destruct e as [| | | | | | | | | | | | | | | | | | | |cs [|x qs] r b| |]; try apply follows_undefined.
-  destruct (result_of _ _ _) as [k|]; [|apply follows_undefined].
-  apply (follows_closure refuse (fun _ => True) (fun _ _ _ _ _ => Logic.I) (fun _ _ => Logic.I) near far).
-  - apply (proj1 (proj2 (syntax_follows refuse (fun _ => True) (fun _ _ _ _ _ => Logic.I) (fun _ _ => Logic.I) near far L kernel_names kernel_global kernel_layout kernel_tables
-      (kernel refuse) (kernel refuse) (fun i bs => kernel_follows refuse (fun _ => True) (fun _ _ _ _ _ => Logic.I) (fun _ _ => Logic.I) near far i bs L)))).
-  - exact C.
-  - apply same_cons; [exact H | exact (steady_same env near far S L)].
-Qed.
-Lemma walk_alike : forall refuse env e, clean_expr e = true -> steady_names env -> alike_at_depths (walk refuse env e).
-Proof.
-  intros refuse env e C S near far args L. apply (follows_recursive (fun _ => True) near far L). exact (walk_uniform check_scope refuse env e C S near far L).
-Qed.
-(* A walk ends as its body does on the walk. Its self dropped, it takes one argument. *)
-Definition runs (refuse : platform) (env : environment) (e : expr) (F : list rv -> exec rv) : Prop :=
-  forall a M n P X, pure (walk_once refuse env e F [a]) M n P X -> pure (F [a]) M n P X.
-Lemma walk_runs : forall refuse env e, clean_expr e = true -> steady_names env -> runs refuse env e (walk refuse env e).
-Proof. intros refuse env e C S a M n P X H. apply wp_recursive; [exact (walk_uniform check_scope refuse env e C S) | exact H]. Qed.
-
-(* The parameters of `check`. *)
+(* The parameters of `check`, its five vectors in the cells from a on, and the
+   lambdas declared so far, the last one first. *)
 Definition arguments (c p e l : place) : environment :=
   [("limits", BRef (RClass C_CoreLimits) l); ("proof", BRef (RClass C_ProofTerm) e); ("proposition", BRef (RClass C_Proposition) p);
-   ("context", BRef (RClass C_Context) c)]%list.
+   ("context", BRef (RClass C_Context) c)].
+Definition vectors (a : nat) (c p e l : place) : environment :=
+  [("proofs", BObj (RVec RPtr) (at_cell (S (S (S (S a)))))); ("propositions", BObj (RVec RPtr) (at_cell (S (S (S a)))));
+   ("certificates", BObj (RVec RPtr) (at_cell (S (S a)))); ("terms", BObj (RVec RPtr) (at_cell (S a))); ("types", BObj (RVec RPtr) (at_cell a))]
+  ++ arguments c p e l.
+Definition named (fs : list (string * (list rv -> exec rv))) (env : environment) : environment :=
+  map (fun f => (fst f, BFun (snd f))) fs ++ env.
 
-(* What a walk does: it answers `answer a` of the object of a. *)
-Definition walks_one {A} (F : list rv -> exec rv) (object : A -> value) (answer : A -> bool) (a : A) : Prop :=
-  forall q M0 M n, fetch M0 q = Some (object a) -> extends M0 M -> below n M -> pure (F [RLoc q]) M n (yields (VBool (answer a))) nothing.
-Definition walks {A} (F : list rv -> exec rv) (object : A -> value) (answer : A -> bool) : Prop := forall a, walks_one F object answer a.
-Lemma walks_box : forall A (F : list rv -> exec rv) (object : A -> value) answer, walks F object answer -> forall o, in_box (walks_one F object answer) o.
-Proof. intros A F object answer H [a|]; [exact (H a) | exact Logic.I]. Qed.
-
-(* The body of a walk, computed from its tree. *)
-Ltac enter_walk R :=
-  apply R;
-  lazymatch goal with |- pure (walk_once ?refuse ?env ?e ?self [?a]) ?M ?n ?P ?X =>
-    let b := constr:(fun x => walk_once refuse env e self [x]) in
-    let r := eval residual in b in let r := eval cbv beta in (r a) in change (pure r M n P X) end;
-  repeat bind; unfold pure.
-(* A call of a walk of which the specification is known. *)
-Ltac walk_call H :=
-  eapply wp_pure; [eapply H; [known_tac | cbn [memory]; extends_tac | below_tac]
-    | let n := fresh "n" in let r := fresh "r" in let L := fresh "L" in let Y := fresh "Y" in
-      intros n r L Y; unfold yields in Y; subst r; cbv beta iota
-    | let N := fresh in intros ? ? ? N; destruct N].
-
-(* `for (const T& x : xs) if (!walk(x)) return false;` *)
-Lemma every_answer : forall A (answer : A -> bool) ts i a, nth_error ts i = Some a -> answer a = false -> forallb answer ts = false.
-Proof.
-  intros A answer ts i a. revert i. induction ts as [|b ts IH]; intros [|i] H F; try discriminate; cbn [nth_error forallb] in *.
-  - injection H as ->. rewrite F. reflexivity.
-  - rewrite (IH i H F). apply andb_false_r.
-Qed.
-Lemma first_answers : forall A (answer : A -> bool) ts i a,
-  nth_error ts i = Some a -> forallb answer (firstn i ts) = true -> answer a = true -> forallb answer (firstn (S i) ts) = true.
-Proof.
-  intros A answer ts i a. revert i. induction ts as [|b ts IH]; intros [|i] H F G; try discriminate; cbn [nth_error] in *.
-  - injection H as ->. cbn [firstn forallb]. rewrite G. reflexivity.
-  - rewrite firstn_cons in *. cbn [forallb] in *. apply andb_prop in F as [F1 F2]. rewrite F1. exact (IH i H F2 G).
-Qed.
-Lemma wp_refer : forall A refuse layout t p v (k : place -> exec A) (Q : state -> A -> Prop) E s,
-  fetch (memory s) p = Some v -> has_type t v = true -> wp (k p) Q E s -> wp (bind_reference refuse layout t (RLoc p) k) Q E s.
-Proof.
-  intros A refuse layout t p v k Q E s F T H. unfold bind_reference. destruct t; try exact H; apply wp_chain; (eapply wp_peek; [exact F|]); rewrite T; exact H.
-Qed.
-Lemma wp_each_walked : forall A (object : A -> value) (answer : A -> bool) refuse layout u t ts p M0 M n body (Q : state -> control -> Prop) E,
-  fetch M0 p = Some (VVec t (map object ts)) -> extends M0 M -> (forall a, has_type u (object a) = true) ->
-  (forall a q m (K : state -> control -> Prop), In a ts -> fetch M0 q = Some (object a) -> n <= m ->
-     (forall m', m <= m' -> answer a = true -> K (State M m') CNext) ->
-     (forall m', m <= m' -> answer a = false -> K (State M m') (CReturn (RVal (VBool false)))) -> wp (body q) K E (State M m)) ->
-  (forall m, n <= m -> forallb answer ts = true -> Q (State M m) CNext) ->
-  (forall m, n <= m -> forallb answer ts = false -> Q (State M m) (CReturn (RVal (VBool false)))) ->
-  wp (ps <- elements (RLoc p) ; for_each ps (fun q => bind_reference refuse layout u (RLoc q) body)) Q E (State M n).
-Proof.
-  intros A object answer refuse layout u t ts p M0 M n body Q E F X T Hbody Hend Hstop.
-  apply (wp_each_element (fun i s => exists m, s = State M m /\ n <= m /\ forallb answer (firstn i ts) = true) M0 p t (map object ts)); [exact F | exact X | | | ].
-  - exists n. repeat split; lia.
-  - intros i v q s Hi Fq _ (m & -> & Hm & G). rewrite nth_error_map in Hi. destruct (nth_error ts i) as [a|] eqn:Ea; [|discriminate]. injection Hi as <-.
-    eapply wp_refer; [cbn [memory]; exact (fetch_extends M0 M q _ Fq X) | apply T |].
-    apply (Hbody a q m); [exact (nth_error_In _ _ Ea) | exact Fq | exact Hm | | ]; intros m' Hm' Aa.
-    + exists m'. split; [reflexivity | split; [lia | exact (first_answers _ _ _ _ _ Ea G Aa)]].
-    + apply Hstop; [lia | exact (every_answer _ _ _ _ _ Ea Aa)].
-  - intros s (m & -> & Hm & G). rewrite length_map, firstn_all in G. exact (Hend m Hm G).
-Qed.
-
-(* A Box is whole when `get_if` finds an object in it that the walk passes. *)
-Lemma box_get_if_spec : forall refuse o p M0 M n,
-  fetch M0 p = Some (enc_box o) -> extends M0 M -> below n M ->
-  pure (kernel refuse (ltac:(function_number "kernel/include/cppl/kernel/box.hpp" "Box::get_if" 0)) [RLoc p]) M n
-    (fun r => exists a, r = RVal (VPtr a) /\ match o, a with Some v, Some q => fetch M0 q = Some v | None, None => True | _, _ => False end) nothing.
-Proof.
-  intros refuse o p M0 M n F X B. unfold enc_box in F. destruct o as [v|]; enter; go; leave.
-  - eexists (Some _). split; [reflexivity | assumption].
-  - exists None. split; [reflexivity | exact Logic.I].
-Qed.
-Definition boxed_lambda : expr := Eval vm_compute in match proposition_lambda with ELambda _ _ _ b => declares b | _ => ENull end.
-Ltac boxed_code refuse F p :=
-  let t := constr:(match boxed_lambda with ELambda _ qs r body => match result_of kernel_names check_scope r with
-    | Some kind => closure kernel_names kernel_global kernel_layout refuse kernel_tables (kernel refuse) check_scope kind qs body [("self", BFun F)]%list [RLoc p]
-    | None => undefined end | _ => undefined end) in
-  let t := eval residual in t in exact t.
-Lemma boxed_run : forall A refuse (F : list rv -> exec rv) (object : A -> value) (answer : A -> bool) o p M0 M n (Q : state -> rv -> Prop) E,
-  fetch M0 p = Some (match o with Some a => box (object a) | None => empty_box end) -> extends M0 M -> below n M ->
-  in_box (walks_one F object answer) o ->
-  (forall n', n <= n' -> Q (State M n') (RVal (VBool match o with Some a => answer a | None => false end))) ->
-  wp (ltac:(boxed_code refuse F p)) Q E (State M n).
-Proof.
-  intros A refuse F object answer o p M0 M n Q E Fp X B H K.
-  assert (Fo : fetch M0 p = Some (enc_box (option_map object o))) by (destruct o; exact Fp).
-  go. eapply wp_pure; [eapply box_get_if_spec; [exact Fo | exact X | exact B] | | intros ? ? ? []].
-  intros n1 r L1 (a & -> & G). destruct o as [b|], a as [q|]; cbn [option_map in_box] in *; try contradiction; go.
-  - walk_call H. go. apply K. lia.
-  - apply K. lia.
-Qed.
-
-(* One fact of linear arithmetic: a proposition and a Box of evidence. *)
-Definition enc_any_fact (f : any_prop * option any_evid) : value :=
-  VObj C_ArithmeticFact [(F_proposition, enc_any_prop (fst f));
-    (F_evidence, match snd f with Some held => box (VObj C_ProofTerm [(F_node, enc_any_evid_node held)]) | None => empty_box end)].
-Definition walk_fact (f : any_prop * option any_evid) : bool :=
-  walk_prop (fst f) && match snd f with Some held => walk_evid held | None => false end.
-
-(* Decisions already taken, in the answer of a tree. *)
-Ltac answers := unfold walk_fact in *; repeat match goal with D : ?b = true |- context [?b] => rewrite D | D : ?b = false |- context [?b] => rewrite D end;
-  rewrite ?andb_true_r, ?andb_false_r; reflexivity.
-(* One step of a walk's body: a call of a walk, the test of a Box, a loop over a
-   vector of objects, or a step of the machine. *)
-Ltac walk_known :=
-  lazymatch goal with |- wp (?F [RLoc _]) _ _ _ => match goal with H : walks F _ _ |- _ => walk_call H | H : walks_one F _ _ _ |- _ => walk_call H end end.
-Ltac walk_box_as F object answer held :=
-  eapply (boxed_run _ _ F object answer); [known_tac | cbn [memory]; extends_tac | below_tac | held | intros ? ?; cbv beta iota].
-Ltac walk_box :=
-  let class := constr:(C_Box) in
-  lazymatch goal with |- wp (bind_reference _ _ (RClass class) (RLoc _) ?body) _ _ _ =>
-    match goal with
-    | H : in_box (fun a => walks_one ?F ?object ?answer a) _ |- _ => lazymatch body with context [F] => walk_box_as F object answer ltac:(exact H) end
-    | H : walks ?F ?object ?answer |- _ => lazymatch body with context [F] => walk_box_as F object answer ltac:(apply (walks_box _ _ _ _ H)) end
-    end end.
-Ltac walk_vector object answer :=
-  lazymatch goal with |- wp (chain (elements (RLoc ?p)) _) _ _ (State ?M ?n) =>
-    let b := base_place p in
-    match goal with F : fetch ?M1 b = Some _ |- _ =>
-      eapply (wp_each_walked _ object answer _ _ _ _ _ p M1); [fetch_tac | extends_tac | intros ?; reflexivity | | | ] end end;
-  [ let a := fresh "a" in let q := fresh "q" in let m := fresh "m" in let K := fresh "K" in let I := fresh "In" in let F := fresh "F" in let L := fresh "L" in
-    let KT := fresh "KT" in let KF := fresh "KF" in
-    intros a q m K I F L KT KF;
-    try match goal with H : Forall _ ?ts, J : In a ?ts |- _ => let W := fresh "W" in pose proof (proj1 (Forall_forall _ _) H a J) as W; cbv beta in W end
-  | let m := fresh "m" in let L := fresh "L" in let D := fresh "D" in intros m L D
-  | let m := fresh "m" in let L := fresh "L" in let D := fresh "D" in intros m L D ].
-Ltac walk_loop :=
-  first [walk_vector enc_any_type walk_type | walk_vector enc_any_term walk_term | walk_vector enc_any_fact walk_fact].
-Ltac walk_done :=
-  match goal with
-  | KT : forall m, _ -> _ = true -> ?K (State _ m) CNext |- ?K _ CNext => apply KT; [lia | first [assumption | answers]]
-  | KF : forall m, _ -> _ = false -> ?K (State _ m) (CReturn _) |- ?K _ (CReturn _) => apply KF; [lia | first [assumption | answers]]
+(* The body of a lambda, computed from its tree. *)
+Ltac enter_lambda :=
+  lazymatch goal with
+  | |- wp (lambda_run ?sc ?refuse ?env ?e [?x]) ?Q ?E ?s =>
+      let b := constr:(fun y => lambda_run sc refuse env e [y]) in
+      let r := eval residual in b in let r := eval cbv beta in (r x) in change (wp r Q E s)
+  | |- wp (lambda_run ?sc ?refuse ?env ?e []) ?Q ?E ?s =>
+      let r := eval residual in (lambda_run sc refuse env e []) in change (wp r Q E s)
   end.
-Ltac walk_on := repeat first [walk_known | walk_box | walk_loop | step | split_if | walk_done].
-Ltac answered := leave; f_equal; f_equal; answers.
+(* A function of the guard on the store of its caller, and on its argument. *)
+Ltac guard_start :=
+  apply does_framed; [lia | assumption | ];
+  let K := fresh "K" in let n := fresh "n" in let Q := fresh "Q" in let E := fresh "E" in
+  intros K n Q E Wt B La HQ HE;
+  pose proof (Waiting_extends _ _ _ _ _ _ Wt) as Xt.
+Ltac refer := eapply wp_refer; [cbn [memory]; fetch_tac | reflexivity |].
+(* The answer of a function of the guard, its relation to what waits left to show. *)
+Ltac answer_here :=
+  lazymatch goal with HQ : forall K' n' r ans' wt', kept _ _ _ K' -> _ -> _ -> _ -> _ -> ?Q _ r |- ?Q (State ?K ?n) ?r =>
+    lazymatch goal with W : Waiting _ _ _ ?ans ?wt K |- _ => apply (HQ K n r ans wt); [kept_tac | lia | below_tac | exact W | ] end end.
 
-Section TypeWalk.
-Variables (refuse : platform) (c p e l : place) (whole_type : list rv -> exec rv).
-Hypothesis Run : runs refuse (arguments c p e l) type_lambda whole_type.
-Theorem type_walk : walks whole_type enc_any_type walk_type.
+(* A loop over the objects Xs of a vector that leaves each of them waiting:
+   what waits after i of them. *)
+Definition each_time {A} (count : nat) (M : heap) (a : nat) (T K : heap) (n : nat) (walk : A -> bool) (size : A -> nat) (Xs : list A)
+    (ans : bool) (wt : nat) (i : nat) (s : state) : Prop :=
+  exists K' n', s = State (T ++ K') n' /\ kept count a K K' /\ n <= n' /\ below n' K' /\
+    Waiting count M a (ans && forallb walk (firstn i Xs)) (wt + list_sum (map size (firstn i Xs))) K'.
+Lemma forallb_firstn_next : forall A (f : A -> bool) xs i x, nth_error xs i = Some x -> forallb f (firstn (S i) xs) = forallb f (firstn i xs) && f x.
+Proof. intros A f xs i x H. rewrite (firstn_next _ xs i x H), forallb_app. cbn [forallb]. rewrite andb_true_r. reflexivity. Qed.
+Lemma sum_firstn_next : forall A (f : A -> nat) xs i x, nth_error xs i = Some x ->
+  list_sum (map f (firstn (S i) xs)) = list_sum (map f (firstn i xs)) + f x.
+Proof. intros A f xs i x H. rewrite (firstn_next _ xs i x H), map_app, list_sum_app. cbn [map list_sum fold_right]. lia. Qed.
+Lemma forallb_false_at : forall A (f : A -> bool) xs i x, nth_error xs i = Some x -> f x = false -> forallb f xs = false.
 Proof.
-  intros T. induction T as [w s | i ts H | k ts H | F |] using raw_type_ind'; intros q M0 M n Fq X B; unfold enc_any_type in Fq; cbn [enc_any_type_node walk_type] in *.
-  all: enter_walk Run; walk_on; answered.
+  intros A f xs. induction xs as [|y xs IH]; intros [|i] x H G; try discriminate H; cbn [nth_error forallb] in *.
+  - injection H as ->. rewrite G. reflexivity.
+  - rewrite (IH i x H G). apply andb_false_r.
 Qed.
-End TypeWalk.
-
-Section TermWalk.
-Variables (refuse : platform) (c p e l : place) (whole_type whole_term : list rv -> exec rv).
-Hypothesis Types : walks whole_type enc_any_type walk_type.
-Hypothesis Run : runs refuse (("whole_type", BFun whole_type) :: arguments c p e l)%list term_lambda whole_term.
-Theorem term_walk : walks whole_term enc_any_term walk_term.
+Lemma each_time_first : forall A count M a T K n (walk : A -> bool) size Xs ans wt,
+  below n K -> Waiting count M a ans wt K -> each_time count M a T K n walk size Xs ans wt 0 (State (T ++ K) n).
 Proof.
-  intros t. induction t as [i | w s v | d ts H | o w s ts H | D i ts H | D ts H | F b | o T ts H |] using any_term_ind';
-    intros q M0 M n Fq X B; unfold enc_any_term in Fq; cbn [enc_any_term_node walk_term] in *.
-  all: enter_walk Run; walk_on; answered.
+  intros A count M a T K n walk size Xs ans wt B W. exists K, n. split; [reflexivity | split; [apply kept_same | split; [lia | split; [exact B|]]]].
+  cbn [firstn forallb map list_sum fold_right]. rewrite andb_true_r, Nat.add_0_r. exact W.
 Qed.
-End TermWalk.
-
-Section PropositionWalk.
-Variables (refuse : platform) (c p e l : place) (whole_type whole_term whole_proposition : list rv -> exec rv).
-Hypothesis Types : walks whole_type enc_any_type walk_type.
-Hypothesis Terms : walks whole_term enc_any_term walk_term.
-Hypothesis Run : runs refuse (("whole_term", BFun whole_term) :: ("whole_type", BFun whole_type) :: arguments c p e l)%list proposition_lambda whole_proposition.
-Theorem proposition_walk : walks whole_proposition enc_any_prop walk_prop.
+Lemma each_time_next : forall A count M a T K n (walk : A -> bool) size Xs ans wt i X K' n',
+  nth_error Xs i = Some X -> kept count a K K' -> n <= n' -> below n' K' ->
+  Waiting count M a (ans && forallb walk (firstn i Xs) && walk X) (wt + list_sum (map size (firstn i Xs)) + size X) K' ->
+  each_time count M a T K n walk size Xs ans wt (S i) (State (T ++ K') n').
 Proof.
-  intros P. induction P as [T a b | T B IH | A B IHA IHB | A B IHA IHB | A B IHA IHB | | T B IH |] using any_prop_ind';
-    intros q M0 M n Fq X B0; unfold enc_any_prop in Fq; cbn [enc_any_prop_node walk_prop] in *.
-  all: enter_walk Run; walk_on; answered.
+  intros A count M a T K n walk size Xs ans wt i X K' n' NX Kp Ln Bn Wn. exists K', n'.
+  split; [reflexivity | split; [exact Kp | split; [exact Ln | split; [exact Bn|]]]].
+  rewrite (forallb_firstn_next _ walk Xs i X NX), (sum_firstn_next _ size Xs i X NX), andb_assoc, Nat.add_assoc. exact Wn.
 Qed.
-End PropositionWalk.
+(* The loop itself, at a store whose upper cells are those of the function. *)
+Ltac each_start walk size Xs :=
+  framed;
+  lazymatch goal with
+  | W : Waiting ?count ?M ?a ?ans ?wt ?K |- wp (chain (elements (RLoc ?q)) _) _ _ (State (?T ++ ?K) ?n) =>
+      eapply (wp_each_element (each_time count M a T K n walk size Xs ans wt) M q);
+      [fetch_tac | cbn [memory app]; extends_tac | apply each_time_first; [below_tac | assumption] | | ]
+  end.
 
-Section CertificateWalk.
-Variables (refuse : platform) (c p e l : place) (whole_type whole_term whole_proposition whole_certificate : list rv -> exec rv).
-Hypothesis Run : runs refuse (("whole_proposition", BFun whole_proposition) :: ("whole_term", BFun whole_term) :: ("whole_type", BFun whole_type) :: arguments c p e l)%list
-  certificate_lambda whole_certificate.
-Theorem certificate_walk : walks whole_certificate enc_any_certificate walk_certificate.
+(* The end of one turn of such a loop: the object X is left waiting too. *)
+Ltac each_next NX :=
+  lazymatch goal with
+  | |- each_time ?count ?M ?a ?T ?K ?n ?walk ?size ?Xs ?ans ?wt (S ?i) _ =>
+      eapply (each_time_next _ count M a T K n walk size Xs ans wt i); [exact NX | kept_tac | lia | below_tac | ]
+  end.
+
+Section Walks.
+Variables (refuse : platform) (c p e l : place) (M : heap) (a : nat).
+Hypothesis Low : below a M.
+
+(* The seven that leave waiting what they are given. *)
+Lemma defer_type_spec :
+  defers_one 5 M a (lambda_run check_scope refuse (vectors a c p e l) defer_type_lambda) enc_any_type walk_type variants_type.
+Proof. intros X q ans wt Fq. guard_start. enter_lambda. refer. guard_loop. answer_done. Qed.
+Lemma defer_types_spec : forall D1,
+  defers_all 5 M a (lambda_run check_scope refuse (named [("defer_type", D1)] (vectors a c p e l)) defer_types_lambda)
+    enc_any_type walk_type variants_type.
 Proof.
-  intros k. induction k as [ms | ts z a b IHa IHb | i a b IHa IHb |] using any_certificate_ind';
-    intros q M0 M n Fq X B; unfold enc_any_certificate in Fq; cbn [enc_any_certificate_node walk_certificate] in *.
-  all: enter_walk Run; walk_on; answered.
+  intros D1 t Xs q ans wt Fq. guard_start. enter_lambda. refer. guard_loop. each_start walk_type variants_type Xs.
+  - intros i v q0 s Nv Fv Rq (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite nth_error_map in Nv.
+    destruct (nth_error Xs i) as [X|] eqn:NX; [|discriminate Nv]. injection Nv as <-.
+    cbn [app]. pose proof (Waiting_extends _ _ _ _ _ _ Wn) as Xn. refer. guard_loop.
+    eapply (each_time_next _ 5 M a [] K n); [exact NX | kept_tac | lia | below_tac | eassumption].
+  - intros s (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite length_map, firstn_all in Wn. cbn [app]. guard_loop. answer_done.
 Qed.
-End CertificateWalk.
-
-Section ProofWalk.
-Variables (refuse : platform) (c p e l : place) (whole_type whole_term whole_proposition whole_certificate whole_proof : list rv -> exec rv).
-Hypothesis Types : walks whole_type enc_any_type walk_type.
-Hypothesis Terms : walks whole_term enc_any_term walk_term.
-Hypothesis Props : walks whole_proposition enc_any_prop walk_prop.
-Hypothesis Certificates : walks whole_certificate enc_any_certificate walk_certificate.
-Hypothesis Run : runs refuse (("whole_certificate", BFun whole_certificate) :: ("whole_proposition", BFun whole_proposition) :: ("whole_term", BFun whole_term)
-  :: ("whole_type", BFun whole_type) :: arguments c p e l)%list proof_lambda whole_proof.
-Theorem proof_walk : walks whole_proof enc_any_evid walk_evid.
+Lemma defer_term_spec : forall D1 D2,
+  defers_one 5 M a (lambda_run check_scope refuse (named [("defer_types", D2); ("defer_type", D1)] (vectors a c p e l)) defer_term_lambda)
+    enc_any_term walk_term variants_term.
+Proof. intros D1 D2 X q ans wt Fq. guard_start. enter_lambda. refer. guard_loop. answer_done. Qed.
+Lemma defer_terms_spec : forall D1 D2 D3,
+  defers_all 5 M a
+    (lambda_run check_scope refuse (named [("defer_term", D3); ("defer_types", D2); ("defer_type", D1)] (vectors a c p e l)) defer_terms_lambda)
+    enc_any_term walk_term variants_term.
 Proof.
-  intros x. induction x as [ | T a IHa | P a t IHa | k | P a IHa | P a b IHa IHb | T x y C a b IHa IHb
-                 | T d t f P a b IHa IHb | fs k IH | a b IHa IHb | P a r IHa | a r IHa | P a b d IHa IHb IHd
-                 | a IHa | T a b IHa IHb | T t P a IHa | P a b IHa IHb | k ts | k ts | ] using any_evid_ind';
-    intros q M0 M n Fq X B; unfold enc_any_evid in Fq; cbn [enc_any_evid_node walk_evid] in *.
-  all: enter_walk Run; walk_on; answered.
+  intros D1 D2 D3 t Xs q ans wt Fq. guard_start. enter_lambda. refer. guard_loop. each_start walk_term variants_term Xs.
+  - intros i v q0 s Nv Fv Rq (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite nth_error_map in Nv.
+    destruct (nth_error Xs i) as [X|] eqn:NX; [|discriminate Nv]. injection Nv as <-.
+    cbn [app]. pose proof (Waiting_extends _ _ _ _ _ _ Wn) as Xn. refer. guard_loop.
+    eapply (each_time_next _ 5 M a [] K n); [exact NX | kept_tac | lia | below_tac | eassumption].
+  - intros s (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite length_map, firstn_all in Wn. cbn [app]. guard_loop. answer_done.
 Qed.
-End ProofWalk.
+Lemma defer_certificate_spec : forall D1 D2 D3 D4,
+  defers_box 5 M a
+    (lambda_run check_scope refuse (named [("defer_terms", D4); ("defer_term", D3); ("defer_types", D2); ("defer_type", D1)] (vectors a c p e l))
+       defer_certificate_lambda)
+    enc_any_certificate walk_certificate variants_certificate.
+Proof. intros D1 D2 D3 D4 o q ans wt Fq. guard_start. enter_lambda. destruct o as [X|]; refer; guard_loop; answer_done. Qed.
+Lemma defer_proposition_spec : forall D1 D2 D3 D4 D5,
+  defers_box 5 M a
+    (lambda_run check_scope refuse
+       (named [("defer_certificate", D5); ("defer_terms", D4); ("defer_term", D3); ("defer_types", D2); ("defer_type", D1)] (vectors a c p e l))
+       defer_proposition_lambda)
+    enc_any_prop walk_prop variants_prop.
+Proof. intros D1 D2 D3 D4 D5 o q ans wt Fq. guard_start. enter_lambda. destruct o as [X|]; refer; guard_loop; answer_done. Qed.
+Lemma defer_proof_spec : forall D1 D2 D3 D4 D5 D6,
+  defers_box 5 M a
+    (lambda_run check_scope refuse
+       (named [("defer_proposition", D6); ("defer_certificate", D5); ("defer_terms", D4); ("defer_term", D3); ("defer_types", D2); ("defer_type", D1)]
+          (vectors a c p e l))
+       defer_proof_lambda)
+    enc_any_evid walk_evid variants_evid.
+Proof. intros D1 D2 D3 D4 D5 D6 o q ans wt Fq. guard_start. enter_lambda. destruct o as [X|]; refer; guard_loop; answer_done. Qed.
 
-(* The names in the body of `check` after its five declarations: each walk is
-   declared among those before it. *)
-Definition check_names (whole_type whole_term whole_proposition whole_certificate whole_proof : list rv -> exec rv) (c p e l : place) : environment :=
-  (("whole_proof", BFun whole_proof) :: ("whole_certificate", BFun whole_certificate) :: ("whole_proposition", BFun whole_proposition)
-    :: ("whole_term", BFun whole_term) :: ("whole_type", BFun whole_type) :: arguments c p e l)%list.
-Definition declared_names (refuse : platform) (c p e l : place) : environment :=
-  let env := arguments c p e l in
-  let env := (("whole_type", BFun (walk refuse env type_lambda)) :: env)%list in
-  let env := (("whole_term", BFun (walk refuse env term_lambda)) :: env)%list in
-  let env := (("whole_proposition", BFun (walk refuse env proposition_lambda)) :: env)%list in
-  let env := (("whole_certificate", BFun (walk refuse env certificate_lambda)) :: env)%list in
-  (("whole_proof", BFun (walk refuse env proof_lambda)) :: env)%list.
-Theorem declared_walks : forall refuse c p e l, exists whole_type whole_term whole_proposition whole_certificate whole_proof,
-  declared_names refuse c p e l = check_names whole_type whole_term whole_proposition whole_certificate whole_proof c p e l /\
-  walks whole_proposition enc_any_prop walk_prop /\ walks whole_proof enc_any_evid walk_evid.
+(* The five that take one variant apart, given what the seven do. *)
+Definition defers_known (D1 D2 D3 D4 D5 D6 D7 : list rv -> exec rv) : Prop :=
+  defers_one 5 M a D1 enc_any_type walk_type variants_type /\ defers_all 5 M a D2 enc_any_type walk_type variants_type /\
+  defers_one 5 M a D3 enc_any_term walk_term variants_term /\ defers_all 5 M a D4 enc_any_term walk_term variants_term /\
+  defers_box 5 M a D5 enc_any_certificate walk_certificate variants_certificate /\ defers_box 5 M a D6 enc_any_prop walk_prop variants_prop /\
+  defers_box 5 M a D7 enc_any_evid walk_evid variants_evid.
+Definition deferring (D1 D2 D3 D4 D5 D6 D7 : list rv -> exec rv) : list (string * (list rv -> exec rv)) :=
+  [("defer_proof", D7); ("defer_proposition", D6); ("defer_certificate", D5); ("defer_terms", D4); ("defer_term", D3); ("defer_types", D2);
+   ("defer_type", D1)].
+Lemma visit_type_spec : forall D1 D2 D3 D4 D5 D6 D7, defers_known D1 D2 D3 D4 D5 D6 D7 ->
+  visits 5 M a (lambda_run check_scope refuse (named (deferring D1 D2 D3 D4 D5 D6 D7) (vectors a c p e l)) visit_type_lambda)
+    enc_any_type walk_type variants_type.
 Proof.
-  intros refuse c p e l.
-  assert (S0 : steady_names (arguments c p e l)) by (repeat constructor).
-  assert (R1 : runs refuse (arguments c p e l) type_lambda (walk refuse (arguments c p e l) type_lambda)) by (apply walk_runs; [reflexivity | exact S0]).
-  assert (A1 : alike_at_depths (walk refuse (arguments c p e l) type_lambda)) by (apply walk_alike; [reflexivity | exact S0]).
-  pose proof (type_walk refuse c p e l _ R1) as W1.
-  set (T := walk refuse (arguments c p e l) type_lambda) in *.
-  set (env1 := (("whole_type", BFun T) :: arguments c p e l)%list).
-  assert (S1 : steady_names env1) by (constructor; [exact A1 | exact S0]).
-  assert (R2 : runs refuse env1 term_lambda (walk refuse env1 term_lambda)) by (apply walk_runs; [reflexivity | exact S1]).
-  assert (A2 : alike_at_depths (walk refuse env1 term_lambda)) by (apply walk_alike; [reflexivity | exact S1]).
-  pose proof (term_walk refuse c p e l T _ W1 R2) as W2.
-  set (t := walk refuse env1 term_lambda) in *.
-  set (env2 := (("whole_term", BFun t) :: env1)%list).
-  assert (S2 : steady_names env2) by (constructor; [exact A2 | exact S1]).
-  assert (R3 : runs refuse env2 proposition_lambda (walk refuse env2 proposition_lambda)) by (apply walk_runs; [reflexivity | exact S2]).
-  assert (A3 : alike_at_depths (walk refuse env2 proposition_lambda)) by (apply walk_alike; [reflexivity | exact S2]).
-  pose proof (proposition_walk refuse c p e l T t _ W1 W2 R3) as W3.
-  set (P := walk refuse env2 proposition_lambda) in *.
-  set (env3 := (("whole_proposition", BFun P) :: env2)%list).
-  assert (S3 : steady_names env3) by (constructor; [exact A3 | exact S2]).
-  assert (R4 : runs refuse env3 certificate_lambda (walk refuse env3 certificate_lambda)) by (apply walk_runs; [reflexivity | exact S3]).
-  assert (A4 : alike_at_depths (walk refuse env3 certificate_lambda)) by (apply walk_alike; [reflexivity | exact S3]).
-  pose proof (certificate_walk refuse c p e l T t P _ R4) as W4.
-  set (k := walk refuse env3 certificate_lambda) in *.
-  set (env4 := (("whole_certificate", BFun k) :: env3)%list).
-  assert (S4 : steady_names env4) by (constructor; [exact A4 | exact S3]).
-  assert (R5 : runs refuse env4 proof_lambda (walk refuse env4 proof_lambda)) by (apply walk_runs; [reflexivity | exact S4]).
-  pose proof (proof_walk refuse c p e l T t P k _ W1 W2 W3 W4 R5) as W5.
-  exists T, t, P, k, (walk refuse env4 proof_lambda). split; [reflexivity | split; [exact W3 | exact W5]].
+  intros D1 D2 D3 D4 D5 D6 D7 (H1 & H2 & H3 & H4 & H5 & H6 & H7) X q ans wt Fq. guard_start. enter_lambda. refer.
+  destruct X; unfold enc_any_type in Fq; cbn [enc_any_type_node] in Fq; guard_loop; answer_done.
+Qed.
+Lemma visit_term_spec : forall D1 D2 D3 D4 D5 D6 D7 V1, defers_known D1 D2 D3 D4 D5 D6 D7 ->
+  visits 5 M a
+    (lambda_run check_scope refuse (named (("visit_type", V1) :: deferring D1 D2 D3 D4 D5 D6 D7) (vectors a c p e l)) visit_term_lambda)
+    enc_any_term walk_term variants_term.
+Proof.
+  intros D1 D2 D3 D4 D5 D6 D7 V1 (H1 & H2 & H3 & H4 & H5 & H6 & H7) X q ans wt Fq. guard_start. enter_lambda. refer.
+  destruct X; unfold enc_any_term in Fq; cbn [enc_any_term_node] in Fq; guard_loop; answer_done.
+Qed.
+Lemma visit_certificate_spec : forall D1 D2 D3 D4 D5 D6 D7 V1 V2, defers_known D1 D2 D3 D4 D5 D6 D7 ->
+  visits 5 M a
+    (lambda_run check_scope refuse (named (("visit_term", V2) :: ("visit_type", V1) :: deferring D1 D2 D3 D4 D5 D6 D7) (vectors a c p e l))
+       visit_certificate_lambda)
+    enc_any_certificate walk_certificate variants_certificate.
+Proof.
+  intros D1 D2 D3 D4 D5 D6 D7 V1 V2 (H1 & H2 & H3 & H4 & H5 & H6 & H7) X q ans wt Fq. guard_start. enter_lambda. refer.
+  destruct X; unfold enc_any_certificate in Fq; cbn [enc_any_certificate_node] in Fq; guard_loop; answer_done.
+Qed.
+Lemma visit_proposition_spec : forall D1 D2 D3 D4 D5 D6 D7 V1 V2 V3, defers_known D1 D2 D3 D4 D5 D6 D7 ->
+  visits 5 M a
+    (lambda_run check_scope refuse
+       (named (("visit_certificate", V3) :: ("visit_term", V2) :: ("visit_type", V1) :: deferring D1 D2 D3 D4 D5 D6 D7) (vectors a c p e l))
+       visit_proposition_lambda)
+    enc_any_prop walk_prop variants_prop.
+Proof.
+  intros D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 (H1 & H2 & H3 & H4 & H5 & H6 & H7) X q ans wt Fq. guard_start. enter_lambda. refer.
+  destruct X; unfold enc_any_prop in Fq; cbn [enc_any_prop_node] in Fq; guard_loop; answer_done.
+Qed.
+(* A proof term. The facts of a linear step are left waiting one after the
+   other, and the first Box among them that holds no object ends the visit. *)
+Lemma visit_proof_spec : forall D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 V4, defers_known D1 D2 D3 D4 D5 D6 D7 ->
+  visits 5 M a
+    (lambda_run check_scope refuse
+       (named (("visit_proposition", V4) :: ("visit_certificate", V3) :: ("visit_term", V2) :: ("visit_type", V1) :: deferring D1 D2 D3 D4 D5 D6 D7)
+          (vectors a c p e l))
+       visit_proof_lambda)
+    enc_any_evid walk_evid variants_evid.
+Proof.
+  intros D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 V4 (H1 & H2 & H3 & H4 & H5 & H6 & H7) X q ans wt Fq. guard_start. enter_lambda. refer.
+  destruct X; unfold enc_any_evid in Fq; cbn [enc_any_evid_node] in Fq; guard_loop; try answer_done.
+  each_start (fun f : any_prop * option any_evid => walk_prop (fst f) && match snd f with Some held => walk_evid held | None => false end)
+    (fun f : any_prop * option any_evid => variants_prop (fst f) + match snd f with Some held => variants_evid held | None => 0 end) fs.
+  - intros i v q1 s Nv Fv Rq (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite nth_error_map in Nv.
+    destruct (nth_error fs i) as [[P0 o]|] eqn:NX; [|discriminate Nv]. injection Nv as <-. cbn [fst snd] in Fv.
+    cbn [app]. pose proof (Waiting_extends _ _ _ _ _ _ Wn) as Xn. refer. guard_loop.
+    + each_next NX. cbv beta. cbn [fst snd]. rewrite andb_assoc, Nat.add_assoc. eassumption.
+    + answer_here. right. split; [reflexivity|]. cbn [walk_evid].
+      rewrite (forallb_false_at _ _ fs i (P0, None) NX); [reflexivity|]. cbn [fst snd]. apply andb_false_r.
+  - intros s (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite length_map, firstn_all in Wn. cbn [app]. guard_loop. answer_done.
+Qed.
+
+(* The loop: each turn takes one variant, so the weight is one less after it;
+   it ends with no where a visit says no, and with yes once nothing waits. *)
+Definition visiting (V1 V2 V3 V4 V5 : list rv -> exec rv) : list (string * (list rv -> exec rv)) :=
+  [("visit_proof", V5); ("visit_proposition", V4); ("visit_certificate", V3); ("visit_term", V2); ("visit_type", V1)].
+Lemma whole_spec : forall D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 V4 V5,
+  visits 5 M a V1 enc_any_type walk_type variants_type -> visits 5 M a V2 enc_any_term walk_term variants_term ->
+  visits 5 M a V3 enc_any_certificate walk_certificate variants_certificate -> visits 5 M a V4 enc_any_prop walk_prop variants_prop ->
+  visits 5 M a V5 enc_any_evid walk_evid variants_evid ->
+  empties 5 M a
+    (lambda_run check_scope refuse (named (visiting V1 V2 V3 V4 V5 ++ deferring D1 D2 D3 D4 D5 D6 D7) (vectors a c p e l)) whole_lambda).
+Proof.
+  intros D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 V4 V5 H1 H2 H3 H4 H5 ans wt. guard_start. enter_lambda.
+  apply wp_chain_later. intros Kc HKc. apply wp_then_later. intros Kr HKr.
+  eapply (wp_repeat (fun k s => exists K' n', s = State K' n' /\ kept 5 a K K' /\ n <= n' /\ below n' K' /\ Waiting 5 M a ans k K')).
+  { exists K, n. split; [reflexivity | split; [apply kept_same | split; [lia | split; [exact B | exact Wt]]]]. }
+  intros k s (K' & n' & -> & Kp & Ln & Bn & (W & I & Ea & Ek)). do 2 step. apply wp_then_later. intros Kb HKb.
+  assert (Go : forall K2 n2 wt2, kept 5 a K' K2 -> n' <= n2 -> below n2 K2 -> Waiting 5 M a (answer W) wt2 K2 -> S wt2 = weight W ->
+               Kb (State K2 n2) CContinue).
+  { intros K2 n2 wt2 Kp2 Ln2 Bn2 Wn2 Sw. apply HKb. cbv beta iota. apply wp_ret. cbv beta. exists wt2. split; [lia|].
+    exists K2, n2. split; [reflexivity | split; [kept_tac | split; [lia | split; [exact Bn2 | rewrite <- Ea; exact Wn2]]]]. }
+  assert (No : forall K2 n2 ans2 wt2, kept 5 a K' K2 -> n' <= n2 -> below n2 K2 -> Waiting 5 M a ans2 wt2 K2 -> answer W = false ->
+               Kb (State K2 n2) (CReturn (RVal (VBool false)))).
+  { intros K2 n2 ans2 wt2 Kp2 Ln2 Bn2 Wn2 Af. apply HKb. cbv beta iota. apply HKr. cbv beta iota. apply HKc. cbv beta iota. apply wp_ret.
+    apply (HQ K2 n2 _ ans2 wt2); [kept_tac | lia | exact Bn2 | exact Wn2 | ].
+    split; [rewrite <- Ea, Af; reflexivity | intros G; rewrite <- Ea, Af in G; discriminate G]. }
+  assert (Out : forall K2 n2 x, kept 5 a K' K2 -> n' <= n2 -> only_allocation x -> E (State K2 n2) x).
+  { intros K2 n2 x Kp2 Ln2 Ox. apply HE; [kept_tac | lia | exact Ox]. }
+  eapply (wp_turn 5 M a ltac:(lia) Low refuse _ _ _ 0 V1);
+    [lia | apply visits_types; exact H1 | exact I | exact Bn | lia | intros E0 | exact Go | exact No | exact Out].
+  eapply (wp_turn 5 M a ltac:(lia) Low refuse _ _ _ 1 V2);
+    [lia | apply visits_terms; exact H2 | exact I | exact Bn | lia | intros E1 | exact Go | exact No | exact Out].
+  eapply (wp_turn 5 M a ltac:(lia) Low refuse _ _ _ 2 V3);
+    [lia | apply visits_certificates; exact H3 | exact I | exact Bn | lia | intros E2 | exact Go | exact No | exact Out].
+  eapply (wp_turn 5 M a ltac:(lia) Low refuse _ _ _ 3 V4);
+    [lia | apply visits_props; exact H4 | exact I | exact Bn | lia | intros E3 | exact Go | exact No | exact Out].
+  eapply (wp_turn 5 M a ltac:(lia) Low refuse _ _ _ 4 V5);
+    [lia | apply visits_evids; exact H5 | exact I | exact Bn | lia | intros E4 | exact Go | exact No | exact Out].
+  destruct (nothing_waits W) as [At Wz].
+  { intros j Lj. destruct j as [|[|[|[|[|j]]]]]; [assumption | assumption | assumption | assumption | assumption | lia]. }
+  clear Go No. go. apply (HQ K' n' _ ans k); [exact Kp | lia | exact Bn | exists W; split; [exact I | split; assumption] | ].
+  split; [rewrite <- Ea, At; reflexivity | intros G; split; [exact G | lia]].
+Qed.
+End Walks.
+
+(* The names of the block once its vectors and lambdas are declared. *)
+Definition declared_names (refuse : platform) (a : nat) (c p e l : place) : environment :=
+  let env := vectors a c p e l in
+  let env := ("defer_type", BFun (lambda_run check_scope refuse env defer_type_lambda)) :: env in
+  let env := ("defer_types", BFun (lambda_run check_scope refuse env defer_types_lambda)) :: env in
+  let env := ("defer_term", BFun (lambda_run check_scope refuse env defer_term_lambda)) :: env in
+  let env := ("defer_terms", BFun (lambda_run check_scope refuse env defer_terms_lambda)) :: env in
+  let env := ("defer_certificate", BFun (lambda_run check_scope refuse env defer_certificate_lambda)) :: env in
+  let env := ("defer_proposition", BFun (lambda_run check_scope refuse env defer_proposition_lambda)) :: env in
+  let env := ("defer_proof", BFun (lambda_run check_scope refuse env defer_proof_lambda)) :: env in
+  let env := ("visit_type", BFun (lambda_run check_scope refuse env visit_type_lambda)) :: env in
+  let env := ("visit_term", BFun (lambda_run check_scope refuse env visit_term_lambda)) :: env in
+  let env := ("visit_certificate", BFun (lambda_run check_scope refuse env visit_certificate_lambda)) :: env in
+  let env := ("visit_proposition", BFun (lambda_run check_scope refuse env visit_proposition_lambda)) :: env in
+  let env := ("visit_proof", BFun (lambda_run check_scope refuse env visit_proof_lambda)) :: env in
+  ("whole", BFun (lambda_run check_scope refuse env whole_lambda)) :: env.
+Definition guard_names (D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 V4 V5 W : list rv -> exec rv) (a : nat) (c p e l : place) : environment :=
+  named (("whole", W) :: visiting V1 V2 V3 V4 V5 ++ deferring D1 D2 D3 D4 D5 D6 D7) (vectors a c p e l).
+(* They are the vectors, twelve functions, and a `whole` that answers what
+   the walks of the specification say of everything that waits. *)
+Theorem declared_guard : forall refuse a c p e l, exists D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 V4 V5 W,
+  declared_names refuse a c p e l = guard_names D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 V4 V5 W a c p e l /\
+  forall M, below a M -> empties 5 M a W.
+Proof.
+  intros refuse a c p e l.
+  pose (base := vectors a c p e l).
+  pose (D1 := lambda_run check_scope refuse base defer_type_lambda).
+  pose (D2 := lambda_run check_scope refuse (named [("defer_type", D1)] base) defer_types_lambda).
+  pose (D3 := lambda_run check_scope refuse (named [("defer_types", D2); ("defer_type", D1)] base) defer_term_lambda).
+  pose (D4 := lambda_run check_scope refuse (named [("defer_term", D3); ("defer_types", D2); ("defer_type", D1)] base) defer_terms_lambda).
+  pose (D5 := lambda_run check_scope refuse (named [("defer_terms", D4); ("defer_term", D3); ("defer_types", D2); ("defer_type", D1)] base)
+                defer_certificate_lambda).
+  pose (D6 := lambda_run check_scope refuse
+                (named [("defer_certificate", D5); ("defer_terms", D4); ("defer_term", D3); ("defer_types", D2); ("defer_type", D1)] base)
+                defer_proposition_lambda).
+  pose (D7 := lambda_run check_scope refuse
+                (named [("defer_proposition", D6); ("defer_certificate", D5); ("defer_terms", D4); ("defer_term", D3); ("defer_types", D2);
+                        ("defer_type", D1)] base)
+                defer_proof_lambda).
+  pose (ds := deferring D1 D2 D3 D4 D5 D6 D7).
+  pose (V1 := lambda_run check_scope refuse (named ds base) visit_type_lambda).
+  pose (V2 := lambda_run check_scope refuse (named (("visit_type", V1) :: ds) base) visit_term_lambda).
+  pose (V3 := lambda_run check_scope refuse (named (("visit_term", V2) :: ("visit_type", V1) :: ds) base) visit_certificate_lambda).
+  pose (V4 := lambda_run check_scope refuse (named (("visit_certificate", V3) :: ("visit_term", V2) :: ("visit_type", V1) :: ds) base)
+                visit_proposition_lambda).
+  pose (V5 := lambda_run check_scope refuse
+                (named (("visit_proposition", V4) :: ("visit_certificate", V3) :: ("visit_term", V2) :: ("visit_type", V1) :: ds) base)
+                visit_proof_lambda).
+  pose (W := lambda_run check_scope refuse (named (visiting V1 V2 V3 V4 V5 ++ ds) base) whole_lambda).
+  exists D1, D2, D3, D4, D5, D6, D7, V1, V2, V3, V4, V5, W. split; [reflexivity|]. intros M Low.
+  assert (HD : defers_known M a D1 D2 D3 D4 D5 D6 D7).
+  { split; [exact (defer_type_spec refuse c p e l M a Low)|]. split; [exact (defer_types_spec refuse c p e l M a Low D1)|].
+    split; [exact (defer_term_spec refuse c p e l M a Low D1 D2)|]. split; [exact (defer_terms_spec refuse c p e l M a Low D1 D2 D3)|].
+    split; [exact (defer_certificate_spec refuse c p e l M a Low D1 D2 D3 D4)|].
+    split; [exact (defer_proposition_spec refuse c p e l M a Low D1 D2 D3 D4 D5) | exact (defer_proof_spec refuse c p e l M a Low D1 D2 D3 D4 D5 D6)]. }
+  exact (whole_spec refuse c p e l M a Low D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 V4 V5
+           (visit_type_spec refuse c p e l M a Low D1 D2 D3 D4 D5 D6 D7 HD)
+           (visit_term_spec refuse c p e l M a Low D1 D2 D3 D4 D5 D6 D7 V1 HD)
+           (visit_certificate_spec refuse c p e l M a Low D1 D2 D3 D4 D5 D6 D7 V1 V2 HD)
+           (visit_proposition_spec refuse c p e l M a Low D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 HD)
+           (visit_proof_spec refuse c p e l M a Low D1 D2 D3 D4 D5 D6 D7 V1 V2 V3 V4 HD)).
 Qed.

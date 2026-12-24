@@ -16,9 +16,30 @@
      handed over is converted by the callee (`variant`, `spanning`).
 
    A second class is one more name in `marked_classes`; a member the library
-   has no operation for is one more `role`. *)
-From Stdlib Require Import List String Bool Arith PArith NArith Lia.
+   has no operation for is one more `role`.
+
+   The ordered table of the kernel, detail::OrderedTable, is used in more ways
+   than those classes: it is a member of other objects and is moved with them,
+   its members are templates, and a loop goes through it by its iterator. What
+   is read off the text for it stands beside the rest, in lists of its own
+   (`table_marks`):
+
+   - the members a client enters, each with what the text does to enter it
+     (`table_use`) and what arguments it takes;
+   - where a function names a table, which is x, x.f or x->f (`table_path`);
+   - the names a function gives to iterators of a table;
+   - the names of the objects with a table in them that a function gives back
+     by `return x;`. Such an object leaves by the move of its members
+     ([class.copy.elision]/3), so the table in it by its move constructor.
+
+   No type of an expression is known here. A place is found by the type that x
+   is declared of, by the members of its class and, where x is declared auto,
+   by the name of the member alone. That the kernel has a table at each of
+   these places and at no other is proved over its typed text, as is the member
+   that every call enters (NativeUnrTableSurvey). *)
+From Stdlib Require Import List String Bool Arith PArith NArith FMapPositive Lia.
 From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxSemantics.
+From CppL Require NativeCxxTyping.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -46,13 +67,50 @@ Record mark := Mark {
   mark_role : role;
   mark_takes : list bool        (* of each parameter: it is an rvalue reference *)
 }.
-Record marks := Marks {
+
+(* What the text does to enter a member of the table or of its iterator. *)
+Inductive table_use : Type :=
+| Calls (m : string)   (* x.m(..) *)
+| Subscripts           (* x[k] *)
+| Follows              (* it->f *)
+| Reads                (* the element of a turn of a range-based for *)
+| Advances             (* the step to its next turn *)
+| Gives.               (* return x; the move constructor *)
+Definition use_eqb (a b : table_use) : bool :=
+  match a, b with
+  | Calls m, Calls n => String.eqb m n
+  | Subscripts, Subscripts | Follows, Follows | Reads, Reads | Advances, Advances | Gives, Gives => true
+  | _, _ => false
+  end.
+Lemma use_eqb_eq : forall a b, use_eqb a b = true -> a = b.
+Proof.
+  intros [m| | | | |] [n| | | | |] H; try discriminate H; try reflexivity. apply String.eqb_eq in H. now subst.
+Qed.
+Record table_member := Member {
+  tm_use : table_use;
+  tm_takes : list bool;         (* of each parameter but a pack: it takes an rvalue only *)
+  tm_rest : bool                (* a pack takes the arguments that are left *)
+}.
+(* Where a function names a table: x, x.f or x->f. *)
+Inductive table_path : Type := Plain (x : string) | Dot (x f : string) | Through (x f : string).
+Record table_marks := Tables {
+  tb_members : list (positive * table_member);    (* by number *)
+  tb_places : list (scope * table_path);          (* where a function of the scope names a table *)
+  tb_iterators : list (scope * string);           (* the names of its iterators *)
+  tb_given : list (scope * string)                (* the names of what it gives back with a table in it *)
+}.
+Definition no_tables : table_marks := Tables [] [] [] [].
+
+Record marks := Marked {
   mk_limit : positive;                            (* above the number of every function *)
   mk_classes : list string;                       (* the marked classes *)
   mk_members : list (positive * mark);          (* their members, by number *)
   mk_objects : list (scope * string * string);    (* scope, name, class *)
-  mk_spans : list (positive * list bool)          (* of each parameter of a function: a std::span by value *)
+  mk_spans : list (positive * list bool);         (* of each parameter of a function: a std::span by value *)
+  mk_tables : table_marks
 }.
+(* The marks of a program without a table. *)
+Abbreviation Marks limit classes members objects spans := (Marked limit classes members objects spans no_tables).
 
 Definition mark_at (M : marks) (i : positive) : option mark := table_lookup i (mk_members M).
 (* The two questions NativeUnrOpaque asks of a number. *)
@@ -122,6 +180,32 @@ Proof.
   destruct Or as [-> | ->]; unfold chosen, mark_at, better, candidate;
     once (repeat (cbn [mk_members fold_left fst snd mark_class mark_role mark_takes binds role_eqb table_lookup Nat.ltb Nat.leb andb];
                   rewrite ?String.eqb_refl, ?Pos.eqb_refl, ?Eij, ?Eji)); split; reflexivity.
+Qed.
+
+(* The member of the table with a number, by what the text does to enter it. *)
+Definition table_at (M : marks) (i : positive) : option table_use :=
+  match table_lookup i (tb_members (mk_tables M)) with Some tm => Some (tm_use tm) | None => None end.
+(* Whether a member takes these arguments, of each whether it is an rvalue. *)
+Fixpoint fits (takes : list bool) (rest : bool) (forms : list bool) : bool :=
+  match takes, forms with
+  | [], [] => true
+  | [], _ :: _ => rest
+  | _ :: _, [] => false
+  | t :: takes, f :: forms => if (if t then f else true) then fits takes rest forms else false
+  end.
+(* The member that is entered in this way with these arguments, if one takes
+   them and no other does. *)
+Definition table_entry (M : marks) (u : table_use) (forms : list bool) : option positive :=
+  match filter (fun x => if use_eqb (tm_use (snd x)) u then fits (tm_takes (snd x)) (tm_rest (snd x)) forms else false)
+          (tb_members (mk_tables M)) with
+  | [(i, _)] => match table_at M i with Some v => if use_eqb v u then Some i else None | None => None end
+  | _ => None
+  end.
+Lemma table_entry_found : forall M u forms i, table_entry M u forms = Some i -> table_at M i = Some u.
+Proof.
+  intros M u forms i H. unfold table_entry in H. destruct (filter _ _) as [|[j tm] [|]]; try discriminate H.
+  destruct (table_at M j) as [v|] eqn:E; [|discriminate H]. destruct (use_eqb v u) eqn:U; [|discriminate H].
+  injection H as <-. rewrite E. f_equal. exact (use_eqb_eq _ _ U).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -264,9 +348,181 @@ Definition uniform (M : marks) (fs : list (positive * func)) : bool :=
     forallb (fun b => same_class (declared_class M (scope_of (snd x)) (fst b)) (named_class (mk_classes M) (snd b)))
       (function_binders (snd x))) fs.
 
-(* The classes marked today. *)
+(* ------------------------------------------------------------------------ *)
+(* The marks of the table.                                                   *)
+
+Definition path_of (e : expr) : option table_path :=
+  match e with
+  | EId x [] => Some (Plain x)
+  | EMember (EId x []) f => Some (Dot x f)
+  | EArrow (EId x []) f => Some (Through x f)
+  | _ => None
+  end.
+Definition path_eqb (p q : table_path) : bool :=
+  match p, q with
+  | Plain x, Plain y => String.eqb x y
+  | Dot x f, Dot y g | Through x f, Through y g => if String.eqb x y then String.eqb f g else false
+  | _, _ => false
+  end.
+Fixpoint listed {A} (same : A -> A -> bool) (sc : scope) (a : A) (l : list (scope * A)) : bool :=
+  match l with
+  | [] => false
+  | (s, b) :: l => if (if same a b then scope_eqb sc s else false) then true else listed same sc a l
+  end.
+(* What a function of this scope means by an expression: a table, an iterator
+   of one, and by a name it gives back an object with a table in it. *)
+Definition table_here (M : marks) (sc : scope) (e : expr) : bool :=
+  match path_of e with Some p => listed path_eqb sc p (tb_places (mk_tables M)) | None => false end.
+Definition iterator_here (M : marks) (sc : scope) (e : expr) : bool :=
+  match e with EId x [] => listed String.eqb sc x (tb_iterators (mk_tables M)) | _ => false end.
+Definition given_here (M : marks) (sc : scope) (x : string) : bool := listed String.eqb sc x (tb_given (mk_tables M)).
+
+Definition table_class : string := "detail::OrderedTable".
+Definition iterator_class : string := "detail::OrderedTable::const_iterator".
+Definition use_of (f : func) : option table_use :=
+  if String.eqb (fn_class f) table_class then
+    match function_role f with
+    | Some (Method m) => Some (Calls m)
+    | Some Index => Some Subscripts
+    | Some _ => None
+    | None =>
+        match fn_params f with
+        | [Param (TyRRef (TyName c [])) _] =>
+            if String.eqb table_class ("detail::" ++ c) then
+              if String.eqb (fn_name f) (table_class ++ "::defaulted constructor") then Some Gives
+              else if String.eqb (fn_name f) (table_class ++ "::constructor") then Some Gives else None
+            else None
+        | _ => None
+        end
+    end
+  else if String.eqb (fn_class f) iterator_class then
+    match function_role f with
+    | Some (Method m) =>
+        if String.eqb m "operator->" then Some Follows else if String.eqb m "operator*" then Some Reads
+        else if String.eqb m "operator++" then Some Advances else None
+    | _ => None
+    end
+  else None.
+(* T&& takes an rvalue only, but for a template parameter T of the member
+   itself, where it takes an lvalue as well ([temp.deduct.call]/3). The table
+   and its members list the parameters of the class first. *)
+Definition only_rvalue (N : names) (f : func) (p : param) : bool :=
+  match par_type p with
+  | TyRRef (TyName n []) =>
+      if member_of n (fn_template f) then
+        match look (nm_classes N) (fn_class f) with Some c => member_of n (cls_template c) | None => true end
+      else true
+  | TyRRef _ => true
+  | _ => false
+  end.
+Definition is_pack (p : param) : bool := match par_type p with TyPack _ => true | _ => false end.
+Definition table_members (N : names) (fs : list (positive * func)) : list (positive * table_member) :=
+  flat_map (fun x => match use_of (snd x) with
+    | Some u => [(fst x, Member u (map (only_rvalue N (snd x)) (filter (fun p => negb (is_pack p)) (fn_params (snd x))))
+                    (existsb is_pack (fn_params (snd x))))]
+    | None => []
+    end) fs.
+
+(* The members of these classes that are tables, by class and name, and those
+   of the classes with a table in them, down to the given depth of members. *)
+Definition table_fields (classes : list class) : list (string * string) :=
+  flat_map (fun k => flat_map (fun x => match named_class [table_class] (fld_type x) with
+      | Some _ => [(cls_name k, fld_name x)] | None => [] end) (cls_fields k)) classes.
+Fixpoint holders (classes : list class) (depth : nat) : list string :=
+  match depth with
+  | O => []
+  | S depth =>
+      let below := table_class :: holders classes depth in
+      flat_map (fun k => if existsb (fun x => match fld_type x with TyName c _ => member_of c below | _ => false end) (cls_fields k)
+                         then [cls_name k] else []) classes
+  end.
+(* The statements of a body that no other statement of it holds together:
+   those in its blocks, branches, loops and handlers. *)
+Fixpoint simple_statements (s : stmt) {struct s} : list stmt :=
+  match s with
+  | SSeq a b => simple_statements a ++ simple_statements b
+  | SBlock a | SWhile _ a | SForRange _ _ _ a => simple_statements a
+  | SIf _ first _ a b => simple_statements first ++ simple_statements a ++ simple_statements b
+  | SFor first _ _ a => simple_statements first ++ simple_statements a
+  | SSwitch _ groups =>
+      (fix cases (gs : list (list label * stmt)) : list stmt :=
+         match gs with [] => [] | (_, a) :: gs => simple_statements a ++ cases gs end) groups
+  | STry a handlers =>
+      simple_statements a ++ (fix catches (hs : list (option cty * stmt)) : list stmt :=
+        match hs with [] => [] | (_, a) :: hs => simple_statements a ++ catches hs end) handlers
+  | _ => [s]
+  end.
+
+Definition is_auto (t : cty) : bool :=
+  match t with TyAuto | TyConst TyAuto | TyRef TyAuto | TyRef (TyConst TyAuto) | TyRRef TyAuto => true | _ => false end.
+Fixpoint referred (t : cty) : cty := match t with TyConst t | TyRef t | TyRRef t | TyPtr t => referred t | _ => t end.
+Section Names.
+Variable fields : list (string * string).
+Variable held : list string.
+Variable f : func.
+Variable binders : list (string * cty).
+Fixpoint field_in (c : option string) (m : string) (l : list (string * string)) : bool :=
+  match l with
+  | [] => false
+  | (d, n) :: l =>
+      if (if String.eqb m n then match c with Some c => String.eqb c d | None => true end else false) then true else field_in c m l
+  end.
+Definition names_table (p : table_path) : bool :=
+  match p with
+  | Plain x =>
+      match assoc x binders with
+      | Some t => match named_class [table_class] t with Some _ => true | None => false end
+      | None => field_in (Some (fn_class f)) x fields
+      end
+  | Dot x m | Through x m =>
+      if field_in None m fields then
+        match assoc x binders with
+        | Some t => if is_auto t then true else match referred t with TyName c _ => field_in (Some c) m fields | _ => false end
+        | None => false
+        end
+      else false
+  end.
+Definition table_named (e : expr) : list table_path :=
+  match path_of e with Some p => if names_table p then [p] else [] | None => [] end.
+(* A name made by a search of a table is an iterator. *)
+Definition searched (s : stmt) : list string :=
+  match s with
+  | SDecl _ x (IEq (ECall (EMember a m) _)) => if String.eqb m "find" then map (fun _ => x) (table_named a) else []
+  | _ => []
+  end.
+Definition given_back (s : stmt) : list string :=
+  match s with
+  | SReturn (Some (EId x [])) =>
+      match assoc x binders with Some (TyName c _) => if member_of c held then [x] else [] | _ => [] end
+  | _ => []
+  end.
+End Names.
+Definition distinct {A} (same : A -> A -> bool) (l : list A) : list A :=
+  fold_right (fun a l => if existsb (same a) l then l else a :: l) [] l.
+(* The lists of the program are computed once, and of an expression only its
+   names are looked at: the marks are evaluated in every run of the machine
+   that a proof computes. *)
+Definition table_marks_of (N : names) (fs : list (positive * func)) : table_marks :=
+  let classes := map snd (PositiveMap.elements (nm_classes N)) in
+  let fields := table_fields classes in
+  let held := holders classes 2 in
+  let found := flat_map (fun x =>
+    if member_of (fn_class (snd x)) container_classes then [] else
+    let f := snd x in
+    let binders := function_binders f in
+    let body := match fn_body f with Some b => simple_statements b | None => [] end in
+    [(scope_of f, distinct path_eqb (flat_map (table_named fields f binders) (NativeCxxTyping.function_expressions f)),
+      flat_map (searched fields f binders) body, flat_map (given_back held binders) body)]) fs in
+  Tables (table_members N fs)
+    (flat_map (fun y => map (pair (fst (fst (fst y)))) (snd (fst (fst y)))) found)
+    (flat_map (fun y => map (pair (fst (fst (fst y)))) (snd (fst y))) found)
+    (flat_map (fun y => map (pair (fst (fst (fst y)))) (snd y)) found).
+
+(* The classes marked today, and the table. *)
 Definition marked_classes : list string := ["FrameBuffer"].
-Definition program_marks (fs : list (positive * func)) : marks := marks_of marked_classes fs.
+Definition program_marks (N : names) (fs : list (positive * func)) : marks :=
+  let M := marks_of marked_classes fs in
+  Marked (mk_limit M) (mk_classes M) (mk_members M) (mk_objects M) (mk_spans M) (table_marks_of N fs).
 
 (* ------------------------------------------------------------------------ *)
 (* The entries of a function.                                                *)
@@ -334,6 +590,19 @@ Lemma variant_no_function : forall cs fs i c, table_lookup (variant (mk_limit (m
 Proof.
   intros cs fs i c. destruct (table_lookup _ fs) as [f|] eqn:E; [|reflexivity]. apply (function_below cs) in E.
   cbn [variant] in E. nia.
+Qed.
+Lemma table_below : forall N fs i u, table_at (program_marks N fs) i = Some u -> (i < mk_limit (program_marks N fs))%positive.
+Proof.
+  intros N fs i u H. unfold table_at in H. cbn [program_marks mk_tables table_marks_of tb_members] in H.
+  destruct (table_lookup i (table_members N fs)) as [tm|] eqn:E; [|discriminate H]. apply lookup_in in E.
+  unfold table_members in E. apply in_flat_map in E as [[j f] [In0 E]]. cbn [fst snd] in E.
+  destruct (use_of f); [|destruct E]. destruct E as [E|[]]. injection E as -> _.
+  pose proof (highest_in _ fs 1%positive _ In0) as L. cbn [fst] in L. unfold program_marks, marks_of. cbn [mk_limit]. lia.
+Qed.
+Lemma variant_untabled : forall N fs i c,
+  table_at (program_marks N fs) (variant (mk_limit (program_marks N fs)) i (Npos c)) = None.
+Proof.
+  intros N fs i c. destruct (table_at _ _) as [u|] eqn:E; [|reflexivity]. apply table_below in E. cbn [variant] in E. nia.
 Qed.
 
 (* The conversions to a span, in the order of the members; the digit of a class

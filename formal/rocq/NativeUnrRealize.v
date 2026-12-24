@@ -386,6 +386,9 @@ Proof.
 Qed.
 Lemma realizes_to_string : forall v, realizes (to_string evaluator v) (L.to_string v).
 Proof. intros. unfold to_string, L.to_string. realize. Qed.
+Lemma realizes_store_now : realizes store_now Remember.
+Proof. intros s k K. lastly. Qed.
+Hint Resolve realizes_store_now : realizing.
 Lemma realizes_make_unique : forall t r, realizes (make_unique evaluator layout t r) (L.make_unique layout t r).
 Proof. intros. unfold make_unique, L.make_unique. realize. Qed.
 Lemma realizes_ordering : forall f v, realizes (ordering f v) (L.ordering f v).

@@ -6,7 +6,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeKernelEncoding NativeKernelPublicStack NativeSourceOctets KernelEntry
   NativeObligations NativeKernelAdmittedContexts NativeKernelDefinitionRefinement
   NativeKernelTokens
-  NativeKernelArgumentOwners
+  NativeKernelArgumentOwners NativeKernelOpenCaller
   NativeUnrTarget NativeUnrProgress NativeUnrCompose NativeUnrKernel.
 Import ListNotations.
 
@@ -24,6 +24,14 @@ Inductive ancestry : list definition -> option nat -> Prop :=
     NativeUnrTarget.path H s es u -> observe_exit H u = Some o ->
     final_store o = Some t ->
     fetch (memory t) (context_place x) = Some (enc_context ds token) ->
+    ancestry ds token
+| AfterGap x s es u o t ds token :
+    ancestry (open_held x) (open_held_revision x) ->
+    start H source_octets define_point s ->
+    observe_arguments H s = Some (DefineGap x) ->
+    NativeUnrTarget.path H s es u -> observe_exit H u = Some o ->
+    final_store o = Some t ->
+    fetch (memory t) (open_context_place x) = Some (enc_context ds token) ->
     ancestry ds token.
 
 Definition physical i :=
@@ -34,11 +42,19 @@ Definition physical i :=
       below (next (store_before x)) (memory (store_before x)) /\
       (forall p, definition_argument x = RMove p -> apart p (context_place x)) /\
       exists owners im, definition_image x owners im
+  | CheckGap c im => open_caller c im (open_before c) = true /\ has_gap c /\
+      context_of (open_definitions c) (open_model c)
+  | DefineGap x =>
+      below (next (open_store x)) (memory (open_store x)) /\ definition_has_gap x /\
+      (forall p, open_definition_argument x = RMove p -> apart p (open_context_place x)) /\
+      exists owners im, open_definition_image x owners im
   end.
 Definition prior i :=
   match i with
   | Check c _ => ancestry (definitions c) (revision c)
   | Define x => ancestry (context_definitions x) (context_revision x)
+  | CheckGap c _ => ancestry (open_definitions c) (open_revision c)
+  | DefineGap x => ancestry (open_held x) (open_held_revision x)
   end.
 
 Definition native_entry_contract :=
@@ -51,7 +67,11 @@ Definition native_entry_contract :=
    interpret the current one. There is no recursive premise about
    executions of the current function. *)
 Definition step_inputs i :=
-  match i with Check c _ => supplied c | Define _ => inputs i end.
+  match i with
+  | Check c _ => supplied c
+  | CheckGap c _ => open_supplied c /\ has_gap c
+  | Define _ | DefineGap _ => inputs i
+  end.
 
 Definition native_transition_simulation :=
   forall i s, start H source_octets (symbol i) s -> observe_arguments H s = Some i ->
@@ -78,12 +98,30 @@ Proof.
   pose proof (proj2 (preserve H _ _ _ _ _ Each _ _ _ Walk [] Init)) as At.
   specialize (Each _ _ At). rewrite Exit in Each. exact (proj1 (proj2 Each)).
 Qed.
+Lemma finish_gap : forall x s es u o,
+  start H source_octets define_point s -> observe_arguments H s = Some (DefineGap x) ->
+  define_builds (open_held x) ->
+  NativeUnrTarget.path H s es u -> observe_exit H u = Some o ->
+  definition_gap_exit x o.
+Proof.
+  intros * Start Args Built Walk Exit.
+  destruct (proj2 (Entries _ (or_intror eq_refl)) _ Start)
+    as (i & Read & _ & Image & _).
+  rewrite Args in Read. injection Read as <-.
+  destruct Image as (Base & Gap & Apart & View).
+  assert (Ready : inputs (DefineGap x)) by exact (conj Base (conj Gap (conj Built (conj Apart View)))).
+  destruct (Steps (DefineGap x) s Start Args Ready) as (inv & W & lt & rank & _ & Init & Each).
+  pose proof (proj2 (preserve H _ _ _ _ _ Each _ _ _ Walk [] Init)) as At.
+  specialize (Each _ _ At). rewrite Exit in Each. exact (proj1 (proj2 Each)).
+Qed.
 
 (* On a refusal use the returned Context itself. On a throw the
-   Context is unchanged even if the caller's Definition was moved. *)
+   Context is unchanged even if the caller's Definition was moved. A
+   call with a gap ends in one of these two ways. *)
 Theorem from_ancestry : forall ds token, ancestry ds token -> define_builds ds.
 Proof.
-  intros ds token Prior. induction Prior as [|x s es u o t ds token Earlier IH Start Args Walk Exit Store Read].
+  intros ds token Prior. induction Prior as [|x s es u o t ds token Earlier IH Start Args Walk Exit Store Read
+                                             |x s es u o t ds token Earlier IH Start Args Walk Exit Store Read].
   - constructor.
   - destruct (finish_definition _ _ _ _ _ Start Args IH Walk Exit) as [Ready (turns & d & Run)].
     destruct o as [a r|a e| |];try discriminate; injection Store as ->.
@@ -94,6 +132,13 @@ Proof.
       rewrite Read in Same. unfold context_before in Same.
       rewrite (context_definitions_unique ds (context_definitions x) token (context_revision x)
         ltac:(congruence)). exact IH.
+  - destruct (finish_gap _ _ _ _ _ Start Args IH Walk Exit) as [Refused _].
+    assert (Same : fetch (memory t) (open_context_place x) = Some (open_context_before x)).
+    { destruct o as [a r|a e| |];try discriminate; injection Store as ->;
+        [exact (proj2 (proj2 Refused))|exact (proj2 (proj2 (proj2 Refused)))]. }
+    rewrite Read in Same. unfold open_context_before in Same.
+    rewrite (context_definitions_unique ds (open_held x) token (open_held_revision x)
+      ltac:(congruence)). exact IH.
 Qed.
 
 (* The token consequence is conditional on the old store's clock.
@@ -121,12 +166,15 @@ Proof.
   split;[exact Can|]. intros s Start.
   destruct (Decode _ Start) as (i & Args & Name & Raw & Past).
   assert (Ready : inputs i).
-  { destruct i as [c im|x].
+  { destruct i as [c im|x|c im|x].
     - exact (conj (proj1 Raw) (conj (from_ancestry _ _ Past) (proj2 Raw))).
-    - exact (conj (proj1 Raw) (conj (from_ancestry _ _ Past) (proj2 Raw))). }
+    - exact (conj (proj1 Raw) (conj (from_ancestry _ _ Past) (proj2 Raw))).
+    - exact (conj (proj1 Raw) (conj (proj1 (proj2 Raw)) (conj (from_ancestry _ _ Past) (proj2 (proj2 Raw))))).
+    - exact (conj (proj1 Raw) (conj (proj1 (proj2 Raw)) (conj (from_ancestry _ _ Past) (proj2 (proj2 Raw))))). }
   exists i. split;[exact Args|]. split;[exact Name|]. split;[exact Ready|].
   apply Steps;[now rewrite Name|exact Args|].
-  destruct i as [c im|x];[exact (caller_supplied c im (proj1 Ready))|exact Ready].
+  destruct i as [c im|x|c im|x];[exact (caller_supplied c im (proj1 Ready))|exact Ready| |exact Ready].
+  exact (conj (open_caller_supplied c im (proj1 Ready)) (proj1 (proj2 Ready))).
 Qed.
 
 Theorem refinement_from_history : universal_native_refinement H.

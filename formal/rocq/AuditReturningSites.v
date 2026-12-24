@@ -4,7 +4,6 @@ Print Assumptions NativeKernelReturningSites.step_partition.
 Print Assumptions NativeKernelReturningSites.step_totals.
 Print Assumptions NativeKernelReturningSites.step_member.
 Print Assumptions NativeKernelReturningSites.step_result.
-Print Assumptions NativeKernelReturningSites.last_moving_shape.
 Print Assumptions NativeKernelReturningSites.returning_split.
 Print Assumptions NativeKernelReturningSites.classified_partition.
 Print Assumptions NativeKernelReturningSites.classified_totals.

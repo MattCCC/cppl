@@ -9,7 +9,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelTerms NativeKernelDescriptions NativeKernelPropositions
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes NativeKernelUnder NativeKernelValidation
   NativeKernelRefutes NativeKernelContextAgreement KernelEntry NativeObligations NativeKernelSoundness
-  NativeCxxPlatform NativeKernelAcceptance NativeKernelPublicBindings.
+  NativeCxxPlatform NativeKernelGuardEntry NativeKernelAcceptance NativeKernelPublicBindings.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -46,10 +46,14 @@ Definition guards E N l ctx goal proof limits rev P :=
         (Returned (State (evidence_frame N l gl (S m) ga) stop)
           (RVal (VObj C_Acceptance [(F_proposition_, enc_prop P); (F_revision, VShared rev); (F_valid, VBool true)]))).
 
+(* The guard over the arguments runs before the calls: its block is begun on the
+   parameters' store at the number after the one the depth test took, and w is
+   the number it ends at, which is the cell of the locals. *)
 Definition entry_trace E M n a b c d ds rev P e L :=
-  exists N l ctx q k lim,
+  exists N l w ctx q k lim,
     parameters M n a b c d ds rev P e L N l ctx q k lim /\
-    guards E N (S l) ctx q k lim rev P.
+    inspected E N (S l) w ctx q k lim /\
+    guards E N w ctx q k lim rev P.
 
 Definition traced_decision E M n a b c d ds rev P e L (r : rv) : Prop :=
   (exists v, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true v) /\
@@ -88,40 +92,41 @@ Lemma check_trace : forall refuse a b c d ds revision P e L M n,
   argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
   pure (kernel refuse entry_point [a; b; c; d]) M n (traced_decision refuse M n a b c d ds revision P e L) only_allocation.
 Proof.
-  intros refuse a b c d ds revision P e L M n B Fds FP Fe FL Ga Gb Gc Gd. unfold entry_point. enter.
+  intros refuse a b c d ds revision P e L M n B Fds FP Fe FL Ga Gb Gc Gd. apply pure_enter. rewrite check_body_binds.
   eapply public_binding; [exact B | exact Ga | reflexivity | right; reflexivity |]. intros M0 p0 n0 B0 L0 X0 F0 Bind0.
   eapply public_binding; [exact B0 | eapply argument_later; [exact Gb | extends_tac] | reflexivity | right; reflexivity |]. intros M1 p1 n1 B1 L1 X1 F1 Bind1.
   eapply public_binding; [exact B1 | eapply argument_later; [exact Gc | extends_tac] | reflexivity | right; reflexivity |]. intros M2 p2 n2 B2 L2 X2 F2 Bind2.
   eapply public_binding; [exact B2 | eapply argument_later; [exact Gd | extends_tac] | reflexivity | right; reflexivity |]. intros M3 p3 n3 B3 L3 X3 F3 Bind3.
-  clear Ga Gb Gc Gd. unfold pure. fgo.
-  1: unfold limits_fit, fits_index in FL; lia.
-  1: leave; right; eexists; reflexivity.
-  all: try solve [uncaught_storage; leave; reflexivity].
-  assert (Dmax : (Z.of_nat (max_term_depth L) < 4294967295)%Z) by (apply Z.le_neq; split; [unfold limits_fit in FL; numerals; lia | exact D]).
+  clear Ga Gb Gc Gd. unfold pure.
+  eapply (check_enters_whole refuse (kernel refuse) (kernel_beside_itself refuse) p0 p1 p2 p3 P e L M3 n3);
+    [exact B3 | exact FP | exact Fe | exact FL | fetch_tac | fetch_tac | exact F3 | | |].
+  1: intros m x Lm Ox; split; [reflexivity | split; [exact Lm | exact Ox]].
+  1: intros m Lm; split; [reflexivity | split; [exact Lm | right; eexists; reflexivity]].
+  intros w Inspected Dmax. pose proof (proj1 Inspected) as Lw. pose proof (below_later _ _ _ B3 (Nat.lt_le_incl _ _ Lw)) as Bw. run_statements. fgo.
   pose proof (fetch_root _ _ _ _ F0 B0) as R0. pose proof (fetch_root _ _ _ _ F1 B1) as R1.
   pose proof (fetch_root _ _ _ _ F2 B2) as R2. pose proof (fetch_root _ _ _ _ F3 B3) as R3.
   apply record_return. apply (wp_alike _ _ _ _ _ _ _ (validate_from_zero type_of_ok describe_kind_ok check_under_ok refuse _ _ _ _)).
-  eapply (call_alone refuse (S (native_prop_size P)) (fun Q _ => validate_ok refuse Q) ds L [] (RLoc p0) (S n3) (RLoc p1) (RLoc p3) 0 P);
+  eapply (call_alone refuse (S (native_prop_size P)) (fun Q _ => validate_ok refuse Q) ds L [] (RLoc p0) w (RLoc p1) (RLoc p3) 0 P);
     [lia | public_state | gives_tac | exact FP | away_tac | lia | |].
   2: { intros gl vl m x Lm Ax. cbn [update]; rewrite ?Nat.eqb_refl. destruct x; try discriminate Ax; fgo. }
-  intros gl m r Lm V Validation. cbn [update]; rewrite ?Nat.eqb_refl. destruct V as [[[w ->] (Q & EQ & VQ)] | (v & -> & (k & text & _ & ->))].
+  intros gl m r Lm V Validation. cbn [update]; rewrite ?Nat.eqb_refl. destruct V as [[[v0 ->] (Q & EQ & VQ)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
   apply encoded_prop in EQ. subst P. fgo.
   apply record_return. apply (wp_alike _ _ _ _ _ _ _ (under_from_zero type_of_ok describe_kind_ok check_under_ok refuse _ _ _ _ _ _)).
-  eapply (call_under refuse (check_under_ok refuse) ds L [] [] (RLoc p0) (S n3) (S m) (RLoc p1) (RLoc p2) (RLoc p3) 0 Q e);
+  eapply (call_under refuse (check_under_ok refuse) ds L [] [] (RLoc p0) w (S m) (RLoc p1) (RLoc p2) (RLoc p3) 0 Q e);
     [public_state | gives_tac | apply prop_fits_iff; exact FP | away_tac | gives_tac | exact Fe | away_tac | lia | |].
   2: { intros gl' vl ga va m' x Lm' Hx. cbn [update]; rewrite ?Nat.eqb_refl, update_cons by lia; cbn [update]; rewrite ?Nat.eqb_refl.
        destruct Hx as [Hx|Hx]; [destruct x; try discriminate Hx | subst x]; forget_unused; fgo.
        all: try solve [uncaught_storage; leave; reflexivity].
        all: leave; first [reflexivity | right; eexists; reflexivity]. }
   intros gl' ga m' r Lm' V Checking. cbn [update]; rewrite ?Nat.eqb_refl, update_cons by lia; cbn [update]; rewrite ?Nat.eqb_refl.
-  destruct V as [[[w' ->] (k & Ek & Ck)] | (v & -> & (k & text & _ & ->))].
+  destruct V as [[[v1 ->] (k & Ek & Ck)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
   fgo.
   apply record_return. eapply wp_mono; [eapply (acceptance_made type_of_ok describe_kind_ok check_under_ok); [below_tac | | | exact F0 | exact F1 | exact FP]; extends_tac | |].
   2: { intros [M' m''] x [EM [Lm2 Hx]]. cbn [memory next] in EM, Lm2. subst M'. destruct x; try discriminate Hx; fgo. }
   intros [M' m''] r [EM [Lm2 Hr]] Construction. cbn [memory next] in EM, Lm2. subst M'. rewrite Hr in Construction |- *. fgo; try solve [uncaught_storage; leave; reflexivity]. leave. left.
-  eexists. split; [reflexivity|]. split; [reflexivity|]. exists M3, n3, p0, p1, p2, p3. split.
+  eexists. split; [reflexivity|]. split; [reflexivity|]. exists M3, n3, w, p0, p1, p2, p3. split; [|split; [exact Inspected|]].
   - exists M0, n0, M1, n1, M2, n2.
     split; [exact Bind0|]. split; [exact Bind1|]. split; [exact Bind2|]. split; [exact Bind3|].
     split; [exact B3|]. split; [extends_tac|].
@@ -130,10 +135,10 @@ Proof.
     split; [eapply fetch_extends; [exact F2|extends_tac]|exact F3].
   - cbn [update] in Validation, Checking. rewrite ?Nat.eqb_refl in Validation, Checking.
     rewrite update_cons in Checking by lia. cbn [update] in Checking. rewrite ?Nat.eqb_refl in Checking.
-    exists gl, m, gl', ga, m', (RVal (VExp RUnit (RClass C_Rejection) true w)),
-      (RVal (VExp RUnit (RClass C_Rejection) true w')).
+    exists gl, m, gl', ga, m', (RVal (VExp RUnit (RClass C_Rejection) true v0)),
+      (RVal (VExp RUnit (RClass C_Rejection) true v1)).
     split; [exact Lm|]. split; [exact Lm'|]. split; [exact Validation|].
-    split; [now exists w|]. split; [exact Checking|]. split; [now exists w'|].
+    split; [now exists v0|]. split; [exact Checking|]. split; [now exists v1|].
     exists m''. split; [lia|exact Construction].
 Qed.
 End Public.

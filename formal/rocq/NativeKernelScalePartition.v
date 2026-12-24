@@ -56,7 +56,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (sc
 
 Theorem scale_totals :
   (length direct_calls,length (by_function scale_body),length (by_function condition_class),
-    length (by_function after_scale)) = (950,841,95,14).
+    length (by_function after_scale)) = (956,852,95,9).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition scale_ready id f p env st :=

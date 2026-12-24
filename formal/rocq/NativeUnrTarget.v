@@ -7,16 +7,31 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Kern
   EvidenceReplay ContextAdmission NativeExecution NativeCxxValue NativeCxxPlatform
   NativeCxxMachine NativeKernelObjects NativeKernelEncoding NativeSourceOctets
   KernelEntry NativeObligations NativeKernelImageStorage NativeKernelPublicStack
-  NativeKernelSoundness NativeKernelCallerLifetime.
+  NativeKernelSoundness NativeKernelCallerLifetime NativeKernelOpenCaller.
 Import ListNotations.
 Local Open Scope nat_scope.
 
+(* The objects of the last two have a gap: an empty Box, or a variant an
+   exception left without a value. An object that was moved from is an object of
+   its class still, one of these or a whole one: the defaulted moves leave a
+   null Box, and a vector and a string that are empty. VMoved is only the word
+   of the semantics for a place that has no value here; a caller inside the
+   semantics that passes one has no run. *)
 Inductive invocation :=
 | Check : call -> image -> invocation
-| Define : extension -> invocation.
+| Define : extension -> invocation
+| CheckGap : open_call -> image -> invocation
+| DefineGap : open_extension -> invocation.
 
-Definition symbol i := match i with Check _ _ => entry_point | Define _ => define_point end.
-Definition environment i := match i with Check c _ => machine c | Define x => host x end.
+Definition symbol i :=
+  match i with Check _ _ | CheckGap _ _ => entry_point | Define _ | DefineGap _ => define_point end.
+Definition environment i :=
+  match i with
+  | Check c _ => machine c
+  | Define x => host x
+  | CheckGap c _ => open_machine c
+  | DefineGap x => open_host x
+  end.
 
 (* The adapter must expose *all* allowed orders, including exceptional
    transitions, and identify the first undefined operation even when no
@@ -62,6 +77,9 @@ Definition represented i :=
   | Check c im => check_caller c im (before c) = true /\
       admitted (rows_of (definitions c)) /\ context_of (definitions c) (model_context c)
   | Define x => extendable x
+  | CheckGap c im => open_caller c im (open_before c) = true /\ has_gap c /\
+      admitted (rows_of (open_definitions c)) /\ context_of (open_definitions c) (open_model c)
+  | DefineGap x => open_extendable x /\ definition_has_gap x
   end.
 
 Definition check_exit c im o :=
@@ -77,6 +95,22 @@ Definition check_exit c im o :=
   | _ => False
   end.
 
+(* A goal or an evidence with a gap is refused, or a request for storage is:
+   nothing is published, and the caller finds its objects as they were. *)
+Definition gap_exit c im o :=
+  refuses_gap c (Some o) /\
+  match o with
+  | Returned t _ | Raised t _ =>
+      open_caller c im t = true /\ advances_store (open_before c) t /\
+      (forall p, expired (open_before c) p -> expired t p)
+  | _ => False
+  end.
+(* The same of a Definition with a gap. The Context is as it was, and so is
+   every other object but one the Definition was moved from. *)
+Definition definition_gap_exit x o :=
+  refuses_definition x (Some o) /\
+  match o with Returned t _ | Raised t _ => next (open_store x) <= next t | _ => False end.
+
 (* The failure must occur on THIS path, at the actual allocator index. *)
 Definition caused E trace x :=
   exists op part ds, In (RequestAt op part ds) trace /\ serve E op part ds = Some x.
@@ -86,6 +120,8 @@ Definition post i trace o :=
   match i with
   | Check c im => check_exit c im o
   | Define x => extends_well x (Some o)
+  | CheckGap c im => gap_exit c im o
+  | DefineGap x => definition_gap_exit x o
   end.
 
 Section Host.

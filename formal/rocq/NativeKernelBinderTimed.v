@@ -80,7 +80,7 @@ Proof.
   - intros s r [_ [-> ->]]. split; [|reflexivity].
     unfold updated, types_of. rewrite locals_push.
     pose proof (paid_later _ _ _ _ _ Paid). replace (i + (j-i)) with j by lia. reflexivity.
-  - intros s e [_ [Bad|[p [r [Bad _]]]]]; discriminate.
+  - intros s e [_ [Bad|[[p [r [Bad _]]]|[p [r [Bad _]]]]]]; discriminate.
 Qed.
 
 Lemma change_count : forall P path,

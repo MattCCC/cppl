@@ -142,7 +142,7 @@ Proof.
     destruct (pushed_slots E t M (S n) a b xs cap k x N p H U B1 Time At Change)
       as [Below [Old Slots]].
     destruct (append_matches_indexed E t m _ _ false (slot b k) (element c g k) _ _ _ _ Len Bound Win)
-      as [i [j [Order [Result|[? [? [Bad _]]]]]]]; [|discriminate].
+      as [i [j [Order [Result|[[? [? [Bad _]]]|[? [? [Bad _]]]]]]]]; [|discriminate|discriminate].
     split; [exact Below|]. split; [exact Old|]. exists i, j. split; [exact Order|].
     unfold vector_copy. apply wp_chain. eapply wp_mono; [exact Index| |intros ? ? []].
     intros z r [-> ->]. eapply push_method; [exact L|exact T|exact Sx|exact I|].
@@ -159,7 +159,7 @@ Proof.
     intros z r [-> ->]. eapply push_method; [exact L|exact T|exact Sx|exact I|].
     cbn [argument_at] in Result. destruct (push_result _ _ _ _ _ _) as [f|] eqn:Call.
     + intros l. split; [reflexivity|]. split; [exact G|exact Result].
-    + destruct Result as [Bad|[? [? [_ Bad]]]]; discriminate.
+    + destruct Result as [Bad|[[? [? [_ Bad]]]|[? [? [_ Bad]]]]]; discriminate.
 Qed.
 
 (* Construct the initial heaps, with and without a free slot, for either

@@ -8,7 +8,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelTerms NativeKernelDescriptions NativeKernelPropositions
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes NativeKernelUnder NativeKernelValidation
   NativeKernelRefutes NativeKernelContextAgreement KernelEntry NativeObligations NativeKernelSoundness
-  NativeCxxPlatform NativeKernelAcceptance NativeKernelPublicBindings NativeKernelPublicTrace NativeKernelPublicExecution
+  NativeCxxPlatform NativeKernelGuardEntry NativeKernelAcceptance NativeKernelPublicBindings NativeKernelPublicTrace NativeKernelPublicExecution
   NativeKernelPublicFrames NativeKernelGuardBindingOrder NativeCxxOperandSelection.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -46,16 +46,17 @@ Qed.
 
 Theorem published_parameters : forall c after r v, callable c ->
   run c = Some (Returned after r) -> verdict_of r = Publishes v ->
-  exists N l ctx q k lim,
+  exists N l w ctx q k lim,
     parameters (memory (before c)) (next (before c)) (context_argument c) (goal_argument c)
       (evidence_argument c) (limits_argument c) (definitions c) (revision c) (goal c)
       (evidence c) (limits c) N l ctx q k lim /\
-    bound_guards (machine c) N (S l) ctx q k lim (revision c) (goal c).
+    inspected (machine c) N (S l) w ctx q k lim /\
+    bound_guards (machine c) N w ctx q k lim (revision c) (goal c).
 Proof.
   intros c after r v Call Run Verdict.
   destruct (published_execution c after r v Call Run Verdict) as [Trace _].
-  destruct Trace as (N & l & ctx & q & k & lim & Params & Guards).
-  exists N, l, ctx, q, k, lim. split; [exact Params|].
-  apply guard_replay; [|exact Guards].
+  destruct Trace as (N & l & w & ctx & q & k & lim & Params & Inspected & Guards).
+  exists N, l, w, ctx, q, k, lim. split; [exact Params|]. split; [exact Inspected|].
+  apply guard_replay; [|exact Guards]. pose proof (proj1 Inspected) as Later.
   destruct Params as (? & ? & ? & ? & ? & ? & _ & _ & _ & _ & B & _). eapply below_later; [exact B|lia].
 Qed.

@@ -278,6 +278,29 @@ target_link_libraries(kernel_existential_test PRIVATE cppl_kernel)
 cppl_add_unit_test(kernel_integer_domain_test kernel/integer_domain_test.cpp)
 target_link_libraries(kernel_integer_domain_test PRIVATE cppl_kernel)
 
+# check and Context::define visit their arguments before they read them (RFC
+# 0069): an object with a gap is refused; one nested deeper than a stack holds
+# calls is visited from vectors, on threads whose stacks the test chooses; and
+# a refused request of those vectors leaves nothing behind.
+cppl_add_unit_test(kernel_incomplete_values_test kernel/incomplete_values_test.cpp)
+target_link_libraries(kernel_incomplete_values_test PRIVATE cppl_kernel)
+find_package(Threads REQUIRED)
+cppl_add_unit_test(kernel_nested_values_test kernel/nested_values_test.cpp)
+target_link_libraries(kernel_nested_values_test PRIVATE cppl_kernel Threads::Threads)
+# The objects of that test are nested 300000 deep. Under AddressSanitizer a
+# build that looks for uses of a frame after its function returned (the default
+# on Linux) pays for every call, and objects of that nesting take millions of
+# calls to build and to end: 232 s where 2 s do, 94 parts in 100 of them spent
+# building and destroying the test's own input and the rest in the visit of
+# the kernel, which is slowed alike and recurses nowhere. That one search is
+# switched off for this test alone; every other check of the sanitizer stays.
+if(CPPL_ENABLE_ASAN)
+    set_property(TEST kernel_nested_values_test APPEND PROPERTY ENVIRONMENT_MODIFICATION
+                 "ASAN_OPTIONS=string_append::detect_stack_use_after_return=0")
+endif()
+cppl_add_unit_test(kernel_guard_allocation_test kernel/guard_allocation_test.cpp)
+target_link_libraries(kernel_guard_allocation_test PRIVATE cppl_kernel)
+
 # Whatever the kernel accepts is true in an independent finite model.
 cppl_add_unit_test(kernel_model_oracle_test kernel/model_oracle_test.cpp)
 target_link_libraries(kernel_model_oracle_test PRIVATE cppl_kernel cppl_kernel_testing)

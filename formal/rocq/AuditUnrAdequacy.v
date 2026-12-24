@@ -8,6 +8,7 @@ Print Assumptions NativeUnrAdequacy.ends_alike.
 Print Assumptions NativeUnrAdequacy.reached_calls_begin.
 Print Assumptions NativeUnrAdequacy.every_check_begins.
 Print Assumptions NativeUnrAdequacy.every_define_begins.
+Print Assumptions NativeUnrAdequacy.every_object_begins.
 Print Assumptions NativeUnrAdequacy.picked_on_the_way.
 Print Assumptions NativeUnrAdequacy.chosen_on_the_way.
 Print Assumptions NativeUnrAdequacy.every_order_taken.
@@ -16,3 +17,6 @@ Print Assumptions NativeUnrScenarios.refusal_occurs.
 Print Assumptions NativeUnrScenarios.exhaustion_occurs.
 Print Assumptions NativeUnrScenarios.pick_occurs.
 Print Assumptions NativeUnrScenarios.definition_used.
+Print Assumptions NativeUnrScenarios.gap_in_goal_refused.
+Print Assumptions NativeUnrScenarios.gap_in_evidence_refused.
+Print Assumptions NativeUnrScenarios.refused_then_defined.

@@ -10,4 +10,6 @@ Print Assumptions NativeUnrPlatforms.paces_end.
 Print Assumptions NativeUnrPlatforms.paces_safe.
 Print Assumptions NativeUnrEveryPlatform.check_every.
 Print Assumptions NativeUnrEveryPlatform.define_every.
+Print Assumptions NativeUnrEveryPlatform.check_gap_every.
+Print Assumptions NativeUnrEveryPlatform.define_gap_every.
 Print Assumptions NativeUnrEveryPlatform.call_paces.

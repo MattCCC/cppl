@@ -29,7 +29,7 @@ Example translation_inventory :
   (length (filter in_typed_branch standalone_sites), occurrence_counts translated_bodies translation_sites,
    length outside_translation, length (filter from_local_body outside_translation),
    length (filter from_indexed_body outside_translation)) =
-    (14, [1;3], 21, 16, 5).
+    (12, [1;3], 21, 16, 5).
 Proof. vm_compute. reflexivity. Qed.
 
 Example other_linear_sites :

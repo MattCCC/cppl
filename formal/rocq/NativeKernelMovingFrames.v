@@ -43,8 +43,11 @@ Definition helper_parameters (two : bool) :=
   [Param (TyName "FloatOp" []) "op";Param (TyName "FloatFormat" []) "f";
    Param (TyName "Term" []) "a"] ++
    if two then [Param (TyName "Term" []) "b"] else [].
+(* The text names the type before the call that gives it up with the terms. *)
+Definition helper_declaration := SDecl (TyName "Type" []) "type" (IEq float_type_expr).
 Definition helper_stmt two :=
-  SBlock (SReturn (Some (ECall (EFunction floating_term_id) (floating_arguments two)))).
+  SBlock (SSeq helper_declaration
+    (SReturn (Some (ECall (EFunction floating_term_id) (floating_arguments two))))).
 
 Theorem parsed_floating_helpers : forall two,
   match kernel_function (helper_id two) with
@@ -60,6 +63,13 @@ Proof.
   destruct (kernel_function (helper_id two)) as [f|];[|discriminate].
   exists f. injection Parsed as A B. exact (conj eq_refl (conj A B)).
 Qed.
+
+(* In the scope of each helper the declared type is the kernel's Type. *)
+Theorem helper_type : forall two,
+  match kernel_function (helper_id two) with
+  | Some f => resolved kernel_names (scope_of f) (TyName "Type" [])
+  | None => None end = Some (RClass C_Type).
+Proof. intros [];vm_compute;reflexivity. Qed.
 
 Definition op_value o := VEnum E_FloatOp (Z.of_nat (fop_number o)).
 Definition helper_locals (two : bool) n : environment :=
@@ -99,7 +109,87 @@ Proof.
     repeat (rewrite fetch_there by (cbn [root];lia));rewrite fetch_here;reflexivity.
 Qed.
 
-Lemma helper_move_names : forall two n, move_names (helper_locals two n) two (helper_places two n).
+(* What the declaration reads: the format, in the frame of the parameters. *)
+Lemma helper_reads_format : forall M two n o F a b,
+  fmt_read (helper_locals two n) (helper_heap M two n o F a b) (at_cell (S n)) F.
+Proof.
+  intros M two n o F a b.
+  split;[exists (REnum E_FloatFormat);left;destruct two;reflexivity|].
+  exact (helper_format M two n o F a b).
+Qed.
+
+(* The object of `type`. Evaluating Type::floating takes one cell number and
+   the object the next, so the call is reached two numbers above the
+   parameters, with the type in the newest cell. *)
+Definition type_cell two n := S (helper_next two n).
+Definition typed_next two n := S (type_cell two n).
+Definition typed_locals two n : environment :=
+  ("type",BObj (RClass C_Type) (at_cell (type_cell two n))) :: helper_locals two n.
+Definition typed_heap (H : heap) two n t : heap := (type_cell two n,Cell 0 t) :: H.
+Definition typed_live M two n o F x y :=
+  typed_heap (helper_live M two n o F x y) two n (enc_ty (TFloat F)).
+Definition typed_taken M two n o F :=
+  typed_heap (helper_spent M two n o F) two n (enc_ty (TFloat F)).
+Definition typed_spent M two n o F := typed_heap (helper_spent M two n o F) two n VMoved.
+
+(* What the declaration does to the rest of the block: the initializer is
+   evaluated and converted, and the rest runs with `type` bound to a new object
+   that holds the result and is gone when the rest is done. *)
+Definition typed_cell {A} E sc env (rest : environment -> exec A) : exec A :=
+  v <- (r <- kernel_eval E sc env float_type_expr ; into E kernel_layout (RClass C_Type) r) ;
+  with_cell v (fun c => rest (("type", BObj (RClass C_Type) c) :: env)).
+
+Lemma type_plain : destructor kernel_tables (RClass C_Type) = None.
+Proof. vm_compute. reflexivity. Qed.
+
+(* The binding is the one the declaration of the text makes: in a scope where
+   `Type` names the kernel's class, which helper_type shows for both helpers,
+   the statement is typed_cell. *)
+Theorem helper_declares : forall E sc kind current two n (k : environment -> exec control),
+  resolved kernel_names sc (TyName "Type" []) = Some (RClass C_Type) ->
+  exec_stmt kernel_names kernel_global kernel_layout E kernel_tables (kernel E) sc kind current
+    (helper_locals two n) helper_declaration k = typed_cell E sc (helper_locals two n) k.
+Proof.
+  intros * Resolved. unfold helper_declaration, float_type_expr. rewrite exec_declaration.
+  unfold plain_declaration.
+  change (is_reference (TyName "Type" [])) with false. cbv beta iota.
+  assert (Local : local_type kernel_names sc (helper_locals two n) (TyName "Type" []) =
+      Some (RClass C_Type)).
+  { unfold local_type. destruct two; exact Resolved. }
+  rewrite Local. unfold with_object. rewrite type_plain. reflexivity.
+Qed.
+
+Lemma type_into : forall E F d s,
+  into E kernel_layout (RClass C_Type) (RVal (enc_ty (TFloat F))) d s =
+    Some (Returned s (enc_ty (TFloat F))).
+Proof. intros E F d s. reflexivity. Qed.
+
+(* Once the type has been computed, the rest runs in the frame of the call and
+   the object of `type` is released whatever it then holds. *)
+Lemma typed_cell_runs : forall A E sc M two n o F x y (body : environment -> exec A) l,
+  (forall d, l <= d ->
+    kernel_eval E sc (helper_locals two n) float_type_expr d
+      (State (helper_live M two n o F x y) (helper_next two n)) =
+    Some (Returned (State (helper_live M two n o F x y) (S (helper_next two n)))
+      (RVal (enc_ty (TFloat F))))) ->
+  forall d, l <= d ->
+  typed_cell E sc (helper_locals two n) body d
+    (State (helper_live M two n o F x y) (helper_next two n)) =
+  match body (typed_locals two n) d (State (typed_live M two n o F x y) (typed_next two n)) with
+  | Some (Returned t r) =>
+      match release (type_cell two n) t with
+      | Some t' => Some (Returned t' r) | None => Some Undefined end
+  | Some (Raised t e) =>
+      match release (type_cell two n) t with
+      | Some t' => Some (Raised t' e) | None => Some Undefined end
+  | r => r
+  end.
+Proof.
+  intros * Step d Ge. unfold typed_cell. unfold chain at 1. unfold chain at 1.
+  rewrite (Step d Ge). cbv beta iota. rewrite type_into. cbv beta iota. reflexivity.
+Qed.
+
+Lemma helper_move_names : forall two n, move_names (typed_locals two n) two (helper_places two n).
 Proof.
   intros [] n;split;[reflexivity| |reflexivity|].
   - exists (at_cell (S (S n))),(at_cell (S (S (S n)))).
@@ -107,15 +197,9 @@ Proof.
   - exists (at_cell (S (S n))). split;[reflexivity|]. exists (RClass C_Term). left. reflexivity.
 Qed.
 
-Theorem helper_input : forall M two n o F x y,
-  moving_input (helper_locals two n) (helper_live M two n o F x y)
-    two (at_cell n) (at_cell (S n)) F (helper_places two n).
+Theorem helper_input : forall two n,
+  moving_input (typed_locals two n) two (at_cell n) (at_cell (type_cell two n)) (helper_places two n).
 Proof.
-  intros M two n o F x y. split.
-  - exists (REnum E_FloatOp). left. destruct two;reflexivity.
-  - split.
-    + split;[exists (REnum E_FloatFormat);left;destruct two;reflexivity|].
-      exact (helper_format M two n o F (enc_of_term x) (enc_of_term y)).
-    + split;[exact (helper_move_names two n)|].
-      destruct two;unfold avoids_root;cbn [helper_places];repeat constructor;cbn [root at_cell];lia.
+  intros two n. split;[exists (REnum E_FloatOp);left;destruct two;reflexivity|].
+  split;[exists (RClass C_Type);left;reflexivity|]. exact (helper_move_names two n).
 Qed.

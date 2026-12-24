@@ -100,13 +100,19 @@ Proposition natural_guard(const Term& n) {
 // Only these two connectives propagate vacuity of the natural guard.
 // In particular we never descend into an existential, conjunction,
 // disjunction, implication premise, or an arithmetic term.
+//
+// What is kept beside `*rest` is named before the call that moves `*rest`:
+// at most one argument expression then does more than name an object, so the
+// order in which the argument expressions are evaluated decides nothing.
 std::optional<Proposition> strip_natural_guard(const Proposition& body, std::uint32_t index) {
     if (const auto* all = std::get_if<Forall>(&body.node)) {
         if (index == std::numeric_limits<std::uint32_t>::max())
             return std::nullopt;
         auto rest = strip_natural_guard(*all->body, index + 1);
-        if (rest)
-            return Proposition::for_all(all->binder, std::move(*rest));
+        if (rest) {
+            const Type& binder = all->binder;
+            return Proposition::for_all(binder, std::move(*rest));
+        }
         return std::nullopt;
     }
     if (const auto* implication = std::get_if<Implies>(&body.node)) {
@@ -114,8 +120,10 @@ std::optional<Proposition> strip_natural_guard(const Proposition& body, std::uin
             return *implication->conclusion;
         }
         auto rest = strip_natural_guard(*implication->conclusion, index);
-        if (rest)
-            return Proposition::implication(*implication->premise, std::move(*rest));
+        if (rest) {
+            const Proposition& premise = *implication->premise;
+            return Proposition::implication(premise, std::move(*rest));
+        }
     }
     return std::nullopt;
 }
@@ -141,6 +149,11 @@ Proposition induction_base(const IntType& binder, const Proposition& body) {
 // its own variable is kept as the hole (`shift` above the cutoff), and the
 // hole is then filled with `n + 1` by the same capture-safe substitution
 // universal elimination uses.
+//
+// The binder's type is named before the call whose other argument moves
+// `range` and `next`: at most one argument expression then does more than
+// name an object, so the order in which the argument expressions are
+// evaluated decides nothing.
 Proposition induction_step(const IntType& binder, const Proposition& body) {
     const Term n = Term::variable(VarIndex{0});
     const Term successor = Term::primitive(PrimOp::AddWrap, binder, {n, Term::literal(binder, 1)});
@@ -149,8 +162,10 @@ Proposition induction_step(const IntType& binder, const Proposition& body) {
             ? natural_guard(n)
             : predicate(Term::primitive(PrimOp::Less, binder, {n, Term::literal(binder, maximum_value(binder))}), true);
     Proposition next = instantiate(shift(body, 1, 1), successor);
+    Type binder_type{binder};
     return Proposition::for_all(
-        Type{binder}, Proposition::implication(std::move(range), Proposition::implication(body, std::move(next))));
+        std::move(binder_type),
+        Proposition::implication(std::move(range), Proposition::implication(body, std::move(next))));
 }
 
 Proposition existential_premise(const Exists& existential, const Proposition& goal) {

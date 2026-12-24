@@ -36,23 +36,23 @@ mkdir -p tmp
 object=$(mktemp tmp/unr-arm.XXXXXXXX)
 clang++ -arch arm64 -O2 -DNDEBUG -std=c++23 -Ikernel/include -c kernel/src/check.cpp -o "$object"
 nm -an "$object" | grep -F '00000000000001e8 T __ZN4cppl6kernel5checkERKNS0_7ContextERKNS0_11PropositionERKNS0_9ProofTermERKNS0_10CoreLimitsE' >/dev/null
-nm -an "$object" | grep -Fx '000000000000b245 s l_.str.6' >/dev/null
+nm -an "$object" | grep -Fx '000000000000cc95 s l_.str.6' >/dev/null
 otool -rv "$object" | awk '
-    $1=="000002b4" && $5=="BR26" && $NF=="__Znwm" {call++}
-    $1=="000002c0" && $5=="PAGE21" && $NF=="l_.str.6" {page++}
-    $1=="000002c4" && $5=="PAGOF12" && $NF=="l_.str.6" {lo++}
+    $1=="00000370" && $5=="BR26" && $NF=="__Znwm" {call++}
+    $1=="0000037c" && $5=="PAGE21" && $NF=="l_.str.6" {page++}
+    $1=="00000380" && $5=="PAGOF12" && $NF=="l_.str.6" {lo++}
     END {exit !(call==1 && page==1 && lo==1)}
 '
 otool -l "$object" | awk '
     $1=="sectname" {s=$2}
     $1=="addr" {a=$2}
     $1=="offset" && s=="__text" && a=="0x0000000000000000" && $2==808 {text++}
-    $1=="offset" && s=="__cstring" && a=="0x000000000000b1c3" && $2==46315 {str++}
+    $1=="offset" && s=="__cstring" && a=="0x000000000000cc13" && $2==53051 {str++}
     END {exit !(text==1 && str==1)}
 '
 compare_range NativeUnrArmGuard guard_text 1 $((808 + 0x21c)) 12
-compare_range NativeUnrArmDiagnostic allocation_text 1 $((808 + 0x2b0)) 8
-compare_range NativeUnrArmStores store_words 4 $((808 + 0x2b8)) 72
-compare_range NativeUnrArmStores literal 1 $((46315 + 0xb245 - 0xb1c3)) 51
+compare_range NativeUnrArmDiagnostic allocation_text 1 $((808 + 0x36c)) 8
+compare_range NativeUnrArmStores store_words 4 $((808 + 0x374)) 72
+compare_range NativeUnrArmStores literal 1 $((53051 + 0xcc95 - 0xcc13)) 51
 check_sources
 echo "Matched check.cpp guard, allocation call, stores and literal in $object"

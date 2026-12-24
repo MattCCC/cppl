@@ -2175,12 +2175,6 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   follow the line their declaration begins on, the declaration stands below its
   template header, and the initializers and the body begin a line each, as in
   the guide's examples (GRAMMAR.md section 49, `formatter_test`, `format_check`).
-- `cppl-format` and LSP formatting changed more than white space where the style
-  asked clang-format for it: they sorted `#include`s, wrote `// namespace`
-  comments and wrapped comments longer than the line, and a configuration could
-  have them drop braces or rewrite literals. clang-format is now kept from
-  whatever changes a token or a comment; every other setting applies as before
-  (GRAMMAR.md section 49, `formatter_test`).
 - `cppl-format` and LSP formatting set a comment below an assumption of several
   lines at a column where nothing stood. The comments of such lines now stand
   below each other (`formatter_test`).
@@ -2227,6 +2221,12 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   it: `byte.value == 178` decides `byte.value &= mask` where the operand is an `unsigned`,
   and `flag.set == 1` decides it for a `bool`
   (`e2e_compound_integer_types`, `negative_compound_integer_types`).
+- `cppl-format` and LSP formatting changed more than white space where the style
+  asked clang-format for it: they sorted `#include`s, wrote `// namespace`
+  comments and wrapped comments longer than the line, and a configuration could
+  have them drop braces or rewrite literals. clang-format is now kept from
+  whatever changes a token or a comment; every other setting applies as before
+  (GRAMMAR.md section 49, `formatter_test`).
 - The evidence of one goal is bounded while it is built. A goal that would need more is
   refused as not proven; it used to take the memory of the machine
   (`negative_bit_term_bound`).
@@ -2396,17 +2396,30 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   interpreter with native probes, including operand side effects. See
   `docs/STATUS.md` for the open correspondence of container heaps and
   evaluation order.
+- Give a request for more bytes than any object can have a kind of
+  `std::bad_alloc` of its own in the model of the library, with the bytes and
+  the limit recorded, as `std::allocator` answers it in libstdc++ and libc++.
+  The model answered with `std::bad_array_new_length` before.
 - Prove the refinement for the text of the kernel sources run one operation at
   a time, from every state in which a caller may call `check` or
   `Context::define` and on every platform. Every such run ends, meets no
   undefined operation and publishes only what the reference checker accepts.
   See `tools/formal/UNR.md` for the host and what stays trusted.
+- Write the kernel so that the order in which a compiler evaluates the
+  arguments of a call decides nothing. Where one argument is moved from,
+  whatever a second one would compute is named before the call. This changed
+  sixteen calls, and one `emplace` of a map became `try_emplace`. The
+  refinement now holds for every order of these arguments. Results and errors
+  are the same. Five helpers move one value more.
 - Harden production kernel arithmetic and accounting: check substitution
   and depth successors, hypothesis-distance narrowing, normalization and
   certificate budgets, Builder variable-index casts and signed Wide
   subtraction/negation; reject unknown floating primitive tags. Resource
   boundary failures may now conservatively refuse. This checkpoint itself
   introduces no proof former.
+- The kernel rejects a goal, an evidence or a `Definition` that has an empty or
+  moved-from part, at any depth of nesting, and no longer ends in
+  `std::bad_variant_access` (RFC 0069). Evidence that was accepted stays accepted.
 - Keep the kernel and its reference documentation open to implementation
   changes; preserve semantic version identity and review requirements.
   The release freeze of `SPEC.md` and `GRAMMAR.md` is unchanged.

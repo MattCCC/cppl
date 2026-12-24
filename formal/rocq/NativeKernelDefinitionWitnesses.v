@@ -39,12 +39,12 @@ Proof. intros [|]; offered. Qed.
 Theorem an_extension : exists (x : extension) (_ : extendable x), True.
 Proof. exists (offer_five plain_platform), (five_offered false). exact I. Qed.
 
-(* define appends five under revision 20, the counter then. *)
+(* define appends five under revision 26, the counter then. *)
 Definition appended : state :=
   match run_define (offer_five plain_platform) with Some (Returned s _) => s | _ => start end.
 Theorem definition_admitted_somewhere : definition_reachable.
 Proof.
-  exists (offer_five plain_platform), appended, five, 20%nat. split; [apply five_offered|].
+  exists (offer_five plain_platform), appended, five, 26%nat. split; [apply five_offered|].
   split; vm_compute; reflexivity.
 Qed.
 
@@ -112,8 +112,8 @@ Proof. exists [five], five_context, five_admitted, five_context_is. exact I. Qed
 (* check on five() = 5 by reflexivity, under the Context define left. *)
 Definition uses_five : prop := PEq byte (Syntax.Call 0 []) (Lit 8 false 5).
 Definition defined_call (C : context) (P : prop) (e : evid certificate) : call :=
-  Call plain_platform true (Z.to_nat 20000) (State [] 0) [five] (Some 20%nat) C (native_of_prop P) (native_of_evid e)
-    declared_limits (RVal (enc_context [five] (Some 20%nat))) (RVal (enc_of_prop P))
+  Call plain_platform true (Z.to_nat 20000) (State [] 0) [five] (Some 26%nat) C (native_of_prop P) (native_of_evid e)
+    declared_limits (RVal (enc_context [five] (Some 26%nat))) (RVal (enc_of_prop P))
     (RVal (enc_evid (native_of_evid e))) (RVal (enc_limits declared_limits)).
 Lemma defined_callable : callable (defined_call five_context uses_five ERefl).
 Proof.

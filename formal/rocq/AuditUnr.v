@@ -1,7 +1,7 @@
 From CppL Require Import NativeUnrTarget NativeUnrProgress NativeUnrGates.
 From CppL Require Import NativeUnrOutcomes.
 From CppL Require Import NativeUnrLimits.
-From CppL Require Import NativeUnrEntry NativeUnrCheck NativeUnrCompose.
+From CppL Require Import NativeUnrEntry NativeUnrCheck NativeUnrGap NativeUnrCompose.
 From CppL Require Import NativeUnrArmGuard NativeUnrProbe NativeUnrWitness.
 From CppL Require Import NativeUnrCleanup.
 From CppL Require Import NativeUnrKernel.
@@ -24,6 +24,8 @@ Print Assumptions NativeUnrLimits.depth_branch.
 Print Assumptions NativeUnrEntry.prepared.
 Print Assumptions NativeUnrCheck.layout_guard.
 Print Assumptions NativeUnrCheck.check_cut_sound.
+Print Assumptions NativeUnrGap.gap_facts_sound.
+Print Assumptions NativeUnrCompose.image_of_whole.
 Print Assumptions NativeUnrCompose.represented_from_inputs.
 Print Assumptions NativeUnrCompose.boundary_sound.
 Print Assumptions NativeUnrCompose.compose.

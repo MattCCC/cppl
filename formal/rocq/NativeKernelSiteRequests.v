@@ -62,7 +62,7 @@ Proof.
   intros E Trials sc env ls e Names Plain near.
   exact (evaluation_realized E E (fun _ _ _ => eq_refl) widest ltac:(unfold widest; lia) Trials (fun _ _ _ _ _ => eq_refl)
     kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near (kernel E)
-    (fun i code args => kernel_performed E Trials i code args near) kernel_marked e sc env ls Plain (Names near)).
+    (fun i code args => kernel_performed E Trials i code args near) kernel_marked kernel_tabled e sc env ls Plain (Names near)).
 Qed.
 Theorem site_written : forall E, names_no_trial E -> forall f env ls es, text_names E env ls -> forallb (plain_expr widest) es = true ->
   written E (entry_roles E (kernel E) f env es) (site_texts f ls es).

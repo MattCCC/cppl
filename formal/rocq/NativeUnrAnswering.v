@@ -39,7 +39,7 @@ From Stdlib Require Import List ZArith Bool Arith Lia Wellfounded.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxLogic
   NativeCxxRepresentation NativeKernelEncoding NativeKernelRepresentation NativeKernelImageStorage NativeKernelPublicStack
   NativeKernelArgumentOwners NativeKernelSourceDispatch NativeSourceOctets KernelEntry NativeObligations NativeKernelAdmittedContexts
-  NativeUnrProgress NativeUnrMachine NativeUnrCheck NativeUnrCompose NativeUnrHistory NativeUnrScope NativeUnrWitness
+  NativeKernelOpenCaller NativeUnrProgress NativeUnrMachine NativeUnrCheck NativeUnrGap NativeUnrCompose NativeUnrHistory NativeUnrScope NativeUnrWitness
   NativeUnrHost NativeUnrCalls NativeUnrContexts NativeUnrAdaptive NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrClosed.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -48,34 +48,47 @@ Local Open Scope nat_scope.
 (* A call on the platform that says pi is the same call.                     *)
 
 Lemma stepping_answered : forall i pi, stepping (answered i pi) = stepping i.
-Proof. intros [c im|x] pi; reflexivity. Qed.
+Proof. intros [c im|x|c im|x] pi; reflexivity. Qed.
 Lemma begun_answered : forall i pi sigma, begun (answered i pi) sigma = begun i sigma.
-Proof. intros [c im|x] pi sigma; reflexivity. Qed.
+Proof. intros [c im|x|c im|x] pi sigma; reflexivity. Qed.
 Lemma symbol_answered : forall i pi, symbol (answered i pi) = symbol i.
-Proof. intros [c im|x] pi; reflexivity. Qed.
+Proof. intros [c im|x|c im|x] pi; reflexivity. Qed.
 Lemma owed_every : forall i pi, owed i -> owed (answered i pi).
-Proof. intros [c im|x] pi O; exact O. Qed.
+Proof. intros [c im|x|c im|x] pi O; exact O. Qed.
 Lemma ready_back : forall i pi, ready (answered i pi) -> ready i.
 Proof.
-  intros [c im|x] pi; cbn [answered ready].
+  intros [c im|x|c im|x] pi; cbn [answered ready].
   - intros (B & A1 & A2 & A3 & A4 & R1 & R2 & R3 & R4).
     exact (conj B (conj A1 (conj A2 (conj A3 (conj A4 (conj R1 (conj R2 (conj R3 R4)))))))).
   - intros (B & F & A & Arg & Apart & H1 & H2). exact (conj B (conj F (conj A (conj Arg (conj Apart (conj H1 H2)))))).
+  - intros [(B & A1 & A2 & A3 & A4 & R1 & R2 & R3 & R4) Gap].
+    exact (conj (conj B (conj A1 (conj A2 (conj A3 (conj A4 (conj R1 (conj R2 (conj R3 R4)))))))) Gap).
+  - intros [(B & F & A & Arg & Apart & H1 & H2) Gap]. exact (conj (conj B (conj F (conj A (conj Arg (conj Apart (conj H1 H2)))))) Gap).
 Qed.
 Lemma answered_ends : forall i pi P o, ends (answered i pi) P o ->
   leads (replying (environment i) pi) (entered captured) (opened captured) P (launched i (symbol i)) (Stopped o).
-Proof. intros [c im|x] pi P o L; exact L. Qed.
+Proof. intros [c im|x|c im|x] pi P o L; exact L. Qed.
 
 (* The definitions of the Context a call is given. *)
 Definition given (i : invocation) : list definition :=
-  match i with Check c _ => definitions c | Define x => context_definitions x end.
+  match i with
+  | Check c _ => definitions c
+  | Define x => context_definitions x
+  | CheckGap c _ => open_definitions c
+  | DefineGap x => open_held x
+  end.
 Lemma inputs_ready : forall i, step_inputs i -> ready i.
-Proof. intros [c im|x] R; [exact R | exact (represented_from_inputs built_admitted (Define x) R)]. Qed.
+Proof.
+  intros [c im|x|c im|x] R; [exact R | exact (represented_from_inputs built_admitted (Define x) R) | exact R |
+    exact (represented_from_inputs built_admitted (DefineGap x) R)].
+Qed.
 Lemma owed_ready : forall i, owed i -> define_builds (given i) -> ready i.
 Proof.
-  intros i O B. pose proof (owed_physical i O) as Raw. destruct i as [c im|x]; cbn [given] in B.
+  intros i O B. pose proof (owed_physical i O) as Raw. destruct i as [c im|x|c im|x]; cbn [given] in B.
   - exact (caller_supplied c im (proj1 Raw)).
   - exact (represented_from_inputs built_admitted (Define x) (conj (proj1 Raw) (conj B (proj2 Raw)))).
+  - exact (conj (open_caller_supplied c im (proj1 Raw)) (proj1 (proj2 Raw))).
+  - exact (represented_from_inputs built_admitted (DefineGap x) (conj (proj1 Raw) (conj (proj1 (proj2 Raw)) (conj B (proj2 (proj2 Raw)))))).
 Qed.
 
 (* A run that ends, against what every run does. *)
@@ -183,7 +196,11 @@ Inductive made_here : value -> Prop :=
 | Extended x sigma pi es y o t v :
     made_here (context_before x) -> owed (Define x) -> fit (environment (Define x)) -> matching (Define x) sigma pi ->
     walks (initial (Define x) sigma) es y -> exitP y = Some o ->
-    final_store o = Some t -> fetch (memory t) (context_place x) = Some v -> made_here v.
+    final_store o = Some t -> fetch (memory t) (context_place x) = Some v -> made_here v
+| Declined x sigma pi es y o t v :
+    made_here (open_context_before x) -> owed (DefineGap x) -> fit (environment (DefineGap x)) -> matching (DefineGap x) sigma pi ->
+    walks (initial (DefineGap x) sigma) es y -> exitP y = Some o ->
+    final_store o = Some t -> fetch (memory t) (open_context_place x) = Some v -> made_here v.
 
 Definition enters (octets : list (list N * list N)) (f : positive) (s : stage) : Prop :=
   exists checker i sigma pi, load_dispatch octets = Some (captured, checker) /\ entry captured i = Some f /\
@@ -291,25 +308,38 @@ Proof.
     rewrite app_nil_r in More. exact More. }
   refine (NativeUnrClosed.follows answering_host goes_once exit_ends (boundary (answered i pi)) _ _ _ o
     (call_path i sigma pi es y W) Exit (Forall_cons (Action Control) (I : defined (Action Control)) Defined) _).
-  destruct i as [c im|x]; cbn [answered] in *.
+  destruct i as [c im|x|c im|x]; cbn [answered] in *.
   - destruct (check_ends _ im Rj) as (o' & L). destruct (run_meets _ _ _ _ _ _ _ _ (answered_ends (Check c im) pi _ _ L) Run) as [<- Good].
     cbn [boundary]. destruct o as [t r|t e| |]; try contradiction; [exact Good|].
     destruct Good as [Store Cause]. split; [exact Store | exact (Later e Cause)].
   - destruct (define_ends _ Rj) as (o' & L & _).
     destruct (run_meets _ _ _ _ _ _ _ _ (answered_ends (Define x) pi _ _ L) Run) as [<- [Ran Cause]].
     split; [exact Ran|]. destruct o as [t r|t e| |]; try exact I. exact (Later e Cause).
+  - destruct (check_gap_ends _ im (proj1 Rj) (proj2 Rj)) as (o' & L).
+    destruct (run_meets _ _ _ _ _ _ _ _ (answered_ends (CheckGap c im) pi _ _ L) Run) as [<- Good].
+    cbn [boundary]. destruct o as [t r|t e| |]; try contradiction; [exact Good|].
+    destruct Good as [Store Cause]. split; [exact Store | exact (Later e Cause)].
+  - destruct (define_gap_ends _ (proj1 Rj) (proj2 Rj)) as (o' & L).
+    destruct (run_meets _ _ _ _ _ _ _ _ (answered_ends (DefineGap x) pi _ _ L) Run) as [<- [Left Cause]].
+    split; [exact Left|]. destruct o as [t r|t e| |]; try exact I. exact (Later e Cause).
 Qed.
 
 (* How a Context was made is its history of calls of this host. *)
 Lemma made_history : forall v, made_here v -> forall ds token, v = enc_context ds token -> ancestry answering_host ds token.
 Proof.
-  intros v M. induction M as [|x sigma pi es y o t v M IH O F Match W Exit Store Read]; intros ds token E.
+  intros v M. induction M as [|x sigma pi es y o t v M IH O F Match W Exit Store Read|x sigma pi es y o t v M IH O F Match W Exit Store Read];
+    intros ds token E.
   - destruct (context_unique _ _ _ _ E) as [<- <-]. constructor.
   - subst v.
     refine (After answering_host (on_host x (replying (host x) pi)) (Calling (Define x) sigma pi) (Action Control :: es)
       (Within y) o t ds token (IH _ _ eq_refl) _ eq_refl (call_path (Define x) sigma pi es y W) Exit Store Read).
     exists entry_point, (Define x), sigma, pi.
     exact (conj dispatch_exact (conj (entries_found (Define x)) (conj O (conj F (conj M (conj Match eq_refl)))))).
+  - subst v.
+    refine (AfterGap answering_host (open_on_host x (replying (open_host x) pi)) (Calling (DefineGap x) sigma pi) (Action Control :: es)
+      (Within y) o t ds token (IH _ _ eq_refl) _ eq_refl (call_path (DefineGap x) sigma pi es y W) Exit Store Read).
+    exists entry_point, (DefineGap x), sigma, pi.
+    exact (conj dispatch_exact (conj (entries_found (DefineGap x)) (conj O (conj F (conj M (conj Match eq_refl)))))).
 Qed.
 
 (* The platform both witnesses are on is one P is defined on. *)
@@ -340,7 +370,7 @@ Proof.
     rewrite entries_found in Found. injection Found as <-. exists (answered i pi).
     split; [reflexivity|]. split; [exact (symbol_answered i pi)|].
     split; [exact (owed_physical _ (owed_every i pi O))|].
-    destruct i as [c im|x]; exact (made_history _ M _ _ eq_refl).
+    destruct i as [c im|x|c im|x]; exact (made_history _ M _ _ eq_refl).
 Qed.
 
 (* The host that answers itself refines the checker of the model. *)
@@ -357,19 +387,25 @@ Inductive made_plainly : value -> Prop :=
 | Longer x sigma es y o t v :
     made_plainly (context_before x) -> owed (Define x) -> fit (environment (Define x)) ->
     walks (initial (Define x) sigma) es y -> exitP y = Some o ->
-    final_store o = Some t -> fetch (memory t) (context_place x) = Some v -> made_plainly v.
+    final_store o = Some t -> fetch (memory t) (context_place x) = Some v -> made_plainly v
+| As_long x sigma es y o t v :
+    made_plainly (open_context_before x) -> owed (DefineGap x) -> fit (environment (DefineGap x)) ->
+    walks (initial (DefineGap x) sigma) es y -> exitP y = Some o ->
+    final_store o = Some t -> fetch (memory t) (open_context_place x) = Some v -> made_plainly v.
 
 Lemma history_ready : forall i, owed i -> made_here (context_given i) -> ready i.
 Proof.
   intros i O M. apply (owed_ready i O).
-  destruct i as [c im|x];
+  destruct i as [c im|x|c im|x];
     exact (from_ancestry answering_host answering_entered answering_simulated _ _ (made_history _ M _ _ eq_refl)).
 Qed.
 Theorem every_context_labelled : forall v, made_plainly v -> made_here v.
 Proof.
-  intros v M. induction M as [|x sigma es y o t v _ IH O F W Exit Store Read]; [constructor|].
-  destruct (label_exists (Define x) sigma O F (history_ready (Define x) O IH)) as [pi Match].
-  exact (Extended x sigma pi es y o t v IH O F Match W Exit Store Read).
+  intros v M. induction M as [|x sigma es y o t v _ IH O F W Exit Store Read|x sigma es y o t v _ IH O F W Exit Store Read]; [constructor| |].
+  - destruct (label_exists (Define x) sigma O F (history_ready (Define x) O IH)) as [pi Match].
+    exact (Extended x sigma pi es y o t v IH O F Match W Exit Store Read).
+  - destruct (label_exists (DefineGap x) sigma O F (history_ready (DefineGap x) O IH)) as [pi Match].
+    exact (Declined x sigma pi es y o t v IH O F Match W Exit Store Read).
 Qed.
 Theorem every_start_labelled : forall i sigma, owed i -> fit (environment i) -> made_plainly (context_given i) ->
   exists pi, start answering_host source_octets (symbol i) (Calling i sigma pi).
@@ -384,7 +420,7 @@ Theorem every_call_refined : forall i sigma, owed i -> fit (environment i) -> ma
   exists pi, represented (answered i pi) /\ completes answering_host (answered i pi) (Calling i sigma pi).
 Proof.
   intros i sigma O F M. destruct (every_start_labelled i sigma O F M) as [pi Begins]. exists pi.
-  assert (Public : symbol i = entry_point \/ symbol i = define_point) by (destruct i; [left | right]; reflexivity).
+  assert (Public : symbol i = entry_point \/ symbol i = define_point) by (destruct i; [left | right | left | right]; reflexivity).
   destruct (proj2 (proj1 answering_refined (symbol i) Public) _ Begins) as (j & Args & _ & Rep & Done).
   cbn [observe_arguments answering_host] in Args. injection Args as <-. exact (conj Rep Done).
 Qed.

@@ -70,9 +70,10 @@ Proof.
   apply (realizes_invoke E kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near _ _ args
     (Text.run_function kernel_names kernel_global kernel_layout kernel_tables kernel_marks code f args)).
   - exact (realizes_run_function E E (fun _ _ _ => eq_refl) widest ltac:(unfold widest; lia) Trials (fun _ _ _ _ _ => eq_refl)
-      kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near _ IH kernel_marked code f args
+      kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near _ IH kernel_marked kernel_tabled code f args
       (kernel_function_plain i f F)).
-  - unfold kernel_enter, Text.function_body, Text.function_program. rewrite Unmarked, Entry. cbn [fst snd]. rewrite F. reflexivity.
+  - unfold kernel_enter, Text.function_body, Text.function_program. rewrite Unmarked, (kernel_entry_untabled i f code F), Entry.
+    cbn [fst snd]. rewrite F. reflexivity.
 Qed.
 Theorem kernel_performed : forall E, names_no_trial E -> forall i code args,
   performs E (kernel E i args) (Text.call (Marks.variant (Marks.mk_limit kernel_marks) i code) args).

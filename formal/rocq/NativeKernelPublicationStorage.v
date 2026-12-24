@@ -6,7 +6,7 @@ From CppL Require Import Syntax NativeExecution NativeCxxValue NativeCxxMachine 
   NativeCxxRepresentation NativeKernelObjects NativeKernelTrees NativeKernelProgram
   NativeKernelEncoding NativeKernelRepresentation NativeKernelChecker NativeKernelInterface
   NativeKernelFrameBufferLayers NativeKernelFrameBufferNested NativeKernelFrameBufferPrefix
-  NativeKernelPublicTrace NativeKernelPublicTicks NativeKernelPublicReuse NativeKernelPublicFrames NativeKernelBinderTraversal
+  NativeKernelGuardEntry NativeKernelPublicTrace NativeKernelPublicTicks NativeKernelPublicReuse NativeKernelPublicFrames NativeKernelBinderTraversal
   NativeKernelStackReused NativeKernelPublicationBuffers NativeKernelPublicationStages
   NativeKernelPublicationEntry NativeKernelPublicStack NativeKernelArgumentOwners
   NativeKernelMemoryImage NativeKernelImageStorage NativeKernelMemoryEntry
@@ -18,22 +18,23 @@ Local Open Scope nat_scope.
 Local Opaque kernel enc_of_prop enc_evid.
 
 Definition stored_publication c :=
-  exists ts Q e N l ctx q k lim g m result gl ga last a,
+  exists ts Q e N l w ctx q k lim g m result gl ga last a,
     let E := machine c in let h := S m in
-    let V := evidence_frame N (S l) (S g) h 0 in let W := evidence_frame N (S l) gl h ga in
+    let V := evidence_frame N w (S g) h 0 in let W := evidence_frame N w gl h ga in
     goal c = native_of_prop (quantified ts Q) /\
     evidence c = introductions ts e /\
     peel (quantified ts Q) (evidence c) (S (max_term_depth (limits c))) = (ts,Q,e) /\
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    validation_call E N (S l) ctx q lim g m result /\ passed result /\
-    validation_projection E (quantified ts Q) N (S l) q g m /\
-    physical_reuse E (definitions c) (limits c) ctx (S l) h q k lim V ts Q e /\
-    ends (kernel E (check_function "check_under" 0) (under_args ctx (S l) h q k lim))
+    inspected E N (S l) w ctx q k lim /\
+    validation_call E N w ctx q lim g m result /\ passed result /\
+    validation_projection E (quantified ts Q) N w q g m /\
+    physical_reuse E (definitions c) (limits c) ctx w h q k lim V ts Q e /\
+    ends (kernel E (check_function "check_under" 0) (under_args ctx w h q k lim))
       (State V (S h)) (Returned (State W last) a) /\ passed a /\
     construction c ctx q W last /\
-    forall bs, disjoint bs -> buffered E (S l) h q V ts Q bs.
+    forall bs, disjoint bs -> buffered E w h q V ts Q bs.
 
 Theorem stage_storage : forall c t r v,
   supplied c -> staged_publication c t r v -> stored_publication c.
@@ -44,10 +45,10 @@ Proof.
   rewrite Eq in Goal,Peel. rewrite Goal in R,Size. rewrite Ev in K.
   apply prop_fits_iff in R.
   destruct (inner_fits _ _ _ R K) as [Types _].
-  destruct Steps as (N & l & ctx & q & k & lim & m & result & gl & ga & last & a &
-    Params & _ & _ & Valid & Yes & Time & _ & Live & _ & Reuse & Check & Pass & _ & _ & Build & _).
-  exists ts,Q,e,N,l,ctx,q,k,lim,(length (traversal (quantified ts Q) [])),m,result,gl,ga,last,a.
-  split;[exact Goal|]. split;[exact Ev|]. split;[exact Peel|]. split;[exact Params|].
+  destruct Steps as (N & l & w & ctx & q & k & lim & m & result & gl & ga & last & a &
+    Params & Inspected & _ & _ & Valid & Yes & Time & _ & Live & _ & Reuse & Check & Pass & _ & _ & Build & _).
+  exists ts,Q,e,N,l,w,ctx,q,k,lim,(length (traversal (quantified ts Q) [])),m,result,gl,ga,last,a.
+  split;[exact Goal|]. split;[exact Ev|]. split;[exact Peel|]. split;[exact Params|]. split;[exact Inspected|].
   split;[exact Valid|]. split;[exact Yes|]. split;[exact Time|].
   split;[exact Reuse|]. split;[exact Check|]. split;[exact Pass|]. split;[exact Build|].
   intros bs Good. exact (buffer_execution _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Live Types Size Reuse Good).
@@ -60,9 +61,9 @@ Definition backed_publication c bs :=
 Lemma reserve_call : forall c, stored_publication c ->
   forall bs, disjoint bs -> backed_publication c bs.
 Proof.
-  intros c (ts & Q & e & N & l & ctx & q & k & lim & g & m & result & gl & ga & last & a &
-    Goal & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Reserve) bs Good.
-  exists (S l),(S m),q,(evidence_frame N (S l) (S g) (S m) 0),ts,Q. exact (conj Goal (Reserve bs Good)).
+  intros c (ts & Q & e & N & l & w & ctx & q & k & lim & g & m & result & gl & ga & last & a &
+    Goal & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Reserve) bs Good.
+  exists w,(S m),q,(evidence_frame N w (S g) (S m) 0),ts,Q. exact (conj Goal (Reserve bs Good)).
 Qed.
 
 Theorem image_storage_execution : forall c im t r v,

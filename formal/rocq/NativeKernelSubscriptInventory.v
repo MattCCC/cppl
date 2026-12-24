@@ -49,7 +49,7 @@ Qed.
 Example subscript_inventory :
   (length (sites_in proved_calls), length (split_effects true), length (split_effects false),
    map (fun id => length (indexed_arguments id)) subscript_callers) =
-  (749,20,181,[4;1;5;1;9]).
+  (757,20,179,[4;1;5;1;9]).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma actual_indexed_arguments : forall id f i es,

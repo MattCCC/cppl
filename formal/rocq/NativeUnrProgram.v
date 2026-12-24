@@ -143,6 +143,62 @@ Proof.
   intros [v|p|p]; [hush | |]; (apply silent_chain; [exact IH | hush_parts]).
 Qed.
 
+(* A loop over a table by its iterator, as Text.range_from runs it, on the side
+   of the evaluator: begin() and end() give the two iterators, and every turn
+   takes the row at which the first stands. It is the evaluator's own loop,
+   which goes through the rows in order (range_by_iterator). *)
+Fixpoint turned (rows : nat) (it last : rv) (body : place -> exec control) : exec control :=
+  if Text.same_spot it last then ret CNext else
+  match rows, it with
+  | S rows, RVal (VIter q n) =>
+      c <- body (Text.row_at q n) ;
+      match c with
+      | CBreak => ret CNext
+      | CReturn r => ret (CReturn r)
+      | CNext | CContinue => turned rows (RVal (VIter q (S n))) last body
+      end
+  | _, _ => undefined
+  end.
+Lemma turned_rows : forall q body rows n d s,
+  turned rows (RVal (VIter q n)) (RVal (VIter q (n + rows))) body d s = for_each (map (Text.row_at q) (seq n rows)) body d s.
+Proof.
+  intros q body rows. induction rows as [|rows IH]; intros n d s; cbn [turned Text.same_spot seq map for_each].
+  - rewrite Nat.add_0_r, Nat.eqb_refl. reflexivity.
+  - replace (Nat.eqb n (n + S rows)) with false by (symmetry; apply Nat.eqb_neq; lia).
+    unfold chain. destruct (body (Text.row_at q n) d s) as [[t c|t e| |]|]; try reflexivity.
+    destruct c; try reflexivity; replace (n + S rows) with (S n + rows) by lia; apply IH.
+Qed.
+Lemma range_by_iterator : forall layout E call us p body d s,
+  range_over (RLoc p) body d s =
+  (v <- load p ;
+   match v with
+   | VMap _ _ _ rows =>
+       it <- library_method layout E call us "begin" (RLoc p) [] ; last <- library_method layout E call us "end" (RLoc p) [] ;
+       turned (List.length rows) it last body
+   | _ => range_over (RLoc p) body
+   end) d s.
+Proof.
+  intros layout E call us p body d s. unfold chain at 1. pose proof (silent_load p d s) as Q.
+  destruct (load p d s) as [[t v|t e| |]|] eqn:L; try contradiction;
+    try (cbn [range_over]; unfold elements, chain; rewrite L; reflexivity). subst t.
+  destruct v as [| | | | | | | | | | |o k w rows| | | | | | | | |]; try reflexivity.
+  destruct (lookup (root p) (memory s)) as [c|] eqn:Lc; [|unfold load, fetch in L; rewrite Lc in L; discriminate L].
+  destruct (current p c) eqn:Cu; [|unfold load, fetch in L; rewrite Lc, Cu in L; discriminate L].
+  set (q := Place (root p) (Some match version p with Some g => g | None => generation c end) (path p)).
+  assert (A : anchor p d s = Some (Returned s q)) by (unfold anchor; rewrite Lc, Cu; reflexivity).
+  assert (First : library_method layout E call us "begin" (RLoc p) [] d s = Some (Returned s (RVal (VIter q 0)))).
+  { change ((v <- load p ; match v with VVec _ _ | VMap _ _ _ _ => it <- iterator p 0 ; ret (RVal it) | _ => undefined end) d s
+      = Some (Returned s (RVal (VIter q 0)))). unfold iterator, chain. rewrite L, A. reflexivity. }
+  assert (Last : library_method layout E call us "end" (RLoc p) [] d s = Some (Returned s (RVal (VIter q (List.length rows))))).
+  { change ((v <- load p ; match v with
+      | VVec _ _ | VMap _ _ _ _ => n <- of_option (size_of v) ; it <- iterator p n ; ret (RVal it) | _ => undefined end) d s
+      = Some (Returned s (RVal (VIter q (List.length rows))))). unfold iterator, chain. rewrite L. cbn [size_of of_option ret]. rewrite A. reflexivity. }
+  assert (Rows : elements (RLoc p) d s = Some (Returned s (map (Text.row_at q) (seq 0 (List.length rows))))).
+  { unfold elements, chain. rewrite L. unfold part. rewrite Lc, Cu. unfold ret. do 2 f_equal. apply map_ext. intros i.
+    unfold Text.row_at, extend. cbn [root version path is_dynamic]. destruct (version p); reflexivity. }
+  cbn [range_over]. unfold chain. rewrite Rows, First, Last. symmetry. exact (turned_rows q body (List.length rows) 0 d s).
+Qed.
+
 Section Program.
 Variables platform_ evaluator : platform.
 Hypothesis alike : forall op i ds, serve evaluator op i ds = serve platform_ op i ds.
@@ -196,6 +252,9 @@ Hint Resolve calls_plain : realizing.
    library. *)
 Hypothesis marked : forall i mk args, Marks.mark_at Mk i = Some mk ->
   enter i args = Text.member_program layout T Mk i mk args Return.
+(* So does the number of a member of the table or of its iterator. *)
+Hypothesis tabled : forall i u args, Marks.table_at Mk i = Some u ->
+  enter i args = Text.table_program layout T Mk i u args Return.
 
 (* A look at an object, ahead of what is realized whatever is seen: where the
    evaluator sees one, the object is there, and that is all an Anchor asks. *)
@@ -331,6 +390,76 @@ Proof.
   rewrite (marked f mk [r; i] At). unfold Text.member_program. rewrite Ro. reflexivity.
 Qed.
 Hint Resolve realizes_marked_method realizes_marked_index : realizing.
+
+(* The members of the table, where the text names a table or an iterator of one
+   (Marks.table_marks): each runs what the evaluator runs in place. *)
+Lemma realizes_table_call : forall here u r args m p, realizes m p ->
+  (forall i, Marks.table_entry Mk u (Text.forms args) = Some i -> Text.table_program layout T Mk i u (r :: args) = p) ->
+  realizes m (Text.table_call Mk here u r args p).
+Proof.
+  intros here u r args m p R E. unfold Text.table_call. destruct here; [|exact R].
+  destruct (Marks.table_entry Mk u (Text.forms args)) as [i|] eqn:F; [|exact R].
+  apply (realizes_invoke m i (r :: args) p R). rewrite (tabled i u _ (Marks.table_entry_found _ _ _ _ F)), (E i eq_refl). reflexivity.
+Qed.
+Lemma realizes_table_method : forall here m r args,
+  realizes (library_method layout evaluator call (functors T) m r args) (Text.table_method layout T Mk here m r args).
+Proof.
+  intros here m r args. apply realizes_table_call; [apply realizes_library_method|]. intros i F.
+  unfold Text.table_program. rewrite F, Pos.eqb_refl. reflexivity.
+Qed.
+Lemma realizes_table_index : forall here r i,
+  realizes (index_any layout evaluator call (functors T) r i)
+    (Text.table_call Mk here Marks.Subscripts r [i] (Text.index_any layout (functors T) r i)).
+Proof. intros here r i. apply realizes_table_call; [apply realizes_index_any | reflexivity]. Qed.
+Lemma realizes_table_arrow : forall here r,
+  realizes (arrow call (arrows T) r) (Text.table_call Mk here Marks.Follows r [] (Text.arrow (arrows T) r)).
+Proof. intros here r. apply realizes_table_call; [apply realizes_arrow | reflexivity]. Qed.
+Lemma realizes_leaving : forall sc x p, realizes (load p) (Text.leaving Mk sc x p).
+Proof.
+  intros sc x p. unfold Text.leaving. destruct (Marks.given_here Mk sc x); [|eauto with realizing].
+  destruct (Marks.table_entry Mk Marks.Gives [true]) as [i|] eqn:F; [|eauto with realizing].
+  assert (E : forall d s, load p d s = (a <- (v <- load p ; ret (RVal v)) ; read a) d s)
+    by (intros d s; unfold chain; destruct (load p d s) as [[t v|t e| |]|]; reflexivity).
+  intros s. rewrite E. revert s. refine (realizes_sequel _ _ _ _ _ _ _ _ _ _ _ _); [|intros a; eauto with realizing].
+  apply (realizes_invoke _ i [RMove p] (L.sequel (L.load p) (fun v => L.done (RVal v)))); [realize|].
+  rewrite (tabled i _ _ (Marks.table_entry_found _ _ _ _ F)). reflexivity.
+Qed.
+Hint Resolve realizes_table_method realizes_table_index realizes_table_arrow realizes_leaving : realizing.
+Lemma realizes_turns : forall star step (body : place -> exec control) body',
+  Marks.table_at Mk star = Some Marks.Reads -> Marks.table_at Mk step = Some Marks.Advances -> (forall p, realizes (body p) (body' p)) ->
+  forall rows it last, realizes (turned rows it last body) (Text.turns_over star step rows it last body').
+Proof.
+  intros star step body body' Star Step B rows. induction rows as [|rows IH]; intros it last; cbn [turned Text.turns_over];
+    (destruct (Text.same_spot it last); [apply realizes_ret|]); [apply realizes_undefined|].
+  destruct it as [v|p|p]; [|apply realizes_undefined | apply realizes_undefined].
+  destruct v as [| | | | | | | | | | | | | | |q n| | | | |]; try apply realizes_undefined.
+  match goal with |- NativeUnrRealize.realizes _ _ _ _ (chain (body ?r) ?rest) _ =>
+    change (chain (body r) rest) with (chain (ret (RLoc r)) (fun x => chain (match x with RLoc q => body q | _ => undefined end) rest)) end.
+  apply realizes_sequel.
+  { apply (realizes_invoke _ star [RVal (VIter q n)] (L.done (RLoc (Text.row_at q n)))); [apply realizes_ret|]. rewrite (tabled _ _ _ Star). reflexivity. }
+  intros x. apply realizes_sequel; [destruct x; [apply realizes_undefined | apply B | apply realizes_undefined]|].
+  intros c. destruct c; try apply realizes_ret;
+    (change (turned rows (RVal (VIter q (S n))) last body) with (chain (ret (RVal (VIter q (S n)))) (fun it => turned rows it last body));
+     apply realizes_sequel; [|intros it; apply IH];
+     apply (realizes_invoke _ step [RVal (VIter q n)] (L.done (RVal (VIter q (S n))))); [apply realizes_ret|]; rewrite (tabled _ _ _ Step); reflexivity).
+Qed.
+Lemma realizes_range_from : forall sc e r (body : place -> exec control) body', (forall p, realizes (body p) (body' p)) ->
+  realizes (range_over r body) (Text.range_over r body') -> realizes (range_over r body) (Text.range_from Mk sc e r body').
+Proof.
+  intros sc e r body body' B Old. unfold Text.range_from. destruct (Marks.table_here Mk sc e); [|exact Old].
+  destruct (Marks.table_entry Mk (Marks.Calls "begin") []) as [first|] eqn:First; [|exact Old].
+  destruct (Marks.table_entry Mk (Marks.Calls "end") []) as [past|] eqn:Past; [|exact Old].
+  destruct (Marks.table_entry Mk Marks.Reads []) as [star|] eqn:Star; [|exact Old].
+  destruct (Marks.table_entry Mk Marks.Advances []) as [step|] eqn:Step; [|exact Old]. destruct r as [v|p|p]; [exact Old | | exact Old].
+  assert (At : forall m i, Marks.table_entry Mk (Marks.Calls m) [] = Some i ->
+    realizes (library_method layout evaluator call (functors T) m (RLoc p) []) (Text.call i [RLoc p])).
+  { intros m i F. apply (realizes_invoke _ i [RLoc p] (Text.library_method layout (functors T) m (RLoc p) [])); [apply realizes_library_method|].
+    rewrite (tabled i _ _ (Marks.table_entry_found _ _ _ _ F)). unfold Text.table_program. cbn [Text.forms map]. rewrite F, Pos.eqb_refl. reflexivity. }
+  intros s. rewrite (range_by_iterator layout evaluator call (functors T) p body near s). revert s.
+  refine (realizes_sequel _ _ _ _ _ _ _ _ _ _ _ _); [eauto with realizing|]. intros v. destruct v; try exact Old.
+  apply realizes_sequel; [exact (At _ _ First)|]. intros it. apply realizes_sequel; [exact (At _ _ Past)|]. intros last.
+  apply realizes_turns; [exact (Marks.table_entry_found _ _ _ _ Star) | exact (Marks.table_entry_found _ _ _ _ Step) | exact B].
+Qed.
 Lemma realizes_visit : forall fs fs' r, Forall2 (fun f f' => forall p, realizes (f p) (f' p)) fs fs' ->
   realizes (visit_instances fs r) (Text.visit_instances fs' r).
 Proof.
@@ -896,8 +1025,9 @@ Proof.
     intros p. unfold body, body', element_body. destruct xs as [|x [|y xs]]; [| apply realizes_declare; assumption |]; apply realizes_declare_names; assumption. }
   assert (O : forall r, realizes (ps <- elements r ; for_each ps body) (L.sequel (L.elements r) (fun ps => L.for_each ps body')))
     by (intros r; apply realizes_sequel; [eauto with realizing | intros ps; apply realizes_for_each, B]).
-  assert (Forwards : realizes (forwards N global layout evaluator T call sc env e body) (L.sequel (eval' sc ls e) (fun r => Text.range_over r body'))).
-  { unfold forwards, Text.range_over. cbv zeta. apply realizes_sequel; [apply He; assumption|]. intros [v|p|p]; [destruct v|..]; cbv beta iota;
+  assert (Forwards : realizes (forwards N global layout evaluator T call sc env e body) (L.sequel (eval' sc ls e) (fun r => Text.range_from Mk sc e r body'))).
+  { apply realizes_sequel; [apply He; assumption|]. intros r. apply (realizes_range_from sc e r body body' B). unfold range_over, Text.range_over.
+    destruct r as [v|p|p]; [destruct v|..]; cbv beta iota zeta;
       lazymatch goal with |- NativeUnrRealize.realizes _ _ _ _ (with_cell _ _) _ => apply realizes_cell; intros ? | _ => idtac end; apply O. }
   destruct e as [| | | | | | | | | |f es| | | | | | | | | | | |]; try exact Forwards. destruct f; try exact Forwards.
   destruct es as [|e [|e' es]]; try exact Forwards. cbn [on_reversed]. destruct (String.eqb _ "std::views::reverse"); [|exact Forwards].

@@ -8,6 +8,7 @@ From Stdlib Require Import List ZArith Bool Arith Lia Wellfounded.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxLogic
   NativeCxxRepresentation NativeKernelEncoding NativeKernelRepresentation NativeKernelImageStorage NativeKernelPublicStack
   NativeKernelArgumentOwners NativeKernelSourceDispatch NativeSourceOctets KernelEntry NativeObligations NativeKernelAdmittedContexts
+  NativeKernelOpenObjects NativeKernelOpenRefusal NativeKernelOpenDefinitionRefusal NativeKernelOpenCaller
   NativeUnrProgress NativeUnrMachine NativeUnrCheck NativeUnrCompose NativeUnrHistory NativeUnrScope NativeUnrWitness
   NativeUnrHost NativeUnrCalls NativeUnrContexts.
 From CppL Require NativeKernelDefinitionWitnesses.
@@ -59,7 +60,7 @@ Qed.
 (* The two entries.                                                          *)
 
 Lemma entries_found : forall i, entry captured i = Some (symbol i).
-Proof. intros [c im|x]; cbn [entry symbol]; vm_compute; reflexivity. Qed.
+Proof. intros [c im|x|c im|x]; cbn [entry symbol]; vm_compute; reflexivity. Qed.
 Lemma of_the_kernel : forall octets d checker, octets = source_octets -> load_dispatch octets = Some (d, checker) -> d = captured.
 Proof. intros octets d checker -> L. rewrite dispatch_exact in L. congruence. Qed.
 
@@ -75,6 +76,39 @@ Lemma beginnings : forall f s, start source_host source_octets f s ->
 Proof.
   intros f s (d & checker & i & sigma & L & N & O & M & ->). pose proof (of_the_kernel _ _ _ eq_refl L) as ->.
   rewrite entries_found in N. injection N as <-. exists i, sigma. exact (conj eq_refl (conj eq_refl (conj O M))).
+Qed.
+
+(* Whatever a caller hands over is what some start has: any object of the
+   declared types for the goal, the evidence and the Definition, whole or with
+   a gap in it, passed in any of the ways there are, on the store of the
+   caller, on its platform and with every sequence of picks. The store and the
+   arguments lie in memory, and the Context is one that was made. *)
+Theorem every_object_enters :
+  (forall c im sigma, open_caller c im (open_before c) = true -> context_of (open_definitions c) (open_model c) ->
+    made captured (enc_context (open_definitions c) (open_revision c)) -> exists i,
+    start source_host source_octets entry_point (before_call i sigma) /\ arguments i = open_arguments c /\
+      store_at i = open_before c /\ NativeUnrTarget.environment i = open_machine c) /\
+  (forall x owners im sigma, below (next (open_store x)) (memory (open_store x)) ->
+    (forall p, open_definition_argument x = RMove p -> root p = open_context_cell x ->
+      forall rest, NativeCxxValue.path p <> open_context_path x ++ rest) ->
+    open_definition_image x owners im -> made captured (open_context_before x) -> exists i,
+    start source_host source_octets define_point (before_call i sigma) /\ arguments i = open_define_arguments x /\
+      store_at i = open_store x /\ NativeUnrTarget.environment i = open_host x).
+Proof.
+  split.
+  - intros c im sigma Image Of Made. destruct (walk_prop (open_goal c)) eqn:P; [destruct (walk_evid (open_evidence c)) eqn:E|].
+    + exists (Check (whole_call c) im). rewrite (caller_of_whole c im _ P E) in Image.
+      split; [exact (may_begin (Check (whole_call c) im) sigma (conj Image Of) Made)|]. repeat split.
+    + exists (CheckGap c im).
+      split; [exact (may_begin (CheckGap c im) sigma (conj Image (conj (or_intror E) Of)) Made)|]. repeat split.
+    + exists (CheckGap c im).
+      split; [exact (may_begin (CheckGap c im) sigma (conj Image (conj (or_introl P) Of)) Made)|]. repeat split.
+  - intros x owners im sigma B Out Image Made. destruct (walk_definition (open_given x)) eqn:W.
+    + exists (Define (whole_extension x)). apply (proj1 (image_of_whole x owners im W)) in Image.
+      split; [|repeat split]. exact (may_begin (Define (whole_extension x)) sigma
+        (conj B (conj Out (ex_intro _ owners (ex_intro _ im Image)))) Made).
+    + exists (DefineGap x). split; [|repeat split]. exact (may_begin (DefineGap x) sigma
+        (conj B (conj W (conj Out (ex_intro _ owners (ex_intro _ im Image))))) Made).
 Qed.
 
 (* The complete run of the start with the picks of sigma, seen from before the
@@ -95,7 +129,7 @@ Qed.
 Theorem simulated : native_transition_simulation source_host.
 Proof.
   intros i s Begins Args Ready. destruct (beginnings _ _ Begins) as (j & sigma & -> & _ & _ & _). injection Args as ->.
-  destruct i as [c im|x].
+  destruct i as [c im|x|c im|x].
   - destruct (check_ends c im Ready) as (o & Ends). destruct (leads_drawn _ _ _ _ _ _ Ends sigma 0) as (es & R & Good).
     cbv beta in Good.
     refine (follows source_host moves_once exits_last (boundary (Check c im)) _ _ _ o (whole_path _ _ _ _ R) eq_refl
@@ -108,6 +142,19 @@ Proof.
       (whole_defined _ _ _ _ R _) _); [intros ->; exact Well|].
     destruct Good as [Ran Cause]. split; [exact Ran|]. destruct o as [t r|t e| |]; try exact I.
     destruct Cause as (op & part & ds & Seen & Said). exists op, part, ds. split; [right; exact Seen | exact Said].
+  - destruct Ready as [Supplied Gap]. destruct (check_gap_ends c im Supplied Gap) as (o & Ends).
+    destruct (leads_drawn _ _ _ _ _ _ Ends sigma 0) as (es & R & Good). cbv beta in Good.
+    refine (follows source_host moves_once exits_last (boundary (CheckGap c im)) _ _ _ o (whole_path _ _ _ _ R) eq_refl
+      (whole_defined _ _ _ _ R _) _); [intros ->; exact Good|].
+    destruct o as [t r|t e| |]; try contradiction; [exact Good|].
+    destruct Good as [Store (op & part & ds & Seen & Said)]. split; [exact Store|]. exists op, part, ds. split; [right; exact Seen | exact Said].
+  - destruct (represented_from_inputs built_admitted (DefineGap x) Ready) as [Extends Gap].
+    destruct (define_gap_ends x Extends Gap) as (o & Ends).
+    destruct (leads_drawn _ _ _ _ _ _ Ends sigma 0) as (es & R & Good). cbv beta in Good.
+    refine (follows source_host moves_once exits_last (boundary (DefineGap x)) _ _ _ o (whole_path _ _ _ _ R) eq_refl
+      (whole_defined _ _ _ _ R _) _); [intros ->; exact (proj2 (proj1 Good))|].
+    destruct Good as [Exit Cause]. split; [exact Exit|]. destruct o as [t r|t e| |]; try exact I.
+    destruct Cause as (op & part & ds & Seen & Said). exists op, part, ds. split; [right; exact Seen | exact Said].
 Qed.
 
 (* How a Context was made is its history of observed calls. *)
@@ -118,22 +165,31 @@ Proof.
 Qed.
 Lemma made_history : forall v, made captured v -> forall ds token, v = enc_context ds token -> ancestry source_host ds token.
 Proof.
-  intros v M. induction M as [|x f es o t v M IH O N R Store Read]; intros ds token E.
+  intros v M. induction M as [|x f es o t v M IH O N R Store Read|x f es o t v M IH O N R Store Read]; intros ds token E.
   - destruct (context_unique _ _ _ _ E) as [<- <-]. constructor.
   - pose proof (entries_found (Define x)) as F. cbn [entry symbol] in F. rewrite F in N. injection N as <-. subst v.
     (* The run that made it took some picks: it is the run of their start. *)
     destruct (runs_drawn _ _ _ _ _ _ R 0 (fun _ => 0)) as (sigma & _ & D).
     exact (After source_host x (before_call (Define x) sigma) _ _ o t ds token (IH _ _ eq_refl)
       (may_begin (Define x) sigma O M) eq_refl (whole_path (Define x) sigma es o D) eq_refl Store Read).
+  - pose proof (entries_found (DefineGap x)) as F. cbn [entry symbol] in F. rewrite F in N. injection N as <-. subst v.
+    destruct (runs_drawn _ _ _ _ _ _ R 0 (fun _ => 0)) as (sigma & _ & D).
+    exact (AfterGap source_host x (before_call (DefineGap x) sigma) _ _ o t ds token (IH _ _ eq_refl)
+      (may_begin (DefineGap x) sigma O M) eq_refl (whole_path (DefineGap x) sigma es o D) eq_refl Store Read).
 Qed.
 
 (* A caller that owes no more than C++ asks has what the refinement needs. *)
 Lemma owed_physical : forall i, owed i -> physical i.
 Proof.
-  intros [c im|x] O; [exact O|]. destruct O as (B & Out & owners & im & Image). split; [exact B|].
-  split; [|now exists owners, im]. intros p E. destruct Image as (Stored & Context & Given).
-  apply moved_apart; [exact (borrow_fetch _ _ _ _ Context) | | exact (Out p E)].
-  unfold exposes in Given. rewrite E in Given. exact (borrow_fetch _ _ _ _ Given).
+  intros [c im|x|c im|x] O; [exact O| |exact O|].
+  - destruct O as (B & Out & owners & im & Image). split; [exact B|].
+    split; [|now exists owners, im]. intros p E. destruct Image as (Stored & Context & Given).
+    apply moved_apart; [exact (borrow_fetch _ _ _ _ Context) | | exact (Out p E)].
+    unfold exposes in Given. rewrite E in Given. exact (borrow_fetch _ _ _ _ Given).
+  - destruct O as (B & Gap & Out & owners & im & Image). split; [exact B|]. split; [exact Gap|].
+    split; [|now exists owners, im]. intros p E. destruct Image as (Stored & Context & Given).
+    apply gap_moved_apart; [exact (borrow_fetch _ _ _ _ Context) | | exact (Out p E)].
+    unfold exposes in Given. rewrite E in Given. exact (borrow_fetch _ _ _ _ Given).
 Qed.
 
 (* A caller of check with a goal it proves by reflexivity, and one of define
@@ -167,7 +223,7 @@ Proof.
   intros f Public. split; [destruct Public as [->| ->]; [exact check_begins | exact define_begins]|].
   intros s Begins. destruct (beginnings _ _ Begins) as (i & sigma & -> & -> & O & M). exists i.
   split; [reflexivity|]. split; [reflexivity|]. split; [exact (owed_physical i O)|].
-  destruct i as [c im|x]; exact (made_history _ M _ _ eq_refl).
+  destruct i as [c im|x|c im|x]; exact (made_history _ M _ _ eq_refl).
 Qed.
 
 Theorem host_simulated : native_host_simulation source_host.

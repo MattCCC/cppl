@@ -1,5 +1,7 @@
 From CppL Require NativeKernelQuantifierFinish.
 Print Assumptions NativeKernelQuantifierFinish.quantified_fit.
+Print Assumptions NativeKernelQuantifierFinish.inner_fit.
 Print Assumptions NativeKernelQuantifierFinish.quant_finish.
 Print Assumptions NativeKernelQuantifierFinish.quant_unwatched.
 Print Assumptions NativeKernelQuantifierFinish.quant_orders.
+Print Assumptions NativeKernelQuantifierFinish.inner_orders.

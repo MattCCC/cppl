@@ -44,7 +44,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (wi
 
 Theorem witness_totals :
   (length direct_calls,length (by_function witness_body),length (by_function nan_class),
-    length (by_function after_existential)) = (950,844,98,8).
+    length (by_function after_existential)) = (956,853,98,5).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition witness_ready id f p env st :=

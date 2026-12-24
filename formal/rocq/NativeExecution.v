@@ -6,14 +6,18 @@
 From Stdlib Require Import List Bool ZArith Arith Lia.
 Import ListNotations.
 
-(* The allocator refused a request (std::bad_alloc), a container was asked to be
-   longer than any can be (std::length_error), and an array was asked for that is
-   larger than any object (std::bad_array_new_length, and std::bad_alloc where
-   only the allocator says so). The last two keep what was asked for and the
-   limit it was over, where a library made the check and not the program. *)
+(* Two kinds are std::bad_alloc: the allocator refused a request
+   (AllocationFailure), or a request was for more bytes than any object can have
+   (StorageFailure), which no allocator gives; this one keeps the bytes asked for
+   and the most there can be. A container was asked to be longer than any can be
+   (std::length_error), and an array was asked for whose size is no std::size_t,
+   or whose length the kernel's own buffer refuses (std::bad_array_new_length).
+   These two keep what was asked for and the limit it was over, where a library
+   made the check and not the program. *)
 Inductive exception_kind : Type := AllocationFailure | CopyFailure
   | SubstitutionFailure | BadVariantAccess | OtherException | InvalidBoxFailure
-  | LengthFailure (cause : option (Z * Z)) | ArrayLengthFailure (cause : option (Z * Z)).
+  | LengthFailure (cause : option (Z * Z)) | ArrayLengthFailure (cause : option (Z * Z))
+  | StorageFailure (cause : Z * Z).
 Inductive outcome (S A : Type) : Type :=
 | Returned : S -> A -> outcome S A
 | Raised : S -> exception_kind -> outcome S A

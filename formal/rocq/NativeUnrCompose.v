@@ -6,8 +6,8 @@ From CppL Require Import ContextAdmission NativeExecution NativeCxxValue NativeC
   NativeCxxMachine NativeCxxLogic NativeCxxRepresentation NativeCxxOrderBridge NativeKernelEncoding
   NativeKernelRepresentation NativeKernelInterface NativeKernelChecker
   NativeKernelImageStorage NativeKernelPublicStack NativeKernelArgumentOwners
-  NativeSourceOctets KernelEntry NativeObligations NativeUnrTarget
-  NativeUnrProgress NativeUnrCheck.
+  NativeSourceOctets KernelEntry NativeObligations NativeKernelOpenObjects NativeKernelOpenDefinition NativeKernelOpenCaller
+  NativeUnrTarget NativeUnrProgress NativeUnrCheck NativeUnrGap.
 Import ListNotations.
 
 (* A decoder can supply the definition history rather than a logical
@@ -17,6 +17,15 @@ Definition definition_image x owners im :=
   read_image (host x) (host_low_byte_first x) kernel_underlying owners im = true /\
   exposes (memory (store_before x)) owners (RLoc (context_place x)) (context_before x) /\
   exposes (memory (store_before x)) owners (definition_argument x) (given_definition x).
+(* The same of any Definition of its class, and that on a whole one it is the
+   same. *)
+Definition open_definition_image x owners im :=
+  read_image (open_host x) (open_host_low_byte_first x) kernel_underlying owners im = true /\
+  exposes (memory (open_store x)) owners (RLoc (open_context_place x)) (open_context_before x) /\
+  exposes (memory (open_store x)) owners (open_definition_argument x) (enc_any_definition (open_given x)).
+Theorem image_of_whole : forall x owners im, walk_definition (open_given x) = true ->
+  (open_definition_image x owners im <-> definition_image (whole_extension x) owners im).
+Proof. intros x owners im W. unfold open_definition_image. rewrite (walked_definition _ W). reflexivity. Qed.
 
 Definition inputs i :=
   match i with
@@ -27,6 +36,13 @@ Definition inputs i :=
       define_builds (context_definitions x) /\
       (forall p, definition_argument x = RMove p -> apart p (context_place x)) /\
       exists owners im, definition_image x owners im
+  | CheckGap c im => open_caller c im (open_before c) = true /\ has_gap c /\
+      define_builds (open_definitions c) /\ context_of (open_definitions c) (open_model c)
+  | DefineGap x =>
+      below (next (open_store x)) (memory (open_store x)) /\ definition_has_gap x /\
+      define_builds (open_held x) /\
+      (forall p, open_definition_argument x = RMove p -> apart p (open_context_place x)) /\
+      exists owners im, open_definition_image x owners im
   end.
 
 (* The depth of the translation, and the numbers by which it names the orders
@@ -51,6 +67,8 @@ Definition boundary i es o :=
   | Define x =>
       (exists turns d, run_define (with_choice x turns d) = Some o) /\
       match o with Raised _ e => caused (host x) es e | _ => True end
+  | CheckGap c _ => gap_facts c es o
+  | DefineGap x => definition_gap_exit x o /\ match o with Raised _ e => caused (open_host x) es e | _ => True end
   end.
 
 (* H, including observation of the original physical arguments and of
@@ -69,10 +87,18 @@ Variable definitions_ok : native_definition_refinement.
 
 Lemma represented_from_inputs : forall i, inputs i -> represented i.
 Proof.
-  intros [c im|x].
+  intros [c im|x|c im|x].
   - intros [Image [History Tables]]. exact (conj Image (conj (built _ History) Tables)).
   - intros (B & History & Apart & owners & im & Image & Context & Given).
     pose proof (proj1 (image_exact _ _ _ _) (ex_intro _ im Image)) as Objects.
+    split;[exact B|]. split;[exact (borrow_fetch _ _ _ _ Context)|].
+    split;[exact (built _ History)|].
+    split;[exact (read_exposed _ _ _ _ _ _ _ Objects Given)|]. split;[exact Apart|].
+    split;[exact (borrow_native _ _ _ _ _ _ _ Objects Context)|
+           exact (exposed_native _ _ _ _ _ _ _ Objects Given)].
+  - intros (Image & Gap & History & Tables). exact (conj Image (conj Gap (conj (built _ History) Tables))).
+  - intros (B & Gap & History & Apart & owners & im & Image & Context & Given).
+    pose proof (proj1 (image_exact _ _ _ _) (ex_intro _ im Image)) as Objects. split;[|exact Gap].
     split;[exact B|]. split;[exact (borrow_fetch _ _ _ _ Context)|].
     split;[exact (built _ History)|].
     split;[exact (read_exposed _ _ _ _ _ _ _ Objects Given)|]. split;[exact Apart|].
@@ -82,11 +108,13 @@ Qed.
 
 Lemma boundary_sound : forall i es o, represented i -> boundary i es o -> post i es o.
 Proof.
-  intros [c im|x] es o Ready Done.
+  intros [c im|x|c im|x] es o Ready Done.
   - exact (facts_sound _ _ _ _ Ready Done).
   - destruct Done as [(turns & d & Run) Failure]. split;[exact Failure|].
     pose proof (definitions_ok (with_choice x turns d) (choice_extendable _ _ _ Ready)) as Result.
     rewrite Run in Result. exact (choice_well _ _ _ _ Result).
+  - exact (gap_facts_sound _ _ _ _ Ready Done).
+  - exact (conj (proj2 Done) (proj1 Done)).
 Qed.
 
 Theorem compose : forall H, native_host_simulation H -> universal_native_refinement H.

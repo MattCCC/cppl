@@ -131,8 +131,8 @@ Fixpoint tower (k : nat) (t : term) : term := match k with O => t | S k => Prim 
 Definition asks_projection : call := asks_goal declared_limits (PEq (TInt 8 false) (tower 5 (Proj too_deep 0 zero)) zero) NERefl.
 Theorem both_parts_needed : exists c near D depth, reaches c near D depth /\ D * S lambdas < depth /\ D + turns < depth.
 Proof.
-  exists asks_projection, 100, 13, (deepest plain_platform kernel_enter kernel_open 4000 (first_of asks_projection)). split.
-  - apply (goal_reaches _ _ _ 100 13 4000); vm_compute; reflexivity.
+  exists asks_projection, 100, 13, (deepest plain_platform kernel_enter kernel_open 6000 (first_of asks_projection)). split.
+  - apply (goal_reaches _ _ _ 100 13 6000); vm_compute; reflexivity.
   - split; apply Nat.ltb_lt; vm_compute; reflexivity.
 Qed.
 
@@ -147,7 +147,7 @@ Definition asks_stated : call := asks_goal shallow_limits (PImp zero_is_zero zer
 Theorem limit_is_no_depth : exists c near D depth, reaches c near D depth /\
   max_term_depth (limits c) * S lambdas + turns < depth.
 Proof.
-  exists asks_stated, 100, 66, (deepest plain_platform kernel_enter kernel_open 4000 (first_of asks_stated)). split.
-  - apply (goal_reaches _ _ _ 100 66 4000); vm_compute; reflexivity.
+  exists asks_stated, 100, 66, (deepest plain_platform kernel_enter kernel_open 6000 (first_of asks_stated)). split.
+  - apply (goal_reaches _ _ _ 100 66 6000); vm_compute; reflexivity.
   - apply Nat.ltb_lt. vm_compute. reflexivity.
 Qed.

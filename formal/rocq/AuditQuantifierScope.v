@@ -1,3 +1,5 @@
 From CppL Require NativeKernelQuantifierScope.
+Print Assumptions NativeKernelQuantifierScope.named_runs.
+Print Assumptions NativeKernelQuantifierScope.quant_block.
 Print Assumptions NativeKernelQuantifierScope.quantify_frame.
 Print Assumptions NativeKernelQuantifierScope.quantified_body.

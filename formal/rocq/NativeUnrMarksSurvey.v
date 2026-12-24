@@ -157,18 +157,20 @@ Proof. intros a i c k C. cbn [Text.eval]. unfold L.sequel. rewrite C. reflexivit
 Theorem call_text : forall i es (k : rv -> command),
   eval (ECall (EFunction i) es) k = call_arguments es (Text.call (variant (mk_limit M) i (Text.handed M sc env i es))) k.
 Proof. reflexivity. Qed.
-(* The marks give a meaning to two kinds of numbers that have none without
-   them: those of the members of a marked class, and those past the functions
-   of the program. Every other number enters what it enters without the marks:
-   its function, or the Fault where there is none. The kernel calls a function
-   by no other number (kernel_types_plain, kernel_operators_plain). *)
+(* The marks give a meaning to three kinds of numbers that have none without
+   them: those of the members of a marked class, those of the members of the
+   table, and those past the functions of the program. Every other number
+   enters what it enters without the marks: its function, or the Fault where
+   there is none. The kernel calls a function by no other number
+   (kernel_types_plain, kernel_operators_plain, and numbers_untabled and
+   operators_untabled in NativeUnrTableSurvey). *)
 Definition plain_number (i : positive) : bool :=
   match mark_at M i with None => Pos.ltb i (mk_limit M) | Some _ => false end.
-Theorem number_text : forall function i args, plain_number i = true ->
+Theorem number_text : forall function i args, plain_number i = true -> table_at M i = None ->
   Text.function_program N global layout T M function i args =
   match function i with Some f => Text.run_function N global layout T M 0%N f args | None => L.fault Control end.
 Proof.
-  intros function i args P. unfold plain_number in P. unfold Text.function_program. destruct (mark_at M i); [discriminate P|].
+  intros function i args P Un. unfold plain_number in P. unfold Text.function_program. rewrite Un. destruct (mark_at M i); [discriminate P|].
   apply Pos.ltb_lt in P. pose proof (entry_variant (mk_limit M) i 0%N P) as E. cbn [variant] in E. rewrite E. reflexivity.
 Qed.
 (* The number of a member enters the operation that the text runs in place on
@@ -441,7 +443,7 @@ Definition program_arguments (M : marks) (functions : list (positive * func)) : 
 (* ------------------------------------------------------------------------ *)
 (* The kernel.                                                               *)
 
-Local Abbreviation kernel_marks := (program_marks kernel_functions).
+Definition kernel_marks : marks := program_marks kernel_names kernel_functions.
 Definition kernel_sites : list (positive * site) := Eval vm_compute in program_sites kernel_marks kernel_functions.
 Lemma kernel_sites_are : kernel_sites = program_sites kernel_marks kernel_functions.
 Proof. vm_cast_no_check (eq_refl kernel_sites). Qed.

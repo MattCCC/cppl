@@ -115,7 +115,11 @@ Definition syntax_ShiftPrim : list string := [
   "        for (const Term& argument : primitive->arguments) {";
   "            arguments.push_back(shift(argument, amount, cutoff));";
   "        }";
-  "        return Term::primitive(primitive->op, primitive->type, std::move(arguments));";
+  "        // Named before the call that moves `arguments`: at most one argument";
+  "        // expression then does more than name an object, so the order in which";
+  "        // the argument expressions are evaluated decides nothing.";
+  "        const PrimOp& op = primitive->op;";
+  "        return Term::primitive(op, primitive->type, std::move(arguments));";
   "    }";
   ""
 ].
@@ -258,7 +262,9 @@ Definition syntax_InstPrim : list string := [
   "        for (const Term& nested : primitive->arguments) {";
   "            arguments.push_back(instantiate(nested, argument, depth));";
   "        }";
-  "        return Term::primitive(primitive->op, primitive->type, std::move(arguments));";
+  "        // Named before the call, as in `shift`.";
+  "        const PrimOp& op = primitive->op;";
+  "        return Term::primitive(op, primitive->type, std::move(arguments));";
   "    }";
   ""
 ].

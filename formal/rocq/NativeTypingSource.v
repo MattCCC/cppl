@@ -1,7 +1,14 @@
 (* Source admission for the typing/context fragment. Recognition is exact
    syntax equality, not a C++ parser or a proof of compiler/STL execution.
    The executable interpretations are the existing bounded typing and context
-   evaluators. Raw source capture is independent of these reviewed regions. *)
+   evaluators. Raw source capture is independent of these reviewed regions.
+
+   The guards over the arguments (RFC 0069) have no interpretation here. They
+   stand in `Context::define` and in `check` as one block each, and the capture
+   takes the lines around the block. The block is captured apart, to see that it
+   is one statement and that nothing else is left out (`one_block`). It is run
+   by the interpreter of the whole text, in NativeKernelGuardEntry and
+   NativeKernelGuardDefineEntry. *)
 From Stdlib Require Import List String Bool Arith ZArith.
 From CppL Require Import Syntax Typing EvidenceReplay Linear NativeBudget
   NativeBoxSource NativeTypingExecution NativeRawSubstitution NativeContextAdmission
@@ -246,14 +253,35 @@ Definition admission_source_lines : list string := [
   "}";
   "";
   "std::expected<Type, CoreError> type_of(const Context& context, std::span<const Type> locals, const Term& term,";
-  "                                       const CoreLimits& limits) {";
+  "                                       const CoreLimits& limits) try {";
   "    if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {";
   "        return fail(CoreErrorKind::DepthLimitExceeded, ""depth limit leaves no room for a checked successor"");";
   "    }";
   "    return type_of_impl(context, locals, term, limits, 0);";
+  "} catch (const std::bad_variant_access&) {";
+  "    // The term, or a type it or a binder it names carries, is a variant that an";
+  "    // exception left valueless. Nothing has been changed, so the call refuses.";
+  "    return fail(CoreErrorKind::MalformedPrimitive, ""term or local type holds a valueless variant"");";
   "}";
   ""
 ].
+(* A block of a function's body, with the comment before it and the empty lines
+   around it. Its lines lie deeper than its braces. *)
+Fixpoint to_block (src : list string) : list string :=
+  match src with
+  | line :: rest => if String.eqb line "" || String.prefix "    //" line then to_block rest else src
+  | [] => []
+  end.
+Definition one_block (src : list string) : bool :=
+  match to_block src with
+  | first :: rest =>
+      String.eqb first "    {" &&
+      match to_block (rev rest) with
+      | last :: inner => String.eqb last "    }" && forallb (fun line => String.eqb line "" || String.prefix "        " line) inner
+      | [] => false
+      end
+  | [] => false
+  end.
 Definition float_type_source_lines : list string := [
   "std::expected<Type, CoreError> float_literal_type(const FloatLiteral& literal) {";
   "    if (!is_format(literal.format)) {";
@@ -688,12 +716,14 @@ Definition normalization_source_lines : list string := [
   ""
 ].
 Definition normalization_entry_lines : list string := [
-  "std::expected<Term, CoreError> normalize(const Context& context, const Term& term, const CoreLimits& limits) {";
+  "std::expected<Term, CoreError> normalize(const Context& context, const Term& term, const CoreLimits& limits) try {";
   "    if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {";
   "        return fail(CoreErrorKind::DepthLimitExceeded, ""depth limit leaves no room for a checked successor"");";
   "    }";
   "    std::uint64_t steps = 0;";
   "    return normalize_impl(context, term, limits, steps, 0);";
+  "} catch (const std::bad_variant_access&) {";
+  "    return fail(CoreErrorKind::MalformedPrimitive, ""term holds a valueless variant"");";
   "}";
   ""
 ].

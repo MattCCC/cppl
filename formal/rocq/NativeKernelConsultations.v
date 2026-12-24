@@ -5,7 +5,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform
 Import ListNotations.
 
 (* Trace only requests where serve calls the refusal policy. A length
-   failure, an inline value and a suffix after refusal are unobserved. *)
+   failure, a request for more bytes than any object can have, an inline
+   value and a suffix after refusal are unobserved. *)
 Fixpoint consultations E op i ds : list (nat * request) :=
   match ds with
   | [] => []

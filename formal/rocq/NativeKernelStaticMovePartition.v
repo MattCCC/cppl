@@ -37,7 +37,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (ca
 
 Theorem cast_totals :
   (length direct_calls,length (by_function cast_body),length (by_function class_body),
-    length (by_function after_cast)) = (950,825,94,31).
+    length (by_function after_cast)) = (956,836,94,26).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition cast_ready id f p env s :=
@@ -70,11 +70,11 @@ Proof.
 Qed.
 
 Theorem after_cast_owners : owner_sizes (fun _ => after_cast) =
-  [("representability", 1); ("f1", 1); ("f2", 1); ("is1", 1); ("is0", 1);
+  [("representability", 1); ("is1", 1); ("is0", 1);
    ("negation_keeps", 1); ("nan_operand", 1); ("finite_not_nan", 2);
    ("float_row_from", 2); ("float_row", 1); ("floating::Evaluator::round_cell", 1);
-   ("is1", 1); ("is0", 1); ("all2", 1); ("all3", 1); ("int_row", 1);
+   ("is1", 1); ("is0", 1); ("int_row", 1);
    ("Builder::unbounded", 1); ("Builder::outside", 1); ("Builder::define_conversion", 3);
-   ("Builder::bound", 1); ("induction_step", 1); ("existential_premise", 1);
+   ("Builder::bound", 1); ("existential_premise", 1);
    ("predicate", 3); ("divide", 1); ("remainder", 1)].
 Proof. vm_compute. reflexivity. Qed.

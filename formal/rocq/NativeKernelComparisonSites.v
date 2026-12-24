@@ -97,7 +97,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (co
 
 Theorem comparison_totals :
   (length direct_calls,length (by_function format_body),length (by_function comparison_class),
-    length (by_function after_comparisons),length (by_function comparison_checked)) = (950,845,102,3,110).
+    length (by_function after_comparisons),length (by_function comparison_checked)) = (956,854,102,0,110).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma comparison_class_checked : forall id f p,
@@ -107,7 +107,8 @@ Proof.
     [left;exact (equation_class_checked _ _ _ N)|now right].
 Qed.
 
-Theorem after_comparisons_code : by_function after_comparisons =
-  [(floating_term_id,floating_arguments false);(floating_term_id,floating_arguments true);
-   (universal_id,induction_arguments)].
+(* The comparisons were the last sites the classes before had left: the calls
+   of f1, f2 and induction_step that stood behind them are static move sites
+   on the text that names the type before the call. *)
+Theorem after_comparisons_code : by_function after_comparisons = [].
 Proof. vm_compute. reflexivity. Qed.

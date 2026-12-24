@@ -12,7 +12,7 @@ From CppL Require Import Syntax Semantics Typing Certificate Checker Linear Kern
   NativeKernelFrameBufferReturn NativeKernelFrameBufferCheck NativeKernelEvidence
   NativeKernelPropositions NativeKernelCheckRefinement NativeKernelFrameBufferNested NativeKernelFrameBufferStart
   NativeKernelFrameBufferValidation NativeKernelFrameBufferPrefix NativeKernelRepresentation
-  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelAcceptance
+  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelGuardEntry NativeKernelAcceptance
   NativeKernelFrameBufferPublication NativeKernelFrameBufferPasses NativeKernelFrameBufferReuse NativeKernelFrameBufferSecond
   NativeKernelFrameBufferJoined NativeKernelAllocationAgreement NativeKernelFrameBufferChoice NativeKernelFrameBufferPolicy
   NativeKernelLogic NativeKernelValidation NativeKernelValidationSpace NativeKernelValidationPeak
@@ -34,20 +34,21 @@ Definition aligned_call c after r ts Q :=
   let E := machine c in
   let P := quantified ts Q in
   let g := length (traversal P []) in
-  exists N l ctx q k lim m result t a,
+  exists N l w ctx q k lim m result t a,
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    validation_call E N (S l) ctx q lim g m result /\ passed result /\
-    validation_projection E P N (S l) q g m /\
+    inspected E N (S l) w ctx q k lim /\
+    validation_call E N w ctx q lim g m result /\ passed result /\
+    validation_projection E P N w q g m /\
     let h := S m in
-    let V := evidence_frame N (S l) (S g) h 0 in
-    ends (kernel E (check_function "check_under" 0) (under_args ctx (S l) h q k lim))
+    let V := evidence_frame N w (S g) h 0 in
+    ends (kernel E (check_function "check_under" 0) (under_args ctx w h q k lim))
       (State V (S h)) (Returned t a) /\ passed a /\
-    replay_passes E N (S l) q g m ts Q
+    replay_passes E N w q g m ts Q
       (fun f => replay_entry c after r f /\
-        rescheduled_validation E N (S l) ctx q lim P g m result f /\
-        rescheduled_under E ctx (S l) h q k lim V t a f).
+        rescheduled_validation E N w ctx q lim P g m result f /\
+        rescheduled_under E ctx w h q k lim V t a f).
 
 Lemma align_handoff : forall (under_ok : forall E, check_under_at E) c after r ts Q e,
   goal c = native_of_prop (quantified ts Q) -> evidence c = introductions ts e ->
@@ -55,18 +56,19 @@ Lemma align_handoff : forall (under_ok : forall E, check_under_at E) c after r t
   (forall f, replay_entry c after r f) -> aligned_call c after r ts Q.
 Proof.
   intros under_ok c after r ts Q e Goal Ev Supported
-    (N & l & ctx & q & k & lim & g & m & result & gl & ga & last & a &
-     Params & Time & Later & Validate & Good & Live & Check & Pass & Again & _) Public.
-  pose proof (project_inputs under_ok _ _ Goal Supported _ _ _ _ _ _ _ _ _ Params Validate Good) as Timing.
+    (N & l & w & ctx & q & k & lim & g & m & result & gl & ga & last & a &
+     Params & Inspected & Time & Later & Validate & Good & Live & Check & Pass & Again & _) Public.
+  pose proof (project_inputs under_ok _ _ Goal Supported _ _ _ _ _ _ _ _ _ _ Params Inspected Validate Good) as Timing.
   pose proof (proj1 Timing) as Gen. subst g.
-  exists N, l, ctx, q, k, lim, m, result, (State (evidence_frame N (S l) gl (S m) ga) last), a.
-  split; [exact Params|]. split; [exact Validate|]. split; [exact Good|]. split; [exact Timing|].
+  exists N, l, w, ctx, q, k, lim, m, result, (State (evidence_frame N w gl (S m) ga) last), a.
+  split; [exact Params|]. split; [exact Inspected|]. split; [exact Validate|]. split; [exact Good|]. split; [exact Timing|].
   split; [exact Check|]. split; [exact Pass|].
   destruct Params as (M0 & n0 & M1 & n1 & M2 & n2 & _ & _ & _ & _ & B & _ & A & G & _ & H).
+  apply (below_later _ w) in B; [|exact (Nat.lt_le_incl _ _ (proj1 Inspected))].
   destruct Supported as [C [D [Limit [Fit Ready]]]]. rewrite Goal in G. rewrite Ev in Ready.
-  eapply schedule_passes; [exact (below_later _ _ _ B (Nat.le_succ_diag_r l))|exact G|exact Fit|exact Ready|exact Timing|exact Live|].
+  eapply schedule_passes; [exact B|exact G|exact Fit|exact Ready|exact Timing|exact Live|].
   intros f. split; [exact (Public f)|]. split; [|exact (Again f)].
-  exact (repeat_validator under_ok _ _ _ _ _ _ _ _ _ _ _ _ _ (below_later _ _ _ B (Nat.le_succ_diag_r l)) C D Limit A G H Fit Validate Good f).
+  exact (repeat_validator under_ok _ _ _ _ _ _ _ _ _ _ _ _ _ B C D Limit A G H Fit Validate Good f).
 Qed.
 
 Theorem published_alignment : forall c after r v,

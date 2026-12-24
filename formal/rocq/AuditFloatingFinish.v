@@ -1,6 +1,8 @@
 From CppL Require NativeKernelFloatingFinish.
 Print Assumptions NativeKernelFloatingFinish.float_unary_list.
 Print Assumptions NativeKernelFloatingFinish.float_binary_list.
+Print Assumptions NativeKernelFloatingFinish.float_unary_moved.
+Print Assumptions NativeKernelFloatingFinish.float_binary_moved.
 Print Assumptions NativeKernelFloatingFinish.close_helper_frame.
 Print Assumptions NativeKernelFloatingFinish.floating_term_fits.
 Print Assumptions NativeKernelFloatingFinish.helper_final_call.

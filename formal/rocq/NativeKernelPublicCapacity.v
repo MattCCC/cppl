@@ -13,7 +13,7 @@ From CppL Require Import Syntax Semantics Typing Certificate Checker Linear Kern
   NativeKernelFrameBufferReturn NativeKernelFrameBufferCheck NativeKernelEvidence
   NativeKernelPropositions NativeKernelCheckRefinement NativeKernelFrameBufferNested NativeKernelFrameBufferStart
   NativeKernelFrameBufferValidation NativeKernelFrameBufferPrefix NativeKernelRepresentation
-  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelAcceptance
+  NativeKernelDepth KernelEntry NativeObligations NativeKernelSoundness NativeKernelGuardEntry NativeKernelAcceptance
   NativeKernelFrameBufferPublication NativeKernelFrameBufferPasses NativeKernelFrameBufferReuse NativeKernelFrameBufferSecond
   NativeKernelFrameBufferJoined NativeKernelAllocationAgreement NativeKernelFrameBufferChoice NativeKernelFrameBufferPolicy
   NativeKernelLogic NativeKernelValidation NativeKernelValidationSpace NativeKernelValidationPeak
@@ -31,23 +31,24 @@ Local Opaque kernel next_check checker_layers source_layers
 Definition handoff c ts Q e :=
   let E := machine c in
   let P := quantified ts Q in
-  exists N l ctx q k lim g m r gl ga last a,
+  exists N l w ctx q k lim g m r gl ga last a,
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    S (S l) <= m /\ S (S m) <= last /\
+    inspected E N (S l) w ctx q k lim /\
+    S w <= m /\ S (S m) <= last /\
     ends (kernel E (check_function "validate_proposition" 0)
-      [RLoc ctx; RLoc (at_cell (S l)); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
-      (State (local_frame N (S l) 0) (S (S l))) (Returned (State (local_frame N (S l) g) m) r) /\
+      [RLoc ctx; RLoc (at_cell w); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
+      (State (local_frame N w 0) (S w)) (Returned (State (local_frame N w g) m) r) /\
     passed r /\
     let h := S m in
-    let V := evidence_frame N (S l) (S g) h 0 in
-    let t := State (evidence_frame N (S l) gl h ga) last in
-    inputs_live E (definitions c) (limits c) ctx q k lim P (introductions ts e) N (S l) (S g) h /\
-    ends (kernel E (check_function "check_under" 0) (under_args ctx (S l) h q k lim)) (State V (S h)) (Returned t a) /\
+    let V := evidence_frame N w (S g) h 0 in
+    let t := State (evidence_frame N w gl h ga) last in
+    inputs_live E (definitions c) (limits c) ctx q k lim P (introductions ts e) N w (S g) h /\
+    ends (kernel E (check_function "check_under" 0) (under_args ctx w h q k lim)) (State V (S h)) (Returned t a) /\
     passed a /\
-    (forall f, rescheduled_under E ctx (S l) h q k lim V t a f) /\
-    reused_prefix E (definitions c) (limits c) ctx (S l) h q k lim V ts Q e.
+    (forall f, rescheduled_under E ctx w h q k lim V t a f) /\
+    reused_prefix E (definitions c) (limits c) ctx w h q k lim V ts Q e.
 
 Lemma entry_handoff : forall (under_ok : forall E, check_under_at E) c ts Q e,
   public_execution c -> goal c = native_of_prop (quantified ts Q) ->
@@ -59,14 +60,14 @@ Proof.
   pose proof (public_peak under_ok c _ Trace Goal Supported) as Space.
   split; [exact Space|]. rewrite Goal in Space.
   destruct Supported as [C [D [Limit [Fit Ready]]]].
-  destruct Trace as (N & l & ctx & q & k & lim & Inputs &
+  destruct Trace as (N & l & w & ctx & q & k & lim & Inputs & Inspected &
     g & m & gl & ga & last & r & a & Time & Later & Run & Passed & Check & Good & _).
-  exists N, l, ctx, q, k, lim, g, m, r, gl, ga, last, a.
-  split; [exact Inputs|]. split; [exact Time|]. split; [exact Later|]. split; [exact Run|]. split; [exact Passed|].
+  exists N, l, w, ctx, q, k, lim, g, m, r, gl, ga, last, a.
+  split; [exact Inputs|]. split; [exact Inspected|]. split; [exact Time|]. split; [exact Later|]. split; [exact Run|]. split; [exact Passed|].
   destruct Inputs as (M0 & n0 & M1 & n1 & M2 & n2 & _ & _ & _ & _ & B & _ & A & G & K & H).
   rewrite Goal in G. rewrite ProofTerm in K, Ready.
   pose proof (live_arguments (machine c) _ _ _ _ _ _ _ (quantified ts Q) (introductions ts e)
-    N (S l) (S g) (S m) (below_later _ _ _ B (Nat.le_succ_diag_r l)) ltac:(lia) C D Limit A G K H Space) as Live.
+    N w (S g) (S m) (below_later _ _ _ B (Nat.lt_le_incl _ _ (proj1 Inspected))) ltac:(lia) C D Limit A G K H Space) as Live.
   split; [exact Live|]. split; [exact Check|]. split; [exact Good|]. split.
   - exact (repeat_under under_ok _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Live Fit Ready Check Good).
   - exact (reuse_from_entry _ _ _ _ _ _ _ _ _ _ _ _ _ _ Live Fit Ready Depth).

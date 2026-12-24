@@ -66,7 +66,7 @@ Proof.
   - eapply at_counter; [exact Lo|exact Plan|eapply sparse_earlier; eassumption].
   - intros f [First Later]. eapply attach; [exact Lo| |exact (Replay _ Later)].
     eapply wp_mono; [exact (Step f First)|intros s r [_ Yes]; exact Yes|].
-    intros s x [_ [_ [Bad|[p [r [Bad _]]]]]]; discriminate.
+    intros s x [_ [_ [Bad|[[p [r [Bad _]]]|[p [r [Bad _]]]]]]]; discriminate.
 Qed.
 
 Lemma failed_push : forall E pl q path ops N g G T a i j b K n m z es d,

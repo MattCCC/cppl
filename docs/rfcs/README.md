@@ -262,7 +262,7 @@ how well the implementation is tested, is in [STATUS.md](../STATUS.md).
 | [0066](0066-structural-induction-and-premise-instances.md) | Structural induction and premise instances in mathematical Laws | Accepted for C++L 1.2.0 |
 | [0067](0067-congruent-reads-in-sequence-equations.md) | Congruent reads in equations of collection constructions | Accepted for C++L 1.2.0 |
 | [0068](0068-collection-terms.md) | Collection terms in typed Law certificates | Accepted for C++L 1.2.0 |
-| [0069](0069-incomplete-kernel-values.md) | Incomplete kernel values: valueless variants and empty Boxes | Proposed; not applied |
+| [0069](0069-incomplete-kernel-values.md) | Incomplete kernel values: valueless variants and empty Boxes | Accepted, implemented |
 | [0070](0070-boolean-term-cases.md) | The cases of a Boolean term in a typed Law | Accepted for C++L 1.2.0 |
 
 ---

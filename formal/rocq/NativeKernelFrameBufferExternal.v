@@ -35,8 +35,8 @@ Proof.
     + split; [discriminate|]. intros f q [F _]. unfold append_trace. rewrite <- reserve_append.
       rewrite (scheduled_request _ _ _ _ _ _ _ _ F).
       destruct (serve _ _ _ _) as [d|]; [exact (conj eq_refl A)|].
-      destruct A as [A|[? [? [_ A]]]]; discriminate.
-  - destruct A as [A|[? [? [Bad _]]]]; [|discriminate].
+      destruct A as [A|[[? [? [_ A]]]|[? [? [_ A]]]]]; discriminate.
+  - destruct A as [A|[[? [? [Bad _]]]|[? [? [Bad _]]]]]; [|discriminate|discriminate].
     destruct Copy as [Fit Result].
     destruct (element_events E j stop p x Fit) as [Order Run].
     exists i, j, (copy_events j p x). split.
@@ -150,7 +150,7 @@ Proof.
       * intros f Cover. eapply wp_mono;
           [exact (external_copy _ _ m _ _ _ _ _ _ _ _ L Q Ok Sx (Run f q Cover))| |].
         -- intros u w [_ R]. exact R.
-        -- intros u e [_ [Bad|[? [? [Bad _]]]]]; discriminate.
+        -- intros u e [_ [Bad|[[? [? [Bad _]]]|[? [? [Bad _]]]]]]; discriminate.
   - intros s d [Win [_ [Eq _]]].
     destruct (external_plan E t m _ _ _ _ _ _ _ Len Bound Win) as [i [j [tail [Order [_ Run]]]]].
     split; [exact Eq|]. exists ((i, Some (cap - length xs)) :: tail).

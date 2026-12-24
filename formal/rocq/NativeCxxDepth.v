@@ -89,6 +89,8 @@ Lemma follows_load : forall p, follows (load p) (load p).
 Proof. intros p. apply follows_plain; [|reflexivity]. intros n s. unfold load. destruct (fetch (memory s) p) as [[]|]; exact I. Qed.
 Lemma follows_peek : forall p, follows (peek p) (peek p).
 Proof. intros p. apply follows_plain; [|reflexivity]. intros n s. unfold peek. destruct (fetch (memory s) p); exact I. Qed.
+Lemma follows_store_now : follows store_now store_now.
+Proof. intros s. reflexivity. Qed.
 Lemma follows_store : forall b p v, follows (store b p v) (store b p v).
 Proof. intros b p v. apply follows_plain; [|reflexivity]. intros n s. unfold store. destruct (assign b (memory s) p v); exact I. Qed.
 Lemma follows_part : forall p i, follows (part p i) (part p i).
@@ -103,8 +105,8 @@ Qed.
 Lemma follows_make_shared : follows (make_shared refuse) (make_shared refuse).
 Proof. apply follows_chain; [apply follows_acquire|]. intros _. apply follows_plain; [|reflexivity]. intros n s. exact I. Qed.
 
-Hint Resolve follows_ret follows_undefined follows_diverge follows_load follows_peek follows_store follows_part follows_anchor
-  follows_acquire follows_make_shared : runs.
+Hint Resolve follows_ret follows_undefined follows_diverge follows_load follows_peek follows_store_now follows_store follows_part
+  follows_anchor follows_acquire follows_make_shared : runs.
 
 (* One step towards the parts of two runs of the same shape. *)
 Ltac follow_step :=

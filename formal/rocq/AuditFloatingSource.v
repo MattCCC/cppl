@@ -1,6 +1,8 @@
 From CppL Require NativeKernelFloatingSource.
 Print Assumptions NativeKernelFloatingSource.moving_operands.
+Print Assumptions NativeKernelFloatingSource.type_name_inert.
 Print Assumptions NativeKernelFloatingSource.floating_roles_exact.
 Print Assumptions NativeKernelFloatingSource.floating_operands_passive.
 Print Assumptions NativeKernelFloatingSource.pull_format.
+Print Assumptions NativeKernelFloatingSource.floating_single.
 Print Assumptions NativeKernelFloatingSource.floating_source_step.

@@ -113,8 +113,9 @@ Definition catches (t : option cty) (e : exception_kind) : bool :=
            match exception_named c, e with
            | SubstitutionFailure, SubstitutionFailure | InvalidBoxFailure, InvalidBoxFailure
            | BadVariantAccess, BadVariantAccess | LengthFailure _, LengthFailure _
-           (* std::bad_array_new_length is a std::bad_alloc. *)
-           | AllocationFailure, (AllocationFailure | ArrayLengthFailure _) | ArrayLengthFailure _, ArrayLengthFailure _ => true
+           (* A StorageFailure is a std::bad_alloc, and std::bad_array_new_length is derived from it. *)
+           | AllocationFailure, (AllocationFailure | StorageFailure _ | ArrayLengthFailure _)
+           | ArrayLengthFailure _, ArrayLengthFailure _ => true
            | _, _ => false
            end
        | _ => false end) t

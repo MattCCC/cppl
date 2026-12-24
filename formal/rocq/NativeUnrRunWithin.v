@@ -12,7 +12,8 @@
    Both counts are read off the kernel's text, and none is written down:
    - lambdas is the largest count of a function of the kernel but for one
      (NativeUnrTextWithin.function_calls): the lambdas and the members of a
-     marked class that may be open at once in one run of its body;
+     marked class or of the ordered table that may be open at once in one run
+     of its body;
    - turns is how often the lambda of the one that is left out may be unrolled
      (NativeUnrValid.turns): `valid` of is_supported(const Type&), the only
      lambda of the kernel that is given to itself.
@@ -93,7 +94,8 @@ Lemma entered_function : forall i f code args, kernel_function i = Some f ->
   Text.run_function kernel_names kernel_global kernel_layout kernel_tables kernel_marks code f args Return.
 Proof.
   intros i f code args F. destruct (kernel_function_entry i f code F) as [Un En].
-  unfold kernel_enter, Text.function_body, Text.function_program. rewrite Un, En. cbn [fst snd]. rewrite F. reflexivity.
+  unfold kernel_enter, Text.function_body, Text.function_program. rewrite Un, (kernel_entry_untabled i f code F), En.
+  cbn [fst snd]. rewrite F. reflexivity.
 Qed.
 
 (* A function whose calls nest at most c, itself included. *)
@@ -104,7 +106,7 @@ Proof.
   apply (realizes_invoke _ _ _ _ (c + lambdas) _ _ args (Text.run_function kernel_names kernel_global kernel_layout kernel_tables kernel_marks code f args));
     [|exact (entered_function i f code args F)].
   apply (realizes_run_function E (choosing_as E) (answers_alike E) widest ltac:(unfold widest; lia) (tries_none E) (orders_alike E)
-    kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near call c Calls kernel_marked code f args (c + lambdas)
+    kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near call c Calls kernel_marked kernel_tabled code f args (c + lambdas)
     (kernel_function_plain i f F) (kernel_selfless i f F Ne)).
   pose proof (lambdas_most i f F Ne). lia.
 Qed.
@@ -134,7 +136,7 @@ Proof.
       [|exact (entered_function valid_at valid_text code args valid_function)].
     apply (realizes_run_given E (choosing_as E) (answers_alike E) widest ltac:(unfold widest; lia) (tries_none E) (orders_alike E)
       kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near (kernel_without valid_at (choosing_as E) D)
-      (D * S lambdas) (without_within D) kernel_marked (Nat.min near turns) code valid_text args _
+      (D * S lambdas) (without_within D) kernel_marked kernel_tabled (Nat.min near turns) code valid_text args _
       (kernel_function_plain valid_at valid_text valid_function) valid_given_function).
     pose proof (given_calls_more kernel_names kernel_marks _ _ valid_text (Nat.le_min_r near turns)). lia. }
   intros s. specialize (Given s). rewrite <- valid_turns in Given. cbn [kernel_at]. unfold kernel_body. rewrite valid_function. exact Given.

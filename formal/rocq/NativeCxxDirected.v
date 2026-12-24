@@ -37,20 +37,20 @@
    platforms that give the digits of a comparison at the counters it reads
    next name that comparison to it, for every comparison with a row of the
    map, and those that give even numbers there name none. A search reads no
-   counter twice, so a platform can spell one comparison after another. That
-   some platform names every comparison of a whole search is an argument from
-   these two and, on the host, from NativeUnrChoices.free_covered and
-   NativeUnrAdequacy.chosen_on_the_way, where each digit is a choice made on
-   the way; no theorem states it. The examples build such platforms for whole
-   searches.
+   counter twice, so a platform can spell one comparison after another:
+   NativeUnrTableSearch.search_named proves it for a whole search. On the host
+   each digit is a choice made on the way (NativeUnrChoices.free_covered,
+   NativeUnrAdequacy.chosen_on_the_way). The examples build such platforms for
+   whole searches.
 
    The examples follow, on three rows, the walk of ordered_table.hpp, the
    search of libstdc++ with its repeated comparisons, and the scan, which is
    the search of a platform that names no question. walk_left, walk_right and
-   walk_here are the steps of the walk on any rows; that every walk of the
-   table's text is such a search is not proved here. `refused_at_the_root` is
-   a run the scan does not have: a member of the map fails for storage at a
-   comparison with a row the scan never reads, and the map is as it was.
+   walk_here are the steps of the walk on any rows; every walk of the table's
+   text is such a search (NativeUnrTableSearch.descent_walks, refused_walks).
+   `refused_at_the_root` is a run the scan does not have: a member of the map
+   fails for storage at a comparison with a row the scan never reads, and the
+   map is as it was.
 
    Relation to M7: the host that runs the kernel text keeps a map as rows and
    searches it this way (NativeUnrLibrary; NativeUnrClosed.kernel_refined is

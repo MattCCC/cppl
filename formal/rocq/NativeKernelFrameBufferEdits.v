@@ -118,7 +118,7 @@ Proof.
     (element_width E t) H B eq_refl K)| |].
   - intros [N p] v [Win [-> [Step Change]]]. cbn [next memory] in Win, Step, Change.
     destruct (reserve_matches_indexed E t m _ _ _ _ n p Len Bound Step Win) as [i [I A]].
-    specialize (A 0). destruct A as [A|[? [? [Bad _]]]]; [|discriminate].
+    specialize (A 0). destruct A as [A|[[? [? [Bad _]]]|[? [? [Bad _]]]]]; [|discriminate|discriminate].
     split; [reflexivity|]. split.
     + cbn [memory next]. destruct Change as [[_ ->]|[_ [_ [b [Nb ->]]]]].
       * eapply below_later; [exact B|lia].
@@ -148,7 +148,7 @@ Proof.
     split; [cbn [next chronological]; lia|].
     intros f [F _]. cbn [length]. rewrite Nat.add_1_r. eapply reserve_method; [exact L|reflexivity|exact K|].
     rewrite (scheduled_request _ _ _ _ _ _ _ _ F). specialize (A 0).
-    destruct (serve _ _ _ _) as [d|]; [|destruct A as [A|[? [? [_ A]]]]; discriminate].
+    destruct (serve _ _ _ _) as [d|]; [|destruct A as [A|[[? [? [_ A]]]|[? [? [_ A]]]]]; discriminate].
     split; [reflexivity|exact A].
 Qed.
 
@@ -248,7 +248,7 @@ Proof.
         intros f Cover. eapply wp_mono;
           [exact (traced_copy (scheduled E f) V m c g t xs k x None _ L At Ready Sx (Run f _ Cover))| |].
         -- intros u w [_ R]. exact R.
-        -- intros u d [_ [Bad|[? [? [Bad _]]]]]; discriminate.
+        -- intros u d [_ [Bad|[[? [? [Bad _]]]|[? [? [Bad _]]]]]]; discriminate.
   - intros [N p] e [Win [Time [Same _]]]. cbn [next memory] in Win, Time, Same. subst N.
     destruct (plan_append E t m _ _ _ _ _ _ _ Len Bound Win)
       as [events [Count [TimeOrder [_ Run]]]].

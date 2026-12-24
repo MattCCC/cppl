@@ -2067,9 +2067,12 @@ links; each is listed with what checks it.
    (`native_kernel_refinement`): an acceptance publishes exactly the goal given
    and the mathematical checker accepts it; the caller's goal and evidence are
    unchanged. A storage exception must preserve the caller's memory. A
-   `bad_alloc` requires a valid request refused by the allocator. A
-   `length_error` or `bad_array_new_length` requires a request beyond the
-   corresponding limit, with the count and limit recorded. The witness
+   `bad_alloc` is one of two kinds. Either the allocator refused a valid
+   request, or the request was for more bytes than any object can have; no
+   allocator serves the second, and it records the bytes and the greatest
+   number there can be. A `length_error` or `bad_array_new_length` requires a
+   length beyond a limit of the library, or a size that is no `std::size_t`,
+   with the length and the limit recorded. The witness
    `length-failure-reached` formats a rejection on a model platform whose
    string limit is 15. No run may reach undefined behaviour or terminate
    abnormally. `native_kernel_terminates` states that every call
@@ -2392,10 +2395,12 @@ backing array in a disjoint list of live regions. It includes alignment,
 a nonzero start, a representable one-past pointer and the signed byte
 distance limit. During growth the previous array remains reserved.
 The scoped allocator policy preserves external refusals. The reserve,
-copy and move proofs distinguish capacity and distance failures from
-lack of space. The source proofs cover self-copy, unwinding, retirement
-of the previous array in a heap with unique cell numbers, clearing,
-popping and destruction. `resident_index` checks the live prefix and
+copy and move proofs tell three failures apart: a count beyond the
+capacity of the buffer, which is its own `std::bad_array_new_length`,
+and two kinds of `std::bad_alloc`, a request beyond the distance limit
+and lack of space. The source proofs cover self-copy, unwinding,
+retirement of the previous array in a heap with unique cell numbers,
+clearing, popping and destruction. `resident_index` checks the live prefix and
 relates its addresses to typed slots. Slots beyond the size cannot be
 read through the checked index, even within the capacity.
 
@@ -2513,8 +2518,13 @@ that the run is one of the evaluations above. A call nested in an
 operand asks the platform in the same way. A theorem stated for every
 platform therefore covers every such order at every depth. A braced
 list keeps its source order. A group with a moved operand runs in
-source order after the machine has tried the other operands first.
-Its remaining orders are open.
+source order after the machine has tried the other operands first. The
+kernel is written so that at most one operand of such a group takes a
+step and the others name objects or constants: whatever a second operand
+would compute is named in a declaration before the call.
+`NativeUnrOrderSurvey.counted` checks this for all 81 groups with a
+moved operand. `NativeUnrOrder.realizes_any_order` proves that such a
+group ends in every order as it ends in source order.
 
 Many results below compare a call with another order of its arguments.
 That order starts where the machine begins the arguments, which
@@ -2641,7 +2651,7 @@ the two arithmetic files with calls outside `permuted_return` by
 its resolved identifier and parameter count. Twenty helpers have
 local proofs with their own operand selections.
 
-`NativeKernelStandaloneSites.v` partitions the 39 direct sites left
+`NativeKernelStandaloneSites.v` partitions the 37 direct sites left
 after setting aside both arithmetic tables, substitution, the three
 premise constructors and calls to `check_under`. It counts occurrences
 by resolved caller and callee. The partition concerns syntax. The
@@ -2773,9 +2783,9 @@ frame. It does not replenish the receiver's translation budget.
 such schedule from observed inputs and caller history. `system_publication`
 identifies successful results across schedules. It permits different
 allocation failures. `translation_inventory` adds one site in `bound`
-and three in `define_conversion` to the 14 counted by `sites_with_typing`.
+and three in `define_conversion` to the 12 counted by `sites_with_typing`.
 `condition_inventory` adds one site each in `unbounded` and `outside`.
-This accounts for 20 of the 39 sites in `system_check`.
+This accounts for 18 of the 37 sites in `system_check`.
 
 `normal_check` also follows normalization in the reflexivity rule.
 The checker reads the evidence tag from the current arguments.
@@ -2790,7 +2800,7 @@ at completion from a checked caller image. `normal_publication`
 identifies the replay and the entire Acceptance when two runs publish.
 
 `float_inventory` counts ten more direct sites by caller.
-`arithmetic_inventory` adds seven, for a total of 37 on these paths.
+`arithmetic_inventory` adds seven, for a total of 35 on these paths.
 The two remaining sites are in `round_cell` and `compare_lists`.
 `rounding_partition`, `rounding_inventory` and `unique_comparison_site`
 identify those callers in the captured inventory.
@@ -2806,13 +2816,13 @@ the previous dispatcher. `joint_publication` proves replay and agreement
 when both runs publish. `joint_original_agreement` compares a publication
 with one from the original checked interpreter.
 
-Together these paths cover all 39 standalone source occurrences by
+Together these paths cover all 37 standalone source occurrences by
 caller. Other paths to the same functions still need separate proofs.
 Changing the order can change whether an allocation succeeds. The
-general normal-return count stays at 749 of 950.
+general normal-return count stays at 757 of 956.
 
 `conditional_return` covers another 20 direct sites under a condition
-on the caller's bindings. The 769 sites comprise the 749 above and
+on the caller's bindings. The 777 sites comprise the 757 above and
 four in integer normalization, one in floating normalization, five
 in `type_of_impl`, one in `compare_lists` and nine in folding.
 The heap must stay below its allocation counter at entry. Given an
@@ -2823,8 +2833,8 @@ caller. In particular, an indexed place must exclude a map. In
 designates a map and the subscript inserts a missing entry. The tag
 alone cannot justify treating the subscript as a read.
 
-`extended_partition` keeps duplicate sites and separates 802 of the
-950 direct calls from the remaining 148. At 14 additional sites a
+`extended_partition` keeps duplicate sites and separates 808 of the
+956 direct calls from the remaining 148. At 12 additional sites a
 `std::move` cast of a read leaves the state unchanged on return.
 The name must have no local binding. At another 19 sites the proof
 uses the actual format at the place denoted by `f`. The three literal
@@ -2832,10 +2842,10 @@ constructors advance the counter by three and `precision` advances it
 by one. These increments are independent of the starting counter
 above the live heap. `extended_result` reproduces the original normal
 return at every argument permutation under the applicable conditions
-in `extended_ready`. The earlier 749 sites need neither new condition.
+in `extended_ready`. The earlier 757 sites need neither new condition.
 
 A separate result covers 52 of the other 148 sites. In `typed_partition`
-the groups have sizes 802, 52 and 96. The middle group contains 51
+the groups have sizes 808, 52 and 96. The middle group contains 51
 calls in `float_row_at` and one in `float_row_from`. Both binary
 formats pass the expression checks. At each recognized call node a
 strategy chooses an order by the path of argument positions and the
@@ -2885,7 +2895,7 @@ dereferencing the box. `premise_site_exits` gives agreement in both
 directions for every outcome at these three sites, including
 exceptions and undefined execution. Equality of outcomes alone
 cannot rule out undefined execution. `exact_counts` partitions the
-950 occurrences into 805 with conditional normal return agreement, 82
+956 occurrences into 811 with conditional normal return agreement, 82
 with the nested outcome classification and 63 outside both groups.
 
 `binder_partition` takes eight more occurrences from the last group.
@@ -2894,7 +2904,7 @@ existential quantifier. Four construct the enclosing proposition.
 The last argument is the checked increment or the recursive call. The
 others are stable reads, and none is moved from. `final_trial_orders`
 then gives source evaluation the outcome of every argument order at
-each sufficient depth. The counts in `binder_counts` are 813, 82 and 55.
+each sufficient depth. The counts in `binder_counts` are 819, 82 and 55.
 
 Under `typed_quantified` and the heap bound, `typed_ordered` gives a
 common checked result for every order. `quantified_defined` excludes
@@ -2924,7 +2934,7 @@ differ in storage failures and allocation counters.
 
 `substitution_safe` excludes eventual undefined and terminated exits
 at all 16 substitution sites under their typed premises. Across the
-950 direct calls, `paired_total` counts 813 with conditional normal
+956 direct calls, `paired_total` counts 819 with conditional normal
 return agreement, 82 with nested row classifications, eight with
 paired substitution results and 47 outside these groups.
 
@@ -2939,20 +2949,22 @@ the three list elements and permutations of the call arguments.
 an encoded universal proposition. Its postcondition constrains a
 present motive and permits absence.
 
-`through_counts` leaves 43 of the 950 occurrences outside the four
-groups of 813, 82, eight and four. `shared_exits` gives termination
+`through_counts` leaves 43 of the 956 occurrences outside the four
+groups of 819, 82, eight and four. `shared_exits` gives termination
 and a common postcondition for 102 sites under `post_ready` and a
 heap bound. These comprise 82 row sites, 16 substitution sites and
 four in `check_under`. Eight of the substitution sites are already
-among the 813. For the rows the theorem covers the selected nested
+among the 819. For the rows the theorem covers the selected nested
 schedules. For the other 20 it covers all permutations of the outer
 arguments. `plans_defined` excludes eventual undefined and terminated
 outcomes and `plan_heaps` preserves the caller heap on return and
 exception, allowing allocation counters to grow.
 
-`cast_result` extends conditional return agreement to 12 occurrences
+`cast_result` extends conditional return agreement to 17 occurrences
 with at most one action outside fixed expressions and unshadowed
-`std::move` casts. This is a result about argument evaluation.
+`std::move` casts. Five of them, in `f1`, `f2`, `all2`, `all3` and
+`induction_step`, move a local that the function declares for the call.
+This is a result about argument evaluation.
 `bit_scopes` resolves the global bit type in the four integer and
 floating point test functions. `bit_result` adds these four sites.
 
@@ -2969,11 +2981,11 @@ before releasing the frame and restores the caller's heap.
 and remainder. Converting the results back into signed host values
 still requires the corresponding bounds.
 
-`magnitude_totals` counts 831 conditional return sites, 94 sites
-with other postconditions and 25 outside both groups.
+`magnitude_totals` counts 842 conditional return sites, 94 sites
+with other postconditions and 20 outside both groups.
 
 Seven additional occurrences bring the split in `limits_totals` to
-838, 94 and 18. `vector_replay` covers the comparison of the two
+849, 94 and 13. `vector_replay` covers the comparison of the two
 operands in representability, the subscript of the primitive argument
 in conversion and the multiplication by minus one in the bound
 calculation. These require the corresponding vector bindings or a
@@ -3009,8 +3021,8 @@ integer maximum. `above_finish` covers the resulting filtered rows,
 checked constant, error value and storage exceptions for a fitting
 expression.
 
-`scale_totals` now counts 841 sites with conditional return
-agreement, 95 with other results and 14 outside both groups.
+`scale_totals` now counts 852 sites with conditional return
+agreement, 95 with other results and 9 outside both groups.
 `predicate_call_orders` covers the three equality calls in
 `predicate` given the corresponding live branch frame. Two calls
 also have return agreement. For the third the temporary term may
@@ -3050,17 +3062,21 @@ predicate comparison with a temporary and the three implications.
 The postcondition preserves the caller heap on success and exception.
 Eight occurrences overlap the conditional return group.
 
-For the integer helpers `all2` and `all3`, `quant_exact` compares
-completed outcomes under each argument order, including a failed
+The integer helpers `all2` and `all3` bind the statement under the
+outer binder to a local and move it into the call that adds that
+binder. `quant_exact` compares completed outcomes of all four calls
+in the two bodies under each argument order, including a failed
 allocation after moving the proposition. The first operand can still
 read the type in the trial that masks the proposition. The second
-operand leaves the proposition cell moved from. `nested_quant_frame`
-allows independent choices at the outer call and its immediate
-nested call. From a live type reference and fitting proposition, it
-gives the same outcome at every sufficiently large depth and restores
-the caller heap on release of the modeled parameter. `quant_totals`
-gives 843 conditional returns, 98 other occurrences and 9 outside
-the two groups.
+operand names the proposition, the parameter at the first call and the
+local at the second. `quant_exact_now` and `inner_exact_now` identify
+the outcome with that of the call on the two values, at every depth.
+`nested_quant_frame` allows independent choices at the two calls. From
+a live type reference and fitting proposition, it gives the same
+outcome at every depth and restores the caller heap on release of the
+local and of the modeled parameter. `quant_totals` gives 852
+conditional returns, 98 other occurrences and 6 outside the two
+groups.
 
 `existential_unique` identifies the same completed outcome for the
 parsed return in `existential_premise` across the modeled choices
@@ -3070,9 +3086,9 @@ a live two-element subspan, binds the caller locals and reads the
 integer type from the second element. The result of the call to
 `float_row_from` agrees with the optional modeled row or reports
 allocation failure. This does not establish entry into that branch.
-`format_totals` gives 845 conditional returns and 100 other sites.
-`after_types_shape` identifies the five remaining occurrences in
-`f1`, `f2`, `float_row_from` and `induction_step`.
+`format_totals` gives 854 conditional returns and 100 other sites.
+`after_types_shape` identifies the two remaining occurrences in
+`float_row_from`.
 
 `equation_exits` gives a shared conditional exit specification
 for 108 sites including eight from the conditional return group.
@@ -3092,20 +3108,23 @@ precision conditions. List initialization follows lexical order.
 
 `observed_exits` uses the successful store comparison after masking
 the objects named by an operand. It permits a neighbouring read from
-a different root before or after that operand. For the universal
-constructor in `induction_step`, the binder must be separate from
-both `range` and `next`. For `f1` and `f2`, moving the initializer
-elements leaves the format binding readable. The type constructor
-advances the fresh-cell counter by one. `floating_replay` equates the
-outcome for each argument order with a call on the same resulting
-heap and argument values, given successful moves. `framed_order`
-constructs the argument list from fresh parameter cells for both
-helpers. The modeled frame releases those cells on successful return
-and on allocation failure, restoring the caller heap.
+a different root before or after that operand. The calls in
+`induction_step`, `f1` and `f2` that take a type do not need it. The
+function declares the type before the call and moves it there, so one
+operand takes a step and the others name objects. `step_order` and
+`step_orders_agree` cover the universal constructor in
+`induction_step` for every heap. For `f1` and `f2`,
+`floating_order_exact` equates each argument order with a call on the
+same resulting heap and argument values, at every depth, given
+successful moves. `helper_declares` gives the cell that the declaration
+of the type makes. `framed_order` constructs the argument list from
+fresh parameter cells for both helpers. The modeled frame releases
+those cells and the type on successful return and on allocation
+failure, restoring the caller heap.
 
-`classified_partition` preserves multiplicity across all 950 direct
+`classified_partition` preserves multiplicity across all 956 direct
 calls. `all_site_cases` has two conclusions with different premises.
-For 848 occurrences, a successful source evaluation with the stated
+For 854 occurrences, a successful source evaluation with the stated
 bindings implies the same returned value and state for every modeled
 argument permutation. For 102 others the checked schedules have
 a common exit specification, including allowed exceptions. Eight
@@ -3117,8 +3136,9 @@ partition leaves the conditions at reachable calls open.
 These results permute the arguments of one call. A direct call that is
 itself an argument runs in the order the platform chooses for it, so
 they hold whatever order that is. They do not compare the results of two
-platforms. A nested call with a moved operand keeps source order, and
-its other orders are open.
+platforms. A nested call with a moved operand keeps source order. At
+most one of its operands takes a step, so its other orders end alike
+(`NativeUnrOrder.realizes_any_order`).
 
 `every_permutation` combines the two groups. Given `recorded_site`,
 a fresh counter and a successful source evaluation, every permutation
@@ -3132,7 +3152,7 @@ before the source runs. A prediction of `None` means substitution
 failure. An empty optional value can itself be a normal return.
 
 `direct_sites_clean` checks the syntax of the argument expressions
-at all 950 occurrences. For the depth argument, `valid_environment`
+at all 956 occurrences. For the depth argument, `valid_environment`
 requires callbacks to preserve outcomes at greater interpreter depths
 and to justify storage failures by a service request. It follows
 automatically for environments without callbacks. `install_valid`
@@ -3283,7 +3303,7 @@ the entire result at each depth. `named_permutation` applies this
 to 11 direct sites if the names identify objects or references in the
 caller's environment. `field_permutation` also covers nested field
 accesses rooted at such names. The partition counts 12 more sites,
-giving 23 of the 950 direct sites, all with at least two operands.
+giving 23 of the 956 direct sites, all with at least two operands.
 These 23 can overlap the normal-return inventory.
 
 For these sites `field_entry` separates initialization from execution
@@ -3680,10 +3700,12 @@ calling the selected predicate. Both this comparison and the direct
 predicate in the bounded induction step use the traversal selection
 when constructing a premise. The checker uses its branch selection
 when constructing the two conditional implications or extracting a
-motive. `branch_inventory` counts nine of the 39 sites in these bodies,
-four in the checker, two in the recursive guard and three in the
-predicate. The other 20 sites covered from function entry and the ten
-indexed sites still use interpreter order in the public proof.
+motive. `branch_inventory` counts seven of the 37 sites in these bodies,
+four in the checker and three in the predicate. The two constructions
+in the recursive guard name one operand and move the other, so
+`permuted_return` covers them. The other 20 sites covered from function
+entry and the ten indexed sites still use interpreter order in the
+public proof.
 
 `selected_float_row` applies the selection in the dispatcher and
 both floating builders. `NativeKernelTableDomain.v` also handles
@@ -3797,13 +3819,18 @@ allocation and its live elements with a checker vector and a capacity bound.
 The empty, size, reserve, push by copy or move, pop and clear proofs relate
 the captured methods to the corresponding checker operations. For allocating
 steps the checker uses the decisions observed by that step. The relation
-preserves the exception kind and both stores on failure. An excessive array
-length can carry different diagnostic details in the two interpreters.
-For each push, `push_step_indexed` places both allocator decisions within
-the source call. If growth requires storage, the array request strictly
-precedes construction of the new element. A copy needing storage consumes
-its own counter even if it throws. A move consumes no copy counter. These
-bounds also hold on the exceptional path that releases the fresh array.
+preserves both stores on failure, and the exception kind with one difference
+(`same_allocation`). For a count beyond the library's `max_size()` and within
+the buffer's own limit the buffer asks its allocator for more bytes than any
+object can have, so that `std::bad_alloc` leaves the source, where the
+checker's sequence refuses the length with `std::bad_array_new_length`. An
+excessive array length can carry different diagnostic details in the two
+interpreters. For each push, `push_step_indexed` places both allocator
+decisions within the source call. If growth requires storage, the array
+request strictly precedes construction of the new element. A copy needing
+storage consumes its own counter even if it throws. A move consumes no copy
+counter. These bounds also hold on the exceptional path that releases the
+fresh array.
 
 `NativeKernelFrameBufferAlias.v` executes the subscript and copy in
 `buffer.push_back(buffer[i])` on both sides. A successful push invalidates
@@ -3831,9 +3858,9 @@ The element must be in range and cannot be moved from. Pop and clear keep
 both capacity and allocator counters. `NativeKernelFrameBufferCopy.v`
 uses the source library policy for the element copy, including all its
 nested requests. On failure the two stores represent the completed prefix
-and the exception classes agree. In `rollback_after_growth` the array
-allocation succeeds but copying a string throws. Both old references
-still read the original string.
+and the exceptions are related by `same_allocation`. In
+`rollback_after_growth` the array allocation succeeds but copying a string
+throws. Both old references still read the original string.
 
 `shared_history` in `NativeKernelFrameBufferShared.v` interleaves these
 operations on any number of represented buffers, including buffers of

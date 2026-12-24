@@ -82,6 +82,6 @@ Proof.
     eapply wp_mono; [exact (traced_copy (scheduled refuse_text f) initial_vector 1 0 0 RStr [text_value]
       0 text_value (Some AllocationFailure) 2 eq_refl eq_refl ltac:(discriminate) Sx
       ltac:(split; reflexivity))|intros ? ? [Bad _]; discriminate|].
-    intros u d [-> [Eq|[? [? [Bad _]]]]]; [injection Eq as <-|discriminate].
+    intros u d [-> [Eq|[[? [? [Bad _]]]|[? [? [Bad _]]]]]]; [injection Eq as <-|discriminate|discriminate].
     repeat split; reflexivity.
 Qed.

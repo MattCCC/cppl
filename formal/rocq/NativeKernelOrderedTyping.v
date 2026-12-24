@@ -87,6 +87,8 @@ Proof.
       | result_tac; shapes; crun | cbv beta; intros; crun]
   end.
   all: try (leave; errors). all: try (leave; left; eexists; split; [reflexivity | assumption]).
+  (* The handler of std::bad_variant_access lets the failure of a request for storage pass. *)
+  all: uncaught_storage; leave; first [assumption | reflexivity].
 Qed.
 
 Theorem selected_type_of : forall pick refuse a b c d ds G t L M n,

@@ -33,7 +33,7 @@ Definition bit_scope sc := bit_signature sc = (Some (RClass C_Type), [], None, S
 Lemma split_bits : forall id f, Permutation (after_cast id f) (bit_sites id f ++ after_bits id f).
 Proof. intros. exact (separate_sites bit_site (after_cast id f)). Qed.
 
-Theorem bit_counts : (length (by_function bit_sites),length (by_function after_bits)) = (4,27).
+Theorem bit_counts : (length (by_function bit_sites),length (by_function after_bits)) = (4,22).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem bit_owners : owner_sizes (fun _ => bit_sites) = [("is1",1);("is0",1);("is1",1);("is0",1)].

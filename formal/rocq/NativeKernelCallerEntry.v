@@ -31,7 +31,7 @@ From CppL Require Import NativeKernelCallerLoop NativeKernelFactBranch.
 
 From CppL Require Import NativeKernelCallerFinish.
 
-From CppL Require Import NativeKernelCallerScope NativeKernelFactRoot
+From CppL Require Import NativeKernelCallerScope NativeKernelFactRoot NativeKernelOpenCoverage NativeKernelGuardWalks NativeKernelGuardEntry
   NativeKernelAcceptance NativeKernelPublicBindings NativeKernelPublicTrace
   NativeKernelSizes NativeKernelValidation NativeKernelRepresentation NativeKernelRefutes
   KernelEntry NativeObligations NativeKernelSoundness NativeKernelFrameBufferPublication.
@@ -75,24 +75,51 @@ Proof.
     (split; [exact Mem|split; [lia|exact Ok]]).
 Qed.
 
+(* What follows the guard: its first cell is that of the locals. *)
+Definition bound_rest E ctx goal proof limits :=
+  with_cell (locals_value []) (fun locals =>
+    formed <- kernel E (check_function "validate_proposition" 0)
+      [RLoc ctx; RLoc locals; RLoc goal; RLoc limits; RVal (VInt (KI 32) 0)] ;
+    ok <- local_result formed ;
+    if ok then
+        call_method E kernel_layout MClear (RLoc locals) [] ;;
+        with_cell (premises_value []) (fun assumptions =>
+          run_linear_at E (RLoc ctx) (root locals) (root assumptions) goal proof limits 0)
+    else ret false).
+
+(* The depth test, then the block of the guard as the text of `check` has it,
+   then the rest. The Rejection of a gap is a refusal like the others. *)
 Definition bound_linear E ctx goal proof limits :=
   group_tick ;;
   depth <- load (member limits F_max_term_depth) ;
   match depth with
   | VInt (KU 32) n =>
     if (n <? 4294967295)%Z then
-      with_cell (locals_value []) (fun locals =>
-        formed <- kernel E (check_function "validate_proposition" 0)
-          [RLoc ctx; RLoc locals; RLoc goal; RLoc limits; RVal (VInt (KI 32) 0)] ;
-        ok <- local_result formed ;
-        if ok then
-            call_method E kernel_layout MClear (RLoc locals) [] ;;
-            with_cell (premises_value []) (fun assumptions =>
-              run_linear_at E (RLoc ctx) (root locals) (root assumptions) goal proof limits 0)
-        else ret false)
+      gone <- run_stmt E (arguments ctx goal proof limits) guard_block (fun _ => ret CNext) ;
+      match gone with
+      | CNext => bound_rest E ctx goal proof limits
+      | CReturn _ => ret false
+      | _ => undefined
+      end
     else ret false
   | _ => undefined
   end.
+
+(* Whole objects pass the guard, or a vector gets no storage. *)
+Lemma guard_passes_whole : forall E c p e l P ev M n
+    (Q : state -> control -> Prop) (X : state -> exception_kind -> Prop),
+  below n M -> fits_prop P -> fits_evid ev ->
+  fetch M p = Some (enc_prop P) -> fetch M e = Some (enc_evid ev) ->
+  (forall w, n <= w -> Q (State M w) CNext) ->
+  (forall w x, n <= w -> only_allocation x -> X (State M w) x) ->
+  wp (run_stmt E (arguments c p e l) guard_block (fun _ => ret CNext)) Q X (State M n).
+Proof.
+  intros * B FP FE Fp Fe HQ HX.
+  destruct (prop_is_open P FP) as [WP EP], (evid_is_open ev FE) as [We Ee].
+  rewrite <- EP in Fp. rewrite <- Ee in Fe.
+  apply (guard_runs E c p e l _ _ M n Q X B Fp Fe); [|exact HX].
+  intros w Lw. unfold guard_answer. rewrite WP, We. exact (HQ w Lw).
+Qed.
 
 Lemma public_stacks : forall ds rev L M l ctx lim g m,
   below l M -> context_fits ds -> limits_fit L ->
@@ -147,6 +174,11 @@ Proof.
     [exact (fetch_member _ _ F_max_term_depth _ (V_index (max_term_depth L)) Lim eq_refl)|reflexivity|].
   cbv beta iota. destruct (Z.ltb_spec (Z.of_nat (max_term_depth L)) 4294967295) as [Bound|Full].
   2: { apply wp_ret. split; [reflexivity|]. split; [reflexivity|intros Bad; discriminate]. }
+  apply wp_chain. apply (guard_passes_whole E ctx goal proof lim P (NELin fs k) M l _ _ B FP Fit Goal Ev).
+  2: { intros w x Lw Ox. split; [reflexivity|]. split; [exact Lw|now left]. }
+  intros w Lw. cbv beta iota. apply (below_later _ w) in B; [|exact Lw].
+  apply (pure_later _ _ M l w _ _ Lw). clear Lw. revert B. generalize w. clear l w. intros l B.
+  unfold pure, bound_rest.
   pose proof (fetch_root _ _ _ _ Ctx B) as Rc. pose proof (fetch_root _ _ _ _ Goal B) as Rg.
   pose proof (fetch_root _ _ _ _ Lim B) as Rd.
   assert (Ext : extends M (local_frame M l 0)).

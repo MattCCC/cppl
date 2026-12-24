@@ -561,10 +561,10 @@ theorem has no premise. The host starts in every state in which a caller may
 call `check` or `Context::define`, on every platform. What separates it from
 the compiled kernel stays trusted: the reading of the text and the meaning of
 its forms, the library and container operations taken as whole operations, the
-source order of a group from which an object is moved, the initialization of
-parameters after all arguments, and everything below the abstract machine.
-[UNR.md](../tools/formal/UNR.md) lists these assumptions with their rows in the
-inventory. No component leaves the trusted computing base by this theorem.
+initialization of parameters after all arguments, and everything below the
+abstract machine. [UNR.md](../tools/formal/UNR.md) lists these assumptions with
+their rows in the inventory. No component leaves the trusted computing base by
+this theorem.
 
 The stack is part of what lies below: `check` and `Context::define` need it in
 proportion to the nesting of the goal, the evidence and the definitions they are
@@ -586,7 +586,12 @@ is derived from their storage blocks and integer bytes. The proof of
 the fields a copy would never reach after encountering an empty box.
 A successful copy
 still depends on the allocator. The library can reject an excessive length
-before calling it.
+before calling it. A length that it lets through, and whose bytes are more
+than any object can have, ends in `std::bad_alloc` on every platform,
+whatever its allocator answers (`NativeCxxPlatform.beyond_distance`):
+`std::allocator` throws `std::bad_array_new_length` only where the bytes are
+no `std::size_t` ([allocator.members]). libstdc++ makes the test before
+`operator new`, and libc++ leaves it to `operator new`.
 
 `NativeKernelPlatforms.v` gives x86-64 examples for libstdc++ 16 and libc++
 23. The layout table covers the kernel's public allocation types and takes
@@ -678,7 +683,10 @@ group in the order the platform chooses, at every nesting depth. A theorem
 stated for every platform covers all of these orders. Where an operand is
 moved from, the machine tries an operand in isolation, with the objects
 consumed by its peers marked as moved, and then evaluates the expression in
-source order. Whether the other orders C++ permits agree with it is open.
+source order. In every such group of the kernel at most one operand takes a
+step (`NativeUnrOrderSurvey.counted`), and such a group ends in every order as
+it ends in source order (`NativeUnrOrder.realizes_any_order`). The model
+initializes parameters after all arguments.
 When no moves occur, ordinary C++ arguments may have observable effects.
 The checker proofs still establish the stronger store check. The lemmas
 `checked_sequence` and `wp_attempt` relate successful checks to execution.
@@ -810,7 +818,7 @@ observed inputs. Successful publications agree even when the schedules
 differ. The proof allows one schedule to fail to allocate while another
 succeeds. `ConditionOrder` handles `truth` separately in facts and
 the goal. This includes repeated product reads, `unbounded` and
-`outside`. This schedule reaches 20 of 39 standalone sites.
+`outside`. This schedule reaches 18 of 37 standalone sites.
 
 `normal_publication` extends the result to normalization in reflexivity.
 It supports choices for floating operations and literal folding, and
@@ -818,14 +826,14 @@ an optional schedule for binary integer comparisons, division,
 remainder and representability. `joint_publication` also follows
 `round_cell` through six floating operations and `compare_lists`
 through binary integer equality and inequality. This brings the
-count by caller to 39 of 39 standalone sites on the covered paths.
+count by caller to 37 of 37 standalone sites on the covered paths.
 The proof starts with a checked caller image. Agreement requires
 two publications. Another 20 direct sites preserve a normal return
-under `index_bindings`, bringing the conditional count to 769 of 950.
+under `index_bindings`, bringing the conditional count to 777 of 956.
 These premises restrict the actual bindings and indexed places.
-`extended_result` adds 14 sites when the environment has no binding
+`extended_result` adds 12 sites when the environment has no binding
 for `std::move` and 19 when `f` supplies the encoded format at a live
-place. The conditional count reaches 802 of 950. Each extra condition
+place. The conditional count reaches 808 of 956. Each extra condition
 applies only to its own group. The result requires a normal return in
 the original interpreter. It leaves exceptional outcomes open.
 
@@ -840,7 +848,7 @@ width and unshadowed operator names. Five also require the local zero.
 `nested_row_exits` covers the combined group of 68. The 14 further
 monotonicity sites bring the nested classification to 82. The three
 recursive premise sites increase the conditional normal return group
-to 805. At these three sites, the modeled calls agree on every exit
+to 811. At these three sites, the modeled calls agree on every exit
 under `check_setup` and a bound on the heap. This still permits a
 shared undefined outcome. Eight additional sites have conditional agreement for
 quantified substitution. At these sites `quantified_defined` excludes
@@ -854,7 +862,7 @@ a valid traversal parameter and a fitting depth. The four additional
 sites in `check_under` require live branch and binder pointers, fitting
 inputs and the specified name resolution. `shared_exits` combines
 these checks with the substitution and row results under their own
-premises. The further 18 sites require fixed casts, resolved bit types
+premises. The further 23 sites require fixed casts, resolved bit types
 or signed inputs with local output addresses. The two magnitude
 writes and frame release require a nonzero divisor and the modeled
 fresh cells. The seven new occurrences require the corresponding
@@ -869,19 +877,19 @@ operands and requires fitting rows with increasing keys for its
 arithmetic result. The floating implication proofs assume live
 operator and format bindings, unshadowed operator constants and a
 valid operand index when required. For the two integer helpers the
-reference to the type must survive moving the proposition. A fresh
-proposition cell suffices in the modeled parameter frame. The
-nested choices cover the outer call and its immediate argument
-call. The existential premise requires a live existential
+reference to the type must survive moving the proposition. The fresh
+cells of the parameter and of the local that holds the inner statement
+suffice in the modeled frame. The choices cover both calls of each
+helper. The existential premise requires a live existential
 proposition and goal with fitting encodings. The conversion proof
 starts with a live span and a valid index and width. Row expressions
 require the indicated operator bindings, type and scope checks.
-The induction binder must occupy a root different from both moved
-propositions. For the floating helpers the format must survive the
-moves from the term parameters. All 950 direct occurrences have a
-conditional classification. A successful source return gives the
-same result and heap or a storage failure for every modeled outer
-permutation under `recorded_site` and freshness. A depth-stable
+The induction step and the two floating helpers move a type that they
+declare for the call. These proofs need no premise about the heap, only
+the names bound to cells and an unshadowed `std::move`. All 956 direct
+occurrences have a conditional classification. A successful source
+return gives the same result and heap or a storage failure for every
+modeled outer permutation under `recorded_site` and freshness. A depth-stable
 environment is also required for the finite-depth result and the
 storage service witness. This witness describes a model service
 decision and does not identify a host allocator event.
@@ -899,8 +907,7 @@ These results permute the arguments of one call. The calls nested in
 them run in the order the platform chooses, or in source order where
 an operand is moved from. Establishing these premises for reachable
 callers, safe signed conversion, exceptional paths outside the checked
-schedules, the other orders of nested groups with a moved operand and
-correspondence to host execution remains open.
+schedules and correspondence to host execution remains open.
 
 `examination_criterion` can certify the exit predicate at all depths
 for one start state when the finite order check passes and a greater

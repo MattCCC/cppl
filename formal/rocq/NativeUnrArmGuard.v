@@ -1,6 +1,6 @@
 (* AArch64 guard of cppl::kernel::check. Offsets in __TEXT,__text,
    Apple Clang 21, -O2 -DNDEBUG -std=c++23. Entry 0x1e8, guard
-   0x21c, fallthrough 0x228, diagnostic 0x2b0. Only the data load,
+   0x21c, fallthrough 0x228, diagnostic 0x36c. Only the data load,
    Z flag and control transfer are observed. See the M7 proof notes
    for the capture, register and memory obligations. *)
 From Stdlib Require Import List ZArith Bool Lia.
@@ -10,7 +10,7 @@ Import ListNotations.
 Local Open Scope Z_scope.
 
 Definition guard_text : list Z :=
-  [0x68;0x08;0x40;0xb9; 0x1f;0x05;0x00;0x31; 0x60;0x04;0x00;0x54].
+  [0x68;0x08;0x40;0xb9; 0x1f;0x05;0x00;0x31; 0x40;0x0a;0x00;0x54].
 
 (* Only LDR W8,[X3,#imm], CMN W8,#imm (no shift) and B.EQ.
    The masks constrain all other fields, including both register
@@ -33,7 +33,7 @@ Definition parse_guard (code : list Z) :=
   | _ => None
   end.
 
-Lemma decoded_guard : parse_guard guard_text = Some (8,1,140).
+Lemma decoded_guard : parse_guard guard_text = Some (8,1,328).
 Proof. vm_compute. reflexivity. Qed.
 
 (* Partial instruction semantics, with a faulting or absent byte
@@ -63,7 +63,7 @@ Theorem instruction_guard : forall c b p,
   low_byte_first c = true -> decode true b p = Some (limits c) ->
   exists bs (flag : bool),
     execute_guard guard_text (octet b) (address b + offset p) 0x21c =
-      Some (bs,Z.of_nat (max_term_depth (limits c)),if flag then 0x2b0 else 0x228) /\
+      Some (bs,Z.of_nat (max_term_depth (limits c)),if flag then 0x36c else 0x228) /\
     guard c bs flag /\
     (forall i z, nth_error bs i = Some z ->
       octet b (address b + offset p + 8 + Z.of_nat i) = Some z).
@@ -97,8 +97,8 @@ Proof.
 Qed.
 
 Example wrong_base_rejected :
-  parse_guard [0x48;0x08;0x40;0xb9; 0x1f;0x05;0;0x31; 0x60;0x04;0;0x54] = None.
+  parse_guard [0x48;0x08;0x40;0xb9; 0x1f;0x05;0;0x31; 0x40;0x0a;0;0x54] = None.
 Proof. reflexivity. Qed.
 Example wrong_condition_rejected :
-  parse_guard [0x68;0x08;0x40;0xb9; 0x1f;0x05;0;0x31; 0x61;0x04;0;0x54] = None.
+  parse_guard [0x68;0x08;0x40;0xb9; 0x1f;0x05;0;0x31; 0x41;0x0a;0;0x54] = None.
 Proof. reflexivity. Qed.

@@ -30,9 +30,13 @@ Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
-Definition quant_bindings env N :=
-  exists M a i g w s P, N = quant_heap M i g P /\
-    quant_local env M a i w s /\ fits_width w /\ prop_fits P.
+(* What a call of the two bodies meets: the name that it moves stands for the
+   newest object, which holds a statement, and `t` for an integer type in
+   another. The frames of the calls are such inputs: quant_parameter gives them
+   for `p`, quant_named for `inner`. *)
+Definition quant_inputs (es : list expr) env N :=
+  exists x e M a i g w s P, es = [e;moving_expr x] /\ N = quant_heap M i g P /\
+    moving_local x env M a i w s.
 
 Lemma quant_below : forall j M i g P,
   below j (quant_heap M i g P) -> i < j /\ below j M.
@@ -46,27 +50,28 @@ Proof.
 Qed.
 
 Theorem quant_at_site : forall id f k es,
-  In (id,f) kernel_functions -> In (k,es) (quant_sites id f) ->
-  forall E env N j, below j N -> quant_bindings env N ->
+  In (id,f) kernel_functions -> In (k,es) (quant_calls id f) ->
+  forall E env N j, quant_inputs es env N ->
     @same_depth_orders rv E (entry_roles E (kernel E) f env es) (State N j).
 Proof.
-  intros * Owner Site E env N j B (M & a & i & g & w & s & P & -> & Local & W & Fit).
-  destruct (quant_shape id f k es Owner Site) as [_ [[triple ->] Resolve]].
-  destruct (quant_below _ _ _ _ _ B) as [L Fresh].
-  exact (quant_agreement E _ _ _ _ _ _ _ _ _ _ triple Fresh L W Fit Resolve Local).
+  intros * Owner Site E env N j (x & e & M & a & i & g & w & s & P & Eq & -> & Local).
+  destruct (quant_shape id f k es Owner Site) as [[[_ ->]|[triple [_ ->]]] [_ Resolve]];
+    injection Eq as _ <-.
+  - exact (quant_agreement E _ _ _ _ _ _ _ _ _ _ Resolve Local).
+  - exact (inner_agreement E _ _ _ _ _ _ _ _ _ _ triple Resolve Local).
 Qed.
 
 Theorem quant_exact : forall id f k es,
-  In (id,f) kernel_functions -> In (k,es) (quant_sites id f) ->
-  forall E env N j, below j N -> quant_bindings env N ->
+  In (id,f) kernel_functions -> In (k,es) (quant_calls id f) ->
+  forall E env N j, quant_inputs es env N ->
     forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
     forall o, ends (recursive_source E (scope_of f) env k es) (State N j) o <->
     ends (run (kernel E k)) (if free false (entry_roles E (kernel E) f env es)
       then NativeCxxOrderBridge.begun (entry_roles E (kernel E) f env es) (State N j) else State N j) o.
 Proof.
-  intros * Owner Site E env N j B Local order run Plan o.
+  intros * Owner Site E env N j Inputs order run Plan o.
   unfold recursive_source. rewrite eval_function.
-  exact (same_depth_exits _ _ _ _ (quant_at_site id f k es Owner Site E env N j B Local)
+  exact (same_depth_exits _ _ _ _ (quant_at_site id f k es Owner Site E env N j Inputs)
     order run Plan (kernel E k) o).
 Qed.
 
@@ -89,15 +94,17 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (qu
 
 Theorem quant_totals :
   (length direct_calls,length (by_function quant_body),length (by_function nan_class),
-    length (by_function after_quant_moves)) = (950,843,98,9).
+    length (by_function after_quant_moves)) = (956,852,98,6).
 Proof. vm_compute. reflexivity. Qed.
 
+(* No call is left for the class of this module (quant_sites_none), so a call
+   that it covers is one that the classes before cover. *)
 Definition quant_ready id f p env st :=
-  scale_ready id f p env st \/ (In p (quant_sites id f) /\ quant_bindings env (memory st)).
+  scale_ready id f p env st \/ In p (quant_sites id f).
 
 Lemma quant_member : forall id f p env st, quant_ready id f p env st -> In p (quant_body id f).
 Proof.
-  intros * [R|[R _]];apply in_or_app;[left;exact (scale_member _ _ _ _ _ R)|now right].
+  intros * [R|R];apply in_or_app;[left;exact (scale_member _ _ _ _ _ R)|now right].
 Qed.
 
 Theorem quant_result : forall id f i es,
@@ -110,9 +117,7 @@ Theorem quant_result : forall id f i es,
     forall run, arranged rv us order run -> ends (run (kernel E i))
       (if free false us then NativeCxxOrderBridge.begun us (State M j) else State M j) (Returned t v).
 Proof.
-  intros * Owner E env M j t v B [X|[Site Bind]] Src.
+  intros * Owner E env M j t v B [X|Site] Src.
   - exact (scale_result id f i es Owner E env M j t v B X Src).
-  - intros us order Perm. split;[now apply every_order|].
-    intros run Plan. exact (proj1 (quant_exact id f i es Owner Site E env M j B Bind order run Plan
-      (Returned t v)) Src).
+  - destruct (quant_sites_none id f (i,es) Owner Site).
 Qed.

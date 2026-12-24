@@ -1,179 +1,327 @@
-(* The body of the guarded `Context::define`, taken apart around its guard.
+(* The body of `Context::define` around its guard (RFC 0069).
 
-   `define_guard_is_inserted`: the pinned body is the refusal of an identifier
-   that is held already (`duplicate_test`) and then `define_statements`; the
-   guarded body has the declarations of the two walks and three tests between
-   them. The walks are the lambdas of `check`, tree for tree, and run alike in
-   the scope of `define` (`same_type_walk`, `same_term_walk`), so their
-   specifications hold here as well (`define_walks`).
+   `define_block_is`: the body is the refusal of an identifier that is held
+   already (`duplicate_test`), the block of the guard, and the statements that
+   check the Definition and append it (`defining`). The block declares two
+   vectors, for the types and the terms that wait, four lambdas that leave
+   waiting what they are given, two that take one variant apart, and `whole`,
+   the loop over the vectors; then it leaves the types of the Definition waiting
+   and asks `whole`, and the same for the body. The first six lambdas are those
+   of `check`, tree for tree (`define_shares_lambdas`); their specifications are
+   shown here on the two vectors of this block (`declared_define_guard`). The
+   measure of the loop is the number of variants in the trees that wait, one
+   fewer each turn.
 
-   `pinned_define_splits`, `guarded_define_splits`: a run of either body makes
-   the parameter, runs `duplicate_test` and then the rest, which is
-   `pinned_rest` or `guarded_rest`. With a gap in the Definition `guarded_rest`
-   returns a CoreError, or fails to get storage for its text, and leaves the
-   store as it was (`guard_refuses`). On a whole Definition it ends as
-   `pinned_rest` does from the same store and a later counter
-   (`define_guard_moves_the_counter`): the guard refuses none, and the counter
-   is all it changes. `guarded_call` is the rule for a call of the guarded
-   text, up to `guarded_rest`. *)
+   `define_body_binds`: a call makes the parameter in a cell of its own and runs
+   `define_statements` on it. `define_guard_runs` is what the block does on the
+   caller's store: it goes on where the Definition is whole, returns the
+   CoreError RFC 0069 names where it has a gap, or fails to get storage for a
+   vector or for the text of the error; in each case the store is the caller's
+   again, since the vectors end with the block.
+
+   `define_enters` puts this together for any Definition: the call fails to get
+   storage, or returns the CoreError of an identifier that is held or of a gap,
+   or runs `define_rest`, the statements after the guard, from the same store
+   and a later counter. `define_enters_whole` is that rule for whole
+   Definitions, which have no gap: the guard refuses none, and the counter is
+   all it changes. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform
-  NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeCxxEquations NativeCxxLogic NativeCxxFrames NativeCxxDepth NativeCxxProgramDepth NativeKernelProgram NativeKernelDepth NativeKernelObjects
-  NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelInterface NativeKernelContext NativeKernelDefine NativeKernelOpenObjects NativeObligations
-  NativeKernelOpenDefinition NativeKernelGuardRun NativeKernelGuardWalks NativeKernelGuardDefineText NativeKernelGuardDefineRun.
+  NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeCxxEquations NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelDepth NativeKernelObjects
+  NativeKernelEncoding NativeKernelValues NativeKernelRepresentation NativeKernelTrees NativeKernelLogic NativeKernelInterface NativeKernelContext NativeKernelOpenObjects NativeObligations
+  NativeKernelOpenDefinition NativeKernelGuardVectors NativeKernelGuardWalks NativeKernelGuardEntry.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
+Local Open Scope list_scope.
 
 (* ------------------------------------------------------------------------ *)
 (* The text.                                                                *)
 
-Definition define_block : stmt := Eval vm_compute in match fn_body guarded_define_function with Some (SBlock b) => b | _ => SSkip end.
-Definition define_scope : scope := Eval vm_compute in scope_of guarded_define_function.
-Definition define_kind : result_kind := Eval vm_compute in
-  match kind_of kernel_names define_scope (fn_return guarded_define_function) with Some k => k | None => ByReference end.
-Definition first_of (s : stmt) : stmt := match s with SSeq a _ => a | _ => SSkip end.
-Definition duplicate_test : stmt := Eval vm_compute in first_of define_block.
-Definition parameters_test : stmt := Eval vm_compute in first_of (after 3 define_block).
-Definition result_test : stmt := Eval vm_compute in first_of (after 4 define_block).
-Definition body_test : stmt := Eval vm_compute in first_of (after 5 define_block).
-Definition define_statements : stmt := Eval vm_compute in after 6 define_block.
-Definition pinned_define_function : func := Eval vm_compute in
-  match kernel_function define_point with Some f => f | None => Func "" "" false "" false false false [] [] [] (TyName "void" []) [] None end.
-Theorem pinned_define_is : kernel_function define_point = Some pinned_define_function.
+Definition define_tree : func := Eval vm_compute in match kernel_function define_point with Some f => f | None => no_function end.
+Theorem define_tree_is : kernel_function define_point = Some define_tree.
 Proof. vm_compute. reflexivity. Qed.
-Theorem define_guard_is_inserted :
-  fn_body pinned_define_function = Some (SBlock (SSeq duplicate_test define_statements)) /\
-  fn_body guarded_define_function = Some (SBlock (SSeq duplicate_test (after 1 define_block))) /\
-  declares (after 1 define_block) = type_lambda /\ declares (after 2 define_block) = term_lambda /\
-  after 3 define_block = SSeq parameters_test (SSeq result_test (SSeq body_test define_statements)).
+Definition define_block : stmt := Eval vm_compute in match fn_body define_tree with Some (SBlock b) => b | _ => SSkip end.
+Definition define_scope : scope := Eval vm_compute in scope_of define_tree.
+Definition define_kind : result_kind := Eval vm_compute in
+  match kind_of kernel_names define_scope (fn_return define_tree) with Some k => k | None => ByReference end.
+Definition duplicate_test : stmt := Eval vm_compute in first_of define_block.
+Definition define_guard_block : stmt := Eval vm_compute in match first_of (after 1 define_block) with SBlock b => b | _ => SSkip end.
+Definition define_whole_lambda : expr := Eval vm_compute in declares (after 8 define_guard_block).
+Definition defining : stmt := Eval vm_compute in after 2 define_block.
+Theorem define_block_is : fn_body define_tree = Some (SBlock define_block) /\
+  define_block = SSeq duplicate_test (SSeq (SBlock define_guard_block) defining).
+Proof. split; reflexivity. Qed.
+Theorem define_shares_lambdas :
+  declares (after 2 define_guard_block) = defer_type_lambda /\ declares (after 3 define_guard_block) = defer_types_lambda /\
+  declares (after 4 define_guard_block) = defer_term_lambda /\ declares (after 5 define_guard_block) = defer_terms_lambda /\
+  declares (after 6 define_guard_block) = visit_type_lambda /\ declares (after 7 define_guard_block) = visit_term_lambda.
 Proof. repeat split; reflexivity. Qed.
 
 Abbreviation run_define_stmt refuse := (exec_stmt kernel_names kernel_global kernel_layout refuse kernel_tables (kernel refuse) define_scope define_kind None).
 
-(* ------------------------------------------------------------------------ *)
-(* The two walks.                                                           *)
-
-(* The parameter, an object at q, and the Context the function is called on. *)
-Definition define_names (p q : place) : environment := [("definition", BObj (RClass C_Definition) q); ("this", BRef RAny p)]%list.
-Definition define_walk (refuse : platform) (env : environment) (e : expr) : list rv -> exec rv := recursive (walk_in define_scope refuse env e).
-Lemma same_type_walk : forall refuse p q c self a,
-  walk_in define_scope refuse (define_names p q) type_lambda self [a] = walk_once refuse (arguments c c c c) type_lambda self [a].
-Proof.
-  intros. let u := eval residual in (walk_in define_scope refuse (define_names p q) type_lambda self [a]) in
-  let w := eval residual in (walk_once refuse (arguments c c c c) type_lambda self [a]) in change (u = w). reflexivity.
-Qed.
-Lemma same_term_walk : forall refuse p q c T self a,
-  walk_in define_scope refuse (("whole_type", BFun T) :: define_names p q)%list term_lambda self [a]
-  = walk_once refuse (("whole_type", BFun T) :: arguments c c c c)%list term_lambda self [a].
-Proof.
-  intros. let u := eval residual in (walk_in define_scope refuse (("whole_type", BFun T) :: define_names p q)%list term_lambda self [a]) in
-  let w := eval residual in (walk_once refuse (("whole_type", BFun T) :: arguments c c c c)%list term_lambda self [a]) in change (u = w). reflexivity.
-Qed.
-Lemma define_walk_ends : forall refuse env e args M n P X, clean_expr e = true -> steady_names env ->
-  pure (walk_in define_scope refuse env e (define_walk refuse env e) args) M n P X -> pure (define_walk refuse env e args) M n P X.
-Proof. intros refuse env e args M n P X C S H. apply wp_recursive; [exact (walk_uniform define_scope refuse env e C S) | exact H]. Qed.
-
-(* The names after the two declarations. *)
-Definition walked_names (whole_type whole_term : list rv -> exec rv) (p q : place) : environment :=
-  (("whole_term", BFun whole_term) :: ("whole_type", BFun whole_type) :: define_names p q)%list.
-Definition declared_define_names (refuse : platform) (p q : place) : environment :=
-  let env := define_names p q in
-  let env := (("whole_type", BFun (define_walk refuse env type_lambda)) :: env)%list in
-  (("whole_term", BFun (define_walk refuse env term_lambda)) :: env)%list.
-Theorem define_walks : forall refuse p q, exists whole_type whole_term,
-  declared_define_names refuse p q = walked_names whole_type whole_term p q /\
-  walks whole_type enc_any_type walk_type /\ walks whole_term enc_any_term walk_term.
-Proof.
-  intros refuse p q. assert (S0 : steady_names (define_names p q)) by (repeat constructor).
-  set (T := define_walk refuse (define_names p q) type_lambda).
-  assert (W1 : walks T enc_any_type walk_type).
-  { apply (type_walk refuse p p p p T). intros a M n P X H. apply define_walk_ends; [reflexivity | exact S0|]. rewrite (same_type_walk refuse p q p). exact H. }
-  assert (S1 : steady_names (("whole_type", BFun T) :: define_names p q)%list).
-  { constructor; [|exact S0]. intros near far args L. apply (follows_recursive (fun _ => True) near far L).
-    exact (walk_uniform define_scope refuse _ type_lambda eq_refl S0 near far L). }
-  exists T, (define_walk refuse (("whole_type", BFun T) :: define_names p q)%list term_lambda). split; [reflexivity|]. split; [exact W1|].
-  apply (term_walk refuse p p p p T _ W1). intros a M n P X H. apply define_walk_ends; [reflexivity | exact S1|]. rewrite (same_term_walk refuse p q p). exact H.
-Qed.
+(* The parameter, an object at q, and the Context the function is called on;
+   then the two vectors, in the cells from a on. *)
+Definition define_names (p q : place) : environment := [("definition", BObj (RClass C_Definition) q); ("this", BRef RAny p)].
+Definition define_vectors (a : nat) (p q : place) : environment :=
+  [("terms", BObj (RVec RPtr) (at_cell (S a))); ("types", BObj (RVec RPtr) (at_cell a))] ++ define_names p q.
 
 (* ------------------------------------------------------------------------ *)
-(* The two bodies around the tests.                                         *)
+(* The lambdas of the guard, on its two vectors.                            *)
 
-(* The parameter is made of the argument, the identifier is tested, and `rest`
-   follows, given the place of the parameter. *)
-Definition define_with (refuse : platform) (p : place) (arg : rv) (rest : place -> exec control) : exec rv :=
-  (v <- into refuse kernel_layout (RClass C_Definition) arg ;
-   with_cell v (fun q => c <- run_define_stmt refuse (define_names p q) duplicate_test (fun _ => rest q) ; returned define_kind c)).
-Definition pinned_rest (refuse : platform) (p q : place) : exec control :=
-  run_define_stmt refuse (define_names p q) define_statements (fun _ => ret CNext).
-Definition guarded_rest (refuse : platform) (p q : place) : exec control :=
-  run_define_stmt refuse (declared_define_names refuse p q) (after 3 define_block) (fun _ => ret CNext).
+Section DefineWalks.
+Variables (refuse : platform) (p q : place) (M : heap) (a : nat).
+Hypothesis Low : below a M.
 
-Lemma chain_alike : forall A B (m : exec A) (k k' : A -> exec B) d s, (forall a t, k a d t = k' a d t) -> chain m k d s = chain m k' d s.
-Proof. intros A B m k k' d s H. unfold chain. destruct (m d s) as [[t a|t e| |]|]; auto. Qed.
-Lemma cell_alike : forall A v (k k' : place -> exec A) d s, (forall q t, k q d t = k' q d t) -> with_cell v k d s = with_cell v k' d s.
-Proof. intros A v k k' d s H. unfold with_cell. rewrite H. reflexivity. Qed.
-Lemma then_nothing : forall m d s, then_ m (ret CNext) d s = m d s.
-Proof. intros m d s. unfold then_, chain. destruct (m d s) as [[t [| | |r]|t e| |]|]; reflexivity. Qed.
-(* A block whose first statement is a test. *)
-Lemma test_first : forall refuse env b f c s s' rest d t,
-  run_define_stmt refuse env (SBlock (SSeq (SIf b f c s s') rest)) (fun _ => ret CNext) d t
-  = run_define_stmt refuse env (SIf b f c s s') (fun _ => run_define_stmt refuse env rest (fun _ => ret CNext)) d t.
+Lemma define_defer_type_spec :
+  defers_one 2 M a (lambda_run define_scope refuse (define_vectors a p q) defer_type_lambda) enc_any_type walk_type variants_type.
+Proof. intros X q0 ans wt Fq. guard_start. enter_lambda. refer. guard_loop. answer_done. Qed.
+Lemma define_defer_types_spec : forall D1,
+  defers_all 2 M a (lambda_run define_scope refuse (named [("defer_type", D1)] (define_vectors a p q)) defer_types_lambda)
+    enc_any_type walk_type variants_type.
 Proof.
-  intros. change (run_define_stmt refuse env (SBlock (SSeq (SIf b f c s s') rest)) (fun _ => ret CNext)) with
-    (then_ (run_define_stmt refuse env (SSeq (SIf b f c s s') rest) (fun _ => ret CNext)) (ret CNext)).
-  rewrite then_nothing. reflexivity.
+  intros D1 t Xs q0 ans wt Fq. guard_start. enter_lambda. refer. guard_loop. each_start walk_type variants_type Xs.
+  - intros i v q1 s Nv Fv Rq (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite nth_error_map in Nv.
+    destruct (nth_error Xs i) as [X|] eqn:NX; [|discriminate Nv]. injection Nv as <-.
+    cbn [app]. pose proof (Waiting_extends _ _ _ _ _ _ Wn) as Xn. refer. guard_loop.
+    eapply (each_time_next _ 2 M a [] K n); [exact NX | kept_tac | lia | below_tac | eassumption].
+  - intros s (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite length_map, firstn_all in Wn. cbn [app]. guard_loop. answer_done.
 Qed.
-Lemma define_walk_declared : forall refuse env t x e cs y ps body rest k, e = ELambda cs (Param y "self" :: ps) (Some (TyName "bool" [])) body ->
-  run_define_stmt refuse env (SSeq (SDecl t x (IEq e)) rest) k = run_define_stmt refuse ((x, BFun (define_walk refuse env e)) :: env)%list rest k.
-Proof. intros. subst e. reflexivity. Qed.
-Lemma guarded_rest_is : forall refuse p q,
-  run_define_stmt refuse (define_names p q) (after 1 define_block) (fun _ => ret CNext) = guarded_rest refuse p q.
+Lemma define_defer_term_spec : forall D1 D2,
+  defers_one 2 M a (lambda_run define_scope refuse (named [("defer_types", D2); ("defer_type", D1)] (define_vectors a p q)) defer_term_lambda)
+    enc_any_term walk_term variants_term.
+Proof. intros D1 D2 X q0 ans wt Fq. guard_start. enter_lambda. refer. guard_loop. answer_done. Qed.
+Lemma define_defer_terms_spec : forall D1 D2 D3,
+  defers_all 2 M a
+    (lambda_run define_scope refuse (named [("defer_term", D3); ("defer_types", D2); ("defer_type", D1)] (define_vectors a p q)) defer_terms_lambda)
+    enc_any_term walk_term variants_term.
 Proof.
-  intros. set (t := TyConst TyAuto).
-  change (after 1 define_block) with (SSeq (SDecl t "whole_type" (IEq type_lambda)) (after 2 define_block)). erewrite define_walk_declared by reflexivity.
-  change (after 2 define_block) with (SSeq (SDecl t "whole_term" (IEq term_lambda)) (after 3 define_block)). erewrite define_walk_declared by reflexivity.
-  reflexivity.
+  intros D1 D2 D3 t Xs q0 ans wt Fq. guard_start. enter_lambda. refer. guard_loop. each_start walk_term variants_term Xs.
+  - intros i v q1 s Nv Fv Rq (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite nth_error_map in Nv.
+    destruct (nth_error Xs i) as [X|] eqn:NX; [|discriminate Nv]. injection Nv as <-.
+    cbn [app]. pose proof (Waiting_extends _ _ _ _ _ _ Wn) as Xn. refer. guard_loop.
+    eapply (each_time_next _ 2 M a [] K n); [exact NX | kept_tac | lia | below_tac | eassumption].
+  - intros s (K' & n' & -> & Kp & Ln & Bn & Wn). rewrite length_map, firstn_all in Wn. cbn [app]. guard_loop. answer_done.
 Qed.
 
-Local Ltac split_body refuse :=
-  generalize (exec_stmt kernel_names kernel_global kernel_layout refuse kernel_tables (kernel refuse)); intros X;
-  lazy -[chain ret returned kernel_layout with_cell into]; reflexivity.
-Theorem pinned_define_splits : forall refuse p arg d s,
-  kernel_body refuse (kernel refuse) define_point [RLoc p; arg] d s = define_with refuse p arg (pinned_rest refuse p) d s.
+(* The two that take one variant apart, given what the four do. *)
+Definition define_defers_known (D1 D2 D3 D4 : list rv -> exec rv) : Prop :=
+  defers_one 2 M a D1 enc_any_type walk_type variants_type /\ defers_all 2 M a D2 enc_any_type walk_type variants_type /\
+  defers_one 2 M a D3 enc_any_term walk_term variants_term /\ defers_all 2 M a D4 enc_any_term walk_term variants_term.
+Definition define_deferring (D1 D2 D3 D4 : list rv -> exec rv) : list (string * (list rv -> exec rv)) :=
+  [("defer_terms", D4); ("defer_term", D3); ("defer_types", D2); ("defer_type", D1)].
+Lemma define_visit_type_spec : forall D1 D2 D3 D4, define_defers_known D1 D2 D3 D4 ->
+  visits 2 M a (lambda_run define_scope refuse (named (define_deferring D1 D2 D3 D4) (define_vectors a p q)) visit_type_lambda)
+    enc_any_type walk_type variants_type.
 Proof.
-  intros refuse p arg d s. unfold kernel_body. rewrite pinned_define_is.
-  transitivity ((v <- into refuse kernel_layout (RClass C_Definition) arg ;
-    with_cell v (fun q => c <- run_define_stmt refuse (define_names p q) (SBlock (SSeq duplicate_test define_statements)) (fun _ => ret CNext) ; returned define_kind c)) d s).
-  - unfold run_function. split_body refuse.
-  - apply chain_alike. intros v t. apply cell_alike. intros q u. unfold chain at 1. unfold duplicate_test at 1. rewrite test_first. reflexivity.
+  intros D1 D2 D3 D4 (H1 & H2 & H3 & H4) X q0 ans wt Fq. guard_start. enter_lambda. refer.
+  destruct X; unfold enc_any_type in Fq; cbn [enc_any_type_node] in Fq; guard_loop; answer_done.
 Qed.
-Theorem guarded_define_splits : forall refuse p arg d s,
-  define_body refuse (kernel refuse) [RLoc p; arg] d s = define_with refuse p arg (guarded_rest refuse p) d s.
+Lemma define_visit_term_spec : forall D1 D2 D3 D4 V1, define_defers_known D1 D2 D3 D4 ->
+  visits 2 M a
+    (lambda_run define_scope refuse (named (("visit_type", V1) :: define_deferring D1 D2 D3 D4) (define_vectors a p q)) visit_term_lambda)
+    enc_any_term walk_term variants_term.
 Proof.
-  intros refuse p arg d s.
-  transitivity ((v <- into refuse kernel_layout (RClass C_Definition) arg ;
-    with_cell v (fun q => c <- run_define_stmt refuse (define_names p q) (SBlock (SSeq duplicate_test (after 1 define_block))) (fun _ => ret CNext) ; returned define_kind c)) d s).
-  - unfold define_body, run_function. split_body refuse.
-  - apply chain_alike. intros v t. apply cell_alike. intros q u. unfold chain at 1. unfold duplicate_test at 1. rewrite test_first, guarded_rest_is. reflexivity.
+  intros D1 D2 D3 D4 V1 (H1 & H2 & H3 & H4) X q0 ans wt Fq. guard_start. enter_lambda. refer.
+  destruct X; unfold enc_any_term in Fq; cbn [enc_any_term_node] in Fq; guard_loop; answer_done.
+Qed.
+
+(* The loop: each turn takes one variant, so the weight is one less after it;
+   it ends with no where a visit says no, and with yes once nothing waits. *)
+Lemma define_whole_spec : forall D1 D2 D3 D4 V1 V2,
+  visits 2 M a V1 enc_any_type walk_type variants_type -> visits 2 M a V2 enc_any_term walk_term variants_term ->
+  empties 2 M a
+    (lambda_run define_scope refuse
+       (named (("visit_term", V2) :: ("visit_type", V1) :: define_deferring D1 D2 D3 D4) (define_vectors a p q)) define_whole_lambda).
+Proof.
+  intros D1 D2 D3 D4 V1 V2 H1 H2 ans wt. guard_start. enter_lambda.
+  apply wp_chain_later. intros Kc HKc. apply wp_then_later. intros Kr HKr.
+  eapply (wp_repeat (fun k s => exists K' n', s = State K' n' /\ kept 2 a K K' /\ n <= n' /\ below n' K' /\ Waiting 2 M a ans k K')).
+  { exists K, n. split; [reflexivity | split; [apply kept_same | split; [lia | split; [exact B | exact Wt]]]]. }
+  intros k s (K' & n' & -> & Kp & Ln & Bn & (W & I & Ea & Ek)). do 2 step. apply wp_then_later. intros Kb HKb.
+  assert (Go : forall K2 n2 wt2, kept 2 a K' K2 -> n' <= n2 -> below n2 K2 -> Waiting 2 M a (answer W) wt2 K2 -> S wt2 = weight W ->
+               Kb (State K2 n2) CContinue).
+  { intros K2 n2 wt2 Kp2 Ln2 Bn2 Wn2 Sw. apply HKb. cbv beta iota. apply wp_ret. cbv beta. exists wt2. split; [lia|].
+    exists K2, n2. split; [reflexivity | split; [kept_tac | split; [lia | split; [exact Bn2 | rewrite <- Ea; exact Wn2]]]]. }
+  assert (No : forall K2 n2 ans2 wt2, kept 2 a K' K2 -> n' <= n2 -> below n2 K2 -> Waiting 2 M a ans2 wt2 K2 -> answer W = false ->
+               Kb (State K2 n2) (CReturn (RVal (VBool false)))).
+  { intros K2 n2 ans2 wt2 Kp2 Ln2 Bn2 Wn2 Af. apply HKb. cbv beta iota. apply HKr. cbv beta iota. apply HKc. cbv beta iota. apply wp_ret.
+    apply (HQ K2 n2 _ ans2 wt2); [kept_tac | lia | exact Bn2 | exact Wn2 | ].
+    split; [rewrite <- Ea, Af; reflexivity | intros G; rewrite <- Ea, Af in G; discriminate G]. }
+  assert (Out : forall K2 n2 x, kept 2 a K' K2 -> n' <= n2 -> only_allocation x -> E (State K2 n2) x).
+  { intros K2 n2 x Kp2 Ln2 Ox. apply HE; [kept_tac | lia | exact Ox]. }
+  eapply (wp_turn 2 M a ltac:(lia) Low refuse _ _ _ 0 V1);
+    [lia | apply visits_types; exact H1 | exact I | exact Bn | lia | intros E0 | exact Go | exact No | exact Out].
+  eapply (wp_turn 2 M a ltac:(lia) Low refuse _ _ _ 1 V2);
+    [lia | apply visits_terms; exact H2 | exact I | exact Bn | lia | intros E1 | exact Go | exact No | exact Out].
+  destruct (nothing_waits W) as [At Wz].
+  { intros j Lj. destruct j as [|[|j]]; [assumption | assumption | exact (proj2 (proj2 I) (S (S j)) ltac:(lia))]. }
+  clear Go No. go. apply (HQ K' n' _ ans k); [exact Kp | lia | exact Bn | exists W; split; [exact I | split; assumption] | ].
+  split; [rewrite <- Ea, At; reflexivity | intros G; split; [exact G | lia]].
+Qed.
+End DefineWalks.
+
+(* The names of the block once its vectors and lambdas are declared. *)
+Definition declared_define_names (refuse : platform) (a : nat) (p q : place) : environment :=
+  let env := define_vectors a p q in
+  let env := ("defer_type", BFun (lambda_run define_scope refuse env defer_type_lambda)) :: env in
+  let env := ("defer_types", BFun (lambda_run define_scope refuse env defer_types_lambda)) :: env in
+  let env := ("defer_term", BFun (lambda_run define_scope refuse env defer_term_lambda)) :: env in
+  let env := ("defer_terms", BFun (lambda_run define_scope refuse env defer_terms_lambda)) :: env in
+  let env := ("visit_type", BFun (lambda_run define_scope refuse env visit_type_lambda)) :: env in
+  let env := ("visit_term", BFun (lambda_run define_scope refuse env visit_term_lambda)) :: env in
+  ("whole", BFun (lambda_run define_scope refuse env define_whole_lambda)) :: env.
+Definition define_guard_names (D1 D2 D3 D4 V1 V2 W : list rv -> exec rv) (a : nat) (p q : place) : environment :=
+  named (("whole", W) :: ("visit_term", V2) :: ("visit_type", V1) :: define_deferring D1 D2 D3 D4) (define_vectors a p q).
+(* They are the vectors, six functions, and a `whole` that answers what the
+   walks of the specification say of everything that waits. *)
+Theorem declared_define_guard : forall refuse a p q, exists D1 D2 D3 D4 V1 V2 W,
+  declared_define_names refuse a p q = define_guard_names D1 D2 D3 D4 V1 V2 W a p q /\
+  forall M, below a M ->
+    defers_one 2 M a D1 enc_any_type walk_type variants_type /\ defers_all 2 M a D2 enc_any_type walk_type variants_type /\
+    defers_one 2 M a D3 enc_any_term walk_term variants_term /\ empties 2 M a W.
+Proof.
+  intros refuse a p q.
+  pose (base := define_vectors a p q).
+  pose (D1 := lambda_run define_scope refuse base defer_type_lambda).
+  pose (D2 := lambda_run define_scope refuse (named [("defer_type", D1)] base) defer_types_lambda).
+  pose (D3 := lambda_run define_scope refuse (named [("defer_types", D2); ("defer_type", D1)] base) defer_term_lambda).
+  pose (D4 := lambda_run define_scope refuse (named [("defer_term", D3); ("defer_types", D2); ("defer_type", D1)] base) defer_terms_lambda).
+  pose (ds := define_deferring D1 D2 D3 D4).
+  pose (V1 := lambda_run define_scope refuse (named ds base) visit_type_lambda).
+  pose (V2 := lambda_run define_scope refuse (named (("visit_type", V1) :: ds) base) visit_term_lambda).
+  pose (W := lambda_run define_scope refuse (named (("visit_term", V2) :: ("visit_type", V1) :: ds) base) define_whole_lambda).
+  exists D1, D2, D3, D4, V1, V2, W. split; [reflexivity|]. intros M Low.
+  assert (HD : define_defers_known M a D1 D2 D3 D4).
+  { split; [exact (define_defer_type_spec refuse p q M a Low)|]. split; [exact (define_defer_types_spec refuse p q M a Low D1)|].
+    split; [exact (define_defer_term_spec refuse p q M a Low D1 D2) | exact (define_defer_terms_spec refuse p q M a Low D1 D2 D3)]. }
+  destruct HD as (H1 & H2 & H3 & H4). split; [exact H1 | split; [exact H2 | split; [exact H3|]]].
+  exact (define_whole_spec refuse p q M a Low D1 D2 D3 D4 V1 V2
+           (define_visit_type_spec refuse p q M a Low D1 D2 D3 D4 (conj H1 (conj H2 (conj H3 H4))))
+           (define_visit_term_spec refuse p q M a Low D1 D2 D3 D4 V1 (conj H1 (conj H2 (conj H3 H4))))).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
-(* The tests.                                                               *)
+(* The block of the guard.                                                  *)
 
-(* A test leaves the store M as it was and only moves the counter on. It passes,
-   or it returns the error e, or gets no storage for the text of e. *)
-Definition declined (e : value) : control := CReturn (RVal (VExp RUnit (RClass C_CoreError) false e)).
-Definition tested (M : heap) (n : nat) (passes : bool) (e : value) (t : state) (c : control) : Prop :=
-  exists m, t = State M m /\ n <= m /\ c = if passes then CNext else declined e.
-Definition starved (M : heap) (n : nat) (passes : bool) (t : state) (x : exception_kind) : Prop :=
-  passes = false /\ exists m, t = State M m /\ n <= m /\ only_allocation x.
+(* A CoreError as the result of the call. *)
+Definition core_refusal (e : value) : rv := RVal (VExp RUnit (RClass C_CoreError) false e).
 Definition no_type : value := error_of 7 "definition holds a valueless type".
 Definition no_body : value := error_of 6 "definition body holds a valueless term or type".
 
-Local Ltac run_test := lazymatch goal with |- wp ?m ?Q ?E ?s => let r := eval residual in m in change (wp r Q E s) end.
 Local Ltac members H := unfold enc_any_definition in H; cbn [any_id any_name any_parameters any_result any_body] in *.
+
+(* The vectors: two cells, and the statements after their declarations in an
+   environment that names them. *)
+Definition define_vectors_then (rest : stmt) : stmt :=
+  SSeq (SDecl (TyName "std::vector" [TyPtr (TyConst (TyName "Type" []))]) "types" INone)
+    (SSeq (SDecl (TyName "std::vector" [TyPtr (TyConst (TyName "Term" []))]) "terms" INone) rest).
+Lemma define_guard_block_is : define_guard_block = define_vectors_then (after 2 define_guard_block).
+Proof. reflexivity. Qed.
+Definition in_two_vectors (body : place -> place -> exec control) : exec control :=
+  with_cell (VVec RPtr []) (fun p0 => with_cell (VVec RPtr []) (fun p1 => body p0 p1)).
+Lemma define_vectors_declared : forall refuse env rest k,
+  run_define_stmt refuse env (define_vectors_then rest) k =
+  in_two_vectors (fun p0 p1 => run_define_stmt refuse (("terms", BObj (RVec RPtr) p1) :: ("types", BObj (RVec RPtr) p0) :: env) rest k).
+Proof. reflexivity. Qed.
+Definition two (a : nat) (c0 c1 : cell) : heap := [(S a, c1); (a, c0)].
+Definition popping_two {A} (a : nat) (Q : state -> A -> Prop) : state -> A -> Prop := popping (S a) (popping a Q).
+Lemma wp_in_two_vectors : forall body (Q : state -> control -> Prop) E M n,
+  wp (body (at_cell n) (at_cell (S n))) (popping_two n Q) (popping_two n E)
+    (State (two n (Cell 0 (VVec RPtr [])) (Cell 0 (VVec RPtr [])) ++ M) (S (S n))) ->
+  wp (in_two_vectors body) Q E (State M n).
+Proof. intros body Q E M n H. unfold in_two_vectors. do 2 apply wp_cell. exact H. Qed.
+(* The vectors end with the block: whatever they held, the store below them
+   is the caller's. *)
+Lemma kept_two : forall M a c0 c1 K', below a M -> kept 2 a (two a c0 c1 ++ M) K' -> exists d0 d1, K' = two a d0 d1 ++ M.
+Proof.
+  intros M a c0 c1 K' B H. eapply kept_over in H; [|first [lia | exact B]..]. destruct H as (cs & -> & Ec).
+  destruct cs as [|[x1 d1] [|[x0 d0] [|]]]; try discriminate Ec.
+  cbn [map fst two] in Ec. injection Ec as -> ->. exists d0, d1. reflexivity.
+Qed.
+Lemma popped_two : forall A (Q : state -> A -> Prop) M a c0 c1 K' n' x, below a M ->
+  kept 2 a (two a c0 c1 ++ M) K' -> Q (State M n') x -> popping_two a Q (State K' n') x.
+Proof.
+  intros A Q M a c0 c1 K' n' x B H HQ. destruct (kept_two M a c0 c1 K' B H) as (d0 & d1 & ->).
+  unfold popping_two, two. cbn [app popping memory next]. repeat (split; [reflexivity|]). exact HQ.
+Qed.
+
+(* The seven lambdas: the statements after their declarations in an
+   environment that names each as the evaluator runs it. *)
+Lemma define_lambda_declared : forall refuse env t x e cs ty y body rest k,
+  e = ELambda cs [Param ty y] (Some (TyName "bool" [])) body -> In y ["item"; "items"; "current"] ->
+  run_define_stmt refuse env (SSeq (SDecl t x (IEq e)) rest) k = run_define_stmt refuse ((x, BFun (lambda_run define_scope refuse env e)) :: env) rest k.
+Proof. intros refuse env t x e cs ty y body rest k -> [<-|[<-|[<-|[]]]]; reflexivity. Qed.
+Lemma define_thunk_declared : forall refuse env t x e cs body rest k, e = ELambda cs [] (Some (TyName "bool" [])) body ->
+  run_define_stmt refuse env (SSeq (SDecl t x (IEq e)) rest) k = run_define_stmt refuse ((x, BFun (lambda_run define_scope refuse env e)) :: env) rest k.
+Proof. intros refuse env t x e cs body rest k ->. reflexivity. Qed.
+Local Ltac declared x e i :=
+  change (after i define_guard_block) with (SSeq (SDecl (TyConst TyAuto) x (IEq e)) (after (S i) define_guard_block));
+  first [ erewrite define_lambda_declared; [ | reflexivity | repeat first [left; reflexivity | right] ]
+        | erewrite define_thunk_declared; [ | reflexivity ] ].
+Lemma define_guard_is_declared : forall refuse a p q k,
+  run_define_stmt refuse (define_vectors a p q) (after 2 define_guard_block) k =
+  run_define_stmt refuse (declared_define_names refuse a p q) (after 9 define_guard_block) k.
+Proof.
+  intros refuse a p q k.
+  declared "defer_type" defer_type_lambda 2. declared "defer_types" defer_types_lambda 3. declared "defer_term" defer_term_lambda 4.
+  declared "defer_terms" defer_terms_lambda 5. declared "visit_type" visit_type_lambda 6. declared "visit_term" visit_term_lambda 7.
+  declared "whole" define_whole_lambda 8. reflexivity.
+Qed.
+
+(* The error the guard answers a gap with, and what its block answers: it goes
+   on, or it returns that error. *)
+Definition gap_error (d : any_definition) : value :=
+  if forallb walk_type (any_parameters d) && walk_type (any_result d) then no_body else no_type.
+Definition define_guard_answer (d : any_definition) : control := if walk_definition d then CNext else CReturn (core_refusal (gap_error d)).
+
+(* The statements after the declarations, where nothing waits: the types of
+   the Definition are left waiting and `whole` asked, then its body. *)
+Lemma define_guard_tail_runs : forall refuse p q d M a D1 D2 D3 D4 V1 V2 W K n
+    (Q : state -> control -> Prop) (E : state -> exception_kind -> Prop),
+  below a M -> defers_one 2 M a D1 enc_any_type walk_type variants_type -> defers_all 2 M a D2 enc_any_type walk_type variants_type ->
+  defers_one 2 M a D3 enc_any_term walk_term variants_term -> empties 2 M a W ->
+  fetch M q = Some (enc_any_definition d) -> Waiting 2 M a true 0 K -> below n K -> a + 2 <= n ->
+  (forall K' n', kept 2 a K K' -> n <= n' -> Q (State K' n') (define_guard_answer d)) ->
+  (forall K' n' x, kept 2 a K K' -> n <= n' -> only_allocation x -> E (State K' n') x) ->
+  wp (run_define_stmt refuse (define_guard_names D1 D2 D3 D4 V1 V2 W a p q) (after 9 define_guard_block) (fun _ => ret CNext)) Q E (State K n).
+Proof.
+  intros refuse p q [id name Ps R b] M a D1 D2 D3 D4 V1 V2 W K n Q E Low H1 H2 H3 HW Fq Wt B La HQ HE.
+  pose proof (Waiting_extends _ _ _ _ _ _ Wt) as Xt. members Fq.
+  unfold define_guard_answer, gap_error, walk_definition in HQ. cbn [any_parameters any_result any_body] in HQ. revert HQ.
+  destruct (forallb walk_type Ps) eqn:WPs; destruct (walk_type R) eqn:WR; destruct (walk_term b) eqn:Wb; cbn [andb]; intros HQ.
+  all: run_statements.
+  all: guard_loop.
+  all: try raise_done.
+  all: apply HQ; [kept_tac | lia].
+Qed.
+
+(* The block of the guard on the caller's store. *)
+Theorem define_guard_runs : forall refuse p q d M n (Q : state -> control -> Prop) (E : state -> exception_kind -> Prop),
+  below n M -> fetch M q = Some (enc_any_definition d) ->
+  (forall n', n <= n' -> Q (State M n') (define_guard_answer d)) ->
+  (forall n' x, n <= n' -> only_allocation x -> E (State M n') x) ->
+  wp (run_define_stmt refuse (define_names p q) define_guard_block (fun _ => ret CNext)) Q E (State M n).
+Proof.
+  intros refuse p q d M n Q E B Fq HQ HE. rewrite define_guard_block_is, define_vectors_declared. apply wp_in_two_vectors.
+  lazymatch goal with |- wp _ ?Q' ?E' ?s =>
+    change (wp (run_define_stmt refuse (define_vectors n p q) (after 2 define_guard_block) (fun _ => ret CNext)) Q' E' s) end.
+  rewrite define_guard_is_declared.
+  destruct (declared_define_guard refuse n p q) as (D1 & D2 & D3 & D4 & V1 & V2 & W & -> & HW).
+  destruct (HW M B) as (H1 & H2 & H3 & H4).
+  set (empty := Cell 0 (VVec RPtr [])).
+  eapply (define_guard_tail_runs refuse p q d M n); [exact B | exact H1 | exact H2 | exact H3 | exact H4 | exact Fq | | | lia | | ].
+  - apply Waiting_nothing; [lia | cbn [two app]; extends_tac | ].
+    intros j Lj. destruct j as [|[|j]]; [| |lia]; cbn [two app Nat.add]; lookup_tac.
+  - cbn [two app]. below_tac.
+  - intros K' n' Kp Ln. exact (popped_two _ Q M n empty empty K' n' _ B Kp (HQ n' ltac:(lia))).
+  - intros K' n' x Kp Ln Ox. exact (popped_two _ E M n empty empty K' n' x B Kp (HE n' x ltac:(lia) Ox)).
+Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* The test of the identifier.                                              *)
+
 Local Ltac outcome := eexists; split; [reflexivity|]; split; [lia | first [assumption | reflexivity | eexists; reflexivity]].
 
 (* The identifier is held already, or it is new. *)
@@ -181,169 +329,104 @@ Lemma duplicate_tested : forall refuse p q ds r d M n,
   below n M -> fetch M p = Some (enc_context ds r) -> fetch M q = Some (enc_any_definition d) -> fits_index (any_id d) ->
   wp (run_define_stmt refuse (define_names p q) duplicate_test (fun _ => ret CNext))
     (fun t c => exists m, t = State M m /\ n <= m /\
-       match definition_of ds (any_id d) with None => c = CNext | Some _ => exists text, c = declined (error_of 0 text) end)
+       match definition_of ds (any_id d) with None => c = CNext | Some _ => exists text, c = CReturn (core_refusal (error_of 0 text)) end)
     (fun t x => exists m, t = State M m /\ n <= m /\ only_allocation x) (State M n).
 Proof.
   intros refuse p q ds r [id name Ps R t] M n B Fp Fq Fi. members Fq.
-  run_test. crun. all: destruct (definition_of ds id) as [old|] eqn:Old.
+  run_statements. crun. all: destruct (definition_of ds id) as [old|] eqn:Old.
   all: try match goal with Y : points _ (option_map _ _) _ |- _ => cbn [option_map] in Y end. all: crun.
   all: outcome.
 Qed.
-
-Section Tests.
-Variables (refuse : platform) (whole_type whole_term : list rv -> exec rv).
-Hypothesis Types : walks whole_type enc_any_type walk_type.
-Hypothesis Terms : walks whole_term enc_any_term walk_term.
-Variables (p q : place) (d : any_definition) (M : heap).
-Hypothesis Given : fetch M q = Some (enc_any_definition d).
-
-Lemma parameters_tested : forall n, below n M ->
-  wp (run_define_stmt refuse (walked_names whole_type whole_term p q) parameters_test (fun _ => ret CNext))
-    (tested M n (forallb walk_type (any_parameters d)) no_type) (starved M n (forallb walk_type (any_parameters d))) (State M n).
-Proof.
-  destruct d as [id name Ps R b]. members Given. intros n B. run_test. crun.
-  eapply (wp_each_element (fun i s => exists m, s = State M m /\ n <= m /\ forallb walk_type (firstn i Ps) = true) M);
-    [fetch_tac | cbn [memory]; extends_tac | exists n; repeat split; lia | |].
-  - intros i v q' s Hi Fq' _ (m & -> & Hm & G). rewrite nth_error_map in Hi. destruct (nth_error Ps i) as [a|] eqn:Ea; [|discriminate]. injection Hi as <-.
-    eapply wp_refer; [cbn [memory]; exact Fq' | reflexivity |]. repeat (first [walk_known | step | split_if]).
-    1: { eexists. split; [reflexivity|]. split; [lia | exact (first_answers _ _ _ _ _ Ea G D)]. }
-    all: unfold tested, starved; rewrite (every_answer _ _ _ _ _ Ea D); try (split; [reflexivity|]); outcome.
-  - intros s (m & -> & Hm & G). rewrite length_map, firstn_all in G. go. unfold tested. rewrite G. outcome.
-Qed.
-Lemma result_tested : forall n, below n M ->
-  wp (run_define_stmt refuse (walked_names whole_type whole_term p q) result_test (fun _ => ret CNext))
-    (tested M n (walk_type (any_result d)) no_type) (starved M n (walk_type (any_result d))) (State M n).
-Proof.
-  destruct d as [id name Ps R b]. members Given. intros n B. run_test. repeat (first [walk_known | step | split_if]).
-  all: unfold tested, starved; rewrite ?D; try (split; [reflexivity|]); outcome.
-Qed.
-Lemma body_tested : forall n, below n M ->
-  wp (run_define_stmt refuse (walked_names whole_type whole_term p q) body_test (fun _ => ret CNext))
-    (tested M n (walk_term (any_body d)) no_body) (starved M n (walk_term (any_body d))) (State M n).
-Proof.
-  destruct d as [id name Ps R b]. members Given. intros n B. run_test. repeat (first [walk_known | step | split_if]).
-  all: unfold tested, starved; rewrite ?D; try (split; [reflexivity|]); outcome.
-Qed.
-End Tests.
-
-(* A test in front of the rest of a body: it ends the run, or the rest goes on
-   where the test stopped. *)
-Definition is_test (s : stmt) : Prop := match s with SIf _ _ _ _ _ | SForRange _ _ _ _ => True | _ => False end.
-Lemma test_then : forall refuse env s rest, is_test s -> exists m,
-  run_define_stmt refuse env s (fun _ => rest) = then_ m rest /\ run_define_stmt refuse env s (fun _ => ret CNext) = then_ m (ret CNext).
-Proof. intros refuse env s rest I. destruct s; try contradiction; [rewrite !exec_if | rewrite !exec_range]; eexists; split; reflexivity. Qed.
-Lemma test_passes : forall refuse env s rest d t t', is_test s ->
-  run_define_stmt refuse env s (fun _ => ret CNext) d t = Some (Returned t' CNext) -> run_define_stmt refuse env s (fun _ => rest) d t = rest d t'.
-Proof.
-  intros refuse env s rest d t t' I H. destruct (test_then refuse env s rest I) as (m & -> & E). rewrite E, then_nothing in H.
-  unfold then_, chain. rewrite H. reflexivity.
-Qed.
-Lemma wp_test : forall refuse env s rest (Q : state -> control -> Prop) E t, is_test s ->
-  wp (run_define_stmt refuse env s (fun _ => ret CNext)) (fun u c => match c with CNext => wp rest Q E u | _ => Q u c end) E t ->
-  wp (run_define_stmt refuse env s (fun _ => rest)) Q E t.
-Proof.
-  intros refuse env s rest Q E t I H. destruct (test_then refuse env s rest I) as (m & -> & N). rewrite N in H.
-  destruct H as [o [[n R] H]]. apply wp_then. exists o. split; [|exact H]. exists n. intros d L. rewrite <- (then_nothing m d t). exact (R d L).
-Qed.
+(* The test is one computation, whatever follows it. *)
+Lemma duplicate_test_apart : forall refuse env, exists m, forall k, run_define_stmt refuse env duplicate_test k = then_ m (k env).
+Proof. intros refuse env. eexists. intros k. unfold duplicate_test. rewrite exec_if. reflexivity. Qed.
 
 (* ------------------------------------------------------------------------ *)
-(* The guard.                                                               *)
+(* The body around the two.                                                 *)
 
-(* The statements after it name neither walk. *)
-Lemma walks_not_named : forall refuse T t p q,
-  run_define_stmt refuse (walked_names T t p q) define_statements (fun _ => ret CNext) = pinned_rest refuse p q.
+(* The body once the parameter lies at q, and what of it follows the guard. *)
+Definition define_result (inner : exec control) : exec rv := (c <- inner ; returned define_kind c).
+Definition define_statements (refuse : platform) (p q : place) : exec rv :=
+  define_result (run_define_stmt refuse (define_names p q) (SBlock define_block) (fun _ => ret CNext)).
+Definition define_rest (refuse : platform) (p q : place) : exec rv :=
+  define_result (run_define_stmt refuse (define_names p q) defining (fun _ => ret CNext)).
+Lemma define_body_binds : forall refuse p arg, kernel_body refuse (kernel refuse) define_point [RLoc p; arg] =
+  (v <- into refuse kernel_layout (RClass C_Definition) arg ; with_cell v (fun q => define_statements refuse p q)).
 Proof.
-  intros. unfold pinned_rest. let u := eval residual in (run_define_stmt refuse (walked_names T t p q) define_statements (fun _ => ret CNext)) in
-  let w := eval residual in (run_define_stmt refuse (define_names p q) define_statements (fun _ => ret CNext)) in change (u = w). reflexivity.
-Qed.
-Lemma guarded_rest_tests : forall refuse p q T t, declared_define_names refuse p q = walked_names T t p q ->
-  guarded_rest refuse p q =
-  run_define_stmt refuse (walked_names T t p q) parameters_test (fun _ =>
-  run_define_stmt refuse (walked_names T t p q) result_test (fun _ =>
-  run_define_stmt refuse (walked_names T t p q) body_test (fun _ => pinned_rest refuse p q))).
-Proof. intros refuse p q T t E. unfold guarded_rest. rewrite E, <- (walks_not_named refuse T t). reflexivity. Qed.
-
-(* The error it answers a gap with: that of the first test that finds one. *)
-Definition gap_error (d : any_definition) : value :=
-  if forallb walk_type (any_parameters d) && walk_type (any_result d) then no_body else no_type.
-Theorem guard_refuses : forall refuse p q d M n, below n M -> fetch M q = Some (enc_any_definition d) -> walk_definition d = false ->
-  wp (guarded_rest refuse p q) (fun t c => exists m, t = State M m /\ n <= m /\ c = declined (gap_error d))
-    (fun t x => exists m, t = State M m /\ n <= m /\ only_allocation x) (State M n).
-Proof.
-  intros refuse p q d M n B F Gap. destruct (define_walks refuse p q) as (T & t & Names & HT & Ht).
-  rewrite (guarded_rest_tests refuse p q T t Names). unfold walk_definition in Gap. unfold gap_error.
-  apply wp_test; [exact I|]. eapply wp_mono; [exact (parameters_tested refuse T t HT p q d M F n B) | |].
-  2: { intros s x (_ & m & E & L & X). exists m. auto. }
-  intros s c (m & -> & L & ->). destruct (forallb walk_type (any_parameters d)); [|exists m; auto]. cbn [andb] in Gap |- *.
-  apply wp_test; [exact I|]. assert (B1 : below m M) by below_tac. eapply wp_mono; [exact (result_tested refuse T t HT p q d M F m B1) | |].
-  2: { intros s x (_ & m1 & E & L1 & X). exists m1. split; [exact E | split; [lia | exact X]]. }
-  intros s c (m1 & -> & L1 & ->). destruct (walk_type (any_result d)); [|exists m1; split; [reflexivity | split; [lia | reflexivity]]]. cbn [andb] in Gap |- *.
-  apply wp_test; [exact I|]. assert (B2 : below m1 M) by below_tac. eapply wp_mono; [exact (body_tested refuse T t Ht p q d M F m1 B2) | |].
-  2: { intros s x (_ & m2 & E & L2 & X). exists m2. split; [exact E | split; [lia | exact X]]. }
-  intros s c (m2 & -> & L2 & ->). rewrite Gap. exists m2. split; [reflexivity | split; [lia | reflexivity]].
+  intros refuse p arg. unfold kernel_body. rewrite define_tree_is. unfold run_function, define_statements, define_result.
+  generalize (exec_stmt kernel_names kernel_global kernel_layout refuse kernel_tables (kernel refuse)). intros X.
+  lazy -[chain ret returned kernel_layout with_cell into]. reflexivity.
 Qed.
 
-Lemma passed_ends : forall m M n e passes, passes = true -> wp m (tested M n passes e) (starved M n passes) (State M n) ->
-  exists k, n <= k /\ ends m (State M n) (Returned (State M k) CNext).
+(* A first part of the body and the rest of it. *)
+Lemma define_next : forall first rest s t o, ends first s (Returned t CNext) ->
+  ends (define_result rest) t o -> ends (define_result (then_ first rest)) s o.
 Proof.
-  intros m M n e passes -> [[t c|t x| |] [R H]]; try contradiction; [|destruct H as [H _]; discriminate H].
-  destruct H as (k & -> & L & ->). exists k. split; [exact L | exact R].
+  intros first rest s t o [d1 R1] [d2 R2]. exists (d1 + d2). intros d Ld. rewrite <- (R2 d ltac:(lia)).
+  cbv beta delta [define_result chain then_]. rewrite (R1 d ltac:(lia)). reflexivity.
 Qed.
-Theorem define_guard_moves_the_counter : forall refuse p q d M n, below n M -> fetch M q = Some (enc_any_definition d) -> walk_definition d = true ->
-  exists n', n <= n' /\ forall o, ends (pinned_rest refuse p q) (State M n') o -> ends (guarded_rest refuse p q) (State M n) o.
+Lemma define_returns : forall first rest s t r, ends first s (Returned t (CReturn r)) -> ends (define_result (then_ first rest)) s (Returned t r).
 Proof.
-  intros refuse p q d M n B F W. destruct (define_walks refuse p q) as (T & t & Names & HT & Ht).
-  rewrite (guarded_rest_tests refuse p q T t Names). unfold walk_definition in W. apply andb_prop in W as [W Wt]. apply andb_prop in W as [Wp WR].
-  destruct (passed_ends _ _ _ _ _ Wp (parameters_tested refuse T t HT p q d M F n B)) as (k1 & L1 & [d1 R1]).
-  assert (B1 : below k1 M) by below_tac. destruct (passed_ends _ _ _ _ _ WR (result_tested refuse T t HT p q d M F k1 B1)) as (k2 & L2 & [d2 R2]).
-  assert (B2 : below k2 M) by below_tac. destruct (passed_ends _ _ _ _ _ Wt (body_tested refuse T t Ht p q d M F k2 B2)) as (k3 & L3 & [d3 R3]).
-  exists k3. split; [lia|]. intros o [d4 R4]. exists (d1 + d2 + d3 + d4). intros e Le.
-  rewrite (test_passes refuse _ parameters_test _ e _ _ I (R1 e ltac:(lia))), (test_passes refuse _ result_test _ e _ _ I (R2 e ltac:(lia))),
-    (test_passes refuse _ body_test _ e _ _ I (R3 e ltac:(lia))). exact (R4 e ltac:(lia)).
+  intros first rest s t r [d1 R1]. exists d1. intros d Ld. cbv beta delta [define_result chain then_]. rewrite (R1 d Ld). reflexivity.
 Qed.
-Lemma guard_lets_through : forall refuse p q d M n Q E, below n M -> fetch M q = Some (enc_any_definition d) -> walk_definition d = true ->
-  (forall m, n <= m -> wp (pinned_rest refuse p q) Q E (State M m)) -> wp (guarded_rest refuse p q) Q E (State M n).
+Lemma define_raises : forall first rest s t x, ends first s (Raised t x) -> ends (define_result (then_ first rest)) s (Raised t x).
 Proof.
-  intros refuse p q d M n Q E B F W H. destruct (define_guard_moves_the_counter refuse p q d M n B F W) as (m & L & K).
-  destruct (H m L) as [o [R G]]. exists o. split; [exact (K o R) | exact G].
+  intros first rest s t x [d1 R1]. exists d1. intros d Ld. cbv beta delta [define_result chain then_]. rewrite (R1 d Ld). reflexivity.
+Qed.
+Lemma ends_alike : forall A (m m' : exec A) s o, (forall d, m d s = m' d s) -> ends m' s o -> ends m s o.
+Proof. intros A m m' s o H [n R]. exists n. intros d Ld. rewrite (H d). exact (R d Ld). Qed.
+
+Theorem define_enters : forall refuse p q ds r d M n (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
+  below n M -> fetch M p = Some (enc_context ds r) -> fetch M q = Some (enc_any_definition d) -> fits_index (any_id d) ->
+  (forall m x, n <= m -> only_allocation x -> E (State M m) x) ->
+  (forall m text, n <= m -> definition_of ds (any_id d) <> None -> Q (State M m) (core_refusal (error_of 0 text))) ->
+  (forall m, n <= m -> definition_of ds (any_id d) = None -> walk_definition d = false -> Q (State M m) (core_refusal (gap_error d))) ->
+  (forall m, n <= m -> definition_of ds (any_id d) = None -> walk_definition d = true -> wp (define_rest refuse p q) Q E (State M m)) ->
+  wp (define_statements refuse p q) Q E (State M n).
+Proof.
+  intros refuse p q ds r d M n Q E B Fp Fq Fi HE Held Gap HN.
+  destruct (duplicate_test_apart refuse (define_names p q)) as [m Em].
+  assert (Parts : forall e s, define_statements refuse p q e s = define_result
+    (then_ m (then_ (run_define_stmt refuse (define_names p q) define_guard_block (fun _ => ret CNext))
+                (run_define_stmt refuse (define_names p q) defining (fun _ => ret CNext)))) e s).
+  { intros e s. unfold define_statements, define_result. rewrite blocked, (proj2 define_block_is), sequence_first, Em, block_first.
+    unfold chain at 1. rewrite then_nothing. reflexivity. }
+  (* The test of the identifier. *)
+  destruct (duplicate_tested refuse p q ds r d M n B Fp Fq Fi) as [o [R H]]. rewrite (Em (fun _ => ret CNext)) in R. apply ends_then_nothing in R.
+  destruct o as [t c|t x| |]; try contradiction; destruct H as (k & -> & Lk & H).
+  2: { exists (Raised (State M k) x). split; [|exact (HE k x Lk H)]. exact (ends_alike _ _ _ _ _ (fun e => Parts e _) (define_raises _ _ _ _ _ R)). }
+  destruct (definition_of ds (any_id d)) as [old|] eqn:Old.
+  { destruct H as [text ->]. exists (Returned (State M k) (core_refusal (error_of 0 text))). split; [|exact (Held k text Lk ltac:(discriminate))].
+    exact (ends_alike _ _ _ _ _ (fun e => Parts e _) (define_returns _ _ _ _ _ R)). }
+  subst c.
+  (* The block of the guard. *)
+  destruct (define_guard_runs refuse p q d M k (fun t c => exists w, t = State M w /\ k <= w /\ c = define_guard_answer d)
+    (fun t x => exists w, t = State M w /\ k <= w /\ only_allocation x) (below_later _ _ _ B Lk) Fq) as [o [G H]].
+  { intros w Lw. exists w. split; [reflexivity | split; [exact Lw | reflexivity]]. }
+  { intros w x Lw Ox. exists w. split; [reflexivity | split; [exact Lw | exact Ox]]. }
+  destruct o as [t c|t x| |]; try contradiction; destruct H as (w & -> & Lw & H).
+  2: { exists (Raised (State M w) x). split; [|exact (HE w x ltac:(lia) H)].
+       exact (ends_alike _ _ _ _ _ (fun e => Parts e _) (define_next _ _ _ _ _ R (define_raises _ _ _ _ _ G))). }
+  subst c. unfold define_guard_answer in G. destruct (walk_definition d) eqn:W.
+  - destruct (HN w ltac:(lia) eq_refl eq_refl) as [o [End Ho]]. exists o. split; [|exact Ho].
+    exact (ends_alike _ _ _ _ _ (fun e => Parts e _) (define_next _ _ _ _ _ R (define_next _ _ _ _ _ G End))).
+  - exists (Returned (State M w) (core_refusal (gap_error d))). split; [|exact (Gap w ltac:(lia) eq_refl eq_refl)].
+    exact (ends_alike _ _ _ _ _ (fun e => Parts e _) (define_next _ _ _ _ _ R (define_returns _ _ _ _ _ G))).
 Qed.
 
-(* ------------------------------------------------------------------------ *)
-(* A call.                                                                  *)
-
-Lemma wp_alike : forall A (m m' : exec A) Q E s, (forall d, m d s = m' d s) -> wp m' Q E s -> wp m Q E s.
-Proof. intros A m m' Q E s H (o & [n R] & K). exists o. split; [exists n; intros d L; rewrite H; exact (R d L) | exact K]. Qed.
-
-(* A call of the guarded text on a Context at p that holds ds and on the argument
-   arg for the Definition d. The parameter is made, which leaves the store M' of
-   the caller, or a copy of it gets no storage. An identifier that is held
-   already is refused. Otherwise `guarded_rest` runs with the parameter in a cell
-   of its own, which is gone once the call ends. *)
-Lemma guarded_call : forall refuse p arg d ds r M n (Q : state -> rv -> Prop) E,
-  below n M -> passes M arg (enc_any_definition d) -> fits_index (any_id d) ->
-  (forall M', passed M arg M' -> fetch M' p = Some (enc_context ds r)) ->
-  (forall M' m x, passed M arg M' -> n <= m -> only_allocation x -> E (State M' m) x) ->
-  (forall M' m text, passed M arg M' -> n <= m -> definition_of ds (any_id d) <> None ->
-     Q (State M' m) (RVal (VExp RUnit (RClass C_CoreError) false (error_of 0 text)))) ->
-  (forall M' k m, passed M arg M' -> n <= k -> k < m -> below k M' -> definition_of ds (any_id d) = None ->
-     wp (guarded_rest refuse p (at_cell k)) (fun t c => wp (returned define_kind c) (popping k Q) (popping k E) t) (popping k E)
-       (State ((k, Cell 0 (enc_any_definition d)) :: M') m)) ->
-  wp (candidate refuse define_point [RLoc p; arg]) Q E (State M n).
+(* A whole Definition has no gap: `define` refuses an identifier that is held,
+   or fails to get storage, or checks the Definition. *)
+Theorem define_enters_whole : forall refuse p q ds r id name Ps R t M n (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
+  below n M -> fetch M p = Some (enc_context ds r) -> fetch M q = Some (definition_object id name Ps R t) ->
+  fits_index id -> every fits_type Ps -> fits_type R -> fits_term t ->
+  (forall m x, n <= m -> only_allocation x -> E (State M m) x) ->
+  (forall m text, n <= m -> definition_of ds id <> None -> Q (State M m) (core_refusal (error_of 0 text))) ->
+  (forall m, n <= m -> definition_of ds id = None -> wp (define_rest refuse p q) Q E (State M m)) ->
+  wp (define_statements refuse p q) Q E (State M n).
 Proof.
-  intros refuse p arg d ds r M n Q E B G Fi Fp Starved Held Rest. apply candidate_define_enter.
-  eapply wp_alike; [intros e; apply guarded_define_splits|]. unfold define_with. apply wp_chain.
-  change (into refuse kernel_layout (RClass C_Definition) arg) with (chain (obtain refuse arg) (initialize refuse kernel_layout (RClass C_Definition))).
-  apply wp_chain. eapply wp_obtain_passed;
-    [exact G | reflexivity | apply any_definition_copies | reflexivity | reflexivity | unfold enc_any_definition, VPair; intros x y X; discriminate X | |].
-  2: { intros x X Pd. exact (Starved M (S n) x Pd ltac:(lia) X). }
-  intros M' k Pd Lk. apply wp_initialize_same; [reflexivity|]. apply wp_cell.
-  assert (Bk : below k M') by (eapply passed_below; [exact Pd | eapply below_later; [exact B | exact Lk]]).
-  assert (Fq : fetch ((k, Cell 0 (enc_any_definition d)) :: M') (at_cell k) = Some (enc_any_definition d)) by fetch_tac.
-  assert (Fc : fetch ((k, Cell 0 (enc_any_definition d)) :: M') p = Some (enc_context ds r)) by (eapply fetch_extends; [exact (Fp M' Pd) | extends_tac]).
-  assert (B1 : below (S k) ((k, Cell 0 (enc_any_definition d)) :: M')) by below_tac.
-  apply wp_chain. apply wp_test; [exact I|]. eapply wp_mono; [exact (duplicate_tested refuse p (at_cell k) ds r d _ (S k) B1 Fc Fq Fi) | |].
-  - intros t c (m & -> & Lm & H). destruct (definition_of ds (any_id d)) as [old|] eqn:Old.
-    + destruct H as [text ->]. unfold declined. apply wp_ret. split; [reflexivity|]. apply Held; [exact Pd | cbn [next]; lia | discriminate].
-    + subst c. exact (Rest M' k m Pd Lk ltac:(lia) Bk eq_refl).
-  - intros t x (m & -> & Lm & X). split; [reflexivity|]. apply Starved; [exact Pd | cbn [next]; lia | exact X].
+  intros refuse p q ds r id name Ps R t M n Q E B Fp Fq Fi FP FR Ft HE Held HN.
+  destruct (fits_walk_definition id name Ps R t FP FR Ft) as [W O]. rewrite <- O, <- (walked_definition _ W) in Fq.
+  apply (define_enters refuse p q ds r (any_of_definition id name Ps R t) M n Q E B Fp Fq Fi HE Held).
+  - intros m Lm Old Gap. rewrite W in Gap. discriminate Gap.
+  - intros m Lm Old _. exact (HN m Lm Old).
 Qed.

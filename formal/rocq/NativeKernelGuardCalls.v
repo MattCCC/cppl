@@ -1,12 +1,15 @@
-(* A function that calls only some of the program's functions runs alike in two
-   programs that agree on those.
+(* Code that calls only some of the program's functions runs alike under two
+   meanings of the callees that agree on those.
 
    NativeCxxProgramDepth.follows_run_function compares two runs of a function
-   whose callees agree under every number. The candidate of RFC 0069 changes
-   the bodies of `check` and of `Context::define` alone, so the callees of the
-   pinned and of a changed program agree under every other number.
-   `kept_function` finds, in the text of a function, that it names only numbers
-   that are `known`; `kept_run_function` is the comparison under that condition.
+   whose callees agree under every number. The proofs about the evaluation order
+   (NativeKernelOrderedEntry, NativeKernelCombinedEntry) run the body of `check`
+   with its calls of `check_under` and of `validate_proposition` replaced; the
+   depth test and the guard, which call neither, run there as in the kernel
+   (NativeKernelGuardEntry.ends_beside).
+   `kept_stmt` and `kept_function` find, in the text of statements and of a
+   function, that it names only numbers that are `known`; `execution_follows`
+   and `kept_run_function` are the comparisons under that condition.
    The numbers that C++ writes without a name (operator(), operator*,
    operator->, operator bool and destructors) stand in the tables of the
    program, and `kept_tables` asks the same of them. *)

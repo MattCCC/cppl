@@ -1,10 +1,11 @@
 (* What a call of define does to the Contexts of the store it is given: it
-   makes one, and every other is one that was there before. A Context holds no
-   other and nothing moved from, so neither the object define moves from nor
-   the Context it writes can lie inside a whole one. *)
+   makes one, and every other is one that was there before; a call with a gap
+   makes none. A Context holds no other and nothing moved from, so neither the
+   object define moves from nor the Context it writes can lie inside a whole
+   one. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax NativeTypeAdmission NativeExecution NativeCxxValue NativeCxxMachine NativeCxxLogic
-  NativeCxxFrames NativeCxxTokens NativeKernelObjects NativeKernelEncoding NativeObligations
+  NativeCxxFrames NativeCxxTokens NativeKernelObjects NativeKernelEncoding NativeObligations NativeKernelOpenObjects
   NativeKernelSelectorReplacement NativeKernelPathReplacement NativeKernelProjectionApart NativeUnrHistory.
 Import ListNotations.
 Local Open Scope list_scope.
@@ -105,6 +106,41 @@ Proof.
   - apply (vector_even false _ enc_type). apply Forall_forall. intros T _. rewrite typed_even. apply raw_type_even.
   - apply raw_type_even.
   - apply native_term_even.
+Qed.
+
+(* Nor has one with gaps, so neither has a Definition of that kind. *)
+Lemma any_typed_even : forall m T, even m (enc_any_type T) = even m (enc_any_type_node T).
+Proof. intros m T. unfold enc_any_type. rewrite even_obj. cbn [forallb snd]. rewrite andb_true_r. reflexivity. Qed.
+Lemma any_termed_even : forall m t, even m (enc_any_term t) = even m (enc_any_term_node t).
+Proof. intros m t. unfold enc_any_term. rewrite even_obj. cbn [forallb snd]. rewrite andb_true_r. reflexivity. Qed.
+Lemma any_types_even : forall m t Ts, Forall (fun T => even m (enc_any_type_node T) = true) Ts ->
+  even m (VVec t (map (fun T => VObj C_Type [(F_node, enc_any_type_node T)]) Ts)) = true.
+Proof.
+  intros m t Ts H. apply (vector_even m _ enc_any_type). eapply Forall_impl; [|exact H]. intros T E. now rewrite any_typed_even.
+Qed.
+Lemma any_terms_even : forall m t ts, Forall (fun t => even m (enc_any_term_node t) = true) ts ->
+  even m (VVec t (map (fun t => VObj C_Term [(F_node, enc_any_term_node t)]) ts)) = true.
+Proof.
+  intros m t ts H. apply (vector_even m _ enc_any_term). eapply Forall_impl; [|exact H]. intros u E. now rewrite any_termed_even.
+Qed.
+Ltac any_parts := parts; rewrite ?any_typed_even, ?any_termed_even; try reflexivity.
+Lemma any_type_even : forall T, even false (enc_any_type_node T) = true.
+Proof.
+  induction T as [w s|i Ts H|k Ts H|F|] using raw_type_ind'; cbn [enc_any_type_node]; try reflexivity; any_parts;
+    exact (any_types_even false _ _ H).
+Qed.
+Lemma any_term_even : forall t, even false (enc_any_term_node t) = true.
+Proof.
+  induction t as [i|w s v|d ts H|o w s ts H|D i ts H|D ts H|F b|o T ts H|] using any_term_ind'; cbn [enc_any_term_node];
+    try reflexivity; any_parts.
+  all: first [exact (any_terms_even false _ _ H) | apply any_type_even].
+Qed.
+Lemma any_given_even : forall d, even false (enc_any_definition d) = true.
+Proof.
+  intros d. unfold enc_any_definition. any_parts.
+  - apply (vector_even false _ enc_any_type). apply Forall_forall. intros T _. rewrite any_typed_even. apply any_type_even.
+  - apply any_type_even.
+  - apply any_term_even.
 Qed.
 
 (* One of the model has nothing moved from in it either. *)
@@ -216,15 +252,37 @@ Proof.
   - destruct Well as (_ & _ & _ & Over & _). left. exists q. exact (context_untouched x _ Over q ds token F).
 Qed.
 
+(* A call with a gap writes no Context: every one there is after it was there
+   before, in the same place. *)
+Theorem contexts_after_gap : forall x o t q ds token, refuses_definition x (Some o) -> final_store o = Some t ->
+  fetch (memory t) q = Some (enc_context ds token) -> fetch (memory (open_store x)) q = Some (enc_context ds token).
+Proof.
+  intros x o t q ds token Refused Store F.
+  assert (Over : open_handed_over x (memory t)).
+  { destruct o as [s r|s e| |]; try discriminate; injection Store as ->; cbn [refuses_definition] in Refused;
+      [exact (proj1 (proj2 Refused)) | exact (proj1 (proj2 (proj2 Refused)))]. }
+  unfold open_handed_over in Over. destruct (open_definition_argument x) as [v|p|p].
+  1, 2: rewrite <- Over; exact F.
+  exact (context_unmoved _ _ _ _ _ _ Over F).
+Qed.
+
 (* The object define moves from, a Definition, holds no Context. It is apart
    from the Context as soon as it is no part of it. *)
+Lemma apart_from_context : forall M cell path ds token p v, fetch M (Place cell None path) = Some (enc_context ds token) ->
+  fetch M p = Some v -> even false v = true ->
+  (root p = cell -> forall rest, NativeCxxValue.path p <> path ++ rest) -> apart p (Place cell None path).
+Proof.
+  intros M cell path ds token p v C D Even Out Same. cbn [root NativeCxxValue.path] in *. split; [exact (Out Same)|]. intros rest E.
+  unfold fetch in C, D. cbn [root version NativeCxxValue.path] in C. rewrite Same in D.
+  destruct (lookup cell M) as [c|]; [|discriminate].
+  cbn [current version] in C. destruct (current p c); [|discriminate]. rewrite E, path_get_app, D in C.
+  pose proof (even_itself _ _ (even_path false _ _ _ C Even)) as O. discriminate O.
+Qed.
 Lemma moved_apart : forall x p, fetch (memory (store_before x)) (context_place x) = Some (context_before x) ->
   fetch (memory (store_before x)) p = Some (given_definition x) ->
   (root p = context_cell x -> forall rest, NativeCxxValue.path p <> context_path x ++ rest) -> apart p (context_place x).
-Proof.
-  intros x p C D Out Same. cbn [context_place root NativeCxxValue.path] in *. split; [exact (Out Same)|]. intros rest E.
-  unfold fetch in C, D. cbn [context_place root version NativeCxxValue.path] in C. rewrite Same in D.
-  destruct (lookup (context_cell x) (memory (store_before x))) as [c|]; [|discriminate].
-  cbn [current version] in C. destruct (current p c); [|discriminate]. rewrite E, path_get_app, D in C.
-  pose proof (even_itself _ _ (even_path false _ _ _ C (given_even x))) as O. discriminate O.
-Qed.
+Proof. intros x p C D Out. exact (apart_from_context _ _ _ _ _ _ _ C D (given_even x) Out). Qed.
+Lemma gap_moved_apart : forall x p, fetch (memory (open_store x)) (open_context_place x) = Some (open_context_before x) ->
+  fetch (memory (open_store x)) p = Some (enc_any_definition (open_given x)) ->
+  (root p = open_context_cell x -> forall rest, NativeCxxValue.path p <> open_context_path x ++ rest) -> apart p (open_context_place x).
+Proof. intros x p C D Out. exact (apart_from_context _ _ _ _ _ _ _ C D (any_given_even (open_given x)) Out). Qed.

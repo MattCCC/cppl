@@ -39,8 +39,12 @@ Definition quant_metadata triple :=
 
 Definition quant_parameters :=
   [Param (TyRef (TyConst (TyName "IntType" []))) "t";Param (TyName "Proposition" []) "p"].
+(* The text names the statement under the outer binder before the call that
+   binds it. *)
+Definition quant_declaration triple := SDecl (TyName "Proposition" []) "inner" (IEq (quant_action triple)).
 Definition quant_stmt triple :=
-  SBlock (SReturn (Some (ECall (EFunction universal_id) (quant_args triple)))).
+  SBlock (SSeq (quant_declaration triple)
+    (SReturn (Some (ECall (EFunction universal_id) quant_args)))).
 
 Lemma quant_parsed : forall triple, quant_metadata triple =
   Some (quant_parameters,Some (quant_stmt triple),Some (RClass C_Type)).
@@ -53,6 +57,20 @@ Proof.
   intros triple. pose proof (quant_parsed triple) as Parsed. unfold quant_metadata in Parsed.
   destruct (kernel_function (ints_quant triple)) as [f|];[|discriminate].
   exists f. injection Parsed as A B C. exact (conj eq_refl (conj A (conj B C))).
+Qed.
+
+(* In the scope of each of the two the declared type is the kernel's Proposition. *)
+Definition declares_proposition sc :=
+  resolved kernel_names sc (TyName "Proposition" []) = Some (RClass C_Proposition).
+
+Theorem quant_class : forall triple f,
+  kernel_function (ints_quant triple) = Some f -> declares_proposition (scope_of f).
+Proof.
+  intros triple f Find.
+  assert (Named : match kernel_function (ints_quant triple) with
+      | Some f => resolved kernel_names (scope_of f) (TyName "Proposition" [])
+      | None => None end = Some (RClass C_Proposition)) by (destruct triple;vm_compute;reflexivity).
+  rewrite Find in Named. exact Named.
 Qed.
 
 Definition quant_env a b : environment :=
@@ -82,4 +100,81 @@ Proof.
     + exists d. intros m Ge. unfold with_cell. cbn [next memory].
       unfold quant_heap in End. rewrite End by assumption. unfold release. cbn [spent_heap memory next]. now rewrite Nat.eqb_refl.
     + split;[reflexivity|]. split;[cbn;lia|exact H].
+Qed.
+
+(* The locals after the declaration: `inner` is a new object above the rest. *)
+Definition named_env c env : environment := ("inner",BObj (RClass C_Proposition) c) :: env.
+
+(* What the declaration `Proposition inner = m;` does to the rest of the block:
+   m is run and what it gives becomes the object, and the rest runs with `inner`
+   bound to it. The object is gone when the rest is done, on both ways out. *)
+Definition named_statement {A} E env (m : exec rv) (rest : environment -> exec A) : exec A :=
+  v <- (r <- m ; into E kernel_layout (RClass C_Proposition) r) ;
+  with_cell v (fun c => rest (named_env c env)).
+
+Lemma proposition_plain : destructor kernel_tables (RClass C_Proposition) = None.
+Proof. vm_compute. reflexivity. Qed.
+
+(* The binding is the one the declaration of the text makes. *)
+Theorem quant_declares : forall E sc kind current a b triple (k : environment -> exec control),
+  declares_proposition sc ->
+  exec_stmt kernel_names kernel_global kernel_layout E kernel_tables (kernel E) sc kind current
+    (quant_env a b) (quant_declaration triple) k =
+  named_statement E (quant_env a b)
+    (recursive_source E sc (quant_env a b) (quant_inner triple) (quant_tail triple)) k.
+Proof.
+  intros * Resolved. unfold quant_declaration, quant_action. rewrite exec_declaration.
+  unfold plain_declaration.
+  change (is_reference (TyName "Proposition" [])) with false. cbv beta iota.
+  assert (Local : local_type kernel_names sc (quant_env a b) (TyName "Proposition" []) =
+      Some (RClass C_Proposition)) by exact Resolved.
+  rewrite Local. unfold with_object. rewrite proposition_plain. reflexivity.
+Qed.
+
+Lemma block_returns : forall N global layout E T call sc kind current env s f es k,
+  exec_stmt N global layout E T call sc kind current env
+    (SBlock (SSeq s (SReturn (Some (ECall f es))))) k =
+  then_ (exec_stmt N global layout E T call sc kind current env s (fun names =>
+      r <- NativeCxxSemantics.eval N global layout E T call sc names (ECall f es) ;
+      finish layout E kind r))
+    (k env).
+Proof. reflexivity. Qed.
+
+(* The whole body: the two calls, the second with the object of the first. *)
+Theorem quant_block_runs : forall E sc kind current a b triple (k : environment -> exec control),
+  declares_proposition sc ->
+  exec_stmt kernel_names kernel_global kernel_layout E kernel_tables (kernel E) sc kind current
+    (quant_env a b) (quant_stmt triple) k =
+  then_ (named_statement E (quant_env a b)
+      (recursive_source E sc (quant_env a b) (quant_inner triple) (quant_tail triple))
+      (fun names => r <- recursive_source E sc names universal_id quant_args ;
+         finish kernel_layout E kind r))
+    (k (quant_env a b)).
+Proof.
+  intros * Resolved. unfold quant_stmt. rewrite block_returns.
+  rewrite (quant_declares E sc kind current a b triple _ Resolved).
+  unfold recursive_source. reflexivity.
+Qed.
+
+Lemma statement_into : forall E P d s,
+  into E kernel_layout (RClass C_Proposition) (RVal (enc_of_prop P)) d s =
+    Some (Returned s (enc_of_prop P)).
+Proof. intros E P d s. reflexivity. Qed.
+
+(* After the call that made the statement the outer call finds it in the newest
+   cell, with the object of `p` moved from below it. *)
+Lemma quant_named : forall env M a i g w s j k,
+  below j M -> i < j -> j <= k -> quant_local env M a i w s ->
+  outer_local (named_env (at_cell k) env) (spent_heap M i g) a k w s /\
+  below k (spent_heap M i g).
+Proof.
+  intros * B L Le [[[ty Name] [_ Clear]] [Other Get]].
+  assert (Fresh : below k (spent_heap M i g)).
+  { exact (below_later _ _ _ (below_cons j i (Cell g VMoved) M B L) Le). }
+  assert (Read : fetch (spent_heap M i g) a = Some (V_int w s)).
+  { unfold spent_heap. rewrite fetch_there by exact Other. exact Get. }
+  split;[|exact Fresh]. split.
+  - split;[exists ty;exact Name|].
+    split;[exists (RClass C_Proposition);left;reflexivity|exact Clear].
+  - split;[exact (Nat.lt_neq _ _ (fetch_root _ k a _ Read Fresh))|exact Read].
 Qed.

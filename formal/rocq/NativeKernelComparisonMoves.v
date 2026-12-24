@@ -15,7 +15,7 @@ Local Open Scope nat_scope.
 
 Definition indexed_moves (pick : selection) E fixed (us : list operand) k :=
   match fixed, us with
-  | false, [Operand Name _ []; Operand Action _ [_]; Operand Action _ [_]] =>
+  | false, [Operand Name _ []; Operand Name _ [_]; Operand Action _ [_]] =>
       selected pick us k
   | _, _ => among E fixed us k
   end.
@@ -23,7 +23,7 @@ Definition indexed_moves (pick : selection) E fixed (us : list operand) k :=
 Example comparison_groups :
   map (map (fun e => (role_of e, List.length (moved_names e))))
     (indexed_arguments (here "normalize_primitive")) =
-  List.repeat [(Name,0);(Action,1);(Action,1)] 4.
+  List.repeat [(Name,0);(Name,1);(Action,1)] 4.
 Proof. vm_compute. reflexivity. Qed.
 
 Definition primitive_body : helper (here "normalize_primitive") 5 :=

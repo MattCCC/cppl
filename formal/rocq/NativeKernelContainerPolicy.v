@@ -97,7 +97,7 @@ Theorem handoff_probes : forall c ts Q e,
   physical_handoff c ts Q e -> probes_both_passes c ts Q.
 Proof.
   intros * Policy Hand. split;[exact (first_probe _ _ _ _ _ _ _ Policy)|].
-  destruct Hand as (N & l & ctx & q & k & lim & g & m & r & gl & ga & last & a &
-    Params & Early & Late & Val & Pass & Live & Checked & A & Replays & Reused).
+  destruct Hand as (N & l & w & ctx & q & k & lim & g & m & r & gl & ga & last & a &
+    Params & Inspected & Early & Late & Val & Pass & Live & Checked & A & Replays & Reused).
   exact (reused_probe _ _ _ _ _ _ _ _ _ _ _ _ _ Reused).
 Qed.

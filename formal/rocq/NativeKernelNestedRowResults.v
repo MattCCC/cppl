@@ -38,7 +38,7 @@ Qed.
 
 Theorem nested_counts :
   (length (by_function extended_body),length (by_function nested_rows),
-   length (by_function after_integer)) = (802,68,80).
+   length (by_function after_integer)) = (808,68,80).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem nested_partition : Permutation direct_calls

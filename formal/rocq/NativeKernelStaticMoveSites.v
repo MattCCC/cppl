@@ -33,9 +33,9 @@ Lemma split_cast : forall id f, Permutation (after_checks id f) (cast_sites id f
 Proof. intros. exact (separate_sites (cast_site f) (after_checks id f)). Qed.
 
 Theorem cast_owners : owner_sizes (fun _ => cast_sites) =
-  [("all1",1);("mono",4);("all2",1);("quotient_product_fits",1);
-   ("toward_zero",2);("antitone",2);("induction_step",1)].
+  [("f1",1);("f2",1);("all1",1);("mono",4);("all2",2);("all3",1);
+   ("quotient_product_fits",1);("toward_zero",2);("antitone",2);("induction_step",2)].
 Proof. vm_compute. reflexivity. Qed.
 
-Theorem cast_counts : (length (by_function cast_sites),length (by_function after_cast)) = (12,31).
+Theorem cast_counts : (length (by_function cast_sites),length (by_function after_cast)) = (17,26).
 Proof. vm_compute. reflexivity. Qed.

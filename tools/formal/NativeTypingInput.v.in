@@ -8,7 +8,12 @@ Local Open Scope string_scope.
 Example captured_normalization_rebuild_header : recognize_rebuild_source captured_term_rebuild_source = true.
 Proof. vm_compute. reflexivity. Qed.
 Print Assumptions captured_normalization_rebuild_header.
+(* `define` without the block of its guard (RFC 0069), and that block. *)
 @@admission_source@@
+@@admission_guard_source@@
+Example captured_admission_guard_block : one_block captured_admission_guard = true.
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions captured_admission_guard_block.
 @@float_type_source@@
 @@term_dispatch_source@@
 Definition captured_typing_source := TypingSourceBundle captured_typing

@@ -35,7 +35,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (sp
 
 Theorem magnitude_totals :
   (length direct_calls,length (by_function division_body_sites),length (by_function class_body),
-    length (by_function after_division)) = (950,831,94,25).
+    length (by_function after_division)) = (956,842,94,20).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition division_ready id f p env s :=

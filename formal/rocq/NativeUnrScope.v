@@ -6,8 +6,8 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Kern
   EvidenceReplay NativeExecution NativeCxxValue NativeCxxMachine NativeCxxPlatform
   NativeKernelObjects NativeKernelEncoding NativeKernelEvidence NativeKernelAcceptance
   KernelEntry NativeObligations NativeKernelArgumentOwners NativeKernelSoundness
-  NativeKernelCheckRefinement NativeSourceOctets NativeUnrTarget NativeUnrProgress
-  NativeUnrOutcomes NativeUnrCheck NativeUnrCompose NativeUnrHistory.
+  NativeKernelCheckRefinement NativeSourceOctets NativeKernelOpenCaller NativeUnrTarget NativeUnrProgress
+  NativeUnrOutcomes NativeUnrCheck NativeUnrGap NativeUnrCompose NativeUnrHistory.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -41,6 +41,20 @@ Definition every_callable H :=
       match observe_exit H u with
       | None => exists t, successor H t u
       | Some o => (forall t, ~ successor H t u) /\ callable_post c es o
+      end.
+
+(* The same for a call that was given a goal or an evidence with a gap: it
+   ends, and it is refused or gets no storage. *)
+Definition every_gap H :=
+  forall c im s, start H source_octets entry_point s ->
+    observe_arguments H s = Some (CheckGap c im) -> open_callable c ->
+    Acc (successor H) s /\
+    forall es u, NativeUnrTarget.path H s es u ->
+      Forall defined es /\
+      match observe_exit H u with
+      | None => exists t, successor H t u
+      | Some o => (forall t, ~ successor H t u) /\ refuses_gap c (Some o) /\
+          match o with Raised _ x => caused (open_machine c) es x | _ => True end
       end.
 
 Lemma caller_restored : forall c t, callable c -> restored c t ->
@@ -96,13 +110,30 @@ Proof.
   - exact (proj1 Each).
 Qed.
 
+(* That the objects of such a start have a gap is the word of the entry. *)
+Theorem all_gaps : forall H, native_entry_contract H -> native_transition_simulation H -> every_gap H.
+Proof.
+  intros H Entries Steps c im s Start Args Call.
+  destruct (proj2 (Entries _ (or_introl eq_refl)) _ Start) as (i & Shown & _ & Raw & _).
+  rewrite Args in Shown. injection Shown as <-. destruct Raw as (_ & Gap & _).
+  destruct (Steps (CheckGap c im) s Start Args (conj (proj1 (proj1 (split_open_call c) Call)) Gap))
+    as (inv & W & lt & rank & WF & Init & Each).
+  split;[exact (descent H _ _ _ _ _ WF Each _ _ Init)|].
+  intros es u Walk.
+  destruct (preserve H _ _ _ _ _ Each _ _ _ Walk [] Init) as [Safe At].
+  split;[exact Safe|]. specialize (Each _ _ At). destruct (observe_exit H u).
+  - exact (conj (proj1 Each) (gap_facts_refuse _ _ _ (proj2 Each))).
+  - exact (proj1 Each).
+Qed.
+
 (* One host, both public entries, with the extra guarantee for
-   arbitrary callable checks even without a history of definitions. *)
-Definition m7 H := universal_native_refinement H /\ every_callable H.
+   arbitrary callable checks even without a history of definitions, whether
+   the goal and the evidence are whole or have a gap. *)
+Definition m7 H := universal_native_refinement H /\ every_callable H /\ every_gap H.
 
 Theorem m7_from_local_rules : forall H,
   native_entry_contract H -> native_transition_simulation H -> m7 H.
 Proof.
   intros H Entries Steps.
-  exact (conj (refinement_from_history H Entries Steps) (all_starts H Steps)).
+  exact (conj (refinement_from_history H Entries Steps) (conj (all_starts H Steps) (all_gaps H Entries Steps))).
 Qed.

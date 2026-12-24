@@ -150,7 +150,12 @@ Definition invalid_length (op : nat) (d : need) (asked limit : Z) : exception_ki
 (* The needs of one operation, in order, up to the first that is not met. A
    library whose limit is beyond the greatest distance within an object asks for
    more than any object can be, which no allocator has: that is the size's fault
-   and not a refusal. *)
+   and not a refusal, so `refuses` is not asked, and what leaves is a
+   std::bad_alloc that keeps the size. std::allocator<T>::allocate throws
+   std::bad_array_new_length only for a count whose bytes are no std::size_t
+   ([allocator.members]), which is the `Invalid` of `Slots`. For every other
+   count it reports that there is no storage: libstdc++ makes the test itself,
+   and libc++ leaves it to operator new. *)
 Fixpoint serve (op i : nat) (ds : list need) : option exception_kind :=
   match ds with
   | [] => None
@@ -159,15 +164,15 @@ Fixpoint serve (op i : nat) (ds : list need) : option exception_kind :=
       | Invalid asked limit => Some (invalid_length op d asked limit)
       | Enough => serve op i ds
       | Ask r =>
-          if difference_max <? bytes r then Some (ArrayLengthFailure (Some (bytes r, difference_max)))
+          if difference_max <? bytes r then Some (StorageFailure (bytes r, difference_max))
           else if refuses E op i r then Some AllocationFailure else serve op (S i) ds
       end
   end.
 End Requests.
 
-(* The three ways in which the library fails to get storage. *)
+(* The four ways in which the library fails to get storage. *)
 Definition storage_failure (e : exception_kind) : bool :=
-  match e with AllocationFailure | LengthFailure _ | ArrayLengthFailure _ => true | _ => false end.
+  match e with AllocationFailure | StorageFailure _ | LengthFailure _ | ArrayLengthFailure _ => true | _ => false end.
 
 Lemma serve_kind : forall E op ds i e, serve E op i ds = Some e -> storage_failure e = true.
 Proof.
@@ -237,13 +242,15 @@ Proof.
 Qed.
 
 (* Why an operation failed. The allocator refused a request for an object there
-   can be; or a length was more than the limit that its exception names, which is
-   one of the library's, of std::size_t or of objects. *)
+   can be; or a request was for more bytes than any object can have; or a length
+   was more than the limit that its exception names, which is one of the
+   library's or that of std::size_t. *)
 Definition limit_of (l : Z) : Prop :=
-  l = difference_max \/ l = size_max \/ l = text_limit E \/ exists t, l = max_size E t.
+  l = size_max \/ l = text_limit E \/ exists t, l = max_size E t.
 Definition justified (e : exception_kind) : Prop :=
   match e with
   | AllocationFailure => exists op i r, valid_request r /\ refuses E op i r = true
+  | StorageFailure (asked, limit) => limit = difference_max /\ limit < asked
   | LengthFailure (Some (asked, limit)) | ArrayLengthFailure (Some (asked, limit)) => limit < asked /\ limit_of limit
   | LengthFailure None | ArrayLengthFailure None => False
   | _ => True
@@ -290,9 +297,22 @@ Proof.
   destruct (demand_of E op d) as [a l| |r] eqn:D; [| exact (IH _ _ H) |].
   - apply invalid_exceeds in D. injection H as <-. unfold invalid_length. destruct d, (buffer E op); exact D.
   - destruct (Z.ltb_spec difference_max (bytes r)) as [B|B].
-    + injection H as <-. split; [exact B | left; reflexivity].
+    + injection H as <-. split; [reflexivity | exact B].
     + destruct (refuses E op i r) eqn:R; [|exact (IH _ _ H)]. injection H as <-. exists op, i, r. split; [|exact R].
       destruct (demand_sized _ _ _ D) as [S A]. split; [lia | exact A].
+Qed.
+(* The two kinds of std::bad_alloc tell the two reasons apart, on every
+   platform: one was refused by the allocator, which was asked for an object
+   there can be; the other was never asked for, being larger than any. *)
+Corollary served_storage : forall e, served e ->
+  match e with
+  | AllocationFailure => exists op i r, valid_request r /\ refuses E op i r = true
+  | StorageFailure (asked, limit) => limit = difference_max /\ difference_max < asked
+  | _ => True
+  end.
+Proof.
+  intros e (op & i & ds & H). apply serve_justified in H. destruct e as [| | | | | |c|c|[a l]]; try exact Logic.I; [exact H|].
+  destruct H as [-> H]. split; [reflexivity | exact H].
 Qed.
 
 (* What an operation that succeeded says about the lengths it is for: what it
@@ -416,6 +436,18 @@ Proof. intros. exact (proj2 (reserve_over_limit E 0 0 t)). Qed.
 Lemma slots_array_failure : forall refuse t,
   serve (example_platform refuse) 0 0 [Slots t 16 (size_max / 16 + 1)] =
     Some (ArrayLengthFailure (Some (((size_max / 16 + 1) * 16), size_max))).
+Proof. reflexivity. Qed.
+
+(* A request whose bytes are a std::size_t and more than any object can have
+   ends in std::bad_alloc on every platform, whatever its allocator answers. *)
+Theorem beyond_distance : forall E op i d ds r,
+  demand_of E op d = Ask r -> difference_max < bytes r ->
+  serve E op i (d :: ds) = Some (StorageFailure (bytes r, difference_max)).
+Proof. intros E op i d ds r D B. cbn [serve]. rewrite D, (proj2 (Z.ltb_lt _ _) B). reflexivity. Qed.
+
+Lemma slots_storage_failure : forall refuse t,
+  serve (example_platform refuse) 0 0 [Slots t 16 (difference_max / 16 + 1)] =
+    Some (StorageFailure ((difference_max / 16 + 1) * 16, difference_max)).
 Proof. reflexivity. Qed.
 
 Lemma object_request_result : forall refuse t,

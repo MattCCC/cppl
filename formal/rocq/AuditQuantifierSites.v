@@ -1,6 +1,9 @@
 From CppL Require NativeKernelQuantifierSites.
 Print Assumptions NativeKernelQuantifierSites.quant_split_sites.
+Print Assumptions NativeKernelQuantifierSites.quant_sites_code.
+Print Assumptions NativeKernelQuantifierSites.quant_sites_none.
 Print Assumptions NativeKernelQuantifierSites.quant_code.
+Print Assumptions NativeKernelQuantifierSites.quant_calls_all.
 Print Assumptions NativeKernelQuantifierSites.quant_resolutions.
 Print Assumptions NativeKernelQuantifierSites.quant_owners.
 Print Assumptions NativeKernelQuantifierSites.quant_shape.

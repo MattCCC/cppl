@@ -22,6 +22,14 @@ fragment() {
     [[ $(wc -l < "$work/fragment") -eq $(($4-$3)) ]]
     native_coq_list "$1" "$work/fragment"
 }
+# A function without the block of its guard (RFC 0069): the lines $3 to $4 and
+# $5 to $6. The template captures the block apart, as one statement; the
+# interpreter runs it (NativeKernelGuardEntry, NativeKernelGuardDefineEntry).
+around() {
+    { slice "$2" "$3" "$4"; slice "$2" "$5" "$6"; } > "$work/around"
+    [[ $(wc -l < "$work/around") -eq $(($4-$3+$6-$5)) ]]
+    native_coq_list "$1" "$work/around"
+}
 
 case $mode in
     source)
@@ -94,41 +102,43 @@ else
             @@layout_proofs@@) whole layout_proofs kernel/include/cppl/kernel/proof.hpp ;;
             @@premise_file@@) whole premise_file kernel/src/proof.cpp ;;
             @@induction_guard_fragment@@) fragment captured_guard kernel/src/proof.cpp 96 99 ;;
-            @@induction_strip_fragment@@) fragment captured_strip kernel/src/proof.cpp 102 121 ;;
-            @@induction_motive_fragment@@) fragment captured_motive kernel/src/proof.cpp 123 130 ;;
-            @@induction_base_fragment@@) fragment captured_base kernel/src/proof.cpp 131 134 ;;
-            @@induction_step_fragment@@) fragment captured_step kernel/src/proof.cpp 143 154 ;;
+            @@induction_strip_fragment@@) fragment captured_strip kernel/src/proof.cpp 106 129 ;;
+            @@induction_motive_fragment@@) fragment captured_motive kernel/src/proof.cpp 131 138 ;;
+            @@induction_base_fragment@@) fragment captured_base kernel/src/proof.cpp 139 142 ;;
+            @@induction_step_fragment@@) fragment captured_step kernel/src/proof.cpp 156 169 ;;
             @@substitution_source@@) whole substitution_source kernel/src/substitution.cpp ;;
             @@substitution_header_source@@) whole substitution_header_source kernel/include/cppl/kernel/substitution.hpp ;;
             @@term_rebuild_source@@) whole captured_term_rebuild_source kernel/include/cppl/kernel/term_rebuild.hpp ;;
-            @@frame_conditional_motive@@) fragment frame_conditional_motive kernel/src/check.cpp 168 173 ;;
-            @@frame_equality_motive@@) fragment frame_equality_motive kernel/src/check.cpp 396 402 ;;
-            @@frame_universal_body@@) fragment frame_universal_body kernel/src/check.cpp 550 555 ;;
-            @@frame_implication_body@@) fragment frame_implication_body kernel/src/check.cpp 571 576 ;;
-            @@frame_hypothesis_read@@) fragment frame_hypothesis_read kernel/src/check.cpp 422 442 ;;
-            @@acceptance_tail@@) fragment acceptance_tail kernel/src/check.cpp 686 692 ;;
-            @@public_check_source@@) fragment public_check_source kernel/src/check.cpp 667 692 ;;
-            @@validator_check_source@@) fragment validator_check_source kernel/src/check.cpp 46 120 ;;
-            @@checker_dispatch_source@@) fragment checker_dispatch_source kernel/src/check.cpp 121 648 ;;
+            @@frame_conditional_motive@@) fragment frame_conditional_motive kernel/src/check.cpp 169 174 ;;
+            @@frame_equality_motive@@) fragment frame_equality_motive kernel/src/check.cpp 397 403 ;;
+            @@frame_universal_body@@) fragment frame_universal_body kernel/src/check.cpp 551 556 ;;
+            @@frame_implication_body@@) fragment frame_implication_body kernel/src/check.cpp 572 577 ;;
+            @@frame_hypothesis_read@@) fragment frame_hypothesis_read kernel/src/check.cpp 423 443 ;;
+            @@acceptance_tail@@) fragment acceptance_tail kernel/src/check.cpp 950 956 ;;
+            @@public_check_source@@) around public_check_source kernel/src/check.cpp 668 673 936 956 ;;
+            @@public_guard_source@@) fragment public_guard_source kernel/src/check.cpp 673 936 ;;
+            @@validator_check_source@@) fragment validator_check_source kernel/src/check.cpp 47 121 ;;
+            @@checker_dispatch_source@@) fragment checker_dispatch_source kernel/src/check.cpp 122 649 ;;
             @@frame_buffer_source@@) whole captured_frame_buffer_source kernel/include/cppl/kernel/frame_buffer.hpp ;;
             @@acceptance_handle_source@@) whole captured_acceptance_handle_source kernel/include/cppl/kernel/check.hpp ;;
             @@revision_context_source@@) whole captured_revision_context_source kernel/include/cppl/kernel/context.hpp ;;
-            @@polynomial_reader_source@@) fragment captured_polynomial_reader kernel/src/arithmetic.cpp 157 308 ;;
-            @@polynomial_finish_source@@) fragment captured_polynomial_finish kernel/src/arithmetic.cpp 309 317 ;;
-            @@polynomial_entry_source@@) fragment captured_polynomial_entry kernel/src/arithmetic.cpp 502 514 ;;
+            @@polynomial_reader_source@@) fragment captured_polynomial_reader kernel/src/arithmetic.cpp 157 318 ;;
+            @@polynomial_finish_source@@) fragment captured_polynomial_finish kernel/src/arithmetic.cpp 319 327 ;;
+            @@polynomial_entry_source@@) fragment captured_polynomial_entry kernel/src/arithmetic.cpp 512 524 ;;
             @@comparator_helpers_source@@) fragment captured_comparator_helpers kernel/src/arithmetic.cpp 122 148 ;;
-            @@comparator_dispatch_source@@) fragment captured_comparator_dispatch kernel/src/arithmetic.cpp 422 486 ;;
+            @@comparator_dispatch_source@@) fragment captured_comparator_dispatch kernel/src/arithmetic.cpp 432 496 ;;
             @@comparator_describe_source@@) fragment captured_comparator_describe kernel/src/types.cpp 149 205 ;;
             @@acceptance_constructor@@)
                 grep -F "    explicit Acceptance(" "$root/kernel/include/cppl/kernel/check.hpp" > "$work/fragment"
                 [[ $(wc -l < "$work/fragment") -eq 1 ]]
                 native_coq_list acceptance_constructor "$work/fragment" ;;
             @@typing_source@@) fragment captured_typing kernel/src/context.cpp 23 215 ;;
-            @@admission_source@@) fragment captured_admission kernel/src/context.cpp 410 460 ;;
+            @@admission_source@@) around captured_admission kernel/src/context.cpp 410 416 516 564 ;;
+            @@admission_guard_source@@) fragment captured_admission_guard kernel/src/context.cpp 416 516 ;;
             @@float_type_source@@) fragment captured_float_type kernel/src/float_terms.cpp 125 192 ;;
             @@term_dispatch_source@@) fragment captured_term_dispatch kernel/src/term.cpp 12 182 ;;
             @@normalization_source@@) fragment captured_normalization kernel/src/context.cpp 215 342 ;;
-            @@normalization_entry@@) fragment captured_normalization_entry kernel/src/context.cpp 460 468 ;;
+            @@normalization_entry@@) fragment captured_normalization_entry kernel/src/context.cpp 564 574 ;;
             @@captured_certificate_class@@) fragment captured_certificate_class kernel/src/certificate.cpp 25 144 ;;
             @@captured_certificate_entry@@) fragment captured_certificate_entry kernel/src/certificate.cpp 147 154 ;;
             @@captured_certificate_support@@)
