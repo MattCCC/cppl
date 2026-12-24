@@ -5,10 +5,10 @@
 
 @quotient Length(@Seq<@Z> a, @Seq<@Z> b) = size(a) == size(b);
 @lift length(Length a) : @N = size(a);
-@quotient Shift(@Z x, @Z y) = forall(@N k){x + toInt(k) == y + toInt(k)};
+@quotient Shift(@Z x, @Z y) = forall(@N k) { x + toInt(k) == y + toInt(k) };
 @lift amount(Shift a) : @Z = a;
 @lift raised(Shift a) : Shift = a + @Z(1);
-@quotient Pointwise(@Fn<@N, @Z> f, @Fn<@N, @Z> g) = forall(@N i){f(i) == g(i)};
+@quotient Pointwise(@Fn<@N, @Z> f, @Fn<@N, @Z> g) = forall(@N i) { f(i) == g(i) };
 
 // The claims of a declaration are the evidence. The second binding of `chained` owes what the first states.
 law turned(Length a, Length b)
