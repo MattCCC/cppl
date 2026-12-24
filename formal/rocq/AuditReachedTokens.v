@@ -8,3 +8,16 @@ Print Assumptions NativeKernelReachedTokens.reached_cells_below.
 Print Assumptions NativeKernelReachedTokens.reached_extendable.
 Print Assumptions NativeKernelReachedTokens.reached_revision_is_new.
 Print Assumptions NativeKernelReachedTokens.offered_reached.
+Print Assumptions NativeKernelReachedTokens.update_objects.
+Print Assumptions NativeKernelReachedTokens.assign_objects.
+Print Assumptions NativeKernelReachedTokens.function_kept.
+Print Assumptions NativeKernelReachedTokens.function_tokens_below.
+Print Assumptions NativeKernelReachedTokens.function_leaves_objects.
+Print Assumptions NativeKernelReachedTokens.reached_kept.
+Print Assumptions NativeKernelReachedTokens.reached_distinct.
+Print Assumptions NativeKernelReachedTokens.caller_keeps.
+Print Assumptions NativeKernelReachedTokens.kernel_keeps.
+Print Assumptions NativeKernelReachedTokens.reached_kernel_at.
+Print Assumptions NativeKernelReachedTokens.reached_caller.
+Print Assumptions NativeKernelReachedTokens.appended_reached.
+Print Assumptions NativeKernelReachedTokens.appended_ended.
