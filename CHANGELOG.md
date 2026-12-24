@@ -300,12 +300,13 @@ the only assurance for production code (`README.md`, "Status").
 - Mathematical units read `e[i]`, `m[i][j]`, `m[i, j]`, `e.m` and `e.m(args)`
   on any postfix receiver, and a mathematical Law may write several `expects`
   clauses, whose premises form one list in source order (GRAMMAR 3.1).
-- `==>` and `<==>` are the only spellings of implication and equivalence. The
-  development spellings `->` and `<->` are gone, with their migration rule,
-  the member-group test of GRAMMAR 29 and the rule against mixing spellings in
-  one clause: in every clause `->` is C++ member access, also unparenthesized
-  beside a connective (`p != nullptr ==> p->ready`), and a mathematical unit
-  has neither token (FORALL-002, FORALL-003, RFC 0060).
+- `==>` and `<==>` are the only spellings of implication and equivalence.
+  1.1.0 spelled them `->` and `<->`, so a program verified by it that states
+  either has to be rewritten. In every clause `->` is C++ member access, also
+  unparenthesized beside a connective (`p != nullptr ==> p->ready`), and a
+  mathematical unit has neither token. The rules that took both spellings
+  during development, the member-group test of GRAMMAR 29 and the rule against
+  mixing them in one clause, are gone (FORALL-002, FORALL-003, RFC 0060).
 - Schema units convert the value of any expression with `@N(e)` and `@Z(e)`,
   as in `@Z(n) == toInt(n)`; a numeral keeps its literal (GRAMMAR 3.1).
 - Two finite indices with equal values give equal results of one function in
