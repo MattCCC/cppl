@@ -58,6 +58,20 @@ if "$CPPL_FORMAT" --check "$run/misformatted.cpp"; then
     exit 1
 fi
 
+# ...and named, with every other file that is, a line each on standard error.
+echo 'type  Positive = int where (self > 0);' > "$run/spaced.cpp"
+echo 'type Positive = int where (self > 0);' > "$run/canonical.cpp"
+if "$CPPL_FORMAT" --check "$run/misformatted.cpp" "$run/canonical.cpp" "$run/spaced.cpp" \
+    > "$run/check.out" 2> "$run/check.err"; then
+    echo "expected --check to reject two of three files" >&2
+    exit 1
+fi
+printf "cppl-format: '%s' is not formatted\n" "$run/misformatted.cpp" "$run/spaced.cpp" > "$run/named.err"
+if [ -s "$run/check.out" ] || ! diff "$run/named.err" "$run/check.err" >&2; then
+    echo "expected --check to name the two files that are not formatted and nothing else" >&2
+    exit 1
+fi
+
 # ...and -i must rewrite it to something --check then accepts.
 "$CPPL_FORMAT" -i "$run/misformatted.cpp"
 if ! "$CPPL_FORMAT" --check "$run/misformatted.cpp"; then

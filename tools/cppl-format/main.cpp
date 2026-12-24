@@ -19,7 +19,9 @@ standard output.
 
 Options:
   -i, --in-place           Rewrite the files instead.
-  --check                  Write nothing. Exit 1 if a file is not formatted.
+  --check                  Name each file that is not formatted, on standard
+                           error, and write nothing else. Exit 1 if there is
+                           one.
   --clang-format=<path>    Use this clang-format for the C++ between.
   -h, --help               Print this help.
   -v, --version            Print the version.
@@ -145,6 +147,7 @@ int format_files(int argc, char** argv) {
 
         any_would_change = true;
         if (command_line.check) {
+            std::cerr << "cppl-format: '" + path + "' is not formatted\n";
             continue;
         }
 

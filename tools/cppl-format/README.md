@@ -139,8 +139,9 @@ left untouched.
 
 ```text
 -i, --in-place            Rewrite each file in place instead of printing to stdout.
---check                   Report formatting drift without writing anything;
-                           exit nonzero if any input file is not canonical.
+--check                   Name each input file that is not canonical, a line
+                           each on standard error, and exit 1 if there is one;
+                           write nothing else.
 --clang-format=<path>     Use a specific clang-format executable instead of
                            the one selected at configure time.
 ```
