@@ -41,8 +41,9 @@ struct Gauge {
 
     verified explicit Gauge(double value)
         expects (value >= 0.0 && value <= 100.0)
-        ensures (level <= 100.0 && scale == 0.5f && spare == 0.0) : level(value),
-          spare{} {}
+        ensures (level <= 100.0 && scale == 0.5f && spare == 0.0)
+        : level(value), spare{}
+    {}
 };
 
 verified bool constructed()

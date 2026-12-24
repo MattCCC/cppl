@@ -12,7 +12,9 @@ struct Gate {
     unsigned open;
 
     verified explicit Gate(unsigned value)
-        ensures (open == value) : open(value) {}
+        ensures (open == value)
+        : open(value)
+    {}
 
     verified ~Gate()
         expects (open == 0u)

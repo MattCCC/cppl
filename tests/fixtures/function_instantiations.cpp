@@ -85,7 +85,7 @@ template unsigned long long numbers::next(unsigned long long);
 // A member, whose name needs no access in an explicit instantiation.
 class Kept {
     template <class T>
-verified T held(T x)
+    verified T held(T x)
         ensures (result == x)
     {
         return x;
@@ -97,7 +97,7 @@ template unsigned Kept::held(unsigned);
 
 template <int N> struct Counted {
     template <class T>
-verified bool reached(T x)
+    verified bool reached(T x)
         ensures (result == (x == N))
     {
         return x == N;

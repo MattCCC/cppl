@@ -132,14 +132,16 @@ struct Held {
     int value;
 
     explicit(sizeof(int) == 4) verified Held(int v)
-        ensures (this->value == v) : value(v) {}
+        ensures (this->value == v)
+        : value(v)
+    {}
 };
 
 // Heads of namespaces and classes.
 namespace [[deprecated("replaced")]] old {
 verified int inside(int x)
-        ensures (result == x)
-    {
+    ensures (result == x)
+{
     return x;
 }
 } // namespace old

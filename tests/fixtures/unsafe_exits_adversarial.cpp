@@ -316,7 +316,9 @@ struct Quietly {
     unsigned a;
 
     verified Quietly(unsigned x)
-        ensures (a == x) : a(0u) {
+        ensures (a == x)
+        : a(0u)
+    {
         a = quiet(x);
     }
 };
@@ -416,7 +418,9 @@ struct Hushed {
     unsigned a;
 
     verified Hushed(unsigned x)
-        ensures (a == x) : a(0u) {
+        ensures (a == x)
+        : a(0u)
+    {
         a = hushed(x);
     }
 };

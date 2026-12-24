@@ -127,7 +127,9 @@ struct Meter : Tagged, Right {
     unsigned reading;
 
     verified explicit Meter(unsigned value)
-        ensures (reading == value && tag == 7u) : reading(value) {}
+        ensures (reading == value && tag == 7u)
+        : reading(value)
+    {}
 };
 
 verified unsigned metered(unsigned x)
@@ -143,7 +145,9 @@ struct Started : Left, Right {
     unsigned reading;
 
     verified explicit Started(unsigned value)
-        ensures (reading == value && left == value && right == 3u && spare == 4u) : Left{value}, Right{3u, 4u}, reading(value) {}
+        ensures (reading == value && left == value && right == 3u && spare == 4u)
+        : Left{value}, Right{3u, 4u}, reading(value)
+    {}
 };
 
 verified unsigned started(unsigned x)

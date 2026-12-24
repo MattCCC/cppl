@@ -4671,6 +4671,7 @@ four spaces
 120-column limit
 attached ordinary C++ braces
 separate opening brace after a contract block
+mem-initializers on a line of their own between the two
 ```
 
 Canonical C++L rules are:

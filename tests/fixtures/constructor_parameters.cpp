@@ -29,12 +29,15 @@ struct Span {
     Pair high;
 
     verified explicit Span(Pair both)
-        ensures (low.first == both.first && low.second == both.second && high.first == both.first) : low(both), high(low) {}
+        ensures (low.first == both.first && low.second == both.second && high.first == both.first)
+        : low(both), high(low)
+    {}
 
     verified Span(const Pair& from, unsigned width)
         expects (from.first <= 1000u && width <= 1000u)
-        ensures (low.second == from.second && high.first == from.first + width) : low(from),
-          high{low.first + width, low.second} {}
+        ensures (low.second == from.second && high.first == from.first + width)
+        : low(from), high{low.first + width, low.second}
+    {}
 };
 
 struct Mirror {
@@ -42,21 +45,27 @@ struct Mirror {
     Pair turned;
 
     verified explicit Mirror(const Pair& given)
-        ensures (kept.first == given.first && turned.first == given.second) : kept(given), turned(swapped(kept)) {}
+        ensures (kept.first == given.first && turned.first == given.second)
+        : kept(given), turned(swapped(kept))
+    {}
 };
 
 struct Larger {
     Pair kept;
 
     verified Larger(Pair one, Pair other)
-        ensures (kept.first >= one.first && kept.first >= other.first) : kept(one.first < other.first ? other : one) {}
+        ensures (kept.first >= one.first && kept.first >= other.first)
+        : kept(one.first < other.first ? other : one)
+    {}
 };
 
 struct Origin {
     unsigned at;
 
     verified explicit Origin(const unsigned& start)
-        ensures (at == old(start)) : at(start) {}
+        ensures (at == old(start))
+        : at(start)
+    {}
 };
 
 // A base initializer reads a parameter's member, and copies a parameter whole.
@@ -64,14 +73,18 @@ struct Marker : Origin {
     Unit unit;
 
     verified Marker(const Pair& from, Unit measured)
-        ensures (at == from.second && unit == measured) : Origin(from.second), unit(measured) {}
+        ensures (at == from.second && unit == measured)
+        : Origin(from.second), unit(measured)
+    {}
 };
 
 struct Framed : Span {
     unsigned border;
 
     verified Framed(Pair both, const unsigned& width)
-        ensures (low.first == both.first && border == width) : Span(both), border(width) {}
+        ensures (low.first == both.first && border == width)
+        : Span(both), border(width)
+    {}
 };
 
 struct Level {
@@ -79,7 +92,9 @@ struct Level {
 
     verified explicit Level(std::optional<unsigned> given)
         expects (given.has_value())
-        ensures (held == *given) : held(*given) {}
+        ensures (held == *given)
+        : held(*given)
+    {}
 };
 
 struct Total {
@@ -87,7 +102,9 @@ struct Total {
 
     verified explicit Total(std::array<unsigned, 2> parts)
         expects (parts[0] <= 1000u && parts[1] <= 1000u)
-        ensures (sum == parts[0] + parts[1]) : sum(parts[0] + parts[1]) {}
+        ensures (sum == parts[0] + parts[1])
+        : sum(parts[0] + parts[1])
+    {}
 };
 
 verified unsigned spanned(unsigned start)

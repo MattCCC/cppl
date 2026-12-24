@@ -15,7 +15,9 @@ struct Shape {
 
     verified explicit Shape(unsigned named)
         expects (named < 100u)
-        ensures (tag == named) : tag(named) {}
+        ensures (tag == named)
+        : tag(named)
+    {}
 
     virtual ~Shape() = default;
 
@@ -34,8 +36,9 @@ struct Square : Shape {
 
     verified Square(unsigned named, unsigned across)
         expects (named < 100u && across < 100u)
-        ensures (tag == named && width == across) : Shape(named),
-          width(across) {}
+        ensures (tag == named && width == across)
+        : Shape(named), width(across)
+    {}
 
     verified unsigned sides() const override
         ensures (result == 4u)
@@ -76,7 +79,9 @@ struct Dial {
 
     verified explicit Dial(unsigned start)
         expects (start < 100u)
-        ensures (at == start + 3u) : at(start) {
+        ensures (at == start + 3u)
+        : at(start)
+    {
         at = at + step();
     }
 };
@@ -102,7 +107,9 @@ struct Meter {
 
     verified explicit Meter(unsigned value)
         expects (value < 100u)
-        ensures (reading == value + 2u) : reading(value) {
+        ensures (reading == value + 2u)
+        : reading(value)
+    {
         reading = adjusted();
     }
 
@@ -120,8 +127,9 @@ struct Fine : Meter {
 
     verified explicit Fine(unsigned value)
         expects (value < 100u)
-        ensures (reading == value + 2u && held == 0u) : Meter(value),
-          held(0u) {}
+        ensures (reading == value + 2u && held == 0u)
+        : Meter(value), held(0u)
+    {}
 
     verified unsigned scale() const noexcept override
         ensures (result == 2u)
@@ -143,7 +151,9 @@ struct Coarse final : Meter {
 
     verified explicit Coarse(unsigned value)
         expects (value < 100u)
-        ensures (reading == value + 2u && extra == 1u) : Meter(value) {}
+        ensures (reading == value + 2u && extra == 1u)
+        : Meter(value)
+    {}
 };
 
 verified unsigned measured(unsigned value)
@@ -159,7 +169,9 @@ struct Gauge {
     unsigned level;
 
     verified explicit Gauge(unsigned start)
-        ensures (level == start) : level(start) {}
+        ensures (level == start)
+        : level(start)
+    {}
 
     virtual ~Gauge() = default;
 
@@ -173,7 +185,9 @@ struct Gauge {
 
 struct Counted final : Gauge {
     verified explicit Counted(unsigned start)
-        ensures (level == start) : Gauge(start) {}
+        ensures (level == start)
+        : Gauge(start)
+    {}
 
     verified void raise() override
         expects (level < 100u)

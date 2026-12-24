@@ -56,7 +56,9 @@ struct Gauge {
         expects (start < 100u)
         expects (start > 0u)
         ensures (level == start)
-        ensures (level < 100u) : level(start) {}
+        ensures (level < 100u)
+        : level(start)
+    {}
 
     verified unsigned headroom() const
         expects (level < 100u)

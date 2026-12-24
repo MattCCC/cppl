@@ -998,7 +998,11 @@ written, its spacing included. The layout does not depend on whether lines end
 in LF or in CR LF, and every line of a document ends as most of its lines do, one
 inside a raw string too, where C++ reads either as one new-line. Clauses require one
 space before `(`, occur on continuation lines, and stand in grammar order. A contracted body's `{` is on the next line at declaration
-indentation. The braces of a dependent type open no block: they are closed up
+indentation. A constructor's mem-initializers begin a line of their own below its
+clauses, at the indentation of these, `: length(n), used(0u)`, and that `{` is on
+the line after them; where they do not fit on one line with a `{}` behind them,
+they stand on a line each. The clauses of a declaration are indented from the line
+it begins on, which stands where that of an ordinary declaration would. The braces of a dependent type open no block: they are closed up
 as its parentheses are, `@Sigma(@Z n){@N} x`, also where the type is the result
 of a definition. The `=` after the arguments of a type is a token of its own
 (§3.1) and spaced as one, `@def same(@Seq<@Z> s) : @Seq<@Z> = s;`, also where the

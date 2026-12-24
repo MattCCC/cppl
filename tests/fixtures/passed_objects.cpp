@@ -41,7 +41,9 @@ class Slot {
 
   public:
     verified explicit Slot(unsigned start)
-        ensures (taken == start) : taken(start) {}
+        ensures (taken == start)
+        : taken(start)
+    {}
 
     verified void release()
         ensures (taken == 0u)

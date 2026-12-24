@@ -64,7 +64,9 @@ template <typename T>
 class Gauge {
   public:
     verified Gauge(T start)
-        ensures (level == start) : level(start) {}
+        ensures (level == start)
+        : level(start)
+    {}
 
     verified T read() const
         ensures (result == level)
@@ -87,14 +89,14 @@ struct Scale {
     unsigned factor;
 
     template <unsigned Limit>
-verified unsigned at_most(unsigned x) const
+    verified unsigned at_most(unsigned x) const
         ensures (result <= Limit)
     {
         return x < Limit ? x : Limit;
     }
 
     template <typename T = unsigned, unsigned = 0u>
-verified T factor_as() const
+    verified T factor_as() const
         ensures (result == factor)
     {
         return factor;

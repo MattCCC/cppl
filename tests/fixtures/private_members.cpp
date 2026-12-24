@@ -5,7 +5,9 @@
 class Account {
   public:
     verified Account(unsigned opened)
-        ensures (balance == opened && fee == 0u) : balance(opened), fee(0u) {}
+        ensures (balance == opened && fee == 0u)
+        : balance(opened), fee(0u)
+    {}
 
     verified unsigned held() const
         ensures (result == balance)

@@ -19,6 +19,7 @@ namespace cppl::formatter {
 
 using detail::canonical_clause_head;
 using detail::ClauseRegion;
+using detail::declaration_line;
 using detail::end_column;
 using detail::ends_in_line_comment;
 using detail::gap_comments;
@@ -27,6 +28,7 @@ using detail::kIndentWidth;
 using detail::line_start_column;
 using detail::predicate_text;
 using detail::PredicateText;
+using detail::widen_over_whitespace;
 using detail::with_moved_comments;
 
 namespace detail {
@@ -290,7 +292,7 @@ bool is_horizontal_or_newline(char c) {
 // C++L declaration's own contract clauses already move it onto multiple
 // lines below, so the header must stay on its own line too rather than
 // crowding onto the same line as the declarator it introduces.
-std::optional<source::ByteSpan> template_header_break(std::string_view text, std::size_t declaration_offset) {
+std::optional<TemplateHeader> template_header_before(std::string_view text, std::size_t declaration_offset) {
     std::size_t begin = declaration_offset;
     while (begin > 0 && is_horizontal_or_newline(text[begin - 1]))
         --begin;
@@ -325,80 +327,43 @@ std::optional<source::ByteSpan> template_header_break(std::string_view text, std
     if (keyword_end < kTemplate.size() || text.substr(keyword_end - kTemplate.size(), kTemplate.size()) != kTemplate) {
         return std::nullopt;
     }
-    return source::ByteSpan{begin, declaration_offset - begin};
+    return TemplateHeader{.offset = keyword_end - kTemplate.size(), .line_break = {begin, declaration_offset - begin}};
+}
+
+// clang-format may join the header's last line and the declaration's, so the
+// line the header begins on is the one that stands at their indentation.
+std::size_t declaration_line(std::string_view text, std::size_t declaration_offset) {
+    const std::optional<TemplateHeader> header = template_header_before(text, declaration_offset);
+    return header ? header->offset : declaration_offset;
 }
 
 } // namespace detail
 
 namespace {
 
-// Whether the '{' at `brace` opens a namespace body, mirroring the
-// recognizer's own `scope_kind_before` (recognizer.cpp): scan back to the
-// token that decides what this brace is, stopping at whatever already ends a
-// previous declaration/statement.
-bool opens_namespace_body(const std::vector<frontend::Token>& tokens, std::size_t brace) {
-    for (std::size_t cursor = brace; cursor > 0; --cursor) {
-        const frontend::Token& token = tokens[cursor - 1];
-        if (token.is_punctuator(";") || token.is_punctuator("{") || token.is_punctuator("}")) {
-            return false;
-        }
-        if (token.is_identifier("namespace")) {
-            return true;
-        }
-        if (token.is_identifier("class") || token.is_identifier("struct") || token.is_identifier("union") ||
-            token.is_identifier("enum") || token.is_punctuator(")")) {
-            return false;
-        }
-    }
-    return false;
+// The indentation of a declaration's line (`declaration_line`), as written.
+std::size_t written_column(std::string_view text, std::size_t declaration_offset) {
+    const std::size_t offset = declaration_line(text, declaration_offset);
+    const std::size_t line = offset - line_start_column(text, offset);
+    return text.find_first_not_of(' ', line) - line;
 }
 
-// Whether the '{' at `brace` opens a linkage specification's block, as in
-// `extern "C" {`.
-bool opens_linkage_block(const std::vector<frontend::Token>& tokens, std::size_t brace) {
-    return brace >= 2 && tokens[brace - 1].is(frontend::TokenKind::StringLiteral) &&
-           tokens[brace - 2].is_identifier("extern");
+// The whitespace before the body of `verified`, a constructor, where
+// mem-initializers stand between it and the clauses, which end at `clauses`.
+// Those of a constructor whose body is a `try` block stand behind the `try`.
+std::optional<source::ByteSpan> body_break_after_initializers(std::string_view text,
+                                                              const frontend::VerifiedFunction& verified,
+                                                              std::size_t clauses) {
+    const std::size_t next = text.find_first_not_of(" \t\r\n", clauses);
+    if (next == std::string_view::npos || text[next] != ':' || verified.body_open == 0) {
+        return std::nullopt;
+    }
+    return widen_over_whitespace(text, {verified.body_open - 1, 0});
 }
 
 } // namespace
 
 namespace detail {
-
-// How many indent levels deep `offset` sits, independent of whatever column
-// the raw, not-yet-canonically-indented source happens to place it at: one
-// level per enclosing brace, except a namespace's own and a linkage
-// specification's (this repo's convention, matched by
-// `namespace_scope_indentation_is_respected_for_contract_clauses`: namespace
-// scope and an `extern "C"` block do not indent their contents, class and
-// block scope do - the same convention clang-format itself applies with
-// NamespaceIndentation: None and its braces attached, which leave an extern
-// block unindented). A loop, member function or Law nested inside
-// a class/block cannot rely on its raw source column for this reason: this
-// implementation's own indentation is the one authority, the same way
-// clang-format is the authority for ordinary C++ block indentation.
-std::size_t layout_depth_at(const frontend::TokenStream& stream, std::size_t offset) {
-    const std::vector<frontend::Token>& tokens = stream.tokens();
-    std::size_t depth = 0;
-    std::vector<bool> counted; // per open brace still on the stack: did it add a level?
-    for (std::size_t index = 0; index < tokens.size(); ++index) {
-        if (tokens[index].span.offset >= offset) {
-            break;
-        }
-        if (tokens[index].is_punctuator("{")) {
-            const bool counts = !opens_namespace_body(tokens, index) && !opens_linkage_block(tokens, index);
-            if (counts) {
-                ++depth;
-            }
-            counted.push_back(counts);
-        } else if (tokens[index].is_punctuator("}") && !counted.empty()) {
-            if (counted.back()) {
-                --depth;
-            }
-            counted.pop_back();
-        }
-    }
-    return depth;
-}
 
 // One region per law/verified-function clause block and loop invariant
 // block. `where` on a refinement type is deliberately never visited: it
@@ -411,7 +376,6 @@ std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, c
             continue;
         }
         ClauseRegion region;
-        region.declaration_column = layout_depth_at(stream, law.range.span.offset) * kIndentWidth;
         region.declaration_offset = law.range.span.offset;
         const source::ByteSpan first = law.clauses.front().keyword;
         const source::ByteSpan last = law.clauses.back().expression;
@@ -425,17 +389,19 @@ std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, c
     // `syntax.unchecked_clauses` (a 'pure' function's clause this
     // implementation does not check - see the field's own doc comment) uses
     // the identical `VerifiedFunction` clause layout, so it is folded into
-    // the same scan rather than duplicating it.
+    // the same scan rather than duplicating it. Of such a clause's
+    // declaration the syntax names no first byte but its keyword's.
     for (const std::vector<frontend::VerifiedFunction>* group :
          {&syntax.verified_functions, &syntax.unchecked_clauses}) {
+        const bool unchecked = group == &syntax.unchecked_clauses;
         for (const frontend::VerifiedFunction& verified : *group) {
             if (verified.clauses.empty()) {
                 continue;
             }
             ClauseRegion region;
-            region.declaration_column = layout_depth_at(stream, verified.keyword.offset) * kIndentWidth;
-            region.declaration_offset = verified.keyword.offset;
+            region.declaration_offset = unchecked ? verified.keyword.offset : verified.declaration_offset;
             region.span = widen_over_comments(stream, verified.clause_region);
+            region.body_break = body_break_after_initializers(stream.text(), verified, region.span.end());
             for (const frontend::Clause& clause : verified.clauses) {
                 region.clauses.push_back(&clause);
             }
@@ -448,9 +414,7 @@ std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, c
             continue;
         }
         ClauseRegion region;
-        const std::size_t line = loop.keyword.offset - line_start_column(stream.text(), loop.keyword.offset);
-        region.loop = loop.keyword.offset;
-        region.declaration_column = stream.text().find_first_not_of(' ', line) - line;
+        region.declaration_offset = loop.keyword.offset;
         region.span = widen_over_comments(stream, loop.clause_region);
         for (const frontend::Clause& clause : loop.invariants) {
             region.clauses.push_back(&clause);
@@ -461,6 +425,9 @@ std::vector<ClauseRegion> collect_regions(const frontend::TokenStream& stream, c
         regions.push_back(std::move(region));
     }
 
+    for (ClauseRegion& region : regions) {
+        region.declaration_column = written_column(stream.text(), region.declaration_offset);
+    }
     return regions;
 }
 
@@ -471,7 +438,8 @@ std::vector<ProofRegion> collect_proof_regions(const frontend::TokenStream& stre
             continue;
         }
         ProofRegion region;
-        region.declaration_column = layout_depth_at(stream, proof.range.span.offset) * kIndentWidth;
+        region.declaration_offset = proof.range.span.offset;
+        region.declaration_column = written_column(stream.text(), region.declaration_offset);
         region.span = widen_over_comments(
             stream, {proof.proves_keyword.offset, (proof.proposition.end() + 1) - proof.proves_keyword.offset});
         region.proves = {frontend::ClauseKind::Proves, proof.proves_keyword, proof.proposition,
@@ -507,23 +475,25 @@ namespace {
 //     declaration's own column, exactly as GRAMMAR.md's `verified`/`law`/
 //     loop-header examples show the contract standing entirely apart from
 //     the body it introduces;
-//   - after a line comment, which would take it into the comment, anything
-//     else goes on its own line, indented as the clauses are;
+//   - the ':' of a constructor's mem-initializers goes on its own line,
+//     indented as the clauses are, and so does anything else after a line
+//     comment, which would take it into the comment;
 //   - a ';' (a declaration with no body, e.g. `law ...;`) gets nothing -
 //     clang-format never puts a space before a statement/declaration
 //     terminator, and this layer does not fight that rule;
-//   - anything else, the ':' of a constructor's mem-initializers among them,
-//     gets a single space.
+//   - anything else, such as a pure virtual function's `= 0`, gets a single
+//     space.
 // `block` is the clause block it follows.
 std::string separator_after(std::string_view text, std::size_t offset, std::size_t declaration_column,
                             std::string_view block) {
-    if (offset < text.size() && text[offset] == '{') {
+    const char next = offset < text.size() ? text[offset] : ' ';
+    if (next == '{') {
         return "\n" + std::string(declaration_column, ' ');
     }
-    if (ends_in_line_comment(block, frontend::lex(block, "").comments(), block.size())) {
+    if (next == ':' || ends_in_line_comment(block, frontend::lex(block, "").comments(), block.size())) {
         return "\n" + std::string(declaration_column + kIndentWidth, ' ');
     }
-    return offset < text.size() && text[offset] == ';' ? "" : " ";
+    return next == ';' ? "" : " ";
 }
 
 } // namespace
@@ -548,7 +518,11 @@ std::optional<FormatEdit> make_clause_edit(std::string_view text, const std::vec
 
 std::optional<FormatEdit> make_proves_edit(std::string_view text, const std::vector<source::ByteSpan>& comments,
                                            const ProofRegion& region, const PredicateText& reformatted) {
-    return make_clause_edit(text, comments, {region.span, {&region.proves}, region.declaration_column}, reformatted);
+    const ClauseRegion clause{.span = region.span,
+                              .clauses = {&region.proves},
+                              .declaration_offset = region.declaration_offset,
+                              .declaration_column = region.declaration_column};
+    return make_clause_edit(text, comments, clause, reformatted);
 }
 
 bool spans_overlap(source::ByteSpan lhs, source::ByteSpan rhs) {

@@ -178,7 +178,8 @@ laid_out clause_comments 1 '    ensures // what it is worth'
 laid_out clause_comments 1 '        (result == x) // no more'
 laid_out clause_comments 1 '    // and no less'
 laid_out clause_comments 1 '    ;'
-laid_out clause_comments 1 '        : level(start) {}'
+laid_out clause_comments 1 '        : level(start)'
+laid_out clause_comments 1 '    {}'
 laid_out clause_comments 1 '        invariant (true) /* always */'
 laid_out clause_comments 1 '    proves /* that */ (x == x) // of itself'
 
@@ -309,11 +310,12 @@ laid_out joined_equals 1 '@def small(@N n, @Fin<n> i) : @Fin<n> = i;'
 laid_out joined_equals 1 '    let t : @Seq<@Z> = same(s);'
 laid_out joined_equals 1 '    let u : @Seq<@Seq<@Z>> = nested(@Seq<@Seq<@Z>>{t});'
 
-# The productions no unit above has. What follows the clauses, a
-# mem-initializer, `= 0` or a `try` block, stays on the line of the last one,
-# and the statement after `by` is kept as written.
+# The productions no unit above has. A mem-initializer begins a line below the
+# clauses, any other text that follows them, `= 0` or a `try` block, stays on the
+# line of the last one, and the statement after `by` is kept as written.
 roundtrip productions
-laid_out productions 1 '        ensures (level == start) : level(start) {}'
+laid_out productions 1 '        ensures (level == start)'
+laid_out productions 1 '        : level(start)'
 laid_out productions 1 '        ensures (old(level) <= 10u)'
 laid_out productions 1 '    verified unsigned operator[](unsigned index) const'
 laid_out productions 1 '    verified explicit operator unsigned() const'

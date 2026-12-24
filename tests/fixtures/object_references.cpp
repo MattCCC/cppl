@@ -315,7 +315,9 @@ struct Twice {
     unsigned b;
 
     verified Twice(unsigned v)
-        ensures (a == v && b == v) : a(v) {
+        ensures (a == v && b == v)
+        : a(v)
+    {
         unsigned& other = b;
         other = v;
     }

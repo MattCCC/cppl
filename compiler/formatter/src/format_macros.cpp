@@ -412,9 +412,9 @@ LayoutReading read_for_layout(std::string_view text, std::string_view path) {
     return reading;
 }
 
-std::size_t declaration_start(const LayoutReading& reading, std::size_t keyword) {
-    const auto found = reading.declaration_starts.find(keyword);
-    return found == reading.declaration_starts.end() ? keyword : found->second;
+std::size_t declaration_start(const LayoutReading& reading, std::size_t offset) {
+    const auto led = reading.declaration_starts.lower_bound(offset);
+    return led == reading.declaration_starts.end() ? offset : std::min(offset, led->second);
 }
 
 bool touches_as_written(const LayoutReading& reading, source::ByteSpan span) {

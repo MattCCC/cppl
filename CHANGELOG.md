@@ -2107,6 +2107,13 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   several, `(forall(T a){P} && forall(T b){Q}) && R`, and gave the last one a
   block. Such a body is now kept as written; one that is a single quantified
   proposition is laid out as before (GRAMMAR.md section 49, `formatter_test`).
+- `cppl-format` indented the clauses of a function in a namespace whose head has
+  an attribute, `namespace [[deprecated]] a {`, a level too deep, put a member
+  function template's `verified` at the first column, and joined a constructor's
+  mem-initializers to its last clause and its body to these. The clauses now
+  follow the line their declaration begins on, the declaration stands below its
+  template header, and the initializers and the body begin a line each, as in
+  the guide's examples (GRAMMAR.md section 49, `formatter_test`, `format_check`).
 - The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
   order and a second `proves`, `invariant` or `decreases` name SPEC.md
   CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit

@@ -81,7 +81,8 @@ CPPL_TEST(what_follows_a_line_comment_after_the_last_clause_begins_a_line) {
                   "    int v;\n"
                   "    verified S(int x)\n"
                   "        expects (x > 0) // positive\n"
-                  "        : v(x) {}\n"
+                  "        : v(x)\n"
+                  "    {}\n"
                   "};\n");
 }
 

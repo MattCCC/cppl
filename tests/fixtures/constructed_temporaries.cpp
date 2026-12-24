@@ -9,11 +9,14 @@ struct Range {
 
     verified Range(unsigned from, unsigned length)
         expects (from <= 100u && length <= 100u)
-        ensures (low == from && high == from + length) : low(from),
-          high(from + length) {}
+        ensures (low == from && high == from + length)
+        : low(from), high(from + length)
+    {}
 
     verified Range(unsigned at)
-        ensures (low == at && high == at) : low(at), high(at) {}
+        ensures (low == at && high == at)
+        : low(at), high(at)
+    {}
 
     verified unsigned width() const
         expects (low <= high)
@@ -27,7 +30,9 @@ struct Failure {
     unsigned code;
 
     verified Failure(unsigned reported)
-        ensures (code == reported) : code(reported) {}
+        ensures (code == reported)
+        : code(reported)
+    {}
 };
 
 verified unsigned by_value(Range range)

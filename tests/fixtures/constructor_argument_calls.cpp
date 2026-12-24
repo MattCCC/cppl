@@ -40,17 +40,21 @@ struct Scale {
     // The defaults read two constants and call a verified and a pure function.
     verified explicit Scale(unsigned by, unsigned from = next(kOrigin), unsigned width = twice(kStep))
         expects (from < scale::kLimit)
-        ensures (factor == by && offset == from && step == width) : factor(by),
-          offset(from),
-          step(width) {}
+        ensures (factor == by && offset == from && step == width)
+        : factor(by), offset(from), step(width)
+    {}
 
     verified Scale()
-        ensures (factor == 1u && offset == 4u && step == 4u) : Scale(unit()) {}
+        ensures (factor == 1u && offset == 4u && step == 4u)
+        : Scale(unit())
+    {}
 
     // Written arguments, the calls of one nested in another's.
     verified Scale(unsigned low, bool raised)
         expects (low < 4u)
-        ensures (factor == low + 2u && offset == (raised ? 3u : 4u) && step == 18u) : Scale(next(next(low)), raised ? kOrigin : next(kOrigin), twice(scale::kLimit)) {}
+        ensures (factor == low + 2u && offset == (raised ? 3u : 4u) && step == 18u)
+        : Scale(next(next(low)), raised ? kOrigin : next(kOrigin), twice(scale::kLimit))
+    {}
 };
 
 struct Ruler : Scale {
@@ -58,8 +62,9 @@ struct Ruler : Scale {
 
     verified explicit Ruler(unsigned by)
         expects (by < 8u)
-        ensures (factor == by + 1u && offset == 4u && step == 4u && marks == 1u) : Scale(next(by)),
-          marks(1u) {}
+        ensures (factor == by + 1u && offset == 4u && step == 4u && marks == 1u)
+        : Scale(next(by)), marks(1u)
+    {}
 };
 
 verified unsigned defaulted()

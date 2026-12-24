@@ -28,8 +28,9 @@ class Made {
 
     verified Made(unsigned x)
         expects (x < 100u)
-        ensures (low == x && high == x + 1u) : low(x),
-          high(x + 1u) {}
+        ensures (low == x && high == x + 1u)
+        : low(x), high(x + 1u)
+    {}
 };
 
 // Each name is the member in its declaration order.

@@ -164,9 +164,23 @@ CPPL_TEST(formatting_twice_equals_formatting_once_for_mixed_cpp_and_cppl) {
     CPPL_CHECK_EQ(once, twice);
 }
 
-// A constructor's mem-initializers are joined onto its last clause's line by
-// one pass and broken where the clause block's width was measured; formatting
-// the document goes on until nothing changes, so a second run is a no-op.
+// The comments behind the first lines of a body are aligned with one behind its
+// `{`, which one pass puts on a line of its own and only the next one finds
+// there; formatting the document goes on until nothing changes, so a second run
+// is a no-op.
+CPPL_TEST(formatting_twice_equals_formatting_once_for_comments_behind_a_bodys_brace) {
+    CPPL_CHECK_EQ(formatted_once("verified int f(int x) ensures(result==x) { // why\n"
+                                 "    int y = x; // other\n"
+                                 "    return y;\n"
+                                 "}\n"),
+                  "verified int f(int x)\n"
+                  "    ensures (result == x)\n"
+                  "{              // why\n"
+                  "    int y = x; // other\n"
+                  "    return y;\n"
+                  "}\n");
+}
+
 CPPL_TEST(formatting_twice_equals_formatting_once_for_mem_initializers_after_clauses) {
     const std::string input = "struct Meter {\n"
                               "    unsigned spare;\n"

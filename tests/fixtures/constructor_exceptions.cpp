@@ -28,7 +28,9 @@ struct Meter {
     unsigned reading;
 
     verified explicit Meter(unsigned value)
-        ensures (reading == value && value <= 10u) : reading(value) {
+        ensures (reading == value && value <= 10u)
+        : reading(value)
+    {
         if (value > 10u) {
             throw std::invalid_argument("large");
         }
@@ -39,7 +41,9 @@ struct Counted {
     unsigned count;
 
     verified explicit Counted(unsigned value)
-        ensures (count == value && value <= 10u) : count(checked(value)) {}
+        ensures (count == value && value <= 10u)
+        : count(checked(value))
+    {}
 };
 
 struct Guarded {
@@ -47,7 +51,9 @@ struct Guarded {
     unsigned kept;
 
     verified explicit Guarded(unsigned value)
-        ensures (lock.held == 0u && kept == value && value != 3u) : lock{0u}, kept(value) {
+        ensures (lock.held == 0u && kept == value && value != 3u)
+        : lock{0u}, kept(value)
+    {
         if (value == 3u) {
             throw 5;
         }
@@ -62,17 +68,23 @@ struct Ordered {
     Lock lock;
 
     verified explicit Ordered(unsigned value)
-        ensures (first <= 10u && lock.held == 0u) : first(checked(value)), lock{0u} {}
+        ensures (first <= 10u && lock.held == 0u)
+        : first(checked(value)), lock{0u}
+    {}
 };
 
 struct Owner {
     unsigned held;
 
     verified Owner()
-        ensures (held == 0u) : held(0u) {}
+        ensures (held == 0u)
+        : held(0u)
+    {}
 
     verified explicit Owner(unsigned value)
-        ensures (held == 0u && value != 7u) : Owner() {
+        ensures (held == 0u && value != 7u)
+        : Owner()
+    {
         if (value == 7u) {
             throw 7;
         }
@@ -87,7 +99,9 @@ struct Settled {
     unsigned kept;
 
     verified explicit Settled(unsigned value)
-        ensures (kept <= 10u) : kept(0u) {
+        ensures (kept <= 10u)
+        : kept(0u)
+    {
         try {
             kept = checked(value);
         } catch (...) {

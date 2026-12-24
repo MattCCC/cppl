@@ -388,7 +388,9 @@ struct Range {
     unsigned hi;
 
     verified Range(unsigned l, unsigned h)
-        ensures (lo == l && hi == h) : lo(l), hi(h) {}
+        ensures (lo == l && hi == h)
+        : lo(l), hi(h)
+    {}
 };
 
 type Interval = Range where (self.lo <= self.hi);
@@ -512,8 +514,9 @@ struct Earlier {
 
     verified Earlier(unsigned start)
         expects (start < 100u)
-        ensures (from.x == start && from.y == start && to.x == start && to.y == start) : from{start, from.x},
-          to{from.x, from.y} {}
+        ensures (from.x == start && from.y == start && to.x == start && to.y == start)
+        : from{start, from.x}, to{from.x, from.y}
+    {}
 };
 
 verified unsigned earlier(unsigned start)
@@ -535,8 +538,9 @@ struct Direct {
 
     verified Direct(unsigned x)
         expects (x < 8u)
-        ensures (low == x && rest == 0u) : low(x),
-          rest(0u) {}
+        ensures (low == x && rest == 0u)
+        : low(x), rest(0u)
+    {}
 };
 
 struct Member {
@@ -545,8 +549,9 @@ struct Member {
 
     verified Member(unsigned x)
         expects (x < 8u)
-        ensures (bits.low == x && bits.high == 0u && c == 0u) : bits{x, 0u},
-          c(0u) {}
+        ensures (bits.low == x && bits.high == 0u && c == 0u)
+        : bits{x, 0u}, c(0u)
+    {}
 };
 
 struct Braced {
@@ -554,7 +559,9 @@ struct Braced {
 
     verified Braced(unsigned x)
         expects (x < 8u)
-        ensures (low == x) : low{x} {}
+        ensures (low == x)
+        : low{x}
+    {}
 };
 
 verified unsigned widths(unsigned x)
@@ -672,8 +679,9 @@ struct Designated {
 
     verified Designated(unsigned start)
         expects (start < 100u)
-        ensures (from.x == 0u && from.y == start && to.x == 5u && to.y == 7u) : from{.y = start},
-          to{.x = 5u} {}
+        ensures (from.x == 0u && from.y == start && to.x == 5u && to.y == 7u)
+        : from{.y = start}, to{.x = 5u}
+    {}
 };
 
 verified unsigned designated(unsigned start)
