@@ -5,6 +5,7 @@
 #include "constructors.hpp"
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
+#include "entry_values.hpp"
 #include "implementation_entities.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"
@@ -30,7 +31,8 @@ namespace {
 // A function of the program or of a third party's header: an ordinary function or
 // a member function a verified body may call, whose effects its declaration
 // states. An implementation's own function has those its model gives it (SPEC.md
-// STDMODEL-018).
+// STDMODEL-018), and `old(e)` in a postcondition is written as a call of a
+// function no program has and nothing runs (entry_values.cpp).
 std::optional<CXCursor> program_callee(CXCursor call) {
     if (clang_getCursorKind(call) != CXCursor_CallExpr) {
         return std::nullopt;
@@ -40,7 +42,7 @@ std::optional<CXCursor> program_callee(CXCursor call) {
     if (kind != CXCursor_FunctionDecl && kind != CXCursor_CXXMethod && kind != CXCursor_ConversionFunction) {
         return std::nullopt;
     }
-    if (implementation_entity(callee)) {
+    if (implementation_entity(callee) || entry_marker(callee)) {
         return std::nullopt;
     }
     return callee;
