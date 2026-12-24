@@ -60,8 +60,8 @@ answers "*clang version *" "$CPPL" --version
 answers "*clang version *" "$CPPL" check --version
 [ "$(tail -n 1 out)" = "CPPL version $VERSION" ] || fail "'check --version' does not end with CPPL's version"
 
-# `-v` alone answers on standard error, as Clang's does; with an input it is
-# only Clang's verbose compile, whose output tools parse.
+# `-v` alone answers on standard error, as Clang's does; with an input it adds
+# only what Clang prints of the commands it runs, which tools parse.
 "$CPPL" -v < /dev/null > out 2> err || fail "'-v' failed: $(cat err)"
 [ ! -s out ] || fail "'-v' wrote to standard output: $(cat out)"
 [[ "$(head -n 1 err)" == *"clang version "* ]] || fail "'-v' does not begin with Clang's version"

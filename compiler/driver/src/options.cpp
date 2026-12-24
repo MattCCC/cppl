@@ -227,12 +227,13 @@ std::optional<std::string> joined_standard(std::string_view argument) {
     return std::nullopt;
 }
 
-// Commands that do not produce a compilation CPPL could verify.
-constexpr std::array<std::string_view, 11> kPassthroughOptions = {"-E",
+// The options with which Clang answers a question or stops at preprocessed text:
+// it compiles no unit and links nothing. `-v` is none of them. With it Clang
+// prints each command it runs, and runs it.
+constexpr std::array<std::string_view, 10> kPassthroughOptions = {"-E",
                                                                   "-M",
                                                                   "-MM",
                                                                   "--version",
-                                                                  "-v",
                                                                   "-###",
                                                                   "-dumpversion",
                                                                   "-dumpmachine",
@@ -488,8 +489,10 @@ Options parse(int argc, const char* const* argv) {
     std::vector<std::pair<std::size_t, std::string>> typed;
     bool objective_c = false;
     bool objective_cpp = false;
+    // Whether `--` was read, after which every argument names an input.
+    bool inputs_only = false;
     for (int index = first; index < argc; ++index) {
-        const std::string argument = argv[index];
+        std::string argument = argv[index];
 
         if (argument.starts_with("--cppl-")) {
             if (argument == "--cppl-trust-report") {
@@ -614,6 +617,16 @@ Options parse(int argc, const char* const* argv) {
             } else {
                 options.errors.push_back("unknown CPPL option '" + argument + "'");
             }
+            continue;
+        }
+
+        // The arguments are handed on without the `--`, since each command made
+        // of them may end in options. An input named `-E` is kept as the path
+        // `./-E`, which no command reads as an option.
+        if (inputs_only && argument.size() > 1 && argument.starts_with("-")) {
+            argument.insert(0, "./");
+        } else if (argument == "--" && values_left == 0) {
+            inputs_only = true;
             continue;
         }
 

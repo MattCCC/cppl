@@ -1893,6 +1893,12 @@ driver-joined-and-separate-options	compiler/driver/src/options.cpp	if (std::rang
 driver-option-values-recorded	compiler/driver/src/options.cpp	options.option_value.push_back(values_left != 0);	options.option_value.push_back(false);	^negative_analysis_options$|^unit_driver_options_test$
 driver-option-kept-with-values	compiler/driver/src/arguments.cpp	const std::size_t span = option_span(options, index);	const std::size_t span = 1;	^negative_analysis_options$
 driver-runtime-option-kept-with-values	compiler/driver/src/arguments.cpp	if (!option_value(options, index) &&	if (true &&	^negative_analysis_options$
+driver-options-end	compiler/driver/src/options.cpp	} else if (argument == "--" && values_left == 0) {	} else if (argument == "---" && values_left == 0) {	^negative_analysis_options$|^unit_driver_options_test$
+driver-options-end-not-a-value	compiler/driver/src/options.cpp	} else if (argument == "--" && values_left == 0) {	} else if (argument == "--") {	^unit_driver_options_test$
+driver-input-named-as-an-option	compiler/driver/src/options.cpp	argument.insert(0, "./");	argument.insert(0, "");	^negative_link_binding$|^unit_driver_options_test$
+driver-verbose-spelled-out	compiler/driver/src/arguments.cpp	return option == "-v" || option == "--verbose";	return option == "-v";	^negative_analysis_options$
+driver-verbose-questions-quiet	compiler/driver/src/arguments.cpp	joined_language(argument).has_value() || prints_commands(argument)));	joined_language(argument).has_value()));	^negative_analysis_options$
+driver-verbose-preprocessing	compiler/driver/src/driver.cpp	if (detail::verbose(options)) {	if (false && detail::verbose(options)) {	^negative_analysis_options$
 analysis-configuration-found-once	compiler/driver/src/target.cpp	if (!names_configuration) {	if (true || !names_configuration) {	^negative_analysis_options$
 analysis-response-file-refused	compiler/driver/src/driver.cpp	if (response.has_value()) {	if (false) {	^negative_analysis_options$
 counterexample-implication-unknown	compiler/automation/src/model.cpp	return premise == Truth::True && conclusion == Truth::False ? Truth::False : Truth::Unknown;	return conclusion == Truth::False ? Truth::False : Truth::Unknown;	^unit_counterexample_test$
@@ -2755,6 +2761,7 @@ bind-strong-is-text	compiler/driver/src/native_files.cpp	symbol->type == 'T' ? D
 bind-emit-needs-object	compiler/driver/src/link_binding.cpp	if (argument == "-S" || argument == "-fsyntax-only") {	if (false) {	^negative_link_binding$
 bind-emit-needs-compile	compiler/driver/src/link_binding.cpp	if (!compiles) {	if (false && (!compiles)) {	^negative_link_binding$
 bind-link-validated	compiler/driver/src/driver.cpp	if (!options.passthrough && options.inputs.empty() && !options.compile_only &&	if (false && !options.passthrough && options.inputs.empty() && !options.compile_only &&	^negative_link_binding$
+bind-link-beside-verbose	compiler/driver/src/options.cpp	constexpr std::array<std::string_view, 10> kPassthroughOptions = {"-E",	constexpr std::array<std::string_view, 11> kPassthroughOptions = {"-v", "-E",	^negative_link_binding$|^unit_driver_options_test$
 bind-call-symbol	compiler/obligations/src/contracts.cpp	if (recorded->entry.linkage != function.linkage_name) {	if (false) {	^negative_link_binding$|^negative_interface_fields$
 bind-identity-covers-symbol	compiler/artifact/src/interface.cpp	hasher.update_field(entry.linkage);	(void)entry.linkage;	^unit_interface_test$
 bind-entry-object-named	compiler/artifact/src/interface_binding.cpp	if (!named) {	if (false && (!named)) {	^unit_interface_test$|^negative_interface_fields$

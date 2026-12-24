@@ -122,6 +122,9 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     // (SPEC.md 3.2). It is preprocessed in the language Clang compiles it in,
     // named for it alone (RFC 0032 CLI-001).
     std::vector<std::string> preprocess = base_arguments(options);
+    if (detail::verbose(options)) {
+        preprocess.emplace_back("-v");
+    }
     preprocess.emplace_back("-E");
     preprocess.emplace_back("-x");
     preprocess.push_back(input.type);

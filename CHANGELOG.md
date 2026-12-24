@@ -1488,6 +1488,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   them, and one in a namespace was refused with the advice to write it after
   a `;` or `}` (SCOPE-001, SCOPE-002, SCHEMA-018, SCHEMA-040,
   `e2e_math_scopes`).
+- `cppl -v` verifies the units it is given and checks the link it makes, and
+  Clang prints the commands that preprocess, compile and link beside that.
+  Until now the command was handed to Clang unread: a unit with C++L did not
+  compile with `-v`, and a link that imports interfaces was made without the
+  check that each is bound to an object it links. Every argument after `--`
+  names an input, one spelled like an option too (BIND-004, ARITH-014,
+  `negative_link_binding`, `negative_analysis_options`).
 - A unit states a mathematical Law of another one without its proof. With the
   interface of that unit the Law takes the claims of the proof, which are
   written anew at their places in this unit, read by the reader and checked by

@@ -136,6 +136,13 @@ in_standard() {
     "$CPPL" client.o relay.o bounded.o -o quiet.bin --cppl-import-interface=bounded.cppli \
         --cppl-import-interface=relay.cppli --cppl-import-interface=client.cppli > quiet.out
     [ ! -s quiet.out ] || fail "a link without a trust report printed: $(cat quiet.out)"
+    # `-v` has Clang print the command that links beside the check.
+    "$CPPL" -v client.o relay.o bounded.o -o verbose.bin --cppl-import-interface=bounded.cppli \
+        --cppl-import-interface=relay.cppli --cppl-import-interface=client.cppli --cppl-trust-report \
+        > verbose.report 2> verbose.err
+    ./verbose.bin || fail "the program linked with '-v' did not run ($standard)"
+    states '^Interfaces bound to inputs: +3$' verbose.report
+    states '^ "[^"]*" .*verbose\.bin' verbose.err
 
     # A link that imports no interface is the native link: nothing is checked
     # and nothing is relied on.
