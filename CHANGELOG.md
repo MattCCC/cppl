@@ -1624,6 +1624,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   accepts `NonEmpty values;`, `values.clear()`, a copy of any vector and a call
   that may empty it, and charges nothing (REFINE-003, REFINE-010, REFINE-042,
   `negative_container_refinements`, `unit_written_types_test`).
+- A read of volatile storage is refused in braces and in an update too: what it
+  yields may change by means no statement of the program shows, so two reads need
+  not agree and what was written last need not be read back. With
+  `volatile Registers* p`, 1.1.0 proves that the members of
+  `Pair{p->status, p->status}` are equal and that `p->level = 1; p->level += 1;`
+  does not overflow, which it does where the read yields the greatest `int`
+  (SPEC.md E.21, EXPR-006, `negative_volatile_storage`).
 - A proof of a class names a Law of that class of its own object:
   `exact single(x);` supplies the members of the object before `x`, as for a
   proof of the class (LAW-006, `e2e_class_law_evidence`). It was refused as

@@ -1260,6 +1260,7 @@ cppl_add_script_test(negative_bracketed_declarators negative/bracketed_declarato
 cppl_add_script_test(negative_pointer_spellings negative/pointer_spellings.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_element_spellings negative/element_spellings.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_container_refinements negative/container_refinements.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(negative_volatile_storage negative/volatile_storage.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_entry_values negative/entry_values.sh)
 cppl_add_script_test(e2e_bit_fields e2e/bit_fields.sh)
 cppl_add_script_test(e2e_bit_field_bindings e2e/bit_field_bindings.sh)

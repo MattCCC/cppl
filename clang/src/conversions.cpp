@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -42,13 +43,52 @@ bool same_modeled_value(const Type& outer, const Type& inner) {
            outer.is_signed == inner.is_signed && outer.representation == inner.representation;
 }
 
+namespace {
+
+// Why nothing is read from a volatile object: what a read yields need be
+// neither what this body wrote there last nor what a read before it yielded.
+constexpr std::string_view kVolatileObject =
+    "the object is volatile, so its value may change by means no statement of the program shows (SPEC.md E.21)";
+
+} // namespace
+
 // Whether the node Clang wraps around an operand of type `inner` to give it
 // type `outer` leaves its value as it is: the same type, or the same type but
-// for the top-level cv-qualifiers a read drops, `const T* const` read as
-// `const T*` included (C++ [conv.lval], [expr.type]).
+// for the top-level `const` a read drops, `const T* const` read as `const T*`
+// included (C++ [conv.lval], [expr.type]). A read of a volatile object is no
+// such node.
 bool same_read_type(CXType outer, CXType inner) {
     return clang_equalTypes(outer, inner) != 0 ||
-           clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0;
+           (clang_isVolatileQualifiedType(inner) == 0 &&
+            clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0);
+}
+
+// Why the conversion of an operand of type `inner` to `outer` is refused, where
+// it is none of those modeled. One that drops `volatile` is a read: a reference
+// keeps the qualifier of what it is bound to (C++ [dcl.init.ref]).
+std::string implicit_conversion_refusal(CXType outer, CXType inner) {
+    std::string reason = "implicit conversion from '" + bridge::take(clang_getTypeSpelling(inner)) + "' to '" +
+                         bridge::take(clang_getTypeSpelling(outer)) + "' is not modeled";
+    if (clang_isVolatileQualifiedType(inner) != 0 && clang_isVolatileQualifiedType(outer) == 0) {
+        reason.append(": ").append(kVolatileObject);
+    }
+    return reason;
+}
+
+// Why the value `expression` has is not modeled, where it is one read from a
+// volatile object. A prvalue of a scalar type is never volatile (C++
+// [expr.type]), so an expression of a volatile type designates the object. This
+// is asked of the expression itself where no node of a conversion shows the
+// read: of what an update changes, and of an initializer in braces, which
+// libclang gives as it is written. A member or an element of a volatile object
+// is volatile (C++ [expr.ref]), which its declaration does not show.
+std::optional<std::string> volatile_read_refusal(CXCursor expression) {
+    const CXType type = clang_getCanonicalType(clang_getCursorType(expression));
+    if (clang_isVolatileQualifiedType(type) == 0) {
+        return std::nullopt;
+    }
+    return ("a read of an object of type '" + bridge::take(clang_getTypeSpelling(type)) + "' is not modeled: ")
+        .append(kVolatileObject);
 }
 
 // Whether a type is a built-in integer type this implementation models, as

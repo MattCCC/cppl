@@ -164,6 +164,9 @@ tests:
     - tests/negative/pointer_spellings.sh
     - tests/negative/element_spellings.sh
     - tests/negative/container_refinements.sh
+    # Volatile storage beside the capabilities that reach it, which grant no
+    # read of it, and what a write of it leaves known and owes.
+    - tests/negative/volatile_storage.sh
   fixtures:
     - tests/fixtures/imported_offsets/consumer.cpp
     - tests/fixtures/imported_offsets/raw.h
@@ -205,6 +208,9 @@ tests:
     - tests/fixtures/negative/container_refinements/changed.cpp
     - tests/fixtures/negative/container_refinements/made.cpp
     - tests/fixtures/negative/container_refinements/views.cpp
+    - tests/fixtures/volatile_storage.cpp
+    - tests/fixtures/negative/volatile_storage/facts.cpp
+    - tests/fixtures/negative/volatile_storage/reads.cpp
 
 required_test_categories:
   - local initialization

@@ -5,6 +5,7 @@
 #include <clang-c/Index.h>
 #include <cstdint>
 #include <optional>
+#include <string>
 
 // Conversions between modeled types (conversions.cpp, where each is
 // documented).
@@ -15,6 +16,10 @@ bool carries_refinement(const Type& type, unsigned depth = 0);
 bool same_modeled_value(const Type& outer, const Type& inner);
 
 bool same_read_type(CXType outer, CXType inner);
+
+std::string implicit_conversion_refusal(CXType outer, CXType inner);
+
+std::optional<std::string> volatile_read_refusal(CXCursor expression);
 
 bool integral(const Type& type);
 

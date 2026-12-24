@@ -433,6 +433,9 @@ std::optional<BinaryOp> BodyLowering::update_operation(CXCursor statement) {
 // container element read here is formed at the current generation and bound
 // before the statement, like any element the statement reads (RFC 0020 §3).
 std::optional<std::size_t> BodyLowering::updated_local(CXCursor target, Locals& state) {
+    if (const std::optional<std::string> refused = volatile_read_refusal(target)) {
+        return reject("an update reads what it writes, and " + *refused);
+    }
     if (!materialize_indices(target, state)) {
         return std::nullopt;
     }
