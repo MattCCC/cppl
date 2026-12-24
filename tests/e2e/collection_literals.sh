@@ -195,8 +195,8 @@ refuse "is not proven" <<'CPP'
 law bad(@Type T, T a, T b, @Fn<@Seq<T>, @N> f) proves (f(@Seq<T>{a}) == f(@Seq<T>{b}));
 CPP
 # What is not a typed Law reads no literal: a Law about a quotient over one
-# scalar and a lift over it, a Law that writes a dictionary, and a definition
-# that no typed Law uses.
+# scalar, a lift over it, a Law that writes a dictionary and a definition that
+# only such a Law uses. A definition that no Law uses is refused as unused.
 refuse "a collection literal is read only in a typed Law and the definitions it uses" <<'CPP'
 @quotient Same(@Z x, @Z y) = x == y;
 @lift next(Same x) : @Z = x + @Z(1);
@@ -216,6 +216,13 @@ refuse "a collection literal is read only in a typed Law and the definitions it 
 law bad(@Z x) proves (left(@Z, Pick(x, x)) == x && @Seq<@Z>{x} == @Seq<@Z>{x});
 CPP
 refuse "a collection literal is read only in a typed Law and the definitions it uses" <<'CPP'
+@structure Pick(@Type T) { T a; T b; }
+@def left(@Type T, @Instance<Pick<T>> p) : T = p.a;
+@def nothing(@Z x) : @Seq<@Z> = {};
+
+law bad(@Z x) proves (left(@Z, Pick(x, x)) == x && nothing(x) == nothing(x));
+CPP
+refuse "bad.cpp:1:1: error [cppl-syntax]: mathematical declaration 'nothing': unused declaration (SCHEMA-018)" <<'CPP'
 @def nothing(@Z x) : @Seq<@Z> = {};
 
 law fine(@Z x) proves (x == x);
