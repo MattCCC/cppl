@@ -50,7 +50,8 @@ refuse pointer_spellings/unfollowed_signatures \
     28:65 "$(unfollowed "$computed")" 29 "$(unfollowed "$computed")" 29 "$(unfollowed "$computed")" \
     30 "$(unfollowed "$computed")"
 
-# A parameter written as an array is a pointer to storage of the caller's.
+# A parameter written as an array is a pointer to storage of the caller's, which
+# neither the function nor a clause of its contract may name.
 accept array_parameters
 written() {
     printf '%s' "'$1' has a parameter of type 'unsigned int$2', which is not modeled"
@@ -58,7 +59,12 @@ written() {
 refuse array_parameters \
     7:19 "$(written claims '[4]')" 15:19 "$(written by_alias '[4]')" 22:19 "$(written of_unknown_extent '[]')" \
     28:19 "$(written of_several_arrays '[2][3]')" 37:14 "$(written Holder::Holder '[4]')" \
-    46:23 "$(written Holder::member '[4]')" 55:12 "$(written by_template '[4]')" 65:15 "$(written head '[2]')"
+    46:23 "$(written Holder::member '[4]')" 55:12 "$(written by_template '[4]')" 65:15 "$(written head '[2]')" \
+    72:19 "$(written ensured '[4]')" 79:19 "$(written expected '[4]')" 87:19 "$(written ensured_apart '[4]')" \
+    95:19 "$(written ensured_on_a_premise '[4]')" 102:19 "$(written measured '[4]')" \
+    110:12 "$(written ensured_by_template '[4]')" 123:14 "$(written Copied::Copied '[4]')" \
+    134:19 "'indexed' has a parameter of type 'const unsigned int[4]', which is not modeled" \
+    140:15 "'indexing' has a parameter of type 'const unsigned int[4]', which is not modeled"
 grep -qF "note: a parameter written as an array is a pointer to storage of the caller's, which other names may \
 designate (C++ [dcl.fct]); write the pointer, and state the capability to reach what it designates in an 'expects' \
 clause (SPEC.md VERIFIED-036, VERIFIED-038)" "$run/array_parameters-c++17.log"

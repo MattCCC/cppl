@@ -66,6 +66,83 @@ pure unsigned head(unsigned values[2]) {
     return values[0];
 }
 
+// What a clause alone says of such a parameter it says of the caller's array,
+// which the function may write by another name: `ensured(shared, shared[0])`
+// leaves 2 in `shared[0]`.
+verified unsigned ensured(unsigned values[4], unsigned& other)
+    ensures (values[0] == old(values[0]))
+{
+    other = 2u;
+    return 0u;
+}
+
+verified unsigned expected(unsigned values[4], unsigned& other)
+    expects (values[0] == 1u)
+    ensures (result == 0u)
+{
+    other = 2u;
+    return 0u;
+}
+
+verified unsigned ensured_apart(unsigned values[4], unsigned& other)
+    ensures (result == 0u)
+    ensures (values[0] == old(values[0]))
+{
+    other = 2u;
+    return 0u;
+}
+
+verified unsigned ensured_on_a_premise(unsigned values[4], unsigned& other)
+    ensures (result == 0u ==> values[0] == old(values[0]))
+{
+    other = 2u;
+    return 0u;
+}
+
+verified unsigned measured(unsigned values[4])
+    ensures (result == 0u)
+    decreases (values[0])
+{
+    return 0u;
+}
+
+template <class T>
+verified T ensured_by_template(T values[4], T& other)
+    ensures (values[0] == old(values[0]))
+{
+    other = T(2);
+    return T(0);
+}
+
+template unsigned ensured_by_template(unsigned*, unsigned&);
+
+// Code in a member initializer names a parameter as code in the body does.
+struct Copied {
+    unsigned held;
+
+    verified Copied(unsigned values[4])
+        ensures (held == 0u)
+        : held(values[0])
+    {
+        held = 0u;
+    }
+};
+
+// The index of a refinement states a clause too.
+type Index(unsigned n) = unsigned where (self < n);
+
+verified unsigned indexed(const unsigned values[4], const Index<values[0]> at)
+    ensures (result == at)
+{
+    return at;
+}
+
+verified auto indexing(const unsigned values[4], unsigned other) -> Index<values[0]>
+    expects (other < 1u)
+{
+    return other;
+}
+
 int main() {
     unsigned shared[4]{};
     return claims(shared, shared) == 1u ? 0 : 1;
