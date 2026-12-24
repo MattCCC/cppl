@@ -158,7 +158,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | `empty-box` | RFC 0069 in `kernel/`. The proofs for its candidate text exist | waits for the owner |
 | `context-place` | A place of a Context reached through an element, an optional or an owning pointer that stays valid when its definitions grow, and `define_refines` for such places | open |
 | `revision-tokens` | That the store a function is on in the middle of its run, where a caller that is itself a program calls `define`, is one of those `NativeKernelReachedTokens.reached` names: a theorem over the evaluator beside `NativeCxxProgramTokens.run_function_keeps` that changes no definition | closed. `NativeKernelCallPoints.caller_calls_reached`: each call in the run of a caller whose tables carry no token, of one of its own functions or of one outside, at any depth and whatever the run does afterwards, is on a reached store, with arguments that carry only tokens below the counter. `middle_reached` says it of a call of `define`; `middle_extendable` and `middle_revision_is_new` say of that call what is said of one between two runs. A run makes a call where what it ends in depends on the answer (`NativeCxxCallPoints.makes_call`), so a call that ends the run counts. `reached` has no new step: its stores are exactly those whose tokens are below the counter and whose objects lie in the order of their age (`reached_iff`). `NativeKernelCallPointWitnesses` runs a caller, read from C++ text, that calls `define` between two copies of its Context. The row stays in the trust inventory for a caller the semantics does not run |
-| `limits` | A bound on the nesting of calls in a run by the arguments and the limits of its call, so that the stack a run needs is a stated demand on the platform. The limits alone do not bound it (`NativeUnrNestingReached.limit_is_no_depth`) | proved up to the depth of the interpreter ([below](#how-deep-the-calls-of-a-run-nest)): where the interpreter ends the call of a start at depth `D`, no situation of a run from that start has more than `D * S lambdas + turns` calls that wait, on every platform and for every order that is picked (`NativeUnrHostWithin.start_nests`). Open: a bound on `D` by the arguments and the limits. There is a `D` for every start, and it is found by running the interpreter. Open besides, and no part of that theorem: a copy, the end and a comparison of an object are one step of the machine, and compiled they recurse as deep as the object is nested |
+| `limits` | That the stack a run needs is a stated demand on the platform, and that a platform which does not meet it changes no answer. The limits alone do not bound the nesting (`NativeUnrNestingReached.limit_is_no_depth`), and a bound by the limits and the arguments together says little ([below](#how-deep-the-calls-of-a-run-nest)) | closed. The demand is room for `D * S lambdas + turns` calls that wait, for any depth `D` at which the interpreter ends the call: every start has such a `D`, and the refinement holds of that start on a platform with that room (`NativeUnrStopped.enough_room`). Where the platform stops the thread, at a call or within a copy, an end or a comparison (each is one step here, and compiled it recurses as deep as the object is nested), the run ends, no operation before the stop is undefined, and at an exit that is reached holds what `kernel_refined` says of it (`any_stop`, `any_stop_callable`). The row stays in the trust inventory for one sentence: a used-up stack stops the thread |
 
 ### The groups that stay as written
 
@@ -243,12 +243,30 @@ No run is known that reaches the factor `S lambdas` [4], and none is shown to be
 impossible. Where a term is typed each level of `D` nests two calls, a function
 and the lambda it gives to `std::visit`.
 
-What is owed is a bound on `D`. It needs that the calls the interpreter makes
-are those of a call graph read off the text; for each of the 21 groups of
-functions that call themselves what descends with each call, a limit
-(`check_under`, `type_of`), a constant of the text (the scopes of `Builder`) or
-the height of what is described or shifted; and the heights of the goals that
-rules derive.
+So the stack is a demand on the platform, stated in calls. What it comes to
+where the platform meets the demand, and where it does not, is
+`NativeUnrStopped`. `stopping allows` is `source_host` where the platform takes
+a step only if `allows`, any relation at all, holds of it; `with_room room`
+allows the steps after which at most `room` calls wait.
+
+| Result | What it says |
+| --- | --- |
+| `NativeUnrStopped.enough_room` | For every start of `check` and of `Context::define` there is a depth at which the interpreter ends the call. For every such `D` and every platform with room for `D * S lambdas + turns` calls or more, the refinement holds of that start as it does on `source_host`: no run is stopped, and each comes to its exit |
+| `NativeUnrStopped.any_room` | With less room, a run that stands still without an exit stopped at a call for which there was no room |
+| `NativeUnrStopped.any_stop`, `any_stop_callable` | The platform may stop the thread at any step, in the middle of a copy too: a run ends, no operation of it is undefined, and at an exit that it reaches holds what `kernel_refined` says of that exit |
+
+A stack that is too small takes an answer away and makes none wrong. What is
+left to the platform is that a used-up stack stops the thread, by the guard page
+behind it and by the probes of functions with a large frame, which the build
+asks for where the compiler has them (`cmake/Hardening.cmake`).
+
+`D` is not bounded by the arguments and the limits. That needs the call graph of
+the text, for each of the 21 groups of functions that call themselves what
+descends with each call, and the heights of the goals and normal forms that rules
+derive. A normal form can be many times as high as its term, so at the declared
+limits such a bound is estimated at more than a million calls. It would not say
+what a given call needs, and it would leave the size of a frame and the recursion
+inside a copy, an end or a comparison to the platform as before.
 
 ### One platform for a host that answers itself
 
@@ -1353,6 +1371,7 @@ The three relations between a host and the model are recorded as discharged in
 `AuditUnrAdaptive`, `AuditUnrAnswering`, `AuditDirected`, `AuditUnrBuffer`,
 `AuditUnrBufferRuns`, `AuditUnrTable`, `AuditUnrTableRuns`,
 `AuditUnrTableKernel`, `AuditUnrOpaque`, `AuditUnrMarks`, `AuditUnrNesting`,
+`AuditUnrStopped`,
 `AuditAddressSpace` and `AuditMembers`. New statements are reviewed through the
 ordinary lock process. The full formal, native, replay and completion gates on a
 recorded release commit are still required.
