@@ -569,8 +569,13 @@ inventory. No component leaves the trusted computing base by this theorem.
 The stack is part of what lies below: `check` and `Context::define` need it in
 proportion to the nesting of the goal, the evidence and the definitions they are
 given. `NativeUnrHostWithin.start_nests` bounds the calls that wait in a run by
-the depth at which the interpreter ends the call. A bound of that depth by the
-arguments is open (row `limits`).
+the depth at which the interpreter ends the call, and with room for that many no
+run is stopped (`NativeUnrStopped.enough_room`). A platform that stops the thread
+earlier, at any step, makes no operation undefined and no answer wrong
+(`any_stop`). Trusted is that a used-up stack does stop the thread (row
+`limits`): that is the guard page behind it, and for frames larger than a page
+the probes of `-fstack-clash-protection`, which Apple's compiler does not have
+(`docs/CI.md`).
 
 The execution model quantifies over `NativeCxxPlatform.platform`. Its
 contracts include the ABI sizes and alignments, library length limits and
