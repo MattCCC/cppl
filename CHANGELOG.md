@@ -1544,6 +1544,27 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   between the words of the function's own, took the name `T` again and counted
   as templates of the program's (CASE-017, CASE-021, ERASE-019, `e2e_case_split`,
   `negative_case_splits`).
+- A write through a pointer or a reference owes the refinement that its type
+  names, however that type is spelled. 1.1.0 accepts a write that breaks the
+  refinement of a whole object through an alias of the pointer, `using Handle =
+  Ordered*;`, and one that breaks any refinement through a reference spelled by an
+  alias template that names it, `template <class> using Ref = Small&;`. It also
+  takes a type that a using-declaration brings in for the base type where the
+  refinement is called as that is, `using m::Pair;` for `type Pair = ::Pair where
+  (...)`. Such a type is refused now, as every spelling that is not followed to
+  its declaration (REFINE-004, REFINE-010, `negative_pointer_spellings`,
+  `unit_written_types_test`).
+- A pointer to a scalar whose type is an alias, a pointer to an array that an
+  alias names, and a local reference whose type `decltype` computes are verified;
+  1.1.0 refuses them as not modeled. Development builds since 1.1.0 crashed on a
+  pointer whose type is an alias beside a refinement type, and took a pointer to
+  arrays behind an alias for one to elements, so that `p[0][2]` and `(*p)[2]` were
+  two objects and a false contract about them was proven (VERIFIED-038,
+  `negative_pointer_spellings`).
+- `delete p` in an unsafe block may leave the block by an exception of the
+  destructor also where an alias names the type of `p`. 1.1.0 takes such an object
+  for a scalar, so what the exception destroys on its way owes nothing
+  (CLASS-005, EXCEPT-001, `negative_unsafe_exits_adversarial`).
 - A proof of a class names a Law of that class of its own object:
   `exact single(x);` supplies the members of the object before `x`, as for a
   proof of the class (LAW-006, `e2e_class_law_evidence`). It was refused as

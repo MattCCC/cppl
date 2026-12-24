@@ -150,19 +150,15 @@ Place place_of(const Locals& locals, std::size_t entry) {
     return place;
 }
 
-// Preserve pointee sugar while following aliases to a reference. Canonicalizing
-// first would discard the refinement attached to that pointee.
+// What the reference type `written` refers to, as it is written there, however
+// the reference itself is spelled: by an alias, a specialization of an alias
+// template, a template parameter or `decltype`. Canonicalizing first would
+// discard the refinement attached to the type referred to.
 CXType reference_value_type(CXType written) {
-    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-        if (written.kind == CXType_LValueReference || written.kind == CXType_RValueReference)
-            return clang_getPointeeType(written);
-        const auto declaration = clang_getTypeDeclaration(written);
-        const auto underlying = clang_getTypedefDeclUnderlyingType(declaration);
-        if (underlying.kind == CXType_Invalid)
-            break;
-        written = underlying;
-    }
-    return CXType{CXType_Invalid, {nullptr, nullptr}};
+    const CXTypeKind kind = clang_getCanonicalType(written).kind;
+    return kind == CXType_LValueReference || kind == CXType_RValueReference
+               ? clang_getNonReferenceType(written)
+               : CXType{CXType_Invalid, {nullptr, nullptr}};
 }
 
 // The canonical declaration of the class `member` is declared in: the identity

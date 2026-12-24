@@ -380,6 +380,13 @@ target_include_directories(unit_written_operands_test PRIVATE ${CMAKE_CURRENT_SO
 target_link_libraries(unit_written_operands_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
     cppl_kernel LibClang::LibClang)
 
+# What the bridge reads of a type through the spelling it is written with
+# (SPEC.md REFINE-004, REFINE-064).
+cppl_add_unit_test(unit_written_types_test unit/written_types_test.cpp)
+target_include_directories(unit_written_types_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_written_types_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
+    cppl_kernel LibClang::LibClang)
+
 # Pointer parameters and resource contracts: the lowering given each
 # function's summary by USR, certified in one document (SPEC.md MEM-059).
 cppl_add_unit_test(unit_resource_contract_calls_test unit/resource_contract_calls_test.cpp)
@@ -1249,6 +1256,7 @@ cppl_add_script_test(e2e_builtin_expect e2e/builtin_expect.sh $<TARGET_FILE:cppl
 cppl_add_script_test(negative_builtin_expect negative/builtin_expect.sh)
 cppl_add_script_test(e2e_clause_placement e2e/clause_placement.sh)
 cppl_add_script_test(negative_bracketed_declarators negative/bracketed_declarators.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(negative_pointer_spellings negative/pointer_spellings.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_entry_values negative/entry_values.sh)
 cppl_add_script_test(e2e_bit_fields e2e/bit_fields.sh)
 cppl_add_script_test(e2e_bit_field_bindings e2e/bit_field_bindings.sh)

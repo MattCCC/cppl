@@ -29,8 +29,11 @@ struct RefinementFailure {
 std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
     CXCursor declared, CXType written, const RefinementScope& known, std::span<const CXCursor>* applications = nullptr);
 
+std::string unfollowed_spelling(CXType written);
+
 CXType written_element_type(CXType written);
 CXType written_array_element(CXType written);
+CXType written_pointee(CXType written);
 
 std::expected<Type, std::string> sequence_element(CXCursor declared, CXType written, const RefinementScope* known);
 

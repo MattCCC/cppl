@@ -157,9 +157,10 @@ std::optional<BodyLowering::PointeeBounds> BodyLowering::pointee_bounds(const Re
     }
     if (access.indexes_region && (access.path.empty() || !is_element(access.path.front())))
         return reject("the subscript through '" + spelled + "' has no region index to bound");
-    // `p[i]` of several arrays and `(*p)[i]` of one would be one path.
-    if (access.indexes_region &&
-        element_type(clang_getPointeeType(clang_getCursorType(access.declaration))).kind != CXType_Invalid) {
+    // `p[i]` of several arrays and `(*p)[i]` of one would be one path, however
+    // the type of `p` is spelled.
+    const CXType pointer = clang_getCanonicalType(clang_getCursorType(access.declaration));
+    if (access.indexes_region && element_type(clang_getPointeeType(pointer)).kind != CXType_Invalid) {
         return reject("subscripting '" + spelled + "' selects one of several arrays, which is not modeled");
     }
     PointeeBounds bounds;
@@ -312,7 +313,12 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     }
     // The pointee type is what the pointer points to, with its sugar kept
     // so a refinement named on the pointee is still known.
-    CXType pointee = clang_getPointeeType(clang_getCursorType(declaration));
+    std::expected<CXType, std::string> written = pointee_type(declaration);
+    if (!written) {
+        rejection = std::move(written.error());
+        return std::nullopt;
+    }
+    CXType pointee = *written;
     // A member of the object the pointer designates, `p->m`, `p[i].m` or
     // `(*p).a.b`, is a place of that member's own type, with the
     // refinement its declaration names (SPEC.md CLASS-011, 17.6), and an

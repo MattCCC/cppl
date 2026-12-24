@@ -60,6 +60,9 @@ implementation:
     # A refinement of a whole record or array is owed of every version of an
     # object tracked member by member (owing_objects, owing_in_turn).
     - clang/src/refined_objects.cpp
+    # What a pointer designates, with the refinement its spelling names
+    # (written_pointee, BodyLowering::pointee_type).
+    - clang/src/refined_pointees.cpp
     - clang/src/refinements.cpp
     - clang/src/types.cpp
     - clang/src/writes.cpp
@@ -123,6 +126,7 @@ tests:
     - tests/unit/contracts_test_paths.cpp
     - tests/unit/evidence_test.cpp
     - tests/unit/imported_offsets_test.cpp
+    - tests/unit/written_types_test.cpp
   e2e:
     - tests/e2e/imported_offsets.sh
     - tests/e2e/smt.sh
@@ -152,6 +156,7 @@ tests:
     - tests/negative/sequenced_calls.sh
     - tests/negative/out_parameters.sh
     - tests/negative/imported_offsets.sh
+    - tests/negative/pointer_spellings.sh
   fixtures:
     - tests/fixtures/imported_offsets/consumer.cpp
     - tests/fixtures/imported_offsets/raw.h
@@ -177,6 +182,11 @@ tests:
     - tests/fixtures/sequenced_calls.cpp
     - tests/fixtures/negative/sequenced_calls.cpp
     - tests/fixtures/out_parameters.cpp
+    - tests/fixtures/pointer_spellings.cpp
+    - tests/fixtures/negative/pointer_spellings/broken_refinements.cpp
+    - tests/fixtures/negative/pointer_spellings/several_arrays.cpp
+    - tests/fixtures/negative/pointer_spellings/unfollowed.cpp
+    - tests/fixtures/negative/pointer_spellings/unfollowed_signatures.cpp
 
 required_test_categories:
   - local initialization
