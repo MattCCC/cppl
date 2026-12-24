@@ -5,6 +5,7 @@
 #include "cppl/source/location.hpp"
 #include "domains.hpp"
 #include "entry_values.hpp"
+#include "implementation_entities.hpp"
 #include "proof_instantiation_checker.hpp"
 
 #include <algorithm>
@@ -36,7 +37,6 @@ using instantiation::kMaxDepth;
 using instantiation::main_file_offset;
 using instantiation::qualified;
 using instantiation::spelling;
-using instantiation::standard;
 using instantiation::usr;
 
 std::vector<Diagnostic> proof_only_instantiations(CXTranslationUnit unit, const Selection& selection,
@@ -324,7 +324,7 @@ std::optional<Hazard> Checker::member_candidates(CXCursor owner, const std::func
     if (depth > kMaxDepth) {
         return Hazard{"depth", "a class hierarchy deeper than this implementation follows"};
     }
-    if (is_null(owner) || standard(owner) || generated(owner)) {
+    if (is_null(owner) || implementation_entity(owner) || generated(owner)) {
         return std::nullopt;
     }
     const CXCursor definition = clang_getCursorDefinition(owner);
@@ -367,10 +367,15 @@ void Checker::inventory() {
         clang_getTranslationUnitCursor(translation_unit_),
         [](CXCursor cursor, CXCursor, CXClientData data) {
             auto& self = *static_cast<Checker*>(data);
-            if (clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) != 0) {
+            const CXCursorKind kind = kind_of(cursor);
+            // A namespace of the implementation's may hold specializations the
+            // program or a third party's header gives.
+            if (kind == CXCursor_Namespace || kind == CXCursor_LinkageSpec || kind == CXCursor_UnexposedDecl) {
+                return CXChildVisit_Recurse;
+            }
+            if (clang_isDeclaration(kind) == 0 || implementation_entity(cursor)) {
                 return CXChildVisit_Continue;
             }
-            const CXCursorKind kind = kind_of(cursor);
             if (kind == CXCursor_ClassTemplatePartialSpecialization) {
                 const CXCursor primary = clang_getSpecializedCursorTemplate(cursor);
                 if (!is_null(primary)) {
@@ -378,8 +383,7 @@ void Checker::inventory() {
                 }
                 return CXChildVisit_Recurse;
             }
-            if (kind == CXCursor_Namespace || kind == CXCursor_LinkageSpec || kind == CXCursor_UnexposedDecl ||
-                is_record(kind) || kind == CXCursor_ClassTemplate || kind == CXCursor_FriendDecl) {
+            if (is_record(kind) || kind == CXCursor_ClassTemplate || kind == CXCursor_FriendDecl) {
                 return CXChildVisit_Recurse;
             }
             if (kind == CXCursor_FunctionDecl || kind == CXCursor_FunctionTemplate) {

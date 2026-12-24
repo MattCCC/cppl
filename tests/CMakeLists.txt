@@ -1798,6 +1798,8 @@ cppl_add_script_test(negative_conditional_locals negative/conditional_locals.sh)
 cppl_add_script_test(negative_verified_methods negative/verified_methods.sh)
 cppl_add_script_test(negative_const_access_paths negative/const_access_paths.sh)
 cppl_add_script_test(negative_virtual_functions negative/virtual_functions.sh)
+# What the implementation declares, and what a third party's system header does.
+cppl_add_script_test(negative_third_party_headers negative/third_party_headers.sh)
 cppl_add_script_test(negative_constructors negative/constructors.sh)
 cppl_add_script_test(negative_destructors negative/destructors.sh)
 cppl_add_script_test(negative_base_conversion negative/base_conversion.sh)

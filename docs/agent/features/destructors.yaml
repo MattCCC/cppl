@@ -123,6 +123,8 @@ tests:
     - tests/negative/exception_handlers.sh
     - tests/fixtures/negative/exceptional_unwinding.cpp
     - tests/fixtures/negative/exception_handlers.cpp
+    - tests/negative/third_party_headers.sh
+    - tests/fixtures/negative/third_party_deleter.cpp
     - tests/fixtures/negative/destructor_exits.cpp
     - tests/fixtures/negative/destructor_indeterminate.cpp
     - tests/fixtures/negative/destructor_dispatched.cpp

@@ -1,12 +1,12 @@
 #include "library_destruction.hpp"
 
 #include "call_objects.hpp"
+#include "implementation_entities.hpp"
 #include "places.hpp"
 #include "types.hpp"
 
 #include <algorithm>
 #include <array>
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <functional>
 #include <optional>
@@ -72,13 +72,14 @@ constexpr std::array<std::string_view, 20> kExceptions{
     "runtime_error", "range_error",  "overflow_error",    "underflow_error",     "bad_array_new_length",
     "bad_weak_ptr",  "format_error", "bad_function_call", "bad_optional_access", "bad_variant_access"};
 
-// Whether `declaration` is the library's own rather than a specialization the
-// program gives ([namespace.std]). One nothing has instantiated yet has no
-// definition, and is placed where the template it would come from is.
+// Whether `declaration` is the library's own rather than a specialization that
+// the program or a third party's header gives ([namespace.std]). One nothing has
+// instantiated yet has no definition, and is placed where the template it would
+// come from is.
 bool defined_by_library(CXCursor declaration) {
     const CXCursor definition = clang_getCursorDefinition(declaration);
     const CXCursor written = clang_Cursor_isNull(definition) != 0 ? declaration : definition;
-    return declared_in_std(written) && clang_Location_isInSystemHeader(clang_getCursorLocation(written)) != 0;
+    return declared_in_std(written) && implementation_entity(written);
 }
 
 bool library_template(CXType type, std::string_view name) {

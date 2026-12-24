@@ -2,6 +2,7 @@
 // hazards of references, types, declarations and classes.
 
 #include "cppl/clang/ast.hpp"
+#include "implementation_entities.hpp"
 #include "proof_instantiation_checker.hpp"
 
 #include <algorithm>
@@ -36,7 +37,6 @@ using instantiation::outside_template;
 using instantiation::presumed_location;
 using instantiation::qualified;
 using instantiation::spelling;
-using instantiation::standard;
 using instantiation::states_constraint;
 using instantiation::template_of;
 using instantiation::through;
@@ -72,7 +72,7 @@ std::optional<Hazard> Checker::reference_hazard(CXCursor referenced, unsigned de
         kind == CXCursor_TranslationUnit || kind == CXCursor_ParmDecl || kind == CXCursor_LabelStmt) {
         return std::nullopt;
     }
-    if (standard(referenced) || generated(referenced)) {
+    if (implementation_entity(referenced) || generated(referenced)) {
         return implementation_hazard(referenced, depth);
     }
     if (is_template(kind)) {
@@ -97,12 +97,12 @@ std::optional<Hazard> Checker::reference_hazard(CXCursor referenced, unsigned de
         return declaration_hazard(referenced, clang_getCursorType(referenced), depth + 1);
     }
     const CXCursor pattern = clang_getSpecializedCursorTemplate(referenced);
-    if (!is_null(pattern) && kind_of(pattern) == CXCursor_FunctionTemplate && !standard(pattern) &&
+    if (!is_null(pattern) && kind_of(pattern) == CXCursor_FunctionTemplate && !implementation_entity(pattern) &&
         !generated(pattern)) {
         return outside_template(pattern, "a specialization of '" + qualified(pattern) + "'");
     }
     // A friend a class template defines is instantiated where it is used.
-    if (!is_null(pattern) && kind_of(pattern) == CXCursor_FunctionDecl && !standard(pattern)) {
+    if (!is_null(pattern) && kind_of(pattern) == CXCursor_FunctionDecl && !implementation_entity(pattern)) {
         return Hazard{usr(pattern), "'" + qualified(referenced) +
                                         "', a friend a template declared outside the "
                                         "standard library defines"};
@@ -113,10 +113,26 @@ std::optional<Hazard> Checker::reference_hazard(CXCursor referenced, unsigned de
     return type_hazard(clang_getCursorType(referenced), depth + 1);
 }
 
+std::optional<Hazard> Checker::partial_specialization_hazard(CXCursor declaration) {
+    if (kind_of(declaration) != CXCursor_ClassTemplate || generated(declaration)) {
+        return std::nullopt;
+    }
+    inventory();
+    const std::string key = usr(declaration);
+    if (!partially_specialized_.contains(key)) {
+        return std::nullopt;
+    }
+    return Hazard{key, "'" + qualified(declaration) +
+                           "', of which a partial specialization is declared outside the standard library"};
+}
+
 std::optional<Hazard> Checker::implementation_hazard(CXCursor declaration, unsigned depth) {
     const CXCursorKind kind = kind_of(declaration);
     if (is_record(kind) || kind == CXCursor_EnumDecl) {
         return declaration_hazard(declaration, clang_getCursorType(declaration), depth + 1);
+    }
+    if (auto hazard = partial_specialization_hazard(declaration)) {
+        return hazard;
     }
     if (!is_template(kind)) {
         if (auto hazard = type_hazard(clang_getCursorType(declaration), depth + 1)) {
@@ -154,7 +170,7 @@ std::optional<Hazard> Checker::member_hazard(CXCursor member, unsigned depth) {
             return std::nullopt;
         }
         const CXCursor pattern = clang_getSpecializedCursorTemplate(scope);
-        if (is_record(scope_kind) && !is_null(pattern) && !standard(pattern) && !generated(pattern)) {
+        if (is_record(scope_kind) && !is_null(pattern) && !implementation_entity(pattern) && !generated(pattern)) {
             const CXType type = clang_getCursorType(scope);
             // Completing a class instantiates its data members, its member
             // types and its unscoped enumerations; a scoped one's enumerators
@@ -178,8 +194,8 @@ std::optional<Hazard> Checker::member_hazard(CXCursor member, unsigned depth) {
 }
 
 std::optional<Hazard> Checker::template_hazard(CXCursor declaration) {
-    if (standard(declaration) || generated(declaration)) {
-        return std::nullopt;
+    if (implementation_entity(declaration) || generated(declaration)) {
+        return partial_specialization_hazard(declaration);
     }
     const CXCursorKind kind = kind_of(declaration);
     if (kind == CXCursor_ClassTemplate && inert(declaration) && !guided(declaration)) {
@@ -398,14 +414,14 @@ std::optional<Hazard> Checker::declaration_hazard(CXCursor declaration, CXType t
 }
 
 std::optional<Hazard> Checker::record_hazard(CXCursor declaration, CXType type, unsigned depth) {
-    if (standard(declaration) || generated(declaration)) {
+    if (implementation_entity(declaration) || generated(declaration)) {
         if (auto hazard = arguments_hazard(type, depth)) {
             return hazard;
         }
         return implementation_hazard_scopes(declaration, depth);
     }
     const CXCursor pattern = clang_getSpecializedCursorTemplate(declaration);
-    if (!is_null(pattern) && !standard(pattern) && !generated(pattern)) {
+    if (!is_null(pattern) && !implementation_entity(pattern) && !generated(pattern)) {
         const std::string name = named(type);
         const CXCursor definition = clang_getCursorDefinition(declaration);
         // A specialization the author wrote out is a class like any other.
