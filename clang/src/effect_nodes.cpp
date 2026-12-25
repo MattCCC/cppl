@@ -61,6 +61,10 @@ bool makes_object(const EffectEvent& event) {
            event.kind == EffectEvent::Kind::Member;
 }
 
+bool changes_nothing(const EffectEvent& event) {
+    return event.reads || makes_object(event);
+}
+
 bool integral(CXType type) {
     const CXType canonical = clang_getCanonicalType(type);
     return (canonical.kind >= CXType_Bool && canonical.kind <= CXType_Int128) || canonical.kind == CXType_Enum;

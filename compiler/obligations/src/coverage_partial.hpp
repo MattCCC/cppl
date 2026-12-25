@@ -10,6 +10,7 @@
 #include "contracts_conditions.hpp"
 #include "coverage_memory.hpp"
 #include "coverage_paths.hpp"
+#include "coverage_state.hpp"
 #include "coverage_values.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -43,37 +44,6 @@
 #include <vector>
 
 namespace cppl::obligations::detail::coverage_partial {
-
-struct State {
-    std::vector<kernel::Type> binders;
-    std::vector<std::variant<kernel::Type, kernel::Proposition>> events;
-    CallBindings calls;
-    VersionBindings versions;
-    OpaqueBindings opaque;
-    std::vector<std::size_t> dependencies;
-    // A characterized function's value at given arguments the path holds: a
-    // call's result or an application's binder (SPEC.md SPECEXPR-006).
-    struct Held {
-        std::size_t callee;
-        std::vector<kernel::Term> arguments; // over the first `depth` binders
-        std::size_t binder;
-        std::size_t depth;
-    };
-    std::vector<Held> held;
-    bool unsafe = false;
-
-    void fresh(const kernel::Type& type) {
-        binders.push_back(type);
-        events.emplace_back(type);
-    }
-    void suppose(kernel::Proposition p) {
-        events.emplace_back(std::move(p));
-    }
-    void depend(std::size_t index) {
-        if (std::ranges::find(dependencies, index) == dependencies.end())
-            dependencies.push_back(index);
-    }
-};
 
 struct ActiveLoop {
     const vir::Loop* loop;
@@ -503,11 +473,28 @@ class Auditor {
             contract.parameters, args);
     }
 
-    bool bind_call(const vir::Call& call, const vir::Expr& site, State& s, const std::vector<kernel::Type>& parameters,
-                   const kernel::Type& result, std::vector<kernel::Term> args,
-                   const std::optional<kernel::Proposition>& post, const ContractVerification* contract) {
+    // The state a call at `reached` begins in: what C++ sequences before it, on
+    // the arm that makes it.
+    std::optional<State> calling(const State& s, const DefinednessSite& reached, const State::Posts& posts) const {
+        auto entered = s.entering(reached, posts);
+        for (const auto& [guard, taken] : reached.guards) {
+            if (!entered)
+                return std::nullopt;
+            const auto condition = lower(*guard, *entered);
+            if (!condition)
+                return std::nullopt;
+            entered->suppose(kernel::predicate(*condition, taken));
+        }
+        return entered;
+    }
+
+    bool bind_call(const vir::Call& call, const DefinednessSite& reached, State& s, const State::Posts& posts,
+                   const std::vector<kernel::Type>& parameters, const kernel::Type& result,
+                   std::vector<kernel::Term> args, const std::optional<kernel::Proposition>& post,
+                   const ContractVerification* contract) {
         if (parameters.size() != args.size())
             return false;
+        const vir::Expr& site = *reached.operation;
         std::map<std::uint32_t, std::size_t> positions;
         for (const auto& effect : call.effects)
             if (!positions.contains(effect.version))
@@ -540,19 +527,32 @@ class Auditor {
         s.calls.emplace(site.id.value, s.binders.size());
         s.fresh(result);
         auto value = kernel::Term::variable(kernel::VarIndex{0});
+        std::optional<kernel::Proposition> established;
         if (contract)
-            s.suppose(open(contracts::postcondition_at(*contract, entry, args, value),
-                           contract->postcondition_applications, contracts::state_values(*contract, entry, args, value),
-                           s));
+            established =
+                open(contracts::postcondition_at(*contract, entry, args, value), contract->postcondition_applications,
+                     contracts::state_values(*contract, entry, args, value), s);
         else if (post) {
             auto types = parameters;
             types.push_back(result);
             auto values = args;
             values.push_back(value);
-            s.suppose(contracts::specialize(*post, types, values));
+            established = contracts::specialize(*post, types, values);
         }
+        if (established) {
+            // It holds where the call is made, which each guard decides.
+            for (const auto& [guard, taken] : std::views::reverse(reached.guards)) {
+                const auto condition = lower(*guard, s);
+                if (!condition)
+                    return false;
+                established =
+                    kernel::Proposition::implication(kernel::predicate(*condition, taken), std::move(*established));
+            }
+            s.suppose(std::move(*established));
+        }
+        const auto entered = calling(s, reached, posts);
         for (const auto& effect : call.effects)
-            if (!membership(s, effect.declared, args[effect.argument], site.provenance.range))
+            if (!entered || !membership(*entered, effect.declared, args[effect.argument], site.provenance.range))
                 return false;
         return true;
     }
@@ -562,13 +562,18 @@ class Auditor {
             return false;
         std::vector<const vir::Expr*> sites;
         collect_calls(expr, declarations_, sites);
-        std::vector<std::pair<const vir::Expr*, std::size_t>> posts;
+        State::Posts posts;
         for (const auto* site : sites) {
             if (s.calls.contains(site->id.value))
                 continue;
             const auto& call = std::get<vir::Call>(site->node);
             std::vector<kernel::Term> args;
-            if (!lower_all(call.arguments, s, args))
+            const auto occurrence = site_within(expr, *site);
+            if (!occurrence)
+                return false;
+            const auto& reached = *occurrence;
+            const auto entered = calling(s, reached, posts);
+            if (!entered || !lower_all(call.arguments, s, args))
                 return false;
             if (call.validation) {
                 const auto* refinement = program_.refinement(*call.validation);
@@ -578,8 +583,8 @@ class Auditor {
                                                    {kernel::Term::variable(kernel::VarIndex{1})});
                 auto post = kernel::Proposition::implication(
                     kernel::predicate(kernel::Term::variable(kernel::VarIndex{0}), true), std::move(holds));
-                if (!bind_call(call, *site, s, refinement->parameters, kernel::Type{kernel::kBoolean}, args, post,
-                               nullptr))
+                if (!bind_call(call, reached, s, posts, refinement->parameters, kernel::Type{kernel::kBoolean}, args,
+                               post, nullptr))
                     return false;
                 posts.emplace_back(site, s.events.size() - 1);
             } else if (call.library) {
@@ -587,11 +592,11 @@ class Auditor {
                 if (!summary || summary->parameters.size() != args.size())
                     return false;
                 for (const auto& pre : summary->preconditions)
-                    if (!claim(s, Origin::CallPrecondition, site->provenance.range,
+                    if (!claim(*entered, Origin::CallPrecondition, site->provenance.range,
                                contracts::specialize(pre, summary->parameters, args)))
                         return false;
-                if (!bind_call(call, *site, s, summary->parameters, summary->result, args, summary->postcondition,
-                               nullptr))
+                if (!bind_call(call, reached, s, posts, summary->parameters, summary->result, args,
+                               summary->postcondition, nullptr))
                     return false;
                 if (summary->postcondition)
                     posts.emplace_back(site, s.events.size() - 1);
@@ -602,19 +607,19 @@ class Auditor {
                     return false;
                 const auto& callee = program_.contracts[found->second];
                 if (callee.parameters.size() != args.size() ||
-                    !capability_extents(call, *site, s, *declared->second, callee, args))
+                    !capability_extents(call, *site, *entered, *declared->second, callee, args))
                     return false;
                 for (std::size_t index = 0; index < callee.preconditions.size(); ++index) {
                     auto owed = contracts::specialize(callee.preconditions[index], callee.parameters, args);
                     if (index < callee.precondition_applications.size() &&
                         !callee.precondition_applications[index].applied.empty()) {
-                        State applying = s;
+                        State applying = *entered;
                         owed = open(std::move(owed), callee.precondition_applications[index], args, applying);
                         if (!claim(applying, Origin::CallPrecondition, site->provenance.range, std::move(owed)))
                             return false;
                         continue;
                     }
-                    if (!claim(s, Origin::CallPrecondition, site->provenance.range, std::move(owed)))
+                    if (!claim(*entered, Origin::CallPrecondition, site->provenance.range, std::move(owed)))
                         return false;
                 }
                 const auto recursive = [&](const std::string& symbol) {
@@ -626,11 +631,12 @@ class Auditor {
                 // and descends against the measure of the function it names.
                 if ((recursive(call.callee.usr) ||
                      std::ranges::any_of(call.dispatch, recursive, &vir::SymbolId::usr)) &&
-                    !call_descent(s, *site, *declared->second, callee, args))
+                    !call_descent(*entered, *site, *declared->second, callee, args))
                     return false;
                 const std::size_t before = s.binders.size();
                 std::vector<kernel::Term> passed = args;
-                if (!bind_call(call, *site, s, callee.parameters, callee.result, args, callee.postcondition, &callee))
+                if (!bind_call(call, reached, s, posts, callee.parameters, callee.result, args, callee.postcondition,
+                               &callee))
                     return false;
                 posts.emplace_back(site, s.events.size() - 1);
                 if (program_.characterization(call.callee.usr) != nullptr) {
@@ -649,19 +655,11 @@ class Auditor {
         }
         std::vector<kernel::Proposition> facts;
         for (const auto& site : definedness_sites(expr)) {
-            State before = s;
-            // Remove only propositions from calls that need not execute
-            // before this operation; preserve the order of every binder.
-            for (auto& post : std::views::reverse(posts)) {
-                if (!sequenced_before(site, *post.first)) {
-                    if (post.second >= before.events.size() ||
-                        !std::holds_alternative<kernel::Proposition>(before.events[post.second]))
-                        return false;
-                    before.events.erase(before.events.begin() + static_cast<std::ptrdiff_t>(post.second));
-                }
-            }
-            auto p = definedness_condition(site, [&](const vir::Expr& e) { return lower(e, before); });
-            if (!p || !claim(before, Origin::DefinedBehavior, site.operation->provenance.range, *p))
+            const auto entered = s.entering(site, posts);
+            if (!entered)
+                return false;
+            auto p = definedness_condition(site, [&](const vir::Expr& e) { return lower(e, *entered); });
+            if (!p || !claim(*entered, Origin::DefinedBehavior, site.operation->provenance.range, *p))
                 return false;
             facts.push_back(std::move(*p));
         }

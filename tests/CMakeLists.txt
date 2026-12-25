@@ -1497,6 +1497,7 @@ cppl_add_script_test(negative_comma_propositions negative/comma_propositions.sh 
 # as the value their checked contract characterizes (SPEC.md SPECEXPR-006).
 cppl_add_script_test(e2e_characterized_applications e2e/characterized_applications.sh)
 cppl_add_script_test(negative_characterized_applications negative/characterized_applications.sh)
+cppl_add_script_test(negative_operand_orders negative/operand_orders.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_sum_type_operations e2e/sum_type_operations.sh)
 cppl_add_script_test(negative_sum_type_operations negative/sum_type_operations.sh)
 # Products of unknowns bounded by lemmas the kernel checks (KERNEL.md 12).

@@ -119,6 +119,10 @@ struct DefinednessSite {
 // guards: whether and where one exists, never what it owes on a path.
 [[nodiscard]] std::optional<DefinednessSite> first_definedness_site(const vir::Expr& body, Guarded guarded = nullptr);
 
+// `operation`, which `expression` holds, with the conditions that select it there,
+// as `definedness_sites` lists them for the operations it finds.
+[[nodiscard]] std::optional<DefinednessSite> site_within(const vir::Expr& expression, const vir::Expr& operation);
+
 // Whether C++ sequences the evaluation of `call` before the site's operation:
 // the call is inside one of its operands, or inside a guard that selects it.
 [[nodiscard]] bool sequenced_before(const DefinednessSite& site, const vir::Expr& call);

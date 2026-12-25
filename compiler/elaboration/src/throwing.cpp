@@ -14,10 +14,17 @@ namespace cppl::elaboration::detail {
 
 namespace {
 
-// Visits `expr` and every expression beneath it until `visit` answers true.
+// Visits `expr` and every expression beneath it until `visit` answers true. What
+// an edge without a site evaluates first its other continuation evaluates too,
+// and no exception ends the path it does so on, so only that other one is read.
 bool any_node(const clangbridge::Expr& expr, const std::function<bool(const clangbridge::Expr&)>& visit) {
     if (visit(expr)) {
         return true;
+    }
+    if (const auto* edge = std::get_if<clangbridge::ExceptionalEdge>(&expr.node);
+        edge != nullptr && edge->kind == clangbridge::ExceptionalEdge::Kind::OperandOrder &&
+        edge->operands.size() == 2) {
+        return any_node(edge->operands.front(), visit);
     }
     bool found = false;
     const auto search = [&](const std::vector<clangbridge::Expr>& children) {

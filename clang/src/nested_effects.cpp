@@ -227,10 +227,12 @@ void Walk::ordered_operands(CXCursor assignment, const std::vector<CXCursor>& op
     const bool compound_call = clang_getCursorKind(assignment) == CXCursor_CompoundAssignOperator &&
                                chosen_for(chosen_, operands[1]) == nullptr &&
                                writes_of(unwrapped(operands[1]), unsafe_).has_value();
-    if ((events.size() == right && !compound_call) || yields_already(operands[1])) {
+    const bool designates = std::any_of(events.begin() + static_cast<std::ptrdiff_t>(right), events.end(),
+                                        [](const EffectEvent& event) { return !event.reads; });
+    if ((!designates && !compound_call) || yields_already(operands[1])) {
         return;
     }
-    if (events.size() != right && !integral(clang_getCursorType(operands[1]))) {
+    if (designates && !integral(clang_getCursorType(operands[1]))) {
         refuse("a value assigned to an object whose designation has a side effect, of a type other than an integer, "
                "'bool' or an enumeration, is not modeled; write the effect as a statement of its own");
         return;
@@ -417,7 +419,8 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
             if (!product && chosen_for(chosen_, elements[index]) == nullptr &&
                 integral(clang_getCursorType(elements[index])) && writes_of(unwrapped(elements[index]), unsafe_)) {
                 last = index + 1;
-            } else if (!std::all_of(events.begin() + static_cast<std::ptrdiff_t>(before), events.end(), makes_object) ||
+            } else if (!std::all_of(events.begin() + static_cast<std::ptrdiff_t>(before), events.end(),
+                                    changes_nothing) ||
                        std::any_of(touches_.begin() + static_cast<std::ptrdiff_t>(touched), touches_.end(),
                                    writes_storage)) {
                 last = index;
@@ -570,12 +573,12 @@ void Walk::finish() {
     if (events.empty() || refusal) {
         return;
     }
-    // A braced list formed as a step, or an object made as one, where nothing is
-    // written is a value read where it stands, whatever else the expression
-    // reads; a call made early must write nothing at all.
+    // A braced list formed as a step, an object made as one, or an index read as
+    // one, where nothing is written is a value read where it stands, whatever
+    // else the expression reads; a call made early must write nothing at all.
     const bool calls_early =
         std::ranges::any_of(events, [](const EffectEvent& event) { return event.kind == EffectEvent::Kind::Member; });
-    if (std::ranges::all_of(events, makes_object) && std::ranges::none_of(touches_, writes_storage) &&
+    if (std::ranges::all_of(events, changes_nothing) && std::ranges::none_of(touches_, writes_storage) &&
         !(calls_early && call_refusal_.has_value())) {
         return;
     }
@@ -666,37 +669,29 @@ std::optional<SideEffects> BodyLowering::nested_effects(CXCursor statement, cons
     const CXCursorKind kind = clang_getCursorKind(statement);
     const std::vector<CXCursor> parts = children_of(statement);
     // A condition variable of an `if` or a `switch` is a declaration of one
-    // local, as a declaration statement is.
+    // local, as a declaration statement is. Each of several declarators is
+    // asked about where it is initialized, after those before it (C++
+    // [dcl.decl], BodyLowering::lower_declaration).
     if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {
-        const std::vector<CXCursor> locals_declared =
-            kind == CXCursor_VarDecl ? std::vector<CXCursor>{statement} : parts;
-        std::vector<CXCursor> initializers;
-        for (const CXCursor part : locals_declared) {
-            if (clang_getCursorKind(part) != CXCursor_VarDecl) {
-                continue;
-            }
-            const CXTypeKind declared = clang_getCanonicalType(clang_getCursorType(part)).kind;
-            const CXCursor initializer = clang_Cursor_getVarDeclInitializer(part);
-            if (declared == CXType_LValueReference || declared == CXType_RValueReference ||
-                clang_Cursor_isNull(initializer) != 0) {
-                continue;
-            }
-            initializers.push_back(initializer);
-            if (const std::optional<CXCursor> construction =
-                    provided_construction(given_object(initializer, chosen_arms))) {
-                walk.declared.push_back(*construction);
-            }
+        const CXCursor declared = kind == CXCursor_VarDecl ? statement
+                                  : parts.size() == 1      ? parts.front()
+                                                           : clang_getNullCursor();
+        const CXCursor initializer = clang_getCursorKind(declared) == CXCursor_VarDecl
+                                         ? clang_Cursor_getVarDeclInitializer(declared)
+                                         : clang_getNullCursor();
+        const CXTypeKind type = clang_getCanonicalType(clang_getCursorType(declared)).kind;
+        // A reference to what is there reads nothing; one bound to a temporary
+        // names an object its initializer gives the value of.
+        if (clang_Cursor_isNull(initializer) != 0 ||
+            ((type == CXType_LValueReference || type == CXType_RValueReference) && !is_prvalue(initializer))) {
+            return SideEffects{};
         }
-        if (initializers.size() == 1) {
-            walk.whole = unwrapped(aggregates::copied_value(given_object(initializers.front(), chosen_arms)));
+        if (const std::optional<CXCursor> construction =
+                provided_construction(given_object(initializer, chosen_arms))) {
+            walk.declared.push_back(*construction);
         }
-        for (const CXCursor initializer : initializers) {
-            walk.visit(initializer, Use::Value, Evaluation::Always, false, 0);
-        }
-        if (locals_declared.size() != 1 && !walk.events.empty()) {
-            return reject("a declaration of more than one local with a side effect inside an initializer is not "
-                          "modeled; declare each local on its own");
-        }
+        walk.whole = unwrapped(aggregates::copied_value(given_object(initializer, chosen_arms)));
+        walk.visit(initializer, Use::Value, Evaluation::Always, false, 0);
     } else if (kind == CXCursor_ReturnStmt) {
         const CXCursor returning = returning_from();
         const CXTypeKind result = clang_getCanonicalType(clang_getCursorResultType(returning)).kind;

@@ -5,6 +5,7 @@
 #include "effect_events.hpp"
 #include "lowering.hpp"
 #include "nested_effects.hpp"
+#include "operand_orders.hpp"
 #include "places.hpp"
 #include "statements.hpp"
 #include "unsafe.hpp"
@@ -47,7 +48,8 @@ std::optional<Expr> BodyLowering::lower_loop_condition(CXCursor condition, const
 
 // The effects a full-expression holds, each lowered as its own step in the order
 // listed, then `finish`, which reads what each yielded. A call of it that runs
-// unsafe code and is no step itself may run between any two of them.
+// unsafe code and is no step itself may run between any two of them. An operand
+// C++ may evaluate before a step's call owes what it owes there too.
 std::optional<Expr> BodyLowering::lower_effects(const SideEffects& effects, const Locals& locals, unsigned depth,
                                                 const Branch& finish) {
     return forming(effects.expression, [&]() -> std::optional<Expr> {
@@ -55,13 +57,16 @@ std::optional<Expr> BodyLowering::lower_effects(const SideEffects& effects, cons
         if (!begin_unordered(effects.expression, effects.whole, state, Parts::Steps)) {
             return std::nullopt;
         }
-        return lower_effects_from(effects.events, 0, state, depth, finish);
+        SideEffects steps = effects;
+        steps.early = early_operands(effects, chosen_arms, signature.cxx17_or_later);
+        return beside_early(*this, steps.early, 0, state, depth, lower_effects_from(steps, 0, state, depth, finish));
     });
 }
 
-// Those of `events` from `index` on.
-std::optional<Expr> BodyLowering::lower_effects_from(const std::vector<EffectEvent>& events, std::size_t index,
+// The steps of `effects` from `index` on.
+std::optional<Expr> BodyLowering::lower_effects_from(const SideEffects& effects, std::size_t index,
                                                      const Locals& locals, unsigned depth, const Branch& finish) {
+    const std::vector<EffectEvent>& events = effects.events;
     if (depth > kMaxExpressionDepth) {
         return reject("an expression with side effects inside it nests deeper than the bridge allows");
     }
@@ -69,6 +74,10 @@ std::optional<Expr> BodyLowering::lower_effects_from(const std::vector<EffectEve
         return finish(locals);
     }
     const EffectEvent& event = events[index];
+    const auto next_steps = [&](const Locals& state) {
+        return beside_early(*this, effects.early, index + 1, state, depth + 1,
+                            lower_effects_from(effects, index + 1, state, depth + 1, finish));
+    };
     // What follows the step, which left `left`. A write of an object, and the
     // body of a closure, are ordered as a whole against such calls, so a step
     // that ended the region goes on in it.
@@ -82,7 +91,7 @@ std::optional<Expr> BodyLowering::lower_effects_from(const std::vector<EffectEve
     };
     const auto yield = [&](const Locals& state, Expr value) -> std::optional<Expr> {
         chosen_arms.push_back(ChosenArm{event.cursor, std::nullopt, std::move(value), true, false});
-        std::optional<Expr> rest = lower_effects_from(events, index + 1, state, depth + 1, finish);
+        std::optional<Expr> rest = next_steps(state);
         const bool read = chosen_arms.back().read;
         chosen_arms.pop_back();
         // An element read before a later element's effect must be what the
@@ -200,12 +209,9 @@ std::optional<Expr> BodyLowering::lower_effects_from(const std::vector<EffectEve
             return std::nullopt;
         }
         if (event.kind == EffectEvent::Kind::Discard) {
-            const Branch following = [&](const Locals& after) {
-                return lower_effects_from(events, index + 1, after, depth + 1, finish);
-            };
             return sequence_evaluated(event.cursor, std::move(*value),
                                       anonymous_place("the discarded operand of a comma"), state, invalidated,
-                                      [&](const Locals& owed, const Expr&) { return after_step(owed, following); });
+                                      [&](const Locals& owed, const Expr&) { return after_step(owed, next_steps); });
         }
         // A call computing an index or a braced member is always a step.
         // Other operands that only read storage can yield the read directly.
