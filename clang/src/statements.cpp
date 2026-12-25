@@ -566,6 +566,13 @@ std::optional<SelectedValue> selected_reading(CXCursor statement, const std::vec
     return value ? first_reading(*value, chosen, 0) : std::nullopt;
 }
 
+std::optional<SelectedValue> selected_operand(CXCursor operand, const std::vector<ChosenArm>& chosen) {
+    if (std::optional<SelectedValue> selected = selected_object(given_object(operand, chosen))) {
+        return selected;
+    }
+    return first_reading(operand, chosen, 0);
+}
+
 const ChosenArm* chosen_for(const std::vector<ChosenArm>& chosen, CXCursor selection) {
     const auto at = std::ranges::find_if(
         chosen, [&](const ChosenArm& entry) { return clang_equalCursors(entry.selection, selection) != 0; });

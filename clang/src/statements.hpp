@@ -161,6 +161,10 @@ struct ChosenArm {
 // condition selects it (`selected_object`).
 [[nodiscard]] std::optional<SelectedValue> selected_reading(CXCursor statement, const std::vector<ChosenArm>& chosen);
 
+// The same selection inside `operand`, which is evaluated by itself
+// (operand_orders.cpp).
+[[nodiscard]] std::optional<SelectedValue> selected_operand(CXCursor operand, const std::vector<ChosenArm>& chosen);
+
 // The arms of a value of a class or an array, each tracked member by member,
 // that a condition selects between, `c ? a : b`, seen through the copies and
 // moves C++ defines memberwise (selected_objects.cpp). Such a value is never one

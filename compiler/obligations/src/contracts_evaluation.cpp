@@ -293,28 +293,43 @@ std::expected<void, Failure> Conditions::bind_aggregates(const vir::Expr& expres
         });
 }
 
+Conditions::Scope Conditions::entering(const Scope& scope, const DefinednessSite& site,
+                                       const std::vector<Supposed>& posts) {
+    Scope left = scope;
+    // A supposed proposition binds nothing, so removing one leaves every
+    // binder where it was.
+    for (const Supposed& post : std::views::reverse(posts)) {
+        if (!sequenced_before(site, *post.call)) {
+            left.events.erase(left.events.begin() + static_cast<std::ptrdiff_t>(post.event));
+        }
+    }
+    return left;
+}
+
+std::expected<Conditions::Scope, Failure> Conditions::calling(const Scope& scope, const DefinednessSite& site,
+                                                              const std::vector<Supposed>& posts) const {
+    Scope entered = entering(scope, site, posts);
+    for (const auto& [guard, taken] : site.guards) {
+        auto condition = lower(*guard, entered);
+        if (!condition) {
+            return std::unexpected(condition.error());
+        }
+        entered.events.emplace_back(kernel::predicate(*condition, taken));
+    }
+    return entered;
+}
+
 std::expected<void, Failure> Conditions::owe_definedness(const vir::Expr& expression, Scope& scope,
                                                          const std::vector<Supposed>& posts) {
     std::vector<kernel::Proposition> established;
     for (const DefinednessSite& site : definedness_sites(expression)) {
-        Scope before = scope;
-        std::vector<std::size_t> unsequenced;
-        for (const Supposed& post : posts) {
-            if (!sequenced_before(site, *post.call)) {
-                unsequenced.push_back(post.event);
-            }
-        }
-        // A supposed proposition binds nothing, so removing one leaves
-        // every binder where it was.
-        for (const std::size_t event : std::views::reverse(unsequenced)) {
-            before.events.erase(before.events.begin() + static_cast<std::ptrdiff_t>(event));
-        }
+        const Scope entered = entering(scope, site, posts);
         auto condition = definedness_condition(
-            site, [this, &before](const vir::Expr& term) { return lower(term, before); }, &program_);
+            site, [this, &entered](const vir::Expr& term) { return lower(term, entered); }, &program_);
         if (!condition) {
             return std::unexpected(condition.error());
         }
-        emit(before, Origin::DefinedBehavior, function_.qualified_name, site.operation->provenance.range, *condition,
+        emit(entered, Origin::DefinedBehavior, function_.qualified_name, site.operation->provenance.range, *condition,
              explain(site));
         established.push_back(std::move(*condition));
     }
@@ -344,6 +359,16 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
             }
             arguments.push_back(std::move(*lowered));
         }
+        const auto occurrence = site_within(expression, *site);
+        if (!occurrence) {
+            return fail("call not found in its enclosing expression", site->provenance.range.begin);
+        }
+        const DefinednessSite& reached = *occurrence;
+        const auto on_arm = calling(scope, reached, posts);
+        if (!on_arm) {
+            return std::unexpected(on_arm.error());
+        }
+        const Scope& entered = *on_arm;
         // A validation tests its argument against a refinement's predicate
         // at run time (SPEC.md RUNTIMECHECK-018). Nothing proves what it
         // returns: the path supposes, of a fresh result, that a true one
@@ -355,8 +380,8 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
             if (!tested) {
                 return std::unexpected(tested.error());
             }
-            if (auto supposed = suppose_call(call, *site, {tested->base}, kernel::Type{kernel::kBoolean},
-                                             std::move(arguments), tested->postcondition, scope);
+            if (auto supposed = suppose_call(call, reached, {tested->base}, kernel::Type{kernel::kBoolean},
+                                             std::move(arguments), tested->postcondition, scope, posts);
                 !supposed) {
                 return supposed;
             }
@@ -386,11 +411,11 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
                 return fail("library call argument count differs from its summary", site->provenance.range.begin);
             }
             for (const auto& precondition : summary->preconditions) {
-                emit(scope, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
+                emit(entered, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
                      site->provenance.range, specialize(precondition, summary->parameters, arguments));
             }
-            if (auto supposed = suppose_call(call, *site, summary->parameters, summary->result, std::move(arguments),
-                                             summary->postcondition, scope);
+            if (auto supposed = suppose_call(call, reached, summary->parameters, summary->result, std::move(arguments),
+                                             summary->postcondition, scope, posts);
                 !supposed) {
                 return supposed;
             }
@@ -416,7 +441,7 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
         if (call.arguments.size() != callee.parameters.size()) {
             return fail("call argument count differs from the contract", site->provenance.range.begin);
         }
-        if (auto owed = owe_capabilities(call, callee, arguments, scope, *site); !owed) {
+        if (auto owed = owe_capabilities(call, callee, arguments, entered, *site); !owed) {
             return owed;
         }
         for (std::size_t index = 0; index < callee.preconditions.size(); ++index) {
@@ -425,13 +450,13 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
             // path holds of them (SPEC.md SPECEXPR-006).
             if (index < callee.precondition_applications.size() &&
                 !callee.precondition_applications[index].applied.empty()) {
-                Scope applying = scope;
+                Scope applying = entered;
                 owed = open(std::move(owed), callee.precondition_applications[index], arguments, applying);
                 emit(applying, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
                      site->provenance.range, std::move(owed), precondition_written(callee, index));
                 continue;
             }
-            emit(scope, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
+            emit(entered, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
                  site->provenance.range, std::move(owed), precondition_written(callee, index));
         }
         // A call within the recursion group supposes the callee's contract
@@ -445,14 +470,14 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
         if (std::ranges::find(recursion_, found->second) != recursion_.end() || recursive_dispatch) {
             // The named ranking strictly descends; direct override ranking
             // obligations compose to bound each actual recursive target.
-            if (auto descent = descends_at_call(call, callee, arguments, scope, *site); !descent) {
+            if (auto descent = descends_at_call(call, callee, arguments, entered, *site); !descent) {
                 return descent;
             }
         }
         const std::size_t before = scope.binders.size();
         std::vector<kernel::Term> passed = arguments;
-        if (auto supposed = suppose_call(call, *site, callee.parameters, callee.result, std::move(arguments),
-                                         callee.postcondition, scope, &callee);
+        if (auto supposed = suppose_call(call, reached, callee.parameters, callee.result, std::move(arguments),
+                                         callee.postcondition, scope, posts, &callee);
             !supposed) {
             return supposed;
         }
@@ -519,11 +544,13 @@ std::expected<Conditions::ValidationTest, Failure> Conditions::validation_test(c
                           stated->name, stated->statement};
 }
 
-std::expected<void, Failure> Conditions::suppose_call(const vir::Call& call, const vir::Expr& site,
+std::expected<void, Failure> Conditions::suppose_call(const vir::Call& call, const DefinednessSite& reached,
                                                       const std::vector<kernel::Type>& parameters,
                                                       const kernel::Type& result, std::vector<kernel::Term> arguments,
                                                       const std::optional<kernel::Proposition>& postcondition,
-                                                      Scope& scope, const ContractVerification* callee) {
+                                                      Scope& scope, const std::vector<Supposed>& posts,
+                                                      const ContractVerification* callee) {
+    const vir::Expr& site = *reached.operation;
     std::map<std::uint32_t, std::size_t> post_positions;
     for (const auto& effect : call.effects) {
         if (!post_positions.contains(effect.version))
@@ -563,26 +590,42 @@ std::expected<void, Failure> Conditions::suppose_call(const vir::Call& call, con
     scope.names.emplace(scope.binders.size(), names::of_call(call));
     scope.binders.push_back(result);
     scope.events.emplace_back(result);
+    std::optional<kernel::Proposition> established;
     if (callee != nullptr) {
         // A postcondition applying characterized functions is supposed of the
         // values the path holds of them (SPEC.md SPECEXPR-006).
         const kernel::Term value = kernel::Term::variable(kernel::VarIndex{0});
-        scope.events.emplace_back(open(postcondition_at(*callee, entry, arguments, value),
-                                       callee->postcondition_applications,
-                                       state_values(*callee, entry, arguments, value), scope));
+        established = open(postcondition_at(*callee, entry, arguments, value), callee->postcondition_applications,
+                           state_values(*callee, entry, arguments, value), scope);
     } else if (postcondition.has_value()) {
         std::vector<kernel::Type> binders = parameters;
         binders.push_back(result);
         std::vector<kernel::Term> instantiated = arguments;
         instantiated.push_back(kernel::Term::variable(kernel::VarIndex{0}));
-        scope.events.emplace_back(specialize(*postcondition, binders, instantiated));
+        established = specialize(*postcondition, binders, instantiated);
+    }
+    if (established.has_value()) {
+        // A call C++ does not make establishes nothing.
+        for (const auto& [guard, taken] : std::views::reverse(reached.guards)) {
+            auto condition = lower(*guard, scope);
+            if (!condition) {
+                return std::unexpected(condition.error());
+            }
+            established =
+                kernel::Proposition::implication(kernel::predicate(*condition, taken), std::move(*established));
+        }
+        scope.events.emplace_back(std::move(*established));
     }
     for (const auto& effect : call.effects) {
         const auto required = membership(program_, effect.declared, arguments[effect.argument]);
         if (!required)
             return std::unexpected(required.error());
         if (*required) {
-            emit(scope, Origin::RefinementIntroduction,
+            const auto left = calling(scope, reached, posts);
+            if (!left) {
+                return std::unexpected(left.error());
+            }
+            emit(*left, Origin::RefinementIntroduction,
                  function_.qualified_name + " -> " + refinement_label(effect.declared), site.provenance.range,
                  **required);
         }

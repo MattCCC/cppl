@@ -164,7 +164,7 @@ verified int unconstrained(int n)
 
 CPP
 
-case_of throwing 'thrower(n)' "$(uncharacterized throwing thrower "it may end by an exception, and only a normal return gives an application a value")" <<'CPP'
+case_of throwing 'thrower(n)' "$(uncharacterized throwing thrower "it may end by an exception, or evaluate an operand before a call beside it, and only a normal return gives an application a value")" <<'CPP'
 verified pure int thrower(int n)
     ensures (result == 1)
 {

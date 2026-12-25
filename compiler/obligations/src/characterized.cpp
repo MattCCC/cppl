@@ -229,7 +229,8 @@ std::optional<std::string> own_refusal(const Program& program, const ContractVer
         }
         if (std::holds_alternative<vir::ExceptionalExit>(expression.node) ||
             std::holds_alternative<vir::ExceptionalEdge>(expression.node)) {
-            refused = "it may end by an exception, and only a normal return gives an application a value";
+            refused = "it may end by an exception, or evaluate an operand before a call beside it, and only a normal "
+                      "return gives an application a value";
             return;
         }
         if (std::holds_alternative<vir::UnsafeRegion>(expression.node)) {

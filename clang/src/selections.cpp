@@ -1,7 +1,9 @@
 #include "aggregate_values.hpp"
 #include "cppl/clang/ast.hpp"
+#include "effect_events.hpp"
 #include "lowering.hpp"
 #include "nested_effects.hpp"
+#include "operand_orders.hpp"
 #include "places.hpp"
 #include "statements.hpp"
 #include "sum_types.hpp"
@@ -123,7 +125,8 @@ std::optional<SelectedValue> BodyLowering::selection_to_split(CXCursor statement
 // what holds the selection: C++ does not order a call it makes beside the
 // selection against the condition, so where that call runs unsafe code the
 // condition and what follows it are read as such an expression is
-// (unsafe_calls.cpp).
+// (unsafe_calls.cpp), and what stands beside a selection that calls a function
+// owes what it owes before the call too (operand_orders.cpp).
 std::optional<Expr> BodyLowering::lower_selection(const SelectedValue& selected, CXCursor within, const Branch& replay,
                                                   const Locals& locals, unsigned depth) {
     Locals beside = locals;
@@ -149,8 +152,12 @@ std::optional<Expr> BodyLowering::lower_selection(const SelectedValue& selected,
             return lowered;
         };
     };
-    return lower_condition(selected.condition, route(selected.when_true), route(selected.when_false), beside, depth + 1,
-                           false, selected.sequenced);
+    std::optional<Expr> routes =
+        lower_condition(selected.condition, route(selected.when_true), route(selected.when_false), beside, depth + 1,
+                        false, selected.sequenced);
+    const SideEffects selecting{{EffectEvent{EffectEvent::Kind::Value, selected.selection}}, within};
+    return beside_early(*this, early_operands(selecting, chosen_arms, signature.cxx17_or_later), 0, locals, depth,
+                        std::move(routes));
 }
 
 } // namespace cppl::clangbridge::detail

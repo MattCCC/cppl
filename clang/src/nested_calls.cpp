@@ -6,6 +6,8 @@
 #include "effect_events.hpp"
 #include "effect_walk.hpp"
 #include "nested_effects.hpp"
+#include "places.hpp"
+#include "returning_calls.hpp"
 #include "sequences.hpp"
 #include "statements.hpp"
 
@@ -195,49 +197,83 @@ bool Walk::made_already(CXCursor element) const {
     });
 }
 
+namespace {
+
+// What a subscript selects from and at which index: an element of an array, of
+// a modeled sequence, or of what a pointer designates, `*(p + i)` being `p[i]`.
+struct Subscript {
+    CXCursor base = clang_getNullCursor();
+    CXCursor index = clang_getNullCursor();
+    bool pointed = false;
+};
+
+std::optional<Subscript> subscript_of(CXCursor cursor, const std::vector<CXCursor>& children) {
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    if (kind == CXCursor_ArraySubscriptExpr && children.size() == 2) {
+        return Subscript{children[0], children[1], !is_array(clang_getCursorType(unwrapped(children[0])))};
+    }
+    if (kind == CXCursor_CallExpr) {
+        const std::optional<SequenceCall> subscript = sequence_call(cursor);
+        if (subscript && !subscript->constructor && subscript->name == "operator[]" &&
+            subscript->arguments.size() == 1 && clang_Cursor_isNull(subscript->object) == 0) {
+            return Subscript{subscript->object, subscript->arguments.front(), false};
+        }
+    }
+    if (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref &&
+        children.size() == 1) {
+        const CXCursor sum = unwrapped(children.front());
+        const std::vector<CXCursor> operands = bridge::children_of(sum);
+        if (clang_getCursorKind(sum) == CXCursor_BinaryOperator && operands.size() == 2 &&
+            clang_getCursorBinaryOperatorKind(sum) == CXBinaryOperator_Add) {
+            const std::size_t index = integral(clang_getCursorType(operands[0])) ? 0 : 1;
+            return Subscript{operands[1 - index], operands[index], true};
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 // `a[i]` evaluates `a` before `i` (C++17 [expr.sub]), and an operator[]
 // written as one its operands in that order ([over.match.oper]). A call
 // computing the index that writes what it is handed is lowered as a step of
 // its own, after the object, and the subscript reads the element at the value
 // it returned. The object is formed where the statement is, after that step,
 // so one that names storage the call writes is refused.
+//
+// An index whose computation may not return is such a step too, though it
+// writes nothing: its bound is owed before the statement, and what else the
+// expression evaluates may come first (operand_orders.hpp).
 bool Walk::indexed(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
                    unsigned depth) {
-    if (!ordered_assignment_ || evaluation != Evaluation::Always) {
+    const std::optional<Subscript> subscript =
+        evaluation == Evaluation::Always ? subscript_of(cursor, children) : std::nullopt;
+    if (!subscript) {
         return false;
     }
-    CXCursor base = clang_getNullCursor();
-    CXCursor index = clang_getNullCursor();
-    const CXCursorKind kind = clang_getCursorKind(cursor);
-    if (kind == CXCursor_ArraySubscriptExpr && children.size() == 2 &&
-        is_array(clang_getCursorType(unwrapped(children[0])))) {
-        base = children[0];
-        index = children[1];
-    } else if (kind == CXCursor_CallExpr) {
-        if (const std::optional<SequenceCall> subscript = sequence_call(cursor);
-            subscript && !subscript->constructor && subscript->name == "operator[]" &&
-            subscript->arguments.size() == 1 && clang_Cursor_isNull(subscript->object) == 0) {
-            base = subscript->object;
-            index = subscript->arguments.front();
-        }
-    }
-    if (clang_Cursor_isNull(base) != 0) {
+    const CXCursor computed = unwrapped(subscript->index);
+    // A lambda's call, a write and a comma are steps of their own already.
+    if (chosen_for(chosen_, computed) != nullptr || closure_call(computed).has_value() || yields_already(computed)) {
         return false;
     }
-    const CXCursor computed = unwrapped(index);
-    // A lambda's call is a step of its own already (lambda_call).
-    if (clang_getCursorKind(computed) != CXCursor_CallExpr || chosen_for(chosen_, computed) != nullptr ||
-        closure_call(computed).has_value() || !writes_of(computed, unsafe_).has_value()) {
+    const bool writes = clang_getCursorKind(computed) == CXCursor_CallExpr && writes_of(computed, unsafe_).has_value();
+    if (writes ? !ordered_assignment_ || subscript->pointed
+               : constant_index_of(subscript->index).has_value() || !may_not_return(computed)) {
         return false;
     }
-    const std::size_t id = commas_++;
-    here_.commas.emplace_back(id, 0);
+    if (ordered_assignment_) {
+        here_.commas.emplace_back(commas_++, 0);
+    }
     const std::size_t first = touches_.size();
-    visit(base, Use::Other, evaluation, early, depth + 1);
+    visit(subscript->base, Use::Other, evaluation, early, depth + 1);
     const std::size_t based = touches_.size();
-    here_.commas.back().second = 1;
-    visit(index, Use::Value, evaluation, early, depth + 1);
-    here_.commas.pop_back();
+    if (ordered_assignment_) {
+        here_.commas.back().second = 1;
+    }
+    visit(subscript->index, Use::Value, evaluation, early, depth + 1);
+    if (ordered_assignment_) {
+        here_.commas.pop_back();
+    }
     for (std::size_t read = first; read < based; ++read) {
         for (std::size_t written = based; written < touches_.size(); ++written) {
             if (touches_[written].call.has_value() && touches_[written].key == touches_[read].key) {
@@ -248,7 +284,7 @@ bool Walk::indexed(CXCursor cursor, const std::vector<CXCursor>& children, Evalu
             }
         }
     }
-    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed});
+    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed, false, !writes});
     return true;
 }
 

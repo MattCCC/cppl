@@ -975,8 +975,8 @@ struct BodyLowering {
     // where it stands.
     std::optional<Expr> lower_effects(const SideEffects& effects, const Locals& locals, unsigned depth,
                                       const Branch& finish);
-    std::optional<Expr> lower_effects_from(const std::vector<EffectEvent>& events, std::size_t index,
-                                           const Locals& locals, unsigned depth, const Branch& finish);
+    std::optional<Expr> lower_effects_from(const SideEffects& effects, std::size_t index, const Locals& locals,
+                                           unsigned depth, const Branch& finish);
     // A loop's condition, its side effects lowered first; `next` follows the loop.
     std::optional<Expr> lower_loop_condition(CXCursor condition, const Continuation& next, const Branch& when_true,
                                              const Branch& when_false, const Locals& locals, unsigned depth);

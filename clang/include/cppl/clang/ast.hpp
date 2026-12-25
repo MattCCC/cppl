@@ -527,9 +527,15 @@ struct ThrowingSite {
 // there, the latest declared first, then the exception leaving the function.
 // Elaboration keeps only the normal continuation where every site is a call
 // of a function shown not to end by an exception.
+//
+// OperandOrder represents a choice C++ leaves open, with no throwing sites.
+// the second continuation evaluates one operand of a full-expression before the
+// calls beside it and ends there (SPEC.md EXPR-002, clang/src/operand_orders.cpp).
 struct ExceptionalEdge {
+    enum class Kind : std::uint8_t { Exception, OperandOrder };
     std::vector<ThrowingSite> sites;
-    std::vector<Expr> operands; // normal continuation, exceptional continuation
+    std::vector<Expr> operands; // normal continuation, alternative continuation
+    Kind kind = Kind::Exception;
 };
 
 struct Unsupported {

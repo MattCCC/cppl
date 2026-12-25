@@ -9,6 +9,7 @@
 #include "cppl/source/representation.hpp"
 #include "decompositions.hpp"
 #include "defaulted_members.hpp"
+#include "effect_events.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinement_scope.hpp"
@@ -658,6 +659,27 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     if (clang_getCursorKind(declaration) != CXCursor_VarDecl) {
         return reject("only variable declarations are modeled inside a verified body; found '" +
                       take(clang_getCursorKindSpelling(clang_getCursorKind(declaration))) + "'");
+    }
+    // Each init-declarator is a separate full-expression ([dcl.decl]).
+    // The statement walk handles a single declaration. For several, start
+    // each walk with the versions left by the preceding initializer.
+    if (declared.size() > 1) {
+        const auto replay = [&](const Locals& state) {
+            return lower_declaration(declared, index, next, state, depth + 1);
+        };
+        const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+        if (!signature.clause && clang_Cursor_isNull(initializer) == 0) {
+            if (const auto selected = selected_operand(initializer, chosen_arms)) {
+                return lower_selection(*selected, declaration, replay, locals, depth);
+            }
+        }
+        const auto effects = nested_effects(declaration, locals);
+        if (!effects) {
+            return std::nullopt;
+        }
+        if (!effects->events.empty()) {
+            return lower_effects(*effects, locals, depth, replay);
+        }
     }
     // An invariant the loop lowering did not take is never read as a
     // statement of the body: that would drop it without a word. Nor is a

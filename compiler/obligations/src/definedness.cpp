@@ -281,28 +281,57 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
     own_sites(expression, guards, sites, guarded);
 }
 
-bool contains(const vir::Expr& root, const vir::Expr& target) {
-    if (&root == &target) {
+// Whether `operation` stands in `expression`; `guards` then ends with the
+// conditions that select it there, as `collect` reads them.
+bool selects(const vir::Expr& expression, const vir::Expr& operation, Guards& guards) {
+    if (&expression == &operation) {
         return true;
+    }
+    const auto* choice = std::get_if<vir::Conditional>(&expression.node);
+    const auto* binary = std::get_if<vir::Binary>(&expression.node);
+    const bool chooses = choice != nullptr && choice->operands.size() == 3;
+    const bool joins = binary != nullptr && (binary->op == vir::BinaryOp::And || binary->op == vir::BinaryOp::Or) &&
+                       binary->operands.size() == 2 && binary->operands[0].type.is_boolean();
+    if (chooses || joins) {
+        const std::vector<vir::Expr>& operands = chooses ? choice->operands : binary->operands;
+        if (selects(operands[0], operation, guards)) {
+            return true;
+        }
+        guards.emplace_back(&operands[0], chooses || binary->op == vir::BinaryOp::And);
+        if (selects(operands[1], operation, guards)) {
+            return true;
+        }
+        guards.back().second = false;
+        if (chooses && selects(operands[2], operation, guards)) {
+            return true;
+        }
+        guards.pop_back();
+        return false;
     }
     return std::visit(
         [&](const auto& node) {
-            if constexpr (requires { node.operands; }) {
-                for (const vir::Expr& operand : node.operands) {
-                    if (contains(operand, target)) {
-                        return true;
-                    }
-                }
-            } else if constexpr (requires { node.arguments; }) {
-                for (const vir::Expr& argument : node.arguments) {
-                    if (contains(argument, target)) {
-                        return true;
-                    }
-                }
+            const auto within = [&](const std::vector<vir::Expr>& children) {
+                return std::ranges::any_of(children,
+                                           [&](const vir::Expr& child) { return selects(child, operation, guards); });
+            };
+            bool found = false;
+            if constexpr (requires { node.extent; }) {
+                found = within(node.extent);
             }
-            return false;
+            if constexpr (requires { node.operands; }) {
+                found = found || within(node.operands);
+            }
+            if constexpr (requires { node.arguments; }) {
+                found = found || within(node.arguments);
+            }
+            return found;
         },
-        root.node);
+        expression.node);
+}
+
+bool contains(const vir::Expr& root, const vir::Expr& target) {
+    Guards ignored;
+    return selects(root, target, ignored);
 }
 
 std::unexpected<Failure> malformed(const vir::Expr& expression) {
@@ -376,6 +405,14 @@ std::optional<DefinednessSite> first_definedness_site(const vir::Expr& body, Gua
             return found;
         },
         body.node);
+}
+
+std::optional<DefinednessSite> site_within(const vir::Expr& expression, const vir::Expr& operation) {
+    DefinednessSite site{.operation = &operation, .guards = {}};
+    if (!selects(expression, operation, site.guards)) {
+        return std::nullopt;
+    }
+    return site;
 }
 
 bool sequenced_before(const DefinednessSite& site, const vir::Expr& call) {

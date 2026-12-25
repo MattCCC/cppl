@@ -80,6 +80,7 @@ add_library(cppl_clang STATIC
     src/nested_calls.cpp
     src/nested_effects.cpp
     src/object_parts.cpp
+    src/operand_orders.cpp
     src/objective_c.cpp
     src/out_parameters.cpp
     src/passed_objects.cpp
@@ -109,6 +110,7 @@ add_library(cppl_clang STATIC
     src/refinements.cpp
     src/refused_casts.cpp
     src/refused_constructs.cpp
+    src/returning_calls.cpp
     src/resource_admission.cpp
     src/resource_advances.cpp
     src/resource_arrays.cpp

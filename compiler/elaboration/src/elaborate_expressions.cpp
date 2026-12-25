@@ -731,13 +731,15 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
     // A statement that may end by an exception (SPEC.md Annex K.2). Where
     // every site is a call of a function shown not to end by one, only the
     // normal continuation is kept; otherwise both, each a path of its own.
-    // Nothing is pruned where no such showing was asked for.
+    // Nothing is pruned where no such showing was asked for. An edge without a
+    // site is a choice C++ leaves open, so neither path is dropped (EXPR-002).
     if (const auto* edge = std::get_if<clangbridge::ExceptionalEdge>(&expr.node)) {
-        if (edge->operands.size() != 2 || edge->sites.empty()) {
+        const bool order = edge->kind == clangbridge::ExceptionalEdge::Kind::OperandOrder;
+        if (edge->operands.size() != 2 || edge->sites.empty() != order) {
             failure_ = Failure{"malformed exceptional edge", expr.location};
             return std::nullopt;
         }
-        if (shown_ && std::ranges::all_of(edge->sites, [&](const clangbridge::ThrowingSite& site) {
+        if (shown_ && !order && std::ranges::all_of(edge->sites, [&](const clangbridge::ThrowingSite& site) {
                 return shown_(site.callee_usr);
             })) {
             return convert(edge->operands[0]);

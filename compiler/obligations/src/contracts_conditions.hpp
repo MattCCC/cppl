@@ -13,7 +13,9 @@
 #include "cppl/source/refinement_index.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
+#include "definedness.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
 
@@ -117,9 +119,9 @@ kernel::Proposition close(const ContractVerification& function, const ReturnPath
 //
 // A guard that decides a local names it and the conditional it denotes there.
 struct Step {
-    const vir::Expr* value;
-    const vir::PlaceVersion* binding; // null for a guard
-    bool positive;                    // the guard's outcome on this path
+    const vir::Expr* value = nullptr;
+    const vir::PlaceVersion* binding = nullptr; // null for a guard
+    bool positive = false;                      // the guard's outcome on this path
     const vir::PlaceVersion* decided = nullptr;
     const vir::Expr* conditional = nullptr;
 };
@@ -299,6 +301,16 @@ class Conditions {
         std::size_t event;
     };
 
+    // `scope` without the postconditions of `posts` that belong to calls C++
+    // does not sequence before `site`, one operation of the expression that
+    // makes them: each may run after it, and need not return (SPEC.md EXPR-002).
+    static Scope entering(const Scope& scope, const DefinednessSite& site, const std::vector<Supposed>& posts);
+
+    // The same for a call, with what the conditions selecting it within the
+    // expression decide: C++ makes it on that arm alone (SPEC.md EXPR-015).
+    [[nodiscard]] std::expected<Scope, Failure> calling(const Scope& scope, const DefinednessSite& site,
+                                                        const std::vector<Supposed>& posts) const;
+
     // Every operation the expression evaluates whose behavior C++ defines only
     // under a condition owes that condition on this path (SPEC.md ARITH-009,
     // DEFINEDBEHAVIOR-001 to DEFINEDBEHAVIOR-003). It is owed under what the
@@ -312,6 +324,9 @@ class Conditions {
     std::expected<void, Failure> owe_definedness(const vir::Expr& expression, Scope& scope,
                                                  const std::vector<Supposed>& posts);
 
+    // What a call owes where it begins, and of what it leaves, is owed under the
+    // same: the arguments are evaluated before it, and another operand's call may
+    // run after it.
     std::expected<void, Failure> evaluate_calls(const vir::Expr& expression, Scope& scope,
                                                 std::vector<Supposed>& posts);
 
@@ -336,10 +351,12 @@ class Conditions {
     // from the erased parameter type. `postcondition` is stated over the
     // parameters and then the result, and, given `callee` stating entry values,
     // over the arguments' values before the call first (SPEC.md 11.4).
-    std::expected<void, Failure> suppose_call(const vir::Call& call, const vir::Expr& site,
+    // What the call at `reached` establishes is supposed on the arm that makes it.
+    std::expected<void, Failure> suppose_call(const vir::Call& call, const DefinednessSite& reached,
                                               const std::vector<kernel::Type>& parameters, const kernel::Type& result,
                                               std::vector<kernel::Term> arguments,
                                               const std::optional<kernel::Proposition>& postcondition, Scope& scope,
+                                              const std::vector<Supposed>& posts,
                                               const ContractVerification* callee = nullptr);
 
     std::expected<void, Failure> walk(const vir::Expr& expression, Scope scope, std::vector<Active>& loops);
