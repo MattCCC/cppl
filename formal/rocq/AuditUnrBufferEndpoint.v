@@ -3,6 +3,7 @@
    source_host does in a member call. Every answer must be "Closed under the
    global context". *)
 From CppL Require NativeUnrBufferStarts NativeUnrKernelMembers NativeUnrBufferJoin NativeUnrBufferCalls.
+From CppL Require NativeUnrBufferEndpoint.
 
 Print Assumptions NativeUnrBufferStarts.names_may_repeat.
 Print Assumptions NativeUnrKernelMembers.table_of_layout.
@@ -23,3 +24,6 @@ Print Assumptions NativeUnrBufferCalls.deed_back.
 Print Assumptions NativeUnrBufferCalls.constructor_back.
 Print Assumptions NativeUnrBufferCalls.entered_led.
 Print Assumptions NativeUnrBufferCalls.lacking_amiss.
+Print Assumptions NativeUnrBufferEndpoint.from_steps.
+Print Assumptions NativeUnrBufferEndpoint.starts_from_steps.
+Print Assumptions NativeUnrBufferEndpoint.calls_from_steps.
