@@ -636,7 +636,7 @@ library-destruction-elements	clang/src/library_destruction.cpp	return owning->al
 library-destruction-owned	clang/src/library_destruction.cpp	return runs(owned) || (owned.kind == CXType_Record && deletes_by_program(owned));	return owned.kind == CXType_Record && deletes_by_program(owned);	^negative_struct_values$
 asserting-attribute-type	clang/src/asserting_attributes.cpp	.ends_with("__attribute__((noreturn))")	.starts_with("__attribute__((noreturn))")	^negative_verified_functions$
 assumed-storage-restrict-object	clang/src/asserting_attributes.cpp	if (restrict_qualified(declaration) || 	if (	^negative_assumed_storage$
-assumed-storage-restrict-parameter	clang/src/asserting_attributes.cpp	 || std::ranges::any_of(parameters_of(declaration), restrict_qualified)		^negative_assumed_storage$
+assumed-storage-restrict-parameter	clang/src/asserting_attributes.cpp	 || std::ranges::any_of(parameters_of(declaration), restrict_qualified)	 || false	^negative_assumed_storage$
 assumed-storage-restrict-body	clang/src/assumed_storage.cpp	if (restrict_qualified(declaration)) {	if (false && restrict_qualified(declaration)) {	^negative_assumed_storage$
 assumed-storage-better-alignment	clang/src/assumed_storage.cpp	return own > 0 && clang_Type_getAlignOf(designated) > own;	return own < 0 && clang_Type_getAlignOf(designated) > own;	^negative_assumed_storage$
 assumed-storage-any-other-alignment	clang/src/assumed_storage.cpp	return own > 0 && clang_Type_getAlignOf(designated) > own;	return own > 0 && clang_Type_getAlignOf(designated) != own;	^negative_assumed_storage$
