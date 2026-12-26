@@ -4452,6 +4452,18 @@ are recorded in the trust report, in the text section
 version 2 (TCB-POLICY-003). Without a profile nothing is read or written for
 it, and the JSON report stays version 1 (MSP-004).
 
+For a profile link with multiple source inputs, the driver checks the
+definitions the linker may merge before deciding the claim (MEM-043).
+It asks Clang for textual LLVM IR of each runtime input at `-O1` with
+LLVM passes disabled so that inline bodies are visible. It relies on
+Clang to represent the definitions of those inputs and on `UnitCode`
+and `Meanings` to preserve the relevant operations, constants, linkage
+and exception handling when comparing them. The check rejects an
+unreadable module, a driver answer over 4 MiB or a shared definition
+without equal meanings. A comparison supplies no proof of memory safety.
+It covers the source units of that command. Separate object links use
+the implementation binding checks of section 31.
+
 The claim is one of Checked memory safety, Conditional, Unchecked and Rejected
 (MSP-038), and is the weakest of what each runtime-bearing definition, each
 dependency declared in the domain and each exclusion establishes: a part is
