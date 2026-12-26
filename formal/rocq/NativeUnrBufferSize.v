@@ -8,6 +8,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrBufferJoin NativeUnrKernelMembers NativeUnrBufferCalls NativeUnrBufferEndpoint
   NativeUnrBufferSteps NativeUnrBufferReturn.
 From CppL Require NativeUnrRun NativeUnrBufferBound NativeUnrSource NativeUnrLibrary.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -46,9 +47,9 @@ Proof. vm_compute. reflexivity. Qed.
 
 Theorem size_certified : forall i sigma p k K own h G,
   tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke 89 [RLoc p] k) K (view F own h)) ->
-  accounts own G -> whole own p = true -> certified i sigma (Pending 89 [RLoc p] k K own h).
+  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> certified i sigma (Pending 89 [RLoc p] k K own h).
 Proof.
-  intros i sigma p k K own h G T Le A W.
+  intros i sigma p k K own h G T Le A Tags W.
   set (m := Pending 89 [RLoc p] k K own h).
   set (E := allocator (environment i)).
   destruct (held_cell E own h p T W) as [Missing|(t & g & data & xs & cap & B & Vec)].
@@ -72,7 +73,7 @@ Proof.
       rewrite size_marked, (proj1 B). cbn [size_mark Marks.mark_role].
       rewrite header_parts_header, Nat2Z.id. reflexivity. }
     refine (normal_return i sigma m gs ns h (HVal (VSize (List.length xs))) (RVal (VSize (List.length xs)))
-      own h _ Safe _ T _ _).
+      own h _ Safe _ T Tags _ _).
     + unfold started_at. fold E. rewrite Joint. exact Run.
     + fold E. rewrite Joint. cbn [j_back]. rewrite Hand. reflexivity.
     + apply (unchanged_grants i sigma m G Le A). unfold Marks.mark_begins. change (Marks.mark_begins marks 89 = false).
@@ -88,19 +89,19 @@ Qed.
    smaller obligation. No client call is excluded from the host. *)
 Definition other_members := forall i sigma m G, p_index m <> 89%positive ->
   owed i -> fit (environment i) -> tidy (allocator (environment i)) (p_held m) (p_store m) ->
-  led i G (sigma,call_site m) -> accounts (p_held m) G ->
+  led i G (sigma,call_site m) -> accounts (p_held m) G -> tags (p_held m) (call_site m) ->
   join (p_held m) (p_index m) (p_args m) = JMember -> certified i sigma m.
 
 Theorem with_size : other_members -> members.
 Proof.
-  intros Rest i sigma [j args k K own h] G Owed Fit T Le A J.
+  intros Rest i sigma [j args k K own h] G Owed Fit T Le A Tags J.
   destruct (Pos.eq_dec j 89) as [->|Ne].
   - cbn [p_index p_args p_held] in J. unfold join in J. rewrite size_marked in J.
     destruct args as [|[v|p|p] rest]; try discriminate J.
     + destruct (whole own p) eqn:Wh; [|discriminate J].
-      destruct rest as [|x [|y rest]]; try discriminate J. exact (size_certified i sigma p k K own h G T Le A Wh).
+      destruct rest as [|x [|y rest]]; try discriminate J. exact (size_certified i sigma p k K own h G T Le A Tags Wh).
     + destruct (whole own p); discriminate J.
-  - exact (Rest i sigma (Pending j args k K own h) G Ne Owed Fit T Le A J).
+  - exact (Rest i sigma (Pending j args k K own h) G Ne Owed Fit T Le A Tags J).
 Qed.
 Theorem after_size : other_members -> stays -> m7 host.
 Proof. intros Rest. exact (from_members (with_size Rest)). Qed.

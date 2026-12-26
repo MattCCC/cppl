@@ -12,6 +12,7 @@ From CppL Require Import NativeUnrBufferClient NativeUnrBufferSimple.
 From CppL Require Import NativeCxxHeapLogic NativeUnrBufferReply NativeUnrBufferIndex.
 From CppL Require Import NativeCxxInteger NativeKernelFrameBuffer NativeUnrBufferEnd NativeUnrBufferFailure.
 From CppL Require NativeUnrRun NativeUnrBufferBound NativeUnrSource NativeUnrLibrary.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -108,7 +109,7 @@ Qed.
 Theorem reserve_certified : handles 95.
 Proof.
   intros own args Shape. inversion Shape as [| | |p n Wh| | ]; subst.
-  intros i sigma k K h G Owed Fit T Le A.
+  intros i sigma k K h G Owed Fit T Le A Tags.
   set (m := Pending 95 [RLoc p;n] k K own h). set (E := allocator (environment i)).
   destruct (held_cell E own h p T Wh) as [Missing|(t & g & data & xs & cap & B & Vec)].
   { apply lost_call. exact (reserve_missing i _ _ _ _ Missing). }
@@ -149,12 +150,18 @@ Proof.
   destruct res as [r|x].
   - destruct Post as (-> & _ & K' & Lib).
     refine (normal_return i sigma m gs ns h' (HVal VUnit) (RVal VUnit) own h'
-      Start Safe _ (conj K' Names) Rest _).
+      Start Safe _ (conj K' Names) _ Rest _).
     + fold E. rewrite Joint. reflexivity.
+    + pose proof (view_buffer E own _ _ _ _ _ _ _ Ow B) as L. specialize (Lib 0).
+      rewrite (library_reserve_count P _ _ n l z 0 (Read 0)),
+        (library_reserve P _ _ _ _ _ _ _ L (count_word z)) in Lib.
+      destruct (serve _ _ _ _); [discriminate|]. refine (tagged_return _ _ _ _ _ Lib _).
+      exact (tagged_update _ _ _ _ _ _ _ Tags Ow L).
     + apply Back. rewrite (reserve_current i _ _ _ _ _ _ _ Empty (view_buffer E own _ _ _ _ _ _ _ Ow B) Vec).
       exact (Lib 0).
-  - destruct Post as (_ & K' & _ & Lib).
-    refine (raised_return i sigma m gs ns h' x Start Safe (fun _ => Denied) (conj K' Names) Rest _).
+  - destruct Post as (_ & K' & Mem & Lib).
+    refine (raised_return i sigma m gs ns h' x Start Safe (fun _ => Denied) (conj K' Names) _ Rest _).
+    { cbn [m p_held]. rewrite Mem. exact Tags. }
     apply Back. rewrite (reserve_current i _ _ _ _ _ _ _ Empty (view_buffer E own _ _ _ _ _ _ _ Ow B) Vec).
     exact (Lib 0).
 Qed.

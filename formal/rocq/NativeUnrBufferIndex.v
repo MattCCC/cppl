@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrBufferSteps NativeUnrBufferReturn NativeUnrBufferSize.
 From CppL Require Import NativeUnrBufferClient NativeUnrBufferSimple NativeCxxHeapLogic.
 From CppL Require NativeUnrRun NativeUnrBufferBound NativeUnrSource NativeUnrLibrary.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -95,9 +96,9 @@ Qed.
 
 Theorem index_certified : forall i sigma p n k K own h G,
   tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke 93 [RLoc p;n] k) K (view F own h)) ->
-  accounts own G -> whole own p = true -> certified i sigma (Pending 93 [RLoc p;n] k K own h).
+  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> certified i sigma (Pending 93 [RLoc p;n] k K own h).
 Proof.
-  intros i sigma p n k K own h G T Le A W.
+  intros i sigma p n k K own h G T Le A Tags W.
   set (m := Pending 93 [RLoc p;n] k K own h). set (E := allocator (environment i)).
   destruct (held_cell E own h p T W) as [Missing|(t & g & data & xs & cap & B & Vec)].
   { apply lost_call. exact (index_missing i _ _ _ _ Missing). }
@@ -125,10 +126,11 @@ Proof.
   { unfold joint_of, m. cbn [p_held p_store p_index p_args]. unfold member.
     rewrite index_marked, (proj1 B). cbn [index_mark Marks.mark_role].
     rewrite header_parts_header, Nat2Z.id, <- Count. reflexivity. }
-  refine (normal_return i sigma m gs ns h' r (RLoc (Place (root p) (Some g) [PIdx j])) own h' _ Safe _ _ _ _).
+  refine (normal_return i sigma m gs ns h' r (RLoc (Place (root p) (Some g) [PIdx j])) own h' _ Safe _ _ _ _ _).
   - unfold started_at. fold E. rewrite Joint. exact Run.
   - fold E. rewrite Joint. cbn [j_back]. rewrite Hand. reflexivity.
   - split; [exact (kept_seen E own _ _ Same (proj1 T))|]. rewrite (proj1 Same). exact (proj2 T).
+  - rewrite (view_same own h h' Same). exact Tags.
   - apply (unchanged_grants i sigma m G Le A). vm_compute. reflexivity.
   - rewrite (view_same own h h' Same). apply Back. reflexivity.
 Qed.
@@ -137,18 +139,18 @@ Qed.
 Definition handles (j : positive) := forall own args, remaining own j args ->
   forall i sigma k K h G, owed i -> fit (environment i) -> tidy (allocator (environment i)) own h ->
   led i G (sigma,Running (Invoke j args k) K (view F own h)) -> accounts own G ->
-  certified i sigma (Pending j args k K own h).
+  tagged own (memory (view F own h)) -> certified i sigma (Pending j args k K own h).
 
 Theorem after_index : handles 83 -> handles 88 -> handles 95 -> handles 96 -> handles 97 ->
   stays -> m7 host.
 Proof.
   intros BuildIt EndIt ReserveIt CopyIt MoveIt. apply after_simple.
-  intros i sigma [j args k K own h] G R Owed Fit T Le A.
+  intros i sigma [j args k K own h] G R Owed Fit T Le A Tags.
   cbn [p_held p_index p_args] in R. destruct R.
-  - exact (BuildIt _ _ (Build _ _ H H0) i sigma k K h G Owed Fit T Le A).
-  - exact (EndIt _ _ (DestroyBuffer _ _ H) i sigma k K h G Owed Fit T Le A).
-  - exact (index_certified i sigma p n k K own h G T Le A H).
-  - exact (ReserveIt _ _ (ReserveBuffer _ _ _ H) i sigma k K h G Owed Fit T Le A).
-  - exact (CopyIt _ _ (PushCopy _ _ _ H H0) i sigma k K h G Owed Fit T Le A).
-  - exact (MoveIt _ _ (PushMove _ _ _ H) i sigma k K h G Owed Fit T Le A).
+  - exact (BuildIt _ _ (Build _ _ H H0) i sigma k K h G Owed Fit T Le A Tags).
+  - exact (EndIt _ _ (DestroyBuffer _ _ H) i sigma k K h G Owed Fit T Le A Tags).
+  - exact (index_certified i sigma p n k K own h G T Le A Tags H).
+  - exact (ReserveIt _ _ (ReserveBuffer _ _ _ H) i sigma k K h G Owed Fit T Le A Tags).
+  - exact (CopyIt _ _ (PushCopy _ _ _ H H0) i sigma k K h G Owed Fit T Le A Tags).
+  - exact (MoveIt _ _ (PushMove _ _ _ H) i sigma k K h G Owed Fit T Le A Tags).
 Qed.

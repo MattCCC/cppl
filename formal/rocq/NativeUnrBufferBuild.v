@@ -11,6 +11,7 @@ From CppL Require Import NativeUnrBufferClient NativeUnrBufferSimple.
 From Stdlib Require Import ListDec.
 From CppL Require Import NativeCxxHeapLogic NativeUnrBufferAnswers NativeUnrBufferIndex.
 From CppL Require NativeUnrRun NativeUnrBufferBound NativeUnrSource NativeUnrLibrary.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -106,7 +107,7 @@ Qed.
 Theorem build_certified : handles 83.
 Proof.
   intros own args Shape. inversion Shape as [p Wh Ow| | | | | ]; subst.
-  intros i sigma k K h G Owed Fit T Le A.
+  intros i sigma k K h G Owed Fit T Le A Tags.
   set (m := Pending 83 [RLoc p] k K own h). set (E := allocator (environment i)).
   assert (Beg : Marks.mark_begins marks 83 = true) by (vm_compute; reflexivity).
   destruct (may_start G p (view F own h)) as [((g & c & L) & One & Free)|Bad].
@@ -123,9 +124,14 @@ Proof.
   { unfold joint_of, m. cbn [p_held p_store p_index p_args]. unfold member.
     rewrite birth_marked, L. reflexivity. }
   refine (normal_return i sigma m gs [] h (HVal v) (RVal VUnit) (also own (root p)) (replaced (root p) v h)
-            _ Safe _ T' _ _).
+            _ Safe _ T' _ _ _).
   - unfold started_at. fold E. rewrite Joint. exact Run.
   - fold E. rewrite Joint. reflexivity.
+  - unfold v. rewrite View. intros a cl I Ox. unfold also in Ox.
+    destruct (Nat.eqb_spec a (root p)) as [->|Ne]; [|exact (Tags a cl I Ox)].
+    assert (Unique : once (root p) (memory (view F own h))) by (unfold once; rewrite view_keys; exact One).
+    pose proof (in_lookup _ _ _ Unique I) as Look. rewrite (view_plain own h _ Ow), L in Look.
+    injection Look as <-. exists c,[]. reflexivity.
   - exists (ghosted G (call_site m)). split.
     + exact (LedNext i G (sigma,call_site m) _ (Action Control) (sigma,waiting m) Le
         (step_here i (answers i m) sigma (call_site m) (Action Control) (waiting m) eq_refl eq_refl)).
