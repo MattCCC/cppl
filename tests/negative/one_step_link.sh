@@ -72,6 +72,9 @@ in_standard() {
     "$CPPL" "-std=$standard" client.cpp relay.o bounded.o -o intact.bin "${imports[@]}"
     ./intact.bin || fail "the intact program did not run ($standard)"
 
+    refused wrap "cannot validate implementation binding with linker argument '--wrap'" \
+        "-std=$standard" client.cpp relay.o bounded.o -Xlinker --wrap -Xlinker "$bounded_add"
+
     # SPEC: BIND-004 -- no input is the object bounded's records are bound to.
     local unbound="is bound to the object '[^']*/$spelled/bounded\\.o' \\([0-9a-f]{16}\\), and no input of this link is that object: it was rebuilt, replaced or not linked"
     mkdir rebuilt

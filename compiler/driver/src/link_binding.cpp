@@ -1,5 +1,6 @@
 #include "link_binding.hpp"
 
+#include "arguments.hpp"
 #include "cppl/artifact/interface.hpp"
 #include "cppl/driver/archive.hpp"
 #include "cppl/driver/options.hpp"
@@ -9,6 +10,7 @@
 #include "native_files.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <expected>
 #include <filesystem>
@@ -17,12 +19,149 @@
 #include <ostream>
 #include <set>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
 
 namespace cppl::driver::detail {
 namespace {
+
+// BIND-005/008. A linker script, alias or wrapper can change the target of
+// a call without changing a single definition in the input symbol tables.
+// Check each contiguous group of forwarded words as linker arguments.
+std::optional<std::string_view> unsupported_word(const std::vector<std::string_view>& words);
+
+std::optional<std::string_view> unsupported_linker_argument(const Options& options) {
+    constexpr std::string_view forward = "--for-linker=";
+    std::vector<std::string_view> words;
+    for (std::size_t index = 0; index < options.arguments.size(); index += option_span(options, index)) {
+        std::string_view option = options.arguments[index];
+        if (option.starts_with("-Wl,")) {
+            option.remove_prefix(4);
+            while (true) {
+                const std::size_t comma = option.find(',');
+                words.push_back(option.substr(0, comma));
+                if (comma == std::string_view::npos) {
+                    break;
+                }
+                option.remove_prefix(comma + 1);
+            }
+        } else if (option == "-Xlinker" || option == "--for-linker" || option == "-z") {
+            if (option_span(options, index) != 2) {
+                return option;
+            }
+            if (option == "-z") {
+                words.push_back(option);
+            }
+            words.push_back(options.arguments[index + 1]);
+        } else if (option.starts_with(forward)) {
+            words.push_back(option.substr(forward.size()));
+        } else if (option.starts_with("-T") || option.starts_with("-Xarch_") || option.starts_with("-Xlinker") ||
+                   option.starts_with("-Zlinker-input") || option.starts_with("-alias") ||
+                   option.starts_with("-multiply_defined") || option == "-r" || option == "-flat_namespace" ||
+                   option == "-interposable" || option == "-undefined" || option == "-dylib_file" ||
+                   option == "-filelist" || option.starts_with("-z")) {
+            return option;
+        } else if (!words.empty()) {
+            if (const auto unsupported = unsupported_word(words)) {
+                return unsupported;
+            }
+            words.clear();
+        }
+    }
+    return unsupported_word(words);
+}
+
+std::optional<std::string_view> unsupported_word(const std::vector<std::string_view>& words) {
+    constexpr auto flags = std::to_array<std::string_view>({
+        "--as-needed",
+        "--no-as-needed",
+        "--start-group",
+        "--end-group",
+        "-Bstatic",
+        "-Bdynamic",
+        "--gc-sections",
+        "--no-gc-sections",
+        "--build-id",
+        "--strip-all",
+        "--strip-debug",
+        "-s",
+        "-S",
+        "--no-undefined",
+        "--fatal-warnings",
+        "--no-fatal-warnings",
+        "--enable-new-dtags",
+        "--disable-new-dtags",
+        "-dead_strip",
+        "-dead_strip_dylibs",
+        "-fatal_warnings",
+        "-pie",
+        "-no_pie",
+        "-headerpad_max_install_names",
+    });
+    constexpr auto with_path = std::to_array<std::string_view>({
+        "-rpath",
+        "--rpath",
+        "-rpath-link",
+        "--rpath-link",
+        "-soname",
+        "--soname",
+        "-install_name",
+        "--version-script",
+        "-map",
+        "-Map",
+        "--Map",
+        "-L",
+        "-F",
+        "-framework",
+        "-syslibroot",
+        "-compatibility_version",
+        "-current_version",
+        "-exported_symbols_list",
+        "-unexported_symbols_list",
+    });
+    constexpr auto joined = std::to_array<std::string_view>({
+        "-rpath=",
+        "--rpath=",
+        "-rpath-link=",
+        "--rpath-link=",
+        "-soname=",
+        "--soname=",
+        "--version-script=",
+        "--build-id=",
+        "--hash-style=",
+        "-Map=",
+        "--Map=",
+        "--threads=",
+        "--color-diagnostics=",
+    });
+    constexpr auto policies = std::to_array<std::string_view>({"relro", "now", "noexecstack", "defs"});
+    for (std::size_t index = 0; index < words.size(); ++index) {
+        const std::string_view word = words[index];
+        if (std::ranges::contains(flags, word) ||
+            std::ranges::any_of(joined, [word](std::string_view prefix) { return word.starts_with(prefix); })) {
+            continue;
+        }
+        if (word != "-z" && !std::ranges::contains(with_path, word)) {
+            return word;
+        }
+        if (++index == words.size()) {
+            return word;
+        }
+        const std::string_view value = words[index];
+        if (word == "-z") {
+            if (!std::ranges::contains(policies, value)) {
+                return value;
+            }
+        } else if (value.empty() || value.starts_with('-') ||
+                   (value.starts_with('@') && !value.starts_with("@rpath/") && !value.starts_with("@loader_path/") &&
+                    !value.starts_with("@executable_path/"))) {
+            return value;
+        }
+    }
+    return std::nullopt;
+}
 
 // An input of a link, with what binding needs of it.
 struct LinkInput {
@@ -318,6 +457,11 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
                 "this link reads arguments from the response file '" + argument +
                 "', and the records it imports are bound only to inputs it names on its command line"});
         }
+    }
+    if (const auto unsupported = unsupported_linker_argument(options)) {
+        return std::unexpected(std::vector<std::string>{
+            "cannot validate implementation binding with linker argument '" + std::string(*unsupported) +
+            "': the calls must resolve to the definitions checked in the link inputs"});
     }
     std::expected<std::vector<LinkInput>, std::string> inputs = link_inputs(options, symbols, compiled);
     if (!inputs) {

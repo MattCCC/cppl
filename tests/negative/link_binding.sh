@@ -97,6 +97,24 @@ in_standard() {
     "$CPPL" client.o relay.o bounded.o -o intact.bin "${imports[@]}"
     ./intact.bin || fail "the intact program did not run ($standard)"
 
+    # BIND-005/008. The same objects are insufficient when the linker can
+    # rewrite the symbol a call uses, even without adding a definition.
+    local link=(client.o relay.o bounded.o "${imports[@]}")
+    "$CPPL" "${link[@]}" "-Wl,-rpath,$PWD" -o with_path.bin
+    ./with_path.bin || fail "the program linked with an rpath did not run"
+    local unsafe="cannot validate implementation binding with linker argument"
+    printf '%s = %s;\n' "$bounded_add" "$bounded_sub" > redirect.ld
+    refused wrap "$unsafe '--wrap" "${link[@]}" "-Wl,--wrap=$bounded_add"
+    refused defsym "$unsafe '--defsym" "${link[@]}" -Xlinker "--defsym=$bounded_add=$bounded_sub"
+    refused mixed "$unsafe '-alias'" "${link[@]}" "-Wl,-rpath,$PWD,-alias,$bounded_sub,$bounded_add"
+    refused linked_script "$unsafe '-T'" "${link[@]}" -Wl,-T,redirect.ld
+    refused direct_script "$unsafe '-T'" "${link[@]}" -T redirect.ld
+    refused joined_script "$unsafe '-Tredirect.ld'" "${link[@]}" -Tredirect.ld
+    refused muldefs "$unsafe 'muldefs'" "${link[@]}" -z muldefs
+    refused forwarded_file "$unsafe '@redirect.ld'" "${link[@]}" -Wl,@redirect.ld
+    refused separated "$unsafe '-rpath'" -Xlinker -rpath "${link[@]}" -Xlinker redirect.ld
+    refused for_linker "$unsafe '--wrap" "${link[@]}" --for-linker "--wrap=$bounded_add"
+
     # SPEC: BIND-004 -- the object bounded's records are bound to, rebuilt,
     # replaced or absent: no input of the link is that object.
     local unbound="is bound to the object '[^']*/$spelled/bounded\\.o' \\([0-9a-f]{16}\\), and no input of this link is that object: it was rebuilt, replaced or not linked"
