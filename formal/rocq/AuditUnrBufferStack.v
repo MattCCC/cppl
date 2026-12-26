@@ -14,3 +14,5 @@ Print Assumptions NativeUnrBufferStack.receiver_live.
 Print Assumptions NativeUnrBufferStack.receiver_fresh.
 Print Assumptions NativeUnrBufferStack.after_stack.
 Print Assumptions NativeUnrBufferStack.begun_in.
+Print Assumptions NativeUnrBufferStack.declared_now.
+Print Assumptions NativeUnrBufferStack.birth_if.

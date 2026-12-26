@@ -18,7 +18,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
 Lemma table_number : forall u forms i, table_entry marks u forms = Some i -> call_number i = true.
 Proof.
@@ -214,7 +214,7 @@ Lemma selected_checked : forall {review : traversal} la c m r args,
   respects (Text.marked_method la kernel_tables marks c m r args).
 Proof.
   intros rev la c m r args. apply selected_use. unfold tracing.
-  cbn [record_sizes unobserved]. rewrite andb_false_r. discriminate.
+  cbn [records record_sizes unobserved]. rewrite andb_false_r. discriminate.
 Qed.
 
 Lemma selected_scope : forall la c m r args,

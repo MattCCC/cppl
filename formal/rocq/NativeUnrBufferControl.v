@@ -19,7 +19,7 @@ Local Abbreviation run_expr :=
   (Text.eval kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
 Lemma then_scope : forall p q, respects p -> respects q -> respects (L.then_ p q).
 Proof. intros p q P Q. unfold L.then_. leaf_scopes. Qed.

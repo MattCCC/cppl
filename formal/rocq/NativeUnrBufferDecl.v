@@ -3,7 +3,7 @@
    lemmas for the two exits from the scope of each declaration. *)
 From Stdlib Require Import String List ZArith Bool Arith.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
-  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks NativeUnrBufferStack.
+  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeKernelEncoding NativeUnrMachine NativeUnrMarks NativeUnrBufferStack.
 From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeUnrMarksSurvey.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -53,7 +53,7 @@ Proof.
 Qed.
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
 Definition respects {A} (p : L.prog A) :=
   forall K (k : A -> command), (forall a, scoped K closed (k a)) -> scoped K closed (p k).
@@ -71,10 +71,10 @@ Qed.
 End Inspection.
 
 Section Inspection.
-Context {review : inspection} {watch : observation}.
+Context {review : inspection} {watch : monitor}.
 
-Theorem object_scope : forall A c (body : place -> L.prog A),
-  (forall p, respects (body p)) ->
+Lemma object_at : forall A c (body : place -> L.prog A),
+  (forall a, (c = C_Proposition -> separate (RLoc (at_cell a))) -> respects (body (at_cell a))) ->
   respects (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
     (VVec (RClass c) []) body).
 Proof.
@@ -82,15 +82,24 @@ Proof.
   assert (Ctor : Text.constructor_of marks (Some "FrameBuffer") = Some 83%positive) by (vm_compute; reflexivity).
   assert (Dtor : Text.destructor_of marks (Some "FrameBuffer") = Some 88%positive) by (vm_compute; reflexivity).
   rewrite (Survey.declared_shape kernel_tables marks A _ (RVec (RClass c)) _ body k _ _ Ctor eq_refl Dtor).
-  cbn [scoped]. intros a. split.
+  cbn [scoped]. intros a May. split.
   - intros _. exists (at_cell a). split; [reflexivity|]. split; [reflexivity|exists c; reflexivity].
   - split; [discriminate|]. apply calling_checked; [intros; exact I|]. split; [intros _; discriminate|]. intros _. split; [exact I|]. split.
     + intros e. exact (@cleanup review watch (at_cell a) (Unwinding e :: Automatic a :: K)
         (fun _ => Cleaned) (or_intror (or_introl eq_refl)) (fun _ => I)).
-    + apply Body. intros u. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
+    + apply Body.
+      * intros ->. destruct watch as [o|addr]; [exact I|]. intros q Eq. injection Eq as <-.
+        exact (May eq_refl _ eq_refl).
+      * intros u. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
       exact (@cleanup review watch (at_cell a) (Noexcept :: Automatic a :: K)
         (fun _ => Leave (Leave (k u))) (or_intror (or_introl eq_refl)) (fun _ => Ret u)).
 Qed.
+
+Theorem object_scope : forall A c (body : place -> L.prog A),
+  (forall p, respects (body p)) ->
+  respects (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
+    (VVec (RClass c) []) body).
+Proof. intros A c body B. apply object_at. intros. apply B. Qed.
 
 (* Both empty initializers produce the same empty vector. The statement
    uses the evaluator's actual environment, including any local type aliases. *)

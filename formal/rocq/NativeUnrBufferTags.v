@@ -12,10 +12,58 @@ Import ListNotations.
 Local Open Scope nat_scope.
 Local Abbreviation F := kernel_anatomy.
 
-Definition tagged (own : nat -> bool) (M : list (nat * cell)) :=
-  forall a cl, In (a,cl) M -> own a = true -> exists c xs, contents cl = VVec (RClass c) xs.
-Definition tags (own : nat -> bool) (x : config) :=
-  match x with Running _ _ s | Unwound _ _ s => tagged own (memory s) | Stopped _ => True end.
+(* Client code preserves any property of each held cell, including
+   the precise element class established at its declaration. *)
+Section Stable.
+Variable accept : nat -> cell -> Prop.
+Definition tagged_with (own : nat -> bool) (M : list (nat * cell)) :=
+  forall a cl, In (a,cl) M -> own a = true -> accept a cl.
+Definition tags_with (own : nat -> bool) (x : config) :=
+  match x with Running _ _ s | Unwound _ _ s => tagged_with own (memory s) | Stopped _ => True end.
+
+Lemma preserve_assign : forall own M b p v M', tagged_with own M -> own (root p) = false ->
+  assign b M p v = Some M' -> tagged_with own M'.
+Proof.
+  intros own M b p v M' T Free As. unfold assign in As.
+  destruct (lookup (root p) M) as [cl|]; [|discriminate].
+  destruct (current p cl); [|discriminate].
+  destruct (path_set _ _ _) as [w|]; [|discriminate]. injection As as <-.
+  intros a u I Ow. apply (T a u); [eapply in_update_other; [exact I|congruence]|exact Ow].
+Qed.
+Lemma preserve_release : forall own a s t, tagged_with own (memory s) -> X.release a s = Some t -> tagged_with own (memory t).
+Proof.
+  intros own a [M n] t T R. unfold X.release in R. cbn [memory] in R,T.
+  destruct M as [|[b u] M]; [discriminate|]. destruct (a =? b); [|discriminate].
+  injection R as <-. intros x cl I. exact (T x cl (or_intror I)).
+Qed.
+
+(* On a client step, a write to any part of an owned cell is already
+   stray. A fresh name is beyond all owned names, even retired ones. *)
+Lemma preserve_tags : forall E enter open pick own x e y,
+  tags_with own x -> (forall a, own a = true -> a < clock_of x) ->
+  strayb join own x = false -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  tags_with own y.
+Proof.
+  intros E enter open pick own [c K s|ex K s|o] e y T Bound Free St;
+    cbn [NativeUnrMachine.step] in St; [| |discriminate].
+  - destruct c; cbn [NativeUnrMachine.perform] in St; cbn [tags_with] in T; cbn [strayb] in Free;
+      repeat match type of St with context [match ?v with _ => _ end] => destruct v eqn:? end;
+      unfold NativeUnrMachine.wrong in St; injection St as _ <-; cbn [tags_with NativeUnrMachine.tick memory born];
+      try exact I; try exact T; try solve [eapply preserve_release; eassumption].
+    + eapply preserve_assign; eassumption.
+    + intros a u [Eq|I] Ow; [|exact (T a u I Ow)].
+      injection Eq as <- <-. specialize (Bound _ Ow). cbn [clock_of] in Bound. lia.
+  - unfold NativeUnrMachine.unwind in St. cbn [tags_with] in T.
+    repeat match type of St with context [match ?v with _ => _ end] => destruct v eqn:? end;
+      unfold NativeUnrMachine.wrong in St; injection St as _ <-; cbn [tags_with]; try exact I; try exact T;
+      eapply preserve_release; eassumption.
+Qed.
+
+End Stable.
+
+Definition class_vector (_ : nat) (cl : cell) := exists c xs, contents cl = VVec (RClass c) xs.
+Definition tagged := tagged_with class_vector.
+Definition tags := tags_with class_vector.
 
 Lemma tagged_class : forall own M a g t xs, tagged own M -> own a = true ->
   lookup a M = Some (Cell g (VVec t xs)) -> exists c, t = RClass c.
@@ -40,19 +88,9 @@ Qed.
 
 Lemma tagged_assign : forall own M b p v M', tagged own M -> own (root p) = false ->
   assign b M p v = Some M' -> tagged own M'.
-Proof.
-  intros own M b p v M' T Free As. unfold assign in As.
-  destruct (lookup (root p) M) as [cl|]; [|discriminate].
-  destruct (current p cl); [|discriminate].
-  destruct (path_set _ _ _) as [w|]; [|discriminate]. injection As as <-.
-  intros a u I Ow. apply (T a u); [eapply in_update_other; [exact I|congruence]|exact Ow].
-Qed.
+Proof. exact (preserve_assign class_vector). Qed.
 Lemma tagged_release : forall own a s t, tagged own (memory s) -> X.release a s = Some t -> tagged own (memory t).
-Proof.
-  intros own a [M n] t T R. unfold X.release in R. cbn [memory] in R,T.
-  destruct M as [|[b u] M]; [discriminate|]. destruct (a =? b); [|discriminate].
-  injection R as <-. intros x cl I. exact (T x cl (or_intror I)).
-Qed.
+Proof. exact (preserve_release class_vector). Qed.
 
 (* On a client step, a write to any part of an owned cell is already
    stray. A fresh name is beyond all owned names, even retired ones. *)
@@ -60,21 +98,7 @@ Lemma tags_step : forall E enter open pick own x e y,
   tags own x -> (forall a, own a = true -> a < clock_of x) ->
   strayb join own x = false -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
   tags own y.
-Proof.
-  intros E enter open pick own [c K s|ex K s|o] e y T Bound Free St;
-    cbn [NativeUnrMachine.step] in St; [| |discriminate].
-  - destruct c; cbn [NativeUnrMachine.perform] in St; cbn [tags] in T; cbn [strayb] in Free;
-      repeat match type of St with context [match ?v with _ => _ end] => destruct v eqn:? end;
-      unfold NativeUnrMachine.wrong in St; injection St as _ <-; cbn [tags NativeUnrMachine.tick memory born];
-      try exact I; try exact T; try solve [eapply tagged_release; eassumption].
-    + eapply tagged_assign; eassumption.
-    + intros a u [Eq|I] Ow; [|exact (T a u I Ow)].
-      injection Eq as <- <-. specialize (Bound _ Ow). cbn [clock_of] in Bound. lia.
-  - unfold NativeUnrMachine.unwind in St. cbn [tags] in T.
-    repeat match type of St with context [match ?v with _ => _ end] => destruct v eqn:? end;
-      unfold NativeUnrMachine.wrong in St; injection St as _ <-; cbn [tags]; try exact I; try exact T;
-      eapply tagged_release; eassumption.
-Qed.
+Proof. exact (preserve_tags class_vector). Qed.
 
 Lemma tags_sub : forall own own' x, tags own x -> (forall a, own' a = true -> own a = true) -> tags own' x.
 Proof.

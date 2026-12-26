@@ -29,7 +29,7 @@ Qed.
 Lemma projected_number : forall i, @call_number with_closures unobserved i = true -> @call_number stack_only unobserved i = true.
 Proof.
   intro i. unfold call_number. rewrite !include_all, !andb_true_r. cbn [inspect_code inspect_bodies with_closures stack_only].
-  unfold tracing. cbn [record_sizes unobserved]. rewrite !andb_false_r. intro H.
+  unfold tracing. cbn [records record_sizes unobserved]. rewrite !andb_false_r. intro H.
   apply andb_prop in H as [H _]. apply andb_prop in H as [N _]. rewrite N. reflexivity.
 Qed.
 
@@ -42,7 +42,7 @@ Proof.
     (fun i => @init_ok with_closures unobserved i = true -> @init_ok stack_only unobserved i = true)
     (fun c => @condition_ok with_closures unobserved c = true -> @condition_ok stack_only unobserved c = true)).
   all: try solve [intros [o|] H; [exact H|reflexivity]].
-  all: cbn [numbers instructions init_ok condition_ok]; intros;
+  all: cbn [numbers instructions init_ok condition_ok paired unobserved andb]; intros;
     repeat match goal with H : _ && _ = true |- _ => apply andb_prop in H as [? ?] end;
     repeat lazymatch goal with |- _ && _ = true => apply andb_true_intro; split end;
     first [reflexivity | assumption | apply projected_number; assumption | match goal with H : ?p -> ?q |- ?q => apply H; assumption end
@@ -51,7 +51,7 @@ Proof.
 Qed.
 
 Section Tracking.
-Context {watch : observation}.
+Context {watch : monitor}.
 
 Lemma closure_program : forall (r : traversal) sc s, unmarked_locals s = true ->
   @instructions r watch s = true -> @block_scope r watch sc s.
@@ -60,7 +60,7 @@ Proof.
   assert (LocalType : forall x t n env, In (x,t) (stmt_binders s) ->
     named_class (mk_classes marks) t = Some n ->
     match r with
-    | Inspect _ => n = "FrameBuffer"%string /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
+    | Inspect _ => sc = check_scope /\ n = "FrameBuffer"%string /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
     | WithoutCheck => False end).
   { intros x t n env B Class.
     pose proof (proj1 (forallb_forall _ _) Plain (x,t) B) as E.
@@ -84,7 +84,7 @@ Proof.
 Qed.
 
 Section Tracking.
-Context {watch : observation}.
+Context {watch : monitor}.
 Definition in_frames (r : traversal) x := exists G, @ordered r watch G x.
 End Tracking.
 Definition framed := in_frames with_closures.
@@ -101,7 +101,7 @@ Proof.
 Qed.
 
 Section Tracking.
-Context {watch : observation}.
+Context {watch : monitor}.
 
 Lemma entry_reviewed : forall x, in_frames with_closures x ->
   @scoped_body with_closures watch x.
@@ -126,15 +126,15 @@ Proof. exact (@entry_reviewed unobserved). Qed.
    receiver's grant. An Invoke pushes a Caller without touching the
    memory. Its frame proof needs just the continuation and the body. *)
 Section Tracking.
-Context {watch : observation}.
-Lemma in_frames_step : forall r E pick x e y, in_frames r x -> @scoped_body r watch x ->
+Context {watch : monitor}.
+Lemma in_frames_if : forall r E pick x e y, clear_at x -> in_frames r x -> @scoped_body r watch x ->
   NativeUnrMachine.step E enter open pick x = Some (e,y) -> in_frames r y.
 Proof.
-  intros r E pick x e y H Body Step.
+  intros r E pick x e y Clear H Body Step.
   destruct H as [G H].
   destruct x as [c K s|ex K s|o]; [destruct c| |discriminate].
   all: try solve [eexists;
-    eapply (@ordered_step r watch); [exact H|first [exact I|exact Body]|exact Step]].
+    eapply (@forget_birth r watch _); eapply (@birth_if r watch); [exact Clear|exact H|first [exact I|exact Body]|exact Step]].
   cbn [NativeUnrMachine.step perform] in Step. injection Step as _ <-.
   destruct H as ((Stack & Rest) & fresh & (_ & _ & Call) & _).
   pose proof (@calling_rest r _ _ _ Call) as [_ Ret].
@@ -142,6 +142,16 @@ Proof.
 Qed.
 
 End Tracking.
+
+Section Ordinary.
+Context {watch : observation}.
+Lemma in_frames_step : forall r E pick x e y, in_frames r x -> @scoped_body r watch x ->
+  NativeUnrMachine.step E enter open pick x = Some (e,y) -> in_frames r y.
+Proof.
+  intros r E pick x e y H Body Step.
+  exact (@in_frames_if watch r E pick x e y (fun _ _ _ _ _ => I) H Body Step).
+Qed.
+End Ordinary.
 
 Lemma framed_step : forall E pick x e y, framed x ->
   NativeUnrMachine.step E enter open pick x = Some (e,y) -> framed y.
@@ -177,7 +187,7 @@ Proof.
   destruct (@frames_from with_sizes with_closures i Ow (include_all _ _)
     (@entry_reviewed with_sizes) G _ Run) as (H & _ & src & (_ & _ & Call) & _ & Stored).
   pose proof (@calling_rest with_closures _ _ _ Call) as [Size _].
-  exact (Stored args (Size eq_refl eq_refl)).
+  exact (Stored args (proj1 (Size eq_refl eq_refl))).
 Qed.
 
 Theorem applied_along : forall i G d, owed i -> led i G d -> lambda_checked (snd d).

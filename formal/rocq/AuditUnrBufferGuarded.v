@@ -17,3 +17,5 @@ Print Assumptions NativeUnrBufferGuarded.access_from_client.
 Print Assumptions NativeUnrBufferGuarded.space_from_client.
 Print Assumptions NativeUnrBufferGuarded.stays_clients.
 Print Assumptions NativeUnrBufferGuarded.after_guarded.
+Print Assumptions NativeUnrBufferGuarded.forget_labels.
+Print Assumptions NativeUnrBufferGuarded.guarded_transition.

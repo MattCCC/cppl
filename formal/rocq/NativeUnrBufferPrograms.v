@@ -16,7 +16,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
 Lemma bind_scope : forall A B (p : L.prog A) (q : A -> L.prog B),
   respects p -> (forall a, respects (q a)) -> respects (L.sequel p q).
@@ -30,13 +30,13 @@ Proof.
   destruct H as [New [End Call]]. split.
   - intros Beg. destruct (New Beg) as [p [_ []]].
   - split; [exact End|]. refine (calling_map _ _ _ _ _ Call).
-    intros [No Ret]. split; [intros T N; destruct (No T N)|exact Ret].
+    intros [No Ret]. split; [intros T N; destruct (proj1 (No T N))|exact Ret].
 Qed.
 
 Lemma cell_scope : forall A v (body : place -> L.prog A),
   (forall p, respects (body p)) -> respects (L.with_cell v body).
 Proof.
-  intros A v body Body K k Ret a. apply fresh_scope. apply Body. intros u. exact (Ret u).
+  intros A v body Body K k Ret a _. apply fresh_scope. apply Body. intros u. exact (Ret u).
 Qed.
 
 Lemma located_scope : forall A r (body : place -> L.prog A),
@@ -244,7 +244,7 @@ Lemma guarded_entry : forall {review : traversal} i args, ordinary i = true -> i
   (inspect_code = true -> pushing i = true -> push_args args) -> respects (Text.call i args).
 Proof.
   intros r i args N Inc. apply guarded_use; [exact N|exact Inc|].
-  unfold tracing. cbn [record_sizes unobserved]. rewrite andb_false_r. discriminate.
+  unfold tracing. cbn [records record_sizes unobserved]. rewrite andb_false_r. discriminate.
 Qed.
 
 Lemma guarded_call : forall {r : inspection} i args, ordinary i = true ->
