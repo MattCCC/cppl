@@ -1,0 +1,9 @@
+From CppL Require NativeUnrBufferInput.
+Print Assumptions NativeUnrBufferInput.represented_sizes.
+Print Assumptions NativeUnrBufferInput.evidence_sizes.
+Print Assumptions NativeUnrBufferInput.reserve_room.
+Print Assumptions NativeUnrBufferInput.clean_permits.
+Print Assumptions NativeUnrBufferInput.checked_entries.
+Print Assumptions NativeUnrBufferInput.obeys.
+Print Assumptions NativeUnrBufferInput.stays_from_inputs.
+Print Assumptions NativeUnrBufferInput.after_inputs.
