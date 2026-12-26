@@ -3,8 +3,8 @@
 #include "call_objects.hpp"
 #include "closures.hpp"
 #include "default_arguments.hpp"
+#include "entry_values.hpp"
 #include "implementation_entities.hpp"
-#include "noexcept_bodies.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 
@@ -112,8 +112,13 @@ class Returning {
         if ((!member && kind != CXCursor_FunctionDecl) || (member && clang_CXXMethod_isVirtual(function) != 0)) {
             return false;
         }
+        // The projector spells old(e) as a call. Its operand has already
+        // been checked by parts_go_on and there is no function body to run.
+        if (entry_marker(function)) {
+            return true;
+        }
         if (implementation_entity(function)) {
-            return member && clang_CXXMethod_isConst(function) != 0 && declared_non_throwing(function);
+            return false;
         }
         const CXCursor identity = clang_getCanonicalCursor(function);
         for (const Known& asked : known_) {

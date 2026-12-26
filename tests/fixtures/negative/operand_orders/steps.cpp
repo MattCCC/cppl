@@ -235,3 +235,13 @@ verified unsigned later_initializer(unsigned i)
     const unsigned first = i, second = a[first] + a[m.step(first)];
     return second;
 }
+
+verified unsigned through_lambda(unsigned i)
+    ensures (true)
+{
+    const unsigned a[4] = {1u, 2u, 3u, 4u};
+    const auto checked = [](unsigned value) {
+        return check(value);
+    };
+    return a[i] + checked(i);
+}

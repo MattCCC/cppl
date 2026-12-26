@@ -6,6 +6,7 @@
 #include "lowering.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"
+#include "returning_calls.hpp"
 #include "statements.hpp"
 
 #include <algorithm>
@@ -110,18 +111,6 @@ bool sequenced_before(CXCursor node, const std::vector<CXCursor>& operands, std:
     }
 }
 
-// Whether evaluating `node` may call a function or throw. Only that may end
-// without going on, so only what stands after it knows more than what stands
-// before it.
-bool may_not_return(CXCursor node, unsigned depth) {
-    const CXCursorKind kind = clang_getCursorKind(node);
-    if (depth > kMaxExpressionDepth || kind == CXCursor_CallExpr || kind == CXCursor_CXXThrowExpr) {
-        return true;
-    }
-    return std::ranges::any_of(operands_of(node),
-                               [depth](CXCursor operand) { return may_not_return(operand, depth + 1); });
-}
-
 class Orders {
   public:
     Orders(const std::vector<EffectEvent>& steps, const std::vector<ChosenArm>& chosen, bool cxx17_or_later)
@@ -194,7 +183,7 @@ class Orders {
         for (std::size_t index = 0; index < steps_.size(); ++index) {
             if (same_node(steps_[index].cursor, node)) {
                 held.first = std::min(held.first, index);
-                if (may_not_return(node, depth + 1)) {
+                if (may_not_return(node)) {
                     held.returns = std::min(held.returns, index);
                 }
             }
