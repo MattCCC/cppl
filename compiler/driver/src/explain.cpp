@@ -209,7 +209,9 @@ const std::string& report_identity(const ObligationRecord& record) {
 }
 
 bool unproven(const ObligationRecord& record) {
-    return record.status != obligations::Status::Proven && record.status != obligations::Status::Trusted;
+    // TRUSTED-001: acceptance as an assumption is not proof. Both text and
+    // JSON should explain that assumption even without an explicit selection.
+    return record.status != obligations::Status::Proven;
 }
 
 void Results::add(const std::vector<ObligationRecord>& unit, const std::vector<ClaimRecord>& stated) {
