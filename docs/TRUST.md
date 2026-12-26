@@ -3940,6 +3940,13 @@ Unrecognized forwarded arguments, symbol aliases, wrappers, definition
 assignments and `-T` linker scripts prevent validation. Such options can
 redirect calls even when the input symbol tables agree.
 
+For Mach-O files named on the command line, including objects inside
+archives, validation inspects the load commands and refuses interposition
+sections identified by name or section type. It refuses malformed section
+bounds and load command tables larger than 64 MiB. The link report states
+the remaining assumption that the loader and unchecked libraries do not
+redirect bound calls at run time.
+
 A command with imported interfaces that compiles and links in one step
 runs the same validation on its compiled objects, in the original input
 order. It must link the files it validated. Response files, colliding

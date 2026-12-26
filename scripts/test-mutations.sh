@@ -3073,6 +3073,8 @@ objc-unit-words-unread	compiler/driver/src/driver.cpp	request.objective_c_words 
 objc-unit-words-as-cpp	compiler/driver/src/pipeline.cpp	const bool objective_c = request.language == Language::ObjectiveCpp || request.objective_c_words;	const bool objective_c = request.language == Language::ObjectiveCpp;	^e2e_objective_cpp$
 bind-library-digest-compared	compiler/driver/src/link_binding.cpp	recorded.library.has_value() ? library && file.digest == recorded.library->digest	recorded.library.has_value() ? library	^negative_library_binding$
 bind-archive-member-named	compiler/driver/src/link_binding.cpp	if (!named) {	if (false && (!named)) {	^negative_library_binding$
+bind-macho-interpose	compiler/driver/src/native_files.cpp	(flags & 0xFFU) == 0x0DU || section.starts_with	(flags & 0xFFU) == 0x0EU && section.starts_with	^negative_link_binding_formats$
+bind-archive-redirect	compiler/driver/src/link_binding.cpp	const auto member_kind = native_kind(member.copy);	const std::expected<NativeKind, std::string> member_kind = NativeKind::Object;	^negative_link_binding_formats$
 bind-archive-member-bound	compiler/driver/src/link_binding.cpp	if (bound == members.end()) {	if (false && (bound == members.end())) {	^negative_library_binding$
 bind-archive-member-defines	compiler/driver/src/link_binding.cpp	if (defined == member_symbols[index].end() || defined->second != Definition::Strong) {	if (false && (defined == member_symbols[index].end() || defined->second != Definition::Strong)) {	^negative_library_binding$
 bind-archive-member-alone	compiler/driver/src/link_binding.cpp	if (other != index && member_symbols[other].contains(entry.linkage)) {	if (false && (other != index && member_symbols[other].contains(entry.linkage))) {	^negative_library_binding$

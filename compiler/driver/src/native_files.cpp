@@ -110,10 +110,69 @@ std::optional<Listed> listed_symbol(std::string_view line) {
     return Listed{fields[0], fields[1].front()};
 }
 
+// Mach-O LC_SEGMENT and LC_SEGMENT_64 carry their section tables inline.
+// The loader can substitute a function through such a table even though
+// llvm-nm sees only one definition (BIND-006). Read just the load commands.
+std::optional<std::string> mach_o_problem(const std::filesystem::path& file, std::string_view header, bool little,
+                                          bool wide) {
+    constexpr std::size_t kMaxCommandsBytes = std::size_t{1} << 26U;
+    const std::size_t header_size = wide ? 32 : 28;
+    if (header.size() < header_size) {
+        return "its Mach-O header is truncated";
+    }
+    const std::uint32_t count = field(header, 16, 4, little);
+    const std::size_t size = field(header, 20, 4, little);
+    if (size > kMaxCommandsBytes || count > size / 8) {
+        return "its Mach-O load commands exceed their bounds";
+    }
+    const auto read = first_bytes(file, header_size + size);
+    if (!read || read->size() != header_size + size) {
+        return "its Mach-O load commands cannot be read whole";
+    }
+    std::string_view commands(*read);
+    commands.remove_prefix(header_size);
+    for (std::uint32_t index = 0; index < count; ++index) {
+        if (commands.size() < 8) {
+            return "its Mach-O load command is truncated";
+        }
+        const std::uint32_t kind = field(commands, 0, 4, little);
+        const std::size_t length = field(commands, 4, 4, little);
+        if (length < 8 || length > commands.size()) {
+            return "its Mach-O load command has an invalid size";
+        }
+        const std::string_view command = commands.substr(0, length);
+        commands.remove_prefix(length);
+        if (kind != 1 && kind != 0x19) {
+            continue;
+        }
+        const bool segment64 = kind == 0x19;
+        const std::size_t segment_size = segment64 ? 72 : 56;
+        const std::size_t section_size = segment64 ? 80 : 68;
+        if (segment64 != wide || length < segment_size) {
+            return "its Mach-O segment header is invalid";
+        }
+        const std::size_t sections = field(command, segment_size - 8, 4, little);
+        if (sections > (length - segment_size) / section_size) {
+            return "its Mach-O section table is truncated";
+        }
+        for (std::size_t slot = 0; slot < sections; ++slot) {
+            const auto section = command.substr(segment_size + slot * section_size, section_size);
+            const std::uint32_t flags = field(section, segment64 ? 64 : 56, 4, little);
+            if ((flags & 0xFFU) == 0x0DU || section.starts_with(std::string_view("__interpose\0", 12))) {
+                return "a Mach-O interposition section can redirect calls to a different implementation";
+            }
+        }
+    }
+    if (!commands.empty()) {
+        return "its Mach-O load command count disagrees with their size";
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 std::expected<NativeKind, std::string> native_kind(const std::filesystem::path& file) {
-    constexpr std::size_t kHeader = 20;
+    constexpr std::size_t kHeader = 32;
     const std::expected<std::string, std::string> read = first_bytes(file, kHeader);
     if (!read) {
         return std::unexpected(read.error());
@@ -145,6 +204,10 @@ std::expected<NativeKind, std::string> native_kind(const std::filesystem::path& 
         const bool little = magic == 0xCEFAEDFEU || magic == 0xCFFAEDFEU;
         const bool big = magic == 0xFEEDFACEU || magic == 0xFEEDFACFU;
         if (little || big) {
+            const bool wide = magic == 0xCFFAEDFEU || magic == 0xFEEDFACFU;
+            if (const auto problem = mach_o_problem(file, bytes, little, wide)) {
+                return std::unexpected(*problem);
+            }
             switch (field(bytes, 12, 4, little)) {
                 case 1:
                     return NativeKind::Object;
