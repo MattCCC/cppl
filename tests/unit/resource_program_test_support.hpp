@@ -42,6 +42,14 @@ struct Lowered {
     cppl::clangbridge::TranslationUnit unit;
 };
 
+inline std::vector<std::string> parse_arguments(std::string_view standard) {
+    std::vector<std::string> arguments{"-std=" + std::string(standard), "-x", "c++"};
+#ifdef CPPL_TEST_SYSROOT
+    arguments.insert(arguments.end(), {"-isysroot", CPPL_TEST_SYSROOT, "-resource-dir", CPPL_TEST_RESOURCE_DIR});
+#endif
+    return arguments;
+}
+
 inline std::unique_ptr<Lowered> lower(std::string_view source, std::string_view standard, bool profile = true) {
     auto lowered = std::make_unique<Lowered>();
     lowered->text = "# 1 \"main.cpp\"\n" + std::string(source);
@@ -53,7 +61,7 @@ inline std::unique_ptr<Lowered> lower(std::string_view source, std::string_view 
     }
     cppl::clangbridge::ParseRequest request;
     request.path = "main.cpp";
-    request.arguments = {"-std=" + std::string(standard), "-x", "c++"};
+    request.arguments = parse_arguments(standard);
     request.profile = profile ? cppl::source::MemoryProfile::MemorySafe : cppl::source::MemoryProfile::Ordinary;
     auto analyzed = cppl::analysis::analyze(*lowered->stream, lowered->syntax, {}, request);
     if (!analyzed.has_value()) {
