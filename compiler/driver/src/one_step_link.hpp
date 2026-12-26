@@ -45,7 +45,8 @@ namespace cppl::driver::detail {
 // Returns the command's exit status: nothing is linked when a source does not
 // compile or validation fails.
 [[nodiscard]] int run_one_step_link(const Options& options, const RuntimePrograms& replacements,
-                                    const std::string& overlay, std::string_view target,
+                                    const std::vector<std::string>& programs, const std::string& overlay,
+                                    std::string_view target,
                                     const std::map<std::size_t, std::vector<artifact::Dependency>>& relies,
                                     const std::filesystem::path& scratch, TrustSummary& summary);
 

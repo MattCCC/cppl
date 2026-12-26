@@ -3962,6 +3962,13 @@ replacement would behave identically. This check depends on the native
 symbol distinction in TCB-BIND-002. It cannot distinguish two weak
 implementations or recover an inlined definition absent from the object.
 
+When a C++L build compiles multiple source units and links them together,
+the driver also compares their external definitions before issuing the
+link report. This uses the same Clang IR comparison and limits as the
+profile check in section 37.1 (`shared_definitions.cpp`). It can compare
+copies in those sources even if a later optimization removes them.
+Interface format 5 does not carry these comparisons across commands.
+
 A command with imported interfaces that compiles and links in one step
 runs the same validation on its compiled objects, in the original input
 order. It must link the files it validated. Response files, colliding

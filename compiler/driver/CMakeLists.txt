@@ -116,6 +116,7 @@ add_library(cppl_driver STATIC
     src/resource_meet_facts.cpp
     src/resource_references.cpp
     src/scratch.cpp
+    src/shared_definitions.cpp
     src/target.cpp
     src/termination_evidence.cpp
     src/trust_report.cpp

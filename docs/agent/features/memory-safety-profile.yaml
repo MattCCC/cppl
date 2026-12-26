@@ -64,6 +64,7 @@ implementation:
     - compiler/driver/src/memory_safety.cpp
     - compiler/driver/src/profile_domain.hpp
     - compiler/driver/src/profile_domain.cpp
+    - compiler/driver/src/shared_definitions.cpp
     - compiler/driver/src/memory_safety_report.hpp
     - compiler/driver/src/memory_safety_report.cpp
     - compiler/driver/src/options.cpp

@@ -8,6 +8,7 @@
 #include "cppl/driver/trust_report.hpp"
 #include "link_binding.hpp"
 #include "native_files.hpp"
+#include "shared_definitions.hpp"
 #include "trust_report_text.hpp"
 
 #include <algorithm>
@@ -295,8 +296,9 @@ std::optional<std::string> one_step_problem(const Options& options) {
     return saved_objects_problem(options);
 }
 
-int run_one_step_link(const Options& options, const RuntimePrograms& replacements, const std::string& overlay,
-                      std::string_view target, const std::map<std::size_t, std::vector<artifact::Dependency>>& relies,
+int run_one_step_link(const Options& options, const RuntimePrograms& replacements,
+                      const std::vector<std::string>& programs, const std::string& overlay, std::string_view target,
+                      const std::map<std::size_t, std::vector<artifact::Dependency>>& relies,
                       const std::filesystem::path& scratch, TrustSummary& summary) {
     // What the link names in place of each input: the object a source was
     // compiled to, and every other input as it was given.
@@ -363,6 +365,13 @@ int run_one_step_link(const Options& options, const RuntimePrograms& replacement
     const std::optional<LinkBinding> binding = validate_or_report(link, symbols, compiled);
     if (!binding.has_value()) {
         return 1;
+    }
+    // Profiles have already checked these definitions before deciding the claim.
+    if (!summary.memory_safety) {
+        if (const auto problem = shared_definition_problem(options, programs, scratch, target)) {
+            std::cerr << "cppl: error: " << *problem << "\n";
+            return 1;
+        }
     }
     const auto loaded = std::ranges::count_if(binding->records, &BoundRecord::shared);
     summary.link = LinkValidation{binding->records.size(), binding->relied, static_cast<std::size_t>(loaded)};

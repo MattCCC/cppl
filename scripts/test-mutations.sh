@@ -2048,7 +2048,8 @@ msp-open-entry-listed	compiler/driver/src/memory_safety.cpp	if (definition.exter
 msp-profile-option-strongest	compiler/driver/src/options.cpp	options.profile = strongest(options.profile, *policy);	options.profile = *policy;	^unit_driver_options_test$|^e2e_memory_safety_profile$
 msp-every-unit-scanned	compiler/driver/src/driver.cpp	if ((summary.memory_safety.has_value() || request.record_dependencies) && !outcome.failed) {	if (false) {	^e2e_memory_safety_profile$
 msp-claim-decided	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !failed) {	if (false) {	^e2e_memory_safety_profile$
-msp-compare-definitions	compiler/driver/src/profile_domain.cpp	!meaning || meaning != prior->second.meaning	!meaning	^negative_profile_definitions$
+msp-compare-definitions	compiler/driver/src/shared_definitions.cpp	!meaning || meaning != prior->second.meaning	!meaning	^negative_profile_definitions$
+bind-compare-sources	compiler/driver/src/shared_definitions.cpp	if (options.inputs.size() < 2) {	if (options.inputs.size() <= 2) {	^negative_shared_definitions$
 msp-link-only-command-refused	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && options.inputs.empty() && !options.positional.empty()) {	if (false) {	^e2e_memory_safety_profile$
 msp-profile-never-dropped	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && (options.passthrough || !options.emit_erased_header.empty())) {	if (false) {	^e2e_memory_safety_profile$
 msp-closure-unread-options	compiler/driver/src/profile_domain.cpp	if (matches(argument, kUnreadPrefixes, kUnreadWords)) {	if (false && matches(argument, kUnreadPrefixes, kUnreadWords)) {	^e2e_memory_safety_profile$

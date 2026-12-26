@@ -14,7 +14,6 @@
 #include "profile_inputs.hpp"
 #include "resource_contracts.hpp"
 
-#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -44,10 +43,6 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
 // option that instruments every definition with code nothing checks
 // (MSP-042, MSP-043, MSP-050).
 void close_domain(const Options& options, const TrustSummary& summary, Domain& domain);
-
-// Each unit of a profile link must agree on code the linker can coalesce.
-void check_shared_definitions(const Options& options, const std::vector<std::string>& programs,
-                              const std::filesystem::path& scratch, std::string_view target, Domain& domain);
 
 // Decides the claim and reports every refusal it rests on, each by name and
 // with the rule it fails (RFC 0031 section 10), then the claim itself where it
