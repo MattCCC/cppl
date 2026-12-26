@@ -1,0 +1,223 @@
+(* The abstract programs actually entered at marked numbers preserve
+   the command discipline. This includes the alternative continuations
+   of a load, independently of which values a real buffer contains. *)
+From Stdlib Require Import String List ZArith Bool Arith.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
+  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeKernelSourceDispatch NativeUnrTarget
+  NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
+  NativeUnrScope NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput.
+From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Module L := NativeUnrLibrary.
+Module Text := NativeUnrSource.
+Local Abbreviation marks := NativeUnrRun.kernel_marks.
+
+Lemma bind_scope : forall A B (p : L.prog A) (q : A -> L.prog B),
+  respects p -> (forall a, respects (q a)) -> respects (L.sequel p q).
+Proof.
+  intros A B p q P Q K k Ret. apply P. intros a. exact (Q a K k Ret).
+Qed.
+
+Lemma fresh_scope : forall K c f, scoped K closed c -> scoped K f c.
+Proof.
+  intros K c f H. destruct c; try exact H.
+  destruct H as [New Rest]. split; [|exact Rest].
+  intros Beg. destruct (New Beg) as [p [_ []]].
+Qed.
+
+Lemma cell_scope : forall A v (body : place -> L.prog A),
+  (forall p, respects (body p)) -> respects (L.with_cell v body).
+Proof.
+  intros A v body Body K k Ret a. apply fresh_scope. apply Body. intros u. exact (Ret u).
+Qed.
+
+Lemma located_scope : forall A r (body : place -> L.prog A),
+  (forall p, respects (body p)) -> respects (L.located r body).
+Proof. intros A [v|p|p] body B; [apply cell_scope; exact B|apply B|apply B]. Qed.
+
+Lemma done_scope : forall A (a : A), respects (L.done a).
+Proof. intros A a K k Ret. apply Ret. Qed.
+Lemma fault_scope : forall A op, respects (L.fault (A:=A) op).
+Proof. intros A op K k Ret. exact I. Qed.
+Lemma given_scope : forall A op (a : option A), respects (L.given op a).
+Proof. intros A op [a|]; [apply done_scope|apply fault_scope]. Qed.
+Lemma read_scope : forall r, respects (L.read r).
+Proof. intros [v|p|p] K k Ret; [exact (Ret v)|exact Ret|exact Ret]. Qed.
+
+Local Ltac primitive :=
+  lazymatch goal with
+  | |- respects (L.done _) => apply done_scope
+  | |- respects (L.fault _) => apply fault_scope
+  | |- respects (L.throw _) => intros ? ? ?; exact I
+  | |- respects (L.read _) => apply read_scope
+  | |- respects (L.given _ _) => apply given_scope
+  | |- respects (L.load _) => intros ? ? H; exact H
+  | |- respects (L.peek _) => intros ? ? H; exact H
+  | |- respects (L.part _ _) => intros ? ? H; exact H
+  | |- respects (L.store _ _ _) => intros ? ? H; exact (H tt)
+  | |- respects (L.acquire _) => intros ? ? H; exact (H tt)
+  end.
+
+Local Ltac basic :=
+  lazymatch goal with
+  | |- respects (L.sequel _ _) => apply bind_scope; [basic|intro; basic]
+  | |- respects (match ?x with _ => _ end) => destruct x; basic
+  | _ => primitive
+  end.
+
+Lemma copy_scope : forall v, respects (L.copy v).
+Proof. intros v. unfold L.copy. basic. Qed.
+Lemma obtain_scope : forall r, respects (L.obtain r).
+Proof.
+  intros [v|p|p]; cbn [L.obtain]; [primitive|apply bind_scope; [primitive|apply copy_scope]|basic].
+Qed.
+
+Local Ltac initialize_case :=
+  lazymatch goal with
+  | |- respects (L.copy _) => apply copy_scope
+  | |- respects (L.sequel _ _) => apply bind_scope; [initialize_case|intro; initialize_case]
+  | |- respects (match ?x with _ => _ end) => destruct x; initialize_case
+  | _ => primitive
+  end.
+
+Lemma initialize_scope : forall layout t v, respects (L.initialize layout t v).
+Proof. intros layout t v. unfold L.initialize. initialize_case. Qed.
+
+Lemma into_scope : forall layout t r, respects (L.into layout t r).
+Proof.
+  intros layout t r. unfold L.into. destruct t, r;
+    first [apply bind_scope; [apply obtain_scope|intros; apply initialize_scope]|basic].
+Qed.
+
+Lemma subscript_scope : forall r i, respects (L.subscript r i).
+Proof. intros r i. unfold L.subscript. basic. Qed.
+
+(* An indexer also has a branch for a map. The callbacks it can enter
+   are read from the captured functor table, even on this branch. *)
+Definition ordinary (i : positive) := negb (mark_begins marks i || Pos.eqb i 88).
+Lemma ordinary_call : forall i args, ordinary i = true -> respects (Text.call i args).
+Proof.
+  intros i args Test K k Ret. unfold ordinary in Test. apply negb_true_iff in Test.
+  apply orb_false_iff in Test as [B D]. apply Pos.eqb_neq in D.
+  cbn [Text.call scoped]. rewrite B. split; [discriminate|]. split; [contradiction|exact Ret].
+Qed.
+Lemma ordinary_user : forall us c i, forallb (fun x : sym * positive => ordinary (snd x)) us = true ->
+  for_class c us = Some i -> ordinary i = true.
+Proof.
+  intros us c i. induction us as [|[a j] us IH]; [discriminate|].
+  cbn [forallb snd for_class]. intros Test.
+  apply andb_prop in Test as [Hd Tl]. destruct (Pos.eqb c a); [intros Eq; injection Eq as <-; exact Hd|apply IH; exact Tl].
+Qed.
+Lemma order_scope : forall o a b, respects (Text.map_order (functors kernel_tables) o a b).
+Proof.
+  intros [c|] a b; [|unfold Text.map_order, L.natural_order; basic].
+  unfold Text.map_order. destruct (for_class c (functors kernel_tables)) eqn:Look; [|primitive].
+  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
+  intros r. apply bind_scope; [primitive|]. intros v. unfold L.truthy. basic.
+Qed.
+
+Lemma position_scope : forall less k rows i, (forall a b, respects (less a b)) ->
+  respects (L.position less k rows i).
+Proof.
+  intros less k rows. induction rows as [|[a b] rows IH]; intros i C; cbn [L.position]; [primitive|].
+  apply bind_scope; [apply C|]. intros [|]; [apply IH; exact C|].
+  apply bind_scope; [apply C|intro; primitive].
+Qed.
+
+Lemma as_map_scope : forall p, respects (L.as_map p).
+Proof. intros p. unfold L.as_map. basic. Qed.
+
+Lemma map_index_scope : forall layout o p key,
+  respects (L.map_subscript layout (Text.map_order (functors kernel_tables) o) p key).
+Proof.
+  intros layout o p key. unfold L.map_subscript. apply bind_scope; [apply as_map_scope|].
+  intros [[[order kt] vt] rows]. apply bind_scope; [primitive|]. intro.
+  apply bind_scope; [apply position_scope; apply order_scope|]. intro. basic.
+Qed.
+
+Lemma index_scope : forall layout r i, respects (Text.index_any layout (functors kernel_tables) r i).
+Proof.
+  intros layout r i. unfold Text.index_any. apply bind_scope; [primitive|]. intros v.
+  assert (Seq : forall obj, respects (L.sequel (L.read i) (L.subscript obj))).
+  { intros obj. apply bind_scope; [primitive|apply subscript_scope]. }
+  destruct v; try apply Seq.
+  destruct order, r; first [primitive|apply Seq|apply bind_scope; [apply obtain_scope|]].
+  all: intro; unfold Text.with_order; apply bind_scope; [apply as_map_scope|intro; apply map_index_scope].
+Qed.
+
+Lemma append_scope : forall p row, (forall t, respects (row t)) -> respects (L.append p row).
+Proof.
+  intros p row Row. unfold L.append. apply bind_scope; [primitive|].
+  intros v. destruct v; try primitive.
+  - apply bind_scope; [apply Row|intro; basic].
+  - apply bind_scope; [primitive|]. intros _. apply bind_scope; [apply Row|intro; basic].
+Qed.
+
+Lemma method_scope : forall layout m r args, In m [MSize; MClear; MPopBack; MReserve; MPushBack] ->
+  respects (L.call_method layout m r args).
+Proof.
+  intros layout m r args [<-|[<-|[<-|[<-|[<-|[]]]]]];
+    destruct args as [|a [|b rest]]; cbn [L.call_method]; try primitive.
+  - apply bind_scope; [primitive|]. intro. apply bind_scope; [unfold L.observe; basic|intro; primitive].
+  - apply located_scope. intro. basic.
+  - apply located_scope. intro. basic.
+  - apply bind_scope; [primitive|]. intro. apply located_scope. intro. basic.
+  - apply located_scope. intro. apply append_scope. intros. apply into_scope.
+Qed.
+
+Lemma library_entry : forall j mk name r args, mark_at marks j = Some mk ->
+  mark_role mk = Method name ->
+  respects (Text.library_method kernel_layout (functors kernel_tables) name r args).
+Proof.
+  intros j mk name r args Mk Role. apply marked_in in Mk. unfold mark_table in Mk. cbn [In] in Mk.
+  repeat (destruct Mk as [Mk|Mk]; [injection Mk as <- <- | ]); try contradiction;
+    cbn [mark_role] in Role; try discriminate; injection Role as <-.
+  all: lazymatch goal with |- respects (Text.library_method ?la ?us ?m _ _) =>
+    let k := eval vm_compute in (assoc m library_methods) in
+    lazymatch k with
+    | Some ?k => change (respects (L.call_method la k r args)); apply method_scope; cbn [In]; tauto
+    | None => change (respects (L.fault (A:=rv) Library)); primitive
+    end end.
+Qed.
+
+Theorem marked_scope : forall j mk args, mark_at marks j = Some mk ->
+  respects (Text.member_program kernel_layout kernel_tables marks j mk args).
+Proof.
+  intros j mk args Mk. unfold Text.member_program.
+  destruct (mark_role mk) eqn:Role.
+  all: try solve [destruct args as [|[v|p|p] [|a rest]]; primitive].
+  all: try solve [destruct args as [|r [|a rest]]; try primitive;
+    apply bind_scope; [apply into_scope|intro; primitive]].
+  all: try solve [destruct args as [|r [|a [|b rest]]]; try primitive; apply index_scope].
+  destruct args as [|r rest]; [primitive|].
+  destruct (chosen _ _ _ _); [|primitive]. destruct (Pos.eqb _ _); [|primitive].
+  exact (library_entry _ _ _ r rest Mk Role).
+Qed.
+
+(* It remains to check the unmarked functions and lambda bodies. *)
+Definition client_code (x : config) :=
+  match x with
+  | Running (Invoke j _ _) _ _ => mark_at marks j = None -> scoped_body x
+  | Running (Apply _ _ _) _ _ => scoped_body x
+  | _ => True
+  end.
+
+Theorem body_checked : forall x, client_code x -> scoped_body x.
+Proof.
+  intros [c K s| |] Client; try exact I. destruct c; try exact I; try exact Client.
+  destruct (mark_at marks i) eqn:Mk; [|exact (Client Mk)].
+  cbn [scoped_body]. rewrite (entered_member i m args Mk).
+  apply (marked_scope i m args Mk). intros. exact I.
+Qed.
+
+Definition clients := forall i G d, owed i -> NativeUnrKernelMembers.fit (environment i) ->
+  led i G d -> client_code (snd d) /\ permitted G (snd d).
+
+Theorem after_programs : clients -> reserve_origin -> m7 host.
+Proof.
+  intros Clients. apply after_inputs. intros i G d Ow Fit Le.
+  destruct (Clients i G d Ow Fit Le) as [C P]. exact (conj (body_checked _ C) P).
+Qed.

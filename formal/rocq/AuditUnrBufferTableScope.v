@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferTableScope.
+Print Assumptions NativeUnrBufferTableScope.directed_scope.
+Print Assumptions NativeUnrBufferTableScope.comparison_scope.
+Print Assumptions NativeUnrBufferTableScope.compared_insert_scope.
+Print Assumptions NativeUnrBufferTableScope.map_scope.
+Print Assumptions NativeUnrBufferTableScope.table_scope.
+Print Assumptions NativeUnrBufferTableScope.libraries_checked.
+Print Assumptions NativeUnrBufferTableScope.after_library.
