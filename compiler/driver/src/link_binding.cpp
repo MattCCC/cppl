@@ -167,8 +167,8 @@ std::optional<std::string_view> unsupported_word(const std::vector<std::string_v
 struct LinkInput {
     LinkedInput file;
     SymbolTable symbols;
-    // An archive's members and what each defines, read once an interface is
-    // bound to the archive (SPEC.md BIND-002).
+    // Every archive member is checked for redirects. Its individual symbols
+    // are needed only when an interface binds the archive (BIND-002).
     std::optional<ArchiveContent> archive;
     std::vector<SymbolTable> member_symbols;
 };
@@ -200,6 +200,24 @@ std::expected<std::vector<LinkInput>, std::string> link_inputs(const Options& op
             return std::unexpected(named + defined.error());
         }
         inputs.push_back(LinkInput{LinkedInput{argument, *digest, *kind}, std::move(*defined), std::nullopt, {}});
+        if (*kind == NativeKind::Archive) {
+            auto content = symbols.members(file);
+            if (!content) {
+                return std::unexpected(named + content.error());
+            }
+            if (!(content->digest == *digest)) {
+                return std::unexpected(named + "it changed while it was read");
+            }
+            for (const ArchiveMember& member : content->members) {
+                const auto member_kind = native_kind(member.copy);
+                if (!member_kind || *member_kind != NativeKind::Object) {
+                    return std::unexpected(
+                        "the member '" + artifact::displayed(member.name) + "' of '" + argument +
+                        "' cannot be checked: " + (member_kind ? "it is not an object" : member_kind.error()));
+                }
+            }
+            inputs.back().archive = std::move(*content);
+        }
     }
     return inputs;
 }
@@ -227,35 +245,21 @@ std::string undescribed(const std::string& origin, const artifact::Interface& re
            ": it was rebuilt, replaced or not linked";
 }
 
-// Reads, once, the members of an archive an interface is bound to, and what
-// each defines; then checks that each is an object the interface names
-// (SPEC.md BIND-002).
+// Read each member's definitions once and check that each is an object
+// the interface names (SPEC.md BIND-002).
 std::optional<std::string> read_members(LinkInput& input, const BoundInterface& bound, SymbolReader& symbols) {
     const std::string& argument = input.file.argument;
-    if (!input.archive.has_value()) {
-        const std::string named = "the input '" + argument + "' of this link cannot be checked: ";
-        std::expected<ArchiveContent, std::string> content = symbols.members(argument);
-        if (!content) {
-            return named + content.error();
-        }
-        if (!(content->digest == input.file.digest)) {
-            return named + "it changed while it was read";
-        }
+    if (input.member_symbols.empty()) {
         std::vector<SymbolTable> tables;
-        for (const ArchiveMember& member : content->members) {
+        for (const ArchiveMember& member : input.archive->members) {
             const std::string of =
                 "the member '" + artifact::displayed(member.name) + "' of '" + argument + "' cannot be checked: ";
-            const std::expected<NativeKind, std::string> kind = native_kind(member.copy);
-            if (!kind || *kind != NativeKind::Object) {
-                return of + (kind ? std::string("it is not an object") : kind.error());
-            }
             std::expected<SymbolTable, std::string> defined = symbols.defined(member.copy, NativeKind::Object);
             if (!defined) {
                 return of + defined.error();
             }
             tables.push_back(std::move(*defined));
         }
-        input.archive = std::move(*content);
         input.member_symbols = std::move(tables);
     }
     for (const ArchiveMember& member : input.archive->members) {
@@ -609,6 +613,7 @@ void print_link_binding(const LinkBinding& binding, std::ostream& out) {
     // What the command does not name as a file is linked without being read.
     out << "Unchecked link inputs:       assumed not to define a bound symbol: libraries found with -l, the "
            "toolchain's own, and files passed through -Wl or -Xlinker (TRUST.md TCB-BIND-004)\n";
+    out << "Runtime binding:             assumed that no loader or unchecked library redirects a bound call\n";
 }
 
 } // namespace cppl::driver::detail

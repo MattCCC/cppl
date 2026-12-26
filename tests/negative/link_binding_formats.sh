@@ -116,6 +116,26 @@ in_format() {
     grep -Eq '^Records bound: +5$' intact.report || { cat intact.report intact.err >&2; fail "the intact $format link was not validated ($standard)"; }
     ! grep -q 'BIND-004' intact.err || fail "the intact $format link was refused ($standard)"
 
+    # BIND-006. No second definition of bounded_add is needed to redirect
+    # the call at load time. Check an object and an unbound archive too.
+    if [ "$format" = apple ]; then
+        "$CLANG" "${compile[@]}" -c macho_interpose.cpp -o redirect.o
+        "$CPPL" --emit-static-lib redirect.o -o redirect.a
+        head -c 32 redirect.o > truncated.o
+        refused truncated "Mach-O load commands cannot be read whole" "--target=$target" \
+            client.o relay.o bounded.o truncated.o "${imports[@]}"
+        local input inputs=(redirect.o redirect.a)
+        if [ "$native_host" = apple ]; then
+            "$CLANG" "--target=$target" -dynamiclib -undefined dynamic_lookup redirect.o -o redirect.dylib
+            inputs+=(redirect.dylib)
+        fi
+        for input in "${inputs[@]}"; do
+            refused "$input" "Mach-O interposition section" "--target=$target" \
+                client.o relay.o bounded.o "$input" "${imports[@]}" --cppl-trust-report
+            ! grep -q 'Implementation binding: *validated' "$input.out" || fail "validated $input"
+        done
+    fi
+
     # SPEC: BIND-005 -- bounded's records bound to interposer.o, which defines
     # bounded_add weakly.
     reseal bounded.cppli weakly.cppli "s/$(sha256 < bounded.o)/$(sha256 < interposer.o)/g"

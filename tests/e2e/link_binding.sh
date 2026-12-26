@@ -127,6 +127,7 @@ in_standard() {
     states "^  bound: +contract of relayed_half \\[c:@F@relayed_half#i#\\], entry [0-9a-f]{16}, to 'client\\.o'" link.report
     states '^Loaded implementation: +none relied on is loaded at run time' link.report
     states '^Unchecked link inputs: +assumed not to define a bound symbol: libraries found with -l' link.report
+    states '^Runtime binding: +assumed that no loader or unchecked library redirects a bound call' link.report
 
     # The order of the inputs and interfaces is the link's own.
     "$CPPL" --cppl-import-interface=client.cppli bounded.o --cppl-import-interface=relay.cppli client.o relay.o \
