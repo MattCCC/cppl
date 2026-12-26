@@ -1,0 +1,9 @@
+From CppL Require NativeUnrBufferStack.
+Print Assumptions NativeUnrBufferStack.fresh_start.
+Print Assumptions NativeUnrBufferStack.live_slot.
+Print Assumptions NativeUnrBufferStack.ordered_step.
+Print Assumptions NativeUnrBufferStack.ordered_begun.
+Print Assumptions NativeUnrBufferStack.ordered_along.
+Print Assumptions NativeUnrBufferStack.receiver_live.
+Print Assumptions NativeUnrBufferStack.receiver_fresh.
+Print Assumptions NativeUnrBufferStack.after_stack.
