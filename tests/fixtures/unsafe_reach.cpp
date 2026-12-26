@@ -189,6 +189,19 @@ verified unsigned looked_at()
     return x;
 }
 
+verified unsigned copied_in_block()
+    ensures (result == 3u)
+{
+    unsigned original = 3u;
+    unsafe {
+        unsigned copy = original;
+        copy = 7u;
+        (void)copy;
+    }
+    tick();
+    return original;
+}
+
 verified unsigned several_calls()
     ensures (result == 6u)
 {
@@ -561,6 +574,7 @@ int main() {
     check("operand", operand(shared) == 7u);
     check("local", local() == 3u);
     check("looked_at", looked_at() == 1u);
+    check("copied_in_block", copied_in_block() == 3u);
     check("several_calls", several_calls() == 6u);
     check("in_a_loop", in_a_loop() == 1u);
     check("held_by_an_optional", held_by_an_optional() == 1u);

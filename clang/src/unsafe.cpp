@@ -380,6 +380,55 @@ std::unordered_set<unsigned> named_declarations(CXCursor root) {
 
 namespace {
 
+// An integer local initialized by a direct read of another integer gets
+// only its value. Require the complete declaration subtree to be that read,
+// so no alias, capture, call or second declarator is lost with it.
+bool integer_copy(CXCursor statement) {
+    if (clang_getCursorKind(statement) != CXCursor_DeclStmt) {
+        return false;
+    }
+    const auto declarations = bridge::written_children_of(statement);
+    if (declarations.size() != 1 || clang_getCursorKind(declarations.front()) != CXCursor_VarDecl) {
+        return false;
+    }
+    const CXCursor variable = declarations.front();
+    const CXTypeKind type = clang_getCanonicalType(clang_getCursorType(variable)).kind;
+    if (type < CXType_Bool || type > CXType_Int128) {
+        return false;
+    }
+    const auto parts = bridge::written_children_of(variable);
+    if (parts.size() != 1 || !clang_equalCursors(parts.front(), clang_Cursor_getVarDeclInitializer(variable)) ||
+        clang_getCursorKind(parts.front()) != CXCursor_UnexposedExpr) {
+        return false;
+    }
+    const auto read = bridge::written_children_of(parts.front());
+    if (read.size() != 1 || clang_getCursorKind(read.front()) != CXCursor_DeclRefExpr ||
+        !bridge::written_children_of(read.front()).empty()) {
+        return false;
+    }
+    const CXCursor source = clang_getCursorReferenced(read.front());
+    const CXCursorKind kind = clang_getCursorKind(source);
+    return (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl) &&
+           clang_getCanonicalType(clang_getCursorType(source)).kind == type;
+}
+
+} // namespace
+
+// Only skip an entire, direct statement of this block. A second use of
+// the same name, even in another block, still exposes it as before.
+std::unordered_set<unsigned> unsafe_storage_names(CXCursor block) {
+    std::unordered_set<unsigned> named;
+    for (const CXCursor statement : bridge::written_children_of(block)) {
+        if (!integer_copy(statement)) {
+            collect_named(statement, block, &named);
+            clang_visitChildren(statement, collect_named, &named);
+        }
+    }
+    return named;
+}
+
+namespace {
+
 // `casting` states that the code casts a `const` away, so a `const` reference
 // it binds may be written through as well.
 bool rebinds(CXCursor root, CXCursor declaration, UnsafeEffects* effects, bool casting, unsigned depth) {
@@ -498,9 +547,9 @@ bool constant_storage(const Local& entry) {
 
 // The places an unsafe block could have written: a pointee, the storage a
 // reference parameter designates, and any local whose address this body
-// takes or that an unsafe block of this body names. The last set is the
-// `escaped` one, which `extract_body` widens by every name an unsafe block
-// uses, because such a block may keep an address and write through it later
+// takes or whose storage an unsafe block of this body names. The last set
+// is the `escaped` one, which `extract_body` widens by `unsafe_storage_names`,
+// because such a block may keep an address and write through it later
 // (TRUST.md TCB-UNSAFE-002). Unsafe code a call ran on this path may have kept
 // the address of what it was handed, which `kept` lists. A reference is
 // followed to its storage.
