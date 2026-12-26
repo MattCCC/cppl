@@ -1,0 +1,18 @@
+From CppL Require NativeUnrBufferFactSource.
+Print Assumptions NativeUnrBufferFactSource.under_text.
+Print Assumptions NativeUnrBufferFactSource.under_element.
+Print Assumptions NativeUnrBufferFactSource.field_eval.
+Print Assumptions NativeUnrBufferFactSource.reserve_eval.
+Print Assumptions NativeUnrBufferFactSource.vector_node.
+Print Assumptions NativeUnrBufferFactSource.count_path.
+Print Assumptions NativeUnrBufferFactSource.reserve_reads.
+Print Assumptions NativeUnrBufferFactSource.opening_shape.
+Print Assumptions NativeUnrBufferFactSource.opening_course.
+Print Assumptions NativeUnrBufferFactSource.fetched_after_begin.
+Print Assumptions NativeUnrBufferFactSource.fact_course.
+Print Assumptions NativeUnrBufferFactSource.same_destination.
+Print Assumptions NativeUnrBufferFactSource.measured.
+Print Assumptions NativeUnrBufferFactSource.from_facts_counted.
+Print Assumptions NativeUnrBufferFactSource.origin_from_sites.
+Print Assumptions NativeUnrBufferFactSource.source_stays.
+Print Assumptions NativeUnrBufferFactSource.after_fact_source.
