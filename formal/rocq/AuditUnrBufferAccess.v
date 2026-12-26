@@ -1,0 +1,12 @@
+From CppL Require NativeUnrBufferAccess.
+Print Assumptions NativeUnrBufferAccess.new_borrow.
+Print Assumptions NativeUnrBufferAccess.single_borrow.
+Print Assumptions NativeUnrBufferAccess.live_bound.
+Print Assumptions NativeUnrBufferAccess.client_permits.
+Print Assumptions NativeUnrBufferAccess.checked_entry.
+Print Assumptions NativeUnrBufferAccess.prefix_at_clients.
+Print Assumptions NativeUnrBufferAccess.clients_checked.
+Print Assumptions NativeUnrBufferAccess.location_bound.
+Print Assumptions NativeUnrBufferAccess.same_clients.
+Print Assumptions NativeUnrBufferAccess.clients_stay.
+Print Assumptions NativeUnrBufferAccess.after_clients.
