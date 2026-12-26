@@ -1,6 +1,7 @@
 #include "dispatch.hpp"
 
 #include "call_objects.hpp"
+#include "collect.hpp"
 #include "constructors.hpp"
 #include "defaulted_members.hpp"
 #include "implementation_entities.hpp"
@@ -184,13 +185,13 @@ std::vector<CXCursor> overridden_of(CXCursor method) {
 // definition outside the class is the same function as its declaration and
 // adds nothing. Every cursor of the unit is visited, statements included,
 // since a class declared in a function body may override as well as any.
-DispatchIndex::DispatchIndex(CXCursor unit) {
+DispatchIndex::DispatchIndex(CXIndex index, CXTranslationUnit unit) {
     struct Visit {
         DispatchIndex* index;
         std::unordered_set<std::string> seen;
     } visit{this, {}};
-    clang_visitChildren(
-        unit,
+    complete_ = visit_declarations(
+        index, unit,
         [](CXCursor cursor, CXCursor, CXClientData data) {
             auto& state = *static_cast<Visit*>(data);
             const CXCursorKind kind = clang_getCursorKind(cursor);
@@ -239,10 +240,14 @@ DispatchIndex::DispatchIndex(CXCursor unit) {
             }
             return CXChildVisit_Recurse;
         },
-        &visit);
+        &visit, &imports_);
 }
 
 std::optional<std::string> DispatchIndex::templated_override(CXCursor method) const {
+    if (imports_ && !declared_final(method) && !declared_final(clang_getCursorSemanticParent(method))) {
+        return "Clang cannot enumerate all module exports that may override '" + qualified_name_of(method) +
+               "' (SPEC.md MODULE-002, CLASS-016)";
+    }
     const std::string name = take(clang_getCursorSpelling(method));
     const std::string owner = usr_of(clang_getCanonicalCursor(clang_getCursorSemanticParent(method)));
     for (const Template& candidate : templates_) {

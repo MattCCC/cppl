@@ -1,3 +1,4 @@
+#include "collect.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -205,8 +206,8 @@ bool library_placement(CXCursor function, std::string_view name) {
 // global scope only ([expr.new], [expr.delete]).
 bool declares_allocation(CXCursor any) {
     bool found = false;
-    clang_visitChildren(
-        clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(any)),
+    const bool complete = visit_visible_declarations(
+        clang_Cursor_getTranslationUnit(any),
         [](CXCursor item, CXCursor, CXClientData data) {
             const CXCursorKind kind = clang_getCursorKind(item);
             if (kind == CXCursor_LinkageSpec || kind == CXCursor_Namespace || kind == CXCursor_UnexposedDecl ||
@@ -230,7 +231,7 @@ bool declares_allocation(CXCursor any) {
             return CXChildVisit_Continue;
         },
         &found);
-    return found;
+    return !complete || found;
 }
 
 // Whether `definition` terminates where an exception would leave it: a

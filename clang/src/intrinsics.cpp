@@ -1,5 +1,6 @@
 #include "intrinsics.hpp"
 
+#include "collect.hpp"
 #include "cppl/source/projection.hpp"
 #include "places.hpp"
 #include "signature.hpp"
@@ -99,7 +100,7 @@ struct NamedFunction {
     bool found = false;
 };
 
-CXChildVisitResult visit_declarations(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {
+CXChildVisitResult find_function(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {
     auto& search = *static_cast<NamedFunction*>(data);
     switch (clang_getCursorKind(cursor)) {
         case CXCursor_FunctionDecl:
@@ -130,9 +131,7 @@ CXChildVisitResult visit_declarations(CXCursor cursor, CXCursor /*parent*/, CXCl
 // everything argument-dependent lookup could find, and more.
 bool declares_function(CXCursor within, const std::string& name) {
     NamedFunction search{name};
-    clang_visitChildren(clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(within)), visit_declarations,
-                        &search);
-    return search.found;
+    return !visit_visible_declarations(clang_Cursor_getTranslationUnit(within), find_function, &search) || search.found;
 }
 
 std::string ordinal(std::size_t index) {

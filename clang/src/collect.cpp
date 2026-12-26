@@ -17,6 +17,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -368,16 +369,20 @@ static bool export_block(CXCursor cursor) {
     return exported;
 }
 
-bool visit_declarations(CXIndex index, CXTranslationUnit unit, CXCursorVisitor visit, CXClientData context) {
+bool visit_declarations(CXIndex index, CXTranslationUnit unit, CXCursorVisitor visit, CXClientData context,
+                        bool* imports) {
     struct Walk {
         CXCursorVisitor visit = nullptr;
         CXClientData context = nullptr;
+        bool* imports = nullptr;
         bool exports = false;
-    } walk{visit, context};
+    } walk{visit, context, imports};
     const auto stopped = clang_visitChildren(
         clang_getTranslationUnitCursor(unit),
         [](CXCursor cursor, CXCursor parent, CXClientData data) {
             auto& current = *static_cast<Walk*>(data);
+            if (current.imports && clang_getCursorKind(cursor) == CXCursor_ModuleImportDecl)
+                *current.imports = true;
             if (export_block(cursor)) {
                 current.exports = true;
                 return CXChildVisit_Continue;
@@ -411,6 +416,15 @@ bool visit_declarations(CXIndex index, CXTranslationUnit unit, CXCursorVisitor v
             found.failed = true;
         }
     };
+    // Most queries have only a cursor. Allocate a temporary index only for
+    // units that actually require the additional export walk.
+    std::unique_ptr<void, decltype(&clang_disposeIndex)> owned(nullptr, clang_disposeIndex);
+    if (!index) {
+        owned.reset(clang_createIndex(0, 0));
+        if (!owned)
+            return false;
+        index = owned.get();
+    }
     const auto action = clang_IndexAction_create(index);
     if (!action)
         return false;
@@ -426,6 +440,11 @@ bool visit_declarations(CXIndex index, CXTranslationUnit unit, CXCursorVisitor v
             break;
     }
     return true;
+}
+
+bool visit_visible_declarations(CXTranslationUnit unit, CXCursorVisitor visit, CXClientData context) {
+    bool imports = false;
+    return visit_declarations(nullptr, unit, visit, context, &imports) && !imports;
 }
 
 CXChildVisitResult collect(CXCursor cursor, CXCursor, CXClientData data) {
@@ -787,7 +806,14 @@ void check_validation_positions(CXTranslationUnit unit, const ParseRequest& requ
         positions.pending.insert(refinement.validation_calls.begin(), refinement.validation_calls.end());
     if (positions.pending.empty())
         return;
-    clang_visitChildren(clang_getTranslationUnitCursor(unit), validation_position, &positions);
+    if (!visit_declarations(nullptr, unit, validation_position, &positions)) {
+        result.has_errors = true;
+        result.diagnostics.push_back({Severity::Error,
+                                      Category::Internal,
+                                      "Clang could not enumerate module exports for validation (SPEC.md MODULE-002)",
+                                      {}});
+        return;
+    }
     const auto file = clang_getFile(unit, request.path.c_str());
     for (const auto offset : positions.pending) {
         const auto location = file && std::in_range<unsigned>(offset)

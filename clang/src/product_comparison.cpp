@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "collect.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
@@ -346,8 +347,8 @@ bool overloads(CXType type, std::string_view name) {
     };
     const CXCursor declaration = clang_getTypeDeclaration(object_type(type));
     Search search{object_type(type), take(clang_getCursorSpelling(declaration)), name};
-    clang_visitChildren(
-        clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(declaration)),
+    const bool complete = visit_visible_declarations(
+        clang_Cursor_getTranslationUnit(declaration),
         [](CXCursor cursor, CXCursor, CXClientData data) {
             auto& state = *static_cast<Search*>(data);
             switch (clang_getCursorKind(cursor)) {
@@ -392,7 +393,7 @@ bool overloads(CXType type, std::string_view name) {
             return state.found ? CXChildVisit_Break : CXChildVisit_Continue;
         },
         &search);
-    return search.found;
+    return !complete || search.found;
 }
 
 } // namespace cppl::clangbridge::detail

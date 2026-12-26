@@ -3738,6 +3738,15 @@ sources and objects. An imported declaration still requires the ordinary
 verification record, including the native linkage check and the assumption
 closure. The module file provides no verification evidence.
 
+Clang's cursor walk can omit the declarations inside an `export` block.
+The bridge uses the indexer to include local exports in declaration scans
+(`clang/src/collect.cpp`). It does not import proof evidence from that index.
+The indexer does not enumerate the exports of an imported module. In a unit
+with imports, a scan alone therefore cannot rule out a competing overload,
+tuple specialization, allocation function or override of a non-final method
+in a non-final class. Checks requiring that exclusion conservatively refuse
+the operation (CLASS-016, MODULE-002).
+
 **[TCB-XTU-004]** Stale metadata MUST NOT remain valid after a semantically relevant declaration, definition, compiler semantic mode, trust assumption or model changes.
 
 **[TCB-XTU-005]** A metadata transport format MAY be implementation-specific, but its correctness is part of the artifact/correspondence TCB unless every imported claim is independently reconstructed and rechecked.

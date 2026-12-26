@@ -1,5 +1,6 @@
 #include "resource_member_summaries.hpp"
 
+#include "collect.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/clang/runtime_domain.hpp"
 #include "places.hpp"
@@ -28,42 +29,42 @@ bool non_static_member(CXCursor definition) {
 }
 
 // Each definition of a constructor, destructor or non-static member function
-// that `scope` holds, through namespaces, linkage specifications and classes;
+// at or below a declaration, through namespaces, linkage specifications and classes;
 // a template holds none, since it runs nothing until instantiated.
-void members_of(CXCursor scope, unsigned depth, std::vector<CXCursor>& found) {
+void members_of(CXCursor child, unsigned depth, std::vector<CXCursor>& found) {
     if (depth > kMaxScopeDepth) {
         return;
     }
-    for (const CXCursor child : children_of(scope)) {
-        const CXCursorKind kind = clang_getCursorKind(child);
-        switch (kind) {
-            case CXCursor_Namespace:
-            case CXCursor_LinkageSpec:
-            case CXCursor_StructDecl:
-            case CXCursor_ClassDecl:
-                members_of(child, depth + 1, found);
-                break;
-            case CXCursor_Constructor:
-            case CXCursor_Destructor:
-            case CXCursor_CXXMethod:
-                if ((kind != CXCursor_CXXMethod || non_static_member(child) ||
-                     !resource_implicit_references(child).empty()) &&
-                    clang_isCursorDefinition(child) != 0 &&
-                    clang_Location_isInSystemHeader(clang_getCursorLocation(child)) == 0) {
-                    found.push_back(child);
-                }
-                break;
-            // A function with a reference parameter, whose summary its
-            // type fixes (MEM-069).
-            case CXCursor_FunctionDecl:
-                if (!resource_implicit_references(child).empty() && clang_isCursorDefinition(child) != 0 &&
-                    clang_Location_isInSystemHeader(clang_getCursorLocation(child)) == 0) {
-                    found.push_back(child);
-                }
-                break;
-            default:
-                break;
-        }
+    const CXCursorKind kind = clang_getCursorKind(child);
+    switch (kind) {
+        case CXCursor_Namespace:
+        case CXCursor_LinkageSpec:
+        case CXCursor_StructDecl:
+        case CXCursor_ClassDecl:
+            for (const CXCursor member : children_of(child)) {
+                members_of(member, depth + 1, found);
+            }
+            break;
+        case CXCursor_Constructor:
+        case CXCursor_Destructor:
+        case CXCursor_CXXMethod:
+            if ((kind != CXCursor_CXXMethod || non_static_member(child) ||
+                 !resource_implicit_references(child).empty()) &&
+                clang_isCursorDefinition(child) != 0 &&
+                clang_Location_isInSystemHeader(clang_getCursorLocation(child)) == 0) {
+                found.push_back(child);
+            }
+            break;
+        // A function with a reference parameter, whose summary its
+        // type fixes (MEM-069).
+        case CXCursor_FunctionDecl:
+            if (!resource_implicit_references(child).empty() && clang_isCursorDefinition(child) != 0 &&
+                clang_Location_isInSystemHeader(clang_getCursorLocation(child)) == 0) {
+                found.push_back(child);
+            }
+            break;
+        default:
+            break;
     }
 }
 
@@ -99,7 +100,13 @@ bool resource_admitted_member_call(CXCursor callee) {
 ResourceSummaries resource_unit_summaries(CXTranslationUnit unit, const ResourceSummaries& stated,
                                           const TerminationEvidences& terminating) {
     std::vector<CXCursor> members;
-    members_of(clang_getTranslationUnitCursor(unit), 0, members);
+    const auto collect_member = [](CXCursor item, CXCursor, CXClientData data) {
+        members_of(item, 0, *static_cast<std::vector<CXCursor>*>(data));
+        return CXChildVisit_Continue;
+    };
+    if (!visit_declarations(nullptr, unit, collect_member, &members)) {
+        return stated;
+    }
     ResourceSummaries summaries = stated;
     // A member whose program needs the summary of another found later is
     // lowered again once that one is found; each round finds one at least,

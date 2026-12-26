@@ -142,7 +142,12 @@ std::vector<Diagnostic> collect_instantiations(CXIndex index, CXTranslationUnit 
     const CXCursor root = clang_getTranslationUnitCursor(unit);
     // Template specializations are reached from their uses rather than from the
     // declaration list (SPEC.md 42).
-    clang_visitChildren(root, collect_specializations, &collector);
+    if (!visit_declarations(index, unit, collect_specializations, &collector)) {
+        return {{Severity::Error,
+                 Category::Internal,
+                 "Clang could not enumerate module exports for template instantiations (SPEC.md MODULE-002)",
+                 {}}};
+    }
     const bool verified_templates = std::ranges::any_of(collector.functions, [&](CXCursor function) {
         return (clang_getCursorKind(function) == CXCursor_FunctionTemplate || in_class_template(function)) &&
                std::ranges::contains(selection.offsets, physical_offset(function));
