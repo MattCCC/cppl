@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferDecl.
+Print Assumptions NativeUnrBufferDecl.checked_binders.
+Print Assumptions NativeUnrBufferDecl.marked_local.
+Print Assumptions NativeUnrBufferDecl.cleanup.
+Print Assumptions NativeUnrBufferDecl.object_scope.
+Print Assumptions NativeUnrBufferDecl.declaration_scope.

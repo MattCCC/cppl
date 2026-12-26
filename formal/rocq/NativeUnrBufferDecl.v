@@ -1,0 +1,99 @@
+(* The marked declarations of the captured text. Check the element type
+   and that no local type alias can change it, then use the translation
+   lemmas for the two exits from the scope of each declaration. *)
+From Stdlib Require Import String List ZArith Bool Arith.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
+  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks NativeUnrBufferStack.
+From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeUnrMarksSurvey.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Module L := NativeUnrLibrary.
+Module Text := NativeUnrSource.
+Module Survey := NativeUnrMarksSurvey.
+Local Abbreviation marks := NativeUnrRun.kernel_marks.
+
+Definition fixed_type (t : cty) :=
+  match t with TyName _ [] => false | _ => true end.
+Definition checked_binder (sc : scope) (b : string * cty) : bool :=
+  match named_class (mk_classes marks) (snd b) with
+  | None => true
+  | Some n => String.eqb n "FrameBuffer" && fixed_type (snd b) &&
+      match resolved kernel_names sc (snd b) with Some (RVec (RClass _)) => true | _ => false end
+  end.
+
+Theorem checked_binders : forallb (fun x =>
+  member_of (fn_class (snd x)) (mk_classes marks) ||
+  forallb (checked_binder (scope_of (snd x))) (function_binders (snd x))) kernel_functions = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma local_fixed : forall t sc env, fixed_type t = true ->
+  local_type kernel_names sc env t = resolved kernel_names sc t.
+Proof.
+  intros t sc env. destruct t; try reflexivity.
+  match goal with l : list cty |- _ => destruct l end; [discriminate|reflexivity].
+Qed.
+
+Theorem marked_local : forall j f x t n env,
+  In (j,f) kernel_functions -> member_of (fn_class f) (mk_classes marks) = false ->
+  In (x,t) (function_binders f) -> named_class (mk_classes marks) t = Some n ->
+  n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) env t = Some (RVec (RClass c)).
+Proof.
+  intros j f x t n env Fun Client B Mark.
+  pose proof (proj1 (forallb_forall _ _) checked_binders (j,f) Fun) as All.
+  cbn [snd] in All. rewrite Client in All. cbn [orb] in All.
+  pose proof (proj1 (forallb_forall _ _) All (x,t) B) as Check.
+  unfold checked_binder in Check. cbn [snd] in Check. rewrite Mark in Check.
+  apply andb_prop in Check as [H D]. apply andb_prop in H as [N Fixed].
+  split; [apply String.eqb_eq; exact N|]. rewrite local_fixed by exact Fixed.
+  destruct (resolved _ _ _) as [u|]; [|discriminate].
+  destruct u; try discriminate. match type of D with context [match ?r with _ => _ end] => destruct r end;
+    try discriminate; eexists; reflexivity.
+Qed.
+
+Definition respects {A} (p : L.prog A) :=
+  forall K (k : A -> command), (forall a, scoped K closed (k a)) -> scoped K closed (p k).
+
+Lemma cleanup : forall p K k, In (Automatic (root p)) K ->
+  (forall r, scoped K closed (k r)) -> scoped K closed (Invoke 88 [RLoc p] k).
+Proof.
+  intros p K k H Ret. cbn [scoped]. split.
+  - assert (B : mark_begins marks 88 = false) by (vm_compute; reflexivity).
+    rewrite B. discriminate.
+  - split; [intros _ q Eq; injection Eq as <-; exact H|exact Ret].
+Qed.
+
+Theorem object_scope : forall A c (body : place -> L.prog A),
+  (forall p, respects (body p)) ->
+  respects (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
+    (VVec (RClass c) []) body).
+Proof.
+  intros A c body Body K k Ret.
+  assert (Ctor : Text.constructor_of marks (Some "FrameBuffer") = Some 83%positive) by (vm_compute; reflexivity).
+  assert (Dtor : Text.destructor_of marks (Some "FrameBuffer") = Some 88%positive) by (vm_compute; reflexivity).
+  rewrite (Survey.declared_shape kernel_tables marks A _ (RVec (RClass c)) _ body k _ _ Ctor eq_refl Dtor).
+  cbn [scoped]. intros a. split.
+  - intros _. exists (at_cell a). split; [reflexivity|]. split; [reflexivity|exists c; reflexivity].
+  - split; [discriminate|]. intros _. split; [exact I|]. split.
+    + intros e. apply cleanup; [right; left; reflexivity|intros; exact I].
+    + apply Body. intros u. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
+      exact (cleanup (at_cell a) (Noexcept :: Automatic a :: K)
+        (fun _ => Leave (Leave (k u))) (or_intror (or_introl eq_refl)) (fun _ => Ret u)).
+Qed.
+
+(* Both empty initializers produce the same empty vector. The statement
+   uses the evaluator's actual environment, including any local type aliases. *)
+Theorem declaration_scope : forall j f env kind current x t i n k,
+  In (j,f) kernel_functions -> member_of (fn_class f) (mk_classes marks) = false ->
+  In (x,t) (function_binders f) -> named_class (mk_classes marks) t = Some n ->
+  is_reference t = false -> i = INone \/ i = IBrace [] ->
+  (forall env', respects (k env')) ->
+  respects (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks
+    (scope_of f) kind current env (SDecl t x i) k).
+Proof.
+  intros j f env kind current x t i n k Fun Client B Mark Ref Init Body K k0 Ret.
+  destruct (marked_local _ _ _ _ _ (Text.declared env) Fun Client B Mark) as [-> [c Ty]].
+  rewrite (Survey.declaration_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Mark Ref Init Ty).
+  destruct Init as [-> | ->]; apply object_scope; [intros; apply Body|exact Ret|intros; apply Body|exact Ret].
+Qed.
