@@ -405,6 +405,20 @@ target_link_libraries(unit_resource_hardening_test PRIVATE cppl_driver cppl_anal
 target_compile_definitions(unit_resource_hardening_test PRIVATE
     CPPL_TEST_SYSTEM_HEADERS="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/memory_safety/system")
 
+# These tests parse <new> directly with libclang, without running the
+# driver that supplies the SDK and the matching Clang builtin headers.
+if(APPLE)
+    execute_process(COMMAND "${CPPL_DEFAULT_CLANG}" -print-resource-dir
+        OUTPUT_VARIABLE cppl_test_resource_dir OUTPUT_STRIP_TRAILING_WHITESPACE
+        COMMAND_ERROR_IS_FATAL ANY)
+    foreach(target IN ITEMS unit_resource_dynamic_test unit_resource_dynamic_arrays_test
+                            unit_resource_hardening_test)
+        target_compile_definitions(${target} PRIVATE
+            CPPL_TEST_SYSROOT="${CPPL_CLANG_TIDY_SYSROOT}"
+            CPPL_TEST_RESOURCE_DIR="${cppl_test_resource_dir}")
+    endforeach()
+endif()
+
 # Functions declared noreturn, defined or called: functions, member functions,
 # constructors and destructors, by the lowering and by the admission of the
 # erased runtime unit (SPEC.md MEM-052, MEM-058).

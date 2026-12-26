@@ -100,7 +100,7 @@ std::unique_ptr<Lowered> lower_with(std::string_view source, std::string_view st
     }
     clangbridge::ParseRequest request;
     request.path = "main.cpp";
-    request.arguments = {"-std=" + std::string(standard), "-x", "c++"};
+    request.arguments = parse_arguments(standard);
     request.arguments.insert(request.arguments.end(), extra.begin(), extra.end());
     request.profile = source::MemoryProfile::MemorySafe;
     auto analyzed = analysis::analyze(*lowered->stream, lowered->syntax, {}, request);
@@ -398,7 +398,12 @@ std::vector<std::string> system_headers() {
 // scalar calls, and a header that only declares an overload.
 CPPL_TEST(the_library_placement_forms_and_class_allocation_functions_are_not_refused) {
     for (const std::string_view standard : kStandards) {
+#ifdef __APPLE__
+        // Apple SDKs ship only libc++. Exercise both driver selection paths.
+        for (const std::string_view library : {"-stdlib=platform", "-stdlib=libc++"}) {
+#else
         for (const std::string_view library : {"-stdlib=libstdc++", "-stdlib=libc++"}) {
+#endif
             for (const std::string_view include : {"", "#include <new>\n", "#include <memory>\n"}) {
                 const auto lowered = lower_with(std::string(include) + kMade, standard, {std::string(library)});
                 expect_covered(*lowered, "made", standard, __LINE__);
