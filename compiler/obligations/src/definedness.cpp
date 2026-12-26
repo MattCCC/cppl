@@ -199,6 +199,11 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
     }
 }
 
+bool short_circuits(const vir::Binary* binary) {
+    return binary != nullptr && (binary->op == vir::BinaryOp::And || binary->op == vir::BinaryOp::Or) &&
+           binary->operands.size() == 2 && binary->operands[0].type.is_boolean();
+}
+
 void collect(const vir::Expr& expression, Guards& guards, std::vector<DefinednessSite>& sites, Guarded guarded) {
     // `?:` evaluates one arm, selected by its condition, so an operation in an
     // arm is guarded by the condition's outcome. `&&` and `||` rarely stand
@@ -223,9 +228,7 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
     // holds for `&&`, where it fails for `||` (SPECEXPR-002, ARITH-010). A
     // pure function's definition owes nothing, so one evaluating such an
     // operation anywhere is refused (`first_definedness_site`, ARITH-011).
-    if (const auto* binary = std::get_if<vir::Binary>(&expression.node);
-        binary != nullptr && (binary->op == vir::BinaryOp::And || binary->op == vir::BinaryOp::Or) &&
-        binary->operands.size() == 2 && binary->operands[0].type.is_boolean()) {
+    if (const auto* binary = std::get_if<vir::Binary>(&expression.node); short_circuits(binary)) {
         collect(binary->operands[0], guards, sites, guarded);
         guards.emplace_back(&binary->operands[0], binary->op == vir::BinaryOp::And);
         collect(binary->operands[1], guards, sites, guarded);
@@ -290,22 +293,18 @@ bool selects(const vir::Expr& expression, const vir::Expr& operation, Guards& gu
     const auto* choice = std::get_if<vir::Conditional>(&expression.node);
     const auto* binary = std::get_if<vir::Binary>(&expression.node);
     const bool chooses = choice != nullptr && choice->operands.size() == 3;
-    const bool joins = binary != nullptr && (binary->op == vir::BinaryOp::And || binary->op == vir::BinaryOp::Or) &&
-                       binary->operands.size() == 2 && binary->operands[0].type.is_boolean();
-    if (chooses || joins) {
+    if (chooses || short_circuits(binary)) {
         const std::vector<vir::Expr>& operands = chooses ? choice->operands : binary->operands;
         if (selects(operands[0], operation, guards)) {
             return true;
         }
-        guards.emplace_back(&operands[0], chooses || binary->op == vir::BinaryOp::And);
-        if (selects(operands[1], operation, guards)) {
-            return true;
+        for (std::size_t arm = 1; arm < operands.size(); ++arm) {
+            guards.emplace_back(&operands[0], chooses ? arm == 1 : binary->op == vir::BinaryOp::And);
+            if (selects(operands[arm], operation, guards)) {
+                return true;
+            }
+            guards.pop_back();
         }
-        guards.back().second = false;
-        if (chooses && selects(operands[2], operation, guards)) {
-            return true;
-        }
-        guards.pop_back();
         return false;
     }
     return std::visit(
