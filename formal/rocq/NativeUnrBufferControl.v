@@ -18,6 +18,9 @@ Local Abbreviation marks := NativeUnrRun.kernel_marks.
 Local Abbreviation run_expr :=
   (Text.eval kernel_names kernel_global kernel_layout kernel_tables marks).
 
+Section Inspection.
+Context {review : inspection}.
+
 Lemma then_scope : forall p q, respects p -> respects q -> respects (L.then_ p q).
 Proof. intros p q P Q. unfold L.then_. leaf_scopes. Qed.
 
@@ -37,13 +40,13 @@ Proof.
   - apply P. exact Ret.
 Qed.
 
-Lemma group_run : forall gs, Forall (@respects control) gs -> respects (L.run_groups gs).
+Lemma group_run : forall gs, Forall (@respects review control) gs -> respects (L.run_groups gs).
 Proof. intros gs All. induction All; cbn [L.run_groups]; leaf_scopes. Qed.
 
-Lemma switch_scope : forall v gs, Forall (@respects control) (map snd gs) -> respects (L.switch v gs).
+Lemma switch_scope : forall v gs, Forall (@respects review control) (map snd gs) -> respects (L.switch v gs).
 Proof.
   intros v gs All. unfold L.switch.
-  assert (Selected : forall qs, L.select v gs = Some qs -> Forall (@respects control) qs).
+  assert (Selected : forall qs, L.select v gs = Some qs -> Forall (@respects review control) qs).
   { induction gs as [|[ls p] gs IH]; [discriminate|].
     cbn [L.select]. destruct (existsb _ _).
     - intros qs Eq. injection Eq as <-. exact All.
@@ -54,14 +57,14 @@ Proof.
 Qed.
 
 Lemma names_scope : forall A xs ps env (k : links -> L.prog A),
-  (forall env', respects (k env')) -> respects (Text.bind_names xs ps env k).
+  (forall env', (linked env -> linked env') -> respects (k env')) -> respects (Text.bind_names xs ps env k).
 Proof.
   intros A xs. induction xs; intros [|p ps] env k Ret; cbn [Text.bind_names];
-    first [apply Ret|apply fault_scope|apply IHxs; exact Ret].
+    first [apply Ret; trivial|apply fault_scope|apply IHxs; intros ls L; apply Ret; intro; apply L; apply linked_cons; [assumption|exact I]].
 Qed.
 
 Lemma binding_scope : forall A sc t xs r env (k : links -> L.prog A),
-  (forall env', respects (k env')) -> respects (Text.declare_names kernel_layout sc t xs r env k).
+  (forall env', (linked env -> linked env') -> respects (k env')) -> respects (Text.declare_names kernel_layout sc t xs r env k).
 Proof.
   intros A sc t xs r env k Ret. unfold Text.declare_names. destruct (is_reference _).
   - apply reference_scope. intro. apply bind_scope; [unfold L.members_of; leaf_scopes|].
@@ -114,3 +117,5 @@ Proof.
   apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ P)|]. intro.
   apply turns_scope; [exact (table_number _ _ _ S)|exact (table_number _ _ _ T)|exact B].
 Qed.
+
+End Inspection.

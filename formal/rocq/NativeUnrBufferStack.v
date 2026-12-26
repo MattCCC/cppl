@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrScope NativeUnrBufferAgreement NativeUnrBufferJoin NativeUnrKernelMembers
   NativeUnrBufferEndpoint NativeUnrBufferEnd NativeUnrBufferPush.
 From CppL Require NativeCxxLogic NativeKernelReachedTokens NativeUnrRun NativeUnrSource NativeUnrLibrary.
+From CppL Require Export NativeUnrBufferReview.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
@@ -20,6 +21,9 @@ Local Abbreviation member_of := (Marks.mark_member marks).
 Definition closed : place -> Prop := fun _ => False.
 Definition new_cell (a : nat) (v : value) (p : place) :=
   p = at_cell a /\ exists c, v = VVec (RClass c) [].
+
+Section Inspection.
+Context {review : inspection}.
 
 Fixpoint scoped (K : list frame) (fresh : place -> Prop) (c : command) {struct c} : Prop :=
   match c with
@@ -37,7 +41,7 @@ Fixpoint scoped (K : list frame) (fresh : place -> Prop) (c : command) {struct c
       (begins i = true -> exists p, args = [RLoc p] /\ fresh p) /\
       (i = 88%positive -> forall p, args = [RLoc p] -> In (Automatic (root p)) K) /\
       (forall r, scoped K closed (k r))
-  | Apply _ _ k => forall r, scoped K closed (k r)
+  | Apply f _ k => applying f (forall r, scoped K closed (k r))
   | _ => True
   end
 with saved (K : list frame) (f : frame) {struct f} : Prop :=
@@ -278,7 +282,7 @@ Proof.
     + exact A.
     + exact (proj1 (proj1 (proj1 A))).
   - injection St as _ <-. apply called_by; [split; [exact A|exists fresh; exact (conj C New)]|exact En].
-  - injection St as _ <-. apply running_closed_by; [|exact En]. split; [exact (conj C (proj1 A))|].
+  - injection St as _ <-. apply running_closed_by; [|exact En]. split; [exact (conj (applying_rest _ _ C) (proj1 A))|].
     split; [exact (proj1 (proj2 A))|]. split; [exact (proj1 (proj2 (proj2 A)))|].
     intros a [Eq|I]; [discriminate|exact (proj2 (proj2 (proj2 A)) a I)].
   - destruct K as [|[] K]; injection St as _ <-; try exact I.
@@ -424,6 +428,8 @@ Proof.
   destruct (ordered_along En i _ _ Ow Fit Le) as (_ & fresh & (Ctor & _) & Ok).
   destruct (Ctor Be) as [q [Eq New]]. injection Eq as <-. exact (Ok _ New).
 Qed.
+
+End Inspection.
 
 Theorem after_stack : entries -> stays -> m7 host.
 Proof. intros En. exact (after_push (receiver_live En)). Qed.

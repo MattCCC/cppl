@@ -195,12 +195,17 @@ Proof.
     apply N. exists p. exact (conj eq_refl (conj W H)).
 Qed.
 
+Section Inspection.
+Context {review : inspection}.
+
 Definition scoped_body (x : config) :=
   match x with
   | Running (Invoke j args k) K _ => scoped (Caller k :: K) closed (NativeUnrHost.entered captured j args)
   | Running (Apply f args k) K _ => scoped (Caller k :: K) closed (NativeUnrHost.opened captured f args)
   | _ => True
   end.
+
+End Inspection.
 
 Definition disciplines := forall i G d, owed i -> NativeUnrKernelMembers.fit (environment i) ->
   led i G d -> scoped_body (snd d) /\ permitted G (snd d).

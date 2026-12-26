@@ -1,0 +1,16 @@
+From CppL Require NativeUnrBufferClosures.
+Print Assumptions NativeUnrBufferClosures.list_test.
+Print Assumptions NativeUnrBufferClosures.checked_instructions.
+Print Assumptions NativeUnrBufferClosures.closure_block.
+Print Assumptions NativeUnrBufferClosures.applied.
+Print Assumptions NativeUnrBufferClosures.entered_scoped.
+Print Assumptions NativeUnrBufferClosures.framed_step.
+Print Assumptions NativeUnrBufferClosures.frames_along.
+Print Assumptions NativeUnrBufferClosures.applied_along.
+Print Assumptions NativeUnrBufferClosures.destructor_slot.
+Print Assumptions NativeUnrBufferClosures.live_receivers.
+Print Assumptions NativeUnrBufferClosures.after_closures.
+Print Assumptions NativeUnrBufferClosures.clients_from_data.
+Print Assumptions NativeUnrBufferClosures.data_stays.
+Print Assumptions NativeUnrBufferClosures.after_data.
+Print Assumptions NativeUnrBufferClosures.after_data_source.

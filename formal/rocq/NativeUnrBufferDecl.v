@@ -52,6 +52,9 @@ Proof.
     try discriminate; eexists; reflexivity.
 Qed.
 
+Section Inspection.
+Context {review : inspection}.
+
 Definition respects {A} (p : L.prog A) :=
   forall K (k : A -> command), (forall a, scoped K closed (k a)) -> scoped K closed (p k).
 
@@ -84,6 +87,20 @@ Qed.
 
 (* Both empty initializers produce the same empty vector. The statement
    uses the evaluator's actual environment, including any local type aliases. *)
+Lemma declaration_linked : forall sc env kind current x t i n k,
+  named_class (mk_classes marks) t = Some n ->
+  (n = "FrameBuffer" /\ exists c, local_type kernel_names sc (Text.declared env) t = Some (RVec (RClass c))) ->
+  is_reference t = false -> i = INone \/ i = IBrace [] ->
+  (forall env', (linked env -> linked env') -> respects (k env')) ->
+  respects (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks
+    sc kind current env (SDecl t x i) k).
+Proof.
+  intros sc env kind current x t i n k Mark [-> [c Ty]] Ref Init Body K k0 Ret.
+  rewrite (Survey.declaration_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Mark Ref Init Ty).
+  destruct Init as [-> | ->]; apply object_scope; try exact Ret;
+    intros; apply Body; intro; apply linked_cons; try assumption; exact I.
+Qed.
+
 Theorem declaration_scope : forall j f env kind current x t i n k,
   In (j,f) kernel_functions -> member_of (fn_class f) (mk_classes marks) = false ->
   In (x,t) (function_binders f) -> named_class (mk_classes marks) t = Some n ->
@@ -92,8 +109,9 @@ Theorem declaration_scope : forall j f env kind current x t i n k,
   respects (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks
     (scope_of f) kind current env (SDecl t x i) k).
 Proof.
-  intros j f env kind current x t i n k Fun Client B Mark Ref Init Body K k0 Ret.
-  destruct (marked_local _ _ _ _ _ (Text.declared env) Fun Client B Mark) as [-> [c Ty]].
-  rewrite (Survey.declaration_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Mark Ref Init Ty).
-  destruct Init as [-> | ->]; apply object_scope; [intros; apply Body|exact Ret|intros; apply Body|exact Ret].
+  intros j f env kind current x t i n k Fun Client B Mark Ref Init Body.
+  exact (declaration_linked _ _ _ _ _ _ _ _ _ Mark
+    (marked_local _ _ _ _ _ (Text.declared env) Fun Client B Mark) Ref Init (fun ls _ => Body ls)).
 Qed.
+
+End Inspection.
