@@ -1,0 +1,24 @@
+From CppL Require NativeUnrBufferActive.
+Print Assumptions NativeUnrBufferActive.assign_names.
+Print Assumptions NativeUnrBufferActive.release_names.
+Print Assumptions NativeUnrBufferActive.names_step.
+Print Assumptions NativeUnrBufferActive.prefix_names.
+Print Assumptions NativeUnrBufferActive.checking_fault.
+Print Assumptions NativeUnrBufferActive.checking_unblocked.
+Print Assumptions NativeUnrBufferActive.checking_history.
+Print Assumptions NativeUnrBufferActive.checking_below.
+Print Assumptions NativeUnrBufferActive.active_slot.
+Print Assumptions NativeUnrBufferActive.held_automatic.
+Print Assumptions NativeUnrBufferActive.actual_access.
+Print Assumptions NativeUnrBufferActive.successful_fetch.
+Print Assumptions NativeUnrBufferActive.checked_method.
+Print Assumptions NativeUnrBufferActive.checking_reserve.
+Print Assumptions NativeUnrBufferActive.at_access.
+Print Assumptions NativeUnrBufferActive.active_protects.
+Print Assumptions NativeUnrBufferActive.grant_decided.
+Print Assumptions NativeUnrBufferActive.stays_grants.
+Print Assumptions NativeUnrBufferActive.stays_space.
+Print Assumptions NativeUnrBufferActive.asked_once.
+Print Assumptions NativeUnrBufferActive.active_suffices.
+Print Assumptions NativeUnrBufferActive.stays_active.
+Print Assumptions NativeUnrBufferActive.after_active.

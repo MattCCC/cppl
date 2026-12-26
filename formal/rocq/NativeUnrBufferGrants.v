@@ -5,7 +5,7 @@
 From Stdlib Require Import List String Bool ZArith Arith.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
   NativeCxxMachine NativeCxxSemantics NativeKernelSourceDispatch NativeKernelProgram
-  NativeUnrTarget NativeUnrMachine NativeUnrMarks NativeUnrHost NativeUnrPlatforms NativeUnrEveryPlatform
+  NativeCxxInteger NativeUnrTarget NativeUnrMachine NativeUnrMarks NativeUnrHost NativeUnrPlatforms NativeUnrEveryPlatform
   NativeUnrBufferJoin NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferCalls
   NativeUnrBufferInput NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings
   NativeUnrBufferStatements NativeUnrBufferAccess NativeUnrBufferClosures NativeUnrScope.
@@ -175,7 +175,19 @@ Definition respects_objects G x :=
 Definition object_access := forall i G d, owed i -> NativeUnrKernelMembers.fit (environment i) ->
   led i G d -> respects_objects G (snd d).
 
-Theorem buffer_safe : object_access -> reserve_origin -> forall i G d, owed i ->
+Definition sufficient_space := forall i sigma G p n k K s t xs z,
+  owed i -> NativeUnrKernelMembers.fit (environment i) ->
+  led i G (sigma,Running (Invoke 95 [RLoc p;n] k) K s) -> object_place G p ->
+  fetch (memory s) p = Some (VVec t xs) -> asks_for s n z ->
+  NativeUnrKernelMembers.roomy (environment i) t (convert (KU 64) z) = true.
+
+Theorem space_from_origin : reserve_origin -> sufficient_space.
+Proof.
+  intros Origin i sigma G p n k K s t xs z Ow Fit Run Obj Vec Ask.
+  exact (reserve_room _ _ _ Ow (Origin _ _ _ _ _ _ _ _ _ _ _ Ow Fit Run Obj Vec Ask)).
+Qed.
+
+Theorem buffer_safe_with_space : object_access -> sufficient_space -> forall i G d, owed i ->
   NativeUnrKernelMembers.fit (environment i) -> led i G d ->
   ~ wayward (environment i) G (snd d).
 Proof.
@@ -194,9 +206,13 @@ Proof.
   - exact (Use mk Mk Role Obj).
   - exact (Use mk Mk Role Obj Arg).
   - pose proof (reserve_number _ _ Mk Role) as ->.
-    pose proof (Origin _ _ _ _ _ _ _ _ _ _ _ Ow Fit Run Obj Vec Ask) as Source.
-    rewrite (reserve_room i _ _ Ow Source) in No. discriminate.
+    rewrite (Origin _ _ _ _ _ _ _ _ _ _ _ Ow Fit Run Obj Vec Ask) in No. discriminate.
 Qed.
+
+Theorem buffer_safe : object_access -> reserve_origin -> forall i G d, owed i ->
+  NativeUnrKernelMembers.fit (environment i) -> led i G d ->
+  ~ wayward (environment i) G (snd d).
+Proof. intros Access Origin. exact (buffer_safe_with_space Access (space_from_origin Origin)). Qed.
 
 Theorem object_stays : object_access -> reserve_origin -> stays.
 Proof.
