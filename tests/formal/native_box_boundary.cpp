@@ -1,9 +1,17 @@
 // Exercise actual public checker and certificate refusal, not a mock checker.
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
 
 #include <cassert>
+#include <string>
 #include <utility>
+#include <variant>
 
 namespace k = cppl::kernel;
 int main() {
@@ -36,10 +44,8 @@ int main() {
     assert(!k::check(context, eq, elimination, limits).has_value());
     elim.quantified = std::move(moved_quantified);
     assert(k::check(context, eq, elimination, limits).has_value());
-    // The true premise is discharged before any false-premise proof access.
-    // The compiled source grammar additionally refuses the former eager
-    // construction order, even though a finite verdict test cannot observe
-    // every allocation-failure prefix.
+    // RFC 0069 checks the entire evidence for gaps before checking either
+    // premise. The source grammar separately checks goal construction order.
     const auto condition = k::Term::literal(k::kBoolean, 1);
     const auto one = k::Term::literal({8, k::Signedness::Unsigned}, 1);
     const auto two = k::Term::literal({8, k::Signedness::Unsigned}, 2);
@@ -57,11 +63,25 @@ int main() {
     auto& branch = std::get<k::ConditionalElimination>(conditional.node);
     auto moved_false = std::move(branch.false_case);
     branch.true_case = k::Box{k::ProofTerm{refl}};
-    const auto true_refusal = k::check(context, selected_goal, conditional, limits);
-    assert(!true_refusal && true_refusal.error().kind == k::RejectionKind::ProofShapeMismatch);
+    const auto gap_before_shape = k::check(context, selected_goal, conditional, limits);
+    assert(!gap_before_shape && gap_before_shape.error().kind == k::RejectionKind::MalformedProofTerm);
+    assert(gap_before_shape.error().detail == "proof term holds a valueless variant or an empty Box");
     branch.true_case = k::Box{branch_proof(true)};
     const auto false_refusal = k::check(context, selected_goal, conditional, limits);
     assert(!false_refusal && false_refusal.error().kind == k::RejectionKind::MalformedProofTerm);
+    assert(false_refusal.error().detail == gap_before_shape.error().detail);
+
+    // Both branches are now whole but invalid. Checking the false premise
+    // first would report an out-of-scope hypothesis instead of a shape error.
+    branch.true_case = k::Box{k::ProofTerm{refl}};
+    branch.false_case = k::Box{k::ProofTerm{k::Hypothesis{k::HypothesisIndex{0}}}};
+    const auto true_refusal = k::check(context, selected_goal, conditional, limits);
+    assert(!true_refusal && true_refusal.error().kind == k::RejectionKind::ProofShapeMismatch);
+    branch.true_case = k::Box{branch_proof(true)};
+    const auto hypothesis_refusal = k::check(context, selected_goal, conditional, limits);
+    assert(!hypothesis_refusal && hypothesis_refusal.error().kind == k::RejectionKind::MalformedProofTerm);
+    assert(hypothesis_refusal.error().detail == "evidence names hypothesis 0, and 0 premises are in scope");
+
     branch.false_case = std::move(moved_false);
     const auto accepted_conditional = k::check(context, selected_goal, conditional, limits);
     assert(accepted_conditional && accepted_conditional->proposition() == selected_goal);
