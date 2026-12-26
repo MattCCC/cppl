@@ -3932,6 +3932,14 @@ What it does believe, and so what joins the artifact and reuse TCB:
 
 **[TCB-BIND-005]** That the archiver or linker a library build runs built the library from the inputs validation read. A static library is read back member by member after it is written, and each member must be one of those inputs, so an archive is checked against them; a shared library is not, since what it was linked from is not kept in it, and its digest binds what the linker wrote. Which functions a shared library exports is read from its dynamic symbols; the record of one it does not export is kept, marked so, and its binding rests on the library's own link (`SPEC.md` BIND-002), as the library's internal calls to it do.
 
+Before reporting implementation binding, the driver checks the arguments
+forwarded through `-Wl,`, `-Xlinker` and `--for-linker` against the supported
+linker options in `compiler/driver/src/link_binding.cpp`. These include
+runtime search paths, library names and export visibility controls.
+Unrecognized forwarded arguments, symbol aliases, wrappers, definition
+assignments and `-T` linker scripts prevent validation. Such options can
+redirect calls even when the input symbol tables agree.
+
 A command with imported interfaces that compiles and links in one step
 runs the same validation on its compiled objects, in the original input
 order. It must link the files it validated. Response files, colliding
