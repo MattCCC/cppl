@@ -1,5 +1,5 @@
-(* A thrown library operation must be paid for by a refused request in
-   this member run. The allocator sees Slots at entry and a copy may
+(* A storage failure must be paid for by a refused request in this
+   member run. The allocator sees Slots at entry and a copy may
    ask again at a later clock. Recover the actual event from the notes. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
@@ -59,7 +59,8 @@ Local Abbreviation open := (NativeUnrHost.opened captured).
 Lemma raised_return : forall i sigma m gs ns h x,
   let E := allocator (environment i) in
   bruns E (kernel_buffer E) (started_at E m) gs ns (BStopped (Raised h x)) ->
-  Forall defined gs -> denied (next (client (p_store m))) (next (client h)) ns x ->
+  Forall defined gs ->
+  (storage_failure x = true -> denied (next (client (p_store m))) (next (client h)) ns x) ->
   tidy E (p_held m) h -> restored i sigma m (p_held m) ->
   comes_back i (answers i m) (p_index m) (p_args m) (view F (p_held m) (p_store m))
     (Raised (view F (p_held m) h) x) -> certified i sigma m.
@@ -79,7 +80,9 @@ Proof.
       injection Eq as <-. split.
       * pose proof (course_runs (environment i) enter open (answers i m) _ _ _ C) as Runs.
         refine (proj2 (proj2 (requests_between _ _ _ _ Runs _))). intros [Bad|Bad]; discriminate Bad.
-      * intros es' x' (before & ps & qs & -> & Prefix) Ca. apply Paid in Ca. subst x'.
+      * intros es' x' (before & ps & qs & -> & Prefix) Ca.
+        specialize (Paid x' Ca). subst x'. destruct Ca as (op & part & needs & _ & Refused).
+        specialize (Denied (serve_kind _ _ _ _ _ Refused)).
         destruct (same_stop _ _ _ _ _ _ _ _ Run Prefix) as [<- _].
         destruct (denied_at _ (answers i m) _ (j_room (joint_of (member (allocator (environment i))) m))
           _ _ _ _ _ _ (fun _ => eq_refl) Run Denied) as (n & q & ds & I & Lt & Ask).

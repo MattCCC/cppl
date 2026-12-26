@@ -154,7 +154,7 @@ Proof.
     + apply Back. rewrite (reserve_current i _ _ _ _ _ _ _ Empty (view_buffer E own _ _ _ _ _ _ _ Ow B) Vec).
       exact (Lib 0).
   - destruct Post as (_ & K' & _ & Lib).
-    refine (raised_return i sigma m gs ns h' x Start Safe Denied (conj K' Names) Rest _).
+    refine (raised_return i sigma m gs ns h' x Start Safe (fun _ => Denied) (conj K' Names) Rest _).
     apply Back. rewrite (reserve_current i _ _ _ _ _ _ _ Empty (view_buffer E own _ _ _ _ _ _ _ Ow B) Vec).
     exact (Lib 0).
 Qed.
