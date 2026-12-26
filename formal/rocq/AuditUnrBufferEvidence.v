@@ -1,0 +1,21 @@
+From CppL Require NativeUnrBufferEvidence.
+Print Assumptions NativeUnrBufferEvidence.evidence_parameter.
+Print Assumptions NativeUnrBufferEvidence.installed_proof.
+Print Assumptions NativeUnrBufferEvidence.source_project.
+Print Assumptions NativeUnrBufferEvidence.source_field.
+Print Assumptions NativeUnrBufferEvidence.source_part.
+Print Assumptions NativeUnrBufferEvidence.source_stable.
+Print Assumptions NativeUnrBufferEvidence.linear_rows.
+Print Assumptions NativeUnrBufferEvidence.selected_rows.
+Print Assumptions NativeUnrBufferEvidence.selection_steps.
+Print Assumptions NativeUnrBufferEvidence.assign_spares.
+Print Assumptions NativeUnrBufferEvidence.release_spares.
+Print Assumptions NativeUnrBufferEvidence.cell_step.
+Print Assumptions NativeUnrBufferEvidence.cell_course.
+Print Assumptions NativeUnrBufferEvidence.condition_text.
+Print Assumptions NativeUnrBufferEvidence.test_selection.
+Print Assumptions NativeUnrBufferEvidence.guarded.
+Print Assumptions NativeUnrBufferEvidence.course_led.
+Print Assumptions NativeUnrBufferEvidence.from_selection.
+Print Assumptions NativeUnrBufferEvidence.selected_sites.
+Print Assumptions NativeUnrBufferEvidence.after_selection.
