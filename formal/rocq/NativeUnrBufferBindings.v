@@ -17,14 +17,14 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Lemma reference_scope : forall la A t r (body : place -> L.prog A),
   (forall p, respects (body p)) -> respects (L.bind_reference la t r body).
 Proof.
   intros la A t [v|p|p] body B; cbn [L.bind_reference].
   { apply bind_scope; [apply initialize_scope|intro; apply cell_scope; exact B]. }
-  all: destruct t; try apply B; (apply bind_scope; [intros ? ? Ret; exact Ret|];
+  all: destruct t; try apply B; (apply bind_scope; [first [apply load_scope|intros ? ? Ret; exact Ret]|];
     intro; destruct (_ || _); [apply B|apply fault_scope]).
 Qed.
 
@@ -33,7 +33,7 @@ Lemma present_scope : forall la A t r (body : place -> L.prog A),
 Proof.
   intros la A t [v|p|p] body B; cbn [Text.bind_present].
   { apply reference_scope. exact B. }
-  all: destruct t; try apply B; (apply bind_scope; [intros ? ? Ret; exact Ret|intro; apply B]).
+  all: destruct t; try apply B; (apply bind_scope; [first [apply load_scope|intros ? ? Ret; exact Ret]|intro; apply B]).
 Qed.
 
 Lemma spanned_scope : forall A r (body : rv -> L.prog A),
@@ -210,7 +210,7 @@ Proof.
     assert (E : linked ls) by (apply L; apply linked_cons; [apply linked_empty|exact I]).
     apply bind_scope; [apply Init; [reflexivity|exact E]|]. intros _.
     apply bind_scope; [apply Block; exact E|]. intro. apply bind_scope; [apply result_scope|].
-    intros _. apply bind_scope; [intros ? ? Ret; exact Ret|intro; apply done_scope].
+    intros _. apply bind_scope; [first [apply load_scope|intros ? ? Ret; exact Ret]|intro; apply done_scope].
   - destruct args; [apply fault_scope|]. apply located_scope. intro. apply Run. apply linked_cons; [apply linked_empty|exact I].
 Qed.
 

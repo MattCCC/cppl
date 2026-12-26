@@ -32,6 +32,23 @@ Definition included {review : traversal} i := outside_check (entry_number i) || 
 Lemma include_all : forall (r : inspection) i, @included r i = true.
 Proof. intros. unfold included. apply orb_true_r. Qed.
 
+Class observation := { record_sizes : bool }.
+#[global] Instance unobserved : observation | 100 := {| record_sizes := false |}.
+Definition with_sizes : observation := {| record_sizes := true |}.
+
+(* A marked reserve is only ever asked for the size of the facts
+   field. Other calls named reserve need not be FrameBuffer members. *)
+Definition size_site (f : expr) (es : list expr) :=
+  match f with
+  | EMember (EId x _) "reserve" =>
+      if existsb (String.eqb x) ["locals"; "facts"; "assumptions"] then
+        match es with
+        | [ECall (EMember (EArrow (EId a []) f) m) []] =>
+            String.eqb a "arithmetic" && String.eqb f "facts" && String.eqb m "size"
+        | _ => false end
+      else true
+  | _ => true end.
+
 Definition ordinary (i : positive) := negb (mark_begins marks i || Pos.eqb i 88).
 
 Definition check_scope := Scope [""] "" "kernel/src/check.cpp" [].
@@ -71,9 +88,11 @@ Definition unmarked_locals (s : stmt) :=
                     | Some _ => false | None => true end) (stmt_binders s).
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
-Definition call_number i := ordinary i && negb (pushing i && inspect_code) && included i.
+Definition tracing := inspect_code && record_sizes.
+Definition call_number i := ordinary i && negb (pushing i && inspect_code) &&
+  negb (Pos.eqb i 95 && tracing) && included i.
 
 Definition calling i args (rest : Prop) :=
   let check := if inspect_code then (pushing i = true -> push_args args) /\ rest else rest in
@@ -97,6 +116,12 @@ Proof.
   destruct all_entries, inspect_code; intros H; [exact (proj2 H)|exact H|exact (proj2 (proj2 H))|exact (proj2 H)].
 Qed.
 
+Lemma calling_map : forall i args (P Q : Prop), (P -> Q) -> calling i args P -> calling i args Q.
+Proof.
+  intros i args P Q Map H. unfold calling in *.
+  destruct all_entries, inspect_code; intuition.
+Qed.
+
 Definition check_body (s : stmt) (code : bool) :=
   if inspect_code then unmarked_locals s && code else true.
 
@@ -108,7 +133,7 @@ Fixpoint numbers (e : expr) : bool :=
   | EMember a _ | EArrow a _ | EUn _ a | ECast _ a => numbers a
   | EIndex a b | EBin _ a b | EAssign a b | EOpAssign _ a b => numbers a && numbers b
   | ECond c a b => numbers c && numbers a && numbers b
-  | ECall f es => numbers f && forallb numbers es && (if inspect_code then push_site f es else true)
+  | ECall f es => numbers f && forallb numbers es && (if inspect_code then push_site f es else true) && (if tracing then size_site f es else true)
   | EBraced _ es | EList es => forallb numbers es
   | _ => true
   end

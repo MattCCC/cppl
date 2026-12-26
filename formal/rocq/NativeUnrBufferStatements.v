@@ -22,7 +22,7 @@ Local Abbreviation run_stmt :=
   (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Definition body_ok (f : func) :=
   at_heap_level f ||
@@ -34,7 +34,7 @@ Definition no_local_buffers (f : func) :=
 
 Theorem checked_entries : forallb (fun x => negb (outside_check (fst x) || all_entries) ||
   (body_ok (snd x) && (all_entries || no_local_buffers (snd x)))) kernel_functions = true.
-Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]|]; vm_compute; reflexivity. Qed.
+Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]|], watch as [[]]; vm_compute; reflexivity. Qed.
 
 Lemma destroy_scope : forall A last (p : L.prog A),
   respects last -> respects p -> respects (L.destroying last p).
@@ -70,8 +70,8 @@ Proof. intros. unfold Text.finish. leaf_scopes. Qed.
 
 Lemma leaving_scope : forall sc x p, respects (Text.leaving marks sc x p).
 Proof.
-  intros sc x p. unfold Text.leaving. destruct (given_here _ _ _); [|intros ? ? Ret; exact Ret].
-  destruct (table_entry _ _ _) eqn:T; [|intros ? ? Ret; exact Ret].
+  intros sc x p. unfold Text.leaving. destruct (given_here _ _ _); [|apply load_scope].
+  destruct (table_entry _ _ _) eqn:T; [|apply load_scope].
   apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ T)|apply read_scope].
 Qed.
 
@@ -120,7 +120,7 @@ Proof.
     | _ = true => cbn [Text.exec_stmt]; rewrite Ref; apply fault_scope
     | _ = false => pose proof (LocalType x t n (Text.declared env) Binder Class) as TypeHere;
        destruct review as [r|]; [|contradiction];
-       eapply (@declaration_linked r); [exact Class|exact TypeHere|exact Ref|auto|
+       eapply (@declaration_linked r watch); [exact Class|exact TypeHere|exact Ref|auto|
        intros ls L; apply Ret; exact (L Env)]
     end.
   - pose proof (fun u => Unmarked u eq_refl) as Plain. rewrite <- Class in Plain.
@@ -154,7 +154,7 @@ Proof.
   intros e env body forward N Env B F. destruct e; try exact F.
   destruct e; try exact F. destruct l as [|a [|b es]]; try exact F.
   cbn [on_reversed]. destruct (String.eqb _ _); [|exact F].
-  cbn [numbers forallb andb] in N. apply andb_prop in N as [N _]. apply andb_prop in N as [N _].
+  cbn [numbers forallb andb] in N. apply andb_prop in N as [N _]. apply andb_prop in N as [N _]. apply andb_prop in N as [N _].
   apply bind_scope; [apply (eval_scope a N); exact Env|]. intro. apply bind_scope; [apply elements_scope|].
   intro. apply each_place. exact B.
 Qed.
@@ -291,18 +291,18 @@ Qed.
 End Inspection.
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : inspection} {watch : observation}.
 
 Theorem checked_bodies : forallb (fun x => body_ok (snd x)) kernel_functions = true.
 Proof.
   apply forallb_forall. intros x H.
-  pose proof (proj1 (forallb_forall _ _) (@checked_entries review) x H) as E.
+  pose proof (proj1 (forallb_forall _ _) (@checked_entries review watch) x H) as E.
   cbn [all_entries] in E. rewrite orb_true_r in E. exact (proj1 (andb_prop _ _ E)).
 Qed.
 
 Theorem all_bodies : bodies_checked.
 Proof.
-  intros j f s Found. exact (@body_in_scope review j f s Found (orb_true_r _)).
+  intros j f s Found. exact (@body_in_scope review watch j f s Found (orb_true_r _)).
 Qed.
 
 Theorem captured_functions : functions_checked.

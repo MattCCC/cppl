@@ -22,3 +22,5 @@ Print Assumptions NativeUnrBufferActive.asked_once.
 Print Assumptions NativeUnrBufferActive.active_suffices.
 Print Assumptions NativeUnrBufferActive.stays_active.
 Print Assumptions NativeUnrBufferActive.after_active.
+Print Assumptions NativeUnrBufferActive.capacity_at_field.
+Print Assumptions NativeUnrBufferActive.after_fields.

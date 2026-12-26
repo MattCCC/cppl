@@ -16,7 +16,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Lemma bind_scope : forall A B (p : L.prog A) (q : A -> L.prog B),
   respects p -> (forall a, respects (q a)) -> respects (L.sequel p q).
@@ -27,8 +27,10 @@ Qed.
 Lemma fresh_scope : forall K c f, scoped K closed c -> scoped K f c.
 Proof.
   intros K c f H. destruct c; try exact H.
-  destruct H as [New Rest]. split; [|exact Rest].
-  intros Beg. destruct (New Beg) as [p [_ []]].
+  destruct H as [New [End Call]]. split.
+  - intros Beg. destruct (New Beg) as [p [_ []]].
+  - split; [exact End|]. refine (calling_map _ _ _ _ _ Call).
+    intros [No Ret]. split; [intros T N; destruct (No T N)|exact Ret].
 Qed.
 
 Lemma cell_scope : forall A v (body : place -> L.prog A),
@@ -47,8 +49,11 @@ Lemma fault_scope : forall A op, respects (L.fault (A:=A) op).
 Proof. intros A op K k Ret. exact I. Qed.
 Lemma given_scope : forall A op (a : option A), respects (L.given op a).
 Proof. intros A op [a|]; [apply done_scope|apply fault_scope]. Qed.
+Lemma load_scope : forall p, respects (L.load p).
+Proof. intros p K k Ret v. apply fresh_scope, Ret. Qed.
+
 Lemma read_scope : forall r, respects (L.read r).
-Proof. intros [v|p|p] K k Ret; [exact (Ret v)|exact Ret|exact Ret]. Qed.
+Proof. intros [v|p|p] K k Ret; [exact (Ret v)|apply load_scope|apply load_scope]; exact Ret. Qed.
 
 Local Ltac primitive :=
   lazymatch goal with
@@ -57,7 +62,7 @@ Local Ltac primitive :=
   | |- respects (L.throw _) => intros ? ? ?; exact I
   | |- respects (L.read _) => apply read_scope
   | |- respects (L.given _ _) => apply given_scope
-  | |- respects (L.load _) => intros ? ? H; exact H
+  | |- respects (L.load _) => apply load_scope
   | |- respects (L.peek _) => intros ? ? H; exact H
   | |- respects (L.part _ _) => intros ? ? H; exact H
   | |- respects (L.store _ _ _) => intros ? ? H; exact (H tt)
@@ -100,18 +105,20 @@ Proof. intros r i. unfold L.subscript. basic. Qed.
 
 (* An indexer also has a branch for a map. The callbacks it can enter
    are read from the captured functor table, even on this branch. *)
-Lemma guarded_entry : forall i args, ordinary i = true -> included i = true ->
+Lemma guarded_use : forall i args, ordinary i = true -> included i = true ->
+  (tracing = true -> i <> 95%positive) ->
   (inspect_code = true -> pushing i = true -> push_args args) -> respects (Text.call i args).
 Proof.
-  intros i args Test Incl Guard K k Ret. unfold ordinary in Test. apply negb_true_iff in Test.
+  intros i args Test Incl No Guard K k Ret. unfold ordinary in Test. apply negb_true_iff in Test.
   apply orb_false_iff in Test as [B D]. apply Pos.eqb_neq in D.
   cbn [Text.call scoped]. rewrite B. split; [discriminate|]. split; [contradiction|].
-  exact (calling_valid _ _ _ Incl (fun _ => B) Guard Ret).
+  exact (calling_valid _ _ _ Incl (fun _ => B) Guard (conj (fun T E => False_rect _ (No T E)) Ret)).
 Qed.
 Lemma ordinary_call : forall i args, call_number i = true -> respects (Text.call i args).
 Proof.
-  intros i args Test. unfold call_number in Test. apply andb_prop in Test as [A Incl]. apply andb_prop in A as [N P].
-  apply guarded_entry; [exact N|exact Incl|]. intros On Push. rewrite On, Push in P. discriminate.
+  intros i args Test. unfold call_number in Test. apply andb_prop in Test as [A Incl]. apply andb_prop in A as [A R]. apply andb_prop in A as [N P].
+  apply guarded_use; [exact N|exact Incl| |].
+  { intros T Eq. rewrite Eq, T in R. discriminate. } intros On Push. rewrite On, Push in P. discriminate.
 Qed.
 Lemma ordinary_user : forall us c i, forallb (fun x : sym * positive => call_number (snd x)) us = true ->
   for_class c us = Some i -> call_number i = true.
@@ -233,6 +240,13 @@ Proof.
   destruct (Clients i G d Ow Fit Le) as [C P]. exact (conj (body_checked _ C) P).
 Qed.
 
+Lemma guarded_entry : forall {review : traversal} i args, ordinary i = true -> included i = true ->
+  (inspect_code = true -> pushing i = true -> push_args args) -> respects (Text.call i args).
+Proof.
+  intros r i args N Inc. apply guarded_use; [exact N|exact Inc|].
+  unfold tracing. cbn [record_sizes unobserved]. rewrite andb_false_r. discriminate.
+Qed.
+
 Lemma guarded_call : forall {r : inspection} i args, ordinary i = true ->
-  (@inspect_bodies r = true -> pushing i = true -> push_args args) -> @respects r _ (Text.call i args).
+  (@inspect_bodies r = true -> pushing i = true -> push_args args) -> @respects r unobserved _ (Text.call i args).
 Proof. intros r i args N. exact (@guarded_entry r i args N (include_all r i)). Qed.

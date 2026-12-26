@@ -25,22 +25,22 @@ Lemma restricted_invoke : forall j args k K s,
   mark_begins marks j = false /\ outside_check (entry_number j) = true.
 Proof. intros * (G & _ & fresh & (_ & _ & [Guard _]) & _). exact Guard. Qed.
 
-Lemma definition_body : forall x, in_frames WithoutCheck x -> @scoped_body WithoutCheck x.
+Lemma definition_body : forall x, in_frames WithoutCheck x -> @scoped_body WithoutCheck unobserved x.
 Proof.
-  intros x Frames. apply (@body_checked WithoutCheck), (@libraries_checked WithoutCheck).
+  intros x Frames. apply (@body_checked WithoutCheck unobserved), (@libraries_checked WithoutCheck unobserved).
   destruct x as [c K s| |]; try exact I. destruct c; try exact I.
   - intros f _ _ Look.
     destruct (restricted_invoke _ _ _ _ _ Frames) as [_ Scope].
-    apply (@function_scope WithoutCheck); [|intros; exact I].
-    apply (@pieces_from_body WithoutCheck _ _ Look).
-    intros code. apply (@body_in_scope WithoutCheck _ _ _ Look).
+    apply (@function_scope WithoutCheck unobserved); [|intros; exact I].
+    apply (@pieces_from_body WithoutCheck unobserved _ _ Look).
+    intros code. apply (@body_in_scope WithoutCheck unobserved _ _ _ Look).
     cbn [all_entries]. rewrite orb_false_r. exact Scope.
   - destruct f as [self sc kind ps body env].
     destruct Frames as (G & _ & fresh & [A _] & _).
     inversion A as [self' sc' kind' ps' body' env' Test Links]; subst.
-    change (unmarked_locals body && @instructions WithoutCheck body = true) in Test.
+    change (unmarked_locals body && @instructions WithoutCheck unobserved body = true) in Test.
     apply andb_prop in Test as [Plain Pass].
-    apply (@lambda_scope WithoutCheck).
+    apply (@lambda_scope WithoutCheck unobserved).
     + exact (closure_program WithoutCheck sc body Plain Pass).
     + intros _. exact A.
     + intro. exact I.

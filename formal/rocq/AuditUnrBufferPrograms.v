@@ -7,3 +7,5 @@ Print Assumptions NativeUnrBufferPrograms.marked_scope.
 Print Assumptions NativeUnrBufferPrograms.body_checked.
 Print Assumptions NativeUnrBufferPrograms.after_programs.
 Print Assumptions NativeUnrBufferPrograms.guarded_entry.
+Print Assumptions NativeUnrBufferPrograms.load_scope.
+Print Assumptions NativeUnrBufferPrograms.guarded_use.

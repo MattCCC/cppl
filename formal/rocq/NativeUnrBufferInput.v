@@ -196,7 +196,7 @@ Proof.
 Qed.
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Definition scoped_body (x : config) :=
   match x with
