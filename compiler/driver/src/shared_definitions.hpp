@@ -24,6 +24,9 @@ namespace cppl::driver::detail {
 class DefinitionIndex {
   public:
     [[nodiscard]] std::optional<std::string> include(const std::string& path, const artifact::Definitions& unit);
+    [[nodiscard]] bool contains(const std::string& symbol) const {
+        return sites_.contains(symbol);
+    }
 
   private:
     struct Site {

@@ -28,6 +28,16 @@ for standard in c++17 c++20 c++23 c++26; do
     ./separate
     "$cppl" "-std=$standard" -O2 "${body[@]}" "$fixtures/shared_main.cpp" -o mixed
     ./mixed
+    # A second object may define the same weak symbol even if the
+    # command imports no interface for it. Keep the copy at -O0.
+    "$cppl" "-std=$standard" -O0 -DDIFFERENT_BODY -c "$fixtures/shared_main.cpp" -o unbound.o
+    if "$cppl" --cppl-trust-report unbound.o "${body[@]}" -o wrong > wrong.report 2> wrong.err; then
+        echo "accepted an unchecked copy of part in $standard" >&2
+        exit 1
+    fi
+    test ! -e wrong
+    ! grep -q 'Implementation binding: *validated' wrong.report || exit 1
+    grep -q 'unbound.o.*part.*no definition record' wrong.err || { cat wrong.err >&2; exit 1; }
     for mode in separate reverse mixed; do
         case "$mode" in
             separate) inputs=("${body[@]}" "${other[@]}") ;;

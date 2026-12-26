@@ -3983,8 +3983,10 @@ for unwinding. A definition the reader cannot compare is recorded with
 carries the union of its checked units' definitions. The driver checks
 agreement among the imported interfaces and the units it compiles
 together before reporting validation. This depends on the producer
-recording every relevant definition. A body absent from Clang's IR or
-in a file without an interface provides no digest for comparison.
+recording every relevant definition. If a named native input defines
+a recorded symbol but supplies no definition record of its own, the
+driver refuses validation. A body absent from every unit's IR and
+symbols supplied only by the loader remain outside this comparison.
 
 A command with imported interfaces that compiles and links in one step
 runs the same validation on its compiled objects, in the original input

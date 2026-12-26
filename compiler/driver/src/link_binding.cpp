@@ -174,6 +174,9 @@ struct LinkInput {
     // are needed only when an interface binds the archive (BIND-002).
     std::optional<ArchiveContent> archive;
     std::vector<SymbolTable> member_symbols;
+    // Borrowed from a compiled unit or the bound interface. Read only
+    // after binding.interfaces has reached its final size.
+    const artifact::Definitions* definitions = nullptr;
 };
 
 std::string short_digest(const source::Digest& digest) {
@@ -202,8 +205,12 @@ std::expected<std::vector<LinkInput>, std::string> link_inputs(const Options& op
         if (!defined) {
             return std::unexpected(named + defined.error());
         }
-        inputs.push_back(LinkInput{
-            LinkedInput{argument, *digest, *kind}, std::move(*defined), own != compiled.end(), std::nullopt, {}});
+        inputs.push_back(LinkInput{LinkedInput{argument, *digest, *kind},
+                                   std::move(*defined),
+                                   own != compiled.end(),
+                                   std::nullopt,
+                                   {},
+                                   own != compiled.end() ? &own->definitions : nullptr});
         if (*kind == NativeKind::Archive) {
             auto content = symbols.members(file);
             if (!content) {
@@ -612,6 +619,7 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
     }
     DefinitionIndex definitions;
     for (const BoundInterface& bound : binding.interfaces) {
+        (*inputs)[bound.input].definitions = &bound.recorded.definitions;
         if (auto problem = definitions.include(bound.origin, bound.recorded.definitions)) {
             return std::unexpected(std::vector<std::string>{*problem});
         }
@@ -619,6 +627,19 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
     for (const CompiledInput& unit : compiled) {
         if (auto problem = definitions.include(unit.source, unit.definitions)) {
             return std::unexpected(std::vector<std::string>{*problem});
+        }
+    }
+    // A copy in a named native input can win even if it is weak. If
+    // another unit recorded the symbol, every input defining it must
+    // participate in the comparison above, including unbound archives.
+    for (const LinkInput& input : *inputs) {
+        for (const auto& [symbol, kind] : input.symbols) {
+            if (definitions.contains(symbol) && (!input.definitions || !input.definitions->contains(symbol))) {
+                return std::unexpected(std::vector<std::string>{"'" + input.file.argument + "' defines '" +
+                                                                artifact::displayed(symbol) +
+                                                                "' but has no definition record for comparison. Supply "
+                                                                "its verification interface or link a single copy"});
+            }
         }
     }
     return binding;
