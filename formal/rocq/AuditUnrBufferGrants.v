@@ -12,3 +12,5 @@ Print Assumptions NativeUnrBufferGrants.constructor_granted.
 Print Assumptions NativeUnrBufferGrants.buffer_safe.
 Print Assumptions NativeUnrBufferGrants.object_stays.
 Print Assumptions NativeUnrBufferGrants.after_grants.
+Print Assumptions NativeUnrBufferGrants.space_from_origin.
+Print Assumptions NativeUnrBufferGrants.buffer_safe_with_space.
