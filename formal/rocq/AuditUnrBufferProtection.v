@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferProtection.
+Print Assumptions NativeUnrBufferProtection.reachable_push.
+Print Assumptions NativeUnrBufferProtection.push_separate.
+Print Assumptions NativeUnrBufferProtection.uses_protected.
+Print Assumptions NativeUnrBufferProtection.origin_at_declaration.
+Print Assumptions NativeUnrBufferProtection.protected_stays.
+Print Assumptions NativeUnrBufferProtection.after_protection.
+Print Assumptions NativeUnrBufferProtection.after_declaration.

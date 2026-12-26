@@ -20,10 +20,10 @@ Local Abbreviation marks := NativeUnrRun.kernel_marks.
 Section Inspection.
 Context {review : inspection}.
 
-Lemma table_number : forall u forms i, table_entry marks u forms = Some i -> ordinary i = true.
+Lemma table_number : forall u forms i, table_entry marks u forms = Some i -> call_number i = true.
 Proof.
   intros u forms i Look. pose proof (table_entry_found _ _ _ _ Look) as At.
-  assert (Test : forallb (fun x => ordinary (fst x)) (tb_members (mk_tables marks)) = true)
+  assert (Test : forallb (fun x => call_number (fst x)) (tb_members (mk_tables marks)) = true)
     by (vm_compute; reflexivity).
   unfold table_at in At. revert Test At. generalize (tb_members (mk_tables marks)) as ms.
   intros ms Test At. destruct (table_lookup i ms) as [m|] eqn:Found; [|discriminate At].
@@ -44,13 +44,13 @@ Proof.
   rewrite D. destruct r; try contradiction; reflexivity.
 Qed.
 
-Lemma variant_number : forall i code, ordinary i = true ->
-  ordinary (variant (mk_limit marks) i code) = true.
+Lemma variant_number : forall i code, call_number i = true ->
+  call_number (variant (mk_limit marks) i code) = true.
 Proof.
   intros i [|c] H; [exact H|].
   assert (N : mark_at marks (variant (mk_limit marks) i (Npos c)) = None)
     by (exact (variant_unmarked marked_classes kernel_functions i c)).
-  unfold ordinary, mark_begins. rewrite N.
+  unfold call_number, ordinary, mark_begins, pushing. rewrite N.
   assert (D : variant (mk_limit marks) i (Npos c) <> 88%positive).
   { intro Eq. rewrite Eq in N.
     assert (SomeMark : mark_at marks 88 <> None) by (vm_compute; discriminate).
@@ -81,20 +81,25 @@ Proof.
   destruct (assoc _ _); [apply any_method_scope|apply fault_scope].
 Qed.
 
-Lemma selected_scope : forall la c m r args,
+Lemma selected_checked : forall la c m r args,
+  (inspect_bodies = true -> m = "push_back" -> push_args (r :: args)) ->
   respects (Text.marked_method la kernel_tables marks c m r args).
 Proof.
-  intros. unfold Text.marked_method. destruct (chosen _ _ _ _) eqn:E; [|apply library_scope].
-  apply ordinary_call. refine (chosen_number _ _ _ _ _ _ E); discriminate.
+  intros la c m r args H. unfold Text.marked_method. destruct (chosen _ _ _ _) eqn:E; [|apply library_scope].
+  apply guarded_call; [refine (chosen_number _ _ _ _ _ _ E); discriminate|].
+  destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _ & Role).
+  unfold pushing. rewrite Mark, Role. intros On P. apply H; [exact On|apply String.eqb_eq; exact P].
 Qed.
 
 Lemma selected_index_scope : forall la c r i, respects (Text.marked_index la kernel_tables marks c r i).
 Proof.
   intros. unfold Text.marked_index. destruct (chosen _ _ _ _) eqn:E; [|apply index_scope].
-  apply ordinary_call. refine (chosen_number _ _ _ _ _ _ E); discriminate.
+  apply guarded_call; [refine (chosen_number _ _ _ _ _ _ E); discriminate|].
+  destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _ & Role).
+  unfold pushing. rewrite Mark, Role. intros _. discriminate.
 Qed.
 
-Lemma explicit_scope : forall c i r args, ordinary i = true -> respects (Text.call_member c i r args).
+Lemma explicit_scope : forall c i r args, call_number i = true -> respects (Text.call_member c i r args).
 Proof.
   intros c i r args Ord. unfold Text.call_member. scope_steps ltac:(fun _ => apply ordinary_call; exact Ord).
 Qed.
@@ -179,3 +184,7 @@ Proof.
 Qed.
 
 End Inspection.
+
+Lemma selected_scope : forall la c m r args,
+  respects (Text.marked_method la kernel_tables marks c m r args).
+Proof. intros. apply selected_checked. discriminate. Qed.

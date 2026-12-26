@@ -1,4 +1,5 @@
 From CppL Require NativeUnrBufferPrograms.
+Print Assumptions NativeUnrBufferPrograms.guarded_call.
 Print Assumptions NativeUnrBufferPrograms.into_scope.
 Print Assumptions NativeUnrBufferPrograms.order_scope.
 Print Assumptions NativeUnrBufferPrograms.index_scope.

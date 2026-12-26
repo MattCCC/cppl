@@ -100,14 +100,21 @@ Proof. intros r i. unfold L.subscript. basic. Qed.
 
 (* An indexer also has a branch for a map. The callbacks it can enter
    are read from the captured functor table, even on this branch. *)
-Lemma ordinary_call : forall i args, ordinary i = true -> respects (Text.call i args).
+Lemma guarded_call : forall i args, ordinary i = true ->
+  (inspect_bodies = true -> pushing i = true -> push_args args) -> respects (Text.call i args).
 Proof.
-  intros i args Test K k Ret. unfold ordinary in Test. apply negb_true_iff in Test.
+  intros i args Test Guard K k Ret. unfold ordinary in Test. apply negb_true_iff in Test.
   apply orb_false_iff in Test as [B D]. apply Pos.eqb_neq in D.
-  cbn [Text.call scoped]. rewrite B. split; [discriminate|]. split; [contradiction|exact Ret].
+  cbn [Text.call scoped]. rewrite B. split; [discriminate|]. split; [contradiction|].
+  exact (calling_checked _ _ _ Guard Ret).
 Qed.
-Lemma ordinary_user : forall us c i, forallb (fun x : sym * positive => ordinary (snd x)) us = true ->
-  for_class c us = Some i -> ordinary i = true.
+Lemma ordinary_call : forall i args, call_number i = true -> respects (Text.call i args).
+Proof.
+  intros i args Test. unfold call_number in Test. apply andb_prop in Test as [N P].
+  apply guarded_call; [exact N|]. intros On Push. rewrite On, Push in P. discriminate.
+Qed.
+Lemma ordinary_user : forall us c i, forallb (fun x : sym * positive => call_number (snd x)) us = true ->
+  for_class c us = Some i -> call_number i = true.
 Proof.
   intros us c i. induction us as [|[a j] us IH]; [discriminate|].
   cbn [forallb snd for_class]. intros Test.

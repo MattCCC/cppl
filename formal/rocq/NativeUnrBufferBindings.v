@@ -59,7 +59,7 @@ Proof.
     end.
 Qed.
 
-Lemma conversion_number : forall code pos i, spanning marks code pos = Some i -> ordinary i = true.
+Lemma conversion_number : forall code pos i, spanning marks code pos = Some i -> call_number i = true.
 Proof.
   intros code pos i Sp. destruct (spanning_found _ _ _ _ Sp) as (mk & Mark & R).
   apply marked_in in Mark. unfold mark_table in Mark. cbn [In] in Mark.

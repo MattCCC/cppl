@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferPushText.
+Print Assumptions NativeUnrBufferPushText.local_objects.
+Print Assumptions NativeUnrBufferPushText.push_field.
+Print Assumptions NativeUnrBufferPushText.push_arrow.
+Print Assumptions NativeUnrBufferPushText.fact_field.
+Print Assumptions NativeUnrBufferPushText.push_result.
+Print Assumptions NativeUnrBufferPushText.push_operand_scope.
