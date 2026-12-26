@@ -62,18 +62,38 @@ Definition prior (G : O.ghost) (s : state) :=
 
 Definition arranged (G : O.ghost) (K : list frame) (s : state) :=
   stacked K /\ aligned K s /\ bounded s /\ prior G s.
-Definition ordered (G : O.ghost) (x : config) :=
+Definition ordered_by (allow : O.ghost -> place -> state -> Prop) (G : O.ghost) (x : config) :=
   match x with
   | Running c K s => arranged G K s /\
-      exists fresh, scoped K fresh c /\ (forall p, fresh p -> startable G p s)
+      exists fresh, scoped K fresh c /\ (forall p, fresh p -> allow G p s)
   | Unwound _ K s => arranged G K s
   | Stopped _ => True
   end.
 
+Definition ordered := ordered_by startable.
+
+(* Only Begin can deliver a constructor. Its receiver is exactly the
+   address on the clock before the step, never a caller or an older cell. *)
+Definition just_born (x : config) G p s :=
+  startable G p s /\ p = at_cell (clock_of x) /\ next s = S (clock_of x).
+
+Lemma forget_birth : forall x G y, ordered_by (just_born x) G y -> ordered G y.
+Proof.
+  intros x G [c K s| |] H; try exact H.
+  destruct H as (A & fresh & C & OK).
+  split; [exact A|]. exists fresh. split; [exact C|intros p New; exact (proj1 (OK p New))].
+Qed.
+
+Lemma running_closed_by : forall allow G K s c,
+  arranged G K s -> scoped K closed c -> ordered_by allow G (Running c K s).
+Proof.
+  intros allow G K s c A C. split; [exact A|]. exists closed. split; [exact C|intros p []].
+Qed.
+
 Lemma running_closed : forall G K s c,
   arranged G K s -> scoped K closed c -> ordered G (Running c K s).
 Proof.
-  intros G K s c A C. split; [exact A|]. exists closed. split; [exact C|intros p []].
+  exact (running_closed_by startable).
 Qed.
 
 Lemma fresh_start : forall G s v p, bounded s -> prior G s ->
@@ -122,9 +142,9 @@ Proof.
   split; [intros x I; exact (B x (or_intror I))|exact P].
 Qed.
 
-Lemma declared : forall G K s v k, arranged G K s ->
+Lemma declared_at : forall G K s v k, arranged G K s ->
   (forall a, scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))) ->
-  ordered (ghosted G (Running (Begin v k) K s))
+  ordered_by (just_born (Running (Begin v k) K s)) (ghosted G (Running (Begin v k) K s))
     (Running (k (at_cell (next s))) (Automatic (next s) :: K) (born v s)).
 Proof.
   intros G K s v k (S & [rest Eq] & B & P) C.
@@ -134,7 +154,16 @@ Proof.
     + split.
       * intros a [<-|H]; [apply Nat.lt_succ_diag_r|exact (Nat.lt_lt_succ_r _ _ (B a H))].
       * intros a H. exact (Nat.lt_lt_succ_r _ _ (P a H)).
-  - exists (new_cell (next s) v). split; [apply C|]. intros p. apply fresh_start; [exact B|exact P].
+  - exists (new_cell (next s) v). split; [apply C|]. intros p New.
+    split; [exact (fresh_start _ _ _ _ B P New)|]. split; [exact (proj1 New)|reflexivity].
+Qed.
+
+Lemma declared : forall G K s v k, arranged G K s ->
+  (forall a, scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))) ->
+  ordered (ghosted G (Running (Begin v k) K s))
+    (Running (k (at_cell (next s))) (Automatic (next s) :: K) (born v s)).
+Proof.
+  intros G K s v k A C. exact (forget_birth _ _ _ (declared_at G K s v k A C)).
 Qed.
 
 (* At entry the code must respect its stack, including the frame that
@@ -148,12 +177,12 @@ Definition entry (x : config) :=
   | _ => True
   end.
 
-Lemma called : forall G i args k K s,
+Lemma called_by : forall allow G i args k K s,
   ordered G (Running (Invoke i args k) K s) -> entry (Running (Invoke i args k) K s) ->
-  ordered (ghosted G (Running (Invoke i args k) K s)) (Running (enter i args) (Caller k :: K) s).
+  ordered_by allow (ghosted G (Running (Invoke i args k) K s)) (Running (enter i args) (Caller k :: K) s).
 Proof.
-  intros G i args k K s ((S & A & B & P) & fresh & (Ctor & _ & Ret) & Ok) [Code Bound].
-  apply running_closed; [|exact Code].
+  intros allow G i args k K s ((S & A & B & P) & fresh & (Ctor & _ & Ret) & Ok) [Code Bound].
+  apply running_closed_by; [|exact Code].
   split; [exact (conj Ret S)|]. split; [exact A|]. split; [exact B|].
   unfold ghosted, O.after. destruct (begins i) eqn:Be.
   - destruct (Ctor eq_refl) as (p & -> & New).
@@ -162,6 +191,13 @@ Proof.
     exact (B _ (in_map fst _ _ (lookup_in _ _ _ L))).
   - intros a [Eq|I]; [|exact (P a I)]. cbn [fst] in Eq.
     destruct (member_of i); [exact (Bound eq_refl _ Eq)|discriminate].
+Qed.
+
+Lemma called : forall G i args k K s,
+  ordered G (Running (Invoke i args k) K s) -> entry (Running (Invoke i args k) K s) ->
+  ordered (ghosted G (Running (Invoke i args k) K s)) (Running (enter i args) (Caller k :: K) s).
+Proof.
+  exact (called_by startable).
 Qed.
 
 Lemma left_call : forall G K s k G', arranged G (Caller k :: K) s ->
@@ -180,75 +216,88 @@ Proof.
   - unfold prior. rewrite Eq. intros a H. exact (Nat.lt_lt_succ_r _ _ (P a H)).
 Qed.
 
-Lemma ordered_unwind : forall G ex K s e y, arranged G K s -> unwind ex K s = (e,y) ->
-  ordered (ghosted G (Unwound ex K s)) y.
+Lemma unwind_by : forall allow G ex K s e y, arranged G K s -> unwind ex K s = (e,y) ->
+  ordered_by allow (ghosted G (Unwound ex K s)) y.
 Proof.
-  intros G ex [|f K] s e y A St; [injection St as _ <-; exact I|].
+  intros allow G ex [|f K] s e y A St; [injection St as _ <-; exact I|].
   destruct f; cbn [unwind] in St.
   - destruct (X.release a s) eqn:R; injection St as _ <-; [exact (released _ _ _ _ _ A R)|exact I].
   - destruct A as [[H S] Rest]. specialize (H ex).
-    destruct (h ex) eqn:E; injection St as _ <-; [apply running_closed; [exact (conj S Rest)|exact H]|exact (conj S Rest)].
+    destruct (h ex) eqn:E; injection St as _ <-; [apply running_closed_by; [exact (conj S Rest)|exact H]|exact (conj S Rest)].
   - injection St as _ <-. exact I.
   - injection St as _ <-. destruct A as [[H S] Rest].
-    apply running_closed; [exact (conj (conj I S) Rest)|exact (H ex)].
+    apply running_closed_by; [exact (conj (conj I S) Rest)|exact (H ex)].
   - injection St as _ <-. exact I.
   - injection St as _ <-. exact (conj (proj2 (proj1 A)) (proj2 A)).
   - injection St as _ <-. eapply left_call; [exact A|reflexivity].
+Qed.
+
+Lemma ordered_unwind : forall G ex K s e y, arranged G K s -> unwind ex K s = (e,y) ->
+  ordered (ghosted G (Unwound ex K s)) y.
+Proof.
+  exact (unwind_by startable).
 Qed.
 
 Local Ltac take_step St :=
   repeat match type of St with context [match ?v with _ => _ end] => destruct v eqn:? end;
   unfold wrong in St; injection St as _ <-; try exact I.
 
-Theorem ordered_step : forall E G x pick e y,
+Theorem birth_step : forall E G x pick e y,
   ordered G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
-  ordered (ghosted G x) y.
+  ordered_by (just_born x) (ghosted G x) y.
 Proof.
   intros E G [c K s|ex K s|o] pick e y H En St; cbn [NativeUnrMachine.step] in St; [| |discriminate].
-  2: { injection St as St. exact (ordered_unwind _ _ _ _ _ _ H St). }
+  2: { injection St as St. exact (unwind_by _ _ _ _ _ _ _ H St). }
   injection St as St. destruct H as (A & fresh & C & New).
   destruct c; cbn [perform] in St; cbn [scoped] in C.
-  - take_step St; (apply running_closed; [exact A|apply C]).
-  - take_step St; apply running_closed; [exact A|apply C].
-  - take_step St. apply running_closed; [eapply written; [exact A|eassumption]|exact C].
-  - take_step St. apply running_closed; [exact A|apply C].
-  - take_step St; (apply running_closed; [exact A|apply C]).
-  - take_step St; first [apply running_closed; [eapply advanced; [exact A|reflexivity]|exact C]
+  - take_step St; (apply running_closed_by; [exact A|apply C]).
+  - take_step St; apply running_closed_by; [exact A|apply C].
+  - take_step St. apply running_closed_by; [eapply written; [exact A|eassumption]|exact C].
+  - take_step St. apply running_closed_by; [exact A|apply C].
+  - take_step St; (apply running_closed_by; [exact A|apply C]).
+  - take_step St; first [apply running_closed_by; [eapply advanced; [exact A|reflexivity]|exact C]
                         |eapply advanced; [exact A|reflexivity]].
-  - take_step St. apply running_closed; [eapply advanced; [exact A|reflexivity]|apply C].
-  - take_step St. apply running_closed; [eapply advanced; [exact A|reflexivity]|apply C].
-  - take_step St. apply running_closed; [exact A|apply C].
-  - take_step St. apply running_closed; [exact A|apply C].
-  - take_step St. apply running_closed; [exact A|exact C].
-  - take_step St. apply declared; [exact A|exact C].
-  - take_step St. destruct C as [Ok [F C]]. apply running_closed; [|exact C].
+  - take_step St. apply running_closed_by; [eapply advanced; [exact A|reflexivity]|apply C].
+  - take_step St. apply running_closed_by; [eapply advanced; [exact A|reflexivity]|apply C].
+  - take_step St. apply running_closed_by; [exact A|apply C].
+  - take_step St. apply running_closed_by; [exact A|apply C].
+  - take_step St. apply running_closed_by; [exact A|exact C].
+  - take_step St. apply declared_at; [exact A|exact C].
+  - take_step St. destruct C as [Ok [F C]]. apply running_closed_by; [|exact C].
     split; [exact (conj F (proj1 A))|]. destruct f; [contradiction|..]; exact (proj2 A).
   - destruct K as [|f K]; [injection St as _ <-; exact I|].
-    destruct f; take_step St; apply running_closed; try exact C;
+    destruct f; take_step St; apply running_closed_by; try exact C;
       first [eapply released; [exact A|eassumption] | exact (conj (proj2 (proj1 A)) (proj2 A))].
   - destruct K as [|[] K]; injection St as _ <-; try exact I.
     exact (conj (proj2 (proj1 A)) (proj2 A)).
-  - take_step St. apply running_closed; [|exact (proj1 C)]. exact (conj (conj C (proj1 A)) (proj2 A)).
+  - take_step St. apply running_closed_by; [|exact (proj1 C)]. exact (conj (conj C (proj1 A)) (proj2 A)).
   - destruct K as [|[] K]; try (injection St as _ <-; exact I).
-    destruct leaving; injection St as _ <-; apply running_closed.
+    destruct leaving; injection St as _ <-; apply running_closed_by.
     + exact (conj (proj2 (proj1 A)) (proj2 A)).
     + apply (proj2 (proj1 (proj1 A))).
     + exact A.
     + exact (proj1 (proj1 (proj1 A))).
-  - injection St as _ <-. apply called; [split; [exact A|exists fresh; exact (conj C New)]|exact En].
-  - injection St as _ <-. apply running_closed; [|exact En]. split; [exact (conj C (proj1 A))|].
+  - injection St as _ <-. apply called_by; [split; [exact A|exists fresh; exact (conj C New)]|exact En].
+  - injection St as _ <-. apply running_closed_by; [|exact En]. split; [exact (conj C (proj1 A))|].
     split; [exact (proj1 (proj2 A))|]. split; [exact (proj1 (proj2 (proj2 A)))|].
     intros a [Eq|I]; [discriminate|exact (proj2 (proj2 (proj2 A)) a I)].
   - destruct K as [|[] K]; injection St as _ <-; try exact I.
-    apply running_closed; [eapply left_call; [exact A|reflexivity]|apply (proj1 (proj1 A))].
+    apply running_closed_by; [eapply left_call; [exact A|reflexivity]|apply (proj1 (proj1 A))].
   - injection St as _ <-. exact A.
   - injection St as _ <-. exact I.
 Qed.
 
-Lemma ordered_begun : forall i, owed i ->
-  ordered (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (launched i (symbol i)).
+Theorem ordered_step : forall E G x pick e y,
+  ordered G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  ordered (ghosted G x) y.
 Proof.
-  intros i Owed. apply running_closed.
+  intros E G x pick e y H En St. exact (forget_birth _ _ _ (birth_step E G x pick e y H En St)).
+Qed.
+
+Lemma begun_by : forall allow i, owed i ->
+  ordered_by allow (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (launched i (symbol i)).
+Proof.
+  intros allow i Owed. apply running_closed_by.
   - split; [exact I|]. split; [exists (map fst (memory (store_at i))); reflexivity|]. split.
     + intros a InA. destruct (NativeKernelReachedTokens.root_lookup a _ InA) as [cl L].
       assert (B : NativeCxxLogic.below (next (store_at i)) (memory (store_at i))).
@@ -263,17 +312,101 @@ Proof.
     cbn [scoped]. rewrite No. split; [discriminate|]. split; [destruct i; discriminate|intros; exact I].
 Qed.
 
+Lemma ordered_begun : forall i, owed i ->
+  ordered (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (launched i (symbol i)).
+Proof.
+  exact (begun_by startable).
+Qed.
+
 Definition entries := forall i G d, owed i -> NativeUnrKernelMembers.fit (environment i) ->
   led i G d -> entry (snd d).
+
+(* A held name is never recycled, even after its cell is released.
+   In particular no name from the initial memory can be a buffer. *)
+Definition unused base G p s :=
+  startable G p s /\ O.whole p /\ base <= root p < next s /\ ~ In (root p) (O.objects G).
+Definition history base G x :=
+  ordered_by (unused base) G x /\ NoDup (O.objects G) /\
+  (spoiled x \/ (base <= clock_of x /\
+    forall a, In a (O.objects G) -> base <= a < clock_of x)).
+
+Lemma history_ordered : forall base G x, history base G x -> ordered G x.
+Proof.
+  intros base G [c K s| |] [H _]; try exact H.
+  destruct H as (A & fresh & C & OK).
+  split; [exact A|]. exists fresh. split; [exact C|intros p New; exact (proj1 (OK p New))].
+Qed.
+
+Lemma no_reuse : forall base G j args k K s,
+  history base G (Running (Invoke j args k) K s) -> begins j = true ->
+  exists p, args = [RLoc p] /\ unused base G p s.
+Proof.
+  intros base G j args k K s [(_ & fresh & (Ctor & _) & New) _] B.
+  destruct (Ctor B) as (p & Eq & P). exact (ex_intro _ p (conj Eq (New _ P))).
+Qed.
+
+Lemma holds_after : forall base G x, history base G x -> ~ spoiled x ->
+  NoDup (O.objects (ghosted G x)) /\
+  forall a, In a (O.objects (ghosted G x)) -> base <= a < clock_of x.
+Proof.
+  intros base G x H Safe. destruct (proj2 H) as [ND End].
+  destruct End as [Bad|[B Bound]]; [contradiction|].
+  unfold ghosted.
+  destruct (O.after_held begins member_of (fun _ => O.Shared) (fun _ => O.Shared) G x)
+    as [Eq|(j & p & k & K & s & -> & Beg & Eq)]; rewrite Eq; [exact (conj ND Bound)|].
+  destruct (no_reuse base G j _ k K s H Beg)
+    as (q & Eq' & _ & _ & Age & Fresh).
+  injection Eq' as <-. split; [constructor; assumption|].
+  intros a [<-|Old]; [exact Age|exact (Bound _ Old)].
+Qed.
+
+Theorem history_step : forall base E G x pick e y,
+  history base G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  history base (ghosted G x) y.
+Proof.
+  intros base E G x pick e y H En St.
+  assert (Safe : ~ spoiled x) by (intros [-> | ->]; discriminate).
+  destruct (holds_after base G x H Safe) as [ND Held].
+  pose proof (birth_step E G x pick e y (history_ordered _ _ _ H) En St) as Birth.
+  destruct H as [_ [_ [Bad|[Base _]]]]; [contradiction|].
+  split.
+  - destruct y as [c K s| |]; try exact Birth.
+    destruct Birth as (A & fresh & C & OK). split; [exact A|]. exists fresh. split; [exact C|].
+    intros p P. destruct (OK p P) as (Start & -> & N).
+    split; [exact Start|]. split; [reflexivity|]. cbn [root at_cell].
+    split; [lia|]. intro Old. specialize (Held _ Old). lia.
+  - split; [exact ND|].
+    assert (Clock : spoiled y \/ clock_of x <= clock_of y).
+    { destruct (step_clock enter open E pick x e y St) as [Less|[_ [Bad|Eq]]]; [right; lia|left; exact Bad|right; lia]. }
+    destruct Clock as [Bad|Later]; [left; exact Bad|]. right. split; [lia|].
+    intros a Old. specialize (Held _ Old). lia.
+Qed.
+
+(* Use the prefix invariant at a call before justifying entry. In
+   particular a destructor can use its automatic slot without first
+   postulating that its receiver exists. *)
+Theorem history_prefix : forall i, owed i ->
+  (forall G d, led i G d -> history (next (store_at i)) G (snd d) -> entry (snd d)) ->
+  forall G d, led i G d -> history (next (store_at i)) G (snd d).
+Proof.
+  intros i Ow En G d Le. induction Le as [sigma|G d a e d' Le IH St].
+  - split; [exact (begun_by _ i Ow)|]. split; [constructor|].
+    right. split; [apply Nat.le_refl|intros a []].
+  - unfold stepping, pace in St.
+    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:Step; [|discriminate].
+    injection St as <- <-. exact (history_step _ _ _ _ _ _ _ IH (En G d Le IH) Step).
+Qed.
+
+Theorem history_along : entries -> forall i G d, owed i -> NativeUnrKernelMembers.fit (environment i) ->
+  led i G d -> history (next (store_at i)) G (snd d).
+Proof.
+  intros En i G d Ow Fit. exact (history_prefix i Ow (fun H y Le _ => En i H y Ow Fit Le) G d).
+Qed.
 
 Theorem ordered_along : entries -> forall i G d, owed i -> NativeUnrKernelMembers.fit (environment i) ->
   led i G d -> ordered G (snd d).
 Proof.
-  intros En i G d Ow Fit Le. induction Le as [sigma|G d a e d' Le IH St].
-  - exact (ordered_begun i Ow).
-  - unfold stepping, pace in St.
-    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:Step; [|discriminate].
-    injection St as <- <-. exact (ordered_step _ _ _ _ _ _ IH (En i G d Ow Fit Le) Step).
+  intros En i G d Ow Fit Le. exact (history_ordered _ _ _ (history_along En i G d Ow Fit Le)).
 Qed.
 
 Theorem receiver_live : entries -> live_at_end.
