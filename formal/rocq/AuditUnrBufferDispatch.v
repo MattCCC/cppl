@@ -1,0 +1,21 @@
+From CppL Require NativeUnrBufferDispatch.
+Print Assumptions NativeUnrBufferDispatch.table_number.
+Print Assumptions NativeUnrBufferDispatch.chosen_number.
+Print Assumptions NativeUnrBufferDispatch.variant_number.
+Print Assumptions NativeUnrBufferDispatch.table_call_scope.
+Print Assumptions NativeUnrBufferDispatch.any_method_scope.
+Print Assumptions NativeUnrBufferDispatch.library_scope.
+Print Assumptions NativeUnrBufferDispatch.selected_scope.
+Print Assumptions NativeUnrBufferDispatch.selected_index_scope.
+Print Assumptions NativeUnrBufferDispatch.explicit_scope.
+Print Assumptions NativeUnrBufferDispatch.field_scope.
+Print Assumptions NativeUnrBufferDispatch.variable_scope.
+Print Assumptions NativeUnrBufferDispatch.free_scope.
+Print Assumptions NativeUnrBufferDispatch.values_scope.
+Print Assumptions NativeUnrBufferDispatch.constructed_scope.
+Print Assumptions NativeUnrBufferDispatch.arm_scope.
+Print Assumptions NativeUnrBufferDispatch.type_args_scope.
+Print Assumptions NativeUnrBufferDispatch.visit_scope.
+Print Assumptions NativeUnrBufferDispatch.merged_scope.
+Print Assumptions NativeUnrBufferDispatch.push_all_scope.
+Print Assumptions NativeUnrBufferDispatch.merge_scope.
