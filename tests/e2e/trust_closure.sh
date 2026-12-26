@@ -22,10 +22,26 @@ report="$run/trust_closure.report"
 "$CPPL" -std=c++20 "$FIXTURES/trust_closure.cpp" -o "$binary" --cppl-trust-report \
     "--cppl-emit-projection=$run/runtime.cpp" > "$report"
 
+# SPEC: TRUSTED-001. A unit containing only an assumption has no proven
+# obligation. Default selection must explain it in both views.
+printf '%s\n' 'trusted law every_number_is_zero(unsigned n) proves (n == 0u);' > "$run/assumed.cpp"
+"$CPPL" explain -std=c++20 "$run/assumed.cpp" > "$run/assumed.txt"
+grep -Eq '^obligation [0-9a-f]{16}: TRUSTED$' "$run/assumed.txt"
+grep -Eq '^  trusted: +explicit trusted assumption$' "$run/assumed.txt"
+"$CPPL" explain -std=c++20 --cppl-json "$run/assumed.cpp" > "$run/assumed.json"
+grep -Fq '"strategy": "explicit trusted assumption"' "$run/assumed.json"
+
 # SPEC: TRUSTED-003, VERIFIED-044. The assumption has no kernel goal.
 # Both views resolve the same identity and preserve the original extent.
 memory_id=$(sed -nE 's/^  assumed: +device_window .*identity ([0-9a-f]{16}),.*/\1/p' "$report")
 test -n "$memory_id"
+"$CPPL" explain -std=c++20 "$FIXTURES/trust_closure.cpp" > "$run/mixed.txt"
+grep -Fq "memory assumption $memory_id: TRUSTED" "$run/mixed.txt"
+grep -Eq '^obligation [0-9a-f]{16}: TRUSTED$' "$run/mixed.txt"
+if grep -Eq '^obligation [0-9a-f]{16}: PROVEN$' "$run/mixed.txt"; then
+    echo "default explanation included a proven obligation" >&2
+    exit 1
+fi
 "$CPPL" explain -std=c++20 "--cppl-obligation=$memory_id" "$FIXTURES/trust_closure.cpp" > "$run/memory.txt"
 grep -Fq "memory assumption $memory_id: TRUSTED" "$run/memory.txt"
 grep -Eq '^  admits: +readable\(registers, count\)$' "$run/memory.txt"
