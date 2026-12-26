@@ -1,0 +1,13 @@
+From CppL Require NativeUnrBufferControl.
+Print Assumptions NativeUnrBufferControl.then_scope.
+Print Assumptions NativeUnrBufferControl.loop_scope.
+Print Assumptions NativeUnrBufferControl.handlers_scope.
+Print Assumptions NativeUnrBufferControl.group_run.
+Print Assumptions NativeUnrBufferControl.switch_scope.
+Print Assumptions NativeUnrBufferControl.names_scope.
+Print Assumptions NativeUnrBufferControl.binding_scope.
+Print Assumptions NativeUnrBufferControl.elements_scope.
+Print Assumptions NativeUnrBufferControl.each_place.
+Print Assumptions NativeUnrBufferControl.over_scope.
+Print Assumptions NativeUnrBufferControl.turns_scope.
+Print Assumptions NativeUnrBufferControl.range_scope.

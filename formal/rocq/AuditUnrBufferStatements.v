@@ -1,0 +1,20 @@
+From CppL Require NativeUnrBufferStatements.
+Print Assumptions NativeUnrBufferStatements.checked_bodies.
+Print Assumptions NativeUnrBufferStatements.destroy_scope.
+Print Assumptions NativeUnrBufferStatements.plain_object.
+Print Assumptions NativeUnrBufferStatements.test_scope.
+Print Assumptions NativeUnrBufferStatements.finish_scope.
+Print Assumptions NativeUnrBufferStatements.leaving_scope.
+Print Assumptions NativeUnrBufferStatements.return_scope.
+Print Assumptions NativeUnrBufferStatements.local_object.
+Print Assumptions NativeUnrBufferStatements.inner_scope.
+Print Assumptions NativeUnrBufferStatements.reversed_scope.
+Print Assumptions NativeUnrBufferStatements.range_body.
+Print Assumptions NativeUnrBufferStatements.groups_scope.
+Print Assumptions NativeUnrBufferStatements.try_scope.
+Print Assumptions NativeUnrBufferStatements.statements_scope.
+Print Assumptions NativeUnrBufferStatements.all_bodies.
+Print Assumptions NativeUnrBufferStatements.captured_functions.
+Print Assumptions NativeUnrBufferStatements.captured_disciplines.
+Print Assumptions NativeUnrBufferStatements.stays_at_sites.
+Print Assumptions NativeUnrBufferStatements.after_statements.
