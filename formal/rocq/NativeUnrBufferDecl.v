@@ -53,7 +53,7 @@ Proof.
 Qed.
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : traversal}.
 
 Definition respects {A} (p : L.prog A) :=
   forall K (k : A -> command), (forall a, scoped K closed (k a)) -> scoped K closed (p k).
@@ -65,8 +65,13 @@ Proof.
   - assert (B : mark_begins marks 88 = false) by (vm_compute; reflexivity).
     rewrite B. discriminate.
   - split; [intros _ q Eq; injection Eq as <-; exact H|].
-    apply calling_checked; [intros; exact I|exact Ret].
+    apply calling_valid; [reflexivity|intros; reflexivity|intros; exact I|exact Ret].
 Qed.
+
+End Inspection.
+
+Section Inspection.
+Context {review : inspection}.
 
 Theorem object_scope : forall A c (body : place -> L.prog A),
   (forall p, respects (body p)) ->

@@ -17,7 +17,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : traversal}.
 
 Lemma consult_scope : forall n, respects (L.consult n).
 Proof.

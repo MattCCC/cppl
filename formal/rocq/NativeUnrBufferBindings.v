@@ -17,7 +17,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : traversal}.
 
 Lemma reference_scope : forall la A t r (body : place -> L.prog A),
   (forall p, respects (body p)) -> respects (L.bind_reference la t r body).

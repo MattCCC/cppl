@@ -1,0 +1,15 @@
+From CppL Require NativeUnrBufferDefinitions.
+Print Assumptions NativeUnrBufferDefinitions.definition_entry.
+Print Assumptions NativeUnrBufferDefinitions.restricted_invoke.
+Print Assumptions NativeUnrBufferDefinitions.definition_body.
+Print Assumptions NativeUnrBufferDefinitions.definition_frames.
+Print Assumptions NativeUnrBufferDefinitions.definition_objects.
+Print Assumptions NativeUnrBufferDefinitions.definition_safe.
+Print Assumptions NativeUnrBufferDefinitions.split_call.
+Print Assumptions NativeUnrBufferDefinitions.checking_ready.
+Print Assumptions NativeUnrBufferDefinitions.led_reaches.
+Print Assumptions NativeUnrBufferDefinitions.checking_safe.
+Print Assumptions NativeUnrBufferDefinitions.stays_checks.
+Print Assumptions NativeUnrBufferDefinitions.protection_checks.
+Print Assumptions NativeUnrBufferDefinitions.selection_checks.
+Print Assumptions NativeUnrBufferDefinitions.after_definitions.

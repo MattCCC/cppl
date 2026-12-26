@@ -20,7 +20,7 @@ Local Abbreviation run_expr :=
   (Text.eval kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : traversal}.
 
 Definition evaluates e := forall sc env, linked env -> respects (run_expr sc env e).
 Definition expression e := numbers e = true -> evaluates e /\
@@ -69,14 +69,14 @@ Qed.
 
 Lemma marked_actuals : forall a m es sc env c r,
   Text.object_class marks sc env a = Some c ->
-  (if inspect_bodies then push_site (EMember a m) es else true) = true ->
+  (if inspect_code then push_site (EMember a m) es else true) = true ->
   linked env -> Forall expression es -> forallb numbers es = true ->
   respects (L.operands false (Text.roles_in (Text.drops_self env)
     (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
     (run_expr sc env) es) (Text.marked_method kernel_layout kernel_tables marks c m r)).
 Proof.
   intros a m es sc env c r Class Site Env Args Ns.
-  destruct inspect_bodies eqn:On.
+  destruct inspect_code eqn:On.
   2: { apply actual_scope; [exact Env|exact (all_eval es Args Ns)|].
        intro. apply selected_checked. rewrite On. discriminate. }
   destruct (String.eqb_spec m "push_back") as [->|Other].
@@ -239,15 +239,16 @@ Definition around (f : func) :=
    else true).
 
 Theorem checked_around : forallb (fun p => around (snd p)) kernel_functions = true.
-Proof. unfold around, default_ok, field_ok. destruct review as [[]]; vm_compute; reflexivity. Qed.
+Proof. unfold around, default_ok, field_ok. destruct review as [[[]]|]; vm_compute; reflexivity. Qed.
 
 Definition bodies_checked := forall j f s, kernel_function j = Some f ->
   fn_body f = Some s -> block_scope (scope_of f) s.
 
-Theorem from_bodies : bodies_checked -> functions_checked.
+Lemma pieces_from_body : forall j f, kernel_function j = Some f ->
+  (forall s, fn_body f = Some s -> block_scope (scope_of f) s) -> pieces f.
 Proof.
-  intros Bodies j f Found. unfold pieces. destruct (fn_body f) as [s|] eqn:Body; [|exact I].
-  pose proof (Bodies j f s Found Body) as Block.
+  intros j f Found Bodies. unfold pieces. destruct (fn_body f) as [s|] eqn:Body; [|exact I].
+  pose proof (Bodies s eq_refl) as Block.
   unfold kernel_function in Found.
   destruct (table_lookup j kernel_functions) as [g|] eqn:Look; [|discriminate].
   destruct (at_heap_level g); [discriminate|]. injection Found as ->.
@@ -257,6 +258,9 @@ Proof.
   - intros e H. apply (eval_scope e (proj1 (forallb_forall _ _) D (Some e) H)). apply linked_empty.
   - split; [exact Block|]. intros C env this Env. rewrite C in F. apply fields_scope; assumption.
 Qed.
+
+Theorem from_bodies : bodies_checked -> functions_checked.
+Proof. intros Bodies j f Found. exact (pieces_from_body j f Found (fun s => Bodies j f s Found)). Qed.
 
 End Inspection.
 

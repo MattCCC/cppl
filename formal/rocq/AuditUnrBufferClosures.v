@@ -15,3 +15,6 @@ Print Assumptions NativeUnrBufferClosures.clients_from_data.
 Print Assumptions NativeUnrBufferClosures.data_stays.
 Print Assumptions NativeUnrBufferClosures.after_data.
 Print Assumptions NativeUnrBufferClosures.after_data_source.
+Print Assumptions NativeUnrBufferClosures.closure_program.
+Print Assumptions NativeUnrBufferClosures.in_frames_step.
+Print Assumptions NativeUnrBufferClosures.frames_from.

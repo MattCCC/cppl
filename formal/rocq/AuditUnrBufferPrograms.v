@@ -6,3 +6,4 @@ Print Assumptions NativeUnrBufferPrograms.index_scope.
 Print Assumptions NativeUnrBufferPrograms.marked_scope.
 Print Assumptions NativeUnrBufferPrograms.body_checked.
 Print Assumptions NativeUnrBufferPrograms.after_programs.
+Print Assumptions NativeUnrBufferPrograms.guarded_entry.

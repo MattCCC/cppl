@@ -18,3 +18,5 @@ Print Assumptions NativeUnrBufferStatements.captured_functions.
 Print Assumptions NativeUnrBufferStatements.captured_disciplines.
 Print Assumptions NativeUnrBufferStatements.stays_at_sites.
 Print Assumptions NativeUnrBufferStatements.after_statements.
+Print Assumptions NativeUnrBufferStatements.checked_entries.
+Print Assumptions NativeUnrBufferStatements.body_in_scope.
