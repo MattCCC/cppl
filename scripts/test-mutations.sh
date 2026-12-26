@@ -2049,6 +2049,8 @@ msp-profile-option-strongest	compiler/driver/src/options.cpp	options.profile = s
 msp-every-unit-scanned	compiler/driver/src/driver.cpp	if ((summary.memory_safety.has_value() || request.record_dependencies) && !outcome.failed) {	if (false) {	^e2e_memory_safety_profile$
 msp-claim-decided	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !failed) {	if (false) {	^e2e_memory_safety_profile$
 msp-compare-definitions	compiler/driver/src/shared_definitions.cpp	!meaning || meaning != prior->second.meaning	!meaning	^negative_profile_definitions$
+msp-assumed-storage	clang/src/resource_admission.cpp	if (auto reason = assumed_storage(definition, {})) {	if (auto reason = assumed_storage(definition, {}); false) {	^negative_profile_alignment$
+msp-misaligned-storage	clang/src/resource_admission.cpp	if (auto reason = misaligned_storage(body, {})) {	if (auto reason = misaligned_storage(body, {}); false) {	^negative_profile_alignment$
 bind-compare-sources	compiler/driver/src/shared_definitions.cpp	if (options.inputs.size() < 2) {	if (options.inputs.size() <= 2) {	^negative_shared_definitions$
 bind-compare-imports	compiler/driver/src/link_binding.cpp	definitions.include(bound.origin, bound.recorded.definitions)	definitions.include(bound.origin, {})	^negative_shared_definitions$
 bind-compare-compiled	compiler/driver/src/link_binding.cpp	definitions.include(unit.source, unit.definitions)	definitions.include(unit.source, {})	^negative_shared_definitions$

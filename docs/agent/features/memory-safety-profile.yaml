@@ -78,6 +78,9 @@ implementation:
   clang:
     - clang/include/cppl/clang/runtime_domain.hpp
     - clang/src/runtime_domain.cpp
+    - clang/src/resource_admission.cpp
+    - clang/src/assumed_storage.cpp
+    - clang/src/misaligned_storage.cpp
 
 interactions:
   - unsafe functions and blocks as declared boundaries
@@ -96,6 +99,7 @@ tests:
     - tests/unit/interface_safety_test.cpp
     - tests/e2e/memory_safety_profile.sh
     - tests/negative/profile_definitions.sh
+    - tests/negative/profile_alignment.sh
     - tests/fixtures/negative/twins/memory_safety_no_runtime.cpp
     - tests/fixtures/negative/twins/memory_safety_unsafe_boundary.cpp
     - tests/fixtures/negative/twins/memory_safety_unsafe_main.cpp

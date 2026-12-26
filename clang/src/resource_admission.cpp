@@ -1,5 +1,7 @@
+#include "assumed_storage.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/clang/runtime_domain.hpp"
+#include "misaligned_storage.hpp"
 #include "places.hpp"
 #include "resource_lowering.hpp"
 #include "resource_member_summaries.hpp"
@@ -211,6 +213,27 @@ std::expected<ResourceProgram, ResourceRefusal> lower_certifiable_resource_progr
     std::size_t remaining = kMaxAdmissionCursors;
     if (auto checked = inspect(definition, 0, remaining); !checked) {
         return std::unexpected(std::move(checked.error()));
+    }
+    // The resource program tracks which subobject a pointer designates.
+    // It does not carry the byte alignment of that subobject or promises
+    // made by aliases. Check both on the erased body before lowering.
+    if (auto reason = assumed_storage(definition, {})) {
+        return std::unexpected(resource_refusal(definition, "MEM-052", std::move(*reason)));
+    }
+    // Constructors include member initializers. For ordinary functions
+    // the scan starts at the statement, as in body_entry.cpp.
+    CXCursor body = definition;
+    if (clang_getCursorKind(definition) != CXCursor_Constructor &&
+        clang_getCursorKind(definition) != CXCursor_Destructor) {
+        for (const CXCursor child : bridge::children_of(definition)) {
+            if (clang_isStatement(clang_getCursorKind(child)) != 0) {
+                body = child;
+                break;
+            }
+        }
+    }
+    if (auto reason = misaligned_storage(body, {})) {
+        return std::unexpected(resource_refusal(definition, "MEM-052", std::move(*reason)));
     }
     // The input is the erased runtime source, so no generated proof prefix
     // belongs to it. The same lowering and resource checker remain authoritative.
