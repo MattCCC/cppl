@@ -603,7 +603,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         std::vector<StatedCapability> capabilities;
     };
     std::vector<StatedContract> stated_capabilities;
-    UnsafeEffects unsafe_effects(request.selection.specification_prefix, request.selection.recorded_functions);
+    UnsafeEffects unsafe_effects(index, request.selection.specification_prefix, request.selection.recorded_functions);
     // Every virtual member function of the unit with what overrides it, and
     // every override with what it overrides, whether verified or not: a call
     // through a base may run any of them (SPEC.md CLASS-006, CLASS-017).

@@ -783,6 +783,8 @@ container-assignment-alias	clang/src/sequence_statements.cpp	if (may_alias(state
 container-string-fill-evaluated	clang/src/sequence_statements.cpp	if (count == 2) {	if (count == 2 && family != K::String) {	^negative_containers$
 container-view-grant	compiler/obligations/src/contracts_evaluation.cpp	certified = std::holds_alternative<vir::PlaceRef>(container.node);	certified = true;	^negative_containers$
 container-temporary-data	clang/src/expressions.cpp	if (data->family == source::RepresentationKind::Span &&	if (false && data->family == source::RepresentationKind::Span &&	^negative_containers$
+sequence-handler-effects	clang/src/unsafe_effects.cpp	new_handler_ = !complete || found;	new_handler_ = !complete && found;	^scenario_unsafe_effects_(new_handler|allocation_callbacks)$
+sequence-handler-construction	clang/src/sequence_statements.cpp	constructed && count != 0 && runs_allocation_handler	false && constructed && count != 0 && runs_allocation_handler	^scenario_unsafe_effects_allocation_callbacks$
 sequence-mutator-new-generation	clang/src/sequence_statements.cpp	effects.push_back(new_generation(state[*root], where));	(void)where;	^negative_containers$|^negative_sequence_attacks$
 call-two-writable-views	clang/src/calls.cpp	for (const std::size_t other : written_roots) {	for (const std::size_t other : std::vector<std::size_t>{}) {	^negative_sequence_boundaries$
 call-span-parameter-written-twice	clang/src/calls.cpp	if (writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	if (false && writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	^negative_sequence_boundaries$
