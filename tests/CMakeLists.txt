@@ -1719,6 +1719,7 @@ endif()
 # (SPEC.md BIND-004).
 cppl_add_script_test(e2e_one_step_link e2e/one_step_link.sh)
 cppl_add_script_test(negative_one_step_link negative/one_step_link.sh)
+cppl_add_script_test(negative_shared_definitions negative/shared_definitions.sh $<TARGET_FILE:cppl-recheck>)
 # Libraries bound to the records of the units they are built from (RFC 0032
 # CLI-030): ELF static and shared libraries. On a host whose toolchain builds
 # no ELF libraries these exit 77 and are reported skipped, never passed.

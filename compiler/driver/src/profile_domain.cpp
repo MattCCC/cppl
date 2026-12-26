@@ -1,7 +1,6 @@
 #include "profile_domain.hpp"
 
 #include "arguments.hpp"
-#include "code_meaning.hpp"
 #include "cppl/clang/runtime_domain.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/memory_safety.hpp"
@@ -18,14 +17,11 @@
 #include "resource_gate.hpp"
 #include "resource_implicit.hpp"
 #include "target.hpp"
-#include "unit_code.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <expected>
-#include <filesystem>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -422,66 +418,6 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
     }
     if (domain.policy != Policy::Ordinary)
         domain.libraries.push_back(library_models(options, input));
-}
-
-// A profile covers every runtime definition (MEM-036, MEM-043). A proof
-// about one copy of an inline function cannot cover a call that the linker
-// resolves to a different copy. Read the same runtime inputs as scan_unit.
-// Compare all external definitions, including callees and initializers,
-// because a name in a body stands for the definition the link selects.
-void check_shared_definitions(const Options& options, const std::vector<std::string>& programs,
-                              const std::filesystem::path& scratch, std::string_view target, Domain& domain) {
-    if (domain.scope == Scope::Modular || options.inputs.size() < 2 || !domain.exclusions.empty()) {
-        return;
-    }
-    struct DefinitionSite {
-        std::string path;
-        std::optional<CodeMeaning> meaning;
-    };
-    std::map<std::string, DefinitionSite> definitions;
-    const auto arguments = runtime_arguments(base_arguments(options), target);
-    for (std::size_t index = 0; index < options.inputs.size(); ++index) {
-        const Input& input = options.inputs[index];
-        const auto refuse = [&](std::string reason) {
-            domain.exclusions.push_back(Exclusion{"'" + input.path + "'", std::move(reason), {}, false});
-        };
-        if (index >= programs.size() || programs[index].empty()) {
-            refuse("its runtime program is unavailable for comparison");
-            return;
-        }
-        // Ask for definitions before optimization can inline or discard
-        // them. Clang emits available_externally bodies at -O1.
-        auto command = arguments;
-        command.insert(command.end(),
-                       {"-O1", "-Xclang", "-disable-llvm-passes", "-Xclang", "-mno-constructor-aliases", "-w", "-S",
-                        "-emit-llvm", "-x", preprocessed_type(input.language), programs[index], "-o", "-"});
-        auto text = ask_driver(options.clang, command, scratch / ("definitions-" + std::to_string(index) + ".ll"));
-        if (!text) {
-            refuse("Clang's definitions for the profile link cannot be read whole");
-            return;
-        }
-        auto code = UnitCode::read(std::move(*text), {});
-        if (!code || !code->understood()) {
-            refuse("the definitions for the profile link cannot be compared" +
-                   (code ? std::string{} : ": " + code.error()));
-            return;
-        }
-        Meanings meanings(*code);
-        for (const auto& [symbol, definition] : code->definitions()) {
-            if (definition.internal) {
-                continue;
-            }
-            auto meaning = meanings.of(symbol);
-            const auto prior = definitions.find(symbol);
-            if (prior == definitions.end()) {
-                definitions.emplace(symbol, DefinitionSite{input.path, std::move(meaning)});
-            } else if (!meaning || meaning != prior->second.meaning) {
-                refuse("cannot establish a common implementation of '" + symbol + "' with '" + prior->second.path +
-                       "' (SPEC.md MEM-043)");
-                return;
-            }
-        }
-    }
 }
 
 // What the domain declares, its scope, and what its closure cannot account for

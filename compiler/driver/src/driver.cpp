@@ -31,6 +31,7 @@
 #include "profile_artifacts.hpp"
 #include "profile_domain.hpp"
 #include "proof_cache_io.hpp"
+#include "shared_definitions.hpp"
 #include "target.hpp"
 #include "trust_report_text.hpp"
 #include "version.hpp"
@@ -67,7 +68,7 @@ struct UnitOutcome {
     bool has_cppl = false;
     int exit_code = 0;
     detail::RuntimeProgram runtime;
-    std::string profile_input;
+    std::string analyzed;
     // The triple that program is compiled for. Empty where it is not known.
     std::string target;
     // What the unit's verification interface records (SPEC.md TUBOUND-002).
@@ -315,14 +316,14 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     // Under a memory safety profile every unit is in the domain, ordinary C++
     // as much as C++L, and what is scanned is what Clang compiles for it
     // (RFC 0031 MSP-041).
+    outcome.analyzed = outcome.has_cppl ? outcome.runtime.path : preprocessed_path.string();
     if ((summary.memory_safety.has_value() || request.record_dependencies) && !outcome.failed) {
         const Stage scanning{"scanning the runtime domain"};
         Domain ordinary;
         BoundaryScan* boundaries = nullptr;
         if (request.record_dependencies)
             boundaries = &summary.boundary_scans.emplace_back(BoundaryScan{input.path});
-        outcome.profile_input = outcome.has_cppl ? outcome.runtime.path : preprocessed_path.string();
-        detail::scan_unit(options, input, outcome.profile_input, result.counters.unsafe_boundaries,
+        detail::scan_unit(options, input, outcome.analyzed, result.counters.unsafe_boundaries,
                           summary.memory_safety ? summary.memory_safety->domain : ordinary,
                           summary.memory_safety ? std::string_view(result.runtime_digest) : std::string_view{},
                           boundaries, result.profile_inputs);
@@ -600,7 +601,7 @@ int run_driver(int argc, const char* const* argv) {
     }
     detail::ProofCache cache(options);
     detail::RuntimePrograms replacements;
-    std::vector<std::string> profile_inputs;
+    std::vector<std::string> programs;
     // What those are compiled for: one target, as one list of options holds for all.
     std::string target;
     detail::Results results;
@@ -659,9 +660,7 @@ int run_driver(int argc, const char* const* argv) {
             target = std::move(outcome.target);
         }
         files = std::move(outcome.files);
-        if (summary.memory_safety) {
-            profile_inputs.push_back(std::move(outcome.profile_input));
-        }
+        programs.push_back(std::move(outcome.analyzed));
         exported = std::move(outcome.exported);
         laws = std::move(outcome.laws);
         if (one_step) {
@@ -674,10 +673,19 @@ int run_driver(int argc, const char* const* argv) {
     // (RFC 0031 MSP-038). A Rejected one is an error, and the compile fails.
     if (summary.memory_safety.has_value() && !failed) {
         detail::close_domain(options, summary, summary.memory_safety->domain);
-        detail::check_shared_definitions(options, profile_inputs, scratch.path(), target,
-                                         summary.memory_safety->domain);
+        Domain& domain = summary.memory_safety->domain;
+        if (domain.scope != Scope::Modular && domain.exclusions.empty()) {
+            if (const auto problem = detail::shared_definition_problem(options, programs, scratch.path(), target)) {
+                domain.exclusions.push_back(Exclusion{"the link", *problem + " (SPEC.md MEM-043)", {}, false});
+            }
+        }
         summary.memory_safety->claim = detail::decide(summary.memory_safety->domain, engine);
         summary.memory_safety->decided = true;
+    } else if (!failed && options.command == Command::Build && !options.compile_only && !one_step &&
+               !replacements.empty()) {
+        if (const auto problem = detail::shared_definition_problem(options, programs, scratch.path(), target)) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, *problem);
+        }
     }
 
     print_diagnostics(engine, options);
@@ -741,8 +749,8 @@ int run_driver(int argc, const char* const* argv) {
 
     const Stage compiling{"running the C++ compiler"};
     if (one_step) {
-        if (const int status =
-                detail::run_one_step_link(options, replacements, overlay_file, target, relied, scratch.path(), summary);
+        if (const int status = detail::run_one_step_link(options, replacements, programs, overlay_file, target, relied,
+                                                         scratch.path(), summary);
             status != 0) {
             return fail_with(status);
         }

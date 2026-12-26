@@ -79,6 +79,10 @@ implementation:
     - compiler/driver/src/native_files.cpp
     - compiler/driver/src/link_binding.hpp
     - compiler/driver/src/link_binding.cpp
+    - compiler/driver/src/shared_definitions.hpp
+    - compiler/driver/src/shared_definitions.cpp
+    - compiler/driver/src/unit_code.cpp
+    - compiler/driver/src/code_meaning.cpp
     - compiler/driver/src/library_binding.hpp
     - compiler/driver/src/library_binding.cpp
     - compiler/driver/src/interface_io.hpp
@@ -88,7 +92,7 @@ implementation:
     - compiler/driver/src/trust_report.cpp
 
 interactions:
-  - the verification-interface format, version 4
+  - the verification-interface format, version 5
   - the record identity, which covers the native symbol and not the object
   - inline functions, template instantiations, weak and indirect definitions, which are not recorded, in ELF, Mach-O and COFF objects alike
   - static and shared libraries the native toolchain builds, unchanged, and the archive formats it writes
@@ -117,6 +121,7 @@ tests:
     - tests/fixtures/negative/xtu_format_v3.cppli
     - tests/negative/link_binding.sh
     - tests/negative/one_step_link.sh
+    - tests/negative/shared_definitions.sh
     - tests/negative/link_binding_formats.sh
     - tests/negative/library_binding.sh
     - tests/negative/interface_fields.sh
