@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferReserve.
+Print Assumptions NativeUnrBufferReserve.reserve_timing.
+Print Assumptions NativeUnrBufferReserve.reserve_input.
+Print Assumptions NativeUnrBufferReserve.reserve_certified.
+Print Assumptions NativeUnrBufferReserve.after_reserve.
