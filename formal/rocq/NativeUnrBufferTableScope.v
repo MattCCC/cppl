@@ -16,6 +16,9 @@ Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
+Section Inspection.
+Context {review : inspection}.
+
 Lemma consult_scope : forall n, respects (L.consult n).
 Proof.
   intros n. unfold L.consult. generalize 0. generalize (code_width n).
@@ -219,6 +222,8 @@ Proof.
     + destruct (kernel_function _) eqn:Look; [exact (Body _ Free Tab Look)|exact I].
   - cbn [client_code scoped_body]. rewrite same_opened. exact Body.
 Qed.
+
+End Inspection.
 
 Definition source_clients := forall i G d, owed i -> NativeUnrKernelMembers.fit (environment i) ->
   led i G d -> source_body (snd d) /\ permitted G (snd d).

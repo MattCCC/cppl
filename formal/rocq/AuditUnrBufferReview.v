@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferReview.
+Print Assumptions NativeUnrBufferReview.applying_checked.
+Print Assumptions NativeUnrBufferReview.applying_rest.
+Print Assumptions NativeUnrBufferReview.linked_empty.
+Print Assumptions NativeUnrBufferReview.linked_cons.

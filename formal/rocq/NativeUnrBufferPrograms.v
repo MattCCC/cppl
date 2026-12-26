@@ -15,6 +15,9 @@ Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
+Section Inspection.
+Context {review : inspection}.
+
 Lemma bind_scope : forall A B (p : L.prog A) (q : A -> L.prog B),
   respects p -> (forall a, respects (q a)) -> respects (L.sequel p q).
 Proof.
@@ -97,7 +100,6 @@ Proof. intros r i. unfold L.subscript. basic. Qed.
 
 (* An indexer also has a branch for a map. The callbacks it can enter
    are read from the captured functor table, even on this branch. *)
-Definition ordinary (i : positive) := negb (mark_begins marks i || Pos.eqb i 88).
 Lemma ordinary_call : forall i args, ordinary i = true -> respects (Text.call i args).
 Proof.
   intros i args Test K k Ret. unfold ordinary in Test. apply negb_true_iff in Test.
@@ -212,6 +214,8 @@ Proof.
   cbn [scoped_body]. rewrite (entered_member i m args Mk).
   apply (marked_scope i m args Mk). intros. exact I.
 Qed.
+
+End Inspection.
 
 Definition clients := forall i G d, owed i -> NativeUnrKernelMembers.fit (environment i) ->
   led i G d -> client_code (snd d) /\ permitted G (snd d).

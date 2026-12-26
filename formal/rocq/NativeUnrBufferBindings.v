@@ -16,6 +16,9 @@ Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
+Section Inspection.
+Context {review : inspection}.
+
 Lemma reference_scope : forall la A t r (body : place -> L.prog A),
   (forall p, respects (body p)) -> respects (L.bind_reference la t r body).
 Proof.
@@ -41,15 +44,15 @@ Proof.
 Qed.
 
 Lemma declare_scope : forall A sc t x r env (body : links -> L.prog A),
-  (forall ls, respects (body ls)) ->
+  (forall ls, (linked env -> linked ls) -> respects (body ls)) ->
   respects (Text.declare kernel_names kernel_layout marks sc t x r env body).
 Proof.
   intros A sc t x r env body B. unfold Text.declare.
   destruct (resolved _ _ _) as [u|]; [|apply fault_scope]. destruct (is_reference t).
-  - destruct (named_class _ _); [apply present_scope|apply reference_scope]; intro; apply B.
+  - destruct (named_class _ _); [apply present_scope|apply reference_scope]; intro; apply B; intro; apply linked_cons; try assumption; exact I.
   - assert (Bind : forall t a, respects (L.sequel (L.into kernel_layout t a)
         (fun v => L.with_cell v (fun p => body ((x,LObj t p)::env))))).
-    { intros. apply bind_scope; [apply into_scope|]. intro. apply cell_scope. intro. apply B. }
+    { intros. apply bind_scope; [apply into_scope|]. intro. apply cell_scope. intro. apply B. intro. apply linked_cons; [assumption|exact I]. }
     destruct u; lazymatch goal with
     | |- respects (L.spanned _ _) => apply spanned_scope; intro; apply Bind
     | _ => apply Bind
@@ -65,7 +68,7 @@ Proof.
 Qed.
 
 Lemma handed_scope : forall A sc code pos t x r env (body : links -> L.prog A),
-  (forall ls, respects (body ls)) ->
+  (forall ls, (linked env -> linked ls) -> respects (body ls)) ->
   respects (Text.declare_handed kernel_names kernel_layout marks sc (spanning marks code pos) t x r env body).
 Proof.
   intros A sc code pos t x r env body B. unfold Text.declare_handed.
@@ -75,29 +78,29 @@ Proof.
     | |- respects (Text.declare _ _ _ _ _ _ _ _ _) => apply declare_scope; exact B end.
   destruct (is_reference t); [apply declare_scope; exact B|].
   apply bind_scope; [apply ordinary_call; exact (conversion_number _ _ _ Sp)|].
-  intros [v|p'|p']; [apply cell_scope; intro; apply B|apply fault_scope|apply fault_scope].
+  intros [v|p'|p']; [apply cell_scope; intro; apply B; intro; apply linked_cons; [assumption|exact I]|apply fault_scope|apply fault_scope].
 Qed.
 
 Lemma params_scope : forall A sc ps args env (body : links -> L.prog A),
-  (forall ls, respects (body ls)) ->
+  (forall ls, (linked env -> linked ls) -> respects (body ls)) ->
   respects (Text.bind_params kernel_names kernel_layout marks sc ps args env body).
 Proof.
   intros A sc ps. induction ps as [|p ps IH]; intros [|a args] env body B; cbn [Text.bind_params].
-  - apply B.
+  - apply B. trivial.
   - apply fault_scope.
   - apply fault_scope.
-  - apply declare_scope. intro. apply IH. exact B.
+  - apply declare_scope. intros ls L. apply IH. intros out M. apply B. intro E. exact (M (L E)).
 Qed.
 
 Lemma bind_entry_scope : forall A sc code ps pos args env (body : links -> L.prog A),
-  (forall ls, respects (body ls)) ->
+  (forall ls, (linked env -> linked ls) -> respects (body ls)) ->
   respects (Text.bind_entry kernel_names kernel_layout marks sc code pos ps args env body).
 Proof.
   intros A sc code ps. induction ps as [|p ps IH]; intros pos [|a args] env body B; cbn [Text.bind_entry].
-  - apply B.
+  - apply B. trivial.
   - apply fault_scope.
   - apply fault_scope.
-  - apply handed_scope. intro. apply IH. exact B.
+  - apply handed_scope. intros ls L. apply IH. intros out M. apply B. intro E. exact (M (L E)).
 Qed.
 
 Local Abbreviation run_stmt :=
@@ -109,7 +112,7 @@ Local Abbreviation complete_args :=
 Local Abbreviation run_init :=
   (Text.init_members kernel_names kernel_global kernel_layout kernel_tables marks).
 
-Definition block_scope sc body := forall kind env,
+Definition block_scope sc body := forall kind env, linked env ->
   respects (run_stmt sc kind None env body (fun _ => L.done CNext)).
 
 Lemma result_scope : forall kind c, respects (Text.returned kind c).
@@ -118,18 +121,24 @@ Proof.
   destruct kind as [t|]; [destruct t|]; first [apply done_scope|apply fault_scope].
 Qed.
 
-Lemma body_scope : forall sc kind body env, block_scope sc body ->
+Lemma body_scope : forall sc kind body env, block_scope sc body -> linked env ->
   respects (Text.body_in kernel_names kernel_global kernel_layout kernel_tables marks sc kind body env).
 Proof.
-  intros sc kind body env B. unfold Text.body_in. apply bind_scope; [apply B|apply result_scope].
+  intros sc kind body env B E. unfold Text.body_in. apply bind_scope; [apply B; exact E|apply result_scope].
 Qed.
 
 Lemma lambda_scope : forall self sc kind ps body env args, block_scope sc body ->
+  allowed (Lambda self sc kind ps body env) ->
   respects (Text.lambda_program kernel_names kernel_global kernel_layout kernel_tables marks
     (Lambda self sc kind ps body env) args).
 Proof.
-  intros self sc kind ps body env args B. cbn [Text.lambda_program]. apply params_scope. intro.
-  apply body_scope. exact B.
+  intros self sc kind ps body env args B Valid.
+  cbn [Text.lambda_program]. apply params_scope. intros ls Preserve.
+  apply body_scope; [exact B|]. apply Preserve.
+  assert (Outer : linked env).
+  { intros x f Lookup On. specialize (Valid On).
+    inversion Valid; subst. eauto. }
+  destruct self; [apply linked_cons; assumption|exact Outer].
 Qed.
 
 Definition defaults_scope sc ds :=
@@ -163,7 +172,7 @@ Definition pieces (f : func) :=
      let sc := scope_of f in
      defaults_scope sc (fn_defaults f) /\ block_scope sc body /\
      (String.eqb (fn_name f) (fn_class f ++ "::constructor")%string = true ->
-      forall env this, respects (run_init sc env this (fn_inits f) (fields_of_class kernel_names (fn_class f))))
+      forall env this, linked env -> respects (run_init sc env this (fn_inits f) (fields_of_class kernel_names (fn_class f))))
   end.
 
 Lemma defaulted_scope : forall f args, fn_body f = None -> forall code,
@@ -189,19 +198,20 @@ Proof.
   destruct P as (Defaults & Block & Init).
   unfold Text.run_function. rewrite Body. destruct (kind_of _ _ _) as [kind|]; [|apply fault_scope].
   apply guarded_scope.
-  assert (Run : forall env args, respects (complete_args (scope_of f) f args (fun rs =>
+  assert (Run : forall env args, linked env -> respects (complete_args (scope_of f) f args (fun rs =>
       Text.bind_entry kernel_names kernel_layout marks (scope_of f) code 0 (fn_params f) rs env
         (Text.body_in kernel_names kernel_global kernel_layout kernel_tables marks (scope_of f) kind body)))).
-  { intros. apply complete_scope; [exact Defaults|]. intros. apply bind_entry_scope.
-    intros. apply body_scope. exact Block. }
-  destruct (_ || _); [apply Run|].
+  { intros env rs E. apply complete_scope; [exact Defaults|]. intros. apply bind_entry_scope.
+    intros ls L. apply body_scope; [exact Block|exact (L E)]. }
+  destruct (_ || _); [apply Run; apply linked_empty|].
   destruct (String.eqb (fn_name f) _).
   - destruct (intern _ _); [|apply fault_scope]. apply complete_scope; [exact Defaults|].
-    intro. apply cell_scope. intro. apply params_scope. intro.
-    apply bind_scope; [apply Init; reflexivity|]. intros _.
-    apply bind_scope; [apply Block|]. intro. apply bind_scope; [apply result_scope|].
+    intro. apply cell_scope. intro. apply params_scope. intros ls L.
+    assert (E : linked ls) by (apply L; apply linked_cons; [apply linked_empty|exact I]).
+    apply bind_scope; [apply Init; [reflexivity|exact E]|]. intros _.
+    apply bind_scope; [apply Block; exact E|]. intro. apply bind_scope; [apply result_scope|].
     intros _. apply bind_scope; [intros ? ? Ret; exact Ret|intro; apply done_scope].
-  - destruct args; [apply fault_scope|]. apply located_scope. intro. apply Run.
+  - destruct args; [apply fault_scope|]. apply located_scope. intro. apply Run. apply linked_cons; [apply linked_empty|exact I].
 Qed.
 
 (* Functions can be checked once over the captured function table.
@@ -209,7 +219,8 @@ Qed.
 Definition functions_checked := forall j f, kernel_function j = Some f -> pieces f.
 Definition lambda_checked (x : config) :=
   match x with
-  | Running (Apply (Lambda _ sc _ _ body _) _ _) _ _ => block_scope sc body
+  | Running (Apply (Lambda self sc kind ps body env) _ _) _ _ =>
+      applying (Lambda self sc kind ps body env) (block_scope sc body)
   | _ => True
   end.
 Theorem source_checked : functions_checked -> forall x, lambda_checked x -> source_body x.
@@ -217,8 +228,12 @@ Proof.
   intros Fs [c K s| |] Lamb; try exact I. destruct c; try exact I.
   - cbn [source_body]. intros f _ _ Look.
     apply (function_scope _ _ _ (Fs _ _ Look)). intro. exact I.
-  - destruct f. cbn [source_body]. apply lambda_scope; [exact Lamb|intro; exact I].
+  - destruct f. cbn [source_body]. cbn [lambda_checked] in Lamb.
+    apply lambda_scope; [exact (applying_rest _ _ Lamb)| |intro; exact I].
+    intro On. unfold applying in Lamb. rewrite On in Lamb. exact (proj1 Lamb).
 Qed.
+
+End Inspection.
 
 Definition use_sites := forall i G d, owed i -> NativeUnrKernelMembers.fit (environment i) ->
   led i G d -> lambda_checked (snd d) /\ permitted G (snd d).

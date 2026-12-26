@@ -17,6 +17,9 @@ Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
+Section Inspection.
+Context {review : inspection}.
+
 Lemma table_number : forall u forms i, table_entry marks u forms = Some i -> ordinary i = true.
 Proof.
   intros u forms i Look. pose proof (table_entry_found _ _ _ _ Look) as At.
@@ -138,15 +141,20 @@ Proof.
   apply bind_scope; [intros ? ? R; exact R|]. intro. apply IH. intro. apply Ret.
 Qed.
 
-Lemma visit_scope : forall sc env es r,
+Definition instance_ok (e : expr) :=
+  match e with ELambda _ _ _ body => checked_text body = true | _ => True end.
+
+Lemma visit_scope : forall sc env es r, linked env -> Forall instance_ok es ->
   respects (Text.visit_instances (map (Text.instance kernel_names sc env) es) r).
 Proof.
-  intros. unfold Text.visit_instances. apply located_scope. intro.
+  intros sc env es r Env Test. unfold Text.visit_instances. apply located_scope. intro.
   apply bind_scope; [intros ? ? R; exact R|]. intro v. destruct v; try apply fault_scope.
-  rewrite nth_error_map. destruct (nth_error _ _) as [e|]; [|apply fault_scope].
+  rewrite nth_error_map. destruct (nth_error _ _) as [e|] eqn:At; [|apply fault_scope].
   apply bind_scope; [intros ? ? R; exact R|]. intro.
+  pose proof (proj1 (Forall_forall _ _) Test e (nth_error_In _ _ At)) as Good.
   destruct e; cbn [Text.instance]; try apply fault_scope.
-  destruct (Text.lambda_result _ _ _); [intros ? ? Ret; exact Ret|apply fault_scope].
+  destruct (Text.lambda_result _ _ _); [|apply fault_scope].
+  intros ? ? Ret. apply applying_checked; [intro; constructor; assumption|exact Ret].
 Qed.
 
 Lemma merged_scope : forall n less p q i j xs ys,
@@ -169,3 +177,5 @@ Proof.
     | |- respects (L.push_all _ _) => apply push_all_scope
     end).
 Qed.
+
+End Inspection.

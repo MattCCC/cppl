@@ -16,6 +16,9 @@ Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
+Section Inspection.
+Context {review : inspection}.
+
 Definition actions (us : list L.operand) := Forall (fun u => respects (L.act u)) us.
 
 Lemma sequence_scope : forall A us (k : list rv -> L.prog A),
@@ -77,6 +80,8 @@ Proof.
   apply bind_scope; [apply obtain_scope|]. intro. apply bind_scope; [exact IH|intro; apply done_scope].
 Qed.
 
+End Inspection.
+
 (* Reduce only the outer constructor. Unfolding the captured layout or
    the type lookup tables in these proofs is both unnecessary and costly. *)
 Ltac scope_steps extra :=
@@ -105,12 +110,14 @@ Ltac scope_steps extra :=
   | |- respects (L.anchor _) => intros ? ? H; exact H
   | |- respects L.issue => intros ? ? H; exact H
   | |- respects Remember => intros ? ? H; exact H
-  | |- respects (Text.apply _ _) => intros ? ? H; exact H
   | |- respects (match ?x with _ => _ end) => destruct x; scope_steps extra
   | _ => extra tt
   end.
 
 Ltac leaf_scopes := scope_steps ltac:(fun _ => assumption).
+
+Section Inspection.
+Context {review : inspection}.
 
 Lemma truthy_scope : forall v, respects (L.truthy v).
 Proof. intro v. unfold L.truthy. leaf_scopes. Qed.
@@ -164,3 +171,5 @@ Proof. intros. unfold L.assign_from, L.store_converted. leaf_scopes. Qed.
 
 Lemma cast_scope : forall t v, respects (L.cast t v).
 Proof. intros. unfold L.cast. leaf_scopes. Qed.
+
+End Inspection.
