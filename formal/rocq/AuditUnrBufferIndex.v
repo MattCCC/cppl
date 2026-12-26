@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferIndex.
+Print Assumptions NativeUnrBufferIndex.count_read.
+Print Assumptions NativeUnrBufferIndex.in_bounds_count.
+Print Assumptions NativeUnrBufferIndex.index_certified.
+Print Assumptions NativeUnrBufferIndex.after_index.
