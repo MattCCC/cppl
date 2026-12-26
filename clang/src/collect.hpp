@@ -42,7 +42,14 @@ struct Collector {
 
 bool generated_name(CXCursor declaration, const Selection& selection);
 
-bool visit_declarations(CXIndex index, CXTranslationUnit unit, CXCursorVisitor visit, CXClientData context);
+// Includes local exports through the indexer. A caller without the parse's
+// index can pass nullptr. Failure to enumerate is never an empty result.
+[[nodiscard]] bool visit_declarations(CXIndex index, CXTranslationUnit unit, CXCursorVisitor visit,
+                                      CXClientData context, bool* imports = nullptr);
+
+// For queries that must rule out a competing declaration. Imported module
+// exports are opaque to the indexer and cannot establish absence.
+[[nodiscard]] bool visit_visible_declarations(CXTranslationUnit unit, CXCursorVisitor visit, CXClientData context);
 
 std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Collector& collector);
 

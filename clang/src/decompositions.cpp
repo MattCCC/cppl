@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
+#include "collect.hpp"
 #include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
@@ -101,9 +102,7 @@ CXChildVisitResult scan_tuple_size(CXCursor cursor, CXCursor /*parent*/, CXClien
 // program's decomposed through `get` rather than by its members.
 bool specializes_tuple_size(CXCursor anywhere) {
     TupleSizeScan scan;
-    clang_visitChildren(clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(anywhere)), scan_tuple_size,
-                        &scan);
-    return scan.found;
+    return !visit_visible_declarations(clang_Cursor_getTranslationUnit(anywhere), scan_tuple_size, &scan) || scan.found;
 }
 
 // The step from the decomposed object to the member or element each of

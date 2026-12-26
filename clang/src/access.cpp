@@ -1,6 +1,7 @@
 #include "access.hpp"
 
 #include "call_objects.hpp"
+#include "collect.hpp"
 #include "constant_values.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/refinement_index.hpp"
@@ -196,8 +197,8 @@ std::optional<CXCursor> enclosing_object_class(CXCursor at) {
         unsigned offset = 0;
         std::optional<CXCursor> found;
     } search{file, offset, std::nullopt};
-    clang_visitChildren(
-        clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(at)),
+    const bool complete = visit_declarations(
+        nullptr, clang_Cursor_getTranslationUnit(at),
         [](CXCursor child, CXCursor, CXClientData data) {
             auto& state = *static_cast<Search*>(data);
             const CXSourceRange extent = clang_getCursorExtent(child);
@@ -235,7 +236,7 @@ std::optional<CXCursor> enclosing_object_class(CXCursor at) {
             return CXChildVisit_Recurse;
         },
         &search);
-    return search.found;
+    return complete ? search.found : std::nullopt;
 }
 } // namespace
 

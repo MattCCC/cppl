@@ -1,5 +1,6 @@
 #include "proof_instantiation.hpp"
 
+#include "collect.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
@@ -53,6 +54,15 @@ std::vector<Diagnostic> proof_only_instantiations(CXTranslationUnit unit, const 
 }
 
 void Checker::walk(CXCursor root) {
+    if (kind_of(root) == CXCursor_TranslationUnit) {
+        if (!visit_declarations(nullptr, translation_unit_, &Checker::visit, this)) {
+            findings_.push_back({Severity::Error,
+                                 Category::Internal,
+                                 "Clang could not enumerate module exports in proof-only text (SPEC.md ERASE-019)",
+                                 {}});
+        }
+        return;
+    }
     clang_visitChildren(root, &Checker::visit, this);
 }
 
@@ -363,8 +373,8 @@ void Checker::inventory() {
         return;
     }
     inventoried_ = true;
-    clang_visitChildren(
-        clang_getTranslationUnitCursor(translation_unit_),
+    const bool complete = visit_declarations(
+        nullptr, translation_unit_,
         [](CXCursor cursor, CXCursor, CXClientData data) {
             auto& self = *static_cast<Checker*>(data);
             const CXCursorKind kind = kind_of(cursor);
@@ -399,6 +409,12 @@ void Checker::inventory() {
             return CXChildVisit_Continue;
         },
         this);
+    if (!complete) {
+        findings_.push_back({Severity::Error,
+                             Category::Internal,
+                             "Clang could not enumerate module exports for specialization lookup (SPEC.md ERASE-019)",
+                             {}});
+    }
 }
 
 } // namespace cppl::clangbridge::detail

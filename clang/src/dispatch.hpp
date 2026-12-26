@@ -32,7 +32,11 @@ std::vector<CXCursor> overridden_destructors(CXCursor record);
 // (SPEC.md CLASS-006, CLASS-016).
 class DispatchIndex {
   public:
-    explicit DispatchIndex(CXCursor unit);
+    DispatchIndex(CXIndex index, CXTranslationUnit unit);
+
+    [[nodiscard]] bool complete() const {
+        return complete_;
+    }
 
     // Every virtual member function of the unit, each once by its canonical
     // declaration, in the order the unit declares them.
@@ -64,6 +68,8 @@ class DispatchIndex {
     [[nodiscard]] std::optional<std::string> templated_override(CXCursor method) const;
 
   private:
+    bool complete_ = false;
+    bool imports_ = false;
     struct Template {
         std::string name;
         std::vector<std::string> members;

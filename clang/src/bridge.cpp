@@ -604,11 +604,11 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
     };
     std::vector<StatedContract> stated_capabilities;
     UnsafeEffects unsafe_effects(index, request.selection.specification_prefix, request.selection.recorded_functions);
-    // Every virtual member function of the unit with what overrides it, and
-    // every override with what it overrides, whether verified or not: a call
-    // through a base may run any of them (SPEC.md CLASS-006, CLASS-017).
+    // A call through a base may run any override, verified or not (CLASS-006, CLASS-017).
     const detail::IndexDefinitions definitions(collector, result);
-    const DispatchIndex dispatch_index(clang_getTranslationUnitCursor(unit));
+    const DispatchIndex dispatch_index(index, unit);
+    if (!dispatch_index.complete())
+        return std::unexpected("Clang could not enumerate the module's overrides (SPEC.md CLASS-017)");
     for (const CXCursor& canonical : dispatch_index.methods()) {
         Override found;
         found.usr = detail::symbol_of(canonical);

@@ -1633,6 +1633,7 @@ cppl_add_script_test(negative_cross_tu negative/cross_tu.sh)
 # unit's kernel checks (SPEC.md TU-004, LAW-007).
 cppl_add_script_test(e2e_law_exchange e2e/law_exchange.sh)
 cppl_add_script_test(e2e_named_modules e2e/named_modules.sh)
+cppl_add_script_test(negative_module_exports negative/module_exports.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_imported_offsets e2e/imported_offsets.sh)
 cppl_add_script_test(negative_imported_offsets negative/imported_offsets.sh)
 add_test(NAME e2e_math_library

@@ -512,6 +512,9 @@ rtti-typed-null	clang/src/base_subobjects.cpp	if (clang_getCursorKind(*address) 
 rtti-named-class	clang/src/base_subobjects.cpp	token != "const" && token != "volatile"	token != "*" && token != "const" && token != "volatile"	^e2e_rtti$
 rtti-null-dereference	clang/src/base_subobjects.cpp	if (object && !clang_Cursor_isNull(*object))	if (object && clang_Cursor_isNull(*object))	^e2e_verified_observations$
 module-export-discovery	clang/src/collect.cpp	current.exports = true;	current.exports = false;	^e2e_named_modules$
+module-import-visible	clang/src/collect.cpp	*current.imports = true;	*current.imports = false;	^negative_module_exports$
+module-import-overrides	clang/src/dispatch.cpp	if (imports_ && !declared_final(method)	if (false && imports_ && !declared_final(method)	^negative_module_exports$
+module-export-proof-text	clang/src/proof_instantiation.cpp	if (kind_of(root) == CXCursor_TranslationUnit) {	if (false && kind_of(root) == CXCursor_TranslationUnit) {	^negative_module_exports$
 index-guarded-domain	compiler/obligations/src/generate.cpp	std::optional<kernel::Proposition> guard = std::move(domain);	std::optional<kernel::Proposition> guard;	^e2e_dependent_applications$
 clause-result-capture	compiler/obligations/src/generate_propositions.cpp	relocate_quantifiers(relocated, parameter_count - extra, extra)	relocate_quantifiers(relocated, parameter_count - extra, 0)	^unit_quantified_propositions_test$
 clause-index-domain	compiler/obligations/src/contracts_membership.cpp	const auto& guards = applications ? *applications->guards : program.guarded;	const auto& guards = program.guarded;	^e2e_dependent_applications$

@@ -289,6 +289,16 @@ class Scan {
                          ? detail::resource_unit_summaries(unit, request.resource_summaries, request.terminating_loops)
                          : request.resource_summaries) {}
 
+    bool scan_unit(CXIndex index) {
+        return detail::visit_declarations(
+            index, unit_,
+            [](CXCursor item, CXCursor, CXClientData data) {
+                static_cast<Scan*>(data)->declaration(item);
+                return CXChildVisit_Continue;
+            },
+            this);
+    }
+
     void declarations_of(CXCursor scope) {
         for (const CXCursor child : children_of(scope)) {
             declaration(child);
@@ -885,7 +895,8 @@ std::expected<RuntimeDomain, std::string> scan_runtime_domain(const RuntimeDomai
     if (request.observe_boundaries && !detail::visit_declarations(index, unit, boundary_site, &domain))
         return std::unexpected("Clang failed to enumerate exported runtime boundaries in '" + request.path + "'");
     Scan scan(unit, request);
-    scan.declarations_of(clang_getTranslationUnitCursor(unit));
+    if (!scan.scan_unit(index))
+        return std::unexpected("Clang failed to enumerate runtime declarations in '" + request.path + "'");
     scan.explicit_instantiations();
     const auto taken = detail::taken_definitions(index, unit, Selection{});
     if (!taken)

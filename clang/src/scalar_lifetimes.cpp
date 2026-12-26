@@ -1,3 +1,4 @@
+#include "collect.hpp"
 #include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
@@ -76,8 +77,8 @@ bool standard_placement(CXCursor creation) {
         std::size_t before;
         bool found;
     } search{physical_offset(creation), false};
-    clang_visitChildren(
-        clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(creation)),
+    const bool complete = visit_declarations(
+        nullptr, clang_Cursor_getTranslationUnit(creation),
         [](CXCursor item, CXCursor, CXClientData data) {
             if (clang_getCursorKind(item) == CXCursor_LinkageSpec)
                 return CXChildVisit_Recurse;
@@ -96,7 +97,7 @@ bool standard_placement(CXCursor creation) {
             return CXChildVisit_Continue;
         },
         &search);
-    return search.found;
+    return complete && search.found;
 }
 
 // Only direct dereferences of the current handle can read its storage.
