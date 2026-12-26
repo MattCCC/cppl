@@ -4,7 +4,7 @@
 From Stdlib Require Import List String Bool ZArith.
 From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxMachine
   NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks.
-From CppL Require NativeUnrRun.
+From CppL Require NativeUnrRun NativeCxxAllocationProgram.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -32,9 +32,10 @@ Definition included {review : traversal} i := outside_check (entry_number i) || 
 Lemma include_all : forall (r : inspection) i, @included r i = true.
 Proof. intros. unfold included. apply orb_true_r. Qed.
 
-Class observation := { record_sizes : bool }.
-#[global] Instance unobserved : observation | 100 := {| record_sizes := false |}.
-Definition with_sizes : observation := {| record_sizes := true |}.
+Class observation := { record_sizes : bool; record_exits : bool }.
+#[global] Instance unobserved : observation | 100 := {| record_sizes := false; record_exits := false |}.
+Definition with_sizes : observation := {| record_sizes := true; record_exits := false |}.
+Definition with_exits : observation := {| record_sizes := false; record_exits := true |}.
 
 (* In the extra inspection a single address is watched. Stop just
    before its facts declaration, even if a different activation of
@@ -45,6 +46,8 @@ Coercion Scan : observation >-> monitor.
 #[global] Instance scanning {o : observation} : monitor | 100 := Scan o.
 Definition records {watch : monitor} :=
   match watch with Scan o => @record_sizes o | UntilFacts _ => true end.
+Definition exits {watch : monitor} :=
+  match watch with Scan o => @record_exits o | UntilFacts _ => false end.
 Definition paired {watch : monitor} :=
   match watch with Scan _ => false | UntilFacts _ => true end.
 Definition separate {watch : monitor} (r : rv) :=
@@ -189,7 +192,8 @@ with instructions (s : stmt) : bool :=
   | SFor first c e a => instructions first && numbers c && numbers e && instructions a
   | SForRange _ _ e a => numbers e && instructions a
   | SSwitch e gs => numbers e && forallb (fun g => instructions (snd g)) gs
-  | STry a hs => instructions a && forallb (fun h => instructions (snd h)) hs
+  | STry a hs => instructions a && forallb (fun h => instructions (snd h)) hs &&
+      (if exits then forallb (fun h => NativeCxxAllocationProgram.propagates (fst h)) hs else true)
   | _ => true
   end
 with init_ok (i : init) : bool :=

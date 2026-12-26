@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferHandlers.
+Print Assumptions NativeUnrBufferHandlers.saved_exit.
+Print Assumptions NativeUnrBufferHandlers.exit_frames.
+Print Assumptions NativeUnrBufferHandlers.storage_passes.

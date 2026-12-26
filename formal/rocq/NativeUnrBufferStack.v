@@ -47,6 +47,14 @@ Definition may_open a v (k : place -> command) :=
 Definition clear_at x :=
   forall v k K s, x = Running (Begin v k) K s -> may_open (next s) v k.
 
+Definition cleanup_call (last : command) :=
+  exists j p, (j = 88%positive \/ j = 25%positive) /\
+    last = Invoke j [RLoc p] (fun _ => Cleaned).
+
+Definition inspecting_exit (P Q : Prop) := if exits then P /\ Q else Q.
+Lemma exit_rest : forall P Q, inspecting_exit P Q -> Q.
+Proof. unfold inspecting_exit. intros P Q. destruct exits; [apply proj2|auto]. Qed.
+
 Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Prop :=
   match c with
   | Load p k => forall v, scoped K (loaded p v) (k v)
@@ -71,8 +79,11 @@ Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Pro
   end
 with saved (K : list frame) (f : frame) {struct f} : Prop :=
   match f with
-  | Handler h => forall e, match h e with Some c => scoped K closed c | None => True end
-  | Destructor last => forall e, scoped (Unwinding e :: K) closed last
+  | Handler h => forall e, match h e with
+      | Some c => inspecting_exit (storage_failure e = false) (scoped K closed c)
+      | None => True end
+  | Destructor last => inspecting_exit (cleanup_call last)
+      (forall e, scoped (Unwinding e :: K) closed last)
   | Turns turn k => scoped (Turns turn k :: K) closed turn /\ (forall u, scoped K closed (k u))
   | Caller k => forall r, scoped K closed (k r)
   | _ => True
@@ -259,10 +270,10 @@ Proof.
   destruct f; cbn [unwind] in St.
   - destruct (X.release a s) eqn:R; injection St as _ <-; [exact (released _ _ _ _ _ A R)|exact I].
   - destruct A as [[H S] Rest]. specialize (H ex).
-    destruct (h ex) eqn:E; injection St as _ <-; [apply running_closed_by; [exact (conj S Rest)|exact H]|exact (conj S Rest)].
+    destruct (h ex) eqn:E; injection St as _ <-; [apply running_closed_by; [exact (conj S Rest)|exact (exit_rest _ _ H)]|exact (conj S Rest)].
   - injection St as _ <-. exact I.
   - injection St as _ <-. destruct A as [[H S] Rest].
-    apply running_closed_by; [exact (conj (conj I S) Rest)|exact (H ex)].
+    apply running_closed_by; [exact (conj (conj I S) Rest)|exact (exit_rest _ _ H ex)].
   - injection St as _ <-. exact I.
   - injection St as _ <-. exact (conj (proj2 (proj1 A)) (proj2 A)).
   - injection St as _ <-. eapply left_call; [exact A|reflexivity].

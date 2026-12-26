@@ -2,7 +2,7 @@
    No bound on loop iterations or on exception propagation is needed. *)
 From Stdlib Require Import String List ZArith Bool Arith Permutation.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction NativeCxxParser NativeCxxValue
-  NativeCxxMachine NativeCxxSemantics NativeCxxOperands NativeCxxOrder NativeKernelProgram NativeKernelSourceDispatch
+  NativeCxxMachine NativeCxxPlatform NativeCxxSemantics NativeCxxOperands NativeCxxOrder NativeKernelProgram NativeKernelSourceDispatch
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
   NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
   NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput
@@ -33,10 +33,13 @@ Proof.
 Qed.
 
 Lemma handlers_scope : forall A (p : L.prog A) hs, respects p ->
-  (forall e q, hs e = Some q -> respects q) -> respects (L.catching p hs).
+  (forall e q, hs e = Some q -> inspecting_exit (storage_failure e = false) (respects q)) ->
+  respects (L.catching p hs).
 Proof.
   intros A p hs P H K k Ret. split; [exact I|]. split.
-  - intro e. destruct (hs e) as [q|] eqn:Q; [exact (H e q Q K k Ret)|exact I].
+  - intro e. destruct (hs e) as [q|] eqn:Q; [|exact I].
+    specialize (H e q Q). unfold inspecting_exit in *. destruct exits;
+      [exact (conj (proj1 H) (proj2 H K k Ret))|exact (H K k Ret)].
   - apply P. exact Ret.
 Qed.
 

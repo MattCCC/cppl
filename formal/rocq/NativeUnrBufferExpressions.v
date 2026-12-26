@@ -254,7 +254,7 @@ Definition around (f : func) :=
    else true).
 
 Theorem checked_around : forallb (fun p => around (snd p)) kernel_functions = true.
-Proof. unfold around, default_ok, field_ok. destruct review as [[[]]|], watch as [[[]]|addr]; vm_compute; reflexivity. Qed.
+Proof. unfold around, default_ok, field_ok. destruct review as [[[]]|], watch as [[[] []]|addr]; vm_compute; reflexivity. Qed.
 
 Definition bodies_checked := forall j f s, kernel_function j = Some f ->
   fn_body f = Some s -> block_scope (scope_of f) s.

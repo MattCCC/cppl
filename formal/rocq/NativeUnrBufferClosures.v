@@ -42,7 +42,7 @@ Proof.
     (fun i => @init_ok with_closures unobserved i = true -> @init_ok stack_only unobserved i = true)
     (fun c => @condition_ok with_closures unobserved c = true -> @condition_ok stack_only unobserved c = true)).
   all: try solve [intros [o|] H; [exact H|reflexivity]].
-  all: cbn [numbers instructions init_ok condition_ok paired unobserved andb]; intros;
+  all: cbn [numbers instructions init_ok condition_ok paired unobserved exits record_exits andb]; intros;
     repeat match goal with H : _ && _ = true |- _ => apply andb_prop in H as [? ?] end;
     repeat lazymatch goal with |- _ && _ = true => apply andb_true_intro; split end;
     first [reflexivity | assumption | apply projected_number; assumption | match goal with H : ?p -> ?q |- ?q => apply H; assumption end

@@ -8,7 +8,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction Nati
   NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
   NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput
   NativeKernelEncoding NativeUnrBufferOperands NativeUnrBufferPushText NativeUnrBufferDispatch NativeUnrBufferExpressions NativeUnrBufferControl.
-From CppL Require NativeUnrMarksSurvey NativeUnrRun NativeUnrLibrary NativeUnrSource.
+From CppL Require NativeCxxAllocationProgram NativeUnrMarksSurvey NativeUnrRun NativeUnrLibrary NativeUnrSource.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -34,24 +34,35 @@ Definition no_local_buffers (f : func) :=
 
 Theorem checked_entries : forallb (fun x => negb (outside_check (fst x) || all_entries) ||
   (body_ok (snd x) && (all_entries || no_local_buffers (snd x)))) kernel_functions = true.
-Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]|], watch as [[[]]|addr]; vm_compute; reflexivity. Qed.
+Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]|], watch as [[[] []]|addr]; vm_compute; reflexivity. Qed.
 
-Lemma destroy_scope : forall A last (p : L.prog A),
-  respects last -> respects p -> respects (L.destroying last p).
+Lemma destroy_scope : forall A (last : L.prog unit) (p : L.prog A),
+  inspecting_exit (cleanup_call (last (fun _ => Cleaned))) (respects last) ->
+  respects p -> respects (L.destroying last p).
 Proof.
   intros A last p Last Body K k Ret. split; [exact I|]. split.
-  - intro e. apply Last. intros. exact I.
-  - apply Body. intro a. apply quiet_scope; [exact Last|]. intro. apply Ret.
+  - change (inspecting_exit (cleanup_call (last (fun _ => Cleaned)))
+      (forall e, scoped (Unwinding e :: K) closed (last (fun _ => Cleaned)))).
+    unfold inspecting_exit in *. destruct exits.
+    + split; [exact (proj1 Last)|]. intro e. apply (proj2 Last). intros. exact I.
+    + intro e. apply Last. intros. exact I.
+  - apply Body. intro a. apply quiet_scope; [exact (exit_rest _ _ Last)|]. intro. apply Ret.
 Qed.
 
 Lemma plain_object : forall A t v (k : place -> L.prog A),
   (forall p, respects (k p)) -> respects (Text.with_object kernel_tables marks None t v k).
 Proof.
   intros A t v k Ret. unfold Text.with_object. apply cell_scope. intro p.
-  cbn [Text.constructor_of Text.destructor_of]. destruct (destructor kernel_tables t) eqn:D; [|apply Ret].
-  apply destroy_scope; [|apply Ret]. apply bind_scope; [|intro; apply done_scope].
-  apply ordinary_call. destruct t; try discriminate D.
-  eapply ordinary_user; [|exact D]. vm_compute. reflexivity.
+  cbn [Text.constructor_of Text.destructor_of]. destruct (destructor kernel_tables t) as [p0|] eqn:D; [|apply Ret].
+  apply destroy_scope; [|apply Ret].
+  assert (Last : respects (L.sequel (Text.call p0 [RLoc p]) (fun _ => L.done tt))).
+  { apply bind_scope; [|intro; apply done_scope]. apply ordinary_call. destruct t; try discriminate D.
+    eapply ordinary_user; [|exact D]. vm_compute. reflexivity. }
+  unfold inspecting_exit. destruct exits; [split; [|exact Last]|exact Last].
+  assert (Dtor : destructors kernel_tables = [(9%positive,25%positive)]) by (vm_compute; reflexivity).
+  destruct t; try discriminate D. cbn [destructor] in D. rewrite Dtor in D.
+  cbn [for_class] in D. destruct (Pos.eqb _ _) eqn:C; [|discriminate D].
+  injection D as <-. exists 25%positive,p. split; [right; reflexivity|reflexivity].
 Qed.
 
 Lemma test_scope : forall sc env c k, condition_ok c = true -> linked env ->
@@ -232,14 +243,19 @@ Lemma try_scope : forall a hs, executes a -> Forall (fun h => executes (snd h)) 
 Proof.
   intros a hs A H InScope Test kind current env k Env Ret.
   unfold contained in InScope. cbn [stmt_binders] in InScope. apply incl_app_inv in InScope as [Ia Inc].
-  cbn [instructions] in Test. apply andb_prop in Test as [T N].
+  cbn [instructions] in Test. apply andb_prop in Test as [T Pass]. apply andb_prop in T as [T N].
+  assert (Safe : exits = true -> forallb (fun h => NativeCxxAllocationProgram.propagates (fst h)) hs = true).
+  { intro E. now rewrite E in Pass. } clear Pass.
   cbn [Text.exec_stmt]. apply then_scope; [|apply Ret; exact Env].
   apply handlers_scope; [exact (inner_scope a A Ia T kind current env Env)|].
   intro ex. induction H as [|[t s] hs S _ IH]; [discriminate|].
   cbn [forallb] in N. apply andb_prop in N as [Ts N]. cbn beta iota in Inc.
-  apply incl_app_inv in Inc as [I J]. cbn [Text.handler]. destruct (catches t ex).
-  - intros q Eq. injection Eq as <-. exact (inner_scope s S I Ts kind (Some ex) env Env).
-  - apply IH; assumption.
+  apply incl_app_inv in Inc as [I J]. cbn [Text.handler]. destruct (catches t ex) eqn:Caught.
+  - intros q Eq. injection Eq as <-. unfold inspecting_exit. destruct exits eqn:E; [split|].
+    + exact (NativeCxxAllocationProgram.caught_exception t ex (proj1 (andb_prop _ _ (Safe eq_refl))) Caught).
+    + exact (inner_scope s S I Ts kind (Some ex) env Env).
+    + exact (inner_scope s S I Ts kind (Some ex) env Env).
+  - apply IH; [exact J|exact N|]. intro E. exact (proj2 (andb_prop _ _ (Safe E))).
 Qed.
 
 Definition with_tail s := executes s /\

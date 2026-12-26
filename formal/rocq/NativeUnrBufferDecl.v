@@ -85,7 +85,8 @@ Proof.
   cbn [scoped]. intros a May. split.
   - intros _. exists (at_cell a). split; [reflexivity|]. split; [reflexivity|exists c; reflexivity].
   - split; [discriminate|]. apply calling_checked; [intros; exact I|]. split; [intros _; discriminate|]. intros _. split; [exact I|]. split.
-    + intros e. exact (@cleanup review watch (at_cell a) (Unwinding e :: Automatic a :: K)
+    + unfold inspecting_exit. destruct exits; [split; [exists 88%positive,(at_cell a); auto|]|].
+      all: intros e; exact (@cleanup review watch (at_cell a) (Unwinding e :: Automatic a :: K)
         (fun _ => Cleaned) (or_intror (or_introl eq_refl)) (fun _ => I)).
     + apply Body.
       * intros ->. destruct watch as [o|addr]; [exact I|]. intros q Eq. injection Eq as <-.
