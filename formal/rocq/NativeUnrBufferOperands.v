@@ -1,0 +1,166 @@
+(* Scope checks commute with the order of evaluation. Each operand has
+   the same continuation contract for every stack, even when an action
+   checks the store before handing on its result. *)
+From Stdlib Require Import String List ZArith Bool Arith Permutation.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
+  NativeCxxMachine NativeCxxSemantics NativeCxxOperands NativeCxxOrder NativeKernelProgram NativeKernelSourceDispatch
+  NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
+  NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
+  NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput.
+From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Module L := NativeUnrLibrary.
+Module Text := NativeUnrSource.
+Local Abbreviation marks := NativeUnrRun.kernel_marks.
+
+Definition actions (us : list L.operand) := Forall (fun u => respects (L.act u)) us.
+
+Lemma sequence_scope : forall A us (k : list rv -> L.prog A),
+  actions us -> (forall rs, respects (k rs)) -> respects (L.in_turn us k).
+Proof.
+  intros A us k H. revert k. induction H as [|u us U _ IH]; intros k Ret; cbn [L.in_turn].
+  - apply Ret.
+  - apply bind_scope; [exact U|]. intro. apply IH. intro. apply Ret.
+Qed.
+
+Lemma each_scope : forall A us got (k : list (nat * rv) -> L.prog A),
+  Forall (fun pair : nat * L.operand => respects (L.act (snd pair))) us ->
+  (forall rs, respects (k rs)) -> respects (L.each us got k).
+Proof.
+  intros A us got k H. revert got. induction H as [|[i u] us U _ IH]; intros got Ret; cbn [L.each].
+  - apply Ret.
+  - apply bind_scope; [exact U|]. intro. apply IH. exact Ret.
+Qed.
+
+Lemma any_scope : forall A n us (k : list rv -> L.prog A),
+  actions us -> (forall rs, respects (k rs)) -> respects (L.in_any_order n us k).
+Proof.
+  intros A n us k All Ret. unfold L.in_any_order. apply each_scope.
+  - apply Forall_forall. intros [i u] H.
+    apply (Permutation_in _ (ordered_perm _ _ _ _ (indexed_length _ _ _))) in H.
+    apply indexed_in in H as [_ H]. exact (proj1 (Forall_forall _ _) All u (nth_error_In _ _ H)).
+  - intro. destruct (gathered _ _ _); [apply Ret|apply fault_scope].
+Qed.
+
+Theorem operands_scope : forall A braced us (k : list rv -> L.prog A),
+  actions us -> (forall rs, respects (k rs)) -> respects (L.operands braced us k).
+Proof.
+  intros A b us k Acts Ret. unfold L.operands.
+  destruct (_ && _); [|exact (sequence_scope _ _ _ Acts Ret)].
+  destruct (existsb _ _).
+  - destruct (Nat.leb _ _); [|exact (sequence_scope _ _ _ Acts Ret)].
+    intros K next R n. exact (any_scope _ n _ _ Acts Ret K next R).
+  - apply bind_scope; [intros K next R; exact R|]. intro. apply any_scope; assumption.
+Qed.
+
+Lemma watched_scope : forall u, respects (L.act u) -> respects (L.act (L.unsequenced u)).
+Proof.
+  intros u U. unfold L.unsequenced. destruct (L.kind u); try exact U.
+  intros K k Ret M. apply U. exact Ret.
+Qed.
+
+Lemma roles_scope : forall skip still one es,
+  Forall (fun e => respects (one e)) es -> actions (Text.roles_in skip still one es).
+Proof.
+  intros skip still one es H. induction H as [|e es E H IH]; [constructor|].
+  cbn [Text.roles_in]. destruct (skip e); [exact IH|]. constructor; assumption.
+Qed.
+
+Lemma arguments_scope : forall one es, Forall (fun e => respects (one e)) es ->
+  respects (Text.argument_list one es).
+Proof.
+  intros one es H. induction H as [|e es E H IH]; [apply done_scope|].
+  cbn [Text.argument_list]. apply bind_scope; [exact E|]. intro.
+  apply bind_scope; [apply obtain_scope|]. intro. apply bind_scope; [exact IH|intro; apply done_scope].
+Qed.
+
+(* Reduce only the outer constructor. Unfolding the captured layout or
+   the type lookup tables in these proofs is both unnecessary and costly. *)
+Ltac scope_steps extra :=
+  lazymatch goal with
+  | |- respects (L.sequel _ _) => apply bind_scope; [scope_steps extra|intro; scope_steps extra]
+  | |- respects (L.done _) => apply done_scope
+  | |- respects (L.fault _) => apply fault_scope
+  | |- respects (L.given _ _) => apply given_scope
+  | |- respects (L.throw _) => intros ? ? ?; exact I
+  | |- respects (L.read _) => apply read_scope
+  | |- respects (L.obtain _) => apply obtain_scope
+  | |- respects (L.copy _) => apply copy_scope
+  | |- respects (L.into _ _ _) => apply into_scope
+  | |- respects (L.initialize _ _ _) => apply initialize_scope
+  | |- respects (L.subscript _ _) => apply subscript_scope
+  | |- respects (L.located _ _) => apply located_scope; intro; scope_steps extra
+  | |- respects (L.with_cell _ _) => apply cell_scope; intro; scope_steps extra
+  | |- respects (L.append _ _) => apply append_scope; intro; scope_steps extra
+  | |- respects (L.iterator _ _) => apply iterator_scope
+  | |- respects (L.pointee _) => apply pointee_scope
+  | |- respects (L.acquire _) => intros ? ? H; exact (H tt)
+  | |- respects (L.store _ _ _) => intros ? ? H; exact (H tt)
+  | |- respects (L.load _) => intros ? ? H; exact H
+  | |- respects (L.peek _) => intros ? ? H; exact H
+  | |- respects (L.part _ _) => intros ? ? H; exact H
+  | |- respects (L.anchor _) => intros ? ? H; exact H
+  | |- respects L.issue => intros ? ? H; exact H
+  | |- respects Remember => intros ? ? H; exact H
+  | |- respects (Text.apply _ _) => intros ? ? H; exact H
+  | |- respects (match ?x with _ => _ end) => destruct x; scope_steps extra
+  | _ => extra tt
+  end.
+
+Ltac leaf_scopes := scope_steps ltac:(fun _ => assumption).
+
+Lemma truthy_scope : forall v, respects (L.truthy v).
+Proof. intro v. unfold L.truthy. leaf_scopes. Qed.
+
+Lemma truth_scope : forall r, respects (Text.truth (casts kernel_tables) r).
+Proof.
+  intro. unfold Text.truth. apply bind_scope; [apply read_scope|]. intro v.
+  destruct v; try apply truthy_scope. destruct (for_class _ _) eqn:Look; [|apply fault_scope].
+  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
+  intro. apply bind_scope; [apply read_scope|apply truthy_scope].
+Qed.
+
+Lemma dereference_scope : forall r, respects (Text.dereference (stars kernel_tables) r).
+Proof.
+  intro r. unfold Text.dereference. apply bind_scope; [apply read_scope|]. intro v.
+  destruct v; try solve [apply bind_scope; [apply pointee_scope|intro; apply done_scope]].
+  destruct (for_class _ _) eqn:Look; [|apply fault_scope].
+  apply ordinary_call. eapply ordinary_user; [|exact Look]; vm_compute; reflexivity.
+Qed.
+
+Lemma equality_scope : forall a b, respects (L.equality a b).
+Proof. intros. unfold L.equality, L.same_pointer. leaf_scopes. Qed.
+
+Lemma integer_scope : forall o, respects (L.integer o).
+Proof. intros. unfold L.integer. leaf_scopes. Qed.
+
+Lemma binary_scope : forall op a b, respects (L.binary op a b).
+Proof.
+  intros op a b. destruct op; cbn [L.binary];
+    scope_steps ltac:(fun _ => lazymatch goal with
+    | |- respects (L.equality _ _) => apply equality_scope
+    | |- respects (L.integer _) => apply integer_scope
+    | |- respects (L.order_int _ _ _ _) => unfold L.order_int; leaf_scopes
+    end).
+Qed.
+
+Lemma compound_scope : forall la op p r, respects (L.compound la op p r).
+Proof.
+  intros. unfold L.compound, L.store_converted.
+  scope_steps ltac:(fun _ => apply binary_scope).
+Qed.
+
+Lemma prefix_scope : forall op v, respects (L.prefix_unary op v).
+Proof.
+  intros. unfold L.prefix_unary.
+  scope_steps ltac:(fun _ => first [apply integer_scope|apply truthy_scope]).
+Qed.
+
+Lemma assign_scope : forall la p r, respects (L.assign_from la p r).
+Proof. intros. unfold L.assign_from, L.store_converted. leaf_scopes. Qed.
+
+Lemma cast_scope : forall t v, respects (L.cast t v).
+Proof. intros. unfold L.cast. leaf_scopes. Qed.

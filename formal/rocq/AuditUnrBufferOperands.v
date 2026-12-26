@@ -1,0 +1,18 @@
+From CppL Require NativeUnrBufferOperands.
+Print Assumptions NativeUnrBufferOperands.sequence_scope.
+Print Assumptions NativeUnrBufferOperands.each_scope.
+Print Assumptions NativeUnrBufferOperands.any_scope.
+Print Assumptions NativeUnrBufferOperands.operands_scope.
+Print Assumptions NativeUnrBufferOperands.watched_scope.
+Print Assumptions NativeUnrBufferOperands.roles_scope.
+Print Assumptions NativeUnrBufferOperands.arguments_scope.
+Print Assumptions NativeUnrBufferOperands.truthy_scope.
+Print Assumptions NativeUnrBufferOperands.truth_scope.
+Print Assumptions NativeUnrBufferOperands.dereference_scope.
+Print Assumptions NativeUnrBufferOperands.equality_scope.
+Print Assumptions NativeUnrBufferOperands.integer_scope.
+Print Assumptions NativeUnrBufferOperands.binary_scope.
+Print Assumptions NativeUnrBufferOperands.compound_scope.
+Print Assumptions NativeUnrBufferOperands.prefix_scope.
+Print Assumptions NativeUnrBufferOperands.assign_scope.
+Print Assumptions NativeUnrBufferOperands.cast_scope.

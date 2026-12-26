@@ -1,0 +1,16 @@
+From CppL Require NativeUnrBufferExpressions.
+Print Assumptions NativeUnrBufferExpressions.all_eval.
+Print Assumptions NativeUnrBufferExpressions.at_env.
+Print Assumptions NativeUnrBufferExpressions.actual_scope.
+Print Assumptions NativeUnrBufferExpressions.named_scope.
+Print Assumptions NativeUnrBufferExpressions.call_scope.
+Print Assumptions NativeUnrBufferExpressions.operator_scope.
+Print Assumptions NativeUnrBufferExpressions.identifier_scope.
+Print Assumptions NativeUnrBufferExpressions.numbers_sound.
+Print Assumptions NativeUnrBufferExpressions.eval_scope.
+Print Assumptions NativeUnrBufferExpressions.list_scope_checked.
+Print Assumptions NativeUnrBufferExpressions.init_scope.
+Print Assumptions NativeUnrBufferExpressions.fields_scope.
+Print Assumptions NativeUnrBufferExpressions.checked_around.
+Print Assumptions NativeUnrBufferExpressions.from_bodies.
+Print Assumptions NativeUnrBufferExpressions.after_expressions.

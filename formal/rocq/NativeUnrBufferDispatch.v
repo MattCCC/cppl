@@ -1,0 +1,171 @@
+(* Dispatch must not forge a constructor or destructor call. For methods
+   the role is checked on the actual overload, for a table entry on its
+   actual number, and for a span variant on every possible entry code. *)
+From Stdlib Require Import String List ZArith Bool Arith Permutation.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
+  NativeCxxMachine NativeCxxSemantics NativeCxxOperands NativeCxxOrder NativeKernelProgram NativeKernelSourceDispatch
+  NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
+  NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
+  NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput
+  NativeUnrBufferOperands.
+From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Module L := NativeUnrLibrary.
+Module Text := NativeUnrSource.
+Local Abbreviation marks := NativeUnrRun.kernel_marks.
+
+Lemma table_number : forall u forms i, table_entry marks u forms = Some i -> ordinary i = true.
+Proof.
+  intros u forms i Look. pose proof (table_entry_found _ _ _ _ Look) as At.
+  assert (Test : forallb (fun x => ordinary (fst x)) (tb_members (mk_tables marks)) = true)
+    by (vm_compute; reflexivity).
+  unfold table_at in At. revert Test At. generalize (tb_members (mk_tables marks)) as ms.
+  intros ms Test At. destruct (table_lookup i ms) as [m|] eqn:Found; [|discriminate At].
+  exact (proj1 (forallb_forall _ _) Test (i,m) (lookup_in _ _ _ _ Found)).
+Qed.
+
+Lemma chosen_number : forall c r forms i,
+  r <> Constructs -> r <> Destroys -> chosen marks c r forms = Some i -> ordinary i = true.
+Proof.
+  intros c r forms i NoC NoD Found.
+  destruct (chosen_found _ _ _ _ _ Found) as (mk & Mark & _ & Role).
+  unfold ordinary, mark_begins. rewrite Mark, Role.
+  assert (D : Pos.eqb i 88 = false).
+  { apply Pos.eqb_neq. intro H. subst i.
+    apply marked_in in Mark. unfold mark_table in Mark. cbn [In] in Mark.
+    repeat (destruct Mark as [Mark|Mark]; [try discriminate Mark|]); try contradiction.
+    injection Mark as <-. exfalso. apply NoD. symmetry. exact Role. }
+  rewrite D. destruct r; try contradiction; reflexivity.
+Qed.
+
+Lemma variant_number : forall i code, ordinary i = true ->
+  ordinary (variant (mk_limit marks) i code) = true.
+Proof.
+  intros i [|c] H; [exact H|].
+  assert (N : mark_at marks (variant (mk_limit marks) i (Npos c)) = None)
+    by (exact (variant_unmarked marked_classes kernel_functions i c)).
+  unfold ordinary, mark_begins. rewrite N.
+  assert (D : variant (mk_limit marks) i (Npos c) <> 88%positive).
+  { intro Eq. rewrite Eq in N.
+    assert (SomeMark : mark_at marks 88 <> None) by (vm_compute; discriminate).
+    exact (SomeMark N). }
+  rewrite (proj2 (Pos.eqb_neq _ _) D). reflexivity.
+Qed.
+
+Lemma table_call_scope : forall here u r args library, respects library ->
+  respects (Text.table_call marks here u r args library).
+Proof.
+  intros [|] u r args library H; [|exact H]. unfold Text.table_call.
+  destruct (table_entry _ _ _) eqn:E; [apply ordinary_call; exact (table_number _ _ _ E)|exact H].
+Qed.
+
+Lemma any_method_scope : forall la m r args, respects (L.call_method la m r args).
+Proof.
+  intros la m r args. destruct m;
+    try solve [apply method_scope; cbn [In]; tauto];
+    try solve [apply traversal_scope; cbn [In]; tauto].
+  all: destruct args as [|a [|b [|c cs]]]; cbn [L.call_method];
+    scope_steps ltac:(fun _ => unfold L.observe; leaf_scopes).
+Qed.
+
+Lemma library_scope : forall la m r args,
+  respects (Text.library_method la (functors kernel_tables) m r args).
+Proof.
+  intros. unfold Text.library_method. destruct (NativeCxxParser.member_of _ _); [apply map_scope|].
+  destruct (assoc _ _); [apply any_method_scope|apply fault_scope].
+Qed.
+
+Lemma selected_scope : forall la c m r args,
+  respects (Text.marked_method la kernel_tables marks c m r args).
+Proof.
+  intros. unfold Text.marked_method. destruct (chosen _ _ _ _) eqn:E; [|apply library_scope].
+  apply ordinary_call. refine (chosen_number _ _ _ _ _ _ E); discriminate.
+Qed.
+
+Lemma selected_index_scope : forall la c r i, respects (Text.marked_index la kernel_tables marks c r i).
+Proof.
+  intros. unfold Text.marked_index. destruct (chosen _ _ _ _) eqn:E; [|apply index_scope].
+  apply ordinary_call. refine (chosen_number _ _ _ _ _ _ E); discriminate.
+Qed.
+
+Lemma explicit_scope : forall c i r args, ordinary i = true -> respects (Text.call_member c i r args).
+Proof.
+  intros c i r args Ord. unfold Text.call_member. scope_steps ltac:(fun _ => apply ordinary_call; exact Ord).
+Qed.
+
+Lemma field_scope : forall ref f r, respects (Text.field_access ref f r).
+Proof. intros. unfold Text.field_access. leaf_scopes. Qed.
+
+Lemma variable_scope : forall sc env x, respects (Text.variable_named kernel_names kernel_global kernel_tables sc env x).
+Proof. intros. unfold Text.variable_named. scope_steps ltac:(fun _ => apply field_scope). Qed.
+
+Lemma free_scope : forall la f ts args, respects (Text.library_function la f ts args).
+Proof.
+  intros la f ts args. unfold Text.library_function.
+  scope_steps ltac:(fun _ =>
+    unfold L.holds, L.get_if, L.get_alternative, L.to_string, L.make_unique, L.bit_width,
+      L.ordering, L.extremum, L.swap, L.overflowing, L.make_shared, L.limit_max; leaf_scopes).
+Qed.
+
+Lemma values_scope : forall args, respects
+  ((fix go (rs : list rv) : L.prog (list value) := match rs with
+    | [] => L.done []
+    | r :: rs => L.sequel (L.obtain r) (fun v =>
+        L.sequel (go rs) (fun vs => L.done (v :: vs))) end) args).
+Proof. induction args; cbn beta iota; leaf_scopes. Qed.
+
+Lemma constructed_scope : forall la t b args, respects (Text.constructed la kernel_tables t b args).
+Proof.
+  intros la t b args. unfold Text.constructed. destruct (aggregate _ _ _); [|apply fault_scope].
+  destruct args as [|a [|v vs]].
+  - apply given_scope.
+  - destruct b, t; cbn [Text.construct]; leaf_scopes.
+  - unfold Text.construct. apply bind_scope; [apply (values_scope (a :: v :: vs))|intro; apply initialize_scope].
+Qed.
+
+Lemma arm_scope : forall rule how m, respects m -> respects (Text.take_arm rule how m).
+Proof. intros rule how m M. destruct rule, how; unfold Text.take_arm; leaf_scopes. Qed.
+
+Lemma type_args_scope : forall A sc env ts (k : list (option rty) -> L.prog A),
+  (forall us, respects (k us)) -> respects (Text.type_arguments kernel_names sc env ts k).
+Proof.
+  intros A sc env ts. induction ts as [|t ts IH]; intros k Ret; [apply Ret|].
+  cbn [Text.type_arguments]. destruct (match t with TyName n [] => assoc n env | _ => None end)
+    as [[| | | |]|]; try (apply IH; intro; apply Ret).
+  apply bind_scope; [intros ? ? R; exact R|]. intro. apply IH. intro. apply Ret.
+Qed.
+
+Lemma visit_scope : forall sc env es r,
+  respects (Text.visit_instances (map (Text.instance kernel_names sc env) es) r).
+Proof.
+  intros. unfold Text.visit_instances. apply located_scope. intro.
+  apply bind_scope; [intros ? ? R; exact R|]. intro v. destruct v; try apply fault_scope.
+  rewrite nth_error_map. destruct (nth_error _ _) as [e|]; [|apply fault_scope].
+  apply bind_scope; [intros ? ? R; exact R|]. intro.
+  destruct e; cbn [Text.instance]; try apply fault_scope.
+  destruct (Text.lambda_result _ _ _); [intros ? ? Ret; exact Ret|apply fault_scope].
+Qed.
+
+Lemma merged_scope : forall n less p q i j xs ys,
+  (forall a b, respects (less a b)) -> respects (L.merged n less p q i j xs ys).
+Proof.
+  induction n as [|n IH]; intros less p q i j xs ys C; [apply fault_scope|].
+  cbn [L.merged]. destruct xs, ys; try apply done_scope.
+  scope_steps ltac:(fun _ => first [apply C|apply IH; exact C]).
+Qed.
+
+Lemma push_all_scope : forall p xs, respects (L.push_all p xs).
+Proof. intros p xs. induction xs; cbn [L.push_all]; leaf_scopes. Qed.
+
+Lemma merge_scope : forall less a b out, (forall p q, respects (less p q)) ->
+  respects (L.merge less a b out).
+Proof.
+  intros less a b out C. unfold L.merge.
+  scope_steps ltac:(fun _ => lazymatch goal with
+    | |- respects (L.merged _ _ _ _ _ _ _ _) => apply merged_scope; exact C
+    | |- respects (L.push_all _ _) => apply push_all_scope
+    end).
+Qed.
