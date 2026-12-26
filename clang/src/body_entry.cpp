@@ -212,14 +212,14 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             grown = (lowering.unconfined.contains(parameter) && lowering.unconfined.insert(storage).second) || grown;
         }
     }
-    // Whatever an unsafe block names, it may write, and it may keep the address
+    // Whatever storage an unsafe block reaches, it may write, and it may keep the address
     // and write through it later, from another unsafe block that never names it.
     // So every such name is treated as escaped, which is what makes each unsafe
     // block reach it, and as unconfined, since the writes there owed no
     // refinement (SPEC.md UNSAFE-003, TRUST.md TCB-UNSAFE-002).
     const std::vector<CXCursor> unsafe_blocks = unsafe_blocks_in(members[body_index], invariant_prefix);
     for (const CXCursor block : unsafe_blocks) {
-        for (const unsigned named : named_declarations(block)) {
+        for (const unsigned named : unsafe_storage_names(block)) {
             lowering.escaped.insert(named);
             lowering.unconfined.insert(named);
         }

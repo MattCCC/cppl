@@ -115,6 +115,7 @@ std::vector<CXCursor> unsafe_blocks_in(CXCursor root, const std::string& prefix,
 UnsafeRun unsafe_block(CXCursor marker);
 
 std::unordered_set<unsigned> named_declarations(CXCursor root);
+std::unordered_set<unsigned> unsafe_storage_names(CXCursor block);
 
 bool may_rebind(CXCursor root, CXCursor declaration, UnsafeEffects* effects);
 

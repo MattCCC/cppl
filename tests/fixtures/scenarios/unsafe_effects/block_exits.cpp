@@ -1,4 +1,5 @@
 // SPEC: UNSAFE-005
+// STANDARDS: c++20 c++23 c++26
 // Every way out of an unsafe block is one the caller may see, and what the block
 // may change is not known behind it.
 
@@ -105,6 +106,39 @@ verified unsigned true_reads_only()
     unsigned x = 1u;
     unsafe {
         volatile unsigned copy = x;
+        (void)copy;
+    }
+    return x;
+}
+
+verified unsigned false_reference_initializer()
+    ensures (result == 1u)
+{
+    unsigned x = 1u;
+    unsafe {
+        unsigned& alias = x;
+        alias = 4u;
+    }
+    return x;
+}
+
+verified unsigned false_copy_then_write()
+    ensures (result == 1u)
+{
+    unsigned x = 1u;
+    unsafe {
+        unsigned copy = x;
+        x = copy + 1u;
+    }
+    return x;
+}
+
+verified unsigned false_write_in_initializer()
+    ensures (result == 1u)
+{
+    unsigned x = 1u;
+    unsafe {
+        unsigned copy = ++x;
         (void)copy;
     }
     return x;
