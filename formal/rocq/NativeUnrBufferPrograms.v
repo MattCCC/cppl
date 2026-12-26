@@ -16,7 +16,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : traversal}.
 
 Lemma bind_scope : forall A B (p : L.prog A) (q : A -> L.prog B),
   respects p -> (forall a, respects (q a)) -> respects (L.sequel p q).
@@ -100,18 +100,18 @@ Proof. intros r i. unfold L.subscript. basic. Qed.
 
 (* An indexer also has a branch for a map. The callbacks it can enter
    are read from the captured functor table, even on this branch. *)
-Lemma guarded_call : forall i args, ordinary i = true ->
-  (inspect_bodies = true -> pushing i = true -> push_args args) -> respects (Text.call i args).
+Lemma guarded_entry : forall i args, ordinary i = true -> included i = true ->
+  (inspect_code = true -> pushing i = true -> push_args args) -> respects (Text.call i args).
 Proof.
-  intros i args Test Guard K k Ret. unfold ordinary in Test. apply negb_true_iff in Test.
+  intros i args Test Incl Guard K k Ret. unfold ordinary in Test. apply negb_true_iff in Test.
   apply orb_false_iff in Test as [B D]. apply Pos.eqb_neq in D.
   cbn [Text.call scoped]. rewrite B. split; [discriminate|]. split; [contradiction|].
-  exact (calling_checked _ _ _ Guard Ret).
+  exact (calling_valid _ _ _ Incl (fun _ => B) Guard Ret).
 Qed.
 Lemma ordinary_call : forall i args, call_number i = true -> respects (Text.call i args).
 Proof.
-  intros i args Test. unfold call_number in Test. apply andb_prop in Test as [N P].
-  apply guarded_call; [exact N|]. intros On Push. rewrite On, Push in P. discriminate.
+  intros i args Test. unfold call_number in Test. apply andb_prop in Test as [A Incl]. apply andb_prop in A as [N P].
+  apply guarded_entry; [exact N|exact Incl|]. intros On Push. rewrite On, Push in P. discriminate.
 Qed.
 Lemma ordinary_user : forall us c i, forallb (fun x : sym * positive => call_number (snd x)) us = true ->
   for_class c us = Some i -> call_number i = true.
@@ -232,3 +232,7 @@ Proof.
   intros Clients. apply after_inputs. intros i G d Ow Fit Le.
   destruct (Clients i G d Ow Fit Le) as [C P]. exact (conj (body_checked _ C) P).
 Qed.
+
+Lemma guarded_call : forall {r : inspection} i args, ordinary i = true ->
+  (@inspect_bodies r = true -> pushing i = true -> push_args args) -> @respects r _ (Text.call i args).
+Proof. intros r i args N. exact (@guarded_entry r i args N (include_all r i)). Qed.

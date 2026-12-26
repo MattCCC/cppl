@@ -23,7 +23,7 @@ Definition new_cell (a : nat) (v : value) (p : place) :=
   p = at_cell a /\ exists c, v = VVec (RClass c) [].
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : traversal}.
 
 Fixpoint scoped (K : list frame) (fresh : place -> Prop) (c : command) {struct c} : Prop :=
   match c with
@@ -298,10 +298,10 @@ Proof.
   intros E G x pick e y H En St. exact (forget_birth _ _ _ (birth_step E G x pick e y H En St)).
 Qed.
 
-Lemma begun_by : forall allow i, owed i ->
+Lemma begun_in : forall allow i, owed i -> included (symbol i) = true ->
   ordered_by allow (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (launched i (symbol i)).
 Proof.
-  intros allow i Owed. apply running_closed_by.
+  intros allow i Owed Include. apply running_closed_by.
   - split; [exact I|]. split; [exists (map fst (memory (store_at i))); reflexivity|]. split.
     + intros a InA. destruct (NativeKernelReachedTokens.root_lookup a _ InA) as [cl L].
       assert (B : NativeCxxLogic.below (next (store_at i)) (memory (store_at i))).
@@ -314,8 +314,17 @@ Proof.
     + intros a [Eq|[]]. discriminate.
   - assert (No : begins (symbol i) = false) by (destruct i; vm_compute; reflexivity).
     cbn [scoped]. rewrite No. split; [discriminate|]. split; [destruct i; discriminate|].
-    apply calling_checked; [destruct i; intros _; vm_compute; discriminate|intros; exact I].
+    apply calling_valid; [exact Include|intros; exact No|destruct i; intros _; vm_compute; discriminate|intros; exact I].
 Qed.
+
+End Inspection.
+
+Section Inspection.
+Context {review : inspection}.
+
+Lemma begun_by : forall allow i, owed i ->
+  ordered_by allow (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (launched i (symbol i)).
+Proof. intros allow i Ow. exact (@begun_in review allow i Ow (include_all review _)). Qed.
 
 Lemma ordered_begun : forall i, owed i ->
   ordered (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (launched i (symbol i)).

@@ -22,15 +22,19 @@ Local Abbreviation run_stmt :=
   (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : traversal}.
 
 Definition body_ok (f : func) :=
   at_heap_level f ||
     (negb (NativeCxxParser.member_of (fn_class f) (mk_classes marks)) &&
      match fn_body f with Some s => instructions s | None => true end).
 
-Theorem checked_bodies : forallb (fun x => body_ok (snd x)) kernel_functions = true.
-Proof. unfold body_ok. destruct review as [[]]; vm_compute; reflexivity. Qed.
+Definition no_local_buffers (f : func) :=
+  at_heap_level f || match fn_body f with Some s => unmarked_locals s | None => true end.
+
+Theorem checked_entries : forallb (fun x => negb (outside_check (fst x) || all_entries) ||
+  (body_ok (snd x) && (all_entries || no_local_buffers (snd x)))) kernel_functions = true.
+Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]|]; vm_compute; reflexivity. Qed.
 
 Lemma destroy_scope : forall A last (p : L.prog A),
   respects last -> respects p -> respects (L.destroying last p).
@@ -88,7 +92,10 @@ Variable sc : scope.
 Variable binders : list (string * cty).
 Hypothesis LocalType : forall x t n env, In (x,t) binders ->
   named_class (mk_classes marks) t = Some n ->
-  n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c)).
+  match review with
+  | Inspect _ => n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
+  | WithoutCheck => False
+  end.
 
 Definition contained s := incl (stmt_binders s) binders.
 Definition executes s := contained s -> instructions s = true ->
@@ -111,7 +118,9 @@ Proof.
       destruct (is_reference t) eqn:Ref.
     all: lazymatch type of Ref with
     | _ = true => cbn [Text.exec_stmt]; rewrite Ref; apply fault_scope
-    | _ = false => eapply declaration_linked; [exact Class|exact (LocalType x t n _ Binder Class)|exact Ref|auto|
+    | _ = false => pose proof (LocalType x t n (Text.declared env) Binder Class) as TypeHere;
+       destruct review as [r|]; [|contradiction];
+       eapply (@declaration_linked r); [exact Class|exact TypeHere|exact Ref|auto|
        intros ls L; apply Ret; exact (L Env)]
     end.
   - pose proof (fun u => Unmarked u eq_refl) as Plain. rewrite <- Class in Plain.
@@ -249,21 +258,51 @@ Qed.
 
 End Function.
 
-Theorem all_bodies : bodies_checked.
+Lemma body_in_scope : forall j f s, kernel_function j = Some f ->
+  (outside_check j || all_entries) = true -> fn_body f = Some s -> block_scope (scope_of f) s.
 Proof.
-  intros j f s Found Body. unfold kernel_function in Found.
+  intros j f s Found Allowed Body. unfold kernel_function in Found.
   destruct (table_lookup j kernel_functions) as [g|] eqn:Look; [|discriminate].
   destruct (at_heap_level g) eqn:Client; [discriminate|]. injection Found as ->.
   pose proof (lookup_in _ _ _ _ Look) as Listed.
-  pose proof (proj1 (forallb_forall _ _) checked_bodies (j,f) Listed) as Test.
-  cbn [snd] in Test. unfold body_ok in Test. rewrite Client, Body in Test.
+  pose proof (proj1 (forallb_forall _ _) checked_entries (j,f) Listed) as Test.
+  cbn [fst snd] in Test. rewrite Allowed in Test. cbn [negb orb] in Test.
+  apply andb_prop in Test as [Test Plain]. unfold body_ok in Test. rewrite Client, Body in Test.
   cbn [orb] in Test. apply andb_prop in Test as [C T]. apply negb_true_iff in C.
-  assert (Inc : contained (function_binders f) s).
-  { unfold contained, function_binders. rewrite Body. apply incl_appr, incl_appr, incl_appr, incl_refl. }
   intros kind env Env.
-  apply (statements_scope (scope_of f) (function_binders f)
-    (fun x t n ls => marked_local j f x t n ls Listed C) s Inc T); [exact Env|].
+  assert (Typed : forall x t n ls, In (x,t) (stmt_binders s) ->
+    named_class (mk_classes marks) t = Some n ->
+    match review with
+    | Inspect _ => n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) ls t = Some (RVec (RClass c))
+    | WithoutCheck => False
+    end).
+  { intros x t n ls Binder Mark. destruct review as [r|].
+    - apply (marked_local j f x t n ls Listed C); [|exact Mark].
+      unfold function_binders. rewrite Body. apply in_or_app. right.
+      apply in_or_app. right. apply in_or_app. right. exact Binder.
+    - unfold no_local_buffers in Plain. rewrite Client, Body in Plain.
+      cbn [all_entries orb] in Plain.
+      pose proof (proj1 (forallb_forall _ _) Plain (x,t) Binder) as No.
+      cbn [snd] in No. rewrite Mark in No. discriminate. }
+  apply (statements_scope (scope_of f) (stmt_binders s) Typed s (incl_refl _) T); [exact Env|].
   intros. apply done_scope.
+Qed.
+
+End Inspection.
+
+Section Inspection.
+Context {review : inspection}.
+
+Theorem checked_bodies : forallb (fun x => body_ok (snd x)) kernel_functions = true.
+Proof.
+  apply forallb_forall. intros x H.
+  pose proof (proj1 (forallb_forall _ _) (@checked_entries review) x H) as E.
+  cbn [all_entries] in E. rewrite orb_true_r in E. exact (proj1 (andb_prop _ _ E)).
+Qed.
+
+Theorem all_bodies : bodies_checked.
+Proof.
+  intros j f s Found. exact (@body_in_scope review j f s Found (orb_true_r _)).
 Qed.
 
 Theorem captured_functions : functions_checked.

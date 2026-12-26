@@ -28,7 +28,7 @@ Qed.
 
 Lemma projected_number : forall i, @call_number with_closures i = true -> @call_number stack_only i = true.
 Proof.
-  intro i. unfold call_number. cbn [inspect_bodies with_closures stack_only].
+  intro i. unfold call_number. rewrite !include_all, !andb_true_r. cbn [inspect_code inspect_bodies with_closures stack_only].
   rewrite andb_false_r. intro H. apply andb_prop in H as [N _]. rewrite N. reflexivity.
 Qed.
 
@@ -49,17 +49,15 @@ Proof.
           apply (list_test _ p q xs); assumption end].
 Qed.
 
-Lemma closure_block : forall (r : inspection) sc s, @checked_text with_closures s = true ->
-  @block_scope r sc s.
+Lemma closure_program : forall (r : traversal) sc s, unmarked_locals s = true ->
+  @instructions r s = true -> @block_scope r sc s.
 Proof.
-  intros r sc s Pass.
-  change (unmarked_locals s && @instructions with_closures s = true) in Pass.
-  apply andb_prop in Pass as [Plain Deep].
-  assert (Test : @instructions r s = true).
-  { destruct r as [[]]; [exact Deep|exact (checked_instructions _ Deep)]. }
+  intros r sc s Plain Test.
   assert (LocalType : forall x t n env, In (x,t) (stmt_binders s) ->
     named_class (mk_classes marks) t = Some n ->
-    n = "FrameBuffer"%string /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))).
+    match r with
+    | Inspect _ => n = "FrameBuffer"%string /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
+    | WithoutCheck => False end).
   { intros x t n env B Class.
     pose proof (proj1 (forallb_forall _ _) Plain (x,t) B) as E.
     cbn [snd] in E. rewrite Class in E. discriminate. }
@@ -68,7 +66,19 @@ Proof.
   intros. apply done_scope.
 Qed.
 
-Definition framed x := exists G, @ordered with_closures G x.
+Lemma closure_block : forall (r : inspection) sc s, @checked_text with_closures s = true ->
+  @block_scope r sc s.
+Proof.
+  intros r sc s Pass.
+  change (unmarked_locals s && @instructions with_closures s = true) in Pass.
+  apply andb_prop in Pass as [Plain Deep].
+  assert (Test : @instructions r s = true).
+  { destruct r as [[]]; [exact Deep|exact (checked_instructions _ Deep)]. }
+  exact (closure_program r sc s Plain Test).
+Qed.
+
+Definition in_frames (r : traversal) x := exists G, @ordered r G x.
+Definition framed := in_frames with_closures.
 
 Theorem applied : forall x, framed x ->
   @lambda_checked with_closures x /\ @lambda_checked stack_only x.
@@ -90,27 +100,39 @@ Qed.
 (* The only entry premise that depends on a value is the bound on a
    receiver's grant. An Invoke pushes a Caller without touching the
    memory. Its frame proof needs just the continuation and the body. *)
-Lemma framed_step : forall E pick x e y, framed x ->
-  NativeUnrMachine.step E enter open pick x = Some (e,y) -> framed y.
+Lemma in_frames_step : forall r E pick x e y, in_frames r x -> @scoped_body r x ->
+  NativeUnrMachine.step E enter open pick x = Some (e,y) -> in_frames r y.
 Proof.
-  intros E pick x e y H Step. pose proof (entered_scoped _ H) as Body.
+  intros r E pick x e y H Body Step.
   destruct H as [G H].
   destruct x as [c K s|ex K s|o]; [destruct c| |discriminate].
   all: try solve [eexists;
-    eapply (@ordered_step with_closures); [exact H|first [exact I|exact Body]|exact Step]].
+    eapply (@ordered_step r); [exact H|first [exact I|exact Body]|exact Step]].
   cbn [NativeUnrMachine.step perform] in Step. injection Step as _ <-.
-  destruct H as ((Stack & Rest) & fresh & (_ & _ & _ & Ret) & _).
-  exists G. apply (@running_closed with_closures); [exact (conj (conj Ret Stack) Rest)|exact Body].
+  destruct H as ((Stack & Rest) & fresh & (_ & _ & Call) & _).
+  pose proof (@calling_rest r _ _ _ Call) as Ret.
+  exists G. apply (@running_closed r); [exact (conj (conj Ret Stack) Rest)|exact Body].
+Qed.
+
+Lemma framed_step : forall E pick x e y, framed x ->
+  NativeUnrMachine.step E enter open pick x = Some (e,y) -> framed y.
+Proof.
+  intros E pick x e y H. exact (in_frames_step with_closures E pick x e y H (entered_scoped _ H)).
+Qed.
+
+Theorem frames_from : forall r i, owed i -> @included r (symbol i) = true ->
+  (forall x, in_frames r x -> @scoped_body r x) ->
+  forall G d, led i G d -> in_frames r (snd d).
+Proof.
+  intros r i Ow InScope Body G d Run. induction Run as [sigma|G d a e d' Run IH Step].
+  - eexists. exact (@begun_in r startable i Ow InScope).
+  - unfold stepping, pace in Step.
+    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
+    injection Step as <- <-. exact (in_frames_step r _ _ _ _ _ IH (Body _ IH) One).
 Qed.
 
 Theorem frames_along : forall i G d, owed i -> led i G d -> framed (snd d).
-Proof.
-  intros i G d Ow Run. induction Run as [sigma|G d a e d' Run IH Step].
-  - eexists. exact (@ordered_begun with_closures i Ow).
-  - unfold stepping, pace in Step.
-    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
-    injection Step as <- <-. exact (framed_step _ _ _ _ _ IH One).
-Qed.
+Proof. intros i G d Ow. exact (frames_from with_closures i Ow (include_all _ _) entered_scoped G d). Qed.
 
 Theorem applied_along : forall i G d, owed i -> led i G d -> lambda_checked (snd d).
 Proof. intros i G d Ow Run. exact (proj2 (applied _ (frames_along _ _ _ Ow Run))). Qed.

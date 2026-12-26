@@ -45,7 +45,7 @@ Proof.
 Qed.
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : traversal}.
 
 Lemma push_field : forall p f (k : rv -> L.prog rv), (forall r, safe_operand r -> respects (k r)) ->
   respects (L.sequel (Text.field_access false f (RLoc p)) k).

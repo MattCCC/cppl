@@ -13,3 +13,4 @@ Print Assumptions NativeUnrBufferStack.ordered_along.
 Print Assumptions NativeUnrBufferStack.receiver_live.
 Print Assumptions NativeUnrBufferStack.receiver_fresh.
 Print Assumptions NativeUnrBufferStack.after_stack.
+Print Assumptions NativeUnrBufferStack.begun_in.

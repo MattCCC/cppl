@@ -14,6 +14,24 @@ Class inspection := { inspect_bodies : bool }.
 #[global] Instance stack_only : inspection | 100 := {| inspect_bodies := false |}.
 Definition with_closures : inspection := {| inspect_bodies := true |}.
 
+(* The definition entry can be checked with a smaller set of calls.
+   The two original inspections retain every entry. *)
+Inductive traversal := Inspect (r : inspection) | WithoutCheck.
+Existing Class traversal.
+Coercion Inspect : inspection >-> traversal.
+#[global] Instance usual {r : inspection} : traversal | 100 := Inspect r.
+
+Definition inspect_code {review : traversal} :=
+  match review with Inspect r => @inspect_bodies r | WithoutCheck => true end.
+Definition all_entries {review : traversal} :=
+  match review with Inspect _ => true | WithoutCheck => false end.
+
+Definition outside_check j := negb (Pos.eqb j 321 || Pos.eqb j 323).
+Definition entry_number i := fst (entry_of (mk_limit marks) i).
+Definition included {review : traversal} i := outside_check (entry_number i) || all_entries.
+Lemma include_all : forall (r : inspection) i, @included r i = true.
+Proof. intros. unfold included. apply orb_true_r. Qed.
+
 Definition ordinary (i : positive) := negb (mark_begins marks i || Pos.eqb i 88).
 
 Definition check_scope := Scope [""] "" "kernel/src/check.cpp" [].
@@ -53,25 +71,34 @@ Definition unmarked_locals (s : stmt) :=
                     | Some _ => false | None => true end) (stmt_binders s).
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : traversal}.
 
-Definition call_number i := ordinary i && negb (pushing i && inspect_bodies).
+Definition call_number i := ordinary i && negb (pushing i && inspect_code) && included i.
 
 Definition calling i args (rest : Prop) :=
-  if inspect_bodies then (pushing i = true -> push_args args) /\ rest else rest.
+  let check := if inspect_code then (pushing i = true -> push_args args) /\ rest else rest in
+  if all_entries then check else
+    (mark_begins marks i = false /\ outside_check (entry_number i) = true) /\ check.
 
-Lemma calling_checked : forall i args (rest : Prop),
-  (inspect_bodies = true -> pushing i = true -> push_args args) -> rest -> calling i args rest.
+Lemma calling_valid : forall i args (rest : Prop),
+  included i = true -> (all_entries = false -> mark_begins marks i = false) ->
+  (inspect_code = true -> pushing i = true -> push_args args) -> rest -> calling i args rest.
 Proof.
-  intros i args rest Check Ret. unfold calling.
-  destruct inspect_bodies; [exact (conj (Check eq_refl) Ret)|exact Ret].
+  intros i args rest InScope Plain Check Ret. unfold calling.
+  assert (H : if inspect_code then (pushing i = true -> push_args args) /\ rest else rest).
+  { destruct inspect_code; [exact (conj (Check eq_refl) Ret)|exact Ret]. }
+  unfold included in InScope. destruct all_entries; [exact H|].
+  rewrite orb_false_r in InScope. exact (conj (conj (Plain eq_refl) InScope) H).
 Qed.
 
 Lemma calling_rest : forall i args rest, calling i args rest -> rest.
-Proof. intros i args rest. unfold calling. destruct inspect_bodies; [apply proj2|auto]. Qed.
+Proof.
+  intros i args rest. unfold calling.
+  destruct all_entries, inspect_code; intros H; [exact (proj2 H)|exact H|exact (proj2 (proj2 H))|exact (proj2 H)].
+Qed.
 
 Definition check_body (s : stmt) (code : bool) :=
-  if inspect_bodies then unmarked_locals s && code else true.
+  if inspect_code then unmarked_locals s && code else true.
 
 Fixpoint numbers (e : expr) : bool :=
   match e with
@@ -81,7 +108,7 @@ Fixpoint numbers (e : expr) : bool :=
   | EMember a _ | EArrow a _ | EUn _ a | ECast _ a => numbers a
   | EIndex a b | EBin _ a b | EAssign a b | EOpAssign _ a b => numbers a && numbers b
   | ECond c a b => numbers c && numbers a && numbers b
-  | ECall f es => numbers f && forallb numbers es && (if inspect_bodies then push_site f es else true)
+  | ECall f es => numbers f && forallb numbers es && (if inspect_code then push_site f es else true)
   | EBraced _ es | EList es => forallb numbers es
   | _ => true
   end
@@ -110,24 +137,24 @@ Definition checked_text (s : stmt) := check_body s (instructions s).
 Inductive authorized : lambda -> Prop :=
 | Captured self sc kind ps body env :
     checked_text body = true ->
-    (forall x f, assoc x env = Some (LFun f) -> inspect_bodies = true -> authorized f) ->
+    (forall x f, assoc x env = Some (LFun f) -> inspect_code = true -> authorized f) ->
     authorized (Lambda self sc kind ps body env).
 
-Definition allowed f := inspect_bodies = true -> authorized f.
+Definition allowed f := inspect_code = true -> authorized f.
 
 Definition linked (env : links) :=
   forall x f, assoc x env = Some (LFun f) -> allowed f.
 
 Definition applying f (rest : Prop) :=
-  if inspect_bodies then authorized f /\ rest else rest.
+  if inspect_code then authorized f /\ rest else rest.
 
 Lemma applying_checked : forall f (rest : Prop), allowed f -> rest -> applying f rest.
 Proof.
-  intros f rest A R. unfold applying. destruct inspect_bodies eqn:B; [exact (conj (A B) R)|exact R].
+  intros f rest A R. unfold applying. destruct inspect_code eqn:B; [exact (conj (A B) R)|exact R].
 Qed.
 
 Lemma applying_rest : forall f rest, applying f rest -> rest.
-Proof. intros f rest. unfold applying. destruct inspect_bodies; [apply proj2|auto]. Qed.
+Proof. intros f rest. unfold applying. destruct inspect_code; [apply proj2|auto]. Qed.
 
 Lemma linked_empty : linked [].
 Proof. intros x f H. discriminate. Qed.
@@ -141,3 +168,7 @@ Proof.
 Qed.
 
 End Inspection.
+
+Lemma calling_checked : forall {r : inspection} i args (rest : Prop),
+  (@inspect_bodies r = true -> pushing i = true -> push_args args) -> rest -> @calling r i args rest.
+Proof. intros r i args rest Guard Ret. exact (@calling_valid r i args rest (include_all r i) (fun E => False_rect _ (diff_true_false E)) Guard Ret). Qed.
