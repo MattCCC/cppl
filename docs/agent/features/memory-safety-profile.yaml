@@ -94,6 +94,7 @@ tests:
   negative:
     - tests/unit/interface_safety_test.cpp
     - tests/e2e/memory_safety_profile.sh
+    - tests/negative/profile_definitions.sh
     - tests/fixtures/negative/twins/memory_safety_no_runtime.cpp
     - tests/fixtures/negative/twins/memory_safety_unsafe_boundary.cpp
     - tests/fixtures/negative/twins/memory_safety_unsafe_main.cpp

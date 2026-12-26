@@ -67,6 +67,7 @@ struct UnitOutcome {
     bool has_cppl = false;
     int exit_code = 0;
     detail::RuntimeProgram runtime;
+    std::string profile_input;
     // The triple that program is compiled for. Empty where it is not known.
     std::string target;
     // What the unit's verification interface records (SPEC.md TUBOUND-002).
@@ -320,8 +321,8 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
         BoundaryScan* boundaries = nullptr;
         if (request.record_dependencies)
             boundaries = &summary.boundary_scans.emplace_back(BoundaryScan{input.path});
-        detail::scan_unit(options, input, outcome.has_cppl ? outcome.runtime.path : preprocessed_path.string(),
-                          result.counters.unsafe_boundaries,
+        outcome.profile_input = outcome.has_cppl ? outcome.runtime.path : preprocessed_path.string();
+        detail::scan_unit(options, input, outcome.profile_input, result.counters.unsafe_boundaries,
                           summary.memory_safety ? summary.memory_safety->domain : ordinary,
                           summary.memory_safety ? std::string_view(result.runtime_digest) : std::string_view{},
                           boundaries, result.profile_inputs);
@@ -599,6 +600,7 @@ int run_driver(int argc, const char* const* argv) {
     }
     detail::ProofCache cache(options);
     detail::RuntimePrograms replacements;
+    std::vector<std::string> profile_inputs;
     // What those are compiled for: one target, as one list of options holds for all.
     std::string target;
     detail::Results results;
@@ -657,6 +659,9 @@ int run_driver(int argc, const char* const* argv) {
             target = std::move(outcome.target);
         }
         files = std::move(outcome.files);
+        if (summary.memory_safety) {
+            profile_inputs.push_back(std::move(outcome.profile_input));
+        }
         exported = std::move(outcome.exported);
         laws = std::move(outcome.laws);
         if (one_step) {
@@ -669,6 +674,8 @@ int run_driver(int argc, const char* const* argv) {
     // (RFC 0031 MSP-038). A Rejected one is an error, and the compile fails.
     if (summary.memory_safety.has_value() && !failed) {
         detail::close_domain(options, summary, summary.memory_safety->domain);
+        detail::check_shared_definitions(options, profile_inputs, scratch.path(), target,
+                                         summary.memory_safety->domain);
         summary.memory_safety->claim = detail::decide(summary.memory_safety->domain, engine);
         summary.memory_safety->decided = true;
     }
