@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferMemberAccess.
+Print Assumptions NativeUnrBufferMemberAccess.copied.
+Print Assumptions NativeUnrBufferMemberAccess.into_class.
+Print Assumptions NativeUnrBufferMemberAccess.indexed.
+Print Assumptions NativeUnrBufferMemberAccess.method_confined.
+Print Assumptions NativeUnrBufferMemberAccess.on_method.
+Print Assumptions NativeUnrBufferMemberAccess.confined_entry.

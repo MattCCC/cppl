@@ -1,0 +1,19 @@
+From CppL Require NativeUnrBufferGuarded.
+Print Assumptions NativeUnrBufferGuarded.listed_in.
+Print Assumptions NativeUnrBufferGuarded.whole_vector.
+Print Assumptions NativeUnrBufferGuarded.writes_vector.
+Print Assumptions NativeUnrBufferGuarded.starts_vector.
+Print Assumptions NativeUnrBufferGuarded.confined_next.
+Print Assumptions NativeUnrBufferGuarded.granted_step.
+Print Assumptions NativeUnrBufferGuarded.starts_body.
+Print Assumptions NativeUnrBufferGuarded.invoke_guarded.
+Print Assumptions NativeUnrBufferGuarded.outside_access.
+Print Assumptions NativeUnrBufferGuarded.no_interference.
+Print Assumptions NativeUnrBufferGuarded.outside_guarded.
+Print Assumptions NativeUnrBufferGuarded.call_or_other.
+Print Assumptions NativeUnrBufferGuarded.guarded_prefix.
+Print Assumptions NativeUnrBufferGuarded.index_not_vector.
+Print Assumptions NativeUnrBufferGuarded.access_from_client.
+Print Assumptions NativeUnrBufferGuarded.space_from_client.
+Print Assumptions NativeUnrBufferGuarded.stays_clients.
+Print Assumptions NativeUnrBufferGuarded.after_guarded.
