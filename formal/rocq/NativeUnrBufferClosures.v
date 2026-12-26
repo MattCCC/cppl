@@ -26,6 +26,12 @@ Proof.
   exact (proj1 (Forall_forall _ _) Each x I (proj1 (forallb_forall _ _) Pass x I)).
 Qed.
 
+Lemma projected_number : forall i, @call_number with_closures i = true -> @call_number stack_only i = true.
+Proof.
+  intro i. unfold call_number. cbn [inspect_bodies with_closures stack_only].
+  rewrite andb_false_r. intro H. apply andb_prop in H as [N _]. rewrite N. reflexivity.
+Qed.
+
 Lemma checked_instructions : forall s, @instructions with_closures s = true ->
   @instructions stack_only s = true.
 Proof.
@@ -37,8 +43,8 @@ Proof.
   all: try solve [intros [o|] H; [exact H|reflexivity]].
   all: cbn [numbers instructions init_ok condition_ok]; intros;
     repeat match goal with H : _ && _ = true |- _ => apply andb_prop in H as [? ?] end;
-    repeat (apply andb_true_intro; split);
-    first [reflexivity | assumption | match goal with H : ?p -> ?q |- ?q => apply H; assumption end
+    repeat lazymatch goal with |- _ && _ = true => apply andb_true_intro; split end;
+    first [reflexivity | assumption | apply projected_number; assumption | match goal with H : ?p -> ?q |- ?q => apply H; assumption end
       | match goal with H : forallb ?p ?xs = true |- forallb ?q ?xs = true =>
           apply (list_test _ p q xs); assumption end].
 Qed.
@@ -93,7 +99,7 @@ Proof.
   all: try solve [eexists;
     eapply (@ordered_step with_closures); [exact H|first [exact I|exact Body]|exact Step]].
   cbn [NativeUnrMachine.step perform] in Step. injection Step as _ <-.
-  destruct H as ((Stack & Rest) & fresh & (_ & _ & Ret) & _).
+  destruct H as ((Stack & Rest) & fresh & (_ & _ & _ & Ret) & _).
   exists G. apply (@running_closed with_closures); [exact (conj (conj Ret Stack) Rest)|exact Body].
 Qed.
 

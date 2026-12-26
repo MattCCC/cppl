@@ -21,12 +21,19 @@ Context {review : inspection}.
 
 Definition actions (us : list L.operand) := Forall (fun u => respects (L.act u)) us.
 
+Lemma in_turn_at : forall A us (k : list rv -> L.prog A) K ret,
+  actions us -> (forall rs, scoped K closed (k rs ret)) ->
+  scoped K closed (L.in_turn us k ret).
+Proof.
+  intros A us k K ret H. revert k. induction H as [|u us U _ IH]; intros k Next.
+  - apply Next.
+  - cbn [L.in_turn]. apply U. intro. apply IH. intro. apply Next.
+Qed.
+
 Lemma sequence_scope : forall A us (k : list rv -> L.prog A),
   actions us -> (forall rs, respects (k rs)) -> respects (L.in_turn us k).
 Proof.
-  intros A us k H. revert k. induction H as [|u us U _ IH]; intros k Ret; cbn [L.in_turn].
-  - apply Ret.
-  - apply bind_scope; [exact U|]. intro. apply IH. intro. apply Ret.
+  intros A us k H Next K ret Ret. apply in_turn_at; [exact H|intro; apply Next; exact Ret].
 Qed.
 
 Lemma each_scope : forall A us got (k : list (nat * rv) -> L.prog A),

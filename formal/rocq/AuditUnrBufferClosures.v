@@ -1,4 +1,5 @@
 From CppL Require NativeUnrBufferClosures.
+Print Assumptions NativeUnrBufferClosures.projected_number.
 Print Assumptions NativeUnrBufferClosures.list_test.
 Print Assumptions NativeUnrBufferClosures.checked_instructions.
 Print Assumptions NativeUnrBufferClosures.closure_block.

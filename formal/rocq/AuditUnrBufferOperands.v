@@ -1,4 +1,5 @@
 From CppL Require NativeUnrBufferOperands.
+Print Assumptions NativeUnrBufferOperands.in_turn_at.
 Print Assumptions NativeUnrBufferOperands.sequence_scope.
 Print Assumptions NativeUnrBufferOperands.each_scope.
 Print Assumptions NativeUnrBufferOperands.any_scope.

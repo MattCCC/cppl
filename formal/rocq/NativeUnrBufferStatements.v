@@ -145,7 +145,7 @@ Proof.
   intros e env body forward N Env B F. destruct e; try exact F.
   destruct e; try exact F. destruct l as [|a [|b es]]; try exact F.
   cbn [on_reversed]. destruct (String.eqb _ _); [|exact F].
-  cbn [numbers forallb andb] in N. apply andb_prop in N as [N _].
+  cbn [numbers forallb andb] in N. apply andb_prop in N as [N _]. apply andb_prop in N as [N _].
   apply bind_scope; [apply (eval_scope a N); exact Env|]. intro. apply bind_scope; [apply elements_scope|].
   intro. apply each_place. exact B.
 Qed.

@@ -40,7 +40,7 @@ Fixpoint scoped (K : list frame) (fresh : place -> Prop) (c : command) {struct c
   | Invoke i args k =>
       (begins i = true -> exists p, args = [RLoc p] /\ fresh p) /\
       (i = 88%positive -> forall p, args = [RLoc p] -> In (Automatic (root p)) K) /\
-      (forall r, scoped K closed (k r))
+      calling i args (forall r, scoped K closed (k r))
   | Apply f _ k => applying f (forall r, scoped K closed (k r))
   | _ => True
   end
@@ -187,7 +187,7 @@ Lemma called_by : forall allow G i args k K s,
 Proof.
   intros allow G i args k K s ((S & A & B & P) & fresh & (Ctor & _ & Ret) & Ok) [Code Bound].
   apply running_closed_by; [|exact Code].
-  split; [exact (conj Ret S)|]. split; [exact A|]. split; [exact B|].
+  split; [exact (conj (calling_rest _ _ _ Ret) S)|]. split; [exact A|]. split; [exact B|].
   unfold ghosted, O.after. destruct (begins i) eqn:Be.
   - destruct (Ctor eq_refl) as (p & -> & New).
     destruct (Ok p New) as [(g & c & L) _].
@@ -313,7 +313,8 @@ Proof.
       exact (B a cl L).
     + intros a [Eq|[]]. discriminate.
   - assert (No : begins (symbol i) = false) by (destruct i; vm_compute; reflexivity).
-    cbn [scoped]. rewrite No. split; [discriminate|]. split; [destruct i; discriminate|intros; exact I].
+    cbn [scoped]. rewrite No. split; [discriminate|]. split; [destruct i; discriminate|].
+    apply calling_checked; [destruct i; intros _; vm_compute; discriminate|intros; exact I].
 Qed.
 
 Lemma ordered_begun : forall i, owed i ->

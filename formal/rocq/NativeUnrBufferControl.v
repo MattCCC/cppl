@@ -91,7 +91,7 @@ Proof.
     end).
 Qed.
 
-Lemma turns_scope : forall star step n it last body, ordinary star = true -> ordinary step = true ->
+Lemma turns_scope : forall star step n it last body, call_number star = true -> call_number step = true ->
   (forall p, respects (body p)) -> respects (Text.turns_over star step n it last body).
 Proof.
   intros star step n. induction n as [|n IH]; intros it last body Star Step B;
