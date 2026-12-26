@@ -1,5 +1,7 @@
 #include "native_files.hpp"
 
+#include "cppl/artifact/interface.hpp"
+#include "cppl/clang/library_symbols.hpp"
 #include "cppl/driver/archive.hpp"
 #include "cppl/driver/process.hpp"
 
@@ -250,6 +252,12 @@ std::expected<SymbolTable, std::string> SymbolReader::defined(const std::filesys
         return not_weak;
     }
     for (auto& [name, definition] : *symbols) {
+        // A replacement in another object can run inside an operation
+        // proved using a standard library summary (DECLCOVER-031).
+        if (clangbridge::library_operator_symbol(name)) {
+            return std::unexpected("it defines '" + artifact::displayed(name) +
+                                   "', which generated code can call without a source call (SPEC.md DECLCOVER-031)");
+        }
         if (!not_weak->contains(name)) {
             definition = Definition::Replaceable;
         }

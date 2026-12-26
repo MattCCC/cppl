@@ -66,6 +66,10 @@ enum class SymbolOrigin : std::uint8_t {
 // attributes of the library's.
 [[nodiscard]] bool library_builtin(std::string_view name);
 
+// Global allocation, deallocation and termination functions called by
+// generated code. A native link sees symbols with target prefixes.
+[[nodiscard]] bool library_operator_symbol(std::string_view symbol);
+
 // Why a function or an object of the program may not have the symbol `owned`, as
 // a clause that follows the declaration's name in a message.
 [[nodiscard]] std::string describe(const OwnedSymbol& owned);

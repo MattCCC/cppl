@@ -2054,6 +2054,8 @@ msp-misaligned-storage	clang/src/resource_admission.cpp	if (auto reason = misali
 bind-compare-sources	compiler/driver/src/shared_definitions.cpp	if (options.inputs.size() < 2) {	if (options.inputs.size() <= 2) {	^negative_shared_definitions$
 bind-compare-imports	compiler/driver/src/link_binding.cpp	definitions.include(bound.origin, bound.recorded.definitions)	definitions.include(bound.origin, {})	^negative_shared_definitions$
 bind-unrecorded-copy	compiler/driver/src/link_binding.cpp	if (definitions.contains(symbol) &&	if (false && definitions.contains(symbol) &&	^negative_shared_definitions$
+bind-native-operator	compiler/driver/src/native_files.cpp	if (clangbridge::library_operator_symbol(name)) {	if (false && clangbridge::library_operator_symbol(name)) {	^negative_linked_allocation$
+bind-source-operator	compiler/driver/src/shared_definitions.cpp	if (clangbridge::library_operator_symbol(symbol)) {	if (false && clangbridge::library_operator_symbol(symbol)) {	^negative_linked_allocation$
 bind-compare-compiled	compiler/driver/src/link_binding.cpp	definitions.include(unit.source, unit.definitions)	definitions.include(unit.source, {})	^negative_shared_definitions$
 bind-unknown-meaning	compiler/artifact/src/interface_binding.cpp	meaning = *digest;	meaning = source::Digest{};	^unit_interface_test$
 msp-link-only-command-refused	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && options.inputs.empty() && !options.positional.empty()) {	if (false) {	^e2e_memory_safety_profile$

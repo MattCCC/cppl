@@ -3988,6 +3988,14 @@ a recorded symbol but supplies no definition record of its own, the
 driver refuses validation. A body absent from every unit's IR and
 symbols supplied only by the loader remain outside this comparison.
 
+The same source and native input checks reject definitions of global
+allocation, deallocation and termination functions recognized by
+`library_symbols.cpp` (DECLCOVER-031). A library operation can call
+them implicitly and their effects would be missing from the summary.
+This also applies to an explicitly named library exporting those symbols.
+Search libraries and replacements introduced at load time remain
+assumptions of the build.
+
 A command with imported interfaces that compiles and links in one step
 runs the same validation on its compiled objects, in the original input
 order. It must link the files it validated. Response files, colliding

@@ -77,6 +77,7 @@ implementation:
     - compiler/driver/src/archive.cpp
     - compiler/driver/src/native_files.hpp
     - compiler/driver/src/native_files.cpp
+    - clang/src/library_symbols.cpp
     - compiler/driver/src/link_binding.hpp
     - compiler/driver/src/link_binding.cpp
     - compiler/driver/src/shared_definitions.hpp
@@ -122,6 +123,7 @@ tests:
     - tests/negative/link_binding.sh
     - tests/negative/one_step_link.sh
     - tests/negative/shared_definitions.sh
+    - tests/negative/linked_allocation.sh
     - tests/negative/link_binding_formats.sh
     - tests/negative/library_binding.sh
     - tests/negative/interface_fields.sh

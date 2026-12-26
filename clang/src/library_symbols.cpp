@@ -314,6 +314,14 @@ bool library_builtin(std::string_view name) {
            name.starts_with(kCalledFamilies.front());
 }
 
+bool library_operator_symbol(std::string_view symbol) {
+    // A native input need not have an interface giving its target.
+    // Recognize the unprefixed form, the Mach-O / x86 C prefix and
+    // Windows on Arm's native prefix, as in listed_owner.
+    return operator_of_the_library(symbol) ||
+           ((symbol.starts_with('_') || symbol.starts_with('#')) && operator_of_the_library(symbol.substr(1)));
+}
+
 OwnedSymbol symbol_owner(std::string_view symbol, std::string_view triple, SymbolOrigin origin) {
     take_prefix(symbol, "\1"); // the mark of a symbol the target shall not prefix
     std::string_view name = symbol;

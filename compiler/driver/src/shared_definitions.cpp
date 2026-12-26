@@ -2,6 +2,7 @@
 
 #include "arguments.hpp"
 #include "code_meaning.hpp"
+#include "cppl/clang/library_symbols.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/source/digest.hpp"
 #include "target.hpp"
@@ -68,6 +69,10 @@ std::expected<artifact::Definitions, std::string> unit_definitions(const Options
     artifact::Definitions definitions;
     for (const auto& [symbol, definition] : code->definitions()) {
         if (!definition.internal) {
+            if (clangbridge::library_operator_symbol(symbol)) {
+                return refuse("it defines '" + artifact::displayed(symbol) +
+                              "', which generated code can call without a source call (SPEC.md DECLCOVER-031)");
+            }
             auto meaning = meanings.of(symbol);
             definitions.emplace(symbol, meaning ? std::optional{identity(*meaning)} : std::nullopt);
         }
