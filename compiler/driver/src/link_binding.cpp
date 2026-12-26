@@ -15,6 +15,7 @@
 #include <expected>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <optional>
 #include <ostream>
 #include <set>
@@ -167,6 +168,7 @@ std::optional<std::string_view> unsupported_word(const std::vector<std::string_v
 struct LinkInput {
     LinkedInput file;
     SymbolTable symbols;
+    bool checked = false; // compiled here or described by a bound interface
     // Every archive member is checked for redirects. Its individual symbols
     // are needed only when an interface binds the archive (BIND-002).
     std::optional<ArchiveContent> archive;
@@ -199,7 +201,8 @@ std::expected<std::vector<LinkInput>, std::string> link_inputs(const Options& op
         if (!defined) {
             return std::unexpected(named + defined.error());
         }
-        inputs.push_back(LinkInput{LinkedInput{argument, *digest, *kind}, std::move(*defined), std::nullopt, {}});
+        inputs.push_back(LinkInput{
+            LinkedInput{argument, *digest, *kind}, std::move(*defined), own != compiled.end(), std::nullopt, {}});
         if (*kind == NativeKind::Archive) {
             auto content = symbols.members(file);
             if (!content) {
@@ -220,6 +223,38 @@ std::expected<std::vector<LinkInput>, std::string> link_inputs(const Options& op
         }
     }
     return inputs;
+}
+
+// A weak or inline definition gets no record of its own (BIND-001), yet
+// another function in that unit can have been proved using it. The native
+// symbol table cannot establish that a strong replacement preserves the
+// proof. Check both orders, including units compiled by this command.
+std::optional<std::string> strong_replacement(const std::vector<LinkInput>& inputs) {
+    std::map<std::string_view, std::size_t> replaceable;
+    for (std::size_t index = 0; index < inputs.size(); ++index) {
+        if (!inputs[index].checked) {
+            continue;
+        }
+        for (const auto& [symbol, definition] : inputs[index].symbols) {
+            if (definition == Definition::Replaceable) {
+                replaceable.emplace(symbol, index);
+            }
+        }
+    }
+    for (const LinkInput& input : inputs) {
+        for (const auto& [symbol, definition] : input.symbols) {
+            if (definition != Definition::Strong) {
+                continue;
+            }
+            const auto found = replaceable.find(symbol);
+            if (found != replaceable.end()) {
+                return "the replaceable symbol '" + artifact::displayed(symbol) + "' of '" +
+                       inputs[found->second].file.argument + "' has a strong definition in '" + input.file.argument +
+                       "' that may replace code used by a proof. Link a single implementation";
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 // The input of the link an interface describes: the object one unit compiled
@@ -495,6 +530,7 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
                 continue;
             }
         }
+        (*inputs)[*input].checked = true;
         binding.interfaces.push_back(std::move(bound));
     }
 
@@ -569,6 +605,9 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
     }
     if (!failures.empty()) {
         return std::unexpected(std::move(failures));
+    }
+    if (const auto problem = strong_replacement(*inputs)) {
+        return std::unexpected(std::vector<std::string>{*problem});
     }
     return binding;
 }
