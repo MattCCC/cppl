@@ -7,8 +7,8 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction Nati
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
   NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
   NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput
-  NativeUnrBufferOperands NativeUnrBufferDispatch NativeUnrBufferExpressions NativeUnrBufferControl.
-From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource.
+  NativeKernelEncoding NativeUnrBufferOperands NativeUnrBufferPushText NativeUnrBufferDispatch NativeUnrBufferExpressions NativeUnrBufferControl.
+From CppL Require NativeUnrMarksSurvey NativeUnrRun NativeUnrLibrary NativeUnrSource.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -22,7 +22,7 @@ Local Abbreviation run_stmt :=
   (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
 Definition body_ok (f : func) :=
   at_heap_level f ||
@@ -34,7 +34,7 @@ Definition no_local_buffers (f : func) :=
 
 Theorem checked_entries : forallb (fun x => negb (outside_check (fst x) || all_entries) ||
   (body_ok (snd x) && (all_entries || no_local_buffers (snd x)))) kernel_functions = true.
-Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]|], watch as [[]]; vm_compute; reflexivity. Qed.
+Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]|], watch as [[[]]|addr]; vm_compute; reflexivity. Qed.
 
 Lemma destroy_scope : forall A last (p : L.prog A),
   respects last -> respects p -> respects (L.destroying last p).
@@ -87,13 +87,56 @@ Proof.
   apply bind_scope; [apply leaving_scope|]. intro. apply bind_scope; [apply initialize_scope|intro; apply done_scope].
 Qed.
 
+Definition facts_decl :=
+  SDecl (TyName "FrameBuffer" [TyName "Proposition" []]) "facts" INone.
+Definition facts_call :=
+  SExpr (ECall (EMember (EId "facts" []) "reserve") [count_argument]).
+
+Lemma pair_shape : forall a b, pair_site a b = true ->
+  a = facts_decl /\ exists tail, b = SSeq facts_call tail.
+Proof.
+  intros a b H. unfold pair_site in H. apply andb_prop in H as [Open Site].
+  unfold facts_open in Open.
+  repeat lazymatch type of Open with
+  | (match ?e with _ => _ end) = true => destruct e; try discriminate Open
+  end.
+  repeat match goal with H : _ && _ = true |- _ => apply andb_prop in H as [? ?] end.
+  repeat match goal with H : String.eqb _ _ = true |- _ => apply String.eqb_eq in H; subst end.
+  cbn beta iota in Site.
+  lazymatch goal with
+  | es : list expr |- _ =>
+    pose proof (reserve_syntax "facts" [] es (or_intror (or_introl eq_refl)) Site) as ->
+  end.
+  split; [reflexivity|eexists; reflexivity].
+Qed.
+
+Lemma facts_scope : forall (r : inspection) kind current env k, @linked r watch env ->
+  (forall ls, @linked r watch ls -> @respects r watch control (k ls)) ->
+  @respects r watch control
+    (run_stmt check_scope kind current env facts_decl
+      (fun ls => run_stmt check_scope kind current ls facts_call k)).
+Proof.
+  intros r kind current env k Env Ret K finish Done. unfold facts_decl.
+  assert (Mark : named_class (mk_classes marks)
+    (TyName "FrameBuffer" [TyName "Proposition" []]) = Some "FrameBuffer") by (vm_compute; reflexivity).
+  assert (Ty : local_type kernel_names check_scope (Text.declared env)
+    (TyName "FrameBuffer" [TyName "Proposition" []]) = Some (RVec (RClass C_Proposition))) by reflexivity.
+  rewrite (NativeUnrMarksSurvey.declaration_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Mark eq_refl (or_introl eq_refl) Ty).
+  apply object_at; [|exact Done]. intros a Fresh K' ret Back.
+  set (ls := ("facts", LObj (RVec (RClass C_Proposition)) (at_cell a)) :: env).
+  apply (@measure_operand r watch ls (RLoc (at_cell a)) (Fresh eq_refl) K'
+    (fun _ => k ls ret)).
+  intros _. apply Ret; [apply linked_cons; [exact Env|exact I]|exact Back].
+Qed.
+
 Section Function.
 Variable sc : scope.
 Variable binders : list (string * cty).
 Hypothesis LocalType : forall x t n env, In (x,t) binders ->
   named_class (mk_classes marks) t = Some n ->
   match review with
-  | Inspect _ => n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
+  | Inspect _ => sc = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
   | WithoutCheck => False
   end.
 
@@ -120,7 +163,7 @@ Proof.
     | _ = true => cbn [Text.exec_stmt]; rewrite Ref; apply fault_scope
     | _ = false => pose proof (LocalType x t n (Text.declared env) Binder Class) as TypeHere;
        destruct review as [r|]; [|contradiction];
-       eapply (@declaration_linked r watch); [exact Class|exact TypeHere|exact Ref|auto|
+       eapply (@declaration_linked r watch); [exact Class|exact (proj2 TypeHere)|exact Ref|auto|
        intros ls L; apply Ret; exact (L Env)]
     end.
   - pose proof (fun u => Unmarked u eq_refl) as Plain. rewrite <- Class in Plain.
@@ -199,30 +242,42 @@ Proof.
   - apply IH; assumption.
 Qed.
 
-Lemma statements_scope : forall s, executes s.
+Definition with_tail s := executes s /\
+  match s with SSeq _ tail => executes tail | _ => True end.
+
+Lemma statements_and_tails : forall s, with_tail s.
 Proof.
-  apply (stmt_cases (fun _ => True) executes (fun _ => True) (fun _ => True)).
+  apply (stmt_cases (fun _ => True) with_tail (fun _ => True) (fun _ => True)).
   all: try solve [intros; exact I].
-  - intros _ _ kind current env k Env Ret. apply Ret. exact Env.
-  - intros a b A B C T kind current env k Env Ret. unfold contained in C.
+  - split; [|exact I]. intros _ _ kind current env k Env Ret. apply Ret. exact Env.
+  - intros a b [A _] [B Tail]. split; [|exact B]. intros C T kind current env k Env Ret. unfold contained in C.
     cbn [stmt_binders] in C. apply incl_app_inv in C as [I J].
-    cbn [instructions] in T. apply andb_prop in T as [M N].
+    cbn [instructions] in T.
+    destruct (paired && inspect_code && pair_site a b) eqn:Pair.
+    { apply andb_prop in Pair as [_ Pair]. destruct (pair_shape _ _ Pair) as [-> [tail ->]].
+      assert (Mark : named_class (mk_classes marks)
+          (TyName "FrameBuffer" [TyName "Proposition" []]) = Some "FrameBuffer") by (vm_compute; reflexivity).
+      pose proof (LocalType "facts" _ _ [] (I _ (or_introl eq_refl)) Mark) as Local.
+      unfold executes in Tail. destruct review as [r|]; [|contradiction]. destruct Local as [Eq _]. rewrite Eq.
+      apply (facts_scope r); [exact Env|]. intros ls L.
+      rewrite <- Eq. exact (Tail J T kind current ls k L Ret). }
+    apply andb_prop in T as [M N].
     cbn [Text.exec_stmt]. apply A; [exact I|exact M|exact Env|]. intros ls L. apply B; assumption.
-  - intros a A C T kind current env k Env Ret. cbn [Text.exec_stmt]. apply then_scope; [|apply Ret; exact Env].
+  - intros a [A _]. split; [|exact I]. intros C T kind current env k Env Ret. cbn [Text.exec_stmt]. apply then_scope; [|apply Ret; exact Env].
     exact (inner_scope a A C T kind current env Env).
-  - intros e _ _ T kind current env k Env Ret. cbn [Text.exec_stmt].
+  - intros e _. split; [|exact I]. intros _ T kind current env k Env Ret. cbn [Text.exec_stmt].
     apply bind_scope; [apply (eval_scope e T); exact Env|intro; apply Ret; exact Env].
-  - intros t x i _. apply local_object.
-  - intros t xs e _ _ T kind current env k Env Ret. cbn [Text.exec_stmt].
+  - intros t x i _. split; [apply local_object|exact I].
+  - intros t xs e _. split; [|exact I]. intros _ T kind current env k Env Ret. cbn [Text.exec_stmt].
     apply bind_scope; [apply (eval_scope e T); exact Env|intro; apply binding_scope; intros ls L; apply Ret; exact (L Env)].
-  - intros x t _ _ kind current env k Env Ret. cbn [Text.exec_stmt].
+  - intros x t. split; [|exact I]. intros _ _ kind current env k Env Ret. cbn [Text.exec_stmt].
     scope_steps ltac:(fun _ => apply Ret; apply linked_cons; [exact Env|exact I]).
-  - intros _ _ kind current env k Env Ret. apply Ret. exact Env.
-  - intros o _ _ T kind current env k Env Ret. apply return_scope; assumption.
-  - intros es _ _ T kind current env k Env Ret. destruct kind; [|apply fault_scope].
+  - split; [|exact I]. intros _ _ kind current env k Env Ret. apply Ret. exact Env.
+  - intros o _. split; [|exact I]. intros _ T kind current env k Env Ret. apply return_scope; assumption.
+  - intros es _. split; [|exact I]. intros _ T kind current env k Env Ret. destruct kind; [|apply fault_scope].
     cbn [Text.exec_stmt]. apply bind_scope; [apply arguments_scope; apply at_env; [exact Env|exact (list_scope_checked es T)]|].
     intro. apply bind_scope; [apply initialize_scope|intro; apply done_scope].
-  - intros flag first c a b First _ A B C T kind current env k Env Ret.
+  - intros flag first c a b [First _] _ [A _] [B _]. split; [|exact I]. intros C T kind current env k Env Ret.
     unfold contained in C. cbn [stmt_binders] in C. apply incl_app_inv in C as [Ifirst C].
     apply incl_app_inv in C as [_ C]. apply incl_app_inv in C as [Ia Ib].
     cbn [instructions] in T. apply andb_prop in T as [T Tb]. apply andb_prop in T as [T Ta].
@@ -231,7 +286,7 @@ Proof.
     apply test_scope; [exact Tc|exact L|]. intros ls' [|] L'.
     + exact (inner_scope a A Ia Ta kind current ls' L').
     + exact (inner_scope b B Ib Tb kind current ls' L').
-  - intros c a _ A C T kind current env k Env Ret.
+  - intros c a _ [A _]. split; [|exact I]. intros C T kind current env k Env Ret.
     unfold contained in C. cbn [stmt_binders] in C. apply incl_app_inv in C as [_ Ia].
     cbn [instructions] in T. apply andb_prop in T as [Tc Ta].
     destruct c as [e|t x e]; cbn [Text.exec_stmt]; apply then_scope; [|apply Ret; exact Env| |apply Ret; exact Env].
@@ -239,7 +294,7 @@ Proof.
       apply bind_scope; [apply (eval_scope e Tc); exact Env|apply truth_scope].
     + apply loop_scope; [apply done_scope| |apply done_scope].
       apply test_scope; [exact Tc|exact Env|]. intros ls [|] L; [exact (inner_scope a A Ia Ta kind current ls L)|apply done_scope].
-  - intros first c e a First _ _ A C T kind current env k Env Ret.
+  - intros first c e a [First _] _ _ [A _]. split; [|exact I]. intros C T kind current env k Env Ret.
     unfold contained in C. cbn [stmt_binders] in C. apply incl_app_inv in C as [Ifirst C].
     apply incl_app_inv in C as [_ C]. apply incl_app_inv in C as [_ Ia].
     cbn [instructions] in T. apply andb_prop in T as [T Ta]. apply andb_prop in T as [T Te].
@@ -248,15 +303,27 @@ Proof.
     apply loop_scope; [|exact (inner_scope a A Ia Ta kind current ls L)|].
     + apply bind_scope; [apply (eval_scope c Tc); exact L|apply truth_scope].
     + apply bind_scope; [apply (eval_scope e Te); exact L|intro; apply done_scope].
-  - intros t xs e a _ A. apply range_body. exact A.
-  - intros e gs _ H. apply groups_scope. exact H.
-  - intros _ _ kind current env k Env Ret. apply done_scope.
-  - intros _ _ kind current env k Env Ret. apply done_scope.
-  - intros o _ _ _ kind current env k Env Ret. cbn [Text.exec_stmt]. leaf_scopes.
-  - apply try_scope.
+  - intros t xs e a _ [A _]. split; [|exact I]. apply range_body. exact A.
+  - intros e gs _ H. split; [|exact I]. apply groups_scope. eapply Forall_impl; [|exact H]. intros x [A _]. exact A.
+  - split; [|exact I]. intros _ _ kind current env k Env Ret. apply done_scope.
+  - split; [|exact I]. intros _ _ kind current env k Env Ret. apply done_scope.
+  - intros o _. split; [|exact I]. intros _ _ kind current env k Env Ret. cbn [Text.exec_stmt]. leaf_scopes.
+  - intros a hs [A _] H. split; [|exact I]. apply try_scope; [exact A|]. eapply Forall_impl; [|exact H]. intros x [B _]. exact B.
 Qed.
 
+Lemma statements_scope : forall s, executes s.
+Proof. intro s. exact (proj1 (statements_and_tails s)). Qed.
+
 End Function.
+
+Lemma object_names : forallb (fun pair =>
+  member_of (fn_class (snd pair)) (mk_classes marks) ||
+  forallb (fun b => match named_class (mk_classes marks) (snd b) with
+    | None => true
+    | Some _ => match declared_class marks (scope_of (snd pair)) (fst b) with
+        | Some _ => true | None => false end
+    end) (function_binders (snd pair))) kernel_functions = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Lemma body_in_scope : forall j f s, kernel_function j = Some f ->
   (outside_check j || all_entries) = true -> fn_body f = Some s -> block_scope (scope_of f) s.
@@ -273,13 +340,19 @@ Proof.
   assert (Typed : forall x t n ls, In (x,t) (stmt_binders s) ->
     named_class (mk_classes marks) t = Some n ->
     match review with
-    | Inspect _ => n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) ls t = Some (RVec (RClass c))
+    | Inspect _ => scope_of f = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) ls t = Some (RVec (RClass c))
     | WithoutCheck => False
     end).
   { intros x t n ls Binder Mark. destruct review as [r|].
-    - apply (marked_local j f x t n ls Listed C); [|exact Mark].
-      unfold function_binders. rewrite Body. apply in_or_app. right.
-      apply in_or_app. right. apply in_or_app. right. exact Binder.
+    - assert (B : In (x,t) (function_binders f)).
+      { unfold function_binders. rewrite Body. apply in_or_app. right.
+        apply in_or_app. right. apply in_or_app. right. exact Binder. }
+      split; [|exact (marked_local _ _ _ _ _ _ Listed C B Mark)].
+      pose proof (proj1 (forallb_forall _ _) object_names (j,f) Listed) as Names.
+      cbn [snd] in Names. rewrite C in Names. cbn [orb] in Names.
+      pose proof (proj1 (forallb_forall _ _) Names (x,t) B) as Name.
+      cbn [fst snd] in Name. rewrite Mark in Name.
+      destruct (declared_class _ _ _) as [c|] eqn:Found; [exact (proj1 (local_objects _ _ _ Found))|discriminate].
     - unfold no_local_buffers in Plain. rewrite Client, Body in Plain.
       cbn [all_entries orb] in Plain.
       pose proof (proj1 (forallb_forall _ _) Plain (x,t) Binder) as No.
@@ -291,7 +364,7 @@ Qed.
 End Inspection.
 
 Section Inspection.
-Context {review : inspection} {watch : observation}.
+Context {review : inspection} {watch : monitor}.
 
 Theorem checked_bodies : forallb (fun x => body_ok (snd x)) kernel_functions = true.
 Proof.

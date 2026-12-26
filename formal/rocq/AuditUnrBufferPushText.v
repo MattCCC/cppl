@@ -9,3 +9,5 @@ Print Assumptions NativeUnrBufferPushText.located_arrow.
 Print Assumptions NativeUnrBufferPushText.reserve_syntax.
 Print Assumptions NativeUnrBufferPushText.reserve_load.
 Print Assumptions NativeUnrBufferPushText.reserve_operand.
+Print Assumptions NativeUnrBufferPushText.measure_load.
+Print Assumptions NativeUnrBufferPushText.measure_operand.

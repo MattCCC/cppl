@@ -20,7 +20,7 @@ Local Abbreviation run_expr :=
   (Text.eval kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
 Definition evaluates e := forall sc env, linked env -> respects (run_expr sc env e).
 Definition expression e := numbers e = true -> evaluates e /\
@@ -70,7 +70,7 @@ Qed.
 Lemma marked_uses : forall a m es sc env c r,
   Text.object_class marks sc env a = Some c ->
   (if inspect_code then push_site (EMember a m) es else true) = true ->
-  (if tracing then size_site (EMember a m) es else true) = true ->
+  (if tracing then size_check (EMember a m) es else true) = true ->
   linked env -> Forall expression es -> forallb numbers es = true ->
   respects (L.operands false (Text.roles_in (Text.drops_self env)
     (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
@@ -83,10 +83,12 @@ Proof.
       assert (Found : declared_class marks sc s = Some c)
         by (destruct (assoc s env) as [[| | | |]|]; first [exact Class|discriminate Class]).
       destruct (local_objects _ _ _ Found) as [-> Names].
+      unfold size_check in Count. apply andb_prop in Count as [Count Bare].
       pose proof (reserve_syntax _ _ _ Names Count) as ->.
       assert (C : c = "FrameBuffer").
       { destruct Names as [<-|[<-|[<-|[]]]]; change (Some "FrameBuffer" = Some c) in Found; now injection Found. }
-      subst c. apply reserve_operand.
+      subst c. apply measure_operand. destruct watch as [o|a']; [exact I|].
+      destruct Names as [<-|[<-|[<-|[]]]]; discriminate Bare.
     - apply actual_scope; [exact Env|exact (all_eval es Args Ns)|].
       intro. apply selected_use; [rewrite Track; discriminate|discriminate 2]. }
   destruct inspect_code eqn:On.
@@ -252,7 +254,7 @@ Definition around (f : func) :=
    else true).
 
 Theorem checked_around : forallb (fun p => around (snd p)) kernel_functions = true.
-Proof. unfold around, default_ok, field_ok. destruct review as [[[]]|], watch as [[]]; vm_compute; reflexivity. Qed.
+Proof. unfold around, default_ok, field_ok. destruct review as [[[]]|], watch as [[[]]|addr]; vm_compute; reflexivity. Qed.
 
 Definition bodies_checked := forall j f s, kernel_function j = Some f ->
   fn_body f = Some s -> block_scope (scope_of f) s.
@@ -288,7 +290,7 @@ Lemma marked_actuals : forall a m es sc env c r,
     (run_expr sc env) es) (Text.marked_method kernel_layout kernel_tables marks c m r)).
 Proof.
   intros a m es sc env c r Cl Site. eapply marked_uses; [exact Cl|exact Site|].
-  unfold tracing. cbn [record_sizes unobserved]. rewrite andb_false_r. reflexivity.
+  unfold tracing. cbn [records record_sizes unobserved]. rewrite andb_false_r. reflexivity.
 Qed.
 End PlainCalls.
 

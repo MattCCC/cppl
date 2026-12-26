@@ -17,7 +17,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
 Definition actions (us : list L.operand) := Forall (fun u => respects (L.act u)) us.
 
@@ -124,7 +124,7 @@ Ltac scope_steps extra :=
 Ltac leaf_scopes := scope_steps ltac:(fun _ => assumption).
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
 Lemma truthy_scope : forall v, respects (L.truthy v).
 Proof. intro v. unfold L.truthy. leaf_scopes. Qed.

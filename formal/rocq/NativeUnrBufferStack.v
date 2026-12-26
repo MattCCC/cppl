@@ -34,7 +34,18 @@ Definition observed_in (s : state) args := exists q v,
   fetch (memory s) q = Some v /\ observation_of q v args.
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
+
+Definition may_open a v (k : place -> command) :=
+  match watch with
+  | Scan _ => True
+  | UntilFacts addr =>
+      v = VVec (RClass C_Proposition) [] -> forall ret,
+      k (at_cell a) = Invoke 83 [RLoc (at_cell a)] ret -> addr <> a
+  end.
+
+Definition clear_at x :=
+  forall v k K s, x = Running (Begin v k) K s -> may_open (next s) v k.
 
 Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Prop :=
   match c with
@@ -44,7 +55,7 @@ Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Pro
   | Part _ _ k | Anchor _ k => forall p, scoped K closed (k p)
   | Issue k | Choose k | Arrange k => forall n, scoped K closed (k n)
   | Remember k => forall M, scoped K closed (k M)
-  | Begin v k => forall a, scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))
+  | Begin v k => forall a, may_open a v k -> scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))
   | Enter f k => (match f with Automatic _ => False | _ => True end) /\
       saved K f /\ scoped (f :: K) closed k
   | Leave k => scoped (tl K) closed k
@@ -52,7 +63,8 @@ Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Pro
   | Invoke i args k =>
       (begins i = true -> exists p, args = [RLoc p] /\ fresh p) /\
       (i = 88%positive -> forall p, args = [RLoc p] -> In (Automatic (root p)) K) /\
-      calling i args ((tracing = true -> i = 95%positive -> observed fresh args) /\
+      calling i args ((tracing = true -> i = 95%positive -> observed fresh args /\
+        (forall r n, args = [r;n] -> separate r)) /\
         forall r, scoped K closed (k r))
   | Apply f _ k => applying f (forall r, scoped K closed (k r))
   | _ => True
@@ -160,8 +172,8 @@ Proof.
   split; [intros x I; exact (B x (or_intror I))|exact P].
 Qed.
 
-Lemma declared_at : forall G K s v k, arranged G K s ->
-  (forall a, scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))) ->
+Lemma declared_now : forall G K s v k, arranged G K s ->
+  scoped (Automatic (next s) :: K) (new_cell (next s) v) (k (at_cell (next s))) ->
   ordered_by (just_born (Running (Begin v k) K s)) (ghosted G (Running (Begin v k) K s))
     (Running (k (at_cell (next s))) (Automatic (next s) :: K) (born v s)).
 Proof.
@@ -175,6 +187,12 @@ Proof.
   - exists (new_cell (next s) v). split; [apply C|]. split; [|intros args []]. intros p New.
     split; [exact (fresh_start _ _ _ _ B P New)|]. split; [exact (proj1 New)|reflexivity].
 Qed.
+
+Lemma declared_at : forall G K s v k, arranged G K s ->
+  (forall a, scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))) ->
+  ordered_by (just_born (Running (Begin v k) K s)) (ghosted G (Running (Begin v k) K s))
+    (Running (k (at_cell (next s))) (Automatic (next s) :: K) (born v s)).
+Proof. intros. apply declared_now; [assumption|auto]. Qed.
 
 Lemma declared : forall G K s v k, arranged G K s ->
   (forall a, scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))) ->
@@ -260,11 +278,11 @@ Local Ltac take_step St :=
   repeat match type of St with context [match ?v with _ => _ end] => destruct v eqn:? end;
   unfold wrong in St; injection St as _ <-; try exact I.
 
-Theorem birth_step : forall E G x pick e y,
-  ordered G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+Theorem birth_if : forall E G x pick e y,
+  clear_at x -> ordered G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
   ordered_by (just_born x) (ghosted G x) y.
 Proof.
-  intros E G [c K s|ex K s|o] pick e y H En St; cbn [NativeUnrMachine.step] in St; [| |discriminate].
+  intros E G [c K s|ex K s|o] pick e y Clear H En St; cbn [NativeUnrMachine.step] in St; [| |discriminate].
   2: { injection St as St. exact (unwind_by _ _ _ _ _ _ _ H St). }
   injection St as St. destruct H as (A & fresh & C & New).
   destruct c; cbn [perform] in St; cbn [scoped] in C.
@@ -283,7 +301,7 @@ Proof.
   - take_step St. apply running_closed_by; [exact A|apply C].
   - take_step St. apply running_closed_by; [exact A|apply C].
   - take_step St. apply running_closed_by; [exact A|exact C].
-  - take_step St. apply declared_at; [exact A|exact C].
+  - take_step St. apply declared_now; [exact A|apply C; exact (Clear _ _ _ _ eq_refl)].
   - take_step St. destruct C as [Ok [F C]]. apply running_closed_by; [|exact C].
     split; [exact (conj F (proj1 A))|]. destruct f; [contradiction|..]; exact (proj2 A).
   - destruct K as [|f K]; [injection St as _ <-; exact I|].
@@ -308,13 +326,6 @@ Proof.
   - injection St as _ <-. exact I.
 Qed.
 
-Theorem ordered_step : forall E G x pick e y,
-  ordered G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
-  ordered (ghosted G x) y.
-Proof.
-  intros E G x pick e y H En St. exact (forget_birth _ _ _ (birth_step E G x pick e y H En St)).
-Qed.
-
 Lemma begun_in : forall allow i, owed i -> included (symbol i) = true ->
   ordered_by allow (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (launched i (symbol i)).
 Proof.
@@ -336,6 +347,25 @@ Proof.
 Qed.
 
 End Inspection.
+
+Section Ordinary.
+Context {review : traversal} {watch : observation}.
+
+Theorem birth_step : forall E G x pick e y,
+  ordered G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  ordered_by (just_born x) (ghosted G x) y.
+Proof.
+  intros E G x pick ev y. exact (@birth_if review watch _ _ _ _ _ _ (fun _ _ _ _ _ => I)).
+Qed.
+
+Theorem ordered_step : forall E G x pick e y,
+  ordered G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  ordered (ghosted G x) y.
+Proof.
+  intros E G x pick e y H En St. exact (forget_birth _ _ _ (birth_step E G x pick e y H En St)).
+Qed.
+
+End Ordinary.
 
 Section Inspection.
 Context {review : inspection} {watch : observation}.

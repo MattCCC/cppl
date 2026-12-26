@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferElement.
+Print Assumptions NativeUnrBufferElement.created_step.
+Print Assumptions NativeUnrBufferElement.followed_step.
+Print Assumptions NativeUnrBufferElement.phases.
+Print Assumptions NativeUnrBufferElement.reserve_class.
+Print Assumptions NativeUnrBufferElement.stays_facts.
+Print Assumptions NativeUnrBufferElement.after_element.

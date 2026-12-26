@@ -1,4 +1,7 @@
 From CppL Require NativeUnrBufferTags NativeUnrBufferPush.
+Print Assumptions NativeUnrBufferTags.preserve_assign.
+Print Assumptions NativeUnrBufferTags.preserve_release.
+Print Assumptions NativeUnrBufferTags.preserve_tags.
 Print Assumptions NativeUnrBufferTags.tags_step.
 Print Assumptions NativeUnrBufferTags.tags_client.
 Print Assumptions NativeUnrBufferPush.append_tagged.

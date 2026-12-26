@@ -17,13 +17,16 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
 
+Section Tag.
+Variable accepts : positive -> Prop.
+
 Fixpoint confined (a : nat) (c : command) : Prop :=
   match c with
   | Load p k =>
-      (root p = a /\ O.whole p /\ forall cl xs, confined a (k (VVec (RClass cl) xs))) \/
+      (root p = a /\ O.whole p /\ forall cl xs, accepts cl -> confined a (k (VVec (RClass cl) xs))) \/
       ((O.whole p -> forall cl xs, k (VVec (RClass cl) xs) = Stuck Library) /\
         forall v, confined a (k v))
-  | Write true p (VVec (RClass _) _) k => root p = a /\ O.whole p /\ confined a k
+  | Write true p (VVec (RClass cl) _) k => root p = a /\ O.whole p /\ accepts cl /\ confined a k
   | Acquire _ k => confined a k
   | Part _ _ k => forall q, confined a (k q)
   | Return _ | Raise _ | Stuck _ => True
@@ -49,10 +52,10 @@ Qed.
 Lemma indexed : forall p r, O.whole p ->
   confined (root p) (Text.index_any kernel_layout (functors kernel_tables) (RLoc p) r Return).
 Proof.
-  intros p r W. left. split; [reflexivity|]. split; [exact W|]. intros cl xs.
+  intros p r W. left. split; [reflexivity|]. split; [exact W|]. intros cl xs Allow.
   assert (Read : forall v, confined (root p) (L.subscript (RLoc p) v Return)).
   { intro v. unfold L.subscript, L.sequel. destruct (index_value v) as [n|]; [|exact I].
-    left. split; [reflexivity|]. split; [exact W|]. intros d ys.
+    left. split; [reflexivity|]. split; [exact W|]. intros d ys _.
     destruct (Nat.ltb n (List.length ys)); [intro q; exact I|exact I]. }
   destruct r as [v|q|q]; [apply Read| |]; right; split; [intros; reflexivity|exact Read|intros; reflexivity|exact Read].
 Qed.
@@ -70,13 +73,13 @@ Proof.
   intros la p m args W [<-|[<-|[<-|[<-|[<-|[]]]]]] Guard;
     destruct args as [|r [|b rest]]; cbn [L.call_method]; try exact I.
   - left. split; [reflexivity|]. split; [exact W|]. intros. exact I.
-  - left. split; [reflexivity|]. split; [exact W|]. intros. exact (conj eq_refl (conj W I)).
-  - left. split; [reflexivity|]. split; [exact W|]. intros cl [|x xs]; [exact I|exact (conj eq_refl (conj W I))].
+  - left. split; [reflexivity|]. split; [exact W|]. intros cl xs Allow. exact (conj eq_refl (conj W (conj Allow I))).
+  - left. split; [reflexivity|]. split; [exact W|]. intros cl [|x xs] Allow; [exact I|exact (conj eq_refl (conj W (conj Allow I)))].
   - destruct (proj2 Guard eq_refl) as [v ->]. left. split; [reflexivity|]. split; [exact W|].
-    intros cl xs. destruct v; try exact I. exact (conj eq_refl (conj W I)).
-  - left. split; [reflexivity|]. split; [exact W|]. intros cl xs.
+    intros cl xs Allow. destruct v; try exact I. exact (conj eq_refl (conj W (conj Allow I))).
+  - left. split; [reflexivity|]. split; [exact W|]. intros cl xs Allow.
     apply (into_class _ la cl r); [exact (proj1 Guard eq_refl)|].
-    intro. exact (conj eq_refl (conj W I)).
+    intro. exact (conj eq_refl (conj W (conj Allow I))).
 Qed.
 
 Lemma on_method : forall j mk name p args, mark_at marks j = Some mk ->
@@ -120,5 +123,7 @@ Proof.
       injection Eq as _ ->. eexists. reflexivity.
   - destruct args as [|r [|b rest]]; [exact I|apply indexed; exact W|exact I].
   - destruct args; [|exact I]. left. split; [reflexivity|]. split; [exact W|].
-    intros cl xs q. exact I.
+    intros cl xs _ q. exact I.
 Qed.
+
+End Tag.

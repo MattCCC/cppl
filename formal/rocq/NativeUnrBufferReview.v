@@ -36,6 +36,32 @@ Class observation := { record_sizes : bool }.
 #[global] Instance unobserved : observation | 100 := {| record_sizes := false |}.
 Definition with_sizes : observation := {| record_sizes := true |}.
 
+(* In the extra inspection a single address is watched. Stop just
+   before its facts declaration, even if a different activation of
+   check_under has already allocated another buffer. *)
+Inductive monitor := Scan (o : observation) | UntilFacts (addr : nat).
+Existing Class monitor.
+Coercion Scan : observation >-> monitor.
+#[global] Instance scanning {o : observation} : monitor | 100 := Scan o.
+Definition records {watch : monitor} :=
+  match watch with Scan o => @record_sizes o | UntilFacts _ => true end.
+Definition paired {watch : monitor} :=
+  match watch with Scan _ => false | UntilFacts _ => true end.
+Definition separate {watch : monitor} (r : rv) :=
+  match watch with
+  | Scan _ => True
+  | UntilFacts addr => forall p, r = RLoc p -> addr <> root p
+  end.
+
+Definition facts_open (a b : stmt) :=
+  match a, b with
+  | SDecl (TyName t [TyName c []]) x INone,
+      SSeq (SExpr (ECall (EMember (EId y []) m) es)) _ =>
+      String.eqb t "FrameBuffer" && String.eqb c "Proposition" &&
+      String.eqb x "facts" && String.eqb y "facts" && String.eqb m "reserve"
+  | _, _ => false
+  end.
+
 (* A marked reserve is only ever asked for the size of the facts
    field. Other calls named reserve need not be FrameBuffer members. *)
 Definition size_site (f : expr) (es : list expr) :=
@@ -48,6 +74,17 @@ Definition size_site (f : expr) (es : list expr) :=
         | _ => false end
       else true
   | _ => true end.
+
+Definition size_check {watch : monitor} (f : expr) es :=
+  size_site f es &&
+    match f with
+    | EMember (EId x _) "reserve" =>
+        negb (paired && existsb (String.eqb x) ["locals"; "facts"; "assumptions"])
+    | _ => true end.
+
+Definition pair_site (a b : stmt) :=
+  facts_open a b &&
+    match b with SSeq (SExpr (ECall f es)) _ => size_site f es | _ => false end.
 
 Definition ordinary (i : positive) := negb (mark_begins marks i || Pos.eqb i 88).
 
@@ -88,9 +125,9 @@ Definition unmarked_locals (s : stmt) :=
                     | Some _ => false | None => true end) (stmt_binders s).
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
-Definition tracing := inspect_code && record_sizes.
+Definition tracing := inspect_code && records.
 Definition call_number i := ordinary i && negb (pushing i && inspect_code) &&
   negb (Pos.eqb i 95 && tracing) && included i.
 
@@ -133,13 +170,16 @@ Fixpoint numbers (e : expr) : bool :=
   | EMember a _ | EArrow a _ | EUn _ a | ECast _ a => numbers a
   | EIndex a b | EBin _ a b | EAssign a b | EOpAssign _ a b => numbers a && numbers b
   | ECond c a b => numbers c && numbers a && numbers b
-  | ECall f es => numbers f && forallb numbers es && (if inspect_code then push_site f es else true) && (if tracing then size_site f es else true)
+  | ECall f es => numbers f && forallb numbers es && (if inspect_code then push_site f es else true) && (if tracing then size_check f es else true)
   | EBraced _ es | EList es => forallb numbers es
   | _ => true
   end
 with instructions (s : stmt) : bool :=
   match s with
-  | SSeq a b => instructions a && instructions b
+  | SSeq a b =>
+      if paired && inspect_code && pair_site a b then
+        match b with SSeq _ tail => instructions tail | _ => false end
+      else instructions a && instructions b
   | SBlock a => instructions a
   | SExpr e | SBind _ _ e | SReturn (Some e) => numbers e
   | SDecl _ _ i => init_ok i

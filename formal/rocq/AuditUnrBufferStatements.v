@@ -20,3 +20,7 @@ Print Assumptions NativeUnrBufferStatements.stays_at_sites.
 Print Assumptions NativeUnrBufferStatements.after_statements.
 Print Assumptions NativeUnrBufferStatements.checked_entries.
 Print Assumptions NativeUnrBufferStatements.body_in_scope.
+Print Assumptions NativeUnrBufferStatements.pair_shape.
+Print Assumptions NativeUnrBufferStatements.facts_scope.
+Print Assumptions NativeUnrBufferStatements.statements_and_tails.
+Print Assumptions NativeUnrBufferStatements.object_names.

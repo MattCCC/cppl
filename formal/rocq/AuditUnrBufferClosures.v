@@ -20,3 +20,4 @@ Print Assumptions NativeUnrBufferClosures.in_frames_step.
 Print Assumptions NativeUnrBufferClosures.frames_from.
 Print Assumptions NativeUnrBufferClosures.entry_reviewed.
 Print Assumptions NativeUnrBufferClosures.reserve_observed.
+Print Assumptions NativeUnrBufferClosures.in_frames_if.

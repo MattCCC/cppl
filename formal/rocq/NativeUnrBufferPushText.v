@@ -45,7 +45,7 @@ Proof.
 Qed.
 
 Section Inspection.
-Context {review : traversal} {watch : observation}.
+Context {review : traversal} {watch : monitor}.
 
 Lemma push_field : forall p f (k : rv -> L.prog rv), (forall r, safe_operand r -> respects (k r)) ->
   respects (L.sequel (Text.field_access false f (RLoc p)) k).
@@ -153,33 +153,50 @@ Proof.
   apply String.eqb_eq in A, F, M. subst. reflexivity.
 Qed.
 
-Lemma reserve_load : forall K r q k, (forall v, scoped K closed (k v)) ->
+Lemma measure_load : forall K r q k, separate r -> (forall v, scoped K closed (k v)) ->
   scoped K closed (Load (NativeCxxValue.member q F_facts)
     (fun v => L.observe MSize v (fun n => Invoke 95 [r;RVal n] k))).
 Proof.
-  intros K r q k Ret v.
+  intros K r q k Sep Ret v.
   change (scoped K (loaded (NativeCxxValue.member q F_facts) v)
     (L.given NativeUnrTarget.Library (size_of v) (fun n => Invoke 95 [r;RVal (VSize n)] k))).
   destruct (size_of v) as [n|] eqn:Size; [|exact I].
   split; [intros B; discriminate B|]. split; [discriminate|].
   apply calling_valid; [reflexivity|intros; reflexivity|intros _; discriminate|].
-  split; [|exact Ret]. intros _ _. exists q,r,n. exact (conj eq_refl (conj Size eq_refl)).
+  split; [|exact Ret]. intros _ _. split.
+  - exists q,r,n. exact (conj eq_refl (conj Size eq_refl)).
+  - intros recv arg E. injection E as <- _. exact Sep.
 Qed.
 
-Lemma reserve_operand : forall env r,
+Lemma measure_operand : forall env r, separate r ->
   respects (L.operands false (Text.roles_in (Text.drops_self env)
     (Text.rests kernel_names kernel_global kernel_layout kernel_tables check_scope env)
     (evaluate env) [count_argument])
     (Text.marked_method kernel_layout kernel_tables marks "FrameBuffer" "reserve" r)).
 Proof.
-  intros env r K k Ret.
+  intros env r Sep K k Ret.
   change (scoped K closed
     (Text.variable_named kernel_names kernel_global kernel_tables check_scope env "arithmetic"
       (fun a => Text.arrow (arrows kernel_tables) a
         (fun obj => Text.field_access false F_facts obj (fun b =>
           L.read b (fun v => L.observe MSize v (fun n => Invoke 95 [r;RVal n] k))))))).
   apply variable_scope. intro a. apply located_arrow. intro q.
-  exact (reserve_load K r q k Ret).
+  exact (measure_load K r q k Sep Ret).
 Qed.
 
 End Inspection.
+
+Section Ordinary.
+Context {review : traversal} {watch : observation}.
+Lemma reserve_load : forall K r q k, (forall v, scoped K closed (k v)) ->
+  scoped K closed (Load (NativeCxxValue.member q F_facts)
+    (fun v => L.observe MSize v (fun n => Invoke 95 [r;RVal n] k))).
+Proof. intros. apply measure_load; [exact I|assumption]. Qed.
+
+Lemma reserve_operand : forall env r,
+  respects (L.operands false (Text.roles_in (Text.drops_self env)
+    (Text.rests kernel_names kernel_global kernel_layout kernel_tables check_scope env)
+    (evaluate env) [count_argument])
+    (Text.marked_method kernel_layout kernel_tables marks "FrameBuffer" "reserve" r)).
+Proof. intros. apply measure_operand. exact I. Qed.
+End Ordinary.
