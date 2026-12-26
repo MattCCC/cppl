@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrScope NativeUnrAnswering NativeUnrBufferMachine NativeUnrBufferSource
   NativeUnrBufferHost NativeUnrBufferJoin NativeUnrKernelMembers NativeUnrBufferReply.
 From CppL Require NativeCxxLogic NativeKernelReachedTokens NativeUnrOpaque NativeUnrBufferBound.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope nat_scope.
 Module H := NativeUnrBufferHost.
@@ -53,7 +54,7 @@ Definition call_site (m : pending) : config :=
   Running (Invoke (p_index m) (p_args m) (p_next m)) (p_frames m)
     (view kernel_anatomy (p_held m) (p_store m)).
 Definition tracked (i : invocation) (p : pconfig) (d : drawing) : Prop :=
-  exists G, led i G d /\ accounts (held p) G.
+  exists G, led i G d /\ accounts (held p) G /\ tags (held p) (snd d).
 
 (* During a member the concrete trace contains its entire run so far.
    The notes identify the requests that actually ran, including on unwind. *)
@@ -153,7 +154,8 @@ Proof.
       - exact (proj1 (open_caller_supplied c0 im (proj1 Owed))).
       - exact (proj1 Owed). }
     destruct (NativeKernelReachedTokens.root_lookup a _ (in_map fst _ (a,c) I)) as [cl L]. exact (Bel a cl L).
-  - exists (O.Ghost (next (store_at i)) [] [(None,O.Shared)]). split; [constructor|]. intros a Fa. discriminate Fa.
+  - exists (O.Ghost (next (store_at i)) [] [(None,O.Shared)]). split; [constructor|].
+    split; [intros a Fa; discriminate Fa|]. intros a cl _ Fa. discriminate Fa.
 Qed.
 Lemma on_time : forall i y d, observes i y d -> count d = clock y.
 Proof. intros i y d (_ & _ & _ & Sn & _). exact (timed _ _ _ _ _ _ _ Sn). Qed.

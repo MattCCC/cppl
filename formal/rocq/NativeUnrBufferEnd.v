@@ -12,6 +12,7 @@ From CppL Require Import NativeUnrBufferClient NativeUnrBufferSimple.
 From Stdlib Require Import ListDec.
 From CppL Require Import NativeCxxHeapLogic NativeUnrBufferAnswers NativeUnrBufferIndex NativeUnrBufferBuild.
 From CppL Require NativeUnrRun NativeUnrBufferBound NativeUnrSource NativeUnrLibrary.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -107,7 +108,7 @@ Qed.
 Theorem end_certified : live_at_end -> handles 88.
 Proof.
   intros Live own args Shape. inversion Shape as [|p Wh| | | | ]; subst.
-  intros i sigma k K [[M c] A [B u] op q] G Owed Fit T Le Ac.
+  intros i sigma k K [[M c] A [B u] op q] G Owed Fit T Le Ac Tags.
   set (h := HStore (State M c) A (State B u) op q).
   set (m := Pending 88 [RLoc p] k K own h). set (E := allocator (environment i)).
   destruct (Live i sigma G p k K (view F own h) Owed Fit Le
@@ -129,9 +130,10 @@ Proof.
     rewrite death_marked. unfold h. rewrite (proj1 H). cbn [death Marks.mark_role].
     rewrite header_parts_header. reflexivity. }
   rewrite Eq in Run. refine (normal_return i sigma m gs [] _ (HVal VUnit) (RVal VUnit) (without own (root p)) _
-    _ Safe _ T' _ _).
+    _ Safe _ T' _ _ _).
   - unfold started_at. fold E. rewrite Joint. exact Run.
   - fold E. rewrite Joint. reflexivity.
+  - rewrite View. intros a cl' I X. exact (Tags a cl' I (proj2 (without_old _ _ _ X))).
   - destruct (unchanged_grants i sigma m G Le Ac (ltac:(vm_compute; reflexivity))) as (G' & Le' & A').
     exists G'. split; [exact Le'|]. intros x X. exact (A' x (proj2 (without_old _ _ _ X))).
   - rewrite View. apply end_back.

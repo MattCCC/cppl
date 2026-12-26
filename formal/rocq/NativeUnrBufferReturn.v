@@ -6,6 +6,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrHost NativeUnrEveryPlatform NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferLogic NativeUnrBufferHost
   NativeUnrBufferJoin NativeUnrKernelMembers NativeUnrBufferCalls NativeUnrBufferEndpoint NativeUnrBufferSteps.
 From CppL Require NativeUnrBufferBound.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
@@ -69,11 +70,11 @@ Lemma normal_return : forall i sigma m gs ns h r v own h',
   let E := allocator (environment i) in
   bruns E (kernel_buffer E) (started_at E m) gs ns (BStopped (Returned h r)) ->
   Forall defined gs -> j_back (joint_of (member E) m) h r = Some (v,own,h') ->
-  tidy E own h' -> restored i sigma m own ->
+  tidy E own h' -> tagged own (memory (view kernel_anatomy own h')) -> restored i sigma m own ->
   comes_back i (answers i m) (p_index m) (p_args m) (view kernel_anatomy (p_held m) (p_store m))
     (Returned (view kernel_anatomy own h') v) -> certified i sigma m.
 Proof.
-  intros i sigma m gs ns h r v own h' E Run Safe Hand T (G & Le & A) Back. subst E.
+  intros i sigma m gs ns h r v own h' E Run Safe Hand T Tags (G & Le & A) Back. subst E.
   right. split.
   - exists gs, ns, h, (Normal r). exact (conj Run Safe).
   - intros fs ms o R. cbv zeta. intros e z St. destruct (same_stop _ _ _ _ _ _ _ _ Run R) as (_ & _ & <-).
@@ -85,7 +86,7 @@ Proof.
     exists es, (sigma,Running (p_next m v) (p_frames m) (view kernel_anatomy own h')).
     split; [exact Ne|]. split; [exact C|]. split.
     + split; [split; [reflexivity | constructor; exact T]|]. split; [|exact I].
-      exists G'. split; [exact Le'|]. intros a Ow. rewrite Ob, Gr. exact (A a Ow).
+      exists G'. split; [exact Le'|]. split; [|exact Tags]. intros a Ow. rewrite Ob, Gr. exact (A a Ow).
     + right. intros z' Eq. cbv beta iota zeta delta [stepP advance ppace fst snd pstep pleave parranges] in Eq.
       rewrite Hand in Eq. injection Eq as <-. split.
       * pose proof (course_runs (environment i) enter open (answers i m) _ _ _ C) as Runs.

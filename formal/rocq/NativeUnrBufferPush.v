@@ -13,6 +13,7 @@ From CppL Require Import NativeCxxHeapLogic NativeUnrBufferReply NativeUnrBuffer
 From CppL Require Import NativeKernelFrameBuffer NativeUnrBufferEnd NativeUnrBufferFailure.
 From CppL Require Import NativeUnrBufferReserve NativeCxxLogic.
 From CppL Require NativeUnrRun NativeUnrBufferBound NativeUnrSource NativeUnrLibrary.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -168,7 +169,8 @@ Definition push_run (E P : platform) own h a arg (prog : (hrv -> bcommand) -> bc
     timing (next (client h)) ns h' res /\
     match res with
     | Normal r => r = HVal VUnit /\ append_at P own h a arg = Some (Returned (view F own h') (RVal VUnit))
-    | Thrown e => append_at P own h a arg = Some (Raised (view F own h') e)
+    | Thrown e => memory (view F own h') = memory (view F own h) /\
+        append_at P own h a arg = Some (Raised (view F own h') e)
     end.
 
 Lemma from_push : forall E P own h a arg prog t g data xs cap v arg',
@@ -186,8 +188,8 @@ Proof.
   destruct res as [r|e]; unfold pushed_agrees in Post.
   - destruct Post as (R & (data' & cap' & B & K) & Lib).
     split; [exact (conj K Names)|]. split; [exact When|]. split; [exact R|]. rewrite Eq. exact (Lib 0).
-  - destruct Post as (_ & K & _ & Lib). split; [exact (conj K Names)|]. split; [exact When|].
-    rewrite Eq. exact (Lib 0).
+  - destruct Post as (_ & K & Mem & Lib). split; [exact (conj K Names)|]. split; [exact When|].
+    split; [exact Mem|]. rewrite Eq. exact (Lib 0).
 Qed.
 
 Lemma made_settled : forall c v, settled kernel_layout (RClass c) (made_of (RClass c) v).
@@ -266,25 +268,33 @@ Proof.
     exact (conj Fl (conj Old (conj Pv (conj Cm (conj eq_refl I))))).
 Qed.
 
-(* The untyped heap relation by itself permits non-class element types.
-   The source proof must transport the class tag from the constructor. *)
-Definition class_at_push := forall i sigma G j arg d p k K s t xs,
-  owed i -> NativeUnrKernelMembers.fit (environment i) -> push j arg d ->
-  led i G (sigma,Running (Invoke j [RLoc p;arg] k) K s) -> object_place G p ->
-  fetch (memory s) p = Some (VVec t xs) -> exists c, t = RClass c.
+Lemma append_tagged : forall P own h j arg d a g c xs h',
+  push j arg d -> tagged own (memory (view F own h)) -> own a = true ->
+  lookup a (memory (view F own h)) = Some (Cell g (VVec (RClass c) xs)) ->
+  append_at P own h a arg = Some (Returned (view F own h') (RVal VUnit)) ->
+  tagged own (memory (view F own h')).
+Proof.
+  intros P own h j arg d a g c xs h' D Tags Ow L Ev. unfold append_at in Ev.
+  rewrite (library_push_back P _ _ _ _ _ _ _ L) in Ev.
+  destruct (serve _ _ _ _); [discriminate|].
+  destruct (X.into _ _ _ _ _ _) as [[s w| | |]|] eqn:Into; try discriminate.
+  rewrite (into_class_memory _ _ _ _ _ _ _ _ D Into) in Ev. cbn [memory] in Ev.
+  rewrite (assign_cell_bump _ _ _ _ _ L) in Ev. refine (tagged_return _ _ _ _ _ Ev _).
+  exact (tagged_update _ _ _ _ _ _ _ Tags Ow L).
+Qed.
 
-Theorem push_certified : class_at_push -> forall i sigma j arg d p k K own h G,
-  owed i -> NativeUnrKernelMembers.fit (environment i) -> push j arg d ->
+Theorem push_certified : forall i sigma j arg d p k K own h G,
+  push j arg d ->
   tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke j [RLoc p;arg] k) K (view F own h)) ->
-  accounts own G -> whole own p = true -> fair own d = true ->
+  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> fair own d = true ->
   certified i sigma (Pending j [RLoc p;arg] k K own h).
 Proof.
-  intros Classes i sigma j arg d p k K own h G Owed Fit D T Le A Wh Fair.
+  intros i sigma j arg d p k K own h G D T Le A Tags Wh Fair.
   set (m := Pending j [RLoc p;arg] k K own h). set (E := allocator (environment i)).
   destruct (held_cell E own h p T Wh) as [Missing|(t & g & data & xs & cap & B & Vec)].
   { apply lost_call. exact (push_missing i _ _ _ _ _ _ D Missing). }
-  pose proof (object_held own G p (fun a X => proj1 (A a X)) Wh) as Obj.
-  destruct (Classes i sigma G _ _ _ p k K _ _ _ Owed Fit D Le Obj Vec) as [c ->].
+  pose proof (proj1 (andb_prop _ _ Wh)) as Own.
+  destruct (tagged_class _ _ _ _ _ _ Tags Own (view_buffer E own _ _ _ _ _ _ _ Own B)) as [c ->].
   set (t := RClass c) in *. destruct (push_marked j arg d D) as (Mk & De & Nb).
   assert (Entry : policy (E,(sigma,invoked m)) = answers i m).
   { unfold policy, invoked, m. cbn [fst snd p_index p_args p_next p_frames p_held p_store].
@@ -320,19 +330,21 @@ Proof.
   destruct res as [r|x].
   - destruct Out as [-> Ev].
     refine (normal_return i sigma m gs ns h' (HVal VUnit) (RVal VUnit) own h'
-      Start Safe _ T' Rest (Back _ Ev)).
+      Start Safe _ T' (append_tagged P own h _ _ _ _ _ _ _ h' D Tags Ow
+        (view_buffer E own _ _ _ _ _ _ _ Ow B) Ev) Rest (Back _ Ev)).
     fold E. rewrite Joint. reflexivity.
-  - exact (raised_return i sigma m gs ns h' x Start Safe (proj2 Time) T' Rest (Back _ Out)).
+  - destruct Out as [Mem Ev]. refine (raised_return i sigma m gs ns h' x Start Safe (proj2 Time) T' _ Rest (Back _ Ev)).
+    cbn [m p_held]. rewrite Mem. exact Tags.
 Qed.
 
-Theorem after_push : class_at_push -> live_at_end -> stays -> m7 host.
+Theorem after_push : live_at_end -> stays -> m7 host.
 Proof.
-  intros Classes Live. apply (after_reserve Live).
+  intros Live. apply (after_reserve Live).
   - intros own args Shape. inversion Shape as [| | | |p q Wh Other| ]; subst.
-    intros i sigma k K h G Owed Fit T Le A.
-    exact (push_certified Classes i sigma _ _ _ p k K own h G Owed Fit (CopyArg q) T Le A Wh
+    intros i sigma k K h G _ _ T Le A Tags.
+    exact (push_certified i sigma _ _ _ p k K own h G (CopyArg q) T Le A Tags Wh
       (proj2 (negb_true_iff _) Other)).
   - intros own args Shape. inversion Shape as [| | | | |p v Wh]; subst.
-    intros i sigma k K h G Owed Fit T Le A.
-    exact (push_certified Classes i sigma _ _ _ p k K own h G Owed Fit (MoveArg v) T Le A Wh eq_refl).
+    intros i sigma k K h G _ _ T Le A Tags.
+    exact (push_certified i sigma _ _ _ p k K own h G (MoveArg v) T Le A Tags Wh eq_refl).
 Qed.

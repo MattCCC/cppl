@@ -8,6 +8,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrBufferSource NativeUnrBufferHost NativeUnrBufferJoin NativeUnrKernelMembers
   NativeUnrBufferCalls NativeUnrBufferEndpoint.
 From CppL Require NativeUnrRun NativeUnrOpaque NativeUnrMarks NativeUnrBufferBound.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
@@ -101,7 +102,7 @@ Proof.
   intros i sigma p d e z Out (_ & Owed & Fit & Sn & Tr) St.
   set (E := allocator (environment i)) in *.
   assert (T : tracked i p d) by (destruct p; try discriminate Out; exact Tr).
-  destruct T as (G & Le & A).
+  destruct T as (G & Le & A & Tags).
   destruct (strayb join (held p) (snd d)) eqn:S.
   { apply doomed_here; [exact Owed | exact Fit | exact (stray_amiss i _ _ _ _ A Le S)]. }
   assert (Calls : outside_calls (held p) (snd d)).
@@ -125,7 +126,10 @@ Proof.
     assert (T : tracked i q d').
     { exists (ghosted G (snd d)). split.
       - exact (LedNext i G d _ a d' Le Pace).
-      - intros b Hb. exact (accounts_step _ _ _ A Calls b (proj1 Cells b Hb)). }
+      - split; [intros b Hb; exact (accounts_step _ _ _ A Calls b (proj1 Cells b Hb))|].
+        refine (tags_sub _ _ _ _ (proj1 Cells)). unfold stepping, pace in Pace.
+        destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:St; [|discriminate Pace].
+        injection Pace as <- <-. exact (tags_client _ _ _ _ _ _ _ (proj2 Sn) Out S Tags St). }
     destruct q; [exact T | exact T | exact (False_rect _ (proj2 Cells)) | exact T].
 Qed.
 
@@ -143,7 +147,7 @@ Definition certified (i : invocation) (sigma : nat -> nat) (m : pending) :=
 Definition members := forall i sigma m G,
   owed i -> fit (environment i) -> tidy (allocator (environment i)) (p_held m) (p_store m) ->
   led i G (sigma,call_site m) -> accounts (p_held m) G ->
-  join (p_held m) (p_index m) (p_args m) = JMember -> certified i sigma m.
+  tags (p_held m) (call_site m) -> join (p_held m) (p_index m) (p_args m) = JMember -> certified i sigma m.
 
 Lemma entry_step : members -> forall i sigma m d e z,
   join (p_held m) (p_index m) (p_args m) = JMember ->
@@ -151,9 +155,9 @@ Lemma entry_step : members -> forall i sigma m d e z,
   stepP (allocator (environment i),(sigma,invoked m)) = Some (e,z) ->
   follows i (allocator (environment i),(sigma,invoked m)) d e z.
 Proof.
-  intros All i sigma m [tau x] e z J (_ & Owed & Fit & [Es Sn] & G & Le & A) St.
+  intros All i sigma m [tau x] e z J (_ & Owed & Fit & [Es Sn] & G & Le & A & Tags) St.
   cbn [fst snd] in Es, Sn. subst tau. unfold invoked in Sn. inversion Sn as [c K own h T| | |]; subst.
-  destruct (All i sigma m G Owed Fit T Le A J) as [Bad|[Ends Back]].
+  destruct (All i sigma m G Owed Fit T Le A Tags J) as [Bad|[Ends Back]].
   { exact (doomed_here i _ _ e z Owed Fit Bad). }
   unfold stepP, advance, ppace in St. cbn [fst snd invoked pstep pperform parranges] in St.
   rewrite J in St. injection St as <- <-.

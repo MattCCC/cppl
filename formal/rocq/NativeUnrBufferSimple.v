@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrBufferJoin NativeUnrKernelMembers NativeUnrBufferCalls NativeUnrBufferEndpoint
   NativeUnrBufferSteps NativeUnrBufferReturn NativeUnrBufferSize.
 From CppL Require NativeUnrRun NativeUnrBufferBound NativeUnrSource NativeUnrLibrary.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -101,9 +102,9 @@ Qed.
 
 Theorem simple_certified : forall i sigma j mk d p k K own h G, simple j mk d ->
   tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke j [RLoc p] k) K (view F own h)) ->
-  accounts own G -> whole own p = true -> certified i sigma (Pending j [RLoc p] k K own h).
+  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> certified i sigma (Pending j [RLoc p] k K own h).
 Proof.
-  intros i sigma j mk d p k K own h G D T Le A W.
+  intros i sigma j mk d p k K own h G D T Le A Tags W.
   set (m := Pending j [RLoc p] k K own h). set (E := allocator (environment i)).
   destruct (simple_marked _ _ _ D) as (Mk & De & Nb).
   destruct (held_cell E own h p T W) as [Missing|(t & g & data & xs & cap & B & Vec)].
@@ -126,9 +127,20 @@ Proof.
       (fun h' r => option_map (fun v => (v,own,h')) (handed (root p) g data (List.length xs) r))).
   { unfold joint_of, m. cbn [p_held p_store p_index p_args]. unfold member.
     rewrite Mk, (proj1 B). destruct D; cbn [Marks.mark_role]; rewrite header_parts_header, Nat2Z.id; reflexivity. }
-  refine (normal_return i sigma m gs ns h' r v own h' _ Safe _ T' _ (Back _ _ Ev)).
+  refine (normal_return i sigma m gs ns h' r v own h' _ Safe _ T' _ _ (Back _ _ Ev)).
   - unfold started_at. fold E. rewrite Joint. exact Run.
   - fold E. rewrite Joint. cbn [j_back]. rewrite Hand. reflexivity.
+  - pose proof (view_buffer E own _ _ _ _ _ _ _ Ow B) as L.
+    set (P := replying (environment i) (answers i m)) in *.
+    destruct D; cbn [operation_of] in Ev; fold P in Ev.
+    + unfold X.chain in Ev. rewrite (library_span P _ _ _ _ _ 0 L) in Ev.
+      exact (tagged_return _ _ _ _ _ Ev Tags).
+    + destruct xs as [|x xs].
+      * rewrite (library_pop_back_empty P _ _ _ _ 0 L) in Ev. discriminate.
+      * rewrite (library_pop_back P _ _ _ _ _ _ 0 L) in Ev. refine (tagged_return _ _ _ _ _ Ev _).
+        exact (tagged_update _ _ _ _ _ _ _ Tags Ow L).
+    + rewrite (library_clear P _ _ _ _ _ 0 L) in Ev. refine (tagged_return _ _ _ _ _ Ev _).
+      exact (tagged_update _ _ _ _ _ _ _ Tags Ow L).
   - exact (unchanged_grants i sigma m G Le A Nb).
 Qed.
 
@@ -167,14 +179,14 @@ Qed.
 
 Definition outstanding := forall i sigma m G, remaining (p_held m) (p_index m) (p_args m) ->
   owed i -> fit (environment i) -> tidy (allocator (environment i)) (p_held m) (p_store m) ->
-  led i G (sigma,call_site m) -> accounts (p_held m) G -> certified i sigma m.
+  led i G (sigma,call_site m) -> accounts (p_held m) G -> tags (p_held m) (call_site m) -> certified i sigma m.
 
 Theorem dispatch : outstanding -> other_members.
 Proof.
-  intros Rest i sigma [j args k K own h] G Ne Owed Fit T Le A J.
+  intros Rest i sigma [j args k K own h] G Ne Owed Fit T Le A Tags J.
   destruct (classified own j args Ne J) as [R|(mk & d & p & D & -> & Wh)].
-  - exact (Rest i sigma (Pending j args k K own h) G R Owed Fit T Le A).
-  - exact (simple_certified i sigma j mk d p k K own h G D T Le A Wh).
+  - exact (Rest i sigma (Pending j args k K own h) G R Owed Fit T Le A Tags).
+  - exact (simple_certified i sigma j mk d p k K own h G D T Le A Tags Wh).
 Qed.
 Theorem after_simple : outstanding -> stays -> m7 host.
 Proof. intros Rest. exact (after_size (dispatch Rest)). Qed.

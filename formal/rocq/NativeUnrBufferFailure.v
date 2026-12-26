@@ -12,6 +12,7 @@ From CppL Require Import NativeUnrBufferClient NativeUnrBufferSimple.
 From CppL Require Import NativeCxxHeapLogic NativeUnrBufferReply NativeUnrBufferIndex.
 From CppL Require Import NativeUnrAdaptive.
 From CppL Require NativeUnrRun NativeUnrBufferBound NativeUnrSource NativeUnrLibrary.
+From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -61,11 +62,12 @@ Lemma raised_return : forall i sigma m gs ns h x,
   bruns E (kernel_buffer E) (started_at E m) gs ns (BStopped (Raised h x)) ->
   Forall defined gs ->
   (storage_failure x = true -> denied (next (client (p_store m))) (next (client h)) ns x) ->
-  tidy E (p_held m) h -> restored i sigma m (p_held m) ->
+  tidy E (p_held m) h -> tagged (p_held m) (memory (view F (p_held m) h)) ->
+  restored i sigma m (p_held m) ->
   comes_back i (answers i m) (p_index m) (p_args m) (view F (p_held m) (p_store m))
     (Raised (view F (p_held m) h) x) -> certified i sigma m.
 Proof.
-  intros i sigma m gs ns h x E Run Safe Denied T (G & Le & A) Back. subst E.
+  intros i sigma m gs ns h x E Run Safe Denied T Tags (G & Le & A) Back. subst E.
   right. split.
   - exists gs, ns, h, (Thrown x). exact (conj Run Safe).
   - intros fs ms o R. cbv zeta. intros e z St. destruct (same_stop _ _ _ _ _ _ _ _ Run R) as (_ & _ & <-).
@@ -75,7 +77,7 @@ Proof.
     exists es, (sigma,Unwound x (p_frames m) (view F (p_held m) h)).
     split; [exact Ne|]. split; [exact C|]. split.
     + split; [split; [reflexivity | constructor; exact T]|]. split; [|exact I].
-      exists G'. split; [exact Le'|]. intros a Ow. rewrite Ob, Gr. exact (A a Ow).
+      exists G'. split; [exact Le'|]. split; [|exact Tags]. intros a Ow. rewrite Ob, Gr. exact (A a Ow).
     + right. intros z' Eq. cbv beta iota zeta delta [stepP advance ppace fst snd pstep pleave parranges] in Eq.
       injection Eq as <-. split.
       * pose proof (course_runs (environment i) enter open (answers i m) _ _ _ C) as Runs.
