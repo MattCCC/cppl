@@ -74,7 +74,7 @@ reseal() {
             if (variant == "removed") next
             if (variant == "identity" || variant == "hash" || (variant == "value" && (field == "build" || field == "verifier"))) $2 = flip($2)
             else if (variant == "symbol") $2 = $2 "x"
-            else if (variant == "version") $2 = "6"
+            else if (variant == "version") $2 = "7"
             else if (variant == "path") $3 = $3 ".moved"
             else if (variant == "value" && field == "name") $2 = "renamed"
             else if (variant == "value" && field == "contract") $2 = "reworded"
@@ -136,7 +136,7 @@ while IFS='|' read -r entry field variant outcome; do
     edits=$((edits + 1))
     case_run edit "$entry" "$field" "$variant" "$outcome" "edits/$edits"
 done <<'EDITS'
--|cppl-verification-interface|version|it is format version '6', and this compiler reads only version 5
+-|cppl-verification-interface|version|it is format version '7', and this compiler reads only version 6
 -|compiler|value|it was produced by another C++L compiler version
 -|build|value|accepted
 -|semantics|value|it was verified under other verification semantics

@@ -83,6 +83,11 @@ in_standard() {
     }
     ./ordered.bin || fail "the program linked in another order did not run ($standard)"
     [ ! -s ordered.out ] || fail "a command without a trust report printed: $(cat ordered.out)"
+    # An assembler input also writes an object, but has no C++ source
+    # snapshot. It must not shift the comparison to the wrong unit.
+    printf '.text\n' > empty.s
+    "$CPPL" "-std=$standard" empty.s client.cpp relay.o bounded.o "${imports[@]}" -o assembly.bin
+    ./assembly.bin || fail "assembly before the client changed the program ($standard)"
     for object in client.o twice.o; do
         [ ! -e "$object" ] || fail "a command that links left $object behind"
     done

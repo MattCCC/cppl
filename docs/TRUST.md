@@ -3896,8 +3896,10 @@ physical byte offset in the analysis buffer for each validation. Both enter
 the result identity (RUNTIMECHECK-015). A repeated path to one expression
 contributes one site. Two expressions with equal presumed coordinates under
 `#line` contribute two. A caller carries each origin unchanged across
-unit boundaries. The predicate text remains for display. Versions 1 to 4
-are refused.
+unit boundaries. The predicate text remains for display.
+
+Format version 6 records external definitions by native symbol for comparison
+at a link (31.2). Versions 1 to 5 lack those records and are refused.
 
 ## 31.2 Binding evidence to the implementation
 
@@ -3967,7 +3969,15 @@ the driver also compares their external definitions before issuing the
 link report. This uses the same Clang IR comparison and limits as the
 profile check in section 37.1 (`shared_definitions.cpp`). It can compare
 copies in those sources even if a later optimization removes them.
-Interface format 5 does not carry these comparisons across commands.
+The interface of each separately compiled unit records the digest of
+each such definition, including the sets of callees and handler digests
+for unwinding. A definition the reader cannot compare is recorded with
+`-`. A second definition of that symbol prevents validation. A library
+carries the union of its checked units' definitions. The driver checks
+agreement among the imported interfaces and the units it compiles
+together before reporting validation. This depends on the producer
+recording every relevant definition. A body absent from Clang's IR or
+in a file without an interface provides no digest for comparison.
 
 A command with imported interfaces that compiles and links in one step
 runs the same validation on its compiled objects, in the original input

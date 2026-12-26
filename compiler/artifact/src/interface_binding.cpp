@@ -86,6 +86,20 @@ std::expected<std::string, std::string> binding_text(const Interface& recorded) 
     for (const std::string& object : objects) {
         text += object + "\n";
     }
+    if (recorded.definitions.size() > kMaxDefinitions) {
+        return std::unexpected("too many definitions");
+    }
+    std::vector<std::string> definitions;
+    for (const auto& [symbol, meaning] : recorded.definitions) {
+        if (symbol.empty()) {
+            return std::unexpected("a definition has no symbol");
+        }
+        definitions.push_back("definition " + encode(symbol) + " " + (meaning ? meaning->to_hex() : "-"));
+    }
+    std::ranges::sort(definitions);
+    for (const std::string& definition : definitions) {
+        text += definition + "\n";
+    }
     if (std::ranges::any_of(recorded.relies, [](const Dependency& record) { return record.symbol.empty(); })) {
         return std::unexpected("a record relied on has no symbol");
     }
@@ -139,6 +153,39 @@ std::expected<void, ParseError> parse_binding(Parser& parser, Interface& recorde
         return std::unexpected(ParseError{*problem, 0});
     }
 
+    previous = {};
+    while (true) {
+        auto line = parser.take_if("definition", 2);
+        if (!line) {
+            return std::unexpected(line.error());
+        }
+        if (!line->has_value()) {
+            break;
+        }
+        const Line& definition = **line;
+        if (recorded.definitions.size() == kMaxDefinitions) {
+            return malformed("too many definitions", definition);
+        }
+        if (auto ordered = in_order(previous, definition, "definitions"); !ordered) {
+            return std::unexpected(ordered.error());
+        }
+        previous = definition.text;
+        auto symbol = text_field(definition, 1);
+        if (!symbol) {
+            return std::unexpected(symbol.error());
+        }
+        std::optional<source::Digest> meaning;
+        if (definition.fields[2] != "-") {
+            auto digest = digest_field(definition, 2);
+            if (!digest) {
+                return std::unexpected(digest.error());
+            }
+            meaning = *digest;
+        }
+        if (!recorded.definitions.emplace(std::move(*symbol), meaning).second) {
+            return malformed("a symbol has two definitions", definition);
+        }
+    }
     previous = {};
     while (true) {
         auto line = parser.take_if("relies", 2);

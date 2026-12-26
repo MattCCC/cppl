@@ -355,9 +355,22 @@ int run_one_step_link(const Options& options, const RuntimePrograms& replacement
             continue;
         }
         const auto records = relies.find(index);
-        compiled.push_back(
-            CompiledInput{link.positional[slot], options.arguments[index],
-                          records == relies.end() ? std::vector<artifact::Dependency>{} : records->second});
+        // Assembly and IR inputs can produce objects too, without a
+        // preprocessed C++ program. They occupy no slot in programs.
+        artifact::Definitions definitions;
+        const auto source = std::ranges::find(options.inputs, index, &Input::argument_index);
+        if (source != options.inputs.end()) {
+            const auto position = static_cast<std::size_t>(source - options.inputs.begin());
+            auto unit = unit_definitions(options, position, programs, scratch, target);
+            if (!unit) {
+                std::cerr << "cppl: error: " << unit.error() << "\n";
+                return 1;
+            }
+            definitions = std::move(*unit);
+        }
+        compiled.push_back(CompiledInput{
+            link.positional[slot], options.arguments[index],
+            records == relies.end() ? std::vector<artifact::Dependency>{} : records->second, std::move(definitions)});
     }
 
     const Stage stage{"validating and linking what was compiled"};
@@ -365,13 +378,6 @@ int run_one_step_link(const Options& options, const RuntimePrograms& replacement
     const std::optional<LinkBinding> binding = validate_or_report(link, symbols, compiled);
     if (!binding.has_value()) {
         return 1;
-    }
-    // Profiles have already checked these definitions before deciding the claim.
-    if (!summary.memory_safety) {
-        if (const auto problem = shared_definition_problem(options, programs, scratch, target)) {
-            std::cerr << "cppl: error: " << *problem << "\n";
-            return 1;
-        }
     }
     const auto loaded = std::ranges::count_if(binding->records, &BoundRecord::shared);
     summary.link = LinkValidation{binding->records.size(), binding->relied, static_cast<std::size_t>(loaded)};

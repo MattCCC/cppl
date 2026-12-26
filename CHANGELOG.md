@@ -13,7 +13,9 @@ specification and the kernel calculus through the RFCs below. The specification
 and grammar remain open to changes until release. The
 kernel is `cppl-kernel-0.18.0`, the formal core `cppl-core-0.18.0` and the verification
 semantics `cppl-verification-29`. The compiler rejects older interfaces and
-ignores older proof-cache entries. Interface format 5 records the originating
+ignores older proof-cache entries. Interface format 6 records definitions
+for comparison across translation units. Rebuild interfaces before linking.
+It preserves the originating
 function and physical call offset for each runtime validation. Distinct calls
 that share a location through `#line` remain distinct in imported contracts.
 

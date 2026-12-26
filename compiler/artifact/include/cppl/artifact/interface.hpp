@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -56,7 +57,9 @@ inline constexpr std::string_view kMagic = "cppl-verification-interface";
 // none carries nothing of it.
 // Version 5 distinguishes validation expressions with the same presumed
 // location and refinement, even across imports (RUNTIMECHECK-015).
-inline constexpr std::uint32_t kFormatVersion = 5;
+// Version 6 includes the definitions Clang may coalesce across units, even
+// where the final object omits an inlined copy (BIND-005, BIND-006).
+inline constexpr std::uint32_t kFormatVersion = 6;
 
 // Bounds on what a reader accepts and a writer produces. A reader never scans or
 // allocates past them, whatever the input claims.
@@ -67,6 +70,7 @@ inline constexpr std::size_t kMaxSources = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxFlags = std::size_t{1} << 12U;
 inline constexpr std::size_t kMaxEntryItems = std::size_t{1} << 14U;
 inline constexpr std::size_t kMaxObjects = std::size_t{1} << 16U;
+inline constexpr std::size_t kMaxDefinitions = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxRelies = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxSafetyItems = std::size_t{1} << 16U;
 // The claims of laws, each counted once for every law that it is the claim of.
@@ -327,6 +331,10 @@ struct MemorySafetyRecord {
     friend bool operator==(const MemorySafetyRecord&, const MemorySafetyRecord&) = default;
 };
 
+// Native symbol to the meaning of its definition. A missing digest
+// records a definition whose agreement with another cannot be checked.
+using Definitions = std::map<std::string, std::optional<source::Digest>>;
+
 struct Interface {
     Configuration configuration;
     std::string unit; // the producing unit's main input, absolute; a library's path for a library
@@ -337,6 +345,7 @@ struct Interface {
     // was built from (SPEC.md BIND-001, BIND-002). Every entry's `object` is one
     // of them.
     std::vector<BoundFile> objects;
+    Definitions definitions;
     // Every record of another interface a claim of the unit, or of a unit of
     // the library, rests on, directly or through the records it rests on: what
     // a link of what this interface describes must bind too (SPEC.md BIND-004).

@@ -1,4 +1,4 @@
-cppl-verification-interface 5
+cppl-verification-interface 6
 compiler 0.0.1
 build 2045b830beb9090694d5730c1cdb8ff6d29e8d60594f5b993185148f2544bd4c
 semantics cppl-verification-3
@@ -28,4 +28,4 @@ unsafe 12 5 /work/src/clamp.cpp
 runtime 20 9 /work/src/clamp.cpp Small (self%20<%204) c:@F@clamp4#i# 305
 depends e81d3b0e9d82feaaf5f6e55bdff24731d7eee08632ffa63801e6397290c5d20a c:@F@helper#i#
 end
-checksum 49183c26458ee5d2716d683b13d04353524686d16dd54bbe84b261e4b41105aa
+checksum 223322ac5ad4864ca6f81dcaa9704dbc13006821fefab05ab6e1f21282d9d3bc

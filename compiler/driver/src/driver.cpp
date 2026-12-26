@@ -818,6 +818,13 @@ int run_driver(int argc, const char* const* argv) {
             return fail_with(1);
         }
         recorded.sources = std::move(*sources);
+        auto definitions = detail::unit_definitions(options, 0, programs, scratch.path(), target);
+        if (!definitions) {
+            std::cerr << "cppl: error: cannot write verification interface '" << options.emit_interface
+                      << "': " << definitions.error() << "\n";
+            return fail_with(1);
+        }
+        recorded.definitions = std::move(*definitions);
         recorded.entries = std::move(exported);
         obligations::record_exported(recorded, std::move(laws));
         recorded.relies = std::move(relies);

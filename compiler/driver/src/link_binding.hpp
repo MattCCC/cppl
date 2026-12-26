@@ -75,6 +75,7 @@ struct CompiledInput {
     std::size_t argument = 0;
     std::string source;
     std::vector<artifact::Dependency> relies;
+    artifact::Definitions definitions;
 };
 
 // An input a link names as a file, as validation read it.

@@ -92,7 +92,7 @@ implementation:
     - compiler/driver/src/trust_report.cpp
 
 interactions:
-  - the verification-interface format, version 5
+  - the verification-interface format, version 6
   - the record identity, which covers the native symbol and not the object
   - inline functions, template instantiations, weak and indirect definitions, which are not recorded, in ELF, Mach-O and COFF objects alike
   - static and shared libraries the native toolchain builds, unchanged, and the archive formats it writes
@@ -136,7 +136,8 @@ required_test_categories:
   - a rebuilt object, another object in its place, the object replaced after binding, the object not linked
   - a missing binding, directly and through a third unit
   - a symbol the bound object does not define
-  - a tampered interface; an interface of format version 3
+  - a tampered interface and obsolete interfaces through format version 5
+  - conflicting inline definitions across separate compiles and mixed source and object links
   - another input defining a bound symbol, which the native linker accepts
   - a response file and an input that is not a native file
   - an interface for a command writing no object or linking what it compiles

@@ -8,6 +8,7 @@
 #include "cppl/source/digest.hpp"
 #include "interface_io.hpp"
 #include "native_files.hpp"
+#include "shared_definitions.hpp"
 
 #include <algorithm>
 #include <array>
@@ -608,6 +609,17 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
     }
     if (const auto problem = strong_replacement(*inputs)) {
         return std::unexpected(std::vector<std::string>{*problem});
+    }
+    DefinitionIndex definitions;
+    for (const BoundInterface& bound : binding.interfaces) {
+        if (auto problem = definitions.include(bound.origin, bound.recorded.definitions)) {
+            return std::unexpected(std::vector<std::string>{*problem});
+        }
+    }
+    for (const CompiledInput& unit : compiled) {
+        if (auto problem = definitions.include(unit.source, unit.definitions)) {
+            return std::unexpected(std::vector<std::string>{*problem});
+        }
     }
     return binding;
 }

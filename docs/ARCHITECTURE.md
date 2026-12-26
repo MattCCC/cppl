@@ -3009,8 +3009,10 @@ producing unit, --cppl-emit-interface=<file>
                 native symbol Clang gives its function, dropping an entry the
                 object does not define once as code (read by the recorded
                 llvm-nm, driver/src/native_files.cpp), names the records the
-                unit's claims rest on (driver/src/link_binding.cpp), and writes
-                the canonical text (compiler/artifact, format version 5)
+                unit's claims rest on (driver/src/link_binding.cpp), records
+                external definitions for comparison across units
+                (driver/src/shared_definitions.cpp), and writes
+                the canonical text (compiler/artifact, format version 6)
                 atomically; a unit that fails removes an interface it left
                 before
 build           cmake/ComputeVerifierSemantics.cmake digests every source of the
@@ -3021,7 +3023,7 @@ build           cmake/ComputeVerifierSemantics.cmake digests every source of the
                 not (tests/architecture/verifier_semantics.sh)
 consuming unit, --cppl-import-interface=<file>...
   driver        reads each file strictly (compiler/artifact: canonical text,
-                bounded, checksummed, of format version 5), refuses one of
+                bounded, checksummed, of format version 6), refuses one of
                 another configuration or a stale one, one naming a library model
                 this compiler does not have (known_library_model), conflicting
                 records of one function and records whose dependencies are not

@@ -249,6 +249,8 @@ std::expected<LibraryInterface, std::string> bind_library(const LibraryOutput& o
     for (const BoundInterface* unit : units->units) {
         relies.insert(relies.end(), unit->recorded.relies.begin(), unit->recorded.relies.end());
         interfaces.push_back(&unit->recorded);
+        // validate_link has checked agreement for every repeated symbol.
+        recorded.definitions.insert(unit->recorded.definitions.begin(), unit->recorded.definitions.end());
         for (const artifact::Entry& entry : unit->recorded.entries) {
             held.emplace(entry.symbol, artifact::identify(entry).to_hex());
             artifact::Entry kept = entry;

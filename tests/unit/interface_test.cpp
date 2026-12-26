@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -352,13 +353,34 @@ CPPL_TEST(a_truncated_interface_is_refused) {
     expect_refused("", "not a C++L verification interface");
 }
 
+// SPEC: BIND-005, BIND-006
+CPPL_TEST(definitions_are_canonical_and_unique_by_symbol) {
+    auto recorded = sample();
+    const auto digest = hash_bytes("meaning");
+    recorded.definitions = {{"a b", digest}, {"y", std::nullopt}};
+    const auto text = text_of(recorded);
+    const auto read = artifact::parse(text);
+    CPPL_CHECK(read.has_value());
+    CPPL_CHECK(read->definitions == recorded.definitions);
+    const auto body = body_of(text);
+    const auto known = "definition a%20b " + digest.to_hex() + "\n";
+    const std::string unknown = "definition y -\n";
+    expect_refused(resealed(replaced(body, known + unknown, unknown + known)), "definitions are not in");
+    expect_refused(resealed(replaced(body, unknown, unknown + "definition y " + digest.to_hex() + "\n")),
+                   "a symbol has two definitions");
+    expect_refused(resealed(replaced(body, known, "definition a 0\n")), "malformed digest");
+    expect_refused(resealed(replaced(body, known, "definition %GG -\n")), "not canonically encoded");
+    recorded.definitions.emplace("", digest);
+    CPPL_CHECK(!artifact::serialize(recorded));
+}
+
 // SPEC: TUBOUND-005
 CPPL_TEST(another_format_or_version_is_named_as_such) {
     const std::string body = body_of(text_of(sample()));
-    CPPL_CHECK(body.starts_with("cppl-verification-interface 5\n"));
-    expect_refused(resealed(replaced(body, "cppl-verification-interface 5", "cppl-verification-interface 6")),
-                   "format version '6'");
-    expect_refused(resealed(replaced(body, "cppl-verification-interface 5", "some-other-format 5")),
+    CPPL_CHECK(body.starts_with("cppl-verification-interface 6\n"));
+    expect_refused(resealed(replaced(body, "cppl-verification-interface 6", "cppl-verification-interface 7")),
+                   "format version '7'");
+    expect_refused(resealed(replaced(body, "cppl-verification-interface 6", "some-other-format 6")),
                    "not a C++L verification interface");
     // Version 1 recorded no models, and version 2 no runtime validation sites,
     // so their entries could not say whether a contract rested on one: each is
@@ -372,12 +394,15 @@ CPPL_TEST(another_format_or_version_is_named_as_such) {
         }
         return text;
     };
+    // Version 5 had no definitions to compare at a link.
+    expect_refused(resealed(replaced(body, "cppl-verification-interface 6", "cppl-verification-interface 5")),
+                   "it is format version '5', and this compiler reads only version 6");
     // Version 4 merged physically distinct validation sites under #line.
     const auto version_four =
-        replaced(replaced(replaced(body, "cppl-verification-interface 5", "cppl-verification-interface 4"),
+        replaced(replaced(replaced(body, "cppl-verification-interface 6", "cppl-verification-interface 4"),
                           " c:@F@clamp4#i# 305\n", "\n"),
                  " c:@F@clamp4#i# 280\n", "\n");
-    expect_refused(resealed(version_four), "it is format version '4', and this compiler reads only version 5");
+    expect_refused(resealed(version_four), "it is format version '4', and this compiler reads only version 6");
     // Version 3 bound no record to the implementation it describes, so
     // nothing could check that the code linked is the code proven (SPEC.md
     // BIND-001).
@@ -386,13 +411,13 @@ CPPL_TEST(another_format_or_version_is_named_as_such) {
                         "linkage"),
                 "object"),
         "relies");
-    expect_refused(resealed(version_three), "it is format version '3', and this compiler reads only version 5");
+    expect_refused(resealed(version_three), "it is format version '3', and this compiler reads only version 6");
     const std::string version_two =
         without(replaced(version_three, "cppl-verification-interface 3", "cppl-verification-interface 2"), "runtime");
-    expect_refused(resealed(version_two), "it is format version '2', and this compiler reads only version 5");
+    expect_refused(resealed(version_two), "it is format version '2', and this compiler reads only version 6");
     const std::string version_one =
         without(replaced(version_two, "cppl-verification-interface 2", "cppl-verification-interface 1"), "model");
-    expect_refused(resealed(version_one), "it is format version '1', and this compiler reads only version 5");
+    expect_refused(resealed(version_one), "it is format version '1', and this compiler reads only version 6");
     expect_refused("\x7f"
                    "ELF",
                    "not a C++L verification interface");

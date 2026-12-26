@@ -14,9 +14,35 @@ for standard in c++17 c++20 c++23 c++26; do
     flags=("-std=$standard" --cppl-trust-report)
     "$cppl" "-std=$standard" -c "$2/link_binding/replaceable.cpp" -o unrelated.o \
         --cppl-emit-interface=unrelated.cppli
-    "$cppl" "-std=$standard" -c "$fixtures/shared_body.cpp" -o body.o --cppl-emit-evidence=body.ev
+    "$cppl" "-std=$standard" -O0 -c "$fixtures/shared_body.cpp" -o body.o --cppl-emit-evidence=body.ev \
+        --cppl-emit-interface=body.cppli
     "$recheck" body.ev > body.rechecked
     grep -Eq ' 0 trusted, 0 rejected of [1-9][0-9]* obligations' body.rechecked
+    grep -Eq '^definition .*part.* [a-f0-9]{64}$' body.cppli
+    "$cppl" "-std=$standard" -O2 -c "$fixtures/shared_main.cpp" -o main.o --cppl-emit-interface=main.cppli
+    "$cppl" "-std=$standard" -O2 -DDIFFERENT_BODY -c "$fixtures/shared_main.cpp" -o other.o \
+        --cppl-emit-interface=other.cppli
+    body=(--cppl-import-interface=body.cppli body.o)
+    other=(--cppl-import-interface=other.cppli other.o)
+    "$cppl" "${body[@]}" --cppl-import-interface=main.cppli main.o -o separate
+    ./separate
+    "$cppl" "-std=$standard" -O2 "${body[@]}" "$fixtures/shared_main.cpp" -o mixed
+    ./mixed
+    for mode in separate reverse mixed; do
+        case "$mode" in
+            separate) inputs=("${body[@]}" "${other[@]}") ;;
+            reverse) inputs=("${other[@]}" "${body[@]}") ;;
+            mixed) inputs=("-std=$standard" -O2 -DDIFFERENT_BODY "${body[@]}" "$fixtures/shared_main.cpp") ;;
+        esac
+        if "$cppl" --cppl-trust-report "${inputs[@]}" -o wrong > wrong.report 2> wrong.err; then
+            echo "accepted conflicting definitions in $mode $standard" >&2
+            exit 1
+        fi
+        test ! -e wrong
+        ! grep -q 'Implementation binding: *validated' wrong.report || exit 1
+        grep -q 'cannot establish a common implementation.*part' wrong.err || { cat wrong.err >&2; exit 1; }
+        grep -q 'body.cppli' wrong.err
+    done
     for mode in direct imported; do
         if [ "$mode" = imported ]; then
             flags+=(--cppl-import-interface=unrelated.cppli unrelated.o)
