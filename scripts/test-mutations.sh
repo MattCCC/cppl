@@ -1884,6 +1884,8 @@ operand-order-early	clang/src/operand_orders.cpp	if (earlier && owes(operands[in
 operand-order-selection	clang/src/selections.cpp	early_operands(selecting, chosen_arms, signature.cxx17_or_later)	(static_cast<void>(selecting), std::vector<EarlyOperand>{})	^negative_operand_orders$
 operand-order-declarator	clang/src/declarations.cpp	if (declared.size() > 1) {	if (false && declared.size() > 1) {	^negative_operand_orders$
 operand-order-index	clang/src/nested_calls.cpp	|| !may_not_return(computed)	|| true	^negative_operand_orders$
+operand-order-call-body	clang/src/operand_orders.cpp	if (may_not_return(node)) {	if (steps_[index].kind != EffectEvent::Kind::Closure && may_not_return(node)) {	^negative_operand_orders$
+operand-order-snapshot	clang/src/returning_calls.cpp	if (entry_marker(function)) {	if (false && entry_marker(function)) {	^negative_entry_values_adversarial$
 operand-order-pruning	compiler/elaboration/src/elaborate_expressions.cpp	shown_ && !order && std::ranges::all_of(edge->sites	shown_ && std::ranges::all_of(edge->sites	^negative_operand_orders$
 operand-order-call-entry	compiler/obligations/src/contracts_evaluation.cpp	const auto on_arm = calling(scope, reached, posts);	const auto on_arm = calling(scope, reached, {});	^negative_operand_orders$
 operand-order-guard	compiler/obligations/src/contracts_evaluation.cpp	for (const auto& [guard, taken] : std::views::reverse(reached.guards)) {	for (const auto& [guard, taken] : std::views::reverse(reached.guards)) { if (guard) continue;	^negative_operand_orders$

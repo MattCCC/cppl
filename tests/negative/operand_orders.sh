@@ -50,7 +50,8 @@ refuse operand_orders/steps \
     202:14 "$(element loop_condition)" \
     217:30 "$(element later_argument)" \
     227:28 "$(element read_only_index)" \
-    235:42 "$(element later_initializer)"
+    235:42 "$(element later_initializer)" \
+    246:14 "$(element through_lambda)"
 # Beside a call that only computes, and with a call in an arm not evaluated.
 refuse operand_orders/calls \
     55:23 "$(precondition call small)" \
