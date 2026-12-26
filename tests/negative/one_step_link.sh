@@ -74,6 +74,18 @@ in_standard() {
 
     refused wrap "cannot validate implementation binding with linker argument '--wrap'" \
         "-std=$standard" client.cpp relay.o bounded.o -Xlinker --wrap -Xlinker "$bounded_add"
+    if [ "$native_host" != windows ]; then
+        refused override "replaceable symbol '$(native_pattern "$(native_symbol capped)")' of 'bounded\.o'.*'capped_override\.cpp'" \
+            "-std=$standard" -DREPLACE_CAPPED capped_override.cpp relay.o bounded.o
+        # Also check a weak body compiled here. The imported interface
+        # for this link describes only an unrelated object.
+        "$CPPL" "-std=$standard" -c replaceable.cpp -o unrelated.o --cppl-emit-interface=unrelated.cppli
+        (
+            imports=(--cppl-import-interface=unrelated.cppli)
+            refused compiled_override "replaceable symbol '$(native_pattern "$(native_symbol capped)")' of 'bounded\.cpp'.*'capped_override\.cpp'" \
+                "-std=$standard" -DREPLACE_CAPPED bounded.cpp capped_override.cpp unrelated.o
+        )
+    fi
 
     # SPEC: BIND-004 -- no input is the object bounded's records are bound to.
     local unbound="is bound to the object '[^']*/$spelled/bounded\\.o' \\([0-9a-f]{16}\\), and no input of this link is that object: it was rebuilt, replaced or not linked"

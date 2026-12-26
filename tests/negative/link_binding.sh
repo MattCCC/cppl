@@ -97,6 +97,19 @@ in_standard() {
     "$CPPL" client.o relay.o bounded.o -o intact.bin "${imports[@]}"
     ./intact.bin || fail "the intact program did not run ($standard)"
 
+    # BIND-005/006. No record is written for capped itself, but the
+    # guarantee recorded for capped_sum relies on the inline body.
+    if [ "$native_host" != windows ]; then
+        "$CLANG" "-std=$standard" -c capped_override.cpp -o caller.o
+        "$CLANG" "-std=$standard" -DREPLACE_CAPPED -c capped_override.cpp -o override.o
+        "$CPPL" caller.o bounded.o --cppl-import-interface=bounded.cppli -o caller.bin
+        ./caller.bin || fail "the original inline implementation failed"
+        local conflict="replaceable symbol '$(native_pattern "$(native_symbol capped)")' of 'bounded\.o'.*'override\.o'"
+        refused override "$conflict" override.o bounded.o --cppl-import-interface=bounded.cppli --cppl-trust-report
+        refused reverse "$conflict" bounded.o override.o --cppl-import-interface=bounded.cppli
+        ! grep -q 'Implementation binding: *validated' override.out || fail "validated the replacement"
+    fi
+
     # BIND-005/008. The same objects are insufficient when the linker can
     # rewrite the symbol a call uses, even without adding a definition.
     local link=(client.o relay.o bounded.o "${imports[@]}")

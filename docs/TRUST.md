@@ -3953,6 +3953,15 @@ bounds and load command tables larger than 64 MiB. The link report states
 the remaining assumption that the loader and unchecked libraries do not
 redirect bound calls at run time.
 
+A function can be proved using a weak or inline definition for which
+the object carries no separate verification record. For each input
+compiled by the validated link or described by a bound interface, the
+driver checks its replaceable symbols against strong code definitions
+in the other named inputs. A match prevents validation even if the
+replacement would behave identically. This check depends on the native
+symbol distinction in TCB-BIND-002. It cannot distinguish two weak
+implementations or recover an inlined definition absent from the object.
+
 A command with imported interfaces that compiles and links in one step
 runs the same validation on its compiled objects, in the original input
 order. It must link the files it validated. Response files, colliding
