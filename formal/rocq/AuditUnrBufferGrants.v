@@ -1,0 +1,14 @@
+From CppL Require NativeUnrBufferGrants.
+Print Assumptions NativeUnrBufferGrants.failing_step.
+Print Assumptions NativeUnrBufferGrants.absent_method.
+Print Assumptions NativeUnrBufferGrants.absent_library.
+Print Assumptions NativeUnrBufferGrants.absent_member.
+Print Assumptions NativeUnrBufferGrants.future_absent.
+Print Assumptions NativeUnrBufferGrants.grant_or_failure.
+Print Assumptions NativeUnrBufferGrants.entry_or_failure.
+Print Assumptions NativeUnrBufferGrants.prefix_or_failure.
+Print Assumptions NativeUnrBufferGrants.at_invoke.
+Print Assumptions NativeUnrBufferGrants.constructor_granted.
+Print Assumptions NativeUnrBufferGrants.buffer_safe.
+Print Assumptions NativeUnrBufferGrants.object_stays.
+Print Assumptions NativeUnrBufferGrants.after_grants.
