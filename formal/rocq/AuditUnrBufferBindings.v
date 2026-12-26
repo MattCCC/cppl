@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferBindings.
+Print Assumptions NativeUnrBufferBindings.conversion_number.
+Print Assumptions NativeUnrBufferBindings.bind_entry_scope.
+Print Assumptions NativeUnrBufferBindings.lambda_scope.
+Print Assumptions NativeUnrBufferBindings.function_scope.
+Print Assumptions NativeUnrBufferBindings.source_checked.
+Print Assumptions NativeUnrBufferBindings.after_bindings.
