@@ -30,7 +30,10 @@ struct Signature;
 // what the call hands over (TRUST.md TCB-UNSAFE-002, TCB-UNSAFE-004).
 class UnsafeEffects {
   public:
-    UnsafeEffects(std::string prefix, const std::vector<Selection::RecordedFunction>& recorded);
+    UnsafeEffects(CXIndex index, std::string prefix, const std::vector<Selection::RecordedFunction>& recorded);
+
+    // A recovering allocation can run program code before returning storage.
+    [[nodiscard]] bool may_install_new_handler(CXCursor at);
 
     [[nodiscard]] bool of(CXCursor function);
 
@@ -95,6 +98,8 @@ class UnsafeEffects {
     static std::string key_of(CXCursor function);
     void hand_over(CXCursor argument, bool by_reference, HeldStorage& kept, unsigned depth);
 
+    CXIndex index_;
+    std::optional<bool> new_handler_;
     std::string prefix_;
     std::unordered_map<std::string, std::optional<source::SourceLocation>> recorded_;
     std::unordered_map<std::string, Known> known_;

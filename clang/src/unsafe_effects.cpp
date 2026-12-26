@@ -314,11 +314,36 @@ CXCursor handed_on(CXCursor operand) {
 
 } // namespace
 
-UnsafeEffects::UnsafeEffects(std::string prefix, const std::vector<Selection::RecordedFunction>& recorded)
-    : prefix_(std::move(prefix)) {
+UnsafeEffects::UnsafeEffects(CXIndex index, std::string prefix,
+                             const std::vector<Selection::RecordedFunction>& recorded)
+    : index_(index),
+      prefix_(std::move(prefix)) {
     for (const Selection::RecordedFunction& function : recorded) {
         recorded_.insert_or_assign(function.usr, function.unsafe);
     }
+}
+
+// Look for a reference, not just a call: the program can also take the
+// setter's address. The handler is process-wide and may already be installed
+// on entry. Scan once per unit, including declarations after the caller.
+bool UnsafeEffects::may_install_new_handler(CXCursor at) {
+    if (!new_handler_) {
+        bool found = false;
+        const auto reference = [](CXCursor item, CXCursor, CXClientData data) {
+            if (clang_getCursorKind(item) == CXCursor_DeclRefExpr) {
+                const CXCursor target = clang_getCursorReferenced(item);
+                if (clang_getCursorKind(target) == CXCursor_FunctionDecl &&
+                    take(clang_getCursorSpelling(target)) == "set_new_handler" && declared_in_std(target)) {
+                    *static_cast<bool*>(data) = true;
+                    return CXChildVisit_Break;
+                }
+            }
+            return CXChildVisit_Recurse;
+        };
+        const bool complete = visit_declarations(index_, clang_Cursor_getTranslationUnit(at), reference, &found);
+        new_handler_ = !complete || found;
+    }
+    return *new_handler_;
 }
 
 bool UnsafeEffects::of(CXCursor function) {

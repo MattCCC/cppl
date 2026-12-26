@@ -3262,7 +3262,9 @@ A formal model of a library abstraction is a correspondence claim between public
 
 This implementation models `std::array`, `std::vector`, `std::basic_string<char>` and dynamic-extent `std::span` for verified code (`SPEC.md` J.17, RFC 0020). Nothing of libc++ or libstdc++ is verified. What is believed about them is listed here in full, and every claim that rests on it says so.
 
-**[TCB-LIB-006]** The **library summaries** of `SPEC.md` STDMODEL-013 are trusted assumptions about the library the program runs with. They are stated once, in `compiler/obligations/src/library.cpp`, as kernel propositions over the one observation each sequence's abstract value has, its length:
+**[TCB-LIB-006]** The **library summaries** of `SPEC.md` STDMODEL-013 are trusted assumptions about the library the program runs with. A failed allocation can invoke a handler and then succeed on retry. Where the unit references `std::set_new_handler`, the bridge refuses sequence growth, reserve, copy assignment and allocating local construction because the summaries cannot account for writes by that handler (`clang/src/sequence_statements.cpp`, UNSAFE-005). This check cannot see a handler installed by another unit. The summaries do not establish preservation of storage across such external callbacks.
+
+The summaries are stated once, in `compiler/obligations/src/library.cpp`, as kernel propositions over the one observation each sequence's abstract value has, its length:
 
 ```text
 construction      length == 0 | k | n | n | literal's characters before its first null

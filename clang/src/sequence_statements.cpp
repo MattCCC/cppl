@@ -11,6 +11,7 @@
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "types.hpp"
+#include "unsafe.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -35,6 +36,20 @@ namespace cppl::clangbridge::detail {
 using bridge::children_of;
 using bridge::presumed_location;
 using bridge::strip_parens;
+
+// UNSAFE-005, STDMODEL-013. The normal return of an allocating operation
+// need not mean its first allocation succeeded. A handler can write through
+// aliases, including into the sequence being changed, before a retry.
+static bool runs_allocation_handler(UnsafeEffects* effects, CXCursor at, source::LibraryOperation operation) {
+    using Op = source::LibraryOperation;
+    const bool allocates = operation == Op::PushBack || operation == Op::Append || operation == Op::Reserve ||
+                           operation == Op::Assign || operation == Op::Copy || operation == Op::Construct;
+    return allocates && (!effects || effects->may_install_new_handler(at));
+}
+
+static constexpr std::string_view kHandlerEffect =
+    " may allocate and run a handler installed with std::set_new_handler, whose effects are not modeled "
+    "(SPEC.md UNSAFE-005, STDMODEL-013)";
 
 // A mutator of a modeled sequence written as a statement (RFC 0020 §6): a
 // call to a trusted library summary whose effect is a new version of the
@@ -114,6 +129,9 @@ std::optional<Expr> BodyLowering::lower_sequence_statement(const SequenceCall& c
     if (!operation) {
         return reject("'" + qualified + "' is not a modeled operation of " +
                       std::string(source::describe_model(call.family)) + " (SPEC.md STDMODEL-019)");
+    }
+    if (runs_allocation_handler(unsafe_effects, statement, *operation)) {
+        return reject("'" + qualified + "'" + std::string(kHandlerEffect));
     }
     if ((*operation == Op::Append || *operation == Op::Assign || *operation == Op::MoveAssign) && !source) {
         return reject("'" + qualified + "' is modeled only with a container this body tracks as its argument");
@@ -486,6 +504,10 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
         } else {
             return reject("this constructor of '" + type.spelling + "' is not modeled (SPEC.md STDMODEL-013)");
         }
+    }
+
+    if (constructed && count != 0 && runs_allocation_handler(unsafe_effects, declaration, operation)) {
+        return reject("initializing '" + name + "'" + std::string(kHandlerEffect));
     }
 
     // A refinement of the whole sequence is owed of the value it is made with and
