@@ -4,7 +4,7 @@
    of its parent is empty. *)
 From Stdlib Require Import String List Bool ZArith.
 From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxMachine
-  NativeCxxSemantics NativeCxxOperands NativeKernelProgram NativeUnrMachine
+  NativeCxxSemantics NativeCxxOperands NativeKernelProgram NativeKernelEncoding NativeUnrMachine
   NativeUnrMarks NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferPrograms
   NativeUnrBufferTableScope NativeUnrBufferOperands NativeUnrBufferDispatch.
 From CppL Require NativeUnrRun NativeUnrSource NativeUnrLibrary.
@@ -45,7 +45,7 @@ Proof.
 Qed.
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Lemma push_field : forall p f (k : rv -> L.prog rv), (forall r, safe_operand r -> respects (k r)) ->
   respects (L.sequel (Text.field_access false f (RLoc p)) k).
@@ -55,19 +55,27 @@ Proof.
   apply app_eq_nil in Eq as [_ E]. discriminate.
 Qed.
 
+Lemma located_arrow : forall K r (k : rv -> command),
+  (forall p, scoped K closed (k (RLoc p))) ->
+  scoped K closed (Text.arrow (arrows kernel_tables) r k).
+Proof.
+  intros K r k Next. unfold Text.arrow, L.sequel. apply read_scope.
+  intro v. destruct v; cbn [L.sequel L.done].
+  all: lazymatch goal with
+    | |- context [for_class _ _] => idtac
+    | _ => apply (pointee_scope r); exact Next
+    end.
+  destruct (for_class _ _) eqn:Look; [|exact I].
+  apply ordinary_call; [eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
+  intro. apply pointee_scope. exact Next.
+Qed.
+
 Lemma push_arrow : forall r f (k : rv -> L.prog rv), (forall r, safe_operand r -> respects (k r)) ->
   respects (L.sequel (Text.arrow (arrows kernel_tables) r)
     (fun obj => L.sequel (Text.field_access false f obj) k)).
 Proof.
-  intros r f k Next K ret Ret. unfold Text.arrow, L.sequel. apply read_scope.
-  intro v. destruct v; cbn [L.sequel L.done].
-  all: lazymatch goal with
-    | |- context [for_class _ _] => idtac
-    | _ => apply (pointee_scope r); intro q; exact (push_field q f k Next K ret Ret)
-    end.
-  destruct (for_class _ _) eqn:Look; [|exact I].
-  apply ordinary_call; [eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
-  intro. apply pointee_scope. intro q. exact (push_field q f k Next K ret Ret).
+  intros r f k Next K ret Ret. unfold L.sequel. apply located_arrow. intro q.
+  exact (push_field q f k Next K ret Ret).
 Qed.
 
 Lemma fact_field : forall env ts f (k : rv -> L.prog rv), (forall r, safe_operand r -> respects (k r)) ->
@@ -126,6 +134,52 @@ Proof.
   { intros [role spends rests act]. destruct role; reflexivity. }
   unfold L.operands. rewrite Single. cbn [andb L.in_turn L.act Text.operand_of].
   exact (push_result env e (fun r => k [r]) Shape Part Next).
+Qed.
+
+Definition count_argument :=
+  ECall (EMember (EArrow (EId "arithmetic" []) "facts") "size") [].
+
+Lemma reserve_syntax : forall x ts es, In x ["locals"; "facts"; "assumptions"] ->
+  size_site (EMember (EId x ts) "reserve") es = true -> es = [count_argument].
+Proof.
+  intros x ts es InX Site.
+  assert (Listed : existsb (String.eqb x) ["locals"; "facts"; "assumptions"] = true).
+  { apply existsb_exists. exists x. split; [exact InX|apply String.eqb_refl]. }
+  cbn [size_site] in Site. rewrite Listed in Site.
+  repeat lazymatch type of Site with
+  | (match ?e with _ => _ end) = true => destruct e; try discriminate Site
+  end.
+  apply andb_prop in Site as [Site M]. apply andb_prop in Site as [A F].
+  apply String.eqb_eq in A, F, M. subst. reflexivity.
+Qed.
+
+Lemma reserve_load : forall K r q k, (forall v, scoped K closed (k v)) ->
+  scoped K closed (Load (NativeCxxValue.member q F_facts)
+    (fun v => L.observe MSize v (fun n => Invoke 95 [r;RVal n] k))).
+Proof.
+  intros K r q k Ret v.
+  change (scoped K (loaded (NativeCxxValue.member q F_facts) v)
+    (L.given NativeUnrTarget.Library (size_of v) (fun n => Invoke 95 [r;RVal (VSize n)] k))).
+  destruct (size_of v) as [n|] eqn:Size; [|exact I].
+  split; [intros B; discriminate B|]. split; [discriminate|].
+  apply calling_valid; [reflexivity|intros; reflexivity|intros _; discriminate|].
+  split; [|exact Ret]. intros _ _. exists q,r,n. exact (conj eq_refl (conj Size eq_refl)).
+Qed.
+
+Lemma reserve_operand : forall env r,
+  respects (L.operands false (Text.roles_in (Text.drops_self env)
+    (Text.rests kernel_names kernel_global kernel_layout kernel_tables check_scope env)
+    (evaluate env) [count_argument])
+    (Text.marked_method kernel_layout kernel_tables marks "FrameBuffer" "reserve" r)).
+Proof.
+  intros env r K k Ret.
+  change (scoped K closed
+    (Text.variable_named kernel_names kernel_global kernel_tables check_scope env "arithmetic"
+      (fun a => Text.arrow (arrows kernel_tables) a
+        (fun obj => Text.field_access false F_facts obj (fun b =>
+          L.read b (fun v => L.observe MSize v (fun n => Invoke 95 [r;RVal n] k))))))).
+  apply variable_scope. intro a. apply located_arrow. intro q.
+  exact (reserve_load K r q k Ret).
 Qed.
 
 End Inspection.

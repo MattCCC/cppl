@@ -20,7 +20,7 @@ Local Abbreviation run_expr :=
   (Text.eval kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Definition evaluates e := forall sc env, linked env -> respects (run_expr sc env e).
 Definition expression e := numbers e = true -> evaluates e /\
@@ -67,21 +67,34 @@ Proof.
            apply bind_scope; [apply constructed_scope|intro; apply done_scope].
 Qed.
 
-Lemma marked_actuals : forall a m es sc env c r,
+Lemma marked_uses : forall a m es sc env c r,
   Text.object_class marks sc env a = Some c ->
   (if inspect_code then push_site (EMember a m) es else true) = true ->
+  (if tracing then size_site (EMember a m) es else true) = true ->
   linked env -> Forall expression es -> forallb numbers es = true ->
   respects (L.operands false (Text.roles_in (Text.drops_self env)
     (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
     (run_expr sc env) es) (Text.marked_method kernel_layout kernel_tables marks c m r)).
 Proof.
-  intros a m es sc env c r Class Site Env Args Ns.
+  intros a m es sc env c r Class Site Count Env Args Ns.
+  destruct (String.eqb_spec m "reserve") as [->|NotReserve].
+  { destruct tracing eqn:Track.
+    - destruct a; try discriminate Class. cbn [Text.object_class] in Class.
+      assert (Found : declared_class marks sc s = Some c)
+        by (destruct (assoc s env) as [[| | | |]|]; first [exact Class|discriminate Class]).
+      destruct (local_objects _ _ _ Found) as [-> Names].
+      pose proof (reserve_syntax _ _ _ Names Count) as ->.
+      assert (C : c = "FrameBuffer").
+      { destruct Names as [<-|[<-|[<-|[]]]]; change (Some "FrameBuffer" = Some c) in Found; now injection Found. }
+      subst c. apply reserve_operand.
+    - apply actual_scope; [exact Env|exact (all_eval es Args Ns)|].
+      intro. apply selected_use; [rewrite Track; discriminate|discriminate 2]. }
   destruct inspect_code eqn:On.
   2: { apply actual_scope; [exact Env|exact (all_eval es Args Ns)|].
-       intro. apply selected_checked. rewrite On. discriminate. }
+       intro. apply selected_use; [intros _; exact NotReserve|]. rewrite On. discriminate. }
   destruct (String.eqb_spec m "push_back") as [->|Other].
   2: { apply actual_scope; [exact Env|exact (all_eval es Args Ns)|].
-       intro. apply selected_checked. intros _ Eq. contradiction. }
+       intro. apply selected_use; [intros _; exact NotReserve|]. intros _ Eq. contradiction. }
   destruct a; try discriminate Class. cbn [Text.object_class] in Class.
   match type of Class with context [assoc ?x _] =>
     assert (Found : declared_class marks sc x = Some c)
@@ -99,19 +112,19 @@ Proof.
   - destruct e; try exact I.
     + apply Sub. exact Env.
     + apply at_env; assumption.
-  - intros v Safe. apply selected_checked. intros. exact Safe.
+  - intros v Safe. apply selected_use; [intros _; exact NotReserve|]. intros. exact Safe.
 Qed.
 
 Lemma call_scope : forall f es, expression f -> Forall expression es -> expression (ECall f es).
 Proof.
-  intros f es F Args Test. cbn [numbers] in Test. apply andb_prop in Test as [Test Site]. apply andb_prop in Test as [N Ns].
+  intros f es F Args Test. cbn [numbers] in Test. apply andb_prop in Test as [Test Count]. apply andb_prop in Test as [Test Site]. apply andb_prop in Test as [N Ns].
   pose proof (all_eval es Args Ns) as All. destruct (F N) as [_ Obj]. split; [|exact I].
   intros sc env Env. destruct f; cbn [Text.eval]; try apply fault_scope.
   - apply named_scope; [exact All| |exact Env].
     apply Forall_forall. intros x H. pose proof (proj1 (forallb_forall _ _) Ns x H) as Check.
     destruct x; try exact I. exact Check.
   - apply bind_scope; [apply Obj; exact Env|]. intro. cbn [Text.eval]. destruct (Text.object_class _ _ _ _) eqn:C.
-    + eapply marked_actuals; [exact C|exact Site|exact Env|exact Args|exact Ns].
+    + eapply marked_uses; [exact C|exact Site|exact Count|exact Env|exact Args|exact Ns].
     + apply actual_scope; [exact Env|exact All|]. intro. unfold Text.table_method.
       apply table_call_scope. apply library_scope.
   - apply bind_scope; [apply Obj; exact Env|]. intro. apply bind_scope; [apply arrow_scope|]. intro.
@@ -239,7 +252,7 @@ Definition around (f : func) :=
    else true).
 
 Theorem checked_around : forallb (fun p => around (snd p)) kernel_functions = true.
-Proof. unfold around, default_ok, field_ok. destruct review as [[[]]|]; vm_compute; reflexivity. Qed.
+Proof. unfold around, default_ok, field_ok. destruct review as [[[]]|], watch as [[]]; vm_compute; reflexivity. Qed.
 
 Definition bodies_checked := forall j f s, kernel_function j = Some f ->
   fn_body f = Some s -> block_scope (scope_of f) s.
@@ -263,6 +276,21 @@ Theorem from_bodies : bodies_checked -> functions_checked.
 Proof. intros Bodies j f Found. exact (pieces_from_body j f Found (fun s => Bodies j f s Found)). Qed.
 
 End Inspection.
+
+Section PlainCalls.
+Context {review : traversal}.
+Lemma marked_actuals : forall a m es sc env c r,
+  Text.object_class marks sc env a = Some c ->
+  (if inspect_code then push_site (EMember a m) es else true) = true ->
+  linked env -> Forall expression es -> forallb numbers es = true ->
+  respects (L.operands false (Text.roles_in (Text.drops_self env)
+    (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
+    (run_expr sc env) es) (Text.marked_method kernel_layout kernel_tables marks c m r)).
+Proof.
+  intros a m es sc env c r Cl Site. eapply marked_uses; [exact Cl|exact Site|].
+  unfold tracing. cbn [record_sizes unobserved]. rewrite andb_false_r. reflexivity.
+Qed.
+End PlainCalls.
 
 Theorem after_expressions : bodies_checked -> use_sites -> reserve_origin -> m7 host.
 Proof. intro Bodies. exact (after_bindings (from_bodies Bodies)). Qed.

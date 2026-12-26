@@ -17,7 +17,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Lemma consult_scope : forall n, respects (L.consult n).
 Proof.
@@ -50,7 +50,7 @@ Qed.
 
 Lemma ask_scope : forall c p key q, respects (L.ask_row (compare_at c) p key q).
 Proof.
-  intros c p key q. unfold L.ask_row. apply bind_scope; [intros K k Ret; exact Ret|].
+  intros c p key q. unfold L.ask_row. apply bind_scope; [first [apply load_scope|intros K k Ret; exact Ret]|].
   intro. destruct q; apply comparison_scope.
 Qed.
 
@@ -71,7 +71,7 @@ Lemma keyed_scope : forall layout A t r (body : rv -> place -> L.prog A),
 Proof.
   intros layout A t [v|p|p] body B; cbn [L.keyed].
   { apply bind_scope; [apply given_scope|intro; apply cell_scope; intro; apply B]. }
-  all: apply bind_scope; [intros K k Ret; exact Ret|]; intro; destruct (has_type _ _); [apply B|apply fault_scope].
+  all: apply bind_scope; [first [apply load_scope|intros K k Ret; exact Ret]|]; intro; destruct (has_type _ _); [apply B|apply fault_scope].
 Qed.
 
 Lemma iterator_scope : forall p n, respects (L.iterator p n).
@@ -80,7 +80,7 @@ Proof. intros p n K k Ret a. apply Ret. Qed.
 Local Ltac table_steps :=
   lazymatch goal with
   | |- respects (L.sequel _ _) => apply bind_scope; [table_steps|intro; table_steps]
-  | |- respects (L.load _) => intros ? ? Ret; exact Ret
+  | |- respects (L.load _) => apply load_scope
   | |- respects (L.part _ _) => intros ? ? Ret; exact Ret
   | |- respects (L.store _ _ _) => intros ? ? Ret; exact (Ret tt)
   | |- respects (L.acquire _) => intros ? ? Ret; exact (Ret tt)

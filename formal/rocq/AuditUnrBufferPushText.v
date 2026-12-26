@@ -5,3 +5,7 @@ Print Assumptions NativeUnrBufferPushText.push_arrow.
 Print Assumptions NativeUnrBufferPushText.fact_field.
 Print Assumptions NativeUnrBufferPushText.push_result.
 Print Assumptions NativeUnrBufferPushText.push_operand_scope.
+Print Assumptions NativeUnrBufferPushText.located_arrow.
+Print Assumptions NativeUnrBufferPushText.reserve_syntax.
+Print Assumptions NativeUnrBufferPushText.reserve_load.
+Print Assumptions NativeUnrBufferPushText.reserve_operand.

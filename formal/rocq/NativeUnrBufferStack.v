@@ -4,7 +4,7 @@
    expires on the very next step. *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
-  NativeKernelArgumentOwners NativeKernelPublicStack NativeKernelOpenCaller NativeKernelSourceDispatch
+  NativeKernelEncoding NativeKernelArgumentOwners NativeKernelPublicStack NativeKernelOpenCaller NativeKernelSourceDispatch
   NativeKernelProgram NativeUnrTarget NativeUnrMachine NativeUnrPlatforms NativeUnrHost NativeUnrEveryPlatform
   NativeUnrScope NativeUnrBufferAgreement NativeUnrBufferJoin NativeUnrKernelMembers
   NativeUnrBufferEndpoint NativeUnrBufferEnd NativeUnrBufferPush.
@@ -18,16 +18,28 @@ Local Abbreviation marks := NativeUnrRun.kernel_marks.
 Local Abbreviation begins := (Marks.mark_begins marks).
 Local Abbreviation member_of := (Marks.mark_member marks).
 
-Definition closed : place -> Prop := fun _ => False.
-Definition new_cell (a : nat) (v : value) (p : place) :=
-  p = at_cell a /\ exists c, v = VVec (RClass c) [].
+(* Only a Begin or a Load can supply evidence to its immediate
+   continuation. No token survives an intervening operation. *)
+Record origin := Origin {
+  new_at :> place -> Prop;
+  observed : list rv -> Prop
+}.
+Definition closed := Origin (fun _ => False) (fun _ => False).
+Definition new_cell a v := Origin
+  (fun p => p = at_cell a /\ exists c, v = VVec (RClass c) []) (fun _ => False).
+Definition observation_of q v args := exists base r n,
+  q = NativeCxxValue.member base F_facts /\ size_of v = Some n /\ args = [r;RVal (VSize n)].
+Definition loaded q v := Origin (fun _ => False) (observation_of q v).
+Definition observed_in (s : state) args := exists q v,
+  fetch (memory s) q = Some v /\ observation_of q v args.
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
-Fixpoint scoped (K : list frame) (fresh : place -> Prop) (c : command) {struct c} : Prop :=
+Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Prop :=
   match c with
-  | Load _ k | Peek _ k => forall v, scoped K closed (k v)
+  | Load p k => forall v, scoped K (loaded p v) (k v)
+  | Peek _ k => forall v, scoped K closed (k v)
   | Write _ _ _ k | Acquire _ k | Unchanged _ k => scoped K closed k
   | Part _ _ k | Anchor _ k => forall p, scoped K closed (k p)
   | Issue k | Choose k | Arrange k => forall n, scoped K closed (k n)
@@ -40,7 +52,8 @@ Fixpoint scoped (K : list frame) (fresh : place -> Prop) (c : command) {struct c
   | Invoke i args k =>
       (begins i = true -> exists p, args = [RLoc p] /\ fresh p) /\
       (i = 88%positive -> forall p, args = [RLoc p] -> In (Automatic (root p)) K) /\
-      calling i args (forall r, scoped K closed (k r))
+      calling i args ((tracing = true -> i = 95%positive -> observed fresh args) /\
+        forall r, scoped K closed (k r))
   | Apply f _ k => applying f (forall r, scoped K closed (k r))
   | _ => True
   end
@@ -69,7 +82,8 @@ Definition arranged (G : O.ghost) (K : list frame) (s : state) :=
 Definition ordered_by (allow : O.ghost -> place -> state -> Prop) (G : O.ghost) (x : config) :=
   match x with
   | Running c K s => arranged G K s /\
-      exists fresh, scoped K fresh c /\ (forall p, fresh p -> allow G p s)
+      exists fresh, scoped K fresh c /\ (forall p, fresh p -> allow G p s) /\
+        (forall args, observed fresh args -> observed_in s args)
   | Unwound _ K s => arranged G K s
   | Stopped _ => True
   end.
@@ -84,14 +98,14 @@ Definition just_born (x : config) G p s :=
 Lemma forget_birth : forall x G y, ordered_by (just_born x) G y -> ordered G y.
 Proof.
   intros x G [c K s| |] H; try exact H.
-  destruct H as (A & fresh & C & OK).
-  split; [exact A|]. exists fresh. split; [exact C|intros p New; exact (proj1 (OK p New))].
+  destruct H as (A & fresh & C & OK & Measured).
+  split; [exact A|]. exists fresh. split; [exact C|]. split; [intros p New; exact (proj1 (OK p New))|exact Measured].
 Qed.
 
 Lemma running_closed_by : forall allow G K s c,
   arranged G K s -> scoped K closed c -> ordered_by allow G (Running c K s).
 Proof.
-  intros allow G K s c A C. split; [exact A|]. exists closed. split; [exact C|intros p []].
+  intros allow G K s c A C. split; [exact A|]. exists closed. split; [exact C|]. split; intros ? [].
 Qed.
 
 Lemma running_closed : forall G K s c,
@@ -158,7 +172,7 @@ Proof.
     + split.
       * intros a [<-|H]; [apply Nat.lt_succ_diag_r|exact (Nat.lt_lt_succ_r _ _ (B a H))].
       * intros a H. exact (Nat.lt_lt_succ_r _ _ (P a H)).
-  - exists (new_cell (next s) v). split; [apply C|]. intros p New.
+  - exists (new_cell (next s) v). split; [apply C|]. split; [|intros args []]. intros p New.
     split; [exact (fresh_start _ _ _ _ B P New)|]. split; [exact (proj1 New)|reflexivity].
 Qed.
 
@@ -185,9 +199,9 @@ Lemma called_by : forall allow G i args k K s,
   ordered G (Running (Invoke i args k) K s) -> entry (Running (Invoke i args k) K s) ->
   ordered_by allow (ghosted G (Running (Invoke i args k) K s)) (Running (enter i args) (Caller k :: K) s).
 Proof.
-  intros allow G i args k K s ((S & A & B & P) & fresh & (Ctor & _ & Ret) & Ok) [Code Bound].
+  intros allow G i args k K s ((S & A & B & P) & fresh & (Ctor & _ & Ret) & Ok & _) [Code Bound].
   apply running_closed_by; [|exact Code].
-  split; [exact (conj (calling_rest _ _ _ Ret) S)|]. split; [exact A|]. split; [exact B|].
+  split; [exact (conj (proj2 (calling_rest _ _ _ Ret)) S)|]. split; [exact A|]. split; [exact B|].
   unfold ghosted, O.after. destruct (begins i) eqn:Be.
   - destruct (Ctor eq_refl) as (p & -> & New).
     destruct (Ok p New) as [(g & c & L) _].
@@ -254,7 +268,10 @@ Proof.
   2: { injection St as St. exact (unwind_by _ _ _ _ _ _ _ H St). }
   injection St as St. destruct H as (A & fresh & C & New).
   destruct c; cbn [perform] in St; cbn [scoped] in C.
-  - take_step St; (apply running_closed_by; [exact A|apply C]).
+  - take_step St; split; try exact A.
+    all: match goal with F : fetch _ ?q = Some ?v |- _ =>
+      exists (loaded q v); split; [apply C|]; split; [intros ? []|];
+      intros args Measured; exists q,v; exact (conj F Measured) end.
   - take_step St; apply running_closed_by; [exact A|apply C].
   - take_step St. apply running_closed_by; [eapply written; [exact A|eassumption]|exact C].
   - take_step St. apply running_closed_by; [exact A|apply C].
@@ -314,17 +331,18 @@ Proof.
     + intros a [Eq|[]]. discriminate.
   - assert (No : begins (symbol i) = false) by (destruct i; vm_compute; reflexivity).
     cbn [scoped]. rewrite No. split; [discriminate|]. split; [destruct i; discriminate|].
-    apply calling_valid; [exact Include|intros; exact No|destruct i; intros _; vm_compute; discriminate|intros; exact I].
+    apply calling_valid; [exact Include|intros; exact No|destruct i; intros _; vm_compute; discriminate|].
+    split; [destruct i; discriminate 2|intros; exact I].
 Qed.
 
 End Inspection.
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : inspection} {watch : observation}.
 
 Lemma begun_by : forall allow i, owed i ->
   ordered_by allow (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (launched i (symbol i)).
-Proof. intros allow i Ow. exact (@begun_in review allow i Ow (include_all review _)). Qed.
+Proof. intros allow i Ow. exact (@begun_in review watch allow i Ow (include_all review _)). Qed.
 
 Lemma ordered_begun : forall i, owed i ->
   ordered (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (launched i (symbol i)).
@@ -347,15 +365,15 @@ Definition history base G x :=
 Lemma history_ordered : forall base G x, history base G x -> ordered G x.
 Proof.
   intros base G [c K s| |] [H _]; try exact H.
-  destruct H as (A & fresh & C & OK).
-  split; [exact A|]. exists fresh. split; [exact C|intros p New; exact (proj1 (OK p New))].
+  destruct H as (A & fresh & C & OK & Measured).
+  split; [exact A|]. exists fresh. split; [exact C|]. split; [intros p New; exact (proj1 (OK p New))|exact Measured].
 Qed.
 
 Lemma no_reuse : forall base G j args k K s,
   history base G (Running (Invoke j args k) K s) -> begins j = true ->
   exists p, args = [RLoc p] /\ unused base G p s.
 Proof.
-  intros base G j args k K s [(_ & fresh & (Ctor & _) & New) _] B.
+  intros base G j args k K s [(_ & fresh & (Ctor & _) & New & _) _] B.
   destruct (Ctor B) as (p & Eq & P). exact (ex_intro _ p (conj Eq (New _ P))).
 Qed.
 
@@ -385,7 +403,7 @@ Proof.
   destruct H as [_ [_ [Bad|[Base _]]]]; [contradiction|].
   split.
   - destruct y as [c K s| |]; try exact Birth.
-    destruct Birth as (A & fresh & C & OK). split; [exact A|]. exists fresh. split; [exact C|].
+    destruct Birth as (A & fresh & C & OK & Measured). split; [exact A|]. exists fresh. split; [exact C|]. split; [|exact Measured].
     intros p P. destruct (OK p P) as (Start & -> & N).
     split; [exact Start|]. split; [reflexivity|]. cbn [root at_cell].
     split; [lia|]. intro Old. specialize (Held _ Old). lia.
@@ -435,7 +453,7 @@ Theorem receiver_fresh : entries -> forall i sigma G j p k K s, owed i ->
   led i G (sigma,Running (Invoke j [RLoc p] k) K s) -> begins j = true -> startable G p s.
 Proof.
   intros En i sigma G j p k K s Ow Fit Le Be.
-  destruct (ordered_along En i _ _ Ow Fit Le) as (_ & fresh & (Ctor & _) & Ok).
+  destruct (ordered_along En i _ _ Ow Fit Le) as (_ & fresh & (Ctor & _) & Ok & _).
   destruct (Ctor Be) as [q [Eq New]]. injection Eq as <-. exact (Ok _ New).
 Qed.
 

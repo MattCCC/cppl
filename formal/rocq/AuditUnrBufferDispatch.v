@@ -22,3 +22,4 @@ Print Assumptions NativeUnrBufferDispatch.push_all_scope.
 Print Assumptions NativeUnrBufferDispatch.merge_scope.
 Print Assumptions NativeUnrBufferDispatch.entry_variant_number.
 Print Assumptions NativeUnrBufferDispatch.marked_included.
+Print Assumptions NativeUnrBufferDispatch.selected_use.

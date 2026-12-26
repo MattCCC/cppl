@@ -7,7 +7,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
   NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
   NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput
-  NativeUnrBufferOperands.
+  NativeUnrBufferOperands NativeUnrBufferReserve.
 From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -18,7 +18,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Lemma table_number : forall u forms i, table_entry marks u forms = Some i -> call_number i = true.
 Proof.
@@ -70,7 +70,11 @@ Proof.
   { intro Eq. rewrite Eq in N.
     assert (SomeMark : mark_at marks 88 <> None) by (vm_compute; discriminate).
     exact (SomeMark N). }
-  rewrite (proj2 (Pos.eqb_neq _ _) D). unfold included. rewrite entry_variant_number. exact Included.
+  assert (R : variant (mk_limit marks) i (Npos c) <> 95%positive).
+  { intro Eq. rewrite Eq in N.
+    assert (SomeMark : mark_at marks 95 <> None) by (vm_compute; discriminate).
+    exact (SomeMark N). }
+  rewrite (proj2 (Pos.eqb_neq _ _) D), (proj2 (Pos.eqb_neq _ _) R). unfold included. rewrite entry_variant_number. exact Included.
 Qed.
 
 Lemma table_call_scope : forall here u r args library, respects library ->
@@ -96,24 +100,27 @@ Proof.
   destruct (assoc _ _); [apply any_method_scope|apply fault_scope].
 Qed.
 
-Lemma selected_checked : forall la c m r args,
+Lemma selected_use : forall la c m r args,
+  (tracing = true -> m <> "reserve") ->
   (inspect_code = true -> m = "push_back" -> push_args (r :: args)) ->
   respects (Text.marked_method la kernel_tables marks c m r args).
 Proof.
-  intros la c m r args H. unfold Text.marked_method. destruct (chosen _ _ _ _) eqn:E; [|apply library_scope].
-  apply guarded_entry; [refine (chosen_number _ _ _ _ _ _ E); discriminate| |].
+  intros la c m r args No H. unfold Text.marked_method. destruct (chosen _ _ _ _) eqn:E; [|apply library_scope].
+  apply guarded_use; [refine (chosen_number _ _ _ _ _ _ E); discriminate| | |].
   { destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _). exact (marked_included _ _ Mark). }
-  destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _ & Role).
-  unfold pushing. rewrite Mark, Role. intros On P. apply H; [exact On|apply String.eqb_eq; exact P].
+  all: destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _ & Role).
+  2: { unfold pushing. rewrite Mark, Role. intros On P. apply H; [exact On|apply String.eqb_eq; exact P]. }
+  intros T Eq. subst. rewrite reserve_marked in Mark. injection Mark as <-. apply (No T). cbn [reserve_mark mark_role] in Role. now injection Role.
 Qed.
 
 Lemma selected_index_scope : forall la c r i, respects (Text.marked_index la kernel_tables marks c r i).
 Proof.
   intros. unfold Text.marked_index. destruct (chosen _ _ _ _) eqn:E; [|apply index_scope].
-  apply guarded_entry; [refine (chosen_number _ _ _ _ _ _ E); discriminate| |].
+  apply guarded_use; [refine (chosen_number _ _ _ _ _ _ E); discriminate| | |].
   { destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _). exact (marked_included _ _ Mark). }
-  destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _ & Role).
-  unfold pushing. rewrite Mark, Role. intros _. discriminate.
+  all: destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _ & Role).
+  2: { unfold pushing. rewrite Mark, Role. intros _. discriminate. }
+  intros _ Eq. subst. rewrite reserve_marked in Mark. injection Mark as <-. discriminate.
 Qed.
 
 Lemma explicit_scope : forall c i r args, call_number i = true -> respects (Text.call_member c i r args).
@@ -170,7 +177,7 @@ Lemma visit_scope : forall sc env es r, linked env -> Forall instance_ok es ->
   respects (Text.visit_instances (map (Text.instance kernel_names sc env) es) r).
 Proof.
   intros sc env es r Env Test. unfold Text.visit_instances. apply located_scope. intro.
-  apply bind_scope; [intros ? ? R; exact R|]. intro v. destruct v; try apply fault_scope.
+  apply bind_scope; [apply load_scope|]. intro v. destruct v; try apply fault_scope.
   rewrite nth_error_map. destruct (nth_error _ _) as [e|] eqn:At; [|apply fault_scope].
   apply bind_scope; [intros ? ? R; exact R|]. intro.
   pose proof (proj1 (Forall_forall _ _) Test e (nth_error_In _ _ At)) as Good.
@@ -201,6 +208,14 @@ Proof.
 Qed.
 
 End Inspection.
+
+Lemma selected_checked : forall {review : traversal} la c m r args,
+  (inspect_code = true -> m = "push_back" -> push_args (r :: args)) ->
+  respects (Text.marked_method la kernel_tables marks c m r args).
+Proof.
+  intros rev la c m r args. apply selected_use. unfold tracing.
+  cbn [record_sizes unobserved]. rewrite andb_false_r. discriminate.
+Qed.
 
 Lemma selected_scope : forall la c m r args,
   respects (Text.marked_method la kernel_tables marks c m r args).

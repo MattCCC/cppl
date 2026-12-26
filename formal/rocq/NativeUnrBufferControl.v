@@ -19,7 +19,7 @@ Local Abbreviation run_expr :=
   (Text.eval kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Lemma then_scope : forall p q, respects p -> respects q -> respects (L.then_ p q).
 Proof. intros p q P Q. unfold L.then_. leaf_scopes. Qed.
@@ -40,13 +40,13 @@ Proof.
   - apply P. exact Ret.
 Qed.
 
-Lemma group_run : forall gs, Forall (@respects review control) gs -> respects (L.run_groups gs).
+Lemma group_run : forall gs, Forall (@respects review watch control) gs -> respects (L.run_groups gs).
 Proof. intros gs All. induction All; cbn [L.run_groups]; leaf_scopes. Qed.
 
-Lemma switch_scope : forall v gs, Forall (@respects review control) (map snd gs) -> respects (L.switch v gs).
+Lemma switch_scope : forall v gs, Forall (@respects review watch control) (map snd gs) -> respects (L.switch v gs).
 Proof.
   intros v gs All. unfold L.switch.
-  assert (Selected : forall qs, L.select v gs = Some qs -> Forall (@respects review control) qs).
+  assert (Selected : forall qs, L.select v gs = Some qs -> Forall (@respects review watch control) qs).
   { induction gs as [|[ls p] gs IH]; [discriminate|].
     cbn [L.select]. destruct (existsb _ _).
     - intros qs Eq. injection Eq as <-. exact All.
@@ -112,7 +112,7 @@ Proof.
   destruct (table_entry marks Reads []) eqn:S; [|apply over_scope; exact B].
   destruct (table_entry marks Advances []) eqn:T; [|apply over_scope; exact B].
   destruct r; try solve [apply over_scope; exact B].
-  apply bind_scope; [intros ? ? Ret; exact Ret|]. intro v. destruct v; try solve [apply over_scope; exact B].
+  apply bind_scope; [first [apply load_scope|intros ? ? Ret; exact Ret]|]. intro v. destruct v; try solve [apply over_scope; exact B].
   apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ F)|]. intro.
   apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ P)|]. intro.
   apply turns_scope; [exact (table_number _ _ _ S)|exact (table_number _ _ _ T)|exact B].

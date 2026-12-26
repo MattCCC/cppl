@@ -2,7 +2,7 @@
    to a still active automatic, even while the machine is unwinding. *)
 From Stdlib Require Import List String Bool ZArith Arith.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxLogic
-  NativeKernelProgram NativeKernelSourceDispatch NativeUnrTarget NativeUnrMachine NativeUnrMarks NativeUnrHost
+  NativeKernelEncoding NativeKernelProgram NativeKernelSourceDispatch NativeUnrTarget NativeUnrMachine NativeUnrMarks NativeUnrHost
   NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrAdaptive NativeUnrScope
   NativeUnrBufferJoin NativeUnrBufferEndpoint NativeUnrBufferAgreement NativeUnrBufferStack
   NativeUnrBufferInput NativeUnrBufferClosures NativeUnrBufferGrants NativeUnrBufferProtection
@@ -306,3 +306,37 @@ Qed.
 
 Theorem after_active : active_access -> active_space -> m7 host.
 Proof. intros A S. exact (after_closures (proj2 stays_active (conj A S))). Qed.
+
+(* The count is not an arbitrary integer or a value from a reference.
+   It is the size observed at a facts field in this very memory.
+   Retain the conversion in the capacity test until the input bound
+   justifies dropping it. *)
+Definition field_space := forall i G sigma p k K s q v m t xs, checking i -> owed i ->
+  NativeUnrKernelMembers.fit (environment i) ->
+  led i G (sigma,Running (Invoke 95 [RLoc p;RVal (VSize m)] k) K s) ->
+  O.whole p -> active i G K s p ->
+  fetch (memory s) p = Some (VVec t xs) ->
+  fetch (memory s) (NativeCxxValue.member q F_facts) = Some v ->
+  size_of v = Some m ->
+  NativeUnrKernelMembers.roomy (environment i) t
+    (NativeCxxInteger.convert (KU 64) (Z.of_nat m)) = true.
+
+Theorem capacity_at_field : active_space <-> field_space.
+Proof.
+  split.
+  - intros Space i G sigma p k K s q v m t xs Check Ow Fit Run W Live Vec _ _.
+    destruct (Space _ _ _ _ _ _ _ _ Check Ow Fit Run W Live) as
+      (u & ys & l & z & Read & _ & [kind Eq] & Room).
+    rewrite Vec in Read. injection Read as <- <-. injection Eq as <- <-. exact Room.
+  - intros Space i G sigma p n k K s Check Ow Fit Run W Live.
+    destruct (reserve_observed _ _ _ _ _ _ _ Ow Run)
+      as (field & v & Read & q & r & m & -> & Size & Args).
+    injection Args as <- ->.
+    destruct (checking_reserve _ _ _ _ _ _ _ _ Check Ow Run) as (t & xs & l & z & Vec & _).
+    exists t,xs,(KU 64),(Z.of_nat m). split; [exact Vec|]. split; [intros; reflexivity|].
+    split; [exists (KU 64); reflexivity|].
+    exact (Space _ _ _ _ _ _ _ _ _ _ _ _ Check Ow Fit Run W Live Vec Read Size).
+Qed.
+
+Theorem after_fields : active_access -> field_space -> m7 host.
+Proof. intros A F. exact (after_active A (proj2 capacity_at_field F)). Qed.

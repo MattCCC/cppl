@@ -53,7 +53,7 @@ Proof.
 Qed.
 
 Section Inspection.
-Context {review : traversal}.
+Context {review : traversal} {watch : observation}.
 
 Definition respects {A} (p : L.prog A) :=
   forall K (k : A -> command), (forall a, scoped K closed (k a)) -> scoped K closed (p k).
@@ -65,13 +65,13 @@ Proof.
   - assert (B : mark_begins marks 88 = false) by (vm_compute; reflexivity).
     rewrite B. discriminate.
   - split; [intros _ q Eq; injection Eq as <-; exact H|].
-    apply calling_valid; [reflexivity|intros; reflexivity|intros; exact I|exact Ret].
+    apply calling_valid; [reflexivity|intros; reflexivity|intros; exact I|]. split; [intros _; discriminate|exact Ret].
 Qed.
 
 End Inspection.
 
 Section Inspection.
-Context {review : inspection}.
+Context {review : inspection} {watch : observation}.
 
 Theorem object_scope : forall A c (body : place -> L.prog A),
   (forall p, respects (body p)) ->
@@ -84,10 +84,11 @@ Proof.
   rewrite (Survey.declared_shape kernel_tables marks A _ (RVec (RClass c)) _ body k _ _ Ctor eq_refl Dtor).
   cbn [scoped]. intros a. split.
   - intros _. exists (at_cell a). split; [reflexivity|]. split; [reflexivity|exists c; reflexivity].
-  - split; [discriminate|]. apply calling_checked; [intros; exact I|]. intros _. split; [exact I|]. split.
-    + intros e. apply cleanup; [right; left; reflexivity|intros; exact I].
+  - split; [discriminate|]. apply calling_checked; [intros; exact I|]. split; [intros _; discriminate|]. intros _. split; [exact I|]. split.
+    + intros e. exact (@cleanup review watch (at_cell a) (Unwinding e :: Automatic a :: K)
+        (fun _ => Cleaned) (or_intror (or_introl eq_refl)) (fun _ => I)).
     + apply Body. intros u. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
-      exact (cleanup (at_cell a) (Noexcept :: Automatic a :: K)
+      exact (@cleanup review watch (at_cell a) (Noexcept :: Automatic a :: K)
         (fun _ => Leave (Leave (k u))) (or_intror (or_introl eq_refl)) (fun _ => Ret u)).
 Qed.
 

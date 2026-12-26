@@ -16,3 +16,4 @@ Print Assumptions NativeUnrBufferExpressions.checked_around.
 Print Assumptions NativeUnrBufferExpressions.from_bodies.
 Print Assumptions NativeUnrBufferExpressions.after_expressions.
 Print Assumptions NativeUnrBufferExpressions.pieces_from_body.
+Print Assumptions NativeUnrBufferExpressions.marked_uses.
