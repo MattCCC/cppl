@@ -465,6 +465,26 @@ static bool binary_record_call(CXCursor call, CXCursor callee, CXCursor record, 
     return true;
 }
 
+// EXPR-022, CONSTRUCT-058. A prefix call passes its named object.
+// In postfix syntax Clang supplies an additional int argument of zero
+// ([over.inc]). Check that argument and keep it for the ordinary call
+// precondition. An explicit member call keeps its written argument.
+static bool step_operator(CXCursor call, CXCursor callee, const std::string& name) {
+    if ((name != "operator++" && name != "operator--") || !operator_form(call, callee) ||
+        clang_Cursor_isVariadic(callee))
+        return false;
+    const auto object = strip_parens(clang_Cursor_getArgument(call, 0));
+    if (clang_getCursorKind(object) != CXCursor_DeclRefExpr)
+        return false;
+    if (clang_Cursor_getNumArguments(callee) == 0)
+        return true;
+    if (clang_Cursor_getNumArguments(callee) != 1)
+        return false;
+    const auto argument = call_argument(call, callee, 0);
+    return clang_getCursorKind(argument) == CXCursor_IntegerLiteral &&
+           clang_getCanonicalType(clang_getCursorType(argument)).kind == CXType_Int && constant_index_of(argument) == 0;
+}
+
 // Why the operator `call` runs is not modeled, where it is not.
 // Supported operators of the program's own classes are member
 // function calls written another way, and are modeled as those are (SPEC.md
@@ -499,6 +519,8 @@ std::optional<std::string> unmodeled_operator(CXCursor call, CXCursor callee) {
     }
     const std::string spelled = take(clang_getCursorSpelling(callee));
     if (binary_record_call(call, callee, record, spelled))
+        return std::nullopt;
+    if (step_operator(call, callee, spelled))
         return std::nullopt;
     if (spelled != "operator[]" && spelled != "operator()") {
         return name + " is outside the modeled subscript, call and binary member operators of the program's own "

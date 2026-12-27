@@ -2429,6 +2429,10 @@ operator-call-subscript-and-call-only	clang/src/call_objects.cpp	if (spelled != 
 operator-call-library-type	clang/src/call_objects.cpp	if (library_record(record)) {	if (false && library_record(record)) {	^(e2e|negative)_operator_calls$
 operator-call-lambda	clang/src/call_objects.cpp	if (closure_record(record)) {	if (false && closure_record(record)) {	^(e2e|negative)_operator_calls$
 operator-call-record-arguments	clang/src/call_objects.cpp	if (binary_record_call(call, callee, record, spelled))	if (false && binary_record_call(call, callee, record, spelled))	^e2e_operator_calls$
+operator-step-member	clang/src/call_objects.cpp	if (step_operator(call, callee, spelled))	if (false && step_operator(call, callee, spelled))	^e2e_operator_calls$
+operator-step-prefix	clang/src/call_objects.cpp	if (clang_Cursor_getNumArguments(callee) == 0)	if (false && clang_Cursor_getNumArguments(callee) == 0)	^e2e_operator_calls$
+operator-step-zero	clang/src/call_objects.cpp	constant_index_of(argument) == 0;	constant_index_of(argument) == 1;	^e2e_operator_calls$
+operator-step-decrement	clang/src/call_objects.cpp	name != "operator++" && name != "operator--"	name != "operator++"	^e2e_operator_calls$
 operator-call-constant-receiver	clang/src/calls.cpp	if (!unsafe_callee && callee_receiver->constant &&	if (false && !unsafe_callee && callee_receiver->constant &&	^scenario_classes_methods$
 operator-call-returned-member	compiler/obligations/src/walks.cpp	collect_calls(subject, contracts, calls);	(void)subject;	^scenario_classes_operators$
 operator-call-readonly-alias	clang/src/calls.cpp	callee_receiver->writes() && !reads_receiver_only(callee)	callee_receiver->writes()	^e2e_operator_calls$
