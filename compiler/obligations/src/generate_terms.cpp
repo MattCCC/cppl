@@ -608,7 +608,7 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                 }
                 operands.push_back(std::move(*lowered));
             }
-            bit_nodes_ += detail::bitwise_nodes(type->integer_type(), operands[0], operands[1]);
+            bit_nodes_ += detail::bitwise_nodes(*bits, type->integer_type(), operands[0], operands[1]);
             if (const std::optional<std::string> oversized = detail::oversized_bit_term(bit_nodes_, false)) {
                 return fail("'" + vir::describe(expr) + "' is not stated: " + *oversized, location);
             }

@@ -905,3 +905,54 @@ Proof.
     rewrite (Z.mod_small (reversed_prefix x k * 256)) by lia.
     split; [apply Z.mod_small|]; lia.
 Qed.
+
+(* Both operands have already been evaluated. These equalities concern
+   only their values and discharge no definedness condition. *)
+Theorem xor_cancelled : forall a b,
+  Z.lxor a a = 0 /\ Z.lxor (Z.lxor a b) a = b /\ Z.lxor (Z.lxor a b) b = a /\
+  Z.lxor a (Z.lxor a b) = b /\ Z.lxor b (Z.lxor a b) = a.
+Proof.
+  intros a b. repeat split; apply Z.bits_inj'; intros i Hi;
+    rewrite ?Z.bits_0, !Z.lxor_spec; destruct (Z.testbit a i), (Z.testbit b i); reflexivity.
+Qed.
+
+(* The high endpoint of a run is either x itself or x reduced modulo
+   a multiple of the low endpoint's divisor. *)
+Lemma reduced_endpoint : forall x u d, 0 < d -> 0 < u -> (d | u) ->
+  (x mod u) mod d = x mod d.
+Proof.
+  intros x u d Hd Hu [q Eq].
+  pose proof (Z.div_mod x u ltac:(lia)).
+  replace x with (x mod u + (q * (x / u)) * d) at 2 by nia.
+  symmetry. apply Z.mod_add. lia.
+Qed.
+
+Theorem separate_runs : forall w n x top y, (n <= w)%nat ->
+  top mod modulus n = x mod modulus n ->
+  let hi := sub_w w false top (x mod modulus n) in
+  let lo := y mod modulus n in
+  Z.lor lo hi = add_w w false lo hi /\ Z.lor hi lo = add_w w false hi lo.
+Proof.
+  intros w n x top y Hn E hi lo.
+  assert (P : 0 < modulus n) by apply pow2_pos.
+  assert (Q : 0 < modulus w) by apply pow2_pos.
+  assert (D : (modulus n | modulus w)).
+  { exists (modulus (w-n)). unfold modulus. rewrite <- Z.pow_add_r by lia. f_equal. lia. }
+  assert (L : 0 <= lo < modulus w).
+  { pose proof (Z.mod_pos_bound y _ P).
+    assert (modulus n <= modulus w) by (apply Z.pow_le_mono_r; lia). unfold lo. lia. }
+  pose proof (unsigned_of_wrap w (top - x mod modulus n)) as H.
+  change (0 <= hi < modulus w) in H.
+  assert (R : hi mod modulus n = 0).
+  { unfold hi, sub_w. rewrite wrap_unsigned, reduced_endpoint by assumption.
+    rewrite Zminus_mod, E, Z.mod_mod, Z.sub_diag, Z.mod_0_l by lia. reflexivity. }
+  assert (A : Z.land lo hi = 0).
+  { apply Z.bits_inj'. intros i Hi. rewrite Z.land_spec, Z.bits_0.
+    destruct (Z.lt_ge_cases i (Z.of_nat n)).
+    - rewrite <- (Z.mod_pow2_bits_low hi (Z.of_nat n) i) by lia.
+      unfold modulus in R. rewrite R, Z.bits_0, andb_false_r. reflexivity.
+    - unfold lo, modulus. rewrite Z.mod_pow2_bits_high by lia. reflexivity. }
+  pose proof (bitwise_range w Z.lor lo hi lor_mod_distr L H) as [_ B].
+  rewrite (Z.lor_comm hi lo). rewrite (lor_sum w lo hi L H), A, Z.sub_0_r in B |- *.
+  unfold add_w. rewrite !wrap_unsigned, (Z.add_comm hi lo), B. auto.
+Qed.
