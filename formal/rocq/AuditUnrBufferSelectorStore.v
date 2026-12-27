@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferSelectorStore.
+Print Assumptions NativeUnrBufferSelectorStore.write_before_use
+  NativeUnrBufferSelectorStore.selector_reassigned
+  NativeUnrBufferSelectorStore.reserve_pointer.
