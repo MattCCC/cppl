@@ -1,0 +1,26 @@
+From CppL Require NativeUnrBufferAccessArithmetic.
+Print Assumptions NativeUnrBufferAccessArithmetic.truthy_result
+  NativeUnrBufferAccessArithmetic.integer_result
+  NativeUnrBufferAccessArithmetic.order_result
+  NativeUnrBufferAccessArithmetic.cast_result
+  NativeUnrBufferAccessArithmetic.prefix_result
+  NativeUnrBufferAccessArithmetic.compared_places
+  NativeUnrBufferAccessArithmetic.same_pointer_result
+  NativeUnrBufferAccessArithmetic.equality_result
+  NativeUnrBufferAccessArithmetic.binary_result
+  NativeUnrBufferAccessArithmetic.store_converted_result
+  NativeUnrBufferAccessArithmetic.compound_result
+  NativeUnrBufferAccessArithmetic.flag_program
+  NativeUnrBufferAccessArithmetic.flag_field_result
+  NativeUnrBufferAccessArithmetic.flag_result
+  NativeUnrBufferAccessArithmetic.truth_result
+  NativeUnrBufferAccessArithmetic.unsequenced_result
+  NativeUnrBufferAccessArithmetic.operator_operand_result
+  NativeUnrBufferAccessArithmetic.operands_result
+  NativeUnrBufferAccessArithmetic.ordered_result
+  NativeUnrBufferAccessArithmetic.unordered_result
+  NativeUnrBufferAccessArithmetic.binary_expression_result
+  NativeUnrBufferAccessArithmetic.cast_expression_result
+  NativeUnrBufferAccessArithmetic.compound_target
+  NativeUnrBufferAccessArithmetic.compound_expression_result
+  NativeUnrBufferAccessArithmetic.unary_expression_result.
