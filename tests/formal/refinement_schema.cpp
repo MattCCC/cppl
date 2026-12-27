@@ -22,6 +22,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -120,11 +121,33 @@ void print(std::string_view tag, const std::vector<std::string_view>& names, Val
 
 #include "refinement_rows.inc"
 
+// Exercise the actual writer with malformed resolved records that would
+// otherwise be indistinguishable from a valid observation on the wire.
+bool edge_projection() {
+    using Edge = clangbridge::ExceptionalEdge;
+    auto written = [](Edge::Kind kind, std::size_t sites, std::size_t children) {
+        Edge x;
+        x.kind = kind;
+        x.sites.resize(sites);
+        x.operands.resize(children);
+        std::ostringstream stream;
+        Writer(stream).write(x);
+        return stream.good();
+    };
+    return written(Edge::Kind::OperandOrder, 0, 2) && written(Edge::Kind::Exception, 2, 2) &&
+           !written(Edge::Kind::Exception, 0, 2) && !written(Edge::Kind::OperandOrder, 1, 2) &&
+           !written(Edge::Kind::Exception, 1, 1) && !written(Edge::Kind::OperandOrder, 0, 3);
+}
+
 } // namespace
 } // namespace cppl::driver::detail::refinement_snapshot
 
 int main() {
     namespace snapshot = cppl::driver::detail::refinement_snapshot;
+    if (!snapshot::edge_projection()) {
+        std::cerr << "invalid projection of exceptional or operand-order continuations\n";
+        return 1;
+    }
     std::cout << "version\t" << snapshot::kWireVersion << '\n';
     snapshot::rows();
     return std::cout ? 0 : 1;

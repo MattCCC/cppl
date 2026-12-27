@@ -20,6 +20,13 @@ Fixpoint encode_items {A} (f : A -> option datum) xs : option (list datum) :=
 Definition encode_sequence {A} (f : A -> option datum) xs := option_map DList (encode_items f xs).
 Definition encode_optional {A} (f : A -> option datum) x :=
   match x with None => Some DNone | Some a => option_map DSome (f a) end.
+(* EXPR-002. Both representations must retain the two continuations,
+   including when the choice is evaluation order rather than a throw. *)
+Definition continuations {A} (read : datum -> option A) (d : datum) :=
+  match d with
+  | DList [a;b] => first <- read a ;; second <- read b ;; Some [first;second]
+  | _ => None
+  end.
 Lemma decode_N_encode : forall n, decode_N (DNat n) = Some n.
 Proof. reflexivity. Qed.
 Lemma encode_items_length : forall A (f : A -> option datum) xs ys,
@@ -764,7 +771,7 @@ with decode_CExceptionalEdge (fuel : nat) (d : datum) {struct fuel} : option dat
     match d with
     | DRecord "CExceptionalEdge" [d0; d1] =>
         f_sites <- (list_of (decode_CThrowingSite k)) d0 ;;
-        f_operands <- (list_of (decode_CExpr k)) d1 ;;
+        f_operands <- continuations (decode_CExpr k) d1 ;;
         Some (make_CExceptionalEdge f_sites f_operands)
     | _ => None
     end
@@ -2581,7 +2588,7 @@ with decode_VExceptionalEdge (fuel : nat) (d : datum) {struct fuel} : option dat
   | S k =>
     match d with
     | DRecord "VExceptionalEdge" [d0] =>
-        f_operands <- (list_of (decode_VExpr k)) d0 ;;
+        f_operands <- continuations (decode_VExpr k) d0 ;;
         Some (make_VExceptionalEdge f_operands)
     | _ => None
     end

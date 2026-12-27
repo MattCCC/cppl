@@ -39,6 +39,12 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     # relies on callee. Version 5 cannot express typed reductions or memory
     # dependencies, which capture checks before writing the compilation.
     if (type == "source::BoundIndex") members = members auxiliary("callee", "std::string")
+    # The writer checks that the site list determines the edge kind. The
+    # physical diagnostic offset only maps tokens to the original source.
+    if (type == "clangbridge::ExceptionalEdge")
+        members = members auxiliary("kind", "clangbridge::ExceptionalEdge::Kind")
+    if (type == "clangbridge::Diagnostic")
+        members = members auxiliary("main_file_offset", "std::optional<std::size_t>")
     if (type == "obligations::Obligation") {
         members = members auxiliary("binder_causes", "std::map<std::size_t, std::string>")
         members = members auxiliary("schema", "std::string")
