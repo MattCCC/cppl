@@ -1,0 +1,11 @@
+From CppL Require NativeUnrBufferAccessPayloadAssembly.
+Print Assumptions NativeUnrBufferAccessPayloadAssembly.slot_step
+  NativeUnrBufferAccessPayloadAssembly.slot_field
+  NativeUnrBufferAccessPayloadAssembly.checked_load
+  NativeUnrBufferAccessPayloadAssembly.slot_indirect
+  NativeUnrBufferAccessPayloadAssembly.slot_star
+  NativeUnrBufferAccessPayloadAssembly.guarded_load
+  NativeUnrBufferAccessPayloadAssembly.arrow_slot
+  NativeUnrBufferAccessPayloadAssembly.assumption_source
+  NativeUnrBufferAccessPayloadAssembly.pushed_inputs
+  NativeUnrBufferAccessPayloadAssembly.payload_into.
