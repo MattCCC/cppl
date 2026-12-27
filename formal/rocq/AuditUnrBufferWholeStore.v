@@ -1,0 +1,12 @@
+From CppL Require NativeUnrBufferWholeStore.
+Print Assumptions NativeUnrBufferWholeStore.active_frames
+  NativeUnrBufferWholeStore.resume_client
+  NativeUnrBufferWholeStore.grant_frames
+  NativeUnrBufferWholeStore.client_step
+  NativeUnrBufferWholeStore.read_not_held
+  NativeUnrBufferWholeStore.receiver_before_store
+  NativeUnrBufferWholeStore.checked_step
+  NativeUnrBufferWholeStore.checked_write
+  NativeUnrBufferWholeStore.receiver_prefix
+  NativeUnrBufferWholeStore.whole_preceded
+  NativeUnrBufferWholeStore.element_targets.

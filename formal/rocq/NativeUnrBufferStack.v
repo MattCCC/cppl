@@ -92,10 +92,24 @@ Definition update_home {review : traversal} (p : place) :=
 Definition permitted_update {review : traversal} p (old w : value) :=
   forall before after, old = VPtr before -> w = VPtr (Some after) -> O.whole p -> update_home p.
 
+(* In the receiver inspection a successful read makes its place
+   available to the continuation. Only structural replacements and
+   container operations need the evidence. *)
+Definition receiver_read {watch : monitor} p :=
+  match watch with ReceiverReads allow => allow p | _ => True end.
+Definition at_store {watch : monitor} p b (P : Prop) :=
+  match watch with ReceiverReads allow => (b = true -> allow p) /\ P | _ => P end.
+Lemma checked_store {watch : monitor} : forall p b P,
+  (b = true -> receiver_read p) -> P -> at_store p b P.
+Proof. intros * Seen Site. destruct watch; try exact Site. now split. Qed.
+
+Lemma store_rest {watch : monitor} : forall p b P, at_store p b P -> P.
+Proof. intros * Site. destruct watch; first [exact Site|exact (proj2 Site)]. Qed.
+
 Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
-| Container : forall p w, container_value w -> store_site fresh true p w
+| Container : forall p w, at_store p true (container_value w) -> store_site fresh true p w
 | MemberInit : forall p f w, constructor_place p -> store_site fresh false (NativeCxxValue.member p f) w
-| Replacing : forall b p old w, sampled fresh p old -> changed old b w ->
+| Replacing : forall b p old w, sampled fresh p old -> at_store p b (changed old b w) ->
     permitted_update p old w -> store_site fresh b p w
 | Second : forall q x, pending_exchange fresh q x -> swap_target q -> store_site fresh (negb (is_scalar x)) q x.
 
@@ -133,7 +147,7 @@ Proof. unfold at_read. intros. destruct picking; auto. Qed.
 
 Definition may_open a v (k : place -> command) :=
   match watch with
-  | Scan _ | BeforeEvidence => True
+  | Scan _ | BeforeEvidence | ReceiverReads _ => True
   | AfterPlacement base => base <= a
   | UntilFacts addr | UntilReserve addr =>
       v = VVec (RClass C_Proposition) [] -> forall ret,
@@ -180,20 +194,32 @@ Definition at_operand p k K v (usual : Prop) (project : NativeCxxLogic.heap -> P
   | BeforeEvidence, TraceAt seen _ _ => forall s,
       seen (Running (Load p k) K s) -> fetch (memory s) p = Some v ->
       usual \/ project (memory s)
+  | ReceiverReads allow, _ => allow p -> usual
   | _,_ => usual end.
 Lemma ordinary_operand : forall p k K v (P : Prop) Q, P -> at_operand p k K v P Q.
 Proof.
-  unfold at_operand. intros * OK. destruct watch, review; try exact OK.
-  - intros. left. exact OK.
-  - intros. exact OK.
+  unfold at_operand. intros * OK. destruct watch, review; try exact OK; try solve [intro; exact OK].
+  intros. left. exact OK.
 Qed.
+
+Lemma receiver_operand : forall p k K v (P : Prop) Q,
+  (receiver_read p -> P) -> at_operand p k K v P Q.
+Proof.
+  intros * H. unfold receiver_read in H. unfold at_operand. destruct watch, review;
+    first [exact H|exact (H I)|intros; exact (H I)|intros; left; exact (H I)].
+Qed.
+
+Definition at_peek p (P : Prop) :=
+  match watch with ReceiverReads allow => allow p -> P | _ => P end.
+Lemma receiver_peek : forall p (P : Prop), (receiver_read p -> P) -> at_peek p P.
+Proof. intros * H. unfold receiver_read in H. unfold at_peek. destruct watch; first [exact H|exact (H I)]. Qed.
 
 Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Prop :=
   match c with
   | Load p k => forall v, at_operand p k K v
       (at_read (scoped K (loaded p v) (k v)) (examining K (AtNode p v) (k v)))
       (fun M => projecting K M (k v))
-  | Peek p k => forall v, scoped K (peeked p v) (k v)
+  | Peek p k => forall v, at_peek p (scoped K (peeked p v) (k v))
   | Write b p w k =>
       (store_site fresh b p w /\ scoped K closed k) \/
       exists q x r, sampled fresh q w /\ b = exchange_flag p q w /\ swap_target p /\
@@ -311,6 +337,9 @@ Definition reviewed_at x :=
   | AfterPlacement _, TraceUpdates writable _ =>
       clear_at x /\ (forall v k K s, x = Running (Begin v k) K s ->
         ordinary_birth v (k (at_cell (next s))) -> writable (next s))
+  | ReceiverReads allow, _ => forall p k K s v,
+      (x = Running (Load p k) K s \/ x = Running (Peek p k) K s) ->
+      fetch (memory s) p = Some v -> allow p
   | _,_ => if picking then avoiding x else clear_at x end.
 Lemma just_read : forall p k K s v, reviewed_at (Running (Load p k) K s) ->
   fetch (memory s) p = Some v ->
@@ -326,10 +355,18 @@ Lemma operand_read : forall p k K s v, reviewed_at (Running (Load p k) K s) ->
   scoped K (loaded p v) (k v).
 Proof.
   unfold reviewed_at, at_read, at_operand, picking.
-  intros p k K s v. destruct watch, review; try exact (fun _ _ C => C).
+  intros p k K s v. destruct watch, review; try exact (fun _ _ C => C);
+    try solve [intros Seen Get H; apply H; exact (Seen p k K s v (or_introl eq_refl) Get)].
   - intros Avoid Look [Ok | Sel]; [exact Ok|exact (False_rect _ (Avoid _ _ _ _ _ eq_refl Look Sel))].
   - intros [_ Ok] Look _. exact (Ok _ _ _ _ _ eq_refl Look).
   - intros [_ [_ Read]] Look H. apply H. intros a -> Home. exact (Read _ _ _ _ _ eq_refl Home Look).
+Qed.
+Lemma operand_peek : forall p k K s v, reviewed_at (Running (Peek p k) K s) ->
+  fetch (memory s) p = Some v ->
+  at_peek p (scoped K (peeked p v) (k v)) -> scoped K (peeked p v) (k v).
+Proof.
+  intros * Seen Get H. unfold reviewed_at in Seen. unfold at_peek in H. destruct watch; try exact H.
+  destruct review; apply H; exact (Seen p k K s v (or_intror eq_refl) Get).
 Qed.
 Lemma just_started : forall v k K s, reviewed_at (Running (Begin v k) K s) ->
   at_begin (when_measuring (preparing (Automatic (next s) :: K) (k (at_cell (next s))))
@@ -568,7 +605,7 @@ Proof.
       split; [intros ? []|exact (read_backed _ _ _ F)] end.
   - take_step St. split; [exact A|].
     match goal with F : fetch _ ?q = Some ?v |- _ =>
-      exists (peeked q v); split; [apply C|]; split; [intros ? []|];
+      exists (peeked q v); split; [exact (operand_peek _ _ _ _ _ Clear F (C v))|]; split; [intros ? []|];
       split; [intros ? []|]; split; [intros a w [<- <-]; exact F|intros ? ? []] end.
   - take_step St.
     destruct C as [[_ Code]|(q & x & r & Seen & Flag & _ & _ & Code)].

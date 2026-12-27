@@ -57,15 +57,42 @@ Lemma load_scope : forall p, respects (L.load p).
 Proof. intros p K k Ret v. apply ordinary_operand, ordinary_read, fresh_scope, Ret. Qed.
 
 Lemma peek_scope : forall p, respects (L.peek p).
-Proof. intros p K k Ret v. apply fresh_scope, Ret. Qed.
+Proof. intros p K k Ret v. apply receiver_peek. intro. apply fresh_scope, Ret. Qed.
 
-Lemma container_scope : forall p w, container_value w -> respects (L.store true p w).
+Definition reads_receiver A p (m : L.prog A) :=
+  forall K k, (forall v, receiver_read p -> scoped K closed (k v)) -> scoped K closed (m k).
+
+Lemma load_receiver : forall p, reads_receiver _ p (L.load p).
+Proof.
+  intros p K k Ret v. apply receiver_operand. intro Seen.
+  apply ordinary_read, fresh_scope. exact (Ret v Seen).
+Qed.
+
+Lemma bind_receiver : forall A B p (m : L.prog A) (q : A -> L.prog B),
+  reads_receiver _ p m -> (forall v, receiver_read p -> respects (q v)) -> respects (L.sequel m q).
+Proof.
+  intros * Get Next K k Ret. apply Get. intros v Seen. exact (Next v Seen _ _ Ret).
+Qed.
+
+Lemma inspected_store : forall p w, at_store p true (container_value w) -> respects (L.store true p w).
 Proof. intros p w Site K k Ret. left. exact (conj (Container _ _ _ Site) (Ret tt)). Qed.
+
+Lemma write_container : forall p w, receiver_read p -> container_value w -> respects (L.store true p w).
+Proof. intros p w Seen Valid. apply inspected_store, checked_store; [intro; exact Seen|exact Valid]. Qed.
 
 Lemma read_scope : forall r, respects (L.read r).
 Proof. intros [v|p|p] K k Ret; [exact (Ret v)|apply load_scope|apply load_scope]; exact Ret. Qed.
 
 End Inspection.
+
+(* A bare store is still valid under every original inspection.
+   ReceiverReads additionally observes the surrounding read. *)
+Definition without_receivers w :=
+  match w with ReceiverReads _ => Scan unobserved | _ => w end.
+
+Lemma container_scope {review : traversal} {watch : monitor} : forall p w, container_value w ->
+  @respects review (without_receivers watch) _ (L.store true p w).
+Proof. intros * C. apply inspected_store. destruct watch; exact C. Qed.
 
 Local Ltac primitive :=
   lazymatch goal with
@@ -77,7 +104,7 @@ Local Ltac primitive :=
   | |- respects (L.load _) => apply load_scope
   | |- respects (L.peek _) => apply peek_scope
   | |- respects (L.part _ _) => intros ? ? H g; apply H
-  | |- respects (L.store true _ _) => apply container_scope; exact I
+  | |- respects (L.store true _ _) => apply write_container; [assumption|exact I]
   | |- respects (L.acquire _) => intros ? ? H; exact (H tt)
   end.
 
@@ -98,7 +125,7 @@ Proof.
   intros [v|p|p]; cbn [L.obtain]; [primitive|apply bind_scope; [primitive|apply copy_scope]|].
   intros K k Ret v. apply ordinary_operand, ordinary_read. destruct (is_scalar v) eqn:S.
   - apply fresh_scope, Ret.
-  - left. split; [|apply Ret]. apply Replacing with v; [now split|exact (Moved _ S)|].
+  - left. split; [|apply Ret]. apply Replacing with v; [now split|apply checked_store; [discriminate|exact (Moved _ S)]|].
     intros q r ->. discriminate S.
 Qed.
 
@@ -165,11 +192,17 @@ Qed.
 Lemma as_map_scope : forall p, respects (L.as_map p).
 Proof. intros p. unfold L.as_map. basic. Qed.
 
+Lemma map_receiver : forall p, reads_receiver _ p (L.as_map p).
+Proof.
+  intros p K k Ret. unfold L.as_map,L.sequel. apply load_receiver.
+  intros v Seen. destruct v; first [exact I|apply Ret; exact Seen].
+Qed.
+
 Lemma map_index_scope : forall layout o p key,
   respects (L.map_subscript layout (Text.map_order (functors kernel_tables) o) p key).
 Proof.
-  intros layout o p key. unfold L.map_subscript. apply bind_scope; [apply as_map_scope|].
-  intros [[[order kt] vt] rows]. apply bind_scope; [primitive|]. intro.
+  intros layout o p key. unfold L.map_subscript. eapply bind_receiver; [apply map_receiver|].
+  intros [[[order kt] vt] rows] Seen. apply bind_scope; [primitive|]. intro.
   apply bind_scope; [apply position_scope; apply order_scope|]. intro. basic.
 Qed.
 
@@ -243,10 +276,11 @@ End ByOrder.
 
 Ltac table_steps :=
   lazymatch goal with
+  | |- respects (L.sequel (L.as_map ?p) _) => eapply bind_receiver; [apply map_receiver|intros ? ?; table_steps]
   | |- respects (L.sequel _ _) => apply bind_scope; [table_steps|intro; table_steps]
   | |- respects (L.load _) => apply load_scope
   | |- respects (L.part _ _) => intros ? ? Ret g; apply Ret
-  | |- respects (L.store true _ _) => apply container_scope; exact I
+  | |- respects (L.store true _ _) => apply write_container; [assumption|exact I]
   | |- respects (L.acquire _) => intros ? ? Ret; exact (Ret tt)
   | |- respects (L.done _) => apply done_scope
   | |- respects (L.given _ _) => apply given_scope
@@ -294,8 +328,8 @@ Qed.
 
 Lemma append_scope : forall p row, (forall t, respects (row t)) -> respects (L.append p row).
 Proof.
-  intros p row Row. unfold L.append. apply bind_scope; [primitive|].
-  intros v. destruct v; try primitive.
+  intros p row Row. unfold L.append. eapply bind_receiver; [apply load_receiver|].
+  intros v Seen. destruct v; try primitive.
   - apply bind_scope; [apply Row|intro; basic].
   - apply bind_scope; [primitive|]. intros _. apply bind_scope; [apply Row|intro; basic].
 Qed.
@@ -306,9 +340,9 @@ Proof.
   intros layout m r args [<-|[<-|[<-|[<-|[<-|[]]]]]];
     destruct args as [|a [|b rest]]; cbn [L.call_method]; try primitive.
   - apply bind_scope; [primitive|]. intro. apply bind_scope; [unfold L.observe; basic|intro; primitive].
-  - apply located_scope. intro. basic.
-  - apply located_scope. intro. basic.
-  - apply bind_scope; [primitive|]. intro. apply located_scope. intro. basic.
+  - apply located_scope. intro p. eapply bind_receiver; [apply load_receiver|intros v Seen; basic].
+  - apply located_scope. intro p. eapply bind_receiver; [apply load_receiver|intros v Seen; basic].
+  - apply bind_scope; [primitive|]. intro. apply located_scope. intro p. eapply bind_receiver; [apply load_receiver|intros v Seen; basic].
   - apply located_scope. intro. apply append_scope. intros. apply into_scope.
 Qed.
 

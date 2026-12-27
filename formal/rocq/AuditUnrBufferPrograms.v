@@ -10,4 +10,9 @@ Print Assumptions NativeUnrBufferPrograms.guarded_call
   NativeUnrBufferPrograms.load_scope
   NativeUnrBufferPrograms.guarded_use
   NativeUnrBufferPrograms.peek_scope
-  NativeUnrBufferPrograms.container_scope.
+  NativeUnrBufferPrograms.container_scope
+  NativeUnrBufferPrograms.inspected_store
+  NativeUnrBufferPrograms.load_receiver
+  NativeUnrBufferPrograms.bind_receiver
+  NativeUnrBufferPrograms.write_container
+  NativeUnrBufferPrograms.map_receiver.

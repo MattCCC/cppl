@@ -31,9 +31,9 @@ Proof.
   intros * (H & _ & fresh & Code & _ & _ & Read & SecondRead).
   destruct Code as [[Site _]|(q & x & r & Seen & Flag & Index & Ret & _)].
   - destruct Site as [p w TypeOf|p f w Born|b p old w Seen Op _|q x Seen Index].
-    + left. now split.
+    + left. exact (conj eq_refl (@store_rest watch _ _ _ TypeOf)).
     + right. left. exact (conj eq_refl (conj (ex_intro _ p (ex_intro _ f eq_refl)) (proj1 Born))).
-    + right. right. left. exists old. exact (conj (Read _ _ Seen) Op).
+    + right. right. left. exists old. exact (conj (Read _ _ Seen) (@store_rest watch _ _ _ Op)).
     + right. right. right. split; [exact (proj1 (Index eq_refl))|]. right. exact (conj eq_refl (SecondRead _ _ Seen)).
   - right. right. right. split; [exact (proj1 (Index eq_refl))|]. left. exists q,x,r. exact (conj (Read _ _ Seen) (conj Flag Ret)).
 Qed.

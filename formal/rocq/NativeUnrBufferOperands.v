@@ -116,7 +116,7 @@ Ltac scope_steps extra :=
   | |- respects (L.iterator _ _) => apply iterator_scope
   | |- respects (L.pointee _) => apply pointee_scope
   | |- respects (L.acquire _) => intros ? ? H; exact (H tt)
-  | |- respects (L.store true _ _) => apply container_scope; exact I
+  | |- respects (L.store true _ _) => apply write_container; [assumption|exact I]
   | |- respects (L.load _) => apply load_scope
   | |- respects (L.peek _) => apply peek_scope
   | |- respects (L.part _ _) => intros ? ? H g; apply H
@@ -191,18 +191,18 @@ Lemma binary_scope : forall op x y, respects (L.binary op x y).
 Proof. intros op x y K k Ret. apply binary_scoped. intros. apply Ret. Qed.
 
 Definition allowed_value p v := forall r, v = VPtr (Some r) -> O.whole p -> update_home p.
-Lemma adapted_scope : forall la p old v K k, allowed_value p v -> scoped K closed (k tt) ->
-  scoped K (peeked p old) (L.given Construct (adapt la old v)
-    (fun w => L.store (negb (is_scalar w)) p w k)).
+Lemma inspected_conversion : forall la p old v K k, allowed_value p v -> scoped K closed (k tt) ->
+  at_peek p (scoped K (peeked p old) (L.given Construct (adapt la old v)
+    (fun w => L.store (negb (is_scalar w)) p w k))).
 Proof.
-  intros * Allow Rest. destruct (adapt la old v) as [w|] eqn:Ok; [|exact I].
+  intros * Allow Rest. apply receiver_peek. intro Seen. destruct (adapt la old v) as [w|] eqn:Ok; [|exact I].
   left. split; [|exact Rest].
-  apply Replacing with old; [now split|exact (Converted _ _ _ _ Ok)|].
+  apply Replacing with old; [now split|apply checked_store; [intro; exact Seen|exact (Converted _ _ _ _ Ok)]|].
   intros q r -> ->. apply (Allow r). destruct v; try discriminate Ok. now injection Ok as ->.
 Qed.
 
 Lemma converted_scope : forall la p v, allowed_value p v -> respects (L.store_converted la p v).
-Proof. intros la p v Allow K k Ret old. apply adapted_scope; [exact Allow|apply Ret]. Qed.
+Proof. intros la p v Allow K k Ret old. apply inspected_conversion; [exact Allow|apply Ret]. Qed.
 
 Lemma compound_scope : forall la op p r, respects (L.compound la op p r).
 Proof.
@@ -228,9 +228,10 @@ Proof.
   - destruct r as [v| |]; try discriminate. destruct v; try discriminate Temp.
     cbn [L.sequel L.obtain L.done]. intros K k Ret old.
     destruct (has_type (RUniq RAny) old) eqn:Own.
-    + left. split; [|apply Ret]. apply Replacing with old; [now split|exact (Owner _ _ Own)|].
+    + apply receiver_peek. intro Seen. left. split; [|apply Ret].
+      apply Replacing with old; [now split|apply checked_store; [intro; exact Seen|exact (Owner _ _ Own)]|].
       intros q r _ E. discriminate E.
-    + apply adapted_scope; [exact Allow|apply Ret].
+    + apply inspected_conversion; [exact Allow|apply Ret].
   - assert (Use : forall v, allowed_value p v ->
         respects (L.sequel (L.store_converted la p v) (fun _ => L.done (RLoc p)))).
     { intros v OK. apply bind_scope; [apply converted_scope; exact OK|intro; apply done_scope]. }
@@ -250,3 +251,13 @@ Lemma cast_scope : forall t v, respects (L.cast t v).
 Proof. intros. unfold L.cast. leaf_scopes. Qed.
 
 End Inspection.
+
+Lemma adapted_scope {review : traversal} {watch : monitor} : forall la p old v K k,
+  @allowed_value review p v -> @scoped review (without_receivers watch) K closed (k tt) ->
+  @scoped review (without_receivers watch) K (peeked p old)
+    (L.given Construct (adapt la old v) (fun w => L.store (negb (is_scalar w)) p w k)).
+Proof.
+  intros * Allow Rest.
+  pose proof (@inspected_conversion review (without_receivers watch) la p old v K k Allow Rest) as Ok.
+  destruct watch; exact Ok.
+Qed.

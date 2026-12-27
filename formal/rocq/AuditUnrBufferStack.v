@@ -25,4 +25,9 @@ Print Assumptions NativeUnrBufferStack.fresh_start
   NativeUnrBufferStack.just_started
   NativeUnrBufferStack.install_rest
   NativeUnrBufferStack.installed_at
-  NativeUnrBufferStack.read_backed.
+  NativeUnrBufferStack.read_backed
+  NativeUnrBufferStack.checked_store
+  NativeUnrBufferStack.store_rest
+  NativeUnrBufferStack.receiver_operand
+  NativeUnrBufferStack.receiver_peek
+  NativeUnrBufferStack.operand_peek.

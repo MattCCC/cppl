@@ -146,21 +146,23 @@ Definition with_exits : observation := {| record_sizes := false; record_exits :=
    follows the constructor and count operand up to the reserve, then
    resumes the inspection for subsequent calls at the same address.
    BeforeEvidence records the first read of a recursive operand.
-   AfterPlacement checks the allocation clock of each constructor. *)
+   AfterPlacement checks the allocation clock of each constructor.
+   ReceiverReads retains a fact about the place read by a mutation,
+   also across callbacks and allocation requests. *)
 Inductive monitor := Scan (o : observation) | UntilFacts (addr : nat) | UntilReserve (addr : nat) | BeforeEvidence
-  | AfterPlacement (base : nat).
+  | AfterPlacement (base : nat) | ReceiverReads (allow : place -> Prop).
 Existing Class monitor.
 Coercion Scan : observation >-> monitor.
 #[global] Instance scanning {o : observation} : monitor | 100 := Scan o.
 Definition records {watch : monitor} :=
-  match watch with Scan o => @record_sizes o | BeforeEvidence | AfterPlacement _ => false | UntilFacts _ | UntilReserve _ => true end.
+  match watch with Scan o => @record_sizes o | BeforeEvidence | AfterPlacement _ | ReceiverReads _ => false | UntilFacts _ | UntilReserve _ => true end.
 Definition exits {watch : monitor} :=
-  match watch with Scan o => @record_exits o | UntilFacts _ | UntilReserve _ | BeforeEvidence | AfterPlacement _ => false end.
+  match watch with Scan o => @record_exits o | UntilFacts _ | UntilReserve _ | BeforeEvidence | AfterPlacement _ | ReceiverReads _ => false end.
 Definition paired {watch : monitor} :=
-  match watch with Scan _ | BeforeEvidence | AfterPlacement _ => false | UntilFacts _ | UntilReserve _ => true end.
+  match watch with Scan _ | BeforeEvidence | AfterPlacement _ | ReceiverReads _ => false | UntilFacts _ | UntilReserve _ => true end.
 Definition separate {watch : monitor} (r : rv) :=
   match watch with
-  | Scan _ | BeforeEvidence | AfterPlacement _ => True
+  | Scan _ | BeforeEvidence | AfterPlacement _ | ReceiverReads _ => True
   | UntilFacts addr | UntilReserve addr => forall p, r = RLoc p -> addr <> root p
   end.
 

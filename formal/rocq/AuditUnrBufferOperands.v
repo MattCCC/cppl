@@ -22,4 +22,5 @@ Print Assumptions NativeUnrBufferOperands.in_turn_at
   NativeUnrBufferOperands.assign_scope
   NativeUnrBufferOperands.cast_scope
   NativeUnrBufferOperands.adapted_scope
+  NativeUnrBufferOperands.inspected_conversion
   NativeUnrBufferOperands.converted_scope.

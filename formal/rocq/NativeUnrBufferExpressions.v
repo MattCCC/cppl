@@ -97,7 +97,7 @@ Proof.
       pose proof (reserve_syntax _ _ _ Names Count) as ->.
       assert (C : c = "FrameBuffer").
       { destruct Names as [<-|[<-|[<-|[]]]]; change (Some "FrameBuffer" = Some c) in Found; now injection Found. }
-      subst c. apply measure_operand. destruct watch as [o|a'|a'| |base]; [exact I| | |exact I|exact I].
+      subst c. apply measure_operand. destruct watch as [o|a'|a'| |base| ]; [exact I| | |exact I|exact I|exact I].
       all: destruct Names as [<-|[<-|[<-|[]]]]; discriminate Bare.
     - apply actual_scope; [exact Env|exact (all_eval es Args Ns)|].
       intro. apply selected_use; [rewrite Track; discriminate|discriminate 2]. }
@@ -274,7 +274,7 @@ Definition around (f : func) :=
    else true).
 
 Theorem checked_around : forallb (fun p => around (snd p)) kernel_functions = true.
-Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| | |? ? [|]| |], watch as [[[] []]|addr|addr| |base]; vm_compute; reflexivity. Qed.
+Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| | |? ? [|]| |], watch as [[[] []]|addr|addr| |base| ]; vm_compute; reflexivity. Qed.
 
 Definition bodies_checked := forall j f s, kernel_function j = Some f ->
   fn_body f = Some s -> block_scope (scope_of f) s.
