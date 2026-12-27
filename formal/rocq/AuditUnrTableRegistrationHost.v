@@ -1,0 +1,17 @@
+From CppL Require NativeUnrTableRegistrationHost.
+Print Assumptions NativeUnrTableRegistrationHost.replace_client
+  NativeUnrTableRegistrationHost.project_call
+  NativeUnrTableRegistrationHost.evaluated_report
+  NativeUnrTableRegistrationHost.guarded_report
+  NativeUnrTableRegistrationHost.invoke_bound_host
+  NativeUnrTableRegistrationHost.paired_single_call
+  NativeUnrTableRegistrationHost.singleton_projection
+  NativeUnrTableRegistrationHost.paired_bound
+  NativeUnrTableRegistrationHost.activate_division
+  NativeUnrTableRegistrationHost.run_bound
+  NativeUnrTableRegistrationHost.after_variable_insert
+  NativeUnrTableRegistrationHost.plain_store
+  NativeUnrTableRegistrationHost.record_client
+  NativeUnrTableRegistrationHost.arrange_client
+  NativeUnrTableRegistrationHost.variable_client
+  NativeUnrTableRegistrationHost.registration_from_copy.
