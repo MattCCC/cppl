@@ -1052,6 +1052,101 @@ let quotients earlier = function
        | _ -> ())
   | _ -> ()
 
+(* SCHEMA-009,026. Check the original premises, one selected universal
+   instance and the body at an arbitrary rigid variable together. Intern
+   atoms across the entire sequent. In particular a fixed argument cannot
+   be renamed to the new variable independently in the selected premise.
+   The fragment excludes terms needing congruence or extra domain facts. *)
+let selected_variable ctx given conclusion plan definitions goal =
+  let number = Big_int_Z.big_int_of_int in
+  let slots = Stdlib.List.length ctx in
+  let nth xs i =
+    let k = nat i in
+    if not (Big_int_Z.lt_big_int k (number (Stdlib.List.length xs))) then raise Misaligned;
+    Stdlib.List.nth xs (Big_int_Z.int_of_big_int k) in
+  let scalar = function
+    | Form [Atom ("natural" | "integer" | "boolean"); Atom "0"] | Form [Atom "rigid"; _] -> true
+    | _ -> false in
+  let plain = function
+    | Form [Atom "sort"; _] | Form (Atom "fn" :: _) -> true
+    | Form [Atom "map"; Atom "0"; k; v] -> scalar k && scalar v
+    | t -> scalar t in
+  try
+    if slots >= 64 || not (Stdlib.List.for_all plain ctx) then raise Nonlogical;
+    let domain, body = match conclusion with
+      | Form [Atom "all"; Atom "0"; (Form [Atom "rigid"; _] as t);
+              (Form (Atom ("and" | "or" | "iff") :: _) as p)] -> t, p
+      | _ -> raise Nonlogical in
+    let ordinal, actual = match plan with
+      | Form [Atom "instance"; i; (Form [Atom "ref"; _] as x)] -> i, x
+      | _ -> raise Nonlogical in
+    let scope = Stdlib.List.append ctx [domain] in
+    let local = Form [Atom "ref"; Atom (Stdlib.string_of_int slots)] in
+    let sort = function Form [Atom "ref"; i] -> nth scope i | _ -> raise Nonlogical in
+    let ids = Stdlib.Hashtbl.create 16 in
+    let atom p =
+      match Stdlib.Hashtbl.find_opt ids p with
+      | Some i -> LSlot i
+      | None ->
+          let i = number (Stdlib.Hashtbl.length ids) in
+          Stdlib.Hashtbl.add ids p i; LSlot i in
+    let value x = if x = local then actual else x in
+    let term replace = function
+      | Form [Atom "ref"; _] as x when scalar (sort x) -> replace x
+      | Form [Atom "at"; Atom "0"; m; k; Form [Atom "guard_witness"; _]] ->
+          (match sort m with
+           | Form [Atom "map"; Atom "0"; t; _] when sort k = t ->
+               Form [Atom "at"; m; replace k]
+           | _ -> raise Nonlogical)
+      | _ -> raise Nonlogical in
+    let rec read replace = function
+      | Form [Atom "eq"; Atom "0"; a; b] ->
+          let x = term replace a and y = term replace b in
+          if x = y then LTop else
+          (match x, y with
+           | Form (Atom "at" :: _), Form (Atom "at" :: _) -> raise Nonlogical
+           | _ -> atom (Form [Atom "eq"; min x y; max x y]))
+      | Form [Atom "contains"; Atom "0"; m; k] ->
+          (match sort m with
+           | Form [Atom "map"; Atom "0"; t; _] when sort k = t ->
+               atom (Form [Atom "contains"; m; replace k])
+           | _ -> raise Nonlogical)
+      | Form [Atom "top"; Atom "0"] -> LTop
+      | Form [Atom "bottom"; Atom "0"] -> LBottom
+      | Form [Atom "and"; Atom "0"; p; q] -> LBoth (read replace p, read replace q)
+      | Form [Atom "or"; Atom "0"; p; q] -> LEither (read replace p, read replace q)
+      | Form [Atom "imp"; Atom "0"; p; q] -> LArrow (read replace p, read replace q)
+      | Form [Atom "iff"; Atom "0"; p; q] -> LIff (read replace p, read replace q)
+      | _ -> raise Nonlogical in
+    let keep x = x in
+    let strip = function Form [Atom "named"; Atom "0"; p] -> p | p -> p in
+    let facts = Stdlib.List.map strip given in
+    (* Each universal contributes one opaque premise and one ordinal.
+       Allow a single unselected definition with two leading binders.
+       Its expansion cannot coincide with the one-binder implication. *)
+    let universal = function
+      | Form [Atom "all"; Atom "0"; _; Form [Atom "imp"; Atom "0"; _; _]] -> true
+      | Form (Atom "use" :: i :: _) ->
+          (match nth definitions i with
+           | Form [Atom "definition"; Atom "0"; _; _; _;
+                   Form [Atom "all"; Atom "0"; _; Form [Atom "all"; Atom "0"; _; _]]] -> true
+           | _ -> raise Nonlogical)
+      | Form [Atom "imp"; Atom "0"; Form [Atom "eq"; Atom "0"; _; _]; Form [Atom "bottom"; Atom "0"]] -> false
+      | _ -> raise Nonlogical in
+    let universals = Stdlib.List.filter universal facts in
+    let written = function Form (Atom "all" :: _) -> true | _ -> false in
+    if Stdlib.List.length universals > 2 || Stdlib.List.length (Stdlib.List.filter written universals) <> 1
+    then raise Nonlogical;
+    let selected = match nth universals ordinal with
+      | Form [Atom "all"; Atom "0"; t; p] when t = domain -> p
+      | Form [Atom "all"; Atom "0"; _; _] -> raise Nonlogical
+      | _ -> raise Misaligned in
+    if sort actual <> domain then raise Misaligned;
+    let hs = Stdlib.List.map (fun p -> if universal p then atom p else read keep p) facts in
+    let statement = pure_statement hs (LArrow (read value selected, read keep body)) in
+    if not (pure_check (number (Stdlib.Hashtbl.length ids)) statement goal) then raise Misaligned
+  with Nonlogical -> ()
+
 let check_schema earlier id raw goal =
   let source = schema_source raw in
   (match source with
@@ -1060,6 +1155,12 @@ let check_schema earlier id raw goal =
        guard_scope (Stdlib.List.concat [ctx; given; [conclusion]]);
        quotients earlier source;
        (match source, rest with
+        | Form (Atom "law" :: Atom "0" :: _),
+          (Form [Atom "focus"; Atom "0"; Form [Atom "direct"; Atom "0"]; record] :: tail) ->
+            let defs = match tail with
+              | [Form (Atom "definitions" :: Atom "0" :: entries)] -> entries
+              | _ -> [] in
+            selected_variable ctx given conclusion record defs goal
         | Form (Atom "law" :: _), (Form [Atom "direct"; Atom "0"] :: _) ->
             whole_map ctx given conclusion
         | _ -> ());

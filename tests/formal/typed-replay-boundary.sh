@@ -48,6 +48,33 @@ check "$(document "$goal" "$proof" "${law/"(call 0 (ref 1)) (cases"/"(iff 0 $yes
 twice="(PAll $token (PAll $token (PAll $token (PAnd $first $first))))"
 again="(EAllI $token (EAllI $token (EAllI $token (EAndI (EImpI $a1 (EImpI $a2 (EHyp 1))) (EImpI $a1 (EImpI $a2 (EHyp 1)))))))"
 check "$(document "$twice" "$again" "$law")" 1 $'REFUSED\n'
+# SCHEMA-009,026. Specialize a universal implication at the arbitrary
+# variable of the goal. The same proof cannot specialize at a fixed key.
+selected_fact='(imp 0 (eq 0 (ref 3) (ref 1)) (imp 0 (eq 0 (ref 3) (ref 2)) (bottom 0)))'
+selected_ctx='(context 0 (sort 0) (rigid 0) (rigid 0))'
+selected_hs="(given 0 (named 0 (all 0 (rigid 0) $selected_fact)))"
+selected_goal="(all 0 (rigid 0) (and 0 $selected_fact $selected_fact))"
+selection="schema1 (law 0 $selected_ctx $selected_hs $selected_goal (focus 0 (direct 0) (instance 0 (ref 3))))"
+a3="(PEq $token (Var 3) (Var 0))"
+edge="(PImp $a1 (PImp $a2 PFalse))"
+selected="(PImp $a3 (PImp $edge (PAnd $edge $edge)))"
+applied="(EImpI $a3 (EImpI $edge (EAndI (EHyp 0) (EHyp 0))))"
+for _ in 1 2 3 4; do
+    selected="(PAll $token $selected)"
+    applied="(EAllI $token $applied)"
+done
+check "$(document "$selected" "$applied" "$selection")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+for replacement in '(instance 0 (ref 1))' '(instance 0 (ref 0))' '(instance 1 (ref 3))' '(instance 0 (ref 4))'; do
+    check "$(document "$selected" "$applied" "${selection/"(instance 0 (ref 3))"/"$replacement"}")" 1 $'REFUSED\n'
+done
+check "$(document "$selected" "$applied" "${selection/"(ref 2)"/"(ref 1)"}")" 1 $'REFUSED\n'
+# An outer key is a valid specialization when the goal actually uses it.
+outer_ctx='(context 0 (sort 0) (rigid 0) (rigid 0) (rigid 0))'
+outer_hs=${selected_hs//"(ref 3)"/"(ref 4)"}
+outer_selection="schema1 (law 0 $outer_ctx $outer_hs $selected_goal (focus 0 (direct 0) (instance 0 (ref 3))))"
+check "$(document "$selected" "$applied" "$outer_selection")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$(document "$selected" "$applied" "${outer_selection/"(instance 0 (ref 3))"/"(instance 0 (ref 4))"}")" 1 $'REFUSED\n'
+
 # A predicate of two flags splits on both, the first flag outermost.
 both='(fn 0 (boolean 0) (boolean 0) (prop 0))'
 pair() { printf '(call 0 (decide 0 (%s 0)) (decide 0 (%s 0)))' "$1" "$2"; }
