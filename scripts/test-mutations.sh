@@ -2382,6 +2382,12 @@ refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::mov
 constructor-member-list-left-out	clang/src/constructions.cpp	                        step.constant = inner.member_initializer.value_or(0);	                        step.constant = std::int64_t{0};	^e2e_constructors$
 constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0 &&	false &&	^negative_constructors$
 constructor-parameter-writes	clang/src/constructors.cpp	if (source::may_write(passing)) {	if (false) {	^negative_constructors$
+constructor-transfer-fresh	clang/src/constructors.cpp	clang_Cursor_getNumArguments(owner) == 1)	clang_Cursor_getNumArguments(owner) == 2)	^scenario_classes_copies_and_moves$
+constructor-transfer-const	clang/src/constructors.cpp	(clang_isConstQualifiedType(bound) != 0) == move ||	false ||	^negative_constructors$
+constructor-transfer-initialized	clang/src/constructed_objects.cpp	leaf.external || !leaf.assigned || leaf.captured	leaf.external || leaf.captured	^negative_constructors$
+constructor-transfer-confined	clang/src/constructed_objects.cpp	escaped.contains(clang_hashCursor(source)) ||	false ||	^negative_constructors$
+constructor-transfer-effect	clang/src/constructed_objects.cpp	group->writable = true;	group->writable = false;	^(e2e_constructors|negative_constructors)$
+constructor-transfer-slot	clang/src/constructed_objects.cpp	group->argument = static_cast<std::uint32_t>(receiver->leaves.size());	group->argument = 0;	^scenario_classes_copies_and_moves$
 constructor-parameter-byte	clang/src/constructors.cpp	clang_Type_getSizeOf(designated) > 1 &&	clang_Type_getSizeOf(designated) > 0 &&	^negative_constructors$
 constructor-parameter-unsafe	clang/src/constructed_objects.cpp	if (writes_read_only_parameter(unsafe_effects, constructor)) {	if (false) {	^negative_constructors$
 conditional-member-chosen	clang/src/aggregate_values.cpp	member_at(std::move(choice.operands[1]), path);	member_at(choice.operands[2], path);	^negative_constructors$

@@ -240,11 +240,32 @@ refuse constructor_parameters_claims \
     "return path 'Narrow::Narrow path 1' does not satisfy its contract" \
     "return path 'read path 1' does not satisfy its contract"
 
-# SPEC: CLASS-015
-# C++ runs a copy or move constructor wherever an object is copied or moved,
-# and a copy is modeled as the value it copies.
-refuse constructor_copy \
-    "constructor_copy.cpp:9:14: $unmodeled: it is a copy or move constructor, which C++ also runs wherever an object of its class is copied or moved, and a copy is modeled only as the value it copies (SPEC.md CLASS-015, TRUST.md TCB-AGGREGATE-002)"
+# SPEC: CLASS-015, STORAGE-007, STORAGE-008, CONTRACT-011, REFINEOBL-007
+# The original Meter copies exactly its source reading. Check its actual
+# definition. Wrong's constructor below promises the same and writes zero.
+"$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/constructor_copy.cpp" \
+    -o "$run/meter-copy" > "$run/meter-copy.log"
+grep -Eq '^Function contracts proven: +1$' "$run/meter-copy.log"
+grep -Eq '^Assumption-free claims: +1$' "$run/meter-copy.log"
+grep -Eq '^Unresolved obligations: +0$' "$run/meter-copy.log"
+"$run/meter-copy"
+refuse constructor_transfer \
+    "error [kernel-rejection]: return path 'Wrong::Wrong path 1' does not satisfy its contract" \
+    "error [kernel-rejection]: return path 'unchanged_copy path 1' does not satisfy its contract" \
+    "error [kernel-rejection]: return path 'stale_move path 1' does not satisfy its contract" \
+    "error [kernel-rejection]: return path 'misread path 1' does not satisfy its contract" \
+    "error [kernel-rejection]: return path 'interrupted path 2' does not satisfy its contract" \
+    "error [kernel-rejection]: call-site precondition for 'bad_copy -> Ticket::Ticket' is not proven" \
+    "error [kernel-rejection]: call-site precondition for 'bad_move -> Ticket::Ticket' is not proven" \
+    "error [kernel-rejection]: loop invariant 'stale_iteration loop" \
+    "error [kernel-rejection]: this value is not shown to satisfy refinement type 'Active'" \
+    "'partial' has a body this implementation cannot state as a value: local 'to' needs a fully initialized local source" \
+    "'shared' has a body this implementation cannot state as a value: local 'to' needs a direct unescaped copy or move source" \
+    "'taken' has a body this implementation cannot state as a value: local 'to' needs a direct unescaped copy or move source" \
+    "'temporary' has a body this implementation cannot state as a value: local 'to' needs a direct unescaped copy or move source" \
+    "'self_copy' has a body this implementation cannot state as a value: local 'to' is named in the arguments of its own construction" \
+    "'Mutable::Mutable' is not verified by this implementation: a copy or move needs a local definition" \
+    "'BadSource::BadSource' is not verified by this implementation: a verified copy takes a reference to const"
 
 # SPEC: CLASS-004, EXCEPT-001
 # A postcondition describes the normal returns of a constructor that may throw,

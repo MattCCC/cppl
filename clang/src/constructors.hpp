@@ -151,6 +151,10 @@ std::optional<std::string> destructor_refusal(CXCursor destructor);
 // any other initializer, a copy or a move included.
 std::optional<CXCursor> provided_construction(CXCursor initializer);
 
+// A local can also run a verified copy or move. Only this call path
+// accounts for the complete source object and its post-state.
+std::optional<CXCursor> local_construction(CXCursor initializer, const Signature& signature);
+
 // The place of the member `cursor` selects from a temporary such a construction
 // made as a step of its own, `T(a).m` (constructed_objects.cpp).
 std::optional<std::size_t> made_member(CXCursor cursor, const Locals& locals);

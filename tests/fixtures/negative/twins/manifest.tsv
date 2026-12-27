@@ -84,6 +84,7 @@ twin	exact_products.cpp	negative/twins/exact_products.cpp	law 'square_is_nonnega
 covered	exact_premises.cpp	negative/exact_premise_unproven.cpp	negative/exact_premises.sh	-	-
 covered	constructor_subobjects.cpp	negative/constructor_member_precondition.cpp	negative/constructors.sh	-	-
 covered	constructor_measure.cpp	negative/constructor_measure_delegated.cpp	negative/constructors.sh	-	-
+covered	constructor_transfer.cpp	negative/constructor_transfer.cpp	negative/constructors.sh	-	-
 twin	equivalence/conditional_proof.cpp	negative/twins/equivalence_conditional_proof.cpp	error \[proof-failure\]: 'premise' has no matching premise to stand for	-	-
 twin	equivalence/contextual_words.cpp	negative/twins/equivalence_contextual_words.cpp	error \[kernel-rejection\]: proof 'identity_holds_proof' does not establish law 'identity_holds'	-	-
 twin	equivalence/contracts.cpp	negative/twins/equivalence_contracts.cpp	error \[proof-failure\]: verified function 'successor' does not satisfy its contract	-	-

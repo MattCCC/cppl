@@ -493,7 +493,7 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
         given_object(given.value_or(clang_Cursor_getVarDeclInitializer(declaration)), chosen_arms);
     // A constructor the program provides initializes the local by its call
     // (SPEC.md CONTRACT-011).
-    if (const std::optional<CXCursor> construction = provided_construction(initializer)) {
+    if (const std::optional<CXCursor> construction = local_construction(initializer, signature)) {
         return lower_constructed(declaration, name, *construction, locals, initialized, depth);
     }
     // An empty class does not require an invented scalar field. Only a
