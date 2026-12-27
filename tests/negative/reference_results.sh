@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # References and pointers out of a verified function, and temporaries bound to
 # references in one (SPEC.md 16, Annex Z.4 and Z.5). A reference result is an
-# alias of storage that must outlive the call, and no contract here can say
-# which, so a verified function returning one is refused, whatever it returns.
+# alias of storage that must outlive the call. A direct return of the
+# same const reference still owes the call precondition and live storage.
 # A pointer result carries only what its contract states, and no contract
 # states a capability over one: a result the contract says is not null is
 # still not readable. A temporary bound to a local reference lives as long as
@@ -69,6 +69,20 @@ check() {
 alias_of() {
     echo "unsupported-semantics]: '$1' returns the reference '$2', which is not modeled: a reference result is an alias of storage that must outlive the call (SPEC.md CONTRACTCOMP-012, EDGECASE-005)"
 }
+
+if "$CPPL" -std=c++20 -c "$2/negative/returned_reference.cpp" -o "$run/returned.o" > "$run/returned.log" 2>&1; then
+    fail 'invalid returned reference accepted'
+fi
+test ! -e "$run/returned.o"
+grep -Fq "error [kernel-rejection]: return path 'stale path 1' does not satisfy its contract" "$run/returned.log"
+grep -Fq "error [kernel-rejection]: call-site precondition for 'missed -> checked' is not proven" "$run/returned.log"
+for name in temporary converted uninitialized retained; do
+    grep -F "error [unsupported-semantics]: verified function '$name'" "$run/returned.log" |
+        grep -Fq "reference 'r' must bind a tracked local object"
+done
+for name in expires local converted_return materialized unrelated mismatched; do
+    grep -Fq "error [$(alias_of "$name" 'const unsigned int &')" "$run/returned.log"
+done
 
 begin results
 

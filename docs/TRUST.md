@@ -3858,6 +3858,17 @@ replacement. The bridge resolves each dereference to the original local
 place before reading or writing its current version. These bindings
 convey no allocation ownership or capability to another function.
 
+For CONTRACTCOMP-012 and EDGECASE-005 an ordinary verified free function
+may directly return its sole const lvalue reference parameter of integer
+or boolean type. The bridge checks exact Clang type and declaration
+identity. The postcondition describes the value in that place at exit.
+Retaining the result as an alias in a verified caller additionally
+requires the verified definition with internal linkage and an initialized
+automatic scalar argument of the matching type. The binding points to
+that local's place, so later writes change the value it reads. Evaluation
+of the call still checks its preconditions. No exported value equation
+establishes storage identity or extends a temporary's lifetime.
+
 For CONSTRUCT-082 through CONSTRUCT-084, `coroutines.cpp` relies on Clang's
 transformed body and on the standard semantics of `std::suspend_never`
 and `std::coroutine_handle<>`. It checks trivial frame copies, stateless

@@ -8,6 +8,7 @@
 #include "cppl/source/storage.hpp"
 #include "implementation_entities.hpp"
 #include "places.hpp"
+#include "refinements.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 
@@ -35,6 +36,68 @@ using bridge::record_fields;
 using bridge::record_has_base;
 using bridge::strip_parens;
 using bridge::take;
+
+// CONTRACTCOMP-012, EDGECASE-005. The contract observes the value of
+// the returned place at exit. Establish identity separately from that
+// equality. No conversion or materialized temporary can supply the place.
+bool returns_const_parameter(CXCursor definition) {
+    if (clang_getCursorKind(definition) != CXCursor_FunctionDecl || !clang_isCursorDefinition(definition) ||
+        !clang_Location_isFromMainFile(clang_getCursorLocation(definition)) ||
+        clang_Cursor_getNumArguments(definition) != 1 || clang_Cursor_isVariadic(definition) ||
+        !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(definition)))
+        return false;
+    const auto result = clang_getCanonicalType(clang_getCursorResultType(definition));
+    if (result.kind != CXType_LValueReference)
+        return false;
+    const auto scalar = clang_getPointeeType(result);
+    const auto parameter = clang_Cursor_getArgument(definition, 0);
+    if (scalar.kind < CXType_Bool || scalar.kind > CXType_Int128 || !clang_isConstQualifiedType(scalar) ||
+        clang_isVolatileQualifiedType(scalar) ||
+        !clang_equalTypes(result, clang_getCanonicalType(clang_getCursorType(parameter))))
+        return false;
+    const auto parts = children_of(definition);
+    if (parts.empty() || clang_getCursorKind(parts.back()) != CXCursor_CompoundStmt)
+        return false;
+    const auto body = children_of(parts.back());
+    if (body.size() != 1 || clang_getCursorKind(body.front()) != CXCursor_ReturnStmt)
+        return false;
+    const auto operands = children_of(body.front());
+    if (operands.size() != 1)
+        return false;
+    const auto value = strip_parens(operands.front());
+    return clang_getCursorKind(value) == CXCursor_DeclRefExpr &&
+           clang_equalCursors(clang_getCursorReferenced(value), parameter);
+}
+
+std::optional<std::size_t> returned_parameter_place(CXCursor initializer, CXType destination, const Locals& locals,
+                                                    const Signature& signature) {
+    const auto call = strip_parens(initializer);
+    if (!signature.verified || clang_getCursorKind(call) != CXCursor_CallExpr ||
+        clang_Cursor_getNumArguments(call) != 1)
+        return std::nullopt;
+    const auto callee = clang_getCursorReferenced(call);
+    const auto definition = clang_getCursorDefinition(callee);
+    // The exported postcondition alone cannot promise identity. Require
+    // this exact local definition whenever a caller retains the alias.
+    if (clang_getCursorLinkage(callee) != CXLinkage_Internal || !returns_const_parameter(definition) ||
+        !std::ranges::contains(*signature.verified, physical_offset(definition)))
+        return std::nullopt;
+    const auto result = clang_getCanonicalType(clang_getCursorResultType(definition));
+    const auto value = strip_parens(clang_Cursor_getArgument(call, 0));
+    if (!clang_equalTypes(destination, result) || clang_getCursorKind(value) != CXCursor_DeclRefExpr)
+        return std::nullopt;
+    const auto local = clang_getCursorReferenced(value);
+    const auto type = clang_getCanonicalType(clang_getCursorType(local));
+    if (clang_getCursorKind(local) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(local) ||
+        clang_isVolatileQualifiedType(type) ||
+        !clang_equalTypes(clang_getUnqualifiedType(type), clang_getUnqualifiedType(clang_getPointeeType(result))))
+        return std::nullopt;
+    const auto slot = find_local(locals, local);
+    if (!slot || !locals[*slot].assigned || locals[*slot].external || locals[*slot].is_deref() ||
+        !clang_equalCursors(locals[*slot].declaration, local))
+        return std::nullopt;
+    return slot;
+}
 
 // SPEC: CLASS-007, DEFINEDBEHAVIOR-023, CONSTRUCT-013, CONSTRUCT-022,
 // CONSTRUCT-060, CONSTRUCT-110. Only direct function decay and built-in &

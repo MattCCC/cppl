@@ -78,6 +78,17 @@ int main() {
 CPP
 
 for standard in c++17 c++20 c++23 c++26; do
+    # CONTRACTCOMP-012. A retained reference follows its original
+    # object, while a value copied at the same call keeps its value.
+    "$CPPL" "-std=$standard" "$2/returned_reference.cpp" -o "$run/returned" \
+        --cppl-trust-report "--cppl-emit-projection=$run/returned.ii" > "$run/returned.log"
+    grep -Eq '^Function contracts proven: +5$' "$run/returned.log"
+    grep -Eq '^Unresolved obligations: +0$' "$run/returned.log"
+    grep -Eq '^Assumption-free claims: +5$' "$run/returned.log"
+    "$run/returned"
+    "$4" "-std=$standard" -x c++-cpp-output "$run/returned.ii" -o "$run/returned-erased"
+    "$run/returned-erased"
+
     # VERIFIED-037, VERIFIED-038. Copies of confined local addresses
     # designate one current version even inside a nested scope.
     "$CPPL" "-std=$standard" "$2/local_addresses.cpp" -o "$run/addresses" \

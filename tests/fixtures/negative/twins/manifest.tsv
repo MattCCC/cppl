@@ -87,6 +87,7 @@ covered	constructor_measure.cpp	negative/constructor_measure_delegated.cpp	negat
 covered	constructor_transfer.cpp	negative/constructor_transfer.cpp	negative/constructors.sh	-	-
 covered	active_union.cpp	negative/active_union.cpp	negative/member_storage.sh	-	-
 covered	local_addresses.cpp	negative/local_addresses.cpp	negative/verified_storage.sh	-	-
+covered	returned_reference.cpp	negative/returned_reference.cpp	negative/reference_results.sh	-	-
 twin	equivalence/conditional_proof.cpp	negative/twins/equivalence_conditional_proof.cpp	error \[proof-failure\]: 'premise' has no matching premise to stand for	-	-
 twin	equivalence/contextual_words.cpp	negative/twins/equivalence_contextual_words.cpp	error \[kernel-rejection\]: proof 'identity_holds_proof' does not establish law 'identity_holds'	-	-
 twin	equivalence/contracts.cpp	negative/twins/equivalence_contracts.cpp	error \[proof-failure\]: verified function 'successor' does not satisfy its contract	-	-

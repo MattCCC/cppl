@@ -890,6 +890,8 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
             return std::nullopt;
         }
         referent = tracked_place(initializer, declaring, signature);
+        if (!referent)
+            referent = returned_parameter_place(initializer, canonical, declaring, signature);
         if (!referent) {
             return reject("reference '" + name +
                           "' must bind a tracked local object; this reference binding is not modeled");

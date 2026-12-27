@@ -19,6 +19,12 @@ namespace cppl::clangbridge::detail {
 std::optional<CXCursor> fixed_function_target(CXCursor declaration);
 CXCursor resolved_callee(CXCursor call);
 
+// CONTRACTCOMP-012. A direct, type-preserving return of the sole
+// reference parameter. A retained result needs the caller's live place.
+bool returns_const_parameter(CXCursor definition);
+std::optional<std::size_t> returned_parameter_place(CXCursor initializer, CXType destination, const Locals& locals,
+                                                    const Signature& signature);
+
 // The object a member function call is made on, as a place the caller can form
 // (SPEC.md CLASS-011): the declaration it is rooted in -- the class of the
 // caller's own implicit object, for `this`, and the pointer, for an object a
