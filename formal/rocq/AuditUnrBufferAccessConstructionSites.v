@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessConstructionSites.
+Print Assumptions NativeUnrBufferAccessConstructionSites.all_constructor_sites
+  NativeUnrBufferAccessConstructionSites.construction_site
+  NativeUnrBufferAccessConstructionSites.initial_values
+  NativeUnrBufferAccessConstructionSites.reference_selected
+  NativeUnrBufferAccessConstructionSites.initial_member.

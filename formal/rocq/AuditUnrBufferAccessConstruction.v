@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessConstruction.
+Print Assumptions NativeUnrBufferAccessConstruction.initialized_values
+  NativeUnrBufferAccessConstruction.declared_actuals
+  NativeUnrBufferAccessConstruction.receive_constructor
+  NativeUnrBufferAccessConstruction.invoke_constructor
+  NativeUnrBufferAccessConstruction.invoke_function.
