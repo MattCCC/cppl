@@ -21,7 +21,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAccessLocals NativeUnrBufferAccessVisit NativeUnrBufferAccessDispatch
   NativeUnrBufferAccessDefaults NativeUnrBufferAccessEntry NativeUnrBufferAccessFieldCalls
   NativeUnrBufferAccessApplications NativeUnrBufferAccessTest NativeUnrBufferAccessSyntax NativeUnrBufferAccessTargets
-  NativeUnrBufferAccessContext NativeUnrBufferAccessLaunch NativeUnrBufferAccessLambda NativeUnrBufferAccessRoles NativeUnrBufferAccessSpecial NativeUnrBufferAccessMaps NativeUnrBufferAccessNamed NativeUnrBufferAccessVectorEntry NativeUnrBufferAccessPayloadParent.
+  NativeUnrBufferAccessContext NativeUnrBufferAccessLaunch NativeUnrBufferAccessLambda NativeUnrBufferAccessRoles NativeUnrBufferAccessSpecial NativeUnrBufferAccessMaps NativeUnrBufferAccessNamed NativeUnrBufferAccessVectorEntry NativeUnrBufferAccessPayloadParent NativeUnrBufferAccessPayloadData NativeUnrBufferCountOrigin.
 From CppL Require NativeUnrOrder NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic NativeUnrBufferWholeUses NativeUnrMarksSurvey NativeUnrBufferAccessArithmetic
   NativeUnrBufferUpdateDeclaration NativeUnrBufferOperandOrigin NativeUnrCalls NativeUnrArgumentPositions NativeUnrBufferFuel NativeUnrRunWithin NativeUnrBufferSwap NativeCxxCallPoints.
 Import ListNotations.
@@ -99,7 +99,9 @@ Definition body_with m j f (P : links -> Prop) :=
 Definition parent_input j ls := j = 321%positive -> input_reference i ls "proof".
 Definition invoked_body m j f :=
   body_with m j f (fun ls => parent_input j ls /\
-    (goal_entry j = true -> input_reference i ls "proposition")).
+    (goal_entry j = true -> exists p t,
+      (if Pos.eqb j 320 then validation_slot i a path p else argument_slot i p) /\
+      assoc "proposition" ls = Some (LRef t p))).
 Definition shorter_bodies := forall m, m < n -> forall j f, kernel_function j = Some f ->
   invoked_body m j f.
 Definition target_calls j := forall m, m < n -> forall f, kernel_function j = Some f ->

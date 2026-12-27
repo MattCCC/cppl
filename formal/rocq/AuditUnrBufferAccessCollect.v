@@ -2,6 +2,7 @@ From CppL Require NativeUnrBufferAccessCollect.
 Print Assumptions NativeUnrBufferAccessCollect.term_index_shape
   NativeUnrBufferAccessCollect.at_site
   NativeUnrBufferAccessCollect.site_value
+  NativeUnrBufferAccessCollect.site_child
   NativeUnrBufferAccessCollect.site_list
   NativeUnrBufferAccessCollect.source_declaration
   NativeUnrBufferAccessCollect.source_test.

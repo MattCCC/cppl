@@ -110,14 +110,21 @@ Proof.
   intros * Site Use Plain. exact (observed_result z path i a n _ _ _ _ (at_site _ Site Use Plain)).
 Qed.
 
+Lemma site_child : forall es, source_part f (listed es) -> examined sc ns es = true ->
+  forall e, In e es -> W.expression sc e = true -> actual e.
+Proof.
+  induction es as [|u us IH]; intros Part Test e Here; [contradiction|].
+  apply andb_prop in Test as [X Y]. apply Forall_app in Part as [A B].
+  destruct Here as [<-|H].
+  - exact (at_site _ A X).
+  - exact (IH B Y _ H).
+Qed.
+
 Lemma site_list : forall es, source_part f (listed es) -> examined sc ns es = true ->
   forallb (W.expression sc) es = true -> forall e, In e es -> actual e.
 Proof.
-  induction es as [|u us IH]; intros Part Test Plain e Here; [contradiction|].
-  apply andb_prop in Test as [X Y]. apply andb_prop in Plain as [P Q].
-  apply Forall_app in Part as [A B]. destruct Here as [<-|H].
-  - exact (at_site _ A X P).
-  - exact (IH B Y Q _ H).
+  intros * Part Test Plain e Here. apply (site_child es Part Test e Here).
+  exact (proj1 (forallb_forall _ _) Plain e Here).
 Qed.
 
 Lemma source_declaration : forall kind current t x rhs k Q,
