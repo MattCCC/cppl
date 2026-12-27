@@ -26,16 +26,16 @@ Lemma reviewed_store : forall watch K s b p w k,
   (b = true /\ container_value w) \/
   (b = false /\ member_store p /\ @constructor_root watch p) \/
   (exists old, fetch (memory s) p = Some old /\ changed old b w) \/
-  exchange_at s b p w k.
+  (subscript_place p /\ exchange_at s b p w k).
 Proof.
   intros * (H & _ & fresh & Code & _ & _ & Read & SecondRead).
-  destruct Code as [[Site _]|(q & x & r & Seen & Flag & Ret & _)].
-  - destruct Site as [p w TypeOf|p f w Born|b p old w Seen Op|q x Seen].
+  destruct Code as [[Site _]|(q & x & r & Seen & Flag & Index & Ret & _)].
+  - destruct Site as [p w TypeOf|p f w Born|b p old w Seen Op|q x Seen Index].
     + left. now split.
     + right. left. exact (conj eq_refl (conj (ex_intro _ p (ex_intro _ f eq_refl)) Born)).
     + right. right. left. exists old. exact (conj (Read _ _ Seen) Op).
-    + right. right. right. right. exact (conj eq_refl (SecondRead _ _ Seen)).
-  - right. right. right. left. exists q,x,r. exact (conj (Read _ _ Seen) (conj Flag Ret)).
+    + right. right. right. split; [exact (Index eq_refl)|]. right. exact (conj eq_refl (SecondRead _ _ Seen)).
+  - right. right. right. split; [exact (Index eq_refl)|]. left. exists q,x,r. exact (conj (Read _ _ Seen) (conj Flag Ret)).
 Qed.
 
 Theorem reachable_store : forall i G sigma K s b p w k,
@@ -47,10 +47,29 @@ Theorem reachable_store : forall i G sigma K s b p w k,
 Proof.
   intros * Ow Run.
   destruct (reviewed_store _ _ _ _ _ _ _ (frames_along _ _ _ Ow Run))
-    as [Sized|[[Flag [Field _]]|Rest]].
+    as [Sized|[[Flag [Field _]]|[Op|[_ Swap]]]].
   - now left.
   - right. left. now split.
-  - right. now right.
+  - right. right. now left.
+  - right. right. now right.
+Qed.
+
+Lemma subscript_not_whole : forall p, subscript_place p -> ~ O.whole p.
+Proof.
+  intros p (prefix & last & Path & _) Whole.
+  unfold O.whole in Whole. rewrite Path in Whole. apply app_eq_nil in Whole as [_ Bad]. discriminate.
+Qed.
+
+Theorem whole_store : forall i G sigma K s b p w k,
+  owed i -> led i G (sigma,Running (Write b p w k) K s) -> O.whole p ->
+  (b = true /\ container_value w) \/
+  (exists old, fetch (memory s) p = Some old /\ changed old b w).
+Proof.
+  intros * Ow Run Whole.
+  destruct (reviewed_store _ _ _ _ _ _ _ (frames_along _ _ _ Ow Run))
+    as [Sized|[[_ [(q & f & ->) _]]|[Op|[Index _]]]]; [now left| |now right|].
+  - exact (False_rect _ (O.inner_place _ _ _ _ Whole)).
+  - exact (False_rect _ (subscript_not_whole _ Index Whole)).
 Qed.
 
 (* Computed integers, reset of a shared owner and every successful
@@ -90,22 +109,19 @@ Proof.
     destruct v; try discriminate Co; injection Co as <-; split; [reflexivity|eexists; reflexivity] end.
 Qed.
 
-Definition pointer_store s b p w k :=
-  (b = true /\ container_value w) \/ (b = false /\ exists q, w = VPtr q) \/
-  exchange_at s b p w k.
+Definition pointer_store b w :=
+  (b = true /\ container_value w) \/ (b = false /\ exists q, w = VPtr q).
 
 Theorem selector_source : forall i G sigma K s b p w k before,
   owed i -> led i G (sigma,Running (Write b p w k) K s) ->
   O.whole p -> lookup (root p) (memory s) = Some (Cell 0 (VPtr before)) ->
-  pointer_store s b p w k.
+  pointer_store b w.
 Proof.
   intros * Ow Run Whole At.
-  destruct (reachable_store _ _ _ _ _ _ _ _ _ Ow Run)
-    as [Sized|[[_ (q & f & ->)]|[(old & Get & Op)|Swap]]]; [now left| | |right; now right].
-  - exact (False_rect _ (O.inner_place _ _ _ _ Whole)).
-  - unfold fetch in Get. rewrite At in Get. destruct (current _ _); [|discriminate].
-    unfold O.whole in Whole. rewrite Whole in Get. injection Get as <-.
-    right. left. exact (pointer_change _ _ _ Op).
+  destruct (whole_store _ _ _ _ _ _ _ _ _ Ow Run Whole) as [Sized|(old & Get & Op)]; [now left|].
+  unfold fetch in Get. rewrite At in Get. destruct (current _ _); [|discriminate].
+  unfold O.whole in Whole. rewrite Whole in Get. injection Get as <-.
+  right. exact (pointer_change _ _ _ Op).
 Qed.
 
 Lemma converted_vector : forall layout n t v w, coerce layout n (RVec t) v = Some w ->
@@ -141,27 +157,24 @@ Qed.
    initialization, owner assignment or integer cases can be the source. *)
 Theorem whole_client_store : forall i G sigma K s b p w k, owed i ->
   client_target i G sigma (Write b p w k) K s p -> O.whole p ->
-  (b = true /\ container_value w) \/ (b = false /\ exists t, w = VVec (RClass t) []) \/
-  exchange_at s b p w k.
+  (b = true /\ container_value w) \/ (b = false /\ exists t, w = VVec (RClass t) []).
 Proof.
   intros * Ow (Run & _ & Tags & _ & [Held _] & _) Whole.
-  destruct (reachable_store _ _ _ _ _ _ _ _ _ Ow Run)
-    as [Sized|[[_ (q & f & ->)]|[(old & Get & Op)|Swap]]]; [now left| | |right; now right].
-  - exact (False_rect _ (O.inner_place _ _ _ _ Whole)).
-  - unfold fetch in Get. destruct (lookup _ _) as [c|] eqn:Here; [|discriminate].
-    destruct (current _ _); [|discriminate]. unfold O.whole in Whole. rewrite Whole in Get.
-    injection Get as <-.
-    destruct (Tags _ _ (O.lookup_in _ _ _ Here) (proj2 (listed_in _ _) Held)) as (t & xs & Eq).
-    rewrite Eq in Op. destruct (vector_change _ _ _ _ Op) as [Sized|[-> ->]]; [now left|].
-    right. left. split; [reflexivity|now exists t].
+  destruct (whole_store _ _ _ _ _ _ _ _ _ Ow Run Whole) as [Sized|(old & Get & Op)]; [now left|].
+  unfold fetch in Get. destruct (lookup _ _) as [c|] eqn:Here; [|discriminate].
+  destruct (current _ _); [|discriminate]. unfold O.whole in Whole. rewrite Whole in Get.
+  injection Get as <-.
+  destruct (Tags _ _ (O.lookup_in _ _ _ Here) (proj2 (listed_in _ _) Held)) as (t & xs & Eq).
+  rewrite Eq in Op. destruct (vector_change _ _ _ _ Op) as [Sized|[-> ->]]; [now left|].
+  right. split; [reflexivity|now exists t].
 Qed.
 
-Definition selector_at i path parent point start s b p w k :=
+Definition selector_at i path parent point start s b p w (k : command) :=
   exists a picked init,
     Lex.from_node (on_path path) parent a picked /\
     NativeUnrBufferDirect.allocation i point a (VPtr picked) init /\
     History.follows i start point /\ root p = a /\ O.whole p /\
-    lookup a (memory s) = Some (Cell 0 (VPtr picked)) /\ pointer_store s b p w k.
+    lookup a (memory s) = Some (Cell 0 (VPtr picked)) /\ pointer_store b w.
 
 Definition repair_at i point start s b p w k :=
   exists r old, argument_slot i r /\ root p = root r /\ b = false /\

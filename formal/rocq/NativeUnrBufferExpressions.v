@@ -7,7 +7,8 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction Nati
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
   NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
   NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput
-  NativeUnrBufferOperands NativeUnrBufferDispatch NativeUnrBufferPushText NativeUnrBufferPremiseText.
+  NativeUnrBufferOperands NativeUnrBufferDispatch NativeUnrBufferPushText NativeUnrBufferPremiseText
+  NativeUnrBufferSwapOperands.
 From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -44,9 +45,11 @@ Proof.
   intros. apply operands_scope; [apply roles_scope; apply at_env|]; assumption.
 Qed.
 
-Lemma named_scope : forall f ts es, Forall evaluates es -> Forall instance_ok es -> evaluates (ECall (EId f ts) es).
+Lemma named_scope : forall f ts es,
+  (if inspect_code then push_site (EId f ts) es else true) = true ->
+  Forall evaluates es -> Forall instance_ok es -> evaluates (ECall (EId f ts) es).
 Proof.
-  intros f ts es Args Instances sc env Env. cbn [Text.eval].
+  intros f ts es Site Args Instances sc env Env. cbn [Text.eval].
   destruct (assoc f env) as [[| | | |]|] eqn:Binding; try apply fault_scope.
   - apply actual_scope; [exact Env|exact Args|]. intros rs ? ? Ret. apply applying_checked; [exact (Env _ _ Binding)|exact Ret].
   - destruct (String.eqb f "std::visit").
@@ -61,7 +64,14 @@ Proof.
         apply merge_scope. intros. apply bind_scope; [|apply truth_scope].
         intros ? ? Ret. apply applying_checked; [intro; constructor; assumption|exact Ret].
       * destruct (_ && _).
-        -- apply type_args_scope. intro. apply actual_scope; [exact Env|exact Args|apply free_scope].
+        -- apply type_args_scope. intro.
+           destruct (String.eqb_spec f "std::swap") as [->|Other].
+           ++ destruct inspect_code eqn:Mode.
+              ** apply exchange_scope. exact Site.
+              ** apply actual_scope; [exact Env|exact Args|]. intro. apply free_scope.
+                 intro. apply Forall_forall. intros [|p|] _; try exact I.
+                 unfold exchange_operand,swap_target. now rewrite Mode.
+           ++ apply actual_scope; [exact Env|exact Args|]. intro. apply free_scope. contradiction.
         -- destruct (resolved _ _ _); [|apply fault_scope].
            apply actual_scope; [exact Env|exact Args|]. intro.
            apply bind_scope; [apply constructed_scope|intro; apply done_scope].
@@ -129,7 +139,7 @@ Proof.
     exact (recursive_call_scope seen public sc env es N Eval). }
   destruct (F N) as [_ Obj]. split; [|exact I].
   intros sc env Env. destruct f; cbn [Text.eval]; try apply fault_scope.
-  - apply named_scope; [exact All| |exact Env].
+  - apply named_scope; [exact Site|exact All| |exact Env].
     apply Forall_forall. intros x H. pose proof (proj1 (forallb_forall _ _) Ns x H) as Check.
     destruct x; try exact I. exact Check.
   - apply bind_scope; [apply Obj; exact Env|]. intro. cbn [Text.eval]. destruct (Text.object_class _ _ _ _) eqn:C.

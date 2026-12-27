@@ -3,4 +3,5 @@ Print Assumptions NativeUnrBufferPlacement.placing_extends
   NativeUnrBufferPlacement.checking_installation
   NativeUnrBufferPlacement.checking_places
   NativeUnrBufferPlacement.placement_edge
+  NativeUnrBufferPlacement.installation_cut
   NativeUnrBufferPlacement.placement_cut.

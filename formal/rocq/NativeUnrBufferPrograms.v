@@ -76,7 +76,7 @@ Local Ltac primitive :=
   | |- respects (L.given _ _) => apply given_scope
   | |- respects (L.load _) => apply load_scope
   | |- respects (L.peek _) => apply peek_scope
-  | |- respects (L.part _ _) => intros ? ? H; exact H
+  | |- respects (L.part _ _) => intros ? ? H g; apply H
   | |- respects (L.store true _ _) => apply container_scope; exact I
   | |- respects (L.acquire _) => intros ? ? H; exact (H tt)
   end.
@@ -211,7 +211,7 @@ Qed.
 
 Lemma ask_scope : forall c p key q, respects (L.ask_row (compare_at c) p key q).
 Proof.
-  intros c p key q. unfold L.ask_row. apply bind_scope; [first [apply load_scope|intros K k Ret; exact Ret]|].
+  intros c p key q. unfold L.ask_row. apply bind_scope; [first [apply load_scope|intros K k Ret g; apply Ret]|].
   intro. destruct q; apply comparison_scope.
 Qed.
 
@@ -232,7 +232,7 @@ Lemma keyed_scope : forall layout A t r (body : rv -> place -> L.prog A),
 Proof.
   intros layout A t [v|p|p] body B; cbn [L.keyed].
   { apply bind_scope; [apply given_scope|intro; apply cell_scope; intro; apply B]. }
-  all: apply bind_scope; [first [apply load_scope|intros K k Ret; exact Ret]|]; intro; destruct (has_type _ _); [apply B|apply fault_scope].
+  all: apply bind_scope; [first [apply load_scope|intros K k Ret g; apply Ret]|]; intro; destruct (has_type _ _); [apply B|apply fault_scope].
 Qed.
 
 Lemma iterator_scope : forall p n, respects (L.iterator p n).
@@ -244,7 +244,7 @@ Ltac table_steps :=
   lazymatch goal with
   | |- respects (L.sequel _ _) => apply bind_scope; [table_steps|intro; table_steps]
   | |- respects (L.load _) => apply load_scope
-  | |- respects (L.part _ _) => intros ? ? Ret; exact Ret
+  | |- respects (L.part _ _) => intros ? ? Ret g; apply Ret
   | |- respects (L.store true _ _) => apply container_scope; exact I
   | |- respects (L.acquire _) => intros ? ? Ret; exact (Ret tt)
   | |- respects (L.done _) => apply done_scope

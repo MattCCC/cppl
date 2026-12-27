@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferSwapOperands.
+Print Assumptions NativeUnrBufferSwapOperands.ordinary_operands
+  NativeUnrBufferSwapOperands.index_result
+  NativeUnrBufferSwapOperands.sequence_result
+  NativeUnrBufferSwapOperands.map_result
+  NativeUnrBufferSwapOperands.any_result
+  NativeUnrBufferSwapOperands.index_operand
+  NativeUnrBufferSwapOperands.indexed_roles
+  NativeUnrBufferSwapOperands.arguments_indexed
+  NativeUnrBufferSwapOperands.exchange_scope.

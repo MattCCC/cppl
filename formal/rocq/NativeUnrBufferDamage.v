@@ -58,15 +58,15 @@ Proof.
   - exact (rt_trans _ _ _ _ _ F S).
 Qed.
 
-Lemma loss_edge : forall i q P u v, checking i -> owed i -> prefix_at i u ->
-  root q < O.bound (world_at u) -> root q < next (placed i) ->
+Lemma projection_changed : forall i q P u v, checking i -> owed i -> prefix_at i u ->
+  root q < O.bound (world_at u) ->
   advances i u v -> holds_at q P u = true -> holds_at q P v = false ->
-  exists G sigma p w k K s N,
-    u = (G,(sigma,Running (Write false p w k) K s)) /\
+  exists G sigma b p w k K s N,
+    u = (G,(sigma,Running (Write b p w k) K s)) /\
     v = (G,(sigma,Running k K (State N (next s)))) /\
-    root p = root q /\ assign false (memory s) p w = Some N.
+    root p = root q /\ assign b (memory s) p w = Some N.
 Proof.
-  intros i q P [G [sigma x]] [H d] Check Ow Run Bound Low Edge Good Bad.
+  intros i q P [G [sigma x]] [H d] Check Ow Run Bound Edge Good Bad.
   unfold advances in Edge. cbn [fst snd] in Edge.
   destruct Edge as [-> (a & e & Step)].
   unfold stepping, pace in Step. cbn [snd] in Step.
@@ -85,6 +85,20 @@ Proof.
   rewrite <- (test_fetch _ _ _ _ L) in Good. rewrite <- (test_fetch _ _ _ _ R) in Bad.
   destruct (changed_cell _ _ _ _ _ _ _ _ _ _ _ _ One Here There Live L R ltac:(congruence))
     as (b & p & w & k & K & N & -> & Eq & Put & ->).
+  exists G,sigma,b,p,w,k,K,s,N. exact (conj eq_refl (conj eq_refl (conj Eq Put))).
+Qed.
+
+Lemma loss_edge : forall i q P u v, checking i -> owed i -> prefix_at i u ->
+  root q < O.bound (world_at u) -> root q < next (placed i) ->
+  advances i u v -> holds_at q P u = true -> holds_at q P v = false ->
+  exists G sigma p w k K s N,
+    u = (G,(sigma,Running (Write false p w k) K s)) /\
+    v = (G,(sigma,Running k K (State N (next s)))) /\
+    root p = root q /\ assign false (memory s) p w = Some N.
+Proof.
+  intros * Check Ow Run Bound Low Edge Good Bad.
+  destruct (projection_changed _ _ _ _ _ Check Ow Run Bound Edge Good Bad)
+    as (G & sigma & b & p & w & k & K & s & N & -> & -> & Eq & Put).
   destruct b.
   - exfalso. pose proof (structural_fresh _ _ _ _ _ _ _ _ Check Ow Run). lia.
   - exists G,sigma,p,w,k,K,s,N. exact (conj eq_refl (conj eq_refl (conj Eq Put))).
@@ -94,7 +108,7 @@ Lemma reviewed_loss : forall watch K s p w k q P N,
   @in_frames watch with_closures (Running (Write false p w k) K s) ->
   test P -> assign false (memory s) p w = Some N ->
   qualifies P (fetch (memory s) q) = true -> qualifies P (fetch N q) = false ->
-  (member_store p /\ @constructor_root watch p) \/ exchange_at s false p w k.
+  (member_store p /\ @constructor_root watch p) \/ (subscript_place p /\ exchange_at s false p w k).
 Proof.
   intros * Frame Which Put Before After.
   destruct (reviewed_store _ _ _ _ _ _ _ Frame)
@@ -112,14 +126,14 @@ Lemma damaging_source : forall i G sigma K s p w k q P N,
 Proof.
   intros * Ow Run Which Put Before After.
   destruct (reviewed_loss _ _ _ _ _ _ _ _ _ (frames_along _ _ _ Ow Run) Which Put Before After)
-    as [[Field _]|Swap]; [now left|now right].
+    as [[Field _]|[_ Swap]]; [now left|now right].
 Qed.
 
 Theorem argument_exchange : forall i G sigma K s p w k q P N,
   checking i -> owed i -> led i G (sigma,Running (Write false p w k) K s) ->
   argument_slot i q -> root p = root q -> test P -> assign false (memory s) p w = Some N ->
   qualifies P (fetch (memory s) q) = true -> qualifies P (fetch N q) = false ->
-  exchange_at s false p w k.
+  (subscript_place p /\ exchange_at s false p w k).
 Proof.
   intros * Check Ow Run Slot Root Which Put Good Bad.
   assert (Diff : ~ extends (memory s) N).
@@ -141,7 +155,7 @@ Definition damaging_write i q P endpt :=
     root p = root q /\ assign false (memory s) p w = Some N /\
     qualifies P (fetch (memory s) q) = true /\ qualifies P (fetch N q) = false /\
     advances i write finish /\ follows i finish endpt /\
-    exchange_at s false p w k.
+    (subscript_place p /\ exchange_at s false p w k).
 
 Theorem projection_loss : forall i G sigma c K s q P w, checking i -> owed i ->
   led i G (sigma,Running c K s) -> argument_slot i q -> test P ->

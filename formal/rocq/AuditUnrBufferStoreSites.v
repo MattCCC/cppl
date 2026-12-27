@@ -1,6 +1,8 @@
 From CppL Require NativeUnrBufferStoreSites.
 Print Assumptions NativeUnrBufferStoreSites.reviewed_store
   NativeUnrBufferStoreSites.reachable_store
+  NativeUnrBufferStoreSites.subscript_not_whole
+  NativeUnrBufferStoreSites.whole_store
   NativeUnrBufferStoreSites.nonstructural
   NativeUnrBufferStoreSites.repair_source
   NativeUnrBufferStoreSites.pointer_change

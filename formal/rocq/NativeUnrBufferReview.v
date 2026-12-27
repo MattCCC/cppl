@@ -217,8 +217,14 @@ Definition pushing i :=
 Definition push_args (args : list rv) :=
   match args with [_; r] => safe_operand r | _ => True end.
 
+Definition swap_index e :=
+  match e with
+  | EIndex (EId "operands" []) (EInt _ SufNone) => true
+  | _ => false end.
+
 Definition push_site (f : expr) (es : list expr) :=
   match f with
+  | EId name _ => if String.eqb name "std::swap" then forallb swap_index es else true
   | EMember (EId x _) m =>
       if String.eqb m "push_back" && existsb (String.eqb x) ["locals"; "facts"; "assumptions"]
       then match es with [e] => push_form e | _ => false end else true

@@ -67,8 +67,8 @@ Proof.
   assert (Regular : forall stamp, scoped K closed (L.for_each (indexed_places p stamp PIdx f n) body k)).
   { intros stamp. exact (each_index _ _ _ _ _ _ B K k Ret). }
   unfold L.span_places, L.sequel. unfold indexed_places in Regular.
-  destruct (NativeCxxValue.path p) as [|st tail] in Regular |- *; [intro q; exact (Regular (version q))|].
-  destruct st; try solve [intro q; exact (Regular (version q))].
+  destruct (NativeCxxValue.path p) as [|st tail] in Regular |- *; [intro g; exact (Regular (version (extend g p (PIdx 0))))|].
+  destruct st; try solve [intro g; exact (Regular (version (extend g p (PIdx 0))))].
   destruct p as [[|a] [v|] [|step [|z zs]]]; try exact I.
   all: destruct step; try exact I.
   all: destruct f,n; first [exact I|apply Ret].
@@ -80,8 +80,8 @@ Proof.
   intros p body B K k Ret v s Here Read. left.
   assert (Items : forall b, selected_element p v b -> respects (body b)).
   { intros b One. apply B. eexists _,K,s,v. exact (conj Here (conj Read One)). }
-  intro q. destruct v; try exact I.
-  all: first [exact (each_index _ (version q) _ _ _ _ Items K k Ret) |
+  intro g. destruct v; try exact I.
+  all: first [exact (each_index _ (version (extend g p (PIdx 0))) _ _ _ _ Items K k Ret) |
     exact (span_index _ _ _ _ Items K k Ret)].
 Qed.
 Definition members b body := Text.range_over (RLoc (NativeCxxValue.member b F_facts)) body.

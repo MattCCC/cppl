@@ -137,12 +137,15 @@ Proof. intros. unfold Text.field_access. leaf_scopes. Qed.
 Lemma variable_scope : forall sc env x, respects (Text.variable_named kernel_names kernel_global kernel_tables sc env x).
 Proof. intros. unfold Text.variable_named. scope_steps ltac:(fun _ => apply field_scope). Qed.
 
-Lemma swap_scope : forall a b, respects (L.swap a b).
+Definition exchange_operand r :=
+  match r with RLoc p => swap_target p | _ => True end.
+
+Lemma swap_scope : forall a b, exchange_operand a -> exchange_operand b -> respects (L.swap a b).
 Proof.
-  intros [|p|] [|q|]; try apply fault_scope. intros K k Ret x.
+  intros [|p|] [|q|] Left Right; try apply fault_scope. intros K k Ret x.
   apply ordinary_operand, ordinary_read. intro y. apply ordinary_operand, ordinary_read.
   right. exists q,x,(k (RVal VUnit)). split; [now split|]. split; [reflexivity|].
-  split; [reflexivity|]. left. split; [apply Second; now split|apply Ret].
+  split; [exact Left|]. split; [reflexivity|]. left. split; [apply Second; [now split|exact Right]|apply Ret].
 Qed.
 
 Lemma overflow_scope : forall op a b out, respects (L.overflowing op a b out).
@@ -154,11 +157,20 @@ Proof.
   all: left; split; [|apply Ret]; eapply Replacing; [split; reflexivity|first [apply Computed|apply Initialized]].
 Qed.
 
-Lemma free_scope : forall la f ts args, respects (Text.library_function la f ts args).
+Lemma free_scope : forall la f ts args,
+  (f = "std::swap" -> Forall exchange_operand args) ->
+  respects (Text.library_function la f ts args).
 Proof.
-  intros la f ts args. unfold Text.library_function.
-  scope_steps ltac:(fun _ =>
-    first [apply swap_scope|apply overflow_scope|
+  intros la f ts args Args. unfold Text.library_function.
+  destruct args as [|a [|b [|c rest]]].
+  3: { destruct (String.eqb f "std::swap") eqn:Op.
+       - specialize (Args (proj1 (String.eqb_eq _ _) Op)).
+         scope_steps ltac:(fun _ => first
+           [apply swap_scope; [exact (Forall_inv Args)|exact (Forall_inv (Forall_inv_tail Args))]
+           |unfold L.extremum; leaf_scopes]).
+       - scope_steps ltac:(fun _ => unfold L.extremum; leaf_scopes). }
+  all: scope_steps ltac:(fun _ =>
+    first [apply overflow_scope|
       unfold L.holds, L.get_if, L.get_alternative, L.to_string, L.make_unique, L.bit_width,
         L.ordering, L.extremum, L.make_shared, L.limit_max; leaf_scopes]).
 Qed.
@@ -200,7 +212,7 @@ Proof.
   intros sc env es r Env Test. unfold Text.visit_instances. apply located_scope. intro.
   apply bind_scope; [apply load_scope|]. intro v. destruct v; try apply fault_scope.
   rewrite nth_error_map. destruct (nth_error _ _) as [e|] eqn:At; [|apply fault_scope].
-  apply bind_scope; [intros ? ? R; exact R|]. intro.
+  apply bind_scope; [intros ? ? R g; apply R|]. intro.
   pose proof (proj1 (Forall_forall _ _) Test e (nth_error_In _ _ At)) as Good.
   destruct e; cbn [Text.instance]; try apply fault_scope.
   destruct (Text.lambda_result _ _ _); [|apply fault_scope].

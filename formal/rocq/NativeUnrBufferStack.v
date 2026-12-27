@@ -73,11 +73,19 @@ Inductive changed : value -> bool -> value -> Prop :=
 Definition constructor_root {watch : monitor} (p : place) :=
   match watch with AfterPlacement base => base <= root p | _ => True end.
 
-Inductive store_site {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
+(* An exchange argument is a subscript result. Keep the final path
+   component on both writes, also when the first changed the heap. *)
+Definition subscript_place p :=
+  exists prefix last, NativeCxxValue.path p = prefix ++ [last] /\
+    ((exists j, last = PIdx j) \/ last = PField s_second).
+Definition swap_target {review : traversal} p :=
+  inspect_code = true -> subscript_place p.
+
+Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
 | Container : forall p w, container_value w -> store_site fresh true p w
 | MemberInit : forall p f w, constructor_root p -> store_site fresh false (NativeCxxValue.member p f) w
 | Replacing : forall b p old w, sampled fresh p old -> changed old b w -> store_site fresh b p w
-| Second : forall q x, pending_exchange fresh q x -> store_site fresh (negb (is_scalar x)) q x.
+| Second : forall q x, pending_exchange fresh q x -> swap_target q -> store_site fresh (negb (is_scalar x)) q x.
 
 (* The only possible calls in a reserve operand are the buffer
    constructor, a Box accessor and the boolean conversion. *)
@@ -163,10 +171,11 @@ Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Pro
   | Peek p k => forall v, scoped K (peeked p v) (k v)
   | Write b p w k =>
       (store_site fresh b p w /\ scoped K closed k) \/
-      exists q x r, sampled fresh q w /\ b = exchange_flag p q w /\
+      exists q x r, sampled fresh q w /\ b = exchange_flag p q w /\ swap_target p /\
         k = Write (negb (is_scalar x)) q x r /\ scoped K (exchanging q x) k
   | Acquire _ k | Unchanged _ k => scoped K closed k
-  | Part _ _ k | Anchor _ k => forall p, scoped K closed (k p)
+  | Part p st k => forall g, scoped K closed (k (extend g p st))
+  | Anchor _ k => forall p, scoped K closed (k p)
   | Issue k | Choose k | Arrange k => forall n, scoped K closed (k n)
   | Remember k => forall M, scoped K closed (k M)
   | Begin v k => forall a,
@@ -525,7 +534,7 @@ Proof.
       exists (peeked q v); split; [apply C|]; split; [intros ? []|];
       split; [intros ? []|]; split; [intros a w [<- <-]; exact F|intros ? ? []] end.
   - take_step St.
-    destruct C as [[_ Code]|(q & x & r & Seen & Flag & _ & Code)].
+    destruct C as [[_ Code]|(q & x & r & Seen & Flag & _ & _ & Code)].
     + apply running_closed_by; [eapply written; [exact A|eassumption]|exact Code].
     + split; [eapply written; [exact A|eassumption]|].
       exists (exchanging q x). split; [exact Code|]. split; [intros ? []|].

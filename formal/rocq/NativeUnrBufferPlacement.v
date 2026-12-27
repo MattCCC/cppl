@@ -72,14 +72,20 @@ Proof.
       (rt_trans _ _ _ _ _ Path (rt_step _ _ _ _ Go))).
 Qed.
 
+Lemma installation_cut : forall i G d, checking i -> owed i -> led i G d ->
+  placing (placed i) (snd d) \/ past_placement i (G,d).
+Proof.
+  intros * Check Ow Run. induction Run as [sigma|G [sigma x] a e d Run IH Step].
+  - left. exact (checking_places i Check Ow).
+  - exact (placement_edge _ _ _ _ _ _ _ Run Step IH).
+Qed.
+
 Theorem placement_cut : forall i G d, checking i -> owed i -> led i G d ->
   (forall s, O.store_of (snd d) = Some s -> extends (memory s) (memory (placed i))) \/
   past_placement i (G,d).
 Proof.
   intros * Check Ow Run.
-  assert (Path : placing (placed i) (snd d) \/ past_placement i (G,d)).
-  { induction Run as [sigma|G [sigma x] a e d Run IH Step].
-    - left. exact (checking_places i Check Ow).
-    - exact (placement_edge _ _ _ _ _ _ _ Run Step IH). }
-  destruct Path as [Early|Past]; [left; exact (placing_extends _ _ Early)|now right].
+  destruct (installation_cut _ _ _ Check Ow Run) as [Early|Past].
+  - left. exact (placing_extends _ _ Early).
+  - now right.
 Qed.
