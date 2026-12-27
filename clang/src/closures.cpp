@@ -5,6 +5,7 @@
 #include "call_objects.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
+#include "nested_effects.hpp"
 #include "places.hpp"
 #include "statements.hpp"
 
@@ -407,6 +408,16 @@ CXCursor capture_initializer(CXCursor capture, CXCursor lambda) {
                : clang_getNullCursor();
 }
 
+std::optional<CXCursor> capture_update(CXCursor initializer) {
+    const auto step = strip_parens(initializer);
+    if (clang_getCursorKind(step) != CXCursor_UnaryOperator || effect_of(step) == Effect::None)
+        return std::nullopt;
+    const auto operands = children_of(step);
+    if (operands.size() != 1 || clang_getCursorKind(strip_parens(operands.front())) != CXCursor_DeclRefExpr)
+        return std::nullopt;
+    return step;
+}
+
 namespace {
 
 // EXPR-029. Only a direct binding of a local lvalue to the identical
@@ -644,7 +655,11 @@ std::expected<Captures, std::string> captures_of(CXCursor lambda) {
                    "modeled; bind a reference local to it before the lambda and capture that (SPEC.md "
                    "CONSTRUCT-078)";
         }
-        if (acts(initializer, 0)) {
+        // Member initialization order is unspecified. A single ordinary
+        // capture cannot race another capture's observation of the operand.
+        const bool update = items->size() == 1 && named.size() == 1 && !is_reference(variable) &&
+                            capture_update(initializer).has_value();
+        if (acts(initializer, 0) && !update) {
             return lambda_at + " initializes its init-capture '" + spelled +
                    "' with an expression that does more than compute a value, which is not modeled (SPEC.md "
                    "CONSTRUCT-078)";

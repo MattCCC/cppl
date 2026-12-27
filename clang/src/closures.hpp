@@ -84,6 +84,9 @@ struct Captures {
 // `[&r = x]` never shows `x`, so whoever asks what a lambda names asks here.
 [[nodiscard]] CXCursor capture_initializer(CXCursor capture, CXCursor lambda);
 
+// A built-in ++ or -- on a named scalar, as the whole initializer.
+[[nodiscard]] std::optional<CXCursor> capture_update(CXCursor initializer);
+
 [[nodiscard]] std::expected<Captures, std::string> captures_of(CXCursor lambda);
 
 // Why the body of `call_operator`, a lambda's, is not lowered where it is

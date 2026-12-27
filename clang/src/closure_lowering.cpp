@@ -491,28 +491,36 @@ std::optional<Expr> BodyLowering::make_initialized(CXCursor lambda, const std::v
     if (!scalar(type)) {
         return lower_object(variable, spelled, type, declaring, following, depth);
     }
+    const auto capture = [&](Locals state, Expr value) -> std::optional<Expr> {
+        if (!std::holds_alternative<Unsupported>(value.node) && !same_modeled_value(type, value.type)) {
+            return reject(lambda_at(lambda) + " initializes init-capture '" + spelled +
+                          "' in a way that is not modeled (SPEC.md CONSTRUCT-078)");
+        }
+        const std::uint32_t version = next_version++;
+        const std::size_t entry = state.size();
+        Local member{.declaration = variable, .version = version, .type = type, .spelling = spelled};
+        member.captured = true;
+        member.refinement_owed = version;
+        valid_versions.insert(version);
+        state.push_back(std::move(member));
+        std::optional<Expr> body = following(state);
+        if (!body)
+            return std::nullopt;
+        return bind(version, place_of(state, entry), std::move(value), std::move(*body), variable, type);
+    };
+    const auto initializer = clang_Cursor_getVarDeclInitializer(variable);
+    // EXPR-029. The update runs once at construction. The same update
+    // path as in a statement yields the value before or after its write.
+    if (const auto step = capture_update(initializer))
+        return update_then(*step, declaring, capture);
     std::vector<std::size_t> invalidated;
-    std::optional<Expr> value = evaluate(clang_Cursor_getVarDeclInitializer(variable), declaring, invalidated);
-    if (!value) {
+    std::optional<Expr> value = evaluate(initializer, declaring, invalidated);
+    if (!value)
         return std::nullopt;
-    }
-    if (!invalidated.empty() ||
-        (!std::holds_alternative<Unsupported>(value->node) && !same_modeled_value(type, value->type))) {
+    if (!invalidated.empty())
         return reject(lambda_at(lambda) + " initializes init-capture '" + spelled +
                       "' in a way that is not modeled (SPEC.md CONSTRUCT-078)");
-    }
-    const std::uint32_t version = next_version++;
-    const std::size_t entry = declaring.size();
-    Local member{.declaration = variable, .version = version, .type = type, .spelling = spelled};
-    member.captured = true;
-    member.refinement_owed = version;
-    valid_versions.insert(version);
-    declaring.push_back(std::move(member));
-    std::optional<Expr> body = following(declaring);
-    if (!body) {
-        return std::nullopt;
-    }
-    return bind(version, place_of(declaring, entry), std::move(*value), std::move(*body), variable, type);
+    return capture(std::move(declaring), std::move(*value));
 }
 
 // The reference an init-capture `&r = e` declares, bound here to the storage

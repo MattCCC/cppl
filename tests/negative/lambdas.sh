@@ -70,6 +70,14 @@ STANDARD=c++23 refuse lambda_static \
 
 # SPEC: EXPR-029, EXPR-002, TEMPLATE-003, REFINE-010, LOOP-001
 for standard in c++17 c++20 c++23 c++26; do
+    STANDARD="$standard" refuse lambda_updates \
+        "error [proof-failure]: verified function 'repeated' does not satisfy its contract" \
+        "error [proof-failure]: verified function 'wrong_snapshot' does not satisfy its contract" \
+        "error [kernel-rejection]: an operation in verified function 'overflow' is not shown to have defined behavior: signed overflow" \
+        "error [kernel-rejection]: an operation in verified function 'no_value' is not shown to have defined behavior: read of an uninitialized local" \
+        "error [unsupported-semantics]: verified function 'unordered'" \
+        "error [kernel-rejection]: return path 'lost_update path 1' does not satisfy its contract"
+
     STANDARD="$standard" refuse lambda_copies \
         "error [proof-failure]: verified function 'copy_record' does not satisfy its contract" \
         "error [proof-failure]: verified function 'wrong_snapshot' does not satisfy its contract" \
