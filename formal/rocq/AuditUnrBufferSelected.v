@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferSelected.
+Print Assumptions NativeUnrBufferSelected.projected_slot
+  NativeUnrBufferSelected.selected_slot
+  NativeUnrBufferSelected.evidence_room
+  NativeUnrBufferSelected.selected_capacity
+  NativeUnrBufferSelected.reserve_lost
+  NativeUnrBufferSelected.projected_evidence.
