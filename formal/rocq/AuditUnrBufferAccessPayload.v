@@ -1,0 +1,15 @@
+From CppL Require NativeUnrBufferAccessPayload.
+Print Assumptions NativeUnrBufferAccessPayload.payload_part
+  NativeUnrBufferAccessPayload.payload_move
+  NativeUnrBufferAccessPayload.moved_payload
+  NativeUnrBufferAccessPayload.payload_parent
+  NativeUnrBufferAccessPayload.payload_replacement
+  NativeUnrBufferAccessPayload.input_replacement
+  NativeUnrBufferAccessPayload.transferred_node
+  NativeUnrBufferAccessPayload.slot_extends
+  NativeUnrBufferAccessPayload.payload_entry
+  NativeUnrBufferAccessPayload.argument_payload
+  NativeUnrBufferAccessPayload.payload_class
+  NativeUnrBufferAccessPayload.map_operand
+  NativeUnrBufferAccessPayload.input_load
+  NativeUnrBufferAccessPayload.push_payload.
