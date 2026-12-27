@@ -76,8 +76,9 @@ Definition direct_target env e :=
   | EId x [] | EMember (EId x []) _ => name_ok env x && negb (String.eqb x "std::is_same_v")
   | EUn UDeref EThis => has_authority env "this"
   | EUn UDeref (EId x []) => self_name env x && negb (String.eqb x "std::is_same_v")
-  | EIndex (EId "operands" []) _ => self_name env "operands"
-  | ECall (EId "std::move" _) [_] => match assoc "std::move" env with None => true | _ => false end
+  | EIndex (EId x []) _ => String.eqb x "operands" && self_name env x
+  | ECall (EId x _) [_] =>
+      String.eqb x "std::move" && match assoc x env with None => true | _ => false end
   | _ => false end.
 Definition no_drop env e :=
   match e with
