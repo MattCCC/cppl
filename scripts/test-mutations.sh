@@ -1209,7 +1209,7 @@ xtu-unsafe-carried	compiler/obligations/src/interface.cpp	entry.unsafe.insert(en
 xtu-dependency-exported	compiler/obligations/src/interface.cpp	entry.depends.push_back(artifact::Dependency{imported.symbol, imported.entry});	(void)imported.entry;	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
 xtu-dependencies-carried	compiler/obligations/src/interface.cpp	entry.depends.insert(entry.depends.end(), imported.depends.begin(), imported.depends.end());	(void)imported.depends;	^unit_cross_unit_contracts_test$
 xtu-laws-imported	compiler/obligations/src/contracts.cpp	recorded->identity,     recorded->entry.premises,	recorded->identity,     std::vector<artifact::Premise>{},	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
-member-call-writes-object	clang/src/calls.cpp	const bool writes = (callee_receiver.has_value() && callee_receiver->writes()) ||	const bool writes = false ||	^negative_verified_methods$
+member-call-writes-object	clang/src/calls.cpp	const bool writes = (callee_receiver.has_value() && callee_receiver->writes() && !reads_receiver_only(callee)) ||	const bool writes = false ||	^negative_verified_methods$
 const-receiver-mutable-member	clang/src/signature.hpp	if (constant && !leaf.mutable_member) {	if (constant && (true || !leaf.mutable_member)) {	^negative_verified_methods$
 virtual-member-frame-checked	compiler/obligations/src/contracts_overrides.cpp	|| !same_effect) {	|| (false && !same_effect)) {	^unit_contracts_test$
 virtual-call-dispatched	clang/src/expressions.cpp	if (clang_CXXMethod_isVirtual(referenced) != 0) {	if (false && clang_CXXMethod_isVirtual(referenced) != 0) {	^negative_virtual_functions$|^negative_verified_methods$
@@ -1387,7 +1387,7 @@ base-decomposed-shared	clang/src/base_subobjects.cpp	        if (shared && among
 base-decomposed-repeated	clang/src/base_subobjects.cpp	        if (among(walk.subobjects, identity) || (!shared && among(walk.shared, identity))) {	        if (false) {	^negative_base_conversion$|^negative_multiple_inheritance$
 base-decomposed-refused-otherwise	clang/src/types.cpp	bridge::base_decomposition(canonical);	bridge::base_decomposition(canonical); false &&	^negative_base_conversion$
 base-decomposed-upcast-members	clang/src/base_upcasts.cpp	            base.operands.push_back(assembled->operands[position]);	            base.operands.push_back(assembled->operands[member]);	^e2e_multiple_inheritance$
-base-prefix-member-access	clang/src/expressions.cpp	        const CXCursor object = upcast_operand(children[0]).value_or(children[0]);	        const CXCursor object = children[0];	^e2e_base_conversion$
+base-prefix-member-access	clang/src/expressions.cpp	while (const auto base = upcast_operand(object))	while (const auto base = std::optional<CXCursor>{})	^e2e_base_conversion$
 base-prefix-reference-cast	clang/src/expressions.cpp	            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {	            if (kind != CXCursor_CXXFunctionalCastExpr && false) {	^e2e_base_conversion$
 base-prefix-initializer-offset	clang/src/declarations.cpp	            positional_leaves(type, clang_getCursorType(list), elements, next, offset, written, prefix, leaves)) {	            positional_leaves(type, clang_getCursorType(list), elements, next, (static_cast<void>(offset), 0), written, prefix, leaves)) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
 base-decomposed-initializer-braces	clang/src/declarations.cpp	            if (given && !whole && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
@@ -2280,7 +2280,7 @@ designated-by-name	clang/src/value_initialization.cpp	        by_member[member] 
 designated-left-out-until	clang/src/value_initialization.cpp	        for (std::size_t index = std::min(last, model.representation.components.size()); index > first; --index) {	        for (std::size_t index = std::min(last + 1, model.representation.components.size()); index > first; --index) {	^e2e_braced_values$
 designated-element-effects	clang/src/effect_nodes.cpp	        return parts[1];	        return element;	^e2e_braced_values$
 braced-scalar-zero	clang/src/expressions.cpp	            zero.node = IntLiteral{0};	            zero.node = IntLiteral{1};	^negative_braced_values$
-braced-empty-local	clang/src/declarations.cpp	        if (elements.size() > 1) {	        if (elements.size() != 1) {	^e2e_braced_values$
+braced-empty-local	clang/src/declarations.cpp	if (elements.size() > 1)	if (elements.size() != 1)	^e2e_braced_values$
 loop-variable-while	clang/src/control.cpp	        const bool declares = parts.size() == 3 && clang_getCursorKind(parts[0]) == CXCursor_VarDecl;	        const bool declares = false && clang_getCursorKind(parts[0]) == CXCursor_VarDecl;	^e2e_loop_variables$
 loop-variable-for	clang/src/statements.cpp	            start >= separators[0] && start < separators[1] && clang_getCursorKind(children[index]) == CXCursor_VarDecl;	            start >= separators[0] && start < separators[1] && false;	^e2e_loop_variables$
 loop-variable-decided	clang/src/loops.cpp	    } else if (header.range == nullptr && clang_Cursor_isNull(header.variable) == 0) {	    } else if (false) {	^e2e_loop_variables$
@@ -2357,7 +2357,7 @@ binding-bit-field-member	clang/src/bit_fields.cpp	field = bound_member(clang_get
 binding-bit-field-unmodeled	clang/src/decompositions.cpp	member ? unmodeled_bit_field_member(*member, signature.refinements) : std::nullopt	member.has_value() ? std::optional<std::string>{} : std::nullopt	^negative_bit_field_bindings$
 binding-unsequenced	clang/src/decompositions.cpp	if (std::ranges::none_of(operands, [](CXCursor operand) { return writes_anything(operand, 0); })) {	if (true) {	^negative_structured_bindings$
 binding-call-may-write	clang/src/decompositions.cpp	            return call_may_write(cursor);	            return false && call_may_write(cursor);	^negative_structured_bindings$
-binding-written-storage	clang/src/write_scan.cpp	if (const auto bound = binding_access(declaration))	if (const auto bound = std::optional<ResolvedAccess>{})	^e2e_structured_bindings$
+binding-written-storage	clang/src/write_scan.cpp	return find_local(locals, bound->declaration, bound->path);	return find_local(locals, bound->declaration, {PlaceStep{PlaceStep::Kind::Field, 0}});	^e2e_structured_bindings$
 binding-parameter-followed	clang/src/body_entry.cpp	if (is_decomposition(child)) {	if (false) {	^e2e_structured_bindings$
 refined-object-boundary	clang/src/control.cpp	if (!pending->empty()) {	if (false && !pending->empty()) {	^negative_refined_objects$
 refined-object-initialization	clang/src/declarations.cpp	        return owing_objects(declaring, declaration, rest);	        return rest(declaring);	^negative_refined_objects$
@@ -2707,7 +2707,7 @@ lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::stri
 lambda-star-this-refused	clang/src/closures.cpp	if (spelled.size() == 2 && spelled[0] == "*" && spelled[1] == "this") {	if (false) {	^negative_lambdas$
 lambda-pack-capture-refused	clang/src/closures.cpp	while (next < named.size() && (pack || next == first) &&	while (next < named.size() && next == first &&	^(e2e_lambda_captures|negative_lambdas)$
 lambda-reference-init-capture-refused	clang/src/closures.cpp	if (reference) {	if (false && reference) {	^negative_lambdas$
-lambda-acting-init-capture-refused	clang/src/closures.cpp	if (acts(initializer, 0)) {	if (false && acts(initializer, 0)) {	^negative_lambdas$
+lambda-acting-init-capture-refused	clang/src/closures.cpp	if (acts(initializer, 0) && !update) {	if (false && acts(initializer, 0) && !update) {	^negative_lambdas$
 lambda-explicit-copy	clang/src/closures.cpp	if (reference) {	if (true || reference) {	^(e2e_lambdas|negative_lambdas)$
 lambda-default-copy	clang/src/closures.cpp	if (default_copy == offset_of(clang_getCursorLocation(copy)) &&	if (false &&	^(e2e_lambdas|negative_lambdas)$
 lambda-escape-refused	clang/src/closures.cpp	state.escaped = cursor;	(void)cursor;	^negative_lambdas$
