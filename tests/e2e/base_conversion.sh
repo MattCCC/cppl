@@ -23,6 +23,15 @@ run=$(mktemp -d "$WORK/base_conversion.XXXXXX")
 expected=$'2 7 3\n76 144 5\n35 6 33 10\n13 3 11'
 
 for standard in c++17 c++20 c++23 c++26; do
+    "$CPPL" "-std=$standard" "$FIXTURES/hidden_members.cpp" -o "$run/hidden" --cppl-trust-report \
+        "--cppl-emit-projection=$run/hidden.ii" > "$run/hidden.report"
+    for line in 'Function contracts proven: +5' '  partial correctness only: +0' 'Unresolved obligations: +0' \
+        'Trusted external axioms: +0' 'Unsafe regions: +0' '  relying on runtime checks: +0'; do
+        grep -Eq "^$line\$" "$run/hidden.report"
+    done
+    "$run/hidden"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/hidden.ii" -o "$run/hidden-erased"
+    "$run/hidden-erased"
     "$CPPL" "-std=$standard" "$FIXTURES/base_conversion.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +15' '  partial correctness only: +0' 'Call preconditions proven: +8' \

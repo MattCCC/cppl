@@ -217,8 +217,11 @@ refuse methods_receiver_forms \
 
 # SPEC: CLASS-015
 refuse methods_unmodeled_receivers \
-    "methods_unmodeled_receivers.cpp:9:23: error [unsupported-semantics]: verified member function 'Word::get' is not verified by this implementation: its implicit object is not one this implementation models: its class is a union" \
-    "methods_unmodeled_receivers.cpp:23:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject 'Base' with data members, whose storage the receiver model does not follow: its member 'value' has the name of a member of its base, so the name selects no one member (SPEC.md CLASS-015)"
+    "methods_unmodeled_receivers.cpp:9:23: error [unsupported-semantics]: verified member function 'Word::get' is not verified by this implementation: its implicit object is not one this implementation models: its class is a union"
+status=0
+"$CPPL" prove -std=c++20 "$FIXTURES/methods_unmodeled_receivers.cpp" > "$run/hidden" 2> "$run/hidden.errors" || status=$?
+test "$status" = 1
+grep -Fq "contract of 'Derived::get': PROVEN, 1 of 1 obligations proven" "$run/hidden"
 refuse methods_unmodeled_uses \
     "methods_unmodeled_uses.cpp:21:23: error [unsupported-semantics]: verified function 'Cursor::same' has a body this implementation cannot state as a value: 'this' is not modeled" \
     "methods_unmodeled_uses.cpp:33:23: error [unsupported-semantics]: verified function 'Cursor::origin_value' has a body this implementation cannot state as a value: 'const Derived' is not decomposed: its base subobject is not modeled: its base 'Base' declares a constructor, destructor or member template whose lifetime or instantiation semantics are not modeled through a base (SPEC.md CLASS-015)" \

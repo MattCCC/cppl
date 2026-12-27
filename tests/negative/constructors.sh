@@ -200,10 +200,13 @@ refuse constructor_member_precondition "call-site precondition for 'Outer::Outer
 refuse constructor_member_uninitialized "read of a member its constructor left uninitialized" "object.inner.unknown"
 
 # SPEC: CLASS-008, CLASS-015
-# A base subobject with data members the class does not hold as its own is
-# storage the receiver model does not follow.
-refuse constructor_base_data \
-    "constructor_base_data.cpp:11:23: $unmodeled: its implicit object is not one this implementation models: its class has a base subobject 'Base' with data members, whose storage the receiver model does not follow: its member 'reading' has the name of a member of its base, so the name selects no one member (SPEC.md CLASS-015)"
+# The derived field is initialized. The inherited field is separate.
+# negative_base_conversion checks that reading the latter is refused.
+"$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/constructor_base_data.cpp" -o "$run/hidden" > "$run/hidden.report"
+grep -Eq '^Function contracts proven: +1$' "$run/hidden.report"
+grep -Eq '^Unresolved obligations: +0$' "$run/hidden.report"
+grep -Eq '^Trusted external axioms: +0$' "$run/hidden.report"
+"$run/hidden"
 
 # SPEC: CONTRACT-011, CLASS-015
 # A member whose initialization the model does not follow: one whose class

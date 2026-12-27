@@ -306,9 +306,8 @@ namespace {
 // that names an object of the very type the reference refers to: the reference
 // then is another name for that object for as long as it exists, since nothing
 // binds it again (C++ [dcl.ref], [dcl.init.ref]). One bound to a temporary
-// names an object of its own, one bound to a base names part of an object at
-// another type, and a library's class other than `std::array` is one value
-// rather than a place per member: none of them is named here.
+// names an object of its own. A base binding needs a separate check that
+// the paths of all its fields are unchanged in the complete object.
 std::optional<CXCursor> binding_expression(CXCursor declaration) {
     if (clang_getCursorKind(declaration) != CXCursor_VarDecl ||
         clang_Cursor_hasVarDeclGlobalStorage(declaration) != 0 || clang_getCursorTLSKind(declaration) != CXTLS_None) {
@@ -335,6 +334,27 @@ std::optional<CXCursor> binding_expression(CXCursor declaration) {
     const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
     if (clang_Cursor_isNull(initializer) != 0 || is_prvalue(initializer)) {
         return std::nullopt;
+    }
+    // CLASS-022/023. A const reference to a base of a named const local
+    // reuses the local's storage only if each base path already has its
+    // exact index there. Never assume a prefix from the order of bases.
+    if (written.kind == CXType_LValueReference && clang_isConstQualifiedType(clang_getPointeeType(written))) {
+        if (const auto derived = bridge::upcast_operand(initializer)) {
+            const auto object = strip_parens(*derived);
+            const auto source = clang_getCursorReferenced(object);
+            const auto type = clang_getCanonicalType(clang_getCursorType(source));
+            if (clang_getCursorKind(object) != CXCursor_DeclRefExpr ||
+                clang_getCursorKind(source) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(source) != 0 ||
+                type.kind != CXType_Record || !clang_isConstQualifiedType(type) || clang_isVolatileQualifiedType(type))
+                return std::nullopt;
+            const auto positions = bridge::base_positions(referenced, type);
+            if (!positions || positions->empty())
+                return std::nullopt;
+            for (std::size_t index = 0; index < positions->size(); ++index)
+                if ((*positions)[index] != index)
+                    return std::nullopt;
+            return object;
+        }
     }
     const auto names_one = [&](CXCursor expression) {
         return clang_equalTypes(unqualified(clang_getCursorType(expression)), referenced) != 0;

@@ -652,9 +652,12 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
             });
         }
     }
-    // A static assertion is decided by Clang where it is compiled, and one
-    // that fails is a compile error: there is nothing left to model.
+    // Clang checks static assertions and resolves uses of names brought
+    // into the block. Neither declaration executes at runtime.
     if (clang_getCursorKind(declaration) == CXCursor_StaticAssert) {
+        return lower_declaration(declared, index + 1, next, locals, depth);
+    }
+    if (clang_getCursorKind(declaration) == CXCursor_UsingDeclaration) {
         return lower_declaration(declared, index + 1, next, locals, depth);
     }
     // A structured binding declaration names the members of an object

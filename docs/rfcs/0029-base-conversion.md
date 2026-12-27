@@ -7,9 +7,13 @@ data. Later work, described in `docs/STATUS.md` ("Verified base conversion"),
 models the members of multiple, virtual and nonvirtual polymorphic bases by the
 declaration of each member rather than by position, and admits member functions
 of and on such classes; constructors and destructors of bases are RFC 0027 and
-RFC 0028. A polymorphic class with a virtual base, a repeated base, an ambiguous
-member name and a base that is a template specialization remain refused
-(`SPEC.md` CLASS-015).
+RFC 0028. The implementation now uses the selected declaration for value
+projections as well as storage paths. Distinct fields can share a spelling.
+Clang rejects ambiguous lookup. A direct const reference to a nonempty
+base of a named const local can reuse its paths when every base field
+has the same position in both lists. A nonfinal polymorphic class with
+a virtual base, a repeated nonvirtual subobject and a base that is a
+template specialization remain outside this model (`SPEC.md` CLASS-015).
 
 ## Summary
 

@@ -293,7 +293,8 @@ bool derives_from(CXType record, CXCursor base, unsigned depth) {
 // resolved layouts. Polymorphic hierarchies with shared virtual bases need
 // a final complete object. Virtual methods are handled
 // by the independent dispatch and override-contract checks. The record is
-// no template specialization and member names cannot be ambiguous.
+// no template specialization. Clang resolves a qualified or hidden member
+// to its declaration. Subobjects sharing a declaration must be unique.
 // A missing semantic premise is a refusal (SPEC.md CLASS-015, [class.mi]).
 std::expected<std::vector<CXType>, std::string> base_decomposition(CXType record) {
     const CXType canonical = clang_getCanonicalType(record);
@@ -309,22 +310,6 @@ std::expected<std::vector<CXType>, std::string> base_decomposition(CXType record
     const std::expected<std::vector<CXCursor>, std::string> fields = decomposed_fields(canonical);
     if (!fields.has_value()) {
         return std::unexpected(fields.error());
-    }
-    const CXCursor identity = clang_getCanonicalCursor(definition);
-    std::vector<std::string> names;
-    for (const CXCursor field : *fields) {
-        std::string name = take(clang_getCursorSpelling(field));
-        if (!name.empty() && std::ranges::contains(names, name)) {
-            // Its own member hides the base's; two bases' members of one name
-            // make the name ambiguous ([class.member.lookup]).
-            const bool own =
-                clang_equalCursors(clang_getCanonicalCursor(clang_getCursorSemanticParent(field)), identity) != 0;
-            return std::unexpected("its member '" + name +
-                                   (own ? "' has the name of a member of its base"
-                                        : "' has the name of a member of another of its bases") +
-                                   ", so the name selects no one member");
-        }
-        names.push_back(std::move(name));
     }
     std::vector<CXType> bases;
     bases.reserve(specifiers.size());
@@ -357,6 +342,20 @@ std::vector<CXCursor> record_fields(CXType record) {
         }
     }
     return own_fields(record);
+}
+
+// For diagnostics, qualify an inherited field when another field has
+// the same spelling. Access paths use declaration positions throughout.
+std::string field_spelling(CXType record, const std::vector<CXCursor>& fields, CXCursor field) {
+    auto name = take(clang_getCursorSpelling(field));
+    const auto owner = clang_getCanonicalCursor(clang_getCursorSemanticParent(field));
+    if (name.empty() || clang_equalCursors(owner, clang_getCanonicalCursor(clang_getTypeDeclaration(record))))
+        return name;
+    for (const auto other : fields) {
+        if (!clang_equalCursors(field, other) && name == take(clang_getCursorSpelling(other)))
+            return take(clang_getTypeSpelling(clang_getCursorType(owner))) + "::" + name;
+    }
+    return name;
 }
 
 // Where each member of the class `to` stands among the members of the class
