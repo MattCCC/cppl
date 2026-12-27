@@ -125,10 +125,12 @@ For maps the native reader additionally requires equal reads wherever
 both maps contain the key. Each read may use its own membership guard
 (CXXTYPE-016). In this guarded fragment, the extracted
 `CollectionTerms.map_check` uses `set_check` for the domains and requires
-read agreement on that pair. Both soundness theorems assume each
-decoded fact holds. The correspondence of the decoder to the
-source and the treatment of other premise forms, including total
-branch expressions, remain outside that theorem.
+read agreement on that pair. The driver also accepts an equation of
+total branches when each true arm reads the map tested for membership
+at the bound key. Only the values at present keys matter for this
+step (`TypedLawReplay.collection_map`). Both soundness theorems assume
+each decoded fact holds. The correspondence of the decoder to the
+source and the treatment of other premise forms remain outside them.
 
 The collection terms of [RFC 0068](rfcs/0068-collection-terms.md) extend
 this boundary. The typing judgment in `evidence_collection_terms.cpp` and

@@ -213,6 +213,21 @@ for altered in "$domain_pair" "$(inclusion imp 0 1) $(map_reads 0 1)" \
     "$domain_pair $(map_reads 0 1 3)" "$(inclusion iff 0 2) $(map_reads 0 1)" "$fixed_pair $(map_reads 0 1)"; do
     map_case "$altered" 1 $'REFUSED\n'
 done
+# A total branch supplies a read only on its own membership guard.
+# The two fallback values do not participate in the comparison.
+map_arm() {
+    printf '(branch 0 %s (at 0 (ref %s) (ref %s) (case_witness %s)) (int_lit %s))' \
+        "$(domain_member "${2:-$1}" "${3:-4}")" "$1" "${3:-4}" "${4:-0}" "$1"
+}
+map_total() { printf '(all 0 (natural 0) (eq 0 %s %s))' "$1" "$2"; }
+map_case "$domain_pair $(map_total "$(map_arm 1)" "$(map_arm 0)")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+chosen=$(map_total "$(map_arm 0)" "$(map_arm 1)" | sed 's/branch 0/choice 0/g;s/case_witness/guard_witness/g')
+map_case "$domain_pair $chosen" 0 $'PROVEN 0\nCOMPLETE 1\n'
+map_case "$domain_pair ${chosen/guard_witness 0/guard_witness 1}" 1 $'REFUSED\n'
+map_case "$(map_total "$(map_arm 1)" "$(map_arm 0)")" 1 $'REFUSED\n'
+for altered in "$(map_arm 0)" "$(map_arm 2)" "$(map_arm 1 0)" "$(map_arm 1 1 3)" "$(map_arm 1 1 4 1)"; do
+    map_case "$domain_pair $(map_total "$(map_arm 0)" "$altered")" 1 $'REFUSED\n'
+done
 fin='(fin 0 (ref 0))'
 applied="(natural 0) (fn 0 $fin (natural 0)) $fin $fin"
 check "$(document "$identity" "$trivial" "$(direct "$applied" "$(value 2 3)" '(eq 0 (call 1 (ref 2)) (call 1 (ref 3)))')")" \

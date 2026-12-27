@@ -620,8 +620,23 @@ let whole_domains ctx given conclusion =
           table t
       | Form (Atom "at" :: _) -> raise Misaligned
       | _ -> raise Nonlogical in
+    (* TypedLawReplay.collection_map only uses a total expression at
+       present keys. The false arm need not be shared by the maps. *)
+    let total = function
+      | Form [Atom "branch"; Atom "0"; guard;
+              Form [Atom "at"; Atom "0"; t; k; Form [Atom "case_witness"; Atom "0"]]; _]
+      | Form [Atom "choice"; Atom "0"; guard;
+              Form [Atom "at"; Atom "0"; t; k; Form [Atom "guard_witness"; _]]; _] ->
+          let i = table t in
+          if k <> bound || membership guard <> Some i then raise Misaligned;
+          i
+      | Form [Atom "branch"; Atom "0"; _;
+              Form [Atom "at"; Atom "0"; _; _; Form [Atom "case_witness"; _]]; _] -> raise Misaligned
+      | _ -> raise Nonlogical in
     let rec point = function
       | Form [Atom "and"; Atom "0"; l; r] -> point l; point r
+      | Form [Atom ("eq" | "heq"); Atom "0"; x; y] when values ->
+          reads := (total x, total y) :: !reads
       | Form [Atom "imp"; Atom "0"; Form [Atom "and"; Atom "0"; l; r];
               Form [Atom ("eq" | "heq"); Atom "0"; x; y]] when values ->
           let u, v = read x, read y in

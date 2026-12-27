@@ -4156,6 +4156,9 @@ replay-listing-goal	tools/formal/replay_driver.ml	if goal <> expected ||	if fals
 replay-map-domains	tools/formal/replay_driver.ml	if op = "iff" then domains	if op = "iff" || op = "imp" then domains	^formal_coq_typed_replay_boundary$
 replay-map-read-pair	tools/formal/replay_driver.ml	reads := (u, v) :: !reads	reads := (a, b) :: !reads	^formal_coq_typed_replay_boundary$
 replay-map-verdict	tools/formal/replay_driver.ml	if not (map_check (number count)	if false && not (map_check (number count)	^formal_coq_typed_replay_boundary$
+replay-map-total-guard	tools/formal/replay_driver.ml	if k <> bound || membership guard <> Some i then	if k <> bound || membership guard = None then	^formal_coq_typed_replay_boundary$
+replay-map-total-pair	tools/formal/replay_driver.ml	reads := (total x, total y) :: !reads	reads := (total x, total y) :: (a, b) :: !reads	^formal_coq_typed_replay_boundary$
+replay-map-total-case	tools/formal/replay_driver.ml	Form [Atom "at"; Atom "0"; t; k; Form [Atom "case_witness"; Atom "0"]]; _]	Form [Atom "at"; Atom "0"; t; k; Form [Atom "case_witness"; Atom ("0" | "1")]]; _]	^formal_coq_typed_replay_boundary$
 replay-set-bound-key	tools/formal/replay_driver.ml	if k = bound && entry i = carrier then Some i	if (not values || k = bound) && entry i = carrier then Some i	^formal_coq_typed_replay_boundary$
 replay-set-verdict	tools/formal/replay_driver.ml	else if not (set_check (number count)	else if false && not (set_check (number count)	^formal_coq_typed_replay_boundary$
 replay-selected-use	tools/formal/replay_driver.ml	if x = local then actual else x in	if x = local then local else x in	^formal_coq_typed_replay_boundary$
