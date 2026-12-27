@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: SCHEMA-007 SCHEMA-060 SCHEMA-076 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-089 SCHEMA-091 CXXTYPE-016
-# SPEC: COLLTERM-001 COLLTERM-004
+# SPEC: COLLTERM-001 COLLTERM-004 SCHEMA-014 SCHEMA-028 SCHEMA-031 CXXTYPE-015
 # SCHEMA-007. The extracted checker rebuilds a `bool` split from the Law's
 # source (case_split_check in TypedLawReplay.v): the same valid structural
 # proof is refused once the declaration no longer states the proven cases.
@@ -189,6 +189,39 @@ check "$(document "$listing_goal" "$listing_intro" "$(listing_guarded 7 2)")" 1 
 check "$(document "$listing_goal" "$listing_intro" "$(listing_guarded 7 8)")" 1 $'REFUSED\n'
 check "$(document "$listing_goal" "$listing_intro" "$(listing_guarded 3 6)")" 1 $'REFUSED\n'
 check "$(document "$listing_truth" "$listing_proof" "$(listing_guarded 7 6)")" 1 $'REFUSED\n'
+
+# A rigid map needs a reflected decision. A definition uses its own
+# two formal slots, while the inline version opens after the map.
+key_type='(rigid 0)'
+key_fn="(fn 0 $key_type $key_type (boolean 0))"
+key_ctx="(sort 0) $key_fn (map 0 $key_type (natural 0))"
+key_body="(eq 0 (at 0 (ref 3) (ref 5) (guard_witness 1)) (ref 4))"
+key_hit="(some 0 (natural 0) (and 0 (lt 0 (ref 5) (size 0 (ref 3))) $key_body))"
+key_all="(all 0 $key_type (imp 0 (contains 0 (ref 2) (ref 4)) $key_hit))"
+key_list="(some 0 (seq 0 $key_type) $key_all)"
+key_goal="(PAll $token (PAll $token (PImp $a1 $listing_truth)))"
+key_intro="(EAllI $token (EAllI $token (EImpI $a1 $listing_proof)))"
+decision() {
+    local args="(ref $1) (ref $2)"
+    printf '(all 0 %s (all 0 %s (iff 0 (holds 0 (call 1 %s)) (eq 0 %s))))' "$key_type" "$key_type" "$args" "$args"
+}
+key_inline=$(direct "$key_ctx" "(named 0 $(decision 3 4))" "$key_list")
+key_use="(named 0 (use 0 (ref 0) (ref 1)))"
+key_def="(definition 0 (name_compare 0) (context 0 (sort 0) $key_fn) (prop 0) $(decision 2 3))"
+key_named="schema1 (law 0 (context 0 $key_ctx) (given 0 $key_use) $key_list (direct 0) (definitions 0 $key_def))"
+for right in "$key_inline" "$key_named"; do
+    check "$(document "$key_goal" "$key_intro" "$right")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+    check "$(document "$listing_truth" "$listing_proof" "$right")" 1 $'REFUSED\n'
+    for changed in "${right/"(iff 0"/"(imp 0"}" "${right/"(call 1"/"(call 0"}" \
+        "${right/"(boolean 0)"/"(natural 0)"}" "${right/"(guard_witness 1)) (ref 4)"/"(guard_witness 1)) (ref 3)"}"; do
+        check "$(document "$key_goal" "$key_intro" "$changed")" 1 $'REFUSED\n'
+    done
+done
+for changed in "${key_named/"(use 0"/"(use 1"}" "${key_named/"(ref 0) (ref 1)"/"(ref 0) (ref 2)"}" \
+    "${key_named/"(eq 0 (ref 2) (ref 3))"/"(eq 0 (ref 3) (ref 2))"}" \
+    "${key_inline/"(eq 0 (ref 3) (ref 4))"/"(eq 0 (ref 2) (ref 3))"}"; do
+    check "$(document "$key_goal" "$key_intro" "$changed")" 1 $'REFUSED\n'
+done
 
 # SCHEMA-060, CXXTYPE-016. A fixed key cannot supply either direction
 # of a domain comparison. A redundant fixed-key premise is harmless.

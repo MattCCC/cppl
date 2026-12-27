@@ -4163,6 +4163,10 @@ replay-listing-key	tools/formal/replay_driver.ml	(reference index) (reference re
 replay-listing-goal	tools/formal/replay_driver.ml	if not (pure_check slots (pure_statement hs LTop) goal) ||	if false && not (pure_check slots (pure_statement hs LTop) goal) ||	^formal_coq_typed_replay_boundary$
 replay-listing-premise	tools/formal/replay_driver.ml	when Stdlib.List.for_all (fun h -> premise (strip h)) given ->	when given = [] && Stdlib.List.for_all (fun h -> premise (strip h)) given ->	^formal_coq_typed_replay_boundary$
 replay-listing-sort	tools/formal/replay_driver.ml	if outer i = Form [Atom "prop"; Atom "0"] then true else raise Misaligned	if outer i = Form [Atom "prop"; Atom "0"] then true else false	^formal_coq_typed_replay_boundary$
+replay-key-decision-body	tools/formal/replay_driver.ml	if body <> Form [Atom "all"; Atom "0"; t; Form [Atom "all"; Atom "0"; t; law]]	if false && body <> Form [Atom "all"; Atom "0"; t; Form [Atom "all"; Atom "0"; t; law]]	^formal_coq_typed_replay_boundary$
+replay-key-decision-index	tools/formal/replay_driver.ml	if index <> Atom "0" || key <> Form [Atom "rigid"; sort] ||	if key <> Form [Atom "rigid"; sort] ||	^formal_coq_typed_replay_boundary$
+replay-key-decision-type	tools/formal/replay_driver.ml	if outer fn <> signature key then raise Misaligned;	if false && outer fn <> signature key then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-key-decision-source	tools/formal/replay_driver.ml	finite_listing ctx given conclusion defs goal	()	^formal_coq_typed_replay_boundary$
 replay-map-domains	tools/formal/replay_driver.ml	if op = "iff" then domains	if op = "iff" || op = "imp" then domains	^formal_coq_typed_replay_boundary$
 replay-map-read-pair	tools/formal/replay_driver.ml	reads := (u, v) :: !reads	reads := (a, b) :: !reads	^formal_coq_typed_replay_boundary$
 replay-map-verdict	tools/formal/replay_driver.ml	if not (map_check (number count)	if false && not (map_check (number count)	^formal_coq_typed_replay_boundary$
