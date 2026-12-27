@@ -201,7 +201,72 @@ void Checker::enter_probe(CXCursor probe) {
     }
 }
 
+namespace {
+
+// The final definition Clang returns need not have been visible at the
+// proof-only use. A trait instantiated on a reference can observe completion.
+// For concepts even a complete class is insufficient. A later overload can
+// change argument-dependent lookup. These are properties of a particular
+// use, so do not cache them with the declaration's structural hazards.
+std::optional<Hazard> lookup_hazard(CXType type, std::size_t use, bool in_concept, unsigned depth,
+                                    std::set<std::string>& seen) {
+    if (depth > kMaxDepth)
+        return Hazard{"depth", "a type nested more deeply than this implementation follows"};
+    const auto canonical = clang_getCanonicalType(type);
+    switch (canonical.kind) {
+        case CXType_Pointer:
+        case CXType_LValueReference:
+        case CXType_RValueReference:
+            return lookup_hazard(clang_getPointeeType(canonical), use, in_concept, depth + 1, seen);
+        case CXType_ConstantArray:
+        case CXType_IncompleteArray:
+            return lookup_hazard(clang_getArrayElementType(canonical), use, in_concept, depth + 1, seen);
+        case CXType_Record:
+        case CXType_Enum:
+            break;
+        default:
+            return std::nullopt;
+    }
+    const auto declaration = clang_getTypeDeclaration(canonical);
+    if (const auto key = usr(declaration); !key.empty() && !seen.insert(key).second)
+        return std::nullopt;
+    if (!is_null(declaration) && !implementation_entity(declaration)) {
+        const auto definition = clang_getCursorDefinition(declaration);
+        if (!is_null(definition)) {
+            const auto at = main_file_offset(clang_getCursorLocation(definition));
+            if (at && use < *at)
+                return Hazard{usr(declaration), "a template before the definition of '" + qualified(declaration) + "'"};
+        }
+        if (in_concept)
+            return Hazard{usr(declaration), "a concept whose lookup can change for '" + qualified(declaration) + "'"};
+    }
+    const int count = clang_Type_getNumTemplateArguments(canonical);
+    for (int i = 0; i < count; ++i) {
+        const auto argument = clang_Type_getTemplateArgumentAsType(canonical, static_cast<unsigned>(i));
+        if (argument.kind != CXType_Invalid) {
+            if (auto hazard = lookup_hazard(argument, use, in_concept, depth + 1, seen))
+                return hazard;
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 void Checker::check(CXCursor cursor, CXCursorKind kind) {
+    if (kind == CXCursor_TypeRef || kind == CXCursor_ConceptSpecializationExpr) {
+        const auto at = main_file_offset(clang_getCursorLocation(cursor));
+        std::set<std::string> seen;
+        const auto check_type = [&](CXCursor reference) {
+            if (at && kind_of(reference) == CXCursor_TypeRef)
+                report(reference, lookup_hazard(clang_getCursorType(clang_getCursorReferenced(reference)), *at,
+                                                kind == CXCursor_ConceptSpecializationExpr, 0, seen));
+        };
+        if (kind == CXCursor_TypeRef)
+            check_type(cursor);
+        else
+            std::ranges::for_each(children_of(cursor), check_type);
+    }
     if (clang_isExpression(kind) != 0) {
         report(cursor, type_hazard(clang_getCursorType(cursor), 0));
         // Any other expression of class type may make an object of it.

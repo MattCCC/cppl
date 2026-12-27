@@ -35,10 +35,14 @@ cases_begin "$run/cases"
 refuse() {
     local name="$1" message="$2" standard="${3:-c++20}"
     local status=0
-    "$CPPL" "-std=$standard" "$FIXTURES/negative/$name.cpp" -o "$run/$name" \
+    "$CPPL" "-std=$standard" "$FIXTURES/negative/$name.cpp" -o "$run/$name" --cppl-trust-report \
         "--cppl-emit-projection=$run/$name.runtime.ii" > "$run/$name.log" 2>&1 || status=$?
     if [ "$status" -eq 0 ]; then
         echo "$name was accepted" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if [ "$status" -ne 1 ] || grep -qE 'PROVEN|C\+\+L Trust Report' "$run/$name.log"; then
         cat "$run/$name.log" >&2
         exit 1
     fi
@@ -59,6 +63,11 @@ refuse() {
 }
 
 because="where the program run does not, so the program verified would not be the program run (SPEC.md ERASE-019)"
+
+case_run refuse proof_instantiation_completion \
+    "proof-only text may instantiate a template before the definition of 'S', $because" c++17
+case_run refuse proof_instantiation_lookup \
+    "proof-only text may instantiate a concept whose lookup can change for 'S', $because"
 
 case_run refuse proof_instantiation_explicit_receiver \
     "proof-only text may instantiate 'Tally::holds', a member template of 'Tally', $because" c++23
@@ -165,6 +174,9 @@ case_run refuse proof_instantiation_completed_written \
 # The accepted half: the same stateful templates, and proof-only text of every
 # kind using only what cannot change them. Verified as run: E::A is 0.
 accept() {
+    "$CPPL" -std=c++17 -DCOMPLETE_FIRST -c "$FIXTURES/negative/proof_instantiation_completion.cpp" \
+        -o "$run/complete.o" --cppl-trust-report > "$run/complete.log"
+    grep -Eq '^Function contracts proven: +2$' "$run/complete.log"
     if ! "$CPPL" -std=c++20 "$FIXTURES/proof_instantiation.cpp" -o "$run/accepted" --cppl-trust-report \
         > "$run/accepted.log" 2>&1; then
         echo "the accepted half was refused" >&2
