@@ -118,7 +118,10 @@ an algebraic law, an inhabitant or an imported theorem.
 
 For direct comparisons of set or map parameters with universal
 membership premises, the replay driver also decodes both directions
-of inclusion at the bound key. The extracted `CollectionTerms.set_check`
+of inclusion at the bound key. It opens leading universal quantifiers
+and implications in the conclusion, retaining the scope in which
+each premise was introduced. Reusing the key slot for a later collection
+does not make it available to the earlier premise. The extracted `CollectionTerms.set_check`
 requires both directions for the same pair. Its soundness theorem
 establishes pointwise equivalence of membership (SCHEMA-060).
 For maps the native reader additionally requires equal reads wherever

@@ -195,18 +195,39 @@ for altered in "$fixed_pair" "$(inclusion imp 0 1)" "$(inclusion imp 1 0)" \
     set_case "$altered" 1 $'REFUSED\n'
 done
 
+# setUnderBinder. A key local to the outer premise and the next
+# collection parameter have the same slot number in different scopes.
+under_binder() {
+    local goal="(all 0 $3 (imp 0 $4 (eq 0 (ref 0) (ref $5))))"
+    check "$(document "$identity" "$trivial" "$(direct "$1" "$2" "$goal")")" "$6" "$7"
+}
+under_binder "$set_type" '' "$set_type" "$(inclusion iff 1 0 2)" 1 0 $'PROVEN 0\nCOMPLETE 1\n'
+under_binder "$set_type" '' "$set_type" "$(inclusion imp 1 0 2)" 1 1 $'REFUSED\n'
+outside="$set_type $set_type (natural 0)"
+under_binder "$outside" "$(inclusion imp 0 1 3)" "$set_type" "$(inclusion imp 1 0)" 1 0 $'PROVEN 0\nCOMPLETE 1\n'
+under_binder "$outside" "$(inclusion imp 0 1 3)" "$set_type" "$(inclusion imp 1 0 2)" 1 1 $'REFUSED\n'
+under_binder "$outside" "$(inclusion iff 0 3 3)" "$set_type" '(top 0)' 3 1 $'REFUSED\n'
+under_binder "$outside" "$domain_pair" "$set_type" '(top 0)' 1 1 $'REFUSED\n'
+
 # Maps also need reads of exactly the maps and the universal key in the guards.
 map_type='(map 0 (natural 0) (integer 0))'
 map_ctx="$map_type $map_type $map_type (natural 0)"
 map_reads() {
-    local k=${3:-4}
-    printf '(all 0 (natural 0) (imp 0 (and 0 %s %s) (eq 0 (at 0 (ref %s) (ref %s) (guard_witness 0)) (at 0 (ref %s) (ref %s) (guard_witness 1)))))' \
-        "$(domain_member "$1" "$k")" "$(domain_member "$2" "$k")" "$1" "$k" "$2" "$k"
+    local k=${3:-4} first=${4:-0}
+    printf '(all 0 (natural 0) (imp 0 (and 0 %s %s) (eq 0 (at 0 (ref %s) (ref %s) (guard_witness %s)) (at 0 (ref %s) (ref %s) (guard_witness %s)))))' \
+        "$(domain_member "$1" "$k")" "$(domain_member "$2" "$k")" "$1" "$k" "$first" "$2" "$k" "$((first + 1))"
 }
 map_case() {
     check "$(document "$identity" "$trivial" "$(direct "$map_ctx" "$1" '(eq 0 (ref 0) (ref 1))')")" "$2" "$3"
 }
 map_case "$domain_pair $(map_reads 1 0)" 0 $'PROVEN 0\nCOMPLETE 1\n'
+# The first conjunct occupies guard slot zero.
+under_binder "$map_type $map_type (natural 0)" '' "$map_type" \
+    "(and 0 $(inclusion iff 0 3) $(map_reads 3 0 4 1))" 3 0 $'PROVEN 0\nCOMPLETE 1\n'
+for altered in "$(map_reads 1 0 4 1)" "$(map_reads 3 0)"; do
+    under_binder "$map_type $map_type (natural 0)" '' "$map_type" \
+        "(and 0 $(inclusion iff 0 3) $altered)" 3 1 $'REFUSED\n'
+done
 map_case "$(inclusion imp 1 0) $(inclusion imp 0 1) $(map_reads 0 1)" 0 $'PROVEN 0\nCOMPLETE 1\n'
 for altered in "$domain_pair" "$(inclusion imp 0 1) $(map_reads 0 1)" \
     "$(inclusion imp 1 0) $(map_reads 0 1)" "$domain_pair $(map_reads 0 2)" \
