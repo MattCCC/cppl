@@ -5128,6 +5128,13 @@ and included in each such group. The input ledger still records every
 claim, in order, and the extracted checker still checks each candidate.
 This changes neither M6 publication nor the proof cache.
 
+On Linux the extracted replay executable prepares its process stack
+before reading the private wire. Direct calls and calls via `replay.sh`
+use the same 1 GiB stack budget, bounded by the inherited hard limit.
+A hard limit below 64 MiB or failure to prepare the stack produces an
+execution error before any verdict. The process helper receives no
+evidence or proof results. Stack space alone does not ensure completion.
+
 Whole-suite observation compares native and extracted results. It accounts
 for every obligation reaching `automation::verify`. Direct written proofs,
 scoped premises, automatic induction, imported Laws, logical resource checks

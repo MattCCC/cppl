@@ -4132,6 +4132,7 @@ MUTATIONS
 # until Coq refuses to build it would give a build error, not a caught mutant.
 replay_mutations=$(cat <<'REPLAY'
 replay-logical-admission	tools/formal/replay_driver.ml	if not valid then raise Misaligned	if valid && not valid then raise Misaligned	^formal_coq_wire_boundary$
+replay-stack-required	tools/formal/replay_driver.ml	if not (prepare_replay_stack ()) then begin	if false && not (prepare_replay_stack ()) then begin	^formal_coq_wire_boundary$
 replay-logical-domain	tools/formal/replay_driver.ml	Big_int_Z.big_int_of_int (Stdlib.List.length ctx)	Big_int_Z.big_int_of_int (Stdlib.List.length ctx + 1)	^formal_coq_wire_boundary$
 replay-logical-slot	tools/formal/replay_driver.ml	LSlot (nat i)	LSlot (nat (Atom "0"))	^formal_coq_wire_boundary$
 replay-logical-premise	tools/formal/replay_driver.ml	Stdlib.List.map premise given	Stdlib.List.map premise []	^formal_coq_wire_boundary$

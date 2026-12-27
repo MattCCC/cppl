@@ -42,6 +42,7 @@ if(CPPL_BUILD_COQ_REPLAY)
                 "${root}/tools/formal/rocq-build-hash.sh" "${root}/tools/formal/rocq-build-graph.awk"
                 "${root}/tools/formal/ReplayAudit.v" "${root}/tools/formal/ExtractReplay.v"
                 "${root}/tools/formal/replay_driver.ml" "${root}/tools/formal/replay_limits.ml"
+                "${root}/tools/formal/replay_stack.cpp"
                 "${CPPL_ROCQ_EXECUTABLE}" "${CPPL_ROCQ_OCAMLFIND}"
         VERBATIM USES_TERMINAL)
     add_custom_target(cppl-coq-checker-build ALL DEPENDS "${CPPL_REPLAY_CHECKER}")
