@@ -1,0 +1,19 @@
+From CppL Require NativeUnrBufferAccessPayloadGuards.
+Print Assumptions NativeUnrBufferAccessPayloadGuards.heap_choose
+  NativeUnrBufferAccessPayloadGuards.heap_remember
+  NativeUnrBufferAccessPayloadGuards.heap_unchanged
+  NativeUnrBufferAccessPayloadGuards.read_comparison
+  NativeUnrBufferAccessPayloadGuards.compared_right
+  NativeUnrBufferAccessPayloadGuards.test_program
+  NativeUnrBufferAccessPayloadGuards.parent_place
+  NativeUnrBufferAccessPayloadGuards.remember_operand
+  NativeUnrBufferAccessPayloadGuards.compared_operands
+  NativeUnrBufferAccessPayloadGuards.accepted_projection
+  NativeUnrBufferAccessPayloadGuards.member_reads
+  NativeUnrBufferAccessPayloadGuards.size_here
+  NativeUnrBufferAccessPayloadGuards.size_source
+  NativeUnrBufferAccessPayloadGuards.checked_assumption
+  NativeUnrBufferAccessPayloadGuards.introduction_sites
+  NativeUnrBufferAccessPayloadGuards.readable_locals
+  NativeUnrBufferAccessPayloadGuards.selected_push
+  NativeUnrBufferAccessPayloadGuards.guarded_push.
