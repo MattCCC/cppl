@@ -21,7 +21,9 @@ Print Assumptions NativeUnrBufferCountOrigin.top_enter
   NativeUnrBufferCountOrigin.after_release
   NativeUnrBufferCountOrigin.parameter_release
   NativeUnrBufferCountOrigin.parameter_size
+  NativeUnrBufferCountOrigin.installed_shapes
   NativeUnrBufferCountOrigin.installed_cells
+  NativeUnrBufferCountOrigin.checked_parameter
   NativeUnrBufferCountOrigin.parameter_cell
   NativeUnrBufferCountOrigin.growing_materialized
   NativeUnrBufferCountOrigin.two_elements

@@ -11,7 +11,10 @@ Print Assumptions NativeUnrBufferRoots.input_alt
   NativeUnrBufferRoots.context_terms
   NativeUnrBufferRoots.context_tree
   NativeUnrBufferRoots.limits_tree
+  NativeUnrBufferRoots.checking_shapes
   NativeUnrBufferRoots.checking_trees
+  NativeUnrBufferRoots.checked_subject
+  NativeUnrBufferRoots.checked_part
   NativeUnrBufferRoots.incoming_part
   NativeUnrBufferRoots.checking_subtree
   NativeUnrBufferRoots.incoming_strict

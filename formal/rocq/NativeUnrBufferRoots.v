@@ -26,23 +26,42 @@ Definition input_node v :=
       end
   | _ => True
   end.
-Local Abbreviation tree := (O.every input_node).
+(* Keep the original input predicate available even for arbitrary
+   heaps. The stronger check is proved only for the encoded inputs. *)
+Definition valid_subject w :=
+  plain_subject w ||
+  match w with
+  | VObj c [(f,VUniq _)] => Pos.eqb c C_Box && Pos.eqb f F_own
+  | _ => false end.
+
+Definition checked_node (detail : bool) :=
+  if detail then fun v =>
+    match v with
+    | VObj _ _ => input_node v /\ valid_subject v = true
+    | _ => input_node v
+    end
+  else input_node.
+
+Section Encoding.
+Variable detail : bool.
+Local Abbreviation tree := (O.every (checked_node detail)).
 
 Lemma input_alt : forall i x, tree x -> tree (VAlt i x).
-Proof. intros i x H y [<-|InX]; [exact I|exact (H _ InX)]. Qed.
+Proof. intros i x H y [<-|InX]; [destruct detail; exact I|exact (H _ InX)]. Qed.
 Lemma input_box : forall v, tree v -> tree (box v).
 Proof.
-  intros v T. apply O.every_obj; [exact I|]. constructor; [|constructor].
-  intros y [<-|H]; [exact I|exact (T _ H)].
+  intros v T. apply O.every_obj; [destruct detail; [exact (conj I eq_refl)|exact I]|]. constructor; [|constructor].
+  intros y [<-|H]; [destruct detail; exact I|exact (T _ H)].
 Qed.
 Lemma input_vector : forall A (f : A -> value) t xs,
   Forall (fun x => tree (f x)) xs -> tree (VVec t (map f xs)).
-Proof. intros. apply O.every_vec; [exact I|]. now apply Forall_map. Qed.
+Proof. intros. apply O.every_vec; [destruct detail; exact I|]. now apply Forall_map. Qed.
 
 Local Ltac fields :=
   lazymatch goal with
   | |- tree (VObj _ _) =>
-      apply O.every_obj; [first [exact I|reflexivity]|];
+      apply O.every_obj; [destruct detail;
+        [split; first [exact I|reflexivity]|first [exact I|reflexivity]]|];
       repeat (apply Forall_cons; [cbn [snd]|]); try apply Forall_nil
   | |- tree (VAlt _ _) => apply input_alt
   | |- tree (box _) => apply input_box
@@ -52,13 +71,13 @@ Local Ltac fields :=
   | |- tree (enc_int _ _) => unfold enc_int
   | |- tree (VPair _ _) => unfold VPair
   | |- tree empty_box => unfold empty_box
-  | |- tree (VUniq None) => apply O.every_leaf; [reflexivity|exact I]
-  | |- tree (VInt _ _) => apply O.every_leaf; [reflexivity|exact I]
-  | |- tree (VEnum _ _) => apply O.every_leaf; [reflexivity|exact I]
-  | |- tree (VStr _) => apply O.every_leaf; [reflexivity|exact I]
-  | |- tree (VShared _) => apply O.every_leaf; [reflexivity|exact I]
-  | |- tree VValueless => apply input_alt; apply O.every_leaf; [reflexivity|exact I]
-  | |- tree VMoved => apply O.every_leaf; [reflexivity|exact I]
+  | |- tree (VUniq None) => apply O.every_leaf; [reflexivity|destruct detail; exact I]
+  | |- tree (VInt _ _) => apply O.every_leaf; [reflexivity|destruct detail; exact I]
+  | |- tree (VEnum _ _) => apply O.every_leaf; [reflexivity|destruct detail; exact I]
+  | |- tree (VStr _) => apply O.every_leaf; [reflexivity|destruct detail; exact I]
+  | |- tree (VShared _) => apply O.every_leaf; [reflexivity|destruct detail; exact I]
+  | |- tree VValueless => apply input_alt; apply O.every_leaf; [reflexivity|destruct detail; exact I]
+  | |- tree VMoved => apply O.every_leaf; [reflexivity|destruct detail; exact I]
   end.
 
 Local Ltac parts := repeat first [assumption | fields].
@@ -132,11 +151,11 @@ Qed.
 Lemma limits_tree : forall l, tree (enc_limits l).
 Proof. intro. unfold enc_limits. parts. Qed.
 
-Definition incoming i v := tree v /\ O.sized (fits_elements (environment i)) v.
-Definition supplied_tree i r :=
-  exists v, argument_is (store_at i) v r /\ incoming i v.
+Definition checked_value i v := tree v /\ O.sized (fits_elements (environment i)) v.
+Definition checked_argument i r :=
+  exists v, argument_is (store_at i) v r /\ checked_value i v.
 
-Theorem checking_trees : forall i, checking i -> owed i -> Forall (supplied_tree i) (arguments i).
+Theorem checking_shapes : forall i, checking i -> owed i -> Forall (checked_argument i) (arguments i).
 Proof.
   intros [c im|x|c im|x] Check Ow; try contradiction.
   - destruct (caller_supplied c im (proj1 Ow)) as (_ & A & B & C & D & RA & RB & RC & RD).
@@ -167,15 +186,37 @@ Proof.
       split; [apply limits_tree|exact (represented_sizes _ _ _ RD)].
 Qed.
 
+End Encoding.
+
+Local Abbreviation tree := (O.every input_node).
+
+Definition incoming i v := tree v /\ O.sized (fits_elements (environment i)) v.
+Definition supplied_tree i r :=
+  exists v, argument_is (store_at i) v r /\ incoming i v.
+
+Theorem checking_trees : forall i, checking i -> owed i -> Forall (supplied_tree i) (arguments i).
+Proof. exact (checking_shapes false). Qed.
+
+Lemma checked_subject : forall w, checked_node true w -> valid_subject w = true.
+Proof.
+  intros w Valid. destruct w; try reflexivity; try contradiction.
+  - exact (proj2 Valid).
+  - destruct p; [contradiction|reflexivity].
+Qed.
+
 Definition subtree i w :=
   exists r v path, In r (arguments i) /\ argument_is (store_at i) v r /\ path_get path v = Some w.
 
-Lemma incoming_part : forall i v path w, incoming i v -> path_get path v = Some w -> incoming i w.
+Lemma checked_part : forall detail i v path w, checked_value detail i v -> path_get path v = Some w -> checked_value detail i w.
 Proof.
-  intros i v path w [T S] Get. split.
-  - exact (O.every_path_get input_node (fun _ _ => I) _ _ _ Get T).
+  intros detail i v path w [T S] Get. split.
+  - exact (O.every_path_get (checked_node detail)
+      ltac:(destruct detail; [exact (fun _ _ => conj I eq_refl)|exact (fun _ _ => I)]) _ _ _ Get T).
   - exact (O.every_path_get (O.fitting _) (fun _ _ => I) _ _ _ Get S).
 Qed.
+
+Lemma incoming_part : forall i v path w, incoming i v -> path_get path v = Some w -> incoming i w.
+Proof. exact (checked_part false). Qed.
 
 Theorem checking_subtree : forall i v, checking i -> owed i -> subtree i v -> incoming i v.
 Proof.

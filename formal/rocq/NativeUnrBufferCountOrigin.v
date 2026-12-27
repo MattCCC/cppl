@@ -422,12 +422,12 @@ Proof.
     + exact (IH _ _ ex s q m Check Ow Fail (unwound_one _ _ _ _ _ _ _ _ Run eq_refl) High Has Dim).
 Qed.
 
-Lemma installed_cells : forall i args, Forall (supplied_tree i) args ->
+Lemma installed_shapes : forall detail i args, Forall (checked_argument detail i) args ->
   forall s a, a < next (installation s args) ->
   (a < next s /\ lookup a (memory (installation s args)) = lookup a (memory s)) \/
-  (next s <= a /\ exists v, lookup a (memory (installation s args)) = Some (Cell 0 v) /\ incoming i v).
+  (next s <= a /\ exists v, lookup a (memory (installation s args)) = Some (Cell 0 v) /\ checked_value detail i v).
 Proof.
-  intros i args Inputs. induction Inputs as [|r rs One _ IH]; intros s a Bound.
+  intros detail i args Inputs. induction Inputs as [|r rs One _ IH]; intros s a Bound.
   - left. exact (conj Bound eq_refl).
   - destruct r as [v|p|p]; [|exact (IH _ _ Bound)|exact (IH _ _ Bound)].
     change (installation s (RVal v :: rs)) with (installation (born v s) rs).
@@ -440,16 +440,26 @@ Proof.
     + right. split; [lia|exact Rest].
 Qed.
 
+Lemma installed_cells : forall i args, Forall (supplied_tree i) args ->
+  forall s a, a < next (installation s args) ->
+  (a < next s /\ lookup a (memory (installation s args)) = lookup a (memory s)) \/
+  (next s <= a /\ exists v, lookup a (memory (installation s args)) = Some (Cell 0 v) /\ incoming i v).
+Proof. exact (installed_shapes false). Qed.
+
 Definition materialized i q :=
   next (store_at i) <= root q < next (placed i).
 
-Lemma parameter_cell : forall i q, checking i -> owed i -> materialized i q ->
-  exists v, lookup (root q) (memory (placed i)) = Some (Cell 0 v) /\ incoming i v.
+Lemma checked_parameter : forall detail i q, checking i -> owed i -> materialized i q ->
+  exists v, lookup (root q) (memory (placed i)) = Some (Cell 0 v) /\ checked_value detail i v.
 Proof.
-  intros i q Check Ow [Low High].
-  destruct (installed_cells _ _ (checking_trees i Check Ow) (store_at i) (root q) High)
+  intros detail i q Check Ow [Low High].
+  destruct (installed_shapes _ _ _ (checking_shapes detail i Check Ow) (store_at i) (root q) High)
     as [[B _]|[_ Here]]; [lia|exact Here].
 Qed.
+
+Lemma parameter_cell : forall i q, checking i -> owed i -> materialized i q ->
+  exists v, lookup (root q) (memory (placed i)) = Some (Cell 0 v) /\ incoming i v.
+Proof. exact (checked_parameter false). Qed.
 
 (* A growing reserve makes the original dimensions observable. The
    count need not be read at a whole argument or at version zero. *)

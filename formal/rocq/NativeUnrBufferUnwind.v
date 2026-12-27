@@ -268,18 +268,23 @@ Definition under_argument i q :=
   exists p suffix, (In (RLoc p) (arguments i) \/ In (RMove p) (arguments i)) /\
     root q = root p /\ NativeCxxValue.path q = NativeCxxValue.path p ++ suffix.
 
-Lemma argument_at : forall i p, checking i -> owed i ->
+Lemma checked_argument_at : forall detail i p, checking i -> owed i ->
   (In (RLoc p) (arguments i) \/ In (RMove p) (arguments i)) ->
-  exists v, fetch (memory (store_at i)) p = Some v /\ incoming i v.
+  exists v, fetch (memory (store_at i)) p = Some v /\ checked_value detail i v.
 Proof.
-  intros i p Check Ow Here.
-  pose proof (proj1 (Forall_forall _ _) (checking_trees i Check Ow)) as All.
+  intros detail i p Check Ow Here.
+  pose proof (proj1 (Forall_forall _ _) (checking_shapes detail i Check Ow)) as All.
   destruct Here as [Loc|Move].
   - destruct (All _ Loc) as (v & A & T). exists v. split; [|exact T].
     exact (proj2 (proj2 (proj2 (installed _ _ _ (initial_below _ Check Ow) A)))).
   - destruct (All _ Move) as (v & A & T). exists v. split; [|exact T].
     exact (proj2 (proj2 (proj2 (installed _ _ _ (initial_below _ Check Ow) A)))).
 Qed.
+
+Lemma argument_at : forall i p, checking i -> owed i ->
+  (In (RLoc p) (arguments i) \/ In (RMove p) (arguments i)) ->
+  exists v, fetch (memory (store_at i)) p = Some v /\ incoming i v.
+Proof. exact (checked_argument_at false). Qed.
 
 Lemma below_argument : forall i M q parent, checking i -> owed i ->
   extends (memory (store_at i)) M -> under_argument i q ->

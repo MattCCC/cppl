@@ -86,26 +86,32 @@ Qed.
 Definition initial_cell i addr :=
   if Nat.ltb addr (next (store_at i)) then lookup addr (memory (store_at i))
   else lookup addr (memory (placed i)).
-Lemma original_slot : forall i q M v,
+Lemma checked_slot : forall detail i q M v,
   checking i -> owed i -> argument_slot i q ->
   lookup (root q) M = initial_cell i (root q) ->
-  fetch M q = Some v -> incoming i v.
+  fetch M q = Some v -> checked_value detail i v.
 Proof.
-  intros * Check Ow Slot Eq Read. unfold initial_cell in Eq.
+  intros detail * Check Ow Slot Eq Read. unfold initial_cell in Eq.
   unfold fetch in Read. rewrite Eq in Read.
   destruct Slot as [(p & suffix & Here & R & Route)|Temp].
   - assert (Low : root q < next (store_at i)).
     { exact (NativeUnrBufferVisible.argument_low _ _ Check Ow
         (ex_intro _ p (ex_intro _ suffix (conj Here (conj R Route))))). }
     rewrite (proj2 (Nat.ltb_lt _ _) Low),R,Route in Read.
-    destruct (argument_at _ _ Check Ow Here) as (w & Fetch & Input).
+    destruct (checked_argument_at detail _ _ Check Ow Here) as (w & Fetch & Input).
     unfold fetch in Fetch. destruct (lookup (root p) (memory (store_at i))) as [c|]; [|discriminate Fetch].
     destruct (current p c), (current q c); try discriminate Fetch; try discriminate Read.
-    rewrite path_get_app,Fetch in Read. exact (incoming_part _ _ _ _ Input Read).
-  - destruct (parameter_cell _ _ Check Ow Temp) as (w & Found & Input).
+    rewrite path_get_app,Fetch in Read. exact (checked_part detail _ _ _ _ Input Read).
+  - destruct (checked_parameter detail _ _ Check Ow Temp) as (w & Found & Input).
     rewrite (proj2 (Nat.ltb_ge _ _) (proj1 Temp)),Found in Read.
-    destruct (current q (Cell 0 w)); [exact (incoming_part _ w _ _ Input Read)|discriminate Read].
+    destruct (current q (Cell 0 w)); [exact (checked_part detail _ w _ _ Input Read)|discriminate Read].
 Qed.
+
+Lemma original_slot : forall i q M v,
+  checking i -> owed i -> argument_slot i q ->
+  lookup (root q) M = initial_cell i (root q) ->
+  fetch M q = Some v -> incoming i v.
+Proof. exact (checked_slot false). Qed.
 
 Definition field_changed i path p :=
   exists a q h K s v, let field := NativeCxxValue.member q F_facts in

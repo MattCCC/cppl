@@ -44,6 +44,7 @@ Print Assumptions NativeUnrBufferUnwind.finished_trace
   NativeUnrBufferUnwind.fresh_extends
   NativeUnrBufferUnwind.initial_below
   NativeUnrBufferUnwind.original_extends
+  NativeUnrBufferUnwind.checked_argument_at
   NativeUnrBufferUnwind.argument_at
   NativeUnrBufferUnwind.below_argument
   NativeUnrBufferUnwind.parent_read
