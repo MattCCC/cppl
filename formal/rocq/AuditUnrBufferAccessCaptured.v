@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferAccessCaptured.
+Print Assumptions NativeUnrBufferAccessCaptured.callbacks_parameters
+  NativeUnrBufferAccessCaptured.callbacks_cons
+  NativeUnrBufferAccessCaptured.callbacks_bound
+  NativeUnrBufferAccessCaptured.capture_names
+  NativeUnrBufferAccessCaptured.open_here
+  NativeUnrBufferAccessCaptured.capture_local
+  NativeUnrBufferAccessCaptured.captured_visitor.
