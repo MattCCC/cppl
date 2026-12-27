@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferAccessLoops.
+Print Assumptions NativeUnrBufferAccessLoops.ordinary_range
+  NativeUnrBufferAccessLoops.range_mode
+  NativeUnrBufferAccessLoops.regular_inner
+  NativeUnrBufferAccessLoops.execute_range.

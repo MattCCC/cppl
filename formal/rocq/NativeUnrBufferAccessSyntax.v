@@ -154,9 +154,10 @@ Definition write_initializer env t x rhs :=
 Definition range_test t xs env e :=
   match xs with
   | [x] => if range_write t x then match e with
-      | EMember (EId "result" []) "monomials" => has_authority env "result"
-      | ECall (EId name []) [EId "premises" []] =>
-          String.eqb name "std::views::reverse" && self_name env "premises"
+      | EMember (EId base []) fld =>
+          String.eqb base "result" && String.eqb fld "monomials" && has_authority env "result"
+      | ECall (EId name []) [EId base []] =>
+          String.eqb name "std::views::reverse" && String.eqb base "premises" && self_name env "premises"
       | _ => false end else true
   | _ => true end.
 
