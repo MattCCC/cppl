@@ -78,6 +78,23 @@ done
 test "$(grep -c 'requires a live owned object' "$run/report")" = 5
 diagnostic "error [proof-failure]: verified function 'stale_owner' does not satisfy its contract"
 
+refuse "$FIXTURES/negative/owner_inputs.cpp"
+diagnostic "owners::true_asks_first"
+diagnostic "requires 'readable(p)'"
+diagnostic "requires 'readable(b)'"
+for name in missing_test wrong_arm different; do
+    diagnostic "an operation in verified function '$name' is not shown to have defined behavior: the unique_ptr is not shown to own an object"
+done
+diagnostic "return path 'invented_value path 1' does not satisfy its contract"
+diagnostic "bool(p) = 1"
+diagnostic "*p (when present) = 1"
+for name in after_reset clobber read_after_transfer unchecked_transfer; do
+    diagnostic "error [unsupported-semantics]: verified function '$name'"
+done
+for name in write_access counted test_in_clause; do
+    diagnostic "precondition of verified function '$name' is not modeled by this implementation: a unique_ptr parameter"
+done
+
 # The macros come from the verified unit, including changes after an include.
 configuration() {
     printf '%s\n' '#include <bit>' "#undef $1" "#define $1 $2" \

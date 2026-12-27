@@ -109,6 +109,9 @@ std::vector<Observation> spellings_of(const vir::Type& type) {
             case Kind::Variant:
                 observation = index == 0 ? Observation{{}, ".index()"} : element_of(index - 1);
                 break;
+            case Kind::UniquePtr:
+                observation = index == 0 ? Observation{"bool(", ")"} : Observation{"*", " (when present)"};
+                break;
             case Kind::Pointer:
                 observation = Observation{"(", " == nullptr)"};
                 break;
@@ -139,7 +142,6 @@ std::vector<Observation> spellings_of(const vir::Type& type) {
             case Kind::Equal:
             case Kind::IsSorted:
             case Kind::LexicographicalCompare:
-            case Kind::UniquePtr:
             case Kind::SharedPtr:
             case Kind::WeakPtr:
             case Kind::Libcxx16:

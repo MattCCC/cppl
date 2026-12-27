@@ -17,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 // The places a verified body tracks, and how an access names one: the storage
@@ -414,6 +415,10 @@ struct Locals : std::vector<Local> {
     // ARCH-UNSAFE-002). A loop that runs some is such a point for its every
     // iteration and for what follows it.
     std::optional<UnsafeRun> revoked;
+
+    // STDOBL-024. Incoming exclusive handles whose contracts establish
+    // storage validity when engaged. Each read still owes engagement.
+    std::vector<std::pair<CXCursor, std::uint32_t>> readable_owners;
 
     // Calls that run unsafe code and stand inside the full-expression being
     // lowered, which C++ does not order against what else it evaluates: a read

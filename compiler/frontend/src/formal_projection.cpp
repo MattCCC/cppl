@@ -624,11 +624,11 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
                 return FormulaProjection{{Kind::NullableCapability, {right.shape}}, right.expression, {}};
             }
         }
-        // A conjunction of capabilities is itself a capability statement, not a
-        // proposition: a contract states one `expects` clause, so several
-        // capabilities necessarily arrive joined by `&&`. Mixing a capability
-        // with an ordinary predicate is refused, because the two belong to
-        // different channels and only one of them reaches the kernel.
+        // A proof-only wrapper must not require a copy of the object
+        // designated by a capability, even in a nested conjunction.
+        // In particular a unique owner is move-only (STDOBL-024).
+        const std::string capture = states_resource(left.shape) || states_resource(right.shape) ? "[&]" : "[=]";
+        const auto wrapper = capture + "() { (" + left.expression + "); (" + right.expression + "); }";
         if (is_capability(left.shape.kind) || is_capability(right.shape.kind)) {
             if (kind != Kind::Conjunction) {
                 return FormulaProjection{{},
@@ -645,16 +645,11 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
             // stay preconditions (SPEC.md STDMODEL-016). Anywhere else a
             // capability is refused where the proposition is read.
             if (!is_capability(left.shape.kind) || !is_capability(right.shape.kind)) {
-                return FormulaProjection{{Kind::Conjunction, {left.shape, right.shape}},
-                                         "[=]() { (" + left.expression + "); (" + right.expression + "); }",
-                                         {}};
+                return FormulaProjection{{Kind::Conjunction, {left.shape, right.shape}}, wrapper, {}};
             }
-            return FormulaProjection{{Kind::Capabilities, {left.shape, right.shape}},
-                                     "[=]() { (" + left.expression + "); (" + right.expression + "); }",
-                                     {}};
+            return FormulaProjection{{Kind::Capabilities, {left.shape, right.shape}}, wrapper, {}};
         }
-        return FormulaProjection{
-            {kind, {left.shape, right.shape}}, "[=]() { (" + left.expression + "); (" + right.expression + "); }", {}};
+        return FormulaProjection{{kind, {left.shape, right.shape}}, wrapper, {}};
     };
 
     // `<==>` arrives as the three tokens `<=`, `=`, `>`; `==>` as `==`, `>`.

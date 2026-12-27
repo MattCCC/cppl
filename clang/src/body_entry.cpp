@@ -4,6 +4,7 @@
 #include "closures.hpp"
 #include "constructors.hpp"
 #include "continuation.hpp"
+#include "conversions.hpp"
 #include "coroutines.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
@@ -24,6 +25,7 @@
 #include "refused_casts.hpp"
 #include "refused_constructs.hpp"
 #include "signature.hpp"
+#include "smart_pointers.hpp"
 #include "specification_effects.hpp"
 #include "static_storage.hpp"
 #include "sum_types.hpp"
@@ -327,6 +329,9 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         lowering.library_models.insert(function.result.representation.kind);
     }
     Locals candidates;
+    // STDOBL-024. A caller supplies the initialized object or an empty
+    // owner. Neither its presence nor any particular payload is assumed.
+    Locals entry;
     // A member function's implicit object is caller storage, one place per
     // leaf, rooted in the object's class: distinct members of it are distinct
     // storage, and any of them may be what a reference parameter designates
@@ -354,6 +359,44 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             continue;
         }
         const auto& parameter = function.parameters[signature.position(index)];
+        if (parameter.type.representation.kind == source::RepresentationKind::UniquePtr) {
+            const auto position = signature.position(index);
+            const auto name = take(clang_getCursorSpelling(parameters[index]));
+            if (!lowering.granted(entry, position, Capability::Kind::Readable)) {
+                // An unused standard handle only runs its ordinary default
+                // destructor. It never observes the pointee's value.
+                const auto mentions = [](CXCursor node, CXCursor, CXClientData data) {
+                    const auto& owner = *static_cast<const CXCursor*>(data);
+                    return clang_equalCursors(clang_getCursorReferenced(node), owner) ? CXChildVisit_Break
+                                                                                      : CXChildVisit_Recurse;
+                };
+                auto owner = parameters[index];
+                if (!clang_visitChildren(scanned, mentions, &owner))
+                    continue;
+                function.body_rejection = std::string("the incoming owner '")
+                                              .append(name)
+                                              .append("' requires 'readable(")
+                                              .append(name)
+                                              .append(")' for its storage when present (STDOBL-024)");
+                return;
+            }
+            if (parameter.passing != source::ParameterPassing::Value || signature.receiver || tried ||
+                !owner_observations_only(scanned) ||
+                std::ranges::any_of(function.parameters,
+                                    [](const auto& other) {
+                                        return other.passing != source::ParameterPassing::Value ||
+                                               (other.type.representation.kind !=
+                                                    source::RepresentationKind::UniquePtr &&
+                                                !scalar_type(other.type));
+                                    }) ||
+                (!scalar_type(function.result) && function.result.kind != TypeKind::Void)) {
+                function.body_rejection = "an incoming scalar owner permits only read-only observations (STDOBL-024)";
+                return;
+            }
+            entry.readable_owners.emplace_back(parameters[index], position);
+            lowering.library_models.insert(source::RepresentationKind::UniquePtr);
+            continue;
+        }
         // A parameter's lifetime ends where the function returns or where the
         // caller's full-expression does, which C++ leaves to the implementation
         // ([expr.call]). Its destructor runs whether or not the body names it,
@@ -409,7 +452,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                 if (parameter.passing != source::ParameterPassing::Value) {
                     const std::string view =
                         parameter.type.representation.kind == source::RepresentationKind::Span ? "span" : "string_view";
-                    function.body_rejection = view + " parameter '" + name + "' is modeled only by value";
+                    function.body_rejection =
+                        std::string(view).append(" parameter '").append(name).append("' is modeled only by value");
                     return;
                 }
                 continue;
@@ -571,7 +615,6 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             },
             &aliases);
     }
-    Locals entry;
     for (std::size_t index = 0; index < candidates.size(); ++index) {
         if (!needed[index])
             continue;

@@ -901,7 +901,7 @@ implementations themselves.
 | `std::expected`            | `IMPLEMENTED` | Value and error states, guarded access, updates, comparisons and fallbacks          |
 | `std::vector`              | `IMPLEMENTED` | Length, element access, mutations and storage generations                           |
 | `std::string`              | `IMPLEMENTED` | Length, character access, mutations and storage generations                         |
-| Smart pointers             | `IMPLEMENTED` | Closed groups of local unique, shared and weak handles to scalars                   |
+| Smart pointers             | `IMPLEMENTED` | Local scalar handles and checked reads of incoming scalar unique owners              |
 | Standard algorithms        | `IMPLEMENTED` | Numeric selection, midpoint and whole-array algorithms with default comparisons     |
 | libc++ specification layer | `IMPLEMENTED` | Release and ABI binding for public summaries and imported dependencies              |
 

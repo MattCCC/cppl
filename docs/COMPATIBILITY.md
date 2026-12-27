@@ -1429,7 +1429,7 @@ unmodeled behavior verified.
 
 A `std::string_view` parameter with standard character traits uses its ordinary
 by-value ABI in C++17 and later. Its character grant and bounds checks erase
-(STDMODEL-016, RFC 0072).
+(STDMODEL-028, RFC 0072).
 
 The models of `std::array`, `std::vector`, `std::basic_string<char>` and
 dynamic-extent `std::span` (`SPEC.md` J.17, RFC 0020) state only what the

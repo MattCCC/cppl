@@ -801,6 +801,11 @@ character-view-traits	clang/src/types.cpp	if (kind == K::StringView) {	if (kind 
 character-view-whole-body	clang/src/unmodeled_library.cpp	family == "basic_string_view" && character_view_use(cursor)	family == "basic_string_view" && (clang_isExpression(clang_getCursorKind(cursor)) || character_view_use(cursor))	^negative_containers$
 character-view-identity	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable)	(candidate.place.root.id == passed->parameter || actual.type.representation.kind == source::RepresentationKind::StringView) && (!candidate.nullable || required.nullable)	^negative_containers$
 character-view-null-guard	clang/src/formal.cpp	if (span && nullable)	if (!span && nullable)	^negative_containers$
+owner-input-grant	clang/src/body_entry.cpp	if (!lowering.granted(entry, position, Capability::Kind::Readable))	if (lowering.granted(entry, position, Capability::Kind::Writable))	^negative_standard_library$
+owner-input-dereference	clang/src/smart_pointers.cpp	checked.node = InitializedRead{{std::move(present), std::move(payload)}};	checked.node = std::move(payload.node);	^negative_standard_library$
+owner-input-identity	clang/src/smart_pointers.cpp	return clang_equalCursors(call->receiver, bound.first);	return clang_equalCursors(call->receiver, bound.first) || bound.second == 0;	^negative_standard_library$
+owner-input-count	clang/src/formal.cpp	owner && (arguments != 2 || nullable || capability.kind != Capability::Kind::Readable)	owner && (nullable || capability.kind != Capability::Kind::Readable)	^negative_standard_library$
+owner-input-capture	compiler/frontend/src/formal_projection.cpp	states_resource(left.shape) || states_resource(right.shape) ? "[&]" : "[=]"	states_resource(left.shape) || states_resource(right.shape) ? "[=]" : "[&]"	^e2e_standard_library$
 container-element-generation	clang/src/storage_reads.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
 container-result-refinement	clang/src/sequence_statements.cpp	if (!element_type.refinements.empty())	if (false)	^negative_containers$
 container-size-decltype	clang/src/refinements.cpp	clang_getCursorKind(children.front()) == CXCursor_UnaryExpr	true	^negative_containers$

@@ -31,6 +31,7 @@
 #include "resource_lowering.hpp"
 #include "resource_statement.hpp"
 #include "signature.hpp"
+#include "smart_pointers.hpp"
 #include "stated_commas.hpp"
 #include "static_storage.hpp"
 #include "symbol_refusals.hpp"
@@ -906,10 +907,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         const auto parameter_scope =
             in_language({parameter_cursors, standing.receiver, true, definitions.scope}, request, &definitions);
         for (const CXCursor& parameter : parameter_cursors) {
-            // A proof binder is projected as a reference parameter so Clang
-            // resolves it without requiring a copy, a move, a default
-            // constructor or any runtime object. It denotes the subject's own
-            // value, so the referent is what it means.
+            // A proof binder is projected by reference to avoid construction
+            // and denotes the value of its referent.
             const auto written = clang_getCursorType(parameter);
             const auto passing = passing_of(written);
             // A verified function destroys a parameter passed by value where it
@@ -924,6 +923,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                                                    collector.selected);
             if (!special)
                 special = detail::collection_type(written, 0, &definitions.scope, parameter, &parameter_scope);
+            if (!special && (executable || projected_expression))
+                special = detail::owner_parameter(written);
             const auto entry = detail::entry_type(written, executable || projected_expression);
             Type parameter_type = special
                                       ? std::move(*special)

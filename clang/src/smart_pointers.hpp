@@ -16,6 +16,8 @@ namespace cppl::clangbridge::detail {
 // strong counts. No address, reference, or control block may escape.
 source::RepresentationKind smart_pointer_kind(CXType type);
 bool closed_owner_body(CXCursor body);
+std::optional<Type> owner_parameter(CXType written);
+bool owner_observations_only(CXCursor body);
 // No answer for an unrelated expression. For operator* return the existing
 // allocation place or the reason this handle cannot reach one.
 std::optional<std::expected<std::size_t, std::string>> owner_place(CXCursor cursor, const Locals& locals);

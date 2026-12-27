@@ -28,6 +28,7 @@ verified unsigned false_reads_without_asking(std::unique_ptr<unsigned> p)
 }
 
 verified unsigned true_asks_first(std::unique_ptr<unsigned> p)
+    expects (readable(p))
     ensures (result == result)
 {
     if (p) {

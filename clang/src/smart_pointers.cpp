@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <array>
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -46,11 +45,14 @@ bool null_pointer(CXCursor argument) {
     return clang_getCursorKind(strip_parens(argument)) == CXCursor_CXXNullPtrLiteralExpr;
 }
 
-std::optional<CXCursor> handle(CXCursor object) {
+std::optional<CXCursor> handle(CXCursor object, bool allow_parameter = false) {
     object = strip_parens(object);
     if (clang_getCursorKind(object) != CXCursor_DeclRefExpr)
         return std::nullopt;
     const CXCursor declaration = clang_getCursorReferenced(object);
+    if (allow_parameter && clang_getCursorKind(declaration) == CXCursor_ParmDecl &&
+        smart_pointer_kind(clang_getCursorType(declaration)) == K::UniquePtr)
+        return declaration;
     if (clang_getCursorKind(declaration) != CXCursor_VarDecl ||
         smart_pointer_kind(clang_getCursorType(declaration)) == K::None)
         return std::nullopt;
@@ -82,9 +84,9 @@ std::optional<Member> member(CXCursor cursor) {
         clang_equalCursors(clang_getCursorReferenced(children.front()), method) != 0) {
         const auto parts = children_of(children.front());
         if (parts.size() == 1)
-            receiver = handle(parts.front());
+            receiver = handle(parts.front(), true);
     } else if (arity > 0) {
-        receiver = handle(clang_Cursor_getArgument(cursor, 0));
+        receiver = handle(clang_Cursor_getArgument(cursor, 0), true);
         first = 1;
     }
     if (!receiver)
@@ -161,10 +163,24 @@ bool factory(CXCursor call, K kind) {
 // No callbacks, escaping borrows, handlers, loops, nested handle lifetimes or
 // joins of two different owner sets. Scalar expressions still undergo normal
 // lowering, including all arithmetic and definedness obligations.
-bool scalar_tree(CXCursor cursor, unsigned depth) {
+bool scalar_tree(CXCursor cursor, unsigned depth, bool observing = false) {
     if (depth > kMaxExpressionDepth)
         return false;
-    if (null_test(cursor))
+    if (observing) {
+        // Keep the entry payload stable through the last observation.
+        // A write might reach it even through another expression.
+        const auto kind = clang_getCursorKind(cursor);
+        if (kind == CXCursor_CompoundAssignOperator)
+            return false;
+        if (kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_Assign)
+            return false;
+        if (kind == CXCursor_UnaryOperator) {
+            const auto operation = clang_getCursorUnaryOperatorKind(cursor);
+            if (operation == CXUnaryOperator_PostInc || operation == CXUnaryOperator_PostDec ||
+                operation == CXUnaryOperator_PreInc || operation == CXUnaryOperator_PreDec)
+                return false;
+        }
+    } else if (null_test(cursor))
         return true;
     if (clang_getCursorKind(cursor) == CXCursor_UnaryOperator &&
         clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_AddrOf)
@@ -175,7 +191,7 @@ bool scalar_tree(CXCursor cursor, unsigned depth) {
             return operation && observes(*operation);
         }
         case CXCursor_DeclRefExpr:
-            return !handle(cursor).has_value();
+            return !handle(cursor, observing).has_value();
         case CXCursor_IntegerLiteral:
         case CXCursor_FloatingLiteral:
         case CXCursor_CharacterLiteral:
@@ -193,8 +209,9 @@ bool scalar_tree(CXCursor cursor, unsigned depth) {
         case CXCursor_IfStmt:
         case CXCursor_CompoundStmt:
         case CXCursor_NullStmt:
-            return std::ranges::all_of(children_of(cursor),
-                                       [depth](CXCursor child) { return scalar_tree(child, depth + 1); });
+            return std::ranges::all_of(children_of(cursor), [depth, observing](CXCursor child) {
+                return scalar_tree(child, depth + 1, observing);
+            });
         default:
             return false;
     }
@@ -313,6 +330,33 @@ source::RepresentationKind smart_pointer_kind(CXType type) {
     if (is_standard_template(object, "shared_ptr"))
         return K::SharedPtr;
     return is_standard_template(object, "weak_ptr") ? K::WeakPtr : K::None;
+}
+
+// STDOBL-024. A scalar owner contributes a presence flag and a payload
+// whose value is observable only on the inhabited path. The identity
+// includes the standard specialization selected by Clang.
+std::optional<Type> owner_parameter(CXType written) {
+    if (smart_pointer_kind(written) != K::UniquePtr)
+        return std::nullopt;
+    const auto type = clang_getCanonicalType(written);
+    const auto usr = take(clang_getCursorUSR(clang_getTypeDeclaration(type)));
+    if (usr.empty())
+        return std::nullopt;
+    Type result;
+    result.kind = TypeKind::Value;
+    result.spelling = take(clang_getTypeSpelling(type));
+    result.representation.kind = K::UniquePtr;
+    result.representation.name = result.spelling;
+    result.representation.identity = "owner:" + usr;
+    Type present;
+    present.kind = TypeKind::Bool;
+    present.spelling = "bool";
+    result.projections = {std::move(present), convert_type(element_type(type))};
+    return result;
+}
+
+bool owner_observations_only(CXCursor body) {
+    return clang_getCursorKind(body) == CXCursor_CompoundStmt && scalar_tree(body, 0, true);
 }
 
 bool closed_owner_body(CXCursor body) {
@@ -439,11 +483,40 @@ std::optional<Expr> owner_null_test(CXCursor cursor, const Locals& locals) {
 }
 
 std::optional<Expr> owner_observation(CXCursor cursor, const Locals& locals) {
-    if (locals.empty())
+    if (locals.empty() && locals.readable_owners.empty())
         return std::nullopt;
     const auto call = member(cursor);
     if (!call || !observes(*call))
         return std::nullopt;
+    if (clang_getCursorKind(call->receiver) == CXCursor_ParmDecl) {
+        const auto slot = std::ranges::find_if(
+            locals.readable_owners, [&](const auto& bound) { return clang_equalCursors(call->receiver, bound.first); });
+        auto type = owner_parameter(clang_getCursorType(call->receiver));
+        if (slot == locals.readable_owners.end() || locals.revoked || !type)
+            return unsupported_expression(cursor, "the owner has no live readable grant (STDOBL-024)");
+        Expr parameter;
+        parameter.location = bridge::presumed_location(clang_getCursorLocation(cursor));
+        parameter.type = std::move(*type);
+        parameter.node = ParameterRef{slot->second, take(clang_getCursorSpelling(call->receiver))};
+        Expr present;
+        present.location = parameter.location;
+        present.type = parameter.type.projections.front();
+        present.node = Projection{0, {parameter}};
+        if (call->name == "operator bool" && clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_Bool)
+            return present;
+        if (call->name != "operator*" ||
+            !bridge::same_modeled_value(convert_type(clang_getCursorType(cursor)), parameter.type.projections.back()))
+            return unsupported_expression(cursor, "the selected operation is not a scalar owner read (STDOBL-024)");
+        Expr payload;
+        payload.location = parameter.location;
+        payload.type = parameter.type.projections.back();
+        payload.node = Projection{1, {std::move(parameter)}};
+        Expr checked;
+        checked.location = payload.location;
+        checked.type = payload.type;
+        checked.node = InitializedRead{{std::move(present), std::move(payload)}};
+        return checked;
+    }
     const auto* found = find_owner(locals, call->receiver);
     if (!found)
         return unsupported_expression(cursor, "the smart pointer does not belong to a closed local group");

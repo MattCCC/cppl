@@ -1,5 +1,6 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
@@ -192,6 +193,14 @@ std::vector<std::string> explain(const DefinednessSite& site) {
         }
         case Definedness::Initialization: {
             const auto* checked = std::get_if<vir::InitializedRead>(&operation.node);
+            if (checked && checked->operands.size() == 2) {
+                const auto* value = std::get_if<vir::Projection>(&checked->operands[1].node);
+                if (value && value->index == 1 && value->operands.size() == 1 &&
+                    value->operands.front().type.representation.kind == source::RepresentationKind::UniquePtr)
+                    return {"the unique_ptr is not shown to own an object on this path",
+                            "readable(p) supplies initialized storage when present. Test the owner before "
+                            "dereferencing it (SPEC.md STDOBL-024)"};
+            }
             const vir::PlaceRef* read = checked != nullptr && checked->operands.size() == 2
                                             ? std::get_if<vir::PlaceRef>(&checked->operands[1].node)
                                             : nullptr;

@@ -4,7 +4,7 @@ feature: standard-library
 summary: >
   Public library operations in verified functions. The compiler models
   scalar predicates, unsigned bit queries, sums, whole-array algorithms
-  and local smart pointers. Claims retain the library assumptions they
+  and scalar smart pointers. Claims retain the library assumptions they
   depend on, including the release and ABI selected for libc++.
 
 normative_sources:
@@ -15,6 +15,8 @@ normative_sources:
     - "TCB-LIB-012, TCB-LIB-013, TCB-LIB-015, TCB-LIB-021, TCB-LIB-022"
   architecture:
     - "§66 Standard-library model architecture"
+  rfc:
+    - "docs/rfcs/0072-borrowed-characters.md"
 
 rule_families:
   - STDMODEL
@@ -33,6 +35,7 @@ rules:
   - STDOBL-022
   - STDOBL-023
   - STDOBL-024
+  - VERIFIED-048
   - STDOBL-025
   - STDOBL-026
   - STDOBL-043
@@ -74,12 +77,14 @@ tests:
   positive:
     - tests/e2e/standard_library.sh
     - tests/fixtures/integer_gcd.cpp
+    - tests/fixtures/owner_inputs.cpp
     - tests/e2e/library_values.sh
     - tests/e2e/sum_type_operations.sh
     - tests/unit/arithmetic_test_reasoning.cpp
   negative:
     - tests/negative/standard_library.sh
     - tests/fixtures/negative/integer_gcd.cpp
+    - tests/fixtures/negative/owner_inputs.cpp
     - tests/negative/fail_closed_adversarial.sh
     - tests/negative/sum_type_operations.sh
     - tests/unit/arithmetic_test_reasoning.cpp

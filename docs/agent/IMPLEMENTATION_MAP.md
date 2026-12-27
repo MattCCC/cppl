@@ -1496,6 +1496,10 @@ payload projection. The library model follows the claim through calls.
 
 Manifest: `features/standard-library.yaml`
 
+For incoming scalar owners, `body_entry.cpp` checks the entry grant and
+`smart_pointers.cpp` lowers each read with an engagement obligation
+(STDOBL-024, VERIFIED-048).
+
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | Identity of the library | Tell what the library gives from what the program or a third party's header defines, specializes or adds in namespace `std` (`library_entity`, `library_kind`, `is_standard_template`; STDMODEL-001). | `clang/src/implementation_entities.cpp`, `clang/src/types.cpp` |
@@ -1508,7 +1512,7 @@ Manifest: `features/standard-library.yaml`
 
 Manifest: `features/verified-sequences.yaml`
 
-For STDOBL-018, `clang/src/formal.cpp` checks the character view's read
+For STDMODEL-028 and STDOBL-018, `clang/src/formal.cpp` checks the character view's read
 permission and `clang/src/formed_places.cpp` requires it on each access.
 `compiler/obligations/src/contracts_evaluation.cpp` checks the forwarded
 parameter identity. The interface and VIR archive retain the StringView model.

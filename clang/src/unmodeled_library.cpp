@@ -348,7 +348,7 @@ std::optional<Use> use_of(CXCursor cursor) {
     return std::nullopt;
 }
 
-// STDOBL-018. Only the by-value parameter and observations of that
+// STDMODEL-028, STDOBL-018. Only the by-value parameter and observations of that
 // same view have a storage model. Keep the whole-body refusal for other
 // uses, including a member in a branch which cannot be reached.
 bool character_view_use(CXCursor cursor) {
@@ -372,6 +372,7 @@ struct Scan {
     const std::string* prefix = nullptr;
     CXCursor body = clang_getNullCursor();
     std::optional<bool> closed_owners = std::nullopt;
+    std::optional<bool> observes_owners = std::nullopt;
     std::optional<std::string> refusal = std::nullopt;
 };
 
@@ -411,6 +412,12 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
         const auto family = use->family->name;
         if (family == "basic_string_view" && character_view_use(cursor))
             return CXChildVisit_Recurse;
+        if (family == "unique_ptr") {
+            if (!scan.observes_owners)
+                scan.observes_owners = owner_observations_only(scan.body);
+            if (*scan.observes_owners)
+                return CXChildVisit_Recurse;
+        }
         if (family == "unique_ptr" || family == "shared_ptr" || family == "weak_ptr") {
             if (!scan.closed_owners)
                 scan.closed_owners = closed_owner_body(scan.body);

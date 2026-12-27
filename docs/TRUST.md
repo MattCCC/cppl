@@ -3864,7 +3864,7 @@ TCB delta so far: kernel rules 0, axioms 0, term formers 0; trusted assumptions:
 
 ---
 
-## 28.5 Local smart pointers and library configuration
+## 28.5 Smart pointers and library configuration
 
 **[TCB-LIB-021]** For STDOBL-024 through STDOBL-026,
 `clang/src/smart_pointers.cpp` trusts the normal continuation of
@@ -3875,7 +3875,13 @@ and no observable program effects of those operations on tracked storage.
 It preserves C++ allocation, destruction and exceptional exits. It makes
 no claim of allocation success or leak freedom.
 
-The bridge checks that the set of handles is closed in one function body.
+For a by-value scalar unique owner, the caller owes the storage and deletion
+conditions in STDOBL-024. Unverified callers must meet them just as they must
+meet a pointer precondition. The bridge checks for read-only use. The kernel
+checks engagement separately at each dereference. The model retains the
+same dependency on conforming default destruction.
+
+For local handles, the bridge checks that the set is closed in one function body.
 Each handle denotes an allocation or is empty. A shared copy adds a strong
 owner. A move transfers ownership according to the selected overload. A
 weak observer retains only an identity. Its count includes only the live

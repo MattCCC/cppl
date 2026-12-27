@@ -85,7 +85,7 @@ verified void false_pops_from_none(std::string& s)
     s.pop_back();
 }
 
-// SPEC: STDMODEL-016, STDOBL-018
+// SPEC: STDMODEL-028, STDOBL-018
 verified char true_view_reads_inside(std::string_view v, std::size_t i)
     expects (readable(v))
     expects (i < v.size())

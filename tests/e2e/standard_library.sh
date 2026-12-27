@@ -35,6 +35,9 @@ exercise() {
 }
 
 exercise owner_transfers c++17 6 unique_ptr shared_ptr weak_ptr
+for standard in c++17 c++20 c++23 c++26; do
+    exercise owner_inputs "$standard" 5 unique_ptr
+done
 exercise array_algorithms c++17 3 count equal is_sorted lexicographical_compare
 for standard in c++17 c++20 c++23 c++26; do
     exercise integer_transfers "$standard" 7 exchange swap

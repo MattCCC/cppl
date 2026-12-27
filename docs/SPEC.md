@@ -3496,7 +3496,8 @@ object.
 `readable(p)` covers one element, and a span's `readable(s)` covers the view's own
 elements, none for an empty one (STDMODEL-016). The same holds for `writable`
 where the access path permits writing. A `std::string_view` admits only
-`readable(v)`, covering exactly its character range.
+`readable(v)`, covering exactly its character range. A by-value unique owner
+uses `readable(p)` for the object it owns, if any, under STDOBL-024.
 
 `writable(p, n)` means that the corresponding range may be written by the modeled
 operation with valid lifetime, provenance, bounds, alignment and access rights.
@@ -10773,7 +10774,7 @@ scope, which STDMODEL-014 enforces by forming a span only from a whole sequence 
 tracks, never returning, assigning or storing one, and refusing a verified function whose
 result is a span.
 
-[STDMODEL-016] A by-value `std::string_view` parameter designates caller storage.
+[STDMODEL-028] A by-value `std::string_view` parameter designates caller storage.
 A read MUST establish `readable(v)` over the live initialized characters for the call
 and the strict bound of STDMODEL-012. There is no terminator at the length guaranteed
 by the view. A verified caller forwarding a view MUST supply the grant for that very
@@ -10782,7 +10783,7 @@ takes no count. A writable grant, local construction and escape by return are re
 Observing size alone requires no character access. The same lifetime, disjointness
 and revocation rules as for a read-only span apply.
 
-A span parameter states a region of caller storage and nothing about its
+[STDMODEL-016] A span parameter states a region of caller storage and nothing about its
 validity. Reading one of its elements requires `readable(s)`, and writing one `writable(s)`,
 in the function's `expects` clause; neither takes a count, since the span states its extent:
 the capability covers the view's own elements, none for an empty one.
@@ -24526,6 +24527,17 @@ reference elements.
 
 [STDOBL-024] Model family: unique owning pointer. Required semantic focus:
 move/reset/release/deleter and pointee lifetime.
+
+For a by-value `std::unique_ptr<T>` with scalar `T` and the standard default
+deleter, `readable(p)` requires either an empty owner or sole ownership of a
+live, initialized, readable scalar with valid provenance, alignment and
+authority for default deletion. The caller owes this condition for the
+actual handle. It grants no writes and admits neither an element count nor
+a separate nullable qualifier. Each dereference MUST also establish that
+this owner is nonempty on the path reaching the read. The check of
+`operator bool` supplies only that observation. No payload may be observed
+on the empty path. A change to ownership or a possible write through an
+alias invalidates the corresponding facts.
 
 - The formal model MUST agree with the selected C++ standard/library observable
   semantics and preconditions; it may abstract representation details not observable

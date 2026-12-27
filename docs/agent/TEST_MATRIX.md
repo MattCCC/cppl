@@ -885,6 +885,10 @@ Rules: `FLOAT-001`–`FLOAT-004`, `COVERAGE-012`, `CONSTRUCT-002`, `EDGECASE-025
 
 Manifest: `features/standard-library.yaml`
 
+The `owner_inputs.cpp` pair covers empty and live handles, repeated and
+paired reads, the original missing entry grant, the wrong owner or branch,
+invalidation and false payload claims (STDOBL-024, VERIFIED-048).
+
 `e2e_standard_library` verifies the fixtures, checks model provenance and
 runs their erased programs. `negative_standard_library` requires each
 refusal below. The `stdlib-` entries in `scripts/test-mutations.sh` exercise
@@ -907,7 +911,7 @@ For character views, `e2e/containers.sh` exercises the grant, bound, forwarded
 call, trust classification and erasure in all four standards. The companion
 `negative/containers.sh` requires refusal of the original unguarded read,
 wrong view of equal length, end index, revoked grant, write permission,
-explicit count and nonstandard traits (STDOBL-018, STDMODEL-016).
+explicit count and nonstandard traits (STDOBL-018, STDMODEL-028).
 
 The size alias in `container_crossings.cpp` uses a direct `sizeof` query.
 A call with a hidden result predicate is refused (REFINE-019).

@@ -16,6 +16,7 @@
 #include "refinement_indices.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
+#include "smart_pointers.hpp"
 #include "specification_effects.hpp"
 #include "symbols.hpp"
 #include "types.hpp"
@@ -586,12 +587,16 @@ std::expected<Capability, std::string> build_capability(CXCursor cursor, source:
     if (span && arguments != 2)
         return std::unexpected("a span states its own extent, so a capability of a span takes no element count");
     const CXType canonical = clang_getCanonicalType(clang_getCursorType(declaration));
-    if (!span && canonical.kind != CXType_Pointer)
+    const bool owner = smart_pointer_kind(canonical) == source::RepresentationKind::UniquePtr;
+    if (owner && (arguments != 2 || nullable || capability.kind != Capability::Kind::Readable))
+        return std::unexpected("a unique_ptr parameter admits only readable(owner) (STDOBL-024)");
+    if (!span && !owner && canonical.kind != CXType_Pointer)
         return std::unexpected("a memory capability names a pointer or a span");
     // Write access is a property of the access path, never of the storage it
     // reaches: a span or pointer of const elements grants none, whatever the
     // storage behind it permits (SPEC.md VERIFIED-036, STDMODEL-016).
-    const CXType element = span ? clang_Type_getTemplateArgumentAsType(canonical, 0) : clang_getPointeeType(canonical);
+    const CXType element =
+        span || owner ? clang_Type_getTemplateArgumentAsType(canonical, 0) : clang_getPointeeType(canonical);
     if (capability.kind == Capability::Kind::Writable && clang_isConstQualifiedType(element) != 0)
         return std::unexpected("'writable(" + take(clang_getCursorSpelling(declaration)) +
                                ")' names elements declared const; no write is permitted through '" + named.spelling +
