@@ -1,0 +1,12 @@
+From CppL Require NativeUnrBufferAccessEvaluation.
+Print Assumptions NativeUnrBufferAccessEvaluation.ordinary_source
+  NativeUnrBufferAccessEvaluation.site_head
+  NativeUnrBufferAccessEvaluation.demand_write
+  NativeUnrBufferAccessEvaluation.complete_result
+  NativeUnrBufferAccessEvaluation.children
+  NativeUnrBufferAccessEvaluation.child_values
+  NativeUnrBufferAccessEvaluation.call_result_at
+  NativeUnrBufferAccessEvaluation.unary_result_at
+  NativeUnrBufferAccessEvaluation.pair_at
+  NativeUnrBufferAccessEvaluation.expression_induction
+  NativeUnrBufferAccessEvaluation.expression_permissions.
