@@ -64,7 +64,25 @@ library_macro() {
 }
 
 LIBRARY_MACRO=_GLIBCXX_RELEASE
+gnu_flags=()
 gnu_release=$(library_macro -std=c++20)
+# The Darwin driver defaults to libc++ and does not discover Homebrew's
+# libstdc++ headers. Use the same real headers for the independent macro
+# probe and every GNU configuration, including both units of one command.
+if [[ -z $gnu_release && $(uname -s) == Darwin ]] && command -v brew >/dev/null; then
+    prefix=$(brew --prefix gcc)
+    target=$("$CLANG" -print-effective-triple)
+    arch=${target%%-*}
+    if [[ $arch == arm64 ]]; then arch=aarch64; fi
+    for headers in "$prefix"/include/c++/*; do
+        for machine in "$headers"/"$arch"-apple-darwin*; do
+            [[ -f $machine/bits/c++config.h ]] || continue
+            gnu_flags=(-nostdinc++ -isystem "$headers" -isystem "$machine" -isystem "$headers/backward")
+            gnu_release=$(library_macro -std=c++20 "${gnu_flags[@]}")
+            [[ -z $gnu_release ]] || break 2
+        done
+    done
+fi
 LIBRARY_MACRO=_LIBCPP_VERSION
 llvm_version=$(library_macro -std=c++20 -stdlib=libc++)
 [ -n "$gnu_release" ] || fail "the Clang driver '$CLANG' resolves no libstdc++ for the test to bind"
@@ -90,7 +108,7 @@ for standard in c++17 c++20 c++23 c++26; do
     # The configuration is bound, as the unit's own headers name it.
     for library in libstdc++ libc++; do
         if [ "$library" = libstdc++ ]; then
-            stdlib=()
+            stdlib=("${gnu_flags[@]}")
             release=$gnu_release
             unit="$fixture"
         else
@@ -123,7 +141,7 @@ for standard in c++17 c++20 c++23 c++26; do
         local name="$1" reason="$2" unit="$3"
         shift 3
         local report="$out/$name.report" json="$out/$name.json"
-        "$CPPL" "-std=$standard" "$@" --cppl-profile=memory-safe -c "$unit" -o "$out/$name.o" \
+        "$CPPL" "-std=$standard" "${gnu_flags[@]}" "$@" --cppl-profile=memory-safe -c "$unit" -o "$out/$name.o" \
             --cppl-trust-report --cppl-emit-trust-report="$json" > "$report" 2> "$out/$name.err" ||
             fail "a unit using no model was refused for its configuration ($name, $standard)"
         expect_line "$report" "^    '$(literal "$unit")': no model applies: .*$(literal "$reason")"
@@ -147,7 +165,7 @@ for standard in c++17 c++20 c++23 c++26; do
     # one that does, in the order they are compiled.
     report="$out/two.report"
     json="$out/two.json"
-    (cd "$out" && "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$run/plain.cpp" "$fixture" \
+    (cd "$out" && "$CPPL" "-std=$standard" "${gnu_flags[@]}" --cppl-profile=memory-safe -c "$run/plain.cpp" "$fixture" \
         --cppl-trust-report --cppl-emit-trust-report="$json" > "$report" 2> "$out/two.err") ||
         fail "two units whose declarations run nothing were refused ($standard)"
     expect_line "$report" '^  library models: +2 units$'
@@ -159,7 +177,7 @@ for standard in c++17 c++20 c++23 c++26; do
         fail "the second unit is not bound by its own headers ($standard)"
 
     # Outside the profile nothing is reported.
-    "$CPPL" "-std=$standard" -c "$fixture" -o "$out/ordinary.o" --cppl-trust-report \
+    "$CPPL" "-std=$standard" "${gnu_flags[@]}" -c "$fixture" -o "$out/ordinary.o" --cppl-trust-report \
         --cppl-emit-trust-report="$out/ordinary.json" > "$out/ordinary.report"
     refuse_line "$out/ordinary.report" 'library models'
     [ "$(json_member "$out/ordinary.json" '"memory_safety" in d')" = false ] ||

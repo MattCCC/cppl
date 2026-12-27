@@ -2068,6 +2068,15 @@ set_property(TEST unit_contracts_test unit_vir_archive_test unit_trust_closure_t
                   e2e_memory_safety_profile e2e_trust_report_json negative_nullable_capabilities
              APPEND PROPERTY LABELS trusted_memory)
 
+# MSP-038 refuses configurations read by the Clang driver. Homebrew
+# supplies the SDK through a default configuration. Give these profile
+# tests the SDK directly, retaining the explicit --config refusal case.
+if(APPLE)
+    set_property(TEST e2e_dev_reports e2e_memory_safety_profile e2e_library_model_configuration
+                      e2e_trusted_assumptions negative_resource_intrinsics negative_taken_symbols
+                 APPEND PROPERTY ENVIRONMENT "CLANG_NO_DEFAULT_CONFIG=1" "SDKROOT=${CPPL_CLANG_TIDY_SYSROOT}")
+endif()
+
 add_test(NAME architecture_dependency_boundaries
          COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/dependency_boundaries.sh"
                  "${CMAKE_SOURCE_DIR}/kernel" "$<TARGET_FILE:cppl_kernel>" "$<TARGET_FILE:cppl_kernel_derived>")
