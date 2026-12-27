@@ -169,6 +169,8 @@ std::vector<Observation> spellings_of(const vir::Type& type) {
             case Kind::ByteSwap:
             case Kind::BitCeil:
             case Kind::Gcd:
+            case Kind::Exchange:
+            case Kind::Swap:
                 break;
         }
         observations.push_back(std::move(observation));

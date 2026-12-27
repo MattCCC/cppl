@@ -89,7 +89,9 @@ K resolved_function(CXCursor function) {
                                         K::RotateRight,
                                         K::ByteSwap,
                                         K::BitCeil,
-                                        K::Gcd}) {
+                                        K::Gcd,
+                                        K::Exchange,
+                                        K::Swap}) {
             if (name == source::describe_model(model))
                 return model;
         }
@@ -269,13 +271,68 @@ bool propose_remainders(Call& node, const ValueCall& call, CXCursor cursor) {
 
 } // namespace
 
+// [utility.exchange], [utility.swap]. Each input is a single direct
+// read or a literal. The extra arguments retain precisely the entry
+// values of the places that will receive post-call versions.
+std::optional<Expr> scalar_transfer(CXCursor cursor, const Signature& signature, const Locals& locals) {
+    if (signature.clause || clang_getCursorKind(cursor) != CXCursor_CallExpr ||
+        clang_Cursor_getNumArguments(cursor) != 2)
+        return std::nullopt;
+    const auto function = clang_getCursorReferenced(cursor);
+    const K model = resolved_function(function);
+    const bool swap = model == K::Swap;
+    if ((!swap && model != K::Exchange) || clang_Cursor_getNumArguments(function) != 2)
+        return std::nullopt;
+    const auto result = clang_getCanonicalType(clang_getCursorResultType(function));
+    Call node;
+    node.callee_name = source::describe_model(model);
+    node.callee_usr = "cppl-library:" + node.callee_name + "#" + symbol_of(function);
+    node.library = source::LibraryCall{model, source::LibraryOperation::Transfer, 0};
+    const CXType target = clang_getCanonicalType(clang_getCursorType(clang_Cursor_getArgument(cursor, 0)));
+    if (!standard_integer(target) || (swap ? result.kind != CXType_Void : !same_type(result, target)))
+        return std::nullopt;
+    for (unsigned index = 0; index < 2; ++index) {
+        const auto parameter = clang_getCanonicalType(clang_getCursorType(clang_Cursor_getArgument(function, index)));
+        const bool writes = swap || index == 0;
+        if (parameter.kind != CXType_LValueReference && (writes || parameter.kind != CXType_RValueReference))
+            return std::nullopt;
+        const auto bound = clang_getPointeeType(parameter);
+        const auto argument = clang_Cursor_getArgument(cursor, index);
+        if (!same_type(target, bound) || !same_type(target, clang_getCursorType(argument)) ||
+            clang_isVolatileQualifiedType(bound) != 0 || (writes && clang_isConstQualifiedType(bound) != 0))
+            return unsupported_expression(
+                argument, "'" + node.callee_name + "' requires two nonvolatile arguments of the same integer type");
+        const auto object = bridge::handed_object(argument);
+        const auto kind = clang_getCursorKind(object);
+        if (kind != CXCursor_DeclRefExpr && (writes || kind != CXCursor_IntegerLiteral))
+            return std::nullopt;
+        auto value = build_expression(argument, signature, locals, 0);
+        if (std::holds_alternative<Unsupported>(value.node))
+            return value;
+        if (!bridge::same_modeled_value(value.type, convert_type(target)) ||
+            (!std::holds_alternative<PlaceRef>(value.node) && !std::holds_alternative<ParameterRef>(value.node) &&
+             !std::holds_alternative<InitializedRead>(value.node) &&
+             (writes || !std::holds_alternative<IntLiteral>(value.node))))
+            return std::nullopt;
+        node.arguments.push_back(std::move(value));
+    }
+    node.arguments.push_back(node.arguments[0]);
+    if (swap)
+        node.arguments.push_back(node.arguments[1]);
+    Expr expression;
+    expression.type = convert_type(result);
+    expression.location = bridge::presumed_location(clang_getCursorLocation(cursor));
+    expression.node = std::move(node);
+    return expression;
+}
+
 std::optional<ValueCall> computed_call(CXCursor cursor) {
     const CXCursor function = clang_getCursorReferenced(cursor);
     const int arity = clang_Cursor_getNumArguments(cursor);
     if (clang_getCursorKind(function) == CXCursor_CXXMethod)
         return ranges_call(cursor, function, arity);
     const K model = resolved_function(function);
-    if (model == K::None || arity != clang_Cursor_getNumArguments(function))
+    if (model == K::None || model == K::Exchange || model == K::Swap || arity != clang_Cursor_getNumArguments(function))
         return std::nullopt;
     const CXType result = clang_getCanonicalType(clang_getCursorResultType(function));
     if (source::is_array_algorithm(model))

@@ -32,6 +32,10 @@ struct ValueCall {
 
 std::optional<ValueCall> value_call(CXCursor cursor);
 
+// Scalar calls with a write. Only evaluate() can request these summaries,
+// since call_effects must supply the post-call versions of their arguments.
+std::optional<Expr> scalar_transfer(CXCursor cursor, const Signature& signature, const Locals& locals);
+
 // For mixed integer comparisons and algorithms, each argument keeps its
 // own native type. For in_range, type is the destination of the query.
 std::optional<ValueCall> computed_call(CXCursor cursor);

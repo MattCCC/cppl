@@ -37,6 +37,11 @@ exercise() {
 exercise owner_transfers c++17 6 unique_ptr shared_ptr weak_ptr
 exercise array_algorithms c++17 3 count equal is_sorted lexicographical_compare
 for standard in c++17 c++20 c++23 c++26; do
+    exercise integer_transfers "$standard" 7 exchange swap
+    check '^Assumption-free claims: +0$'
+    check '^Call preconditions proven: +9$'
+    grep -Fq 'std::exchange(local, 8u)' "$run/runtime.cpp"
+    grep -Fq 'std::swap(a, b)' "$run/runtime.cpp"
     exercise integer_gcd "$standard" 4 gcd
     check '^Assumption-free claims: +0$'
     test "$(grep -c 'call-site precondition factors -> std::gcd' "$report")" = 5
@@ -87,3 +92,16 @@ printf '%s\n' 'verified unsigned factors() ensures (result == 6u);' \
 check '^Function contracts proven: +1$'
 check '^Assumption-free claims: +0$'
 grep -Fq 'whose proof rests on the std::gcd model' "$report"
+
+printf '%s\n' 'verified unsigned before_exchange() ensures (result == 3u);
+verified int read_both() ensures (result == 1);
+verified unsigned first_client() ensures (result == 3u) { return before_exchange(); }
+verified int second_client() ensures (result == 1) { return read_both(); }' > "$run/client.cpp"
+"$CPPL" -std=c++23 -c "$FIXTURES/integer_transfers.cpp" -o "$run/transfer.o" \
+    "--cppl-emit-interface=$run/transfer.cppli"
+"$CPPL" -std=c++23 -c "$run/client.cpp" -o "$run/client.o" \
+    "--cppl-import-interface=$run/transfer.cppli" --cppl-trust-report > "$report"
+check '^Function contracts proven: +2$'
+check '^Assumption-free claims: +0$'
+grep -Fq 'whose proof rests on the std::exchange model' "$report"
+grep -Fq 'whose proof rests on the std::swap model' "$report"
