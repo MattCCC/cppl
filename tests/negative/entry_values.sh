@@ -68,6 +68,13 @@ refuse entry_wrong_claim \
     "entry_wrong_claim.cpp:30:6: error [kernel-rejection]: return path 'Counter::tick path 1' does not satisfy its contract" \
     "entry_wrong_claim.cpp:50:12: error [kernel-rejection]: return path 'twice path 1' does not satisfy its contract"
 
+# SPEC: VERIFIED-030, VERIFIED-031, VERIFIED-039
+refuse entry_aliases \
+    "return path 'assume_separate path 1' does not satisfy its contract" \
+    "return path 'assume_identical path 1' does not satisfy its contract" \
+    "return path 'assume_joined path 1' does not satisfy its contract" \
+    "return path 'assume_output_separate path 1' does not satisfy its contract"
+
 # SPEC: SPECEXPR-002
 # An entry value's operations owe definedness in the entry state, not in the
 # state the call leaves.

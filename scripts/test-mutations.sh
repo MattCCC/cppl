@@ -311,6 +311,9 @@ switch-unreachable-prefix-refused	clang/src/switches.cpp	if (entries.empty() && 
 switch-case-range-refused	clang/src/switches.cpp	if (!fallback && label.size() == 3) {	if (false && !fallback && label.size() == 3) {	^negative_switch_statements$
 switch-fallthrough-only	clang/src/statements.cpp	return spelled == standard || spelled == qualified;	return true;	^negative_switch_statements$
 logical-value-and-guard	clang/src/statements.cpp	chosen.node = conjunction ? Conditional{{std::move(first), std::move(second), std::move(constant)}}	chosen.node = conjunction ? Conditional{{std::move(second), std::move(first), std::move(constant)}}	^(e2e_conditions|negative_conditions)$
+entry-alias-effect	clang/src/writes.cpp	differs.node = Binary{BinaryOp::NotEqual,	differs.node = Binary{BinaryOp::Equal,	^negative_entry_values$
+entry-alias-separate	clang/src/writes.cpp	Conditional{{std::move(alias.same), std::move(differs), boolean_literal(false, statement)}}	Conditional{{boolean_literal(false, statement), std::move(differs), boolean_literal(false, statement)}}	^negative_entry_values$
+entry-alias-output	clang/src/writes.cpp	if (!direct(target) || !direct(other) || !other.assigned	if (target.initialization || !direct(target) || !direct(other) || !other.assigned	^e2e_entry_values$
 discarded-local-address	clang/src/control.cpp	!signature.clause && discarded_local_address(statement, locals)	signature.clause && discarded_local_address(statement, locals)	^scenario_storage_initialization$
 discarded-conditional-write	clang/src/control.cpp	!signature.clause && kind == CXCursor_ConditionalOperator && integral(clang_getCursorType(statement))	signature.clause && kind == CXCursor_ConditionalOperator && integral(clang_getCursorType(statement))	^scenario_control_flow_branches$
 discarded-logical-route	clang/src/statements.cpp	const bool constant_test = kind == CXCursor_DeclStmt	const bool constant_test = kind == CXCursor_ReturnStmt	^scenario_evaluation_order_sequenced$
