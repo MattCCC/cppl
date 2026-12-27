@@ -7,6 +7,7 @@ Print Assumptions NativeUnrBufferWholeUses.tested_source
   NativeUnrBufferWholeUses.marked_declaration
   NativeUnrBufferWholeUses.formals_at
   NativeUnrBufferWholeUses.supplied_args
+  NativeUnrBufferWholeUses.entry_plan_kind
   NativeUnrBufferWholeUses.entry_plan
   NativeUnrBufferWholeUses.reference_entry
   NativeUnrBufferWholeUses.span_entry

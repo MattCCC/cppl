@@ -257,10 +257,12 @@ Proof.
   injection Len as Len. destruct d; exact (IH args (fun rs => k (a::rs)) Len).
 Qed.
 
-Lemma entry_plan : forall i code slots, plan i = Some (code,slots) ->
+Lemma entry_plan_kind : forall i code slots, plan i = Some (code,slots) ->
   exists f, kernel_function i = Some f /\ fn_class f = "" /\
     formals (scope_of f) code 0 slots (fn_params f) = true /\
-    exists body kind, fn_body f = Some body /\ statement (scope_of f) body = true /\
+    exists body kind, fn_body f = Some body /\
+    kind_of kernel_names (scope_of f) (fn_return f) = Some kind /\
+    statement (scope_of f) body = true /\
     forall args, List.length args = List.length slots ->
       NativeUnrRun.kernel_enter (variant (mk_limit marks) i code) args =
       Text.bind_entry kernel_names kernel_layout marks (scope_of f) code 0 (fn_params f) args []
@@ -283,7 +285,8 @@ Proof.
   split; [exact Class|]. split; [exact Params|].
   destruct (fn_body f) as [s|] eqn:Here; [|discriminate].
   destruct (kind_of _ _ _) as [kind|] eqn:ReturnKind; [|discriminate].
-  exists s,kind. split; [reflexivity|]. split; [exact (body_uses _ _ _ Found Here)|].
+  exists s,kind. split; [reflexivity|]. split; [reflexivity|].
+  split; [exact (body_uses _ _ _ Found Here)|].
   intros args Len.
   destruct (NativeUnrRun.kernel_function_entry _ _ code Found) as [M E].
   pose proof (NativeUnrRun.kernel_entry_untabled _ _ code Found) as T.
@@ -291,6 +294,20 @@ Proof.
   rewrite M,T,E. cbn [fst snd]. rewrite Found.
   unfold Text.run_function. rewrite Here,ReturnKind,Throws,Class.
   rewrite supplied_args; [reflexivity|now rewrite Arity].
+Qed.
+
+Lemma entry_plan : forall i code slots, plan i = Some (code,slots) ->
+  exists f, kernel_function i = Some f /\ fn_class f = "" /\
+    formals (scope_of f) code 0 slots (fn_params f) = true /\
+    exists body kind, fn_body f = Some body /\ statement (scope_of f) body = true /\
+    forall args, List.length args = List.length slots ->
+      NativeUnrRun.kernel_enter (variant (mk_limit marks) i code) args =
+      Text.bind_entry kernel_names kernel_layout marks (scope_of f) code 0 (fn_params f) args []
+        (Text.body_in kernel_names kernel_global kernel_layout kernel_tables marks (scope_of f) kind body) Return.
+Proof.
+  intros * Plan.
+  destruct (entry_plan_kind _ _ _ Plan) as (f & F & C & M & body & kind & B & _ & S & E).
+  exists f. refine (conj F (conj C (conj M _))). exists body,kind. exact (conj B (conj S E)).
 Qed.
 
 Definition bind_at sc code n p q := @Text.declare_handed kernel_names kernel_layout marks rv
