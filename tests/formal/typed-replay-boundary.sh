@@ -276,6 +276,35 @@ for changed in "${key_named/"(use 0"/"(use 1"}" "${key_named/"(ref 0) (ref 1)"/"
     check "$(document "$key_goal" "$key_intro" "$changed")" 1 $'REFUSED\n'
 done
 
+# SCHEMA-014, SCHEMA-028. The key decision lies between two ordinary
+# premises. The last premise reuses the first proposition, never the
+# decision, in either spelling of the reflection.
+mixed_ctx="(sort 0) (prop 0) (prop 0) $key_fn (map 0 $key_type (natural 0))"
+mixed_read='(eq 0 (at 0 (ref 5) (ref 7) (guard_witness 1)) (ref 6))'
+mixed_hit="(some 0 (natural 0) (and 0 (lt 0 (ref 7) (size 0 (ref 5))) $mixed_read))"
+mixed_list="(some 0 (seq 0 $key_type) (all 0 $key_type (imp 0 (contains 0 (ref 4) (ref 6)) $mixed_hit)))"
+mixed_goal="(PImp $a2 (PImp $a3 (PImp (PAnd $a1 $a2) $listing_truth)))"
+mixed_proof="(EImpI $a2 (EImpI $a3 (EImpI (PAnd $a1 $a2) $listing_proof)))"
+for _ in 1 2 3 4; do
+    mixed_goal="(PAll $token $mixed_goal)"
+    mixed_proof="(EAllI $token $mixed_proof)"
+done
+mixed_inline=$(decision 5 6)
+for reflection in "${mixed_inline/"(call 1"/"(call 3"}" '(use 0 (ref 0) (ref 3))'; do
+    defs=''
+    if [[ $reflection == '(use '* ]]; then defs=" (definitions 0 $key_def)"; fi
+    hs="(named 0 (ref 1)) (named 0 $reflection) (named 0 (and 0 (ref 2) (ref 1)))"
+    mixed="schema1 (law 0 (context 0 $mixed_ctx) (given 0 $hs) $mixed_list (direct 0)$defs)"
+    check "$(document "$mixed_goal" "$mixed_proof" "$mixed")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+    check "$(document "$key_goal" "$key_intro" "$mixed")" 1 $'REFUSED\n'
+    for changed in "${mixed/"(and 0 (ref 2) (ref 1))"/"(and 0 (ref 2) (ref 2))"}" \
+        "${mixed/"(named 0 (ref 1)) (named 0 $reflection)"/"(named 0 $reflection) (named 0 (ref 1))"}" \
+        "${mixed/"(iff 0"/"(imp 0"}" "${mixed/"(named 0 $reflection)"/}" \
+        "${mixed/"(size 0 (ref 5))"/"(size 0 (ref 4))"}"; do
+        check "$(document "$mixed_goal" "$mixed_proof" "$changed")" 1 $'REFUSED\n'
+    done
+done
+
 # SCHEMA-060, CXXTYPE-016. A fixed key cannot supply either direction
 # of a domain comparison. A redundant fixed-key premise is harmless.
 domain_member() { printf '(contains 0 (ref %s) (ref %s))' "$1" "${2:-4}"; }

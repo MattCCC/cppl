@@ -4222,6 +4222,8 @@ replay-key-decision-body	tools/formal/replay_driver.ml	if body <> Form [Atom "al
 replay-key-decision-index	tools/formal/replay_driver.ml	if index <> Atom "0" || key <> Form [Atom "rigid"; sort] ||	if key <> Form [Atom "rigid"; sort] ||	^formal_coq_typed_replay_boundary$
 replay-key-decision-type	tools/formal/replay_driver.ml	if outer fn <> signature key then raise Misaligned;	if false && outer fn <> signature key then raise Misaligned;	^formal_coq_typed_replay_boundary$
 replay-key-decision-source	tools/formal/replay_driver.ml	finite_listing ctx given conclusion defs goal	()	^formal_coq_typed_replay_boundary$
+replay-key-decision-mixed	tools/formal/replay_driver.ml	t = key, Stdlib.List.map read facts	t = key, Stdlib.List.map read decisions	^formal_coq_typed_replay_boundary$
+replay-key-decision-order	tools/formal/replay_driver.ml	t = key, Stdlib.List.map read facts	t = key, Stdlib.List.rev_map read facts	^formal_coq_typed_replay_boundary$
 replay-map-domains	tools/formal/replay_driver.ml	if op = "iff" then domains	if op = "iff" || op = "imp" then domains	^formal_coq_typed_replay_boundary$
 replay-map-read-pair	tools/formal/replay_driver.ml	reads := (u, v) :: !reads	reads := (a, b) :: !reads	^formal_coq_typed_replay_boundary$
 replay-map-verdict	tools/formal/replay_driver.ml	if not (map_check (number count)	if false && not (map_check (number count)	^formal_coq_typed_replay_boundary$
