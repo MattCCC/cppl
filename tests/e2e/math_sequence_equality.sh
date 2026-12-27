@@ -43,6 +43,7 @@ changed() {
 changed own-reads "(at 0 (ref 2) (ref 3) (guard_witness 1))" "(at 0 (ref 1) (ref 3) (guard_witness 0))"
 changed crossed "(guard_witness 0)) (at 0 (ref 2)" "(guard_witness 1)) (at 0 (ref 2)"
 changed own-size "(eq 0 (size 0 (ref 1)) (size 0 (ref 2)))" "(eq 0 (size 0 (ref 1)) (size 0 (ref 1)))"
+changed nonempty "(eq 0 (nat_lit 0) (size 0 (ref 2)))" "(eq 0 (nat_lit 1) (size 0 (ref 2)))"
 
 # refuse NAME: the false claim NAME has no proof, under every standard, with
 # that one error, and writes no evidence.
@@ -66,6 +67,10 @@ refuse false_sizes
 refuse false_ordered_sizes
 refuse false_other_sizes
 refuse false_empty
+refuse false_left_empty
+refuse false_right_empty
+refuse false_singletons
+refuse false_unit_vectors
 # The reads are not stated, or are those of another sequence, at one index,
 # under a further condition, beside another case, of images or of some index.
 refuse false_reads

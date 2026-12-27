@@ -200,7 +200,7 @@ std::optional<SchemaNode> Relations::path(const SchemaNode& from, const SchemaNo
 // A branch denotes a total value, but only its true arm is an observation.
 // Keep the full universal as a proof obligation, never an instance of it.
 std::optional<SchemaNode> Relations::extensional(const N& a, const N& b, const std::vector<N>& context) {
-    if (universals_.empty() || a.tag != "ref" || b.tag != "ref")
+    if (a.tag != "ref" || b.tag != "ref")
         return {};
     if (a.slot >= context.size() || b.slot >= context.size() || context[a.slot] != context[b.slot])
         return {};
@@ -267,8 +267,25 @@ std::optional<SchemaNode> Relations::extensional(const N& a, const N& b, const s
         inspect(inspect, fact->parts[1]);
     }
     if (sequence) {
-        if (!values)
-            return {};
+        if (!values) {
+            // SCHEMA-060. At length zero there is no index to observe.
+            // Keep the equations establishing emptiness as obligations.
+            // A shared sized type gives both lengths from either one.
+            const N zero{"nat_lit"};
+            const bool sized = type.tag == "sized";
+            if (sized)
+                if (auto empty = path(type.parts.back(), zero))
+                    return empty;
+            auto first = path(N{"size", 0, {a}}, zero);
+            if (sized && first)
+                return first;
+            auto second = path(N{"size", 0, {b}}, zero);
+            if (sized)
+                return second;
+            if (!first || !second)
+                return {};
+            return both(std::move(*first), std::move(*second));
+        }
         if (type.tag == "sized")
             return *values;
         auto length = path(N{"size", 0, {a}}, N{"size", 0, {b}});

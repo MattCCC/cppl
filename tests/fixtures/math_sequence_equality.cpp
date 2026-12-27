@@ -39,6 +39,18 @@ law both_empty(@Type T, @Seq<T> s, @Seq<T> t)
     let h : forall(@N i){i < size(s) && i < size(t) ==> s[i] == t[i]} = {
     }
 }
+// The same conclusion directly, including lengths given by the type.
+law empty_sequences(@Type T, @Seq<T> s, @Seq<T> t)
+    expects (a : size(s) == @N(0), b : @N(0) == size(t))
+    proves (s == t);
+law empty_through_index(@Type T, @Seq<T> s, @Seq<T> t, @N n)
+    expects (a : size(t) == n, b : n == size(s), z : n == @N(0))
+    proves (s == t);
+law zero_vectors(@Type T, @Sized<T, @N(0)> s, @Sized<T, @N(0)> t)
+    proves (heq(s, t));
+law empty_vectors(@Type T, @N n, @Sized<T, n> s, @Sized<T, n> t)
+    expects (z : n == @N(0))
+    proves (heq(s, t));
 // The equality as evidence of a later step, and at other terms.
 law same_image(@Type T, @Type U, @Fn<@Seq<T>, U> f, @Seq<T> s, @Seq<T> t)
     expects (n : size(s) == size(t), h : forall(@N i){i < size(s) && i < size(t) ==> s[i] == t[i]})

@@ -20,7 +20,11 @@ whose witness is a guard, and decides a direct Law over finite indices
 linked by the equations of their values.
 It decides a direct Law that concludes the equality of two sequences
 (`sequence_check`): their sizes and their reads below both sizes must be
-equal by its premises. Under universal natural binders it also uses
+equal by its premises. When both lengths are zero, no reads are
+required. The extracted `sequence_empty` checks paths from both lengths
+to the slot the decoder assigns to the natural literal zero. Its
+soundness theorem assumes that slot denotes zero and the decoded facts
+hold. Under universal natural binders the checker also uses
 equations of sequences or sizes whose terms refer only to the outer
 context. Instantiating each binder at zero preserves those equations.
 The replay driver also projects conjuncts and applies implications guarded

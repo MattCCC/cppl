@@ -297,6 +297,7 @@ Print Assumptions TypedLawReplay.index_check_sound.
    sequences: equal sizes and equal reads, each read under its own bound or
    as the arm of a total branch. Reads alone do not decide it. *)
 Print Assumptions TypedLawReplay.sequence_check_sound.
+Print Assumptions TypedLawReplay.sequence_empty_sound.
 Print Assumptions TypedLawReplay.guarded_reads_need_sizes.
 
 (* SCHEMA-029, SCHEMA-068. A replayed structural proof whose required

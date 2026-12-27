@@ -182,6 +182,17 @@ whole "$(sizes 4 3) $(below 4 3) (eq 0 (ref 4) (ref 2))" '(eq 0 (ref 4) (ref 3))
 vectors='(sort 0) (natural 0) (sized 0 (rigid 0) (ref 1)) (sized 0 (rigid 0) (ref 1))'
 sequent "$vectors" "$(everywhere "$(reads 2 3 4)")" '(heq 0 (ref 2) (ref 3))' 0 $'PROVEN 0\nCOMPLETE 1\n'
 sequent "$vectors" '(top 0)' '(heq 0 (ref 2) (ref 3))' 1 $'REFUSED\n'
+# Equal reads are vacuous at length zero only. The literal must be
+# connected to both sizes, including when a type supplies the size.
+empty_left='(eq 0 (size 0 (ref 2)) (nat_lit 0))'
+whole "$empty_left (eq 0 (nat_lit 0) (size 0 (ref 3)))"
+whole "$empty_left (eq 0 (ref 5) (size 0 (ref 2))) (eq 0 (ref 5) (size 0 (ref 3)))"
+sequent "$vectors" '(eq 0 (ref 1) (nat_lit 0))' '(heq 0 (ref 2) (ref 3))' 0 $'PROVEN 0\nCOMPLETE 1\n'
+unproven "$empty_left"
+unproven '(eq 0 (size 0 (ref 3)) (nat_lit 0))'
+unproven "$empty_left $(sizes 2 4)"
+unproven "$(sizes 2 3) (eq 0 (size 0 (ref 2)) (nat_lit 1))"
+sequent "$vectors" '(eq 0 (ref 1) (nat_lit 1))' '(heq 0 (ref 2) (ref 3))' 1 $'REFUSED\n'
 # Equal reads alone, equal sizes alone, either of them for another sequence.
 unproven "$(below 2 3)"
 unproven "$(sizes 2 3)"

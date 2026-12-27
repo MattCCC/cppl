@@ -3558,20 +3558,48 @@ Definition sequence_check slots hs a b :=
   Nat.leb slots 64 && Nat.leb (List.length hs) 128 && forallb (sequence_fact_typed slots) hs &&
   Nat.ltb a slots && Nat.ltb b slots && index_linked (sequence_links hs) a b.
 
+Lemma sequence_sizes_hold : forall slots hs (V : Type) (sv : nat -> list V) nv,
+    forallb (sequence_fact_typed slots) hs = true ->
+    Forall (sequence_fact_holds slots sv nv) hs ->
+    forall e, In e (sequence_sizes hs) ->
+      sequence_size slots sv nv (fst e) = sequence_size slots sv nv (snd e).
+Proof.
+  intros slots hs V sv nv T F e I. unfold sequence_sizes in I. apply in_flat_map in I as [h [Ih Ie]].
+  pose proof (proj1 (Forall_forall _ _) F h Ih) as H.
+  pose proof (proj1 (forallb_forall _ _) T h Ih) as D.
+  destruct h as [c d|x y|c d|c d|]; cbn [In sequence_fact_holds sequence_fact_typed] in Ie, H, D;
+    try contradiction; destruct Ie as [<-|[]]; cbn [fst snd]; [|exact H].
+  apply andb_true_iff in D as [Dc Dd]. unfold sequence_size. now rewrite Dc, Dd, H.
+Qed.
+
+(* The decoder numbers the literal zero beyond the sequence slots. A path
+   from each size to that literal leaves no index at which to compare reads. *)
+Definition sequence_empty slots hs a b zero :=
+  Nat.leb slots 64 && Nat.leb (List.length hs) 128 && forallb (sequence_fact_typed slots) hs &&
+  Nat.ltb a slots && Nat.ltb b slots && Nat.leb slots zero &&
+  index_linked (sequence_sizes hs) a zero && index_linked (sequence_sizes hs) b zero.
+
+Theorem sequence_empty_sound : forall slots hs a b zero, sequence_empty slots hs a b zero = true ->
+    forall (V : Type) (sv : nat -> list V) nv,
+    nv zero = 0 -> Forall (sequence_fact_holds slots sv nv) hs -> sv a = sv b.
+Proof.
+  intros slots hs a b zero C V sv nv Z F. unfold sequence_empty in C.
+  repeat rewrite andb_true_iff in C. destruct C as [[[[[[_ T] A] B] D] L] R].
+  pose proof (sequence_sizes_hold slots hs V sv nv T F) as S.
+  pose proof (linked_value nat (sequence_size slots sv nv) _ a zero S L) as X.
+  pose proof (linked_value nat (sequence_size slots sv nv) _ b zero S R) as Y.
+  apply Nat.leb_le in D. apply Nat.ltb_ge in D.
+  unfold sequence_size in X, Y. rewrite A, D, Z in X. rewrite B, D, Z in Y.
+  apply length_zero_iff_nil in X. apply length_zero_iff_nil in Y. now rewrite X, Y.
+Qed.
+
 Theorem sequence_check_sound : forall slots hs a b, sequence_check slots hs a b = true ->
     forall (V : Type) (sv : nat -> list V) nv,
     Forall (sequence_fact_holds slots sv nv) hs -> sv a = sv b.
 Proof.
   intros slots hs a b C V sv nv F. unfold sequence_check in C.
   repeat rewrite andb_true_iff in C. destruct C as [[[[_ T] _] _] L].
-  assert (S : forall e, In e (sequence_sizes hs) ->
-              sequence_size slots sv nv (fst e) = sequence_size slots sv nv (snd e)).
-  { intros e I. unfold sequence_sizes in I. apply in_flat_map in I as [h [Ih Ie]].
-    pose proof (proj1 (Forall_forall _ _) F h Ih) as H.
-    pose proof (proj1 (forallb_forall _ _) T h Ih) as D.
-    destruct h as [c d|x y|c d|c d|]; cbn [In sequence_fact_holds sequence_fact_typed] in Ie, H, D;
-      try contradiction; destruct Ie as [<-|[]]; cbn [fst snd]; [|exact H].
-    apply andb_true_iff in D as [Dc Dd]. unfold sequence_size. now rewrite Dc, Dd, H. }
+  pose proof (sequence_sizes_hold slots hs V sv nv T F) as S.
   assert (N : forall c d, Nat.ltb c slots && Nat.ltb d slots = true ->
               index_linked (sequence_sizes hs) c d = true -> List.length (sv c) = List.length (sv d)).
   { intros c d K J. apply andb_true_iff in K as [Kc Kd].

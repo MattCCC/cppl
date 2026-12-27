@@ -1615,6 +1615,9 @@ typed-law-whole-map	compiler/artifact/src/evidence_relations.cpp	type.tag == "ma
 typed-law-whole-proof	compiler/artifact/src/evidence_relations.cpp	result = both(std::move(result), *values)	result = *values	^unit_evidence_test$
 typed-law-whole-length	compiler/artifact/src/evidence_relations.cpp	if (type.tag == "sized")	if (type.tag == "sized" || type.tag == "seq")	^e2e_typed_laws$
 typed-law-whole-bounds	compiler/artifact/src/evidence_relations.cpp	auto length = path(N{"size", 0, {a}}, N{"size", 0, {b}})	auto length = path(N{"size", 0, {a}}, N{"size", 0, {a}})	^e2e_typed_laws$
+typed-law-empty-first	compiler/artifact/src/evidence_relations.cpp	auto first = path(N{"size", 0, {a}}, zero);	auto first = path(N{"size", 0, {b}}, zero);	^e2e_math_sequence_equality$
+typed-law-empty-second	compiler/artifact/src/evidence_relations.cpp	auto second = path(N{"size", 0, {b}}, zero);	auto second = path(N{"size", 0, {a}}, zero);	^e2e_math_sequence_equality$
+typed-law-empty-literal	compiler/artifact/src/evidence_relations.cpp	const N zero{"nat_lit"};	const N zero{"nat_lit", 1};	^e2e_math_sequence_equality$
 typed-law-whole-guard	compiler/artifact/src/evidence_relations.cpp	return {"lt", 0, {index, N{"size", 0, {collection}}}}	return {"le", 0, {index, N{"size", 0, {collection}}}}	^e2e_typed_laws$
 typed-law-whole-below-condition	compiler/artifact/src/evidence_relations.cpp	if (!below(point.parts[0]) ||	if ((!below(point.parts[0]) && false) ||	^unit_evidence_test$
 typed-law-whole-below-order	compiler/artifact/src/evidence_relations.cpp	condition == N{"and", 0, {right, left}}	condition == N{"or", 0, {right, left}}	^unit_evidence_test$
@@ -4117,6 +4120,9 @@ replay-whole-universal	tools/formal/replay_driver.ml	| _ -> equation scope p)	| 
 replay-whole-guard	tools/formal/replay_driver.ml	when supplied p -> facts q	when proposition p || supplied p -> facts q	^formal_coq_typed_replay_boundary$
 replay-whole-chain	tools/formal/replay_driver.ml	if Stdlib.Hashtbl.length known > n then saturate ()	if Stdlib.Hashtbl.length known < n then saturate ()	^formal_coq_typed_replay_boundary$
 replay-whole-conditional	tools/formal/replay_driver.ml	when supplied p -> facts q	when supplied p -> raise Nonlogical	^formal_coq_typed_replay_boundary$
+replay-empty-left	tools/formal/replay_driver.ml	sequence_empty (number slots) hs a b zero	sequence_empty (number slots) hs b b zero	^formal_coq_typed_replay_boundary$
+replay-empty-right	tools/formal/replay_driver.ml	sequence_empty (number slots) hs a b zero	sequence_empty (number slots) hs a a zero	^formal_coq_typed_replay_boundary$
+replay-empty-literal	tools/formal/replay_driver.ml	let zero = code (Form [Atom "nat_lit"; Atom "0"]) in	let zero = code (Form [Atom "nat_lit"; Atom "1"]) in	^formal_coq_typed_replay_boundary$
 replay-quotient-check	tools/formal/replay_driver.ml	if not (quotient_check quotients	if false && not (quotient_check quotients	^formal_coq_typed_replay_boundary$
 replay-quotient-relation	tools/formal/replay_driver.ml	SAtom (relation x, operands)	SAtom (intern (head tag (Atom "0") 2), operands)	^formal_coq_typed_replay_boundary$
 replay-quotient-lifts	tools/formal/replay_driver.ml	(lifts (conclusion :: given))	[]	^formal_coq_typed_replay_boundary$

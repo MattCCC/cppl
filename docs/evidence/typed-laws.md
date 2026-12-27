@@ -159,7 +159,18 @@ All twelve logical replay mutations were detected. The scoped audits
 cover 145 module and 110 execution statements. Mixed and dependent
 applications still use native typed reconstruction.
 
-## Sequence equality under natural quantifiers
+## Sequence equality
+
+When both lengths are zero the read condition is vacuous. The native
+reader retains the equations connecting both lengths to zero as proof
+obligations. Two sequences of one sized type share their length.
+The extracted `sequence_empty` follows paths through the size equations
+independently, including those from sized types. In
+`TypedLawReplay.sequence_empty_sound`, the facts must hold and the
+decoder's number for the natural literal zero must denote zero.
+Both lists are then empty for any element type. The proof requires
+no element. The source and wire cases reject a missing length, two
+equal positive lengths and the length of another sequence.
 
 For SCHEMA-060, the extracted replay driver projects an equation
 from `forall(@N i){ size(s) == size(t) }` when both sequences are

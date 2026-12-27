@@ -113,6 +113,7 @@ Print Assumptions TypedLawReplay.case_split_check_sound.
 Print Assumptions TypedLawReplay.index_closure_value.
 Print Assumptions TypedLawReplay.index_check_sound.
 Print Assumptions TypedLawReplay.sequence_check_sound.
+Print Assumptions TypedLawReplay.sequence_empty_sound.
 Print Assumptions TypedLawReplay.guarded_reads_need_sizes.
 Print Assumptions TypedLawReplay.chain_induction.
 Print Assumptions TypedLawReplay.induction_edge.

@@ -534,7 +534,9 @@ let whole_sequence ctx given conclusion =
       | _ -> []) ctx) in
     let hs = Stdlib.List.append lengths (Stdlib.List.concat_map facts given) in
     if Stdlib.List.length hs > 128 then raise Nonlogical;
-    if not (sequence_check (number slots) hs a b) then raise Misaligned
+    let zero = code (Form [Atom "nat_lit"; Atom "0"]) in
+    if not (sequence_empty (number slots) hs a b zero) then
+      if not (sequence_check (number slots) hs a b) then raise Misaligned
   with Nonlogical -> ()
 
 let schema_source raw =
