@@ -18,7 +18,41 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/exceptional_flow.XXXXXX")
 
+# SPEC: EXCEPT-001, EXCEPTCONCUR-007, EXCEPTCONCUR-009, ERASE-003
+# A throw bypasses ordinary successors on precisely the throwing path.
+printf '%s\n' 'verified unsigned skip_write(unsigned x) ensures (result == x) {
+    try {
+        throw 1;
+        x = 9u;
+    } catch (int) {
+    }
+    return x;
+}
+verified unsigned split_tail(bool b) ensures (result == (b ? 6u : 7u)) {
+    unsigned x = 2u;
+    try {
+        if (b) {
+            x = 6u;
+            throw 1;
+            x = 8u;
+        }
+        x = 7u;
+    } catch (int) {
+    }
+    return x;
+}
+int main() { return skip_write(4u) == 4u && split_tail(true) == 6u && split_tail(false) == 7u ? 0 : 1; }' > "$run/throw.cpp"
+
 for standard in c++17 c++20 c++23 c++26; do
+    "$CPPL" "-std=$standard" "$run/throw.cpp" -o "$run/throw" --cppl-trust-report \
+        "--cppl-emit-projection=$run/erased.cpp" > "$run/throw.report"
+    grep -Eq '^Assumption-free claims: +2$' "$run/throw.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/throw.report"
+    grep -Fq 'x = 9u;' "$run/erased.cpp"
+    "$run/throw"
+    "$4" "-std=$standard" -x c++-cpp-output "$run/erased.cpp" -o "$run/erased"
+    "$run/erased"
+
     # SPEC: EXCEPT-001, EXCEPTCONCUR-002, CLASS-005
     "$CPPL" "-std=$standard" "$FIXTURES/nonthrowing_library_callee.cpp" -o "$run/library_$standard" \
         --cppl-trust-report > "$run/library_$standard.report"

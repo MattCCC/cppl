@@ -1367,6 +1367,8 @@ base-field-ordinal	clang/src/types.cpp	model.omitted_fields.push_back(ordinal);	
 reference-converted-copy	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	original.kind == clang_getCanonicalType(value_type).kind	^e2e_verified_locals$
 reference-converted-width	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	convert_type(original).width != type.width	^e2e_verified_locals$
 reference-direct-alias	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	true	^negative_verified_locals$
+throw-unreachable-tail	clang/src/control.cpp	kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt) {	kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt || kind == CXCursor_CXXThrowExpr) {	^e2e_exceptional_flow$
+throw-ordinary-successor	clang/src/control.cpp	return lower_throw(strip_parens(statement), next, locals, depth);	return lower_statements(next, locals, depth + 1);	^negative_exceptional_flow$
 base-reference-prefix	clang/src/access.cpp	if ((*positions)[index] != index)	if (false)	^negative_base_conversion$
 base-reference-const	clang/src/access.cpp	if (!positions || positions->empty())	if (true)	^scenario_classes_inheritance$
 using-declaration-lookup	clang/src/declarations.cpp	if (clang_getCursorKind(declaration) == CXCursor_UsingDeclaration) {	if (false) {	^scenario_templates_lookup$

@@ -118,16 +118,16 @@ std::string statement_name(CXCursorKind kind) {
     }
 }
 
-// Whether control leaves the function rather than reaching what follows. It
-// decides reachability only; what each statement means is decided by the
-// lowering below.
+// Diagnose an unlabelled tail after a return or a loop jump. A throw
+// has its own continuation through unwinding and the selected handler.
+// lower_throw checks its operand and never runs the ordinary successor
+// on that path (EXCEPT-001).
 bool terminates(CXCursor statement, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
         return false;
     }
     const CXCursorKind kind = clang_getCursorKind(statement);
-    if (kind == CXCursor_ReturnStmt || kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt ||
-        clang_getCursorKind(strip_parens(statement)) == CXCursor_CXXThrowExpr) {
+    if (kind == CXCursor_ReturnStmt || kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt) {
         return true;
     }
     if (kind == CXCursor_CompoundStmt) {

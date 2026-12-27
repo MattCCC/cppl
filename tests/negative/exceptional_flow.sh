@@ -55,6 +55,29 @@ body() {
     echo "error [unsupported-semantics]: verified function '$1' has a body this implementation cannot state as a value: $2"
 }
 
+# SPEC: EXCEPT-001, EXCEPTCONCUR-007, EXCEPTCONCUR-009
+# The operand runs even though the next assignment never does.
+printf '%s\n' 'verified unsigned no_fallthrough() ensures (result == 9u) {
+    unsigned x = 4u;
+    try {
+        throw 1;
+        x = 9u;
+    } catch (...) {
+    }
+    return x;
+}
+verified unsigned check_operand(unsigned x) ensures (true) {
+    try {
+        throw 4u / x;
+        x = 9u;
+    } catch (...) {
+    }
+    return x;
+}' > "$run/throw.cpp"
+FIXTURES="$run" refuse throw \
+    "error [proof-failure]: verified function 'no_fallthrough' does not satisfy its contract" \
+    "error [kernel-rejection]: an operation in verified function 'check_operand' is not shown to have defined behavior: division by zero"
+
 # SPEC: EXCEPT-001, EXCEPTCONCUR-002, CLASS-004, CLASS-005
 # `push_back` may throw, so neither `grow`, which runs it, nor `filled` is
 # shown not to end by an exception: calling `grow` while a lock holding 1 is
