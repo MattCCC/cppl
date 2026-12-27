@@ -285,6 +285,13 @@ N Encode::implicit_witness(const N& collection, const N& key, const Node& n) con
         const auto bound = bound_of(collection, key, n);
         if (auto found = witnessed(bound))
             return std::move(*found);
+        // SCHEMA-076, SCHEMA-085. Membership after erase is a conjunction.
+        // Short-circuiting places its conjuncts in consecutive guard slots.
+        // Reconstruct the whole bound at the depth where it was stated,
+        // keeping the last slot for the enclosing comparison check.
+        if (bound.tag == "and" && !guards.empty())
+            if (auto found = stated(collection, key, nullptr, n, false))
+                return std::move(*found);
         if (bound.tag == "lt")
             if (auto found = witnessed(bound_of(collection, key, n, true)))
                 return std::move(*found);

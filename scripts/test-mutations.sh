@@ -3836,6 +3836,7 @@ construction-read-nested	compiler/driver/src/math_constructions.cpp	check(fact.h
 construction-classifies-typed	compiler/driver/src/math_mode.cpp	if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&	if (next.is_punctuator("{") && construction_name(it->text) && !names.contains(it->text) &&	^e2e_collection_constructions$
 construction-term-position	compiler/driver/src/math_collection_values.cpp	check(!reads_construction(value), n,	check(true, n,	^e2e_collection_constructions$
 construction-slice-defined	compiler/driver/src/math_constructions.cpp	(defined(args[2], size_of(args[0], n)) || defined(args[2], size_of(args[0], n, true)))	true	^e2e_collection_constructions$
+construction-conjoined-bound	compiler/driver/src/math_encode.cpp	bound.tag == "and" && !guards.empty()	bound.tag == "and" && guards.empty()	^e2e_collection_constructions$
 construction-slice-offset	compiler/driver/src/math_constructions.cpp	return args[1] == N{"nat_lit"} ? index(by) : binary("add", move(args[1], by), index(by));	return index(by);	^e2e_collection_constructions$
 sequence-membership-bound	compiler/driver/src/math_constructions.cpp	auto bound = binary("lt", j, size_of(shifted(sequence_under, from, depth, n), n));	auto bound = binary("le", j, size_of(shifted(sequence_under, from, depth, n), n));	^e2e_collection_constructions$
 construction-nested-inside	compiler/driver/src/math_constructions.cpp	check(!inner && guarded_below(bound) <= limit, n,	check(!inner || guarded_below(bound) <= limit, n,	^e2e_collection_constructions$

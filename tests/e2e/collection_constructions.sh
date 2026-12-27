@@ -252,6 +252,20 @@ proven() {
     cmp $name.c++20.ev $name.c++23.ev
 }
 
+# Membership after erase expands to several guards. The complete run
+# must enclose the comparison and refer to this map and this key.
+cat > erased.cpp <<'CPP'
+law after_erase(@Type T, @Map<@N, @Z> m, @N k, @N j)
+    expects (h : contains(m, j))
+    proves (contains(erase(m, k), j) ==> erase(m, k)[j] == m[j]);
+law after_two(@Type T, @Map<@N, @Z> m, @N k, @N l, @N j)
+    expects (h : contains(m, j))
+    proves (contains(erase(erase(m, k), l), j) ==> erase(erase(m, k), l)[j] == m[j]);
+CPP
+proven erased 2
+"$cppl" -std=c++26 -fsyntax-only erased.cpp --cppl-emit-evidence=erased.c++26.ev
+cmp erased.c++23.ev erased.c++26.ev
+
 # A read whose collection or index reads a construction (COLLECTION-001). Its
 # bound is a fact in scope that states it as written: a premise, or the guard
 # of an implication.
@@ -323,6 +337,18 @@ refuse() {
     done
 }
 # A read of a construction needs its bound stated exactly in scope.
+refuse "this read of a constructed collection needs a proof of its bound in scope" <<'CPP'
+law partial(@Type T, @Map<@N, @Z> m, @N k, @N j)
+    proves (contains(m, j) ==> erase(m, k)[j] == m[j]);
+CPP
+refuse "this read of a constructed collection needs a proof of its bound in scope" <<'CPP'
+law other_key(@Type T, @Map<@N, @Z> m, @N k, @N l, @N j)
+    proves (contains(erase(m, l), j) ==> erase(m, k)[j] == m[j]);
+CPP
+refuse "this read of a constructed collection needs a proof of its bound in scope" <<'CPP'
+law other_map(@Type T, @Map<@N, @Z> m, @Map<@N, @Z> n, @N k, @N j)
+    proves (contains(erase(n, k), j) ==> erase(m, k)[j] == n[j]);
+CPP
 refuse "this read of a constructed collection needs a proof of its bound in scope" <<'CPP'
 law bad(@Type T, @Seq<T> s, @Seq<T> t, @N i, T x) proves (concat(s, t)[i] == x);
 CPP
