@@ -1,0 +1,7 @@
+From CppL Require NativeUnrSpecialBoxSites.
+Print Assumptions NativeUnrSpecialBoxSites.sites_checked
+  NativeUnrSpecialBoxSites.typed_sites
+  NativeUnrSpecialBoxSites.listed_site
+  NativeUnrSpecialBoxSites.parsed_site
+  NativeUnrSpecialBoxSites.factory_call
+  NativeUnrSpecialBoxSites.constructors.

@@ -1,0 +1,14 @@
+From CppL Require NativeUnrSpecialBoxAccess.
+Print Assumptions NativeUnrSpecialBoxAccess.inline_open_type
+  NativeUnrSpecialBoxAccess.inline_open_term
+  NativeUnrSpecialBoxAccess.optional_stored
+  NativeUnrSpecialBoxAccess.represented_open_prop
+  NativeUnrSpecialBoxAccess.ordinary_get_source
+  NativeUnrSpecialBoxAccess.ordinary_star_source
+  NativeUnrSpecialBoxAccess.ordinary_arrow_source
+  NativeUnrSpecialBoxAccess.ordinary_test_source
+  NativeUnrSpecialBoxAccess.source_get
+  NativeUnrSpecialBoxAccess.source_reads
+  NativeUnrSpecialBoxAccess.physical_reads
+  NativeUnrSpecialBoxAccess.dispatch
+  NativeUnrSpecialBoxAccess.open_box_access.
