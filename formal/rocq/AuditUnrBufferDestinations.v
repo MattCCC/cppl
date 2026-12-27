@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferDestinations.
+Print Assumptions NativeUnrBufferDestinations.all_assignments
+  NativeUnrBufferDestinations.plain_fields
+  NativeUnrBufferDestinations.outside_fields
+  NativeUnrBufferDestinations.simple_site
+  NativeUnrBufferDestinations.binder_ref
+  NativeUnrBufferDestinations.variable_result
+  NativeUnrBufferDestinations.value_field_result
+  NativeUnrBufferDestinations.arrow_result
+  NativeUnrBufferDestinations.whole_destination.
