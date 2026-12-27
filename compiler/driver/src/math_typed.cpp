@@ -812,6 +812,8 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
     }
     if (selectable && !result.evidence) {
         project(select_instances(claim->statement, edge, required, false));
+        if (!result.evidence && required.tag == "all")
+            project(select_binders(claim->statement, edge, required));
         if (!result.evidence && required.tag == "and")
             project(select_instances(claim->statement, edge, required, true));
     }
