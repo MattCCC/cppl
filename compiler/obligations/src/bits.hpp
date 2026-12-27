@@ -35,7 +35,7 @@ inline constexpr std::uint64_t kMaxBitTermNodes = std::uint64_t{1} << 16U;
 
 // An upper bound on the nodes `bitwise(operation, type, lhs, rhs)` states,
 // judged from its operands before any of it is built.
-[[nodiscard]] std::uint64_t bitwise_nodes(const kernel::IntType& type, const kernel::Term& lhs,
+[[nodiscard]] std::uint64_t bitwise_nodes(BitOperation operation, const kernel::IntType& type, const kernel::Term& lhs,
                                           const kernel::Term& rhs);
 
 // An upper bound on the nodes `shifted(left, every_operand, type, value, ...)`

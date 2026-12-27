@@ -14,11 +14,13 @@
 // drawn from a fixed seed, so a failure reproduces.
 
 #include "bits.hpp"
+#include "coverage_bit_values.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
+#include "cppl/vir/expr.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -223,6 +225,59 @@ CPPL_TEST(bitwise_of_two_unknowns_is_the_host_operation_at_every_width) {
             }
         }
     }
+}
+
+// SPEC: ARITH-005, CONSTRUCT-036, CONSTRUCT-037. Compare both independent
+// lowerings, including expressions which differ in just the subtracted term.
+CPPL_TEST(bit_cancellation_requires_the_entire_intersection) {
+    using B = cppl::vir::BinaryOp;
+    using O = bits::BitOperation;
+    namespace coverage = cppl::obligations::detail::coverage_bits;
+    for (const auto& t : every_type()) {
+        const auto a = var(1);
+        const auto b = var(0);
+        CPPL_CHECK(bits::bitwise(O::Xor, t, a, a) == k::Term::literal(t, 0));
+        CPPL_CHECK(coverage::bitwise(B::BitXor, t, a, a) == k::Term::literal(t, 0));
+        if (is_signed(t))
+            continue;
+        const auto pair = bits::bitwise(O::Xor, t, a, b);
+        CPPL_CHECK(bits::bitwise(O::Xor, t, a, pair) == b);
+        CPPL_CHECK(bits::bitwise(O::Xor, t, pair, b) == a);
+        CPPL_CHECK(coverage::bitwise(B::BitXor, t, pair, a) == b);
+        CPPL_CHECK(coverage::bitwise(B::BitXor, t, b, pair) == a);
+    }
+    const k::IntType t{8, k::Signedness::Unsigned};
+    auto almost = bits::bitwise(O::Xor, t, var(1), var(0));
+    auto& rhs = std::get<k::Prim>(almost.node).arguments[1];
+    std::get<k::Prim>(rhs.node).arguments[1] = k::Term::literal(t, 0);
+    const auto still_xor = bits::bitwise(O::Xor, t, almost, var(0));
+    CPPL_CHECK(still_xor == coverage::bitwise(B::BitXor, t, almost, var(0)));
+    expect_value(evaluate(still_xor, 1, t, std::pair{Wide{1}, t}), 3, "missing intersection");
+}
+
+CPPL_TEST(bit_runs_must_be_disjoint_before_addition) {
+    using B = cppl::vir::BinaryOp;
+    using O = bits::BitOperation;
+    using P = k::PrimOp;
+    namespace coverage = cppl::obligations::detail::coverage_bits;
+    const k::IntType t{8, k::Signedness::Unsigned};
+    const auto rem = [&](unsigned index, Wide divisor) {
+        return k::Term::primitive(P::Remainder, t, {var(index), k::Term::literal(t, divisor)});
+    };
+    const auto check = [&](const k::Term& upper, const k::Term& lower, bool disjoint, Wide expected) {
+        const auto term = bits::bitwise(O::Or, t, upper, lower);
+        CPPL_CHECK(term == coverage::bitwise(B::BitOr, t, upper, lower));
+        CPPL_CHECK((std::get<k::Prim>(term.node).op == P::AddWrap) == disjoint);
+        expect_value(evaluate(term, 17, t, std::pair{Wide{7}, t}), expected, "separated runs");
+    };
+    const auto run = [&](Wide high, Wide low, unsigned index) {
+        return k::Term::primitive(P::SubWrap, t, {rem(0, high), rem(index, low)});
+    };
+    check(run(32, 8, 0), rem(1, 8), true, 23);
+    check(run(32, 8, 1), rem(1, 8), false, 15);
+    check(run(15, 8, 0), rem(1, 8), false, 7);
+    check(run(30, 5, 0), rem(1, 5), false, 15);
+    check(run(32, 4, 0), rem(1, 8), false, 23);
 }
 
 // A constant operand is a mask: the value's bits are kept, set or flipped by

@@ -142,6 +142,71 @@ Term combined(BitOperation operation, const kernel::IntType& bits, const Term& l
                  apply(PrimOp::MulWrap, bits, literal(bits, 2), std::move(both)));
 }
 
+const kernel::Prim* binary_of(const Term& term, PrimOp op, const kernel::IntType& bits) {
+    const auto* node = std::get_if<kernel::Prim>(&term.node);
+    return node && node->op == op && node->type == bits && node->arguments.size() == 2 ? node : nullptr;
+}
+
+// An unsigned remainder by a power of two lies entirely below that
+// boundary. Subtracting the same low part from a value (possibly already
+// reduced by a multiple of that power) clears all bits below it.
+bool disjoint_runs(const kernel::IntType& bits, const Term& low, const Term& high) {
+    const auto* remainder = binary_of(low, PrimOp::Remainder, bits);
+    const auto* difference = binary_of(high, PrimOp::SubWrap, bits);
+    if (!remainder || !difference)
+        return false;
+    const auto* divisor = std::get_if<kernel::Literal>(&remainder->arguments[1].node);
+    const auto* removed = binary_of(difference->arguments[1], PrimOp::Remainder, bits);
+    if (!divisor || divisor->type != bits || divisor->value <= 0 || (divisor->value & (divisor->value - 1)) != 0 ||
+        !removed || removed->arguments[1] != remainder->arguments[1])
+        return false;
+    const Term& upper = difference->arguments[0];
+    if (upper == removed->arguments[0])
+        return true;
+    const auto* reduced = binary_of(upper, PrimOp::Remainder, bits);
+    if (!reduced || reduced->arguments[0] != removed->arguments[0])
+        return false;
+    const auto* limit = std::get_if<kernel::Literal>(&reduced->arguments[1].node);
+    return limit && limit->type == bits && limit->value > 0 && limit->value % divisor->value == 0;
+}
+
+// Each of the width positions in conjoined restates both operands and
+// at most 13 other nodes. Combined repeats them once. Masked uses at
+// most two occurrences in each of at most (width + 1) / 2 runs.
+std::uint64_t expansion(const kernel::IntType& type, const Term& lhs, const Term& rhs) {
+    constexpr std::uint64_t cap = kMaxBitTermNodes + 1;
+    return (std::uint64_t{type.width} + 2) * (term_nodes(lhs, cap) + term_nodes(rhs, cap) + 18);
+}
+
+// Recognize the complete core expression of a previous unsigned XOR.
+// The sum alone says nothing about the subtracted intersection. Rebuild
+// and compare the entire tree, within the outer operation's node budget.
+const Term* cancelled(const kernel::IntType& bits, const Term& pair, const Term& other, std::uint64_t& work) {
+    const auto* outer = binary_of(pair, PrimOp::SubWrap, bits);
+    const auto* sum = outer ? binary_of(outer->arguments[0], PrimOp::AddWrap, bits) : nullptr;
+    if (!sum)
+        return nullptr;
+    const auto& a = sum->arguments[0];
+    const auto& b = sum->arguments[1];
+    const auto* survivor = a == other ? &b : b == other ? &a : nullptr;
+    if (!survivor)
+        return nullptr;
+    // Charge the full inner expansion before rebuilding it, even for
+    // near misses.
+    work += expansion(bits, a, b);
+    if (work > kMaxBitTermNodes || pair != combined(BitOperation::Xor, bits, a, b, conjoined(bits, a, b)))
+        return nullptr;
+    return survivor;
+}
+
+const Term* cancellation(const kernel::IntType& type, const Term& lhs, const Term& rhs, std::uint64_t& work) {
+    if (type.signedness != kernel::Signedness::Unsigned)
+        return nullptr;
+    if (const auto* remaining = cancelled(type, lhs, rhs, work))
+        return remaining;
+    return cancelled(type, rhs, lhs, work);
+}
+
 // The nodes of `term`, counted no further than `cap`, so that measuring an
 // operand already past the bound costs no more than the bound. The walk keeps
 // its own stack, since a term may nest deeper than the call stack should go.
@@ -256,6 +321,16 @@ Term shifted(bool left, bool every_operand, const kernel::IntType& type, const T
 Term bitwise(BitOperation operation, const kernel::IntType& type, const Term& lhs, const Term& rhs) {
     const kernel::IntType bits{type.width, kernel::Signedness::Unsigned};
     const bool reinterpreted = type.signedness == kernel::Signedness::Signed;
+    if (operation == BitOperation::Xor) {
+        if (lhs == rhs)
+            return literal(type, 0);
+        std::uint64_t work = 0;
+        if (const auto* remaining = cancellation(type, lhs, rhs, work))
+            return *remaining;
+    }
+    if (!reinterpreted && operation == BitOperation::Or &&
+        (disjoint_runs(bits, lhs, rhs) || disjoint_runs(bits, rhs, lhs)))
+        return apply(PrimOp::AddWrap, bits, lhs, rhs);
     const auto as_bits = [&](const Term& operand) {
         return reinterpreted ? Term::primitive(PrimOp::Convert, bits, {operand}) : operand;
     };
@@ -284,14 +359,16 @@ Term bitwise(BitOperation operation, const kernel::IntType& type, const Term& lh
     return reinterpreted ? Term::primitive(PrimOp::Convert, type, {std::move(result)}) : result;
 }
 
-std::uint64_t bitwise_nodes(const kernel::IntType& type, const Term& lhs, const Term& rhs) {
-    // `conjoined` restates each operand, reinterpreted at most once, in every
-    // one of the `width` positions with at most 13 nodes of its own there,
-    // `combined` restates both once more, and `masked` restates the one unknown
-    // operand at most twice in each of at most `(width + 1) / 2` runs: all
-    // within `width + 2` copies of both operands and 18 nodes per copy.
+std::uint64_t bitwise_nodes(BitOperation operation, const kernel::IntType& type, const Term& lhs, const Term& rhs) {
     constexpr std::uint64_t cap = kMaxBitTermNodes + 1;
-    return (std::uint64_t{type.width} + 2) * (nodes(lhs, cap) + nodes(rhs, cap) + 18);
+    std::uint64_t work = 0;
+    if (operation == BitOperation::Xor) {
+        if (lhs == rhs)
+            return 1;
+        if (const auto* remaining = cancellation(type, lhs, rhs, work))
+            return work + nodes(*remaining, cap);
+    }
+    return work + expansion(type, lhs, rhs);
 }
 
 std::uint64_t shift_nodes(bool left, bool every_operand, const kernel::IntType& type, const Term& value,

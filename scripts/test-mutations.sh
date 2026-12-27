@@ -1410,6 +1410,11 @@ bit-complement-greatest	compiler/obligations/src/bits.cpp	result = apply(PrimOp:
 bit-constant-fold	compiler/obligations/src/bits.cpp	return static_cast<kernel::Wide>(a | b);	return static_cast<kernel::Wide>(a ^ b);	^(unit_bit_operations_test|e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial)$
 bit-term-bound-refused	compiler/obligations/src/bits.cpp	if (stated <= kMaxBitTermNodes) {	if (stated <= kMaxBitTermNodes * 65536) {	^negative_bit_term_bound$
 bit-term-bound-cumulative	compiler/obligations/src/generate_terms.cpp	bit_nodes_ += detail::bitwise_nodes(	bit_nodes_ = detail::bitwise_nodes(	^negative_bit_term_bound$
+bit-xor-verify-tree	compiler/obligations/src/bits.cpp	pair != combined(BitOperation::Xor, bits, a, b, conjoined(bits, a, b))	pair == combined(BitOperation::Xor, bits, a, b, conjoined(bits, a, b))	^unit_bit_operations_test$
+bit-xor-cancel-other	compiler/obligations/src/bits.cpp	a == other ? &b : b == other ? &a : nullptr	a == other ? &a : b == other ? &b : nullptr	^scenario_arithmetic_exclusive_or$
+bit-disjoint-divisor	compiler/obligations/src/bits.cpp	limit->value % divisor->value == 0	limit->value % divisor->value != 0	^unit_bit_operations_test$
+bit-disjoint-source	compiler/obligations/src/bits.cpp	reduced->arguments[0] != removed->arguments[0]	reduced->arguments[0] == removed->arguments[0]	^unit_bit_operations_test$
+bit-coverage-xor-product	compiler/obligations/src/coverage_bit_values.hpp	factor->back() != and_terms(t, sum->front(), sum->back())	factor->back() == and_terms(t, sum->front(), sum->back())	^unit_bit_operations_test$
 bit-term-bound-shift-charged	compiler/obligations/src/generate_terms.cpp	bit_nodes_ += detail::shift_nodes(	bit_nodes_ += 0 * detail::shift_nodes(	^negative_bit_term_bound$
 bit-term-bound-shift-condition	compiler/obligations/src/definedness.cpp	oversized_bit_term(shift_nodes(true, binary->every_operand, integer, *shifted, *count), true)) {	oversized_bit_term(0, true)) {	^negative_bit_term_bound$
 throw-value-evaluated	compiler/obligations/src/contracts_conditions.cpp	for (const vir::Expr& operand : thrown->operands) {	for (const vir::Expr& operand : thrown->operands) { continue;	^negative_exceptions$

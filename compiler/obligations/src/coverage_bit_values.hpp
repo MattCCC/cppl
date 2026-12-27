@@ -101,9 +101,64 @@ inline Term finish_bits(Binary op, Int t, const Term& a, const Term& b, Term bot
         both = binary(Op::MulWrap, t, literal(t, 2), std::move(both));
     return binary(Op::SubWrap, t, binary(Op::AddWrap, t, a, b), std::move(both));
 }
+// Independently recover the two digit ranges from their respective
+// remainder and difference terms. Only a power-of-two split separates
+// bits, and both endpoints of the difference must use the same value.
+inline const std::vector<Term>* operands_of(const Term& x, Int t, Op op) {
+    const auto* p = std::get_if<kernel::Prim>(&x.node);
+    if (!p || p->type != t || p->op != op || p->arguments.size() != 2)
+        return nullptr;
+    return &p->arguments;
+}
+inline bool separated(Int t, const Term& upper, const Term& lower) {
+    const auto* run = operands_of(upper, t, Op::SubWrap);
+    if (!run)
+        return false;
+    const auto* base = operands_of(run->back(), t, Op::Remainder);
+    const auto* low = operands_of(lower, t, Op::Remainder);
+    if (!base || !low || low->back() != base->back())
+        return false;
+    const auto* bound = std::get_if<kernel::Literal>(&base->back().node);
+    if (!bound || bound->type != t || bound->value <= 0)
+        return false;
+    Wide divisor = bound->value;
+    while (divisor % 2 == 0)
+        divisor /= 2;
+    if (divisor != 1)
+        return false;
+    if (base->front() == run->front())
+        return true;
+    const auto* reduced = operands_of(run->front(), t, Op::Remainder);
+    if (!reduced || reduced->front() != base->front())
+        return false;
+    const auto* top = std::get_if<kernel::Literal>(&reduced->back().node);
+    return top && top->type == t && top->value > 0 && top->value % bound->value == 0;
+}
+inline std::optional<Term> undo_xor(Int t, const Term& value, const Term& key) {
+    const auto* difference = operands_of(value, t, Op::SubWrap);
+    if (!difference)
+        return std::nullopt;
+    const auto* sum = operands_of(difference->front(), t, Op::AddWrap);
+    if (!sum || (sum->front() != key && sum->back() != key))
+        return std::nullopt;
+    const auto* factor = operands_of(difference->back(), t, Op::MulWrap);
+    if (!factor || factor->front() != literal(t, 2) || factor->back() != and_terms(t, sum->front(), sum->back()))
+        return std::nullopt;
+    return sum->front() == key ? sum->back() : sum->front();
+}
 inline Term bitwise(Binary op, Int t, const Term& a, const Term& b) {
     const Int u{t.width, kernel::Signedness::Unsigned};
     const bool sign = t.signedness == kernel::Signedness::Signed;
+    if (op == Binary::BitXor && a == b)
+        return literal(t, 0);
+    if (op == Binary::BitXor && !sign) {
+        if (auto result = undo_xor(t, a, b))
+            return *result;
+        if (auto result = undo_xor(t, b, a))
+            return *result;
+    }
+    if (op == Binary::BitOr && !sign && (separated(t, a, b) || separated(t, b, a)))
+        return binary(Op::AddWrap, t, a, b);
     const auto convert = [&](const Term& x) {
         return sign ? Term::primitive(Op::Convert, u, {x}) : x;
     };
