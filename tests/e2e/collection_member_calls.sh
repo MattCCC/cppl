@@ -150,6 +150,23 @@ law repeated(@Seq<@Z> s, @N i, @N j)
     proves (s[i] != s[j]);
 CPP
 
+# A point may complete a universally guarded range. It cannot cover a gap.
+cat > "$run/point.cpp" <<'CPP'
+law join_point(@Seq<@Z> a, @Seq<@Z> b, @N n)
+    expects (size(a) == size(b) && n + 1 == size(a))
+    expects (forall (@N i) { i < n ==> a[i] == b[i] })
+    expects (a[n] == b[n])
+    proves (Eq<@Seq<@Z>>(a, b));
+CPP
+for std in c++17 c++20 c++23 c++26; do
+    proven "point-$std" -std="$std" -fsyntax-only "$run/point.cpp" "--cppl-emit-evidence=$run/point-$std.ev"
+    "$RECHECK" "$run/point-$std.ev" > "$run/point-$std.log"
+    grep -Fq '2 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 2 obligations' \
+        "$run/point-$std.log"
+done
+sed 's/n + 1/n + 2/' "$run/point.cpp" | reject gap "law 'join_point' is not proven"
+sed 's/a\[n\] == b\[n\]/a[n] == a[n]/' "$run/point.cpp" | reject other "law 'join_point' is not proven"
+
 # A read owes its bound in a conclusion as `at` does, and in a premise from
 # the clauses before it (SPEC.md CONTRACT-024).
 reject unguarded_index "law 'unguarded' is not proven" "to prove: .*i < size\(s\)" <<'CPP'

@@ -792,7 +792,7 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
                                                      operation.arguments[2], std::move(*motive), std::move(*equal),
                                                      std::move(*different));
     }
-    return std::nullopt;
+    return by_known_point(goal);
 }
 
 // Evidence for `goal` by taking cases on a selection a premise states

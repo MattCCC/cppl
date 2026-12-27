@@ -127,6 +127,47 @@ std::optional<GroundInstance> Prover::instance_of(const k::Proposition& proposit
     return instance;
 }
 
+// FORALL-001, EQ-007. A pointwise equation may have a separate proof at
+// one argument. Transport that proof only in the equal branch. The other
+// branch owes the entire goal at the original index, including every guard.
+std::optional<k::ProofTerm> Prover::by_known_point(const k::Proposition& goal) {
+    const auto* eq = std::get_if<k::Eq>(&goal.node);
+    const auto* read = eq ? std::get_if<k::Element>(&eq->lhs.node) : nullptr;
+    if (!read || read->arguments.size() != 2 || splits_.cases >= kMaxCaseSplits)
+        return std::nullopt;
+    const auto& index = read->arguments[1];
+    const k::Type type{k::kMathInteger};
+    if (!reads_at(eq->rhs, index) || k::type_of(context_, binders_, index) != type)
+        return std::nullopt;
+    const auto motive = obligations::rewrite_context(goal, index);
+    if (!motive)
+        return std::nullopt;
+    const auto known = facts();
+    std::size_t visits = 0;
+    for (const auto& fact : *known) {
+        if (++visits > 128)
+            break;
+        const auto* same = std::get_if<k::Eq>(&fact.proposition.node);
+        const auto* at = same ? std::get_if<k::Element>(&same->lhs.node) : nullptr;
+        if (!at || at->arguments.size() != 2 || at->arguments[0] != read->arguments[0])
+            continue;
+        const auto& point = at->arguments[1];
+        if (point == index || !can_instantiate(*motive, point) || k::instantiate(*motive, point) != fact.proposition)
+            continue;
+        const auto test = k::Term::primitive(k::PrimOp::Equal, k::kMathInteger, {index, point});
+        const auto here = [&]() -> std::optional<k::ProofTerm> {
+            auto proof = by_assumption(fact.proposition);
+            if (!proof)
+                return std::nullopt;
+            return k::ProofTerm::equality_elimination(
+                type, index, point, *motive, k::ProofTerm::hypothesis(k::HypothesisIndex{0}), std::move(*proof));
+        };
+        ++splits_.cases;
+        return branches(goal, test, here, [&] { return by_ground_instances(goal, &index); });
+    }
+    return std::nullopt;
+}
+
 // The instances one round supposes: of each quantified premise at the terms the
 // goal names before those the facts name, and each implication without a
 // quantifier whose guard arithmetic now decides.
