@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferFactSubject.
+Print Assumptions NativeUnrBufferFactSubject.subject_cases
+  NativeUnrBufferFactSubject.damaged_subject
+  NativeUnrBufferFactSubject.placed_subject
+  NativeUnrBufferFactSubject.subject_repair
+  NativeUnrBufferFactSubject.break_write
+  NativeUnrBufferFactSubject.reserve_requires_write.

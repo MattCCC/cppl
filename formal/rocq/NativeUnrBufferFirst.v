@@ -234,16 +234,18 @@ Definition first_break i target :=
     path x after /\ argument_form e = true /\ argument_slot i parent /\
     Lex.proof_parameter (on_path path) parent /\
     assoc "proof" env = Some (LRef (RClass C_ProofTerm) parent) /\
-    break_at i path parent G tau J t sc env e ret.
+    break_at i path parent G tau J t sc env e ret /\
+    (forall b, source_box env e (memory t) b -> fetch (memory t) b <> Some NativeKernelBoxes.empty_box) /\
+    (forall b, source_box env e (memory t) b -> opens_part (memory t) b arg).
 
 Theorem locate_break : forall i target, checking i -> owed i ->
   first_loss i target -> first_break i target.
 Proof.
   intros * Check Ow (H & sigma & j & args & k & K & s & arg & path &
     Run & [[Whole Trace] Valid] & Entry & Size & Position & Bad & Steps).
-  destruct (source_at _ _ _ _ _ _ _ Entry (Trace (on_path path) (fun _ H => H))
+  destruct (source_event _ _ _ _ _ _ _ Entry (Trace (on_path path) (fun _ H => H))
     (frames_along _ _ _ Ow Run) Size arg Position)
-    as [Good|(sc & env & e & Form & Lexical & Name & J & t & ret & (G & tau & after & At) & Source)].
+    as [Good|(sc & env & e & Form & Lexical & Name & J & t & ret & (G & tau & after & At) & Source & Nonempty & Parts)].
   - contradiction.
   - assert (Outside : forall p v, PF.supplied_by (memory t) env e p v -> ~ argument_slot i p).
     { intros p v Has Slot. destruct (supplied_result _ _ _ _ _ _ Form Has Source)
@@ -253,7 +255,7 @@ Proof.
       as (parent & Slot & Param & Proof & Loss).
     exists H,sigma,j,args,k,K,s,arg,path,G,tau,J,t,sc,env,e,ret,after,parent.
     exact (conj Run (conj Steps (conj Entry (conj Size (conj Position (conj Bad
-      (conj Whole (conj Valid (conj At (conj Form (conj Slot (conj Param (conj Proof Loss))))))))))))).
+      (conj Whole (conj Valid (conj At (conj Form (conj Slot (conj Param (conj Proof (conj Loss (conj Nonempty Parts))))))))))))))).
 Qed.
 
 Theorem reserve_break : forall i G sigma p k K s m, checking i -> owed i ->
