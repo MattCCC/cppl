@@ -170,9 +170,9 @@ Proof.
   - intros. apply source_obtains.
 Qed.
 
-(* This is the actual payload of a published check result. The ordinary
-   return of the prvalue itself does not move it. The constructor runs
-   when a client subsequently moves from that result or its value. *)
+(* A client can move from the published result or its active value.
+   NativeUnrSpecialReturn treats the earlier converting construction
+   of expected from the temporary Acceptance in check itself. *)
 Theorem publication_move : forall c result v h, publication c result v ->
   exists P n t p,
     result = RVal (wrapped true (payload P (NativeObligations.revision c) true)) /\
