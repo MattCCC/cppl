@@ -325,6 +325,9 @@ with instructions (s : stmt) : bool :=
   | SBlock a => instructions a
   | SExpr e | SBind _ _ e | SReturn (Some e) => numbers e
   | SDecl _ _ i => init_ok i
+  | SUsing _ t =>
+      if tracking_updates then match declared_like t with Some _ => true | None => false end
+      else true
   | SReturnList es => forallb numbers es
   | SIf _ first c a b => instructions first && condition_ok c && instructions a && instructions b
   | SWhile c a => condition_ok c && instructions a
@@ -342,16 +345,21 @@ with condition_ok (c : condition) : bool :=
 
 Definition checked_text (s : stmt) := check_body s (instructions s).
 
+(* A captured type alias can affect local_type just as a captured
+   function affects a call. In the assignment inspection the only
+   aliases in the checked text are deduced from objects (LTypeOf). *)
 Inductive authorized : lambda -> Prop :=
 | Captured self sc kind ps body env :
     checked_text body = true ->
-    (forall x f, assoc x env = Some (LFun f) -> inspect_code = true -> authorized f) ->
+    ((forall x f, assoc x env = Some (LFun f) -> inspect_code = true -> authorized f) /\
+     (forall x t, assoc x env = Some (LType t) -> tracking_updates = false)) ->
     authorized (Lambda self sc kind ps body env).
 
 Definition allowed f := inspect_code = true -> authorized f.
 
 Definition linked (env : links) :=
-  forall x f, assoc x env = Some (LFun f) -> allowed f.
+  (forall x f, assoc x env = Some (LFun f) -> allowed f) /\
+  (forall x t, assoc x env = Some (LType t) -> tracking_updates = false).
 
 Definition applying f (rest : Prop) :=
   if inspect_code then authorized f /\ rest else rest.
@@ -365,14 +373,14 @@ Lemma applying_rest : forall f rest, applying f rest -> rest.
 Proof. intros f rest. unfold applying. destruct inspect_code; [apply proj2|auto]. Qed.
 
 Lemma linked_empty : linked [].
-Proof. intros x f H. discriminate. Qed.
+Proof. split; intros; discriminate. Qed.
 
 Lemma linked_cons : forall x l env, linked env ->
-  (match l with LFun f => allowed f | _ => True end) -> linked ((x,l)::env).
+  (match l with LFun f => allowed f | LType _ => tracking_updates = false | _ => True end) ->
+  linked ((x,l)::env).
 Proof.
-  intros x l env E A y f. cbn [assoc]. destruct (String.eqb y x).
-  - intro H. injection H as ->. exact A.
-  - apply E.
+  intros x l env [F T] A. split; intros y u; cbn [assoc]; destruct (String.eqb y x);
+    [intro H; injection H as ->; exact A | apply F | intro H; injection H as ->; exact A | apply T].
 Qed.
 
 End Inspection.

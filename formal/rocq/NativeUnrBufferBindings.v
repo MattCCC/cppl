@@ -174,8 +174,11 @@ Proof.
   cbn [Text.lambda_program]. apply params_scope. intros ls Preserve.
   apply body_scope; [exact B|]. apply Preserve.
   assert (Outer : linked env).
-  { intros x f Lookup On. specialize (Valid On).
-    inversion Valid; subst. eauto. }
+  { destruct inspect_code eqn:On.
+    - specialize (Valid On). inversion Valid; subst. assumption.
+    - split.
+      + intros x f Lookup Eq. congruence.
+      + intros. destruct review; first [reflexivity|discriminate]. }
   destruct self; [apply linked_cons; assumption|exact Outer].
 Qed.
 

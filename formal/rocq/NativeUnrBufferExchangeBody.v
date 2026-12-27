@@ -101,8 +101,9 @@ Proof.
   assert (Keep : forall ls, linked ls -> respects (after ls)).
   { intros [|[y l] ys] Ls; [exact (Ret env Env eq_refl eq_refl)|].
     unfold after. apply Ret.
-    - apply linked_cons; [exact Env|]. destruct l; try exact I.
-      apply (Ls y). cbn [assoc]. now rewrite String.eqb_refl.
+    - apply linked_cons; [exact Env|]. destruct l as [| |f|u|]; try exact I.
+      + apply (proj1 Ls y f). cbn [assoc]. now rewrite String.eqb_refl.
+      + apply (proj2 Ls y u). cbn [assoc]. now rewrite String.eqb_refl.
     - cbn [assoc]. now rewrite Name.
     - cbn [assoc]. now rewrite SwapName. }
   pose proof (General after Plain Code Env Keep) as Good.

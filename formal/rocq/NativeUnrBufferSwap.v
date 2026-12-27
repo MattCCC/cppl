@@ -115,7 +115,7 @@ Proof.
   intros * Found Body.
   unfold exchange_body. apply body_scope.
   - exact (all_bodies _ _ _ Found Body).
-  - intros x l L On. discriminate.
+  - split; [intros x l L On; discriminate|intros; reflexivity].
   - intro r. change (scoped [] closed (give_back n r)). induction n; [exact I|exact IHn].
 Qed.
 

@@ -51,7 +51,7 @@ Lemma named_scope : forall f ts es,
 Proof.
   intros f ts es Site Args Instances sc env Env. cbn [Text.eval].
   destruct (assoc f env) as [[| | | |]|] eqn:Binding; try apply fault_scope.
-  - apply actual_scope; [exact Env|exact Args|]. intros rs ? ? Ret. apply applying_checked; [exact (Env _ _ Binding)|exact Ret].
+  - apply actual_scope; [exact Env|exact Args|]. intros rs ? ? Ret. apply applying_checked; [exact (proj1 Env _ _ Binding)|exact Ret].
   - destruct (String.eqb f "std::visit").
     + destruct es; [apply fault_scope|]. apply bind_scope; [apply (Forall_inv Args); exact Env|intro; apply visit_scope; [exact Env|exact (Forall_inv_tail Instances)]].
     + destruct (String.eqb f "std::ranges::merge").

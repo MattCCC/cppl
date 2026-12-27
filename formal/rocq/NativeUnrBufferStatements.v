@@ -353,8 +353,11 @@ Proof.
   - intros t x i _. split; [apply local_object|exact I].
   - intros t xs e _. split; [|exact I]. intros _ T kind current env k Env Ret. cbn [Text.exec_stmt].
     apply bind_scope; [apply (eval_scope e T); exact Env|intro; apply binding_scope; intros ls L; apply Ret; exact (L Env)].
-  - intros x t. split; [|exact I]. intros _ _ kind current env k Env Ret. cbn [Text.exec_stmt].
-    scope_steps ltac:(fun _ => apply Ret; apply linked_cons; [exact Env|exact I]).
+  - intros x t. split; [|exact I]. intros _ T kind current env k Env Ret. cbn [Text.exec_stmt].
+    cbn [instructions] in T. destruct (declared_like t).
+    + scope_steps ltac:(fun _ => apply Ret; apply linked_cons; [exact Env|exact I]).
+    + destruct (resolved _ _ _); [|apply fault_scope]. apply Ret, linked_cons; [exact Env|].
+      destruct tracking_updates; [discriminate|reflexivity].
   - split; [|exact I]. intros _ _ kind current env k Env Ret. apply Ret. exact Env.
   - intros o _. split; [|exact I]. intros _ T kind current env k Env Ret. apply return_scope; assumption.
   - intros es _. split; [|exact I]. intros _ T kind current env k Env Ret. destruct kind; [|apply fault_scope].

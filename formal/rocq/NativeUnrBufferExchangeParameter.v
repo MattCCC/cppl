@@ -124,7 +124,7 @@ Proof.
     apply actual_scope; [exact Links| |].
     + constructor; [exact (eval_scope (Sw.item 0) eq_refl)|].
       constructor; [exact (eval_scope (Sw.item 1) eq_refl)|constructor].
-    + intros rs K k Ret. apply applying_checked; [exact (Links _ _ Std)|exact Ret].
+    + intros rs K k Ret. apply applying_checked; [exact (proj1 Links _ _ Std)|exact Ret].
   - intros K k Ret. destruct (ordinary_operands sc env) as [_ Untabled].
     assert (Ordinary : declared_class marks sc "operands" = None).
     { destruct (declared_class _ _ _) as [c|] eqn:D; [|reflexivity].
