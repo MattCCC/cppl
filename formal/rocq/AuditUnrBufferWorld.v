@@ -1,5 +1,7 @@
 From CppL Require NativeUnrBufferVisible NativeUnrBufferPreceding NativeUnrBufferWorld.
-Print Assumptions NativeUnrBufferVisible.valid_pair
+Print Assumptions NativeUnrBufferVisible.link_later
+  NativeUnrBufferVisible.link_set
+  NativeUnrBufferVisible.valid_pair
   NativeUnrBufferVisible.valid_get
   NativeUnrBufferVisible.inside_nodes
   NativeUnrBufferVisible.valid_incoming
@@ -38,9 +40,12 @@ Print Assumptions NativeUnrBufferWorld.sound_step
   NativeUnrBufferWorld.clients_on_heap
   NativeUnrBufferWorld.stays_from_heap
   NativeUnrBufferWorld.after_heap
+  NativeUnrBufferWorld.checked_operands
   NativeUnrBufferWorld.rights_exclude
+  NativeUnrBufferWorld.access_by_contradiction
   NativeUnrBufferWorld.rights_access
   NativeUnrBufferWorld.count_at_load
+  NativeUnrBufferWorld.space_by_contradiction
   NativeUnrBufferWorld.rights_space
   NativeUnrBufferWorld.stays_operands
   NativeUnrBufferWorld.after_operands.

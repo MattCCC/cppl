@@ -62,10 +62,13 @@ Proof.
     intros a Lt. split; [|trivial]. intros [<-|Old]; [exact (False_rect _ (Nat.lt_irrefl _ Lt))|exact Old].
 Qed.
 
+Section Links.
+Context {policy : link_policy}.
+
 Lemma valid_later : forall i W W' v, O.later W W' -> valid i W v -> valid i W' v.
 Proof.
   intros * Step Before x InV. destruct (Before x InV) as [Refs Rest].
-  exact (conj (O.refs_later _ _ _ Step Refs) Rest).
+  exact (conj (link_later _ _ _ Step Refs) Rest).
 Qed.
 
 Lemma heap_later : forall i W W' M, O.later W W' -> visible_heap i W M -> visible_heap i W' M.
@@ -218,11 +221,20 @@ Definition operand_rights i W c :=
   | _ => True
   end.
 
-Definition client_operands := forall i G sigma c K s, checking i -> owed i ->
+Definition clients_meet (rule : invocation -> O.world -> command -> Prop) := forall i G sigma c K s, checking i -> owed i ->
   NativeUnrKernelMembers.fit (environment i) -> led i G (sigma,Running c K s) ->
   visible_heap i (now G s) (memory s) -> boundary i (memory s) ->
   accounts (listed G) G -> NativeUnrBufferTags.tagged (listed G) (memory s) ->
-  operand_rights i (now G s) c.
+  rule i (now G s) c.
+
+Definition client_operands := clients_meet operand_rights.
+
+(* A contradiction at an actual access, or a failed boolean capacity
+   test, suffices. No decidability of the source of a place is needed. *)
+Definition no_bad_operand := clients_meet (fun i W c => ~ ~ operand_rights i W c).
+
+Lemma checked_operands : client_operands -> no_bad_operand.
+Proof. intros Check i G sigma c K s C Owed Fit Run Heap Slots A T Bad. exact (Bad (Check _ _ _ _ _ _ C Owed Fit Run Heap Slots A T)). Qed.
 
 Lemma rights_exclude : forall i G s c p, operand_rights i (now G s) c ->
   reads_writes c p -> In (root p) (O.objects G) -> False.
@@ -233,13 +245,16 @@ Proof.
   - cbn [reads_writes] in RW. subst. exact (proj2 Rights Held).
 Qed.
 
-Theorem rights_access : value_sites -> client_operands -> client_access.
+Lemma access_by_contradiction : value_sites -> no_bad_operand -> client_access.
 Proof.
   intros Sites Rights i G sigma c K s p Check Ow Fit Run A T RW Live Done.
   destruct (heap_with_boundary Sites _ _ _ Check Ow Fit Run) as [Heap Slots].
-  refine (rights_exclude i G s c p (Rights _ _ _ _ _ _ Check Ow Fit Run _ Slots A T) RW (proj1 Live)).
+  refine (Rights _ _ _ _ _ _ Check Ow Fit Run _ Slots A T (fun H => rights_exclude i G s c p H RW (proj1 Live))).
   destruct c; try contradiction; exact Heap.
 Qed.
+
+Theorem rights_access : value_sites -> client_operands -> client_access.
+Proof. intros V A. exact (access_by_contradiction V (checked_operands A)). Qed.
 
 Lemma count_at_load : forall i W M q w, visible_heap i W M -> boundary i M ->
   visible i (NativeCxxValue.member q F_facts) ->
@@ -250,15 +265,19 @@ Proof.
   - exact (Slots _ _ Under Get (NativeCxxValue.path q) eq_refl).
 Qed.
 
-Theorem rights_space : value_sites -> client_operands -> unlocated_counts.
+Lemma space_by_contradiction : value_sites -> no_bad_operand -> unlocated_counts.
 Proof.
   intros Sites Rights i G sigma p k K s q v m xs Check Ow Fit Run A T _ _ _ _ _ _ _.
   destruct (reserve_last _ _ _ _ _ _ _ Ow Run) as (b & w & read & r & z & At & Read & Count & Eq & _).
   injection Eq as R Z. apply Nat2Z.inj in Z. subst r z.
   destruct (heap_with_boundary Sites _ _ _ Check Ow Fit At) as [Heap Slots].
-  pose proof (Rights _ _ _ _ _ _ Check Ow Fit At Heap Slots A T) as Right.
-  exact (count_at_load i (now G s) _ _ _ Heap Slots (proj1 Right) Read m Count).
+  destruct (NativeUnrKernelMembers.roomy _ _ _) eqn:Room; [reflexivity|].
+  exfalso. apply (Rights _ _ _ _ _ _ Check Ow Fit At Heap Slots A T). intro Right.
+  rewrite (count_at_load i (now G s) _ _ _ Heap Slots (proj1 Right) Read m Count) in Room. discriminate.
 Qed.
+
+Theorem rights_space : value_sites -> client_operands -> unlocated_counts.
+Proof. intros V A. exact (space_by_contradiction V (checked_operands A)). Qed.
 
 Theorem stays_operands : value_sites -> client_operands -> stays.
 Proof.
@@ -267,3 +286,4 @@ Qed.
 
 Theorem after_operands : value_sites -> client_operands -> m7 host.
 Proof. intros V A. exact (after_closures (stays_operands V A)). Qed.
+End Links.

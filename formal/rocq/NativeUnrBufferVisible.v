@@ -26,13 +26,47 @@ Definition fits_count i v := forall m, size_of v = Some m ->
   NativeUnrKernelMembers.roomy (environment i) (RClass C_Proposition)
     (convert (KU 64) (Z.of_nat m)) = true.
 
+(* The ordinary view records the places that can be read. The second
+   view additionally tracks the destinations of stored reference members
+   and iterators. Neither a raw pointer nor a span grants write access. *)
+Inductive link_policy := ReadLinks | WriteLinks.
+Existing Class link_policy.
+#[global] Instance ordinary_links : link_policy | 100 := ReadLinks.
+
+Section Links.
+Context {policy : link_policy}.
+
+Definition link_right W v :=
+  match policy with
+  | ReadLinks => O.refs W v
+  | WriteLinks =>
+      match v with
+      | VRef _ | VIter _ _ => O.frees W v
+      | _ => O.refs W v
+      end
+  end.
+
+Lemma link_later : forall W W' v, O.later W W' -> link_right W v -> link_right W' v.
+Proof.
+  intros * Step. unfold link_right. destruct policy; [exact (O.refs_later _ _ _ Step)|].
+  destruct v; first [apply (O.refs_later _ _ _ Step) | apply (O.frees_later _ _ _ Step)].
+Qed.
+
+Lemma link_set : forall W st w v u, step_set st w v = Some u ->
+  link_right W v -> link_right W u.
+Proof.
+  intros * Put H. unfold link_right in *. destruct policy; [exact (O.refs_set _ _ _ _ _ Put H)|].
+  pose proof (proj1 (O.step_set_nodes _ _ _ _ Put)) as Alike.
+  destruct u; first [exact I|exact (match Alike with end)].
+Qed.
+
 Definition valid_node i W v :=
-  O.refs W v /\ points i v /\
+  link_right W v /\ points i v /\
     forall w, step_get (PField F_facts) v = Some w -> fits_count i w.
 Definition valid i W := O.every (valid_node i W).
 
 Lemma valid_pair : forall i W a b, valid_node i W (VPair a b).
-Proof. intros. split; [exact I|]. split; [exact I|]. intros w G. discriminate. Qed.
+Proof. intros. split; [unfold link_right; destruct policy; exact I|]. split; [exact I|]. intros w G. discriminate. Qed.
 
 Lemma valid_get : forall i W path v x, valid i W v -> path_get path v = Some x -> valid i W x.
 Proof. intros. eapply O.every_path_get; [apply valid_pair|eassumption|assumption]. Qed.
@@ -60,7 +94,9 @@ Lemma valid_incoming : forall i W v, incoming i v -> valid i W v.
 Proof.
   intros i W v [Tree Sizes] x InX. pose proof (Tree _ InX) as T.
   split; [|split].
-  - exact (proj1 (proj1 (incoming_strict i v W (conj Tree Sizes))) _ InX).
+  - unfold link_right. destruct policy; [exact (proj1 (proj1 (incoming_strict i v W (conj Tree Sizes))) _ InX)|].
+    destruct x; try exact I; try contradiction.
+    match goal with o : option place |- _ => destruct o; [contradiction|exact I] end.
   - destruct x; try exact I; try contradiction.
     match goal with o : option place |- _ => destruct o; [contradiction|exact I] end.
   - intros w Get m. exact (incoming_room _ _ _ m
@@ -81,7 +117,7 @@ Proof.
   intros * Put V A Fits x Here.
   destruct (proj2 (O.step_set_nodes _ _ _ _ Put) x Here) as [<-|Both].
   - destruct (V v (O.nodes_self _)) as [Refs [_ Field]].
-    split; [exact (O.refs_set _ _ _ _ _ Put Refs)|].
+    split; [exact (link_set _ _ _ _ _ Put Refs)|].
     split; [exact (points_set _ _ _ _ _ Put)|]. intros z Get.
     destruct (step_same (PField F_facts) st) eqn:S.
     + apply step_same_iff in S. subst st. rewrite (selector_readback _ _ _ _ Put) in Get.
@@ -270,3 +306,4 @@ Proof.
   - exact (NativeUnrBufferTags.preserve_release _ _ _ _ _ New Drop).
   - exact (inputs_release _ _ _ _ _ Check Ow Bound Args Drop).
 Qed.
+End Links.

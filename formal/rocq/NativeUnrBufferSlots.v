@@ -15,6 +15,9 @@ Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
 
+Section Links.
+Context {policy : link_policy}.
+
 Lemma valid_written : forall i W p v, valid i W v -> valid i W (path_written p v).
 Proof.
   intros i W p v Good. induction p as [|st tail IH] using rev_ind; [exact Good|].
@@ -101,3 +104,4 @@ Proof.
   intros * Old Put A Leaf. refine (inputs_written _ _ _ _ _ _ _ Old Put _).
   intros * Write. exact (count_overlap _ _ _ _ _ _ Write A Leaf).
 Qed.
+End Links.
