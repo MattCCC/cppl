@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferAccessReceive.
+Print Assumptions NativeUnrBufferAccessReceive.validation_found
+  NativeUnrBufferAccessReceive.validation_parameters
+  NativeUnrBufferAccessReceive.validation_program
+  NativeUnrBufferAccessReceive.fresh_at_depth
+  NativeUnrBufferAccessReceive.validator_roles
+  NativeUnrBufferAccessReceive.validator_parameters
+  NativeUnrBufferAccessReceive.heap_anchor
+  NativeUnrBufferAccessReceive.heap_reference
+  NativeUnrBufferAccessReceive.receive_generated.
