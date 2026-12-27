@@ -187,7 +187,7 @@ Theorem move_return : forall i origin a pending D m slot gen vt cq gq t w s x y 
   let u := quotient w s x y in
   variable_budget vt (S r) -> NativeKernelLinearValues.key_fits (w,s,u) ->
   new_entry i origin a pending D m slot gen vt cq gq t w s x y r ->
-  exit_early i origin \/
+  client_exit i origin \/
   moved i origin a pending D m slot gen vt cq gq t w s x y r C op part resume stack.
 Proof.
   intros * Budget Good
@@ -207,7 +207,7 @@ Proof.
       es & tau & held & g' & final & vt' & physical & version & _ & _ & _ & _ & _ & Le & _ & _ & Change &
       _ & Steps & Equal & _ & Back & Size & More).
   destruct answer as [v|err].
-  2: { left. left. do 6 eexists. exact (proj1 Back). }
+  2: { left. eapply client_thrown; [exact (proj1 Back)|exact (proj1 (proj2 Back))]. }
   right. exists (memory (blocks final)),(next (blocks final)),vt'.
   split; [exact (Size v eq_refl)|]. split.
   - destruct More as [(_ & -> & _)|(pos & _ & _ & Rows & _)].
@@ -353,7 +353,7 @@ Theorem registration_emplace : forall i origin pre base sigma own h M n K a idx 
   registration_response i origin pre base sigma own h M n K a idx addr frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y fuel
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ->
-  exit_early i origin \/ full_at i origin \/
+  client_exit i origin \/ full_at i origin \/
   exists D' m' vt',
     rows vt' <> [] /\
     ((D' = D /\ m' = m /\ vt' = vt) \/

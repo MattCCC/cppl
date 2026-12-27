@@ -19,7 +19,8 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTableInsertCalls NativeUnrTableParked NativeUnrTableSites NativeUnrTableCode NativeUnrTableTurns.
 From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees
   NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferEvidence NativeKernelLinearRanges
-  NativeCxxOrderBridge NativeCxxOperands NativeKernelLinearMembers NativeKernelProjectionApart.
+  NativeCxxOrderBridge NativeCxxOperands NativeKernelLinearMembers NativeKernelProjectionApart
+  NativeUnrBufferFuel NativeUnrBufferUnwind NativeUnrCalls NativeUnrRun NativeCxxInteger.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -103,6 +104,277 @@ Proof.
   all: eapply pass_peek; [exact Builder|reflexivity|apply resting].
 Qed.
 
+Local Abbreviation fuel_place a := (NativeCxxValue.member (at_cell a) F_fuel_).
+Local Abbreviation frame_heap a M n := (memory (frame_at a M n true)).
+Local Ltac start_command :=
+  lazymatch goal with |- passage _ _ (Running ?cmd _ _) _ =>
+    let c := eval hnf in cmd in change cmd with c end.
+Local Ltac advance :=
+  refine (pass_control _ _ _ _ _ _ _ _);
+    [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity|].
+
+Definition close_frame n k :=
+  Invoke 25 [RLoc (at_cell (S n))] k.
+
+(* Compute the actual unsigned increment even when only a counter
+   read is known. The Builder bound identifies its mathematical value. *)
+Definition raised_fuel r :=
+  let sum := (NativeCxxInteger.convert (KU 32) (Z.of_nat r) + 1)%Z in
+  VInt (KU 32) (NativeCxxInteger.convert (KU 32)
+    (if NativeCxxInteger.in_kind (KU 32) sum then sum else NativeCxxInteger.modular 32 sum)).
+
+Lemma fuel_restored : forall r, (Z.of_nat (S r) < 4294967296)%Z -> raised_fuel r = V_index (S r).
+Proof.
+  intros * Range. unfold raised_fuel.
+  assert (Fits : NativeCxxInteger.in_kind (KU 32) (Z.of_nat r) = true).
+  { apply NativeCxxLogic.in_range. change (0 <= Z.of_nat r <= 4294967295)%Z. lia. }
+  assert (Fits' : NativeCxxInteger.in_kind (KU 32) (Z.of_nat (S r)) = true).
+  { apply NativeCxxLogic.in_range. change (0 <= Z.of_nat (S r) <= 4294967295)%Z. lia. }
+  rewrite (NativeCxxInteger.convert_in_kind _ _ Fits).
+  rewrite Z.add_1_r, <- Nat2Z.inj_succ, Fits'. apply f_equal.
+  exact (NativeCxxInteger.convert_in_kind _ _ Fits').
+Qed.
+
+Lemma level_raise : forall a M r,
+  NativeKernelLinear.level_at M a r ->
+  exists N, assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N.
+Proof.
+  intros * Read. eapply NativeKernelLinearRanges.assign_fetched with (v := V_index r).
+  - repeat constructor.
+  - exact Read.
+Qed.
+
+Lemma release_fuel : forall E a M n N r f k K,
+  a < n -> NativeKernelLinear.level_at M a r ->
+  assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
+  passage E [] (Running (close_frame n k) K (State (frame_heap a M n) f))
+    (Running (k (RVal VUnit)) K (State (frame_heap a N n) f)).
+Proof.
+  intros * Low Read Put.
+  change (fetch M (NativeKernelLinearRanges.fuel_place a) = Some (V_index r)) in Read.
+  unfold close_frame. apply pass_invoke; [reflexivity|].
+  pose proof (NativeUnrBufferFuel.fuel_body (at_cell (S n))) as Enter.
+  rewrite NativeUnrCalls.same_entered in Enter. rewrite Enter. clear Enter. advance.
+  start_command. eapply pass_inside_load.
+  { unfold fetch. cbn [frame_at born memory next root NativeUnrBufferFuel.entered_flag at_cell member lookup].
+    rewrite Nat.eqb_refl. reflexivity. }
+  { reflexivity. }
+  { discriminate. }
+  start_command. eapply pass_peek.
+  { unfold fetch. cbn [frame_at born memory next root at_cell member lookup].
+    rewrite Nat.eqb_refl. reflexivity. }
+  { reflexivity. }
+  start_command. eapply pass_inside_load.
+  { cbn [frame_at born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Read|change (a <> S n); lia]. }
+  { reflexivity. }
+  { discriminate. }
+  start_command. eapply pass_peek.
+  { cbn [frame_at born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Read|change (a <> S n); lia]. }
+  { reflexivity. }
+  start_command. change (if (32 <=? 32)%Z then KU 32 else KI 32) with (KU 32).
+  cbn [is_scalar].
+  destruct (NativeUnrBufferUnwind.parent_read M (fuel_place a) F_remaining_ _ Read) as (fuel & Here & _).
+  destruct (NativeUnrBufferUnwind.parent_read _ _ _ _ Here) as (parent & Obj & Field).
+  eapply pass_write.
+  { cbn [frame_at born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Obj|change (a <> S n); lia]. }
+  { destruct parent; reflexivity || discriminate Field. }
+  { cbn [frame_at born memory next]. apply NativeCxxLogic.assign_there;
+      [change (a <> S n); lia|exact Put]. }
+  start_command. advance. advance. apply resting.
+Qed.
+
+Definition satisfied_guard a p n rest :=
+  let q := at_cell (quotient_cell (S (S n))) in
+  let code := guard_branch (SBlock (SReturnList [])) SSkip (SSeq variable_declaration rest) in
+  tail_at a p (at_cell (S n)) (RClass 9%positive) code (exit_scope n) q true.
+
+Lemma passed_guard : forall E a M n N r f p rest k K value,
+  a < n -> NativeKernelLinear.level_at M a r ->
+  assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
+  let q := quotient_cell (S (S n)) in
+  let L := (q,Cell 0 value) :: frame_heap a M n in
+  passage E [] (Running (satisfied_guard a p n rest) (Automatic q :: division_stack n k K) (State L f))
+    (Running (k (accepted VUnit)) K (State N f)).
+Proof.
+  intros * Low Read Put q L.
+  start_command. unfold L. apply pass_leave. unfold division_stack. start_command. advance.
+  advance. unfold close_scope.
+  refine (passage_join E [] _ _ [] _ (release_fuel E a M n N r f _ _ Low Read Put) _).
+  advance. unfold frame_at. cbn [born memory next]. apply pass_leave.
+  start_command. advance. apply resting.
+Qed.
+
+Lemma release_raised : forall E a M n N r f k K e,
+  a < n -> NativeKernelLinear.level_at M a r ->
+  assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
+  passage E [] (Unwound e (division_stack n k K) (State (frame_heap a M n) f))
+    (Unwound e K (State N f)).
+Proof.
+  intros * Low Read Put. unfold division_stack.
+  refine (crossing E _ (Action Destroy) _ _ [] _ _ _); [exact I|intros; reflexivity|].
+  refine (passage_join E [] _ _ [] _ (release_fuel E a M n N r f _ _ Low Read Put) _).
+  refine (crossing E _ (Action Destroy) _ _ [] _ _ _).
+  - split; [reflexivity|intros; exact (conj I eq_refl)].
+  - intros; reflexivity.
+  - unfold frame_at. cbn [born memory next]. apply pass_drop.
+    refine (crossing E _ (Action Unwind) _ _ [] _ _ _); [exact I|intros; reflexivity|apply resting].
+Qed.
+
+Lemma response_progress : forall i origin pre base sigma own h c K M n prior k F u r cost,
+  let start := (sigma,ends c K (State M n) prior) in
+  let initial := response_point (actual i) sigma own h c K prior 0 in
+  let next := ends k F u r in
+  through_call i origin (table_reply i base) pre start ->
+  client_at i initial start ->
+  passage (actual i) cost (snd start) next ->
+  exists es events final,
+    requests es = cost /\ requests events = cost /\
+    host_walk initial events (response_point (actual i) sigma own final k F r 0) /\
+    through_call i origin (table_reply i base) (pre ++ es) (sigma,next) /\
+    client_at i (response_point (actual i) sigma own final k F r 0) (sigma,next).
+Proof.
+  intros * Before At Text.
+  pose proof (projected_view i sigma c K own h M n prior At) as View.
+  unfold initial,start in *. destruct prior.
+  all: destruct At as ((_ & Seen) & (G & Lead & Accounts & Tags) & _).
+  all: assert (Tidy : NativeUnrBufferHost.tidy (actual i) own h) by (inversion Seen; assumption).
+  all: assert (Earlier : forall a, own a = true -> a < n)
+    by (change (forall a, own a = true -> a < NativeCxxValue.next (State M n));
+        rewrite <- View; exact (proj2 Tidy)).
+  all: assert (Alive : live_client next) by (unfold next; destruct r; exact I).
+  all: destruct (Text base) as (es & Steps & Price).
+  all: destruct (trace_grants i base _ _ _ Steps Alive own G sigma Lead Accounts Tags Earlier)
+    as (J & Reached & Charged).
+  all: destruct (Text (turn (actual i))) as (events & Run & Paid).
+  all: replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Run
+    by (generalize (actual i); intros []; reflexivity).
+  all: destruct (replayed _ _ _ _ Run Alive sigma own h Seen Tags)
+    as (final & Walk & _ & Visible & Marked).
+  all: exists es,events,final; split; [exact Price|]; split; [exact Paid|];
+    split; [unfold next in Walk; destruct r; exact Walk|].
+  all: split; [apply keep_course;
+    [eapply course_app; [exact (proj1 Before)|exact (trace_course _ _ _ _ _ Steps sigma)]|
+     unfold next; destruct r; intros [Bad|Bad]; discriminate]|].
+  all: unfold next in *; destruct r; refine (conj (conj eq_refl Visible) (conj _ I));
+         exists J; exact (conj Reached (conj Charged Marked)).
+Qed.
+
+(* The source may stop at a diagnostic constructor. A thrown result
+   keeps the matching physical client, including its pending stack. *)
+Definition client_exit i origin :=
+  (exists plan history sigma own h K s e,
+     let target := (sigma,Unwound e K s) in
+     through_call i origin (table_reply i plan) history target /\
+     client_at i (actual i,(sigma,NativeUnrBufferHost.PUnwound e K own h)) target) \/
+  (exists plan es sigma K s fail own h,
+     let code := report_limit fail in
+     let target := (sigma,Running code K s) in
+     through_call i origin (table_reply i plan) es target /\
+     client_at i (at_host i sigma own h code K) target).
+
+Lemma client_thrown : forall i origin plan history sigma K s e own h,
+  let target := (sigma,Unwound e K s) in
+  through_call i origin (table_reply i plan) history target ->
+  client_at i (actual i,(sigma,NativeUnrBufferHost.PUnwound e K own h)) target ->
+  client_exit i origin.
+Proof.
+  intros * Run At. left. exists plan,history,sigma,own,h,K,s,e. exact (conj Run At).
+Qed.
+
+Lemma prior_exit : forall i origin, client_exit i origin -> exit_early i origin.
+Proof.
+  intros * [(plan & history & sigma & own & h & K & s & e & Run & _)|Limit]; [|now right].
+  left. exists plan,history,sigma,K,s,e. exact Run.
+Qed.
+
+Lemma unwind_exit : forall i origin plan history sigma K M f e own h F u,
+  let target := (sigma,Unwound e K (State M f)) in
+  through_call i origin (table_reply i plan) history target ->
+  client_at i (actual i,(sigma,NativeUnrBufferHost.PUnwound e K own h)) target ->
+  passage (actual i) [] (snd target) (Unwound e F u) ->
+  client_exit i origin.
+Proof.
+  intros * Run At Go.
+  destruct (response_progress i origin history plan sigma own h Return K M f (Thrown e)
+    Return F u (Thrown e) [] Run At Go) as (es & events & final & _ & _ & _ & Joined & End).
+  eapply client_thrown; [exact Joined|exact End].
+Qed.
+
+Lemma discarded_argument : forall i origin plan history sigma own h k call K a M n r f w s e,
+  let c := S (S n) in let L := argument_heap (frame_heap a M n) c w s in
+  let F := arg_stack c call (division_stack n k K) in
+  let target := (sigma,Unwound e F (State L f)) in
+  a < n -> NativeKernelLinear.level_at M a r ->
+  through_call i origin (table_reply i plan) history target ->
+  client_at i (actual i,(sigma,NativeUnrBufferHost.PUnwound e F own h)) target ->
+  client_exit i origin.
+Proof.
+  intros * Low Read Run At. destruct (level_raise _ _ _ Read) as [N Put].
+  eapply unwind_exit with (F := K) (u := State N f); [exact Run|exact At|].
+  unfold target,F,L,arg_stack,argument_heap. cbn [snd]. apply pass_drop, pass_drop.
+  refine (crossing _ _ (Action Unwind) _ _ [] _ _ _); [exact I|intros; reflexivity|].
+  exact (release_raised _ _ _ _ _ _ _ _ _ _ Low Read Put).
+Qed.
+
+Lemma discarded_value : forall i origin plan history sigma own h k K a M n r f q v e,
+  let L := (q,Cell 0 v) :: frame_heap a M n in
+  let F := Automatic q :: division_stack n k K in
+  let target := (sigma,Unwound e F (State L f)) in
+  a < n -> NativeKernelLinear.level_at M a r ->
+  through_call i origin (table_reply i plan) history target ->
+  client_at i (actual i,(sigma,NativeUnrBufferHost.PUnwound e F own h)) target ->
+  client_exit i origin.
+Proof.
+  intros * Low Read Run At. destruct (level_raise _ _ _ Read) as [N Put].
+  eapply unwind_exit with (F := K) (u := State N f); [exact Run|exact At|].
+  unfold target,F,L. cbn [snd]. apply pass_drop.
+  exact (release_raised _ _ _ _ _ _ _ _ _ _ Low Read Put).
+Qed.
+
+Lemma refused_map : forall E t row p M g res d ns t' N g' b f e,
+  division_change E t row p M g res d ns t' N g' b f (Thrown e) -> N = M.
+Proof.
+  intros E t row p M g [[j [|]]|err] d ns t' N g' b f e Change.
+  - destruct Change as (_ & _ & _ & Bad & _). discriminate.
+  - destruct Change as (_ & _ & Change).
+    destruct (serve E d 0 [Row (i_key T_divisions) (i_value T_divisions)]).
+    + destruct Change as (_ & _ & _ & Same & _). exact Same.
+    + destruct Change as (_ & Bad & _). discriminate.
+  - destruct Change as (_ & _ & _ & _ & _ & Same & _). exact Same.
+Qed.
+
+Lemma plain_sibling : forall p q M b v N,
+  version p = None -> root q = root p ->
+  NativeKernelProjectionApart.divergent (NativeCxxValue.path q) (NativeCxxValue.path p) = true ->
+  assign b M q v = Some N -> fetch N p = fetch M p.
+Proof.
+  intros * Plain Root Apart Put. unfold assign in Put. unfold fetch. rewrite <- Root.
+  destruct (lookup _ M) as [cl|] eqn:Here; [|discriminate].
+  destruct (current _ cl); [|discriminate].
+  destruct (path_set _ _ _) as [w|] eqn:At; [|discriminate].
+  injection Put as <-. rewrite (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Here).
+  unfold current. rewrite Plain.
+  exact (NativeKernelProjectionApart.path_write_frame _ _ _ _ At _ Apart).
+Qed.
+
+(* Inserting the division changes the Builder below both temporaries.
+   The same fuel counter is available if the recursive copy then fails. *)
+Lemma inserted_frame : forall a M n r q v value N,
+  a < n -> a <> q -> NativeKernelLinear.level_at M a r ->
+  assign true ((q,Cell 0 v) :: frame_heap a M n) (divisions_field a) value = Some N ->
+  exists L, N = (q,Cell 0 v) :: frame_heap a L n /\ NativeKernelLinear.level_at L a r.
+Proof.
+  intros * Low Away Read Write.
+  destruct (NativeKernelLinearRanges.assign_below _ q _ _ (divisions_field a) _ _ Away Write) as (P & Put & ->).
+  unfold frame_at in Put. cbn [born memory next] in Put.
+  destruct (NativeKernelLinearRanges.assign_below _ (S n) _ _ (divisions_field a) _ _
+    ltac:(change (a <> S n); lia) Put) as (L & Store & ->).
+  exists L. split; [reflexivity|].
+  change (fetch L (NativeKernelLinearRanges.fuel_place a) = Some (V_index r)).
+  rewrite (plain_sibling (NativeKernelLinearRanges.fuel_place a) (divisions_field a) _ _ _ _
+    eq_refl eq_refl eq_refl Store). exact Read.
+Qed.
+
 Lemma client_progress : forall i origin pre base sigma own h c K M n k F u r cost,
   let start := (sigma,Running c K (State M n)) in
   let next := ends k F u r in
@@ -116,29 +388,8 @@ Lemma client_progress : forall i origin pre base sigma own h c K M n k F u r cos
     client_at i (response_point (actual i) sigma own final k F r 0) (sigma,next).
 Proof.
   intros * Before At Text.
-  pose proof (projected_view i sigma (fun _ => c) K own h M n (Normal (RVal VUnit)) At) as View.
-  destruct At as ((_ & Seen) & (G & Lead & Accounts & Tags) & _).
-  assert (Tidy : NativeUnrBufferHost.tidy (actual i) own h) by (inversion Seen; assumption).
-  assert (Earlier : forall a, own a = true -> a < n).
-  { change (forall a, own a = true -> a < NativeCxxValue.next (State M n)).
-    rewrite <- View. exact (proj2 Tidy). }
-  assert (Alive : live_client next) by (unfold next; destruct r; exact I).
-  destruct (Text base) as (es & Steps & Price).
-  destruct (trace_grants i base _ _ _ Steps Alive own G sigma Lead Accounts Tags Earlier)
-    as (J & Reached & Charged).
-  destruct (Text (turn (actual i))) as (events & Run & Paid).
-  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Run
-    by (generalize (actual i); intros []; reflexivity).
-  destruct (replayed _ _ _ _ Run Alive sigma own h Seen Tags)
-    as (final & Walk & _ & Visible & Marked).
-  exists es,events,final. split; [exact Price|]. split; [exact Paid|]. split.
-  - unfold next in Walk. destruct r; exact Walk.
-  - split.
-    + apply keep_course.
-      * eapply course_app; [exact (proj1 Before)|exact (trace_course _ _ _ _ _ Steps sigma)].
-      * unfold next. destruct r; intros [Bad|Bad]; discriminate.
-    + unfold next in *. destruct r; refine (conj (conj eq_refl Visible) (conj _ I));
-        exists J; exact (conj Reached (conj Charged Marked)).
+  exact (response_progress i origin pre base sigma own h (fun _ => c) K M n
+    (Normal (RVal VUnit)) k F u r cost Before At Text).
 Qed.
 
 Lemma recursive_client : forall i origin pre base sigma own h c K M n k w s x y,
@@ -218,8 +469,6 @@ Qed.
 
 (* The live Builder may have changed variable and division maps.
    Only the nested assignment to fuel_.remaining_ consumes a level. *)
-Local Abbreviation fuel_place a := (NativeCxxValue.member (at_cell a) F_fuel_).
-
 Lemma level_read : forall a M r N,
   fetch M (fuel_place a) = Some (enc_fuel r) ->
   took_level a M r N ->
@@ -250,18 +499,13 @@ Lemma fuel_sibling : forall a q M b v N,
     (NativeCxxValue.path (fuel_place a)) = true ->
   assign b M q v = Some N -> fetch N (fuel_place a) = fetch M (fuel_place a).
 Proof.
-  intros * Root Apart Put. unfold assign in Put. unfold fetch.
-  change (root (fuel_place a)) with a. rewrite <- Root.
-  destruct (lookup _ M) as [cl|] eqn:Here; [|discriminate].
-  destruct (current _ cl); [|discriminate].
-  destruct (path_set _ _ _) as [w|] eqn:At; [|discriminate].
-  injection Put as <-. rewrite (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Here).
-  exact (NativeKernelProjectionApart.path_write_frame _ _ _ _ At _ Apart).
+  intros * Root Apart Put.
+  exact (plain_sibling (fuel_place a) q _ _ _ _ eq_refl Root Apart Put).
 Qed.
 
 Definition debit a M r N :=
   fetch M (fuel_place a) = Some (enc_fuel r) ->
-  fetch N (fuel_place a) = Some (enc_fuel (Nat.pred r)).
+  fetch N (fuel_place a) = Some (enc_fuel (Nat.pred r)) /\ 0 < r.
 
 (* A fresh division goes back into Builder::variable with its actual
    typed quotient. A hit takes the empty return. Both paths retain
@@ -270,7 +514,7 @@ Definition debit a M r N :=
    input heap. The earlier projections can still forget that fact. *)
 Definition division_reached i origin a pending D m slot_id root_id vt cq gq tree w s x y
     (balance : list (nat * cell) -> Prop) :=
-  exit_early i origin \/
+  client_exit i origin \/
   exists plan history sigma own h k K M f p n t' dt' g A B method j cmd rest fields,
     let q := at_cell (quotient_cell (S (S n))) in
     let stack := Automatic (root q) :: division_stack n k K in
@@ -286,7 +530,8 @@ Definition division_reached i origin a pending D m slot_id root_id vt cq gq tree
     root p <> a /\ balance M /\
     kernel_function 449 = Some (division_method
       (guard_stmt (SBlock (SReturnList [])) SSkip (SSeq variable_declaration rest))) /\
-    ((t' = tree /\ cmd = tail_at a p (at_cell (S n)) (RClass 9%positive) code (exit_scope n) q true) \/
+    ((t' = tree /\ cmd = tail_at a p (at_cell (S n)) (RClass 9%positive) code (exit_scope n) q true /\
+      exists L, a < n /\ M = quotient_in (memory (frame_at a L n true)) (S (S n)) w s x y) \/
      exists ix ret paid,
        rows t' = insert_at ix (division_row (quotient_key w s x y)) (rows tree) /\
        cmd = Invoke 443 (recursive_args a p w s x y) ret /\
@@ -384,18 +629,22 @@ Proof.
   destruct Tail as (yes & no & rest & Decl & _ & Use).
   destruct (recursive_site _ _ _ Decl) as (-> & -> & tail & ->).
   change (assign false M (NativeKernelLinearRanges.fuel_place a) (V_index r) = Some N) in Put.
+  pose proof (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Put)) as Level.
   set (after := frame_at a N n (has_level (S r))).
   change (frame_at a N n (has_level (S r))) with after in Use.
   unfold division_after in Use. cbv zeta in Use.
   destruct (serve (actual i) (S (S (next after))) 0 (vector_copy x y)).
-  { destruct Use as (events & entry & _ & _ & Run & _). left. left. do 6 eexists. exact Run. }
+  { destruct Use as (events & entry & _ & _ & Run & Seen & _). left.
+    eapply discarded_argument; [exact Bound|exact Level|exact Run|exact Seen]. }
   destruct (serve (actual i) (key_clock (next after)) 0 (quotient_copy w s x y)).
-  { destruct Use as (events & entry & _ & _ & Run & _). left. left. do 6 eexists. exact Run. }
+  { destruct Use as (events & entry & _ & _ & Run & Seen & _). left.
+    eapply discarded_value; [exact Bound|exact Level|exact Run|exact Seen]. }
   destruct Use as (before & entry & ns & res & d & result & reply & t' & dt' & L & g' &
     f & r' & u & tau & fs & trace & returned & _ & _ & _ & _ & Run & _ & _ & _ & _ &
     Change & Client & Link & Count & _).
   destruct r' as [v|err].
-  2: { left. left. do 6 eexists. exact Run. }
+  2: { pose proof (refused_map _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change) as ->. left.
+       eapply discarded_value; [exact Bound|exact Level|exact Run|exact Client]. }
   set (q := at_cell (quotient_cell (S (S n)))).
   set (args := quotient_in (memory after) (next after) w s x y).
   assert (Kept : variable_link a L D m slot_id root_id vt).
@@ -423,7 +672,7 @@ Proof.
   assert (Get : fetch args q = Some (quotient_value w s x y)).
   { unfold args, quotient_in. apply NativeCxxLogic.fetch_here. }
   assert (Debit : debit a M (S r) args).
-  { intros Fuel. unfold args, quotient_in, after, frame_at. cbn [born memory next].
+  { intros Fuel. split; [|lia]. unfold args, quotient_in, after, frame_at. cbn [born memory next].
     rewrite !NativeCxxLogic.fetch_there; [exact (level_read _ _ (S r) _ Fuel Put)| |].
     all: change (root (fuel_place a)) with a; unfold quotient_cell, arg_cell; lia. }
   assert (Layout : arranged a M -> arranged a args).
@@ -451,7 +700,10 @@ Proof.
       (fun _ => call) w s x y Run Client Text) as (ev & paid & final & _ & _ & _ & Through & End).
     unfold recursive_exit in Through, End.
     destruct (serve (actual i) (S f) 0 (quotient_copy w s x y)) eqn:Cost.
-    { left. left. do 6 eexists. exact Through. }
+    { assert (Other : a <> root q) by (unfold q,at_cell,quotient_cell,arg_cell; cbn [root]; lia).
+      destruct (inserted_frame a N n r (root q) (quotient_value w s x y) _ _ Bound Other Level Write)
+        as (H & -> & NewLevel). left.
+      eapply discarded_value; [exact Bound|exact NewLevel|exact Through|exact End]. }
     destruct (registration_link i tau own (at_clock returned f) L f c stack a final L (S (S f))
       (fun _ => call) (Normal (RVal VUnit)) cq (autos result) (blocks result) (operation result)
       (asked result) gq t' dt' g' Client End (or_introl eq_refl) Link) as (stamp & There).
@@ -473,7 +725,8 @@ Proof.
     split; [exact Run|]. split; [exact Client|]. split; [exact Link|].
     split; [exact Count|]. split; [exact Kept|]. split; [exact Current|].
     split; [exact Get|]. split; [exact Read|]. split; [exact Away|]. split; [exact (conj Debit Layout)|].
-    split; [exact Decl|]. left. split; reflexivity.
+    split; [exact Decl|]. left. split; [reflexivity|]. split; [reflexivity|].
+    exists N. exact (conj Bound eq_refl).
 Qed.
 
 Lemma insertion_level : forall i origin pre base sigma own held M f ix a b h K index key frame t ty factors
@@ -490,12 +743,12 @@ Proof.
     (es & entry & ns & tau & cl & _ & _ & _ & _ & _ & Run).
   unfold single_result in Run.
   destruct (serve (actual i) (S (S f)) 0 (row_need T_terms)).
-  { destruct Run as (_ & Path & _). left. left. do 6 eexists. exact Path. }
+  { destruct Run as (_ & Path & Seen & _). left. eapply client_thrown; [exact Path|exact Seen]. }
   destruct Run as (_ & _ & _ & _ & _ & _ & Call & _).
   destruct Call as (k & ev & at_start & trace & rho & H & d & reply & held_cell &
-    _ & _ & _ & _ & Change & _ & _ & Path & _ & _ & Charge & _ & Exit).
+    _ & _ & _ & _ & Change & _ & _ & Path & Seen & _ & Charge & _ & Exit).
   destruct reply as [value|err].
-  2: { left. left. do 6 eexists. exact Path. }
+  2: { left. eapply client_thrown; [exact Path|exact Seen]. }
   pose proof (bound_normal _ _ _ _ _ _ Charge) as Accepted.
   destruct Exit as (more & saved & _ & [(_ & _ & _ & At & Started)|(e & Invalid & _)]);
     [|rewrite Accepted in Invalid; discriminate].
@@ -558,7 +811,7 @@ Theorem registration_level : forall i origin pre base sigma own h M n K a idx ad
   registration_response i origin pre base sigma own h M n K a idx addr frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y fuel
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ->
-  exit_early i origin \/
+  client_exit i origin \/
   exists D' m' vt',
     rows vt' <> [] /\
     ((D' = D /\ m' = m /\ vt' = vt) \/
@@ -570,13 +823,13 @@ Proof.
   intros * (Table & Below & Map) Key Index Fit Response.
   unfold registration_response in Response. cbv zeta in Response. fold u in Response.
   destruct (registration_result i n xs u) as [[f [r|err]] cost].
-  2: { destruct Response as (es & N & entry & g & _ & _ & Through & _).
-       left. left. do 6 eexists. exact Through. }
+  2: { destruct Response as (es & N & entry & g & _ & _ & Through & Seen & _).
+       left. eapply client_thrown; [exact Through|exact Seen]. }
   destruct Response as (es & N & entry & g & _ & _ & _ & _ & _ &
     fs & saved & _ & _ & Path & Ready & _ & _ & Tail).
   unfold granted in Path, Ready, Tail.
   destruct (serve (actual i) f 0 (term_cost u)) as [err|].
-  { left. left. do 6 eexists. exact Path. }
+  { left. eapply client_thrown; [exact Path|exact Ready]. }
   destruct Tail as [Append Copy].
   destruct (registered_variables _ _ _ _ Append) as [Keep Outside].
   destruct Copy as (_ & stamp & layout & cs & Builder & vg & ms & y0 & earlier & notes & res & d &
@@ -584,7 +837,7 @@ Proof.
     Stop & Walk & Split & Result & Done & _ & _ & _ & _ & Entry & _ & _ & Reply & _ & _ &
     _ & _ & _ & Steps & Seen & Exit).
   destruct answer as [v|e].
-  2: { left. left. do 6 eexists. exact Steps. }
+  2: { left. eapply client_thrown; [exact Steps|exact Seen]. }
   assert (Apart : forall cell v, fetch M (at_cell cell) = Some v ->
       step_get (PField F_variables_) v = None -> cell <> a).
   { intros cell value0 Read Absent ->. unfold fetch in Read, Map.
@@ -682,7 +935,7 @@ Proof.
   destruct (registration_level i origin pre base sigma own h M n K a idx addr frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y fuel
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs
-    Table Key Index Fit Response) as [Early|(D' & m' & vt' & Size & Change & Done)]; [now left|].
+    Table Key Index Fit Response) as [Early|(D' & m' & vt' & Size & Change & Done)]; [left; now apply prior_exit|].
   right. exists D',m',vt'. split; [exact Size|]. split; [exact Change|]. unfold division_path.
   eapply balance_transfer; [exact Done|intros; exact I].
 Qed.

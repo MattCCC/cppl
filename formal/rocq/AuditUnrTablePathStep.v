@@ -1,6 +1,20 @@
 From CppL Require NativeUnrTablePathStep.
 Print Assumptions NativeUnrTablePathStep.recursive_site
   NativeUnrTablePathStep.recurse_text
+  NativeUnrTablePathStep.fuel_restored
+  NativeUnrTablePathStep.level_raise
+  NativeUnrTablePathStep.release_fuel
+  NativeUnrTablePathStep.passed_guard
+  NativeUnrTablePathStep.release_raised
+  NativeUnrTablePathStep.response_progress
+  NativeUnrTablePathStep.client_thrown
+  NativeUnrTablePathStep.prior_exit
+  NativeUnrTablePathStep.unwind_exit
+  NativeUnrTablePathStep.discarded_argument
+  NativeUnrTablePathStep.discarded_value
+  NativeUnrTablePathStep.refused_map
+  NativeUnrTablePathStep.plain_sibling
+  NativeUnrTablePathStep.inserted_frame
   NativeUnrTablePathStep.client_progress
   NativeUnrTablePathStep.recursive_client
   NativeUnrTablePathStep.builder_write

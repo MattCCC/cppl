@@ -512,7 +512,7 @@ Lemma reach_test : forall i origin a pending D m slot_id root_id vt cq gq tree w
   lookup_keys vt -> NativeKernelLinearValues.key_fits (quotient_key w s x y) ->
   (exists first, arranged a first /\
     at_lookup i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel first) ->
-  exit_early i origin \/
+  client_exit i origin \/
   tested i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel C op part resume stack.
 Proof.
   intros * Keys Fit
@@ -531,7 +531,7 @@ Proof.
       Map & Result & Walk & Blocks & Autos & Found & Match & Out & Earlier & Script & Charge & Paid & Run & Return).
   unfold found_at in Match,Return.
   destruct (location vt res) as [z|e] eqn:Loc.
-  2: { left. left. do 6 eexists. exact (proj1 Return). }
+  2: { left. eapply client_thrown; [exact (proj1 Return)|exact (proj1 (proj2 Return))]. }
   destruct physical as [v|e]; [|contradiction].
   assert (Ready : table_in (memory (blocks full)) slot_id root_id vt).
   { rewrite Blocks. exact (proj1 (proj2 (proj2 (proj2 (proj2 Before))))). }
@@ -565,7 +565,7 @@ Theorem registration_find : forall i origin pre base sigma own h M n K a idx add
   registration_response i origin pre base sigma own h M n K a idx addr frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y fuel
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ->
-  exit_early i origin \/
+  client_exit i origin \/
   exists D' m' vt',
     rows vt' <> [] /\ lookup_keys vt' /\
     ((D' = D /\ m' = m /\ vt' = vt) \/

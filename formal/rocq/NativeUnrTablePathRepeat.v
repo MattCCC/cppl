@@ -76,7 +76,7 @@ Lemma nested_level : forall i origin a pending D m slot gen vt cq gq t w s x y r
   Syntax.int_ty_ok w s = true -> NativeKernelTrees.term_fits x -> NativeKernelTrees.term_fits y ->
   (Z.of_nat r < 4294967296)%Z ->
   at_second_bound i origin a pending D m slot gen vt cq gq t w s x y r ->
-  exit_early i origin \/ division_hit i origin a pending D m slot gen vt cq gq t \/
+  client_exit i origin \/ division_hit i origin a pending D m slot gen vt cq gq t \/
   exists t' pos,
     rows t' = insert_at pos (division_row (quotient_key w s x y)) (rows t) /\
     exists first, arranged a first /\
@@ -146,7 +146,7 @@ Proof.
 Qed.
 
 Definition ends_lookup i origin a pending m slot gen vt cq gq t :=
-  exit_early i origin \/ full_at i origin \/
+  client_exit i origin \/ full_at i origin \/
   exists D' m' vt' t',
     extends_tables m vt t m' vt' t' /\
     registration_pair i origin a pending D' m' slot gen vt' /\
@@ -186,7 +186,8 @@ Proof.
   { repeat split; [apply Nat.le_refl|apply incl_refl..]. }
   split; [|exact End].
   destruct End as [(plan & history & sigma & own & h & k & K & M & f & p & n & dt & g & A &
-                    B & method & j & rest & Active)|
+                    B & method & j & rest & _ & L & value & fuel & N & es & events & final &
+                    _ & _ & _ & _ & _ & _ & Active)|
                    (plan & history & sigma & own & h & k & K & M & d & dt & g & A & B & method &
                     j & z & vg & node & _ & _ & _ & Active)];
     eapply running_pair; exact Active.
@@ -283,6 +284,29 @@ Qed.
 
 (* The caller and its suffix can choose different comparison
    policies. Each run consults only its own interval of clocks. *)
+Definition combine_turns (entry : drawing) (before after : nat -> nat) :=
+  fun j => if Nat.ltb j (count entry) then before j else after j.
+
+Lemma join_same : forall i start head before entry tail after final,
+  through_call i start (table_reply i before) head entry ->
+  through_call i entry (table_reply i after) tail final ->
+  ~ lost final ->
+  through_call i start (table_reply i (combine_turns entry before after)) (head ++ tail) final.
+Proof.
+  intros * Prefix Suffix Safe.
+  set (plan := combine_turns entry before after).
+  apply keep_course; [|exact Safe].
+  eapply course_app with (y := entry).
+  - refine (proj1 (proj2 (proj2 Prefix) (table_reply i plan) _)).
+    intros j Bounds. unfold table_reply,reply_at.
+    cbn [NativeCxxOrderBridge.turning turn]. unfold plan,combine_turns.
+    rewrite (proj2 (Nat.ltb_lt _ _) (proj2 Bounds)). reflexivity.
+  - refine (proj1 (proj2 (proj2 Suffix) (table_reply i plan) _)).
+    intros j Bounds. unfold table_reply,reply_at.
+    cbn [NativeCxxOrderBridge.turning turn]. unfold plan,combine_turns.
+    rewrite (proj2 (Nat.ltb_ge _ _) (proj1 Bounds)). reflexivity.
+Qed.
+
 Lemma join_choices : forall i start head before entry tail after final,
   through_call i start (table_reply i before) head entry ->
   through_call i entry (table_reply i after) tail final ->
@@ -290,17 +314,7 @@ Lemma join_choices : forall i start head before entry tail after final,
   exists plan, through_call i start (table_reply i plan) (head ++ tail) final.
 Proof.
   intros * Prefix Suffix Safe.
-  set (plan := fun j => if Nat.ltb j (count entry) then before j else after j).
-  exists plan. apply keep_course; [|exact Safe].
-  eapply course_app with (y := entry).
-  - refine (proj1 (proj2 (proj2 Prefix) (table_reply i plan) _)).
-    intros j Bounds. unfold table_reply,reply_at.
-    cbn [NativeCxxOrderBridge.turning turn]. unfold plan.
-    rewrite (proj2 (Nat.ltb_lt _ _) (proj2 Bounds)). reflexivity.
-  - refine (proj1 (proj2 (proj2 Suffix) (table_reply i plan) _)).
-    intros j Bounds. unfold table_reply,reply_at.
-    cbn [NativeCxxOrderBridge.turning turn]. unfold plan.
-    rewrite (proj2 (Nat.ltb_ge _ _) (proj1 Bounds)). reflexivity.
+  exists (combine_turns entry before after). eapply join_same; eassumption.
 Qed.
 
 Lemma lookup_prefix : forall i start head before entry a pending m slot gen vt cq gq t,
@@ -309,11 +323,11 @@ Lemma lookup_prefix : forall i start head before entry a pending m slot gen vt c
   ends_lookup i start a pending m slot gen vt cq gq t.
 Proof.
   intros * Prefix [Early|[Full|(D' & m' & vt' & t' & Ext & _ & Found)]].
-  - left. destruct Early as [(plan & es & sigma & K & s & e & Run)|
+  - left. destruct Early as [(plan & es & sigma & own & h & K & s & e & Run & Seen)|
       (plan & es & sigma & K & s & fail & own & h & Run & At)].
     + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
         as [next_plan Joined].
-      left. exists next_plan,(head ++ es),sigma,K,s,e. exact Joined.
+      eapply client_thrown; [exact Joined|exact Seen].
     + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
         as [next_plan Joined].
       right. exists next_plan,(head ++ es),sigma,K,s,fail,own,h. exact (conj Joined At).
@@ -323,13 +337,18 @@ Proof.
     right. left. exists next_plan,(head ++ history),sigma,own,h,K,M,c,fail. exact (conj Joined At).
   - eapply preserve_end; [exact Ext|]. apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _).
     destruct Found as [(plan & history & sigma & own & h & k & K & M & f & p & n & dt & g & A &
-        B & method & j & rest & Run & Current)|
+        B & method & j & rest & (Run & Current) & L & value & fuel & N & es & events & final &
+        Stored & Put & Level & Free & Quiet & Walk & Path & Back)|
       (plan & history & sigma & own & h & k & K & M & d & dt & g & A & B & method &
         j & z & vg & node & Row & Reply & Access & Run & Current)].
-    + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
-        as [next_plan Joined].
-      left. exists next_plan,(head ++ history),sigma,own,h,k,K,M,f,p,n,dt,g,A,B,method,j,rest.
-      exact (conj Joined Current).
+    + pose proof (join_same _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate)) as Joined.
+      pose proof (join_same _ _ _ _ _ _ _ _ Prefix Path ltac:(intros [Bad|Bad]; discriminate)) as End.
+      rewrite app_assoc in End.
+      left. exists (combine_turns entry before plan),(head ++ history),sigma,own,h,k,K,M,f,p,n,dt,g,A,B,method,j,rest.
+      split; [exact (conj Joined Current)|].
+      exists L,value,fuel,N,es,events,final. split; [exact Stored|]. split; [exact Put|].
+      split; [exact Level|]. split; [exact Free|]. split; [exact Quiet|].
+      split; [exact Walk|exact (conj End Back)].
     + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
         as [next_plan Joined].
       right. exists next_plan,(head ++ history),sigma,own,h,k,K,M,d,dt,g,A,B,method,j,z,vg,node.

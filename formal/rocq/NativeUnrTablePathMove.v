@@ -307,7 +307,7 @@ Lemma pay_index : forall i origin plan history sigma own h K M c
   carrying i origin plan history sigma own h charge K M c
     a pending D m slot gen vt cq gq t dt g A B method j ->
   fetch M (variables_at a) = Some (variables xs) ->
-  exit_early i origin \/
+  client_exit i origin \/
   exists N saved g',
     assign true M (variables_at a) (appended xs fields) = Some N /\
     host_walk (at_host i sigma own h charge K) es (at_host i sigma own saved next K) /\
@@ -320,8 +320,8 @@ Proof.
     as (Ask & Step & Seen).
   unfold granted in Ask, Step, Seen.
   destruct (serve (actual i) c 0 (term_cost u)) as [err|] eqn:Serve.
-  { left. left. exists plan,(history ++ [RequestAt c 0 (term_cost u)]),sigma,K,(State M (S c)),err.
-    apply keep_course; [|intros [Bad|Bad]; discriminate].
+  { left. left. exists plan,(history ++ [RequestAt c 0 (term_cost u)]),sigma,own,(ticked h),K,(State M (S c)),err.
+    split; [|exact Seen]. apply keep_course; [|intros [Bad|Bad]; discriminate].
     eapply course_app; [exact (proj1 Path)|]. econstructor; [exact (Step _)|constructor]. }
   destruct (register_step i sigma own (ticked h) M (S c) K a fields k t pending Seen Count)
     as (ys & N & saved & Read & Walk & Run & Ready & _ & End).
@@ -329,8 +329,8 @@ Proof.
   specialize (Run plan).
   destruct (granted i (S c) (variable_cost xs)) as [v|err] eqn:Pay.
   2: { left. left. exists plan,(history ++ RequestAt c 0 (term_cost u) ::
-      [Action Access; RequestAt (S c) 0 (variable_cost xs)]),sigma,K,(State N (S (S c))),err.
-    apply keep_course; [|intros [Bad|Bad]; discriminate].
+      [Action Access; RequestAt (S c) 0 (variable_cost xs)]),sigma,own,saved,K,(State N (S (S c))),err.
+    split; [|exact Ready]. apply keep_course; [|intros [Bad|Bad]; discriminate].
     eapply course_app; [exact (proj1 Path)|]. econstructor; [exact (Step _)|exact (proj1 Run)]. }
   destruct End as [Append Updated].
   destruct (registration_link i sigma own h M c charge K a saved N (S (S c)) k (Normal v)
@@ -412,7 +412,7 @@ Lemma reach_move : forall i origin plan history sigma own h K M c
   let picks z := sigma (S z) in
   carrying i origin plan history sigma own h cmd K M c a pending D m slot gen vt cq gq t dt g A B method j ->
   fetch M (at_cell f) = Some (enc_typed w s u) -> NativeKernelTrees.term_fits u ->
-  exit_early i origin \/
+  client_exit i origin \/
   exists es events saved,
     requests es = [(c,0,term_cost u)] /\ requests events = [(c,0,term_cost u)] /\
     host_walk (at_host i sigma own h cmd K) events (at_host i picks own saved call F) /\
@@ -428,7 +428,7 @@ Proof.
     as (es & evs & entry & Price & Cost & Walk & Through & Reached).
   unfold given,granted in Through,Reached,Walk.
   destruct (serve (actual i) c 0 (term_cost u)) as [err|] eqn:Serve.
-  { left. left. do 6 eexists. exact Through. }
+  { left. eapply client_thrown; [exact Through|exact Reached]. }
   destruct (indexed_move a p q n f tail ix (at_cell d)) as (move & Head & Moved).
   assert (Opens : paired (copy (RVal VUnit)) K (State M d)
     (Arrange move) F (State N (S d))).
@@ -543,7 +543,7 @@ Lemma register_miss : forall i origin plan history sigma own h K M c
   fetch M (at_cell f) = Some (enc_typed w s u) -> fetch M ty = Some (type_value w s) ->
   root ty <> a -> root ty <> f -> fetch M (at_cell q) = Some (singleton w s x y) ->
   fetch M (fuel_place a) = Some (enc_fuel r) -> NativeKernelTrees.term_fits u ->
-  exit_early i origin \/ full_at i origin \/
+  client_exit i origin \/ full_at i origin \/
   entered i origin a pending D m slot gen vt cq gq t w s x y r M conversion result yes no rest.
 Proof.
   intros * Before Builder Key Ty Apart Other Factors Fuel Fit.
@@ -612,7 +612,7 @@ Definition variable_hit i origin a pending D m slot gen vt cq gq t :=
 Lemma after_test : forall i origin a pending D m slot gen vt cq gq t w s x y fuel C op part resume stack,
   NativeKernelTrees.term_fits (quotient w s x y) ->
   tested i origin a pending D m slot gen vt cq gq t w s x y fuel C op part resume stack ->
-  exit_early i origin \/ full_at i origin \/ variable_hit i origin a pending D m slot gen vt cq gq t \/
+  client_exit i origin \/ full_at i origin \/ variable_hit i origin a pending D m slot gen vt cq gq t \/
   exists r, Nat.pred fuel = S r /\ new_entry i origin a pending D m slot gen vt cq gq t w s x y r.
 Proof.
   intros * Fit (own & k & K & M & n & p & dt & g & A & B & method & j & tail & fields & r &
@@ -655,7 +655,7 @@ Theorem registration_move : forall i origin pre base sigma own h M n K a idx add
   registration_response i origin pre base sigma own h M n K a idx addr frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y fuel
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ->
-  exit_early i origin \/ full_at i origin \/
+  client_exit i origin \/ full_at i origin \/
   exists D' m' vt',
     rows vt' <> [] /\
     ((D' = D /\ m' = m /\ vt' = vt) \/

@@ -10,6 +10,7 @@ Print Assumptions NativeUnrTablePathRepeat.recursive_tail
   NativeUnrTablePathRepeat.extend_division
   NativeUnrTablePathRepeat.moved_complete
   NativeUnrTablePathRepeat.registration_complete
+  NativeUnrTablePathRepeat.join_same
   NativeUnrTablePathRepeat.join_choices
   NativeUnrTablePathRepeat.lookup_prefix
   NativeUnrTablePathRepeat.first_lookup_complete

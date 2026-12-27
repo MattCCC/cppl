@@ -18,6 +18,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrSpecialSource NativeUnrSpecialCode NativeUnrTableQuestions NativeUnrTableMembers
   NativeUnrTableInsertCalls NativeUnrTableParked NativeUnrTableSites NativeUnrTableCode NativeUnrTableTurns.
 From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees NativeKernelValues
+  NativeKernelLinearMembers
   NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferEvidence NativeKernelLinearRanges
   NativeUnrBufferJoin NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferClient
   NativeCxxOperands NativeUnrMarks NativeUnrRun NativeUnrRunWithin NativeUnrSource NativeUnrTableDispatch.
@@ -331,7 +332,7 @@ Lemma reach_render : forall i origin plan history sigma own h p k K M n
   copying (quotient_value w s x y) = CopyOk ->
   fetch M (fuel_place a) = Some (enc_fuel (Nat.pred fuel)) ->
   (Z.of_nat fuel < 4294967296)%Z ->
-  exit_early i origin \/ at_render i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel M.
+  client_exit i origin \/ at_render i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel M.
 Proof.
   intros * Before Builder Ty Away Copy Read Bound.
   pose proof (running_below _ _ _ _ _ _ _ _ (proj1 (proj2 Before))) as Low.
@@ -342,7 +343,7 @@ Proof.
     a pending D m slot_id root_id vt cq gq tree dt g A B method j rest Before Ty Copy Site)
     as (es & saved & entry & _ & _ & End).
   destruct (serve (actual i) n 0 (vector_payment w s x y)).
-  { destruct End as (_ & Path & _). left. left. do 6 eexists. exact Path. }
+  { destruct End as (_ & Path & Seen). left. eapply client_thrown; [exact Path|exact Seen]. }
   destruct End as (_ & Ready & Clean & Seen).
   set (P := singleton_heap M n w s x y).
   assert (F : fetch P (fuel_place a) = Some (enc_fuel (Nat.pred fuel))).
@@ -606,7 +607,7 @@ Lemma rendered : forall i origin plan history sigma own h k K M n ty q g0 w s x 
     a pending D m slot_id root_id vt cq gq tree dt g A B method j ->
   fetch M ty = Some (type_value w s) -> lookup q M = Some (Cell g0 (singleton w s x y)) ->
   own q = false -> copying (quotient_value w s x y) = CopyOk ->
-  exit_early i origin \/
+  client_exit i origin \/
   exists es events saved,
     requests es = [(n,0,quotient_copy w s x y)] /\ requests events = requests es /\
     host_walk (at_host i sigma own h (render_call ty q k) K) events
@@ -637,7 +638,7 @@ Proof.
   destruct (client_progress i origin _ plan sigma own enter call F M n (fun _ => c) F
     (State M (S n)) grant _ Before Ready Charge) as (events & paid & last & Price & Toll & Paid & Run & Seen).
   destruct grant as [v|err].
-  2: { left. left. do 6 eexists. exact Run. }
+  2: { left. eapply client_thrown; [exact Run|exact Seen]. }
   destruct (read_factors _ _ _ _ _ _ _ Close i sigma own last Seen)
     as (rest & saved & Free & End & Path & Physical & _).
   assert (NotOwned : whole own (at_cell q) = false).
@@ -725,7 +726,7 @@ Definition at_lookup i origin a pending D m slot_id root_id vt cq gq tree w s x 
 
 Lemma reach_lookup : forall i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel initial,
   at_render i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel initial ->
-  exit_early i origin \/ at_lookup i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel initial.
+  client_exit i origin \/ at_lookup i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel initial.
 Proof.
   intros * (plan & history & sigma & own & h & k & K & M & n & p & dt & g & A & B & method & j &
     rest & ret & fields & r & Open & Site & Call & Obj & TypeAt & Apart & Look & Clean & Copy & Level & Fuel & Layout).
@@ -776,9 +777,97 @@ Proof.
       intros Old. unfold L. apply arranged_fresh; [lia|exact (Layout Old)].
 Qed.
 
-(* Both outcomes start at the successful registration selected by
-   first_pair or next_pair. The bound on fuel is supplied by the
-   original Builder, before either insertion. *)
+(* The empty return releases the quotient, runs the Scope destructor
+   and reaches the caller with both tables still linked. *)
+Local Abbreviation frame_heap a M n := (memory (frame_at a M n true)).
+
+Lemma pop_builder : forall a t g M n pending D m slot gen vt j cl,
+  a <> j ->
+  map_at T_divisions (rows t) g (State ((j,cl)::M) n) (divisions_field a) ->
+  registered a t ((j,cl)::M) pending -> variable_link a ((j,cl)::M) D m slot gen vt ->
+  map_at T_divisions (rows t) g (State M n) (divisions_field a) /\
+  registered a t M pending /\ variable_link a M D m slot gen vt.
+Proof.
+  intros * Apart (v & Look & Rest) (xs & Read & Size) (Table & Low & Vars).
+  cbn [memory] in Look. rewrite NativeCxxHeapLogic.lookup_cons_ne in Look by exact Apart.
+  rewrite NativeCxxLogic.fetch_there in Read,Vars by exact Apart.
+  split; [exists v; exact (conj Look Rest)|]. split; [exists xs; exact (conj Read Size)|].
+  exact (conj Table (conj Low Vars)).
+Qed.
+
+Definition guard_finish i origin plan history sigma own h k K M f p n rest a pending
+    D m slot gen vt cq gq t dt g A B method j :=
+  let q := quotient_cell (S (S n)) in
+  let F := Automatic q :: division_stack n k K in
+  let cmd := satisfied_guard a p n rest in
+  let result := k (accepted VUnit) in
+  exists L value fuel N es events final,
+    M = (q,Cell 0 value) :: frame_heap a L n /\
+    assign false L (NativeKernelLinearRanges.fuel_place a) (V_index fuel) = Some N /\
+    NativeKernelLinear.level_at N a fuel /\
+    requests es = [] /\ requests events = [] /\
+    host_walk (at_host i sigma own h cmd F) events (at_host i sigma own final result K) /\
+    carrying i origin plan (history ++ es) sigma own final result K N f
+      a pending D m slot gen vt cq gq t dt g A B method j.
+
+Lemma return_from_hit : forall i origin plan history sigma own h k K L f p n rest
+    a pending D m slot gen vt cq gq t dt g A B method j value fuel,
+  let q := quotient_cell (S (S n)) in
+  let F := Automatic q :: division_stack n k K in
+  let cmd := satisfied_guard a p n rest in
+  let M := (q,Cell 0 value) :: frame_heap a L n in
+  a < n -> (Z.of_nat fuel < 4294967296)%Z -> 0 < fuel ->
+  fetch M (fuel_place a) = Some (enc_fuel (Nat.pred fuel)) ->
+  carrying i origin plan history sigma own h cmd F M f
+    a pending D m slot gen vt cq gq t dt g A B method j ->
+  guard_finish i origin plan history sigma own h k K M f p n rest a pending
+    D m slot gen vt cq gq t dt g A B method j.
+Proof.
+  intros * Low Small Positive Read (Run & At & Link & Count & Live).
+  destruct fuel as [|r]; [lia|].
+  assert (Fresh : a <> q) by (unfold q,quotient_cell,arg_cell; lia).
+  assert (Away : a <> S n) by lia.
+  unfold M,frame_at in Read. cbn [born memory next] in Read.
+  rewrite NativeCxxLogic.fetch_there in Read by exact Fresh.
+  rewrite NativeCxxLogic.fetch_there in Read by exact Away.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_remaining_ _ (V_index r) Read eq_refl) as Level.
+  change (NativeKernelLinear.level_at L a r) in Level.
+  destruct (level_raise _ _ _ Level) as [N Put].
+  pose proof (passed_guard (actual i) a L n N r f p rest k K value Low Level Put) as Text.
+  rewrite (fuel_restored _ Small) in Put.
+  destruct (client_progress i origin history plan sigma own h cmd F M f
+    k K (State N f) (Normal (accepted VUnit)) [] Run At Text)
+    as (es & events & final & Free & Quiet & Walk & Path & Seen).
+  exists L,value,(S r),N,es,events,final. split; [reflexivity|]. split; [exact Put|].
+  split; [exact (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Put))|].
+  split; [exact Free|]. split; [exact Quiet|]. split; [exact Walk|].
+  split; [exact Path|]. split; [exact Seen|].
+  pose proof (projected_view i sigma (fun _ => cmd) F own h M f (Normal (RVal VUnit)) At) as View.
+  assert (Tidy : NativeUnrBufferHost.tidy (actual i) own h)
+    by (destruct At as ([_ Reader] & _); inversion Reader; assumption).
+  pose proof (linked_view _ _ _ _ _ _ _ _ _ Link Tidy View) as Map.
+  destruct (pop_builder a t g _ f pending D m slot gen vt q _ Fresh Map Count Live)
+    as (View1 & Count1 & Live1).
+  unfold frame_at in View1,Count1,Live1. cbn [born memory next] in View1,Count1,Live1.
+  destruct (pop_builder a t g L f pending D m slot gen vt (S n) _ Away View1 Count1 Live1)
+    as (View2 & Count2 & Table & Below & Vars).
+  assert (Variables : variable_link a N D m slot gen vt).
+  { split; [exact Table|]. split; [exact Below|].
+    now rewrite (variable_sibling a (NativeKernelLinearRanges.fuel_place a) _ _ _ _ eq_refl eq_refl Put). }
+  (* level_frame uses the assignment alone. Its input parameter
+     selects the stored numeral. Peel the frame from its result. *)
+  assert (Update : took_level a L (S (S r)) N) by exact Put.
+  destruct (level_frame L N a (S (S r)) t g n pending Low Update (map_clock _ _ _ _ _ n View2) Count2)
+    as (Applied & Registered).
+  assert (New : variable_link a (frame_heap a N n) D m slot gen vt).
+  { destruct Variables as (Tbl & Small' & Current). split; [exact Tbl|]. split; [exact Small'|].
+    unfold frame_at. cbn [born memory next]. rewrite NativeCxxLogic.fetch_there; assumption. }
+  destruct (pop_builder a t g N f pending D m slot gen vt (S n) _ Away
+    (map_clock _ _ _ _ _ f Applied) Registered New) as (Loaded & Now & _).
+  split; [|exact (conj Now Variables)].
+  exact (running_link _ _ _ _ _ _ _ _ _ _ _ _ _ _ Link Seen Loaded).
+Qed.
+
 Definition division_hit i origin a pending D m slot gen vt cq gq tree :=
   exists plan history sigma own h k K M f p n dt g A B method j rest,
     let q := at_cell (quotient_cell (S (S n))) in
@@ -786,7 +875,9 @@ Definition division_hit i origin a pending D m slot gen vt cq gq tree :=
     let code := guard_branch (SBlock (SReturnList [])) SSkip (SSeq variable_declaration rest) in
     let cmd := tail_at a p (at_cell (S n)) (RClass 9%positive) code (exit_scope n) q true in
     carrying i origin plan history sigma own h cmd stack M f a pending D m slot gen vt
-      cq gq tree dt g A B method j.
+      cq gq tree dt g A B method j /\
+    guard_finish i origin plan history sigma own h k K M f p n rest a pending
+      D m slot gen vt cq gq tree dt g A B method j.
 
 (* The same continuation is reached from an outer registration
    and from each nested registration. Only the fuel and layout
@@ -796,7 +887,7 @@ Lemma level_recurse : forall i origin a pending D m slot gen vt cq gq tree w s x
   (Z.of_nat fuel < 4294967296)%Z ->
   division_reached i origin a pending D m slot gen vt cq gq tree w s x y
     (fun N => debit a M fuel N /\ arranged a N) ->
-  exit_early i origin \/ division_hit i origin a pending D m slot gen vt cq gq tree \/
+  client_exit i origin \/ division_hit i origin a pending D m slot gen vt cq gq tree \/
   exists t' pos,
     rows t' = insert_at pos (division_row (quotient_key w s x y)) (rows tree) /\
     exists first, arranged a first /\
@@ -805,14 +896,18 @@ Proof.
   intros * Fuel Small [Early|Done]; [now left|].
   destruct Done as (plan & history & rho & owners & prior & k & J & N & b & p & r & t' & dt' & g & A &
     B & method & j & cmd & tail & fields & Run & At & Link & Count & Live & Obj & _ & Ty &
-    Other & [Debit Layout] & _ & [ [-> ->] | (pos & rc & paid & Rows & -> & _) ]).
+    Other & [Debit Layout] & _ & [ (-> & -> & L & Low & Heap) | (pos & rc & paid & Rows & -> & _) ]).
   - right. left. exists plan,history,rho,owners,prior,k,J,N,b,p,r,dt',g,A,B,method,j,tail.
-    exact (conj Run (conj At (conj Link (conj Count Live)))).
+    subst N. pose proof (conj Run (conj At (conj Link (conj Count Live)))) as Active.
+    split; [exact Active|].
+    exact (return_from_hit i origin plan history rho owners prior k J L b p r tail
+      a pending D m slot gen vt cq gq tree dt' g A B method j (quotient_value w s x y)
+      fuel Low Small (proj2 (Debit Fuel)) (proj1 (Debit Fuel)) Active).
   - pose proof (inserted_copy _ _ _ _ _ _ _ _ _ _ _ _ Link Rows) as Copy.
     set (F := Automatic (quotient_cell (S (S r))) :: division_stack r k J).
     destruct (reach_render i origin plan history rho owners prior p rc F N b
       a pending D m slot gen vt cq gq t' dt' g A B method j w s x y fuel fields
-      (conj Run (conj At (conj Link (conj Count Live)))) Obj Ty Other Copy (Debit Fuel) Small)
+      (conj Run (conj At (conj Link (conj Count Live)))) Obj Ty Other Copy (proj1 (Debit Fuel)) Small)
       as [Early|Ready]; [now left|].
     destruct (reach_lookup _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ready) as [Early|Next]; [now left|].
     right. right. exists t',pos. split; [exact Rows|]. exists N. exact (conj Layout Next).
@@ -829,7 +924,7 @@ Theorem registration_recurse : forall i origin pre base sigma own h M n K a idx 
   registration_response i origin pre base sigma own h M n K a idx addr frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y fuel
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ->
-  exit_early i origin \/
+  client_exit i origin \/
   exists D' m' vt',
     rows vt' <> [] /\
     ((D' = D /\ m' = m /\ vt' = vt) \/
