@@ -304,13 +304,15 @@ let rec guarded = function
   | Form xs -> Stdlib.List.exists guarded xs
   | Atom _ -> false
 let rec needs_witness = function
-  | Form [Atom ("case_witness" | "witness"); _] | Form (Atom "transport" :: _) -> true
+  | Form (Atom "transport" :: _) -> true
   | Form xs -> Stdlib.List.exists needs_witness xs
   | Atom _ -> false
 (* Two occurrences may cite different proofs of the same bound. Only
    ignore the proof position when comparing the operands, never when
    checking a witness in its original scope. *)
 let rec read_operand = function
+  | Form [Atom "branch"; Atom "0"; p; a; b] ->
+      Form [Atom "choice"; Atom "0"; read_operand p; read_operand a; read_operand b]
   | Form [Atom "at"; Atom "0"; s; i; Form [Atom ("guard_witness" | "case_witness" | "witness"); _]] ->
       Form [Atom "at"; Atom "0"; read_operand s; read_operand i]
   | Form xs -> Form (Stdlib.List.map read_operand xs)
@@ -1301,6 +1303,53 @@ let collection_helper rest =
     try visit 0 (Stdlib.Array.length definitions) None term with Nonlogical -> term in
   fun t -> if mentions "use" t then normalize t else t
 
+(* SCHEMA-010, SCHEMA-076. A case or a named premise occupies exactly
+   one position. Neither is flattened into conjuncts or put on the
+   guard stack. Check operands in their original scopes before the
+   enclosing read. A direct condition matching this read projects to
+   GCond 0, every other known condition to GTop. *)
+let scoped_reads expand known formula =
+  let zero = Big_int_Z.zero_big_int in
+  let number = Big_int_Z.big_int_of_int in
+  let check slots w s i =
+    let position = nat w in
+    if not (Big_int_Z.lt_big_int position (number (Stdlib.List.length slots))) then raise Misaligned;
+    let selected = Big_int_Z.int_of_big_int position in
+    let premise = match Stdlib.List.nth slots selected with
+      | None -> raise Misaligned
+      | Some p -> expand p in
+    let s = expand s and i = expand i in
+    let unresolved t = mentions "use" t || needs_witness t in
+    if not (unresolved premise || unresolved s || unresolved i) then begin
+      let same a b = read_operand a = read_operand b in
+      let matches = match premise with
+        | Form [Atom "lt"; Atom "0"; k; Form [Atom "size"; Atom "0"; c]]
+        | Form [Atom "contains"; Atom "0"; c; k] -> same s c && same i k
+        | _ -> false in
+      let project j _ = if j = selected && matches then GCond zero else GTop in
+      let scope = Stdlib.List.mapi project slots in
+      if not (gcheck (number 32) scope (GAtom (zero, [((zero, position), zero)]))) then raise Misaligned
+    end in
+  let rec walk path = function
+    | Form [Atom "branch"; Atom "0"; p; a; b] ->
+        if Stdlib.List.length path >= 32 then raise Misaligned;
+        walk path p;
+        walk (path @ [Some p]) a;
+        (* The second case proves the implication to bottom. This
+           cannot itself be a strict bound or a membership atom. *)
+        walk (path @ [None]) b
+    | Form [Atom "at"; Atom "0"; s; i; Form [Atom tag; w]] ->
+        walk path s; walk path i;
+        (match tag with
+         | "case_witness" -> check path w s i
+         | "witness" -> check known w s i
+         | "guard_witness" -> ()
+         | _ -> raise Misaligned)
+    | Form (Atom ("at" | "branch") :: _) -> raise Misaligned
+    | Form xs -> Stdlib.List.iter (walk path) xs
+    | Atom _ -> () in
+  walk [] formula
+
 (* COLLTERM-001 to COLLTERM-003. Validate constructors before any
    observation reduces them, including inside another read function.
    The native reader expands definitions and replaces witness references
@@ -1308,6 +1357,14 @@ let collection_helper rest =
    can change equality or introduce a dependency on the binder. *)
 let check_collections ctx given conclusion rest =
   let expand = collection_helper rest in
+  let scoped = scoped_reads expand in
+  Stdlib.List.iter (scoped []) ctx;
+  if Stdlib.List.length given > 32 then raise Misaligned;
+  let known = Stdlib.List.fold_left (fun earlier p ->
+    scoped earlier p;
+    earlier @ [match p with Form [Atom "named"; Atom "0"; h] -> Some h | _ -> None])
+    [] given in
+  scoped known conclusion;
   let number = Big_int_Z.big_int_of_int in
   let index slot = Atom (Stdlib.string_of_int slot) in
   let unresolved t = needs_witness t || mentions "use" t in
@@ -1383,11 +1440,13 @@ let check_collections ctx given conclusion rest =
   Stdlib.List.iter (function
     | Form (Atom "forall_elim" :: _ :: _ :: args) ->
         guard_scope args;
+        Stdlib.List.iter (scoped known) args;
         Stdlib.List.iter (walk (Stdlib.List.length ctx)) args
     | Form (Atom "definitions" :: Atom "0" :: defs) ->
         Stdlib.List.iter (function
           | Form [Atom "definition"; _; _; Form (Atom "context" :: _ :: ts); t; b] ->
               guard_scope (t :: b :: ts);
+              Stdlib.List.iter (scoped []) (t :: b :: ts);
               statement ts [t; b]
           | _ -> ()) defs
     | _ -> ()) rest

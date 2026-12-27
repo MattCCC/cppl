@@ -247,9 +247,17 @@ with `gcheck`, including in definition bodies and universal arguments.
 It then compares the collection and index in a repeated segment length
 or map domain. Two proofs of one bound may occupy different positions.
 The `replay-guard-*` mutations check both the positions and the identity
-of the operands. Comparisons requiring named witnesses, case witnesses
-or transport, as well as type checking and decidability, remain with
-the native reader. The
+of the operands. The driver also projects a named premise or a case
+condition at the position of a read to a condition for `gcheck`
+(SCHEMA-010, SCHEMA-076). It checks premises before entering their
+names. An unnamed premise occupies its original position without supplying
+a witness. A case contributes one position for the entire condition,
+including a conjunction. Its other arm proves an implication to bottom,
+which cannot be a membership or a strict bound. A `choice` contributes
+no case position. The `replay-named-*`, `replay-branch-*` and
+`replay-read-*` mutations test scope and operand identity independently.
+Type checking, decidability, transport and comparisons requiring
+unexpanded applications remain with the native reader. The
 `replay-construction-*` and `replay-helper-*` mutations test these
 structural checks on the private wire with the reduced proof held fixed.
 

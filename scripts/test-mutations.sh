@@ -4220,6 +4220,13 @@ replay-guard-term	tools/formal/replay_driver.ml	Form [Atom ("imp" | "within"); A
 replay-guard-length	tools/formal/replay_driver.ml	read_operand expected <> read_operand actual	expected <> actual	^formal_coq_typed_replay_boundary$
 replay-guard-bounded	tools/formal/replay_driver.ml	let unresolved t = needs_witness t ||	let unresolved t = guarded t || needs_witness t ||	^formal_coq_typed_replay_boundary$
 replay-guard-definition	tools/formal/replay_driver.ml	guard_scope (t :: b :: ts);	guard_scope (t :: ts);	^formal_coq_typed_replay_boundary$
+replay-named-read	tools/formal/replay_driver.ml	| "witness" -> check known w s i	| "witness" -> ()	^formal_coq_typed_replay_boundary$
+replay-branch-read	tools/formal/replay_driver.ml	| "case_witness" -> check path w s i	| "case_witness" -> ()	^formal_coq_typed_replay_boundary$
+replay-named-position	tools/formal/replay_driver.ml	scoped earlier p;	ignore p;	^formal_coq_typed_replay_boundary$
+replay-branch-arm	tools/formal/replay_driver.ml	walk (path @ [None]) b	walk (path @ [Some p]) b	^formal_coq_typed_replay_boundary$
+replay-read-subject	tools/formal/replay_driver.ml	-> same s c && same i k	-> same i k	^formal_coq_typed_replay_boundary$
+replay-read-coordinate	tools/formal/replay_driver.ml	-> same s c && same i k	-> same s c	^formal_coq_typed_replay_boundary$
+replay-named-length	tools/formal/replay_driver.ml	let unresolved t = needs_witness t || mentions "use" t in	let unresolved t = mentions "witness" t || needs_witness t || mentions "use" t in	^formal_coq_typed_replay_boundary$
 replay-guard-row	tools/formal/replay_driver.ml	Form [Atom "guard_witness"; w]] when ready s i ->	Form [Atom "guard_witness"; w]] when ready s i && not (guarded s || guarded i) ->	^formal_coq_typed_replay_boundary$
 replay-guard-inner	tools/formal/replay_driver.ml	| Form (Atom _ :: Atom _ :: children) -> scope children	| Form (Atom _ :: Atom _ :: _ :: _) -> GTop	^formal_coq_typed_replay_boundary$
 replay-terminal-term	tools/formal/replay_driver.ml	when Stdlib.List.mem tag collection_terms -> true	when Stdlib.List.mem tag [] -> true	^formal_coq_typed_replay_boundary$
