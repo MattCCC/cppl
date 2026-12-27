@@ -70,7 +70,7 @@ End Table.
 
 From CppL Require Import NativeUnrBufferAccessOperands NativeUnrBufferAccessArithmetic.
 
-Local Ltac box_code n r :=
+Ltac box_code n r :=
   let prog := eval vm_compute in (kernel_function n) in
   let code := match prog with Some ?f => f end in
   let Decl := fresh "Decl" in

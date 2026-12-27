@@ -1,0 +1,21 @@
+From CppL Require NativeUnrBufferAccessPayloadSnapshot.
+Print Assumptions NativeUnrBufferAccessPayloadSnapshot.heap_step
+  NativeUnrBufferAccessPayloadSnapshot.heap_load
+  NativeUnrBufferAccessPayloadSnapshot.heap_peek
+  NativeUnrBufferAccessPayloadSnapshot.heap_part
+  NativeUnrBufferAccessPayloadSnapshot.heap_fault
+  NativeUnrBufferAccessPayloadSnapshot.heap_pointee
+  NativeUnrBufferAccessPayloadSnapshot.heap_call
+  NativeUnrBufferAccessPayloadSnapshot.heap_return
+  NativeUnrBufferAccessPayloadSnapshot.heap_acquire
+  NativeUnrBufferAccessPayloadSnapshot.heap_copy
+  NativeUnrBufferAccessPayloadSnapshot.heap_flag
+  NativeUnrBufferAccessPayloadSnapshot.heap_truthy
+  NativeUnrBufferAccessPayloadSnapshot.heap_truth
+  NativeUnrBufferAccessPayloadSnapshot.owner_part
+  NativeUnrBufferAccessPayloadSnapshot.heap_get
+  NativeUnrBufferAccessPayloadSnapshot.heap_operator
+  NativeUnrBufferAccessPayloadSnapshot.heap_star
+  NativeUnrBufferAccessPayloadSnapshot.heap_arrow
+  NativeUnrBufferAccessPayloadSnapshot.heap_field
+  NativeUnrBufferAccessPayloadSnapshot.operand_at.
