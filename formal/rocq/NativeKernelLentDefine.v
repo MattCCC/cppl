@@ -213,11 +213,20 @@ Proof.
   rewrite !length_map, length_app in E. cbn in E. lia.
 Qed.
 
-Theorem lent_define_refines : forall beyond x g f k,
-  lendable x g f -> is_loan x g f -> extends_in_place beyond x g f (lent_define beyond x g k).
+(* Give the actual result back to its caller, including at a place
+   carrying a generation. Releasing the loan preserves the return value
+   or the exception from the call. *)
+Lemma return_to_place : forall beyond x g f o, lendable x g f ->
+  extends_well (loan x g f) (Some o) ->
+  exists out,
+    settled beyond (store_before x) (reached_by x g) f (under f (context_before x)) (host_depth x) (Some o) = Some out /\
+    match o, out with
+    | Returned _ r, Returned _ r' => r' = r
+    | Raised _ e, Raised _ e' => e' = e
+    | _, _ => False
+    end /\ extends_in_place beyond x g f (Some out).
 Proof.
-  intros beyond x g f k Hx L. pose proof Hx as (B & F & _). unfold lent_define. rewrite (lent_define_is beyond x g f _ _ Hx L).
-  destruct (kernel_at _ _ _ _ _ _) as [o|] eqn:Run; [|exact I]. pose proof (loan_ends x g f k o Hx L Run) as Ends. clear Run.
+  intros beyond x g f o Hx Ends. pose proof Hx as (B & F & _).
   pose proof (fetch_root _ _ _ _ F B) as Lp. set (p := reached_by x g) in *. set (n := next (store_before x)) in *.
   assert (Np : root p <> n) by lia. destruct o as [t r|t e| |]; cbn [extends_well] in Ends; try contradiction.
   - destruct Ends as (Ln & M' & Ho & Ends). apply (handed_below x g f M' Hx) in Ho as (M & -> & Ho & Fp). fold p in Fp. fold n in Ends.
@@ -230,16 +239,27 @@ Proof.
       destruct (NativeKernelDefine.assign_some false M p _ (under (renewed beyond f) w) Fp (context_differs x f)) as [c As].
       rewrite (proj1 (settled_changed beyond (store_before x) p f (under f (context_before x)) (host_depth x) t g' w M _ Np Em
         (or_intror (more_definitions x d revision)) As) _).
+      eexists. split; [reflexivity|]. split; [reflexivity|].
       cbn [through extends_in_place memory next]. fold n. split; [lia|]. exists M. split; [exact Ho|]. left. exists d, revision. cbn zeta.
       split; [reflexivity|]. split; [exact Dn|]. split; [exact Ad|]. split; [exact As|].
       split; [exact (written_place _ _ _ _ _ Fp (context_differs x f) As) | lia].
     + rewrite (proj1 (settled_unchanged beyond (store_before x) p f (under f (context_before x)) (host_depth x) t M Em) _).
+      eexists. split; [reflexivity|]. split; [reflexivity|].
       cbn [through extends_in_place memory next]. fold n. split; [lia|]. exists M. split; [exact Ho|]. right. exists e.
       split; [reflexivity|]. split; [reflexivity | exact Fp].
   - destruct Ends as (Sf & Fo & Ln & Ho & _). apply (handed_below x g f (memory t) Hx) in Ho as (M & Em & Ho & Fp). fold p in Fp.
     cbn [loan store_before with_loan next] in Ln. fold n in Ln.
     rewrite (proj2 (settled_unchanged beyond (store_before x) p f (under f (context_before x)) (host_depth x) t M Em) _).
+    eexists. split; [reflexivity|]. split; [reflexivity|].
     cbn [extends_in_place memory next]. fold n. split; [exact Sf|]. split; [exact Fo|]. split; [lia|]. split; [exact Ho | exact Fp].
+Qed.
+Theorem lent_define_refines : forall beyond x g f k,
+  lendable x g f -> is_loan x g f -> extends_in_place beyond x g f (lent_define beyond x g k).
+Proof.
+  intros beyond x g f k Hx L. unfold lent_define. rewrite (lent_define_is beyond x g f _ _ Hx L).
+  destruct (kernel_at _ _ _ _ _ _) as [o|] eqn:Run; [|exact I].
+  destruct (return_to_place beyond x g f o Hx (loan_ends x g f k o Hx L Run)) as (out & -> & _ & Result).
+  exact Result.
 Qed.
 
 (* It ends at some depth, and at that depth however much more is given. *)

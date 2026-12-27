@@ -84,6 +84,25 @@ Proof.
   - rewrite (carried_apart _ _ _ _ _ _ A). destruct Lies as [(E & rest & P)|Other]; [destruct (A E rest P)|].
     apply borrow_more. exact (borrow_below _ _ _ _ _ _ B Other).
 Qed.
+Lemma loan_owed : forall x g f owners,
+  lendable x g f -> is_loan x g f ->
+  native (host x) (host_low_byte_first x) kernel_underlying (context_before x :: owners) ->
+  of_the_context x (definition_argument x) \/ exposes (memory (store_before x)) owners (definition_argument x) (given_definition x) ->
+  owed (Define (loan x g f)).
+Proof.
+  intros x g f owners Hx L N Given. pose proof Hx as (B & F & A & Arg & Ap & Hc & Hd).
+  split; [exact (proj1 (loan_extendable x g f Hx L))|]. split.
+  - intros q E Same rest Q. pose proof (moved_as_it_is x g f q Ap E) as D. rewrite D in Arg.
+    pose proof (fetch_root _ _ _ _ (argument_reads _ _ _ (or_intror Arg)) B). cbn [loan context_cell] in Same. lia.
+  - apply NativeKernelImageStorage.image_exact in N as [im Image]. exists (context_before x :: owners), im.
+    split; [exact Image|]. split.
+    + exists (Cell 0 (context_before x)), [], [], (context_before x).
+      split; [exact (loan_there (store_before x) (under f (context_before x)))|]. repeat split. left. reflexivity.
+    + cbn [loan definition_argument]. unfold for_loan. destruct (definition_argument x) as [w|q|q] eqn:D.
+      * destruct Given as [Bad|[-> Owner]]; [destruct Bad|]. split; [reflexivity | right; exact Owner].
+      * exact (place_exposed x g f owners q B F L (argument_reads _ _ _ (or_introl Arg)) Given).
+      * exact (place_exposed x g f owners q B F L (argument_reads _ _ _ (or_intror Arg)) Given).
+Qed.
 Theorem loan_begins : forall x g f owners,
   lendable x g f -> is_loan x g f ->
   native (host x) (host_low_byte_first x) kernel_underlying (context_before x :: owners) ->
@@ -91,16 +110,8 @@ Theorem loan_begins : forall x g f owners,
   had (context_before x) ->
   forall sigma, start source_host source_octets define_point (before_call (Define (loan x g f)) sigma).
 Proof.
-  intros x g f owners Hx L N Given H sigma. pose proof Hx as (B & F & A & Arg & Ap & Hc & Hd).
-  refine (every_define_begins (loan x g f) (context_before x :: owners) (proj1 (loan_extendable x g f Hx L)) N _ _ _ H sigma).
-  - exists (Cell 0 (context_before x)), [], [], (context_before x).
-    split; [exact (loan_there (store_before x) (under f (context_before x)))|]. repeat split. left. reflexivity.
-  - cbn [loan definition_argument]. unfold for_loan. destruct (definition_argument x) as [w|q|q] eqn:D.
-    + destruct Given as [Bad|[-> Owner]]; [destruct Bad|]. split; [reflexivity | right; exact Owner].
-    + exact (place_exposed x g f owners q B F L (argument_reads _ _ _ (or_introl Arg)) Given).
-    + exact (place_exposed x g f owners q B F L (argument_reads _ _ _ (or_intror Arg)) Given).
-  - intros q E Same rest Q. pose proof (moved_as_it_is x g f q Ap E) as D. rewrite D in Arg.
-    pose proof (fetch_root _ _ _ _ (argument_reads _ _ _ (or_intror Arg)) B). cbn [loan context_cell] in Same. lia.
+  intros x g f owners Hx L N Given H sigma.
+  exact (reached_calls_begin (Define (loan x g f)) sigma (loan_owed x g f owners Hx L N Given) H).
 Qed.
 
 (* The call of check inside a lent one is a start too. The caller owes what it
@@ -177,4 +188,45 @@ Proof.
       { rewrite <- G. symmetry. apply (apart_reads_as_before N M p q _ As). intros Rq. split; intros rest P;
           [exact (A Rq rest P) | exact (A' (eq_sym Rq) rest P)]. }
       pose proof (fetch_root _ _ _ _ Same B). rewrite fetch_there by lia. exact Same.
+Qed.
+
+(* The store here is the caller's store. The only possible exception
+   comes from the host trace, even when the argument lies inside the
+   Context that was lent. *)
+Lemma definition_return : forall H x g f s,
+  lendable x g f -> completes H (Define (loan x g f)) s ->
+  forall es t o, NativeUnrTarget.path H s es t -> observe_exit H t = Some o ->
+  exists out,
+    NativeKernelLentCalls.settled kernel_beyond (store_before x) (reached_by x g) f (under f (context_before x)) (host_depth x) (Some o) = Some out /\
+    extends_in_place kernel_beyond x g f (Some out) /\
+    match out with Raised _ e => caused (host x) es e | _ => True end.
+Proof.
+  intros H x g f s Hx [_ All] es t o Path Exit.
+  destruct (All es t Path) as [_ End]. rewrite Exit in End.
+  destruct End as [_ [Cause Well]].
+  destruct (return_to_place kernel_beyond x g f o Hx Well) as (out & Put & Same & Result).
+  exists out. split; [exact Put|]. split; [exact Result|].
+  destruct out as [|u e| |]; try exact I. destruct o as [|t' e'| |]; try contradiction Same.
+  subst e. exact Cause.
+Qed.
+
+Theorem define_in_place : forall x g f owners,
+  lendable x g f -> is_loan x g f ->
+  native (host x) (host_low_byte_first x) kernel_underlying (context_before x :: owners) ->
+  of_the_context x (definition_argument x) \/ exposes (memory (store_before x)) owners (definition_argument x) (given_definition x) ->
+  had (context_before x) -> forall sigma,
+  let i := Define (loan x g f) in let s := before_call i sigma in
+  start source_host source_octets define_point s /\ completes source_host i s /\
+  forall es t o, NativeUnrTarget.path source_host s es t -> observe_exit source_host t = Some o ->
+  exists out,
+    NativeKernelLentCalls.settled kernel_beyond (store_before x) (reached_by x g) f (under f (context_before x)) (host_depth x) (Some o) = Some out /\
+    extends_in_place kernel_beyond x g f (Some out) /\
+    match out with Raised _ e => caused (host x) es e | _ => True end.
+Proof.
+  intros x g f owners Hx L N Given H sigma i s.
+  pose proof (loan_begins x g f owners Hx L N Given H sigma) as Begin.
+  destruct (proj2 (proj1 kernel_refined define_point (or_intror eq_refl)) s Begin)
+    as (j & Args & _ & _ & Done).
+  change (Some i = Some j) in Args. injection Args as <-.
+  split; [exact Begin|]. split; [exact Done|]. exact (definition_return _ _ _ _ _ Hx Done).
 Qed.
