@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPEC: SCHEMA-028 SCHEMA-031 SCHEMA-085 SCHEMA-076 CXXTYPE-016
 # The finite map Laws of <cppl/map_algebra.hpp>: membership of put, erase and
-# keys, reads of put under membership, put twice, erase after put, erase
+# keys, guarded reads of put and erase, equality by keys and reads, put twice, erase after put, erase
 # idempotent and commutative, keys of put and of erase. Each Law takes the
 # equality decision of its key type and is proven once for every key type,
 # rechecked and erased. Clients invoke the Laws at a rigid key type and at
@@ -17,7 +17,7 @@ mkdir -p "$3"
 cd "$(mktemp -d "$3/maps.XXXXXXXX")"
 
 laws=$(grep -c '^law ' "$header")
-[[ $laws -ge 11 ]]
+[[ $laws -ge 13 ]]
 
 printf '#include <cppl/map_algebra.hpp>\n' > header.cpp
 "$cppl" -std=c++20 -fsyntax-only -I"$root/stdlib/include" header.cpp --cppl-emit-evidence=header.ev \
@@ -27,10 +27,19 @@ grep -Eq "^Laws proven: +$laws$" header.report
 "$recheck" header.ev > header.log
 grep -Fq "$laws proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $laws obligations," header.log
 for name in map_put_contains map_erase_contains map_keys_contains map_put_read_same map_put_read_other \
-            map_put_twice map_erase_put map_erase_idempotent map_erase_commutative map_keys_put map_keys_erase; do
+            map_put_twice map_erase_put map_erase_idempotent map_erase_commutative map_keys_put map_keys_erase \
+            map_erase_read map_equal_by_reads; do
     grep -Fq "law proposition $((${#name})):$name " header.ev
 done
 if grep -Eq '@Type|@Fn|@Map|@Prop|law |lambda' header.ii; then exit 1; fi
+
+# Substitute the first map's membership witness for the second map's.
+sed '/:map_equal_by_reads /s/(at 0 (ref 3) (ref 4) (guard_witness 1))/(at 0 (ref 3) (ref 4) (guard_witness 0))/' \
+    header.ev > wrong_guard.ev
+if cmp -s header.ev wrong_guard.ev || "$recheck" wrong_guard.ev > wrong_guard.log 2>&1; then
+    exit 1
+fi
+grep -Fq 'missing or mismatched membership proof' wrong_guard.log
 
 cat > client.cpp <<'CPP'
 #include <cppl/map_algebra.hpp>
@@ -45,17 +54,30 @@ law client_rigid_keys(@Type K, @Fn<K, K, bool> c, @Map<K, @N> m, K k, @N v, @N w
 {
     exact map_put_twice(K, c, m, k, v, w);
 }
+law client_equal(@Type K, @Fn<K, K, bool> c, @Map<K, @N> a, @Map<K, @N> b)
+    expects (e : equality_decision(K, c),
+             domain : forall(K i){contains(a, i) <==> contains(b, i)},
+             same : forall(K i){contains(a, i) && contains(b, i) ==> a[i] == b[i]})
+    proves (a == b)
+{
+    exact map_equal_by_reads(K, c, a, b);
+}
+law client_reordered(@Map<@N, @Z> a, @Map<@N, @Z> b)
+    expects (ab : forall(@N i){contains(a, i) ==> contains(b, i)},
+             ba : forall(@N i){contains(b, i) ==> contains(a, i)},
+             same : forall(@N i){contains(b, i) && contains(a, i) ==> a[i] == b[i]})
+    proves (b == a);
 int main() { return 7; }
 CPP
 "$cppl" -std=c++20 -I"$root/stdlib/include" client.cpp -o client --cppl-emit-evidence=client.ev \
     --cppl-emit-projection=client.ii --cppl-trust-report > client.report
 grep -Eq '^Laws trusted: +0$' client.report
 "$recheck" client.ev > client.log
-for name in client_integer_keys client_rigid_keys; do
+for name in client_integer_keys client_rigid_keys client_equal client_reordered; do
     grep -Fq "law proposition $((${#name})):$name " client.ev
 done
 proven=$(grep -Eo '^Laws proven: +[0-9]+' client.report | grep -Eo '[0-9]+$')
-[[ $proven -eq $((laws + 2)) ]]
+[[ $proven -eq $((laws + 4)) ]]
 grep -Fq "$proven proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected" client.log
 status=0
 ./client || status=$?
@@ -99,6 +121,30 @@ cat > undecided.cpp <<'CPP'
 law undecided(@Type K, @Map<K, @N> m, K k, @N v) proves (keys(put(m, k, v)) == insert(keys(m), k));
 CPP
 refuse undecided "mathematical declaration 'undecided': missing reflected key equality"
+
+# Agreement at common keys permits disjoint domains. One inclusion
+# still leaves extra keys possible in the second map.
+cat > one_way.cpp <<'CPP'
+law one_way(@Map<@N, @Z> a, @Map<@N, @Z> b)
+    expects (ab : forall(@N i){contains(a, i) ==> contains(b, i)},
+             same : forall(@N i){contains(a, i) && contains(b, i) ==> a[i] == b[i]})
+    proves (a == b);
+CPP
+refuse one_way "mathematical declaration 'one_way': typed Law is not proven"
+cat > restricted.cpp <<'CPP'
+law restricted(@Map<@N, @Z> a, @Map<@N, @Z> b)
+    expects (domain : forall(@N i){contains(a, i) <==> contains(b, i)},
+             same : forall(@N i){contains(a, i) && contains(b, i) && i < @N(5) ==> a[i] == b[i]})
+    proves (a == b);
+CPP
+refuse restricted "mathematical declaration 'restricted': typed Law is not proven"
+cat > unrelated.cpp <<'CPP'
+law unrelated(@Map<@N, @Z> a, @Map<@N, @Z> b, @Map<@N, @Z> c)
+    expects (domain : forall(@N i){contains(a, i) <==> contains(b, i)},
+             same : forall(@N i){contains(a, i) && contains(c, i) ==> a[i] == c[i]})
+    proves (a == b);
+CPP
+refuse unrelated "mathematical declaration 'unrelated': typed Law is not proven"
 
 # Damaged statements: put twice keeps the first value, erase after put keeps
 # the map, a read at another key loses that the keys differ.

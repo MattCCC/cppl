@@ -98,6 +98,13 @@ do not establish a refinement theorem for the reader's C++ code.
 No added assumption grants a decision on an arbitrary proposition,
 an algebraic law, an inhabitant or an imported theorem.
 
+For equality of map parameters the native reader requires membership
+in both directions at every key and equal reads wherever both maps
+contain that key. The reads may each use their own membership guard
+(CXXTYPE-016). The reverse implication of `CollectionTerms.map_equal`
+justifies this reduction. Both replay paths use the native reader to
+identify these premises.
+
 The collection terms of [RFC 0068](rfcs/0068-collection-terms.md) extend
 this boundary. The typing judgment in `evidence_collection_terms.cpp` and
 the computation rules in `evidence_collection_terms_rules.cpp` are trusted;

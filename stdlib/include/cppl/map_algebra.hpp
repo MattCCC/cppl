@@ -44,3 +44,12 @@ law map_keys_put(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k, @N v)
 law map_keys_erase(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k)
     expects (e : equality_decision(K, d))
     proves (keys(erase(m, k)) == erase(keys(m), k));
+
+law map_erase_read(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k, K j)
+    expects (e : equality_decision(K, d), h : contains(m, j), g : contains(erase(m, k), j))
+    proves (at(erase(m, k), j, g) == m[j]);
+law map_equal_by_reads(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, @Map<K, @N> n)
+    expects (e : equality_decision(K, d),
+             keys_match : forall(K k){contains(m, k) <==> contains(n, k)},
+             reads : forall(K k){contains(m, k) && contains(n, k) ==> m[k] == n[k]})
+    proves (m == n);

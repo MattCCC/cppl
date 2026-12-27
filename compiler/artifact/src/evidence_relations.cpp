@@ -221,9 +221,9 @@ std::optional<SchemaNode> Relations::extensional(const N& a, const N& b, const s
         return term.tag == "choice" && term.parts[0] == condition &&
                term.parts[1] == N{"at", 0, {collection, index, condition}};
     };
-    // Under both bounds each read of a sequence has its own bound as witness.
-    // No arm stands for a read outside it, so no value of the element type is
-    // named. Model: `collection_sequence_guarded`.
+    // Each read carries its own bound or membership witness. Neither
+    // observation needs a fallback value. Model: collection_sequence_guarded
+    // and CollectionTerms.map_equal. A map also needs both inclusions.
     const auto below = [&](const N& condition) {
         return condition == N{"and", 0, {left, right}} || condition == N{"and", 0, {right, left}};
     };
@@ -249,7 +249,8 @@ std::optional<SchemaNode> Relations::extensional(const N& a, const N& b, const s
                     forward = fact;
                 if (ba || (ab && point.tag == "iff"))
                     reverse = fact;
-            } else if (sequence && point.tag == "imp") {
+            }
+            if ((sequence || type.tag == "map") && point.tag == "imp") {
                 const auto& same = point.parts[1];
                 if (!below(point.parts[0]) || (same.tag != "eq" && same.tag != "heq"))
                     return;
