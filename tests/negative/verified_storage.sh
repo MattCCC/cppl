@@ -584,9 +584,31 @@ refuse_fixture() {
 # A member the representation cannot model leaves a gap in its components, and
 # tracking the object anyway put one member's place under another's number: an
 # access to `s.a` read what `s.b` held, and a claim false at run time was
-# proven. Such an object is not tracked as places; its members are read by name.
+# proven. Its modeled fields are projections at their retained positions.
 # SPEC: STORAGE-002
 refuse_fixture member_numbering_gap 'does not satisfy its contract'
+
+# The target may support float. Use two unsupported fields to force
+# gaps before and between the modeled integers on every target.
+printf '%s\n' 'struct Gapped {
+    long double before;
+    unsigned first;
+    long double between;
+    unsigned last;
+};
+verified unsigned first_of(Gapped s) ensures (result == s.first) { return s.first; }
+verified unsigned last_of(Gapped s) ensures (result == s.last) { return s.last; }
+int main() {
+    Gapped s{0.0L, 3u, 0.0L, 5u};
+    return first_of(s) == 3u && last_of(s) == 5u ? 0 : 1;
+}' > "$run/gapped.cpp"
+"$CPPL" -std=c++20 "$run/gapped.cpp" -o "$run/gapped" --cppl-trust-report > "$run/gapped.out"
+grep -Eq '^Function contracts proven: +2$' "$run/gapped.out"
+"$run/gapped"
+reject crossed_slots "verified function 'wrong_field' does not satisfy its contract" <<'CPP'
+struct Gapped { long double before; unsigned first; long double between; unsigned last; };
+verified unsigned wrong_field(Gapped s) ensures (result == s.first) { return s.last; }
+CPP
 
 # An object passed by reference may hold what another reference parameter
 # designates, so a write through that parameter replaces what was known of the
