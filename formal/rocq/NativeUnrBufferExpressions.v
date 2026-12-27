@@ -247,6 +247,8 @@ Proof.
 Qed.
 
 Definition field_ok inits f :=
+  (match intern kernel_names (fld_name f) with
+    | Some k => explicit_member k | None => true end) &&
   init_ok (match assoc (fld_name f) inits with Some i => i | None => fld_init f end).
 
 Lemma fields_scope : forall sc env this inits fs, constructor_place this ->
@@ -255,15 +257,16 @@ Lemma fields_scope : forall sc env this inits fs, constructor_place this ->
 Proof.
   intros sc env this inits fs Born Env. induction fs as [|f fs IH]; [intro; apply done_scope|].
   cbn [forallb Text.init_members]. intros Test. apply andb_prop in Test as [F Fs].
+  unfold field_ok in F. apply andb_prop in F as [Key F].
   destruct (intern _ _); [|apply fault_scope]. destruct (resolved _ _ _); [|apply fault_scope].
   apply bind_scope.
-  - unfold field_ok in F. destruct (assoc (fld_name f) inits) as [i|]; [|apply init_scope; [exact F|apply linked_empty]].
+  - destruct (assoc (fld_name f) inits) as [i|]; [|apply init_scope; [exact F|apply linked_empty]].
     destruct (is_reference _); [|apply init_scope; [exact F|exact Env]].
     destruct i as [| |[|e [|u us]]|]; try apply fault_scope.
     cbn [init_ok forallb] in F. apply andb_prop in F as [E _].
     apply bind_scope; [apply (eval_scope _ E); exact Env|intros []; first [apply done_scope|apply fault_scope]].
   - intro. apply bind_scope; [|intro; apply IH; exact Fs].
-    intros ? ? Ret. left. split; [apply MemberInit; exact Born|exact (Ret tt)].
+    intros ? ? Ret. left. split; [apply MemberInit; [exact Born|exact Key]|exact (Ret tt)].
 Qed.
 
 Definition default_ok (o : option expr) := match o with Some e => numbers e | _ => true end.

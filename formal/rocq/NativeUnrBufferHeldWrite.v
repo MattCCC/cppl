@@ -94,7 +94,7 @@ Proof.
   { intro Hit. exact (ordinary_not_held _ _ _ _ Check Ow Whole (proj2 (Hit eq_refl)) Held). }
   cbn [snd scoped] in Code.
   destruct Code as [[Site _]|(q & x & r & Seen & Flag & Index & Ret)].
-  - destruct Site as [p w TypeOf|p f w Fresh|b p old w Seen Op _|q x Seen Index].
+  - destruct Site as [p w TypeOf|p f w Fresh _|b p old w Seen Op _|q x Seen Index].
     + now left.
     + exfalso. exact (not_field _ _ _ _ _ _ (proj2 Fresh) eq_refl Route).
     + right. exists old. exact (conj (Read _ _ Seen) Op).

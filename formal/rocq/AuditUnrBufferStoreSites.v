@@ -1,5 +1,6 @@
 From CppL Require NativeUnrBufferStoreSites.
-Print Assumptions NativeUnrBufferStoreSites.reviewed_store
+Print Assumptions NativeUnrBufferStoreSites.classified_store
+  NativeUnrBufferStoreSites.reviewed_store
   NativeUnrBufferStoreSites.reachable_store
   NativeUnrBufferStoreSites.subscript_not_whole
   NativeUnrBufferStoreSites.whole_store

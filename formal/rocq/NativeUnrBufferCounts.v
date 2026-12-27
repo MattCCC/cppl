@@ -90,7 +90,7 @@ Lemma permitted_cell : forall K s b p w k, in_frames focus (Running (Write b p w
 Proof.
   intros * (H & _ & fresh & Code & _ & _ & Read & _) Whole Flag.
   destruct Code as [[Site _]|(q & x & r & Seen & Eq & Index & Ret)].
-  - destruct Site as [p w TypeOf|p f w Born|b p old w Seen Op Permit|q x Seen Index].
+  - destruct Site as [p w TypeOf|p f w Born _|b p old w Seen Op Permit|q x Seen Index].
     + discriminate.
     + exact (False_rect _ (O.inner_place _ _ _ _ Whole)).
     + exists old. exact (conj (Read _ _ Seen) Permit).

@@ -106,9 +106,15 @@ Proof. intros * Seen Site. destruct watch; try exact Site. now split. Qed.
 Lemma store_rest {watch : monitor} : forall p b P, at_store p b P -> P.
 Proof. intros * Site. destruct watch; first [exact Site|exact (proj2 Site)]. Qed.
 
+(* No constructor initializer in the capture writes the node or either range field.
+   Ordinary assignment and all container operations remain available. *)
+Definition range_field f := Pos.eqb f 101 || Pos.eqb f 131.
+Definition explicit_member f := negb (range_field f || Pos.eqb f F_node).
+
 Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
 | Container : forall p w, at_store p true (container_value w) -> store_site fresh true p w
-| MemberInit : forall p f w, constructor_place p -> store_site fresh false (NativeCxxValue.member p f) w
+| MemberInit : forall p f w, constructor_place p -> explicit_member f = true ->
+    store_site fresh false (NativeCxxValue.member p f) w
 | Replacing : forall b p old w, sampled fresh p old -> at_store p b (changed old b w) ->
     permitted_update p old w -> store_site fresh b p w
 | Second : forall q x, pending_exchange fresh q x -> swap_target q -> store_site fresh (negb (is_scalar x)) q x.

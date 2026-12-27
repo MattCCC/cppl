@@ -134,7 +134,7 @@ Proof.
   { intros q Small Here. destruct (proj2 (Here eq_refl)) as [Large _]. lia. }
   destruct Code as [[Site _]|(q & x & r & Seen & Flag & Index & Ret)].
   - remember false as flag eqn:Flag in Site.
-    destruct Site as [p w TypeOf|p f w Fresh|b p old w Seen Op _|q x Seen Index].
+    destruct Site as [p w TypeOf|p f w Fresh _|b p old w Seen Op _|q x Seen Index].
     + discriminate.
     + apply proj1 in Fresh. change (base <= root p) in Fresh. change (root p < base) in Low. lia.
     + exists old. split; [exact (Read _ _ Seen)|now rewrite <- Flag].
