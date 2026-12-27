@@ -837,7 +837,17 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     // its own: it names a new object holding the initializer's value, which
     // nothing else names, so it is that object as a local is (C++
     // [class.temporary]).
-    const bool binds_temporary = reference && is_prvalue(initializer);
+    // [dcl.init.ref], EDGECASE-004. Converting a named integer to a
+    // different integer type materializes a distinct object, even if
+    // both types have the same width. An alias or added const does not.
+    bool binds_temporary = reference && is_prvalue(initializer);
+    if (reference && !binds_temporary && type.kind == TypeKind::Int) {
+        const auto operand = strip_parens(initializer);
+        const auto original = clang_getCanonicalType(clang_getCursorType(operand));
+        binds_temporary = clang_getCursorKind(operand) == CXCursor_DeclRefExpr &&
+                          convert_type(original).kind == TypeKind::Int &&
+                          original.kind != clang_getCanonicalType(value_type).kind;
+    }
     if (reference && !binds_temporary && is_sequence_subscript(initializer)) {
         // A reference to a container element is bound to the element place
         // at the current generation, and is usable only while that

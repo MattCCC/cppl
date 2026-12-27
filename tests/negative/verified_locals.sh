@@ -18,6 +18,28 @@ reject() {
         exit 1
     fi
 }
+# SPEC: EDGECASE-004, ARITH-008, STORAGE-002
+reject converted_follows 'does not satisfy its contract' \
+    'verified long long bad() ensures (result == 9ll) {
+        long x = 3l;
+        const long long& copy = x;
+        x = 9l;
+        return copy;
+    }'
+reject qualified_copy 'does not satisfy its contract' \
+    'using Word = unsigned;
+    verified unsigned bad() ensures (result == 3u) {
+        unsigned x = 3u;
+        const Word& alias = x;
+        x = 9u;
+        return alias;
+    }'
+reject uninitialized_conversion 'read of an uninitialized local' \
+    'verified long long bad() ensures (true) {
+        unsigned x;
+        const long long& copy = x;
+        return copy;
+    }'
 # SPEC: VERIFIED-025, VERIFIED-027, COVERAGE-020
 # The version a return observes is the one its path established, never an
 # earlier or a sibling path's.
