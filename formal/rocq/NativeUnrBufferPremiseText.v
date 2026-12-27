@@ -106,7 +106,8 @@ Qed.
 
 Section Call.
 Variables (seen : config -> Prop) (public : rv -> Prop).
-Local Instance focus : traversal := TraceArguments seen public.
+Variable guard : requirement.
+Local Instance focus : traversal := TraceAt seen public guard.
 Local Instance record : monitor := BeforeEvidence.
 
 Lemma initial_read : forall sc env e K h p k (address : NativeCxxLogic.heap -> option place),
@@ -241,7 +242,7 @@ Proof.
 Qed.
 
 Lemma recursive_invoke : forall code args K h,
-  source_argument seen public args -> (forall r, scoped K closed (h r)) ->
+  traced_argument guard seen public args -> (forall r, scoped K closed (h r)) ->
   scoped K closed (Invoke (variant (mk_limit marks) 321 code) args h).
 Proof.
   intros * Result Next.
@@ -255,11 +256,12 @@ Proof.
   split; [unfold pushing; rewrite Mark; intro Bad; discriminate Bad|]. split; [intro Bad; discriminate Bad|exact Next].
 Qed.
 
-Lemma recursive_call_scope : forall sc env es, argument_list es = true ->
+Lemma guarded_call_scope : forall sc env es, argument_list es = true ->
+  (forall e, nth_error es 4 = Some e -> requested guard env e) ->
   Forall (fun e => respects (evaluated sc env e)) es ->
   respects (evaluated sc env (ECall (EFunction 321) es)).
 Proof.
-  intros sc env es Test All K k Ret.
+  intros sc env es Test Origin All K k Ret.
   destruct es as [|a [|b [|c [|d [|pf [|f [|g [|x xs]]]]]]]]; try discriminate Test.
   unfold evaluated. cbn [Text.eval].
   apply (source_position _ (scoped K closed) 4 (operand_origin seen env sc pf)
@@ -269,7 +271,15 @@ Proof.
     apply recursive_operand; [exact Test|exact (Forall_inv (Forall_inv_tail
       (Forall_inv_tail (Forall_inv_tail (Forall_inv_tail All)))))|exact Next].
   - intros rs Len Result. apply recursive_invoke; [|exact Ret].
-    intros Full r Here. right. exists sc,env,pf. exact (conj Test (Result Full _ Here)).
+    specialize (Origin pf eq_refl).
+    destruct guard; intros Full r Here; right; exists sc,env,pf.
+    + exact (conj Test (conj Origin (Result Full _ Here))).
+    + exact (conj Test (Result Full _ Here)).
 Qed.
 
 End Call.
+
+Lemma recursive_call_scope : forall seen public sc env es, argument_list es = true ->
+  Forall (fun e => @respects (TraceArguments seen public) BeforeEvidence _ (evaluated sc env e)) es ->
+  @respects (TraceArguments seen public) BeforeEvidence _ (evaluated sc env (ECall (EFunction 321) es)).
+Proof. intros * Test. exact (guarded_call_scope seen public None sc env es Test (fun _ _ => I)). Qed.

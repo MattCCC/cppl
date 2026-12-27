@@ -1,0 +1,21 @@
+From CppL Require NativeUnrBufferLexicalScope.
+Print Assumptions NativeUnrBufferLexicalScope.all_sites
+  NativeUnrBufferLexicalScope.contains_watched
+  NativeUnrBufferLexicalScope.known_pointer
+  NativeUnrBufferLexicalScope.indexed
+  NativeUnrBufferLexicalScope.expression
+  NativeUnrBufferLexicalScope.chosen_key
+  NativeUnrBufferLexicalScope.ordinary_binding
+  NativeUnrBufferLexicalScope.binding
+  NativeUnrBufferLexicalScope.ordinary_text
+  NativeUnrBufferLexicalScope.initialized
+  NativeUnrBufferLexicalScope.condition_checked
+  NativeUnrBufferLexicalScope.keep_outer
+  NativeUnrBufferLexicalScope.known_buffer
+  NativeUnrBufferLexicalScope.only_range
+  NativeUnrBufferLexicalScope.facts_loop
+  NativeUnrBufferLexicalScope.returns
+  NativeUnrBufferLexicalScope.scan_scope
+  NativeUnrBufferLexicalScope.body_scope
+  NativeUnrBufferLexicalScope.proof_binding
+  NativeUnrBufferLexicalScope.at_entry.

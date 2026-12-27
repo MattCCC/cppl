@@ -1,5 +1,7 @@
 From CppL Require NativeUnrBufferOperandOrigin.
 Print Assumptions NativeUnrBufferOperandOrigin.rapid_box
+  NativeUnrBufferOperandOrigin.function_at
+  NativeUnrBufferOperandOrigin.entry_at
   NativeUnrBufferOperandOrigin.function_checked
   NativeUnrBufferOperandOrigin.actual_entry
   NativeUnrBufferOperandOrigin.restored
@@ -17,11 +19,17 @@ Print Assumptions NativeUnrBufferOperandOrigin.rapid_box
   NativeUnrBufferOperandOrigin.focused_body
   NativeUnrBufferOperandOrigin.public_launch
   NativeUnrBufferOperandOrigin.initially
+  NativeUnrBufferOperandOrigin.extend_path
+  NativeUnrBufferOperandOrigin.on_prefix
   NativeUnrBufferOperandOrigin.prefix
+  NativeUnrBufferOperandOrigin.observed_operand
   NativeUnrBufferOperandOrigin.actual_operand
   NativeUnrBufferOperandOrigin.exact_box
   NativeUnrBufferOperandOrigin.as_premise
   NativeUnrBufferOperandOrigin.supplied_result
+  NativeUnrBufferOperandOrigin.before_target
+  NativeUnrBufferOperandOrigin.parent_operand
   NativeUnrBufferOperandOrigin.parameter_operand
   NativeUnrBufferOperandOrigin.operand_at_load
+  NativeUnrBufferOperandOrigin.reserve_witnessed
   NativeUnrBufferOperandOrigin.reserve_recursive.

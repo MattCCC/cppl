@@ -62,19 +62,30 @@ Definition source_argument (seen : config -> Prop) (public : rv -> Prop) args :=
   List.length args = 7 -> forall r, nth_error args 4 = Some r ->
     public r \/ exists sc env e, argument_form e = true /\ operand_origin seen env sc e r.
 
+Definition requirement := option (links -> expr -> Prop).
+Definition requested (guard : requirement) env e :=
+  match guard with Some check => check env e | None => True end.
+Definition traced_argument (guard : requirement) (seen : config -> Prop) (public : rv -> Prop) args :=
+  match guard with
+  | None => source_argument seen public args
+  | Some check => List.length args = 7 -> forall r, nth_error args 4 = Some r ->
+      public r \/ exists sc env e, argument_form e = true /\ check env e /\ operand_origin seen env sc e r
+  end.
+
 (* The definition entry can be checked with a smaller set of calls.
    The two original inspections retain every entry. *)
 Inductive traversal := Inspect (r : inspection) | WithoutCheck | SelectProof (allowed_proof : place -> Prop)
-  | TraceArguments (seen : config -> Prop) (public : rv -> Prop).
+  | TraceAt (seen : config -> Prop) (public : rv -> Prop) (guard : requirement).
+Definition TraceArguments seen public := TraceAt seen public None.
 Definition WithoutPairs := SelectProof (fun _ => True).
 Existing Class traversal.
 Coercion Inspect : inspection >-> traversal.
 #[global] Instance usual {r : inspection} : traversal | 100 := Inspect r.
 
 Definition inspect_code {review : traversal} :=
-  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ | TraceArguments _ _ => true end.
+  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ | TraceAt _ _ _ => true end.
 Definition all_entries {review : traversal} :=
-  match review with Inspect _ | SelectProof _ | TraceArguments _ _ => true | WithoutCheck => false end.
+  match review with Inspect _ | SelectProof _ | TraceAt _ _ _ => true | WithoutCheck => false end.
 
 Definition outside_check j := negb (Pos.eqb j 321 || Pos.eqb j 323).
 (* This traversal checks check_under at its actual entry, preserving
@@ -82,12 +93,12 @@ Definition outside_check j := negb (Pos.eqb j 321 || Pos.eqb j 323).
 Definition body_selected {review : traversal} j :=
   match review with
   | SelectProof _ => negb (Pos.eqb j 321)
-  | TraceArguments _ _ => outside_check j
+  | TraceAt _ _ _ => outside_check j
   | _ => outside_check j || all_entries
   end.
 Definition entry_number i := fst (entry_of (mk_limit marks) i).
 Definition included {review : traversal} i := outside_check (entry_number i) ||
-  match review with TraceArguments _ _ => false | _ => all_entries end.
+  match review with TraceAt _ _ _ => false | _ => all_entries end.
 Lemma include_all : forall (r : inspection) i, @included r i = true.
 Proof. intros. unfold included. apply orb_true_r. Qed.
 
@@ -196,7 +207,7 @@ Definition call_number i := ordinary i && negb (pushing i && inspect_code) &&
 
 Definition noted i args (rest : Prop) :=
   match review with
-  | TraceArguments seen public => (entry_number i = 321%positive -> source_argument seen public args) /\
+  | TraceAt seen public guard => (entry_number i = 321%positive -> traced_argument guard seen public args) /\
       (entry_number i <> 323%positive) /\ rest
   | _ => rest end.
 Definition calling i args (rest : Prop) :=
@@ -211,7 +222,7 @@ Proof.
   intros i args rest InScope Plain Check Ret. unfold calling, noted.
   assert (H : if inspect_code then (pushing i = true -> push_args args) /\ rest else rest).
   { destruct inspect_code; [exact (conj (Check eq_refl) Ret)|exact Ret]. }
-  destruct review as [r| | |seen public]; try exact H.
+  destruct review as [r| | |seen public guard]; try exact H.
   - unfold included in InScope. cbn [all_entries] in InScope.
     rewrite orb_false_r in InScope. exact (conj (conj (Plain eq_refl) InScope) H).
   - unfold included, outside_check in InScope. rewrite orb_false_r in InScope.
@@ -234,7 +245,7 @@ Definition check_body (s : stmt) (code : bool) :=
   if inspect_code then unmarked_locals s && code else true.
 
 Definition reviewing_arguments :=
-  match watch, review with BeforeEvidence, TraceArguments _ _ => true | _,_ => false end.
+  match watch, review with BeforeEvidence, TraceAt _ _ None => true | _,_ => false end.
 Definition proof_call_site f :=
   reviewing_arguments && match f with EFunction j => Pos.eqb j 321 | _ => false end.
 
@@ -256,7 +267,7 @@ with instructions (s : stmt) : bool :=
   match s with
   | SSeq a b =>
       if paired && inspect_code && pair_site a b then
-        match review with SelectProof _ | TraceArguments _ _ => false | _ =>
+        match review with SelectProof _ | TraceAt _ _ _ => false | _ =>
           match b with SSeq _ tail => instructions tail | _ => false end end
       else instructions a && instructions b
   | SBlock a => instructions a

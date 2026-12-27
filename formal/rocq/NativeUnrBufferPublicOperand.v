@@ -39,7 +39,8 @@ Proof. vm_compute. reflexivity. Qed.
 
 Section Public.
 Variables (seen : config -> Prop) (public : rv -> Prop).
-Local Instance focus : traversal := TraceArguments seen public.
+Variable guard : requirement.
+Local Instance focus : traversal := TraceAt seen public guard.
 Local Instance record : monitor := BeforeEvidence.
 Local Abbreviation run :=
   (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks check_scope public_kind).
@@ -50,7 +51,7 @@ Definition checked_parts := forallb (fun n => plain (part n) && keeps_env (part 
 Lemma static : checked_parts = true /\ plain after_call = true /\ plain rejected = true /\
   forallb (fun h => plain (snd h)) catches_at_public = true /\
   forallb numbers actuals = true /\ numbers (EUn UNot (EId "checked" [])) = true.
-Proof. vm_compute; repeat split; reflexivity. Qed.
+Proof. unfold checked_parts, plain, focus. destruct guard; vm_compute; repeat split; reflexivity. Qed.
 
 Lemma plain_text : forall s, plain s = true -> executes check_scope (stmt_binders s) s.
 Proof.
@@ -90,7 +91,7 @@ Proof.
     rewrite (NativeUnrBufferDirect.eval_bound check_scope env "proof" p eq_refl Bound).
     exact (Next _ ProofAt).
   - intros rs Len Result. apply recursive_invoke; [|exact Ret].
-    rewrite Size in Result. intros Full r Here. left. exact (Result Full _ Here).
+    rewrite Size in Result. destruct guard; intros Full r Here; left; exact (Result Full _ Here).
 Qed.
 
 Lemma public_branch : forall env p k, linked env -> source_binding env "proof" p -> public (RLoc p) ->

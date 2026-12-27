@@ -9,7 +9,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrBufferStack NativeUnrMarks NativeUnrBufferDecl NativeUnrBufferPrograms
   NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrBufferInput
   NativeUnrBufferExpressions NativeUnrBufferStatements NativeUnrBufferClosures
-  NativeUnrBufferPublicOperand NativeUnrBufferLinks NativeUnrBufferCountOrigin
+  NativeUnrBufferPublicOperand NativeUnrBufferLexical NativeUnrBufferLexicalScope NativeUnrBufferLinks NativeUnrBufferCountOrigin
   NativeUnrBufferDefinitions NativeObligations NativeUnrEntry.
 From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeUnrCalls NativeUnrRunWithin
   NativeUnrBufferOrigins NativeUnrBufferSelector NativeUnrBufferPremise NativeUnrBufferPremiseText
@@ -73,54 +73,84 @@ Proof.
   apply Present.
 Qed.
 
-Section Analysis.
+Section Entering.
 Variables (seen : config -> Prop) (public : rv -> Prop).
-Local Instance focus : traversal := TraceArguments seen public.
-Local Instance record : monitor := BeforeEvidence.
-Definition normal := @in_frames record focus.
+Variable trace : bool.
+Local Instance entry_view : traversal := TraceAt seen public (if trace then Some (lexical seen) else None).
+Local Instance entry_watch : monitor := BeforeEvidence.
+
+Lemma function_at : forall j f code args,
+  j <> 323%positive -> (trace = true -> j = 321%positive -> parent seen args) ->
+  kernel_function j = Some f ->
+  respects (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks code f args).
+Proof.
+  intros * Other Start Found. destruct (Pos.eqb_spec j 321) as [->|Else].
+  - assert (Under : kernel_function 321 = Some Selection.under_tree) by (vm_compute; reflexivity).
+    rewrite Under in Found. injection Found as <-. unfold entry_view. destruct trace.
+    + exact (at_entry seen public code args (Start eq_refl eq_refl)).
+    + apply function_scope.
+      apply (@pieces_from_body (TraceArguments seen public) entry_watch 321 Selection.under_tree Under).
+      intros s Body. refine (@body_with_test (TraceArguments seen public) entry_watch 321 _ s Under _ Body).
+      vm_compute. reflexivity.
+  - apply function_scope. apply (@pieces_from_body entry_view entry_watch j f Found).
+    intros s Body. refine (@body_in_scope entry_view entry_watch j f s Found _ Body).
+    unfold body_selected, entry_view, outside_check.
+    rewrite (proj2 (Pos.eqb_neq _ _) Other), (proj2 (Pos.eqb_neq _ _) Else). reflexivity.
+Qed.
+
+Lemma entry_at : forall x, @in_frames entry_watch entry_view x -> (trace = true -> seen x) -> @scoped_body entry_view entry_watch x.
+Proof.
+  intros [c K s| |] Frames Here; try exact I. destruct c; try exact I.
+  - apply (@body_checked entry_view entry_watch), (@libraries_checked entry_view entry_watch).
+    intros f _ _ Look. refine (function_at _ _ (snd (entry_of (mk_limit marks) i)) args _ _ Look (Caller k :: K) Return _).
+    destruct Frames as (G & _ & src & (_ & _ & _ & NotPublic & _) & _).
+    exact NotPublic. intros Tr Entry. exists i,k,K,s. exact (conj (Here Tr) Entry). intros. exact I.
+  - apply (@body_checked entry_view entry_watch), (@libraries_checked entry_view entry_watch).
+    destruct f as [self sc kind ps body env].
+    destruct Frames as (G & _ & fresh & [A _] & _).
+    inversion A as [self' sc' kind' ps' body' env' Test Links]; subst.
+    change (unmarked_locals body && instructions body = true) in Test.
+    apply andb_prop in Test as [Plain Pass].
+    apply (@lambda_scope entry_view entry_watch).
+    + exact (closure_program entry_view sc body Plain Pass).
+    + intros _. exact A.
+    + intro. exact I.
+Qed.
+
+End Entering.
+
+Section OrdinaryEntry.
+Variables (seen : config -> Prop) (public : rv -> Prop).
+Local Instance ordinary_view : traversal := TraceArguments seen public.
+Local Instance ordinary_watch : monitor := BeforeEvidence.
+Definition normal := @in_frames ordinary_watch ordinary_view.
 
 Lemma function_checked : forall j f code args,
   j <> 323%positive ->
   kernel_function j = Some f ->
   respects (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks code f args).
 Proof.
-  intros * Other Found.
-  apply function_scope. apply (@pieces_from_body focus record j f Found).
-  intros s Body. destruct (Pos.eqb_spec j 321) as [->|Else].
-  - refine (@body_with_test focus record 321 f s Found _ Body).
-    assert (Under : kernel_function 321 = Some Selection.under_tree) by (vm_compute; reflexivity).
-    rewrite Under in Found. injection Found as <-. vm_compute. reflexivity.
-  - refine (@body_in_scope focus record j f s Found _ Body).
-    unfold body_selected, focus, outside_check.
-    rewrite (proj2 (Pos.eqb_neq _ _) Other), (proj2 (Pos.eqb_neq _ _) Else). reflexivity.
+  intros * Other Found. refine (function_at seen public false j f code args Other _ Found).
+  discriminate.
 Qed.
 
-Lemma actual_entry : forall x, normal x -> @scoped_body focus record x.
-Proof.
-  intros [c K s| |] Frames; try exact I. destruct c; try exact I.
-  - apply (@body_checked focus record), (@libraries_checked focus record).
-    intros f _ _ Look. refine (function_checked _ _ (snd (entry_of (mk_limit marks) i)) args _ Look (Caller k :: K) Return _).
-    destruct Frames as (G & _ & src & (_ & _ & _ & NotPublic & _) & _).
-    exact NotPublic. intros. exact I.
-  - apply (@body_checked focus record), (@libraries_checked focus record).
-    destruct f as [self sc kind ps body env].
-    destruct Frames as (G & _ & fresh & [A _] & _).
-    inversion A as [self' sc' kind' ps' body' env' Test Links]; subst.
-    change (unmarked_locals body && instructions body = true) in Test.
-    apply andb_prop in Test as [Plain Pass].
-    apply (@lambda_scope focus record).
-    + exact (closure_program focus sc body Plain Pass).
-    + intros _. exact A.
-    + intro. exact I.
-Qed.
+Lemma actual_entry : forall x, normal x -> @scoped_body ordinary_view ordinary_watch x.
+Proof. intros x Run. refine (entry_at seen public false x Run _). discriminate. Qed.
+End OrdinaryEntry.
+
+Section Analysis.
+Variables (seen : config -> Prop) (public : rv -> Prop).
+Local Instance focus : traversal := TraceAt seen public (Some (lexical seen)).
+Local Instance record : monitor := BeforeEvidence.
+Definition lexical_normal := @in_frames record focus.
 
 Inductive followed : config -> Prop :=
-| InCode x : normal x -> followed x
+| InCode x : lexical_normal x -> followed x
 | InOperand c K s : stacked K -> projecting K (memory s) c -> followed (Running c K s)
 | InTransit c K s x : stacked K -> scoped K closed c -> rapid (Running c K s) x -> followed x.
 
 Lemma restored : forall c K s, stacked K -> framed (Running c K s) ->
-  scoped K closed c -> normal (Running c K s).
+  scoped K closed c -> lexical_normal (Running c K s).
 Proof.
   intros c K s Stack (G & [_ Rest] & _) Code.
   exists G. apply running_closed; [exact (conj Stack Rest)|exact Code].
@@ -128,7 +158,7 @@ Qed.
 Lemma finished : forall o, followed (Stopped o).
 Proof. intro o. apply InCode. exists (O.Ghost 0 [] []). exact I. Qed.
 
-Lemma loaded_operand : forall p k K s v, normal (Running (Load p k) K s) ->
+Lemma loaded_operand : forall p k K s v, lexical_normal (Running (Load p k) K s) ->
   seen (Running (Load p k) K s) -> fetch (memory s) p = Some v -> followed (Running (k v) K s).
 Proof.
   intros * (G & A & src & C & _) Here Read. destruct (C v s Here Read) as [Done|Project].
@@ -138,14 +168,14 @@ Proof.
   - exact (InOperand _ _ _ (proj1 A) Project).
 Qed.
 
-Lemma normal_transition : forall E pick x e y, normal x -> seen x ->
+Lemma normal_transition : forall E pick x e y, lexical_normal x -> seen x ->
   NativeUnrMachine.step E enter open pick x = Some (e,y) -> followed y.
 Proof.
   intros E pick x e y Rest Here Step.
   assert (Go : (forall p k K s v, x = Running (Load p k) K s ->
       fetch (memory s) p = Some v -> scoped K (loaded p v) (k v)) -> followed y).
-  { intros Clear. apply InCode. exact (@in_frames_if record focus _ _ x _ _ Clear Rest
-      (actual_entry _ Rest) Step). }
+  { intros Clear. apply InCode. exact (@in_frames_if record focus _ _ x _ _ (conj Here Clear) Rest
+      (entry_at seen public true _ Rest (fun _ => Here)) Step). }
   destruct x as [c K s| |]; [destruct c| |]; try solve [apply Go; intros p' k' K' s' readValue Eq; discriminate Eq].
   cbn [NativeUnrMachine.step perform] in Step.
   destruct (fetch (memory s) p) as [v|] eqn:Read; [|injection Step as _ <-; apply finished].
@@ -170,6 +200,12 @@ Proof.
     + destruct Project as (v & Read & Project). cbn [NativeUnrMachine.step perform] in Step.
       rewrite Read in Step. destruct v; injection Step as _ <-;
         first [apply finished|exact (InOperand _ _ _ Stack Project)].
+    + cbn [NativeUnrMachine.step perform] in Step.
+      destruct (lookup (root p) (memory s)) as [cl|] eqn:Look; [|injection Step as _ <-; apply finished].
+      destruct (current p cl) eqn:Live; injection Step as _ <-; [|apply finished].
+      exact (InOperand _ _ _ Stack (Project _ eq_refl Live)).
+    + injection Step as _ <-. apply InCode. destruct Frame as (G & [_ Rest] & _).
+      eexists. eapply forget_birth. exact (declared_now G K s v k (conj Stack Rest) (Project s eq_refl Here)).
     + destruct Project as [-> (p & w & cl & -> & Box & Found & Code)].
       exact (rapid_transition _ _ _ _ _ _ _ _ Here Frame Step Stack Code
         (rapid_box _ _ _ _ _ _ Box Found)).
@@ -181,10 +217,10 @@ Proof. intros * Reach. destruct Reach; [now left|now right]. Qed.
 
 Lemma source_at : forall j args k K s, entry_number j = 321%positive ->
   followed (Running (Invoke j args k) K s) -> framed (Running (Invoke j args k) K s) ->
-  source_argument seen public args.
+  traced_argument (Some (lexical seen)) seen public args.
 Proof.
   intros j args k K s Entry Follow Frame.
-  assert (Go : normal (Running (Invoke j args k) K s) -> source_argument seen public args).
+  assert (Go : lexical_normal (Running (Invoke j args k) K s) -> traced_argument (Some (lexical seen)) seen public args).
   { intros (G & _ & src & (_ & _ & Source & _) & _). exact (Source Entry). }
   inversion Follow as [x H|c J t Stack Project|c J t x Stack Code Run]; subst.
   - exact (Go H).
@@ -213,7 +249,7 @@ Qed.
 
 Section Launch.
 Variables (seen : config -> Prop) (i : invocation).
-Local Instance launch_view : traversal := TraceArguments seen (passed_slot i).
+Local Instance launch_view : traversal := TraceAt seen (passed_slot i) (Some (lexical seen)).
 Local Instance launch_watch : monitor := BeforeEvidence.
 
 Definition setup x := exists c K s, stacked K /\ scoped K closed c /\ rapid (Running c K s) x.
@@ -242,7 +278,7 @@ Qed.
 Lemma focused_body : forall x y z u, argument_slot i z ->
   respects (bound_body x y z u).
 Proof.
-  intros * Slot. unfold bound_body. apply (public_result seen (passed_slot i) _ z).
+  intros * Slot. unfold bound_body. apply (public_result seen (passed_slot i) (Some (lexical seen)) _ z).
   - repeat (apply linked_cons; [|exact I]). apply linked_empty.
   - eexists; right; reflexivity.
   - exists z. split; [reflexivity|exact Slot].
@@ -281,7 +317,7 @@ End Launch.
 Lemma initially : forall seen i, owed i -> followed seen (passed_slot i) (launched i (symbol i)).
 Proof.
   intros seen i Ow. destruct (NativeUnrBufferDefinitions.split_call i) as [Define|Check].
-  - apply InCode. eexists. apply (@begun_in (TraceArguments seen (passed_slot i)) BeforeEvidence startable i Ow).
+  - apply InCode. eexists. apply (@begun_in (TraceAt seen (passed_slot i) (Some (lexical seen))) BeforeEvidence startable i Ow).
     destruct i; first [contradiction|reflexivity].
   - assert (Setup : setup seen i (launched i (symbol i))).
     { pose proof (checking_ready _ Check Ow) as Ready.
@@ -290,6 +326,57 @@ Proof.
       - destruct Ready as [(B & A & C & D & L & _) _]. exact (public_launch seen (NativeUnrTarget.CheckGap c im) _ _ _ _ _ _ _ _ eq_refl B A C D L). }
     destruct Setup as (c & K & s & Stack & Code & Path).
     exact (InTransit _ _ _ _ _ _ Stack Code Path).
+Qed.
+
+Definition point := (O.ghost * drawing)%type.
+Definition path_edge := point -> point -> Prop.
+Definition on_path (path : path_edge) x :=
+  exists G sigma after, path (G,(sigma,x)) after.
+Definition linear i target (path : path_edge) :=
+  (forall u v, path u v -> led i (fst u) (snd u) /\
+     History.advances i u v /\ History.follows i v target) /\
+  (forall u v x y, path u v -> path x y ->
+     u = x \/ History.follows i v x \/ History.follows i y u).
+Lemma extend_path : forall i target next path,
+  linear i target path -> led i (fst target) (snd target) -> History.advances i target next ->
+  linear i next (fun u v => path u v \/ u = target /\ v = next).
+Proof.
+  intros * [Along Order] Run Edge. split.
+  - intros u v [There|[-> ->]].
+    + destruct (Along _ _ There) as [Start [First Tail]].
+      exact (conj Start (conj First (rt_trans _ _ _ _ _ Tail (rt_step _ _ _ _ Edge)))).
+    + exact (conj Run (conj Edge (rt_refl _ _ _))).
+  - intros u v x y [A|[-> ->]] [B|[-> ->]].
+    + exact (Order _ _ _ _ A B).
+    + right. left. exact (proj2 (proj2 (Along _ _ A))).
+    + right. right. exact (proj2 (proj2 (Along _ _ B))).
+    + now left.
+Qed.
+
+(* Record one linear prefix. In particular neither an allocation nor
+   a load may be taken from a different ordering of the operands. *)
+Theorem on_prefix : forall i G d, owed i -> led i G d ->
+  exists path, linear i (G,d) path /\
+    forall (seen : config -> Prop), (forall x, on_path path x -> seen x) -> followed seen (passed_slot i) (snd d).
+Proof.
+  intros * Ow Run. induction Run as [sigma|G [sigma x] a e d Run IH Step].
+  - exists (fun _ _ => False). split; [split; intros; contradiction|].
+    intros seen Before. exact (initially seen i Ow).
+  - destruct IH as (path & Whole & Prev).
+    assert (Edge : History.advances i (G,(sigma,x)) (ghosted G x,d)).
+    { split; [reflexivity|now exists a,e]. }
+    eexists. split; [exact (extend_path _ _ _ _ Whole Run Edge)|].
+    intros seen Before. specialize (Prev seen).
+    assert (Start : followed seen (passed_slot i) x).
+    { apply Prev. intros z (H & tau & y & There). apply Before.
+      exists H,tau,y. now left. }
+    assert (Here : seen x).
+    { apply Before. exists G,sigma,(ghosted G x,d). right. now split. }
+    pose proof (frames_along _ _ _ Ow Run) as Frame.
+    unfold stepping, pace in Step. cbn [snd] in Step.
+    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
+    injection Step as <- <-.
+    exact (transition _ _ _ _ _ _ _ Start Here Frame One).
 Qed.
 
 Section HistoryOfArguments.
@@ -301,28 +388,33 @@ Definition earlier x :=
 Theorem prefix : forall G d, owed i -> led i G d ->
   History.follows i (G,d) target -> followed earlier (passed_slot i) (snd d).
 Proof.
-  intros G d Ow Run. induction Run as [sigma|G [sigma x] a e d Run IH Step]; intros Path.
-  - exact (initially earlier i Ow).
-  - assert (Edge : History.advances i (G,(sigma,x)) (ghosted G x,d)).
-    { split; [reflexivity|now exists a,e]. }
-    specialize (IH (rt_trans _ _ _ _ _ (rt_step _ _ _ _ Edge) Path)).
-    assert (Before : earlier x) by (exists G,sigma,(ghosted G x,d); auto).
-    pose proof (frames_along _ _ _ Ow Run) as Frame.
-    unfold stepping, pace in Step. cbn [snd] in Step.
-    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
-    injection Step as <- <-.
-    exact (transition _ _ _ _ _ _ _ IH Before Frame One).
+  intros * Ow Run Tail. destruct (on_prefix _ _ _ Ow Run) as (path & [Along _] & Trace).
+  apply Trace. intros x (H & sigma & y & There). exists H,sigma,y.
+  destruct (Along _ _ There) as [Start [Edge Rest]].
+  exact (conj Start (conj Edge (rt_trans _ _ _ _ _ Rest Tail))).
 Qed.
 End HistoryOfArguments.
+
+Theorem observed_operand : forall i G sigma j args k K s, owed i ->
+  led i G (sigma,Running (Invoke j args k) K s) -> entry_number j = 321%positive ->
+  let target := Selection.positioned G sigma (Invoke j args k) K s in
+  traced_argument (Some (lexical (earlier i target))) (earlier i target) (passed_slot i) args.
+Proof.
+  intros * Ow Run Entry target.
+  exact (source_at _ _ _ _ _ _ _ Entry (prefix i target G _ Ow Run (rt_refl _ _ _))
+    (frames_along _ _ _ Ow Run)).
+Qed.
 
 Theorem actual_operand : forall i G sigma j args k K s, owed i ->
   led i G (sigma,Running (Invoke j args k) K s) -> entry_number j = 321%positive ->
   let target := Selection.positioned G sigma (Invoke j args k) K s in
   source_argument (earlier i target) (passed_slot i) args.
 Proof.
-  intros * Ow Run Entry target.
-  exact (source_at _ _ _ _ _ _ _ Entry (prefix i target G _ Ow Run (rt_refl _ _ _))
-    (frames_along _ _ _ Ow Run)).
+  intros * Ow Run Entry target Size r At.
+  destruct (observed_operand _ _ _ _ _ _ _ _ Ow Run Entry Size r At)
+    as [Public|(sc & env & e & Form & _ & Source)].
+  - now left.
+  - right. exists sc,env,e. exact (conj Form Source).
 Qed.
 
 (* A recursive invocation has a concrete earlier evaluation of its
@@ -376,22 +468,53 @@ Definition recursive_operand_at i target proof :=
     forall p v, Premise.supplied_by (memory s) env e p v ->
       projects p proof /\ fetch (memory s) proof = Some v.
 
-Theorem parameter_operand : forall i target proof, owed i ->
+Definition witnessed i target env e x :=
+  exists H tau y path, linear i target path /\ path (H,(tau,x)) y /\
+    argument_form e = true /\ lexical (on_path path) env e.
+
+Lemma before_target : forall i target env e x, witnessed i target env e x -> earlier i target x.
+Proof.
+  intros * (H & tau & y & path & [Along _] & There & _). exists H,tau,y. exact (Along _ _ There).
+Qed.
+
+Definition witnessed_operand i target proof :=
+  exists sc env e K s h,
+    source_named env e /\ Premise.fifth_form 321 sc e = true /\
+    witnessed i target env e (Running (evaluated sc env e h) K s) /\
+    forall p v, Premise.supplied_by (memory s) env e p v ->
+      projects p proof /\ fetch (memory s) proof = Some v.
+
+Theorem parent_operand : forall i target proof, owed i ->
   Selection.proof_parameter i target proof ->
-  argument_slot i proof \/ recursive_operand_at i target proof.
+  argument_slot i proof \/ witnessed_operand i target proof.
 Proof.
   intros * Ow (first & arg & (G & sigma & j & args & k & J & t &
     Run & _ & Entry & Size & Position & Edge & Tail) & Bound).
-  destruct (actual_operand i G sigma j args k J t Ow Run Entry Size arg Position)
-    as [(q & -> & Slot)|(sc & env & e & Form & Name & K & s & h & Seen & Source)].
+  destruct (on_prefix _ _ _ Ow Run) as (path & [Along Order] & Trace).
+  destruct (source_at _ _ _ _ _ _ _ Entry (Trace (on_path path) (fun _ H => H))
+    (frames_along _ _ _ Ow Run) Size arg Position)
+    as [(q & -> & Slot)|(sc & env & e & Form & Lex & Name & K & s & h & Seen & Source)].
   - left. cbn [Selection.bound_at] in Bound. now subst.
   - right. exists sc,env,e,K,s,h. split; [exact Name|].
     split; [exact (as_premise _ _ Form)|]. split.
-    + destruct Seen as (H & tau & y & Le & Start & Path). exists H,tau,y.
+    + destruct Seen as (H & tau & y & There). exists H,tau,y,path.
+      split; [|exact (conj There (conj Form Lex))]. split; [|exact Order].
+      intros u v Hit. destruct (Along _ _ Hit) as [Le [Start Path]].
       split; [exact Le|]. split; [exact Start|].
       eapply rt_trans; [exact Path|]. eapply rt_trans; [apply rt_step; exact Edge|exact Tail].
     + intros p v Has. destruct (supplied_result _ _ _ _ _ _ Form Has Source) as (q & -> & Sub & Read).
       cbn [Selection.bound_at] in Bound. subst. exact (conj Sub Read).
+Qed.
+
+Theorem parameter_operand : forall i target proof, owed i ->
+  Selection.proof_parameter i target proof ->
+  argument_slot i proof \/ recursive_operand_at i target proof.
+Proof.
+  intros * Ow Param. destruct (parent_operand _ _ _ Ow Param)
+    as [Slot|(sc & env & e & K & s & h & Names & Form & Seen & Result)].
+  - now left.
+  - right. exists sc,env,e,K,s,h.
+    exact (conj Names (conj Form (conj (before_target _ _ _ _ _ Seen) Result))).
 Qed.
 
 Theorem operand_at_load : forall i G sigma q h K s v p n k,
@@ -410,6 +533,36 @@ Qed.
 
 (* Any counterexample at a growing reserve would have to pass
    through a recursive operand. No public call can produce it. *)
+Theorem reserve_witnessed : forall i G sigma p k K s m, checking i -> owed i ->
+  NativeUnrBufferFields.reserve_target i G sigma p k K s m ->
+  exists proof q v h sc env e J t ret,
+    let target := Selection.positioned G sigma (Load (NativeCxxValue.member q F_facts) h) K s in
+    led i G (snd target) /\ fetch (memory s) (NativeCxxValue.member q F_facts) = Some v /\
+    size_of v = Some m /\ h v = Invoke 95 [RLoc p;RVal (VSize m)] k /\
+    NativeUnrBufferEvidence.selected (memory s) proof q /\
+    NativeUnrBufferSelected.lost i (memory s) proof /\
+    source_named env e /\ Premise.fifth_form 321 sc e = true /\
+    witnessed i target env e (Running (evaluated sc env e ret) J t) /\
+    forall a w, Premise.supplied_by (memory t) env e a w ->
+      projects a proof /\ fetch (memory t) proof = Some w /\ ~ argument_slot i a.
+Proof.
+  intros * Check Ow (Run & _ & _ & _ & _ & _ & [_ (q & v & h & Ld & Read & Count & Call & _)] & No).
+  destruct (Selection.parameter_at_load _ _ _ _ _ _ _ _ _ _ _ Ow Ld Read Call) as (proof & Pick & Param).
+  pose proof (parent_operand _ _ _ Ow Param) as Origin.
+  pose proof (NativeUnrBufferSelected.selected_capacity _ _ _ _ _ _ _ _ _ _ _ Check Ow Run Pick Read Count) as Room.
+  rewrite No in Room.
+  assert (Lost : NativeUnrBufferSelected.lost i (memory s) proof).
+  { split; intro H; [specialize (Room (or_introl H))|specialize (Room (or_intror H))]; discriminate. }
+  destruct Origin as [Slot|(sc & env & e & J & t & ret & Name & Form & Before & Result)].
+  - contradiction (proj1 Lost Slot).
+  - exists proof,q,v,h,sc,env,e,J,t,ret.
+    refine (conj Ld (conj Read (conj Count (conj Call (conj Pick (conj Lost
+      (conj Name (conj Form (conj Before _))))))))).
+    intros a w Supply. destruct (Result _ _ Supply) as [Path Value].
+    split; [exact Path|]. split; [exact Value|]. intros Slot.
+    exact (proj1 Lost (NativeUnrBufferSelected.projected_slot _ _ _ Slot Path)).
+Qed.
+
 Theorem reserve_recursive : forall i G sigma p k K s m, checking i -> owed i ->
   NativeUnrBufferFields.reserve_target i G sigma p k K s m ->
   exists proof q v h sc env e J t ret,
@@ -423,18 +576,11 @@ Theorem reserve_recursive : forall i G sigma p k K s m, checking i -> owed i ->
     forall a w, Premise.supplied_by (memory t) env e a w ->
       projects a proof /\ fetch (memory t) proof = Some w /\ ~ argument_slot i a.
 Proof.
-  intros * Check Ow (Run & _ & _ & _ & _ & _ & [_ (q & v & h & Ld & Read & Count & Call & _)] & No).
-  destruct (operand_at_load _ _ _ _ _ _ _ _ _ _ _ Ow Ld Read Call) as (proof & Pick & Origin).
-  pose proof (NativeUnrBufferSelected.selected_capacity _ _ _ _ _ _ _ _ _ _ _ Check Ow Run Pick Read Count) as Room.
-  rewrite No in Room.
-  assert (Lost : NativeUnrBufferSelected.lost i (memory s) proof).
-  { split; intro H; [specialize (Room (or_introl H))|specialize (Room (or_intror H))]; discriminate. }
-  destruct Origin as [Slot|(sc & env & e & J & t & ret & Name & Form & Before & Result)].
-  - contradiction (proj1 Lost Slot).
-  - exists proof,q,v,h,sc,env,e,J,t,ret.
-    refine (conj Ld (conj Read (conj Count (conj Call (conj Pick (conj Lost
-      (conj Name (conj Form (conj Before _))))))))).
-    intros a w Supply. destruct (Result _ _ Supply) as [Path Value].
-    split; [exact Path|]. split; [exact Value|]. intros Slot.
-    exact (proj1 Lost (NativeUnrBufferSelected.projected_slot _ _ _ Slot Path)).
+  intros * Check Ow Bad.
+  destruct (reserve_witnessed _ _ _ _ _ _ _ _ Check Ow Bad)
+    as (proof & q & v & h & sc & env & e & J & t & ret & Ld & Read & Count & Call &
+      Pick & Lost & Name & Form & Before & Result).
+  exists proof,q,v,h,sc,env,e,J,t,ret.
+  exact (conj Ld (conj Read (conj Count (conj Call (conj Pick (conj Lost
+    (conj Name (conj Form (conj (before_target _ _ _ _ _ Before) Result))))))))).
 Qed.

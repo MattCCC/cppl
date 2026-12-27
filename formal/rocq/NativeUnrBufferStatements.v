@@ -95,7 +95,7 @@ Definition no_local_buffers (f : func) :=
 
 Theorem checked_entries : forallb (fun x => negb (body_selected (fst x)) ||
   (body_ok (snd x) && (all_entries || no_local_buffers (snd x)))) kernel_functions = true.
-Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]| | |], watch as [[[] []]|addr|addr|]; vm_compute; reflexivity. Qed.
+Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]| | |? ? [|]], watch as [[[] []]|addr|addr|]; vm_compute; reflexivity. Qed.
 
 Lemma destroy_scope : forall A (last : L.prog unit) (p : L.prog A),
   inspecting_exit (cleanup_call (last (fun _ => Cleaned))) (respects last) ->
@@ -212,7 +212,7 @@ Variable binders : list (string * cty).
 Hypothesis LocalType : forall x t n env, In (x,t) binders ->
   named_class (mk_classes marks) t = Some n ->
   match review with
-  | Inspect _ | SelectProof _ | TraceArguments _ _ => sc = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
+  | Inspect _ | SelectProof _ | TraceAt _ _ _ => sc = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
   | WithoutCheck => False
   end.
 
@@ -422,7 +422,7 @@ Proof.
   assert (Typed : forall x t n ls, In (x,t) (stmt_binders s) ->
     named_class (mk_classes marks) t = Some n ->
     match review with
-    | Inspect _ | SelectProof _ | TraceArguments _ _ => scope_of f = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) ls t = Some (RVec (RClass c))
+    | Inspect _ | SelectProof _ | TraceAt _ _ _ => scope_of f = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) ls t = Some (RVec (RClass c))
     | WithoutCheck => False
     end).
   { intros x t n ls Binder Mark.

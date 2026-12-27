@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferOperandHistory.
+Print Assumptions NativeUnrBufferOperandHistory.born_before_read
+  NativeUnrBufferOperandHistory.anchored_at
+  NativeUnrBufferOperandHistory.reserve_lexical.

@@ -12,4 +12,5 @@ Print Assumptions NativeUnrBufferPremiseText.table_case
   NativeUnrBufferPremiseText.rule_operand
   NativeUnrBufferPremiseText.recursive_operand
   NativeUnrBufferPremiseText.recursive_invoke
+  NativeUnrBufferPremiseText.guarded_call_scope
   NativeUnrBufferPremiseText.recursive_call_scope.

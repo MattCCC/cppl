@@ -125,7 +125,7 @@ Proof.
   { unfold proof_call_site, reviewing_arguments in Direct. apply andb_prop in Direct as [Mode Called].
     destruct f; try discriminate Called. apply Pos.eqb_eq in Called. subst. split; [|exact I].
     intros sc env Linked. pose proof (at_env sc env _ Linked All) as Eval.
-    destruct watch, review; try discriminate Mode.
+    destruct watch, review as [r| | |seen public [|]]; try discriminate Mode.
     exact (recursive_call_scope seen public sc env es N Eval). }
   destruct (F N) as [_ Obj]. split; [|exact I].
   intros sc env Env. destruct f; cbn [Text.eval]; try apply fault_scope.
@@ -261,7 +261,7 @@ Definition around (f : func) :=
    else true).
 
 Theorem checked_around : forallb (fun p => around (snd p)) kernel_functions = true.
-Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| | |], watch as [[[] []]|addr|addr|]; vm_compute; reflexivity. Qed.
+Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| | |? ? [|]], watch as [[[] []]|addr|addr|]; vm_compute; reflexivity. Qed.
 
 Definition bodies_checked := forall j f s, kernel_function j = Some f ->
   fn_body f = Some s -> block_scope (scope_of f) s.

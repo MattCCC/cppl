@@ -23,3 +23,5 @@ Print Assumptions NativeUnrBufferStack.ordinary_operand
   NativeUnrBufferStack.ordinary_read
   NativeUnrBufferStack.just_read
   NativeUnrBufferStack.just_started.
+Print Assumptions NativeUnrBufferStack.install_rest
+  NativeUnrBufferStack.installed_at.
