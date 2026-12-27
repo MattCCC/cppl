@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferUpdateDeclaration.
+Print Assumptions NativeUnrBufferUpdateDeclaration.typed_initial
+  NativeUnrBufferUpdateDeclaration.declared_at
+  NativeUnrBufferUpdateDeclaration.string_type
+  NativeUnrBufferUpdateDeclaration.fresh_string
+  NativeUnrBufferUpdateDeclaration.different_head
+  NativeUnrBufferUpdateDeclaration.begin_object
+  NativeUnrBufferUpdateDeclaration.declaration_form
+  NativeUnrBufferUpdateDeclaration.untracked_decl
+  NativeUnrBufferUpdateDeclaration.local_then.
