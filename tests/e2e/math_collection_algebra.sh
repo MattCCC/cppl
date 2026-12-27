@@ -26,7 +26,7 @@ total=$(grep -Eo '^Laws proven: +[0-9]+' header.report | grep -Eo '[0-9]+$')
 grep -Fq "$total proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $total obligations," header.log
 for name in set_extensional set_subset_partial_order set_union_join set_intersection_meet set_lattice \
             set_union_monoid set_subset_union set_distributive_lattice set_difference_union seq_extensional \
-            seq_length_equivalence order_lattice join_associative; do
+            seq_equal_by_reads seq_empty_unique seq_length_equivalence order_lattice join_associative; do
     grep -Fq "law proposition $((${#name})):$name " header.ev
 done
 if grep -Eq '@def|@Type|@Fn|@Prop|@Set|@Seq|law |lambda' header.ii; then exit 1; fi
@@ -61,13 +61,26 @@ law client_seq_equal(@Seq<@Z> s,@Seq<@Z> t)
 {
     exact seq_extensional(@Z,s,t,@Z(0));
 }
+law client_reads(@Type T,@Fn<@N,@Seq<T>> f,@N a,@N b)
+    expects(n : size(f(a)) == size(f(b)),
+            h : forall(@N i){i < size(f(a)) && i < size(f(b)) ==> f(a)[i] == f(b)[i]})
+    proves(f(a) == f(b))
+{
+    exact seq_equal_by_reads(T,f(a),f(b));
+}
+law client_empty(@Type T,@Seq<T> s,@Seq<T> t)
+    expects(a : size(s) == @N(0),b : size(t) == @N(0))
+    proves(t == s)
+{
+    exact seq_empty_unique(T,t,s);
+}
 int main() { return 7; }
 CPP
 "$cppl" -std=c++20 -I"$root/stdlib/include" client.cpp -o client --cppl-emit-evidence=client.ev \
     --cppl-emit-projection=client.ii --cppl-trust-report > client.report
 grep -Eq '^Laws trusted: +0$' client.report
 "$recheck" client.ev > client.log
-for name in client_union_reassociate client_set_order client_seq_order client_seq_equal; do
+for name in client_union_reassociate client_set_order client_seq_order client_seq_equal client_reads client_empty; do
     grep -Fq "law proposition $((${#name})):$name " client.ev
 done
 proven=$(grep -Eo '^Laws proven: +[0-9]+' client.report | grep -Eo '[0-9]+$')
@@ -126,6 +139,20 @@ law lengths(@Seq<@Z> s,@Seq<@Z> t)
 }
 CPP
 refuse lengths 'not proven'
+
+cat > missing_length.cpp <<'CPP'
+#include <cppl/collection_algebra.hpp>
+law missing_length(@Type T,@Seq<T> s,@Seq<T> t)
+    expects(h : forall(@N i){i < size(s) && i < size(t) ==> s[i] == t[i]})
+    proves(s == t)
+{
+    exact seq_equal_by_reads(T,s,t);
+}
+CPP
+refuse missing_length 'not proven'
+sed 's/b : size(t) == @N(0)/b : size(s) == @N(0)/' "$header" > repeated.hpp
+printf '#include "repeated.hpp"\n' > repeated.cpp
+refuse repeated "mathematical declaration 'seq_empty_unique': typed Law is not proven"
 
 # Altered evidence: one lemma reference of a written body is redirected.
 awk '!edited {edited=sub(/\(lemma 2 /,"(lemma 3 ")} {print}' header.ev > edited.ev

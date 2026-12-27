@@ -20,6 +20,13 @@
       };
 @def constant_vector(@Type T, @N n, T e, @Sized<T, n> z) : @Prop = forall(@N i) { i < size(z) ==> z[i] == e };
 
+// SCHEMA-060. The type supplies the common length. No default element
+// is needed to compare reads below the two bounds.
+law vector_equal_by_reads(@Type T, @N n, @Sized<T, n> s, @Sized<T, n> t)
+    expects (h : forall(@N i){i < size(s) && i < size(t) ==> s[i] == t[i]})
+    proves (s == t);
+law vector_empty_unique(@Type T, @Sized<T, @N(0)> s, @Sized<T, @N(0)> t)
+    proves (s == t);
 law vector_extensional(@Type T, @N n, @Sized<T, n> s, @Sized<T, n> t, T d)
     expects (h : forall(@N i){branch(i < size(s),u,at(s,i,u),d) == branch(i < size(t),v,at(t,i,v),d)})
     proves (s == t);

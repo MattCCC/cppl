@@ -28,7 +28,7 @@ grep -Fq "$total proven assumption-free, 0 proven relative to trusted premises, 
 for name in vector_extensional vector_constant_equal pointwise_associative pointwise_commutative pointwise_identity \
             pointwise_inverse pointwise_distributive pointwise_absorptive pointwise_semigroup pointwise_monoid \
             pointwise_commutative_monoid pointwise_group pointwise_abelian_group pointwise_ring pointwise_lattice \
-            pointwise_distributive_lattice; do
+            pointwise_distributive_lattice vector_equal_by_reads vector_empty_unique; do
     grep -Fq "law proposition $((${#name})):$name " header.ev
 done
 if grep -Eq '@def|@Type|@Fn|@Prop|@Sized|law |lambda' header.ii; then exit 1; fi
@@ -88,6 +88,17 @@ law client_vector_absorbing(@N n,@Fn<@Sized<@Z,n>,@Sized<@Z,n>,@Sized<@Z,n>> pa,
     let r = client_vector_ring(n,pa,pm,q,z0,z1);
     exact ring_zero_absorbing((@Sized<@Z,n>),pa,pm,q,z0,v);
 }
+law client_reads(@Type T,@N n,@Sized<T,n> s,@Sized<T,n> t)
+    expects(h : forall(@N i){i < size(s) && i < size(t) ==> s[i] == t[i]})
+    proves(s == t)
+{
+    exact vector_equal_by_reads(T,n,s,t);
+}
+law client_zero(@Type T,@Sized<T,@N(0)> s,@Sized<T,@N(0)> t)
+    proves(t == s)
+{
+    exact vector_empty_unique(T,t,s);
+}
 int main() { return 7; }
 CPP
 "$cppl" -std=c++20 -I"$root/stdlib/include" client.cpp -o client --cppl-emit-evidence=client.ev \
@@ -95,7 +106,7 @@ CPP
 grep -Eq '^Laws trusted: +0$' client.report
 "$recheck" client.ev > client.log
 for name in client_vector_group client_vector_cancel client_natural_monoid client_integer_ring client_vector_ring \
-            client_vector_absorbing; do
+            client_vector_absorbing client_reads client_zero; do
     grep -Fq "law proposition $((${#name})):$name " client.ev
 done
 proven=$(grep -Eo '^Laws proven: +[0-9]+' client.report | grep -Eo '[0-9]+$')
@@ -166,6 +177,20 @@ law unread(@N n,@Sized<@Z,n> s,@Sized<@Z,n> t)
 }
 CPP
 refuse unread 'not proven'
+
+cat > same_side.cpp <<'CPP'
+#include <cppl/vector_algebra.hpp>
+law same_side(@Type T,@N n,@Sized<T,n> s,@Sized<T,n> t)
+    expects(h : forall(@N i){i < size(s) && i < size(t) ==> s[i] == s[i]})
+    proves(s == t)
+{
+    exact vector_equal_by_reads(T,n,s,t);
+}
+CPP
+refuse same_side 'not proven'
+sed '/^law vector_empty_unique/s/@N(0)/@N(1)/g' "$header" > singleton.hpp
+printf '#include "singleton.hpp"\n' > singleton.cpp
+refuse singleton "mathematical declaration 'vector_empty_unique': typed Law is not proven"
 
 # Altered evidence: one lemma reference of a written body is redirected.
 awk '!edited {edited=sub(/\(lemma 2 /,"(lemma 3 ")} {print}' header.ev > edited.ev

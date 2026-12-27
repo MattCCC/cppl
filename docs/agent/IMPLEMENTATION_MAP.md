@@ -1291,7 +1291,9 @@ observations `size`, `at` and `contains` (CXXTYPE-006, CXXTYPE-016). Set
 union, intersection and difference are `@def` specifications by membership,
 so a Law covers every operation that meets them. Equality comes from the
 extensional reader rule through `set_extensional` and `seq_extensional`,
-invoked at terms. The subset order is a partial order whose join and meet
+invoked at terms. `seq_equal_by_reads` compares reads below both lengths
+without a default element and `seq_empty_unique` uses two zero lengths.
+The subset order is a partial order whose join and meet
 are union and intersection. The set lattice, union monoid and subset
 characterizations are the abstract order Laws invoked at that order, and
 distributivity and difference Laws are proven pointwise.
@@ -1303,6 +1305,8 @@ CXXTYPE-016). Vector operations are `@def` specifications by reads
 one index (`_at`), then for both cases of the bound (`_index`, a `cases`
 split), then as an equality through `vector_extensional`. `pointwise_ring`
 and `pointwise_distributive_lattice` assemble the structures.
+`vector_equal_by_reads` compares guarded reads at a common dimension.
+`vector_empty_unique` gives equality at dimension zero for any element type.
 
 `stdlib/include/cppl/multiset_algebra.hpp` states multisets as `@Map<@Z,@N>`
 with `count` reading zero at an absent key (SCHEMA-028, SCHEMA-070).

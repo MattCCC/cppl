@@ -330,6 +330,13 @@ law set_difference_union(@Fn<@Set<@Z>, @Set<@Z>, @Set<@Z>> d, @Fn<@Set<@Z>, @Set
     exact set_extensional(d(a, u(b, c)), d(d(a, b), c));
 }
 
+// SCHEMA-060. The bounds justify both reads even when T has no value.
+law seq_equal_by_reads(@Type T, @Seq<T> s, @Seq<T> t)
+    expects (n : size(s) == size(t), h : forall(@N i){i < size(s) && i < size(t) ==> s[i] == t[i]})
+    proves (s == t);
+law seq_empty_unique(@Type T, @Seq<T> s, @Seq<T> t)
+    expects (a : size(s) == @N(0), b : size(t) == @N(0))
+    proves (s == t);
 law seq_extensional(@Type T, @Seq<T> s, @Seq<T> t, T d)
     expects (n : size(s)==size(t),h : forall(@N i){branch(i < size(s),u,at(s,i,u),d) == branch(i < size(t),v,at(t,i,v),d)})
     proves (s == t);
