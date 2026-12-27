@@ -59,19 +59,31 @@ Qed.
 Definition span_window D v :=
   match v with VSpan p f count => window D p f count | _ => True end.
 
-Lemma selected_elements : forall D p, writes p -> (forall x, writes x -> D x) ->
-  runs (L.load p) (span_window D) -> runs (L.elements (RLoc p)) (Forall D).
+(* Obtain the continuation directly from the source operation. *)
+Definition enumerate (p : place) : value -> L.prog (list place) :=
+  ltac:(let program := eval cbn [L.elements] in (L.elements (RLoc p)) in
+    lazymatch program with L.sequel _ ?continuation => exact continuation end).
+
+Lemma selected_values : forall D p v, writes p -> (forall x, writes x -> D x) ->
+  span_window D v -> runs (enumerate p v) (Forall D).
 Proof.
-  intros D p Right Own Load.
+  intros D p v Right Own Good.
   assert (Over : forall g (index : nat -> NativeCxxValue.step) js,
     Forall D (map (fun j => Place (root p) g (NativeCxxValue.path p ++ [index j])) js)).
   { intros *; apply Forall_forall. intros x Here. apply in_map_iff in Here as [j [<- InJ]].
     apply Own. eapply write_projection; [exact Right|split; [reflexivity|now exists [index j]]]. }
-  cbn [L.elements]. eapply bind_result; [exact Load|]. intros v Good.
-  eapply bind_result; [now apply writable_part|]. intros q _. destruct v; try apply fault_result.
+  unfold enumerate. eapply bind_result; [now apply writable_part|].
+  intros q _. destruct v; try apply fault_result.
   - apply done_result, Over.
   - apply done_result, Over.
   - apply window_elements. exact Good.
+Qed.
+
+Lemma selected_elements : forall D p, writes p -> (forall x, writes x -> D x) ->
+  runs (L.load p) (span_window D) -> runs (L.elements (RLoc p)) (Forall D).
+Proof.
+  intros D p Right Own Load. cbn [L.elements]. eapply bind_result; [exact Load|].
+  intros v Good. exact (selected_values D p v Right Own Good).
 Qed.
 
 Lemma own_elements : forall p, writes p ->

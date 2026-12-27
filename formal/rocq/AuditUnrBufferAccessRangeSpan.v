@@ -1,0 +1,12 @@
+From CppL Require NativeUnrBufferAccessRangeSpan.
+Print Assumptions NativeUnrBufferAccessRangeSpan.monomial_capture
+  NativeUnrBufferAccessRangeSpan.result_range
+  NativeUnrBufferAccessRangeSpan.span_head
+  NativeUnrBufferAccessRangeSpan.class_peek
+  NativeUnrBufferAccessRangeSpan.monomial_declaration
+  NativeUnrBufferAccessRangeSpan.chosen_first
+  NativeUnrBufferAccessRangeSpan.bound_monomial
+  NativeUnrBufferAccessRangeSpan.span_start
+  NativeUnrBufferAccessRangeSpan.monomial_window
+  NativeUnrBufferAccessRangeSpan.loop_alias
+  NativeUnrBufferAccessRangeSpan.monomial_loop.
