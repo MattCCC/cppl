@@ -244,6 +244,35 @@ construction "$(map_term "$finite" "$finite")" 0
 construction "$(map_term "$finite" "$member")" 1
 construction "$(map_term "$free" "$free")" 1
 construction "$(map_term "$member" "$member")" 0
+# COLLTERM-001 to COLLTERM-003, SCHEMA-018. Hold the structural proof
+# fixed and spell only one side through an earlier helper. A definition
+# has its own slots, including when a second helper permutes the actuals.
+defined_term() {
+    local raw expected=$'PROVEN 0\nCOMPLETE 1\n'
+    if [[ $3 == 1 ]]; then expected=$'REFUSED\n'; fi
+    raw=$(direct '(natural 0) (set 0 (natural 0))' '' "(eq 0 $1 $1)")
+    raw="${raw%)} (definitions 0 $2))"
+    check "$(document "$listing_truth" "$listing_proof" "$raw")" "$3" "$expected"
+}
+defined_constructions() {
+    local identity alt belongs flipped call
+    identity='(definition 0 (name_id 0) (context 0 (natural 0)) (natural 0) (ref 0))'
+    alt='(use 0 (ref 0))'
+    defined_term "$(tabulate "$alt" 2 '(ref 0)')" "$identity" 0
+    defined_term "$(tabulate "$alt" 2 '(nat_lit 0)')" "$identity" 1
+    defined_term "$(tabulate '(ref 0)' 2 '(use 0 (ref 2))')" "$identity" 1
+    defined_term "$(tabulate '(use 1 (ref 0))' 2 '(ref 0)')" "$identity" 1
+    defined_term "$(tabulate '(use 0 (ref 0) (ref 0))' 2 '(ref 0)')" "$identity" 1
+    belongs='(definition 0 (name_belongs 0) (context 0 (set 0 (natural 0)) (natural 0)) (prop 0) (contains 0 (ref 0) (ref 1)))'
+    flipped='(definition 0 (name_in 0) (context 0 (natural 0) (set 0 (natural 0))) (prop 0) (use 0 (ref 1) (ref 0)))'
+    call='(use 1 (ref 2) (ref 1))'
+    defined_term "$(map_term "$call" "$member")" "$belongs $flipped" 0
+    defined_term "$(map_term "$member" "$call")" "$belongs $flipped" 0
+    defined_term "$(map_term "$call" "$fixed")" "$belongs $flipped" 1
+    defined_term "$(set_term '(use 1 (ref 0) (ref 1))')" "$belongs $flipped" 1
+    defined_term "$(set_term "$call")" "$belongs ${flipped/use 0/use 1}" 1
+}
+defined_constructions
 construction "$(set_term "(or 0 $member $free)")" 1
 construction "$(set_term "(and 0 $free $free)")" 1
 construction "$(set_term '(eq 0 (ref 2) (ref 0))')" 0

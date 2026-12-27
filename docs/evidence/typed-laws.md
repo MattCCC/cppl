@@ -226,15 +226,25 @@ itself contains a segment, the inner segment's local index moves by one
 and its outer parameters stay fixed. A map's value function takes the
 same key type and its guard repeats the domain predicate.
 
-For an unexpanded set predicate or map domain, the driver identifies
+The driver can compare a length, bound, predicate or guard written
+through a helper with its explicit form (SCHEMA-018). It substitutes
+value arguments simultaneously, in declaration order. Calls in a
+helper body must refer to earlier entries. This comparison covers
+binder-free terms over scalars, sets and sequences of scalars with
+membership, size, equality, order, conjunction, disjunction, addition
+and multiplication. It visits at most 4096 nodes to depth 32 per
+comparison operand. The native reader checks other expansions, including
+those that exceed this independent comparison budget.
+
+For a set predicate or map domain in this fragment, the driver identifies
 membership in a fixed collection and equality with a fixed key in
 either order. The extracted `domain_check` requires one bounded conjunct
 or both disjuncts. `domain_check_sound` derives finite coverage from
 `domain_denotes` using `bounded_covered`. This reasoning assumes the
-decoded membership refers to a finite collection. Definition expansion,
-witness substitution, type checking and decidability remain with the
-native reader. The `replay-construction-*` mutations test these structural
-checks on the private wire with the reduced proof held fixed.
+decoded membership refers to a finite collection. Witness substitution,
+type checking and decidability remain with the native reader. The
+`replay-construction-*` and `replay-helper-*` mutations test these
+structural checks on the private wire with the reduced proof held fixed.
 
 ## Finite domains and map equality
 

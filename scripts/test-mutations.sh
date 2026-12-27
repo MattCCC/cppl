@@ -4237,6 +4237,11 @@ replay-construction-key	tools/formal/replay_driver.ml	when k = key && not (depen
 replay-construction-capture	tools/formal/replay_driver.ml	a = key && not (depends b)	a = key	^formal_coq_typed_replay_boundary$
 replay-construction-both	tools/formal/replay_driver.ml	-> DomainOr (shape a, shape b)	-> DomainAnd (shape a, shape b)	^formal_coq_typed_replay_boundary$
 replay-construction-guard	tools/formal/replay_driver.ml	if guard <> predicate && not	if false && guard <> predicate && not	^formal_coq_typed_replay_boundary$
+replay-helper-length	tools/formal/replay_driver.ml	let length = expand length and guard	let length = length and guard	^formal_coq_typed_replay_boundary$
+replay-helper-domain	tools/formal/replay_driver.ml	let predicate = expand (unary t fn) in	let predicate = unary t fn in	^formal_coq_typed_replay_boundary$
+replay-helper-map	tools/formal/replay_driver.ml	let predicate = expand predicate and guard = expand guard in	let predicate = predicate and guard = guard in	^formal_coq_typed_replay_boundary$
+replay-helper-arity	tools/formal/replay_driver.ml	if Stdlib.List.length ts <> Stdlib.List.length xs then raise Misaligned;	if false then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-helper-previous	tools/formal/replay_driver.ml	visit (depth + 1) earlier (Some args) body	visit (depth + 1) limit (Some args) body	^formal_coq_typed_replay_boundary$
 replay-key-decision-body	tools/formal/replay_driver.ml	if body <> Form [Atom "all"; Atom "0"; t; Form [Atom "all"; Atom "0"; t; law]]	if false && body <> Form [Atom "all"; Atom "0"; t; Form [Atom "all"; Atom "0"; t; law]]	^formal_coq_typed_replay_boundary$
 replay-key-decision-index	tools/formal/replay_driver.ml	if index <> Atom "0" || key <> Form [Atom "rigid"; sort] ||	if key <> Form [Atom "rigid"; sort] ||	^formal_coq_typed_replay_boundary$
 replay-key-decision-type	tools/formal/replay_driver.ml	if outer fn <> signature key then raise Misaligned;	if false && outer fn <> signature key then raise Misaligned;	^formal_coq_typed_replay_boundary$
