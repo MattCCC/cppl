@@ -81,21 +81,24 @@ Qed.
 Definition holds_memory (P : list (nat * cell) -> Prop) x :=
   match x with Running _ _ s | Unwound _ _ s => P (memory s) | _ => True end.
 Definition holds_heap i W := holds_memory (visible_heap i W).
-Definition introduces i W x :=
+(* A fresh cell and a replacement have different obligations. Keep
+   the actual address in both, even when a client ignores it. *)
+Definition supplied_at (V : nat -> value -> Prop) (F : nat -> list NativeCxxValue.step -> value -> Prop) x :=
   match x with
-  | Running (Begin v _) _ _ => valid i W v
+  | Running (Begin v _) _ s => V (next s) v
   | Running (Write b p v _) _ s => forall M, assign b (memory s) p v = Some M ->
-      valid i W v /\ leaf_count i (NativeCxxValue.path p) v
+      F (root p) (NativeCxxValue.path p) v
   | _ => True
   end.
 
-Lemma preserve_memory : forall i G sigma x E pick ev y W (P : list (nat * cell) -> Prop),
+Lemma preserve_supplied : forall i G sigma x E pick ev y
+  (V : nat -> value -> Prop) (F : nat -> list NativeCxxValue.step -> value -> Prop) (P : list (nat * cell) -> Prop),
   (forall M b p w N, P M -> assign b M p w = Some N ->
-    valid i W w -> leaf_count i (NativeCxxValue.path p) w -> P N) ->
-  (forall s v, next (store_at i) <= next s -> P (memory s) -> valid i W v -> P (memory (born v s))) ->
+    F (root p) (NativeCxxValue.path p) w -> P N) ->
+  (forall s v, next (store_at i) <= next s -> P (memory s) -> V (next s) v -> P (memory (born v s))) ->
   (forall a s t, next (store_at i) <= a -> P (memory s) -> release a s = Some t -> P (memory t)) ->
   checking i -> owed i ->
-  led i G (sigma,x) -> holds_memory P x -> introduces i W x ->
+  led i G (sigma,x) -> holds_memory P x -> supplied_at V F x ->
   NativeUnrMachine.step E enter open pick x = Some (ev,y) -> holds_memory P y.
 Proof.
   intros * Written Started Dropped Check Ow Run Heap Add One.
@@ -109,13 +112,31 @@ Proof.
       unfold wrong in One; injection One as _ <-; cbn [holds_memory tick memory];
       try exact I; try exact Heap.
     + match goal with Eq : assign _ _ _ _ = Some _ |- _ =>
-        destruct (Add _ Eq) as [V Leaf]; exact (Written _ _ _ _ _ Heap Eq V Leaf) end.
+        exact (Written _ _ _ _ _ Heap Eq (Add _ Eq)) end.
     + exact (Started _ _ Clock Heap Add).
     + eapply Dropped; [exact (Forall_inv Above)|exact Heap|eassumption].
   - unfold unwind in One.
     repeat match type of One with context [match ?v with _ => _ end] => destruct v eqn:? end;
       unfold wrong in One; injection One as _ <-; cbn [holds_memory]; try exact I; try exact Heap.
     eapply Dropped; [exact (Forall_inv Above)|exact Heap|eassumption].
+Qed.
+
+Definition introduces i W x :=
+  supplied_at (fun _ => valid i W) (fun _ route w => valid i W w /\ leaf_count i route w) x.
+
+Lemma preserve_memory : forall i G sigma x E pick ev y W (P : list (nat * cell) -> Prop),
+  (forall M b p w N, P M -> assign b M p w = Some N ->
+    valid i W w -> leaf_count i (NativeCxxValue.path p) w -> P N) ->
+  (forall s v, next (store_at i) <= next s -> P (memory s) -> valid i W v -> P (memory (born v s))) ->
+  (forall a s t, next (store_at i) <= a -> P (memory s) -> release a s = Some t -> P (memory t)) ->
+  checking i -> owed i ->
+  led i G (sigma,x) -> holds_memory P x -> introduces i W x ->
+  NativeUnrMachine.step E enter open pick x = Some (ev,y) -> holds_memory P y.
+Proof.
+  intros i G sigma x E pick ev y W P Put.
+  refine (preserve_supplied i G sigma x E pick ev y
+    (fun _ => valid i W) (fun _ route w => valid i W w /\ leaf_count i route w) P _).
+  intros * Old Write [Good Leaf]. exact (Put _ _ _ _ _ Old Write Good Leaf).
 Qed.
 
 Lemma local_step : forall i G sigma x E pick ev y W, checking i -> owed i ->

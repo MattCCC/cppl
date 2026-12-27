@@ -31,6 +31,7 @@ Print Assumptions NativeUnrBufferWorld.sound_step
   NativeUnrBufferWorld.later_step
   NativeUnrBufferWorld.valid_later
   NativeUnrBufferWorld.heap_later
+  NativeUnrBufferWorld.preserve_supplied
   NativeUnrBufferWorld.preserve_memory
   NativeUnrBufferWorld.local_step
   NativeUnrBufferWorld.advancing
