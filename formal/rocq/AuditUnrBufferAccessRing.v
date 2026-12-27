@@ -1,0 +1,14 @@
+From CppL Require NativeUnrBufferAccessRing.
+Print Assumptions NativeUnrBufferAccessRing.no_skip
+  NativeUnrBufferAccessRing.no_this
+  NativeUnrBufferAccessRing.test_argument
+  NativeUnrBufferAccessRing.name_checked
+  NativeUnrBufferAccessRing.builtin_source
+  NativeUnrBufferAccessRing.builtin_checked
+  NativeUnrBufferAccessRing.helper_checked
+  NativeUnrBufferAccessRing.unary_checked
+  NativeUnrBufferAccessRing.binary_checked
+  NativeUnrBufferAccessRing.brace_form
+  NativeUnrBufferAccessRing.brace_checked
+  NativeUnrBufferAccessRing.rule_checked
+  NativeUnrBufferAccessRing.term_checked.
