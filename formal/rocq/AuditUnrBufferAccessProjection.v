@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferAccessProjection.
+Print Assumptions NativeUnrBufferAccessProjection.plain_not_direct
+  NativeUnrBufferAccessProjection.receives_object
+  NativeUnrBufferAccessProjection.member_dispatch
+  NativeUnrBufferAccessProjection.subscript_dispatch
+  NativeUnrBufferAccessProjection.star_dispatch_at
+  NativeUnrBufferAccessProjection.update_position
+  NativeUnrBufferAccessProjection.builtin_dispatch.
