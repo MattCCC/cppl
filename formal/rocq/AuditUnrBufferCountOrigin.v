@@ -1,0 +1,29 @@
+From CppL Require NativeUnrBufferCountOrigin.
+Print Assumptions NativeUnrBufferCountOrigin.top_enter
+  NativeUnrBufferCountOrigin.top_arguments
+  NativeUnrBufferCountOrigin.forward_exit
+  NativeUnrBufferCountOrigin.exposed_exit
+  NativeUnrBufferCountOrigin.top_exit
+  NativeUnrBufferCountOrigin.bound_reference
+  NativeUnrBufferCountOrigin.read_object
+  NativeUnrBufferCountOrigin.body_exit
+  NativeUnrBufferCountOrigin.argument_extended
+  NativeUnrBufferCountOrigin.initial_exit
+  NativeUnrBufferCountOrigin.checking_exit
+  NativeUnrBufferCountOrigin.step_progress
+  NativeUnrBufferCountOrigin.steps_progress
+  NativeUnrBufferCountOrigin.checking_live
+  NativeUnrBufferCountOrigin.release_extends
+  NativeUnrBufferCountOrigin.exit_step
+  NativeUnrBufferCountOrigin.just_finished
+  NativeUnrBufferCountOrigin.still_or_left
+  NativeUnrBufferCountOrigin.after_release
+  NativeUnrBufferCountOrigin.parameter_release
+  NativeUnrBufferCountOrigin.parameter_size
+  NativeUnrBufferCountOrigin.installed_cells
+  NativeUnrBufferCountOrigin.parameter_cell
+  NativeUnrBufferCountOrigin.growing_materialized
+  NativeUnrBufferCountOrigin.two_elements
+  NativeUnrBufferCountOrigin.three_unlocated
+  NativeUnrBufferCountOrigin.growing_borrow
+  NativeUnrBufferCountOrigin.oversized_origin.
