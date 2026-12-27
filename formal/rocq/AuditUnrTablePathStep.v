@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTablePathStep.
+Print Assumptions NativeUnrTablePathStep.recursive_site
+  NativeUnrTablePathStep.recurse_text
+  NativeUnrTablePathStep.recursive_client
+  NativeUnrTablePathStep.builder_write
+  NativeUnrTablePathStep.successful_row
+  NativeUnrTablePathStep.inserted_copy
+  NativeUnrTablePathStep.use_path
+  NativeUnrTablePathStep.insertion_path
+  NativeUnrTablePathStep.registration_path_step.
