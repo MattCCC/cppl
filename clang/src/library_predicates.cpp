@@ -65,10 +65,29 @@ K resolved_function(CXCursor function) {
             return model;
     }
     if (specialized && in_std(declaration)) {
-        for (const K model : std::array{K::CmpEqual, K::CmpNotEqual, K::CmpLess, K::CmpLessEqual, K::CmpGreater,
-                                        K::CmpGreaterEqual, K::InRange, K::Count, K::Equal, K::IsSorted,
-                                        K::LexicographicalCompare, K::HasSingleBit, K::BitWidth, K::BitFloor,
-                                        K::Popcount, K::CountlZero, K::CountlOne, K::CountrZero, K::CountrOne}) {
+        for (const K model : std::array{K::CmpEqual,
+                                        K::CmpNotEqual,
+                                        K::CmpLess,
+                                        K::CmpLessEqual,
+                                        K::CmpGreater,
+                                        K::CmpGreaterEqual,
+                                        K::InRange,
+                                        K::Count,
+                                        K::Equal,
+                                        K::IsSorted,
+                                        K::LexicographicalCompare,
+                                        K::HasSingleBit,
+                                        K::BitWidth,
+                                        K::BitFloor,
+                                        K::Popcount,
+                                        K::CountlZero,
+                                        K::CountlOne,
+                                        K::CountrZero,
+                                        K::CountrOne,
+                                        K::RotateLeft,
+                                        K::RotateRight,
+                                        K::ByteSwap,
+                                        K::BitCeil}) {
             if (name == source::describe_model(model))
                 return model;
         }
@@ -221,13 +240,24 @@ std::optional<ValueCall> computed_call(CXCursor cursor) {
     if (source::is_array_algorithm(model))
         return algorithm(model, cursor, arity, result);
     if (source::is_bit_query(model)) {
-        if (arity != 1 || (model == K::HasSingleBit ? result.kind != CXType_Bool : !standard_integer(result)))
+        const bool rotate = model == K::RotateLeft || model == K::RotateRight;
+        if (arity != (rotate ? 2 : 1) ||
+            (model == K::HasSingleBit ? result.kind != CXType_Bool : !standard_integer(result)))
             return std::nullopt;
         const auto input = clang_getCanonicalType(clang_getCursorType(clang_Cursor_getArgument(function, 0)));
         const auto argument = clang_Cursor_getArgument(cursor, 0);
-        if (!standard_integer(input) || convert_type(input).is_signed ||
+        if (!standard_integer(input) || (model != K::ByteSwap && convert_type(input).is_signed) ||
             !same_type(input, clang_getCursorType(argument)))
             return std::nullopt;
+        if ((rotate || model == K::ByteSwap || model == K::BitCeil) && !same_type(input, result))
+            return std::nullopt;
+        if (rotate) {
+            const auto count = clang_Cursor_getArgument(cursor, 1);
+            const auto parameter = clang_getCanonicalType(clang_getCursorType(clang_Cursor_getArgument(function, 1)));
+            if (parameter.kind != CXType_Int || !same_type(parameter, clang_getCursorType(count)))
+                return std::nullopt;
+            return ValueCall{model, {argument, count}, input};
+        }
         return ValueCall{model, {argument}, input};
     }
     if (arity != (model == K::InRange ? 1 : 2) || result.kind != CXType_Bool)
@@ -265,6 +295,9 @@ std::optional<ValueCall> computed_call(CXCursor cursor) {
 
 Expr computed_expression(const ValueCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,
                          unsigned depth) {
+    if (signature.clause && call.model == K::BitCeil)
+        return unsupported_expression(cursor, "'std::bit_ceil' requires a representable result at an evaluated "
+                                              "call site (SPEC.md STDOBL-043)");
     Call node;
     node.callee_name = source::describe_model(call.model);
     node.callee_usr = "cppl-library:" + node.callee_name + "#" + symbol_of(clang_getCursorReferenced(cursor));

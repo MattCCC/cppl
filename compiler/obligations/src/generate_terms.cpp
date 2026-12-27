@@ -419,6 +419,8 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
         if (call->library.has_value() && payloads_ &&
             (source::is_sum(call->library->container) ||
              call->library->operation == source::LibraryOperation::ComputeValue)) {
+            if (call->library->container == source::RepresentationKind::BitCeil)
+                return fail("'std::bit_ceil' needs a call-site representability obligation", location);
             std::vector<kernel::Type> domains;
             std::vector<kernel::Term> values;
             for (const vir::Expr& argument : call->arguments) {

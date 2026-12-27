@@ -6,6 +6,7 @@
 #include "library.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -36,6 +37,59 @@ bool native_integer(const Type& type) {
     return type.is_integer() && !kernel::is_unbounded(type.integer_type()) && type.integer_type() != kernel::kBoolean;
 }
 
+// [bit.rotate]. For a power-of-two width W, converting the signed count
+// to W unsigned bits preserves its residue modulo W, even for INT_MIN.
+// The two pieces occupy disjoint bit positions. The zero arm needs no
+// divisor 2^W (which the operand type cannot represent).
+std::optional<Term> rotation(K model, const std::vector<Type>& types, const std::vector<Term>& args,
+                             const Type& result) {
+    if (types.size() != 2 || !native_integer(types[0]) || !native_integer(types[1]) || types[0] != result ||
+        types[1].integer_type().signedness != kernel::Signedness::Signed)
+        return std::nullopt;
+    const auto bits = result.integer_type();
+    const auto width = bits.width;
+    if (bits.signedness != kernel::Signedness::Unsigned || width < 8 || width > 64 || !std::has_single_bit(width) ||
+        (2 * term_nodes(args[0], kMaxBitTermNodes) + term_nodes(args[1], kMaxBitTermNodes) + 12) * width >
+            kMaxBitTermNodes)
+        return std::nullopt;
+    const auto amount = Term::primitive(PrimOp::Convert, bits, {args[1]});
+    const auto residue = Term::primitive(PrimOp::Remainder, bits, {amount, Term::literal(bits, width)});
+    return by_count(bits, bits, residue, width, [&](std::uint16_t position) {
+        if (position == 0)
+            return args[0];
+        const auto left = model == K::RotateLeft ? position : width - position;
+        const auto high =
+            Term::primitive(PrimOp::MulWrap, bits, {args[0], Term::literal(bits, kernel::Wide{1} << left)});
+        const auto low =
+            Term::primitive(PrimOp::Quotient, bits, {args[0], Term::literal(bits, kernel::Wide{1} << (width - left))});
+        return Term::primitive(PrimOp::AddWrap, bits, {high, low});
+    });
+}
+
+// [bit.byteswap]. The supported targets have eight-bit bytes and no
+// padding in standard integers. Read and reassemble the unsigned bits.
+std::optional<Term> reversed_bytes(const Type& input, const Term& value, const Type& result) {
+    if (!native_integer(input) || input != result)
+        return std::nullopt;
+    const auto type = input.integer_type();
+    if (type.width < 8 || type.width > 64 || type.width % 8 != 0 ||
+        (term_nodes(value, kMaxBitTermNodes) + 10) * (type.width / 8) > kMaxBitTermNodes)
+        return std::nullopt;
+    if (type.width == 8)
+        return value;
+    const kernel::IntType bits{type.width, kernel::Signedness::Unsigned};
+    const auto word = bits == type ? value : Term::primitive(PrimOp::Convert, bits, {value});
+    const auto base = Term::literal(bits, 256);
+    auto answer = Term::literal(bits, 0);
+    for (unsigned shift = 0; shift < type.width; shift += 8) {
+        auto part = Term::primitive(PrimOp::Quotient, bits, {word, Term::literal(bits, kernel::Wide{1} << shift)});
+        auto byte = Term::primitive(PrimOp::Remainder, bits, {std::move(part), base});
+        auto prefix = Term::primitive(PrimOp::MulWrap, bits, {std::move(answer), base});
+        answer = Term::primitive(PrimOp::AddWrap, bits, {std::move(prefix), std::move(byte)});
+    }
+    return bits == type ? answer : Term::primitive(PrimOp::Convert, type, {std::move(answer)});
+}
+
 // [bit.count], [bit.pow.two]. Each input digit is extracted at the native
 // unsigned width. A run stops at the first differing bit from the named end.
 std::optional<Term> bit_query(K model, const Type& input, const Term& value, const Type& result) {
@@ -45,6 +99,19 @@ std::optional<Term> bit_query(K model, const Type& input, const Term& value, con
         return std::nullopt;
     const auto bits = input.integer_type();
     const auto out = result.integer_type();
+    if (model == K::BitCeil) {
+        if (bits != out || bits.width < 8 || (term_nodes(value, kMaxBitTermNodes) + 4) * bits.width > kMaxBitTermNodes)
+            return std::nullopt;
+        // The summary requires x <= 2^(W-1). Select the least power
+        // greater than or equal to x, including 1 for both 0 and 1.
+        auto answer = Term::literal(bits, kernel::Wide{1} << (bits.width - 1));
+        for (int i = bits.width - 2; i >= 0; --i) {
+            const auto power = Term::literal(bits, kernel::Wide{1} << i);
+            auto fits = Term::primitive(PrimOp::LessEqual, bits, {value, power});
+            answer = Term::primitive(PrimOp::Select, bits, {std::move(fits), power, std::move(answer)});
+        }
+        return answer;
+    }
     const bool single = model == K::HasSingleBit;
     const bool floor = model == K::BitFloor;
     const bool trailing = model == K::CountrZero || model == K::CountrOne;
@@ -237,6 +304,10 @@ std::optional<kernel::Term> computed_value(const source::LibraryCall& library, c
     if (library.operation != source::LibraryOperation::ComputeValue || library.projection != 0 ||
         types.size() != args.size())
         return std::nullopt;
+    if (model == K::RotateLeft || model == K::RotateRight)
+        return rotation(model, types, args, result);
+    if (model == K::ByteSwap)
+        return types.size() == 1 ? reversed_bytes(types.front(), args.front(), result) : std::nullopt;
     if (source::is_bit_query(model))
         return types.size() == 1 ? bit_query(model, types.front(), args.front(), result) : std::nullopt;
     if (source::array_operation(model) != K::Count && result != Type{kernel::kBoolean})

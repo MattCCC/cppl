@@ -164,6 +164,10 @@ std::vector<Observation> spellings_of(const vir::Type& type) {
             case Kind::RangesStartsWith:
             case Kind::RangesEndsWith:
             case Kind::PrefixEqual:
+            case Kind::RotateLeft:
+            case Kind::RotateRight:
+            case Kind::ByteSwap:
+            case Kind::BitCeil:
                 break;
         }
         observations.push_back(std::move(observation));

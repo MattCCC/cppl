@@ -3571,6 +3571,13 @@ translation-unit `std` and the system origin of any visible definition.
 - The unsigned queries `bit_width`, `bit_floor`, `has_single_bit`, `popcount`,
   `countl_zero`, `countl_one`, `countr_zero` and `countr_one` use the
   operand's full width, including leading zero bits.
+- `rotl` and `rotr` reduce the signed count modulo the unsigned operand's
+  width. `byteswap` reverses eight-bit bytes in the selected standard
+  integer's representation. This uses the supported targets' padding-free
+  integers and two's complement representation. For an evaluated
+  `bit_ceil(x)` the caller must prove that the least power of two at
+  least as large as `x` fits the unsigned result type. Zero gives one.
+  The verifier refuses this partial operation in clauses.
 - `count`, `equal`, `is_sorted` and `lexicographical_compare` and their
   range counterparts read whole named `std::array` values. So do
   `ranges::contains`, `ranges::starts_with` and `ranges::ends_with`.

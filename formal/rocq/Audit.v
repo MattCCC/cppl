@@ -113,6 +113,10 @@ Print Assumptions by_count_sound.
 Print Assumptions shl_by_count.
 Print Assumptions shl_by_count_exact.
 Print Assumptions shr_by_count.
+Print Assumptions rotation_selector.
+Print Assumptions rotation_arm.
+Print Assumptions ceiling_power_least.
+Print Assumptions byte_terms_exact.
 Print Assumptions FloatRound.round_pos_correct.
 Print Assumptions FloatRound.round_pos_unique.
 Print Assumptions FloatRound.round_pos_none.

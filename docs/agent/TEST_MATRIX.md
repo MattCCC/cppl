@@ -892,6 +892,7 @@ these checks.
 | Rules | Accepted cases | Refused cases |
 | --- | --- | --- |
 | ARITH-008, FLOAT-003 | Mixed signs, bit queries, signed zero, unordered comparisons | Narrowing beyond the target range, wrong bit widths, ordered NaN |
+| STDMODEL-001, STDOBL-043 | Signed rotation distances, byte order, representable powers of two (`bit_permutations.cpp`, `scenario_arithmetic_rotations`) | Reversed direction, bit reversal, unrepresentable power including promoted bytes, unchecked clause |
 | STDMODEL-003 through STDMODEL-005 | Nested equality and floating fallbacks | Missing fallback preconditions, false payload and NaN equalities |
 | STDOBL-024 through STDOBL-026 | Move, shared write, swap, lock and expiration | Stale reads, escaping borrows, dereference after release, reset, move or expiry |
 | STDMODEL-011, STDOBL-043 | Empty arrays, prefix equality, ordering and counts after mutation | Mixed endpoints, short second range, custom comparisons and stale counts |

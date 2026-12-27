@@ -800,3 +800,108 @@ Proof.
   assert (Hn : (Z.to_nat c < w)%nat) by (apply Nat2Z.inj_lt; rewrite Z2Nat.id; lia).
   rewrite (shr_lowered w s x (Z.to_nat c) Hw Hn Hx Hr). rewrite Z2Nat.id by lia. reflexivity.
 Qed.
+
+(* The total rotation selector in computed_library.cpp takes a signed
+   distance. Unlike a shift it has no range premise on that distance. *)
+Theorem rotation_selector : forall w c arm, (1 <= w)%nat ->
+  (Z.of_nat w | modulus w) ->
+  by_count w w false (rem_z (wrap w false c) (Z.of_nat w)) arm =
+  arm (Z.to_nat (c mod Z.of_nat w)).
+Proof.
+  intros w c arm Hw [q Hq].
+  pose proof (unsigned_of_wrap w c) as Hx.
+  pose proof (Z.mod_pos_bound c (Z.of_nat w) ltac:(lia)) as Hr.
+  assert (Hq' : 0 < q) by nia.
+  unfold rem_z. destruct (Z.eqb_spec (Z.of_nat w) 0); [lia|].
+  rewrite Z.rem_mod_nonneg by lia.
+  assert (He : c mod Z.of_nat w = wrap w false c mod Z.of_nat w).
+  { rewrite wrap_unsigned.
+    pose proof (Z.div_mod c (modulus w) ltac:(lia)) as Hd.
+    replace c with (c mod modulus w + (c / modulus w * q) * Z.of_nat w) at 1 by nia.
+    apply Z.mod_add. lia. }
+  rewrite <- He. apply by_count_sound; [lia| |lia].
+  unfold in_range. change (min_int w false) with 0.
+  change (max_int w false) with (modulus w - 1). nia.
+Qed.
+
+(* A nonzero left distance d (w-d for a right rotation) moves the high
+   part back into the low d bits. *)
+Theorem rotation_arm : forall w d x, (0 < d < w)%nat -> 0 <= x < modulus w ->
+  add_w w false (mul_w w false x (modulus d)) (quot_w w false x (modulus (w-d))) =
+  (x mod modulus (w-d)) * modulus d + x / modulus (w-d).
+Proof.
+  intros w d x Hd Hx.
+  assert (Hmul : modulus w = modulus (w-d) * modulus d).
+  { unfold modulus. rewrite <- Z.pow_add_r by lia. f_equal. lia. }
+  pose proof (pow2_pos d) as P. pose proof (pow2_pos (w-d)) as Q.
+  change (0 < modulus d) in P. change (0 < modulus (w-d)) in Q.
+  pose proof (Z.mod_pos_bound x (modulus (w-d)) Q) as R.
+  pose proof (Z.div_mod x (modulus (w-d)) ltac:(lia)) as Hx'.
+  assert (D : 0 <= x / modulus (w-d) < modulus d).
+  { split; [apply Z.div_pos; lia | apply Z.div_lt_upper_bound; nia]. }
+  unfold add_w, mul_w, quot_w. destruct (Z.eqb_spec (modulus (w-d)) 0); [lia|].
+  rewrite Z.quot_div_nonneg by lia. rewrite wrap_unsigned, Z.add_mod, !wrap_mod, <- Z.add_mod by nia.
+  replace (x * modulus d + x / modulus (w-d)) with
+    (x mod modulus (w-d) * modulus d + x / modulus (w-d) + x / modulus (w-d) * modulus w) by
+    (rewrite Hmul; rewrite (Z.mul_comm (x / modulus (w-d)) (modulus (w-d) * modulus d)); nia).
+  rewrite Z.mod_add by nia. apply Z.mod_small. nia.
+Qed.
+
+(* Fold the descending powers of two. At exponent zero the answer is
+   one, including when x is zero. *)
+Fixpoint ceiling_power (n : nat) (x : Z) : Z :=
+  match n with
+  | O => 1
+  | S k => if x <=? modulus k then ceiling_power k x else modulus (S k)
+  end.
+
+Theorem ceiling_power_least : forall n x, x <= modulus n ->
+  (exists i, (i <= n)%nat /\ ceiling_power n x = modulus i) /\
+  x <= ceiling_power n x /\
+  forall j, x <= modulus j -> ceiling_power n x <= modulus j.
+Proof.
+  assert (Mono : forall a b, (a <= b)%nat -> modulus a <= modulus b).
+  { intros. unfold modulus. apply Z.pow_le_mono_r; lia. }
+  intros n x. induction n as [|n IH]; intros H.
+  - split; [exists O; auto|]. split; [exact H|]. intros. apply (Mono O). lia.
+  - cbn [ceiling_power]. destruct (Z.leb_spec x (modulus n)).
+    + destruct (IH ltac:(lia)) as [[i [Hi E]] R]. split; [exists i; split; [lia|exact E]|exact R].
+    + split; [exists (S n); auto|]. split; [exact H|]. intros j Hj.
+      apply Mono. destruct (Nat.le_gt_cases j n); [pose proof (Mono j n ltac:(lia)); lia|lia].
+Qed.
+
+(* Read the first n bytes starting from the low end and place the
+   earliest byte at the high end of the resulting n-byte word. *)
+Fixpoint reversed_prefix (x : Z) (n : nat) : Z :=
+  match n with
+  | O => 0
+  | S k => reversed_prefix x k * 256 + (x / modulus (8*k)) mod 256
+  end.
+
+Fixpoint byte_terms (w : nat) (x : Z) (n : nat) : Z :=
+  match n with
+  | O => 0
+  | S k => add_w w false (mul_w w false (byte_terms w x k) 256)
+                     (rem_z (quot_w w false x (modulus (8*k))) 256)
+  end.
+
+Theorem byte_terms_exact : forall w x n, (1 <= w)%nat -> in_range w false x ->
+  (8*n <= w)%nat ->
+  byte_terms w x n = reversed_prefix x n /\ 0 <= reversed_prefix x n < modulus (8*n).
+Proof.
+  intros w x n Hw Hx. induction n as [|k IH]; intros Hn.
+  - change (0 = 0 /\ 0 <= 0 < 1). lia.
+  - destruct (IH ltac:(lia)) as [E R].
+    assert (P : 0 < modulus (8*k)) by apply pow2_pos.
+    assert (Q : 0 <= x) by (destruct Hx; assumption).
+    assert (A : modulus (8*S k) = modulus (8*k) * 256).
+    { replace (8*S k)%nat with (8*k+8)%nat by lia.
+      unfold modulus. rewrite Nat2Z.inj_add, Z.pow_add_r by lia. reflexivity. }
+    assert (B : modulus (8*S k) <= modulus w) by (apply Z.pow_le_mono_r; lia).
+    pose proof (Z.mod_pos_bound (x / modulus (8*k)) 256 ltac:(lia)) as D.
+    cbn [byte_terms reversed_prefix]. rewrite E, quot_pow by assumption.
+    unfold rem_z. rewrite Z.rem_mod_nonneg by (try apply Z.div_pos; lia).
+    unfold add_w, mul_w. rewrite !wrap_unsigned.
+    rewrite (Z.mod_small (reversed_prefix x k * 256)) by lia.
+    split; [apply Z.mod_small|]; lia.
+Qed.
