@@ -63,7 +63,7 @@ using bridge::take;
 using bridge::upcast_operand;
 
 Expr build_expression(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth,
-                      bool sequenced_call) {
+                      bool sequenced_call, const CallObject* retained) {
     if (depth > kMaxExpressionDepth) {
         return unsupported_expression(cursor, "expression nests deeper than the bridge allows");
     }
@@ -740,18 +740,17 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         std::optional<Receiver> callee_receiver;
         std::optional<CallObject> object;
         std::vector<std::string> dispatched;
-        if (std::optional<std::string> refused = unmodeled_operator(cursor, referenced)) {
+        if (auto refused = retained ? std::nullopt : unmodeled_operator(cursor, referenced)) {
             return unsupported_expression(cursor, std::move(*refused));
         }
         if (has_implicit_object(referenced)) {
             if (std::optional<std::string> refused = unmodeled_conversion(referenced)) {
                 return unsupported_expression(cursor, std::move(*refused));
             }
-            // A subscript returning a reference designates storage, as any
-            // member function returning one does, and is refused for it, here
-            // as where it is defined (SPEC.md CONTRACTCOMP-012, CONSTRUCT-056).
+            // CONTRACTCOMP-012. Only a verified step retaining the
+            // original receiver may use its returned alias here.
             if (const CXType returned = clang_getCursorResultType(referenced);
-                clang_getCanonicalType(returned).kind == CXType_LValueReference ||
+                (!retained && clang_getCanonicalType(returned).kind == CXType_LValueReference) ||
                 clang_getCanonicalType(returned).kind == CXType_RValueReference) {
                 return unsupported_expression(cursor, "'" + qualified_name_of(referenced) +
                                                           "' returns the reference '" +
@@ -773,7 +772,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                     cursor, "'" + qualified_name_of(referenced) +
                                 "' is not a member function this implementation verifies: " + receiver.error());
             }
-            auto resolved = call_object(cursor, referenced);
+            auto resolved =
+                retained ? std::expected<CallObject, std::string>(*retained) : call_object(cursor, referenced);
             if (!resolved) {
                 return unsupported_expression(cursor, resolved.error());
             }

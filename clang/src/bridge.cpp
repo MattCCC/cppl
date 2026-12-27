@@ -25,6 +25,7 @@
 #include "passed_objects.hpp"
 #include "places.hpp"
 #include "proof_instantiation.hpp"
+#include "receiver_steps.hpp"
 #include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "resource_lowering.hpp"
@@ -763,8 +764,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
 
         // Select verification only after resolving the contract declaration.
         const bool executable = std::ranges::contains(request.selection.verified_offsets, function.analysis_offset);
-        const bool returned =
-            executable && request.profile == source::MemoryProfile::Ordinary && detail::returns_const_parameter(cursor);
+        const bool returned = executable && request.profile == source::MemoryProfile::Ordinary &&
+                              (detail::returns_const_parameter(cursor) || detail::returns_receiver(cursor));
         function.result = convert_type(
             clang_getCursorResultType(cursor), 0,
             projected_expression || returned ? ReferenceModel::Referent : ReferenceModel::Opaque, &definitions.scope);

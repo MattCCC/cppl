@@ -2123,6 +2123,16 @@ An explicit call by name passes its written argument. A returned value
 is observed separately from the receiver's post-state. The usual reference
 result restrictions apply.
 
+For an immediate chain on an automatic struct object, `receiver_steps`
+uses the local verified definition to establish the returned reference
+identity (CONTRACTCOMP-012). Each nonvirtual method ends in the built-in
+`return *this` after zero or more direct integer field updates. The call
+arguments must be integer literals. The verifier checks the body, each
+precondition and each update in call order. A final field projection reads
+the live initialized slot of the same object. The reference cannot escape
+through this rule. An imported contract, equal field contents or another
+return path cannot establish this identity.
+
 For binary `+`, `-`, `*`, `/`, `%` and the six equality and ordering
 operators, `binary_record_call` admits a non-variadic const member taking a
 const lvalue reference to the same class. Both operands must be named

@@ -5,6 +5,7 @@
 #include "nested_effects.hpp"
 #include "operand_orders.hpp"
 #include "places.hpp"
+#include "receiver_steps.hpp"
 #include "statements.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
@@ -38,6 +39,9 @@ using bridge::take;
 std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statement, const Locals& locals,
                                                  unsigned depth) {
     value = given_object(value, chosen_arms);
+    if (const auto chain = receiver_steps(value, *this, true))
+        return chain->run(*this, locals,
+                          [&](const Locals& after) { return chain->return_field(*this, after, value, statement); });
     if (const auto selected = signature.clause ? std::nullopt : selected_value(value)) {
         if (const ChosenArm* taken = chosen_for(chosen_arms, selected->selection); taken && taken->sequenced) {
             return taken->arm ? lower_returned(*taken->arm, statement, locals, depth + 1)

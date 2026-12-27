@@ -2433,6 +2433,12 @@ operator-step-member	clang/src/call_objects.cpp	if (step_operator(call, callee, 
 operator-step-prefix	clang/src/call_objects.cpp	if (clang_Cursor_getNumArguments(callee) == 0)	if (false && clang_Cursor_getNumArguments(callee) == 0)	^e2e_operator_calls$
 operator-step-zero	clang/src/call_objects.cpp	constant_index_of(argument) == 0;	constant_index_of(argument) == 1;	^e2e_operator_calls$
 operator-step-decrement	clang/src/call_objects.cpp	name != "operator++" && name != "operator--"	name != "operator++"	^e2e_operator_calls$
+receiver-call-order	clang/src/receiver_steps.cpp	std::ranges::reverse(chain.calls);	(void)chain.calls.size();	^e2e_operator_calls$
+receiver-execute-all	clang/src/receiver_steps.cpp	return self(self, index + 1, after);	return self(self, calls.size(), after);	^e2e_operator_calls$
+receiver-resolved-field	clang/src/receiver_steps.cpp	PlaceStep::Kind::Field, *field	PlaceStep::Kind::Field, 0u	^e2e_operator_calls$
+receiver-early-return	clang/src/receiver_steps.cpp	!std::ranges::all_of(body, direct_update)	(false && !std::ranges::all_of(body, direct_update))	^negative_operator_calls$
+receiver-verified-definition	clang/src/receiver_steps.cpp	!std::ranges::contains(*signature.verified, physical_offset(definition))	false	^negative_operator_calls$
+receiver-identity	clang/src/receiver_steps.cpp	operand.size() == 1	operand.size() == 2	^e2e_operator_calls$
 operator-call-constant-receiver	clang/src/calls.cpp	if (!unsafe_callee && callee_receiver->constant &&	if (false && !unsafe_callee && callee_receiver->constant &&	^scenario_classes_methods$
 operator-call-returned-member	compiler/obligations/src/walks.cpp	collect_calls(subject, contracts, calls);	(void)subject;	^scenario_classes_operators$
 operator-call-readonly-alias	clang/src/calls.cpp	callee_receiver->writes() && !reads_receiver_only(callee)	callee_receiver->writes()	^e2e_operator_calls$
