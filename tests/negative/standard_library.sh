@@ -30,6 +30,12 @@ false_result() {
 refuse "$FIXTURES/negative/library_predicates.cpp"
 false_result signed_wrap byte_overflow zero_bit byte_width nan_order
 
+refuse "$FIXTURES/negative/bit_permutations.cpp"
+false_result wrong_direction reversed_bits
+diagnostic "call-site precondition for 'too_large -> std::bit_ceil' is not proven"
+diagnostic "call-site precondition for 'promoted_byte -> std::bit_ceil' is not proven"
+diagnostic "'std::bit_ceil' requires a representable result"
+
 sum_comparisons() {
     refuse "$@" "$FIXTURES/negative/sum_comparisons.cpp"
     false_result nan_equal distinct_zeros ignored_error same_tag

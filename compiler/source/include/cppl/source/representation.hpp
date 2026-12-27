@@ -87,6 +87,10 @@ enum class RepresentationKind : std::uint8_t {
     RangesStartsWith,
     RangesEndsWith,
     PrefixEqual,
+    RotateLeft,
+    RotateRight,
+    ByteSwap,
+    BitCeil,
 };
 
 // Whether a representation is one of the modeled standard sequences whose
@@ -147,7 +151,8 @@ constexpr bool is_array_algorithm(RepresentationKind kind) {
 constexpr bool is_bit_query(RepresentationKind kind) {
     using K = RepresentationKind;
     return kind == K::HasSingleBit || kind == K::BitWidth || kind == K::BitFloor || kind == K::Popcount ||
-           kind == K::CountlZero || kind == K::CountlOne || kind == K::CountrZero || kind == K::CountrOne;
+           kind == K::CountlZero || kind == K::CountlOne || kind == K::CountrZero || kind == K::CountrOne ||
+           kind == K::RotateLeft || kind == K::RotateRight || kind == K::ByteSwap || kind == K::BitCeil;
 }
 
 constexpr bool is_computed_function(RepresentationKind kind) {
@@ -366,6 +371,14 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
             return "std::bit_width";
         case RepresentationKind::BitFloor:
             return "std::bit_floor";
+        case RepresentationKind::RotateLeft:
+            return "std::rotl";
+        case RepresentationKind::RotateRight:
+            return "std::rotr";
+        case RepresentationKind::ByteSwap:
+            return "std::byteswap";
+        case RepresentationKind::BitCeil:
+            return "std::bit_ceil";
         case RepresentationKind::Popcount:
             return "std::popcount";
         case RepresentationKind::CountlZero:

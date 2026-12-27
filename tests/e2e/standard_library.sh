@@ -38,6 +38,7 @@ exercise owner_transfers c++17 6 unique_ptr shared_ptr weak_ptr
 exercise array_algorithms c++17 3 count equal is_sorted lexicographical_compare
 exercise library_predicates c++20 5 cmp_less in_range popcount bit_floor isunordered
 for standard in c++23 c++26; do
+    exercise bit_permutations "$standard" 4 rotl rotr byteswap bit_ceil
     exercise sum_comparisons "$standard" 7 optional expected variant isnan
     features=$(printf '#include <algorithm>\n' | "$CLANG" "-std=$standard" -x c++ -E -dM -)
     if grep -q '^#define __cpp_lib_ranges_contains ' <<< "$features" &&

@@ -2909,6 +2909,10 @@ float-bridge-bounds-refine	compiler/automation/src/float_bounds.cpp	return premi
 float-bridge-bounds-sign	compiler/automation/src/float_bounds.cpp	if (holds_le(origin, bounded.lower, type)) {	if (holds_le(bounded.lower, origin, type)) {	^e2e_floating_values$
 stdlib-optional-receiver	clang/src/sum_recognition.cpp	if (sum_kind(type) == K::Optional) {	if (false && sum_kind(type) == K::Optional) {	^e2e_standard_library$
 stdlib-native-width	compiler/obligations/src/computed_library.cpp	Term answer = Term::literal(out, run ? bits.width : 0);	Term answer = Term::literal(out, run ? bits.width : 1);	^e2e_standard_library$
+stdlib-rotate-direction	compiler/obligations/src/computed_library.cpp	const auto left = model == K::RotateLeft ? position : width - position;	const auto left = model == K::RotateRight ? position : width - position;	^scenario_arithmetic_rotations$
+stdlib-bytes-reverse	compiler/obligations/src/computed_library.cpp	const auto base = Term::literal(bits, 256);	const auto base = Term::literal(bits, 128);	^scenario_arithmetic_rotations$
+stdlib-ceil-domain	compiler/obligations/src/library.cpp	SummaryTerms::compare(kernel::PrimOp::LessEqual, bits, pre.variable(0), greatest)	SummaryTerms::compare(kernel::PrimOp::GreaterEqual, bits, pre.variable(0), greatest)	^negative_standard_library$
+stdlib-ceil-zero	compiler/obligations/src/computed_library.cpp	for (int i = bits.width - 2; i >= 0; --i)	for (int i = bits.width - 2; i > 0; --i)	^e2e_standard_library$
 stdlib-signed-order	compiler/obligations/src/computed_library.cpp	return compare(PrimOp::Less);	return compare(PrimOp::Greater);	^e2e_standard_library$
 stdlib-unordered	compiler/obligations/src/computed_library.cpp	return compare(FloatOp::FUnord);	return compare(FloatOp::FEq);	^e2e_standard_library$
 stdlib-range-identity	clang/src/library_predicates.cpp	if (!last || clang_equalCursors(clang_getCursorReferenced(*first), clang_getCursorReferenced(*last)) == 0)	if (!last)	^negative_standard_library$

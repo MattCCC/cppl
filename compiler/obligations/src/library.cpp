@@ -527,6 +527,12 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
             if (!computed || !summary.result.is_integer()) {
                 return refuse("the argument or result types do not match the library function");
             }
+            if (call.library->container == source::RepresentationKind::BitCeil) {
+                const auto bits = summary.result.integer_type();
+                const auto greatest = kernel::Term::literal(bits, kernel::Wide{1} << (bits.width - 1));
+                summary.preconditions.push_back(
+                    SummaryTerms::compare(kernel::PrimOp::LessEqual, bits, pre.variable(0), greatest));
+            }
             summary.postcondition = SummaryTerms::compare(kernel::PrimOp::Equal, summary.result.integer_type(),
                                                           post.variable(count), std::move(*computed));
             break;
