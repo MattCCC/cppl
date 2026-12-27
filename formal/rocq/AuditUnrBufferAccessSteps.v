@@ -1,0 +1,16 @@
+From CppL Require NativeUnrBufferAccessSteps.
+Print Assumptions NativeUnrBufferAccessSteps.protect_command
+  NativeUnrBufferAccessSteps.protect_load
+  NativeUnrBufferAccessSteps.protect_peek
+  NativeUnrBufferAccessSteps.protect_write
+  NativeUnrBufferAccessSteps.protect_part
+  NativeUnrBufferAccessSteps.protect_anchor
+  NativeUnrBufferAccessSteps.protect_acquire
+  NativeUnrBufferAccessSteps.protect_issue
+  NativeUnrBufferAccessSteps.protect_choose
+  NativeUnrBufferAccessSteps.protect_arrange
+  NativeUnrBufferAccessSteps.protect_remember
+  NativeUnrBufferAccessSteps.protect_unchanged
+  NativeUnrBufferAccessSteps.protect_fault
+  NativeUnrBufferAccessSteps.protect_ordinary
+  NativeUnrBufferAccessSteps.protect_begin.

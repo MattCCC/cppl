@@ -1,0 +1,22 @@
+From CppL Require NativeUnrBufferAccessControl.
+Print Assumptions NativeUnrBufferAccessControl.unwind_into
+  NativeUnrBufferAccessControl.catch_nil
+  NativeUnrBufferAccessControl.catch_automatic
+  NativeUnrBufferAccessControl.catch_handler
+  NativeUnrBufferAccessControl.catch_noexcept
+  NativeUnrBufferAccessControl.catch_unwinding
+  NativeUnrBufferAccessControl.catch_destructor
+  NativeUnrBufferAccessControl.catch_turns
+  NativeUnrBufferAccessControl.catch_caller
+  NativeUnrBufferAccessControl.protect_raise
+  NativeUnrBufferAccessControl.protect_cleaned
+  NativeUnrBufferAccessControl.protect_enter
+  NativeUnrBufferAccessControl.protect_leave
+  NativeUnrBufferAccessControl.protect_return
+  NativeUnrBufferAccessControl.return_out
+  NativeUnrBufferAccessControl.enter_call
+  NativeUnrBufferAccessControl.protect_call
+  NativeUnrBufferAccessControl.protect_apply
+  NativeUnrBufferAccessControl.finish_turn
+  NativeUnrBufferAccessControl.restart_turn
+  NativeUnrBufferAccessControl.protect_loop.
