@@ -778,6 +778,14 @@ Ltac decided_fact D :=
   end.
 Ltac split_if :=
   lazymatch goal with
+  (* Decide the source category before splitting on program data.
+     A VBool assignment need not expose the overflow test. *)
+  | |- wp (if owner_temporary ?r then ?a else ?b) ?Q ?E ?s =>
+      let is_owner := eval hnf in (owner_temporary r) in
+      lazymatch is_owner with
+      | false => change (wp b Q E s)
+      | true => change (wp a Q E s)
+      end
   | |- wp (if negb _ then _ else _) _ _ _ => apply wp_branch_not; split_if
   | |- wp (if (if _ then _ else _) then _ else _) _ _ _ => apply wp_branch_both; split_if
   | |- wp (if andb ?b _ then _ else _) _ _ _ => decide_comparison b; cbn [negb andb]; cbv iota
