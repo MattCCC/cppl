@@ -48,4 +48,6 @@ Print Assumptions NativeUnrBufferCountOrigin.top_enter
   NativeUnrBufferCountOrigin.Paired.tracking_along
   NativeUnrBufferCountOrigin.Paired.reserve_created
   NativeUnrBufferCountOrigin.Paired.reserve_empty
-  NativeUnrBufferCountOrigin.reserve_outside_parameters.
+  NativeUnrBufferCountOrigin.reserve_outside_parameters
+  NativeUnrBufferCountOrigin.reference_steps
+  NativeUnrBufferCountOrigin.installed_body.

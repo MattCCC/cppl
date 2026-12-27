@@ -1,0 +1,77 @@
+(* Split a reachable prefix at the installation of public arguments.
+   Before this point the store only grows. Afterwards the exact installed
+   store is an earlier state on this execution, including on an unwind. *)
+From Stdlib Require Import List Arith Bool ZArith Relations.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxLogic
+  NativeKernelEncoding NativeKernelSourceDispatch NativeUnrTarget
+  NativeUnrMachine NativeUnrPlatforms NativeUnrHost NativeUnrEveryPlatform NativeUnrScope
+  NativeUnrBufferJoin NativeUnrBufferStack NativeUnrBufferDefinitions NativeUnrBufferUnwind
+  NativeUnrBufferCountOrigin NativeUnrBufferOrigins.
+Import ListNotations.
+Local Open Scope nat_scope.
+Local Abbreviation enter := (NativeUnrHost.entered captured).
+Local Abbreviation open := (NativeUnrHost.opened captured).
+
+Inductive placing (target : state) : config -> Prop :=
+| InPlace c K : placing target (Running c K target)
+| Ahead x e y :
+    (forall E pick, NativeUnrMachine.step E enter open pick x = Some (e,y)) ->
+    installs x y -> placing target y -> placing target x.
+
+Lemma placing_extends : forall t x, placing t x -> forall s, O.store_of x = Some s ->
+  extends (memory s) (memory t).
+Proof.
+  intros t x Before. induction Before as [c K|x e y Step Ext _ Later].
+  - intros s Here. injection Here as <-. apply extends_refl.
+  - destruct x as [c K u| |], y as [d J v| |]; try contradiction Ext.
+    intros s Here. injection Here as <-. exact (extends_trans _ _ _ Ext (Later v eq_refl)).
+Qed.
+
+Theorem checking_places : forall i, checking i -> owed i ->
+  placing (placed i) (launched i (symbol i)).
+Proof.
+  intros i Check Ow. pose proof (checking_ready _ Check Ow) as Ready.
+  destruct i as [c im|x|c im|x]; try contradiction.
+  - destruct Ready as (B & A & C & D & L & _).
+    refine (installed_body (placing _) _ _ _ _ _ _ _ _ _ _ B A C D L _).
+    + intros. eapply Ahead; eassumption.
+    + intros. apply InPlace.
+  - destruct Ready as [(B & A & C & D & L & _) _].
+    refine (installed_body (placing _) _ _ _ _ _ _ _ _ _ _ B A C D L _).
+    + intros. eapply Ahead; eassumption.
+    + intros. apply InPlace.
+Qed.
+
+Definition past_placement i target :=
+  exists H sigma c K,
+    let start := (H,(sigma,Running c K (placed i))) in
+    led i H (snd start) /\ follows i start target.
+
+Lemma placement_edge : forall i G sigma x a e d,
+  led i G (sigma,x) -> stepping i a (sigma,x) = Some (e,d) ->
+  placing (placed i) x \/ past_placement i (G,(sigma,x)) ->
+  placing (placed i) (snd d) \/ past_placement i (ghosted G x,d).
+Proof.
+  intros * Run Step Before.
+  assert (Go : advances i (G,(sigma,x)) (ghosted G x,d)).
+  { split; [reflexivity|now exists a,e]. }
+  destruct Before as [Early|(H & tau & c & K & Start & Path)].
+  - inversion Early as [c K Eq|u f v Force Init Next Eq]; subst.
+    + right. exists G,sigma,c,K. exact (conj Run (rt_step _ _ _ _ Go)).
+    + left. unfold stepping,pace in Step. cbn [snd] in Step.
+      rewrite Force in Step. injection Step as _ <-. exact Next.
+  - right. exists H,tau,c,K. exact (conj Start
+      (rt_trans _ _ _ _ _ Path (rt_step _ _ _ _ Go))).
+Qed.
+
+Theorem placement_cut : forall i G d, checking i -> owed i -> led i G d ->
+  (forall s, O.store_of (snd d) = Some s -> extends (memory s) (memory (placed i))) \/
+  past_placement i (G,d).
+Proof.
+  intros * Check Ow Run.
+  assert (Path : placing (placed i) (snd d) \/ past_placement i (G,d)).
+  { induction Run as [sigma|G [sigma x] a e d Run IH Step].
+    - left. exact (checking_places i Check Ow).
+    - exact (placement_edge _ _ _ _ _ _ _ Run Step IH). }
+  destruct Path as [Early|Past]; [left; exact (placing_extends _ _ Early)|now right].
+Qed.

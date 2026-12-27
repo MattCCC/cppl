@@ -113,9 +113,17 @@ Proof.
     split; [exact (proj1 Good)|]. exists k. exact Ret.
 Qed.
 
-Lemma reference_path : forall (P : config -> Prop) s cl fs r k K (body : place -> L.prog rv),
+(* The only changes while placing the four public parameters are
+   extensions of the store. Retain the steps for arbitrary choices. *)
+Definition installs x y :=
+  match x, y with
+  | Running _ _ s, Running _ _ t => extends (memory s) (memory t)
+  | _, _ => False
+  end.
+
+Lemma reference_steps : forall (P : config -> Prop) s cl fs r k K (body : place -> L.prog rv),
   (forall x e y, (match x with Running (Invoke _ _ _) _ _ => False | _ => True end) ->
-    (forall E pick, NativeUnrMachine.step E enter open pick x = Some (e,y)) -> P y -> P x) ->
+    (forall E pick, NativeUnrMachine.step E enter open pick x = Some (e,y)) -> installs x y -> P y -> P x) ->
   below (next s) (memory s) -> argument_is s (VObj cl fs) r -> retiring k K ->
   (let '(t,p) := install s r in
    forall h H, retiring h H -> below (next t) (memory t) -> extends (memory s) (memory t) ->
@@ -128,13 +136,26 @@ Proof.
     change (P (Running (L.initialize kernel_layout (RClass cl) (VObj cl fs)
       (fun w => L.with_cell w body k)) K s)).
     unfold L.initialize, L.given. cbn [coerce conversion_depth has_type]. rewrite Pos.eqb_refl.
-    eapply Back; [exact I|intros; reflexivity|]. apply Next; [exact (Temporary _ _ _ Ret)|assumption..].
+    eapply Back; [exact I|intros; reflexivity|exact Ext|]. apply Next; [exact (Temporary _ _ _ Ret)|assumption..].
   - cbn [L.bind_reference]. unfold L.sequel, L.peek.
-    eapply Back; [exact I|intros; cbn [NativeUnrMachine.step perform]; rewrite Read; reflexivity|].
+    eapply Back; [exact I|intros; cbn [NativeUnrMachine.step perform]; rewrite Read; reflexivity|exact Ext|].
     cbn [has_type]. rewrite Pos.eqb_refl. apply Next; assumption.
   - cbn [L.bind_reference]. unfold L.sequel, L.peek.
-    eapply Back; [exact I|intros; cbn [NativeUnrMachine.step perform]; rewrite Read; reflexivity|].
+    eapply Back; [exact I|intros; cbn [NativeUnrMachine.step perform]; rewrite Read; reflexivity|exact Ext|].
     cbn [has_type]. rewrite Pos.eqb_refl. apply Next; assumption.
+Qed.
+
+Lemma reference_path : forall (P : config -> Prop) s cl fs r k K (body : place -> L.prog rv),
+  (forall x e y, (match x with Running (Invoke _ _ _) _ _ => False | _ => True end) ->
+    (forall E pick, NativeUnrMachine.step E enter open pick x = Some (e,y)) -> P y -> P x) ->
+  below (next s) (memory s) -> argument_is s (VObj cl fs) r -> retiring k K ->
+  (let '(t,p) := install s r in
+   forall h H, retiring h H -> below (next t) (memory t) -> extends (memory s) (memory t) ->
+   fetch (memory t) p = Some (VObj cl fs) -> P (Running (body p h) H t)) ->
+  P (Running (L.bind_reference kernel_layout (RClass cl) r body k) K s).
+Proof.
+  intros * Back B A Ret Next. refine (reference_steps _ _ _ _ _ _ _ _ _ B A Ret Next).
+  intros. eapply Back; eassumption.
 Qed.
 
 Lemma bound_reference : forall E s cl fs r k K (body : place -> L.prog rv) M,
@@ -179,6 +200,50 @@ Proof.
   intros [M n] [N m] v r H F. exact (argument_later _ _ _ _ _ _ F H).
 Qed.
 
+Lemma installed_body : forall (P : config -> Prop) s a b c d fs gs hs ls,
+  (forall x e y, (forall E pick, NativeUnrMachine.step E enter open pick x = Some (e,y)) ->
+    installs x y -> P y -> P x) ->
+  below (next s) (memory s) ->
+  argument_is s (VObj C_Context fs) a ->
+  argument_is s (VObj C_Proposition gs) b ->
+  argument_is s (VObj C_ProofTerm hs) c ->
+  argument_is s (VObj C_CoreLimits ls) d ->
+  (let t := installation s [a;b;c;d] in
+   forall x y z u k K, retiring k K -> below (next t) (memory t) ->
+   fetch (memory t) x = Some (VObj C_Context fs) ->
+   fetch (memory t) y = Some (VObj C_Proposition gs) ->
+   fetch (memory t) z = Some (VObj C_ProofTerm hs) ->
+   fetch (memory t) u = Some (VObj C_CoreLimits ls) ->
+   P (Running (bound_body x y z u k) K t)) ->
+  P (Running (Invoke start [a;b;c;d] Return) [] s).
+Proof.
+  intros * Back Below A B C D Good.
+  assert (Reach : forall s cl fs r k K (body : place -> L.prog rv), below (next s) (memory s) ->
+      argument_is s (VObj cl fs) r -> retiring k K ->
+      (let '(t,p) := install s r in
+       forall h H, retiring h H -> below (next t) (memory t) -> extends (memory s) (memory t) ->
+       fetch (memory t) p = Some (VObj cl fs) -> P (Running (body p h) H t)) ->
+      P (Running (L.bind_reference kernel_layout (RClass cl) r body k) K s)).
+  { intros * B0 A0 R0 Rest. refine (reference_steps _ _ _ _ _ _ _ _ _ B0 A0 R0 Rest).
+    intros. eapply Back; eassumption. }
+  eapply Back; [intros; reflexivity|apply extends_refl|]. rewrite top_enter, top_arguments.
+  unfold installation in Good. cbn [fold_left] in Good.
+  refine (Reach _ _ _ _ _ _ _ Below A Public _).
+  destruct (install s a) as [s1 x]. cbn [fst] in Good. intros k1 K1 R1 B1 E1 F1.
+  refine (Reach _ _ _ _ _ _ _ B1 (argument_extended _ _ _ _ E1 B) R1 _).
+  destruct (install s1 b) as [s2 y]. cbn [fst] in Good. intros k2 K2 R2 B2 E2 F2.
+  pose proof (extends_trans _ _ _ E1 E2) as Ext2.
+  refine (Reach _ _ _ _ _ _ _ B2 (argument_extended _ _ _ _ Ext2 C) R2 _).
+  destruct (install s2 c) as [s3 z]. cbn [fst] in Good. intros k3 K3 R3 B3 E3 F3.
+  pose proof (extends_trans _ _ _ Ext2 E3) as Ext3.
+  refine (Reach _ _ _ _ _ _ _ B3 (argument_extended _ _ _ _ Ext3 D) R3 _).
+  destruct (install s3 d) as [s4 u]. cbn [fst] in Good. intros k4 K4 R4 B4 E4 F4.
+  pose proof (fetch_extends _ _ _ _ F1 (extends_trans _ _ _ E2 (extends_trans _ _ _ E3 E4))) as X.
+  pose proof (fetch_extends _ _ _ _ F2 (extends_trans _ _ _ E3 E4)) as Y.
+  pose proof (fetch_extends _ _ _ _ F3 E4) as Z.
+  exact (Good x y z u k4 K4 R4 B4 X Y Z F4).
+Qed.
+
 Lemma initial_exit : forall E s a b c d fs gs hs ls (P : rv -> Prop),
   below (next s) (memory s) ->
   argument_is s (VObj C_Context fs) a ->
@@ -194,23 +259,11 @@ Lemma initial_exit : forall E s a b c d fs gs hs ls (P : rv -> Prop),
   reaches_exit E (memory (installation s [a;b;c;d])) (Running (Invoke start [a;b;c;d] Return) [] s).
 Proof.
   intros * Below A B C D Good.
-  eapply forward_exit; [intros; reflexivity|]. rewrite top_enter, top_arguments.
-  unfold installation. cbn [fold_left].
-  refine (bound_reference _ _ _ _ _ _ _ _ _ Below A Public _).
-  destruct (install s a) as [s1 x]. cbn [fst]. intros k1 K1 R1 B1 E1 F1.
-  refine (bound_reference _ _ _ _ _ _ _ _ _ B1 (argument_extended _ _ _ _ E1 B) R1 _).
-  destruct (install s1 b) as [s2 y]. cbn [fst]. intros k2 K2 R2 B2 E2 F2.
-  pose proof (extends_trans _ _ _ E1 E2) as Ext2.
-  refine (bound_reference _ _ _ _ _ _ _ _ _ B2 (argument_extended _ _ _ _ Ext2 C) R2 _).
-  destruct (install s2 c) as [s3 z]. cbn [fst]. intros k3 K3 R3 B3 E3 F3.
-  pose proof (extends_trans _ _ _ Ext2 E3) as Ext3.
-  refine (bound_reference _ _ _ _ _ _ _ _ _ B3 (argument_extended _ _ _ _ Ext3 D) R3 _).
-  destruct (install s3 d) as [s4 u]. cbn [fst]. intros k4 K4 R4 B4 E4 F4.
-  pose proof (fetch_extends _ _ _ _ F1 (extends_trans _ _ _ E2 (extends_trans _ _ _ E3 E4))) as X.
-  pose proof (fetch_extends _ _ _ _ F2 (extends_trans _ _ _ E3 E4)) as Y.
-  pose proof (fetch_extends _ _ _ _ F3 E4) as Z.
-  refine (body_exit E s4 _ _ _ _ _ _ _ _ P X Y Z F4 _ _ _ R4).
-  apply Good; [exact B4|apply read_object; assumption..].
+  refine (installed_body _ _ _ _ _ _ _ _ _ _ _ Below A B C D _).
+  - intros x e y Step Ext. exact (forward_exit E _ _ _ _ (Step E)).
+  - intros t x y z u k K Ret B4 X Y Z F4.
+    refine (body_exit E t x y z u _ _ _ _ P X Y Z F4 _ k K Ret).
+    apply Good; [exact B4|apply read_object; assumption..].
 Qed.
 
 (* A second use of the public proof at the installed store leaves

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferPlacement.
+Print Assumptions NativeUnrBufferPlacement.placing_extends
+  NativeUnrBufferPlacement.checking_places
+  NativeUnrBufferPlacement.placement_edge
+  NativeUnrBufferPlacement.placement_cut.
