@@ -1,0 +1,15 @@
+From CppL Require NativeUnrBufferPermissions.
+Print Assumptions NativeUnrBufferPermissions.initial_permissions
+  NativeUnrBufferPermissions.permitted_fetch
+  NativeUnrBufferPermissions.preserve_permissions
+  NativeUnrBufferPermissions.permit_plain
+  NativeUnrBufferPermissions.writable_read
+  NativeUnrBufferPermissions.projected_read
+  NativeUnrBufferPermissions.write_projection
+  NativeUnrBufferPermissions.part_read
+  NativeUnrBufferPermissions.permitted_projection
+  NativeUnrBufferPermissions.permitted_default
+  NativeUnrBufferPermissions.permitted_blank
+  NativeUnrBufferPermissions.permitted_conversion
+  NativeUnrBufferPermissions.permitted_assignment
+  NativeUnrBufferPermissions.permitted_move.
