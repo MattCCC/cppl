@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferAccessFreshFlow.
+Print Assumptions NativeUnrBufferAccessFreshFlow.immediate_return
+  NativeUnrBufferAccessFreshFlow.validation_result
+  NativeUnrBufferAccessFreshFlow.initial_checks
+  NativeUnrBufferAccessFreshFlow.read_guard
+  NativeUnrBufferAccessFreshFlow.skip_selector
+  NativeUnrBufferAccessFreshFlow.last_selector
+  NativeUnrBufferAccessFreshFlow.fresh_flow
+  NativeUnrBufferAccessFreshFlow.fresh_invocation
+  NativeUnrBufferAccessFreshFlow.generated_validator.
