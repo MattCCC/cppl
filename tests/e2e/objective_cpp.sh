@@ -60,6 +60,15 @@ proven() {
     fi
 }
 
+# Five sends in the program, two in its root class's ownership protocol.
+messages() {
+    local report=$1
+    test "$(grep -c 'UNVERIFIED objective_c_message ' "$report")" = 7
+    test "$(grep -Ec 'UNVERIFIED objective_c_message (Root::alloc|Calculator::calculate:|Root::dispose) ' "$report")" = 5
+    grep -Fq 'UNVERIFIED objective_c_message Root::release ' "$report"
+    grep -Fq 'UNVERIFIED objective_c_message Root::dealloc ' "$report"
+}
+
 for standard in c++17 c++20 c++23 c++26; do
     out="$run/$standard"
     mkdir -p "$out"
@@ -81,12 +90,13 @@ for standard in c++17 c++20 c++23 c++26; do
         > "$out/verified.report"
     proven "$out/verified.report" "Function contracts" 1
     # SPEC: FFI-001, FFI-002. The local C++ contract cannot certify the
-    # receivers of the five messages the retained runtime syntax sends.
-    test "$(grep -c 'UNVERIFIED objective_c_message ' "$out/verified.report")" = 5
+    # receivers of messages in the program or its runtime.
+    messages "$out/verified.report"
     grep -Fq '"objective_cpp": {' "$out/verified.json"
     grep -Fq '"objective_c": "UNVERIFIED"' "$out/verified.json"
     grep -Fq '"other_functions": "UNVERIFIED"' "$out/verified.json"
-    test "$(grep -c '"kind": "objective_c_message"' "$out/verified.json")" = 5
+    test "$(grep -c '"kind": "objective_c_message"' "$out/verified.json")" = 7
+    test "$(grep -Ec '"name": "(Root::alloc|Calculator::calculate:|Root::dispose)"' "$out/verified.json")" = 5
     if grep -Eq '\b(verified|expects|ensures)\b' <(grep -v '^# [0-9]' "$out/verified.runtime.mm"); then
         echo "C++L survived erasure in the runtime program of verified.mm" >&2
         exit 1
@@ -152,7 +162,7 @@ for standard in c++17 c++20 c++23 c++26; do
             -o "$out/override-$suffix.o" --cppl-trust-report > "$out/override-$suffix.report"
         proven "$out/override-$suffix.report" "Function contracts" 1
         grep -q '^Objective-C++ unit: ' "$out/override-$suffix.report"
-        test "$(grep -c 'UNVERIFIED objective_c_message ' "$out/override-$suffix.report")" = 5
+        messages "$out/override-$suffix.report"
     done
     twin override "$standard" native.m "$FIXTURES/verified.mm" "$FIXTURES/verified.reference.mm" -ObjC++
 
