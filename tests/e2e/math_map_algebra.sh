@@ -17,7 +17,7 @@ mkdir -p "$3"
 cd "$(mktemp -d "$3/maps.XXXXXXXX")"
 
 laws=$(grep -c '^law ' "$header")
-[[ $laws -ge 14 ]]
+[[ $laws -ge 15 ]]
 
 printf '#include <cppl/map_algebra.hpp>\n' > header.cpp
 "$cppl" -std=c++20 -fsyntax-only -I"$root/stdlib/include" header.cpp --cppl-emit-evidence=header.ev \
@@ -28,7 +28,7 @@ grep -Eq "^Laws proven: +$laws$" header.report
 grep -Fq "$laws proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $laws obligations," header.log
 for name in map_put_contains map_erase_contains map_keys_contains map_put_read_same map_put_read_other \
             map_put_twice map_erase_put map_erase_idempotent map_erase_commutative map_keys_put map_keys_erase \
-            map_erase_read map_equal_by_reads map_put_own_read; do
+            map_erase_read map_equal_by_reads map_put_own_read map_put_erase; do
     grep -Fq "law proposition $((${#name})):$name " header.ev
 done
 if grep -Eq '@Type|@Fn|@Map|@Prop|law |lambda' header.ii; then exit 1; fi
@@ -66,6 +66,17 @@ law integer_restore(@Map<@N, @N> m, @N k)
 {
     exact map_put_own_read(@N, lambda(@N p, @N q){decide(p == q)}, m, k);
 }
+law generic_insert(@Type T, @Fn<T,T,bool> c, @Map<T,@N> n, T j, @N w)
+    expects (e : equality_decision(T, c))
+    proves (put(erase(n,j),j,w) == put(n,j,w))
+{
+    exact map_put_erase(T, c, n, j, w);
+}
+law integer_insert(@Map<@N,@N> n, @N j, @N w)
+    proves (put(erase(n,j),j,w) == put(n,j,w))
+{
+    exact map_put_erase(@N, lambda(@N x,@N y){decide(x==y)}, n, j, w);
+}
 law client_equal(@Type K, @Fn<K, K, bool> c, @Map<K, @N> a, @Map<K, @N> b)
     expects (e : equality_decision(K, c),
              domain : forall(K i){contains(a, i) <==> contains(b, i)},
@@ -85,11 +96,12 @@ CPP
     --cppl-emit-projection=client.ii --cppl-trust-report > client.report
 grep -Eq '^Laws trusted: +0$' client.report
 "$recheck" client.ev > client.log
-for name in client_integer_keys client_rigid_keys client_equal client_reordered generic_restore integer_restore; do
+for name in client_integer_keys client_rigid_keys client_equal client_reordered generic_restore integer_restore \
+            generic_insert integer_insert; do
     grep -Fq "law proposition $((${#name})):$name " client.ev
 done
 proven=$(grep -Eo '^Laws proven: +[0-9]+' client.report | grep -Eo '[0-9]+$')
-[[ $proven -eq $((laws + 6)) ]]
+[[ $proven -eq $((laws + 8)) ]]
 grep -Fq "$proven proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected" client.log
 status=0
 ./client || status=$?
@@ -136,6 +148,26 @@ law wrong_key(@Type T, @Fn<T, T, bool> d, @Map<T, @N> m, T k, T j)
     proves (put(m, k, m[j]) == m);
 CPP
 refuse wrong_key "mathematical declaration 'wrong_key': typed Law is not proven"
+
+# The reflected decision supplies the split only. Check both orders, and
+# preserve the obligation under the negative guard.
+cat > guarded.cpp <<'CPP'
+law guarded(@Prop Q,@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x)
+    expects(holds(d(x)) <==> p(x),!p(x) ==> Q)
+    proves(p(x) || (!p(x) && Q));
+law swapped(@Prop Q,@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x)
+    expects(holds(d(x)) <==> p(x),!p(x) ==> Q)
+    proves((!p(x) && Q) || p(x));
+CPP
+"$cppl" -std=c++20 -fsyntax-only guarded.cpp --cppl-emit-evidence=guarded.ev
+"$recheck" guarded.ev > guarded.log
+grep -Fq '2 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected' guarded.log
+sed 's/,!p(x) ==> Q//g' guarded.cpp > no_consequence.cpp
+refuse no_consequence "typed Law is not proven"
+sed 's/<==>/==>/g' guarded.cpp > no_reflection.cpp
+refuse no_reflection "typed Law is not proven"
+sed 's/!p(x) ==> Q/p(x) ==> Q/g' guarded.cpp > opposite.cpp
+refuse opposite "typed Law is not proven"
 cat > undecided.cpp <<'CPP'
 law undecided(@Type K, @Map<K, @N> m, K k, @N v) proves (keys(put(m, k, v)) == insert(keys(m), k));
 CPP
