@@ -3,10 +3,16 @@
 #include <clang-c/Index.h>
 #include <optional>
 #include <string>
+#include <vector>
 
 // Variables of static and thread storage in a verified body (SPEC.md E.19,
 // E.20, CONCUR-002, CONSTRUCT-106, CONSTRUCT-107, CONSTRUCT-108).
 namespace cppl::clangbridge::detail {
+
+// COVERAGE-048. A const volatile integer reference carries the ordinary
+// entry obligation of a reference. A load never reuses that entry value.
+[[nodiscard]] CXType entry_type(CXType written, bool verified);
+[[nodiscard]] bool volatile_sample(CXCursor initializer, CXType destination, const std::vector<CXCursor>& parameters);
 
 // Why the local `declaration`, of static storage, named `name`, is refused
 // where it is declared, or nothing for a constant a verified body may declare.

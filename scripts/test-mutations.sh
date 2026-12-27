@@ -3646,6 +3646,10 @@ comma-proposition-loop-form	clang/src/stated_commas.cpp	form == forms.end() ? so
 existential-defined-some-value	compiler/obligations/src/generate_propositions.cpp	required = named ? std::move(*some) : kernel::Proposition::disjunction(std::move(*every), std::move(*some));	required = named ? std::move(*some) : std::move(*every);	^e2e_repeated_clauses$
 clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0);	false);	^e2e_pointer_clauses$
 volatile-read-refused	clang/src/conversions.cpp	(clang_isVolatileQualifiedType(inner) == 0 &&	(true &&	^negative_(volatile_storage|global_constants)$
+volatile-sample-type	clang/src/static_storage.cpp	clang_equalTypes(*value, clang_getUnqualifiedType(clang_getCanonicalType(destination)))	clang_getCanonicalType(destination).kind != CXType_Invalid	^negative_volatile_storage$
+volatile-sample-effect	clang/src/static_storage.cpp	volatile_input(clang_getCursorType(clang_getCursorReferenced(body)))	false	^negative_volatile_storage$
+volatile-sample-refinement	clang/src/declarations.cpp	!runs_unsafe && type.refinements.empty() &&	!runs_unsafe &&	^negative_volatile_storage$
+volatile-sample-entry	clang/src/static_storage.cpp	verified ? volatile_input(written).value_or(written)	verified ? written	^scenario_concurrency_shared_values$
 volatile-read-without-a-node-refused	clang/src/expressions.cpp	refused = volatile_read_refusal(cursor)) {	refused = std::optional<std::string>{}) {	^negative_volatile_storage$
 volatile-update-refused	clang/src/writes.cpp	refused = volatile_read_refusal(target)) {	refused = std::optional<std::string>{}) {	^negative_volatile_storage$
 volatile-by-its-access	clang/src/conversions.cpp	clang_getCanonicalType(clang_getCursorType(expression));	clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(expression)));	^negative_volatile_storage$

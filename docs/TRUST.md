@@ -2165,6 +2165,23 @@ integer value even where the syntactic list omits the conversion node.
 This extends the correspondence check for CONCUR-002. It confers no
 stability on shared mutable objects (`e2e_concurrency`, `negative_concurrency`).
 
+**Volatile integer samples (COVERAGE-048, CONCUR-002).** An initialized,
+live integer passed by `const volatile T&` has the ordinary reference
+entry requirements. In a verified body without unsafe effects, a direct
+load into an unrefined automatic object of the same integer type gives
+that local a fresh, unconstrained version. Uses of that local can share
+its version. Separate loads have independent versions, even when both
+name the same parameter. The bridge checks the exact Clang parameter
+and type in `static_storage.cpp` and keeps the observable load in the
+runtime projection. The projection regression counts the LLVM volatile
+loads and rechecks the proof of the local reads.
+
+The entry value supplies no fact about a sample. The reference itself
+cannot be read in a clause or in a pure function. Calls requiring a
+volatile argument conversion, volatile pointer reads and volatile
+updates remain outside this rule. This model establishes no atomicity,
+inter-thread synchronization or freedom from data races.
+
 **Local computations in pure definitions.** The trusted correspondence
 between a helper body and its value now includes scalar local versions and
 branches (PURE-001 through PURE-007, ARITH-011). For a standalone helper
