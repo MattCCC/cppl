@@ -117,7 +117,7 @@ Local Abbreviation run := (evaluated sc env).
 Hypothesis Found : kernel_function j = Some f.
 Hypothesis Linear : Trace.linear i z path.
 Hypothesis Calls : comparative.
-Hypothesis NoMap : ~ row_map z i a.
+Hypothesis NoMap : ~ prior_row_map z i a.
 Hypothesis State : state_ok ns env.
 Hypothesis Env : known sc env.
 Hypothesis Functions : callbacks z path i a env.

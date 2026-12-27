@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessPayloadOffer.
+Print Assumptions NativeUnrBufferAccessPayloadOffer.append_entry
+  NativeUnrBufferAccessPayloadOffer.append_invalid
+  NativeUnrBufferAccessPayloadOffer.acquire_earlier
+  NativeUnrBufferAccessPayloadOffer.receiver_earlier
+  NativeUnrBufferAccessPayloadOffer.earlier_bad_receiver
+  NativeUnrBufferAccessPayloadOffer.prior_map_decreases.

@@ -73,7 +73,7 @@ Local Abbreviation state_ok := (matches z path i a).
 Local Abbreviation comparative := (comparisons i a n).
 
 Local Abbreviation actual := (observed z path i a n).
-Local Abbreviation no_map := (~ row_map z i a).
+Local Abbreviation no_map := (~ prior_row_map z i a).
 
 Lemma plain_not_direct : forall sc obj, W.expression sc obj = true -> W.direct sc obj = false.
 Proof.

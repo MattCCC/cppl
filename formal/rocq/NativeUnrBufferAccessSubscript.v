@@ -1,7 +1,7 @@
 (* The map branch of an unmarked subscript is selected by the
    actual load, even for an expression whose ordinary type is a
    vector. Recover the exact element and push involved in that load. *)
-From Stdlib Require Import List Arith String ZArith.
+From Stdlib Require Import List Arith String ZArith Relations.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxMachine
   NativeKernelProgram NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrPlatforms NativeUnrMarks
   NativeUnrEveryPlatform NativeUnrScope NativeUnrBufferJoin NativeUnrBufferStack
@@ -16,6 +16,17 @@ Module L := NativeUnrLibrary.
 Import ListNotations.
 Local Open Scope nat_scope.
 
+(* This predicate concerns the converted row only. It imposes no type
+   invariant on aliases, other heap entries, or key evaluation. *)
+Definition row_map z i a :=
+  exists cl j fs f rest o t u rows, offered i z a cl j (VObj cl fs) /\
+    path_get (PField f :: rest) (VObj cl fs) = Some (VMap o t u rows).
+
+Definition prior_row_map z i a :=
+  exists G sigma q h K s,
+    ~ O.whole q /\ follows i (G,(sigma,Running (Load q h) K s)) z /\
+    row_map (G,(sigma,Running (Load q h) K s)) i a.
+
 Section Publication.
 Context {refs : reference_policy} {track : route}.
 Variable z : O.ghost * drawing.
@@ -26,27 +37,28 @@ Local Abbreviation gives := (permitted_result i a).
 Local Abbreviation reads := (NativeUnrBufferPermissions.read_place i a).
 Local Abbreviation yields := (delivers i a n).
 
-Lemma published_projection : forall G sigma p k K s v, reads p -> root p = a ->
+Lemma projection_offered : forall u G sigma p k K s v,
+  follows i (G,(sigma,Running (Load p k) K s)) u -> reads p -> root p = a ->
   pending i a n G sigma (Running (Load p k) K s) -> fetch (memory s) p = Some v ->
   exists cl xs g j tail x,
     lookup a (memory s) = Some (Cell (S g) (VVec (RClass cl) xs)) /\
     posted i (G,(sigma,Running (Load p k) K s)) a (Cell (S g) (VVec (RClass cl) xs)) /\
     NativeCxxValue.path p = PIdx j :: tail /\ nth_error xs j = Some x /\
     (version p = None \/ version p = Some (S g)) /\
-    offered i z a cl j x /\
+    offered i u a cl j x /\
     path_get tail x = Some v.
 Proof.
-  intros * [_ Other] Root Try Get.
+  intros * Walk [_ Other] Root Try Get.
   assert (Away : ~ access_at i a (G,(sigma,Running (Load p k) K s))).
   { intros Hit. destruct (proj2 (current_access _ _ _ _ _ _ _ Hit)) as (q & [-> Whole] & Eq).
     exact (Other Whole Eq). }
   pose proof (checked_before _ _ _ _ _ _ _ Try Away) as [[[Tags _] [Origins Rows]] _].
   pose proof Try as (Check & Ow & _ & _ & Run & _ & m & _ & End).
-  destruct (distance_path i a _ _ End) as (dst & Walk & Eq & _). subst dst.
+
   destruct (frames_along _ _ _ Ow Run) as (_ & [_ [_ [Bound _]]] & _).
   assert (Below : NativeCxxLogic.below (next s) (memory s)).
   { intros b cell Look. exact (Bound _ (in_map fst _ _ (O.lookup_in _ _ _ Look))). }
-  destruct (pending_held _ _ _ _ _ _ Try) as (u & Path & Held).
+  destruct (pending_held _ _ _ _ _ _ Try) as (dst & Path & Held).
   pose proof (proj2 (suffix_later _ _ _ Check Ow Path Run)) as Later.
   rewrite <- Root in Held |- *.
   pose proof (proj1 (O.later_old _ _ (root p) Later
@@ -64,15 +76,24 @@ Proof.
     rewrite Route in Get. cbn [contents path_get step_get] in Get. now rewrite At in Get.
 Qed.
 
-(* This predicate concerns the converted row only. It imposes no type
-   invariant on aliases, other heap entries, or key evaluation. *)
-Definition row_map :=
-  exists cl j fs f rest o t u rows, offered i z a cl j (VObj cl fs) /\
-    path_get (PField f :: rest) (VObj cl fs) = Some (VMap o t u rows).
+Lemma published_projection : forall G sigma p k K s v, reads p -> root p = a ->
+  pending i a n G sigma (Running (Load p k) K s) -> fetch (memory s) p = Some v ->
+  exists cl xs g j tail x,
+    lookup a (memory s) = Some (Cell (S g) (VVec (RClass cl) xs)) /\
+    posted i (G,(sigma,Running (Load p k) K s)) a (Cell (S g) (VVec (RClass cl) xs)) /\
+    NativeCxxValue.path p = PIdx j :: tail /\ nth_error xs j = Some x /\
+    (version p = None \/ version p = Some (S g)) /\
+    offered i z a cl j x /\
+    path_get tail x = Some v.
+Proof.
+  intros * Good Root Try Get. pose proof Try as (_ & _ & _ & _ & _ & _ & m & _ & End).
+  destruct (distance_path i a _ _ End) as (dst & Walk & Eq & _). subst dst.
+  exact (projection_offered _ _ _ _ _ _ _ _ Walk Good Root Try Get).
+Qed.
 
 (* RClass accepts an unbraced object unchanged. An aggregate initializer
    is the only other case that can create fields during conversion. *)
-Lemma row_map_source : row_map ->
+Lemma row_map_source : row_map z i a ->
   exists G sigma p j r k K s cl xs v fs f rest o t u rows,
     led i G (sigma,Running (Invoke j [RLoc p;r] k) K s) /\
     follows i (G,(sigma,Running (Invoke j [RLoc p;r] k) K s)) z /\
@@ -105,12 +126,16 @@ Proof.
   exact (O.every_path_get test Pairs _ _ _ Get (fun x Here _ => Here) _ (O.nodes_self _) eq_refl).
 Qed.
 
-Lemma alias_no_map : ~ row_map -> forall G sigma p k K s,
+Lemma alias_no_map : ~ prior_row_map z i a -> forall G sigma p k K s,
   reads p -> root p = a -> pending i a n G sigma (Running (Load p k) K s) ->
   NativeKernelNonMapIndex.no_map s p.
 Proof.
   intros No * Good Root Try o t u rows Get. apply No.
-  destruct (published_projection _ _ _ _ _ _ _ Good Root Try Get)
+  pose proof Try as (_ & _ & _ & _ & _ & _ & m & _ & End).
+  destruct (distance_path i a _ _ End) as (dst & Walk & Eq & _). subst dst.
+  exists G,sigma,p,k,K,s. split; [intros Whole; exact (proj2 Good Whole Root)|].
+  split; [exact Walk|].
+  destruct (projection_offered _ _ _ _ _ _ _ _ (rt_refl _ _ _) Good Root Try Get)
     as (cl & xs & g & j & tail & x & _ & _ & _ & _ & _ & Offer & Project).
   pose proof Offer as (H & tau & q & j' & r & h & J & s' & ys & v &
     _ & _ & _ & _ & _ & _ & _ & _ & _ & Convert).
@@ -120,7 +145,7 @@ Proof.
   exists cl,j,fs,f,rest,o,t,u,rows. exact (conj Offer Project).
 Qed.
 
-Lemma published_receiver : comparisons i a n -> ~ row_map ->
+Lemma published_receiver : comparisons i a n -> ~ prior_row_map z i a ->
   forall r, gives r -> index_receiver i a n r.
 Proof.
   intros Calls No [v|p|p] Good.
@@ -146,7 +171,7 @@ Proof.
 Qed.
 
 Theorem published_index : forall sc env obj key, W.expression sc obj = true ->
-  comparisons i a n -> ~ row_map ->
+  comparisons i a n -> ~ prior_row_map z i a ->
   yields (evaluated sc env obj) gives -> yields (evaluated sc env key) gives ->
   yields (evaluated sc env (EIndex obj key)) gives.
 Proof.
