@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferAccessLocals.
+Print Assumptions NativeUnrBufferAccessLocals.ordinary_links
+  NativeUnrBufferAccessLocals.plain_constructor
+  NativeUnrBufferAccessLocals.binder_mark
+  NativeUnrBufferAccessLocals.ordinary_return
+  NativeUnrBufferAccessLocals.call_value
+  NativeUnrBufferAccessLocals.local_value
+  NativeUnrBufferAccessLocals.local_extension
+  NativeUnrBufferAccessLocals.owner_bound
+  NativeUnrBufferAccessLocals.ordinary_declaration.
