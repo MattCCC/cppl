@@ -1,0 +1,2 @@
+From CppL Require NativeUnrBufferPlace.
+Print Assumptions NativeUnrBufferPlace.buffer_define_in_place.
