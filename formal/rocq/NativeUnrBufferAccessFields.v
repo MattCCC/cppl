@@ -92,29 +92,14 @@ Local Abbreviation regular := (@respects stack_only unobserved _).
 Local Abbreviation named := (parameters z i a).
 Local Abbreviation mutable := (A.write_target i a).
 
-Definition writable_name env x := exists p, binding_at env x p /\ writes p.
-Definition installed needs ps env ls :=
-  forall x, needs x = true -> In x (map par_name ps) \/ writable_name env x ->
-  writable_name ls x.
 Definition supplied_parameter needs p r :=
-  gives r /\ (needs (par_name p) = true -> is_reference (par_type p) = true -> mutable r).
+  gives r /\ needs_target i a needs p r.
 
 Lemma installed_head : forall needs p r l env,
   supplied_parameter needs p r -> binding_right i a (par_type p) r l ->
-  installed needs [p] env ((par_name p,l)::env).
+  installed i a needs [p] env ((par_name p,l)::env).
 Proof.
-  intros * [_ Target] Right x Use InX.
-  destruct (String.eqb_spec x (par_name p)) as [->|Other].
-  - destruct l; try contradiction.
-    + destruct Right as (_ & b & -> & Free).
-      eexists. split; [eexists; left; cbn [assoc]; now rewrite String.eqb_refl|exact Free].
-    + destruct Right as [Ref [_ [Write _]]].
-      eexists. split; [eexists; right; cbn [assoc]; now rewrite String.eqb_refl|].
-      exact (Write (Target Use Ref)).
-  - destruct InX as [[Eq|[]]|(q & [t [Bound|Bound]] & W)].
-    + symmetry in Eq. contradiction.
-    + exists q. split; [exists t; left; cbn [assoc]; rewrite (proj2 (String.eqb_neq _ _) Other); exact Bound|exact W].
-    + exists q. split; [exists t; right; cbn [assoc]; rewrite (proj2 (String.eqb_neq _ _) Other); exact Bound|exact W].
+  intros * [_ Target] Right. now apply (install_plain _ _ _ _ r).
 Qed.
 
 Lemma parameter_result : forall B needs sc ps args env (k : links -> L.prog B) Q,
@@ -122,7 +107,7 @@ Lemma parameter_result : forall B needs sc ps args env (k : links -> L.prog B) Q
   forallb (fun p => W.plain (par_type p)) ps = true ->
   matching_names sc ps -> named sc env ->
   (forall ls, @linked stack_only unobserved ls -> regular (k ls)) ->
-  (forall ls, named sc ls -> installed needs ps env ls ->
+  (forall ls, named sc ls -> installed i a needs ps env ls ->
     binds_names (map par_name ps) env ls -> checked (k ls) Q) ->
   checked (Text.bind_params kernel_names kernel_layout marks sc ps args env k) Q.
 Proof.
@@ -141,11 +126,7 @@ Proof.
         -- exact (proj1 (proj2 Bound)).
       * intros ls Ready Added BoundNames. apply Next; [exact Ready| |].
         2: { apply AddName with (l:=l); [destruct l; first [exact I|contradiction]|exact BoundNames]. }
-        intros x Want InX.
-        apply Added; [exact Want|]. destruct InX as [[Eq|More]|Old].
-        -- right. apply (installed_head _ _ _ _ env Arg Bound); [exact Want|now left; left].
-        -- now left.
-        -- right. apply (installed_head _ _ _ _ env Arg Bound); [exact Want|now right].
+        exact (install_more _ _ _ _ _ _ _ _ (installed_head _ _ _ _ env Arg Bound) Added).
 Qed.
 
 Definition init_terms v :=
@@ -158,7 +139,7 @@ Theorem fields_result : forall j f s env this fs,
   String.eqb (fn_name f) (fn_class f ++ "::constructor")%string = true ->
   incl fs (fields_of_class kernel_names (fn_class f)) ->
   writes this ->
-  (forall x, referenced_name x = true -> In x (map par_name (fn_params f)) -> writable_name env x) ->
+  (forall x, referenced_name x = true -> In x (map par_name (fn_params f)) -> writable_name i a env x) ->
   (forall x v e, In (x,v) (fn_inits f) -> In e (init_terms v) ->
     runs (evaluated (scope_of f) env e) gives) ->
   (forall fld e, In fld (fields_of_class kernel_names (fn_class f)) ->

@@ -169,21 +169,77 @@ Proof.
   intros * [_ Only]. split; intros x f Bind; contradiction (Only _ _ Bind).
 Qed.
 
-Lemma bind_planned : forall sc code slots ps args pos env (k : links -> L.prog rv) Q,
+Definition writable_name env x := exists p, binding_at env x p /\ writes p.
+Definition installed needs ps env ls :=
+  forall x, needs x = true -> In x (map par_name ps) \/ writable_name env x ->
+  writable_name ls x.
+
+(* Preserve the write privilege only for the reference arguments
+   selected by the caller. A span parameter receives a separate object. *)
+Definition needs_target needs p r :=
+  needs (par_name p) = true -> is_reference (par_type p) = true -> A.write_target i a r.
+Definition supplied_targets needs ps args :=
+  forall d p r, nth_error ps d = Some p -> nth_error args d = Some r -> needs_target needs p r.
+
+Lemma installed_slot : forall needs p l env,
+  (match l with
+   | LObj _ q | LRef _ q => needs (par_name p) = true -> writes q
+   | _ => False end) ->
+  installed needs [p] env ((par_name p,l)::env).
+Proof.
+  intros * Right x Use InX.
+  destruct (String.eqb_spec x (par_name p)) as [->|Other].
+  - destruct l; try contradiction.
+    + eexists. split; [eexists; left; cbn [assoc]; now rewrite String.eqb_refl|exact (Right Use)].
+    + eexists. split; [eexists; right; cbn [assoc]; now rewrite String.eqb_refl|exact (Right Use)].
+  - destruct InX as [[Eq|[]]|(q & [t [Bound|Bound]] & W)].
+    + symmetry in Eq. contradiction.
+    + exists q. split; [exists t; left; cbn [assoc]; rewrite (proj2 (String.eqb_neq _ _) Other); exact Bound|exact W].
+    + exists q. split; [exists t; right; cbn [assoc]; rewrite (proj2 (String.eqb_neq _ _) Other); exact Bound|exact W].
+Qed.
+
+Lemma install_plain : forall needs p r l env,
+  needs_target needs p r -> binding_right i a (par_type p) r l ->
+  installed needs [p] env ((par_name p,l)::env).
+Proof.
+  intros * Target Bound. apply installed_slot.
+  destruct l; try contradiction.
+  - destruct Bound as (_ & b & -> & Free). exact (fun _ => Free).
+  - destruct Bound as [Ref [_ [Write _]]]. intro Use. exact (Write (Target Use Ref)).
+Qed.
+
+Lemma install_more : forall needs p ps env mid ls,
+  installed needs [p] env mid -> installed needs ps mid ls ->
+  installed needs (p::ps) env ls.
+Proof.
+  intros * Head Tail x Want InX. apply Tail; [exact Want|].
+  destruct InX as [[Eq|More]|Old].
+  - right. apply Head; [exact Want|now left; left].
+  - now left.
+  - right. apply Head; [exact Want|now right].
+Qed.
+
+Lemma bind_selected : forall needs sc code slots ps args pos env (k : links -> L.prog rv) Q,
   W.formals sc code pos slots ps = true -> ordinary_codes code pos slots = true ->
   matching_names sc ps -> Forall2 matches_value slots args -> parameters sc env ->
+  supplied_targets needs ps args ->
   (forall ls, @linked stack_only unobserved ls -> regular (k ls)) ->
-  (forall ls, parameters sc ls -> checked (k ls) Q) ->
+  (forall ls, parameters sc ls -> installed needs ps env ls -> checked (k ls) Q) ->
   checked (Text.bind_entry kernel_names kernel_layout marks sc code pos ps args env k) Q.
 Proof.
-  intros sc code slots ps args pos env k Q Form Codes Names Pairs.
+  intros needs sc code slots ps args pos env k Q Form Codes Names Pairs.
   revert ps pos env Form Codes Names.
   induction Pairs as [|slot r slots rs Arg Pairs IH];
-    intros [|formal ps] pos env Form Codes Names Env Scoped Body; try discriminate Form.
-  - exact (Body env Env).
+    intros [|formal ps] pos env Form Codes Names Env Targets Scoped Body; try discriminate Form.
+  - apply Body; [exact Env|]. intros x Need [[]|H]. exact H.
   - cbn [W.formals] in Form. apply andb_prop in Form as [Form Tail].
     pose proof (Names formal (or_introl eq_refl)) as Name.
     assert (Rest : matching_names sc ps) by (intros u H; apply Names; now right).
+    pose proof (Targets 0 _ _ eq_refl eq_refl) as Target.
+    assert (Remaining : supplied_targets needs ps rs) by (intro d; exact (Targets (S d))).
+    assert (Continue : forall mid, installed needs [formal] env mid ->
+      forall ls, parameters sc ls -> installed needs ps mid ls -> checked (k ls) Q).
+    { intros * H * E T. apply Body; [exact E|exact (install_more _ _ _ _ _ _ H T)]. }
     cbn [Text.bind_entry]. destruct slot as [|x tag|x].
     + cbn [ordinary_codes] in Codes. destruct (spanning marks code pos) eqn:No; [discriminate Codes|].
       change (W.plain (par_type formal) = true) in Form. rewrite Form in Name.
@@ -191,33 +247,51 @@ Proof.
       * intros l Obj. apply bind_entry_scope. intros ls Link. apply Scoped. apply Link.
         apply linked_cons; [exact (parameters_linked _ _ Env)|].
         destruct l; first [exact I|contradiction].
-      * intros l Bound. apply IH; [exact Tail|exact Codes|exact Rest| |exact Scoped|exact Body].
-        apply add_parameter; [exact Env|destruct l; first [exact I|contradiction]|].
-        destruct l; try contradiction; cbn [local_right]; rewrite Name.
-        -- destruct Bound as (_ & b & _ & Free). exact Free.
-        -- exact (proj1 (proj2 Bound)).
+      * intros l Bound. apply IH; [exact Tail|exact Codes|exact Rest| |exact Remaining|exact Scoped|].
+        -- apply add_parameter; [exact Env|destruct l; first [exact I|contradiction]|].
+           destruct l; try contradiction; cbn [local_right]; rewrite Name.
+           ++ destruct Bound as (_ & b & _ & Free). exact Free.
+           ++ exact (proj1 (proj2 Bound)).
+        -- apply Continue. exact (install_plain _ _ _ _ _ Target Bound).
     + destruct Arg as (p & -> & Handle). intros K ret Catch Next RestScope.
       pose proof (W.reference_entry _ _ _ _ _ _ Form p env) as Entry. unfold W.bind_at in Entry. rewrite Entry.
       apply protect_anchor. intro g.
-      apply IH; [exact Tail|exact Codes|exact Rest| |exact Scoped|exact Body|exact Catch|exact Next|exact RestScope].
-      apply add_parameter; [exact Env|exact I|].
       cbn [W.matches_parameter] in Form. apply andb_prop in Form as [Left _].
-      apply andb_prop in Left as [Both Mark]. apply andb_prop in Both as [Eq _].
-      apply String.eqb_eq in Eq. apply negb_true_iff in Mark.
-      cbn [local_right]. rewrite <- Eq,Name,Mark. exact Handle.
+      apply andb_prop in Left as [Both Mark]. apply andb_prop in Both as [Eq Ref].
+      apply String.eqb_eq in Eq. apply negb_true_iff in Mark. subst x.
+      apply IH; [exact Tail|exact Codes|exact Rest| |exact Remaining|exact Scoped| |exact Catch|exact Next|exact RestScope].
+      * apply add_parameter; [exact Env|exact I|].
+        cbn [local_right]. rewrite Name,Mark. exact Handle.
+      * apply Continue. apply installed_slot. intro Use. exact (Target Use Ref p eq_refl).
     + destruct Arg as (p & -> & Handle). intros K ret Catch Next RestScope.
       pose proof (W.span_entry _ _ _ _ _ Form p env) as Entry. unfold W.bind_at in Entry. rewrite Entry.
       apply (member_return z i a n 92 p [] eq_refl Handle (Forall_nil _)); [exact Catch|].
       intros [v|q|q] [Value Plain]; [|apply protect_fault|apply protect_fault].
       apply protect_ordinary; [exact Value|intros b (cl & j & h & -> & _); exact Plain|].
       intros b Right.
-      apply IH; [exact Tail|exact Codes|exact Rest| |exact Scoped|exact Body|now apply catch_automatic| |].
+      cbn [W.matches_parameter] in Form. apply andb_prop in Form as [Left _].
+      apply andb_prop in Left as [Both Mark]. apply andb_prop in Both as [Eq _].
+      apply String.eqb_eq in Eq. subst x.
+      apply IH; [exact Tail|exact Codes|exact Rest| |exact Remaining|exact Scoped| |now apply catch_automatic| |].
       * apply add_parameter; [exact Env|exact I|].
-        cbn [W.matches_parameter] in Form. apply andb_prop in Form as [Left _].
-        apply andb_prop in Left as [Both Mark]. apply andb_prop in Both as [Eq _].
-        apply String.eqb_eq in Eq. cbn [local_right]. rewrite <- Eq,Name,Mark. exact Right.
+        cbn [local_right]. rewrite Name,Mark. exact Right.
+      * apply Continue. apply installed_slot. exact (fun _ => Right).
       * intros u H. apply protect_leave. exact (Next u H).
       * intro u. exact (RestScope u).
+Qed.
+
+Lemma bind_planned : forall sc code slots ps args pos env (k : links -> L.prog rv) Q,
+  W.formals sc code pos slots ps = true -> ordinary_codes code pos slots = true ->
+  matching_names sc ps -> Forall2 matches_value slots args -> parameters sc env ->
+  (forall ls, @linked stack_only unobserved ls -> regular (k ls)) ->
+  (forall ls, parameters sc ls -> checked (k ls) Q) ->
+  checked (Text.bind_entry kernel_names kernel_layout marks sc code pos ps args env k) Q.
+Proof.
+  intros * Form Codes Names Pairs Env Scope Body.
+  apply (bind_selected (fun _ => false) sc code slots ps args pos env k Q);
+    [exact Form|exact Codes|exact Names|exact Pairs|exact Env| |exact Scope|].
+  - intros d p r _ _ Bad. discriminate.
+  - intros ls Ready _. now apply Body.
 Qed.
 End Handles.
 
@@ -239,6 +313,73 @@ Local Abbreviation held := (handle i z).
 (* Recursion uses a strictly shorter suffix. The source induction
    resumes only after evaluating the actuals, all conversions and all
    parameter bindings of the selected function. *)
+Definition selected_body j needs (Q : rv -> Prop) :=
+  forall m, m < n -> forall f stmt kind env,
+    kernel_function j = Some f -> fn_class f = "" ->
+    fn_body f = Some stmt -> kind_of kernel_names (scope_of f) (fn_return f) = Some kind ->
+    W.statement (scope_of f) stmt = true ->
+    parameters z i a (scope_of f) env -> installed i a needs (fn_params f) [] env ->
+    bound_result i a m (Text.body_in kernel_names kernel_global kernel_layout
+      kernel_tables marks (scope_of f) kind stmt env) Q.
+
+Lemma selected_call : forall needs Q j code slots args,
+  W.plan j = Some (code,slots) -> List.length args = List.length slots ->
+  Forall2 (matches_value z i a) slots args ->
+  (forall f, kernel_function j = Some f -> supplied_targets i a needs (fn_params f) args) ->
+  selected_body j needs Q ->
+  runs (Text.call (variant (mk_limit marks) j code) args) Q.
+Proof.
+  intros * Plan Len Values Targets Body K k Catch Next.
+  destruct (W.entry_plan_kind _ _ _ Plan)
+    as (f & Found & Class & Matched & stmt & kind & Source & Kind & Uses & Eq).
+  apply protect_call. intros m Less. rewrite NativeUnrCalls.same_entered, (Eq _ Len).
+  apply (bind_selected z i a m needs (scope_of f) code slots (fn_params f) args 0 [] _ Q);
+    [exact Matched|exact (plan_codes _ _ _ Plan)|exact (formal_names _ _ Found)|exact Values|
+     apply parameters_empty|exact (Targets _ Found)| | | | |].
+  - intros ls Links. apply body_scope; [exact (@all_bodies stack_only unobserved j f stmt Found Source)|exact Links].
+  - intros ls Env Added. exact (Body m Less f stmt kind ls Found Class Source Kind Uses Env Added).
+  - apply catch_caller. exact (catch_fewer _ _ _ _ _ (Nat.lt_le_incl _ _ Less) Catch).
+  - intros r Good. apply protect_return.
+    exact (protect_fewer _ _ _ _ _ _ (Nat.lt_le_incl _ _ Less) (Next r Good)).
+  - intro r. exact I.
+Qed.
+
+Lemma forget_target : forall sc env es slots (P : nat -> rv -> Prop) pos rs,
+  Args.positions (W.delivered sc env es slots (fun d r => gives r /\ P d r)) pos rs ->
+  Args.positions (W.delivered sc env es slots (fun _ => gives)) pos rs.
+Proof.
+  intros sc env es slots P pos rs. revert pos. induction rs as [|r rs IH]; intros pos All; [exact I|].
+  destruct All as [(e & slot & At & Mode & Class & Value) Tail].
+  split; [|exact (IH _ Tail)]. exists e,slot. refine (conj At (conj Mode (conj Class _))).
+  destruct slot; [exact (proj1 Value)|exact Value|exact Value].
+Qed.
+
+Theorem selected_expression : forall needs Q (P : nat -> rv -> Prop) sc env j es,
+  locals z i a sc env -> W.expression sc (ECall (EFunction j) es) = true -> W.transfers sc j es = true ->
+  (forall d e, nth_error es d = Some e -> W.expression sc e = true ->
+     runs (evaluated sc env e) (fun r => gives r /\ P d r)) ->
+  (forall f code slots d p r, kernel_function j = Some f -> W.plan j = Some (code,slots) ->
+     nth_error (fn_params f) d = Some p ->
+     W.delivered sc env es slots (fun d r => gives r /\ P d r) d r -> needs_target i a needs p r) ->
+  selected_body j needs Q -> runs (evaluated sc env (ECall (EFunction j) es)) Q.
+Proof.
+  intros * Locals Uses Transfers Child Targets Body K ret Catch Next.
+  apply (W.numbered_call (safe K) (fun d r => gives r /\ P d r) sc env (protect_fault _ _ _ _ Control)
+    j es ret (proj1 Locals) Uses Transfers).
+  - exact (protect_choose _ _ _ K).
+  - exact (protect_arrange _ _ _ K).
+  - intros pos e Source Checked k Ret. exact (Child _ _ Source Checked K k Catch Ret).
+  - intros code slots rs Plan Len Args.
+    cbn [W.expression] in Uses. rewrite Transfers in Uses.
+    apply andb_prop in Uses as [Pass _]. unfold W.passing in Pass. rewrite Plan in Pass.
+    apply andb_prop in Pass as [Pass _]. apply andb_prop in Pass as [Aligned _].
+    pose proof (arguments_match z i a _ _ _ _ _ Locals Aligned Len
+      (forget_target _ _ _ _ _ _ _ Args)) as Pairs.
+    refine (selected_call _ _ _ _ _ _ Plan Len Pairs _ Body K ret Catch Next).
+    intros f Found d p r At Arg. apply (Targets _ _ _ _ _ _ Found Plan At).
+    exact (Args.at_position _ _ _ _ _ Args Arg).
+Qed.
+
 Definition body_ready j :=
   forall m, m < n -> forall f stmt kind env,
     kernel_function j = Some f -> fn_class f = "" ->
@@ -252,18 +393,11 @@ Lemma transferred_call : forall j code slots args,
   Forall2 (matches_value z i a) slots args -> body_ready j ->
   runs (Text.call (variant (mk_limit marks) j code) args) gives.
 Proof.
-  intros * Plan Len Values Body K k Catch Next.
-  destruct (W.entry_plan _ _ _ Plan) as (f & Found & Class & Matched & stmt & kind & Source & Uses & Eq).
-  apply protect_call. intros m Less. rewrite NativeUnrCalls.same_entered, (Eq _ Len).
-  apply (bind_planned z i a m (scope_of f) code slots (fn_params f) args 0 [] _ gives);
-    [exact Matched|exact (plan_codes _ _ _ Plan)|exact (formal_names _ _ Found)|exact Values|
-     apply parameters_empty| | | | |].
-  - intros ls Links. apply body_scope; [exact (@all_bodies stack_only unobserved j f stmt Found Source)|exact Links].
-  - intros ls Env. exact (Body m Less f stmt kind ls Found Class Source Uses Env).
-  - apply catch_caller. exact (catch_fewer _ _ _ _ _ (Nat.lt_le_incl _ _ Less) Catch).
-  - intros r Good. apply protect_return.
-    exact (protect_fewer _ _ _ _ _ _ (Nat.lt_le_incl _ _ Less) (Next r Good)).
-  - intro r. exact I.
+  intros * Plan Len Values Body.
+  apply (selected_call (fun _ => false) gives _ _ _ _ Plan Len Values).
+  - intros f F d p r At Arg Bad. discriminate.
+  - intros m Less f stmt kind ls Found Class Source _ Uses Env _.
+    exact (Body m Less f stmt kind ls Found Class Source Uses Env).
 Qed.
 
 Theorem transfer_expression : forall sc env j es, locals z i a sc env ->
@@ -271,18 +405,13 @@ Theorem transfer_expression : forall sc env j es, locals z i a sc env ->
   (forall e, In e es -> W.expression sc e = true -> runs (evaluated sc env e) gives) ->
   body_ready j -> runs (evaluated sc env (ECall (EFunction j) es)) gives.
 Proof.
-  intros * Locals Uses Transfers Child Body K ret Catch Next.
-  apply (W.numbered_call (safe K) (fun _ => gives) sc env (protect_fault _ _ _ _ Control)
-    j es ret (proj1 Locals) Uses Transfers).
-  - exact (protect_choose _ _ _ K).
-  - exact (protect_arrange _ _ _ K).
-  - intros pos e Source Checked k Ret. exact (Child _ (nth_error_In _ _ Source) Checked K k Catch Ret).
-  - intros code slots rs Plan Len Args.
-    cbn [W.expression] in Uses. rewrite Transfers in Uses.
-    apply andb_prop in Uses as [Pass _]. unfold W.passing in Pass. rewrite Plan in Pass.
-    apply andb_prop in Pass as [Pass _]. apply andb_prop in Pass as [Aligned _].
-    pose proof (arguments_match z i a _ _ _ _ _ Locals Aligned Len Args) as Pairs.
-    exact (transferred_call _ _ _ _ Plan Len Pairs Body K ret Catch Next).
+  intros * Locals Uses Transfers Child Body.
+  apply (selected_expression (fun _ => false) gives (fun _ _ => True) _ _ _ _ Locals Uses Transfers).
+  - intros d e At Check K ret Catch Next. apply (Child _ (nth_error_In _ _ At) Check K ret Catch).
+    intros r Good. exact (Next r (conj Good I)).
+  - intros f code slots d p r F Plan At Arg Bad. discriminate.
+  - intros m Less f stmt kind ls Found Class Source _ Checked Env _.
+    exact (Body m Less f stmt kind ls Found Class Source Checked Env).
 Qed.
 
 Theorem index_expression : forall sc env obj idx, locals z i a sc env ->

@@ -9,7 +9,14 @@ Print Assumptions NativeUnrBufferAccessPlans.plan_codes
   NativeUnrBufferAccessPlans.parameters_empty
   NativeUnrBufferAccessPlans.add_parameter
   NativeUnrBufferAccessPlans.parameters_linked
+  NativeUnrBufferAccessPlans.installed_slot
+  NativeUnrBufferAccessPlans.install_plain
+  NativeUnrBufferAccessPlans.install_more
+  NativeUnrBufferAccessPlans.bind_selected
   NativeUnrBufferAccessPlans.bind_planned
+  NativeUnrBufferAccessPlans.selected_call
+  NativeUnrBufferAccessPlans.forget_target
+  NativeUnrBufferAccessPlans.selected_expression
   NativeUnrBufferAccessPlans.transferred_call
   NativeUnrBufferAccessPlans.transfer_expression
   NativeUnrBufferAccessPlans.index_expression
