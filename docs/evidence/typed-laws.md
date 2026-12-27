@@ -256,8 +256,15 @@ including a conjunction. Its other arm proves an implication to bottom,
 which cannot be a membership or a strict bound. A `choice` contributes
 no case position. The `replay-named-*`, `replay-branch-*` and
 `replay-read-*` mutations test scope and operand identity independently.
-Type checking, decidability, transport and comparisons requiring
-unexpanded applications remain with the native reader. The
+For SCHEMA-011, `transport_index` takes the length from the original
+`sized` parameter or the destination of the preceding transport.
+For literal and variable indices the driver checks that the witness
+supplies exactly the ordered equality from this index to the requested
+one. An ordinary sequence parameter supplies no such length. Equality
+guards occupy a distinct class of conditions for `gcheck`. The
+`replay-transport-*` mutations test order, nesting, scope and proof
+positions. Type checking, decidability, other transports and comparisons
+requiring unexpanded applications remain with the native reader. The
 `replay-construction-*` and `replay-helper-*` mutations test these
 structural checks on the private wire with the reduced proof held fixed.
 
