@@ -7,7 +7,7 @@ From CppL Require Import NativeExecution NativeCxxInteger NativeCxxValue NativeC
   NativeKernelProgram NativeKernelSourceDispatch NativeUnrMarks
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrEveryPlatform NativeUnrScope
   NativeUnrBufferJoin NativeUnrBufferEndpoint NativeUnrBufferVisible
-  NativeUnrBufferDirect NativeUnrBufferLinks NativeUnrBufferPermissions
+  NativeUnrBufferDirect NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferRangeShape
   NativeUnrBufferDistance NativeUnrBufferAccessSteps NativeUnrBufferAccessControl
   NativeUnrBufferAccessPrograms NativeUnrBufferAccessOperands NativeUnrBufferAccessArithmetic
   NativeUnrBufferAccessLibrary.
@@ -89,7 +89,7 @@ Lemma iterator_pair : forall p j b, reads p ->
   yields (L.sequel (L.iterator p j) (fun it => L.done (RVal (VPair it (VBool b))))) gives.
 Proof.
   intros * Place. eapply bind_result; [apply iterator_result; exact Place|]. intros it It.
-  apply done_result, O.every_obj; [exact I|].
+  apply done_result, O.every_obj; [apply pair_range|].
   constructor; [exact It|]. constructor; [apply O.every_leaf; [reflexivity|exact I]|constructor].
 Qed.
 
@@ -114,7 +114,7 @@ Qed.
 Lemma comparator_operands : forall c x y, key_right x -> key_right y ->
   Forall gives [RVal (VObj c []);x;y].
 Proof.
-  intros * X Y. constructor; [apply O.every_leaf; [reflexivity|exact I]|].
+  intros * X Y. constructor; [apply O.every_leaf; [reflexivity|constructor]|].
   constructor; [destruct x; first [exact X|contradiction]|].
   constructor; [destruct y; first [exact Y|contradiction]|constructor].
 Qed.

@@ -8,7 +8,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferSteps NativeUnrBufferDefinitions NativeUnrBufferActive
   NativeUnrBufferGuarded NativeUnrBufferUnwind NativeUnrBufferVisible
   NativeUnrBufferOrigins NativeUnrBufferWorld NativeUnrBufferDirect
-  NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferDistance NativeUnrBufferAccessSteps NativeUnrBufferAccessControl.
+  NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferRangeShape NativeUnrBufferDistance
+  NativeUnrBufferAccessSteps NativeUnrBufferAccessControl.
 From CppL Require NativeUnrLibrary NativeUnrSource.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -133,7 +134,7 @@ Lemma row_result : forall order t u rows elem,
 Proof.
   intros * All. apply O.every_vec; [exact I|]. apply Forall_forall.
   intros pair Inside. apply in_map_iff in Inside as [[key item] [<- Row]].
-  intros z [<-|Part]; [exact I|]. apply All. right. apply in_flat_map.
+  intros z [<-|Part]; [apply pair_range|]. apply All. right. apply in_flat_map.
   exists (key,item). split; [exact Row|]. cbn [flat_map snd fst] in Part.
   now rewrite app_nil_r in Part.
 Qed.

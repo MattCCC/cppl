@@ -66,9 +66,10 @@ Local Abbreviation mutable := (A.write_target i a).
 
 Lemma shell_result : forall c fs, results (shell c fs).
 Proof.
-  intros. apply O.every_obj; [exact I|]. apply Forall_forall.
-  intros pair Inside. apply in_map_iff in Inside as [fld [<- _]].
-  apply O.every_leaf; [reflexivity|exact I].
+  intros. apply O.every_obj; apply Forall_forall;
+    intros pair Inside; apply in_map_iff in Inside as [fld [<- _]].
+  - intros _. reflexivity.
+  - apply O.every_leaf; [reflexivity|exact I].
 Qed.
 
 Lemma this_parameters : forall sc p, writes p -> named sc (receiver_env p).

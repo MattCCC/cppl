@@ -186,10 +186,10 @@ Definition locals_ok i W := NativeUnrBufferTags.tagged_with
 Definition on_inputs i (P : list NativeCxxValue.step -> value -> Prop) M :=
   forall p v, under_argument i p -> fetch M p = Some v -> P (NativeCxxValue.path p) v.
 
-Lemma inputs_written : forall i P M b p w N,
+Lemma inputs_written_from : forall i P M b p w N,
   on_inputs i P M -> assign b M p w = Some N ->
-  (forall v u, path_set (NativeCxxValue.path p) w v = Some u ->
-    forall q y, path_get q u = Some y -> (forall x, path_get q v = Some x -> P q x) -> P q y) ->
+  (forall c u, lookup (root p) M = Some c -> path_set (NativeCxxValue.path p) w (contents c) = Some u ->
+    forall q y, path_get q u = Some y -> (forall x, path_get q (contents c) = Some x -> P q x) -> P q y) ->
   on_inputs i P N.
 Proof.
   intros * Old Put At. unfold assign in Put.
@@ -199,10 +199,20 @@ Proof.
   intros q y Under Read. destruct (Nat.eq_dec (root q) (root p)) as [Eq|Diff].
   - unfold fetch in Read. rewrite Eq, (lookup_update_same _ _ _ _ Found) in Read.
     destruct (current _ _); [|discriminate].
-    refine (At _ _ Write (NativeCxxValue.path q) _ Read _).
+    refine (At _ _ eq_refl Write (NativeCxxValue.path q) _ Read _).
     intros x Get. apply (Old (Place (root q) None (NativeCxxValue.path q)) x Under).
     unfold fetch. cbn [root]. rewrite Eq, Found. exact Get.
   - apply (Old q y Under). unfold fetch in *. now rewrite (lookup_update_other _ _ _ _ Diff) in Read.
+Qed.
+
+Lemma inputs_written : forall i P M b p w N,
+  on_inputs i P M -> assign b M p w = Some N ->
+  (forall v u, path_set (NativeCxxValue.path p) w v = Some u ->
+    forall q y, path_get q u = Some y -> (forall x, path_get q v = Some x -> P q x) -> P q y) ->
+  on_inputs i P N.
+Proof.
+  intros * Old Put At. refine (inputs_written_from _ _ _ _ _ _ _ Old Put _).
+  intros * _ Write. exact (At _ _ Write).
 Qed.
 
 Definition visible_heap i W M := locals_ok i W M /\

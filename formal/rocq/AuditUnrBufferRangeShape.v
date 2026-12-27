@@ -1,0 +1,21 @@
+From CppL Require NativeUnrBufferRangeShape.
+Print Assumptions NativeUnrBufferRangeShape.named_ranges
+  NativeUnrBufferRangeShape.layout_ranges
+  NativeUnrBufferRangeShape.move_range
+  NativeUnrBufferRangeShape.pair_slots
+  NativeUnrBufferRangeShape.pair_range
+  NativeUnrBufferRangeShape.range_get
+  NativeUnrBufferRangeShape.no_links_range
+  NativeUnrBufferRangeShape.span_change
+  NativeUnrBufferRangeShape.range_replace
+  NativeUnrBufferRangeShape.range_step
+  NativeUnrBufferRangeShape.range_write
+  NativeUnrBufferRangeShape.range_written
+  NativeUnrBufferRangeShape.range_overlap
+  NativeUnrBufferRangeShape.range_entry
+  NativeUnrBufferRangeShape.range_fetch
+  NativeUnrBufferRangeShape.range_assignment
+  NativeUnrBufferRangeShape.field_edge
+  NativeUnrBufferRangeShape.field_leaf
+  NativeUnrBufferRangeShape.range_progress
+  NativeUnrBufferRangeShape.preserve_ranges.

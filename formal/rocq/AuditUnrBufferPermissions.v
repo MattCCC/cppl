@@ -9,6 +9,8 @@ Print Assumptions NativeUnrBufferPermissions.initial_permissions
   NativeUnrBufferPermissions.write_projection
   NativeUnrBufferPermissions.part_read
   NativeUnrBufferPermissions.permitted_projection
+  NativeUnrBufferPermissions.linkfree_permitted
+  NativeUnrBufferPermissions.permitted_defaults
   NativeUnrBufferPermissions.permitted_default
   NativeUnrBufferPermissions.permitted_blank
   NativeUnrBufferPermissions.permitted_conversion

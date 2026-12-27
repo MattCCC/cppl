@@ -60,7 +60,7 @@ Lemma constant_result : forall m sc x v, without_links m = true ->
 Proof.
   intros * Test. unfold scoped_lookup.
   apply (NativeCxxProgramTokens.first_some_forall _ _ _ results).
-  intros key u Get l Here. apply permit_plain, plain_node_spec.
+  intros key u Get. apply linkfree_permitted. intros l Here. apply plain_node_spec.
   pose proof (proj1 (forallb_forall _ _) Test _ (table_case _ _ _ _ Get)) as All.
   exact (proj1 (forallb_forall _ _) All _ Here).
 Qed.

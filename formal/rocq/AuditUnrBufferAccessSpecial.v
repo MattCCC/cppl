@@ -10,6 +10,7 @@ Print Assumptions NativeUnrBufferAccessSpecial.indexed_sites
   NativeUnrBufferAccessSpecial.map_target
   NativeUnrBufferAccessSpecial.exact_iterator
   NativeUnrBufferAccessSpecial.compared_iterator
+  NativeUnrBufferAccessSpecial.unborrowed_indexed
   NativeUnrBufferAccessSpecial.writable_indexed
   NativeUnrBufferAccessSpecial.indexed_cell
   NativeUnrBufferAccessSpecial.indexed_operand

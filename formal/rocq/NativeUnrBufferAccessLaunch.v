@@ -85,10 +85,10 @@ Proof.
   intros Check Ow Fresh. apply Forall_forall. intros [v|p|p] Here.
   - destruct (proj1 (Forall_forall _ _) (checking_trees _ Check Ow) _ Here)
       as (u & Read & Tree & _). specialize (Read 0). injection Read as <-.
-    split; [|intros q Eq; discriminate]. intros w Inside.
+    split; [|intros q Eq; discriminate]. apply linkfree_permitted. intros w Inside Alias.
     pose proof (Tree w Inside) as Plain.
-    destruct w; try exact I; try contradiction.
-    match goal with t : option place |- _ => destruct t; [contradiction|exact I] end.
+    destruct w; try contradiction.
+    match goal with t : option place |- _ => destruct t; contradiction end.
   - pose proof (caller_place Check Ow Fresh p (or_introl Here)) as Right.
     split; [exact (writable_read i a _ Right)|intros q Eq; injection Eq as <-; exact Right].
   - split; [exact (caller_place Check Ow Fresh _ (or_intror Here))|intros q Eq; discriminate].

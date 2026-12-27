@@ -110,7 +110,7 @@ Proof.
   - apply (shorter_entry z i a n _ _ _ _ Found). intros m Less.
     refine (receiver_entry z i a m j f _ _ (write_param j f) (changes_self j)
       Found Other Source Member Ordinary _ _ Both ArgsOK _).
-    + intros v [<-|H]; [exact I|contradiction].
+    + intros v [<-|H]; [constructor|contradiction].
     + intros _ p Eq. discriminate Eq.
     + intros p Read Right. exact (method_names z path i a m j f p Found Member Right
         (ordinary_invocation z path i a m j f (other_calls z path i a n Resume j (receiver_number _ _ Found Member) m Less f Found) Source)).

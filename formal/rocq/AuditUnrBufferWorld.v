@@ -10,6 +10,7 @@ Print Assumptions NativeUnrBufferVisible.link_later
   NativeUnrBufferVisible.valid_write
   NativeUnrBufferVisible.valid_projected
   NativeUnrBufferVisible.visible_overlap
+  NativeUnrBufferVisible.inputs_written_from
   NativeUnrBufferVisible.inputs_written
   NativeUnrBufferVisible.argument_low
   NativeUnrBufferVisible.inputs_begin

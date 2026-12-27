@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferJoin NativeUnrBufferEndpoint NativeUnrBufferActive NativeUnrBufferReview
   NativeUnrBufferStack NativeUnrBufferDecl
   NativeUnrBufferDirect
-  NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferDistance
+  NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferRangeShape NativeUnrBufferDistance
   NativeUnrBufferAccessPrograms NativeUnrBufferAccessDispatch NativeUnrBufferAccessOperands
   NativeUnrBufferAccessControl NativeUnrBufferAccessSteps NativeUnrBufferAccessArithmetic
   NativeUnrBufferAccessLibrary NativeUnrBufferAccessMaps
@@ -179,9 +179,9 @@ Proof.
     eapply bind_result; [apply insert_result; assumption|]. intros _ _. apply exact_iterator.
 Qed.
 
-Lemma writable_indexed : forall p key,
+Lemma unborrowed_indexed : forall p key,
   writes p -> gives key -> comparisons i a n ->
-  runs (L.load p) (fun v => self_contained v = true) ->
+  runs (L.load p) (fun v => no_span v = true) ->
   runs (Text.index_any kernel_layout (functors kernel_tables) (RLoc p) key) target.
 Proof.
   intros * Place Good Calls Load.
@@ -205,6 +205,16 @@ Proof.
   - eapply bind_result; [apply obtain_result; exact Good|]. intros x X.
     unfold Text.with_order. eapply bind_result; [apply as_map_result, writable_read; exact Place|].
     intros table _. apply map_target; [now apply map_order_result|exact Place|exact X].
+Qed.
+
+Lemma writable_indexed : forall p key,
+  writes p -> gives key -> comparisons i a n ->
+  runs (L.load p) (fun v => self_contained v = true) ->
+  runs (Text.index_any kernel_layout (functors kernel_tables) (RLoc p) key) target.
+Proof.
+  intros * Place Good Calls Load.
+  apply unborrowed_indexed; [exact Place|exact Good|exact Calls|].
+  eapply widen_result; [exact Load|]. intros [] Shape; first [reflexivity|discriminate Shape].
 Qed.
 End Vectors.
 
@@ -384,7 +394,7 @@ Proof.
   change (pending i a n G sigma (Running (Begin v h) K s)) in Try.
   pose proof Try as (_ & _ & _ & _ & Run & _).
   assert (Value : results v).
-  { intros r [<- | [<-| [<-| []]]]; first [exact I|exact (writable_read i a _ Write)]. }
+  { intros r [<- | [<-| [<-| []]]]; [apply pair_range|exact (writable_read i a _ Write)|exact I]. }
   destruct (continue_command _ _ _ _ _ _ _ _ Try (fun p H => match H with end) Value)
     as (m & E & pick & ev & y & Le & Step & Pending).
   injection Step as _ <-.

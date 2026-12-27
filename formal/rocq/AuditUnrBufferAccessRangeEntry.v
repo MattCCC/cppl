@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessRangeEntry.
+Print Assumptions NativeUnrBufferAccessRangeEntry.copy_operand
+  NativeUnrBufferAccessRangeEntry.range_load
+  NativeUnrBufferAccessRangeEntry.no_monomial_table
+  NativeUnrBufferAccessRangeEntry.monomials_loop
+  NativeUnrBufferAccessRangeEntry.result_terms
+  NativeUnrBufferAccessRangeEntry.indexed_term.
