@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferHeldWrite.
+Print Assumptions NativeUnrBufferHeldWrite.installed_below
+  NativeUnrBufferHeldWrite.placed_below
+  NativeUnrBufferHeldWrite.placement_extends
+  NativeUnrBufferHeldWrite.held_after_parameters
+  NativeUnrBufferHeldWrite.ordinary_not_held
+  NativeUnrBufferHeldWrite.not_field
+  NativeUnrBufferHeldWrite.held_write.
