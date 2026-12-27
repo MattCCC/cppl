@@ -1,0 +1,20 @@
+From CppL Require NativeUnrBufferAccessSum.
+Print Assumptions NativeUnrBufferAccessSum.captured_numbers
+  NativeUnrBufferAccessSum.working_add
+  NativeUnrBufferAccessSum.parameter_form
+  NativeUnrBufferAccessSum.parameter_body
+  NativeUnrBufferAccessSum.binding_type
+  NativeUnrBufferAccessSum.parameter_checked
+  NativeUnrBufferAccessSum.parameters_checked
+  NativeUnrBufferAccessSum.no_defaults
+  NativeUnrBufferAccessSum.declaration_type
+  NativeUnrBufferAccessSum.declaration_checked
+  NativeUnrBufferAccessSum.return_checked
+  NativeUnrBufferAccessSum.after_statement
+  NativeUnrBufferAccessSum.block_checked
+  NativeUnrBufferAccessSum.body_checked
+  NativeUnrBufferAccessSum.checked_list
+  NativeUnrBufferAccessSum.function_checked
+  NativeUnrBufferAccessSum.helpers_checked
+  NativeUnrBufferAccessSum.ring_preserves
+  NativeUnrBufferAccessSum.reader_assignment.
