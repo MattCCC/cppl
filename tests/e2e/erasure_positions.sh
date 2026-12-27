@@ -98,8 +98,27 @@ compared() {
     done
 }
 
+refuse_generated_context() {
+    local standard=$1 query=$2 spelling=$3 base="$run/$1-$2" status=0
+    "$CPPL" "-std=$standard" "-DQUERY=$query" -c "$FIXTURES/../negative/generated_context.cpp" \
+        --cppl-trust-report "--cppl-emit-projection=$base.ii" -o "$base.o" > "$base.log" 2>&1 || status=$?
+    if [[ $status != 1 || -e $base.o || -e $base.ii ]] ||
+        grep -qE 'PROVEN|C\+\+L Trust Report' "$base.log" ||
+        ! grep -Fq "error [unsupported-semantics]: '$spelling' may observe the name or source position" "$base.log"; then
+        cat "$base.log" >&2
+        return 1
+    fi
+}
+
 for standard in c++17 c++20 c++23 c++26; do
     case_run compared "$standard"
+    case_run refuse_generated_context "$standard" 1 __func__
+    case_run refuse_generated_context "$standard" 2 __func__
+    case_run refuse_generated_context "$standard" 3 __PRETTY_FUNCTION__
+    case_run refuse_generated_context "$standard" 4 __builtin_COLUMN
+    if [[ $standard != c++17 ]]; then
+        case_run refuse_generated_context "$standard" 5 current
+    fi
 done
 cases_end
 

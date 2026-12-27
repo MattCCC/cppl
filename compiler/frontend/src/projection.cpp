@@ -8,6 +8,7 @@
 #include "cppl/source/profile.hpp"
 #include "cppl/source/projection.hpp"
 #include "formal_projection.hpp"
+#include "formula_tokens.hpp"
 #include "projector.hpp"
 
 #include <algorithm>
@@ -321,6 +322,39 @@ const ProofStatement* split_statement(const Syntax& syntax, const PathSplitMarke
     return statement;
 }
 
+namespace {
+
+// A probe does not have the name, signature or source position of the
+// declaration it describes. Even a discarded operand can observe these as a
+// template argument. Inspect the preprocessed tokens before Clang folds them.
+void check_projected_context(const TokenStream& stream, source::ByteSpan span, Projection& projection) {
+    const auto [first, last] = detail::token_range(stream, span);
+    for (std::size_t i = first; i < last; ++i) {
+        const Token& token = stream.tokens()[i];
+        if (token.kind != TokenKind::Identifier)
+            continue;
+        const auto name = token.text;
+        // A type alias may hide std::source_location in Alias::current().
+        const bool current = name == "current" && i > first && stream.tokens()[i - 1].is_punctuator("::");
+        if (!current && name != "__func__" && name != "__FUNCTION__" && name != "__PRETTY_FUNCTION__" &&
+            name != "__FUNCSIG__" && name != "__FUNCDNAME__" && name != "__builtin_FUNCTION" &&
+            name != "__builtin_FUNCSIG" && name != "__builtin_COLUMN" && name != "__builtin_LINE" &&
+            name != "__builtin_FILE" && name != "__builtin_FILE_NAME" && name != "__builtin_source_location")
+            continue;
+        diagnostics::Diagnostic diagnostic;
+        diagnostic.severity = diagnostics::Severity::Error;
+        diagnostic.category = diagnostics::Category::UnsupportedSemantics;
+        diagnostic.location = stream.location_of(token);
+        diagnostic.message = "'" + std::string(name) +
+                             "' may observe the name or source position of a generated declaration "
+                             "(SPEC.md ERASE-005, ERASE-018)";
+        projection.diagnostics.push_back(std::move(diagnostic));
+        return;
+    }
+}
+
+} // namespace
+
 Projection project(const TokenStream& stream, const Syntax& syntax, const ProjectionOptions& options) {
     Projector projector(stream, syntax, options);
     projector.project_markers();
@@ -355,7 +389,26 @@ Projection project(const TokenStream& stream, const Syntax& syntax, const Projec
         projector.edits.push_back(
             Edit{source::ByteSpan{first->span.offset, 0}, "\n" + prelude + resume_at(stream, first->span.offset)});
     }
+    for (const Edit& edit : projector.edits) {
+        if (edit.span.length != 0)
+            check_projected_context(stream, edit.span, projector.projection);
+    }
+    // Ghost initializers are copied in place after an inserted marker.
+    for (const GhostDeclaration& ghost : syntax.ghost_declarations)
+        check_projected_context(stream, ghost.erased, projector.projection);
     projector.assemble();
+    // A dependent parameter or result uses different carrier aliases in the
+    // two signatures. The body itself can observe the spelling of its type.
+    for (const VerifiedFunction& function : syntax.verified_functions) {
+        if (function.body_open == 0 || function.body_end <= function.body_open)
+            continue;
+        const auto changed =
+            std::ranges::lower_bound(projector.projection.runtime_lowerings, function.keyword.offset, {},
+                                     [](const RuntimeLowering& lowering) { return lowering.span.offset; });
+        if (changed != projector.projection.runtime_lowerings.end() && changed->span.offset < function.body_open)
+            check_projected_context(stream, {function.body_open, function.body_end - function.body_open},
+                                    projector.projection);
+    }
     if (domains) {
         detail::projector::substitute_domains(stream, projector.projection);
     }
