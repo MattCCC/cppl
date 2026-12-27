@@ -1,0 +1,15 @@
+From CppL Require NativeUnrBufferAccessPayloadSites.
+Print Assumptions NativeUnrBufferAccessPayloadSites.pushed_terms
+  NativeUnrBufferAccessPayloadSites.push_site_form
+  NativeUnrBufferAccessPayloadSites.guarded_origin
+  NativeUnrBufferAccessPayloadSites.arrow_argument
+  NativeUnrBufferAccessPayloadSites.fact_argument
+  NativeUnrBufferAccessPayloadSites.two_fields
+  NativeUnrBufferAccessPayloadSites.integer_field
+  NativeUnrBufferAccessPayloadSites.assumption_payload
+  NativeUnrBufferAccessPayloadSites.slot_load
+  NativeUnrBufferAccessPayloadSites.payload_obtain
+  NativeUnrBufferAccessPayloadSites.assumption_program
+  NativeUnrBufferAccessPayloadSites.slot_facts
+  NativeUnrBufferAccessPayloadSites.fact_source
+  NativeUnrBufferAccessPayloadSites.pushed_members.
