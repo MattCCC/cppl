@@ -1,5 +1,10 @@
 From CppL Require NativeUnrBufferConstruction.
-Print Assumptions NativeUnrBufferConstruction.opening_body
+Print Assumptions NativeUnrBufferConstruction.AfterArguments.opening_body
+  NativeUnrBufferConstruction.AfterArguments.begin_monitoring
+  NativeUnrBufferConstruction.AfterArguments.advance_monitoring
+  NativeUnrBufferConstruction.AfterArguments.phase_step
+  NativeUnrBufferConstruction.AfterArguments.changed_store
+  NativeUnrBufferConstruction.opening_body
   NativeUnrBufferConstruction.begin_monitoring
   NativeUnrBufferConstruction.advance_monitoring
   NativeUnrBufferConstruction.construction_prefix
