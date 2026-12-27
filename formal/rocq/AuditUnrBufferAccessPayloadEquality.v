@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessPayloadEquality.
+Print Assumptions NativeUnrBufferAccessPayloadEquality.fields_together
+  NativeUnrBufferAccessPayloadEquality.entries_together
+  NativeUnrBufferAccessPayloadEquality.step_together
+  NativeUnrBufferAccessPayloadEquality.compared_payload
+  NativeUnrBufferAccessPayloadEquality.tested_value
+  NativeUnrBufferAccessPayloadEquality.equality_right.
