@@ -53,9 +53,11 @@ Definition counted q last (args : list rv) :=
 Section Inspection.
 Context {review : traversal} {watch : monitor}.
 
+Definition proof_check p :=
+  match review with SelectProof P => P p | _ => True end.
 Definition picking :=
   match watch with
-  | UntilReserve _ => match review with WithoutPairs => true | _ => false end
+  | UntilReserve _ => match review with SelectProof _ => true | _ => false end
   | _ => false
   end.
 Definition at_read (P Q : Prop) := if picking then P \/ Q else P.
@@ -141,7 +143,7 @@ with examining (K : list frame) (mode : selection) (c : command) {struct c} : Pr
     | Part q st k => exists proof j w,
         p = NativeCxxValue.member proof F_node /\ q = p /\ st = PAlt j /\
         v = VAlt j w /\ has_type (RClass C_LinearArithmetic) w = true /\
-        forall gen, let r := extend gen q st in examining K (AtProjection r) (k r)
+        proof_check proof /\ forall gen, let r := extend gen q st in examining K (AtProjection r) (k r)
     | Begin u k => u = VPtr None /\ forall a,
         examining (Automatic a :: K) (AtPointer a None None) (k (at_cell a))
     | _ => False

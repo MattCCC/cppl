@@ -16,22 +16,23 @@ Definition with_closures : inspection := {| inspect_bodies := true |}.
 
 (* The definition entry can be checked with a smaller set of calls.
    The two original inspections retain every entry. *)
-Inductive traversal := Inspect (r : inspection) | WithoutCheck | WithoutPairs.
+Inductive traversal := Inspect (r : inspection) | WithoutCheck | SelectProof (allowed_proof : place -> Prop).
+Definition WithoutPairs := SelectProof (fun _ => True).
 Existing Class traversal.
 Coercion Inspect : inspection >-> traversal.
 #[global] Instance usual {r : inspection} : traversal | 100 := Inspect r.
 
 Definition inspect_code {review : traversal} :=
-  match review with Inspect r => @inspect_bodies r | WithoutCheck | WithoutPairs => true end.
+  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ => true end.
 Definition all_entries {review : traversal} :=
-  match review with Inspect _ | WithoutPairs => true | WithoutCheck => false end.
+  match review with Inspect _ | SelectProof _ => true | WithoutCheck => false end.
 
 Definition outside_check j := negb (Pos.eqb j 321 || Pos.eqb j 323).
 (* This traversal checks check_under at its actual entry, preserving
    the binding of proof, instead of abstracting over all lexical scopes. *)
 Definition body_selected {review : traversal} j :=
   match review with
-  | WithoutPairs => negb (Pos.eqb j 321)
+  | SelectProof _ => negb (Pos.eqb j 321)
   | _ => outside_check j || all_entries
   end.
 Definition entry_number i := fst (entry_of (mk_limit marks) i).
@@ -188,7 +189,7 @@ with instructions (s : stmt) : bool :=
   match s with
   | SSeq a b =>
       if paired && inspect_code && pair_site a b then
-        match review with WithoutPairs => false | _ =>
+        match review with SelectProof _ => false | _ =>
           match b with SSeq _ tail => instructions tail | _ => false end end
       else instructions a && instructions b
   | SBlock a => instructions a

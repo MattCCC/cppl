@@ -21,26 +21,49 @@ Print Assumptions NativeUnrBufferSelector.AtSelection.source_parameters
   NativeUnrBufferSelector.AtSelection.finish_reserve
   NativeUnrBufferSelector.AtSelection.declaration_ready
   NativeUnrBufferSelector.AtSelection.accepted
-  NativeUnrBufferSelector.AtSelection.choose_node
-  NativeUnrBufferSelector.AtSelection.checked_function
-  NativeUnrBufferSelector.AtSelection.scoped_call
-  NativeUnrBufferSelector.AtSelection.specific_entry
+  NativeUnrBufferSelector.AtSelection.certified_node
+  NativeUnrBufferSelector.AtSelection.checked_other
+  NativeUnrBufferSelector.AtSelection.other_call
+  NativeUnrBufferSelector.AtSelection.other_entry
   NativeUnrBufferSelector.AtSelection.kept_pointer
   NativeUnrBufferSelector.AtSelection.kept_cell
   NativeUnrBufferSelector.AtSelection.construct
   NativeUnrBufferSelector.AtSelection.ordinary
   NativeUnrBufferSelector.AtSelection.finished
   NativeUnrBufferSelector.AtSelection.loaded_node
-  NativeUnrBufferSelector.AtSelection.follow_ordinary
+  NativeUnrBufferSelector.AtSelection.ordinary_transition
   NativeUnrBufferSelector.AtSelection.new_pointer
   NativeUnrBufferSelector.AtSelection.node_step
   NativeUnrBufferSelector.AtSelection.projection_step
   NativeUnrBufferSelector.AtSelection.use_pointer
   NativeUnrBufferSelector.AtSelection.after_load
   NativeUnrBufferSelector.AtSelection.pointer_step
+  NativeUnrBufferSelector.AtSelection.review_transition
+  NativeUnrBufferSelector.AtSelection.choose_node
+  NativeUnrBufferSelector.AtSelection.checked_function
+  NativeUnrBufferSelector.AtSelection.scoped_call
+  NativeUnrBufferSelector.AtSelection.specific_entry
+  NativeUnrBufferSelector.AtSelection.follow_ordinary
   NativeUnrBufferSelector.AtSelection.follow_step
   NativeUnrBufferSelector.AtSelection.along_selection
+  NativeUnrBufferSelector.AtSelection.class_binding
+  NativeUnrBufferSelector.AtSelection.enter_copy
+  NativeUnrBufferSelector.AtSelection.enter_given
+  NativeUnrBufferSelector.AtSelection.enter_load
+  NativeUnrBufferSelector.AtSelection.enter_vector
+  NativeUnrBufferSelector.AtSelection.vector_binding
+  NativeUnrBufferSelector.AtSelection.body_certified
+  NativeUnrBufferSelector.AtSelection.after_argument
+  NativeUnrBufferSelector.AtSelection.entry_under
+  NativeUnrBufferSelector.AtSelection.activated
+  NativeUnrBufferSelector.AtSelection.choose_entry
+  NativeUnrBufferSelector.AtSelection.entry_program
+  NativeUnrBufferSelector.AtSelection.invoked_stack
+  NativeUnrBufferSelector.AtSelection.enter_step
+  NativeUnrBufferSelector.AtSelection.binding_step
+  NativeUnrBufferSelector.AtSelection.along_parameters
   NativeUnrBufferSelector.AtSelection.member_injective
   NativeUnrBufferSelector.AtSelection.no_direct
+  NativeUnrBufferSelector.AtSelection.parameter_at_load
   NativeUnrBufferSelector.AtSelection.selected_at_load
   NativeUnrBufferSelector.AtSelection.reserve_selects.

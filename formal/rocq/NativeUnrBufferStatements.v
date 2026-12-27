@@ -212,7 +212,7 @@ Variable binders : list (string * cty).
 Hypothesis LocalType : forall x t n env, In (x,t) binders ->
   named_class (mk_classes marks) t = Some n ->
   match review with
-  | Inspect _ | WithoutPairs => sc = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
+  | Inspect _ | SelectProof _ => sc = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
   | WithoutCheck => False
   end.
 
@@ -422,7 +422,7 @@ Proof.
   assert (Typed : forall x t n ls, In (x,t) (stmt_binders s) ->
     named_class (mk_classes marks) t = Some n ->
     match review with
-    | Inspect _ | WithoutPairs => scope_of f = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) ls t = Some (RVec (RClass c))
+    | Inspect _ | SelectProof _ => scope_of f = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) ls t = Some (RVec (RClass c))
     | WithoutCheck => False
     end).
   { intros x t n ls Binder Mark.

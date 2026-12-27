@@ -2,7 +2,7 @@
    preserve the lexical environment. The two tests after std::get_if
    return a rejection, get stuck, or reach the adjacent declaration
    and reserve after reading the selected pointer. *)
-From Stdlib Require Import List String Bool ZArith Arith Lia.
+From Stdlib Require Import List String Bool ZArith Arith Lia Relations.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
   NativeCxxPlatform NativeCxxLogic NativeCxxMachine NativeCxxSemantics NativeKernelProgram
   NativeKernelEncoding NativeKernelSourceDispatch NativeUnrTarget NativeUnrMachine
@@ -13,7 +13,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrBufferStatements NativeUnrBufferClosures NativeUnrBufferEvidence NativeUnrBufferFactSource.
 From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeKernelGuardWalks
   NativeUnrBufferLogic NativeUnrBufferCalls NativeUnrBufferBuild NativeUnrBufferAgreement
-  NativeUnrBufferPreceding.
+  NativeUnrBufferPreceding NativeUnrBufferOrigins NativeUnrCalls.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -21,6 +21,7 @@ Local Open Scope nat_scope.
 Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 Module Walk := NativeKernelGuardWalks.
+Module History := NativeUnrBufferOrigins.
 
 Module AtSelection.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
@@ -284,8 +285,8 @@ Qed.
 End Reject.
 
 Section Captured.
-Variable addr : nat.
-Local Instance view : traversal := WithoutPairs.
+Variable (certified : place -> Prop) (addr : nat).
+Local Instance view : traversal := SelectProof certified.
 Local Instance observe : monitor := UntilReserve addr.
 Lemma first_part : first_tests = true /\ plain after_guard = true /\
   numbers (snd first_if) = true /\ numbers (snd limit_if) = true /\ plain after_reserve = true.
@@ -354,46 +355,50 @@ Proof.
   - left. apply reject_closed; [exact S|intros []; apply Done].
   - apply declaration_ready. intros []; apply Done.
 Qed.
-Lemma choose_node : forall c l h g e z d,
+Lemma certified_node : forall c l h g e z d, certified e ->
   respects (L.sequel (selecting e) (test_tail (names c l h g e z d) branch)).
 Proof.
-  intros c l h g e z d K ret Done v. destruct v; try solve [left; exact I].
+  intros c l h g e z d Cert K ret Done v. destruct v; try solve [left; exact I].
   unfold L.sequel, selecting, L.get_if, L.read, L.load, L.done.
   match goal with |- context [has_type linear ?v] =>
     destruct (has_type linear v) eqn:Tag end.
   - right. eexists e,_,_. split; [reflexivity|]. split; [reflexivity|]. split;
       [reflexivity|]. split; [reflexivity|]. split; [exact Tag|].
-    intro gen. split; [reflexivity|]. intros a w Eq. rewrite (Eq eq_refl).
+    split; [exact Cert|]. intro gen. split; [reflexivity|]. intros a w Eq. rewrite (Eq eq_refl).
     apply ptr_code. apply accepted. intros. apply Done.
   - right. split; [reflexivity|]. intros a w Eq. rewrite (Eq eq_refl).
     left. exact (Done CNext).
 Qed.
 
-Lemma checked_function : forall j f code args,
-  kernel_function j = Some f ->
+Lemma checked_other : forall j f code args,
+  kernel_function j = Some f -> j <> 321%positive ->
   respects (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks code f args).
 Proof.
-  intros j f code args Lookup. destruct (Pos.eqb_spec j 321) as [->|Other].
-  - assert (Under : kernel_function 321 = Some under_tree) by (vm_compute; reflexivity).
-    rewrite Under in Lookup. injection Lookup as <-.
-    destruct first_part as [Tests [After _]].
-    exact (@choose_proof view observe code args Tests After choose_node).
-  - apply function_scope.
-    apply (@NativeUnrBufferExpressions.pieces_from_body view observe j f Lookup).
-    intros s. apply (@body_in_scope view observe j f s Lookup).
-    apply negb_true_iff, Pos.eqb_neq. exact Other.
+  intros j f code args Lookup Other. apply function_scope.
+  apply (@NativeUnrBufferExpressions.pieces_from_body view observe j f Lookup).
+  intros s. apply (@body_in_scope view observe j f s Lookup).
+  apply negb_true_iff, Pos.eqb_neq. exact Other.
 Qed.
 Definition rested x := @in_frames observe view x.
-Lemma scoped_call : forall j args k K s,
+Definition checking_entry j :=
+  match mark_at marks j,table_at marks j with
+  | None,None => Pos.eqb (entry_number j) 321
+  | _,_ => false
+  end.
+Definition outside x :=
+  match x with Running (Invoke j _ _) _ _ => checking_entry j = false | _ => True end.
+Lemma other_call : forall j args k K s, checking_entry j = false ->
   @NativeUnrBufferInput.scoped_body view observe (Running (Invoke j args k) K s).
 Proof.
-  intros. apply (@body_checked view observe), (@libraries_checked view observe).
-  intros f _ _ Look. apply (checked_function _ _ _ _ Look). intros. exact I.
+  intros * Apart. apply (@body_checked view observe), (@libraries_checked view observe).
+  intros f Un T Look. unfold checking_entry in Apart. rewrite Un, T in Apart.
+  apply Pos.eqb_neq in Apart. apply (checked_other _ _ _ _ Look Apart). intros. exact I.
 Qed.
-Lemma specific_entry : forall x, rested x -> @NativeUnrBufferInput.scoped_body view observe x.
+Lemma other_entry : forall x, rested x -> outside x ->
+  @NativeUnrBufferInput.scoped_body view observe x.
 Proof.
-  intros [c K s| |] Frames; try exact I. destruct c; try exact I.
-  - apply scoped_call.
+  intros [c K s| |] Frames Away; try exact I. destruct c; try exact I.
+  - exact (other_call _ _ _ _ _ Away).
   - apply (@body_checked view observe), (@libraries_checked view observe).
     destruct f as [self sc kind ps body env].
     destruct Frames as (G & _ & fresh & [A _] & _).
@@ -409,8 +414,12 @@ End Captured.
 
 (* Only the selector and its arithmetic pointer need to be remembered.
    The final Load is recovered from the actual predecessor of Invoke. *)
+Local Abbreviation enter := (NativeUnrHost.entered captured).
+Local Abbreviation open := (NativeUnrHost.opened captured).
+Section Runtime.
+Variable certified : place -> Prop.
 Definition authentic M (q : option place) :=
-  match q with None => True | Some r => exists p, selected M p r end.
+  match q with None => True | Some r => exists p, selected M p r /\ certified p end.
 Definition snapshot M mode :=
   match mode with
   | AtNode p v => fetch M p = Some v
@@ -422,7 +431,8 @@ Lemma kept_pointer : forall s q v, bounded s -> authentic (memory s) q ->
   authentic (memory (born v s)) q.
 Proof.
   intros s [r|] v B Seen; [|exact I].
-  destruct Seen as (p & c & j & w & Here & Node & Tag & Part). exists p,c,j,w.
+  destruct Seen as (p & (c & j & w & Here & Node & Tag & Part) & Cert).
+  exists p. split; [|exact Cert]. exists c,j,w.
   assert (Fresh : root p <> next s).
   { exact (Nat.lt_neq _ _ (B _ (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)))). }
   cbn [born memory lookup]. rewrite (proj2 (Nat.eqb_neq _ _) Fresh).
@@ -446,15 +456,12 @@ Proof.
     NativeUnrBufferBuild.birth_marked). reflexivity.
 Qed.
 
-Local Abbreviation enter := (NativeUnrHost.entered captured).
-Local Abbreviation open := (NativeUnrHost.opened captured).
-Section Runtime.
 Variable addr : nat.
-Local Instance full : traversal := WithoutPairs.
+Local Instance full : traversal := SelectProof certified.
 Local Instance probe : monitor := UntilReserve addr.
 
 Inductive followed : config -> Prop :=
-| Dormant x : rested addr x -> followed x
+| Dormant x : rested certified addr x -> followed x
 | Inspecting c K s mode : stacked K -> snapshot (memory s) mode ->
     examining K mode c -> followed (Running c K s)
 | Constructor k K s a q : stacked K ->
@@ -469,7 +476,7 @@ Proof.
 Qed.
 Lemma finished : forall o, followed (Stopped o).
 Proof. intro o. apply Dormant. exists (O.Ghost 0 [] []). exact I. Qed.
-Lemma loaded_node : forall p k K s v, rested addr (Running (Load p k) K s) ->
+Lemma loaded_node : forall p k K s v, rested certified addr (Running (Load p k) K s) ->
   fetch (memory s) p = Some v -> followed (Running (k v) K s).
 Proof.
   intros p k K s v (G & A & src & C & _) Read. destruct (C v) as [Done|Node].
@@ -478,13 +485,14 @@ Proof.
     intros args Seen. exists p,v. exact (conj Read Seen).
   - exact (Inspecting _ _ _ (AtNode p v) (proj1 A) Read Node).
 Qed.
-Lemma follow_ordinary : forall E pick x e y, rested addr x ->
+Lemma ordinary_transition : forall E pick x e y, rested certified addr x ->
+  (rested certified addr x -> @NativeUnrBufferInput.scoped_body full probe x) ->
   NativeUnrMachine.step E enter open pick x = Some (e,y) -> followed y.
 Proof.
-  intros E pick x e y Rest Step.
+  intros E pick x e y Rest Away Step.
   assert (Go : avoiding x -> followed y).
   { intros Clear. apply Dormant. exact (@in_frames_if probe full _ _ x _ _ Clear Rest
-      (specific_entry _ _ Rest) Step). }
+      (Away Rest) Step). }
   destruct x as [c K s| |]; [destruct c| |]; try solve [apply Go; intros p' k' K' s' readValue Eq; discriminate].
   cbn [NativeUnrMachine.step perform] in Step.
   destruct (fetch (memory s) p) as [v|] eqn:Read; [|injection Step as _ <-; apply finished].
@@ -507,12 +515,12 @@ Lemma node_step : forall E pick c K s e y p v, bounded s -> stacked K ->
   followed y.
 Proof.
   intros * B Stack Read Code Step. destruct c; cbn [examining] in Code; try contradiction.
-  - destruct Code as (proof & j & w & Field & -> & -> & -> & Tag & Continue).
+  - destruct Code as (proof & j & w & Field & -> & -> & -> & Tag & Cert & Continue).
     cbn [NativeUnrMachine.step perform] in Step.
     destruct (lookup (root p) (memory s)) as [cl|] eqn:Here; [|injection Step as _ <-; apply finished].
     destruct (current p cl); injection Step as _ <-; [|apply finished].
     refine (Inspecting _ _ _ (AtProjection _) Stack _ (Continue (generation cl))).
-    subst p. exists proof,cl,j,w. exact (conj Here (conj Read (conj Tag eq_refl))).
+    subst p. exists proof. split; [|exact Cert]. exists cl,j,w. exact (conj Here (conj Read (conj Tag eq_refl))).
   - destruct Code as [-> Continue]. injection Step as _ <-.
     apply new_pointer; [exact B|exact Stack|exact I|exact Continue].
 Qed.
@@ -564,18 +572,20 @@ Proof.
   - injection Step as _ <-. intros _. destruct Code as (_ & Seen & Next).
     exact (Inspecting _ (f::K) s (AtPointer a q None) (conj Seen Stack) Read Next).
   - injection Step as _ <-. intro Frame. destruct (Pos.eqb_spec i 95) as [->|Other].
-    + exact (ordinary _ (Caller k::K) s (conj (proj2 Code) Stack) Frame (scoped_call addr 95 args k K s)).
+    + exact (ordinary _ (Caller k::K) s (conj (proj2 Code) Stack) Frame
+        (other_call certified addr 95 args k K s eq_refl)).
     + destruct Code as (-> & [ptr ->] & Next). rewrite construct.
       exact (Constructor _ _ _ a q Stack Read Next).
   - injection Step as _ <-. intros. apply finished.
 Qed.
 
-Lemma follow_step : forall E pick x e y, followed x ->
+Lemma review_transition : forall E pick x e y, followed x ->
+  (rested certified addr x -> @NativeUnrBufferInput.scoped_body full probe x) ->
   framed x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
   framed y -> followed y.
 Proof.
-  intros * Here Frame Step Next. destruct Here as [x Rest|c K s mode Stack Read Code|k K s a q Stack Read Code].
-  - exact (follow_ordinary _ _ _ _ _ Rest Step).
+  intros * Here Away Frame Step Next. destruct Here as [x Rest|c K s mode Stack Read Code|k K s a q Stack Read Code].
+  - exact (ordinary_transition _ _ _ _ _ Rest Away Step).
   - destruct Frame as (G & (_ & _ & B & _) & _).
     destruct mode.
     + exact (node_step _ _ _ _ _ _ _ _ _ B Stack Read Code Step).
@@ -583,10 +593,53 @@ Proof.
     + exact (pointer_step _ _ _ _ _ _ _ _ _ _ B Stack Read Code Step Next).
   - injection Step as _ <-. exact (Inspecting _ _ _ _ Stack Read Code).
 Qed.
-Theorem along_selection : forall i G d, owed i -> led i G d -> followed (snd d).
+End Runtime.
+
+(* Forgetting the origin predicate recovers the unrestricted selector
+   traversal, including arbitrary source invocations. *)
+Section Unqualified.
+Variable addr : nat.
+Local Instance unrestricted : traversal := WithoutPairs.
+Local Instance scan : monitor := UntilReserve addr.
+Lemma choose_node : forall c l h g e z d,
+  respects (L.sequel (selecting e) (test_tail (names c l h g e z d) branch)).
+Proof. intros. exact (certified_node (fun _ => True) addr c l h g e z d I). Qed.
+Lemma checked_function : forall j f code args,
+  kernel_function j = Some f ->
+  respects (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks code f args).
+Proof.
+  intros * Lookup. destruct (Pos.eqb_spec j 321) as [->|Other].
+  - assert (Under : kernel_function 321 = Some under_tree) by (vm_compute; reflexivity).
+    rewrite Under in Lookup. injection Lookup as <-.
+    destruct (first_part (fun _ => True) addr) as [Tests [After _]].
+    exact (@choose_proof unrestricted scan code args Tests After choose_node).
+  - exact (checked_other (fun _ => True) addr j f code args Lookup Other).
+Qed.
+Lemma scoped_call : forall j args k K s,
+  @NativeUnrBufferInput.scoped_body unrestricted scan (Running (Invoke j args k) K s).
+Proof.
+  intros. apply (@body_checked unrestricted scan), (@libraries_checked unrestricted scan).
+  intros f _ _ Look. apply (checked_function _ _ _ _ Look). intros. exact I.
+Qed.
+Lemma specific_entry : forall x, rested (fun _ => True) addr x ->
+  @NativeUnrBufferInput.scoped_body unrestricted scan x.
+Proof.
+  intros [c K s| |] Frames; try exact I. destruct c; try exact I.
+  - apply scoped_call.
+  - exact (other_entry _ _ _ Frames I).
+Qed.
+Lemma follow_ordinary : forall E pick x e y, rested (fun _ => True) addr x ->
+  NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  followed (fun _ => True) addr y.
+Proof. intros. exact (ordinary_transition _ _ _ _ _ _ _ H (specific_entry x) H0). Qed.
+Lemma follow_step : forall E pick x e y, followed (fun _ => True) addr x ->
+  framed x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  framed y -> followed (fun _ => True) addr y.
+Proof. intros. exact (review_transition _ _ _ _ _ _ _ H (specific_entry x) H0 H1 H2). Qed.
+Theorem along_selection : forall i G d, owed i -> led i G d -> followed (fun _ => True) addr (snd d).
 Proof.
   intros i G d Ow Run. induction Run as [sigma|G [sigma x] a e d Run IH Step].
-  - apply Dormant. eexists. exact (@begun_in full probe startable i Ow
+  - apply Dormant. eexists. exact (@begun_in unrestricted scan startable i Ow
       (ltac:(unfold included; apply orb_true_r))).
   - pose proof (frames_along _ _ _ Ow Run) as Frame.
     pose proof (frames_along _ _ _ Ow (LedNext i _ _ _ _ _ Run Step)) as Next.
@@ -594,7 +647,267 @@ Proof.
     destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
     injection Step as <- <-. exact (follow_step _ _ _ _ _ IH Frame One Next).
 Qed.
-End Runtime.
+End Unqualified.
+
+(* Record the call edge and the exact slot used for its fifth parameter.
+   If a by-value argument needs storage, the edge that opens that cell
+   lies between function entry and the observation of the count. *)
+Definition positioned G sigma c K s := (G,(sigma,Running c K s)) : O.ghost * drawing.
+Definition opened_after i first target w a :=
+  exists G sigma k K s after,
+    let start := positioned G sigma (Begin w k) K s in
+    led i G (snd start) /\ next s = a /\ History.follows i first start /\
+    History.advances i start after /\ History.follows i after target.
+Definition bound_at i first target c r p :=
+  match r with
+  | RLoc q | RMove q => p = q
+  | RVal v => exists w a, coerce kernel_layout conversion_depth (RClass c) v = Some w /\
+      p = at_cell a /\ opened_after i first target w a
+  end.
+Definition check_started i first target arg :=
+  exists G sigma j args k K s,
+    let start := positioned G sigma (Invoke j args k) K s in
+    led i G (snd start) /\ checking_entry j = true /\ entry_number j = 321%positive /\
+    List.length args = 7 /\ nth_error args 4 = Some arg /\
+    History.advances i start first /\ History.follows i first target.
+Definition proof_parameter i target p :=
+  exists first arg, check_started i first target arg /\ bound_at i first target C_ProofTerm arg p.
+
+Section Binding.
+Variables (i : invocation) (target : O.ghost * drawing) (addr : nat).
+Local Instance focus : traversal := SelectProof (proof_parameter i target).
+Local Instance review_slot : monitor := UntilReserve addr.
+
+(* Only the prefix of parameter binding precedes the first point at
+   which the proof's address is fixed. An unwind drops this prefix. *)
+Fixpoint binding first K c {struct c} : Prop :=
+  match c with
+  | Load _ k | Peek _ k => forall v, scoped K closed (k v) \/ binding first K (k v)
+  | Anchor _ k => forall p, scoped K closed (k p) \/ binding first K (k p)
+  | Acquire _ k => scoped K closed k \/ binding first K k
+  | Begin v k => forall a, opened_after i first target v a ->
+      let J := Automatic a :: K in let next := k (at_cell a) in
+      scoped J closed next \/ binding first J next
+  | _ => False
+  end.
+Definition entering first K c := scoped K closed c \/ binding first K c.
+Definition entering_scope first {A} (p : L.prog A) :=
+  forall K k, (forall v, scoped K closed (k v)) -> entering first K (p k).
+Lemma class_binding : forall first A c r (body : place -> L.prog A),
+  (forall p, bound_at i first target c r p -> entering_scope first (body p)) ->
+  entering_scope first (L.bind_reference kernel_layout (RClass c) r body).
+Proof.
+  intros first A c [v|q|q] body Next K k Ret.
+  - change (entering first K (L.given Construct
+      (coerce kernel_layout conversion_depth (RClass c) v)
+      (fun w => L.with_cell w body k))).
+    destruct (coerce _ _ _ _) as [w|] eqn:Value; [|left; exact I].
+    right. intros a Born. apply Next; [exists w,a; auto|intros u; exact (Ret u)].
+  - right. intro v. cbn [L.sequel L.done].
+    destruct (_ || _); [apply Next; [reflexivity|exact Ret]|left; exact I].
+  - right. intro v. cbn [L.sequel L.done].
+    destruct (_ || _); [apply Next; [reflexivity|exact Ret]|left; exact I].
+Qed.
+
+Lemma enter_copy : forall first K w k, (forall v, entering first K (k v)) ->
+  entering first K (L.copy w k).
+Proof.
+  intros first K w k Next. unfold L.copy.
+  destruct (copying w); [destruct (owns_storage w)| |].
+  - right. apply Next.
+  - apply Next.
+  - right. left. exact I.
+  - left. exact I.
+Qed.
+Lemma enter_given : forall first K o k, (forall v : value, entering first K (k v)) ->
+  entering first K (L.given Construct o k).
+Proof. intros first K [x|] k Next; [apply Next|left; exact I]. Qed.
+Lemma enter_load : forall first K p k, (forall v, entering first K (k v)) ->
+  entering first K (L.load p k).
+Proof. intros. right. assumption. Qed.
+Local Ltac initialized_vector :=
+  lazymatch goal with
+  | |- entering _ _ (L.copy _ _) => apply enter_copy; assumption
+  | |- entering _ _ (L.given _ _ _) => apply enter_given; assumption
+  | |- entering _ _ (L.fault _ _) => left; exact I
+  | |- entering _ _ (L.sequel (L.given _ _) _ _) =>
+      unfold L.sequel at 1; apply enter_given; intro; initialized_vector
+  | |- entering _ _ (L.sequel (L.load _) _ _) => unfold L.sequel at 1; apply enter_load; intro; initialized_vector
+  | |- entering _ _ ((match ?x with _ => _ end) _) => destruct x; initialized_vector
+  end.
+Lemma enter_vector : forall first K t v k, (forall w, entering first K (k w)) ->
+  entering first K (L.initialize kernel_layout (RVec t) v k).
+Proof.
+  intros first K t v k Next. unfold L.initialize. initialized_vector.
+Qed.
+Lemma vector_binding : forall first A t r (body : place -> L.prog A),
+  (forall p, entering_scope first (body p)) ->
+  entering_scope first (Text.bind_present kernel_layout (RVec t) r body).
+Proof.
+  intros first A t [v|q|q] body Next K k Ret.
+  - apply enter_vector. intro w. right. intros a _. apply Next. intros u. exact (Ret u).
+  - right. intro p. apply Next. exact Ret.
+  - right. intro p. apply Next. exact Ret.
+Qed.
+
+Lemma body_certified : forall c l h g e z d,
+  proof_parameter i target e -> respects (at_body (names c l h g e z d)).
+Proof.
+  intros * Cert.
+  destruct (first_part (proof_parameter i target) addr) as [Tests [After _]].
+  refine (@branch_scope focus review_slot _ e (selection_names c l h g e z d)
+    _ Tests After (certified_node _ _ _ _ _ _ _ _ _ Cert)).
+  unfold names. repeat (apply linked_cons; [|exact I]). apply linked_empty.
+Qed.
+Lemma after_argument : forall first code c l h g e z d, proof_parameter i target e ->
+  entering_scope first
+    (Text.bind_entry kernel_names kernel_layout marks under_scope code 5
+      (skipn 5 parameters) [z;d]
+      (skipn 2 (names c l h g e e e)) at_body).
+Proof.
+  intros * Cert.
+  assert (Safe : respects (Text.bind_entry kernel_names kernel_layout marks under_scope code 5
+      (skipn 5 parameters) [z;d] (skipn 2 (names c l h g e e e)) at_body)).
+  { unfold parameters. cbn [skipn Text.bind_entry].
+    rewrite plain_parameter by discriminate. apply reference_scope. intro lim.
+    rewrite plain_parameter by discriminate. apply bind_scope; [apply into_scope|].
+    intro v. apply cell_scope. intro b.
+    exact (body_certified c l h g e lim b Cert). }
+  intros K k Ret. left. exact (Safe K k Ret).
+Qed.
+Lemma entry_under : forall first code args,
+  (forall arg, List.length args = 7 -> nth_error args 4 = Some arg -> check_started i first target arg) ->
+  entering_scope first (under_run code args).
+Proof.
+  intros first code args Start.
+  destruct args as [|a [|b [|c [|d [|e [|f [|g [|x rest]]]]]]]];
+    try solve [intros K k Ret; left; exact I].
+  change (entering_scope first (Text.bind_entry kernel_names kernel_layout marks under_scope code 0
+    parameters [a;b;c;d;e;f;g] [] at_body)).
+  unfold parameters. cbn [Text.bind_entry].
+  rewrite plain_parameter by discriminate. apply class_binding. intros ctx _.
+  rewrite plain_parameter by discriminate. apply vector_binding. intro loc.
+  rewrite plain_parameter by discriminate. apply vector_binding. intro prem.
+  rewrite plain_parameter by discriminate. apply class_binding. intros goal _.
+  rewrite plain_parameter by discriminate. apply class_binding. intros proof Slot.
+  apply (after_argument first code ctx loc prem goal proof f g).
+  exists first,e. exact (conj (Start e eq_refl eq_refl) Slot).
+Qed.
+
+Definition tracking point :=
+  followed (proof_parameter i target) addr (snd (snd point)) \/
+  match snd (snd point) with
+  | Running c K _ => stacked K /\ exists first,
+      History.follows i first point /\ binding first K c
+  | _ => False
+  end.
+Lemma activated : forall first G sigma c K s, stacked K -> framed (Running c K s) ->
+  History.follows i first (positioned G sigma c K s) ->
+  entering first K c -> tracking (positioned G sigma c K s).
+Proof.
+  intros * Stack Frame Path [Code|Bind].
+  - left. exact (ordinary _ _ _ _ _ Stack Frame Code).
+  - right. split; [exact Stack|]. exists first. exact (conj Path Bind).
+Qed.
+Lemma choose_entry : forall x, outside x \/ exists j args k K s,
+  x = Running (Invoke j args k) K s /\ checking_entry j = true.
+Proof.
+  intros [c K s| |]; try solve [left; exact I]. destruct c; try solve [left; exact I].
+  destruct (checking_entry i0) eqn:Test.
+  - right. exists i0,args,k,K,s. auto.
+  - left. exact Test.
+Qed.
+Lemma entry_program : forall j args, checking_entry j = true ->
+  entry_number j = 321%positive /\
+  enter j args = under_run (snd (entry_of (mk_limit marks) j)) args Return.
+Proof.
+  intros j args Test. unfold checking_entry in Test.
+  destruct (mark_at marks j) eqn:Mark; [discriminate|].
+  destruct (table_at marks j) eqn:Table; [discriminate|].
+  apply Pos.eqb_eq in Test. split; [exact Test|].
+  rewrite NativeUnrCalls.same_entered.
+  unfold NativeUnrRun.kernel_enter, Text.function_body, Text.function_program.
+  rewrite Mark, Table. unfold entry_number in Test. rewrite Test.
+  assert (Under : kernel_function 321 = Some under_tree) by (vm_compute; reflexivity).
+  now rewrite Under.
+Qed.
+Lemma invoked_stack : forall j args k K s, checking_entry j = true ->
+  followed (proof_parameter i target) addr (Running (Invoke j args k) K s) ->
+  stacked (Caller k :: K).
+Proof.
+  intros * Target Here. inversion Here as [x Rest|c J t mode Stack Seen Code|]; subst.
+  - destruct Rest as (H & [Stack _] & fresh & (_ & _ & Call) & _).
+    exact (conj (proj2 (@calling_rest focus _ _ _ Call)) Stack).
+  - destruct mode; try contradiction. cbn [examining] in Code.
+    destruct (Pos.eqb_spec j 95) as [->|Other]; [discriminate|].
+    destruct Code as [-> _]. discriminate.
+Qed.
+
+Lemma enter_step : forall E pick G sigma x e H tau y,
+  led i G (sigma,x) -> followed (proof_parameter i target) addr x ->
+  History.advances i (G,(sigma,x)) (H,(tau,y)) -> History.follows i (H,(tau,y)) target ->
+  framed x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  framed y -> tracking (H,(tau,y)).
+Proof.
+  intros * Run Here Edge Path Frame Step Next. destruct (choose_entry x) as [Away|(j & args & k & K & s & -> & Test)].
+  - left. exact (review_transition _ _ _ _ _ _ _ Here
+      (fun Rest => other_entry _ _ _ Rest Away) Frame Step Next).
+  - injection Step as _ <-. destruct (entry_program j args Test) as [Entry Body].
+    refine (activated (H,(tau,_)) H tau (enter j args) (Caller k :: K) s
+      (invoked_stack _ _ _ _ _ Test Here) Next (rt_refl _ _ _) _).
+    rewrite Body in Edge, Path |- *. apply entry_under; [|intros; exact I].
+    intros arg Size Arg. exists G,sigma,j,args,k,K,s.
+    exact (conj Run (conj Test (conj Entry (conj Size (conj Arg (conj Edge Path)))))).
+Qed.
+Lemma binding_step : forall E pick G sigma c K s e H tau y first,
+  led i G (sigma,Running c K s) -> stacked K ->
+  History.follows i first (positioned G sigma c K s) ->
+  binding first K c ->
+  History.advances i (positioned G sigma c K s) (H,(tau,y)) -> History.follows i (H,(tau,y)) target ->
+  NativeUnrMachine.step E enter open pick (Running c K s) = Some (e,y) ->
+  framed y -> tracking (H,(tau,y)).
+Proof.
+  intros * Run Stack Prefix Bind Edge Path Step Frame.
+  assert (ToNext : History.follows i first (H,(tau,y))).
+  { eapply rt_trans; [exact Prefix|apply rt_step; exact Edge]. }
+  destruct c; cbn [binding] in Bind; try contradiction; cbn [NativeUnrMachine.step perform] in Step.
+  - destruct (fetch (memory s) p) as [v|]; [|injection Step as _ <-; left; apply finished].
+    destruct v; injection Step as _ <-; first [left; apply finished|
+      eapply (activated first H tau _ K s Stack Frame ToNext); apply Bind].
+  - destruct (fetch (memory s) p); injection Step as _ <-; [|left; apply finished].
+    apply (activated first H tau _ K s Stack Frame ToNext). apply Bind.
+  - destruct (lookup _ _) as [cl|]; [destruct (current _ cl)|];
+      injection Step as _ <-; try solve [left; apply finished].
+    apply (activated first H tau _ K s Stack Frame ToNext). apply Bind.
+  - destruct (serve _ _ _ _); injection Step as _ <-.
+    + destruct Frame as [J [_ Rest]]. left. apply Dormant. exists J. exact (conj Stack Rest).
+    + exact (activated first H tau _ K _ Stack Frame ToNext Bind).
+  - injection Step as _ <-.
+    refine (activated first H tau _ (Automatic (next s)::K) _ (conj I Stack) Frame ToNext (Bind _ _)).
+    exists G,sigma,k,K,s,(positioned H tau (k (at_cell (next s))) (Automatic (next s)::K) (born v s)).
+    exact (conj Run (conj eq_refl (conj Prefix (conj Edge Path)))).
+Qed.
+
+Theorem along_parameters : forall G d, owed i -> led i G d ->
+  History.follows i (G,d) target -> tracking (G,d).
+Proof.
+  intros G d Ow Run. induction Run as [sigma|G [sigma x] a e d Run IH Step]; intros Path.
+  - left. apply Dormant. eexists. exact (@begun_in focus review_slot startable i Ow
+      (ltac:(unfold included; apply orb_true_r))).
+  - assert (Edge : History.advances i (G,(sigma,x)) (ghosted G x,d)).
+    { split; [reflexivity|now exists a,e]. }
+    specialize (IH (rt_trans _ _ _ _ _ (rt_step _ _ _ _ Edge) Path)).
+    pose proof (frames_along _ _ _ Ow Run) as Frame.
+    pose proof (frames_along _ _ _ Ow (LedNext i _ _ _ _ _ Run Step)) as Next.
+    unfold stepping, pace in Step. cbn [snd] in Step.
+    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
+    injection Step as <- <-.
+    destruct IH as [Here|Binder].
+    + exact (enter_step _ _ _ _ _ _ _ _ _ Run Here Edge Path Frame One Next).
+    + destruct x as [c K s| |]; try contradiction. destruct Binder as (Stack & first & Prefix & Bind).
+      exact (binding_step _ _ _ _ _ _ _ _ _ _ _ _ Run Stack Prefix Bind Edge Path One Next).
+Qed.
+End Binding.
 
 Lemma member_injective : forall f x y,
   NativeCxxValue.member x f = NativeCxxValue.member y f -> x = y.
@@ -602,38 +915,51 @@ Proof.
   intros f [a v p] [b w q] Eq. injection Eq as -> -> Get.
   apply app_inv_tail in Get. now subst.
 Qed.
-Lemma no_direct : forall p n k K src,
-  @scoped WithoutPairs (UntilReserve (root p)) K src
+Lemma no_direct : forall certified p n k K src,
+  @scoped (SelectProof certified) (UntilReserve (root p)) K src
     (Invoke 95 [RLoc p;n] k) -> False.
 Proof.
   intros * (_ & _ & Call).
-  pose proof (@calling_rest WithoutPairs _ _ _ Call) as [Size _].
+  pose proof (@calling_rest (SelectProof certified) _ _ _ Call) as [Size _].
   exact (proj2 (Size eq_refl eq_refl) _ _ eq_refl _ eq_refl eq_refl).
 Qed.
-Theorem selected_at_load : forall i G sigma q h K s v p n k,
+Theorem parameter_at_load : forall i G sigma q h K s v p n k,
   owed i -> led i G (sigma,Running (Load (NativeCxxValue.member q F_facts) h) K s) ->
   fetch (memory s) (NativeCxxValue.member q F_facts) = Some v ->
   h v = Invoke 95 [RLoc p;n] k ->
-  exists proof, selected (memory s) proof q.
+  exists proof, selected (memory s) proof q /\ proof_parameter i
+    (positioned G sigma (Load (NativeCxxValue.member q F_facts) h) K s) proof.
 Proof.
-  intros * Ow Run Read Call. pose proof (along_selection (root p) i G _ Ow Run) as Here.
+  intros * Ow Run Read Call. pose proof (along_parameters i _ (root p) G _ Ow Run (rt_refl _ _ _)) as [Here|Binder].
+  2: { destruct Binder as (_ & first & _ & Bind). specialize (Bind v). rewrite Call in Bind.
+       destruct Bind as [Direct|[]]. exact (False_rect _ (no_direct _ _ _ _ _ _ Direct)). }
   cbn [snd] in Here. inversion Here as [x Rest|c J t mode Stack Seen Code|]; subst.
   - destruct Rest as (H & _ & src & Valid & _).
     specialize (Valid v). rewrite Call in Valid. destruct Valid as [Direct|[]].
-    exact (False_rect _ (no_direct _ _ _ _ _ Direct)).
+    exact (False_rect _ (no_direct _ _ _ _ _ _ Direct)).
   - destruct mode as [u w|u|a r last]; [contradiction|contradiction|].
     destruct Seen as [Was Ptr].
     assert (Value : NativeCxxValue.member q F_facts = at_cell a -> v = VPtr r).
     { intro Eq. rewrite Eq, Ptr in Read. now injection Read. }
     specialize (Code v Value).
     rewrite Call in Code. destruct Code as [Direct|[Count _]].
-    + exact (False_rect _ (no_direct _ _ _ _ _ Direct)).
+    + exact (False_rect _ (no_direct _ _ _ _ _ _ Direct)).
     + destruct Count as (arg & base & w & m & -> & Eq & _).
       assert (Same : NativeCxxValue.member q F_facts = NativeCxxValue.member base F_facts).
       { exact (f_equal (fun o => match o with Some (p,_) => p | None => q end) Eq). }
       apply member_injective in Same. subst base. exact Was.
 Qed.
 
+Theorem selected_at_load : forall i G sigma q h K s v p n k,
+  owed i -> led i G (sigma,Running (Load (NativeCxxValue.member q F_facts) h) K s) ->
+  fetch (memory s) (NativeCxxValue.member q F_facts) = Some v ->
+  h v = Invoke 95 [RLoc p;n] k ->
+  exists proof, selected (memory s) proof q.
+Proof.
+  intros * Ow Run Read Call.
+  destruct (parameter_at_load _ _ _ _ _ _ _ _ _ _ _ Ow Run Read Call) as (proof & Chosen & _).
+  now exists proof.
+Qed.
 Theorem reserve_selects : forall i G sigma p n k K s,
   owed i -> led i G (sigma,Running (Invoke 95 [RLoc p;n] k) K s) ->
   exists proof q v h m,

@@ -60,7 +60,7 @@ Proof.
   assert (LocalType : forall x t n env, In (x,t) (stmt_binders s) ->
     named_class (mk_classes marks) t = Some n ->
     match r with
-    | Inspect _ | WithoutPairs => sc = check_scope /\ n = "FrameBuffer"%string /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
+    | Inspect _ | SelectProof _ => sc = check_scope /\ n = "FrameBuffer"%string /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
     | WithoutCheck => False end).
   { intros x t n env B Class.
     pose proof (proj1 (forallb_forall _ _) Plain (x,t) B) as E.
