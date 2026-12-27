@@ -19,6 +19,7 @@ Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 
 Section Methods.
+Context {refs : reference_policy}.
 Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a n : nat.
@@ -193,6 +194,7 @@ Qed.
    mutation starts by loading or peeking at the new receiver. Reserve
    reads the requested capacity before creating the temporary. *)
 Section Actual.
+Context {refs : reference_policy}.
 Variable z : O.ghost * NativeUnrPlatforms.drawing.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.

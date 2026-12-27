@@ -18,6 +18,7 @@ Module Text := NativeUnrSource.
 Module Marks := NativeUnrMarks.
 
 Section Operands.
+Context {refs : reference_policy}.
 Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a n : nat.
@@ -127,7 +128,7 @@ Qed.
 
 Lemma field_value : forall v, results v ->
   yields (match v with VRef p => L.done (RLoc p) | _ => L.done (RVal v) end) gives.
-Proof. intros v V. destruct v; apply done_result; try exact V. exact (V _ (O.nodes_self _)). Qed.
+Proof. intros v V. destruct v; apply done_result; try exact V. apply member_read. exact (V _ (O.nodes_self _)). Qed.
 Lemma field_place : forall p (reference : bool) plain, reads p -> gives plain ->
   yields (if reference then
     L.sequel (L.peek p) (fun v => L.done (match v with VRef q => RLoc q | _ => plain end))
@@ -135,7 +136,7 @@ Lemma field_place : forall p (reference : bool) plain, reads p -> gives plain ->
 Proof.
   intros p [|] plain Place Good; [|apply done_result; exact Good].
   eapply bind_result; [apply peek_result; exact Place|]. intros v V.
-  apply done_result. destruct v; try exact Good. exact (V _ (O.nodes_self _)).
+  apply done_result. destruct v; try exact Good. apply member_read. exact (V _ (O.nodes_self _)).
 Qed.
 
 Theorem field_result : forall reference f r, gives r ->

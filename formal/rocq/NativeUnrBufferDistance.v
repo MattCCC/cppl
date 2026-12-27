@@ -22,6 +22,7 @@ Inductive prefix_kind := AnyPrefix | FirstPrefix (last : O.ghost * drawing).
 Existing Class prefix_kind.
 #[global] Instance unrestricted_prefix : prefix_kind | 100 := AnyPrefix.
 Section Prefix.
+Context {refs : reference_policy}.
 Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a : nat.
@@ -182,7 +183,7 @@ Qed.
 
 (* No change of the domain. Every offending prefix has a finite index
    by the very derivation of led, independently of call and loop depth. *)
-Theorem stays_prefix : stays <-> forall i a n, excludes i a n (launched i (symbol i)).
+Theorem stays_prefix {refs : reference_policy} : stays <-> forall i a n, excludes i a n (launched i (symbol i)).
 Proof.
   rewrite stays_access, client_targets. split.
   - intros Safe i a n G sigma (Check & Ow & Fit & _ & _ & _ & m & _ & Tail).
@@ -233,8 +234,8 @@ Proof.
     exact (False_rect _ (silent_outside _ _ _ _ _ Clear A RW (proj2 (listed_in _ _) Held))).
 Qed.
 
-Theorem stays_first_prefix : stays <-> forall i a n z,
-  @excludes (FirstPrefix z) i a n (launched i (symbol i)).
+Theorem stays_first_prefix {refs : reference_policy} : stays <-> forall i a n z,
+  @excludes refs (FirstPrefix z) i a n (launched i (symbol i)).
 Proof.
   rewrite stays_access, client_targets. split.
   - intros Safe i a n z G sigma (Check & Ow & Fit & _ & _ & _ & m & _ & Tail).
@@ -248,7 +249,7 @@ Proof.
     + exists m. exact (conj (le_n _) Path).
 Qed.
 
-Lemma pending_later : forall z i a n G sigma x, @pending (FirstPrefix z) i a n G sigma x ->
+Lemma pending_later {refs : reference_policy} : forall z i a n G sigma x, @pending refs (FirstPrefix z) i a n G sigma x ->
   O.later (world_at (G,(sigma,x))) (world_at z).
 Proof.
   intros * (Check & Ow & _ & _ & Run & _ & m & _ & Tail).
@@ -256,7 +257,7 @@ Proof.
   exact (proj2 (suffix_later _ _ _ Check Ow Walk Run)).
 Qed.
 
-Lemma checked_before : forall z i a n G sigma x, @pending (FirstPrefix z) i a n G sigma x ->
+Lemma checked_before {refs : reference_policy} : forall z i a n G sigma x, @pending refs (FirstPrefix z) i a n G sigma x ->
   ~ access_at i a (G,(sigma,x)) -> checked_client i G (sigma,x).
 Proof.
   intros * (_ & _ & _ & _ & _ & _ & [|m] & _ & Tail) Outside.

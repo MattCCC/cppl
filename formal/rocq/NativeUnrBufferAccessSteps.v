@@ -16,6 +16,7 @@ Local Abbreviation enter := (NativeUnrHost.entered captured).
 Local Abbreviation open := (NativeUnrHost.opened captured).
 
 Section Commands.
+Context {refs : reference_policy}.
 Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a n : nat.

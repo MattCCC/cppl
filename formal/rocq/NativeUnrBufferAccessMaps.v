@@ -20,6 +20,7 @@ Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 
 Section Maps.
+Context {refs : reference_policy}.
 Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a n : nat.
@@ -483,12 +484,12 @@ Proof.
   exact (False_rect _ (Nat.nle_succ_0 _ (proj2 (Nat.succ_le_mono _ _) Short))).
 Qed.
 
-Theorem library_dispatch_result : forall z i a n name r args,
-  @comparisons (FirstPrefix z) i a n ->
+Theorem library_dispatch_result {refs : reference_policy} : forall z i a n name r args,
+  @comparisons refs (FirstPrefix z) i a n ->
   permitted_result i a r -> Forall (permitted_result i a) args ->
   (name = "find" -> List.length args <= 1) ->
   (mutable_method name = true -> write_target i a r) ->
-  @delivers (FirstPrefix z) i a n _ (Text.library_method kernel_layout (functors kernel_tables)
+  @delivers refs (FirstPrefix z) i a n _ (Text.library_method kernel_layout (functors kernel_tables)
     name r args) (permitted_result i a).
 Proof.
   intros * Calls Good All Short Right.

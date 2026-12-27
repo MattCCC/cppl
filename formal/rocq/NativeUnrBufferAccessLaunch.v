@@ -51,6 +51,7 @@ Proof.
 Qed.
 
 Section Handles.
+Context {refs : reference_policy}.
 Variable z : O.ghost * drawing.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.
@@ -126,7 +127,7 @@ Proof.
 Qed.
 End Handles.
 
-Theorem stays_body : stays <-> forall z i a n, checking i -> owed i ->
+Theorem stays_body {refs : reference_policy} : stays <-> forall z i a n, checking i -> owed i ->
   NativeUnrKernelMembers.fit (NativeUnrTarget.environment i) -> next (store_at i) <= a -> public_body z i a n.
 Proof.
   split.

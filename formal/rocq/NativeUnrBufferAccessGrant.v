@@ -25,6 +25,7 @@ Definition handle i z p :=
   O.whole p /\ visible i p /\ In (root p) (O.held (world_at z)).
 
 Section Grant.
+Context {refs : reference_policy}.
 Variable z : O.ghost * drawing.
 #[local] Instance selected : prefix_kind := FirstPrefix z.
 Variable i : invocation.

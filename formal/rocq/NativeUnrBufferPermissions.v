@@ -61,15 +61,27 @@ Proof.
 Qed.
 End Store.
 
+(* A reference member is distinct from a pointer or an iterator.
+   Both policies admit arbitrary read-only interior aliases through
+   ordinary glvalues. The second tracks separation at the creation
+   of a stored reference, so it can also support mutation via that field. *)
+Inductive reference_policy := ReadMembers | SeparateMembers.
+Existing Class reference_policy.
+#[global] Instance default_references : reference_policy | 100 := ReadMembers.
+
 Section Root.
+Context {refs : reference_policy}.
 Variable i : invocation.
 Variable a : nat.
 
 Definition read_place p := visible i p /\ (O.whole p -> root p <> a).
 Definition write_place p := visible i p /\ root p <> a.
+Definition member_place p :=
+  match refs with ReadMembers => read_place p | SeparateMembers => write_place p end.
 Definition permitted_node v :=
   match v with
-  | VPtr (Some p) | VRef p | VIter p _ => read_place p
+  | VPtr (Some p) | VIter p _ => read_place p
+  | VRef p => member_place p
   | VSpan p _ _ => visible i p
   | _ => True
   end.
@@ -85,6 +97,8 @@ Qed.
 Lemma writable_read : forall p, write_place p -> read_place p.
 Proof. intros p [Seen Other]. exact (conj Seen (fun _ => Other)). Qed.
 
+Lemma member_read : forall p, member_place p -> read_place p.
+Proof. unfold member_place. destruct refs; [intros; assumption|apply writable_read]. Qed.
 Lemma projected_read : forall p q, read_place p -> projects p q -> read_place q.
 Proof.
   intros p q [Seen Other] Projection. split; [exact (visible_part i p q Projection Seen)|].
@@ -105,7 +119,7 @@ Qed.
 Lemma permitted_projection : forall v p, permitted_node v -> reads_link v p -> read_place p.
 Proof.
   intros v p Good Link. destruct v; try contradiction;
-    try solve [eapply projected_read; [exact Good|exact Link]].
+    try solve [eapply projected_read; [first [exact Good|apply member_read; exact Good]|exact Link]].
   - match goal with q : option place |- _ => destruct q; [|contradiction] end.
     eapply projected_read; [exact Good|exact Link].
   - destruct Link as [Part Inner]. split; [eapply visible_part; [exact Part|exact Good]|].

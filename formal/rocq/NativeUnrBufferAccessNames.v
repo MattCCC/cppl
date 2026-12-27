@@ -39,6 +39,7 @@ Lemma static_values : without_links kernel_constants = true /\
 Proof. vm_compute. now split. Qed.
 
 Section Handles.
+Context {refs : reference_policy}.
 Variable z : O.ghost * drawing.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.

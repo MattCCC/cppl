@@ -18,6 +18,7 @@ Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 
 Section Programs.
+Context {refs : reference_policy}.
 Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a n : nat.

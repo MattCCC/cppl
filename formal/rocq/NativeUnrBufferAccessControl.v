@@ -16,6 +16,7 @@ Local Abbreviation enter := (NativeUnrHost.entered captured).
 Local Abbreviation open := (NativeUnrHost.opened captured).
 
 Section Frames.
+Context {refs : reference_policy}.
 Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a n : nat.
@@ -118,7 +119,7 @@ Proof.
 Qed.
 End Frames.
 
-Theorem protect_loop {focus : prefix_kind} : forall i a n K turn k,
+Theorem protect_loop {refs : reference_policy} {focus : prefix_kind} : forall i a n K turn k,
   (forall m, m <= n -> protects i a m (Turns turn k :: K) (Turn None) ->
     protects i a m (Turns turn k :: K) turn) ->
   protects i a n K (Loop turn k).

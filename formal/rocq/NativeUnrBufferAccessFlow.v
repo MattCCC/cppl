@@ -34,6 +34,7 @@ Module Survey := NativeUnrMarksSurvey.
 Module Args := NativeUnrArgumentPositions.
 
 Section Control.
+Context {refs : reference_policy}.
 Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a n : nat.

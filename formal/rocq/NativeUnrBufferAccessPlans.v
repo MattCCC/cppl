@@ -64,6 +64,7 @@ Proof.
 Qed.
 
 Section Handles.
+Context {refs : reference_policy}.
 Variable z : O.ghost * drawing.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.
@@ -220,6 +221,7 @@ Qed.
 End Handles.
 
 Section Calls.
+Context {refs : reference_policy}.
 Variable z : O.ghost * drawing.
 #[local] Instance call_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.

@@ -24,6 +24,7 @@ Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
 Section Members.
+Context {refs : reference_policy}.
 Variable z : O.ghost * drawing.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.

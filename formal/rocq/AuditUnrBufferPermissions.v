@@ -4,6 +4,7 @@ Print Assumptions NativeUnrBufferPermissions.initial_permissions
   NativeUnrBufferPermissions.preserve_permissions
   NativeUnrBufferPermissions.permit_plain
   NativeUnrBufferPermissions.writable_read
+  NativeUnrBufferPermissions.member_read
   NativeUnrBufferPermissions.projected_read
   NativeUnrBufferPermissions.write_projection
   NativeUnrBufferPermissions.part_read

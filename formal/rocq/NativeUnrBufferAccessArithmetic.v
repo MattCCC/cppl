@@ -21,6 +21,7 @@ Module Fuel := NativeUnrBufferFuel.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
 
 Section Operators.
+Context {refs : reference_policy}.
 Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a n : nat.
