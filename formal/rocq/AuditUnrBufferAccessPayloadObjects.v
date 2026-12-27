@@ -1,0 +1,23 @@
+From CppL Require NativeUnrBufferAccessPayloadObjects.
+Print Assumptions NativeUnrBufferAccessPayloadObjects.existential_program
+  NativeUnrBufferAccessPayloadObjects.equality_program
+  NativeUnrBufferAccessPayloadObjects.box_program
+  NativeUnrBufferAccessPayloadObjects.distinct_cell
+  NativeUnrBufferAccessPayloadObjects.front_cell
+  NativeUnrBufferAccessPayloadObjects.lower_cell
+  NativeUnrBufferAccessPayloadObjects.assign_lower
+  NativeUnrBufferAccessPayloadObjects.third_cell
+  NativeUnrBufferAccessPayloadObjects.assign_third
+  NativeUnrBufferAccessPayloadObjects.class_identity
+  NativeUnrBufferAccessPayloadObjects.object_local
+  NativeUnrBufferAccessPayloadObjects.variant_local
+  NativeUnrBufferAccessPayloadObjects.box_local
+  NativeUnrBufferAccessPayloadObjects.heap_object
+  NativeUnrBufferAccessPayloadObjects.heap_input
+  NativeUnrBufferAccessPayloadObjects.heap_write
+  NativeUnrBufferAccessPayloadObjects.heap_moving
+  NativeUnrBufferAccessPayloadObjects.heap_memory
+  NativeUnrBufferAccessPayloadObjects.heap_end
+  NativeUnrBufferAccessPayloadObjects.heap_box
+  NativeUnrBufferAccessPayloadObjects.heap_exists
+  NativeUnrBufferAccessPayloadObjects.heap_equality.
