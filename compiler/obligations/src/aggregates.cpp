@@ -7,6 +7,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
+#include "cppl/vir/structure.hpp"
 #include "cppl/vir/types.hpp"
 #include "lowering.hpp"
 
@@ -76,7 +77,9 @@ std::expected<void, Failure> leaf_equations(const vir::Expr& aggregate, const ke
     const source::SourceLocation& location = aggregate.provenance.range.begin;
     const auto& members = std::get<vir::Aggregate>(aggregate.node).operands;
     const auto& signature = std::get<kernel::ValueType>(domain.node).projections;
-    if (members.size() != signature.size()) {
+    // The local address witness participates in evaluation and identity,
+    // but only the first operand describes a pointer projection.
+    if (members.size() != signature.size() && (signature.size() != 1 || !vir::addressed_local(aggregate))) {
         return fail("an assembled struct value has " + std::to_string(members.size()) + " values for " +
                         std::to_string(signature.size()) + " members",
                     location);

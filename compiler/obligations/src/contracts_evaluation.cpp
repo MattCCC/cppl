@@ -16,6 +16,7 @@
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
+#include "cppl/vir/structure.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
 #include "exact_counts.hpp"
@@ -70,11 +71,12 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
         }
         const std::string kind = vir::describe(required.kind);
         const vir::Expr& actual = call.arguments[position];
+        const auto* address = vir::addressed_local(actual);
         // SPEC: VERIFIED-046. A literal pointer argument carries no grant.
         // For a guarded one-object requirement prove the guard inactive
         // using the projection of this very argument. Other requirements
         // of the same call still stand, including strict ones on this slot.
-        if (required.nullable && required.extent.empty() &&
+        if (required.nullable && required.extent.empty() && !address &&
             actual.type.representation.kind == source::RepresentationKind::Pointer &&
             std::holds_alternative<vir::Aggregate>(actual.node)) {
             const auto domain = core_type(actual.type);
@@ -98,9 +100,25 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
         // STDMODEL-017). A data pointer designates as many elements as the
         // container has; a span designates its own extent.
         bool certified = false;
+        std::optional<vir::Capability> automatic;
         std::optional<kernel::Term> region;
-        if (const auto* handed = std::get_if<vir::Call>(&actual.node);
-            handed != nullptr && handed->library.has_value() && handed->arguments.size() == 1) {
+        if (address) {
+            // VERIFIED-037. The bridge established a direct address of
+            // a live immutable object. Check its exact binding here.
+            const auto binding = scope.locals.find(address->place.root.id);
+            const auto& object = std::get<vir::Aggregate>(actual.node).operands.back();
+            if (required.kind != vir::CapabilityKind::Readable || binding == scope.locals.end() ||
+                binding->second->version != address->version || binding->second->place != address->place ||
+                binding->second->declared != object.type)
+                return fail("a local address requires the current readable object", location);
+            auto& permission = automatic.emplace();
+            permission.origin = vir::CapabilityOrigin::Semantics;
+            permission.kind = vir::CapabilityKind::Readable;
+            permission.place = address->place;
+            permission.location = actual.provenance.range.begin;
+            certified = true;
+        } else if (const auto* handed = std::get_if<vir::Call>(&actual.node);
+                   handed != nullptr && handed->library.has_value() && handed->arguments.size() == 1) {
             const vir::Expr& container = handed->arguments.front();
             if (handed->library->operation == source::LibraryOperation::ViewOf) {
                 // A qualification conversion preserves a parameter's
@@ -151,7 +169,7 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
                             std::to_string(scope.unsafe->line) + ": what that block did to the storage was not checked",
                         location);
         }
-        const vir::Capability* holding = nullptr;
+        const vir::Capability* holding = automatic ? &*automatic : nullptr;
         if (!certified) {
             // A capability the caller holds only where its pointer is not null
             // meets only one the callee owes under the same condition: this

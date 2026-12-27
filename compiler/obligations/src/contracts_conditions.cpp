@@ -311,6 +311,8 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
             scope.opaque.contains(unknown->version))
             return fail("malformed mutation version", location);
         scope.opaque.emplace(unknown->version, scope.binders.size());
+        if (unknown->place.root.kind == vir::PlaceRoot::Kind::Local)
+            scope.locals.erase(unknown->place.root.id);
         name_unknown(scope, unknown->place, unknown->version, location);
         scope.binders.push_back(*type);
         scope.events.emplace_back(*type);
@@ -396,6 +398,12 @@ std::expected<void, Failure> Conditions::walk(const vir::Expr& expression, Scope
                  bound->operands[0].provenance.range, **required);
         }
         scope.versions.emplace(bound->version, &bound->operands[0]);
+        if (bound->place.root.kind == vir::PlaceRoot::Kind::Local) {
+            if (bound->place.path.empty() && bound->declared.is_integer())
+                scope.locals.insert_or_assign(bound->place.root.id, bound);
+            else
+                scope.locals.erase(bound->place.root.id);
+        }
         return walk(bound->operands[1], std::move(scope), loops);
     }
 

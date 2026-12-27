@@ -2,6 +2,7 @@
 // and carries provenance on every node (ARCHITECTURE.md 17).
 
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/testing/test.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
@@ -87,6 +88,40 @@ bool valid(const Expr& expression) {
 }
 
 } // namespace
+
+// SPEC: VERIFIED-037. The storage witness is distinct from nullness.
+CPPL_TEST(vir_local_address_requires_a_direct_place_and_nonnull_projection) {
+    auto pointer = Type::value();
+    pointer.representation.kind = cppl::source::RepresentationKind::Pointer;
+    std::get<v::ValueType>(pointer.node).projections.push_back(Type::boolean());
+    const auto flag = value(Type::boolean(), IntLiteral{0});
+    const auto integer = Type::integer(32, false);
+    v::Place local;
+    local.root.id = 3;
+    const auto address = [&] {
+        return value(pointer, v::Aggregate{{flag, value(integer, v::PlaceRef{5, local})}});
+    };
+    const auto good = address();
+    CPPL_CHECK(valid(good));
+    const auto* witness = v::addressed_local(good);
+    CPPL_CHECK(witness != nullptr);
+    CPPL_CHECK(witness->version == 5);
+    CPPL_CHECK(witness->place == local);
+    CPPL_CHECK(!v::addressed_local(value(pointer, v::Aggregate{{flag}})));
+    CPPL_CHECK(!valid(value(pointer, v::Aggregate{{flag, parameter(0, "x", 1)}})));
+    CPPL_CHECK(!valid(value(pointer, v::Aggregate{{test_value(), value(integer, v::PlaceRef{5, local})}})));
+    CPPL_CHECK(!valid(value(pointer, v::Aggregate{{value(integer, v::PlaceRef{5, local}), flag}})));
+    local.root.kind = v::PlaceRoot::Kind::Parameter;
+    CPPL_CHECK(!valid(address()));
+    local.root.kind = v::PlaceRoot::Kind::Deref;
+    CPPL_CHECK(!valid(address()));
+    local.root.kind = v::PlaceRoot::Kind::Local;
+    local.root.version = 2;
+    CPPL_CHECK(!valid(address()));
+    local.root.version = 0;
+    local.path.emplace_back();
+    CPPL_CHECK(!valid(address()));
+}
 
 // SPEC: VERIFIED-001, ARITH-005, ARITH-006, FLOAT-002.
 CPPL_TEST(vir_checks_operand_and_type_shapes_in_nested_values) {

@@ -14,6 +14,7 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
+#include "cppl/vir/structure.hpp"
 #include "cppl/vir/types.hpp"
 #include "lowering.hpp"
 #include "math_collections.hpp"
@@ -286,6 +287,10 @@ inline std::size_t capability_counts(const Declarations& declarations, const vir
         if (!required.extent.empty())
             count += count_conditions(required.extent.front(), declarations);
         const auto& actual = call.arguments[required.place.root.id];
+        if (vir::addressed_local(actual)) {
+            ++count; // VERIFIED-037. The available extent is one.
+            continue;
+        }
         if (required.nullable && required.extent.empty() &&
             actual.type.representation.kind == source::RepresentationKind::Pointer &&
             std::holds_alternative<vir::Aggregate>(actual.node)) {
