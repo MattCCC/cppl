@@ -161,16 +161,28 @@ Qed.
 
 Definition no_receiver f := String.eqb (fn_class f) "" || fn_static f.
 
+Lemma free_binding : forall f args, no_receiver f = true ->
+  (fn_body f = None -> checked (entry 0%N f args) (function_result f)) ->
+  (forall s kind, fn_body f = Some s -> declared_kind f = Some kind ->
+    checked (run_plain f kind s [] args) (kind_result i a kind)) ->
+  checked (entry 0%N f args) (function_result f).
+Proof.
+  intros * Free Empty Body.
+  destruct (fn_body f) as [s|] eqn:Source; [|exact (Empty eq_refl)].
+  unfold Text.run_function, function_result, declared_kind. rewrite Source.
+  destruct (kind_of _ _ _) as [kind|] eqn:Kind; [|apply unbound_result, fault_result].
+  apply noexcept_result. unfold no_receiver in Free. rewrite Free.
+  exact (Body s kind eq_refl Kind).
+Qed.
+
 Theorem free_entry : forall j f args needs, kernel_function j = Some f ->
   j <> 320%positive -> j <> 321%positive -> no_receiver f = true ->
   Forall gives args -> requested needs f args -> body_at needs f [] ->
   checked (entry 0%N f args) (function_result f).
 Proof.
   intros * Found X Y Free Values Args Body.
-  destruct (fn_body f) as [s|] eqn:Source; [|exact (missing_body _ _ _ Found Source Values)].
-  unfold Text.run_function, function_result, declared_kind. rewrite Source.
-  destruct (kind_of _ _ _) as [kind|] eqn:Kind; [|apply unbound_result, fault_result].
-  apply noexcept_result. unfold no_receiver in Free. rewrite Free.
+  apply free_binding; [exact Free|intro E; exact (missing_body _ _ _ Found E Values)|].
+  intros s kind Source Kind.
   exact (plain_parameters _ _ _ _ _ _ _ Found X Y Source Kind (parameters_empty _ _ _ _) Args Body).
 Qed.
 

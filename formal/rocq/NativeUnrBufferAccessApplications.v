@@ -119,6 +119,22 @@ Definition operands_at needs f sc env es :=
   forall d e, nth_error (call_arguments env es) d = Some e ->
     runs (evaluated sc env e) (supplied_at needs f d).
 
+Theorem application_binding : forall sc env j f es needs, kernel_function j = Some f ->
+  W.transfers sc j es = false -> forallb (W.expression sc) es = true ->
+  operands_at needs f sc env es ->
+  (forall m, m < n -> forall rs, Forall gives rs -> required needs f rs ->
+    bound_result i a m (Text.run_function kernel_names kernel_global kernel_layout
+      kernel_tables marks 0%N f rs) (conforms f)) ->
+  runs (evaluated sc env (ECall (EFunction j) es)) (returns (ECall (EFunction j) es)).
+Proof.
+  intros * Found Ordinary Plain Each Resume.
+  rewrite (proj1 (result_of_call _ _ _ _ es Found)). unfold evaluated. cbn [Text.eval].
+  rewrite (plain_code _ _ _ _ Plain). eapply positioned_actuals; [exact Each|].
+  intros rs _ All. destruct (supply _ _ _ All) as [Values Targets].
+  apply (shorter_entry z i a n _ _ _ _ Found). intros m Less.
+  exact (Resume m Less rs Values Targets).
+Qed.
+
 Theorem free_application : forall sc env j f es needs, kernel_function j = Some f ->
   W.transfers sc j es = false -> forallb (W.expression sc) es = true ->
   no_receiver f = true \/ fn_body f = None ->
@@ -126,12 +142,11 @@ Theorem free_application : forall sc env j f es needs, kernel_function j = Some 
   runs (evaluated sc env (ECall (EFunction j) es)) (returns (ECall (EFunction j) es)).
 Proof.
   intros * Found Ordinary Plain Free Each Resume.
-  unfold W.transfers in Ordinary. apply orb_false_iff in Ordinary as [Index _].
+  pose proof Ordinary as PlainCall. unfold W.transfers in Ordinary.
+  apply orb_false_iff in Ordinary as [Index _].
   destruct (ordinary_indices j (proj2 (negb_true_iff _) Index)) as [X Y].
-  rewrite (proj1 (result_of_call _ _ _ _ es Found)). unfold evaluated. cbn [Text.eval].
-  rewrite (plain_code _ _ _ _ Plain). eapply positioned_actuals; [exact Each|].
-  intros rs _ All. destruct (supply _ _ _ All) as [Values Targets].
-  apply (shorter_entry z i a n _ _ _ _ Found). intros m Less.
+  eapply application_binding; [exact Found|exact PlainCall|exact Plain|exact Each|].
+  intros m Less rs Values Targets.
   destruct Free as [Free|Empty].
   - exact (free_entry z i a m _ _ _ _ Found X Y Free Values Targets (Resume m Less)).
   - exact (missing_body z i a m _ _ _ Found Empty Values).

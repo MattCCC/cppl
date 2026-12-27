@@ -5,6 +5,7 @@ Print Assumptions NativeUnrBufferAccessEntry.result_of_call
   NativeUnrBufferAccessEntry.missing_body
   NativeUnrBufferAccessEntry.plain_scope
   NativeUnrBufferAccessEntry.plain_parameters
+  NativeUnrBufferAccessEntry.free_binding
   NativeUnrBufferAccessEntry.free_entry
   NativeUnrBufferAccessEntry.borrowed_parameters
   NativeUnrBufferAccessEntry.receiver_entry.

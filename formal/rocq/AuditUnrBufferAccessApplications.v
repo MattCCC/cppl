@@ -3,6 +3,7 @@ Print Assumptions NativeUnrBufferAccessApplications.known_entries
   NativeUnrBufferAccessApplications.captured_entry
   NativeUnrBufferAccessApplications.ordinary_indices
   NativeUnrBufferAccessApplications.supply
+  NativeUnrBufferAccessApplications.application_binding
   NativeUnrBufferAccessApplications.free_application
   NativeUnrBufferAccessApplications.check_object
   NativeUnrBufferAccessApplications.object_borrow
