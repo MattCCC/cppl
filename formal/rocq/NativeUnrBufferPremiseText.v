@@ -6,7 +6,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeCxxMachine NativeCxxSemantics NativeCxxOperands NativeKernelProgram NativeKernelEncoding
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrArgumentPositions
   NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferPrograms NativeUnrBufferDispatch.
-From CppL Require NativeUnrRun NativeUnrSource NativeUnrLibrary.
+From CppL Require NativeKernelBoxes NativeUnrRun NativeUnrSource NativeUnrLibrary.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -110,44 +110,94 @@ Variable guard : requirement.
 Local Instance focus : traversal := TraceAt seen public guard.
 Local Instance record : monitor := BeforeEvidence.
 
-Lemma initial_read : forall sc env e K h p k (address : NativeCxxLogic.heap -> option place),
-  source_named env e -> evaluated sc env e h = Load p k ->
-  (forall M b, source_box env e M b <-> address M = Some b) ->
-  (forall r, operand_origin seen env sc e r -> scoped K closed (h r)) ->
-  ((forall r, scoped K closed (h r)) -> scoped K closed (Load p k)) ->
-  (forall M b w v, address M = Some b -> fetch M b = Some (box w) -> fetch M p = Some v ->
-    forall cl, lookup (root b) M = Some cl ->
-      scoped K closed (h (RLoc (extend (generation cl) (NativeCxxValue.member b F_own) POwn))) ->
-      projecting K M (k v)) ->
-  scoped K closed (Load p k).
+Lemma empty_cases : forall M b,
+  fetch M b = Some NativeKernelBoxes.empty_box \/ fetch M b <> Some NativeKernelBoxes.empty_box.
 Proof.
-  intros * Named Eval Lens Continue Normal Correct v s At Look.
-  assert (Origin : forall r, (forall b, address (memory s) = Some b -> opens_box (memory s) b r) ->
-    scoped K closed (h r)).
-  { intros r Result. apply Continue. split; [exact Named|]. exists K,s,h. rewrite Eval. split; [exact At|].
-    intros b Loc. apply Result. apply Lens. exact Loc. }
-  destruct (address (memory s)) as [b|] eqn:Here.
-  2: { apply Normal; [|exact At|exact Look]. intros r. apply Origin. discriminate. }
-  destruct (box_cases (memory s) b) as [[w Box]|No].
-  2: { apply Normal; [|exact At|exact Look]. intros r. apply Origin.
-       intros a Eq z Get. injection Eq as <-. contradiction (No z Get). }
-  right. destruct (lookup (root b) (memory s)) as [cl|] eqn:Found.
-  2: { unfold fetch in Box. rewrite Found in Box. discriminate. }
-  refine (Correct _ _ _ _ Here Box Look _ Found _). apply Origin.
-  intros a Eq z Get. injection Eq as <-. exists cl. exact (conj Found eq_refl).
+  intros M b. destruct (fetch M b) as [v|]; [|right; discriminate].
+  destruct (value_same v NativeKernelBoxes.empty_box) eqn:Test.
+  - apply value_same_iff in Test. now left; subst.
+  - right. intro Eq. injection Eq as ->.
+    rewrite (proj2 (value_same_iff _ _) eq_refl) in Test. discriminate.
 Qed.
 
 Lemma project_box : forall K M p w cl h,
   fetch M p = Some (box w) -> lookup (root p) M = Some cl ->
   scoped K closed (h (RLoc (extend (generation cl) (NativeCxxValue.member p F_own) POwn))) ->
   projecting K M (Invoke 15 [RLoc p] h).
-Proof. intros. split; [reflexivity|]. exists p,w,cl. split; [reflexivity|auto]. Qed.
+Proof. intros. split; [reflexivity|]. left. exists p,w,cl. split; [reflexivity|auto]. Qed.
+
+Definition after_subject b w h :=
+  match Text.dereference (stars kernel_tables) (RLoc b) h with
+  | Load _ k => k w
+  | c => c end.
+
+Lemma project_part : forall K M b w h,
+  fetch M b = Some w -> plain_subject w = true ->
+  (forall gen st, scoped K closed (h (RLoc (extend gen b st)))) ->
+  projecting K M (after_subject b w h).
+Proof.
+  intros * Read Plain Finish.
+  destruct w; cbn [plain_subject] in Plain; try discriminate Plain.
+  all: try solve [eexists; split; [exact Read|exact I]].
+  { apply negb_true_iff in Plain.
+    unfold after_subject,Text.dereference,L.sequel,L.read,L.load.
+    change (stars kernel_tables) with [(C_Box,15%positive)].
+    cbn [for_class]. rewrite Plain. exact I. }
+  all: first [destruct o|destruct good|destruct p]; try discriminate Plain.
+  all: eexists; split; [exact Read|].
+  all: first [exact I|intros cl Found Current;
+    first [exact (Finish (generation cl) PSome)|exact (Finish (generation cl) POwn)]].
+Qed.
+
+Lemma initial_read : forall sc env e K h p k (address : NativeCxxLogic.heap -> option place),
+  source_named env e -> evaluated sc env e h = Load p k ->
+  (forall M b, source_box env e M b <-> address M = Some b) ->
+  (forall r, protected_origin seen env sc e r -> scoped K closed (h r)) ->
+  ((forall r, scoped K closed (h r)) -> scoped K closed (Load p k)) ->
+  (forall M b w v, address M = Some b -> fetch M b = Some w ->
+    fetch M p = Some v -> projecting K M (after_subject b w h) -> projecting K M (k v)) ->
+  scoped K closed (Load p k).
+Proof.
+  intros * Named Eval Lens Continue Normal Correct v s At Look.
+  assert (Origin : forall r, (forall b, address (memory s) = Some b ->
+    opens_box (memory s) b r /\ fetch (memory s) b <> Some NativeKernelBoxes.empty_box /\
+    opens_part (memory s) b r) ->
+    scoped K closed (h r)).
+  { intros r Result. apply Continue. split; [exact Named|]. exists K,s,h. rewrite Eval. split; [exact At|].
+    split; [|split]; intros b Loc; apply Result; apply Lens; exact Loc. }
+  destruct (address (memory s)) as [b|] eqn:Here.
+  2: { apply Normal; [|exact At|exact Look]. intros r. apply Origin. discriminate. }
+  destruct (empty_cases (memory s) b) as [Empty|Nonempty].
+  { right. refine (Correct _ _ _ _ Here Empty Look _).
+    split; [reflexivity|]. right. exists b. exact (conj eq_refl Empty). }
+  destruct (box_cases (memory s) b) as [[w Box]|No].
+  2: { destruct (fetch (memory s) b) as [w|] eqn:Read.
+       - destruct (plain_subject w) eqn:Plain.
+         + right. refine (Correct _ _ _ _ Here Read Look (project_part _ _ _ _ _ Read Plain _)).
+           intros gen st. apply Origin. intros a Eq. injection Eq as <-.
+           split; [intros z Get; rewrite Read in Get; contradiction (No z Get)|].
+           split; [rewrite Read; exact Nonempty|]. intros. exists gen,st. reflexivity.
+         + apply Normal; [|exact At|exact Look]. intros r. apply Origin. intros a Eq. injection Eq as <-.
+           split; [intros z Get; rewrite Read in Get; contradiction (No z Get)|].
+           split; [rewrite Read; exact Nonempty|]. intros z Get. rewrite Read in Get.
+           injection Get as <-. rewrite Plain. discriminate.
+       - apply Normal; [|exact At|exact Look]. intros r. apply Origin. intros a Eq. injection Eq as <-.
+         rewrite Read. split; [intros z Get; rewrite Read in Get; discriminate|].
+         split; [discriminate|]. intros z Get. rewrite Read in Get. discriminate. }
+  right. destruct (lookup (root b) (memory s)) as [cl|] eqn:Found.
+  2: { unfold fetch in Box. rewrite Found in Box. discriminate. }
+  refine (Correct _ _ _ _ Here Box Look _).
+  apply (project_box _ _ _ w cl _ Box Found). apply Origin.
+  intros a Eq. injection Eq as <-. split.
+  - intros z Get. exists cl. exact (conj Found eq_refl).
+  - split; [exact Nonempty|]. intros z Get. rewrite Box in Get. injection Get as <-. discriminate.
+Qed.
 
 Definition from_fact := EUn UDeref (EMember (EId "fact" []) "evidence").
 
 Lemma fact_operand : forall sc env K h,
   respects (evaluated sc env from_fact) ->
-  (forall r, operand_origin seen env sc from_fact r -> scoped K closed (h r)) ->
+  (forall r, protected_origin seen env sc from_fact r -> scoped K closed (h r)) ->
   scoped K closed (evaluated sc env from_fact h).
 Proof.
   intros * Eval Continue.
@@ -164,9 +214,9 @@ Proof.
       * intros (p & B & ->). rewrite (binding_at_most _ _ _ _ B Bound). reflexivity.
       * intro Eq. injection Eq as <-. exists a. auto.
     + intro Done. rewrite <- Read. exact (Eval _ _ Done).
-    + intros M b w v Eq Box AtB cl Found Result.
+    + intros M b w v Eq Box AtB Result.
       injection Eq as <-. rewrite Box in AtB. injection AtB as <-.
-      exact (project_box K M _ w cl h Box Found Result).
+      exact Result.
   - unfold evaluated, from_fact. cbn [Text.eval]. rewrite At. exact I.
   - unfold evaluated, from_fact. cbn [Text.eval]. rewrite At.
     destruct v; try discriminate Plain; try exact I.
@@ -189,7 +239,7 @@ Lemma rule_operand : forall sc env x f g K h,
   argument_name x = true -> member_of f (reference_fields kernel_tables) = false ->
   intern kernel_names f = Some g ->
   respects (evaluated sc env (from_pointer x f)) ->
-  (forall r, operand_origin seen env sc (from_pointer x f) r -> scoped K closed (h r)) ->
+  (forall r, protected_origin seen env sc (from_pointer x f) r -> scoped K closed (h r)) ->
   scoped K closed (evaluated sc env (from_pointer x f) h).
 Proof.
   intros * Name Plain Field Eval Continue.
@@ -212,12 +262,12 @@ Proof.
         match goal with o : option place |- _ => destruct o as [p|]; [|discriminate Eq] end.
         injection Eq as <-. exists a,p,g. exact (conj Bound (conj Get (conj Field eq_refl))).
     + intro Done. rewrite <- Read. exact (Eval _ _ Done).
-    + intros M b w v Eq Box AtB cl Found Result.
+    + intros M b w v Eq Box AtB Result.
       unfold field_address in Eq. rewrite AtB in Eq.
       destruct v; try discriminate Eq. match goal with o : option place |- _ => destruct o; [|discriminate Eq] end.
       injection Eq as <-.
       eexists. split; [exact AtB|]. eexists. split; [exact Box|].
-      exact (project_box K M _ w cl h Box Found Result).
+      exact Result.
   - unfold evaluated, from_pointer. cbn [Text.eval]. rewrite Token,Iter,Field,Plain,At. exact I.
   - unfold evaluated, from_pointer. cbn [Text.eval]. rewrite Token,Iter,Field,Plain,At.
     destruct v; try discriminate Scalar; try exact I.
@@ -227,7 +277,7 @@ Qed.
 
 Lemma recursive_operand : forall sc env e K h, argument_form e = true ->
   respects (evaluated sc env e) ->
-  (forall r, operand_origin seen env sc e r -> scoped K closed (h r)) ->
+  (forall r, protected_origin seen env sc e r -> scoped K closed (h r)) ->
   scoped K closed (evaluated sc env e h).
 Proof.
   intros * Site.
@@ -242,7 +292,7 @@ Proof.
 Qed.
 
 Lemma recursive_invoke : forall code args K h,
-  traced_argument guard seen public args -> (forall r, scoped K closed (h r)) ->
+  recorded_argument guard seen public args -> (forall r, scoped K closed (h r)) ->
   scoped K closed (Invoke (variant (mk_limit marks) 321 code) args h).
 Proof.
   intros * Result Next.
@@ -264,7 +314,7 @@ Proof.
   intros sc env es Test Origin All K k Ret.
   destruct es as [|a [|b [|c [|d [|pf [|f [|g [|x xs]]]]]]]]; try discriminate Test.
   unfold evaluated. cbn [Text.eval].
-  apply (source_position _ (scoped K closed) 4 (operand_origin seen env sc pf)
+  apply (source_position _ (scoped K closed) 4 (protected_origin seen env sc pf)
     _ _ _ _ _ _ I (fun _ H => H) (fun _ H => H)).
   - intros e Here h Next. exact (proj1 (Forall_forall _ _) All e Here _ h Next).
   - intros e Hit h Next. injection Hit as <-.
@@ -274,7 +324,7 @@ Proof.
     specialize (Origin pf eq_refl).
     destruct guard; intros Full r Here; right; exists sc,env,pf.
     + exact (conj Test (conj Origin (Result Full _ Here))).
-    + exact (conj Test (Result Full _ Here)).
+    + exact (conj Test (forget_protection _ _ _ _ _ (Result Full _ Here))).
 Qed.
 
 End Call.

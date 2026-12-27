@@ -11,7 +11,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrBufferExpressions NativeUnrBufferStatements NativeUnrBufferClosures
   NativeUnrBufferPublicOperand NativeUnrBufferLexical NativeUnrBufferLexicalScope NativeUnrBufferLinks NativeUnrBufferCountOrigin
   NativeUnrBufferDefinitions NativeObligations NativeUnrEntry.
-From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeUnrCalls NativeUnrRunWithin
+From CppL Require NativeKernelBoxes NativeUnrRun NativeUnrLibrary NativeUnrSource NativeUnrCalls NativeUnrRunWithin
   NativeUnrBufferOrigins NativeUnrBufferSelector NativeUnrBufferPremise NativeUnrBufferPremiseText
   NativeUnrBufferEvidence NativeUnrBufferFields NativeUnrBufferSelected KernelEntry.
 Import ListNotations.
@@ -70,6 +70,27 @@ Proof.
   do 3 (eapply Next; [exact I|intros; cbn [NativeUnrMachine.step perform]; rewrite Field; reflexivity|]).
   eapply Next; [exact I|intros; cbn [NativeUnrMachine.step perform NativeCxxValue.member root]; rewrite Here, Live; reflexivity|].
   do 2 (eapply Next; [exact I|intros; reflexivity|]).
+  apply Present.
+Qed.
+
+(* The failed dereference leaves both the get() and operator* callers.
+   Any later call has to be justified by the surrounding frames. *)
+Lemma rapid_empty : forall p s h K,
+  fetch (memory s) p = Some NativeKernelBoxes.empty_box ->
+  rapid (Unwound InvalidBoxFailure K s) (Running (Invoke 15 [RLoc p] h) K s).
+Proof.
+  intros * Box.
+  assert (Field : fetch (memory s) (NativeCxxValue.member p F_own) = Some (VUniq None)).
+  { eapply fetch_member; [exact Box|reflexivity]. }
+  eapply Next; [reflexivity|intros; reflexivity|].
+  entered_body 15%positive p.
+  lazy -[NativeCxxValue.member NativeKernelBoxes.empty_box extend generation].
+  eapply Next; [exact I|intros; cbn [NativeUnrMachine.step perform]; rewrite Box; reflexivity|].
+  eapply Next; [reflexivity|intros; reflexivity|].
+  entered_body 18%positive p.
+  lazy -[NativeCxxValue.member NativeKernelBoxes.empty_box extend generation].
+  eapply Next; [exact I|intros; cbn [NativeUnrMachine.step perform]; rewrite Field; reflexivity|].
+  do 3 (eapply Next; [exact I|intros; reflexivity|]).
   apply Present.
 Qed.
 
@@ -147,7 +168,8 @@ Definition lexical_normal := @in_frames record focus.
 Inductive followed : config -> Prop :=
 | InCode x : lexical_normal x -> followed x
 | InOperand c K s : stacked K -> projecting K (memory s) c -> followed (Running c K s)
-| InTransit c K s x : stacked K -> scoped K closed c -> rapid (Running c K s) x -> followed x.
+| InTransit c K s x : stacked K -> scoped K closed c -> rapid (Running c K s) x -> followed x
+| InRefusal ex K s x : stacked K -> rapid (Unwound ex K s) x -> followed x.
 
 Lemma restored : forall c K s, stacked K -> framed (Running c K s) ->
   scoped K closed c -> lexical_normal (Running c K s).
@@ -191,10 +213,20 @@ Proof.
   - rewrite (Goes E pick) in Step. injection Step as _ ->. exact (InTransit _ _ _ _ Stack Code On).
 Qed.
 
+Lemma refused_transition : forall E pick x e y ex K s, seen x -> framed x ->
+  NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  stacked K -> rapid (Unwound ex K s) x -> followed y.
+Proof.
+  intros * Here Frame Step Stack Run. inversion Run as [|u ev z Outside Goes On]; subst.
+  - refine (normal_transition _ _ _ _ _ _ Here Step).
+    destruct Frame as [G [_ Rest]]. exists G. exact (conj Stack Rest).
+  - rewrite (Goes E pick) in Step. injection Step as _ ->. exact (InRefusal _ _ _ _ Stack On).
+Qed.
+
 Lemma transition : forall E pick x e y, followed x -> seen x -> framed x ->
   NativeUnrMachine.step E enter open pick x = Some (e,y) -> followed y.
 Proof.
-  intros * Mode Here Frame Step. destruct Mode as [x Code|c K s Stack Project|c K s x Stack Code Goes].
+  intros * Mode Here Frame Step. destruct Mode as [x Code|c K s Stack Project|c K s x Stack Code Goes|ex K s x Stack Refused].
   - exact (normal_transition _ _ _ _ _ Code Here Step).
   - destruct c; cbn [projecting] in Project; try contradiction.
     + destruct Project as (v & Read & Project). cbn [NativeUnrMachine.step perform] in Step.
@@ -203,26 +235,33 @@ Proof.
     + cbn [NativeUnrMachine.step perform] in Step.
       destruct (lookup (root p) (memory s)) as [cl|] eqn:Look; [|injection Step as _ <-; apply finished].
       destruct (current p cl) eqn:Live; injection Step as _ <-; [|apply finished].
-      exact (InOperand _ _ _ Stack (Project _ eq_refl Live)).
+      specialize (Project _ eq_refl Live).
+      destruct st; try exact (InOperand _ _ _ Stack Project).
+      all: apply InCode; destruct Frame as (G & [_ Rest] & _); exists G;
+        apply running_closed; [exact (conj Stack Rest)|exact Project].
     + injection Step as _ <-. apply InCode. destruct Frame as (G & [_ Rest] & _).
       eexists. eapply forget_birth. exact (declared_now G K s v k (conj Stack Rest) (Project s eq_refl Here)).
-    + destruct Project as [-> (p & w & cl & -> & Box & Found & Code)].
-      exact (rapid_transition _ _ _ _ _ _ _ _ Here Frame Step Stack Code
-        (rapid_box _ _ _ _ _ _ Box Found)).
+    + destruct Project as [-> [(p & w & cl & -> & Box & Found & Code)|(p & -> & Empty)]].
+      * exact (rapid_transition _ _ _ _ _ _ _ _ Here Frame Step Stack Code
+          (rapid_box _ _ _ _ _ _ Box Found)).
+      * exact (refused_transition _ _ _ _ _ _ _ _ Here Frame Step Stack
+          (rapid_empty _ _ _ _ Empty)).
+    + injection Step as _ <-. apply finished.
   - exact (rapid_transition _ _ _ _ _ _ _ _ Here Frame Step Stack Code Goes).
+  - exact (refused_transition _ _ _ _ _ _ _ _ Here Frame Step Stack Refused).
 Qed.
 
 Lemma destination : forall finish x, rapid finish x -> x = finish \/ before_check x.
 Proof. intros * Reach. destruct Reach; [now left|now right]. Qed.
 
-Lemma source_at : forall j args k K s, entry_number j = 321%positive ->
+Lemma source_event : forall j args k K s, entry_number j = 321%positive ->
   followed (Running (Invoke j args k) K s) -> framed (Running (Invoke j args k) K s) ->
-  traced_argument (Some (lexical seen)) seen public args.
+  recorded_argument (Some (lexical seen)) seen public args.
 Proof.
   intros j args k K s Entry Follow Frame.
-  assert (Go : lexical_normal (Running (Invoke j args k) K s) -> traced_argument (Some (lexical seen)) seen public args).
+  assert (Go : lexical_normal (Running (Invoke j args k) K s) -> recorded_argument (Some (lexical seen)) seen public args).
   { intros (G & _ & src & (_ & _ & Source & _) & _). exact (Source Entry). }
-  inversion Follow as [x H|c J t Stack Project|c J t x Stack Code Run]; subst.
+  inversion Follow as [x H|c J t Stack Project|c J t x Stack Code Run|ex J t x Stack Run]; subst.
   - exact (Go H).
   - destruct Project as [-> _].
     assert (Number : entry_number 15 = 15%positive) by (vm_compute; reflexivity).
@@ -230,6 +269,19 @@ Proof.
   - destruct (destination _ _ Run) as [Same|Outside].
     + injection Same as <- <- <-. apply Go. exact (restored _ _ _ Stack Frame Code).
     + cbn [before_check] in Outside. rewrite Entry in Outside. discriminate Outside.
+  - destruct (destination _ _ Run) as [Same|Outside]; [discriminate Same|].
+    cbn [before_check] in Outside. rewrite Entry in Outside. discriminate Outside.
+Qed.
+
+Lemma source_at : forall j args k K s, entry_number j = 321%positive ->
+  followed (Running (Invoke j args k) K s) -> framed (Running (Invoke j args k) K s) ->
+  traced_argument (Some (lexical seen)) seen public args.
+Proof.
+  intros * Number Follow Frame Len r At.
+  destruct (source_event _ _ _ _ _ Number Follow Frame Len r At)
+    as [Public|(sc & env & e & Form & Scope & Origin)].
+  - now left.
+  - right. exists sc,env,e. exact (conj Form (conj Scope (forget_protection _ _ _ _ _ Origin))).
 Qed.
 End Analysis.
 

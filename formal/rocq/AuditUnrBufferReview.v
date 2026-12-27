@@ -8,3 +8,4 @@ Print Assumptions NativeUnrBufferReview.linked_cons.
 Print Assumptions NativeUnrBufferReview.include_all.
 Print Assumptions NativeUnrBufferReview.calling_valid.
 Print Assumptions NativeUnrBufferReview.calling_map.
+Print Assumptions NativeUnrBufferReview.forget_protection.

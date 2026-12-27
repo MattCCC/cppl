@@ -4,7 +4,7 @@
 From Stdlib Require Import List String Bool ZArith.
 From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxMachine
   NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks NativeKernelEncoding.
-From CppL Require NativeUnrSource.
+From CppL Require NativeUnrSource NativeKernelBoxes.
 From CppL Require NativeUnrRun NativeCxxAllocationProgram.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -71,6 +71,37 @@ Definition traced_argument (guard : requirement) (seen : config -> Prop) (public
   | Some check => List.length args = 7 -> forall r, nth_error args 4 = Some r ->
       public r \/ exists sc env e, argument_form e = true /\ check env e /\ operand_origin seen env sc e r
   end.
+
+(* The direct dereference cases use Part, except for borrowed
+   pointers and iterators. A class object must use operator*. *)
+Definition plain_subject w :=
+  match w with
+  | VObj c _ => negb (Pos.eqb c C_Box)
+  | VPtr (Some _) | VIter _ _ => false
+  | _ => true end.
+Definition opens_part M b r :=
+  forall w, fetch M b = Some w -> plain_subject w = true ->
+    exists gen st, r = RLoc (extend gen b st).
+
+(* In the guarded traversal an empty Box transfers control to the
+   exception path. The continuation of operator* is never entered. *)
+Definition protected_origin (seen : config -> Prop) env sc e r :=
+  source_named env e /\ exists K s h, seen (Running (evaluated sc env e h) K s) /\
+    (forall b, source_box env e (memory s) b -> opens_box (memory s) b r) /\
+    (forall b, source_box env e (memory s) b -> fetch (memory s) b <> Some NativeKernelBoxes.empty_box) /\
+    (forall b, source_box env e (memory s) b -> opens_part (memory s) b r).
+Definition recorded_argument (guard : requirement) (seen : config -> Prop) (public : rv -> Prop) args :=
+  match guard with
+  | None => source_argument seen public args
+  | Some check => List.length args = 7 -> forall r, nth_error args 4 = Some r ->
+      public r \/ exists sc env e, argument_form e = true /\ check env e /\ protected_origin seen env sc e r
+  end.
+Lemma forget_protection : forall seen env sc e r,
+  protected_origin seen env sc e r -> operand_origin seen env sc e r.
+Proof.
+  intros * [Names (K & s & h & Seen & Opens & _)]. split; [exact Names|].
+  exists K,s,h. exact (conj Seen Opens).
+Qed.
 
 (* The definition entry can be checked with a smaller set of calls.
    The two original inspections retain every entry. *)
@@ -207,7 +238,7 @@ Definition call_number i := ordinary i && negb (pushing i && inspect_code) &&
 
 Definition noted i args (rest : Prop) :=
   match review with
-  | TraceAt seen public guard => (entry_number i = 321%positive -> traced_argument guard seen public args) /\
+  | TraceAt seen public guard => (entry_number i = 321%positive -> recorded_argument guard seen public args) /\
       (entry_number i <> 323%positive) /\ rest
   | _ => rest end.
 Definition calling i args (rest : Prop) :=

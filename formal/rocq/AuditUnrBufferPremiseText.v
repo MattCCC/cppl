@@ -6,6 +6,8 @@ Print Assumptions NativeUnrBufferPremiseText.table_case
   NativeUnrBufferPremiseText.variable_form
   NativeUnrBufferPremiseText.box_cases
   NativeUnrBufferPremiseText.binding_at_most
+  NativeUnrBufferPremiseText.empty_cases
+  NativeUnrBufferPremiseText.project_part
   NativeUnrBufferPremiseText.initial_read
   NativeUnrBufferPremiseText.project_box
   NativeUnrBufferPremiseText.fact_operand

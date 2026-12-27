@@ -8,7 +8,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeKernelProgram NativeUnrTarget NativeUnrMachine NativeUnrPlatforms NativeUnrHost NativeUnrEveryPlatform
   NativeUnrScope NativeUnrBufferAgreement NativeUnrBufferJoin NativeUnrKernelMembers
   NativeUnrBufferEndpoint NativeUnrBufferEnd NativeUnrBufferPush.
-From CppL Require NativeCxxLogic NativeKernelReachedTokens NativeUnrRun NativeUnrSource NativeUnrLibrary.
+From CppL Require NativeKernelBoxes NativeCxxLogic NativeKernelReachedTokens NativeUnrRun NativeUnrSource NativeUnrLibrary.
 From CppL Require Export NativeUnrBufferReview.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -194,13 +194,19 @@ with projecting (K : list frame) (M : NativeCxxLogic.heap) (c : command) {struct
   match c with
   | Load p k => exists v, fetch M p = Some v /\ projecting K M (k v)
   | Part p st k => forall cl, lookup (root p) M = Some cl -> current p cl = true ->
-      projecting K M (k (extend (generation cl) p st))
+      match st with
+      | POwn | PSome => scoped K closed (k (extend (generation cl) p st))
+      | _ => projecting K M (k (extend (generation cl) p st))
+      end
   | Begin v k => forall s, memory s = M ->
       (match review with TraceAt seen _ _ => seen (Running (Begin v k) K s) | _ => True end) ->
       scoped (Automatic (next s) :: K) (new_cell (next s) v) (k (at_cell (next s)))
-  | Invoke i args h => i = 15%positive /\ exists p v cl,
-      args = [RLoc p] /\ fetch M p = Some (box v) /\ lookup (root p) M = Some cl /\
-      scoped K closed (h (RLoc (extend (generation cl) (NativeCxxValue.member p F_own) POwn)))
+  | Invoke i args h => i = 15%positive /\
+      ((exists p v cl,
+         args = [RLoc p] /\ fetch M p = Some (box v) /\ lookup (root p) M = Some cl /\
+         scoped K closed (h (RLoc (extend (generation cl) (NativeCxxValue.member p F_own) POwn)))) \/
+       (exists p, args = [RLoc p] /\ fetch M p = Some NativeKernelBoxes.empty_box))
+  | Stuck _ => True
   | _ => False end.
 
 Definition avoiding x :=

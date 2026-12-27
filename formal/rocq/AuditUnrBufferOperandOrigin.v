@@ -1,5 +1,6 @@
 From CppL Require NativeUnrBufferOperandOrigin.
 Print Assumptions NativeUnrBufferOperandOrigin.rapid_box
+  NativeUnrBufferOperandOrigin.rapid_empty
   NativeUnrBufferOperandOrigin.function_at
   NativeUnrBufferOperandOrigin.entry_at
   NativeUnrBufferOperandOrigin.function_checked
@@ -9,8 +10,10 @@ Print Assumptions NativeUnrBufferOperandOrigin.rapid_box
   NativeUnrBufferOperandOrigin.loaded_operand
   NativeUnrBufferOperandOrigin.normal_transition
   NativeUnrBufferOperandOrigin.rapid_transition
+  NativeUnrBufferOperandOrigin.refused_transition
   NativeUnrBufferOperandOrigin.transition
   NativeUnrBufferOperandOrigin.destination
+  NativeUnrBufferOperandOrigin.source_event
   NativeUnrBufferOperandOrigin.source_at
   NativeUnrBufferOperandOrigin.third_slot
   NativeUnrBufferOperandOrigin.before_setup
