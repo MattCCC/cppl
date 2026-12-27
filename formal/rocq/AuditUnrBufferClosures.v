@@ -1,23 +1,23 @@
 From CppL Require NativeUnrBufferClosures.
-Print Assumptions NativeUnrBufferClosures.projected_number.
-Print Assumptions NativeUnrBufferClosures.list_test.
-Print Assumptions NativeUnrBufferClosures.checked_instructions.
-Print Assumptions NativeUnrBufferClosures.closure_block.
-Print Assumptions NativeUnrBufferClosures.applied.
-Print Assumptions NativeUnrBufferClosures.entered_scoped.
-Print Assumptions NativeUnrBufferClosures.framed_step.
-Print Assumptions NativeUnrBufferClosures.frames_along.
-Print Assumptions NativeUnrBufferClosures.applied_along.
-Print Assumptions NativeUnrBufferClosures.destructor_slot.
-Print Assumptions NativeUnrBufferClosures.live_receivers.
-Print Assumptions NativeUnrBufferClosures.after_closures.
-Print Assumptions NativeUnrBufferClosures.clients_from_data.
-Print Assumptions NativeUnrBufferClosures.data_stays.
-Print Assumptions NativeUnrBufferClosures.after_data.
-Print Assumptions NativeUnrBufferClosures.after_data_source.
-Print Assumptions NativeUnrBufferClosures.closure_program.
-Print Assumptions NativeUnrBufferClosures.in_frames_step.
-Print Assumptions NativeUnrBufferClosures.frames_from.
-Print Assumptions NativeUnrBufferClosures.entry_reviewed.
-Print Assumptions NativeUnrBufferClosures.reserve_observed.
-Print Assumptions NativeUnrBufferClosures.in_frames_if.
+Print Assumptions NativeUnrBufferClosures.projected_number
+  NativeUnrBufferClosures.list_test
+  NativeUnrBufferClosures.checked_instructions
+  NativeUnrBufferClosures.closure_block
+  NativeUnrBufferClosures.applied
+  NativeUnrBufferClosures.entered_scoped
+  NativeUnrBufferClosures.framed_step
+  NativeUnrBufferClosures.frames_along
+  NativeUnrBufferClosures.applied_along
+  NativeUnrBufferClosures.destructor_slot
+  NativeUnrBufferClosures.live_receivers
+  NativeUnrBufferClosures.after_closures
+  NativeUnrBufferClosures.clients_from_data
+  NativeUnrBufferClosures.data_stays
+  NativeUnrBufferClosures.after_data
+  NativeUnrBufferClosures.after_data_source
+  NativeUnrBufferClosures.closure_program
+  NativeUnrBufferClosures.in_frames_step
+  NativeUnrBufferClosures.frames_from
+  NativeUnrBufferClosures.entry_reviewed
+  NativeUnrBufferClosures.reserve_observed
+  NativeUnrBufferClosures.in_frames_if.

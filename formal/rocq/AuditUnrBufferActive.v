@@ -1,26 +1,26 @@
 From CppL Require NativeUnrBufferActive.
-Print Assumptions NativeUnrBufferActive.assign_names.
-Print Assumptions NativeUnrBufferActive.release_names.
-Print Assumptions NativeUnrBufferActive.names_step.
-Print Assumptions NativeUnrBufferActive.prefix_names.
-Print Assumptions NativeUnrBufferActive.checking_fault.
-Print Assumptions NativeUnrBufferActive.checking_unblocked.
-Print Assumptions NativeUnrBufferActive.checking_history.
-Print Assumptions NativeUnrBufferActive.checking_below.
-Print Assumptions NativeUnrBufferActive.active_slot.
-Print Assumptions NativeUnrBufferActive.held_automatic.
-Print Assumptions NativeUnrBufferActive.actual_access.
-Print Assumptions NativeUnrBufferActive.successful_fetch.
-Print Assumptions NativeUnrBufferActive.checked_method.
-Print Assumptions NativeUnrBufferActive.checking_reserve.
-Print Assumptions NativeUnrBufferActive.at_access.
-Print Assumptions NativeUnrBufferActive.active_protects.
-Print Assumptions NativeUnrBufferActive.grant_decided.
-Print Assumptions NativeUnrBufferActive.stays_grants.
-Print Assumptions NativeUnrBufferActive.stays_space.
-Print Assumptions NativeUnrBufferActive.asked_once.
-Print Assumptions NativeUnrBufferActive.active_suffices.
-Print Assumptions NativeUnrBufferActive.stays_active.
-Print Assumptions NativeUnrBufferActive.after_active.
-Print Assumptions NativeUnrBufferActive.capacity_at_field.
-Print Assumptions NativeUnrBufferActive.after_fields.
+Print Assumptions NativeUnrBufferActive.assign_names
+  NativeUnrBufferActive.release_names
+  NativeUnrBufferActive.names_step
+  NativeUnrBufferActive.prefix_names
+  NativeUnrBufferActive.checking_fault
+  NativeUnrBufferActive.checking_unblocked
+  NativeUnrBufferActive.checking_history
+  NativeUnrBufferActive.checking_below
+  NativeUnrBufferActive.active_slot
+  NativeUnrBufferActive.held_automatic
+  NativeUnrBufferActive.actual_access
+  NativeUnrBufferActive.successful_fetch
+  NativeUnrBufferActive.checked_method
+  NativeUnrBufferActive.checking_reserve
+  NativeUnrBufferActive.at_access
+  NativeUnrBufferActive.active_protects
+  NativeUnrBufferActive.grant_decided
+  NativeUnrBufferActive.stays_grants
+  NativeUnrBufferActive.stays_space
+  NativeUnrBufferActive.asked_once
+  NativeUnrBufferActive.active_suffices
+  NativeUnrBufferActive.stays_active
+  NativeUnrBufferActive.after_active
+  NativeUnrBufferActive.capacity_at_field
+  NativeUnrBufferActive.after_fields.

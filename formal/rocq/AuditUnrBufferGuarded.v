@@ -1,22 +1,22 @@
 From CppL Require NativeUnrBufferGuarded.
-Print Assumptions NativeUnrBufferGuarded.listed_in.
-Print Assumptions NativeUnrBufferGuarded.whole_vector.
-Print Assumptions NativeUnrBufferGuarded.writes_vector.
-Print Assumptions NativeUnrBufferGuarded.starts_vector.
-Print Assumptions NativeUnrBufferGuarded.confined_next.
-Print Assumptions NativeUnrBufferGuarded.granted_step.
-Print Assumptions NativeUnrBufferGuarded.starts_body.
-Print Assumptions NativeUnrBufferGuarded.invoke_guarded.
-Print Assumptions NativeUnrBufferGuarded.outside_access.
-Print Assumptions NativeUnrBufferGuarded.no_interference.
-Print Assumptions NativeUnrBufferGuarded.outside_tags.
-Print Assumptions NativeUnrBufferGuarded.outside_guarded.
-Print Assumptions NativeUnrBufferGuarded.call_or_other.
-Print Assumptions NativeUnrBufferGuarded.guarded_prefix.
-Print Assumptions NativeUnrBufferGuarded.index_not_vector.
-Print Assumptions NativeUnrBufferGuarded.access_from_client.
-Print Assumptions NativeUnrBufferGuarded.space_from_client.
-Print Assumptions NativeUnrBufferGuarded.stays_clients.
-Print Assumptions NativeUnrBufferGuarded.after_guarded.
-Print Assumptions NativeUnrBufferGuarded.forget_labels.
-Print Assumptions NativeUnrBufferGuarded.guarded_transition.
+Print Assumptions NativeUnrBufferGuarded.listed_in
+  NativeUnrBufferGuarded.whole_vector
+  NativeUnrBufferGuarded.writes_vector
+  NativeUnrBufferGuarded.starts_vector
+  NativeUnrBufferGuarded.confined_next
+  NativeUnrBufferGuarded.granted_step
+  NativeUnrBufferGuarded.starts_body
+  NativeUnrBufferGuarded.invoke_guarded
+  NativeUnrBufferGuarded.outside_access
+  NativeUnrBufferGuarded.no_interference
+  NativeUnrBufferGuarded.outside_tags
+  NativeUnrBufferGuarded.outside_guarded
+  NativeUnrBufferGuarded.call_or_other
+  NativeUnrBufferGuarded.guarded_prefix
+  NativeUnrBufferGuarded.index_not_vector
+  NativeUnrBufferGuarded.access_from_client
+  NativeUnrBufferGuarded.space_from_client
+  NativeUnrBufferGuarded.stays_clients
+  NativeUnrBufferGuarded.after_guarded
+  NativeUnrBufferGuarded.forget_labels
+  NativeUnrBufferGuarded.guarded_transition.
