@@ -25,6 +25,10 @@ Definition chosen_pointer M p t j w (q : option place) :=
       q = Some (extend (generation cl) (NativeCxxValue.member p F_node) (PAlt j))
   else q = None.
 
+Definition starts_loop c := match c with Loop _ _ => true | _ => false end.
+Definition guarded_pointer (k : place -> command) :=
+  forall a, starts_loop (k (at_cell a)) = false.
+
 Section Origins.
 Variable seen : config -> Prop.
 Definition installed v a := exists K k s, seen (Running (Begin v k) K s) /\ next s = a.
@@ -43,7 +47,7 @@ Definition from_node p a q :=
     seen (Running (Load (NativeCxxValue.member p F_node) k) K s) /\
     fetch (memory s) (NativeCxxValue.member p F_node) = Some (VAlt j w) /\
     chosen_pointer (memory s) p t j w q /\
-    exists b, memory b = memory s /\ seen (Running (Begin (VPtr q) h) K b) /\ next b = a.
+    exists b, memory b = memory s /\ seen (Running (Begin (VPtr q) h) K b) /\ next b = a /\ guarded_pointer h.
 Definition pointer_local p env x :=
   exists a q, assoc x env = Some (LObj RPtr (at_cell a)) /\ from_node p a q.
 Definition watched p env x :=
@@ -125,10 +129,11 @@ Definition chosen_program n env x (body : links -> L.prog control) :=
 Lemma pointer_guard : forall p xs env n x t body,
   live p xs env -> fresh_name xs x = true -> String.eqb x "fact" = false ->
   resolved kernel_names check_scope (TyName n []) = Some t ->
+  (forall ret, guarded_pointer (fun r => body ((x,LObj RPtr r)::env) (fun u => Leave (ret u)))) ->
   (forall ls, live p (x::xs) ls -> respects (body ls)) ->
   respects (chosen_program n env x body).
 Proof.
-  intros * Live Fresh NotFact TypeName Rest K ret Done.
+  intros * Live Fresh NotFact TypeName Guard Rest K ret Done.
   unfold chosen_program. rewrite (selector_eval p xs env n t Live TypeName).
   intros v s Here Read. destruct v; try solve [left; exact I].
   match goal with |- context [has_type t ?w] =>
@@ -144,7 +149,7 @@ Proof.
     - unfold watched. rewrite NotFact. exists (next b),q. split.
       + cbn [assoc]. now rewrite String.eqb_refl.
       + eexists n,t,i,v,K,_,s,_. split; [exact TypeName|]. split; [exact Here|].
-        split; [exact Read|]. split; [exact Choose|]. exists b. exact (conj E (conj Seen eq_refl)). }
+        split; [exact Read|]. split; [exact Choose|]. exists b. exact (conj E (conj Seen (conj eq_refl (Guard ret)))). }
   match goal with |- context [has_type t ?w] => destruct (has_type t w) eqn:Test end.
   - right. intros cl Look Current. apply Open; [|reflexivity].
     unfold chosen_pointer. rewrite Test. exists cl. exact (conj Look eq_refl).

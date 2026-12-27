@@ -50,7 +50,7 @@ Definition anchored i point seen env e :=
     match e with
     | EUn UDeref (EArrow (EId x []) _) =>
         exists a q k, source_binding env x (at_cell a) /\ from_node seen p a q /\
-          Direct.allocation i point a (VPtr q) k
+          Direct.allocation i point a (VPtr q) k /\ guarded_pointer k
     | EUn UDeref (EMember _ _) => pointer_local seen p env "arithmetic" /\ watched seen p env "fact"
     | _ => False end.
 
@@ -71,8 +71,8 @@ Proof.
     destruct (NativeUnrBufferPremiseText.no_indirect _ sc Arg) as [Token [Iter _]].
     apply negb_true_iff in Ref. destruct (intern _ _) as [g|] eqn:Field; [|discriminate Tag].
     destruct Local as (a & q & At & Origin).
-    pose proof Origin as (n & t & j & w & J & h & b & k & _ & _ & _ & _ & c & _ & Started & Eq).
-    exists a,q,k. split; [exists RPtr; now left|]. split; [exact Origin|].
+    pose proof Origin as (n & t & j & w & J & h & b & k & _ & _ & _ & _ & c & _ & Started & Eq & Guard).
+    exists a,q,k. split; [exists RPtr; now left|]. split; [exact Origin|]. split; [|exact Guard].
     unfold point, evaluated in Path |- *. cbn [Text.eval] in Path |- *.
     rewrite Token,Iter,Field,Ref in Path |- *. unfold Text.variable_named in Path |- *.
     rewrite At in Path |- *. unfold Text.arrow, L.sequel, L.done, L.read, L.load in Path |- *.

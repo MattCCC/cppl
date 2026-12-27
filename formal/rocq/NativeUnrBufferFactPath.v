@@ -49,7 +49,7 @@ Lemma from_reference : forall i target path p a picked b,
   overwritten_on i path p \/ rows_at path p b.
 Proof.
   intros * Check Ow Whole Chosen (h & K & s & v & (G & sigma & y & There) & Read & NonNull & Other & Result).
-  pose proof Chosen as (n & t & j & w & J & call & start & k & _ & _ & _ & _ & r & _ & Begin & Bound).
+  pose proof Chosen as (n & t & j & w & J & call & start & k & _ & _ & _ & _ & r & _ & Begin & Bound & _).
   pose proof (born_before_read i target path G sigma a h K s y (VPtr picked) k
     Check Ow Whole There (ex_intro _ J (ex_intro _ r (conj Begin Bound)))) as Alloc.
   pose proof (proj1 (proj1 Whole _ _ There)) as Run.

@@ -15,6 +15,7 @@ Print Assumptions NativeUnrBufferLexicalScope.all_sites
   NativeUnrBufferLexicalScope.only_range
   NativeUnrBufferLexicalScope.facts_loop
   NativeUnrBufferLexicalScope.returns
+  NativeUnrBufferLexicalScope.sequence_head
   NativeUnrBufferLexicalScope.scan_scope
   NativeUnrBufferLexicalScope.body_scope
   NativeUnrBufferLexicalScope.proof_binding

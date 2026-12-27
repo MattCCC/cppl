@@ -181,7 +181,7 @@ Qed.
 
 Definition redirected_on i path parent :=
   exists x after a q h, path x after /\ from_node (on_path path) parent a q /\
-    R.dereferenced a x /\ redirected i x a q h.
+    R.dereferenced a x /\ guarded_pointer h /\ redirected i x a q h.
 
 Lemma row_or_redirect : forall i target path parent env,
   checking i -> owed i -> linear i target path -> argument_slot i parent ->
@@ -190,7 +190,7 @@ Lemma row_or_redirect : forall i target path parent env,
 Proof.
   intros * Check Ow Whole Slot (b & Bind & a & q & Chosen & load & K & s & v &
     (G & sigma & y & There) & Read & NonNull & Other & Result).
-  pose proof Chosen as (n & t & j & w & J & call & start & h & _ & _ & _ & _ & r & _ & Begin & Bound).
+  pose proof Chosen as (n & t & j & w & J & call & start & h & _ & _ & _ & _ & r & _ & Begin & Bound & Guard).
   pose proof (born_before_read i target path G sigma a load K s y (VPtr q) h
     Check Ow Whole There (ex_intro _ J (ex_intro _ r (conj Begin Bound)))) as Alloc.
   destruct (selector_read _ _ _ _ _ _ _ Check Ow Alloc eq_refl Read) as [[Container|[->|Null]]|Write].
@@ -210,7 +210,7 @@ Proof.
       congruence.
     + exact (Rows.indexed_slot _ _ _ _ Slot Index).
   - contradiction.
-  - left. do 5 eexists. refine (conj There (conj Chosen (conj _ Write))).
+  - left. do 5 eexists. refine (conj There (conj Chosen (conj _ (conj Guard Write)))).
     exists s,v. exact (conj eq_refl (conj Read Other)).
 Qed.
 
@@ -265,10 +265,10 @@ Proof.
     pose proof (R.fact_loss _ _ _ _ _ _ _ _ _ Check Ow Seen Bind Outside Slot) as Empty.
     exfalso. refine (intact_subject _ _ _ _ _ _ _ _ _ _ _ _ Check Ow Seen Bad Nonempty Parts _ Slot Empty).
     exists b. exact (conj Bind eq_refl).
-  - destruct Local as (a & picked & init & Bind & Origin & Born).
+  - destruct Local as (a & picked & init & Bind & Origin & Born & Guard).
     destruct (rule_redirect _ _ _ _ _ _ _ _ _ _ _ _ _ Check Ow Seen Site Bind Born Outside)
       as [Change|(b & g & -> & Token & Read & Lost)].
-    + eexists _,after,a,picked,init. refine (conj At (conj Origin (conj _ Change))).
+    + eexists _,after,a,picked,init. refine (conj At (conj Origin (conj _ (conj Guard Change)))).
       exact (R.rule_dereferenced _ _ _ _ _ _ _ _ _ _ _ Check Ow Seen Site Bind).
     + pose proof (Slots.projected_slot _ _ _ Parent (Rows.node_projection _ _ _ _ Origin)) as Slot.
       exfalso. refine (intact_subject _ _ _ _ _ _ _ _ _ _ _ _ Check Ow Seen Bad Nonempty Parts _ Slot (Lost Slot)).
@@ -354,8 +354,6 @@ Definition term_prefix body :=
       body = SBlock (SSeq (SDecl (TyPtr (TyConst (TyName "Term" []))) "term"
         (IEq (EUn UAddr (EId "condition" [])))) (SSeq (SWhile c s) tail))
   | _ => False end.
-
-Definition starts_loop c := match c with Loop _ _ => true | _ => false end.
 
 Theorem term_begin : forall f body env kind condition k,
   kernel_function 475 = Some f -> fn_body f = Some body ->

@@ -212,7 +212,7 @@ Proof.
     + exists q. split; [exact Bind|right; now left].
     + exists q. split; [exact Bind|right; right]. split; [exact Row|]. split; [exact Child|].
       exact (R.fact_loss i G sigma K s sc env ret q Check Ow Run Bind Outside Child).
-  - destruct Local as (a & q & k & Bind & Origin & Born).
+  - destruct Local as (a & q & k & Bind & Origin & Born & _).
     exists a,q,k. refine (conj Bind (conj Origin (conj Born _))).
     destruct (R.rule_loss i G sigma K s sc env _ _ ret a k q Check Ow Run Site Bind Born Outside)
       as [Change|(b & g & -> & Token & Read & Lost)].

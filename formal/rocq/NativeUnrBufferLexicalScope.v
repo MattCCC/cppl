@@ -60,17 +60,34 @@ Definition range_site t ys e :=
       String.eqb a "arithmetic" && String.eqb f "facts"
   | _,_,_ => false end.
 
+(* A standalone selector declaration occurs only at the head of
+   a sequence whose next test reads that same local. *)
+Definition introduction_test x s :=
+  match s with
+  | SSeq (SIf _ SSkip (CExpr (EBin BEq (EId y []) ENull)) _ _) _ =>
+      String.eqb x "introduction" && String.eqb y x
+  | _ => false end.
+Definition guarded_decl s :=
+  match s with
+  | SDecl t x (IEq e) => match selected t x e with
+      | Some _ => Some (t,x,e) | None => None end
+  | _ => None end.
+
 Fixpoint scan xs s :=
   match s with
   | SSkip => true
-  | SSeq a b => scan xs a && scan (after xs a) b
+  | SSeq a b =>
+      match guarded_decl a with
+      | Some (t,x,e) => introduction_test x b && ordinary_init e && ready xs t x e
+      | None => scan xs a end && scan (after xs a) b
   | SBlock a => scan xs a
   | SExpr e => inspected xs e
   | SDecl t x INone =>
       match t with TyName f [TyName n []] =>
         String.eqb f "FrameBuffer" && String.eqb n "Proposition" &&
         String.eqb x "facts" && fresh_name xs x | _ => false end
-  | SDecl t x (IEq e) => ordinary_init e && ready xs t x e
+  | SDecl t x (IEq e) => match selected t x e with
+      | Some _ => false | None => ordinary_init e && ready xs t x e end
   | SReturn (Some e) => inspected xs e
   | SIf _ first c a b =>
       let ys := after xs first in let zs := after_test ys c in
@@ -148,16 +165,21 @@ Proof.
     | _ => apply Bind
     end.
 Qed.
+Definition guarded_binding t x e env (k : links -> L.prog control) :=
+  forall n, selected t x e = Some n -> forall ret,
+    guarded_pointer (fun r => k ((x,LObj RPtr r)::env) (fun u => Leave (ret u))).
+
 Lemma binding : forall p xs env t x e (k : links -> L.prog control), alive p xs env -> ready xs t x e = true ->
+  guarded_binding t x e env k ->
   (forall ls, alive p (added xs t x e) ls -> respects (k ls)) ->
   respects (L.sequel (evaluated check_scope env e)
     (fun r => Text.declare kernel_names kernel_layout marks check_scope t x r env k)).
 Proof.
-  intros * Live Test Rest. apply andb_prop in Test as [Fresh Test]. unfold added in Rest.
+  intros * Live Test Guard Rest. apply andb_prop in Test as [Fresh Test]. unfold added in Rest.
   destruct (selected t x e) as [n|] eqn:Sel.
   - destruct (chosen_key _ _ _ _ Sel) as [-> [-> NotFact]].
     destruct (resolved _ _ _) as [u|] eqn:Ty; [|discriminate Test].
-    exact (pointer_guard _ _ _ _ _ _ _ _ _ Live Fresh NotFact Ty Rest).
+    exact (pointer_guard _ _ _ _ _ _ _ _ _ Live Fresh NotFact Ty (Guard n Sel) Rest).
   - apply bind_scope; [exact (expression _ _ _ _ Live Test)|].
     intro. exact (ordinary_binding _ _ _ _ _ _ _ Live Fresh Rest).
 Qed.
@@ -180,11 +202,12 @@ Proof. intros * Plain. unfold ordinary_program. destruct e; try discriminate Pla
 
 Lemma initialized : forall p xs env t x e k, alive p xs env -> ordinary_init e = true ->
   ready xs t x e = true ->
+  guarded_binding t x e env k ->
   (forall ls, alive p (added xs t x e) ls -> respects (k ls)) ->
   respects (run env (SDecl t x (IEq e)) k).
 Proof.
-  intros * Live Plain Test Rest.
-  pose proof (binding p xs env t x e k Live Test Rest) as Decl.
+  intros * Live Plain Test Guard Rest.
+  pose proof (binding p xs env t x e k Live Test Guard Rest) as Decl.
   unfold added in Rest. apply andb_prop in Test as [Fresh Test].
   destruct (selected t x e) as [n|] eqn:Sel.
   - destruct (chosen_key _ _ _ _ Sel) as [-> [-> _]]. exact Decl.
@@ -204,7 +227,9 @@ Proof.
   intros p xs [e|t x e] env k Live Test Rest; cbn [Text.test].
   - apply bind_scope; [exact (expression _ _ _ _ Live Test)|]. intro. apply bind_scope;
       [apply truth_scope|intro; apply Rest; exact Live].
-  - refine (binding p xs env t x e _ Live Test _). intros [|[y [| | | |]] ls] Ls; try apply fault_scope.
+  - refine (binding p xs env t x e _ Live Test _ _).
+    { intros n Pick ret a. reflexivity. }
+    intros [|[y [| | | |]] ls] Ls; try apply fault_scope.
     all: apply bind_scope; [apply truth_scope|intro; apply Rest; exact Ls].
 Qed.
 Definition accepted s :=
@@ -276,6 +301,27 @@ Proof.
     change (inspected xs e = true) in Test. unfold inspected in Test. rewrite Plain in Test.
     destruct e; try discriminate Test. apply bind_scope; [exact Eval|apply finish_scope].
 Qed.
+Lemma sequence_head : forall a b, accepted a ->
+  forall p xs env k, alive p xs env ->
+    match guarded_decl a with
+    | Some (t,x,e) => introduction_test x b && ordinary_init e && ready xs t x e
+    | None => scan xs a end = true ->
+    (forall ls, alive p (after xs a) ls -> respects (run ls b k)) ->
+    respects (run env a (fun ls => run ls b k)).
+Proof.
+  intros a b A p xs env k Live Test Rest.
+  destruct (guarded_decl a) as [[[t x] e]|] eqn:Decl; [|exact (A p xs env _ Live Test Rest)].
+  assert (Form : a = SDecl t x (IEq e)).
+  { unfold guarded_decl in Decl. destruct a; try discriminate Decl.
+    destruct i; try discriminate Decl. destruct (selected _ _ _); [now injection Decl as -> -> ->|discriminate]. }
+  subst a. apply andb_prop in Test as [Intro Ok]. apply andb_prop in Intro as [Head Plain].
+  refine (initialized _ _ _ _ _ _ _ Live Plain Ok _ Rest).
+  intros n Sel ret addr. unfold introduction_test in Head.
+  repeat lazymatch type of Head with
+  | (match ?s with _ => _ end) = _ => destruct s; try discriminate Head end.
+  apply andb_prop in Head as [X Y]. apply String.eqb_eq in X,Y. subst. reflexivity.
+Qed.
+
 Lemma scan_scope : forall s, accepted s.
 Proof.
   apply (stmt_cases (fun _ => True) accepted (fun _ => True) (fun _ => True)).
@@ -283,7 +329,7 @@ Proof.
   - intros p xs env k Live _ Rest. apply Rest. exact Live.
   - intros a b A B p xs env k Live Test Rest. cbn [scan] in Test.
     apply andb_prop in Test as [Ta Tb]. cbn [Text.exec_stmt].
-    apply (A p xs); [exact Live|exact Ta|]. intros ls Ls.
+    apply (sequence_head a b A p xs); [exact Live|exact Ta|]. intros ls Ls.
     apply (B p (after xs a)); [exact Ls|exact Tb|]. intros endenv EndEnv.
     apply Rest. exact (keep_outer p xs a _ (keep_outer p (after xs a) b _ EndEnv)).
   - intros a A p xs env k Live Test Rest. cbn [Text.exec_stmt].
@@ -291,8 +337,11 @@ Proof.
   - intros e _ p xs env k Live Test Rest. cbn [Text.exec_stmt].
     apply bind_scope; [exact (expression _ _ _ _ Live Test)|intro; apply Rest; exact Live].
   - intros t x [|e|es|es] _; [apply known_buffer| | |].
-    + intros p xs env k Live Test Rest. cbn [scan] in Test. apply andb_prop in Test as [Plain Good].
-      exact (initialized _ _ _ _ _ _ _ Live Plain Good Rest).
+    + intros p xs env k Live Test Rest. cbn [scan] in Test.
+      destruct (selected t x e) eqn:NoneHere; [discriminate|].
+      apply andb_prop in Test as [Plain Good].
+      refine (initialized _ _ _ _ _ _ _ Live Plain Good _ Rest).
+      intros n Sel. congruence.
     + intros p xs env k Live Bad. discriminate Bad.
     + intros p xs env k Live Bad. discriminate Bad.
   - intros t ys e _ p xs env k Live Bad. discriminate Bad.
