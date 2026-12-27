@@ -6,6 +6,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
+#include "decompositions.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
 #include "refused_casts.hpp"
@@ -567,6 +568,21 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
     for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
         const auto kind = clang_getCursorKind(cursor);
         if (kind == CXCursor_DeclRefExpr) {
+            // [dcl.struct.bind], CONSTRUCT-112. A record member named
+            // through a reference decomposition keeps its entire path.
+            // Follow it inside the same bounded walk as explicit a.b.c.
+            const auto binding = clang_getCursorReferenced(cursor);
+            if (clang_getCursorKind(binding) == CXCursor_UnexposedDecl &&
+                clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_Record) {
+                if (const auto bound = record_binding(binding)) {
+                    const auto position = field_index_of(bound->member);
+                    if (!position)
+                        return std::nullopt;
+                    member(bound->member, *position);
+                    cursor = strip_parens(bound->initializer);
+                    continue;
+                }
+            }
             // A reference to an object is that object: the access is the one
             // its members and elements would be reached by there.
             std::optional<BoundObject> bound = bound_through(clang_getCursorReferenced(cursor), followed);

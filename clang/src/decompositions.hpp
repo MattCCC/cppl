@@ -17,4 +17,11 @@ namespace cppl::clangbridge::detail {
 
 [[nodiscard]] std::optional<CXCursor> bound_member(CXCursor binding);
 
+struct RecordBinding {
+    CXCursor initializer;
+    CXCursor member;
+};
+
+[[nodiscard]] std::optional<RecordBinding> record_binding(CXCursor binding);
+
 } // namespace cppl::clangbridge::detail

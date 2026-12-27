@@ -338,6 +338,15 @@ bool mark_named(CXCursor declaration, const WriteScan& scan) {
         }
         return true;
     }
+    // A reference decomposition can name a whole record whose leaves
+    // have individual versions. No single written_storage entry names
+    // it. Keep every leaf under the member, even before its first use.
+    if (clang_getCursorKind(declaration) == CXCursor_UnexposedDecl) {
+        if (const auto bound = binding_access(declaration)) {
+            mark_access(*bound, scan);
+            return true;
+        }
+    }
     const std::optional<ResolvedAccess> selected = selected_storage(declaration);
     if (selected) {
         mark_access(*selected, scan);
