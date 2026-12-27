@@ -1,0 +1,11 @@
+From CppL Require NativeUnrBufferAccessScopes.
+Print Assumptions NativeUnrBufferAccessScopes.scope_cons
+  NativeUnrBufferAccessScopes.fresh_read
+  NativeUnrBufferAccessScopes.fresh_object
+  NativeUnrBufferAccessScopes.fresh_reference
+  NativeUnrBufferAccessScopes.test_names
+  NativeUnrBufferAccessScopes.destructured
+  NativeUnrBufferAccessScopes.read_bindings
+  NativeUnrBufferAccessScopes.range_names
+  NativeUnrBufferAccessScopes.local_mode
+  NativeUnrBufferAccessScopes.local_names.
