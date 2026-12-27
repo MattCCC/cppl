@@ -9,11 +9,8 @@
 #include <optional>
 #include <string_view>
 
-// `a == b` and `a != b` between two arrays, pairs or tuples of one type (SPEC.md
-// Annex J.1, J.6). The library compares the elements of an array and the
-// components of a pair or a tuple in order, each by its own `==`, and answers
-// whether every one is equal ([container.opt.reqmts], [pairs.spec],
-// [tuple.rel]).
+// Equality and lexicographic order between standard products, and
+// ordering two optional values (SPEC.md Annex J.1, J.3, J.6).
 namespace cppl::clangbridge::detail {
 
 struct ProductComparison {
@@ -21,15 +18,14 @@ struct ProductComparison {
     CXCursor right = clang_getNullCursor();
     source::RepresentationKind family = source::RepresentationKind::None;
     bool equality = true; // `==`, and `!=` otherwise
+    std::optional<BinaryOp> order = std::nullopt;
 };
 
 // The comparison the call `cursor` makes through the operator the library
 // declares; nothing where it is another call.
 [[nodiscard]] std::optional<ProductComparison> product_comparison(CXCursor cursor);
 
-// Its value: the conjunction of the comparisons of the components, or its
-// negation. An operand is an object, or, in a clause, a construction from its
-// components, whose reading owes nothing.
+// Both operands must be settled before looking at any component.
 Expr comparison_value(const ProductComparison& comparison, CXCursor cursor, const Signature& signature,
                       const Locals& locals, unsigned depth);
 

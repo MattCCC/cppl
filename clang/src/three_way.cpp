@@ -226,6 +226,31 @@ FloatOperation floating_relation(BinaryOp op) {
 
 } // namespace
 
+std::optional<ThreeWayTest> library_order(CXCursor call) {
+    const auto binary = [](CXCursor cursor) {
+        const auto callee = clang_getCursorReferenced(cursor);
+        return clang_getCursorKind(cursor) == CXCursor_CallExpr && clang_Cursor_getNumArguments(cursor) == 2 &&
+               clang_getCursorKind(callee) == CXCursor_FunctionDecl && clang_Cursor_getNumArguments(callee) == 2 &&
+               library_entity(callee);
+    };
+    const auto op = relation(take(clang_getCursorSpelling(clang_getCursorReferenced(call))));
+    if (!op || *op == BinaryOp::Equal || *op == BinaryOp::NotEqual || !binary(call))
+        return std::nullopt;
+    const CXCursor first = clang_Cursor_getArgument(call, 0);
+    const CXCursor second = clang_Cursor_getArgument(call, 1);
+    const bool left = is_ordering(clang_getCursorType(first));
+    const bool right = is_ordering(clang_getCursorType(second));
+    if (!left && !right)
+        return ThreeWayTest{*op, first, second};
+    if (left == right || !literal_zero(left ? second : first))
+        return std::nullopt;
+    const auto order = bridge::strip_parens(left ? first : second);
+    if (!binary(order) || take(clang_getCursorSpelling(clang_getCursorReferenced(order))) != "operator<=>")
+        return std::nullopt;
+    return ThreeWayTest{*op, clang_Cursor_getArgument(order, left ? 0 : 1),
+                        clang_Cursor_getArgument(order, left ? 1 : 0)};
+}
+
 // A call that tests a category's value: a comparison operator the library
 // declares for it, with literal 0 on either side, or one of the named
 // comparison functions. Nothing else is a test of an ordering, and a call that
