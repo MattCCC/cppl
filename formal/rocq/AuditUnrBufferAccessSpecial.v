@@ -21,6 +21,7 @@ Print Assumptions NativeUnrBufferAccessSpecial.indexed_sites
   NativeUnrBufferAccessSpecial.entry_binding
   NativeUnrBufferAccessSpecial.same_part
   NativeUnrBufferAccessSpecial.same_load
+  NativeUnrBufferAccessSpecial.entry_location
   NativeUnrBufferAccessSpecial.entry_target
   NativeUnrBufferAccessSpecial.owner_part
   NativeUnrBufferAccessSpecial.update_result
@@ -31,8 +32,11 @@ Print Assumptions NativeUnrBufferAccessSpecial.indexed_sites
   NativeUnrBufferAccessSpecial.reader_sequence
   NativeUnrBufferAccessSpecial.tick_choose
   NativeUnrBufferAccessSpecial.same_arrange
+  NativeUnrBufferAccessSpecial.name_location
   NativeUnrBufferAccessSpecial.same_name
   NativeUnrBufferAccessSpecial.sum_names
+  NativeUnrBufferAccessSpecial.stationary_arguments
   NativeUnrBufferAccessSpecial.sum_arguments
   NativeUnrBufferAccessSpecial.reader_locals
+  NativeUnrBufferAccessSpecial.stationary_update
   NativeUnrBufferAccessSpecial.reader_update.

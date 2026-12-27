@@ -430,10 +430,13 @@ Proof.
   exact (known_load _ _ _ _ _ Read Get (Next v) _ _ Try).
 Qed.
 
-Lemma entry_target : forall f env b q j K k s, kernel_function 299 = Some f ->
+Definition stationary r := match r with RMove _ => False | _ => True end.
+Definition sum_input r := gives r /\ stationary r.
+
+Lemma entry_location : forall f env b q j K k s, kernel_function 299 = Some f ->
   binding_at env "entry" (Em.first_field b) -> writes (at_cell b) ->
   writes q -> iterator_slot b q j s ->
-  (forall r, target r -> here K (k r) s) ->
+  (forall p, writes p -> here K (k (RLoc p)) s) ->
   here K (evaluate (scope_of f) env entry_arrow k) s.
 Proof.
   intros * Found Bind Pair Place [_ Get] Ret.
@@ -443,13 +446,24 @@ Proof.
   apply same_load; [now apply writable_read|]. intro v.
   assert (Project : forall st,
       here K (L.part q st (fun p => k (RLoc (NativeCxxValue.member p s_second)))) s).
-  { intros st. apply same_part. intro g. apply Ret, location_target.
+  { intros st. apply same_part. intro g. apply Ret.
     eapply write_projection; [exact Place|split; [reflexivity|]].
     exists [st; PField s_second]. cbn [NativeCxxValue.member extend NativeCxxValue.path].
     now rewrite <- app_assoc. }
   destruct v; try apply protect_fault.
   - destruct (Nat.ltb _ _); [apply Project|apply protect_fault].
   - apply Project.
+Qed.
+
+Lemma entry_target : forall f env b q j K k s, kernel_function 299 = Some f ->
+  binding_at env "entry" (Em.first_field b) -> writes (at_cell b) ->
+  writes q -> iterator_slot b q j s ->
+  (forall r, target r -> here K (k r) s) ->
+  here K (evaluate (scope_of f) env entry_arrow k) s.
+Proof.
+  intros * Found Bind Pair Place Slot Ret.
+  refine (entry_location _ _ _ _ _ _ _ _ Found Bind Pair Place Slot _).
+  intros p Write. exact (Ret _ (location_target i a p Write)).
 Qed.
 
 Definition update_entry := EAssign entry_arrow (EUn UDeref (EId "combined" [])).
@@ -620,6 +634,31 @@ Proof.
   injection Step as _ <-. exact (Next _ _ _ (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending)).
 Qed.
 
+Lemma name_location : forall z sc env x K k s, locals z i a sc env ->
+  String.eqb x "std::is_same_v" = false -> W.named sc x = false ->
+  member_of x (reference_fields kernel_tables) = false ->
+  (forall r, sum_input r -> here K (k r) s) ->
+  here K (evaluate sc env (EId x []) k) s.
+Proof.
+  intros * Env Plain Name Field Next.
+  cbn [Text.eval]. rewrite Plain. unfold Text.variable_named.
+  destruct (assoc x env) as [[t p|t p| | |]|] eqn:Bound; try apply protect_fault.
+  - apply Next; split; [|exact I]. pose proof (proj2 Env _ _ Bound) as Local.
+    cbn [local_right] in Local. rewrite Name in Local. exact (writable_read i a _ Local).
+  - apply Next; split; [|exact I]. pose proof (proj2 Env _ _ Bound) as Local.
+    cbn [local_right] in Local. now rewrite Name in Local.
+  - destruct (existsb _ _).
+    + destruct (Text.this_place env) as [p|] eqn:This; [|apply protect_fault].
+      destruct (intern _ _) as [field|]; [|apply protect_fault].
+      rewrite Field. apply Next; split; [|exact I].
+      eapply projected_read; [exact (this_right _ _ _ _ _ _ Env This)|].
+      split; [reflexivity|now exists [PField field]].
+    + destruct (enumerator _ _ _) as [v|] eqn:E.
+      * apply Next; split; [|exact I]. exact (constant_result _ _ _ _ _ _ (proj2 static_values) E).
+      * destruct (scoped_lookup _ _ _) as [v|] eqn:G; [|apply protect_fault].
+        apply Next; split; [|exact I]. exact (constant_result _ _ _ _ _ _ (proj1 static_values) G).
+Qed.
+
 Lemma same_name : forall z sc env x K k s, locals z i a sc env ->
   String.eqb x "std::is_same_v" = false -> W.named sc x = false ->
   member_of x (reference_fields kernel_tables) = false ->
@@ -627,22 +666,8 @@ Lemma same_name : forall z sc env x K k s, locals z i a sc env ->
   here K (evaluate sc env (EId x []) k) s.
 Proof.
   intros * Env Plain Name Field Next.
-  cbn [Text.eval]. rewrite Plain. unfold Text.variable_named.
-  destruct (assoc x env) as [[t p|t p| | |]|] eqn:Bound; try apply protect_fault.
-  - apply Next. pose proof (proj2 Env _ _ Bound) as Local.
-    cbn [local_right] in Local. rewrite Name in Local. exact (writable_read i a _ Local).
-  - apply Next. pose proof (proj2 Env _ _ Bound) as Local.
-    cbn [local_right] in Local. now rewrite Name in Local.
-  - destruct (existsb _ _).
-    + destruct (Text.this_place env) as [p|] eqn:This; [|apply protect_fault].
-      destruct (intern _ _) as [field|]; [|apply protect_fault].
-      rewrite Field. apply Next.
-      eapply projected_read; [exact (this_right _ _ _ _ _ _ Env This)|].
-      split; [reflexivity|now exists [PField field]].
-    + destruct (enumerator _ _ _) as [v|] eqn:E.
-      * apply Next. exact (constant_result _ _ _ _ _ _ (proj2 static_values) E).
-      * destruct (scoped_lookup _ _ _) as [v|] eqn:G; [|apply protect_fault].
-        apply Next. exact (constant_result _ _ _ _ _ _ (proj1 static_values) G).
+  refine (name_location _ _ _ _ _ _ _ Env Plain Name Field _).
+  intros r Input. exact (Next r (proj1 Input)).
 Qed.
 
 Lemma sum_names : forall f, kernel_function 299 = Some f ->
@@ -657,10 +682,10 @@ Qed.
 
 (* Choosing the operand order can consume a fresh identifier. Neither
    that tick nor evaluating any of the three arguments changes memory. *)
-Theorem sum_arguments : forall z f env b q j, kernel_function 299 = Some f ->
+Theorem stationary_arguments : forall z f env b q j, kernel_function 299 = Some f ->
   binding_at env "entry" (Em.first_field b) -> locals z i a (scope_of f) env ->
   writes (at_cell b) -> writes q ->
-  (forall rs, Forall gives rs -> keeps_entry b q j (Text.call 282 rs)) ->
+  (forall rs, Forall sum_input rs -> keeps_entry b q j (Text.call 282 rs)) ->
   keeps_entry b q j (evaluate (scope_of f) env sum_call).
 Proof.
   intros * Found Bind Env Pair Place Call K ret Catch Next.
@@ -668,7 +693,7 @@ Proof.
   { unfold Text.handed. assert (No : spans_of marks 282 = []) by (vm_compute; reflexivity).
     rewrite No. destruct (filter _ _); reflexivity. }
   unfold sum_call. cbn [Text.eval]. rewrite Hand.
-  apply (Args.operand_positions (fun _ => gives)
+  apply (Args.operand_positions (fun _ => sum_input)
     (fun c => forall s, iterator_slot b q j s -> here K c s)).
   - intros s _. apply protect_fault.
   - intros k Safe s [Before Get]. apply tick_choose. intros m.
@@ -679,15 +704,27 @@ Proof.
     apply in_map_iff in At as [e [<- H]]. apply filter_In in H as [Arg _].
     intros h Done s Slot. change (here K (evaluate (scope_of f) env e h) s).
     destruct Arg as [<-|[<-|[<-|[]]]].
-    + refine (same_name z _ _ "type_" _ _ _ Env eq_refl (proj1 (sum_names f Found)) eq_refl _).
+    + refine (name_location z _ _ "type_" _ _ _ Env eq_refl (proj1 (sum_names f Found)) eq_refl _).
       intros r V. exact (Done r V s Slot).
-    + refine (entry_target _ _ _ _ _ _ _ _ Found Bind Pair Place Slot _).
-      intros r V. exact (Done r (proj1 V) s Slot).
-    + refine (same_name z _ _ "coefficient" _ _ _ Env eq_refl (proj2 (sum_names f Found)) eq_refl _).
+    + refine (entry_location _ _ _ _ _ _ _ _ Found Bind Pair Place Slot _).
+      intros p V. exact (Done _ (conj (proj1 (location_target i a p V)) I) s Slot).
+    + refine (name_location z _ _ "coefficient" _ _ _ Env eq_refl (proj2 (sum_names f Found)) eq_refl _).
       intros r V. exact (Done r V s Slot).
   - intros rs _ Good. refine (Call rs _ K ret Catch Next).
     apply Forall_forall. intros x Here. apply In_nth_error in Here as [j' At].
     exact (Args.at_position _ _ _ _ _ Good At).
+Qed.
+
+Theorem sum_arguments : forall z f env b q j, kernel_function 299 = Some f ->
+  binding_at env "entry" (Em.first_field b) -> locals z i a (scope_of f) env ->
+  writes (at_cell b) -> writes q ->
+  (forall rs, Forall gives rs -> keeps_entry b q j (Text.call 282 rs)) ->
+  keeps_entry b q j (evaluate (scope_of f) env sum_call).
+Proof.
+  intros * Found Bind Env Pair Place Call.
+  refine (stationary_arguments z _ _ _ _ _ Found Bind Env Pair Place _).
+  intros rs Inputs. apply Call. eapply Forall_impl; [|exact Inputs].
+  intros r R. exact (proj1 R).
 Qed.
 
 Lemma reader_locals : forall z f env b,
@@ -712,6 +749,34 @@ Proof.
   cbn [local_right]. now rewrite Combined.
 Qed.
 
+Theorem stationary_update : forall z f env p kind cur tail body,
+  kernel_function 299 = Some f -> comparisons i a n -> locals z i a (scope_of f) env ->
+  binding_at env "into" p -> writes p ->
+  (forall e, In e emplace_args -> runs (evaluate (scope_of f) env e) gives) ->
+  (forall b q j flag rs, writes (at_cell b) -> writes q ->
+    recorded b (VPair (VIter q j) (VBool flag)) ->
+    Forall sum_input rs -> keeps_entry b q j (Text.call 282 rs)) ->
+  (forall b d, writes (at_cell b) -> writes (at_cell d) ->
+    let ctx := combined_name (scope_of f) (Em.pair_names env b) d in
+    locals z i a (scope_of f) ctx ->
+    runs (evaluate (scope_of f) ctx sum_error) gives /\
+    checked (execute (scope_of f) kind cur ctx tail body) (kind_control i a kind)) ->
+  checked (execute (scope_of f) kind cur env
+    (SSeq Em.entry_binding (sum_sequence tail)) body) (kind_control i a kind).
+Proof.
+  intros * Found Calls Env Into Write Each Add Other.
+  refine (entry_binding f env p kind cur
+    (fun env' => execute (scope_of f) kind cur env' (sum_sequence tail) body)
+    _ Found Calls Into Write Each _).
+  intros b q j flag Pair Place Birth.
+  destruct (reader_locals z f env b Found Env Pair) as [Bound Extended].
+  apply combined_path; [exact Found|exact Pair|exact Place| |].
+  - eapply stationary_arguments; [exact Found| |exact Bound|exact Pair|exact Place|].
+    + eexists. right. reflexivity.
+    + intros rs. exact (Add b q j flag rs Pair Place Birth).
+  - intros d Cell. exact (Other b d Pair Cell (Extended d Cell)).
+Qed.
+
 Theorem reader_update : forall z f env p kind cur tail body,
   kernel_function 299 = Some f -> comparisons i a n -> locals z i a (scope_of f) env ->
   binding_at env "into" p -> writes p ->
@@ -728,15 +793,8 @@ Theorem reader_update : forall z f env p kind cur tail body,
     (SSeq Em.entry_binding (sum_sequence tail)) body) (kind_control i a kind).
 Proof.
   intros * Found Calls Env Into Write Each Add Other.
-  refine (entry_binding f env p kind cur
-    (fun env' => execute (scope_of f) kind cur env' (sum_sequence tail) body)
-    _ Found Calls Into Write Each _).
-  intros b q j flag Pair Place Birth.
-  destruct (reader_locals z f env b Found Env Pair) as [Bound Extended].
-  apply combined_path; [exact Found|exact Pair|exact Place| |].
-  - eapply sum_arguments; [exact Found| |exact Bound|exact Pair|exact Place|].
-    + eexists. right. reflexivity.
-    + intros rs. exact (Add b q j flag rs Pair Place Birth).
-  - intros d Cell. exact (Other b d Pair Cell (Extended d Cell)).
+  refine (stationary_update z _ _ _ _ _ _ _ Found Calls Env Into Write Each _ Other).
+  intros b q j flag rs Pair Place Birth Inputs. apply (Add b q j flag rs Pair Place Birth).
+  eapply Forall_impl; [|exact Inputs]. intros r R. exact (proj1 R).
 Qed.
 End Pair.
