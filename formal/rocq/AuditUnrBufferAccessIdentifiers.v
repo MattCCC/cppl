@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessIdentifiers.
+Print Assumptions NativeUnrBufferAccessIdentifiers.applied_arguments
+  NativeUnrBufferAccessIdentifiers.call_visitor
+  NativeUnrBufferAccessIdentifiers.merge_factor
+  NativeUnrBufferAccessIdentifiers.call_merge
+  NativeUnrBufferAccessIdentifiers.identifier_call
+  NativeUnrBufferAccessIdentifiers.move_child.
