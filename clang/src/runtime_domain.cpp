@@ -694,7 +694,9 @@ class Scan {
             }
             case CXCursor_CallExpr: {
                 const CXCursor called = clang_getCursorReferenced(cursor);
-                if (!constant) {
+                // MEM-036. A target-width bit count on a defined constant
+                // runs no code. Still visit its callee and its whole argument.
+                if (!constant && !detail::constant_at_startup(cursor)) {
                     const std::string name = take(clang_getCursorSpelling(cursor));
                     return name.empty() ? "its initializer makes a call when the program starts"
                                         : "its initializer calls '" + name + "' when the program starts";

@@ -9,9 +9,14 @@
 #include "places.hpp"
 #include "refinement_indices.hpp"
 #include "sequences.hpp"
+#include "symbols.hpp"
 
+#include <bit>
+#include <clang-c/CXSourceLocation.h>
+#include <clang-c/CXString.h>
 #include <clang-c/Index.h>
 #include <optional>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -34,12 +39,77 @@ namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
 using bridge::strip_parens;
-using refinement_indices::Budget;
 using refinement_indices::Index;
 
 namespace {
 
+// Only the runtime-domain scan also visits every call and every referenced
+// initializer. Keep its extra leaves out of ordinary constant substitution.
+struct Budget : refinement_indices::Budget {
+    bool startup = false;
+};
+
 std::optional<Index> value_of(CXCursor expression, bool initializing, Budget& budget, unsigned depth);
+
+// Clang exposes these type queries as UnexposedExpr. A field offset may
+// contain an evaluated index. Only accept one direct field and no expressions.
+bool layout_query(CXCursor expression) {
+    const CXTranslationUnit unit = clang_Cursor_getTranslationUnit(expression);
+    CXToken* token = clang_getToken(unit, clang_getRangeStart(clang_getCursorExtent(expression)));
+    if (token == nullptr) {
+        return false;
+    }
+    const CXString spelling = clang_getTokenSpelling(unit, *token);
+    const bool keyword = clang_getTokenKind(*token) == CXToken_Keyword;
+    clang_disposeTokens(unit, token, 1);
+    const std::string name = bridge::take(spelling);
+    if (!keyword) {
+        return false;
+    }
+    unsigned fields = 0;
+    for (const CXCursor child : children_of(expression)) {
+        const auto kind = clang_getCursorKind(child);
+        if (kind == CXCursor_MemberRef && clang_getCursorKind(clang_getCursorReferenced(child)) == CXCursor_FieldDecl) {
+            ++fields;
+        } else if (kind != CXCursor_TypeRef && kind != CXCursor_TemplateRef && kind != CXCursor_NamespaceRef) {
+            return false;
+        }
+    }
+    return name == "__builtin_offsetof"
+               ? fields == 1
+               : fields == 0 && (name == "__is_final" || name == "__is_trivially_equality_comparable");
+}
+
+// The one-argument builtin is undefined for zero. Count in the operand's
+// target type, without promotion, and compare with Clang at the call itself.
+std::optional<Index> leading_zeros(CXCursor call, Budget& budget, unsigned depth) {
+    const CXCursor function = clang_getCursorReferenced(call);
+    if (clang_getCursorKind(function) != CXCursor_FunctionDecl || symbol_of(function) != "c:@F@__builtin_clzg") {
+        return std::nullopt;
+    }
+    const CXCursor scope = clang_getCursorSemanticParent(function);
+    if (clang_getCursorKind(scope) != CXCursor_LinkageSpec ||
+        clang_getCursorKind(clang_getCursorSemanticParent(scope)) != CXCursor_TranslationUnit ||
+        clang_Cursor_isVariadic(function) == 0 || clang_Cursor_getNumArguments(function) != 0 ||
+        clang_Cursor_getNumArguments(call) != 1) {
+        return std::nullopt;
+    }
+    const CXCursor operand = clang_Cursor_getArgument(call, 0);
+    const auto type = refinement_indices::type(operand);
+    if (!type || type->signedness || type->boolean) {
+        return std::nullopt;
+    }
+    const auto value = value_of(operand, true, budget, depth + 1);
+    if (!value || value->negative() || value->magnitude() == 0 || value != refinement_indices::constant(operand)) {
+        return std::nullopt;
+    }
+    const auto bits = static_cast<unsigned>(std::bit_width(value->magnitude()));
+    if (bits > type->width) {
+        return std::nullopt;
+    }
+    const Index count = Index::from_unsigned(type->width - bits);
+    return count == refinement_indices::constant(call) ? std::optional{count} : std::nullopt;
+}
 
 // Whether evaluating `expression` only names an object, or a member of one.
 bool names_object(CXCursor expression) {
@@ -145,14 +215,20 @@ std::optional<Index> value_of(CXCursor expression, bool initializing, Budget& bu
                 kind == CXCursor_NoDeclFound || clang_Cursor_isNull(named) != 0) {
                 return refinement_indices::constant(expression);
             }
-            return kind == CXCursor_VarDecl ? variable_value(expression, named, initializing, budget, depth)
-                                            : std::nullopt;
+            const bool specialization =
+                budget.startup && kind == CXCursor_UnexposedDecl && clang_Cursor_hasVarDeclGlobalStorage(named) == 1;
+            return kind == CXCursor_VarDecl || specialization
+                       ? variable_value(expression, named, initializing, budget, depth)
+                       : std::nullopt;
         }
         case CXCursor_MemberRefExpr:
         case CXCursor_ArraySubscriptExpr:
             return selects_constant(expression, initializing, budget, depth) ? refinement_indices::constant(expression)
                                                                              : std::nullopt;
         case CXCursor_CallExpr: {
+            if (budget.startup) {
+                return leading_zeros(expression, budget, depth);
+            }
             if (const std::optional<SequenceCall> call = sequence_call(expression)) {
                 const bool extent = call->family == source::RepresentationKind::StdArray && !call->constructor &&
                                     call->arguments.empty() && (call->name == "size" || call->name == "empty") &&
@@ -177,6 +253,10 @@ std::optional<Index> value_of(CXCursor expression, bool initializing, Budget& bu
             if (!type) {
                 return std::nullopt;
             }
+            if (budget.startup && clang_getCursorKind(expression) == CXCursor_UnexposedExpr &&
+                layout_query(expression)) {
+                return refinement_indices::constant(expression);
+            }
             return refinement_indices::operation(expression, *type, [&](CXCursor operand) {
                 return value_of(operand, initializing, budget, depth + 1);
             });
@@ -198,6 +278,7 @@ std::optional<source::RefinementIndex> constant_value(CXCursor expression) {
 
 bool constant_at_startup(CXCursor expression) {
     Budget budget;
+    budget.startup = true;
     const auto value = value_of(expression, true, budget, 0);
     return value && value == refinement_indices::constant(expression);
 }
