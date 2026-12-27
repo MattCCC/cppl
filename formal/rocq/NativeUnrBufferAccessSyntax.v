@@ -92,7 +92,8 @@ Definition direct_target env e :=
   | EId x [] | EMember (EId x []) _ => name_ok env x && negb (String.eqb x "std::is_same_v")
   | EUn UDeref EThis => has_authority env "this"
   | EUn UDeref (EId x []) => self_name env x && negb (String.eqb x "std::is_same_v")
-  | EIndex (EId x []) _ => String.eqb x "operands" && self_name env x
+  | EIndex (EId x []) _ =>
+      (String.eqb x "operands" || String.eqb x "coefficients") && self_name env x
   | ECall (EId x _) [_] =>
       String.eqb x "std::move" && match assoc x env with None => true | _ => false end
   | _ => false end.
@@ -137,10 +138,18 @@ Definition site_use sc env e :=
         else direct_target env a else true) && passing_at sc env k es
   | _ => match destination e with None => true | Some (EArrow _ _) => true
          | Some x => direct_target env x end end.
+(* The table is a subobject of the copied expression. Its location
+   needs the history of the field as well as a writable receiver. *)
+Definition term_receiver := EMember (EId "result" []) "terms".
+Definition term_index e :=
+  match e with
+  | EIndex (EMember (EId x []) fld) _ => String.eqb x "result" && String.eqb fld "terms"
+  | _ => false end.
 Definition write_initializer env t x rhs :=
   if reference_write x t then
-    match rhs with IEq (EIndex a _) => direct_target env a
-    | IEq e => direct_target env e | _ => false end
+    match rhs with
+    | IEq e => direct_target env e || (term_index e && direct_target env term_receiver)
+    | _ => false end
   else true.
 Definition range_test t xs env e :=
   match xs with

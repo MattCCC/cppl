@@ -122,9 +122,16 @@ Proof.
   - destruct e; try discriminate Use. destruct l; try discriminate Use.
     apply target_member. exact (identifier_result _ _ _ _ State Env Plain Use).
   - destruct e1; try discriminate Use. destruct l; try discriminate Use.
-    apply andb_prop in Use as [Name Own]. apply String.eqb_eq in Name. subst s.
+    apply andb_prop in Use as [Name Own]. apply orb_true_iff in Name.
+    assert (Ordinary : String.eqb s "std::is_same_v" = false /\ W.expression sc (EId s []) = true).
+    { apply andb_prop in Plain as [Base _]. apply orb_true_iff in Base as [Normal|Direct].
+      - split; [destruct Name as [Name|Name]; apply String.eqb_eq in Name; now subst s|exact Normal].
+      - destruct (W.direct_name _ _ Direct) as (x & Eq & _ & Names & _).
+        injection Eq as <-. destruct Name as [Name|Name]; apply String.eqb_eq in Name;
+          subst s; destruct Names as [Eq|[Eq|[Eq|[]]]]; discriminate. }
     destruct (known_owner z path i a _ _ _ State Own) as (b & Bind & Write & Birth).
-    eapply widen_result; [exact (indexed_operand z path i a n b sc env e2 Linear Birth Write Bind Calls Children)|].
+    eapply widen_result; [exact (indexed_cell z path i a n b sc env s e2 Linear Birth Write Bind
+      (proj1 Ordinary) (unmarked_object sc env _ (proj2 Ordinary)) Calls Children)|].
     intros r [Good Right]. exact (conj Good (fun _ => Right)).
   - destruct e; try discriminate Use. destruct l as [|u [|v rest]]; try discriminate Use.
     apply andb_prop in Use as [Name Absent]. apply String.eqb_eq in Name. subst s.
