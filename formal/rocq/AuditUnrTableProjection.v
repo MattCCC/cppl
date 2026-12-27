@@ -1,0 +1,21 @@
+From CppL Require NativeUnrTableProjection.
+Print Assumptions NativeUnrTableProjection.read_nodes_exact
+  NativeUnrTableProjection.read_table_exact
+  NativeUnrTableProjection.read_put_exact
+  NativeUnrTableProjection.dispatch_exact
+  NativeUnrTableProjection.read_end_exact
+  NativeUnrTableProjection.private_write
+  NativeUnrTableProjection.private_new
+  NativeUnrTableProjection.private_drop
+  NativeUnrTableProjection.private_pop
+  NativeUnrTableProjection.private_step
+  NativeUnrTableProjection.private_runs
+  NativeUnrTableProjection.private_walk
+  NativeUnrTableProjection.projected_map
+  NativeUnrTableProjection.projected_keys
+  NativeUnrTableProjection.projected_view
+  NativeUnrTableProjection.exit_step
+  NativeUnrTableProjection.exit_requests
+  NativeUnrTableProjection.entered_body
+  NativeUnrTableProjection.entered_projection
+  NativeUnrTableProjection.divisions_projected.
