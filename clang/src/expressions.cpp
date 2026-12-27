@@ -203,7 +203,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         const bool member_of_own_class = signature.receiver.has_value() &&
                                          clang_equalCursors(enclosing_record(field), signature.receiver->record) != 0;
         const bool record = subject.type.representation.kind == source::RepresentationKind::Record;
-        const auto position = record ? field_index_of(field, object) : std::nullopt;
+        const auto position =
+            record ? subject.type.representation.field_component(field_index_of(field, object)) : std::nullopt;
         for (std::size_t i = 0; i < components.size(); ++i)
             if ((record ? position == i : components[i].name == name) &&
                 (components[i].accessible || member_of_own_class))

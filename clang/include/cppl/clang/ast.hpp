@@ -75,6 +75,22 @@ struct Representation {
     std::vector<source::Component> components;
     std::string rejection;
 
+    // A partial record value can omit fields. Its components keep the
+    // order of the remaining declarations (STORAGE-002, CLASS-015).
+    std::vector<std::size_t> omitted_fields;
+    [[nodiscard]] std::optional<std::size_t> field_component(std::optional<std::uint32_t> ordinal) const {
+        if (!ordinal)
+            return std::nullopt;
+        std::size_t position = *ordinal;
+        for (const auto omitted : omitted_fields) {
+            if (omitted == *ordinal)
+                return std::nullopt;
+            if (omitted < *ordinal)
+                --position;
+        }
+        return position;
+    }
+
     friend bool operator==(const Representation& lhs, const Representation& rhs) {
         return lhs.identity == rhs.identity;
     }

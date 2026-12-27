@@ -752,9 +752,14 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references, const 
                     break;
                 }
                 const auto fields = record_fields(canonical);
-                for (const auto& field : fields)
+                for (std::size_t ordinal = 0; ordinal < fields.size(); ++ordinal) {
+                    const auto field = fields[ordinal];
+                    const auto before = model.components.size();
                     component(clang_getCursorType(field), bridge::field_spelling(canonical, fields, field), field,
                               clang_getCXXAccessSpecifier(field) == CX_CXXPublic);
+                    if (model.components.size() == before)
+                        model.omitted_fields.push_back(ordinal);
+                }
                 if (model.rejection.empty() && library_record(definition) &&
                     std::ranges::any_of(model.components, [](const auto& held) { return !held.accessible; })) {
                     model.rejection = "it is a class of the library, whose private members are the library's own";
@@ -907,7 +912,8 @@ WideCharacterScope::~WideCharacterScope() {
 }
 
 FloatingTargetScope::FloatingTargetScope(FloatingTarget target)
-    : current_(floating_target()), previous_(std::exchange(current_, std::move(target))) {}
+    : current_(floating_target()),
+      previous_(std::exchange(current_, std::move(target))) {}
 
 FloatingTargetScope::~FloatingTargetScope() {
     current_ = std::move(previous_);

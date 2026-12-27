@@ -1362,6 +1362,8 @@ destructor-loop-decision-outer	clang/src/loops.cpp	deciding.outer = header.exit;
 base-decomposed-fields	clang/src/base_subobjects.cpp	    if (!decomposed_bases(record).empty()) {	    if (false) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
 base-decomposed-names	clang/src/base_subobjects.cpp	return take(clang_getTypeSpelling(clang_getCursorType(owner))) + "::" + name;	return name;	^negative_base_conversion$
 base-field-selected	clang/src/expressions.cpp	record ? position == i : components[i].name == name	record ? position == 0 && i == 0 : components[i].name == name	^e2e_base_conversion$
+base-field-gap	clang/src/types.cpp	if (model.components.size() == before)	if (model.components.size() < before)	^negative_verified_storage$
+base-field-ordinal	clang/src/types.cpp	model.omitted_fields.push_back(ordinal);	model.omitted_fields.push_back(ordinal + 1);	^negative_verified_storage$
 base-reference-prefix	clang/src/access.cpp	if ((*positions)[index] != index)	if (false)	^negative_base_conversion$
 base-reference-const	clang/src/access.cpp	if (!positions || positions->empty())	if (true)	^scenario_classes_inheritance$
 using-declaration-lookup	clang/src/declarations.cpp	if (clang_getCursorKind(declaration) == CXCursor_UsingDeclaration) {	if (false) {	^scenario_templates_lookup$
