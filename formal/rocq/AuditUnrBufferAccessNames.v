@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferAccessNames.
+Print Assumptions NativeUnrBufferAccessNames.static_values
+  NativeUnrBufferAccessNames.constant_result
+  NativeUnrBufferAccessNames.this_right
+  NativeUnrBufferAccessNames.variable_result
+  NativeUnrBufferAccessNames.identifier_result
+  NativeUnrBufferAccessNames.this_result
+  NativeUnrBufferAccessNames.member_expression
+  NativeUnrBufferAccessNames.integer_expression
+  NativeUnrBufferAccessNames.named_write.
