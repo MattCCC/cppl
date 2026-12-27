@@ -1,6 +1,7 @@
 From CppL Require NativeUnrBufferAccessFieldCalls.
 Print Assumptions NativeUnrBufferAccessFieldCalls.reference_sites
   NativeUnrBufferAccessFieldCalls.stored_site
+  NativeUnrBufferAccessFieldCalls.positioned_actuals
   NativeUnrBufferAccessFieldCalls.positioned_call
   NativeUnrBufferAccessFieldCalls.name_delivery
   NativeUnrBufferAccessFieldCalls.supplied_from_names

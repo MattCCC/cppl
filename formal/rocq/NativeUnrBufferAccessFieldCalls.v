@@ -81,15 +81,16 @@ Local Abbreviation regular := (@respects stack_only unobserved _).
 Local Abbreviation named := (parameters z i a).
 Local Abbreviation mutable := (A.write_target i a).
 
-Lemma positioned_call : forall sc env j es (P : nat -> rv -> Prop),
+Lemma positioned_actuals : forall sc env es (P : nat -> rv -> Prop) (k : list rv -> L.prog rv) Q,
   (forall pos e, nth_error (call_arguments env es) pos = Some e ->
     runs (evaluated sc env e) (P pos)) ->
   (forall rs, List.length rs = List.length (call_arguments env es) -> Args.positions P 0 rs ->
-    runs (Text.call (variant (mk_limit marks) j (Text.handed marks sc env j es)) rs) gives) ->
-  runs (evaluated sc env (ECall (EFunction j) es)) gives.
+    runs (k rs) Q) ->
+  runs (L.operands false (Text.roles_in (Text.drops_self env)
+    (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
+    (evaluated sc env) es) k) Q.
 Proof.
-  intros * Each Enter K ret Catch Next. unfold evaluated. rewrite Survey.call_text.
-  unfold Survey.call_arguments. apply (Args.operand_positions P (safe K)).
+  intros * Each Enter K ret Catch Next. apply (Args.operand_positions P (safe K)).
   - apply protect_fault.
   - apply protect_choose.
   - apply protect_arrange.
@@ -99,6 +100,17 @@ Proof.
     injection At as <-. intros h Pass. exact (Each pos e E K h Catch Pass).
   - intros rs Len All. rewrite filtered_roles,length_map in Len.
     exact (Enter rs Len All K ret Catch Next).
+Qed.
+
+Lemma positioned_call : forall sc env j es (P : nat -> rv -> Prop),
+  (forall pos e, nth_error (call_arguments env es) pos = Some e ->
+    runs (evaluated sc env e) (P pos)) ->
+  (forall rs, List.length rs = List.length (call_arguments env es) -> Args.positions P 0 rs ->
+    runs (Text.call (variant (mk_limit marks) j (Text.handed marks sc env j es)) rs) gives) ->
+  runs (evaluated sc env (ECall (EFunction j) es)) gives.
+Proof.
+  intros * Each Enter. unfold evaluated. cbn [Text.eval].
+  exact (positioned_actuals _ _ _ _ _ _ Each Enter).
 Qed.
 
 Definition interior sc env x :=
