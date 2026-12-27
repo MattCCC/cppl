@@ -4898,9 +4898,11 @@ on the collection: each is the operation its functional spelling names, with the
 requirement, the same obligations and the same certificate. Any other member of a
 collection, its assignment included, is refused by name.
 
-[CXXTYPE-015] A value of `@Seq<T>`, `@Set<T>` or `@Map<K, V>` is finite: `size(s)` is nonnegative,
-and the elements of a set and the keys of a map are drawn from some finite sequence of
-values of the declared type. Every element of a sequence within its length, every
+[CXXTYPE-015] A value of `@Seq<T>`, `@Set<T>` or `@Map<K, V>` is finite. For a sequence
+`s`, `size(s)` is nonnegative. The elements of a set and the keys of a map are drawn
+from some finite sequence of values of the declared type. This witness may list a
+key more than once. The observations of CXXTYPE-006 and SCHEMA-085 provide no cardinality
+operation on a set or map. Every element of a sequence within its length, every
 element of a set, every key of a map and every value at a present key is a value of its
 declared verification type, refinements and nested domains included. Nothing is stated
 of `at` outside the length of a sequence or at an absent key of a map.

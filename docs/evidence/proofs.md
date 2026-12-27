@@ -490,8 +490,12 @@ in bounds. A set or map binder supplies a finite enumeration that covers every p
 key and lists only valid, present keys. A map also supplies the membership of values at
 those keys. `unit/collection_membership_test.cpp` checks the generated propositions
 in both directions, including their quantifier scopes. These checks do not prove a
-correspondence with a concrete container. The specification provides no operations
-for constructing or modifying a collection.
+correspondence with a concrete container. A witness may list a key more than once.
+Its length therefore cannot supply a set or map cardinality. The test
+`e2e/finite_support.sh` checks ordinary and parametric witnesses, numerical
+bounds and attempts to cover an entire infinite domain. Typed Laws can also
+construct collection values under SCHEMA-085 and COLLECTION-002. The test
+`e2e/collection_constructions.sh` checks their observations.
 
 Equality compares observations, including those inside records, arrays, pairs, tuples
 and the active alternative of a sum. Equal keys give equal results. Equal sequence
