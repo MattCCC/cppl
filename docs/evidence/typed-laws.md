@@ -241,8 +241,15 @@ membership in a fixed collection and equality with a fixed key in
 either order. The extracted `domain_check` requires one bounded conjunct
 or both disjuncts. `domain_check_sound` derives finite coverage from
 `domain_denotes` using `bounded_covered`. This reasoning assumes the
-decoded membership refers to a finite collection. Witness substitution,
-type checking and decidability remain with the native reader. The
+decoded membership refers to a finite collection. For a read backed by
+a lexical guard, the driver checks its witness in the original scope
+with `gcheck`, including in definition bodies and universal arguments.
+It then compares the collection and index in a repeated segment length
+or map domain. Two proofs of one bound may occupy different positions.
+The `replay-guard-*` mutations check both the positions and the identity
+of the operands. Comparisons requiring named witnesses, case witnesses
+or transport, as well as type checking and decidability, remain with
+the native reader. The
 `replay-construction-*` and `replay-helper-*` mutations test these
 structural checks on the private wire with the reduced proof held fixed.
 

@@ -303,27 +303,27 @@ let rec guarded = function
   | Form [Atom "guard_witness"; _] -> true
   | Form xs -> Stdlib.List.exists guarded xs
   | Atom _ -> false
-let rec witnessed = function
-  | Form [Atom ("guard_witness" | "case_witness" | "witness"); _] -> true
-  | Form xs -> Stdlib.List.exists witnessed xs
+let rec needs_witness = function
+  | Form [Atom ("case_witness" | "witness"); _] | Form (Atom "transport" :: _) -> true
+  | Form xs -> Stdlib.List.exists needs_witness xs
   | Atom _ -> false
+(* Two occurrences may cite different proofs of the same bound. Only
+   ignore the proof position when comparing the operands, never when
+   checking a witness in its original scope. *)
+let rec read_operand = function
+  | Form [Atom "at"; Atom "0"; s; i; Form [Atom ("guard_witness" | "case_witness" | "witness"); _]] ->
+      Form [Atom "at"; Atom "0"; read_operand s; read_operand i]
+  | Form xs -> Form (Stdlib.List.map read_operand xs)
+  | Atom _ as atom -> atom
 let guard_scope formulas =
   let rec height = function
     | Form (Atom "at" :: xs) -> 1 + deepest xs
     | Form xs -> deepest xs
     | Atom _ -> 0
   and deepest xs = Stdlib.List.fold_left (fun n x -> Stdlib.max n (height x)) 0 xs in
-  (* Two occurrences may cite different proofs of the same bound. Only
-     ignore the proof position when comparing the operands, never when
-     checking a witness in its original scope. *)
-  let rec operand = function
-    | Form [Atom "at"; Atom "0"; s; i; Form [Atom ("guard_witness" | "case_witness" | "witness"); _]] ->
-        Form [Atom "at"; Atom "0"; operand s; operand i]
-    | Form xs -> Form (Stdlib.List.map operand xs)
-    | Atom _ as atom -> atom in
   let ids = Stdlib.Hashtbl.create 8 in
   let condition s i =
-    let key = operand s, operand i in
+    let key = read_operand s, read_operand i in
     match Stdlib.Hashtbl.find_opt ids key with
     | Some n -> n
     | None ->
@@ -1310,7 +1310,12 @@ let check_collections ctx given conclusion rest =
   let expand = collection_helper rest in
   let number = Big_int_Z.big_int_of_int in
   let index slot = Atom (Stdlib.string_of_int slot) in
-  let unresolved t = witnessed t || mentions "use" t in
+  let unresolved t = needs_witness t || mentions "use" t in
+  (* gcheck checks lexical guards on the original trees. Only the
+     identity of the reads matters for the repeated bound or domain. *)
+  let compare_guard expected actual =
+    if expected <> actual && not (unresolved expected || unresolved actual) &&
+       read_operand expected <> read_operand actual then raise Misaligned in
   let domain slot predicate =
     let key = Form [Atom "ref"; index slot] in
     let rec depends = function
@@ -1351,7 +1356,7 @@ let check_collections ctx given conclusion rest =
               let guard, body = within (unary (Form [Atom "natural"; Atom "0"]) fn) in
               let length = expand length and guard = expand guard in
               let bound = Form [Atom "lt"; Atom "0"; Form [Atom "ref"; index slot]; below slot length] in
-              if guard <> bound && not (unresolved guard || unresolved length) then raise Misaligned;
+              compare_guard bound guard;
               walk slot length; walk (slot + 1) guard; walk (slot + 1) body
           | _ -> raise Misaligned) segments
     | Form [Atom "set_of"; Atom "0"; t; fn] ->
@@ -1361,7 +1366,7 @@ let check_collections ctx given conclusion rest =
         let predicate = unary k d and guard, body = within (unary k fn) in
         let predicate = expand predicate and guard = expand guard in
         domain slot predicate;
-        if guard <> predicate && not (unresolved guard || unresolved predicate) then raise Misaligned;
+        compare_guard predicate guard;
         walk slot k; walk slot v; walk (slot + 1) predicate;
         walk (slot + 1) guard; walk (slot + 1) body
     | Form (Atom tag :: _) when Stdlib.List.mem tag collection_terms -> raise Misaligned
@@ -1376,10 +1381,14 @@ let check_collections ctx given conclusion rest =
     Stdlib.List.iter (walk (Stdlib.List.length ts)) xs in
   statement ctx (conclusion :: given);
   Stdlib.List.iter (function
-    | Form (Atom "forall_elim" :: _ :: _ :: args) -> Stdlib.List.iter (walk (Stdlib.List.length ctx)) args
+    | Form (Atom "forall_elim" :: _ :: _ :: args) ->
+        guard_scope args;
+        Stdlib.List.iter (walk (Stdlib.List.length ctx)) args
     | Form (Atom "definitions" :: Atom "0" :: defs) ->
         Stdlib.List.iter (function
-          | Form [Atom "definition"; _; _; Form (Atom "context" :: _ :: ts); t; b] -> statement ts [t; b]
+          | Form [Atom "definition"; _; _; Form (Atom "context" :: _ :: ts); t; b] ->
+              guard_scope (t :: b :: ts);
+              statement ts [t; b]
           | _ -> ()) defs
     | _ -> ()) rest
 
