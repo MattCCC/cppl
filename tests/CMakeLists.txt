@@ -2071,9 +2071,10 @@ set_property(TEST unit_contracts_test unit_vir_archive_test unit_trust_closure_t
 # MSP-038 refuses configurations read by the Clang driver. Homebrew
 # supplies the SDK through a default configuration. Give these profile
 # tests the SDK directly, retaining the explicit --config refusal case.
+# The refused-twins manifest also selects both memory profiles.
 if(APPLE)
     set_property(TEST e2e_dev_reports e2e_memory_safety_profile e2e_library_model_configuration
-                      e2e_trusted_assumptions negative_resource_intrinsics negative_taken_symbols
+                      e2e_trusted_assumptions negative_resource_intrinsics negative_taken_symbols negative_refused_twins
                  APPEND PROPERTY ENVIRONMENT "CLANG_NO_DEFAULT_CONFIG=1" "SDKROOT=${CPPL_CLANG_TIDY_SYSROOT}")
 endif()
 
