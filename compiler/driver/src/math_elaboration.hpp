@@ -118,8 +118,8 @@ class Elaborator {
     Ptr dependent_call(const Value& fn, const Node* args, const Scope& scope);
     bool dependent_binder(const Node& binder, Scope& scope, std::vector<std::string>& params,
                           std::vector<std::string>& guards, const Node& actuals, std::size_t& index);
-    Ptr relation(const Node& decl, Ptr lhs, Ptr rhs);
-    Ptr lifted(const Node& decl, Ptr arg);
+    Ptr relation(const Node& decl, const Ptr& lhs, const Ptr& rhs);
+    Ptr lifted(const Node& decl, const Ptr& arg);
     std::string quotient_obligations(const Node& decl);
     std::string specialize(const Node& node);
     void introduce(const Node& binder, const Type& type, Scope& scope, std::vector<std::string>& params,
