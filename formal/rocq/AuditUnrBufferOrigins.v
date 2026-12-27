@@ -1,0 +1,13 @@
+From CppL Require NativeUnrBufferOrigins.
+Print Assumptions NativeUnrBufferOrigins.advance_origin.
+Print Assumptions NativeUnrBufferOrigins.called_origin.
+Print Assumptions NativeUnrBufferOrigins.posted_step.
+Print Assumptions NativeUnrBufferOrigins.at_contact.
+Print Assumptions NativeUnrBufferOrigins.contact_or_origin.
+Print Assumptions NativeUnrBufferOrigins.contact_access.
+Print Assumptions NativeUnrBufferOrigins.first_contact.
+Print Assumptions NativeUnrBufferOrigins.vector_projection.
+Print Assumptions NativeUnrBufferOrigins.recorded_access.
+Print Assumptions NativeUnrBufferOrigins.contact_target.
+Print Assumptions NativeUnrBufferOrigins.client_targets.
+Print Assumptions NativeUnrBufferOrigins.zero_projection_excluded.

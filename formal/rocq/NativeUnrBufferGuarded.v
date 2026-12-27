@@ -222,15 +222,17 @@ Proof.
       intros [Eq|I]; [discriminate|exact (No I)].
 Qed.
 
-Lemma outside_guarded : client_access -> forall i G sigma x E pick ev y, checking i -> owed i ->
-  NativeUnrKernelMembers.fit (environment i) -> led i G (sigma,x) ->
-  tags_with label (listed G) x -> accounts (listed G) G ->
+(* One client step without an interfering access preserves any tag.
+   No fact about accesses elsewhere in the program is needed here. *)
+Lemma outside_tags : forall i G sigma x E pick ev y, checking i -> owed i ->
+  led i G (sigma,x) -> accounts (listed G) G ->
   (forall j args k K s, x <> Running (Invoke j args k) K s) ->
+  strayb join (listed G) x = false ->
   NativeUnrMachine.step E enter open pick x = Some (ev,y) ->
-  guarded (ghosted G x) y.
+  accounts (listed (ghosted G x)) (ghosted G x) /\
+  forall tag, tags_with tag (listed G) x -> tags_with tag (listed (ghosted G x)) y.
 Proof.
-  intros Access i G sigma x E pick ev y Check Ow Fit Run T A Non Step.
-  pose proof (no_interference Access _ _ _ _ Check Ow Fit Run A (forget_labels _ _ T) Non) as Safe.
+  intros * Check Ow Run A Non Safe Step.
   assert (Out : outside_calls (listed G) x).
   { destruct x as [c K s| |]; try exact I. destruct c; try exact I.
     exact (False_rect _ (Non _ _ _ _ _ eq_refl)). }
@@ -243,9 +245,22 @@ Proof.
   { destruct (checking_history _ _ _ Check Ow Run) as [_ [_ [Bad|[_ H]]]].
     - exact (False_rect _ (checking_safe _ _ _ Check Ow Run Bad)).
     - intros a Name. exact (proj2 (H a (proj1 (listed_in G a) Name))). }
-  unfold guarded, listed. rewrite Same. split.
-  - exact (preserve_tags label E enter open pick (listed G) x ev y T Bound Safe Step).
-  - left. exact (accounts_step _ _ _ A Out).
+  unfold listed. rewrite Same. split.
+  - exact (accounts_step _ _ _ A Out).
+  - intros tag T. exact (preserve_tags tag E enter open pick (listed G) x ev y T Bound Safe Step).
+Qed.
+
+Lemma outside_guarded : client_access -> forall i G sigma x E pick ev y, checking i -> owed i ->
+  NativeUnrKernelMembers.fit (environment i) -> led i G (sigma,x) ->
+  tags_with label (listed G) x -> accounts (listed G) G ->
+  (forall j args k K s, x <> Running (Invoke j args k) K s) ->
+  NativeUnrMachine.step E enter open pick x = Some (ev,y) ->
+  guarded (ghosted G x) y.
+Proof.
+  intros Access i G sigma x E pick ev y Check Ow Fit Run T A Non Step.
+  pose proof (no_interference Access _ _ _ _ Check Ow Fit Run A (forget_labels _ _ T) Non) as Safe.
+  destruct (outside_tags _ _ _ _ _ _ _ _ Check Ow Run A Non Safe Step) as [Next Keep].
+  split; [exact (Keep _ T)|now left].
 Qed.
 
 Definition allows_entry x :=

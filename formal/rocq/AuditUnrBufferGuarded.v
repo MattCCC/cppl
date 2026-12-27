@@ -9,6 +9,7 @@ Print Assumptions NativeUnrBufferGuarded.starts_body.
 Print Assumptions NativeUnrBufferGuarded.invoke_guarded.
 Print Assumptions NativeUnrBufferGuarded.outside_access.
 Print Assumptions NativeUnrBufferGuarded.no_interference.
+Print Assumptions NativeUnrBufferGuarded.outside_tags.
 Print Assumptions NativeUnrBufferGuarded.outside_guarded.
 Print Assumptions NativeUnrBufferGuarded.call_or_other.
 Print Assumptions NativeUnrBufferGuarded.guarded_prefix.
