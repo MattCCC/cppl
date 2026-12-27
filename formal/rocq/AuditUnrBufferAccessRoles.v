@@ -1,0 +1,20 @@
+From CppL Require NativeUnrBufferAccessRoles.
+Print Assumptions NativeUnrBufferAccessRoles.matches_nil
+  NativeUnrBufferAccessRoles.agrees_at
+  NativeUnrBufferAccessRoles.matches_cons
+  NativeUnrBufferAccessRoles.assigned
+  NativeUnrBufferAccessRoles.known_owner
+  NativeUnrBufferAccessRoles.named_reference
+  NativeUnrBufferAccessRoles.this_write
+  NativeUnrBufferAccessRoles.reference_use
+  NativeUnrBufferAccessRoles.actual_retained
+  NativeUnrBufferAccessRoles.actuals_retained
+  NativeUnrBufferAccessRoles.shared_rights
+  NativeUnrBufferAccessRoles.untouched
+  NativeUnrBufferAccessRoles.argument_lookup
+  NativeUnrBufferAccessRoles.argument_environment
+  NativeUnrBufferAccessRoles.no_vector_formal
+  NativeUnrBufferAccessRoles.receiver_binding
+  NativeUnrBufferAccessRoles.lambda_parameters
+  NativeUnrBufferAccessRoles.recursive_environment
+  NativeUnrBufferAccessRoles.planned_environment.
