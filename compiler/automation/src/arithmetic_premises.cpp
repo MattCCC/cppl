@@ -9,6 +9,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/conversion.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/math_domain.hpp"
 #include "decided_cases.hpp"
 #include "evidence_size.hpp"
 #include "nonlinear.hpp"
@@ -504,7 +505,10 @@ std::optional<std::optional<k::ProofTerm>> Prover::by_premise_witness(const k::P
                 continue;
             }
             const auto& existential = std::get<k::Exists>(found[position].first.node);
-            if (observations_ && !existential.binder.is_integer())
+            const auto* carrier = std::get_if<k::ValueType>(&existential.binder.node);
+            const bool support = observations_ && carrier && carrier->identity == source::kMathFiniteSupport &&
+                                 std::holds_alternative<k::Exists>(goal.node);
+            if (observations_ && !existential.binder.is_integer() && !support)
                 continue;
             if (existential_attempts_ >= max_attempts)
                 return std::nullopt;
@@ -513,7 +517,10 @@ std::optional<std::optional<k::ProofTerm>> Prover::by_premise_witness(const k::P
             premises_[index - 1].witnessed.push_back(position);
             binders_.push_back(existential.binder);
             const auto spent = splits_;
-            auto inner = under_premise(*existential.body, [&] { return prove(k::shift(goal, 1)); });
+            auto inner = under_premise(*existential.body, [&] {
+                const auto next = k::shift(goal, 1);
+                return support ? by_finite_support(next) : prove(next);
+            });
             binders_.pop_back();
             premises_[index - 1].witnessed.pop_back();
             --existential_open_;

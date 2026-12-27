@@ -102,6 +102,7 @@ implementation:
     - compiler/obligations/src/generate_ranges.cpp
   automation:
     - compiler/automation/src/arithmetic.cpp
+    - compiler/automation/src/finite_support.cpp
 
 interactions:
   - machine arithmetic through @Z(x) and @N(x)
@@ -112,6 +113,7 @@ interactions:
 
 tests:
   positive:
+    - tests/e2e/finite_support.sh
     - tests/fixtures/induction.cpp
     - tests/fixtures/induction_alternatives.cpp
     - tests/fixtures/sequenced_calls.cpp

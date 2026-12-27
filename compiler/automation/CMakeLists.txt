@@ -8,6 +8,7 @@ add_library(cppl_automation STATIC
     src/arithmetic_rewriting.cpp
     src/arithmetic_premises.cpp
     src/ground_instances.cpp
+    src/finite_support.cpp
     src/operand_cases.cpp
     src/refuted_premises.cpp
     src/boolean_cases.cpp
