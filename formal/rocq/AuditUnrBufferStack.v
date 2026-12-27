@@ -18,3 +18,6 @@ Print Assumptions NativeUnrBufferStack.declared_now.
 Print Assumptions NativeUnrBufferStack.birth_if.
 Print Assumptions NativeUnrBufferStack.exit_rest.
 Print Assumptions NativeUnrBufferStack.before_any.
+Print Assumptions NativeUnrBufferStack.ordinary_read
+  NativeUnrBufferStack.just_read
+  NativeUnrBufferStack.just_started.

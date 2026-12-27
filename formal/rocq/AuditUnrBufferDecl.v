@@ -7,3 +7,6 @@ Print Assumptions NativeUnrBufferDecl.declaration_linked.
 Print Assumptions NativeUnrBufferDecl.declaration_scope.
 Print Assumptions NativeUnrBufferDecl.object_at.
 Print Assumptions NativeUnrBufferDecl.object_branch.
+Print Assumptions NativeUnrBufferDecl.at_begin_map
+  NativeUnrBufferDecl.object_case
+  NativeUnrBufferDecl.declared_object.

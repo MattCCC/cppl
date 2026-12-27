@@ -71,26 +71,30 @@ Qed.
 End Inspection.
 
 Section Inspection.
-Context {review : inspection} {watch : monitor}.
+Context {review : traversal} {watch : monitor}.
 
 Definition in_measurement (test : monitor) (P : Prop) :=
   match test with UntilReserve _ => P | _ => True end.
 
-Lemma object_branch : forall A c (body : place -> L.prog A),
+Lemma at_begin_map : forall P Q, (P -> Q) -> at_begin P -> at_begin Q.
+Proof. unfold at_begin. destruct picking; auto. Qed.
+
+Lemma object_case : forall A c (body : place -> L.prog A), all_entries = true ->
   (forall a K ret, (forall v, scoped K closed (ret v)) ->
-    (c = C_Proposition -> in_measurement watch (preparing K (body (at_cell a) ret)) ->
+    at_begin (c = C_Proposition -> in_measurement watch (preparing K (body (at_cell a) ret)) ->
        separate (RLoc (at_cell a))) ->
     scoped K closed (body (at_cell a) ret)) ->
   respects (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
     (VVec (RClass c) []) body).
 Proof.
-  intros A c body Body K k Ret.
+  intros A c body All Body K k Ret.
   assert (Ctor : Text.constructor_of marks (Some "FrameBuffer") = Some 83%positive) by (vm_compute; reflexivity).
   assert (Dtor : Text.destructor_of marks (Some "FrameBuffer") = Some 88%positive) by (vm_compute; reflexivity).
   rewrite (Survey.declared_shape kernel_tables marks A _ (RVec (RClass c)) _ body k _ _ Ctor eq_refl Dtor).
   cbn [scoped]. intros a May. split.
   - intros _. exists (at_cell a). split; [reflexivity|]. split; [reflexivity|exists c; reflexivity].
-  - split; [discriminate|]. apply calling_checked; [intros; exact I|].
+  - split; [discriminate|]. apply calling_valid;
+      [reflexivity|rewrite All; discriminate|intros; exact I|].
     split; [intros _; discriminate|]. intros _. split; [exact I|].
     assert (Last : saved (Automatic a :: K)
       (Destructor (Invoke 88 [RLoc (at_cell a)] (fun _ => Cleaned)))).
@@ -101,12 +105,46 @@ Proof.
     + intros u. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
       exact (@cleanup review watch (at_cell a) (Noexcept :: Automatic a :: K)
         (fun _ => Leave (Leave (k u))) (or_intror (or_introl eq_refl)) (fun _ => Ret u)).
-    + intros -> Read. destruct watch as [o|addr|addr]; [exact I| |]; intros q Eq; injection Eq as <-.
+    + refine (at_begin_map _ _ _ May). clear May. intros May -> Read. destruct watch as [o|addr|addr]; [exact I| |]; intros q Eq; injection Eq as <-.
       * exact (May eq_refl _ eq_refl).
       * refine (May _ eq_refl _ eq_refl).
         split; [split; [left; left; reflexivity|eexists; reflexivity]|].
         intro r. exact (conj I (conj Last Read)).
 Qed.
+
+(* Both empty initializers produce the same empty vector. The statement
+   uses the evaluator's actual environment, including any local type aliases. *)
+Lemma declared_object : forall sc env kind current x t i n k, all_entries = true ->
+  named_class (mk_classes marks) t = Some n ->
+  (n = "FrameBuffer" /\ exists c, local_type kernel_names sc (Text.declared env) t = Some (RVec (RClass c))) ->
+  is_reference t = false -> i = INone \/ i = IBrace [] ->
+  (forall env', (linked env -> linked env') -> respects (k env')) ->
+  respects (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks
+    sc kind current env (SDecl t x i) k).
+Proof.
+  intros sc env kind current x t i n k All Mark [-> [c Ty]] Ref Init Body K k0 Ret.
+  rewrite (Survey.declaration_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Mark Ref Init Ty).
+  destruct Init as [-> | ->]; apply object_case; [exact All| |exact Ret|exact All| |exact Ret].
+  all: intros a K' ret Done _; apply Body; [intro; apply linked_cons; [assumption|exact I]|exact Done].
+Qed.
+
+End Inspection.
+
+Section Inspection.
+Context {review : inspection} {watch : monitor}.
+
+Lemma object_branch : forall A c (body : place -> L.prog A),
+  (forall a K ret, (forall v, scoped K closed (ret v)) ->
+    (c = C_Proposition -> in_measurement watch (preparing K (body (at_cell a) ret)) ->
+       separate (RLoc (at_cell a))) ->
+    scoped K closed (body (at_cell a) ret)) ->
+  respects (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
+    (VVec (RClass c) []) body).
+Proof.
+  intros A c body Body. refine (@object_case review watch A c body eq_refl _). intros a K ret Done Fresh.
+  apply Body; [exact Done|]. destruct watch; exact Fresh.
+Qed.
+
 End Inspection.
 
 Section Inspection.
@@ -123,7 +161,7 @@ Lemma object_at : forall A c (body : place -> L.prog A),
     (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
        (VVec (RClass c) []) body).
 Proof.
-  intros A c body Body. apply object_branch. intros a K ret Done Fresh.
+  intros A c body Body. refine (@object_branch review (through_birth watch) A c body _). intros a K ret Done Fresh.
   apply Body; [intros Eq; apply (Fresh Eq); destruct watch; exact I|exact Done].
 Qed.
 
@@ -131,10 +169,8 @@ Theorem object_scope : forall A c (body : place -> L.prog A),
   (forall p, respects (body p)) ->
   respects (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
     (VVec (RClass c) []) body).
-Proof. intros A c body B. apply object_branch. intros a K ret Done _. apply B. exact Done. Qed.
+Proof. intros A c body B. refine (@object_branch review watch A c body _). intros a K ret Done _. apply B. exact Done. Qed.
 
-(* Both empty initializers produce the same empty vector. The statement
-   uses the evaluator's actual environment, including any local type aliases. *)
 Lemma declaration_linked : forall sc env kind current x t i n k,
   named_class (mk_classes marks) t = Some n ->
   (n = "FrameBuffer" /\ exists c, local_type kernel_names sc (Text.declared env) t = Some (RVec (RClass c))) ->
@@ -142,12 +178,7 @@ Lemma declaration_linked : forall sc env kind current x t i n k,
   (forall env', (linked env -> linked env') -> respects (k env')) ->
   respects (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks
     sc kind current env (SDecl t x i) k).
-Proof.
-  intros sc env kind current x t i n k Mark [-> [c Ty]] Ref Init Body K k0 Ret.
-  rewrite (Survey.declaration_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Mark Ref Init Ty).
-  destruct Init as [-> | ->]; apply object_scope; try exact Ret;
-    intros; apply Body; intro; apply linked_cons; try assumption; exact I.
-Qed.
+Proof. intros. eapply (@declared_object review watch); [reflexivity|..]; eassumption. Qed.
 
 Theorem declaration_scope : forall j f env kind current x t i n k,
   In (j,f) kernel_functions -> member_of (fn_class f) (mk_classes marks) = false ->

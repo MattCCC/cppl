@@ -34,7 +34,7 @@ Proof.
     apply (@function_scope WithoutCheck unobserved); [|intros; exact I].
     apply (@pieces_from_body WithoutCheck unobserved _ _ Look).
     intros code. apply (@body_in_scope WithoutCheck unobserved _ _ _ Look).
-    cbn [all_entries]. rewrite orb_false_r. exact Scope.
+    cbn [body_selected all_entries]. rewrite orb_false_r. exact Scope.
   - destruct f as [self sc kind ps body env].
     destruct Frames as (G & _ & fresh & [A _] & _).
     inversion A as [self' sc' kind' ps' body' env' Test Links]; subst.

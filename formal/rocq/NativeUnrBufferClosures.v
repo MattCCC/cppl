@@ -60,7 +60,7 @@ Proof.
   assert (LocalType : forall x t n env, In (x,t) (stmt_binders s) ->
     named_class (mk_classes marks) t = Some n ->
     match r with
-    | Inspect _ => sc = check_scope /\ n = "FrameBuffer"%string /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
+    | Inspect _ | WithoutPairs => sc = check_scope /\ n = "FrameBuffer"%string /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
     | WithoutCheck => False end).
   { intros x t n env B Class.
     pose proof (proj1 (forallb_forall _ _) Plain (x,t) B) as E.
@@ -127,7 +127,7 @@ Proof. exact (@entry_reviewed unobserved). Qed.
    memory. Its frame proof needs just the continuation and the body. *)
 Section Tracking.
 Context {watch : monitor}.
-Lemma in_frames_if : forall r E pick x e y, clear_at x -> in_frames r x -> @scoped_body r watch x ->
+Lemma in_frames_if : forall r E pick x e y, @reviewed_at r watch x -> in_frames r x -> @scoped_body r watch x ->
   NativeUnrMachine.step E enter open pick x = Some (e,y) -> in_frames r y.
 Proof.
   intros r E pick x e y Clear H Body Step.

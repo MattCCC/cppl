@@ -39,8 +39,29 @@ Definition measurement_call i args :=
   ((i = 83%positive \/ i = 16%positive) \/ i = 18%positive \/ i = 15%positive \/ i = 28%positive) /\
   exists p, args = [RLoc p].
 
+(* The exact traversal recognises a selector at the load of proof.node.
+   The projection uses the generation supplied by Part. The pointer
+   local can then be read until the first reserve or a rejection. *)
+Inductive selection :=
+| AtNode (p : place) (v : value)
+| AtProjection (q : place)
+| AtPointer (a : nat) (q : option place) (last : option (place * value)).
+Definition counted q last (args : list rv) :=
+  exists r base v n, q = Some base /\ last = Some (NativeCxxValue.member base F_facts,v) /\
+    size_of v = Some n /\ args = [r;RVal (VSize n)].
+
 Section Inspection.
 Context {review : traversal} {watch : monitor}.
+
+Definition picking :=
+  match watch with
+  | UntilReserve _ => match review with WithoutPairs => true | _ => false end
+  | _ => false
+  end.
+Definition at_read (P Q : Prop) := if picking then P \/ Q else P.
+Definition at_begin (P : Prop) := if picking then True else P.
+Lemma ordinary_read : forall P Q, P -> at_read P Q.
+Proof. unfold at_read. intros. destruct picking; auto. Qed.
 
 Definition may_open a v (k : place -> command) :=
   match watch with
@@ -68,14 +89,15 @@ Proof. unfold inspecting_exit. intros P Q. destruct exits; [apply proj2|auto]. Q
 
 Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Prop :=
   match c with
-  | Load p k => forall v, scoped K (loaded p v) (k v)
+  | Load p k => forall v, at_read (scoped K (loaded p v) (k v))
+      (examining K (AtNode p v) (k v))
   | Peek _ k => forall v, scoped K closed (k v)
   | Write _ _ _ k | Acquire _ k | Unchanged _ k => scoped K closed k
   | Part _ _ k | Anchor _ k => forall p, scoped K closed (k p)
   | Issue k | Choose k | Arrange k => forall n, scoped K closed (k n)
   | Remember k => forall M, scoped K closed (k M)
   | Begin v k => forall a,
-      when_measuring (preparing (Automatic a :: K) (k (at_cell a))) (may_open a v k) ->
+      at_begin (when_measuring (preparing (Automatic a :: K) (k (at_cell a))) (may_open a v k)) ->
       scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))
   | Enter f k => (match f with Automatic _ => False | _ => True end) /\
       saved K f /\ scoped (f :: K) closed k
@@ -112,7 +134,59 @@ with preparing (K : list frame) (c : command) {struct c} : Prop :=
       else measurement_call i args /\ forall r, preparing K (k r)
   | Stuck _ => True
   | _ => False
+  end
+with examining (K : list frame) (mode : selection) (c : command) {struct c} : Prop :=
+  match mode with
+  | AtNode p v => match c with
+    | Part q st k => exists proof j w,
+        p = NativeCxxValue.member proof F_node /\ q = p /\ st = PAlt j /\
+        v = VAlt j w /\ has_type (RClass C_LinearArithmetic) w = true /\
+        forall gen, let r := extend gen q st in examining K (AtProjection r) (k r)
+    | Begin u k => u = VPtr None /\ forall a,
+        examining (Automatic a :: K) (AtPointer a None None) (k (at_cell a))
+    | _ => False
+    end
+  | AtProjection q => match c with
+    | Begin u k => u = VPtr (Some q) /\ forall a,
+        examining (Automatic a :: K) (AtPointer a (Some q) None) (k (at_cell a))
+    | _ => False
+    end
+  | AtPointer a q last => match c with
+    | Load p k => forall v, (p = at_cell a -> v = VPtr q) ->
+        scoped K closed (k v) \/ examining K (AtPointer a q (Some (p,v))) (k v)
+    | Choose k => forall n, scoped K closed (k n) \/ examining K (AtPointer a q None) (k n)
+    | Remember k => forall M, scoped K closed (k M) \/ examining K (AtPointer a q None) (k M)
+    | Unchanged _ k => scoped K closed k \/ examining K (AtPointer a q None) k
+    | Begin _ k => forall b, examining (Automatic b :: K) (AtPointer a q None) (k (at_cell b))
+    | Enter f k => (match f with Destructor _ => True | _ => False end) /\
+        saved K f /\ examining (f :: K) (AtPointer a q None) k
+    | Invoke i args k =>
+        if Pos.eqb i 95 then counted q last args /\ forall r, scoped K closed (k r)
+        else i = 83%positive /\ (exists p, args = [RLoc p]) /\
+          examining K (AtPointer a q None) (k (RVal VUnit))
+    | Stuck _ => True
+    | _ => False
+    end
   end.
+
+Definition avoiding x :=
+  forall p k K s v, x = Running (Load p k) K s ->
+    fetch (memory s) p = Some v -> ~ examining K (AtNode p v) (k v).
+Definition reviewed_at x := if picking then avoiding x else clear_at x.
+Lemma just_read : forall p k K s v, reviewed_at (Running (Load p k) K s) ->
+  fetch (memory s) p = Some v ->
+  forall P, at_read P (examining K (AtNode p v) (k v)) -> P.
+Proof.
+  unfold reviewed_at, at_read. intros p k K s v. destruct picking; [|auto].
+  intros Avoid Look P [Ok | Sel]; [exact Ok|exact (False_rect P (Avoid _ _ _ _ _ eq_refl Look Sel))].
+Qed.
+Lemma just_started : forall v k K s, reviewed_at (Running (Begin v k) K s) ->
+  at_begin (when_measuring (preparing (Automatic (next s) :: K) (k (at_cell (next s))))
+    (may_open (next s) v k)).
+Proof.
+  unfold reviewed_at, at_begin. intros v k K s. destruct picking; [intros; exact I|].
+  intro Clear. apply before_any. exact (Clear _ _ _ _ eq_refl).
+Qed.
 
 Fixpoint stacked (K : list frame) : Prop :=
   match K with [] => True | f :: K => saved K f /\ stacked K end.
@@ -315,7 +389,7 @@ Local Ltac take_step St :=
   unfold wrong in St; injection St as _ <-; try exact I.
 
 Theorem birth_if : forall E G x pick e y,
-  clear_at x -> ordered G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  reviewed_at x -> ordered G x -> entry x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
   ordered_by (just_born x) (ghosted G x) y.
 Proof.
   intros E G [c K s|ex K s|o] pick e y Clear H En St; cbn [NativeUnrMachine.step] in St; [| |discriminate].
@@ -324,7 +398,7 @@ Proof.
   destruct c; cbn [perform] in St; cbn [scoped] in C.
   - take_step St; split; try exact A.
     all: match goal with F : fetch _ ?q = Some ?v |- _ =>
-      exists (loaded q v); split; [apply C|]; split; [intros ? []|];
+      exists (loaded q v); split; [exact (just_read _ _ _ _ _ Clear F _ (C v))|]; split; [intros ? []|];
       intros args Measured; exists q,v; exact (conj F Measured) end.
   - take_step St; apply running_closed_by; [exact A|apply C].
   - take_step St. apply running_closed_by; [eapply written; [exact A|eassumption]|exact C].
@@ -337,7 +411,7 @@ Proof.
   - take_step St. apply running_closed_by; [exact A|apply C].
   - take_step St. apply running_closed_by; [exact A|apply C].
   - take_step St. apply running_closed_by; [exact A|exact C].
-  - take_step St. apply declared_now; [exact A|apply C; apply before_any; exact (Clear _ _ _ _ eq_refl)].
+  - take_step St. apply declared_now; [exact A|apply C; exact (just_started _ _ _ _ Clear)].
   - take_step St. destruct C as [Ok [F C]]. apply running_closed_by; [|exact C].
     split; [exact (conj F (proj1 A))|]. destruct f; [contradiction|..]; exact (proj2 A).
   - destruct K as [|f K]; [injection St as _ <-; exact I|].
