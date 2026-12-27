@@ -1,0 +1,13 @@
+From CppL Require NativeUnrBufferAccessRange.
+Print Assumptions NativeUnrBufferAccessRange.range_calls
+  NativeUnrBufferAccessRange.range_unbound
+  NativeUnrBufferAccessRange.each_bound
+  NativeUnrBufferAccessRange.range_values
+  NativeUnrBufferAccessRange.turns_bound
+  NativeUnrBufferAccessRange.range_from_bound
+  NativeUnrBufferAccessRange.range_order
+  NativeUnrBufferAccessRange.range_operand
+  NativeUnrBufferAccessRange.bind_read_names
+  NativeUnrBufferAccessRange.names_result
+  NativeUnrBufferAccessRange.bind_statement
+  NativeUnrBufferAccessRange.range_statement.
