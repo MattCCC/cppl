@@ -11,7 +11,9 @@
 #include "implementation_entities.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
+#include "sequences.hpp"
 #include "signature.hpp"
+#include "three_way.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -27,8 +29,8 @@
 #include <vector>
 
 // The comparison of two arrays, pairs or tuples is written out over their
-// components, so nothing is trusted of the library but that its operator is
-// that conjunction. A component is compared as the built-in `==` compares it:
+// components. Equality needs every component, order the first differing
+// component. A scalar is compared as a built-in comparison compares it:
 // an integer and `bool` at the type C++ promotes them to, an enumeration at its
 // own. What the conjunction reads must owe nothing: C++ evaluates both operands
 // whole before the operator compares anything, and an obligation standing
@@ -130,6 +132,8 @@ struct Comparison {
     CXCursor at;
     std::vector<Expr> equal; // one per scalar compared, in order
     std::optional<std::string> refusal;
+    std::vector<Expr> less = {};
+    bool ordered = false;
 
     Expr operand(CXCursor written, const Type& type, CXType object, unsigned depth);
     void compare(const Expr& left, const Expr& right, const Type& type, CXType object, unsigned depth);
@@ -191,6 +195,10 @@ Expr Comparison::operand(CXCursor written, const Type& type, CXType object, unsi
 
 void Comparison::compare_scalars(const Expr& left, const Expr& right, const Type& type, CXType object) {
     const bool enumeration = !type.representation.identity.empty();
+    if (ordered && (enumeration || (type.kind != TypeKind::Int && type.kind != TypeKind::Bool))) {
+        refusal = "ordering requires built-in integer or bool components";
+        return;
+    }
     if ((type.kind != TypeKind::Int && type.kind != TypeKind::Bool) ||
         (enumeration && (type.representation.kind != K::ScopedEnum || overloads(object, "operator==")))) {
         refusal = "a component of type '" + type.spelling +
@@ -214,6 +222,13 @@ void Comparison::compare_scalars(const Expr& left, const Expr& right, const Type
     Expr same;
     same.type = convert_type(clang_getCursorType(at));
     same.location = presumed_location(clang_getCursorLocation(at));
+    if (ordered) {
+        Expr before;
+        before.type = same.type;
+        before.location = same.location;
+        before.node = Binary{BinaryOp::Less, {first, second}};
+        less.push_back(std::move(before));
+    }
     same.node = Binary{BinaryOp::Equal, {std::move(first), std::move(second)}};
     equal.push_back(std::move(same));
 }
@@ -249,11 +264,54 @@ bool referenced_array(CXCursor operand, const Expr& value) {
            source::aliases_storage(passing_of(clang_getCursorType(clang_getCursorReferenced(named))));
 }
 
+Expr logical(BinaryOp op, Expr first, Expr second) {
+    Expr result;
+    result.type = first.type;
+    result.location = first.location;
+    result.node = Binary{op, {std::move(first), std::move(second)}};
+    return result;
+}
+
+Expr opposite_of(Expr value) {
+    Expr result;
+    result.type = value.type;
+    result.location = value.location;
+    result.node = Negation{{std::move(value)}};
+    return result;
+}
+
+// [optional.relops]. No payload is touched until both state checks
+// hold. The ordinary Get summaries owe their engagement preconditions.
+Expr optional_less(Comparison& made, const Expr& left, const Expr& right, CXType object) {
+    const auto& type = left.type;
+    if (type.projections.size() != 2 || type.projections.front().kind != TypeKind::Bool)
+        return unsupported_expression(made.at, "optional comparison requires a state and one payload");
+    const auto& payload = type.projections[1];
+    const auto get = [&](const Expr& value) {
+        return library_call({K::Optional, source::LibraryOperation::Get, 1}, type,
+                            library_name(K::Optional, "operator*"), {value}, payload, made.at);
+    };
+    made.compare_scalars(get(left), get(right), payload, clang_Type_getTemplateArgumentAsType(object, 0));
+    if (made.refusal)
+        return unsupported_expression(made.at, *made.refusal);
+    return logical(BinaryOp::And, component_of(right, 0),
+                   logical(BinaryOp::Or, opposite_of(component_of(left, 0)), std::move(made.less.front())));
+}
+
 } // namespace
 
 std::optional<ProductComparison> product_comparison(CXCursor cursor) {
     if (clang_getCursorKind(cursor) != CXCursor_CallExpr || clang_Cursor_getNumArguments(cursor) != 2) {
         return std::nullopt;
+    }
+    if (const auto order = library_order(cursor)) {
+        const auto type = object_type(clang_getCursorType(order->left));
+        if (type.kind != CXType_Record)
+            return std::nullopt;
+        const auto family = library_kind(clang_getTypeDeclaration(type));
+        if (!source::is_product(family) && family != K::StdArray && family != K::Optional)
+            return std::nullopt;
+        return ProductComparison{order->left, order->right, family, true, order->op};
     }
     const CXCursor callee = clang_getCursorReferenced(cursor);
     const std::string name = take(clang_getCursorSpelling(callee));
@@ -280,14 +338,16 @@ Expr comparison_value(const ProductComparison& comparison, CXCursor cursor, cons
                       const Locals& locals, unsigned depth) {
     const CXType object = object_type(clang_getCursorType(comparison.left));
     const Type type = convert_type(object);
-    const std::string named = "'" + std::string(comparison.equality ? "==" : "!=") + "' between values of type '" +
-                              type.spelling + "' is not modeled: ";
+    const std::string relation = comparison.order ? "ordering" : comparison.equality ? "'=='" : "'!='";
+    const std::string named = relation + " between values of type '" + type.spelling + "' is not modeled: ";
     if (clang_equalTypes(object, object_type(clang_getCursorType(comparison.right))) == 0) {
         return unsupported_expression(
             cursor, named + "the other is of type '" +
                         take(clang_getTypeSpelling(object_type(clang_getCursorType(comparison.right)))) + "'");
     }
-    if (!compared_by_component(type) || !aggregates::structural(type)) {
+    const bool optional = comparison.order && comparison.family == K::Optional;
+    if (!type.representation.rejection.empty() ||
+        (!optional && (!compared_by_component(type) || !aggregates::structural(type)))) {
         return unsupported_expression(cursor, named + (type.representation.rejection.empty()
                                                            ? std::string("it has no component this body follows")
                                                            : type.representation.rejection));
@@ -310,7 +370,21 @@ Expr comparison_value(const ProductComparison& comparison, CXCursor cursor, cons
                                                       "something where it is evaluated; name its value in a local, or "
                                                       "compare each component on its own");
     }
+    // a > b is b < a. For total orders, a <= b is !(b < a) and
+    // a >= b is !(a < b). No floating or user-defined comparisons.
+    const bool negate = comparison.order == BinaryOp::LessEqual || comparison.order == BinaryOp::GreaterEqual;
+    if (comparison.order == BinaryOp::Greater || comparison.order == BinaryOp::LessEqual)
+        std::swap(left, right);
+    made.ordered = comparison.order.has_value();
+    if (optional) {
+        Expr less = optional_less(made, left, right, object);
+        if (negate && !std::holds_alternative<Unsupported>(less.node))
+            return opposite_of(std::move(less));
+        return less;
+    }
     // No elements compare unequal. Both operands must still be settled.
+    if (made.ordered && type.representation.kind == K::StdArray && type.projections.empty())
+        return boolean_literal(negate, cursor);
     if (type.representation.kind == K::StdArray && type.projections.empty())
         return boolean_literal(comparison.equality, cursor);
     made.compare(left, right, type, object, 0);
@@ -319,6 +393,15 @@ Expr comparison_value(const ProductComparison& comparison, CXCursor cursor, cons
     }
     if (made.equal.empty()) {
         return unsupported_expression(cursor, named + "it compares no component");
+    }
+    if (made.ordered) {
+        Expr before = std::move(made.less.back());
+        for (std::size_t next = made.less.size() - 1; next > 0; --next) {
+            const auto index = next - 1;
+            before = logical(BinaryOp::Or, std::move(made.less[index]),
+                             logical(BinaryOp::And, std::move(made.equal[index]), std::move(before)));
+        }
+        return negate ? opposite_of(std::move(before)) : std::move(before);
     }
     Expr result = std::move(made.equal.front());
     for (std::size_t index = 1; index < made.equal.size(); ++index) {

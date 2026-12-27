@@ -6,6 +6,20 @@ CPPL="$1"
 mkdir -p "$3"
 run=$(mktemp -d "$3/library-members.XXXXXX")
 
+# SPEC: STDMODEL-003, STDOBL-022, STDOBL-023, CONSTRUCT-044
+for standard in c++17 c++20 c++23 c++26; do
+    if "$CPPL" "-std=$standard" "$2/negative/library_order.cpp" -o "$run/order" > "$run/order.log" 2>&1 ||
+        [ -e "$run/order" ] || grep -Eq 'PROVEN|internal error' "$run/order.log"; then
+        cat "$run/order.log" >&2
+        exit 1
+    fi
+    for name in wrong_first wrong_later wrong_engagement wrong_both_empty; do
+        grep -Eq "error \[(proof-failure|kernel-rejection)\]: (verified function|return path) '$name( path [0-9]+)?' does not satisfy its contract" "$run/order.log"
+    done
+    grep -Fq "error [unsupported-semantics]: verified function 'custom_order'" "$run/order.log"
+    grep -Fq 'ordering requires built-in integer or bool components' "$run/order.log"
+done
+
 refused() {
     local name="$1" kind="$2" reason="$3"
     {

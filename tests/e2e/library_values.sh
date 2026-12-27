@@ -55,4 +55,12 @@ values sum_members std::optional $'4 7 7 8 6\n9 12 7 3\n11 10 17' c++17 c++20 c+
 values product_values std::pair $'7 3 9 6 0 1\n2 4 6 8 5\n9 2 6' c++17 c++20 c++23 c++26
 values product_equality std::array $'1 0 1 1\n9 6 1 0' c++17 c++20 c++23 c++26
 
+# SPEC: STDMODEL-003, STDOBL-022, STDOBL-023, CONSTRUCT-044
+values library_order std::optional '1 1 1 1 0' c++17 c++20 c++23 c++26
+grep -Eq '^Library-model-dependent claims: +6$' "$run/report"
+grep -Eq '^Call preconditions proven: +4$' "$run/report"
+for model in std::array std::tuple std::pair; do
+    grep -Fq "rests on the $model model" "$run/report"
+done
+
 echo 'library values verified against their models, with the runtime programs unchanged'

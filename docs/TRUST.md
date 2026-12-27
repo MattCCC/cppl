@@ -3546,6 +3546,20 @@ term former or independent source of proof. The claim reports its
 library dependency (`e2e_library_values`, `negative_library_members`,
 `negative_refused_twins`).
 
+For `<`, `>`, `<=` and `>=`, the bridge trusts the standard lexicographic
+order of same-type products of built-in integers and Booleans. It
+compares a later component only when all earlier components are
+equal. For two optionals of the same such scalar type, the disengaged
+state precedes an engaged state. The bridge uses the ordinary state
+test and guarded Get calls (TCB-LIB-013) for their payloads. Both
+operands must be readable without further obligations before the
+comparison. The bridge checks the resolved library function and, for
+a comparison rewritten through `<=>`, its test against literal zero
+and operand order (`clang/src/three_way.cpp`). Complementing a strict
+order requires a total order. This path excludes floating values,
+enumerations and user-defined comparisons. These are dependencies on
+the selected library models in the trust report.
+
 ## 28.3 Numeric library functions
 
 This implementation lets a verified body call `std::clamp(v, lo, hi)`, without a comparison, over one standard integer type other than `bool` and the character types of a stated encoding (`SPEC.md` STDOBL-043). Nothing of the library is verified; what is believed about it is listed here, and every claim that rests on it says so.

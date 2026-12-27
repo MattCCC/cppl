@@ -698,6 +698,11 @@ library-entity-sum-comparison	clang/src/sum_recognition.cpp	call.name == "operat
 library-entity-make-optional	clang/src/sum_recognition.cpp	call.name == "make_optional" && library_entity(callee)	call.name == "make_optional" && in_std(callee)	^negative_own_specializations$
 library-entity-component	clang/src/product_types.cpp	!library_entity(callee) || clang_Cursor_getNumTemplateArguments(callee) < 1	!declared_in_std(callee) || clang_Cursor_getNumTemplateArguments(callee) < 1	^negative_own_specializations$
 library-entity-product-comparison	clang/src/product_comparison.cpp	!library_entity(callee) || clang_Cursor_getNumArguments(callee) != 2	clang_Cursor_getNumArguments(callee) != 2	^negative_own_specializations$
+library-order-scalar	clang/src/product_comparison.cpp	before.node = Binary{BinaryOp::Less, {first, second}};	before.node = Binary{BinaryOp::Greater, {first, second}};	^scenario_library_products_and_results$
+library-order-lexicographic	clang/src/product_comparison.cpp	logical(BinaryOp::And, std::move(made.equal[index]), std::move(before))	logical(BinaryOp::Or, std::move(made.equal[index]), std::move(before))	^scenario_library_products_and_results$
+library-order-optional	clang/src/product_comparison.cpp	logical(BinaryOp::And, component_of(right, 0),	logical(BinaryOp::And, component_of(left, 0),	^scenario_library_sums$
+library-order-complement	clang/src/product_comparison.cpp	comparison.order == BinaryOp::LessEqual || comparison.order == BinaryOp::GreaterEqual	comparison.order == BinaryOp::GreaterEqual	^negative_library_members$
+library-order-zero-first	clang/src/three_way.cpp	clang_Cursor_getArgument(order, left ? 1 : 0)	clang_Cursor_getArgument(order, 1)	^e2e_library_values$
 library-entity-limits	clang/src/numeric_functions.cpp	in_std(clang_getCanonicalCursor(primary)) && library_entity(function);	in_std(clang_getCanonicalCursor(primary));	^negative_own_specializations$
 library-function-replaced	clang/src/symbol_refusals.cpp	 != 0 && replaces_library_function(cursor)) {	 != 0 && false && replaces_library_function(cursor)) {	^negative_own_specializations$
 library-function-swap-of-a-scalar	clang/src/symbol_refusals.cpp	 != "swap" || (given != CXType_Record && given != CXType_Enum);	 != "swap" || (false && given != CXType_Record && given != CXType_Enum);	^negative_own_specializations$
