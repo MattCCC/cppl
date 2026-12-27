@@ -1,0 +1,476 @@
+(* The quotient path repeats only after two successful fuel debits. *)
+From Stdlib Require Import List String Bool ZArith Arith Lia.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxSemantics
+  NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeKernelProgram NativeKernelObjects NativeKernelEncoding
+  NativeKernelInterface NativeKernelLinearState NativeKernelOrderedTable
+  NativeUnrTarget NativeUnrMachine NativeUnrLibrary NativeUnrHost NativeUnrAdaptive NativeUnrEveryPlatform
+  NativeUnrKernelMembers NativeUnrPlatforms NativeUnrBufferMachine NativeUnrTableStored
+  NativeUnrTableMachine NativeUnrTableTree NativeUnrTableLogic NativeUnrTableSearch NativeUnrTableAgreement
+  NativeUnrTableCompared NativeUnrTablePickedPolicy NativeUnrTablePickedWalk NativeUnrTableCallbacks
+  NativeUnrTablePickedDivisions NativeUnrTablePickedHost NativeUnrTableProjection NativeUnrTablePicks
+  NativeUnrTableBuilder NativeUnrTableBirth NativeUnrTableArguments NativeUnrTableDepth NativeUnrTableRegistration
+  NativeUnrTableRegistrationInput NativeUnrTableRegistrationFlow NativeUnrTableRegistrationBound
+  NativeUnrTableRegistrationClient NativeUnrTableRegistrationConstrain NativeUnrTableRegistrationTerms
+  NativeUnrTableRegistrationHost NativeUnrTableRegistrationPhysical NativeUnrTableRegistrationNext
+  NativeUnrTableClientPath
+  NativeUnrSpecialSource NativeUnrSpecialCode NativeUnrTableQuestions NativeUnrTableMembers
+  NativeUnrTableInsertCalls NativeUnrTableParked NativeUnrTableSites NativeUnrTableCode NativeUnrTableTurns.
+From CppL Require Linear Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees NativeKernelValues
+  NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferEvidence NativeKernelLinearRanges
+  NativeUnrBufferJoin NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferClient
+  NativeCxxOperands NativeUnrMarks NativeUnrRun NativeUnrRunWithin NativeUnrSource NativeUnrTableDispatch
+  NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
+  NativeCxxInteger NativeCxxMaps NativeUnrTableBound.
+From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse NativeUnrTablePathFind
+  NativeUnrTablePathMove NativeUnrTablePathEmplace.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+
+Local Abbreviation actual i := (allocator (environment i)).
+Local Abbreviation at_host i sigma own h cmd K :=
+  ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
+Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
+Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+
+(* Keep the four local bindings above frame and restore the
+   actual order of the parameter names for the remaining statements.
+   The command equality below checks this on the captured body. *)
+Definition resume_selection a p q n f tail ix (env : links) :=
+  run_statement variable_kind None (firstn 4 env ++ skipn 2 (captured_links a p q n f ix))
+    tail (fun _ => done CNext).
+
+Lemma recursive_tail : forall a p q n f tail ix place,
+  kernel_function 443 = Some (variable_method (SSeq find_stmt (index_code tail))) ->
+  exists cv result yes no rest,
+    after_move a p q n f tail ix place =
+    after_variables a (at_cell ix) (at_cell f) (at_cell (S n)) (RClass 9%positive)
+      (NativeCxxValue.member p F_type) (at_cell q) variable_kind None (SSeq (division_selection cv result yes no) SSkip)
+      (resume_selection a p q n f rest ix) (post_index n) place.
+Proof.
+  intros * Site.
+  assert (At : exists cv result yes no rest,
+    kernel_function 443 = Some (variable_method
+      (SSeq find_stmt (index_code (SSeq (division_selection cv result yes no) rest)))) /\
+    after_move a p q n f (SSeq (division_selection cv result yes no) rest) ix place =
+    after_variables a (at_cell ix) (at_cell f) (at_cell (S n)) (RClass 9%positive)
+      (NativeCxxValue.member p F_type) (at_cell q) variable_kind None (SSeq (division_selection cv result yes no) SSkip)
+      (resume_selection a p q n f rest ix) (post_index n) place).
+  { let decl := eval vm_compute in (kernel_function 443) in
+    change (kernel_function 443) with decl.
+    do 5 eexists. split; [reflexivity|].
+    unfold after_move,after_variables,resume_selection,run_statement.
+    remember NativeUnrRun.kernel_marks as marks. reflexivity. }
+  destruct At as (c & r & y & b & rest & At & Code).
+  rewrite At in Site. injection Site as <-.
+  do 5 eexists. exact Code.
+Qed.
+
+(* The physical return of variables_.emplace owns the exact copy and
+   frame consumed by after_variable_insert. Recover the divisions map
+   in that same heap from the live client projection. *)
+Lemma nested_level : forall i origin a pending D m slot gen vt cq gq t w s x y r,
+  Syntax.int_ty_ok w s = true -> NativeKernelTrees.term_fits x -> NativeKernelTrees.term_fits y ->
+  (Z.of_nat r < 4294967296)%Z ->
+  at_second_bound i origin a pending D m slot gen vt cq gq t w s x y r ->
+  exit_early i origin \/ division_hit i origin a pending D m slot gen vt cq gq t \/
+  exists t' pos,
+    rows t' = insert_at pos (division_row (quotient_key w s x y)) (rows t) /\
+    exists first, arranged a first /\
+      at_lookup i origin a pending D m slot gen vt cq gq t' w s x y r first.
+Proof.
+  intros * OK X Y Small
+    (plan & history & sigma & own & h & K & M & c & p & q & n & f & conversion & result & yes & no & rest &
+     ix & b & count & dt & g & A & B & method & j & fields & Carried & _ & Term & Index & Fit & Ty & Apart &
+     _ & Factors & Q & _ & Fuel & (stamp & surround & cs & Old) & Site).
+  set (tail := SSeq (division_selection conversion result yes no) rest).
+  set (F := Automatic b :: Automatic ix :: K).
+  set (ty := NativeCxxValue.member p F_type).
+  destruct (recursive_tail a p q n f tail ix (at_cell b) Site)
+    as (cv & out & left & right & last & Code).
+  fold tail in Carried. rewrite Code in Carried.
+  destruct Carried as (Run & At & Link & Count & Live).
+  set (cont := resume_selection a p q n f last ix).
+  set (cmd := after_variables a (at_cell ix) (at_cell f) (at_cell (S n)) (RClass 9%positive)
+    ty (at_cell q) variable_kind None (SSeq (division_selection cv out left right) SSkip)
+    cont (post_index n) (at_cell b)).
+  pose proof (projected_view i sigma (fun _ => cmd) F own h M c (Normal (RVal VUnit)) At) as View.
+  assert (Tidy : NativeUnrBufferHost.tidy (actual i) own h)
+    by (destruct At as ([_ Read] & _); inversion Read; assumption).
+  pose proof (linked_view _ _ _ _ _ _ _ _ _ Link Tidy View) as Map.
+  pose proof (after_variable_insert i origin history plan sigma own h M c count a b surround stamp cs F
+    (at_cell ix) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty (at_cell q) variable_kind None
+    cv out left right SSkip cont (post_index n) Syntax.OQuot w s x y r (quotient_value w s x y)
+    cq A B method j gq t dt pending h g (proj1 Run) At
+    (conj Count (conj Term (map_fetch _ _ _ _ _ Map))) Link Old Ty Apart Index Fit Factors Q Fuel Small
+    OK X Y (or_introl eq_refl)) as Response.
+  eapply level_recurse; [exact Fuel|exact Small|].
+  eapply insertion_level; [exact Live|exact (running_below _ _ _ _ _ _ _ _ At _ _ Old)|exact Old|exact Response].
+Qed.
+
+(* The physical arena only grows at a fresh emplace. Keep the
+   original node addresses as well as both maps' source rows. *)
+Definition extends_tables m vt t m' vt' t' :=
+  m <= m' /\ incl (cells vt) (cells vt') /\
+  incl (rows vt) (rows vt') /\ incl (rows t) (rows t').
+
+Lemma keep_insert : forall A j (v : A) xs,
+  incl xs (insert_at j v xs).
+Proof.
+  intros * x InList. apply NativeCxxMaps.in_insert_at. now right.
+Qed.
+
+Lemma extend_variable : forall m vt t m' vt' row,
+  ((m' = m /\ vt' = vt) \/
+   exists j, m' = S m /\ cells vt' = insert_at j m (cells vt) /\
+     rows vt' = insert_at j row (rows vt)) ->
+  extends_tables m vt t m' vt' t.
+Proof.
+  intros * [[-> ->]|(j & -> & Nodes & Rows)].
+  - repeat split; [apply Nat.le_refl|apply incl_refl..].
+  - unfold extends_tables. rewrite Nodes,Rows. split; [lia|].
+    split; [apply keep_insert|]. split; [apply keep_insert|apply incl_refl].
+Qed.
+
+Lemma extend_again : forall m vt t m' vt' t' m'' vt'' t'',
+  extends_tables m vt t m' vt' t' ->
+  extends_tables m' vt' t' m'' vt'' t'' ->
+  extends_tables m vt t m'' vt'' t''.
+Proof.
+  intros * (Low & Nodes & Vars & Divs) (Low' & Nodes' & Vars' & Divs').
+  exact (conj (Nat.le_trans _ _ _ Low Low') (conj (incl_tran Nodes Nodes')
+    (conj (incl_tran Vars Vars') (incl_tran Divs Divs')))).
+Qed.
+
+Definition ends_lookup i origin a pending m slot gen vt cq gq t :=
+  exit_early i origin \/ full_at i origin \/
+  exists D' m' vt' t',
+    extends_tables m vt t m' vt' t' /\
+    registration_pair i origin a pending D' m' slot gen vt' /\
+    (division_hit i origin a pending D' m' slot gen vt' cq gq t' \/
+     at_variable_row i origin a pending D' m' slot gen vt' cq gq t').
+
+Lemma preserve_end : forall i origin a pending m slot gen vt cq gq t m' vt' t',
+  extends_tables m vt t m' vt' t' ->
+  ends_lookup i origin a pending m' slot gen vt' cq gq t' ->
+  ends_lookup i origin a pending m slot gen vt cq gq t.
+Proof.
+  intros * Ext [Early|[Full|(D & k & v & u & More & Final)]].
+  - now left.
+  - right. now left.
+  - right. right. exists D,k,v,u. split; [eapply extend_again; eassumption|exact Final].
+Qed.
+
+(* Both normal branches are live command states. Packaging a normal
+   continuation at width zero leaves that state and its trace intact. *)
+Lemma running_pair : forall i origin plan history sigma own h cmd K M n
+    a pending D m slot gen vt cq gq t dt g A B method j,
+  carrying i origin plan history sigma own h cmd K M n
+    a pending D m slot gen vt cq gq t dt g A B method j ->
+  registration_pair i origin a pending D m slot gen vt.
+Proof.
+  intros * Active.
+  exists plan,history,sigma,own,h,(fun _ => cmd),K,M,n,(Normal (RVal VUnit)),cq,A,B,method,j,gq,t,dt,g.
+  exact Active.
+Qed.
+
+Lemma finish_lookup : forall i origin a pending D m slot gen vt cq gq t,
+  division_hit i origin a pending D m slot gen vt cq gq t \/
+  at_variable_row i origin a pending D m slot gen vt cq gq t ->
+  ends_lookup i origin a pending m slot gen vt cq gq t.
+Proof.
+  intros * End. right. right. exists D,m,vt,t. split.
+  { repeat split; [apply Nat.le_refl|apply incl_refl..]. }
+  split; [|exact End].
+  destruct End as [(plan & history & sigma & own & h & k & K & M & f & p & n & dt & g & A &
+                    B & method & j & rest & Active)|
+                   (plan & history & sigma & own & h & k & K & M & d & dt & g & A & B & method &
+                    j & z & vg & node & _ & _ & _ & Active)];
+    eapply running_pair; exact Active.
+Qed.
+
+Lemma extend_division : forall m vt t t' pos row,
+  rows t' = insert_at pos row (rows t) ->
+  extends_tables m vt t m vt t'.
+Proof.
+  intros * Added. unfold extends_tables. rewrite Added. repeat split;
+    [apply Nat.le_refl|apply incl_refl|apply incl_refl|apply keep_insert].
+Qed.
+
+(* A fresh division spends one level, and the next variable call
+   spends another. A hit stops before either allocation can repeat.
+   No uniqueness of keys or extra order hypothesis is needed. *)
+Lemma moved_complete : forall i origin a pending slot gen cq gq w s x y C op part resume stack,
+  Syntax.int_ty_ok w s = true -> NativeKernelTrees.term_fits x -> NativeKernelTrees.term_fits y ->
+  forall r D m vt t, (Z.of_nat r < 4294967296)%Z ->
+  moved i origin a pending D m slot gen vt cq gq t w s x y r C op part resume stack ->
+  ends_lookup i origin a pending m slot gen vt cq gq t.
+Proof.
+  intros * OK X Y r. pose proof (quotient_fits _ _ _ _ OK X Y) as Fits.
+  induction r as [r IH] using lt_wf_ind.
+  intros * Small (D' & m' & vt' & _ & Budget & Change & _ & At).
+  assert (Growth : extends_tables m vt t m' vt' t).
+  { destruct Change as [(_ & -> & ->)|(pos & count & _ & Tick & Cells & Rows)].
+    - repeat split; [apply Nat.le_refl|apply incl_refl..].
+    - eapply extend_variable. right. exists pos. exact (conj Tick (conj Cells Rows)). }
+  eapply preserve_end; [exact Growth|].
+  destruct (nested_level _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ OK X Y Small At)
+    as [Early|[Hit|(t' & pos & Added & Lookup)]].
+  { now left. }
+  { apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _). now left. }
+  pose proof (extend_division m' vt' _ _ _ _ Added) as Next.
+  eapply preserve_end; [exact Next|].
+  assert (Keys : lookup_keys vt').
+  { destruct Budget as (names & Rows & Good & _).
+    exists (map key_of names). split; [rewrite Rows; apply NativeKernelLinearValues.var_rows_keys|exact Good]. }
+  destruct (reach_test i origin a pending D' m' slot gen vt' cq gq t' w s x y r C op part
+    (fun _ flag => TReturn flag) [] Keys Fits Lookup) as [Early|Test]; [now left|].
+  destruct (after_test i origin a pending D' m' slot gen vt' cq gq t' w s x y r C op part
+    (fun _ flag => TReturn flag) [] (proj2 Fits) Test)
+    as [Early|[Full|[Found|(remaining & Debit & Entry)]]].
+  { now left. }
+  { right. now left. }
+  { apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _). right. eapply follow_hit; exact Found. }
+  assert (Credit : variable_budget vt' (S remaining)).
+  { exact (advance_budget _ _ _ _ 0 0 vt' r (S remaining) Budget Fits (or_introl eq_refl) ltac:(lia)). }
+  destruct (move_return i origin a pending D' m' slot gen vt' cq gq t' w s x y remaining
+    C op part resume stack Credit Fits Entry) as [Early|Moved]; [now left|].
+  exact (IH remaining ltac:(lia) D' m' vt' t' ltac:(lia) Moved).
+Qed.
+
+(* Start with the same registration selected at first_pair or
+   next_pair. The entire chain of fresh quotient registrations is
+   consumed here, including an exhausted depth or allocation failure. *)
+Theorem registration_complete : forall i origin pre base sigma own h M n K a idx addr frame t ty factors
+    kind cur conversion result yes no rest cont ret ix w s op x y fuel
+    cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ds L G St,
+  let u := Syntax.Prim op w s [x;y] in
+  NativeKernelLinear.builder_at M a ds L G fuel St ->
+  variable_link a M D m slot gen vt ->
+  fetch M (at_cell addr) = Some (enc_typed w s u) ->
+  fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
+  Syntax.int_ty_ok w s = true -> NativeKernelTrees.term_fits x -> NativeKernelTrees.term_fits y ->
+  registration_response i origin pre base sigma own h M n K a idx addr frame t ty factors
+    kind cur conversion result yes no rest cont ret ix w s op x y fuel
+    cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ->
+  ends_lookup i origin a pending m slot gen vt cq gq tree.
+Proof.
+  intros * Builder Table Key Index Fit OK X Y Response.
+  destruct (registration_emplace i origin pre base sigma own h M n K a idx addr frame t ty factors
+    kind cur conversion result yes no rest cont ret ix w s op x y fuel
+    cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ds L G St
+    C action part resume stack Builder Table Key Index Fit OK X Y Response)
+    as [Early|[Full|(D' & m' & vt' & _ & Change & Done)]].
+  { now left. }
+  { right. now left. }
+  assert (Growth : extends_tables m vt tree m' vt' tree).
+  { apply (extend_variable m vt tree m' vt' (enc_typed w s u,V_index ix)).
+    destruct Change as [(_ & Same)|Fresh]; [now left|now right]. }
+  eapply preserve_end; [exact Growth|].
+  destruct Done as [Hit|(t' & pos & Added & Choice)].
+  { apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _). now left. }
+  pose proof (extend_division m' vt' _ _ _ _ Added) as Next.
+  eapply preserve_end; [exact Next|].
+  destruct Choice as [Found|(r & Debit & Moved)].
+  { apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _). now right. }
+  destruct (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Builder) as (_ & _ & Bound).
+  change (fuel <= 4096) in Bound.
+  eapply moved_complete; [exact OK|exact X|exact Y| |exact Moved]. lia.
+Qed.
+
+(* The caller and its suffix can choose different comparison
+   policies. Each run consults only its own interval of clocks. *)
+Lemma join_choices : forall i start head before entry tail after final,
+  through_call i start (table_reply i before) head entry ->
+  through_call i entry (table_reply i after) tail final ->
+  ~ lost final ->
+  exists plan, through_call i start (table_reply i plan) (head ++ tail) final.
+Proof.
+  intros * Prefix Suffix Safe.
+  set (plan := fun j => if Nat.ltb j (count entry) then before j else after j).
+  exists plan. apply keep_course; [|exact Safe].
+  eapply course_app with (y := entry).
+  - refine (proj1 (proj2 (proj2 Prefix) (table_reply i plan) _)).
+    intros j Bounds. unfold table_reply,reply_at.
+    cbn [NativeCxxOrderBridge.turning turn]. unfold plan.
+    rewrite (proj2 (Nat.ltb_lt _ _) (proj2 Bounds)). reflexivity.
+  - refine (proj1 (proj2 (proj2 Suffix) (table_reply i plan) _)).
+    intros j Bounds. unfold table_reply,reply_at.
+    cbn [NativeCxxOrderBridge.turning turn]. unfold plan.
+    rewrite (proj2 (Nat.ltb_ge _ _) (proj1 Bounds)). reflexivity.
+Qed.
+
+Lemma lookup_prefix : forall i start head before entry a pending m slot gen vt cq gq t,
+  through_call i start (table_reply i before) head entry ->
+  ends_lookup i entry a pending m slot gen vt cq gq t ->
+  ends_lookup i start a pending m slot gen vt cq gq t.
+Proof.
+  intros * Prefix [Early|[Full|(D' & m' & vt' & t' & Ext & _ & Found)]].
+  - left. destruct Early as [(plan & es & sigma & K & s & e & Run)|
+      (plan & es & sigma & K & s & fail & own & h & Run & At)].
+    + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
+        as [next_plan Joined].
+      left. exists next_plan,(head ++ es),sigma,K,s,e. exact Joined.
+    + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
+        as [next_plan Joined].
+      right. exists next_plan,(head ++ es),sigma,K,s,fail,own,h. exact (conj Joined At).
+  - destruct Full as (plan & history & sigma & own & h & K & M & c & fail & Run & At).
+    destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
+      as [next_plan Joined].
+    right. left. exists next_plan,(head ++ history),sigma,own,h,K,M,c,fail. exact (conj Joined At).
+  - eapply preserve_end; [exact Ext|]. apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _).
+    destruct Found as [(plan & history & sigma & own & h & k & K & M & f & p & n & dt & g & A &
+        B & method & j & rest & Run & Current)|
+      (plan & history & sigma & own & h & k & K & M & d & dt & g & A & B & method &
+        j & z & vg & node & Row & Reply & Access & Run & Current)].
+    + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
+        as [next_plan Joined].
+      left. exists next_plan,(head ++ history),sigma,own,h,k,K,M,f,p,n,dt,g,A,B,method,j,rest.
+      exact (conj Joined Current).
+    + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
+        as [next_plan Joined].
+      right. exists next_plan,(head ++ history),sigma,own,h,k,K,M,d,dt,g,A,B,method,j,z,vg,node.
+      exact (conj Row (conj Reply (conj Access (conj Joined Current)))).
+Qed.
+
+Theorem first_lookup_complete : forall i rho owned old resume finish stack P b pc pl ps goal facts
+    mode current q first count fc fl,
+  let run := declaring_builder pc pl ps goal facts mode current resume finish in
+  let start := (rho,Running run stack (State P b)) in
+  let initial := at_host i rho owned old run stack in
+  owed i -> client_at i initial start ->
+  fetch P pc = Some (VObj C_Context fc) ->
+  fetch P ps = Some (VSpan q first count) ->
+  fetch P pl = Some (VObj C_CoreLimits fl) ->
+  let v := empty_builder pc pl q first count in
+  let a := S (S (S (S b))) in
+  let after := born v (State P a) in
+  let call := builder_live pc pl ps goal facts resume finish (at_cell a) in
+  let frames := Automatic a :: stack in
+  let begin := (rho,Running call frames after) in
+  let area := first_site a in
+  let nodes := blocks (placed (table_object Leaf)
+    (placed (table_object Leaf) (header_storage (S a)))) in
+  exists es entry,
+    let final := at_host i rho owned entry call frames in
+    host_walk initial es final /\
+    (forall pi, through_call i start pi es begin) /\ client_at i final begin /\
+    forall base pre sigma own h M n K addr idx frame t ty factors
+        kind cur conversion result yes no rest cont ret ix w s op x y factor ds L G fuel St
+        C action part reply_cont calls,
+    let index := at_cell idx in let key := at_cell addr in
+    let tail := SSeq (division_selection conversion result yes no) rest in
+    let follow := variable_tail kind cur tail cont in
+    let k := fun _ : rv => after_register a index key frame t ty factors kind cur follow ret in
+    let c := register_code a index key frame t ty factors k in
+    let reached := (sigma,Running c K (State M n)) in
+    let at_site := at_host i sigma own h c K in
+    let u := Syntax.Prim op w s [x;y] in
+    source i (table_reply i base) begin pre reached -> client_at i at_site reached ->
+    NativeKernelLinear.builder_at M a ds L G fuel St ->
+    fetch M key = Some (enc_typed w s u) -> fetch M index = Some (V_index ix) -> fits_index ix ->
+    fetch M ty = Some (type_value w s) -> root ty <> a -> root ty <> addr ->
+    fetch M factors = Some (VVec (RClass C_Term) [factor]) -> root factors <> a -> root factors <> addr ->
+    Syntax.int_ty_ok w s = true -> NativeKernelTrees.term_fits x -> NativeKernelTrees.term_fits y ->
+    (op = Syntax.OQuot \/ op = Syntax.ORem) ->
+    ((exists width sign term index, Linear.find_var (Linear.svarmap St) width sign term = Some index) /\
+     NativeUnrTableStable.damaging i (table_reply i base) begin pre reached T_variables [] (vars a)) \/
+    ((exists width sign term, Linear.mem_div (Linear.sdivs St) width sign term = true) /\
+     NativeUnrTableStable.damaging i (table_reply i base) begin pre reached T_divisions [] (divisions_field a)) \/
+    exists xs, List.length xs = List.length (Linear.svars St) /\
+      variable_link a M (memory nodes) (next nodes) 1 0 Leaf /\
+      registration_response i begin pre base sigma own h M n K a idx addr frame t ty factors
+        kind cur conversion result yes no rest cont ret ix w s op x y fuel
+        (slot area) (local_store area) (node_store area) (call_number area) (claim_number area)
+        0 Leaf [] 0 C (memory nodes) (next nodes) action part 1 0 Leaf reply_cont calls xs /\
+      registration_end i begin a 0 C (memory nodes) (next nodes) action part 1 0 Leaf
+        reply_cont calls addr idx w s u ix /\ recorded_registration i begin a 0 1 0 /\
+      ends_lookup i start a 0 (next nodes) 1 0 Leaf (slot area) 0 Leaf.
+Proof.
+  intros * Ow Client Ctx Span Lim v a after call frames begin area nodes.
+  destruct (first_pair i rho owned old resume finish stack P b pc pl ps goal facts
+    mode current q first count fc fl Ow Client Ctx Span Lim)
+    as (es & entry & Walk & Through & At & First).
+  exists es,entry. split; [exact Walk|]. split; [exact Through|]. split; [exact At|].
+  intros * Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey OK X Y Ops.
+  destruct (First base pre sigma own h M n K addr idx frame t ty factors
+    kind cur conversion result yes no rest cont ret ix w s op x y factor ds L G fuel St
+    C action part reply_cont calls Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey
+    OK X Y Ops) as [Prior|[Prior|(xs & Len & Table & Run & End & Recorded)]].
+  - now left.
+  - right. now left.
+  - right. right. exists xs. split; [exact Len|]. split; [exact Table|].
+    split; [exact Run|]. split; [exact End|]. split; [exact Recorded|].
+    eapply lookup_prefix; [exact (Through (table_reply i base))|].
+    eapply registration_complete; [exact Builder|exact Table|exact Read|exact Index|exact Fit|
+      exact OK|exact X|exact Y|exact Run].
+Qed.
+
+Theorem next_lookup_complete : forall i origin a pending D m slot_id root_id vars_tree,
+  owed i -> registration_pair i origin a pending D m slot_id root_id vars_tree ->
+  exists plan history rho owned old resume frames P b previous cq A B method j gq tree dt gen,
+    let begin := (rho,ends resume frames (State P b) previous) in
+    through_call i origin (table_reply i plan) history begin /\
+    client_at i (response_point (actual i) rho owned old resume frames previous 0) begin /\
+    linked (Site (divisions_field a) cq A B method j) old gq tree dt gen /\
+    registered a tree P pending /\ variable_link a P D m slot_id root_id vars_tree /\
+    forall base pre sigma own h M n K addr idx frame t ty factors
+        kind cur conversion result yes no rest cont ret ix w s op x y factor ds L G fuel St
+        C action part reply_cont calls,
+    let index := at_cell idx in let key := at_cell addr in
+    let tail := SSeq (division_selection conversion result yes no) rest in
+    let follow := variable_tail kind cur tail cont in
+    let k := fun _ : rv => after_register a index key frame t ty factors kind cur follow ret in
+    let c := register_code a index key frame t ty factors k in
+    let reached := (sigma,Running c K (State M n)) in
+    let at_site := at_host i sigma own h c K in
+    let u := Syntax.Prim op w s [x;y] in
+    source i (table_reply i base) begin pre reached -> client_at i at_site reached ->
+    NativeKernelLinear.builder_at M a ds L G fuel St ->
+    fetch M key = Some (enc_typed w s u) -> fetch M index = Some (V_index ix) -> fits_index ix ->
+    fetch M ty = Some (type_value w s) -> root ty <> a -> root ty <> addr ->
+    fetch M factors = Some (VVec (RClass C_Term) [factor]) -> root factors <> a -> root factors <> addr ->
+    Syntax.int_ty_ok w s = true -> NativeKernelTrees.term_fits x -> NativeKernelTrees.term_fits y ->
+    (op = Syntax.OQuot \/ op = Syntax.ORem) ->
+    (fetch M (vars a) <> Some (map_value T_variables (rows vars_tree)) /\
+     NativeUnrTableStable.damaging i (table_reply i base) begin pre reached
+       T_variables (rows vars_tree) (vars a)) \/
+    (fetch M (divisions_field a) <> Some (map_value T_divisions (rows tree)) /\
+     NativeUnrTableStable.damaging i (table_reply i base) begin pre reached
+       T_divisions (rows tree) (divisions_field a)) \/
+    (List.length (rows vars_tree) <= List.length (Linear.svars St) /\
+     List.length (Linear.svars St) < List.length (rows tree) + pending /\
+     interrupts i (table_reply i base) begin pre reached a tree pending) \/
+    exists xs, List.length xs = List.length (Linear.svars St) /\
+      variable_link a M D m slot_id root_id vars_tree /\
+      registration_response i begin pre base sigma own h M n K a idx addr frame t ty factors
+        kind cur conversion result yes no rest cont ret ix w s op x y fuel
+        cq A B method j gq tree dt pending C D m action part slot_id root_id vars_tree reply_cont calls xs /\
+      registration_end i begin a pending C D m action part slot_id root_id vars_tree
+        reply_cont calls addr idx w s u ix /\
+      ends_lookup i origin a pending m slot_id root_id vars_tree cq gq tree.
+Proof.
+  intros * Ow Pair.
+  destruct (next_pair _ _ _ _ _ _ _ _ _ Ow Pair)
+    as (plan & history & rho & owned & old & resume & frames & P & b & previous &
+        cq & A & B & method & j & gq & tree & dt & gen & Through & At & Link & Count & Input & Next).
+  exists plan,history,rho,owned,old,resume,frames,P,b,previous,cq,A,B,method,j,gq,tree,dt,gen.
+  intros begin. split; [exact Through|]. split; [exact At|]. split; [exact Link|].
+  split; [exact Count|]. split; [exact Input|].
+  intros * Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey OK X Y Ops.
+  destruct (Next base pre sigma own h M n K addr idx frame t ty factors
+    kind cur conversion result yes no rest cont ret ix w s op x y factor ds L G fuel St
+    C action part reply_cont calls Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey
+    OK X Y Ops) as [Var|[Div|[Short|(xs & Len & Table & Run & End)]]].
+  - now left.
+  - right. now left.
+  - right. right. now left.
+  - right. right. right. exists xs. split; [exact Len|]. split; [exact Table|].
+    split; [exact Run|]. split; [exact End|].
+    eapply lookup_prefix; [exact Through|].
+    eapply registration_complete; [exact Builder|exact Table|exact Read|exact Index|exact Fit|
+      exact OK|exact X|exact Y|exact Run].
+Qed.

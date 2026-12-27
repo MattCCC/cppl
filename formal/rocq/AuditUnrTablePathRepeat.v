@@ -1,0 +1,16 @@
+From CppL Require NativeUnrTablePathRepeat.
+Print Assumptions NativeUnrTablePathRepeat.recursive_tail
+  NativeUnrTablePathRepeat.nested_level
+  NativeUnrTablePathRepeat.keep_insert
+  NativeUnrTablePathRepeat.extend_variable
+  NativeUnrTablePathRepeat.extend_again
+  NativeUnrTablePathRepeat.preserve_end
+  NativeUnrTablePathRepeat.running_pair
+  NativeUnrTablePathRepeat.finish_lookup
+  NativeUnrTablePathRepeat.extend_division
+  NativeUnrTablePathRepeat.moved_complete
+  NativeUnrTablePathRepeat.registration_complete
+  NativeUnrTablePathRepeat.join_choices
+  NativeUnrTablePathRepeat.lookup_prefix
+  NativeUnrTablePathRepeat.first_lookup_complete
+  NativeUnrTablePathRepeat.next_lookup_complete.

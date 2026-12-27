@@ -526,6 +526,7 @@ Theorem next_pair : forall i origin a pending D m slot_id root_id vars_tree,
      List.length (Linear.svars St) < List.length (rows tree) + pending /\
      interrupts i (table_reply i base) begin pre reached a tree pending) \/
     exists xs, List.length xs = List.length (Linear.svars St) /\
+      variable_link a M D m slot_id root_id vars_tree /\
       registration_response i begin pre base sigma own h M n K a idx addr frame t ty factors
         kind cur conversion result yes no rest cont ret ix w s op x y fuel
         cq A B method j gq tree dt pending C D m action part slot_id root_id vars_tree reply_cont calls xs /\
@@ -571,7 +572,8 @@ Proof.
   - right. left. split; [|exact Short].
     destruct (builder_variables _ _ _ _ _ _ _ _ Builder Vars)
       as (ys & keys & fields & _ & _ & _ & _ & Size & Limit & _). now rewrite <- Size.
-  - right. right. exists xs. split; [exact Len|]. split; [exact Run|].
+  - right. right. exists xs. split; [exact Len|]. split; [exact (conj Table (conj Below Vars))|].
+    split; [exact Run|].
     eapply carry_response; [|exact (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder)|
       exact Read|exact Index|exact Fit|exact Run].
     exact (conj Table (conj Below Vars)).
@@ -682,6 +684,7 @@ Theorem first_pair : forall i rho owned old resume finish stack P b pc pl ps goa
     ((exists width sign term, Linear.mem_div (Linear.sdivs St) width sign term = true) /\
      NativeUnrTableStable.damaging i (table_reply i base) begin pre reached T_divisions [] (divisions_field a)) \/
     exists xs, List.length xs = List.length (Linear.svars St) /\
+      variable_link a M (memory nodes) (next nodes) 1 0 Leaf /\
       registration_response i begin pre base sigma own h M n K a idx addr frame t ty factors
         kind cur conversion result yes no rest cont ret ix w s op x y fuel
         (slot area) (local_store area) (node_store area) (call_number area) (claim_number area)
@@ -709,9 +712,10 @@ Proof.
     destruct (initial_variables i (table_reply i base) begin pre sigma c K M n a ds L G fuel St
       after 0 Ow Steps (ex_intro _ H Lead) eq_refl Empty (Nat.lt_succ_diag_r a) Builder)
       as [Vars|Changed]; [right; right|now left].
-    exists xs. split; [exact Len|]. split; [exact Run|].
+    exists xs. split; [exact Len|].
     destruct (divisions_header (header_storage (S a)) (NativeCxxLogic.below_nil 0)) as [_ Low].
     destruct (divisions_header _ Low) as [Table Below].
+    split; [exact (conj Table (conj Below Vars))|]. split; [exact Run|].
     assert (End : registration_end i begin a 0 C (memory nodes) (next nodes) action part
       1 0 Leaf reply_cont calls addr idx w s u ix).
     { eapply carry_response; [|exact (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder)|
