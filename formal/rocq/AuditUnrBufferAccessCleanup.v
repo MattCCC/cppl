@@ -1,0 +1,11 @@
+From CppL Require NativeUnrBufferAccessCleanup.
+Print Assumptions NativeUnrBufferAccessCleanup.writable_field
+  NativeUnrBufferAccessCleanup.reference_target
+  NativeUnrBufferAccessCleanup.fuel_release
+  NativeUnrBufferAccessCleanup.ordinary_destructor
+  NativeUnrBufferAccessCleanup.release_scope
+  NativeUnrBufferAccessCleanup.protect_cleanup
+  NativeUnrBufferAccessCleanup.ordinary_object
+  NativeUnrBufferAccessCleanup.held_cleanup_scope
+  NativeUnrBufferAccessCleanup.marked_object
+  NativeUnrBufferAccessCleanup.marked_local_flow.
