@@ -216,6 +216,13 @@ struct Local {
     // storage establishes a new one, and an element write does not.
     struct Sequence {
         source::RepresentationKind kind = source::RepresentationKind::None;
+        // A constant insertion index belongs to exactly one version of
+        // this owner. Calls, aliases and loop heads can all change it.
+        struct Length {
+            std::uint32_t version;
+            std::uint32_t count;
+        };
+        std::optional<Length> length = std::nullopt;
         // The element type, with the refinements the declaration names. For a
         // span, that of the container it views, since the elements are that
         // container's storage.

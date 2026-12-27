@@ -251,6 +251,10 @@ sequence_results() {
     if [ "$fixture" = container_views ]; then
         grep -Fq 'rests on the std::span model' "$out.report"
         grep -Fq 'std::span<const unsigned>(view)' "$out.cpp"
+    elif [ "$fixture" = pushed_elements ]; then
+        test "$(grep -c 'element index within extent appended element index' "$out.report")" = 2
+        grep -Fq 'values.push_back(values[0])' "$out.cpp"
+        grep -Fq 'text += x' "$out.cpp"
     else
         grep -Fq 'std::string text(n, c)' "$out.cpp"
         grep -Fq 'extended(data)' "$out.cpp"
@@ -265,6 +269,7 @@ for mode in c++17 c++20 c++23 c++26; do
     case_run empty_arrays "$mode"
     case_run member_arrays "$mode"
     case_run sequence_results "$mode" container_results 6
+    case_run sequence_results "$mode" pushed_elements 5
 done
 case_run main_program
 case_run crossings

@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -191,6 +192,14 @@ std::optional<Expr> BodyLowering::lower_sequence_statement(const SequenceCall& c
 
     // Versions in evaluation order: the pushed value, then the effects.
     const std::uint32_t pushed_version = pushed ? next_version++ : 0;
+    // Evaluating an operand may have extended the local table.
+    Local& owner = state[*root];
+    if (!owner.sequence.has_value()) {
+        return reject("'" + qualified + "' no longer has a tracked owner after evaluating its argument");
+    }
+    Local::Sequence& sequence = *owner.sequence;
+    const auto previous = sequence.length;
+    const bool known = previous && previous->version == state[*root].version;
     const std::string where = "'" + qualified + "' at " + describe_location(statement);
     std::vector<CallEffect> effects;
     effects.push_back(new_generation(state[*root], where));
@@ -219,9 +228,44 @@ std::optional<Expr> BodyLowering::lower_sequence_statement(const SequenceCall& c
     std::get<Call>(value.node).effects = std::move(effects);
     const std::uint32_t discarded = next_version++;
 
+    // On normal return the new element occupies the old length. Introduce
+    // its place at the new generation, exactly as for a listed element.
+    // The argument was already evaluated and charged before the call.
+    std::optional<std::size_t> inserted;
+    if (*operation == Op::Clear && !owner.external) {
+        sequence.length = Local::Sequence::Length{owner.version, 0};
+    } else if (pushed && known && previous->count < std::numeric_limits<std::uint32_t>::max()) {
+        const auto position = previous->count;
+        sequence.length = Local::Sequence::Length{owner.version, position + 1};
+        const ElementRegion region{owner.declaration, root, root, std::nullopt, element_type, false, call.family};
+        Expr index;
+        index.type = owner.type.projections.front();
+        index.node = IntLiteral{position};
+        inserted =
+            sequence_element_at(state, region, {PlaceStep{PlaceStep::Kind::Element, position, 0}}, std::move(index),
+                                region_length(region, state, statement), name + "[" + std::to_string(position) + "]");
+        if (!inserted)
+            return std::nullopt;
+    }
+
     std::optional<Expr> body = lower_statements(next, state, depth + 1);
     if (!body) {
         return std::nullopt;
+    }
+    if (inserted) {
+        Expr argument;
+        argument.type = element_type;
+        argument.location = presumed_location(clang_getCursorLocation(statement));
+        argument.node = PlaceRef{pushed_version, anonymous_place("element pushed into " + name)};
+        const Local& element = state[*inserted];
+        body = bind(element.version, place_of(state, *inserted), std::move(argument), std::move(*body), statement);
+        // The post-call length is available only inside the summary's
+        // continuation. Charge the bound here before the place is used.
+        Expr bound;
+        bound.type = body->type;
+        bound.location = presumed_location(clang_getCursorLocation(statement));
+        bound.node = ElementBound{element.extent, {element.index_value.front(), std::move(*body)}};
+        body = std::move(bound);
     }
     for (const std::size_t changed : std::views::reverse(invalidated)) {
         *body = unknown(state, changed, std::move(*body), statement);
@@ -538,6 +582,10 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
         std::get<Call>(constructed_value.node).effects = std::move(effects);
     }
     root.version = next_version++;
+    if (constructed && operation == source::LibraryOperation::Construct && (count == 0 || !listed.empty()) &&
+        listed.size() <= std::numeric_limits<std::uint32_t>::max()) {
+        held.length = Local::Sequence::Length{root.version, static_cast<std::uint32_t>(listed.size())};
+    }
     const std::size_t root_index = declaring.size();
     declaring.push_back(root);
 

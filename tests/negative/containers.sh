@@ -57,6 +57,14 @@ refuse() {
 
 # --- Bounds are proved, whatever the container (STDMODEL-011, STDMODEL-012) --
 
+# SPEC: STDMODEL-013, STDMODEL-015, STDMODEL-025
+case_run refuse pushed_elements \
+    "return path 'wrote_after_push path 1' does not satisfy its contract" \
+    "return path 'different_generation path 1' does not satisfy its contract" \
+    "law 'past_end element index' is not proven" \
+    "'first' refers to an element of 'values', which may have been reallocated or ended by 'std::vector::push_back'" \
+    "return path 'changed_by_call path 1' does not satisfy its contract"
+
 # SPEC: STDMODEL-011, STDOBL-014
 case_run refuse container_array_empty "a zero-extent std::array has no element" \
     "zero-extent std::array needs a modeled scalar element type" \

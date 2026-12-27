@@ -3420,6 +3420,15 @@ even at count zero. A verified call returning a vector or string initializes
 a fresh owner through the ordinary call obligations and effects. The length
 can follow from the contract. No element facts or refinement transfer from
 the result. Assignment requires owners the common alias check keeps apart.
+
+On normal return from a scalar push, the new element occupies the old
+length. The bridge records a constant length for an empty or listed local,
+after a clear, and after a push from a known length. It checks the owner's
+version after argument evaluation. A mismatch discards the insertion index.
+The new element place belongs to the post-call generation and reads the
+argument captured before the call. Its refinement is owed at that capture.
+Earlier places and references remain invalid. A subscript still owes its
+bound. The proof depends on the library model (STDMODEL-018).
 These cases use the existing summaries and kernel rules (STDMODEL-013,
 STDMODEL-021, STDMODEL-023, STDMODEL-027).
 

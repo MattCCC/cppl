@@ -147,6 +147,7 @@ tests:
     - tests/fixtures/container_array_empty.cpp
     - tests/fixtures/container_array_member.cpp
     - tests/fixtures/container_results.cpp
+    - tests/fixtures/pushed_elements.cpp
     - tests/fixtures/container_views.cpp
     - tests/fixtures/equivalence/containers.cpp
     - tests/fixtures/equivalence/containers.reference.cpp
@@ -163,6 +164,7 @@ tests:
     - tests/fixtures/negative/container_array_empty.cpp
     - tests/fixtures/negative/container_array_member.cpp
     - tests/fixtures/negative/container_results.cpp
+    - tests/fixtures/negative/pushed_elements.cpp
     - tests/fixtures/negative/container_views.cpp
     - tests/fixtures/negative/container_array_reference_parameter.cpp
     - tests/fixtures/negative/container_by_value_call.cpp
