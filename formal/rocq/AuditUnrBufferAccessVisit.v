@@ -1,0 +1,21 @@
+From CppL Require NativeUnrBufferAccessVisit.
+Print Assumptions NativeUnrBufferAccessVisit.lambda_application
+  NativeUnrBufferAccessVisit.lambda_entry
+  NativeUnrBufferAccessVisit.projection_result
+  NativeUnrBufferAccessVisit.visit_at
+  NativeUnrBufferAccessVisit.visit_result
+  NativeUnrBufferAccessVisit.visit_call
+  NativeUnrBufferAccessVisit.merged_result
+  NativeUnrBufferAccessVisit.push_all_result
+  NativeUnrBufferAccessVisit.merge_result
+  NativeUnrBufferAccessVisit.merge_call
+  NativeUnrBufferAccessVisit.factors_iterator
+  NativeUnrBufferAccessVisit.inserter_form_exact
+  NativeUnrBufferAccessVisit.factor_name_exact
+  NativeUnrBufferAccessVisit.captured_merge
+  NativeUnrBufferAccessVisit.factors_declaration
+  NativeUnrBufferAccessVisit.unmarked_factor
+  NativeUnrBufferAccessVisit.insertion_target
+  NativeUnrBufferAccessVisit.local_factors
+  NativeUnrBufferAccessVisit.bound_factors
+  NativeUnrBufferAccessVisit.product_merge.
