@@ -30,13 +30,14 @@ target_include_directories(cppl_vir_wire PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
 add_dependencies(cppl_vir_wire cppl_verifier_semantics)
 target_link_libraries(cppl_vir_wire PUBLIC cppl_vir cppl_json cppl_source
     PRIVATE cppl_decomposition cppl_kernel cppl_project_options)
-cppl_check_headers(cppl_vir_wire)
+cppl_check_headers(cppl_vir_wire binding.hpp decode.hpp wire.hpp)
 
 add_library(cppl_vir_service OBJECT verify.cpp resources.cpp resource_link.cpp goals.cpp library.cpp bundle.cpp service.cpp)
 target_include_directories(cppl_vir_service PUBLIC "${CMAKE_BINARY_DIR}/generated")
 target_link_libraries(cppl_vir_service PUBLIC cppl_vir_wire cppl_vir_archive cppl_automation cppl_evidence_record
     cppl_project_options)
 add_dependencies(cppl_vir_service cppl_verifier_semantics)
+cppl_check_headers(cppl_vir_service resource_link.hpp)
 add_executable(cppl-vir main.cpp)
 target_link_libraries(cppl-vir PRIVATE cppl_vir_service)
 add_dependencies(cppl-vir cppl_verifier_semantics)
