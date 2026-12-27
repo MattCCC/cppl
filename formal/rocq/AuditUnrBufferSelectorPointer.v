@@ -1,0 +1,17 @@
+From CppL Require NativeUnrBufferSelectorPointer.
+Print Assumptions NativeUnrBufferSelectorPointer.original_cases
+  NativeUnrBufferSelectorPointer.redirect_store
+  NativeUnrBufferSelectorPointer.selector_read
+  NativeUnrBufferSelectorPointer.rule_redirect
+  NativeUnrBufferSelectorPointer.current_test
+  NativeUnrBufferSelectorPointer.row_or_redirect
+  NativeUnrBufferSelectorPointer.intact_subject
+  NativeUnrBufferSelectorPointer.reserve_redirect
+  NativeUnrBufferSelectorPointer.captured_pointer_sites
+  NativeUnrBufferSelectorPointer.no_local_assignment
+  NativeUnrBufferSelectorPointer.pointer_assignment
+  NativeUnrBufferSelectorPointer.term_begin
+  NativeUnrBufferSelectorPointer.condition_guard
+  NativeUnrBufferSelectorPointer.introduction_guard
+  NativeUnrBufferSelectorPointer.begin_before
+  NativeUnrBufferSelectorPointer.separate_begins.
