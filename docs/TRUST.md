@@ -23,9 +23,14 @@ extracted `gcheck` at each read depth. It checks the reads inside a
 bound before treating the bound as a condition, in the same lexical
 scope. Two occurrences of the same read may use different positions
 of the same condition. The driver omits the witness from operand
-identity only. It checks each guard position in that fragment. Identification
-of the operand terms, type checking, transport and resolution of
-named and branch witnesses remain obligations of the native reader.
+identity only. It checks each guard position in that fragment. For
+direct sequence bounds and map memberships it also checks the position
+of a named premise or branch condition against its own scope. Only earlier
+named premises are available, at their original indices. Each branch adds
+one position, whose second arm proves the negation. The decoder projects
+the selected condition to a matching atom for `gcheck` only when both the
+collection and the index agree. Operand identification, typing, transport
+and reductions outside the helper fragment still require the native reader.
 It decides a direct Law that concludes the equality of two sequences
 (`sequence_check`): their sizes and their reads below both sizes must be
 equal by its premises. When both lengths are zero, no reads are
@@ -65,7 +70,7 @@ For collection constructors in statements, ordinary `forall_elim`
 arguments and definition bodies, the replay driver checks the unary
 binders and segment count before reducing observations. It moves local
 indices when comparing a segment length with its bound. For predicates
-without witness references it checks that membership and equality
+with resolved read operands it checks that membership and equality
 constrain the bound key independently of that key. The comparison
 includes binder-free scalar and collection helpers in the fragment
 described in `evidence/typed-laws.md`.

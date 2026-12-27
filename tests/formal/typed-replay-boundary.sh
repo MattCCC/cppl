@@ -302,6 +302,61 @@ guarded_lengths() {
     guarded_construction "$(set_term "(or 0 $fixed (eq 0 $first $next))")" 1
 }
 guarded_lengths
+# A named premise uses its original position, including unnamed slots.
+# A branch contributes one condition, even if it is a conjunction.
+# Neither namespace is part of the ordinary guard stack.
+scoped_lengths() {
+    local bound first named term raw premise nested expected case_read
+    bound='(lt 0 (nat_lit 0) (size 0 (ref 0)))'
+    first='(at 0 (ref 0) (nat_lit 0) (witness 1))'
+    named="(named 0 $bound)"
+    scoped() {
+        expected=$'PROVEN 0\nCOMPLETE 1\n'
+        if [[ $3 == 1 ]]; then expected=$'REFUSED\n'; fi
+        term=$(tabulate "$1" 2 "$2")
+        raw=$(direct '(seq 0 (natural 0)) (natural 0)' "$premise" "(eq 0 $term $term)")
+        check "$(document "$listing_truth" "$listing_proof" "$raw")" "$3" "$expected"
+    }
+    premise="$bound $named $named"
+    scoped "$first" "${first/witness 1/witness 2}" 0
+    scoped "$first" '(nat_lit 0)' 1
+    scoped "$first" "${first/witness 1/witness 0}" 1
+    scoped "$first" "${first/witness 1/witness 3}" 1
+    scoped "$first" "${first/witness 1/case_witness 1}" 1
+    premise="$bound (named 0 (lt 0 (ref 1) (size 0 (ref 0))))"
+    scoped "$first" "$first" 1
+    premise="(eq 0 $first $first) $named"
+    scoped '(ref 1)' '(ref 1)' 1
+    premise=
+    case_read=${first/witness 1/case_witness 0}
+    nested="(branch 0 $bound (branch 0 (top 0) $case_read (nat_lit 0)) (nat_lit 0))"
+    scoped "$nested" "$nested" 0
+    scoped "$nested" '(nat_lit 0)' 1
+    scoped "$nested" "${nested/case_witness 0/case_witness 1}" 1
+    scoped "$nested" "${nested/case_witness 0/guard_witness 0}" 1
+    scoped "$nested" "${nested/branch 0/choice 0}" 1
+    nested="(branch 0 $bound (nat_lit 0) $case_read)"
+    scoped "$nested" "$nested" 1
+    nested="(branch 0 (and 0 $bound $bound) $case_read (nat_lit 0))"
+    scoped "$nested" "$nested" 1
+    nested="(branch 0 (and 0 $bound $bound) (branch 0 $bound ${case_read/case_witness 0/case_witness 1} (nat_lit 0)) (nat_lit 0))"
+    scoped "$nested" "$nested" 0
+}
+scoped_lengths
+# A map witness must identify both this receiver and this key.
+scoped_map() {
+    local raw expected=$'PROVEN 0\nCOMPLETE 1\n' m ctx entry term
+    m='(map 0 (natural 0) (natural 0))'
+    ctx="$m $m (natural 0) (natural 0)"
+    entry='(at 0 (ref 0) (ref 2) (witness 0))'
+    term=$(tabulate "$entry" 4 "$entry")
+    raw=$(direct "$ctx" "(named 0 (contains 0 (ref $1) (ref $2)))" "(eq 0 $term $term)")
+    if [[ $3 == 1 ]]; then expected=$'REFUSED\n'; fi
+    check "$(document "$listing_truth" "$listing_proof" "$raw")" "$3" "$expected"
+}
+scoped_map 0 2 0
+scoped_map 1 2 1
+scoped_map 0 3 1
 # A helper body has its own guard scope even if its caller is guarded.
 guarded_helper() {
     local raw expected=$'PROVEN 0\nCOMPLETE 1\n' f body
