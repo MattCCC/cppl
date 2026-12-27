@@ -675,7 +675,23 @@ struct Observations {
         return n.tag == "at" || n.tag == "transport" || std::ranges::any_of(n.parts, reads);
     }
 
+    // SCHEMA-011, SCHEMA-068. TypedLawReplay.transport_checked preserves
+    // the carrier and gives its exact destination length. Check the
+    // source domain and ordered witness before exposing that subterm.
+    // The destination is still evaluated in its original binder scope.
+    static const N* transported_length(const N& n, const Telescope& scope) {
+        if (!shape(n, "size", 1) || !shape(n.parts.front(), "transport", 3))
+            return nullptr;
+        const auto& transport = n.parts.front();
+        const auto result = infer_type(transport, scope);
+        require(shape(result, "sized", 2) && result.parts.back() == transport.parts[1],
+                "mismatched transported length");
+        return &transport.parts[1];
+    }
+
     N value(const N& n) {
+        if (const auto* length = transported_length(n, context))
+            return value(*length);
         if (n.tag == "nat_lit" || n.tag == "int_lit")
             return n;
         if (n.tag == "toInt")
@@ -704,6 +720,8 @@ struct Observations {
     }
 
     N index_property(const N& n, bool finite) {
+        if (const auto* length = transported_length(n, extended))
+            return index_property(*length, finite);
         if (n.tag == "top" || n.tag == "bottom" || n.tag == "nat_lit" || n.tag == "int_lit")
             return n;
         if (n.tag == "ref" || (n.tag == "value" && n.parts.front().tag == "ref")) {

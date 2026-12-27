@@ -123,6 +123,40 @@ grep -Fq successorIndependent "$work/error"
 sed 's/h : n == m/h : n != m/' "$work/dependent.math" > "$work/bad.math"
 reject bad-transport 'missing index equality'
 
+# SCHEMA-011, SCHEMA-068. The typed reader checks the original ordered
+# equality before evaluating the destination length, also under a binder.
+cat > "$work/lengths.cpp" <<'UNIT'
+law shiftedLength(@N n, @N m, @Sized<@Z, n + @N(1)> s)
+    expects (h : n + @N(1) == m * @N(2))
+    proves (size(transport(s, m * @N(2), h)) == m * @N(2));
+law matchLength(@N n, @Seq<@N> t, @Sized<@Z, n + @N(1)> s)
+    expects (h : n + @N(1) == size(t))
+    proves (size(transport(s, size(t), h)) == size(t));
+law nestedLength(@N n, @N m, @N k, @Sized<@Z, n> s)
+    expects (h : n == m * @N(2), g : m * @N(2) == k + @N(1))
+    proves (size(transport(transport(s, m * @N(2), h), k + @N(1), g)) > k);
+law lengthWitness(@N n, @N m, @Sized<@Z, n + @N(1)> s)
+    expects (h : n + @N(1) == m * @N(2))
+    proves (exists(@N k){k == m * @N(2) && k == size(transport(s, m * @N(2), h))});
+UNIT
+"$cppl" -std=c++20 -fsyntax-only "$work/lengths.cpp" "--cppl-emit-evidence=$work/lengths.ev"
+"$recheck" "$work/lengths.ev" > "$work/lengths.log"
+grep -Fq '4 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 4 obligations' "$work/lengths.log"
+cat > "$work/reordered.cpp" <<'UNIT'
+law shiftedLength(@N n, @N m, @Sized<@Z, n + @N(1)> s)
+    expects (h : @N(1) + n == m * @N(2))
+    proves (size(transport(s, m * @N(2), h)) == m * @N(2));
+UNIT
+if "$cppl" -std=c++20 -fsyntax-only "$work/reordered.cpp" > "$work/reordered.log" 2>&1; then exit 1; fi
+grep -Fq "mismatched transport proof" "$work/reordered.log"
+cat > "$work/longer.cpp" <<'UNIT'
+law shiftedLength(@N n, @N m, @Sized<@Z, n + @N(1)> s)
+    expects (h : n + @N(1) == m * @N(2))
+    proves (size(transport(s, m * @N(2), h)) == m * @N(2) + @N(1));
+UNIT
+if "$cppl" -std=c++20 -fsyntax-only "$work/longer.cpp" > "$work/longer.log" 2>&1; then exit 1; fi
+grep -Fq "error [kernel-rejection]: law 'shiftedLength' is not proven" "$work/longer.log"
+
 # SPEC: SCHEMA-013 SCHEMA-014 SCHEMA-027 SCHEMA-037 SCHEMA-038 SCHEMA-044
 cat > "$work/models.math" <<'UNIT'
 law natCut(@N a) proves(natSub(a,a)==@N(0));

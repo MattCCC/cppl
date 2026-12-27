@@ -2416,6 +2416,9 @@ record-field-same	clang/src/aliasing.cpp	if (!direct(left) || !direct(right) || 
 record-field-scalar	clang/src/aliasing.cpp	return target.external && other.external && !separate_record_fields(target, other);	return target.external && other.external && target.path.size() == other.path.size() && !separate_record_fields(target, other);	^negative_entry_values$
 record-field-loop	clang/src/write_scan.cpp	if (separate_record_fields(place, candidate))	if (false && separate_record_fields(place, candidate))	^e2e_entry_values$
 record-field-loop-same	clang/src/write_scan.cpp	if (separate_record_fields(place, candidate))	if (separate_record_fields(place, candidate) || (!place.path.empty() && place.path == candidate.path))	^negative_entry_values$
+transport-scalar-size	compiler/artifact/src/evidence_scalar.cpp	if (const auto* length = transported_length(n, context))	if (const auto* length = transported_length(n, context); false && length)	^e2e_math_schemas$
+transport-witness-size	compiler/artifact/src/evidence_scalar.cpp	if (const auto* length = transported_length(n, extended))	if (const auto* length = transported_length(n, extended); false && length)	^e2e_math_schemas$
+transport-scalar-target	compiler/artifact/src/evidence_scalar.cpp	return &transport.parts[1];	return &transport.parts[0];	^e2e_math_schemas$
 constructor-parameter-byte	clang/src/constructors.cpp	clang_Type_getSizeOf(designated) > 1 &&	clang_Type_getSizeOf(designated) > 0 &&	^negative_constructors$
 constructor-parameter-unsafe	clang/src/constructed_objects.cpp	if (writes_read_only_parameter(unsafe_effects, constructor)) {	if (false) {	^negative_constructors$
 conditional-member-chosen	clang/src/aggregate_values.cpp	member_at(std::move(choice.operands[1]), path);	member_at(choice.operands[2], path);	^negative_constructors$
