@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: SCHEMA-007 SCHEMA-060 SCHEMA-076 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-089 SCHEMA-091 CXXTYPE-016
-# SPEC: COLLTERM-001 COLLTERM-004 SCHEMA-014 SCHEMA-028 SCHEMA-031 CXXTYPE-015
+# SPEC: COLLTERM-001 COLLTERM-002 COLLTERM-003 COLLTERM-004 SCHEMA-014 SCHEMA-028 SCHEMA-031 CXXTYPE-015
 # SCHEMA-007. The extracted checker rebuilds a `bool` split from the Law's
 # source (case_split_check in TypedLawReplay.v): the same valid structural
 # proof is refused once the declaration no longer states the proven cases.
@@ -168,6 +168,59 @@ listing() {
 }
 listing_truth='(PImp PFalse PFalse)'
 listing_proof='(EImpI PFalse (EHyp 0))'
+# Check a construction even when the equation itself is reflexive.
+construction() {
+    local q="(eq 0 $1 $1)" raw expected=$'PROVEN 0\nCOMPLETE 1\n'
+    if [[ $2 == 1 ]]; then expected=$'REFUSED\n'; fi
+    if [[ ${3:-} == nested ]]; then q="(all 0 (natural 0) $q)"; fi
+    if [[ ${3:-} == empty ]]; then q="(eq 0 (size 0 $1) (nat_lit 0))"; fi
+    raw=$(direct '(natural 0) (set 0 (natural 0))' '' "$q")
+    check "$(document "$listing_truth" "$listing_proof" "$raw")" "$2" "$expected"
+}
+tabulate() {
+    printf '(sequence_of 0 (natural 0) (segment 0 %s (lambda 0 (params 0 %s) (within 0 (lt 0 (ref %s) %s) (nat_lit 0)))))' \
+        "$1" "${4:-(natural 0)}" "$2" "$3"
+}
+construction "$(tabulate '(ref 0)' 2 '(ref 0)')" 0
+construction "$(tabulate '(ref 0)' 2 '(nat_lit 0)')" 1
+construction "$(tabulate '(ref 0)' 3 '(ref 0)')" 0 nested
+construction "$(tabulate '(ref 0)' 2 '(ref 0)')" 1 nested
+construction "$(tabulate '(ref 0)' 2 '(ref 0)' '(integer 0)')" 1
+# The inner segment binds its index once outside and again underneath
+# the outer segment's read function. Only its local slot moves.
+length="(size 0 $(tabulate '(ref 0)' 2 '(ref 0)'))"
+lifted="(size 0 $(tabulate '(ref 0)' 3 '(ref 0)'))"
+construction "$(tabulate "$length" 2 "$lifted")" 0
+construction "$(tabulate "$length" 2 '(nat_lit 0)')" 1
+small='(sequence_of 0 (natural 0))'
+part='(segment 0 (nat_lit 0) (lambda 0 (params 0 (natural 0)) (within 0 (lt 0 (ref 2) (nat_lit 0)) (ref 0))))'
+construction "$small" 0
+for ((j=0; j<64; j++)); do small="${small%)} $part)"; done
+construction "$small" 0 empty
+construction "${small%)} $part)" 1 empty
+predicate() { printf '(lambda 0 (params 0 (natural 0)) %s)' "$1"; }
+set_term() { printf '(set_of 0 (natural 0) %s)' "$(predicate "$1")"; }
+map_term() {
+    printf '(map_of 0 (natural 0) (natural 0) %s %s)' "$(predicate "$1")" "$(predicate "(within 0 $2 (ref 0))")"
+}
+member='(contains 0 (ref 1) (ref 2))'
+fixed='(eq 0 (ref 0) (ref 2))'
+free='(eq 0 (ref 2) (ref 2))'
+finite="(or 0 (and 0 $free $member) $fixed)"
+construction "$(set_term "$finite")" 0
+construction "$(set_term "(and 0 $fixed (top 0))")" 0
+construction "$(set_term "(or 0 (bottom 0) $free)")" 1
+construction "$(set_term '(contains 0 (ref 1) (ref 0))')" 1
+construction "$(set_term '(eq 0 (ref 2) (add 0 (ref 0) (ref 2)))')" 1
+construction "$(set_term '(eq 0 (ref 3) (ref 0))')" 0 nested
+construction "$(set_term "$member")" 1 nested
+construction "$(map_term "$finite" "$finite")" 0
+construction "$(map_term "$finite" "$member")" 1
+construction "$(map_term "$free" "$free")" 1
+construction "$(map_term "$member" "$member")" 0
+construction "$(set_term "(or 0 $member $free)")" 1
+construction "$(set_term "(and 0 $free $free)")" 1
+construction "$(set_term '(eq 0 (ref 2) (ref 0))')" 0
 check "$(document "$listing_truth" "$listing_proof" "$(listing 6 7 5 6)")" 0 $'PROVEN 0\nCOMPLETE 1\n'
 for altered in "$(listing 2 7 5 6)" "$(listing 6 4 5 6)" "$(listing 6 7 3 6)" "$(listing 6 7 5 2)"; do
     check "$(document "$listing_truth" "$listing_proof" "$altered")" 1 $'REFUSED\n'

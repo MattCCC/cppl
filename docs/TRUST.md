@@ -50,6 +50,19 @@ checks the slots used for membership, length, index and result.
 to coverage by its bounded reads, including for an empty key type.
 The native reader handles other premise forms and applications.
 
+For collection constructors in statements, ordinary `forall_elim`
+arguments and definition bodies, the replay driver checks the unary
+binders and segment count before reducing observations. It moves local
+indices when comparing a segment length with its bound. For predicates
+without definitions or witness references it checks that membership
+and equality constrain the bound key independently of that key.
+`CollectionTerms.domain_check_sound` proves finite coverage from
+the decoded atoms, including the premise that a fixed source collection
+is finite. The decoder remains responsible for the slot and occurrence
+checks. The native reader checks types, decidability and the comparisons
+that require definition expansion or witness resolution (COLLTERM-001
+through COLLTERM-003).
+
 The extracted checker decides an `induction` or `instance` edge again, after the
 `intro` and Law steps before it, when the context, the premises and
 the terms are in its first-order fragment (`terminal_check`). Outside

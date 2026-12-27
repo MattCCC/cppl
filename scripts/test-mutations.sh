@@ -4179,6 +4179,15 @@ replay-listing-key	tools/formal/replay_driver.ml	(reference index) (reference re
 replay-listing-goal	tools/formal/replay_driver.ml	if not (pure_check slots (pure_statement hs LTop) goal) ||	if false && not (pure_check slots (pure_statement hs LTop) goal) ||	^formal_coq_typed_replay_boundary$
 replay-listing-premise	tools/formal/replay_driver.ml	when Stdlib.List.for_all (fun h -> premise (strip h)) given ->	when given = [] && Stdlib.List.for_all (fun h -> premise (strip h)) given ->	^formal_coq_typed_replay_boundary$
 replay-listing-sort	tools/formal/replay_driver.ml	if outer i = Form [Atom "prop"; Atom "0"] then true else raise Misaligned	if outer i = Form [Atom "prop"; Atom "0"] then true else false	^formal_coq_typed_replay_boundary$
+replay-construction-length	tools/formal/replay_driver.ml	if guard <> bound && not	if false && guard <> bound && not	^formal_coq_typed_replay_boundary$
+replay-construction-count	tools/formal/replay_driver.ml	if Stdlib.List.length segments > 64	if Stdlib.List.length segments > 65	^formal_coq_typed_replay_boundary$
+replay-construction-rebase	tools/formal/replay_driver.ml	index slot]; below slot length	index slot]; length	^formal_coq_typed_replay_boundary$
+replay-construction-element	tools/formal/replay_driver.ml	when u = t -> b	when u = t || u <> t -> b	^formal_coq_typed_replay_boundary$
+replay-construction-domain	tools/formal/replay_driver.ml	unresolved predicate || domain_check (shape predicate)	unresolved predicate || true || domain_check (shape predicate)	^formal_coq_typed_replay_boundary$
+replay-construction-key	tools/formal/replay_driver.ml	when k = key && not (depends s)	when not (depends s)	^formal_coq_typed_replay_boundary$
+replay-construction-capture	tools/formal/replay_driver.ml	a = key && not (depends b)	a = key	^formal_coq_typed_replay_boundary$
+replay-construction-both	tools/formal/replay_driver.ml	-> DomainOr (shape a, shape b)	-> DomainAnd (shape a, shape b)	^formal_coq_typed_replay_boundary$
+replay-construction-guard	tools/formal/replay_driver.ml	if guard <> predicate && not	if false && guard <> predicate && not	^formal_coq_typed_replay_boundary$
 replay-key-decision-body	tools/formal/replay_driver.ml	if body <> Form [Atom "all"; Atom "0"; t; Form [Atom "all"; Atom "0"; t; law]]	if false && body <> Form [Atom "all"; Atom "0"; t; Form [Atom "all"; Atom "0"; t; law]]	^formal_coq_typed_replay_boundary$
 replay-key-decision-index	tools/formal/replay_driver.ml	if index <> Atom "0" || key <> Form [Atom "rigid"; sort] ||	if key <> Form [Atom "rigid"; sort] ||	^formal_coq_typed_replay_boundary$
 replay-key-decision-type	tools/formal/replay_driver.ml	if outer fn <> signature key then raise Misaligned;	if false && outer fn <> signature key then raise Misaligned;	^formal_coq_typed_replay_boundary$

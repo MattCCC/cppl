@@ -298,6 +298,7 @@ Print Assumptions TypedLawReplay.index_check_sound.
    as the arm of a total branch. Reads alone do not decide it. *)
 Print Assumptions TypedLawReplay.sequence_check_sound.
 Print Assumptions CollectionTerms.listing_check_sound.
+Print Assumptions CollectionTerms.domain_check_sound.
 Print Assumptions CollectionTerms.set_check_sound.
 Print Assumptions CollectionTerms.map_check_sound.
 Print Assumptions TypedLawReplay.sequence_empty_sound.
