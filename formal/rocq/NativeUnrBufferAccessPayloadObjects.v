@@ -254,7 +254,8 @@ Lemma heap_box : forall M K p fs k, catch K -> writes (at_cell p) ->
 Proof.
   intros * Catch Access Next. apply heap_call. rewrite box_program.
   apply heap_object.
-  - apply O.every_obj; [exact I|]. constructor; [|constructor].
+  - apply O.every_obj; [constructor; [intros _; reflexivity|constructor]|].
+    constructor; [|constructor].
     apply O.every_leaf; [reflexivity|exact I].
   - intros this Fresh Here.
     pose proof (distinct_cell _ _ _ _ Fresh) as Other.
