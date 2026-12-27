@@ -396,10 +396,45 @@ let index_identification ctx given conclusion =
     if not (index_check entries hs g) then raise Misaligned
   with Nonlogical -> ()
 
+(* SCHEMA-028, SCHEMA-031. The reflected equality may be inline or
+   supplied by a definition. Check the latter in its own telescope
+   before binding both actuals. The function slot identifies the single
+   propositional premise retained by the structural projection. *)
+let listing_decision outer count definitions key premise =
+  let signature t = Form [Atom "fn"; Atom "0"; t; t; Form [Atom "boolean"; Atom "0"]] in
+  let reflection t fn start body =
+    let ref_at i = Form [Atom "ref"; Atom (Stdlib.string_of_int i)] in
+    let x = ref_at start and y = ref_at (start + 1) in
+    let test = Form [Atom "holds"; Atom "0"; Form [Atom "call"; fn; x; y]] in
+    let same = Form [Atom "eq"; Atom "0"; x; y] in
+    let law = Form [Atom "iff"; Atom "0"; test; same] in
+    if body <> Form [Atom "all"; Atom "0"; t; Form [Atom "all"; Atom "0"; t; law]]
+    then raise Misaligned in
+  let fn = match premise with
+    | Form [Atom "all"; _; _; Form [Atom "all"; _; _;
+            Form [_; _; Form [_; _; Form (Atom "call" :: fn :: _)]; _]]] ->
+        reflection key fn count premise; fn
+    | Form [Atom "use"; index; Form [Atom "ref"; sort]; Form [Atom "ref"; fn]] ->
+        let formal = Form [Atom "rigid"; Atom "0"] in
+        (match definitions with
+         | [Form [Atom "definition"; Atom "0"; _;
+                  Form [Atom "context"; Atom "0"; Form [Atom "sort"; level]; op];
+                  Form [Atom "prop"; Atom "0"]; body]] ->
+             if index <> Atom "0" || key <> Form [Atom "rigid"; sort] ||
+                outer sort <> Form [Atom "sort"; level] || op <> signature formal
+             then raise Misaligned;
+             reflection formal (Atom "1") 2 body
+         | [] -> raise Misaligned
+         | _ -> raise Nonlogical);
+        fn
+    | _ -> raise Nonlogical in
+  if outer fn <> signature key then raise Misaligned;
+  LSlot (nat fn)
+
 (* SCHEMA-014, CXXTYPE-015. Reconstruct the direct finite-domain rule
    independently of the producer. The extractor checks all occurrences
    of the three locals, including the read and its separate bound. *)
-let finite_listing ctx given conclusion goal =
+let finite_listing ctx given conclusion definitions goal =
   let number = Big_int_Z.big_int_of_int in
   let slots = number (Stdlib.List.length ctx) in
   let outer i =
@@ -422,21 +457,26 @@ let finite_listing ctx given conclusion goal =
     | Form [Atom "rigid"; i] ->
         (match outer i with Form [Atom "sort"; _] -> true | _ -> false)
     | t -> scalar t in
-  match conclusion with
+  try match conclusion with
   | Form [Atom "some"; Atom "0"; Form [Atom "seq"; Atom "0"; element];
           Form [Atom "all"; Atom "0"; key;
             Form [Atom "imp"; Atom "0"; Form [Atom "contains"; Atom "0"; Form [Atom "ref"; subject]; member];
               Form [Atom "some"; Atom "0"; Form [Atom "natural"; Atom "0"];
                 Form [Atom "and"; Atom "0"; Form [Atom "lt"; Atom "0"; bound; Form [Atom "size"; Atom "0"; size]];
-                  Form [Atom "eq"; Atom "0"; a; b]]]]]]
-    when Stdlib.List.for_all (fun h -> premise (strip h)) given ->
-      let aligned = match outer subject with
-        | Form [Atom "set"; Atom "0"; t] -> t = key
-        | Form [Atom "map"; Atom "0"; t; v] -> t = key && scalar t && scalar v
-        | _ -> false in
+                  Form [Atom "eq"; Atom "0"; a; b]]]]]] ->
+      let aligned, hs = match outer subject, given with
+        | Form [Atom "map"; Atom "0"; (Form [Atom "rigid"; _] as t); Form [Atom "natural"; Atom "0"]], [h]
+          when not (premise (strip h)) ->
+            t = key, [listing_decision outer (Stdlib.List.length ctx) definitions t (strip h)]
+        | subject, _ when Stdlib.List.for_all (fun h -> premise (strip h)) given ->
+            let aligned = match subject with
+              | Form [Atom "set"; Atom "0"; t] -> t = key
+              | Form [Atom "map"; Atom "0"; t; v] -> t = key && scalar t && scalar v
+              | _ -> false in
+            aligned, Stdlib.List.map (fun h -> logical (strip h)) given
+        | _ -> raise Nonlogical in
       let check sequence index result =
         if not (aligned && element = key && domain key) then raise Misaligned;
-        let hs = Stdlib.List.map (fun h -> logical (strip h)) given in
         if not (pure_check slots (pure_statement hs LTop) goal) ||
            not (listing_check slots (nat subject) (reference member)
                   (reference bound) (reference size) (reference sequence) (reference index) (reference result))
@@ -444,9 +484,10 @@ let finite_listing ctx given conclusion goal =
       (match a, b with
        | Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; Atom "1"]], x
        | x, Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; Atom "1"]] ->
-           (try check s i x with Nonlogical -> ())
+           check s i x
        | _ -> ())
   | _ -> ()
+  with Nonlogical -> ()
 
 (* SCHEMA-060, CXXTYPE-016. A direct structural Law that concludes the
    equality of two sequences from equations of sequences and sizes and from
@@ -1203,8 +1244,10 @@ let check_schema earlier id raw goal =
        (match source, rest with
         | Form (Atom "law" :: _), [Form [Atom "direct"; Atom "0"]] ->
             index_identification ctx given conclusion;
-            finite_listing ctx given conclusion goal;
+            finite_listing ctx given conclusion [] goal;
             whole_sequence ctx given conclusion
+        | Form (Atom "law" :: _), [Form [Atom "direct"; Atom "0"]; Form (Atom "definitions" :: Atom "0" :: defs)] ->
+            finite_listing ctx given conclusion defs goal
         | _ -> ())
    | _ -> ());
   let scalar = Stdlib.String.starts_with ~prefix:"typed:scalar:" id in

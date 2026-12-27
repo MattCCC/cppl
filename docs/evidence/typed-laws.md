@@ -228,6 +228,15 @@ implication and equivalence, `pure_check` also compares their projection
 into the reduced goal. The wire tests vary the subject of membership,
 the sequence, the index, the result and the identity and scope of
 proposition slots while preserving the proof of the reduced goal.
+For a listing of the keys of `@Map<T,@N>` with a single equality
+decision premise, the driver checks the two quantifiers, the order of
+the keys on both sides of the equivalence required by SCHEMA-028 and
+the decision's signature. The
+premise can be inline or an application of a single definition. The
+driver checks the definition in its own scope and binds its two
+arguments in the Law's scope. It then uses `pure_check` for the
+projected premise and `listing_check` for the sequence and its reads.
+The driver still decodes these premises outside the extracted model.
 The formal tests for finite support and sequence and map algebra compare
 the native and extracted verdicts on compiler output.
 

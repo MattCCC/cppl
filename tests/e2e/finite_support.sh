@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CXXTYPE-015 INDUCT-005 EXISTS-004
+# SPEC: CXXTYPE-015 INDUCT-005 EXISTS-004 SCHEMA-014 SCHEMA-028 SCHEMA-031
 set -euo pipefail
 cppl=$1
 recheck=$5
@@ -64,6 +64,25 @@ law keys_listed(@Type T, @Map<@N, @Z> a)
         exists (@N i) { i < size(s) && at(s, i) == x } } });
 CPP
 
+cat > rigid.cpp <<'CPP'
+@def same_key(@Type T, @Fn<T, T, bool> cmp) : @Prop =
+    forall (T a, T b) { holds(cmp(a, b)) <==> (a == b) };
+law rigid_keys(@Type T, @Fn<T, T, bool> d, @Map<T, @N> m)
+    expects (e : same_key(T, d))
+    proves (exists (@Seq<T> s) { forall (T k) { contains(m, k) ==>
+        exists (@N i) { i < size(s) && at(s, i) == k } } });
+law inline_keys(@Type K, @Fn<K, K, bool> cmp, @Map<K, @N> m)
+    expects (e : forall (K x, K y) { holds(cmp(x, y)) <==> (x == y) })
+    proves (exists (@Seq<K> s) { forall (K k) { contains(m, k) ==>
+        exists (@N i) { i < size(s) && k == at(s, i) } } });
+CPP
+
+cat > undecided.cpp <<'CPP'
+law undecided_keys(@Type T, @Fn<T, T, bool> d, @Map<T, @N> m)
+    proves (exists (@Seq<T> s) { forall (T k) { contains(m, k) ==>
+        exists (@N i) { i < size(s) && at(s, i) == k } } });
+CPP
+
 cat > conditional.cpp <<'CPP'
 law conditional(@Type T, @Prop p, @Prop q, @Set<T> a)
     expects (guard : p && (p ==> q))
@@ -117,6 +136,14 @@ for std in c++17 c++20 c++23 c++26; do
     "$cppl" -std="$std" -fsyntax-only typed.cpp --cppl-emit-evidence=typed.ev
     "$recheck" typed.ev > checked
     grep -Fq '3 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 3 obligations' checked
+    "$cppl" -std="$std" -fsyntax-only rigid.cpp --cppl-emit-evidence=rigid.ev
+    "$recheck" rigid.ev > checked
+    grep -Fq '2 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 2 obligations' checked
+    cp rigid.ev stale.ev
+    if "$cppl" -std="$std" -fsyntax-only undecided.cpp --cppl-emit-evidence=stale.ev > error 2>&1 || test -e stale.ev; then
+        exit 1
+    fi
+    grep -Fq 'missing reflected key equality' error
     "$cppl" -std="$std" -fsyntax-only conditional.cpp --cppl-emit-evidence=conditional.ev
     "$recheck" conditional.ev > checked
     grep -Fq '2 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 2 obligations' checked
