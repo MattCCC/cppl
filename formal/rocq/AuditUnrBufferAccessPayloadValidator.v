@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessPayloadValidator.
+Print Assumptions NativeUnrBufferAccessPayloadValidator.public_operand
+  NativeUnrBufferAccessPayloadValidator.recursive_operand
+  NativeUnrBufferAccessPayloadValidator.validating_operand
+  NativeUnrBufferAccessPayloadValidator.preserved_operand
+  NativeUnrBufferAccessPayloadValidator.validator_argument
+  NativeUnrBufferAccessPayloadValidator.transfer_validator.
