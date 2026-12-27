@@ -47,6 +47,11 @@ for standard in c++17 c++20 c++23 c++26; do
     out="$run/$standard"
     mkdir -p "$out"
 
+    lifetime="$(dirname "$0")/../support/objc_lifetime.mm"
+    "$CPPL" "-std=$standard" -I"$FIXTURES" "$lifetime" -o "$out/lifetime" "${OBJC_LIBRARIES[@]}"
+    "$CLANG" "-std=$standard" -I"$FIXTURES" "$lifetime" -o "$out/lifetime-native" "${OBJC_LIBRARIES[@]}"
+    behaves objc_lifetime.mm '1' "$out/lifetime" "$out/lifetime-native"
+
     # RFC 0032: CLI-002, CLI-004
     "$CPPL" "-std=$standard" "$FIXTURES/ordinary.mm" -o "$out/ordinary" "${OBJC_LIBRARIES[@]}"
     "$CLANG" "-std=$standard" "$FIXTURES/ordinary.mm" -o "$out/ordinary-native" "${OBJC_LIBRARIES[@]}"
@@ -108,8 +113,11 @@ for standard in c++17 c++20 c++23 c++26; do
             "the native one $native_status printing '$native_output'" >&2
         exit 1
     fi
-    if [ "$native_status" = 0 ] && [ "$native_output" != '1011 1006 20' ]; then
-        echo "exceptions.mm: expected '1011 1006 20', got '$native_output'" >&2
+    # Each destructor adds 1000. The C++ catch adds 100 for each
+    # character in "native", the Objective-C catch and finally add 1 and 10.
+    expected="1011 $((1000 + 6 * 100)) 20"
+    if [ "$native_status" = 0 ] && [ "$native_output" != "$expected" ]; then
+        echo "exceptions.mm: expected '$expected', got '$native_output'" >&2
         exit 1
     fi
 
