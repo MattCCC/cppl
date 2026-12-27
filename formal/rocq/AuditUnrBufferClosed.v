@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferClosed.
+Print Assumptions NativeUnrBufferClosed.buffer_stays
+  NativeUnrBufferClosed.buffer_client_access
+  NativeUnrBufferClosed.buffer_refined.
