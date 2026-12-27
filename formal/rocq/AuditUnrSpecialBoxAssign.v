@@ -1,0 +1,8 @@
+From CppL Require NativeUnrSpecialBoxAssign.
+Print Assumptions NativeUnrSpecialBoxAssign.settled_enlarged
+  NativeUnrSpecialBoxAssign.lies_enlarged
+  NativeUnrSpecialBoxAssign.assigned_after_copy
+  NativeUnrSpecialBoxAssign.box_destination
+  NativeUnrSpecialBoxAssign.gives_case
+  NativeUnrSpecialBoxAssign.housed_copy
+  NativeUnrSpecialBoxAssign.box_assign_goal_holds.
