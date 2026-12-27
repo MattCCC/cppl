@@ -222,9 +222,14 @@ For CXXTYPE-015, `CollectionTerms.covered_reads` expresses coverage by
 a list as the existence of an in-range index for every present key.
 `tests/e2e/finite_support.sh` exercises both ordinary existential
 elimination and the direct typed rule. The latter uses
-`CollectionTerms.listing_check` in extracted replay for trivial premises.
-The wire tests vary the subject of membership, the sequence, the index
-and the result while preserving the proof of the reduced goal.
+`CollectionTerms.listing_check` in extracted replay. For premises built
+from proposition slots and truth with conjunction, disjunction,
+implication and equivalence, `pure_check` also compares their projection
+into the reduced goal. The wire tests vary the subject of membership,
+the sequence, the index, the result and the identity and scope of
+proposition slots while preserving the proof of the reduced goal.
+The formal tests for finite support and sequence and map algebra compare
+the native and extracted verdicts on compiler output.
 
 For direct comparisons of set and map parameters, `whole_domains`
 decodes universal inclusions, either separately or from a single

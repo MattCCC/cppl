@@ -174,6 +174,22 @@ for altered in "$(listing 2 7 5 6)" "$(listing 6 4 5 6)" "$(listing 6 7 3 6)" "$
 done
 check "$(document "$identity" "$trivial" "$(listing 6 7 5 6)")" 1 $'REFUSED\n'
 
+# A named propositional premise survives reduction of the listing to
+# truth. Neither merging its atoms nor dropping it preserves the goal.
+listing_guarded() {
+    local listing_ctx="$listing_ctx (prop 0) (prop 0)" raw
+    raw=$(listing 8 9 "$1" 8)
+    printf '%s' "${raw/"(given 0 )"/"(given 0 (named 0 (and 0 (ref 5) (ref $2))))"}"
+}
+listing_goal="(PAll $token (PAll $token (PAll $token (PImp (PAnd $a1 $a2) $listing_truth))))"
+listing_intro="(EAllI $token (EAllI $token (EAllI $token (EImpI (PAnd $a1 $a2) $listing_proof))))"
+check "$(document "$listing_goal" "$listing_intro" "$(listing_guarded 7 6)")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$(document "$listing_goal" "$listing_intro" "$(listing_guarded 7 5)")" 1 $'REFUSED\n'
+check "$(document "$listing_goal" "$listing_intro" "$(listing_guarded 7 2)")" 1 $'REFUSED\n'
+check "$(document "$listing_goal" "$listing_intro" "$(listing_guarded 7 8)")" 1 $'REFUSED\n'
+check "$(document "$listing_goal" "$listing_intro" "$(listing_guarded 3 6)")" 1 $'REFUSED\n'
+check "$(document "$listing_truth" "$listing_proof" "$(listing_guarded 7 6)")" 1 $'REFUSED\n'
+
 # SCHEMA-060, CXXTYPE-016. A fixed key cannot supply either direction
 # of a domain comparison. A redundant fixed-key premise is harmless.
 domain_member() { printf '(contains 0 (ref %s) (ref %s))' "$1" "${2:-4}"; }

@@ -78,6 +78,7 @@ if(CPPL_BUILD_COQ_REPLAY)
     # alike.
     set(compared formal_coq_typed_laws formal_coq_math_proof_induction)
     foreach(laws collection_constructions collection_literals collection_notation collection_terms
+            finite_support math_sequence_algebra math_map_algebra
             math_cited_laws math_proof_bindings math_proof_bool_cases math_rational math_selected_facts
             math_sequence_equality math_stated_equations math_types typed_law_exchange typed_quotients)
         add_test(NAME formal_coq_${laws}

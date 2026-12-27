@@ -36,10 +36,14 @@ for those cases. An equation that depends on a bound natural or a universal
 over a type without a known witness can also leave the Law to the native
 reader alone.
 
-For a direct finite listing with only trivial premises, the replay
+For a direct finite listing with propositional premises built from
+truth, proposition slots, conjunction, disjunction, implication and
+equivalence, the replay
 driver recognizes an existential sequence, a universal key and an
 existential index guarded by the sequence length. It checks the source
-carrier and the reduced goal. The extracted `CollectionTerms.listing_check`
+carrier and each premise slot. The extracted `pure_check` compares the
+reduced goal with the same premises implying truth, including repeated
+uses of a proposition. The extracted `CollectionTerms.listing_check`
 checks the slots used for membership, length, index and result.
 `listing_check_sound` assumes the decoded domains are finite
 (SCHEMA-014). `covered_reads` proves that coverage by a list is equivalent

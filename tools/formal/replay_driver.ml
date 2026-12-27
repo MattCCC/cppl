@@ -401,15 +401,20 @@ let index_identification ctx given conclusion =
    of the three locals, including the read and its separate bound. *)
 let finite_listing ctx given conclusion goal =
   let number = Big_int_Z.big_int_of_int in
-  let truth = PImp (PFalse, PFalse) in
-  let premise = function
-    | Form [Atom "top"; Atom "0"]
-    | Form [Atom "named"; Atom "0"; Form [Atom "top"; Atom "0"]] -> true
-    | _ -> false in
+  let slots = number (Stdlib.List.length ctx) in
   let outer i =
     let k = nat i in
-    if not (Big_int_Z.lt_big_int k (number (Stdlib.List.length ctx))) then raise Misaligned;
+    if not (Big_int_Z.lt_big_int k slots) then raise Misaligned;
     Stdlib.List.nth ctx (Big_int_Z.int_of_big_int k) in
+  (* These premises can all hold by assigning truth to every proposition.
+     They cannot supply an equation of keys or rule out a collection. *)
+  let strip = function Form [Atom "named"; Atom "0"; p] -> p | p -> p in
+  let rec premise = function
+    | Form [Atom "top"; Atom "0"] -> true
+    | Form [Atom "ref"; i] ->
+        if outer i = Form [Atom "prop"; Atom "0"] then true else raise Misaligned
+    | Form [Atom ("and" | "or" | "imp" | "iff"); Atom "0"; a; b] -> premise a && premise b
+    | _ -> false in
   let scalar = function
     | Form [Atom ("natural" | "integer" | "boolean"); Atom "0"] -> true
     | _ -> false in
@@ -424,16 +429,16 @@ let finite_listing ctx given conclusion goal =
               Form [Atom "some"; Atom "0"; Form [Atom "natural"; Atom "0"];
                 Form [Atom "and"; Atom "0"; Form [Atom "lt"; Atom "0"; bound; Form [Atom "size"; Atom "0"; size]];
                   Form [Atom "eq"; Atom "0"; a; b]]]]]]
-    when Stdlib.List.for_all premise given ->
+    when Stdlib.List.for_all (fun h -> premise (strip h)) given ->
       let aligned = match outer subject with
         | Form [Atom "set"; Atom "0"; t] -> t = key
         | Form [Atom "map"; Atom "0"; t; v] -> t = key && scalar t && scalar v
         | _ -> false in
       let check sequence index result =
         if not (aligned && element = key && domain key) then raise Misaligned;
-        let expected = Stdlib.List.fold_right (fun _ q -> PImp (truth, q)) given truth in
-        if goal <> expected ||
-           not (listing_check (number (Stdlib.List.length ctx)) (nat subject) (reference member)
+        let hs = Stdlib.List.map (fun h -> logical (strip h)) given in
+        if not (pure_check slots (pure_statement hs LTop) goal) ||
+           not (listing_check slots (nat subject) (reference member)
                   (reference bound) (reference size) (reference sequence) (reference index) (reference result))
         then raise Misaligned in
       (match a, b with
