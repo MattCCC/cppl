@@ -1224,12 +1224,92 @@ let selected_variable ctx given conclusion plan definitions goal =
     if not (pure_check (number (Stdlib.Hashtbl.length ids)) statement goal) then raise Misaligned
   with Nonlogical -> ()
 
+(* COLLTERM-001 to COLLTERM-003. Validate constructors before any
+   observation reduces them, including inside another read function.
+   The native reader expands definitions and replaces witness references
+   before comparing terms. Only compare raw terms where neither operation
+   can change equality or introduce a dependency on the binder. *)
+let check_collections ctx given conclusion rest =
+  let number = Big_int_Z.big_int_of_int in
+  let index slot = Atom (Stdlib.string_of_int slot) in
+  let unresolved t = witnessed t || mentions "use" t in
+  let domain slot predicate =
+    let key = Form [Atom "ref"; index slot] in
+    let rec depends = function
+      | Form (Atom ("ref" | "call" | "member" | "invoke" | "rigid" | "fiber" | "base") :: i :: _)
+        when i = index slot -> true
+      | Form xs -> Stdlib.List.exists depends xs
+      | Atom _ -> false in
+    let rec shape = function
+      | Form [Atom "bottom"; Atom "0"] -> DomainEmpty
+      | Form [Atom "contains"; Atom "0"; s; k] when k = key && not (depends s) -> DomainMember
+      | Form [Atom "eq"; Atom "0"; a; b]
+        when (a = key && not (depends b)) || (b = key && not (depends a)) -> DomainEqual
+      | Form [Atom "and"; Atom "0"; a; b] -> DomainAnd (shape a, shape b)
+      | Form [Atom "or"; Atom "0"; a; b] -> DomainOr (shape a, shape b)
+      | _ -> DomainOther in
+    if not (unresolved predicate || domain_check (shape predicate)) then raise Misaligned in
+  let unary t = function
+    | Form [Atom "lambda"; Atom "0"; Form [Atom "params"; Atom "0"; u]; b] when u = t -> b
+    | _ -> raise Misaligned in
+  let within = function
+    | Form [Atom "within"; Atom "0"; guard; body] -> guard, body
+    | _ -> raise Misaligned in
+  (* Repeating a length under the new natural moves all of its own
+     local value binders one slot, leaving each outer name fixed. *)
+  let rec below slot = function
+    | Form (Atom ("ref" | "call" | "member" | "invoke" as tag) :: i :: children)
+      when not (Big_int_Z.lt_big_int (nat i) (number slot)) ->
+        let moved = Atom (Big_int_Z.string_of_big_int (Big_int_Z.succ_big_int (nat i))) in
+        Form (Atom tag :: moved :: Stdlib.List.map (below slot) children)
+    | Form xs -> Form (Stdlib.List.map (below slot) xs)
+    | Atom _ as atom -> atom in
+  let rec walk slot = function
+    | Form (Atom "sequence_of" :: Atom "0" :: t :: segments) ->
+        if Stdlib.List.length segments > 64 then raise Misaligned;
+        walk slot t;
+        Stdlib.List.iter (function
+          | Form [Atom "segment"; Atom "0"; length; fn] ->
+              let guard, body = within (unary (Form [Atom "natural"; Atom "0"]) fn) in
+              let bound = Form [Atom "lt"; Atom "0"; Form [Atom "ref"; index slot]; below slot length] in
+              if guard <> bound && not (unresolved guard || unresolved length) then raise Misaligned;
+              walk slot length; walk (slot + 1) guard; walk (slot + 1) body
+          | _ -> raise Misaligned) segments
+    | Form [Atom "set_of"; Atom "0"; t; fn] ->
+        let predicate = unary t fn in
+        domain slot predicate; walk slot t; walk (slot + 1) predicate
+    | Form [Atom "map_of"; Atom "0"; k; v; d; fn] ->
+        let predicate = unary k d and guard, body = within (unary k fn) in
+        domain slot predicate;
+        if guard <> predicate && not (unresolved guard || unresolved predicate) then raise Misaligned;
+        walk slot k; walk slot v; walk (slot + 1) predicate;
+        walk (slot + 1) guard; walk (slot + 1) body
+    | Form (Atom tag :: _) when Stdlib.List.mem tag collection_terms -> raise Misaligned
+    | Form [Atom ("all" | "some" | "step"); _; t; b] -> walk slot t; walk (slot + 1) b
+    | Form [Atom "lambda"; _; Form (Atom "params" :: _ :: ts); b] ->
+        Stdlib.List.iteri (fun i -> walk (slot + i)) ts;
+        walk (slot + Stdlib.List.length ts) b
+    | Form xs -> Stdlib.List.iter (walk slot) xs
+    | Atom _ -> () in
+  let statement ts xs =
+    Stdlib.List.iteri walk ts;
+    Stdlib.List.iter (walk (Stdlib.List.length ts)) xs in
+  statement ctx (conclusion :: given);
+  Stdlib.List.iter (function
+    | Form (Atom "forall_elim" :: _ :: _ :: args) -> Stdlib.List.iter (walk (Stdlib.List.length ctx)) args
+    | Form (Atom "definitions" :: Atom "0" :: defs) ->
+        Stdlib.List.iter (function
+          | Form [Atom "definition"; _; _; Form (Atom "context" :: _ :: ts); t; b] -> statement ts [t; b]
+          | _ -> ()) defs
+    | _ -> ()) rest
+
 let check_schema earlier id raw goal =
   let source = schema_source raw in
   (match source with
    | Form (Atom ("law" | "numeric" | "scalar") :: Atom _ :: Form (Atom "context" :: Atom "0" :: ctx) ::
            Form (Atom "given" :: Atom "0" :: given) :: conclusion :: rest) ->
        guard_scope (Stdlib.List.concat [ctx; given; [conclusion]]);
+       check_collections ctx given conclusion rest;
        quotients earlier source;
        (match source, rest with
         | Form (Atom "law" :: Atom "0" :: _),

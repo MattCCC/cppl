@@ -32,6 +32,7 @@ Print Assumptions CollectionTerms.set_of_equal.
 Print Assumptions CollectionTerms.covered_reads.
 Print Assumptions CollectionTerms.listing_check_sound.
 Print Assumptions CollectionTerms.bounded_covered.
+Print Assumptions CollectionTerms.domain_check_sound.
 Print Assumptions CollectionTerms.bounded_listing.
 Print Assumptions CollectionTerms.lookup_some.
 Print Assumptions CollectionTerms.lookup_irrelevant.

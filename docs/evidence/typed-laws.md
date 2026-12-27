@@ -216,6 +216,26 @@ model rules. The correspondence of native substitution remains as in
 `docs/TRUST.md`. The sequence algebra clients and
 `construction-segment-*` mutations check index, guard, order and length.
 
+## Checking collection constructors
+
+The private replay driver visits constructors inside quantifiers,
+segments, definitions and ordinary Law arguments. A sequence has at
+most 64 segments. Each read function takes one natural index, and its
+bound repeats the length under that binder. For example, when a length
+itself contains a segment, the inner segment's local index moves by one
+and its outer parameters stay fixed. A map's value function takes the
+same key type and its guard repeats the domain predicate.
+
+For an unexpanded set predicate or map domain, the driver identifies
+membership in a fixed collection and equality with a fixed key in
+either order. The extracted `domain_check` requires one bounded conjunct
+or both disjuncts. `domain_check_sound` derives finite coverage from
+`domain_denotes` using `bounded_covered`. This reasoning assumes the
+decoded membership refers to a finite collection. Definition expansion,
+witness substitution, type checking and decidability remain with the
+native reader. The `replay-construction-*` mutations test these structural
+checks on the private wire with the reduced proof held fixed.
+
 ## Finite domains and map equality
 
 For CXXTYPE-015, `CollectionTerms.covered_reads` expresses coverage by

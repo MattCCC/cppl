@@ -364,6 +364,55 @@ Section Sets.
     - exists (l ++ l'). intros k [p|q]; apply in_or_app; [left; exact (C k p) | right; exact (C' k q)].
   Qed.
 
+  (* COLLTERM-002, COLLTERM-003. The reader distinguishes membership
+     in a fixed collection and equality with a fixed key from arbitrary
+     tests on the binder. An arbitrary test can restrict a finite side
+     of a conjunction but cannot supply a missing bound in a union. *)
+  Inductive domain_form :=
+  | DomainEmpty
+  | DomainMember
+  | DomainEqual
+  | DomainOther
+  | DomainAnd (a b : domain_form)
+  | DomainOr (a b : domain_form).
+
+  Fixpoint domain_check (d : domain_form) : bool :=
+    match d with
+    | DomainEmpty | DomainMember | DomainEqual => true
+    | DomainOther => false
+    | DomainAnd a b => domain_check a || domain_check b
+    | DomainOr a b => domain_check a && domain_check b
+    end.
+
+  Inductive domain_denotes : domain_form -> (K -> Prop) -> Prop :=
+  | dom_empty : domain_denotes DomainEmpty (fun _ => False)
+  | dom_member : forall S, covered S -> domain_denotes DomainMember S
+  | dom_eq : forall t, domain_denotes DomainEqual (fun k => k = t)
+  | dom_eq_left : forall t, domain_denotes DomainEqual (fun k => t = k)
+  | dom_other : forall P, domain_denotes DomainOther P
+  | dom_and : forall a b P Q, domain_denotes a P -> domain_denotes b Q ->
+      domain_denotes (DomainAnd a b) (fun k => P k /\ Q k)
+  | dom_or : forall a b P Q, domain_denotes a P -> domain_denotes b Q ->
+      domain_denotes (DomainOr a b) (fun k => P k \/ Q k).
+
+  Theorem domain_check_sound : forall d P,
+      domain_denotes d P -> domain_check d = true -> covered P.
+  Proof.
+    intros d P D E. apply bounded_covered. revert E.
+    induction D as [|S C|t|t|P|a b P Q Da IHa Db IHb|a b P Q Da IHa Db IHb];
+      simpl; intros E.
+    - apply bounded_bottom.
+    - now apply bounded_member.
+    - apply bounded_eq.
+    - apply bounded_eq_left.
+    - discriminate.
+    - apply Bool.orb_true_iff in E. destruct E as [L|R].
+      + apply bounded_and_left. now apply IHa.
+      + apply bounded_and_right. now apply IHb.
+    - apply Bool.andb_true_iff in E. destruct E as [L R].
+      apply bounded_or; [now apply IHa|now apply IHb].
+  Qed.
+
   (* A bounded set with decidable membership is exactly a finite list. *)
   Theorem bounded_listing : forall P, bounded P -> (forall k, {P k} + {~ P k}) ->
       exists l : list K, forall k, P k <-> In k l.
