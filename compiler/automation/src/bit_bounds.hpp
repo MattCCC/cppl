@@ -69,9 +69,11 @@ namespace cppl::automation {
                                                                 std::span<const kernel::ArithmeticFact> facts,
                                                                 const kernel::Proposition& goal);
 
-// Two bounds of the same expression can share the quantified lemma.
+// Up to four bounds of the same expression can share a quantified lemma.
+[[nodiscard]] bool shared_bit_operand(const kernel::Proposition& goal);
 [[nodiscard]] std::optional<kernel::ProofTerm> bitwise_conjunction(const kernel::Context& context,
                                                                    std::span<const kernel::Type> binders,
+                                                                   std::span<const kernel::ArithmeticFact> facts,
                                                                    const kernel::Proposition& goal);
 
 } // namespace cppl::automation

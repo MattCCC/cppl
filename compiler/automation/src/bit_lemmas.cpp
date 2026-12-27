@@ -113,7 +113,8 @@ struct Shape {
 // Of two values below `2^s`, for an `s` less than the type's width, whose bits
 // from position `s` on are therefore zero, the same blocks state instead
 //
-//     forall a b : T. a <= 2^s - 1 -> b <= 2^s - 1 -> O <= 2^s - 1
+//     forall a b : T. a <= 2^s - 1 -> b <= 2^s - 1 ->
+//         O <= 2^s - 1 && a <= O && b <= O && X <= O
 //
 // where the capacity of a block counts only its positions below `s`.
 class Bounds {
@@ -180,19 +181,20 @@ class Bounds {
         if (!all) {
             return std::nullopt;
         }
+        // Only the block invariant uses the local lemmas. Close its cuts
+        // before expanding the final comparisons of the full bit sums.
+        k::ProofTerm proof = std::move(all->invariant.evidence).proof();
+        for (std::size_t index = used.size(); index-- > 0;) {
+            proof =
+                cut(used[index].statement, all->invariant.proposition, std::move(proof), std::move(used[index].proof));
+        }
         const k::Term arguments[] = {first, second, all->both};
-        const Known facts[] = {std::move(all->invariant)};
+        const Known facts[] = {{std::move(all->invariant.proposition), std::move(proof)}};
         auto stated = exactly(bounds->statement, bounds->proof, arguments, facts);
         if (!stated) {
             return std::nullopt;
         }
-        // Each cut proves the same conclusion, the innermost first; a lemma's
-        // evidence is closed, so it stands outside the hypotheses after it.
-        k::ProofTerm proof = std::move(stated->evidence).proof();
-        for (std::size_t index = used.size(); index-- > 0;) {
-            proof = cut(used[index].statement, stated->proposition, std::move(proof), std::move(used[index].proof));
-        }
-        return checked(binders.size(), ranges, stated->proposition, std::move(proof));
+        return checked(binders.size(), ranges, stated->proposition, std::move(stated->evidence).proof());
     }
 
   private:
@@ -399,18 +401,24 @@ class Bounds {
 
     // What the invariant of every position states of two values below `2^s`:
     //
-    //     forall a b C : T. invariant(C, a, b, 2^s - 1) -> O <= 2^s - 1
+    // Keep the lower bounds and the XOR comparison with the upper bound.
+    // All four follow from this one invariant, with no second bit proof.
     std::optional<detail::Lemma> build_narrow() {
         const k::Term first = detail::variable(2);
         const k::Term second = detail::variable(1);
         const k::Term both = detail::variable(0);
         const k::Term greatest = capacity(set_);
         const std::vector<k::Proposition> premises{invariant(type_, both, first, second, greatest)};
-        const k::Proposition conclusion = detail::at_most(type_, disjoined(type_, first, second, both), greatest);
+        const k::Term either = disjoined(type_, first, second, both);
+        const k::Proposition conclusion = conjunction(
+            detail::at_most(type_, either, greatest),
+            conjunction(detail::at_most(type_, first, either),
+                        conjunction(detail::at_most(type_, second, either),
+                                    detail::at_most(type_, exclusive(type_, first, second, both), either))));
         const std::vector<k::Type> binders(3, k::Type{type_});
         Scope scope(premises);
         scope.destructure();
-        auto under = detail::linear(refuter_, binders, scope.facts(), conclusion);
+        auto under = detail::establish(refuter_, binders, scope.facts(), conclusion);
         return checked(binders.size(), premises, conclusion, std::move(scope).close(conclusion, std::move(under)));
     }
 
