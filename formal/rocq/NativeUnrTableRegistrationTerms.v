@@ -19,6 +19,7 @@ From CppL Require NativeUnrSource NativeUnrRunWithin NativeUnrRun NativeUnrMarks
   NativeUnrTableMembers NativeCxxOperands
   Syntax NativeCxxLogic NativeCxxHeapLogic NativeCxxInteger NativeKernelLinear NativeKernelLinearConstraints
   NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrCalls NativeUnrTableStack.
+From CppL Require Import NativeUnrTableClientPath NativeUnrTableRegistrationConstrain.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -233,70 +234,13 @@ Proof.
   exists events,h',a. exact (conj Run Rest).
 Qed.
 
-Local Ltac source_body :=
-  lazymatch goal with |- goes _ _ _ _ (Running (NativeUnrRun.kernel_enter ?n ?args) _ _) _ =>
-    let decl := eval vm_compute in (kernel_function n) in
-    let code := match decl with Some ?f => f end in
-    let Decl := fresh "Decl" in
-    let Entry := fresh "Entry" in
-    assert (Decl : kernel_function n = Some code) by (vm_compute; reflexivity);
-    pose proof (NativeUnrRunWithin.entered_function n code 0%N args Decl) as Entry;
-    cbn [NativeUnrMarks.variant] in Entry;
-    rewrite Entry; clear Entry Decl
-  end.
-Local Ltac expose_source :=
-  lazymatch goal with |- goes ?E ?enter ?open ?rs (Running ?cmd ?K ?s) ?z =>
-    let hd := eval hnf in cmd in change (goes E enter open rs (Running hd K s) z)
-  end.
-Local Ltac silent_step e :=
-  refine (goes_step _ _ _ _ e _ _ [] _ _); [intros; reflexivity|].
-Local Ltac nested_call := silent_step (Action Control); source_body.
-
-Local Ltac call_number n :=
-  expose_source;
-  lazymatch goal with |- goes _ _ _ _ (Running (Invoke ?code _ _) _ _) _ =>
-    change code with n; nested_call
-  end.
-
-Local Ltac binary_arguments :=
-  lazymatch goal with |- goes _ _ _ _ (Running (in_any_order ?n ?us ?fn ?k) _ _) _ =>
-    let head := eval hnf in us in
-    let args := lazymatch head with ?x :: ?tail =>
-       let rest := eval hnf in tail in
-       lazymatch rest with ?y :: ?endargs => constr:([x;y]) end end in
-    change us with args;
-    replace (in_any_order n args fn k) with (in_any_order 0 args fn k)
-      by (assert (Order : n mod 2 = 0 \/ n mod 2 = 1)
-            by (pose proof (Nat.mod_upper_bound n 2 ltac:(discriminate)); lia);
-          unfold in_any_order;
-          cbn [map List.length NativeCxxOperands.indexed NativeCxxOperands.ordered];
-          destruct Order as [-> | ->]; cbn [NativeCxxOperands.taken_out]; reflexivity)
-  end.
-
-Local Ltac triple_arguments :=
-  lazymatch goal with |- goes _ _ _ _ (Running (in_any_order ?n ?us ?fn ?k) _ _) _ =>
-    let head := eval hnf in us in
-    let args := lazymatch head with ?x :: ?tail =>
-       let rest := eval hnf in tail in
-       lazymatch rest with ?y :: ?rest' =>
-         let last := eval hnf in rest' in
-         lazymatch last with ?z :: ?endargs => constr:([x;y;z]) end end end in
-    change us with args;
-    replace (in_any_order n args fn k) with (in_any_order 0 args fn k)
-      by (assert (One : n mod 3 = 0 \/ n mod 3 = 1 \/ n mod 3 = 2)
-            by (pose proof (Nat.mod_upper_bound n 3 ltac:(discriminate)); lia);
-          assert (Two : n / 3 mod 2 = 0 \/ n / 3 mod 2 = 1)
-            by (pose proof (Nat.mod_upper_bound (n/3) 2 ltac:(discriminate)); lia);
-          unfold in_any_order;
-          cbn [map List.length NativeCxxOperands.indexed NativeCxxOperands.ordered];
-          destruct One as [-> | [-> | ->]]; cbn [NativeCxxOperands.taken_out];
-          destruct Two as [-> | ->]; cbn [NativeCxxOperands.taken_out]; reflexivity)
-  end.
-
 Local Abbreviation active n ix M :=
   (State ((n,Cell 1 (enc_expression [(ix,1%Z)] 0)) :: M) (S (S (S n)))).
 
 
+
+Import BodySteps.
+Local Opaque NativeUnrMarks.given_here.
 
 (* The early return for mathematical integers does not enter scaled.
    On a machine integer the width and signedness tests consume no
@@ -307,33 +251,7 @@ Lemma machine_test : forall E s ty w sign k K,
   goes E run_entry run_open [] (Running (Invoke 500 [RLoc ty] k) K s)
     (Running (k (RVal (VBool true))) K s).
 Proof.
-  intros * Read OK.
-  nested_call.
-  expose_source. eapply peek_value; [exact Read|].
-  call_number 495%positive.
-  expose_source. eapply peek_value; [exact Read|].
-  pose proof (NativeCxxLogic.fetch_member _ _ F_width _ (VInt (KU 16) (Z.of_nat (S w))) Read eq_refl) as Width.
-  expose_source. eapply goes_load; [exact Width|reflexivity|].
-  pose proof (NativeKernelLinearConstraints.type_machine _ _ OK (Nat.neq_succ_0 _)) as Range.
-  unfold NativeKernelLinear.machine_width in Range.
-  assert (Promote : NativeCxxInteger.convert (KI (Z.max 32 32)) (Z.of_nat (S w)) = Z.of_nat (S w)).
-  { apply NativeCxxInteger.convert_in_kind. apply NativeCxxLogic.in_range.
-    change (-2147483648 <= Z.of_nat (S w) <= 2147483647)%Z. lia. }
-  expose_source. rewrite Promote.
-  change (NativeCxxInteger.convert (KI (Z.max 32 32)) 1) with 1%Z.
-  rewrite (proj2 (Z.leb_le 1 (Z.of_nat (S w))) ltac:(lia)).
-  expose_source. eapply goes_load; [exact Width|reflexivity|].
-  expose_source. rewrite Promote.
-  change (NativeCxxInteger.convert (KI (Z.max 32 32)) 64) with 64%Z.
-  rewrite (proj2 (Z.leb_le (Z.of_nat (S w)) 64) ltac:(lia)).
-  expose_source. silent_step (Action Control).
-  pose proof (NativeCxxLogic.fetch_member _ _ F_signedness _
-    (VEnum E_Signedness (Z.of_nat (sign_number sign))) Read eq_refl) as Sign.
-  expose_source. eapply goes_load; [exact Sign|reflexivity|].
-  destruct sign.
-  all: try (expose_source; eapply goes_load; [exact Sign|reflexivity|]).
-  all: expose_source; silent_step (Action Control).
-  all: apply goes_here.
+  intros * Get OK. apply passage_source. exact (machine_passage _ _ _ _ _ _ _ Get OK).
 Qed.
 
 (* Keep the marked call lookup opaque during symbolic execution of
@@ -349,7 +267,7 @@ Lemma terms_marks :
   Marks.table_entry NativeUnrRun.kernel_marks (Marks.Calls "end") [] = Some 134%positive /\
   Marks.table_entry NativeUnrRun.kernel_marks Marks.Reads [] = Some 123%positive /\
   Marks.table_entry NativeUnrRun.kernel_marks Marks.Advances [] = Some 125%positive.
-Proof. vm_compute. repeat split. Qed.
+Proof. exact range_marks. Qed.
 
 Local Abbreviation runs E := (arrives E run_entry run_open).
 
@@ -360,17 +278,11 @@ Lemma terms_range : forall E s p rs g,
   runs E (Invoke 134 [RLoc p]) s [] s (Normal (RVal (VIter q (List.length rs)))) /\
   runs E (Invoke 123 [RVal (VIter q 0)]) s [] s (Normal (RLoc (NativeUnrSource.row_at q 0))).
 Proof.
-  intros * Map q. destruct terms_marks as (_ & _ & First & Past & Read & _).
-  split.
-  - eapply invoke_table; [exact (Marks.table_entry_found _ _ _ _ First)|].
-    unfold NativeUnrSource.table_program. change (NativeUnrSource.forms []) with (@nil bool).
-    rewrite First. exact (begin_arrives _ _ _ _ _ _ _ _ Map).
-  - split.
-    + eapply invoke_table; [exact (Marks.table_entry_found _ _ _ _ Past)|].
-      unfold NativeUnrSource.table_program. change (NativeUnrSource.forms []) with (@nil bool).
-      rewrite Past. exact (end_arrives _ _ _ _ _ _ _ _ Map).
-    + eapply invoke_table; [exact (Marks.table_entry_found _ _ _ _ Read)|].
-      apply arrives_done.
+  intros * Map q. destruct (range_passage E _ _ _ _ Map) as (First & Last & Row & _).
+  split; [|split]; intros k K; apply passage_source.
+  - exact (First k K).
+  - exact (Last k K).
+  - exact (Row k K).
 Qed.
 
 Definition term_variable n :=
@@ -384,47 +296,87 @@ Definition terms_tick c := S (S (S (S (S (S c))))).
    the checked multiplication. Both are accounted for in the clock.
    The variable stays a field of the original row throughout. *)
 
-Lemma bound_body_terms : forall E M n a ty w sign ix,
-  NativeCxxLogic.below n M -> fetch M ty = Some (type_value (S w) sign) ->
-  Syntax.int_ty_ok (S w) sign = true ->
+Definition coefficient_argument M arg z :=
+  arg = RVal (V_wide z) \/ exists p, arg = RLoc p /\ fetch M p = Some (V_wide z).
+Definition coefficient_result E s f ix z :=
+  match serve E (next s) 0 term_need with
+  | Some err => (tick s, Thrown err)
+  | None =>
+      let M := update f (Cell 1 (enc_expression [(ix,z)] 0)) (memory s) in
+      (State M (S (next s)),Normal (put_answer (stamped 1 (terms f)) 0 true))
+  end.
+
+Lemma coefficient_passage : forall E s f index ix arg z,
+  lookup f (memory s) = Some (Cell 0 (enc_expression [] 0)) ->
+  fetch (memory s) index = Some (V_index ix) -> fits_index ix ->
+  coefficient_argument (memory s) arg z -> fits_wide z ->
+  let '(t,result) := coefficient_result E s f ix z in
+  table_path E 137 [RLoc (terms f);RLoc index;arg] s [(next s,0,term_need)] t result.
+Proof.
+  intros * Old Index Fit Arg Wide.
+  assert (Map : map_at T_terms [] 0 s (terms f)).
+  { exists (enc_expression [] 0). exact (conj Old (conj (or_introl eq_refl) eq_refl)). }
+  pose proof (insert_entry "emplace" 137 (RLoc index) arg (or_introl (conj eq_refl eq_refl))) as Entry.
+  destruct (coefficient_result E s f ix z) as [t result] eqn:Reply.
+  intros k K. apply pass_invoke; [vm_compute; reflexivity|].
+  rewrite (NativeUnrRun.kernel_tabled _ _ _ (Marks.table_entry_found _ _ _ _ Entry)).
+  unfold NativeUnrSource.table_program. rewrite Entry, Pos.eqb_refl.
+  expose_source. eapply pass_load; [exact (map_fetch _ _ _ _ _ Map)|reflexivity|reflexivity|].
+  expose_source. eapply pass_load; [exact Index|reflexivity|reflexivity|].
+  expose_source.
+  destruct Arg as [->|(p & -> & Read)]; expose_source.
+  2: eapply pass_load; [exact Read|reflexivity|reflexivity|expose_source].
+  all: eapply pass_load; [exact (map_fetch _ _ _ _ _ Map)|reflexivity|reflexivity|].
+  all: expose_source; apply pass_acquire; unfold coefficient_result in Reply;
+    change [Row (i_key T_terms) (i_value T_terms)] with term_need;
+    destruct (serve E (next s) 0 term_need) as [err|] eqn:Serve;
+    injection Reply as <- <-; cbn [ends].
+  all: try solve [refine (crossing _ _ (Action Unwind) _ _ _ _ _ (resting _ _)); [exact I|intros; reflexivity]].
+  all: expose_source; rewrite (NativeCxxInteger.convert_in_kind _ _ (index_kind _ Fit)),
+    (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)).
+  all: eapply pass_write; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old)|reflexivity| |].
+  all: try solve [unfold assign; change (root (terms f)) with f; cbn [tick memory]; rewrite Old; reflexivity].
+  all: expose_source; eapply pass_anchor;
+    [exact (NativeCxxHeapLogic.lookup_update_same f (Cell 1 (enc_expression [(ix,z)] 0)) _ _ Old)|reflexivity|].
+  all: expose_source; step_control; apply resting.
+Qed.
+
+Lemma negated_flow : forall E M n ix, NativeCxxLogic.below n M ->
   let c := S (S (S (S n))) in
   let H := terms_memory n ix M c in
   let f := terms_tick c in
   let p := terms (S c) in
   let product := at_cell (S (S c)) in
+  let start := Running (run_entry 461 [RLoc (at_cell n)]) [] (active n ix M) in
   exists m F,
-    goes E run_entry run_open []
-      (Running (run_entry 455 (terms_args (at_cell a) (at_cell n) ty)) [] (active n ix M))
-      (Running (Invoke 137 (terms_args p (term_variable n) product) m) F (State H f)) /\
+    let site := Running (Invoke 137 (terms_args p (term_variable n) product) m) F (State H f) in
+    passage E [] start site /\
     NativeCxxLogic.below f H /\ map_at T_terms [] 0 (State H f) p /\
-    fetch H (term_variable n) = Some (V_index ix) /\ fetch H product = Some (V_wide (-1)).
+    fetch H (term_variable n) = Some (V_index ix) /\ fetch H product = Some (V_wide (-1)) /\
+    (forall (_ : fits_index ix), exists d r,
+      passage E [(f,0,term_need)] site (Stopped (NativeUnrTableStack.returned
+        (State (memory (active n ix M)) d) r)) /\ S (S (S n)) <= d /\
+      (r = Normal (negated_reply ix) \/ exists err, r = Thrown err)).
 Proof.
-  intros * Low Ty OK c H f p product.
-  do 2 eexists. split.
-  - source_body.
-    expose_source. eapply peek_value; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|].
-    assert (Read : fetch (memory (active n ix M)) ty = Some (type_value (S w) sign)).
-    { cbn [memory]. rewrite NativeCxxLogic.fetch_there; [exact Ty|].
-      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Ty Low)). }
-    expose_source. eapply peek_value; [exact Read|].
-    expose_source. eapply (goes_on _ _ _ [] _ _ [] _ (machine_test _ _ _ _ _ _ _ Read OK)).
-    call_number 461%positive.
-    expose_source. eapply peek_value; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|].
-    expose_source. silent_step Tick. cbv beta. binary_arguments.
+  intros * Low c H f p product start.
+  do 2 eexists. cbv zeta. split.
+  - unfold start. source_body.
+    expose_source. eapply pass_peek; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|].
+    expose_source. apply pass_order. intro digit. cbv beta. binary_arguments.
     expose_source.
-    lazymatch goal with |- goes _ _ _ _ (Running (Invoke _ ?args _) _ _) _ =>
+    lazymatch goal with |- passage _ _ (Running (Invoke _ ?args _) _ _) _ =>
       change args with [RLoc (at_cell n);RVal (VInt (KI 32) (-1))]
     end.
     call_number 454%positive.
-    expose_source. eapply peek_value; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|].
+    expose_source. eapply pass_peek; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|].
     expose_source. change (NativeCxxInteger.convert (KI 128) (-1)) with (-1)%Z.
-    apply goes_begin. expose_source. apply goes_begin.
+    apply pass_begin. expose_source. apply pass_begin.
     assert (NoClass : NativeUnrSource.constructed_class NativeUnrRun.kernel_marks (TyName "Expression" []) INone = None)
       by (vm_compute; reflexivity).
     assert (NoDtor : destructor kernel_tables (RClass C_Expression) = None) by (vm_compute; reflexivity).
     rewrite NoClass, NoDtor. expose_source.
     destruct terms_marks as (Input & Output & First & Past & Star & Bump).
-    lazymatch goal with |- goes _ _ _ _ (Running ?cmd _ _) _ =>
+    lazymatch goal with |- passage _ _ (Running ?cmd _ _) _ =>
       lazymatch cmd with context [Marks.table_here _ ?sc _] => change sc with division_scope end
     end.
     rewrite Input, First, Past, Star, Bump. expose_source.
@@ -437,71 +389,80 @@ Proof.
         rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold c; lia).
         exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _).
       - split; [now left|reflexivity]. }
-    lazymatch goal with |- goes _ _ _ _ (Running _ _ ?s) _ => change s with s0 end.
-    eapply goes_load; [exact (map_fetch _ _ _ _ _ Map)|reflexivity|].
-    destruct (terms_range E _ _ _ _ Map) as (Begin & End & Deref).
-    expose_source. eapply (goes_on _ _ _ [] _ _ [] _ (Begin _ _)).
-    cbn [ends]. expose_source. eapply (goes_on _ _ _ [] _ _ [] _ (End _ _)).
-    cbn [ends]. expose_source. eapply (goes_on _ _ _ [] _ _ [] _ (Deref _ _)).
+    lazymatch goal with |- passage _ _ (Running _ _ ?s) _ => change s with s0 end.
+    eapply pass_load; [exact (map_fetch _ _ _ _ _ Map)|reflexivity|reflexivity|].
+    destruct (range_passage E _ _ _ _ Map) as (Begin & End & Deref & _).
+    expose_source. eapply (passage_join _ [] _ _ [] _ (Begin _ _)).
+    cbn [ends]. expose_source. eapply (passage_join _ [] _ _ [] _ (End _ _)).
+    cbn [ends]. expose_source. eapply (passage_join _ [] _ _ [] _ (Deref _ _)).
     cbn [ends].
     set (q := NativeUnrSource.row_at (stamped 1 (terms n)) 0).
     assert (Row : fetch L q = Some (VPair (V_index ix) (V_wide 1))).
     { unfold fetch. change (root q) with n.
       unfold L. rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold c; lia).
       unfold P. rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
-    expose_source. eapply goes_load; [exact Row|reflexivity|].
+    expose_source. eapply pass_load; [exact Row|reflexivity|reflexivity|].
     expose_source. change (NativeCxxInteger.convert (KI 128) 0) with 0%Z.
-    apply goes_begin.
+    apply pass_begin.
     expose_source.
-    lazymatch goal with |- goes _ _ _ _ (Running (Invoke _ ?args _) _ _) _ =>
+    lazymatch goal with |- passage _ _ (Running (Invoke _ ?args _) _ _) _ =>
       change args with (terms_args (NativeCxxValue.member q F_second) (at_cell c) (at_cell (S (S c))))
     end.
     call_number 425%positive.
     pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide 1) Row eq_refl) as Coeff.
-    expose_source. eapply goes_load.
+    expose_source. eapply pass_load.
     { cbn [born memory next s0]. rewrite NativeCxxLogic.fetch_there; [exact Coeff|].
       change (n <> S (S c)). unfold c. lia. }
-    { reflexivity. }
-    expose_source. change (NativeCxxInteger.convert (KI 128) 1) with 1%Z. apply goes_begin.
-    expose_source. eapply goes_load.
+    { reflexivity. } { reflexivity. }
+    expose_source. change (NativeCxxInteger.convert (KI 128) 1) with 1%Z. apply pass_begin.
+    expose_source. eapply pass_load.
     { cbn [born memory next s0]. unfold L.
       rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
       exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-    { reflexivity. }
-    expose_source. change (NativeCxxInteger.convert (KI 128) (-1)) with (-1)%Z. apply goes_begin.
-    expose_source. eapply peek_value.
+    { reflexivity. } { reflexivity. }
+    expose_source. change (NativeCxxInteger.convert (KI 128) (-1)) with (-1)%Z. apply pass_begin.
+    expose_source. eapply pass_peek.
     { cbn [born memory next s0].
       rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
       exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-    expose_source. silent_step Tick. cbv beta. triple_arguments.
-    expose_source. eapply goes_load.
+    { reflexivity. }
+    expose_source. apply pass_order. intro digit2. cbv beta. triple_arguments.
+    expose_source. eapply pass_load.
     { cbn [tick born memory next s0].
       rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
       exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-    { reflexivity. }
-    expose_source. eapply goes_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|].
-    expose_source. eapply peek_value.
+    { reflexivity. } { reflexivity. }
+    expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+    expose_source. eapply pass_peek.
     { cbn [tick born memory next s0].
       rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
       exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    { reflexivity. }
     expose_source. change (NativeCxxInteger.convert (KI 128) (1 * -1)) with (-1)%Z.
-    eapply goes_write.
+    eapply pass_write.
+    { cbn [tick born memory next s0 root at_cell].
+      rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
+      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    { reflexivity. }
     { unfold assign. cbn [tick born memory next s0 root at_cell].
       rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
       rewrite NativeCxxHeapLogic.lookup_cons_eq.
       reflexivity. }
     rewrite !NativeUnrTableTree.update_cons_ne by lia. rewrite NativeUnrTableTree.update_cons_eq.
-    expose_source. apply goes_leave. expose_source. apply goes_leave.
-    expose_source. silent_step (Action Control).
-    expose_source. eapply goes_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|].
+    expose_source. apply pass_leave. expose_source. apply pass_leave.
+    expose_source. step_control.
+    expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
     expose_source. rewrite Output.
-    lazymatch goal with |- goes _ _ _ _ (Running ?cmd _ _) _ =>
+    lazymatch goal with |- passage _ _ (Running ?cmd _ _) _ =>
       lazymatch cmd with context [Marks.table_entry _ _ (NativeUnrSource.forms [?x;?y])] =>
         rewrite (insert_entry "emplace" 137 x y (or_introl (conj eq_refl eq_refl)))
       end
     end.
-    expose_source. apply goes_here.
-  - unfold H, f, terms_tick, p. split.
+    expose_source. apply resting.
+
+  - assert (LowTerms : NativeCxxLogic.below f H /\ map_at T_terms [] 0 (State H f) p /\
+      fetch H (term_variable n) = Some (V_index ix) /\ fetch H product = Some (V_wide (-1))).
+    { unfold H, f, terms_tick, p. split.
     + unfold terms_memory. cbn [memory].
       apply NativeCxxLogic.below_cons.
       * apply NativeCxxLogic.below_cons.
@@ -523,7 +484,175 @@ Proof.
            unfold terms_memory.
            rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold c; lia).
            rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity.
-        -- exact (NativeCxxLogic.fetch_here _ _ _ [] _).
+        -- exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    destruct LowTerms as (Below & Map & Var & Product).
+    split; [exact Below|]. split; [exact Map|]. split; [exact Var|]. split; [exact Product|].
+    intro Fit.
+    assert (Old : lookup (S c) H = Some (Cell 0 (enc_expression [] 0))).
+    { unfold H, terms_memory. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
+      exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _). }
+    pose proof (coefficient_passage E (State H f) (S c) (term_variable n) ix (RLoc product) (-1)
+      Old Var Fit (or_intror (ex_intro _ product (conj eq_refl Product)))
+      ltac:(unfold fits_wide; lia)) as Insert.
+    unfold coefficient_result in Insert. cbn [memory next] in Insert.
+    destruct (serve E f 0 term_need) as [err|] eqn:Serve.
+    all: do 2 eexists; split;
+      [eapply (passage_join _ [(f,0,term_need)] _ _ [] _ (Insert _ _)); cbn [ends]|].
+
+    + instantiate (1 := Thrown err). instantiate (1 := S f).
+      do 3 (lazymatch goal with |- passage _ _ (Unwound _ (Automatic ?a :: _) _) _ =>
+              refine (crossing _ _ (EndCell a) _ _ [] _ _ _);
+              [exact I|intros; cbn [step NativeUnrMachine.unwind release tick born memory next H terms_memory]; now rewrite Nat.eqb_refl|]
+            end).
+      do 2 (refine (crossing _ _ (Action Unwind) _ _ [] _ _ _); [exact I|intros; reflexivity|]).
+      apply resting.
+    + split; [unfold f, terms_tick, c; lia|right; eexists; reflexivity].
+    + unfold H, terms_memory.
+      rewrite NativeUnrTableTree.update_cons_ne by lia. rewrite NativeUnrTableTree.update_cons_eq.
+      expose_source. apply pass_leave. expose_source.
+
+      destruct terms_marks as (_ & _ & _ & _ & _ & Bump).
+      apply pass_invoke; [vm_compute; reflexivity|].
+      rewrite (NativeUnrRun.kernel_tabled _ _ _ (Marks.table_entry_found _ _ _ _ Bump)).
+      expose_source. step_control. expose_source.
+
+      lazymatch goal with |- passage _ _ (Running (Invoke _ ?args _) _ _) _ =>
+        change args with (terms_args (NativeCxxValue.member (at_cell n) F_constant) (at_cell c)
+          (NativeCxxValue.member (at_cell (S c)) F_constant))
+      end.
+      call_number 425%positive.
+      expose_source. eapply pass_load.
+      { cbn [memory]. rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell]; unfold c; lia).
+        exact (NativeCxxLogic.fetch_here _ _ _ [PField F_constant] _). }
+      { reflexivity. } { reflexivity. }
+      expose_source. change (NativeCxxInteger.convert (KI 128) 0) with 0%Z. apply pass_begin.
+      expose_source. eapply pass_load.
+      { cbn [memory born next]. rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell]; unfold f, terms_tick; lia).
+        exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+      { reflexivity. } { reflexivity. }
+      expose_source. change (NativeCxxInteger.convert (KI 128) (-1)) with (-1)%Z. apply pass_begin.
+      expose_source. eapply pass_peek.
+      { cbn [memory born next]. rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell]; unfold f, terms_tick; lia).
+        exact (NativeCxxLogic.fetch_here _ _ _ [PField F_constant] _). }
+      { reflexivity. }
+
+      expose_source. apply pass_order. intro digit. cbv beta. triple_arguments.
+      expose_source. eapply pass_load.
+      { cbn [tick born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
+        exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+      { reflexivity. } { reflexivity. }
+      expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+      expose_source. eapply pass_peek.
+      { cbn [tick born memory next].
+        rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell]; unfold f, terms_tick; lia).
+        exact (NativeCxxLogic.fetch_here _ _ _ [PField F_constant] _). }
+      { reflexivity. }
+      expose_source. change (NativeCxxInteger.convert (KI 128) (0 * -1)) with 0%Z.
+      eapply pass_write.
+      { cbn [tick born memory next root at_cell member].
+        rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell]; unfold f, terms_tick; lia).
+        exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+      { reflexivity. }
+      { unfold assign. cbn [tick born memory next root member at_cell].
+        rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold f, terms_tick; lia).
+        rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
+      rewrite !NativeUnrTableTree.update_cons_ne by (unfold f, terms_tick; lia).
+      rewrite NativeUnrTableTree.update_cons_eq.
+      expose_source. apply pass_leave. expose_source. apply pass_leave.
+      expose_source. step_control. expose_source.
+
+      assert (Move : Marks.given_here NativeUnrRun.kernel_marks division_scope "result" = true)
+        by (vm_compute; reflexivity).
+      lazymatch goal with |- passage _ _ (Running ?cmd _ _) _ =>
+        lazymatch cmd with context [Marks.given_here _ ?sc _] => change sc with division_scope end
+      end.
+      assert (Give : Marks.table_entry NativeUnrRun.kernel_marks Marks.Gives [true] = Some 129%positive)
+        by (vm_compute; reflexivity).
+      rewrite Move, Give. expose_source. apply pass_invoke; [vm_compute; reflexivity|].
+      rewrite (NativeUnrRun.kernel_tabled _ _ _ (Marks.table_entry_found _ _ _ _ Give)).
+      expose_source. eapply pass_load;
+        [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+      expose_source. step_control.
+      expose_source. apply pass_leave. expose_source. apply pass_leave.
+      expose_source. step_control. expose_source.
+      instantiate (1 := Normal (negated_reply ix)).
+      step_control. apply resting.
+    + split; [cbn [next born tick]; unfold f, terms_tick, c; lia|left; reflexivity].
+Qed.
+
+(* The mathematical-integer test takes the early return. Its trace
+   makes no requests and reaches neither negated nor scaled. *)
+Lemma zero_body : forall E M n a ty sign ix,
+  NativeCxxLogic.below n M -> fetch M ty = Some (type_value 0 sign) ->
+  passage E [] (Running (run_entry 455 (terms_args (at_cell a) (at_cell n) ty)) [] (active n ix M))
+    (Stopped (Returned (active n ix M) (accepted VUnit))).
+Proof.
+  intros * Low Ty.
+  assert (Read : fetch (memory (active n ix M)) ty = Some (type_value 0 sign)).
+  { cbn [memory]. rewrite NativeCxxLogic.fetch_there; [exact Ty|].
+    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Ty Low)). }
+  pose proof (NativeCxxLogic.fetch_member _ _ F_width _ (VInt (KU 16) 0) Read eq_refl) as Width.
+  source_body.
+  expose_source. eapply pass_peek; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|].
+  expose_source. eapply pass_peek; [exact Read|reflexivity|].
+  call_number 500%positive. expose_source. eapply pass_peek; [exact Read|reflexivity|].
+  call_number 495%positive. expose_source. eapply pass_peek; [exact Read|reflexivity|].
+  expose_source. eapply pass_load; [exact Width|reflexivity|reflexivity|].
+  do 3 (expose_source; step_control). apply resting.
+Qed.
+
+Lemma bound_zero : forall E M n a ty sign ix,
+  NativeCxxLogic.below n M -> fetch M ty = Some (type_value 0 sign) ->
+  runs E (Invoke 455 (terms_args (at_cell a) (at_cell n) ty)) (active n ix M) []
+    (active n ix M) (Normal (accepted VUnit)).
+Proof.
+  intros * Low Ty k K. apply passage_source.
+  apply passage_call; [intro own; apply outside_number; vm_compute; reflexivity|].
+  exact (zero_body _ _ _ _ _ _ _ Low Ty).
+Qed.
+
+Lemma bound_body_terms : forall E M n a ty w sign ix,
+  NativeCxxLogic.below n M -> fetch M ty = Some (type_value (S w) sign) ->
+  Syntax.int_ty_ok (S w) sign = true ->
+  let c := S (S (S (S n))) in
+  let H := terms_memory n ix M c in
+  let f := terms_tick c in
+  let p := terms (S c) in
+  let product := at_cell (S (S c)) in
+  exists m F,
+    goes E run_entry run_open []
+      (Running (run_entry 455 (terms_args (at_cell a) (at_cell n) ty)) [] (active n ix M))
+      (Running (Invoke 137 (terms_args p (term_variable n) product) m) F (State H f)) /\
+    NativeCxxLogic.below f H /\ map_at T_terms [] 0 (State H f) p /\
+    fetch H (term_variable n) = Some (V_index ix) /\ fetch H product = Some (V_wide (-1)).
+Proof.
+  intros * Low Ty OK c H f p product.
+  destruct (bound_machine_entry E M n a ty w sign ix Low Ty OK) as (k & Start & _).
+  destruct (negated_flow E M n ix Low) as (m & F & Go & Below & Map & Var & Product & _).
+  exists m,(F ++ [Caller k]). split; [|exact (conj Below (conj Map (conj Var Product)))].
+  apply passage_source. eapply (passage_join E [] _ _ [] _ Start).
+  apply pass_invoke; [vm_compute; reflexivity|].
+  exact (passage_stack E _ _ _ k [] Go).
+Qed.
+
+Theorem bound_complete : forall E M n a ty w sign ix h g cs,
+  NativeCxxLogic.below n M -> lookup a M = Some (Cell g (around h cs)) ->
+  fetch M ty = Some (type_value w sign) -> root ty <> a ->
+  Syntax.int_ty_ok w sign = true -> fits_index ix ->
+  completed_path E (Running (run_entry 455 (terms_args (at_cell a) (at_cell n) ty)) [] (active n ix M)).
+Proof.
+  intros * Low Old Ty Other OK Fit. destruct w as [|w].
+  - exists [],(active n ix M),(Normal (accepted VUnit)).
+    exact (zero_body _ _ _ _ _ sign _ Low Ty).
+  - destruct (bound_machine_entry E M n a ty w sign ix Low Ty OK) as (k & Start & Finish).
+    destruct (negated_flow E M n ix Low) as (m & F & Prefix & _ & _ & _ & _ & Body).
+    destruct (Body Fit) as (d & r & Suffix & Time & Result).
+    pose proof (passage_join _ _ _ _ _ _ Prefix Suffix) as Through.
+    eapply complete_after; [exact Start|].
+    eapply complete_after; [eapply passage_call; [intro own; apply outside_number; vm_compute; reflexivity|exact Through]|].
+    destruct Result as [->|(err & ->)]; cbn [ends].
+    + exact (Finish d h g cs Time Old Other Fit).
+    + apply complete_throw.
 Qed.
 
 (* A body prefix cannot pass a return to this caller. Until the
@@ -717,25 +846,4 @@ Proof.
       destruct (Updated (next s)) as (w' & Found & _).
       rewrite StateEq in Look. rewrite Found in Look. now injection Look. }
     subst g. exact (single_reply _ _ _ _ Cells Match).
-Qed.
-
-(* The mathematical-integer test takes the early return. Its trace
-   makes no requests and reaches neither negated nor scaled. *)
-Lemma bound_zero : forall E M n a ty sign ix,
-  NativeCxxLogic.below n M -> fetch M ty = Some (type_value 0 sign) ->
-  runs E (Invoke 455 (terms_args (at_cell a) (at_cell n) ty)) (active n ix M) []
-    (active n ix M) (Normal (accepted VUnit)).
-Proof.
-  intros * Low Ty.
-  assert (Read : fetch (memory (active n ix M)) ty = Some (type_value 0 sign)).
-  { cbn [memory]. rewrite NativeCxxLogic.fetch_there; [exact Ty|].
-    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Ty Low)). }
-  pose proof (NativeCxxLogic.fetch_member _ _ F_width _ (VInt (KU 16) 0) Read eq_refl) as Width.
-  apply NativeUnrTableStack.body_invoked. source_body.
-  expose_source. eapply peek_value; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|].
-  expose_source. eapply peek_value; [exact Read|].
-  call_number 500%positive. expose_source. eapply peek_value; [exact Read|].
-  call_number 495%positive. expose_source. eapply peek_value; [exact Read|].
-  expose_source. eapply goes_load; [exact Width|reflexivity|].
-  do 3 (expose_source; silent_step (Action Control)). apply goes_here.
 Qed.

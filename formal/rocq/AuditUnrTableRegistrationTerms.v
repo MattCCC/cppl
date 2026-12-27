@@ -8,10 +8,14 @@ Print Assumptions NativeUnrTableRegistrationTerms.enter_emplace
   NativeUnrTableRegistrationTerms.machine_test
   NativeUnrTableRegistrationTerms.terms_marks
   NativeUnrTableRegistrationTerms.terms_range
+  NativeUnrTableRegistrationTerms.coefficient_passage
+  NativeUnrTableRegistrationTerms.negated_flow
+  NativeUnrTableRegistrationTerms.zero_body
+  NativeUnrTableRegistrationTerms.bound_zero
   NativeUnrTableRegistrationTerms.bound_body_terms
+  NativeUnrTableRegistrationTerms.bound_complete
   NativeUnrTableRegistrationTerms.before_return
   NativeUnrTableRegistrationTerms.nested_return
   NativeUnrTableRegistrationTerms.invocation_prefix
   NativeUnrTableRegistrationTerms.single_reply
-  NativeUnrTableRegistrationTerms.reached_terms
-  NativeUnrTableRegistrationTerms.bound_zero.
+  NativeUnrTableRegistrationTerms.reached_terms.
