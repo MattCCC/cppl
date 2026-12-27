@@ -1,0 +1,14 @@
+From CppL Require NativeUnrBufferAccessStatements.
+Print Assumptions NativeUnrBufferAccessStatements.standalone_head
+  NativeUnrBufferAccessStatements.range_demand
+  NativeUnrBufferAccessStatements.earlier_calls
+  NativeUnrBufferAccessStatements.nested_stmt
+  NativeUnrBufferAccessStatements.expression_at
+  NativeUnrBufferAccessStatements.execute_sequence
+  NativeUnrBufferAccessStatements.execute_block
+  NativeUnrBufferAccessStatements.execute_expression
+  NativeUnrBufferAccessStatements.execute_declaration
+  NativeUnrBufferAccessStatements.execute_bind
+  NativeUnrBufferAccessStatements.execute_return
+  NativeUnrBufferAccessStatements.execute_return_list
+  NativeUnrBufferAccessStatements.execute_throw.
