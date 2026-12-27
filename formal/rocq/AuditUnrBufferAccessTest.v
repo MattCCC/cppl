@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessTest.
+Print Assumptions NativeUnrBufferAccessTest.plain_extension
+  NativeUnrBufferAccessTest.read_extensions
+  NativeUnrBufferAccessTest.range_extension
+  NativeUnrBufferAccessTest.type_alias
+  NativeUnrBufferAccessTest.condition_declaration.
