@@ -8,10 +8,13 @@ Print Assumptions NativeUnrBufferAccessMembers.stored_elements
   NativeUnrBufferAccessMembers.returns_unit
   NativeUnrBufferAccessMembers.returns_fault
   NativeUnrBufferAccessMembers.index_inside
+  NativeUnrBufferAccessMembers.span_value_inside
   NativeUnrBufferAccessMembers.span_inside
   NativeUnrBufferAccessMembers.method_inside
   NativeUnrBufferAccessMembers.entered_inside
+  NativeUnrBufferAccessMembers.member_frame
   NativeUnrBufferAccessMembers.member_at
+  NativeUnrBufferAccessMembers.span_return
   NativeUnrBufferAccessMembers.member_push
   NativeUnrBufferAccessMembers.member_return
   NativeUnrBufferAccessMembers.member_result

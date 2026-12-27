@@ -125,16 +125,21 @@ Proof.
   split; [apply part_read; exact (proj1 (proj2 Handle))|exact I].
 Qed.
 
-Lemma span_inside :
+Lemma span_value_inside :
+  (forall v, member_value (RVal v) -> safe K (k (RVal v))) ->
   body (L.into kernel_layout RSpan (RLoc p) (fun v => Return (RVal v))).
 Proof.
-  intro s. apply under_receiver; [exact Handle|intros; exact I|]. intros cl xs All.
-  apply under_safe, protect_part. intro g. apply protect_return, Next.
+  intros Bound s. apply under_receiver; [exact Handle|intros; exact I|]. intros cl xs All.
+  apply under_safe, protect_part. intro g. apply protect_return, Bound.
   split; [|exact I]. apply O.every_leaf; [reflexivity|].
   change (visible i (Place (root p) (Some g) (NativeCxxValue.path p))).
   eapply visible_part; [|exact (proj1 (proj2 Handle))].
   split; [reflexivity|exists []; now rewrite app_nil_r].
 Qed.
+
+Lemma span_inside :
+  body (L.into kernel_layout RSpan (RLoc p) (fun v => Return (RVal v))).
+Proof. apply span_value_inside. intros. now apply Next. Qed.
 
 Lemma method_inside : forall s m args,
   In m [MSize; MClear; MPopBack; MReserve; MPushBack] ->
@@ -196,23 +201,49 @@ Proof.
 Qed.
 End Receiver.
 
+Lemma member_frame : forall j p args K k s, mark_member marks j = true ->
+  handle i z p ->
+  (forall G sigma, owed i -> led i G (sigma,Running (Invoke j (RLoc p::args) k) K s) ->
+    forall H u, O.grant H = Some (root p) ->
+      ~ pending i a n H u (Running (enter j (RLoc p::args)) (Caller k::K) s)) ->
+  excludes i a n (Running (Invoke j (RLoc p::args) k) K s).
+Proof.
+  intros * Member Handle Entry G sigma Try.
+  pose proof Try as (_ & Ow & _ & _ & Run & _).
+  destruct (continue_command _ _ _ _ _ _ _ _ Try (fun q H => match H with end) I)
+    as (m & E & pick & ev & y & Le & Step & Pending).
+  injection Step as _ <-.
+  apply (Entry G sigma Ow Run
+    (ghosted G (Running (Invoke j (RLoc p::args) k) K s)) sigma).
+  - unfold ghosted, O.after. rewrite (member_not_new _ Member),Member.
+    cbn [O.grant O.grant_of O.grants hd fst O.receiver O.cell_of].
+    now rewrite (proj2 (O.wholeb_whole p) (proj1 Handle)).
+  - exact (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending).
+Qed.
+
 Lemma member_at : forall j p args K k s, mark_member marks j = true ->
   handle i z p -> Forall gives args ->
   (pushing j = true -> append_input (memory s) args) ->
   caught K -> (forall r, member_value r -> safe K (k r)) ->
   excludes i a n (Running (Invoke j (RLoc p::args) k) K s).
 Proof.
-  intros * Member Handle Args Input Catch Next G sigma Try.
-  pose proof Try as (_ & Ow & _ & _ & Run & _).
-  destruct (continue_command _ _ _ _ _ _ _ _ Try (fun q H => match H with end) I)
-    as (m & E & pick & ev & y & Le & Step & Pending).
-  injection Step as _ <-.
-  apply (entered_inside p K k Handle Catch Next G sigma j args s Ow Run Member Args Input
-    (ghosted G (Running (Invoke j (RLoc p::args) k) K s)) sigma).
-  - unfold ghosted, O.after. rewrite (member_not_new _ Member),Member.
-    cbn [O.grant O.grant_of O.grants hd fst O.receiver O.cell_of].
-    now rewrite (proj2 (O.wholeb_whole p) (proj1 Handle)).
-  - exact (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending).
+  intros * Member Handle Args Input Catch Next.
+  apply member_frame; [exact Member|exact Handle|]. intros G sigma Ow Run.
+  exact (entered_inside p K k Handle Catch Next G sigma j args s Ow Run Member Args Input).
+Qed.
+
+(* This conversion finishes within the argument's initialization. It
+   never hands a location to a second conversion at function entry. *)
+Theorem span_return : forall p, handle i z p ->
+  delivers i a n (Text.call 92 [RLoc p])
+    (fun r => exists v, r = RVal v /\ member_value r).
+Proof.
+  intros p Handle K k Catch Next s. apply member_frame; [reflexivity|exact Handle|].
+  intros G sigma Ow Run.
+  destruct (spanning_found marks 2 1 92 eq_refl) as (mk & Mark & Role).
+  rewrite (entered_member _ _ _ Mark). unfold Text.member_program. rewrite Role.
+  apply (span_value_inside p K k Handle). intros v Good.
+  exact (Next _ (ex_intro _ v (conj eq_refl Good))).
 Qed.
 
 Theorem member_push : forall j p r K k s,

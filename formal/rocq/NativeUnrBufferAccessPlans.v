@@ -227,9 +227,24 @@ Definition ordinary_bindings slots ps args ls :=
     exists l env, binding_right i a (par_type p) r l /\
       binds_names (map par_name (skipn (S d) ps)) ((par_name p,l)::env) ls.
 
+(* Direct operands are still recorded exactly by [matches_value].
+   A span can also arrive as the result of its conversion. *)
+Definition prepared_value slot r :=
+  match slot with
+  | W.Span _ => matches_value slot r \/ (exists v, r = RVal v /\ gives r)
+  | _ => matches_value slot r
+  end.
+
+Lemma raw_prepared : forall slots args, Forall2 matches_value slots args ->
+  Forall2 prepared_value slots args.
+Proof.
+  intros slots args All. induction All; [constructor|]. constructor; [|assumption].
+  destruct x; [assumption|assumption|now left].
+Qed.
+
 Lemma bind_actuals : forall needs sc code slots ps args pos env (k : links -> L.prog rv) Q,
   W.formals sc code pos slots ps = true -> ordinary_codes code pos slots = true ->
-  matching_names sc ps -> Forall2 matches_value slots args -> parameters sc env ->
+  matching_names sc ps -> Forall2 prepared_value slots args -> parameters sc env ->
   supplied_targets needs ps args ->
   (forall ls, @linked stack_only unobserved ls -> regular (k ls)) ->
   (forall ls, parameters sc ls -> binds_names (map par_name ps) env ls ->
@@ -260,10 +275,12 @@ Proof.
         + injection At as <-. injection Value as <-. injection Mode as Ordinary.
           exists l,env. exact (conj (R Ordinary) Names').
         + exact (Given d p v At Value Mode). }
-    cbn [Text.bind_entry]. destruct slot as [|x tag|x].
-    + cbn [ordinary_codes] in Codes. destruct (spanning marks code pos) eqn:No; [discriminate Codes|].
-      change (W.plain (par_type formal) = true) in Form. rewrite Form in Name.
-      apply ordinary_parameter; [exact Form|exact Arg| |].
+    assert (PlainBind : ordinary_codes code (S pos) slots = true ->
+      W.plain (par_type formal) = true -> gives r ->
+      checked (Text.declare kernel_names kernel_layout marks sc (par_type formal) (par_name formal)
+        r env (fun ls => Text.bind_entry kernel_names kernel_layout marks sc code (S pos) ps rs ls k)) Q).
+    { clear Codes. intros Codes Plain Given. rewrite Plain in Name.
+      apply ordinary_parameter; [exact Plain|exact Given| |].
       * intros l Obj. apply bind_entry_scope. intros ls Link. apply Scoped. apply Link.
         apply linked_cons; [exact (parameters_linked _ _ Env)|].
         destruct l; first [exact I|contradiction].
@@ -273,7 +290,10 @@ Proof.
            ++ destruct Bound as (_ & b & _ & Free). exact Free.
            ++ exact (proj1 (proj2 Bound)).
         -- apply Continue; [destruct l; first [exact I|contradiction]|exact (fun _ => Bound)|].
-           exact (install_plain _ _ _ _ _ Target Bound).
+           exact (install_plain _ _ _ _ _ Target Bound). }
+    cbn [Text.bind_entry]. destruct slot as [|x tag|x].
+    + cbn [ordinary_codes] in Codes. destruct (spanning marks code pos) eqn:No; [discriminate Codes|].
+      exact (PlainBind Codes Form Arg).
     + destruct Arg as (p & -> & Handle). intros K ret Catch Next RestScope.
       pose proof (W.reference_entry _ _ _ _ _ _ Form p env) as Entry. unfold W.bind_at in Entry. rewrite Entry.
       apply protect_anchor. intro g.
@@ -284,10 +304,14 @@ Proof.
       * apply add_parameter; [exact Env|exact I|].
         cbn [local_right]. rewrite Name,Mark. exact Handle.
       * apply Continue; [exact I|discriminate|]. apply installed_slot. intro Use. exact (Target Use Ref p eq_refl).
-    + destruct Arg as (p & -> & Handle). intros K ret Catch Next RestScope.
+    + destruct Arg as [(p & -> & Handle)|(v & -> & Good)].
+      2: { cbn [W.matches_parameter] in Form. apply andb_prop in Form as [Form _].
+           apply andb_prop in Form as [_ Plain]. unfold Text.declare_handed.
+           destruct (spanning marks code pos); exact (PlainBind Codes Plain Good). }
+      intros K ret Catch Next RestScope.
       pose proof (W.span_entry _ _ _ _ _ Form p env) as Entry. unfold W.bind_at in Entry. rewrite Entry.
-      apply (member_return z i a n 92 p [] eq_refl Handle (Forall_nil _) eq_refl); [exact Catch|].
-      intros [v|q|q] [Value Plain]; [|apply protect_fault|apply protect_fault].
+      apply (span_return z i a n p Handle); [exact Catch|].
+      intros r (v & -> & Value & Plain).
       apply protect_ordinary; [exact Value|intros b (cl & j & h & -> & _); exact Plain|].
       intros b Right.
       cbn [W.matches_parameter] in Form. apply andb_prop in Form as [Left _].
@@ -311,7 +335,7 @@ Lemma bind_selected : forall needs sc code slots ps args pos env (k : links -> L
   checked (Text.bind_entry kernel_names kernel_layout marks sc code pos ps args env k) Q.
 Proof.
   intros * Form Codes Names Pairs Env Targets Scope Body.
-  apply (bind_actuals needs sc code slots ps args pos env k Q Form Codes Names Pairs Env Targets Scope).
+  apply (bind_actuals needs sc code slots ps args pos env k Q Form Codes Names (raw_prepared _ _ Pairs) Env Targets Scope).
   intros ls Ready Added Writes _. exact (Body ls Ready Added Writes).
 Qed.
 
@@ -371,7 +395,7 @@ Definition bound_selection j slots args needs (Q : rv -> Prop) :=
 
 Lemma bound_call : forall needs Q j code slots args,
   W.plan j = Some (code,slots) -> List.length args = List.length slots ->
-  Forall2 (matches_value z i a) slots args ->
+  Forall2 (prepared_value z i a) slots args ->
   (forall f, kernel_function j = Some f -> supplied_targets i a needs (fn_params f) args) ->
   (forall k K s G sigma,
     pending i a n G sigma (Running (Invoke (variant (mk_limit marks) j code) args k) K s) ->
@@ -404,7 +428,7 @@ Lemma selected_call : forall needs Q j code slots args,
   runs (Text.call (variant (mk_limit marks) j code) args) Q.
 Proof.
   intros * Plan Len Values Targets Body.
-  apply (bound_call _ _ _ _ _ _ Plan Len Values Targets).
+  apply (bound_call _ _ _ _ _ _ Plan Len (raw_prepared _ _ _ _ _ Values) Targets).
   intros k K s G sigma Try m Less f stmt kind ls Found Class Source Kind Uses Env Bind Added _.
   exact (Body m Less f stmt kind ls Found Class Source Kind Uses Env Bind Added).
 Qed.
@@ -445,7 +469,7 @@ Proof.
     apply andb_prop in Pass as [Pass _]. apply andb_prop in Pass as [Aligned _].
     pose proof (arguments_match z i a _ _ _ _ _ Locals Aligned Len
       (forget_target _ _ _ _ _ _ _ Args)) as Pairs.
-    refine (bound_call _ _ _ _ _ _ Plan Len Pairs _ (Body _ _ _ Plan Len Args) K ret Catch Next).
+    refine (bound_call _ _ _ _ _ _ Plan Len (raw_prepared _ _ _ _ _ Pairs) _ (Body _ _ _ Plan Len Args) K ret Catch Next).
     intros f Found d p r At Arg. apply (Targets _ _ _ _ _ _ Found Plan At).
     exact (Args.at_position _ _ _ _ _ Args Arg).
 Qed.
