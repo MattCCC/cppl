@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferGeneration.
+Print Assumptions NativeUnrBufferGeneration.before_retirement
+  NativeUnrBufferGeneration.checking_progress
+  NativeUnrBufferGeneration.checking_generation
+  NativeUnrBufferGeneration.structural_fresh
+  NativeUnrBufferGeneration.installation_clock
+  NativeUnrBufferGeneration.argument_clock
+  NativeUnrBufferGeneration.argument_write_nonstructural.
