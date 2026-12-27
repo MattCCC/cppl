@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferAccessLaunch.
+Print Assumptions NativeUnrBufferAccessLaunch.public_scope
+  NativeUnrBufferAccessLaunch.public_arguments
+  NativeUnrBufferAccessLaunch.caller_place
+  NativeUnrBufferAccessLaunch.public_values
+  NativeUnrBufferAccessLaunch.public_bindings
+  NativeUnrBufferAccessLaunch.public_program
+  NativeUnrBufferAccessLaunch.stays_body.
