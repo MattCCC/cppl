@@ -4,7 +4,9 @@ Print Assumptions NativeUnrBufferControl.loop_scope.
 Print Assumptions NativeUnrBufferControl.handlers_scope.
 Print Assumptions NativeUnrBufferControl.group_run.
 Print Assumptions NativeUnrBufferControl.switch_scope.
-Print Assumptions NativeUnrBufferControl.names_scope.
+Print Assumptions NativeUnrBufferControl.decomposed_names
+  NativeUnrBufferControl.binding_names
+  NativeUnrBufferControl.names_scope.
 Print Assumptions NativeUnrBufferControl.binding_scope.
 Print Assumptions NativeUnrBufferControl.elements_scope.
 Print Assumptions NativeUnrBufferControl.each_place.

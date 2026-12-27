@@ -1,5 +1,10 @@
 From CppL Require NativeUnrBufferBindings.
-Print Assumptions NativeUnrBufferBindings.conversion_number.
+Print Assumptions NativeUnrBufferBindings.names_linked
+  NativeUnrBufferBindings.declared_links
+  NativeUnrBufferBindings.handed_names
+  NativeUnrBufferBindings.params_names
+  NativeUnrBufferBindings.bind_entry_names
+  NativeUnrBufferBindings.conversion_number.
 Print Assumptions NativeUnrBufferBindings.bind_entry_scope.
 Print Assumptions NativeUnrBufferBindings.lambda_scope.
 Print Assumptions NativeUnrBufferBindings.constructor_cell

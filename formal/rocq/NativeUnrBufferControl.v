@@ -59,22 +59,30 @@ Proof.
   cbn [L.select_default]. destruct (existsb _ _); [exact All|apply IH; exact (Forall_inv_tail All)].
 Qed.
 
-Lemma names_scope : forall A xs ps env (k : links -> L.prog A),
-  (forall env', (linked env -> linked env') -> respects (k env')) -> respects (Text.bind_names xs ps env k).
+Lemma decomposed_names : forall A xs ps env (k : links -> L.prog A),
+  (forall env', binds_names xs env env' -> respects (k env')) -> respects (Text.bind_names xs ps env k).
 Proof.
   intros A xs. induction xs; intros [|p ps] env k Ret; cbn [Text.bind_names];
-    first [apply Ret; trivial|apply fault_scope|apply IHxs; intros ls L; apply Ret; intro; apply L; apply linked_cons; [assumption|exact I]].
+    first [apply Ret; constructor|apply fault_scope|apply IHxs; intros ls L; apply Ret; econstructor; [|exact L]; exact I].
+Qed.
+
+Lemma names_scope : forall A xs ps env (k : links -> L.prog A),
+  (forall env', (linked env -> linked env') -> respects (k env')) -> respects (Text.bind_names xs ps env k).
+Proof. intros. apply decomposed_names. intros ls L. apply H. exact (names_linked _ _ _ L). Qed.
+
+Lemma binding_names : forall A sc t xs r env (k : links -> L.prog A),
+  (forall env', binds_names xs env env' -> respects (k env')) -> respects (Text.declare_names kernel_layout sc t xs r env k).
+Proof.
+  intros A sc t xs r env k Ret. unfold Text.declare_names. destruct (is_reference _).
+  - apply reference_scope. intro. apply bind_scope; [unfold L.members_of; leaf_scopes|].
+    intro. apply decomposed_names. exact Ret.
+  - apply bind_scope; [apply obtain_scope|]. intro. apply cell_scope. intro.
+    apply bind_scope; [unfold L.members_of; leaf_scopes|]. intro. apply decomposed_names. exact Ret.
 Qed.
 
 Lemma binding_scope : forall A sc t xs r env (k : links -> L.prog A),
   (forall env', (linked env -> linked env') -> respects (k env')) -> respects (Text.declare_names kernel_layout sc t xs r env k).
-Proof.
-  intros A sc t xs r env k Ret. unfold Text.declare_names. destruct (is_reference _).
-  - apply reference_scope. intro. apply bind_scope; [unfold L.members_of; leaf_scopes|].
-    intro. apply names_scope. exact Ret.
-  - apply bind_scope; [apply obtain_scope|]. intro. apply cell_scope. intro.
-    apply bind_scope; [unfold L.members_of; leaf_scopes|]. intro. apply names_scope. exact Ret.
-Qed.
+Proof. intros. apply binding_names. intros ls L. apply H. exact (names_linked _ _ _ L). Qed.
 
 Lemma elements_scope : forall r, respects (L.elements r).
 Proof. intros. unfold L.elements. scope_steps ltac:(fun _ => unfold L.span_places; leaf_scopes). Qed.
