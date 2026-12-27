@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessGoalCall.
+Print Assumptions NativeUnrBufferAccessGoalCall.with_authority
+  NativeUnrBufferAccessGoalCall.add_one
+  NativeUnrBufferAccessGoalCall.depth_operand
+  NativeUnrBufferAccessGoalCall.generated_operand
+  NativeUnrBufferAccessGoalCall.delivered_slot
+  NativeUnrBufferAccessGoalCall.generated_call.
