@@ -470,14 +470,68 @@ std::expected<std::string, std::string> apple_deployment(const std::vector<std::
     return std::unexpected("could not identify a single Apple deployment target in the Clang compile job");
 }
 
+// These switches affect parameter passing or the representation of objects
+// exchanged between units. Preserve order and argument boundaries, including
+// the values of separate options. Driver aliases and configuration files
+// have already been resolved by Clang.
+std::optional<std::string> job_abi(const std::vector<std::string>& job, bool machine_only = false) {
+    constexpr auto separate =
+        std::to_array<std::string_view>({"-target-abi", "-mfloat-abi", "-mregparm", "-target-cpu", "-target-feature"});
+    constexpr auto joined = std::to_array<std::string_view>(
+        {"-fdefault-calling-conv=", "-fc++-abi=", "-fclang-abi-compat=", "-fpack-struct=", "-fwchar-type=",
+         "-fmax-type-align=", "-fms-compatibility-version=", "-fnew-alignment=", "-fabi-compat-version="});
+    constexpr auto switches = std::to_array<std::string_view>(
+        {"-fshort-enums", "-fno-signed-char", "-fno-signed-wchar", "-mms-bitfields", "-malign-double",
+         "-fpcc-struct-return", "-freg-struct-return", "-fexperimental-relative-c++-abi-vtables", "-fms-compatibility",
+         "-fno-use-cxa-atexit"});
+    std::string abi = "cc1-abi";
+    const auto append = [&](const std::string& value) {
+        abi += "/" + std::to_string(value.size()) + ":" + value;
+    };
+    for (std::size_t i = 0; i < job.size(); ++i) {
+        const auto& option = job[i];
+        if (machine_only && option != "-target-abi" && option != "-mfloat-abi")
+            continue;
+        if (std::ranges::contains(separate, option)) {
+            if (i + 1 == job.size() || job[i + 1].empty())
+                return std::nullopt;
+            append(option);
+            append(job[i + 1]);
+        } else if (std::ranges::contains(switches, option) ||
+                   std::ranges::any_of(joined, [&](auto prefix) { return option.starts_with(prefix); })) {
+            append(option);
+        }
+    }
+    return abi;
+}
+
 } // namespace
 
-std::expected<std::string, std::string> deployment_target(const std::string& clang,
-                                                          const std::vector<std::string>& arguments, Language language,
-                                                          const std::string& selected) {
-    if (!selected.contains("-apple-"))
-        return selected;
-    return apple_deployment(one_compile(asked_jobs(clang, arguments, language, "-c")));
+std::expected<InterfaceTarget, std::string> interface_target(const std::string& clang,
+                                                             const std::vector<std::string>& arguments,
+                                                             Language language, const std::string& selected) {
+    const auto stages = one_compile(asked_jobs(clang, arguments, language, "-c"));
+    std::string triple = selected;
+    if (selected.contains("-apple-")) {
+        auto deployment = apple_deployment(stages);
+        if (!deployment)
+            return std::unexpected(deployment.error());
+        triple = std::move(*deployment);
+    }
+    const auto abi = stages.empty() ? std::nullopt : job_abi(stages.front());
+    const auto agrees = [&](const std::vector<std::string>& job) {
+        const auto actual = job_abi(job);
+        if (actual == abi)
+            return true;
+        // With embedded bitcode the final backend reads IR. CPU features,
+        // layouts and calling conventions are already in the IR. The driver
+        // can repeat only the machine ABI options on that last job.
+        return actual && &job == &stages.back() && job.size() >= 3 && job[job.size() - 3] == "-x" &&
+               job[job.size() - 2] == "ir" && actual == job_abi(stages.front(), true);
+    };
+    if (!abi || !std::ranges::all_of(stages, agrees))
+        return std::unexpected("could not identify a single target ABI in the Clang compile job");
+    return InterfaceTarget{std::move(triple), *abi};
 }
 
 std::expected<std::optional<std::string>, std::string> assumed_end_of_loops(const std::string& clang,

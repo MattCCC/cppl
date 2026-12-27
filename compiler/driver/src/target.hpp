@@ -121,11 +121,17 @@ struct LanguageMode {
                                                                      const std::vector<std::string>& arguments,
                                                                      Language language = Language::Cpp);
 
-// On Apple platforms the driver's printed triple may omit the deployment
-// version or name Darwin. Bind checks and interfaces to the actual cc1 job.
-[[nodiscard]] std::expected<std::string, std::string> deployment_target(const std::string& clang,
-                                                                        const std::vector<std::string>& arguments,
-                                                                        Language language, const std::string& selected);
+// The triple alone does not determine the calling convention. Bind the
+// interface to the ABI options selected by the actual cc1 job as well.
+struct InterfaceTarget {
+    std::string triple;
+    std::string abi;
+};
+
+[[nodiscard]] std::expected<InterfaceTarget, std::string> interface_target(const std::string& clang,
+                                                                           const std::vector<std::string>& arguments,
+                                                                           Language language,
+                                                                           const std::string& selected);
 
 // The option of the compile job for `arguments` under which Clang takes a loop
 // to end, or a function to return, that nothing shows to, however the

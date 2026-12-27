@@ -191,6 +191,8 @@ std::optional<std::string> configuration_difference(const artifact::Configuratio
     if (recorded.target != current.target) {
         return differs("it was produced for another target", recorded.target, current.target);
     }
+    if (!same_target_abi(recorded, current))
+        return "it was produced for a different or unknown target ABI (SPEC.md TUBOUND-005)";
     return std::nullopt;
 }
 
@@ -240,6 +242,13 @@ std::optional<std::string> taken_symbol(const std::string& symbol, const std::st
 }
 
 } // namespace
+
+bool same_target_abi(const artifact::Configuration& first, const artifact::Configuration& second) {
+    if (first.target != second.target || first.flags.empty() || second.flags.empty())
+        return false;
+    const auto& abi = first.flags.front();
+    return (abi == "cc1-abi" || abi.starts_with("cc1-abi/")) && abi == second.flags.front();
+}
 
 std::optional<source::Digest> digest_of_regular_file(const std::filesystem::path& path, std::uintmax_t limit) {
     const std::expected<std::uintmax_t, std::string> size = regular_file_size(path);
@@ -312,15 +321,14 @@ std::expected<artifact::Configuration, std::string> compared_configuration(const
     if (triple.empty() || triple.size() > artifact::kMaxLineBytes) {
         return std::unexpected("'" + clang + "' reported no target triple");
     }
-    auto deployment = deployment_target(clang, arguments, language, triple);
+    auto deployment = interface_target(clang, arguments, language, triple);
     if (!deployment)
         return std::unexpected(deployment.error());
-    configuration.target = std::move(*deployment);
-
-    // Recorded for audit; not compared. What a contract means to a consumer is
-    // rebuilt from its own declaration, and what a body means is fixed by the
-    // producer's own compile, which these options drove (RFC 0017).
-    configuration.flags = arguments;
+    configuration.target = std::move(deployment->triple);
+    // The first semantic flag records the effective ABI. Subsequent flags
+    // preserve the producer's original arguments for audit (RFC 0017).
+    configuration.flags.push_back(std::move(deployment->abi));
+    configuration.flags.insert(configuration.flags.end(), arguments.begin(), arguments.end());
     return configuration;
 }
 

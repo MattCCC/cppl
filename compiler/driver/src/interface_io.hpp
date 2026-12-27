@@ -23,6 +23,10 @@
 
 namespace cppl::driver::detail {
 
+// TUBOUND-005. The effective ABI is the first semantic flag, ahead of
+// the original driver arguments. A record without it cannot establish one.
+[[nodiscard]] bool same_target_abi(const artifact::Configuration& first, const artifact::Configuration& second);
+
 // What an imported interface must have been produced under (SPEC.md
 // TUBOUND-005): this compiler's version and verification semantics, the kernel
 // and formal-core versions, the Clang that resolves C++ semantics, and the

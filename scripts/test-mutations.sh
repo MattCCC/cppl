@@ -3008,6 +3008,10 @@ bind-forwarded-option	compiler/driver/src/link_binding.cpp	if (const auto unsupp
 bind-link-script	compiler/driver/src/link_binding.cpp	option.starts_with("-T") || option.starts_with("-Xarch_")	option.starts_with("-Xarch_")	^negative_link_binding$
 bind-weak-replacement	compiler/driver/src/link_binding.cpp	(*inputs)[*input].checked = true;	(*inputs)[*input].checked = false;	^negative_link_binding$
 bind-weak-compiled	compiler/driver/src/link_binding.cpp	own != compiled.end(),	false,	^negative_one_step_link$
+interface-abi-compare	compiler/driver/src/interface_io.cpp	if (!same_target_abi(recorded, current))	if (false && !same_target_abi(recorded, current))	^negative_analysis_target$
+interface-abi-convention	compiler/driver/src/target.cpp	{"-target-abi", "-mfloat-abi",	{"-unused-target-abi", "-mfloat-abi",	^negative_analysis_target$
+interface-abi-layout	compiler/driver/src/target.cpp	"-fpack-struct=",	"-unused-pack-struct=",	^negative_analysis_target$
+bind-object-abi	compiler/driver/src/link_binding.cpp	if (!same_target_abi(prior, recorded->configuration)) {	if (false && !same_target_abi(prior, recorded->configuration)) {	^negative_analysis_target$
 bind-strong-only-recorded	compiler/driver/src/link_binding.cpp	if (found == defined->end() || found->second != Definition::Strong) {	if (found == defined->end()) {	^e2e_link_binding$|^negative_link_binding_formats$
 bind-strong-is-text	compiler/driver/src/native_files.cpp	symbol->type == 'T' ? Definition::Strong : Definition::Replaceable	Definition::Strong	^negative_link_binding_formats$
 bind-emit-needs-object	compiler/driver/src/link_binding.cpp	if (argument == "-S" || argument == "-fsyntax-only") {	if (false) {	^negative_link_binding$

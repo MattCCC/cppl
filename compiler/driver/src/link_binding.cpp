@@ -531,6 +531,13 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
             failures.push_back(undescribed(path, *recorded));
             continue;
         }
+        const auto& prior =
+            binding.interfaces.empty() ? recorded->configuration : binding.interfaces.front().recorded.configuration;
+        if (!same_target_abi(prior, recorded->configuration)) {
+            failures.push_back("cannot bind verification interface '" + path +
+                               "' with a different or unknown target ABI (SPEC.md TUBOUND-005)");
+            continue;
+        }
         BoundInterface bound{path, std::move(*recorded), *input};
         if ((*inputs)[*input].file.kind == NativeKind::Archive) {
             if (const std::optional<std::string> problem = read_members((*inputs)[*input], bound, symbols)) {

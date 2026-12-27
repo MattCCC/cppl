@@ -204,6 +204,35 @@ refuse two_architectures "$CLANG" "with multiple -arch options" \
 # Objective-C++, which an interface records, are those of one compile, so
 # neither is identified.
 apple=--target=arm64-apple-macosx12.0.0
+# SPEC: TUBOUND-005. For the very same triple the Darwin PCS makes the
+# caller extend a narrow argument, while AAPCS can leave its upper bits set.
+printf '%s\n' 'verified unsigned get(unsigned char c) ensures (result == c) { return c; }' > get.cpp
+printf '%s\n' 'verified unsigned get(unsigned char c) ensures (result == c);' \
+    'verified unsigned low(unsigned x) ensures (result <= 255u) { return get(static_cast<unsigned char>(x)); }' \
+    > low.cpp
+accept darwin "$CLANG" "$apple" -O2 get.cpp --cppl-emit-interface=darwin.cppli
+accept aapcs "$CLANG" "$apple" -O2 -mabi=aapcs get.cpp --cppl-emit-interface=aapcs.cppli
+accept same_abi "$CLANG" "$apple" -O2 -mabi=aapcs low.cpp --cppl-import-interface=aapcs.cppli
+abi='different or unknown target ABI'
+refuse to_aapcs "$CLANG" "$abi" "$apple" -O2 -mabi=aapcs low.cpp --cppl-import-interface=darwin.cppli
+refuse to_darwin "$CLANG" "$abi" "$apple" -O2 low.cpp --cppl-import-interface=aapcs.cppli
+printf '%s\n' '-mabi=aapcs' > abi.cfg
+refuse configured_abi "$CLANG" "$abi" "$apple" -O2 "--config=$run/abi.cfg" low.cpp --cppl-import-interface=darwin.cppli
+refuse layout "$CLANG" "$abi" "$apple" -fpack-struct=1 low.cpp --cppl-import-interface=darwin.cppli
+
+# A pure link compares the interfaces of the actual objects, even when
+# neither unit needed the other's contract at compile time.
+printf '%s\n' 'verified unsigned local() ensures (result == 1u) { return 1u; }' \
+    'int main() { return local() != 1u; }' > local.cpp
+accept original "$CLANG" get.cpp --cppl-emit-interface=original.cppli
+accept packed "$CLANG" -fpack-struct=1 local.cpp --cppl-emit-interface=packed.cppli
+if "$CPPL" --cppl-clang="$CLANG" original.o packed.o --cppl-import-interface=original.cppli \
+    --cppl-import-interface=packed.cppli -o mixed > mixed.log 2>&1 || [[ -e mixed ]] ||
+    ! grep -Fq "$abi" mixed.log; then
+    cat mixed.log >&2
+    fail 'different object ABIs did not prevent a validated link'
+fi
+
 cp "$TARGET/widened.cpp" widened.mm
 refuse device_target "$CLANG" "could not identify a single Apple deployment target" \
     "$TARGET/widened.cpp" "$apple" -fopenmp -fopenmp-targets=arm64-apple-macosx12.0.0
