@@ -7,7 +7,25 @@ FIXTURES="$2"
 WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/quantified-propositions.XXXXXX")
+cat > "$run/endpoints.cpp" <<'CPP'
+law lower(unsigned n)
+    expects (forall (unsigned x) { x < 10u ==> x < n })
+    proves (n >= 10u);
+law upper(unsigned n)
+    expects (forall (unsigned x) { 17u < x ==> n < x })
+    proves (n <= 17u);
+law signed_cut(int n)
+    expects (forall (int x) { 30 > x ==> x < n })
+    proves (n >= 30);
+law wide_cut(unsigned long long n)
+    expects (forall (unsigned long long x) { x < 18446744073709551615ull ==> x < n })
+    proves (n == 18446744073709551615ull);
+CPP
 for standard in c++17 c++20 c++23 c++26; do
+    "$CPPL" "-std=$standard" -fsyntax-only "$run/endpoints.cpp" --cppl-trust-report > "$run/endpoints-$standard.log"
+    grep -Eq '^Laws proven: +4$' "$run/endpoints-$standard.log"
+    grep -Eq '^  assumption-free: +4$' "$run/endpoints-$standard.log"
+
     "$CPPL" "-std=$standard" "$FIXTURES/quantified_propositions.cpp" -o "$run/$standard" \
         --cppl-trust-report > "$run/$standard.log"
     grep -Eq '^Laws proven: +18$' "$run/$standard.log"

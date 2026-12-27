@@ -381,17 +381,33 @@ inline std::optional<k::Term> selection_boundary(const k::Term& term) {
 // terms are outside the binder. Neither endpoint entails the guard.
 inline std::optional<k::Term> integer_endpoint(const k::Term& term) {
     const auto* comparison = std::get_if<k::Prim>(&term.node);
-    if (!comparison || comparison->type != k::kMathInteger || comparison->arguments.size() != 2 ||
-        (comparison->op != k::PrimOp::Less && comparison->op != k::PrimOp::LessEqual))
+    if (!comparison || !k::is_supported(comparison->type) || comparison->arguments.size() != 2)
+        return std::nullopt;
+    const auto op = comparison->op;
+    const bool reversed = op == k::PrimOp::Greater || op == k::PrimOp::GreaterEqual;
+    if (!reversed && op != k::PrimOp::Less && op != k::PrimOp::LessEqual)
         return std::nullopt;
     for (std::size_t i = 0; i < 2; ++i) {
         const auto* v = std::get_if<k::Var>(&comparison->arguments[i].node);
         if (!v || v->index.value != 0)
             continue;
         auto bound = obligations::outside_binders(comparison->arguments[1 - i], 1);
-        if (!bound || comparison->op == k::PrimOp::LessEqual)
+        if (!bound || op == k::PrimOp::LessEqual || op == k::PrimOp::GreaterEqual)
             return bound;
-        return k::Term::primitive(i == 0 ? k::PrimOp::SubWrap : k::PrimOp::AddWrap, k::kMathInteger,
+        const bool predecessor = (i == 0) != reversed;
+        // On a bounded domain a strict cut at an extremum can leave no
+        // candidate. Compute the neighbour in Wide and never wrap it to
+        // the opposite end of the range.
+        if (k::is_machine(comparison->type)) {
+            const auto* literal = std::get_if<k::Literal>(&bound->node);
+            if (!literal || literal->type != comparison->type || !k::is_representable(literal->type, literal->value))
+                return std::nullopt;
+            const auto adjacent = literal->value + (predecessor ? -1 : 1);
+            if (!k::is_representable(literal->type, adjacent))
+                return std::nullopt;
+            return k::Term::literal(literal->type, adjacent);
+        }
+        return k::Term::primitive(predecessor ? k::PrimOp::SubWrap : k::PrimOp::AddWrap, k::kMathInteger,
                                   {*bound, k::Term::literal(k::kMathInteger, 1)});
     }
     return std::nullopt;
@@ -491,7 +507,7 @@ inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& conte
             }
         }
         const auto* guarded = std::get_if<k::Implies>(&body->node);
-        if (guarded && quantified.front() == k::Type{k::kMathInteger} && triggers.empty()) {
+        if (guarded && quantified.front().is_integer() && triggers.empty()) {
             std::vector<const k::Eq*> guards;
             equalities(*guarded->premise, guards, budget);
             std::vector<const k::Term*> terms_in_guard;

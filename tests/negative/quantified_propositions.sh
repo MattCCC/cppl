@@ -22,6 +22,24 @@ reject() {
 }
 
 # SPEC: FORALL-001
+# The excluded endpoint is unavailable. An empty machine range has no
+# last or first element to use at the opposite end of the type.
+reject endpoint <<'CPP'
+law outside(unsigned n)
+    expects (forall (unsigned x) { x < 10u ==> x < n })
+    proves (n >= 11u);
+CPP
+reject no_predecessor <<'CPP'
+law below_zero(unsigned n)
+    expects (forall (unsigned x) { x < 0u ==> x < n })
+    proves (n > 0u);
+CPP
+reject no_successor <<'CPP'
+law above_max(unsigned long long n)
+    expects (forall (unsigned long long x) { x > 18446744073709551615ull ==> n < x })
+    proves (n == 0ull);
+CPP
+
 # Inspecting just the first field still requires a model for the entire domain.
 reject incomplete_record <<'CPP'
 struct Outer {
