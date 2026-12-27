@@ -1,0 +1,13 @@
+From CppL Require NativeUnrBufferTransfers.
+Print Assumptions NativeUnrBufferTransfers.transfer_leaf
+  NativeUnrBufferTransfers.transfer_child
+  NativeUnrBufferTransfers.transfer_init
+  NativeUnrBufferTransfers.transfer_fields
+  NativeUnrBufferTransfers.moved_links
+  NativeUnrBufferTransfers.default_fields
+  NativeUnrBufferTransfers.blank_links
+  NativeUnrBufferTransfers.fresh_links
+  NativeUnrBufferTransfers.vector_links
+  NativeUnrBufferTransfers.field_links
+  NativeUnrBufferTransfers.coerced_links
+  NativeUnrBufferTransfers.adapted_links.
