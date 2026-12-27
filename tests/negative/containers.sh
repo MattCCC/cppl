@@ -67,6 +67,13 @@ case_run refuse character_views \
     "verified function 'unsupported_member'" "a non-owning character view" \
     "only std::string_view with standard character traits is modeled"
 
+# SPEC: WORD-001, VERIFIED-049
+case_run refuse view_range_lookup \
+    "verified function 'wrong' does not satisfy its contract" \
+    "precondition of verified function 'unqualified'" \
+    "valid_range requires a by-value span or string_view parameter" \
+    "verified function 'unrelated'" "forming a span subrange requires valid_range of this span"
+
 # SPEC: VERIFIED-049, STDMODEL-016, STDMODEL-028, STDMODEL-029
 case_run refuse view_range_count "'valid_range' takes one view parameter (VERIFIED-049)"
 case_run refuse view_ranges \

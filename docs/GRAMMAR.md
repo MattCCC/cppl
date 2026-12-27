@@ -866,6 +866,9 @@ In a verified precondition the form `valid_range(identifier)` names a
 by-value span or string view (VERIFIED-049). It can be a top-level
 conjunct like `readable(v)`. It takes one identifier, accepts no count
 or null guard and cannot be introduced by a memory evidence statement.
+Only the unqualified call form denotes a memory proposition. Calls such
+as `app::valid_range(v)`, `::valid_range(v)` and `obj.valid_range(v)`
+remain C++ expressions subject to the usual clause checks.
 
 In the memory safety profile (RFC 0031) a contract clause may also state
 resources (SPEC.md 32.8):

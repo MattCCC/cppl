@@ -71,6 +71,7 @@ rules:
   - STDOBL-018
   - VERIFIED-048
   - VERIFIED-049
+  - WORD-020
   - STORAGE-008
   - ERASE-002
 
@@ -144,6 +145,7 @@ interactions:
 tests:
   unit:
     - tests/unit/abi_snapshot_test.cpp
+    - tests/unit/resource_intrinsics_projection_test.cpp
     - tests/unit/written_types_test.cpp
   positive:
     - tests/fixtures/element_spellings.cpp
@@ -157,6 +159,7 @@ tests:
     - tests/fixtures/pushed_elements.cpp
     - tests/fixtures/container_views.cpp
     - tests/fixtures/character_views.cpp
+    - tests/fixtures/view_range_lookup.cpp
     - tests/fixtures/view_ranges.cpp
     - tests/fixtures/equivalence/containers.cpp
     - tests/fixtures/equivalence/containers.reference.cpp
@@ -176,6 +179,7 @@ tests:
     - tests/fixtures/negative/pushed_elements.cpp
     - tests/fixtures/negative/container_views.cpp
     - tests/fixtures/negative/character_views.cpp
+    - tests/fixtures/negative/view_range_lookup.cpp
     - tests/fixtures/negative/view_ranges.cpp
     - tests/fixtures/negative/view_range_count.cpp
     - tests/fixtures/negative/container_array_reference_parameter.cpp

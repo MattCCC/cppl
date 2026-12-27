@@ -181,7 +181,10 @@ at
 contains
 ```
 
-`readable`, `writable` and `valid_range` are the memory propositions of §12.10.
+[WORD-020] The memory propositions of §12.10 use the unqualified names `readable`,
+`writable` and `valid_range`. A namespace qualifier, global qualifier or
+member access leaves a call to ordinary C++ lookup. The rules for C++
+expressions in a clause still apply.
 `size`, `at` and `contains` have proof-intrinsic meaning only for the mathematical domains
 defined in §19.1. Outside those formal contexts, identically spelled names remain
 ordinary C++ identifiers.

@@ -40,6 +40,14 @@ std::size_t quantifier_form(const std::vector<Token>& tokens, std::size_t begin,
     return body == end ? begin : body + 1;
 }
 
+// A qualified name or member access belongs to Clang, even when its
+// last identifier spells a specification word (SPEC.md WORD-020).
+bool qualified_call(const std::vector<Token>& tokens, std::size_t begin, std::size_t at) {
+    return at > begin && (tokens[at - 1].is_punctuator("::") || tokens[at - 1].is_punctuator(".") ||
+                          tokens[at - 1].is_punctuator("->") || tokens[at - 1].is_punctuator(".*") ||
+                          tokens[at - 1].is_punctuator("->*"));
+}
+
 // A memory capability word is a built-in specification proposition only in the
 // complete call form `readable(p)` / `readable(p, n)` (SPEC.md 12.10). Anything
 // else spelled `readable`, `writable` or `valid_range` is a C++ identifier and stays
@@ -167,9 +175,7 @@ std::optional<IntrinsicCall> intrinsic_at(const std::vector<Token>& tokens, std:
     if (found == kIntrinsics.end()) {
         return std::nullopt;
     }
-    if (at > begin && (tokens[at - 1].is_punctuator("::") || tokens[at - 1].is_punctuator(".") ||
-                       tokens[at - 1].is_punctuator("->") || tokens[at - 1].is_punctuator(".*") ||
-                       tokens[at - 1].is_punctuator("->*"))) {
+    if (qualified_call(tokens, begin, at)) {
         return std::nullopt;
     }
     const std::size_t close = matching(tokens, at + 1, end);
@@ -520,7 +526,7 @@ std::string misplaced_form(const TokenStream& stream, source::ByteSpan expressio
     for (std::size_t index = equality_syntax(stream, expression) ? begin + 1 : begin; index < end; ++index) {
         if (quantifier_form(tokens, index, end) != index) {
             written = tokens[index].is_identifier("exists") ? "'exists (...) { ... }'" : "'forall (...) { ... }'";
-        } else if (capability_form(tokens, index, end) != index) {
+        } else if (!qualified_call(tokens, begin, index) && capability_form(tokens, index, end) != index) {
             written = tokens[index].is_identifier("readable")   ? "'readable(...)'"
                       : tokens[index].is_identifier("writable") ? "'writable(...)'"
                                                                 : "'valid_range(...)'";
@@ -841,7 +847,7 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
     for (std::size_t index = begin; index < end; ++index) {
         if (quantifier_form(tokens, index, end) != index)
             return true;
-        if (capability_form(tokens, index, end) != index)
+        if (!qualified_call(tokens, begin, index) && capability_form(tokens, index, end) != index)
             return true;
         if (tokens[index].is_identifier("Eq") && index + 1 < end && tokens[index + 1].text == "<")
             return true;

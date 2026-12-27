@@ -913,6 +913,9 @@ call, trust classification and erasure in all four standards. The companion
 wrong view of equal length, end index, revoked grant, write permission,
 explicit count and nonstandard traits (STDOBL-018, STDMODEL-028).
 
+The `view_range_lookup.cpp` pair checks a qualified pure function,
+unqualified capability syntax and ordinary calls after erasure (WORD-020).
+
 The `view_ranges.cpp` pair exercises subranges over uninitialized storage,
 exact ends, empty views, forwarded grants, offsets after prefix removal,
 missing or revoked permissions, and attempts to turn validity into access.

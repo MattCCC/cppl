@@ -111,6 +111,13 @@ CPPL_TEST(range_validity_is_a_proof_only_grant_for_one_name) {
             CPPL_CHECK(all_messages(invalid.projection).find("VERIFIED-049") != std::string::npos);
         }
     }
+    for (const auto clause : {"::valid_range(p)", "app::valid_range(p)", "object.valid_range(p)",
+                              "object->valid_range(p)", "app::readable(p)", "object.writable(p)"}) {
+        const auto call = project(unit_with(clause), MemoryProfile::Ordinary);
+        CPPL_CHECK(call.projection.diagnostics.empty());
+        CPPL_CHECK(clause_shape(call.projection) == nullptr);
+        CPPL_CHECK(call.projection.analysis.find(clause) != std::string::npos);
+    }
     const auto ordinary = project("bool valid_range(int p) { return p > 0; }\n", MemoryProfile::Ordinary);
     CPPL_CHECK(ordinary.projection.diagnostics.empty());
     CPPL_CHECK(ordinary.projection.runtime.find("bool valid_range(int p)") != std::string::npos);

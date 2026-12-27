@@ -812,6 +812,7 @@ view-range-forward	compiler/obligations/src/contracts_evaluation.cpp	return (can
 view-range-length	compiler/obligations/src/library.cpp	SummaryTerms::compare(kernel::PrimOp::LessEqual, *length, pre.variable(1), pre.length(0)));	SummaryTerms::compare(kernel::PrimOp::LessEqual, *length, pre.length(0), pre.length(0)));	^negative_containers$
 view-range-version	clang/src/sequence_statements.cpp	state[*view].version = version;	state[*view].version = state[*view].version + 0U;	^negative_containers$
 view-range-count	compiler/frontend/src/formal_projection.cpp	if (kind == Kind::ValidRange && !capability_pointer(tokens, begin, end))	if (kind == Kind::ValidRange && begin == end)	^unit_resource_intrinsics_projection_test$
+view-range-lookup	compiler/frontend/src/formal_projection.cpp	return at > begin && (tokens[at - 1].is_punctuator("::")	return at > begin && (tokens[at - 1].is_punctuator(":")	^unit_resource_intrinsics_projection_test$
 container-element-generation	clang/src/storage_reads.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
 container-result-refinement	clang/src/sequence_statements.cpp	if (!element_type.refinements.empty())	if (false)	^negative_containers$
 container-size-decltype	clang/src/refinements.cpp	clang_getCursorKind(children.front()) == CXCursor_UnaryExpr	true	^negative_containers$

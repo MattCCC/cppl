@@ -71,6 +71,14 @@ flag. Only the inhabited path can observe the scalar. The contract grants
 no writes. The bridge rejects transfers or escapes it cannot track.
 The existing local handle model continues to track moves and resets.
 
+## Name resolution
+
+In a precondition, `valid_range(v)` has the same contextual status as
+`readable(v)` and `writable(v)`. A qualified call such as
+`app::valid_range(n)` still names the application's function, which
+must meet the rules for a function used in a clause. Runtime C++ code
+keeps ordinary lookup, including unqualified calls.
+
 ## Checking and erasure
 
 A verified caller owes the grant for the view or transferred owner.

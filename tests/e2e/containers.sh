@@ -279,6 +279,24 @@ character_views() {
     "$out.erased"
 }
 
+# SPEC: WORD-001, VERIFIED-049. Qualified calls retain C++ lookup.
+view_range_lookup() {
+    local standard="$1" out="$run/lookup-$1"
+    "$CPPL" "-std=$standard" "$FIXTURES/view_range_lookup.cpp" --cppl-trust-report \
+        "--cppl-emit-projection=$out.cpp" -o "$out" > "$out.report"
+    grep -Eq '^Function contracts proven: +2$' "$out.report"
+    grep -Eq '^Library-model-dependent claims: +1$' "$out.report"
+    grep -Eq '^Unresolved obligations: +0$' "$out.report"
+    grep -Fq 'bool valid_range(unsigned n)' "$out.cpp"
+    grep -Fq 'return !valid_range(test(1u)) || valid_range(0u)' "$out.cpp"
+    if grep -Fq 'valid_range(s)' "$out.cpp"; then
+        exit 1
+    fi
+    "$out"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$out.cpp" -o "$out.erased"
+    "$out.erased"
+}
+
 # SPEC: VERIFIED-049, STDMODEL-029. Subranges of uninitialized elements.
 view_ranges() {
     local standard="$1" out="$run/ranges-$1"
@@ -310,6 +328,7 @@ done
 case_run main_program
 case_run crossings
 for standard in c++20 c++23 c++26; do
+    case_run view_range_lookup "$standard"
     case_run view_ranges "$standard"
     case_run equivalence_in "$standard"
     case_run sequence_results "$standard" container_views 5
