@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 # SPEC: SCHEMA-076 SCHEMA-085 SCHEMA-070 SCHEMA-094 CXXTYPE-015 CXXTYPE-016
-# The sequence Laws of <cppl/sequence_algebra.hpp>: sizes of concat, update,
-# reverse and transform, reads of update and transform under their bounds,
-# update twice and at its own read, reverse is an involution (a written body
-# supplies the index arithmetic), and transform distributes over concat,
-# reverse and update. Everything is proven for every element type, rechecked
-# and erased; clients invoke the Laws by name.
+# Check the sequence Laws at an arbitrary element type. Recheck their
+# evidence and erase the proofs. Clients invoke the Laws by name.
 set -euo pipefail
 cppl=$1
 clang=$4
@@ -16,7 +12,7 @@ mkdir -p "$3"
 cd "$(mktemp -d "$3/sequences.XXXXXXXX")"
 
 laws=$(grep -c '^law ' "$header")
-[[ $laws -ge 15 ]]
+[[ $laws -ge 28 ]]
 
 printf '#include <cppl/sequence_algebra.hpp>\n' > header.cpp
 "$cppl" -std=c++20 -fsyntax-only -I"$root/stdlib/include" header.cpp --cppl-emit-evidence=header.ev \
@@ -28,12 +24,14 @@ total=$(grep -Eo '^Laws proven: +[0-9]+' header.report | grep -Eo '[0-9]+$')
 grep -Fq "$total proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $total obligations," header.log
 for name in concat_size update_size reverse_size transform_size concat_size_associative update_read_same \
             update_read_other update_twice update_own_read reverse_involutive transform_read transform_concat \
-            transform_reverse transform_update transform_all; do
+            transform_reverse transform_update transform_all concat_associative concat_empty_left concat_empty_right \
+            concat_read_left concat_read_right reverse_concat reverse_read transform_compose slice_all slice_empty \
+            slice_concat_prefix slice_read slice_length; do
     grep -Fq "law proposition $((${#name})):$name " header.ev
 done
 if grep -Eq '@Type|@Fn|@Seq|@Prop|law |lambda' header.ii; then exit 1; fi
 
-# Clients reach the involution by invocation, or state it themselves (below).
+# Specialize the Laws, including composition with a repeated function.
 cat > client.cpp <<'CPP'
 #include <cppl/sequence_algebra.hpp>
 law client_reverse_twice(@Type T, @Seq<T> s)
@@ -47,17 +45,39 @@ law client_reverse_named(@Type A, @Type B, @Seq<A> s, @Fn<A, B> f, @Seq<B> m)
 {
     exact reverse_involutive(B, m);
 }
+law client_concat(@Type T, @Seq<T> a, @Seq<T> b, @Seq<T> c)
+    proves (concat(concat(a, b), c) == concat(a, concat(b, c)))
+{
+    exact concat_associative(T, a, b, c);
+}
+law client_reverse_concat(@Type T, @Seq<T> a, @Seq<T> b)
+    proves (reverse(concat(a, b)) == concat(reverse(b), reverse(a)))
+{
+    exact reverse_concat(T, a, b);
+}
+law client_slice(@Type T, @Seq<T> a, @N lo, @N hi)
+    expects (l : lo <= hi, u : hi <= size(a))
+    proves (lo + size(slice(a, lo, hi)) == hi)
+{
+    exact slice_length(T, a, lo, hi);
+}
+law client_composition(@Type T, @Seq<T> s, @Fn<T, T> f, @Fn<T, T> g)
+    expects (p : forall(T x){f(f(x)) == g(x)})
+    proves (transform(transform(s, f), f) == transform(s, g))
+{
+    exact transform_compose(T, T, T, s, f, f, g);
+}
 int main() { return 7; }
 CPP
 "$cppl" -std=c++20 -I"$root/stdlib/include" client.cpp -o client --cppl-emit-evidence=client.ev \
     --cppl-emit-projection=client.ii --cppl-trust-report > client.report
 grep -Eq '^Laws trusted: +0$' client.report
 "$recheck" client.ev > client.log
-for name in client_reverse_twice client_reverse_named; do
+for name in client_reverse_twice client_reverse_named client_concat client_reverse_concat client_slice client_composition; do
     grep -Fq "law proposition $((${#name})):$name " client.ev
 done
 proven=$(grep -Eo '^Laws proven: +[0-9]+' client.report | grep -Eo '[0-9]+$')
-[[ $proven -eq $((total + 2)) ]]
+[[ $proven -eq $((total + 6)) ]]
 grep -Fq "$proven proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected" client.log
 status=0
 ./client || status=$?
@@ -114,6 +134,20 @@ law thrice(@Type T, @Seq<T> s) proves (reverse(reverse(reverse(s))) == s);
 CPP
 refuse thrice "mathematical declaration 'thrice': typed Law is not proven"
 
+cat > wrong_order.cpp <<'CPP'
+#include <cppl/sequence_algebra.hpp>
+law wrong_order(@Type T, @Seq<T> s, @Seq<T> t)
+    proves (reverse(concat(s, t)) == concat(reverse(s), reverse(t)));
+CPP
+refuse wrong_order "mathematical declaration 'wrong_order': typed Law is not proven"
+cat > wrong_slice.cpp <<'CPP'
+#include <cppl/sequence_algebra.hpp>
+law wrong_slice(@Type T, @Seq<T> s, @N b, @N e)
+    expects (h : b <= e, g : e <= size(s))
+    proves (size(slice(s, b, e)) == e);
+CPP
+refuse wrong_slice "error [kernel-rejection]: law 'wrong_slice' is not proven"
+
 # Damaged statements: transform loses the reversal, a second update keeps the
 # first value, a read of another index forgets that the indices differ.
 sed 's/^    proves (transform(reverse(s), f) == reverse(transform(s, f)));$/    proves (transform(reverse(s), f) == transform(s, f));/' \
@@ -130,6 +164,16 @@ sed 's/^    expects (h : j < size(s), d : i != j)$/    expects (h : j < size(s))
 if cmp -s "$header" same.hpp; then exit 1; fi
 printf '#include "same.hpp"\n' > same.cpp
 refuse same "mathematical declaration 'update_read_other': typed Law is not proven"
+
+# Change the relative order of two segments and the offset of a read.
+sed 's/== concat(s, concat(t, u)))/== concat(s, concat(u, t)))/' "$header" > reordered.hpp
+if cmp -s "$header" reordered.hpp; then exit 1; fi
+printf '#include "reordered.hpp"\n' > reordered.cpp
+refuse reordered "mathematical declaration 'concat_associative': typed Law is not proven"
+sed 's/r : b + i < size(s)/r : i < size(s)/; s/== s\[b + i\]/== s[i]/' "$header" > offset.hpp
+if cmp -s "$header" offset.hpp; then exit 1; fi
+printf '#include "offset.hpp"\n' > offset.cpp
+refuse offset "mathematical declaration 'slice_read': typed Law is not proven"
 
 # A read of a construction owes its bound.
 cat > unbounded.cpp <<'CPP'

@@ -1318,10 +1318,12 @@ operation specified by `multiset_sum` and reduce to small `count_*` Laws over
 naturals at one element.
 
 `stdlib/include/cppl/sequence_algebra.hpp` states Laws of the SCHEMA-085
-sequence constructions over a rigid element type; the encoder expands each
-construction into its observations, so the Laws need no reader rule of their
-own. `reverse_involutive` supplies its natural index arithmetic as a written
-`let` fact.
+sequence constructions over a rigid element type. The encoder expands
+each construction into its observations. Concatenation is associative
+with the empty sequence as identity. Reversal exchanges the operands.
+Slice reads carry the bounds of both indices. Composition of transforms
+uses a pointwise equation. `reverse_involutive` supplies its natural
+index arithmetic as a written `let` fact.
 
 `stdlib/include/cppl/matrix_algebra.hpp` reads a matrix as a sized vector of
 sized rows (SCHEMA-031) and proves each matrix structure by two invocations of
