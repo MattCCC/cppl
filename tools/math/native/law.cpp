@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 namespace math {
+namespace json = cppl::json;
 using std::to_string;
 string bare(const string& token) {
     return token.substr(0, token.rfind("@["));

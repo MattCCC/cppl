@@ -2,7 +2,6 @@
 #include "io.hpp"
 #include "law.hpp"
 
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>

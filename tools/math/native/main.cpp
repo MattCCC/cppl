@@ -7,13 +7,13 @@
 #include <stdexcept>
 #include <string>
 namespace math {
-void dispatch(const string& task, const Strings& args) {
+void dispatch(const Path& home, const string& task, const Strings& args) {
     if (task == "build")
         return build(args);
     if (task == "details")
-        return details(args);
+        return details(home, args);
     if (task == "take")
-        return take(args);
+        return take(home, args);
     if (task == "proof-pages")
         return proof_pages(args);
     if (task == "proof-ledger")
@@ -25,7 +25,7 @@ void dispatch(const string& task, const Strings& args) {
     if (task == "general-results")
         return general_results(args);
     if (task == "general")
-        return general_scan(args);
+        return general_scan(home, args);
     if (task == "release-units")
         return release_units(args);
     if (task == "check-models")
@@ -37,7 +37,7 @@ void dispatch(const string& task, const Strings& args) {
     if (task == "terms")
         return terms(args);
     if (task == "scan")
-        return scan(args);
+        return scan(home, args);
     if (task == "retry-history")
         return retry_history(args);
     if (task == "retry-index")
@@ -68,8 +68,7 @@ void dispatch(const string& task, const Strings& args) {
 int main(int argc, char** argv) {
     try {
         math::check(argc >= 3, "expected math root and command");
-        math::home = argv[1];
-        math::dispatch(argv[2], math::Strings(argv + 3, argv + argc));
+        math::dispatch(argv[1], argv[2], math::Strings(argv + 3, argv + argc));
         std::cout.flush();
         return std::cout ? 0 : 1;
     } catch (const std::exception& e) {

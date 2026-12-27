@@ -17,7 +17,6 @@
 #include <utility>
 #include <zlib.h>
 namespace math {
-Path home;
 void check(bool valid, const string& why) {
     if (!valid)
         throw std::runtime_error(why);

@@ -1,5 +1,6 @@
 // SPEC: SCHEMA-029..031,042,044,052,056. A list is an ordered finite
 // sequence. Equality and pairwise relations observe original positions.
+#include "general.hpp"
 #include "general_collections.hpp"
 #include "io.hpp"
 #include "law.hpp"

@@ -1,14 +1,10 @@
 #pragma once
-#include "general.hpp"
 #include "io.hpp"
 #include "law.hpp"
 
-#include <cstddef>
 #include <exception>
 #include <functional>
 #include <optional>
-#include <string>
-#include <string_view>
 #include <vector>
 
 namespace math::general {

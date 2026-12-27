@@ -15,7 +15,6 @@ using std::string_view;
 using Path = std::filesystem::path;
 using Strings = std::vector<string>;
 using Set = std::set<string>;
-extern Path home;
 void check(bool valid, const string& what);
 size_t number(string_view text);
 Strings split(string_view text, char separator = '\t');

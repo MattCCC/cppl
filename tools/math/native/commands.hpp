@@ -9,7 +9,7 @@ void retry_report(const Strings& args);
 void handoff(const Strings& args);
 void check_models(const Strings& args);
 void release_units(const Strings& args);
-void general_scan(const Strings& args);
+void general_scan(const Path& home, const Strings& args);
 void general_results(const Strings& args);
 void correspond(const Strings& args);
 void typed_review(const Strings& args);
