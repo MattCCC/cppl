@@ -171,25 +171,35 @@ Local Abbreviation results := (permitted_value i a).
 Local Abbreviation catch := (NativeUnrBufferDistance.catches i a n).
 Local Abbreviation at_heap := (on_heap i a n).
 
-Lemma heap_object : forall M K cl fs k, results (VObj cl fs) ->
-  (forall b, lookup b M = None -> writes (at_cell b) ->
-    at_heap ((b,Cell 0 (VObj cl fs))::M) (Automatic b::K) (k (at_cell b))) ->
-  at_heap M K (Begin (VObj cl fs) k).
+Lemma heap_recorded : forall M K v k, results v ->
+  (forall b, ~ builds b v (k (at_cell b))) ->
+  (forall b, lookup b M = None -> writes (at_cell b) -> recorded b v ->
+    at_heap ((b,Cell 0 v)::M) (Automatic b::K) (k (at_cell b))) ->
+  at_heap M K (Begin v k).
 Proof.
-  intros * Value Next s <- G sigma Try.
+  intros * Value Plain Next s <- G sigma Try.
   pose proof Try as (_ & Ow & _ & _ & Run & _).
   destruct (continue_command _ _ _ _ _ _ _ _ Try (fun p H => match H with end) Value)
     as (m & E & pick & ev & y & Le & Step & Pending).
   injection Step as _ <-.
-  pose proof (ordinary_begin _ _ _ _ _ _ _ _ _ Pending G eq_refl Run) as Fresh.
+  pose proof (ordinary_begin _ _ _ _ _ _ _ _ _ Pending G eq_refl Run (Plain _)) as Fresh.
   assert (Absent : lookup (next s) (memory s) = None).
   { destruct (frames_along _ _ _ Ow Run) as (_ & (_ & _ & Below & _) & _).
     pose proof (future_absent (at_cell (next s)) s Below (le_n _)) as Away.
     unfold fetch in Away. cbn [root at_cell] in Away.
     destruct (lookup _ _); [discriminate|reflexivity]. }
-  refine (Next _ Absent (Fresh _) (born (VObj cl fs) s) eq_refl _ _
+  exact (Next _ Absent Fresh (record_begin _ _ _ _ _ _ _ _ _ Try) (born v s) eq_refl _ _
     (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending)).
-  intros (t & j & r & Bad & _). discriminate.
+Qed.
+
+Lemma heap_object : forall M K cl fs k, results (VObj cl fs) ->
+  (forall b, lookup b M = None -> writes (at_cell b) ->
+    at_heap ((b,Cell 0 (VObj cl fs))::M) (Automatic b::K) (k (at_cell b))) ->
+  at_heap M K (Begin (VObj cl fs) k).
+Proof.
+  intros * Value Next. apply heap_recorded; [exact Value| |].
+  - intros b (t & j & r & Bad & _). discriminate.
+  - intros b Absent Fresh _. exact (Next b Absent Fresh).
 Qed.
 
 Lemma heap_input : forall M K p c k, catch K -> slot i a p ->

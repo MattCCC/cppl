@@ -12,6 +12,7 @@ Print Assumptions NativeUnrBufferAccessPayloadObjects.existential_program
   NativeUnrBufferAccessPayloadObjects.object_local
   NativeUnrBufferAccessPayloadObjects.variant_local
   NativeUnrBufferAccessPayloadObjects.box_local
+  NativeUnrBufferAccessPayloadObjects.heap_recorded
   NativeUnrBufferAccessPayloadObjects.heap_object
   NativeUnrBufferAccessPayloadObjects.heap_input
   NativeUnrBufferAccessPayloadObjects.heap_write
