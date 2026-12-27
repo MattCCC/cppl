@@ -9,7 +9,6 @@ Print Assumptions NativeUnrBufferAccessPayload.payload_part
   NativeUnrBufferAccessPayload.slot_extends
   NativeUnrBufferAccessPayload.payload_entry
   NativeUnrBufferAccessPayload.argument_payload
-  NativeUnrBufferAccessPayload.payload_class
   NativeUnrBufferAccessPayload.map_operand
   NativeUnrBufferAccessPayload.input_load
   NativeUnrBufferAccessPayload.push_payload.

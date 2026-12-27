@@ -21,10 +21,7 @@ Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
 
-Definition payload_node v :=
-  match v with VInit _ | VMap _ _ _ _ => false | _ => true end.
-Definition payload v :=
-  forall route w, path_get route v = Some w -> payload_node w = true.
+From CppL Require Export NativeUnrBufferAccessTransfer.
 
 Lemma payload_part : forall route v w, path_get route v = Some w -> payload v -> payload w.
 Proof.
@@ -171,15 +168,7 @@ Qed.
 
 (* RClass only constructs an object from a braced list. Every successful
    conversion of a payload is therefore the original object. *)
-Lemma payload_class : forall layout n c v w, payload v ->
-  coerce layout n (RClass c) v = Some w -> payload w.
-Proof.
-  intros layout [|n] c v w Tree Convert; [discriminate Convert|].
-  pose proof (Tree [] _ eq_refl) as Head.
-  destruct v; try discriminate Head; try discriminate Convert.
-  cbn [coerce has_type] in Convert. destruct (Pos.eqb _ _);
-    [now injection Convert as <-|discriminate Convert].
-Qed.
+
 
 (* For the offending push, a location in the original arguments or
    the by-value installation is impossible, even after key evaluation. *)

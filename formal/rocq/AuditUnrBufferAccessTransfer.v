@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferAccessTransfer.
+Print Assumptions NativeUnrBufferAccessTransfer.payload_class
+  NativeUnrBufferAccessTransfer.value_appended
+  NativeUnrBufferAccessTransfer.append_ready.
