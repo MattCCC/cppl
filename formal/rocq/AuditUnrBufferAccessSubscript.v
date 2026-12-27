@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessSubscript.
+Print Assumptions NativeUnrBufferAccessSubscript.published_projection
+  NativeUnrBufferAccessSubscript.row_map_source
+  NativeUnrBufferAccessSubscript.alias_no_map
+  NativeUnrBufferAccessSubscript.published_receiver
+  NativeUnrBufferAccessSubscript.published_index.
