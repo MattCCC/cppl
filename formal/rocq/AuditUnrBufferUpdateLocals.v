@@ -1,0 +1,12 @@
+From CppL Require NativeUnrBufferUpdateLocals.
+Print Assumptions NativeUnrBufferUpdateLocals.typed_value
+  NativeUnrBufferUpdateLocals.converted_object
+  NativeUnrBufferUpdateLocals.local_linked
+  NativeUnrBufferUpdateLocals.empty_local
+  NativeUnrBufferUpdateLocals.fresh_name
+  NativeUnrBufferUpdateLocals.keep_local
+  NativeUnrBufferUpdateLocals.keep_names
+  NativeUnrBufferUpdateLocals.local_add
+  NativeUnrBufferUpdateLocals.resolved_local
+  NativeUnrBufferUpdateLocals.into_object
+  NativeUnrBufferUpdateLocals.own_cell.
