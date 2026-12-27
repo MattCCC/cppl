@@ -1,0 +1,3 @@
+From CppL Require NativeUnrBufferAccessSyntax.
+Print Assumptions NativeUnrBufferAccessSyntax.checked_demands
+  NativeUnrBufferAccessSyntax.function_demands.
