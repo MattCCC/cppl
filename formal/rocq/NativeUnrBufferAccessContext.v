@@ -161,7 +161,8 @@ Definition shared_body j :=
     kernel_function j = Some f -> fn_class f = "" ->
     fn_body f = Some stmt -> kind_of kernel_names (scope_of f) (fn_return f) = Some kind ->
     W.statement (scope_of f) stmt = true ->
-    named (scope_of f) env -> preserved_names i a env ->
+    named (scope_of f) env -> binds_names (map par_name (fn_params f)) [] env ->
+    preserved_names i a env ->
     bound_result i a m (Text.body_in kernel_names kernel_global kernel_layout
       kernel_tables marks (scope_of f) kind stmt env) (kind_result i a kind).
 
@@ -183,9 +184,9 @@ Proof.
   - intros g code slots d p r G Plan At Arg.
     destruct (Sites _ _ _ G Plan) as [Slots [Actual _]].
     exact (target_from_position _ _ _ _ _ _ _ _ Slots Actual At Arg).
-  - intros m Less g stmt kind ls G Class S Kind Uses Params Installed.
+  - intros m Less g stmt kind ls G Class S Kind Uses Params Bind Installed.
     rewrite (proj1 (call_kind _ _ _ _ _ es G Kind)).
-    apply (Body m Less g stmt kind ls G Class S Kind Uses Params).
+    apply (Body m Less g stmt kind ls G Class S Kind Uses Params Bind).
     cbn [W.expression] in Check. rewrite Transfer in Check. apply andb_prop in Check as [Pass _].
     unfold W.passing in Pass. destruct (W.plan k) as [[code slots]|] eqn:Plan; [|discriminate].
     destruct (Sites _ _ _ G eq_refl) as [_ [_ Present]].
