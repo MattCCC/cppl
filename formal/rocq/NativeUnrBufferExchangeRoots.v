@@ -98,7 +98,7 @@ Qed.
 
 Definition owned_on path a :=
   base <= a /\ exists v k K s, container_value v /\
-    on_path path (Running (Begin v k) K s) /\ next s = a.
+    on_path path (Running (Begin v k) K s) /\ next s = a /\ unmarked_start (k (at_cell a)).
 
 Lemma checked_uses : forall target path, checking i -> owed i ->
   linear i target path -> examined_on (owned_on path) path.
@@ -106,9 +106,9 @@ Proof.
   intros * Check Ow Whole x Seen Clock. split.
   - intros v k K s ->. exact Clock.
   - split.
-    + intros v k K s -> Tag. split; [exact Clock|].
-      exists v,k,K,s. exact (conj Tag (conj Seen eq_refl)).
-    + intros a k K s v -> [_ (w & h & J & b & Tag & Birth & Time)] Read.
+    + intros v k K s -> Tag Plain. split; [exact Clock|].
+      exists v,k,K,s. exact (conj Tag (conj Seen (conj eq_refl Plain))).
+    + intros a k K s v -> [_ (w & h & J & b & Tag & Birth & Time & _)] Read.
       destruct Seen as (G & sigma & y & Use).
       pose proof (born_before_read _ _ _ _ _ _ _ _ _ _ w h Check Ow Whole Use
         (ex_intro _ J (ex_intro _ b (conj Birth Time)))) as BirthAt.
@@ -136,7 +136,7 @@ Proof.
   - remember false as flag eqn:Flag in Site.
     destruct Site as [p w TypeOf|p f w Fresh|b p old w Seen Op|q x Seen Index].
     + discriminate.
-    + change (base <= root p) in Fresh. change (root p < base) in Low. lia.
+    + apply proj1 in Fresh. change (base <= root p) in Fresh. change (root p < base) in Low. lia.
     + exists old. split; [exact (Read _ _ Seen)|now rewrite <- Flag].
     + contradiction (Foreign _ Low Index).
   - contradiction (Foreign _ Low Index).

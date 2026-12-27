@@ -72,6 +72,8 @@ Inductive changed : value -> bool -> value -> Prop :=
 
 Definition constructor_root {watch : monitor} (p : place) :=
   match watch with AfterPlacement base => base <= root p | _ => True end.
+Definition constructor_place {watch : monitor} (p : place) :=
+  constructor_root p /\ O.whole p.
 
 (* An exchange argument is a subscript result. Keep the final path
    component on both writes, also when the first changed the heap. *)
@@ -85,7 +87,7 @@ Definition swap_target {review : traversal} p :=
 
 Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
 | Container : forall p w, container_value w -> store_site fresh true p w
-| MemberInit : forall p f w, constructor_root p -> store_site fresh false (NativeCxxValue.member p f) w
+| MemberInit : forall p f w, constructor_place p -> store_site fresh false (NativeCxxValue.member p f) w
 | Replacing : forall b p old w, sampled fresh p old -> changed old b w -> store_site fresh b p w
 | Second : forall q x, pending_exchange fresh q x -> swap_target q -> store_site fresh (negb (is_scalar x)) q x.
 
@@ -146,9 +148,14 @@ Definition inspecting_exit (P Q : Prop) := if exits then P /\ Q else Q.
 Lemma exit_rest : forall P Q, inspecting_exit P Q -> Q.
 Proof. unfold inspecting_exit. intros P Q. destruct exits; [apply proj2|auto]. Qed.
 
+(* This check distinguishes ordinary parameters from the cells that
+   invoke a marked constructor immediately after Begin. *)
+Definition unmarked_start c :=
+  match c with Invoke j _ _ => begins j = false | _ => True end.
+
 Definition at_install K v k a (P : Prop) :=
   match watch, review with
-  | AfterPlacement _, TraceExchange home => P /\ (container_value v -> home a)
+  | AfterPlacement _, TraceExchange home => P /\ (container_value v -> unmarked_start (k (at_cell a)) -> home a)
   | BeforeEvidence, TraceAt seen _ _ => P /\ exists s, seen (Running (Begin v k) K s) /\ a = next s
   | _,_ => P end.
 Lemma install_rest : forall K v k a P, at_install K v k a P -> P.
@@ -285,7 +292,8 @@ Definition reviewed_at x :=
         fetch (memory s) p = Some v -> scoped K (loaded p v) (k v)
   | AfterPlacement _, TraceExchange home =>
       clear_at x /\
-      (forall v k K s, x = Running (Begin v k) K s -> container_value v -> home (next s)) /\
+      (forall v k K s, x = Running (Begin v k) K s -> container_value v ->
+        unmarked_start (k (at_cell (next s))) -> home (next s)) /\
       (forall a k K s v, x = Running (Load (at_cell a) k) K s ->
         home a -> fetch (memory s) (at_cell a) = Some v -> container_value v)
   | _,_ => if picking then avoiding x else clear_at x end.

@@ -172,7 +172,7 @@ Definition pieces (f : func) :=
      let sc := scope_of f in
      defaults_scope sc (fn_defaults f) /\ block_scope sc body /\
      (String.eqb (fn_name f) (fn_class f ++ "::constructor")%string = true ->
-      forall env this, constructor_root this -> linked env -> respects (run_init sc env this (fn_inits f) (fields_of_class kernel_names (fn_class f))))
+      forall env this, constructor_place this -> linked env -> respects (run_init sc env this (fn_inits f) (fields_of_class kernel_names (fn_class f))))
   end.
 
 Lemma defaulted_scope : forall f args, fn_body f = None -> forall code,
@@ -191,10 +191,10 @@ Lemma guarded_scope : forall A (b : bool) (p : L.prog A), respects p ->
 Proof. intros A [] p P; [apply quiet_scope|]; exact P. Qed.
 
 Lemma constructor_cell : forall A v (body : place -> L.prog A),
-  (forall p, constructor_root p -> respects (body p)) -> respects (L.with_cell v body).
+  (forall p, constructor_place p -> respects (body p)) -> respects (L.with_cell v body).
 Proof.
   intros A v body Body K k Ret a InitAt. apply fresh_scope. apply Body.
-  - apply install_rest in InitAt. destruct watch; try exact I. exact InitAt.
+  - apply install_rest in InitAt. split; [destruct watch; try exact I; exact InitAt|reflexivity].
   - intro. apply Ret.
 Qed.
 

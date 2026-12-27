@@ -17,6 +17,76 @@ Module Text := NativeUnrSource.
 Module Sw := NativeUnrBufferSwap.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
+Lemma ordinary_call_head : forall sc env k,
+  unmarked_start (evaluated sc env (ECall (EFunction 503) [EId "annotation" []]) k).
+Proof.
+  intros *.
+  assert (Safe : forall code, mark_begins marks (variant (mk_limit marks) 503 code) = false).
+  { intros code. pose proof (@variant_number with_closures unobserved 503 code eq_refl) as Q.
+    unfold call_number in Q. repeat (apply andb_prop in Q as [Q _]).
+    unfold ordinary in Q. rewrite Bool.negb_true_iff, orb_false_iff in Q. exact (proj1 Q). }
+  cbn [evaluated Text.eval Text.roles_in].
+  unfold L.operands. destruct (_ && _); [destruct (existsb _ _); [destruct (Nat.leb _ _)|]|];
+    try exact I.
+  all: unfold Text.drops_self; destruct (assoc "annotation" env) as [[| | | |]|] eqn:Link;
+    cbn [L.in_turn L.act L.sequel Text.call Text.variable_named L.done Text.operand_of];
+    try rewrite Link; try exact I; try apply Safe.
+  all: unfold Text.variable_named; rewrite Link;
+    repeat match goal with
+    | |- context [if ?c then _ else _] => destruct c
+    | |- context [match ?c with _ => _ end] => destruct c
+    end; first [exact I|apply Safe].
+Qed.
+
+Definition first_argument := EIndex (EId "operands" []) (EInt 0 SufNone).
+Lemma index_head : forall sc env a k,
+  assoc "operands" env = Some (LObj Sw.term_vector (at_cell a)) ->
+  unmarked_start (evaluated sc env (ECall (EFunction 304) [first_argument;EId "type" []]) k).
+Proof.
+  intros * Binding. destruct (ordinary_operands sc env) as [Plain Untabled].
+  cbn [evaluated Text.eval Text.roles_in first_argument]. rewrite Plain,Untabled.
+  unfold L.operands. destruct (_ && _); [destruct (existsb _ _); [destruct (Nat.leb _ _)|]|];
+    try exact I.
+  all: cbn [Text.drops_self L.in_turn L.act L.sequel Text.operand_of];
+    unfold Text.variable_named; rewrite Binding; exact I.
+Qed.
+Definition entry_prefix j :=
+  match kernel_function j with
+  | Some f => match fn_body f with
+    | Some body =>
+      (exists tail, body = SBlock (SSeq (SDecl (TyConst TyAuto) "lhs"
+        (IEq (ECall (EFunction 304) [first_argument;EId "type" []]))) tail)) \/
+      exists b c yes no tail, body = SBlock (SSeq (SIf false SSkip
+        (CExpr (EBin BLogOr (EBin BLogOr
+          (EUn UNot (ECall (EFunction 503) [EId "annotation" []])) b) c)) yes no) tail)
+    | None => False end
+  | None => False end.
+
+Lemma prefixes : entry_prefix 305 /\ entry_prefix 367.
+Proof.
+  split; vm_compute.
+  - left. eexists. reflexivity.
+  - right. do 5 eexists. reflexivity.
+Qed.
+
+Lemma body_head : forall j f body kind env a k,
+  (j = 305%positive \/ j = 367%positive) ->
+  kernel_function j = Some f -> fn_body f = Some body ->
+  unmarked_start (Text.body_in kernel_names kernel_global kernel_layout kernel_tables marks
+    (scope_of f) kind body (("operands", LObj Sw.term_vector (at_cell a))::env) k).
+Proof.
+  intros * Site Found Body.
+  assert (Prefix : entry_prefix j).
+  { destruct Site as [->| ->]; [exact (proj1 prefixes)|exact (proj2 prefixes)]. }
+  unfold entry_prefix in Prefix. rewrite Found, Body in Prefix.
+  destruct Prefix as [[tail ->]|(b & c & yes & no & tail & ->)].
+  - unfold Text.body_in. cbn [Text.exec_stmt L.then_ L.sequel].
+    destruct (local_type _ _ _ _) as [t|]; [|exact I].
+    apply index_head with a. reflexivity.
+  - unfold Text.body_in. cbn [Text.exec_stmt Text.test L.then_ L.sequel].
+    apply ordinary_call_head.
+Qed.
+
 Section ByValue.
 Variables (home : nat -> Prop) (base : nat).
 Local Instance focus : traversal := TraceExchange home.
@@ -103,11 +173,12 @@ Qed.
 
 Lemma vector_binding : forall A layout sc code env r (body : links -> L.prog A),
   linked env -> resolved kernel_names sc Sw.operand_type = Some Sw.term_vector ->
+  (forall a k, unmarked_start (body (("operands",LObj Sw.term_vector (at_cell a))::env) k)) ->
   (forall a, home a -> linked (("operands", LObj Sw.term_vector (at_cell a)) :: env) ->
     respects (body (("operands",LObj Sw.term_vector (at_cell a))::env))) ->
   respects (Text.declare_handed kernel_names layout marks sc code Sw.operand_type "operands" r env body).
 Proof.
-  intros * Links Ty Body.
+  intros * Links Ty Plain Body.
   assert (Hand : Text.declare_handed kernel_names layout marks sc code Sw.operand_type "operands" r env body =
     L.sequel (L.into layout Sw.term_vector r) (fun v =>
       L.with_cell v (fun p => body (("operands", LObj Sw.term_vector p)::env)))).
@@ -117,7 +188,7 @@ Proof.
     L.sequel (L.obtain r) (L.initialize layout Sw.term_vector)) by (destruct r; reflexivity).
   rewrite Into. unfold L.sequel. apply obtain_scope. intro v.
   apply initialized_vector. intros w Tag a InitAt. apply fresh_scope, Body.
-  - exact (proj2 InitAt Tag).
+  - exact (proj2 InitAt Tag (Plain _ _)).
   - apply linked_cons; [exact Links|exact I].
   - intro. apply Ret.
 Qed.
@@ -157,7 +228,8 @@ Proof.
     destruct rs as [|r' rs]; [apply fault_scope|].
     apply handed_scope. intros ys Second.
     destruct rs as [|z rs]; [apply fault_scope|]. rewrite Name,T.
-    apply vector_binding; [exact (Second (First linked_empty))|exact TypeOf|].
+    apply vector_binding; [exact (Second (First linked_empty))|exact TypeOf| |].
+    { intros a k. destruct rs; [exact (body_head _ _ _ _ _ _ _ Site Found Body)|exact I]. }
     intros a Home Env. destruct rs; [|apply fault_scope].
     refine (NativeUnrBufferExchangeBody.exchange_body_scope j f body kind _ a
       Site Found Body Pass Env eq_refl _).

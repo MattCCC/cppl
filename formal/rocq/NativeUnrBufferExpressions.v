@@ -248,7 +248,7 @@ Qed.
 Definition field_ok inits f :=
   init_ok (match assoc (fld_name f) inits with Some i => i | None => fld_init f end).
 
-Lemma fields_scope : forall sc env this inits fs, constructor_root this ->
+Lemma fields_scope : forall sc env this inits fs, constructor_place this ->
   linked env -> forallb (field_ok inits) fs = true ->
   respects (Text.init_members kernel_names kernel_global kernel_layout kernel_tables marks sc env this inits fs).
 Proof.
