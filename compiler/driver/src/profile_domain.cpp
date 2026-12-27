@@ -14,6 +14,8 @@
 #include "cppl/source/location.hpp"
 #include "library_specification.hpp"
 #include "profile_artifacts.hpp"
+#include "profile_inputs.hpp"
+#include "resource_contracts.hpp"
 #include "resource_gate.hpp"
 #include "resource_implicit.hpp"
 #include "target.hpp"

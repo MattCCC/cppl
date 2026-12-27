@@ -19,6 +19,7 @@
 #include "cppl/source/location.hpp"
 #include "evidence_io.hpp"
 #include "resource_capture.hpp"
+#include "resource_contracts.hpp"
 #include "resource_implicit.hpp"
 #include "resource_isolation.hpp"
 #include "resource_meet_facts.hpp"
@@ -455,9 +456,9 @@ class Unit {
                     continue;
                 }
                 for (const std::size_t callee : calls_[index]) {
-                    if (refused_[callee]) {
+                    if (const auto& reason = refused_[callee]) {
                         refused_[index] =
-                            "it calls '" + functions_[callee].name + "', which is not covered: " + *refused_[callee];
+                            "it calls '" + functions_[callee].name + "', which is not covered: " + *reason;
                         rules_[index] = rules_[callee];
                         changed = true;
                         break;
@@ -624,8 +625,9 @@ class Unit {
         std::vector<RuntimeJudgment> outcome;
         outcome.reserve(refused_.size());
         for (std::size_t index = 0; index < refused_.size(); ++index) {
-            outcome.push_back(refused_[index] ? RuntimeJudgment{std::unexpected(*refused_[index]), rules_[index]}
-                                              : RuntimeJudgment{Result(), {}});
+            const auto& reason = refused_[index];
+            outcome.push_back(reason ? RuntimeJudgment{std::unexpected(*reason), rules_[index]}
+                                     : RuntimeJudgment{Result(), {}});
         }
         return outcome;
     }

@@ -39,6 +39,7 @@ std::expected<std::vector<Clause>, std::string> verified_clauses(const vir::Func
     if (!function.contract.has_value()) {
         return clauses;
     }
+    clauses.reserve(function.contract->capabilities.size());
     for (const vir::Capability& capability : function.contract->capabilities) {
         if (capability.origin != vir::CapabilityOrigin::Contract ||
             capability.place.root.kind != vir::PlaceRoot::Kind::Parameter || !capability.place.path.empty()) {
@@ -55,6 +56,7 @@ std::expected<std::vector<Clause>, std::string> verified_clauses(const vir::Func
 // order the declaration writes them in.
 std::vector<Clause> stated_clauses(const clangbridge::StatedResourceContract& stated) {
     std::vector<Clause> clauses;
+    clauses.reserve(stated.clauses.size());
     for (const clangbridge::StatedResourceClause& clause : stated.clauses) {
         clauses.emplace_back(clause.parameter, clause.writable, clause.sized, clause.nullable);
     }
@@ -102,7 +104,9 @@ std::expected<resource::Summary, std::string> derive(const clangbridge::Function
         contract.logical_result = kernel::Type{*stated.result};
     }
     for (const clangbridge::StatedResourceClause& stated_clause : stated.clauses) {
-        if (stated_clause.parameter >= position.size() || !position[stated_clause.parameter].has_value()) {
+        const auto pointer =
+            stated_clause.parameter < position.size() ? position[stated_clause.parameter] : std::nullopt;
+        if (!pointer) {
             return std::unexpected("its contract states a capability of a parameter that is not a pointer, which "
                                    "the resource program does not model yet (SPEC.md MEM-059)");
         }
@@ -113,7 +117,7 @@ std::expected<resource::Summary, std::string> derive(const clangbridge::Function
         obligations::ResourceClause clause;
         clause.kind = stated_clause.writable ? obligations::ResourceClauseKind::Writable
                                              : obligations::ResourceClauseKind::Readable;
-        clause.pointers = {obligations::ResourcePointer{false, *position[stated_clause.parameter]}};
+        clause.pointers = {obligations::ResourcePointer{false, *pointer}};
         clause.guarded = stated_clause.nullable;
         clause.location = stated.definition;
         // A capability of C++L is stated for the call (VERIFIED-036,

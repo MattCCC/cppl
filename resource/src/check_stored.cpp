@@ -183,6 +183,9 @@ class StoredRule {
         if (stored.opened) {
             return read_open(operation.target, *stored.opened);
         }
+        if (!stored.owns) {
+            return fail(kOwned, "a closed stored leaf lacks its ownership description");
+        }
         if (auto good = overwrite_pointer(left_, operation.target); !good) {
             return good;
         }
@@ -311,13 +314,14 @@ Checked<NodeDerivation> derive_stored(const FunctionFacts& facts, std::uint32_t 
 }
 
 Checked<void> close_stored(ResourceState& state, const Close& step, std::vector<kernel::Proposition>& owed) {
-    if (step.stored >= state.stored.size() || !state.stored[step.stored].opened) {
+    const auto opened = step.stored < state.stored.size() ? state.stored[step.stored].opened : std::nullopt;
+    if (!opened) {
         return refuse(kOwned, "closes no stored leaf, or one already closed");
     }
     if (!ownership_well_formed(step.owns)) {
         return refuse(kOwned, "a stored leaf owns whole live elements of a dynamic release form, or nothing");
     }
-    const PointerVar opener = *state.stored[step.stored].opened;
+    const PointerVar opener = *opened;
     if (std::any_of(state.guarded.begin(), state.guarded.end(),
                     [&](const Guarded& guarded) { return guarded.pointer == opener; })) {
         return refuse(kOwned, "a stored leaf closes only once the pointer it holds is tested for null");

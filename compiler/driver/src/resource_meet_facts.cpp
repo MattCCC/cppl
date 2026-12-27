@@ -35,16 +35,17 @@ std::uint32_t route_source(const resource::Function& function, std::uint32_t nod
             return node;
         }
         std::optional<std::uint32_t> before;
-        std::size_t count = 0;
         for (std::uint32_t index = 0; index < function.nodes.size(); ++index) {
             for (const resource::Edge& edge : function.nodes[index].edges) {
                 if (edge.target == node) {
+                    if (before) {
+                        return node;
+                    }
                     before = index;
-                    ++count;
                 }
             }
         }
-        if (count != 1) {
+        if (!before) {
             return node;
         }
         node = *before;

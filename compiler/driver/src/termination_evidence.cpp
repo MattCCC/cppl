@@ -211,7 +211,7 @@ bool has_precondition(const obligations::ContractVerification& contract, const v
 // none is established.
 std::expected<std::vector<source::SourceLocation>, std::string> measured_loops(
     const obligations::Program& program, const std::vector<obligations::ObligationResult>& results,
-    const obligations::ContractVerification& contract, const vir::Function& function) {
+    const obligations::ContractVerification& contract, const vir::Expr& body) {
     std::vector<std::size_t> owed;
     if (contract.partial) {
         for (const obligations::VerificationCondition& condition : contract.conditions) {
@@ -230,7 +230,7 @@ std::expected<std::vector<source::SourceLocation>, std::string> measured_loops(
                                    source::describe(results[index].obligation.range.begin) + " is not PROVEN outright");
         }
     }
-    const std::optional<std::vector<const vir::Expr*>> loops = loops_in(*function.returned_value);
+    const std::optional<std::vector<const vir::Expr*>> loops = loops_in(body);
     if (!loops) {
         return std::unexpected(std::string("its verified body is too large to search for its loops"));
     }
@@ -332,7 +332,7 @@ clangbridge::TerminationEvidences termination_evidence(const obligations::Progra
             evidence.refusal = partial_because(program, contract);
         } else if (!claim->second.second.empty()) {
             evidence.refusal = claim->second.second;
-        } else if (auto loops = measured_loops(program, results, contract, *function); !loops) {
+        } else if (auto loops = measured_loops(program, results, contract, *function->returned_value); !loops) {
             evidence.refusal = std::move(loops.error());
         } else {
             evidence.loops = std::move(*loops);
