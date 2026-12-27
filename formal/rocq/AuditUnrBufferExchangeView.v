@@ -1,0 +1,12 @@
+From CppL Require NativeUnrBufferExchangeView.
+Print Assumptions NativeUnrBufferExchangeView.strict_update
+  NativeUnrBufferExchangeView.owner_lost
+  NativeUnrBufferExchangeView.projection_failure
+  NativeUnrBufferExchangeView.exchange_failure
+  NativeUnrBufferExchangeView.indexed_field_failure
+  NativeUnrBufferExchangeView.installation_lookup
+  NativeUnrBufferExchangeView.begin_or_parameter
+  NativeUnrBufferExchangeView.no_vector_argument
+  NativeUnrBufferExchangeView.vector_allocation
+  NativeUnrBufferExchangeView.prior_replacement
+  NativeUnrBufferExchangeView.captured_effect.
