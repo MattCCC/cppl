@@ -12,7 +12,7 @@ From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeC
   NativeCxxOperands NativeCxxOrder NativeCxxSemantics NativeUnrMachine NativeUnrRealize NativeUnrOrder NativeUnrNesting
   NativeUnrWithin.
 From CppL Require NativeUnrLibrary NativeUnrSource.
-Import ListNotations.
+Import ListNotations NativeUnrNesting.Walk.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
@@ -62,7 +62,7 @@ Lemma realizes_arrange : forall A (m : exec A) (p : nat -> L.prog A), (forall n,
   realizes m (fun c => Arrange (fun n => p n c)).
 Proof.
   intros A m p M s. pose proof (fun n => M n s) as Ms. destruct (m near s) as [[t a|t e| |]|]; try exact I; intros c K.
-  - eapply within_each; [apply lasting_any | cbn [nesting]; lia | intros pick; reflexivity | intros pick; exact (Ms pick c K)].
-  - eapply within_each; [apply paid_lasting | cbn [nesting]; lia | intros pick; reflexivity | intros pick; exact (Ms pick c K)].
+  - eapply within_each; [apply lasting_any | fits_room | intros pick; reflexivity | intros pick; exact (Ms pick c K)].
+  - eapply within_each; [apply paid_lasting | fits_room | intros pick; reflexivity | intros pick; exact (Ms pick c K)].
 Qed.
 End Agree.

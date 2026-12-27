@@ -74,23 +74,40 @@ Proof.
     repeat match type of C with match ?x with _ => _ end => destruct x end; try contradiction; reflexivity.
 Qed.
 
+End Nesting.
+
+(* The same proof also carries a local requirement on the intermediate
+   configurations. This lets a client inspect the snapshots where a merge
+   occurs, without changing the stack measure or the machine's steps. *)
+Module Walk.
+Section Checked.
+Variable E : platform.
+Variable enter : positive -> list rv -> command.
+Variable open : lambda -> list rv -> command.
+Local Abbreviation step := (NativeUnrMachine.step E enter open).
+Local Abbreviation runs := (NativeUnrMachine.runs E enter open).
+Local Abbreviation leads := (NativeUnrMachine.leads E enter open).
+
+Variable room : nat -> config -> Prop.
+
 (* Every run from x gets to y, what it did until then meets P, and every
-   configuration it passed before y nests at most b calls. *)
+   configuration it passed before y meets the requirement at bound b. *)
 Inductive within (b : nat) : (list event -> Prop) -> config -> config -> Prop :=
 | Reached (P : list event -> Prop) x : P [] -> within b P x x
-| Further (P : list event -> Prop) x y : nesting x <= b -> (exists pick e z, step pick x = Some (e, z)) ->
+| Further (P : list event -> Prop) x y : room b x -> (exists pick e z, step pick x = Some (e, z)) ->
     (forall pick e z, step pick x = Some (e, z) -> within b (fun es => P (e :: es)) z y) -> within b P x y.
 Definition stays (b : nat) : config -> config -> Prop := within b (fun _ => True).
 
-(* It is a run of `leads`, and a larger bound holds of it too. *)
+(* Forget the intermediate condition or enlarge the bound. *)
 Lemma within_leads : forall b P x y, within b P x y -> leads P x y.
 Proof.
   intros b P x y W. induction W as [P x H|P x y _ Go _ IH]; [constructor; exact H|]. apply Onward; [exact Go | exact IH].
 Qed.
+Hypothesis larger : forall b b' x, b <= b' -> room b x -> room b' x.
 Lemma within_more : forall b P x y, within b P x y -> forall b', b <= b' -> within b' P x y.
 Proof.
   intros b P x y W. induction W as [P x H|P x y Le Go _ IH]; intros b' L; [constructor; exact H|].
-  apply Further; [lia | exact Go|]. intros pick e z S. exact (IH pick e z S b' L).
+  apply Further; [eapply larger; eassumption | exact Go|]. intros pick e z S. exact (IH pick e z S b' L).
 Qed.
 Lemma within_weaken : forall b P x y, within b P x y -> forall Q : list event -> Prop, (forall es, P es -> Q es) -> within b Q x y.
 Proof.
@@ -105,23 +122,23 @@ Proof.
   - apply Further; [exact Le | exact Go|]. intros pick e w S. apply (IH pick e w S _ _ _ M). intros es fs. exact (J (e :: es) fs).
 Qed.
 (* A step that is the same whatever is picked. *)
-Lemma within_next : forall b P x e y z, nesting x <= b -> (forall pick, step pick x = Some (e, y)) ->
+Lemma within_next : forall b P x e y z, room b x -> (forall pick, step pick x = Some (e, y)) ->
   within b (fun es => P (e :: es)) y z -> within b P x z.
 Proof.
   intros b P x e y z Le S W. apply Further; [exact Le | exists 0, e, y; apply S|]. intros pick a w T. rewrite S in T.
   injection T as <- <-. exact W.
 Qed.
-Lemma within_one : forall b (P : list event -> Prop) x e y, nesting x <= b -> (forall pick, step pick x = Some (e, y)) -> P [e] ->
+Lemma within_one : forall b (P : list event -> Prop) x e y, room b x -> (forall pick, step pick x = Some (e, y)) -> P [e] ->
   within b P x y.
 Proof. intros b P x e y Le S H. apply (within_next b P x e y y Le S). constructor. exact H. Qed.
-Lemma within_step : forall b P x e y z, lasting P -> nesting x <= b -> (forall pick, step pick x = Some (e, y)) ->
+Lemma within_step : forall b P x e y z, lasting P -> room b x -> (forall pick, step pick x = Some (e, y)) ->
   within b P y z -> within b P x z.
 Proof.
   intros b P x e y z L Le S W. apply (within_next b P x e y z Le S). apply (within_weaken _ _ _ _ W). intros es H.
   pose proof (L [e] es [] H) as G. rewrite app_nil_r in G. exact G.
 Qed.
 (* A step to where the pick says. *)
-Lemma within_each : forall b P x e (y : nat -> config) z, lasting P -> nesting x <= b ->
+Lemma within_each : forall b P x e (y : nat -> config) z, lasting P -> room b x ->
   (forall pick, step pick x = Some (e, y pick)) -> (forall pick, within b P (y pick) z) -> within b P x z.
 Proof.
   intros b P x e y z L Le S W. apply Further; [exact Le | exists 0, e, (y 0); apply S|]. intros pick a w T. rewrite S in T.
@@ -137,19 +154,18 @@ Lemma within_behind : forall b P x y z, lasting P -> within b P x y -> stays b y
 Proof. intros b P x y z L W C. apply (within_trans _ _ _ _ W _ _ _ C). intros es fs H _. exact (L [] es fs H). Qed.
 Lemma within_stays : forall b P x y, within b P x y -> stays b x y.
 Proof. intros b P x y W. apply (within_weaken _ _ _ _ W). intros es _. exact I. Qed.
-Lemma stays_one : forall b x e y, nesting x <= b -> (forall pick, step pick x = Some (e, y)) -> stays b x y.
+Lemma stays_one : forall b x e y, room b x -> (forall pick, step pick x = Some (e, y)) -> stays b x y.
 Proof. intros b x e y Le S. exact (within_one b _ x e y Le S I). Qed.
-Lemma stays_step : forall b x e y z, nesting x <= b -> (forall pick, step pick x = Some (e, y)) -> stays b y z -> stays b x z.
+Lemma stays_step : forall b x e y z, room b x -> (forall pick, step pick x = Some (e, y)) -> stays b y z -> stays b x z.
 Proof. intros b x e y z. exact (within_step b _ x e y z lasting_any). Qed.
 Lemma stays_trans : forall b x y z, stays b x y -> stays b y z -> stays b x z.
 Proof. intros b x y z. exact (within_before b _ x y z lasting_any). Qed.
 
-(* Where every run from x ends within b, every configuration of every run from
-   x nests at most b calls: no run from x needs more calls waiting. *)
-Theorem within_along : forall b P x o, within b P x (Stopped o) -> forall es z, runs x es z -> nesting z <= b.
+Hypothesis terminal : forall b o, room b (Stopped o).
+Theorem within_along : forall b P x o, within b P x (Stopped o) -> forall es z, runs x es z -> room b z.
 Proof.
   intros b P x o W es z R. revert P W. induction R as [x|pick x e y es z S R IH]; intros P W.
-  - inversion W as [Q w H|Q w v Le Go All]; subst; [cbn [nesting]; lia | exact Le].
+  - inversion W as [Q w H|Q w v Le Go All]; subst; [apply terminal | exact Le].
   - inversion W as [Q w H|Q w v Le Go All]; subst; [discriminate S|]. exact (IH _ (All _ _ _ S)).
 Qed.
 (* And it is still within b from wherever a run has got to. *)
@@ -162,10 +178,45 @@ Qed.
 
 (* The other way about: a run of `leads` on which a bound is kept is within
    it. So the clause can be added to a run that is already known to end. *)
-Theorem leads_within : forall b P x y, leads P x y -> (forall es z, runs x es z -> nesting z <= b) -> within b P x y.
+Theorem leads_within : forall b P x y, leads P x y -> (forall es z, runs x es z -> room b z) -> within b P x y.
 Proof.
   intros b P x y L. induction L as [P x H|P x y Go _ IH]; intros All; [constructor; exact H|].
   apply Further; [exact (All [] x (Rest _ _ _ x)) | exact Go|]. intros pick e z S. apply (IH pick e z S).
   intros es w R. exact (All (e :: es) w (Next _ _ _ pick x e z es w S R)).
 Qed.
-End Nesting.
+End Checked.
+End Walk.
+
+(* The original stack bound alone. *)
+Definition bound (b : nat) (x : config) := nesting x <= b.
+Lemma inc_bound : forall b b' x, b <= b' -> bound b x -> bound b' x.
+Proof. unfold bound. intros. lia. Qed.
+Lemma stop_bound : forall b o, bound b (Stopped o).
+Proof. intros. unfold bound. cbn [nesting]. lia. Qed.
+Section Bound.
+Variable E : platform.
+Variable enter : positive -> list rv -> command.
+Variable open : lambda -> list rv -> command.
+
+Definition within := Walk.within E enter open bound.
+Definition Reached := Walk.Reached E enter open bound.
+Definition Further := Walk.Further E enter open bound.
+Definition stays := Walk.stays E enter open bound.
+Definition within_leads := Walk.within_leads E enter open bound.
+Definition within_more := Walk.within_more E enter open bound inc_bound.
+Definition within_weaken := Walk.within_weaken E enter open bound.
+Definition within_trans := Walk.within_trans E enter open bound.
+Definition within_next := Walk.within_next E enter open bound.
+Definition within_one := Walk.within_one E enter open bound.
+Definition within_step := Walk.within_step E enter open bound.
+Definition within_each := Walk.within_each E enter open bound.
+Definition within_before := Walk.within_before E enter open bound.
+Definition within_behind := Walk.within_behind E enter open bound.
+Definition within_stays := Walk.within_stays E enter open bound.
+Definition stays_one := Walk.stays_one E enter open bound.
+Definition stays_step := Walk.stays_step E enter open bound.
+Definition stays_trans := Walk.stays_trans E enter open bound.
+Definition within_along := Walk.within_along E enter open bound stop_bound.
+Definition within_onward := Walk.within_onward E enter open bound.
+Definition leads_within := Walk.leads_within E enter open bound.
+End Bound.

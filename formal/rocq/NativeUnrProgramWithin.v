@@ -27,7 +27,7 @@ From CppL Require NativeUnrLibrary NativeUnrMarks NativeUnrSource NativeUnrOrder
 Module Base := NativeUnrProgram.
 Module Marks := NativeUnrMarks.
 Module Order := NativeUnrOrder.
-Import ListNotations.
+Import ListNotations NativeUnrNesting.Walk.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
@@ -511,10 +511,10 @@ Proof.
   unfold watched, chain, store_now. rewrite Z. cbn [places_named]. unfold ret at 1, steady. cbn [without].
   specialize (M s). destruct (act u near s) as [[t a|t e| |]|]; try exact I.
   - destruct (heap_same (memory t) (memory s)) eqn:H; [|exact I]. intros k K.
-    eapply stays_step; [cbn [nesting]; lia | intros pick; reflexivity |].
+    eapply stays_step; [fits_room | intros pick; reflexivity |].
     eapply stays_trans; [exact (M (fun r => Unchanged (memory s) (k r)) K)|].
-    eapply stays_one; [cbn [nesting]; lia | intros pick; cbn [step perform]; rewrite H; reflexivity].
-  - intros k K. eapply within_step; [apply paid_lasting | cbn [nesting]; lia | intros pick; reflexivity | exact (M (fun r => Unchanged (memory s) (k r)) K)].
+    eapply stays_one; [fits_room | intros pick; cbn [step perform]; rewrite H; reflexivity].
+  - intros k K. eapply within_step; [apply paid_lasting | fits_room | intros pick; reflexivity | exact (M (fun r => Unchanged (memory s) (k r)) K)].
 Qed.
 Lemma realizes_operator : forall calls u v, same_operand u v -> spent u = [] ->
   same_operand (operator_operand calls u) (L.operator_operand calls v).
@@ -567,8 +567,8 @@ Proof.
       destruct (gathered (List.length us) 0 got) as [rs|] eqn:G; [|apply realizes_undefined]. apply Sp. symmetry. exact (gathered_length _ _ _ _ G). }
     specialize (R (State (memory s) (Datatypes.S (next s)))).
     destruct (in_any_order _ us _ near _) as [[t a|t e| |]|]; try exact I; intros q K0.
-    + eapply stays_step; [cbn [nesting]; lia | intros pick; reflexivity | exact (R q K0)].
-    + eapply within_step; [apply paid_lasting | cbn [nesting]; lia | intros pick; reflexivity | exact (R q K0)].
+    + eapply stays_step; [fits_room | intros pick; reflexivity | exact (R q K0)].
+    + eapply within_step; [apply paid_lasting | fits_room | intros pick; reflexivity | exact (R q K0)].
   - assert (NoTrial : forall s, nth_error (trials b us) (turn evaluator (next s)) = None).
     { intros s. apply nth_error_None. pose proof (few_trials _ two b us [] false). pose proof (skips (next s)). unfold trials. lia. }
     destruct b; cbn [negb].

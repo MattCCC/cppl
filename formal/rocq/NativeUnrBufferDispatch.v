@@ -235,6 +235,7 @@ Lemma merge_scope : forall less a b out, (forall p q, respects (less p q)) ->
 Proof.
   intros less a b out C. unfold L.merge.
   scope_steps ltac:(fun _ => lazymatch goal with
+    | |- respects (L.inspect_range _ _ _) => intros ? ? H; exact (fun _ => H tt)
     | |- respects (L.merged _ _ _ _ _ _ _ _) => apply merged_scope; exact C
     | |- respects (L.push_all _ _) => apply push_all_scope
     end).

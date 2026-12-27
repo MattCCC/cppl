@@ -97,8 +97,10 @@ Lemma protect_choose : forall K k, (forall v, safe K (k v)) -> safe K (Choose k)
 Proof. intros * Next. ordinary. injection Step as _ <-. apply Next. Qed.
 Lemma protect_arrange : forall K k, (forall v, safe K (k v)) -> safe K (Arrange k).
 Proof. intros * Next. ordinary. injection Step as _ <-. apply Next. Qed.
-Lemma protect_remember : forall K k, (forall M, safe K (k M)) -> safe K (Remember k).
+Lemma protect_inspect : forall K k ask, (forall M, safe K (k M)) -> safe K (NativeUnrMachine.Inspect k ask).
 Proof. intros * Next. ordinary. injection Step as _ <-. apply Next. Qed.
+Lemma protect_remember : forall K k, (forall M, safe K (k M)) -> safe K (Remember k).
+Proof. intros. apply protect_inspect. assumption. Qed.
 Lemma protect_unchanged : forall K M k, safe K k -> safe K (Unchanged M k).
 Proof.
   intros * Next. ordinary. match type of Step with (if ?b then _ else _) = _ => destruct b end; injection Step as _ <-; [apply Next|apply no_stop].

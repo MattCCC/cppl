@@ -10,7 +10,7 @@ Print Assumptions NativeUnrNesting.leads_within.
 Print Assumptions NativeUnrWithin.realizes_bounded.
 Print Assumptions NativeUnrWithin.realizes_entered.
 Print Assumptions NativeUnrWithin.realizes_unrolled.
-Print Assumptions NativeUnrWithin.bounded_call.
+Print Assumptions NativeUnrWithin.checked_call NativeUnrWithin.bounded_call.
 Print Assumptions NativeUnrOrderWithin.realizes_any_order.
 Print Assumptions NativeUnrOrderWithin.realizes_arrange.
 Print Assumptions NativeUnrTurns.alike_unrolled.

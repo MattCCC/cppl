@@ -47,8 +47,10 @@ Inductive command : Type :=
 | Choose (k : nat -> command)
 (* An order the platform is not asked for: that of the pick. *)
 | Arrange (k : nat -> command)
-(* An operand of a built-in operator must not change what the other reads. *)
-| Remember (k : list (nat * cell) -> command)
+(* A snapshot and the pair comparisons required there, if any. Their
+   answers are a condition on the step. The comparisons are not performed on
+   the live store or entered on the call stack. *)
+| Inspect (k : list (nat * cell) -> command) (ask : nat -> nat -> option command)
 | Unchanged (M : list (nat * cell)) (k : command)
 (* Scopes: an object with automatic storage, and the others by their frame. *)
 | Begin (v : value) (k : place -> command)
@@ -71,6 +73,9 @@ with frame : Type :=
 | Unwinding (e : exception_kind)                       (* the exception it is run for *)
 | Turns (turn : command) (k : control -> command)
 | Caller (k : rv -> command).
+
+(* An operand of a built-in operator must not change what the other reads. *)
+Definition Remember (k : list (nat * cell) -> command) := Inspect k (fun _ _ => None).
 
 Inductive config : Type :=
 | Running (c : command) (K : list frame) (s : state)
@@ -126,7 +131,7 @@ Definition perform (pick : nat) (c : command) (K : list frame) (s : state) : eve
   | Issue k => (Tick, Running (k (next s)) K (tick s))
   | Choose k => (Tick, Running (k (turn E (next s))) K (tick s))
   | Arrange k => (Action Control, Running (k pick) K s)
-  | Remember k => (Action Access, Running (k (memory s)) K s)
+  | Inspect k _ => (Action Access, Running (k (memory s)) K s)
   | Unchanged M k => if heap_same (memory s) M then (Action Access, Running k K s) else wrong Access
   | Begin v k => (BeginCell v, Running (k (at_cell (next s))) (Automatic (next s) :: K) (born v s))
   | Enter f k => (Action Control, Running k (f :: K) s)

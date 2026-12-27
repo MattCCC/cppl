@@ -427,8 +427,46 @@ Proof.
   intros A t m p T M s. destruct (NativeCxxSortedMerge.after_test _ t m near s T) as [[_ E]|[[_ E]|[[_ E]|[_ E]]]]; rewrite E;
     [apply M | exact I | exact I | exact I].
 Qed.
-(* The evaluator's merge tests its ranges first and the machine's does not:
-   where the test fails nothing is said of the machine. *)
+(* The check reads no oracle. Every run of the pair comparison in the
+   snapshot must end, and must return false or report a storage refusal
+   caused by one of its own requests. The comparison's final store, picks
+   and events are private to the check. *)
+Definition permissible (es : list event) (o : outcome state rv) :=
+  match o with
+  | Returned _ r => r = RVal (VBool false)
+  | Raised _ e => storage_failure e = true /\ caused platform_ es e
+  | _ => False
+  end.
+(* A comparator can itself run a merge. Every inspection on such a run
+   must pass too, by a strictly smaller derivation. *)
+Inductive passes : state -> command -> Prop :=
+| Pass s c :
+    Acc (fun y x => exists pick e, step platform_ enter open pick x = Some (e, y)) (Running c [] s) ->
+    (forall es o, runs platform_ enter open (Running c [] s) es (Stopped o) -> permissible es o) ->
+    (forall es k ask K t i j probe, runs platform_ enter open (Running c [] s) es (Running (Inspect k ask) K t) ->
+       ask i j = Some probe -> passes t probe) ->
+    passes s c.
+Definition checked (x : config) : Prop :=
+  match x with
+  | Running (Inspect _ ask) _ s => forall i j, match ask i j with Some c => passes s c | None => True end
+  | _ => True
+  end.
+Theorem checked_range : forall less p n k K s,
+  checked (Running (L.inspect_range less p n k) K s) <->
+  forall i j, i <= j -> j < n -> passes s (L.pair_test less p j i (fun b => Return (RVal (VBool b)))).
+Proof.
+  intros less p n k K s. cbn [checked L.inspect_range]. split; intros H i j.
+  - intros I J. specialize (H i j). rewrite (proj2 (Nat.leb_le _ _) I), (proj2 (Nat.ltb_lt _ _) J) in H. exact H.
+  - destruct (Nat.leb i j && Nat.ltb j n) eqn:B; [|exact I].
+    apply andb_true_iff in B as [I J]. apply H; [apply Nat.leb_le|apply Nat.ltb_lt]; assumption.
+Qed.
+Lemma realizes_inspection : forall less less' p n, realizes (sorted_range less p n) (L.inspect_range less' p n).
+Proof.
+  intros less less' p n s. destruct (sorted_range less p n near s) as [o|] eqn:H; [|exact I].
+  destruct (NativeCxxSortedMerge.sorted_range_leaves _ _ _ _ _ _ H) as [->|U].
+  - intros k K. lastly.
+  - destruct U as [->| ->]; exact I.
+Qed.
 Lemma realizes_merge : forall less less' a b out, (forall a b, realizes (less a b) (less' a b)) ->
   realizes (merge evaluator less a b out) (L.merge less' a b out).
 Proof.
@@ -437,7 +475,7 @@ Proof.
     | |- realizes (chain (sorted_range _ _ _) _) _ => fail
     | |- _ => first [assumption | solve [eauto 2 with realizing] | realize_step]
     end).
-  do 2 (apply realizes_tested; [apply NativeCxxSortedMerge.sorted_range_leaves|]). realize. apply realizes_merged, H.
+  do 2 (apply realizes_sequel; [apply realizes_inspection|intros []]). realize. apply realizes_merged, H.
 Qed.
 (* What the test says of the machine, for a host whose merge is to fault
    where the requirement does not hold. The machine's comparison says no: from

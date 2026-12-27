@@ -38,7 +38,7 @@ Local Ltac ordinary := apply heap_step;
 Lemma heap_choose : forall M K k, (forall v, at_heap M K (k v)) -> at_heap M K (Choose k).
 Proof. intros * Next. ordinary. injection Step as _ <-. exact (Next _ (tick s) Mem). Qed.
 Lemma heap_remember : forall M K k, at_heap M K (k M) -> at_heap M K (Remember k).
-Proof. intros * Next. ordinary. rewrite Mem in Step. injection Step as _ <-. exact (Next _ Mem). Qed.
+Proof. intros * Next. unfold Remember. ordinary. rewrite Mem in Step. injection Step as _ <-. exact (Next _ Mem). Qed.
 Lemma heap_unchanged : forall M K k, at_heap M K k -> at_heap M K (Unchanged M k).
 Proof.
   intros * Next. ordinary. destruct (heap_same _ _); injection Step as _ <-;

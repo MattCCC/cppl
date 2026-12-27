@@ -1,0 +1,8 @@
+From CppL Require NativeUnrSortedExamples.
+Print Assumptions NativeUnrSortedExamples.unsorted_undefined
+  NativeUnrSortedExamples.distant_pair_undefined
+  NativeUnrSortedExamples.reflexive_pair_undefined
+  NativeUnrSortedExamples.second_unsorted_undefined
+  NativeUnrSortedExamples.costly_realized
+  NativeUnrSortedExamples.refusal_passes
+  NativeUnrSortedExamples.refused_comparison_unexamined.

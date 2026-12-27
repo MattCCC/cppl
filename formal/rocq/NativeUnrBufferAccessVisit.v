@@ -165,6 +165,8 @@ Proof.
   eapply bind_result; [apply load_result; exact Y|]. intros y Ys.
   eapply bind_result; [apply load_result, writable_read; exact Output|]. intros z _.
   destruct x; try apply fault_result. destruct y; try apply fault_result. destruct z; try apply fault_result.
+  do 2 (eapply bind_result with (P := fun _ => True);
+    [intros K k Catch ReturnTo; apply protect_inspect; intros; apply ReturnTo; exact I | intros [] _]).
   eapply bind_result.
   - apply merged_result; [exact X|exact Y|exact (Less _ _ eq_refl eq_refl)| |];
       eapply NativeUnrBufferAccessMembers.stored_elements; eassumption.

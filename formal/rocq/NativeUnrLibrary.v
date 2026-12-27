@@ -538,12 +538,21 @@ Fixpoint push_all (p : place) (xs : list value) : prog unit :=
   | [] => done tt
   | x :: xs => append p (fun _ => copy x) ;; push_all p xs
   end.
+(* [alg.merge] requires the later element not to precede the earlier one.
+   The probe runs the actual comparison, including the projections, on a
+   private copy of the state at this point. *)
+Definition pair_test (less : place -> place -> prog bool) (p : place) (j i : nat) : prog bool :=
+  b <- part p (PIdx j) ; a <- part p (PIdx i) ; less b a.
+Definition inspect_range (less : place -> place -> prog bool) (p : place) (n : nat) : prog unit :=
+  fun k => Inspect (fun _ => k tt) (fun i j =>
+    if Nat.leb i j && Nat.ltb j n then Some (pair_test less p j i (fun b => Return (RVal (VBool b)))) else None).
 Definition merge (less : place -> place -> prog bool) (a b out : rv) : prog rv :=
   match a, b, out with
   | RLoc p, RLoc q, RVal (VPtr (Some o)) =>
       x <- load p ; y <- load q ; z <- load o ;
       match x, y, z with
       | VVec _ xs, VVec _ ys, VVec t zs =>
+          inspect_range less p (List.length xs) ;; inspect_range less q (List.length ys) ;;
           r <- merged (S (List.length xs + List.length ys)) less p q 0 0 xs ys ;
           push_all o r ;; done (RVal VUnit)
       | _, _, _ => fault Library

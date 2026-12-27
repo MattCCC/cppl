@@ -9,6 +9,7 @@ Print Assumptions NativeUnrBufferAccessSteps.protect_command
   NativeUnrBufferAccessSteps.protect_issue
   NativeUnrBufferAccessSteps.protect_choose
   NativeUnrBufferAccessSteps.protect_arrange
+  NativeUnrBufferAccessSteps.protect_inspect
   NativeUnrBufferAccessSteps.protect_remember
   NativeUnrBufferAccessSteps.protect_unchanged
   NativeUnrBufferAccessSteps.protect_fault

@@ -23,12 +23,14 @@ From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeC
 From CppL Require NativeUnrLibrary NativeUnrSource NativeCxxSortedMerge.
 Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
-Import ListNotations.
+Import ListNotations NativeUnrNesting.Walk.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
 Create HintDb nested discriminated.
 #[export] Hint Constants Opaque : nested.
+
+Ltac fits_room := split; [cbn [nesting callers]; lia | first [exact I | exact (fun _ _ => I)]].
 
 Section Within.
 (* As in NativeUnrRealize: the platform the machine asks, and the evaluator's. *)
@@ -37,8 +39,13 @@ Hypothesis alike : forall op i ds, serve evaluator op i ds = serve platform_ op 
 Variable enter : positive -> list rv -> command.
 Variable open : lambda -> list rv -> command.
 Variable near : nat.
-Local Abbreviation within := (within platform_ enter open).
-Local Abbreviation stays := (stays platform_ enter open).
+Definition room (b : nat) (x : config) := nesting x <= b /\ checked platform_ enter open x.
+Lemma enlarge : forall b b' x, b <= b' -> room b x -> room b' x.
+Proof. unfold room. intros b b' x L [B H]. split; [lia|exact H]. Qed.
+Lemma stopped_room : forall b o, room b (Stopped o).
+Proof. intros. split; [cbn [nesting]; lia|exact I]. Qed.
+Local Abbreviation within := (within platform_ enter open room).
+Local Abbreviation stays := (stays platform_ enter open room).
 Local Abbreviation paid := (paid platform_).
 
 Definition reaches_in (w : nat) {A} (o : option (outcome state A)) (p : L.prog A) (s : state) : Prop :=
@@ -53,16 +60,16 @@ Definition realizes_in (w : nat) {A} (m : exec A) (p : L.prog A) : Prop := foral
 Theorem realizes_bounded : forall w A (m : exec A) p, realizes_in w m p -> realizes platform_ enter open near m p.
 Proof.
   intros w A m p M s. specialize (M s). destruct (m near s) as [[t a|t e| |]|]; try exact I; intros k K;
-    exact (within_leads _ _ _ _ _ _ _ (M k K)).
+    exact (within_leads _ _ _ _ _ _ _ _ (M k K)).
 Qed.
 Lemma reaches_more : forall w w' A (o : option (outcome state A)) p s, w <= w' -> reaches_in w o p s -> reaches_in w' o p s.
 Proof.
-  intros w w' A o p s Le R. destruct o as [[t a|t e| |]|]; try exact I; intros k K; (eapply within_more; [exact (R k K) | lia]).
+  intros w w' A o p s Le R. destruct o as [[t a|t e| |]|]; try exact I; intros k K; (eapply (within_more _ _ _ _ enlarge); [exact (R k K) | lia]).
 Qed.
 Lemma realizes_more : forall w w' A (m : exec A) p, w <= w' -> realizes_in w m p -> realizes_in w' m p.
 Proof. intros w w' A m p Le M s. exact (reaches_more w w' A _ p s Le (M s)). Qed.
 
-Ltac nest := cbn [nesting callers]; lia.
+Ltac nest := fits_room.
 (* One operation, the same whatever is picked. *)
 Ltac forth := eapply stays_step; [nest | intros ?; reflexivity |].
 Ltac forth_paid := eapply within_step; [apply paid_lasting | nest | intros ?; reflexivity |].
@@ -75,9 +82,11 @@ Lemma realizes_entered : forall w (m : exec rv) (p : L.prog rv) (c : (rv -> comm
   realizes_in (S w) m c.
 Proof.
   intros w m p c M E s. specialize (M s). destruct (m near s) as [[t a|t e| |]|]; try exact I; intros k K;
-    pose proof (M Return (Caller k :: K)) as R; cbn [callers] in R; rewrite Nat.add_succ_comm in R.
-  - eapply stays_step; [nest | intros pick; apply E|]. eapply stays_trans; [exact R|]. lastly.
-  - eapply within_step; [apply paid_lasting | nest | intros pick; apply E|].
+    pose proof (M Return (Caller k :: K)) as R; cbn [callers] in R; rewrite Nat.add_succ_comm in R;
+    assert (C : room (callers K + S w) (Running (c k) K s)).
+  1,3: split; [cbn [nesting]; lia|]; specialize (E 0 k K s); destruct (c k); first [exact I | discriminate E].
+  - eapply stays_step; [exact C | intros pick; apply E|]. eapply stays_trans; [exact R|]. lastly.
+  - eapply within_step; [apply paid_lasting | exact C | intros pick; apply E|].
     eapply within_behind; [apply paid_lasting | exact R |]. lastly.
 Qed.
 Lemma realizes_invoke : forall w m i args p, realizes_in w m p -> enter i args = p Return -> realizes_in (S w) m (Text.call i args).
@@ -102,17 +111,26 @@ Proof.
 Qed.
 
 (* A whole call: every configuration of every run of it nests at most w calls. *)
+Theorem checked_call : forall w (m : exec rv) (p : L.prog rv), realizes_in w m p -> forall s o, m near s = Some o ->
+  match o with
+  | Returned _ _ | Raised _ _ => forall es z, runs platform_ enter open (Running (p Return) [] s) es z -> room w z
+  | _ => True
+  end.
+Proof.
+  intros w m p M s o H. specialize (M s). rewrite H in M. destruct o as [t a|t e| |]; try exact I; intros es z R.
+  - refine (within_along platform_ enter open room stopped_room w _ _ (Returned t a) _ es z R).
+    eapply stays_trans; [exact (M Return [])|]. eapply stays_one; [nest | intros pick; reflexivity].
+  - refine (within_along platform_ enter open room stopped_room w _ _ (Raised t e) _ es z R).
+    eapply within_behind; [apply paid_lasting | exact (M Return []) |]. eapply stays_one; [nest | intros pick; reflexivity].
+Qed.
 Theorem bounded_call : forall w (m : exec rv) (p : L.prog rv), realizes_in w m p -> forall s o, m near s = Some o ->
   match o with
   | Returned _ _ | Raised _ _ => forall es z, runs platform_ enter open (Running (p Return) [] s) es z -> nesting z <= w
   | _ => True
   end.
 Proof.
-  intros w m p M s o H. specialize (M s). rewrite H in M. destruct o as [t a|t e| |]; try exact I; intros es z R.
-  - refine (within_along platform_ enter open w _ _ (Returned t a) _ es z R).
-    eapply stays_trans; [exact (M Return [])|]. eapply stays_one; [nest | intros pick; reflexivity].
-  - refine (within_along platform_ enter open w _ _ (Raised t e) _ es z R).
-    eapply within_behind; [apply paid_lasting | exact (M Return []) |]. eapply stays_one; [nest | intros pick; reflexivity].
+  intros w m p M s o H. pose proof (checked_call _ _ _ M s o H) as C.
+  destruct o; try exact I; intros es z R; exact (proj1 (C es z R)).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -490,6 +508,45 @@ Proof.
   intros A t m p T M s. destruct (NativeCxxSortedMerge.after_test _ t m near s T) as [[_ E]|[[_ E]|[[_ E]|[_ E]]]]; rewrite E;
     [apply M | exact I | exact I | exact I].
 Qed.
+Lemma comparison_passes : forall s c P o,
+  within w P (Running c [] s) (Stopped o) ->
+  (forall es, P es -> permissible platform_ es o) ->
+  passes platform_ enter open s c.
+Proof.
+  intros s c P o W OK. pose proof (within_leads _ _ _ _ _ _ _ _ W) as L. constructor.
+  - eapply leads_finite. exact L.
+  - intros es o' R. destruct (leads_ends _ _ _ _ _ _ L _ _ R) as [-> H]. exact (OK es H).
+  - intros es k ask K t i j probe R A.
+    pose proof (proj2 (within_along _ _ _ _ stopped_room _ _ _ _ W _ _ R) i j) as C.
+    rewrite A in C. exact C.
+Qed.
+Lemma realizes_checked : forall less less' p n k K s,
+  (forall x y, realizes (less x y) (less' x y)) -> sorted_range less p n near s = Some (Returned s tt) ->
+  checked platform_ enter open (Running (L.inspect_range less' p n k) K s).
+Proof.
+  intros less less' p n k K s R H. apply checked_range. intros i j Ij J.
+  pose proof (proj1 (NativeCxxSortedMerge.sorted_range_all_pairs _ _ _ _ _) H i j Ij J) as P.
+  assert (M : realizes (comes_before less p j i) (L.pair_test less' p j i)).
+  { unfold comes_before, L.pair_test.
+    do 2 (apply realizes_sequel; [apply realizes_part|intros]). apply R. }
+  specialize (M s). unfold NativeCxxSortedMerge.pair_passes, not_before in P.
+  destruct (comes_before less p j i near s) as [[t [|]|t e| |]|]; try discriminate P.
+  - eapply comparison_passes with (P := fun _ => True) (o := Returned t (RVal (VBool false))).
+    + eapply stays_trans; [exact (M (fun b => Return (RVal (VBool b))) [])|]. lastly.
+    + intros. reflexivity.
+  - destruct (storage_failure e) eqn:F; [|discriminate P].
+    eapply comparison_passes with (P := paid e) (o := Raised t e).
+    + eapply within_behind; [apply paid_lasting|exact (M (fun b => Return (RVal (VBool b))) [])|]. lastly.
+    + intros es Paid. exact (conj F (Paid F)).
+Qed.
+Lemma realizes_inspection : forall less less' p n, (forall x y, realizes (less x y) (less' x y)) ->
+  realizes (sorted_range less p n) (L.inspect_range less' p n).
+Proof.
+  intros less less' p n R s. destruct (sorted_range less p n near s) as [o|] eqn:H; [|exact I].
+  destruct (NativeCxxSortedMerge.sorted_range_leaves _ _ _ _ _ _ H) as [->|[->| ->]]; try exact I.
+  intros k K. eapply stays_one; [|intros pick; reflexivity].
+  split; [cbn [nesting]; lia|]. eapply realizes_checked; [exact R|exact H].
+Qed.
 Lemma realizes_merge : forall less less' a b out, (forall a b, realizes (less a b) (less' a b)) ->
   realizes (merge evaluator less a b out) (L.merge less' a b out).
 Proof.
@@ -498,7 +555,7 @@ Proof.
     | |- realizes (chain (sorted_range _ _ _) _) _ => fail
     | |- _ => first [assumption | solve [eauto 2 with nested] | realize_step]
     end).
-  do 2 (apply realizes_tested; [apply NativeCxxSortedMerge.sorted_range_leaves|]). realize. apply realizes_merged, H.
+  do 2 (apply realizes_sequel; [apply realizes_inspection, H|intros []]). realize. apply realizes_merged, H.
 Qed.
 Lemma realizes_elements : forall r, realizes (elements r) (L.elements r).
 Proof. intros. unfold elements, L.elements, span_places, L.span_places. realize. Qed.

@@ -234,7 +234,7 @@ Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Pro
   | Part p st k => forall g, scoped K closed (k (extend g p st))
   | Anchor _ k => forall p, scoped K closed (k p)
   | Issue k | Choose k | Arrange k => forall n, scoped K closed (k n)
-  | Remember k => forall M, scoped K closed (k M)
+  | NativeUnrMachine.Inspect k _ => forall M, scoped K closed (k M)
   | Begin v k => forall a,
       at_install K v k a (at_begin (when_measuring (preparing (Automatic a :: K) (k (at_cell a))) (may_open a v k))) ->
       scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))
@@ -294,7 +294,7 @@ with examining (K : list frame) (mode : selection) (c : command) {struct c} : Pr
     | Load p k => forall v, (p = at_cell a -> v = VPtr q) ->
         scoped K closed (k v) \/ examining K (AtPointer a q (Some (p,v))) (k v)
     | Choose k => forall n, scoped K closed (k n) \/ examining K (AtPointer a q None) (k n)
-    | Remember k => forall M, scoped K closed (k M) \/ examining K (AtPointer a q None) (k M)
+    | NativeUnrMachine.Inspect k _ => forall M, scoped K closed (k M) \/ examining K (AtPointer a q None) (k M)
     | Unchanged _ k => scoped K closed k \/ examining K (AtPointer a q None) k
     | Begin _ k => forall b, examining (Automatic b :: K) (AtPointer a q None) (k (at_cell b))
     | Enter f k => (match f with Destructor _ => True | _ => False end) /\

@@ -78,7 +78,7 @@ Fixpoint before_store (p : place) (ret c : command) {struct c} : Prop :=
   | Load _ h => forall v, before_store p ret (h v)
   | Peek a h => forall old, before_store p ret (h old) \/ (a = p /\ converted p ret old (h old))
   | Choose h | Arrange h => forall n, before_store p ret (h n)
-  | Remember h => forall M, before_store p ret (h M)
+  | NativeUnrMachine.Inspect h _ => forall M, before_store p ret (h M)
   | Unchanged _ next | Acquire _ next => before_store p ret next
   | Stuck _ => True
   | _ => False

@@ -46,9 +46,11 @@ Print Assumptions NativeKernelProduct.member_sorted.
 Print Assumptions NativeKernelProduct.product_spec.
 From CppL Require NativeUnrRealize.
 Print Assumptions NativeUnrRealize.realizes_tested.
-Print Assumptions NativeUnrRealize.realizes_merge.
+Print Assumptions NativeUnrRealize.checked_range NativeUnrRealize.realizes_inspection
+  NativeUnrRealize.realizes_merge.
 Print Assumptions NativeUnrRealize.passed_pairs_tested.
 Print Assumptions NativeUnrRealize.merge_pairs_tested.
 From CppL Require NativeUnrWithin.
 Print Assumptions NativeUnrWithin.realizes_tested.
-Print Assumptions NativeUnrWithin.realizes_merge.
+Print Assumptions NativeUnrWithin.comparison_passes NativeUnrWithin.realizes_checked
+  NativeUnrWithin.realizes_inspection NativeUnrWithin.realizes_merge.

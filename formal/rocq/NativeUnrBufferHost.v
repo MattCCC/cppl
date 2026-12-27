@@ -184,7 +184,7 @@ Definition pperform (pick : nat) (c : command) (K : list frame) (own : nat -> bo
   | Choose k => (Tick, PRunning (k (turn E (next (client h)))) K own (ticked h))
   | Arrange k => (Action Control, PRunning (k pick) K own h)
   (* What an operand may not change is what client code sees. *)
-  | Remember k => (Action Access, PRunning (k (memory (view F own h))) K own h)
+  | Inspect k _ => (Action Access, PRunning (k (memory (view F own h))) K own h)
   | Unchanged M k => if heap_same (memory (view F own h)) M then (Action Access, PRunning k K own h) else pwrong Access
   | Begin v k => (BeginCell v,
       PRunning (k (at_cell (next (client h)))) (Automatic (next (client h)) :: K) own (declared v h))
@@ -376,7 +376,7 @@ Lemma client_perform : forall pick c K own h, tidy own h -> strayb own (Running 
   agree (pperform pick c K own h) (perform E enter open pick c K (view F own h)).
 Proof.
   intros pick c K own h T Ns Cl. pose proof T as [Kp Bd].
-  destruct c as [p k|p k|b p v k|p st k|p k|ds k|k|k|k|k|M k|v k|f k|k| |turn k|leaving|i args k|f args k|r|e|op];
+  destruct c as [p k|p k|b p v k|p st k|p k|ds k|k|k|k|k ask|M k|v k|f k|k| |turn k|leaving|i args k|f args k|r|e|op];
     cbn [pperform perform strayb] in *.
   - rewrite Ns. pose proof (whole_false _ _ Ns) as Ok. destruct (resolve F own h p) as [l|] eqn:R.
     + rewrite (resolve_reads own h p l R Ok). destruct (spot_fetch h l) as [w|]; [|apply agree_wrong].
