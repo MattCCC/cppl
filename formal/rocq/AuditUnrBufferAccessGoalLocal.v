@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessGoalLocal.
+Print Assumptions NativeUnrBufferAccessGoalLocal.produced_cell
+  NativeUnrBufferAccessGoalLocal.heap_then_flow
+  NativeUnrBufferAccessGoalLocal.produced_local
+  NativeUnrBufferAccessGoalLocal.checked_local
+  NativeUnrBufferAccessGoalLocal.generated_prefix.
