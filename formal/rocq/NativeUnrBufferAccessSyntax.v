@@ -100,7 +100,10 @@ Definition site_use sc env e :=
   | ECall (EId x _) es =>
     if moves x || String.eqb x "std::swap" then forallb (direct_target env) es
     else if overflow x then match es with [_;_;EUn UAddr a] => direct_target env a | _ => false end
-    else if String.eqb x "std::ranges::merge" then has_authority env "factors" else true
+    else if String.eqb x "std::ranges::merge" then
+      has_authority env "factors" &&
+        match assoc "std::back_inserter" env with None => true | Some _ => false end
+    else true
   | ECall (EMember a m) _ =>
       if mutable_method m then W.direct sc a || direct_target env a else true
   | ECall (EFunction k) es => passing_at sc env k es
