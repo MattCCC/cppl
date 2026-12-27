@@ -67,18 +67,10 @@ void collect_calls(const vir::Expr& expression, const Contracts& contracts, std:
         for (const auto& operand : aggregate->operands)
             collect_calls(operand, contracts, calls);
     } else if (const auto* projection = std::get_if<vir::Projection>(&expression.node)) {
-        // A member of a payload a library summary reads, as `(*o).count`, is
-        // a member of the value that summary's call returns. Any other
-        // projection's subject is a value read, never a call.
-        const vir::Expr* subject = projection->operands.empty() ? nullptr : &projection->operands.front();
-        while (subject != nullptr && std::holds_alternative<vir::Projection>(subject->node)) {
-            const auto& inner = std::get<vir::Projection>(subject->node).operands;
-            subject = inner.empty() ? nullptr : &inner.front();
-        }
-        const auto* read = subject == nullptr ? nullptr : std::get_if<vir::Call>(&subject->node);
-        if (read != nullptr && read->library.has_value()) {
-            collect_calls(*subject, contracts, calls);
-        }
+        // Reading a member evaluates the subject, including the verified
+        // call that produces a temporary record (EXPR-022).
+        for (const auto& subject : projection->operands)
+            collect_calls(subject, contracts, calls);
     } else if (const auto* checked = std::get_if<vir::InitializedRead>(&expression.node)) {
         for (const auto& operand : checked->operands)
             collect_calls(operand, contracts, calls);

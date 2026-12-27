@@ -2357,6 +2357,11 @@ operator-call-form	clang/src/call_objects.cpp	return !children.empty() && (clang
 operator-call-subscript-and-call-only	clang/src/call_objects.cpp	if (spelled != "operator[]" && spelled != "operator()") {	if (false) {	^(e2e|negative)_operator_calls$
 operator-call-library-type	clang/src/call_objects.cpp	if (library_record(record)) {	if (false && library_record(record)) {	^(e2e|negative)_operator_calls$
 operator-call-lambda	clang/src/call_objects.cpp	if (closure_record(record)) {	if (false && closure_record(record)) {	^(e2e|negative)_operator_calls$
+operator-call-record-arguments	clang/src/call_objects.cpp	if (binary_record_call(call, callee, record, spelled))	if (false && binary_record_call(call, callee, record, spelled))	^e2e_operator_calls$
+operator-call-constant-receiver	clang/src/calls.cpp	if (!unsafe_callee && callee_receiver->constant &&	if (false && !unsafe_callee && callee_receiver->constant &&	^scenario_classes_methods$
+operator-call-returned-member	compiler/obligations/src/walks.cpp	collect_calls(subject, contracts, calls);	(void)subject;	^scenario_classes_operators$
+operator-call-readonly-alias	clang/src/calls.cpp	callee_receiver->writes() && !reads_receiver_only(callee)	callee_receiver->writes()	^e2e_operator_calls$
+operator-call-mutable-result	clang/src/calls.cpp	auto result = evaluate(subject, state, invalidated);	auto scratch = state; auto result = evaluate(subject, scratch, invalidated);	^negative_operator_calls$
 operator-call-reference-result	clang/src/expressions.cpp	clang_getCanonicalType(returned).kind == CXType_LValueReference ||	false && clang_getCanonicalType(returned).kind == CXType_LValueReference &&	^(e2e|negative)_operator_calls$
 operator-call-conversion-member	clang/src/expressions.cpp	clang_getCursorKind(referenced) == CXCursor_ConversionFunction;	false;	^(e2e|negative)_operator_calls$
 operator-call-conversion-object	clang/src/signature.cpp	return (kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction) &&	return (kind == CXCursor_CXXMethod) &&	^(e2e|negative)_operator_calls$

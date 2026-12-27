@@ -318,9 +318,9 @@ inline std::size_t capability_counts(const Declarations& declarations, const vir
 
 using CallSet = std::set<std::uint32_t>;
 
-// Traverse call arguments before the call. A projection's only callable
-// subject in the admitted VIR is a library payload read; local reads do not
-// re-evaluate their originating expressions. The per-path set is inherited
+// Traverse call arguments before the call, including calls whose result
+// supplies a member projection. Local reads do not re-evaluate their
+// originating expressions. The per-path set is inherited
 // at branches, so a call result bound before a split is never owed twice.
 template <class Owe>
 void calls(const vir::Expr& root, const Declarations& declarations, CallSet& seen, const Owe& owe) {
@@ -382,16 +382,7 @@ void calls(const vir::Expr& root, const Declarations& declarations, CallSet& see
         std::visit(
             [&](const auto& node) {
                 using Node = std::decay_t<decltype(node)>;
-                if constexpr (std::is_same_v<Node, vir::Projection>) {
-                    const vir::Expr* subject = node.operands.empty() ? nullptr : &node.operands.front();
-                    while (subject && std::holds_alternative<vir::Projection>(subject->node)) {
-                        const auto& inner = std::get<vir::Projection>(subject->node).operands;
-                        subject = inner.empty() ? nullptr : &inner.front();
-                    }
-                    const auto* read = subject ? std::get_if<vir::Call>(&subject->node) : nullptr;
-                    if (read && read->library)
-                        pending.push_back({subject, false});
-                } else if constexpr (std::is_same_v<Node, vir::ElementBound>) {
+                if constexpr (std::is_same_v<Node, vir::ElementBound>) {
                     visit(node.operands);
                     visit(node.extent);
                 } else if constexpr (std::is_same_v<Node, vir::ReturnState> ||
@@ -399,7 +390,7 @@ void calls(const vir::Expr& root, const Declarations& declarations, CallSet& see
                                      std::is_same_v<Node, vir::PlaceVersion> || std::is_same_v<Node, vir::Binary> ||
                                      std::is_same_v<Node, vir::Negation> || std::is_same_v<Node, vir::Minus> ||
                                      std::is_same_v<Node, vir::Conversion> || std::is_same_v<Node, vir::Floating> ||
-                                     std::is_same_v<Node, vir::Aggregate> ||
+                                     std::is_same_v<Node, vir::Aggregate> || std::is_same_v<Node, vir::Projection> ||
                                      std::is_same_v<Node, vir::InitializedRead> ||
                                      std::is_same_v<Node, vir::Conditional> || std::is_same_v<Node, vir::Loop> ||
                                      std::is_same_v<Node, vir::Iterate> || std::is_same_v<Node, vir::ExceptionalEdge> ||

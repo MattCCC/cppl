@@ -265,6 +265,30 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
             return chosen->constant;
         cursor = read_through(*chosen->arm);
     }
+    // EXPR-022. A direct field selection on a record returned by value
+    // has just one operand. Evaluate the call as a full step, including
+    // its writes, then project from that result without replaying it.
+    // Do not lift an operand past a sibling or through a conversion.
+    if (clang_getCursorKind(cursor) == CXCursor_MemberRefExpr &&
+        clang_getCursorKind(clang_getCursorReferenced(cursor)) == CXCursor_FieldDecl) {
+        const auto parts = children_of(cursor);
+        if (parts.size() == 1 && !chosen_for(chosen_arms, parts.front())) {
+            const CXCursor subject = read_through(parts.front());
+            if (clang_getCursorKind(subject) == CXCursor_CallExpr &&
+                clang_getCanonicalType(clang_getCursorResultType(resolved_callee(subject))).kind == CXType_Record) {
+                auto result = evaluate(subject, state, invalidated);
+                if (!result)
+                    return std::nullopt;
+                chosen_arms.push_back(ChosenArm{parts.front(), std::nullopt, std::move(*result), true, false, true});
+                Expr member = build_expression(cursor, signature, state, 0);
+                const bool projected = chosen_arms.back().read;
+                chosen_arms.pop_back();
+                if (!projected)
+                    return reject("the member selection did not read the value returned by the call");
+                return runtime_value(std::move(member), signature.clause);
+            }
+        }
+    }
     // Calls running unsafe code that the operands make run before the call this
     // expression is, in no order against what else the operands evaluate
     // (unsafe_calls.cpp).
@@ -383,7 +407,7 @@ std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Loca
     }
     const std::uint32_t offset =
         callee_receiver.has_value() ? static_cast<std::uint32_t>(callee_receiver->leaves.size()) : 0;
-    const bool writes = (callee_receiver.has_value() && callee_receiver->writes()) ||
+    const bool writes = (callee_receiver.has_value() && callee_receiver->writes() && !reads_receiver_only(callee)) ||
                         std::ranges::any_of(params, [&](CXCursor parameter) {
                             return source::may_write(passing_at(callee, parameter));
                         });
@@ -750,6 +774,18 @@ std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Loca
     if (object.has_value() && callee_receiver.has_value() && (callee_receiver->writes() || unsafe_callee)) {
         for (std::size_t other = 0; other < state.size(); ++other) {
             const Local& entry = state[other];
+            // CLASS-027, CLASS-036. The call has already accounted for
+            // each exact receiver position. A const member may write a
+            // mutable sibling without touching this leaf. Never apply
+            // this to an untracked subobject or to a possible alias.
+            if (!unsafe_callee && callee_receiver->constant &&
+                std::ranges::any_of(positions,
+                                    [&](const Position& position) {
+                                        return position.argument < offset && position.storage == other &&
+                                               !position.writable;
+                                    }) &&
+                !reached_by_a_write(other))
+                continue;
             if (entry.referent || entry.is_deref() != object->through_pointer || constant_storage(entry) ||
                 std::ranges::find(targets, other) != targets.end() ||
                 clang_equalCursors(entry.declaration, object->declaration) == 0 ||

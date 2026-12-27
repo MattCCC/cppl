@@ -19,6 +19,7 @@
 set -euo pipefail
 
 CPPL="$1"
+FIXTURES="$2"
 WORK="$3"
 
 mkdir -p "$WORK"
@@ -28,6 +29,17 @@ fail() {
     echo "$1" >&2
     exit 1
 }
+
+# EXPR-022, CLASS-029. A receiver can be reached through an argument,
+# a mutable member and a call returning the subject of a projection.
+if "$CPPL" -std=c++20 "$FIXTURES/negative/record_operators.cpp" -o "$run/record" > "$run/refused" 2>&1; then
+    fail 'accepted a false claim on a record operator'
+fi
+for name in changed_through_argument changed_mutable changed_by_projection; do
+    grep -Fq "error [kernel-rejection]: return path '$name path 1' does not satisfy its contract" "$run/refused"
+done
+grep -Fq "error [kernel-rejection]: call-site precondition for 'missing_premise -> Record::operator-' is not proven" \
+    "$run/refused"
 
 unit=""
 expected=()
@@ -380,7 +392,7 @@ struct Cell {
 CPP
 
 # SPEC: CONSTRUCT-056, CONSTRUCT-061
-case_of other_operator 'other_operator(' "$(body other_operator "'Meter::operator+' is an overloaded operator, and of those only a subscript, 'operator[]', and a call operator, 'operator()', of the program's own classes are modeled (SPEC.md CONSTRUCT-056, CONSTRUCT-061)")" <<'CPP'
+case_of other_operator 'other_operator(' "$(body other_operator "'Meter::operator+' is outside the modeled subscript, call and binary member operators of the program's own classes. Binary arithmetic and comparisons require two named objects of the same class and a const member taking a const reference (SPEC.md EXPR-022, CONSTRUCT-056, CONSTRUCT-061)")" <<'CPP'
 verified unsigned other_operator(Meter m)
     expects (m.value < 10u)
     ensures (result == m.value + 1u)

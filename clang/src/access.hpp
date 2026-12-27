@@ -31,6 +31,7 @@ source::ParameterPassing passing_of(CXType written);
 bool reads_by_const_reference(CXType written);
 
 // Defined beside the effects of a call (effect_calls.cpp).
+bool reads_receiver_only(CXCursor callee);
 source::ParameterPassing passing_at(CXCursor callee, CXCursor parameter);
 bool writes_through_argument(CXCursor callee, CXCursor parameter);
 
