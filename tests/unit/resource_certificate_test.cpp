@@ -28,6 +28,7 @@
 #include "cppl/testing/test.hpp"
 #include "resource_program_test_support.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -417,6 +418,39 @@ CPPL_TEST(a_double_release_a_use_after_end_and_a_leak_get_no_certificate) {
         leak.plan.erase(leak.plan.begin() + static_cast<std::ptrdiff_t>(release));
         produce(leak, without(base, release));
         expect_refused(leak.produced, "MEM-019", "a local left unreleased", __LINE__);
+    }
+}
+
+// MEM-012, MEM-020. Both routes bring the persistent pointer fact for
+// the same released local. Intersection alone would keep that fact.
+// The meeting retains only the regions that its plan still names.
+CPPL_TEST(a_meeting_keeps_designations_only_for_live_regions) {
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower("verified int joined(int a)\n"
+                                   "{\n"
+                                   "    { int gone = 1; }\n"
+                                   "    int r = 0;\n"
+                                   "    if (a > 0) r = 1;\n"
+                                   "    return r;\n"
+                                   "}\n",
+                                   standard);
+        Document document;
+        produce(document, program_of(*lowered, "joined"));
+        CPPL_CHECK(document.produced.has_value());
+        CPPL_CHECK(document.check().assurance == resource::Assurance::Checked);
+        const auto& function = document.certificate.functions.front();
+        const auto branch = first_of<resource::Branch>(function.program);
+        const auto meeting = first_of<resource::Read>(function.program, branch);
+        const auto& live = document.plan.at(meeting);
+        const auto belongs = [&](const auto& fact) {
+            return std::ranges::any_of(live, [&](const auto& chunk) { return chunk.region == fact.region; });
+        };
+        const auto& before = function.nodes.at(branch).input.resources;
+        const auto& joined = function.nodes.at(meeting).input.resources;
+        CPPL_CHECK(!std::ranges::all_of(before.provenance, belongs));
+        CPPL_CHECK(!joined.provenance.empty());
+        CPPL_CHECK(std::ranges::all_of(joined.provenance, belongs));
+        CPPL_CHECK(std::ranges::all_of(joined.extents, belongs));
     }
 }
 
