@@ -6,6 +6,7 @@
 #include "cppl/source/refinement_index.hpp"
 #include "domains.hpp"
 #include "places.hpp"
+#include "proof_instantiation_checker.hpp"
 #include "refinement_indices.hpp"
 #include "refinement_scope.hpp"
 #include "symbols.hpp"
@@ -206,8 +207,7 @@ std::optional<std::pair<unsigned, unsigned>> index_extent(CXCursor cursor, CXFil
 // A default belongs to the target declaration, not to the source site using
 // it. Read its one expression after '=' and bind earlier parameters by their
 // canonical declarations. A missing cursor is a refusal, never an index of 0.
-std::optional<source::RefinementIndex> default_index(CXCursor parameter, const IndexBindings& bindings,
-                                                     IndexValues& values) {
+std::optional<CXCursor> default_expression(CXCursor parameter) {
     const auto tokens = index_tokens(parameter);
     if (!tokens)
         return std::nullopt;
@@ -225,7 +225,60 @@ std::optional<source::RefinementIndex> default_index(CXCursor parameter, const I
             return std::nullopt;
         expression = child;
     }
-    return expression ? values.read(*expression, bindings) : std::nullopt;
+    return expression;
+}
+
+// The arithmetic model also represents enumerations as integers. An
+// enumeration can participate in argument-dependent lookup (ERASE-019).
+bool builtin_index(CXCursor cursor) {
+    return clang_getCanonicalType(clang_getCursorType(cursor)).kind != CXType_Enum &&
+           refinement_indices::type(cursor).has_value();
+}
+
+// REFINE-067, ERASE-019. Check structure independently of evaluation.
+// Every operand, even an unselected arm, must be built-in arithmetic
+// over integral literals or earlier value parameters of this family.
+bool neutral_expression(CXCursor cursor, std::span<const CXCursor> earlier, refinement_indices::Budget& budget,
+                        unsigned depth) {
+    if (!budget.take(depth) || !builtin_index(cursor))
+        return false;
+    const auto children = children_of(cursor);
+    switch (clang_getCursorKind(cursor)) {
+        case CXCursor_IntegerLiteral:
+        case CXCursor_CharacterLiteral:
+        case CXCursor_CXXBoolLiteralExpr:
+            return children.empty();
+        case CXCursor_DeclRefExpr: {
+            const auto target = clang_getCanonicalCursor(clang_getCursorReferenced(cursor));
+            return children.empty() && std::ranges::any_of(earlier, [&](CXCursor parameter) {
+                       return clang_equalCursors(target, parameter) != 0;
+                   });
+        }
+        case CXCursor_UnexposedExpr:
+            if (!bridge::implicit_operand(cursor))
+                return false;
+            [[fallthrough]];
+        case CXCursor_ParenExpr:
+        case CXCursor_UnaryOperator:
+        case CXCursor_CXXStaticCastExpr:
+        case CXCursor_CStyleCastExpr:
+        case CXCursor_CXXFunctionalCastExpr:
+            if (children.size() != 1)
+                return false;
+            break;
+        case CXCursor_BinaryOperator:
+            if (children.size() != 2)
+                return false;
+            break;
+        case CXCursor_ConditionalOperator:
+            if (children.size() != 3)
+                return false;
+            break;
+        default:
+            return false;
+    }
+    return std::ranges::all_of(children,
+                               [&](CXCursor child) { return neutral_expression(child, earlier, budget, depth + 1); });
 }
 
 struct ExactIndexApplication {
@@ -380,12 +433,13 @@ ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_tem
     }
     if (token == written.end() || !closing(*token))
         return {true, std::nullopt};
-    // The complete explicit list has been accounted for. Only now may an
+    // REFINE-066. The complete explicit list has been accounted for. Only now may an
     // omitted trailing argument use a declared default.
     IndexBindings local;
     for (std::size_t i = 0; i < parameters.size(); ++i) {
         if (i == arguments.size()) {
-            auto value = default_index(parameters[i], local, values);
+            const auto expression = default_expression(parameters[i]);
+            const auto value = expression ? values.read(*expression, local) : std::nullopt;
             const auto type = refinement_indices::type(parameters[i]);
             if (!value || !type || !refinement_indices::fits(*type, refinement_indices::exact(*value)))
                 return {true, std::nullopt};
@@ -409,6 +463,46 @@ bool takes_types(CXCursor alias_template) {
 }
 
 } // namespace
+
+bool neutral_refinement_alias(CXCursor declaration, std::span<const Selection::Refinement> families) {
+    const auto alias = pattern_of(declaration);
+    if (clang_Cursor_isNull(alias))
+        return false;
+    const auto offset = bridge::main_file_offset(clang_getCursorLocation(alias));
+    if (!offset)
+        return false;
+    const auto family = std::ranges::find(families, *offset, &Selection::Refinement::alias_offset);
+    if (family == families.end() || family->index_count == 0 || family->index_count > 64 ||
+        family->name != take(clang_getCursorSpelling(alias)) || instantiation::states_constraint(declaration))
+        return false;
+    std::vector<CXCursor> earlier;
+    refinement_indices::Budget budget;
+    bool has_default = false;
+    for (const auto member : children_of(declaration)) {
+        if (clang_equalCursors(member, alias)) {
+            if (!instantiation::inert_member(member))
+                return false;
+            continue;
+        }
+        if (clang_getCursorKind(member) != CXCursor_NonTypeTemplateParameter || !builtin_index(member))
+            return false;
+        const auto expression = default_expression(member);
+        for (const auto child : children_of(member)) {
+            const auto kind = clang_getCursorKind(child);
+            if (kind != CXCursor_TypeRef && kind != CXCursor_NamespaceRef &&
+                (!expression || !clang_equalCursors(child, *expression)))
+                return false;
+        }
+        if (expression) {
+            if (!neutral_expression(*expression, earlier, budget, 0))
+                return false;
+            has_default = true;
+        } else if (has_default)
+            return false;
+        earlier.push_back(clang_getCanonicalCursor(member));
+    }
+    return has_default && earlier.size() == family->index_count;
+}
 
 // Why a type is refused whose spelling leads to no declaration, as that of
 // `decltype(...)` or of the member an alias template like `std::type_identity_t`

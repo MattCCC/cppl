@@ -3706,6 +3706,16 @@ In this implementation the erased header is checked before it is written (`compi
 
 **[TCB-ERASE-008]** An indexed refinement lowers without runtime index metadata; proof-only indices MUST NOT become hidden runtime state.
 
+For REFINE-066 and REFINE-067, the projector retains the original default on the
+runtime alias and leaves it off the predicate probe. The bridge checks
+the physical identity of the resolved family and the structure of its
+defaults before accepting their use in proof-only text. It reads a
+default from its declaration in the context of earlier indices, then
+checks representability exactly as for written indices. The family
+identity and the completed vector determine membership. The Rocq
+completion theorem is conditional on this translation and does not
+establish C++ lookup or instantiation neutrality.
+
 **[TCB-ERASE-009]** Lowering MUST diagnose erased-signature collisions rather than relying on refinement identity at native ABI level.
 
 ## 29.2 Independent erasure validation

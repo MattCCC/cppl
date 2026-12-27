@@ -546,6 +546,9 @@ See [control flow and effects](evidence/control-flow.md) and
 A value entering a refinement requires a proof of membership or an
 explicit runtime validation. Refined parameters contribute their
 predicates and every return must satisfy its declared refinement.
+Constant applications in proof-only text can omit trailing indices,
+including all indices in `Low<>`, when the declaration supplies typed
+defaults that meet ERASE-019. Symbolic applications require all indices.
 See [refinement families and aggregates](evidence/refinements.md) and
 [storage and access rights](evidence/storage.md).
 

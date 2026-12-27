@@ -237,3 +237,69 @@ Proof.
   intros. rewrite Semantics.holds_pinst0. apply specialize_family_semantics.
 Qed.
 End FamilySemantics.
+
+(* REFINE-066, DEP-009. The bridge supplies canonical terms and a partial
+   default for each parameter. A default is read at its declaration with
+   the completed prefix in scope. Returning None covers absent defaults
+   and failed evaluation. ERASE-019 is checked on the declaration before
+   admitting these functions, independently of their returned values. *)
+Section IndexCompletion.
+Variable sig : nat -> option (list Syntax.ty * Syntax.ty).
+Variable ambient : list Syntax.ty.
+Definition index_parameter := (Syntax.ty * (list Syntax.term -> option Syntax.term))%type.
+
+Fixpoint complete_indices (parameters : list index_parameter)
+    (prefix written : list Syntax.term) : option (list Syntax.term) :=
+  match parameters with
+  | [] => match written with [] => Some [] | _ => None end
+  | (T, default) :: rest =>
+      let actual := match written with [] => default prefix | x :: _ => Some x end in
+      match actual with
+      | None => None
+      | Some x =>
+          match Typing.type_of sig ambient x with
+          | Some U =>
+              if Syntax.ty_eqb U T then
+                option_map (cons x) (complete_indices rest (prefix ++ [x]) (tl written))
+              else None
+          | None => None
+          end
+      end
+  end.
+
+Theorem complete_indices_explicit : forall parameters prefix written indices,
+  complete_indices parameters prefix written = Some indices ->
+  (exists suffix, indices = written ++ suffix) /\
+  Forall2 (fun x T => Typing.type_of sig ambient x = Some T) indices (map fst parameters) /\
+  complete_indices parameters prefix indices = Some indices.
+Proof.
+  induction parameters as [|[T default] rest IH]; intros prefix written indices H.
+  - destruct written; inversion H. split; [now exists []|]. split; constructor.
+  - cbn [complete_indices] in H.
+    destruct (match written with [] => default prefix | x :: _ => Some x end)
+      as [x|] eqn:Actual; [|discriminate].
+    destruct (Typing.type_of sig ambient x) as [U|] eqn:Typed; [|discriminate].
+    destruct (Syntax.ty_eqb U T) eqn:E; [|discriminate].
+    apply Syntax.ty_eqb_eq in E. subst U.
+    destruct (complete_indices rest (prefix ++ [x]) (tl written)) as [xs|] eqn:C; [|discriminate].
+    inversion H; subst indices.
+    destruct (IH _ _ _ C) as [[extra Tail] [Types Replay]].
+    split.
+    + destruct written as [|y ys]; [now exists (x :: xs)|].
+      inversion Actual; subst y. exists extra. now rewrite Tail.
+    + split; [now constructor|]. cbn [complete_indices tl].
+      now rewrite Typed, Syntax.ty_eqb_refl, Replay.
+Qed.
+
+Theorem completed_family_typed : forall
+  (sig_ok : forall d ps R, sig d = Some (ps, R) -> Syntax.ty_ok R = true)
+  parameters written indices value_type body,
+  complete_indices parameters [] written = Some indices ->
+  Typing.valid sig (value_type :: rev (map fst parameters) ++ ambient) body = true ->
+  Typing.valid sig (value_type :: ambient) (specialize_family indices body) = true.
+Proof.
+  intros sig_ok parameters written indices value_type body C V.
+  destruct (complete_indices_explicit _ _ _ _ C) as [_ [Types _]].
+  exact (specialize_family_typed sig sig_ok ambient value_type indices _ body Types V).
+Qed.
+End IndexCompletion.

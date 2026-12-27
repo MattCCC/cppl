@@ -5,6 +5,7 @@
 #include "implementation_entities.hpp"
 #include "places.hpp"
 #include "proof_instantiation_checker.hpp"
+#include "refinements.hpp"
 
 #include <algorithm>
 #include <clang-c/CXSourceLocation.h>
@@ -202,7 +203,8 @@ std::optional<Hazard> Checker::template_hazard(CXCursor declaration) {
     if (kind == CXCursor_ClassTemplate && inert(declaration) && !guided(declaration)) {
         return std::nullopt;
     }
-    if (kind == CXCursor_TypeAliasTemplateDecl && inert_alias(declaration)) {
+    if (kind == CXCursor_TypeAliasTemplateDecl &&
+        (inert_alias(declaration) || neutral_refinement_alias(declaration, refinements_))) {
         return std::nullopt;
     }
     return Hazard{usr(declaration),

@@ -4705,6 +4705,21 @@ template-argument properties required by §18. Proof-only indices may be erased
 when they have no runtime role. An index that is not a constant is a symbolic index
 (DEP-006).
 
+[REFINE-066] A trailing index may be omitted when its declaration supplies a default
+and the application has constant indices. This includes `R<>` if all
+indices have defaults. Resolve each default at its declaration, in order,
+with earlier indices bound to their actual typed values. The completed
+application MUST have the same family identity, typed indices, specialized
+predicate, obligations and erasure as the corresponding explicit application
+(DEP-009, REFINE-016). Missing or unrepresentable indices are errors.
+
+[REFINE-067] In proof-only text the implementation MUST establish additionally that
+completion causes no extra template instantiation, argument deduction or
+change in lookup (ERASE-019). Representable integral and Boolean literal
+defaults on fixed-carrier families are supported. Other constant expressions
+require the same typed equivalence and neutrality. Successful evaluation
+alone is insufficient. If either check fails, the application MUST be refused.
+
 ## 17.8 Runtime representation and erasure
 
 [REFINE-016] A refinement declaration lowers canonically to the underlying C++ representation.

@@ -34,10 +34,27 @@ type names it spells. An index may have no name, as a C++ parameter may:
 `type Low(unsigned) = unsigned where (self < 5u);` is applied as `Low<3u>`, and
 with `using Count = unsigned;` so is `type Few(Count) = Count where (self < 6u);`.
 An index is one argument of an application, however many commas its type holds.
-It may have a default argument, which stands for it in a type of the program run
-whose other indices are constant expressions. Proof-only text names no family
-that has one: the implementation refuses it as a template of the program's
-(ERASE-019).
+An omitted trailing index in a constant application uses its declaration's
+default. For example, given `type Low(unsigned k = 5u) = unsigned where (self < k);`,
+`Low<>` and `Low<5u>` have identical typed indices. In proof-only text
+the bridge checks the resolved alias and every default operand, including
+unselected arms. It accepts integral literals and built-in operations
+on them and earlier integral parameters, subject to the ordinary index
+checks. A call or an ordinary C++ template with a default does not
+qualify (REFINE-066, REFINE-067, DEP-009, ERASE-019).
+
+In `CoreDependentRefinements.v`, `complete_indices_explicit` proves that
+completion preserves the written prefix and produces a well-typed list
+which completes unchanged when supplied explicitly. `completed_family_typed`
+then applies the same specialization theorem as for written indices.
+The model starts with canonical terms and a partial function for each
+default. Clang resolution, the structural check and the translation of
+values to those terms remain correspondence obligations of the bridge.
+`e2e_refinement_defaults` compares the complete certificates and erased
+programs, allowing only the number of spaces on blanked lines to differ.
+`negative_refinement_defaults` checks missing indices, narrowing, wrong
+bounds, shadowing and template calls in defaults.
+
 A base type that names an index has a carrier per index. The implementation
 states a family's predicate over one carrier, so such a family is refused at the
 index the base type names, with or without a symbolic application

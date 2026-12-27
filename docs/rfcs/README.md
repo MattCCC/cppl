@@ -264,6 +264,7 @@ how well the implementation is tested, is in [STATUS.md](../STATUS.md).
 | [0068](0068-collection-terms.md) | Collection terms in typed Law certificates | Accepted for C++L 1.2.0 |
 | [0069](0069-incomplete-kernel-values.md) | Incomplete kernel values: valueless variants and empty Boxes | Accepted, implemented |
 | [0070](0070-boolean-term-cases.md) | The cases of a Boolean term in a typed Law | Accepted for C++L 1.2.0 |
+| [0071](0071-default-refinement-indices.md) | Default indices in proof-only refinement applications | Accepted for C++L 1.2.0 |
 
 ---
 

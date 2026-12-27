@@ -322,6 +322,8 @@ Print Assumptions CoreErasureABI.abi_gate_export_exact.
 Print Assumptions CoreDependentRefinements.family_inst_prefix.
 Print Assumptions CoreDependentRefinements.specialize_family_semantics.
 Print Assumptions CoreDependentRefinements.close_family_semantics.
+Print Assumptions CoreDependentRefinements.complete_indices_explicit.
+Print Assumptions CoreDependentRefinements.completed_family_typed.
 Print Assumptions CoreContracts.projected_frame.
 Print Assumptions CoreContracts.unmapped_receiver_unchanged.
 Print Assumptions CoreContracts.projected_call_substitution.

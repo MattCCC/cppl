@@ -84,6 +84,7 @@ class Checker {
         : spans_(selection.proof_only),
           prefix_(selection.specification_prefix),
           defined_probes_(selection.defined_clause_probes),
+          refinements_(selection.refinements),
           translation_unit_(unit) {}
 
     // Every proof-only construct under `root`.
@@ -264,6 +265,7 @@ class Checker {
     const std::vector<source::ByteSpan>& spans_;
     const std::string& prefix_;
     const std::vector<std::string>& defined_probes_;
+    const std::vector<Selection::Refinement>& refinements_;
     CXTranslationUnit translation_unit_;
 
     std::vector<Diagnostic> findings_;

@@ -68,6 +68,7 @@ implementation:
     # BodyLowering::pointee_type).
     - clang/src/refined_pointees.cpp
     - clang/src/refinements.cpp
+    - clang/src/proof_instantiation_hazards.cpp
     - clang/src/written_types.cpp
     - clang/src/types.cpp
     - clang/src/writes.cpp
@@ -136,6 +137,7 @@ tests:
     - tests/e2e/imported_offsets.sh
     - tests/e2e/smt.sh
     - tests/e2e/refinement_types.sh
+    - tests/e2e/refinement_defaults.sh
     - tests/e2e/refinement_flow.sh
     - tests/e2e/conditional_locals.sh
     - tests/e2e/dependent_signatures.sh
@@ -150,6 +152,7 @@ tests:
     - tests/e2e/out_parameters.sh
   negative:
     - tests/negative/refinement_types.sh
+    - tests/negative/refinement_defaults.sh
     - tests/negative/conditional_locals.sh
     - tests/negative/dependent_signatures.sh
     - tests/negative/refined_objects.sh

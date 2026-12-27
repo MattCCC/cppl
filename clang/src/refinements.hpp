@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "refinement_scope.hpp"
 
 #include <clang-c/Index.h>
@@ -14,6 +15,10 @@
 // The refinements a written type names (refinements.cpp, where each is
 // documented).
 namespace cppl::clangbridge::detail {
+
+// ERASE-019. Only a resolved family whose defaults require no instantiation
+// or lookup at the use can supply omitted indices in proof-only text.
+bool neutral_refinement_alias(CXCursor declaration, std::span<const Selection::Refinement> families);
 
 // Why the refinements a written type names could not be read, and what kind of
 // failure that is. Where the failure is reported as a diagnostic of its own,

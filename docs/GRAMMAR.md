@@ -616,7 +616,7 @@ meaning for `self`. Outside refinements it is an ordinary C++ identifier.
 
 ```ebnf
 formal-index-parameter-list ::= parameter-declaration {"," parameter-declaration}
-refinement-application ::= qualified-id "<" argument-expression-list ">"
+refinement-application ::= qualified-id "<" [argument-expression-list] ">"
 ```
 
 ```cpp
@@ -625,7 +625,10 @@ type Index(std::size_t n) = std::size_t where (self < n);
 
 Index declarations are typed; applications use `Index<4>`. As in any C++
 parameter declaration, an index's name is optional, and so is a default argument,
-which stands for an index left out where the others are constant expressions.
+which supplies an omitted trailing index where the others are constant
+expressions. `Low<>` supplies no explicit index and requires a default
+for every index. In proof-only text completion also requires the neutrality
+check of REFINE-066, REFINE-067 and ERASE-019.
 Indices are in scope in the predicate. There is no alternate untyped index or
 call-style application. Dependent names and template substitution use Clang's
 ordinary C++ rules.
