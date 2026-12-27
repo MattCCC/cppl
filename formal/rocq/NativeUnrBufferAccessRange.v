@@ -75,13 +75,18 @@ Qed.
 Hypothesis Scope : forall p, regular (body p).
 Hypothesis Body : forall p, reads p -> flows (body p).
 
-Lemma each_bound : forall ps, Forall reads ps -> flows (L.for_each ps body).
+Lemma each_at : forall (right : place -> Prop),
+  (forall p, right p -> flows (body p)) ->
+  forall ps, Forall right ps -> flows (L.for_each ps body).
 Proof.
-  intros ps All. induction All as [|p ps Read All IH]; [apply control_done; exact I|].
-  cbn [L.for_each]. eapply scoped_bind; [apply Body; exact Read| |].
+  intros right Accept ps All. induction All as [|p ps Place All IH]; [apply control_done; exact I|].
+  cbn [L.for_each]. eapply scoped_bind; [apply Accept; exact Place| |].
   - intros []; first [apply done_scope|apply each_place; exact Scope].
   - intros [] Good; first [exact IH|apply control_done; exact Good].
 Qed.
+
+Lemma each_bound : forall ps, Forall reads ps -> flows (L.for_each ps body).
+Proof. exact (each_at reads Body). Qed.
 
 Lemma range_values : forall r, gives r -> flows (Text.range_over r body).
 Proof.

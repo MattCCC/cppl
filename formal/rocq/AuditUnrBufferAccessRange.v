@@ -1,6 +1,7 @@
 From CppL Require NativeUnrBufferAccessRange.
 Print Assumptions NativeUnrBufferAccessRange.range_calls
   NativeUnrBufferAccessRange.range_unbound
+  NativeUnrBufferAccessRange.each_at
   NativeUnrBufferAccessRange.each_bound
   NativeUnrBufferAccessRange.range_values
   NativeUnrBufferAccessRange.turns_bound

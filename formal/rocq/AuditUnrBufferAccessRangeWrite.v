@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessRangeWrite.
+Print Assumptions NativeUnrBufferAccessRangeWrite.window_elements
+  NativeUnrBufferAccessRangeWrite.selected_elements
+  NativeUnrBufferAccessRangeWrite.own_elements
+  NativeUnrBufferAccessRangeWrite.each_writable
+  NativeUnrBufferAccessRangeWrite.premises_loop.
