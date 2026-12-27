@@ -1364,6 +1364,9 @@ base-decomposed-names	clang/src/base_subobjects.cpp	return take(clang_getTypeSpe
 base-field-selected	clang/src/expressions.cpp	record ? position == i : components[i].name == name	record ? position == 0 && i == 0 : components[i].name == name	^e2e_base_conversion$
 base-field-gap	clang/src/types.cpp	if (model.components.size() == before)	if (model.components.size() < before)	^negative_verified_storage$
 base-field-ordinal	clang/src/types.cpp	model.omitted_fields.push_back(ordinal);	model.omitted_fields.push_back(ordinal + 1);	^negative_verified_storage$
+reference-converted-copy	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	original.kind == clang_getCanonicalType(value_type).kind	^e2e_verified_locals$
+reference-converted-width	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	convert_type(original).width != type.width	^e2e_verified_locals$
+reference-direct-alias	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	true	^negative_verified_locals$
 base-reference-prefix	clang/src/access.cpp	if ((*positions)[index] != index)	if (false)	^negative_base_conversion$
 base-reference-const	clang/src/access.cpp	if (!positions || positions->empty())	if (true)	^scenario_classes_inheritance$
 using-declaration-lookup	clang/src/declarations.cpp	if (clang_getCursorKind(declaration) == CXCursor_UsingDeclaration) {	if (false) {	^scenario_templates_lookup$
