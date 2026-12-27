@@ -113,6 +113,13 @@ for std in c++17 c++20 c++23 c++26; do
     for name in fixed repeated present inhabited finite capped unguarded maximum wrong_domain too_short all_keys past_end; do
         grep -Fq "law '$name' is not proven" error || { cat error >&2; exit 1; }
     done
+    # EXISTS-003. The nested search can use all attempts before reaching
+    # a candidate. The integer domain still has closed terms.
+    grep -Eq 'search limit left [1-9][0-9]* candidates? untried' error || { cat error >&2; exit 1; }
+    if grep -Fq 'no witness of type z was tried: the kernel calculus has no closed term' error; then
+        cat error >&2
+        exit 1
+    fi
 done
 
 for name in unrelated unrestricted wrong_sequence; do

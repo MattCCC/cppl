@@ -85,12 +85,14 @@ class Refuter {
         kernel::Type binder;
         std::vector<kernel::Term> candidates;
         std::size_t depth = 0;
+        std::size_t untried = 0;
     };
     // Records a failed witness search, keeping the outermost one met; of
     // those at one depth, the latest.
-    void witnesses_tried(kernel::Type binder, std::vector<kernel::Term> candidates, std::size_t depth) {
+    void witnesses_tried(kernel::Type binder, std::vector<kernel::Term> candidates, std::size_t depth,
+                         std::size_t untried = 0) {
         if (!witnesses_ || depth <= witnesses_->depth)
-            witnesses_ = WitnessesTried{std::move(binder), std::move(candidates), depth};
+            witnesses_ = WitnessesTried{std::move(binder), std::move(candidates), depth, untried};
     }
     [[nodiscard]] const std::optional<WitnessesTried>& witnesses() const {
         return witnesses_;

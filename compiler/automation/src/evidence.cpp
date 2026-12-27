@@ -96,7 +96,15 @@ std::string witness_note(const Refuter::WitnessesTried& tried) {
     const std::string bounds = " (a search tries at most " + std::to_string(kMaxWitnessCandidates) +
                                " candidates for one existential and " + std::to_string(detail::kMaxWitnessAttempts) +
                                " in all)";
+    // A nested search may have spent the entire budget before this
+    // existential was visited, even when its domain has closed terms.
+    const auto limit = [&] {
+        return "the search limit left " + std::to_string(tried.untried) +
+               (tried.untried == 1 ? " candidate untried" : " candidates untried");
+    };
     if (tried.candidates.empty()) {
+        if (tried.untried != 0)
+            return limit() + " for a witness of type " + type + bounds;
         return "no witness of type " + type +
                " was tried: the kernel calculus has no closed term of it and no term of it is in scope" + bounds;
     }
@@ -118,6 +126,8 @@ std::string witness_note(const Refuter::WitnessesTried& tried) {
     if (named != 0) {
         text += std::to_string(named) + (named == 1 ? " term" : " terms") + " the goal and its premises name";
     }
+    if (tried.untried != 0)
+        text += ", and " + limit();
     return text + bounds;
 }
 
