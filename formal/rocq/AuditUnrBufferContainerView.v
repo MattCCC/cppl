@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferContainerView.
+Print Assumptions NativeUnrBufferContainerView.changed_container
+  NativeUnrBufferContainerView.inner_container
+  NativeUnrBufferContainerView.container_tag_spec
+  NativeUnrBufferContainerView.container_store
+  NativeUnrBufferContainerView.container_suffix
+  NativeUnrBufferContainerView.allocated_container.
