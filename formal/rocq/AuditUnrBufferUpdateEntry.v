@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferUpdateEntry.
+Print Assumptions NativeUnrBufferUpdateEntry.assigned_call
+  NativeUnrBufferUpdateEntry.checked_call
+  NativeUnrBufferUpdateEntry.checked_closure
+  NativeUnrBufferUpdateEntry.updated_entry.
