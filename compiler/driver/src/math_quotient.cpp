@@ -12,7 +12,7 @@ bool scalar(const Type& type) {
     return type.kind == Kind::Natural || type.kind == Kind::Integer || type.kind == Kind::Boolean;
 }
 } // namespace
-Ptr Elaborator::relation(const Node& decl, Ptr lhs, Ptr rhs) {
+Ptr Elaborator::relation(const Node& decl, const Ptr& lhs, const Ptr& rhs) {
     check(lhs->type.kind == Kind::Quotient && lhs->type.name == decl.text && lhs->type == rhs->type, decl,
           "wrong quotient relation");
     const auto& carrier = lhs->type.parts[0];
@@ -21,7 +21,7 @@ Ptr Elaborator::relation(const Node& decl, Ptr lhs, Ptr rhs) {
     bind_name(local, decl[0][1], term(carrier, rhs->text));
     return require_type(evaluate(decl[1], local), {Kind::Proposition}, decl);
 }
-Ptr Elaborator::lifted(const Node& decl, Ptr arg) {
+Ptr Elaborator::lifted(const Node& decl, const Ptr& arg) {
     check(arg->type.kind == Kind::Quotient && arg->type.name == decl[0][0][0].text, decl, "wrong quotient argument");
     Scope local;
     bind_name(local, decl[0][0], term(arg->type.parts[0], arg->text));

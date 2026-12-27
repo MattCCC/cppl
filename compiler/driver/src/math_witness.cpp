@@ -148,16 +148,17 @@ struct Applications {
     // Take one digit of the tuple ordinal in the domain just opened.
     // No later argument is chosen before its earlier indices are known.
     const N* argument(const N& expected, std::size_t index, const Hints& hints, std::size_t& ordinal) {
-        const std::size_t* const known = index < hints.size() && hints[index] ? &*hints[index] : nullptr;
+        const auto known = index < hints.size() ? hints[index] : std::nullopt;
         std::array<const N*, kProposals> matches{};
         std::size_t count = 0;
-        for (const auto& value : values) {
+        for (std::size_t i = 0; i < values.size(); ++i) {
             if (ordinal) {
                 if (!fuel)
                     return nullptr;
                 --fuel;
             }
-            if (value.type != expected || (known != nullptr && &value != &values[*known]))
+            const auto& value = values[i];
+            if (value.type != expected || (known && i != *known))
                 continue;
             if (!ordinal)
                 return &value.term;
