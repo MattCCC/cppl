@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferAccessDeclarations.
+Print Assumptions NativeUnrBufferAccessDeclarations.held_names
+  NativeUnrBufferAccessDeclarations.lambda_names
+  NativeUnrBufferAccessDeclarations.written_names
+  NativeUnrBufferAccessDeclarations.declare_names
+  NativeUnrBufferAccessDeclarations.alias_names
+  NativeUnrBufferAccessDeclarations.conditional_names
+  NativeUnrBufferAccessDeclarations.destructure_names.
