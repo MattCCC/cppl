@@ -258,12 +258,15 @@ no case position. The `replay-named-*`, `replay-branch-*` and
 `replay-read-*` mutations test scope and operand identity independently.
 For SCHEMA-011, `transport_index` takes the length from the original
 `sized` parameter or the destination of the preceding transport.
-For literal and variable indices the driver checks that the witness
-supplies exactly the ordered equality from this index to the requested
-one. An ordinary sequence parameter supplies no such length. Equality
+For natural literals, variables, sums, products and sizes of sequence
+parameters the driver checks that the witness supplies exactly the
+ordered equality from this index to the requested one. It looks up each
+declared operand in the original context. Addition and multiplication
+preserve operand order. A sequence size requires a sequence argument.
+An ordinary sequence parameter supplies no exact index for transport. Equality
 guards occupy a distinct class of conditions for `gcheck`. The
 `replay-transport-*` mutations test order, nesting, scope and proof
-positions. Type checking, decidability, other transports and comparisons
+positions. Local binder types, decidability, other transports and comparisons
 requiring unexpanded applications remain with the native reader. The
 `replay-construction-*` and `replay-helper-*` mutations test these
 structural checks on the private wire with the reduced proof held fixed.

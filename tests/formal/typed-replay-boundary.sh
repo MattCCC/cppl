@@ -394,6 +394,40 @@ transport_sizes() {
     sized_check "" "(eq 0 (branch 0 $rev (size 0 $guard) (ref 1)) (ref 1))" 1
     ctx='(natural 0) (natural 0) (seq 0 (integer 0))'
     sized_check "$named" "(eq 0 (size 0 $first) (ref 1))" 1
+    # A transport preserves the ordered terms, including operations and
+    # their operands. The two sides must independently have sort @N.
+    local src dst swap change
+    src='(add 0 (ref 0) (nat_lit 1))'
+    dst='(mul 0 (ref 1) (nat_lit 2))'
+    ctx="(natural 0) (natural 0) (sized 0 (integer 0) $src)"
+    first="(transport 0 (ref 2) $dst (witness 0))"
+    eq="(eq 0 $src $dst)"
+    swap='(add 0 (nat_lit 1) (ref 0))'
+    change='(add 0 (ref 1) (nat_lit 2))'
+    sized_check "(named 0 $eq)" "(eq 0 (size 0 $first) $dst)" 0
+    sized_check "(named 0 (eq 0 $swap $dst))" "(eq 0 (size 0 $first) $dst)" 1
+    sized_check "(named 0 (eq 0 $src $change))" "(eq 0 (size 0 $first) $dst)" 1
+    guard=${first/witness/guard_witness}
+    sized_check "" "(imp 0 $eq (eq 0 (size 0 $guard) $dst))" 0
+    sized_check "" "(imp 0 (eq 0 $src $change) (eq 0 (size 0 $guard) $dst))" 1
+    guard=${first/witness/case_witness}
+    sized_check "" "(eq 0 (branch 0 $eq (size 0 $guard) $dst) $dst)" 0
+    sized_check "" "(eq 0 (branch 0 (eq 0 $swap $dst) (size 0 $guard) $dst) $dst)" 1
+    ctx="(integer 0) (natural 0) (sized 0 (integer 0) $src)"
+    sized_check "(named 0 $eq)" "(eq 0 (size 0 $first) $dst)" 1
+    ctx="(natural 0) (integer 0) (sized 0 (integer 0) $src)"
+    sized_check "(named 0 $eq)" "(eq 0 (size 0 $first) $dst)" 1
+    ctx="(natural 0) (seq 0 (natural 0)) (sized 0 (integer 0) $src)"
+    dst='(size 0 (ref 1))'
+    first="(transport 0 (ref 2) $dst (witness 0))"
+    sized_check "(named 0 (eq 0 $src $dst))" "(eq 0 (size 0 $first) $dst)" 0
+    sized_check "(named 0 (eq 0 $src (size 0 (ref 2))))" "(eq 0 (size 0 $first) $dst)" 1
+    ctx="(natural 0) (natural 0) (sized 0 (integer 0) $src)"
+    sized_check "(named 0 (eq 0 $src $dst))" "(eq 0 (size 0 $first) $dst)" 1
+    for dst in '(sub 0 (ref 0) (ref 1))' '(int_lit 0)' '(mul 0 (ref 1) (int_lit 1))'; do
+        first="(transport 0 (ref 2) $dst (witness 0))"
+        sized_check "(named 0 (eq 0 $src $dst))" "(eq 0 (size 0 $first) $dst)" 1
+    done
 }
 transport_sizes
 # A helper body has its own guard scope even if its caller is guarded.
