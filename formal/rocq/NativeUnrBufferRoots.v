@@ -27,7 +27,7 @@ Definition input_node v :=
   | _ => True
   end.
 (* Keep the original input predicate available even for arbitrary
-   heaps. The stronger check is proved only for the encoded inputs. *)
+   heaps. Encoded inputs also contain no map or initializer-list nodes. *)
 Definition valid_subject w :=
   plain_subject w ||
   match w with
@@ -38,7 +38,7 @@ Definition checked_node (detail : bool) :=
   if detail then fun v =>
     match v with
     | VObj _ _ => input_node v /\ valid_subject v = true
-    | VPtr _ => False
+    | VPtr _ | VMap _ _ _ _ | VInit _ => False
     | _ => input_node v
     end
   else input_node.
