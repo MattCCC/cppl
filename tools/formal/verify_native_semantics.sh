@@ -56,7 +56,7 @@ source "$root/tools/formal/rocq-env.sh"
 model="$out/model"
 sh "$root/tools/formal/check.sh" "$model" --module NativeKernelEncoding
 cp "$semantics"/rocq/*.v "$root"/tools/formal/audit/FactRows.v "$model"
-modules=(FactRows SemanticComparison SemanticCoverage SemanticVerdicts SemanticFacts SemanticAccounting)
+modules=(FactRows SemanticComparison SemanticCoverage SemanticVerdicts SemanticFacts SemanticOrders SemanticAccounting)
 rows=()
 for suite in "${semantic_suites[@]}"; do
     semantic_program "$out" "$root" "$semantics" "$suite" "$model"
@@ -71,7 +71,7 @@ awk -f "$semantics/rocq/accounting.awk" "$semantics/primitives.tsv" "$semantics/
 # One target that needs every file of rows, so that nothing else is built.
 {
     echo '(* Generated: every file of semantic rows. *)'
-    printf 'From CppL Require %s.\n' SemanticAccounting SemanticFacts "${rows[@]}"
+    printf 'From CppL Require %s.\n' SemanticAccounting SemanticFacts SemanticOrders "${rows[@]}"
 } > "$model/SemanticValidation.v"
 modules+=("${rows[@]}" SemanticValidation)
 if ! CPPL_COQ_KEEP_GOING=1 semantic_prove "$model" module_SemanticValidation "${modules[@]}" > "$out/rocq.log" 2>&1; then
@@ -88,7 +88,7 @@ fi
 audited=0
 formal=0
 verdicts=0
-for module in "${rows[@]}" SemanticAccounting SemanticFacts SemanticComparison; do
+for module in "${rows[@]}" SemanticAccounting SemanticFacts SemanticOrders SemanticComparison; do
     expected=$(grep -c '^Print Assumptions ' "$model/$module.v" || true)
     closed=$(grep -c '^Closed under the global context$' "$model/$module.out" || true)
     [[ $expected == "$closed" ]] || { semantic_error "$module rests on an assumption: $model/$module.out"; exit 1; }

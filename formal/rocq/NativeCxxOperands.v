@@ -10,8 +10,9 @@
    (NativeCxxOrder.each_order_chosen), so a statement about all platforms is one
    about all orders. What an argument does to the store stays, and the ones
    evaluated after it find it ([expr.call]/8). The operands of a built-in
-   operator are unsequenced ([intro.execution]/10): one that acts must leave the
-   store as it found it, and the evaluation is undefined otherwise (unsequenced).
+   operator are unsequenced ([intro.execution]/10). An operand that acts must
+   leave the store as it found it, except where operator_operand separates
+   the effects of function executions ([intro.execution]/12).
 
    Where an operand is moved from, and in a braced list, whose order is fixed,
    the machine evaluates from left to right, and the platform may have any
@@ -284,6 +285,14 @@ Fixpoint spread {A X} (us : list X) (k : list rv -> exec A) (rs : list rv) : exe
    store as it found it. *)
 Definition unsequenced (u : operand) : operand :=
   match kind u with Action => Operand Action (watched u) (spent u) | _ => u end.
+(* A function execution is indeterminately sequenced with other evaluations
+   outside it ([intro.execution]/12). When all effects are in functions, keep
+   their stores. Fetch an operand's value in its chosen turn, before a later
+   call can change the object it designates. Otherwise retain the check for
+   unsequenced changes in the caller ([intro.execution]/10). *)
+Definition operator_operand (calls : bool) (u : operand) : operand :=
+  if calls then Operand (kind u) (r <- act u ; v <- read r ; ret (RVal v)) (spent u)
+  else unsequenced u.
 (* The i-th of xs, and the others in their order. *)
 Fixpoint taken_out {X} (i : nat) (xs : list X) : option (X * list X) :=
   match xs with

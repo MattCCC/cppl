@@ -562,6 +562,13 @@ Proof.
   destruct (kind u) eqn:Ek; [exact H | exact H|].
   constructor; [exact Ku | reflexivity | exact S | intros n; apply runs_watched, H].
 Qed.
+Lemma operator_runs : forall calls u u', operand_runs u u' ->
+  operand_runs (operator_operand calls u) (operator_operand calls u').
+Proof.
+  intros [|] u u' H; [|apply unsequenced_runs, H]. pose proof H as [K E S R].
+  constructor; [apply operator_keeps; exact K | exact E | exact S | intros n].
+  cbn [operator_operand act]. apply (runs_chain _ _ n rv_under); [apply (proj1 K) | apply R | intros; apply runs_refl].
+Qed.
 End Runs.
 
 (* ------------------------------------------------------------------------ *)

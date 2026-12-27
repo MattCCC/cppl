@@ -386,6 +386,24 @@ Proof.
   pose proof U as (E & X & M). unfold unsequenced. rewrite <- E. destruct (kind u); try exact U.
   split; [reflexivity | split; [exact (follows_watched _ _ U) | exact M]].
 Qed.
+Lemma same_operator_mode : forall env env' a b, same_names env env' ->
+  calls_only T env a b = calls_only T env' a b.
+Proof.
+  intros env env' a b H. assert (Same : operator_locals env = operator_locals env').
+  { unfold operator_locals. induction H as [|[x u] [x' u'] env env' [E U] H IH]; cbn [map]; [reflexivity|].
+    cbn [fst snd] in E, U. subst x'. rewrite IH.
+    destruct u, u'; cbn [same_binding] in U; try reflexivity; inversion U; reflexivity. }
+  unfold calls_only. now rewrite Same.
+Qed.
+Lemma same_operator : forall calls us us', same_operands us us' ->
+  same_operands (map (operator_operand calls) us) (map (operator_operand calls) us').
+Proof.
+  intros [|] us us' H; [|exact (same_unsequenced _ _ H)].
+  induction H as [|u u' us us' U H IH]; cbn [map]; constructor; [|exact IH].
+  pose proof U as (E & X & M). split; [exact E|]. split; [|exact M].
+  cbn [operator_operand act]. apply follows_chain; [exact X|].
+  intros r. apply follows_chain; [apply follows_read | intros; apply follows_ret].
+Qed.
 Definition same_placed (a b : nat * operand) : Prop := fst a = fst b /\ same_operand (snd a) (snd b).
 Lemma follows_each : forall A p p' got (k k' : list (nat * rv) -> exec A), Forall2 same_placed p p' ->
   (forall got, follows allowed near far (k got) (k' got)) -> follows allowed near far (each p got k) (each p' got k').
@@ -700,8 +718,8 @@ Proof.
                   [operand_of N global T sc env' a (eval call' sc env' a); operand_of N global T sc env' b (eval call' sc env' b)]).
     { constructor; [apply operand_follows; [exact SE | apply (proj1 Ha); assumption]|].
       constructor; [apply operand_follows; [exact SE | apply (proj1 Hb); assumption] | constructor]. }
-    rewrite <- (same_interfere _ _ S).
-    destruct o; cbv iota; try (destruct (interfere _); [apply follows_operands; [exact (same_unsequenced _ _ S) | intros [|r [|q [|r' rs]]]]|]); pieces.
+    rewrite <- (same_interfere _ _ S), <- (same_operator_mode _ _ a b SE).
+    destruct o; cbv iota; try (destruct (interfere _); [apply follows_operands; [exact (same_operator _ _ _ S) | intros [|r [|q [|r' rs]]]]|]); pieces.
   - intros a b Ha Hb. simple_form. rewrite !eval_assign. pieces.
   - intros o a b Ha Hb. simple_form. rewrite !eval_compound. pieces.
   - intros c a b Hc Ha Hb. split; [exact (conditional_follows c a b Hc Ha Hb) | split; exact I].

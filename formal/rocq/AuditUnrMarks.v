@@ -7,6 +7,7 @@ Print Assumptions NativeUnrMarks.table_entry_found.
 Print Assumptions NativeUnrProgram.realizes_table_call.
 Print Assumptions NativeUnrProgram.realizes_table_method.
 Print Assumptions NativeUnrProgram.realizes_table_index.
+Print Assumptions NativeUnrProgram.realizes_operator.
 Print Assumptions NativeUnrProgram.realizes_table_arrow.
 Print Assumptions NativeUnrProgram.realizes_leaving.
 Print Assumptions NativeUnrProgram.range_by_iterator.

@@ -83,6 +83,8 @@ Print Assumptions NativeCxxPlatform.object_request_result.
 
 From CppL Require NativeCxxProgramDepth.
 Print Assumptions NativeCxxProgramDepth.follows_attempt.
+Print Assumptions NativeCxxProgramDepth.same_operator_mode.
+Print Assumptions NativeCxxProgramDepth.same_operator.
 Print Assumptions NativeCxxProgramDepth.syntax_follows.
 Print Assumptions NativeCxxProgramDepth.follows_run_function.
 Print Assumptions NativeCxxProgramDepth.follows_range_over.

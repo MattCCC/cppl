@@ -1244,3 +1244,10 @@ Proof.
   intros u [A S]. unfold unsequenced. destruct (kind u); try (split; assumption).
   split; [intros n; apply keeps_watched; split; assumption | exact S].
 Qed.
+Lemma operator_keeps : forall calls u, operand_keeps u -> operand_keeps (operator_operand calls u).
+Proof.
+  intros [|] u H; [|apply unsequenced_keeps, H]. destruct H as [A S]. split; [|exact S].
+  intros n. cbn [operator_operand act]. apply (keeps_chain _ _ n rv_under); [apply A|].
+  intros n' r _ R. apply (keeps_chain _ _ n' value_under); [apply keeps_read, R|].
+  intros n'' v _ V. apply keeps_ret; [exact mono_rv | exact V].
+Qed.

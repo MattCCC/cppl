@@ -317,6 +317,7 @@ Fixpoint category_of_type (t : cty) : category :=
 Definition users := list (sym * positive).
 Record tables := Tables {
   results : PositiveMap.t (option rty * category);   (* of a call, by the function's number *)
+  reference_args : PositiveMap.t (list (option rty));   (* reference positions in direct calls with simple signatures *)
   functors : users;       (* operator() *)
   stars : users;          (* operator* *)
   arrows : users;         (* operator-> *)
@@ -698,6 +699,42 @@ Definition drops_self (env : environment) (e : expr) : bool :=
 Fixpoint names_object (e : expr) : bool :=
   match e with EId _ _ => true | EMember a _ => names_object a | _ => false end.
 Definition gives_up (f : string) : bool := String.eqb f "std::move" || String.eqb f "std::forward".
+(* A sufficient test for the case where only function executions can
+   change the store. A resolved call must have all arguments present:
+   evaluating a default could hide a write. A named closure is called with
+   its explicit arguments. Other forms keep the ordinary check, including
+   increments, moves, overloaded operations and calls in arguments. *)
+Fixpoint scalar_literal (e : expr) : bool :=
+  match e with
+  | EInt _ _ | EBool _ | EChr _ | ENull => true
+  | ECast _ a => scalar_literal a
+  | _ => false
+  end.
+Fixpoint direct_read (e : expr) : bool :=
+  match e with
+  | EInt _ _ | EBool _ | EChr _ | ENull | EThis | EId _ _ => true
+  | ECast _ a | EMember a _ => direct_read a
+  | EBin BLogAnd _ _ | EBin BLogOr _ _ => false
+  | EBin _ a b => (scalar_literal a && direct_read b) || (scalar_literal b && direct_read a)
+  | _ => false
+  end.
+Definition simple_call (e : expr) : bool :=
+  match e with
+  | ECall (EId f _) es => negb (is_library f) && forallb direct_read es
+  | ECall (EFunction i) es =>
+      match PositiveMap.find i (reference_args T) with
+      | Some refs => Nat.eqb (List.length refs) (List.length es) && forallb direct_read es
+      | None => false
+      end
+  | _ => false
+  end.
+Fixpoint call_chain (e : expr) : bool :=
+  match e with
+  | ECast _ a => call_chain a
+  | EBin BLogAnd _ _ | EBin BLogOr _ _ => false
+  | EBin _ a b => (direct_read a && call_chain b) || (direct_read b && call_chain a)
+  | _ => simple_call e
+  end.
 Definition role_of (e : expr) : role :=
   match e with
   | EInt _ _ | EBool _ | EChr _ | ENull | EThis => Constant
@@ -780,6 +817,66 @@ Fixpoint rty_eqb (a b : rty) : bool :=
   | _, _ => false
   end%list.
 
+(* A value argument of one call can be read before the other call starts
+   even if the body runs second. Permuting complete calls therefore only
+   suffices here if those reads cannot observe writes through the opposite
+   call's references. Use distinct object roots, never distinct spellings.
+   Keep the first binding of a name even if it is not an eligible object. *)
+Definition operator_locals (env : environment) : list (string * option (nat * rty)) :=
+  map (fun b => (fst b, match snd b with
+    | BObj t (Place n None []) => Some (n, t)
+    | _ => None
+    end)) env.
+Fixpoint scalar_root (locals : list (string * option (nat * rty))) (e : expr) : option nat :=
+  match e with
+  | ECast _ a => scalar_root locals a
+  | EId x [] => match assoc x locals with Some (Some (i, RInt _)) => Some i | _ => None end
+  | _ => None
+  end.
+Fixpoint argument_roots (locals : list (string * option (nat * rty))) (refs : list (option rty)) (es : list expr)
+    : option (list nat * list nat) :=
+  match refs, es with
+  | [], [] => Some ([], [])
+  | ref :: refs, a :: args =>
+      match argument_roots locals refs args with
+      | None => None
+      | Some (writes, reads) =>
+          match ref with
+          | Some t =>
+              match a with
+              | EId x [] => match assoc x locals with
+                | Some (Some (i, u)) => if rty_eqb t u then Some (i :: writes, reads) else None
+                | _ => None end
+              | _ => None
+              end
+          | None =>
+              if scalar_literal a then Some (writes, reads)
+              else match scalar_root locals a with
+                | Some i => Some (writes, i :: reads)
+                | None => None end
+          end
+      end
+  | _, _ => None
+  end%list.
+Definition call_roots locals (e : expr) : option (list nat * list nat) :=
+  match e with
+  | ECall (EFunction i) es =>
+      match PositiveMap.find i (reference_args T) with
+      | Some refs => argument_roots locals refs es
+      | None => None
+      end
+  | _ => None
+  end.
+Definition separate_inputs (writes reads : list nat) : bool :=
+  forallb (fun i => negb (existsb (Nat.eqb i) writes)) reads.
+Definition calls_only (env : environment) (a b : expr) : bool :=
+  (direct_read a && call_chain b) || (direct_read b && call_chain a) ||
+  (simple_call a && simple_call b &&
+    let locals := operator_locals env in
+    match call_roots locals a, call_roots locals b with
+    | Some (wa, ra), Some (wb, rb) => separate_inputs wa rb && separate_inputs wb ra
+    | _, _ => false
+    end).
 Definition class_of_sym (c : sym) : option class :=
   find (fun k => match intern (cls_name k) with Some s => Pos.eqb s c | None => false end)
     (map snd (PositiveMap.elements (nm_classes N))).
@@ -1133,7 +1230,7 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
   | EBin op a b =>
       let us := [operand_of sc env a (eval sc env a); operand_of sc env b (eval sc env b)]%list in
       if match op with BShl | BShr => false | _ => interfere us end
-      then operands refuse false (map unsequenced us) (fun rs => match rs with
+      then operands refuse false (map (operator_operand (calls_only env a b)) us) (fun rs => match rs with
              | [r; q] => x <- read r ; y <- read q ; v <- binary refuse op x y ; ret (RVal v)
              | _ => undefined end%list)
       else r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary refuse op x y ; ret (RVal v)
@@ -1410,11 +1507,42 @@ Definition run_function (f : func) (args : list rv) : exec rv :=
 
 End Program.
 
+(* For two calls in the same group, exclude reference returns and any
+   indirection through which a value argument might be reached. A writable
+   record here has only integer fields. All other inputs are integers. *)
+Definition scalar_field (N : names) (sc : scope) (field : field) : bool :=
+  negb (is_reference (fld_type field)) &&
+  match resolved N sc (fld_type field) with Some (RInt _) => true | _ => false end.
+Definition plain_parameter (N : names) (sc : scope) (p : param) : bool :=
+  match par_type p, resolved N sc (par_type p) with
+  | TyRef (TyName _ _), Some (RInt _) => true
+  | _, Some (RInt _) => negb (is_reference (par_type p))
+  | TyRef (TyName _ _), Some (RClass c) =>
+      match class_of_sym N c with
+      | Some cls => forallb (scalar_field N sc) (cls_fields cls)
+      | None => false
+      end
+  | _, _ => false
+  end.
+Definition reference_positions (N : names) (f : func) : option (list (option rty)) :=
+  match result_of_function N f with
+  | (Some (RInt _), Prvalue) =>
+      let ref p := is_reference (par_type p) in
+      if String.eqb (fn_class f) "" && existsb ref (fn_params f) &&
+        forallb (plain_parameter N (scope_of f)) (fn_params f) then
+        Some (map (fun p => if ref p then resolved N (scope_of f) (par_type p) else None) (fn_params f))
+      else None
+  | _ => None
+  end.
+
 (* The tables of a program. *)
 Definition program_tables (P : program) (N : names) : tables :=
   let functions := function_table P in
   let operator := operator_table P N functions in
   Tables (fold_right (fun f d => PositiveMap.add (fst f) (result_of_function N (snd f)) d) (PositiveMap.empty _) functions)
+    (fold_right (fun f d => match reference_positions N (snd f) with
+       | Some refs => PositiveMap.add (fst f) refs d | None => d end)
+       (PositiveMap.empty _) functions)
     (operator "operator()" 2%nat) (operator "operator*" 0%nat) (operator "operator->" 0%nat) (operator "operator bool" 0%nat)
     (operator "~" 0%nat) (built_table P N)
     (List.concat (map (fun c => map fld_name (filter (fun f => is_reference (fld_type f)) (cls_fields c))) (prg_classes P))).

@@ -718,6 +718,15 @@ Proof.
     eapply comes_one. intros pick. cbn [step perform]. rewrite H. reflexivity.
   - intros k K. eapply leads_step; [apply paid_lasting | intros pick; reflexivity | exact (M (fun r => Unchanged (memory s) (k r)) K)].
 Qed.
+Lemma realizes_operator : forall calls u v, same_operand u v -> spent u = [] ->
+  same_operand (operator_operand calls u) (L.operator_operand calls v).
+Proof.
+  intros [|] u v S Z; [|exact (realizes_unsequenced _ _ S Z)].
+  pose proof S as (E & M & X & Y & _). split; [exact E|].
+  split; [|split; [exact X | split; [exact Y | intros D; discriminate D]]].
+  cbn [operator_operand L.operator_operand act L.act].
+  apply realizes_sequel; [exact M|]. intro r. apply realizes_sequel; [apply realizes_read | intros; apply realizes_ret].
+Qed.
 (* The operands as the evaluator takes them in a group, and those that rest. *)
 Lemma same_acting : forall c us vs, same_operands us vs -> Forall2 (fun u v => realizes (Order.acting c u) (L.act v)) us vs.
 Proof.
@@ -1105,21 +1114,23 @@ Proof.
   assert (Un : match o with BLogAnd | BLogOr | BShl | BShr => true | _ => keeps a && keeps b end = true ->
     match o with BLogAnd | BLogOr | BShl | BShr => True | _ =>
     realizes (if interfere [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env b (eval sc env b)]
-        then operands evaluator false (map unsequenced [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env b (eval sc env b)])
+        then operands evaluator false (map (operator_operand (calls_only T env a b)) [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env b (eval sc env b)])
           (fun rs => match rs with [r; q] => x <- read r ; y <- read q ; v <- binary evaluator o x y ; ret (RVal v) | _ => undefined end)
         else r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary evaluator o x y ; ret (RVal v))
       (if L.interfere [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of b (Text.rests N global layout T sc ls b) (eval' sc ls b)]
-        then L.operands false (map L.unsequenced [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of b (Text.rests N global layout T sc ls b) (eval' sc ls b)])
+        then L.operands false (map (L.operator_operand (calls_only T (Text.declared ls) a b)) [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of b (Text.rests N global layout T sc ls b) (eval' sc ls b)])
           (fun rs => match rs with
              | [r; q] => L.sequel (L.read r) (fun x => L.sequel (L.read q) (fun y => L.sequel (L.binary o x y) (fun v => L.done (RVal v))))
              | _ => L.fault Control end)
         else L.sequel (eval' sc ls a) (fun r => L.sequel (L.read r) (fun x => L.sequel (eval' sc ls b) (fun r => L.sequel (L.read r) (fun y =>
           L.sequel (L.binary o x y) (fun v => L.done (RVal v))))))) end).
-  { intros H. assert (Both : same_operands [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env b (eval sc env b)]
+  { assert (Mode : calls_only T (Text.declared ls) a b = calls_only T env a b).
+    { eapply same_operator_mode. exact (linked_declared _ _ SE). }
+    rewrite Mode. intros H. assert (Both : same_operands [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env b (eval sc env b)]
         [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of b (Text.rests N global layout T sc ls b) (eval' sc ls b)]) by (constructor; [exact Sa | constructor; [exact Sb | constructor]]).
     destruct o; try exact I; apply andb_prop in H as [Ka Kb]; rewrite <- (same_interfere _ _ Both); (destruct (interfere _); [|exact In]);
-      (apply realizes_operands; [constructor; [apply realizes_unsequenced; [exact Sa | exact (Free a Ka)] |
-         constructor; [apply realizes_unsequenced; [exact Sb | exact (Free b Kb)] | constructor]] | cbn [map List.length]; exact two | realize]). }
+      (apply realizes_operands; [constructor; [apply realizes_operator; [exact Sa | exact (Free a Ka)] |
+         constructor; [apply realizes_operator; [exact Sb | exact (Free b Kb)] | constructor]] | cbn [map List.length]; exact two | realize]). }
   destruct o; try exact (Un ltac:(assumption)); cbn [Text.eval]; pieces.
 Qed.
 

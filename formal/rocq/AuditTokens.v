@@ -165,6 +165,7 @@ Print Assumptions NativeCxxTokens.keeps_any_order.
 Print Assumptions NativeCxxTokens.keeps_among.
 Print Assumptions NativeCxxTokens.keeps_operands.
 Print Assumptions NativeCxxTokens.unsequenced_keeps.
+Print Assumptions NativeCxxTokens.operator_keeps.
 Print Assumptions NativeCxxProgramTokens.env_nil.
 Print Assumptions NativeCxxProgramTokens.env_cons.
 Print Assumptions NativeCxxProgramTokens.assoc_ok.

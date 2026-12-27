@@ -516,6 +516,15 @@ Proof.
     eapply stays_one; [cbn [nesting]; lia | intros pick; cbn [step perform]; rewrite H; reflexivity].
   - intros k K. eapply within_step; [apply paid_lasting | cbn [nesting]; lia | intros pick; reflexivity | exact (M (fun r => Unchanged (memory s) (k r)) K)].
 Qed.
+Lemma realizes_operator : forall calls u v, same_operand u v -> spent u = [] ->
+  same_operand (operator_operand calls u) (L.operator_operand calls v).
+Proof.
+  clear two. intros [|] u v S Z; [|exact (realizes_unsequenced _ _ S Z)].
+  pose proof S as (E & M & X & Y & _). split; [exact E|].
+  split; [|split; [exact X | split; [exact Y | intros D; discriminate D]]].
+  cbn [operator_operand L.operator_operand act L.act].
+  apply realizes_sequel; [exact M|]. intro r. apply realizes_sequel; [apply realizes_read | intros; apply realizes_ret].
+Qed.
 (* The operands as the evaluator takes them in a group, and those that rest. *)
 Lemma same_acting : forall o us vs, same_operands us vs -> Forall2 (fun u v => realizes (Order.acting o u) (L.act v)) us vs.
 Proof.

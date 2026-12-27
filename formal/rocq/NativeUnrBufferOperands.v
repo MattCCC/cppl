@@ -72,6 +72,12 @@ Proof.
   intros K k Ret M. apply U. exact Ret.
 Qed.
 
+Lemma operator_slot_scope : forall calls u, respects (L.act u) -> respects (L.act (L.operator_operand calls u)).
+Proof.
+  intros [|] u U; [|apply watched_scope, U]. cbn [L.operator_operand L.act].
+  apply bind_scope; [exact U|]. intro r. apply bind_scope; [apply read_scope | intro; apply done_scope].
+Qed.
+
 Lemma roles_scope : forall skip still one es,
   Forall (fun e => respects (one e)) es -> actions (Text.roles_in skip still one es).
 Proof.

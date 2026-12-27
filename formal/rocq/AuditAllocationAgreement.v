@@ -123,6 +123,8 @@ Print Assumptions NativeCxxAllocationProgram.initialization_agreement.
 Print Assumptions NativeCxxAllocationProgram.execution_agreement.
 Print Assumptions NativeCxxAllocationProgram.agree_complete.
 Print Assumptions NativeCxxAllocationProgram.escapes_member.
+Print Assumptions NativeCxxAllocationProgram.same_operator_mode.
+Print Assumptions NativeCxxAllocationProgram.same_operator.
 Print Assumptions NativeCxxAllocationProgram.agree_init_members.
 Print Assumptions NativeCxxAllocationProgram.agree_run_function.
 

@@ -5,6 +5,7 @@ Print Assumptions NativeUnrBufferOperands.each_scope.
 Print Assumptions NativeUnrBufferOperands.any_scope.
 Print Assumptions NativeUnrBufferOperands.operands_scope.
 Print Assumptions NativeUnrBufferOperands.watched_scope.
+Print Assumptions NativeUnrBufferOperands.operator_slot_scope.
 Print Assumptions NativeUnrBufferOperands.roles_scope.
 Print Assumptions NativeUnrBufferOperands.arguments_scope.
 Print Assumptions NativeUnrBufferOperands.truthy_scope.

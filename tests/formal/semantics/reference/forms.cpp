@@ -42,7 +42,13 @@ void forms(Rows& rows) {
             events << a << b;
             rows.value("array_elements", {a, b}, events.number());
             rows.value("captured_this", {a, b}, (a + b) * 256 + (a + b + 1));
-            rows.value("captured_by_name", {a, b}, (a + b) * 256 + (a + b + 1) * 17);
+            // [intro.execution]/10,12. In add(1U) * 16U + total the read
+            // of total may precede or follow the invocation of the lambda.
+            const Integer before = a + b;
+            const Integer after = before + 1;
+            const Integer prefix = before * 256 + after * 16;
+            rows.state(Tier::Formal, "captured_by_name", {a, b},
+                       {Outcome::value(prefix + after), Outcome::value(prefix + before)});
             // [map.modifiers]: the first emplacement of a key stands.
             Integer folded = 1;
             for (std::int64_t key = 0; key < 4; ++key)

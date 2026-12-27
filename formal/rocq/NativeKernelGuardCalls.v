@@ -441,8 +441,8 @@ Proof.
                   [operand_of N global T sc env' a (eval call' sc env' a); operand_of N global T sc env' b (eval call' sc env' b)]).
     { constructor; [apply operand_follows; [exact SE | apply (proj1 Ha); assumption]|].
       constructor; [apply operand_follows; [exact SE | apply (proj1 Hb); assumption] | constructor]. }
-    rewrite <- (same_interfere _ _ _ _ _ S).
-    destruct o; cbv iota; try (destruct (interfere _); [apply follows_operands; [exact (same_unsequenced _ _ _ _ _ S) | intros [|r [|q [|r' rs]]]]|]); pieces.
+    rewrite <- (same_interfere _ _ _ _ _ S), <- (same_operator_mode _ _ _ _ _ _ a b SE).
+    destruct o; cbv iota; try (destruct (interfere _); [apply follows_operands; [exact (same_operator _ _ _ _ _ _ S) | intros [|r [|q [|r' rs]]]]|]); pieces.
   - intros a b Ha Hb. simple_form. rewrite !eval_assign. pieces.
   - intros o a b Ha Hb. simple_form. rewrite !eval_compound. pieces.
   - intros c a b Hc Ha Hb. split; [exact (conditional_follows c a b Hc Ha Hb) | split; exact I].

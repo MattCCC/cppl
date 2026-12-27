@@ -478,6 +478,16 @@ Proof.
     + apply Args. intros n3 rs L Rs. apply runs_call_member; [eapply rv_mono; eassumption | exact Rs].
 Qed.
 
+Lemma operator_mode_alike : forall env env' a b, env_runs env env' ->
+  calls_only T env a b = calls_only T env' a b.
+Proof.
+  intros env env' a b H. assert (Same : operator_locals env = operator_locals env').
+  { unfold operator_locals. induction H as [|[x u] [x' u'] env env' [E U] H IH]; cbn [map]; [reflexivity|].
+    cbn [fst snd] in E, U. subst x'. rewrite IH.
+    destruct u, u'; cbn [binding_runs] in U; try reflexivity; inversion U; reflexivity. }
+  unfold calls_only. now rewrite Same.
+Qed.
+
 Lemma binary_runs : forall o a b, expression a -> expression b -> evaluates (EBin o a b).
 Proof.
   intros o a b [Ha _] [Hb _] sc env env' n E. rewrite !eval_binary. cbv zeta.
@@ -485,7 +495,7 @@ Proof.
     [operand_of N global T sc env a (eval call sc env a); operand_of N global T sc env b (eval call sc env b)]
     [operand_of N global T sc env' a (eval call' sc env' a); operand_of N global T sc env' b (eval call' sc env' b)])
     by (constructor; [|constructor; [|constructor]]; apply operand_alike; assumption).
-  rewrite (interfere_alike G here h _ _ U).
+  rewrite (interfere_alike G here h _ _ U), <- (operator_mode_alike _ _ a b E).
   assert (Plain : runs_as G here h n
     (r <- eval call sc env a ; x <- read r ; r <- eval call sc env b ; y <- read r ; v <- binary refuse o x y ; ret (RVal v))
     (r <- eval call' sc env' a ; x <- read r ; r <- eval call' sc env' b ; y <- read r ; v <- binary refuse o x y ; ret (RVal v))).
@@ -493,15 +503,15 @@ Proof.
     apply (chained _ _ n1 value_under); [apply keeps_read, R | apply runs_refl|]. intros n2 x _ _.
     apply (chained _ _ n2 rv_under); [exact (value_kept b sc env env' n2 E) | apply Hb, E|]. intros n3 q _ _. apply runs_refl. }
   assert (Mixed : runs_as G here h n
-    (operands refuse false (map unsequenced
+    (operands refuse false (map (operator_operand (calls_only T env a b))
         [operand_of N global T sc env a (eval call sc env a); operand_of N global T sc env b (eval call sc env b)])
       (fun rs => match rs with [r; q] => x <- read r ; y <- read q ; v <- binary refuse o x y ; ret (RVal v) | _ => undefined end))
-    (operands refuse false (map unsequenced
+    (operands refuse false (map (operator_operand (calls_only T env a b))
         [operand_of N global T sc env' a (eval call' sc env' a); operand_of N global T sc env' b (eval call' sc env' b)])
       (fun rs => match rs with [r; q] => x <- read r ; y <- read q ; v <- binary refuse o x y ; ret (RVal v) | _ => undefined end))).
   { apply (runs_operands G stores here h); [|intros n' rs _ _; apply runs_refl].
     cbn [map]. inversion U as [|? ? ? ? U1 U2]; subst. inversion U2 as [|? ? ? ? U3 _]; subst.
-    constructor; [|constructor; [|constructor]]; apply (unsequenced_runs G stores here h); assumption. }
+    constructor; [|constructor; [|constructor]]; apply (operator_runs G stores here h); assumption. }
   destruct o; first [exact Plain | destruct (interfere _); [exact Mixed | exact Plain] | idtac].
   - apply (chained _ _ n rv_under); [exact (value_kept a sc env env' n E) | apply Ha, E|]. intros n1 r _ R.
     apply (chained _ _ n1 anything); [apply (keeps_truth call calls), R | apply runs_truth, R|]. intros n2 x _ _. destruct x; [|apply runs_refl].

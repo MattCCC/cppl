@@ -545,11 +545,11 @@ Proof.
     { constructor; [|constructor; [|constructor]]; apply operand_of_keeps; try exact E; intros m; [apply Ha, E | apply Hb, E]. }
     assert (Plain : keeps_from n rv_under (r <- eval call sc env a ; x <- read r ; r <- eval call sc env b ; y <- read r ;
       v <- binary refuse o x y ; ret (RVal v))) by (by_parts; keep2).
-    assert (Mixed : keeps_from n rv_under (operands refuse false (map unsequenced
+    assert (Mixed : keeps_from n rv_under (operands refuse false (map (operator_operand (calls_only T env a b))
         [operand_of N global T sc env a (eval call sc env a); operand_of N global T sc env b (eval call sc env b)])
       (fun rs => match rs with [r; q] => x <- read r ; y <- read q ; v <- binary refuse o x y ; ret (RVal v) | _ => undefined end))).
     { apply keeps_operands.
-      - apply Forall_map. eapply Forall_impl; [|exact U]. intros u. apply unsequenced_keeps.
+      - apply Forall_map. eapply Forall_impl; [|exact U]. intros u. apply operator_keeps.
       - intros n' rs _ R. destruct rs as [|r [|q [|r' rs]]]; try apply keeps_undefined. keep2. }
     destruct o; first [exact Plain | destruct (interfere _); [exact Mixed | exact Plain] | by_parts; keep2].
   (* EAssign *)

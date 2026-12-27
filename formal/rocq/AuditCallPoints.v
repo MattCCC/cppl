@@ -63,6 +63,7 @@ Print Assumptions NativeCxxCallPoints.interfere_alike.
 Print Assumptions NativeCxxCallPoints.runs_among.
 Print Assumptions NativeCxxCallPoints.runs_operands.
 Print Assumptions NativeCxxCallPoints.unsequenced_runs.
+Print Assumptions NativeCxxCallPoints.operator_runs.
 Print Assumptions NativeCxxCallPoints.rv_same_iff.
 Print Assumptions NativeCxxCallPoints.state_same_iff.
 Print Assumptions NativeCxxCallPoints.is_call_iff.
@@ -72,6 +73,7 @@ Print Assumptions NativeCxxCallPoints.call_made.
 Print Assumptions NativeCxxProgramCallPoints.silent_same.
 Print Assumptions NativeCxxProgramCallPoints.continues_weaken.
 Print Assumptions NativeCxxProgramCallPoints.env_runs_ok.
+Print Assumptions NativeCxxProgramCallPoints.operator_mode_alike.
 Print Assumptions NativeCxxProgramCallPoints.env_with.
 Print Assumptions NativeCxxProgramCallPoints.env_plain.
 Print Assumptions NativeCxxProgramCallPoints.assoc_alike.

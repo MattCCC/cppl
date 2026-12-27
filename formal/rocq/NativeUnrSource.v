@@ -700,7 +700,7 @@ Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
   | EBin op a b =>
       let us := [operand_of a (rests sc env a) (eval sc env a); operand_of b (rests sc env b) (eval sc env b)]%list in
       if match op with BShl | BShr => false | _ => interfere us end
-      then operands false (map unsequenced us) (fun rs => match rs with
+      then operands false (map (operator_operand (calls_only T (declared env) a b)) us) (fun rs => match rs with
              | [r; q] => x <- read r ; y <- read q ; v <- binary op x y ; done (RVal v)
              | _ => fault Control end%list)
       else r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary op x y ; done (RVal v)

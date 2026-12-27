@@ -570,22 +570,24 @@ Proof.
   assert (Un : match o with BLogAnd | BLogOr | BShl | BShr => true | _ => keeps a && keeps a' end = true ->
     match o with BLogAnd | BLogOr | BShl | BShr => True | _ =>
     realizes w (if interfere [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env a' (eval sc env a')]
-        then operands evaluator false (map unsequenced [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env a' (eval sc env a')])
+        then operands evaluator false (map (operator_operand (calls_only T env a a')) [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env a' (eval sc env a')])
           (fun rs => match rs with [r; q] => x <- read r ; y <- read q ; v <- binary evaluator o x y ; ret (RVal v) | _ => undefined end)
         else r <- eval sc env a ; x <- read r ; r <- eval sc env a' ; y <- read r ; v <- binary evaluator o x y ; ret (RVal v))
       (if L.interfere [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of a' (Text.rests N global layout T sc ls a') (eval' sc ls a')]
-        then L.operands false (map L.unsequenced [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of a' (Text.rests N global layout T sc ls a') (eval' sc ls a')])
+        then L.operands false (map (L.operator_operand (calls_only T (Text.declared ls) a a')) [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of a' (Text.rests N global layout T sc ls a') (eval' sc ls a')])
           (fun rs => match rs with
              | [r; q] => L.sequel (L.read r) (fun x => L.sequel (L.read q) (fun y => L.sequel (L.binary o x y) (fun v => L.done (RVal v))))
              | _ => L.fault Control end)
         else L.sequel (eval' sc ls a) (fun r => L.sequel (L.read r) (fun x => L.sequel (eval' sc ls a') (fun r => L.sequel (L.read r) (fun y =>
           L.sequel (L.binary o x y) (fun v => L.done (RVal v))))))) end).
-  { intros H. assert (Both : operands_in w [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env a' (eval sc env a')]
+  { assert (Mode : calls_only T (Text.declared ls) a a' = calls_only T env a a').
+    { eapply same_operator_mode. exact (Base.linked_declared _ _ _ _ _ _ _ _ _ _ (linked_plain _ _ _ _ _ _ _ _ _ _ _ SE)). }
+    rewrite Mode. intros H. assert (Both : operands_in w [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env a' (eval sc env a')]
         [Text.operand_of a (Text.rests N global layout T sc ls a) (eval' sc ls a); Text.operand_of a' (Text.rests N global layout T sc ls a') (eval' sc ls a')]) by (constructor; [exact Sa | constructor; [exact Sb | constructor]]).
     destruct o; try exact I; apply andb_prop in H as [Ka Kb];
       rewrite <- (Base.same_interfere _ _ _ _ _ _ _ _ _ _ (same_plain _ _ _ _ _ _ _ _ _ _ _ Both)); (destruct (interfere _); [|exact In]);
-      (apply operands_realized; [constructor; [apply realizes_unsequenced; [exact Sa | exact (Free a Ka)] |
-         constructor; [apply realizes_unsequenced; [exact Sb | exact (Free a' Kb)] | constructor]] | cbn [map List.length]; exact two | realize]). }
+      (apply operands_realized; [constructor; [apply realizes_operator; [exact Sa | exact (Free a Ka)] |
+         constructor; [apply realizes_operator; [exact Sb | exact (Free a' Kb)] | constructor]] | cbn [map List.length]; exact two | realize]). }
   destruct o; try exact (Un ltac:(assumption)); cbn [Text.eval]; pieces.
 Qed.
 

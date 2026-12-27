@@ -474,6 +474,25 @@ Proof.
   destruct (kind u); [exact U | exact U | split; [reflexivity | split; [apply agree_watched, U | exact X]]].
 Qed.
 
+Lemma same_operator_mode : forall env env' a b, same_names env env' ->
+  calls_only T env a b = calls_only T env' a b.
+Proof.
+  intros env env' a b H. assert (Same : operator_locals env = operator_locals env').
+  { unfold operator_locals. induction H as [|[x u] [x' u'] env env' [E U] H IH]; cbn [map]; [reflexivity|].
+    cbn [fst snd] in E, U. subst x'. rewrite IH.
+    destruct u, u'; cbn [same_binding] in U; try reflexivity; inversion U; reflexivity. }
+  unfold calls_only. now rewrite Same.
+Qed.
+Lemma same_operator : forall calls us us', same_operands us us' ->
+  same_operands (map (operator_operand calls) us) (map (operator_operand calls) us').
+Proof.
+  intros [|] us us' H; [|exact (same_unsequenced _ _ H)].
+  induction H as [|u u' us us' U H IH]; cbn [map]; constructor; [|exact IH].
+  pose proof U as (E & X & M). split; [exact E|]. split; [|exact M].
+  cbn [operator_operand act]. apply agree_chain; [exact X|].
+  intros r. apply same_execution.
+Qed.
+
 (* Argument lists. *)
 Lemma agree_argument_list : forall (ev ev' : expr -> exec rv) es, Forall (fun e => agrees depth (ev e) (ev' e)) es ->
   agrees depth (argument_list left_alloc ev es) (argument_list right_alloc ev' es).
@@ -740,8 +759,8 @@ Proof.
                   [operand_of N global T sc env' a (eval_right call' sc env' a); operand_of N global T sc env' b (eval_right call' sc env' b)]).
     { constructor; [apply operand_agreement; [exact SE | apply (proj1 Ha); assumption]|].
       constructor; [apply operand_agreement; [exact SE | apply (proj1 Hb); assumption] | constructor]. }
-    rewrite <- (same_interfere _ _ S).
-    destruct o; cbv iota; try (destruct (interfere _); [apply agree_operands; [apply same_unsequenced, S | intros [|r [|q [|r' rs]]]]|]); pieces.
+    rewrite <- (same_interfere _ _ S), <- (same_operator_mode _ _ a b SE).
+    destruct o; cbv iota; try (destruct (interfere _); [apply agree_operands; [apply same_operator, S | intros [|r [|q [|r' rs]]]]|]); pieces.
   - intros a b Ha Hb. simple_form. rewrite !eval_assign. pieces.
   - intros o a b Ha Hb. simple_form. rewrite !eval_compound. pieces.
   - intros c a b Hc Ha Hb. split; [exact (conditional_agreement c a b Hc Ha Hb) | split; exact I].

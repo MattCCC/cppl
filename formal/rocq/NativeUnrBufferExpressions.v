@@ -154,7 +154,7 @@ Local Ltac expr_leaf d :=
   | |- respects (L.operands _ _ _) =>
     apply operands_scope;
     [cbn [map]; constructor; [|constructor; [|constructor]];
-       apply watched_scope; cbn [Text.operand_of L.act]; expr_leaf d
+       apply operator_slot_scope; cbn [Text.operand_of L.act]; expr_leaf d
     |intro; scope_steps expr_leaf]
   end.
 

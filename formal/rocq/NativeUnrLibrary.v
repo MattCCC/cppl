@@ -657,11 +657,14 @@ Definition operands {A} (braced : bool) (us : list operand) (k : list rv -> prog
       if Nat.leb (working us) 1 then fun c => Arrange (fun n => in_any_order n us k c) else in_turn us k
     else n <- choose ; in_any_order n us k
   else in_turn us k.
-(* An operand of a built-in operator that acts must leave the store as it was:
-   anything else is a change unsequenced with the other operand
-   ([intro.execution]/10). *)
+(* The conservative check for unsequenced changes in the caller. *)
 Definition unsequenced (u : operand) : operand :=
   match kind u with
   | NativeCxxOperands.Action =>
       Operand (kind u) (spends u) false (fun k => Remember (fun M => act u (fun r => Unchanged M (k r))))
   | _ => u end.
+(* Mirror NativeCxxOperands.operator_operand. A name read in its turn may
+   depend on a preceding call, so do not mark it as resting. *)
+Definition operator_operand (calls : bool) (u : operand) : operand :=
+  if calls then Operand (kind u) (spends u) false (r <- act u ; v <- read r ; done (RVal v))
+  else unsequenced u.

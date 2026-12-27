@@ -121,7 +121,7 @@ language	pair_emplacement	containers	vector.modifiers	value	exact	-
 language	array_elements	containers	array	value	exact	-
 language	view_of_characters	containers	string.view	value	exact	-
 language	captured_this	copying	expr.prim.lambda.capture	value	exact	-
-language	captured_by_name	copying	expr.prim.lambda.capture	value	exact	-
+language	captured_by_name	copying	expr.prim.lambda.capture intro.execution	value	unspecified	-
 language	rows_of_map	containers	vector.cons map.modifiers	value	exact	-
 language	address_of	pointer-validity	specialized.addressof	value	exact	-
 language	empty_braces_returned	lifetime	stmt.return	value	exact	-
