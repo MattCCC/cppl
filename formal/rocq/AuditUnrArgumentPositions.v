@@ -1,0 +1,11 @@
+From CppL Require NativeUnrArgumentPositions.
+Print Assumptions NativeUnrArgumentPositions.found_at
+  NativeUnrArgumentPositions.gathered_at
+  NativeUnrArgumentPositions.turn_positions
+  NativeUnrArgumentPositions.each_position
+  NativeUnrArgumentPositions.any_positions
+  NativeUnrArgumentPositions.operand_positions
+  NativeUnrArgumentPositions.at_position
+  NativeUnrArgumentPositions.roles_bound
+  NativeUnrArgumentPositions.roles_exact
+  NativeUnrArgumentPositions.source_position.
