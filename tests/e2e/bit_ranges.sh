@@ -11,6 +11,7 @@ CPPL="$1"
 FIXTURES="$2"
 WORK="$3"
 CLANG="$4"
+RECHECK="$5"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/bit-ranges.XXXXXX")
 
@@ -45,4 +46,9 @@ for standard in c++17 c++20 c++23 c++26; do
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.cpp" -o "$run/erased"
     "$run/erased"
 done
+# Emit the whole translation unit under the ordinary public evidence limits.
+# Each of the ten contracts fits on its own even if the proofs lose sharing.
+"$CPPL" -std=c++23 -fsyntax-only "$FIXTURES/bit_ranges.cpp" "--cppl-emit-evidence=$run/ranges.ev"
+"$RECHECK" "$run/ranges.ev" > "$run/replay"
+grep -Fq '11 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 11 obligations' "$run/replay"
 echo 'ranges of bitwise operators of two and of three operands verified, with the runtime program unchanged'

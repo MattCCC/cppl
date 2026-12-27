@@ -2708,7 +2708,9 @@ unscoped-enumeration-cast-elaborated	compiler/elaboration/src/elaborate_expressi
 unscoped-enumeration-cast-owed	compiler/obligations/src/definedness.cpp	site(Definedness::Enumeration);	(void)0;	^(negative_unscoped_enumerations|negative_enum_casts)$
 unscoped-enumeration-only-zero-refused	clang/src/enumerations.cpp	if (unfixed_values(clang_getCursorDefinition(declaration), underlying.is_signed).only_zero) {	if (false) {	^negative_unscoped_enumerations$
 unscoped-enumeration-bit-field-holds	clang/src/bit_fields.cpp	if (width >= declared.width) {	if (width == declared.width || (width > declared.width && clang_getCanonicalType(clang_getCursorType(field)).kind != CXType_Enum)) {	^(negative_bit_fields|e2e_unscoped_enumerations)$
-bit-bounds-share	compiler/automation/src/arithmetic.cpp	if (auto shared = bitwise_conjunction(refuter_.context(), binders_, goal)) {	if (auto shared = std::optional<k::ProofTerm>{}) {	^unit_bit_bounds_test$
+bit-bounds-share	compiler/automation/src/arithmetic.cpp	if (auto shared = bitwise_conjunction(refuter_.context(), binders_, *facts(), goal)) {	if (auto shared = std::optional<k::ProofTerm>{}) {	^unit_bit_bounds_test$
+bit-bounds-restricted	compiler/automation/src/bit_bounds.cpp	if (pairs.size() != 1) {	if (true || pairs.size() != 1) {	^e2e_bit_ranges$
+bit-bounds-reversed-group	compiler/automation/src/bit_bounds.cpp	test->op == k::PrimOp::LessEqual || test->op == k::PrimOp::GreaterEqual	test->op == k::PrimOp::LessEqual	^e2e_bit_ranges$
 bit-bounds-retention	compiler/automation/src/bit_lemmas.cpp	if (built.size() == max_lemmas) {	if (false && built.size() == max_lemmas) {	^unit_bit_bounds_test$
 bit-bounds-hook	compiler/automation/src/nonlinear.cpp	if (auto bits = bitwise_evidence(refuter, binders, facts, goal)) {	if (auto bits = std::optional<k::ProofTerm>{}) {	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-sum-fits	compiler/automation/src/bit_bounds.cpp	known.push_back(std::move(*fitted));	static_cast<void>(fitted);	^(e2e_bit_bounds|unit_bit_bounds_test)$

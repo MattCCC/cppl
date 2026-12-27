@@ -237,13 +237,15 @@ std::uint16_t settable_positions(Refuter& refuter, std::span<const k::Type> bind
 // of each appears once however many of its conjuncts a linear step uses.
 class Related {
   public:
+    enum class Range : std::uint8_t { General, Restricted };
+
     Related(Refuter& refuter, std::span<const k::Type> binders, std::span<const k::ArithmeticFact> facts,
-            std::vector<Pair> pairs)
+            std::vector<Pair> pairs, Range range = Range::General)
         : refuter_(refuter),
           binders_(binders),
           pairs_(std::move(pairs)) {
         for (const Pair& pair : pairs_) {
-            if (lemma_of(pair.type) != lemmas_.end()) {
+            if (range == Range::Restricted || lemma_of(pair.type) != lemmas_.end()) {
                 continue;
             }
             auto bounds = bounds_lemma(pair.type, pair.type.width);
@@ -317,7 +319,7 @@ class Related {
             const k::Term arguments[] = {pair->first, pair->second};
             if (auto below = detail::apply(refuter_, binders_, std::span{known_}.first(drawn), scope_.at(position),
                                            scope_.hypothesis(position), arguments)) {
-                known_.push_back(std::move(*below));
+                detail::split(below->proposition, below->evidence, known_);
             }
         }
         return known_.size() > drawn;
@@ -325,6 +327,9 @@ class Related {
 
     // Whether a linear step shows `goal`, without building it.
     [[nodiscard]] bool shows(const k::Proposition& goal) const {
+        if (const auto* both = std::get_if<k::And>(&goal.node)) {
+            return shows(*both->left) && shows(*both->right);
+        }
         return detail::follows(refuter_, binders_, known_, goal);
     }
 
@@ -393,6 +398,22 @@ class Related {
     std::vector<Known> known_;
 };
 
+// Where a single restricted lemma suffices, avoid carrying the full-width
+// lemma as well. The original search still handles mixed pairs and bounds.
+std::optional<k::ProofTerm> restricted(Refuter& refuter, std::span<const k::Type> binders,
+                                       std::span<const k::ArithmeticFact> facts, const std::vector<Pair>& pairs,
+                                       const k::Proposition& goal) {
+    if (pairs.size() != 1) {
+        return std::nullopt;
+    }
+    Refuter isolated(refuter.context());
+    Related bounds(isolated, binders, facts, pairs, Related::Range::Restricted);
+    if (!bounds.narrow() || !bounds.shows(goal)) {
+        return std::nullopt;
+    }
+    return std::move(bounds).prove(goal);
+}
+
 // An operand of `&`, `|` or `^` in `term`, as the core states them, that is too
 // large to relate and holds no other such operand, with its type.
 struct Operand {
@@ -435,6 +456,16 @@ std::optional<k::ProofTerm> related(Refuter& refuter, std::span<const k::Type> b
                                     std::span<const k::ArithmeticFact> facts, const k::Proposition& goal,
                                     std::size_t generalizations);
 
+// A common operand only selects a lemma. The whole goal is rewritten
+// and every comparison still needs its own arithmetic certificate.
+const k::Eq* first_equation(const k::Proposition& goal) {
+    const auto* part = &goal;
+    while (const auto* both = std::get_if<k::And>(&part->node)) {
+        part = &*both->left;
+    }
+    return std::get_if<k::Eq>(&part->node);
+}
+
 // Evidence for `goal` where it states `&`, `|` or `^` of an operand `v` too
 // large to relate, as `x & y` is in `x & y & z`: the goal of an unknown in its
 // place, by the same search, from what relates `v` to its own operands and
@@ -445,8 +476,7 @@ std::optional<k::ProofTerm> related(Refuter& refuter, std::span<const k::Type> b
 // used at `v`, of which its own bounds show the premise.
 std::optional<k::ProofTerm> generalized(Refuter& refuter, std::span<const k::Type> binders,
                                         std::span<const k::ArithmeticFact> facts, const k::Proposition& goal,
-                                        std::size_t generalizations) {
-    const auto& equality = std::get<k::Eq>(goal.node);
+                                        const k::Eq& equality, std::size_t generalizations) {
     if (generalizations == 0) {
         return std::nullopt;
     }
@@ -551,7 +581,11 @@ std::optional<k::ProofTerm> generalized(Refuter& refuter, std::span<const k::Typ
     proof = k::ProofTerm::forall_introduction(k::Type{type}, std::move(*proof));
     proof = k::ProofTerm::forall_elimination(k::Proposition::for_all(k::Type{type}, body), std::move(*proof), value);
     if (!holding.empty()) {
-        auto holds = std::move(bounds).prove(k::instantiate(premise, value));
+        const auto actual = k::instantiate(premise, value);
+        auto holds = !bounded ? restricted(refuter, binders, here, relating, actual) : std::nullopt;
+        if (!holds) {
+            holds = std::move(bounds).prove(actual);
+        }
         if (!holds) {
             return std::nullopt;
         }
@@ -564,61 +598,65 @@ std::optional<k::ProofTerm> generalized(Refuter& refuter, std::span<const k::Typ
 std::optional<k::ProofTerm> related(Refuter& refuter, std::span<const k::Type> binders,
                                     std::span<const k::ArithmeticFact> facts, const k::Proposition& goal,
                                     std::size_t generalizations) {
-    if (auto proof = generalized(refuter, binders, facts, goal, generalizations)) {
+    const auto* equality = first_equation(goal);
+    if (equality == nullptr) {
+        return std::nullopt;
+    }
+    if (auto proof = generalized(refuter, binders, facts, goal, *equality, generalizations)) {
         return proof;
     }
-    const auto& equality = std::get<k::Eq>(goal.node);
-    const k::Term* sides[] = {&equality.lhs, &equality.rhs};
+    const k::Term* sides[] = {&equality->lhs, &equality->rhs};
     std::vector<Pair> pairs = pairs_of(refuter, sides);
     if (pairs.empty()) {
         return std::nullopt;
     }
-    Related bounds(refuter, binders, facts, std::move(pairs));
-    if (!bounds.shows(goal) && !(bounds.narrow() && bounds.shows(goal))) {
-        return std::nullopt;
+    Related bounds(refuter, binders, facts, pairs);
+    if (!bounds.shows(goal)) {
+        if (auto proof = restricted(refuter, binders, facts, pairs, goal)) {
+            return proof;
+        }
+        if (!bounds.narrow() || !bounds.shows(goal)) {
+            return std::nullopt;
+        }
     }
     return std::move(bounds).prove(goal);
 }
 
 const k::Prim* comparison(const k::Proposition& goal) {
-    const auto* equality = std::get_if<k::Eq>(&goal.node);
+    const auto* equality = first_equation(goal);
     if (equality == nullptr || !equality->type.is_integer()) {
         return nullptr;
     }
     const auto* test = std::get_if<k::Prim>(&equality->lhs.node);
-    return test != nullptr && test->op == k::PrimOp::LessEqual && test->arguments.size() == 2 ? test : nullptr;
+    return test != nullptr && (test->op == k::PrimOp::LessEqual || test->op == k::PrimOp::GreaterEqual) &&
+                   test->arguments.size() == 2
+               ? test
+               : nullptr;
+}
+
+bool compares(const k::Proposition& goal, const k::Term& term, std::size_t depth) {
+    if (const auto* both = std::get_if<k::And>(&goal.node)) {
+        return depth != 0 && compares(*both->left, term, depth - 1) && compares(*both->right, term, depth - 1);
+    }
+    const auto* test = comparison(goal);
+    return test != nullptr && std::ranges::contains(test->arguments, term);
 }
 
 } // namespace
 
+bool shared_bit_operand(const kernel::Proposition& goal) {
+    const auto* first = comparison(goal);
+    return first != nullptr && std::ranges::any_of(first->arguments, [&](const k::Term& term) {
+               return !small(term) && compares(goal, term, 2);
+           });
+}
+
 std::optional<kernel::ProofTerm> bitwise_conjunction(const kernel::Context& context,
                                                      std::span<const kernel::Type> binders,
+                                                     std::span<const kernel::ArithmeticFact> facts,
                                                      const kernel::Proposition& goal) {
-    const auto* both = std::get_if<k::And>(&goal.node);
-    if (both == nullptr) {
-        return std::nullopt;
-    }
-    const auto* left = comparison(*both->left);
-    const auto* right = comparison(*both->right);
-    if (left == nullptr || right == nullptr) {
-        return std::nullopt;
-    }
-    // Detect a shared large operand before normalizing anything. A
-    // common expression only selects a candidate. Both comparisons
-    // still require their own proofs under the same quantified bounds.
-    for (const auto& term : left->arguments) {
-        if (small(term) || !std::ranges::contains(right->arguments, term)) {
-            continue;
-        }
-        Refuter isolated(context);
-        const k::Term* terms[] = {&term};
-        auto pairs = pairs_of(isolated, terms);
-        if (!pairs.empty()) {
-            Related bounds(isolated, binders, {}, std::move(pairs));
-            return std::move(bounds).prove(goal);
-        }
-    }
-    return std::nullopt;
+    Refuter isolated(context);
+    return related(isolated, binders, facts, goal, kMaxGeneralized);
 }
 
 std::optional<kernel::ProofTerm> bitwise_evidence(Refuter& refuter, std::span<const kernel::Type> binders,

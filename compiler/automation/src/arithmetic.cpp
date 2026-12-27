@@ -117,8 +117,8 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
         return k::ProofTerm::implication_introduction(*implication->premise, std::move(*body));
     }
     if (const auto* conjunction = std::get_if<k::And>(&goal.node)) {
-        if (searching_ == 0 && !induction_at_ && premises_.empty()) {
-            if (auto shared = bitwise_conjunction(refuter_.context(), binders_, goal)) {
+        if (searching_ == 0 && !induction_at_ && shared_bit_operand(goal)) {
+            if (auto shared = bitwise_conjunction(refuter_.context(), binders_, *facts(), goal)) {
                 return shared;
             }
         }

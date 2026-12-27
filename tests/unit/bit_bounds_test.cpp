@@ -138,6 +138,32 @@ CPPL_TEST(shared_bit_bounds_still_require_the_second_comparison) {
     CPPL_CHECK(!proven(wrong));
 }
 
+CPPL_TEST(shared_disjunction_bounds_need_the_last_comparison_and_its_premise) {
+    const auto either = of_three(bits::BitOperation::Or, kU8);
+    const auto limit = literal(kU8, 15);
+    const auto goal = [&](int last, int bound) {
+        const auto lower = [&](std::uint32_t index) {
+            return holds(k::PrimOp::GreaterEqual, kU8, either, var(index));
+        };
+        const auto claims = k::Proposition::conjunction(
+            k::Proposition::conjunction(lower(2), lower(1)),
+            k::Proposition::conjunction(lower(0), at_most(kU8, either, literal(kU8, bound))));
+        return over_three(
+            kU8, given(at_most(kU8, var(2), limit),
+                       given(at_most(kU8, var(1), limit), given(at_most(kU8, var(0), literal(kU8, last)), claims))));
+    };
+    const k::Context context;
+    const auto evidence = cppl::automation::propose(context, goal(15, 15));
+    CPPL_CHECK(evidence.has_value());
+    if (evidence) {
+        CPPL_CHECK(k::check(context, goal(15, 15), evidence->proof, k::CoreLimits{}).has_value());
+        CPPL_CHECK(!k::check(context, goal(16, 15), evidence->proof, k::CoreLimits{}).has_value());
+        CPPL_CHECK(!k::check(context, goal(15, 14), evidence->proof, k::CoreLimits{}).has_value());
+    }
+    CPPL_CHECK(!proven(goal(16, 15)));
+    CPPL_CHECK(!proven(goal(15, 14)));
+}
+
 CPPL_TEST(evicting_bit_lemmas_preserves_their_evidence) {
     using cppl::automation::detail::bit_bounds::bounds_lemma;
     auto first = bounds_lemma(kU8, 8);
