@@ -1,0 +1,18 @@
+From CppL Require NativeUnrTableRegistrationConstrain.
+Print Assumptions NativeUnrTableRegistrationConstrain.machine_passage
+  NativeUnrTableRegistrationConstrain.range_marks
+  NativeUnrTableRegistrationConstrain.range_passage
+  NativeUnrTableRegistrationConstrain.fetched_terms
+  NativeUnrTableRegistrationConstrain.finish_one
+  NativeUnrTableRegistrationConstrain.constrain_one
+  NativeUnrTableRegistrationConstrain.constrain_text
+  NativeUnrTableRegistrationConstrain.modulus_passage
+  NativeUnrTableRegistrationConstrain.divide_modulus
+  NativeUnrTableRegistrationConstrain.minimum_passage
+  NativeUnrTableRegistrationConstrain.maximum_passage
+  NativeUnrTableRegistrationConstrain.multiply_top
+  NativeUnrTableRegistrationConstrain.complete_throw
+  NativeUnrTableRegistrationConstrain.complete_pop
+  NativeUnrTableRegistrationConstrain.complete_leave
+  NativeUnrTableRegistrationConstrain.complete_return
+  NativeUnrTableRegistrationConstrain.bound_machine_entry.
