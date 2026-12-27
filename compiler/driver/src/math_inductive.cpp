@@ -1,6 +1,7 @@
 // SPEC: SCHEMA-007. Distinct nominal types share the natural carrier
 // only after specialization. No constructor can be introduced by a cast.
 #include "math_elaboration.hpp"
+#include "math_schema.hpp"
 
 #include <algorithm>
 #include <cstddef>

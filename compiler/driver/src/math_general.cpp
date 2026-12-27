@@ -2,6 +2,7 @@
 #include "math_elaboration.hpp"
 #include "math_schema.hpp"
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <utility>
@@ -31,17 +32,17 @@ void Elaborator::general_value(const Node& binder, Type type, Scope& scope, std:
     }
 }
 
-void Elaborator::general_parameters(const Node& law, Scope& scope, std::vector<std::string>& parameters,
+void Elaborator::general_parameters(const Node& decl, Scope& scope, std::vector<std::string>& parameters,
                                     std::vector<std::string>& domains) {
     next_ = 0;
     observed_.clear();
     observations_.clear();
     universal_ = false;
     bool has_value = false;
-    const Node no_arguments{Form::List, "", law.line};
+    const Node no_arguments{Form::List, "", decl.line};
     std::size_t next = 0;
-    for (const auto& binder : law[0].parts) {
-        check(binder.text != law.text, binder, "binder shadows Law name");
+    for (const auto& binder : decl[0].parts) {
+        check(binder.text != decl.text, binder, "binder shadows Law name");
         check(binder[0].text != "@Pi", binder, "dependent function requires a general proof");
         if (dependent_binder(binder, scope, parameters, domains, no_arguments, next)) {
             has_value = true;
@@ -73,7 +74,7 @@ void Elaborator::general_parameters(const Node& law, Scope& scope, std::vector<s
             has_value = true;
         }
     }
-    check(observations_.empty(), law, "function observation in binder domain");
+    check(observations_.empty(), decl, "function observation in binder domain");
 }
 
 // A use at a concrete carrier cannot justify ill-typed arithmetic at an

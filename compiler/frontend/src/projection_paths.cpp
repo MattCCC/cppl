@@ -386,12 +386,20 @@ void Projector::project_path_splits() {
             // without an object.
             const std::string subject = options.generated_prefix + "subject";
             const std::string header = "template<class " + subject + "> ";
-            declared += "template<class " + subject + ", class = void> struct " + completes;
-            declared += " { static constexpr bool value = false; }; " + header + "struct " + completes;
-            declared += "<" + subject + ", decltype(void(sizeof(" + subject + ")))>";
-            declared += " { static constexpr bool value = true; }; " + header + "struct " + binder_type;
-            declared += " { using type = " + subject + "; }; " + header + (verified.member ? "static " : "");
-            declared += subject + "& " + binder_value + "();\n";
+            declared.append("template<class ").append(subject).append(", class = void> struct ").append(completes);
+            declared.append(" { static constexpr bool value = false; }; ")
+                .append(header)
+                .append("struct ")
+                .append(completes);
+            declared.append("<").append(subject).append(", decltype(void(sizeof(").append(subject).append(")))>");
+            declared.append(" { static constexpr bool value = true; }; ")
+                .append(header)
+                .append("struct ")
+                .append(binder_type);
+            declared.append(" { using type = ").append(subject).append("; }; ").append(header);
+            if (verified.member)
+                declared += "static ";
+            declared.append(subject).append("& ").append(binder_value).append("();\n");
             declared += resume_at(stream, before);
             edits.push_back(Edit{source::ByteSpan{before, 0}, std::move(declared)});
         }
