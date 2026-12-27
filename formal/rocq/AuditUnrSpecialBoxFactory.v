@@ -1,0 +1,12 @@
+From CppL Require NativeUnrSpecialBoxFactory.
+Print Assumptions NativeUnrSpecialBoxFactory.factory_outcome
+  NativeUnrSpecialBoxFactory.entered
+  NativeUnrSpecialBoxFactory.move_to_box
+  NativeUnrSpecialBoxFactory.open_movable_type
+  NativeUnrSpecialBoxFactory.open_movable_term
+  NativeUnrSpecialBoxFactory.open_movable_prop
+  NativeUnrSpecialBoxFactory.empty_numbered
+  NativeUnrSpecialBoxFactory.any_proposition
+  NativeUnrSpecialBoxFactory.construct_argument
+  NativeUnrSpecialBoxFactory.constructed_at_sites
+  NativeUnrSpecialBoxFactory.make_proposition.
