@@ -1,0 +1,210 @@
+(* Permissions for the actual marked methods. Every copy and allocation
+   retains its exception path. The borrowed results remain read-only. *)
+From Stdlib Require Import List Bool Arith ZArith Relations String.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxPlatform
+  NativeKernelProgram NativeKernelSourceDispatch NativeUnrTarget NativeUnrMachine NativeUnrHost
+  NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrScope
+  NativeUnrBufferJoin NativeUnrBufferStack NativeUnrBufferEndpoint
+  NativeUnrBufferSteps NativeUnrBufferDefinitions NativeUnrBufferActive
+  NativeUnrBufferGuarded NativeUnrBufferUnwind NativeUnrBufferVisible
+  NativeUnrBufferOrigins NativeUnrBufferWorld NativeUnrBufferDirect
+  NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferDistance NativeUnrBufferAccessSteps NativeUnrBufferAccessControl
+  NativeUnrBufferAccessPrograms NativeUnrBufferAccessGrant
+  NativeCxxSemantics NativeCxxTyping NativeKernelEncoding NativeUnrBufferReview NativeUnrBufferProtection NativeUnrMarks NativeUnrBufferInput NativeUnrBufferCalls
+  NativeUnrBufferAgreement NativeUnrBufferClosures NativeUnrBufferStructural NativeUnrBufferWholeStore.
+From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Local Abbreviation enter := (NativeUnrHost.entered captured).
+Local Abbreviation open := (NativeUnrHost.opened captured).
+Module L := NativeUnrLibrary.
+Module Text := NativeUnrSource.
+Local Abbreviation marks := NativeUnrRun.kernel_marks.
+
+Section Members.
+Variable z : O.ghost * drawing.
+#[local] Instance this_prefix : prefix_kind := FirstPrefix z.
+Variable i : invocation.
+Variable a n : nat.
+Local Abbreviation safe := (protects i a n).
+Local Abbreviation inside := (under z i a n).
+Local Abbreviation results := (permitted_value i a).
+Local Abbreviation gives := (permitted_result i a).
+Local Abbreviation caught := (NativeUnrBufferDistance.catches i a n).
+
+Lemma stored_elements : forall t xs, results (VVec t xs) -> Forall results xs.
+Proof.
+  intros * All. apply Forall_forall. intros x InX l Here.
+  apply All. right. apply in_flat_map. now exists x.
+Qed.
+
+Lemma pushed_value : forall t xs v, results (VVec t xs) -> results v ->
+  results (VVec t (xs ++ [v])).
+Proof.
+  intros * All V. apply O.every_vec; [exact I|]. apply Forall_app. split.
+  - exact (stored_elements _ _ All).
+  - constructor; [exact V|constructor].
+Qed.
+Lemma popped_value : forall t x xs, results (VVec t (x::xs)) ->
+  results (VVec t (removelast (x::xs))).
+Proof.
+  intros * All. apply O.every_vec; [exact I|].
+  pose proof (stored_elements _ _ All) as Items.
+  rewrite (app_removelast_last x (l:=x::xs)) in Items at 1 by discriminate.
+  exact (proj1 (proj1 (Forall_app _ _ _) Items)).
+Qed.
+
+Lemma copy_inside : forall p K v k, caught K -> inside p K (k v) -> inside p K (L.copy v k).
+Proof.
+  intros * Catch Next. unfold L.copy, L.sequel.
+  destruct (copying v).
+  - destruct (owns_storage v); [apply under_acquire; [exact Catch|]|]; exact Next.
+  - apply under_safe. apply protect_acquire; [exact Catch|apply protect_raise; exact Catch].
+  - apply under_safe. apply protect_fault.
+Qed.
+Lemma push_inside : forall p K cl r k, caught K -> gives r -> safe_operand r ->
+  (forall v, results v -> inside p K (k v)) ->
+  inside p K (L.into kernel_layout (RClass cl) r k).
+Proof.
+  intros * Catch Good Allowed Next.
+  assert (Init : forall v, results v -> inside p K (L.initialize kernel_layout (RClass cl) v k)).
+  { intros * V. cbn [L.initialize]. destruct (coerce _ _ _ _) as [w|] eqn:Convert.
+    - exact (Next w (permitted_conversion _ _ _ _ _ _ Convert V)).
+    - apply under_safe, protect_fault. }
+  destruct r as [v|q|q]; [exact (Init v Good)| |contradiction].
+  apply under_load; [exact Good|]. intros v V. apply copy_inside; [exact Catch|exact (Init v V)].
+Qed.
+
+(* A by-value result cannot be another buffer. In particular a span
+   conversion cannot begin another marked cell when it is materialized. *)
+Definition member_value r :=
+  gives r /\ match r with RVal (VVec _ _) => False | _ => True end.
+
+Section Receiver.
+Variable p : place.
+Variable K : list frame.
+Variable k : rv -> command.
+Hypothesis Handle : handle i z p.
+Hypothesis Catch : caught K.
+Hypothesis Next : forall r, member_value r -> safe K (k r).
+Local Abbreviation stack := (Caller k :: K).
+Local Abbreviation body := (inside p stack).
+
+Lemma returns_here : forall r, member_value r -> body (Return r).
+Proof. intros. apply under_safe, protect_return. now apply Next. Qed.
+Lemma returns_unit : body (Return (RVal VUnit)).
+Proof. apply returns_here. split; [apply O.every_leaf; [reflexivity|exact I]|exact I]. Qed.
+Lemma returns_fault : forall op, body (Stuck op).
+Proof. intros. apply under_safe, protect_fault. Qed.
+
+Lemma index_inside : forall r, gives r ->
+  body (Text.index_any kernel_layout (functors kernel_tables) (RLoc p) r Return).
+Proof.
+  intros r Good. apply under_receiver; [exact Handle|]. intros cl xs All.
+  apply under_read; [exact Good|]. intros v V. unfold L.subscript, L.sequel.
+  destruct (index_value v) as [j|]; [|apply returns_fault].
+  apply under_receiver; [exact Handle|]. intros t ys Values.
+  destruct (j <? List.length ys); [|apply returns_fault].
+  apply under_safe, protect_part. intro g. apply protect_return, Next.
+  split; [apply part_read; exact (proj1 (proj2 Handle))|exact I].
+Qed.
+
+Lemma span_inside :
+  body (L.into kernel_layout RSpan (RLoc p) (fun v => Return (RVal v))).
+Proof.
+  apply under_receiver; [exact Handle|]. intros cl xs All.
+  apply under_safe, protect_part. intro g. apply protect_return, Next.
+  split; [|exact I]. apply O.every_leaf; [reflexivity|].
+  change (visible i (Place (root p) (Some g) (NativeCxxValue.path p))).
+  eapply visible_part; [|exact (proj1 (proj2 Handle))].
+  split; [reflexivity|exists []; now rewrite app_nil_r].
+Qed.
+
+Lemma method_inside : forall m args,
+  In m [MSize; MClear; MPopBack; MReserve; MPushBack] ->
+  Forall gives args -> (m = MPushBack -> push_args (RLoc p :: args)) ->
+  body (L.call_method kernel_layout m (RLoc p) args Return).
+Proof.
+  intros m args [<-|[<-|[<-|[<-|[<-|[]]]]]] Args Push;
+    destruct args as [|r [|b rest]]; cbn [L.call_method]; try apply returns_fault.
+  - apply under_receiver; [exact Handle|]. intros cl xs All.
+    apply returns_here. split; [apply O.every_leaf; [reflexivity|exact I]|exact I].
+  - apply under_receiver; [exact Handle|]. intros cl xs All.
+    apply under_write; [apply O.every_leaf; [reflexivity|exact I]|exact returns_unit].
+  - apply under_receiver; [exact Handle|]. intros cl [|x xs] All; [apply returns_fault|].
+    apply under_write; [exact (popped_value _ _ _ All)|exact returns_unit].
+  - apply under_read; [exact (Forall_inv Args)|]. intros v Good.
+    apply under_receiver; [exact Handle|]. intros cl xs All.
+    destruct v; try apply returns_fault. apply under_acquire; [now apply catch_caller|].
+    apply under_write; [exact All|exact returns_unit].
+  - apply under_receiver; [exact Handle|]. intros cl xs All.
+    apply under_acquire; [now apply catch_caller|].
+    apply push_inside; [now apply catch_caller|exact (Forall_inv Args)|exact (Push eq_refl)|].
+    intros w W. apply under_write; [exact (pushed_value _ _ _ All W)|exact returns_unit].
+Qed.
+
+Lemma entered_inside : forall G sigma j args s, owed i ->
+  led i G (sigma,Running (Invoke j (RLoc p::args) k) K s) ->
+  mark_member marks j = true -> Forall gives args ->
+  body (enter j (RLoc p :: args)).
+Proof.
+  intros * Ow Run Member All. unfold mark_member in Member.
+  destruct (mark_at marks j) as [mk|] eqn:Mk; [|discriminate Member].
+  rewrite (entered_member j mk _ Mk). unfold Text.member_program.
+  destruct (mark_role mk) eqn:Role; [discriminate Member|..].
+  - destruct args; [apply returns_unit|apply returns_fault].
+  - destruct (chosen _ _ _ _); [|apply returns_fault].
+    destruct (Pos.eqb _ _); [|apply returns_fault].
+    pose proof (marked_name _ _ _ Mk Role) as Name.
+    unfold checked_method_name in Name. apply andb_true_iff in Name as [Plain Name].
+    apply negb_true_iff in Plain. unfold Text.library_method. rewrite Plain.
+    destruct (NativeCxxParser.assoc _ _) as [meth|]; [|apply returns_fault].
+    apply method_inside; [|exact All|].
+    + destruct meth; try discriminate Name; cbn [In]; tauto.
+    + intro Eq. subst meth. apply String.eqb_eq in Name. subst.
+      destruct args as [|r [|b rest]]; try exact I.
+      exact (reachable_push _ _ _ _ _ _ _ _ _ _ Ow Run Mk Role).
+  - destruct args as [|r [|b rest]]; [apply returns_fault| |apply returns_fault].
+    apply index_inside. exact (Forall_inv All).
+  - destruct args; [apply span_inside|apply returns_fault].
+Qed.
+End Receiver.
+
+Theorem member_return : forall j p args, mark_member marks j = true ->
+  handle i z p -> Forall gives args ->
+  delivers i a n (Text.call j (RLoc p::args)) member_value.
+Proof.
+  intros * Member Handle Args K k Catch Next s G sigma Try.
+  pose proof Try as (_ & Ow & _ & _ & Run & _).
+  destruct (continue_command _ _ _ _ _ _ _ _ Try (fun q H => match H with end) I)
+    as (m & E & pick & ev & y & Le & Step & Pending).
+  injection Step as _ <-.
+  apply (entered_inside p K k Handle Catch Next G sigma j args s Ow Run Member Args
+    s (ghosted G (Running (Invoke j (RLoc p::args) k) K s)) sigma).
+  - unfold ghosted, O.after. rewrite (member_not_new _ Member),Member.
+    cbn [O.grant O.grant_of O.grants hd fst O.receiver O.cell_of].
+    now rewrite (proj2 (O.wholeb_whole p) (proj1 Handle)).
+  - exact (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending).
+Qed.
+
+Theorem member_result : forall j p args, mark_member marks j = true ->
+  handle i z p -> Forall gives args ->
+  delivers i a n (Text.call j (RLoc p::args)) gives.
+Proof.
+  intros * Member Object Args.
+  eapply widen_result; [exact (member_return _ _ _ Member Object Args)|intros r [Good _]; exact Good].
+Qed.
+
+Theorem constructor_result : forall j p, mark_begins marks j = true ->
+  O.whole p -> visible i p ->
+  delivers i a n (Text.call j [RLoc p]) (fun r => r = RVal VUnit /\ handle i z p).
+Proof.
+  intros * Begin Whole Seen K k Catch Next.
+  apply (handle_birth z i a n K j p k Begin Whole Seen). intro Handle.
+  apply protect_call. intros m Less. rewrite (starts_body _ _ Begin).
+  apply protect_return. exact (protect_fewer _ _ _ _ _ _ (Nat.lt_le_incl _ _ Less)
+    (Next _ (conj eq_refl Handle))).
+Qed.
+End Members.

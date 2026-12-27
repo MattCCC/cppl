@@ -1,0 +1,16 @@
+From CppL Require NativeUnrBufferAccessMembers.
+Print Assumptions NativeUnrBufferAccessMembers.stored_elements
+  NativeUnrBufferAccessMembers.pushed_value
+  NativeUnrBufferAccessMembers.popped_value
+  NativeUnrBufferAccessMembers.copy_inside
+  NativeUnrBufferAccessMembers.push_inside
+  NativeUnrBufferAccessMembers.returns_here
+  NativeUnrBufferAccessMembers.returns_unit
+  NativeUnrBufferAccessMembers.returns_fault
+  NativeUnrBufferAccessMembers.index_inside
+  NativeUnrBufferAccessMembers.span_inside
+  NativeUnrBufferAccessMembers.method_inside
+  NativeUnrBufferAccessMembers.entered_inside
+  NativeUnrBufferAccessMembers.member_return
+  NativeUnrBufferAccessMembers.member_result
+  NativeUnrBufferAccessMembers.constructor_result.
