@@ -1,0 +1,16 @@
+From CppL Require NativeUnrBufferAccessIndirect.
+Print Assumptions NativeUnrBufferAccessIndirect.self_container
+  NativeUnrBufferAccessIndirect.converted_self
+  NativeUnrBufferAccessIndirect.changed_self
+  NativeUnrBufferAccessIndirect.inner_self
+  NativeUnrBufferAccessIndirect.self_store
+  NativeUnrBufferAccessIndirect.allocated_self
+  NativeUnrBufferAccessIndirect.self_load
+  NativeUnrBufferAccessIndirect.indirect_result
+  NativeUnrBufferAccessIndirect.indirect_name
+  NativeUnrBufferAccessIndirect.indirect_capture
+  NativeUnrBufferAccessIndirect.indirect_source
+  NativeUnrBufferAccessIndirect.initialize_self
+  NativeUnrBufferAccessIndirect.into_self
+  NativeUnrBufferAccessIndirect.auto_self
+  NativeUnrBufferAccessIndirect.self_initial_value.
