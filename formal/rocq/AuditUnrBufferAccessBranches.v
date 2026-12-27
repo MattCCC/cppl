@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferAccessBranches.
+Print Assumptions NativeUnrBufferAccessBranches.execute_if
+  NativeUnrBufferAccessBranches.execute_while
+  NativeUnrBufferAccessBranches.execute_for.
