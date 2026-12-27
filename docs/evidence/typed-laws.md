@@ -196,6 +196,27 @@ chain in reverse order, a cycle with no initial fact and reads that
 name another sequence. This step belongs to the replay driver and
 remains part of the correspondence boundary.
 
+## Finite domains and map equality
+
+For CXXTYPE-015, `CollectionTerms.covered_reads` expresses coverage by
+a list as the existence of an in-range index for every present key.
+`tests/e2e/finite_support.sh` exercises both ordinary existential
+elimination and the direct typed rule. The latter uses
+`CollectionTerms.listing_check` in extracted replay for trivial premises.
+The wire tests vary the subject of membership, the sequence, the index
+and the result while preserving the proof of the reduced goal.
+
+For direct comparisons of map parameters, `whole_map` decodes
+universal inclusions and read equations guarded by both memberships.
+`CollectionTerms.map_check_sound` derives pointwise equality from
+those facts using `map_equal`. The two inclusions may come from a single
+equivalence. The reads must compare the same pair at the quantified key.
+`tests/formal/typed-replay-boundary.sh` checks both orientations and
+rejects a missing inclusion, another map or a fixed key. The
+`replay-map-*` mutations exercise the decoding and the final check.
+These results depend on the decoded facts. A total branch expression
+or a specialized Law can still require the native reader.
+
 ## Quantified subgoals
 
 The six combinations in `combined.cpp` used to fail even though their

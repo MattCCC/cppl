@@ -586,6 +586,67 @@ let whole_sequence ctx given conclusion =
       if not (sequence_check (number slots) hs a b) then raise Misaligned
   with Nonlogical -> ()
 
+(* CXXTYPE-016. A direct equality of map parameters justified by
+   universal domain and guarded read facts. No individual key or
+   equality decision can stand in for one of those facts. *)
+let whole_map ctx given conclusion =
+  let number = Big_int_Z.big_int_of_int in
+  let count = Stdlib.List.length ctx in
+  let bound = Form [Atom "ref"; Atom (Stdlib.string_of_int count)] in
+  let entry i =
+    if not (Big_int_Z.lt_big_int i (number count)) then raise Misaligned;
+    Stdlib.List.nth ctx (Big_int_Z.int_of_big_int i) in
+  try
+    let a, b = match conclusion with
+      | Form [Atom "eq"; Atom "0"; x; y] when x <> y -> reference x, reference y
+      | _ -> raise Nonlogical in
+    let carrier, key = match entry a with
+      | Form [Atom "map"; Atom "0"; k; _] as t -> t, k
+      | _ -> raise Nonlogical in
+    if entry b <> carrier then raise Misaligned;
+    let domains = Stdlib.ref [] and reads = Stdlib.ref [] in
+    let table term =
+      let i = reference term in
+      if entry i <> carrier then raise Misaligned;
+      i in
+    let member = function
+      | Form [Atom "contains"; Atom "0"; t; k] ->
+          if k <> bound then raise Misaligned;
+          table t
+      | _ -> raise Nonlogical in
+    let read = function
+      | Form [Atom "at"; Atom "0"; t; k; Form [Atom "guard_witness"; _]] ->
+          if k <> bound then raise Misaligned;
+          table t
+      | Form (Atom "at" :: _) -> raise Misaligned
+      | _ -> raise Nonlogical in
+    let rec point = function
+      | Form [Atom "and"; Atom "0"; l; r] -> point l; point r
+      | Form [Atom "imp"; Atom "0"; Form [Atom "and"; Atom "0"; l; r];
+              Form [Atom ("eq" | "heq"); Atom "0"; x; y]] ->
+          let i, j = member l, member r in
+          let u, v = read x, read y in
+          if not ((i = u && j = v) || (i = v && j = u)) then raise Misaligned;
+          reads := (u, v) :: !reads
+      | Form [Atom ("iff" | "imp" as op); Atom "0"; l; r] ->
+          let i, j = member l, member r in
+          domains := (i, j) :: !domains;
+          if op = "iff" then domains := (j, i) :: !domains
+      | Form [Atom "top"; Atom "0"] -> ()
+      | _ -> raise Nonlogical in
+    let rec facts = function
+      | Form [Atom "named"; Atom "0"; h] -> facts h
+      | Form [Atom "and"; Atom "0"; l; r] -> facts l; facts r
+      | Form [Atom "all"; Atom "0"; k; p] when k = key -> point p
+      | Form [Atom "top"; Atom "0"] -> ()
+      | Form [Atom "use"; _; Form [Atom "ref"; sort]; Form [Atom "ref"; fn]]
+        when key = Form [Atom "rigid"; sort] &&
+             entry (nat fn) = Form [Atom "fn"; Atom "0"; key; key; Form [Atom "boolean"; Atom "0"]] -> ()
+      | _ -> raise Nonlogical in
+    Stdlib.List.iter facts given;
+    if not (map_check (number count) !domains !reads a b) then raise Misaligned
+  with Nonlogical -> ()
+
 let schema_source raw =
   let prefix = "schema1 " in
   if not (Stdlib.String.starts_with ~prefix raw) then bad ();
@@ -998,6 +1059,10 @@ let check_schema earlier id raw goal =
            Form (Atom "given" :: Atom "0" :: given) :: conclusion :: rest) ->
        guard_scope (Stdlib.List.concat [ctx; given; [conclusion]]);
        quotients earlier source;
+       (match source, rest with
+        | Form (Atom "law" :: _), (Form [Atom "direct"; Atom "0"] :: _) ->
+            whole_map ctx given conclusion
+        | _ -> ());
        (match source, rest with
         | Form (Atom "law" :: _), [Form [Atom "direct"; Atom "0"]] ->
             index_identification ctx given conclusion;

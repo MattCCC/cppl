@@ -4147,6 +4147,9 @@ replay-whole-chain	tools/formal/replay_driver.ml	if Stdlib.Hashtbl.length known 
 replay-whole-conditional	tools/formal/replay_driver.ml	when supplied p -> facts q	when supplied p -> raise Nonlogical	^formal_coq_typed_replay_boundary$
 replay-listing-key	tools/formal/replay_driver.ml	(reference index) (reference result)	(reference index) (reference member)	^formal_coq_typed_replay_boundary$
 replay-listing-goal	tools/formal/replay_driver.ml	if goal <> expected ||	if false && goal <> expected ||	^formal_coq_typed_replay_boundary$
+replay-map-domains	tools/formal/replay_driver.ml	if op = "iff" then domains	if op = "iff" || op = "imp" then domains	^formal_coq_typed_replay_boundary$
+replay-map-read-pair	tools/formal/replay_driver.ml	reads := (u, v) :: !reads	reads := (a, b) :: !reads	^formal_coq_typed_replay_boundary$
+replay-map-verdict	tools/formal/replay_driver.ml	if not (map_check (number count)	if false && not (map_check (number count)	^formal_coq_typed_replay_boundary$
 replay-empty-left	tools/formal/replay_driver.ml	sequence_empty (number slots) hs a b zero	sequence_empty (number slots) hs b b zero	^formal_coq_typed_replay_boundary$
 replay-empty-right	tools/formal/replay_driver.ml	sequence_empty (number slots) hs a b zero	sequence_empty (number slots) hs a a zero	^formal_coq_typed_replay_boundary$
 replay-empty-literal	tools/formal/replay_driver.ml	let zero = code (Form [Atom "nat_lit"; Atom "0"]) in	let zero = code (Form [Atom "nat_lit"; Atom "1"]) in	^formal_coq_typed_replay_boundary$
