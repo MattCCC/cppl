@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessLambda.
+Print Assumptions NativeUnrBufferAccessLambda.lambda_sites
+  NativeUnrBufferAccessLambda.lambda_source
+  NativeUnrBufferAccessLambda.captured_locals
+  NativeUnrBufferAccessLambda.open_captured
+  NativeUnrBufferAccessLambda.lambda_call
+  NativeUnrBufferAccessLambda.lambda_local.
