@@ -3,7 +3,14 @@ Print Assumptions NativeUnrBufferAccessDispatch.unmarked_object
   NativeUnrBufferAccessDispatch.table_entry_result
   NativeUnrBufferAccessDispatch.table_choice
   NativeUnrBufferAccessDispatch.table_method_result
+  NativeUnrBufferAccessDispatch.pointed_dispatch
   NativeUnrBufferAccessDispatch.star_dispatch
+  NativeUnrBufferAccessDispatch.tracked_box_get
+  NativeUnrBufferAccessDispatch.tracked_box_read
+  NativeUnrBufferAccessDispatch.tracked_box_operator
+  NativeUnrBufferAccessDispatch.tracked_star
+  NativeUnrBufferAccessDispatch.read_own
+  NativeUnrBufferAccessDispatch.read_indirect
   NativeUnrBufferAccessDispatch.box_get
   NativeUnrBufferAccessDispatch.box_read
   NativeUnrBufferAccessDispatch.box_operator

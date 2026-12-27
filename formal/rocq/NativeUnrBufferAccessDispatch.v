@@ -90,79 +90,135 @@ Local Abbreviation writes := (write_place i a).
 
 Definition read_reference r := match r with RLoc p => reads p | _ => False end.
 
+Lemma pointed_dispatch : forall n r (Q : rv -> Prop), gives r ->
+  delivers i a n (L.pointee r) (fun q => Q (match r with RMove _ => RMove q | _ => RLoc q end)) ->
+  delivers i a n (Text.call 15 [r]) Q ->
+  delivers i a n (Text.dereference (stars kernel_tables) r) Q.
+Proof.
+  intros * Good Points Star. unfold Text.dereference.
+  eapply bind_result; [apply read_result; exact Good|]. intros v _.
+  assert (Plain : delivers i a n
+    (L.sequel (L.pointee r) (fun q => L.done (match r with RMove _ => RMove q | _ => RLoc q end))) Q).
+  { eapply bind_result; [exact Points|]. intros. now apply done_result. }
+  destruct v; try exact Plain.
+  change (stars kernel_tables) with [(7%positive,15%positive)].
+  cbn [for_class]. destruct (Pos.eqb _ _); [exact Star|apply fault_result].
+Qed.
+
 Lemma star_dispatch : forall n r (Q : rv -> Prop), gives r ->
   (forall p, reads p -> Q (RLoc p)) ->
   (forall p, r = RMove p -> delivers i a n (L.pointee r) (fun q => Q (RMove q))) ->
   delivers i a n (Text.call 15 [r]) Q ->
   delivers i a n (Text.dereference (stars kernel_tables) r) Q.
 Proof.
-  intros * Good Loc Move Star. unfold Text.dereference.
-  eapply bind_result; [apply read_result; exact Good|]. intros v _.
-  assert (Plain : delivers i a n
-    (L.sequel (L.pointee r) (fun q => L.done (match r with RMove _ => RMove q | _ => RLoc q end))) Q).
-  { destruct r as [v'|p|p].
-    - eapply bind_result; [apply pointee_result; exact Good|]. intros. now apply done_result, Loc.
-    - eapply bind_result; [apply pointee_result; exact Good|]. intros. now apply done_result, Loc.
-    - eapply bind_result; [exact (Move p eq_refl)|]. intros. now apply done_result. }
-  destruct v; try exact Plain.
-  change (stars kernel_tables) with [(7%positive,15%positive)].
-  cbn [for_class]. destruct (Pos.eqb _ _); [exact Star|apply fault_result].
+  intros * Good Loc Move Star. apply pointed_dispatch; [exact Good| |exact Star].
+  destruct r as [v|p|p]; [| |exact (Move p eq_refl)].
+  all: eapply widen_result; [apply pointee_result; exact Good|exact Loc].
 Qed.
+
+(* Keep a property of the location returned by operator*. The property
+   must follow the ownership field and the alternative built-in dereference.
+   It is required of a temporary only when the operand is a prvalue. *)
+Section Locations.
+Variable P : place -> Prop.
+Hypothesis readable : forall p, P p -> reads p.
+Hypothesis ownership : forall p, P p -> P (NativeCxxValue.member p F_own).
+Hypothesis indirect : forall n p, P p -> delivers i a n (L.pointee (RLoc p)) P.
+Definition borrowed r := match r with RLoc p => P p | _ => False end.
 
 (* On a malformed object the dereference of the ownership field can
    itself dispatch to Box. The invocation leaves a strictly shorter
    path. No assumption on the shape of the field is needed. *)
-Lemma box_get : forall n p, reads p ->
-  (forall m, m < n -> forall q, reads q ->
-    delivers i a m (Text.call 15 [RLoc q]) read_reference) ->
-  delivers i a n (Text.call 18 [RLoc p]) read_reference.
+Lemma tracked_box_get : forall n p, P p ->
+  (forall m, m < n -> forall q, P q ->
+    delivers i a m (Text.call 15 [RLoc q]) borrowed) ->
+  delivers i a n (Text.call 18 [RLoc p]) borrowed.
 Proof.
-  intros n p Read Star K ret Catch Next. apply protect_call. intros m Less.
+  intros n p PropP Star K ret Catch Next. apply protect_call. intros m Less.
   assert (C : NativeUnrBufferDistance.catches i a m (Caller ret :: K)).
   { apply catch_caller. exact (catch_fewer _ _ _ _ _ (Nat.lt_le_incl _ _ Less) Catch). }
+  pose proof (readable _ PropP) as Read.
+  pose proof (ownership _ PropP) as Field.
   pose proof (part_read i a p 0 (PField 103%positive) (proj1 Read)) as Own.
   box_code 18%positive (RLoc p).
   lazy -[protects Text.truth Text.dereference L.throw NativeCxxValue.member kernel_tables].
   apply (truth_result i a m (RLoc (NativeCxxValue.member p 103%positive)) Own); [exact C|].
   intros [] _.
   - assert (ReadOwn : delivers i a m (Text.dereference (stars kernel_tables)
-        (RLoc (NativeCxxValue.member p 103%positive))) read_reference).
-    { apply star_dispatch; [exact Own|intros q R; exact R|intros; discriminate|exact (Star m Less _ Own)]. }
+        (RLoc (NativeCxxValue.member p 103%positive))) borrowed).
+    { apply pointed_dispatch; [exact Own|exact (indirect m _ Field)|exact (Star m Less _ Field)]. }
     apply ReadOwn; [exact C|].
     intros [|q|] Good; try contradiction. apply protect_return.
     exact (protect_fewer _ _ _ _ _ _ (Nat.lt_le_incl _ _ Less) (Next (RLoc q) Good)).
   - apply protect_raise. exact C.
 Qed.
 
+Lemma tracked_box_read : forall n p, P p ->
+  (forall m, m < n -> forall q, P q ->
+    delivers i a m (Text.call 15 [RLoc q]) borrowed) ->
+  delivers i a n (Text.call_member 7%positive 18 (RLoc p) []) borrowed.
+Proof.
+  intros * Place Star. unfold Text.call_member.
+  eapply bind_result; [apply peek_result; exact (readable _ Place)|]. intros v _.
+  destruct v; try apply fault_result. destruct (Pos.eqb _ _); [now apply tracked_box_get|apply fault_result].
+Qed.
+
+Lemma tracked_box_operator : forall n (j : positive) r, j = 15%positive \/ j = 16%positive -> gives r ->
+  (match r with RVal _ => forall q, writes q -> P q | RLoc q | RMove q => P q end) ->
+  (forall m, m < n -> forall q, P q ->
+    delivers i a m (Text.call 15 [RLoc q]) borrowed) ->
+  delivers i a n (Text.call j [r]) (if Pos.eqb j 15 then borrowed else gives).
+Proof.
+  intros * Choice Good Here Star K ret Catch Next. apply protect_call. intros m Less.
+  eapply protect_fewer; [exact (Nat.lt_le_incl _ _ Less)|].
+  destruct Choice as [-> | ->]; [box_code 15%positive r|box_code 16%positive r].
+  all: destruct r as [v|p|p]; lazy -[protects Text.call_member L.into kernel_layout].
+  all: try solve [apply protect_ordinary; [exact Good| |];
+    [intros b (t & h & k & _ & Eq & _); discriminate
+    |intros b Place; apply (tracked_box_read n _ (Here _ Place) Star);
+      [apply catch_automatic, catch_caller; exact Catch|];
+      intros [|q|] Q; try contradiction; apply protect_leave, protect_return, Next;
+      first [exact Q|apply O.every_leaf; [reflexivity|exact (readable _ Q)]]]].
+  all: apply (tracked_box_read n _ Here Star); [now apply catch_caller|].
+  all: intros [|q|] Q; try contradiction; apply protect_return, Next;
+    first [exact Q|apply O.every_leaf; [reflexivity|exact (readable _ Q)]].
+Qed.
+
+Theorem tracked_star : forall n p, P p ->
+  delivers i a n (Text.dereference (stars kernel_tables) (RLoc p)) borrowed.
+Proof.
+  intros n p Place. apply pointed_dispatch; [exact (readable _ Place)|exact (indirect n _ Place)|].
+  revert p Place. induction n as [n IH] using lt_wf_ind. intros p Place.
+  exact (tracked_box_operator n 15 (RLoc p) (or_introl eq_refl) (readable _ Place) Place IH).
+Qed.
+End Locations.
+
+Lemma read_own : forall p, reads p -> reads (NativeCxxValue.member p F_own).
+Proof. intros. exact (part_read i a p 0 (PField F_own) (proj1 H)). Qed.
+Lemma read_indirect : forall n p, reads p -> delivers i a n (L.pointee (RLoc p)) reads.
+Proof. intros. now apply pointee_result. Qed.
+
+Lemma box_get : forall n p, reads p ->
+  (forall m, m < n -> forall q, reads q ->
+    delivers i a m (Text.call 15 [RLoc q]) read_reference) ->
+  delivers i a n (Text.call 18 [RLoc p]) read_reference.
+Proof. exact (tracked_box_get reads (fun _ H => H) read_own read_indirect). Qed.
+
 Lemma box_read : forall n p, reads p ->
   (forall m, m < n -> forall q, reads q ->
     delivers i a m (Text.call 15 [RLoc q]) read_reference) ->
   delivers i a n (Text.call_member 7%positive 18 (RLoc p) []) read_reference.
-Proof.
-  intros * Place Star. unfold Text.call_member.
-  eapply bind_result; [apply peek_result; exact Place|]. intros v _.
-  destruct v; try apply fault_result. destruct (Pos.eqb _ _); [now apply box_get|apply fault_result].
-Qed.
+Proof. exact (tracked_box_read reads (fun _ H => H) read_own read_indirect). Qed.
 
 Lemma box_operator : forall n (j : positive) r, j = 15%positive \/ j = 16%positive -> gives r ->
   (forall m, m < n -> forall q, reads q ->
     delivers i a m (Text.call 15 [RLoc q]) read_reference) ->
   delivers i a n (Text.call j [r]) (if Pos.eqb j 15 then read_reference else gives).
 Proof.
-  intros * Choice Good Star K ret Catch Next. apply protect_call. intros m Less.
-  eapply protect_fewer; [exact (Nat.lt_le_incl _ _ Less)|].
-  destruct Choice as [-> | ->]; [box_code 15%positive r|box_code 16%positive r].
-  all: destruct r as [v|p|p]; lazy -[protects Text.call_member L.into kernel_layout].
-  all: try solve [apply protect_ordinary; [exact Good| |];
-    [intros b (t & h & k & _ & Eq & _); discriminate
-    |intros b Place; apply (box_read n _ (writable_read i a _ Place) Star);
-      [apply catch_automatic, catch_caller; exact Catch|];
-      intros [|q|] Q; try contradiction; apply protect_leave, protect_return, Next;
-      first [exact Q|apply O.every_leaf; [reflexivity|exact Q]]]].
-  all: assert (Place : reads p) by first [exact Good|apply writable_read; exact Good].
-  all: apply (box_read n _ Place Star); [now apply catch_caller|].
-  all: intros [|q|] Q; try contradiction; apply protect_return, Next;
-    first [exact Q|apply O.every_leaf; [reflexivity|exact Q]].
+  intros * Choice Good Star.
+  apply (tracked_box_operator reads (fun _ H => H) read_own read_indirect);
+    [exact Choice|exact Good| |exact Star].
+  destruct r; [apply writable_read|exact Good|apply writable_read; exact Good].
 Qed.
 
 Lemma box_star : forall n p, reads p -> delivers i a n (Text.call 15 [RLoc p]) read_reference.
