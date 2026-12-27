@@ -1,0 +1,18 @@
+From CppL Require NativeUnrTablePickedPolicy.
+Print Assumptions NativeUnrTablePickedPolicy.picked_window
+  NativeUnrTablePickedPolicy.prepend_answer
+  NativeUnrTablePickedPolicy.one_rank
+  NativeUnrTablePickedPolicy.asked_walk
+  NativeUnrTablePickedPolicy.raised_walk
+  NativeUnrTablePickedPolicy.after_walk
+  NativeUnrTablePickedPolicy.script_step
+  NativeUnrTablePickedPolicy.script_plan
+  NativeUnrTablePickedPolicy.acquisition_clock
+  NativeUnrTablePickedPolicy.taken_leads
+  NativeUnrTablePickedPolicy.silent_prefix
+  NativeUnrTablePickedPolicy.directed_script
+  NativeUnrTablePickedPolicy.find_row_script
+  NativeUnrTablePickedPolicy.result_script
+  NativeUnrTablePickedPolicy.picked_source
+  NativeUnrTablePickedPolicy.insert_outcome
+  NativeUnrTablePickedPolicy.divisions_source.
