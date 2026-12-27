@@ -113,6 +113,31 @@ Definition admit_CThrowingSite := checked_decode decode_CThrowingSite encode_CTh
 
 Definition admit_CExceptionalEdge := checked_decode decode_CExceptionalEdge encode_CExceptionalEdge.
 
+(* A site-free edge is precisely the operand-order case. An admitted
+   projection preserves this distinction and the order of both children. *)
+Theorem admitted_CExceptionalEdge_shape : forall fuel d sites children,
+  admit_CExceptionalEdge fuel d = Some (make_CExceptionalEdge sites children) ->
+  exists k raw a b first second,
+    fuel = S k /\ d = DRecord "CExceptionalEdge" [DList raw;DList [a;b]] /\
+    (raw = [] <-> sites = []) /\ children = [first;second] /\
+    decode_CExpr k a = Some first /\ decode_CExpr k b = Some second.
+Proof.
+  intros fuel d sites children H. apply checked_decode_exact in H as [D E].
+  destruct fuel as [|k]; [discriminate|].
+  cbn [encode_CExceptionalEdge] in E. unfold RefinementWire.bind in E.
+  destruct (encode_sequence (encode_CThrowingSite k) sites) as [s|]; [|discriminate].
+  destruct (encode_sequence (encode_CExpr k) children) as [c|]; [|discriminate].
+  inversion E; subst d. cbn [decode_CExceptionalEdge] in D. unfold RefinementWire.bind in D.
+  destruct (list_of (decode_CThrowingSite k) s) as [ss|] eqn:Ss; [|discriminate].
+  apply list_of_exact in Ss as [raw [-> R]].
+  assert (Empty : raw = [] <-> ss = []) by (inversion R; split; congruence).
+  unfold continuations, RefinementWire.bind in D.
+  destruct c as [|[|a [|b [|extra rest]]]| | | | | |]; try discriminate.
+  destruct (decode_CExpr k a) as [first|] eqn:A; [|discriminate].
+  destruct (decode_CExpr k b) as [second|] eqn:B; [|discriminate].
+  inversion D; subst. exists k, raw, a, b, first, second. auto 8.
+Qed.
+
 Definition admit_CUnsupported := checked_decode decode_CUnsupported encode_CUnsupported.
 
 Definition admit_CFloating := checked_decode decode_CFloating encode_CFloating.

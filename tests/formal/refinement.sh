@@ -329,6 +329,32 @@ for unit in refined_evidence_consumers unsafe_exits_adversarial entry_values tru
     printf '%s: %s\n' "$unit" "$result"
 done
 
+# EXPR-002. Removing a whole continuation leaves a well-formed list of
+# expressions. Reject the resulting edge in either tree independently.
+capture "$root/tests/fixtures/operand_orders.cpp"
+orders="$work/operand_orders.refinement.wire"
+"$root/tools/formal/validate-refinement.sh" "$checker" --observe "$orders"
+for edge in '(R CExceptionalEdge (L) (L ' '(R VExceptionalEdge (L '; do
+    awk -v edge="$edge" '
+        {
+            start = index($0, edge)
+            if (!start) exit 1
+            start += length(edge)
+            if (substr($0, start, 1) != "(") exit 1
+            for (i = start; i <= length($0); ++i) {
+                c = substr($0, i, 1)
+                if (c == "(") depth++
+                if (c == ")" && --depth == 0) break
+            }
+            if (substr($0, i+1, 2) != " (") exit 1
+            print substr($0, 1, start-1) substr($0, i+2)
+        }' "$orders" > "$work/one-path.wire"
+    status=0
+    "$checker" --observe "$work/one-path.wire" > "$work/path.out" 2> "$work/path.err" || status=$?
+    [[ $status == 1 && ! -s "$work/path.out" && -s "$work/path.err" ]] || {
+        echo "accepted or crashed on a missing continuation in $edge (exit $status)" >&2; exit 1; }
+done
+
 # RUNTIMECHECK-014/015. A real runtime dependency survives observation.
 # The strict scalar checker must refuse the unit before proposing goals.
 cat > "$work/validated.cpp" <<'SOURCE'

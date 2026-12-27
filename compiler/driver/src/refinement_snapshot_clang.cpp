@@ -4,6 +4,7 @@
 #include "cppl/source/representation.hpp"
 #include "refinement_snapshot.hpp"
 
+#include <ios>
 #include <optional>
 #include <string_view>
 
@@ -192,6 +193,14 @@ void Writer::write(const clangbridge::ThrowingSite& x) {
 }
 
 void Writer::write(const clangbridge::ExceptionalEdge& x) {
+    // EXPR-002, EXCEPT-001. The wire encodes the kind by the site list.
+    // Check this even for resolved expressions outside the elaborated body.
+    using Kind = clangbridge::ExceptionalEdge::Kind;
+    const Kind expected = x.sites.empty() ? Kind::OperandOrder : Kind::Exception;
+    if (x.kind != expected || x.operands.size() != 2) {
+        out_.setstate(std::ios::failbit);
+        return;
+    }
     record("CExceptionalEdge", x.sites, x.operands);
 }
 

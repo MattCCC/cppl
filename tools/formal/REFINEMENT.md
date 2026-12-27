@@ -179,6 +179,14 @@ signedness and Boolean type. Constant arguments fill the other slots in order.
 The comparison preserves both lists. A version 4 observation lacks these
 bindings and cannot be replayed as version 5.
 
+For `CExceptionalEdge` the site list encodes the edge kind. An empty
+list indicates a choice of operand order (EXPR-002). A nonempty list
+identifies possible throws (EXCEPT-001). The writer checks the resolved
+kind against this encoding. The typed reader requires exactly two ordered
+continuations in both Clang and VIR records. The scalar body comparison
+handles only the site-free case. The physical buffer offset used for
+remapping Clang diagnostics stays outside this projection.
+
 Wire version 4 appended the ordered list of indexed parameter memberships
 to `VMemoryAssumption`. The decoder rejects a missing field even when the
 list would be empty. Structural admission gives no authority to use a
