@@ -36,6 +36,15 @@ diagnostic "call-site precondition for 'too_large -> std::bit_ceil' is not prove
 diagnostic "call-site precondition for 'promoted_byte -> std::bit_ceil' is not proven"
 diagnostic "'std::bit_ceil' requires a representable result"
 
+refuse "$FIXTURES/negative/integer_gcd.cpp"
+false_result common_but_smaller
+for name in first_minimum second_minimum; do
+    diagnostic "call-site precondition for '$name -> std::gcd' is not proven"
+done
+diagnostic "'std::gcd' needs constant operands or a zero second operand"
+diagnostic "'std::gcd' requires checked remainders"
+diagnostic "error [unsupported-semantics]: verified function 'namesake'"
+
 sum_comparisons() {
     refuse "$@" "$FIXTURES/negative/sum_comparisons.cpp"
     false_result nan_equal distinct_zeros ignored_error same_tag

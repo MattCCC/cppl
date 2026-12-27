@@ -36,6 +36,12 @@ exercise() {
 
 exercise owner_transfers c++17 6 unique_ptr shared_ptr weak_ptr
 exercise array_algorithms c++17 3 count equal is_sorted lexicographical_compare
+for standard in c++17 c++20 c++23 c++26; do
+    exercise integer_gcd "$standard" 4 gcd
+    check '^Assumption-free claims: +0$'
+    test "$(grep -c 'call-site precondition factors -> std::gcd' "$report")" = 5
+    grep -Fq 'std::gcd(a, b)' "$run/runtime.cpp"
+done
 exercise library_predicates c++20 5 cmp_less in_range popcount bit_floor isunordered
 for standard in c++23 c++26; do
     exercise bit_permutations "$standard" 4 rotl rotr byteswap bit_ceil
@@ -55,7 +61,7 @@ done
 for standard in c++23 c++26; do
     binding=$(libcxx_binding "$CLANG" "-std=$standard" -stdlib=libc++)
     test -n "$binding"
-    for fixture in library_predicates sum_comparisons owner_transfers array_algorithms; do
+    for fixture in library_predicates sum_comparisons owner_transfers array_algorithms integer_gcd; do
         "$CPPL" -stdlib=libc++ "-std=$standard" -ffp-contract=off -c "$FIXTURES/$fixture.cpp" -o "$run/$fixture.o" \
             --cppl-trust-report > "$report"
         grep -Fq "rests on the $binding" "$report"
@@ -70,3 +76,14 @@ test -n "$binding"
     "--cppl-import-interface=$run/provider.cppli" --cppl-trust-report > "$report"
 grep -Fq "whose proof rests on the $binding" "$report"
 grep -Fq 'whose proof rests on the std::vector model' "$report"
+
+# SPEC: STDMODEL-018, TUBOUND-014. A client sees only the contract.
+printf '%s\n' 'verified unsigned factors() ensures (result == 6u);' \
+    'verified unsigned factored_client() ensures (result == 6u) { return factors(); }' > "$run/client.cpp"
+"$CPPL" -std=c++23 -c "$FIXTURES/integer_gcd.cpp" -o "$run/gcd.o" \
+    "--cppl-emit-interface=$run/gcd.cppli"
+"$CPPL" -std=c++23 -c "$run/client.cpp" -o "$run/client.o" \
+    "--cppl-import-interface=$run/gcd.cppli" --cppl-trust-report > "$report"
+check '^Function contracts proven: +1$'
+check '^Assumption-free claims: +0$'
+grep -Fq 'whose proof rests on the std::gcd model' "$report"

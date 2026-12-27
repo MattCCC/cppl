@@ -73,11 +73,13 @@ interactions:
 tests:
   positive:
     - tests/e2e/standard_library.sh
+    - tests/fixtures/integer_gcd.cpp
     - tests/e2e/library_values.sh
     - tests/e2e/sum_type_operations.sh
     - tests/unit/arithmetic_test_reasoning.cpp
   negative:
     - tests/negative/standard_library.sh
+    - tests/fixtures/negative/integer_gcd.cpp
     - tests/negative/fail_closed_adversarial.sh
     - tests/negative/sum_type_operations.sh
     - tests/unit/arithmetic_test_reasoning.cpp

@@ -13,6 +13,7 @@
 
 #include <array>
 #include <clang-c/Index.h>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
@@ -87,7 +88,8 @@ K resolved_function(CXCursor function) {
                                         K::RotateLeft,
                                         K::RotateRight,
                                         K::ByteSwap,
-                                        K::BitCeil}) {
+                                        K::BitCeil,
+                                        K::Gcd}) {
             if (name == source::describe_model(model))
                 return model;
         }
@@ -226,6 +228,45 @@ std::optional<ValueCall> ranges_call(CXCursor cursor, CXCursor function, int ari
     return std::nullopt;
 }
 
+// A constant evaluation proposes a Euclidean trace. It supplies no
+// evidence. All arguments still lower normally, and the summary checks
+// every remainder against their actual values (STDOBL-043).
+std::optional<std::uint64_t> magnitude_hint(CXCursor argument) {
+    CXEvalResult evaluated = clang_Cursor_Evaluate(argument);
+    if (evaluated == nullptr)
+        return std::nullopt;
+    std::optional<std::uint64_t> magnitude;
+    if (clang_EvalResult_getKind(evaluated) == CXEval_Int) {
+        if (clang_EvalResult_isUnsignedInt(evaluated) != 0) {
+            magnitude = clang_EvalResult_getAsUnsigned(evaluated);
+        } else {
+            const auto value = clang_EvalResult_getAsLongLong(evaluated);
+            magnitude = value < 0 ? static_cast<std::uint64_t>(-(value + 1)) + 1 : static_cast<std::uint64_t>(value);
+        }
+    }
+    clang_EvalResult_dispose(evaluated);
+    return magnitude;
+}
+
+bool propose_remainders(Call& node, const ValueCall& call, CXCursor cursor) {
+    const auto left = magnitude_hint(call.arguments[0]);
+    const auto right = magnitude_hint(call.arguments[1]);
+    if (!right || (*right != 0 && !left))
+        return false;
+    auto a = left.value_or(0);
+    auto b = *right;
+    const auto type = convert_type(call.type);
+    while (b != 0) {
+        const auto remainder = a % b;
+        node.arguments.push_back(scalar_constant(type, static_cast<std::int64_t>(remainder), cursor));
+        a = b;
+        b = remainder;
+    }
+    // Two calls of the same specialization can have different arities.
+    node.callee_usr += "#euclid-" + std::to_string(node.arguments.size());
+    return true;
+}
+
 } // namespace
 
 std::optional<ValueCall> computed_call(CXCursor cursor) {
@@ -239,6 +280,19 @@ std::optional<ValueCall> computed_call(CXCursor cursor) {
     const CXType result = clang_getCanonicalType(clang_getCursorResultType(function));
     if (source::is_array_algorithm(model))
         return algorithm(model, cursor, arity, result);
+    if (model == K::Gcd) {
+        if (arity != 2 || !standard_integer(result))
+            return std::nullopt;
+        ValueCall call{model, {}, result};
+        for (unsigned index = 0; index < 2; ++index) {
+            const auto parameter = clang_getCursorType(clang_Cursor_getArgument(function, index));
+            const auto argument = clang_Cursor_getArgument(cursor, index);
+            if (!same_type(result, parameter) || !same_type(result, clang_getCursorType(argument)))
+                return std::nullopt;
+            call.arguments.push_back(argument);
+        }
+        return call;
+    }
     if (source::is_bit_query(model)) {
         const bool rotate = model == K::RotateLeft || model == K::RotateRight;
         if (arity != (rotate ? 2 : 1) ||
@@ -295,6 +349,9 @@ std::optional<ValueCall> computed_call(CXCursor cursor) {
 
 Expr computed_expression(const ValueCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,
                          unsigned depth) {
+    if (signature.clause && call.model == K::Gcd)
+        return unsupported_expression(cursor, "'std::gcd' requires checked remainders at an evaluated call site "
+                                              "(SPEC.md STDOBL-043)");
     if (signature.clause && call.model == K::BitCeil)
         return unsupported_expression(cursor, "'std::bit_ceil' requires a representable result at an evaluated "
                                               "call site (SPEC.md STDOBL-043)");
@@ -330,6 +387,9 @@ Expr computed_expression(const ValueCall& call, CXCursor cursor, const Signature
     // summary signature without converting (and possibly narrowing) x.
     if (call.model == K::InRange)
         node.arguments.push_back(scalar_constant(convert_type(call.type), 0, cursor));
+    if (call.model == K::Gcd && !propose_remainders(node, call, cursor))
+        return unsupported_expression(cursor, "'std::gcd' needs constant operands or a zero second operand "
+                                              "(SPEC.md STDOBL-043)");
     Expr expression;
     expression.type = convert_type(clang_getCursorType(cursor));
     expression.location = bridge::presumed_location(clang_getCursorLocation(cursor));

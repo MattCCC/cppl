@@ -79,6 +79,51 @@ kernel::Proposition both(kernel::Proposition left, kernel::Proposition right) {
     return kernel::Proposition::conjunction(std::move(left), std::move(right));
 }
 
+// [numeric.ops.gcd], STDOBL-043. Starting with |a| and |b|, each
+// additional operand must be the next remainder. Each step preserves
+// the common divisors. The last pair must be (g, 0), including (0, 0).
+bool gcd_summary(LibrarySummary& summary) {
+    using kernel::PrimOp;
+    using kernel::Term;
+    const auto count = summary.parameters.size();
+    if (count < 2 || summary.library.projection != 0 || !summary.result.is_integer() ||
+        !std::ranges::all_of(summary.parameters, [&](const auto& type) { return type == summary.result; }))
+        return false;
+    const auto type = summary.result.integer_type();
+    if (!kernel::is_machine(type) || type.width < 8 || type.width > 64 || count > 2u * type.width + 2u)
+        return false;
+    const SummaryTerms pre(summary.parameters, count);
+    const SummaryTerms post(summary.parameters, count + 1);
+    const auto zero = Term::literal(type, 0);
+    const auto magnitude = [&](const SummaryTerms& scope, std::size_t position) {
+        auto value = scope.variable(position);
+        if (position >= 2 || type.signedness == kernel::Signedness::Unsigned)
+            return value;
+        auto negative = Term::primitive(PrimOp::Less, type, {value, zero});
+        auto negated = Term::primitive(PrimOp::SubWrap, type, {zero, value});
+        return Term::primitive(PrimOp::Select, type, {std::move(negative), std::move(negated), value});
+    };
+    if (type.signedness == kernel::Signedness::Signed) {
+        const auto least = Term::literal(type, kernel::minimum_value(type));
+        for (std::size_t input = 0; input < 2; ++input)
+            summary.preconditions.push_back(SummaryTerms::compare(PrimOp::Less, type, least, pre.variable(input)));
+    }
+    for (std::size_t step = 2; step < count; ++step) {
+        const auto divisor = magnitude(pre, step - 1);
+        summary.preconditions.push_back(SummaryTerms::compare(PrimOp::Less, type, zero, divisor));
+        // Keep the term total even when the previous obligation fails.
+        auto positive = Term::primitive(PrimOp::Less, type, {zero, divisor});
+        auto safe = Term::primitive(PrimOp::Select, type, {std::move(positive), divisor, Term::literal(type, 1)});
+        auto remainder = Term::primitive(PrimOp::Remainder, type, {magnitude(pre, step - 2), std::move(safe)});
+        summary.preconditions.push_back(
+            SummaryTerms::compare(PrimOp::Equal, type, pre.variable(step), std::move(remainder)));
+    }
+    summary.preconditions.push_back(SummaryTerms::compare(PrimOp::Equal, type, pre.variable(count - 1), zero));
+    summary.postcondition =
+        SummaryTerms::compare(PrimOp::Equal, type, post.variable(count), magnitude(post, count - 2));
+    return true;
+}
+
 // A case-analysis value's signature: projection 0 is its state, each later
 // one a payload (SPEC.md Annex J.3-J.5). The state a value holding payload
 // `projection` is in, at the state observation's type, when the model has
@@ -518,6 +563,11 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
         case Op::Magnitude:
             return refuse("it is no numeric function");
         case Op::ComputeValue: {
+            if (call.library->container == source::RepresentationKind::Gcd) {
+                if (!gcd_summary(summary))
+                    return refuse("std::gcd requires a remainder trace at one machine integer type");
+                break;
+            }
             std::vector<kernel::Term> arguments;
             arguments.reserve(count);
             for (std::size_t index = 0; index < count; ++index) {

@@ -2947,6 +2947,11 @@ float-bridge-bounds-sign	compiler/automation/src/float_bounds.cpp	if (holds_le(o
 stdlib-optional-receiver	clang/src/sum_recognition.cpp	if (sum_kind(type) == K::Optional) {	if (false && sum_kind(type) == K::Optional) {	^e2e_standard_library$
 stdlib-native-width	compiler/obligations/src/computed_library.cpp	Term answer = Term::literal(out, run ? bits.width : 0);	Term answer = Term::literal(out, run ? bits.width : 1);	^e2e_standard_library$
 stdlib-rotate-direction	compiler/obligations/src/computed_library.cpp	const auto left = model == K::RotateLeft ? position : width - position;	const auto left = model == K::RotateRight ? position : width - position;	^scenario_arithmetic_rotations$
+stdlib-gcd-result	compiler/obligations/src/library.cpp	magnitude(post, count - 2)	magnitude(post, count - 1)	^e2e_standard_library$
+stdlib-gcd-magnitude	compiler/obligations/src/library.cpp	position >= 2 || type.signedness == kernel::Signedness::Unsigned	position >= 2 || type.signedness == kernel::Signedness::Signed	^e2e_standard_library$
+stdlib-gcd-minimum	compiler/obligations/src/library.cpp	std::size_t input = 0; input < 2	std::size_t input = 1; input < 2	^negative_standard_library$
+stdlib-gcd-remainder	clang/src/library_predicates.cpp	static_cast<std::int64_t>(remainder), cursor	std::int64_t{0}, cursor	^e2e_standard_library$
+stdlib-gcd-termination	compiler/obligations/src/library.cpp	summary.preconditions.push_back(SummaryTerms::compare(PrimOp::Equal, type, pre.variable(count - 1), zero));	static_cast<void>(zero);	^e2e_standard_library$
 stdlib-bytes-reverse	compiler/obligations/src/computed_library.cpp	const auto base = Term::literal(bits, 256);	const auto base = Term::literal(bits, 128);	^scenario_arithmetic_rotations$
 stdlib-ceil-domain	compiler/obligations/src/library.cpp	SummaryTerms::compare(kernel::PrimOp::LessEqual, bits, pre.variable(0), greatest)	SummaryTerms::compare(kernel::PrimOp::GreaterEqual, bits, pre.variable(0), greatest)	^negative_standard_library$
 stdlib-ceil-zero	compiler/obligations/src/computed_library.cpp	for (int i = bits.width - 2; i >= 0; --i)	for (int i = bits.width - 2; i > 0; --i)	^e2e_standard_library$
