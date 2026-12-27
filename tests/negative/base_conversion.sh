@@ -3,8 +3,8 @@
 # CONSTRUCT-148).
 #
 # A base is modeled as members of its derived class only where it is a base
-# subobject of the class once, provides no copy constructor, and shares no
-# member name with the class's other members. Each program here derives
+# subobject of the class once and provides no copy constructor of its own.
+# A field is selected by its declaration. Each program here derives
 # otherwise, uses a derived object in a way that model does not follow -- a
 # pointer to the base, a base initialized without braces of its own, a base's
 # member function called through a pointer, a base handed to unsafe code and a
@@ -58,13 +58,22 @@ body="has a body this implementation cannot state as a value"
 undecomposed="is not decomposed: its base subobject is not modeled"
 
 # SPEC: CLASS-015, CONSTRUCT-150
-# A shadowing member, two bases sharing a member name, a base that is a base
-# subobject twice and a base providing a copy constructor are not bases whose
-# members the derived class holds as its own. Those of a polymorphic base and of
-# a base that constructs are, and a false claim about one is refused.
+# A repeated nonvirtual subobject and a base providing a copy constructor
+# still block decomposition. The two valid field reads in the same file
+# must prove, including when two inherited fields have the same spelling.
+status=0
+"$CPPL" prove -std=c++20 "$FIXTURES/base_conversion_bases.cpp" > "$run/fields" 2> "$run/fields.errors" || status=$?
+test "$status" = 1
+grep -Fq "contract of 'shadowed': PROVEN, 1 of 1 obligations proven" "$run/fields"
+grep -Fq "contract of 'both': PROVEN, 1 of 1 obligations proven" "$run/fields"
+refuse hidden_members \
+    "error [proof-failure]: verified function 'confused' does not satisfy its contract" \
+    "error [proof-failure]: verified function 'overwritten' does not satisfy its contract" \
+    "error [unsupported-semantics]: verified function 'offset' has a body" \
+    "reference 'part' must bind a local" \
+    "error [kernel-rejection]: an operation in verified function 'uninitialized' is not shown to have defined behavior" \
+    "read of a member its constructor left uninitialized: 'object.Base::tag'"
 refuse base_conversion_bases \
-    "base_conversion_bases.cpp:17:19: error [unsupported-semantics]: verified function 'shadowed' $body: 'const Shadow' $undecomposed: its member 'tag' has the name of a member of its base, so the name selects no one member (SPEC.md CLASS-015)" \
-    "base_conversion_bases.cpp:31:19: error [unsupported-semantics]: verified function 'both' $body: 'const Both' $undecomposed: its member 'tag' has the name of a member of another of its bases, so the name selects no one member (SPEC.md CLASS-015)" \
     "base_conversion_bases.cpp:45:19: error [unsupported-semantics]: verified function 'twice' $body: 'const Twice' $undecomposed: its base 'Plain' is a base subobject of it more than once, so a member of it names no one member (SPEC.md CLASS-015)" \
     "base_conversion_bases.cpp:66:5: error [kernel-rejection]: return path 'dynamic path 1' does not satisfy its contract" \
     "base_conversion_bases.cpp:82:5: error [kernel-rejection]: return path 'built path 1' does not satisfy its contract" \

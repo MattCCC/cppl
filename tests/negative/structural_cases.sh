@@ -156,11 +156,8 @@ reject union_member "a union requires an independently justified active-member m
 union U { int a; bool b; };
 proof bad(U v) proves (true) { decompose v { components(a, b) => { refl; } } }
 CPP
-# Two bases sharing a member name hold members one name does not select, so
-# the record is refused by name; every other base's members are the record's
-# first components, each base's in the order the bases are declared (RFC
-# 0029), so an arm binds them too.
-reject base_subobject "its base subobject is not modeled: its member 'x' has the name of a member of another of its bases" <<'CPP'
+# Each inherited field occupies its own component, including both x fields.
+reject base_subobject "product binds 3 value(s), but this arm names 2" <<'CPP'
 struct Base { int x; };
 struct Other { int x; };
 struct Derived : Base, Other { int y; };

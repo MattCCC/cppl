@@ -751,8 +751,9 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references, const 
                                       "local a block declares (SPEC.md CLASS-005, CLASS-015)";
                     break;
                 }
-                for (const auto& field : record_fields(canonical))
-                    component(clang_getCursorType(field), take(clang_getCursorSpelling(field)), field,
+                const auto fields = record_fields(canonical);
+                for (const auto& field : fields)
+                    component(clang_getCursorType(field), bridge::field_spelling(canonical, fields, field), field,
                               clang_getCXXAccessSpecifier(field) == CX_CXXPublic);
                 if (model.rejection.empty() && library_record(definition) &&
                     std::ranges::any_of(model.components, [](const auto& held) { return !held.accessible; })) {

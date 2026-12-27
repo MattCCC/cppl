@@ -1355,7 +1355,11 @@ destructor-if-initializer-scope	clang/src/control.cpp	prefix.empty() ? &next : &
 destructor-for-initializer-scope	clang/src/control.cpp	header.exit = &end;	(void)end; header.exit = &next;	^(e2e_destructors|negative_destructors)$
 destructor-loop-decision-outer	clang/src/loops.cpp	deciding.outer = header.exit;	deciding.outer = nullptr;	^negative_destructors$
 base-decomposed-fields	clang/src/base_subobjects.cpp	    if (!decomposed_bases(record).empty()) {	    if (false) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
-base-decomposed-names	clang/src/base_subobjects.cpp	        if (!name.empty() && std::ranges::contains(names, name)) {	        if (false) {	^negative_base_conversion$
+base-decomposed-names	clang/src/base_subobjects.cpp	return take(clang_getTypeSpelling(clang_getCursorType(owner))) + "::" + name;	return name;	^negative_base_conversion$
+base-field-selected	clang/src/expressions.cpp	record ? position == i : components[i].name == name	record ? position == 0 && i == 0 : components[i].name == name	^e2e_base_conversion$
+base-reference-prefix	clang/src/access.cpp	if ((*positions)[index] != index)	if (false)	^negative_base_conversion$
+base-reference-const	clang/src/access.cpp	if (!positions || positions->empty())	if (true)	^scenario_classes_inheritance$
+using-declaration-lookup	clang/src/declarations.cpp	if (clang_getCursorKind(declaration) == CXCursor_UsingDeclaration) {	if (false) {	^scenario_templates_lookup$
 base-decomposed-data-only	clang/src/base_subobjects.cpp	    if (!plain) {	    if (false) {	^negative_base_conversion$
 base-decomposed-shared	clang/src/base_subobjects.cpp	        if (shared && among(walk.shared, identity)) {	        if (false) {	^e2e_multiple_inheritance$
 base-decomposed-repeated	clang/src/base_subobjects.cpp	        if (among(walk.subobjects, identity) || (!shared && among(walk.shared, identity))) {	        if (false) {	^negative_base_conversion$|^negative_multiple_inheritance$

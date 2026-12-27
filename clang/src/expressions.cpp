@@ -190,7 +190,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // `o->m` of a std::optional or a std::expected is the member of the
         // payload `*o` is, and owes its state as that does (sum_types.cpp).
         const std::optional<CXCursor> arrow = payload_arrow(cursor);
-        // A base member read through a derived object is its member of that name.
+        // A hidden base field and the field hiding it have distinct positions.
         const CXCursor object = upcast_operand(children[0]).value_or(children[0]);
         Expr subject = arrow ? arrow_payload(*arrow, signature, locals, depth + 1)
                              : build_expression(object, signature, locals, depth + 1);
@@ -202,15 +202,18 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // here as the member it is (SPEC.md CONTRACT-008).
         const bool member_of_own_class = signature.receiver.has_value() &&
                                          clang_equalCursors(enclosing_record(field), signature.receiver->record) != 0;
+        const bool record = subject.type.representation.kind == source::RepresentationKind::Record;
+        const auto position = record ? field_index_of(field, object) : std::nullopt;
         for (std::size_t i = 0; i < components.size(); ++i)
-            if (components[i].name == name && (components[i].accessible || member_of_own_class))
+            if ((record ? position == i : components[i].name == name) &&
+                (components[i].accessible || member_of_own_class))
                 return make_projection(std::move(subject), static_cast<std::uint32_t>(i));
-        // The object's type states why it has no components to select from --
-        // a base subobject, a union, an incomplete type. Reporting that is the
-        // difference between naming the obstacle and calling every such object
-        // "not modeled" (AGENTS.md 35).
+        // Keep the failed decomposition or conversion diagnostic when a
+        // base field has no position in the complete object (AGENTS.md 35).
         if (const auto& rejection = subject.type.representation.rejection; !rejection.empty())
             return unsupported_expression(cursor, "'" + subject.type.spelling + "' is not decomposed: " + rejection);
+        if (std::holds_alternative<Unsupported>(subject.node))
+            return subject;
         return std::nullopt;
     };
     if (kind == CXCursor_MemberRefExpr) {
