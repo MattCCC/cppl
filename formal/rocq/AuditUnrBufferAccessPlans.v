@@ -12,10 +12,13 @@ Print Assumptions NativeUnrBufferAccessPlans.plan_codes
   NativeUnrBufferAccessPlans.installed_slot
   NativeUnrBufferAccessPlans.install_plain
   NativeUnrBufferAccessPlans.install_more
+  NativeUnrBufferAccessPlans.bind_actuals
   NativeUnrBufferAccessPlans.bind_selected
   NativeUnrBufferAccessPlans.bind_planned
+  NativeUnrBufferAccessPlans.bound_call
   NativeUnrBufferAccessPlans.selected_call
   NativeUnrBufferAccessPlans.forget_target
+  NativeUnrBufferAccessPlans.bound_expression
   NativeUnrBufferAccessPlans.selected_expression
   NativeUnrBufferAccessPlans.transferred_call
   NativeUnrBufferAccessPlans.transfer_expression
