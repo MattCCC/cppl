@@ -69,7 +69,7 @@ identify the builds used for individual checks.
 | Compatibility, ABI and interoperability | Exported verified functions have declaration checks (TCB-ABI-001). The [RFC 0032 matrix](evidence/1.2.0.md#rfc-0032-acceptance-matrix) needs macOS and iOS execution. |
 | Performance                             | [Development measurements](evidence/1.2.0.md#compile-time-and-memory) are available. Comparison with an earlier release remains open.                                 |
 | Diagnostics and reproducibility         | The release record is open.                                                                                                                                           |
-| External validation                     | [One small project](evidence/1.2.0.md#validation-on-an-external-project) has been checked. Larger projects remain open.                                               |
+| External validation                     | [Z3 userPropagator, TinyXML-2 and fmt](evidence/1.2.0.md#validation-on-an-external-project) have CMake builds, selected proofs and recorded refusals.                   |
 
 # What C++L does not currently claim
 
