@@ -513,7 +513,7 @@ void Encode::in_scope(const N& witness, std::size_t base, const Node& n) const {
 // bound holds, exactly the cases whose condition holds apply and each
 // replaces the read by its value, so the result is equivalent to `p` there;
 // the bound holds wherever `p` matters because its witness encloses `p`.
-N Encode::lift(N p, std::size_t base, const Node& n) const {
+N Encode::lift(N p, std::size_t base, const Node& n, bool segments) const {
     bool bound = false;
     const auto* found = innermost(p, bound);
     if (!found)
@@ -555,7 +555,7 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
         resolve_reads(body, base + before, base + deeper, bounds, n);
         for (auto& owed : bounds)
             condition = condition ? binary("and", std::move(*condition), std::move(owed)) : std::move(owed);
-        body = lift(std::move(body), base + deeper, n);
+        body = lift(std::move(body), base + deeper, n, segments);
         arms.push_back(condition ? binary("imp", std::move(*condition), std::move(body)) : std::move(body));
     };
     const auto& args = collection.parts;
@@ -564,17 +564,38 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
     };
     const auto& witness = original.parts[2];
     if (tag == "concat") {
+        // COLLTERM-005, SCHEMA-067. Below a segment's own bound, read
+        // a single segment just as substitution of its value does. Keep
+        // the original index for the fallback and the local guard for
+        // the mirrored read. A nested construction still owes its cases.
+        const auto segment = [&](std::size_t depth, const N& operand, const N& at, N within) {
+            if (segments && (operand.tag == "reverse" || operand.tag == "update") && operand.parts[0].tag == "ref") {
+                const auto& source = operand.parts[0];
+                check(base + depth < kGuards, n, "more than 32 guards are in scope of one read (SCHEMA-076)");
+                const auto otherwise = read(source, at, std::move(within));
+                if (operand.tag == "update")
+                    return N{
+                        "choice",
+                        0,
+                        {binary("eq", at, operand.parts[1]), shifted(operand.parts[2], base + depth, 1, n), otherwise}};
+                auto mirror = binary("natSub", size_of(source, n), binary("add", at, N{"nat_lit", 1}));
+                auto inside = binary("lt", mirror, size_of(source, n));
+                auto first = read(source, shifted(std::move(mirror), base + depth, 1, n), guard_witness(base + depth));
+                return N{"choice", 0, {std::move(inside), std::move(first), otherwise}};
+            }
+            return read(operand, at, std::move(within));
+        };
         const auto length = [&](std::size_t by) {
             return size_of(move(args[0], by), n);
         };
         arm(binary("lt", index(0), length(0)),
-            [&](std::size_t d) { return read(move(args[0], d), index(d), guard_witness(base)); });
+            [&](std::size_t d) { return segment(d, move(args[0], d), index(d), guard_witness(base)); });
         // The second conjunct of the condition stands below the first.
         auto beyond = binary("natSub", index(2), length(2));
         arm(binary("and", negated(binary("lt", index(1), length(1))),
                    binary("lt", std::move(beyond), size_of(move(args[1], 2), n))),
             [&](std::size_t d) {
-                return read(move(args[1], d), binary("natSub", index(d), length(d)), guard_witness(base + 2));
+                return segment(d, move(args[1], d), binary("natSub", index(d), length(d)), guard_witness(base + 2));
             });
     } else if (tag == "update" || tag == "put") {
         arm(binary("eq", index(0), move(args[1], 0)), [&](std::size_t d) { return move(args[2], d); });
@@ -758,7 +779,10 @@ N Encode::extensional(const N& written_a, const N& written_b, const Node& n) con
         auto below_b = lift(binary("lt", key, size_of(move(b, second), n)), from + second, n);
         const auto deeper = second + conjuncts(below_b);
         check(from + deeper <= kGuards, n, "more than 32 guards are in scope of one read (SCHEMA-076)");
-        auto values = lift(binary("eq", element(a, deeper, first), element(b, deeper, second)), from + deeper, n);
+        // Two concatenations compare their ordered segments. Mixed
+        // constructions need the full case expansion over both operands.
+        auto values = lift(binary("eq", element(a, deeper, first), element(b, deeper, second)), from + deeper, n,
+                           a.tag == "concat" && b.tag == "concat");
         auto bounds = binary("and", std::move(below_a), std::move(below_b));
         return binary("and", std::move(lengths),
                       N{"all", 0, {N{"natural"}, binary("imp", std::move(bounds), std::move(values))}});

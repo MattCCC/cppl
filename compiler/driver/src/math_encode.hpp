@@ -130,7 +130,7 @@ struct Encode {
     artifact::SchemaNode bound_of(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
                                   const Node& n, bool as_written = false) const;
     void in_scope(const artifact::SchemaNode& witness, std::size_t base, const Node& n) const;
-    artifact::SchemaNode lift(artifact::SchemaNode p, std::size_t base, const Node& n) const;
+    artifact::SchemaNode lift(artifact::SchemaNode p, std::size_t base, const Node& n, bool segments = false) const;
     // COLLECTION-001. Reads whose collection or index reads a construction.
     artifact::SchemaNode read_bound(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
                                     std::size_t depth, const Node& n, bool as_written = false) const;
