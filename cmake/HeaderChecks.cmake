@@ -7,9 +7,10 @@
 # could use a name it does not include, relying on whatever its includers had
 # already included, and lint would never notice (AGENTS.md 36).
 #
-#   cppl_check_headers(<target> [<directory>...])
+#   cppl_check_headers(<target> [<directory-or-header>...])
 #       Declares the headers under each directory (default: the calling
-#       directory) as the target's own.
+#       directory) as the target's own. Targets that share a directory
+#       can name their individual headers.
 #
 #   cppl_add_header_checks(<directory>...)
 #       Fails the configuration if a header under those directories belongs to
@@ -41,6 +42,13 @@ function(cppl_check_headers target)
             OUTPUT_VARIABLE directory
         )
         cmake_path(NORMAL_PATH directory)
+        if(directory MATCHES "\\.hpp$" AND NOT IS_DIRECTORY "${directory}")
+            if(NOT EXISTS "${directory}")
+                message(FATAL_ERROR "cppl_check_headers(${target}) cannot find ${directory}")
+            endif()
+            list(APPEND headers "${directory}")
+            continue()
+        endif()
         # Normalizing `.` leaves a trailing separator, which the glob would
         # double into every path it returns.
         string(REGEX REPLACE "/+$" "" directory "${directory}")
