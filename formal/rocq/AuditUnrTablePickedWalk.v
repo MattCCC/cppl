@@ -1,0 +1,13 @@
+From CppL Require NativeUnrTablePickedWalk.
+Print Assumptions NativeUnrTablePickedWalk.searching_find
+  NativeUnrTablePickedWalk.searching_insert
+  NativeUnrTablePickedWalk.fitted_keys
+  NativeUnrTablePickedWalk.entry_table_keys
+  NativeUnrTablePickedWalk.temporary_keys
+  NativeUnrTablePickedWalk.fixed_later
+  NativeUnrTablePickedWalk.finish_search
+  NativeUnrTablePickedWalk.descent_bound
+  NativeUnrTablePickedWalk.refused_bound
+  NativeUnrTablePickedWalk.finish_find
+  NativeUnrTablePickedWalk.finish_insert
+  NativeUnrTablePickedWalk.divisions_search.
