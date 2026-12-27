@@ -295,11 +295,10 @@ let cases ctx given conclusion goal =
    Witnesses::resolve. The body of a collection term sees the guard of its
    `within` like the consequent of an implication (COLLTERM-001,
    COLLTERM-003). The guard at the witness position must be the bound
-   of exactly this read: `lt(i, size(s))` or `contains(s, i)`. A condition
-   of the model does not depend on a read. The bound of a collection or an
-   index that is itself read is therefore a guard without a code, and the
-   witness of a read from one is left to the reader, while each read inside
-   both is checked. *)
+   of exactly this read: `lt(i, size(s))` or `contains(s, i)`. The model
+   treats conditions as atoms. Before treating a bound as an atom we
+   check the reads in both operands under their own enclosing guards.
+   One projection per read depth keeps the original guard positions. *)
 let rec guarded = function
   | Form [Atom "guard_witness"; _] -> true
   | Form xs -> Stdlib.List.exists guarded xs
@@ -309,39 +308,57 @@ let rec witnessed = function
   | Form xs -> Stdlib.List.exists witnessed xs
   | Atom _ -> false
 let guard_scope formulas =
+  let rec height = function
+    | Form (Atom "at" :: xs) -> 1 + deepest xs
+    | Form xs -> deepest xs
+    | Atom _ -> 0
+  and deepest xs = Stdlib.List.fold_left (fun n x -> Stdlib.max n (height x)) 0 xs in
+  (* Two occurrences may cite different proofs of the same bound. Only
+     ignore the proof position when comparing the operands, never when
+     checking a witness in its original scope. *)
+  let rec operand = function
+    | Form [Atom "at"; Atom "0"; s; i; Form [Atom ("guard_witness" | "case_witness" | "witness"); _]] ->
+        Form [Atom "at"; Atom "0"; operand s; operand i]
+    | Form xs -> Form (Stdlib.List.map operand xs)
+    | Atom _ as atom -> atom in
   let ids = Stdlib.Hashtbl.create 8 in
   let condition s i =
-    match Stdlib.Hashtbl.find_opt ids (s, i) with
+    let key = operand s, operand i in
+    match Stdlib.Hashtbl.find_opt ids key with
     | Some n -> n
     | None ->
         let n = Stdlib.Hashtbl.length ids in
-        Stdlib.Hashtbl.add ids (s, i) n; n in
+        Stdlib.Hashtbl.add ids key n; n in
   let number n = Big_int_Z.big_int_of_int n in
-  let rec skeleton = function
-    | Form [Atom ("imp" | "within"); Atom "0"; a; b] -> GImp (skeleton a, skeleton b)
-    | Form [Atom "and"; Atom "0"; a; b] -> GAnd (skeleton a, skeleton b)
-    | Form [Atom "or"; Atom "0"; a; b] -> GOr (skeleton a, skeleton b)
-    | Form [Atom "choice"; Atom "0"; c; a; b] -> GChoice (skeleton c, skeleton a, skeleton b)
-    | Form [Atom "top"; Atom "0"] -> GTop
-    | Form [Atom "bottom"; Atom "0"] -> GBot
-    | Form [Atom "lt"; Atom "0"; i; Form [Atom "size"; Atom "0"; s]] when not (witnessed i || witnessed s) ->
-        GCond (number (condition s i))
-    | Form [Atom "contains"; Atom "0"; s; i] when not (witnessed i || witnessed s) ->
-        GCond (number (condition s i))
-    | Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; w]] when not (witnessed i || witnessed s) ->
-        GIff (GAtom (number 0, [((number (condition s i), nat w), number 0)]), scope [s; i])
-    | Form (Atom "transport" :: _) as n when guarded n -> raise Nonlogical
-    | Form (Atom _ :: Atom _ :: children) -> scope children
-    | Form _ | Atom _ -> GTop
-  and scope = function
-    | [] -> GTop
-    | [x] -> skeleton x
-    | x :: rest -> GIff (skeleton x, scope rest) in
-  try
-    if Stdlib.List.exists guarded formulas &&
-       not (Stdlib.List.for_all (fun f -> gcheck (number 32) [] (skeleton f)) formulas)
-    then raise Misaligned
-  with Nonlogical -> ()
+  let project depth formula =
+    let ready s i = height s < depth && height i < depth in
+    let rec skeleton = function
+      | Form [Atom ("imp" | "within"); Atom "0"; a; b] -> GImp (skeleton a, skeleton b)
+      | Form [Atom "and"; Atom "0"; a; b] -> GAnd (skeleton a, skeleton b)
+      | Form [Atom "or"; Atom "0"; a; b] -> GOr (skeleton a, skeleton b)
+      | Form [Atom "choice"; Atom "0"; c; a; b] -> GChoice (skeleton c, skeleton a, skeleton b)
+      | Form [Atom "top"; Atom "0"] -> GTop
+      | Form [Atom "bottom"; Atom "0"] -> GBot
+      | Form [Atom "lt"; Atom "0"; i; Form [Atom "size"; Atom "0"; s]] when ready s i ->
+          GCond (number (condition s i))
+      | Form [Atom "contains"; Atom "0"; s; i] when ready s i ->
+          GCond (number (condition s i))
+      | Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; w]] when ready s i ->
+          GIff (GAtom (number 0, [((number (condition s i), nat w), number 0)]), scope [s; i])
+      | Form (Atom "transport" :: _) as n when guarded n -> raise Nonlogical
+      | Form (Atom _ :: Atom _ :: children) -> scope children
+      | Form _ | Atom _ -> GTop
+    and scope = function
+      | [] -> GTop
+      | [x] -> skeleton x
+      | x :: rest -> GIff (skeleton x, scope rest) in
+    if not (gcheck (number 32) [] (skeleton formula)) then raise Misaligned in
+  let check formula =
+    if guarded formula then
+      try
+        for depth = 1 to height formula do project depth formula done
+      with Nonlogical -> () in
+  Stdlib.List.iter check formulas
 
 (* SCHEMA-029, SCHEMA-010. A direct structural Law over finite indices of
    natural bounds, whose premises equate indices or their values or apply a

@@ -15,9 +15,17 @@ The extracted checker independently aligns the goal with decoded
 propositional declarations and flat rigid calls under parameter
 equations. It checks paths and substitutions in those fragments.
 It also splits a `bool` Law over propositions and predicates of `bool`
-values into its cases again, recomputes the guards in scope at every read
-whose witness is a guard, and decides a direct Law over finite indices
+values into its cases again, recomputes the guards in scope for reads
+in formulas without guarded transport, and decides a direct Law over finite indices
 linked by the equations of their values.
+For a bound involving another read, the replay driver applies the
+extracted `gcheck` at each read depth. It checks the reads inside a
+bound before treating the bound as a condition, in the same lexical
+scope. Two occurrences of the same read may use different positions
+of the same condition. The driver omits the witness from operand
+identity only. It checks each guard position in that fragment. Identification
+of the operand terms, type checking, transport and resolution of
+named and branch witnesses remain obligations of the native reader.
 It decides a direct Law that concludes the equality of two sequences
 (`sequence_check`): their sizes and their reads below both sizes must be
 equal by its premises. When both lengths are zero, no reads are
