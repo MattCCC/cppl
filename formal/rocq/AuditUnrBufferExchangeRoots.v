@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferExchangeRoots.
+Print Assumptions NativeUnrBufferExchangeRoots.checked_call
+  NativeUnrBufferExchangeRoots.checked_entry
+  NativeUnrBufferExchangeRoots.inspected_prefix
+  NativeUnrBufferExchangeRoots.checked_uses
+  NativeUnrBufferExchangeRoots.older_replacement
+  NativeUnrBufferExchangeRoots.argument_preserved
+  NativeUnrBufferExchangeRoots.reserve_selector.
