@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessGoalValues.
+Print Assumptions NativeUnrBufferAccessGoalValues.generated_result
+  NativeUnrBufferAccessGoalValues.boxed_result
+  NativeUnrBufferAccessGoalValues.made_exists
+  NativeUnrBufferAccessGoalValues.made_equality
+  NativeUnrBufferAccessGoalValues.made_value.
