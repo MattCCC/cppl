@@ -19,6 +19,7 @@ add_library(cppl_clang STATIC
     src/braced_values.cpp
     src/bridge.cpp
     src/call_objects.cpp
+    src/receiver_steps.cpp
     src/calls.cpp
     src/closure_lowering.cpp
     src/closures.cpp

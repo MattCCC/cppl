@@ -31,9 +31,8 @@
 #include <utility>
 #include <vector>
 
-// The lowering of a verified body (SPEC.md 12.8): what remains to be executed
-// after the statement being lowered, and the state the lowering threads through
-// the body. Each member function is documented where it is defined.
+// Verified bodies (SPEC.md 12.8). Each step carries the remaining
+// statements and the current storage state through the continuation.
 namespace cppl::clangbridge::detail {
 
 // A memory capability the contract of the body being lowered states, resolved
@@ -78,6 +77,7 @@ struct StatedCapability {
                                                                               CXCursor at);
 
 struct BoundObject;
+struct CallObject;
 
 // Lowers a resolved function body into the value it returns.
 //
@@ -409,12 +409,13 @@ struct BodyLowering {
         formed_floor = enclosing_floor;
         return result;
     }
-    std::optional<Expr> evaluate(CXCursor cursor, Locals& state, std::vector<std::size_t>& invalidated);
-    std::optional<Expr> call_effects(CXCursor cursor, Expr value, Locals& state, std::vector<std::size_t>& invalidated);
+    std::optional<Expr> evaluate(CXCursor cursor, Locals& state, std::vector<std::size_t>& invalidated,
+                                 const CallObject* retained = nullptr);
+    std::optional<Expr> call_effects(CXCursor cursor, Expr value, Locals& state, std::vector<std::size_t>& invalidated,
+                                     const CallObject* retained);
     std::optional<Expr> lower_call(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
 
-    // A modeled sequence's statements: a mutator, and a local's construction
-    // (sequence_statements.cpp).
+    // Mutators and local construction (sequence_statements.cpp).
     std::optional<Expr> lower_sequence_statement(const SequenceCall& call, CXCursor statement, const Continuation& next,
                                                  const Locals& locals, unsigned depth);
     // A write of a std::optional, std::variant or std::expected (sum_types.cpp).

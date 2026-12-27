@@ -38,6 +38,18 @@ for standard in c++17 c++20 c++23 c++26; do
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/step.ii" -o "$run/step-erased"
     "$run/step-erased"
 
+    # CONTRACTCOMP-012. The next receiver and each precondition see
+    # the state produced by the preceding call.
+    "$CPPL" "-std=$standard" "$FIXTURES/receiver_steps.cpp" -o "$run/chain" \
+        --cppl-trust-report "--cppl-emit-projection=$run/chain.ii" > "$run/chain.report"
+    grep -Eq '^Function contracts proven: +8$' "$run/chain.report"
+    grep -Eq '^Call preconditions proven: +5$' "$run/chain.report"
+    grep -Eq '^Assumption-free claims: +8$' "$run/chain.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/chain.report"
+    "$run/chain"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/chain.ii" -o "$run/chain-erased"
+    "$run/chain-erased"
+
     "$CPPL" "-std=$standard" "$FIXTURES/operator_calls.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +21' 'Unresolved obligations: +0' 'Trusted external axioms: +0' \

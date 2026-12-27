@@ -12,6 +12,7 @@
 #include "lowering.hpp"
 #include "out_parameters.hpp"
 #include "places.hpp"
+#include "receiver_steps.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "smart_pointers.hpp"
@@ -238,7 +239,8 @@ std::optional<std::string> BodyLowering::view_arguments(CXCursor call, const std
 
 // Evaluate a full expression once, then advance the storage touched by its
 // call. The continuation sees only these post-call versions.
-std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::vector<std::size_t>& invalidated) {
+std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::vector<std::size_t>& invalidated,
+                                           const CallObject* retained) {
     // A value an earlier step yielded for this operand, recorded on it as it
     // is written, conversions included, is that value.
     if (const ChosenArm* chosen = chosen_for(chosen_arms, cursor); chosen != nullptr && !chosen->arm) {
@@ -298,8 +300,9 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
         return std::nullopt;
     }
     auto transfer = scalar_transfer(cursor, signature, state);
-    Expr value = runtime_value(transfer ? std::move(*transfer) : build_expression(cursor, signature, state, 0, true),
-                               signature.clause);
+    Expr value =
+        runtime_value(transfer ? std::move(*transfer) : build_expression(cursor, signature, state, 0, true, retained),
+                      signature.clause);
     if (last && !end_unordered(state)) {
         return std::nullopt;
     }
@@ -315,7 +318,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
         return value;
     const bool modeled = call->library.has_value();
     const std::vector<std::uint32_t> made_at = state.versions();
-    std::optional<Expr> called = call_effects(cursor, std::move(value), state, invalidated);
+    std::optional<Expr> called = call_effects(cursor, std::move(value), state, invalidated, retained);
     if (!called) {
         return std::nullopt;
     }
@@ -339,7 +342,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
 // What a call `value` is leaves in the storage it hands its callee, and in
 // whatever may be that storage.
 std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Locals& state,
-                                               std::vector<std::size_t>& invalidated) {
+                                               std::vector<std::size_t>& invalidated, const CallObject* retained) {
     auto* call = std::get_if<Call>(&value.node);
     if (!call)
         return value;
@@ -395,7 +398,7 @@ std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Loca
     std::optional<CallObject> object;
     if (has_implicit_object(callee)) {
         auto receiver = receiver_of(callee, nullptr);
-        auto resolved = call_object(cursor, callee);
+        auto resolved = retained ? std::expected<CallObject, std::string>(*retained) : call_object(cursor, callee);
         if (!receiver || !resolved) {
             return reject("the object of a member call was not resolved");
         }
@@ -854,6 +857,8 @@ std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Loca
 
 std::optional<Expr> BodyLowering::lower_call(CXCursor statement, const Continuation& next, const Locals& locals,
                                              unsigned depth) {
+    if (const auto chain = receiver_steps(statement, *this))
+        return chain->run(*this, locals, [&](const Locals& after) { return lower_statements(next, after, depth + 1); });
     if (std::ranges::any_of(locals, [](const Local& local) { return local.owner.has_value(); })) {
         Locals updated = locals;
         std::string refusal;

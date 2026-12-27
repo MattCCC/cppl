@@ -11,8 +11,10 @@
 // (SPEC.md 12.8), documented where it is defined.
 namespace cppl::clangbridge::detail {
 
+struct CallObject;
+
 Expr build_expression(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth,
-                      bool sequenced_call = false);
+                      bool sequenced_call = false, const CallObject* retained = nullptr);
 
 // An integer literal's value, that of a construct libclang exposes no kind of,
 // and the reason an expression of no modeled form is refused with, in the words

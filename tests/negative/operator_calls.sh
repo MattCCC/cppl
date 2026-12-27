@@ -30,6 +30,29 @@ fail() {
     exit 1
 }
 
+# CONTRACTCOMP-012. Preserve order and check each precondition.
+if "$CPPL" -std=c++20 "$FIXTURES/negative/receiver_steps.cpp" -o "$run/chain" > "$run/chain.log" 2>&1; then
+    fail 'accepted a false claim on a chain of receiver calls'
+fi
+for name in reversed stale; do
+    grep -Fq "error [kernel-rejection]: return path '$name path 1' does not satisfy its contract" "$run/chain.log"
+done
+for edge in 'missing_first -> Total::add' 'missing_next -> Total::scale'; do
+    grep -Fq "error [kernel-rejection]: call-site precondition for '$edge' is not proven" "$run/chain.log"
+done
+
+if "$CPPL" -std=c++20 "$FIXTURES/negative/receiver_identity.cpp" -o "$run/foreign" > "$run/identity.log" 2>&1; then
+    fail 'accepted an unestablished receiver identity'
+fi
+for name in unknown different early; do
+    grep -Fq "error [unsupported-semantics]: verified function '$name'" "$run/identity.log"
+done
+grep -Fq "verified function 'unknown' has a body this implementation cannot state as a value: 'Foreign::unverified' returns the reference" \
+    "$run/identity.log"
+for name in redirect sometimes; do
+    grep -Fq "error [unsupported-semantics]: 'Foreign::$name' returns the reference" "$run/identity.log"
+done
+
 # EXPR-022. The synthesized zero is owed to the postfix operator's
 # contract. An explicit argument to the named method is kept as written.
 if "$CPPL" -std=c++20 "$FIXTURES/negative/step_operators.cpp" -o "$run/step" > "$run/step.log" 2>&1; then
