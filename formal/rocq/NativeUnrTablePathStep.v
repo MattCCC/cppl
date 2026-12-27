@@ -19,7 +19,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTableInsertCalls NativeUnrTableParked NativeUnrTableSites NativeUnrTableCode NativeUnrTableTurns.
 From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees
   NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferEvidence NativeKernelLinearRanges
-  NativeCxxOrderBridge NativeCxxOperands.
+  NativeCxxOrderBridge NativeCxxOperands NativeKernelLinearMembers NativeKernelProjectionApart.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -103,19 +103,17 @@ Proof.
   all: eapply pass_peek; [exact Builder|reflexivity|apply resting].
 Qed.
 
-Lemma recursive_client : forall i origin pre base sigma own h c K M n k w s x y,
+Lemma client_progress : forall i origin pre base sigma own h c K M n k F u r cost,
   let start := (sigma,Running c K (State M n)) in
-  let r := recursive_exit (actual i) n w s x y in
-  let next := ends k K (State M (S (S n))) r in
-  let cost := [(S n,0,quotient_copy w s x y)] in
+  let next := ends k F u r in
   through_call i origin (table_reply i base) pre start ->
   client_at i (at_host i sigma own h c K) start ->
   passage (actual i) cost (snd start) next ->
   exists es events final,
     requests es = cost /\ requests events = cost /\
-    host_walk (at_host i sigma own h c K) events (response_point (actual i) sigma own final k K r 0) /\
+    host_walk (at_host i sigma own h c K) events (response_point (actual i) sigma own final k F r 0) /\
     through_call i origin (table_reply i base) (pre ++ es) (sigma,next) /\
-    client_at i (response_point (actual i) sigma own final k K r 0) (sigma,next).
+    client_at i (response_point (actual i) sigma own final k F r 0) (sigma,next).
 Proof.
   intros * Before At Text.
   pose proof (projected_view i sigma (fun _ => c) K own h M n (Normal (RVal VUnit)) At) as View.
@@ -141,6 +139,24 @@ Proof.
       * unfold next. destruct r; intros [Bad|Bad]; discriminate.
     + unfold next in *. destruct r; refine (conj (conj eq_refl Visible) (conj _ I));
         exists J; exact (conj Reached (conj Charged Marked)).
+Qed.
+
+Lemma recursive_client : forall i origin pre base sigma own h c K M n k w s x y,
+  let start := (sigma,Running c K (State M n)) in
+  let r := recursive_exit (actual i) n w s x y in
+  let next := ends k K (State M (S (S n))) r in
+  let cost := [(S n,0,quotient_copy w s x y)] in
+  through_call i origin (table_reply i base) pre start ->
+  client_at i (at_host i sigma own h c K) start ->
+  passage (actual i) cost (snd start) next ->
+  exists es events final,
+    requests es = cost /\ requests events = cost /\
+    host_walk (at_host i sigma own h c K) events (response_point (actual i) sigma own final k K r 0) /\
+    through_call i origin (table_reply i base) (pre ++ es) (sigma,next) /\
+    client_at i (response_point (actual i) sigma own final k K r 0) (sigma,next).
+Proof.
+  intros * Before At Text. exact (client_progress i origin pre base sigma own h c K M n k
+    K (State M (S (S n))) r cost Before At Text).
 Qed.
 
 Lemma builder_write : forall M N a fields p replace v field tail,
@@ -200,10 +216,60 @@ Proof.
   rewrite <- Value. exact (NativeKernelTrees.tree_copies _ Term).
 Qed.
 
+(* The live Builder may have changed variable and division maps.
+   Only the nested assignment to fuel_.remaining_ consumes a level. *)
+Local Abbreviation fuel_place a := (NativeCxxValue.member (at_cell a) F_fuel_).
+
+Lemma level_read : forall a M r N,
+  fetch M (fuel_place a) = Some (enc_fuel r) ->
+  took_level a M r N ->
+  fetch N (fuel_place a) = Some (enc_fuel (Nat.pred r)).
+Proof.
+  intros a M [|r] N Read Put; [now rewrite (Put : N = M)|].
+  cbn [took_level] in Put. unfold assign in Put. unfold fetch in Read |- *.
+  change (root (NativeKernelLinearRanges.fuel_place a)) with a in Put.
+  change (root (fuel_place a)) with a in Read |- *.
+  destruct (lookup a M) as [[tag base]|] eqn:Here; [|discriminate].
+  change (path_get [PField F_fuel_] base = Some (enc_fuel (S r))) in Read.
+  change (NativeCxxValue.path (NativeKernelLinearRanges.fuel_place a)) with
+    [PField F_fuel_;PField F_remaining_] in Put.
+  cbn [contents path_set] in Put. cbn [path_get] in Read.
+  destruct (step_get (PField F_fuel_) base) as [fuel|] eqn:Step; [|discriminate].
+  injection Read as ->. destruct base; try discriminate.
+  cbn [current NativeKernelLinearRanges.fuel_place member at_cell version enc_fuel
+    step_get field_get step_set field_set Pos.eqb option_map] in Put.
+  lazymatch type of Put with context [field_set ?f ?value ?fs] =>
+    destruct (field_set f value fs) as [new|] eqn:Write; [|discriminate] end.
+  injection Put as <-. rewrite (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Here).
+  cbn [current member at_cell version NativeCxxValue.path contents path_get app step_get].
+  now rewrite (NativeKernelLinearMembers.field_get_set _ _ _ _ Write).
+Qed.
+
+Lemma fuel_sibling : forall a q M b v N,
+  root q = a -> NativeKernelProjectionApart.divergent (NativeCxxValue.path q)
+    (NativeCxxValue.path (fuel_place a)) = true ->
+  assign b M q v = Some N -> fetch N (fuel_place a) = fetch M (fuel_place a).
+Proof.
+  intros * Root Apart Put. unfold assign in Put. unfold fetch.
+  change (root (fuel_place a)) with a. rewrite <- Root.
+  destruct (lookup _ M) as [cl|] eqn:Here; [|discriminate].
+  destruct (current _ cl); [|discriminate].
+  destruct (path_set _ _ _) as [w|] eqn:At; [|discriminate].
+  injection Put as <-. rewrite (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Here).
+  exact (NativeKernelProjectionApart.path_write_frame _ _ _ _ At _ Apart).
+Qed.
+
+Definition debit a M r N :=
+  fetch M (fuel_place a) = Some (enc_fuel r) ->
+  fetch N (fuel_place a) = Some (enc_fuel (Nat.pred r)).
+
 (* A fresh division goes back into Builder::variable with its actual
    typed quotient. A hit takes the empty return. Both paths retain
-   the two physical tables, together with the live caller stack. *)
-Definition division_path i origin a pending D m slot_id root_id vt cq gq tree w s x y :=
+   the two physical tables, together with the live caller stack.
+   The strengthened route records the fuel debit from the selected
+   input heap. The earlier projections can still forget that fact. *)
+Definition division_reached i origin a pending D m slot_id root_id vt cq gq tree w s x y
+    (balance : list (nat * cell) -> Prop) :=
   exit_early i origin \/
   exists plan history sigma own h k K M f p n t' dt' g A B method j cmd rest fields,
     let q := at_cell (quotient_cell (S (S n))) in
@@ -217,6 +283,7 @@ Definition division_path i origin a pending D m slot_id root_id vt cq gq tree w 
     fetch M (at_cell a) = Some (VObj C_Builder fields) /\
     fetch M q = Some (quotient_value w s x y) /\
     fetch M (NativeCxxValue.member p F_type) = Some (type_value w s) /\
+    root p <> a /\ balance M /\
     kernel_function 449 = Some (division_method
       (guard_stmt (SBlock (SReturnList [])) SSkip (SSeq variable_declaration rest))) /\
     ((t' = tree /\ cmd = tail_at a p (at_cell (S n)) (RClass 9%positive) code (exit_scope n) q true) \/
@@ -225,7 +292,25 @@ Definition division_path i origin a pending D m slot_id root_id vt cq gq tree w 
        cmd = Invoke 443 (recursive_args a p w s x y) ret /\
        serve (actual i) (S paid) 0 (quotient_copy w s x y) = None /\ f = S (S paid)).
 
-Lemma use_path : forall i origin pre base sigma own h M n K a p k r w s x y
+Definition division_path i origin a pending D m slot_id root_id vt cq gq tree w s x y :=
+  division_reached i origin a pending D m slot_id root_id vt cq gq tree w s x y (fun _ => True).
+
+Lemma balance_transfer : forall i origin a pending D m slot_id root_id vt cq gq tree w s x y
+    (P Q : list (nat * cell) -> Prop),
+  division_reached i origin a pending D m slot_id root_id vt cq gq tree w s x y P ->
+  (forall N, P N -> Q N) ->
+  division_reached i origin a pending D m slot_id root_id vt cq gq tree w s x y Q.
+Proof.
+  intros * [Earlier|Done] Transfer; [now left|].
+  destruct Done as (plan & history & sigma & own & h & k & K & M & f & p & n & t' & dt' & g & A &
+    B & method & j & cmd & rest & fields & Run & At & Link & Count & Table & Builder & Get & Ty &
+    Other & Old & Tail).
+  right. exists plan,history,sigma,own,h,k,K,M,f,p,n,t',dt',g,A,B,method,j,cmd,rest,fields.
+  exact (conj Run (conj At (conj Link (conj Count (conj Table (conj Builder (conj Get
+    (conj Ty (conj Other (conj (Transfer _ Old) Tail)))))))))).
+Qed.
+
+Lemma use_level : forall i origin pre base sigma own h M n K a p k r w s x y
     cq A B method j gq tree dt g pending D m slot_id root_id vt fields,
   variable_link a M D m slot_id root_id vt -> a < n ->
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
@@ -233,7 +318,7 @@ Lemma use_path : forall i origin pre base sigma own h M n K a p k r w s x y
   root p <> a -> root p < n ->
   division_use i origin pre base sigma own h M n K a p k r w s x y
     cq A B method j gq tree dt g pending ->
-  division_path i origin a pending D m slot_id root_id vt cq gq tree w s x y.
+  division_reached i origin a pending D m slot_id root_id vt cq gq tree w s x y (debit a M r).
 Proof.
   intros * (Table & Low & Vars) Bound Builder TypeRead Away Prior
     (N & cmd & es & saved & Put & _ & _ & Steps & At & _ & _ & Tail).
@@ -282,6 +367,10 @@ Proof.
       unfold quotient_cell, arg_cell. lia. }
   assert (Get : fetch args q = Some (quotient_value w s x y)).
   { unfold args, quotient_in. apply NativeCxxLogic.fetch_here. }
+  assert (Debit : debit a M (S r) args).
+  { intros Fuel. unfold args, quotient_in, after, frame_at. cbn [born memory next].
+    rewrite !NativeCxxLogic.fetch_there; [exact (level_read _ _ (S r) _ Fuel Put)| |].
+    all: change (root (fuel_place a)) with a; unfold quotient_cell, arg_cell; lia. }
   destruct (successful_row _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change) as (ix & [|] & -> & Update).
   - destruct Update as [Rows Write].
     destruct (builder_write args L a fs0 (divisions_field a) _ _ F_divisions_ []
@@ -311,7 +400,11 @@ Proof.
       stamp,(autos result),(blocks result),(operation result),(asked result),call,tail,fields'.
     split; [exact Through|]. split; [exact End|]. split; [exact There|].
     split; [exact Count|]. split; [exact Kept|]. split; [exact New|].
-    split; [exact Loaded|]. split; [exact Type'|]. split; [exact Decl|].
+    split; [exact Loaded|]. split; [exact Type'|]. split; [exact Away|].
+    split.
+    { unfold debit. rewrite (fuel_sibling a (divisions_field a) _ _ _ _ eq_refl eq_refl Write).
+      exact Debit. }
+    split; [exact Decl|].
     right. exists ix,ret,f. exact (conj Rows (conj eq_refl (conj Cost eq_refl))).
   - destruct Update as [-> ->].
     right. exists u,((pre ++ es) ++ before ++ fs),tau,own,(at_clock returned f),k,K,args,f,p,n,tree,dt',
@@ -319,17 +412,18 @@ Proof.
     eexists. exists tail,fs0.
     split; [exact Run|]. split; [exact Client|]. split; [exact Link|].
     split; [exact Count|]. split; [exact Kept|]. split; [exact Current|].
-    split; [exact Get|]. split; [exact Read|]. split; [exact Decl|]. left. split; reflexivity.
+    split; [exact Get|]. split; [exact Read|]. split; [exact Away|]. split; [exact Debit|].
+    split; [exact Decl|]. left. split; reflexivity.
 Qed.
 
-Lemma insertion_path : forall i origin pre base sigma own held M f ix a b h K index key frame t ty factors
+Lemma insertion_level : forall i origin pre base sigma own held M f ix a b h K index key frame t ty factors
     kind cur conversion result yes no rest cont ret op w s x y fuel cq A B method j gq tree dt pending
     D m slot gen vt stamp cs,
   variable_link a M D m slot gen vt -> a < f ->
   lookup a M = Some (Cell stamp (around h cs)) ->
   insertion_response i origin pre base sigma own held M f ix a b h K index key frame t ty factors
     kind cur conversion result yes no rest cont ret op w s x y fuel cq A B method j gq tree dt pending ->
-  division_path i origin a pending D m slot gen vt cq gq tree w s x y.
+  division_reached i origin a pending D m slot gen vt cq gq tree w s x y (debit a M fuel).
 Proof.
   intros * (Table & Low & Vars) Bound Builder
     (es & entry & ns & tau & cl & _ & _ & _ & _ & _ & Run).
@@ -373,7 +467,12 @@ Proof.
       rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact Old|lia].
     - eapply NativeCxxLogic.fetch_member; [exact Term|reflexivity].
     - reflexivity. }
-  eapply use_path; [ | |exact New|exact (proj1 (primitive_parts _ _ _ _ _ _ _ Prim))|exact Other| |exact Run].
+  eapply balance_transfer with (P := debit a N fuel).
+  2: { intros post Paid Fuel. apply Paid. unfold N.
+       rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ (Below _ _ Now)).
+       unfold fetch in Fuel |- *. change (root (fuel_place a)) with a in Fuel |- *.
+       rewrite Builder in Fuel. rewrite Now. exact Fuel. }
+  eapply use_level; [ | |exact New|exact (proj1 (primitive_parts _ _ _ _ _ _ _ Prim))|exact Other| |exact Run].
   - split; [exact Table|]. split; [exact Low|].
     unfold N. rewrite NativeCxxLogic.fetch_there; [now rewrite Same|change (a <> S d); lia].
   - change (a < selector_clock (S d) op). unfold selector_clock. destruct op; lia.
@@ -383,7 +482,7 @@ Qed.
 (* This is the response produced by first_pair and next_pair. The
    selected variable-table walk fixes the storage at the next call
    even when this invocation allocated and rotated a new node. *)
-Theorem registration_path_step : forall i origin pre base sigma own h M n K a idx addr frame t ty factors
+Theorem registration_level : forall i origin pre base sigma own h M n K a idx addr frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y fuel
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs,
   let u := Syntax.Prim op w s [x;y] in
@@ -399,7 +498,7 @@ Theorem registration_path_step : forall i origin pre base sigma own h M n K a id
     ((D' = D /\ m' = m /\ vt' = vt) \/
      exists at_ix, m' = S m /\ cells vt' = insert_at at_ix m (cells vt) /\
        rows vt' = insert_at at_ix (enc_typed w s u,V_index ix) (rows vt)) /\
-    division_path i origin a pending D' m' slot gen vt' cq gq tree w s x y.
+    division_reached i origin a pending D' m' slot gen vt' cq gq tree w s x y (debit a M fuel).
 Proof.
   intros * (Table & Below & Map) Key Index Fit Response.
   unfold registration_response in Response. cbv zeta in Response. fold u in Response.
@@ -453,5 +552,70 @@ Proof.
     + right. exists j'. exact (conj Clock (conj Cells Rows)).
   - destruct Exit as (stamp' & layout' & New & Call).
     pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Bound.
-    eapply insertion_path; [exact Link|exact (Bound _ _ New)|exact New|exact Call].
+    eapply balance_transfer with (P := debit a P fuel).
+    + eapply insertion_level; [exact Link|exact (Bound _ _ New)|exact New|exact Call].
+    + intros post Paid Fuel. apply Paid.
+      assert (AtL : lookup a L = Some (Cell stamp (around layout cs))).
+      { unfold L. rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact Builder|].
+        exact (Nat.lt_neq _ _ (Old _ _ Builder)). }
+      destruct (recorded_view _ _ _ _ _ _ _ _ _ _ _ (running_below _ _ _ _ _ _ _ _ Entry)
+        AtL Key' (result_writes _ _ _ _ _ _ _ _ _ _ _ _ _ _ Reply)) as (_ & _ & Stayed & _).
+      rewrite Stayed. unfold L.
+      rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ (Old _ _ Builder)).
+      now rewrite (fuel_sibling a (variables_at a) _ _ _ _ eq_refl eq_refl Append).
+Qed.
+
+(* Existing clients can forget the fuel component. *)
+Lemma use_path : forall i origin pre base sigma own h M n K a p k r w s x y
+    cq A B method j gq tree dt g pending D m slot_id root_id vt fields,
+  variable_link a M D m slot_id root_id vt -> a < n ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M (NativeCxxValue.member p F_type) = Some (type_value w s) ->
+  root p <> a -> root p < n ->
+  division_use i origin pre base sigma own h M n K a p k r w s x y
+    cq A B method j gq tree dt g pending ->
+  division_path i origin a pending D m slot_id root_id vt cq gq tree w s x y.
+Proof.
+  intros * Table Bound Get TypeRead Away Prior Use. unfold division_path.
+  eapply balance_transfer; [eapply use_level; eassumption|intros; exact I].
+Qed.
+
+Lemma insertion_path : forall i origin pre base sigma own held M f ix a b h K index key frame t ty factors
+    kind cur conversion result yes no rest cont ret op w s x y fuel cq A B method j gq tree dt pending
+    D m slot gen vt stamp cs,
+  variable_link a M D m slot gen vt -> a < f ->
+  lookup a M = Some (Cell stamp (around h cs)) ->
+  insertion_response i origin pre base sigma own held M f ix a b h K index key frame t ty factors
+    kind cur conversion result yes no rest cont ret op w s x y fuel cq A B method j gq tree dt pending ->
+  division_path i origin a pending D m slot gen vt cq gq tree w s x y.
+Proof.
+  intros * Table Bound Get Call. unfold division_path.
+  eapply balance_transfer; [eapply insertion_level; eassumption|intros; exact I].
+Qed.
+
+Theorem registration_path_step : forall i origin pre base sigma own h M n K a idx addr frame t ty factors
+    kind cur conversion result yes no rest cont ret ix w s op x y fuel
+    cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs,
+  let u := Syntax.Prim op w s [x;y] in
+  variable_link a M D m slot gen vt ->
+  fetch M (at_cell addr) = Some (enc_typed w s u) ->
+  fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
+  registration_response i origin pre base sigma own h M n K a idx addr frame t ty factors
+    kind cur conversion result yes no rest cont ret ix w s op x y fuel
+    cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ->
+  exit_early i origin \/
+  exists D' m' vt',
+    rows vt' <> [] /\
+    ((D' = D /\ m' = m /\ vt' = vt) \/
+     exists at_ix, m' = S m /\ cells vt' = insert_at at_ix m (cells vt) /\
+       rows vt' = insert_at at_ix (enc_typed w s u,V_index ix) (rows vt)) /\
+    division_path i origin a pending D' m' slot gen vt' cq gq tree w s x y.
+Proof.
+  intros * Table Key Index Fit Response.
+  destruct (registration_level i origin pre base sigma own h M n K a idx addr frame t ty factors
+    kind cur conversion result yes no rest cont ret ix w s op x y fuel
+    cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs
+    Table Key Index Fit Response) as [Early|(D' & m' & vt' & Size & Change & Done)]; [now left|].
+  right. exists D',m',vt'. split; [exact Size|]. split; [exact Change|]. unfold division_path.
+  eapply balance_transfer; [exact Done|intros; exact I].
 Qed.

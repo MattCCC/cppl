@@ -1,0 +1,22 @@
+From CppL Require NativeUnrTablePathRecurse.
+Print Assumptions NativeUnrTablePathRecurse.variable_method_site
+  NativeUnrTablePathRecurse.entered_variable
+  NativeUnrTablePathRecurse.enter_singleton
+  NativeUnrTablePathRecurse.singleton_client
+  NativeUnrTablePathRecurse.variable_scope
+  NativeUnrTablePathRecurse.variable_client
+  NativeUnrTablePathRecurse.begin_key
+  NativeUnrTablePathRecurse.reach_render
+  NativeUnrTablePathRecurse.render_site
+  NativeUnrTablePathRecurse.render_marks
+  NativeUnrTablePathRecurse.render_entry
+  NativeUnrTablePathRecurse.render_product
+  NativeUnrTablePathRecurse.render_one
+  NativeUnrTablePathRecurse.fresh_peek
+  NativeUnrTablePathRecurse.start_client
+  NativeUnrTablePathRecurse.find_stmt_site
+  NativeUnrTablePathRecurse.rendered
+  NativeUnrTablePathRecurse.typed_key
+  NativeUnrTablePathRecurse.fill_typed_key
+  NativeUnrTablePathRecurse.reach_lookup
+  NativeUnrTablePathRecurse.registration_recurse.
