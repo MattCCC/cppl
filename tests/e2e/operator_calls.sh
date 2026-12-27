@@ -26,6 +26,18 @@ run=$(mktemp -d "$WORK/operator-calls.XXXXXX")
 expected=$'7 7 5\n8 9 7\n6 7 6 2 4\n1 0 1 0 1 0'
 
 for standard in c++17 c++20 c++23 c++26; do
+    # EXPR-022. Preserve the argument Clang supplies for each postfix
+    # operator and keep the result separate from the receiver's new value.
+    "$CPPL" "-std=$standard" "$FIXTURES/step_operators.cpp" -o "$run/step" \
+        --cppl-trust-report "--cppl-emit-projection=$run/step.ii" > "$run/step.report"
+    grep -Eq '^Function contracts proven: +7$' "$run/step.report"
+    grep -Eq '^Call preconditions proven: +3$' "$run/step.report"
+    grep -Eq '^Assumption-free claims: +7$' "$run/step.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/step.report"
+    "$run/step"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/step.ii" -o "$run/step-erased"
+    "$run/step-erased"
+
     "$CPPL" "-std=$standard" "$FIXTURES/operator_calls.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +21' 'Unresolved obligations: +0' 'Trusted external axioms: +0' \

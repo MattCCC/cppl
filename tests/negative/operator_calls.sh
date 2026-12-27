@@ -30,6 +30,18 @@ fail() {
     exit 1
 }
 
+# EXPR-022. The synthesized zero is owed to the postfix operator's
+# contract. An explicit argument to the named method is kept as written.
+if "$CPPL" -std=c++20 "$FIXTURES/negative/step_operators.cpp" -o "$run/step" > "$run/step.log" 2>&1; then
+    fail 'accepted a false claim on an increment or decrement'
+fi
+for name in wrong_result stale_result; do
+    grep -Fq "error [kernel-rejection]: return path '$name path 1' does not satisfy its contract" "$run/step.log"
+done
+for edge in 'missing_zero -> Step::operator++' 'missing_nonzero -> Step::operator--'; do
+    grep -Fq "error [kernel-rejection]: call-site precondition for '$edge' is not proven" "$run/step.log"
+done
+
 # EXPR-022, CLASS-029. A receiver can be reached through an argument,
 # a mutable member and a call returning the subject of a projection.
 if "$CPPL" -std=c++20 "$FIXTURES/negative/record_operators.cpp" -o "$run/record" > "$run/refused" 2>&1; then

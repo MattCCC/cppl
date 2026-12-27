@@ -285,6 +285,7 @@ covered	trust_closure.cpp	negative/memory_law_untrusted.cpp	negative/trusted_dep
 covered	untracked_members.cpp	negative/member_numbering_gap.cpp	negative/verified_storage.sh	-	-
 covered	verified_methods.cpp	negative/methods_call_through_alias_member.cpp	negative/verified_methods.sh	-	-
 covered	record_operators.cpp	negative/record_operators.cpp	negative/operator_calls.sh	-	-
+covered	step_operators.cpp	negative/step_operators.cpp	negative/operator_calls.sh	-	-
 covered	library_order.cpp	negative/library_order.cpp	negative/library_members.sh	-	-
 covered	empty_dispatch.cpp	negative/empty_dispatch.cpp	negative/virtual_functions.sh	-	-
 covered	hidden_members.cpp	negative/hidden_members.cpp	negative/base_conversion.sh	-	-
