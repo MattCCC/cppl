@@ -1,0 +1,19 @@
+From CppL Require NativeUnrBufferAccessSelfReturn.
+Print Assumptions NativeUnrBufferAccessSelfReturn.planned_owner
+  NativeUnrBufferAccessSelfReturn.proper_returns_checked
+  NativeUnrBufferAccessSelfReturn.with_values_returns
+  NativeUnrBufferAccessSelfReturn.function_returns
+  NativeUnrBufferAccessSelfReturn.lambda_returns
+  NativeUnrBufferAccessSelfReturn.absent_owner_body
+  NativeUnrBufferAccessSelfReturn.self_permitted
+  NativeUnrBufferAccessSelfReturn.kind_permitted
+  NativeUnrBufferAccessSelfReturn.call_permitted
+  NativeUnrBufferAccessSelfReturn.call_kind
+  NativeUnrBufferAccessSelfReturn.leaving_result
+  NativeUnrBufferAccessSelfReturn.finish_kind
+  NativeUnrBufferAccessSelfReturn.returning_value
+  NativeUnrBufferAccessSelfReturn.return_expression
+  NativeUnrBufferAccessSelfReturn.return_list
+  NativeUnrBufferAccessSelfReturn.bare_return
+  NativeUnrBufferAccessSelfReturn.returned_kind
+  NativeUnrBufferAccessSelfReturn.body_kind.
