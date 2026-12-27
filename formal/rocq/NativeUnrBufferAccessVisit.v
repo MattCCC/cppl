@@ -281,6 +281,7 @@ Qed.
 Section Sources.
 Context {refs : reference_policy}.
 Variable z : O.ghost * NativeUnrPlatforms.drawing.
+Context {track : route}.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.
 Variable a n : nat.

@@ -9,6 +9,7 @@ Print Assumptions NativeUnrBufferDistance.distance_end
   NativeUnrBufferDistance.pending_held
   NativeUnrBufferDistance.no_stop
   NativeUnrBufferDistance.current_access
+  NativeUnrBufferDistance.record_begin
   NativeUnrBufferDistance.continue_prefix
   NativeUnrBufferDistance.continue_command
   NativeUnrBufferDistance.ordinary_begin

@@ -106,9 +106,9 @@ Qed.
 Lemma protect_fault : forall K op, safe K (Stuck op).
 Proof. intros. ordinary. injection Step as _ <-. apply no_stop. Qed.
 
-Lemma protect_ordinary : forall K v k, results v ->
+Lemma protect_recorded : forall K v k, results v ->
   (forall b, ~ builds b v (k (at_cell b))) ->
-  (forall b, write_place i a (at_cell b) -> safe (Automatic b :: K) (k (at_cell b))) ->
+  (forall b, write_place i a (at_cell b) -> recorded b v -> safe (Automatic b :: K) (k (at_cell b))) ->
   safe K (Begin v k).
 Proof.
   intros * Value Plain Next s G sigma Try. pose proof Try as (_ & _ & _ & _ & Run & _).
@@ -116,8 +116,14 @@ Proof.
     as (m & E & pick & ev & y & Le & Step & Pending).
   injection Step as _ <-.
   pose proof (ordinary_begin _ _ _ _ _ _ _ _ _ Pending G eq_refl Run (Plain _)) as Right.
-  exact (Next _ Right _ _ _ (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending)).
+  exact (Next _ Right (record_begin _ _ _ _ _ _ _ _ _ Try) _ _ _ (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending)).
 Qed.
+
+Lemma protect_ordinary : forall K v k, results v ->
+  (forall b, ~ builds b v (k (at_cell b))) ->
+  (forall b, write_place i a (at_cell b) -> safe (Automatic b :: K) (k (at_cell b))) ->
+  safe K (Begin v k).
+Proof. intros * V Scope Body. apply protect_recorded; [exact V|exact Scope|intros; now apply Body]. Qed.
 
 (* A declared buffer may use its own cell. It must still be a fresh
    address. A consumer of the handle has no general right to read it. *)

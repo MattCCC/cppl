@@ -5,4 +5,5 @@ Print Assumptions NativeUnrBufferAccessLaunch.public_scope
   NativeUnrBufferAccessLaunch.public_values
   NativeUnrBufferAccessLaunch.public_bindings
   NativeUnrBufferAccessLaunch.public_program
+  NativeUnrBufferAccessLaunch.public_start
   NativeUnrBufferAccessLaunch.stays_body.

@@ -12,5 +12,6 @@ Print Assumptions NativeUnrBufferAccessSteps.protect_command
   NativeUnrBufferAccessSteps.protect_remember
   NativeUnrBufferAccessSteps.protect_unchanged
   NativeUnrBufferAccessSteps.protect_fault
+  NativeUnrBufferAccessSteps.protect_recorded
   NativeUnrBufferAccessSteps.protect_ordinary
   NativeUnrBufferAccessSteps.protect_begin.

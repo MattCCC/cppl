@@ -1,6 +1,7 @@
 From CppL Require NativeUnrBufferAccessBinding.
 Print Assumptions NativeUnrBufferAccessBinding.no_open
   NativeUnrBufferAccessBinding.unbound_result
+  NativeUnrBufferAccessBinding.recorded_cell
   NativeUnrBufferAccessBinding.ordinary_cell
   NativeUnrBufferAccessBinding.reference_result
   NativeUnrBufferAccessBinding.object_result

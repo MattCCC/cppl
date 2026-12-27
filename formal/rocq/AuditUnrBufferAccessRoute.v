@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferAccessRoute.
+Print Assumptions NativeUnrBufferAccessRoute.record_suffix
+  NativeUnrBufferAccessRoute.pending_edge
+  NativeUnrBufferAccessRoute.pending_load
+  NativeUnrBufferAccessRoute.stays_run.

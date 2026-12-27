@@ -18,7 +18,13 @@ Local Abbreviation open := (NativeUnrHost.opened captured).
 
 (* In the first-access case use the same path rules, retaining the
    receiver checks on this path and fixing its terminal world. *)
-Inductive prefix_kind := AnyPrefix | FirstPrefix (last : O.ghost * drawing).
+Inductive route :=
+| AnyRoute
+| Via (path : (O.ghost * drawing) -> (O.ghost * drawing) -> Prop).
+Existing Class route.
+#[global] Instance unrestricted_route : route | 100 := AnyRoute.
+Inductive prefix_kind := AnyPrefix | FirstOn (r : route) (last : O.ghost * drawing).
+Definition FirstPrefix {track : route} := FirstOn track.
 Existing Class prefix_kind.
 #[global] Instance unrestricted_prefix : prefix_kind | 100 := AnyPrefix.
 Section Prefix.
@@ -34,30 +40,40 @@ Definition access_at (u : O.ghost * drawing) :=
 Definition before_access (u : O.ghost * drawing) P : Prop :=
   match focus with
   | AnyPrefix => P
-  | FirstPrefix _ => checked_client i (fst u) (snd u) /\ P
+  | FirstOn _ _ => checked_client i (fst u) (snd u) /\ P
   end.
 
 Definition at_access (u : O.ghost * drawing) :=
   match focus with
   | AnyPrefix => access_at u
-  | FirstPrefix z => u = z /\ access_at u /\
+  | FirstOn _ z => u = z /\ access_at u /\
     match snd (snd u) with
     | Running (Write b p w _) _ s => written_element i u (memory s) p b w
     | _ => True
     end
   end.
 
+Definition selected_edge (u v : O.ghost * drawing) (P : Prop) :=
+  match focus with
+  | FirstOn (Via path) _ => path u v /\ P
+  | _ => P
+  end.
+
 Fixpoint distance (n : nat) (u : O.ghost * drawing) : Prop :=
   match n with
   | O => at_access u
-  | S m => before_access u (exists v, advances i u v /\ distance m v)
+  | S m => before_access u (exists v, advances i u v /\ selected_edge u v (distance m v))
   end.
 
 Lemma distance_end : forall u, distance 0 u -> access_at u.
 Proof. intros u. unfold distance, at_access. destruct focus; [exact (fun H => H)|intros [_ [H _]]; exact H]. Qed.
 
 Lemma distance_next : forall m u, distance (S m) u -> exists v, advances i u v /\ distance m v.
-Proof. intros m u. cbn [distance]. unfold before_access. destruct focus; [exact (fun H => H)|intros [_ H]; exact H]. Qed.
+Proof.
+  intros m u. cbn [distance]. unfold before_access, selected_edge.
+  destruct focus as [|[|path] z]; [exact (fun H => H)|intros [_ H]; exact H|].
+  intros [_ (v & Edge & _ & Tail)]. now exists v.
+Qed.
 
 Lemma distance_path : forall n u, distance n u -> exists z, follows i u z /\ distance 0 z.
 Proof.
@@ -118,6 +134,27 @@ Proof.
   injection Eq as <- <- <- <- <-. split.
   - exact (no_grant _ _ _ Acc (proj2 (listed_in _ _) Held)).
   - now exists p.
+Qed.
+
+(* Record the source of a fresh address in the selected execution.
+   A terminal access is always a read or a write, never a Begin. *)
+Definition recorded b v : Prop :=
+  match focus with
+  | FirstOn (Via path) _ =>
+      exists k K s G sigma y, path (G,(sigma,Running (Begin v k) K s)) y /\ next s = b
+  | _ => True
+  end.
+
+Lemma record_begin : forall n G sigma v k K s,
+  pending n G sigma (Running (Begin v k) K s) -> recorded (next s) v.
+Proof.
+  intros * (_ & _ & _ & _ & _ & _ & [|m] & _ & Tail).
+  - destruct (proj2 (current_access _ _ _ _ _ (distance_end _ Tail))) as (p & Use & _).
+    contradiction.
+  - cbn [distance] in Tail. unfold before_access, selected_edge in Tail.
+    unfold recorded. destruct focus as [|[|path] z]; try exact I.
+    destruct Tail as [_ (y & _ & Here & _)].
+    exists k,K,s,G,sigma,y. now split.
 Qed.
 
 Lemma continue_prefix : forall n G sigma x,
@@ -249,7 +286,8 @@ Proof.
     + exists m. exact (conj (le_n _) Path).
 Qed.
 
-Lemma pending_later {refs : reference_policy} : forall z i a n G sigma x, @pending refs (FirstPrefix z) i a n G sigma x ->
+Lemma pending_later {refs : reference_policy} {track : route} :
+  forall z i a n G sigma x, @pending refs (FirstPrefix z) i a n G sigma x ->
   O.later (world_at (G,(sigma,x))) (world_at z).
 Proof.
   intros * (Check & Ow & _ & _ & Run & _ & m & _ & Tail).
@@ -257,7 +295,8 @@ Proof.
   exact (proj2 (suffix_later _ _ _ Check Ow Walk Run)).
 Qed.
 
-Lemma checked_before {refs : reference_policy} : forall z i a n G sigma x, @pending refs (FirstPrefix z) i a n G sigma x ->
+Lemma checked_before {refs : reference_policy} {track : route} :
+  forall z i a n G sigma x, @pending refs (FirstPrefix z) i a n G sigma x ->
   ~ access_at i a (G,(sigma,x)) -> checked_client i G (sigma,x).
 Proof.
   intros * (_ & _ & _ & _ & _ & _ & [|m] & _ & Tail) Outside.

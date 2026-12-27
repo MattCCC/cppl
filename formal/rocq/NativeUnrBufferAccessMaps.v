@@ -484,7 +484,8 @@ Proof.
   exact (False_rect _ (Nat.nle_succ_0 _ (proj2 (Nat.succ_le_mono _ _) Short))).
 Qed.
 
-Theorem library_dispatch_result {refs : reference_policy} : forall z i a n name r args,
+Theorem library_dispatch_result {refs : reference_policy} {track : route} :
+  forall z i a n name r args,
   @comparisons refs (FirstPrefix z) i a n ->
   permitted_result i a r -> Forall (permitted_result i a) args ->
   (name = "find" -> List.length args <= 1) ->

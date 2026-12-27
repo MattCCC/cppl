@@ -58,18 +58,24 @@ Definition bound_result {B} (p : L.prog B) (Q : B -> Prop) :=
 
 Lemma unbound_result : forall B (p : L.prog B) Q, runs p Q -> bound_result p Q.
 Proof. intros * Get K k Catch Next _. exact (Get K k Catch Next). Qed.
+Lemma recorded_cell : forall B v (body : place -> L.prog B) Q, results v ->
+  (forall p, regular (body p)) ->
+  (forall b, writes (at_cell b) -> recorded b v -> bound_result (body (at_cell b)) Q) ->
+  bound_result (L.with_cell v body) Q.
+Proof.
+  intros * Value Scoped Body K k Catch Next Tail. apply protect_recorded; [exact Value| |].
+  - intro b. refine (no_open (Automatic b::K) _ _ b v).
+    apply Scoped. intro u. exact (Tail u).
+  - intros b Right Mark. apply Body; [exact Right|exact Mark|now apply catch_automatic| |].
+    + intros u H. apply protect_leave. exact (Next u H).
+    + intro u. exact (Tail u).
+Qed.
+
 Lemma ordinary_cell : forall B v (body : place -> L.prog B) Q, results v ->
   (forall p, regular (body p)) ->
   (forall b, writes (at_cell b) -> bound_result (body (at_cell b)) Q) ->
   bound_result (L.with_cell v body) Q.
-Proof.
-  intros * Value Scoped Body K k Catch Next Tail. apply protect_ordinary; [exact Value| |].
-  - intro b. refine (no_open (Automatic b::K) _ _ b v).
-    apply Scoped. intro u. exact (Tail u).
-  - intros b Right. apply Body; [exact Right|now apply catch_automatic| |].
-    + intros u H. apply protect_leave. exact (Next u H).
-    + intro u. exact (Tail u).
-Qed.
+Proof. intros * V Scope Body. apply recorded_cell; [exact V|exact Scope|intros; now apply Body]. Qed.
 
 (* If a reference is initialized from an lvalue it receives exactly
    that address. Temporaries have their own distinct writable cell. *)

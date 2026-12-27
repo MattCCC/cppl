@@ -5,6 +5,7 @@ Print Assumptions NativeUnrBufferAccessCleanup.writable_field
   NativeUnrBufferAccessCleanup.ordinary_destructor
   NativeUnrBufferAccessCleanup.release_scope
   NativeUnrBufferAccessCleanup.protect_cleanup
+  NativeUnrBufferAccessCleanup.recorded_object
   NativeUnrBufferAccessCleanup.ordinary_object
   NativeUnrBufferAccessCleanup.held_cleanup_scope
   NativeUnrBufferAccessCleanup.marked_object

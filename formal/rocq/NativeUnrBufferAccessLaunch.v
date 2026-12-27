@@ -53,6 +53,7 @@ Qed.
 Section Handles.
 Context {refs : reference_policy}.
 Variable z : O.ghost * drawing.
+Context {track : route}.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.
 Variable a n : nat.
@@ -127,6 +128,26 @@ Proof.
 Qed.
 End Handles.
 
+Lemma public_start {refs : reference_policy} {track : route} : forall z i a,
+  (forall n, checking i -> owed i -> NativeUnrKernelMembers.fit (NativeUnrTarget.environment i) ->
+    next (store_at i) <= a -> public_body z i a n) ->
+  forall n, @excludes refs (FirstPrefix z) i a n (launched i (symbol i)).
+Proof.
+  intros z i a Body n G sigma Try.
+  pose proof Try as (Check & Ow & Fit & Fresh & _).
+  destruct (public_arguments i Check) as [Symbol (c & p & e & l & Args)].
+  pose proof (public_values i a Check Ow Fresh) as Values. rewrite Args in Values.
+  unfold launched in Try. rewrite Symbol,Args in Try.
+  destruct (continue_command _ _ _ _ _ _ _ _ Try (fun q H => match H with end) I)
+    as (m & E & pick & ev & y & Le & Step & Pending).
+  injection Step as _ <-. rewrite top_enter in Pending.
+  refine (public_program z i a m c p e l Values (Body m Check Ow Fit Fresh)
+    [Caller Return] Return _ _ _ _ _ _ Pending).
+  + apply catch_caller, catch_nil.
+  + intros r _. apply protect_return, return_out.
+  + intros. exact I.
+Qed.
+
 Theorem stays_body {refs : reference_policy} : stays <-> forall z i a n, checking i -> owed i ->
   NativeUnrKernelMembers.fit (NativeUnrTarget.environment i) -> next (store_at i) <= a -> public_body z i a n.
 Proof.
@@ -135,17 +156,6 @@ Proof.
     destruct Try as (_ & _ & _ & _ & _ & _ & m & _ & Suffix).
     destruct (distance_suffix _ _ _ _ Suffix) as (u & _ & H & tau & cmd & J & t & q & _ & Hit & _).
     exact (proj1 client_targets (proj1 NativeUnrBufferCounts.stays_access Stays) _ _ _ _ _ _ _ Check Ow Fit Hit).
-  - intros Body. apply (proj2 stays_first_prefix). intros i a n z G sigma Try.
-    pose proof Try as (Check & Ow & Fit & Fresh & _).
-    destruct (public_arguments i Check) as [Symbol (c & p & e & l & Args)].
-    pose proof (public_values i a Check Ow Fresh) as Values. rewrite Args in Values.
-    unfold launched in Try. rewrite Symbol,Args in Try.
-    destruct (continue_command _ _ _ _ _ _ _ _ Try (fun q H => match H with end) I)
-      as (m & E & pick & ev & y & Le & Step & Pending).
-    injection Step as _ <-. rewrite top_enter in Pending.
-    refine (public_program z i a m c p e l Values (Body z i a m Check Ow Fit Fresh)
-      [Caller Return] Return _ _ _ _ _ _ Pending).
-    + apply catch_caller, catch_nil.
-    + intros r _. apply protect_return, return_out.
-    + intros. exact I.
+  - intros Body. apply (proj2 stays_first_prefix). intros i a n z.
+    exact (public_start z i a (Body z i a) n).
 Qed.

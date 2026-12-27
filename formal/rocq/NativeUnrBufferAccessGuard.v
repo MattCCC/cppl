@@ -78,6 +78,7 @@ Qed.
 
 Section Guard.
 Variable z : O.ghost * drawing.
+Context {track : route}.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.
 Variable a n : nat.
@@ -196,6 +197,7 @@ Qed.
 
 Section Calls.
 Variable z : O.ghost * drawing.
+Context {track : route}.
 #[local] Instance inside_call : prefix_kind := FirstPrefix z.
 Variable i : invocation.
 Variable a n : nat.

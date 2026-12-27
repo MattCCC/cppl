@@ -110,25 +110,32 @@ Proof.
   - intro v. exact (Scope _ (Tail v)).
 Qed.
 
-Theorem ordinary_object : forall B t v (body : place -> L.prog B) Q, results v ->
+Theorem recorded_object : forall B t v (body : place -> L.prog B) Q, results v ->
   (forall p, regular (body p)) ->
-  (forall b, writes (at_cell b) -> checked (body (at_cell b)) Q) ->
+  (forall b, writes (at_cell b) -> recorded b v -> checked (body (at_cell b)) Q) ->
   checked (Text.with_object kernel_tables marks None t v body) Q.
 Proof.
   intros * V Scope Body. unfold Text.with_object.
   cbn [Text.constructor_of Text.destructor_of].
-  destruct (destructor kernel_tables t) as [j|] eqn:Found; [|now apply ordinary_cell].
+  destruct (destructor kernel_tables t) as [j|] eqn:Found; [|now apply recorded_cell].
   rewrite (ordinary_destructor _ _ Found).
-  apply ordinary_cell; [exact V| |].
+  apply recorded_cell; [exact V| |].
   - intro p. apply destroy_scope; [exact (release_scope p)|apply Scope].
-  - intros b W K k Catch Next Tail. eapply protect_cleanup; [| |apply Body; exact W|exact Catch|exact Next|exact Tail].
+  - intros b W Mark K k Catch Next Tail. eapply protect_cleanup; [| |apply Body; assumption|exact Catch|exact Next|exact Tail].
     + eapply bind_result; [apply fuel_release; exact W|intros; apply done_result; exact I].
     + intros c C. apply quiet_scope; [apply release_scope|intros; exact C].
 Qed.
+
+Theorem ordinary_object : forall B t v (body : place -> L.prog B) Q, results v ->
+  (forall p, regular (body p)) ->
+  (forall b, writes (at_cell b) -> checked (body (at_cell b)) Q) ->
+  checked (Text.with_object kernel_tables marks None t v body) Q.
+Proof. intros * V Scope Body. apply recorded_object; [exact V|exact Scope|intros; now apply Body]. Qed.
 End Cleanup.
 
 Section Marked.
 Variable z : O.ghost * drawing.
+Context {track : route}.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.
 Variable a n : nat.

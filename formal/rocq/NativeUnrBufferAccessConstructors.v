@@ -48,6 +48,7 @@ Local Abbreviation entry :=
 
 Section Construct.
 Variable z : O.ghost * drawing.
+Context {track : route}.
 #[local] Instance this_prefix : prefix_kind := FirstPrefix z.
 Variable i : invocation.
 Variable a n : nat.

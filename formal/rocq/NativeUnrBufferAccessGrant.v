@@ -27,6 +27,7 @@ Definition handle i z p :=
 Section Grant.
 Context {refs : reference_policy}.
 Variable z : O.ghost * drawing.
+Context {track : route}.
 #[local] Instance selected : prefix_kind := FirstPrefix z.
 Variable i : invocation.
 Variable a n : nat.
