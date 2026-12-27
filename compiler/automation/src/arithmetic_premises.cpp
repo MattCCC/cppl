@@ -481,6 +481,21 @@ std::optional<k::ProofTerm> Prover::by_premise_cases(const k::Proposition& goal)
     return std::nullopt;
 }
 
+// CXXTYPE-015, EXISTS-003. The finite-table strategy supplies a bound
+// or a missing key. Opening its premise for unrelated goals spends the
+// same elimination budget needed to use an actual existential premise.
+// In particular, x != y is a negative test but not a membership lookup.
+static bool support_goal(const k::Exists& goal) {
+    if (goal.binder != k::Type{k::kMathInteger})
+        return false;
+    const auto* both = std::get_if<k::And>(&goal.body->node);
+    const auto& claim = both ? *both->right : *goal.body;
+    if (std::holds_alternative<k::Forall>(claim.node))
+        return true;
+    const auto* test = std::get_if<k::Eq>(&claim.node);
+    return test && std::holds_alternative<k::Element>(test->lhs.node) && claim == k::predicate(test->lhs, false);
+}
+
 // A witness is scoped by the kernel's existential elimination. Search
 // alternative premises after a failed opening, but bound the total number
 // of attempts and the number of simultaneously open witnesses.
@@ -506,9 +521,9 @@ std::optional<std::optional<k::ProofTerm>> Prover::by_premise_witness(const k::P
             }
             const auto& existential = std::get<k::Exists>(found[position].first.node);
             const auto* carrier = std::get_if<k::ValueType>(&existential.binder.node);
-            const bool support = observations_ && carrier && carrier->identity == source::kMathFiniteSupport &&
-                                 std::holds_alternative<k::Exists>(goal.node);
             const auto* wanted = std::get_if<k::Exists>(&goal.node);
+            const bool support = observations_ && carrier && carrier->identity == source::kMathFiniteSupport &&
+                                 wanted && support_goal(*wanted);
             const bool listing = wanted && carrier &&
                                  source::math_domain(carrier->identity) == source::MathDomain::Sequence &&
                                  wanted->binder == existential.binder;

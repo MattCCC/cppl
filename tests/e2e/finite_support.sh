@@ -23,6 +23,14 @@ law signed_bounded(@Set<@Z> s)
     proves (exists (@N b) { forall (@Z x) { s.contains(x) ==> x < @Z(b) } });
 CPP
 
+# The witnesses here come from inclusion and disequality. Finiteness
+# alone cannot supply either of them.
+cat > pair.cpp <<'CPP'
+law pair_included(@Set<@Z> s, @Z a, @Z b)
+    expects (a != b && forall (@Z k) { !(k == a || k == b) || contains(s, k) })
+    proves (exists (@Z x) { exists (@Z y) { contains(s, x) && contains(s, y) && x != y } });
+CPP
+
 cat > listed.cpp <<'CPP'
 law set_listed(@Set<@Z> a)
     proves (exists (@Seq<@Z> s) { forall (@Z x) { contains(a, x) ==>
@@ -60,6 +68,9 @@ CPP
 # A finite key domain may itself be covered.
 cat > invalid.cpp <<'CPP'
 law fixed(@Set<@Z> s) proves (!s.contains(0));
+law repeated(@Set<@Z> s, @Z a, @Z b)
+    expects (forall (@Z k) { !(k == a || k == b) || contains(s, k) })
+    proves (exists (@Z x) { exists (@Z y) { contains(s, x) && contains(s, y) && x != y } });
 law present(@Map<@Z, int> m) proves (exists (@Z k) { m.contains(k) });
 law inhabited(@Set<@Z> s) proves (exists (@Z x) { s.contains(x) });
 law finite(@Set<bool> s) proves (exists (bool x) { !s.contains(x) });
@@ -86,6 +97,9 @@ for std in c++17 c++20 c++23 c++26; do
     "$cppl" -std="$std" -fsyntax-only bounded.cpp --cppl-emit-evidence=bounded.ev
     "$recheck" bounded.ev > checked
     grep -Fq '3 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 3 obligations' checked
+    "$cppl" -std="$std" -fsyntax-only pair.cpp --cppl-emit-evidence=pair.ev
+    "$recheck" pair.ev > checked
+    grep -Fq '1 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 1 obligations' checked
     "$cppl" -std="$std" -fsyntax-only listed.cpp --cppl-emit-evidence=listed.ev
     "$recheck" listed.ev > checked
     grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 6 obligations' checked
@@ -96,7 +110,7 @@ for std in c++17 c++20 c++23 c++26; do
     if "$cppl" -std="$std" -fsyntax-only invalid.cpp --cppl-emit-evidence=stale.ev > error 2>&1 || test -s stale.ev; then
         exit 1
     fi
-    for name in fixed present inhabited finite capped unguarded maximum wrong_domain too_short all_keys past_end; do
+    for name in fixed repeated present inhabited finite capped unguarded maximum wrong_domain too_short all_keys past_end; do
         grep -Fq "law '$name' is not proven" error || { cat error >&2; exit 1; }
     done
 done
