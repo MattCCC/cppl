@@ -4162,6 +4162,9 @@ replay-map-total-pair	tools/formal/replay_driver.ml	reads := (total x, total y) 
 replay-map-total-case	tools/formal/replay_driver.ml	Form [Atom "at"; Atom "0"; t; k; Form [Atom "case_witness"; Atom "0"]]; _]	Form [Atom "at"; Atom "0"; t; k; Form [Atom "case_witness"; Atom ("0" | "1")]]; _]	^formal_coq_typed_replay_boundary$
 replay-set-bound-key	tools/formal/replay_driver.ml	if k = bound && entry i = carrier then Some i	if (not values || k = bound) && entry i = carrier then Some i	^formal_coq_typed_replay_boundary$
 replay-set-verdict	tools/formal/replay_driver.ml	else if not (set_check (number count)	else if false && not (set_check (number count)	^formal_coq_typed_replay_boundary$
+replay-domain-binder	tools/formal/replay_driver.ml	introduce (Stdlib.List.append scope [t]) hs p	ignore (t, p); raise Nonlogical	^formal_coq_typed_replay_boundary$
+replay-domain-assumption	tools/formal/replay_driver.ml	introduce scope ((scope, h) :: hs) p	ignore h; introduce scope hs p	^formal_coq_typed_replay_boundary$
+replay-domain-scope	tools/formal/replay_driver.ml	Stdlib.List.iter (inspect carrier key values) hs	Stdlib.List.iter (fun (_, h) -> inspect carrier key values (scope, h)) hs	^formal_coq_typed_replay_boundary$
 replay-selected-use	tools/formal/replay_driver.ml	if x = local then actual else x in	if x = local then local else x in	^formal_coq_typed_replay_boundary$
 replay-selected-ordinal	tools/formal/replay_driver.ml	match nth universals ordinal with	match nth universals (Atom "0") with	^formal_coq_typed_replay_boundary$
 replay-selected-verdict	tools/formal/replay_driver.ml	if not (pure_check (number (Stdlib.Hashtbl.length ids)) statement goal) then raise Misaligned	if not (pure_check (number (Stdlib.Hashtbl.length ids)) statement goal) then ()	^formal_coq_typed_replay_boundary$

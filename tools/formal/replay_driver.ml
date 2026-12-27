@@ -590,21 +590,20 @@ let whole_sequence ctx given conclusion =
    inclusion at the quantified key. Only maps also require equal reads. *)
 let whole_domains ctx given conclusion =
   let number = Big_int_Z.big_int_of_int in
-  let count = Stdlib.List.length ctx in
-  let bound = Form [Atom "ref"; Atom (Stdlib.string_of_int count)] in
-  let entry i =
-    if not (Big_int_Z.lt_big_int i (number count)) then raise Misaligned;
+  (* References are absolute slots. Each premise quantifies its key at
+     its own context length. A later introduction can reuse that slot,
+     but cannot supply a collection to the earlier premise. *)
+  let rec introduce scope hs = function
+    | Form [Atom "all"; Atom "0"; t; p] -> introduce (Stdlib.List.append scope [t]) hs p
+    | Form [Atom "imp"; Atom "0"; h; p] -> introduce scope ((scope, h) :: hs) p
+    | p -> scope, hs, p in
+  let entry ctx i =
+    if not (Big_int_Z.lt_big_int i (number (Stdlib.List.length ctx))) then raise Misaligned;
     Stdlib.List.nth ctx (Big_int_Z.int_of_big_int i) in
-  try
-    let a, b = match conclusion with
-      | Form [Atom "eq"; Atom "0"; x; y] when x <> y -> reference x, reference y
-      | _ -> raise Nonlogical in
-    let carrier, key, values = match entry a with
-      | Form [Atom "set"; Atom "0"; k] as t -> t, k, false
-      | Form [Atom "map"; Atom "0"; k; _] as t -> t, k, true
-      | _ -> raise Nonlogical in
-    if entry b <> carrier then raise Misaligned;
-    let domains = Stdlib.ref [] and reads = Stdlib.ref [] in
+  let domains = Stdlib.ref [] and reads = Stdlib.ref [] in
+  let inspect carrier key values (scope, h) =
+    let bound = Form [Atom "ref"; Atom (Stdlib.string_of_int (Stdlib.List.length scope))] in
+    let entry = entry scope in
     let table term =
       let i = reference term in
       if entry i <> carrier then raise Misaligned;
@@ -660,7 +659,20 @@ let whole_domains ctx given conclusion =
         when values && key = Form [Atom "rigid"; sort] &&
              entry (nat fn) = Form [Atom "fn"; Atom "0"; key; key; Form [Atom "boolean"; Atom "0"]] -> ()
       | _ -> raise Nonlogical in
-    Stdlib.List.iter facts given;
+    facts h in
+  try
+    let initial = Stdlib.List.map (fun h -> ctx, h) given in
+    let scope, hs, goal = introduce ctx initial conclusion in
+    let a, b = match goal with
+      | Form [Atom "eq"; Atom "0"; x; y] when x <> y -> reference x, reference y
+      | _ -> raise Nonlogical in
+    let carrier, key, values = match entry scope a with
+      | Form [Atom "set"; Atom "0"; k] as t -> t, k, false
+      | Form [Atom "map"; Atom "0"; k; _] as t -> t, k, true
+      | _ -> raise Nonlogical in
+    if entry scope b <> carrier then raise Misaligned;
+    Stdlib.List.iter (inspect carrier key values) hs;
+    let count = Stdlib.List.length scope in
     if values then begin
       if not (map_check (number count) !domains !reads a b) then raise Misaligned
     end else if not (set_check (number count) !domains a b) then raise Misaligned

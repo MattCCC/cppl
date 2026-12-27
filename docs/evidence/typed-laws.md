@@ -214,8 +214,12 @@ applies to map domains. `CollectionTerms.map_check_sound` uses it
 with guarded read equations and `map_equal` to derive pointwise equality.
 The reads must compare the same pair at the quantified key.
 `tests/formal/typed-replay-boundary.sh` checks both orientations and
-rejects a missing inclusion, another map or a fixed key. The
-`replay-set-*` and `replay-map-*` mutations exercise decoding and the final checks.
+rejects a missing inclusion, another map or a fixed key. In
+`setUnderBinder`, the implication introduces the membership comparison
+inside a universal. Each premise keeps its own context, so a later
+parameter cannot become an earlier collection or change the slot of
+the earlier quantified key. The `replay-domain-*`, `replay-set-*` and
+`replay-map-*` mutations exercise scope, decoding and the final checks.
 For `mapEq` and `booleanMap` the two reads occur in the true arms of
 total branches. The driver matches each membership guard, key, map
 and witness. `TypedLawReplay.collection_map` permits distinct fallback
