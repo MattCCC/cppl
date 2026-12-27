@@ -1,0 +1,28 @@
+From CppL Require NativeUnrBufferWholeUses.
+Print Assumptions NativeUnrBufferWholeUses.tested_source
+  NativeUnrBufferWholeUses.function_uses
+  NativeUnrBufferWholeUses.body_uses
+  NativeUnrBufferWholeUses.exact_name
+  NativeUnrBufferWholeUses.allocation_names
+  NativeUnrBufferWholeUses.marked_declaration
+  NativeUnrBufferWholeUses.formals_at
+  NativeUnrBufferWholeUses.supplied_args
+  NativeUnrBufferWholeUses.entry_plan
+  NativeUnrBufferWholeUses.reference_entry
+  NativeUnrBufferWholeUses.span_entry
+  NativeUnrBufferWholeUses.lexical_empty
+  NativeUnrBufferWholeUses.lexical_cons
+  NativeUnrBufferWholeUses.self_free
+  NativeUnrBufferWholeUses.stable_operand
+  NativeUnrBufferWholeUses.direct_name
+  NativeUnrBufferWholeUses.direct_value
+  NativeUnrBufferWholeUses.member_choice
+  NativeUnrBufferWholeUses.index_choice
+  NativeUnrBufferWholeUses.member_kept
+  NativeUnrBufferWholeUses.stable_roles
+  NativeUnrBufferWholeUses.plain_expression
+  NativeUnrBufferWholeUses.aligned_at
+  NativeUnrBufferWholeUses.actual_value
+  NativeUnrBufferWholeUses.numbered_call
+  NativeUnrBufferWholeUses.delivered_parameter
+  NativeUnrBufferWholeUses.marked_parameter.
