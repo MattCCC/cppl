@@ -19,7 +19,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxOperands NativeKernelLinear Nat
   NativeUnrBufferCalls NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferTags NativeUnrBufferJoin
   NativeUnrRun NativeUnrMarks NativeUnrSpecialSource NativeCxxHeapLogic NativeCxxOrderBridge NativeUnrTableStable
   NativeUnrTableTurns NativeUnrTableInsertCalls NativeUnrTableQuestions NativeUnrTableSites NativeUnrTableStack.
-From CppL Require Import NativeUnrTableClientPath NativeUnrTableRegistrationTerms NativeUnrTableRegistrationRange.
+From CppL Require Import NativeUnrTableClientPath NativeUnrTableRegistrationTerms NativeUnrTableRegistrationRange NativeUnrTableRegistrationReads.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -172,7 +172,8 @@ Theorem invoke_bound_host : forall i base sigma own entry M f K a h cs g k ty w 
     completed a h (memory (active f ix M)) (S (S (S f))) u /\
     guarded_result (actual i) r es /\ through_call i d (table_reply i base) es target /\
     client_at i (response_point (actual i) tau own saved k K r 0) target /\
-    client_return i sigma own entry 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty] k K es tau saved r.
+    client_return i sigma own entry 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty] k K es tau saved r /\
+    bound_requests (actual i) f w ix (requests es) r.
 Proof.
   intros * Low Old Ty Apart OK Fit Before.
   set (E := replying (environment i) (table_reply i base)).
@@ -196,15 +197,17 @@ Proof.
     - exact OK. }
   destruct (guarded_report _ _ _ _ _ _ _ Frame) as ([N m] & r & End & Run & Result).
   pose proof End as (g' & cs' & Eq & More).
-  pose proof (bound_complete (actual i) M f a ty w s ix h g cs Low Old Ty Apart OK Fit) as Complete.
-  destruct (reported_path (actual i) base 455 _ _ _ _ _ ltac:(vm_compute; reflexivity) Complete Run)
-    as (rs & Charge & Passage).
+  pose proof (bound_recorded (actual i) M f a ty w s ix h g cs Low Old Ty Apart OK Fit) as Complete.
+  destruct (reported_body (actual i) base 455 _ _ _ _ _ (bound_requests (actual i) f w ix)
+      ltac:(vm_compute; reflexivity) Complete Run)
+    as (rs & Charge & Schedule & Passage).
   destruct (project_walk i base sigma own entry _ _ k K _ _ _ a _ _ N m r Before
     (NativeCxxHeapLogic.fetch_cell _ _ _ _ Prev) (ex_intro _ _ Eq) More Passage)
     as (es & tau & cl & Paid & Path & Seen).
-  rewrite <- Paid in Charge.
+  rewrite <- Paid in Charge,Schedule.
   exists es,tau,(State N m),r,cl. split; [exact End|].
-  split; [destruct r; exact (Result es Charge)|exact (conj Path Seen)].
+  split; [destruct r; exact (Result es Charge)|].
+  destruct Seen as [Back Walk]. exact (conj Path (conj Back (conj Walk Schedule))).
 Qed.
 
 (* Strengthen the existing host result at exactly its original entry.
@@ -224,6 +227,7 @@ Theorem bound_with_terms : forall i base sigma own entry M f K a h cs g k ty w s
     guarded_result (actual i) r es /\ through_call i d (table_reply i base) es target /\
     client_at i (response_point (actual i) tau own saved k K r 0) target /\
     client_return i sigma own entry 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty] k K es tau saved r /\
+    bound_requests (actual i) f w ix (requests es) r /\
     match w with
     | 0 => requests es = [] /\ u = active f ix M /\ r = Normal (accepted VUnit)
     | S _ => nested_terms i base sigma entry M f K a k ty ix es target
@@ -247,11 +251,12 @@ Proof.
         (ex_intro _ _ Same) (le_n _) Zero) as (es & tau & cl & Free & Through & Back & Walk).
     exists es,tau,u,(Normal (accepted VUnit)),cl. split.
     + exists g,cs. exact (conj Same (le_n _)).
-    + split; [now left|]. exact (conj Through (conj Back (conj Walk (conj Free (conj eq_refl eq_refl))))).
+    + split; [now left|]. split; [exact Through|]. split; [exact Back|]. split; [exact Walk|].
+      exact (conj (conj Free eq_refl) (conj Free (conj eq_refl eq_refl))).
   - destruct (invoke_bound_host i base sigma own entry M f K a h cs g k ty (S w) s ix
-      Low Old Ty Apart OK Fit Before) as (es & tau & u & r & cl & End & Result & Run & Back & Walk).
+      Low Old Ty Apart OK Fit Before) as (es & tau & u & r & cl & End & Result & Run & Back & Walk & Schedule).
     exists es,tau,u,r,cl. split; [exact End|]. split; [exact Result|]. split; [exact Run|].
-    split; [exact Back|]. split; [exact Walk|].
+    split; [exact Back|]. split; [exact Walk|]. split; [exact Schedule|].
     exact (reached_terms i base sigma entry M f K a k ty ix w s es tau u r Low Ty OK Fit (proj1 Run)).
 Qed.
 
@@ -532,6 +537,7 @@ Definition bound_response i origin pre base sigma own held M f ix a b h K index 
     retained a tree pending b v H /\ through_call i called pi ns target /\
     through_call i origin pi trace target /\ client_at i returned target /\
     client_return i sigma own entry 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty] k K ns tau after r /\
+    bound_requests (actual i) f w ix (requests ns) r /\
     (match w with
      | 0 => requests ns = [] /\ State H d = active f ix M /\ r = Normal (accepted VUnit)
      | S _ => nested_terms i base sigma entry M f K a k ty ix ns target
@@ -585,7 +591,7 @@ Proof.
   destruct (Start i sigma own held Client) as (es & entry & Free & Walk & Path & Seen).
   pose proof (course_app _ _ _ _ _ _ _ _ _ _ _ Before (Path pi)) as Invoke.
   destruct (bound_with_terms i base sigma own entry M f K a h cs g k ty w s ix
-    Low Old Ty Apart OK Fit Seen) as (ns & tau & [H d] & r & cl & End & Result & Body & Back & Walk455 & Nested).
+    Low Old Ty Apart OK Fit Seen) as (ns & tau & [H d] & r & cl & End & Result & Body & Back & Walk455 & Schedule & Nested).
   pose proof (course_app _ _ _ _ _ _ _ _ _ _ _ Invoke (proj1 Body)) as Return.
   assert (Diff : b <> a).
   { intros ->. pose proof (proj1 (proj2 Keep)) as Term.
@@ -598,7 +604,7 @@ Proof.
   { apply keep_course; [exact Invoke|intros [Bad|Bad]; discriminate]. }
   split; [exact Seen|]. split; [exact End|]. split; [exact Still|]. split; [exact Body|]. split.
   { apply keep_course; [exact Return|destruct r; intros [Bad|Bad]; discriminate]. }
-  split; [exact Back|]. split; [exact Walk455|]. split; [exact Nested|].
+  split; [exact Back|]. split; [exact Walk455|]. split; [exact Schedule|]. split; [exact Nested|].
   destruct r as [value|err]; [|exact Result].
   destruct Result as [->|(err & -> & Error)].
   - destruct (Yes H d i tau own _ Back) as (fs & saved & Cost & Physical & Exit & At).
@@ -657,7 +663,8 @@ Definition insertion_response i origin pre base sigma own held M f ix a b h K in
           kind cur conversion result yes no rest cont ret op w s x y fuel cq A B method j gq tree dt pending /\
         match w with
         | 0 => True
-        | S _ => paired_insertions i origin trace base tau entry M f F a ty index ix ns
+        | S _ => paired_insertions i origin trace base tau entry M f F a ty index ix ns /\
+                 bound_tables i origin trace base tau own entry M f F a ty index ix ns
         end
     end.
 
@@ -715,13 +722,16 @@ Proof.
       Return Back Keep Link Low Old Ty Apart Fit Factors Other Fuel Small OK X Y Ops) as Bound.
     split; [exact Bound|]. destruct w as [|w]; [exact I|].
     destruct Bound as (k & path & inside & full & picks & H & d & r & cell &
-      Quiet & _ & _ & _ & _ & _ & Body & Whole & _ & _ & Nested & _).
+      Quiet & _ & _ & _ & _ & _ & Body & Whole & Here & Returned & Schedule & Nested & _).
     specialize (Table ns Cost). unfold single_table in Table. cbv zeta in Table.
     rewrite Serve in Table.
     destruct Table as (physical & prior & answer & Steps & _ & Same & _ & _ &
       -> & _ & tree' & Input & Rows & Cells & _).
-    eapply pair_emplacements; [exact Steps|exact Same|exact Input|exact Cells|exact Rows|
-      exact Fit|exact Quiet|exact Whole|exact Body|exact Nested].
+    split.
+    + eapply pair_emplacements; [exact Steps|exact Same|exact Input|exact Cells|exact Rows|
+        exact Fit|exact Quiet|exact Whole|exact Body|exact Nested].
+    + eapply finish_bound; [exact Steps|exact Same|exact Input|exact Cells|exact Rows|exact Fit|
+        exact Quiet|exact Whole|exact Body|exact Here|exact Returned|exact Schedule|exact Nested].
 Qed.
 
 Local Abbreviation store := NativeUnrBufferClient.assigned.

@@ -6,6 +6,11 @@ Print Assumptions NativeUnrTableRegistrationConstrain.machine_passage
   NativeUnrTableRegistrationConstrain.finish_one
   NativeUnrTableRegistrationConstrain.constrain_one
   NativeUnrTableRegistrationConstrain.constrain_text
+  NativeUnrTableRegistrationConstrain.recorded_step
+  NativeUnrTableRegistrationConstrain.recorded_throw
+  NativeUnrTableRegistrationConstrain.recorded_pop
+  NativeUnrTableRegistrationConstrain.recorded_leave
+  NativeUnrTableRegistrationConstrain.recorded_return
   NativeUnrTableRegistrationConstrain.modulus_passage
   NativeUnrTableRegistrationConstrain.divide_modulus
   NativeUnrTableRegistrationConstrain.minimum_passage

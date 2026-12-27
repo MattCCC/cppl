@@ -237,6 +237,7 @@ Definition returned_owner E M out u ix h :=
   let a := S (S out) in
   NativeUnrSpecialValues.lies eq (memory (blocks h)) (logical ix) v [a] /\
   expression_shown (memory (blocks h)) (expression_at u 0) (enc_expression [(ix,(-1)%Z)] 0) /\
+  holds_terms (memory (blocks h)) u [(ix,(-1)%Z)] /\
   (exists row tail, memory (blocks h) = (a,row) :: tail /\ same_cells M tail) /\
   forall C result, exists es final,
     truns E kernel_special (cleaning v (with_client C h) result) es [] (lands TReturn [] final result) /\
@@ -251,7 +252,7 @@ Lemma release_owner : forall E M out u ix h row tail,
 Proof.
   intros * Shape Same Hold Cells. split; [exact (delivery_shown _ _ _ _ Hold Cells)|].
   split; [exists u,[(ix,(-1)%Z)],0%Z; exact (conj eq_refl (conj eq_refl Hold))|].
-  split; [exists row,tail; now split|]. intros C result.
+  split; [exact Hold|]. split; [exists row,tail; now split|]. intros C result.
   destruct (finish_delivery E (with_client C h) u ix (S (S out)) result Hold Cells)
     as (es & Steps). exists es. eexists. split; [exact Steps|].
   split; [exact (truns_questions _ _ _ _ _ _ Steps)|]. split.

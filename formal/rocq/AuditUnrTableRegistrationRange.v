@@ -3,11 +3,14 @@ Print Assumptions NativeUnrTableRegistrationRange.kept_terms
   NativeUnrTableRegistrationRange.earlier_terms
   NativeUnrTableRegistrationRange.place_terms
   NativeUnrTableRegistrationRange.empty_terms
+  NativeUnrTableRegistrationRange.cursor_row
   NativeUnrTableRegistrationRange.read_terms
+  NativeUnrTableRegistrationRange.cursor_prefix
   NativeUnrTableRegistrationRange.range_prefix
   NativeUnrTableRegistrationRange.drop_at
   NativeUnrTableRegistrationRange.shed_terms
   NativeUnrTableRegistrationRange.shed_updated
+  NativeUnrTableRegistrationRange.close_one
   NativeUnrTableRegistrationRange.range_next
   NativeUnrTableRegistrationRange.cursor_gone
   NativeUnrTableRegistrationRange.range_refused

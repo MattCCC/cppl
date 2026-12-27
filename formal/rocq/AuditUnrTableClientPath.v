@@ -34,5 +34,6 @@ Print Assumptions NativeUnrTableClientPath.ordinary_trace
   NativeUnrTableClientPath.pass_inside_load
   NativeUnrTableClientPath.pass_drop
   NativeUnrTableClientPath.complete_after
+  NativeUnrTableClientPath.reported_body
   NativeUnrTableClientPath.reported_path
   NativeUnrTableClientPath.walked_path.

@@ -26,37 +26,43 @@ Local Abbreviation execute E := (reach E kernel_special).
 
 (* A range of one. Keep the end iterator by value and materialize
    the current iterator for operator* and operator++. *)
-Definition close_range out cursor past :=
+Definition close_cursor cursor past k :=
   TCall false T_terms 125 [local_cell cursor] (fun _ =>
   TLoad (Slot (at_cell cursor)) (fun current =>
   TCall false T_terms 126 [HVal current;past] (fun test =>
   match test with
-  | HVal (VInt KBool 1) => TLeave (TDrop cursor (TReturn (local_cell out)))
+  | HVal (VInt KBool 1) => TLeave (TDrop cursor k)
   | _ => TStuck Control
   end))).
+
+Definition close_range out cursor past :=
+  close_cursor cursor past (TReturn (local_cell out)).
 
 Definition write_range out cursor past row product :=
   TCall false T_terms 137 [local_cell out;HLoc (Slot (NativeCxxValue.member row s_first));HLoc (Raw product)]
     (fun _ => close_range out cursor past).
 
-Definition read_range q product :=
-  TPlace (table_object Leaf) (fun out =>
+Definition open_cursor q cleanup (k : nat -> hrv -> place -> tcommand) :=
   TCall false T_terms 133 [local_cell q] (fun first =>
   TCall false T_terms 134 [local_cell q] (fun past =>
   match first with
   | HVal it => TPlace it (fun cursor =>
-      TEnter (TCleanup (TDrop cursor (TDrop out TResume)))
+      TEnter (TCleanup (TDrop cursor cleanup))
       (TCall false T_terms 126 [first;past] (fun test =>
        match test with
        | HVal (VInt KBool 0) => TCall false T_terms 123 [local_cell cursor] (fun r =>
            match r with
-           | HLoc (Slot row) => TLoad (Slot row) (fun _ => write_range out cursor past row product)
+           | HLoc (Slot row) => TLoad (Slot row) (fun _ => k cursor past row)
            | _ => TStuck Access
            end)
        | _ => TStuck Control
        end)))
   | _ => TStuck Access
-  end))).
+  end)).
+
+Definition read_range q product :=
+  TPlace (table_object Leaf) (fun out => open_cursor q (TDrop out TResume)
+    (fun cursor past row => write_range out cursor past row product)).
 
 Local Abbreviation pending out ci := [TCleanup (TDrop ci (TDrop out TResume))].
 Local Abbreviation ahead h := (placed (table_object Leaf) h).
@@ -103,9 +109,9 @@ Proof.
   split; [|exact Below]. unfold NativeUnrTableSites.keyed_by. repeat constructor.
 Qed.
 
-Lemma read_terms : forall h q t a ix,
-  actual_table T_terms h q 0 t [ix] -> cells t = [a] -> rows t = [(V_index ix,V_wide 1)] ->
-  fetch (memory (blocks h)) (item a) = Some (VPair (V_index ix) (V_wide 1)) /\
+Lemma cursor_row : forall h q t a ix z,
+  actual_table T_terms h q 0 t [ix] -> cells t = [a] -> rows t = [(V_index ix,V_wide z)] ->
+  fetch (memory (blocks h)) (item a) = Some (VPair (V_index ix) (V_wide z)) /\
   spot_fetch h (key_spot a) = Some (V_index ix) /\ a < next (blocks h).
 Proof.
   intros * (_ & _ & (_ & Nodes & _) & _ & Low) Cells Rows.
@@ -115,6 +121,57 @@ Proof.
   split; [exact Read|]. split; [|exact (Low _ _ Get)].
   unfold key_spot. cbn [spot_fetch]. unfold fetch. cbn [member root at_cell].
   rewrite Get. reflexivity.
+Qed.
+
+Lemma read_terms : forall h q t a ix,
+  actual_table T_terms h q 0 t [ix] -> cells t = [a] -> rows t = [(V_index ix,V_wide 1)] ->
+  fetch (memory (blocks h)) (item a) = Some (VPair (V_index ix) (V_wide 1)) /\
+  spot_fetch h (key_spot a) = Some (V_index ix) /\ a < next (blocks h).
+Proof. intros. eapply cursor_row; eassumption. Qed.
+
+Lemma cursor_prefix : forall E h q t a ix z cleanup k,
+  let ci := next (blocks h) in
+  let call := k ci (HVal (NativeUnrTableTree.iterator None)) (item a) in
+  actual_table T_terms h q 0 t [ix] -> cells t = [a] -> rows t = [(V_index ix,V_wide z)] ->
+  exists events ready,
+    truns E kernel_special (TRunning (open_cursor q cleanup k) [] h) events []
+      (TRunning call [TCleanup (TDrop ci cleanup)] ready) /\
+    aged (placed (NativeUnrTableTree.iterator (Some a)) h) ready.
+Proof.
+  intros E [C [A n] [B m] op j] q t a ix z cleanup k ci call Table Cells Rows.
+  set (h := HStore C (State A n) (State B m) op j) in *.
+  set (Q := fun ns y => ns = @nil note /\ exists ready, y = TRunning call [TCleanup (TDrop ci cleanup)] ready /\
+    aged (placed (NativeUnrTableTree.iterator (Some a)) h) ready).
+  assert (Go : execute E (TRunning (open_cursor q cleanup k) [] h) Q).
+  { unfold open_cursor.
+    pose proof Table as (_ & _ & (Header & Nodes & _) & _).
+    eapply table_called; [reflexivity|apply enters_133|
+      exact (begin_does E false T_terms C A n B m op j q 0 t Header Nodes)|].
+    intros ns h1 r (-> & Age1 & ->).
+    destruct (aged_inv _ _ _ _ _ _ _ Age1) as (n1 & L1 & ->).
+    rewrite leftmost_first, Cells.
+    eapply table_called; [reflexivity|apply enters_134|
+      exact (end_does E false T_terms C A n1 _ op j _)|].
+    intros ns h2 r (-> & Age & ->).
+    destruct (aged_inv _ _ _ _ _ _ _ Age) as (n2 & L2 & ->).
+    apply reach_place. apply reach_enter.
+    set (u := HStore C (State A n2) (blocks (placed (NativeUnrTableTree.iterator (Some a)) h)) op j).
+    assert (Ready : actual_table T_terms u q 0 t [ix]).
+    { exact (place_terms _ _ _ _ _ Table). }
+    destruct (cursor_row u q t a ix z Ready Cells Rows) as (Row & Key & Earlier).
+    eapply table_called; [reflexivity|apply enters_126|eapply (equal_does E false T_terms u (Some a) None)|].
+    - intros x Eq. injection Eq as <-. destruct Ready as (_ & _ & (_ & All & _) & _).
+      apply (NativeKernelOrderedTableRotate.nodes_in_cells _ _ _ _ All). rewrite Cells. now left.
+    - intros b Bad. discriminate.
+    - intros ns h3 r (-> & -> & ->).
+      eapply table_called; [reflexivity|apply enters_123|
+        exact (deref_does E false T_terms u ci 0 a (NativeCxxHeapLogic.lookup_cons_eq _ _ _))|].
+      intros ns h4 r (-> & -> & ->).
+      eapply reach_load; [exact Row|reflexivity|].
+      apply reach_here. split; [reflexivity|]. exists u. split; [reflexivity|].
+      exact (aged_store C A n _ op j n2 (Nat.le_trans _ _ _ L1 L2)). }
+  destruct Go as (events & ns & y & Walk & _ & -> & ready & -> & Age).
+  exists events,ready. exact (conj Walk Age).
 Qed.
 
 (* Stop after binding the row. The client's checked multiply runs
@@ -129,41 +186,12 @@ Lemma range_prefix : forall E h q t a ix product,
       (TRunning call (pending out ci) ready) /\
     aged (prepared a h) ready.
 Proof.
-  intros E [C [A n] [B m] op j] q t a ix product out ci call Table Cells Rows.
-  set (h := HStore C (State A n) (State B m) op j) in *.
-  set (Q := fun ns y => ns = @nil note /\ exists ready, y = TRunning call (pending out ci) ready /\
-    aged (prepared a h) ready).
-  assert (Go : execute E (TRunning (read_range q product) [] h) Q).
-  { unfold read_range. apply reach_place.
-    destruct (place_terms (table_object Leaf) _ _ _ _ Table) as (_ & _ & (Header & Nodes & _) & _).
-    set (D := memory (blocks (ahead h))).
-    eapply table_called; [reflexivity|apply enters_133|
-      exact (begin_does E false T_terms C A n D (S m) op j q 0 t Header Nodes)|].
-    intros ns h1 r (-> & Age1 & ->).
-    destruct (aged_inv _ _ _ _ _ _ _ Age1) as (n1 & L1 & ->).
-    rewrite leftmost_first, Cells.
-    eapply table_called; [reflexivity|apply enters_134|
-      exact (end_does E false T_terms C A n1 _ op j _)|].
-    intros ns h2 r (-> & Age & ->).
-    destruct (aged_inv _ _ _ _ _ _ _ Age) as (n2 & L2 & ->).
-    apply reach_place. apply reach_enter.
-    set (u := HStore C (State A n2) (blocks (prepared a h)) op j).
-    assert (Ready : actual_table T_terms u q 0 t [ix]).
-    { exact (place_terms _ _ _ _ _ (place_terms _ _ _ _ _ Table)). }
-    destruct (read_terms u q t a ix Ready Cells Rows) as (Row & Key & Earlier).
-    eapply table_called; [reflexivity|apply enters_126|eapply (equal_does E false T_terms u (Some a) None)|].
-    - intros x Eq. injection Eq as <-. destruct Ready as (_ & _ & (_ & All & _) & _).
-      apply (NativeKernelOrderedTableRotate.nodes_in_cells _ _ _ _ All). rewrite Cells. now left.
-    - intros b Bad. discriminate.
-    - intros ns h3 r (-> & -> & ->).
-      eapply table_called; [reflexivity|apply enters_123|
-        exact (deref_does E false T_terms u ci 0 a (NativeCxxHeapLogic.lookup_cons_eq _ _ _))|].
-      intros ns h4 r (-> & -> & ->).
-      eapply reach_load; [exact Row|reflexivity|].
-      apply reach_here. split; [reflexivity|]. exists u. split; [reflexivity|].
-      exact (aged_store C A n _ op j n2 (Nat.le_trans _ _ _ L1 L2)). }
-  destruct Go as (events & ns & y & Walk & _ & -> & ready & -> & Age).
-  exists events,ready. exact (conj Walk Age).
+  intros * Table Cells Rows.
+  destruct (cursor_prefix E (ahead h) q t a ix 1 (TDrop out TResume)
+      (fun cursor past row => write_range out cursor past row product)
+      (place_terms _ _ _ _ _ Table) Cells Rows) as (es & ready & Walk & Age).
+  exists (Action Construct :: es),ready. split; [|exact Age].
+  exact (TNext E kernel_special (TRunning (read_range q product) [] h) _ _ es [] _ eq_refl Walk).
 Qed.
 
 Definition shed c h :=
@@ -195,15 +223,15 @@ Qed.
 Local Abbreviation past_end := (HVal (NativeUnrTableTree.iterator None)).
 Local Abbreviation current c a h := (lookup c (memory (blocks h)) = Some (Cell 0 (NativeUnrTableTree.iterator (Some a)))).
 
-Lemma range_next : forall E h q t a ix out ci R,
+Lemma close_one : forall E h q t a ix cleanup k ci R,
   actual_table T_terms h q 0 t [ix] -> cells t = [a] -> current ci a h ->
   (forall h', aged (shed ci h) h' ->
-     execute E (TRunning (TReturn (local_cell out)) [] h') R) ->
-  execute E (TRunning (close_range out ci past_end) (pending out ci) h) R.
+     execute E (TRunning k [] h') R) ->
+  execute E (TRunning (close_cursor ci past_end k) [TCleanup (TDrop ci cleanup)] h) R.
 Proof.
-  intros E [C [A n] [B m] op j] q t a ix out ci R (_ & _ & (_ & Nodes & Apart & _) & _) Cells Get Finish.
+  intros E [C [A n] [B m] op j] q t a ix cleanup k ci R (_ & _ & (_ & Nodes & Apart & _) & _) Cells Get Finish.
   inversion Apart as [|x l N Dist]; subst x l.
-  unfold close_range. eapply table_called; [reflexivity|apply enters_125|
+  unfold close_cursor. eapply table_called; [reflexivity|apply enters_125|
     exact (next_does E false T_terms C A n B m op j ci 0 t 0 a Get Nodes Dist ltac:(now rewrite Cells))|].
   intros ns h1 r (-> & -> & n1 & Later & ->). rewrite Cells.
   pose proof (NativeCxxHeapLogic.lookup_update_same ci (Cell 0 (NativeUnrTableTree.iterator None)) B _ Get) as Cur.
@@ -213,6 +241,16 @@ Proof.
   apply reach_leave_cleanup. eapply reach_drop; [eapply drop_at; exact Cur|].
   apply Finish. unfold shed. cbn [memory next blocks client autos operation asked].
   rewrite shed_updated. exact (aged_store _ _ _ _ _ _ _ Later).
+Qed.
+
+Lemma range_next : forall E h q t a ix out ci R,
+  actual_table T_terms h q 0 t [ix] -> cells t = [a] -> current ci a h ->
+  (forall h', aged (shed ci h) h' ->
+     execute E (TRunning (TReturn (local_cell out)) [] h') R) ->
+  execute E (TRunning (close_range out ci past_end) (pending out ci) h) R.
+Proof.
+  intros * Table Cells Get Finish.
+  exact (close_one _ _ _ _ _ _ _ _ _ _ Table Cells Get Finish).
 Qed.
 
 Lemma cursor_gone : forall M N n, NativeCxxLogic.below n M ->
@@ -384,7 +422,7 @@ Lemma retained_source : forall E h q t ix u final,
   range_owner E h q t ix u final.
 Proof.
   intros * Old Total Own. split; [exact Own|].
-  destruct Own as (_ & _ & (row & tail & Shape & _ & Same) & Clean).
+  destruct Own as (_ & _ & _ & (row & tail & Shape & _ & Same) & Clean).
   pose proof (proj2 (proj2 (proj2 (proj2 Old)))) as Low.
   split.
   - eapply earlier_terms; [exact Old| |].

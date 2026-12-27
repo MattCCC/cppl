@@ -96,8 +96,6 @@ Import BodySteps.
 Local Abbreviation active n ix M :=
   (State ((n,Cell 1 (enc_expression [(ix,1%Z)] 0)) :: M) (S (S (S n)))).
 
-
-
 (* The early return for mathematical integers does not enter scaled.
    On a machine integer the width and signedness tests consume no
    allocations or automatic slots, including the short-circuit case. *)
@@ -463,6 +461,22 @@ Proof.
   all: expose_source; step_control; apply resting.
 Qed.
 
+(* Record the two actual constrain entries, including the case
+   where an exception from the first prevents the second. *)
+Definition reads_row E ix coeff ns r :=
+  exists M n a h cs g p extra x,
+    let res := constrain_result E M n a h cs g ix coeff x in
+    NativeCxxLogic.below n M /\ lookup a M = Some (Cell g (around h cs)) /\
+    NativeCxxLogic.gives M extra (V_wide x) /\ fits_wide x /\
+    fetch M p = Some (enc_expression [(ix,coeff)] 0) /\
+    ns = (S (S (S n)),0,entry_need)::fst (fst res) /\ r = snd res /\
+    table_path E 459 (argument_code a p extra) (State M n) ns (snd (fst res)) r.
+
+Definition reads_bounds E ix ns r :=
+  (reads_row E ix (-1) ns r /\ exists err, r = Thrown err) \/
+  (exists low high, ns = low ++ high /\
+     reads_row E ix (-1) low (Normal (accepted VUnit)) /\ reads_row E ix 1 high r).
+
 Lemma constrain_text : forall E M n a h cs g p ix coeff extra x,
   NativeCxxLogic.below n M -> lookup a M = Some (Cell g (around h cs)) ->
   fetch M p = Some (enc_expression [(ix,coeff)] 0) ->
@@ -470,7 +484,7 @@ Lemma constrain_text : forall E M n a h cs g p ix coeff extra x,
   NativeCxxLogic.gives M extra (V_wide x) -> fits_wide x ->
   exists ns u r, completed a h M n u /\
     (r = Normal (accepted VUnit) \/ exists err, r = Thrown err) /\
-    table_path E 459 (argument_code a p extra) (State M n) ns u r.
+    table_path E 459 (argument_code a p extra) (State M n) ns u r /\ reads_row E ix coeff ns r.
 Proof.
   intros * Low Old Read Fit Wide Nonzero Extra Small.
   pose proof (constrain_one E M n a h cs g p ix coeff extra x
@@ -486,8 +500,50 @@ Proof.
       split; [first [reflexivity|symmetry; exact (NativeUnrTableSites.update_same _ _ _ Old)]|lia]|
       first [left; reflexivity|right; eexists; reflexivity]]. }
   split; [exact (proj1 Done)|]. split; [exact (proj2 Done)|].
-  intros k K. apply passage_call; [|exact Passage].
-  intro own. apply outside_number. vm_compute. reflexivity.
+  assert (Call : table_path E 459 (argument_code a p extra) (State M n)
+      ((S (S (S n)),0,entry_need)::fst (fst res)) (snd (fst res)) (snd res)).
+  { intros k K. apply passage_call; [|exact Passage].
+    intro own. apply outside_number. vm_compute. reflexivity. }
+  split; [exact Call|]. exists M,n,a,h,cs,g,p,extra,x.
+  split; [exact Low|]. split; [exact Old|]. split; [exact Extra|]. split; [exact Small|].
+  exact (conj Read (conj eq_refl (conj eq_refl Call))).
+Qed.
+
+Definition recorded_body E x (P : list request -> ending rv -> Prop) :=
+  exists rs u r, passage E rs x (Stopped (NativeUnrTableStack.returned u r)) /\ P rs r.
+
+Lemma recorded_step : forall E x y rs (P : list request -> ending rv -> Prop), passage E rs x y ->
+  recorded_body E y (fun qs r => P (rs ++ qs) r) -> recorded_body E x P.
+Proof.
+  intros * Run (qs & u & r & Tail & Seen). exists (rs ++ qs),u,r.
+  split; [eapply passage_join; eassumption|exact Seen].
+Qed.
+
+Lemma recorded_throw : forall E e M d (P : list request -> ending rv -> Prop), P [] (Thrown e) ->
+  recorded_body E (Unwound e [] (State M d)) P.
+Proof.
+  intros * Seen. exists [],(State M d),(Thrown e). split; [|exact Seen].
+  refine (crossing _ _ (Action Unwind) _ _ [] _ _ (resting _ _)); [exact I|intros; reflexivity].
+Qed.
+
+Lemma recorded_pop : forall E a e cl M d K P,
+  recorded_body E (Unwound e K (State M d)) P ->
+  recorded_body E (Unwound e (Automatic a::K) (State ((a,cl)::M) d)) P.
+Proof.
+  intros * (qs & u & r & Tail & Seen). exists qs,u,r. split; [|exact Seen].
+  exact (pass_drop _ _ _ _ _ _ _ _ _ Tail).
+Qed.
+
+Lemma recorded_leave : forall E a k cl M d K P,
+  recorded_body E (Running k K (State M d)) P ->
+  recorded_body E (Running (Leave k) (Automatic a::K) (State ((a,cl)::M) d)) P.
+Proof.
+  intros * (qs & u & r & Tail & Seen). exists qs,u,r. split; [now apply pass_leave|exact Seen].
+Qed.
+
+Lemma recorded_return : forall E v s (P : list request -> ending rv -> Prop), P [] (Normal v) -> recorded_body E (Running (Return v) [] s) P.
+Proof.
+  intros * Seen. exists [],s,(Normal v). split; [step_control; apply resting|exact Seen].
 Qed.
 
 Local Abbreviation power w := (2 ^ Z.of_nat w)%Z.
@@ -663,7 +719,7 @@ Lemma bound_machine_entry : forall E M n a ty w sign ix,
    passage E [] (Running (run_entry 455 (terms_args (at_cell a) (at_cell n) ty)) [] s)
       (Running (Invoke 461 [RLoc (at_cell n)] k) [] s) /\
    forall d h g cs, next s <= d -> lookup a M = Some (Cell g (around h cs)) -> root ty <> a -> fits_index ix ->
-     completed_path E (Running (k (negated_reply ix)) [] (State (memory s) d)).
+     recorded_body E (Running (k (negated_reply ix)) [] (State (memory s) d)) (reads_bounds E ix).
 Proof.
   intros * Low Ty OK s. eexists. split.
   - unfold s.
@@ -690,7 +746,7 @@ Proof.
     assert (TypeRead : fetch M1 ty = Some (type_value (S w) sign)).
     { unfold M1,s. cbn [memory]. rewrite !NativeCxxLogic.fetch_there by lia. exact Ty. }
     pose proof (minimum_passage E (State M1 d1) _ _ _ TypeRead Width) as Minimum.
-    eapply (complete_after E _ _ []).
+    eapply (recorded_step E _ _ []).
     + expose_source. apply pass_begin. expose_source.
       eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
       expose_source.
@@ -729,13 +785,14 @@ Proof.
       destruct (constrain_text E M1 d1 a h cs g opposite ix (-1) (RVal (V_wide (Semantics.min_int (S w) sign)))
         (Semantics.min_int (S w) sign) Low1 Stored Neg Fit
         ltac:(unfold fits_wide; lia) ltac:(discriminate) eq_refl ltac:(unfold fits_wide; lia))
-        as (rs & [N e] & r & (g' & cs' & Changed & Later) & Outcome & Invoke).
-      eapply complete_after; [exact (Invoke _ _)|].
+        as (rs & [N e] & r & (g' & cs' & Changed & Later) & Outcome & Invoke & Lower).
+      eapply recorded_step; [exact (Invoke _ _)|].
       cbn [memory next] in Changed, Later. subst N.
       unfold M1,s in *. cbn [memory] in *.
       rewrite !NativeUnrTableTree.update_cons_ne by lia.
       destruct Outcome as [->|(err & ->)]; cbn [ends].
-      2: apply complete_pop; apply complete_throw.
+      2: { apply recorded_pop. apply recorded_throw. cbn [app].
+           rewrite app_nil_r. left. split; [exact Lower|eexists; reflexivity]. }
       set (N := update a (Cell g' (around h cs')) M).
       set (M2 := (d,Cell 0 B)::(n,Cell 1 (enc_expression [(ix,1%Z)] 0))::N).
       set (M3 := (S e,Cell 0 (V_wide 0))::M2).
@@ -744,7 +801,7 @@ Proof.
       { unfold M3, M2, N, d1 in *. rewrite !NativeCxxLogic.fetch_there by lia.
         unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Other. exact Ty. }
       pose proof (maximum_passage E (State M3 d3) _ _ _ Ty3 Width) as Maximum.
-      eapply (complete_after E _ _ []).
+      eapply (recorded_step E _ _ []).
       * expose_source. apply pass_begin. expose_source.
         eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
         expose_source. apply pass_leave. expose_source.
@@ -780,7 +837,7 @@ Proof.
         set (z := Semantics.max_int (S w) sign).
         assert (Wide : fits_wide z) by (unfold fits_wide,z; lia).
         assert (Safe : fits_wide (z * -1)) by (unfold fits_wide,z; lia).
-        eapply complete_after; [exact (multiply_top E M3 d3 (S e) z Low3
+        eapply recorded_step; [exact (multiply_top E M3 d3 (S e) z Low3
           (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Wide Safe _ _)|].
         cbn [ends].
         unfold M3. rewrite NativeUnrTableTree.update_cons_eq.
@@ -798,18 +855,19 @@ Proof.
         { unfold M4,M2. unfold d1 in Later.
           rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
           exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-        eapply (complete_after E _ _ []).
+        eapply (recorded_step E _ _ []).
         -- expose_source. eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old4)|reflexivity|].
            expose_source. apply resting.
         -- destruct (constrain_text E M4 d4 a h cs' g' (at_cell n) ix 1 (RLoc (at_cell (S e)))
              (z * -1) Low4 Old4 Positive Fit ltac:(unfold fits_wide; lia)
              ltac:(discriminate) (NativeCxxLogic.fetch_here _ _ _ [] _) Safe)
-             as (qs & [Q b] & v & (g'' & cs'' & Eq & _) & Out & Call).
-           eapply complete_after; [exact (Call _ _)|].
+             as (qs & [Q b] & v & (g'' & cs'' & Eq & _) & Out & Call & Upper).
+           eapply recorded_step; [exact (Call _ _)|].
            cbn [memory] in Eq. subst Q. unfold M4,M2.
            unfold d1 in Later.
            rewrite !NativeUnrTableTree.update_cons_ne by lia.
            destruct Out as [->|(err & ->)]; cbn [ends].
-           2: apply complete_pop; apply complete_pop; apply complete_throw.
-           apply complete_leave. apply complete_leave. apply complete_return.
+           2: apply recorded_pop; apply recorded_pop; apply recorded_throw.
+           apply recorded_leave. apply recorded_leave. apply recorded_return.
+           all: cbn [app]; rewrite app_nil_r; right; exists rs,qs; exact (conj eq_refl (conj Lower Upper)).
 Qed.

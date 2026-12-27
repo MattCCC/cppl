@@ -356,7 +356,8 @@ Lemma negated_flow : forall E M n ix, NativeCxxLogic.below n M ->
     (forall (_ : fits_index ix), exists d r,
       passage E [(f,0,term_need)] site (Stopped (NativeUnrTableStack.returned
         (State (memory (active n ix M)) d) r)) /\ S (S (S n)) <= d /\
-      (r = Normal (negated_reply ix) \/ exists err, r = Thrown err)).
+      r = match serve E f 0 term_need with
+          | Some err => Thrown err | None => Normal (negated_reply ix) end).
 Proof.
   intros * Low c H f p product start.
   do 2 eexists. cbv zeta. split.
@@ -506,7 +507,7 @@ Proof.
             end).
       do 2 (refine (crossing _ _ (Action Unwind) _ _ [] _ _ _); [exact I|intros; reflexivity|]).
       apply resting.
-    + split; [unfold f, terms_tick, c; lia|right; eexists; reflexivity].
+    + split; [unfold f, terms_tick, c; lia|reflexivity].
     + unfold H, terms_memory.
       rewrite NativeUnrTableTree.update_cons_ne by lia. rewrite NativeUnrTableTree.update_cons_eq.
       expose_source. apply pass_leave. expose_source.
@@ -577,7 +578,7 @@ Proof.
       expose_source. step_control. expose_source.
       instantiate (1 := Normal (negated_reply ix)).
       step_control. apply resting.
-    + split; [cbn [next born tick]; unfold f, terms_tick, c; lia|left; reflexivity].
+    + split; [cbn [next born tick]; unfold f, terms_tick, c; lia|reflexivity].
 Qed.
 
 (* The mathematical-integer test takes the early return. Its trace
@@ -635,24 +636,50 @@ Proof.
   exact (passage_stack E _ _ _ k [] Go).
 Qed.
 
+Definition bound_requests E n w ix ns r :=
+  match w with
+  | 0 => ns = [] /\ r = Normal (accepted VUnit)
+  | S _ =>
+      let tick := terms_tick (S (S (S (S n)))) in
+      exists rest, ns = (tick,0,term_need) :: rest /\
+        match serve E tick 0 term_need with
+        | Some e => rest = [] /\ r = Thrown e
+        | None => reads_bounds E ix rest r
+        end
+  end.
+
+Theorem bound_recorded : forall E M n a ty w sign ix h g cs,
+  NativeCxxLogic.below n M -> lookup a M = Some (Cell g (around h cs)) ->
+  fetch M ty = Some (type_value w sign) -> root ty <> a ->
+  Syntax.int_ty_ok w sign = true -> fits_index ix ->
+  recorded_body E (Running (run_entry 455 (terms_args (at_cell a) (at_cell n) ty)) [] (active n ix M))
+    (bound_requests E n w ix).
+Proof.
+  intros * Low Old Ty Other OK Fit. destruct w as [|w].
+  - exists [],(active n ix M),(Normal (accepted VUnit)).
+    split; [exact (zero_body _ _ _ _ _ sign _ Low Ty)|now split].
+  - destruct (bound_machine_entry E M n a ty w sign ix Low Ty OK) as (k & Start & Finish).
+    destruct (negated_flow E M n ix Low) as (m & F & Prefix & _ & _ & _ & _ & Body).
+    destruct (Body Fit) as (d & r & Suffix & Time & ->).
+    pose proof (passage_join _ _ _ _ _ _ Prefix Suffix) as Through.
+    eapply recorded_step; [exact Start|].
+    eapply recorded_step; [eapply passage_call; [intro own; apply outside_number; vm_compute; reflexivity|exact Through]|].
+    cbn [bound_requests app].
+    destruct (serve E (terms_tick (S (S (S (S n))))) 0 term_need) as [err|] eqn:Serve; cbn [ends].
+    + apply recorded_throw. exists []. repeat split.
+    + destruct (Finish d h g cs Time Old Other Fit) as (qs & u & r & Steps & Calls).
+      exists qs,u,r. split; [exact Steps|]. exists qs. exact (conj eq_refl Calls).
+Qed.
+
 Theorem bound_complete : forall E M n a ty w sign ix h g cs,
   NativeCxxLogic.below n M -> lookup a M = Some (Cell g (around h cs)) ->
   fetch M ty = Some (type_value w sign) -> root ty <> a ->
   Syntax.int_ty_ok w sign = true -> fits_index ix ->
   completed_path E (Running (run_entry 455 (terms_args (at_cell a) (at_cell n) ty)) [] (active n ix M)).
 Proof.
-  intros * Low Old Ty Other OK Fit. destruct w as [|w].
-  - exists [],(active n ix M),(Normal (accepted VUnit)).
-    exact (zero_body _ _ _ _ _ sign _ Low Ty).
-  - destruct (bound_machine_entry E M n a ty w sign ix Low Ty OK) as (k & Start & Finish).
-    destruct (negated_flow E M n ix Low) as (m & F & Prefix & _ & _ & _ & _ & Body).
-    destruct (Body Fit) as (d & r & Suffix & Time & Result).
-    pose proof (passage_join _ _ _ _ _ _ Prefix Suffix) as Through.
-    eapply complete_after; [exact Start|].
-    eapply complete_after; [eapply passage_call; [intro own; apply outside_number; vm_compute; reflexivity|exact Through]|].
-    destruct Result as [->|(err & ->)]; cbn [ends].
-    + exact (Finish d h g cs Time Old Other Fit).
-    + apply complete_throw.
+  intros * Low Old Ty Other OK Fit.
+  destruct (bound_recorded E M n a ty w sign ix h g cs Low Old Ty Other OK Fit) as (rs & s & r & Path & _).
+  exists rs,s,r. exact Path.
 Qed.
 
 (* A body prefix cannot pass a return to this caller. Until the

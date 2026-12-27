@@ -504,13 +504,14 @@ Qed.
 
 (* Compare complete bodies at Stopped. This is stronger than comparing
    two projected return points, which may have equal continuations. *)
-Lemma reported_path : forall E u j args s P t r,
+Lemma reported_body : forall E u j args s P t r (Q : list request -> ending rv -> Prop),
   NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None ->
-  completed_path E (Running (run_entry j args) [] s) ->
+  (exists qs v a, passage E qs (Running (run_entry j args) [] s)
+    (Stopped (returned v a)) /\ Q qs a) ->
   reports (turning E u) (Invoke j args) s P t r ->
-  exists rs, P rs /\ table_path E j args s rs t r.
+  exists rs, P rs /\ Q rs r /\ table_path E j args s rs t r.
 Proof.
-  intros * Plain (rs & v & a & Text) Report.
+  intros * Plain (rs & v & a & Text & Proofs) Report.
   destruct (Text u) as (es & Walk & Cost).
   destruct (leads_run _ _ _ _ _ _ (ordinary_trace _ _ _ _ Walk)) as (fs & Run & Charged).
   pose proof (NativeUnrTableStack.invoke_body _ _ _ _ _ _ _ _ _ (Report Return [])) as Body.
@@ -518,8 +519,20 @@ Proof.
   assert (Same : v = t /\ a = r) by (destruct a,r; cbn [returned] in Eq; split; congruence).
   destruct Same as [-> ->]. exists rs. split.
   - change (P (requests fs)) in Paid. rewrite Charged, Cost in Paid. exact Paid.
-  - intros k K. apply passage_call; [|exact Text].
+  - split; [exact Proofs|]. intros k K. apply passage_call; [|exact Text].
     intros own. now apply outside_number.
+Qed.
+
+Lemma reported_path : forall E u j args s P t r,
+  NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None ->
+  completed_path E (Running (run_entry j args) [] s) ->
+  reports (turning E u) (Invoke j args) s P t r ->
+  exists rs, P rs /\ table_path E j args s rs t r.
+Proof.
+  intros * Plain (rs & v & a & Text) Report.
+  destruct (reported_body E u j args s P t r (fun _ _ => True) Plain
+    ltac:(exists rs,v,a; split; [exact Text|exact I]) Report) as (ns & Cost & _ & Run).
+  exists ns. now split.
 Qed.
 
 (* The two event lists allow different operand orders. They preserve

@@ -13,6 +13,7 @@ Print Assumptions NativeUnrTableRegistrationTerms.enter_emplace
   NativeUnrTableRegistrationTerms.zero_body
   NativeUnrTableRegistrationTerms.bound_zero
   NativeUnrTableRegistrationTerms.bound_body_terms
+  NativeUnrTableRegistrationTerms.bound_recorded
   NativeUnrTableRegistrationTerms.bound_complete
   NativeUnrTableRegistrationTerms.before_return
   NativeUnrTableRegistrationTerms.nested_return

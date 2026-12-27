@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTableRegistrationReads.
+Print Assumptions NativeUnrTableRegistrationReads.pop_cursor
+  NativeUnrTableRegistrationReads.read_one
+  NativeUnrTableRegistrationReads.scanned
+  NativeUnrTableRegistrationReads.installed
+  NativeUnrTableRegistrationReads.placed_owner
+  NativeUnrTableRegistrationReads.scan_bounds
+  NativeUnrTableRegistrationReads.take_back
+  NativeUnrTableRegistrationReads.retire_owner
+  NativeUnrTableRegistrationReads.finish_range
+  NativeUnrTableRegistrationReads.finish_bound.
