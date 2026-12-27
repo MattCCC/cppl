@@ -4,4 +4,6 @@ Print Assumptions NativeUnrBufferAccessLambda.lambda_sites
   NativeUnrBufferAccessLambda.captured_locals
   NativeUnrBufferAccessLambda.open_captured
   NativeUnrBufferAccessLambda.lambda_call
+  NativeUnrBufferAccessLambda.sub_parameters
+  NativeUnrBufferAccessLambda.lambda_declared
   NativeUnrBufferAccessLambda.lambda_local.

@@ -144,9 +144,24 @@ Definition local_lambda sc env ps r body g :=
   exists kind recursive qs, Text.lambda_result kernel_names sc r = Some kind /\
     incl qs ps /\ g = Lambda recursive sc kind qs body env.
 
-Lemma lambda_local : forall sc env kind current t x cap ps r body k Q,
+Definition opened_parameters (recursive : bool) ps qs :=
+  if recursive then exists t, ps = Param t "self" :: qs else ps = qs.
+
+Lemma sub_parameters : forall recursive ps qs,
+  opened_parameters recursive ps qs -> incl qs ps.
+Proof.
+  intros [] ps qs Eq.
+  - destruct Eq as [t ->]. intros y H. now right.
+  - change (ps = qs) in Eq. subst ps. apply incl_refl.
+Qed.
+
+Definition declared_lambda sc env ps r body g :=
+  exists kind recursive qs, Text.lambda_result kernel_names sc r = Some kind /\
+    opened_parameters recursive ps qs /\ g = Lambda recursive sc kind qs body env.
+
+Lemma lambda_declared : forall sc env kind current t x cap ps r body k Q,
   W.declared x t (IEq (ELambda cap ps r body)) = true -> known sc env ->
-  (forall g, local_lambda sc env ps r body g -> known sc ((x,LFun g)::env) ->
+  (forall g, declared_lambda sc env ps r body g -> known sc ((x,LFun g)::env) ->
     checked (k ((x,LFun g)::env)) Q) ->
   checked (execute sc kind current env (SDecl t x (IEq (ELambda cap ps r body))) k) Q.
 Proof.
@@ -156,12 +171,25 @@ Proof.
        match goal with args : list cty |- _ => destruct args as [|u [|v rest]] end; discriminate Decl. }
   cbn [Text.exec_stmt]. destruct (Text.lambda_result _ _ _) as [rk|] eqn:Kind;
     [|apply unbound_result, fault_result].
-  assert (Add : forall recursive qs, incl qs ps ->
+  assert (Add : forall recursive qs, opened_parameters recursive ps qs ->
     checked (k ((x,LFun (Lambda recursive sc rk qs body env))::env)) Q).
   { intros rec args Sub. apply Next.
     - exists rk,rec,args. exact (conj Kind (conj Sub eq_refl)).
     - apply locals_cons; [exact Env|exact Decl|exact I]. }
-  destruct ps as [|[u name] qs]; [apply Add, incl_refl|].
-  destruct (String.eqb name "self"); [apply Add; intros y Y; now right|apply Add, incl_refl].
+  destruct ps as [|[u name] qs]; [apply Add; reflexivity|].
+  destruct (String.eqb_spec name "self") as [->|Other].
+  - apply Add. exists u. reflexivity.
+  - apply Add. reflexivity.
+Qed.
+
+Lemma lambda_local : forall sc env kind current t x cap ps r body k Q,
+  W.declared x t (IEq (ELambda cap ps r body)) = true -> known sc env ->
+  (forall g, local_lambda sc env ps r body g -> known sc ((x,LFun g)::env) ->
+    checked (k ((x,LFun g)::env)) Q) ->
+  checked (execute sc kind current env (SDecl t x (IEq (ELambda cap ps r body))) k) Q.
+Proof.
+  intros * Decl Env Next. apply lambda_declared; [exact Decl|exact Env|].
+  intros g (kind' & rec & qs & Result & Form & Eq) Known.
+  apply Next; [exists kind', rec, qs; exact (conj Result (conj (sub_parameters _ _ _ Form) Eq))|exact Known].
 Qed.
 End Calls.
