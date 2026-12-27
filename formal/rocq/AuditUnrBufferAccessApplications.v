@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferAccessApplications.
+Print Assumptions NativeUnrBufferAccessApplications.known_entries
+  NativeUnrBufferAccessApplications.captured_entry
+  NativeUnrBufferAccessApplications.ordinary_indices
+  NativeUnrBufferAccessApplications.supply
+  NativeUnrBufferAccessApplications.free_application
+  NativeUnrBufferAccessApplications.check_object
+  NativeUnrBufferAccessApplications.object_borrow
+  NativeUnrBufferAccessApplications.this_object
+  NativeUnrBufferAccessApplications.method_application.
