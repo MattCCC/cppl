@@ -30,10 +30,12 @@ named premises are available, at their original indices. Each branch adds
 one position, whose second arm proves the negation. The decoder projects
 the selected condition to a matching atom for `gcheck` only when both the
 collection and the index agree. For SCHEMA-011 transport of an exact-size
-parameter at literal or variable indices the driver checks the ordered
-equality of the declared and requested lengths. Each subsequent transport
+parameter the driver checks ordered equality of the declared and requested
+lengths over literals, variables, sums, products and sizes of sequence
+parameters. It checks declared operands against their natural or sequence
+sort without commuting or evaluating the expressions. Each subsequent transport
 starts at the preceding destination. Named, case and guard positions are
-checked separately. Operand identification, typing, other transports and
+checked separately. Operand identification, local binder types, other transports and
 reductions outside the helper fragment still require the native reader.
 It decides a direct Law that concludes the equality of two sequences
 (`sequence_check`): their sizes and their reads below both sizes must be

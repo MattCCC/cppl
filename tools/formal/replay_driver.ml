@@ -321,18 +321,43 @@ let rec read_operand = function
   | Atom _ as atom -> atom
 (* SCHEMA-011. For a direct @Sized parameter the original index is in
    the declaration. Each transport retains the element type and changes
-   the next source index to its own destination. Only compare literal
-   and variable indices here, without performing any reductions. *)
-let direct_index = function
+   the next source index to its own destination. Compare exact ordered
+   arithmetic trees without using a numeric reduction as evidence. *)
+let rec direct_index = function
   | Form [Atom ("ref" | "nat_lit"); _] -> true
+  | Form [Atom ("add" | "mul"); Atom "0"; a; b] -> direct_index a && direct_index b
+  | Form [Atom "size"; Atom "0"; Form [Atom "ref"; _]] -> true
   | _ -> false
 let transport_index context s j =
-  let length = function i when direct_index i && direct_index j -> Some i | _ -> None in
+  (* Local binders are appended past the declaration context. Their
+     types are checked by the native reader. Do not mistake such a
+     slot for a parameter or an index of the sequence's own type. *)
+  let declared slot =
+    let n = nat slot in
+    if not (Big_int_Z.lt_big_int n (Big_int_Z.big_int_of_int (Stdlib.List.length context))) then None
+    else Some (Stdlib.List.nth context (Big_int_Z.int_of_big_int n)) in
+  let rec natural = function
+    | Form [Atom "ref"; slot] ->
+        (match declared slot with
+         | Some (Form [Atom "natural"; Atom "0"]) | None -> ()
+         | Some _ -> raise Misaligned)
+    | Form [Atom "nat_lit"; n] -> ignore (nat n)
+    | Form [Atom "size"; Atom "0"; Form [Atom "ref"; slot]] ->
+        (match declared slot with
+         | Some (Form [Atom "seq"; Atom "0"; _])
+         | Some (Form [Atom "sized"; Atom "0"; _; _]) | None -> ()
+         | Some _ -> raise Misaligned)
+    | Form [Atom ("add" | "mul"); Atom "0"; a; b] -> natural a; natural b
+    | Form (Atom ("sub" | "int_lit" | "toInt" | "add" | "mul" | "ref" | "nat_lit") :: _) -> raise Misaligned
+    | _ -> () in
+  let length i =
+    natural i; natural j;
+    if direct_index i && direct_index j then Some i else None in
   match s with
   | Form [Atom "ref"; slot] ->
-      let n = nat slot in
-      if not (Big_int_Z.lt_big_int n (Big_int_Z.big_int_of_int (Stdlib.List.length context))) then None
-      else (match Stdlib.List.nth context (Big_int_Z.int_of_big_int n) with
+      (match declared slot with
+       | None -> None
+       | Some ty -> match ty with
         | Form [Atom "sized"; Atom "0"; _; i] -> length i
         | Form [Atom "seq"; Atom "0"; _] -> raise Misaligned
         | _ -> None)

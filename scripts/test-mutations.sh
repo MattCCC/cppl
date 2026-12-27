@@ -4257,6 +4257,12 @@ replay-transport-unsized	tools/formal/replay_driver.ml	| Form [Atom "seq"; Atom 
 replay-transport-guard	tools/formal/replay_driver.ml	let bound = number (condition ~equality:true i j) in	let bound = number (condition ~equality:true j i) in	^formal_coq_typed_replay_boundary$
 replay-transport-arm	tools/formal/replay_driver.ml	| "case_witness" -> check ~equality:true path w i j	| "case_witness" -> ()	^formal_coq_typed_replay_boundary$
 replay-transport-proof	tools/formal/replay_driver.ml	| Form [Atom "transport"; Atom "0"; s; j; Form [Atom ("guard_witness" | "case_witness" | "witness"); _]] ->	| Form [Atom "transport"; Atom "0"; s; j; Form [Atom ("case_witness" | "witness"); _]] ->	^formal_coq_typed_replay_boundary$
+replay-index-structure	tools/formal/replay_driver.ml	-> direct_index a && direct_index b	-> false	^formal_coq_typed_replay_boundary$
+replay-index-origin	tools/formal/replay_driver.ml	natural i; natural j;	natural j;	^formal_coq_typed_replay_boundary$
+replay-index-target	tools/formal/replay_driver.ml	natural i; natural j;	natural i;	^formal_coq_typed_replay_boundary$
+replay-index-size	tools/formal/replay_driver.ml	| Form [Atom "size"; Atom "0"; Form [Atom "ref"; _]] -> true	| Form [Atom "size"; Atom "0"; Form [Atom "ref"; _]] -> false	^formal_coq_typed_replay_boundary$
+replay-index-factor	tools/formal/replay_driver.ml	-> natural a; natural b	-> natural a	^formal_coq_typed_replay_boundary$
+replay-index-carrier	tools/formal/replay_driver.ml	| Some (Form [Atom "sized"; Atom "0"; _; _]) | None -> ()	| Some (Form [Atom "sized"; Atom "0"; _; _]) | Some (Form [Atom "natural"; Atom "0"]) | None -> ()	^formal_coq_typed_replay_boundary$
 replay-guard-row	tools/formal/replay_driver.ml	Form [Atom "guard_witness"; w]] when ready s i ->	Form [Atom "guard_witness"; w]] when ready s i && not (guarded s || guarded i) ->	^formal_coq_typed_replay_boundary$
 replay-guard-inner	tools/formal/replay_driver.ml	| Form (Atom _ :: Atom _ :: children) -> scope children	| Form (Atom _ :: Atom _ :: _ :: _) -> GTop	^formal_coq_typed_replay_boundary$
 replay-terminal-term	tools/formal/replay_driver.ml	when Stdlib.List.mem tag collection_terms -> true	when Stdlib.List.mem tag [] -> true	^formal_coq_typed_replay_boundary$
