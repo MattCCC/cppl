@@ -21,7 +21,7 @@ From CppL Require Linear Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLi
   NativeUnrBufferJoin NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferClient
   NativeCxxOperands NativeUnrMarks NativeUnrRun NativeUnrRunWithin NativeUnrSource NativeUnrTableDispatch
   NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
-  NativeCxxInteger NativeCxxMaps NativeUnrTableBound.
+  NativeCxxInteger NativeCxxMaps NativeUnrTableBound NativeKernelSubtractDiagnostic.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse NativeUnrTablePathFind
   NativeUnrTablePathMove NativeUnrTablePathEmplace.
 Import ListNotations.
@@ -145,8 +145,107 @@ Proof.
     (conj (incl_tran Vars Vars') (incl_tran Divs Divs')))).
 Qed.
 
+(* fail(std::string) takes the text by value and moves it into the
+   diagnostic. Only the original text request can raise here. *)
+Local Ltac start_command :=
+  lazymatch goal with |- passage _ _ (Running ?cmd _ _) _ =>
+    let c := eval hnf in cmd in change cmd with c end.
+Local Ltac advance :=
+  refine (pass_control _ _ _ _ _ _ _ _);
+    [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity|].
+
+Definition malformed_reply msg := RVal (VUnexpected (NativeKernelSubtractDiagnostic.malformed msg)).
+
+Lemma report_reply : forall E msg M n K fail,
+  passage E [] (Running (Invoke 426 [RVal (VStr msg)] fail) K (State M n))
+    (Running (fail (malformed_reply msg)) K (State M (S n))).
+Proof.
+  intros *. apply pass_invoke; [reflexivity|].
+  let decl := eval vm_compute in (kernel_function 426) in
+  let code := match decl with Some ?f => f end in
+  assert (Decl : kernel_function 426 = Some code) by (vm_compute; reflexivity);
+  pose proof (NativeUnrRunWithin.entered_function _ _ 0%N [RVal (VStr msg)] Decl) as Entry;
+  cbn [NativeUnrMarks.variant] in Entry; rewrite Entry; clear Entry Decl.
+  start_command. apply pass_begin. start_command.
+  eapply pass_load;
+    [cbn [born memory next]; exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+  start_command. eapply pass_write;
+    [cbn [born memory next root at_cell]; exact (NativeCxxLogic.fetch_here _ _ _ [] _)
+    |reflexivity|cbn [born memory next]; eapply NativeCxxLogic.assign_here; reflexivity|].
+  start_command. cbn [born memory next]. apply pass_leave. advance. apply resting.
+Qed.
+
+Definition diagnostic msg fail :=
+  Acquire [Text (String.length msg)] (Invoke 426 [RVal (VStr msg)] fail).
+
+Definition diagnostic_result E n msg : ending rv :=
+  match serve E n 0 [Text (String.length msg)] with
+  | Some err => Thrown err
+  | None => Normal (malformed_reply msg)
+  end.
+
+Definition diagnostic_cost (n : nat) msg := [(n,0,[Text (String.length msg)])].
+Definition diagnostic_clock E n msg :=
+  match serve E n 0 [Text (String.length msg)] with Some _ => S n | None => S (S n) end.
+
+Lemma report_passage : forall E msg M n K fail,
+  passage E (diagnostic_cost n msg) (Running (diagnostic msg fail) K (State M n))
+    (ends fail K (State M (diagnostic_clock E n msg)) (diagnostic_result E n msg)).
+Proof.
+  intros. unfold diagnostic, diagnostic_cost, diagnostic_clock, diagnostic_result.
+  apply pass_acquire. cbn [next]. destruct (serve E n 0 _); [apply resting|apply report_reply].
+Qed.
+
+Definition delivered i origin msg :=
+  exists plan history sigma own h K M n fail es events final,
+    let code := diagnostic msg fail in
+    let start := at_host i sigma own h code K in
+    let entry := (sigma,Running code K (State M n)) in
+    let r := diagnostic_result (actual i) n msg in
+    let out := response_point (actual i) sigma own final fail K r 0 in
+    let N := State M (diagnostic_clock (actual i) n msg) in
+    let dst := (sigma,ends fail K N r) in
+    through_call i origin (table_reply i plan) history entry /\ client_at i start entry /\
+    requests es = diagnostic_cost n msg /\ requests events = diagnostic_cost n msg /\
+    host_walk start events out /\
+    through_call i origin (table_reply i plan) (history ++ es) dst /\
+    client_at i out dst.
+
+Lemma deliver : forall i origin plan history sigma own h K M n fail msg,
+  let code := diagnostic msg fail in
+  let entry := (sigma,Running code K (State M n)) in
+  through_call i origin (table_reply i plan) history entry ->
+  client_at i (at_host i sigma own h code K) entry ->
+  delivered i origin msg.
+Proof.
+  intros * Path At.
+  destruct (client_progress i origin history plan sigma own h code K M n fail K
+    (State M (diagnostic_clock (actual i) n msg)) (diagnostic_result (actual i) n msg)
+    (diagnostic_cost n msg) Path At (report_passage _ _ _ _ _ _)) as (es & events & final & Back).
+  exists plan,history,sigma,own,h,K,M,n,fail,es,events,final. exact (conj Path (conj At Back)).
+Qed.
+
+Definition ended_early i origin :=
+  (exists plan history sigma own h K s e,
+     let target := (sigma,Unwound e K s) in
+     through_call i origin (table_reply i plan) history target /\
+     client_at i (actual i,(sigma,NativeUnrBufferHost.PUnwound e K own h)) target) \/
+  delivered i origin exhausted.
+
+Lemma finish_exit : forall i origin, client_exit i origin -> ended_early i origin.
+Proof.
+  intros * [Thrown|(plan & es & sigma & K & [M n] & fail & own & h & Run & At)]; [now left|].
+  right. exact (deliver i origin plan es sigma own h K M n fail exhausted Run At).
+Qed.
+
+Lemma finish_full : forall i origin, full_at i origin -> delivered i origin full_message.
+Proof.
+  intros * (plan & es & sigma & own & h & K & M & n & fail & Run & At).
+  exact (deliver i origin plan es sigma own h K M n fail full_message Run At).
+Qed.
+
 Definition ends_lookup i origin a pending m slot gen vt cq gq t :=
-  client_exit i origin \/ full_at i origin \/
+  ended_early i origin \/ delivered i origin full_message \/
   exists D' m' vt' t',
     extends_tables m vt t m' vt' t' /\
     registration_pair i origin a pending D' m' slot gen vt' /\
@@ -226,7 +325,7 @@ Proof.
   eapply preserve_end; [exact Growth|].
   destruct (nested_level _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ OK X Y Small At)
     as [Early|[Hit|(t' & pos & Added & Lookup)]].
-  { now left. }
+  { left. now apply finish_exit. }
   { apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _). now left. }
   pose proof (extend_division m' vt' _ _ _ _ Added) as Next.
   eapply preserve_end; [exact Next|].
@@ -234,18 +333,18 @@ Proof.
   { destruct Budget as (names & Rows & Good & _).
     exists (map key_of names). split; [rewrite Rows; apply NativeKernelLinearValues.var_rows_keys|exact Good]. }
   destruct (reach_test i origin a pending D' m' slot gen vt' cq gq t' w s x y r C op part
-    (fun _ flag => TReturn flag) [] Keys Fits Lookup) as [Early|Test]; [now left|].
+    (fun _ flag => TReturn flag) [] Keys Fits Lookup) as [Early|Test]; [left; now apply finish_exit|].
   destruct (after_test i origin a pending D' m' slot gen vt' cq gq t' w s x y r C op part
     (fun _ flag => TReturn flag) [] (proj2 Fits) Test)
     as [Early|[Full|[Found|(remaining & Debit & Entry)]]].
-  { now left. }
-  { right. now left. }
+  { left. now apply finish_exit. }
+  { right. left. now apply finish_full. }
   { apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _). right. split; [eapply follow_hit; exact Found|].
     destruct Budget as (names & Rows & _). now exists names. }
   assert (Credit : variable_budget vt' (S remaining)).
   { exact (advance_budget _ _ _ _ 0 0 vt' r (S remaining) Budget Fits (or_introl eq_refl) ltac:(lia)). }
   destruct (move_return i origin a pending D' m' slot gen vt' cq gq t' w s x y remaining
-    C op part resume stack Credit Fits Entry) as [Early|Moved]; [now left|].
+    C op part resume stack Credit Fits Entry) as [Early|Moved]; [left; now apply finish_exit|].
   exact (IH remaining ltac:(lia) D' m' vt' t' ltac:(lia) Moved).
 Qed.
 
@@ -272,8 +371,8 @@ Proof.
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ds L G St
     C action part resume stack Builder Table Key Index Fit OK X Y Response)
     as [Early|[Full|(D' & m' & vt' & _ & Change & Done)]].
-  { now left. }
-  { right. now left. }
+  { left. now apply finish_exit. }
+  { right. left. now apply finish_full. }
   assert (Growth : extends_tables m vt tree m' vt' tree).
   { apply (extend_variable m vt tree m' vt' (enc_typed w s u,V_index ix)).
     destruct Change as [(_ & Same)|Fresh]; [now left|now right]. }
@@ -324,24 +423,28 @@ Proof.
   exists (combine_turns entry before after). eapply join_same; eassumption.
 Qed.
 
+Lemma delivered_prefix : forall i start head before entry msg,
+  through_call i start (table_reply i before) head entry ->
+  delivered i entry msg -> delivered i start msg.
+Proof.
+  intros * Prefix (plan & history & sigma & own & h & K & M & n & fail & es & events & final & Run & At & _).
+  destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
+    as [next_plan Joined].
+  exact (deliver i start next_plan (head ++ history) sigma own h K M n fail msg Joined At).
+Qed.
+
 Lemma lookup_prefix : forall i start head before entry a pending m slot gen vt cq gq t,
   through_call i start (table_reply i before) head entry ->
   ends_lookup i entry a pending m slot gen vt cq gq t ->
   ends_lookup i start a pending m slot gen vt cq gq t.
 Proof.
   intros * Prefix [Early|[Full|(D' & m' & vt' & t' & Ext & _ & Found)]].
-  - left. destruct Early as [(plan & es & sigma & own & h & K & s & e & Run & Seen)|
-      (plan & es & sigma & K & s & fail & own & h & Run & At)].
+  - left. destruct Early as [(plan & es & sigma & own & h & K & s & e & Run & Seen)|Limit].
     + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
         as [next_plan Joined].
-      eapply client_thrown; [exact Joined|exact Seen].
-    + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
-        as [next_plan Joined].
-      right. exists next_plan,(head ++ es),sigma,K,s,fail,own,h. exact (conj Joined At).
-  - destruct Full as (plan & history & sigma & own & h & K & M & c & fail & Run & At).
-    destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
-      as [next_plan Joined].
-    right. left. exists next_plan,(head ++ history),sigma,own,h,K,M,c,fail. exact (conj Joined At).
+      left. exists next_plan,(head ++ es),sigma,own,h,K,s,e. exact (conj Joined Seen).
+    + right. eapply delivered_prefix; eassumption.
+  - right. left. eapply delivered_prefix; eassumption.
   - eapply preserve_end; [exact Ext|]. apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _).
     destruct Found as [(plan & history & sigma & own & h & k & K & M & f & p & n & dt & g & A &
         B & method & j & rest & (Run & Current) & L & value & fuel & N & es & events & final &

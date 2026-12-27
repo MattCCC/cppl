@@ -4,6 +4,11 @@ Print Assumptions NativeUnrTablePathRepeat.recursive_tail
   NativeUnrTablePathRepeat.keep_insert
   NativeUnrTablePathRepeat.extend_variable
   NativeUnrTablePathRepeat.extend_again
+  NativeUnrTablePathRepeat.report_reply
+  NativeUnrTablePathRepeat.report_passage
+  NativeUnrTablePathRepeat.deliver
+  NativeUnrTablePathRepeat.finish_exit
+  NativeUnrTablePathRepeat.finish_full
   NativeUnrTablePathRepeat.preserve_end
   NativeUnrTablePathRepeat.running_pair
   NativeUnrTablePathRepeat.finish_lookup
@@ -12,6 +17,7 @@ Print Assumptions NativeUnrTablePathRepeat.recursive_tail
   NativeUnrTablePathRepeat.registration_complete
   NativeUnrTablePathRepeat.join_same
   NativeUnrTablePathRepeat.join_choices
+  NativeUnrTablePathRepeat.delivered_prefix
   NativeUnrTablePathRepeat.lookup_prefix
   NativeUnrTablePathRepeat.first_lookup_complete
   NativeUnrTablePathRepeat.next_lookup_complete.
