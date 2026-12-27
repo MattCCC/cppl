@@ -217,7 +217,7 @@ Definition self_call e :=
 Definition self_initializer sc t rhs :=
   negb (is_reference t) && NativeUnrBufferDecl.fixed_type t &&
   match resolved kernel_names sc t, rhs with
-  | Some (ROpt _), INone => true
+  | Some (ROpt _), INone | Some (RMap _ _ _), INone => true
   | Some RAny, IEq e => self_call e
   | _, _ => false end.
 
@@ -314,6 +314,9 @@ Proof.
   rewrite (NativeUnrBufferDecl.local_fixed _ _ _ Fixed) in Kind. rewrite Kind in Init.
   destruct u; try discriminate Init; destruct rhs; try discriminate Init.
   - apply done_result. split; [intros z [<-|[]]; exact I|reflexivity].
+  - apply done_result. split.
+    + intros z [<-|Empty]; [exact I|contradiction].
+    + reflexivity.
   - cbn [Text.init_value]. eapply bind_result; [apply Call; [reflexivity|exact Init]|exact auto_self].
 Qed.
 End Initializing.

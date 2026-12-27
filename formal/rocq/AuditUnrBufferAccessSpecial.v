@@ -11,6 +11,7 @@ Print Assumptions NativeUnrBufferAccessSpecial.indexed_sites
   NativeUnrBufferAccessSpecial.exact_iterator
   NativeUnrBufferAccessSpecial.compared_iterator
   NativeUnrBufferAccessSpecial.writable_indexed
+  NativeUnrBufferAccessSpecial.indexed_cell
   NativeUnrBufferAccessSpecial.indexed_operand
   NativeUnrBufferAccessSpecial.bind_operands
   NativeUnrBufferAccessSpecial.natural_iterator

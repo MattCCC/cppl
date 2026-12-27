@@ -221,22 +221,37 @@ Local Abbreviation writes := (write_place i a).
 Local Abbreviation checked := (bound_result i a n).
 Local Abbreviation target := (fun r => gives r /\ write_target i a r).
 
+Lemma indexed_cell : forall b sc env x key, Trace.linear i z path ->
+  self_birth z path b -> writes (at_cell b) -> binding_at env x (at_cell b) ->
+  String.eqb x "std::is_same_v" = false ->
+  Text.object_class marks sc env (EId x []) = None ->
+  comparisons i a n -> runs (evaluate sc env key) gives ->
+  runs (evaluate sc env (EIndex (EId x []) key)) target.
+Proof.
+  intros * Linear Birth Place Bind Name Plain Calls Key.
+  cbn [Text.eval]. rewrite Plain.
+  change (runs (L.sequel (evaluate sc env (EId x [])) (fun r =>
+    L.sequel (evaluate sc env key) (fun j =>
+      Text.table_call marks (table_here marks sc (EId x [])) Subscripts r [j]
+        (Text.index_any kernel_layout (functors kernel_tables) r j)))) target).
+  rewrite (eval_bound sc env x _ Name Bind).
+  change (runs (L.sequel (evaluate sc env key) (fun j =>
+    Text.table_call marks (table_here marks sc (EId x [])) Subscripts (RLoc (at_cell b)) [j]
+      (Text.index_any kernel_layout (functors kernel_tables) (RLoc (at_cell b)) j))) target).
+  eapply bind_result; [exact Key|]. intros j Good.
+  apply table_choice; [|intros; reflexivity].
+  apply writable_indexed; [exact Place|exact Good|exact Calls|].
+  exact (self_load z path i a n b Linear Birth Place).
+Qed.
+
 Theorem indexed_operand : forall b sc env key, Trace.linear i z path ->
   self_birth z path b -> writes (at_cell b) -> binding_at env "operands" (at_cell b) ->
   comparisons i a n -> runs (evaluate sc env key) gives ->
   runs (evaluate sc env (EIndex Sw.object key)) target.
 Proof.
   intros * Linear Birth Place Bind Calls Key.
-  destruct (ordinary_operands sc env) as [Plain Untabled].
-  unfold Sw.object. cbn [Text.eval]. rewrite Plain,Untabled.
-  change (runs (L.sequel (evaluate sc env (EId "operands" [])) (fun r =>
-    L.sequel (evaluate sc env key) (Text.index_any kernel_layout (functors kernel_tables) r))) target).
-  rewrite (eval_bound sc env "operands" _ eq_refl Bind).
-  change (runs (L.sequel (evaluate sc env key)
-    (Text.index_any kernel_layout (functors kernel_tables) (RLoc (at_cell b)))) target).
-  eapply bind_result; [exact Key|]. intros j Good.
-  apply writable_indexed; [exact Place|exact Good|exact Calls|].
-  exact (self_load z path i a n b Linear Birth Place).
+  exact (indexed_cell b sc env "operands" key Linear Birth Place Bind eq_refl
+    (proj1 (ordinary_operands sc env)) Calls Key).
 Qed.
 
 Theorem bind_operands : forall B f code env r (body : links -> L.prog B) Q,
