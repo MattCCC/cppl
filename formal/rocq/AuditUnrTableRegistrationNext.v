@@ -1,0 +1,18 @@
+From CppL Require NativeUnrTableRegistrationNext.
+Print Assumptions NativeUnrTableRegistrationNext.selected_result
+  NativeUnrTableRegistrationNext.assign_outer
+  NativeUnrTableRegistrationNext.record_allocated
+  NativeUnrTableRegistrationNext.record_updated
+  NativeUnrTableRegistrationNext.record_return
+  NativeUnrTableRegistrationNext.variable_sibling
+  NativeUnrTableRegistrationNext.division_spares
+  NativeUnrTableRegistrationNext.bound_spares
+  NativeUnrTableRegistrationNext.thrown_before
+  NativeUnrTableRegistrationNext.use_pair
+  NativeUnrTableRegistrationNext.bound_normal
+  NativeUnrTableRegistrationNext.insertion_pair
+  NativeUnrTableRegistrationNext.carry_copy
+  NativeUnrTableRegistrationNext.carry_response
+  NativeUnrTableRegistrationNext.next_pair
+  NativeUnrTableRegistrationNext.recorded_before
+  NativeUnrTableRegistrationNext.first_pair.
