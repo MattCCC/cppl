@@ -1614,6 +1614,7 @@ typed-law-whole-second	compiler/artifact/src/evidence_relations.cpp	read(y, b, r
 typed-law-whole-map	compiler/artifact/src/evidence_relations.cpp	type.tag == "map" && !values	type.tag == "set" && !values	^unit_evidence_test$
 typed-law-whole-common-keys	compiler/artifact/src/evidence_relations.cpp	(sequence || type.tag == "map") && point.tag == "imp"	sequence && point.tag == "imp"	^e2e_math_map_algebra$
 typed-law-whole-key-subset	compiler/artifact/src/evidence_relations.cpp	if (!below(point.parts[0]) ||	if ((sequence && !below(point.parts[0])) ||	^e2e_math_map_algebra$
+typed-law-branch-project-right	compiler/driver/src/math_typed.cpp	if (auto right = lookup(*either->right, depth + 1, false))	if (auto right = lookup(*either->left, depth + 1, false))	^e2e_math_map_algebra$
 typed-law-whole-proof	compiler/artifact/src/evidence_relations.cpp	result = both(std::move(result), *values)	result = *values	^unit_evidence_test$
 typed-law-whole-length	compiler/artifact/src/evidence_relations.cpp	if (type.tag == "sized")	if (type.tag == "sized" || type.tag == "seq")	^e2e_typed_laws$
 typed-law-whole-bounds	compiler/artifact/src/evidence_relations.cpp	auto length = path(N{"size", 0, {a}}, N{"size", 0, {b}})	auto length = path(N{"size", 0, {a}}, N{"size", 0, {a}})	^e2e_typed_laws$
