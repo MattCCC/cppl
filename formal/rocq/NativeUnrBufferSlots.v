@@ -15,6 +15,41 @@ Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
 
+(* Trace the size of a field through a write. Replacing a descendant
+   preserves the size. Replacing an ancestor exposes the projected
+   payload of the write, including the canonical pair for a map row. *)
+Definition field_size (f : sym) prefix v m :=
+  exists x, path_get (prefix ++ [PField f]) v = Some x /\ size_of x = Some m.
+
+Definition supplies_size f prefix route w m :=
+  (route = prefix ++ [PField f] /\ size_of w = Some m) \/
+  exists rest, prefix = route ++ rest /\ field_size f rest (path_written route w) m.
+
+Theorem field_size_source : forall f prefix route w v u m,
+  path_set route w v = Some u -> field_size f prefix u m ->
+  field_size f prefix v m \/ supplies_size f prefix route w m.
+Proof.
+  intros f prefix route w v u m Put [y [Get Size]].
+  set (q := prefix ++ [PField f]) in *.
+  destruct (divergent route q) eqn:D.
+  { rewrite (path_write_frame _ _ _ _ Put _ D) in Get. left. now exists y. }
+  destruct (NativeUnrContexts.one_within _ _ D) as [[rest Sub]|[rest Sub]].
+  - rewrite Sub, (descendant_observation _ _ _ _ rest Put) in Get. right.
+    destruct rest as [|st tail _] using rev_ind.
+    + rewrite app_nil_r in Sub. rewrite <- Sub in Get. unfold q in Get.
+      rewrite leaf_written in Get. injection Get as <-. left. now split.
+    + unfold q in Sub. rewrite app_assoc in Sub. apply app_inj_tail in Sub as [Eq <-].
+      right. exists tail. split; [exact Eq|]. now exists y.
+  - rewrite Sub, NativeKernelDefine.path_set_app in Put.
+    destruct (path_get q v) as [x|] eqn:Read; [|discriminate].
+    destruct (path_set rest w x) as [z|] eqn:At; [|discriminate].
+    unfold q in Get, Put. rewrite (path_write_last _ _ _ _ _ Put) in Get.
+    injection Get as <-. destruct rest as [|st tail].
+    + injection At as <-. rewrite app_nil_r in Sub. right. left. now split.
+    + apply path_write_parts in At as (a & b & _ & _ & SetAt).
+      rewrite (size_after_part _ _ _ _ SetAt) in Size. left. now exists x.
+Qed.
+
 Section Links.
 Context {policy : link_policy}.
 
@@ -38,25 +73,12 @@ Theorem count_overlap : forall i W route w v u,
   forall q y, path_get q u = Some y ->
     (forall x, path_get q v = Some x -> leaf_count i q x) -> leaf_count i q y.
 Proof.
-  intros i W route w v u Put Good Leaf q y Get Old prefix Last.
-  destruct (divergent route q) eqn:D.
-  { rewrite (path_write_frame _ _ _ _ Put _ D) in Get. exact (Old _ Get prefix Last). }
-  destruct (NativeUnrContexts.one_within _ _ D) as [[rest Sub]|[rest Sub]].
-  - rewrite Sub, (descendant_observation _ _ _ _ rest Put) in Get.
-    rewrite Sub in Last. destruct rest as [|st tail _] using rev_ind.
-    + rewrite app_nil_r in Last. rewrite Last, leaf_written in Get.
-      injection Get as <-. exact (Leaf _ Last).
-    + rewrite app_assoc in Last. apply app_inj_tail in Last as [_ ->].
-      exact (valid_leaf _ _ _ _ _ (valid_written _ _ route _ Good) Get).
-  - rewrite Sub, NativeKernelDefine.path_set_app in Put.
-    destruct (path_get q v) as [x|] eqn:Read; [|discriminate].
-    destruct (path_set rest w x) as [z|] eqn:At; [|discriminate].
-    rewrite Last in Get, Put. rewrite (path_write_last _ _ _ _ _ Put) in Get.
-    injection Get as <-. destruct rest as [|st tail].
-    + injection At as <-. rewrite app_nil_r, Last in Sub. exact (Leaf _ Sub).
-    + apply path_write_parts in At as (a & b & _ & _ & SetAt).
-      intros m Size. rewrite (size_after_part _ _ _ _ SetAt) in Size.
-      exact (Old _ eq_refl prefix Last m Size).
+  intros i W route w v u Put Good Leaf q y Get Old prefix Last m Size.
+  subst q. destruct (field_size_source F_facts prefix _ _ _ _ m Put
+      (ex_intro _ y (conj Get Size))) as [(x & Before & Count)|[[Eq Count]|(rest & _ & z & At & Count)]].
+  - exact (Old x Before prefix eq_refl m Count).
+  - exact (Leaf prefix Eq m Count).
+  - exact (valid_leaf _ _ _ _ _ (valid_written _ _ route _ Good) At m Count).
 Qed.
 
 Definition boundary i := on_inputs i (leaf_count i).

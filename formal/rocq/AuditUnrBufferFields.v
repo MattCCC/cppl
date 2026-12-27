@@ -1,0 +1,12 @@
+From CppL Require NativeUnrBufferFields.
+Print Assumptions NativeUnrBufferFields.trace_advance.
+Print Assumptions NativeUnrBufferFields.trace_write.
+Print Assumptions NativeUnrBufferFields.trace_inputs.
+Print Assumptions NativeUnrBufferFields.fresh_field.
+Print Assumptions NativeUnrBufferFields.sourced_field.
+Print Assumptions NativeUnrBufferFields.initial_sizes.
+Print Assumptions NativeUnrBufferFields.adequate_room.
+Print Assumptions NativeUnrBufferFields.field_split.
+Print Assumptions NativeUnrBufferFields.unbacked_source.
+Print Assumptions NativeUnrBufferFields.reserve_targets.
+Print Assumptions NativeUnrBufferFields.stays_sources.
