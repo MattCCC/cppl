@@ -113,6 +113,30 @@ Proof.
     split; [exact (proj1 Good)|]. exists k. exact Ret.
 Qed.
 
+Lemma reference_path : forall (P : config -> Prop) s cl fs r k K (body : place -> L.prog rv),
+  (forall x e y, (match x with Running (Invoke _ _ _) _ _ => False | _ => True end) ->
+    (forall E pick, NativeUnrMachine.step E enter open pick x = Some (e,y)) -> P y -> P x) ->
+  below (next s) (memory s) -> argument_is s (VObj cl fs) r -> retiring k K ->
+  (let '(t,p) := install s r in
+   forall h H, retiring h H -> below (next t) (memory t) -> extends (memory s) (memory t) ->
+   fetch (memory t) p = Some (VObj cl fs) -> P (Running (body p h) H t)) ->
+  P (Running (L.bind_reference kernel_layout (RClass cl) r body k) K s).
+Proof.
+  intros * Back B A Ret Next. pose proof (installed _ _ _ B A) as Bound.
+  destruct r as [v|p|p]; cbn [install] in Bound, Next; destruct Bound as (_ & B' & Ext & Read).
+  - specialize (A 0). injection A as ->.
+    change (P (Running (L.initialize kernel_layout (RClass cl) (VObj cl fs)
+      (fun w => L.with_cell w body k)) K s)).
+    unfold L.initialize, L.given. cbn [coerce conversion_depth has_type]. rewrite Pos.eqb_refl.
+    eapply Back; [exact I|intros; reflexivity|]. apply Next; [exact (Temporary _ _ _ Ret)|assumption..].
+  - cbn [L.bind_reference]. unfold L.sequel, L.peek.
+    eapply Back; [exact I|intros; cbn [NativeUnrMachine.step perform]; rewrite Read; reflexivity|].
+    cbn [has_type]. rewrite Pos.eqb_refl. apply Next; assumption.
+  - cbn [L.bind_reference]. unfold L.sequel, L.peek.
+    eapply Back; [exact I|intros; cbn [NativeUnrMachine.step perform]; rewrite Read; reflexivity|].
+    cbn [has_type]. rewrite Pos.eqb_refl. apply Next; assumption.
+Qed.
+
 Lemma bound_reference : forall E s cl fs r k K (body : place -> L.prog rv) M,
   below (next s) (memory s) -> argument_is s (VObj cl fs) r -> retiring k K ->
   (let '(t,p) := install s r in
@@ -120,19 +144,9 @@ Lemma bound_reference : forall E s cl fs r k K (body : place -> L.prog rv) M,
    fetch (memory t) p = Some (VObj cl fs) -> reaches_exit E M (Running (body p h) H t)) ->
   reaches_exit E M (Running (L.bind_reference kernel_layout (RClass cl) r body k) K s).
 Proof.
-  intros * B A Ret Next. pose proof (installed _ _ _ B A) as Bound.
-  destruct r as [v|p|p]; cbn [install] in Bound, Next; destruct Bound as (_ & B' & Ext & Read).
-  - specialize (A 0). injection A as ->.
-    change (reaches_exit E M (Running (L.initialize kernel_layout (RClass cl) (VObj cl fs)
-      (fun w => L.with_cell w body k)) K s)).
-    unfold L.initialize, L.given. cbn [coerce conversion_depth has_type]. rewrite Pos.eqb_refl.
-    eapply forward_exit; [intros; reflexivity|]. apply Next; [exact (Temporary _ _ _ Ret)|assumption..].
-  - cbn [L.bind_reference]. unfold L.sequel, L.peek.
-    eapply forward_exit; [intros; cbn [step perform]; rewrite Read; reflexivity|].
-    cbn [has_type]. rewrite Pos.eqb_refl. apply Next; assumption.
-  - cbn [L.bind_reference]. unfold L.sequel, L.peek.
-    eapply forward_exit; [intros; cbn [step perform]; rewrite Read; reflexivity|].
-    cbn [has_type]. rewrite Pos.eqb_refl. apply Next; assumption.
+  intros * B A Ret Next.
+  refine (reference_path (reaches_exit E M) _ _ _ _ _ _ _ _ B A Ret Next).
+  intros x e y _ Run. exact (forward_exit E M x e y (Run E)).
 Qed.
 
 Lemma read_object : forall s p tag fs, fetch (memory s) p = Some (VObj tag fs) ->

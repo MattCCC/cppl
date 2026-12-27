@@ -1,0 +1,13 @@
+From CppL Require NativeUnrBufferPublicOperand.
+Print Assumptions NativeUnrBufferPublicOperand.public_partition
+  NativeUnrBufferPublicOperand.static
+  NativeUnrBufferPublicOperand.plain_text
+  NativeUnrBufferPublicOperand.plain_run
+  NativeUnrBufferPublicOperand.kept_sequence
+  NativeUnrBufferPublicOperand.public_operand
+  NativeUnrBufferPublicOperand.public_branch
+  NativeUnrBufferPublicOperand.public_buffer
+  NativeUnrBufferPublicOperand.first_step
+  NativeUnrBufferPublicOperand.buffer_sequence
+  NativeUnrBufferPublicOperand.public_sequence
+  NativeUnrBufferPublicOperand.public_result.

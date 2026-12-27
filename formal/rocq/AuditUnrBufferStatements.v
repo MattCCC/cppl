@@ -29,3 +29,4 @@ Print Assumptions NativeUnrBufferStatements.preparing_point.
 Print Assumptions NativeUnrBufferStatements.preparing_value.
 Print Assumptions NativeUnrBufferStatements.preparing_arrow.
 Print Assumptions NativeUnrBufferStatements.preparing_measure.
+Print Assumptions NativeUnrBufferStatements.body_with_test.

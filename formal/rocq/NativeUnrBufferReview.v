@@ -3,7 +3,8 @@
    captures its outer environment. The self link is added only at entry. *)
 From Stdlib Require Import List String Bool ZArith.
 From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxMachine
-  NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks.
+  NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks NativeKernelEncoding.
+From CppL Require NativeUnrSource.
 From CppL Require NativeUnrRun NativeCxxAllocationProgram.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -14,29 +15,79 @@ Class inspection := { inspect_bodies : bool }.
 #[global] Instance stack_only : inspection | 100 := {| inspect_bodies := false |}.
 Definition with_closures : inspection := {| inspect_bodies := true |}.
 
+(* A recursive check reads evidence from a fact or follows the node
+   pointer of a rule. The public entry supplies proof itself. Record the
+   fifth operand even when other operands run first. *)
+Definition argument_name (x : string) :=
+  negb (String.eqb x "std::is_same_v") &&
+  negb (existsb (fun row => String.eqb x (snd row)) (tb_iterators (mk_tables marks))) &&
+  negb (existsb (fun row => existsb (fun f => String.eqb x (fld_name f))
+    (cls_fields (snd row))) (FMapPositive.PositiveMap.elements (nm_classes kernel_names))).
+
+Definition argument_form e :=
+  match e with
+  | EUn UDeref (EMember (EId x []) f) => String.eqb x "fact" && String.eqb f "evidence"
+  | EUn UDeref (EArrow (EId x []) f) =>
+      argument_name x && negb (NativeCxxParser.member_of f (reference_fields kernel_tables)) &&
+      match intern kernel_names f with Some _ => true | None => false end
+  | _ => false end.
+
+Definition argument_list es :=
+  match es with [_;_;_;_;e;_;_] => argument_form e | _ => false end.
+
+Definition evaluated sc env :=
+  NativeUnrSource.eval kernel_names kernel_global kernel_layout kernel_tables marks sc env.
+Definition source_binding env x p := exists t, assoc x env = Some (LObj t p) \/ assoc x env = Some (LRef t p).
+Definition source_named env e :=
+  match e with
+  | EUn UDeref (EMember (EId x []) _) | EUn UDeref (EArrow (EId x []) _) =>
+      exists p, source_binding env x p
+  | _ => False end.
+Definition source_box env e M b :=
+  match e with
+  | EUn UDeref (EMember (EId x []) _) =>
+      exists p, source_binding env x p /\ b = NativeCxxValue.member p F_evidence
+  | EUn UDeref (EArrow (EId x []) f) =>
+      exists a p g, source_binding env x a /\ fetch M a = Some (VPtr (Some p)) /\
+        intern kernel_names f = Some g /\ b = NativeCxxValue.member p g
+  | _ => False end.
+Definition opens_box M b r :=
+  forall v, fetch M b = Some (box v) ->
+    exists cl, lookup (root b) M = Some cl /\
+      r = RLoc (extend (generation cl) (NativeCxxValue.member b F_own) POwn).
+Definition operand_origin (seen : config -> Prop) env sc e r :=
+  source_named env e /\ exists K s h, seen (Running (evaluated sc env e h) K s) /\
+    forall b, source_box env e (memory s) b -> opens_box (memory s) b r.
+Definition source_argument (seen : config -> Prop) (public : rv -> Prop) args :=
+  List.length args = 7 -> forall r, nth_error args 4 = Some r ->
+    public r \/ exists sc env e, argument_form e = true /\ operand_origin seen env sc e r.
+
 (* The definition entry can be checked with a smaller set of calls.
    The two original inspections retain every entry. *)
-Inductive traversal := Inspect (r : inspection) | WithoutCheck | SelectProof (allowed_proof : place -> Prop).
+Inductive traversal := Inspect (r : inspection) | WithoutCheck | SelectProof (allowed_proof : place -> Prop)
+  | TraceArguments (seen : config -> Prop) (public : rv -> Prop).
 Definition WithoutPairs := SelectProof (fun _ => True).
 Existing Class traversal.
 Coercion Inspect : inspection >-> traversal.
 #[global] Instance usual {r : inspection} : traversal | 100 := Inspect r.
 
 Definition inspect_code {review : traversal} :=
-  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ => true end.
+  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ | TraceArguments _ _ => true end.
 Definition all_entries {review : traversal} :=
-  match review with Inspect _ | SelectProof _ => true | WithoutCheck => false end.
+  match review with Inspect _ | SelectProof _ | TraceArguments _ _ => true | WithoutCheck => false end.
 
 Definition outside_check j := negb (Pos.eqb j 321 || Pos.eqb j 323).
 (* This traversal checks check_under at its actual entry, preserving
-   the binding of proof, instead of abstracting over all lexical scopes. *)
+   the source_binding of proof, instead of abstracting over all lexical scopes. *)
 Definition body_selected {review : traversal} j :=
   match review with
   | SelectProof _ => negb (Pos.eqb j 321)
+  | TraceArguments _ _ => outside_check j
   | _ => outside_check j || all_entries
   end.
 Definition entry_number i := fst (entry_of (mk_limit marks) i).
-Definition included {review : traversal} i := outside_check (entry_number i) || all_entries.
+Definition included {review : traversal} i := outside_check (entry_number i) ||
+  match review with TraceArguments _ _ => false | _ => all_entries end.
 Lemma include_all : forall (r : inspection) i, @included r i = true.
 Proof. intros. unfold included. apply orb_true_r. Qed.
 
@@ -47,20 +98,21 @@ Definition with_exits : observation := {| record_sizes := false; record_exits :=
 
 (* UntilFacts stops before a matching facts declaration. UntilReserve
    follows the constructor and count operand up to the reserve, then
-   resumes the inspection for subsequent calls at the same address. *)
-Inductive monitor := Scan (o : observation) | UntilFacts (addr : nat) | UntilReserve (addr : nat).
+   resumes the inspection for subsequent calls at the same address.
+   BeforeEvidence records the first read of a recursive operand. *)
+Inductive monitor := Scan (o : observation) | UntilFacts (addr : nat) | UntilReserve (addr : nat) | BeforeEvidence.
 Existing Class monitor.
 Coercion Scan : observation >-> monitor.
 #[global] Instance scanning {o : observation} : monitor | 100 := Scan o.
 Definition records {watch : monitor} :=
-  match watch with Scan o => @record_sizes o | UntilFacts _ | UntilReserve _ => true end.
+  match watch with Scan o => @record_sizes o | BeforeEvidence => false | UntilFacts _ | UntilReserve _ => true end.
 Definition exits {watch : monitor} :=
-  match watch with Scan o => @record_exits o | UntilFacts _ | UntilReserve _ => false end.
+  match watch with Scan o => @record_exits o | UntilFacts _ | UntilReserve _ | BeforeEvidence => false end.
 Definition paired {watch : monitor} :=
-  match watch with Scan _ => false | UntilFacts _ | UntilReserve _ => true end.
+  match watch with Scan _ | BeforeEvidence => false | UntilFacts _ | UntilReserve _ => true end.
 Definition separate {watch : monitor} (r : rv) :=
   match watch with
-  | Scan _ => True
+  | Scan _ | BeforeEvidence => True
   | UntilFacts addr | UntilReserve addr => forall p, r = RLoc p -> addr <> root p
   end.
 
@@ -142,36 +194,49 @@ Definition tracing := inspect_code && records.
 Definition call_number i := ordinary i && negb (pushing i && inspect_code) &&
   negb (Pos.eqb i 95 && tracing) && included i.
 
+Definition noted i args (rest : Prop) :=
+  match review with
+  | TraceArguments seen public => (entry_number i = 321%positive -> source_argument seen public args) /\
+      (entry_number i <> 323%positive) /\ rest
+  | _ => rest end.
 Definition calling i args (rest : Prop) :=
   let check := if inspect_code then (pushing i = true -> push_args args) /\ rest else rest in
-  if all_entries then check else
-    (mark_begins marks i = false /\ outside_check (entry_number i) = true) /\ check.
+  noted i args (if all_entries then check else
+    (mark_begins marks i = false /\ outside_check (entry_number i) = true) /\ check).
 
 Lemma calling_valid : forall i args (rest : Prop),
   included i = true -> (all_entries = false -> mark_begins marks i = false) ->
   (inspect_code = true -> pushing i = true -> push_args args) -> rest -> calling i args rest.
 Proof.
-  intros i args rest InScope Plain Check Ret. unfold calling.
+  intros i args rest InScope Plain Check Ret. unfold calling, noted.
   assert (H : if inspect_code then (pushing i = true -> push_args args) /\ rest else rest).
   { destruct inspect_code; [exact (conj (Check eq_refl) Ret)|exact Ret]. }
-  unfold included in InScope. destruct all_entries; [exact H|].
-  rewrite orb_false_r in InScope. exact (conj (conj (Plain eq_refl) InScope) H).
+  destruct review as [r| | |seen public]; try exact H.
+  - unfold included in InScope. cbn [all_entries] in InScope.
+    rewrite orb_false_r in InScope. exact (conj (conj (Plain eq_refl) InScope) H).
+  - unfold included, outside_check in InScope. rewrite orb_false_r in InScope.
+    split; [|split; [|exact H]]; intro Eq; rewrite Eq in InScope; discriminate.
 Qed.
 
 Lemma calling_rest : forall i args rest, calling i args rest -> rest.
 Proof.
-  intros i args rest. unfold calling.
-  destruct all_entries, inspect_code; intros H; [exact (proj2 H)|exact H|exact (proj2 (proj2 H))|exact (proj2 H)].
+  intros i args rest. unfold calling, noted.
+  destruct review as [[[]]| | |]; cbn [noted all_entries inspect_code inspect_bodies]; intuition.
 Qed.
 
 Lemma calling_map : forall i args (P Q : Prop), (P -> Q) -> calling i args P -> calling i args Q.
 Proof.
-  intros i args P Q Map H. unfold calling in *.
-  destruct all_entries, inspect_code; intuition.
+  intros i args P Q Map H. unfold calling, noted in *.
+  destruct review as [[[]]| | |]; cbn [noted all_entries inspect_code inspect_bodies] in *; intuition.
 Qed.
 
 Definition check_body (s : stmt) (code : bool) :=
   if inspect_code then unmarked_locals s && code else true.
+
+Definition reviewing_arguments :=
+  match watch, review with BeforeEvidence, TraceArguments _ _ => true | _,_ => false end.
+Definition proof_call_site f :=
+  reviewing_arguments && match f with EFunction j => Pos.eqb j 321 | _ => false end.
 
 Fixpoint numbers (e : expr) : bool :=
   match e with
@@ -181,7 +246,9 @@ Fixpoint numbers (e : expr) : bool :=
   | EMember a _ | EArrow a _ | EUn _ a | ECast _ a => numbers a
   | EIndex a b | EBin _ a b | EAssign a b | EOpAssign _ a b => numbers a && numbers b
   | ECond c a b => numbers c && numbers a && numbers b
-  | ECall f es => numbers f && forallb numbers es && (if inspect_code then push_site f es else true) && (if tracing then size_check f es else true)
+  | ECall f es => (if proof_call_site f then argument_list es else numbers f) &&
+      forallb numbers es && (if inspect_code then push_site f es else true) &&
+      (if tracing then size_check f es else true)
   | EBraced _ es | EList es => forallb numbers es
   | _ => true
   end
@@ -189,7 +256,7 @@ with instructions (s : stmt) : bool :=
   match s with
   | SSeq a b =>
       if paired && inspect_code && pair_site a b then
-        match review with SelectProof _ => false | _ =>
+        match review with SelectProof _ | TraceArguments _ _ => false | _ =>
           match b with SSeq _ tail => instructions tail | _ => false end end
       else instructions a && instructions b
   | SBlock a => instructions a

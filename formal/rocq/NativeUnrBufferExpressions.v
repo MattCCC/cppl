@@ -7,7 +7,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction Nati
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
   NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
   NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput
-  NativeUnrBufferOperands NativeUnrBufferDispatch NativeUnrBufferPushText.
+  NativeUnrBufferOperands NativeUnrBufferDispatch NativeUnrBufferPushText NativeUnrBufferPremiseText.
 From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -87,7 +87,7 @@ Proof.
       pose proof (reserve_syntax _ _ _ Names Count) as ->.
       assert (C : c = "FrameBuffer").
       { destruct Names as [<-|[<-|[<-|[]]]]; change (Some "FrameBuffer" = Some c) in Found; now injection Found. }
-      subst c. apply measure_operand. destruct watch as [o|a'|a']; [exact I| |].
+      subst c. apply measure_operand. destruct watch as [o|a'|a'|]; [exact I| | |exact I].
       all: destruct Names as [<-|[<-|[<-|[]]]]; discriminate Bare.
     - apply actual_scope; [exact Env|exact (all_eval es Args Ns)|].
       intro. apply selected_use; [rewrite Track; discriminate|discriminate 2]. }
@@ -120,7 +120,14 @@ Qed.
 Lemma call_scope : forall f es, expression f -> Forall expression es -> expression (ECall f es).
 Proof.
   intros f es F Args Test. cbn [numbers] in Test. apply andb_prop in Test as [Test Count]. apply andb_prop in Test as [Test Site]. apply andb_prop in Test as [N Ns].
-  pose proof (all_eval es Args Ns) as All. destruct (F N) as [_ Obj]. split; [|exact I].
+  pose proof (all_eval es Args Ns) as All.
+  destruct (proof_call_site f) eqn:Direct.
+  { unfold proof_call_site, reviewing_arguments in Direct. apply andb_prop in Direct as [Mode Called].
+    destruct f; try discriminate Called. apply Pos.eqb_eq in Called. subst. split; [|exact I].
+    intros sc env Linked. pose proof (at_env sc env _ Linked All) as Eval.
+    destruct watch, review; try discriminate Mode.
+    exact (recursive_call_scope seen public sc env es N Eval). }
+  destruct (F N) as [_ Obj]. split; [|exact I].
   intros sc env Env. destruct f; cbn [Text.eval]; try apply fault_scope.
   - apply named_scope; [exact All| |exact Env].
     apply Forall_forall. intros x H. pose proof (proj1 (forallb_forall _ _) Ns x H) as Check.
@@ -254,7 +261,7 @@ Definition around (f : func) :=
    else true).
 
 Theorem checked_around : forallb (fun p => around (snd p)) kernel_functions = true.
-Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| |], watch as [[[] []]|addr|addr]; vm_compute; reflexivity. Qed.
+Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| | |], watch as [[[] []]|addr|addr|]; vm_compute; reflexivity. Qed.
 
 Definition bodies_checked := forall j f s, kernel_function j = Some f ->
   fn_body f = Some s -> block_scope (scope_of f) s.

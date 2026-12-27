@@ -4,6 +4,7 @@ Print Assumptions NativeUnrBufferCountOrigin.top_enter
   NativeUnrBufferCountOrigin.forward_exit
   NativeUnrBufferCountOrigin.exposed_exit
   NativeUnrBufferCountOrigin.top_exit
+  NativeUnrBufferCountOrigin.reference_path
   NativeUnrBufferCountOrigin.bound_reference
   NativeUnrBufferCountOrigin.read_object
   NativeUnrBufferCountOrigin.body_exit

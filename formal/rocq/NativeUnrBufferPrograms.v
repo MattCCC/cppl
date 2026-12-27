@@ -50,7 +50,7 @@ Proof. intros A op K k Ret. exact I. Qed.
 Lemma given_scope : forall A op (a : option A), respects (L.given op a).
 Proof. intros A op [a|]; [apply done_scope|apply fault_scope]. Qed.
 Lemma load_scope : forall p, respects (L.load p).
-Proof. intros p K k Ret v. apply ordinary_read, fresh_scope, Ret. Qed.
+Proof. intros p K k Ret v. apply ordinary_operand, ordinary_read, fresh_scope, Ret. Qed.
 
 Lemma read_scope : forall r, respects (L.read r).
 Proof. intros [v|p|p] K k Ret; [exact (Ret v)|apply load_scope|apply load_scope]; exact Ret. Qed.

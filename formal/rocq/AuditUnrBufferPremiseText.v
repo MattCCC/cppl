@@ -1,0 +1,15 @@
+From CppL Require NativeUnrBufferPremiseText.
+Print Assumptions NativeUnrBufferPremiseText.table_case
+  NativeUnrBufferPremiseText.known_values
+  NativeUnrBufferPremiseText.outside_value
+  NativeUnrBufferPremiseText.no_indirect
+  NativeUnrBufferPremiseText.variable_form
+  NativeUnrBufferPremiseText.box_cases
+  NativeUnrBufferPremiseText.binding_at_most
+  NativeUnrBufferPremiseText.initial_read
+  NativeUnrBufferPremiseText.project_box
+  NativeUnrBufferPremiseText.fact_operand
+  NativeUnrBufferPremiseText.rule_operand
+  NativeUnrBufferPremiseText.recursive_operand
+  NativeUnrBufferPremiseText.recursive_invoke
+  NativeUnrBufferPremiseText.recursive_call_scope.

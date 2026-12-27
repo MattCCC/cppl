@@ -67,7 +67,7 @@ Proof. unfold at_read. intros. destruct picking; auto. Qed.
 
 Definition may_open a v (k : place -> command) :=
   match watch with
-  | Scan _ => True
+  | Scan _ | BeforeEvidence => True
   | UntilFacts addr | UntilReserve addr =>
       v = VVec (RClass C_Proposition) [] -> forall ret,
       k (at_cell a) = Invoke 83 [RLoc (at_cell a)] ret -> addr <> a
@@ -89,10 +89,23 @@ Definition inspecting_exit (P Q : Prop) := if exits then P /\ Q else Q.
 Lemma exit_rest : forall P Q, inspecting_exit P Q -> Q.
 Proof. unfold inspecting_exit. intros P Q. destruct exits; [apply proj2|auto]. Qed.
 
+Definition at_operand p k K v (usual : Prop) (project : NativeCxxLogic.heap -> Prop) :=
+  match watch, review with
+  | BeforeEvidence, TraceArguments seen _ => forall s,
+      seen (Running (Load p k) K s) -> fetch (memory s) p = Some v ->
+      usual \/ project (memory s)
+  | _,_ => usual end.
+Lemma ordinary_operand : forall p k K v (P : Prop) Q, P -> at_operand p k K v P Q.
+Proof.
+  unfold at_operand. intros * OK. destruct watch, review; try exact OK.
+  intros. left. exact OK.
+Qed.
+
 Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Prop :=
   match c with
-  | Load p k => forall v, at_read (scoped K (loaded p v) (k v))
-      (examining K (AtNode p v) (k v))
+  | Load p k => forall v, at_operand p k K v
+      (at_read (scoped K (loaded p v) (k v)) (examining K (AtNode p v) (k v)))
+      (fun M => projecting K M (k v))
   | Peek _ k => forall v, scoped K closed (k v)
   | Write _ _ _ k | Acquire _ k | Unchanged _ k => scoped K closed k
   | Part _ _ k | Anchor _ k => forall p, scoped K closed (k p)
@@ -169,25 +182,49 @@ with examining (K : list frame) (mode : selection) (c : command) {struct c} : Pr
     | Stuck _ => True
     | _ => False
     end
-  end.
+  end
+with projecting (K : list frame) (M : NativeCxxLogic.heap) (c : command) {struct c} : Prop :=
+  match c with
+  | Load p k => exists v, fetch M p = Some v /\ projecting K M (k v)
+  | Invoke i args h => i = 15%positive /\ exists p v cl,
+      args = [RLoc p] /\ fetch M p = Some (box v) /\ lookup (root p) M = Some cl /\
+      scoped K closed (h (RLoc (extend (generation cl) (NativeCxxValue.member p F_own) POwn)))
+  | _ => False end.
 
 Definition avoiding x :=
   forall p k K s v, x = Running (Load p k) K s ->
     fetch (memory s) p = Some v -> ~ examining K (AtNode p v) (k v).
-Definition reviewed_at x := if picking then avoiding x else clear_at x.
+Definition reviewed_at x :=
+  match watch, review with
+  | BeforeEvidence, TraceArguments _ _ =>
+      forall p k K s v, x = Running (Load p k) K s ->
+        fetch (memory s) p = Some v -> scoped K (loaded p v) (k v)
+  | _,_ => if picking then avoiding x else clear_at x end.
 Lemma just_read : forall p k K s v, reviewed_at (Running (Load p k) K s) ->
   fetch (memory s) p = Some v ->
   forall P, at_read P (examining K (AtNode p v) (k v)) -> P.
 Proof.
-  unfold reviewed_at, at_read. intros p k K s v. destruct picking; [|auto].
+  unfold reviewed_at, at_read, picking. intros p k K s v. destruct watch, review; try exact (fun _ _ _ C => C).
   intros Avoid Look P [Ok | Sel]; [exact Ok|exact (False_rect P (Avoid _ _ _ _ _ eq_refl Look Sel))].
+Qed.
+Lemma operand_read : forall p k K s v, reviewed_at (Running (Load p k) K s) ->
+  fetch (memory s) p = Some v ->
+  at_operand p k K v (at_read (scoped K (loaded p v) (k v))
+    (examining K (AtNode p v) (k v))) (fun M => projecting K M (k v)) ->
+  scoped K (loaded p v) (k v).
+Proof.
+  unfold reviewed_at, at_read, at_operand, picking.
+  intros p k K s v. destruct watch, review; try exact (fun _ _ C => C).
+  - intros Avoid Look [Ok | Sel]; [exact Ok|exact (False_rect _ (Avoid _ _ _ _ _ eq_refl Look Sel))].
+  - intros Ok Look _. exact (Ok _ _ _ _ _ eq_refl Look).
 Qed.
 Lemma just_started : forall v k K s, reviewed_at (Running (Begin v k) K s) ->
   at_begin (when_measuring (preparing (Automatic (next s) :: K) (k (at_cell (next s))))
     (may_open (next s) v k)).
 Proof.
-  unfold reviewed_at, at_begin. intros v k K s. destruct picking; [intros; exact I|].
-  intro Clear. apply before_any. exact (Clear _ _ _ _ eq_refl).
+  unfold reviewed_at, at_begin, picking, when_measuring, clear_at, may_open.
+  intros v k K s. destruct watch, review; try exact (fun _ => I).
+  all: intro Clear; first [exact (Clear _ _ _ _ eq_refl)|intro; exact (Clear _ _ _ _ eq_refl)].
 Qed.
 
 Fixpoint stacked (K : list frame) : Prop :=
@@ -400,7 +437,7 @@ Proof.
   destruct c; cbn [perform] in St; cbn [scoped] in C.
   - take_step St; split; try exact A.
     all: match goal with F : fetch _ ?q = Some ?v |- _ =>
-      exists (loaded q v); split; [exact (just_read _ _ _ _ _ Clear F _ (C v))|]; split; [intros ? []|];
+      exists (loaded q v); split; [exact (operand_read _ _ _ _ _ Clear F (C v))|]; split; [intros ? []|];
       intros args Measured; exists q,v; exact (conj F Measured) end.
   - take_step St; apply running_closed_by; [exact A|apply C].
   - take_step St. apply running_closed_by; [eapply written; [exact A|eassumption]|exact C].

@@ -105,7 +105,7 @@ Proof.
     + intros u. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
       exact (@cleanup review watch (at_cell a) (Noexcept :: Automatic a :: K)
         (fun _ => Leave (Leave (k u))) (or_intror (or_introl eq_refl)) (fun _ => Ret u)).
-    + refine (at_begin_map _ _ _ May). clear May. intros May -> Read. destruct watch as [o|addr|addr]; [exact I| |]; intros q Eq; injection Eq as <-.
+    + refine (at_begin_map _ _ _ May). clear May. intros May -> Read. destruct watch as [o|addr|addr|]; [exact I| | |exact I]; intros q Eq; injection Eq as <-.
       * exact (May eq_refl _ eq_refl).
       * refine (May _ eq_refl _ eq_refl).
         split; [split; [left; left; reflexivity|eexists; reflexivity]|].

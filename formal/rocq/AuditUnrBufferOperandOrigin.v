@@ -1,0 +1,27 @@
+From CppL Require NativeUnrBufferOperandOrigin.
+Print Assumptions NativeUnrBufferOperandOrigin.rapid_box
+  NativeUnrBufferOperandOrigin.function_checked
+  NativeUnrBufferOperandOrigin.actual_entry
+  NativeUnrBufferOperandOrigin.restored
+  NativeUnrBufferOperandOrigin.finished
+  NativeUnrBufferOperandOrigin.loaded_operand
+  NativeUnrBufferOperandOrigin.normal_transition
+  NativeUnrBufferOperandOrigin.rapid_transition
+  NativeUnrBufferOperandOrigin.transition
+  NativeUnrBufferOperandOrigin.destination
+  NativeUnrBufferOperandOrigin.source_at
+  NativeUnrBufferOperandOrigin.third_slot
+  NativeUnrBufferOperandOrigin.before_setup
+  NativeUnrBufferOperandOrigin.public_step
+  NativeUnrBufferOperandOrigin.public_stack
+  NativeUnrBufferOperandOrigin.focused_body
+  NativeUnrBufferOperandOrigin.public_launch
+  NativeUnrBufferOperandOrigin.initially
+  NativeUnrBufferOperandOrigin.prefix
+  NativeUnrBufferOperandOrigin.actual_operand
+  NativeUnrBufferOperandOrigin.exact_box
+  NativeUnrBufferOperandOrigin.as_premise
+  NativeUnrBufferOperandOrigin.supplied_result
+  NativeUnrBufferOperandOrigin.parameter_operand
+  NativeUnrBufferOperandOrigin.operand_at_load
+  NativeUnrBufferOperandOrigin.reserve_recursive.

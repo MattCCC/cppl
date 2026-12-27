@@ -157,7 +157,7 @@ Lemma measure_load : forall K r q k, separate r -> (forall v, scoped K closed (k
   scoped K closed (Load (NativeCxxValue.member q F_facts)
     (fun v => L.observe MSize v (fun n => Invoke 95 [r;RVal n] k))).
 Proof.
-  intros K r q k Sep Ret v. apply ordinary_read.
+  intros K r q k Sep Ret v. apply ordinary_operand, ordinary_read.
   change (scoped K (loaded (NativeCxxValue.member q F_facts) v)
     (L.given NativeUnrTarget.Library (size_of v) (fun n => Invoke 95 [r;RVal (VSize n)] k))).
   destruct (size_of v) as [n|] eqn:Size; [|exact I].
