@@ -1,0 +1,5 @@
+From CppL Require NativeCxxComparedIndex.
+Print Assumptions NativeCxxComparedIndex.declined_index.
+Print Assumptions NativeCxxComparedIndex.moved_index.
+Print Assumptions NativeCxxComparedIndex.stale_index.
+Print Assumptions NativeCxxComparedIndex.missed_key.

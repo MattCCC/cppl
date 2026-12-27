@@ -128,25 +128,44 @@ Definition by_order {A} (us : users) (p : place) (program : precedes_at -> prog 
   | Some c => program (map_compare us c)
   | None => natural (map_order us None)
   end.
-(* operator[] of a map that a function of the program orders has no rule:
-   the kernel has none. *)
+(* With an addressed key, operator[] has the effects of try_emplace
+   with no arguments for the mapped value. The search precedes any
+   acquisition, copy or move. Take the reference at the new generation.
+   A prvalue key of a user-ordered map still has no rule here. *)
 Definition index_any (us : users) (r i : rv) : prog rv :=
   v <- read r ;
   match v, r with
   | VMap None _ _ _, (RLoc p | RMove p) => key <- obtain i ; with_order us p (fun less => map_subscript layout less p key)
+  | VMap (Some c) _ w _, (RLoc p | RMove p) =>
+      match i with
+      | RVal _ => fault Library
+      | _ =>
+          pair <- compared_emplace layout (map_compare us c) p i (given Construct (blank layout 8 w)) ;
+          match map_iter_position pair with
+          | Some (q, n) => row <- part q (PRow n) ; done (RLoc (member row s_second))
+          | None => fault Library
+          end
+      end
   | VMap (Some _) _ _ _, _ => fault Library
   | _, _ => n <- read i ; subscript r n
   end.
-(* The members of a map that a function of the program orders. The arguments
-   are given as they are: the key is copied or moved from only into a new row,
-   and so is the mapped value. Erasure is by iterator; by key it has no rule,
-   and the kernel has none. emplace of std::map is run as try_emplace. *)
+(* Erasure by key searches without taking the key. An iterator at end
+   reports a miss. A hit uses the same erasure as the iterator overload.
+   emplace of std::map is run as try_emplace. *)
 Definition compared_method (less : precedes_at) (m : string) (p : place) (args : list rv) : prog rv :=
   match args with
   | [a] => if String.eqb m "find" then compared_find layout less p a
            else if String.eqb m "erase" then
-             x <- obtain a ;
-             match x with VIter _ _ => map_erase layout natural_order p x | _ => fault Library end
+             x <- read a ;
+             if iterator_argument x then map_erase layout natural_order p x
+             else it <- compared_find layout less p a ;
+                  match map_iter_position it with
+                  | Some (q, n) =>
+                      z <- as_map q ;
+                      if Nat.eqb n (List.length (snd z)) then done (RVal (VSize 0))
+                      else map_erase layout natural_order p (VIter q n) ;; done (RVal (VSize 1))
+                  | None => fault Library
+                  end
            else fault Library
   | [a; b] => compared_emplace layout less p a (obtain b)
   | [a; b; c] => compared_emplace layout less p a (v <- obtain b ; w <- obtain c ; done (VInit [v; w]))

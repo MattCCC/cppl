@@ -129,12 +129,16 @@ Lemma kept_with_order : forall A p (k k' : precedes -> exec A),
   (forall less less', orders allowed near far less less' -> follows (k less) (k' less')) ->
   follows (with_order call us p k) (with_order call' us p k').
 Proof. intros A p k k' K. unfold with_order. apply follows_chain; [follow|]. intros m. apply K, kept_map_order. Qed.
-Lemma kept_index_any : forall r i, follows (index_any layout refuse call us r i) (index_any layout refuse call' us r i).
-Proof. intros r i. unfold index_any. follow; apply kept_with_order; intros; auto with runs. Qed.
 Lemma kept_map_compare : forall c, orders_at allowed near far (map_compare call us c) (map_compare call' us c).
 Proof.
   intros c a b. unfold map_compare.
   destruct (for_class c us) as [i|] eqn:E; [|follow]. apply follows_chain; [apply calls, (kept_user known us users_kept c i E) | follow].
+Qed.
+Lemma kept_index_any : forall r i, follows (index_any layout refuse call us r i) (index_any layout refuse call' us r i).
+Proof.
+  intros r i. unfold index_any.
+  follow; first [apply kept_with_order; intros; auto with runs
+    | eapply follows_compared_emplace; solve [apply kept_map_compare|eauto|follow]].
 Qed.
 Lemma kept_by_order : forall A p (k k' : precedes_at -> exec A) (m m' : precedes -> exec A),
   (forall less less', orders_at allowed near far less less' -> follows (k less) (k' less')) ->

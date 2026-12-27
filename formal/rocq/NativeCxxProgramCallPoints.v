@@ -189,16 +189,32 @@ Lemma runs_index_any : forall n us r i, rv_under n r -> rv_under n i ->
 Proof.
   intros n us r i H J. unfold index_any.
   apply (chained _ _ n value_under); [apply keeps_read, H | apply runs_refl|]. intros n' v L _. lift L.
-  destruct v as [| | | | | | | | | | |[c|] ? ? ?| | | | | | | | |]; try apply runs_refl. destruct r as [w|p|p]; try apply runs_refl.
-  all: apply (chained _ _ n' value_under); [apply keeps_obtain, J | apply runs_refl|]; intros n'' key _ Key.
-  all: apply runs_with_order; intros less less' O R; apply (runs_map_subscript G stores here h refuse layout free); assumption.
+  destruct v as [| | | | | | | | | | |[c|] ? ? ?| | | | | | | | |]; try apply runs_refl.
+  all: destruct r as [w|p|p]; try apply runs_refl.
+  all: try solve [
+    apply (chained _ _ n' value_under); [apply keeps_obtain, J | apply runs_refl|]; intros n'' key _ Key;
+    apply runs_with_order; intros less less' O R; apply (runs_map_subscript G stores here h refuse layout free); assumption].
+  all: destruct i; try apply runs_refl.
+  all: apply (chained _ _ n' rv_under);
+    [apply (keeps_compared_emplace refuse layout free); [apply (map_compare_keeps call calls)|exact I|keep]
+    |apply (runs_compared_emplace G stores here h refuse layout free);
+       [apply (map_compare_keeps call calls)|apply map_compare_runs|exact I|keep]
+    |intros; apply runs_refl].
 Qed.
 Lemma runs_compared_method : forall n less less' m p args, order_keeps_at less -> order_runs_at G here h less less' -> rvs_under n args ->
   runs_as G here h n (compared_method layout refuse less m p args) (compared_method layout refuse less' m p args).
 Proof.
   intros n less less' m p args O R Hs. unfold compared_method. destruct args as [|a [|b [|c [|d args]]]]; unpack.
   1, 5: apply runs_refl.
-  - destruct (String.eqb m "find"); [apply (runs_compared_find G stores here h refuse layout free); assumption | apply runs_refl].
+  - destruct (String.eqb m "find"); [apply (runs_compared_find G stores here h refuse layout free); assumption|].
+    destruct (String.eqb m "erase"); [|apply runs_refl].
+    apply (chained _ _ n value_under); [apply keeps_read; assumption | apply runs_refl|].
+    intros n' x L _. destruct (iterator_argument x); [apply runs_refl|].
+    apply (runs_weaken _ _ _ _ n); [exact L|].
+    apply (chained _ _ n rv_under);
+      [apply (keeps_compared_find refuse layout free); assumption
+      |apply (runs_compared_find G stores here h refuse layout free); assumption
+      |intros; apply runs_refl].
   - apply (runs_compared_emplace G stores here h refuse layout free); [exact O | exact R | assumption | apply keeps_obtain; assumption].
   - apply (runs_compared_emplace G stores here h refuse layout free); [exact O | exact R | assumption | keep].
 Qed.

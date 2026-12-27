@@ -433,26 +433,56 @@ Definition by_order {A} (us : users) (p : place) (program : precedes_at -> exec 
   | Some c => program (map_compare us c)
   | None => natural (map_order us None)
   end.
-(* operator[] of a map that a function of the program orders is not modelled:
-   the kernel has none. *)
+(* The search returns an iterator. Insertion returns that iterator as
+   the first component of the result, together with the insertion flag. *)
+Definition map_iter_position (r : rv) : option (place * nat) :=
+  match r with
+  | RVal (VIter p i) => Some (p, i)
+  | RVal (VObj c [(f, VIter p i); (g, VInt KBool _)]) =>
+      if Pos.eqb c s_pair && Pos.eqb f s_first && Pos.eqb g s_second then Some (p, i) else None
+  | _ => None
+  end.
+Definition iterator_argument (v : value) : bool :=
+  match v with VIter _ _ => true | _ => false end.
+
+(* With an addressed key, operator[] has the effects of try_emplace
+   with no arguments for the mapped value. The search precedes any
+   acquisition, copy or move. Take the reference at the new generation.
+   A prvalue key of a user-ordered map still has no rule here. *)
 Definition index_any (us : users) (r i : rv) : exec rv :=
   v <- read r ;
   match v, r with
   | VMap None _ _ _, (RLoc p | RMove p) => key <- obtain refuse i ; with_order us p (fun less => map_subscript refuse layout less p key)
+  | VMap (Some c) _ w _, (RLoc p | RMove p) =>
+      match i with
+      | RVal _ => undefined
+      | _ =>
+          pair <- compared_emplace refuse layout (map_compare us c) p i (of_option (blank layout 8 w)) ;
+          match map_iter_position pair with
+          | Some (q, n) => row <- part q (PRow n) ; ret (RLoc (member row s_second))
+          | None => undefined
+          end
+      end
   | VMap (Some _) _ _ _, _ => undefined
   | _, _ => n <- read i ; subscript r n
   end.
-(* The members of a map that a function of the program orders. The arguments
-   are given as they are: the key is copied or moved from only into a new row,
-   and so is the mapped value. Erasure is by iterator; by key it is not
-   modelled, and the kernel has none. emplace of std::map is run as
-   try_emplace. *)
+(* Erasure by key searches without taking the key. An iterator at end
+   reports a miss. A hit uses the same erasure as the iterator overload.
+   emplace of std::map is run as try_emplace. *)
 Definition compared_method (less : precedes_at) (m : string) (p : place) (args : list rv) : exec rv :=
   match args with
   | [a] => if String.eqb m "find" then compared_find refuse layout less p a
            else if String.eqb m "erase" then
-             x <- obtain refuse a ;
-             match x with VIter _ _ => map_erase layout natural_order p x | _ => undefined end
+             x <- read a ;
+             if iterator_argument x then map_erase layout natural_order p x
+             else it <- compared_find refuse layout less p a ;
+                  match map_iter_position it with
+                  | Some (q, n) =>
+                      z <- as_map q ;
+                      if Nat.eqb n (List.length (snd z)) then ret (RVal (VSize 0))
+                      else map_erase layout natural_order p (VIter q n) ;; ret (RVal (VSize 1))
+                  | None => undefined
+                  end
            else undefined
   | [a; b] => compared_emplace refuse layout less p a (obtain refuse b)
   | [a; b; c] => compared_emplace refuse layout less p a (v <- obtain refuse b ; w <- obtain refuse c ; ret (VInit [v; w]))

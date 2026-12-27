@@ -16,94 +16,12 @@ Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 
+Include NativeUnrBufferPrograms.MapCalls.
+
 Section Inspection.
 Context {review : traversal} {watch : monitor}.
-
-Lemma consult_scope : forall n, respects (L.consult n).
-Proof.
-  intros n. unfold L.consult. generalize 0. generalize (code_width n).
-  induction n0 as [|m IH]; intros z; cbn [L.turn_number]; [apply done_scope|].
-  apply bind_scope; [|intros; apply IH].
-  intros K k Ret i. apply Ret.
-Qed.
-
-Lemma directed_scope : forall n ask fuel spare b,
-  (forall q, respects (ask q)) -> respects (L.directed n ask fuel spare b).
-Proof.
-  intros n ask fuel. induction fuel as [|u IH]; intros spare b Q; cbn [L.directed]; [apply fault_scope|].
-  destruct (inconsistent b); [apply fault_scope|]. apply bind_scope; [apply consult_scope|].
-  intros c. destruct (question_of n c) as [q|].
-  - destruct (unanswered q b); [apply bind_scope; [apply Q|intro; apply IH; exact Q]|].
-    destruct spare; [destruct (pinned b); [apply done_scope|]|];
-      (apply bind_scope; [apply Q|intro; apply IH; exact Q]).
-  - destruct (pinned b); [apply done_scope|]. apply bind_scope; [apply Q|intro; apply IH; exact Q].
-Qed.
-
 Local Abbreviation compare_at := (Text.map_compare (functors kernel_tables)).
-Lemma comparison_scope : forall c a b, respects (compare_at c a b).
-Proof.
-  intros c a b. unfold Text.map_compare. destruct (for_class _ _) eqn:Look; [|apply fault_scope].
-  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
-  intro. apply bind_scope; [apply read_scope|]. intros v.
-  destruct v; first [apply done_scope|apply fault_scope|destruct k; first [apply done_scope|apply fault_scope]].
-Qed.
 
-Lemma ask_scope : forall c p key q, respects (L.ask_row (compare_at c) p key q).
-Proof.
-  intros c p key q. unfold L.ask_row. apply bind_scope; [first [apply load_scope|intros K k Ret; exact Ret]|].
-  intro. destruct q; apply comparison_scope.
-Qed.
-
-Lemma search_scope : forall c p key n, respects (L.find_row (compare_at c) p key n).
-Proof.
-  intros c p key n. unfold L.find_row, L.sought. apply bind_scope; [|intro; apply done_scope].
-  destruct (Nat.eqb n 0); [apply done_scope|apply directed_scope; apply ask_scope].
-Qed.
-
-Lemma repeat_scope : forall c p key n b, respects (L.again n (L.ask_row (compare_at c) p key) b).
-Proof.
-  intros c p key n b. unfold L.again. destruct (Nat.eqb n 0);
-    [apply done_scope|apply directed_scope; apply ask_scope].
-Qed.
-
-Lemma keyed_scope : forall layout A t r (body : rv -> place -> L.prog A),
-  (forall a q, respects (body a q)) -> respects (L.keyed layout t r body).
-Proof.
-  intros layout A t [v|p|p] body B; cbn [L.keyed].
-  { apply bind_scope; [apply given_scope|intro; apply cell_scope; intro; apply B]. }
-  all: apply bind_scope; [first [apply load_scope|intros K k Ret; exact Ret]|]; intro; destruct (has_type _ _); [apply B|apply fault_scope].
-Qed.
-
-Lemma iterator_scope : forall p n, respects (L.iterator p n).
-Proof. intros p n K k Ret a. apply Ret. Qed.
-
-Local Ltac table_steps :=
-  lazymatch goal with
-  | |- respects (L.sequel _ _) => apply bind_scope; [table_steps|intro; table_steps]
-  | |- respects (L.load _) => apply load_scope
-  | |- respects (L.part _ _) => intros ? ? Ret; exact Ret
-  | |- respects (L.store _ _ _) => intros ? ? Ret; exact (Ret tt)
-  | |- respects (L.acquire _) => intros ? ? Ret; exact (Ret tt)
-  | |- respects (L.done _) => apply done_scope
-  | |- respects (L.given _ _) => apply given_scope
-  | |- respects (L.fault _) => apply fault_scope
-  | |- respects (L.read _) => apply read_scope
-  | |- respects (L.obtain _) => apply obtain_scope
-  | |- respects (L.iterator _ _) => apply iterator_scope
-  | |- respects (L.as_map _) => apply as_map_scope
-  | |- respects (L.keyed _ _ _ _) => apply keyed_scope; intros; table_steps
-  | |- respects (L.find_row _ _ _ _) => apply search_scope
-  | |- respects (L.again _ _ _) => apply repeat_scope
-  | |- respects (L.position _ _ _ _) => apply position_scope; exact (order_scope None)
-  | |- respects (match ?x with _ => _ end) => destruct x; table_steps
-  | _ => assumption
-  end.
-
-Lemma compared_find_scope : forall la c p a, respects (L.compared_find la (compare_at c) p a).
-Proof. intros. unfold L.compared_find. table_steps. Qed.
-Lemma compared_insert_scope : forall la c p a row, respects row ->
-  respects (L.compared_emplace la (compare_at c) p a row).
-Proof. intros. unfold L.compared_emplace. table_steps. Qed.
 Lemma find_scope : forall la p a, respects (L.map_find la L.natural_order p a).
 Proof. intros. unfold L.map_find. table_steps. Qed.
 Lemma erase_scope : forall la p a, respects (L.map_erase la L.natural_order p a).
@@ -118,7 +36,13 @@ Proof.
   intros la c m p args. destruct args as [|a [|b [|d [|e rest]]]]; cbn [Text.compared_method]; try apply fault_scope.
   - destruct (String.eqb m "find"); [apply compared_find_scope|].
     destruct (String.eqb m "erase"); [|apply fault_scope].
-    apply bind_scope; [apply obtain_scope|]. intro v. destruct v; first [apply fault_scope|apply erase_scope].
+    apply bind_scope; [apply read_scope|]. intro v.
+    destruct (iterator_argument v); [apply erase_scope|].
+    apply bind_scope; [apply compared_find_scope|]. intro it.
+    destruct (map_iter_position it) as [[q n]|]; [|apply fault_scope].
+    apply bind_scope; [apply as_map_scope|]. intro z.
+    destruct (Nat.eqb n (List.length (snd z))); [apply done_scope|].
+    apply bind_scope; [apply erase_scope|intro; apply done_scope].
   - apply compared_insert_scope. apply obtain_scope.
   - apply compared_insert_scope. table_steps.
 Qed.

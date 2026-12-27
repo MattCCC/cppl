@@ -119,12 +119,14 @@ Lemma agree_with_order : forall A us p (k k' : precedes -> exec A),
   (forall less less', orders depth less less' -> agrees depth (k less) (k' less')) ->
   agrees depth (with_order call us p k) (with_order call' us p k').
 Proof. intros A us p k k' K. unfold with_order. apply agree_chain; [pair_up|]. intros m. apply K, agree_map_order. Qed.
-Lemma agree_index_any : forall us r i, agrees depth (index_any layout left_alloc call us r i) (index_any layout right_alloc call' us r i).
-Proof.
-  intros us r i. unfold index_any. pair_up; apply agree_with_order; intros; auto with pairs.
-Qed.
 Lemma agree_map_compare : forall us c, orders_at depth (map_compare call us c) (map_compare call' us c).
 Proof. intros us c a b. unfold map_compare. pair_up. Qed.
+Lemma agree_index_any : forall us r i, agrees depth (index_any layout left_alloc call us r i) (index_any layout right_alloc call' us r i).
+Proof.
+  intros us r i. unfold index_any. pair_up;
+    first [apply agree_with_order; intros; auto with pairs
+    | apply agree_compared_emplace; solve [apply agree_map_compare|auto|pair_up]].
+Qed.
 Lemma agree_by_order : forall A us p (k k' : precedes_at -> exec A) (m m' : precedes -> exec A),
   (forall less less', orders_at depth less less' -> agrees depth (k less) (k' less')) ->
   (forall less less', orders depth less less' -> agrees depth (m less) (m' less')) ->

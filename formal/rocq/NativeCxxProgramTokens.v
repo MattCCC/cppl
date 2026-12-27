@@ -151,12 +151,12 @@ Ltac apply_any ::= first [apply keeps_copy | apply keeps_obtain | apply keeps_re
   | apply keeps_with_order].
 
 Lemma keeps_index_any : forall n us r i, rv_under n r -> rv_under n i -> keeps_from n rv_under (index_any layout refuse call us r i).
-Proof. intros n us r i H J. unfold index_any. keep2. Qed.
+Proof. intros n us r i H J. unfold index_any. keep2; apply map_compare_keeps. Qed.
 Lemma keeps_compared_method : forall n less m p args, order_keeps_at less -> rvs_under n args ->
   keeps_from n rv_under (compared_method layout refuse less m p args).
 Proof.
   intros n less m p args O Hs. unfold compared_method. destruct args as [|a [|b [|c [|d args]]]]; keep2.
-  exact natural_keeps.
+  all: exact natural_keeps.
 Qed.
 Lemma keeps_map_method : forall n us m r args, rv_under n r -> rvs_under n args ->
   keeps_from n rv_under (map_method layout refuse call us m r args).

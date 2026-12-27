@@ -320,8 +320,6 @@ Lemma realizes_with_order : forall A us p (k : precedes -> exec A) (k' : L.prece
 Proof.
   intros A us p k k' K. unfold with_order, Text.with_order. apply realizes_sequel; [realize|]. intros m. apply K, realizes_map_order.
 Qed.
-Lemma realizes_index_any : forall us r i, realizes (index_any layout evaluator call us r i) (Text.index_any layout us r i).
-Proof. intros us r i. unfold index_any, Text.index_any. realize; apply realizes_with_order; intros; eauto with realizing. Qed.
 (* A map that a class of the program orders. Its search reads a number of the
    platform by whether it is odd, and the evaluator's platform orders two
    operands as the machine's does: their numbers are odd at the same
@@ -345,6 +343,12 @@ Proof.
   intros A us p k k' m m' K M. unfold by_order, Text.by_order. apply realizes_sequel; [realize|]. intros x.
   destruct (fst (fst (fst x))) as [c|]; [apply K, realizes_map_compare | apply M, realizes_map_order].
 Qed.
+Lemma realizes_index_any : forall us r i, realizes (index_any layout evaluator call us r i) (Text.index_any layout us r i).
+Proof.
+  intros us r i. unfold index_any, Text.index_any. realize;
+    first [apply realizes_with_order; intros; eauto with realizing
+    |apply realizes_compared_emplace; first [exact bits_alike | exact alike | apply realizes_map_compare | realize]].
+Qed.
 Lemma realizes_compared_method : forall less less' m p args, orders_at less less' ->
   realizes (compared_method layout evaluator less m p args) (Text.compared_method layout less' m p args).
 Proof.
@@ -352,8 +356,12 @@ Proof.
   destruct args as [|a [|b [|c [|d args]]]]; try apply realizes_undefined.
   - destruct (String.eqb m "find"); [apply realizes_compared_find; first [exact bits_alike | exact O]|].
     destruct (String.eqb m "erase"); [|apply realizes_undefined].
-    apply realizes_sequel; [realize|]. intros x. destruct x; try apply realizes_undefined.
-    apply realizes_map_erase, orders_natural.
+    apply realizes_sequel; [realize|]. intros x.
+    destruct (iterator_argument x); [apply realizes_map_erase, orders_natural|].
+    apply realizes_sequel; [apply realizes_compared_find; first [exact bits_alike | exact O]|].
+    intros it. destruct (map_iter_position it) as [[q n]|]; [|apply realizes_undefined].
+    apply realizes_sequel; [realize|]. intros z. destruct (Nat.eqb n (List.length (snd z))); [realize|].
+    apply realizes_sequel; [apply realizes_map_erase, orders_natural|realize].
   - apply realizes_compared_emplace; first [exact bits_alike | exact alike | exact O | realize].
   - apply realizes_compared_emplace; first [exact bits_alike | exact alike | exact O | realize].
 Qed.
