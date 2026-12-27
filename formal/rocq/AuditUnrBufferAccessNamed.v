@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessNamed.
+Print Assumptions NativeUnrBufferAccessNamed.observed_result
+  NativeUnrBufferAccessNamed.moving_argument
+  NativeUnrBufferAccessNamed.identifier_result
+  NativeUnrBufferAccessNamed.direct_result
+  NativeUnrBufferAccessNamed.suitable_at
+  NativeUnrBufferAccessNamed.supply_actuals.
