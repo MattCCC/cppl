@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -196,6 +197,50 @@ std::optional<Expr> BodyLowering::write(std::size_t local, Expr value, CXCursor 
                       [&](const Locals& assigned) { return lower_statements(next, assigned, depth + 1); });
 }
 
+namespace {
+
+// VERIFIED-030, VERIFIED-031. Two direct scalar reference parameters
+// designating one object must have observed the same entry value. Equal
+// values alone do not decide aliasing. An effective change in that case
+// still invalidates the other place.
+// No such inference is made for distinct native types, subobjects,
+// indirect storage, or an observation lacking a value at entry. The target
+// may be an output parameter. If it aliases the initialized observation,
+// its parameter binding necessarily denotes that same initial value too.
+// An uninitialized actual can only be handed separately (assigns_handed).
+std::optional<Expr> equal_entries(const Signature& signature, const Local& target, const Local& other, CXCursor at) {
+    const auto direct = [](const Local& local) {
+        return local.external && !local.referent && !local.is_deref() && !local.formed_at && local.path.empty() &&
+               !local.unreadable && !local.tracks_initialization && local.type.refinements.empty() &&
+               local.type.bit_width == 0 && local.type.representation.kind == source::RepresentationKind::None &&
+               (local.type.kind == TypeKind::Int || local.type.kind == TypeKind::Bool) &&
+               clang_getCursorKind(local.declaration) == CXCursor_ParmDecl;
+    };
+    if (!direct(target) || !direct(other) || !other.assigned || other.initialization || !(target.type == other.type))
+        return std::nullopt;
+    const auto left = clang_getCanonicalType(clang_getCursorType(target.declaration));
+    const auto right = clang_getCanonicalType(clang_getCursorType(other.declaration));
+    if (left.kind != CXType_LValueReference || clang_equalTypes(left, right) == 0 ||
+        clang_isVolatileQualifiedType(clang_getPointeeType(left)) != 0)
+        return std::nullopt;
+    const auto a = signature.position_of(target.declaration);
+    const auto b = signature.position_of(other.declaration);
+    if (!a || !b || *a == *b)
+        return std::nullopt;
+    const auto entry = [&](const Local& local, std::uint32_t position) {
+        Expr value;
+        value.type = local.type;
+        value.location = presumed_location(clang_getCursorLocation(at));
+        value.node = ParameterRef{position, local.spelling};
+        return value;
+    };
+    Expr same = boolean_literal(false, at);
+    same.node = Binary{BinaryOp::Equal, {entry(target, *a), entry(other, *b)}};
+    return same;
+}
+
+} // namespace
+
 // Writes `value` to `local`, then lowers what follows the write in the
 // state it leaves, with `rest`: what follows a statement, or the next of
 // several writes one statement makes.
@@ -233,6 +278,19 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
     }
     assigned[storage].assigned = true;
     const auto invalidated = invalidate_aliases(storage, assigned);
+    // Number the possible unknown value before the version which reads
+    // it, just as for every other binding in the VIR.
+    struct Alias {
+        std::uint32_t changed;
+        Expr same;
+    };
+    std::map<std::size_t, Alias> aliases;
+    for (const auto index : invalidated) {
+        if (auto same = equal_entries(signature, locals[storage], locals[index], statement)) {
+            aliases.emplace(index, Alias{assigned[index].version, std::move(*same)});
+            assigned[index].version = next_version++;
+        }
+    }
     std::optional<Expr> body = rest(assigned);
     if (!body) {
         return std::nullopt;
@@ -265,6 +323,28 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
         if (std::optional<Expr> kept = stored_value(locals, storage, version, index, formed_floor, statement)) {
             *body = bind(assigned[index].version, place_of(assigned, index), std::move(*kept), std::move(*body),
                          statement, assigned[index].type);
+        } else if (auto found = aliases.find(index); found != aliases.end()) {
+            auto& alias = found->second;
+            // If the write puts back the observed value, aliasing makes
+            // no difference. Otherwise a possibly aliased observation
+            // remains unconstrained, including at a following call.
+            Expr observed = carried_value(locals, index, statement);
+            Expr changed = observed;
+            changed.node = PlaceRef{alias.changed, place_of(locals, index)};
+            Expr differs = boolean_literal(false, statement);
+            differs.node = Binary{BinaryOp::NotEqual, {carried_value(assigned, storage, statement), observed}};
+            Expr condition = boolean_literal(false, statement);
+            condition.node =
+                Conditional{{std::move(alias.same), std::move(differs), boolean_literal(false, statement)}};
+            Expr next;
+            next.type = observed.type;
+            next.location = observed.location;
+            next.node = Conditional{{std::move(condition), std::move(changed), std::move(observed)}};
+            Expr bound = bind(assigned[index].version, place_of(assigned, index), std::move(next), std::move(*body),
+                              statement, assigned[index].type);
+            body->type = bound.type;
+            body->node = UnknownVersion{alias.changed, place_of(locals, index), locals[index].type, {std::move(bound)}};
+            body->location = presumed_location(clang_getCursorLocation(statement));
         } else {
             *body = unknown(assigned, index, std::move(*body), statement, valid);
         }

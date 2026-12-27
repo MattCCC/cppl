@@ -37,6 +37,12 @@ for standard in c++17 c++20 c++23 c++26; do
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror \
         "$run/runtime.cpp" -o "$run/erased"
     test "$("$run/erased")" = '42 2 1 5 25 4 8 9 103 0 7 3 3'
+    "$CPPL" "-std=$standard" "$FIXTURES/entry_aliases.cpp" -o "$run/aliases" \
+        --cppl-trust-report > "$run/aliases.report"
+    grep -Eq '^Function contracts proven: +5$' "$run/aliases.report"
+    grep -Eq '^Assumption-free claims: +5$' "$run/aliases.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/aliases.report"
+    "$run/aliases"
 done
 
 # A caller in another unit instantiates the entry values at the arguments it
