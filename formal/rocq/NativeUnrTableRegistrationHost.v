@@ -19,7 +19,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxOperands NativeKernelLinear Nat
   NativeUnrBufferCalls NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferTags NativeUnrBufferJoin
   NativeUnrRun NativeUnrMarks NativeUnrSpecialSource NativeCxxHeapLogic NativeCxxOrderBridge NativeUnrTableStable
   NativeUnrTableTurns NativeUnrTableInsertCalls NativeUnrTableQuestions NativeUnrTableSites NativeUnrTableStack.
-From CppL Require Import NativeUnrTableClientPath NativeUnrTableRegistrationTerms.
+From CppL Require Import NativeUnrTableClientPath NativeUnrTableRegistrationTerms NativeUnrTableRegistrationRange.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -654,7 +654,11 @@ Definition insertion_response i origin pre base sigma own held M f ix a b h K in
     | Thrown e => caused (actual i) ns e
     | Normal _ =>
         bound_response i origin trace base tau own saved M f ix a b h F index key frame t ty factors
-          kind cur conversion result yes no rest cont ret op w s x y fuel cq A B method j gq tree dt pending
+          kind cur conversion result yes no rest cont ret op w s x y fuel cq A B method j gq tree dt pending /\
+        match w with
+        | 0 => True
+        | S _ => paired_insertions i origin trace base tau entry M f F a ty index ix ns
+        end
     end.
 
 (* The successful variable-map return is the only client input. The
@@ -704,8 +708,20 @@ Proof.
     split; [exact Back|]; split; [exact Walk137|]; split; [exact (Table ns Cost)|];
     split; [exact (retained_fresh _ _ _ _ _ _ _ _ Low Keep)|].
   - exists (S (S f)),0,(row_need T_terms). split; [apply asked_for; rewrite Cost; now left|exact Serve].
-  - eapply run_bound; [exact Return|exact Back|exact Keep|exact Link|exact Low|exact Old|exact Ty|
-      exact Apart|exact Fit|exact Factors|exact Other|exact Fuel|exact Small|exact OK|exact X|exact Y|exact Ops].
+  - pose proof (run_bound i origin ((pre ++ es) ++ ns) base tau own
+      (replaced f cl (S (S (S f))) entry) M f ix a b h g cs F index key frame t ty factors
+      kind cur conversion result yes no rest cont ret op w s x y fuel factor
+      cq A B method j gq tree dt pending old gen
+      Return Back Keep Link Low Old Ty Apart Fit Factors Other Fuel Small OK X Y Ops) as Bound.
+    split; [exact Bound|]. destruct w as [|w]; [exact I|].
+    destruct Bound as (k & path & inside & full & picks & H & d & r & cell &
+      Quiet & _ & _ & _ & _ & _ & Body & Whole & _ & _ & Nested & _).
+    specialize (Table ns Cost). unfold single_table in Table. cbv zeta in Table.
+    rewrite Serve in Table.
+    destruct Table as (physical & prior & answer & Steps & _ & Same & _ & _ &
+      -> & _ & tree' & Input & Rows & Cells & _).
+    eapply pair_emplacements; [exact Steps|exact Same|exact Input|exact Cells|exact Rows|
+      exact Fit|exact Quiet|exact Whole|exact Body|exact Nested].
 Qed.
 
 Local Abbreviation store := NativeUnrBufferClient.assigned.

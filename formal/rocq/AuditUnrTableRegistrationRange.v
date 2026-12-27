@@ -1,0 +1,17 @@
+From CppL Require NativeUnrTableRegistrationRange.
+Print Assumptions NativeUnrTableRegistrationRange.kept_terms
+  NativeUnrTableRegistrationRange.earlier_terms
+  NativeUnrTableRegistrationRange.place_terms
+  NativeUnrTableRegistrationRange.empty_terms
+  NativeUnrTableRegistrationRange.read_terms
+  NativeUnrTableRegistrationRange.range_prefix
+  NativeUnrTableRegistrationRange.drop_at
+  NativeUnrTableRegistrationRange.shed_terms
+  NativeUnrTableRegistrationRange.shed_updated
+  NativeUnrTableRegistrationRange.range_next
+  NativeUnrTableRegistrationRange.cursor_gone
+  NativeUnrTableRegistrationRange.range_refused
+  NativeUnrTableRegistrationRange.range_inserted
+  NativeUnrTableRegistrationRange.range_write
+  NativeUnrTableRegistrationRange.run_range
+  NativeUnrTableRegistrationRange.pair_emplacements.
