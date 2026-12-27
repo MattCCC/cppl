@@ -2647,6 +2647,9 @@ dynamic-cast-upcast	clang/src/base_upcasts.cpp	    if (bridge::base_upcast(clang
 dynamic-cast-refused	clang/src/refused_casts.cpp	            return dynamic_cast_refusal(cursor);	            return static_cast<void>(&dynamic_cast_refusal), std::nullopt;	^negative_downcasts$
 typeid-refused	clang/src/refused_casts.cpp	        case CXCursor_CXXTypeidExpr:	        case CXCursor_CXXTypeidExpr: return std::nullopt;	^negative_downcasts$
 lambda-closure-local	clang/src/declarations.cpp	if (closure_lambda(declaration).has_value()) {	if (false) {	^e2e_lambdas$
+lambda-update-alone	clang/src/closures.cpp	items->size() == 1 && named.size() == 1 && !is_reference(variable)	!is_reference(variable)	^negative_lambdas$
+lambda-update-bind	clang/src/closure_lowering.cpp	return update_then(*step, declaring, capture);	return update_then(*step, declaring, [&](const Locals&, const Expr& saved) { return capture(declaring, saved); });	^e2e_lambdas$
+lambda-update-write	clang/src/write_scan.cpp	mark_write(*step, *state.scan, state.nesting);	(void)step;	^negative_lambdas$
 lambda-call-followed	clang/src/nested_effects.cpp	if (const std::optional<ClosureCall> call = closure_call(cursor)) {	if (const std::optional<ClosureCall> call = std::optional<ClosureCall>{}) {	^e2e_lambdas$
 lambda-call-closure-class	clang/src/closures.cpp	if (!same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	if (same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	^e2e_lambdas$
 lambda-static-operator	clang/src/closures.cpp	!named && clang_CXXMethod_isStatic(callee) != 0 && !static_operator_form(call, callee)	!named && clang_CXXMethod_isStatic(callee) != 0	^(e2e|negative)_lambdas$

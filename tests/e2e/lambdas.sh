@@ -40,6 +40,15 @@ for standard in c++23 c++26; do
 done
 
 for standard in c++17 c++20 c++23 c++26; do
+    "$CPPL" "-std=$standard" "$FIXTURES/lambda_updates.cpp" -o "$run/updates" \
+        --cppl-trust-report "--cppl-emit-projection=$run/updates.cpp" > "$run/report"
+    expect '^Function contracts proven: +4$'
+    expect '^Assumption-free claims: +4$'
+    expect '^Unresolved obligations: +0$'
+    "$run/updates"
+    "$CLANG" "-std=$standard" -O2 "$run/updates.cpp" -o "$run/updates-erased"
+    "$run/updates-erased"
+
     # Copies fork the current private state and retain reference bindings.
     "$CPPL" "-std=$standard" "$FIXTURES/lambda_copies.cpp" -o "$run/copies" \
         --cppl-trust-report "--cppl-emit-projection=$run/copies.cpp" > "$run/report"

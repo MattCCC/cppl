@@ -122,8 +122,14 @@ void mark_writes_in(CXCursor root, const WriteScan& scan, unsigned nesting) {
     } visit{&scan, nesting};
     clang_visitChildren(
         root,
-        [](CXCursor child, CXCursor, CXClientData data) {
+        [](CXCursor child, CXCursor parent, CXClientData data) {
             const auto& state = *static_cast<const Visit*>(data);
+            // libclang can omit the initializer's root from this walk.
+            // Retain the written parameter on entry and across loops.
+            if (const auto init = capture_initializer(child, parent); clang_Cursor_isNull(init) == 0) {
+                if (const auto step = capture_update(init))
+                    mark_write(*step, *state.scan, state.nesting);
+            }
             mark_write(child, *state.scan, state.nesting);
             return CXChildVisit_Recurse;
         },
