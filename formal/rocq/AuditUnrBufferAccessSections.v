@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessSections.
+Print Assumptions NativeUnrBufferAccessSections.separated_text
+  NativeUnrBufferAccessSections.split_body
+  NativeUnrBufferAccessSections.regular_lambda
+  NativeUnrBufferAccessSections.regular_function
+  NativeUnrBufferAccessSections.regular_sequence.

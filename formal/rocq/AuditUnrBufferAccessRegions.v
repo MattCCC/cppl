@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferAccessRegions.
+Print Assumptions NativeUnrBufferAccessRegions.matched_type
+  NativeUnrBufferAccessRegions.binder_member
+  NativeUnrBufferAccessRegions.captured_binders
+  NativeUnrBufferAccessRegions.client_code
+  NativeUnrBufferAccessRegions.lambda_info
+  NativeUnrBufferAccessRegions.function_info
+  NativeUnrBufferAccessRegions.regular_statement.
