@@ -55,6 +55,21 @@ law client_reverse_concat(@Type T, @Seq<T> a, @Seq<T> b)
 {
     exact reverse_concat(T, a, b);
 }
+law client_first_segment(@Type T, @Seq<T> a, @Seq<T> b, @Seq<T> c)
+    proves (concat(concat(reverse(a), b), c) == concat(reverse(a), concat(b, c)))
+{
+    exact concat_associative(T, reverse(a), b, c);
+}
+law client_middle_segment(@Type T, @Seq<T> a, @Seq<T> b, @Seq<T> c, @N i, T v)
+    proves (concat(concat(a, update(b, i, v)), c) == concat(a, concat(update(b, i, v), c)))
+{
+    exact concat_associative(T, a, update(b, i, v), c);
+}
+law client_last_segment(@Type T, @Seq<T> a, @Seq<T> b, @Seq<T> c)
+    proves (concat(concat(a, b), reverse(c)) == concat(a, concat(b, reverse(c))))
+{
+    exact concat_associative(T, a, b, reverse(c));
+}
 law client_slice(@Type T, @Seq<T> a, @N lo, @N hi)
     expects (l : lo <= hi, u : hi <= size(a))
     proves (lo + size(slice(a, lo, hi)) == hi)
@@ -73,11 +88,12 @@ CPP
     --cppl-emit-projection=client.ii --cppl-trust-report > client.report
 grep -Eq '^Laws trusted: +0$' client.report
 "$recheck" client.ev > client.log
-for name in client_reverse_twice client_reverse_named client_concat client_reverse_concat client_slice client_composition; do
+for name in client_reverse_twice client_reverse_named client_concat client_reverse_concat client_slice client_composition \
+    client_first_segment client_middle_segment client_last_segment; do
     grep -Fq "law proposition $((${#name})):$name " client.ev
 done
 proven=$(grep -Eo '^Laws proven: +[0-9]+' client.report | grep -Eo '[0-9]+$')
-[[ $proven -eq $((total + 6)) ]]
+[[ $proven -eq $((total + 9)) ]]
 grep -Fq "$proven proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected" client.log
 status=0
 ./client || status=$?
@@ -97,6 +113,14 @@ refuse() {
     grep -Fq "$reason" "$name.err"
     test ! -s "$name.ev"
 }
+
+# SCHEMA-067. Even when the requested equality is true, the supplied
+# specialization must state that exact equality at the same arguments.
+sed 's/exact concat_associative(T, reverse(a), b, c)/exact concat_associative(T, a, b, c)/' client.cpp > unmirrored.cpp
+refuse unmirrored "instantiated result differs from the requested goal"
+sed 's/exact concat_associative(T, a, update(b, i, v), c)/exact concat_associative(T, a, update(b, i + @N(1), v), c)/' \
+    client.cpp > other_index.cpp
+refuse other_index "instantiated result differs from the requested goal"
 
 # SCHEMA-094. The congruent scalar reading compares two reads of one sequence
 # by their indices, so the involution holds without its written index
