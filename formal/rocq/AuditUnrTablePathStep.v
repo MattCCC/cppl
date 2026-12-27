@@ -9,6 +9,10 @@ Print Assumptions NativeUnrTablePathStep.recursive_site
   NativeUnrTablePathStep.level_read
   NativeUnrTablePathStep.fuel_sibling
   NativeUnrTablePathStep.balance_transfer
+  NativeUnrTablePathStep.arranged_fresh
+  NativeUnrTablePathStep.arranged_fuel
+  NativeUnrTablePathStep.arranged_division
+  NativeUnrTablePathStep.arranged_append
   NativeUnrTablePathStep.use_level
   NativeUnrTablePathStep.insertion_level
   NativeUnrTablePathStep.registration_level

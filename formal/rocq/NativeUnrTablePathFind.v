@@ -506,18 +506,19 @@ Definition tested i origin a pending D m slot_id root_id vt cq gq tree w s x y f
     picked_walk (actual i) ks vt L (vars a) key vg (S f) call ms
       (TRunning (resume physical same) stack final) /\
     chosen i origin policy own F L d a pending D m slot_id root_id vt cq gq tree dt g A B method j
-      z vg p q start f tail.
+      z vg p q start f tail /\ arranged a L.
 
 Lemma reach_test : forall i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel C op part resume stack,
   lookup_keys vt -> NativeKernelLinearValues.key_fits (quotient_key w s x y) ->
-  at_lookup i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel ->
+  (exists first, arranged a first /\
+    at_lookup i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel first) ->
   exit_early i origin \/
   tested i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel C op part resume stack.
 Proof.
   intros * Keys Fit
-    (plan & history & sigma & own & h & k & K & M & n & p & dt & g & A & B & method & j & tail & ret &
+    (first & Layout & plan & history & sigma & own & h & k & K & M & n & p & dt & g & A & B & method & j & tail & ret &
      fields & r & search & Before & Site & Call & Resume & Obj & TypeAt & Apart & TKey & Look & Clean &
-     Copy & Level & Fuel).
+     Copy & Level & Fuel & Keep).
   set (q := S n). set (start := S (S n)). set (b := S (S start)). set (f := S (S (S (S b)))).
   set (F := Automatic f :: short_stack start (singleton_stack n k K)).
   set (kv := enc_typed w s (quotient w s x y)). set (L := (f,Cell 0 kv) :: M).
@@ -546,7 +547,7 @@ Proof.
   split; [exact Level|]. split; [exact Fuel|]. split; [exact Earlier|]. split; [exact Blocks|].
   split; [exact Autos|]. split; [exact Age|]. split; [exact Map|]. split; [exact Found|].
   split; [exact Loc|]. split; [exact Match|]. split; [exact Script|]. split; [exact Charge|].
-  exact (conj Finish Client).
+  exact (conj Finish (conj Client (Keep Layout))).
 Qed.
 
 (* The type facts and the original Builder are supplied at both

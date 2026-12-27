@@ -19,4 +19,5 @@ Print Assumptions NativeUnrTablePathRecurse.variable_method_site
   NativeUnrTablePathRecurse.typed_key
   NativeUnrTablePathRecurse.fill_typed_key
   NativeUnrTablePathRecurse.reach_lookup
+  NativeUnrTablePathRecurse.level_recurse
   NativeUnrTablePathRecurse.registration_recurse.

@@ -499,9 +499,9 @@ Qed.
 
 (* The new entry starts at the same missed lookup. Keep the host
    walk as well as the original source prefix with its actual picks. *)
-Definition new_entry i origin a pending D m slot gen vt cq gq tree w s x y r :=
-  exists plan history sigma own h K M c p q n f conversion result yes no rest
-      xs N events trace saved dt g A B method j fields,
+Definition entered i origin a pending D m slot gen vt cq gq tree w s x y r
+    M conversion result yes no rest :=
+  exists plan history sigma own h K c p q n f xs N events trace saved dt g A B method j fields,
     let tail := SSeq (division_selection conversion result yes no) rest in
     let cmd := missing_key a p q n f (index_code tail) in
     let ix := S c in let z := S ix in let d := S (S z) in let b := S d in
@@ -523,7 +523,15 @@ Definition new_entry i origin a pending D m slot gen vt cq gq tree w s x y r :=
     fetch L (at_cell ix) = Some (V_index (List.length xs)) /\
     fetch L ty = Some (type_value w s) /\ root ty <> a /\ root ty <> f /\
     fetch L (at_cell q) = Some (singleton w s x y) /\ q <> a /\ q <> f /\
-    fetch L (fuel_place a) = Some (enc_fuel r).
+    fetch L (fuel_place a) = Some (enc_fuel r) /\
+    (arranged a M -> arranged a L).
+
+Definition new_entry i origin a pending D m slot gen vt cq gq tree w s x y r :=
+  exists M conversion result yes no rest,
+    arranged a M /\
+    kernel_function 443 = Some (variable_method (SSeq find_stmt
+      (index_code (SSeq (division_selection conversion result yes no) rest)))) /\
+    entered i origin a pending D m slot gen vt cq gq tree w s x y r M conversion result yes no rest.
 
 Lemma register_miss : forall i origin plan history sigma own h K M c
     a pending D m slot gen vt cq gq t dt g A B method j p q n f conversion result yes no rest w s x y r fields,
@@ -535,7 +543,8 @@ Lemma register_miss : forall i origin plan history sigma own h K M c
   fetch M (at_cell f) = Some (enc_typed w s u) -> fetch M ty = Some (type_value w s) ->
   root ty <> a -> root ty <> f -> fetch M (at_cell q) = Some (singleton w s x y) ->
   fetch M (fuel_place a) = Some (enc_fuel r) -> NativeKernelTrees.term_fits u ->
-  exit_early i origin \/ full_at i origin \/ new_entry i origin a pending D m slot gen vt cq gq t w s x y r.
+  exit_early i origin \/ full_at i origin \/
+  entered i origin a pending D m slot gen vt cq gq t w s x y r M conversion result yes no rest.
 Proof.
   intros * Before Builder Key Ty Apart Other Factors Fuel Fit.
   destruct (proj1 (proj2 (proj2 (proj2 Before)))) as (xs & Get & _).
@@ -571,7 +580,7 @@ Proof.
       (running_below _ _ _ _ _ _ _ _ (proj1 (proj2 After)))). unfold b,d,z,ix in *. lia. }
   assert (FreshIx : ix <> a).
   { pose proof (NativeCxxLogic.fetch_root _ _ _ _ Builder Below) as Small. change (a < c) in Small. lia. }
-  right. right. exists plan,history,sigma,own,h,K,M,c,p,q,n,f,conversion,result,yes,no,rest,
+  right. right. exists plan,history,sigma,own,h,K,c,p,q,n,f,
     xs,N,(evs ++ payments ++ events),(es ++ payments ++ fs),saved,dt,g',A,B,method,j,new.
   split; [exact Get|]. split; [exact Fits|]. split; [exact Append|].
   split; [unfold requests in *; rewrite !flat_map_app,Silent,Cost; reflexivity|].
@@ -584,8 +593,13 @@ Proof.
     split; [exact Apart|]. split; [exact Other|].
     split; [exact (Now _ _ (eq_trans (Keep (at_cell q) FarQ) (Safe _ _ Factors)))|].
     split; [exact FarQ|]. split; [exact Diff|].
-    exact (Now _ _ (eq_trans (fuel_sibling a (variables_at a) _ _ _ _ eq_refl eq_refl Append)
-      (Safe _ _ Fuel))).
+    split; [exact (Now _ _ (eq_trans (fuel_sibling a (variables_at a) _ _ _ _ eq_refl eq_refl Append)
+      (Safe _ _ Fuel)))|].
+    intros Layout. unfold L. apply arranged_fresh.
+    + pose proof (NativeCxxLogic.fetch_root _ _ _ _ Builder Below) as Small. change (a < c) in Small.
+      unfold b,d,z,ix. lia.
+    + apply (arranged_append _ _ _ _ Append).
+      unfold P,new_local. apply arranged_fresh; [exact (not_eq_sym FreshIx)|exact Layout].
 Qed.
 
 Definition variable_hit i origin a pending D m slot gen vt cq gq t :=
@@ -604,13 +618,13 @@ Proof.
   intros * Fit (own & k & K & M & n & p & dt & g & A & B & method & j & tail & fields & r &
     policy & vg & z & physical & ms & full & final & res & qs & last & es & Site &
     Builder & Ty & Apart & Other & Look & _ & _ & Level & Fuel & _ & _ & _ & _ & Map &
-    _ & _ & Hand & _ & _ & _ & Choice).
+    _ & _ & Hand & _ & _ & _ & Choice & Layout).
   set (q := S n). set (start := S (S n)). set (b := S (S start)). set (f := S (S (S (S b)))).
   set (F := Automatic f :: short_stack start (singleton_stack n k K)).
   set (kv := enc_typed w s (quotient w s x y)). set (L := (f,Cell 0 kv) :: M).
   set (d := next (client full)).
   unfold chosen in Choice. destruct (Nat.eqb z (List.length (rows vt))) eqn:Test.
-  - destruct (index_site tail Site) as (conversion & result & yes & no & rest & ->).
+  - destruct (index_site tail Site) as (conversion & result & yes & no & rest & Tail). subst tail.
     destruct Choice as (history & sigma & h & Before).
     destruct (register_miss i origin policy history sigma own h F L (S (S d))
       a pending D m slot gen vt cq gq t dt g A B method j p q start f conversion result yes no rest w s x y r fields
@@ -618,7 +632,8 @@ Proof.
       (NativeCxxHeapLogic.fetch_cell _ _ _ _ Look) Fuel Fit) as [Early|[Full|More]].
     + now left.
     + right. now left.
-    + right. right. right. exists r. exact (conj Level More).
+    + right. right. right. exists r. split; [exact Level|].
+      exists L,conversion,result,yes,no,rest. exact (conj Layout (conj Site More)).
   - destruct Choice as (history & sigma & h & further & Before). right. right. left.
     exists policy,history,sigma,own,h,further,F,L,d,dt,g,A,B,method,j,z,vg.
     split; [|exact (conj (map_clock _ _ _ _ _ d Map) Before)].
@@ -680,8 +695,8 @@ Proof.
     - exact (advance_budget _ _ _ _ ix 0 vt fuel (S r) Original Fits (or_introl eq_refl) ltac:(lia)).
     - exact (advance_budget _ _ _ _ ix idx' vt' fuel (S r) Original Fits (or_intror Rows) ltac:(lia)). }
   split; [exact Next|]. split; [|exact Entry].
-  destruct Entry as (plan & previous & who & held & first & frames & N & c & p & q & b &
-    f & cv & out & yes' & no' & rest' & elems & H & events & trail & saved & names &
+  destruct Entry as (N & cv & out & yes' & no' & rest' & _ & _ & plan & previous & who & held &
+    first & frames & c & p & q & b & f & elems & H & events & trail & saved & names &
     g & A' & B' & op' & j' & fields & _ & _ & _ & _ & _ & _ & Carried & _).
   exact (budget_depth D' slot gen vt' (S r) (proj1 (proj2 (proj2 (proj2 (proj2 Carried))))) Next).
 Qed.

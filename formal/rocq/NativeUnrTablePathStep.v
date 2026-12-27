@@ -310,6 +310,60 @@ Proof.
     (conj Ty (conj Other (conj (Transfer _ Old) Tail)))))))))).
 Qed.
 
+(* The fields following system_ include both trees. Updating one
+   cannot disturb the prefix used by constrain and bound. *)
+Definition arranged a M := exists g h cs, lookup a M = Some (Cell g (around h cs)).
+
+Lemma arranged_fresh : forall a M j cl,
+  a <> j -> arranged a M -> arranged a ((j,cl) :: M).
+Proof.
+  intros * Apart (g & h & cs & Old). exists g,h,cs.
+  rewrite NativeCxxHeapLogic.lookup_cons_ne; assumption.
+Qed.
+
+Lemma arranged_fuel : forall a M w N,
+  assign false M (NativeKernelLinearRanges.fuel_place a) w = Some N -> arranged a M -> arranged a N.
+Proof.
+  intros * Put (g & h & cs & Old).
+  unfold assign in Put. change (root (NativeKernelLinearRanges.fuel_place a)) with a in Put. rewrite Old in Put.
+  change (current (NativeKernelLinearRanges.fuel_place a) (Cell g (around h cs))) with true in Put.
+  change (NativeCxxValue.path (NativeKernelLinearRanges.fuel_place a)) with [PField F_fuel_;PField F_remaining_] in Put.
+  cbn [contents around field_get field_set Pos.eqb generation path_set step_get step_set] in Put.
+  lazymatch type of Put with
+  | (match (match ?v with _ => _ end) with _ => _ end) = _ => destruct v as [new|]
+  end; [|discriminate]. injection Put as <-.
+  exists g,(Surroundings (saved_context h) (saved_locals h) (saved_limits h)
+    new (saved_variables h) (system_tail h) (builder_tail h)),cs.
+  exact (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Old).
+Qed.
+
+Lemma arranged_division : forall a M w N,
+  assign true M (divisions_field a) w = Some N -> arranged a M -> arranged a N.
+Proof.
+  intros * Put (g & h & cs & Old).
+  unfold assign in Put. change (root (divisions_field a)) with a in Put. rewrite Old in Put.
+  change (NativeCxxValue.path (divisions_field a)) with [PField F_divisions_] in Put.
+  cbn [current divisions_field at_cell NativeCxxValue.member version extend path_set step_get step_set
+    generation contents around field_set field_get Pos.eqb] in Put.
+  destruct (field_get _ _) as [old|]; [|discriminate].
+  destruct (field_set _ _ _) as [tail|]; [|discriminate]. injection Put as <-.
+  exists (S g),(Surroundings (saved_context h) (saved_locals h) (saved_limits h)
+    (saved_fuel h) (saved_variables h) (system_tail h) tail),cs.
+  exact (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Old).
+Qed.
+
+Lemma arranged_append : forall a M w N,
+  assign true M (variables_at a) w = Some N -> arranged a M -> arranged a N.
+Proof.
+  intros * Put (g & h & cs & Old).
+  set (next_h := Surroundings (saved_context h) (saved_locals h) (saved_limits h)
+    (saved_fuel h) w (system_tail h) (builder_tail h)).
+  unfold assign in Put. change (root (variables_at a)) with a in Put. rewrite Old in Put.
+  change (Some (update a (Cell (S g) (around next_h cs)) M) = Some N) in Put.
+  injection Put as <-. exists (S g),next_h,cs.
+  exact (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Old).
+Qed.
+
 Lemma use_level : forall i origin pre base sigma own h M n K a p k r w s x y
     cq A B method j gq tree dt g pending D m slot_id root_id vt fields,
   variable_link a M D m slot_id root_id vt -> a < n ->
@@ -318,7 +372,8 @@ Lemma use_level : forall i origin pre base sigma own h M n K a p k r w s x y
   root p <> a -> root p < n ->
   division_use i origin pre base sigma own h M n K a p k r w s x y
     cq A B method j gq tree dt g pending ->
-  division_reached i origin a pending D m slot_id root_id vt cq gq tree w s x y (debit a M r).
+  division_reached i origin a pending D m slot_id root_id vt cq gq tree w s x y (fun H =>
+    debit a M r H /\ (arranged a M -> arranged a H)).
 Proof.
   intros * (Table & Low & Vars) Bound Builder TypeRead Away Prior
     (N & cmd & es & saved & Put & _ & _ & Steps & At & _ & _ & Tail).
@@ -371,6 +426,10 @@ Proof.
   { intros Fuel. unfold args, quotient_in, after, frame_at. cbn [born memory next].
     rewrite !NativeCxxLogic.fetch_there; [exact (level_read _ _ (S r) _ Fuel Put)| |].
     all: change (root (fuel_place a)) with a; unfold quotient_cell, arg_cell; lia. }
+  assert (Layout : arranged a M -> arranged a args).
+  { intros Old. unfold args, quotient_in, after, frame_at. cbn [born memory next].
+    do 2 (apply arranged_fresh; [unfold quotient_cell, arg_cell; lia|]).
+    exact (arranged_fuel _ _ _ _ Put Old). }
   destruct (successful_row _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change) as (ix & [|] & -> & Update).
   - destruct Update as [Rows Write].
     destruct (builder_write args L a fs0 (divisions_field a) _ _ F_divisions_ []
@@ -402,7 +461,8 @@ Proof.
     split; [exact Count|]. split; [exact Kept|]. split; [exact New|].
     split; [exact Loaded|]. split; [exact Type'|]. split; [exact Away|].
     split.
-    { unfold debit. rewrite (fuel_sibling a (divisions_field a) _ _ _ _ eq_refl eq_refl Write).
+    { split; [|exact (fun Old => arranged_division _ _ _ _ Write (Layout Old))].
+      unfold debit. rewrite (fuel_sibling a (divisions_field a) _ _ _ _ eq_refl eq_refl Write).
       exact Debit. }
     split; [exact Decl|].
     right. exists ix,ret,f. exact (conj Rows (conj eq_refl (conj Cost eq_refl))).
@@ -412,7 +472,7 @@ Proof.
     eexists. exists tail,fs0.
     split; [exact Run|]. split; [exact Client|]. split; [exact Link|].
     split; [exact Count|]. split; [exact Kept|]. split; [exact Current|].
-    split; [exact Get|]. split; [exact Read|]. split; [exact Away|]. split; [exact Debit|].
+    split; [exact Get|]. split; [exact Read|]. split; [exact Away|]. split; [exact (conj Debit Layout)|].
     split; [exact Decl|]. left. split; reflexivity.
 Qed.
 
@@ -423,7 +483,8 @@ Lemma insertion_level : forall i origin pre base sigma own held M f ix a b h K i
   lookup a M = Some (Cell stamp (around h cs)) ->
   insertion_response i origin pre base sigma own held M f ix a b h K index key frame t ty factors
     kind cur conversion result yes no rest cont ret op w s x y fuel cq A B method j gq tree dt pending ->
-  division_reached i origin a pending D m slot gen vt cq gq tree w s x y (debit a M fuel).
+  division_reached i origin a pending D m slot gen vt cq gq tree w s x y (fun H =>
+    debit a M fuel H /\ arranged a H).
 Proof.
   intros * (Table & Low & Vars) Bound Builder
     (es & entry & ns & tau & cl & _ & _ & _ & _ & _ & Run).
@@ -467,8 +528,13 @@ Proof.
       rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact Old|lia].
     - eapply NativeCxxLogic.fetch_member; [exact Term|reflexivity].
     - reflexivity. }
-  eapply balance_transfer with (P := debit a N fuel).
-  2: { intros post Paid Fuel. apply Paid. unfold N.
+  eapply balance_transfer with (P := fun post =>
+    debit a N fuel post /\ (arranged a N -> arranged a post)).
+  2: { intros post [Paid KeepLayout]. split.
+       2: { apply KeepLayout. unfold N. apply arranged_fresh.
+            - exact (Nat.lt_neq _ _ (Below _ _ Now)).
+            - exists g,h,rows0. exact Now. }
+       intros Fuel. apply Paid. unfold N.
        rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ (Below _ _ Now)).
        unfold fetch in Fuel |- *. change (root (fuel_place a)) with a in Fuel |- *.
        rewrite Builder in Fuel. rewrite Now. exact Fuel. }
@@ -498,7 +564,8 @@ Theorem registration_level : forall i origin pre base sigma own h M n K a idx ad
     ((D' = D /\ m' = m /\ vt' = vt) \/
      exists at_ix, m' = S m /\ cells vt' = insert_at at_ix m (cells vt) /\
        rows vt' = insert_at at_ix (enc_typed w s u,V_index ix) (rows vt)) /\
-    division_reached i origin a pending D' m' slot gen vt' cq gq tree w s x y (debit a M fuel).
+    division_reached i origin a pending D' m' slot gen vt' cq gq tree w s x y (fun H =>
+      debit a M fuel H /\ arranged a H).
 Proof.
   intros * (Table & Below & Map) Key Index Fit Response.
   unfold registration_response in Response. cbv zeta in Response. fold u in Response.
@@ -552,9 +619,9 @@ Proof.
     + right. exists j'. exact (conj Clock (conj Cells Rows)).
   - destruct Exit as (stamp' & layout' & New & Call).
     pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Bound.
-    eapply balance_transfer with (P := debit a P fuel).
+    eapply balance_transfer with (P := fun H => debit a P fuel H /\ arranged a H).
     + eapply insertion_level; [exact Link|exact (Bound _ _ New)|exact New|exact Call].
-    + intros post Paid Fuel. apply Paid.
+    + intros post [Paid Layout]. split; [|exact Layout]. intros Fuel. apply Paid.
       assert (AtL : lookup a L = Some (Cell stamp (around layout cs))).
       { unfold L. rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact Builder|].
         exact (Nat.lt_neq _ _ (Old _ _ Builder)). }

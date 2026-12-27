@@ -164,7 +164,8 @@ Definition at_second_bound i origin a pending D m slot gen vt cq gq t w s x y r 
     fetch M (at_cell ix) = Some (V_index count) /\ fits_index count /\
     fetch M ty = Some (type_value w s) /\ root ty <> a /\ root ty <> f /\
     fetch M (at_cell q) = Some (singleton w s x y) /\ q <> a /\ q <> f /\
-    fetch M (fuel_place a) = Some (enc_fuel r).
+    fetch M (fuel_place a) = Some (enc_fuel r) /\ arranged a M /\
+    kernel_function 443 = Some (variable_method (SSeq find_stmt (index_code tail))).
 
 Definition moved i origin a pending D m slot gen vt cq gq t w s x y r C op part resume stack :=
   let u := quotient w s x y in
@@ -190,9 +191,10 @@ Theorem move_return : forall i origin a pending D m slot gen vt cq gq t w s x y 
   moved i origin a pending D m slot gen vt cq gq t w s x y r C op part resume stack.
 Proof.
   intros * Budget Good
-    (plan & history & sigma & own & h & K & M & c & p & q & n & f & conversion & result & yes & no & rest &
+    (M & conversion & result & yes & no & rest & Layout & Site &
+     plan & history & sigma & own & h & K & c & p & q & n & f &
      xs & N & events & trace & saved & dt & g & A & B & method & j & fields &
-     _ & Fit & _ & _ & _ & _ & Before & Builder & Key & Index & Ty & Apart & Other & Factors & Q & Q' & Fuel).
+     _ & Fit & _ & _ & _ & _ & Before & Builder & Key & Index & Ty & Apart & Other & Factors & Q & Q' & Fuel & Preserve).
   set (tail := SSeq (division_selection conversion result yes no) rest).
   set (ix := S c). set (z := S ix). set (d := S (S z)). set (b := S d).
   set (L := (b,Cell 0 (enc_of_term u)) :: N). set (F := Automatic b :: Automatic ix :: K).
@@ -244,7 +246,12 @@ Proof.
       split; [exact (eq_trans Stay Ty)|]. split; [exact Apart|]. split; [exact Other|].
       split; [exact (eq_trans (Keep q Q Q') Factors)|].
       split; [exact Q|]. split; [exact Q'|].
-      exact (eq_trans (Same (fuel_place a) eq_refl eq_refl eq_refl) Fuel).
+      split; [exact (eq_trans (Same (fuel_place a) eq_refl eq_refl eq_refl) Fuel)|].
+      split; [|exact Site].
+      destruct (Preserve Layout) as (stamp & surround & cs & Old).
+      destruct (recorded_view _ _ _ _ _ _ _ _ _ _ _ Below Old Key Put)
+        as (_ & (stamp' & surround' & New') & _).
+      exists stamp',surround',cs. exact New'.
 Qed.
 
 Definition follow_row m k := TCall false T_variables 124 [HLoc (Slot (at_cell m))] k.
