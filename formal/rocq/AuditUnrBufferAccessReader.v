@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessReader.
+Print Assumptions NativeUnrBufferAccessReader.reader_code
+  NativeUnrBufferAccessReader.reader_parts
+  NativeUnrBufferAccessReader.reader_term
+  NativeUnrBufferAccessReader.reader_names
+  NativeUnrBufferAccessReader.reader_body.
