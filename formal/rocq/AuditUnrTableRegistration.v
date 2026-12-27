@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableRegistration.
+Print Assumptions NativeUnrTableRegistration.paired_registration
+  NativeUnrTableRegistration.register_variable
+  NativeUnrTableRegistration.registration_across
+  NativeUnrTableRegistration.refuse_argument
+  NativeUnrTableRegistration.division_after_guard
+  NativeUnrTableRegistration.register_division
+  NativeUnrTableRegistration.first_registration.
