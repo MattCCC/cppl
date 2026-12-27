@@ -293,6 +293,7 @@ covered	bit_permutations.cpp	negative/bit_permutations.cpp	negative/standard_lib
 covered	integer_gcd.cpp	negative/integer_gcd.cpp	negative/standard_library.sh	-	-
 covered	integer_transfers.cpp	negative/integer_transfers.cpp	negative/standard_library.sh	-	-
 covered	entry_aliases.cpp	negative/entry_aliases.cpp	negative/entry_values.sh	-	-
+covered	record_fields.cpp	negative/record_fields.cpp	negative/entry_values.sh	-	-
 covered	lambda_updates.cpp	negative/lambda_updates.cpp	negative/lambdas.sh	-	-
 covered	const_access_paths.cpp	negative/const_access_paths.cpp	negative/const_access_paths.sh	-	-
 covered	termination.cpp	negative/termination_false_base_case.cpp	negative/termination.sh	-	-

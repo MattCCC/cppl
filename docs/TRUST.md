@@ -2265,6 +2265,16 @@ recognition of alignment promises in written types (DEFINEDBEHAVIOR-011).
 
 **[TCB-ALIAS-003]** Distinct member names do not universally imply disjoint storage. Unions, potentially-overlapping subobjects, base subobjects, `[[no_unique_address]]`, bit-fields and implementation-defined layout require the actual C++ object model.
 
+For VERIFIED-039 and MEM-007, `separate_record_fields` in the Clang bridge
+checks two direct fields through lvalue reference parameters of the same
+unqualified POD struct. It requires ordinary nonvolatile integral fields,
+strictly increasing offsets and no bases, bit-fields or layout attributes.
+If the references coincide, the fields occupy separate storage in that one
+layout. If they designate different live objects, neither can contain the
+other or provide its storage. The write scan and the version update both
+use this test. A reference to a scalar can still alias a field, and a
+write to one field still reaches that same field through another reference.
+
 **[TCB-ALIAS-004]** A write MUST invalidate every proof fact whose place may alias the target unless the write semantics re-establish that fact for the resulting version.
 
 For two direct, unrefined, nonvolatile integer or Boolean lvalue reference parameters of the same native type, `BodyLowering::write_then` can preserve the other parameter's current value in two cases. Different entry values rule out a shared object. Writing the value already observed through the other parameter preserves it even on a shared object. The other parameter must have held a value on entry. If the target is an output parameter and shares that object, its entry binding consequently denotes that same initial value. An uninitialized actual can only be handed separately under the checks in `assigns_handed`. Where entry values agree and the write may change the observation, its new value remains unconstrained. Neither equality of values nor a shared type establishes identity. The `entry-alias-*` mutations check these distinctions.
