@@ -1,0 +1,30 @@
+From CppL Require NativeUnrTablePickedHost.
+Print Assumptions NativeUnrTablePickedHost.emitted_safe
+  NativeUnrTablePickedHost.returned_at
+  NativeUnrTablePickedHost.emitted_trace
+  NativeUnrTablePickedHost.leads_course
+  NativeUnrTablePickedHost.reply_table
+  NativeUnrTablePickedHost.course_interval
+  NativeUnrTablePickedHost.prior_course
+  NativeUnrTablePickedHost.keep_course
+  NativeUnrTablePickedHost.causes_transfer
+  NativeUnrTablePickedHost.skip_more
+  NativeUnrTablePickedHost.skip_tail
+  NativeUnrTablePickedHost.outer_grants
+  NativeUnrTablePickedHost.covered_after
+  NativeUnrTablePickedHost.invoke_grants
+  NativeUnrTablePickedHost.suspend_course
+  NativeUnrTablePickedHost.invocation_course
+  NativeUnrTablePickedHost.separate_map
+  NativeUnrTablePickedHost.division_tags
+  NativeUnrTablePickedHost.final_charge
+  NativeUnrTablePickedHost.host_digits
+  NativeUnrTablePickedHost.finish_digits
+  NativeUnrTablePickedHost.digits_store
+  NativeUnrTablePickedHost.digits_preserve
+  NativeUnrTablePickedHost.written_back
+  NativeUnrTablePickedHost.entering
+  NativeUnrTablePickedHost.returning
+  NativeUnrTablePickedHost.resume_call
+  NativeUnrTablePickedHost.selected_response
+  NativeUnrTablePickedHost.divisions_answer.
