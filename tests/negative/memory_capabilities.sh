@@ -44,6 +44,16 @@ refuse() {
     fi
 }
 
+# VERIFIED-037. A grant for &x covers one object only and cannot
+# establish the value returned by a callee with no such postcondition.
+refuse local_address_grants "error [kernel-rejection]: call-site precondition for 'too_many -> fetch_first' is not proven"
+grep -Fq "error [kernel-rejection]: return path 'wrong_return path 1' does not satisfy its contract" \
+    "$run/local_address_grants.log"
+for name in not_initialized not_local unrelated null_value; do
+    grep -Fq "error [unsupported-semantics]: verified function '$name'" "$run/local_address_grants.log"
+done
+grep -Fq "calling 'fetch' requires 'readable(other)'" "$run/local_address_grants.log"
+
 # SPEC: VERIFIED-043, VERIFIED-037
 # Non-nullness establishes no capability, at a call as at a dereference.
 refuse memory_capability_unstated \

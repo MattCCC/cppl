@@ -53,6 +53,42 @@ using bridge::take;
 
 namespace {
 
+// VERIFIED-037. Carry a version of the live object alongside the
+// pointer's nullness projection. Only a built-in address of a complete
+// immutable automatic integer can supply this read through a call.
+std::optional<Expr> local_address_argument(CXCursor argument, CXType parameter, CXCursor callee,
+                                           const Signature& signature, const Locals& locals) {
+    const auto address = strip_parens(argument);
+    if (clang_getCursorKind(address) != CXCursor_UnaryOperator ||
+        clang_getCursorUnaryOperatorKind(address) != CXUnaryOperator_AddrOf)
+        return std::nullopt;
+    const auto parts = children_of(address);
+    if (parts.size() != 1 || clang_getCursorKind(strip_parens(parts.front())) != CXCursor_DeclRefExpr)
+        return std::nullopt;
+    const auto declaration = clang_getCursorReferenced(strip_parens(parts.front()));
+    const auto type = clang_getCanonicalType(clang_getCursorType(declaration));
+    const auto pointer = clang_getCanonicalType(parameter);
+    if (clang_getCursorKind(declaration) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(declaration) ||
+        clang_Cursor_hasAttrs(declaration) || !clang_isConstQualifiedType(type) ||
+        clang_isVolatileQualifiedType(type) || type.kind < CXType_Char_U || type.kind > CXType_LongLong ||
+        !clang_equalTypes(type, clang_getPointeeType(pointer)) ||
+        !clang_equalTypes(clang_getCanonicalType(clang_getCursorType(address)), pointer) || !signature.verified ||
+        writes_unsafely(signature.unsafe_effects, callee))
+        return std::nullopt;
+    const auto binding = find_binding(locals, declaration);
+    if (!binding)
+        return std::nullopt;
+    const auto& local = locals[*binding];
+    if (!local.assigned || local.destroyed || local.referent || local.external || local.captured || local.pointer ||
+        !local.path.empty() || !clang_equalCursors(local.declaration, declaration))
+        return std::nullopt;
+    Expr value;
+    value.type = convert_type(parameter);
+    value.location = bridge::presumed_location(clang_getCursorLocation(argument));
+    value.node = Aggregate{{boolean_literal(false, argument), read_place(locals, *binding, argument)}};
+    return value;
+}
+
 // Whether `definition` names its parameter `at`.
 bool names_parameter(CXCursor definition, std::size_t at) {
     const std::vector<CXCursor> parameters = parameters_of(definition);
@@ -143,6 +179,8 @@ std::optional<Expr> passed_object(CXCursor callee, unsigned index, CXCursor argu
         value.node = Aggregate{{boolean_literal(true, argument)}};
         return value;
     }
+    if (clang_getCanonicalType(parameter).kind == CXType_Pointer)
+        return local_address_argument(argument, parameter, callee, signature, locals);
     if (!destroyed_as_passed(parameters[index])) {
         return std::nullopt;
     }

@@ -2360,6 +2360,18 @@ The structural count and the independent path reconstruction in
 The latter also checks that the pointer observation is literally true.
 A strict capability still needs storage. No axiom or kernel rule changes.
 
+For the built-in address of a live, initialized, immutable automatic
+integer passed directly to a pointer-to-const parameter (VERIFIED-037),
+`passed_objects.cpp` checks the declaration, type and local binding. The
+pointer aggregate carries the false nullness projection and a separate
+local place with its current version. The latter identifies storage and
+has no corresponding kernel projection. The path walk matches it to the
+current binding and derives one readable element from C++ semantics.
+The independent coverage pass reconstructs the bound, including when
+the capability is guarded by a null test. Each requested count must fit
+that one element. This rule grants no write, no permission for another
+pointer and no claim about the result of reading the object.
+
 ## 14.3 Element observation
 
 An array element read at a symbolic index is modeled by the indexed observation defined in `FOUNDATIONS.md` §45. The formal observation is total, so the correspondence between it and the C++ subscript carries the definedness requirement.

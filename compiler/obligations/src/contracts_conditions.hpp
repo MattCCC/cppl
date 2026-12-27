@@ -223,6 +223,10 @@ class Conditions {
         std::vector<PredicateStep> events;
         CallBindings calls;
         VersionBindings versions;
+        // The current direct integer binding at each local root, for
+        // VERIFIED-037 address witnesses. Earlier versions stay readable
+        // as values but can no longer identify the current object.
+        std::map<std::uint32_t, const vir::PlaceVersion*> locals;
         OpaqueBindings opaque;
         std::vector<std::size_t> relied_on; // contracts whose postconditions are supposed
         // The value of each characterized function at given arguments that the

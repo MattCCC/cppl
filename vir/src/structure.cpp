@@ -1,6 +1,7 @@
 #include "cppl/vir/structure.hpp"
 
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
@@ -18,6 +19,26 @@
 #include <vector>
 
 namespace cppl::vir {
+
+const PlaceRef* addressed_local(const Expr& expression) {
+    if (expression.type.representation.kind != source::RepresentationKind::Pointer)
+        return nullptr;
+    const auto* record = std::get_if<ValueType>(&expression.type.node);
+    const auto* aggregate = std::get_if<Aggregate>(&expression.node);
+    if (!record || record->projections.size() != 1 || !record->projections.front().is_boolean() || !aggregate ||
+        aggregate->operands.size() != 2)
+        return nullptr;
+    const auto& flag = aggregate->operands.front();
+    const auto& object = aggregate->operands.back();
+    const auto* literal = std::get_if<IntLiteral>(&flag.node);
+    const auto* read = std::get_if<PlaceRef>(&object.node);
+    if (!flag.type.is_boolean() || !literal || literal->value != 0 || !object.type.is_integer() ||
+        object.type.integer_type().width == 0 || !read || read->place.root.kind != PlaceRoot::Kind::Local ||
+        read->place.root.version != 0 || !read->place.path.empty())
+        return nullptr;
+    return read;
+}
+
 namespace {
 
 bool valid_type(const Type& type) {
@@ -107,7 +128,7 @@ bool shape(const Expr& expression, std::optional<std::size_t> parameters) {
                 return node.operands.size() == 2;
             } else if constexpr (std::is_same_v<T, Aggregate>) {
                 const auto* record = std::get_if<ValueType>(&expression.type.node);
-                return record && node.operands.size() == record->projections.size();
+                return record && (node.operands.size() == record->projections.size() || addressed_local(expression));
             } else if constexpr (std::is_same_v<T, FormalEquality>) {
                 return expression.type.is_proposition() && valid_type(node.operand_type) && node.operands.size() == 2;
             } else if constexpr (std::is_same_v<T, Universal> || std::is_same_v<T, Existential>) {

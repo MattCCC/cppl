@@ -8,6 +8,7 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/place.hpp"
+#include "cppl/vir/structure.hpp"
 #include "cppl/vir/types.hpp"
 #include "elaborate_detail.hpp"
 
@@ -285,8 +286,7 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
     // A struct value assembled from its members keeps one operand per component
     // of its type, in order (TRUST.md TCB-AGGREGATE-001).
     if (const auto* aggregate = std::get_if<clangbridge::Aggregate>(&expr.node)) {
-        if (!type->is_value() ||
-            aggregate->operands.size() != std::get<vir::ValueType>(type->node).projections.size()) {
+        if (!type->is_value()) {
             failure_ = Failure{"malformed struct value", expr.location};
             return std::nullopt;
         }
@@ -298,6 +298,11 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
             converted.operands.push_back(std::move(*value));
         }
         result.node = std::move(converted);
+        if (aggregate->operands.size() != std::get<vir::ValueType>(type->node).projections.size() &&
+            !vir::addressed_local(result)) {
+            failure_ = Failure{"malformed struct value", expr.location};
+            return std::nullopt;
+        }
         return result;
     }
     // A universal and an existential are converted alike, each to its own node.

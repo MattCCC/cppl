@@ -37,4 +37,15 @@ if [ "$output" != "7 5" ]; then
     exit 1
 fi
 
+# VERIFIED-037. Each call owes a bound, including the guarded one.
+for standard in c++17 c++20 c++23 c++26; do
+    "$CPPL" "-std=$standard" "$FIXTURES/local_address_grants.cpp" -o "$run/addresses" \
+        --cppl-trust-report > "$run/report"
+    expect '^Function contracts proven: +6$'
+    expect '^Call preconditions proven: +5$'
+    expect '^Assumption-free claims: +6$'
+    expect '^Unresolved obligations: +0$'
+    "$run/addresses"
+done
+
 echo 'every verified call passes on only a memory capability its caller holds'

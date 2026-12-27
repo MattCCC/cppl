@@ -3083,6 +3083,13 @@ disjunction-computed-result	compiler/automation/src/boolean_cases.cpp	return &gu
 nullable-capability-route	clang/src/lowering.cpp	(!stated.nullable || std::ranges::contains(tested_not_null, parameter));	(true || std::ranges::contains(tested_not_null, parameter));	^(e2e|negative)_nullable_capabilities$
 nullable-capability-route-direction	clang/src/control.cpp	if (!tested || tested->second != holds) {	if (!tested || tested->second == holds) {	^(e2e|negative)_nullable_capabilities$
 nullable-capability-strict-callee	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable) &&	candidate.place.root.id == passed->parameter &&	^(e2e|negative)_nullable_capabilities$
+local-address-flag	vir/src/structure.cpp	literal->value != 0	literal->value == 0	^unit_vir_test$
+local-address-root	vir/src/structure.cpp	read->place.root.kind != PlaceRoot::Kind::Local	read->place.root.kind == PlaceRoot::Kind::Deref	^unit_vir_test$
+local-address-path	vir/src/structure.cpp	read->place.root.version != 0 || !read->place.path.empty()	read->place.root.version != 0	^unit_vir_test$
+local-address-version	compiler/obligations/src/contracts_evaluation.cpp	binding->second->version != address->version	binding->second->version == address->version	^e2e_memory_capabilities$
+local-address-extent	compiler/obligations/src/contracts_evaluation.cpp	require_bound(available);	require_bound(automatic ? kernel::Term::literal(kernel::kMathInteger, 2) : available);	^(e2e|negative)_memory_capabilities$
+local-address-identity	clang/src/passed_objects.cpp	boolean_literal(false, argument), read_place(locals, *binding, argument)	boolean_literal(true, argument), read_place(locals, *binding, argument)	^e2e_memory_capabilities$
+local-address-coverage	compiler/obligations/src/coverage_partial.hpp	if (address && !enough(kernel::Term::literal(kernel::kMathInteger, 1)))	if (address && !enough(kernel::Term::literal(kernel::kMathInteger, 0)))	^e2e_memory_capabilities$
 nullable-argument-literal	clang/src/passed_objects.cpp	clang_getCursorKind(strip_parens(argument)) == CXCursor_CXXNullPtrLiteralExpr) {	true) {	^negative_verified_calls$
 nullable-argument-observation	clang/src/passed_objects.cpp	Aggregate{{boolean_literal(true, argument)}}	Aggregate{{boolean_literal(false, argument)}}	^e2e_nullable_capabilities$
 nullable-argument-only-guarded	compiler/obligations/src/contracts_evaluation.cpp	if (required.nullable && required.extent.empty() &&	if (required.extent.empty() &&	^negative_verified_calls$

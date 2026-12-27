@@ -24,6 +24,7 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
+#include "cppl/vir/structure.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
 #include "exact_counts.hpp"
@@ -295,10 +296,14 @@ class Auditor {
             if (required.place.root.kind != vir::PlaceRoot::Kind::Parameter || position >= args.size())
                 return false;
             const auto& actual = call.arguments[position];
+            const auto* address = vir::addressed_local(actual);
+            if (address &&
+                (required.kind != vir::CapabilityKind::Readable || !state.versions.contains(address->version)))
+                return false;
             // VERIFIED-046. Reconstruct the claim on this argument and
             // independently check the literal's sole observation.
             if (const auto* literal = std::get_if<vir::Aggregate>(&actual.node);
-                literal && actual.type.representation.kind == source::RepresentationKind::Pointer) {
+                !address && literal && actual.type.representation.kind == source::RepresentationKind::Pointer) {
                 if (!required.nullable || !required.extent.empty() || literal->operands.size() != 1 ||
                     !literal->operands.front().type.is_boolean() || position >= contract.parameters.size())
                     return false;
@@ -311,7 +316,7 @@ class Auditor {
                 continue;
             }
             const auto* passed = std::get_if<vir::ParameterRef>(&actual.node);
-            bool certified = false;
+            bool certified = address != nullptr;
             std::optional<kernel::Term> extent;
             std::optional<kernel::Type> extent_type;
             if (const auto* handed = std::get_if<vir::Call>(&actual.node);
@@ -358,7 +363,7 @@ class Auditor {
             // A span's capability with no count covers the view's own elements.
             if (required.extent.empty() && actual.type.representation.kind == source::RepresentationKind::Span)
                 continue;
-            if ((!held && !extent) || required.extent.size() > 1 || (held && held->extent.size() > 1))
+            if ((!address && !held && !extent) || required.extent.size() > 1 || (held && held->extent.size() > 1))
                 return false;
             const auto owe = [&](kernel::Proposition goal, bool callee_scope) {
                 if (callee_scope)
@@ -393,6 +398,8 @@ class Auditor {
                 const auto depth = static_cast<std::uint32_t>(contract.parameters.size());
                 return owe(exact_counts::at_most(*needed, kernel::shift(bound, depth)), true);
             };
+            if (address && !enough(kernel::Term::literal(kernel::kMathInteger, 1)))
+                return false;
             if (held && (!held->extent.empty() || !extent)) {
                 const auto available = count(*held, false);
                 if (!available || !enough(*available))
