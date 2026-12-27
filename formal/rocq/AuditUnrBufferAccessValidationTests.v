@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessValidationTests.
+Print Assumptions NativeUnrBufferAccessValidationTests.depth_program
+  NativeUnrBufferAccessValidationTests.false_program
+  NativeUnrBufferAccessValidationTests.greater_truth
+  NativeUnrBufferAccessValidationTests.depth_heap
+  NativeUnrBufferAccessValidationTests.falsity_heap.
