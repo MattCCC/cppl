@@ -41,4 +41,5 @@ Print Assumptions CollectionTerms.map_of_read.
 Print Assumptions CollectionTerms.map_of_finite.
 Print Assumptions CollectionTerms.map_equal.
 Print Assumptions CollectionTerms.table_edge_sound.
+Print Assumptions CollectionTerms.set_check_sound.
 Print Assumptions CollectionTerms.map_check_sound.

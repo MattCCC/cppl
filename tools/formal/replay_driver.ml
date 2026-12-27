@@ -586,10 +586,9 @@ let whole_sequence ctx given conclusion =
       if not (sequence_check (number slots) hs a b) then raise Misaligned
   with Nonlogical -> ()
 
-(* CXXTYPE-016. A direct equality of map parameters justified by
-   universal domain and guarded read facts. No individual key or
-   equality decision can stand in for one of those facts. *)
-let whole_map ctx given conclusion =
+(* CXXTYPE-016, SCHEMA-060. Both sets and map domains require mutual
+   inclusion at the quantified key. Only maps also require equal reads. *)
+let whole_domains ctx given conclusion =
   let number = Big_int_Z.big_int_of_int in
   let count = Stdlib.List.length ctx in
   let bound = Form [Atom "ref"; Atom (Stdlib.string_of_int count)] in
@@ -600,8 +599,9 @@ let whole_map ctx given conclusion =
     let a, b = match conclusion with
       | Form [Atom "eq"; Atom "0"; x; y] when x <> y -> reference x, reference y
       | _ -> raise Nonlogical in
-    let carrier, key = match entry a with
-      | Form [Atom "map"; Atom "0"; k; _] as t -> t, k
+    let carrier, key, values = match entry a with
+      | Form [Atom "set"; Atom "0"; k] as t -> t, k, false
+      | Form [Atom "map"; Atom "0"; k; _] as t -> t, k, true
       | _ -> raise Nonlogical in
     if entry b <> carrier then raise Misaligned;
     let domains = Stdlib.ref [] and reads = Stdlib.ref [] in
@@ -609,10 +609,10 @@ let whole_map ctx given conclusion =
       let i = reference term in
       if entry i <> carrier then raise Misaligned;
       i in
-    let member = function
+    let membership = function
       | Form [Atom "contains"; Atom "0"; t; k] ->
-          if k <> bound then raise Misaligned;
-          table t
+          let i = reference t in
+          if k = bound && entry i = carrier then Some i else None
       | _ -> raise Nonlogical in
     let read = function
       | Form [Atom "at"; Atom "0"; t; k; Form [Atom "guard_witness"; _]] ->
@@ -623,15 +623,17 @@ let whole_map ctx given conclusion =
     let rec point = function
       | Form [Atom "and"; Atom "0"; l; r] -> point l; point r
       | Form [Atom "imp"; Atom "0"; Form [Atom "and"; Atom "0"; l; r];
-              Form [Atom ("eq" | "heq"); Atom "0"; x; y]] ->
-          let i, j = member l, member r in
+              Form [Atom ("eq" | "heq"); Atom "0"; x; y]] when values ->
           let u, v = read x, read y in
-          if not ((i = u && j = v) || (i = v && j = u)) then raise Misaligned;
+          let i, j = membership l, membership r in
+          if not ((i = Some u && j = Some v) || (i = Some v && j = Some u)) then raise Misaligned;
           reads := (u, v) :: !reads
       | Form [Atom ("iff" | "imp" as op); Atom "0"; l; r] ->
-          let i, j = member l, member r in
-          domains := (i, j) :: !domains;
-          if op = "iff" then domains := (j, i) :: !domains
+          (match membership l, membership r with
+           | Some i, Some j ->
+               domains := (i, j) :: !domains;
+               if op = "iff" then domains := (j, i) :: !domains
+           | _ -> ())
       | Form [Atom "top"; Atom "0"] -> ()
       | _ -> raise Nonlogical in
     let rec facts = function
@@ -640,11 +642,13 @@ let whole_map ctx given conclusion =
       | Form [Atom "all"; Atom "0"; k; p] when k = key -> point p
       | Form [Atom "top"; Atom "0"] -> ()
       | Form [Atom "use"; _; Form [Atom "ref"; sort]; Form [Atom "ref"; fn]]
-        when key = Form [Atom "rigid"; sort] &&
+        when values && key = Form [Atom "rigid"; sort] &&
              entry (nat fn) = Form [Atom "fn"; Atom "0"; key; key; Form [Atom "boolean"; Atom "0"]] -> ()
       | _ -> raise Nonlogical in
     Stdlib.List.iter facts given;
-    if not (map_check (number count) !domains !reads a b) then raise Misaligned
+    if values then begin
+      if not (map_check (number count) !domains !reads a b) then raise Misaligned
+    end else if not (set_check (number count) !domains a b) then raise Misaligned
   with Nonlogical -> ()
 
 let schema_source raw =
@@ -1162,7 +1166,7 @@ let check_schema earlier id raw goal =
               | _ -> [] in
             selected_variable ctx given conclusion record defs goal
         | Form (Atom "law" :: _), (Form [Atom "direct"; Atom "0"] :: _) ->
-            whole_map ctx given conclusion
+            whole_domains ctx given conclusion
         | _ -> ());
        (match source, rest with
         | Form (Atom "law" :: _), [Form [Atom "direct"; Atom "0"]] ->

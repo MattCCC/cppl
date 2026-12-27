@@ -4155,6 +4155,8 @@ replay-listing-goal	tools/formal/replay_driver.ml	if goal <> expected ||	if fals
 replay-map-domains	tools/formal/replay_driver.ml	if op = "iff" then domains	if op = "iff" || op = "imp" then domains	^formal_coq_typed_replay_boundary$
 replay-map-read-pair	tools/formal/replay_driver.ml	reads := (u, v) :: !reads	reads := (a, b) :: !reads	^formal_coq_typed_replay_boundary$
 replay-map-verdict	tools/formal/replay_driver.ml	if not (map_check (number count)	if false && not (map_check (number count)	^formal_coq_typed_replay_boundary$
+replay-set-bound-key	tools/formal/replay_driver.ml	if k = bound && entry i = carrier then Some i	if (not values || k = bound) && entry i = carrier then Some i	^formal_coq_typed_replay_boundary$
+replay-set-verdict	tools/formal/replay_driver.ml	else if not (set_check (number count)	else if false && not (set_check (number count)	^formal_coq_typed_replay_boundary$
 replay-selected-use	tools/formal/replay_driver.ml	if x = local then actual else x in	if x = local then local else x in	^formal_coq_typed_replay_boundary$
 replay-selected-ordinal	tools/formal/replay_driver.ml	match nth universals ordinal with	match nth universals (Atom "0") with	^formal_coq_typed_replay_boundary$
 replay-selected-verdict	tools/formal/replay_driver.ml	if not (pure_check (number (Stdlib.Hashtbl.length ids)) statement goal) then raise Misaligned	if not (pure_check (number (Stdlib.Hashtbl.length ids)) statement goal) then ()	^formal_coq_typed_replay_boundary$

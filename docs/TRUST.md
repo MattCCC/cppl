@@ -116,16 +116,17 @@ do not establish a refinement theorem for the reader's C++ code.
 No added assumption grants a decision on an arbitrary proposition,
 an algebraic law, an inhabitant or an imported theorem.
 
-For equality of map parameters the native reader requires membership
-in both directions at every key and equal reads wherever both maps
-contain that key. The reads may each use their own membership guard
-(CXXTYPE-016). The reverse implication of `CollectionTerms.map_equal`
-justifies this reduction. For direct equalities of map parameters with
-universal membership and guarded read premises, the replay driver also
-decodes the two directions of inclusion and the pairs of maps read at
-the bound key. The extracted `CollectionTerms.map_check` requires both
-inclusions and read agreement on that pair. `map_check_sound` assumes
-each decoded fact holds. The correspondence of the decoder to the
+For direct comparisons of set or map parameters with universal
+membership premises, the replay driver also decodes both directions
+of inclusion at the bound key. The extracted `CollectionTerms.set_check`
+requires both directions for the same pair. Its soundness theorem
+establishes pointwise equivalence of membership (SCHEMA-060).
+For maps the native reader additionally requires equal reads wherever
+both maps contain the key. Each read may use its own membership guard
+(CXXTYPE-016). In this guarded fragment, the extracted
+`CollectionTerms.map_check` uses `set_check` for the domains and requires
+read agreement on that pair. Both soundness theorems assume each
+decoded fact holds. The correspondence of the decoder to the
 source and the treatment of other premise forms, including total
 branch expressions, remain outside that theorem.
 
