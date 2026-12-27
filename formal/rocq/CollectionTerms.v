@@ -298,6 +298,21 @@ Section Sets.
   (* SCHEMA-014. A finite set is covered by a list. *)
   Definition covered (P : K -> Prop) := exists l : list K, forall k, P k -> In k l.
 
+  (* CXXTYPE-015, SCHEMA-014. A finite domain supplies exactly the
+     bounded reads requested by a sequence witness. The key itself is
+     available below the membership guard, even for an empty carrier. *)
+  Theorem covered_reads : forall P, covered P <->
+      exists l : list K, forall k, P k -> exists i (h : i < length l), read l i h = k.
+  Proof.
+    intros P. split.
+    - intros [l C]. exists l. intros k H.
+      destruct (In_nth l k k (C k H)) as [i [h E]].
+      exists i, h. rewrite (read_nth l i h k). exact E.
+    - intros [l C]. exists l. intros k H.
+      destruct (C k H) as [i [h E]].
+      rewrite (read_nth l i h k) in E. rewrite <- E. apply nth_In. exact h.
+  Qed.
+
   (* COLLTERM-008. The predicates the reader accepts as bounded. *)
   Inductive bounded : (K -> Prop) -> Prop :=
   | bounded_member : forall S, covered S -> bounded S

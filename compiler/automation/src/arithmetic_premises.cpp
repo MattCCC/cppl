@@ -508,7 +508,11 @@ std::optional<std::optional<k::ProofTerm>> Prover::by_premise_witness(const k::P
             const auto* carrier = std::get_if<k::ValueType>(&existential.binder.node);
             const bool support = observations_ && carrier && carrier->identity == source::kMathFiniteSupport &&
                                  std::holds_alternative<k::Exists>(goal.node);
-            if (observations_ && !existential.binder.is_integer() && !support)
+            const auto* wanted = std::get_if<k::Exists>(&goal.node);
+            const bool listing = wanted && carrier &&
+                                 source::math_domain(carrier->identity) == source::MathDomain::Sequence &&
+                                 wanted->binder == existential.binder;
+            if (observations_ && !existential.binder.is_integer() && !support && !listing)
                 continue;
             if (existential_attempts_ >= max_attempts)
                 return std::nullopt;
@@ -519,6 +523,18 @@ std::optional<std::optional<k::ProofTerm>> Prover::by_premise_witness(const k::P
             const auto spent = splits_;
             auto inner = under_premise(*existential.body, [&] {
                 const auto next = k::shift(goal, 1);
+                // EXISTS-003/004. Reuse an opened witness at the new
+                // binder depth. Prove the entire new body, including all
+                // type predicates and definedness conditions.
+                if (listing) {
+                    const auto& target = std::get<k::Exists>(next.node);
+                    const auto witness = k::Term::variable(k::VarIndex{0});
+                    if (++witness_attempts_ <= kMaxWitnessAttempts && can_instantiate(*target.body, witness)) {
+                        if (auto body = prove(k::instantiate(*target.body, witness)))
+                            return std::optional{k::ProofTerm::existential_introduction(
+                                target.binder, witness, *target.body, std::move(*body))};
+                    }
+                }
                 return support ? by_finite_support(next) : prove(next);
             });
             binders_.pop_back();

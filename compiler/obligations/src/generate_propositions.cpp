@@ -161,37 +161,33 @@ detail::TermLowerer specification_terms(const DefinitionMap& definitions, std::s
 
 std::expected<std::optional<kernel::Proposition>, Failure> binder_membership(
     const Program& program, const vir::Type& binder, std::size_t count, std::size_t position,
-    std::optional<kernel::Proposition>& domains, const detail::IndexApplications* indices) {
+    std::optional<kernel::Proposition>& domains, const detail::IndexApplications* indices,
+    const vir::Expr* conclusion = nullptr) {
     const detail::contracts::IndexLowerer lower = [=](const vir::Expr& term) -> std::expected<kernel::Term, Failure> {
         const auto* ref = std::get_if<vir::ParameterRef>(&term.node);
         if (!ref || ref->parameter >= position)
             return fail("a collection index must precede its binder (SPEC.md DEP-006)", {});
         return kernel::Term::variable(kernel::parameter_reference(count, ref->parameter));
     };
-    return detail::contracts::membership(program, binder,
-                                         kernel::Term::variable(kernel::parameter_reference(count, position)), &lower,
-                                         &domains, indices, count);
+    return detail::contracts::membership(
+        program, binder, kernel::Term::variable(kernel::parameter_reference(count, position)), &lower, &domains,
+        indices, count, conclusion ? std::get_if<vir::Existential>(&conclusion->node) : nullptr);
 }
 
-// Supposes of each binder of a group, outermost first, that it is a value of its
-// type (SPEC.md FORALL-001, 8.1). A binder of a refinement type ranges over the
-// values of its base type that satisfy the refinement's predicate, so that
-// predicate, stated of the binder, is a premise of `body`. Every premise follows
-// the whole group, so the group is instantiated exactly as an unrefined one is,
-// and what an instantiation then states is the membership its terms owe before
-// the body can be used. A binder whose type names no refinement adds nothing,
-// so a proposition over such binders is the one stated without this.
+// FORALL-001. State each binder's membership as a premise after the
+// entire group so instantiation owes every predicate before using the body.
 // On failure `unstated`, when given, names the binder whose membership could
 // not be stated.
 std::expected<kernel::Proposition, Failure> suppose_membership(
     const Program& program, const std::vector<vir::Type>& binders, kernel::Proposition body,
     const source::SourceLocation& location, std::size_t outer, const vir::Type** unstated = nullptr,
-    bool* needs_domain = nullptr, const detail::IndexApplications* indices = nullptr) {
+    bool* needs_domain = nullptr, const detail::IndexApplications* indices = nullptr,
+    const vir::Expr* conclusion = nullptr) {
     for (std::size_t index = binders.size(); index > 0; --index) {
         const vir::Type& binder = binders[index - 1];
         std::optional<kernel::Proposition> domains;
         const auto member =
-            binder_membership(program, binder, outer + binders.size(), outer + index - 1, domains, indices);
+            binder_membership(program, binder, outer + binders.size(), outer + index - 1, domains, indices, conclusion);
         if (!member) {
             if (unstated != nullptr)
                 *unstated = &binder;
@@ -523,8 +519,9 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             return body;
         bool needs_domain = false;
         const auto quantify = [&](kernel::Proposition stated) -> std::expected<kernel::Proposition, Failure> {
-            auto supposed = suppose_membership(program, quantified->binders, std::move(stated), location,
-                                               parameter_count, nullptr, &needs_domain, reach.indices);
+            auto supposed =
+                suppose_membership(program, quantified->binders, std::move(stated), location, parameter_count, nullptr,
+                                   &needs_domain, reach.indices, &quantified->body[0]);
             if (!supposed)
                 return supposed;
             for (const auto& binder : std::views::reverse(quantified->binders)) {
@@ -877,13 +874,14 @@ std::expected<kernel::Proposition, Failure> lower_applying(const vir::Expr& expr
 // ranges over the values of its type and its membership is supposed of it
 // before the declaration's own premise.
 std::optional<kernel::Proposition> quantify_over(const Program& program, const std::vector<vir::Parameter>& parameters,
-                                                 kernel::Proposition body, std::string& unrepresented) {
+                                                 kernel::Proposition body, std::string& unrepresented,
+                                                 const vir::Expr* conclusion) {
     std::vector<vir::Type> types;
     types.reserve(parameters.size());
     for (const auto& parameter : parameters)
         types.push_back(parameter.type);
     const vir::Type* unstated = nullptr;
-    auto ranged = suppose_membership(program, types, std::move(body), {}, 0, &unstated);
+    auto ranged = suppose_membership(program, types, std::move(body), {}, 0, &unstated, nullptr, nullptr, conclusion);
     if (!ranged) {
         unrepresented = unstated != nullptr ? vir::describe(*unstated) : ranged.error().reason;
         return std::nullopt;
@@ -935,7 +933,7 @@ std::expected<std::optional<kernel::Proposition>, Failure> law_requirements(cons
     if (!ranged)
         return std::unexpected(ranged.error());
     std::string unrepresented;
-    auto closed = quantify_over(program, law.parameters, std::move(*ranged), unrepresented);
+    auto closed = quantify_over(program, law.parameters, std::move(*ranged), unrepresented, &law.proposition);
     if (!closed)
         return fail("it quantifies over '" + unrepresented + "'", law.range.begin);
     return closed;
@@ -957,7 +955,7 @@ std::expected<std::optional<kernel::Proposition>, Failure> premise_requirements(
     if (!ranged)
         return std::unexpected(ranged.error());
     std::string unrepresented;
-    auto closed = quantify_over(program, law.parameters, std::move(*ranged), unrepresented);
+    auto closed = quantify_over(program, law.parameters, std::move(*ranged), unrepresented, &law.proposition);
     if (!closed)
         return fail("it quantifies over '" + unrepresented + "'", law.premise_range.begin);
     return closed;

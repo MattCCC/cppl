@@ -26,7 +26,6 @@
 #include <expected>
 #include <optional>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -198,6 +197,7 @@ struct IndexScope {
     const IndexLowerer* parameters;
     const IndexApplications* applications;
     std::size_t binders;
+    const vir::Existential* listing;
 };
 
 static std::expected<kernel::Term, Failure> bound_argument(const Program& program, const source::BoundIndex& binding,
@@ -290,9 +290,10 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             // is automatic, including finite powersets/partial functions.
             // Keep support for infinite and opaque carriers. Key validity and
             // congruence remain mandatory in either case.
-            if (!math_collections::finite_key_domain((*signature)[0])) {
+            const auto sequence = math_collections::support_sequence((*signature)[0], lower.listing);
+            if (sequence || !math_collections::finite_key_domain((*signature)[0])) {
                 auto finite = math_collections::finite_support(*collection, (*signature)[0], value, key_member,
-                                                               remaining, depth + 1);
+                                                               remaining, depth + 1, sequence);
                 if (!finite)
                     return std::unexpected(finite.error());
                 conjoin(std::move(*finite));
@@ -456,10 +457,12 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
 
 std::expected<std::optional<kernel::Proposition>, Failure> membership(
     const Program& program, const vir::Type& type, const kernel::Term& value, const IndexLowerer* lower,
-    std::optional<kernel::Proposition>* domains, const IndexApplications* applications, std::size_t binders) {
+    std::optional<kernel::Proposition>* domains, const IndexApplications* applications, std::size_t binders,
+    const vir::Existential* listing) {
     std::size_t remaining = 4096;
     std::optional<kernel::Proposition> required;
-    auto member = membership_impl(program, type, value, remaining, 0, {lower, applications, binders}, 0, required);
+    auto member =
+        membership_impl(program, type, value, remaining, 0, {lower, applications, binders, listing}, 0, required);
     if (!member)
         return member;
     if (domains) {

@@ -29,6 +29,7 @@ Print Assumptions CollectionTerms.concat_term_associative.
 Print Assumptions CollectionTerms.concat_term_unit.
 Print Assumptions CollectionTerms.set_of_member.
 Print Assumptions CollectionTerms.set_of_equal.
+Print Assumptions CollectionTerms.covered_reads.
 Print Assumptions CollectionTerms.bounded_covered.
 Print Assumptions CollectionTerms.bounded_listing.
 Print Assumptions CollectionTerms.lookup_some.

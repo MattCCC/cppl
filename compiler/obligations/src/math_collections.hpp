@@ -53,8 +53,7 @@ inline bool natural(const vir::Type& type) {
 // by a refinement. Machine integers and the represented IEEE encodings have
 // finite domains. Do not extend this argument to abstract product carriers:
 // even a finite signature can have infinitely many opaque representatives.
-// No support witness is observable in source code, so omitting the auxiliary
-// existential for these carriers changes no operation or equality.
+// Such carriers only need an explicit support to supply a sequence witness.
 inline bool finite_scalar_domain(const k::Type& type) {
     return (type.is_integer() && k::is_machine(type.integer_type())) || type.is_float();
 }
@@ -386,6 +385,22 @@ inline std::expected<k::Proposition, Failure> equivalent(const vir::Type& type, 
     return equivalent_impl(type, left, right, remaining, 0);
 }
 
+// CXXTYPE-015. A support is itself a sequence. When the source binds
+// such a sequence, use its resolved carrier directly. Equal kernel
+// projections alone would conflate @N with @Z and erase refinements.
+inline std::optional<k::Type> support_sequence(const vir::Type& key, const vir::Existential* listing) {
+    if (!listing || listing->binders.empty())
+        return std::nullopt;
+    const auto& type = listing->binders.front();
+    const auto sequence = shape(type);
+    if (!sequence || sequence->family != MathDomain::Sequence || !type.refinements.empty())
+        return std::nullopt;
+    const auto* elements = signature((*sequence->channels)[sequence->slot]);
+    if (!elements || !same_verification_type((*elements)[1], key))
+        return std::nullopt;
+    return sequence->domain;
+}
+
 // A finite set/map is supported by a finite sequence of keys. The witness is
 // deliberately existential, not an observable enumeration of the collection:
 // equality must not distinguish the insertion order of a mathematical set.
@@ -394,13 +409,15 @@ inline std::expected<k::Proposition, Failure> equivalent(const vir::Type& type, 
 inline std::expected<k::Proposition, Failure> finite_support(const Shape& collection, const vir::Type& key_type,
                                                              const k::Term& subject,
                                                              const std::optional<k::Proposition>& key_member,
-                                                             std::size_t& remaining, unsigned depth) {
+                                                             std::size_t& remaining, unsigned depth,
+                                                             const std::optional<k::Type>& sequence) {
     if (collection.family == MathDomain::Sequence || depth > 32 || remaining == 0)
         return std::unexpected(Failure{"malformed finite-support request", {}, {}});
     --remaining;
     const auto natural_type = k::Type{k::kMathInteger};
     const auto channel = k::Type::value(std::string(source::kMathLookup), {natural_type, collection.key});
-    const auto witness = k::Type::value(std::string(source::kMathFiniteSupport), {natural_type, channel});
+    const auto witness =
+        sequence.value_or(k::Type::value(std::string(source::kMathFiniteSupport), {natural_type, channel}));
     // exists witness. len >= 0 /\ forall key. contains(subject,key) ->
     // exists i. 0 <= i < len /\ equivalent(at(witness,i),key)
     const auto length_of = [&](std::uint32_t at) {

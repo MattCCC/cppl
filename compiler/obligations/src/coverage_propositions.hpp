@@ -101,7 +101,8 @@ inline std::vector<PropositionCoverageError> declaration_proposition_coverage(co
             conclusion = std::move(ranged);
         }
         std::string unrepresented;
-        auto expected = generation::quantify_over(program, parameters, std::move(*conclusion), unrepresented);
+        auto expected =
+            generation::quantify_over(program, parameters, std::move(*conclusion), unrepresented, &expression);
         if (!expected) {
             fail(actual.range.begin, "cannot independently quantify '" + name + "': " + unrepresented);
             return;
