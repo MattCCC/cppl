@@ -650,6 +650,11 @@ class Scan {
             return "its initializer nests deeper than the profile reads";
         }
         const CXCursorKind kind = clang_getCursorKind(cursor);
+        // MEM-036. A requires-expression yields only a Boolean. Its
+        // requirements do not run and cannot pass a function address
+        // to the initializer. Continue checking every sibling expression.
+        if (kind == CXCursor_RequiresExpr && clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_Bool)
+            return std::nullopt;
         switch (kind) {
             case CXCursor_LambdaExpr:
                 // A lambda that captures nothing, in a variable the language

@@ -2135,6 +2135,7 @@ msp-scan-consteval-only	clang/src/runtime_domain.cpp	if (has_word(words, "conste
 msp-scan-partial-specialization-only	clang/src/runtime_domain.cpp	if (take(clang_getCursorUSR(cursor)).find("@VP>") != std::string::npos) {	if (true) {	^e2e_memory_safety_profile$
 msp-scan-variable-chain	clang/src/runtime_domain.cpp	if (std::optional<std::string> found = runtime_initialization(definition, chain + 1, seen)) {	if (std::optional<std::string> found = std::optional<std::string>{}) {	^e2e_memory_safety_profile$
 msp-scan-initializer-call	clang/src/runtime_domain.cpp	if (!constant && !detail::constant_at_startup(cursor)) {	if (!constant && clang_Cursor_getNumArguments(cursor) != 1 && !detail::constant_at_startup(cursor)) {	^negative_profile_initializers$
+msp-scan-unevaluated-requirements	clang/src/runtime_domain.cpp	if (kind == CXCursor_RequiresExpr &&	if (false && kind == CXCursor_RequiresExpr &&	^negative_profile_initializers$
 msp-scan-initializer-width	clang/src/constant_values.cpp	Index::from_unsigned(type->width - bits)	Index::from_unsigned(64u - bits)	^negative_profile_initializers$
 msp-scan-initializer-layout	clang/src/constant_values.cpp	name == "__builtin_offsetof"	name == "__builtin_offsetof_unavailable"	^negative_profile_initializers$
 driver-dependency-target-named	compiler/driver/src/arguments.cpp	if (!named_target) {	if (false) {	^integration_driver_inputs$
