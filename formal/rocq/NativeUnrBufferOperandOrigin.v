@@ -355,17 +355,39 @@ Qed.
 
 (* Record one linear prefix. In particular neither an allocation nor
    a load may be taken from a different ordering of the operands. *)
-Theorem on_prefix : forall i G d, owed i -> led i G d ->
-  exists path, linear i (G,d) path /\
-    forall (seen : config -> Prop), (forall x, on_path path x -> seen x) -> followed seen (passed_slot i) (snd d).
+Definition tracked i G d path :=
+  linear i (G,d) path /\
+  forall (seen : config -> Prop), (forall x, on_path path x -> seen x) ->
+    followed seen (passed_slot i) (snd d).
+
+Definition checked_prefix i G d path (P : config -> Prop) :=
+  tracked i G d path /\ forall x, on_path path x -> P x.
+
+(* Stop at the first event that fails a decidable property. The prefix
+   ending at that event carries both the source derivation and the
+   property of all earlier events, on the very same execution. *)
+Theorem on_prefix_until : forall (P : config -> Prop) i G d,
+  (forall x, P x \/ ~ P x) -> owed i -> led i G d ->
+  (exists path, checked_prefix i G d path P) \/
+  exists H sigma x path, led i H (sigma,x) /\ checked_prefix i H (sigma,x) path P /\
+    ~ P x /\ History.follows i (H,(sigma,x)) (G,d).
 Proof.
-  intros * Ow Run. induction Run as [sigma|G [sigma x] a e d Run IH Step].
-  - exists (fun _ _ => False). split; [split; intros; contradiction|].
-    intros seen Before. exact (initially seen i Ow).
-  - destruct IH as (path & Whole & Prev).
-    assert (Edge : History.advances i (G,(sigma,x)) (ghosted G x,d)).
+  intros * Dec Ow Run. induction Run as [sigma|G [sigma x] a e d Run IH Step].
+  - left. exists (fun _ _ => False). split.
+    + split; [split; intros; contradiction|]. intros seen Before. exact (initially seen i Ow).
+    + intros z (H & tau & y & There). contradiction.
+  - assert (Edge : History.advances i (G,(sigma,x)) (ghosted G x,d)).
     { split; [reflexivity|now exists a,e]. }
-    eexists. split; [exact (extend_path _ _ _ _ Whole Run Edge)|].
+    destruct IH as [(path & [Whole Prev] & All)|(H & tau & z & path & At & Ok & Bad & Tail)].
+    2: { right. exists H,tau,z,path. refine (conj At (conj Ok (conj Bad _))).
+         eapply rt_trans; [exact Tail|apply rt_step; exact Edge]. }
+    destruct (Dec x) as [Ok|Bad].
+    2: { right. exists G,sigma,x,path. exact (conj Run (conj (conj (conj Whole Prev) All)
+             (conj Bad (rt_step _ _ _ _ Edge)))). }
+    left. eexists. split; [split; [exact (extend_path _ _ _ _ Whole Run Edge)|]|].
+    2: { intros z (H & tau & y & [There|[Eq _]]).
+         - apply All. now exists H,tau,y.
+         - injection Eq as _ _ ->. exact Ok. }
     intros seen Before. specialize (Prev seen).
     assert (Start : followed seen (passed_slot i) x).
     { apply Prev. intros z (H & tau & y & There). apply Before.
@@ -377,6 +399,17 @@ Proof.
     destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
     injection Step as <- <-.
     exact (transition _ _ _ _ _ _ _ Start Here Frame One).
+Qed.
+
+Theorem on_prefix : forall i G d, owed i -> led i G d ->
+  exists path, linear i (G,d) path /\
+    forall (seen : config -> Prop), (forall x, on_path path x -> seen x) -> followed seen (passed_slot i) (snd d).
+Proof.
+  intros * Ow Run.
+  destruct (on_prefix_until (fun _ => True) _ _ _ (fun _ => or_introl I) Ow Run)
+    as [(path & Tr & _)|(H & tau & z & path & _ & _ & Bad & _)].
+  - now exists path.
+  - contradiction.
 Qed.
 
 Section HistoryOfArguments.

@@ -20,6 +20,7 @@ Print Assumptions NativeUnrBufferOperandOrigin.rapid_box
   NativeUnrBufferOperandOrigin.public_launch
   NativeUnrBufferOperandOrigin.initially
   NativeUnrBufferOperandOrigin.extend_path
+  NativeUnrBufferOperandOrigin.on_prefix_until
   NativeUnrBufferOperandOrigin.on_prefix
   NativeUnrBufferOperandOrigin.prefix
   NativeUnrBufferOperandOrigin.observed_operand
