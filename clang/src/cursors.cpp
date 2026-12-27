@@ -61,6 +61,15 @@ source::SourceLocation presumed_location(CXSourceLocation location) {
     return result;
 }
 
+std::optional<std::size_t> main_file_offset(CXSourceLocation location) {
+    if (clang_Location_isFromMainFile(location) == 0) {
+        return std::nullopt;
+    }
+    unsigned offset = 0;
+    clang_getFileLocation(location, nullptr, nullptr, nullptr, &offset);
+    return static_cast<std::size_t>(offset);
+}
+
 std::vector<CXCursor> written_children_of(CXCursor cursor) {
     std::vector<CXCursor> children;
     clang_visitChildren(

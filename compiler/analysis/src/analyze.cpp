@@ -23,6 +23,32 @@
 
 namespace cppl::analysis {
 namespace {
+// A generated probe can copy the same parameter list several times,
+// after prefixes of different lengths. Only a token copied from the
+// scanned text has a written position. Keep Clang's presumed location
+// on generated syntax and on diagnostics from other files.
+void locate_copied_tokens(const frontend::TokenStream& stream, Result& result) {
+    const auto& copies = result.projection.copies;
+    for (auto& diagnostic : result.unit.diagnostics) {
+        if (!diagnostic.main_file_offset)
+            continue;
+        const auto offset = *diagnostic.main_file_offset;
+        const auto next = std::ranges::upper_bound(copies, offset, {}, &frontend::Projection::Copy::analysis);
+        if (next == copies.begin())
+            continue;
+        const auto& copy = *std::prev(next);
+        const auto within = offset - copy.analysis;
+        if (within >= copy.original.length)
+            continue;
+        const auto original = copy.original.offset + within;
+        const auto token = std::ranges::lower_bound(stream.tokens(), original, {},
+                                                    [](const frontend::Token& t) { return t.span.offset; });
+        if (token != stream.tokens().end() && token->span.offset == original &&
+            token->span.end() <= copy.original.end())
+            diagnostic.location = stream.location_of(*token);
+    }
+}
+
 void select(clangbridge::ParseRequest& request, const frontend::Projection& projection,
             const frontend::Syntax& syntax) {
     request.validation_lookups.clear();
@@ -290,6 +316,7 @@ std::expected<Result, std::string> analyze(const frontend::TokenStream& stream, 
             }
         }
         if (!changed) {
+            locate_copied_tokens(stream, result);
             // The recovery AST is never a verification input if Clang rejected
             // it. The normal diagnostic pipeline fails the unit closed.
             if (auto checked = check_validations(stream, syntax, options, request, result); !checked)

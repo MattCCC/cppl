@@ -9,7 +9,6 @@
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <functional>
@@ -40,8 +39,6 @@ bool is_null(CXCursor cursor);
 CXCursorKind kind_of(CXCursor cursor);
 
 source::SourceLocation presumed_location(CXCursor cursor);
-
-std::optional<std::size_t> main_file_offset(CXSourceLocation location);
 
 std::vector<CXCursor> children_of(CXCursor cursor);
 

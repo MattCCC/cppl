@@ -515,6 +515,7 @@ namespace bridge {
 // reads every child libclang shows, by `written_children_of`.
 std::string take(CXString value);
 source::SourceLocation presumed_location(CXSourceLocation location);
+std::optional<std::size_t> main_file_offset(CXSourceLocation location);
 std::vector<CXCursor> children_of(CXCursor cursor);
 std::vector<CXCursor> written_children_of(CXCursor cursor);
 // The members a class declares, those of an implicit specialization of a class

@@ -254,11 +254,9 @@ Signature in_language(Signature scope, const ParseRequest& request,
 // An application outside the projected dependent forms reaches Clang as
 // an ordinary template argument. Explain the limit beside its error, only
 // inside a proof projection. This hint never changes a verdict or category.
-bool collection_index_context(const ParseRequest& request, CXSourceLocation location) {
-    if (!request.content || !clang_Location_isFromMainFile(location))
+bool collection_index_context(const ParseRequest& request, std::size_t offset) {
+    if (!request.content)
         return false;
-    unsigned offset = 0;
-    clang_getFileLocation(location, nullptr, nullptr, nullptr, &offset);
     const auto& spans = request.selection.proof_only;
     const auto next = std::ranges::upper_bound(spans, offset, {}, &source::ByteSpan::offset);
     if (next == spans.begin() || offset >= std::prev(next)->end() || offset >= request.content->size())
@@ -335,8 +333,9 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         converted.message = take(clang_getDiagnosticSpelling(diagnostic));
         const auto location = clang_getDiagnosticLocation(diagnostic);
         converted.location = presumed_location(location);
+        converted.main_file_offset = detail::bridge::main_file_offset(location);
         if (converted.message == "non-type template argument is not a constant expression" &&
-            collection_index_context(request, location))
+            converted.main_file_offset && collection_index_context(request, *converted.main_file_offset))
             converted.message += ". Inside @Seq, @Set or @Map use a representable constant or a defined "
                                  "integer expression over earlier binders (SPEC.md DEP-006, CXXTYPE-015)";
         // WORD-003, CXXTYPE-002. Only explain a name Clang already rejected.

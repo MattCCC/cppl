@@ -909,6 +909,9 @@ struct Diagnostic {
     Category category = Category::Internal;
     std::string message;
     source::SourceLocation location;
+    // Physical position in the parsed buffer, for mapping copied tokens
+    // back to the source even where #line repeats a presumed location.
+    std::optional<std::size_t> main_file_offset = {};
 };
 
 // A virtual member function of the unit that overrides another, verified or

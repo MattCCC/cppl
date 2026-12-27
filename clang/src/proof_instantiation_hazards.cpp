@@ -3,6 +3,7 @@
 
 #include "cppl/clang/ast.hpp"
 #include "implementation_entities.hpp"
+#include "places.hpp"
 #include "proof_instantiation_checker.hpp"
 
 #include <algorithm>
@@ -18,6 +19,7 @@
 
 namespace cppl::clangbridge::detail {
 
+using bridge::main_file_offset;
 using instantiation::Checker;
 using instantiation::children_of;
 using instantiation::completed_member;
@@ -31,7 +33,6 @@ using instantiation::is_template;
 using instantiation::is_template_parameter;
 using instantiation::kind_of;
 using instantiation::kMaxDepth;
-using instantiation::main_file_offset;
 using instantiation::named;
 using instantiation::outside_template;
 using instantiation::presumed_location;

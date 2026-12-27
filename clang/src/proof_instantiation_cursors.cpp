@@ -11,7 +11,6 @@
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/CXString.h>
 #include <clang-c/Index.h>
-#include <cstddef>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -94,15 +93,6 @@ source::SourceLocation presumed_location(CXCursor cursor) {
 }
 
 // Where a location stands in the buffer Clang parsed, when it stands there.
-std::optional<std::size_t> main_file_offset(CXSourceLocation location) {
-    if (clang_Location_isFromMainFile(location) == 0) {
-        return std::nullopt;
-    }
-    unsigned offset = 0;
-    clang_getFileLocation(location, nullptr, nullptr, nullptr, &offset);
-    return static_cast<std::size_t>(offset);
-}
-
 std::vector<CXCursor> children_of(CXCursor cursor) {
     std::vector<CXCursor> children;
     clang_visitChildren(

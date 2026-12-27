@@ -103,6 +103,26 @@ fi
 grep -Fq "$virtual:49:14:" "$run/bad.err"
 grep -Fq "missing_name" "$run/bad.err"
 
+# A copied parameter starts after a generated prefix in the analysis
+# buffer. Its location is the written token, even with repeated line
+# markers, a second copy for the premise and collapsed whitespace.
+parameters="$run/parameters.cpp"
+printf '%s\n' 'law unknown(unsigned n, Undeclared x) expects (n == n) proves (n == n);' \
+    'proof another(unsigned n,    Missing y) proves (n == n) { refl; }' \
+    '#line 76 "virtual.cpp"' 'law first(NoType x) proves (true);' \
+    '#line 76 "virtual.cpp"' 'law second(Absent x) proves (true);' > "$parameters"
+for standard in c++17 c++20 c++23 c++26; do
+    if "$CPPL" "-std=$standard" -fsyntax-only "$parameters" > "$run/params.out" 2> "$run/params.err"; then
+        echo 'an unknown formal parameter type passed analysis' >&2
+        exit 1
+    fi
+    for location in "$parameters:1:25:Undeclared" "$parameters:2:30:Missing" \
+        'virtual.cpp:76:11:NoType' 'virtual.cpp:76:12:Absent'; do
+        grep -Fq "${location%:*}: error [cpp-semantic]: unknown type name '${location##*:}'" "$run/params.err" ||
+            { cat "$run/params.err" >&2; exit 1; }
+    done
+done
+
 # Debug information refers to the user's file, and never to the scratch copy
 # the runtime program was compiled from.
 "$CPPL" -std=c++17 -g -S "$fixture" -o "$run/debug.s"

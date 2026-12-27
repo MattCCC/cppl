@@ -410,6 +410,7 @@ marker-quote-delimiter	compiler/source/src/location.cpp	if (character == '\\' ||
 marker-path-digit	compiler/source/src/location.cpp	{6, 3, 0}	{3, 0}	^unit_lexer_test$
 marker-no-trigraph	compiler/source/src/location.cpp	byte >= 127 || character == '?'	byte >= 127	^unit_lexer_test$
 marker-location	compiler/source/src/location.cpp	std::to_string(line) +	std::to_string(line + 1) +	^e2e_erasure_source_mapping$
+marker-probe-parameter	compiler/analysis/src/analyze.cpp	diagnostic.location = stream.location_of(*token);	diagnostic.location.column = stream.location_of(*token).column + 1;	^e2e_erasure_source_mapping$
 abi-storage-exception-pattern	clang/src/abi_snapshot.hpp	field(signature);	field("constructor");	^unit_abi_snapshot_test$
 abi-referent-layout	clang/src/abi_snapshot.hpp	return field("complete-referent") && type(target, depth + 1);	return field("complete-referent");	^unit_abi_snapshot_test$
 abi-referent-enum	clang/src/abi_snapshot.hpp	target.kind == CXType_Record || target.kind == CXType_Enum	target.kind == CXType_Record	^unit_abi_snapshot_test$
