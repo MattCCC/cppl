@@ -1,0 +1,16 @@
+From CppL Require NativeUnrBufferAccessPlans.
+Print Assumptions NativeUnrBufferAccessPlans.plan_codes
+  NativeUnrBufferAccessPlans.formal_names
+  NativeUnrBufferAccessPlans.locals_empty
+  NativeUnrBufferAccessPlans.locals_cons
+  NativeUnrBufferAccessPlans.local_handle
+  NativeUnrBufferAccessPlans.slot_right
+  NativeUnrBufferAccessPlans.arguments_match
+  NativeUnrBufferAccessPlans.parameters_empty
+  NativeUnrBufferAccessPlans.add_parameter
+  NativeUnrBufferAccessPlans.parameters_linked
+  NativeUnrBufferAccessPlans.bind_planned
+  NativeUnrBufferAccessPlans.transferred_call
+  NativeUnrBufferAccessPlans.transfer_expression
+  NativeUnrBufferAccessPlans.index_expression
+  NativeUnrBufferAccessPlans.method_expression.

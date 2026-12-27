@@ -1,0 +1,313 @@
+(* The capture supplies the addresses passed to numbered functions.
+   Track argument positions across all choices, then bind those same
+   values to the actual formal parameters and span conversion codes. *)
+From Stdlib Require Import List Bool Arith ZArith Relations String.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxPlatform
+  NativeKernelProgram NativeKernelSourceDispatch NativeUnrTarget NativeUnrMachine NativeUnrHost
+  NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrScope
+  NativeUnrBufferJoin NativeUnrBufferStack NativeUnrBufferEndpoint
+  NativeUnrBufferSteps NativeUnrBufferDefinitions NativeUnrBufferActive
+  NativeUnrBufferGuarded NativeUnrBufferUnwind NativeUnrBufferVisible
+  NativeUnrBufferOrigins NativeUnrBufferWorld NativeUnrBufferDirect
+  NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferDistance NativeUnrBufferAccessSteps NativeUnrBufferAccessControl
+  NativeUnrBufferAccessPrograms NativeUnrBufferAccessGrant
+  NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxTyping NativeKernelEncoding NativeUnrBufferReview NativeUnrBufferProtection NativeUnrMarks NativeUnrBufferInput NativeUnrBufferCalls
+  NativeUnrBufferAgreement NativeUnrBufferClosures NativeUnrBufferStructural NativeUnrBufferWholeStore
+  NativeUnrBufferDecl NativeUnrBufferAccessMembers NativeUnrBufferAccessHandles
+  NativeUnrBufferPrograms NativeUnrBufferBindings NativeUnrBufferStatements NativeUnrBufferAccessBinding.
+From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic NativeUnrBufferWholeUses NativeUnrMarksSurvey NativeUnrBufferAccessArithmetic
+  NativeUnrCalls NativeUnrArgumentPositions.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Local Abbreviation enter := (NativeUnrHost.entered captured).
+Local Abbreviation open := (NativeUnrHost.opened captured).
+Module L := NativeUnrLibrary.
+Module Text := NativeUnrSource.
+Local Abbreviation marks := NativeUnrRun.kernel_marks.
+Module W := NativeUnrBufferWholeUses.
+Module A := NativeUnrBufferAccessArithmetic.
+Module Survey := NativeUnrMarksSurvey.
+Module Args := NativeUnrArgumentPositions.
+
+Fixpoint ordinary_codes code n slots :=
+  match slots with
+  | [] => true
+  | slot::rest =>
+    match slot with
+    | W.Ordinary => match spanning marks code n with
+                    | None => ordinary_codes code (S n) rest | _ => false end
+    | _ => ordinary_codes code (S n) rest
+    end
+  end.
+
+Lemma plan_codes : forall j code slots, W.plan j = Some (code,slots) ->
+  ordinary_codes code 0 slots = true.
+Proof.
+  intros * Plan. unfold W.plan in Plan.
+  repeat match type of Plan with context [if ?c then _ else _] =>
+    destruct c; [injection Plan as <- <-; vm_compute; reflexivity|] end.
+  discriminate.
+Qed.
+
+Definition matching_names sc ps :=
+  forall p, In p ps -> W.named sc (par_name p) = negb (W.plain (par_type p)).
+
+Lemma formal_names : forall j f, kernel_function j = Some f ->
+  matching_names (scope_of f) (fn_params f).
+Proof.
+  intros * Found p Here. unfold W.named,W.plain.
+  rewrite (W.exact_name j f _ (par_type p) Found).
+  - destruct (named_class _ _); reflexivity.
+  - unfold function_binders. apply in_or_app. left. apply in_map_iff. now exists p.
+Qed.
+
+Section Handles.
+Variable z : O.ghost * drawing.
+#[local] Instance this_prefix : prefix_kind := FirstPrefix z.
+Variable i : invocation.
+Variable a n : nat.
+Local Abbreviation safe := (protects i a n).
+Local Abbreviation results := (permitted_value i a).
+Local Abbreviation gives := (permitted_result i a).
+Local Abbreviation writes := (write_place i a).
+Local Abbreviation runs := (delivers i a n).
+Local Abbreviation caught := (NativeUnrBufferDistance.catches i a n).
+Local Abbreviation held := (handle i z).
+Local Abbreviation reads := (NativeUnrBufferPermissions.read_place i a).
+Local Abbreviation checked := (bound_result i a n).
+Local Abbreviation regular := (@respects stack_only unobserved _).
+
+Definition local_right sc x l :=
+  match l with
+  | LObj _ p => if W.named sc x then held p else writes p
+  | LRef _ p => if W.named sc x then held p else reads p
+  | LTypeOf p => reads p
+  | _ => True
+  end.
+Definition locals sc env :=
+  W.lexical env /\ forall x l, assoc x env = Some l -> local_right sc x l.
+
+Lemma locals_empty : forall sc, locals sc [].
+Proof. intros. split; [apply W.lexical_empty|intros; discriminate]. Qed.
+Lemma locals_cons : forall sc x l env, locals sc env ->
+  (match l with LFun _ => W.reserved x = false | _ => True end) ->
+  local_right sc x l -> locals sc ((x,l)::env).
+Proof.
+  intros * [Names Rights] Name R. split; [now apply W.lexical_cons|].
+  intros y u. cbn [assoc]. destruct (String.eqb_spec y x) as [->|].
+  - intro Eq. injection Eq as <-. exact R.
+  - apply Rights.
+Qed.
+
+Lemma local_handle : forall sc env x p, locals sc env -> W.named sc x = true ->
+  source_binding env x p -> held p.
+Proof.
+  intros * [_ Rights] Name [t [Bound|Bound]];
+    pose proof (Rights _ _ Bound) as Local; cbn [local_right] in Local; now rewrite Name in Local.
+Qed.
+
+Definition matches_value slot r :=
+  match slot with
+  | W.Ordinary => gives r
+  | W.Reference _ _ | W.Span _ => exists p, r = RLoc p /\ held p
+  end.
+
+Lemma slot_right : forall sc env es slots pos v, locals sc env ->
+  W.aligned (W.actual sc) slots es = true ->
+  W.delivered sc env es slots (fun _ => gives) pos v ->
+  forall slot, nth_error slots pos = Some slot -> matches_value slot v.
+Proof.
+  intros * Locals Aligned (e & use & At & Mode & _ & Value) slot Find.
+  rewrite Find in Mode. injection Mode as <-.
+  destruct (proj2 (W.aligned_at _ _ _ _ _ Aligned) _ _ At) as (u & Eq & Actual).
+  rewrite Find in Eq. injection Eq as <-. destruct slot; [exact Value| |].
+  all: destruct Value as (p & Bind & ->); exists p; split; [reflexivity|];
+    eapply local_handle; [exact Locals| |exact Bind];
+    destruct e; try discriminate Actual; destruct l; try discriminate Actual;
+    cbn [W.actual] in Actual; apply andb_prop in Actual as [Name Mark];
+    apply String.eqb_eq in Name as ->; exact Mark.
+Qed.
+
+Lemma arguments_match : forall sc env es slots rs, locals sc env ->
+  W.aligned (W.actual sc) slots es = true ->
+  List.length rs = List.length slots ->
+  Args.positions (W.delivered sc env es slots (fun _ => gives)) 0 rs ->
+  Forall2 matches_value slots rs.
+Proof.
+  intros * Locals Aligned Len All.
+  assert (Pairs : forall pos slot v, nth_error slots pos = Some slot ->
+    nth_error rs pos = Some v -> matches_value slot v).
+  { intros * Slot Arg. eapply slot_right; [exact Locals|exact Aligned| |exact Slot].
+    exact (Args.at_position _ _ _ _ _ All Arg). }
+  clear All Aligned. revert rs Len Pairs.
+  induction slots as [|u slots IH]; intros [|v rs] Len Pairs; try discriminate Len.
+  - constructor.
+  - constructor; [exact (Pairs 0 _ _ eq_refl eq_refl)|].
+    apply IH; [now injection Len|]. intro pos. exact (Pairs (S pos)).
+Qed.
+
+Definition parameters sc env :=
+  locals sc env /\ forall x l, assoc x env = Some l -> object_link l.
+
+Lemma parameters_empty : forall sc, parameters sc [].
+Proof. intro sc. split; [apply locals_empty|intros; discriminate]. Qed.
+Lemma add_parameter : forall sc x l env, parameters sc env -> object_link l ->
+  local_right sc x l -> parameters sc ((x,l)::env).
+Proof.
+  intros * [Names Only] Obj Right. split.
+  - apply locals_cons; [exact Names|destruct l; first [exact I|contradiction]|exact Right].
+  - intros y u. cbn [assoc]. destruct (String.eqb y x).
+    + intro Eq. injection Eq as <-. exact Obj.
+    + apply Only.
+Qed.
+Lemma parameters_linked : forall sc env, parameters sc env -> @linked stack_only unobserved env.
+Proof.
+  intros * [_ Only]. split; intros x f Bind; contradiction (Only _ _ Bind).
+Qed.
+
+Lemma bind_planned : forall sc code slots ps args pos env (k : links -> L.prog rv) Q,
+  W.formals sc code pos slots ps = true -> ordinary_codes code pos slots = true ->
+  matching_names sc ps -> Forall2 matches_value slots args -> parameters sc env ->
+  (forall ls, @linked stack_only unobserved ls -> regular (k ls)) ->
+  (forall ls, parameters sc ls -> checked (k ls) Q) ->
+  checked (Text.bind_entry kernel_names kernel_layout marks sc code pos ps args env k) Q.
+Proof.
+  intros sc code slots ps args pos env k Q Form Codes Names Pairs.
+  revert ps pos env Form Codes Names.
+  induction Pairs as [|slot r slots rs Arg Pairs IH];
+    intros [|formal ps] pos env Form Codes Names Env Scoped Body; try discriminate Form.
+  - exact (Body env Env).
+  - cbn [W.formals] in Form. apply andb_prop in Form as [Form Tail].
+    pose proof (Names formal (or_introl eq_refl)) as Name.
+    assert (Rest : matching_names sc ps) by (intros u H; apply Names; now right).
+    cbn [Text.bind_entry]. destruct slot as [|x tag|x].
+    + cbn [ordinary_codes] in Codes. destruct (spanning marks code pos) eqn:No; [discriminate Codes|].
+      change (W.plain (par_type formal) = true) in Form. rewrite Form in Name.
+      apply ordinary_parameter; [exact Form|exact Arg| |].
+      * intros l Obj. apply bind_entry_scope. intros ls Link. apply Scoped. apply Link.
+        apply linked_cons; [exact (parameters_linked _ _ Env)|].
+        destruct l; first [exact I|contradiction].
+      * intros l Bound. apply IH; [exact Tail|exact Codes|exact Rest| |exact Scoped|exact Body].
+        apply add_parameter; [exact Env|destruct l; first [exact I|contradiction]|].
+        destruct l; try contradiction; cbn [local_right]; rewrite Name.
+        -- destruct Bound as (_ & b & _ & Free). exact Free.
+        -- exact (proj1 (proj2 Bound)).
+    + destruct Arg as (p & -> & Handle). intros K ret Catch Next RestScope.
+      pose proof (W.reference_entry _ _ _ _ _ _ Form p env) as Entry. unfold W.bind_at in Entry. rewrite Entry.
+      apply protect_anchor. intro g.
+      apply IH; [exact Tail|exact Codes|exact Rest| |exact Scoped|exact Body|exact Catch|exact Next|exact RestScope].
+      apply add_parameter; [exact Env|exact I|].
+      cbn [W.matches_parameter] in Form. apply andb_prop in Form as [Left _].
+      apply andb_prop in Left as [Both Mark]. apply andb_prop in Both as [Eq _].
+      apply String.eqb_eq in Eq. apply negb_true_iff in Mark.
+      cbn [local_right]. rewrite <- Eq,Name,Mark. exact Handle.
+    + destruct Arg as (p & -> & Handle). intros K ret Catch Next RestScope.
+      pose proof (W.span_entry _ _ _ _ _ Form p env) as Entry. unfold W.bind_at in Entry. rewrite Entry.
+      apply (member_return z i a n 92 p [] eq_refl Handle (Forall_nil _)); [exact Catch|].
+      intros [v|q|q] [Value Plain]; [|apply protect_fault|apply protect_fault].
+      apply protect_ordinary; [exact Value|intros b (cl & j & h & -> & _); exact Plain|].
+      intros b Right.
+      apply IH; [exact Tail|exact Codes|exact Rest| |exact Scoped|exact Body|now apply catch_automatic| |].
+      * apply add_parameter; [exact Env|exact I|].
+        cbn [W.matches_parameter] in Form. apply andb_prop in Form as [Left _].
+        apply andb_prop in Left as [Both Mark]. apply andb_prop in Both as [Eq _].
+        apply String.eqb_eq in Eq. cbn [local_right]. rewrite <- Eq,Name,Mark. exact Right.
+      * intros u H. apply protect_leave. exact (Next u H).
+      * intro u. exact (RestScope u).
+Qed.
+End Handles.
+
+Section Calls.
+Variable z : O.ghost * drawing.
+#[local] Instance call_prefix : prefix_kind := FirstPrefix z.
+Variable i : invocation.
+Variable a n : nat.
+Local Abbreviation safe := (protects i a n).
+Local Abbreviation results := (permitted_value i a).
+Local Abbreviation gives := (permitted_result i a).
+Local Abbreviation writes := (write_place i a).
+Local Abbreviation runs := (delivers i a n).
+Local Abbreviation caught := (NativeUnrBufferDistance.catches i a n).
+Local Abbreviation held := (handle i z).
+
+(* Recursion uses a strictly shorter suffix. The source induction
+   resumes only after evaluating the actuals, all conversions and all
+   parameter bindings of the selected function. *)
+Definition body_ready j :=
+  forall m, m < n -> forall f stmt kind env,
+    kernel_function j = Some f -> fn_class f = "" ->
+    fn_body f = Some stmt -> W.statement (scope_of f) stmt = true ->
+    parameters z i a (scope_of f) env ->
+    bound_result i a m (Text.body_in kernel_names kernel_global kernel_layout
+      kernel_tables marks (scope_of f) kind stmt env) gives.
+
+Lemma transferred_call : forall j code slots args,
+  W.plan j = Some (code,slots) -> List.length args = List.length slots ->
+  Forall2 (matches_value z i a) slots args -> body_ready j ->
+  runs (Text.call (variant (mk_limit marks) j code) args) gives.
+Proof.
+  intros * Plan Len Values Body K k Catch Next.
+  destruct (W.entry_plan _ _ _ Plan) as (f & Found & Class & Matched & stmt & kind & Source & Uses & Eq).
+  apply protect_call. intros m Less. rewrite NativeUnrCalls.same_entered, (Eq _ Len).
+  apply (bind_planned z i a m (scope_of f) code slots (fn_params f) args 0 [] _ gives);
+    [exact Matched|exact (plan_codes _ _ _ Plan)|exact (formal_names _ _ Found)|exact Values|
+     apply parameters_empty| | | | |].
+  - intros ls Links. apply body_scope; [exact (@all_bodies stack_only unobserved j f stmt Found Source)|exact Links].
+  - intros ls Env. exact (Body m Less f stmt kind ls Found Class Source Uses Env).
+  - apply catch_caller. exact (catch_fewer _ _ _ _ _ (Nat.lt_le_incl _ _ Less) Catch).
+  - intros r Good. apply protect_return.
+    exact (protect_fewer _ _ _ _ _ _ (Nat.lt_le_incl _ _ Less) (Next r Good)).
+  - intro r. exact I.
+Qed.
+
+Theorem transfer_expression : forall sc env j es, locals z i a sc env ->
+  W.expression sc (ECall (EFunction j) es) = true -> W.transfers sc j es = true ->
+  (forall e, In e es -> W.expression sc e = true -> runs (evaluated sc env e) gives) ->
+  body_ready j -> runs (evaluated sc env (ECall (EFunction j) es)) gives.
+Proof.
+  intros * Locals Uses Transfers Child Body K ret Catch Next.
+  apply (W.numbered_call (safe K) (fun _ => gives) sc env (protect_fault _ _ _ _ Control)
+    j es ret (proj1 Locals) Uses Transfers).
+  - exact (protect_choose _ _ _ K).
+  - exact (protect_arrange _ _ _ K).
+  - intros pos e Source Checked k Ret. exact (Child _ (nth_error_In _ _ Source) Checked K k Catch Ret).
+  - intros code slots rs Plan Len Args.
+    cbn [W.expression] in Uses. rewrite Transfers in Uses.
+    apply andb_prop in Uses as [Pass _]. unfold W.passing in Pass. rewrite Plan in Pass.
+    apply andb_prop in Pass as [Pass _]. apply andb_prop in Pass as [Aligned _].
+    pose proof (arguments_match z i a _ _ _ _ _ Locals Aligned Len Args) as Pairs.
+    exact (transferred_call _ _ _ _ Plan Len Pairs Body K ret Catch Next).
+Qed.
+
+Theorem index_expression : forall sc env obj idx, locals z i a sc env ->
+  W.direct sc obj = true -> runs (evaluated sc env idx) gives ->
+  runs (evaluated sc env (EIndex obj idx)) gives.
+Proof.
+  intros * Locals Direct Index K ret Catch Next.
+  destruct (W.direct_value _ env _ Direct) as [Bad|(x & p & -> & Bound & Class & Get)].
+  - unfold evaluated in Bad |- *. cbn [Text.eval]. unfold L.sequel. rewrite Bad. apply protect_fault.
+  - unfold evaluated in Get |- *. rewrite (Survey.index_text _ _ _ _ _ _ _ _ _ _ _ Class),Get.
+    apply Index; [exact Catch|]. intros r Good.
+    exact (direct_index z i a n p r (local_handle _ _ _ _ _ _ _ Locals Direct Bound)
+      Good K ret Catch Next).
+Qed.
+
+Theorem method_expression : forall sc env obj m es, locals z i a sc env ->
+  W.direct sc obj = true -> W.member_use m es = true ->
+  (forall e, In e es -> runs (evaluated sc env e) gives) ->
+  runs (evaluated sc env (ECall (EMember obj m) es)) gives.
+Proof.
+  intros * Locals Direct Use ArgsOK K ret Catch Next.
+  destruct (W.direct_value _ env _ Direct) as [Bad|(x & p & -> & Bound & Class & Get)].
+  - unfold evaluated in Bad |- *. cbn [Text.eval]. unfold L.sequel. rewrite Bad. apply protect_fault.
+  - unfold evaluated in Get |- *. rewrite (Survey.method_text _ _ _ _ _ _ _ _ _ _ _ _ Class),Get.
+    unfold Survey.call_arguments. rewrite (W.stable_roles env es _ _ (W.member_kept _ _ env Use)).
+    apply A.operands_result with (Q:=gives); [| |exact Catch|exact Next].
+    + intros u InU. apply in_map_iff in InU as [e [<- Here]]. exact (ArgsOK _ Here).
+    + intros rs Len All. rewrite length_map in Len.
+      exact (direct_method z i a n p m es rs
+        (local_handle _ _ _ _ _ _ _ Locals Direct Bound) Use Len All).
+Qed.
+End Calls.
