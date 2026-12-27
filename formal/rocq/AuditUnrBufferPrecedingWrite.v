@@ -1,0 +1,11 @@
+From CppL Require NativeUnrBufferPrecedingWrite.
+Print Assumptions NativeUnrBufferPrecedingWrite.whole_sample
+  NativeUnrBufferPrecedingWrite.no_sample
+  NativeUnrBufferPrecedingWrite.sampled_here
+  NativeUnrBufferPrecedingWrite.write_predecessor
+  NativeUnrBufferPrecedingWrite.read_before_write
+  NativeUnrBufferPrecedingWrite.prior_client_read
+  NativeUnrBufferPrecedingWrite.pointer_operand
+  NativeUnrBufferPrecedingWrite.prior_pointer
+  NativeUnrBufferPrecedingWrite.read_before_pointer
+  NativeUnrBufferPrecedingWrite.first_client_targets.
