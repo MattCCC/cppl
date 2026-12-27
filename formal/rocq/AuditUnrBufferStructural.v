@@ -1,0 +1,28 @@
+From CppL Require NativeUnrBufferStructural.
+Print Assumptions NativeUnrBufferStructural.supplied_empty
+  NativeUnrBufferStructural.supplied_append
+  NativeUnrBufferStructural.supplied_pop
+  NativeUnrBufferStructural.receiver_values
+  NativeUnrBufferStructural.copy_emits
+  NativeUnrBufferStructural.push_emits
+  NativeUnrBufferStructural.method_emits
+  NativeUnrBufferStructural.marked_name
+  NativeUnrBufferStructural.member_emits
+  NativeUnrBufferStructural.recorded_outside
+  NativeUnrBufferStructural.recorded_call
+  NativeUnrBufferStructural.recorded_grant
+  NativeUnrBufferStructural.silent_outside
+  NativeUnrBufferStructural.at_publication
+  NativeUnrBufferStructural.collect_step
+  NativeUnrBufferStructural.first_occurrence
+  NativeUnrBufferStructural.first_publication
+  NativeUnrBufferStructural.prior_or_recorded
+  NativeUnrBufferStructural.converted_class_shape
+  NativeUnrBufferStructural.assignment_kind
+  NativeUnrBufferStructural.adapted_object
+  NativeUnrBufferStructural.replaced_object
+  NativeUnrBufferStructural.marked_push
+  NativeUnrBufferStructural.offered_read
+  NativeUnrBufferStructural.recorded_write
+  NativeUnrBufferStructural.first_write
+  NativeUnrBufferStructural.published_targets.
