@@ -1,0 +1,16 @@
+From CppL Require NativeUnrTableRegistrationTerms.
+Print Assumptions NativeUnrTableRegistrationTerms.enter_emplace
+  NativeUnrTableRegistrationTerms.terms_emplace
+  NativeUnrTableRegistrationTerms.table_exit
+  NativeUnrTableRegistrationTerms.terms_receipt
+  NativeUnrTableRegistrationTerms.machine_test
+  NativeUnrTableRegistrationTerms.terms_marks
+  NativeUnrTableRegistrationTerms.terms_range
+  NativeUnrTableRegistrationTerms.bound_body_terms
+  NativeUnrTableRegistrationTerms.before_return
+  NativeUnrTableRegistrationTerms.nested_return
+  NativeUnrTableRegistrationTerms.invocation_prefix
+  NativeUnrTableRegistrationTerms.single_reply
+  NativeUnrTableRegistrationTerms.reached_terms
+  NativeUnrTableRegistrationTerms.bound_zero
+  NativeUnrTableRegistrationTerms.bound_with_terms.
