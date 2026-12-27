@@ -22,6 +22,17 @@ run=$(mktemp -d "$WORK/member-storage.XXXXXX")
 expected=$'9 9 2 11 0\n5 2\n2 3 0\n2 0\n0 4 0 3\n9'
 
 for standard in c++17 c++20 c++23 c++26; do
+    # STORAGE-006, CONSTRUCT-121. The right operand reads the previous
+    # active member before the assignment starts the next lifetime.
+    "$CPPL" "-std=$standard" "$FIXTURES/active_union.cpp" -o "$run/union" \
+        --cppl-trust-report "--cppl-emit-projection=$run/union.ii" > "$run/union.log"
+    grep -Eq '^Function contracts proven: +3$' "$run/union.log"
+    grep -Eq '^Unresolved obligations: +0$' "$run/union.log"
+    grep -Eq '^Assumption-free claims: +3$' "$run/union.log"
+    "$run/union"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/union.ii" -o "$run/union-erased"
+    "$run/union-erased"
+
     "$CPPL" "-std=$standard" "$FIXTURES/member_storage.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report" 2> "$run/err"
     if [ -s "$run/err" ]; then

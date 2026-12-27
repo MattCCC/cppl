@@ -2068,6 +2068,18 @@ temporary POD union initialized by one positional scalar and checks that
 the field read is its first field. Only that initializer supplies a value.
 Neither path establishes a writable alias, a capability or an extra premise.
 
+For a direct assignment to a scalar member of a POD union, the bridge
+records a single active field after evaluating the right operand
+(`STORAGE-006`, `CONSTRUCT-121`). The object must be the sole reference
+parameter, a mutable lvalue reference. The other parameters are scalar
+integer values. A scan of the entire body requires straight-line direct
+assignments and scalar expressions, excluding calls and escaping aliases.
+Every field must be an unqualified integer or boolean with sufficient
+alignment. Bit-fields and attributes prevent admission. Each assignment
+replaces the preceding field identity and value. A read requires the exact
+current field of that object. The bridge assumes no active member on entry
+and exports no product representation of the union.
+
 For CONSTRUCT-104 the correspondence TCB checks both an empty literal and
 Clang's assembly template, one integer register input, no output, no
 clobber and no jump. The input is evaluated on the statement's path and
