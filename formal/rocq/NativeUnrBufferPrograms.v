@@ -27,10 +27,14 @@ Qed.
 Lemma fresh_scope : forall K c f, scoped K closed c -> scoped K f c.
 Proof.
   intros K c f H. destruct c; try exact H.
-  destruct H as [New [End Call]]. split.
-  - intros Beg. destruct (New Beg) as [p [_ []]].
-  - split; [exact End|]. refine (calling_map _ _ _ _ _ Call).
-    intros [No Ret]. split; [intros T N; destruct (proj1 (No T N))|exact Ret].
+  - cbn [scoped] in H |- *. destruct H as [[Site After]|(? & ? & ? & [] & _)].
+    left. split; [|exact After]. inversion Site; subst; try contradiction.
+    + now apply Container.
+    + apply MemberInit.
+  - destruct H as [New [End Call]]. split.
+    + intros Beg. destruct (New Beg) as [p [_ []]].
+    + split; [exact End|]. refine (calling_map _ _ _ _ _ Call).
+      intros [No Ret]. split; [intros T N; destruct (proj1 (No T N))|exact Ret].
 Qed.
 
 Lemma cell_scope : forall A v (body : place -> L.prog A),
@@ -52,6 +56,12 @@ Proof. intros A op [a|]; [apply done_scope|apply fault_scope]. Qed.
 Lemma load_scope : forall p, respects (L.load p).
 Proof. intros p K k Ret v. apply ordinary_operand, ordinary_read, fresh_scope, Ret. Qed.
 
+Lemma peek_scope : forall p, respects (L.peek p).
+Proof. intros p K k Ret v. apply fresh_scope, Ret. Qed.
+
+Lemma container_scope : forall p w, container_value w -> respects (L.store true p w).
+Proof. intros p w Site K k Ret. left. exact (conj (Container _ _ _ Site) (Ret tt)). Qed.
+
 Lemma read_scope : forall r, respects (L.read r).
 Proof. intros [v|p|p] K k Ret; [exact (Ret v)|apply load_scope|apply load_scope]; exact Ret. Qed.
 
@@ -65,9 +75,9 @@ Local Ltac primitive :=
   | |- respects (L.read _) => apply read_scope
   | |- respects (L.given _ _) => apply given_scope
   | |- respects (L.load _) => apply load_scope
-  | |- respects (L.peek _) => intros ? ? H; exact H
+  | |- respects (L.peek _) => apply peek_scope
   | |- respects (L.part _ _) => intros ? ? H; exact H
-  | |- respects (L.store _ _ _) => intros ? ? H; exact (H tt)
+  | |- respects (L.store true _ _) => apply container_scope; exact I
   | |- respects (L.acquire _) => intros ? ? H; exact (H tt)
   end.
 
@@ -85,7 +95,10 @@ Lemma copy_scope : forall v, respects (L.copy v).
 Proof. intros v. unfold L.copy. basic. Qed.
 Lemma obtain_scope : forall r, respects (L.obtain r).
 Proof.
-  intros [v|p|p]; cbn [L.obtain]; [primitive|apply bind_scope; [primitive|apply copy_scope]|basic].
+  intros [v|p|p]; cbn [L.obtain]; [primitive|apply bind_scope; [primitive|apply copy_scope]|].
+  intros K k Ret v. apply ordinary_operand, ordinary_read. destruct (is_scalar v) eqn:S.
+  - apply fresh_scope, Ret.
+  - left. split; [|apply Ret]. apply Replacing with v; [now split|exact (Moved _ S)].
 Qed.
 
 Local Ltac initialize_case :=
@@ -232,7 +245,7 @@ Ltac table_steps :=
   | |- respects (L.sequel _ _) => apply bind_scope; [table_steps|intro; table_steps]
   | |- respects (L.load _) => apply load_scope
   | |- respects (L.part _ _) => intros ? ? Ret; exact Ret
-  | |- respects (L.store _ _ _) => intros ? ? Ret; exact (Ret tt)
+  | |- respects (L.store true _ _) => apply container_scope; exact I
   | |- respects (L.acquire _) => intros ? ? Ret; exact (Ret tt)
   | |- respects (L.done _) => apply done_scope
   | |- respects (L.given _ _) => apply given_scope

@@ -89,8 +89,11 @@ Proof.
   intros la m r args. destruct m;
     try solve [apply method_scope; cbn [In]; tauto];
     try solve [apply traversal_scope; cbn [In]; tauto].
-  all: destruct args as [|a [|b [|c cs]]]; cbn [L.call_method];
-    scope_steps ltac:(fun _ => unfold L.observe; leaf_scopes).
+  all: try solve [destruct args as [|a [|b [|c cs]]]; cbn [L.call_method];
+    scope_steps ltac:(fun _ => unfold L.observe; leaf_scopes)].
+  destruct args; [|apply fault_scope]. cbn [L.call_method].
+  apply located_scope. intros p K k Ret old. destruct old; try exact I.
+  left. split; [|apply Ret]. eapply Replacing; [|apply ResetShared]. now split.
 Qed.
 
 Lemma library_scope : forall la m r args,
@@ -134,12 +137,30 @@ Proof. intros. unfold Text.field_access. leaf_scopes. Qed.
 Lemma variable_scope : forall sc env x, respects (Text.variable_named kernel_names kernel_global kernel_tables sc env x).
 Proof. intros. unfold Text.variable_named. scope_steps ltac:(fun _ => apply field_scope). Qed.
 
+Lemma swap_scope : forall a b, respects (L.swap a b).
+Proof.
+  intros [|p|] [|q|]; try apply fault_scope. intros K k Ret x.
+  apply ordinary_operand, ordinary_read. intro y. apply ordinary_operand, ordinary_read.
+  right. exists q,x,(k (RVal VUnit)). split; [now split|]. split; [reflexivity|].
+  split; [reflexivity|]. left. split; [apply Second; now split|apply Ret].
+Qed.
+
+Lemma overflow_scope : forall op a b out, respects (L.overflowing op a b out).
+Proof.
+  intros op a b out. destruct a; try apply fault_scope. destruct b; try apply fault_scope.
+  destruct out; try apply fault_scope.
+  match goal with o : option place |- _ => destruct o as [p|]; [|apply fault_scope] end.
+  intros K kont Ret old. destruct old; try exact I.
+  all: left; split; [|apply Ret]; eapply Replacing; [split; reflexivity|first [apply Computed|apply Initialized]].
+Qed.
+
 Lemma free_scope : forall la f ts args, respects (Text.library_function la f ts args).
 Proof.
   intros la f ts args. unfold Text.library_function.
   scope_steps ltac:(fun _ =>
-    unfold L.holds, L.get_if, L.get_alternative, L.to_string, L.make_unique, L.bit_width,
-      L.ordering, L.extremum, L.swap, L.overflowing, L.make_shared, L.limit_max; leaf_scopes).
+    first [apply swap_scope|apply overflow_scope|
+      unfold L.holds, L.get_if, L.get_alternative, L.to_string, L.make_unique, L.bit_width,
+        L.ordering, L.extremum, L.make_shared, L.limit_max; leaf_scopes]).
 Qed.
 
 Lemma values_scope : forall args, respects
@@ -167,7 +188,7 @@ Proof.
   intros A sc env ts. induction ts as [|t ts IH]; intros k Ret; [apply Ret|].
   cbn [Text.type_arguments]. destruct (match t with TyName n [] => assoc n env | _ => None end)
     as [[| | | |]|]; try (apply IH; intro; apply Ret).
-  apply bind_scope; [intros ? ? R; exact R|]. intro. apply IH. intro. apply Ret.
+  apply bind_scope; [apply peek_scope|]. intro. apply IH. intro. apply Ret.
 Qed.
 
 Definition instance_ok (e : expr) :=

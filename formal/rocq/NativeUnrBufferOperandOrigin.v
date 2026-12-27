@@ -186,7 +186,7 @@ Proof.
   intros * (G & A & src & C & _) Here Read. destruct (C v s Here Read) as [Done|Project].
   - apply InCode. exists G. split; [exact A|]. exists (loaded p v).
     split; [exact Done|]. split; [intros _ []|].
-    intros args Seen. exists p,v. exact (conj Read Seen).
+    exact (read_backed _ _ _ Read).
   - exact (InOperand _ _ _ (proj1 A) Project).
 Qed.
 

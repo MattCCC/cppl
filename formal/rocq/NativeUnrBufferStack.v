@@ -18,20 +18,63 @@ Local Abbreviation marks := NativeUnrRun.kernel_marks.
 Local Abbreviation begins := (Marks.mark_begins marks).
 Local Abbreviation member_of := (Marks.mark_member marks).
 
-(* Only a Begin or a Load can supply evidence to its immediate
-   continuation. No token survives an intervening operation. *)
+(* A token is consumed by the immediate continuation. A read or peek
+   justifies conversion at the same place. During an exchange the first
+   store passes a different token to the second store. *)
 Record origin := Origin {
   new_at :> place -> Prop;
-  observed : list rv -> Prop
+  observed : list rv -> Prop;
+  sampled : place -> value -> Prop;
+  pending_exchange : place -> value -> Prop
 }.
-Definition closed := Origin (fun _ => False) (fun _ => False).
+Definition absent_sample (_ : place) (_ : value) := False.
+Definition same_sample p v q w := p = (q : place) /\ v = (w : value).
+Definition closed := Origin (fun _ => False) (fun _ => False) absent_sample absent_sample.
 Definition new_cell a v := Origin
-  (fun p => p = at_cell a /\ exists c, v = VVec (RClass c) []) (fun _ => False).
+  (fun p => p = at_cell a /\ exists c, v = VVec (RClass c) []) (fun _ => False)
+  absent_sample absent_sample.
 Definition observation_of q v args := exists base r n,
   q = NativeCxxValue.member base F_facts /\ size_of v = Some n /\ args = [r;RVal (VSize n)].
-Definition loaded q v := Origin (fun _ => False) (observation_of q v).
+Definition loaded q v := Origin (fun _ => False) (observation_of q v) (same_sample q v) absent_sample.
+Definition peeked q v := Origin (fun _ => False) (fun _ => False) (same_sample q v) absent_sample.
+Definition exchanging q x := Origin (fun _ => False) (fun _ => False) absent_sample (same_sample q x).
 Definition observed_in (s : state) args := exists q v,
   fetch (memory s) q = Some v /\ observation_of q v args.
+
+Definition exchange_flag p q y := negb (is_scalar y) && negb (Nat.eqb (root p) (root q)).
+Definition exchanged (s : state) q :=
+  exists M p y, fetch M q = Some y /\
+    assign (exchange_flag p q y) M p y = Some (memory s).
+
+Definition corroborated (fresh : origin) (s : state) :=
+  (forall args, observed fresh args -> observed_in s args) /\
+  (forall p v, sampled fresh p v -> fetch (memory s) p = Some v) /\
+  (forall q x, pending_exchange fresh q x -> exchanged s q).
+
+Lemma read_backed : forall s p v, fetch (memory s) p = Some v ->
+  corroborated (loaded p v) s.
+Proof.
+  intros * Get. split; [intros args Seen; exists p,v; exact (conj Get Seen)|].
+  split; [intros q w [<- <-]; exact Get|intros q w []].
+Qed.
+
+Definition container_value w :=
+  match w with VVec _ _ | VMap _ _ _ _ | VStr _ => True | _ => False end.
+Inductive changed : value -> bool -> value -> Prop :=
+| Converted : forall layout old v w, adapt layout old v = Some w ->
+    changed old (negb (is_scalar w)) w
+| Owner : forall old v, has_type (RUniq RAny) old = true ->
+    changed old true (VUniq v)
+| Moved : forall old, is_scalar old = false -> changed old false (moved_from old)
+| ResetShared : forall v, changed (VShared v) false (VShared None)
+| Computed : forall t z w, changed (VInt t z) false (VInt t w)
+| Initialized : forall t w, changed (VUninit t) false (VInt t w).
+
+Inductive store_site (fresh : origin) : bool -> place -> value -> Prop :=
+| Container : forall p w, container_value w -> store_site fresh true p w
+| MemberInit : forall p f w, store_site fresh false (NativeCxxValue.member p f) w
+| Replacing : forall b p old w, sampled fresh p old -> changed old b w -> store_site fresh b p w
+| Second : forall q x, pending_exchange fresh q x -> store_site fresh (negb (is_scalar x)) q x.
 
 (* The only possible calls in a reserve operand are the buffer
    constructor, a Box accessor and the boolean conversion. *)
@@ -113,8 +156,12 @@ Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Pro
   | Load p k => forall v, at_operand p k K v
       (at_read (scoped K (loaded p v) (k v)) (examining K (AtNode p v) (k v)))
       (fun M => projecting K M (k v))
-  | Peek _ k => forall v, scoped K closed (k v)
-  | Write _ _ _ k | Acquire _ k | Unchanged _ k => scoped K closed k
+  | Peek p k => forall v, scoped K (peeked p v) (k v)
+  | Write b p w k =>
+      (store_site fresh b p w /\ scoped K closed k) \/
+      exists q x r, sampled fresh q w /\ b = exchange_flag p q w /\
+        k = Write (negb (is_scalar x)) q x r /\ scoped K (exchanging q x) k
+  | Acquire _ k | Unchanged _ k => scoped K closed k
   | Part _ _ k | Anchor _ k => forall p, scoped K closed (k p)
   | Issue k | Choose k | Arrange k => forall n, scoped K closed (k n)
   | Remember k => forall M, scoped K closed (k M)
@@ -271,7 +318,7 @@ Definition ordered_by (allow : O.ghost -> place -> state -> Prop) (G : O.ghost) 
   match x with
   | Running c K s => arranged G K s /\
       exists fresh, scoped K fresh c /\ (forall p, fresh p -> allow G p s) /\
-        (forall args, observed fresh args -> observed_in s args)
+        corroborated fresh s
   | Unwound _ K s => arranged G K s
   | Stopped _ => True
   end.
@@ -293,7 +340,8 @@ Qed.
 Lemma running_closed_by : forall allow G K s c,
   arranged G K s -> scoped K closed c -> ordered_by allow G (Running c K s).
 Proof.
-  intros allow G K s c A C. split; [exact A|]. exists closed. split; [exact C|]. split; intros ? [].
+  intros allow G K s c A C. split; [exact A|]. exists closed. split; [exact C|].
+  split; [intros ? []|]. split; [intros ? []|]. split; intros ? ? [].
 Qed.
 
 Lemma running_closed : forall G K s c,
@@ -360,7 +408,9 @@ Proof.
     + split.
       * intros a [<-|H]; [apply Nat.lt_succ_diag_r|exact (Nat.lt_lt_succ_r _ _ (B a H))].
       * intros a H. exact (Nat.lt_lt_succ_r _ _ (P a H)).
-  - exists (new_cell (next s) v). split; [apply C|]. split; [|intros args []]. intros p New.
+  - exists (new_cell (next s) v). split; [apply C|]. split.
+    2: { split; [intros ? []|]. split; intros ? ? []. }
+    intros p New.
     split; [exact (fresh_start _ _ _ _ B P New)|]. split; [exact (proj1 New)|reflexivity].
 Qed.
 
@@ -464,10 +514,21 @@ Proof.
   destruct c; cbn [perform] in St; cbn [scoped] in C.
   - take_step St; split; try exact A.
     all: match goal with F : fetch _ ?q = Some ?v |- _ =>
-      exists (loaded q v); split; [exact (operand_read _ _ _ _ _ Clear F (C v))|]; split; [intros ? []|];
-      intros args Measured; exists q,v; exact (conj F Measured) end.
-  - take_step St; apply running_closed_by; [exact A|apply C].
-  - take_step St. apply running_closed_by; [eapply written; [exact A|eassumption]|exact C].
+      exists (loaded q v); split; [exact (operand_read _ _ _ _ _ Clear F (C v))|];
+      split; [intros ? []|exact (read_backed _ _ _ F)] end.
+  - take_step St. split; [exact A|].
+    match goal with F : fetch _ ?q = Some ?v |- _ =>
+      exists (peeked q v); split; [apply C|]; split; [intros ? []|];
+      split; [intros ? []|]; split; [intros a w [<- <-]; exact F|intros ? ? []] end.
+  - take_step St.
+    destruct C as [[_ Code]|(q & x & r & Seen & Flag & _ & Code)].
+    + apply running_closed_by; [eapply written; [exact A|eassumption]|exact Code].
+    + split; [eapply written; [exact A|eassumption]|].
+      exists (exchanging q x). split; [exact Code|]. split; [intros ? []|].
+      split; [intros ? []|]. split; [intros ? ? []|].
+      intros u z [<- <-]. exists (memory s),p,v. split.
+      * exact (proj1 (proj2 (proj2 New)) _ _ Seen).
+      * rewrite <- Flag. exact Heqo.
   - take_step St. apply running_closed_by; [exact A|apply C].
   - take_step St; (apply running_closed_by; [exact A|apply C]).
   - take_step St; first [apply running_closed_by; [eapply advanced; [exact A|reflexivity]|exact C]

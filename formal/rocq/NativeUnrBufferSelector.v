@@ -482,7 +482,7 @@ Proof.
   intros p k K s v (G & A & src & C & _) Read. destruct (C v) as [Done|Node].
   - apply Dormant. exists G. split; [exact A|]. exists (loaded p v).
     split; [exact Done|]. split; [intros _ []|].
-    intros args Seen. exists p,v. exact (conj Read Seen).
+    exact (read_backed _ _ _ Read).
   - exact (Inspecting _ _ _ (AtNode p v) (proj1 A) Read Node).
 Qed.
 Lemma ordinary_transition : forall E pick x e y, rested certified addr x ->

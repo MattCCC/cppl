@@ -250,7 +250,8 @@ Proof.
     destruct i as [| |[|e [|u us]]|]; try apply fault_scope.
     cbn [init_ok forallb] in F. apply andb_prop in F as [E _].
     apply bind_scope; [apply (eval_scope _ E); exact Env|intros []; first [apply done_scope|apply fault_scope]].
-  - intro. apply bind_scope; [intros ? ? Ret; exact (Ret tt)|intro; apply IH; exact Fs].
+  - intro. apply bind_scope; [|intro; apply IH; exact Fs].
+    intros ? ? Ret. left. split; [apply MemberInit|exact (Ret tt)].
 Qed.
 
 Definition default_ok (o : option expr) := match o with Some e => numbers e | _ => true end.

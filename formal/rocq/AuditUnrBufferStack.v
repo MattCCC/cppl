@@ -1,27 +1,28 @@
 From CppL Require NativeUnrBufferStack.
-Print Assumptions NativeUnrBufferStack.fresh_start.
-Print Assumptions NativeUnrBufferStack.live_slot.
-Print Assumptions NativeUnrBufferStack.birth_step.
-Print Assumptions NativeUnrBufferStack.no_reuse.
-Print Assumptions NativeUnrBufferStack.holds_after.
-Print Assumptions NativeUnrBufferStack.history_step.
-Print Assumptions NativeUnrBufferStack.history_prefix.
-Print Assumptions NativeUnrBufferStack.history_along.
-Print Assumptions NativeUnrBufferStack.ordered_step.
-Print Assumptions NativeUnrBufferStack.ordered_begun.
-Print Assumptions NativeUnrBufferStack.ordered_along.
-Print Assumptions NativeUnrBufferStack.receiver_live.
-Print Assumptions NativeUnrBufferStack.receiver_fresh.
-Print Assumptions NativeUnrBufferStack.after_stack.
-Print Assumptions NativeUnrBufferStack.begun_in.
-Print Assumptions NativeUnrBufferStack.declared_now.
-Print Assumptions NativeUnrBufferStack.birth_if.
-Print Assumptions NativeUnrBufferStack.exit_rest.
-Print Assumptions NativeUnrBufferStack.before_any.
-Print Assumptions NativeUnrBufferStack.ordinary_operand
+Print Assumptions NativeUnrBufferStack.fresh_start
+  NativeUnrBufferStack.live_slot
+  NativeUnrBufferStack.birth_step
+  NativeUnrBufferStack.no_reuse
+  NativeUnrBufferStack.holds_after
+  NativeUnrBufferStack.history_step
+  NativeUnrBufferStack.history_prefix
+  NativeUnrBufferStack.history_along
+  NativeUnrBufferStack.ordered_step
+  NativeUnrBufferStack.ordered_begun
+  NativeUnrBufferStack.ordered_along
+  NativeUnrBufferStack.receiver_live
+  NativeUnrBufferStack.receiver_fresh
+  NativeUnrBufferStack.after_stack
+  NativeUnrBufferStack.begun_in
+  NativeUnrBufferStack.declared_now
+  NativeUnrBufferStack.birth_if
+  NativeUnrBufferStack.exit_rest
+  NativeUnrBufferStack.before_any
+  NativeUnrBufferStack.ordinary_operand
   NativeUnrBufferStack.operand_read
   NativeUnrBufferStack.ordinary_read
   NativeUnrBufferStack.just_read
-  NativeUnrBufferStack.just_started.
-Print Assumptions NativeUnrBufferStack.install_rest
-  NativeUnrBufferStack.installed_at.
+  NativeUnrBufferStack.just_started
+  NativeUnrBufferStack.install_rest
+  NativeUnrBufferStack.installed_at
+  NativeUnrBufferStack.read_backed.

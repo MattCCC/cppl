@@ -1,11 +1,13 @@
 From CppL Require NativeUnrBufferPrograms.
-Print Assumptions NativeUnrBufferPrograms.guarded_call.
-Print Assumptions NativeUnrBufferPrograms.into_scope.
-Print Assumptions NativeUnrBufferPrograms.order_scope.
-Print Assumptions NativeUnrBufferPrograms.index_scope.
-Print Assumptions NativeUnrBufferPrograms.marked_scope.
-Print Assumptions NativeUnrBufferPrograms.body_checked.
-Print Assumptions NativeUnrBufferPrograms.after_programs.
-Print Assumptions NativeUnrBufferPrograms.guarded_entry.
-Print Assumptions NativeUnrBufferPrograms.load_scope.
-Print Assumptions NativeUnrBufferPrograms.guarded_use.
+Print Assumptions NativeUnrBufferPrograms.guarded_call
+  NativeUnrBufferPrograms.into_scope
+  NativeUnrBufferPrograms.order_scope
+  NativeUnrBufferPrograms.index_scope
+  NativeUnrBufferPrograms.marked_scope
+  NativeUnrBufferPrograms.body_checked
+  NativeUnrBufferPrograms.after_programs
+  NativeUnrBufferPrograms.guarded_entry
+  NativeUnrBufferPrograms.load_scope
+  NativeUnrBufferPrograms.guarded_use
+  NativeUnrBufferPrograms.peek_scope
+  NativeUnrBufferPrograms.container_scope.

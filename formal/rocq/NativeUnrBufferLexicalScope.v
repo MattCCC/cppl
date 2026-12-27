@@ -263,7 +263,7 @@ Proof.
   change (respects (L.bind_reference kernel_layout (RClass C_ArithmeticFact) (RLoc b)
     (fun q => run (("fact", LRef (RClass C_ArithmeticFact) q) :: env) a (fun _ => L.done CNext)))).
   intros J ret Done v. cbn [L.sequel L.done]. destruct (_ || _); [|exact I].
-  apply (Body p ("fact"::xs)); [|exact Sub|intros; apply done_scope|exact Done].
+  apply fresh_scope, (Body p ("fact"::xs)); [|exact Sub|intros; apply done_scope|exact Done].
   apply track; [apply live_cons; [exact Live|exact Fresh|exact I]|].
   exists b. split; [reflexivity|]. exists addr,origin. exact (conj Chosen Row).
 Qed.
@@ -351,8 +351,8 @@ Proof.
     destruct (coerce _ _ _ _) as [w|] eqn:Value; [|exact I].
     intros a [_ (s & Seen & Eq)]. apply fresh_scope. apply Next; [|intros u; exact (Ret u)].
     exists w,a. split; [exact Value|]. split; [reflexivity|]. eexists K,_,s. exact (conj Seen (eq_sym Eq)).
-  - intro v. cbn [L.sequel L.done]. destruct (_ || _); [apply Next; [reflexivity|exact Ret]|exact I].
-  - intro v. cbn [L.sequel L.done]. destruct (_ || _); [apply Next; [reflexivity|exact Ret]|exact I].
+  - intro v. cbn [L.sequel L.done]. destruct (_ || _); [apply fresh_scope, Next; [reflexivity|exact Ret]|exact I].
+  - intro v. cbn [L.sequel L.done]. destruct (_ || _); [apply fresh_scope, Next; [reflexivity|exact Ret]|exact I].
 Qed.
 Definition parent args := exists j k K s,
   seen (Running (Invoke j args k) K s) /\ entry_number j = 321%positive.

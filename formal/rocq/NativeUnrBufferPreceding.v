@@ -49,6 +49,12 @@ Proof.
   destruct c; cbn [perform] in Step; cbn [scoped] in C.
   { destruct (fetch (memory s) p) as [v|] eqn:Read; [|injection Step as _ <-; exact I].
     destruct v; injection Step as _ <-; try exact I; (apply loaded_here; [exact Read|apply C]). }
+  { destruct (fetch (memory s) p) as [v|] eqn:Read; injection Step as _ <-; try exact I.
+    intros args ret Eq. specialize (C v). rewrite Eq in C. exact (False_rect _ (tracked _ _ _ _ C)). }
+  { destruct (assign structural (memory s) p v); injection Step as _ <-; try exact I.
+    destruct C as [[_ Code]|(q & z & r & _ & _ & -> & _)].
+    - exact (no_observation _ _ _ _ Code).
+    - intros args ret Eq. discriminate. }
   all: repeat match type of Step with context [match ?v with _ => _ end] => destruct v eqn:? end;
     injection Step as _ <-; try exact I.
   all: try match goal with

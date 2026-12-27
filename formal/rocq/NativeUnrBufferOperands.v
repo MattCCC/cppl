@@ -116,9 +116,9 @@ Ltac scope_steps extra :=
   | |- respects (L.iterator _ _) => apply iterator_scope
   | |- respects (L.pointee _) => apply pointee_scope
   | |- respects (L.acquire _) => intros ? ? H; exact (H tt)
-  | |- respects (L.store _ _ _) => intros ? ? H; exact (H tt)
+  | |- respects (L.store true _ _) => apply container_scope; exact I
   | |- respects (L.load _) => apply load_scope
-  | |- respects (L.peek _) => intros ? ? H; exact H
+  | |- respects (L.peek _) => apply peek_scope
   | |- respects (L.part _ _) => intros ? ? H; exact H
   | |- respects (L.anchor _) => intros ? ? H; exact H
   | |- respects L.issue => intros ? ? H; exact H
@@ -167,10 +167,22 @@ Proof.
     end).
 Qed.
 
+Lemma adapted_scope : forall la p old v K k, scoped K closed (k tt) ->
+  scoped K (peeked p old) (L.given Construct (adapt la old v)
+    (fun w => L.store (negb (is_scalar w)) p w k)).
+Proof.
+  intros * Rest. destruct (adapt la old v) as [w|] eqn:Ok; [|exact I].
+  left. split; [|exact Rest].
+  apply Replacing with old; [now split|exact (Converted _ _ _ _ Ok)].
+Qed.
+
+Lemma converted_scope : forall la p v, respects (L.store_converted la p v).
+Proof. intros la p v K k Ret old. apply adapted_scope, Ret. Qed.
+
 Lemma compound_scope : forall la op p r, respects (L.compound la op p r).
 Proof.
-  intros. unfold L.compound, L.store_converted.
-  scope_steps ltac:(fun _ => apply binary_scope).
+  intros. unfold L.compound.
+  scope_steps ltac:(fun _ => first [apply binary_scope|apply converted_scope]).
 Qed.
 
 Lemma prefix_scope : forall op v, respects (L.prefix_unary op v).
@@ -180,7 +192,16 @@ Proof.
 Qed.
 
 Lemma assign_scope : forall la p r, respects (L.assign_from la p r).
-Proof. intros. unfold L.assign_from, L.store_converted. leaf_scopes. Qed.
+Proof.
+  intros. unfold L.assign_from. destruct (owner_temporary r) eqn:Temp.
+  - destruct r as [v| |]; try discriminate. destruct v; try discriminate Temp.
+    cbn [L.sequel L.obtain L.done]. intros K k Ret old.
+    destruct (has_type (RUniq RAny) old) eqn:Own.
+    + left. split; [|apply Ret]. apply Replacing with old; [now split|exact (Owner _ _ Own)].
+    + apply adapted_scope, Ret.
+  - apply bind_scope; [apply obtain_scope|intro]. apply bind_scope;
+      [apply converted_scope|intro; apply done_scope].
+Qed.
 
 Lemma cast_scope : forall t v, respects (L.cast t v).
 Proof. intros. unfold L.cast. leaf_scopes. Qed.

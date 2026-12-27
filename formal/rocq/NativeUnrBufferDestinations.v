@@ -100,7 +100,7 @@ Proof.
     + destruct (S.this_place env) as [p|], (intern kernel_names x) as [f|]; try exact I.
       destruct (member_of _ _) eqn:Ref.
       * cbn [S.field_access L.sequel L.peek L.done scoped]. intro v. destruct v;
-          apply Ret; cbn [name_result]; rewrite Ref; discriminate.
+          apply fresh_scope, Ret; cbn [name_result]; rewrite Ref; discriminate.
       * apply Ret. intros _ Whole. exfalso. exact (O.inner_place _ _ _ _ Whole).
     + destruct (enumerator _ _ _) as [v|] eqn:E.
       * apply Ret. exact (outside_fields _ _ _ _ (proj2 plain_fields) E).

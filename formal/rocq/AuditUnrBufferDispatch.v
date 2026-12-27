@@ -1,25 +1,27 @@
 From CppL Require NativeUnrBufferDispatch.
-Print Assumptions NativeUnrBufferDispatch.selected_checked.
-Print Assumptions NativeUnrBufferDispatch.table_number.
-Print Assumptions NativeUnrBufferDispatch.chosen_number.
-Print Assumptions NativeUnrBufferDispatch.variant_number.
-Print Assumptions NativeUnrBufferDispatch.table_call_scope.
-Print Assumptions NativeUnrBufferDispatch.any_method_scope.
-Print Assumptions NativeUnrBufferDispatch.library_scope.
-Print Assumptions NativeUnrBufferDispatch.selected_scope.
-Print Assumptions NativeUnrBufferDispatch.selected_index_scope.
-Print Assumptions NativeUnrBufferDispatch.explicit_scope.
-Print Assumptions NativeUnrBufferDispatch.field_scope.
-Print Assumptions NativeUnrBufferDispatch.variable_scope.
-Print Assumptions NativeUnrBufferDispatch.free_scope.
-Print Assumptions NativeUnrBufferDispatch.values_scope.
-Print Assumptions NativeUnrBufferDispatch.constructed_scope.
-Print Assumptions NativeUnrBufferDispatch.arm_scope.
-Print Assumptions NativeUnrBufferDispatch.type_args_scope.
-Print Assumptions NativeUnrBufferDispatch.visit_scope.
-Print Assumptions NativeUnrBufferDispatch.merged_scope.
-Print Assumptions NativeUnrBufferDispatch.push_all_scope.
-Print Assumptions NativeUnrBufferDispatch.merge_scope.
-Print Assumptions NativeUnrBufferDispatch.entry_variant_number.
-Print Assumptions NativeUnrBufferDispatch.marked_included.
-Print Assumptions NativeUnrBufferDispatch.selected_use.
+Print Assumptions NativeUnrBufferDispatch.selected_checked
+  NativeUnrBufferDispatch.table_number
+  NativeUnrBufferDispatch.chosen_number
+  NativeUnrBufferDispatch.variant_number
+  NativeUnrBufferDispatch.table_call_scope
+  NativeUnrBufferDispatch.any_method_scope
+  NativeUnrBufferDispatch.library_scope
+  NativeUnrBufferDispatch.selected_scope
+  NativeUnrBufferDispatch.selected_index_scope
+  NativeUnrBufferDispatch.explicit_scope
+  NativeUnrBufferDispatch.field_scope
+  NativeUnrBufferDispatch.variable_scope
+  NativeUnrBufferDispatch.free_scope
+  NativeUnrBufferDispatch.values_scope
+  NativeUnrBufferDispatch.constructed_scope
+  NativeUnrBufferDispatch.arm_scope
+  NativeUnrBufferDispatch.type_args_scope
+  NativeUnrBufferDispatch.visit_scope
+  NativeUnrBufferDispatch.merged_scope
+  NativeUnrBufferDispatch.push_all_scope
+  NativeUnrBufferDispatch.merge_scope
+  NativeUnrBufferDispatch.entry_variant_number
+  NativeUnrBufferDispatch.marked_included
+  NativeUnrBufferDispatch.selected_use
+  NativeUnrBufferDispatch.swap_scope
+  NativeUnrBufferDispatch.overflow_scope.

@@ -187,7 +187,7 @@ Proof.
   destruct (@frames_from with_sizes with_closures i Ow (include_all _ _)
     (@entry_reviewed with_sizes) G _ Run) as (H & _ & src & (_ & _ & Call) & _ & Stored).
   pose proof (@calling_rest with_closures _ _ _ Call) as [Size _].
-  exact (Stored args (proj1 (Size eq_refl eq_refl))).
+  exact (proj1 Stored args (proj1 (Size eq_refl eq_refl))).
 Qed.
 
 Theorem applied_along : forall i G d, owed i -> led i G d -> lambda_checked (snd d).
