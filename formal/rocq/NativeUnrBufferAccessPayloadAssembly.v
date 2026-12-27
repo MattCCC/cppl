@@ -111,10 +111,13 @@ Proof.
     [exact Ok|exact (False_rect _ (protected_selector _ _ _ _ _ Check Ow Guard Bad))].
 Qed.
 
-Lemma arrow_slot : forall env parent x f g,
+Definition input_field g r :=
+  exists p, r = RLoc (NativeCxxValue.member p g) /\ argument_slot i p.
+
+Lemma arrow_field : forall env parent x f g,
   linear i z path -> known env -> argument_slot i parent -> pointer_local (on_path path) parent env x ->
   W.named check_scope x = false -> arrow_site x f g ->
-  yields (evaluated check_scope env (EArrow (EId x []) f)) input.
+  yields (evaluated check_scope env (EArrow (EId x []) f)) (input_field g).
 Proof.
   intros * Whole [_ Rights] Arg (b & picked & Bound & Node) Name (Plain & Iter & Token & Ref).
   pose proof (Rights _ _ Bound) as Local. cbn [local_right] in Local. rewrite Name in Local.
@@ -137,7 +140,17 @@ Proof.
   { unfold evaluated. cbn [Text.eval]. rewrite Plain,Iter,Token,Ref.
     unfold Text.variable_named. rewrite Bound. reflexivity. }
   rewrite Eval. eapply bind_result; [exact Indirect|].
-  intros _r (p & -> & Slot). apply done_result. exact (slot_field i a p g Slot).
+  intros _r (p & -> & Slot). apply done_result. exact (ex_intro _ p (conj eq_refl Slot)).
+Qed.
+
+Lemma arrow_slot : forall env parent x f g,
+  linear i z path -> known env -> argument_slot i parent -> pointer_local (on_path path) parent env x ->
+  W.named check_scope x = false -> arrow_site x f g ->
+  yields (evaluated check_scope env (EArrow (EId x []) f)) input.
+Proof.
+  intros * Whole Known Arg Local Name Form. eapply widen_result.
+  - exact (arrow_field _ _ _ _ _ Whole Known Arg Local Name Form).
+  - intros r (p & -> & Part). exact (slot_field i a p g Part).
 Qed.
 
 Definition payload_operand r :=

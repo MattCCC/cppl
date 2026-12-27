@@ -5,6 +5,7 @@ Print Assumptions NativeUnrBufferAccessPayloadAssembly.slot_step
   NativeUnrBufferAccessPayloadAssembly.slot_indirect
   NativeUnrBufferAccessPayloadAssembly.slot_star
   NativeUnrBufferAccessPayloadAssembly.guarded_load
+  NativeUnrBufferAccessPayloadAssembly.arrow_field
   NativeUnrBufferAccessPayloadAssembly.arrow_slot
   NativeUnrBufferAccessPayloadAssembly.assumption_source
   NativeUnrBufferAccessPayloadAssembly.pushed_inputs

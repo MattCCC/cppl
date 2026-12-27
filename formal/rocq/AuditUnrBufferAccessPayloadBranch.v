@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessPayloadBranch.
+Print Assumptions NativeUnrBufferAccessPayloadBranch.actual_node
+  NativeUnrBufferAccessPayloadBranch.earlier
+  NativeUnrBufferAccessPayloadBranch.install_selector
+  NativeUnrBufferAccessPayloadBranch.observe_load
+  NativeUnrBufferAccessPayloadBranch.selected_program
+  NativeUnrBufferAccessPayloadBranch.selected_condition.
