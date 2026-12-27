@@ -91,6 +91,7 @@ enum class RepresentationKind : std::uint8_t {
     RotateRight,
     ByteSwap,
     BitCeil,
+    Gcd,
 };
 
 // Whether a representation is one of the modeled standard sequences whose
@@ -157,10 +158,10 @@ constexpr bool is_bit_query(RepresentationKind kind) {
 
 constexpr bool is_computed_function(RepresentationKind kind) {
     using K = RepresentationKind;
-    return is_array_algorithm(kind) || is_bit_query(kind) || kind == K::CmpEqual || kind == K::CmpNotEqual ||
-           kind == K::CmpLess || kind == K::CmpLessEqual || kind == K::CmpGreater || kind == K::CmpGreaterEqual ||
-           kind == K::InRange || kind == K::IsLess || kind == K::IsLessEqual || kind == K::IsGreater ||
-           kind == K::IsGreaterEqual || kind == K::IsLessGreater || kind == K::IsUnordered;
+    return is_array_algorithm(kind) || is_bit_query(kind) || kind == K::Gcd || kind == K::CmpEqual ||
+           kind == K::CmpNotEqual || kind == K::CmpLess || kind == K::CmpLessEqual || kind == K::CmpGreater ||
+           kind == K::CmpGreaterEqual || kind == K::InRange || kind == K::IsLess || kind == K::IsLessEqual ||
+           kind == K::IsGreater || kind == K::IsGreaterEqual || kind == K::IsLessGreater || kind == K::IsUnordered;
 }
 
 // All inputs are values. There is no write through any argument.
@@ -379,6 +380,8 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
             return "std::byteswap";
         case RepresentationKind::BitCeil:
             return "std::bit_ceil";
+        case RepresentationKind::Gcd:
+            return "std::gcd";
         case RepresentationKind::Popcount:
             return "std::popcount";
         case RepresentationKind::CountlZero:

@@ -244,6 +244,14 @@ not call any of the four, because their reports do not name a library model
 (`e2e_library_values`, with refused twins in `negative_refused_twins`). Still
 refused for all four are a reference bound to the result and the overload
 taking a comparison. The midpoint model excludes pointers.
+
+A body can also use `std::gcd` on two values of the same standard signed
+or unsigned integer type when Clang can evaluate both operands or the
+second operand is a constant zero. The bridge checks the resolved library
+declaration. Each remainder, the final zero and the representability of
+both magnitudes must prove at the call site. A clause cannot call this
+model (`e2e_standard_library`, `negative_standard_library`, TCB-LIB-015).
+
 Floating min, max and clamp require ordered values, and clamp requires
 ordered bounds. The numeric models include `std::isnan`, `std::isinf`,
 `std::isfinite` and `std::abs`. Integer magnitude must fit its result

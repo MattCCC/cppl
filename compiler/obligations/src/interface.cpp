@@ -460,7 +460,8 @@ bool known_library_model(const artifact::Model& model) {
                                           source::RepresentationKind::RotateLeft,
                                           source::RepresentationKind::RotateRight,
                                           source::RepresentationKind::ByteSwap,
-                                          source::RepresentationKind::BitCeil},
+                                          source::RepresentationKind::BitCeil,
+                                          source::RepresentationKind::Gcd},
                                [&model](source::RepresentationKind kind) {
                                    const artifact::Model known = library_model(kind);
                                    return known.identity == model.identity && known.name == model.name;

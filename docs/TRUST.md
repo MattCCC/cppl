@@ -3616,6 +3616,17 @@ They are the Returns elements of C++ [alg.min.max] and [numeric.ops.midpoint] re
 
 For these integer overloads the TCB delta is kernel rules 0, axioms 0, term formers 0; trusted assumptions: four summary forms, each stated at each integer type a call is resolved at; correspondence: the recognition of the function and of the type it is resolved at, and the reading of the reference it returns as its value. The erasure TCB is unchanged: every call reaches the runtime program exactly as written, and nothing is checked at run time.
 
+The `std::gcd` model in TCB-LIB-015 assumes the result specified by
+[numeric.ops.gcd] for two arguments of one standard integer type.
+The bridge proposes Euclidean remainders as proof operands. The kernel
+checks the representability of both signed magnitudes, a positive divisor
+and exact remainder at each step, and a final zero. Replacing a pair by
+its divisor and remainder preserves its common divisors. The penultimate
+magnitude is therefore the result, including zero when both inputs are
+zero. The original argument expressions keep their evaluation obligations.
+Constant evaluation alone gives no proof. The claim retains the
+`std::gcd` dependency, including across translation units.
+
 The numeric summaries extend TCB-LIB-015 to the overloads recognized in
 `clang/src/numeric_functions.cpp`. `compiler/obligations/src/numeric_library.cpp`
 states classification by `isnan`, `isinf` and `isfinite` using the floating
