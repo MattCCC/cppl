@@ -1,0 +1,54 @@
+From CppL Require NativeUnrBufferDimensions NativeUnrBufferFuel NativeUnrBufferUnwind.
+Print Assumptions NativeUnrBufferDimensions.size_after_part
+  NativeUnrBufferDimensions.scalar_size
+  NativeUnrBufferDimensions.integer_size.
+Print Assumptions NativeUnrBufferFuel.fuel_body
+  NativeUnrBufferFuel.condition_result
+  NativeUnrBufferFuel.actual_increment
+  NativeUnrBufferFuel.flag_body
+  NativeUnrBufferFuel.proceed
+  NativeUnrBufferFuel.no_fault
+  NativeUnrBufferFuel.read_next
+  NativeUnrBufferFuel.resume
+  NativeUnrBufferFuel.discharged
+  NativeUnrBufferFuel.paid_next
+  NativeUnrBufferFuel.cannot_stick
+  NativeUnrBufferFuel.no_raise
+  NativeUnrBufferFuel.calls
+  NativeUnrBufferFuel.noexcept_body
+  NativeUnrBufferFuel.copy_next
+  NativeUnrBufferFuel.flag_read
+  NativeUnrBufferFuel.truth_next
+  NativeUnrBufferFuel.fuel_branch
+  NativeUnrBufferFuel.peek_next
+  NativeUnrBufferFuel.store_number
+  NativeUnrBufferFuel.increased
+  NativeUnrBufferFuel.cleanup_finished
+  NativeUnrBufferFuel.fuel_discharged.
+Print Assumptions NativeUnrBufferUnwind.finished_trace
+  NativeUnrBufferUnwind.checking_raised
+  NativeUnrBufferUnwind.death_return
+  NativeUnrBufferUnwind.unwind_cell
+  NativeUnrBufferUnwind.unwound_one
+  NativeUnrBufferUnwind.cleanup_step
+  NativeUnrBufferUnwind.restore_frame
+  NativeUnrBufferUnwind.restore_cell
+  NativeUnrBufferUnwind.unwind_restore
+  NativeUnrBufferUnwind.unwind_original
+  NativeUnrBufferUnwind.reserve_denied
+  NativeUnrBufferUnwind.reserve_exception
+  NativeUnrBufferUnwind.growing_restore
+  NativeUnrBufferUnwind.growing_original
+  NativeUnrBufferUnwind.above_step
+  NativeUnrBufferUnwind.checking_above
+  NativeUnrBufferUnwind.fresh_extends
+  NativeUnrBufferUnwind.initial_below
+  NativeUnrBufferUnwind.original_extends
+  NativeUnrBufferUnwind.argument_at
+  NativeUnrBufferUnwind.below_argument
+  NativeUnrBufferUnwind.parent_read
+  NativeUnrBufferUnwind.outside_automatics
+  NativeUnrBufferUnwind.growing_argument
+  NativeUnrBufferUnwind.counts_after_unwind
+  NativeUnrBufferUnwind.stays_unwind
+  NativeUnrBufferUnwind.after_unwind.
