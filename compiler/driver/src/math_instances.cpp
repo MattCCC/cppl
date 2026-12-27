@@ -441,4 +441,33 @@ artifact::SchemaNode select_instances(const N& statement, const N& edge, const N
     }
     return plan;
 }
+
+// Specialize a premise at the arbitrary variables of the goal itself.
+// Both telescopes start in the statement's context, so their dependent
+// domains must agree in order. SelectionReplay checks each substitution.
+artifact::SchemaNode select_binders(const N& statement, const N& edge, const N& required) {
+    const auto base = statement.parts[0].parts.size();
+    Search search;
+    for (const auto& premise : statement.parts[1].parts)
+        search.collect(premise, base);
+    N plan{"focus", 0, {edge}};
+    std::size_t next = 0;
+    for (const auto& rule : search.rules) {
+        // All conjuncts share a single instance of the entire premise.
+        if (!rule.arity || rule.ordinal < next)
+            continue;
+        next = rule.ordinal + 1;
+        const auto* goal = &required;
+        N instance{"instance", rule.ordinal};
+        for (const auto* domain : rule.types) {
+            if (goal->tag != "all" || goal->parts.size() != 2 || goal->parts[0] != *domain)
+                break;
+            instance.parts.push_back(N{"ref", base + instance.parts.size()});
+            goal = &goal->parts[1];
+        }
+        if (instance.parts.size() == rule.arity)
+            plan.parts.push_back(std::move(instance));
+    }
+    return plan.parts.size() > 1 ? plan : N{};
+}
 } // namespace cppl::driver::math

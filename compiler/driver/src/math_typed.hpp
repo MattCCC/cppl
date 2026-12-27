@@ -26,6 +26,8 @@ artifact::SchemaNode branch_calls(const artifact::SchemaNode& context, const art
                                   const artifact::SchemaNode& edge);
 artifact::SchemaNode select_instances(const artifact::SchemaNode& statement, const artifact::SchemaNode& edge,
                                       const artifact::SchemaNode& required, bool split);
+artifact::SchemaNode select_binders(const artifact::SchemaNode& statement, const artifact::SchemaNode& edge,
+                                    const artifact::SchemaNode& required);
 
 // SCHEMA-070. One sequent of a written proof: binders, premises in order and a
 // goal, as source nodes. Every claim encodes them in a scope of its own.

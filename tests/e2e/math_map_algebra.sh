@@ -17,15 +17,18 @@ mkdir -p "$3"
 cd "$(mktemp -d "$3/maps.XXXXXXXX")"
 
 laws=$(grep -c '^law ' "$header")
-[[ $laws -ge 15 ]]
+[[ $laws -ge 16 ]]
+# The commutativity proof also checks four local claims.
+claims=$((laws + 4))
 
 printf '#include <cppl/map_algebra.hpp>\n' > header.cpp
 "$cppl" -std=c++20 -fsyntax-only -I"$root/stdlib/include" header.cpp --cppl-emit-evidence=header.ev \
     --cppl-emit-projection=header.ii --cppl-trust-report > header.report
 grep -Eq '^Laws trusted: +0$' header.report
-grep -Eq "^Laws proven: +$laws$" header.report
+grep -Eq "^Laws proven: +$claims$" header.report
 "$recheck" header.ev > header.log
-grep -Fq "$laws proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $laws obligations," header.log
+grep -Fq "$claims proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $claims obligations," header.log
+test "$(grep -c 'law proposition 19:map_put_commutative ' header.ev)" = 5
 for name in map_put_contains map_erase_contains map_keys_contains map_put_read_same map_put_read_other \
             map_put_twice map_erase_put map_erase_idempotent map_erase_commutative map_keys_put map_keys_erase \
             map_erase_read map_equal_by_reads map_put_own_read map_put_erase; do
@@ -40,6 +43,13 @@ if cmp -s header.ev wrong_guard.ev || "$recheck" wrong_guard.ev > wrong_guard.lo
     exit 1
 fi
 grep -Fq 'missing or mismatched membership proof' wrong_guard.log
+
+# Substitute the first stored key for the arbitrary key in the proof.
+sed '/:map_put_commutative /s/(focus 0 (direct 0) (instance 1 (ref 7)))/(focus 0 (direct 0) (instance 1 (ref 3)))/' \
+    header.ev > fixed_key.ev
+if cmp -s header.ev fixed_key.ev || "$recheck" fixed_key.ev > fixed_key.log 2>&1; then
+    exit 1
+fi
 
 cat > client.cpp <<'CPP'
 #include <cppl/map_algebra.hpp>
@@ -77,6 +87,18 @@ law integer_insert(@Map<@N,@N> n, @N j, @N w)
 {
     exact map_put_erase(@N, lambda(@N x,@N y){decide(x==y)}, n, j, w);
 }
+law generic_swap(@Type T, @Fn<T,T,bool> c, @Map<T,@N> n, T i, T j, @N x, @N y)
+    expects (e : equality_decision(T, c), neq : !(j == i))
+    proves (put(put(n,i,x),j,y) == put(put(n,j,y),i,x))
+{
+    exact map_put_commutative(T, c, n, i, x, j, y);
+}
+law integer_swap(@Map<@N,@N> n, @N i, @N j, @N x, @N y)
+    expects (neq : !(j == i))
+    proves (put(put(n,i,x),j,y) == put(put(n,j,y),i,x))
+{
+    exact map_put_commutative(@N, lambda(@N p,@N q){decide(p==q)}, n, i, x, j, y);
+}
 law client_equal(@Type K, @Fn<K, K, bool> c, @Map<K, @N> a, @Map<K, @N> b)
     expects (e : equality_decision(K, c),
              domain : forall(K i){contains(a, i) <==> contains(b, i)},
@@ -97,11 +119,11 @@ CPP
 grep -Eq '^Laws trusted: +0$' client.report
 "$recheck" client.ev > client.log
 for name in client_integer_keys client_rigid_keys client_equal client_reordered generic_restore integer_restore \
-            generic_insert integer_insert; do
+            generic_insert integer_insert generic_swap integer_swap; do
     grep -Fq "law proposition $((${#name})):$name " client.ev
 done
 proven=$(grep -Eo '^Laws proven: +[0-9]+' client.report | grep -Eo '[0-9]+$')
-[[ $proven -eq $((laws + 8)) ]]
+[[ $proven -eq $((claims + 10)) ]]
 grep -Fq "$proven proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected" client.log
 status=0
 ./client || status=$?
@@ -148,6 +170,16 @@ law wrong_key(@Type T, @Fn<T, T, bool> d, @Map<T, @N> m, T k, T j)
     proves (put(m, k, m[j]) == m);
 CPP
 refuse wrong_key "mathematical declaration 'wrong_key': typed Law is not proven"
+cat > same_key.cpp <<'CPP'
+#include <cppl/map_algebra.hpp>
+law same_key(@Type T, @Fn<T,T,bool> c, @Map<T,@N> n, T i, @N x, @N y)
+    expects (e : equality_decision(T, c))
+    proves (put(put(n,i,x),i,y) == put(put(n,i,y),i,x))
+{
+    exact map_put_commutative(T, c, n, i, x, i, y);
+}
+CPP
+refuse same_key "mathematical declaration 'same_key': typed Law is not proven"
 
 # The reflected decision supplies the split only. Check both orders, and
 # preserve the obligation under the negative guard.
@@ -212,4 +244,4 @@ damage kept map_erase_put '    proves (erase(put(m, k, v), k) == erase(m, k));' 
     '    proves (erase(put(m, k, v), k) == m);'
 damage other map_put_read_other '    expects (e : equality_decision(K, d), h : contains(m, j), o : !(j == k))' \
     '    expects (e : equality_decision(K, d), h : contains(m, j))'
-echo "maps: $laws Laws rechecked without assumptions"
+echo "maps: $laws Laws and $claims proof obligations rechecked without assumptions"

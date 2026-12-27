@@ -35,6 +35,17 @@ law map_put_own_read(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k)
 law map_put_erase(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k, @N v)
     expects (e : equality_decision(K, d))
     proves (put(erase(m, k), k, v) == put(m, k, v));
+law map_put_commutative(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k, @N v, K j, @N w)
+    expects (e : equality_decision(K, d), o : !(j == k))
+    proves (put(put(m, k, v), j, w) == put(put(m, j, w), k, v))
+{
+    let distinct : forall(K i){i == j ==> !(i == k)} = {
+        assume first : i == j;
+        assume second : i == k;
+        let same : j == k = { }
+        exact o;
+    }
+}
 law map_erase_put(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k, @N v)
     expects (e : equality_decision(K, d))
     proves (erase(put(m, k, v), k) == erase(m, k));
