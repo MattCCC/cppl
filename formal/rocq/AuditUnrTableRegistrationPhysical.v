@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableRegistrationPhysical.
+Print Assumptions NativeUnrTableRegistrationPhysical.variable_rows_bound
+  NativeUnrTableRegistrationPhysical.builder_variables
+  NativeUnrTableRegistrationPhysical.registered_variables
+  NativeUnrTableRegistrationPhysical.variable_credit
+  NativeUnrTableRegistrationPhysical.variable_successors
+  NativeUnrTableRegistrationPhysical.registration_interruption
+  NativeUnrTableRegistrationPhysical.registration_physical
+  NativeUnrTableRegistrationPhysical.initial_variables
+  NativeUnrTableRegistrationPhysical.first_physical.
