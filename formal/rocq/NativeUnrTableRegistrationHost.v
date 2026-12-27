@@ -13,11 +13,11 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTablePickedDivisions NativeUnrTablePickedHost NativeUnrTableProjection NativeUnrTablePicks
   NativeUnrTableBuilder NativeUnrTableBirth NativeUnrTableArguments NativeUnrTableDepth NativeUnrTableRegistration
   NativeUnrTableRegistrationInput NativeUnrTableRegistrationFlow NativeUnrTableRegistrationBound
-  NativeUnrTableRegistrationClient.
+  NativeUnrTableRegistrationClient NativeUnrTableRegistrationTerms.
 From CppL Require Syntax NativeCxxLogic NativeCxxOperands NativeKernelLinear NativeKernelTrees
   NativeUnrBufferAgreement NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferClient
   NativeUnrBufferCalls NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferTags NativeUnrBufferJoin
-  NativeUnrRun NativeUnrMarks NativeCxxHeapLogic NativeCxxOrderBridge NativeUnrTableStable
+  NativeUnrRun NativeUnrMarks NativeUnrSpecialSource NativeCxxHeapLogic NativeCxxOrderBridge NativeUnrTableStable
   NativeUnrTableTurns NativeUnrTableInsertCalls NativeUnrTableQuestions NativeUnrTableSites NativeUnrTableStack.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -171,6 +171,50 @@ Proof.
   split; [destruct r; exact (Result es Paid)|exact (conj Path Seen)].
 Qed.
 
+(* Strengthen the existing host result at exactly its original entry.
+   The same trace supplies both the projected response of bound and,
+   when applicable, the nested physical table execution. *)
+Theorem bound_with_terms : forall i base sigma own entry M f K a h cs g k ty w s ix,
+  let c := bound_code a ty f k in
+  let d := (sigma,Running c K (active f ix M)) in
+  NativeCxxLogic.below f M -> lookup a M = Some (Cell g (around h cs)) ->
+  fetch M ty = Some (type_value w s) -> root ty <> a ->
+  Syntax.int_ty_ok w s = true -> fits_index ix ->
+  client_at i (at_host i sigma own entry c K) d ->
+  exists es tau u r cl,
+    let target := (tau,ends k K u r) in
+    let saved := replaced a cl (next u) entry in
+    completed a h (memory (active f ix M)) (S (S (S f))) u /\
+    guarded_result (actual i) r es /\ through_call i d (table_reply i base) es target /\
+    client_at i (response_point (actual i) tau own saved k K r 0) target /\
+    match w with
+    | 0 => requests es = [] /\ u = active f ix M /\ r = Normal (accepted VUnit)
+    | S _ => nested_terms i base sigma entry M f K a k ty ix es target
+    end.
+Proof.
+  intros * Low Old Ty Apart OK Fit Before.
+  destruct w as [|w].
+  - set (u := active f ix M).
+    assert (Prev : lookup a (memory u) = Some (Cell g (around h cs))).
+    { cbn [u memory]. rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact Old|].
+      exact (Nat.lt_neq _ _ (Low _ _ Old)). }
+    pose proof (eq_sym (NativeUnrTableSites.update_same _ _ _ Prev)) as Same.
+    pose proof (bound_zero (replying (environment i) (table_reply i base)) M f a ty s ix Low Ty) as Zero.
+    destruct (project_call i (table_reply i base) sigma own entry 455
+        [RLoc (at_cell a); RLoc (at_cell f); RLoc ty] k K (memory u) (next u)
+        (fun rs => rs = []) a _ _ (memory u) (next u) (Normal (accepted VUnit))
+        Before (NativeCxxHeapLogic.fetch_cell _ _ _ _ Prev)
+        (ex_intro _ _ Same) (le_n _) Zero) as (es & tau & cl & Free & Through & Back).
+    exists es,tau,u,(Normal (accepted VUnit)),cl. split.
+    + exists g,cs. exact (conj Same (le_n _)).
+    + split; [now left|]. exact (conj Through (conj Back (conj Free (conj eq_refl eq_refl)))).
+  - destruct (invoke_bound_host i base sigma own entry M f K a h cs g k ty (S w) s ix
+      Low Old Ty Apart OK Fit Before) as (es & tau & u & r & cl & End & Result & Run & Back).
+    exists es,tau,u,r,cl. split; [exact End|]. split; [exact Result|]. split; [exact Run|].
+    split; [exact Back|].
+    exact (reached_terms i base sigma entry M f K a k ty ix w s es tau u r Low Ty OK Fit (proj1 Run)).
+Qed.
+
 Local Ltac next_command :=
   lazymatch goal with |- paired ?cmd ?K ?s ?last ?F ?u =>
     let cmd := eval hnf in cmd in change (paired cmd K s last F u)
@@ -247,6 +291,69 @@ Proof.
       (Normal (put_answer (stamped 1 (terms f)) 0 true)) Client Read _ _ Put).
     + exists (Cell 1 (enc_expression [(ix,1%Z)] 0)). cbn [tick born memory update]. now rewrite Nat.eqb_refl.
     + exact (Nat.le_succ_diag_r _).
+Qed.
+
+(* The actual singleton supplies the row read by the range-for in
+   scaled. The host clock, source iterator and successful or failed
+   allocation belong to the very same call of emplace. *)
+Definition single_table i entry M f index ix ns u r :=
+  let n := S (S f) in
+  let C := memory (client entry) in
+  let H := memory (starting f M) in
+  let B := blocks (placed (table_object Leaf) (header_storage n)) in
+  let h := HStore (State C n) (State H n) B 0 0 in
+  let args := [HLoc (Slot (at_cell 0));HLoc (Auto index);HVal (V_wide 1)] in
+  let call := TRunning (TCall false T_terms 137 args TReturn) [] h in
+  let denial := serve (actual i) n 0 (row_need T_terms) in
+  exists physical h' answer,
+    truns (actual i) NativeUnrSpecialSource.kernel_special call physical
+      [Acquired n (row_need T_terms) denial] (table_end h' answer) /\
+    Forall defined physical /\ requests physical = requests ns /\
+    memory (autos h') = H /\ client h' = State C (next u) /\
+    match denial with
+    | Some err => answer = Thrown err /\ r = Thrown err /\ blocks h' = B /\ memory u = H
+    | None =>
+        answer = Normal (made_answer (next B)) /\ next (blocks h') = S (next B) /\
+        exists t, NativeUnrTableSites.natural_table T_terms h' 0 0 t [ix] /\
+          rows t = [(V_index ix,V_wide 1)] /\ cells t = [next B] /\
+          map_at T_terms (rows t) 1 u (terms f) /\
+          ends_alike t (stamped 1 (terms f)) answer r
+    end.
+
+Lemma run_single_table : forall i entry M f index ix,
+  NativeCxxLogic.below f M -> fetch M index = Some (V_index ix) -> fits_index ix ->
+  let '(u,r) := single_result i M f ix in
+  forall ns, requests ns = [(S (S f),0,row_need T_terms)] ->
+    single_table i entry M f index ix ns u r.
+Proof.
+  intros * Low Read Fit.
+  set (n := S (S f)).
+  set (C := memory (client entry)).
+  set (H := memory (starting f M)).
+  assert (Below : NativeCxxLogic.below n H).
+  { unfold H,n. cbn [tick born memory next].
+    apply NativeCxxLogic.below_cons; [eapply NativeCxxLogic.below_later; [exact Low|lia]|lia]. }
+  assert (Index : fetch H index = Some (V_index ix)).
+  { unfold H. cbn [tick born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Read|].
+    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Read Low)). }
+  destruct (literal_coefficient (actual i) C H n index ix 1 Below Index Fit ltac:(unfold fits_wide; lia))
+    as (physical & h' & answer & Walk & Clock & Autos & Done).
+  change (serve (actual i) n 0 [Row (RInt (KU 32)) (RInt (KI 128))]) with
+    (serve (actual i) n 0 (row_need T_terms)) in Walk, Done.
+  unfold single_result, single_table. cbv zeta.
+  fold n C H. destruct (serve (actual i) n 0 (row_need T_terms)) as [err|] eqn:Serve.
+  all: intros ns Cost; exists physical,h',answer; split; [exact Walk|]; split;
+    [apply (truns_defined _ _ _ _ _ _ Walk); destruct answer; discriminate|];
+    split; [rewrite Cost; exact (truns_questions _ _ _ _ _ _ Walk)|];
+    split; [exact Autos|]; split; [exact Clock|].
+  - destruct Done as [-> Blocks]. exact (conj eq_refl (conj eq_refl (conj Blocks eq_refl))).
+  - destruct Done as (-> & More & t & Table & Rows & Cells).
+    split; [reflexivity|]. split; [exact More|]. exists t.
+    split; [exact Table|]. split; [exact Rows|]. split; [exact Cells|]. split.
+    + rewrite Rows. exists (enc_expression [(ix,1%Z)] 0). split.
+      * exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _).
+      * split; [now left|reflexivity].
+    + exact (proj2 (put_handed (stamped 1 (terms f)) 0 _ t ltac:(rewrite Cells; reflexivity))).
 Qed.
 
 Lemma paired_bound : forall a index key frame t ty factors kind cur conversion result yes no rest cont ret
@@ -376,6 +483,10 @@ Definition bound_response i origin pre base sigma own held M f ix a b h K index 
     completed a h (memory (active f ix M)) (S (S (S f))) (State H d) /\
     retained a tree pending b v H /\ through_call i called pi ns target /\
     through_call i origin pi trace target /\ client_at i returned target /\
+    (match w with
+     | 0 => requests ns = [] /\ State H d = active f ix M /\ r = Normal (accepted VUnit)
+     | S _ => nested_terms i base sigma entry M f K a k ty ix ns target
+     end) /\
     match r with
     | Thrown e => NativeCxxLogic.only_allocation e /\ caused (actual i) ns e
     | Normal value => exists fs saved, requests fs = [] /\
@@ -424,8 +535,8 @@ Proof.
     cont ret b f K (active f ix M) _ Builder) as (k & Start & Yes & No).
   destruct (Start i sigma own held Client) as (es & entry & Free & Walk & Path & Seen).
   pose proof (course_app _ _ _ _ _ _ _ _ _ _ _ Before (Path pi)) as Invoke.
-  destruct (invoke_bound_host i base sigma own entry M f K a h cs g k ty w s ix
-    Low Old Ty Apart OK Fit Seen) as (ns & tau & [H d] & r & cl & End & Result & Body & Back).
+  destruct (bound_with_terms i base sigma own entry M f K a h cs g k ty w s ix
+    Low Old Ty Apart OK Fit Seen) as (ns & tau & [H d] & r & cl & End & Result & Body & Back & Nested).
   pose proof (course_app _ _ _ _ _ _ _ _ _ _ _ Invoke (proj1 Body)) as Return.
   assert (Diff : b <> a).
   { intros ->. pose proof (proj1 (proj2 Keep)) as Term.
@@ -438,7 +549,7 @@ Proof.
   { apply keep_course; [exact Invoke|intros [Bad|Bad]; discriminate]. }
   split; [exact Seen|]. split; [exact End|]. split; [exact Still|]. split; [exact Body|]. split.
   { apply keep_course; [exact Return|destruct r; intros [Bad|Bad]; discriminate]. }
-  split; [exact Back|].
+  split; [exact Back|]. split; [exact Nested|].
   destruct r as [value|err]; [|exact Result].
   destruct Result as [->|(err & -> & Error)].
   - destruct (Yes H d i tau own _ Back) as (fs & saved & Cost & Physical & Exit & At).
@@ -486,6 +597,7 @@ Definition insertion_response i origin pre base sigma own held M f ix a b h K in
     let saved := replaced f cl (next u) entry in
     through_call i called pi ns target /\ through_call i origin pi trace target /\
     client_at i (response_point (actual i) tau own saved (fun _ => resume) F r 0) target /\
+    single_table i entry M f index ix ns u r /\
     retained a tree pending b v (memory u) /\
     match r with
     | Thrown e => caused (actual i) ns e
@@ -528,7 +640,8 @@ Proof.
     K M f i sigma own held Client) as (es & entry & Free & Walk & Path & Seen).
   pose proof (course_app _ _ _ _ _ _ _ _ _ _ _ Before (Path pi)) as Invoke.
   pose proof (singleton_projection i base sigma own entry M f F index ix resume Low Index Fit Seen) as Answer.
-  unfold single_result in Answer |- *.
+  pose proof (run_single_table i entry M f index ix Low Index Fit) as Table.
+  unfold single_result in Answer, Table |- *.
   destruct (serve (actual i) (S (S f)) 0 (row_need T_terms)) as [err|] eqn:Serve.
   all: destruct Answer as (ns & tau & cl & Cost & Run & Back);
     pose proof (course_app _ _ _ _ _ _ _ _ _ _ _ Invoke (proj1 Run)) as Return;
@@ -537,7 +650,8 @@ Proof.
     [apply keep_course; [exact Invoke|intros [Bad|Bad]; discriminate]|];
     split; [exact Seen|]; split; [exact Cost|]; split; [exact Run|]; split;
     [apply keep_course; [exact Return|intros [Bad|Bad]; discriminate]|];
-    split; [exact Back|]; split; [exact (retained_fresh _ _ _ _ _ _ _ _ Low Keep)|].
+    split; [exact Back|]; split; [exact (Table ns Cost)|];
+    split; [exact (retained_fresh _ _ _ _ _ _ _ _ Low Keep)|].
   - exists (S (S f)),0,(row_need T_terms). split; [apply asked_for; rewrite Cost; now left|exact Serve].
   - eapply run_bound; [exact Return|exact Back|exact Keep|exact Link|exact Low|exact Old|exact Ty|
       exact Apart|exact Fit|exact Factors|exact Other|exact Fuel|exact Small|exact OK|exact X|exact Y|exact Ops].

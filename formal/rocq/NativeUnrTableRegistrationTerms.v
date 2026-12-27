@@ -1,5 +1,5 @@
-(* The lvalue coefficient insertion performed by Builder::scaled
-   inside Builder::bound. *)
+(* Physical coefficient insertions in Builder::variable and
+   Builder::scaled, including the nested call of Builder::bound. *)
 From Stdlib Require Import List String Bool ZArith Arith Lia Sorting.Sorted.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxSemantics
   NativeCxxValue NativeCxxPlatform NativeCxxMachine
@@ -13,9 +13,10 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTablePickedDivisions NativeUnrTablePickedHost NativeUnrTableProjection NativeUnrTablePicks
   NativeUnrTableBuilder NativeUnrTableBirth NativeUnrTableArguments NativeUnrTableDepth NativeUnrTableRegistration
   NativeUnrTableRegistrationInput NativeUnrTableRegistrationFlow NativeUnrTableRegistrationBound
-  NativeUnrTableRegistrationClient NativeUnrTableRegistrationHost
+  NativeUnrTableRegistrationClient
   NativeUnrTableSource NativeUnrSpecialSource NativeUnrTableCode NativeUnrSpecialCode.
-From CppL Require NativeUnrSource NativeUnrRunWithin NativeUnrRun NativeUnrMarks NativeUnrTableSites NativeCxxOperands
+From CppL Require NativeUnrSource NativeUnrRunWithin NativeUnrRun NativeUnrMarks NativeUnrTableSites
+  NativeUnrTableMembers NativeCxxOperands
   Syntax NativeCxxLogic NativeCxxHeapLogic NativeCxxInteger NativeKernelLinear NativeKernelLinearConstraints
   NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrCalls NativeUnrTableStack.
 Import ListNotations.
@@ -38,17 +39,19 @@ Local Abbreviation physical_args slot variable product :=
   ([HLoc (Slot (at_cell slot)); HLoc (Auto variable); HLoc (Auto product)]).
 Local Abbreviation call_state C M n B :=
   (HStore (State C n) (State M n) B 0 0).
+Local Abbreviation term_arguments slot variable arg :=
+  ([HLoc (Slot (at_cell slot)); HLoc (Auto variable); arg]).
 
-Lemma enter_emplace : forall E h slot variable product k K Q,
+Lemma enter_emplace : forall E h slot variable arg k K Q,
   twp E kernel_table (code_137 false T_terms (kernel_ops false T_terms)
-    (Slot (at_cell slot)) (HLoc (Auto variable)) (HLoc (Auto product))) h Q ->
+    (Slot (at_cell slot)) (HLoc (Auto variable)) arg) h Q ->
   exists events ns h' a,
     truns E kernel_special
-      (TRunning (TCall false T_terms 137 (physical_args slot variable product) k) K h)
+      (TRunning (TCall false T_terms 137 (term_arguments slot variable arg) k) K h)
       events ns (lands k K h' a) /\ Forall defined events /\ Q ns h' a.
 Proof.
   intros * Body.
-  pose proof (table_called E false T_terms 137 (physical_args slot variable product)
+  pose proof (table_called E false T_terms 137 (term_arguments slot variable arg)
     _ h Q k K (fun ms y => exists h' a, y = lands k K h' a /\ Q ms h' a)
     eq_refl (enters_137 _ _ _ _ _) Body) as Real.
   specialize (Real ltac:(intros ns h' a Good; apply reach_here; rewrite app_nil_r;
@@ -129,6 +132,32 @@ Qed.
 
 Local Abbreviation term_need := ([Row (RInt (KU 32)) (RInt (KI 128))]).
 
+(* The singleton uses a prvalue coefficient. The nested insertion
+   uses an lvalue. In both cases the destination is empty. *)
+Lemma fresh_coefficient : forall E C M n B slot ix z ns h' a,
+  let h := call_state C M n B in
+  NativeUnrTableSites.put_natural E T_terms ix (V_wide z)
+    (fun addr => HVal (NativeUnrTableMembers.emplaced (Some (at_cell addr)) 0)) made_answer h slot 0 Leaf [] ns h' a ->
+  let denial := serve E n 0 term_need in
+  ns = [Acquired n term_need denial] /\ client h' = State C (S n) /\ memory (autos h') = M /\
+  match denial with
+  | Some err => a = Thrown err /\ blocks h' = B
+  | None =>
+      a = Normal (made_answer (next B)) /\ next (blocks h') = S (next B) /\
+      exists t', actual_table T_terms h' slot 0 t' [ix] /\
+        rows t' = [(V_index ix,V_wide z)] /\ cells t' = [next B]
+  end.
+Proof.
+  intros * Paid denial.
+  destruct Paid as (Keep & _ & _ & _ & pos & [(u & _ & Miss & _)|([Le _] & Cost & Clock & Result)]).
+  - destruct pos; discriminate Miss.
+  - assert (pos = 0) by (cbn [List.length] in Le; lia). subst pos.
+    split; [exact Cost|]. split; [exact Clock|]. split; [exact Keep|].
+    change (serve E (next (client h)) 0 [Row (i_key T_terms) (i_value T_terms)]) with denial in Result.
+    destruct denial; [exact Result|]. destruct Result as (Answer & More & _ & _ & Rows).
+    exact (conj Answer (conj More Rows)).
+Qed.
+
 (* Specialize the insertion contract to the initially empty result.
    The comparison-free path makes exactly one row request. *)
 Lemma terms_receipt : forall E C M n B slot variable product ix events ns h' a,
@@ -165,13 +194,43 @@ Proof.
   { inversion Last as [Eq|? ? ? ? ? ? Next _]; [|discriminate].
     subst more. rewrite app_nil_r in Notes. destruct r,a; repeat split; congruence. }
   destruct Same as [-> [-> ->]].
-  destruct Paid as (Keep & _ & _ & _ & pos & [(u & _ & Miss & _)|([Le _] & Cost & Clock & Result)]).
-  - destruct pos; discriminate Miss.
-  - assert (pos = 0) by (cbn [List.length] in Le; lia). subst pos.
-    split; [exact Cost|]. split; [exact Clock|]. split; [exact Keep|].
-    change (serve E (next (client h)) 0 [Row (i_key T_terms) (i_value T_terms)]) with denial in Result.
-    destruct denial; [exact Result|]. destruct Result as (Answer & More & _ & _ & Rows).
-    exact (conj Answer (conj More Rows)).
+  exact (fresh_coefficient _ _ _ _ _ _ _ _ _ _ _ Paid).
+Qed.
+
+(* Run the value overload on a fresh table. It must instantiate the
+   temporary before constructing the node, including on a denial. *)
+Lemma literal_coefficient : forall E C M n variable ix z,
+  let B := blocks (placed (table_object Leaf) (header_storage n)) in
+  let h := call_state C M n B in
+  let args := term_arguments 0 variable (HVal (V_wide z)) in
+  let enter := TRunning (TCall false T_terms 137 args TReturn) [] h in
+  NativeCxxLogic.below n M -> fetch M variable = Some (V_index ix) -> fits_index ix -> fits_wide z ->
+  let denial := serve E n 0 term_need in
+  exists events h' a, truns E kernel_special enter events [Acquired n term_need denial] (table_end h' a) /\
+    client h' = State C (S n) /\ memory (autos h') = M /\
+    match denial with
+    | Some err => a = Thrown err /\ blocks h' = B
+    | None =>
+        a = Normal (made_answer (next B)) /\ next (blocks h') = S (next B) /\
+        exists t', actual_table T_terms h' 0 0 t' [ix] /\
+          rows t' = [(V_index ix,V_wide z)] /\ cells t' = [next B]
+    end.
+Proof.
+  intros * Low Var Fit Wide denial.
+  assert (Natural : actual_table T_terms h 0 0 Leaf []).
+  { destruct (divisions_header (header_storage n) (NativeCxxLogic.below_nil 0)) as [Table Bound].
+    split; [reflexivity|]. split; [reflexivity|]. split; [exact Table|].
+    split; [|exact Bound]. split; [reflexivity|]. split; constructor. }
+  assert (Key : NativeUnrTableSites.index_at h (Auto variable) ix).
+  { split; [exact (NativeCxxLogic.fetch_root _ _ _ _ Var Low)|].
+    split; [reflexivity|]. exact (conj Fit Var). }
+  pose proof (NativeUnrTableSites.emplace_value E T_terms h 0 0 Leaf []
+      (Auto variable) ix (V_wide z) Natural Key (NativeUnrTableSites.simple_wide z Wide)) as Put.
+  destruct (enter_emplace _ _ _ _ _ TReturn [] _ Put)
+    as (es & ms & h' & a & Steps & _ & Paid).
+  destruct (table_exit _ _ _ _ _ _ _ Steps) as (events & Run).
+  destruct (fresh_coefficient _ _ _ _ _ _ _ _ _ _ _ Paid) as [-> Rest].
+  exists events,h',a. exact (conj Run Rest).
 Qed.
 
 Local Ltac source_body :=
@@ -679,48 +738,4 @@ Proof.
   call_number 495%positive. expose_source. eapply peek_value; [exact Read|].
   expose_source. eapply goes_load; [exact Width|reflexivity|].
   do 3 (expose_source; silent_step (Action Control)). apply goes_here.
-Qed.
-
-(* Strengthen the existing host result at exactly its original entry.
-   The same trace supplies both the projected response of bound and,
-   when applicable, the nested physical table execution. *)
-Theorem bound_with_terms : forall i base sigma own entry M f K a h cs g k ty w s ix,
-  let c := bound_code a ty f k in
-  let d := (sigma,Running c K (active f ix M)) in
-  NativeCxxLogic.below f M -> lookup a M = Some (Cell g (around h cs)) ->
-  fetch M ty = Some (type_value w s) -> root ty <> a ->
-  Syntax.int_ty_ok w s = true -> fits_index ix ->
-  client_at i (at_host i sigma own entry c K) d ->
-  exists es tau u r cl,
-    let target := (tau,ends k K u r) in
-    let saved := replaced a cl (next u) entry in
-    completed a h (memory (active f ix M)) (S (S (S f))) u /\
-    guarded_result (actual i) r es /\ through_call i d (table_reply i base) es target /\
-    client_at i (response_point (actual i) tau own saved k K r 0) target /\
-    match w with
-    | 0 => requests es = [] /\ u = active f ix M /\ r = Normal (accepted VUnit)
-    | S _ => nested_terms i base sigma entry M f K a k ty ix es target
-    end.
-Proof.
-  intros * Low Old Ty Apart OK Fit Before.
-  destruct w as [|w].
-  - set (u := active f ix M).
-    assert (Prev : lookup a (memory u) = Some (Cell g (around h cs))).
-    { cbn [u memory]. rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact Old|].
-      exact (Nat.lt_neq _ _ (Low _ _ Old)). }
-    pose proof (eq_sym (NativeUnrTableSites.update_same _ _ _ Prev)) as Same.
-    pose proof (bound_zero (replying (environment i) (table_reply i base)) M f a ty s ix Low Ty) as Zero.
-    destruct (project_call i (table_reply i base) sigma own entry 455
-        (terms_args (at_cell a) (at_cell f) ty) k K (memory u) (next u)
-        (fun rs => rs = []) a _ _ (memory u) (next u) (Normal (accepted VUnit))
-        Before (NativeCxxHeapLogic.fetch_cell _ _ _ _ Prev)
-        (ex_intro _ _ Same) (le_n _) Zero) as (es & tau & cl & Free & Through & Back).
-    exists es,tau,u,(Normal (accepted VUnit)),cl. split.
-    + exists g,cs. exact (conj Same (le_n _)).
-    + split; [now left|]. exact (conj Through (conj Back (conj Free (conj eq_refl eq_refl)))).
-  - destruct (invoke_bound_host i base sigma own entry M f K a h cs g k ty (S w) s ix
-      Low Old Ty Apart OK Fit Before) as (es & tau & u & r & cl & End & Result & Run & Back).
-    exists es,tau,u,r,cl. split; [exact End|]. split; [exact Result|]. split; [exact Run|].
-    split; [exact Back|].
-    exact (reached_terms i base sigma entry M f K a k ty ix w s es tau u r Low Ty OK Fit (proj1 Run)).
 Qed.

@@ -2,7 +2,9 @@ From CppL Require NativeUnrTableRegistrationTerms.
 Print Assumptions NativeUnrTableRegistrationTerms.enter_emplace
   NativeUnrTableRegistrationTerms.terms_emplace
   NativeUnrTableRegistrationTerms.table_exit
+  NativeUnrTableRegistrationTerms.fresh_coefficient
   NativeUnrTableRegistrationTerms.terms_receipt
+  NativeUnrTableRegistrationTerms.literal_coefficient
   NativeUnrTableRegistrationTerms.machine_test
   NativeUnrTableRegistrationTerms.terms_marks
   NativeUnrTableRegistrationTerms.terms_range
@@ -12,5 +14,4 @@ Print Assumptions NativeUnrTableRegistrationTerms.enter_emplace
   NativeUnrTableRegistrationTerms.invocation_prefix
   NativeUnrTableRegistrationTerms.single_reply
   NativeUnrTableRegistrationTerms.reached_terms
-  NativeUnrTableRegistrationTerms.bound_zero
-  NativeUnrTableRegistrationTerms.bound_with_terms.
+  NativeUnrTableRegistrationTerms.bound_zero.
