@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferAccessPayloadValidatorSites.
+Print Assumptions NativeUnrBufferAccessPayloadValidatorSites.validator_sites
+  NativeUnrBufferAccessPayloadValidatorSites.selected_field
+  NativeUnrBufferAccessPayloadValidatorSites.invoke_validator
+  NativeUnrBufferAccessPayloadValidatorSites.push_input_field.
