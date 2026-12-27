@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessPublicFlow.
+Print Assumptions NativeUnrBufferAccessPublicFlow.entry_roles
+  NativeUnrBufferAccessPublicFlow.handle_region
+  NativeUnrBufferAccessPublicFlow.checking_flow
+  NativeUnrBufferAccessPublicFlow.checking_body
+  NativeUnrBufferAccessPublicFlow.checked_public.
