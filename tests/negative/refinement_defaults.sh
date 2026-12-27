@@ -31,6 +31,14 @@ refuse missing 'too few template arguments' <<'CPP'
 type Low(unsigned k) = unsigned where (self < k);
 law wrong(Low<> i) proves (i < 5u);
 CPP
+refuse rebound "law 'wrong' is not proven" <<'CPP'
+type Window(unsigned n = 3u, unsigned k = n + 4u, unsigned v = k + n) = unsigned where (self < v);
+law wrong(Window<9u> i) proves (i < 10u);
+CPP
+refuse truncated "law 'wrong' is not proven" <<'CPP'
+type Large(unsigned long long k = 18446744073709551615ULL) = unsigned long long where (self == k);
+law wrong(Large<> i) proves (i == 4294967295ULL);
+CPP
 refuse narrow 'narrowed' <<'CPP'
 type Low(unsigned char k = 256) = unsigned where (self < k);
 law wrong(Low<> i) proves (i < 5u);
