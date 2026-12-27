@@ -2398,6 +2398,13 @@ scalar-address-origin	clang/src/scalar_lifetimes.cpp	.referent = root,	.referent
 scalar-address-volatile	clang/src/scalar_lifetimes.cpp	pointer.kind != CXType_Pointer || clang_isVolatileQualifiedType(pointer)	pointer.kind != CXType_Pointer	^negative_verified_storage$
 scalar-address-rebinding	clang/src/scalar_lifetimes.cpp	if (parts.size() != 2 || !scalar(parts.front()) || !scalar(parts.back()))	if (parts.size() != 2)	^negative_verified_storage$
 scalar-address-scope	clang/src/scalar_lifetimes.cpp	if (!confined_block(parts, depth + 1, budget, found))	if (true || !confined_block(parts, depth + 1, budget, found))	^e2e_reference_results$
+return-reference-identity	clang/src/call_objects.cpp	clang_equalCursors(clang_getCursorReferenced(value), parameter);	true;	^negative_reference_results$
+return-reference-type	clang/src/call_objects.cpp	!clang_equalTypes(result, clang_getCanonicalType(clang_getCursorType(parameter))))	false)	^negative_reference_results$
+return-reference-local	clang/src/call_objects.cpp	clang_getCursorLinkage(callee) != CXLinkage_Internal || !returns_const_parameter(definition) ||	!returns_const_parameter(definition) ||	^negative_reference_results$
+return-reference-value	clang/src/call_objects.cpp	!clang_equalTypes(clang_getUnqualifiedType(type), clang_getUnqualifiedType(clang_getPointeeType(result))))	false)	^negative_reference_results$
+return-reference-slot	clang/src/call_objects.cpp	if (!slot || !locals[*slot].assigned || locals[*slot].external || locals[*slot].is_deref() ||	if (!slot || locals[*slot].external || locals[*slot].is_deref() ||	^negative_reference_results$
+return-reference-follow	clang/src/call_objects.cpp	return slot;	return std::nullopt;	^e2e_reference_results$
+return-reference-template	clang/src/bridge.cpp	const bool executable = std::ranges::contains(request.selection.verified_offsets, function.analysis_offset);	const bool executable = std::ranges::contains(request.selection.verified_offsets, physical_offset(cursor));	^e2e_verified_templates$
 constructor-parameter-byte	clang/src/constructors.cpp	clang_Type_getSizeOf(designated) > 1 &&	clang_Type_getSizeOf(designated) > 0 &&	^negative_constructors$
 constructor-parameter-unsafe	clang/src/constructed_objects.cpp	if (writes_read_only_parameter(unsafe_effects, constructor)) {	if (false) {	^negative_constructors$
 conditional-member-chosen	clang/src/aggregate_values.cpp	member_at(std::move(choice.operands[1]), path);	member_at(choice.operands[2], path);	^negative_constructors$

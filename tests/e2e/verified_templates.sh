@@ -389,6 +389,11 @@ int main() { return 0; }
 CPP
 
 # SPEC: TEMPLATE-001, ERASE-019
+# The contract of Cell<T>::exchanged is on its declaration. Its
+# out-of-line definition must select that contract before body lowering.
+accept template_members 16 c++23 < "$2/template_members.cpp"
+"$run/template_members"
+
 accept abbreviated_templates 11 c++23 < "$2/abbreviated_templates.cpp"
 accept abbreviated_templates 11 c++26 < "$2/abbreviated_templates.cpp"
 "$run/abbreviated_templates"

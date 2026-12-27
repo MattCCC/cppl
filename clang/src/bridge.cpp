@@ -725,20 +725,12 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
             clang_Cursor_isFunctionInlined(cursor) != 0 || (primary.has_value() && !explicit_specialization);
         function.name = take(clang_getCursorSpelling(cursor));
         function.qualified_name = qualified_name_of(cursor);
-        // A projected proof expression returns `decltype(auto)` over a
-        // parenthesized expression, so Clang gives it a reference type whenever
-        // the expression is a glvalue. That reference is an artifact of how the
-        // expression is handed to Clang, not something the author wrote, and the
-        // value denoted is the subject's own. An ordinary declaration's result
-        // and parameters keep reference types opaque, so a contract is never
-        // proven about a value another object can change (AGENTS.md 11).
+        // A projected decltype(auto) observes the subject's value. An
+        // actual reference result requires a proven place at exit.
+        function.analysis_offset = physical_offset(cursor);
         const bool projected_expression = !request.selection.specification_prefix.empty() &&
                                           function.name.starts_with(request.selection.specification_prefix);
-        function.result =
-            convert_type(clang_getCursorResultType(cursor), 0,
-                         projected_expression ? ReferenceModel::Referent : ReferenceModel::Opaque, &definitions.scope);
         function.location = presumed_location(clang_getCursorLocation(cursor));
-        function.analysis_offset = physical_offset(cursor);
         if (function.external_linkage && !function.vague_linkage && !projected_expression && !result.has_errors) {
             function.interface_type = detail::AbiSnapshot{}.interface_type(cursor);
             const auto definition = clang_getCursorDefinition(cursor);
@@ -769,6 +761,14 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
             }
         }
 
+        // Select verification only after resolving the contract declaration.
+        const bool executable = std::ranges::contains(request.selection.verified_offsets, function.analysis_offset);
+        const bool returned =
+            executable && request.profile == source::MemoryProfile::Ordinary && detail::returns_const_parameter(cursor);
+        function.result = convert_type(
+            clang_getCursorResultType(cursor), 0,
+            projected_expression || returned ? ReferenceModel::Referent : ReferenceModel::Opaque, &definitions.scope);
+
         // A refinement on a parameter or a result is verification-level identity
         // Clang canonicalizes away, so it is recovered from the written type here
         // (SPEC.md 17.3): a refined parameter carries its predicate into the body,
@@ -789,8 +789,6 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         // leaf, standing before the written ones (SPEC.md CLASS-008). One this
         // implementation does not verify is refused by name, and its body is
         // not lowered as though it were verified without its object.
-        const bool executable = std::ranges::find(request.selection.verified_offsets, function.analysis_offset) !=
-                                request.selection.verified_offsets.end();
         if ((clang_getCursorKind(cursor) == CXCursor_CXXMethod || clang_getCursorKind(cursor) == CXCursor_Destructor) &&
             clang_CXXMethod_isVirtual(cursor) != 0) {
             Function::Dispatch dispatch;
