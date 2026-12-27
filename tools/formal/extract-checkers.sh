@@ -13,8 +13,10 @@ extract_replay() (
     # Never use checked-in generated code.
     rm -f cppl_checker.ml cppl_checker.mli replay_arithmetic.ml replay_arithmetic.mli
     "$COQC" -q -Q "$work/model" CppL ExtractReplay.v
+    headers=$("$find" ocamlc -where)
+    "${CXX:-c++}" -std=c++17 -isystem "$headers" -c "$root/tools/formal/replay_stack.cpp" -o replay_stack.o
     "$find" ocamlopt -package zarith -linkpkg replay_arithmetic.mli replay_arithmetic.ml \
-        replay_limits.ml cppl_checker.mli cppl_checker.ml replay_driver.ml -o "$output.tmp"
+        replay_limits.ml cppl_checker.mli cppl_checker.ml replay_stack.o replay_driver.ml -o "$output.tmp"
     mv "$output.tmp" "$output"
     printf '%s\n' "M5: extracted checker built; $actual replay theorems audited"
 )

@@ -27,6 +27,20 @@ check() {
 }
 check "$empty" 0 $'COMPLETE 0\n'
 check "$proof" 0 $'PROVEN 0\nCOMPLETE 1\n'
+# The Linux checker is also invoked without replay.sh. An ordinary
+# soft limit can be raised, but a smaller hard limit must stay in force.
+if [[ $(uname -s) == Linux ]]; then
+    printf '%s\n' "$proof" > "$work/stack.wire"
+    (ulimit -Ss 8192 && exec "$checker" "$work/stack.wire") > "$work/stack.actual"
+    printf 'PROVEN 0\nCOMPLETE 1\n' > "$work/stack.expected"
+    cmp "$work/stack.expected" "$work/stack.actual"
+    status=0
+    (ulimit -Ss 8192 && ulimit -Hs 8192 && exec "$checker" "$work/stack.wire") \
+        > "$work/stack.actual" 2> "$work/stack.err" || status=$?
+    [[ $status == 2 && ! -s "$work/stack.actual" ]]
+    grep -Fq 'insufficient stack for extracted replay' "$work/stack.err"
+    count=$((count+2))
+fi
 # SCHEMA-004,067. Keep the same valid kernel proof of the identity while
 # changing only its declaration. No native emitter runs in these checks.
 token="(TValue $(hex cppl:typed-law-atom) (L))"

@@ -4,6 +4,9 @@
    conversion of mathematical numbers. *)
 open Cppl_checker
 
+(* A process resource check only. No wire data crosses this boundary. *)
+external prepare_replay_stack : unit -> bool = "cppl_prepare_replay_stack"
+
 exception Bad_wire
 let bad () = raise Bad_wire
 let max_bytes = 128 * 1024 * 1024
@@ -1797,6 +1800,9 @@ let () =
     | _ -> prerr_endline "usage: cppl-coq-checker [--test-cases | --inventory] <replay.wire>"; exit 2
   in
   (* Do not publish a prefix of verdicts if a later case is malformed or fails. *)
+  if not (prepare_replay_stack ()) then begin
+    prerr_endline "cppl-coq-checker: insufficient stack for extracted replay"; exit 2
+  end;
   let output = Stdlib.Buffer.create 4096 in
   let result = try
     let status = check output (parse depth_limit (read_bounded path)) in
