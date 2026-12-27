@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CXXTYPE-015 INDUCT-005 EXISTS-004 SCHEMA-014 SCHEMA-028 SCHEMA-031
+# SPEC: CXXTYPE-006 CXXTYPE-015 INDUCT-005 EXISTS-004 SCHEMA-014 SCHEMA-028 SCHEMA-031 SCHEMA-085
 set -euo pipefail
 cppl=$1
 recheck=$5
@@ -105,10 +105,30 @@ law either_key(@Type T, @Prop p, @Prop q, @Map<@N, @Z> a)
         exists (@N i) { i < size(s) && x == at(s, i) } } });
 CPP
 
+# CXXTYPE-006, CXXTYPE-015. A witness length belongs to the sequence.
+cat > length.cpp <<'CPP'
+law seq_size(@Seq<@Z> s) proves (size(s) >= @N(0));
+CPP
+cat > set_size.cpp <<'CPP'
+law set_size(@Set<@Z> a) proves (size(a) >= @N(0));
+CPP
+cat > map_size.cpp <<'CPP'
+law map_size(@Map<@Z, @Z> m) proves (size(m) >= @N(0));
+CPP
+cat > typed_full.cpp <<'CPP'
+law typed_full(@Type T, T d)
+    expects (t : true)
+    proves (exists (@Set<T> a) { forall (T x) { contains(a, x) } });
+CPP
+
 # Finiteness provides neither a particular absent key nor an inhabitant.
 # A finite key domain may itself be covered.
 cat > invalid.cpp <<'CPP'
 law fixed(@Set<@Z> s) proves (!s.contains(0));
+law all_integers(@Set<@Z> a) proves (forall (@Z x) { contains(a, x) });
+law full_set(@N n) proves (exists (@Set<@N> a) { forall (@N x) { contains(a, x) } });
+law full_seq(@N n)
+    proves (exists (@Seq<@N> s) { forall (@N x) { exists (@N i) { i < size(s) && at(s, i) == x } } });
 law repeated(@Set<@Z> s, @Z a, @Z b)
     expects (forall (@Z k) { !(k == a || k == b) || contains(s, k) })
     proves (exists (@Z x) { exists (@Z y) { contains(s, x) && contains(s, y) && x != y } });
@@ -132,6 +152,19 @@ law past_end(@Set<@Z> a)
 CPP
 
 for std in c++17 c++20 c++23 c++26; do
+    "$cppl" -std="$std" -fsyntax-only length.cpp --cppl-emit-evidence=length.ev
+    "$recheck" length.ev > checked
+    grep -Fq '1 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 1 obligations' checked
+    for domain in set_size map_size typed_full; do
+        cp length.ev stale.ev
+        if "$cppl" -std="$std" -fsyntax-only "$domain.cpp" --cppl-emit-evidence=stale.ev > error 2>&1 || test -e stale.ev; then
+            exit 1
+        fi
+        case "$domain" in
+            typed_full) grep -Fq "mathematical declaration 'typed_full': typed Law is not proven" error ;;
+            *) grep -Fq "no matching function for call to 'size'" error ;;
+        esac
+    done
     "$cppl" -std="$std" -fsyntax-only outside.cpp --cppl-emit-evidence=outside.ev
     "$recheck" outside.ev > checked
     grep -Fq '2 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 2 obligations' checked
@@ -162,7 +195,8 @@ for std in c++17 c++20 c++23 c++26; do
     if "$cppl" -std="$std" -fsyntax-only invalid.cpp --cppl-emit-evidence=stale.ev > error 2>&1 || test -s stale.ev; then
         exit 1
     fi
-    for name in fixed repeated present inhabited finite capped unguarded maximum wrong_domain too_short all_keys past_end; do
+    for name in fixed repeated present inhabited finite capped unguarded maximum wrong_domain too_short all_keys past_end \
+                all_integers full_set full_seq; do
         grep -Fq "law '$name' is not proven" error || { cat error >&2; exit 1; }
     done
     # EXISTS-003. The nested search can use all attempts before reaching
