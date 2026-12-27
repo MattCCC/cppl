@@ -1,0 +1,35 @@
+From CppL Require NativeUnrBufferAccessBuiltins.
+Print Assumptions NativeUnrBufferAccessBuiltins.initial_values
+  NativeUnrBufferAccessBuiltins.values_result
+  NativeUnrBufferAccessBuiltins.single_value
+  NativeUnrBufferAccessBuiltins.constructed_result
+  NativeUnrBufferAccessBuiltins.arguments_result
+  NativeUnrBufferAccessBuiltins.settled_arm
+  NativeUnrBufferAccessBuiltins.take_arm_result
+  NativeUnrBufferAccessBuiltins.arm_constant
+  NativeUnrBufferAccessBuiltins.value_result
+  NativeUnrBufferAccessBuiltins.unique_result
+  NativeUnrBufferAccessBuiltins.shared_result
+  NativeUnrBufferAccessBuiltins.string_result
+  NativeUnrBufferAccessBuiltins.bit_width_result
+  NativeUnrBufferAccessBuiltins.maximum_result
+  NativeUnrBufferAccessBuiltins.ordering_result
+  NativeUnrBufferAccessBuiltins.extremum_result
+  NativeUnrBufferAccessBuiltins.swap_result
+  NativeUnrBufferAccessBuiltins.overflowing_result
+  NativeUnrBufferAccessBuiltins.unary_builtin
+  NativeUnrBufferAccessBuiltins.binary_builtin
+  NativeUnrBufferAccessBuiltins.library_function_result
+  NativeUnrBufferAccessBuiltins.filtered_roles
+  NativeUnrBufferAccessBuiltins.roles_result
+  NativeUnrBufferAccessBuiltins.list_result
+  NativeUnrBufferAccessBuiltins.braced_result
+  NativeUnrBufferAccessBuiltins.conditional_result
+  NativeUnrBufferAccessBuiltins.init_value_result
+  NativeUnrBufferAccessBuiltins.type_arguments_result
+  NativeUnrBufferAccessBuiltins.builtin_operands
+  NativeUnrBufferAccessBuiltins.builtin_call
+  NativeUnrBufferAccessBuiltins.constructor_call
+  NativeUnrBufferAccessBuiltins.address_output
+  NativeUnrBufferAccessBuiltins.captured_output
+  NativeUnrBufferAccessBuiltins.builtin_argument.
