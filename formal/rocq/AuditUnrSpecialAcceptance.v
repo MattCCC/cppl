@@ -1,0 +1,11 @@
+From CppL Require NativeUnrSpecialAcceptance.
+Print Assumptions NativeUnrSpecialAcceptance.child_takeable
+  NativeUnrSpecialAcceptance.acceptance_constructor
+  NativeUnrSpecialAcceptance.acceptance_taken
+  NativeUnrSpecialAcceptance.acceptance_obtained
+  NativeUnrSpecialAcceptance.invalidated_moved
+  NativeUnrSpecialAcceptance.source_obtains
+  NativeUnrSpecialAcceptance.source_value
+  NativeUnrSpecialAcceptance.implicit_moves
+  NativeUnrSpecialAcceptance.publication_move
+  NativeUnrSpecialAcceptance.active_payload.

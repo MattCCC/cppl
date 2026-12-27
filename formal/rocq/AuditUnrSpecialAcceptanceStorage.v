@@ -1,0 +1,13 @@
+From CppL Require NativeUnrSpecialAcceptanceStorage.
+Print Assumptions NativeUnrSpecialAcceptanceStorage.movable_type
+  NativeUnrSpecialAcceptanceStorage.movable_term
+  NativeUnrSpecialAcceptanceStorage.movable_proposition
+  NativeUnrSpecialAcceptanceStorage.inline_represents
+  NativeUnrSpecialAcceptanceStorage.boxed_represents
+  NativeUnrSpecialAcceptanceStorage.two_members
+  NativeUnrSpecialAcceptanceStorage.node_represents
+  NativeUnrSpecialAcceptanceStorage.represented_proposition
+  NativeUnrSpecialAcceptanceStorage.movable_payload
+  NativeUnrSpecialAcceptanceStorage.represented_payload
+  NativeUnrSpecialAcceptanceStorage.numbered_enlarged
+  NativeUnrSpecialAcceptanceStorage.acceptance_storage.
