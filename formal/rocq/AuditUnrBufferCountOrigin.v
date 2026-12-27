@@ -26,23 +26,23 @@ Print Assumptions NativeUnrBufferCountOrigin.top_enter
   NativeUnrBufferCountOrigin.two_elements
   NativeUnrBufferCountOrigin.three_unlocated
   NativeUnrBufferCountOrigin.growing_borrow
-  NativeUnrBufferCountOrigin.oversized_origin.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.read_arrow.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.read_truth.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.read_test.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.read_point.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.read_star.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.read_get.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.read_deref.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.read_flag.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.read_ctor.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.reading.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.resume_call.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.after_read.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.helper_step.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.helper_unwind.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.tracking_step.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.tracking_along.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.reserve_created.
-Print Assumptions NativeUnrBufferCountOrigin.Paired.reserve_empty.
-Print Assumptions NativeUnrBufferCountOrigin.reserve_outside_parameters.
+  NativeUnrBufferCountOrigin.oversized_origin
+  NativeUnrBufferCountOrigin.Paired.read_arrow
+  NativeUnrBufferCountOrigin.Paired.read_truth
+  NativeUnrBufferCountOrigin.Paired.read_test
+  NativeUnrBufferCountOrigin.Paired.read_point
+  NativeUnrBufferCountOrigin.Paired.read_star
+  NativeUnrBufferCountOrigin.Paired.read_get
+  NativeUnrBufferCountOrigin.Paired.read_deref
+  NativeUnrBufferCountOrigin.Paired.read_flag
+  NativeUnrBufferCountOrigin.Paired.read_ctor
+  NativeUnrBufferCountOrigin.Paired.reading
+  NativeUnrBufferCountOrigin.Paired.resume_call
+  NativeUnrBufferCountOrigin.Paired.after_read
+  NativeUnrBufferCountOrigin.Paired.helper_step
+  NativeUnrBufferCountOrigin.Paired.helper_unwind
+  NativeUnrBufferCountOrigin.Paired.tracking_step
+  NativeUnrBufferCountOrigin.Paired.tracking_along
+  NativeUnrBufferCountOrigin.Paired.reserve_created
+  NativeUnrBufferCountOrigin.Paired.reserve_empty
+  NativeUnrBufferCountOrigin.reserve_outside_parameters.
