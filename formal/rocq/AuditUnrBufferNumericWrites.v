@@ -1,0 +1,23 @@
+From CppL Require NativeUnrBufferNumericWrites.
+Print Assumptions NativeUnrBufferNumericWrites.outputs
+  NativeUnrBufferNumericWrites.by_reference
+  NativeUnrBufferNumericWrites.nonpointer
+  NativeUnrBufferNumericWrites.prepare_next
+  NativeUnrBufferNumericWrites.write_output
+  NativeUnrBufferNumericWrites.excludes_pointer
+  NativeUnrBufferNumericWrites.converted_store
+  NativeUnrBufferNumericWrites.before_read
+  NativeUnrBufferNumericWrites.integer_result
+  NativeUnrBufferNumericWrites.equality_result
+  NativeUnrBufferNumericWrites.binary_result
+  NativeUnrBufferNumericWrites.compound
+  NativeUnrBufferNumericWrites.after_operand
+  NativeUnrBufferNumericWrites.variable_read
+  NativeUnrBufferNumericWrites.names
+  NativeUnrBufferNumericWrites.prefix_result
+  NativeUnrBufferNumericWrites.next_result
+  NativeUnrBufferNumericWrites.assign_result
+  NativeUnrBufferNumericWrites.joined_result
+  NativeUnrBufferNumericWrites.rhs_result
+  NativeUnrBufferNumericWrites.reference_store
+  NativeUnrBufferNumericWrites.direct_cases.
