@@ -1903,6 +1903,7 @@ finite-support-listing-type	compiler/obligations/src/math_collections.hpp	!eleme
 finite-support-finite-keys	compiler/obligations/src/contracts_membership.cpp	sequence || !math_collections::finite_key_domain((*signature)[0])	!math_collections::finite_key_domain((*signature)[0])	^e2e_finite_support$
 finite-support-open-sequence	compiler/automation/src/arithmetic_premises.cpp	!support && !listing	!support	^e2e_finite_support$
 finite-support-lookup	compiler/automation/src/arithmetic_premises.cpp	std::holds_alternative<k::Element>(test->lhs.node) && claim	claim	^e2e_finite_support$
+finite-support-search-diagnostic	compiler/automation/src/arithmetic_premises.cpp	const auto untried = candidates.size() - tried;	const auto untried = candidates.size() - candidates.size();	^e2e_finite_support$
 finite-support-typed-key	compiler/artifact/src/evidence_collections.cpp	present[0].slot >= outer || present[1] != key	present[0].slot >= outer	^e2e_finite_support$
 finite-support-typed-body	compiler/artifact/src/evidence_collections.cpp	body == found(read, key)	body.tag == "some"	^e2e_finite_support$
 forall-machine-endpoint	compiler/automation/src/premise_matching.hpp	guarded && quantified.front().is_integer() && triggers.empty()	guarded && quantified.front() == k::Type{k::kMathInteger} && triggers.empty()	^scenario_laws_quantifiers$

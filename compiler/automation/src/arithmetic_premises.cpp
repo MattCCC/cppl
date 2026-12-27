@@ -765,8 +765,9 @@ std::optional<k::ProofTerm> Prover::by_witness(const k::Exists& existential) {
     for (std::size_t tried = 0; tried < candidates.size(); ++tried) {
         const k::Term& witness = candidates[tried];
         if (++witness_attempts_ > kMaxWitnessAttempts) {
+            const auto untried = candidates.size() - tried;
             candidates.resize(tried);
-            refuter_.witnesses_tried(existential.binder, std::move(candidates), searching_);
+            refuter_.witnesses_tried(existential.binder, std::move(candidates), searching_, untried);
             return std::nullopt;
         }
         if (!can_instantiate(*existential.body, witness))
