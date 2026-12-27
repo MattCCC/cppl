@@ -1251,12 +1251,63 @@ let selected_variable ctx given conclusion plan definitions goal =
     if not (pure_check (number (Stdlib.Hashtbl.length ids)) statement goal) then raise Misaligned
   with Nonlogical -> ()
 
+(* SCHEMA-018. Compare first-order helper bodies in the caller's
+   coordinates. Substitute all value parameters simultaneously, including
+   in calls to earlier helpers. There is no binder in this fragment.
+   Never start interpreting an actual again as a formal of its callee.
+   Leave reductions involving witnesses, dependent types or higher-order
+   arguments to the native reader. *)
+let collection_helper rest =
+  let definitions = match rest with
+    | [_; Form (Atom "definitions" :: Atom "0" :: defs)] -> Stdlib.Array.of_list defs
+    | _ -> [||] in
+  let scalar = function
+    | Form [Atom ("natural" | "integer" | "boolean"); Atom "0"] -> true
+    | _ -> false in
+  let value = function
+    | Form [Atom ("set" | "seq"); Atom "0"; t] -> scalar t
+    | t -> scalar t in
+  let slot limit i =
+    let k = nat i in
+    if not (Big_int_Z.lt_big_int k (Big_int_Z.big_int_of_int limit)) then raise Misaligned;
+    Big_int_Z.int_of_big_int k in
+  let normalize term =
+    let fuel = ref 4096 in
+    let rec visit depth limit actuals t =
+      if depth > 32 || !fuel = 0 then raise Nonlogical;
+      decr fuel;
+      let child = visit (depth + 1) limit actuals in
+      match t with
+      | Form [Atom "ref"; i] ->
+          (match actuals with
+           | None -> t
+           | Some args ->
+               let arg = args.(slot (Stdlib.Array.length args) i) in
+               visit depth limit None arg)
+      | Form (Atom "use" :: i :: xs) ->
+          let earlier = slot limit i in
+          (match definitions.(earlier) with
+           | Form [Atom "definition"; Atom "0"; _; Form (Atom "context" :: Atom "0" :: ts); ty; body]
+             when Stdlib.List.for_all value ts && (value ty || ty = Form [Atom "prop"; Atom "0"]) ->
+               if Stdlib.List.length ts <> Stdlib.List.length xs then raise Misaligned;
+               let args = Stdlib.Array.of_list (Stdlib.List.map child xs) in
+               visit (depth + 1) earlier (Some args) body
+           | _ -> raise Nonlogical)
+      | Form [Atom ("nat_lit" | "int_lit" | "top" | "bottom"); _] -> t
+      | Form (Atom ("lt" | "le" | "eq" | "size" | "contains" | "and" | "or" | "add" | "mul" as tag)
+              :: Atom "0" :: xs) ->
+          Form (Atom tag :: Atom "0" :: Stdlib.List.map child xs)
+      | _ -> raise Nonlogical in
+    try visit 0 (Stdlib.Array.length definitions) None term with Nonlogical -> term in
+  fun t -> if mentions "use" t then normalize t else t
+
 (* COLLTERM-001 to COLLTERM-003. Validate constructors before any
    observation reduces them, including inside another read function.
    The native reader expands definitions and replaces witness references
    before comparing terms. Only compare raw terms where neither operation
    can change equality or introduce a dependency on the binder. *)
 let check_collections ctx given conclusion rest =
+  let expand = collection_helper rest in
   let number = Big_int_Z.big_int_of_int in
   let index slot = Atom (Stdlib.string_of_int slot) in
   let unresolved t = witnessed t || mentions "use" t in
@@ -1298,15 +1349,17 @@ let check_collections ctx given conclusion rest =
         Stdlib.List.iter (function
           | Form [Atom "segment"; Atom "0"; length; fn] ->
               let guard, body = within (unary (Form [Atom "natural"; Atom "0"]) fn) in
+              let length = expand length and guard = expand guard in
               let bound = Form [Atom "lt"; Atom "0"; Form [Atom "ref"; index slot]; below slot length] in
               if guard <> bound && not (unresolved guard || unresolved length) then raise Misaligned;
               walk slot length; walk (slot + 1) guard; walk (slot + 1) body
           | _ -> raise Misaligned) segments
     | Form [Atom "set_of"; Atom "0"; t; fn] ->
-        let predicate = unary t fn in
+        let predicate = expand (unary t fn) in
         domain slot predicate; walk slot t; walk (slot + 1) predicate
     | Form [Atom "map_of"; Atom "0"; k; v; d; fn] ->
         let predicate = unary k d and guard, body = within (unary k fn) in
+        let predicate = expand predicate and guard = expand guard in
         domain slot predicate;
         if guard <> predicate && not (unresolved guard || unresolved predicate) then raise Misaligned;
         walk slot k; walk slot v; walk (slot + 1) predicate;
