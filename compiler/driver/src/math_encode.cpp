@@ -285,6 +285,9 @@ N Encode::implicit_witness(const N& collection, const N& key, const Node& n) con
         const auto bound = bound_of(collection, key, n);
         if (auto found = witnessed(bound))
             return std::move(*found);
+        if (bound.tag == "lt")
+            if (auto found = witnessed(bound_of(collection, key, n, true)))
+                return std::move(*found);
         // COLLECTION-003. Below a numeral size, a smaller numeral needs no
         // fact, nor does the value of a finite index of exactly that many
         // positions (SCHEMA-029). A collection of numeral size is read by
@@ -602,8 +605,9 @@ N Encode::encoded(const Node& n) {
             node.parts.push_back(implicit_witness(node.parts[0], node.parts[1], n));
         else if (n.text == "at" && constructed && node.parts.size() == 3) {
             const auto fact = facts.find(n[0][2].text);
-            check(fact != facts.end() && fact->second == bound_of(node.parts[0], node.parts[1], n), n[0][2],
-                  "missing or mismatched proof of the bound of this read (SCHEMA-085)");
+            check(fact != facts.end() && (fact->second == bound_of(node.parts[0], node.parts[1], n) ||
+                                          fact->second == bound_of(node.parts[0], node.parts[1], n, true)),
+                  n[0][2], "missing or mismatched proof of the bound of this read (SCHEMA-085)");
         }
         if (n.text == "size" && constructed && node.parts.size() == 1)
             return size_of(node.parts[0], n);

@@ -19,7 +19,7 @@ cd "$(mktemp -d "$3/terms.XXXXXXXX")"
 # certificate names no operation on a collection.
 proven() {
     local name=$1 count=$2 std
-    for std in c++17 c++20 c++23; do
+    for std in c++17 c++20 c++23 c++26; do
         "$cppl" -std=$std -fsyntax-only $name.cpp --cppl-emit-evidence=$name.$std.ev
         "$recheck" $name.$std.ev > $name.$std
         grep -Fq "$count proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $count obligations," \
@@ -27,6 +27,7 @@ proven() {
     done
     cmp $name.c++17.ev $name.c++20.ev
     cmp $name.c++20.ev $name.c++23.ev
+    cmp $name.c++23.ev $name.c++26.ev
     if grep -Eq '\((concat|update|reverse|transform|insert|erase|set_union|set_intersection|set_difference|filter|put|keys|@Seq|@Set|@Map|\{\})[ )]' \
         $name.c++20.ev; then
         echo "the certificate of $name names an operation on a collection" >&2
@@ -297,7 +298,7 @@ grep -Fq "$library proven assumption-free, 0 proven relative to trusted premises
 refuse() {
     local reason=$1 std
     cat > bad.cpp
-    for std in c++17 c++20 c++23; do
+    for std in c++17 c++20 c++23 c++26; do
         cp applied.c++20.ev stale.ev
         if "$cppl" -std=$std -fsyntax-only bad.cpp --cppl-emit-evidence=stale.ev > error 2>&1 ||
             test -s stale.ev || ! grep -Fq "$reason" error; then
@@ -306,10 +307,7 @@ refuse() {
         fi
     done
 }
-# The instance is the goal as the reader reads both, and nothing near it:
-# another order of the operands, a `concat` nested to the left, whose cases
-# the goal nests to the left too, a read of `update`, which the goal reads by
-# its two cases, and a literal, whose reads the goal states by position.
+# The instance must have exactly the requested operands in order.
 refuse "instantiated result differs from the requested goal" <<'CPP'
 law found(@Type T, @Seq<T> s, @N i, T x) expects (h : i < size(s), g : s[i] == x) proves (contains(s, x));
 
@@ -320,7 +318,9 @@ law bad(@Type T, @Seq<T> s, @Seq<T> t, @N i, T x)
     exact found(T, concat(t, s), i, x);
 }
 CPP
-refuse "instantiated result differs from the requested goal" <<'CPP'
+# The original left-nested regression. Association changes neither the
+# certificate nor the required premises. Preserve the path for provenance.
+cat > nested.cpp <<'CPP'
 law found(@Type T, @Seq<T> s, @N i, T x) expects (h : i < size(s), g : s[i] == x) proves (contains(s, x));
 
 law bad(@Type T, @Seq<T> s, @Seq<T> t, @Seq<T> u, @N i, T x)
@@ -330,6 +330,34 @@ law bad(@Type T, @Seq<T> s, @Seq<T> t, @Seq<T> u, @N i, T x)
     exact found(T, concat(concat(s, t), u), i, x);
 }
 CPP
+proven nested 2
+cp nested.c++20.ev left.ev
+sed 's/concat(concat(s, t), u)/concat(s, concat(t, u))/g' nested.cpp > right.cpp
+sed 's/exact found(T, concat(concat(s, t), u)/exact found(T, concat(concat(s, u), t)/' nested.cpp > reordered.cpp
+refuse "instantiated result differs from the requested goal" < reordered.cpp
+cp right.cpp nested.cpp
+proven nested 2
+cmp left.ev nested.c++20.ev
+
+# Either the size as written or the size of the normalized term witnesses
+# an observed read. A different length or a different index never does.
+cat > bounds.cpp <<'CPP'
+law source_bound(@Type T, @Seq<T> s, @Seq<T> t, @Seq<T> u, @N i)
+    expects (h : i < (size(s) + size(t)) + size(u))
+    proves (at(concat(concat(s, t), u), i, h) == concat(concat(s, t), u)[i]);
+
+law measured(@Type T, @Fn<@Seq<T>, @N> f, @Seq<T> s, @Seq<T> t, @Seq<T> u, @Seq<T> v)
+    expects (h : forall(@Seq<T> x){ f(x) == size(x) })
+    proves (f(concat(s, concat(t, concat(u, v)))) == size(concat(concat(s, t), concat(u, v))))
+{
+    exact h(concat(concat(concat(s, t), u), v));
+}
+CPP
+proven bounds 2
+sed 's/+ size(u))/+ size(s))/' bounds.cpp | refuse "missing or mismatched proof of the bound"
+sed 's/h : i </h : @N(0) </' bounds.cpp | refuse "missing or mismatched proof of the bound"
+
+# An update still has two cases and a literal states reads by position.
 refuse "instantiated result differs from the requested goal" <<'CPP'
 law found(@Type T, @Seq<T> s, @N i, T x) expects (h : i < size(s), g : s[i] == x) proves (contains(s, x));
 

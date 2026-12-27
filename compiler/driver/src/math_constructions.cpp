@@ -101,6 +101,33 @@ N guard_witness(std::size_t index) {
 N binary(const char* tag, N a, N b) {
     return {tag, 0, {std::move(a), std::move(b)}};
 }
+
+// COLLTERM-004, COLLTERM-006, COLLTERM-007. The reader observes the first
+// segment and then the rest. Use that order for both sizes and read cases.
+// Keep the source tree for exact lexical witnesses. Do not turn a balanced
+// expression larger than any collection term into an unbounded spine.
+std::optional<N> regroup(const N& value) {
+    if (value.tag != "concat" || value.parts[0].tag != "concat")
+        return {};
+    std::vector<const N*> operands;
+    const auto collect = [&](const auto& self, const N& part) -> bool {
+        if (part.tag == "concat")
+            return self(self, part.parts[0]) && self(self, part.parts[1]);
+        operands.push_back(&part);
+        return operands.size() <= artifact::kMaxCollectionSegments;
+    };
+    if (!collect(collect, value))
+        return {};
+    N result = *operands.back();
+    for (auto i = operands.size() - 1; i > 0; --i) {
+        N joined{"concat"};
+        joined.parts.push_back(*operands[i - 1]);
+        joined.parts.push_back(std::move(result));
+        result = std::move(joined);
+    }
+    return result;
+}
+
 N read(N collection, N key, N witness) {
     return {"at", 0, {std::move(collection), std::move(key), std::move(witness)}};
 }
@@ -278,7 +305,9 @@ N Encode::construct(const Node& n) {
             const auto defined = [&](const N& low, const N& high) {
                 return low == high || low == N{"nat_lit"} || witnessed(binary("le", low, high)).has_value();
             };
-            check(defined(args[1], args[2]) && defined(args[2], size_of(args[0], n)), n,
+            check(defined(args[1], args[2]) &&
+                      (defined(args[2], size_of(args[0], n)) || defined(args[2], size_of(args[0], n, true))),
+                  n,
                   "'slice(s, b, e)' is defined where 'b <= e' and 'e <= size(s)'; state each as a premise, a "
                   "branch case or a guard in scope (SCHEMA-085)");
         }
@@ -338,20 +367,24 @@ N Encode::construction_type(const N& value) const {
     return subject;
 }
 
-N Encode::size_of(const N& collection, const Node& n) const {
+N Encode::size_of(const N& collection, const Node& n, bool as_written) const {
     if (!construction(collection))
         return {"size", 0, {collection}};
     typed_literal(collection, n);
     if (collection.tag == "@Seq")
         return {"nat_lit", collection.parts.size() - 1};
-    if (collection.tag == "concat")
-        return binary("add", size_of(collection.parts[0], n), size_of(collection.parts[1], n));
+    if (collection.tag == "concat") {
+        if (!as_written)
+            if (auto joined = regroup(collection))
+                return size_of(*joined, n);
+        return binary("add", size_of(collection.parts[0], n, as_written), size_of(collection.parts[1], n, as_written));
+    }
     if (collection.tag == "slice")
         return collection.parts[1] == N{"nat_lit"} ? collection.parts[2]
                                                    : binary("natSub", collection.parts[2], collection.parts[1]);
     check(collection.tag == "update" || collection.tag == "reverse" || collection.tag == "transform", n,
           "a set or map has no size in a typed Law: it denotes its membership, not a count (SCHEMA-085)");
-    return size_of(collection.parts[0], n);
+    return size_of(collection.parts[0], n, as_written);
 }
 
 // SCHEMA-085. The membership of a constructed set or map, placed `depth`
@@ -458,11 +491,11 @@ std::optional<N> Encode::witnessed(const N& p) const {
 
 // The bound a read of a constructed collection owes: its index below the
 // size, or its key in the membership (SCHEMA-085).
-N Encode::bound_of(const N& collection, const N& key, const Node& n) const {
+N Encode::bound_of(const N& collection, const N& key, const Node& n, bool as_written) const {
     const auto type = type_of(collection);
     check(sequence(type) || type.tag == "map", n, "'at' reads a sequence or a map; a set has no index (SCHEMA-085)");
     if (sequence(type))
-        return binary("lt", key, size_of(collection, n));
+        return binary("lt", key, size_of(collection, n, as_written));
     return membership(collection, key, guards.size(), 0, n);
 }
 
@@ -493,7 +526,8 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
     // states its bound: that fact encloses the comparison like any witness.
     const auto& held = original.parts[2];
     in_scope(awaits(original) && !held.parts.empty() ? held.parts[0] : held, base, n);
-    const auto& collection = original.parts[0];
+    const auto joined = regroup(original.parts[0]);
+    const auto& collection = joined ? *joined : original.parts[0];
     typed_literal(collection, n);
     const auto& tag = collection.tag;
     const auto move = [&](const N& term, std::size_t by) {
@@ -592,11 +626,11 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
 // deep: its index below the size of the sequence, or its key in the map,
 // with the size and the membership of a constructed collection and the
 // cases of each constructed collection that the bound reads.
-N Encode::read_bound(const N& collection, const N& key, std::size_t depth, const Node& n) const {
+N Encode::read_bound(const N& collection, const N& key, std::size_t depth, const Node& n, bool as_written) const {
     const auto type = type_of(collection);
     check(sequence(type) || type.tag == "map", n, "'at' reads a sequence or a map; a set has no index (SCHEMA-085)");
     if (sequence(type))
-        return lift(binary("lt", key, size_of(collection, n)), depth, n);
+        return lift(binary("lt", key, size_of(collection, n, as_written)), depth, n);
     return membership(collection, key, depth, 0, n);
 }
 
@@ -605,7 +639,8 @@ N Encode::read_bound(const N& collection, const N& key, std::size_t depth, const
 // written there, `k` guards deep: the innermost case, else the first
 // premise, else the innermost guards. An explicit witness `name` must
 // state it itself.
-std::optional<N> Encode::stated(const N& collection, const N& key, const Node* name, const Node& n) const {
+std::optional<N> Encode::stated(const N& collection, const N& key, const Node* name, const Node& n,
+                                bool as_written) const {
     const auto known = [&](const std::string& fact, const N& lifted) {
         const auto found = facts.find(fact);
         return found != facts.end() && found->second == lifted;
@@ -614,7 +649,7 @@ std::optional<N> Encode::stated(const N& collection, const N& key, const Node* n
     // A fact written `k` guards deep names no guard at or beyond `k`.
     const auto lowest = std::max(guarded_below(collection), guarded_below(key));
     for (auto k = lowest; k <= guards.size() && k < kGuards; ++k) {
-        const auto lifted = read_bound(collection, key, k, n);
+        const auto lifted = read_bound(collection, key, k, n, as_written);
         if (name) {
             if (known(name->text, lifted))
                 return cases.contains(name->text) ? N{"case_witness", cases.at(name->text)}
@@ -648,7 +683,9 @@ std::optional<N> Encode::stated(const N& collection, const N& key, const Node* n
 // holds, once no constructed collection is read in its operands any more.
 N Encode::dependent_read(N value, const Node& n) const {
     const Node* name = value.parts.size() == 3 ? &n[0][2] : nullptr;
-    auto fact = stated(value.parts[0], value.parts[1], name, n);
+    auto fact = stated(value.parts[0], value.parts[1], name, n, false);
+    if (!fact && sequence(type_of(value.parts[0])))
+        fact = stated(value.parts[0], value.parts[1], name, n, true);
     check(fact.has_value(), n,
           name ? "missing or mismatched proof of the bound of this read (COLLECTION-001)"
                : "this read of a collection read from a constructed collection needs its bound in scope as written, "

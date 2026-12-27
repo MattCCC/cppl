@@ -123,19 +123,19 @@ struct Encode {
     artifact::SchemaNode construct(const Node& n);
     artifact::SchemaNode literal_value(const Node& n);
     artifact::SchemaNode construction_type(const artifact::SchemaNode& value) const;
-    artifact::SchemaNode size_of(const artifact::SchemaNode& collection, const Node& n) const;
+    artifact::SchemaNode size_of(const artifact::SchemaNode& collection, const Node& n, bool as_written = false) const;
     artifact::SchemaNode membership(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
                                     std::size_t from, std::size_t depth, const Node& n) const;
     std::optional<artifact::SchemaNode> witnessed(const artifact::SchemaNode& p) const;
     artifact::SchemaNode bound_of(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
-                                  const Node& n) const;
+                                  const Node& n, bool as_written = false) const;
     void in_scope(const artifact::SchemaNode& witness, std::size_t base, const Node& n) const;
     artifact::SchemaNode lift(artifact::SchemaNode p, std::size_t base, const Node& n) const;
     // COLLECTION-001. Reads whose collection or index reads a construction.
     artifact::SchemaNode read_bound(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
-                                    std::size_t depth, const Node& n) const;
+                                    std::size_t depth, const Node& n, bool as_written = false) const;
     std::optional<artifact::SchemaNode> stated(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
-                                               const Node* name, const Node& n) const;
+                                               const Node* name, const Node& n, bool as_written) const;
     artifact::SchemaNode dependent_read(artifact::SchemaNode value, const Node& n) const;
     void resolve_reads(artifact::SchemaNode& t, std::size_t next, std::size_t limit,
                        std::vector<artifact::SchemaNode>& bounds, const Node& n) const;

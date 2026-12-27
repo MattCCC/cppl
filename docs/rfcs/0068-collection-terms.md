@@ -183,10 +183,11 @@ Refused as a term, by name:
 ## Limits
 
 - `forall_elim` and `instance` compare the instantiated statement structurally
-  with the encoder's expansion. This matches for `transform` and right-nested
-  `concat`. It does not match for:
-  - left-nested `concat`, whose cases the encoder nests to the left and the
-    reader to the right;
+  with the encoder's expansion. This matches for `transform` and either
+  association of `concat` over sequence parameters. The encoder observes
+  the first sequence and the remaining sequences in order, as the reader
+  does for segments. A lexical bound may still state the original sum.
+  The following observations can still differ:
   - reads of `update`, `reverse`, `put` and the `erase` of a map, where the
     reader keeps a `choice` or the body and the encoder uses arms;
   - reads of a sequence literal, which the encoder writes with one case for

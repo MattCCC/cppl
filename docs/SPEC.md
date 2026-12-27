@@ -1632,7 +1632,10 @@ compiler writes each observation as its meaning over observations of the
 operands, and the reader checks only the observations of SCHEMA-076. A
 construction that nothing observes is a value (COLLECTION-004). `size` of
 `concat` is the sum of the sizes, of `update`, `reverse` and `transform`
-the size of `s`; a set or map has no size here. Membership is that of the
+the size of `s`. For nested concatenations within the segment limit of
+COLLTERM-001, sizes and read cases associate to the right in operand order
+(COLLTERM-004 and COLLTERM-006). An exact lexical bound may also state
+the sum grouped as written. A set or map has no size here. Membership is that of the
 operands under the usual set laws, of `put` and `insert` the key or the
 old membership, of `keys(m)` that of `m`; that of a sequence is
 SCHEMA-093. A read `at(c,i)` of a construction needs the lexical witness

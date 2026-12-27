@@ -3877,6 +3877,9 @@ collterm-guard-scope	compiler/artifact/src/evidence_definitions.cpp	n.tag == "or
 collterm-wire-width	compiler/artifact/src/evidence_schema_io.cpp	return kSlots + 1;	return kSlots + 2;	^unit_collection_terms_test$
 collterm-encoder-position	compiler/artifact/src/evidence_collection_terms_builder.cpp	const auto position = before ? binary("add", inside(*before, 1), parameter()) : parameter();	const auto position = parameter();	^unit_collection_terms_test$
 collterm-encoder-guards	compiler/artifact/src/evidence_collection_terms_builder.cpp	require(by < detail::kDepth && n.slot < detail::kDepth - by,	require(by < detail::kDepth,	^unit_collection_terms_test$
+collterm-concat-size	compiler/driver/src/math_constructions.cpp	if (!as_written)	if (as_written)	^e2e_collection_terms$
+collterm-concat-read	compiler/driver/src/math_constructions.cpp	const auto joined = regroup(original.parts[0]);	const auto joined = std::optional<N>{};	^e2e_collection_terms$
+collterm-concat-witness	compiler/driver/src/math_encode.cpp	fact->second == bound_of(node.parts[0], node.parts[1], n, true)	true	^e2e_collection_terms$
 typed-law-actual-equality-domain	compiler/artifact/src/evidence_quantifiers.cpp	if (infer_type(actual, context) == domain)	if (true)	^unit_evidence_test$
 terminal-edge-dispatch	compiler/artifact/src/evidence_schema.cpp	const bool terminal = detail::terminal_edge(law.parts[3]);	const bool terminal = false;	^unit_evidence_test$
 terminal-induction-edge-shape	compiler/artifact/src/evidence_terminal.cpp	require(!edge.slot && edge.parts.empty(), "malformed induction edge");	require(true, "malformed induction edge");	^unit_evidence_test$
