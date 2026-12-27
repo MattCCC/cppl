@@ -27,18 +27,25 @@ Context {refs : reference_policy}.
 Variable i : invocation.
 Variable a : nat.
 
-Lemma bound_reference : forall slots ps args env d x,
+Lemma bound_position : forall (P : place -> Prop) slots ps args env d x,
   ordinary_formal ps d x -> nth_error slots d = Some W.Ordinary ->
   ordinary_bindings i a slots ps args env ->
-  (exists r, nth_error args d = Some r /\ passed_slot i r) -> input_reference i env x.
+  (exists r, nth_error args d = Some r /\ (exists q, r = RLoc q /\ P q)) ->
+  exists q t, P q /\ assoc x env = Some (LRef t q).
 Proof.
   intros * (p & At & <- & Ref & Fresh) Mode Bind (r & Arg & q & -> & Part).
   destruct (Bind d p _ At Arg Mode) as (l & mid & Right & Later).
-  unfold input_reference. rewrite (NativeUnrBufferAccessRoles.untouched _ _ _ _ Later Fresh).
+  rewrite (NativeUnrBufferAccessRoles.untouched _ _ _ _ Later Fresh).
   cbn [assoc]. rewrite String.eqb_refl. destruct l as [t b|t b| | |]; try contradiction.
   - rewrite (proj1 Right) in Ref. discriminate.
   - destruct Right as [_ [_ [_ Eq]]]. subst b. now exists q,t.
 Qed.
+
+Lemma bound_reference : forall slots ps args env d x,
+  ordinary_formal ps d x -> nth_error slots d = Some W.Ordinary ->
+  ordinary_bindings i a slots ps args env ->
+  (exists r, nth_error args d = Some r /\ passed_slot i r) -> input_reference i env x.
+Proof. exact (bound_position (argument_slot i)). Qed.
 
 Lemma proof_formal : forall f, kernel_function 321 = Some f ->
   ordinary_formal (fn_params f) 4 "proof".
@@ -46,7 +53,7 @@ Proof.
   intros f Found.
   replace (fn_params f) with
     (match kernel_function 321 with Some g => fn_params g | None => [] end) by now rewrite Found.
-  eexists. split; [reflexivity|].
+  vm_compute. eexists. split; [reflexivity|].
   split; [reflexivity|]. split; [reflexivity|]. intros [H|[H|[]]]; discriminate H.
 Qed.
 Lemma goal_formal : forall f, kernel_function 320 = Some f ->
@@ -55,7 +62,7 @@ Proof.
   intros f Found.
   replace (fn_params f) with
     (match kernel_function 320 with Some g => fn_params g | None => [] end) by now rewrite Found.
-  eexists. split; [reflexivity|].
+  vm_compute. eexists. split; [reflexivity|].
   split; [reflexivity|]. split; [reflexivity|]. intros [H|[H|[]]]; discriminate H.
 Qed.
 

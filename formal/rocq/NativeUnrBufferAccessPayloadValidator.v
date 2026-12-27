@@ -11,7 +11,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAccessDispatch NativeUnrBufferAccessPlans NativeUnrBufferAccessContext
   NativeUnrBufferAccessRoles NativeUnrBufferAccessSyntax NativeUnrBufferAccessSelfReturn
   NativeUnrBufferLexical NativeUnrBufferOperandOrigin NativeUnrBufferCountOrigin
-  NativeUnrBufferAccessPayloadAssembly NativeUnrBufferAccessPayloadSites NativeUnrBufferAccessPayloadParent.
+  NativeUnrBufferAccessPayloadAssembly NativeUnrBufferAccessPayloadSites NativeUnrBufferAccessPayloadParent
+  NativeUnrBufferAccessPayloadData NativeUnrBufferAccessPayloadValidation.
 From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrRun NativeUnrBufferWholeUses NativeUnrArgumentPositions.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -32,7 +33,7 @@ Variable i : invocation.
 Variable a n : nat.
 Local Abbreviation gives := (permitted_result i a).
 Local Abbreviation runs := (delivers i a n).
-Local Abbreviation input := (borrowed (slot i a)).
+Local Abbreviation input := (borrowed (validation_location i a path)).
 
 Definition validation_operand sc env e :=
   shared_actual e = false /\ runs (evaluated sc env e) input.
@@ -43,22 +44,22 @@ Lemma public_operand : forall env, input_reference i env "proposition" ->
 Proof.
   intros * (p & t & Part & At) [_ Names]. split; [reflexivity|].
   unfold evaluated. cbn [Text.eval]. unfold Text.variable_named. rewrite At.
-  apply done_result. exact (conj (Names _ _ At) Part).
+  apply done_result. exact (conj (Names _ _ At) (or_introl Part)).
 Qed.
 
 Lemma recursive_operand : forall env p x f g, linear i z path -> locals z i a check_scope env ->
-  argument_slot i p -> pointer_local (on_path path) p env x ->
+  validation_pointer i a path p env x ->
   W.named check_scope x = false -> arrow_site x f g ->
   validation_operand check_scope env (EUn UDeref (EArrow (EId x []) f)).
 Proof.
-  intros * Whole Known Part Pointer Ordinary Field. split; [reflexivity|].
+  intros * Whole Known Pointer Ordinary Field. split; [reflexivity|].
   change (runs (L.sequel (evaluated check_scope env (EArrow (EId x []) f))
     (Text.dereference (stars kernel_tables))) input).
-  eapply bind_result; [exact (arrow_slot z path i a n env p x f g Whole Known Part Pointer Ordinary Field)|].
-  intros [v|q|q] Good; try contradiction. exact (slot_star i a n q Good).
+  eapply bind_result; [exact (validation_arrow z path i a n env p x f g Whole Known Pointer Ordinary Field)|].
+  intros [v|q|q] Good; try contradiction. exact (validation_star z path i a n Whole q Good).
 Qed.
 
-Definition validator_at es d r := at_shared i a es d r /\ (d = 2 -> passed_slot i r).
+Definition validator_at es d r := at_shared i a es d r /\ (d = 2 -> validation_passed i a path r).
 
 Lemma validating_operand : forall sc env es d e, preserved_names i a env ->
   nth_error es d = Some e -> runs (evaluated sc env e) gives ->
@@ -86,7 +87,7 @@ Qed.
 Lemma validator_argument : forall sc env es code slots args,
   W.plan 320 = Some (code,slots) -> List.length args = List.length slots ->
   Args.positions (W.delivered sc env es slots (fun d r => gives r /\ validator_at es d r)) 0 args ->
-  exists r, nth_error args 2 = Some r /\ passed_slot i r.
+  exists r, nth_error args 2 = Some r /\ validation_passed i a path r.
 Proof.
   intros * Plan Len Supply. injection Plan as <- <-.
   destruct (nth_error args 2) as [r|] eqn:At.
@@ -102,7 +103,7 @@ Definition validation_body :=
     kind_of kernel_names (scope_of f) (fn_return f) = Some kind ->
     W.statement (scope_of f) stmt = true -> walk (scope_of f) (fn_names 320 f) stmt = true ->
     parameters z i a (scope_of f) env -> matches z path i a (fn_names 320 f) env ->
-    input_reference i env "proposition" ->
+    validation_reference i a path env "proposition" ->
     bound_result i a m (Text.body_in kernel_names kernel_global kernel_layout
       kernel_tables marks (scope_of f) kind stmt env) (kind_result i a kind).
 
@@ -136,7 +137,7 @@ Proof.
     + apply (planned_environment z path i a 320 g ls code slots Plan Free Params Bind).
       destruct (Sites _ _ _ Called Plan) as [_ [_ Present]].
       intros x Need. apply Installed; [exact Need|left; now apply Present].
-    + exact (proposition_parent i a code slots args g ls Plan Called Actual
+    + exact (validation_parent i a path code slots args g ls Plan Called Actual
         (validator_argument _ _ _ _ _ _ Plan Len Supply)).
 Qed.
 End Validation.

@@ -69,12 +69,15 @@ Proof.
   exact (fun v Get => argument_payload _ _ _ _ _ _ _ _ Check Ow Run Part Get).
 Qed.
 
-Theorem input_push : forall env obj e, known env ->
+Lemma push_selected : forall (P : place -> Prop) env obj e, known env ->
   W.direct check_scope obj = true -> W.member_use "push_back" [e] = true ->
-  runs (evaluated check_scope env e) input ->
+  runs (evaluated check_scope env e) (borrowed P) ->
+  (forall p q, handle i z p -> P q ->
+    runs (Text.marked_method kernel_layout kernel_tables marks
+      "FrameBuffer" "push_back" (RLoc p) [RLoc q]) gives) ->
   runs (evaluated check_scope env (ECall (EMember obj "push_back") [e])) gives.
 Proof.
-  intros * Known Direct Use Eval K k Catch Next.
+  intros * Known Direct Use Eval Push K k Catch Next.
   destruct (W.direct_value _ env _ Direct) as [Bad|(x & p & -> & Bound & Class & Get)].
   - unfold evaluated in Bad |- *. cbn [Text.eval]. unfold L.sequel. rewrite Bad. apply protect_fault.
   - unfold evaluated in Get |- *.
@@ -83,6 +86,15 @@ Proof.
     rewrite (W.stable_roles env [e] _ _ (W.member_kept _ _ env Use)).
     cbn [map]. rewrite only_argument. apply Eval; [exact Catch|].
     intros [v|q|q] Arg; try contradiction.
-    exact (push_location p q (local_handle _ _ _ _ _ _ _ Known Direct Bound) Arg K k Catch Next).
+    exact (Push p q (local_handle _ _ _ _ _ _ _ Known Direct Bound) Arg K k Catch Next).
+Qed.
+
+Theorem input_push : forall env obj e, known env ->
+  W.direct check_scope obj = true -> W.member_use "push_back" [e] = true ->
+  runs (evaluated check_scope env e) input ->
+  runs (evaluated check_scope env (ECall (EMember obj "push_back") [e])) gives.
+Proof.
+  intros * Known Direct Use Eval.
+  exact (push_selected _ _ _ _ Known Direct Use Eval push_location).
 Qed.
 End Push.

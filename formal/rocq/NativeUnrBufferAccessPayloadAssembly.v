@@ -111,28 +111,31 @@ Proof.
     [exact Ok|exact (False_rect _ (protected_selector _ _ _ _ _ Check Ow Guard Bad))].
 Qed.
 
-Definition input_field g r :=
-  exists p, r = RLoc (NativeCxxValue.member p g) /\ argument_slot i p.
+Definition selected_pointer (P : place -> Prop) parent env x :=
+  exists b picked, assoc x env = Some (LObj RPtr (at_cell b)) /\
+    from_node (on_path path) parent b picked /\ forall p, picked = Some p -> P p.
 
-Lemma arrow_field : forall env parent x f g,
-  linear i z path -> known env -> argument_slot i parent -> pointer_local (on_path path) parent env x ->
+Definition selected_field (P : place -> Prop) g r :=
+  exists p, r = RLoc (NativeCxxValue.member p g) /\ P p.
+
+Lemma selected_arrow : forall (P : place -> Prop) env parent x f g,
+  linear i z path -> known env -> selected_pointer P parent env x ->
   W.named check_scope x = false -> arrow_site x f g ->
-  yields (evaluated check_scope env (EArrow (EId x []) f)) (input_field g).
+  yields (evaluated check_scope env (EArrow (EId x []) f)) (selected_field P g).
 Proof.
-  intros * Whole [_ Rights] Arg (b & picked & Bound & Node) Name (Plain & Iter & Token & Ref).
+  intros * Whole [_ Rights] (b & picked & Bound & Node & Arg) Name (Plain & Iter & Token & Ref).
   pose proof (Rights _ _ Bound) as Local. cbn [local_right] in Local. rewrite Name in Local.
   pose proof (guarded_load _ _ _ Whole Node Local) as Guard.
-  assert (Points : yields (L.pointee (RLoc (at_cell b))) (argument_slot i)).
+  assert (Points : yields (L.pointee (RLoc (at_cell b))) P).
   { unfold L.pointee. eapply bind_result; [exact Guard|].
     intros v [Container|[->| ->]]; [destruct v; try contradiction|destruct picked as [p|]|];
       try apply fault_result.
-    apply done_result. exact (NativeUnrBufferSelected.projected_slot _ _ _ Arg
-      (NativeUnrBufferFactPath.node_projection _ _ _ _ Node)). }
+    apply done_result. exact (Arg p eq_refl). }
   assert (PlainRead : yields (L.sequel (L.pointee (RLoc (at_cell b)))
-    (fun p => L.done (RLoc p))) (passed_slot i)).
+    (fun p => L.done (RLoc p))) (fun r => exists p, r = RLoc p /\ P p)).
   { eapply bind_result; [exact Points|]. intros p Slot. apply done_result.
     exact (ex_intro _ p (conj eq_refl Slot)). }
-  assert (Indirect : yields (Text.arrow (arrows kernel_tables) (RLoc (at_cell b))) (passed_slot i)).
+  assert (Indirect : yields (Text.arrow (arrows kernel_tables) (RLoc (at_cell b))) (fun r => exists p, r = RLoc p /\ P p)).
   { unfold Text.arrow. eapply bind_result; [exact Guard|].
     intros v [Container|[->| ->]]; [destruct v; try contradiction| |]; exact PlainRead. }
   assert (Eval : evaluated check_scope env (EArrow (EId x []) f) =
@@ -141,6 +144,21 @@ Proof.
     unfold Text.variable_named. rewrite Bound. reflexivity. }
   rewrite Eval. eapply bind_result; [exact Indirect|].
   intros _r (p & -> & Slot). apply done_result. exact (ex_intro _ p (conj eq_refl Slot)).
+Qed.
+
+Definition input_field g r :=
+  exists p, r = RLoc (NativeCxxValue.member p g) /\ argument_slot i p.
+
+Lemma arrow_field : forall env parent x f g,
+  linear i z path -> known env -> argument_slot i parent -> pointer_local (on_path path) parent env x ->
+  W.named check_scope x = false -> arrow_site x f g ->
+  yields (evaluated check_scope env (EArrow (EId x []) f)) (input_field g).
+Proof.
+  intros * Whole Known Arg (b & picked & Bound & Node) Name Field.
+  refine (selected_arrow (argument_slot i) env parent x f g Whole Known _ Name Field).
+  exists b,picked. split; [exact Bound|]. split; [exact Node|]. intros p ->.
+  exact (NativeUnrBufferSelected.projected_slot _ _ _ Arg
+    (NativeUnrBufferFactPath.node_projection _ _ _ _ Node)).
 Qed.
 
 Lemma arrow_slot : forall env parent x f g,

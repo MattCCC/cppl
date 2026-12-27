@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessPayloadData.
+Print Assumptions NativeUnrBufferAccessPayloadData.local_part
+  NativeUnrBufferAccessPayloadData.local_payload
+  NativeUnrBufferAccessPayloadData.argument_data
+  NativeUnrBufferAccessPayloadData.validation_visible
+  NativeUnrBufferAccessPayloadData.validation_projection
+  NativeUnrBufferAccessPayloadData.validation_data.

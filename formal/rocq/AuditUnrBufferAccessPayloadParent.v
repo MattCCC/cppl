@@ -1,5 +1,6 @@
 From CppL Require NativeUnrBufferAccessPayloadParent.
-Print Assumptions NativeUnrBufferAccessPayloadParent.bound_reference
+Print Assumptions NativeUnrBufferAccessPayloadParent.bound_position
+  NativeUnrBufferAccessPayloadParent.bound_reference
   NativeUnrBufferAccessPayloadParent.proof_formal
   NativeUnrBufferAccessPayloadParent.goal_formal
   NativeUnrBufferAccessPayloadParent.proof_parent
