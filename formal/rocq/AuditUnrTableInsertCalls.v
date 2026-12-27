@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableInsertCalls.
+Print Assumptions NativeUnrTableInsertCalls.insert_follows
+  NativeUnrTableInsertCalls.insert_throws
+  NativeUnrTableInsertCalls.insertion_stops
+  NativeUnrTableInsertCalls.insert_stop_defined
+  NativeUnrTableInsertCalls.insert_called
+  NativeUnrTableInsertCalls.try_value_called.
