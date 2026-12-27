@@ -24,7 +24,7 @@ Proof.
   assert (NoIndex : ~ @swap_target with_closures p).
   { intro H. exact (NativeUnrBufferStoreSites.subscript_not_whole _ (proj1 (H eq_refl)) Whole). }
   destruct Code as [[Site _]|(q & x & r & Seen & Flag & Index & _)]; [|contradiction].
-  destruct Site as [p w TypeOf|p f w Fresh|b p old w Seen Op|q x Seen Index].
+  destruct Site as [p w TypeOf|p f w Fresh|b p old w Seen Op _|q x Seen Index].
   - contradiction (Other (conj eq_refl TypeOf)).
   - exact (False_rect _ (O.inner_place _ _ _ _ Whole)).
   - now exists old.

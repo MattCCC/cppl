@@ -27,7 +27,7 @@ Definition chosen_pointer M p t j w (q : option place) :=
 
 Definition starts_loop c := match c with Loop _ _ => true | _ => false end.
 Definition guarded_pointer (k : place -> command) :=
-  forall a, starts_loop (k (at_cell a)) = false.
+  forall a, match k (at_cell a) with Load _ _ => true | _ => false end = true.
 
 Section Origins.
 Variable seen : config -> Prop.

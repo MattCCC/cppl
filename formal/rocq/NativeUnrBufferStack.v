@@ -85,10 +85,18 @@ Definition swap_home {review : traversal} (a : nat) :=
 Definition swap_target {review : traversal} p :=
   inspect_code = true -> subscript_place p /\ swap_home (root p).
 
+(* A separate inspection records only writes that can redirect a whole
+   pointer cell. Arithmetic and moves never need a writable binding. *)
+Definition update_home {review : traversal} (p : place) :=
+  match review with TraceUpdates writable _ => writable (root p) | _ => True end.
+Definition permitted_update {review : traversal} p (old w : value) :=
+  forall before after, old = VPtr before -> w = VPtr (Some after) -> O.whole p -> update_home p.
+
 Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
 | Container : forall p w, container_value w -> store_site fresh true p w
 | MemberInit : forall p f w, constructor_place p -> store_site fresh false (NativeCxxValue.member p f) w
-| Replacing : forall b p old w, sampled fresh p old -> changed old b w -> store_site fresh b p w
+| Replacing : forall b p old w, sampled fresh p old -> changed old b w ->
+    permitted_update p old w -> store_site fresh b p w
 | Second : forall q x, pending_exchange fresh q x -> swap_target q -> store_site fresh (negb (is_scalar x)) q x.
 
 (* The only possible calls in a reserve operand are the buffer
@@ -153,8 +161,12 @@ Proof. unfold inspecting_exit. intros P Q. destruct exits; [apply proj2|auto]. Q
 Definition unmarked_start c :=
   match c with Invoke j _ _ => begins j = false | _ => True end.
 
+Definition ordinary_birth v c :=
+  forall q, v = VPtr q -> match c with Load _ _ => False | _ => True end.
+
 Definition at_install K v k a (P : Prop) :=
   match watch, review with
+  | AfterPlacement _, TraceUpdates writable _ => P /\ (ordinary_birth v (k (at_cell a)) -> writable a)
   | AfterPlacement _, TraceExchange home => P /\ (container_value v -> unmarked_start (k (at_cell a)) -> home a)
   | BeforeEvidence, TraceAt seen _ _ => P /\ exists s, seen (Running (Begin v k) K s) /\ a = next s
   | _,_ => P end.
@@ -296,6 +308,9 @@ Definition reviewed_at x :=
         unmarked_start (k (at_cell (next s))) -> home (next s)) /\
       (forall a k K s v, x = Running (Load (at_cell a) k) K s ->
         home a -> fetch (memory s) (at_cell a) = Some v -> container_value v)
+  | AfterPlacement _, TraceUpdates writable _ =>
+      clear_at x /\ (forall v k K s, x = Running (Begin v k) K s ->
+        ordinary_birth v (k (at_cell (next s))) -> writable (next s))
   | _,_ => if picking then avoiding x else clear_at x end.
 Lemma just_read : forall p k K s v, reviewed_at (Running (Load p k) K s) ->
   fetch (memory s) p = Some v ->
@@ -333,6 +348,7 @@ Proof.
   unfold at_install, reviewed_at in *. destruct watch, review; try exact Start.
   - split; [exact Start|exists s; exact (conj (proj1 Review) eq_refl)].
   - split; [exact Start|exact (proj1 (proj2 Review) _ _ _ _ eq_refl)].
+  - split; [exact Start|exact (proj2 Review _ _ _ _ eq_refl)].
 Qed.
 
 Fixpoint stacked (K : list frame) : Prop :=

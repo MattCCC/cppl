@@ -7,7 +7,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrMachine NativeUnrMarks NativeUnrHost NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrScope
   NativeUnrBufferJoin NativeUnrBufferStack NativeUnrBufferEndpoint
   NativeUnrBufferDefinitions NativeUnrBufferActive NativeUnrBufferGuarded
-  NativeUnrBufferOrigins NativeUnrBufferDirect NativeUnrBufferDestinations.
+  NativeUnrBufferOrigins NativeUnrBufferDirect NativeUnrBufferDestinations NativeUnrBufferOperands.
 From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeCxxOperands.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -50,7 +50,7 @@ Qed.
 (* These are all possible results of binary, including string addition
    and three-way comparison. Neither the old nor the adapted value can
    be a pointer when this conversion succeeds. *)
-Definition binary_value v := match v with VInt _ _ | VStr _ | VOrder _ => True | _ => False end.
+Definition binary_value := arithmetic_value.
 Lemma nonpointer : forall layout old v w, binary_value v -> adapt layout old v = Some w ->
   forall q, old <> VPtr q /\ w <> VPtr q.
 Proof.
@@ -169,17 +169,10 @@ Qed.
 Lemma binary_result : forall p ret op x y k,
   (forall v, binary_value v -> before_store p ret (k v)) -> before_store p ret (L.binary op x y k).
 Proof.
-  intros * Next. destruct op; cbn [L.binary].
-  all: repeat lazymatch goal with
-    | |- before_store _ _ (L.fault _ _) => exact I
-    | |- before_store _ _ (L.done _ _) => apply Next; exact I
-    | |- before_store _ _ (L.integer _ _) => apply integer_result; exact Next
-    | |- before_store _ _ (L.order_int _ _ _ _ _) => unfold L.order_int
-    | |- before_store _ _ (L.sequel (L.acquire _) _ _) => apply Next; exact I
-    | |- before_store _ _ (L.sequel (L.equality _ _) _ _) =>
-        unfold L.sequel; apply equality_result; intro; apply Next; exact I
-    | |- before_store _ _ (match ?v with _ => _ end _) => destruct v
-    end.
+  intros p ret. apply (binary_cases (before_store p ret)).
+  - intro. exact I.
+  - intros. assumption.
+  - apply equality_result.
 Qed.
 
 (* This includes the increment and decrement expansions and does not
@@ -322,7 +315,7 @@ Proof.
   intros v Kind. exact (assign_result p k _ Kind).
 Qed.
 
-(* Consume the whole-address result of NativeUnrBufferDestinations.
+(* Consume the whole-address result of NativeUnrBufferDestinations NativeUnrBufferOperands.
    Only non-reference binders remain outside the numeric argument. *)
 Theorem direct_cases : forall i f a b env p, kernel_function i = Some f ->
   In (EAssign a b) (function_expressions f) -> direct_address f i env a p -> O.whole p ->

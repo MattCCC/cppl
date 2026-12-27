@@ -93,7 +93,7 @@ Proof.
     scope_steps ltac:(fun _ => unfold L.observe; leaf_scopes)].
   destruct args; [|apply fault_scope]. cbn [L.call_method].
   apply located_scope. intros p K k Ret old. destruct old; try exact I.
-  left. split; [|apply Ret]. eapply Replacing; [|apply ResetShared]. now split.
+  left. split; [|apply Ret]. eapply Replacing; [|apply ResetShared|intros before after Eq; discriminate Eq]. now split.
 Qed.
 
 Lemma library_scope : forall la m r args,
@@ -154,7 +154,7 @@ Proof.
   destruct out; try apply fault_scope.
   match goal with o : option place |- _ => destruct o as [p|]; [|apply fault_scope] end.
   intros K kont Ret old. destruct old; try exact I.
-  all: left; split; [|apply Ret]; eapply Replacing; [split; reflexivity|first [apply Computed|apply Initialized]].
+  all: left; split; [|apply Ret]; eapply Replacing; [split; reflexivity|first [apply Computed|apply Initialized]|intros before after Eq; discriminate Eq].
 Qed.
 
 Lemma free_scope : forall la f ts args,

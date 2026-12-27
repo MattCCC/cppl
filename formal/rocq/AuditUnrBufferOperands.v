@@ -13,9 +13,12 @@ Print Assumptions NativeUnrBufferOperands.in_turn_at
   NativeUnrBufferOperands.dereference_scope
   NativeUnrBufferOperands.equality_scope
   NativeUnrBufferOperands.integer_scope
+  NativeUnrBufferOperands.binary_cases
+  NativeUnrBufferOperands.binary_scoped
   NativeUnrBufferOperands.binary_scope
   NativeUnrBufferOperands.compound_scope
   NativeUnrBufferOperands.prefix_scope
+  NativeUnrBufferOperands.assign_at
   NativeUnrBufferOperands.assign_scope
   NativeUnrBufferOperands.cast_scope
   NativeUnrBufferOperands.adapted_scope

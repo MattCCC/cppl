@@ -4,7 +4,7 @@
 From Stdlib Require Import List String Bool ZArith.
 From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxMachine
   NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks NativeKernelEncoding.
-From CppL Require NativeUnrSource NativeKernelBoxes.
+From CppL Require KernelEntry NativeUnrSource NativeKernelBoxes.
 From CppL Require NativeUnrRun NativeCxxAllocationProgram.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -107,7 +107,8 @@ Qed.
    The two original inspections retain every entry. *)
 Inductive traversal := Inspect (r : inspection) | WithoutCheck | SelectProof (allowed_proof : place -> Prop)
   | TraceAt (seen : config -> Prop) (public : rv -> Prop) (guard : requirement)
-  | TraceExchange (home : nat -> Prop).
+  | TraceExchange (home : nat -> Prop)
+  | TraceUpdates (writable : nat -> Prop) (local_check : stmt -> bool).
 Definition TraceArguments seen public := TraceAt seen public None.
 Definition WithoutPairs := SelectProof (fun _ => True).
 Existing Class traversal.
@@ -115,9 +116,9 @@ Coercion Inspect : inspection >-> traversal.
 #[global] Instance usual {r : inspection} : traversal | 100 := Inspect r.
 
 Definition inspect_code {review : traversal} :=
-  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ | TraceAt _ _ _ | TraceExchange _ => true end.
+  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ => true end.
 Definition all_entries {review : traversal} :=
-  match review with Inspect _ | SelectProof _ | TraceAt _ _ _ | TraceExchange _ => true | WithoutCheck => false end.
+  match review with Inspect _ | SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ => true | WithoutCheck => false end.
 
 Definition outside_check j := negb (Pos.eqb j 321 || Pos.eqb j 323).
 (* This traversal checks check_under at its actual entry, preserving
@@ -126,6 +127,7 @@ Definition body_selected {review : traversal} j :=
   match review with
   | SelectProof _ => negb (Pos.eqb j 321)
   | TraceAt _ _ _ => outside_check j
+  | TraceUpdates _ _ => Pos.eqb j KernelEntry.entry_point
   | TraceExchange _ => negb (Pos.eqb j 321 || Pos.eqb j 305 || Pos.eqb j 367)
   | _ => outside_check j || all_entries
   end.
@@ -267,7 +269,7 @@ Proof.
   intros i args rest InScope Plain Check Ret. unfold calling, noted.
   assert (H : if inspect_code then (pushing i = true -> push_args args) /\ rest else rest).
   { destruct inspect_code; [exact (conj (Check eq_refl) Ret)|exact Ret]. }
-  destruct review as [r| | |seen public guard|]; try exact H.
+  destruct review as [r| | |seen public guard| |]; try exact H.
   - unfold included in InScope. cbn [all_entries] in InScope.
     rewrite orb_false_r in InScope. exact (conj (conj (Plain eq_refl) InScope) H).
   - unfold included, outside_check in InScope. rewrite orb_false_r in InScope.
@@ -277,22 +279,26 @@ Qed.
 Lemma calling_rest : forall i args rest, calling i args rest -> rest.
 Proof.
   intros i args rest. unfold calling, noted.
-  destruct review as [[[]]| | | |]; cbn [noted all_entries inspect_code inspect_bodies]; intuition.
+  destruct review as [[[]]| | | | |]; cbn [noted all_entries inspect_code inspect_bodies]; intuition.
 Qed.
 
 Lemma calling_map : forall i args (P Q : Prop), (P -> Q) -> calling i args P -> calling i args Q.
 Proof.
   intros i args P Q Map H. unfold calling, noted in *.
-  destruct review as [[[]]| | | |]; cbn [noted all_entries inspect_code inspect_bodies] in *; intuition.
+  destruct review as [[[]]| | | | |]; cbn [noted all_entries inspect_code inspect_bodies] in *; intuition.
 Qed.
 
 Definition check_body (s : stmt) (code : bool) :=
-  if inspect_code then unmarked_locals s && code else true.
+  if inspect_code then unmarked_locals s &&
+    match review with TraceUpdates _ check => code || check s | _ => code end
+  else true.
 
 Definition reviewing_arguments :=
   match watch, review with BeforeEvidence, TraceAt _ _ None => true | _,_ => false end.
 Definition proof_call_site f :=
   reviewing_arguments && match f with EFunction j => Pos.eqb j 321 | _ => false end.
+
+Definition tracking_updates := match review with TraceUpdates _ _ => true | _ => false end.
 
 Fixpoint numbers (e : expr) : bool :=
   match e with
@@ -300,7 +306,8 @@ Fixpoint numbers (e : expr) : bool :=
   | EFunction i => call_number i
   | EMethod a _ _ i => numbers a && call_number i
   | EMember a _ | EArrow a _ | EUn _ a | ECast _ a => numbers a
-  | EIndex a b | EBin _ a b | EAssign a b | EOpAssign _ a b => numbers a && numbers b
+  | EIndex a b | EBin _ a b | EOpAssign _ a b => numbers a && numbers b
+  | EAssign a b => if tracking_updates then false else numbers a && numbers b
   | ECond c a b => numbers c && numbers a && numbers b
   | ECall f es => (if proof_call_site f then argument_list es else numbers f) &&
       forallb numbers es && (if inspect_code then push_site f es else true) &&
@@ -312,7 +319,7 @@ with instructions (s : stmt) : bool :=
   match s with
   | SSeq a b =>
       if paired && inspect_code && pair_site a b then
-        match review with SelectProof _ | TraceAt _ _ _ | TraceExchange _ => false | _ =>
+        match review with SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ => false | _ =>
           match b with SSeq _ tail => instructions tail | _ => false end end
       else instructions a && instructions b
   | SBlock a => instructions a

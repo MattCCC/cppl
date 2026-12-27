@@ -157,32 +157,59 @@ Proof. intros. unfold L.equality, L.same_pointer. leaf_scopes. Qed.
 Lemma integer_scope : forall o, respects (L.integer o).
 Proof. intros. unfold L.integer. leaf_scopes. Qed.
 
-Lemma binary_scope : forall op a b, respects (L.binary op a b).
+(* Use the same result cases for ordinary execution, arithmetic
+   assignments and the inspection of a prospective pointer update. *)
+Definition arithmetic_value v := match v with VInt _ _ | VStr _ | VOrder _ => True | _ => False end.
+Lemma binary_cases : forall (P : command -> Prop),
+  (forall op, P (Stuck op)) -> (forall req c, P c -> P (Acquire req c)) ->
+  (forall x y k, (forall b, P (k b)) -> P (L.equality x y k)) ->
+  forall op x y k, (forall v, arithmetic_value v -> P (k v)) -> P (L.binary op x y k).
 Proof.
-  intros op a b. destruct op; cbn [L.binary];
-    scope_steps ltac:(fun _ => lazymatch goal with
-    | |- respects (L.equality _ _) => apply equality_scope
-    | |- respects (L.integer _) => apply integer_scope
-    | |- respects (L.order_int _ _ _ _) => unfold L.order_int; leaf_scopes
-    end).
+  intros P Fault AcquireAt Equal op x y k Next. destruct op; cbn [L.binary].
+  all: repeat lazymatch goal with
+    | |- ?Pred (L.fault _ _) => apply Fault
+    | |- ?Pred (L.done _ _) => apply Next; exact I
+    | |- ?Pred (L.integer ?o _) => destruct o as [[ty val]|]; [apply Next; exact I|apply Fault]
+    | |- ?Pred (L.order_int _ _ _ _ _) => unfold L.order_int
+    | |- ?Pred (L.sequel (L.acquire _) _ _) => apply AcquireAt; apply Next; exact I
+    | |- ?Pred (L.sequel (L.equality _ _) _ _) =>
+        unfold L.sequel; apply Equal; intro; apply Next; exact I
+    | |- ?Pred (match ?v with _ => _ end _) => destruct v
+    end.
 Qed.
 
-Lemma adapted_scope : forall la p old v K k, scoped K closed (k tt) ->
+Lemma binary_scoped : forall K op x y k,
+  (forall v, arithmetic_value v -> scoped K closed (k v)) -> scoped K closed (L.binary op x y k).
+Proof.
+  intro K. apply (binary_cases (scoped K closed)).
+  - intro. exact I.
+  - intros. assumption.
+  - intros x y. apply equality_scope.
+Qed.
+
+Lemma binary_scope : forall op x y, respects (L.binary op x y).
+Proof. intros op x y K k Ret. apply binary_scoped. intros. apply Ret. Qed.
+
+Definition allowed_value p v := forall r, v = VPtr (Some r) -> O.whole p -> update_home p.
+Lemma adapted_scope : forall la p old v K k, allowed_value p v -> scoped K closed (k tt) ->
   scoped K (peeked p old) (L.given Construct (adapt la old v)
     (fun w => L.store (negb (is_scalar w)) p w k)).
 Proof.
-  intros * Rest. destruct (adapt la old v) as [w|] eqn:Ok; [|exact I].
+  intros * Allow Rest. destruct (adapt la old v) as [w|] eqn:Ok; [|exact I].
   left. split; [|exact Rest].
-  apply Replacing with old; [now split|exact (Converted _ _ _ _ Ok)].
+  apply Replacing with old; [now split|exact (Converted _ _ _ _ Ok)|].
+  intros q r -> ->. apply (Allow r). destruct v; try discriminate Ok. now injection Ok as ->.
 Qed.
 
-Lemma converted_scope : forall la p v, respects (L.store_converted la p v).
-Proof. intros la p v K k Ret old. apply adapted_scope, Ret. Qed.
+Lemma converted_scope : forall la p v, allowed_value p v -> respects (L.store_converted la p v).
+Proof. intros la p v Allow K k Ret old. apply adapted_scope; [exact Allow|apply Ret]. Qed.
 
 Lemma compound_scope : forall la op p r, respects (L.compound la op p r).
 Proof.
-  intros. unfold L.compound.
-  scope_steps ltac:(fun _ => first [apply binary_scope|apply converted_scope]).
+  intros. unfold L.compound. apply bind_scope; [apply read_scope|]. intro y.
+  apply bind_scope; [apply load_scope|]. intros x K k Ret. unfold L.sequel.
+  apply binary_scoped. intros v Kind.
+  apply converted_scope; [intros r' ->; contradiction|intro; apply Ret].
 Qed.
 
 Lemma prefix_scope : forall op v, respects (L.prefix_unary op v).
@@ -191,16 +218,32 @@ Proof.
   scope_steps ltac:(fun _ => first [apply integer_scope|apply truthy_scope]).
 Qed.
 
-Lemma assign_scope : forall la p r, respects (L.assign_from la p r).
+Definition allowed_source p r := match r with
+  | RVal v => allowed_value p v
+  | _ => O.whole p -> update_home p end.
+
+Lemma assign_at : forall la p r, allowed_source p r -> respects (L.assign_from la p r).
 Proof.
-  intros. unfold L.assign_from. destruct (owner_temporary r) eqn:Temp.
+  intros la p r Allow. unfold L.assign_from. destruct (owner_temporary r) eqn:Temp.
   - destruct r as [v| |]; try discriminate. destruct v; try discriminate Temp.
     cbn [L.sequel L.obtain L.done]. intros K k Ret old.
     destruct (has_type (RUniq RAny) old) eqn:Own.
-    + left. split; [|apply Ret]. apply Replacing with old; [now split|exact (Owner _ _ Own)].
-    + apply adapted_scope, Ret.
-  - apply bind_scope; [apply obtain_scope|intro]. apply bind_scope;
-      [apply converted_scope|intro; apply done_scope].
+    + left. split; [|apply Ret]. apply Replacing with old; [now split|exact (Owner _ _ Own)|].
+      intros q r _ E. discriminate E.
+    + apply adapted_scope; [exact Allow|apply Ret].
+  - assert (Use : forall v, allowed_value p v ->
+        respects (L.sequel (L.store_converted la p v) (fun _ => L.done (RLoc p)))).
+    { intros v OK. apply bind_scope; [apply converted_scope; exact OK|intro; apply done_scope]. }
+    destruct r as [v|q|q].
+    + exact (Use v Allow).
+    + apply bind_scope; [apply obtain_scope|]. intro v. apply Use. intros r _. exact Allow.
+    + apply bind_scope; [apply obtain_scope|]. intro v. apply Use. intros r _. exact Allow.
+Qed.
+
+Lemma assign_scope : forall la p r, tracking_updates = false -> respects (L.assign_from la p r).
+Proof.
+  intros la p r Plain. apply assign_at. destruct r; intros; unfold allowed_source, allowed_value;
+    intros; destruct review; first [exact I|discriminate Plain].
 Qed.
 
 Lemma cast_scope : forall t v, respects (L.cast t v).

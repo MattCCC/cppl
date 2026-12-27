@@ -135,7 +135,7 @@ Proof.
   { unfold proof_call_site, reviewing_arguments in Direct. apply andb_prop in Direct as [Mode Called].
     destruct f; try discriminate Called. apply Pos.eqb_eq in Called. subst. split; [|exact I].
     intros sc env Linked. pose proof (at_env sc env _ Linked All) as Eval.
-    destruct watch, review as [r| | |seen public [|]|]; try discriminate Mode.
+    destruct watch, review as [r| | |seen public [|]| |]; try discriminate Mode.
     exact (recursive_call_scope seen public sc env es N Eval). }
   destruct (F N) as [_ Obj]. split; [|exact I].
   intros sc env Env. destruct f; cbn [Text.eval]; try apply fault_scope.
@@ -165,7 +165,7 @@ Local Ltac expr_leaf d :=
   | |- respects (L.compound _ _ _ _) => apply compound_scope
   | |- respects (L.prefix_unary _ _) => apply prefix_scope
   | |- respects (L.binary _ _ _) => apply binary_scope
-  | |- respects (L.assign_from _ _ _) => apply assign_scope
+  | |- respects (L.assign_from _ _ _) => apply assign_scope; assumption
   | |- respects (L.cast _ _) => apply cast_scope
   | |- respects (Text.take_arm _ _ _) => apply arm_scope; expr_leaf d
   | |- respects (L.operands _ _ _) =>
@@ -214,7 +214,8 @@ Proof.
     intros sc env Env. destruct op; cbn [Text.eval]; scope_steps expr_leaf.
   - intros op a b H J N. cbn [numbers] in N. apply andb_prop in N as [M N].
     exact (conj (operator_scope op a b (proj1 (H M)) (proj1 (J N))) I).
-  - intros a b H J N. cbn [numbers] in N. apply andb_prop in N as [M N].
+  - intros a b H J N. cbn [numbers] in N.
+    destruct tracking_updates eqn:Mode; [discriminate|]. apply andb_prop in N as [M N].
     pose proof (proj1 (H M)) as A. pose proof (proj1 (J N)) as B.
     split; [|exact I]. intros sc env Env. cbn [Text.eval]. scope_steps expr_leaf.
   - intros op a b H J N. cbn [numbers] in N. apply andb_prop in N as [M N].
@@ -273,7 +274,7 @@ Definition around (f : func) :=
    else true).
 
 Theorem checked_around : forallb (fun p => around (snd p)) kernel_functions = true.
-Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| | |? ? [|]|], watch as [[[] []]|addr|addr| |base]; vm_compute; reflexivity. Qed.
+Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| | |? ? [|]| |], watch as [[[] []]|addr|addr| |base]; vm_compute; reflexivity. Qed.
 
 Definition bodies_checked := forall j f s, kernel_function j = Some f ->
   fn_body f = Some s -> block_scope (scope_of f) s.

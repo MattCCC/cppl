@@ -98,7 +98,8 @@ Proof.
   intros [v|p|p]; cbn [L.obtain]; [primitive|apply bind_scope; [primitive|apply copy_scope]|].
   intros K k Ret v. apply ordinary_operand, ordinary_read. destruct (is_scalar v) eqn:S.
   - apply fresh_scope, Ret.
-  - left. split; [|apply Ret]. apply Replacing with v; [now split|exact (Moved _ S)].
+  - left. split; [|apply Ret]. apply Replacing with v; [now split|exact (Moved _ S)|].
+    intros q r ->. discriminate S.
 Qed.
 
 Local Ltac initialize_case :=
