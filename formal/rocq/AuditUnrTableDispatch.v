@@ -1,0 +1,14 @@
+From CppL Require NativeUnrTableDispatch.
+Print Assumptions NativeUnrTableDispatch.defined_table_step
+  NativeUnrTableDispatch.open_table_transport
+  NativeUnrTableDispatch.compared_table_called
+  NativeUnrTableDispatch.table_call_contract
+  NativeUnrTableDispatch.invoke_table
+  NativeUnrTableDispatch.find_entry
+  NativeUnrTableDispatch.table_method_find
+  NativeUnrTableDispatch.invoke_ordered
+  NativeUnrTableDispatch.invoke_find
+  NativeUnrTableDispatch.insert_entry
+  NativeUnrTableDispatch.table_method_insert
+  NativeUnrTableDispatch.invoke_insert
+  NativeUnrTableDispatch.find_called.
