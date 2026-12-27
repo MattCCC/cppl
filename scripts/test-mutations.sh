@@ -950,6 +950,7 @@ container-refined-std-array	clang/src/types.cpp	if (!stated || !stated->empty())
 container-refined-span-local	clang/src/sequence_statements.cpp	!written || !written->refinements.empty()) {	false) {	^negative_containers$
 trusted-memory-kind	compiler/obligations/src/generate.cpp	(cap.kind != vir::CapabilityKind::Readable && cap.kind != vir::CapabilityKind::Writable) ||	false ||	^unit_contracts_test$
 vir-archive-version	vir/src/archive.cpp	archive.starts_with(magic)	!archive.empty()	^unit_vir_archive_test$
+vir-archive-library-tag	vir/src/archive.cpp	return kind <= source::RepresentationKind::	return kind <= source::RepresentationKind::PrefixEqual && kind <= source::RepresentationKind::	^unit_vir_archive_test$
 vir-archive-digest	vir/src/archive.cpp	source::hash_bytes(payload).to_hex() == archive.substr(payload.size(), 64)	!payload.empty()	^unit_vir_archive_test$
 vir-archive-trailing	vir/src/archive.cpp	require(reader.input.empty(),	require(true,	^unit_vir_archive_test$
 vir-archive-decimal	vir/src/archive.cpp	(token.size() == 1 || !token.starts_with('0'))	(token.size() <= 2 || !token.starts_with('0'))	^unit_vir_archive_test$

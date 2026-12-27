@@ -14,6 +14,7 @@
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -114,6 +115,19 @@ v::Module specimen() {
     return module;
 }
 } // namespace
+
+// SPEC: STDMODEL-001, STDOBL-043. Imported model dependencies must
+// survive serialization even when there is no body at the call site.
+CPPL_TEST(vir_archive_preserves_integer_library_models) {
+    using Kind = s::RepresentationKind;
+    v::Module module;
+    auto& models = module.functions.emplace_back().library_models;
+    models = {Kind::RotateLeft, Kind::RotateRight, Kind::ByteSwap, Kind::BitCeil, Kind::Gcd};
+    const auto restored = round_trip(module);
+    CPPL_CHECK_EQ(restored.functions.at(0).library_models, models);
+    models.push_back(std::bit_cast<Kind>(std::uint8_t{255}));
+    CPPL_CHECK(!v::serialize(module));
+}
 
 CPPL_TEST(vir_archive_preserves_provenance_resource_and_boundary_fields) {
     const auto module = specimen();
@@ -304,12 +318,12 @@ CPPL_TEST(vir_archive_rejects_malformed_and_rehashed_input) {
     CPPL_CHECK(!v::deserialize(payload + original.substr(payload.size())));
     CPPL_CHECK(v::deserialize(frame(payload)).has_value()); // structural data, never proof authority
     auto& fn = data.functions.front();
-    fn.result.refinements.front().bindings.front().operation = static_cast<s::IndexOperation>(23);
+    fn.result.refinements.front().bindings.front().operation = std::bit_cast<s::IndexOperation>(std::uint8_t{23});
     CPPL_CHECK(!v::serialize(data));
     fn.result = v::Type::integer(65, false);
     CPPL_CHECK(!v::serialize(data));
     fn.result = v::Type::boolean();
-    fn.purity = static_cast<v::Purity>(255);
+    fn.purity = std::bit_cast<v::Purity>(std::uint8_t{255});
     CPPL_CHECK(!v::module_digest(data));
     fn.purity = v::Purity::Unknown;
     CPPL_CHECK(fn.contract.has_value());
