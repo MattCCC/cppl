@@ -155,6 +155,30 @@ std::optional<k::ProofTerm> Prover::specialize(const k::Proposition& goal, const
         return std::nullopt;
     }
     if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
+        // EQ-007, FORALL-001. A pointwise equivalence supplies both
+        // directions together. Keep the instance in scope while splitting
+        // the two Boolean terms, including in the all-false case.
+        if (const auto* eq = std::get_if<k::Eq>(&goal.node);
+            eq && eq->type == k::Type{k::kBoolean} && std::holds_alternative<k::Implies>(conjunction->left->node) &&
+            std::holds_alternative<k::Implies>(conjunction->right->node)) {
+            const auto left = k::predicate(eq->lhs, true);
+            const auto right = k::predicate(eq->rhs, true);
+            const auto forward = k::Proposition::implication(left, right);
+            const auto backward = k::Proposition::implication(right, left);
+            if ((*conjunction->left == forward && *conjunction->right == backward) ||
+                (*conjunction->left == backward && *conjunction->right == forward)) {
+                const auto leaf = [&] {
+                    return by_arithmetic_alone(goal, *facts());
+                };
+                const auto split = [&] {
+                    return branches(goal, eq->rhs, leaf, leaf);
+                };
+                auto body = under_premise(proposition, [&] { return branches(goal, eq->lhs, split, split); });
+                if (body)
+                    return k::ProofTerm::implication_elimination(k::Proposition::implication(proposition, goal),
+                                                                 std::move(*body), evidence);
+            }
+        }
         for (const bool right : {false, true}) {
             const auto& side = right ? *conjunction->right : *conjunction->left;
             auto used = k::ProofTerm::conjunction_elimination(proposition, evidence, right);

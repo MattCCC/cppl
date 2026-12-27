@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CXXTYPE-006 CONTRACT-024
+# SPEC: CXXTYPE-006 CXXTYPE-016 CONTRACT-024 EQ-007 FORALL-001
 # The members of a mathematical collection in a concrete Law or a contract,
 # `s.size()`, `s[i]`, `s.at(i)`, `s.contains(x)`, `m[k]` and `m.at(k)`, are
 # the observations `size`, `at` and `contains` name: the same check, the same
@@ -97,6 +97,35 @@ for spelling in member functional; do
     grep -Eq ' 0 rejected of 2 obligations' "$run/$spelling/recheck"
 done
 cmp "$run/member/same.ev" "$run/functional/same.ev"
+
+# Both directions of membership are needed at the same arbitrary key.
+# A map also owes the values at every present key.
+cat > "$run/equal.cpp" <<'CPP'
+law sets_equal(@Set<@Z> a, @Set<@Z> b)
+    expects (forall (@Z x) { b.contains(x) <==> a.contains(x) })
+    proves (Eq<@Set<@Z>>(a, b));
+
+law maps_equal(@Map<@Z, int> a, @Map<@Z, int> b)
+    expects (forall (@Z k) { a.contains(k) <==> b.contains(k) })
+    expects (forall (@Z k) { a.contains(k) ==> a[k] == b[k] })
+    proves (Eq<@Map<@Z, int>>(a, b));
+CPP
+for std in c++17 c++20 c++23 c++26; do
+    proven "equal-$std" -std="$std" -fsyntax-only "$run/equal.cpp" "--cppl-emit-evidence=$run/equal-$std.ev"
+    "$RECHECK" "$run/equal-$std.ev" > "$run/equal-$std.log"
+    grep -Fq '3 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 3 obligations' \
+        "$run/equal-$std.log"
+done
+reject subset "law 'subset' is not proven" <<'CPP'
+law subset(@Set<@Z> a, @Set<@Z> b)
+    expects (forall (@Z x) { a.contains(x) ==> b.contains(x) })
+    proves (Eq<@Set<@Z>>(a, b));
+CPP
+reject keys_only "law 'keys_only' is not proven" <<'CPP'
+law keys_only(@Map<@Z, int> a, @Map<@Z, int> b)
+    expects (forall (@Z k) { a.contains(k) <==> b.contains(k) })
+    proves (Eq<@Map<@Z, int>>(a, b));
+CPP
 
 # A read owes its bound in a conclusion as `at` does, and in a premise from
 # the clauses before it (SPEC.md CONTRACT-024).

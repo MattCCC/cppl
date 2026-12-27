@@ -27,6 +27,36 @@
 
 using namespace arithmetic_test_detail;
 
+// FORALL-001, EQ-007. Two directions at one key establish equality
+// of the observations. Neither a subset nor a different key suffices.
+CPPL_TEST(pointwise_equivalence_identifies_boolean_observations) {
+    const auto key = type(k::kMathInteger);
+    const auto flags = k::Type::value("cppl:math:lookup", {key, type(k::kBoolean)});
+    const auto left = k::Term::element(flags, var(2), var(0));
+    const auto right = k::Term::element(flags, var(1), var(0));
+    const auto same = quantify({key}, equal(k::kBoolean, left, right));
+    const auto forward = k::Proposition::implication(k::predicate(left, true), k::predicate(right, true));
+    const auto backward = k::Proposition::implication(k::predicate(right, true), k::predicate(left, true));
+    const auto claim = [&](const k::Proposition& condition) {
+        return quantify({flags, flags}, imply_all({quantify({key}, condition)}, same));
+    };
+    const k::Context context;
+    const auto other = k::Term::element(flags, var(2), lit(k::kMathInteger, 0));
+    const auto wrong = k::Proposition::implication(k::predicate(right, true), k::predicate(other, true));
+    for (const auto& pair :
+         {k::Proposition::conjunction(forward, backward), k::Proposition::conjunction(backward, forward)}) {
+        const auto goal = claim(pair);
+        const auto proof = proposal(context, goal);
+        CPPL_CHECK(proof.has_value());
+        CPPL_CHECK(accepted(context, goal, proof->proof));
+        for (const auto& invalid :
+             {claim(forward), claim(backward), claim(k::Proposition::conjunction(forward, wrong))}) {
+            CPPL_CHECK(!accepted(context, invalid, proof->proof));
+            CPPL_CHECK(not_accepted_from_automation(context, invalid));
+        }
+    }
+}
+
 // SPEC: EQ-007, PROOF-002. Opposite observations exclude equality
 // of the two indices only when both the domain and values match.
 CPPL_TEST(opposite_guarded_reads_exclude_a_shared_key) {
