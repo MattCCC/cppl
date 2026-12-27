@@ -72,12 +72,18 @@ Local Abbreviation target := (method_object i a true).
 Local Abbreviation state_ok := (matches z path i a).
 Local Abbreviation comparative := (comparisons i a n).
 
+Definition named_destination e :=
+  match destination e with Some (EArrow _ _) => false | _ => true end.
+Definition source_site f e := In e (function_expressions f) /\ named_destination e = true.
+Definition source_part f es := Forall (source_site f) es.
+Definition source_term f e := source_part f (expressions e).
+
 (* The environment links point back to previously constructed closures.
    Recursion is handled by the actual self binding, outside the capture. *)
 Inductive captured_here : lambda -> Prop :=
 | CaptureHere : forall j f ns env cap ps r s recursive qs kind,
     kernel_function j = Some f ->
-    In (ELambda cap ps r s) (function_expressions f) ->
+    source_term f (ELambda cap ps r s) ->
     walk (scope_of f) (block_names ps ns) s = true ->
     opened_parameters recursive ps qs ->
     state_ok ns env -> known (scope_of f) env ->
@@ -117,7 +123,7 @@ Qed.
 
 Definition shorter_blocks :=
   forall m, m < n -> forall j f cap ps r s kind ns ls,
-    kernel_function j = Some f -> In (ELambda cap ps r s) (function_expressions f) ->
+    kernel_function j = Some f -> source_term f (ELambda cap ps r s) ->
     walk (scope_of f) (block_names ps ns) s = true ->
     W.statement (scope_of f) s = true -> returns_of kind s ->
     known (scope_of f) ls -> state_ok (block_names ps ns) ls -> callbacks ls ->
@@ -129,7 +135,7 @@ Theorem open_here : forall g args, shorter_blocks -> captured_here g -> Forall g
 Proof.
   intros g args Resume Origin Values. pose proof Origin as Self.
   destruct Origin as [j f ns env cap ps r s rec qs kind Found Here Walk Form State Env Earlier].
-  eapply open_captured; [exact Found|exact Here|exact (sub_parameters _ _ _ Form)|exact Env|exact Values|].
+  eapply open_captured; [exact Found|exact (proj1 (Forall_inv Here))|exact (sub_parameters _ _ _ Form)|exact Env|exact Values|].
   intros m Less ls Known Bound Check Result.
   apply (Resume m Less j f cap ps r s kind ns ls Found Here Walk Check Result Known).
   - exact (capture_names _ _ _ _ _ _ _ _ _ State Form Bound).
@@ -138,7 +144,7 @@ Proof.
 Qed.
 
 Lemma capture_local : forall j f ns env cap ps r s g, kernel_function j = Some f ->
-  In (ELambda cap ps r s) (function_expressions f) ->
+  source_term f (ELambda cap ps r s) ->
   walk (scope_of f) (block_names ps ns) s = true ->
   state_ok ns env -> known (scope_of f) env -> callbacks env ->
   declared_lambda (scope_of f) env ps r s g -> captured_here g.
@@ -148,7 +154,7 @@ Proof.
 Qed.
 
 Lemma captured_visitor : forall j f ns env cap ps r s kind,
-  kernel_function j = Some f -> In (ELambda cap ps r s) (function_expressions f) ->
+  kernel_function j = Some f -> source_term f (ELambda cap ps r s) ->
   walk (scope_of f) (block_names ps ns) s = true ->
   state_ok ns env -> known (scope_of f) env -> callbacks env ->
   captured_here (Lambda false (scope_of f) kind ps s env).

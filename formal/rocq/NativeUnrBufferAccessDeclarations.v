@@ -109,7 +109,7 @@ Proof.
   eapply scope_cons; [exact Before|exact New| |exact I].
   intros v Eq. injection Eq as <-. destruct Before as [Env [State Calls]].
   exact (capture_local z path i a _ _ _ _ _ _ _ _ _ Found
-    (proj1 (site_head _ _ Site)) (proj2 (andb_prop _ _ Demand)) State Env Calls Created).
+    Site (proj2 (andb_prop _ _ Demand)) State Env Calls Created).
 Qed.
 
 Lemma written_names : forall kind current t x e k Q,

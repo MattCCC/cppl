@@ -44,11 +44,6 @@ Module D := NativeUnrBufferUpdateDeclaration.
 
 Module Trace := NativeUnrBufferOperandOrigin.
 
-Definition named_destination e :=
-  match destination e with Some (EArrow _ _) => false | _ => true end.
-Definition source_site f e := In e (function_expressions f) /\ named_destination e = true.
-Definition source_part f es := Forall (source_site f) es.
-Definition source_term f e := source_part f (expressions e).
 
 Lemma ordinary_source : forall j f es, kernel_function j = Some f -> j <> 299%positive ->
   incl es (function_expressions f) -> source_part f es.
@@ -174,7 +169,7 @@ Proof.
     + eapply identifier_call; [exact Found|exact Here|exact State|exact Env|exact Functions|
         exact Blocks| |exact All|exact Use|exact Each].
       intros cap ps t body H. destruct (Child _ H) as [Sub [Lambda _]].
-      split; [exact (proj1 (site_head _ _ Sub))|exact (proj2 (andb_prop _ _ Lambda))].
+      split; [exact Sub|exact (proj2 (andb_prop _ _ Lambda))].
     + intros Want. eapply direct_result; [exact Linear|exact Calls|exact State|exact Env| |exact Want|].
       * exact (proj2 (andb_true_iff _ _) (conj Head All)).
       * exact (move_child z path i a n _ _ _ _ _ _ Use Each).

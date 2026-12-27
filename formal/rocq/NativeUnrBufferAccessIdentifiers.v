@@ -77,7 +77,7 @@ Local Abbreviation blocks := (shorter_blocks z path i a n).
 
 Definition lambda_actuals ns f es :=
   forall cap ps t s, In (ELambda cap ps t s) es ->
-    In (ELambda cap ps t s) (function_expressions f) /\
+    source_term f (ELambda cap ps t s) /\
     walk (scope_of f) (block_names ps ns) s = true.
 
 Lemma applied_arguments : forall ns j f env es, kernel_function j = Some f ->
