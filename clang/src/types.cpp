@@ -907,10 +907,10 @@ WideCharacterScope::~WideCharacterScope() {
 }
 
 FloatingTargetScope::FloatingTargetScope(FloatingTarget target)
-    : previous_(std::exchange(floating_target(), std::move(target))) {}
+    : current_(floating_target()), previous_(std::exchange(current_, std::move(target))) {}
 
 FloatingTargetScope::~FloatingTargetScope() {
-    floating_target() = std::move(previous_);
+    current_ = std::move(previous_);
 }
 
 std::string qualified_name_of(CXCursor cursor) {
