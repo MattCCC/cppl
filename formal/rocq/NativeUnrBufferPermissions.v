@@ -62,7 +62,7 @@ Qed.
 End Store.
 
 (* A reference member is distinct from a pointer or an iterator.
-   Both policies admit arbitrary read-only interior aliases through
+   Both policies allow arbitrary read-only interior aliases through
    ordinary glvalues. The second tracks separation at the creation
    of a stored reference, so it can also support mutation via that field. *)
 Inductive reference_policy := ReadMembers | SeparateMembers.
