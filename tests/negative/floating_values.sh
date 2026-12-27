@@ -151,6 +151,25 @@ refuse x87 "$run/x87.cpp" c++20 "--target=i386-unknown-linux-gnu -ffp-contract=o
 # contraction that the command line turns on again is on.
 mkdir "$run/config"
 configured="-ffp-contract=off --config-user-dir=$run/config"
+# Clang can reassociate the subtraction even with contraction disabled.
+# At 2^53 the addition rounds back to its first operand.
+printf '%s\n' '[[gnu::noinline]] verified double difference(double a, double b)' \
+    '    expects (a == 9007199254740992.0 && b == 1.0)' \
+    '    ensures (result == 0.0) { return (a + b) - a; }' \
+    'int main() { return difference(9007199254740992.0, 1.0) != 0.0; }' > "$run/reassociate.cpp"
+"$CPPL" -std=c++20 -O2 -ffp-contract=off --cppl-trust-report "$run/reassociate.cpp" \
+    -o "$run/strict" > "$run/strict.log"
+grep -Eq '^Function contracts proven: +1$' "$run/strict.log"
+"$run/strict"
+for option in -cl-unsafe-math-optimizations -cl-fast-relaxed-math -cl-mad-enable -cl-no-signed-zeros; do
+    reason="the program is compiled with '$option', which bears on floating-point evaluation"
+    if [[ $option == -cl-fast-relaxed-math ]]; then
+        reason="the program is compiled with fast-math, which relaxes IEEE 754 (SPEC.md FLOAT-004)"
+    fi
+    refuse "opencl$option" "$run/reassociate.cpp" c++20 "-O2 -ffp-contract=off $option" "$reason"
+    printf '%s\n' "$option" > "$run/config/clang++.cfg"
+    refuse "configured$option" "$run/reassociate.cpp" c++20 "-O2 $configured" "$reason"
+done
 printf -- '# relaxed\n-Wall -fno-signed-zeros\n' > "$run/config/clang++.cfg"
 refuse configured "$accepted" c++20 "$configured" "$returns" \
     "the program is compiled with '-fno-signed-zeros', which bears on floating-point evaluation in a way this compiler does not model (SPEC.md FLOAT-004)"

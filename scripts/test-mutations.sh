@@ -2830,6 +2830,7 @@ float-bridge-fast-math-macro	compiler/driver/src/floating_target.cpp	if (defined
 float-bridge-expected-macros	compiler/driver/src/floating_target.cpp	if (!value.has_value() || *value != expected.value) {	if (false && (!value.has_value() || *value != expected.value)) {	^negative_floating_values$
 float-bridge-x87	compiler/driver/src/floating_target.cpp	    if (x86 &&	    if (false && x86 &&	^negative_floating_values$
 float-bridge-configuration-file	compiler/driver/src/floating_target.cpp	options.insert(options.end(), held->begin(), held->end());	(void)held;	^negative_floating_values$
+float-bridge-opencl-options	compiler/driver/src/floating_target.cpp	"-cl-",	"-cl-unused-",	^negative_floating_values$
 float-bridge-pragma-words	compiler/driver/src/floating_target.cpp	if (floating_pragma_words(words(text, " \t()"))) {	if (false && floating_pragma_words(words(text, " \t()"))) {	^negative_floating_values$
 float-bridge-pragma-gate	compiler/driver/src/pipeline.cpp	parse_request.floating = under_pragmas(target->floating, initial_projection.analysis);	parse_request.floating = target->floating;	^negative_floating_values$
 float-bridge-type-gate	clang/src/types.cpp	if (!floating_target().modeled) {	if (false && !floating_target().modeled) {	^negative_floating_values$

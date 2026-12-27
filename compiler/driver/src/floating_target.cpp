@@ -77,6 +77,9 @@ constexpr auto kHarmless = std::to_array<std::string_view>({
 // Prefixes of the options that bear on floating-point evaluation. One of them
 // not read above makes floating-point code unmodeled, whatever it does.
 constexpr auto kFamily = std::to_array<std::string_view>({
+    // Clang accepts OpenCL math options for C++ too, even when it
+    // leaves __FAST_MATH__ undefined and prints -ffp-contract=off.
+    "-cl-",
     "-ffp-",
     "-ffast-math",
     "-fno-fast-math",

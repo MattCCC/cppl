@@ -2407,6 +2407,8 @@ A proof about C++ execution is meaningful only when the formal model matches the
 
 **[TCB-ARITH-007]** Floating-point code MUST be verified only on a target established, for the options the program is compiled with, to have `float` and `double` as IEC 559 binary32 and binary64, evaluated with no excess precision and no contraction, under no option or pragma that relaxes IEEE 754 semantics (`SPEC.md` FLOAT-004, ARITH-014). Where that cannot be established, the translation unit's floating-point code MUST be refused.
 
+The floating-point option check includes Clang's `-cl-` family on the command line and in driver configuration files. Clang can apply these OpenCL options to C++ expressions without defining `__FAST_MATH__`. Disabling contraction alone does not prevent reassociation.
+
 **[TCB-ARITH-008]** A floating-point literal MUST be given the value the native compiler gives it, read exactly as the encoding of that value with no host floating-point arithmetic. The kernel checks that the encoding is canonical, not that it is the compiler's value.
 
 **[TCB-ARITH-009]** The default floating-point environment at each verified operation (rounding to nearest, subnormals neither flushed nor read as zero, no exception trapping) MUST be reported as an assumption beside every claim that rests on a floating-point operation, and MUST NOT enter the proof kernel as a fact. A verified body that accesses or changes the floating-point environment MUST be refused (`SPEC.md` FLOAT-004).
