@@ -16,7 +16,7 @@ propositional declarations and flat rigid calls under parameter
 equations. It checks paths and substitutions in those fragments.
 It also splits a `bool` Law over propositions and predicates of `bool`
 values into its cases again, recomputes the guards in scope for reads
-in formulas without guarded transport, and decides a direct Law over finite indices
+in formulas and decides a direct Law over finite indices
 linked by the equations of their values.
 For a bound involving another read, the replay driver applies the
 extracted `gcheck` at each read depth. It checks the reads inside a
@@ -29,8 +29,12 @@ of a named premise or branch condition against its own scope. Only earlier
 named premises are available, at their original indices. Each branch adds
 one position, whose second arm proves the negation. The decoder projects
 the selected condition to a matching atom for `gcheck` only when both the
-collection and the index agree. Operand identification, typing, transport
-and reductions outside the helper fragment still require the native reader.
+collection and the index agree. For SCHEMA-011 transport of an exact-size
+parameter at literal or variable indices the driver checks the ordered
+equality of the declared and requested lengths. Each subsequent transport
+starts at the preceding destination. Named, case and guard positions are
+checked separately. Operand identification, typing, other transports and
+reductions outside the helper fragment still require the native reader.
 It decides a direct Law that concludes the equality of two sequences
 (`sequence_check`): their sizes and their reads below both sizes must be
 equal by its premises. When both lengths are zero, no reads are

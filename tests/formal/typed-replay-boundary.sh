@@ -357,6 +357,45 @@ scoped_map() {
 scoped_map 0 2 0
 scoped_map 1 2 1
 scoped_map 0 3 1
+# SCHEMA-011. The equality must run from the declared size to the
+# requested size. A later transport starts at the preceding destination.
+transport_sizes() {
+    local ctx eq rev first next raw named expected guard bound repeated
+    ctx='(natural 0) (natural 0) (sized 0 (integer 0) (ref 0))'
+    eq='(eq 0 (ref 0) (ref 1))'
+    rev='(eq 0 (ref 1) (ref 0))'
+    first='(transport 0 (ref 2) (ref 1) (witness 0))'
+    sized_check() {
+        raw=$(direct "$ctx" "$1" "$2")
+        expected=$'PROVEN 0\nCOMPLETE 1\n'
+        if [[ $3 == 1 ]]; then expected=$'REFUSED\n'; fi
+        check "$(document "$listing_truth" "$listing_proof" "$raw")" "$3" "$expected"
+    }
+    named="(named 0 $eq)"
+    sized_check "$named" "(eq 0 (size 0 $first) (ref 1))" 0
+    sized_check "(named 0 $rev)" "(eq 0 (size 0 $first) (ref 1))" 1
+    sized_check "$eq" "(eq 0 (size 0 $first) (ref 1))" 1
+    sized_check "$named" "(eq 0 (size 0 ${first/(ref 1)/(ref 0)}) (ref 0))" 1
+    sized_check "(named 0 (eq 0 (ref 1) (ref 1)))" "(eq 0 (size 0 $first) (ref 1))" 1
+    next="(transport 0 $first (ref 0) (witness 1))"
+    sized_check "$named (named 0 $rev)" "(eq 0 (size 0 $next) (ref 0))" 0
+    sized_check "$named $named" "(eq 0 (size 0 $next) (ref 0))" 1
+    guard=${first/witness/guard_witness}
+    sized_check "" "(imp 0 $eq (eq 0 (size 0 $guard) (ref 1)))" 0
+    sized_check "" "(imp 0 $rev (eq 0 (size 0 $guard) (ref 1)))" 1
+    sized_check "" "(imp 0 $eq (eq 0 (size 0 ${guard/guard_witness 0/guard_witness 1}) (ref 1)))" 1
+    bound="(lt 0 (nat_lit 0) (size 0 $guard))"
+    repeated="(at 0 ${guard/guard_witness 0/guard_witness 1} (nat_lit 0) (guard_witness 2))"
+    sized_check "" "(imp 0 (and 0 $eq $eq) (imp 0 $bound (eq 0 $repeated $repeated)))" 0
+    sized_check "" "(imp 0 (and 0 $eq $rev) (imp 0 $bound (eq 0 $repeated $repeated)))" 1
+    sized_check "" "(imp 0 (and 0 $eq $eq) (imp 0 $bound (eq 0 $repeated ${repeated/guard_witness 2/guard_witness 0})))" 1
+    guard=${first/witness/case_witness}
+    sized_check "" "(eq 0 (branch 0 $eq (size 0 $guard) (ref 1)) (ref 1))" 0
+    sized_check "" "(eq 0 (branch 0 $rev (size 0 $guard) (ref 1)) (ref 1))" 1
+    ctx='(natural 0) (natural 0) (seq 0 (integer 0))'
+    sized_check "$named" "(eq 0 (size 0 $first) (ref 1))" 1
+}
+transport_sizes
 # A helper body has its own guard scope even if its caller is guarded.
 guarded_helper() {
     local raw expected=$'PROVEN 0\nCOMPLETE 1\n' f body

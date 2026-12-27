@@ -315,17 +315,39 @@ let rec read_operand = function
       Form [Atom "choice"; Atom "0"; read_operand p; read_operand a; read_operand b]
   | Form [Atom "at"; Atom "0"; s; i; Form [Atom ("guard_witness" | "case_witness" | "witness"); _]] ->
       Form [Atom "at"; Atom "0"; read_operand s; read_operand i]
+  | Form [Atom "transport"; Atom "0"; s; j; Form [Atom ("guard_witness" | "case_witness" | "witness"); _]] ->
+      Form [Atom "transport"; Atom "0"; read_operand s; read_operand j]
   | Form xs -> Form (Stdlib.List.map read_operand xs)
   | Atom _ as atom -> atom
-let guard_scope formulas =
+(* SCHEMA-011. For a direct @Sized parameter the original index is in
+   the declaration. Each transport retains the element type and changes
+   the next source index to its own destination. Only compare literal
+   and variable indices here, without performing any reductions. *)
+let direct_index = function
+  | Form [Atom ("ref" | "nat_lit"); _] -> true
+  | _ -> false
+let transport_index context s j =
+  let length = function i when direct_index i && direct_index j -> Some i | _ -> None in
+  match s with
+  | Form [Atom "ref"; slot] ->
+      let n = nat slot in
+      if not (Big_int_Z.lt_big_int n (Big_int_Z.big_int_of_int (Stdlib.List.length context))) then None
+      else (match Stdlib.List.nth context (Big_int_Z.int_of_big_int n) with
+        | Form [Atom "sized"; Atom "0"; _; i] -> length i
+        | Form [Atom "seq"; Atom "0"; _] -> raise Misaligned
+        | _ -> None)
+  | Form [Atom "transport"; Atom "0"; _; i; _] -> length i
+  | _ -> None
+let guard_scope ?(context = []) formulas =
   let rec height = function
-    | Form (Atom "at" :: xs) -> 1 + deepest xs
+    | Form (Atom ("at" | "transport") :: xs) -> 1 + deepest xs
     | Form xs -> deepest xs
     | Atom _ -> 0
   and deepest xs = Stdlib.List.fold_left (fun n x -> Stdlib.max n (height x)) 0 xs in
   let ids = Stdlib.Hashtbl.create 8 in
-  let condition s i =
+  let condition ?(equality = false) s i =
     let key = read_operand s, read_operand i in
+    let key = equality, key in
     match Stdlib.Hashtbl.find_opt ids key with
     | Some n -> n
     | None ->
@@ -341,13 +363,20 @@ let guard_scope formulas =
       | Form [Atom "choice"; Atom "0"; c; a; b] -> GChoice (skeleton c, skeleton a, skeleton b)
       | Form [Atom "top"; Atom "0"] -> GTop
       | Form [Atom "bottom"; Atom "0"] -> GBot
+      | Form [Atom "eq"; Atom "0"; i; j] when direct_index i && direct_index j ->
+          GCond (number (condition ~equality:true i j))
       | Form [Atom "lt"; Atom "0"; i; Form [Atom "size"; Atom "0"; s]] when ready s i ->
           GCond (number (condition s i))
       | Form [Atom "contains"; Atom "0"; s; i] when ready s i ->
           GCond (number (condition s i))
       | Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; w]] when ready s i ->
           GIff (GAtom (number 0, [((number (condition s i), nat w), number 0)]), scope [s; i])
-      | Form (Atom "transport" :: _) as n when guarded n -> raise Nonlogical
+      | Form [Atom "transport"; Atom "0"; s; j; Form [Atom "guard_witness"; w]] when ready s j ->
+          (match transport_index context s j with
+           | Some i ->
+               let bound = number (condition ~equality:true i j) in
+               GIff (GAtom (number 0, [((bound, nat w), number 0)]), scope [s; j])
+           | None -> scope [s; j])
       | Form (Atom _ :: Atom _ :: children) -> scope children
       | Form _ | Atom _ -> GTop
     and scope = function
@@ -357,9 +386,7 @@ let guard_scope formulas =
     if not (gcheck (number 32) [] (skeleton formula)) then raise Misaligned in
   let check formula =
     if guarded formula then
-      try
-        for depth = 1 to height formula do project depth formula done
-      with Nonlogical -> () in
+      for depth = 1 to height formula do project depth formula done in
   Stdlib.List.iter check formulas
 
 (* SCHEMA-029, SCHEMA-010. A direct structural Law over finite indices of
@@ -1308,10 +1335,10 @@ let collection_helper rest =
    guard stack. Check operands in their original scopes before the
    enclosing read. A direct condition matching this read projects to
    GCond 0, every other known condition to GTop. *)
-let scoped_reads expand known formula =
+let scoped_reads expand context known formula =
   let zero = Big_int_Z.zero_big_int in
   let number = Big_int_Z.big_int_of_int in
-  let check slots w s i =
+  let check ?(equality = false) slots w s i =
     let position = nat w in
     if not (Big_int_Z.lt_big_int position (number (Stdlib.List.length slots))) then raise Misaligned;
     let selected = Big_int_Z.int_of_big_int position in
@@ -1322,9 +1349,10 @@ let scoped_reads expand known formula =
     let unresolved t = mentions "use" t || needs_witness t in
     if not (unresolved premise || unresolved s || unresolved i) then begin
       let same a b = read_operand a = read_operand b in
-      let matches = match premise with
-        | Form [Atom "lt"; Atom "0"; k; Form [Atom "size"; Atom "0"; c]]
-        | Form [Atom "contains"; Atom "0"; c; k] -> same s c && same i k
+      let matches = match equality, premise with
+        | true, Form [Atom "eq"; Atom "0"; a; b] -> same s a && same i b
+        | false, Form [Atom "lt"; Atom "0"; k; Form [Atom "size"; Atom "0"; c]]
+        | false, Form [Atom "contains"; Atom "0"; c; k] -> same s c && same i k
         | _ -> false in
       let project j _ = if j = selected && matches then GCond zero else GTop in
       let scope = Stdlib.List.mapi project slots in
@@ -1345,7 +1373,17 @@ let scoped_reads expand known formula =
          | "witness" -> check known w s i
          | "guard_witness" -> ()
          | _ -> raise Misaligned)
-    | Form (Atom ("at" | "branch") :: _) -> raise Misaligned
+    | Form [Atom "transport"; Atom "0"; s; j; Form [Atom tag; w]] ->
+        walk path s; walk path j;
+        (match transport_index context s j with
+         | Some i ->
+             (match tag with
+              | "case_witness" -> check ~equality:true path w i j
+              | "witness" -> check ~equality:true known w i j
+              | "guard_witness" -> ()
+              | _ -> raise Misaligned)
+         | None -> ())
+    | Form (Atom ("at" | "branch" | "transport") :: _) -> raise Misaligned
     | Form xs -> Stdlib.List.iter (walk path) xs
     | Atom _ -> () in
   walk [] formula
@@ -1357,7 +1395,7 @@ let scoped_reads expand known formula =
    can change equality or introduce a dependency on the binder. *)
 let check_collections ctx given conclusion rest =
   let expand = collection_helper rest in
-  let scoped = scoped_reads expand in
+  let scoped = scoped_reads expand ctx in
   Stdlib.List.iter (scoped []) ctx;
   if Stdlib.List.length given > 32 then raise Misaligned;
   let known = Stdlib.List.fold_left (fun earlier p ->
@@ -1439,14 +1477,15 @@ let check_collections ctx given conclusion rest =
   statement ctx (conclusion :: given);
   Stdlib.List.iter (function
     | Form (Atom "forall_elim" :: _ :: _ :: args) ->
-        guard_scope args;
+        guard_scope ~context:ctx args;
         Stdlib.List.iter (scoped known) args;
         Stdlib.List.iter (walk (Stdlib.List.length ctx)) args
     | Form (Atom "definitions" :: Atom "0" :: defs) ->
         Stdlib.List.iter (function
           | Form [Atom "definition"; _; _; Form (Atom "context" :: _ :: ts); t; b] ->
+              let guard_scope = guard_scope ~context:ts in
               guard_scope (t :: b :: ts);
-              Stdlib.List.iter (scoped []) (t :: b :: ts);
+              Stdlib.List.iter (scoped_reads expand ts []) (t :: b :: ts);
               statement ts [t; b]
           | _ -> ()) defs
     | _ -> ()) rest
@@ -1456,7 +1495,7 @@ let check_schema earlier id raw goal =
   (match source with
    | Form (Atom ("law" | "numeric" | "scalar") :: Atom _ :: Form (Atom "context" :: Atom "0" :: ctx) ::
            Form (Atom "given" :: Atom "0" :: given) :: conclusion :: rest) ->
-       guard_scope (Stdlib.List.concat [ctx; given; [conclusion]]);
+       guard_scope ~context:ctx (Stdlib.List.concat [ctx; given; [conclusion]]);
        check_collections ctx given conclusion rest;
        quotients earlier source;
        (match source, rest with
