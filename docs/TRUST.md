@@ -37,7 +37,16 @@ sort without commuting or evaluating the expressions. Each subsequent transport
 starts at the preceding destination. Named, case and guard positions are
 checked separately. Operand identification, local binder types, other transports and
 reductions outside the helper fragment still require the native reader.
-It decides a direct Law that concludes the equality of two sequences
+
+For SCHEMA-011 and SCHEMA-068 the native scalar reader checks the
+transport type again before reading its size as the destination index.
+The same rule applies in the extended scope of an existential index.
+`TypedLawReplay.transport_checked` establishes this observation for a
+typed sequence and an equality of its lengths. Linking those hypotheses
+to the decoded source and its in-scope witness remains part of the
+correspondence boundary. No new kernel premise is introduced.
+
+The extracted checker decides a direct Law that concludes the equality of two sequences
 (`sequence_check`): their sizes and their reads below both sizes must be
 equal by its premises. When both lengths are zero, no reads are
 required. The extracted `sequence_empty` checks paths from both lengths

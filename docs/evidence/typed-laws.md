@@ -271,6 +271,14 @@ requiring unexpanded applications remain with the native reader. The
 `replay-construction-*` and `replay-helper-*` mutations test these
 structural checks on the private wire with the reduced proof held fixed.
 
+The scalar reconstruction of `size(transport(s, j, h))` uses the
+checked destination `j` in the same scope, including under an existential
+natural or finite index. It checks the transport with `infer_type` before
+projecting that subterm. This uses the length conclusion of
+`TypedLawReplay.transport_checked`. The source and equality witness stay
+in the certificate. The `transport-scalar-*` and `transport-witness-*`
+mutations cover the native projection.
+
 ## Finite domains and map equality
 
 For CXXTYPE-015, `CollectionTerms.covered_reads` expresses coverage by
