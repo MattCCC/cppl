@@ -1,0 +1,12 @@
+From CppL Require NativeUnrBufferAccessPayloadStamped.
+Print Assumptions NativeUnrBufferAccessPayloadStamped.data_change
+  NativeUnrBufferAccessPayloadStamped.inside_object
+  NativeUnrBufferAccessPayloadStamped.change_object
+  NativeUnrBufferAccessPayloadStamped.different_field
+  NativeUnrBufferAccessPayloadStamped.exchange_container
+  NativeUnrBufferAccessPayloadStamped.stamped_change
+  NativeUnrBufferAccessPayloadStamped.stamped_write
+  NativeUnrBufferAccessPayloadStamped.stamped_prefix
+  NativeUnrBufferAccessPayloadStamped.stamped_data
+  NativeUnrBufferAccessPayloadStamped.visible_birth
+  NativeUnrBufferAccessPayloadStamped.stamped_projection.

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferAccessPayloadFresh.
+Print Assumptions NativeUnrBufferAccessPayloadFresh.fresh_selected
+  NativeUnrBufferAccessPayloadFresh.fresh_install
+  NativeUnrBufferAccessPayloadFresh.fresh_match
+  NativeUnrBufferAccessPayloadFresh.fresh_condition.
