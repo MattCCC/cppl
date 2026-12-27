@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferAccessContext.
+Print Assumptions NativeUnrBufferAccessContext.shared_sites
+  NativeUnrBufferAccessContext.shared_arguments
+  NativeUnrBufferAccessContext.shared_choice
+  NativeUnrBufferAccessContext.public_preserved
+  NativeUnrBufferAccessContext.actual_preserved
+  NativeUnrBufferAccessContext.target_from_position
+  NativeUnrBufferAccessContext.transfer_shared.
