@@ -240,7 +240,6 @@ unending-loop-driver-without-an-answer	compiler/driver/src/pipeline_diagnostics.
 unending-loop-option-added	compiler/driver/src/arguments.cpp	if (std::ranges::any_of(replacements, [](const auto& unit) { return unit.second.loops_may_not_end; })) {	if (false && std::ranges::any_of(replacements, [](const auto& unit) { return unit.second.loops_may_not_end; })) {	^(e2e_unending_loops|e2e_erasure_equivalence)$
 unending-loop-option-only-where-needed	compiler/driver/src/arguments.cpp	if (std::ranges::any_of(replacements, [](const auto& unit) { return unit.second.loops_may_not_end; })) {	if (true || std::ranges::any_of(replacements, [](const auto& unit) { return unit.second.loops_may_not_end; })) {	^e2e_unending_loops$
 unending-loop-one-step-link	compiler/driver/src/one_step_link.cpp	replaced.emplace(alone.positional.front(), runtime->second);	replaced.emplace(alone.positional.front(), RuntimeProgram{runtime->second.path, false});	^e2e_unending_loops$
-unending-loop-job-unread	compiler/driver/src/target.cpp	if (asked.empty())	if (false && asked.empty())	^negative_unending_loops$
 unending-loop-finite-option	compiler/driver/src/target.cpp	if (option == "-ffinite-loops")	if (false && option == "-ffinite-loops")	^negative_unending_loops$
 unending-loop-forced-with-two-dashes	compiler/driver/src/target.cpp	name.remove_prefix(std::min(name.find_first_not_of('-'), name.size()));	name.remove_prefix(std::min<std::size_t>(1, name.size()));	^negative_unending_loops$
 unending-loop-forced-attribute	compiler/driver/src/target.cpp	if (name.starts_with("force-attribute") || name.starts_with("forceattrs-csv-path"))	if (name.starts_with("forceattrs-csv-path"))	^negative_unending_loops$
@@ -721,7 +720,7 @@ unsafe-operator-object-rebinds	clang/src/unsafe.cpp	if (as_operator && rooted_in
 unsafe-operator-arguments-follow-object	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = static_operator_form(root, callee) ? 1 : 0;	^negative_unsafe_boundary$
 unsafe-cast-place-rooted	clang/src/unsafe.cpp	return (is_cast(kind) || comma) && rooted_in(operands.back(), declaration, depth + 1);	return comma && rooted_in(operands.back(), declaration, depth + 1);	^negative_unsafe_boundary$
 unsafe-chosen-place-rooted	clang/src/unsafe.cpp	if (kind == CXCursor_ConditionalOperator) {	if (false) {	^negative_unsafe_boundary$
-unsafe-range-elements-rebound	clang/src/unsafe.cpp	if (kind == CXCursor_CXXForRangeStmt &&	if (false &&	^negative_unsafe_boundary$
+unsafe-range-elements-rebound	clang/src/unsafe.cpp	// The elements a range `for` names by reference are those of its range.	if (kind == CXCursor_CXXForRangeStmt) return false;	^negative_unsafe_boundary$
 unsafe-decomposition-rebinds	clang/src/unsafe.cpp	if ((kind == CXCursor_VarDecl || is_decomposition(root)) && writable(root)) {	if (kind == CXCursor_VarDecl && writable(root)) {	^negative_unsafe_boundary$
 unsafe-const-binding-cast-away	clang/src/unsafe.cpp	return source::may_write(passing) || (casting && source::aliases_storage(passing));	return source::may_write(passing);	^negative_unsafe_boundary$
 unsafe-const-argument-opaque	clang/src/unsafe.cpp	const bool opaque = writes_unsafely(effects, callee);	const bool opaque = false;	^negative_unsafe_boundary$
@@ -1151,7 +1150,7 @@ file-length-limit	cmake/ci/CheckFileLength.cmake	if(lines GREATER CPPL_FILELENGT
 version-reports-verifier-digest	compiler/driver/src/version.cpp	verifier.bytes = kVerifierSemanticsDigest;	verifier.bytes = {};	^integration_release_metadata$
 version-reports-semantics	compiler/driver/src/version.cpp	line("Verification semantics:", obligations::kVerificationSemanticsVersion);	line("Verification semantics:", "cppl-verification-0");	^integration_release_metadata$
 xtu-report-escapes-recorded-text	compiler/artifact/src/interface.cpp	if (byte >= 0x20U && byte <= 0x7EU && byte != '%') {	if (true) {	^unit_interface_test$|^negative_cross_tu$
-xtu-format-version	compiler/artifact/include/cppl/artifact/interface.hpp	inline constexpr std::uint32_t kFormatVersion = 5;	inline constexpr std::uint32_t kFormatVersion = 4;	^unit_interface_test$|^negative_cross_tu$
+xtu-format-version	compiler/artifact/include/cppl/artifact/interface.hpp	inline constexpr std::uint32_t kFormatVersion = 6;	inline constexpr std::uint32_t kFormatVersion = 5;	^unit_interface_test$|^negative_cross_tu$
 xtu-refusal-escapes-source	compiler/driver/src/interface_io.cpp	const std::string shown = artifact::displayed(file.path);	const std::string shown = file.path;	^negative_cross_tu$
 xtu-refusal-escapes-unit	compiler/driver/src/interface_io.cpp	"rebuild '" + artifact::displayed(recorded->unit) +	"rebuild '" + recorded->unit +	^negative_cross_tu$
 xtu-refusal-escapes-conflict	compiler/driver/src/interface_io.cpp	"' record different contracts for '" + artifact::displayed(entry.name) + "'",	"' record different contracts for '" + entry.name + "'",	^negative_cross_tu$
@@ -1196,15 +1195,15 @@ virtual-callee-of-the-call	clang/src/dispatch.cpp	clang_equalCursors(clang_getCu
 virtual-callee-names-class	clang/src/dispatch.cpp	clang_Cursor_isDynamicCall(named) == 0;	true;	^negative_virtual_functions$
 third-party-override	clang/src/dispatch.cpp	const bool program = (templated || destroys) && !implementation_entity(cursor);	const bool program = (templated || destroys) && clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) == 0;	^negative_third_party_headers$
 third-party-tuple-size	clang/src/decompositions.cpp	!implementation_entity(cursor)) {	clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) == 0) {	^negative_third_party_headers$
-third-party-destruction	clang/src/library_destruction.cpp	return declared_in_std(written) && implementation_entity(written);	return declared_in_std(written) && clang_Location_isInSystemHeader(clang_getCursorLocation(written)) != 0;	^negative_third_party_headers$
+third-party-destruction	clang/src/types.cpp	in_std(primary) && library_entity(declaration);	in_std(primary) && clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) != 0;	^negative_third_party_headers$
 third-party-candidates	clang/src/proof_instantiation.cpp	if (clang_isDeclaration(kind) == 0 || implementation_entity(cursor)) {	if (clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) != 0) {	^negative_third_party_headers$
 third-party-partial-specialization	clang/src/proof_instantiation_hazards.cpp	if (!partially_specialized_.contains(key)) {	if (true || !partially_specialized_.contains(key)) {	^negative_third_party_headers$
-third-party-effects	clang/src/effect_calls.cpp	if (implementation_entity(callee)) {	if (clang_Location_isInSystemHeader(clang_getCursorLocation(callee)) != 0) {	^negative_third_party_headers$
+third-party-effects	clang/src/effect_calls.cpp	if (implementation_entity(callee) || entry_marker(callee)) {	if (clang_Location_isInSystemHeader(clang_getCursorLocation(callee)) != 0 || entry_marker(callee)) {	^negative_third_party_headers$
 implementation-any-namespace	clang/src/implementation_entities.cpp	return in_namespace ? implementation_namespace(outermost) : reserved_name(outermost);	return in_namespace || reserved_name(outermost);	^negative_third_party_headers$
 implementation-global-scope	clang/src/implementation_entities.cpp	return in_namespace ? implementation_namespace(outermost) : reserved_name(outermost);	return !in_namespace || implementation_namespace(outermost);	^negative_third_party_headers$
 implementation-specialized-for	clang/src/implementation_entities.cpp	if (!names_implementation_alone(identity, function && !member)) {	if (false && !names_implementation_alone(identity, function && !member)) {	^negative_third_party_headers$
 implementation-parameter-names	clang/src/implementation_entities.cpp	reserved_name(take(clang_getCursorSpelling(child)));	true;	^negative_third_party_headers$
-implementation-instantiated-from	clang/src/implementation_entities.cpp	return implementation_entity(pattern);	return true;	^negative_third_party_headers$
+implementation-instantiated-from	clang/src/implementation_entities.cpp	return implementation_entity(definition_of(pattern));	return true;	^negative_third_party_headers$
 implementation-friend-of	clang/src/implementation_entities.cpp	scope = declares_class(inside) ? inside : clang_getCursorSemanticParent(scope);	scope = declares_class(inside) && false ? inside : clang_getCursorSemanticParent(scope);	^negative_third_party_headers$
 virtual-operator-boundary	clang/src/runtime_domain.cpp	if (detail::dispatched_dynamically(cursor, target))	if (clang_Cursor_isDynamicCall(cursor) != 0)	^e2e_trust_report_json$
 override-unverified-refused	compiler/elaboration/src/elaborate.cpp	if (verified_symbols.contains(override.usr)) {	if (true || verified_symbols.contains(override.usr)) {	^negative_virtual_functions$
@@ -2822,9 +2821,9 @@ float-bridge-option-harmless	compiler/driver/src/floating_target.cpp	} else if (
 float-bridge-fast-math-macro	compiler/driver/src/floating_target.cpp	if (defined_value(dump, "__FAST_MATH__").has_value()) {	if (false && defined_value(dump, "__FAST_MATH__").has_value()) {	^negative_floating_values$
 float-bridge-expected-macros	compiler/driver/src/floating_target.cpp	if (!value.has_value() || *value != expected.value) {	if (false && (!value.has_value() || *value != expected.value)) {	^negative_floating_values$
 float-bridge-x87	compiler/driver/src/floating_target.cpp	    if (x86 &&	    if (false && x86 &&	^negative_floating_values$
-float-bridge-configuration-file	compiler/driver/src/floating_target.cpp	    if (!configuration_files.empty()) {	    if (false && !configuration_files.empty()) {	^negative_floating_values$
-float-bridge-pragma-words	compiler/driver/src/floating_target.cpp	if (floating_pragma_words(words(text))) {	if (false && floating_pragma_words(words(text))) {	^negative_floating_values$
-float-bridge-pragma-gate	compiler/driver/src/pipeline.cpp	    if (parse_request.floating.modeled) {	    if (false && parse_request.floating.modeled) {	^negative_floating_values$
+float-bridge-configuration-file	compiler/driver/src/floating_target.cpp	options.insert(options.end(), held->begin(), held->end());	(void)held;	^negative_floating_values$
+float-bridge-pragma-words	compiler/driver/src/floating_target.cpp	if (floating_pragma_words(words(text, " \t()"))) {	if (false && floating_pragma_words(words(text, " \t()"))) {	^negative_floating_values$
+float-bridge-pragma-gate	compiler/driver/src/pipeline.cpp	parse_request.floating = under_pragmas(target->floating, initial_projection.analysis);	parse_request.floating = target->floating;	^negative_floating_values$
 float-bridge-type-gate	clang/src/types.cpp	if (!floating_target().modeled) {	if (false && !floating_target().modeled) {	^negative_floating_values$
 float-bridge-claim-floating	compiler/obligations/src/contracts_build.cpp	plan.floating = mentions_floating(function);	plan.floating = false;	^e2e_floating_values$
 float-bridge-claim-through-call	compiler/obligations/src/trust.cpp	if (callee != index && floating[callee].has_value() && !floating[index].has_value()) {	if (false && callee != index && floating[callee].has_value() && !floating[index].has_value()) {	^e2e_floating_values$
@@ -2862,7 +2861,7 @@ float-bridge-bounds-negative-divisor	compiler/automation/src/float_bounds.cpp	va
 float-bridge-bounds-premise-side	compiler/automation/src/float_bounds.cpp	stated->arguments[below ? 1 : 0] != path.end) {	stated->arguments[below ? 0 : 1] != path.end) {	^e2e_floating_values$
 float-bridge-bounds-refine	compiler/automation/src/float_bounds.cpp	return premised(term, type, through_operands(term, type));	return through_operands(term, type).or_else([&] { return premised(term, type, std::nullopt); });	^e2e_floating_values$
 float-bridge-bounds-sign	compiler/automation/src/float_bounds.cpp	if (holds_le(origin, bounded.lower, type)) {	if (holds_le(bounded.lower, origin, type)) {	^e2e_floating_values$
-stdlib-optional-receiver	clang/src/sum_recognition.cpp	if (sum_kind(type) == K::Optional &&	if (false && sum_kind(type) == K::Optional &&	^e2e_standard_library$
+stdlib-optional-receiver	clang/src/sum_recognition.cpp	if (sum_kind(type) == K::Optional) {	if (false && sum_kind(type) == K::Optional) {	^e2e_standard_library$
 stdlib-native-width	compiler/obligations/src/computed_library.cpp	Term answer = Term::literal(out, run ? bits.width : 0);	Term answer = Term::literal(out, run ? bits.width : 1);	^e2e_standard_library$
 stdlib-signed-order	compiler/obligations/src/computed_library.cpp	return compare(PrimOp::Less);	return compare(PrimOp::Greater);	^e2e_standard_library$
 stdlib-unordered	compiler/obligations/src/computed_library.cpp	return compare(FloatOp::FUnord);	return compare(FloatOp::FEq);	^e2e_standard_library$
@@ -2999,7 +2998,7 @@ bind-response-file	compiler/driver/src/link_binding.cpp	if (argument.starts_with
 bind-forwarded-option	compiler/driver/src/link_binding.cpp	if (const auto unsupported = unsupported_linker_argument(options)) {	if (const auto unsupported = unsupported_linker_argument(options); unsupported && options.arguments.empty()) {	^negative_one_step_link$
 bind-link-script	compiler/driver/src/link_binding.cpp	option.starts_with("-T") || option.starts_with("-Xarch_")	option.starts_with("-Xarch_")	^negative_link_binding$
 bind-weak-replacement	compiler/driver/src/link_binding.cpp	(*inputs)[*input].checked = true;	(*inputs)[*input].checked = false;	^negative_link_binding$
-bind-weak-compiled	compiler/driver/src/link_binding.cpp	std::move(*defined), own != compiled.end(),	std::move(*defined), false,	^negative_one_step_link$
+bind-weak-compiled	compiler/driver/src/link_binding.cpp	own != compiled.end(),	false,	^negative_one_step_link$
 bind-strong-only-recorded	compiler/driver/src/link_binding.cpp	if (found == defined->end() || found->second != Definition::Strong) {	if (found == defined->end()) {	^e2e_link_binding$|^negative_link_binding_formats$
 bind-strong-is-text	compiler/driver/src/native_files.cpp	symbol->type == 'T' ? Definition::Strong : Definition::Replaceable	Definition::Strong	^negative_link_binding_formats$
 bind-emit-needs-object	compiler/driver/src/link_binding.cpp	if (argument == "-S" || argument == "-fsyntax-only") {	if (false) {	^negative_link_binding$
@@ -3200,7 +3199,7 @@ msp-constant-evaluation	clang/src/constant_values.cpp	return value && value == r
 constant-index-read	clang/src/constant_values.cpp	return value && value == refinement_indices::constant(expression) ? value : std::nullopt;	return false && value && value == refinement_indices::constant(expression) ? value : std::nullopt;	^e2e_constant_indices$
 constant-startup-order	clang/src/constants.cpp	if (!initialized_before(named)) {	if (false && !initialized_before(named)) {	^(negative_global_constants|negative_static_storage)$
 constant-initializer-validation	clang/src/constants.cpp	if (const std::optional<std::string> refused = refusal(initializer, remaining, 0)) {	if (const std::optional<std::string> refused = refusal(initializer, remaining, 0); false && refused) {	^(negative_global_constants|negative_static_storage)$
-numeric-limits-identity	clang/src/numeric_functions.cpp	in_std(clang_getCanonicalCursor(primary));	(true || in_std(clang_getCanonicalCursor(primary)));	^(e2e_computed_constants|negative_numeric_functions)$
+numeric-limits-identity	clang/src/numeric_functions.cpp	in_std(clang_getCanonicalCursor(primary)) && library_entity(function);	true;	^(e2e_computed_constants|negative_numeric_functions|negative_own_specializations)$
 numeric-classification-identity	clang/src/numeric_functions.cpp	if (standard && floating(taken) && returned.kind == CXType_Bool) {	if (floating(taken) && returned.kind == CXType_Bool) {	^negative_numeric_functions$
 numeric-magnitude-clause	clang/src/numeric_functions.cpp	if (call.model == K::Magnitude && !floating(call.type)) {	if (false && call.model == K::Magnitude && !floating(call.type)) {	^negative_numeric_functions$
 numeric-ordered-clause	clang/src/numeric_functions.cpp	if (floating(call.type) && (call.model == K::Clamp || call.model == K::Min || call.model == K::Max)) {	if (false && floating(call.type) && (call.model == K::Clamp || call.model == K::Min || call.model == K::Max)) {	^negative_numeric_functions$
@@ -4131,7 +4130,7 @@ REPLAY
 
 # These carry embedded newlines, so they are held separately rather than being
 # squeezed onto one line above.
-multiline_names=(forall-recursive-evidence implication-recursive-evidence
+multiline_names=(unending-loop-job-unread forall-recursive-evidence implication-recursive-evidence
                  implication-premise-evidence transport-equality-evidence
                  transport-recursive-evidence conditional-false-arm
                  arithmetic-fact-evidence callee-body-linkage
@@ -4143,6 +4142,7 @@ multiline_names=(forall-recursive-evidence implication-recursive-evidence
 
 multiline_file() {
     case "$1" in
+        unending-loop-job-unread) echo "compiler/driver/src/target.cpp" ;;
         callee-body-linkage|call-precondition-gate) echo "compiler/automation/src/composition.cpp" ;;
         receiver-caller-storage) echo "clang/src/body_entry.cpp" ;;
         constructor-declaration-order) echo "clang/src/construction_steps.cpp" ;;
@@ -4156,6 +4156,7 @@ multiline_file() {
 
 multiline_tests() {
     case "$1" in
+        unending-loop-job-unread) echo '^negative_unending_loops$' ;;
         callee-body-linkage) echo '^unit_contracts_test$' ;;
         receiver-caller-storage) echo '^negative_verified_methods$' ;;
         constructor-declaration-order) echo '^e2e_constructors$|^negative_constructors$' ;;
@@ -4188,6 +4189,10 @@ equivalent_justification() {
 
 multiline_before() {
     case "$1" in
+        unending-loop-job-unread)
+            printf '%s' "if (asked.empty())
+        return std::unexpected(\"the Clang driver '\" + clang +
+                               \"' could not be asked whether it takes the loops of the program to end\");" ;;
         forall-recursive-evidence)
             printf '%s' '*elimination->evidence,
                                         limits, depth + 1);
@@ -4256,6 +4261,8 @@ multiline_before() {
 
 multiline_after() {
     case "$1" in
+        unending-loop-job-unread)
+            printf '%s' 'if (asked.empty()) return std::nullopt;' ;;
         conditional-false-arm)
             printf '%s' '(void)check_under(context, locals, assumptions, false_goal, *branch->false_case, limits, depth + 1); return {};' ;;
         call-precondition-gate)
