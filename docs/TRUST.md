@@ -3644,6 +3644,18 @@ zero. The original argument expressions keep their evaluation obligations.
 Constant evaluation alone gives no proof. The claim retains the
 `std::gcd` dependency, including across translation units.
 
+The `std::swap` and `std::exchange` summaries in TCB-LIB-015 apply
+to resolved library instantiations on one nonvolatile standard signed
+or unsigned integer type. They assume the two assignments specified by
+[utility.swap] or the assignment and return specified by [utility.exchange].
+The bridge retains each written argument's entry value as a proof
+operand. Each call owes equality of those operands with the original
+values before any write. The ordinary call effects give each destination
+its new version, sharing it when both designate one place, invalidating
+possible aliases and charging refinements at the new values. The second
+argument of `exchange` supplies its entry value even when it names the
+destination. Neither summary proves arbitrary user-defined move operations.
+
 The numeric summaries extend TCB-LIB-015 to the overloads recognized in
 `clang/src/numeric_functions.cpp`. `compiler/obligations/src/numeric_library.cpp`
 states classification by `isnan`, `isinf` and `isfinite` using the floating

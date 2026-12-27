@@ -92,6 +92,8 @@ enum class RepresentationKind : std::uint8_t {
     ByteSwap,
     BitCeil,
     Gcd,
+    Exchange,
+    Swap,
 };
 
 // Whether a representation is one of the modeled standard sequences whose
@@ -211,6 +213,7 @@ enum class LibraryOperation : std::uint8_t {
     IsFinite,
     Magnitude, // a number without its sign, owing that the type holds it
     ComputeValue,
+    Transfer,
 };
 
 constexpr std::string_view describe(LibraryOperation operation) {
@@ -271,6 +274,8 @@ constexpr std::string_view describe(LibraryOperation operation) {
             return "abs";
         case LibraryOperation::ComputeValue:
             return "compute";
+        case LibraryOperation::Transfer:
+            return "transfer";
     }
     return "operation";
 }
@@ -382,6 +387,10 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
             return "std::bit_ceil";
         case RepresentationKind::Gcd:
             return "std::gcd";
+        case RepresentationKind::Exchange:
+            return "std::exchange";
+        case RepresentationKind::Swap:
+            return "std::swap";
         case RepresentationKind::Popcount:
             return "std::popcount";
         case RepresentationKind::CountlZero:

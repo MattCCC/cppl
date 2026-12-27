@@ -8,6 +8,7 @@
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
 #include "expressions.hpp"
+#include "library_functions.hpp"
 #include "lowering.hpp"
 #include "out_parameters.hpp"
 #include "places.hpp"
@@ -296,7 +297,9 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     if (!begin_unordered(cursor, cursor, state) || !form_places(cursor, state)) {
         return std::nullopt;
     }
-    Expr value = runtime_value(build_expression(cursor, signature, state, 0, true), signature.clause);
+    auto transfer = scalar_transfer(cursor, signature, state);
+    Expr value = runtime_value(transfer ? std::move(*transfer) : build_expression(cursor, signature, state, 0, true),
+                               signature.clause);
     if (last && !end_unordered(state)) {
         return std::nullopt;
     }
@@ -475,6 +478,10 @@ std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Loca
         }
     }
     for (std::size_t index = 0; index < params.size(); ++index) {
+        // For scalar std::exchange, the forwarding reference supplies a
+        // value. Its referent is not a second destination of the call.
+        if (index == 1 && call->library && call->library->container == source::RepresentationKind::Exchange)
+            continue;
         const source::ParameterPassing passing = passing_at(callee, params[index]);
         if (!source::aliases_storage(passing))
             continue;

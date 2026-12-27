@@ -245,6 +245,14 @@ not call any of the four, because their reports do not name a library model
 refused for all four are a reference bound to the result and the overload
 taking a comparison. The midpoint model excludes pointers.
 
+In a body, a direct `std::swap(x, y)` exchanges two named integer
+objects. A direct `std::exchange(x, y)` stores the value of `y` in
+`x` and returns the previous value of `x`. The replacement can also
+be an integer literal. The arguments must have the same nonvolatile
+standard signed or unsigned integer type. The verifier checks the
+entry values before applying the library model and reports each
+dependency, including in an importing unit.
+
 A body can also use `std::gcd` on two values of the same standard signed
 or unsigned integer type when Clang can evaluate both operands or the
 second operand is a constant zero. The bridge checks the resolved library

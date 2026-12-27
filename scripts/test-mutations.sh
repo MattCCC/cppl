@@ -2960,6 +2960,13 @@ stdlib-gcd-magnitude	compiler/obligations/src/library.cpp	position >= 2 || type.
 stdlib-gcd-minimum	compiler/obligations/src/library.cpp	std::size_t input = 0; input < 2	std::size_t input = 1; input < 2	^negative_standard_library$
 stdlib-gcd-remainder	clang/src/library_predicates.cpp	static_cast<std::int64_t>(remainder), cursor	std::int64_t{0}, cursor	^e2e_standard_library$
 stdlib-gcd-termination	compiler/obligations/src/library.cpp	summary.preconditions.push_back(SummaryTerms::compare(PrimOp::Equal, type, pre.variable(count - 1), zero));	static_cast<void>(zero);	^e2e_standard_library$
+stdlib-swap-left	compiler/obligations/src/library.cpp	same_value(0, swap ? 3 : 1)	same_value(0, swap ? 2 : 1)	^negative_standard_library$
+stdlib-swap-right	compiler/obligations/src/library.cpp	same_value(swap ? 1 : count, 2)	same_value(swap ? 1 : count, swap ? 3 : 2)	^negative_standard_library$
+stdlib-exchange-old	compiler/obligations/src/library.cpp	same_value(swap ? 1 : count, 2)	same_value(swap ? 1 : count, swap ? 2 : 1)	^negative_standard_library$
+stdlib-exchange-place	compiler/obligations/src/library.cpp	same_value(0, swap ? 3 : 1)	same_value(0, swap ? 3 : 2)	^negative_standard_library$
+stdlib-transfer-entry	compiler/obligations/src/library.cpp	pre.variable(index), pre.variable(index + 2)	pre.variable(index), pre.variable(1 - index)	^e2e_standard_library$
+vir-archive-transfer	vir/src/archive.cpp	return op <= source::LibraryOperation::Transfer;	return op <= source::LibraryOperation::ComputeValue;	^unit_vir_archive_test$
+stdlib-transfer-provenance	clang/src/sum_types.cpp	call->library->operation == source::LibraryOperation::Transfer	call->library->operation == source::LibraryOperation::ComputeValue	^e2e_standard_library$
 stdlib-bytes-reverse	compiler/obligations/src/computed_library.cpp	const auto base = Term::literal(bits, 256);	const auto base = Term::literal(bits, 128);	^scenario_arithmetic_rotations$
 stdlib-ceil-domain	compiler/obligations/src/library.cpp	SummaryTerms::compare(kernel::PrimOp::LessEqual, bits, pre.variable(0), greatest)	SummaryTerms::compare(kernel::PrimOp::GreaterEqual, bits, pre.variable(0), greatest)	^negative_standard_library$
 stdlib-ceil-zero	compiler/obligations/src/computed_library.cpp	for (int i = bits.width - 2; i >= 0; --i)	for (int i = bits.width - 2; i > 0; --i)	^e2e_standard_library$

@@ -562,6 +562,34 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
         case Op::IsFinite:
         case Op::Magnitude:
             return refuse("it is no numeric function");
+        case Op::Transfer: {
+            // [utility.exchange] and [utility.swap]. Argument 2 holds
+            // the first entry value. A swap also retains the second
+            // entry value at 3. Only written positions change versions.
+            const auto model = call.library->container;
+            const bool swap = model == source::RepresentationKind::Swap;
+            if ((!swap && model != source::RepresentationKind::Exchange) || call.library->projection != 0 ||
+                count != (swap ? 4u : 3u) || !same(0, 1) || !same(0, 2) || !summary.parameters[0].is_integer() ||
+                !kernel::is_machine(summary.parameters[0].integer_type()) || call.effects.size() != (swap ? 2u : 1u) ||
+                call.effects[0].argument != 0 ||
+                (swap ? (!same(0, 3) || call.effects[1].argument != 1 || !site.type.is_void())
+                      : summary.result != summary.parameters[0]))
+                return refuse("scalar transfer requires matching entry values and writable places");
+            // The retained values are ordinary proof operands. Require
+            // their equality with the actuals before either write, even
+            // when reusing the summary at another call site.
+            for (std::size_t index = 0; index < call.effects.size(); ++index) {
+                summary.preconditions.push_back(SummaryTerms::compare(kernel::PrimOp::Equal,
+                                                                      summary.parameters[0].integer_type(),
+                                                                      pre.variable(index), pre.variable(index + 2)));
+            }
+            const auto same_value = [&](std::size_t lhs, std::size_t rhs) {
+                return SummaryTerms::compare(kernel::PrimOp::Equal, summary.parameters[0].integer_type(),
+                                             post.variable(lhs), post.variable(rhs));
+            };
+            summary.postcondition = both(same_value(0, swap ? 3 : 1), same_value(swap ? 1 : count, 2));
+            break;
+        }
         case Op::ComputeValue: {
             if (call.library->container == source::RepresentationKind::Gcd) {
                 if (!gcd_summary(summary))

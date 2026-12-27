@@ -122,9 +122,25 @@ CPPL_TEST(vir_archive_preserves_integer_library_models) {
     using Kind = s::RepresentationKind;
     v::Module module;
     auto& models = module.functions.emplace_back().library_models;
-    models = {Kind::RotateLeft, Kind::RotateRight, Kind::ByteSwap, Kind::BitCeil, Kind::Gcd};
+    models = {Kind::RotateLeft, Kind::RotateRight, Kind::ByteSwap, Kind::BitCeil,
+              Kind::Gcd,        Kind::Exchange,    Kind::Swap};
     const auto restored = round_trip(module);
     CPPL_CHECK_EQ(restored.functions.at(0).library_models, models);
+    auto& calls = module.functions.front().object_premises;
+    const auto word = v::Type::integer(32, false);
+    const auto x = expr(word, v::ParameterRef{0, "x"});
+    const auto y = expr(word, v::ParameterRef{1, "y"});
+    v::Call swap;
+    swap.arguments = {x, y, x, y};
+    swap.effects = {{0, 7, word}, {1, 8, word}};
+    swap.library = s::LibraryCall{Kind::Swap, s::LibraryOperation::Transfer, 0};
+    calls.push_back(expr(v::Type::void_type(), swap));
+    const auto transferred = round_trip(module);
+    CPPL_CHECK_EQ(transferred.functions.front().object_premises, calls);
+    swap.library->operation = std::bit_cast<s::LibraryOperation>(std::uint8_t{255});
+    calls.front() = expr(v::Type::void_type(), swap);
+    CPPL_CHECK(!v::serialize(module));
+    calls.clear();
     models.push_back(std::bit_cast<Kind>(std::uint8_t{255}));
     CPPL_CHECK(!v::serialize(module));
 }

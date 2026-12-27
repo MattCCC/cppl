@@ -27,6 +27,17 @@ false_result() {
     done
 }
 
+refuse "$FIXTURES/negative/integer_transfers.cpp"
+false_result not_new not_old not_first not_second possible_alias
+for name in uninitialized_swap uninitialized_exchange assumed_old; do
+    diagnostic "an operation in verified function '$name' is not shown to have defined behavior: read of an uninitialized local"
+done
+diagnostic "'other::swap'"
+diagnostic "'std::exchange' requires two nonvolatile arguments of the same integer type"
+for line in 54 60; do
+    diagnostic "integer_transfers.cpp:$line:5: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'"
+done
+
 refuse "$FIXTURES/negative/library_predicates.cpp"
 false_result signed_wrap byte_overflow zero_bit byte_width nan_order
 

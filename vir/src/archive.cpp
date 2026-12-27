@@ -57,10 +57,10 @@ bool known(source::IndexOperation op) {
     return op <= source::IndexOperation::GuardedCall && static_cast<std::uint8_t>(op) != 23;
 }
 bool known(source::LibraryOperation op) {
-    return op <= source::LibraryOperation::ComputeValue;
+    return op <= source::LibraryOperation::Transfer;
 }
 bool known(source::RepresentationKind kind) {
-    return kind <= source::RepresentationKind::Gcd;
+    return kind <= source::RepresentationKind::Swap;
 }
 bool known(source::ParameterPassing passing) {
     return passing <= source::ParameterPassing::RvalueReference;
