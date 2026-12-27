@@ -1,4 +1,4 @@
-// SPEC: COLLECTION-004, SCHEMA-085, COLLTERM-001, COLLTERM-002, COLLTERM-003 (RFC 0068)
+// SPEC: COLLECTION-004, SCHEMA-085, COLLTERM-001, COLLTERM-002, COLLTERM-003, COLLTERM-005 (RFC 0068)
 // A collection construction that is a value. Where nothing observes it, as
 // an argument of a function or a Law, a stored element, the arm of a choice
 // or the body of a definition or a function literal, a construction or a
@@ -134,6 +134,11 @@ N Encode::collection_value(const N& value, const Node& n) const {
           "a collection construction that is a value here reads no constructed collection: state the comparison "
           "that holds that read, or name the read by a parameter (COLLECTION-001)");
     return term_of(*this, value, {slots.size(), guards.size()}, n);
+}
+
+N Encode::segment_read(const N& value, const N& at, std::size_t guard, const Node& n) const {
+    const artifact::TermScope scope{slots.size() + 1, guard};
+    return built(artifact::read_single_segment(term_of(*this, value, scope, n), at, scope), n);
 }
 
 N Encode::expr(const Node& n, const N& expected) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-076 SCHEMA-085 SCHEMA-070 SCHEMA-094 CXXTYPE-015 CXXTYPE-016
+# SPEC: SCHEMA-076 SCHEMA-085 SCHEMA-070 SCHEMA-094 CXXTYPE-015 CXXTYPE-016 COLLTERM-004 COLLTERM-005
 # Check the sequence Laws at an arbitrary element type. Recheck their
 # evidence and erase the proofs. Clients invoke the Laws by name.
 set -euo pipefail
@@ -70,6 +70,24 @@ law client_last_segment(@Type T, @Seq<T> a, @Seq<T> b, @Seq<T> c)
 {
     exact concat_associative(T, a, b, reverse(c));
 }
+law client_mirrored_write(@Type T, @Seq<T> a, @Seq<T> b, @Seq<T> c, @N i, T v)
+    proves (concat(concat(reverse(update(a, i, v)), b), c) ==
+            concat(reverse(update(a, i, v)), concat(b, c)))
+{
+    exact concat_associative(T, reverse(update(a, i, v)), b, c);
+}
+law client_write_mirrored(@Type T, @Seq<T> a, @Seq<T> b, @Seq<T> c, @N i, T v)
+    proves (concat(concat(a, update(reverse(b), i, v)), c) ==
+            concat(a, concat(update(reverse(b), i, v), c)))
+{
+    exact concat_associative(T, a, update(reverse(b), i, v), c);
+}
+law client_mapped_segment(@Type T, @Seq<T> a, @Seq<T> b, @Seq<T> c, @Fn<T, T> f, @N i, T v)
+    proves (concat(concat(a, b), transform(update(c, i, v), f)) ==
+            concat(a, concat(b, transform(update(c, i, v), f))))
+{
+    exact concat_associative(T, a, b, transform(update(c, i, v), f));
+}
 law client_slice(@Type T, @Seq<T> a, @N lo, @N hi)
     expects (l : lo <= hi, u : hi <= size(a))
     proves (lo + size(slice(a, lo, hi)) == hi)
@@ -89,11 +107,12 @@ CPP
 grep -Eq '^Laws trusted: +0$' client.report
 "$recheck" client.ev > client.log
 for name in client_reverse_twice client_reverse_named client_concat client_reverse_concat client_slice client_composition \
-    client_first_segment client_middle_segment client_last_segment; do
+    client_first_segment client_middle_segment client_last_segment client_mirrored_write client_write_mirrored \
+    client_mapped_segment; do
     grep -Fq "law proposition $((${#name})):$name " client.ev
 done
 proven=$(grep -Eo '^Laws proven: +[0-9]+' client.report | grep -Eo '[0-9]+$')
-[[ $proven -eq $((total + 9)) ]]
+[[ $proven -eq $((total + 12)) ]]
 grep -Fq "$proven proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected" client.log
 status=0
 ./client || status=$?
@@ -121,6 +140,12 @@ refuse unmirrored "instantiated result differs from the requested goal"
 sed 's/exact concat_associative(T, a, update(b, i, v), c)/exact concat_associative(T, a, update(b, i + @N(1), v), c)/' \
     client.cpp > other_index.cpp
 refuse other_index "instantiated result differs from the requested goal"
+sed 's/exact concat_associative(T, reverse(update(a, i, v)), b, c)/exact concat_associative(T, update(reverse(a), i, v), b, c)/' \
+    client.cpp > other_order.cpp
+refuse other_order "instantiated result differs from the requested goal"
+sed 's/exact concat_associative(T, a, b, transform(update(c, i, v), f))/exact concat_associative(T, a, b, transform(update(b, i, v), f))/' \
+    client.cpp > other_source.cpp
+refuse other_source "instantiated result differs from the requested goal"
 
 # SCHEMA-094. The congruent scalar reading compares two reads of one sequence
 # by their indices, so the involution holds without its written index

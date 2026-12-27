@@ -3840,8 +3840,10 @@ typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain =
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
 construction-witness-encloses	compiler/driver/src/math_constructions.cpp	const bool inner_guard = witness.tag == "guard_witness" && witness.slot >= base;	const bool inner_guard = false && witness.slot >= base;	^e2e_collection_constructions$
 construction-concat-second-guard	compiler/driver/src/math_constructions.cpp	index(d), length(d)), guard_witness(base + 2));	index(d), length(d)), guard_witness(base + 1));	^e2e_collection_constructions$
-construction-segment-reverse	compiler/driver/src/math_constructions.cpp	guard_witness(base + depth));	guard_witness(base));	^e2e_math_sequence_algebra$
-construction-segment-update	compiler/driver/src/math_constructions.cpp	binary("eq", at, operand.parts[1])	binary("eq", at, at)	^e2e_math_sequence_algebra$
+construction-segment-reverse	compiler/driver/src/math_constructions.cpp	source->tag == "reverse" || source->tag == "update"	source->tag == "update"	^e2e_math_sequence_algebra$
+construction-segment-update	compiler/driver/src/math_constructions.cpp	source->tag == "update" || source->tag == "transform"	source->tag == "transform"	^e2e_math_sequence_algebra$
+construction-segment-guard	compiler/driver/src/math_constructions.cpp	return segment_read(operand, at, within.slot, n);	return segment_read(operand, at, base, n);	^e2e_math_sequence_algebra$
+construction-segment-size	compiler/artifact/src/evidence_schema.cpp	substitution.lengths.emplace(index, detail::sequence_total(value));	substitution.lengths.emplace(index, N{"nat_lit"});	^e2e_math_sequence_algebra$
 construction-extensional-sizes	compiler/driver/src/math_constructions.cpp	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_b, n)), from, n);	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_a, n)), from, n);	^e2e_collection_constructions$
 construction-difference-negates	compiler/driver/src/math_constructions.cpp	second = negated(second);	(void)0;	^e2e_collection_constructions$
 construction-put-member	compiler/driver/src/math_constructions.cpp	if (tag == "insert" || tag == "put") {	if (tag == "insert") {	^e2e_collection_constructions$
