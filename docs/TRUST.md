@@ -3843,6 +3843,17 @@ allocation to a distinct place. Placement requires the standard global
 overload, a complete automatic scalar of the same type and an initializer
 independent of the expired object. The replacement gets a new version.
 
+For VERIFIED-037 and VERIFIED-038 the same confinement check also admits
+direct local addresses and copies of them in straight-line scalar blocks.
+The address must name a live initialized automatic integer or boolean of
+the exact unqualified type. Qualification may add const. Each handle is
+fixed at initialization. Its only uses are a direct dereference or the
+initializer of another such handle. The scan excludes calls, volatile
+accesses, pointer arithmetic, rebinding, escaping handles and lifetime
+replacement. The bridge resolves each dereference to the original local
+place before reading or writing its current version. These bindings
+convey no allocation ownership or capability to another function.
+
 For CONSTRUCT-082 through CONSTRUCT-084, `coroutines.cpp` relies on Clang's
 transformed body and on the standard semantics of `std::suspend_never`
 and `std::coroutine_handle<>`. It checks trivial frame copies, stateless

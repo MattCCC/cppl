@@ -375,8 +375,8 @@ std::optional<std::size_t> tracked_place(CXCursor cursor, const Locals& locals, 
         return find_local(locals, declaration, access->path, &terms);
     }
     if (access->path.empty() && clang_getCursorKind(cursor) == CXCursor_UnaryOperator) {
-        if (const auto allocation = bridge::owned_scalar(locals, declaration))
-            return allocation;
+        if (const auto target = bridge::local_scalar_target(locals, declaration))
+            return target;
     }
     // A dereference entry records the pointer it came from, so it is found by
     // matching that pointer's declaration rather than by looking the pointer up

@@ -244,15 +244,19 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
         return find_local(state, declaration, access->path);
     }
     if (scalar_lifetimes && access->path.empty() && clang_getCursorKind(cursor) == CXCursor_UnaryOperator) {
-        if (const auto allocation = bridge::owned_scalar(state, declaration))
-            return allocation;
-        rejection = "a scalar dereference requires a live allocation (SPEC.md CONSTRUCT-076)";
+        if (const auto target = bridge::local_scalar_target(state, declaration)) {
+            if (required == Capability::Kind::Writable &&
+                (clang_isConstQualifiedType(clang_getPointeeType(clang_getCursorType(declaration))) ||
+                 clang_isConstQualifiedType(clang_getCursorType(state[*target].declaration))))
+                return reject("writing through a pointer requires mutable storage (SPEC.md VERIFIED-038)");
+            return target;
+        }
+        rejection = "a scalar dereference requires a live target (SPEC.md VERIFIED-038)";
         return std::nullopt;
     }
     const std::string spelled = take(clang_getCursorSpelling(declaration));
-    // The pointer must be a parameter the contract can name, because a
-    // capability is stated about a parameter. A pointer that is a local has
-    // no stated capability and no way to earn one yet, so it fails closed.
+    // Outside the closed scalar fragment above a pointer must be a
+    // parameter the contract can name. No other local gets a grant.
     //
     // The pointer's own storage need not be tracked: what is tracked is the
     // pointee place. A pointer parameter is not a modeled value here, and a

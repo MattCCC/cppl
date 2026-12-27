@@ -100,9 +100,9 @@ bool standard_placement(CXCursor creation) {
     return complete && search.found;
 }
 
-// Only direct dereferences of the current handle can read its storage.
-// In particular no expression can store, copy, return or pass the address.
-bool scalar_expression(CXCursor cursor, CXCursor live, CXCursor expired, unsigned depth = 0) {
+// Only direct dereferences read the current allocation or a confined
+// local address. No expression here can store, return or pass an address.
+bool scalar_expression(CXCursor cursor, CXCursor live, CXCursor expired, unsigned depth = 0, bool local = false) {
     if (depth >= kMaxExpressionDepth)
         return false;
     const auto kind = clang_getCursorKind(cursor);
@@ -120,10 +120,16 @@ bool scalar_expression(CXCursor cursor, CXCursor live, CXCursor expired, unsigne
     const auto parts = children_of(cursor);
     if (kind == CXCursor_UnaryOperator) {
         switch (clang_getCursorUnaryOperatorKind(cursor)) {
-            case CXUnaryOperator_Deref:
-                return !clang_Cursor_isNull(live) && parts.size() == 1 &&
-                       clang_getCursorKind(strip_parens(parts.front())) == CXCursor_DeclRefExpr &&
-                       clang_equalCursors(clang_getCursorReferenced(strip_parens(parts.front())), live);
+            case CXUnaryOperator_Deref: {
+                if (parts.size() != 1 || clang_getCursorKind(strip_parens(parts.front())) != CXCursor_DeclRefExpr)
+                    return false;
+                const auto handle = clang_getCursorReferenced(strip_parens(parts.front()));
+                if (local)
+                    return clang_getCursorKind(handle) == CXCursor_VarDecl &&
+                           !clang_Cursor_hasVarDeclGlobalStorage(handle) &&
+                           clang_getCursorType(handle).kind == CXType_Pointer;
+                return !clang_Cursor_isNull(live) && clang_equalCursors(handle, live);
+            }
             case CXUnaryOperator_Plus:
             case CXUnaryOperator_Minus:
             case CXUnaryOperator_Not:
@@ -135,8 +141,80 @@ bool scalar_expression(CXCursor cursor, CXCursor live, CXCursor expired, unsigne
     }
     if (kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_Assign)
         return false;
-    return !parts.empty() &&
-           std::ranges::all_of(parts, [&](CXCursor part) { return scalar_expression(part, live, expired, depth + 1); });
+    return !parts.empty() && std::ranges::all_of(parts, [&](CXCursor part) {
+        return scalar_expression(part, live, expired, depth + 1, local);
+    });
+}
+
+// VERIFIED-037, STORAGE-003. Each copy must be initialized directly
+// from a preceding local handle. Each root must be the address of an
+// automatic scalar. No assignment to a pointer is admitted.
+std::optional<CXCursor> local_source(CXCursor declaration) {
+    const auto pointer = clang_getCursorType(declaration);
+    if (pointer.kind != CXType_Pointer || clang_isVolatileQualifiedType(pointer))
+        return std::nullopt;
+    const auto target = clang_getPointeeType(pointer);
+    if (!integer(target))
+        return std::nullopt;
+    auto value = strip_parens(clang_Cursor_getVarDeclInitializer(declaration));
+    const bool address = clang_getCursorKind(value) == CXCursor_UnaryOperator &&
+                         clang_getCursorUnaryOperatorKind(value) == CXUnaryOperator_AddrOf;
+    if (address) {
+        const auto parts = children_of(value);
+        if (parts.size() != 1)
+            return std::nullopt;
+        value = strip_parens(parts.front());
+    }
+    if (clang_getCursorKind(value) != CXCursor_DeclRefExpr)
+        return std::nullopt;
+    const auto source = clang_getCursorReferenced(value);
+    const auto type = clang_getCursorType(source);
+    if (clang_getCursorKind(source) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(source) ||
+        clang_Cursor_hasAttrs(source) || clang_isVolatileQualifiedType(type) ||
+        (!address && type.kind != CXType_Pointer))
+        return std::nullopt;
+    const auto element = address ? type : clang_getPointeeType(type);
+    if (!integer(element) || (clang_isConstQualifiedType(element) && !clang_isConstQualifiedType(target)) ||
+        !clang_equalTypes(clang_getUnqualifiedType(element), clang_getUnqualifiedType(target)))
+        return std::nullopt;
+    return source;
+}
+
+bool confined_block(const std::vector<CXCursor>& statements, unsigned depth, std::size_t& budget, bool& found) {
+    if (depth >= kMaxExpressionDepth || statements.size() > budget)
+        return false;
+    budget -= statements.size();
+    const auto scalar = [](CXCursor x) {
+        return scalar_expression(x, clang_getNullCursor(), clang_getNullCursor(), 0, true);
+    };
+    for (const auto statement : statements) {
+        const auto kind = clang_getCursorKind(statement);
+        const auto parts = children_of(statement);
+        if (kind == CXCursor_CompoundStmt) {
+            if (!confined_block(parts, depth + 1, budget, found))
+                return false;
+        } else if (kind == CXCursor_DeclStmt && parts.size() == 1 &&
+                   clang_getCursorKind(parts.front()) == CXCursor_VarDecl) {
+            const auto variable = parts.front();
+            if (clang_Cursor_hasVarDeclGlobalStorage(variable) || clang_Cursor_hasAttrs(variable))
+                return false;
+            if (integer(clang_getCursorType(variable))) {
+                if (!scalar(clang_Cursor_getVarDeclInitializer(variable)))
+                    return false;
+            } else if (local_source(variable)) {
+                found = true;
+            } else {
+                return false;
+            }
+        } else if (kind == CXCursor_BinaryOperator &&
+                   clang_getCursorBinaryOperatorKind(statement) == CXBinaryOperator_Assign) {
+            if (parts.size() != 2 || !scalar(parts.front()) || !scalar(parts.back()))
+                return false;
+        } else if (kind != CXCursor_ReturnStmt || parts.size() != 1 || !scalar(parts.front())) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // A scalar initializer must explicitly supply the stored type. No default
@@ -184,13 +262,24 @@ CXCursor deleted_handle(CXCursor statement) {
 
 bool BodyLowering::closed_scalar_lifetimes(const std::vector<CXCursor>& statements) const {
     if (statements.empty() || statements.size() > kMaxTrackedLeaves ||
-        std::ranges::none_of(statements,
-                             [](CXCursor statement) {
-                                 const auto kind = clang_getCursorKind(statement);
-                                 return kind == CXCursor_CXXNewExpr || kind == CXCursor_CXXDeleteExpr;
-                             }) ||
         !std::ranges::all_of(parameters, [](CXCursor p) { return integer(clang_getCursorType(p)); }))
         return false;
+    if (std::ranges::none_of(statements, [](CXCursor statement) {
+            const auto kind = clang_getCursorKind(statement);
+            return kind == CXCursor_CXXNewExpr || kind == CXCursor_CXXDeleteExpr;
+        })) {
+        if (std::ranges::none_of(statements, [](CXCursor statement) {
+                const auto kind = clang_getCursorKind(statement);
+                if (kind != CXCursor_DeclStmt)
+                    return kind == CXCursor_CompoundStmt;
+                const auto group = children_of(statement);
+                return group.size() == 1 && clang_getCursorType(group.front()).kind == CXType_Pointer;
+            }))
+            return false;
+        bool addressed = false;
+        std::size_t budget = kMaxTrackedLeaves;
+        return confined_block(statements, 0, budget, addressed) && addressed;
+    }
     const auto none = clang_getNullCursor();
     CXCursor live = none;
     bool found = false;
@@ -241,7 +330,7 @@ bool BodyLowering::closed_scalar_lifetimes(const std::vector<CXCursor>& statemen
     return found && clang_Cursor_isNull(live);
 }
 
-std::optional<std::size_t> bridge::owned_scalar(const Locals& state, CXCursor declaration) {
+static std::optional<std::size_t> owned_scalar(const Locals& state, CXCursor declaration) {
     for (std::size_t index = 0; index < state.size(); ++index) {
         const auto& owner = state[index].owner;
         if (owner && owner->family == source::RepresentationKind::Pointer && owner->allocation == index &&
@@ -251,7 +340,35 @@ std::optional<std::size_t> bridge::owned_scalar(const Locals& state, CXCursor de
     return std::nullopt;
 }
 
+std::optional<std::size_t> bridge::local_scalar_target(const Locals& state, CXCursor declaration) {
+    if (clang_getCursorKind(declaration) == CXCursor_VarDecl &&
+        clang_getCursorType(declaration).kind == CXType_Pointer) {
+        if (const auto slot = bridge::find_binding(state, declaration)) {
+            const auto root = state[*slot].referent;
+            if (root && *root < *slot && !state[*root].destroyed && state[*root].assigned && !state[*root].external &&
+                !state[*root].referent && state[*root].path.empty())
+                return root;
+        }
+    }
+    return owned_scalar(state, declaration);
+}
+
 std::optional<Expr> BodyLowering::allocate_scalar(CXCursor declaration, const Locals& locals, const Branch& rest) {
+    if (const auto source = local_source(declaration)) {
+        const bool copy = clang_getCursorType(*source).kind == CXType_Pointer;
+        const auto root = copy ? bridge::local_scalar_target(locals, *source) : bridge::find_binding(locals, *source);
+        if (!root || locals[*root].destroyed || !locals[*root].assigned || locals[*root].external ||
+            locals[*root].referent || locals[*root].owner || !locals[*root].path.empty() ||
+            !locals[*root].type.refinements.empty() ||
+            clang_getCursorKind(locals[*root].declaration) != CXCursor_VarDecl)
+            return reject("a local address requires a live initialized scalar (SPEC.md VERIFIED-037)");
+        Locals state = locals;
+        state.push_back(Local{.declaration = declaration,
+                              .type = locals[*root].type,
+                              .referent = root,
+                              .spelling = take(clang_getCursorSpelling(declaration))});
+        return rest(state);
+    }
     const auto creation = clang_Cursor_getVarDeclInitializer(declaration);
     const auto initializer = scalar_initializer(creation, clang_getNullCursor());
     if (!initializer)
@@ -278,7 +395,7 @@ std::optional<Expr> BodyLowering::allocate_scalar(CXCursor declaration, const Lo
 std::optional<Expr> BodyLowering::lifetime_statement(CXCursor statement, const Continuation& next, const Locals& locals,
                                                      unsigned depth) {
     if (clang_getCursorKind(statement) == CXCursor_CXXDeleteExpr) {
-        const auto allocation = bridge::owned_scalar(locals, deleted_handle(statement));
+        const auto allocation = owned_scalar(locals, deleted_handle(statement));
         if (!allocation)
             return reject("delete requires the live scalar owner (SPEC.md DEFINEDBEHAVIOR-015)");
         Locals state = locals;
