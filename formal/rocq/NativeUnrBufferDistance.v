@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferSteps NativeUnrBufferDefinitions NativeUnrBufferActive
   NativeUnrBufferGuarded NativeUnrBufferUnwind NativeUnrBufferVisible
   NativeUnrBufferOrigins NativeUnrBufferWorld NativeUnrBufferDirect
-  NativeUnrBufferPermissions NativeUnrBufferCounts NativeUnrBufferStructural NativeUnrBufferWholeStore.
+  NativeUnrBufferPermissions NativeUnrBufferCounts NativeUnrBufferStructural NativeUnrBufferWholeStore NativeUnrBufferAccessTransfer.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
@@ -33,9 +33,25 @@ Context {focus : prefix_kind}.
 Variable i : invocation.
 Variable a : nat.
 
-Definition access_at (u : O.ghost * drawing) :=
+Definition client_at (u : O.ghost * drawing) :=
   exists G sigma c K s p, u = (G,(sigma,Running c K s)) /\
     client_target i G sigma c K s p /\ root p = a.
+
+(* To replay a prior candidate append, permit its granted receiver as an
+   earlier endpoint. Keep a real client violation beyond it at the same
+   address. This is an analysis of a prefix of that very violation. *)
+Definition access_at (u : O.ghost * drawing) :=
+  exists G sigma c K s p, u = (G,(sigma,Running c K s)) /\
+    (client_target i G sigma c K s p \/
+       (bad_receiver payload i a u /\ exists v, follows i u v /\ client_at v)) /\
+    root p = a.
+
+Lemma access_client : forall u, access_at u -> exists v, follows i u v /\ client_at v.
+Proof.
+  intros u (G & sigma & c & K & s & p & Eq & [Hit|[_ Tail]] & Root); [|exact Tail].
+  exists u. split; [apply rt_refl|].
+  exists G,sigma,c,K,s,p. exact (conj Eq (conj Hit Root)).
+Qed.
 
 Definition before_access (u : O.ghost * drawing) P : Prop :=
   match focus with
@@ -83,10 +99,11 @@ Proof.
     exists z. split; [eapply rt_trans; [apply rt_step; exact Edge|exact Rest]|exact End].
 Qed.
 
-Lemma distance_suffix : forall n u, distance n u -> exists z, follows i u z /\ access_at z.
+Lemma distance_suffix : forall n u, distance n u -> exists z, follows i u z /\ client_at z.
 Proof.
   intros * Reach. destruct (distance_path _ _ Reach) as (z & Walk & End).
-  exact (ex_intro _ z (conj Walk (distance_end _ End))).
+  destruct (access_client _ (distance_end _ End)) as (v & Tail & Client).
+  exists v. split; [eapply rt_trans; [exact Walk|exact Tail]|exact Client].
 Qed.
 
 Definition pending n G sigma x :=
@@ -127,13 +144,18 @@ Qed.
 
 Lemma current_access : forall G sigma c K s,
   access_at (G,(sigma,Running c K s)) ->
-  O.grant G <> Some a /\ exists p, reads_writes c p /\ root p = a.
+  (ready_command payload (memory s) c -> O.grant G <> Some a) /\
+  exists p, reads_writes c p /\ root p = a.
 Proof.
-  intros * (H & tau & cmd & J & t & p & Eq &
-    (_ & Acc & _ & _ & [Held _] & Read & _) & <-).
-  injection Eq as <- <- <- <- <-. split.
-  - exact (no_grant _ _ _ Acc (proj2 (listed_in _ _) Held)).
-  - now exists p.
+  intros * (H & tau & cmd & J & t & p & Eq & [Hit|[Bad _]] & Root).
+  - destruct Hit as (_ & Acc & _ & _ & [Held _] & Read & _).
+    injection Eq as <- <- <- <- <-. split.
+    + intros _. rewrite <- Root. exact (no_grant _ _ _ Acc (proj2 (listed_in _ _) Held)).
+    + now exists p.
+  - destruct Bad as (B & mu & q & h & L & r & v & Seen & _ & _ & [Whole _] & Addr & _ & Read & No).
+    injection Seen as <- <- -> <- <-. split.
+    + intros Ready _. exact (No (Ready _ Read)).
+    + exists q. exact (conj (conj eq_refl Whole) Addr).
 Qed.
 
 (* Record the source of a fresh address in the selected execution.
@@ -229,7 +251,7 @@ Proof.
   - intros Start i G sigma c K s p Check Ow Fit Hit.
     pose proof Hit as [Run [_ [_ [_ [[_ [_ [Bound _]]] _]]]]].
     assert (At : distance i (root p) 0 (G,(sigma,Running c K s))).
-    { exists G,sigma,c,K,s,p. exact (conj eq_refl (conj Hit eq_refl)). }
+    { exists G,sigma,c,K,s,p. exact (conj eq_refl (conj (or_introl Hit) eq_refl)). }
     destruct (distance_start i (root p) _ _ Run 0 At) as (tau & m & Path).
     eapply (Start i (root p) m _ tau).
     refine (conj Check (conj Ow (conj Fit (conj Bound (conj (LedFirst i tau) (conj _ _)))))).
@@ -244,6 +266,46 @@ Definition lift_prefix i G d := forall a z m,
   exists sigma n, @distance (FirstPrefix z) i a n
     (O.Ghost (next (store_at i)) [] [(None,O.Shared)],begun i sigma).
 
+Lemma first_endpoint : forall i addr G d, checking i -> owed i -> access_at i addr (G,d) ->
+  exists a z tau n, next (store_at i) <= a /\
+    @distance (FirstPrefix z) i a n
+      (O.Ghost (next (store_at i)) [] [(None,O.Shared)],begun i tau) /\
+    access_at i a z /\ clock_of (snd (snd z)) <= clock_of (snd d).
+Proof.
+  intros * Check Ow Hit.
+  assert (Run : led i G d).
+  { destruct Hit as (H & mu & c & K & s & p & Eq & [Target|[Bad _]] & _).
+    - injection Eq as <- ->. exact (proj1 Target).
+    - destruct Bad as (B & tau & q & h & L & t & v & Seen & Before & _).
+      injection Seen as <- ->. exact Before. }
+  assert (Start : forall mu, lift_prefix i
+    (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (begun i mu)).
+  { intros mu a z m Tail. now exists mu,m. }
+  assert (Step : forall H d F u, lift_prefix i H d -> checked_client i H d ->
+    client_clear H (snd d) -> advances i (H,d) (F,u) -> lift_prefix i F u).
+  { intros H e F u Back Ready _ Edge a z m Tail.
+    apply (Back a z (S m)). split; [exact Ready|]. now exists (F,u). }
+  destruct (receiver_before i _ Start Step _ _ Check Ow Run)
+    as [(H & mu & cmd & J & t & q & Back & _ & Target & Walk & Detail)|(_ & Clear & Back)].
+  - set (z := (H,(mu,Running cmd J t))).
+    assert (End : @distance (FirstPrefix z) i (root q) 0 z).
+    { split; [reflexivity|]. split; [|exact Detail].
+      exists H,mu,cmd,J,t,q. exact (conj eq_refl (conj (or_introl Target) eq_refl)). }
+    destruct (Back _ _ _ End) as (tau & m & Tail).
+    pose proof (O.later_bound _ _ (proj2 (suffix_later _ _ _ Check Ow Walk (proj1 Target)))) as Clock.
+    destruct Target as (_ & _ & _ & _ & [_ [_ [Bound _]]] & _).
+    exists (root q),z,tau,m. exact (conj Bound (conj Tail (conj (proj1 (proj2 End)) Clock))).
+  - pose proof Hit as (H & mu & c & K & s & p & Eq & [Target|[Bad _]] & _).
+    + injection Eq as <- ->. destruct Target as (_ & A & _ & _ & [Held _] & RW & _).
+      exact (False_rect _ (silent_outside _ _ _ _ _ Clear A RW (proj2 (listed_in _ _) Held))).
+    + destruct Bad as (B & tau & q & h & L & t & v & Seen & _ & _ & _ & _ & Bound & _).
+      injection Seen as <- ->.
+      assert (End : @distance (FirstPrefix (G,(tau,Running (Load q h) L t))) i addr 0
+        (G,(tau,Running (Load q h) L t))) by exact (conj eq_refl (conj Hit I)).
+      destruct (Back _ _ _ End) as (sigma & m & Tail).
+      exists addr,(G,(tau,Running (Load q h) L t)),sigma,m. exact (conj Bound (conj Tail (conj Hit (le_n _)))).
+Qed.
+
 Lemma first_distance : forall i G sigma c K s p, checking i -> owed i ->
   client_target i G sigma c K s p ->
   exists a z tau n, next (store_at i) <= a /\
@@ -251,24 +313,10 @@ Lemma first_distance : forall i G sigma c K s p, checking i -> owed i ->
       (O.Ghost (next (store_at i)) [] [(None,O.Shared)],begun i tau).
 Proof.
   intros * Check Ow Hit.
-  assert (Start : forall mu, lift_prefix i
-    (O.Ghost (next (store_at i)) [] [(None,O.Shared)]) (begun i mu)).
-  { intros mu a z m Tail. now exists mu,m. }
-  assert (Step : forall H d F u, lift_prefix i H d -> checked_client i H d ->
-    client_clear H (snd d) -> advances i (H,d) (F,u) -> lift_prefix i F u).
-  { intros H d F u Back Ready _ Edge a z m Tail.
-    apply (Back a z (S m)). split; [exact Ready|]. now exists (F,u). }
-  destruct (receiver_before i _ Start Step _ _ Check Ow (proj1 Hit))
-    as [(H & mu & cmd & J & t & q & Back & _ & Target & _ & Detail)|(_ & Clear & _)].
-  - set (z := (H,(mu,Running cmd J t))).
-    assert (End : @distance (FirstPrefix z) i (root q) 0 z).
-    { split; [reflexivity|]. split; [|exact Detail].
-      exists H,mu,cmd,J,t,q. exact (conj eq_refl (conj Target eq_refl)). }
-    destruct (Back _ _ _ End) as (tau & m & Tail).
-    destruct Target as (_ & _ & _ & _ & [_ [_ [Bound _]]] & _).
-    exists (root q),z,tau,m. exact (conj Bound Tail).
-  - destruct Hit as (_ & A & _ & _ & [Held _] & RW & _).
-    exact (False_rect _ (silent_outside _ _ _ _ _ Clear A RW (proj2 (listed_in _ _) Held))).
+  assert (End : access_at i (root p) (G,(sigma,Running c K s))).
+  { exists G,sigma,c,K,s,p. exact (conj eq_refl (conj (or_introl Hit) eq_refl)). }
+  destruct (first_endpoint _ _ _ _ Check Ow End) as (a & z & tau & n & Bound & Path & _).
+  exists a,z,tau,n. exact (conj Bound Path).
 Qed.
 
 Theorem stays_first_prefix {refs : reference_policy} : stays <-> forall i a n z,

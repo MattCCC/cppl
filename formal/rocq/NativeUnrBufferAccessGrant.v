@@ -9,7 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferSteps NativeUnrBufferDefinitions NativeUnrBufferActive
   NativeUnrBufferGuarded NativeUnrBufferUnwind NativeUnrBufferVisible
   NativeUnrBufferOrigins NativeUnrBufferWorld NativeUnrBufferDirect
-  NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferDistance NativeUnrBufferAccessSteps NativeUnrBufferAccessControl
+  NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferAccessTransfer NativeUnrBufferDistance NativeUnrBufferAccessSteps NativeUnrBufferAccessControl
   NativeUnrBufferAccessPrograms NativeUnrMarks NativeUnrBufferInput NativeUnrBufferCalls
   NativeUnrBufferAgreement NativeUnrBufferClosures NativeUnrBufferStructural NativeUnrBufferWholeStore.
 From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic.
@@ -75,31 +75,36 @@ Proof. intros * B s G sigma _. exact (B s G sigma). Qed.
 
 (* On a granted step, the operation either addresses the receiver or
    has the ordinary right to access its operand. *)
-Lemma under_step : forall p K c,
-  (forall q, reads_writes c q -> root q = root p \/ root q <> a) ->
-  (forall s, provides (permitted_node i a) (Running c K s)) ->
-  (forall s G sigma E pick ev y,
+Lemma under_step : forall p K c s,
+  (forall q, reads_writes c q -> root q = root p /\ ready_command payload (memory s) c \/ root q <> a) ->
+  provides (permitted_node i a) (Running c K s) ->
+  (forall G sigma E pick ev y,
     pending i a n G sigma (Running c K s) ->
     ~ access_at i a (G,(sigma,Running c K s)) ->
     perform E enter open pick c K s = (ev,y) ->
     O.grant G = Some (root p) ->
     ~ pending i a n (ghosted G (Running c K s)) (rest_of (Running c K s) sigma) y) ->
-  under p K c.
+  forall G sigma, O.grant G = Some (root p) -> ~ pending i a n G sigma (Running c K s).
 Proof.
-  intros * Right Add Body s G sigma Grant Try.
+  intros * Right Add Body G sigma Grant Try.
   assert (Away : ~ access_at i a (G,(sigma,Running c K s))).
   { intro Hit. destruct (current_access _ _ _ _ _ _ _ Hit) as [No (q & Use & Eq)].
-    destruct (Right _ Use) as [Same|Other]; [apply No; now rewrite <- Eq,Same|exact (Other Eq)]. }
-  destruct (continue_prefix _ _ _ _ _ _ Try Away (Add s)) as (m & E & pick & ev & y & Le & Step & Next).
-  apply (Body s G sigma E pick ev y Try Away (ltac:(now injection Step)) Grant).
+    destruct (Right _ Use) as [[Same Ready]|Other]; [apply (No Ready); now rewrite <- Eq,Same|exact (Other Eq)]. }
+  destruct (continue_prefix _ _ _ _ _ _ Try Away Add) as (m & E & pick & ev & y & Le & Step & Next).
+  apply (Body G sigma E pick ev y Try Away (ltac:(now injection Step)) Grant).
   exact (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Next).
 Qed.
 
-Lemma under_receiver : forall p K k, handle i z p ->
+(* Only the initial receiver read can reveal a pending append. The
+   marked caller supplies the value property for this exact heap. *)
+Lemma under_receiver : forall p K k s, handle i z p ->
+  (forall cl xs, receiver_ready payload (memory s) (VVec (RClass cl) xs) k) ->
   (forall cl xs, results (VVec (RClass cl) xs) -> under p K (k (VVec (RClass cl) xs))) ->
-  under p K (Load p k).
+  forall G sigma, O.grant G = Some (root p) -> ~ pending i a n G sigma (Running (Load p k) K s).
 Proof.
-  intros * Handle Next. apply under_step; [intros q [-> _]; now left|intro; exact I|].
+  intros * Handle Ready Next. apply under_step; [|exact I|].
+  { intros q [-> _]. left. split; [reflexivity|]. intros v _.
+    destruct v; try exact I. destruct t; first [exact I|apply Ready]. }
   intros * Try Away Step Grant. cbn [perform] in Step.
   destruct (fetch (memory s) p) as [v|] eqn:Get; [|injection Step as _ <-; apply no_stop].
   destruct (handle_fetch _ _ _ _ _ _ _ Handle Try Away Get) as (cl & xs & ->).
@@ -111,8 +116,8 @@ Qed.
 Lemma under_load : forall p K q k, reads q ->
   (forall v, results v -> under p K (k v)) -> under p K (Load q k).
 Proof.
-  intros * [Seen Plain] Next. apply under_step;
-    [intros r [-> Whole]; right; exact (Plain Whole)|intro; exact I|].
+  intros * [Seen Plain] Next s. apply under_step;
+    [intros r [-> Whole]; right; exact (Plain Whole)|exact I|].
   intros * Try Away Step Grant. cbn [perform] in Step.
   destruct (fetch (memory s) q) as [v|] eqn:Get; [|injection Step as _ <-; apply no_stop].
   destruct Try as (_ & _ & _ & _ & _ & Heap & _).
@@ -132,14 +137,14 @@ Qed.
 Lemma under_write : forall p K b v k, results v -> under p K k ->
   under p K (Write b p v k).
 Proof.
-  intros * Value Next. apply under_step; [intros q ->; now left|intros s M Put; exact Value|].
+  intros * Value Next s. apply under_step; [intros q ->; left; split; [reflexivity|exact I]|intros M Put; exact Value|].
   intros * Try Away Step Grant. cbn [perform] in Step.
   destruct (assign _ _ _ _); injection Step as _ <-; [apply Next; exact Grant|apply no_stop].
 Qed.
 Lemma under_acquire : forall p K ds k, catches i a n K -> under p K k ->
   under p K (Acquire ds k).
 Proof.
-  intros * Catch Next. apply under_step; [intros q []|intro; exact I|].
+  intros * Catch Next s. apply under_step; [intros q []|exact I|].
   intros * Try Away Step Grant. cbn [perform] in Step.
   destruct (serve _ _ _ _); injection Step as _ <-; [apply Catch|apply Next; exact Grant].
 Qed.

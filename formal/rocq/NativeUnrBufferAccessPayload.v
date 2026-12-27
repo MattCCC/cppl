@@ -211,8 +211,8 @@ Local Abbreviation inside := (under z i a n).
 Lemma input_load : forall p K q k, read_place i a q -> argument_slot i q ->
   (forall v, results v -> payload v -> inside p K (k v)) -> inside p K (Load q k).
 Proof.
-  intros * [Seen Plain] Slot Next. apply under_step;
-    [intros r [-> Whole]; right; exact (Plain Whole)|intro; exact I|].
+  intros * [Seen Plain] Slot Next s. apply under_step;
+    [intros r [-> Whole]; right; exact (Plain Whole)|exact I|].
   intros * Try Away Step Grant. cbn [perform] in Step.
   destruct (fetch (memory s) q) as [v|] eqn:Get; [|injection Step as _ <-; apply no_stop].
   destruct Try as (Check & Ow & _ & _ & Run & Heap & _).

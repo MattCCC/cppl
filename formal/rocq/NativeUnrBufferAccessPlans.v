@@ -270,7 +270,7 @@ Proof.
       * apply Continue; [exact I|]. apply installed_slot. intro Use. exact (Target Use Ref p eq_refl).
     + destruct Arg as (p & -> & Handle). intros K ret Catch Next RestScope.
       pose proof (W.span_entry _ _ _ _ _ Form p env) as Entry. unfold W.bind_at in Entry. rewrite Entry.
-      apply (member_return z i a n 92 p [] eq_refl Handle (Forall_nil _)); [exact Catch|].
+      apply (member_return z i a n 92 p [] eq_refl Handle (Forall_nil _) eq_refl); [exact Catch|].
       intros [v|q|q] [Value Plain]; [|apply protect_fault|apply protect_fault].
       apply protect_ordinary; [exact Value|intros b (cl & j & h & -> & _); exact Plain|].
       intros b Right.
@@ -434,11 +434,11 @@ Proof.
 Qed.
 
 Theorem method_expression : forall sc env obj m es, locals z i a sc env ->
-  W.direct sc obj = true -> W.member_use m es = true ->
+  W.direct sc obj = true -> W.member_use m es = true -> m <> "push_back" ->
   (forall e, In e es -> runs (evaluated sc env e) gives) ->
   runs (evaluated sc env (ECall (EMember obj m) es)) gives.
 Proof.
-  intros * Locals Direct Use ArgsOK K ret Catch Next.
+  intros * Locals Direct Use Plain ArgsOK K ret Catch Next.
   destruct (W.direct_value _ env _ Direct) as [Bad|(x & p & -> & Bound & Class & Get)].
   - unfold evaluated in Bad |- *. cbn [Text.eval]. unfold L.sequel. rewrite Bad. apply protect_fault.
   - unfold evaluated in Get |- *. rewrite (Survey.method_text _ _ _ _ _ _ _ _ _ _ _ _ Class),Get.
@@ -447,6 +447,6 @@ Proof.
     + intros u InU. apply in_map_iff in InU as [e [<- Here]]. exact (ArgsOK _ Here).
     + intros rs Len All. rewrite length_map in Len.
       exact (direct_method z i a n p m es rs
-        (local_handle _ _ _ _ _ _ _ Locals Direct Bound) Use Len All).
+        (local_handle _ _ _ _ _ _ _ Locals Direct Bound) Use Plain Len All).
 Qed.
 End Calls.

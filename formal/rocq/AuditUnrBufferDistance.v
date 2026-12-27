@@ -1,5 +1,6 @@
 From CppL Require NativeUnrBufferDistance.
-Print Assumptions NativeUnrBufferDistance.distance_end
+Print Assumptions NativeUnrBufferDistance.access_client
+  NativeUnrBufferDistance.distance_end
   NativeUnrBufferDistance.distance_next
   NativeUnrBufferDistance.distance_path
   NativeUnrBufferDistance.distance_suffix
@@ -15,6 +16,7 @@ Print Assumptions NativeUnrBufferDistance.distance_end
   NativeUnrBufferDistance.ordinary_begin
   NativeUnrBufferDistance.distance_start
   NativeUnrBufferDistance.stays_prefix
+  NativeUnrBufferDistance.first_endpoint
   NativeUnrBufferDistance.first_distance
   NativeUnrBufferDistance.stays_first_prefix
   NativeUnrBufferDistance.pending_later

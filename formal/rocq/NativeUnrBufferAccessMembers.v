@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferGuarded NativeUnrBufferUnwind NativeUnrBufferVisible
   NativeUnrBufferOrigins NativeUnrBufferWorld NativeUnrBufferDirect
   NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferDistance NativeUnrBufferAccessSteps NativeUnrBufferAccessControl
+  NativeUnrBufferAccessTransfer NativeUnrBufferProjections
   NativeUnrBufferAccessPrograms NativeUnrBufferAccessGrant
   NativeCxxSemantics NativeCxxTyping NativeKernelEncoding NativeUnrBufferReview NativeUnrBufferProtection NativeUnrMarks NativeUnrBufferInput NativeUnrBufferCalls
   NativeUnrBufferAgreement NativeUnrBufferClosures NativeUnrBufferStructural NativeUnrBufferWholeStore.
@@ -84,6 +85,11 @@ Qed.
 Definition member_value r :=
   gives r /\ match r with RVal (VVec _ _) => False | _ => True end.
 
+(* The initial marked load occurs on the caller's heap. A location
+   is read there, before the acquisition or any copy. *)
+Definition append_input M args := forall r v,
+  args = [r] -> read_operand M r v -> payload v.
+
 Section Receiver.
 Variable p : place.
 Variable K : list frame.
@@ -93,6 +99,8 @@ Hypothesis Catch : caught K.
 Hypothesis Next : forall r, member_value r -> safe K (k r).
 Local Abbreviation stack := (Caller k :: K).
 Local Abbreviation body := (inside p stack).
+Local Abbreviation initial s c := (forall G sigma, O.grant G = Some (root p) ->
+  ~ pending i a n G sigma (Running c stack s)).
 
 Lemma returns_here : forall r, member_value r -> body (Return r).
 Proof. intros. apply under_safe, protect_return. now apply Next. Qed.
@@ -104,10 +112,14 @@ Proof. intros. apply under_safe, protect_fault. Qed.
 Lemma index_inside : forall r, gives r ->
   body (Text.index_any kernel_layout (functors kernel_tables) (RLoc p) r Return).
 Proof.
-  intros r Good. apply under_receiver; [exact Handle|]. intros cl xs All.
+  intros r Good s. apply under_receiver; [exact Handle| |].
+  { intros cl xs. destruct r; try exact I.
+    lazy -[index_value]. destruct (index_value v); exact I. }
+  intros cl xs All.
   apply under_read; [exact Good|]. intros v V. unfold L.subscript, L.sequel.
   destruct (index_value v) as [j|]; [|apply returns_fault].
-  apply under_receiver; [exact Handle|]. intros t ys Values.
+  intro t. apply under_receiver; [exact Handle|intros ty ys; cbn [receiver_ready]; destruct (j <? List.length ys); exact I|].
+  intros ty ys Values.
   destruct (j <? List.length ys); [|apply returns_fault].
   apply under_safe, protect_part. intro g. apply protect_return, Next.
   split; [apply part_read; exact (proj1 (proj2 Handle))|exact I].
@@ -116,7 +128,7 @@ Qed.
 Lemma span_inside :
   body (L.into kernel_layout RSpan (RLoc p) (fun v => Return (RVal v))).
 Proof.
-  apply under_receiver; [exact Handle|]. intros cl xs All.
+  intro s. apply under_receiver; [exact Handle|intros; exact I|]. intros cl xs All.
   apply under_safe, protect_part. intro g. apply protect_return, Next.
   split; [|exact I]. apply O.every_leaf; [reflexivity|].
   change (visible i (Place (root p) (Some g) (NativeCxxValue.path p))).
@@ -124,35 +136,44 @@ Proof.
   split; [reflexivity|exists []; now rewrite app_nil_r].
 Qed.
 
-Lemma method_inside : forall m args,
+Lemma method_inside : forall s m args,
   In m [MSize; MClear; MPopBack; MReserve; MPushBack] ->
-  Forall gives args -> (m = MPushBack -> push_args (RLoc p :: args)) ->
-  body (L.call_method kernel_layout m (RLoc p) args Return).
+  Forall gives args -> (m = MPushBack ->
+    push_args (RLoc p :: args) /\ append_input (memory s) args) ->
+  initial s (L.call_method kernel_layout m (RLoc p) args Return).
 Proof.
-  intros m args [<-|[<-|[<-|[<-|[<-|[]]]]]] Args Push;
+  intros s m args [<-|[<-|[<-|[<-|[<-|[]]]]]] Args Push;
     destruct args as [|r [|b rest]]; cbn [L.call_method]; try apply returns_fault.
-  - apply under_receiver; [exact Handle|]. intros cl xs All.
+  - apply under_receiver; [exact Handle|intros; exact I|]. intros cl xs All.
     apply returns_here. split; [apply O.every_leaf; [reflexivity|exact I]|exact I].
-  - apply under_receiver; [exact Handle|]. intros cl xs All.
+  - apply under_receiver; [exact Handle|intros; exact I|]. intros cl xs All.
     apply under_write; [apply O.every_leaf; [reflexivity|exact I]|exact returns_unit].
-  - apply under_receiver; [exact Handle|]. intros cl [|x xs] All; [apply returns_fault|].
+  - apply under_receiver; [exact Handle|intros t []; exact I|].
+    intros cl [|x xs] All; [apply returns_fault|].
     apply under_write; [exact (popped_value _ _ _ All)|exact returns_unit].
-  - apply under_read; [exact (Forall_inv Args)|]. intros v Good.
-    apply under_receiver; [exact Handle|]. intros cl xs All.
-    destruct v; try apply returns_fault. apply under_acquire; [now apply catch_caller|].
-    apply under_write; [exact All|exact returns_unit].
-  - apply under_receiver; [exact Handle|]. intros cl xs All.
+  - apply under_read; [exact (Forall_inv Args)|]. intros v Good t.
+    apply under_receiver; [exact Handle| |].
+    { intros cl xs. destruct v; try exact I.
+      intros w At. rewrite (proj2 (nth_error_None xs (List.length xs)) (le_n _)) in At. discriminate. }
+    intros cl xs All. destruct v; try apply returns_fault.
     apply under_acquire; [now apply catch_caller|].
-    apply push_inside; [now apply catch_caller|exact (Forall_inv Args)|exact (Push eq_refl)|].
+    apply under_write; [exact All|exact returns_unit].
+  - destruct (Push eq_refl) as [Safe Input].
+    apply under_receiver; [exact Handle| |].
+    { intros cl xs. exact (append_ready payload (memory s) p r cl xs
+        (fun v w => payload_class _ _ _ _ _) Safe (fun v => Input r v eq_refl)). }
+    intros cl xs All. apply under_acquire; [now apply catch_caller|].
+    apply push_inside; [now apply catch_caller|exact (Forall_inv Args)|exact Safe|].
     intros w W. apply under_write; [exact (pushed_value _ _ _ All W)|exact returns_unit].
 Qed.
 
 Lemma entered_inside : forall G sigma j args s, owed i ->
   led i G (sigma,Running (Invoke j (RLoc p::args) k) K s) ->
   mark_member marks j = true -> Forall gives args ->
-  body (enter j (RLoc p :: args)).
+  (pushing j = true -> append_input (memory s) args) ->
+  initial s (enter j (RLoc p :: args)).
 Proof.
-  intros * Ow Run Member All. unfold mark_member in Member.
+  intros * Ow Run Member All Input. unfold mark_member in Member.
   destruct (mark_at marks j) as [mk|] eqn:Mk; [|discriminate Member].
   rewrite (entered_member j mk _ Mk). unfold Text.member_program.
   destruct (mark_role mk) eqn:Role; [discriminate Member|..].
@@ -166,6 +187,7 @@ Proof.
     apply method_inside; [|exact All|].
     + destruct meth; try discriminate Name; cbn [In]; tauto.
     + intro Eq. subst meth. apply String.eqb_eq in Name. subst.
+      split; [|apply Input; unfold pushing; now rewrite Mk,Role].
       destruct args as [|r [|b rest]]; try exact I.
       exact (reachable_push _ _ _ _ _ _ _ _ _ _ Ow Run Mk Role).
   - destruct args as [|r [|b rest]]; [apply returns_fault| |apply returns_fault].
@@ -174,29 +196,54 @@ Proof.
 Qed.
 End Receiver.
 
-Theorem member_return : forall j p args, mark_member marks j = true ->
+Lemma member_at : forall j p args K k s, mark_member marks j = true ->
   handle i z p -> Forall gives args ->
-  delivers i a n (Text.call j (RLoc p::args)) member_value.
+  (pushing j = true -> append_input (memory s) args) ->
+  caught K -> (forall r, member_value r -> safe K (k r)) ->
+  excludes i a n (Running (Invoke j (RLoc p::args) k) K s).
 Proof.
-  intros * Member Handle Args K k Catch Next s G sigma Try.
+  intros * Member Handle Args Input Catch Next G sigma Try.
   pose proof Try as (_ & Ow & _ & _ & Run & _).
   destruct (continue_command _ _ _ _ _ _ _ _ Try (fun q H => match H with end) I)
     as (m & E & pick & ev & y & Le & Step & Pending).
   injection Step as _ <-.
-  apply (entered_inside p K k Handle Catch Next G sigma j args s Ow Run Member Args
-    s (ghosted G (Running (Invoke j (RLoc p::args) k) K s)) sigma).
+  apply (entered_inside p K k Handle Catch Next G sigma j args s Ow Run Member Args Input
+    (ghosted G (Running (Invoke j (RLoc p::args) k) K s)) sigma).
   - unfold ghosted, O.after. rewrite (member_not_new _ Member),Member.
     cbn [O.grant O.grant_of O.grants hd fst O.receiver O.cell_of].
     now rewrite (proj2 (O.wholeb_whole p) (proj1 Handle)).
   - exact (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending).
 Qed.
 
+Theorem member_push : forall j p r K k s,
+  (j = 96%positive \/ j = 97%positive) -> handle i z p -> gives r ->
+  (forall v, read_operand (memory s) r v -> payload v) ->
+  caught K -> (forall v, gives v -> safe K (k v)) ->
+  excludes i a n (Running (Invoke j [RLoc p;r] k) K s).
+Proof.
+  intros * Push Handle Arg Input Catch Next. apply member_at.
+  - destruct Push as [->| ->]; reflexivity.
+  - exact Handle.
+  - now constructor.
+  - intros _ x v Eq. injection Eq as <-. exact (Input v).
+  - exact Catch.
+  - intros v [Good _]. exact (Next _ Good).
+Qed.
+
+Theorem member_return : forall j p args, mark_member marks j = true ->
+  handle i z p -> Forall gives args -> pushing j = false ->
+  delivers i a n (Text.call j (RLoc p::args)) member_value.
+Proof.
+  intros * Member Handle Args Plain K k Catch Next s.
+  exact (member_at j p args K k s Member Handle Args (ltac:(congruence)) Catch Next).
+Qed.
+
 Theorem member_result : forall j p args, mark_member marks j = true ->
-  handle i z p -> Forall gives args ->
+  handle i z p -> Forall gives args -> pushing j = false ->
   delivers i a n (Text.call j (RLoc p::args)) gives.
 Proof.
-  intros * Member Object Args.
-  eapply widen_result; [exact (member_return _ _ _ Member Object Args)|intros r [Good _]; exact Good].
+  intros * Member Object Args Plain.
+  eapply widen_result; [exact (member_return _ _ _ Member Object Args Plain)|intros r [Good _]; exact Good].
 Qed.
 
 Theorem constructor_result : forall j p, mark_begins marks j = true ->

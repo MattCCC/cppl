@@ -56,7 +56,7 @@ Lemma cleanup_result : forall p, held p ->
   runs (L.sequel (Text.call 88 [RLoc p]) (fun _ => L.done tt)) (fun _ => True).
 Proof.
   intros p Object. eapply bind_result.
-  - exact (member_result z i a n 88 p [] eq_refl Object (Forall_nil _)).
+  - exact (member_result z i a n 88 p [] eq_refl Object (Forall_nil _) eq_refl).
   - intros. apply done_result. exact I.
 Qed.
 
@@ -108,20 +108,22 @@ Lemma span_parameter : forall sc code pos x formal p env k Q,
   runs (W.bind_at sc code pos formal p env k) Q.
 Proof.
   intros * Form Handle Body K ret Catch Next. rewrite (W.span_entry _ _ _ _ _ Form).
-  apply (member_return z i a n 92 p [] eq_refl Handle (Forall_nil _)); [exact Catch|].
+  apply (member_return z i a n 92 p [] eq_refl Handle (Forall_nil _) eq_refl); [exact Catch|].
   intros [v|q|q] [Value Plain]; [|apply protect_fault|apply protect_fault].
   apply materialize with (Q:=Q); [exact Value| |exact Body|exact Catch|exact Next].
   intros b k0 (cl & j & h & -> & _). exact Plain.
 Qed.
 
 Lemma direct_method : forall p m es args, held p -> W.member_use m es = true ->
-  List.length args = List.length es -> Forall gives args ->
+  m <> "push_back" -> List.length args = List.length es -> Forall gives args ->
   runs (Text.marked_method kernel_layout kernel_tables marks "FrameBuffer" m (RLoc p) args) gives.
 Proof.
-  intros * Handle Use Length Args.
+  intros * Handle Use Plain Length Args.
   destruct (W.member_choice _ _ _ Use Length) as (j & Choices & Choose).
-  unfold Text.marked_method. rewrite Choose. apply member_result; [|exact Handle|exact Args].
-  destruct Choices as [<-|[<-|[<-|[<-|[<-|[<-|[]]]]]]]; reflexivity.
+  unfold Text.marked_method. rewrite Choose. apply member_result; [|exact Handle|exact Args|].
+  - destruct Choices as [<-|[<-|[<-|[<-|[<-|[<-|[]]]]]]]; reflexivity.
+  - destruct (chosen_found _ _ _ _ _ Choose) as (mk & Mark & _ & Role).
+    unfold pushing. rewrite Mark,Role. now apply String.eqb_neq.
 Qed.
 
 Lemma direct_index : forall p r, held p -> gives r ->
@@ -129,6 +131,6 @@ Lemma direct_index : forall p r, held p -> gives r ->
 Proof.
   intros * Handle R K k Catch Next. rewrite W.index_choice.
   exact (member_result z i a n 93 p [r] eq_refl Handle
-    (Forall_cons r R (Forall_nil _)) K k Catch Next).
+    (Forall_cons r R (Forall_nil _)) eq_refl K k Catch Next).
 Qed.
 End Handles.

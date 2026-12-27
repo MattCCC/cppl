@@ -8,7 +8,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferJoin NativeUnrBufferEndpoint NativeUnrBufferReview NativeUnrBufferStack
   NativeUnrBufferDefinitions NativeUnrBufferActive NativeUnrBufferVisible NativeUnrBufferLinks
   NativeUnrBufferPermissions NativeUnrBufferDistance NativeUnrBufferCalls NativeUnrBufferInput
-  NativeUnrBufferAccessBuiltins NativeUnrBufferAccessGrant NativeUnrBufferProjections
+  NativeUnrBufferAccessTransfer NativeUnrBufferAccessBuiltins NativeUnrBufferAccessGrant NativeUnrBufferProjections
   NativeUnrBufferAccessSteps NativeUnrBufferAccessControl NativeUnrBufferAccessPlans
   NativeUnrBufferAccessPayload NativeUnrBufferAccessPayloadSites
   NativeUnrBufferAccessPayloadSnapshot NativeUnrBufferAccessPayloadEquality.
@@ -167,10 +167,11 @@ Qed.
 Lemma member_reads : forall M K j p rs k body,
   mark_member NativeUnrRun.kernel_marks j = true ->
   enter j (RLoc p :: rs) = Load p body ->
+  ready_command payload M (Load p body) ->
   (forall v, fetch M p = Some v -> at_heap M (Caller k :: K) (body v)) ->
   at_heap M K (Invoke j (RLoc p :: rs) k).
 Proof.
-  intros * Member Entry Next s <- G sigma Try.
+  intros * Member Entry Ready Next s <- G sigma Try.
   destruct (continue_command _ _ _ _ _ _ _ _ Try (fun q H => match H with end) I)
     as (m & E & pick & ev & y & Le & Step & Pending).
   injection Step as _ <-. rewrite Entry in Pending.
@@ -178,7 +179,7 @@ Proof.
   set (c := Running (Load p body) (Caller k::K) s) in *.
   assert (Away : ~ access_at i a (H,(sigma,c))).
   { intro Hit. destruct (current_access _ _ _ _ _ _ _ Hit) as [No (q & [-> Whole] & Eq)].
-    apply No. rewrite <- Eq. unfold H, ghosted, O.after.
+    apply (No Ready). rewrite <- Eq. unfold H, ghosted, O.after.
     rewrite (member_not_new _ Member), Member.
     cbn [O.grant O.grant_of O.grants hd fst O.receiver O.cell_of].
     now rewrite (proj2 (O.wholeb_whole p) Whole). }
@@ -200,6 +201,7 @@ Proof.
   eapply member_reads with (body:=fun v => L.observe MSize v (fun w => Return (RVal w))).
   - reflexivity.
   - rewrite (entered_member _ _ _ NativeUnrBufferSize.size_marked). reflexivity.
+  - intros v _. destruct v; try exact I. destruct t; exact I.
   - intros v _. cbn [L.observe]. destruct (size_of v); [apply heap_return, Next|apply heap_fault].
 Qed.
 

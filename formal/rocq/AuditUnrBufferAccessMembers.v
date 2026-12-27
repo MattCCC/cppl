@@ -11,6 +11,8 @@ Print Assumptions NativeUnrBufferAccessMembers.stored_elements
   NativeUnrBufferAccessMembers.span_inside
   NativeUnrBufferAccessMembers.method_inside
   NativeUnrBufferAccessMembers.entered_inside
+  NativeUnrBufferAccessMembers.member_at
+  NativeUnrBufferAccessMembers.member_push
   NativeUnrBufferAccessMembers.member_return
   NativeUnrBufferAccessMembers.member_result
   NativeUnrBufferAccessMembers.constructor_result.

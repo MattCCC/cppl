@@ -111,6 +111,13 @@ Definition passing_at sc env k es :=
   if W.transfers sc k es then has_authority env "context" && has_authority env "limits" else
   match kernel_function k with None => false | Some g =>
    forallb (no_drop env) es && suitable k g env (fn_params g) es end.
+(* A push to a marked object is handled at its statement with the
+   actual heap, before the receiver's request. No nested expression
+   may use this special rule. *)
+Definition marked_push_statement sc e :=
+  match e with
+  | ECall (EMember obj m) [_] => W.direct sc obj && String.eqb m "push_back"
+  | _ => false end.
 Definition site_use sc env e :=
   match e with
   | ECall (EId x _) es =>
@@ -121,7 +128,8 @@ Definition site_use sc env e :=
         match assoc "std::back_inserter" env with None => true | Some _ => false end
     else true
   | ECall (EMember a m) _ =>
-      if mutable_method m then W.direct sc a || direct_target env a else true
+      negb (W.direct sc a && String.eqb m "push_back") &&
+      (if mutable_method m then W.direct sc a || direct_target env a else true)
   | ECall (EFunction k) es => passing_at sc env k es
   | ECall (EMethod a b c k) es => negb (W.transfers sc k es) &&
     (if changes_self k then
@@ -166,7 +174,8 @@ with walk sc env (s : stmt) {struct s} : bool :=
   | SBlock a => walk sc env a
   | SDecl t x i => write_initializer env t x i &&
       match i with IEq e => examine sc env e | IParen es | IBrace es => all es | _ => true end
-  | SExpr e | SBind _ _ e | SReturn (Some e) | SThrow (Some e) => examine sc env e
+  | SExpr e => marked_push_statement sc e || examine sc env e
+  | SBind _ _ e | SReturn (Some e) | SThrow (Some e) => examine sc env e
   | SReturnList es => all es
   | SIf _ first c a b =>
       let ls := extend_names sc first env in

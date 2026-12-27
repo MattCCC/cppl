@@ -163,7 +163,7 @@ Proof.
     - intros [v|p|p] Good; try contradiction. exact (slot_star i a n p Good). }
   assert (Count : yields (evaluated check_scope env
     (ECall (EMember (EId "locals" []) "size") [])) gives).
-  { eapply method_expression; [exact Known|reflexivity|reflexivity|intros e []]. }
+  { eapply method_expression; [exact Known|reflexivity|reflexivity|discriminate|intros e []]. }
   change (yields
     (L.sequel (evaluated check_scope env (EUn UDeref (EArrow (EId "implication" []) "premise")))
       (fun r => L.sequel (evaluated check_scope env (ECall (EMember (EId "locals" []) "size") []))

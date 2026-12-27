@@ -106,11 +106,15 @@ Proof.
   assert (ArgsOK : forall e, In e es -> runs (evaluated sc env e) gives).
   { intros e H. exact (observed_result z path i a n _ _ _ _
       (Each e H (proj1 (forallb_forall _ _) Plain _ H))). }
+  apply andb_prop in Use as [Separate Use].
   apply orb_true_iff in Receiver as [Ordinary|Direct].
   - eapply unmarked_method; [exact Found|exact Here|exact Ordinary|exact Calls| |exact ArgsOK].
     eapply receives_object; [exact (Get Ordinary)|]. intro Change.
-    cbn [site_use] in Use. now rewrite Change,(plain_not_direct _ _ Ordinary) in Use.
-  - apply andb_prop in Direct as [Mark Invoke]. eapply method_expression; eassumption.
+    now rewrite Change,(plain_not_direct _ _ Ordinary) in Use.
+  - apply andb_prop in Direct as [Mark Invoke].
+    eapply method_expression; [exact Env|exact Mark|exact Invoke| |exact ArgsOK].
+    apply negb_true_iff in Separate. rewrite Mark in Separate.
+    exact (proj1 (String.eqb_neq _ _) Separate).
 Qed.
 
 Lemma subscript_dispatch : forall ns sc env obj key, comparative -> no_map -> known sc env ->
