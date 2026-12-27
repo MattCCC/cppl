@@ -755,7 +755,7 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references, const 
                 for (std::size_t ordinal = 0; ordinal < fields.size(); ++ordinal) {
                     const auto field = fields[ordinal];
                     const auto before = model.components.size();
-                    component(clang_getCursorType(field), bridge::field_spelling(canonical, fields, field), field,
+                    component(clang_getCursorType(field), bridge::field_spelling(canonical, fields, ordinal), field,
                               clang_getCXXAccessSpecifier(field) == CX_CXXPublic);
                     if (model.components.size() == before)
                         model.omitted_fields.push_back(ordinal);

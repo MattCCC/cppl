@@ -82,6 +82,20 @@ std::optional<std::uint32_t> field_index_of(CXCursor field, CXCursor object) {
     }
     const std::optional<std::vector<std::size_t>> positions = bridge::base_positions(clang_getCursorType(parent), type);
     if (!positions.has_value() || *own >= positions->size()) {
+        // A common nonvirtual base is ambiguous as a whole. In a
+        // qualified access Clang exposes both implicit conversions,
+        // from the complete object to the selected branch and from
+        // that branch to the declaring class. Compose those maps.
+        const auto via = bridge::upcast_operand(object);
+        if (!via || !bridge::upcast_operand(*via) ||
+            !clang_equalCursors(clang_getCanonicalCursor(clang_getTypeDeclaration(clang_getCursorType(object))),
+                                parent))
+            return std::nullopt;
+        const auto branch = clang_getCursorType(*via);
+        const auto inner = bridge::base_positions(clang_getCursorType(parent), branch);
+        const auto outer = bridge::base_positions(branch, type);
+        if (inner && outer && *own < inner->size() && (*inner)[*own] < outer->size())
+            return static_cast<std::uint32_t>((*outer)[(*inner)[*own]]);
         return std::nullopt;
     }
     return static_cast<std::uint32_t>((*positions)[*own]);

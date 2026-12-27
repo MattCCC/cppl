@@ -11,8 +11,11 @@ RFC 0028. The implementation now uses the selected declaration for value
 projections as well as storage paths. Distinct fields can share a spelling.
 Clang rejects ambiguous lookup. A direct const reference to a nonempty
 base of a named const local can reuse its paths when every base field
-has the same position in both lists. A nonfinal polymorphic class with
-a virtual base, a repeated nonvirtual subobject and a base that is a
+has the same position in both lists. Direct branches that each inherit
+the same integer record and add no fields or methods can hold separate
+nonvirtual copies. Clang's two implicit conversions identify the branch
+and field (`TRUST.md` TCB-OBJ-013). A nonfinal polymorphic class with a
+virtual base, mixed virtual and nonvirtual copies and a base that is a
 template specialization remain outside this model (`SPEC.md` CLASS-015).
 
 ## Summary

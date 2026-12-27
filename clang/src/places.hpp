@@ -531,7 +531,7 @@ std::vector<CXCursor> written_children_of(CXCursor cursor);
 std::vector<CXCursor> class_members(CXCursor definition);
 std::vector<CXCursor> record_methods(CXType record);
 std::vector<CXCursor> record_fields(CXType record);
-std::string field_spelling(CXType record, const std::vector<CXCursor>& fields, CXCursor field);
+std::string field_spelling(CXType record, const std::vector<CXCursor>& fields, std::size_t index);
 bool record_has_base(CXType record);
 std::expected<std::vector<CXType>, std::string> base_decomposition(CXType record);
 std::vector<CXType> decomposed_bases(CXType record);

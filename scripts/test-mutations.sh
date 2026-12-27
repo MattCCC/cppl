@@ -1361,6 +1361,11 @@ destructor-if-initializer-scope	clang/src/control.cpp	prefix.empty() ? &next : &
 destructor-for-initializer-scope	clang/src/control.cpp	header.exit = &end;	(void)end; header.exit = &next;	^(e2e_destructors|negative_destructors)$
 destructor-loop-decision-outer	clang/src/loops.cpp	deciding.outer = header.exit;	deciding.outer = nullptr;	^negative_destructors$
 base-decomposed-fields	clang/src/base_subobjects.cpp	    if (!decomposed_bases(record).empty()) {	    if (false) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
+base-branch-path	clang/src/access.cpp	return static_cast<std::uint32_t>((*outer)[(*inner)[*own]]);	return *own;	^negative_multiple_inheritance$
+base-branch-embedding	clang/src/base_subobjects.cpp	branch * layout->width + i	i	^e2e_multiple_inheritance$
+base-branch-shared	clang/src/base_subobjects.cpp	bases.size() != 1 || clang_isVirtualBase(bases.front())	bases.size() != 1	^negative_multiple_inheritance$
+base-branch-projection	clang/src/expressions.cpp	while (const auto base = upcast_operand(object))	if (const auto base = upcast_operand(object))	^e2e_multiple_inheritance$
+base-branch-diagnostic	clang/src/base_subobjects.cpp	layout->branches[index / layout->width]	layout->branches.front()	^negative_multiple_inheritance$
 base-decomposed-names	clang/src/base_subobjects.cpp	return take(clang_getTypeSpelling(clang_getCursorType(owner))) + "::" + name;	return name;	^negative_base_conversion$
 base-field-selected	clang/src/expressions.cpp	record ? position == i : components[i].name == name	record ? position == 0 && i == 0 : components[i].name == name	^e2e_base_conversion$
 base-field-gap	clang/src/types.cpp	if (model.components.size() == before)	if (model.components.size() < before)	^negative_verified_storage$

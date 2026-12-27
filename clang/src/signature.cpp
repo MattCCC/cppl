@@ -168,7 +168,7 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
             std::vector<PlaceStep> member = path;
             member.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(index)});
             const std::string name =
-                spelling + (path.empty() ? "" : ".") + bridge::field_spelling(canonical, fields, fields[index]);
+                spelling + (path.empty() ? "" : ".") + bridge::field_spelling(canonical, fields, index);
             if (known != nullptr) {
                 if (const auto refined =
                         refined_library_argument(fields[index], LibraryTemplates::Contents, known->aliases)) {
