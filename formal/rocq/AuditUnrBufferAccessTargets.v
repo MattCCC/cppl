@@ -1,0 +1,9 @@
+From CppL Require NativeUnrBufferAccessTargets.
+Print Assumptions NativeUnrBufferAccessTargets.target_place
+  NativeUnrBufferAccessTargets.target_value
+  NativeUnrBufferAccessTargets.target_field
+  NativeUnrBufferAccessTargets.target_member
+  NativeUnrBufferAccessTargets.target_identifier
+  NativeUnrBufferAccessTargets.target_this
+  NativeUnrBufferAccessTargets.assignment_expression
+  NativeUnrBufferAccessTargets.target_reference.
