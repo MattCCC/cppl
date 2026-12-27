@@ -1,0 +1,13 @@
+From CppL Require NativeUnrBufferProjections.
+Print Assumptions NativeUnrBufferProjections.dynamic_projection
+  NativeUnrBufferProjections.operand_next
+  NativeUnrBufferProjections.loaded_held
+  NativeUnrBufferProjections.returned_member
+  NativeUnrBufferProjections.index_return
+  NativeUnrBufferProjections.span_return
+  NativeUnrBufferProjections.read_known
+  NativeUnrBufferProjections.span_element
+  NativeUnrBufferProjections.iterator_element
+  NativeUnrBufferProjections.span_range
+  NativeUnrBufferProjections.projected_write
+  NativeUnrBufferProjections.iterator_write.
