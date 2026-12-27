@@ -4226,6 +4226,9 @@ replay-key-decision-type	tools/formal/replay_driver.ml	if outer fn <> signature 
 replay-key-decision-source	tools/formal/replay_driver.ml	finite_listing ctx given conclusion defs goal	()	^formal_coq_typed_replay_boundary$
 replay-key-decision-mixed	tools/formal/replay_driver.ml	t = key, Stdlib.List.map read facts	t = key, Stdlib.List.map read decisions	^formal_coq_typed_replay_boundary$
 replay-key-decision-order	tools/formal/replay_driver.ml	t = key, Stdlib.List.map read facts	t = key, Stdlib.List.rev_map read facts	^formal_coq_typed_replay_boundary$
+replay-outer-read	tools/formal/replay_driver.ml	for depth = 1 to height formula do	for depth = 1 to 1 do	^formal_coq_typed_replay_boundary$
+replay-inner-read	tools/formal/replay_driver.ml	for depth = 1 to height formula do	for depth = height formula to height formula do	^formal_coq_typed_replay_boundary$
+replay-outer-row	tools/formal/replay_driver.ml	let key = operand s, operand i in	let key = s, operand i in	^formal_coq_typed_replay_boundary$
 replay-map-domains	tools/formal/replay_driver.ml	if op = "iff" then domains	if op = "iff" || op = "imp" then domains	^formal_coq_typed_replay_boundary$
 replay-map-read-pair	tools/formal/replay_driver.ml	reads := (u, v) :: !reads	reads := (a, b) :: !reads	^formal_coq_typed_replay_boundary$
 replay-map-verdict	tools/formal/replay_driver.ml	if not (map_check (number count)	if false && not (map_check (number count)	^formal_coq_typed_replay_boundary$

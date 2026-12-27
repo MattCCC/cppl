@@ -135,6 +135,32 @@ check "$(document "$identity" "$trivial" "$(rows 0 0 0)")" 0 $'PROVEN 0\nCOMPLET
 check "$(document "$identity" "$trivial" "$(rows 1 0 0)")" 1 $'REFUSED\n'
 check "$(document "$identity" "$trivial" "$(rows 0 1 0)")" 1 $'REFUSED\n'
 check "$(document "$identity" "$trivial" "$(rows 0 0 1)")" 1 $'REFUSED\n'
+# Keep the row reads valid while changing only the guard or index of
+# the outer read. It needs the bound on the column of that same row.
+cells=$(rows 0 0 0)
+for bad in "${cells/guard_witness 1/guard_witness 0}" \
+           "${cells/guard_witness 1/guard_witness 2}" \
+           "${cells/"(ref 3) (guard_witness 1)"/"(ref 2) (guard_witness 1)"}"; do
+    check "$(document "$identity" "$trivial" "$bad")" 1 $'REFUSED\n'
+done
+# The same valid bound can occur twice. The row need not name the
+# same occurrence in both the bound and read of the column.
+duplicate=${cells/"(imp 0 $bound"/"(imp 0 (and 0 $bound $bound)"}
+duplicate=${duplicate/guard_witness 1/guard_witness 2}
+duplicate=${duplicate/"(eq 0 (at 0 $(row 0)"/"(eq 0 (at 0 $(row 1)"}
+check "$(document "$identity" "$trivial" "$duplicate")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+# Check an index obtained by a read, also underneath a map guard.
+indices='(context 0 (seq 0 (natural 0)) (map 0 (natural 0) (natural 0)) (natural 0))'
+indirect() {
+    local k="(at 0 (ref 0) (ref 2) (guard_witness $1))"
+    local p="(contains 0 (ref 1) $k)"
+    local v="(at 0 (ref 1) $k (guard_witness $2))"
+    printf 'schema1 (law 0 %s (given 0) (imp 0 (lt 0 (ref 2) (size 0 (ref 0))) (imp 0 %s (eq 0 %s %s))) (direct 0))' \
+        "$indices" "$p" "$v" "$v"
+}
+check "$(document "$truth" '(EImpI PFalse (EHyp 0))' "$(indirect 0 1)")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$(document "$truth" '(EImpI PFalse (EHyp 0))' "$(indirect 0 0)")" 1 $'REFUSED\n'
+check "$(document "$truth" '(EImpI PFalse (EHyp 0))' "$(indirect 1 1)")" 1 $'REFUSED\n'
 # COLLTERM-001. The body of a segment sees the guard of its `within`, after the
 # guards that enclose the term.
 segment() {
