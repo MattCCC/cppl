@@ -23,9 +23,14 @@ It decides a direct Law that concludes the equality of two sequences
 equal by its premises. Under universal natural binders it also uses
 equations of sequences or sizes whose terms refer only to the outer
 context. Instantiating each binder at zero preserves those equations.
-An equation that depends on a bound natural, a universal over a type
-without a known witness or an equation behind an implication can still
-leave the Law to the native reader alone.
+The replay driver also projects conjuncts and applies implications guarded
+by supplied proposition slots, including chains. When all the premises
+are positive rules over these slots and sequence equations, an implication
+with a missing guard supplies no fact. With other premises the native
+reader may have further ways to establish the guard and retains responsibility
+for those cases. An equation that depends on a bound natural or a universal
+over a type without a known witness can also leave the Law to the native
+reader alone.
 It decides an `induction` or `instance` edge again, after the
 `intro` and Law steps before it, when the context, the premises and
 the terms are in its first-order fragment (`terminal_check`). Outside

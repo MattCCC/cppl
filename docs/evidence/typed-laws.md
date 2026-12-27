@@ -175,6 +175,16 @@ the equal reads or shifting a guard out of position. The checker
 refuses each change. The `replay-whole-universal` mutation removes
 the independent check of these equations.
 
+An implication can supply an equation when its antecedent is a
+proposition already in force. The driver starts from the given facts,
+projects conjuncts and applies implications until no new proposition
+slot is known. Each addition comes from a premise, so circular
+implications alone supply nothing. The original guard positions in
+quantified reads are checked before this projection. Tests cover a
+chain in reverse order, a cycle with no initial fact and reads that
+name another sequence. This step belongs to the replay driver and
+remains part of the correspondence boundary.
+
 ## Quantified subgoals
 
 The six combinations in `combined.cpp` used to fail even though their

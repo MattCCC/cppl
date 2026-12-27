@@ -4113,6 +4113,9 @@ replay-whole-element	tools/formal/replay_driver.ml	let opaque = function Form [A
 replay-whole-sized	tools/formal/replay_driver.ml	| _ -> code n)]	| _ -> size s)]	^formal_coq_typed_replay_boundary$
 replay-whole-linked	tools/formal/replay_driver.ml	[SequenceSame (reference s, reference t)]	[SequenceSame (reference s, reference s)]	^formal_coq_typed_replay_boundary$
 replay-whole-universal	tools/formal/replay_driver.ml	| _ -> equation scope p)	| _ -> useless scope p)	^formal_coq_typed_replay_boundary$
+replay-whole-guard	tools/formal/replay_driver.ml	when supplied p -> facts q	when proposition p || supplied p -> facts q	^formal_coq_typed_replay_boundary$
+replay-whole-chain	tools/formal/replay_driver.ml	if Stdlib.Hashtbl.length known > n then saturate ()	if Stdlib.Hashtbl.length known < n then saturate ()	^formal_coq_typed_replay_boundary$
+replay-whole-conditional	tools/formal/replay_driver.ml	when supplied p -> facts q	when supplied p -> raise Nonlogical	^formal_coq_typed_replay_boundary$
 replay-quotient-check	tools/formal/replay_driver.ml	if not (quotient_check quotients	if false && not (quotient_check quotients	^formal_coq_typed_replay_boundary$
 replay-quotient-relation	tools/formal/replay_driver.ml	SAtom (relation x, operands)	SAtom (intern (head tag (Atom "0") 2), operands)	^formal_coq_typed_replay_boundary$
 replay-quotient-lifts	tools/formal/replay_driver.ml	(lifts (conclusion :: given))	[]	^formal_coq_typed_replay_boundary$

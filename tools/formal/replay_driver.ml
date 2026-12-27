@@ -402,9 +402,9 @@ let index_identification ctx given conclusion =
    premise states equal reads below both sizes, each read with a guard as
    its witness that guard_scope compares with the bound, or as two branches
    whose first arm is the read. The reader uses a universal inside another
-   one at an instance, and @N has one. A premise that can give propositions
-   of the context and equations of elements of an opaque type alone is of no
-   use here. Any other premise, a size outside the simple terms or a binder
+   one at an instance, and @N has one. A proposition supplied by the
+   premises can discharge the guard of an equation. A premise outside
+   this fragment, a size outside the simple terms or a binder
    with a domain of its own leaves the verdict to the reader. *)
 let whole_sequence ctx given conclusion =
   let slots = Stdlib.List.length ctx in
@@ -486,9 +486,44 @@ let whole_sequence ctx given conclusion =
            | Some s, Some t -> [SequenceTotal (s, t)]
            | _ -> equation scope p)
       | p -> useless scope p in
+    (* Project conjunctions and apply implications whose guards have
+       already been supplied. At most slots new propositions can appear,
+       including through a chain written in reverse order. A cycle with
+       no initial fact supplies nothing. *)
+    let proposition = function
+      | Form [Atom "ref"; i] -> binder (nat i) = Some (Form [Atom "prop"; Atom "0"])
+      | _ -> false in
+    let known = Stdlib.Hashtbl.create 8 in
+    let rec supplied = function
+      | Form [Atom "top"; Atom "0"] -> true
+      | Form [Atom "and"; Atom "0"; p; q] -> supplied p && supplied q
+      | p -> Stdlib.Hashtbl.mem known p in
+    let rec introduce = function
+      | Form [Atom "named"; Atom "0"; p] -> introduce p
+      | Form [Atom "and"; Atom "0"; p; q] -> introduce p; introduce q
+      | Form [Atom "imp"; Atom "0"; p; q] when supplied p -> introduce q
+      | p when proposition p -> Stdlib.Hashtbl.replace known p ()
+      | _ -> () in
+    let rec saturate () =
+      let n = Stdlib.Hashtbl.length known in
+      Stdlib.List.iter introduce given;
+      if Stdlib.Hashtbl.length known > n then saturate () in
+    saturate ();
+    (* Outside positive proposition rules and sequence equations, there
+       may be other ways to obtain a guard. Leave those to the reader. *)
+    let rec positive = function
+      | Form [Atom "named"; Atom "0"; p] -> positive p
+      | Form [Atom "and"; Atom "0"; p; q] -> positive p && positive q
+      | Form [Atom "imp"; Atom "0"; p; q] -> proposition p && positive q
+      | Form [Atom ("eq" | "heq"); Atom "0"; s; t] -> compared s && compared t
+      | Form [Atom "top"; Atom "0"] -> true
+      | p -> proposition p in
+    let complete = Stdlib.List.for_all positive given in
     let rec facts = function
       | Form [Atom "named"; Atom "0"; p] -> facts p
       | Form [Atom "and"; Atom "0"; p; q] -> Stdlib.List.append (facts p) (facts q)
+      | Form [Atom "imp"; Atom "0"; p; q] when supplied p -> facts q
+      | Form [Atom "imp"; Atom "0"; _; _] when complete -> [SequenceOther]
       | Form (Atom "all" :: _) as p -> points ctx p
       | p -> equation ctx p in
     let lengths = Stdlib.List.concat (Stdlib.List.mapi (fun i t -> match t with

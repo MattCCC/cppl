@@ -219,9 +219,28 @@ unproven "$(everywhere '(eq 0 (ref 2) (ref 4))')"
 unproven "$(everywhere "$(sizes 2 3)")"
 unproven "$(everywhere "$(sizes 2 4)") $(below 2 3)"
 unproven "$(everywhere "$(everywhere "$(sizes 2 3)")") $(below 2 4)"
-# Equations under an implication, a contradiction, a binder with no
-# guaranteed witness or a row that two sequences equal are for the reader.
+# A supplied proposition can discharge a guard. It may occur later or
+# inside a named conjunction. Never project a guard out of an implication.
 whole '(imp 0 (ref 1) (eq 0 (ref 2) (ref 3))) (ref 1)'
+whole "(named 0 (and 0 (top 0) (ref 1))) (imp 0 (ref 1) $(sizes 2 3)) $(below 2 3)"
+# The proposition occupies witness slot 0 inside the implication.
+guarded_reads() {
+    everywhere "(imp 0 (and 0 $(inside 2) $(inside "$1")) (eq 0 $(at_index 2 1) $(at_index "$1" 2)))"
+}
+whole "(imp 0 (ref 1) $(guarded_reads 3)) $(sizes 2 3) (ref 1)"
+unproven "(imp 0 (ref 1) $(below 2 3)) $(sizes 2 3) (ref 1)"
+unproven '(imp 0 (ref 1) (eq 0 (ref 2) (ref 4))) (ref 1)'
+unproven "(named 0 (and 0 (top 0) (ref 1))) (imp 0 (ref 1) $(sizes 2 4)) $(below 2 3)"
+unproven "(imp 0 (ref 1) $(below 2 4)) $(sizes 2 3) (ref 1)"
+unproven "(imp 0 (ref 1) $(guarded_reads 4)) $(sizes 2 3) (ref 1)"
+unproven '(imp 0 (ref 1) (eq 0 (ref 2) (ref 3)))'
+unproven '(imp 0 (ref 1) (eq 0 (ref 2) (ref 3))) (imp 0 (ref 1) (ref 1))'
+guarded_sequences="$sequences (prop 0) (prop 0)"
+chain='(imp 0 (ref 8) (eq 0 (ref 2) (ref 3))) (imp 0 (ref 7) (ref 8)) (imp 0 (ref 1) (ref 7))'
+sequent "$guarded_sequences" "$chain (ref 1)" '(eq 0 (ref 2) (ref 3))' 0 $'PROVEN 0\nCOMPLETE 1\n'
+sequent "$guarded_sequences" "$chain (imp 0 (ref 8) (ref 1))" '(eq 0 (ref 2) (ref 3))' 1 $'REFUSED\n'
+# A contradiction, a binder with no guaranteed witness or a row that
+# two sequences equal can still leave the verdict to the reader.
 whole "$(sizes 2 3) $(everywhere '(bottom 0)')"
 whole "$(sizes 2 3) $(everywhere '(lt 0 (size 0 (ref 2)) (ref 7))')"
 whole '(all 0 (rigid 0) (eq 0 (ref 2) (ref 3)))'
