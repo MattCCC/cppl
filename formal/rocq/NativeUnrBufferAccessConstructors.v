@@ -121,19 +121,20 @@ Proof.
       * intros. now apply done_result.
 Qed.
 
-Definition ready_constructor f s := forall p env, writes p ->
+Definition ready_with needs f s := forall p env, writes p ->
   named (scope_of f) env -> binds_names (map par_name (fn_params f)) (receiver_env p) env ->
-  installed i a referenced_name (fn_params f) (receiver_env p) env ->
+  installed i a needs (fn_params f) (receiver_env p) env ->
   constructor_terms f env /\ checked (body_run (scope_of f) (ByValue RUnit) s env) gives.
 
-Lemma build_storage : forall j f s args c,
+Lemma build_with : forall needs j f s args c,
   kernel_function j = Some f -> fn_body f = Some s -> initializing f = true ->
-  W.plan j = None -> Forall2 (supplied_parameter i a referenced_name) (fn_params f) args ->
-  ready_constructor f s ->
+  W.plan j = None -> Forall2 (supplied_parameter i a needs) (fn_params f) args ->
+  (forall x, referenced_name x = true -> needs x = true) ->
+  ready_with needs f s ->
   checked (L.with_cell (shell c (fields_of_class kernel_names (fn_class f)))
     (fun p => prepare (scope_of f) (fn_params f) args (receiver_env p) (constructed_in f s p))) gives.
 Proof.
-  intros * Found Source Ctor Unmarked Args Ready K k Catch Next Tail.
+  intros * Found Source Ctor Unmarked Args Select Ready K k Catch Next Tail.
   apply protect_ordinary; [apply shell_result|intros b (cl & j' & ret & Eq & _); discriminate Eq|].
   intros b This.
   pose proof (proj1 (proj2 (proj2 (W.function_uses _ _ Found)))) as Plain.
@@ -143,10 +144,24 @@ Proof.
   - intros. eapply constructed_scope_at; eassumption.
   - intros ls Env Fields Names.
     destruct (Ready _ _ This Env Names Fields) as [Terms Body].
-    exact (constructed_in_result _ _ _ _ _ Found Source Ctor This Fields Terms Body).
+    refine (constructed_in_result _ _ _ _ _ Found Source Ctor This _ Terms Body).
+    intros x Need. apply Fields. now apply Select.
   - now apply catch_automatic.
   - intros v Good. apply protect_leave. exact (Next v Good).
   - exact Tail.
+Qed.
+
+Definition ready_constructor := ready_with referenced_name.
+
+Lemma build_storage : forall j f s args c,
+  kernel_function j = Some f -> fn_body f = Some s -> initializing f = true ->
+  W.plan j = None -> Forall2 (supplied_parameter i a referenced_name) (fn_params f) args ->
+  ready_constructor f s ->
+  checked (L.with_cell (shell c (fields_of_class kernel_names (fn_class f)))
+    (fun p => prepare (scope_of f) (fn_params f) args (receiver_env p) (constructed_in f s p))) gives.
+Proof.
+  intros * Found Source Ctor Unmarked Args Ready.
+  exact (build_with _ _ _ _ _ _ Found Source Ctor Unmarked Args (fun _ H => H) Ready).
 Qed.
 
 Lemma noexcept_result : forall B (flag : bool) (p : L.prog B) Q, checked p Q ->
@@ -158,6 +173,23 @@ Proof.
   - exact Tail.
 Qed.
 
+Theorem construct_with : forall needs j f s code args,
+  kernel_function j = Some f -> fn_body f = Some s -> initializing f = true ->
+  String.eqb (fn_class f) "" || fn_static f = false -> W.plan j = None ->
+  List.length args = List.length (fn_defaults f) ->
+  Forall2 (supplied_parameter i a needs) (fn_params f) args ->
+  (forall x, referenced_name x = true -> needs x = true) ->
+  ready_with needs f s ->
+  checked (entry code f args) gives.
+Proof.
+  intros * Found Source Ctor Class Unmarked Len Args Select Ready.
+  unfold Text.run_function. rewrite Source.
+  destruct (kind_of _ _ _); [|apply unbound_result, fault_result].
+  apply noexcept_result. unfold initializing in Ctor. rewrite Class,Ctor.
+  destruct (intern _ _) as [c|]; [|apply unbound_result, fault_result].
+  rewrite W.supplied_args by exact Len. exact (build_with needs j f s args c Found Source Ctor Unmarked Args Select Ready).
+Qed.
+
 Theorem construct_entry : forall j f s code args,
   kernel_function j = Some f -> fn_body f = Some s -> initializing f = true ->
   String.eqb (fn_class f) "" || fn_static f = false -> W.plan j = None ->
@@ -167,10 +199,6 @@ Theorem construct_entry : forall j f s code args,
   checked (entry code f args) gives.
 Proof.
   intros * Found Source Ctor Class Unmarked Len Args Ready.
-  unfold Text.run_function. rewrite Source.
-  destruct (kind_of _ _ _); [|apply unbound_result, fault_result].
-  apply noexcept_result. unfold initializing in Ctor. rewrite Class,Ctor.
-  destruct (intern _ _) as [c|]; [|apply unbound_result, fault_result].
-  rewrite W.supplied_args by exact Len. exact (build_storage j f s args c Found Source Ctor Unmarked Args Ready).
+  exact (construct_with _ _ _ _ _ _ Found Source Ctor Class Unmarked Len Args (fun _ H => H) Ready).
 Qed.
 End Construct.

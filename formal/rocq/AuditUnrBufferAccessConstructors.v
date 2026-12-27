@@ -3,6 +3,8 @@ Print Assumptions NativeUnrBufferAccessConstructors.shell_result
   NativeUnrBufferAccessConstructors.this_parameters
   NativeUnrBufferAccessConstructors.constructed_scope_at
   NativeUnrBufferAccessConstructors.constructed_in_result
+  NativeUnrBufferAccessConstructors.build_with
   NativeUnrBufferAccessConstructors.build_storage
   NativeUnrBufferAccessConstructors.noexcept_result
+  NativeUnrBufferAccessConstructors.construct_with
   NativeUnrBufferAccessConstructors.construct_entry.
