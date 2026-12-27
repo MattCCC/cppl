@@ -409,7 +409,7 @@ Proof.
   - intros t _. split; [apply LNone | exact I].
   - intros t v w A [_ H] Mv. destruct (H Mv) as [L G]. split; [apply LSome; exact L | exact G].
   - intros t e b v w A [_ H] Mv. destruct (H Mv) as [L G]. split; [apply LExpected; exact L | exact G].
-  - discriminate.
+  - intros v w A [_ H] Mv. destruct (H Mv) as [L G]. split; [apply LUnexpected; exact L | exact G].
   - intros i v w A [_ H] Mv. destruct (H Mv) as [L G]. split; [apply LAlternative; exact L | exact G].
   - intros o k z rs t B _ _ _ _ _ _. split; [|reflexivity].
     refine (LTable points N o k z [] Leaf [] I I I _ (RNone _)). reflexivity.

@@ -1,0 +1,3 @@
+From CppL Require NativeUnrSpecialCapabilityMove.
+Print Assumptions NativeUnrSpecialCapabilityMove.unexpected_data
+  NativeUnrSpecialCapabilityMove.copy_unexpected.

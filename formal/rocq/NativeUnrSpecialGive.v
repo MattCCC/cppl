@@ -563,6 +563,8 @@ Proof.
       { transitivity (_ <- peek m ; if Bool.eqb g0 g then kgive (part_spot l (if g0 then PSome else PError)) x0 (part_spot m (if g0 then PSome else PError)) x
           else replaced l m (VExp t0 e0 g0 x0) (VExp t e g x)); [reflexivity|]. rewrite Eg. reflexivity. }
       rewrite Is. eapply twp_look; [exact Sm|]. exact (Replaced I).
+  - (* No scalar adaptation installs an unexpected. *)
+    destruct wo as [ | | | | |? [?|]| | | | | | | | | | | | | | | ]; unlike.
   - (* a std::variant *)
     destruct wo as [ | | | | |? [?|]| | |j x0| | | | | | | | | | | | ]; try unlike.
     cbn [alike] in Ak. inversion IH as [|? ? Hx _]; subst. destruct (here_alternative points _ _ _ _ _ L) as [u Lu].

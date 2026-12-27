@@ -58,9 +58,9 @@ Fixpoint hollow (w : value) : Prop :=
   match w with
   | VObj c gs => if Pos.eqb c C_Box then gs = [(F_own, VUniq None)] else declared c gs /\ fields gs
   | VVec _ ws => all ws
-  | VOpt _ (Some w) | VExp _ _ _ w | VAlt _ w => hollow w
+  | VOpt _ (Some w) | VExp _ _ _ w | VUnexpected w | VAlt _ w => hollow w
   | VMap o k z _ => w = planted o k z (VUniq None)
-  | VUniq _ | VMoved | VUninit _ | VInit _ | VUnexpected _ => False
+  | VUniq _ | VMoved | VUninit _ | VInit _ => False
   | _ => True
   end.
 
@@ -279,16 +279,17 @@ Fixpoint left_by (w : value) : value :=
   | VUniq _ => VUniq None
   | VOpt t (Some w) => VOpt t (Some (left_by w))
   | VExp t e b w => VExp t e b (left_by w)
+  | VUnexpected w => VUnexpected (left_by w)
   | VAlt i w => VAlt i (left_by w)
   | _ => w
   end.
-(* An object that can be read, with a value in each of its integers. A
-   std::unexpected is an expression, not an object. *)
+(* An object that can be read, with a value in each of its integers. The
+   error carried by an unexpected moves with the expression. *)
 Fixpoint movable (v : value) : bool :=
   match v with
-  | VUninit _ | VInit _ | VUnexpected _ => false
+  | VUninit _ | VInit _ => false
   | VObj _ fs => forallb (fun f => movable (snd f)) fs
-  | VOpt _ (Some v) | VExp _ _ _ v | VAlt _ v => movable v
+  | VOpt _ (Some v) | VExp _ _ _ v | VUnexpected v | VAlt _ v => movable v
   | _ => true
   end.
 (* The object at l moved into a new one. A part of v may have been moved from. *)

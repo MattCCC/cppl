@@ -99,9 +99,9 @@ Fixpoint takeable (w : value) : Prop :=
     | [] => True | (_, w) :: gs => takeable w /\ fields gs end in
   match w with
   | VObj c gs => if Pos.eqb c C_Box then exists p, gs = [(F_own, VUniq p)] else declared c gs /\ fields gs
-  | VOpt _ (Some w) | VExp _ _ _ w | VAlt _ w => takeable w
+  | VOpt _ (Some w) | VExp _ _ _ w | VUnexpected w | VAlt _ w => takeable w
   | VMap o k z _ => exists p, w = planted o k z (VUniq p)
-  | VUniq _ | VInit _ | VUnexpected _ | VMoved | VUninit _ => False
+  | VUniq _ | VInit _ | VMoved | VUninit _ => False
   | _ => True
   end.
 Definition takeable_members := fix fields (gs : list (sym * value)) : Prop := match gs with
@@ -147,7 +147,7 @@ Proof.
     constructor; [exact (Hv M1) | exact (IH M2)].
   - intros t v w A [_ H] Mv. exact (H Mv).
   - intros t e b v w A [_ H] Mv. exact (H Mv).
-  - intros v w A _ Mv. discriminate Mv.
+  - intros v w A [_ H] Mv. exact (H Mv).
   - intros i v w A [_ H] Mv. exact (H Mv).
   - intros o k z rs t B _ _ _ _ _ _. destruct (owner_planted t) as [p ->]. exists p. reflexivity.
 Qed.
@@ -227,6 +227,30 @@ Proof.
   intros w st x f G Fx P Is H h l S. rewrite Is. eapply twp_look; [exact S|].
   eapply twp_sequel; [exact (H h _ (settled_part _ _ _ _ _ S G))|]. intros ns h' r (-> & -> & L). apply twp_done.
   split; [reflexivity|]. split; [rewrite Fx; reflexivity | exact (leaves_part _ _ _ _ _ _ _ _ S G P L)].
+Qed.
+(* The payload temporary has no lifetime beyond the move. Its
+   residual goes back into the expression, whose address stays put. *)
+Lemma takes_unexpected : forall x, takes x -> takes (VUnexpected x).
+Proof.
+  intros x Tx h l S. change (ktake l (VUnexpected x)) with
+    (_ <- peek l ;
+     pair <- with_auto x (fun p => y <- ktake p x ; z <- peek p ; done (y, z)) ;
+     store false l (VUnexpected (snd pair)) ;; done (VUnexpected (fst pair))).
+  eapply twp_look; [exact S|]. intros k K. unfold sequel, with_auto, peek, done, store.
+  apply reach_begin. rewrite pushed_topped. set (n := next (autos h)).
+  change (Auto (at_cell n)) with (top n).
+  apply (reach_twp E kernel_special _ (ktake (top n) x) _ _ _ _ _
+    (Tx _ _ (settled_top n 0 x 0 h eq_refl))).
+  intros ns t r (-> & -> & g & j & h1 & P & ->). cbn [lands app].
+  rewrite (putting_top n g 0 (left_by x) x 0 h eq_refl) in P. injection P as <-.
+  rewrite later_topped.
+  eapply reach_look; [exact (settled_top n (j + 0) (left_by x) (g + 0) h eq_refl)|].
+  eapply reach_leave_auto; [exact (popped_topped n _ _ _ h eq_refl)|].
+  eapply reach_put; [exact (settled_later _ _ _ _ S) | exact I |]. intros h' W _.
+  apply reach_here. exists h', (Normal (VUnexpected x)).
+  split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
+  rewrite putting_later in W. destruct (putting _ _ _ h) eqn:Step; [|discriminate].
+  injection W as <-. apply leaves_later. exact (leaves_put _ _ _ _ _ Step).
 Qed.
 (* The members in the order of declaration. *)
 Definition take_members (l : spot) := fix fields (fs : list (sym * value)) : tprog (list (sym * value)) := match fs with
@@ -532,6 +556,7 @@ Proof.
   - inversion IH as [|? ? Hx _]; subst. destruct g.
     + exact (takes_part (VExp t e true x) PSome x (VExp t e true) eq_refl eq_refl eq_refl (fun l => eq_refl) (Hx H)).
     + exact (takes_part (VExp t e false x) PError x (VExp t e false) eq_refl eq_refl eq_refl (fun l => eq_refl) (Hx H)).
+  - inversion IH as [|? ? Hx _]; subst. exact (takes_unexpected x (Hx H)).
   - inversion IH as [|? ? Hx _]; subst.
     refine (takes_part (VAlt i x) (PAlt i) x (VAlt i) _ eq_refl _ (fun l => eq_refl) (Hx H)); cbn; rewrite Nat.eqb_refl; reflexivity.
   - apply takes_stored; [reflexivity | exact I].

@@ -138,7 +138,14 @@ Fixpoint take (l : spot) (v : value) {struct v} : tprog value :=
   | VShared _ => store false l (VShared None) ;; done v
   | VUniq _ => store false l (VUniq None) ;; done v
   | VMap o k w _ => store false l (planted o k w (VUniq None)) ;; done v
-  | VInit _ | VUnexpected _ => fault Construct     (* no object of a program is one *)
+  (* An unexpected carries an error just as expected does, but the
+     expression has no public path to its member. Give the member an
+     automatic location while its own move runs. It returns to the
+     wrapper in its moved-from state, without ending it in between. *)
+  | VUnexpected x =>
+      pair <- with_auto x (fun p => y <- take p x ; z <- peek p ; done (y, z)) ;
+      store false l (VUnexpected (snd pair)) ;; done (VUnexpected (fst pair))
+  | VInit _ => fault Construct
   | VMoved | VUninit _ => fault Access
   | _ => done v
   end.
