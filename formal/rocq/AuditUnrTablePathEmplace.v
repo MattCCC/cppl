@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTablePathEmplace.
+Print Assumptions NativeUnrTablePathEmplace.finish_return
+  NativeUnrTablePathEmplace.emplace_again
+  NativeUnrTablePathEmplace.move_return
+  NativeUnrTablePathEmplace.physical_arrow
+  NativeUnrTablePathEmplace.arrow_report
+  NativeUnrTablePathEmplace.follow_hit
+  NativeUnrTablePathEmplace.registration_emplace.
