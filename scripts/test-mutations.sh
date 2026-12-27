@@ -4202,11 +4202,14 @@ recorded-law-premise-order	formal/rocq/CompilationReplay.v	if WireEquality.equal
 replay-case-split-check	tools/formal/replay_driver.ml	if not (case_split_check entries hs q goal) then	if not (case_split_check entries hs q goal || true) then	^formal_coq_typed_replay_boundary$
 replay-case-split-premise	tools/formal/replay_driver.ml	Stdlib.List.map case_premise given	Stdlib.List.map case_premise (Stdlib.List.rev given)	^formal_coq_typed_replay_boundary$
 replay-case-split-true	tools/formal/replay_driver.ml	Form [Atom "top"; Atom "0"]] -> FlagValue true	Form [Atom "top"; Atom "0"]] -> FlagValue false	^formal_coq_typed_replay_boundary$
-replay-guard-scope	tools/formal/replay_driver.ml	gcheck (number 32) [] (skeleton f)	gcheck (number 32) [] (skeleton f) || true	^formal_coq_typed_replay_boundary$
+replay-guard-scope	tools/formal/replay_driver.ml	gcheck (number 32) [] (skeleton formula)	gcheck (number 32) [] (skeleton formula) || true	^formal_coq_typed_replay_boundary$
 replay-guard-disjunction	tools/formal/replay_driver.ml	-> GOr (skeleton a, skeleton b)	-> GAnd (skeleton a, skeleton b)	^formal_coq_typed_replay_boundary$
 replay-guard-read	tools/formal/replay_driver.ml	GAtom (number 0, [((number (condition s i), nat w), number 0)])	GAtom (number 0, [])	^formal_coq_typed_replay_boundary$
 replay-guard-term	tools/formal/replay_driver.ml	Form [Atom ("imp" | "within"); Atom "0"; a; b]	Form [Atom "imp"; Atom "0"; a; b]	^formal_coq_typed_replay_boundary$
-replay-guard-row	tools/formal/replay_driver.ml	Form [Atom "guard_witness"; w]] when not (witnessed i || witnessed s) ->	Form [Atom "guard_witness"; w]] ->	^formal_coq_typed_replay_boundary$
+replay-guard-length	tools/formal/replay_driver.ml	read_operand expected <> read_operand actual	expected <> actual	^formal_coq_typed_replay_boundary$
+replay-guard-bounded	tools/formal/replay_driver.ml	let unresolved t = needs_witness t ||	let unresolved t = guarded t || needs_witness t ||	^formal_coq_typed_replay_boundary$
+replay-guard-definition	tools/formal/replay_driver.ml	guard_scope (t :: b :: ts);	guard_scope (t :: ts);	^formal_coq_typed_replay_boundary$
+replay-guard-row	tools/formal/replay_driver.ml	Form [Atom "guard_witness"; w]] when ready s i ->	Form [Atom "guard_witness"; w]] when ready s i && not (guarded s || guarded i) ->	^formal_coq_typed_replay_boundary$
 replay-guard-inner	tools/formal/replay_driver.ml	| Form (Atom _ :: Atom _ :: children) -> scope children	| Form (Atom _ :: Atom _ :: _ :: _) -> GTop	^formal_coq_typed_replay_boundary$
 replay-terminal-term	tools/formal/replay_driver.ml	when Stdlib.List.mem tag collection_terms -> true	when Stdlib.List.mem tag [] -> true	^formal_coq_typed_replay_boundary$
 replay-index-check	tools/formal/replay_driver.ml	if not (index_check entries hs g) then	if not (index_check entries hs g || true) then	^formal_coq_typed_replay_boundary$
@@ -4238,7 +4241,7 @@ replay-listing-key	tools/formal/replay_driver.ml	(reference index) (reference re
 replay-listing-goal	tools/formal/replay_driver.ml	if not (pure_check slots (pure_statement hs LTop) goal) ||	if false && not (pure_check slots (pure_statement hs LTop) goal) ||	^formal_coq_typed_replay_boundary$
 replay-listing-premise	tools/formal/replay_driver.ml	when Stdlib.List.for_all (fun h -> premise (strip h)) given ->	when given = [] && Stdlib.List.for_all (fun h -> premise (strip h)) given ->	^formal_coq_typed_replay_boundary$
 replay-listing-sort	tools/formal/replay_driver.ml	if outer i = Form [Atom "prop"; Atom "0"] then true else raise Misaligned	if outer i = Form [Atom "prop"; Atom "0"] then true else false	^formal_coq_typed_replay_boundary$
-replay-construction-length	tools/formal/replay_driver.ml	if guard <> bound && not	if false && guard <> bound && not	^formal_coq_typed_replay_boundary$
+replay-construction-length	tools/formal/replay_driver.ml	compare_guard bound guard;	if false then compare_guard bound guard;	^formal_coq_typed_replay_boundary$
 replay-construction-count	tools/formal/replay_driver.ml	if Stdlib.List.length segments > 64	if Stdlib.List.length segments > 65	^formal_coq_typed_replay_boundary$
 replay-construction-rebase	tools/formal/replay_driver.ml	index slot]; below slot length	index slot]; length	^formal_coq_typed_replay_boundary$
 replay-construction-element	tools/formal/replay_driver.ml	when u = t -> b	when u = t || u <> t -> b	^formal_coq_typed_replay_boundary$
@@ -4246,7 +4249,7 @@ replay-construction-domain	tools/formal/replay_driver.ml	unresolved predicate ||
 replay-construction-key	tools/formal/replay_driver.ml	when k = key && not (depends s)	when not (depends s)	^formal_coq_typed_replay_boundary$
 replay-construction-capture	tools/formal/replay_driver.ml	a = key && not (depends b)	a = key	^formal_coq_typed_replay_boundary$
 replay-construction-both	tools/formal/replay_driver.ml	-> DomainOr (shape a, shape b)	-> DomainAnd (shape a, shape b)	^formal_coq_typed_replay_boundary$
-replay-construction-guard	tools/formal/replay_driver.ml	if guard <> predicate && not	if false && guard <> predicate && not	^formal_coq_typed_replay_boundary$
+replay-construction-guard	tools/formal/replay_driver.ml	compare_guard predicate guard;	if false then compare_guard predicate guard;	^formal_coq_typed_replay_boundary$
 replay-helper-length	tools/formal/replay_driver.ml	let length = expand length and guard	let length = length and guard	^formal_coq_typed_replay_boundary$
 replay-helper-domain	tools/formal/replay_driver.ml	let predicate = expand (unary t fn) in	let predicate = unary t fn in	^formal_coq_typed_replay_boundary$
 replay-helper-map	tools/formal/replay_driver.ml	let predicate = expand predicate and guard = expand guard in	let predicate = predicate and guard = guard in	^formal_coq_typed_replay_boundary$
@@ -4260,7 +4263,7 @@ replay-key-decision-mixed	tools/formal/replay_driver.ml	t = key, Stdlib.List.map
 replay-key-decision-order	tools/formal/replay_driver.ml	t = key, Stdlib.List.map read facts	t = key, Stdlib.List.rev_map read facts	^formal_coq_typed_replay_boundary$
 replay-outer-read	tools/formal/replay_driver.ml	for depth = 1 to height formula do	for depth = 1 to 1 do	^formal_coq_typed_replay_boundary$
 replay-inner-read	tools/formal/replay_driver.ml	for depth = 1 to height formula do	for depth = height formula to height formula do	^formal_coq_typed_replay_boundary$
-replay-outer-row	tools/formal/replay_driver.ml	let key = operand s, operand i in	let key = s, operand i in	^formal_coq_typed_replay_boundary$
+replay-outer-row	tools/formal/replay_driver.ml	let key = read_operand s, read_operand i in	let key = s, read_operand i in	^formal_coq_typed_replay_boundary$
 replay-map-domains	tools/formal/replay_driver.ml	if op = "iff" then domains	if op = "iff" || op = "imp" then domains	^formal_coq_typed_replay_boundary$
 replay-map-read-pair	tools/formal/replay_driver.ml	reads := (u, v) :: !reads	reads := (a, b) :: !reads	^formal_coq_typed_replay_boundary$
 replay-map-verdict	tools/formal/replay_driver.ml	if not (map_check (number count)	if false && not (map_check (number count)	^formal_coq_typed_replay_boundary$

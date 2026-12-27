@@ -273,6 +273,47 @@ defined_constructions() {
     defined_term "$(set_term "$call")" "$belongs ${flipped/use 0/use 1}" 1
 }
 defined_constructions
+# SCHEMA-076, COLLTERM-001 to COLLTERM-003. Both bounds are in
+# scope. Repeating the same read may use either proof of its bound,
+# but a valid read of another element does not have the same value.
+guarded_construction() {
+    local raw expected=$'PROVEN 0\nCOMPLETE 1\n'
+    if [[ $2 == 1 ]]; then expected=$'REFUSED\n'; fi
+    raw=$(direct '(seq 0 (natural 0)) (natural 0)' '' "(imp 0 $bounds (eq 0 $1 $1))")
+    check "$(document "$listing_truth" "$listing_proof" "$raw")" "$2" "$expected"
+}
+guarded_lengths() {
+    local nonempty bound bounds first same next fixed other
+    nonempty='(lt 0 (nat_lit 0) (size 0 (ref 0)))'
+    bound='(lt 0 (ref 1) (size 0 (ref 0)))'
+    bounds="(and 0 $nonempty (and 0 $nonempty $bound))"
+    first='(at 0 (ref 0) (nat_lit 0) (guard_witness 0))'
+    same='(at 0 (ref 0) (nat_lit 0) (guard_witness 1))'
+    next='(at 0 (ref 0) (ref 1) (guard_witness 2))'
+    guarded_construction "$(tabulate "$first" 2 "$same")" 0
+    guarded_construction "$(tabulate "$first" 2 "$next")" 1
+    guarded_construction "$(tabulate "$first" 2 '(nat_lit 1)')" 1
+    guarded_construction "$(tabulate "$first" 2 "${same/guard_witness 1/guard_witness 2}")" 1
+    fixed="(eq 0 (ref 2) $first)"
+    other="(eq 0 (ref 2) $next)"
+    guarded_construction "$(map_term "$fixed" "(eq 0 (ref 2) $same)")" 0
+    guarded_construction "$(map_term "$fixed" "$other")" 1
+    guarded_construction "$(set_term "(eq 0 $first $same)")" 1
+    guarded_construction "$(set_term "(or 0 $fixed (eq 0 $first $next))")" 1
+}
+guarded_lengths
+# A helper body has its own guard scope even if its caller is guarded.
+guarded_helper() {
+    local raw expected=$'PROVEN 0\nCOMPLETE 1\n' f body
+    if [[ $2 == 1 ]]; then expected=$'REFUSED\n'; fi
+    body="(choice 0 (lt 0 (ref 1) (size 0 (ref 0))) (at 0 (ref 0) (ref 1) (guard_witness $1)) (nat_lit 0))"
+    f="(definition 0 (name_get 0) (context 0 (seq 0 (natural 0)) (natural 0)) (natural 0) $body)"
+    raw=$(direct '(seq 0 (natural 0)) (natural 0)' '' '(eq 0 (use 0 (ref 0) (ref 1)) (use 0 (ref 0) (ref 1)))')
+    raw="${raw%)} (definitions 0 $f))"
+    check "$(document "$listing_truth" "$listing_proof" "$raw")" "$2" "$expected"
+}
+guarded_helper 0 0
+guarded_helper 1 1
 construction "$(set_term "(or 0 $member $free)")" 1
 construction "$(set_term "(and 0 $free $free)")" 1
 construction "$(set_term '(eq 0 (ref 2) (ref 0))')" 0
