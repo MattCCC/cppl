@@ -1,0 +1,13 @@
+From CppL Require NativeUnrTableRegistrationOwnership.
+Print Assumptions NativeUnrTableRegistrationOwnership.under_caller
+  NativeUnrTableRegistrationOwnership.runs_suspended
+  NativeUnrTableRegistrationOwnership.vacate_header
+  NativeUnrTableRegistrationOwnership.move_header
+  NativeUnrTableRegistrationOwnership.singleton_held
+  NativeUnrTableRegistrationOwnership.delivery_shown
+  NativeUnrTableRegistrationOwnership.dropped_one
+  NativeUnrTableRegistrationOwnership.finish_delivery
+  NativeUnrTableRegistrationOwnership.handoff_storage
+  NativeUnrTableRegistrationOwnership.release_owner
+  NativeUnrTableRegistrationOwnership.cursor_removed
+  NativeUnrTableRegistrationOwnership.handoff.

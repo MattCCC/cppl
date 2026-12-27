@@ -13,6 +13,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxSyntax NativeCx
 From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeUnrKernelMembers NativeUnrTableSites NativeUnrTableMembers
   NativeKernelOrderedTableRotate NativeKernelOrderedTableRemovePure.
 From CppL Require Import NativeUnrTableRegistrationTerms.
+From CppL Require Import NativeUnrTableRegistrationOwnership.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -242,7 +243,8 @@ Definition range_result (E : platform) h q t ix s ns y :=
         y = TRunning (TReturn (local_cell out)) [] final /\
         next (blocks final) = S (S ci) /\
         exists u, actual_table T_terms final out 0 u [ix] /\
-          rows u = [(V_index ix,V_wide (-1))] /\ cells u = [S ci]
+          rows u = [(V_index ix,V_wide (-1))] /\ cells u = [S ci] /\
+          takes_row E (memory (blocks h)) out u ix final
     end.
 
 Lemma range_refused : forall E h q t ix a s e h',
@@ -313,10 +315,14 @@ Proof.
   - split.
     + rewrite Freed. eapply cursor_gone; [exact (proj2 (proj2 (proj2 (proj2 Old))))|exact Shape].
     + split; [reflexivity|]. split; [now rewrite Freed|]. exists u.
-      split; [|exact (conj Rows Added)].
-      assert (Rest : actual_table T_terms (shed ci h') out 0 u [ix]).
-      { eapply shed_terms; [exact New|]. rewrite Added. cbn [In]. unfold ci. lia. }
-      unfold NativeUnrTableSites.natural_table. rewrite Freed. exact Rest.
+      assert (Rest : actual_table T_terms final out 0 u [ix]).
+      { unfold NativeUnrTableSites.natural_table. rewrite Freed.
+        exact (shed_terms _ ci _ _ _ New ltac:(rewrite Added; cbn [In]; unfold ci; lia)). }
+      split; [exact Rest|]. split; [exact Rows|]. split; [exact Added|].
+      eapply handoff; [exact (proj2 (proj2 (proj2 (proj2 Old))))| | |exact Rest|exact Rows|exact Added].
+      * rewrite Freed. eapply cursor_removed. exact Shape.
+      * intros c Lt. rewrite Freed. cbn [shed blocks memory].
+        rewrite NativeCxxHeapLogic.lookup_drop_other by (unfold ci; lia). exact (Same c Lt).
 Qed.
 
 Lemma range_write : forall E h q t ix a s product ready,
@@ -357,6 +363,89 @@ Proof.
       exact (range_inserted _ _ _ _ _ _ _ _ _ Old Cells Serve Time Next Shape Touch New Pair Added).
 Qed.
 
+(* Keep the original table while the signed result belongs to
+   the caller. Ending that result preserves both the client's
+   state and the original table, including on an exception. *)
+Definition range_owner E h q t ix u final :=
+  let out := next (blocks h) in
+  returned_owner E (memory (blocks h)) out u ix final /\
+  actual_table T_terms final q 0 t [ix] /\
+  forall C result, exists es done,
+    truns E kernel_special (cleaning (delivered (owner_of u)) (with_client C final) result)
+      es [] (lands TReturn [] done result) /\
+    client done = C /\ actual_table T_terms done q 0 t [ix] /\
+    same_cells (memory (blocks h)) (memory (blocks done)).
+
+Lemma retained_source : forall E h q t ix u final,
+  let out := next (blocks h) in
+  actual_table T_terms h q 0 t [ix] ->
+  next (blocks final) = S (S (S out)) ->
+  returned_owner E (memory (blocks h)) out u ix final ->
+  range_owner E h q t ix u final.
+Proof.
+  intros * Old Total Own. split; [exact Own|].
+  destruct Own as (_ & _ & (row & tail & Shape & _ & Same) & Clean).
+  pose proof (proj2 (proj2 (proj2 (proj2 Old)))) as Low.
+  split.
+  - eapply earlier_terms; [exact Old| |].
+    + intros c Lt. rewrite Shape. rewrite NativeCxxHeapLogic.lookup_cons_ne by (unfold out; lia).
+      exact (Same c).
+    + rewrite Total,Shape. apply NativeCxxLogic.below_cons; [|lia].
+      intros c cl Found. rewrite Same in Found. specialize (Low _ _ Found). unfold out. lia.
+  - intros C result.
+    destruct (Clean C result) as (es & done & Steps & _ & _ & Client & _ & _ & _ & Next & Agree).
+    exists es,done. split; [exact Steps|]. split; [exact Client|]. split; [|exact Agree].
+    eapply earlier_terms; [exact Old|intros; apply (proj2 Agree)|].
+    rewrite Next, Total. intros c cl Found. rewrite (proj2 Agree) in Found.
+    specialize (Low _ _ Found). unfold out. lia.
+Qed.
+
+Definition returned_range E h q t ix s x post cost :=
+  let out := next (blocks h) in
+  exists tail final reply,
+    truns E kernel_special (suspended [TCaller carry] x) (post ++ tail) cost
+      (lands TReturn [] final reply) /\
+    requests tail = [] /\ Forall defined (post ++ tail) /\ client final = tick s /\
+    match serve E (next s) 0 term_need with
+    | Some e => reply = Thrown e /\ memory (blocks final) = memory (blocks h) /\
+                actual_table T_terms final q 0 t [ix]
+    | None => exists u, reply = Normal (HVal (delivered (owner_of u))) /\
+                rows u = [(V_index ix,V_wide (-1))] /\ cells u = [S (S out)] /\
+                range_owner E h q t ix u final
+    end.
+
+Lemma range_exit : forall E h q t ix s x post cost y,
+  actual_table T_terms h q 0 t [ix] -> truns E kernel_special x post cost y ->
+  range_result E h q t ix s cost y ->
+  returned_range E h q t ix s x post cost.
+Proof.
+  intros * Old Steps (_ & final & Time & Table & _ & End).
+  unfold returned_range. cbv zeta.
+  destruct (serve E (next s) 0 term_need) as [e|] eqn:Serve.
+  - destruct End as (-> & Restore & _).
+    pose proof (runs_suspended _ _ [TCaller carry] _ _ _ _ Steps ltac:(discriminate)) as Prefix.
+    assert (Finish : truns E kernel_special (TUnwound e [TCaller carry] final)
+      [Action Unwind] [] (TUnwound e [] final)).
+    { refine (TNext _ _ _ _ _ [] _ _ _ _); [reflexivity|constructor]. }
+    pose proof (truns_trans _ _ _ _ _ _ _ _ _ Prefix Finish) as Full.
+    rewrite app_nil_r in Full.
+    exists [Action Unwind],final,(Thrown e).
+    split; [exact Full|]. split; [reflexivity|].
+    split; [exact (truns_defined _ _ _ _ _ _ Full ltac:(discriminate))|].
+    exact (conj Time (conj eq_refl (conj Restore Table))).
+  - destruct End as (-> & Total & u & _ & Rows & Cells & tail & moved &
+      Transfer & Client & _ & _ & _ & Next & Owner).
+    pose proof (runs_suspended _ _ [TCaller carry] _ _ _ _ Steps ltac:(discriminate)) as Prefix.
+    pose proof (truns_trans _ _ _ _ _ _ _ _ _ Prefix Transfer) as Full.
+    rewrite app_nil_r in Full.
+    exists tail,moved,(Normal (HVal (delivered (owner_of u)))).
+    split; [exact Full|]. split; [exact (truns_questions _ _ _ _ _ _ Transfer)|].
+    split; [exact (truns_defined _ _ _ _ _ _ Full ltac:(discriminate))|].
+    split; [now rewrite Client|]. exists u.
+    split; [reflexivity|]. split; [exact Rows|]. split; [exact Cells|].
+    exact (retained_source _ _ _ _ _ _ _ Old (eq_trans Next Total) Owner).
+Qed.
+
 (* Only the client state changes while the product is formed.
    Both private heaps, operation counters and the cleanup frame
    remain those of the iterator walk. *)
@@ -372,7 +461,10 @@ Definition range_walk E h q t a ix before s product sub :=
     aged (prepared a start) ready /\
     truns E kernel_special (TRunning call (pending out ci) (with_client s ready)) post cost y /\
     Forall defined (pre ++ post) /\ requests pre = [] /\ requests post = requests sub /\
-    range_result E start q t ix s cost y.
+    range_result E start q t ix s cost y /\
+    truns E kernel_special (TRunning (read_range q product) [TCaller carry] start) pre []
+      (suspended [TCaller carry] (TRunning call (pending out ci) ready)) /\
+    returned_range E start q t ix s (TRunning call (pending out ci) (with_client s ready)) post cost.
 
 Theorem run_range : forall E h q t a ix before s product sub,
   actual_table T_terms h q 0 t [ix] -> cells t = [a] ->
@@ -389,8 +481,11 @@ Proof.
   exists pre,ready,post,y. split; [exact Walk|]. split; [exact Age|].
   split; [exact Steps|]. split.
   - apply Forall_app. split; [exact (truns_defined _ _ _ _ _ _ Walk ltac:(discriminate))|exact Defined].
-  - split; [exact (truns_questions _ _ _ _ _ _ Walk)|]. split; [|exact Paid].
-    rewrite Asked. exact (truns_questions _ _ _ _ _ _ Steps).
+  - split; [exact (truns_questions _ _ _ _ _ _ Walk)|]. split.
+    + rewrite Asked. exact (truns_questions _ _ _ _ _ _ Steps).
+    + split; [exact Paid|]. split.
+      * exact (runs_suspended _ _ [TCaller carry] _ _ _ _ Walk ltac:(discriminate)).
+      * exact (range_exit E start q t ix s _ _ _ _ Table Steps Paid).
 Qed.
 
 Local Abbreviation actual i := (NativeUnrKernelMembers.allocator (environment i)).

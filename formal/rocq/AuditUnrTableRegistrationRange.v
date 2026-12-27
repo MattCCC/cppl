@@ -13,5 +13,7 @@ Print Assumptions NativeUnrTableRegistrationRange.kept_terms
   NativeUnrTableRegistrationRange.range_refused
   NativeUnrTableRegistrationRange.range_inserted
   NativeUnrTableRegistrationRange.range_write
+  NativeUnrTableRegistrationRange.retained_source
+  NativeUnrTableRegistrationRange.range_exit
   NativeUnrTableRegistrationRange.run_range
   NativeUnrTableRegistrationRange.pair_emplacements.
