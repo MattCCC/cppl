@@ -1,0 +1,16 @@
+From CppL Require NativeUnrTableRegistrationInput.
+Print Assumptions NativeUnrTableRegistrationInput.variable_selection_site
+  NativeUnrTableRegistrationInput.division_method_site
+  NativeUnrTableRegistrationInput.entry_primitive
+  NativeUnrTableRegistrationInput.selected_primitive
+  NativeUnrTableRegistrationInput.primitive_path
+  NativeUnrTableRegistrationInput.level_primitive
+  NativeUnrTableRegistrationInput.checked_scope
+  NativeUnrTableRegistrationInput.opens_division
+  NativeUnrTableRegistrationInput.level_frame
+  NativeUnrTableRegistrationInput.use_registration
+  NativeUnrTableRegistrationInput.registered_key
+  NativeUnrTableRegistrationInput.copying_term
+  NativeUnrTableRegistrationInput.local_term
+  NativeUnrTableRegistrationInput.selected_input
+  NativeUnrTableRegistrationInput.registration_input.
