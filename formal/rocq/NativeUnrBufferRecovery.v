@@ -192,6 +192,16 @@ Qed.
 Definition facts_kind v :=
   match v with VVec (RClass cl) _ => Pos.eqb cl C_ArithmeticFact | _ => false end.
 
+Lemma placed_rows_kind : forall i q, checking i -> owed i -> argument_slot i q ->
+  forall w, fetch (memory (placed i)) (NativeCxxValue.member q F_facts) = Some w ->
+    facts_kind w = true.
+Proof.
+  intros * Check Ow Parent w Last. destruct (parent_read _ _ _ _ Last) as (u & Top & _).
+  pose proof (Rows.original_slot _ _ _ _ Check Ow Parent
+    (original_placed _ _ Check Ow (argument_clock _ _ Check Ow Parent)) Top) as Good.
+  destruct (Rows.shaped_rows _ _ _ _ Good Top _ Last) as [xs ->]. reflexivity.
+Qed.
+
 Theorem recover_rows : forall i target path p,
   checking i -> owed i -> NativeUnrBufferOperandOrigin.linear i target path ->
   argument_slot i p -> Rows.field_changed i path p ->
@@ -216,8 +226,5 @@ Proof.
   refine (recover_projection _ _ _ _ _ _ (NativeCxxValue.member q F_facts) v facts_kind Check Ow Run _ Read Fail _).
   - eapply NativeUnrBufferSelected.projected_slot; [exact Parent|].
     split; [reflexivity|]. exists [PField F_facts]. reflexivity.
-  - intros w Last. destruct (parent_read _ _ _ _ Last) as (u & Top & _).
-    pose proof (Rows.original_slot _ _ _ _ Check Ow Parent
-      (original_placed _ _ Check Ow (argument_clock _ _ Check Ow Parent)) Top) as Good.
-    destruct (Rows.shaped_rows _ _ _ _ Good Top _ Last) as [xs ->]. reflexivity.
+  - exact (placed_rows_kind _ _ Check Ow Parent).
 Qed.

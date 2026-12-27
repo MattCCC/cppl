@@ -66,23 +66,33 @@ Definition repaired_at i x :=
     (P = valid_subject \/ P = facts_kind) /\ P w = false /\
     repaired i (root b) (tests_at b P) x.
 
+(* The exit and the entry serve different purposes. Keep the
+   initial projection test as well as the later repair witness. *)
+Definition damaged_at i (x : O.ghost * drawing) :=
+  exists G sigma c K s b w P,
+    x = (G,(sigma,Running c K s)) /\
+    argument_slot i b /\ fetch (memory s) b = Some w /\
+    (P = valid_subject \/ P = facts_kind) /\ P w = false /\
+    (forall z, fetch (memory (placed i)) b = Some z -> P z = true).
+
 Lemma subject_repair : forall i G sigma c K s env e arg p g,
   checking i -> owed i -> led i G (sigma,Running c K s) -> ~ passed_slot i arg ->
   (forall b, source_box env e (memory s) b -> fetch (memory s) b <> Some empty_box) ->
   (forall b, source_box env e (memory s) b -> opens_part (memory s) b arg) ->
   source_box env e (memory s) (NativeCxxValue.member p g) -> argument_slot i p ->
   R.unboxed (memory s) (NativeCxxValue.member p g) ->
-  repaired_at i (G,(sigma,Running c K s)).
+  repaired_at i (G,(sigma,Running c K s)) /\ damaged_at i (G,(sigma,Running c K s)).
 Proof.
   intros * Check Ow Run Bad Nonempty Parts Here Slot No.
   destruct (damaged_subject _ _ _ _ _ _ _ Bad Nonempty Parts Here Slot No) as (w & Read & Invalid).
   assert (Field : argument_slot i (NativeCxxValue.member p g)).
   { apply (NativeUnrBufferSelected.projected_slot _ _ _ Slot).
     split; [reflexivity|]. exists [PField g]. reflexivity. }
-  exists G,sigma,c,K,s,(NativeCxxValue.member p g),w,valid_subject.
-  refine (conj eq_refl (conj Field (conj Read (conj (or_introl eq_refl) (conj Invalid _))))).
-  exact (recover_projection _ _ _ _ _ _ _ _ _ Check Ow Run Field Read Invalid
-    (fun z => placed_subject _ _ z Check Ow Field)).
+  split; exists G,sigma,c,K,s,(NativeCxxValue.member p g),w,valid_subject;
+    refine (conj eq_refl (conj Field (conj Read (conj (or_introl eq_refl) (conj Invalid _))))).
+  - exact (recover_projection _ _ _ _ _ _ _ _ _ Check Ow Run Field Read Invalid
+      (fun z => placed_subject _ _ z Check Ow Field)).
+  - exact (fun z => placed_subject _ _ z Check Ow Field).
 Qed.
 
 Definition selector_write i path parent point :=
@@ -92,7 +102,8 @@ Definition selector_write i path parent point :=
     R.overwritten i point a (VPtr picked) k.
 
 Definition write_on_prefix i path parent :=
-  exists x after, path x after /\ (selector_write i path parent x \/ repaired_at i x).
+  exists x after, path x after /\
+    (selector_write i path parent x \/ (repaired_at i x /\ damaged_at i x)).
 
 Lemma break_write : forall i target path parent G sigma K s sc env e ret after arg,
   checking i -> owed i -> linear i target path ->
@@ -122,9 +133,11 @@ Proof.
       assert (Slot : argument_slot i r).
       { apply (NativeUnrBufferSelected.projected_slot _ _ _ Node).
         split; [reflexivity|]. exists [PField F_facts]. reflexivity. }
-      exists H,tau,(Load r h),J,t,r,v,facts_kind.
       rewrite <- (proj1 Proj) in Repair.
-      exact (conj eq_refl (conj Slot (conj Read (conj (or_intror eq_refl) (conj Invalid Repair))))).
+      split; exists H,tau,(Load r h),J,t,r,v,facts_kind;
+        refine (conj eq_refl (conj Slot (conj Read (conj (or_intror eq_refl) (conj Invalid _))))).
+      * exact Repair.
+      * exact (placed_rows_kind _ _ Check Ow Node).
     + eexists _,after. split; [exact At|]. right.
       refine (subject_repair _ _ _ _ _ _ _ _ _ _ _ Check Ow Run Bad Nonempty Parts _ Slot Empty).
       exists p. exact (conj Bind eq_refl).

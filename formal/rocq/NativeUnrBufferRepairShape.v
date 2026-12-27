@@ -197,10 +197,35 @@ Proof.
   unfold subject. rewrite Bad. now destruct (pointer w).
 Qed.
 
+Lemma damaged_projection : forall i x, checking i -> owed i -> damaged_at i x ->
+  exists G sigma c K s b w P, x = (G,(sigma,Running c K s)) /\
+    argument_slot i b /\ test P /\ fetch (memory s) b = Some w /\ P w = false /\
+    (forall z, fetch (memory (placed i)) b = Some z -> P z = true).
+Proof.
+  intros * Check Ow (G & sigma & c & K & s & b & w & P & -> & Slot & Read & Which & Bad & Initial).
+  exists G,sigma,c,K,s,b,w. destruct Which as [->| ->].
+  - exists subject. refine (conj eq_refl (conj Slot (conj (or_intror eq_refl)
+      (conj Read (conj _ (subject_at_entry i b Check Ow Slot)))))).
+    unfold subject. rewrite Bad. now destruct (pointer w).
+  - exists facts_kind. exact (conj eq_refl (conj Slot (conj (or_introl eq_refl)
+      (conj Read (conj Bad Initial))))).
+Qed.
+
 Definition qualifies P (v : option value) := match v with Some x => P x | None => true end.
 Lemma test_fetch : forall M b P cl, lookup (root b) M = Some cl ->
   tests_at b P cl = qualifies P (fetch M b).
 Proof. intros * Get. unfold fetch,tests_at. rewrite Get. now destruct (current _ _). Qed.
+
+Lemma leaf_qualifies : forall b P M N p old w, test P ->
+  fetch M p = Some old -> assign false M p w = Some N ->
+  leaf w = true -> same_leaf old w ->
+  qualifies P (fetch M b) = qualifies P (fetch N b).
+Proof.
+  intros * Which Read Put Leaf Compat.
+  pose proof (writes_preserve _ _ _ _ _ Read Put Leaf Compat b) as Views.
+  destruct (fetch M b) as [x|], (fetch N b) as [y|]; try discriminate Views; [|reflexivity].
+  injection Views as _ _ Subj Facts. destruct Which as [->| ->]; assumption.
+Qed.
 
 Theorem repair_kind : forall b P M N p old w, test P ->
   fetch M p = Some old -> assign false M p w = Some N ->
@@ -208,11 +233,7 @@ Theorem repair_kind : forall b P M N p old w, test P ->
   ~ (leaf w = true /\ same_leaf old w).
 Proof.
   intros * Which Read Put Bad Good [Leaf Compat].
-  pose proof (writes_preserve _ _ _ _ _ Read Put Leaf Compat b) as Views.
-  destruct (fetch M b) as [x|] eqn:First; [|discriminate].
-  destruct (fetch N b) as [y|] eqn:Last; [|discriminate Views].
-  injection Views as _ _ Subj Facts. cbn [qualifies] in Bad,Good.
-  destruct Which as [->| ->]; congruence.
+  rewrite (leaf_qualifies b _ _ _ _ _ _ Which Read Put Leaf Compat) in Bad. congruence.
 Qed.
 
 Definition shape_repair i x :=
@@ -258,5 +279,5 @@ Proof.
   refine (conj Run (conj Get (conj Size (conj Call (conj Along (conj Whole
     (conj Slot (conj Param _)))))))).
   exists x,after. split; [exact Here|]. destruct Change as [Changed|Damaged]; [now left|right].
-  exact (actual_repair _ _ Check Ow (proj1 (proj1 Whole _ _ Here)) Damaged).
+  exact (actual_repair _ _ Check Ow (proj1 (proj1 Whole _ _ Here)) (proj1 Damaged)).
 Qed.

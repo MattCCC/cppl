@@ -7,4 +7,5 @@ Print Assumptions NativeUnrBufferRecovery.changed_cell
   NativeUnrBufferRecovery.original_placed
   NativeUnrBufferRecovery.recover_projection
   NativeUnrBufferRecovery.recover_incoming
+  NativeUnrBufferRecovery.placed_rows_kind
   NativeUnrBufferRecovery.recover_rows.

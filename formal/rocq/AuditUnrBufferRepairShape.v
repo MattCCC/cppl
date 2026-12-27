@@ -13,7 +13,9 @@ Print Assumptions NativeUnrBufferRepairShape.scalar_leaf
   NativeUnrBufferRepairShape.null_store
   NativeUnrBufferRepairShape.subject_at_entry
   NativeUnrBufferRepairShape.refine_test
+  NativeUnrBufferRepairShape.damaged_projection
   NativeUnrBufferRepairShape.test_fetch
+  NativeUnrBufferRepairShape.leaf_qualifies
   NativeUnrBufferRepairShape.repair_kind
   NativeUnrBufferRepairShape.actual_repair
   NativeUnrBufferRepairShape.reserve_requires_shape.
