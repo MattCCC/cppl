@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferRecovery.
+Print Assumptions NativeUnrBufferRecovery.changed_cell
+  NativeUnrBufferRecovery.repaired_earlier
+  NativeUnrBufferRecovery.repair_edge
+  NativeUnrBufferRecovery.recover_along
+  NativeUnrBufferRecovery.recover_argument
+  NativeUnrBufferRecovery.original_placed
+  NativeUnrBufferRecovery.recover_projection
+  NativeUnrBufferRecovery.recover_incoming
+  NativeUnrBufferRecovery.recover_rows.
