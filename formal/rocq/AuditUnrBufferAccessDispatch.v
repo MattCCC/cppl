@@ -1,0 +1,24 @@
+From CppL Require NativeUnrBufferAccessDispatch.
+Print Assumptions NativeUnrBufferAccessDispatch.unmarked_object
+  NativeUnrBufferAccessDispatch.table_entry_result
+  NativeUnrBufferAccessDispatch.table_choice
+  NativeUnrBufferAccessDispatch.table_method_result
+  NativeUnrBufferAccessDispatch.star_dispatch
+  NativeUnrBufferAccessDispatch.box_get
+  NativeUnrBufferAccessDispatch.box_read
+  NativeUnrBufferAccessDispatch.box_operator
+  NativeUnrBufferAccessDispatch.box_star
+  NativeUnrBufferAccessDispatch.box_follow
+  NativeUnrBufferAccessDispatch.pointee_reference
+  NativeUnrBufferAccessDispatch.arrow_reference
+  NativeUnrBufferAccessDispatch.reference_gives
+  NativeUnrBufferAccessDispatch.arrow_expression
+  NativeUnrBufferAccessDispatch.dereference_result
+  NativeUnrBufferAccessDispatch.dereference_expression
+  NativeUnrBufferAccessDispatch.moved_library
+  NativeUnrBufferAccessDispatch.library_receiver
+  NativeUnrBufferAccessDispatch.method_arguments
+  NativeUnrBufferAccessDispatch.unmarked_method
+  NativeUnrBufferAccessDispatch.arrow_method
+  NativeUnrBufferAccessDispatch.writable_index
+  NativeUnrBufferAccessDispatch.unmarked_index.
