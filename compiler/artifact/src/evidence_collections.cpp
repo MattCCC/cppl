@@ -188,6 +188,35 @@ std::optional<Image> image(const N& member, std::size_t outer) {
     return {};
 }
 
+// CXXTYPE-015, SCHEMA-014. CollectionTerms.covered_reads converts the
+// finite domain of a set or map into bounded reads, without deciding
+// equality on its keys. The subject must be independent of all three
+// locals. Match the entire proposition after checking its read witness.
+bool covered_reads(const N& q, const Telescope& context) {
+    if (!form(q, "some", 2) || !form(q.parts[0], "seq", 1) || !form(q.parts[1], "all", 2))
+        return false;
+    const auto& all = q.parts[1].parts;
+    if (all[0] != q.parts[0].parts[0] || !form(all[1], "imp", 2) || !form(all[1].parts[0], "contains", 2))
+        return false;
+    const auto& present = all[1].parts[0].parts;
+    const auto outer = context.size();
+    const N sequence{"ref", outer};
+    const N key{"ref", outer + 1};
+    const N index{"ref", outer + 2};
+    if (present[0].tag != "ref" || !present[0].parts.empty() || present[0].slot >= outer || present[1] != key)
+        return false;
+    const auto& subject = context[present[0].slot];
+    if ((!form(subject, "set", 1) && !form(subject, "map", 2)) || subject.parts[0] != all[0])
+        return false;
+    const N bound{"lt", 0, {index, N{"size", 0, {sequence}}}};
+    const N read{"at", 0, {sequence, index, bound}};
+    const auto found = [&](const N& a, const N& b) {
+        return N{"some", 0, {N{"natural"}, N{"and", 0, {bound, N{"eq", 0, {a, b}}}}}};
+    };
+    const auto& body = all[1].parts[1];
+    return body == found(read, key) || body == found(key, read);
+}
+
 void image_quantifier(N& q, const Telescope& context) {
     const bool some = q.tag == "some";
     const auto& body = q.parts[1];
@@ -233,6 +262,10 @@ void collection_observations(N& formula, Telescope& context) {
         context.push_back(formula.parts[0]);
         collection_observations(formula.parts[1], context);
         context.pop_back();
+        if (covered_reads(formula, context)) {
+            formula = N{"top"};
+            return;
+        }
         image_quantifier(formula, context);
         return;
     }

@@ -396,6 +396,53 @@ let index_identification ctx given conclusion =
     if not (index_check entries hs g) then raise Misaligned
   with Nonlogical -> ()
 
+(* SCHEMA-014, CXXTYPE-015. Reconstruct the direct finite-domain rule
+   independently of the producer. The extractor checks all occurrences
+   of the three locals, including the read and its separate bound. *)
+let finite_listing ctx given conclusion goal =
+  let number = Big_int_Z.big_int_of_int in
+  let truth = PImp (PFalse, PFalse) in
+  let premise = function
+    | Form [Atom "top"; Atom "0"]
+    | Form [Atom "named"; Atom "0"; Form [Atom "top"; Atom "0"]] -> true
+    | _ -> false in
+  let outer i =
+    let k = nat i in
+    if not (Big_int_Z.lt_big_int k (number (Stdlib.List.length ctx))) then raise Misaligned;
+    Stdlib.List.nth ctx (Big_int_Z.int_of_big_int k) in
+  let scalar = function
+    | Form [Atom ("natural" | "integer" | "boolean"); Atom "0"] -> true
+    | _ -> false in
+  let domain = function
+    | Form [Atom "rigid"; i] ->
+        (match outer i with Form [Atom "sort"; _] -> true | _ -> false)
+    | t -> scalar t in
+  match conclusion with
+  | Form [Atom "some"; Atom "0"; Form [Atom "seq"; Atom "0"; element];
+          Form [Atom "all"; Atom "0"; key;
+            Form [Atom "imp"; Atom "0"; Form [Atom "contains"; Atom "0"; Form [Atom "ref"; subject]; member];
+              Form [Atom "some"; Atom "0"; Form [Atom "natural"; Atom "0"];
+                Form [Atom "and"; Atom "0"; Form [Atom "lt"; Atom "0"; bound; Form [Atom "size"; Atom "0"; size]];
+                  Form [Atom "eq"; Atom "0"; a; b]]]]]]
+    when Stdlib.List.for_all premise given ->
+      let aligned = match outer subject with
+        | Form [Atom "set"; Atom "0"; t] -> t = key
+        | Form [Atom "map"; Atom "0"; t; v] -> t = key && scalar t && scalar v
+        | _ -> false in
+      let check sequence index result =
+        if not (aligned && element = key && domain key) then raise Misaligned;
+        let expected = Stdlib.List.fold_right (fun _ q -> PImp (truth, q)) given truth in
+        if goal <> expected ||
+           not (listing_check (number (Stdlib.List.length ctx)) (nat subject) (reference member)
+                  (reference bound) (reference size) (reference sequence) (reference index) (reference result))
+        then raise Misaligned in
+      (match a, b with
+       | Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; Atom "1"]], x
+       | x, Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; Atom "1"]] ->
+           (try check s i x with Nonlogical -> ())
+       | _ -> ())
+  | _ -> ()
+
 (* SCHEMA-060, CXXTYPE-016. A direct structural Law that concludes the
    equality of two sequences from equations of sequences and sizes and from
    universal premises is decided again by the extracted sequence_check. A
@@ -954,6 +1001,7 @@ let check_schema earlier id raw goal =
        (match source, rest with
         | Form (Atom "law" :: _), [Form [Atom "direct"; Atom "0"]] ->
             index_identification ctx given conclusion;
+            finite_listing ctx given conclusion goal;
             whole_sequence ctx given conclusion
         | _ -> ())
    | _ -> ());

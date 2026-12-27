@@ -128,6 +128,24 @@ check "$(document "$identity" "$trivial" "$(guarded "(and 0 $(segment "$own" 0) 
 # one index (index_check in TypedLawReplay.v), whatever the proven goal.
 value() { printf '(eq 0 (value 0 (ref %s)) (value 0 (ref %s)))' "$1" "$2"; }
 direct() { printf 'schema1 (law 0 (context 0 %s) (given 0 %s) %s (direct 0))' "$1" "$2" "$3"; }
+# CXXTYPE-015, SCHEMA-014. Keep the same proof of truth and change
+# individual slots. Binding both reads to another sequence even preserves
+# the guard. It does not show that the existential supplies the reads.
+listing_ctx='(sort 0) (set 0 (rigid 0)) (rigid 0) (seq 0 (rigid 0)) (natural 0)'
+listing() {
+    local contains="(contains 0 (ref 1) (ref $1))"
+    local lt="(lt 0 (ref $2) (size 0 (ref $3)))"
+    local at="(at 0 (ref $3) (ref $2) (guard_witness 1))"
+    local hit="(some 0 (natural 0) (and 0 $lt (eq 0 $at (ref $4))))"
+    direct "$listing_ctx" '' "(some 0 (seq 0 (rigid 0)) (all 0 (rigid 0) (imp 0 $contains $hit)))"
+}
+listing_truth='(PImp PFalse PFalse)'
+listing_proof='(EImpI PFalse (EHyp 0))'
+check "$(document "$listing_truth" "$listing_proof" "$(listing 6 7 5 6)")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+for altered in "$(listing 2 7 5 6)" "$(listing 6 4 5 6)" "$(listing 6 7 3 6)" "$(listing 6 7 5 2)"; do
+    check "$(document "$listing_truth" "$listing_proof" "$altered")" 1 $'REFUSED\n'
+done
+check "$(document "$identity" "$trivial" "$(listing 6 7 5 6)")" 1 $'REFUSED\n'
 fin='(fin 0 (ref 0))'
 applied="(natural 0) (fn 0 $fin (natural 0)) $fin $fin"
 check "$(document "$identity" "$trivial" "$(direct "$applied" "$(value 2 3)" '(eq 0 (call 1 (ref 2)) (call 1 (ref 3)))')")" \

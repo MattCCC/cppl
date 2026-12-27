@@ -313,6 +313,35 @@ Section Sets.
       rewrite (read_nth l i h k) in E. rewrite <- E. apply nth_In. exact h.
   Qed.
 
+  (* The three local slots in order are the sequence, key and index.
+     The collection comes from the outer context. Keep the two index and
+     sequence occurrences separate until the check has linked them. *)
+  Definition listing_check slots subject member bound size sequence index result :=
+    ((subject <? slots) && (member =? S slots) && (bound =? S (S slots)) &&
+     (size =? slots) && (sequence =? slots) && (index =? S (S slots)) && (result =? S slots))%bool.
+
+  Definition local_value {A : Type} (fallback : nat -> A -> A) name slot (value : A) :=
+    if slot =? name then value else fallback slot value.
+
+  Theorem listing_check_sound : forall slots subject member bound size sequence index result,
+    listing_check slots subject member bound size sequence index result = true ->
+    forall (domains : nat -> K -> Prop), (forall s, s < slots -> covered (domains s)) ->
+    forall keys lists indices,
+    exists l : list K, forall k, domains subject (local_value keys (S slots) member k) ->
+      exists i, local_value indices (S (S slots)) bound i < length (local_value lists slots size l) /\
+      exists h, read (local_value lists slots sequence l) (local_value indices (S (S slots)) index i) h =
+                local_value keys (S slots) result k.
+  Proof.
+    intros slots subject member bound size sequence index result H domains C keys lists indices.
+    unfold listing_check in H. repeat rewrite Bool.andb_true_iff in H.
+    repeat rewrite Nat.eqb_eq in H. rewrite Nat.ltb_lt in H.
+    destruct H as [[[[[[B ->] ->] ->] ->] ->] ->].
+    unfold local_value. repeat rewrite Nat.eqb_refl.
+    destruct (proj1 (covered_reads _) (C subject B)) as [l E].
+    exists l. intros k M. destruct (E k M) as [i [h R]].
+    exists i. split. exact h. exists h. exact R.
+  Qed.
+
   (* COLLTERM-008. The predicates the reader accepts as bounded. *)
   Inductive bounded : (K -> Prop) -> Prop :=
   | bounded_member : forall S, covered S -> bounded S

@@ -1898,6 +1898,8 @@ finite-support-natural-coverage	compiler/automation/src/finite_support.cpp	locat
 finite-support-listing-type	compiler/obligations/src/math_collections.hpp	!elements || !same_verification_type((*elements)[1], key)	!elements || !same_verification_type(key, key)	^unit_collection_membership_test$
 finite-support-finite-keys	compiler/obligations/src/contracts_membership.cpp	sequence || !math_collections::finite_key_domain((*signature)[0])	!math_collections::finite_key_domain((*signature)[0])	^e2e_finite_support$
 finite-support-open-sequence	compiler/automation/src/arithmetic_premises.cpp	!support && !listing	!support	^e2e_finite_support$
+finite-support-typed-key	compiler/artifact/src/evidence_collections.cpp	present[0].slot >= outer || present[1] != key	present[0].slot >= outer	^e2e_finite_support$
+finite-support-typed-body	compiler/artifact/src/evidence_collections.cpp	body == found(read, key)	body.tag == "some"	^e2e_finite_support$
 forall-machine-endpoint	compiler/automation/src/premise_matching.hpp	guarded && quantified.front().is_integer() && triggers.empty()	guarded && quantified.front() == k::Type{k::kMathInteger} && triggers.empty()	^scenario_laws_quantifiers$
 first-order-split-offered	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides) || (decided_by_first_order(sides) && false);	^(unit_arithmetic_test|e2e_conditions)$
 first-order-split-only-orders	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides) || (decided_by_first_order(sides) && false) || decide(*sides.front()).has_value();	^(e2e_disjunction|negative_conditions)$
@@ -4141,6 +4143,8 @@ replay-whole-universal	tools/formal/replay_driver.ml	| _ -> equation scope p)	| 
 replay-whole-guard	tools/formal/replay_driver.ml	when supplied p -> facts q	when proposition p || supplied p -> facts q	^formal_coq_typed_replay_boundary$
 replay-whole-chain	tools/formal/replay_driver.ml	if Stdlib.Hashtbl.length known > n then saturate ()	if Stdlib.Hashtbl.length known < n then saturate ()	^formal_coq_typed_replay_boundary$
 replay-whole-conditional	tools/formal/replay_driver.ml	when supplied p -> facts q	when supplied p -> raise Nonlogical	^formal_coq_typed_replay_boundary$
+replay-listing-key	tools/formal/replay_driver.ml	(reference index) (reference result)	(reference index) (reference member)	^formal_coq_typed_replay_boundary$
+replay-listing-goal	tools/formal/replay_driver.ml	if goal <> expected ||	if false && goal <> expected ||	^formal_coq_typed_replay_boundary$
 replay-empty-left	tools/formal/replay_driver.ml	sequence_empty (number slots) hs a b zero	sequence_empty (number slots) hs b b zero	^formal_coq_typed_replay_boundary$
 replay-empty-right	tools/formal/replay_driver.ml	sequence_empty (number slots) hs a b zero	sequence_empty (number slots) hs a a zero	^formal_coq_typed_replay_boundary$
 replay-empty-literal	tools/formal/replay_driver.ml	let zero = code (Form [Atom "nat_lit"; Atom "0"]) in	let zero = code (Form [Atom "nat_lit"; Atom "1"]) in	^formal_coq_typed_replay_boundary$
