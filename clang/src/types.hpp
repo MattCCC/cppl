@@ -61,6 +61,7 @@ class FloatingTargetScope {
     FloatingTargetScope& operator=(FloatingTargetScope&&) = delete;
 
   private:
+    FloatingTarget& current_;
     FloatingTarget previous_;
 };
 
