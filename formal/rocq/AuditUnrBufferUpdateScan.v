@@ -1,0 +1,2 @@
+From CppL Require NativeUnrBufferUpdateScan.
+Print Assumptions NativeUnrBufferUpdateScan.captured_assignments.
