@@ -297,7 +297,7 @@ clamp-returns-lower	compiler/obligations/src/library.cpp	both(kernel::predicate(
 least-greatest-bounds	compiler/obligations/src/library.cpp	const kernel::PrimOp bounds = least ?	const kernel::PrimOp bounds = !least ?	^e2e_library_values$
 least-greatest-in-clause	compiler/obligations/src/generate_terms.cpp	least ? std::vector<kernel::Term>{*value, *chosen}	!least ? std::vector<kernel::Term>{*value, *chosen}	^e2e_library_values$
 midpoint-bounds	compiler/obligations/src/library.cpp	post.variable(count), true),	post.variable(0), true),	^e2e_library_values$
-clamp-rests-on-model	clang/src/sum_types.cpp	(source::is_sum(call->library->container) || source::is_value_function(call->library->container))) {	source::is_sum(call->library->container)) {	^e2e_clamped_values$
+clamp-rests-on-model	clang/src/sum_types.cpp	source::is_value_function(call->library->container) ||	false ||	^e2e_clamped_values$
 switch-init-statement-refused	clang/src/switches.cpp	return reject("a 'switch' statement with an init-statement is modeled only where its body is a block");	(void)0;	^negative_head_initializers$
 unsafe-block-range-initializer	clang/src/unsafe.cpp	if (kind == CXCursor_CXXForRangeStmt && range_for_initializes(cursor)) {	if (false && kind == CXCursor_CXXForRangeStmt && range_for_initializes(cursor)) {	^negative_head_initializers$
 unsafe-block-switch-initializer	clang/src/unsafe.cpp	if (!head.has_value() || head->separator.has_value()) {	if (!head.has_value()) {	^negative_head_initializers$
@@ -858,7 +858,7 @@ boolean-conversion-implicit	clang/src/expressions.cpp	if (kind == CXCursor_Unexp
 boolean-conversion-written	clang/src/expressions.cpp	            if (destination.kind == TypeKind::Bool && source.kind == TypeKind::Bool) {	            if (false && destination.kind == TypeKind::Bool && source.kind == TypeKind::Bool) {	^negative_boolean_conversions$
 requires-expression-constant	clang/src/expressions.cpp	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr) {	if (kind == CXCursor_UnaryExpr || false || kind == CXCursor_SizeOfPackExpr) {	^e2e_safety_subset$
 label-names-statement	clang/src/control.cpp	    if (kind == CXCursor_LabelStmt) {	    if (false && kind == CXCursor_LabelStmt) {	^e2e_safety_subset$
-reference-binds-temporary	clang/src/declarations.cpp	const bool binds_temporary = reference && is_prvalue(initializer);	const bool binds_temporary = false && reference && is_prvalue(initializer);	^e2e_safety_subset$
+reference-binds-temporary	clang/src/declarations.cpp	bool binds_temporary = reference && is_prvalue(initializer);	bool binds_temporary = false && reference && is_prvalue(initializer);	^e2e_safety_subset$
 linkage-specification-is-namespace-scope	compiler/frontend/src/recognizer_statements.cpp	if (brace >= 2 && tokens[brace - 1].kind == TokenKind::StringLiteral && tokens[brace - 2].is_identifier("extern")) {	if (false && brace >= 2 && tokens[brace - 1].kind == TokenKind::StringLiteral && tokens[brace - 2].is_identifier("extern")) {	^e2e_safety_subset$
 call-statement-temporaries-mutator-only	clang/src/control.cpp	if (clang_getCursorKind(inner) == CXCursor_CallExpr && sequence_call(inner).has_value()) {	if (clang_getCursorKind(inner) == CXCursor_CallExpr) {	^negative_sequence_generations$
 call-writable-span-havocs-pointees	clang/src/storage_reads.cpp	return convert_type(canonical).representation.kind == source::RepresentationKind::Span &&	return false && convert_type(canonical).representation.kind == source::RepresentationKind::Span &&	^negative_sequence_boundaries$
@@ -3650,6 +3650,7 @@ volatile-sample-type	clang/src/static_storage.cpp	clang_equalTypes(*value, clang
 volatile-sample-effect	clang/src/static_storage.cpp	volatile_input(clang_getCursorType(clang_getCursorReferenced(body)))	false	^negative_volatile_storage$
 volatile-sample-refinement	clang/src/declarations.cpp	!runs_unsafe && type.refinements.empty() &&	!runs_unsafe &&	^negative_volatile_storage$
 volatile-sample-entry	clang/src/static_storage.cpp	verified ? volatile_input(written).value_or(written)	verified ? written	^scenario_concurrency_shared_values$
+volatile-sample-cast	clang/src/refused_casts.cpp	operand && clang_isVolatileQualifiedType(clang_getCanonicalType(clang_getCursorType(*operand))) &&	false && operand && clang_isVolatileQualifiedType(clang_getCanonicalType(clang_getCursorType(*operand))) &&	^negative_volatile_storage$
 volatile-read-without-a-node-refused	clang/src/expressions.cpp	refused = volatile_read_refusal(cursor)) {	refused = std::optional<std::string>{}) {	^negative_volatile_storage$
 volatile-update-refused	clang/src/writes.cpp	refused = volatile_read_refusal(target)) {	refused = std::optional<std::string>{}) {	^negative_volatile_storage$
 volatile-by-its-access	clang/src/conversions.cpp	clang_getCanonicalType(clang_getCursorType(expression));	clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(expression)));	^negative_volatile_storage$

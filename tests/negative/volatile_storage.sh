@@ -23,6 +23,8 @@ mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/volatile-storage.XXXXXX")
 
 accept volatile_storage
+refuse subset/x066_volatile \
+    2:19 "a const_cast at line 5 removes volatile: the resulting access cannot sample a volatile object"
 
 unseen=": the object is volatile, so its value may change by means no statement of the program shows (SPEC.md E.21)"
 converted() {
