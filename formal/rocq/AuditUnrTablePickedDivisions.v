@@ -1,0 +1,25 @@
+From CppL Require NativeUnrTablePickedDivisions.
+Print Assumptions NativeUnrTablePickedDivisions.silent_suffix
+  NativeUnrTablePickedDivisions.reports_next
+  NativeUnrTablePickedDivisions.reports_then
+  NativeUnrTablePickedDivisions.reports_cell
+  NativeUnrTablePickedDivisions.reports_keyed
+  NativeUnrTablePickedDivisions.reports_table
+  NativeUnrTablePickedDivisions.reports_ordered
+  NativeUnrTablePickedDivisions.reports_insert
+  NativeUnrTablePickedDivisions.reports_reaches
+  NativeUnrTablePickedDivisions.refused_last
+  NativeUnrTablePickedDivisions.charged_trace
+  NativeUnrTablePickedDivisions.charged_refusal
+  NativeUnrTablePickedDivisions.same_descent
+  NativeUnrTablePickedDivisions.no_refusal
+  NativeUnrTablePickedDivisions.same_refusal
+  NativeUnrTablePickedDivisions.result_unique
+  NativeUnrTablePickedDivisions.same_search_stop
+  NativeUnrTablePickedDivisions.quiet_finish
+  NativeUnrTablePickedDivisions.finish_walk
+  NativeUnrTablePickedDivisions.pop_walk
+  NativeUnrTablePickedDivisions.reports_turns
+  NativeUnrTablePickedDivisions.division_report
+  NativeUnrTablePickedDivisions.finish_divisions
+  NativeUnrTablePickedDivisions.divisions_run.
