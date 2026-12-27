@@ -15,7 +15,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAgreement NativeUnrBufferClosures NativeUnrBufferStructural NativeUnrBufferWholeStore
   NativeUnrBufferDecl NativeUnrBufferAccessMembers NativeUnrBufferAccessHandles
   NativeUnrBufferPrograms NativeUnrBufferBindings NativeUnrBufferStatements NativeUnrBufferAccessBinding
-  NativeUnrBufferAccessPlans NativeUnrBufferAccessNames NativeUnrBufferAccessOperands
+  NativeUnrBufferAccessOperands
   NativeUnrBufferControl.
 From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic NativeUnrBufferWholeUses NativeUnrMarksSurvey NativeUnrBufferAccessArithmetic
   NativeUnrCalls NativeUnrArgumentPositions KernelEntry NativeKernelGuardWalks NativeKernelGuardEntry.
@@ -49,10 +49,11 @@ Local Abbreviation caught := (NativeUnrBufferDistance.catches i a n).
 Local Abbreviation checked := (bound_result i a n).
 Local Abbreviation regular := (@respects stack_only unobserved _).
 
-Definition allowed_control c := match c with
-  | CReturn r => gives r
+Definition accepts (P : rv -> Prop) c := match c with
+  | CReturn r => P r
   | _ => True
   end.
+Definition allowed_control := accepts gives.
 Local Abbreviation flows := (fun p => checked p allowed_control).
 
 Lemma open_bind : forall B C (p : L.prog B) (q : B -> L.prog C) P Q,
@@ -71,21 +72,24 @@ Proof.
   - intro v. exact (Scope v K k Tail).
 Qed.
 
-Lemma control_done : forall c, allowed_control c -> flows (L.done c).
+Section Returns.
+Variable outcome : rv -> Prop.
+Local Abbreviation passing := (fun p => checked p (accepts outcome)).
+Lemma control_done : forall c, (accepts outcome) c -> passing (L.done c).
 Proof. intros. apply unbound_result, done_result. assumption. Qed.
 
-Lemma then_flow : forall p q, flows p -> regular q -> flows q -> flows (L.then_ p q).
+Lemma then_flow : forall p q, passing p -> regular q -> passing q -> passing (L.then_ p q).
 Proof.
   intros * P Scope Q. unfold L.then_. eapply scoped_bind; [exact P| |].
   - intros []; first [exact Scope|apply done_scope].
   - intros [] H; first [exact Q|apply control_done; exact H].
 Qed.
 
-Lemma throw_flow : forall e, flows (L.throw e).
+Lemma throw_flow : forall e, passing (L.throw e).
 Proof. intros e K k Catch Ret Tail. now apply protect_raise. Qed.
 
-Lemma handler_flow : forall p h, flows p -> (forall e q, h e = Some q -> flows q) ->
-  flows (L.catching p h).
+Lemma handler_flow : forall p h, passing p -> (forall e q, h e = Some q -> passing q) ->
+  passing (L.catching p h).
 Proof.
   intros * Body Hand K k Catch Ret Tail. apply protect_enter, Body.
   - apply catch_handler; [exact Catch|]. intros e c H.
@@ -96,8 +100,8 @@ Proof.
 Qed.
 
 Lemma try_flow : forall p hs (one : exception_kind -> stmt -> L.prog control),
-  flows p -> (forall ex h, In h hs -> flows (one ex (snd h))) ->
-  flows (L.catching p (fun ex => Text.handler ex (one ex) hs)).
+  passing p -> (forall ex h, In h hs -> passing (one ex (snd h))) ->
+  passing (L.catching p (fun ex => Text.handler ex (one ex) hs)).
 Proof.
   intros * Body All. apply handler_flow; [exact Body|]. intro ex.
   induction hs as [|[t s] hs IH]; [discriminate|]. cbn [Text.handler].
@@ -105,6 +109,7 @@ Proof.
   - intros q Eq. injection Eq as <-. exact (All ex (t,s) (or_introl eq_refl)).
   - apply IH. intros. apply All. now right.
 Qed.
+End Returns.
 
 Lemma finish_flow : forall kind r, gives r -> flows (Text.finish kernel_layout kind r).
 Proof.
@@ -133,8 +138,11 @@ Proof.
   intros c Good. apply unbound_result. now apply returned_result.
 Qed.
 
-Lemma run_groups_flow : forall gs, Forall (fun p => regular p /\ flows p) gs ->
-  regular (L.run_groups gs) /\ flows (L.run_groups gs).
+Section Groups.
+Variable outcome : rv -> Prop.
+Local Abbreviation passing := (fun p => checked p (accepts outcome)).
+Lemma run_groups_flow : forall gs, Forall (fun p => regular p /\ passing p) gs ->
+  regular (L.run_groups gs) /\ passing (L.run_groups gs).
 Proof.
   intros gs All. induction All as [|p ps [Scope Flow] Rest [Scoped Tail]]; cbn [L.run_groups].
   - split; [apply done_scope|apply control_done; exact I].
@@ -157,11 +165,11 @@ Proof.
 Qed.
 
 Lemma switch_flow : forall v sc gs one,
-  (forall g, In g gs -> regular (one (snd g)) /\ flows (one (snd g))) ->
-  flows (L.switch v (Text.switch_groups kernel_names sc one v gs)).
+  (forall g, In g gs -> regular (one (snd g)) /\ passing (one (snd g))) ->
+  passing (L.switch v (Text.switch_groups kernel_names sc one v gs)).
 Proof.
   intros * All.
-  assert (Safe : Forall (fun p => regular p /\ flows p)
+  assert (Safe : Forall (fun p => regular p /\ passing p)
     (map snd (Text.switch_groups kernel_names sc one v gs))).
   2: { pose proof (selected_groups _ v _ Safe) as Ready. unfold L.switch.
        destruct (L.select v _); exact (proj2 (run_groups_flow _ Ready)). }
@@ -174,13 +182,13 @@ Qed.
    It consumes a transition at Turn None even for a loop with empty body. *)
 Theorem loop_flow : forall test body last,
   (forall m, m <= n -> delivers i a m test (fun _ => True)) ->
-  (forall m, m <= n -> bound_result i a m body allowed_control) ->
-  regular last -> (forall m, m <= n -> bound_result i a m last allowed_control) ->
-  flows (L.repeat test body last).
+  (forall m, m <= n -> bound_result i a m body (accepts outcome)) ->
+  regular last -> (forall m, m <= n -> bound_result i a m last (accepts outcome)) ->
+  passing (L.repeat test body last).
 Proof.
   intros * Test Body LastScope Last K k Catch Ret Tail. unfold L.repeat.
   apply protect_loop. intros m Le Back.
-  assert (Exit : forall c, allowed_control c -> protects i a m K (k c)).
+  assert (Exit : forall c, (accepts outcome) c -> protects i a m K (k c)).
   { intros c Value. eapply protect_fewer; [exact Le|now apply Ret]. }
   apply (Test m Le); [apply catch_turns; exact (catch_fewer i a m n K Le Catch)|]. intros [|] _.
   - apply (Body m Le); [apply catch_turns; exact (catch_fewer i a m n K Le Catch)| |].
@@ -189,4 +197,6 @@ Proof.
     + intros []; first [exact I|apply LastScope; intro; exact I].
   - apply finish_turn, Exit. exact I.
 Qed.
+End Groups.
 End Control.
+Arguments control_done {_ _} _ _ _ {outcome} _ _.
