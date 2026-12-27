@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferAccessComparisons.
+Print Assumptions NativeUnrBufferAccessComparisons.comparison_form
+  NativeUnrBufferAccessComparisons.key_value
+  NativeUnrBufferAccessComparisons.compared_bodies.
