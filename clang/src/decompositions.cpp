@@ -1,6 +1,7 @@
 #include "decompositions.hpp"
 
 #include "access.hpp"
+#include "aggregate_values.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "collect.hpp"
@@ -45,8 +46,9 @@
 // the component or element `std::get` designates, are decomposed. Any other
 // class the standard library declares, or any class in a unit where the program
 // or a header specializes `std::tuple_size`, may be decomposed through a `get` this does
-// not model, and is refused, as are a class with a base and a name whose member is an object rather than
-// one modeled value. A name bound to a bit-field designates the bit-field: a
+// not model, and is refused, as is a class with a base. A record member
+// of a reference decomposition keeps the path to its tracked leaves.
+// A name bound to a bit-field designates the bit-field: a
 // read of it is the bit-field's storage widened to its declared type, as any
 // read of the bit-field is, and a write through it is a store into the
 // bit-field, owing that its width holds the value (bit_fields.cpp). A
@@ -433,13 +435,18 @@ std::optional<CXCursor> bound_member(CXCursor binding) {
     if (!decomposition) {
         return std::nullopt;
     }
-    const auto shape = decomposed(*decomposition);
+    // Both a copy and a reference bind the same field declaration.
+    // Looking up a bit-field from is_prvalue must not itself ask for
+    // the value category of the preceding decomposition's initializer.
+    const CXType written = clang_getCanonicalType(clang_getCursorType(*decomposition));
+    const bool reference = written.kind == CXType_LValueReference || written.kind == CXType_RValueReference;
+    const CXType canonical = reference ? clang_getCanonicalType(reference_value_type(written)) : written;
     const std::vector<CXCursor> bindings = bindings_of(*decomposition);
     const auto position =
         std::ranges::find_if(bindings, [&](CXCursor bound) { return clang_equalCursors(bound, binding) != 0; });
-    const CXType canonical = clang_getCanonicalType(shape ? shape->type : CXType{});
-    if (!shape || position == bindings.end() || canonical.kind != CXType_Record ||
-        library_kind(clang_getTypeDeclaration(canonical)) != source::RepresentationKind::Record) {
+    if (position == bindings.end() || canonical.kind != CXType_Record ||
+        library_kind(clang_getTypeDeclaration(canonical)) != source::RepresentationKind::Record ||
+        !binding_steps(canonical, bindings.size())) {
         return std::nullopt;
     }
     const std::vector<CXCursor> fields = record_fields(canonical);
@@ -448,6 +455,21 @@ std::optional<CXCursor> bound_member(CXCursor binding) {
         return std::nullopt;
     }
     return fields[index];
+}
+
+// Only direct record members of reference decompositions. A copy
+// has a new root, and a tuple-like binding may involve a call to get.
+std::optional<RecordBinding> record_binding(CXCursor binding) {
+    const auto owner = decomposition_of(binding);
+    if (!owner)
+        return std::nullopt;
+    const auto shape = decomposed(*owner);
+    if (!shape || !shape->reference)
+        return std::nullopt;
+    const auto field = bound_member(binding);
+    if (!field || clang_getCanonicalType(clang_getCursorType(*field)).kind != CXType_Record)
+        return std::nullopt;
+    return RecordBinding{clang_Cursor_getVarDeclInitializer(*owner), *field};
 }
 
 std::optional<Expr> BodyLowering::lower_decomposition(const std::vector<CXCursor>& declared, std::size_t index,
@@ -525,6 +547,12 @@ std::optional<Expr> BodyLowering::lower_bindings(const std::vector<CXCursor>& bi
     std::vector<PlaceStep> path = prefix;
     path.push_back(steps[position]);
     const std::optional<std::size_t> referent = find_local(locals, root, path);
+    // A reference to a nested record denotes its member places. There
+    // is no scalar version to bind or value to read at this point.
+    // resolve_access follows the same field on each subsequent access.
+    if (!referent && steps[position].kind == PlaceStep::Kind::Field && aggregates::tracked_inside(locals, root, path) &&
+        record_binding(binding))
+        return lower_bindings(bindings, position + 1, root, prefix, steps, locals, rest);
     if (!referent || locals[*referent].type.kind == TypeKind::Value) {
         return reject("structured binding '" + name +
                       "' names a member or element this implementation does not "

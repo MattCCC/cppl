@@ -1368,6 +1368,10 @@ base-field-ordinal	clang/src/types.cpp	model.omitted_fields.push_back(ordinal);	
 reference-converted-copy	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	original.kind == clang_getCanonicalType(value_type).kind	^e2e_verified_locals$
 reference-converted-width	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	convert_type(original).width != type.width	^e2e_verified_locals$
 reference-direct-alias	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	true	^negative_verified_locals$
+binding-record-identity	clang/src/access.cpp	member(bound->member, *position);	member(bound->member, 0);	^negative_structured_bindings$
+binding-record-copy	clang/src/decompositions.cpp	if (!shape || !shape->reference)	if (!shape)	^negative_structured_bindings$
+binding-record-reference	clang/src/decompositions.cpp	if (!shape || !shape->reference)	if (!shape || shape->reference)	^e2e_structured_bindings$
+binding-record-overlap	clang/src/write_scan.cpp	mark_access(*bound, scan);	(void)bound;	^e2e_structured_bindings$
 throw-unreachable-tail	clang/src/control.cpp	kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt) {	kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt || kind == CXCursor_CXXThrowExpr) {	^e2e_exceptional_flow$
 throw-ordinary-successor	clang/src/control.cpp	return lower_throw(strip_parens(statement), next, locals, depth);	return lower_statements(next, locals, depth + 1);	^negative_exceptional_flow$
 base-reference-prefix	clang/src/access.cpp	if ((*positions)[index] != index)	if (false)	^negative_base_conversion$

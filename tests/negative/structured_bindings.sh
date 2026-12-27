@@ -3,9 +3,8 @@
 # What a structured binding cannot let through (C++ [dcl.struct.bind]): a
 # claim that a write through a name of a copy reaches the original, or one
 # through a name of a reference does not, or that a name is another member or
-# element than the one its position selects; and every decomposition other
-# than of a class of the program's own or a built-in array, into members or
-# elements that are each one modeled value, refused by name; a store through a
+# element than the one its position selects. A nested member named through
+# a reference keeps the original place and its initialization state. A store through a
 # name bound to a bit-field owes that its width holds the value (the rest of
 # that in `negative/bit_field_bindings.sh`). The accepted twin is
 # `fixtures/structured_bindings.cpp`, driven by `e2e/structured_bindings.sh`.
@@ -58,7 +57,32 @@ refused() {
     echo "structured binding '$1' is not modeled: $2"
 }
 
+printf '%s\n' 'struct Point { unsigned x; unsigned y; };
+struct Line { Point from; Point to; };
+verified unsigned wrong_endpoint(Line l) ensures (result == l.from.x) {
+    const auto& [from, to] = l;
+    const auto& [x, y] = to;
+    return x;
+}
+verified unsigned stale(Line l) ensures (result == l.from.x) {
+    auto& [from, to] = l;
+    auto& [x, y] = from;
+    x = 5u;
+    return l.from.x;
+}
+verified unsigned unassigned() ensures (true) {
+    Line l;
+    auto& [from, to] = l;
+    auto& [x, y] = from;
+    l.to.y = 1u;
+    return y;
+}' > "$run/parts.cpp"
+
 for standard in c++17 c++20 c++23 c++26; do
+    FIXTURES="$run" refuse parts "$standard" \
+        "error [proof-failure]: verified function 'wrong_endpoint' does not satisfy its contract" \
+        "error [proof-failure]: verified function 'stale' does not satisfy its contract" \
+        "error [kernel-rejection]: an operation in verified function 'unassigned' is not shown to have defined behavior: read of an uninitialized local: 'l.from.y'"
     # A name is the member or element its position selects, of the copy or of
     # the original: a claim about any other storage is false.
     refuse structured_bindings_copy_reaches "$standard" "error [proof-failure]: verified function 'copy_kept' does not satisfy its contract"
@@ -73,8 +97,8 @@ for standard in c++17 c++20 c++23 c++26; do
     refuse structured_bindings_constructed "$standard" "error [kernel-rejection]: return path 'made_sum path 1' does not satisfy its contract"
 
     # Only a class of the program's own, a built-in array, a pair, a tuple or a
-    # std::array, decomposed into members or elements that are each one modeled
-    # value, is modeled.
+    # std::array is modeled. A record member of a by-value decomposition
+    # would need separate storage for the copy.
     refuse structured_bindings_library_class "$standard" "$(body first_of "$(refused '[a, b]' "a class a library declares may be decomposed through its tuple-like interface, whose 'get' is not modeled")")"
     refuse structured_bindings_tuple_size "$standard" "$(body first_name "$(refused '[d, e]' "this program specializes 'std::tuple_size', so a class may be decomposed through its tuple-like interface, whose 'get' is not modeled")")"
     refuse structured_bindings_base "$standard" "$(body inherited "$(refused '[a]' 'a class with a base is not decomposed')")"
