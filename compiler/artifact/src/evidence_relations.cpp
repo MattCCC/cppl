@@ -77,13 +77,19 @@ std::optional<SchemaNode> Relations::decision(const SchemaNode& disjunction) {
         return {};
     for (std::size_t i = 0; i < 2; ++i) {
         const auto& p = disjunction.parts[i];
-        const auto& opposite = disjunction.parts[1 - i];
+        const auto& arm = disjunction.parts[1 - i];
+        const auto& opposite = arm.tag == "and" ? arm.parts[0] : arm;
         if (opposite.tag != "imp" || opposite.parts[0] != p || opposite.parts[1].tag != "bottom")
             continue;
         for (const auto* fact : decisions_) {
             charge();
-            if (fact->parts[1] == p)
+            if (fact->parts[1] == p) {
+                // SCHEMA-028,085. In P or (not P and Q), Q is still
+                // required under not P. The Boolean decides only P.
+                if (arm.tag == "and")
+                    return both(*fact, N{"imp", 0, {opposite, arm.parts[1]}});
                 return *fact;
+            }
         }
     }
     return {};

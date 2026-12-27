@@ -42,6 +42,7 @@ using detail::reject;
 struct Search {
     std::size_t fuel{4096};
     bool introduce_first{};
+    bool local_negations{};
     std::deque<P> hypotheses = {};
     std::vector<const P*> active = {};
 
@@ -84,7 +85,11 @@ struct Search {
             // A nested introduction may now supply this premise. On a
             // repeated arrow permit only a hypothesis or its projection,
             // never another recursive search for the same premise.
-            auto premise = pending ? lookup(*arrow->premise, depth + 1, false) : prove(*arrow->premise, depth + 1);
+            // A negation can send the search back through a disjunction
+            // that is about to supply its premise. On the final pass take
+            // only a local contradiction, leaving both cases to the split.
+            const bool local = pending || (local_negations && std::holds_alternative<kernel::Falsity>(result.node));
+            auto premise = local ? lookup(*arrow->premise, depth + 1, false) : prove(*arrow->premise, depth + 1);
             std::optional<E> conclusion;
             if (premise) {
                 auto applied = E::implication_elimination(fact, std::move(proof), std::move(*premise));
@@ -277,6 +282,10 @@ bool conditional(const N& n) {
 bool has_decision(const N& n) {
     return n.tag == "choice" || (n.tag == "iff" && n.parts.size() == 2 && n.parts.front().tag == "holds") ||
            std::ranges::any_of(n.parts, has_decision);
+}
+
+bool has_disjunction(const N& n) {
+    return n.tag == "or" || std::ranges::any_of(n.parts, has_disjunction);
 }
 
 bool includes_finite(const N& n) {
@@ -703,6 +712,8 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
             if (!result.evidence &&
                 (statement.slot == 1 || statement.parts[3].tag == "focus" || statement.parts[3].tag == "branches"))
                 result.evidence = Search{.introduce_first = true}.prove(result.goal);
+            if (!result.evidence && statement.slot == 1 && has_disjunction(claim->statement))
+                result.evidence = Search{.introduce_first = true, .local_negations = true}.prove(result.goal);
         }
         return claim;
     };

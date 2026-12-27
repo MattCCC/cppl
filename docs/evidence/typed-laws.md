@@ -391,14 +391,21 @@ of an equivalence or using the decision at another argument fails.
 The unit test reconstructs the projected implication without a frontend
 and checks the original and unknown ordinals separately.
 
-The scoped Rocq audit checks 124 closed statements. The three
-`parametric_decision_*` proofs use the actual checked sequent via
+The `parametric_decision_*` proofs use the actual checked sequent via
 `typed_replay_sound`. For a conditional, each arm must establish the
 equation under its own guard. For a reflected guard the proof must
 also establish the equivalence. The native reader still has to match
 the checked formula to the original declaration.
 
-All 13 `typed-law-decision-*` mutations were detected. One test gives
+For `P || (!P && Q)` and its reverse, `Relations::decision` requires
+the exact Boolean reflection for P and the implication `!P ==> Q`.
+`parametric_decision_guarded` derives both orders from the checked
+sequent. In `map_put_erase`, P compares the queried key with the
+updated key and Q is membership in the original map. The tests in
+`e2e_math_map_algebra` also exercise an abstract predicate and reject
+a missing consequence, the opposite guard and one-way reflection.
+
+One test of the `typed-law-decision-*` mutations gives
 a full reflection at y and only one implication at x. This exercises
 the second projection without letting the check for available
 decisions mask a missing direction at the requested argument.

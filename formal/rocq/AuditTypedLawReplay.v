@@ -56,6 +56,7 @@ Print Assumptions TypedLawReplay.parametric_reflection_replay.
 Print Assumptions TypedLawReplay.parametric_decision_checked.
 Print Assumptions TypedLawReplay.parametric_decision_arms.
 Print Assumptions TypedLawReplay.parametric_decision_reflected.
+Print Assumptions TypedLawReplay.parametric_decision_guarded.
 Print Assumptions TypedLawReplay.parametric_same_arms.
 Print Assumptions TypedLawReplay.parametric_image_bound.
 Print Assumptions TypedLawReplay.parametric_image_exists.

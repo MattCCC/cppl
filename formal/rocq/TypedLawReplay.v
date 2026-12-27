@@ -1526,6 +1526,21 @@ Proof.
   - assert (H : ~ P) by (intro H; apply G in H; discriminate). auto.
 Qed.
 
+(* SCHEMA-028,085. A reflected test may also guard the remaining
+   proposition of a disjunction. Keep Q under the negative guard. *)
+Theorem parametric_decision_guarded : forall atom C (M : model C) p e (P Q : Prop) (b : bool),
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    (body atom p -> (b = true <-> P) /\ (~ P -> Q)) ->
+    (P \/ (~ P /\ Q)) /\ ((~ P /\ Q) \/ P).
+Proof.
+  intros atom C M p e P Q b U E R.
+  destruct (parametric_decision_checked atom C M p e P b U E
+    (fun h => proj1 (R h))) as [[H|H] _].
+  - split; auto.
+  - pose proof (proj2 (R (proj2 (typed_replay_sound atom C M p e U E))) H).
+    split; auto.
+Qed.
+
 Theorem parametric_decision_arms : forall atom C (M : model C) p e
     (A : Type) (G : Prop) (d : {G} + {~G}) (yes : G -> A) (no : ~G -> A) (z : A),
     uniform p e = true -> bounded_kernel_check C p e = true ->
