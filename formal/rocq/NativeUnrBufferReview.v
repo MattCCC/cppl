@@ -37,23 +37,23 @@ Class observation := { record_sizes : bool; record_exits : bool }.
 Definition with_sizes : observation := {| record_sizes := true; record_exits := false |}.
 Definition with_exits : observation := {| record_sizes := false; record_exits := true |}.
 
-(* In the extra inspection a single address is watched. Stop just
-   before its facts declaration, even if a different activation of
-   check_under has already allocated another buffer. *)
-Inductive monitor := Scan (o : observation) | UntilFacts (addr : nat).
+(* UntilFacts stops before a matching facts declaration. UntilReserve
+   follows the constructor and count operand up to the reserve, then
+   resumes the inspection for subsequent calls at the same address. *)
+Inductive monitor := Scan (o : observation) | UntilFacts (addr : nat) | UntilReserve (addr : nat).
 Existing Class monitor.
 Coercion Scan : observation >-> monitor.
 #[global] Instance scanning {o : observation} : monitor | 100 := Scan o.
 Definition records {watch : monitor} :=
-  match watch with Scan o => @record_sizes o | UntilFacts _ => true end.
+  match watch with Scan o => @record_sizes o | UntilFacts _ | UntilReserve _ => true end.
 Definition exits {watch : monitor} :=
-  match watch with Scan o => @record_exits o | UntilFacts _ => false end.
+  match watch with Scan o => @record_exits o | UntilFacts _ | UntilReserve _ => false end.
 Definition paired {watch : monitor} :=
-  match watch with Scan _ => false | UntilFacts _ => true end.
+  match watch with Scan _ => false | UntilFacts _ | UntilReserve _ => true end.
 Definition separate {watch : monitor} (r : rv) :=
   match watch with
   | Scan _ => True
-  | UntilFacts addr => forall p, r = RLoc p -> addr <> root p
+  | UntilFacts addr | UntilReserve addr => forall p, r = RLoc p -> addr <> root p
   end.
 
 Definition facts_open (a b : stmt) :=

@@ -24,3 +24,8 @@ Print Assumptions NativeUnrBufferStatements.pair_shape.
 Print Assumptions NativeUnrBufferStatements.facts_scope.
 Print Assumptions NativeUnrBufferStatements.statements_and_tails.
 Print Assumptions NativeUnrBufferStatements.object_names.
+Print Assumptions NativeUnrBufferStatements.measurement_point.
+Print Assumptions NativeUnrBufferStatements.preparing_point.
+Print Assumptions NativeUnrBufferStatements.preparing_value.
+Print Assumptions NativeUnrBufferStatements.preparing_arrow.
+Print Assumptions NativeUnrBufferStatements.preparing_measure.

@@ -73,8 +73,14 @@ End Inspection.
 Section Inspection.
 Context {review : inspection} {watch : monitor}.
 
-Lemma object_at : forall A c (body : place -> L.prog A),
-  (forall a, (c = C_Proposition -> separate (RLoc (at_cell a))) -> respects (body (at_cell a))) ->
+Definition in_measurement (test : monitor) (P : Prop) :=
+  match test with UntilReserve _ => P | _ => True end.
+
+Lemma object_branch : forall A c (body : place -> L.prog A),
+  (forall a K ret, (forall v, scoped K closed (ret v)) ->
+    (c = C_Proposition -> in_measurement watch (preparing K (body (at_cell a) ret)) ->
+       separate (RLoc (at_cell a))) ->
+    scoped K closed (body (at_cell a) ret)) ->
   respects (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
     (VVec (RClass c) []) body).
 Proof.
@@ -84,23 +90,48 @@ Proof.
   rewrite (Survey.declared_shape kernel_tables marks A _ (RVec (RClass c)) _ body k _ _ Ctor eq_refl Dtor).
   cbn [scoped]. intros a May. split.
   - intros _. exists (at_cell a). split; [reflexivity|]. split; [reflexivity|exists c; reflexivity].
-  - split; [discriminate|]. apply calling_checked; [intros; exact I|]. split; [intros _; discriminate|]. intros _. split; [exact I|]. split.
-    + unfold inspecting_exit. destruct exits; [split; [exists 88%positive,(at_cell a); auto|]|].
+  - split; [discriminate|]. apply calling_checked; [intros; exact I|].
+    split; [intros _; discriminate|]. intros _. split; [exact I|].
+    assert (Last : saved (Automatic a :: K)
+      (Destructor (Invoke 88 [RLoc (at_cell a)] (fun _ => Cleaned)))).
+    { cbn [saved]. unfold inspecting_exit. destruct exits; [split; [exists 88%positive,(at_cell a); auto|]|].
       all: intros e; exact (@cleanup review watch (at_cell a) (Unwinding e :: Automatic a :: K)
-        (fun _ => Cleaned) (or_intror (or_introl eq_refl)) (fun _ => I)).
-    + apply Body.
-      * intros ->. destruct watch as [o|addr]; [exact I|]. intros q Eq. injection Eq as <-.
-        exact (May eq_refl _ eq_refl).
-      * intros u. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
+        (fun _ => Cleaned) (or_intror (or_introl eq_refl)) (fun _ => I)). }
+    split; [exact Last|]. apply Body.
+    + intros u. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
       exact (@cleanup review watch (at_cell a) (Noexcept :: Automatic a :: K)
         (fun _ => Leave (Leave (k u))) (or_intror (or_introl eq_refl)) (fun _ => Ret u)).
+    + intros -> Read. destruct watch as [o|addr|addr]; [exact I| |]; intros q Eq; injection Eq as <-.
+      * exact (May eq_refl _ eq_refl).
+      * refine (May _ eq_refl _ eq_refl).
+        split; [split; [left; left; reflexivity|eexists; reflexivity]|].
+        intro r. exact (conj I (conj Last Read)).
+Qed.
+End Inspection.
+
+Section Inspection.
+Context {review : inspection} {watch : monitor}.
+
+(* The constructor-only inspection and all ordinary scans retain the
+   original introduction rule. The paired scan uses object_branch. *)
+Definition through_birth m :=
+  match m with UntilReserve a => UntilFacts a | _ => m end.
+Lemma object_at : forall A c (body : place -> L.prog A),
+  (forall a, (c = C_Proposition -> @separate (through_birth watch) (RLoc (at_cell a))) ->
+    @respects review (through_birth watch) A (body (at_cell a))) ->
+  @respects review (through_birth watch) A
+    (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
+       (VVec (RClass c) []) body).
+Proof.
+  intros A c body Body. apply object_branch. intros a K ret Done Fresh.
+  apply Body; [intros Eq; apply (Fresh Eq); destruct watch; exact I|exact Done].
 Qed.
 
 Theorem object_scope : forall A c (body : place -> L.prog A),
   (forall p, respects (body p)) ->
   respects (Text.with_object kernel_tables marks (Some "FrameBuffer") (RVec (RClass c))
     (VVec (RClass c) []) body).
-Proof. intros A c body B. apply object_at. intros. apply B. Qed.
+Proof. intros A c body B. apply object_branch. intros a K ret Done _. apply B. exact Done. Qed.
 
 (* Both empty initializers produce the same empty vector. The statement
    uses the evaluator's actual environment, including any local type aliases. *)

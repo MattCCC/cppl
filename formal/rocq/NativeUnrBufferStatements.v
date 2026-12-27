@@ -21,6 +21,67 @@ Local Abbreviation run_expr :=
 Local Abbreviation run_stmt :=
   (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 
+Section Measurement.
+Context {review : traversal} {watch : monitor}.
+
+Lemma measurement_point : forall P : command -> Prop,
+  (forall p k, (forall v, P (k v)) -> P (Load p k)) ->
+  (forall p st k, (forall q, P (k q)) -> P (Part p st k)) ->
+  (forall op, P (Stuck op)) ->
+  forall r k, (forall p, P (k p)) -> P (L.pointee r k).
+Proof.
+  intros P LoadAt PartAt Fault r k H. unfold L.pointee, L.sequel, L.done, L.fault.
+  assert (Read : forall r k, (forall v, P (k v)) -> P (L.read r k)).
+  { intros [v|q|q] ret K; [apply K|apply LoadAt|apply LoadAt]; exact K. }
+  apply Read. intros v. destruct v; try apply Fault.
+  all: repeat match goal with
+    | |- context [match ?w with _ => _ end] => is_var w; destruct w
+    end; try apply H; try apply Fault; try solve [apply PartAt; exact H].
+  apply LoadAt. intros w. destruct w; try apply Fault; try solve [apply PartAt; exact H].
+  destruct (Nat.ltb _ _); [apply PartAt; exact H|apply Fault].
+Qed.
+
+Lemma preparing_point : forall K r k, (forall p, preparing K (k p)) ->
+  preparing K (L.pointee r k).
+Proof.
+  intro K. exact (measurement_point (preparing K) (fun _ _ H => H) (fun _ _ _ H => H) (fun _ => I)).
+Qed.
+Lemma preparing_value : forall K q r k, (forall v, scoped K closed (k v)) ->
+  preparing K (Load (NativeCxxValue.member q F_facts)
+    (fun v => L.observe MSize v (fun n => Invoke 95 [r;RVal n] k))).
+Proof.
+  intros K q r k Ret v.
+  change (preparing K
+    (L.given NativeUnrTarget.Library (size_of v) (fun n => Invoke 95 [r;RVal (VSize n)] k))).
+  destruct (size_of v) as [n|]; [exact Ret|exact I].
+Qed.
+Lemma preparing_arrow : forall K p k, (forall q, preparing K (k (RLoc q))) ->
+  preparing K (Text.arrow (arrows kernel_tables) (RLoc p) k).
+Proof.
+  intros K p k H. unfold Text.arrow, L.sequel. intros v. destruct v;
+    try solve [apply preparing_point; exact H].
+  change (arrows kernel_tables) with [(7%positive,16%positive)].
+  cbn [for_class]. destruct (Pos.eqb _ _); [|exact I]. split.
+  - split; [now left; right|eexists; reflexivity].
+  - intro r. apply preparing_point; exact H.
+Qed.
+Lemma preparing_measure : forall K env r k, (forall v, scoped K closed (k v)) ->
+  preparing K (L.operands false (Text.roles_in (Text.drops_self env)
+    (Text.rests kernel_names kernel_global kernel_layout kernel_tables check_scope env)
+    (Text.eval kernel_names kernel_global kernel_layout kernel_tables marks check_scope env) [count_argument])
+    (Text.marked_method kernel_layout kernel_tables marks "FrameBuffer" "reserve" r) k).
+Proof.
+  intros K env r k Ret.
+  change (preparing K
+    (Text.variable_named kernel_names kernel_global kernel_tables check_scope env "arithmetic"
+      (fun a => Text.arrow (arrows kernel_tables) a
+        (fun obj => Text.field_access false F_facts obj (fun b =>
+          L.read b (fun v => L.observe MSize v (fun n => Invoke 95 [r;RVal n] k))))))).
+  unfold Text.variable_named. destruct (assoc "arithmetic" env) as [[| | | |]|];
+    try exact I; apply preparing_arrow; intro q; exact (preparing_value K q r k Ret).
+Qed.
+End Measurement.
+
 Section Inspection.
 Context {review : traversal} {watch : monitor}.
 
@@ -34,7 +95,7 @@ Definition no_local_buffers (f : func) :=
 
 Theorem checked_entries : forallb (fun x => negb (outside_check (fst x) || all_entries) ||
   (body_ok (snd x) && (all_entries || no_local_buffers (snd x)))) kernel_functions = true.
-Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]|], watch as [[[] []]|addr]; vm_compute; reflexivity. Qed.
+Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]|], watch as [[[] []]|addr|addr]; vm_compute; reflexivity. Qed.
 
 Lemma destroy_scope : forall A (last : L.prog unit) (p : L.prog A),
   inspecting_exit (cleanup_call (last (fun _ => Cleaned))) (respects last) ->
@@ -134,11 +195,15 @@ Proof.
     (TyName "FrameBuffer" [TyName "Proposition" []]) = Some (RVec (RClass C_Proposition))) by reflexivity.
   rewrite (NativeUnrMarksSurvey.declaration_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
     Mark eq_refl (or_introl eq_refl) Ty).
-  apply object_at; [|exact Done]. intros a Fresh K' ret Back.
+  apply object_branch; [|exact Done]. intros a K' ret Back Fresh.
   set (ls := ("facts", LObj (RVec (RClass C_Proposition)) (at_cell a)) :: env).
-  apply (@measure_operand r watch ls (RLoc (at_cell a)) (Fresh eq_refl) K'
-    (fun _ => k ls ret)).
-  intros _. apply Ret; [apply linked_cons; [exact Env|exact I]|exact Back].
+  assert (Tail : @scoped r watch K' closed (k ls ret)).
+  { apply Ret; [apply linked_cons; [exact Env|exact I]|exact Back]. }
+  refine (@measure_operand r watch ls (RLoc (at_cell a)) (Fresh eq_refl _) K'
+    (fun _ => k ls ret) (fun _ => Tail)).
+  destruct watch; [exact I|exact I|].
+  exact (@preparing_measure r (UntilReserve addr) K' ls (RLoc (at_cell a))
+    (fun _ => k ls ret) (fun _ => Tail)).
 Qed.
 
 Section Function.

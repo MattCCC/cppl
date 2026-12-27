@@ -550,3 +550,246 @@ Proof.
     + rewrite (growing_materialized _ _ _ _ _ _ _ _ _ _ _ Check Ow Run Vec Field Size More Temp) in No.
       discriminate.
 Qed.
+
+From CppL Require Import NativeUnrBufferClosures NativeUnrBufferStatements.
+From CppL Require NativeUnrBufferBuild NativeUnrBufferPrograms NativeUnrBufferTableScope
+  NativeUnrBufferBindings NativeUnrMarks NativeUnrRunWithin.
+
+(* Track the sole interval between the declaration of facts and its
+   reserve. Ordinary frames and handlers continue to use scoped.
+   A malformed intermediate value could take the Box arrow, so check
+   the actual accessor bodies as well as direct pointer reads. *)
+Module Paired.
+Local Abbreviation marks := NativeUnrRun.kernel_marks.
+Fixpoint reader (c : command) : Prop :=
+  match c with
+  | Load _ k | Peek _ k => forall v, reader (k v)
+  | Part _ _ k | Anchor _ k => forall p, reader (k p)
+  | Acquire _ k | Leave k | Enter Noexcept k => reader k
+  | Invoke i args k => measurement_call i args /\ forall r, reader (k r)
+  | Stuck _ | Raise _ | Return _ => True
+  | _ => False
+  end.
+Local Ltac reader_body n p :=
+  let prog := eval vm_compute in (kernel_function n) in
+  let code := match prog with Some ?f => f end in
+  let Decl := fresh "Decl" in
+  assert (Decl : kernel_function n = Some code) by (vm_compute; reflexivity);
+  rewrite NativeUnrCalls.same_entered;
+  pose proof (NativeUnrRunWithin.entered_function n code 0%N [RLoc p] Decl) as Loaded;
+  cbn [NativeUnrMarks.variant] in Loaded;
+  rewrite Loaded; clear Loaded Decl.
+Lemma read_arrow : forall p, reader (enter 16 [RLoc p]).
+Proof.
+  intros p. reader_body 16%positive p.
+  lazy -[reader kernel_global kernel_names kernel_layout kernel_tables marks Pos.eqb].
+  intros v. destruct v; try exact I. destruct (Pos.eqb _ _); [|exact I].
+  split; [split; [now right; left|eexists; reflexivity]|intros [|q|]; exact I].
+Qed.
+Lemma read_truth : forall v k, (forall b, reader (k b)) -> reader (L.truthy v k).
+Proof.
+  intros v k H. destruct v; try exact I; try apply H.
+  all: try match goal with t : ikind |- _ => destruct t end; first [apply H|exact I].
+Qed.
+Lemma read_test : forall p k, (forall b, reader (k b)) ->
+  reader (Text.truth [(9%positive,28%positive)] (RLoc p) k).
+Proof.
+  intros p k H v. destruct v; try solve [apply read_truth; exact H].
+  cbn [for_class]. destruct (Pos.eqb _ _); [|exact I]. split.
+  - split; [now right; right; right|eexists; reflexivity].
+  - intros [|q|q]; [|intro|intro]; apply read_truth; exact H.
+Qed.
+Lemma read_point : forall r k, (forall p, reader (k p)) -> reader (L.pointee r k).
+Proof. exact (measurement_point reader (fun _ _ H => H) (fun _ _ _ H => H) (fun _ => I)). Qed.
+Lemma read_star : forall p k, (forall r, reader (k r)) ->
+  reader (Text.dereference [(7%positive,15%positive)] (RLoc p) k).
+Proof.
+  intros p k H v. destruct v; try solve [apply read_point; intro; apply H].
+  cbn [for_class]. destruct (Pos.eqb _ _); [|exact I].
+  split; [split; [now right; right; left|eexists; reflexivity]|exact H].
+Qed.
+Lemma read_get : forall p, reader (enter 18 [RLoc p]).
+Proof.
+  intros p. reader_body 18%positive p.
+  lazy -[reader Text.truth Text.dereference L.throw NativeCxxValue.member L.truthy L.pointee].
+  apply read_test. intros []; try exact I. apply read_star. intros [|q|q]; exact I.
+Qed.
+Lemma read_deref : forall p, reader (enter 15 [RLoc p]).
+Proof.
+  intros p. reader_body 15%positive p.
+  lazy -[reader kernel_global kernel_names kernel_layout kernel_tables marks Pos.eqb].
+  intros v. destruct v; try exact I. destruct (Pos.eqb _ _); [|exact I].
+  split; [split; [now right; left|eexists; reflexivity]|intros [|q|]; exact I].
+Qed.
+Lemma read_flag : forall p, reader (enter 28 [RLoc p]).
+Proof.
+  intros p. rewrite flag_body. intros v. unfold L.copy, L.initialize, L.given.
+  destruct (copying v); try exact I.
+  match goal with |- context [if ?d then _ else _] => destruct d end;
+    unfold L.sequel, L.done, L.acquire; destruct (coerce kernel_layout conversion_depth (RInt KBool) v); exact I.
+Qed.
+Lemma read_ctor : forall p, reader (enter 83 [RLoc p]).
+Proof. intros p. rewrite (NativeUnrBufferCalls.entered_member 83 NativeUnrBufferBuild.birth _ NativeUnrBufferBuild.birth_marked). exact I. Qed.
+Lemma reading : forall j args, measurement_call j args -> reader (enter j args).
+Proof.
+  intros j args [Cases [p ->]]. destruct Cases as [[-> | ->]|[-> | [-> | ->]]];
+    [exact (read_ctor p)|exact (read_arrow p)|exact (read_get p)|exact (read_deref p)|exact (read_flag p)].
+Qed.
+
+Section Phase.
+Variable addr : nat.
+Local Instance watch : monitor := UntilReserve addr.
+Local Instance full : traversal := Inspect with_closures.
+Definition fresh_facts s :=
+  lookup addr (memory s) = Some (Cell 0 (VVec (RClass C_Proposition) [])).
+Inductive waiting : list frame -> Prop :=
+| InOperand k K : stacked K -> (forall r, preparing K (k r)) -> waiting (Caller k :: K)
+| InHelper k K : waiting K -> (forall r, reader (k r)) -> waiting (Caller k :: K)
+| InQuiet K : waiting K -> waiting (Noexcept :: K).
+Definition resting x := @in_frames watch full x.
+Definition tracking x := resting x \/
+  match x with
+  | Running c K s => fresh_facts s /\
+      ((stacked K /\ preparing K c) \/ (waiting K /\ reader c))
+  | Unwound _ K _ => waiting K
+  | Stopped _ => False
+  end.
+Lemma resume_call : forall args k K s,
+  stacked K -> (forall r, scoped K closed (k r)) ->
+  framed (Running (enter 95 args) (Caller k :: K) s) ->
+  tracking (Running (enter 95 args) (Caller k :: K) s).
+Proof.
+  intros args k K s Stack Ret (G & [_ Rest] & _). left. exists G.
+  apply running_closed; [exact (conj (conj Ret Stack) Rest)|].
+  change (@scoped_body full watch (Running (Invoke 95 args k) K s)).
+  apply (@NativeUnrBufferPrograms.body_checked full watch),
+    (@NativeUnrBufferTableScope.libraries_checked full watch).
+  apply (@NativeUnrBufferBindings.source_checked full watch (@captured_functions with_closures watch)).
+  exact I.
+Qed.
+Lemma after_read : forall E pick c K s e y, fresh_facts s -> stacked K ->
+  preparing K c -> NativeUnrMachine.step E enter open pick (Running c K s) = Some (e,y) ->
+  framed y -> tracking y.
+Proof.
+  intros E pick c K s e y Fresh Stack Reading One.
+  destruct c; cbn [preparing] in Reading; try contradiction;
+    cbn [NativeUnrMachine.step perform] in One.
+  all: repeat match type of One with context [match ?v with _ => _ end] => destruct v eqn:? end;
+    unfold wrong in One; injection One as _ <-; intro Frame;
+    try solve [left; exists (O.Ghost 0 [] []); exact I | right; split; [exact Fresh|left; split; [exact Stack|apply Reading]]].
+  - destruct Reading as [Last [Kept Next]]. right. split; [exact Fresh|left; exact (conj (conj Kept Stack) Next)].
+  - destruct (Pos.eqb_spec i 95) as [->|Other].
+    + exact (resume_call _ _ _ _ Stack Reading Frame).
+    + right. split; [exact Fresh|right]. split; [apply InOperand; [exact Stack|exact (proj2 Reading)]|].
+      exact (reading _ _ (proj1 Reading)).
+Qed.
+Lemma helper_step : forall E pick c K s e y, fresh_facts s -> waiting K ->
+  reader c -> NativeUnrMachine.step E enter open pick (Running c K s) = Some (e,y) ->
+  tracking y.
+Proof.
+  intros E pick c K s e y Fresh Stack Reading One.
+  destruct c; cbn [reader] in Reading; try contradiction;
+    cbn [NativeUnrMachine.step perform] in One.
+  7,9: destruct Stack; cbn [perform] in One.
+  6: destruct f; try contradiction.
+  all: repeat match type of One with context [match ?v with _ => _ end] => destruct v eqn:? end;
+    unfold wrong in One; injection One as _ <-;
+    try solve [left; exists (O.Ghost 0 [] []); exact I | right; exact Stack
+      | right; split; [exact Fresh|right; split; [assumption|first [exact Reading|apply Reading]]]].
+  - right. split; [exact Fresh|right; exact (conj (InQuiet _ Stack) Reading)].
+  - right. split; [exact Fresh|left]. split; [assumption|auto].
+  - right. split; [exact Fresh|right]. split; [assumption|auto].
+  - right. split; [exact Fresh|right]. split; [apply InHelper; [exact Stack|exact (proj2 Reading)]|].
+    exact (reading _ _ (proj1 Reading)).
+Qed.
+Lemma helper_unwind : forall E pick ex K s e y, waiting K ->
+  NativeUnrMachine.step E enter open pick (Unwound ex K s) = Some (e,y) ->
+  framed y -> tracking y.
+Proof.
+  intros E pick ex K s e y Stack One. destruct Stack; injection One as _ <-; intro Frame.
+  - destruct Frame as [G [_ Rest]]. left. exists G. exact (conj H Rest).
+  - right. assumption.
+  - left. exists (O.Ghost 0 [] []). exact I.
+Qed.
+Lemma tracking_step : forall E pick x e y,
+  tracking x -> NativeUnrMachine.step E enter open pick x = Some (e,y) ->
+  framed y -> ~ ~ tracking y.
+Proof.
+  intros E pick x e y [Rest|Active] One Frame Bad.
+  - apply Bad. left. refine (@in_frames_if watch full _ _ x _ _ _ Rest (@entry_reviewed watch _ Rest) One).
+    intros v k K s Eq V ret Start Name. subst x v. injection One as _ <-.
+    apply Bad. left. destruct Rest as (G & A & src & C & _).
+    eexists. eapply forget_birth. eapply declared_now; [exact A|].
+    apply C. intros Pre _ _ _ _.
+    apply Bad. right. split.
+    + unfold fresh_facts. cbn [born memory lookup]. rewrite Name, Nat.eqb_refl. reflexivity.
+    + left. exact (conj (conj I (proj1 A)) Pre).
+  - apply Bad. destruct x as [c K s|ex K s|]; [|exact (helper_unwind _ _ _ _ _ _ _ Active One Frame)|contradiction].
+    destruct Active as [Fresh [[Stack Prep]|[Stack Reading]]].
+    + exact (after_read _ _ _ _ _ _ _ Fresh Stack Prep One Frame).
+    + exact (helper_step _ _ _ _ _ _ _ Fresh Stack Reading One).
+Qed.
+Theorem tracking_along : forall i G d, owed i -> led i G d -> ~ ~ tracking (snd d).
+Proof.
+  intros i G d Ow Run. induction Run as [sigma|G [sigma x] a e d Run IH Step]; intro Bad.
+  - apply Bad. left. eexists. exact (@begun_in with_closures watch startable i Ow (include_all _ _)).
+  - pose proof (frames_along _ _ _ Ow (LedNext i _ _ _ _ _ Run Step)) as Frame.
+    unfold stepping, pace in Step. cbn [snd] in Step.
+    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
+    injection Step as <- <-.
+    apply IH. intros Now. exact (tracking_step _ _ _ _ _ Now One Frame Bad).
+Qed.
+End Phase.
+Theorem reserve_created : forall i G sigma p n k K s, owed i ->
+  led i G (sigma,Running (Invoke 95 [RLoc p;n] k) K s) ->
+  lookup (root p) (memory s) = Some (Cell 0 (VVec (RClass C_Proposition) [])).
+Proof.
+  intros i G sigma p n k K s Ow Run.
+  pose proof (tracking_along (root p) _ _ _ Ow Run) as Along.
+  assert (Fresh : ~ ~ fresh_facts (root p) s).
+  { intros Bad. apply Along. intros [(H & _ & src & (_ & _ & Call) & _)|[F _]].
+    - pose proof (@calling_rest with_closures _ _ _ Call) as [Size _].
+      exact (proj2 (Size eq_refl eq_refl) _ _ eq_refl _ eq_refl eq_refl).
+    - exact (Bad F). }
+  unfold fresh_facts in Fresh. destruct (lookup _ _) as [c|]; [|exfalso; apply Fresh; discriminate].
+  destruct (NativeCxxOperands.cell_same (0,c) (0,Cell 0 (VVec (RClass C_Proposition) []))) eqn:Same.
+  - apply NativeCxxOperands.cell_same_iff in Same. injection Same as ->. reflexivity.
+  - exfalso. apply Fresh. intro Eq. injection Eq as ->.
+    now rewrite (proj2 (NativeCxxOperands.cell_same_iff _ _) eq_refl) in Same.
+Qed.
+
+Theorem reserve_empty : forall i G sigma p n k K s t xs, owed i ->
+  led i G (sigma,Running (Invoke 95 [RLoc p;n] k) K s) ->
+  fetch (memory s) p = Some (VVec t xs) -> t = RClass C_Proposition /\ xs = [].
+Proof.
+  intros * Ow Run Read. unfold fetch in Read. rewrite (reserve_created _ _ _ _ _ _ _ _ Ow Run) in Read.
+  destruct (current _ _); [|discriminate].
+  destruct (NativeCxxValue.path p) as [|[] rest]; try discriminate.
+  - injection Read as <- <-. split; reflexivity.
+  - match type of Read with path_get (PIdx ?j :: _) _ = _ => destruct j; discriminate end.
+Qed.
+End Paired.
+
+(* A reserve above the layout bound would have to read a count
+   outside all installed argument subobjects, even if the argument
+   was passed by value. No extra growth or heap premise is needed. *)
+Theorem reserve_outside_parameters : forall i G sigma p k K s m, checking i -> owed i ->
+  led i G (sigma,Running (Invoke 95 [RLoc p;RVal (VSize m)] k) K s) ->
+  NativeUnrKernelMembers.roomy (environment i) (RClass C_Proposition)
+    (NativeCxxInteger.convert (KU 64) (Z.of_nat m)) = false ->
+  (2 < NativeCxxInteger.convert (KU 64) (Z.of_nat m))%Z /\
+  exists q v h,
+    led i G (sigma,Running (Load (NativeCxxValue.member q F_facts) h) K s) /\
+    fetch (memory s) (NativeCxxValue.member q F_facts) = Some v /\
+    size_of v = Some m /\ h v = Invoke 95 [RLoc p;RVal (VSize m)] k /\
+    ~ argument_slot i (NativeCxxValue.member q F_facts).
+Proof.
+  intros * Check Ow Run No.
+  destruct (checking_reserve _ _ _ _ _ _ _ _ Check Ow Run) as (t & xs & l & z & Vec & _).
+  destruct (Paired.reserve_empty _ _ _ _ _ _ _ _ _ _ Ow Run Vec) as [-> ->].
+  destruct (oversized_origin _ _ _ _ _ _ _ _ _ Check Ow Run Vec No)
+    as [N (q & v & h & Ld & Read & Count & Call & Absent)].
+  split; [exact N|]. exists q,v,h.
+  refine (conj Ld (conj Read (conj Count (conj Call (Absent _))))).
+  exact (Z.lt_trans 0 2 _ eq_refl N).
+Qed.

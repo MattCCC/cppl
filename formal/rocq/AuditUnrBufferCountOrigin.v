@@ -27,3 +27,22 @@ Print Assumptions NativeUnrBufferCountOrigin.top_enter
   NativeUnrBufferCountOrigin.three_unlocated
   NativeUnrBufferCountOrigin.growing_borrow
   NativeUnrBufferCountOrigin.oversized_origin.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.read_arrow.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.read_truth.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.read_test.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.read_point.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.read_star.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.read_get.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.read_deref.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.read_flag.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.read_ctor.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.reading.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.resume_call.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.after_read.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.helper_step.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.helper_unwind.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.tracking_step.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.tracking_along.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.reserve_created.
+Print Assumptions NativeUnrBufferCountOrigin.Paired.reserve_empty.
+Print Assumptions NativeUnrBufferCountOrigin.reserve_outside_parameters.

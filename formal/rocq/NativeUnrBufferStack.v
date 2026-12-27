@@ -33,16 +33,27 @@ Definition loaded q v := Origin (fun _ => False) (observation_of q v).
 Definition observed_in (s : state) args := exists q v,
   fetch (memory s) q = Some v /\ observation_of q v args.
 
+(* The only possible calls in a reserve operand are the buffer
+   constructor, a Box accessor and the boolean conversion. *)
+Definition measurement_call i args :=
+  ((i = 83%positive \/ i = 16%positive) \/ i = 18%positive \/ i = 15%positive \/ i = 28%positive) /\
+  exists p, args = [RLoc p].
+
 Section Inspection.
 Context {review : traversal} {watch : monitor}.
 
 Definition may_open a v (k : place -> command) :=
   match watch with
   | Scan _ => True
-  | UntilFacts addr =>
+  | UntilFacts addr | UntilReserve addr =>
       v = VVec (RClass C_Proposition) [] -> forall ret,
       k (at_cell a) = Invoke 83 [RLoc (at_cell a)] ret -> addr <> a
   end.
+
+Definition when_measuring (P Q : Prop) :=
+  match watch with UntilReserve _ => P -> Q | _ => Q end.
+Lemma before_any : forall P Q : Prop, Q -> when_measuring P Q.
+Proof. unfold when_measuring. destruct watch; auto. Qed.
 
 Definition clear_at x :=
   forall v k K s, x = Running (Begin v k) K s -> may_open (next s) v k.
@@ -63,7 +74,9 @@ Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Pro
   | Part _ _ k | Anchor _ k => forall p, scoped K closed (k p)
   | Issue k | Choose k | Arrange k => forall n, scoped K closed (k n)
   | Remember k => forall M, scoped K closed (k M)
-  | Begin v k => forall a, may_open a v k -> scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))
+  | Begin v k => forall a,
+      when_measuring (preparing (Automatic a :: K) (k (at_cell a))) (may_open a v k) ->
+      scoped (Automatic a :: K) (new_cell a v) (k (at_cell a))
   | Enter f k => (match f with Automatic _ => False | _ => True end) /\
       saved K f /\ scoped (f :: K) closed k
   | Leave k => scoped (tl K) closed k
@@ -87,6 +100,18 @@ with saved (K : list frame) (f : frame) {struct f} : Prop :=
   | Turns turn k => scoped (Turns turn k :: K) closed turn /\ (forall u, scoped K closed (k u))
   | Caller k => forall r, scoped K closed (k r)
   | _ => True
+  end
+with preparing (K : list frame) (c : command) {struct c} : Prop :=
+  match c with
+  | Load _ k | Peek _ k => forall v, preparing K (k v)
+  | Part _ _ k => forall p, preparing K (k p)
+  | Enter f k => (match f with Destructor _ => True | _ => False end) /\
+      saved K f /\ preparing (f :: K) k
+  | Invoke i args k =>
+      if Pos.eqb i 95 then forall r, scoped K closed (k r)
+      else measurement_call i args /\ forall r, preparing K (k r)
+  | Stuck _ => True
+  | _ => False
   end.
 
 Fixpoint stacked (K : list frame) : Prop :=
@@ -312,7 +337,7 @@ Proof.
   - take_step St. apply running_closed_by; [exact A|apply C].
   - take_step St. apply running_closed_by; [exact A|apply C].
   - take_step St. apply running_closed_by; [exact A|exact C].
-  - take_step St. apply declared_now; [exact A|apply C; exact (Clear _ _ _ _ eq_refl)].
+  - take_step St. apply declared_now; [exact A|apply C; apply before_any; exact (Clear _ _ _ _ eq_refl)].
   - take_step St. destruct C as [Ok [F C]]. apply running_closed_by; [|exact C].
     split; [exact (conj F (proj1 A))|]. destruct f; [contradiction|..]; exact (proj2 A).
   - destruct K as [|f K]; [injection St as _ <-; exact I|].
