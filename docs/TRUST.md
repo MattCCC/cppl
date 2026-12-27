@@ -36,10 +36,13 @@ for those cases. An equation that depends on a bound natural or a universal
 over a type without a known witness can also leave the Law to the native
 reader alone.
 
-For a direct finite listing with propositional premises built from
-truth, proposition slots, conjunction, disjunction, implication and
-equivalence, the replay
-driver recognizes an existential sequence, a universal key and an
+For a direct finite listing, premises can use truth, proposition slots,
+conjunction, disjunction, implication and equivalence. A map with rigid
+keys and natural values also requires one reflected key decision. The
+driver checks it inline or through one definition, preserving its place
+among the other premises and using its function slot to distinguish it
+from their proposition slots. It recognizes an existential sequence,
+a universal key and an
 existential index guarded by the sequence length. It checks the source
 carrier and each premise slot. The extracted `pure_check` compares the
 reduced goal with the same premises implying truth, including repeated

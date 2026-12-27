@@ -75,6 +75,17 @@ law inline_keys(@Type K, @Fn<K, K, bool> cmp, @Map<K, @N> m)
     expects (e : forall (K x, K y) { holds(cmp(x, y)) <==> (x == y) })
     proves (exists (@Seq<K> s) { forall (K k) { contains(m, k) ==>
         exists (@N i) { i < size(s) && k == at(s, i) } } });
+law with_decision(@Type T, @Prop p, @Prop q, @Fn<T, T, bool> d, @Map<T, @N> m)
+    expects (premise : p)
+    expects (e : same_key(T, d))
+    expects (last : q && p)
+    proves (exists (@Seq<T> s) { forall (T k) { contains(m, k) ==>
+        exists (@N i) { i < size(s) && at(s, i) == k } } });
+law before_conditions(@Type K, @Prop p, @Fn<K, K, bool> cmp, @Map<K, @N> m)
+    expects (e : forall (K x, K y) { holds(cmp(x, y)) <==> (x == y) })
+    expects (condition : p)
+    proves (exists (@Seq<K> s) { forall (K k) { contains(m, k) ==>
+        exists (@N i) { i < size(s) && k == at(s, i) } } });
 CPP
 
 cat > undecided.cpp <<'CPP'
@@ -138,7 +149,7 @@ for std in c++17 c++20 c++23 c++26; do
     grep -Fq '3 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 3 obligations' checked
     "$cppl" -std="$std" -fsyntax-only rigid.cpp --cppl-emit-evidence=rigid.ev
     "$recheck" rigid.ev > checked
-    grep -Fq '2 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 2 obligations' checked
+    grep -Fq '4 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 4 obligations' checked
     cp rigid.ev stale.ev
     if "$cppl" -std="$std" -fsyntax-only undecided.cpp --cppl-emit-evidence=stale.ev > error 2>&1 || test -e stale.ev; then
         exit 1

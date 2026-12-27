@@ -398,8 +398,8 @@ let index_identification ctx given conclusion =
 
 (* SCHEMA-028, SCHEMA-031. The reflected equality may be inline or
    supplied by a definition. Check the latter in its own telescope
-   before binding both actuals. The function slot identifies the single
-   propositional premise retained by the structural projection. *)
+   before binding both actuals. Its function slot is distinct from
+   every proposition slot in the same telescope. *)
 let listing_decision outer count definitions key premise =
   let signature t = Form [Atom "fn"; Atom "0"; t; t; Form [Atom "boolean"; Atom "0"]] in
   let reflection t fn start body =
@@ -465,9 +465,19 @@ let finite_listing ctx given conclusion definitions goal =
                 Form [Atom "and"; Atom "0"; Form [Atom "lt"; Atom "0"; bound; Form [Atom "size"; Atom "0"; size]];
                   Form [Atom "eq"; Atom "0"; a; b]]]]]] ->
       let aligned, hs = match outer subject, given with
-        | Form [Atom "map"; Atom "0"; (Form [Atom "rigid"; _] as t); Form [Atom "natural"; Atom "0"]], [h]
-          when not (premise (strip h)) ->
-            t = key, [listing_decision outer (Stdlib.List.length ctx) definitions t (strip h)]
+        | Form [Atom "map"; Atom "0"; (Form [Atom "rigid"; _] as t); Form [Atom "natural"; Atom "0"]], hs ->
+            (* Preserve each premise in place, including repeated slots.
+               A single reflected equality is the only non-propositional
+               shape this projection recognizes for a rigid map. *)
+            let facts = Stdlib.List.map strip hs in
+            let decisions = Stdlib.List.filter (fun h -> not (premise h)) facts in
+            (match decisions with
+             | [] -> raise Misaligned
+             | [decision] ->
+                 let proof = listing_decision outer (Stdlib.List.length ctx) definitions t decision in
+                 let read h = if premise h then logical h else proof in
+                 t = key, Stdlib.List.map read facts
+             | _ -> raise Nonlogical)
         | subject, _ when Stdlib.List.for_all (fun h -> premise (strip h)) given ->
             let aligned = match subject with
               | Form [Atom "set"; Atom "0"; t] -> t = key
