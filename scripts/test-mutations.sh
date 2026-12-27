@@ -4158,7 +4158,9 @@ replay-whole-guard	tools/formal/replay_driver.ml	when supplied p -> facts q	when
 replay-whole-chain	tools/formal/replay_driver.ml	if Stdlib.Hashtbl.length known > n then saturate ()	if Stdlib.Hashtbl.length known < n then saturate ()	^formal_coq_typed_replay_boundary$
 replay-whole-conditional	tools/formal/replay_driver.ml	when supplied p -> facts q	when supplied p -> raise Nonlogical	^formal_coq_typed_replay_boundary$
 replay-listing-key	tools/formal/replay_driver.ml	(reference index) (reference result)	(reference index) (reference member)	^formal_coq_typed_replay_boundary$
-replay-listing-goal	tools/formal/replay_driver.ml	if goal <> expected ||	if false && goal <> expected ||	^formal_coq_typed_replay_boundary$
+replay-listing-goal	tools/formal/replay_driver.ml	if not (pure_check slots (pure_statement hs LTop) goal) ||	if false && not (pure_check slots (pure_statement hs LTop) goal) ||	^formal_coq_typed_replay_boundary$
+replay-listing-premise	tools/formal/replay_driver.ml	when Stdlib.List.for_all (fun h -> premise (strip h)) given ->	when given = [] && Stdlib.List.for_all (fun h -> premise (strip h)) given ->	^formal_coq_typed_replay_boundary$
+replay-listing-sort	tools/formal/replay_driver.ml	if outer i = Form [Atom "prop"; Atom "0"] then true else raise Misaligned	if outer i = Form [Atom "prop"; Atom "0"] then true else false	^formal_coq_typed_replay_boundary$
 replay-map-domains	tools/formal/replay_driver.ml	if op = "iff" then domains	if op = "iff" || op = "imp" then domains	^formal_coq_typed_replay_boundary$
 replay-map-read-pair	tools/formal/replay_driver.ml	reads := (u, v) :: !reads	reads := (a, b) :: !reads	^formal_coq_typed_replay_boundary$
 replay-map-verdict	tools/formal/replay_driver.ml	if not (map_check (number count)	if false && not (map_check (number count)	^formal_coq_typed_replay_boundary$

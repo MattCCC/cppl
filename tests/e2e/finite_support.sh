@@ -64,6 +64,17 @@ law keys_listed(@Type T, @Map<@N, @Z> a)
         exists (@N i) { i < size(s) && at(s, i) == x } } });
 CPP
 
+cat > conditional.cpp <<'CPP'
+law conditional(@Type T, @Prop p, @Prop q, @Set<T> a)
+    expects (guard : p && (p ==> q))
+    proves (exists (@Seq<T> s) { forall (T x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && at(s, i) == x } } });
+law either_key(@Type T, @Prop p, @Prop q, @Map<@N, @Z> a)
+    expects (guard : p || q)
+    proves (exists (@Seq<@N> s) { forall (@N x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && x == at(s, i) } } });
+CPP
+
 # Finiteness provides neither a particular absent key nor an inhabitant.
 # A finite key domain may itself be covered.
 cat > invalid.cpp <<'CPP'
@@ -106,6 +117,9 @@ for std in c++17 c++20 c++23 c++26; do
     "$cppl" -std="$std" -fsyntax-only typed.cpp --cppl-emit-evidence=typed.ev
     "$recheck" typed.ev > checked
     grep -Fq '3 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 3 obligations' checked
+    "$cppl" -std="$std" -fsyntax-only conditional.cpp --cppl-emit-evidence=conditional.ev
+    "$recheck" conditional.ev > checked
+    grep -Fq '2 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 2 obligations' checked
     cp outside.ev stale.ev
     if "$cppl" -std="$std" -fsyntax-only invalid.cpp --cppl-emit-evidence=stale.ev > error 2>&1 || test -s stale.ev; then
         exit 1
