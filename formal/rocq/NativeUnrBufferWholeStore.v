@@ -170,10 +170,24 @@ Definition first_contact i point :=
     | _ => True
     end.
 
-Theorem receiver_prefix : forall i G d, checking i -> owed i -> led i G d ->
-  first_contact i (G,d) \/ checked_client i G d /\ client_clear G (snd d).
+(* Accumulate a property of the actual prefix only up to the first
+   conflicting step. There is no preservation requirement beyond it. *)
+Theorem receiver_before : forall i (P : O.ghost -> drawing -> Prop),
+  (forall sigma, P (O.Ghost (next (store_at i)) [] [(None,O.Shared)])
+    (begun i sigma)) ->
+  (forall G d H u, P G d -> checked_client i G d -> client_clear G (snd d) ->
+    advances i (G,d) (H,u) -> P H u) ->
+  forall G d, checking i -> owed i -> led i G d ->
+  (exists H sigma c K s p,
+    let start := (H,(sigma,Running c K s)) in
+    P H (snd start) /\ checked_client i H (snd start) /\
+    client_target i H sigma c K s p /\ follows i start (G,d) /\
+    match c with
+    | Write b q w _ => written_element i start (memory s) q b w
+    | _ => True
+    end) \/ checked_client i G d /\ client_clear G (snd d) /\ P G d.
 Proof.
-  intros * Check Ow Run. induction Run as [sigma|G [tau x] b e [sigma y] Run IH Step].
+  intros i P Begin Move G d Check Ow Run. induction Run as [sigma|G [tau x] b e [sigma y] Run IH Step].
   - right. split.
     + split.
       * split.
@@ -183,19 +197,32 @@ Proof.
            intros addr cl Member Bad. discriminate Bad.
       * intros point _. apply active_frames. eexists.
         exact (@begun_in with_closures (ReceiverReads (prior_read i point)) startable i Ow (include_all _ _)).
-    + intros _ Non. exact (False_rect _ (Non _ _ _ _ _ eq_refl)).
-  - destruct IH as [(H & mu & cmd & J & s & p & Hit & Past & Detail)|[Ready Clear]].
-    + left. exists H,mu,cmd,J,s,p. split; [exact Hit|]. split; [|exact Detail].
+    + split; [|apply Begin]. intros _ Non. exact (False_rect _ (Non _ _ _ _ _ eq_refl)).
+  - destruct IH as [(H & mu & cmd & J & s & p & Hold & At & Hit & Past & Detail)|(Ready & Clear & Hold)].
+    + left. exists H,mu,cmd,J,s,p. split; [exact Hold|]. split; [exact At|]. split; [exact Hit|]. split; [|exact Detail].
       refine (rt_trans _ _ _ _ _ Past (rt_step _ _ _ _ _)). split; [reflexivity|now exists b,e].
     + pose proof (checked_step _ _ _ _ _ _ _ Check Ow Run Step Ready Clear) as Next.
+      assert (Keep : P (ghosted G x) (sigma,y)).
+      { apply (Move G (tau,x) _ _ Hold Ready Clear). split; [reflexivity|now exists b,e]. }
       destruct (at_publication _ _ _ _ Check Ow (LedNext _ _ _ _ _ _ Run Step) (proj1 Next))
-        as [Clean|(c & K & s & p & -> & Hit)]; [right; now split|].
+        as [Clean|(c & K & s & p & -> & Hit)]; [right; exact (conj Next (conj Clean Keep))|].
       left. exists (ghosted G x),sigma,c,K,s,p.
-      split; [exact Hit|]. split; [apply rt_refl|].
+      split; [exact Keep|]. split; [exact Next|]. split; [exact Hit|]. split; [apply rt_refl|].
       pose proof (first_occurrence _ _ _ _ _ _ _ _ _ _ _ Ow Run Clear Step Hit) as N.
       destruct c; try exact I. pose proof Hit as (_ & _ & _ & _ & _ & Eq & _).
       cbn [reads_writes] in Eq. subst p.
       exact (checked_write _ _ _ _ _ _ _ _ _ Check Ow Hit N Next).
+Qed.
+
+Theorem receiver_prefix : forall i G d, checking i -> owed i -> led i G d ->
+  first_contact i (G,d) \/ checked_client i G d /\ client_clear G (snd d).
+Proof.
+  intros i G d Check Ow Run.
+  destruct (receiver_before i (fun _ _ => True) (fun _ => I)
+    (fun _ _ _ _ _ _ _ _ => I) G d Check Ow Run)
+    as [(H & tau & c & K & s & p & _ & _ & Hit & Past & Detail)|(Ready & Clear & _)].
+  - left. exists H,tau,c,K,s,p. exact (conj Hit (conj Past Detail)).
+  - right. exact (conj Ready Clear).
 Qed.
 
 (* Even with no tag hypothesis, a successful client prefix ending

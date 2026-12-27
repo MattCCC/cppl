@@ -7,6 +7,7 @@ Print Assumptions NativeUnrBufferWholeStore.active_frames
   NativeUnrBufferWholeStore.receiver_before_store
   NativeUnrBufferWholeStore.checked_step
   NativeUnrBufferWholeStore.checked_write
+  NativeUnrBufferWholeStore.receiver_before
   NativeUnrBufferWholeStore.receiver_prefix
   NativeUnrBufferWholeStore.whole_preceded
   NativeUnrBufferWholeStore.element_targets.
