@@ -1208,6 +1208,9 @@ const-receiver-mutable-member	clang/src/signature.hpp	if (constant && !leaf.muta
 virtual-member-frame-checked	compiler/obligations/src/contracts_overrides.cpp	|| !same_effect) {	|| (false && !same_effect)) {	^unit_contracts_test$
 virtual-call-dispatched	clang/src/expressions.cpp	if (clang_CXXMethod_isVirtual(referenced) != 0) {	if (false && clang_CXXMethod_isVirtual(referenced) != 0) {	^negative_virtual_functions$|^negative_verified_methods$
 virtual-open-dispatch	clang/src/dispatch.cpp	if (linkage == CXLinkage_Internal || linkage == CXLinkage_UniqueExternal) {	if (true || linkage == CXLinkage_Internal || linkage == CXLinkage_UniqueExternal) {	^negative_virtual_functions$|^negative_verified_methods$
+empty-dispatch-live	clang/src/declarations.cpp	if (live && bridge::record_fields	if (!live && bridge::record_fields	^scenario_classes_dynamic_dispatch$
+empty-dispatch-anchor	clang/src/declarations.cpp	if (!scheduled && !base_source)	if (!scheduled || !base_source)	^e2e_virtual_functions$
+empty-dispatch-constructor	clang/src/declarations.cpp	(bridge::base_decomposition(canonical).has_value() && !effectful_base_construction(canonical))	(bridge::base_decomposition(canonical).has_value())	^negative_virtual_functions$
 virtual-templated-override	clang/src/dispatch.cpp	if (auto templated = signature.dispatch->templated_override(callee)) {	if (auto templated = signature.dispatch->templated_override(callee); false) {	^negative_virtual_functions$
 virtual-unsafe-override	clang/src/dispatch.cpp	if (writes_unsafely(signature.unsafe_effects, target)) {	if (false && writes_unsafely(signature.unsafe_effects, target)) {	^negative_virtual_functions$
 virtual-qualified-abstract	clang/src/dispatch.cpp	if (abstract_member(callee)) {	if (false && abstract_member(callee)) {	^negative_virtual_functions$

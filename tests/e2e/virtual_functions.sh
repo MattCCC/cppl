@@ -57,6 +57,15 @@ int main() {
 }
 CPP
 for standard in c++17 c++20 c++23 c++26; do
+    "$CPPL" "-std=$standard" "$FIXTURES/empty_dispatch.cpp" -o "$run/empty" --cppl-trust-report \
+        "--cppl-emit-projection=$run/empty.ii" > "$run/empty.report"
+    for line in 'Function contracts proven: +4' '  partial correctness only: +0' 'Unresolved obligations: +0' \
+        'Trusted external axioms: +0' 'Unsafe regions: +0' '  relying on runtime checks: +0'; do
+        grep -Eq "^$line\$" "$run/empty.report"
+    done
+    "$run/empty"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/empty.ii" -o "$run/empty-erased"
+    "$run/empty-erased"
     "$CPPL" "-std=$standard" "$run/ranked.cpp" -o "$run/ranked" --cppl-trust-report \
         "--cppl-emit-projection=$run/ranked.ii" > "$run/ranked.report"
     grep -Eq '^Recursive call measures proven: +1$' "$run/ranked.report"

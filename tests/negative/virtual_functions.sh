@@ -53,6 +53,11 @@ refuse() {
     done
 }
 
+refuse empty_dispatch \
+    "error [kernel-rejection]: return path 'static_body path 1' does not satisfy its contract" \
+    "error [unsupported-semantics]: verified function 'missed_construction' has a body" \
+    "local 'derived' of type '(anonymous namespace)::Derived' is declared without an initializer"
+
 # SPEC: CONTRACT-014, CLASS-006, BOUNDARYEX-006, CORPUS-030
 # An override's precondition must follow from the overridden function's, and a
 # caller through the dispatched call relies on the override that failed.
