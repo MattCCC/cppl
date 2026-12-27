@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferLength.
+Print Assumptions NativeUnrBufferLength.client_invoke
+  NativeUnrBufferLength.reserve_in_bounds
+  NativeUnrBufferLength.append_in_bounds.
