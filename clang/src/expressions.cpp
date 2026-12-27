@@ -38,6 +38,7 @@
 #include "three_way.hpp"
 #include "types.hpp"
 #include "unconstructed_members.hpp"
+#include "union_members.hpp"
 #include "unsafe.hpp"
 
 #include <clang-c/Index.h>
@@ -177,10 +178,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         }
         if (const auto active = aggregates::active_union_initializer(children.front(), field))
             return build_expression(*active, signature, locals, depth + 1);
-        // A member of a tracked object is its own place, so it is read at its
-        // own current version rather than projected out of a value of the
-        // whole object: a later write to a sibling must not disturb it, and a
-        // write to this member must (SPEC.md 12.10).
+        if (const auto active = aggregates::active_member(children.front(), field, locals))
+            return read_place(locals, *active, cursor);
+        // A tracked member has its own current version (SPEC.md 12.10).
         if (const auto member = tracked_place(cursor, locals, signature)) {
             return read_place(locals, *member, cursor);
         }

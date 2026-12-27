@@ -2388,6 +2388,11 @@ constructor-transfer-initialized	clang/src/constructed_objects.cpp	leaf.external
 constructor-transfer-confined	clang/src/constructed_objects.cpp	escaped.contains(clang_hashCursor(source)) ||	false ||	^negative_constructors$
 constructor-transfer-effect	clang/src/constructed_objects.cpp	group->writable = true;	group->writable = false;	^(e2e_constructors|negative_constructors)$
 constructor-transfer-slot	clang/src/constructed_objects.cpp	group->argument = static_cast<std::uint32_t>(receiver->leaves.size());	group->argument = 0;	^scenario_classes_copies_and_moves$
+union-active-slot	clang/src/aggregate_values.cpp	return find_local(state, state[selected->root].declaration, {PlaceStep{PlaceStep::Kind::Field, selected->index}});	return state.size() > 1 ? std::optional{state.size() - 1} : std::nullopt;	^negative_member_storage$
+union-replaces-member	clang/src/aggregate_values.cpp	state[i] = std::move(leaf);	state.push_back(std::move(leaf));	^e2e_member_storage$
+union-bit-field	clang/src/aggregate_values.cpp	if (clang_getCursorKind(member) != CXCursor_FieldDecl || clang_Cursor_isBitField(member) ||	if (clang_getCursorKind(member) != CXCursor_FieldDecl ||	^negative_member_storage$
+union-isolated-body	clang/src/aggregate_values.cpp	if (!straight_union_body(function, root.declaration))	if (false && !straight_union_body(function, root.declaration))	^negative_member_storage$
+union-value-parameters	clang/src/aggregate_values.cpp	if (clang_equalCursors(parameter, object))	if (true || clang_equalCursors(parameter, object))	^negative_member_storage$
 constructor-parameter-byte	clang/src/constructors.cpp	clang_Type_getSizeOf(designated) > 1 &&	clang_Type_getSizeOf(designated) > 0 &&	^negative_constructors$
 constructor-parameter-unsafe	clang/src/constructed_objects.cpp	if (writes_read_only_parameter(unsafe_effects, constructor)) {	if (false) {	^negative_constructors$
 conditional-member-chosen	clang/src/aggregate_values.cpp	member_at(std::move(choice.operands[1]), path);	member_at(choice.operands[2], path);	^negative_constructors$

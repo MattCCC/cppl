@@ -40,6 +40,16 @@ refused() {
 }
 
 false_claim='does not satisfy its contract'
+refused active_union "error \[kernel-rejection\]: return path 'wrong path 1' $false_claim" < "$2/negative/active_union.cpp"
+for name in stale before; do
+    grep -F "error [unsupported-semantics]: verified function '$name'" "$run/active_union.log" |
+        grep -Fq 'a union requires an independently justified active-member model'
+done
+for name in shared observed alias bits; do
+    grep -F "error [unsupported-semantics]: verified function '$name'" "$run/active_union.log" |
+        grep -Fq "this member's object is not tracked storage"
+done
+
 unbounded="element index' is not proven"
 
 # --- member arrays of the implicit object -----------------------------------

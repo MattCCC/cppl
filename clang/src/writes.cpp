@@ -18,6 +18,7 @@
 #include "static_storage.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
+#include "union_members.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -414,7 +415,9 @@ std::optional<Expr> BodyLowering::assign_value(CXCursor statement, CXCursor targ
     if (!begin_unordered(target, clang_getNullCursor(), state)) {
         return std::nullopt;
     }
-    const std::optional<std::size_t> local = written_local(target, state);
+    auto local = aggregates::activate_member(function, target, state);
+    if (!local)
+        local = written_local(target, state);
     if (!local || !end_unordered(state)) {
         return std::nullopt;
     }

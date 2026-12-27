@@ -1,12 +1,15 @@
 #include "aggregate_values.hpp"
 
+#include "access.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
+#include "signature.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
+#include "union_members.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -26,17 +29,14 @@ namespace cppl::clangbridge::detail::aggregates {
 using bridge::children_of;
 using bridge::decomposed_bases;
 using bridge::designated_object;
-using bridge::find_binding;
 using bridge::passing_of;
 using bridge::presumed_location;
-using bridge::read_place;
 using bridge::record_fields;
 using bridge::record_has_base;
 using bridge::record_methods;
 using bridge::resolve_access;
 using bridge::same_modeled_value;
 using bridge::same_term;
-using bridge::stale_borrow;
 using bridge::strip_parens;
 using bridge::take;
 using bridge::unsupported_expression;
@@ -504,6 +504,159 @@ CXCursor braced_list(CXCursor initializer) {
     }
     const std::optional<ProductConstruction> made = product_construction(stripped);
     return made.has_value() ? made->formed : clang_getNullCursor();
+}
+
+namespace {
+
+// No control-flow join, escaping reference, call or second writer may
+// carry an earlier lifetime across an activation. Only direct scalar
+// expressions over this object and value parameters can occur between assignments.
+bool union_value(CXCursor expression, CXCursor object, unsigned depth) {
+    if (depth > 32)
+        return false;
+    const auto value = strip_parens(expression);
+    const auto kind = clang_getCursorKind(value);
+    if (kind == CXCursor_IntegerLiteral || kind == CXCursor_CXXBoolLiteralExpr)
+        return true;
+    if (kind == CXCursor_DeclRefExpr) {
+        const auto parameter = clang_getCursorReferenced(value);
+        return clang_getCursorKind(parameter) == CXCursor_ParmDecl && !clang_equalCursors(parameter, object);
+    }
+    const auto parts = children_of(value);
+    if (kind == CXCursor_MemberRefExpr && parts.size() == 1) {
+        const auto root = strip_parens(parts.front());
+        return clang_getCursorKind(root) == CXCursor_DeclRefExpr &&
+               clang_equalCursors(clang_getCursorReferenced(root), object);
+    }
+    if (kind == CXCursor_UnaryOperator && parts.size() == 1) {
+        const auto op = clang_getCursorUnaryOperatorKind(value);
+        return (op == CXUnaryOperator_Minus || op == CXUnaryOperator_Plus || op == CXUnaryOperator_LNot ||
+                op == CXUnaryOperator_Not) &&
+               union_value(parts.front(), object, depth + 1);
+    }
+    return kind == CXCursor_BinaryOperator && parts.size() == 2 &&
+           clang_getCursorBinaryOperatorKind(value) != CXBinaryOperator_Assign &&
+           union_value(parts.front(), object, depth + 1) && union_value(parts.back(), object, depth + 1);
+}
+
+bool straight_union_body(CXCursor function, CXCursor object) {
+    if (clang_getCursorKind(function) != CXCursor_FunctionDecl ||
+        !clang_equalCursors(clang_getCursorSemanticParent(object), function))
+        return false;
+    for (const auto parameter : parameters_of(function)) {
+        if (clang_equalCursors(parameter, object))
+            continue;
+        const auto type = clang_getCanonicalType(clang_getCursorType(parameter));
+        if (type.kind < CXType_Bool || type.kind > CXType_Int128 || clang_isVolatileQualifiedType(type))
+            return false;
+    }
+    const auto parts = children_of(function);
+    if (parts.empty() || clang_getCursorKind(parts.back()) != CXCursor_CompoundStmt)
+        return false;
+    const auto statements = children_of(parts.back());
+    if (statements.empty() || statements.size() > 256)
+        return false;
+    for (const auto statement : statements) {
+        const auto args = children_of(statement);
+        if (clang_getCursorKind(statement) == CXCursor_ReturnStmt)
+            return clang_equalCursors(statement, statements.back()) && args.size() == 1 &&
+                   union_value(args.front(), object, 0);
+        if (clang_getCursorKind(statement) != CXCursor_BinaryOperator ||
+            clang_getCursorBinaryOperatorKind(statement) != CXBinaryOperator_Assign || args.size() != 2 ||
+            clang_getCursorKind(strip_parens(args.front())) != CXCursor_MemberRefExpr ||
+            !union_value(args.front(), object, 0) || !union_value(args.back(), object, 0))
+            return false;
+    }
+    return true;
+}
+
+// The field index is a storage path only. No value projection or
+// product decomposition is introduced for a union.
+struct UnionField {
+    std::size_t root;
+    std::uint32_t index;
+};
+
+std::optional<UnionField> union_field(CXCursor base, CXCursor field, const Locals& state) {
+    const auto record = clang_getCursorSemanticParent(field);
+    if (clang_getCursorKind(record) != CXCursor_UnionDecl)
+        return std::nullopt;
+    const auto root = strip_parens(base);
+    if (clang_getCursorKind(root) != CXCursor_DeclRefExpr)
+        return std::nullopt;
+    const auto declaration = clang_getCursorReferenced(root);
+    const auto slot = find_local(state, declaration);
+    if (!slot || clang_getCursorKind(declaration) != CXCursor_ParmDecl)
+        return std::nullopt;
+    const auto& object = state[*slot];
+    if (!object.external || !object.read_only || object.destroyed || !object.type.refinements.empty())
+        return std::nullopt;
+    const auto ref = clang_getCanonicalType(clang_getCursorType(object.declaration));
+    const auto type = clang_getCanonicalType(clang_getPointeeType(ref));
+    if (ref.kind != CXType_LValueReference || clang_isConstQualifiedType(type) || clang_isVolatileQualifiedType(type) ||
+        !clang_isPODType(type) || clang_Cursor_hasAttrs(record) ||
+        !clang_equalCursors(clang_getCursorDefinition(clang_getTypeDeclaration(type)), record))
+        return std::nullopt;
+    const auto fields = children_of(record);
+    std::optional<UnionField> selected;
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const auto member = fields[i];
+        const auto scalar = clang_getCursorType(member);
+        if (clang_getCursorKind(member) != CXCursor_FieldDecl || clang_Cursor_isBitField(member) ||
+            clang_Cursor_hasAttrs(member) || scalar.kind < CXType_Bool || scalar.kind > CXType_Int128 ||
+            clang_isConstQualifiedType(scalar) || clang_isVolatileQualifiedType(scalar) ||
+            clang_Type_getAlignOf(scalar) <= 0 || clang_Type_getAlignOf(type) < clang_Type_getAlignOf(scalar))
+            return std::nullopt;
+        if (clang_equalCursors(member, field))
+            selected = UnionField{*slot, static_cast<std::uint32_t>(i)};
+    }
+    return selected;
+}
+
+} // namespace
+
+std::optional<std::size_t> active_member(CXCursor object, CXCursor field, const Locals& state) {
+    const auto selected = union_field(object, field, state);
+    if (!selected)
+        return std::nullopt;
+    return find_local(state, state[selected->root].declaration, {PlaceStep{PlaceStep::Kind::Field, selected->index}});
+}
+
+std::optional<std::size_t> activate_member(CXCursor function, CXCursor target, Locals& state) {
+    const auto member = strip_parens(target);
+    if (clang_getCursorKind(member) != CXCursor_MemberRefExpr)
+        return std::nullopt;
+    const auto field = clang_getCursorReferenced(member);
+    const auto parts = children_of(member);
+    if (parts.size() != 1 || clang_getCursorKind(field) != CXCursor_FieldDecl)
+        return std::nullopt;
+    const auto selected = union_field(parts.front(), field, state);
+    if (!selected)
+        return std::nullopt;
+    // The right operand has already been evaluated. The built-in
+    // assignment now begins the selected lifetime ([class.union]).
+    const auto& root = state[selected->root];
+    Local leaf{.declaration = root.declaration,
+               .type = convert_type(clang_getCursorType(field)),
+               .external = true,
+               .path = {PlaceStep{PlaceStep::Kind::Field, selected->index}},
+               .spelling = root.spelling + "." + take(clang_getCursorSpelling(field)),
+               .assigned = false};
+    for (std::size_t i = 0; i < state.size(); ++i) {
+        if (state[i].path.empty() || !clang_equalCursors(state[i].declaration, root.declaration))
+            continue;
+        if (state[i].path.size() != 1 || state[i].path.front().kind != PlaceStep::Kind::Field || !state[i].external ||
+            !state[i].assigned || state[i].referent || state[i].tracks_initialization)
+            return std::nullopt;
+        state[i] = std::move(leaf);
+        return i;
+    }
+    // Admission on the first write covers the complete body. No other
+    // lowering constructs a field path for a union.
+    if (!straight_union_body(function, root.declaration))
+        return std::nullopt;
+    state.push_back(std::move(leaf));
+    return state.size() - 1;
 }
 
 // SPEC: CONSTRUCT-121, MEM-007, REFINE-033. In U{x}.first the member
