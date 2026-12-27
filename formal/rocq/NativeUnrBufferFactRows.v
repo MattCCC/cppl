@@ -32,7 +32,7 @@ Definition at_rows (seen : config -> Prop) p b :=
     selected_element p v b.
 Definition reference_from (seen : config -> Prop) a b :=
   exists h K s v, seen (Running (Load (at_cell a) h) K s) /\
-    fetch (memory s) (at_cell a) = Some v /\ v <> VPtr None /\
+    fetch (memory s) (at_cell a) = Some v /\ v <> VPtr None /\ ~ container_value v /\
     forall p, v = VPtr (Some p) -> at_rows seen (NativeCxxValue.member p F_facts) b.
 
 Section Range.
@@ -93,17 +93,18 @@ Lemma pointee_range : forall a body,
   respects (L.sequel (L.pointee (RLoc (at_cell a))) (fun q => members q body)).
 Proof.
   intros a body B K k Ret v s Here Read.
-  assert (Otherwise : (forall p, v <> VPtr p) ->
+  assert (Otherwise : ~ container_value v -> (forall p, v <> VPtr p) ->
     scoped K closed (L.sequel (L.pointee (RLoc (at_cell a))) (fun q => members q body) k)).
-  { intros Apart. apply bind_scope; [apply pointee_scope| |exact Ret].
+  { intros NotContainer Apart. apply bind_scope; [apply pointee_scope| |exact Ret].
     intro q. apply any_member. intro b. apply B.
-    eexists _,K,s,v. split; [exact Here|]. split; [exact Read|]. split; [apply Apart|].
+    eexists _,K,s,v. split; [exact Here|]. split; [exact Read|]. split; [apply Apart|]. split; [exact NotContainer|].
     intros z Eq. exact (False_rect _ (Apart (Some z) Eq)). }
-  destruct v; try solve [exact (Otherwise (fun p Eq => ltac:(discriminate Eq)) _ s Here Read)].
+  destruct v; try solve [left; exact I];
+    try solve [exact (Otherwise (fun bad => bad) (fun p Eq => ltac:(discriminate Eq)) _ s Here Read)].
   match goal with o : option place |- _ => destruct o as [q|] end; [|left; exact I].
   left. apply fresh_scope. refine (elements_in (NativeCxxValue.member q F_facts) body _ K k Ret).
   intros b At. apply B. eexists _,K,s,_. split; [exact Here|]. split; [exact Read|].
-  split; [discriminate|]. intros z Eq. injection Eq as <-. exact At.
+  split; [discriminate|]. split; [exact (fun bad => bad)|]. intros z Eq. injection Eq as <-. exact At.
 Qed.
 
 Definition through_arrow a body :=
@@ -121,7 +122,7 @@ Proof.
     intro. apply bind_scope; [apply field_scope|].
     intro. apply over_scope. intro b. apply B.
     eexists _,K,s,_. split; [exact Here|]. split; [exact Read|].
-    split; [discriminate|]. intros z Eq. discriminate Eq. }
+    split; [discriminate|]. split; [exact (fun bad => bad)|]. intros z Eq. discriminate Eq. }
   exact (Other K k Ret _ s Here Read).
 Qed.
 

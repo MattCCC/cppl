@@ -194,7 +194,7 @@ Proof.
   destruct (reserve_requires_shape _ _ _ _ _ _ _ _ Check Ow Target)
     as (q & v & h & y & path & parent & _ & _ & _ & _ & _ & Whole & Slot & _ &
       point & after & Here & [Select|Repair]).
-  - destruct Select as (a & picked & init & Chosen & Born & G0 & tau0 & J0 & t0 & Le & Eq &
+  - destruct Select as (a & picked & init & Chosen & Born & _ & G0 & tau0 & J0 & t0 & Le & Eq &
       H & tau & b & dest & w & ret & J & t & M & Run & _ & Root & W & Read & Put & Step & End).
     exists y,path,parent,point,after,H,tau,J,t,b,dest,w,ret.
     split; [exact Whole|]. split; [exact Slot|]. split; [exact Here|]. split; [exact Run|].

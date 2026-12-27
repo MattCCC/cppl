@@ -173,6 +173,29 @@ Proof.
   unfold Source.variable_named. destruct Bind as (t & [B|B]); now rewrite B.
 Qed.
 
+(* The read used by an arrow must still see a possible pointee.
+   In particular neither load can see a vector, map or string. *)
+Definition dereferenced a (point : O.ghost * drawing) :=
+  exists s v, O.store_of (snd (snd point)) = Some s /\
+    fetch (memory s) (at_cell a) = Some v /\ ~ container_value v.
+
+Lemma rule_dereferenced : forall i G sigma K s sc env x f ret a,
+  checking i -> owed i -> led i G (sigma,Running (evaluated sc env (from_rule x f) ret) K s) ->
+  PF.fifth_form 321 sc (from_rule x f) = true ->
+  source_binding env x (at_cell a) ->
+  dereferenced a (G,(sigma,Running (evaluated sc env (from_rule x f) ret) K s)).
+Proof.
+  intros * Check Ow Run Form Binding.
+  destruct (rule_reads _ _ _ _ _ Form Binding) as (g & Field & Eq).
+  rewrite Eq in Run. unfold Source.arrow,Lib.pointee,Lib.read,Lib.sequel,Lib.load in Run.
+  destruct (read_next _ _ _ _ _ _ _ Check Ow Run) as (w & Fetch & Next).
+  exists s,w. split; [reflexivity|]. split; [exact Fetch|]. intro Tag.
+  destruct w; try contradiction.
+  all: destruct (read_next _ _ _ _ _ _ _ Check Ow Next) as (observed_value & Again & Then);
+    rewrite Fetch in Again; injection Again as <-;
+    exact (checking_fault _ _ _ _ _ _ Access Check Ow Then eq_refl).
+Qed.
+
 Definition overwritten i point a v k :=
   exists H sigma K t, let start := Running (Begin v k) K t in
     led i H (sigma,start) /\ next t = a /\

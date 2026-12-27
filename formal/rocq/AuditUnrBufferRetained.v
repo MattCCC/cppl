@@ -5,6 +5,7 @@ Print Assumptions NativeUnrBufferRetained.later_replacement
   NativeUnrBufferRetained.scalar_suffix
   NativeUnrBufferRetained.allocated_scalar
   NativeUnrBufferRetained.rule_reads
+  NativeUnrBufferRetained.rule_dereferenced
   NativeUnrBufferRetained.loaded_pointer
   NativeUnrBufferRetained.rule_loss
   NativeUnrBufferRetained.fact_loss

@@ -39,7 +39,7 @@ Definition overwritten_on i path p :=
     let start := Selection.positioned G sigma (Load (at_cell a) h) K s in
     path start after /\ from_node (on_path path) p a picked /\
     Direct.allocation i start a (VPtr picked) k /\
-    Retained.overwritten i start a (VPtr picked) k.
+    Retained.dereferenced a start /\ Retained.overwritten i start a (VPtr picked) k.
 Definition rows_at path p b :=
   exists a q, from_node (on_path path) p a (Some q) /\
     at_rows (on_path path) (NativeCxxValue.member q F_facts) b.
@@ -48,7 +48,7 @@ Lemma from_reference : forall i target path p a picked b,
   from_node (on_path path) p a picked -> reference_from (on_path path) a b ->
   overwritten_on i path p \/ rows_at path p b.
 Proof.
-  intros * Check Ow Whole Chosen (h & K & s & v & (G & sigma & y & There) & Read & NonNull & Result).
+  intros * Check Ow Whole Chosen (h & K & s & v & (G & sigma & y & There) & Read & NonNull & Other & Result).
   pose proof Chosen as (n & t & j & w & J & call & start & k & _ & _ & _ & _ & r & _ & Begin & Bound).
   pose proof (born_before_read i target path G sigma a h K s y (VPtr picked) k
     Check Ow Whole There (ex_intro _ J (ex_intro _ r (conj Begin Bound)))) as Alloc.
@@ -56,7 +56,8 @@ Proof.
   destruct (Retained.loaded_pointer i G sigma a picked k h K s Check Ow Run Alloc)
     as [Changed|[Ptr _]].
   - left. exists a,picked,k,G,sigma,h,K,s,y.
-    exact (conj There (conj Chosen (conj Alloc Changed))).
+    refine (conj There (conj Chosen (conj Alloc (conj _ Changed)))).
+    exists s,v. exact (conj eq_refl (conj Read Other)).
   - right. rewrite Ptr in Read. injection Read as <-.
     destruct picked as [q|]; [|contradiction]. exists a,q. exact (conj Chosen (Result q eq_refl)).
 Qed.

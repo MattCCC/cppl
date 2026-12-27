@@ -99,7 +99,7 @@ Definition selector_write i path parent point :=
   exists a picked k,
     Lex.from_node (on_path path) parent a picked /\
     NativeUnrBufferDirect.allocation i point a (VPtr picked) k /\
-    R.overwritten i point a (VPtr picked) k.
+    R.dereferenced a point /\ R.overwritten i point a (VPtr picked) k.
 
 Definition write_on_prefix i path parent :=
   exists x after, path x after /\
@@ -116,6 +116,7 @@ Lemma break_write : forall i target path parent G sigma K s sc env e ret after a
 Proof.
   intros * Check Ow Whole At Form Parent Bad Break Nonempty Parts.
   pose proof (proj1 (proj1 Whole _ _ At)) as Run.
+  pose proof (as_premise e sc Form) as Site.
   unfold argument_form in Form.
   repeat lazymatch type of Form with
   | (match ?e with _ => _ end) = _ => destruct e; try discriminate Form
@@ -142,7 +143,9 @@ Proof.
       refine (subject_repair _ _ _ _ _ _ _ _ _ _ _ Check Ow Run Bad Nonempty Parts _ Slot Empty).
       exists p. exact (conj Bind eq_refl).
   - destruct Break as (a & origin & k & Bind & Chosen & Born & [Put|(p & g & Eq & Slot & F & Read & Empty)]).
-    + eexists _,after. split; [exact At|]. left. exists a,origin,k. exact (conj Chosen (conj Born Put)).
+    + eexists _,after. split; [exact At|]. left. exists a,origin,k.
+      refine (conj Chosen (conj Born (conj _ Put))).
+      exact (R.rule_dereferenced _ _ _ _ _ _ _ _ _ _ _ Check Ow Run Site Bind).
     + eexists _,after. split; [exact At|]. right.
       refine (subject_repair _ _ _ _ _ _ _ _ _ _ _ Check Ow Run Bad Nonempty Parts _ Slot Empty).
       exists (at_cell a),p,g. exact (conj Bind (conj Read (conj F eq_refl))).
