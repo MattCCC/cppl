@@ -56,6 +56,15 @@ unmodeled() {
     echo "error [unsupported-semantics]: the postcondition of verified function '$1' is not modeled by this implementation: $2"
 }
 
+# VERIFIED-040. The same field and a scalar reference may observe the
+# write, including a write carried across a loop.
+refuse record_fields \
+    "return path 'same_field path 1' does not satisfy its contract" \
+    "return path 'same_scalar path 1' does not satisfy its contract" \
+    "return path 'enclosing_object path 1' does not satisfy its contract" \
+    "return path 'stale_field path 1' does not satisfy its contract" \
+    "return path 'repeat_same path 1' does not satisfy its contract"
+
 # SPEC: CONTRACT-009, VERIFIED-031, INTERACT-032
 # A wrong claim about an entry value is refused: one relation the body does not
 # establish, a reference parameter and a member the body changes while the

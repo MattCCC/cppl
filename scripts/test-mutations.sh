@@ -2411,6 +2411,11 @@ array-address-wrap	clang/src/scalar_lifetimes.cpp	if (!step || step->index > kMa
 array-address-provenance	clang/src/scalar_lifetimes.cpp	if (!same)	if (false && !same)	^negative_verified_storage$
 array-address-distance	clang/src/scalar_lifetimes.cpp	static_cast<std::int64_t>(a->index) - static_cast<std::int64_t>(b->index)	static_cast<std::int64_t>(b->index) - static_cast<std::int64_t>(a->index)	^e2e_reference_results$
 array-address-origin	clang/src/scalar_lifetimes.cpp	const bool same = clang_equalCursors(a->declaration, b->declaration);	const bool same = true;	^negative_verified_storage$
+record-field-preserve	clang/src/aliasing.cpp	return target.external && other.external && !separate_record_fields(target, other);	return target.external && other.external;	^e2e_entry_values$
+record-field-same	clang/src/aliasing.cpp	if (!direct(left) || !direct(right) || !left.diverges_from(right))	if (!direct(left) || !direct(right))	^negative_entry_values$
+record-field-scalar	clang/src/aliasing.cpp	return target.external && other.external && !separate_record_fields(target, other);	return target.external && other.external && target.path.size() == other.path.size() && !separate_record_fields(target, other);	^negative_entry_values$
+record-field-loop	clang/src/write_scan.cpp	if (separate_record_fields(place, candidate))	if (false && separate_record_fields(place, candidate))	^e2e_entry_values$
+record-field-loop-same	clang/src/write_scan.cpp	if (separate_record_fields(place, candidate))	if (separate_record_fields(place, candidate) || (!place.path.empty() && place.path == candidate.path))	^negative_entry_values$
 constructor-parameter-byte	clang/src/constructors.cpp	clang_Type_getSizeOf(designated) > 1 &&	clang_Type_getSizeOf(designated) > 0 &&	^negative_constructors$
 constructor-parameter-unsafe	clang/src/constructed_objects.cpp	if (writes_read_only_parameter(unsafe_effects, constructor)) {	if (false) {	^negative_constructors$
 conditional-member-chosen	clang/src/aggregate_values.cpp	member_at(std::move(choice.operands[1]), path);	member_at(choice.operands[2], path);	^negative_constructors$

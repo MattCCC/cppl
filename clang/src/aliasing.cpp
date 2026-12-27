@@ -3,7 +3,9 @@
 #include "closures.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/storage.hpp"
+#include "field_separation.hpp"
 #include "lowering.hpp"
+#include "object_parts.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -112,6 +114,55 @@ void BodyLowering::mark_sequence_writes(CXCursor root, const Locals& locals, std
     }
 }
 
+// VERIFIED-039, MEM-007. Two live instances of this same plain record
+// either coincide or have separate member storage. The scalar members
+// cannot contain another instance or provide storage for one. Even if
+// the record itself is a base or occupies tail padding, its ordinary
+// nonzero scalar fields have their own storage ([intro.object]).
+// When the references coincide, require different ordinary fields of
+// that one layout. Never infer separation from different referent types.
+bool separate_record_fields(const Local& left, const Local& right) {
+    const auto direct = [](const Local& place) {
+        return place.external && !place.is_deref() && !place.referent && place.path.size() == 1 &&
+               place.path.front().kind == PlaceStep::Kind::Field &&
+               clang_getCursorKind(place.declaration) == CXCursor_ParmDecl;
+    };
+    if (!direct(left) || !direct(right) || !left.diverges_from(right))
+        return false;
+    const auto record = [](const Local& place) -> std::optional<CXType> {
+        const auto ref = clang_getCanonicalType(clang_getCursorType(place.declaration));
+        if (ref.kind != CXType_LValueReference)
+            return std::nullopt;
+        const auto type = clang_getCanonicalType(clang_getPointeeType(ref));
+        if (type.kind != CXType_Record || clang_isVolatileQualifiedType(type))
+            return std::nullopt;
+        return clang_getUnqualifiedType(type);
+    };
+    const auto a = record(left);
+    const auto b = record(right);
+    if (!a || !b || !clang_equalTypes(*a, *b) || !clang_isPODType(*a))
+        return false;
+    const auto definition = class_of(*a);
+    if (!definition || clang_getCursorKind(*definition) != CXCursor_StructDecl || clang_Cursor_hasAttrs(*definition))
+        return false;
+    const auto fields = parts_of(*a);
+    if (left.path.front().index >= fields.size() || right.path.front().index >= fields.size())
+        return false;
+    long long previous = -1;
+    for (const auto field : fields) {
+        if (clang_getCursorKind(field) != CXCursor_FieldDecl || clang_Cursor_isBitField(field) ||
+            clang_Cursor_hasAttrs(field))
+            return false;
+        const auto scalar = clang_getCanonicalType(clang_getCursorType(field));
+        const auto offset = clang_Cursor_getOffsetOfField(field);
+        if (scalar.kind < CXType_Bool || scalar.kind > CXType_Int128 || clang_isVolatileQualifiedType(scalar) ||
+            offset <= previous)
+            return false;
+        previous = offset;
+    }
+    return true;
+}
+
 // Whether a write to `target` may reach `other`, so facts about `other`
 // cannot survive it (SPEC.md 12.10, RFC 0014 §4).
 //
@@ -123,8 +174,8 @@ void BodyLowering::mark_sequence_writes(CXCursor root, const Locals& locals, std
 // the object it belongs to, because they are the same storage seen at
 // different granularity.
 //
-// Everything else may alias. Two by-reference parameters may designate one
-// object, so a write through either invalidates the other. No type-based
+// Two by-reference parameters may designate one object. Except for
+// separate fields above, a write through either invalidates the other. No type-based
 // argument is used: strict aliasing is valid C++ inference, but it
 // presupposes the undefined-behavior freedom a proof has not established,
 // so using it here would make the proof circular (AGENTS.md storage
@@ -222,7 +273,7 @@ bool BodyLowering::may_alias(const Local& target, const Local& other) const {
     // Distinct locals never share storage. A by-reference parameter
     // designates caller storage, which any other such parameter may
     // designate too.
-    return target.external && other.external;
+    return target.external && other.external && !separate_record_fields(target, other);
 }
 
 // Gives a container's root a new storage generation, recording what

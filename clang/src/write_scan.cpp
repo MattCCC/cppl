@@ -7,6 +7,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "decompositions.hpp"
+#include "field_separation.hpp"
 #include "overflow_builtins.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
@@ -501,6 +502,8 @@ void mark_writes(CXCursor root, const Locals& locals, std::vector<bool>& written
                 continue;
             if (!place.is_deref() && !candidate.is_deref() &&
                 clang_equalCursors(place.declaration, candidate.declaration) != 0 && place.diverges_from(candidate))
+                continue;
+            if (separate_record_fields(place, candidate))
                 continue;
             written[other] = true;
         }

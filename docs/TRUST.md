@@ -30,10 +30,12 @@ named premises are available, at their original indices. Each branch adds
 one position, whose second arm proves the negation. The decoder projects
 the selected condition to a matching atom for `gcheck` only when both the
 collection and the index agree. For SCHEMA-011 transport of an exact-size
-parameter at literal or variable indices the driver checks the ordered
-equality of the declared and requested lengths. Each subsequent transport
+parameter the driver checks ordered equality of the declared and requested
+lengths over literals, variables, sums, products and sizes of sequence
+parameters. It checks declared operands against their natural or sequence
+sort without commuting or evaluating the expressions. Each subsequent transport
 starts at the preceding destination. Named, case and guard positions are
-checked separately. Operand identification, typing, other transports and
+checked separately. Operand identification, local binder types, other transports and
 reductions outside the helper fragment still require the native reader.
 It decides a direct Law that concludes the equality of two sequences
 (`sequence_check`): their sizes and their reads below both sizes must be
@@ -2264,6 +2266,16 @@ recognition of alignment promises in written types (DEFINEDBEHAVIOR-011).
 **[TCB-ALIAS-002]** Type-based alias assumptions MUST NOT be used to establish disjointness where doing so presupposes the absence of undefined behavior that verification is itself required to prove.
 
 **[TCB-ALIAS-003]** Distinct member names do not universally imply disjoint storage. Unions, potentially-overlapping subobjects, base subobjects, `[[no_unique_address]]`, bit-fields and implementation-defined layout require the actual C++ object model.
+
+For VERIFIED-039 and MEM-007, `separate_record_fields` in the Clang bridge
+checks two direct fields through lvalue reference parameters of the same
+unqualified POD struct. It requires ordinary nonvolatile integral fields,
+strictly increasing offsets and no bases, bit-fields or layout attributes.
+If the references coincide, the fields occupy separate storage in that one
+layout. If they designate different live objects, neither can contain the
+other or provide its storage. The write scan and the version update both
+use this test. A reference to a scalar can still alias a field, and a
+write to one field still reaches that same field through another reference.
 
 **[TCB-ALIAS-004]** A write MUST invalidate every proof fact whose place may alias the target unless the write semantics re-establish that fact for the resulting version.
 

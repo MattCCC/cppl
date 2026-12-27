@@ -43,6 +43,15 @@ for standard in c++17 c++20 c++23 c++26; do
     grep -Eq '^Assumption-free claims: +5$' "$run/aliases.report"
     grep -Eq '^Unresolved obligations: +0$' "$run/aliases.report"
     "$run/aliases"
+    # VERIFIED-039. Exercise coinciding and distinct arguments at runtime.
+    "$CPPL" "-std=$standard" "$FIXTURES/record_fields.cpp" -o "$run/fields" \
+        --cppl-trust-report "--cppl-emit-projection=$run/fields.ii" > "$run/fields.report"
+    grep -Eq '^Function contracts proven: +3$' "$run/fields.report"
+    grep -Eq '^Assumption-free claims: +3$' "$run/fields.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/fields.report"
+    "$run/fields"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/fields.ii" -o "$run/fields-erased"
+    "$run/fields-erased"
 done
 
 # A caller in another unit instantiates the entry values at the arguments it
