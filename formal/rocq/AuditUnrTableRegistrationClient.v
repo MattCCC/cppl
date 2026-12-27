@@ -1,0 +1,12 @@
+From CppL Require NativeUnrTableRegistrationClient.
+Print Assumptions NativeUnrTableRegistrationClient.factor_step
+  NativeUnrTableRegistrationClient.read_factors
+  NativeUnrTableRegistrationClient.paired_part
+  NativeUnrTableRegistrationClient.paired_choice
+  NativeUnrTableRegistrationClient.paired_vector
+  NativeUnrTableRegistrationClient.selection_crosses
+  NativeUnrTableRegistrationClient.advance_course
+  NativeUnrTableRegistrationClient.division_once
+  NativeUnrTableRegistrationClient.selection_client
+  NativeUnrTableRegistrationClient.selected_registration
+  NativeUnrTableRegistrationClient.member_selection.
