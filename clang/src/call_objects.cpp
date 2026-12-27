@@ -373,10 +373,37 @@ int call_argument_count(CXCursor call, CXCursor callee) {
     return operator_form(call, callee) || static_operator_form(call, callee) ? count - 1 : count;
 }
 
-// Why the operator `call` runs is not modeled, where it is not: a static
-// operator, a lambda's call operator, an operator of a class the library
-// declares, or an operator other than a subscript or a call operator. The
-// subscript and the call operator of the program's own classes are member
+// EXPR-022. For a binary operation on two named objects, neither
+// argument needs an evaluation order. Delegate to the selected member
+// and its contract, including any reversal already performed by Clang.
+static bool binary_record_call(CXCursor call, CXCursor callee, CXCursor record, const std::string& name) {
+    if (clang_CXXMethod_isConst(callee) == 0 || clang_Cursor_getNumArguments(callee) != 1 ||
+        clang_Cursor_getNumArguments(call) != 2 || clang_Cursor_isVariadic(callee) != 0)
+        return false;
+    if (name != "operator==" && name != "operator!=" && name != "operator<" && name != "operator>" &&
+        name != "operator<=" && name != "operator>=" && name != "operator+" && name != "operator-" &&
+        name != "operator*" && name != "operator/" && name != "operator%")
+        return false;
+    const auto same_class = [&](CXType type) {
+        const auto canonical = clang_getCanonicalType(type);
+        return canonical.kind == CXType_Record && clang_isVolatileQualifiedType(canonical) == 0 &&
+               clang_equalCursors(clang_getCanonicalCursor(clang_getTypeDeclaration(canonical)),
+                                  clang_getCanonicalCursor(record)) != 0;
+    };
+    const auto parameter = clang_getCanonicalType(clang_getCursorType(clang_Cursor_getArgument(callee, 0)));
+    if (parameter.kind != CXType_LValueReference || clang_isConstQualifiedType(clang_getPointeeType(parameter)) == 0 ||
+        !same_class(clang_getPointeeType(parameter)))
+        return false;
+    for (unsigned index = 0; index < 2; ++index) {
+        const auto actual = strip_parens(clang_Cursor_getArgument(call, index));
+        if (clang_getCursorKind(actual) != CXCursor_DeclRefExpr || !same_class(clang_getCursorType(actual)))
+            return false;
+    }
+    return true;
+}
+
+// Why the operator `call` runs is not modeled, where it is not.
+// Supported operators of the program's own classes are member
 // function calls written another way, and are modeled as those are (SPEC.md
 // CONSTRUCT-056, CONSTRUCT-061).
 std::optional<std::string> unmodeled_operator(CXCursor call, CXCursor callee) {
@@ -408,9 +435,12 @@ std::optional<std::string> unmodeled_operator(CXCursor call, CXCursor callee) {
                "', which this implementation does not model (SPEC.md STDMODEL-001)";
     }
     const std::string spelled = take(clang_getCursorSpelling(callee));
+    if (binary_record_call(call, callee, record, spelled))
+        return std::nullopt;
     if (spelled != "operator[]" && spelled != "operator()") {
-        return name + " is an overloaded operator, and of those only a subscript, 'operator[]', and a call operator, "
-                      "'operator()', of the program's own classes are modeled (SPEC.md CONSTRUCT-056, CONSTRUCT-061)";
+        return name + " is outside the modeled subscript, call and binary member operators of the program's own "
+                      "classes. Binary arithmetic and comparisons require two named objects of the same class and "
+                      "a const member taking a const reference (SPEC.md EXPR-022, CONSTRUCT-056, CONSTRUCT-061)";
     }
     return std::nullopt;
 }

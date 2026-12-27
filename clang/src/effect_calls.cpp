@@ -135,7 +135,37 @@ bool evaluation_only_reads(CXCursor cursor, std::vector<CXCursor>& seen, unsigne
                                [&](CXCursor child) { return evaluation_only_reads(child, seen, depth + 1); });
 }
 
+// Keep the receiver's value only for a return with no further calls or
+// hidden initializers. An omitted member might evaluate user code.
+bool explicit_operands(CXCursor cursor, unsigned depth) {
+    const auto kind = clang_getCursorKind(cursor);
+    if (depth > kMaxExpressionDepth || kind == CXCursor_CallExpr)
+        return false;
+    const auto children = bridge::children_of(cursor);
+    if (kind == CXCursor_UnexposedExpr && children.size() != 1)
+        return false;
+    if (kind == CXCursor_InitListExpr) {
+        const auto type = clang_getCanonicalType(clang_getCursorType(cursor));
+        if (type.kind != CXType_Record || children.size() != bridge::record_fields(type).size())
+            return false;
+    }
+    return std::ranges::all_of(children, [&](CXCursor child) { return explicit_operands(child, depth + 1); });
+}
+
 } // namespace
+
+bool reads_receiver_only(CXCursor callee) {
+    // ARCH-CALL-001. A body visible by accident must not strengthen an
+    // exported declaration. In-class inline definitions are part of
+    // the class seen by every caller, including in other units.
+    const auto definition = clang_getCursorDefinition(callee);
+    if (clang_Cursor_isNull(definition) != 0 || clang_Cursor_isFunctionInlined(definition) == 0 ||
+        clang_equalCursors(clang_getCursorLexicalParent(definition), clang_getCursorSemanticParent(definition)) == 0)
+        return false;
+    std::vector<CXCursor> seen;
+    return clang_CXXMethod_isConst(callee) != 0 && definition_only_reads(callee, seen, 0) &&
+           explicit_operands(body_of(definition), 0);
+}
 
 // How a call of `callee` passes `parameter`: as its type says, save that a
 // `const` reference to an object with a `mutable` member is only read by a

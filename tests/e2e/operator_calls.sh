@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CONSTRUCT-056, CONSTRUCT-061, CONSTRUCT-063, CLASS-011, WORD-015
+# SPEC: CONSTRUCT-056, CONSTRUCT-061, CONSTRUCT-063, CLASS-011, WORD-015, EXPR-022, CLASS-027, CLASS-036
 # TRUST.md TCB-OPERATOR-001
 #
 # Member function calls written another way (`fixtures/operator_calls.cpp`): an
@@ -58,6 +58,17 @@ for standard in c++17 c++20 c++23 c++26; do
         echo "the erased program behaves differently ($standard)" >&2
         exit 1
     fi
+
+    "$CPPL" "-std=$standard" "$FIXTURES/record_operators.cpp" -o "$run/record" \
+        --cppl-trust-report "--cppl-emit-projection=$run/record.cpp" > "$run/record-report"
+    for line in 'Function contracts proven: +8' 'Call preconditions proven: +2' 'Unresolved obligations: +0' \
+        'Trusted external axioms: +0' 'Trust-dependent claims: +0' 'Unsafe-dependent claims: +0'; do
+        grep -Eq "^$line\$" "$run/record-report"
+    done
+    grep -Fq 'return (a + a).value;' "$run/record.cpp"
+    "$run/record"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/record.cpp" -o "$run/erased-record"
+    "$run/erased-record"
 done
 
 echo 'subscripts, call operators and conversion functions are proven as member calls, and the erased program agrees'

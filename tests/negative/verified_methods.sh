@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Member functions that must be refused (SPEC.md CLASS-008 to CLASS-015).
 #
-# Every program here either claims something false of an object -- a fact that
+# Every refused program here either claims something false of an object -- a fact that
 # a write, an alias, a call or an unsafe block took away -- or asks for a
 # member function this implementation does not verify. Each must fail for its
 # own reason, stated where it was written, and none may be described as proven.
@@ -68,9 +68,19 @@ refuse methods_const_call_through_alias \
     "methods_const_call_through_alias.cpp:22:14: error [kernel-rejection]: return path 'const_call_through_alias path 1' does not satisfy its contract"
 
 # SPEC: CONTRACT-010, CLASS-009, CLASS-027, EDGECASE-058
-# `const` does not stop a member function writing a `mutable` member.
-refuse methods_mutable_member \
-    "methods_mutable_member.cpp:24:18: error [kernel-rejection]: return path 'cached path 1' does not satisfy its contract"
+# CLASS-032. The original cached() reads value, disjoint from hits.
+# Require its proof as well as a refusal for the member actually written.
+"$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/methods_mutable_member.cpp" \
+    -o "$run/cached" > "$run/cached.log"
+grep -Eq '^Function contracts proven: +2$' "$run/cached.log"
+grep -Eq '^Unresolved obligations: +0$' "$run/cached.log"
+grep -Eq '^Trust-dependent claims: +0$' "$run/cached.log"
+grep -Eq '^Unsafe-dependent claims: +0$' "$run/cached.log"
+status=0
+"$run/cached" || status=$?
+test "$status" -eq 5
+refuse methods_mutable_hits \
+    "methods_mutable_hits.cpp:20:18: error [kernel-rejection]: return path 'stale_hits path 1' does not satisfy its contract"
 
 # SPEC: CLASS-010, CLASS-031, CLASS-034, REFINEOBL-007
 refuse methods_refined_member_write \

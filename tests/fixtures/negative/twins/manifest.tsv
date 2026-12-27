@@ -279,6 +279,10 @@ covered	structural_cases.cpp	negative/cases_on_product.cpp	negative/case_provide
 covered	trust_closure.cpp	negative/memory_law_untrusted.cpp	negative/trusted_dependencies.sh	-	-
 covered	untracked_members.cpp	negative/member_numbering_gap.cpp	negative/verified_storage.sh	-	-
 covered	verified_methods.cpp	negative/methods_call_through_alias_member.cpp	negative/verified_methods.sh	-	-
+covered	record_operators.cpp	negative/record_operators.cpp	negative/operator_calls.sh	-	-
+covered	bit_permutations.cpp	negative/bit_permutations.cpp	negative/standard_library.sh	-	-
+covered	entry_aliases.cpp	negative/entry_aliases.cpp	negative/entry_values.sh	-	-
+covered	lambda_updates.cpp	negative/lambda_updates.cpp	negative/lambdas.sh	-	-
 covered	const_access_paths.cpp	negative/const_access_paths.cpp	negative/const_access_paths.sh	-	-
 covered	termination.cpp	negative/termination_false_base_case.cpp	negative/termination.sh	-	-
 covered	termination_definedness.cpp	negative/termination_definedness.cpp	negative/termination_definedness.sh	-	-
