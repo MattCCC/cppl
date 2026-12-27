@@ -1,0 +1,19 @@
+From CppL Require NativeUnrTableRegistrationBound.
+Print Assumptions NativeUnrTableRegistrationBound.constrain_frame
+  NativeUnrTableRegistrationBound.bound_frame
+  NativeUnrTableRegistrationBound.marked_frame
+  NativeUnrTableRegistrationBound.completed_view
+  NativeUnrTableRegistrationBound.viewed_retained
+  NativeUnrTableRegistrationBound.invoke_bound
+  NativeUnrTableRegistrationBound.bound_continuation
+  NativeUnrTableRegistrationBound.compare_paths
+  NativeUnrTableRegistrationBound.close_after
+  NativeUnrTableRegistrationBound.no_denial
+  NativeUnrTableRegistrationBound.refused_after
+  NativeUnrTableRegistrationBound.bound_run
+  NativeUnrTableRegistrationBound.begin_once
+  NativeUnrTableRegistrationBound.registration_copy_heap
+  NativeUnrTableRegistrationBound.registered_layout
+  NativeUnrTableRegistrationBound.recorded_view
+  NativeUnrTableRegistrationBound.recorded_arguments
+  NativeUnrTableRegistrationBound.bound_to_selection.
