@@ -148,7 +148,7 @@ Definition term_index e :=
 Definition write_initializer env t x rhs :=
   if reference_write x t then
     match rhs with
-    | IEq e => direct_target env e || (term_index e && direct_target env term_receiver)
+    | IEq e => direct_target env e || (term_index e && has_authority env "result")
     | _ => false end
   else true.
 Definition range_test t xs env e :=

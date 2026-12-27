@@ -131,7 +131,7 @@ Lemma source_declaration : forall kind current t x rhs k Q,
   In (x,t) (function_binders f) -> source_part f (init_expressions rhs) ->
   W.statement sc (SDecl t x rhs) = true -> walk sc ns (SDecl t x rhs) = true ->
   (forall key, rhs = IEq (EIndex term_receiver key) -> reference_write x t = true ->
-    direct_target ns term_receiver = true ->
+    has_authority ns "result" = true ->
     runs (run key) gives -> runs (run (EIndex term_receiver key)) target) ->
   (forall ls, @linked stack_only unobserved ls -> regular (k ls)) ->
   (forall ls, ready (extend_names sc (SDecl t x rhs) ns) ls -> checked (k ls) Q) ->

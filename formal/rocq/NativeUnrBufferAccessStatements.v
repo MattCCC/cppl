@@ -24,6 +24,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAccessApplications NativeUnrBufferAccessTest NativeUnrBufferAccessSyntax NativeUnrBufferAccessTargets
   NativeUnrBufferAccessContext NativeUnrBufferAccessLaunch NativeUnrBufferAccessLambda NativeUnrBufferAccessRoles NativeUnrBufferAccessSpecial NativeUnrBufferAccessMaps NativeUnrBufferAccessNamed NativeUnrBufferAccessVectorEntry NativeUnrBufferAccessInvocations NativeUnrBufferAccessConstruction
   NativeUnrBufferAccessStar NativeUnrBufferAccessSubscript NativeUnrBufferAccessProjection NativeUnrBufferAccessCaptured NativeUnrBufferAccessIdentifiers NativeCxxInduction NativeUnrBufferAccessRange NativeUnrBufferAccessScopes NativeUnrBufferAccessEvaluation NativeUnrBufferAccessComparisons NativeUnrBufferAccessDeclarations NativeUnrBufferAccessCollect NativeUnrBufferAccessRegions NativeUnrBufferAccessRangeWrite NativeUnrBufferAccessSections.
+From CppL Require Import NativeUnrBufferAccessRangeEntry.
 From CppL Require NativeUnrOrder NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic NativeUnrBufferWholeUses NativeUnrMarksSurvey NativeUnrBufferAccessArithmetic
   NativeUnrBufferUpdateDeclaration NativeUnrBufferOperandOrigin NativeUnrCalls NativeUnrArgumentPositions NativeUnrBufferFuel NativeUnrRunWithin NativeUnrBufferSwap NativeCxxCallPoints.
 Import ListNotations.
@@ -135,22 +136,24 @@ Lemma execute_expression : forall e, executes_at (SExpr e).
 Proof.
   intros * kind ns [[_ [_ [Part _]]] [Ord [Safe Use]]] n Calls cur env k Env Scope Tail.
   pose proof (standalone_head _ _ Ord) as Head.
-  apply negb_true_iff, orb_false_iff in Head as [Pair _].
-  apply orb_false_iff in Pair as [No _]. apply orb_true_iff in Use as [Bad|Demand]; [congruence|].
+  unfold standalone in Head. apply negb_true_iff in Head.
+  apply orb_true_iff in Use as [Bad|Demand]; [congruence|].
   cbn [Text.exec_stmt]. eapply open_bind; [exact (expression_at n Calls ns env e Env Part Demand Safe)|].
   intros r _. exact (Tail env Env).
 Qed.
 
 Lemma execute_declaration : forall t x rhs, executes_at (SDecl t x rhs).
 Proof.
-  intros * kind ns [[Names [_ [Part _]]] [Ord [Safe Use]]] n [Resume [Fields Blocks]]
+  intros * kind ns [[Names [_ [Part _]]] [_ [Safe Use]]] n [Resume [Fields Blocks]]
     cur env k Env Scope Tail.
   eapply source_declaration; [exact Found|exact Env|exact Linear|exact NoMap|exact Resume|
     exact Fields|exact Blocks|exact (Names (x,t) (or_introl eq_refl))|exact Part|exact Safe|
     exact Use| |intros; apply Scope|exact Tail].
-  intros key Eq. subst rhs. pose proof (standalone_head sc (EIndex term_receiver key) Ord) as H.
-  apply negb_true_iff, orb_false_iff in H as [Pair _].
-  apply orb_false_iff in Pair as [_ No]. discriminate No.
+  intros key _ _ Own Key.
+  apply (indexed_term z path i a n sc env key).
+  - exact (assigned z path i a ns env "result" (proj1 (proj2 Env)) Own).
+  - exact (compared_bodies z path i a n Resume).
+  - exact Key.
 Qed.
 
 Lemma execute_bind : forall t xs e, executes_at (SBind t xs e).

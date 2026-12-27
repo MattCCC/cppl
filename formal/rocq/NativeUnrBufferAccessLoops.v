@@ -26,6 +26,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAccessApplications NativeUnrBufferAccessTest NativeUnrBufferAccessSyntax NativeUnrBufferAccessTargets
   NativeUnrBufferAccessContext NativeUnrBufferAccessLaunch NativeUnrBufferAccessLambda NativeUnrBufferAccessRoles NativeUnrBufferAccessSpecial NativeUnrBufferAccessMaps NativeUnrBufferAccessNamed NativeUnrBufferAccessVectorEntry NativeUnrBufferAccessInvocations NativeUnrBufferAccessConstruction
   NativeUnrBufferAccessStar NativeUnrBufferAccessSubscript NativeUnrBufferAccessProjection NativeUnrBufferAccessCaptured NativeUnrBufferAccessIdentifiers NativeCxxInduction NativeUnrBufferAccessRange NativeUnrBufferAccessScopes NativeUnrBufferAccessEvaluation NativeUnrBufferAccessComparisons NativeUnrBufferAccessDeclarations NativeUnrBufferAccessCollect NativeUnrBufferAccessRegions NativeUnrBufferAccessRangeWrite NativeUnrBufferAccessSections NativeUnrBufferAccessStatements.
+From CppL Require Import NativeUnrBufferAccessRangeEntry.
 From CppL Require NativeUnrOrder NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic NativeUnrBufferWholeUses NativeUnrMarksSurvey NativeUnrBufferAccessArithmetic
   NativeUnrBufferUpdateDeclaration NativeUnrBufferOperandOrigin NativeUnrCalls NativeUnrArgumentPositions NativeUnrBufferFuel NativeUnrRunWithin NativeUnrBufferSwap NativeCxxCallPoints.
 Import ListNotations.
@@ -47,22 +48,22 @@ Module D := NativeUnrBufferUpdateDeclaration.
 Module Trace := NativeUnrBufferOperandOrigin.
 
 
-Lemma ordinary_range : forall sc ns t x e, range_test t [x] ns e = true ->
-  range_write t x = true -> standalone sc e = true ->
-  e = reverse_premises /\ self_name ns "premises" = true.
+Lemma writable_range : forall ns t x e, range_test t [x] ns e = true ->
+  range_write t x = true ->
+  (e = result_monomials /\ has_authority ns "result" = true) \/
+  (e = reverse_premises /\ self_name ns "premises" = true).
 Proof.
-  intros * Test Write Plain. cbn [range_test] in Test. rewrite Write in Test.
+  intros * Test Write. cbn [range_test] in Test. rewrite Write in Test.
   destruct e; try discriminate Test.
   - destruct e; try discriminate Test. destruct l; try discriminate Test.
-    apply andb_prop in Test as [Term _].
-    unfold standalone in Plain. apply negb_true_iff, orb_false_iff in Plain as [_ Not].
-    cbn [field_loop] in Not. congruence.
+    apply andb_prop in Test as [Term Own]. apply andb_prop in Term as [Name Field].
+    apply String.eqb_eq in Name, Field. subst. left. now split.
   - destruct e; try discriminate Test. destruct l0; try discriminate Test.
     destruct l as [|u [|v rest]]; try discriminate Test.
     2: { destruct u; try discriminate Test. destruct l; discriminate Test. }
     destruct u; try discriminate Test. destruct l; try discriminate Test.
     apply andb_prop in Test as [Pair Own]. apply andb_prop in Pair as [Name Base].
-    apply String.eqb_eq in Name, Base. subst. now split.
+    apply String.eqb_eq in Name, Base. subst. right. now split.
 Qed.
 
 Lemma range_mode : forall t xs, (forall x, xs = [x] -> range_write t x = false) \/
@@ -110,7 +111,7 @@ Proof.
   apply incl_app_inv in Names as [_ Names]. apply andb_prop in Test as [_ Test].
   cbn [stmt_expressions] in Site. apply Forall_app in Site as [Here Site].
   unfold local_text in Ord. cbn [stmt_expressions] in Ord. rewrite forallb_app in Ord.
-  apply andb_prop in Ord as [Head Ord]. apply andb_prop in Safe as [Good Safe].
+  apply andb_prop in Ord as [_ Ord]. apply andb_prop in Safe as [Good Safe].
   apply andb_prop in Good as [Plain Valid]. apply andb_prop in Use as [Good Use].
   apply andb_prop in Good as [Range Demand].
   assert (Unmarked : forall x, In x xs -> W.named sc x = false).
@@ -131,11 +132,15 @@ Proof.
     + intros p ls _ Bind. apply (nested_stmt z path i a f _ Pass kind _ Code n Calls).
       eapply range_names; [exact Env|exact Unmarked|exact Bind|].
       intros. left. now apply Read.
-  - destruct (ordinary_range sc ns t x e Range Write (standalone_head _ _ Head)) as [-> Own].
-    destruct (known_owner z path i a _ _ _ (proj1 (proj2 Env)) Own) as (b & Bind & Right & Birth).
-    eapply premises_loop; [exact Linear|exact Birth|exact Right|exact Bind|exact Plain|
-      intros; apply Inner| |apply Scope|exact (Tail env Env)].
-    intros p ls Access Name. apply (nested_stmt z path i a f _ Pass kind _ Code n Calls).
-    eapply range_names; [exact Env|exact Unmarked|exact Name|]. intros. now right.
+  - assert (Body : forall p ls, write_place i a p -> range_binding i a t [x] p env ls ->
+      bound_result i a n (inner sc kind cur ls s) (kind_control i a kind)).
+    { intros p ls Access Name. apply (nested_stmt z path i a f _ Pass kind _ Code n Calls).
+      eapply range_names; [exact Env|exact Unmarked|exact Name|]. intros. now right. }
+    destruct (writable_range ns t x e Range Write) as [[-> Own]|[-> Own]].
+    + eapply monomials_loop; [|exact Plain|intros; apply Inner|exact Body|apply Scope|exact (Tail env Env)].
+      exact (assigned z path i a _ _ _ (proj1 (proj2 Env)) Own).
+    + destruct (known_owner z path i a _ _ _ (proj1 (proj2 Env)) Own) as (b & Bind & Right & Birth).
+      eapply premises_loop; [exact Linear|exact Birth|exact Right|exact Bind|exact Plain|
+        intros; apply Inner|exact Body|apply Scope|exact (Tail env Env)].
 Qed.
 End Ranges.

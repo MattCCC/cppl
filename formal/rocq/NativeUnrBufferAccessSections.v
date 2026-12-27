@@ -1,6 +1,5 @@
-(* Normal statement induction handles every source position except
-   the iterator update, the two copied members and the seven marked
-   appends. Check that decomposition on the captured functions. *)
+(* Separate proofs remain for the iterator update and the clients of
+   goal validation. Check that they cover every marked append. *)
 From Stdlib Require Import List Bool Arith ZArith Relations String.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxPlatform
   NativeKernelProgram NativeKernelSourceDispatch NativeUnrTarget NativeUnrMachine NativeUnrHost
@@ -44,18 +43,14 @@ Module D := NativeUnrBufferUpdateDeclaration.
 
 Module Trace := NativeUnrBufferOperandOrigin.
 
-Definition field_loop e :=
-  match e with
-  | EMember (EId x []) fld => String.eqb x "result" && String.eqb fld "monomials"
-  | _ => false end.
 Definition standalone sc e :=
-  negb (marked_push_statement sc e || term_index e || field_loop e).
+  negb (marked_push_statement sc e).
 Definition local_text f s :=
   forallb (standalone (scope_of f)) (stmt_expressions s).
 Definition local_lambda_text f e :=
   match e with ELambda _ _ _ s => local_text f s | _ => true end.
 Definition separate_body (j : positive) :=
-  existsb (Pos.eqb j) [299;301;462]%positive || goal_client j.
+  Pos.eqb j 299 || goal_client j.
 Definition separated (jf : positive * func) :=
   let f := snd jf in at_heap_level f ||
     (forallb (local_lambda_text f) (function_expressions f) &&
