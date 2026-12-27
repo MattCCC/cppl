@@ -2443,7 +2443,7 @@ operator-call-constant-receiver	clang/src/calls.cpp	if (!unsafe_callee && callee
 operator-call-returned-member	compiler/obligations/src/walks.cpp	collect_calls(subject, contracts, calls);	(void)subject;	^scenario_classes_operators$
 operator-call-readonly-alias	clang/src/calls.cpp	callee_receiver->writes() && !reads_receiver_only(callee)	callee_receiver->writes()	^e2e_operator_calls$
 operator-call-mutable-result	clang/src/calls.cpp	auto result = evaluate(subject, state, invalidated);	auto scratch = state; auto result = evaluate(subject, scratch, invalidated);	^negative_operator_calls$
-operator-call-reference-result	clang/src/expressions.cpp	clang_getCanonicalType(returned).kind == CXType_LValueReference ||	false && clang_getCanonicalType(returned).kind == CXType_LValueReference &&	^(e2e|negative)_operator_calls$
+operator-call-reference-result	clang/src/expressions.cpp	(!retained && clang_getCanonicalType(returned).kind == CXType_LValueReference) ||	false && (!retained && clang_getCanonicalType(returned).kind == CXType_LValueReference) &&	^(e2e|negative)_operator_calls$
 operator-call-conversion-member	clang/src/expressions.cpp	clang_getCursorKind(referenced) == CXCursor_ConversionFunction;	false;	^(e2e|negative)_operator_calls$
 operator-call-conversion-object	clang/src/signature.cpp	return (kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction) &&	return (kind == CXCursor_CXXMethod) &&	^(e2e|negative)_operator_calls$
 operator-call-conversion-effects	clang/src/calls.cpp	if (has_implicit_object(callee)) {	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0) {	^(e2e|negative)_operator_calls$
