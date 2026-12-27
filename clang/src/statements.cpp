@@ -2,6 +2,7 @@
 
 #include "aggregate_values.hpp"
 #include "closures.hpp"
+#include "constant_values.hpp"
 #include "cppl/clang/ast.hpp"
 #include "places.hpp"
 
@@ -555,7 +556,12 @@ std::optional<SelectedValue> selected_reading(CXCursor statement, const std::vec
             value = taken->arm;
             continue;
         }
-        if (selects_closure(selected->when_true, selected->when_false)) {
+        // EXPR-015. A whole short-circuit initializer with a constant
+        // left operand still uses the normal branch lowering. This keeps
+        // the test and the right operand's writes on their own routes.
+        const bool constant_test = kind == CXCursor_DeclStmt && (!selected->when_true || !selected->when_false) &&
+                                   constant_value(selected->condition).has_value();
+        if (constant_test || selects_closure(selected->when_true, selected->when_false)) {
             selected->sequenced = true;
             return selected;
         }

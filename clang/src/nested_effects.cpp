@@ -398,6 +398,9 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     // A pair or a tuple is made once each component's value is evaluated.
     const bool product = product_elements(cursor, elements);
     if ((kind == CXCursor_InitListExpr || product) && evaluation == Evaluation::Always && !elements.empty()) {
+        // A built-in write initializing a plain scalar member is read
+        // immediately. A reference member could instead bind its object.
+        const bool by_value = !product && plain_storage(clang_getCursorType(cursor));
         const std::size_t id = commas_++;
         here_.commas.emplace_back(id, 0);
         std::vector<std::size_t> ends;
@@ -406,7 +409,9 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
             here_.commas.back().second = product ? 0 : index;
             const std::size_t before = events.size();
             const std::size_t touched = touches_.size();
-            visit(elements[index], Use::Other, Evaluation::Always, early, depth + 1);
+            const bool read = by_value && integral(clang_getCursorType(elements[index])) &&
+                              effect_of(strip_parens(elements[index])) != Effect::None;
+            visit(elements[index], read ? Use::Value : Use::Other, Evaluation::Always, early, depth + 1);
             // An object a call returns for a member is made once, where it
             // stands, and each place inside the member reads its own of it.
             if (const CXCursor made = unwrapped(aggregates::copied_value(elements[index]));
