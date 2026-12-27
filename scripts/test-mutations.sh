@@ -2004,7 +2004,7 @@ apple-deployment-of-each-stage	compiler/driver/src/target.cpp	return job_triple(
 compile-stages-one-chain	compiler/driver/src/target.cpp	*std::next(output) != jobs[stage].back())	std::next(output)->empty())	^negative_analysis_target$
 compile-stages-written	compiler/driver/src/target.cpp	output == before.end() || std::next(output) == before.end() ||	output != before.end() &&	^negative_analysis_target$
 objective-c-semantics-of-each-stage	compiler/driver/src/target.cpp	return objective_c_options(job) != options;	return objective_c_options(job).empty();	^negative_analysis_target$
-apple-deployment-identity	compiler/driver/src/interface_io.cpp	configuration.target = std::move(*deployment);	configuration.target = std::move(triple);	^negative_objective_cpp_interfaces$
+apple-deployment-identity	compiler/driver/src/interface_io.cpp	configuration.target = std::move(deployment->triple);	configuration.target = std::move(triple);	^negative_objective_cpp_interfaces$
 analysis-target-named	compiler/driver/src/target.cpp	given.push_back("--target=" + target.triple);	(void)target.triple;	^negative_analysis_target$
 analysis-release-present	compiler/driver/src/target.cpp	if (driver.empty())	if (false && driver.empty())	^negative_analysis_target$
 analysis-release-match	compiler/driver/src/target.cpp	if (driver != analysis)	if (false && driver != analysis)	^negative_analysis_target$
