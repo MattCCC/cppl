@@ -392,6 +392,13 @@ std::optional<std::string> refusal_of(CXCursor cursor) {
                    ": the pointer or reference it forms proves no alignment, provenance or type access "
                    "(SPEC.md DEFINEDBEHAVIOR-012, EDGECASE-023)";
         case CXCursor_CXXConstCastExpr:
+            if (const auto operand = bridge::cast_operand(cursor);
+                operand && clang_isVolatileQualifiedType(clang_getCanonicalType(clang_getCursorType(*operand))) &&
+                !clang_isVolatileQualifiedType(clang_getCanonicalType(clang_getCursorType(cursor)))) {
+                return "a const_cast at line " + line_of(cursor) +
+                       " removes volatile: the resulting access cannot sample a volatile object "
+                       "(SPEC.md EXPR-024, CONSTRUCT-066)";
+            }
             return "a const_cast at line " + line_of(cursor) +
                    ": removing const grants no permission to write the object (SPEC.md EDGECASE-022)";
         case CXCursor_CXXDynamicCastExpr:

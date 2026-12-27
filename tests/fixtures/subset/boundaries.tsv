@@ -21,7 +21,7 @@ CONSTRUCT-110	pointer variable declaration	refused	x110_pointer_variable_declara
 CONSTRUCT-121	union declaration	refused	x121_union_declaration.cpp	its class is a union, whose active member is not modeled \(SPEC\.md CONSTRUCT-121, CLASS-015\)
 CONSTRUCT-060	precondition	refused	x060_precondition.cpp	call-site precondition for 'probe -> step' is not proven
 CONSTRUCT-060	recursive	refused	x060_recursive.cpp	it calls itself and states no measure
-CONSTRUCT-066	volatile	refused	x066_volatile.cpp	has a parameter of type 'const volatile unsigned int', which is not modeled
+CONSTRUCT-066	volatile	refused	x066_volatile.cpp	a const_cast at line 5 removes volatile: the resulting access cannot sample a volatile object \(SPEC\.md EXPR-024, CONSTRUCT-066\)
 CONSTRUCT-067	cross_type	refused	x067_cross_type.cpp	a reinterpret_cast at line 5: .*proves no alignment
 CONSTRUCT-121	inactive	refused	x121_inactive.cpp	a union requires an independently justified active-member model
 CONSTRUCT-075	new expression	refused	x075_new_expression.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
