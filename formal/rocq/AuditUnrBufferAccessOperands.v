@@ -1,0 +1,26 @@
+From CppL Require NativeUnrBufferAccessOperands.
+Print Assumptions NativeUnrBufferAccessOperands.part_result
+  NativeUnrBufferAccessOperands.writable_part
+  NativeUnrBufferAccessOperands.location_result
+  NativeUnrBufferAccessOperands.pointee_result
+  NativeUnrBufferAccessOperands.text_subscript
+  NativeUnrBufferAccessOperands.span_subscript
+  NativeUnrBufferAccessOperands.subscript_result
+  NativeUnrBufferAccessOperands.holds_result
+  NativeUnrBufferAccessOperands.null_result
+  NativeUnrBufferAccessOperands.get_if_result
+  NativeUnrBufferAccessOperands.alternative_result
+  NativeUnrBufferAccessOperands.field_value
+  NativeUnrBufferAccessOperands.field_place
+  NativeUnrBufferAccessOperands.field_result
+  NativeUnrBufferAccessOperands.members_result
+  NativeUnrBufferAccessOperands.projected_places
+  NativeUnrBufferAccessOperands.span_places_result
+  NativeUnrBufferAccessOperands.element_places
+  NativeUnrBufferAccessOperands.elements_result
+  NativeUnrBufferAccessOperands.each_result
+  NativeUnrBufferAccessOperands.over_elements
+  NativeUnrBufferAccessOperands.over_temporary
+  NativeUnrBufferAccessOperands.range_over_result
+  NativeUnrBufferAccessOperands.turns_result
+  NativeUnrBufferAccessOperands.range_from_result.
