@@ -14,7 +14,7 @@
 # unusable, and so does every field of the configuration and staleness checks.
 # Each field that is provenance only (a name, a contract's description, where a
 # premise is reported, a predicate's text, the build, the producing unit, the
-# recorded flags, the name of the object it is bound to) leaves the interface
+# original driver arguments, the name of the object it is bound to) leaves the interface
 # usable (TCB-XTU-009). The native symbol a record is bound to is part of its
 # identity, and a record bound to another symbol is not the function a call
 # here links to; an entry bound to an object the interface does not name is
@@ -69,11 +69,15 @@ reseal() {
     sed '$d' producer.cppli | awk -v entry="$1" -v field="$2" -v variant="$3" '
         function flip(hex) { return (substr(hex, 1, 1) == "0" ? "1" : "0") substr(hex, 2) }
         $1 == "entry" { current = $2 }
+        # TUBOUND-005. The first flag is the effective ABI. The following
+        # driver arguments record how the producer was invoked.
+        $1 == "flag" && field == "flag" && variant == "value" && $2 ~ /^cc1-abi(\/|$)/ { print; next }
         !done && $1 == field && (entry == "-" || current == entry) {
             done = 1
             if (variant == "removed") next
             if (variant == "identity" || variant == "hash" || (variant == "value" && (field == "build" || field == "verifier"))) $2 = flip($2)
             else if (variant == "symbol") $2 = $2 "x"
+            else if (variant == "abi" && $2 ~ /^cc1-abi(\/|$)/) $2 = $2 "/13:-fshort-enums"
             else if (variant == "version") $2 = "7"
             else if (variant == "path") $3 = $3 ".moved"
             else if (variant == "value" && field == "name") $2 = "renamed"
@@ -146,6 +150,8 @@ done <<'EDITS'
 -|clang|value|its C++ semantics were resolved by another Clang
 -|language|value|it was produced in another C++ language mode
 -|target|value|it was produced for another target
+-|flag|abi|it was produced for a different or unknown target ABI
+-|flag|removed|it was produced for a different or unknown target ABI
 -|flag|value|accepted
 -|unit|value|accepted
 -|object|hash|which the interface does not name
