@@ -2,12 +2,9 @@
 #include "io.hpp"
 #include "law.hpp"
 
-#include <cstddef>
 #include <exception>
 #include <map>
-#include <string>
 #include <utility>
-#include <vector>
 
 namespace math::general {
 // A referenced declaration has a source identity, never an assumed

@@ -30,7 +30,7 @@ struct Input {
     Symbols symbols;
     Set published, selection;
     bool partial{};
-    Input(const Strings& args) {
+    Input(const Path& home, const Strings& args) {
         rows(args[2], [&](const auto& line) {
             auto f = split(line);
             if (f[0] == "T") {
@@ -167,9 +167,9 @@ struct Writer {
     }
 };
 } // namespace
-void general_scan(const Strings& args) {
+void general_scan(const Path& home, const Strings& args) {
     check(args.size() == 5 || args.size() == 6, "general D1 ROLES SIGNATURES PRODUCTS OUTPUT [IDS]");
-    Input input(args);
+    Input input(home, args);
     const Path out = args[4];
     check(std::filesystem::create_directory(out), "existing output");
     Writer writer(out);

@@ -1,14 +1,9 @@
 #pragma once
-#include "cppl/json/json.hpp"
 #include "io.hpp"
 
-#include <cstddef>
 #include <functional>
-#include <string>
-#include <string_view>
 #include <vector>
 namespace math {
-namespace json = cppl::json;
 struct Node {
     string kind, token, tag;
     std::vector<size_t> args;
@@ -63,10 +58,10 @@ string surface(const Record& record);
 string display(const Record& record, Set* slots = nullptr);
 void corpus(const Path& run, const std::function<void(const Record&)>& fn);
 void build(const Strings& args);
-void take(const Strings& args);
+void take(const Path& home, const Strings& args);
 void test(const Strings& args);
 void profile(const Strings& args);
-void scan(const Strings& args);
-void details(const Strings& args);
+void scan(const Path& home, const Strings& args);
+void details(const Path& home, const Strings& args);
 void terms(const Strings& args);
 } // namespace math

@@ -3,10 +3,9 @@
 #include "io.hpp"
 
 #include <map>
-#include <string>
 namespace math {
 using Fields = std::map<string, string>;
 Fields hashes(const Path& file);
-Fields metadata(const Path& dir);
+Fields metadata(const Path& home, const Path& dir);
 cppl::json::Value bind_details(const string& syntax, const string& slots);
 } // namespace math

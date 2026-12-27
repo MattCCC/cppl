@@ -15,6 +15,7 @@
 #include <vector>
 
 namespace math {
+namespace json = cppl::json;
 Fields hashes(const Path& file) {
     Fields result;
     rows(file, [&](const string& line) {
@@ -25,7 +26,7 @@ Fields hashes(const Path& file) {
     });
     return result;
 }
-Fields metadata(const Path& dir) {
+Fields metadata(const Path& home, const Path& dir) {
     Fields result;
     for (const auto& [file, sha] : hashes(home / "ports/details.sha256")) {
         check(file == "literals.tsv" || file == "rocq-details.tsv", "metadata name");
@@ -117,10 +118,10 @@ json::Value bind_details(const string& syntax, const string& slots) {
     check(stack.empty() && index == entries.size(), "incomplete metadata");
     return extra;
 }
-void details(const Strings& args) {
+void details(const Path& home, const Strings& args) {
     check(args.size() == 3, "details RUN SLOTS INPUT");
     const Path run = args[0], dir = args[1], input = args[2];
-    auto info = metadata(dir);
+    auto info = metadata(home, dir);
     std::map<string, std::ifstream> streams;
     streams.try_emplace("lean", input / "math-public.ir");
     streams.try_emplace("stdlib", input / "math-rocq.ir");

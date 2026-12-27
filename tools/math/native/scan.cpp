@@ -16,6 +16,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 namespace math {
 namespace {
 struct Instance {
@@ -24,7 +25,7 @@ struct Instance {
 struct Views {
     std::unordered_map<string, Instance> table;
     std::unordered_map<string, std::pair<string, string>> history;
-    void load(const Path& run, const Path& input) {
+    void load(const Path& home, const Path& run, const Path& input) {
         auto pins = hashes(home / "environments.sha256");
         for (const auto& [file, tags] :
              std::vector<std::pair<string, Set>>{{"math-special.ir", {"GenericInt", "GenericNat"}},
@@ -113,14 +114,14 @@ struct Prior {
     string kind, route, start, bytes;
 };
 } // namespace
-void scan(const Strings& args) {
+void scan(const Path& home, const Strings& args) {
     check(args.size() >= 3, "scan RUN DEST PHASE [INPUT]");
     const Path run = args[0], dest = args[1];
     size_t phase = number(args[2]);
     check(phase <= 5 && args.size() == (phase >= 3 ? 4U : 3U), "invalid scan arguments");
     Views views;
     if (phase >= 3)
-        views.load(run, args[3]);
+        views.load(home, run, args[3]);
     std::unordered_map<string, Prior> queue;
     std::map<string, size_t> totals;
     rows(run / "queue.tsv", [&](const string& line) {

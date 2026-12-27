@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 namespace math {
-void take(const Strings& args) {
+void take(const Path& home, const Strings& args) {
     check(args.size() >= 2, "take RUN NEW_DIRECTORY [key=value ...]");
     Path run = args[0], dest = args[1];
     Fields filters;
@@ -73,7 +73,7 @@ void take(const Strings& args) {
     Fields extras;
     bool enriched = std::filesystem::exists(run / "details");
     if (enriched)
-        extras = metadata(run / "details");
+        extras = metadata(home, run / "details");
     Fields output;
     for (const auto* name : {"queue", "surface", "records", "templates", "candidates", "original"})
         output[name] = "";
@@ -131,7 +131,7 @@ void take(const Strings& args) {
             output["original"] += d1 + '\n';
             const auto& gaps = record.law.gaps;
             if (enriched && (gaps.contains("unsupported") || gaps.contains("sort") || gaps.contains("polymorphic"))) {
-                auto obj = json::parse(raw);
+                auto obj = cppl::json::parse(raw);
                 obj.set("extra", bind_details(record.law.syntax(), extras.at(key)));
                 output["records"] += obj.dump() + '\n';
             } else
