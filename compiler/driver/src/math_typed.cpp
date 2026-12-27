@@ -129,9 +129,19 @@ struct Search {
         // A choice produces two implications. Introduce their guards
         // before exploring unrelated instances of a reflected decision.
         for (const bool eliminate : {false, true}) {
-            if (eliminate && introduce_first &&
-                (std::holds_alternative<kernel::Implies>(goal.node) || std::holds_alternative<kernel::And>(goal.node)))
-                break;
+            // Before chasing implications in the fallback search, try
+            // both disjuncts against just the local facts and projections.
+            if (eliminate && introduce_first) {
+                if (std::holds_alternative<kernel::Implies>(goal.node) ||
+                    std::holds_alternative<kernel::And>(goal.node))
+                    break;
+                if (const auto* either = std::get_if<kernel::Or>(&goal.node)) {
+                    if (auto left = lookup(*either->left, depth + 1, false))
+                        return E::disjunction_introduction(std::move(*left), false);
+                    if (auto right = lookup(*either->right, depth + 1, false))
+                        return E::disjunction_introduction(std::move(*right), true);
+                }
+            }
             if (auto found = lookup(goal, depth, eliminate))
                 return found;
         }
@@ -690,7 +700,8 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
             import_candidate(result, *candidate->second);
         else if (statement.tag == "law") {
             result.evidence = Search{}.prove(result.goal);
-            if (!result.evidence && (statement.slot == 1 || statement.parts[3].tag == "focus"))
+            if (!result.evidence &&
+                (statement.slot == 1 || statement.parts[3].tag == "focus" || statement.parts[3].tag == "branches"))
                 result.evidence = Search{.introduce_first = true}.prove(result.goal);
         }
         return claim;

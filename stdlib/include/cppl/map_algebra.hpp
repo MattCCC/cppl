@@ -29,6 +29,9 @@ law map_put_read_other(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k, @N v, K j
 law map_put_twice(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k, @N v, @N w)
     expects (e : equality_decision(K, d))
     proves (put(put(m, k, v), k, w) == put(m, k, w));
+law map_put_own_read(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k)
+    expects (e : equality_decision(K, d), h : contains(m, k))
+    proves (put(m, k, m[k]) == m);
 law map_erase_put(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k, @N v)
     expects (e : equality_decision(K, d))
     proves (erase(put(m, k, v), k) == erase(m, k));

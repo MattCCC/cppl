@@ -17,7 +17,7 @@ mkdir -p "$3"
 cd "$(mktemp -d "$3/maps.XXXXXXXX")"
 
 laws=$(grep -c '^law ' "$header")
-[[ $laws -ge 13 ]]
+[[ $laws -ge 14 ]]
 
 printf '#include <cppl/map_algebra.hpp>\n' > header.cpp
 "$cppl" -std=c++20 -fsyntax-only -I"$root/stdlib/include" header.cpp --cppl-emit-evidence=header.ev \
@@ -28,7 +28,7 @@ grep -Eq "^Laws proven: +$laws$" header.report
 grep -Fq "$laws proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $laws obligations," header.log
 for name in map_put_contains map_erase_contains map_keys_contains map_put_read_same map_put_read_other \
             map_put_twice map_erase_put map_erase_idempotent map_erase_commutative map_keys_put map_keys_erase \
-            map_erase_read map_equal_by_reads; do
+            map_erase_read map_equal_by_reads map_put_own_read; do
     grep -Fq "law proposition $((${#name})):$name " header.ev
 done
 if grep -Eq '@Type|@Fn|@Map|@Prop|law |lambda' header.ii; then exit 1; fi
@@ -54,6 +54,18 @@ law client_rigid_keys(@Type K, @Fn<K, K, bool> c, @Map<K, @N> m, K k, @N v, @N w
 {
     exact map_put_twice(K, c, m, k, v, w);
 }
+law generic_restore(@Type T, @Fn<T, T, bool> d, @Map<T, @N> m, T k)
+    expects (e : equality_decision(T, d), h : contains(m, k))
+    proves (put(m, k, m[k]) == m)
+{
+    exact map_put_own_read(T, d, m, k);
+}
+law integer_restore(@Map<@N, @N> m, @N k)
+    expects (h : contains(m, k))
+    proves (put(m, k, m[k]) == m)
+{
+    exact map_put_own_read(@N, lambda(@N p, @N q){decide(p == q)}, m, k);
+}
 law client_equal(@Type K, @Fn<K, K, bool> c, @Map<K, @N> a, @Map<K, @N> b)
     expects (e : equality_decision(K, c),
              domain : forall(K i){contains(a, i) <==> contains(b, i)},
@@ -73,11 +85,11 @@ CPP
     --cppl-emit-projection=client.ii --cppl-trust-report > client.report
 grep -Eq '^Laws trusted: +0$' client.report
 "$recheck" client.ev > client.log
-for name in client_integer_keys client_rigid_keys client_equal client_reordered; do
+for name in client_integer_keys client_rigid_keys client_equal client_reordered generic_restore integer_restore; do
     grep -Fq "law proposition $((${#name})):$name " client.ev
 done
 proven=$(grep -Eo '^Laws proven: +[0-9]+' client.report | grep -Eo '[0-9]+$')
-[[ $proven -eq $((laws + 4)) ]]
+[[ $proven -eq $((laws + 6)) ]]
 grep -Fq "$proven proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected" client.log
 status=0
 ./client || status=$?
@@ -117,6 +129,13 @@ law unguarded(@Type K, @Fn<K, K, bool> d, @Map<K, @N> m, K k, @N v)
     proves (put(m, k, v)[k] == v);
 CPP
 refuse unguarded "SCHEMA-085"
+cat > wrong_key.cpp <<'CPP'
+#include <cppl/map_algebra.hpp>
+law wrong_key(@Type T, @Fn<T, T, bool> d, @Map<T, @N> m, T k, T j)
+    expects (e : equality_decision(T, d), h : contains(m, j), g : contains(m, k))
+    proves (put(m, k, m[j]) == m);
+CPP
+refuse wrong_key "mathematical declaration 'wrong_key': typed Law is not proven"
 cat > undecided.cpp <<'CPP'
 law undecided(@Type K, @Map<K, @N> m, K k, @N v) proves (keys(put(m, k, v)) == insert(keys(m), k));
 CPP
