@@ -1,0 +1,3 @@
+From CppL Require NativeUnrBufferAccessPayloadOrigin.
+Print Assumptions NativeUnrBufferAccessPayloadOrigin.proof_intact
+  NativeUnrBufferAccessPayloadOrigin.proof_slot.

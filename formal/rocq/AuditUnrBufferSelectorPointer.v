@@ -6,6 +6,7 @@ Print Assumptions NativeUnrBufferSelectorPointer.original_cases
   NativeUnrBufferSelectorPointer.current_test
   NativeUnrBufferSelectorPointer.row_or_redirect
   NativeUnrBufferSelectorPointer.intact_subject
+  NativeUnrBufferSelectorPointer.first_loss_redirect
   NativeUnrBufferSelectorPointer.reserve_redirect
   NativeUnrBufferSelectorPointer.captured_pointer_sites
   NativeUnrBufferSelectorPointer.no_local_assignment

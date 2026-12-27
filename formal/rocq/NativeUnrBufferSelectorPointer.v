@@ -233,13 +233,11 @@ Qed.
 
 (* Return to the first failed call, before an overwrite of the same
    value and an overwrite of a different pointer are conflated. *)
-Theorem reserve_redirect : forall i G sigma p k K s m, checking i -> owed i ->
-  NativeUnrBufferFields.reserve_target i G sigma p k K s m ->
+Theorem first_loss_redirect : forall i target, checking i -> owed i ->
+  First.first_loss i target ->
   exists y path parent, linear i y path /\ argument_slot i parent /\ redirected_on i path parent.
 Proof.
-  intros * Check Ow Target.
-  destruct (First.reserve_first _ _ _ _ _ _ _ _ Check Ow Target)
-    as (q & v & h & _ & _ & _ & _ & H & tau & j & args & call & J & t & arg & path &
+  intros * Check Ow (H & tau & j & args & call & J & t & arg & path &
         Run & [[Whole Trace] Valid] & Entry & Size & Position & Bad & _).
   destruct (source_event _ _ _ _ _ _ _ Entry (Trace (on_path path) (fun _ H => H))
     (frames_along _ _ _ Ow Run) Size arg Position)
@@ -273,6 +271,16 @@ Proof.
     + pose proof (Slots.projected_slot _ _ _ Parent (Rows.node_projection _ _ _ _ Origin)) as Slot.
       exfalso. refine (intact_subject _ _ _ _ _ _ _ _ _ _ _ _ Check Ow Seen Bad Nonempty Parts _ Slot (Lost Slot)).
       exists (at_cell a),b,g. exact (conj Bind (conj Read (conj Token eq_refl))).
+Qed.
+
+Theorem reserve_redirect : forall i G sigma p k K s m, checking i -> owed i ->
+  NativeUnrBufferFields.reserve_target i G sigma p k K s m ->
+  exists y path parent, linear i y path /\ argument_slot i parent /\ redirected_on i path parent.
+Proof.
+  intros * Check Ow Target.
+  destruct (First.reserve_first _ _ _ _ _ _ _ _ Check Ow Target)
+    as (q & v & h & _ & _ & _ & _ & Loss).
+  exact (first_loss_redirect _ _ Check Ow Loss).
 Qed.
 
 (* Include shadowed names in the scan. The extra match for literal
