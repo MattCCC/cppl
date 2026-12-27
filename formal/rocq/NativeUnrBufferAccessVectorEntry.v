@@ -74,6 +74,67 @@ Proof.
   - destruct (write_param _ _ _); discriminate.
 Qed.
 
+(* A stronger allocation demand is valid when the source binder itself
+   creates a vector object. This criterion applies to every vector type. *)
+Definition vector_parameter sc p :=
+  is_reference (par_type p) = false /\
+  exists t, resolved kernel_names sc (par_type p) = Some (RVec t).
+Definition permitted_role j f p mode :=
+  role_at j f p = mode \/ (mode = OwnCell /\ vector_parameter (scope_of f) p).
+
+Lemma vector_policy : forall j f p, kernel_function j = Some f -> In p (fn_params f) ->
+  permitted_role j f p OwnCell -> vector_parameter (scope_of f) p.
+Proof.
+  intros * Found Here [Role|[_ Vector]]; [|exact Vector].
+  destruct (owner_role _ _ _ Found Here Role) as [Ty Res].
+  unfold vector_parameter. rewrite Ty. split; [reflexivity|]. eexists. exact Res.
+Qed.
+
+Lemma premise_vector : forall f, kernel_function 352 = Some f ->
+  no_receiver f = true /\ (forall p, In p (fn_params f) -> par_name p = "premises" ->
+    vector_parameter (scope_of f) p).
+Proof.
+  intros f Found.
+  assert (Test : match kernel_function 352 with Some g =>
+    no_receiver g = true /\ (forall p, In p (fn_params g) -> par_name p = "premises" ->
+      vector_parameter (scope_of g) p) | None => False end).
+  { assert (ByValue : forallb (fun p =>
+      negb (String.eqb (par_name p) "premises") ||
+      (negb (is_reference (par_type p)) &&
+       match kernel_function 352 with
+       | Some g => match resolved kernel_names (scope_of g) (par_type p) with
+                   | Some (RVec _) => true | _ => false end
+       | None => false end))
+      (match kernel_function 352 with Some g => fn_params g | None => [] end) = true)
+      by (vm_compute; reflexivity).
+    assert (Free : match kernel_function 352 with Some g => no_receiver g | None => false end = true)
+      by (vm_compute; reflexivity).
+    rewrite Found in ByValue, Free |- *. split; [exact Free|].
+    intros p Here Name. apply forallb_forall with (x:=p) in ByValue; [|exact Here].
+    rewrite Name, String.eqb_refl in ByValue. apply andb_prop in ByValue as [Ref Res].
+    split; [now apply negb_true_iff|].
+    destruct (resolved _ _ _) as [t|] eqn:Ty in Res; [|discriminate].
+    destruct t; try discriminate; eexists; exact Ty. }
+  now rewrite Found in Test.
+Qed.
+
+Lemma entry_permitted : forall j f, kernel_function j = Some f ->
+  forall p, In p (fn_params f) -> permitted_role j f p (entry_role j f p).
+Proof.
+  intros * Found p Here. unfold entry_role. destruct (_ && _) eqn:Test; [|now left].
+  apply andb_prop in Test as [Eq Name]. apply Pos.eqb_eq in Eq. apply String.eqb_eq in Name.
+  subst j. right. split; [reflexivity|]. exact (proj2 (premise_vector f Found) _ Here Name).
+Qed.
+
+Lemma receiver_roles : forall j f, kernel_function j = Some f -> no_receiver f = false ->
+  fn_names j f = argument_roles j f (fn_params f)
+    [("this", if changes_self j then WritesHere else ReadsOnly)].
+Proof.
+  intros * Found Method. rewrite ordinary_roles.
+  - now rewrite Method.
+  - intro Eq. subst j. rewrite (proj1 (premise_vector _ Found)) in Method. discriminate.
+Qed.
+
 Section VectorEntry.
 
 Variable z : O.ghost * drawing.
@@ -107,6 +168,42 @@ Local Abbreviation body_run :=
 Local Abbreviation entry :=
   (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks).
 
+Lemma receive_with_role : forall B j f p r env mode (k : links -> L.prog B) Q,
+  kernel_function j = Some f -> In p (fn_params f) -> W.plain (par_type p) = true ->
+  permitted_role j f p mode -> supplied_parameter i a (write_param j f) p r ->
+  (forall l, object_link l -> regular (k ((par_name p,l)::env))) ->
+  (forall l, binding_right i a (par_type p) r l ->
+    fulfills z path i a ((par_name p,l)::env) (par_name p) (Some mode) ->
+    checked (k ((par_name p,l)::env)) Q) ->
+  checked (Text.declare kernel_names kernel_layout marks (scope_of f)
+    (par_type p) (par_name p) r env k) Q.
+Proof.
+  intros * Found Here Plain Valid Arg Scoped Ret.
+  destruct mode.
+  - apply ordinary_parameter; [exact Plain|exact (proj1 Arg)|exact Scoped|].
+    intros l Bound. apply Ret; [exact Bound|].
+    intros g At. cbn [assoc] in At. rewrite String.eqb_refl in At.
+    injection At as Eq. subst l. contradiction.
+  - apply ordinary_parameter; [exact Plain|exact (proj1 Arg)|exact Scoped|].
+    intros l Bound. apply Ret; [exact Bound|].
+    pose proof (installed_head i a _ _ _ _ env Arg Bound) as Installed.
+    apply Installed; [|left; now left].
+    destruct Valid as [Role|[Eq _]]; [|discriminate].
+    unfold role_at in Role. destruct (_ && _); [discriminate|].
+    destruct (write_param _ _ _) eqn:Test; [reflexivity|discriminate].
+  - destruct (vector_policy _ _ _ Found Here Valid) as [Ref [t Res]].
+    unfold Text.declare. rewrite Res, Ref.
+    eapply open_bind; [apply vector_into; exact (proj1 Arg)|].
+    intros v [Good Shape]. apply recorded_cell; [exact Good|intro; apply Scoped; exact I|].
+    intros b Write Birth. apply Ret.
+    + split; [exact Ref|exists b; now split].
+    + exists b. split; [|exact (conj Write (ex_intro _ v (conj Shape Birth)))].
+      exists (RVec t). left. cbn [assoc]. now rewrite String.eqb_refl.
+  - destruct Valid as [Role|[Eq _]]; [|discriminate].
+    unfold role_at in Role. destruct (_ && _); [discriminate|].
+    destruct (write_param _ _ _); discriminate.
+Qed.
+
 Lemma receive_formal : forall B j f p r env (k : links -> L.prog B) Q,
   kernel_function j = Some f -> In p (fn_params f) -> W.plain (par_type p) = true ->
   supplied_parameter i a (write_param j f) p r ->
@@ -117,28 +214,41 @@ Lemma receive_formal : forall B j f p r env (k : links -> L.prog B) Q,
   checked (Text.declare kernel_names kernel_layout marks (scope_of f)
     (par_type p) (par_name p) r env k) Q.
 Proof.
-  intros * Found Here Plain Arg Scoped Ret.
-  destruct (role_at j f p) eqn:Role.
-  - apply ordinary_parameter; [exact Plain|exact (proj1 Arg)|exact Scoped|].
-    intros l Bound. apply Ret; [exact Bound|].
-    intros g At. cbn [assoc] in At. rewrite String.eqb_refl in At.
-    injection At as Eq. subst l. contradiction.
-  - apply ordinary_parameter; [exact Plain|exact (proj1 Arg)|exact Scoped|].
-    intros l Bound. apply Ret; [exact Bound|].
-    pose proof (installed_head i a _ _ _ _ env Arg Bound) as Installed.
-    apply Installed; [|left; now left].
-    unfold role_at in Role. destruct (_ && _); [discriminate|].
-    destruct (write_param _ _ _) eqn:Test; [reflexivity|discriminate].
-  - destruct (owner_role _ _ _ Found Here Role) as [Ty Res].
-    unfold Text.declare. rewrite Ty, Res. cbn [is_reference].
-    eapply open_bind; [apply vector_into; exact (proj1 Arg)|].
-    intros v [Good Shape]. apply recorded_cell; [exact Good|intro; apply Scoped; exact I|].
-    intros b Write Birth. apply Ret.
-    + split; [now rewrite Ty|exists b; now split].
-    + exists b. split; [|exact (conj Write (ex_intro _ v (conj Shape Birth)))].
-      exists Sw.term_vector. left. cbn [assoc]. now rewrite String.eqb_refl.
-  - unfold role_at in Role. destruct (_ && _); [discriminate|].
-    destruct (write_param _ _ _); discriminate.
+  intros * Found Here Plain. eapply receive_with_role; [exact Found|exact Here|exact Plain|now left].
+Qed.
+
+Lemma receive_selected_arguments : forall B j f mode ps rs env ns (k : links -> L.prog B) Q,
+  kernel_function j = Some f -> incl ps (fn_params f) ->
+  (forall p, In p (fn_params f) -> permitted_role j f p (mode p)) ->
+  Forall2 (supplied_parameter i a (write_param j f)) ps rs ->
+  forallb (fun p => W.plain (par_type p)) ps = true ->
+  named (scope_of f) env -> state_ok ns env ->
+  (forall ls, @linked stack_only unobserved ls -> regular (k ls)) ->
+  (forall ls, named (scope_of f) ls -> state_ok (role_names mode ps ns) ls ->
+    checked (k ls) Q) ->
+  checked (Text.bind_params kernel_names kernel_layout marks (scope_of f) ps rs env k) Q.
+Proof.
+  intros B j f mode ps rs env ns k Q Found Inside Valid Args. revert env ns Inside.
+  induction Args as [|p r ps rs Arg Rest IH]; intros env ns Inside Plain Env State Scope Next.
+  - exact (Next _ Env State).
+  - cbn [Text.bind_params]. apply andb_prop in Plain as [Head Tail].
+    pose proof (Inside p (or_introl eq_refl)) as Here.
+    eapply receive_with_role; [exact Found|exact Here|exact Head|exact (Valid p Here)|exact Arg| |].
+    + intros l Obj. apply params_scope. intros ls Link. apply Scope, Link.
+      apply linked_cons; [exact (parameters_linked z i a _ _ Env)|].
+      destruct l; first [exact I|contradiction].
+    + intros l Bound Ready. apply (IH _ ((par_name p,mode p)::ns)).
+      * intros u H. apply Inside. now right.
+      * exact Tail.
+      * pose proof (formal_names j f Found p Here) as Name. rewrite Head in Name.
+        apply add_parameter; [exact Env|destruct l; first [exact I|contradiction]|].
+        destruct l; try contradiction; cbn [local_right]; rewrite Name.
+        -- destruct Bound as (_ & b & _ & Right). exact Right.
+        -- exact (proj1 (proj2 Bound)).
+      * now apply matches_cons.
+      * exact Scope.
+      * unfold role_names in Next. cbn [map rev] in Next.
+        rewrite <- app_assoc in Next. exact Next.
 Qed.
 
 Lemma receive_arguments : forall B j f ps rs env ns (k : links -> L.prog B) Q,
@@ -151,27 +261,9 @@ Lemma receive_arguments : forall B j f ps rs env ns (k : links -> L.prog B) Q,
     checked (k ls) Q) ->
   checked (Text.bind_params kernel_names kernel_layout marks (scope_of f) ps rs env k) Q.
 Proof.
-  intros B j f ps rs env ns k Q Found Inside Args. revert env ns Inside.
-  induction Args as [|p r ps rs Arg Rest IH]; intros env ns Inside Plain Env State Scope Next.
-  - exact (Next _ Env State).
-  - cbn [Text.bind_params]. apply andb_prop in Plain as [Head Tail].
-    pose proof (Inside p (or_introl eq_refl)) as Here.
-    eapply receive_formal; [exact Found|exact Here|exact Head|exact Arg| |].
-    + intros l Obj. apply params_scope. intros ls Link. apply Scope, Link.
-      apply linked_cons; [exact (parameters_linked z i a _ _ Env)|].
-      destruct l; first [exact I|contradiction].
-    + intros l Bound Ready. apply (IH _ ((par_name p,role_at j f p)::ns)).
-      * intros u H. apply Inside. now right.
-      * exact Tail.
-      * pose proof (formal_names j f Found p Here) as Name. rewrite Head in Name.
-        apply add_parameter; [exact Env|destruct l; first [exact I|contradiction]|].
-        destruct l; try contradiction; cbn [local_right]; rewrite Name.
-        -- destruct Bound as (_ & b & _ & Right). exact Right.
-        -- exact (proj1 (proj2 Bound)).
-      * now apply matches_cons.
-      * exact Scope.
-      * unfold argument_roles in Next. cbn [map rev] in Next.
-        rewrite <- app_assoc in Next. exact Next.
+  intros * Found Inside.
+  exact (receive_selected_arguments _ j f (role_at j f) _ _ _ _ _ _ Found Inside
+    (fun p _ => or_introl eq_refl)).
 Qed.
 
 Definition named_body j f :=
@@ -193,7 +285,8 @@ Proof.
   intros s kind Source Kind. destruct (ordinary_formals j f Found) as [Defaults Plain].
   unfold run_plain. eapply complete_permissions; [exact Defaults|exact Args|].
   intros rs Actual. rewrite entry_zero by exact (NativeCxxCallPoints.pairs_length _ _ _ _ _ Actual).
-  eapply receive_arguments with (ns:=[]); [exact Found|apply incl_refl|exact Actual|
+  eapply receive_selected_arguments with (ns:=[]); [exact Found|apply incl_refl|
+    exact (entry_permitted _ _ Found)|exact Actual|
     exact (Plain X Y)|apply parameters_empty|apply matches_nil| |].
   - intros ls Links. apply body_scope; [exact (@all_bodies stack_only unobserved j f s Found Source)|exact Links].
   - intros ls Env State. apply (Body s kind ls Source Kind (W.body_uses _ _ _ Found Source)
@@ -207,7 +300,7 @@ Lemma method_names : forall j f p, kernel_function j = Some f -> no_receiver f =
 Proof.
   intros * Found Method Right Body s kind ls Source Kind Check Env Added Bound.
   apply (Body s kind ls Source Kind Check (function_demands _ _ _ Found Source) Env).
-  unfold fn_names. rewrite Method.
+  rewrite (receiver_roles _ _ Found Method).
   eapply argument_environment; [exact (receiver_binding z path i a _ _ Right)|exact Env|
     exact Bound|exact Added|].
   assert (Away : existsb (Pos.eqb j) [305;313;367]%positive = false).

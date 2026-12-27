@@ -240,7 +240,9 @@ Lemma planned_environment : forall j f ls code slots, W.plan j = Some (code,slot
   binds_names (map par_name (fn_params f)) [] ls ->
   preserved_names i a ls -> matches (fn_names j f) ls.
 Proof.
-  intros * Plan Free Env Bind Shared. unfold fn_names, no_receiver. rewrite Free.
+  intros * Plan Free Env Bind Shared.
+  rewrite (ordinary_roles j f) by (intro Eq; subst j; discriminate Plan).
+  unfold no_receiver. rewrite Free.
   apply (argument_environment j f [] [] ls matches_nil Env Bind).
   - intros x Need _. apply Shared. unfold write_param in Need. rewrite Plan in Need.
     change (String.eqb x "context" || (String.eqb x "limits" || false) = true) in Need.

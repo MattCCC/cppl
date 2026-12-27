@@ -40,12 +40,14 @@ Definition range_write t x :=
   match t with TyRef (TyName _ _) | TyRef TyAuto => member_of x ["premise";"monomial"]
              | _ => false end.
 Definition local_type_role sc x t rhs :=
-  match rhs with
-  | IEq (ELambda _ _ _ _) => FunctionName
-  | _ => if is_reference t then
-           if reference_write x t then WritesHere else ReadsOnly
-         else if self_initializer sc t rhs then OwnCell else WritesHere
-  end.
+  if W.plain t then
+    match rhs with
+    | IEq (ELambda _ _ _ _) => FunctionName
+    | _ => if is_reference t then
+             if reference_write x t then WritesHere else ReadsOnly
+           else if self_initializer sc t rhs then OwnCell else WritesHere
+    end
+  else ReadsOnly.
 Definition add_names (xs : list string) env := rev (map (fun x => (x, ReadsOnly)) xs) ++ env.
 Definition binding_keys t xs env :=
   match xs with
@@ -66,9 +68,23 @@ Definition tested_names c env :=
 Definition role_at k f p :=
   if existsb (Pos.eqb k) [305;313;367]%positive && String.eqb (par_name p) "operands" then OwnCell
   else if write_param k f (par_name p) then WritesHere else ReadsOnly.
+(* The reversed loop also borrows elements from a by-value vector.
+   Its element type differs from that of the indexed operands. *)
+Definition entry_role k f p :=
+  if Pos.eqb k 352 && String.eqb (par_name p) "premises"
+  then OwnCell else role_at k f p.
+Definition role_names (mode : param -> usage) ps (outer : names_at) :=
+  rev (map (fun p => (par_name p,mode p)) ps) ++ outer.
 Definition fn_names k f :=
-  rev (map (fun p => (par_name p,role_at k f p)) (fn_params f)) ++
-  (if no_receiver f then [] else [("this", if changes_self k then WritesHere else ReadsOnly)]).
+  role_names (entry_role k f) (fn_params f)
+    (if no_receiver f then [] else [("this", if changes_self k then WritesHere else ReadsOnly)]).
+Lemma ordinary_roles : forall k f, k <> 352%positive ->
+  fn_names k f = role_names (role_at k f) (fn_params f)
+    (if no_receiver f then [] else [("this", if changes_self k then WritesHere else ReadsOnly)]).
+Proof.
+  intros * Away. apply Pos.eqb_neq in Away. unfold fn_names, entry_role.
+  now rewrite Away.
+Qed.
 Definition block_names ps env :=
   add_names (map par_name ps) env.
 Definition direct_target env e :=
@@ -122,7 +138,8 @@ Definition range_test t xs env e :=
   match xs with
   | [x] => if range_write t x then match e with
       | EMember (EId "result" []) "monomials" => has_authority env "result"
-      | ECall _ [EId "premises" []] => has_authority env "premises"
+      | ECall (EId name []) [EId "premises" []] =>
+          String.eqb name "std::views::reverse" && self_name env "premises"
       | _ => false end else true
   | _ => true end.
 

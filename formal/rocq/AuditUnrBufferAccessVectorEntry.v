@@ -1,7 +1,13 @@
 From CppL Require NativeUnrBufferAccessVectorEntry.
 Print Assumptions NativeUnrBufferAccessVectorEntry.captured_vectors
   NativeUnrBufferAccessVectorEntry.owner_role
+  NativeUnrBufferAccessVectorEntry.vector_policy
+  NativeUnrBufferAccessVectorEntry.premise_vector
+  NativeUnrBufferAccessVectorEntry.entry_permitted
+  NativeUnrBufferAccessVectorEntry.receiver_roles
+  NativeUnrBufferAccessVectorEntry.receive_with_role
   NativeUnrBufferAccessVectorEntry.receive_formal
+  NativeUnrBufferAccessVectorEntry.receive_selected_arguments
   NativeUnrBufferAccessVectorEntry.receive_arguments
   NativeUnrBufferAccessVectorEntry.free_names
   NativeUnrBufferAccessVectorEntry.method_names.

@@ -85,7 +85,7 @@ Proof.
   destruct (initial_values _ _ Value Found) as [_ [_ Init]].
   apply andb_prop in Init as [Sources Defaults].
   assert (State : state_ok (fn_names k g) env).
-  { unfold fn_names. rewrite Member. eapply argument_environment;
+  { rewrite (receiver_roles _ _ Found Member). eapply argument_environment;
       [exact (receiver_binding z path i a k p (fun _ => Write))|exact Names|exact Bound|exact Added|].
     unfold value_constructor in Value. apply existsb_exists in Value as (l & Inside & Eq).
     apply Pos.eqb_eq in Eq. subst k. destruct Inside as [<-|[<-|[<-|[]]]];
@@ -111,12 +111,12 @@ Proof.
   apply IH; [now injection Len|]. intros d. exact (Req (S d)).
 Qed.
 
-Theorem receive_constructor : forall k g rs, kernel_function k = Some g ->
+Theorem receive_selected : forall k g rs, kernel_function k = Some g ->
   initializing g = true -> no_receiver g = false ->
   List.length rs = List.length (fn_params g) ->
   List.length (fn_defaults g) = List.length (fn_params g) ->
   (stores_references k = true \/ value_constructor k = true) ->
-  requested i a (write_param k g) g rs -> named_initializers k g ->
+  requested i a (write_param k g) g rs -> (value_constructor k = true -> named_initializers k g) ->
   checked (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks
     0%N g rs) gives.
 Proof.
@@ -135,7 +135,20 @@ Proof.
   - destruct (initial_values _ _ Value Found) as [Ordinary [Source _]].
     eapply construct_with; [exact Found|exact Source|exact Ctor|exact Member|
       exact Ordinary|now rewrite Size|exact Args|apply reference_selected; exact Ordinary|].
-    exact (initialized_values k g Found Member Value Init).
+    exact (initialized_values k g Found Member Value (Init Value)).
+Qed.
+
+Theorem receive_constructor : forall k g rs, kernel_function k = Some g ->
+  initializing g = true -> no_receiver g = false ->
+  List.length rs = List.length (fn_params g) ->
+  List.length (fn_defaults g) = List.length (fn_params g) ->
+  (stores_references k = true \/ value_constructor k = true) ->
+  requested i a (write_param k g) g rs -> named_initializers k g ->
+  checked (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks
+    0%N g rs) gives.
+Proof.
+  intros * Found Ctor Member Len Size Form Supplied Init.
+  exact (receive_selected k g rs Found Ctor Member Len Size Form Supplied (fun _ => Init)).
 Qed.
 End Initializers.
 
@@ -170,7 +183,7 @@ Local Abbreviation comparative := (comparisons i a n).
 Local Abbreviation actual := (observed z path i a n).
 Definition shorter_initializers :=
   forall m, m < n -> forall k g, kernel_function k = Some g ->
-    named_initializers z path i a m k g.
+    value_constructor k = true -> named_initializers z path i a m k g.
 
 Theorem invoke_constructor : forall ns j f env k g es,
   kernel_function j = Some f -> In (ECall (EFunction k) es) (function_expressions f) ->
@@ -189,7 +202,7 @@ Proof.
   rewrite (plain_code _ _ _ _ Plain). eapply positioned_actuals; [exact Supply|].
   intros rs Len All. rewrite (actuals_retained z path i a ns env es State Keep), Size in Len.
   apply (shorter_entry z i a n _ _ _ _ Called).
-  intros m Less. eapply receive_constructor; [exact Called|exact Ctor|exact Member|
+  intros m Less. eapply receive_selected; [exact Called|exact Ctor|exact Member|
     exact Len|exact Defaults|exact Form|exact (proj2 (supply _ _ _ _ _ All))|now apply Resume].
 Qed.
 
