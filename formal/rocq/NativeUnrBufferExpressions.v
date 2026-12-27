@@ -87,7 +87,7 @@ Proof.
       pose proof (reserve_syntax _ _ _ Names Count) as ->.
       assert (C : c = "FrameBuffer").
       { destruct Names as [<-|[<-|[<-|[]]]]; change (Some "FrameBuffer" = Some c) in Found; now injection Found. }
-      subst c. apply measure_operand. destruct watch as [o|a'|a'|]; [exact I| | |exact I].
+      subst c. apply measure_operand. destruct watch as [o|a'|a'| |base]; [exact I| | |exact I|exact I].
       all: destruct Names as [<-|[<-|[<-|[]]]]; discriminate Bare.
     - apply actual_scope; [exact Env|exact (all_eval es Args Ns)|].
       intro. apply selected_use; [rewrite Track; discriminate|discriminate 2]. }
@@ -238,10 +238,11 @@ Qed.
 Definition field_ok inits f :=
   init_ok (match assoc (fld_name f) inits with Some i => i | None => fld_init f end).
 
-Lemma fields_scope : forall sc env this inits fs, linked env -> forallb (field_ok inits) fs = true ->
+Lemma fields_scope : forall sc env this inits fs, constructor_root this ->
+  linked env -> forallb (field_ok inits) fs = true ->
   respects (Text.init_members kernel_names kernel_global kernel_layout kernel_tables marks sc env this inits fs).
 Proof.
-  intros sc env this inits fs Env. induction fs as [|f fs IH]; [intro; apply done_scope|].
+  intros sc env this inits fs Born Env. induction fs as [|f fs IH]; [intro; apply done_scope|].
   cbn [forallb Text.init_members]. intros Test. apply andb_prop in Test as [F Fs].
   destruct (intern _ _); [|apply fault_scope]. destruct (resolved _ _ _); [|apply fault_scope].
   apply bind_scope.
@@ -251,7 +252,7 @@ Proof.
     cbn [init_ok forallb] in F. apply andb_prop in F as [E _].
     apply bind_scope; [apply (eval_scope _ E); exact Env|intros []; first [apply done_scope|apply fault_scope]].
   - intro. apply bind_scope; [|intro; apply IH; exact Fs].
-    intros ? ? Ret. left. split; [apply MemberInit|exact (Ret tt)].
+    intros ? ? Ret. left. split; [apply MemberInit; exact Born|exact (Ret tt)].
 Qed.
 
 Definition default_ok (o : option expr) := match o with Some e => numbers e | _ => true end.
@@ -262,7 +263,7 @@ Definition around (f : func) :=
    else true).
 
 Theorem checked_around : forallb (fun p => around (snd p)) kernel_functions = true.
-Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| | |? ? [|]], watch as [[[] []]|addr|addr|]; vm_compute; reflexivity. Qed.
+Proof. unfold around, default_ok, field_ok. destruct review as [[[]]| | |? ? [|]], watch as [[[] []]|addr|addr| |base]; vm_compute; reflexivity. Qed.
 
 Definition bodies_checked := forall j f s, kernel_function j = Some f ->
   fn_body f = Some s -> block_scope (scope_of f) s.
@@ -279,7 +280,7 @@ Proof.
   cbn [snd] in Test. unfold around in Test. apply andb_prop in Test as [D F].
   split.
   - intros e H. apply (eval_scope e (proj1 (forallb_forall _ _) D (Some e) H)). apply linked_empty.
-  - split; [exact Block|]. intros C env this Env. rewrite C in F. apply fields_scope; assumption.
+  - split; [exact Block|]. intros C env this Born Env. rewrite C in F. apply fields_scope; assumption.
 Qed.
 
 Theorem from_bodies : bodies_checked -> functions_checked.

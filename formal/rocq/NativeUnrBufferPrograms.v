@@ -30,7 +30,7 @@ Proof.
   - cbn [scoped] in H |- *. destruct H as [[Site After]|(? & ? & ? & [] & _)].
     left. split; [|exact After]. inversion Site; subst; try contradiction.
     + now apply Container.
-    + apply MemberInit.
+    + now apply MemberInit.
   - destruct H as [New [End Call]]. split.
     + intros Beg. destruct (New Beg) as [p [_ []]].
     + split; [exact End|]. refine (calling_map _ _ _ _ _ Call).

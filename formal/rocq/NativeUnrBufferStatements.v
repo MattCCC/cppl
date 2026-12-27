@@ -95,7 +95,7 @@ Definition no_local_buffers (f : func) :=
 
 Theorem checked_entries : forallb (fun x => negb (body_selected (fst x)) ||
   (body_ok (snd x) && (all_entries || no_local_buffers (snd x)))) kernel_functions = true.
-Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]| | |? ? [|]], watch as [[[] []]|addr|addr|]; vm_compute; reflexivity. Qed.
+Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]| | |? ? [|]], watch as [[[] []]|addr|addr| |base]; vm_compute; reflexivity. Qed.
 
 Lemma destroy_scope : forall A (last : L.prog unit) (p : L.prog A),
   inspecting_exit (cleanup_call (last (fun _ => Cleaned))) (respects last) ->
@@ -201,7 +201,7 @@ Proof.
   { apply Ret; [apply linked_cons; [exact Env|exact I]|exact Back]. }
   refine (@measure_operand r watch ls (RLoc (at_cell a)) (Fresh eq_refl _) K'
     (fun _ => k ls ret) (fun _ => Tail)).
-  destruct watch; [exact I|exact I| |exact I].
+  destruct watch; [exact I|exact I| |exact I|exact I].
   exact (@preparing_measure r (UntilReserve addr) K' ls (RLoc (at_cell a))
     (fun _ => k ls ret) (fun _ => Tail)).
 Qed.

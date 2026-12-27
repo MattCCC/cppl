@@ -172,7 +172,7 @@ Definition pieces (f : func) :=
      let sc := scope_of f in
      defaults_scope sc (fn_defaults f) /\ block_scope sc body /\
      (String.eqb (fn_name f) (fn_class f ++ "::constructor")%string = true ->
-      forall env this, linked env -> respects (run_init sc env this (fn_inits f) (fields_of_class kernel_names (fn_class f))))
+      forall env this, constructor_root this -> linked env -> respects (run_init sc env this (fn_inits f) (fields_of_class kernel_names (fn_class f))))
   end.
 
 Lemma defaulted_scope : forall f args, fn_body f = None -> forall code,
@@ -190,6 +190,14 @@ Lemma guarded_scope : forall A (b : bool) (p : L.prog A), respects p ->
   respects (if b then L.quiet p else p).
 Proof. intros A [] p P; [apply quiet_scope|]; exact P. Qed.
 
+Lemma constructor_cell : forall A v (body : place -> L.prog A),
+  (forall p, constructor_root p -> respects (body p)) -> respects (L.with_cell v body).
+Proof.
+  intros A v body Body K k Ret a InitAt. apply fresh_scope. apply Body.
+  - apply install_rest in InitAt. destruct watch; try exact I. exact InitAt.
+  - intro. apply Ret.
+Qed.
+
 Theorem function_scope : forall f code args, pieces f ->
   respects (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks code f args).
 Proof.
@@ -206,9 +214,9 @@ Proof.
   destruct (_ || _); [apply Run; apply linked_empty|].
   destruct (String.eqb (fn_name f) _).
   - destruct (intern _ _); [|apply fault_scope]. apply complete_scope; [exact Defaults|].
-    intro. apply cell_scope. intro. apply params_scope. intros ls L.
+    intro. apply constructor_cell. intros this Born. apply params_scope. intros ls L.
     assert (E : linked ls) by (apply L; apply linked_cons; [apply linked_empty|exact I]).
-    apply bind_scope; [apply Init; [reflexivity|exact E]|]. intros _.
+    apply bind_scope; [apply Init; [reflexivity|exact Born|exact E]|]. intros _.
     apply bind_scope; [apply Block; exact E|]. intro. apply bind_scope; [apply result_scope|].
     intros _. apply bind_scope; [first [apply load_scope|apply peek_scope]|intro; apply done_scope].
   - destruct args; [apply fault_scope|]. apply located_scope. intro. apply Run. apply linked_cons; [apply linked_empty|exact I].

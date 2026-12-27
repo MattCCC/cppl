@@ -70,9 +70,12 @@ Inductive changed : value -> bool -> value -> Prop :=
 | Computed : forall t z w, changed (VInt t z) false (VInt t w)
 | Initialized : forall t w, changed (VUninit t) false (VInt t w).
 
-Inductive store_site (fresh : origin) : bool -> place -> value -> Prop :=
+Definition constructor_root {watch : monitor} (p : place) :=
+  match watch with AfterPlacement base => base <= root p | _ => True end.
+
+Inductive store_site {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
 | Container : forall p w, container_value w -> store_site fresh true p w
-| MemberInit : forall p f w, store_site fresh false (NativeCxxValue.member p f) w
+| MemberInit : forall p f w, constructor_root p -> store_site fresh false (NativeCxxValue.member p f) w
 | Replacing : forall b p old w, sampled fresh p old -> changed old b w -> store_site fresh b p w
 | Second : forall q x, pending_exchange fresh q x -> store_site fresh (negb (is_scalar x)) q x.
 
@@ -111,6 +114,7 @@ Proof. unfold at_read. intros. destruct picking; auto. Qed.
 Definition may_open a v (k : place -> command) :=
   match watch with
   | Scan _ | BeforeEvidence => True
+  | AfterPlacement base => base <= a
   | UntilFacts addr | UntilReserve addr =>
       v = VVec (RClass C_Proposition) [] -> forall ret,
       k (at_cell a) = Invoke 83 [RLoc (at_cell a)] ret -> addr <> a
