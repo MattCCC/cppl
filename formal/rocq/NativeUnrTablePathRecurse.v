@@ -307,6 +307,11 @@ Proof.
   unfold render_call. reflexivity.
 Qed.
 
+Definition variable_frame a n w s x y M :=
+  exists L r, a < n /\ (Z.of_nat (S r) < 4294967296)%Z /\
+    NativeKernelLinear.level_at L a r /\
+    M = memory (frame_at a (singleton_heap L n w s x y) (S (S n)) true).
+
 Definition at_render i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel initial :=
   exists plan history sigma own h k K M n p dt g A B method j rest ret fields r,
     let q := S n in let start := S (S n) in let f := S (S start) in
@@ -320,7 +325,7 @@ Definition at_render i origin a pending D m slot_id root_id vt cq gq tree w s x 
     lookup q M = Some (Cell 0 (singleton w s x y)) /\ own q = false /\
     copying (quotient_value w s x y) = CopyOk /\
     Nat.pred fuel = S r /\ fetch M (fuel_place a) = Some (enc_fuel r) /\
-    (arranged a initial -> arranged a M).
+    (arranged a initial -> arranged a M) /\ variable_frame a n w s x y M.
 
 Lemma reach_render : forall i origin plan history sigma own h p k K M n
     a pending D m slot_id root_id vt cq gq tree dt g A B method j
@@ -381,9 +386,14 @@ Proof.
   split; [exact Clean|]. split; [exact Copy|]. split; [exact Level|].
   split.
   { rewrite NativeCxxLogic.fetch_there; [exact Left|change (a <> S (S (S n))); lia]. }
-  intros Layout. apply arranged_fresh; [lia|].
-  apply (arranged_fuel _ _ _ _ Put). unfold P,singleton_heap.
-  apply arranged_fresh; [lia|exact Layout].
+  split.
+  - intros Layout. apply arranged_fresh; [lia|].
+    apply (arranged_fuel _ _ _ _ Put). unfold P,singleton_heap.
+    apply arranged_fresh; [lia|exact Layout].
+  - destruct (NativeKernelLinearRanges.assign_below _ (S n) _ _ (NativeKernelLinearRanges.fuel_place a)
+      _ _ ltac:(change (a <> S n); lia) Put) as (L & Updated & ->).
+    exists L,r. split; [exact Earlier|]. split; [lia|]. split; [|reflexivity].
+    exact (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Updated)).
 Qed.
 
 Definition front_scope := Scope [""] "" "kernel/src/arithmetic.cpp" [].
@@ -722,14 +732,14 @@ Definition at_lookup i origin a pending D m slot_id root_id vt cq gq tree w s x 
     lookup q L = Some (Cell 0 (singleton w s x y)) /\ own q = false /\
     copying (quotient_value w s x y) = CopyOk /\
     Nat.pred fuel = S r /\ fetch L (fuel_place a) = Some (enc_fuel r) /\
-    (arranged a initial -> arranged a L).
+    (arranged a initial -> arranged a L) /\ variable_frame a n w s x y M.
 
 Lemma reach_lookup : forall i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel initial,
   at_render i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel initial ->
   client_exit i origin \/ at_lookup i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel initial.
 Proof.
   intros * (plan & history & sigma & own & h & k & K & M & n & p & dt & g & A & B & method & j &
-    rest & ret & fields & r & Open & Site & Call & Obj & TypeAt & Apart & Look & Clean & Copy & Level & Fuel & Layout).
+    rest & ret & fields & r & Open & Site & Call & Obj & TypeAt & Apart & Look & Clean & Copy & Level & Fuel & Layout & Frame).
   destruct (find_stmt_site _ Site) as (tail & ->).
   set (q := S n). set (start := S (S n)). set (b := S (S start)). set (f := S (S (S (S b)))).
   set (ty := NativeCxxValue.member p F_type). set (F := short_stack start (singleton_stack n k K)).
@@ -774,7 +784,7 @@ Proof.
       rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact Look|lia].
     + split; [exact Clean|]. split; [exact Copy|]. split; [exact Level|].
       split; [exact (eq_trans (Same (fuel_place a) Earlier) Fuel)|].
-      intros Old. unfold L. apply arranged_fresh; [lia|exact (Layout Old)].
+      split; [|exact Frame]. intros Old. unfold L. apply arranged_fresh; [lia|exact (Layout Old)].
 Qed.
 
 (* The empty return releases the quotient, runs the Scope destructor
@@ -809,6 +819,32 @@ Definition guard_finish i origin plan history sigma own h k K M f p n rest a pen
     host_walk (at_host i sigma own h cmd F) events (at_host i sigma own final result K) /\
     carrying i origin plan (history ++ es) sigma own final result K N f
       a pending D m slot gen vt cq gq t dt g A B method j.
+
+Lemma restore_builder : forall a t g L f n pending D m slot gen vt fuel N,
+  a < n ->
+  assign false L (NativeKernelLinearRanges.fuel_place a) (V_index fuel) = Some N ->
+  map_at T_divisions (rows t) g (State L f) (divisions_field a) ->
+  registered a t L pending -> variable_link a L D m slot gen vt ->
+  map_at T_divisions (rows t) g (State N f) (divisions_field a) /\
+  registered a t N pending /\ variable_link a N D m slot gen vt.
+Proof.
+  intros * Low Put View2 Count2 (Table & Below & Vars).
+  assert (Away : a <> S n) by lia.
+  assert (Variables : variable_link a N D m slot gen vt).
+  { split; [exact Table|]. split; [exact Below|].
+    now rewrite (variable_sibling a (NativeKernelLinearRanges.fuel_place a) _ _ _ _ eq_refl eq_refl Put). }
+  (* level_frame uses the assignment alone. Its input parameter
+     selects the stored numeral. Peel the frame from its result. *)
+  assert (Update : took_level a L (S fuel) N) by exact Put.
+  destruct (level_frame L N a (S fuel) t g n pending Low Update (map_clock _ _ _ _ _ n View2) Count2)
+    as (Applied & Registered).
+  assert (New : variable_link a (frame_heap a N n) D m slot gen vt).
+  { destruct Variables as (Tbl & Small' & Current). split; [exact Tbl|]. split; [exact Small'|].
+    unfold frame_at. cbn [born memory next]. rewrite NativeCxxLogic.fetch_there; assumption. }
+  destruct (pop_builder a t g N f pending D m slot gen vt (S n) _ Away
+    (map_clock _ _ _ _ _ f Applied) Registered New) as (Loaded & Now & _).
+  exact (conj Loaded (conj Now Variables)).
+Qed.
 
 Lemma return_from_hit : forall i origin plan history sigma own h k K L f p n rest
     a pending D m slot gen vt cq gq t dt g A B method j value fuel,
@@ -850,20 +886,9 @@ Proof.
     as (View1 & Count1 & Live1).
   unfold frame_at in View1,Count1,Live1. cbn [born memory next] in View1,Count1,Live1.
   destruct (pop_builder a t g L f pending D m slot gen vt (S n) _ Away View1 Count1 Live1)
-    as (View2 & Count2 & Table & Below & Vars).
-  assert (Variables : variable_link a N D m slot gen vt).
-  { split; [exact Table|]. split; [exact Below|].
-    now rewrite (variable_sibling a (NativeKernelLinearRanges.fuel_place a) _ _ _ _ eq_refl eq_refl Put). }
-  (* level_frame uses the assignment alone. Its input parameter
-     selects the stored numeral. Peel the frame from its result. *)
-  assert (Update : took_level a L (S (S r)) N) by exact Put.
-  destruct (level_frame L N a (S (S r)) t g n pending Low Update (map_clock _ _ _ _ _ n View2) Count2)
-    as (Applied & Registered).
-  assert (New : variable_link a (frame_heap a N n) D m slot gen vt).
-  { destruct Variables as (Tbl & Small' & Current). split; [exact Tbl|]. split; [exact Small'|].
-    unfold frame_at. cbn [born memory next]. rewrite NativeCxxLogic.fetch_there; assumption. }
-  destruct (pop_builder a t g N f pending D m slot gen vt (S n) _ Away
-    (map_clock _ _ _ _ _ f Applied) Registered New) as (Loaded & Now & _).
+    as (View2 & Count2 & Live2).
+  destruct (restore_builder _ _ _ _ _ _ _ _ _ _ _ _ _ _ Low Put View2 Count2 Live2)
+    as (Loaded & Now & Variables).
   split; [|exact (conj Now Variables)].
   exact (running_link _ _ _ _ _ _ _ _ _ _ _ _ _ _ Link Seen Loaded).
 Qed.

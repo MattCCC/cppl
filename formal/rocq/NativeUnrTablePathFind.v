@@ -21,7 +21,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeUnrBufferJoin NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferClient
   NativeCxxOperands NativeUnrMarks NativeUnrRun NativeUnrRunWithin NativeUnrSource NativeUnrTableDispatch
   NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
-  NativeCxxOrderBridge NativeKernelCells NativeUnrTableSource.
+  NativeCxxOrderBridge NativeKernelCells NativeUnrTableSource NativeCxxInteger.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -300,6 +300,13 @@ Definition missing_key a p q n f tail :=
 
 Definition found_key c k := Invoke 124 [RLoc (at_cell c)] k.
 
+Definition as_index ix := RVal (VExp (RInt (KU 32)) (RClass C_CoreError) true
+  (VInt (KU 32) (NativeCxxInteger.convert (KU 32) (Z.of_nat ix)))).
+Definition index_result n (next : rv -> command) :=
+  forall selected, exists load,
+    next (RLoc selected) = Load (NativeCxxValue.member selected F_second) load /\
+    forall ix, load (V_index ix) = Leave (Leave (after_frame n (CReturn (as_index ix)))).
+
 Lemma find_branch : forall a p q n tail w s x y f i g M c K rows,
   map_at T_variables rows g (State M c) (vars a) -> a < c ->
   let it := stamped g (vars a) in let top := Automatic c :: K in let slot_state := after_find M c i g a in
@@ -309,7 +316,8 @@ Lemma find_branch : forall a p q n tail w s x y f i g M c K rows,
     let cmd := k (RVal (VIter it (List.length rows))) in
     if Nat.eqb i (List.length rows)
     then paired cmd top slot_state (missing_key a p q n f tail) K (State M (S (S c)))
-    else exists next, paired cmd top slot_state (found_key c next) top slot_state.
+    else exists next, paired cmd top slot_state (found_key c next) top slot_state /\
+      index_result n next.
 Proof.
   intros * Map Bound.
   unfold search_after,key_code,run_statement.
@@ -338,21 +346,21 @@ Proof.
       [split; [reflexivity|intros; exact (conj I eq_refl)]|intros E pick; reflexivity|].
     head_command. rewrite Mark. head_command. rewrite Past. head_command. apply paired_rest.
   - cbv zeta. destruct (Nat.eqb i (List.length rows)) eqn:Test;
-      [|eexists].
-    all: head_command; refine (paired_step _ _ _ (Action Access) _ _ _ _ _ _ _ _ eq_refl _);
+      [|eexists; split].
+    1,2: head_command; refine (paired_step _ _ _ (Action Access) _ _ _ _ _ _ _ _ eq_refl _);
       [split; [reflexivity|intros; exact (conj I eq_refl)]
       |intros E pick; cbn [step NativeUnrMachine.perform]; unfold after_find;
         rewrite (proj2 (NativeCxxOperands.heap_same_iff _ _) eq_refl); reflexivity|].
-    all: head_command; eapply paired_load;
+    1,2: head_command; eapply paired_load;
         [unfold fetch; cbn [tick born memory next root at_cell lookup]; rewrite Nat.eqb_refl; reflexivity
         |reflexivity|intros; discriminate|].
-    all: head_command; eapply paired_peek;
+    1,2: head_command; eapply paired_peek;
         [cbn [born memory next tick]; rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Bound);
           exact (map_fetch _ _ _ _ _ (map_stamped _ _ _ _ _ Map))|intros; discriminate|].
-    all: head_command; eapply paired_peek;
+    1,2: head_command; eapply paired_peek;
         [cbn [born memory next tick]; rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Bound);
           exact (map_fetch _ _ _ _ _ (map_stamped _ _ _ _ _ Map))|intros; discriminate|].
-    all: head_command; rewrite NativeKernelCells.same_place_refl; head_command; rewrite Test; head_command.
+    1,2: head_command; rewrite NativeKernelCells.same_place_refl; head_command; rewrite Test; head_command.
     + cbn [tick born memory next]. apply paired_leave. subst marks. apply paired_rest.
     + assert (Ptr : NativeUnrMarks.iterator_here marks division_scope (EId "found" []) = true)
         by (rewrite Marks; vm_compute; reflexivity).
@@ -360,6 +368,7 @@ Proof.
         (NativeUnrSource.forms []) = Some 124%positive)
         by (rewrite Marks; vm_compute; reflexivity).
       rewrite Ptr. head_command. rewrite Deref. head_command. apply paired_rest.
+    + intro selected. eexists. split; [reflexivity|]. intro ix. reflexivity.
 Qed.
 
 Definition test_key slot_id k it :=
@@ -411,6 +420,7 @@ Definition chosen i origin policy own K M c a pending D m slot_id root_id vt cq 
     carrying i origin policy es sigma own h (missing_key a p q n f tail) K M d
       a pending D m slot_id root_id vt cq gq tree dt gen A B method j
   else exists es sigma h further,
+    index_result n further /\
     carrying i origin policy es sigma own h (found_key c further) (Automatic c :: K) (holding M c z vg a) d
       a pending D m slot_id root_id vt cq gq tree dt gen A B method j.
 
@@ -471,8 +481,8 @@ Proof.
     + eapply running_link with (c := missing_key a p q n f tail) (K := K) (M := M) (n := d);
         [exact Last|exact Seen|exact (map_clock _ _ _ _ _ d Old)].
     + exact (conj Count (conj Table (conj Low Vars))).
-  - destruct End as [further End]. destruct (End i tau own _ Back) as (fs & final & _ & _ & Go & Seen).
-    exists (((history ++ es) ++ more) ++ fs),tau,final,further. split.
+  - destruct End as (further & End & Result). destruct (End i tau own _ Back) as (fs & final & _ & _ & Go & Seen).
+    exists (((history ++ es) ++ more) ++ fs),tau,final,further. split; [exact Result|]. split.
     { apply keep_course; [|intros [Bad|Bad]; discriminate].
       eapply course_app; [exact (proj1 Through)|exact (Go _)]. }
     split; [exact Seen|]. split; [|exact Final].
@@ -506,7 +516,7 @@ Definition tested i origin a pending D m slot_id root_id vt cq gq tree w s x y f
     picked_walk (actual i) ks vt L (vars a) key vg (S f) call ms
       (TRunning (resume physical same) stack final) /\
     chosen i origin policy own F L d a pending D m slot_id root_id vt cq gq tree dt g A B method j
-      z vg p q start f tail /\ arranged a L.
+      z vg p q start f tail /\ arranged a L /\ variable_frame a n w s x y M.
 
 Lemma reach_test : forall i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel C op part resume stack,
   lookup_keys vt -> NativeKernelLinearValues.key_fits (quotient_key w s x y) ->
@@ -518,7 +528,7 @@ Proof.
   intros * Keys Fit
     (first & Layout & plan & history & sigma & own & h & k & K & M & n & p & dt & g & A & B & method & j & tail & ret &
      fields & r & search & Before & Site & Call & Resume & Obj & TypeAt & Apart & TKey & Look & Clean &
-     Copy & Level & Fuel & Keep).
+     Copy & Level & Fuel & Keep & Frame).
   set (q := S n). set (start := S (S n)). set (b := S (S start)). set (f := S (S (S (S b)))).
   set (F := Automatic f :: short_stack start (singleton_stack n k K)).
   set (kv := enc_typed w s (quotient w s x y)). set (L := (f,Cell 0 kv) :: M).
@@ -547,7 +557,7 @@ Proof.
   split; [exact Level|]. split; [exact Fuel|]. split; [exact Earlier|]. split; [exact Blocks|].
   split; [exact Autos|]. split; [exact Age|]. split; [exact Map|]. split; [exact Found|].
   split; [exact Loc|]. split; [exact Match|]. split; [exact Script|]. split; [exact Charge|].
-  exact (conj Finish (conj Client (Keep Layout))).
+  exact (conj Finish (conj Client (conj (Keep Layout) Frame))).
 Qed.
 
 (* The type facts and the original Builder are supplied at both

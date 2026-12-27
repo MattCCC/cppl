@@ -151,7 +151,8 @@ Definition ends_lookup i origin a pending m slot gen vt cq gq t :=
     extends_tables m vt t m' vt' t' /\
     registration_pair i origin a pending D' m' slot gen vt' /\
     (division_hit i origin a pending D' m' slot gen vt' cq gq t' \/
-     at_variable_row i origin a pending D' m' slot gen vt' cq gq t').
+     (at_variable_row i origin a pending D' m' slot gen vt' cq gq t' /\ named_variables vt' /\
+      index_returned i origin a pending D' m' slot gen vt' cq gq t')).
 
 Lemma preserve_end : forall i origin a pending m slot gen vt cq gq t m' vt' t',
   extends_tables m vt t m' vt' t' ->
@@ -179,17 +180,22 @@ Qed.
 
 Lemma finish_lookup : forall i origin a pending D m slot gen vt cq gq t,
   division_hit i origin a pending D m slot gen vt cq gq t \/
-  at_variable_row i origin a pending D m slot gen vt cq gq t ->
+  (at_variable_row i origin a pending D m slot gen vt cq gq t /\ named_variables vt) ->
   ends_lookup i origin a pending m slot gen vt cq gq t.
 Proof.
   intros * End. right. right. exists D,m,vt,t. split.
   { repeat split; [apply Nat.le_refl|apply incl_refl..]. }
-  split; [|exact End].
-  destruct End as [(plan & history & sigma & own & h & k & K & M & f & p & n & dt & g & A &
-                    B & method & j & rest & _ & L & value & fuel & N & es & events & final &
-                    _ & _ & _ & _ & _ & _ & Active)|
-                   (plan & history & sigma & own & h & k & K & M & d & dt & g & A & B & method &
-                    j & z & vg & node & _ & _ & _ & Active)];
+  destruct End as [Division|(Row & Names)].
+  - split; [|now left].
+    destruct Division as (plan & history & sigma & own & h & k & K & M & f & p & n & dt & g & A &
+      B & method & j & rest & _ & L & value & fuel & N & es & events & final &
+      _ & _ & _ & _ & _ & _ & Active).
+    eapply running_pair; exact Active.
+  - pose proof (return_index _ _ _ _ _ _ _ _ _ _ _ _ Row Names) as Returned.
+    split; [|right; exact (conj Row (conj Names Returned))].
+    destruct Returned as (plan & history & sigma & own & h & k & K & M & d & dt & g & A & B & method &
+      j & z & vg & node & ix & saved & fuel & N & es & events & final & ret & F &
+      _ & _ & _ & _ & _ & _ & _ & _ & _ & Active).
     eapply running_pair; exact Active.
 Qed.
 
@@ -234,7 +240,8 @@ Proof.
     as [Early|[Full|[Found|(remaining & Debit & Entry)]]].
   { now left. }
   { right. now left. }
-  { apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _). right. eapply follow_hit; exact Found. }
+  { apply (finish_lookup _ _ _ _ D' _ _ _ _ _ _ _). right. split; [eapply follow_hit; exact Found|].
+    destruct Budget as (names & Rows & _). now exists names. }
   assert (Credit : variable_budget vt' (S remaining)).
   { exact (advance_budget _ _ _ _ 0 0 vt' r (S remaining) Budget Fits (or_introl eq_refl) ltac:(lia)). }
   destruct (move_return i origin a pending D' m' slot gen vt' cq gq t' w s x y remaining
@@ -339,8 +346,8 @@ Proof.
     destruct Found as [(plan & history & sigma & own & h & k & K & M & f & p & n & dt & g & A &
         B & method & j & rest & (Run & Current) & L & value & fuel & N & es & events & final &
         Stored & Put & Level & Free & Quiet & Walk & Path & Back)|
-      (plan & history & sigma & own & h & k & K & M & d & dt & g & A & B & method &
-        j & z & vg & node & Row & Reply & Access & Run & Current)].
+      ((plan & history & sigma & own & h & k & K & M & d & dt & g & A & B & method &
+        j & z & vg & node & Row & Reply & Access & Apart & Context & Map & Run & Current) & Names & _)].
     + pose proof (join_same _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate)) as Joined.
       pose proof (join_same _ _ _ _ _ _ _ _ Prefix Path ltac:(intros [Bad|Bad]; discriminate)) as End.
       rewrite app_assoc in End.
@@ -351,8 +358,9 @@ Proof.
       split; [exact Walk|exact (conj End Back)].
     + destruct (join_choices _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Bad|Bad]; discriminate))
         as [next_plan Joined].
-      right. exists next_plan,(head ++ history),sigma,own,h,k,K,M,d,dt,g,A,B,method,j,z,vg,node.
-      exact (conj Row (conj Reply (conj Access (conj Joined Current)))).
+      right. split; [|exact Names]. exists next_plan,(head ++ history),sigma,own,h,k,K,M,d,dt,g,A,B,method,j,z,vg,node.
+      split; [exact Row|]. split; [exact Reply|]. split; [exact Access|].
+      exact (conj Apart (conj Context (conj Map (conj Joined Current)))).
 Qed.
 
 Theorem first_lookup_complete : forall i rho owned old resume finish stack P b pc pl ps goal facts

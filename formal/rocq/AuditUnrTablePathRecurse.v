@@ -20,6 +20,7 @@ Print Assumptions NativeUnrTablePathRecurse.variable_method_site
   NativeUnrTablePathRecurse.fill_typed_key
   NativeUnrTablePathRecurse.reach_lookup
   NativeUnrTablePathRecurse.pop_builder
+  NativeUnrTablePathRecurse.restore_builder
   NativeUnrTablePathRecurse.return_from_hit
   NativeUnrTablePathRecurse.level_recurse
   NativeUnrTablePathRecurse.registration_recurse.

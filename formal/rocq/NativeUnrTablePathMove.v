@@ -602,9 +602,17 @@ Proof.
       unfold P,new_local. apply arranged_fresh; [exact (not_eq_sym FreshIx)|exact Layout].
 Qed.
 
+Definition row_context a stack M read :=
+  exists n key_at w s x y key k K L,
+    let start := S (S n) in
+    stack = Automatic key_at :: short_stack start (singleton_stack n k K) /\
+    M = (key_at,Cell 0 key) :: L /\
+    a < key_at /\ variable_frame a n w s x y L /\ index_result start read.
+
 Definition variable_hit i origin a pending D m slot gen vt cq gq t :=
   exists plan history sigma own h k K M d dt g A B method j z vg,
     z < List.length (rows vt) /\
+    row_context a K M k /\
     map_at T_variables (rows vt) vg (State M d) (vars a) /\
     carrying i origin plan history sigma own h (found_key d k) (Automatic d :: K)
       (holding M d z vg a) (S (S d)) a pending D m slot gen vt cq gq t dt g A B method j.
@@ -618,7 +626,7 @@ Proof.
   intros * Fit (own & k & K & M & n & p & dt & g & A & B & method & j & tail & fields & r &
     policy & vg & z & physical & ms & full & final & res & qs & last & es & Site &
     Builder & Ty & Apart & Other & Look & _ & _ & Level & Fuel & _ & _ & _ & _ & Map &
-    _ & _ & Hand & _ & _ & _ & Choice & Layout).
+    _ & _ & Hand & _ & _ & _ & Choice & Layout & Frame).
   set (q := S n). set (start := S (S n)). set (b := S (S start)). set (f := S (S (S (S b)))).
   set (F := Automatic f :: short_stack start (singleton_stack n k K)).
   set (kv := enc_typed w s (quotient w s x y)). set (L := (f,Cell 0 kv) :: M).
@@ -634,9 +642,13 @@ Proof.
     + right. now left.
     + right. right. right. exists r. split; [exact Level|].
       exists L,conversion,result,yes,no,rest. exact (conj Layout (conj Site More)).
-  - destruct Choice as (history & sigma & h & further & Before). right. right. left.
+  - destruct Choice as (history & sigma & h & further & Read & Before). right. right. left.
     exists policy,history,sigma,own,h,further,F,L,d,dt,g,A,B,method,j,z,vg.
-    split; [|exact (conj (map_clock _ _ _ _ _ d Map) Before)].
+    split.
+    2: { split; [|exact (conj (map_clock _ _ _ _ _ d Map) Before)].
+         exists n,f,w,s,x,y,kv,k,K,M. split; [reflexivity|]. split; [reflexivity|].
+         split; [|exact (conj Frame Read)].
+         destruct Frame as (old & level & Low & _). lia. }
     assert (Le : z <= List.length (cells vt)) by (inversion Hand; assumption).
     rewrite <- NativeUnrTableInsert.rows_cells in Le. apply Nat.eqb_neq in Test. lia.
 Qed.
