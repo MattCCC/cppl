@@ -206,14 +206,16 @@ elimination and the direct typed rule. The latter uses
 The wire tests vary the subject of membership, the sequence, the index
 and the result while preserving the proof of the reduced goal.
 
-For direct comparisons of map parameters, `whole_map` decodes
-universal inclusions and read equations guarded by both memberships.
-`CollectionTerms.map_check_sound` derives pointwise equality from
-those facts using `map_equal`. The two inclusions may come from a single
-equivalence. The reads must compare the same pair at the quantified key.
+For direct comparisons of set and map parameters, `whole_domains`
+decodes universal inclusions, either separately or from a single
+equivalence. `CollectionTerms.set_check_sound` proves that the two
+inclusions give the same membership at every key. The result also
+applies to map domains. `CollectionTerms.map_check_sound` uses it
+with guarded read equations and `map_equal` to derive pointwise equality.
+The reads must compare the same pair at the quantified key.
 `tests/formal/typed-replay-boundary.sh` checks both orientations and
 rejects a missing inclusion, another map or a fixed key. The
-`replay-map-*` mutations exercise the decoding and the final check.
+`replay-set-*` and `replay-map-*` mutations exercise decoding and the final checks.
 These results depend on the decoded facts. A total branch expression
 or a specialized Law can still require the native reader.
 

@@ -469,9 +469,24 @@ Proof.
   destruct E as [A B]. apply Nat.eqb_eq in A. apply Nat.eqb_eq in B. now subst.
 Qed.
 
+(* SCHEMA-060. The same two inclusions compare sets and map domains.
+   The conclusion is pointwise, including when K has no inhabitants. *)
+Definition set_check slots domains a b :=
+  ((a <? slots) && (b <? slots) && table_edge domains a b && table_edge domains b a)%bool.
+
+Theorem set_check_sound : forall {K : Type} slots domains a b,
+    set_check slots domains a b = true ->
+    forall p : nat -> K -> Prop,
+    (forall x y, In (x, y) domains -> forall k, p x k -> p y k) ->
+    forall k, p a k <-> p b k.
+Proof.
+  intros K slots domains a b H p D k. unfold set_check in H.
+  repeat rewrite Bool.andb_true_iff in H. destruct H as [[_ F] B].
+  split. exact (D a b (table_edge_sound _ _ _ F) k). exact (D b a (table_edge_sound _ _ _ B) k).
+Qed.
+
 Definition map_check slots domains reads a b :=
-  ((a <? slots) && (b <? slots) && table_edge domains a b && table_edge domains b a &&
-   (table_edge reads a b || table_edge reads b a))%bool.
+  (set_check slots domains a b && (table_edge reads a b || table_edge reads b a))%bool.
 
 Theorem map_check_sound : forall {K V : Type} slots domains reads a b,
     map_check slots domains reads a b = true ->
@@ -481,9 +496,9 @@ Theorem map_check_sound : forall {K V : Type} slots domains reads a b,
     forall k, m a k = m b k.
 Proof.
   intros K V slots domains reads a b H m D R. unfold map_check in H.
-  repeat rewrite Bool.andb_true_iff in H. destruct H as [[[_ F] B] E].
+  apply Bool.andb_true_iff in H. destruct H as [S E].
   apply (proj2 (map_equal (m a) (m b))). intros k. split.
-  - split. exact (D a b (table_edge_sound _ _ _ F) k). exact (D b a (table_edge_sound _ _ _ B) k).
+  - exact (set_check_sound slots domains a b S (fun x i => m x i <> None) D k).
   - intros v w X Y. apply Bool.orb_true_iff in E. destruct E as [L|L].
     + exact (R a b (table_edge_sound _ _ _ L) k v w X Y).
     + symmetry. exact (R b a (table_edge_sound _ _ _ L) k w v Y X).
