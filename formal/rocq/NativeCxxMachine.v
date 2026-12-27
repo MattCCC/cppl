@@ -473,8 +473,20 @@ Definition adapt (old new : value) : option value :=
   end.
 Definition store_converted (p : place) (v : value) : exec unit :=
   old <- peek p ; w <- of_option (adapt old v) ; store (negb (is_scalar w)) p w.
+
+(* A freshly constructed unique_ptr can replace an owner, as in the
+   copy assignment of Box. Keep the value category until this decision.
+   The copy of a Box payload made by obtain on an lvalue is no licence
+   to copy the unique_ptr itself. *)
+Definition owner_temporary (r : rv) : bool :=
+  match r with RVal (VUniq _) => true | _ => false end.
 Definition assign_from (p : place) (r : rv) : exec rv :=
-  v <- obtain r ; store_converted p v ;; ret (RLoc p).
+  v <- obtain r ;
+  (if owner_temporary r then
+     old <- peek p ;
+     if has_type (RUniq RAny) old then store true p v
+     else w <- of_option (adapt old v) ; store (negb (is_scalar w)) p w
+   else store_converted p v) ;; ret (RLoc p).
 
 Definition truthy (v : value) : exec bool :=
   match v with

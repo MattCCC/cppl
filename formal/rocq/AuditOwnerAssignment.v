@@ -1,0 +1,5 @@
+From CppL Require NativeCxxOwnerAssignment.
+Print Assumptions NativeCxxOwnerAssignment.replace_owner.
+Print Assumptions NativeCxxOwnerAssignment.replace_retires_pointee.
+Print Assumptions NativeCxxOwnerAssignment.refused_replacement.
+Print Assumptions NativeCxxOwnerAssignment.no_owner_copy.

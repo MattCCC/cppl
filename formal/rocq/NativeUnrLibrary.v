@@ -107,7 +107,12 @@ Definition bind_reference {A} (t : rty) (r : rv) (k : place -> prog A) : prog A 
 Definition store_converted (p : place) (v : value) : prog unit :=
   old <- peek p ; w <- given Construct (adapt layout old v) ; store (negb (is_scalar w)) p w.
 Definition assign_from (p : place) (r : rv) : prog rv :=
-  v <- obtain r ; store_converted p v ;; done (RLoc p).
+  v <- obtain r ;
+  (if owner_temporary r then
+     old <- peek p ;
+     if has_type (RUniq RAny) old then store true p v
+     else w <- given Construct (adapt layout old v) ; store (negb (is_scalar w)) p w
+   else store_converted p v) ;; done (RLoc p).
 
 (* Operators. *)
 Definition truthy (v : value) : prog bool :=
