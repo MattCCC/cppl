@@ -157,6 +157,40 @@ std::optional<k::ProofTerm> Prover::by_arithmetic(const k::Proposition& goal) co
                                               k::ProofTerm::reflexivity());
 }
 
+// EQ-007. Distinct observations of the same function exclude a common
+// argument. Split the requested equality itself. In the equal arm the
+// transported observation must contradict the actual negative premise.
+std::optional<k::ProofTerm> Prover::by_distinct_indices(const k::Proposition& goal) {
+    const auto* equality = std::get_if<k::Eq>(&goal.node);
+    if (!equality)
+        return std::nullopt;
+    const auto& test = equality->lhs;
+    const auto* comparison = std::get_if<k::Prim>(&test.node);
+    if (!comparison || comparison->op != k::PrimOp::Equal || comparison->type != k::kMathInteger ||
+        comparison->arguments.size() != 2 || goal != k::predicate(test, false))
+        return std::nullopt;
+    const auto known = facts();
+    const auto conflict = [&]() -> std::optional<k::ProofTerm> {
+        std::size_t visits = 0;
+        for (const auto& fact : *known) {
+            if (++visits > 128)
+                break;
+            const auto* denied = std::get_if<k::Eq>(&fact.proposition.node);
+            if (!denied || denied->type != k::Type{k::kBoolean} || proposition_size(fact.proposition, 513) > 512 ||
+                !reads_at(denied->lhs, comparison->arguments[0]) || !reads_at(denied->lhs, comparison->arguments[1]) ||
+                fact.proposition != k::predicate(denied->lhs, false))
+                continue;
+            if (auto proof = guard_conflict(denied->lhs))
+                return proof;
+        }
+        return std::nullopt;
+    };
+    auto result = branches(goal, test, conflict, [&] { return by_assumption(goal); });
+    if (result)
+        ++splits_.cases;
+    return result;
+}
+
 // SPEC: FORALL-001, EQ-007. A negative branch is impossible when
 // equality transport or a quantified implication proves the guard.
 // Cite both pieces of evidence, including the actual branch premise.

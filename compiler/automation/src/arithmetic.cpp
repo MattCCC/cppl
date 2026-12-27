@@ -722,6 +722,8 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
     if (splits_.cases >= kMaxCaseSplits || !std::holds_alternative<k::Eq>(goal.node) ||
         proposition_size(goal, 513) > 512)
         return std::nullopt;
+    if (auto distinct = by_distinct_indices(goal))
+        return distinct;
     for (const auto& selection : decidable_selections(goal)) {
         const auto& operation = std::get<k::Prim>(selection.node);
         const auto& condition = operation.arguments[0];

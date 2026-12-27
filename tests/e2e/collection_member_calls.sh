@@ -127,6 +127,29 @@ law keys_only(@Map<@Z, int> a, @Map<@Z, int> b)
     proves (Eq<@Map<@Z, int>>(a, b));
 CPP
 
+# Different observations force different indices only on the same sequence.
+cat > "$run/distinct.cpp" <<'CPP'
+law distinct(@Seq<@Z> s, @N i, @N j)
+    expects (i < s.size() && j < s.size() && s[i] != s[j])
+    proves (i != j);
+CPP
+for std in c++17 c++20 c++23 c++26; do
+    proven "distinct-$std" -std="$std" -fsyntax-only "$run/distinct.cpp" "--cppl-emit-evidence=$run/distinct-$std.ev"
+    "$RECHECK" "$run/distinct-$std.ev" > "$run/distinct-$std.log"
+    grep -Fq '2 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 2 obligations' \
+        "$run/distinct-$std.log"
+done
+reject other_table "law 'other_table' is not proven" <<'CPP'
+law other_table(@Seq<@Z> s, @Seq<@Z> t, @N i, @N j)
+    expects (i < s.size() && j < t.size() && s[i] != t[j])
+    proves (i != j);
+CPP
+reject repeated "law 'repeated' is not proven" <<'CPP'
+law repeated(@Seq<@Z> s, @N i, @N j)
+    expects (i < s.size() && j < s.size() && i != j)
+    proves (s[i] != s[j]);
+CPP
+
 # A read owes its bound in a conclusion as `at` does, and in a premise from
 # the clauses before it (SPEC.md CONTRACT-024).
 reject unguarded_index "law 'unguarded' is not proven" "to prove: .*i < size\(s\)" <<'CPP'
