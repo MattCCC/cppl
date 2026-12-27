@@ -1,0 +1,12 @@
+From CppL Require NativeUnrBufferRetained.
+Print Assumptions NativeUnrBufferRetained.later_replacement
+  NativeUnrBufferRetained.scalar_destination
+  NativeUnrBufferRetained.scalar_transition
+  NativeUnrBufferRetained.scalar_suffix
+  NativeUnrBufferRetained.allocated_scalar
+  NativeUnrBufferRetained.rule_reads
+  NativeUnrBufferRetained.loaded_pointer
+  NativeUnrBufferRetained.rule_loss
+  NativeUnrBufferRetained.fact_loss
+  NativeUnrBufferRetained.damage_at
+  NativeUnrBufferRetained.reserve_damage.
