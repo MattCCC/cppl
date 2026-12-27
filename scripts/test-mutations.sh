@@ -2063,6 +2063,8 @@ bind-compare-imports	compiler/driver/src/link_binding.cpp	definitions.include(bo
 bind-unrecorded-copy	compiler/driver/src/link_binding.cpp	if (definitions.contains(symbol) &&	if (false && definitions.contains(symbol) &&	^negative_shared_definitions$
 bind-native-operator	compiler/driver/src/native_files.cpp	if (clangbridge::library_operator_symbol(name)) {	if (false && clangbridge::library_operator_symbol(name)) {	^negative_linked_allocation$
 bind-source-operator	compiler/driver/src/shared_definitions.cpp	if (clangbridge::library_operator_symbol(symbol)) {	if (false && clangbridge::library_operator_symbol(symbol)) {	^negative_linked_allocation$
+bind-native-handler	compiler/driver/src/native_files.cpp	if (clangbridge::new_handler_setter(symbol->name)) {	if (selection != Listing::Imports && clangbridge::new_handler_setter(symbol->name)) {	^negative_linked_allocation$
+bind-source-handler	compiler/driver/src/shared_definitions.cpp	std::ranges::any_of(code->names(symbol), clangbridge::new_handler_setter)	false	^negative_linked_allocation$
 bind-compare-compiled	compiler/driver/src/link_binding.cpp	definitions.include(unit.source, unit.definitions)	definitions.include(unit.source, {})	^negative_shared_definitions$
 bind-unknown-meaning	compiler/artifact/src/interface_binding.cpp	meaning = *digest;	meaning = source::Digest{};	^unit_interface_test$
 msp-link-only-command-refused	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && options.inputs.empty() && !options.positional.empty()) {	if (false) {	^e2e_memory_safety_profile$

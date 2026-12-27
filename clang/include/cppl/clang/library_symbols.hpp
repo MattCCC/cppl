@@ -70,6 +70,10 @@ enum class SymbolOrigin : std::uint8_t {
 // generated code. A native link sees symbols with target prefixes.
 [[nodiscard]] bool library_operator_symbol(std::string_view symbol);
 
+// A reference to the runtime's setter can install a callback in a different
+// unit from the operation that invokes it (STDMODEL-013).
+[[nodiscard]] bool new_handler_setter(std::string_view symbol);
+
 // Why a function or an object of the program may not have the symbol `owned`, as
 // a clause that follows the declaration's name in a message.
 [[nodiscard]] std::string describe(const OwnedSymbol& owned);

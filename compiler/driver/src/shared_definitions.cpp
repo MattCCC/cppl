@@ -8,6 +8,7 @@
 #include "target.hpp"
 #include "unit_code.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <expected>
 #include <filesystem>
@@ -68,6 +69,13 @@ std::expected<artifact::Definitions, std::string> unit_definitions(const Options
     Meanings meanings(*code);
     artifact::Definitions definitions;
     for (const auto& [symbol, definition] : code->definitions()) {
+        // Include internal helpers and initializers. A setter need not
+        // appear in the body of an externally visible function.
+        if (clangbridge::new_handler_setter(symbol) ||
+            std::ranges::any_of(code->names(symbol), clangbridge::new_handler_setter)) {
+            return refuse("it names std::set_new_handler, whose callback can change storage during "
+                          "allocation (SPEC.md STDMODEL-013)");
+        }
         if (!definition.internal) {
             if (clangbridge::library_operator_symbol(symbol)) {
                 return refuse("it defines '" + artifact::displayed(symbol) +

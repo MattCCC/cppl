@@ -87,7 +87,7 @@ struct Listed {
     char type = 0;
 };
 
-// The symbol a line of llvm-nm's POSIX listing defines: `name type value
+// The symbol a line of llvm-nm's POSIX listing names: `name type value
 // [size]`, with a type of one letter. Anything else is not such a line.
 std::optional<Listed> listed_symbol(std::string_view line) {
     std::array<std::string_view, 4> fields{};
@@ -240,14 +240,17 @@ std::expected<NativeKind, std::string> native_kind(const std::filesystem::path& 
 }
 
 std::expected<SymbolTable, std::string> SymbolReader::defined(const std::filesystem::path& file, NativeKind kind) {
-    std::expected<SymbolTable, std::string> symbols = listing(file, kind, false);
+    std::expected<SymbolTable, std::string> symbols = listing(file, kind, Listing::Definitions);
     if (!symbols) {
         return symbols;
+    }
+    if (const auto imports = listing(file, kind, Listing::Imports); !imports) {
+        return imports;
     }
     // llvm-nm writes a weak definition of a Mach-O file as `T`, and leaves it
     // out when asked for no weak symbol, as it does in every format: a symbol
     // only the full listing has is weak, whatever letter it was written with.
-    const std::expected<SymbolTable, std::string> not_weak = listing(file, kind, true);
+    const std::expected<SymbolTable, std::string> not_weak = listing(file, kind, Listing::NonWeak);
     if (!not_weak) {
         return not_weak;
     }
@@ -275,14 +278,15 @@ std::expected<ArchiveContent, std::string> SymbolReader::members(const std::file
 }
 
 std::expected<SymbolTable, std::string> SymbolReader::listing(const std::filesystem::path& file, NativeKind kind,
-                                                              bool no_weak) {
+                                                              Listing selection) {
     std::error_code error;
     const std::filesystem::path absolute = std::filesystem::absolute(file, error);
     if (error) {
         return std::unexpected("it has no absolute path");
     }
-    std::vector<std::string> arguments = {"-P", "--defined-only", "--extern-only", "--quiet"};
-    if (no_weak) {
+    std::vector<std::string> arguments = {"-P", selection == Listing::Imports ? "--undefined-only" : "--defined-only",
+                                          "--extern-only", "--quiet"};
+    if (selection == Listing::NonWeak) {
         arguments.emplace_back("--no-weak");
     }
     if (kind == NativeKind::SharedLibrary) {
@@ -329,6 +333,13 @@ std::expected<SymbolTable, std::string> SymbolReader::listing(const std::filesys
         const std::optional<Listed> symbol = listed_symbol(line);
         if (!symbol.has_value()) {
             return std::unexpected("a line of the listing of its symbols cannot be read");
+        }
+        if (clangbridge::new_handler_setter(symbol->name)) {
+            return std::unexpected("it names std::set_new_handler, whose callback can change storage during "
+                                   "allocation (SPEC.md STDMODEL-013)");
+        }
+        if (selection == Listing::Imports) {
+            continue;
         }
         const Definition definition = symbol->type == 'T' ? Definition::Strong : Definition::Replaceable;
         const auto [found, added] = symbols.try_emplace(std::string(symbol->name), definition);

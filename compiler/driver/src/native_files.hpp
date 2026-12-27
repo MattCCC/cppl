@@ -76,10 +76,10 @@ class SymbolReader {
     [[nodiscard]] std::expected<ArchiveContent, std::string> members(const std::filesystem::path& archive);
 
   private:
-    // What one listing of llvm-nm says `file` defines; with `no_weak`, every
-    // symbol it reads as weak left out.
+    enum class Listing : std::uint8_t { Definitions, NonWeak, Imports };
+    // Imports are checked for callbacks and never entered as definitions.
     [[nodiscard]] std::expected<SymbolTable, std::string> listing(const std::filesystem::path& file, NativeKind kind,
-                                                                  bool no_weak);
+                                                                  Listing selection);
 
     std::filesystem::path scratch_;
     std::size_t listings_ = 0;

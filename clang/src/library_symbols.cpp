@@ -322,6 +322,19 @@ bool library_operator_symbol(std::string_view symbol) {
            ((symbol.starts_with('_') || symbol.starts_with('#')) && operator_of_the_library(symbol.substr(1)));
 }
 
+bool new_handler_setter(std::string_view symbol) {
+    // Account for import pointers, target prefixes and ELF symbol versions.
+    take_prefix(symbol, "__imp_");
+    take_prefix(symbol, "#");
+    if (symbol.starts_with("?set_new_handler@std@@")) {
+        return true;
+    }
+    if (symbol.starts_with("__Z")) {
+        symbol.remove_prefix(1);
+    }
+    return symbol.substr(0, symbol.find('@')) == "_ZSt15set_new_handlerPFvvE";
+}
+
 OwnedSymbol symbol_owner(std::string_view symbol, std::string_view triple, SymbolOrigin origin) {
     take_prefix(symbol, "\1"); // the mark of a symbol the target shall not prefix
     std::string_view name = symbol;
