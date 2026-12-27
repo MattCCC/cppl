@@ -78,6 +78,17 @@ int main() {
 CPP
 
 for standard in c++17 c++20 c++23 c++26; do
+    # VERIFIED-037, VERIFIED-038. Copies of confined local addresses
+    # designate one current version even inside a nested scope.
+    "$CPPL" "-std=$standard" "$2/local_addresses.cpp" -o "$run/addresses" \
+        --cppl-trust-report "--cppl-emit-projection=$run/addresses.ii" > "$run/addresses.log"
+    grep -Eq '^Function contracts proven: +4$' "$run/addresses.log"
+    grep -Eq '^Unresolved obligations: +0$' "$run/addresses.log"
+    grep -Eq '^Assumption-free claims: +4$' "$run/addresses.log"
+    "$run/addresses"
+    "$4" "-std=$standard" -x c++-cpp-output "$run/addresses.ii" -o "$run/addresses-erased"
+    "$run/addresses-erased"
+
     report="$run/results-$standard.report"
     (cd "$run" && "$CPPL" "-std=$standard" results.cpp -o "results-$standard" --cppl-trust-report) > "$report" 2>&1 ||
         { cat "$report" >&2; fail "$standard: refused"; }

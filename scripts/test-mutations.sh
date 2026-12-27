@@ -2393,6 +2393,11 @@ union-replaces-member	clang/src/aggregate_values.cpp	state[i] = std::move(leaf);
 union-bit-field	clang/src/aggregate_values.cpp	if (clang_getCursorKind(member) != CXCursor_FieldDecl || clang_Cursor_isBitField(member) ||	if (clang_getCursorKind(member) != CXCursor_FieldDecl ||	^negative_member_storage$
 union-isolated-body	clang/src/aggregate_values.cpp	if (!straight_union_body(function, root.declaration))	if (false && !straight_union_body(function, root.declaration))	^negative_member_storage$
 union-value-parameters	clang/src/aggregate_values.cpp	if (clang_equalCursors(parameter, object))	if (true || clang_equalCursors(parameter, object))	^negative_member_storage$
+scalar-address-copy	clang/src/scalar_lifetimes.cpp	copy ? bridge::local_scalar_target(locals, *source) : bridge::find_binding(locals, *source)	copy ? std::nullopt : bridge::find_binding(locals, *source)	^e2e_reference_results$
+scalar-address-origin	clang/src/scalar_lifetimes.cpp	.referent = root,	.referent = std::size_t{0},	^e2e_reference_results$
+scalar-address-volatile	clang/src/scalar_lifetimes.cpp	pointer.kind != CXType_Pointer || clang_isVolatileQualifiedType(pointer)	pointer.kind != CXType_Pointer	^negative_verified_storage$
+scalar-address-rebinding	clang/src/scalar_lifetimes.cpp	if (parts.size() != 2 || !scalar(parts.front()) || !scalar(parts.back()))	if (parts.size() != 2)	^negative_verified_storage$
+scalar-address-scope	clang/src/scalar_lifetimes.cpp	if (!confined_block(parts, depth + 1, budget, found))	if (true || !confined_block(parts, depth + 1, budget, found))	^e2e_reference_results$
 constructor-parameter-byte	clang/src/constructors.cpp	clang_Type_getSizeOf(designated) > 1 &&	clang_Type_getSizeOf(designated) > 0 &&	^negative_constructors$
 constructor-parameter-unsafe	clang/src/constructed_objects.cpp	if (writes_read_only_parameter(unsafe_effects, constructor)) {	if (false) {	^negative_constructors$
 conditional-member-chosen	clang/src/aggregate_values.cpp	member_at(std::move(choice.operands[1]), path);	member_at(choice.operands[2], path);	^negative_constructors$

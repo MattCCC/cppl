@@ -581,6 +581,17 @@ refuse_fixture() {
     fi
 }
 
+# VERIFIED-037, VERIFIED-038. A copied address tracks the same version
+# and a separate object stays separate. Require both false claims to
+# reach proof checking, independently of the unsupported operations.
+refuse_fixture local_addresses 'error \[proof-failure\]'
+for name in stale_value wrong_target; do
+    grep -Fq "error [proof-failure]: verified function '$name' does not satisfy its contract" "$run/local_addresses.err"
+done
+for name in changed_handle expired no_value discard_const past volatile_handle conditional; do
+    grep -Fq "error [unsupported-semantics]: verified function '$name'" "$run/local_addresses.err"
+done
+
 # A member the representation cannot model leaves a gap in its components, and
 # tracking the object anyway put one member's place under another's number: an
 # access to `s.a` read what `s.b` held, and a claim false at run time was
