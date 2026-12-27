@@ -1,0 +1,11 @@
+From CppL Require NativeUnrBufferAccessGuard.
+Print Assumptions NativeUnrBufferAccessGuard.reference_entries
+  NativeUnrBufferAccessGuard.located_field
+  NativeUnrBufferAccessGuard.counter_target
+  NativeUnrBufferAccessGuard.guard_result
+  NativeUnrBufferAccessGuard.simple_result
+  NativeUnrBufferAccessGuard.simple_ready
+  NativeUnrBufferAccessGuard.fuel_default
+  NativeUnrBufferAccessGuard.checked_entry
+  NativeUnrBufferAccessGuard.default_fuel_result
+  NativeUnrBufferAccessGuard.stored_constructor.
