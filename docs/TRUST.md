@@ -85,8 +85,15 @@ the original endpoints. A numeric application with universal prerequisites
 opens each conjunct in a separate context and requires all their proofs.
 The Rocq result `selection_execution_sound` assumes the decoded
 substitution and the sufficient goal correspond to the declaration.
-The native validation of that correspondence remains trusted in both
-replay paths. Older readers reject the new `focus` record.
+For a direct `focus` selecting one variable at a rigid universal
+implication, `selected_variable` independently reconstructs a fragment
+of that substitution. The replay driver shares atom identities across
+the premises, instance and conclusion. The extracted `pure_check`
+compares the result with the kernel goal. This covers the key
+specialization in `map_put_commutative`. It relies on the decoded
+domains and the interpretation of guarded reads. Other selections,
+including calls as arguments and chains with intermediate terms,
+still rely on the native reader for correspondence.
 
 [RFC 0052](rfcs/0052-finite-index-domains.md) uses this same boundary.
 The reader checks each substituted bound and regenerates the lower
