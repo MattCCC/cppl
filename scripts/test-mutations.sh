@@ -4710,6 +4710,19 @@ described_tree() {
     (cd "$1" && find -L . -type f -print0 | LC_ALL=C sort -z | xargs -0 "${hasher[@]}")
 }
 
+# Clang annotates framework search roots in its verbose include list.
+# Record the search order and kind as printed, then hash the actual tree.
+# An ambiguous literal directory name cannot authorize control reuse.
+described_include() {
+    local directory="$1" suffix=' (framework directory)'
+    printf 'include %s\n' "$directory" || return 1
+    if [[ $directory == *"$suffix" ]]; then
+        [ ! -e "$directory" ] || return 1
+        directory=${directory%"$suffix"}
+    fi
+    described_tree "$directory"
+}
+
 # The programs the test scripts run through PATH, each by where it is found and
 # the digest of its content, and a tool not found by its absence.
 test_tools() {
@@ -4750,7 +4763,7 @@ control_inputs() {
     "$clang" -E -x c++ -v - < /dev/null 2>&1 > /dev/null |
         sed -n '/^#include <\.\.\.> search starts here:$/,/^End of search list\.$/s/^ \(\/.*\)$/\1/p' |
         while IFS= read -r directory; do
-            described_tree "$directory" || exit 1
+            described_include "$directory" || exit 1
         done || return 1
     if command -v ldd > /dev/null 2>&1; then
         ldd "$build/bin/cppl" | awk '{ for (i = 1; i <= NF; ++i) if ($i ~ /^\//) print $i }'
