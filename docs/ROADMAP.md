@@ -119,8 +119,7 @@ named command, job or document shows it. The mechanics of each command are in
 
 **M5, M6 and M7**
 
-The [M5 and M6 implementation record](evidence/m5-m6.md) covers a development
-revision. The checks below apply to the release commit.
+Run these checks on the release commit.
 
 - [ ] **M5, an executable reference checker** ([KERNEL.md](KERNEL.md) 17): the closure
   record of [CI.md](CI.md#m5-and-m6-exit-evidence) exists for the release commit, with
@@ -462,8 +461,7 @@ It is not acceptable to silently call them verified.
 
 The criteria above are release gates. A 1.0.0 release is cut only when every
 gate's pass condition holds on the release candidate, the commit the release
-would tag. The [V1 status table](STATUS.md#v1-closure) links each gate to
-its [evidence](evidence/v1.md) or [release policy](STATUS.md#v1-closure-stability-g17).
+would tag. See [V1 status](STATUS.md#v1-closure) and the [release policy](STATUS.md#v1-closure-stability-g17).
 Each condition requires a check that runs or a fact another reader can confirm.
 
 In the conditions below, "green" means that every test the named profile

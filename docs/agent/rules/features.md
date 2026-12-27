@@ -119,9 +119,7 @@ docs/rfcs/
     substantial language changes
 ```
 
-Do not duplicate normative semantics unnecessarily.
-
-Reference the authoritative document.
+Follow [Context and documentation](../../../AGENTS.md#context-and-documentation).
 
 ---
 

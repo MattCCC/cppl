@@ -3,8 +3,7 @@
 ## Status
 
 Implementation proposal for 1.2.0, supplementing [0049](0049-parametric-laws.md).
-[SPEC §10.7](../SPEC.md#107-mathematical-law-schemas) governs. See the
-[acceptance matrix](../evidence/typed-laws.md) for implemented scope.
+[SPEC §10.7](../SPEC.md#107-mathematical-law-schemas) governs. See [implementation status](../STATUS.md).
 
 ## Motivation and goals
 

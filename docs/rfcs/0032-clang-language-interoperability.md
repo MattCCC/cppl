@@ -1,6 +1,6 @@
 # RFC 0032: Clang Language Interoperability and Mixed-Language Verification
 
-- **Status:** Accepted. See [C++ integration status](../STATUS.md#c-integration-status) for implementation scope and the [acceptance matrix](../evidence/1.2.0.md#rfc-0032-acceptance-matrix) for platform evidence.
+- **Status:** Accepted. See [C++ integration status](../STATUS.md#c-integration-status) for implementation scope.
 - **Author:** Matt Czapliński
 - **Target version:** C++L 1.2.0
 - **RFC number:** 0032

@@ -87,8 +87,7 @@ binders and segment count before reducing observations. It moves local
 indices when comparing a segment length with its bound. For predicates
 with resolved read operands it checks that membership and equality
 constrain the bound key independently of that key. The comparison
-includes binder-free scalar and collection helpers in the fragment
-described in `evidence/typed-laws.md`.
+includes binder-free scalar and collection helpers in the supported fragment.
 `CollectionTerms.domain_check_sound` proves finite coverage from
 the decoded atoms, including the premise that a fixed source collection
 is finite. The decoder remains responsible for the slot and occurrence
@@ -3438,7 +3437,7 @@ another independently validated proof artifact
 Native C compilation supplies no C++L verification interface, proof
 evidence or trust report. Erasing a header checks the declarations in
 the language modes that read it. Its use by a native caller establishes
-no precondition. In the [C interoperability tests](evidence/cpp.md#interoperability)
+no precondition. In the C interoperability tests
 the caller owns the buffer and callback context for the duration of the
 call. The callback may inspect the supplied sample only while it runs.
 These lifetime rules, the absence of exceptions across the boundary

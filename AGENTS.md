@@ -38,6 +38,27 @@ soundness checks.
 - [CI and local validation parity](docs/agent/rules/ci.md)
 - [Security and final proof invariant](docs/agent/rules/security.md)
 
+## Context and documentation
+
+Minimize tokens now and in future sessions. Use targeted searches, symbol
+lookups and narrow reads of current source, specs, tests and proofs. Avoid
+tree dumps, rereading unchanged files, repeated searches and rediscovery.
+Inspect Git history only on explicit request or for a concrete regression.
+
+Keep one canonical source per fact. Describe the current system. Keep status
+brief, accurate and actionable. State open obligations without backstory and
+remove them when resolved. Omit what code, proofs, tests or specs make clear.
+Prefer deletion or edits. Create docs only for genuine technical or user needs.
+
+Never create evidence documents, progress journals, implementation diaries,
+session reports, completion narratives or historical verification reports.
+Keep development hashes, commit and session references and timelines out of
+maintained docs. Preserve machine-required pins, cryptographic identities and
+reproducibility manifests. Query tools for theorem and test inventories,
+verification counts and other derivable facts. Never publish static reports.
+Keep instructions short. Add no documentation, navigation, agent or context
+infrastructure to enforce this policy.
+
 ## Tool routing
 
 Avoid full reads, searches with unbounded output and raw diffs of audit

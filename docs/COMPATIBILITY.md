@@ -1567,7 +1567,7 @@ native build selects Clang's C driver for implicit `.c` and preprocessed
 Without a language or standard selection, the default `clang++` driver
 can treat `.c` as C++. In a mixed command, use `-x c client.c -x none`
 before the C++ inputs. For different standards compile the units separately.
-The [Linux x86-64 ABI checks](evidence/cpp.md#interoperability) cover
+The Linux x86-64 ABI checks cover
 Clang C90, C99, C11, C17 and C23 with C++17, C++20, C++23 and C++26.
 
 **[COMPAT-C-001]** C ABI compatibility MUST remain independent of proof metadata.
@@ -1595,7 +1595,7 @@ independently. Omitting either leaves that pair at Clang's default.
 The supported Objective-C++ profile covers Linux x86-64 with Clang 22,
 GNU libobjc and C++17, C++20, C++23 or C++26. It includes ordinary source and
 runtime interoperability, checked C++ regions, and static and shared ELF
-libraries. See the [runtime evidence](evidence/cpp.md#interoperability).
+libraries.
 Apple SDK and runtime validation remains open under RFC 0032.
 
 Ordinary Objective-C++ runtime semantics remain controlled by Clang and the

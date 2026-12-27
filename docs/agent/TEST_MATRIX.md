@@ -1115,9 +1115,9 @@ and native kernel refinement checks.
 
 | Required case | Category | Status |
 | --- | --- | --- |
-| Model audit | formal | covered — `formal_kernel_model` runs `tools/formal/check.sh` over `Audit.v`. See the [Rocq 9.3.0 audit](../evidence/m5-m6.md#model-and-reference-checker). |
+| Model audit | formal | covered — `formal_kernel_model` runs `tools/formal/check.sh` over `Audit.v`. |
 | Model and kernel shapes agree | formal, adversarial | covered — `architecture_formal_model` compares core version and former, primitive, lemma-row and resource constructor counts |
-| Reference checker against the native one | formal, adversarial | covered — `formal_coq_evidence`, `formal_coq_known_rules`, `formal_coq_known_certificates`, `formal_coq_samples`, eight stress shards and the [observed ordinary suite](../evidence/m5-m6.md#observed-suite) |
+| Reference checker against the native one | formal, adversarial | covered — `formal_coq_evidence`, `formal_coq_known_rules`, `formal_coq_known_certificates`, `formal_coq_samples`, eight stress shards and the ordinary suite |
 | Adapter and wire bounds | adversarial | covered — `formal_coq_wire_boundary`, `formal_coq_adapter_protocol`, `formal_coq_resource_limits`, `architecture_coq_replay_boundary` |
 | SCHEMA-029, SCHEMA-067 | formal, adversarial | `formal_coq_wire_boundary` checks the original signatures, coordinates, paths and substituted results against fixed proofs. `formal_coq_typed_laws` covers direct and imported congruence, repeated premises and an equation supplied as a proposition. |
 | SCHEMA-026, SCHEMA-067 | unit, adversarial | `unit_evidence_test` reuses a proof at another argument of the same type after recomputing the certificate identity and goal. `e2e_typed_laws` checks ordered alternatives and a gap in the possible dependent inputs. |

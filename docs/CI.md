@@ -622,8 +622,7 @@ bash tools/formal/replay-suite.sh build/replay build/replay-capture 8 &&
 bash scripts/test-mutations.sh --coq-replay --jobs 8
 ```
 
-The [implementation run](evidence/m5-m6.md) partitioned the replay mutations
-across isolated build directories. To reproduce a partitioned run, compare
+For replay mutations partitioned across isolated build directories, compare
 the union of the `--only` groups with `--coq-replay --list` on the tested
 revision. Check for duplicate or missing names and retain the control,
 per-mutation test and restoration logs for each group. A failure to compile
@@ -820,7 +819,7 @@ stay out of `make agent-iterate`, which builds only the selected compiled
 suite and its dependencies.
 Missing JNI, Node-API, Objective-C or WebAssembly dependencies fail this
 check. Portable presets report those tests as skipped when unavailable.
-The [Apple runtime checks](evidence/1.2.0.md#rfc-0032-acceptance-matrix)
+The Apple runtime checks
 still require macOS.
 
 ## Windows

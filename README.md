@@ -79,7 +79,7 @@ C++L connects verified C++ code to the languages and platforms used to build rea
 | -------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------- |
 | C++                  | Native C++ code, libraries, and ABI                                                 | Implemented                                  |
 | C                    | C interfaces and ABI                                                                | Implemented                                  |
-| Objective-C++        | [Checked C++ regions and native Objective-C](docs/evidence/cpp.md#interoperability) | Implemented on Linux x86-64 with GNU libobjc |
+| Objective-C++        | Checked C++ regions and native Objective-C | Implemented on Linux x86-64 with GNU libobjc |
 | Swift                | C and Objective-C++ bridges                                                         | In progress                                  |
 | Rust                 | C ABI and standalone verification clients                                           | Implemented                                  |
 | TypeScript           | Standalone C ABI and JSON-RPC clients; web integration planned                      | Client implemented; web planned              |
@@ -90,17 +90,6 @@ C++L connects verified C++ code to the languages and platforms used to build rea
 ## Mathematical assurance. Native performance.
 
 CPPL brings machine-checked mathematical reasoning to the world's established systems programming ecosystem, starting with C++ through C++L.
-
-<!-- After make ci-native-kernel, run bash scripts/m7-readme-stats.sh --update. -->
-<!-- Check the formal test count in the pinned image with ctest --test-dir build/ci/formal -R '^formal_' --no-tests=error. -->
-
-- _7,686 theorems_ in the last [full Rocq audit](docs/evidence/1.2.0.md#native-kernel-checks).
-- _19 fundamental proof rules_, with mechanized mathematical soundness and no kernel-added axioms.
-- _771 formal specification definitions._
-- _2,157,408 native execution comparison states._
-- _79,976 Rocq comparison states._
-- _24/24 registered native verification obligations passed._
-- _27/27 formal tests passed._
 
 A small proof calculus. Extensive mechanized verification. Native C++ execution without a mandatory runtime proof checker.
 
@@ -1086,7 +1075,7 @@ The guarantee is precise about who is checked:
 - A C++L caller has its arguments checked against `expects` at compile time.
 - A foreign caller is not checked. The guarantee holds for its calls that meet the precondition. Values from outside can be checked at runtime before they enter verified code (section 12).
 
-The [mixed-language example](docs/DEVELOPER_GUIDE.md#building-an-objective-c-bridge) builds C++, Objective-C++ and Objective-C together. Only verified functions, laws and proof declarations are checked. Objective-C methods and native callers remain unchecked. The [RFC 0032 release checks](docs/evidence/1.2.0.md#rfc-0032-acceptance-matrix) still require Foundation and Swift execution on macOS and Swift execution on the iOS simulator.
+The [mixed-language example](docs/DEVELOPER_GUIDE.md#building-an-objective-c-bridge) builds C++, Objective-C++ and Objective-C together. Only verified functions, laws and proof declarations are checked. Objective-C methods and native callers remain unchecked. The RFC 0032 release checks still require Foundation and Swift execution on macOS and Swift execution on the iOS simulator.
 
 ---
 

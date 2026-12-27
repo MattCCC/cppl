@@ -29,9 +29,9 @@ because the two additional disjunctions change certificate positions.
 
 Verification interfaces now distinguish Clang's effective RTTI and C++
 exception modes independently in C++ and Objective-C++. Rebuild producers
-and consumers with matching settings. The [RTTI model](docs/evidence/cpp.md#runtime-type-information)
+and consumers with matching settings. The RTTI model
 covers class identity and pointer cast outcomes for known complete objects.
-The [Linux integration tests](docs/evidence/cpp.md#jni-node-api-and-webassembly)
+The Linux integration tests
 exercise JNI, Node-API v8 and freestanding WebAssembly. Trust reports list
 native entry points separately from the contracts checked on their bodies.
 
@@ -48,10 +48,10 @@ Native C builds accept a C standard on `.c` and `.i` inputs. Shared
 header erasure accepts separate C and C++ standards. A native C input
 alone can no longer produce C++ verification metadata through a `.cpp`
 filename or silently ignore a contract import during compilation. The
-[C ABI suite](docs/evidence/cpp.md#interoperability) runs Clang and GCC
+C ABI suite runs Clang and GCC
 clients against static and shared libraries on Linux x86-64.
 
-The [supported Objective-C++ profile](docs/evidence/cpp.md#interoperability)
+The supported Objective-C++ profile
 uses Clang 22 and GNU libobjc on Linux x86-64 in C++17, C++20, C++23 and C++26.
 Text and JSON reports identify the units and restrict checking to verified
 functions, laws and proof declarations. Native Objective-C and ARC remain
@@ -2330,7 +2330,7 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   during the search is not checked a second time there. The checks before publication
   and `cppl-recheck` are unchanged, and so is every claim's outcome over the fixture
   suite (`unit_refutation_test`, `unit_nonlinear_arithmetic_test`,
-  `unit_automation_compositions_test`, [compile time and memory](docs/evidence/1.2.0.md#compile-time-and-memory)).
+  `unit_automation_compositions_test`, compile time and memory).
 - Every compile reads the tokens of its unit in less time, also of a unit that holds no
   C++L. For a unit that includes `<iostream>` the compiler's own process executed 2.9
   times the instructions of 1.1.0 and now executes 1.3 times as many. The tokens read are
@@ -2622,7 +2622,7 @@ row in `docs/STATUS.md`.
   sign premises that make it true (a divisor's sign is strict), that
   `fsub(x, y)` is `fadd(x, fneg(y))`, and that `fof_int` of a machine integer
   is finite. Kernel and core `0.13.0`; the evidence's form is unchanged.
-  `TRUST.md` 5.1 and 41, [G2 evidence](docs/evidence/v1.md#v1-closure-laws-and-kernel-checked-proofs-g2)
+  `TRUST.md` 5.1 and 41
   (`kernel_float_test`, the `float-row-*` mutation entries).
 - A `verified pure` function used in another contract or law (`SPEC.md`
   PURE-008, new; PURE-007, SPECEXPR-003, ARITH-010): one whose contract states
@@ -2686,7 +2686,7 @@ row in `docs/STATUS.md`.
   and `(float_fact K TYPE ...)`. Tested by the vectors of `FloatExamples.v`, by
   comparison with the host's IEEE hardware, and against the finite model.
   Verified code does not use floats yet. `KERNEL.md` 2 to 15, `TRUST.md`
-  TCB-CORE-003, 004, 008 and 009, [G2 evidence](docs/evidence/v1.md#v1-closure-laws-and-kernel-checked-proofs-g2).
+  TCB-CORE-003, 004, 008 and 009.
 - Proof `let` (RFC 0024): `let h : P = e;` and `let h : P = { ... }` establish
   and name an intermediate proposition. Elaborates to implication introduction
   and elimination; no kernel change. `SPEC.md` WORD-002, 15.6.7 (`PROOF-012` to
@@ -3475,7 +3475,7 @@ row in `docs/STATUS.md`.
 
   This adds 31 audited theorems (114 in all, none resting on an axiom).
   Nothing in the kernel or the bridge changes, and floating-point values stay
-  refused ([G13 evidence](docs/evidence/v1.md#v1-closure-kernel-assurance-mechanized-model-g13)).
+  refused.
 - Coq: the kernel's literal of a float (RFC 0030), fixed as the IEEE 754
   interchange encoding with a single canonical NaN (`formal/rocq/FloatEncode.v`).
   Every encoding is proven to denote a value of its format, and canonical

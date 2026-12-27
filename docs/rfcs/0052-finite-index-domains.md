@@ -136,5 +136,4 @@ The usual depth, slot, node, substitution and proof budgets reject overflow.
 Check both examples with separate recheck, differential replay and explicit
 reuse. Mutate the domain, binder, strict bound, selector, signature and
 scope. Test zero, wrong calls, an insufficient bound and empty witness
-search. The [acceptance matrix](../evidence/typed-laws.md) tracks evidence
-for the C++L claims separately from upstream correspondence.
+search. Check C++L claims separately from upstream correspondence.

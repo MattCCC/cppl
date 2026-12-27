@@ -68,8 +68,7 @@ C++ lookup, ABI, erasure, termination, refinements or kernel evidence.
 
 ## Validation
 
-The [acceptance matrix](../evidence/typed-laws.md) records the local
-samples separately from upstream correspondence. The typed Law suite
+Local samples do not establish upstream correspondence. The typed Law suite
 checks both branches of a supplied disjunction and refuses `classical`,
 function comparison and decisions on opaque propositions. It checks
 map equality on the whole key domain, refusal of a single observation,
