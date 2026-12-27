@@ -10,7 +10,9 @@ feature: base-conversion
 summary: >
   A class whose bases each hold only data, none of them a base subobject of it
   twice and final if it is polymorphic with virtual bases, holds its bases'
-  members by declaration, even when names coincide. Each virtual base's members occur once
+  members by declaration, even when names coincide. For separate nonvirtual
+  copies of a common integer record, each stateless direct branch has its
+  own field positions, selected by Clang's conversions. Each virtual base's members occur once
   and first, then each other base's in the order Clang lays them out, then its
   own. A base member is read and written through a derived object and its
   receiver; a derived object converts to a reference to any of its bases,
@@ -162,7 +164,8 @@ tests:
 required_test_categories:
   - a derived member claimed where a base member is read, refused
   - hidden fields and equal names in separate bases distinguished by declaration
-  - a repeated nonvirtual subobject and a nonfinal polymorphic class with a virtual base refused
+  - distinct nonvirtual copies selected by branch in projections, writes, initializers and calls
+  - a repeated direct and indirect base and a nonfinal polymorphic class with a virtual base refused
   - each claim about several bases, a virtual base and a downcast, made wrongly, refused
   - a downcast whose dynamic type is not known or is not the class cast to refused by name
   - a dynamic_cast and typeid for known complete objects, with unknown origins refused

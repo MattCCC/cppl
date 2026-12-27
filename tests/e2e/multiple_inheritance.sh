@@ -26,7 +26,80 @@ run=$(mktemp -d "$WORK/multiple_inheritance.XXXXXX")
 
 expected=$'9 4 7 10 6 13\n10 18 11\n9 9 9\n11 4 14'
 
+# Independent nonvirtual copies. Check the branch in a projection, a
+# write, a conversion and a whole-object postcondition. Unused scalar
+# members may still be uninitialized.
+printf '%s\n' 'struct Base { unsigned value = 1u; };
+struct A : Base {};
+struct B : Base {};
+struct D : A, B {};
+verified unsigned disjoint() ensures(result == 1u) {
+    D o;
+    o.A::value = 5u;
+    return o.B::value;
+}
+verified unsigned distinct(unsigned i, unsigned j) ensures(result == j) {
+    D d{{{i}}, {{j}}};
+    return d.B::value;
+}
+verified unsigned projected(D d) ensures(result == d.B::value) {
+    return d.B::value;
+}
+verified unsigned first(D d) ensures(result == d.A::value) {
+    return d.A::value;
+}
+verified unsigned through_branch(const B& branch) ensures(result == branch.value) {
+    return branch.value;
+}
+verified unsigned handed() ensures(result == 8u) {
+    D o;
+    o.A::value = 3u;
+    o.B::value = 8u;
+    return through_branch(o);
+}
+int main() {
+    D d{{{9u}},{{2u}}};
+    return disjoint() == 1u && distinct(1u,2u) == 2u && projected(d) == 2u && first(d) == 9u && handed() == 8u ? 0 : 1;
+}' > "$run/branches.cpp"
+printf '%s\n' 'struct Pair { unsigned one; unsigned two; };
+struct L : Pair {};
+struct C : Pair {};
+struct R : Pair {};
+struct All : L, C, R {};
+verified unsigned third(unsigned i) ensures(result == i) {
+    All o;
+    o.R::two = i;
+    o.C::two = 2u;
+    o.L::two = 3u;
+    return o.R::two;
+}
+verified unsigned middle() ensures(result == 4u) {
+    All o{{{1u,2u}},{{3u,4u}},{{5u,6u}}};
+    return o.C::two;
+}
+verified void change(All& o)
+    ensures(o.L::two == old(o.L::two) && o.C::one == 8u && o.R::one == old(o.R::one)) {
+    o.C::one = 8u;
+}
+int main() {
+    All o{{{1u,2u}},{{3u,4u}},{{5u,6u}}};
+    change(o);
+    return third(9u) == 9u && middle() == 4u && o.C::one == 8u && o.L::two == 2u && o.R::one == 5u ? 0 : 1;
+}' > "$run/wide.cpp"
+
 for standard in c++17 c++20 c++23 c++26; do
+    for source in branches wide; do
+        claims=6
+        if [[ $source == wide ]]; then claims=3; fi
+        "$CPPL" "-std=$standard" "$run/$source.cpp" -o "$run/checked" \
+            --cppl-trust-report "--cppl-emit-projection=$run/erased.cpp" > "$run/$source.report"
+        grep -Eq "^Assumption-free claims: +$claims$" "$run/$source.report"
+        grep -Eq '^Unresolved obligations: +0$' "$run/$source.report"
+        "$run/checked"
+        "$CLANG" "-std=$standard" -x c++-cpp-output "$run/erased.cpp" -o "$run/erased"
+        "$run/erased"
+    done
+
     "$CPPL" "-std=$standard" "$FIXTURES/multiple_inheritance.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +22' '  partial correctness only: +0' 'Call preconditions proven: +3' \

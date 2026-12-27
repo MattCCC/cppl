@@ -237,6 +237,71 @@ std::expected<std::vector<CXCursor>, std::string> unshared_fields(CXType record,
     return fields;
 }
 
+// [class.mi], CONSTRUCT-150. A nonvirtual common base has a separate
+// copy in each direct branch. Here every branch inherits the same
+// nonempty scalar record directly and adds no state. Only the complete
+// object and the branch classes have unique paths. Keep the general
+// walk's uniqueness requirement for RTTI and for effectful hierarchies.
+struct BranchLayout {
+    std::vector<CXType> branches;
+    std::size_t width = 0;
+};
+
+bool plain_record(CXType type) {
+    const auto definition = clang_getCursorDefinition(clang_getTypeDeclaration(type));
+    const auto kind = clang_getCursorKind(definition);
+    if ((kind != CXCursor_StructDecl && kind != CXCursor_ClassDecl) ||
+        !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(definition)))
+        return false;
+    for (const auto child : children_of(definition)) {
+        switch (clang_getCursorKind(child)) {
+            case CXCursor_CXXBaseSpecifier:
+            case CXCursor_CXXAccessSpecifier:
+            case CXCursor_FieldDecl:
+                break;
+            default:
+                return false;
+        }
+    }
+    return true;
+}
+
+std::optional<BranchLayout> separate_branches(CXType record) {
+    const auto direct = bases_of(record);
+    if (direct.size() < 2 || !plain_record(record) || !own_fields(record).empty())
+        return std::nullopt;
+    BranchLayout layout;
+    CXType common{};
+    for (const auto edge : direct) {
+        const auto branch = clang_getCanonicalType(clang_getCursorType(edge));
+        if (clang_isVirtualBase(edge) || !plain_record(branch) || !own_fields(branch).empty())
+            return std::nullopt;
+        const auto bases = bases_of(branch);
+        if (bases.size() != 1 || clang_isVirtualBase(bases.front()))
+            return std::nullopt;
+        const auto base = clang_getCanonicalType(clang_getCursorType(bases.front()));
+        if (layout.branches.empty()) {
+            common = base;
+            if (!plain_record(common) || !bases_of(common).empty())
+                return std::nullopt;
+            const auto fields = own_fields(common);
+            if (fields.empty())
+                return std::nullopt;
+            for (const auto field : fields) {
+                const auto type = clang_getCanonicalType(clang_getCursorType(field));
+                if (type.kind < CXType_Bool || type.kind > CXType_Int128 || clang_isVolatileQualifiedType(type) ||
+                    clang_Cursor_isBitField(field))
+                    return std::nullopt;
+            }
+            layout.width = fields.size();
+        } else if (!clang_equalTypes(base, common)) {
+            return std::nullopt;
+        }
+        layout.branches.push_back(branch);
+    }
+    return layout;
+}
+
 // The data members of `record`, its bases' included: those of each virtual
 // base first, once, in the order they are initialized, as the most-derived
 // class initializes them before any other base ([class.base.init]), and where
@@ -247,6 +312,8 @@ std::expected<std::vector<CXCursor>, std::string> decomposed_fields(CXType recor
     BaseWalk walk;
     walk.polymorphic = declares_virtual(clang_getCursorDefinition(clang_getTypeDeclaration(record)));
     if (std::optional<std::string> refused = walk_bases(record, kMaxBaseDepth, walk)) {
+        if (separate_branches(record))
+            return unshared_fields(record, kMaxBaseDepth);
         return std::unexpected(std::move(*refused));
     }
     // A final class has only the complete-object construction and
@@ -294,7 +361,7 @@ bool derives_from(CXType record, CXCursor base, unsigned depth) {
 // a final complete object. Virtual methods are handled
 // by the independent dispatch and override-contract checks. The record is
 // no template specialization. Clang resolves a qualified or hidden member
-// to its declaration. Subobjects sharing a declaration must be unique.
+// to its declaration and, for separate branches, its conversion path.
 // A missing semantic premise is a refusal (SPEC.md CLASS-015, [class.mi]).
 std::expected<std::vector<CXType>, std::string> base_decomposition(CXType record) {
     const CXType canonical = clang_getCanonicalType(record);
@@ -346,11 +413,14 @@ std::vector<CXCursor> record_fields(CXType record) {
 
 // For diagnostics, qualify an inherited field when another field has
 // the same spelling. Access paths use declaration positions throughout.
-std::string field_spelling(CXType record, const std::vector<CXCursor>& fields, CXCursor field) {
+std::string field_spelling(CXType record, const std::vector<CXCursor>& fields, std::size_t index) {
+    const auto field = fields[index];
     auto name = take(clang_getCursorSpelling(field));
     const auto owner = clang_getCanonicalCursor(clang_getCursorSemanticParent(field));
     if (name.empty() || clang_equalCursors(owner, clang_getCanonicalCursor(clang_getTypeDeclaration(record))))
         return name;
+    if (const auto layout = separate_branches(record); layout && index / layout->width < layout->branches.size())
+        return take(clang_getTypeSpelling(layout->branches[index / layout->width])) + "::" + name;
     for (const auto other : fields) {
         if (!clang_equalCursors(field, other) && name == take(clang_getCursorSpelling(other)))
             return take(clang_getTypeSpelling(clang_getCursorType(owner))) + "::" + name;
@@ -360,8 +430,8 @@ std::string field_spelling(CXType record, const std::vector<CXCursor>& fields, C
 
 // Where each member of the class `to` stands among the members of the class
 // `from`, when `to` is a base `from` holds the members of (`base_decomposition`),
-// at any depth: each of its members is one member of `from`, the same
-// declaration, since no class is a base of `from` twice.
+// at any depth. An ambiguous common base has no such map. Each direct
+// branch embeds its fields consecutively in checked layout order.
 std::optional<std::vector<std::size_t>> base_positions(CXType to, CXType from) {
     const CXType derived = clang_getCanonicalType(from);
     const CXType base = clang_getCanonicalType(to);
@@ -371,6 +441,23 @@ std::optional<std::vector<std::size_t>> base_positions(CXType to, CXType from) {
     }
     const std::vector<CXCursor> members = record_fields(derived);
     std::vector<std::size_t> positions;
+    if (const auto layout = separate_branches(derived)) {
+        const auto declared = record_fields(base);
+        for (std::size_t branch = 0; branch < layout->branches.size(); ++branch) {
+            if (!clang_equalTypes(layout->branches[branch], clang_getUnqualifiedType(base)))
+                continue;
+            if (declared.size() != layout->width)
+                return std::nullopt;
+            for (std::size_t i = 0; i < layout->width; ++i) {
+                const auto position = branch * layout->width + i;
+                if (position >= members.size() || !clang_equalCursors(declared[i], members[position]))
+                    return std::nullopt;
+                positions.push_back(position);
+            }
+            return positions;
+        }
+        return std::nullopt;
+    }
     for (const CXCursor field : record_fields(base)) {
         const CXCursor identity = clang_getCanonicalCursor(field);
         std::optional<std::size_t> found;

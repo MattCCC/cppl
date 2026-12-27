@@ -190,8 +190,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // `o->m` of a std::optional or a std::expected is the member of the
         // payload `*o` is, and owes its state as that does (sum_types.cpp).
         const std::optional<CXCursor> arrow = payload_arrow(cursor);
-        // A hidden base field and the field hiding it have distinct positions.
-        const CXCursor object = upcast_operand(children[0]).value_or(children[0]);
+        CXCursor object = children[0];
+        while (const auto base = upcast_operand(object))
+            object = *base;
         Expr subject = arrow ? arrow_payload(*arrow, signature, locals, depth + 1)
                              : build_expression(object, signature, locals, depth + 1);
         const auto& components = subject.type.representation.components;
@@ -204,7 +205,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                                          clang_equalCursors(enclosing_record(field), signature.receiver->record) != 0;
         const bool record = subject.type.representation.kind == source::RepresentationKind::Record;
         const auto position =
-            record ? subject.type.representation.field_component(field_index_of(field, object)) : std::nullopt;
+            record ? subject.type.representation.field_component(field_index_of(field, children[0])) : std::nullopt;
         for (std::size_t i = 0; i < components.size(); ++i)
             if ((record ? position == i : components[i].name == name) &&
                 (components[i].accessible || member_of_own_class))
