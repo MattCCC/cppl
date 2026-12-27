@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferAccessGrant.
+Print Assumptions NativeUnrBufferAccessGrant.handle_birth
+  NativeUnrBufferAccessGrant.handle_fetch
+  NativeUnrBufferAccessGrant.under_safe
+  NativeUnrBufferAccessGrant.under_step
+  NativeUnrBufferAccessGrant.under_receiver
+  NativeUnrBufferAccessGrant.under_load
+  NativeUnrBufferAccessGrant.under_read
+  NativeUnrBufferAccessGrant.under_write
+  NativeUnrBufferAccessGrant.under_acquire.
