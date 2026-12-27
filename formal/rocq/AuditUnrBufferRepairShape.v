@@ -1,0 +1,19 @@
+From CppL Require NativeUnrBufferRepairShape.
+Print Assumptions NativeUnrBufferRepairShape.scalar_leaf
+  NativeUnrBufferRepairShape.non_scalar
+  NativeUnrBufferRepairShape.adapted
+  NativeUnrBufferRepairShape.object_shape
+  NativeUnrBufferRepairShape.many_fields
+  NativeUnrBufferRepairShape.field_shape
+  NativeUnrBufferRepairShape.parent_shape
+  NativeUnrBufferRepairShape.leaf_step
+  NativeUnrBufferRepairShape.path_views
+  NativeUnrBufferRepairShape.writes_preserve
+  NativeUnrBufferRepairShape.scalar_projection
+  NativeUnrBufferRepairShape.null_store
+  NativeUnrBufferRepairShape.subject_at_entry
+  NativeUnrBufferRepairShape.refine_test
+  NativeUnrBufferRepairShape.test_fetch
+  NativeUnrBufferRepairShape.repair_kind
+  NativeUnrBufferRepairShape.actual_repair
+  NativeUnrBufferRepairShape.reserve_requires_shape.

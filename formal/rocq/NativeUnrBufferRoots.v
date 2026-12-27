@@ -38,6 +38,7 @@ Definition checked_node (detail : bool) :=
   if detail then fun v =>
     match v with
     | VObj _ _ => input_node v /\ valid_subject v = true
+    | VPtr _ => False
     | _ => input_node v
     end
   else input_node.
@@ -200,8 +201,7 @@ Proof. exact (checking_shapes false). Qed.
 Lemma checked_subject : forall w, checked_node true w -> valid_subject w = true.
 Proof.
   intros w Valid. destruct w; try reflexivity; try contradiction.
-  - exact (proj2 Valid).
-  - destruct p; [contradiction|reflexivity].
+  exact (proj2 Valid).
 Qed.
 
 Definition subtree i w :=
