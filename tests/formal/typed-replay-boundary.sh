@@ -146,6 +146,31 @@ for altered in "$(listing 2 7 5 6)" "$(listing 6 4 5 6)" "$(listing 6 7 3 6)" "$
     check "$(document "$listing_truth" "$listing_proof" "$altered")" 1 $'REFUSED\n'
 done
 check "$(document "$identity" "$trivial" "$(listing 6 7 5 6)")" 1 $'REFUSED\n'
+
+# CXXTYPE-016. A key comparison needs two inclusions, and reads of
+# exactly the maps and the universal key in the membership guards.
+map_type='(map 0 (natural 0) (integer 0))'
+map_ctx="$map_type $map_type $map_type (natural 0)"
+map_member() { printf '(contains 0 (ref %s) (ref %s))' "$1" "${2:-4}"; }
+map_inclusion() {
+    printf '(all 0 (natural 0) (%s 0 %s %s))' "$1" "$(map_member "$2")" "$(map_member "$3")"
+}
+map_reads() {
+    local k=${3:-4}
+    printf '(all 0 (natural 0) (imp 0 (and 0 %s %s) (eq 0 (at 0 (ref %s) (ref %s) (guard_witness 0)) (at 0 (ref %s) (ref %s) (guard_witness 1)))))' \
+        "$(map_member "$1" "$k")" "$(map_member "$2" "$k")" "$1" "$k" "$2" "$k"
+}
+map_case() {
+    check "$(document "$identity" "$trivial" "$(direct "$map_ctx" "$1" '(eq 0 (ref 0) (ref 1))')")" "$2" "$3"
+}
+domain_pair=$(map_inclusion iff 0 1)
+map_case "$domain_pair $(map_reads 1 0)" 0 $'PROVEN 0\nCOMPLETE 1\n'
+map_case "$(map_inclusion imp 1 0) $(map_inclusion imp 0 1) $(map_reads 0 1)" 0 $'PROVEN 0\nCOMPLETE 1\n'
+for altered in "$domain_pair" "$(map_inclusion imp 0 1) $(map_reads 0 1)" \
+    "$(map_inclusion imp 1 0) $(map_reads 0 1)" "$domain_pair $(map_reads 0 2)" \
+    "$domain_pair $(map_reads 0 1 3)" "$(map_inclusion iff 0 2) $(map_reads 0 1)"; do
+    map_case "$altered" 1 $'REFUSED\n'
+done
 fin='(fin 0 (ref 0))'
 applied="(natural 0) (fn 0 $fin (natural 0)) $fin $fin"
 check "$(document "$identity" "$trivial" "$(direct "$applied" "$(value 2 3)" '(eq 0 (call 1 (ref 2)) (call 1 (ref 3)))')")" \

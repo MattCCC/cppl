@@ -454,3 +454,37 @@ Section Maps.
       + reflexivity.
   Qed.
 End Maps.
+
+(* CXXTYPE-016. Decode a universally guarded map comparison as oriented
+   pairs of slots. Inclusion is directional. Equal reads are symmetric
+   but never supply membership, even for an empty domain. *)
+Definition table_edge (pairs : list (nat * nat)) a b :=
+  existsb (fun p => ((fst p =? a) && (snd p =? b))%bool) pairs.
+
+Lemma table_edge_sound : forall pairs a b,
+    table_edge pairs a b = true -> In (a, b) pairs.
+Proof.
+  intros pairs a b H. unfold table_edge in H. apply existsb_exists in H.
+  destruct H as [[x y] [M E]]. cbn in E. apply Bool.andb_true_iff in E.
+  destruct E as [A B]. apply Nat.eqb_eq in A. apply Nat.eqb_eq in B. now subst.
+Qed.
+
+Definition map_check slots domains reads a b :=
+  ((a <? slots) && (b <? slots) && table_edge domains a b && table_edge domains b a &&
+   (table_edge reads a b || table_edge reads b a))%bool.
+
+Theorem map_check_sound : forall {K V : Type} slots domains reads a b,
+    map_check slots domains reads a b = true ->
+    forall m : nat -> K -> option V,
+    (forall x y, In (x, y) domains -> forall k, m x k <> None -> m y k <> None) ->
+    (forall x y, In (x, y) reads -> forall k v w, m x k = Some v -> m y k = Some w -> v = w) ->
+    forall k, m a k = m b k.
+Proof.
+  intros K V slots domains reads a b H m D R. unfold map_check in H.
+  repeat rewrite Bool.andb_true_iff in H. destruct H as [[[_ F] B] E].
+  apply (proj2 (map_equal (m a) (m b))). intros k. split.
+  - split. exact (D a b (table_edge_sound _ _ _ F) k). exact (D b a (table_edge_sound _ _ _ B) k).
+  - intros v w X Y. apply Bool.orb_true_iff in E. destruct E as [L|L].
+    + exact (R a b (table_edge_sound _ _ _ L) k v w X Y).
+    + symmetry. exact (R b a (table_edge_sound _ _ _ L) k w v Y X).
+Qed.

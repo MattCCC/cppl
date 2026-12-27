@@ -35,7 +35,18 @@ reader may have further ways to establish the guard and retains responsibility
 for those cases. An equation that depends on a bound natural or a universal
 over a type without a known witness can also leave the Law to the native
 reader alone.
-It decides an `induction` or `instance` edge again, after the
+
+For a direct finite listing with only trivial premises, the replay
+driver recognizes an existential sequence, a universal key and an
+existential index guarded by the sequence length. It checks the source
+carrier and the reduced goal. The extracted `CollectionTerms.listing_check`
+checks the slots used for membership, length, index and result.
+`listing_check_sound` assumes the decoded domains are finite
+(SCHEMA-014). `covered_reads` proves that coverage by a list is equivalent
+to coverage by its bounded reads, including for an empty key type.
+The native reader handles other premise forms and applications.
+
+The extracted checker decides an `induction` or `instance` edge again, after the
 `intro` and Law steps before it, when the context, the premises and
 the terms are in its first-order fragment (`terminal_check`). Outside
 that fragment, such as a term that reads through a witness or an
@@ -102,8 +113,14 @@ For equality of map parameters the native reader requires membership
 in both directions at every key and equal reads wherever both maps
 contain that key. The reads may each use their own membership guard
 (CXXTYPE-016). The reverse implication of `CollectionTerms.map_equal`
-justifies this reduction. Both replay paths use the native reader to
-identify these premises.
+justifies this reduction. For direct equalities of map parameters with
+universal membership and guarded read premises, the replay driver also
+decodes the two directions of inclusion and the pairs of maps read at
+the bound key. The extracted `CollectionTerms.map_check` requires both
+inclusions and read agreement on that pair. `map_check_sound` assumes
+each decoded fact holds. The correspondence of the decoder to the
+source and the treatment of other premise forms, including total
+branch expressions, remain outside that theorem.
 
 The collection terms of [RFC 0068](rfcs/0068-collection-terms.md) extend
 this boundary. The typing judgment in `evidence_collection_terms.cpp` and
