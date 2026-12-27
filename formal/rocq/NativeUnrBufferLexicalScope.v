@@ -3,7 +3,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction Nati
   NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeKernelEncoding
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferStack
   NativeUnrBufferDecl NativeUnrBufferPrograms NativeUnrBufferBindings NativeUnrBufferControl
-  NativeUnrBufferOperands NativeUnrBufferExpressions NativeUnrBufferStatements NativeUnrBufferPremiseText NativeUnrBufferLexical.
+  NativeUnrBufferOperands NativeUnrBufferExpressions NativeUnrBufferStatements NativeUnrBufferPremiseText NativeUnrBufferLexical NativeUnrBufferFactRows.
 From CppL Require NativeUnrRun NativeUnrSource NativeUnrLibrary NativeUnrBufferSelector NativeUnrMarksSurvey NativeUnrBufferFactSource.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -257,12 +257,15 @@ Proof.
   apply andb_prop in Test as [Test Fresh]. apply andb_prop in Test as [Test Arithmetic].
   apply andb_prop in Test as [Site Reads]. destruct (only_range _ _ _ Site) as [-> [-> ->]].
   cbn [Text.exec_stmt on_reversed]. apply then_scope; [|apply Rest; exact Live].
-  apply bind_scope; [exact (eval_scope rows Reads _ _ (proj1 (proj2 Live)))|].
-  intro. apply range_scope. intro b.
+  destruct (known_pointer _ _ _ "arithmetic" Live eq_refl Arithmetic)
+    as (addr & origin & Bound & Chosen).
+  apply (row_loop seen public (Some (lexical seen)) env addr _ Bound). intros b Row.
   change (respects (L.bind_reference kernel_layout (RClass C_ArithmeticFact) (RLoc b)
     (fun q => run (("fact", LRef (RClass C_ArithmeticFact) q) :: env) a (fun _ => L.done CNext)))).
-  apply reference_scope. intro q. apply (Body p ("fact"::xs)); [|exact Sub|intros; apply done_scope].
-  apply track; [apply live_cons; [exact Live|exact Fresh|exact I]|]. exists q. reflexivity.
+  intros J ret Done v. cbn [L.sequel L.done]. destruct (_ || _); [|exact I].
+  apply (Body p ("fact"::xs)); [|exact Sub|intros; apply done_scope|exact Done].
+  apply track; [apply live_cons; [exact Live|exact Fresh|exact I]|].
+  exists b. split; [reflexivity|]. exists addr,origin. exact (conj Chosen Row).
 Qed.
 Lemma returns : forall e, accepted (SReturn (Some e)).
 Proof.

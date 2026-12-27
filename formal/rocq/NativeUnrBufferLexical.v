@@ -3,7 +3,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeKernelEncoding
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferStack
   NativeUnrBufferDecl NativeUnrBufferPrograms NativeUnrBufferBindings NativeUnrBufferControl
-  NativeUnrBufferExpressions NativeUnrBufferStatements NativeUnrBufferPremiseText.
+  NativeUnrBufferExpressions NativeUnrBufferStatements NativeUnrBufferPremiseText NativeUnrBufferFactRows.
 From CppL Require NativeUnrRun NativeUnrSource NativeUnrLibrary NativeUnrBufferSelector.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -48,7 +48,8 @@ Definition pointer_local p env x :=
   exists a q, assoc x env = Some (LObj RPtr (at_cell a)) /\ from_node p a q.
 Definition watched p env x :=
   if String.eqb x "fact" then
-    exists b, assoc x env = Some (LRef (RClass C_ArithmeticFact) b)
+    exists b, assoc x env = Some (LRef (RClass C_ArithmeticFact) b) /\
+      exists a q, from_node p a q /\ reference_from seen a b
   else pointer_local p env x.
 Definition lexical env e :=
   exists p, proof_parameter p /\ assoc "proof" env = Some (LRef (RClass C_ProofTerm) p) /\
