@@ -147,8 +147,30 @@ Qed.
 
 Definition locals_ok i W := NativeUnrBufferTags.tagged_with
   (fun _ c => valid i W (contents c)) (Nat.leb (next (store_at i))).
+Definition on_inputs i (P : list NativeCxxValue.step -> value -> Prop) M :=
+  forall p v, under_argument i p -> fetch M p = Some v -> P (NativeCxxValue.path p) v.
+
+Lemma inputs_written : forall i P M b p w N,
+  on_inputs i P M -> assign b M p w = Some N ->
+  (forall v u, path_set (NativeCxxValue.path p) w v = Some u ->
+    forall q y, path_get q u = Some y -> (forall x, path_get q v = Some x -> P q x) -> P q y) ->
+  on_inputs i P N.
+Proof.
+  intros * Old Put At. unfold assign in Put.
+  destruct (lookup _ M) as [cl|] eqn:Found; [|discriminate].
+  destruct (current _ _); [|discriminate].
+  destruct (path_set _ _ _) as [u|] eqn:Write; [|discriminate]. injection Put as <-.
+  intros q y Under Read. destruct (Nat.eq_dec (root q) (root p)) as [Eq|Diff].
+  - unfold fetch in Read. rewrite Eq, (lookup_update_same _ _ _ _ Found) in Read.
+    destruct (current _ _); [|discriminate].
+    refine (At _ _ Write (NativeCxxValue.path q) _ Read _).
+    intros x Get. apply (Old (Place (root q) None (NativeCxxValue.path q)) x Under).
+    unfold fetch. cbn [root]. rewrite Eq, Found. exact Get.
+  - apply (Old q y Under). unfold fetch in *. now rewrite (lookup_update_other _ _ _ _ Diff) in Read.
+Qed.
+
 Definition visible_heap i W M := locals_ok i W M /\
-  forall p v, under_argument i p -> fetch M p = Some v -> valid i W v.
+  on_inputs i (fun _ => valid i W) M.
 
 Lemma argument_low : forall i p, checking i -> owed i -> under_argument i p ->
   root p < next (store_at i).
@@ -156,6 +178,26 @@ Proof.
   intros * Check Ow (q & path & Here & -> & _).
   destruct (argument_at _ _ Check Ow Here) as (v & Read & _).
   exact (fetch_root _ _ _ _ Read (initial_below _ Check Ow)).
+Qed.
+
+Lemma inputs_begin : forall i P s v, checking i -> owed i ->
+  next (store_at i) <= next s -> on_inputs i P (memory s) -> on_inputs i P (memory (born v s)).
+Proof.
+  intros * Check Ow Bound Old p w Under Read. apply (Old _ _ Under).
+  unfold fetch in *. cbn [born memory lookup] in Read.
+  destruct (Nat.eqb_spec (root p) (next s)) as [Same|]; [|exact Read].
+  pose proof (argument_low _ _ Check Ow Under) as Lt. rewrite Same in Lt.
+  exact (False_rect _ (proj1 (Nat.lt_nge _ _) Lt Bound)).
+Qed.
+
+Lemma inputs_release : forall i P a s t, checking i -> owed i ->
+  next (store_at i) <= a -> on_inputs i P (memory s) -> release a s = Some t ->
+  on_inputs i P (memory t).
+Proof.
+  intros * Check Ow Bound Old Drop p v Under Read. apply (Old _ _ Under). unfold fetch in *.
+  assert (Apart : root p <> a).
+  { intro Eq. rewrite <- Eq in Bound. exact (proj1 (Nat.lt_nge _ _) (argument_low _ _ Check Ow Under) Bound). }
+  now rewrite (NativeUnrBufferEvidence.release_spares _ _ _ _ Drop Apart) in Read.
 Qed.
 
 Theorem heap_entry : forall i W, checking i -> owed i ->
@@ -198,22 +240,17 @@ Theorem heap_assignment : forall i W M b p w N,
   valid i W w -> leaf_count i (NativeCxxValue.path p) w ->
   visible_heap i W N.
 Proof.
-  intros * [New Args] Put A Leaf. unfold assign in Put.
+  intros * [New Args] Put A Leaf. split.
+  2: { refine (inputs_written _ _ _ _ _ _ _ Args Put _).
+       intros * Write. exact (visible_overlap _ _ _ _ _ _ Write A Leaf). }
+  unfold assign in Put.
   destruct (lookup _ M) as [cl|] eqn:Found; [|discriminate].
   destruct (current _ _); [|discriminate].
   destruct (path_set _ _ _) as [u|] eqn:Write; [|discriminate]. injection Put as <-.
-  split.
-  - intros a c Here Fresh.
-    destruct (update_member _ _ _ _ Here) as [Eq|Old]; [|exact (New _ _ Old Fresh)].
-    injection Eq as <- <-.
-    exact (valid_write _ _ _ _ _ _ Write (New _ _ (O.lookup_in _ _ _ Found) Fresh) A Leaf).
-  - intros q y Under Read. destruct (Nat.eq_dec (root q) (root p)) as [Eq|Diff].
-    + unfold fetch in Read. rewrite Eq, (lookup_update_same _ _ _ _ Found) in Read.
-      destruct (current _ _); [|discriminate].
-      refine (visible_overlap _ _ _ _ _ _ Write A Leaf (NativeCxxValue.path q) _ Read _).
-      intros x Get. apply (Args (Place (root q) None (NativeCxxValue.path q)) x Under).
-      unfold fetch. cbn [root]. rewrite Eq, Found. exact Get.
-    + apply (Args q y Under). unfold fetch in *. now rewrite (lookup_update_other _ _ _ _ Diff) in Read.
+  intros a c Here Fresh.
+  destruct (update_member _ _ _ _ Here) as [Eq|Old]; [|exact (New _ _ Old Fresh)].
+  injection Eq as <- <-.
+  exact (valid_write _ _ _ _ _ _ Write (New _ _ (O.lookup_in _ _ _ Found) Fresh) A Leaf).
 Qed.
 
 Theorem heap_begin : forall i W s v, checking i -> owed i ->
@@ -222,11 +259,7 @@ Theorem heap_begin : forall i W s v, checking i -> owed i ->
 Proof.
   intros * Check Ow Bound [New Args] A. split.
   - intros a c [Eq|Old] Fresh; [injection Eq as <- <-; exact A|exact (New _ _ Old Fresh)].
-  - intros p w Under Read. apply (Args _ _ Under). unfold fetch in *.
-    cbn [born memory lookup] in Read.
-    destruct (Nat.eqb_spec (root p) (next s)) as [Same|]; [|exact Read].
-    pose proof (argument_low _ _ Check Ow Under) as Lt. rewrite Same in Lt.
-    exact (False_rect _ (proj1 (Nat.lt_nge _ _) Lt Bound)).
+  - exact (inputs_begin _ _ _ _ Check Ow Bound Args).
 Qed.
 
 Theorem heap_release : forall i W a s t, checking i -> owed i ->
@@ -235,8 +268,5 @@ Theorem heap_release : forall i W a s t, checking i -> owed i ->
 Proof.
   intros * Check Ow Bound [New Args] Drop. split.
   - exact (NativeUnrBufferTags.preserve_release _ _ _ _ _ New Drop).
-  - intros p v Under Read. apply (Args _ _ Under). unfold fetch in *.
-    assert (Apart : root p <> a).
-    { intro Eq. rewrite <- Eq in Bound. exact (proj1 (Nat.lt_nge _ _) (argument_low _ _ Check Ow Under) Bound). }
-    now rewrite (NativeUnrBufferEvidence.release_spares _ _ _ _ Drop Apart) in Read.
+  - exact (inputs_release _ _ _ _ _ Check Ow Bound Args Drop).
 Qed.

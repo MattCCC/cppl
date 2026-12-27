@@ -7,7 +7,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrScope
   NativeUnrBufferJoin NativeUnrBufferReview NativeUnrBufferInput NativeUnrBufferStack NativeUnrBufferEndpoint
   NativeUnrBufferClosures NativeUnrBufferDefinitions NativeUnrBufferActive NativeUnrBufferGuarded
-  NativeUnrBufferGrants NativeUnrBufferUnwind NativeUnrBufferVisible NativeUnrBufferPreceding.
+  NativeUnrBufferGrants NativeUnrBufferUnwind NativeUnrBufferVisible NativeUnrBufferPreceding NativeUnrBufferSlots.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
@@ -75,8 +75,9 @@ Proof.
   - intros p v Under Read. exact (valid_later _ _ _ _ Step (Args _ _ Under Read)).
 Qed.
 
-Definition holds_heap i W x :=
-  match x with Running _ _ s | Unwound _ _ s => visible_heap i W (memory s) | _ => True end.
+Definition holds_memory (P : list (nat * cell) -> Prop) x :=
+  match x with Running _ _ s | Unwound _ _ s => P (memory s) | _ => True end.
+Definition holds_heap i W := holds_memory (visible_heap i W).
 Definition introduces i W x :=
   match x with
   | Running (Begin v _) _ _ => valid i W v
@@ -85,28 +86,41 @@ Definition introduces i W x :=
   | _ => True
   end.
 
-Lemma local_step : forall i G sigma x E pick ev y W, checking i -> owed i ->
-  led i G (sigma,x) -> holds_heap i W x -> introduces i W x ->
-  NativeUnrMachine.step E enter open pick x = Some (ev,y) -> holds_heap i W y.
+Lemma preserve_memory : forall i G sigma x E pick ev y W (P : list (nat * cell) -> Prop),
+  (forall M b p w N, P M -> assign b M p w = Some N ->
+    valid i W w -> leaf_count i (NativeCxxValue.path p) w -> P N) ->
+  (forall s v, next (store_at i) <= next s -> P (memory s) -> valid i W v -> P (memory (born v s))) ->
+  (forall a s t, next (store_at i) <= a -> P (memory s) -> release a s = Some t -> P (memory t)) ->
+  checking i -> owed i ->
+  led i G (sigma,x) -> holds_memory P x -> introduces i W x ->
+  NativeUnrMachine.step E enter open pick x = Some (ev,y) -> holds_memory P y.
 Proof.
-  intros * Check Ow Run Heap Add One.
+  intros * Written Started Dropped Check Ow Run Heap Add One.
   pose proof (checking_above _ _ _ Check Ow Run) as Above.
   destruct (checking_history _ _ _ Check Ow Run) as [_ [_ [Bad|[Clock _]]]].
   { exfalso. exact (checking_safe _ _ _ Check Ow Run Bad). }
   destruct x as [c K s|ex K s|o]; cbn [NativeUnrMachine.step] in One; [| |discriminate];
-    cbn [snd above] in Above; cbn [holds_heap] in Heap.
+    cbn [snd above] in Above; cbn [holds_memory] in Heap.
   - destruct c; cbn [perform] in One;
       repeat match type of One with context [match ?v with _ => _ end] => destruct v eqn:? end;
-      unfold wrong in One; injection One as _ <-; cbn [holds_heap tick memory];
+      unfold wrong in One; injection One as _ <-; cbn [holds_memory tick memory];
       try exact I; try exact Heap.
     + match goal with Eq : assign _ _ _ _ = Some _ |- _ =>
-        destruct (Add _ Eq) as [V Leaf]; exact (heap_assignment _ _ _ _ _ _ _ Heap Eq V Leaf) end.
-    + exact (heap_begin _ _ _ _ Check Ow Clock Heap Add).
-    + eapply heap_release; [exact Check|exact Ow|exact (Forall_inv Above)|exact Heap|eassumption].
+        destruct (Add _ Eq) as [V Leaf]; exact (Written _ _ _ _ _ Heap Eq V Leaf) end.
+    + exact (Started _ _ Clock Heap Add).
+    + eapply Dropped; [exact (Forall_inv Above)|exact Heap|eassumption].
   - unfold unwind in One.
     repeat match type of One with context [match ?v with _ => _ end] => destruct v eqn:? end;
-      unfold wrong in One; injection One as _ <-; cbn [holds_heap]; try exact I; try exact Heap.
-    eapply heap_release; [exact Check|exact Ow|exact (Forall_inv Above)|exact Heap|eassumption].
+      unfold wrong in One; injection One as _ <-; cbn [holds_memory]; try exact I; try exact Heap.
+    eapply Dropped; [exact (Forall_inv Above)|exact Heap|eassumption].
+Qed.
+
+Lemma local_step : forall i G sigma x E pick ev y W, checking i -> owed i ->
+  led i G (sigma,x) -> holds_heap i W x -> introduces i W x ->
+  NativeUnrMachine.step E enter open pick x = Some (ev,y) -> holds_heap i W y.
+Proof.
+  intros * Check Ow. exact (preserve_memory _ _ _ _ _ _ _ _ _ _ (heap_assignment i W)
+    (fun s v => heap_begin i W s v Check Ow) (fun a s t => heap_release i W a s t Check Ow) Check Ow).
 Qed.
 
 Theorem advancing : forall i G sigma x tau y E pick ev, checking i -> owed i ->
@@ -128,18 +142,27 @@ Definition value_sites := forall i G sigma x, checking i -> owed i ->
   NativeUnrKernelMembers.fit (environment i) -> led i G (sigma,x) ->
   holds_heap i (at_step G x) x -> introduces i (at_step G x) x.
 
-Theorem heap_prefix : value_sites -> forall i G d, checking i -> owed i ->
+Theorem heap_with_boundary : value_sites -> forall i G d, checking i -> owed i ->
   NativeUnrKernelMembers.fit (environment i) -> led i G d ->
-  holds_heap i (at_step G (snd d)) (snd d).
+  holds_heap i (at_step G (snd d)) (snd d) /\ holds_memory (boundary i) (snd d).
 Proof.
-  intros Sites i G d Check Ow Fit Run. induction Run as [sigma|G [sigma x] a e d Run IH Step].
-  - exact (heap_entry _ _ Check Ow).
+  intros Sites i G d Check Ow Fit Run. induction Run as [sigma|G [sigma x] a e d Run [IH Slots] Step].
+  - split; [exact (heap_entry _ _ Check Ow)|exact (boundary_entry _ Check Ow)].
   - pose proof (LedNext i _ _ _ _ _ Run Step) as Next.
     unfold stepping, pace in Step. cbn [snd] in Step.
     destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
     injection Step as <- <-.
-    exact (advancing _ _ _ _ _ _ _ _ _ Check Ow Run Next IH (Sites _ _ _ _ Check Ow Fit Run IH) One).
+    pose proof (Sites _ _ _ _ Check Ow Fit Run IH) as Add.
+    split; [exact (advancing _ _ _ _ _ _ _ _ _ Check Ow Run Next IH Add One)|].
+    exact (preserve_memory _ _ _ _ _ _ _ _ _ _ (fun M b => boundary_write i (at_step G x) b M)
+      (fun s v Bound Old _ => inputs_begin i (leaf_count i) s v Check Ow Bound Old)
+      (fun a s t => inputs_release i (leaf_count i) a s t Check Ow) Check Ow Run Slots Add One).
 Qed.
+
+Theorem heap_prefix : value_sites -> forall i G d, checking i -> owed i ->
+  NativeUnrKernelMembers.fit (environment i) -> led i G d ->
+  holds_heap i (at_step G (snd d)) (snd d).
+Proof. intros V * Check Ow Fit Run. exact (proj1 (heap_with_boundary V _ _ _ Check Ow Fit Run)). Qed.
 
 (* Check the source of a count only at the Load feeding the reserve.
    The continuation, receiver and caller stack here are the actual
@@ -184,3 +207,63 @@ Qed.
 
 Theorem after_heap : value_sites -> client_sites_on_heap -> visible_sizes -> m7 host.
 Proof. intros V A S. exact (after_closures (stays_from_heap V A S)). Qed.
+
+(* The same operand rule handles a client's reads and the exact load
+   that supplies reserve. No parent-visibility premise is needed. *)
+Definition operand_rights i W c :=
+  match c with
+  | Load p _ => visible i p /\ O.readable W p
+  | Peek p _ => O.readable W p
+  | Write _ p _ _ => O.free W p
+  | _ => True
+  end.
+
+Definition client_operands := forall i G sigma c K s, checking i -> owed i ->
+  NativeUnrKernelMembers.fit (environment i) -> led i G (sigma,Running c K s) ->
+  visible_heap i (now G s) (memory s) -> boundary i (memory s) ->
+  accounts (listed G) G -> NativeUnrBufferTags.tagged (listed G) (memory s) ->
+  operand_rights i (now G s) c.
+
+Lemma rights_exclude : forall i G s c p, operand_rights i (now G s) c ->
+  reads_writes c p -> In (root p) (O.objects G) -> False.
+Proof.
+  intros * Rights RW Held. destruct c; try contradiction.
+  - destruct RW as [-> Whole]. exact (proj2 (proj2 Rights) Whole Held).
+  - destruct RW as [-> Whole]. exact (proj2 Rights Whole Held).
+  - cbn [reads_writes] in RW. subst. exact (proj2 Rights Held).
+Qed.
+
+Theorem rights_access : value_sites -> client_operands -> client_access.
+Proof.
+  intros Sites Rights i G sigma c K s p Check Ow Fit Run A T RW Live Done.
+  destruct (heap_with_boundary Sites _ _ _ Check Ow Fit Run) as [Heap Slots].
+  refine (rights_exclude i G s c p (Rights _ _ _ _ _ _ Check Ow Fit Run _ Slots A T) RW (proj1 Live)).
+  destruct c; try contradiction; exact Heap.
+Qed.
+
+Lemma count_at_load : forall i W M q w, visible_heap i W M -> boundary i M ->
+  visible i (NativeCxxValue.member q F_facts) ->
+  fetch M (NativeCxxValue.member q F_facts) = Some w -> fits_count i w.
+Proof.
+  intros * Heap Slots [New|Under] Get.
+  - exact (visible_count i W M q w Heap (or_introl New) Get).
+  - exact (Slots _ _ Under Get (NativeCxxValue.path q) eq_refl).
+Qed.
+
+Theorem rights_space : value_sites -> client_operands -> unlocated_counts.
+Proof.
+  intros Sites Rights i G sigma p k K s q v m xs Check Ow Fit Run A T _ _ _ _ _ _ _.
+  destruct (reserve_last _ _ _ _ _ _ _ Ow Run) as (b & w & read & r & z & At & Read & Count & Eq & _).
+  injection Eq as R Z. apply Nat2Z.inj in Z. subst r z.
+  destruct (heap_with_boundary Sites _ _ _ Check Ow Fit At) as [Heap Slots].
+  pose proof (Rights _ _ _ _ _ _ Check Ow Fit At Heap Slots A T) as Right.
+  exact (count_at_load i (now G s) _ _ _ Heap Slots (proj1 Right) Read m Count).
+Qed.
+
+Theorem stays_operands : value_sites -> client_operands -> stays.
+Proof.
+  intros V A. exact (proj2 stays_unwind (conj (rights_access V A) (rights_space V A))).
+Qed.
+
+Theorem after_operands : value_sites -> client_operands -> m7 host.
+Proof. intros V A. exact (after_closures (stays_operands V A)). Qed.
