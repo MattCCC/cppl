@@ -1,0 +1,19 @@
+From CppL Require NativeUnrSpecialCapability.
+Print Assumptions NativeUnrSpecialCapability.copy_movable
+  NativeUnrSpecialCapability.compatible_members
+  NativeUnrSpecialCapability.compatible_copy
+  NativeUnrSpecialCapability.revision_copied_over
+  NativeUnrSpecialCapability.acceptance_tail
+  NativeUnrSpecialCapability.acceptance_installed
+  NativeUnrSpecialCapability.context_installed
+  NativeUnrSpecialCapability.read_prepared
+  NativeUnrSpecialCapability.context_prepared
+  NativeUnrSpecialCapability.acceptance_needs
+  NativeUnrSpecialCapability.acceptance_prepared
+  NativeUnrSpecialCapability.copy_installed
+  NativeUnrSpecialCapability.old_object
+  NativeUnrSpecialCapability.new_object
+  NativeUnrSpecialCapability.acceptance_assign
+  NativeUnrSpecialCapability.context_in_code
+  NativeUnrSpecialCapability.context_assign
+  NativeUnrSpecialCapability.capability_assign_goal_holds.
