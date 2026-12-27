@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "array_addresses.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
@@ -242,6 +243,10 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     const auto declaration = access->declaration;
     if (!access->dereferenced) {
         return find_local(state, declaration, access->path);
+    }
+    if (scalar_lifetimes && required == Capability::Kind::Readable) {
+        if (const auto element = local_array_element(cursor, state))
+            return element;
     }
     if (scalar_lifetimes && access->path.empty() && clang_getCursorKind(cursor) == CXCursor_UnaryOperator) {
         if (const auto target = bridge::local_scalar_target(state, declaration)) {

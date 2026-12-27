@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "array_addresses.hpp"
 #include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -374,6 +375,8 @@ std::optional<std::size_t> tracked_place(CXCursor cursor, const Locals& locals, 
     if (!access->dereferenced) {
         return find_local(locals, declaration, access->path, &terms);
     }
+    if (const auto element = local_array_element(cursor, locals))
+        return element;
     if (access->path.empty() && clang_getCursorKind(cursor) == CXCursor_UnaryOperator) {
         if (const auto target = bridge::local_scalar_target(locals, declaration))
             return target;

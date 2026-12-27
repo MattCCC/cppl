@@ -78,6 +78,17 @@ int main() {
 CPP
 
 for standard in c++17 c++20 c++23 c++26; do
+    # CONSTRUCT-012, CONSTRUCT-023. Forming a one-past pointer is
+    # valid. A difference counts elements and retains its sign.
+    "$CPPL" "-std=$standard" "$2/array_addresses.cpp" -o "$run/array" \
+        --cppl-trust-report "--cppl-emit-projection=$run/array.ii" > "$run/array.log"
+    grep -Eq '^Function contracts proven: +7$' "$run/array.log"
+    grep -Eq '^Unresolved obligations: +0$' "$run/array.log"
+    grep -Eq '^Assumption-free claims: +7$' "$run/array.log"
+    "$run/array"
+    "$4" "-std=$standard" -x c++-cpp-output "$run/array.ii" -o "$run/array-erased"
+    "$run/array-erased"
+
     # CONTRACTCOMP-012. A retained reference follows its original
     # object, while a value copied at the same call keeps its value.
     "$CPPL" "-std=$standard" "$2/returned_reference.cpp" -o "$run/returned" \

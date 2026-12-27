@@ -1,3 +1,5 @@
+#include "access.hpp"
+#include "array_addresses.hpp"
 #include "collect.hpp"
 #include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
@@ -11,6 +13,7 @@
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
@@ -100,6 +103,106 @@ bool standard_placement(CXCursor creation) {
     return complete && search.found;
 }
 
+struct Position {
+    CXCursor declaration;
+    std::uint32_t index;
+};
+
+std::optional<std::uint32_t> literal_offset(CXCursor value) {
+    if (clang_getCursorKind(strip_parens(value)) != CXCursor_IntegerLiteral)
+        return std::nullopt;
+    return constant_index_of(value);
+}
+
+// A single built-in addition. Preserve the original declaration, even
+// when two different arrays have the same elements and extent.
+std::optional<Position> position_of(CXCursor operand) {
+    auto value = strip_parens(operand);
+    std::uint32_t index = 0;
+    if (clang_getCursorKind(value) == CXCursor_BinaryOperator &&
+        clang_getCursorBinaryOperatorKind(value) == CXBinaryOperator_Add) {
+        const auto parts = children_of(value);
+        if (parts.size() != 2 || clang_getCursorType(value).kind != CXType_Pointer)
+            return std::nullopt;
+        const unsigned base = clang_getCursorType(parts.front()).kind == CXType_Pointer ? 0u : 1u;
+        const auto offset = literal_offset(parts[1u - base]);
+        if (!offset)
+            return std::nullopt;
+        index = *offset;
+        value = strip_parens(parts[base]);
+    }
+    if (clang_getCursorKind(value) != CXCursor_DeclRefExpr)
+        return std::nullopt;
+    const auto declaration = clang_getCursorReferenced(value);
+    if (clang_getCursorKind(declaration) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(declaration) ||
+        clang_Cursor_hasAttrs(declaration))
+        return std::nullopt;
+    return Position{declaration, index};
+}
+
+std::optional<std::uint32_t> extent_of(CXCursor declaration) {
+    const auto type = clang_getCursorType(declaration);
+    if (type.kind != CXType_ConstantArray || !integer(clang_getArrayElementType(type)))
+        return std::nullopt;
+    const auto count = clang_getArraySize(type);
+    if (count < 1 || count > static_cast<long long>(kMaxTrackedLeaves))
+        return std::nullopt;
+    return static_cast<std::uint32_t>(count);
+}
+
+std::optional<Position> array_source(CXCursor declaration) {
+    const auto type = clang_getCursorType(declaration);
+    if (type.kind != CXType_Pointer || clang_isVolatileQualifiedType(type) ||
+        !clang_isConstQualifiedType(clang_getPointeeType(type)))
+        return std::nullopt;
+    const auto from = position_of(clang_Cursor_getVarDeclInitializer(declaration));
+    if (!from)
+        return std::nullopt;
+    const auto extent = extent_of(from->declaration);
+    if (!extent || from->index > *extent ||
+        !clang_equalTypes(clang_getPointeeType(type),
+                          clang_getArrayElementType(clang_getCursorType(from->declaration))))
+        return std::nullopt;
+    return from;
+}
+
+std::optional<std::size_t> element_at(const Locals& state, Position position) {
+    const auto extent = extent_of(position.declaration);
+    if (!extent || position.index >= *extent)
+        return std::nullopt;
+    const auto slot =
+        bridge::find_binding(state, position.declaration, {PlaceStep{PlaceStep::Kind::Element, position.index}});
+    if (!slot || state[*slot].external || !state[*slot].assigned || state[*slot].referent || state[*slot].is_deref())
+        return std::nullopt;
+    return slot;
+}
+
+std::optional<Position> array_base(const Locals& state, CXCursor handle) {
+    const auto slot = bridge::find_binding(state, handle);
+    if (!slot || !state[*slot].referent)
+        return std::nullopt;
+    const auto from = array_source(handle);
+    if (!from || element_at(state, {from->declaration, 0}) != state[*slot].referent)
+        return std::nullopt;
+    return from;
+}
+
+std::optional<CXCursor> null_comparison(CXCursor cursor) {
+    const auto op = clang_getCursorBinaryOperatorKind(cursor);
+    if (op != CXBinaryOperator_EQ && op != CXBinaryOperator_NE)
+        return std::nullopt;
+    const auto parts = children_of(cursor);
+    if (parts.size() != 2)
+        return std::nullopt;
+    const unsigned side = clang_getCursorKind(strip_parens(parts.front())) == CXCursor_CXXNullPtrLiteralExpr ? 1u : 0u;
+    if (clang_getCursorKind(strip_parens(parts[1u - side])) != CXCursor_CXXNullPtrLiteralExpr)
+        return std::nullopt;
+    const auto value = strip_parens(parts[side]);
+    if (clang_getCursorKind(value) != CXCursor_DeclRefExpr || clang_getCursorType(value).kind != CXType_Pointer)
+        return std::nullopt;
+    return clang_getCursorReferenced(value);
+}
+
 // Only direct dereferences read the current allocation or a confined
 // local address. No expression here can store, return or pass an address.
 bool scalar_expression(CXCursor cursor, CXCursor live, CXCursor expired, unsigned depth = 0, bool local = false) {
@@ -114,13 +217,20 @@ bool scalar_expression(CXCursor cursor, CXCursor live, CXCursor expired, unsigne
     }
     if (kind == CXCursor_IntegerLiteral || kind == CXCursor_CXXBoolLiteralExpr || kind == CXCursor_CharacterLiteral)
         return true;
+    if (local && kind == CXCursor_BinaryOperator && null_comparison(cursor))
+        return true;
     if (kind != CXCursor_UnaryOperator && kind != CXCursor_BinaryOperator &&
-        !bridge::enclosed_operand(cursor).has_value())
+        (!local || kind != CXCursor_ConditionalOperator) && !bridge::enclosed_operand(cursor).has_value())
         return false;
     const auto parts = children_of(cursor);
     if (kind == CXCursor_UnaryOperator) {
         switch (clang_getCursorUnaryOperatorKind(cursor)) {
             case CXUnaryOperator_Deref: {
+                if (local && parts.size() == 1) {
+                    if (const auto position = position_of(parts.front());
+                        position && array_source(position->declaration))
+                        return true;
+                }
                 if (parts.size() != 1 || clang_getCursorKind(strip_parens(parts.front())) != CXCursor_DeclRefExpr)
                     return false;
                 const auto handle = clang_getCursorReferenced(strip_parens(parts.front()));
@@ -201,7 +311,12 @@ bool confined_block(const std::vector<CXCursor>& statements, unsigned depth, std
             if (integer(clang_getCursorType(variable))) {
                 if (!scalar(clang_Cursor_getVarDeclInitializer(variable)))
                     return false;
-            } else if (local_source(variable)) {
+            } else if (extent_of(variable)) {
+                const auto init = clang_Cursor_getVarDeclInitializer(variable);
+                if (clang_getCursorKind(init) != CXCursor_InitListExpr ||
+                    !std::ranges::all_of(children_of(init), scalar))
+                    return false;
+            } else if (local_source(variable) || array_source(variable)) {
                 found = true;
             } else {
                 return false;
@@ -353,7 +468,100 @@ std::optional<std::size_t> bridge::local_scalar_target(const Locals& state, CXCu
     return owned_scalar(state, declaration);
 }
 
+std::optional<std::size_t> local_array_element(CXCursor cursor, const Locals& state) {
+    if (clang_getCursorKind(cursor) != CXCursor_UnaryOperator ||
+        clang_getCursorUnaryOperatorKind(cursor) != CXUnaryOperator_Deref)
+        return std::nullopt;
+    const auto parts = children_of(cursor);
+    const auto step = parts.size() == 1 ? position_of(parts.front()) : std::nullopt;
+    if (!step || step->index > kMaxTrackedLeaves)
+        return std::nullopt;
+    const auto base = array_base(state, step->declaration);
+    if (!base)
+        return std::nullopt;
+    return element_at(state, {base->declaration, base->index + step->index});
+}
+
+std::optional<Expr> local_address_observation(CXCursor cursor, const Locals& state) {
+    if (clang_getCursorKind(cursor) != CXCursor_BinaryOperator)
+        return std::nullopt;
+    const auto op = clang_getCursorBinaryOperatorKind(cursor);
+    if (const auto name = null_comparison(cursor); name && array_base(state, *name))
+        return boolean_literal(op == CXBinaryOperator_NE, cursor);
+    const auto parts = children_of(cursor);
+    if (parts.size() != 2 || clang_getCursorType(parts.front()).kind != CXType_Pointer)
+        return std::nullopt;
+    const auto address = [&](CXCursor operand) -> std::optional<Position> {
+        const auto value = strip_parens(operand);
+        if (clang_getCursorKind(value) != CXCursor_UnaryOperator ||
+            clang_getCursorUnaryOperatorKind(value) != CXUnaryOperator_AddrOf)
+            return std::nullopt;
+        const auto args = children_of(value);
+        if (args.size() != 1)
+            return std::nullopt;
+        const auto target = strip_parens(args.front());
+        if (clang_getCursorKind(target) == CXCursor_ArraySubscriptExpr) {
+            const auto pair = children_of(target);
+            if (pair.size() != 2 || clang_getCursorKind(strip_parens(pair.front())) != CXCursor_DeclRefExpr)
+                return std::nullopt;
+            const auto base = position_of(pair.front());
+            const auto index = literal_offset(pair.back());
+            if (!base || !index || !element_at(state, {base->declaration, *index}))
+                return std::nullopt;
+            return Position{base->declaration, *index};
+        }
+        if (clang_getCursorKind(target) != CXCursor_DeclRefExpr)
+            return std::nullopt;
+        const auto local = position_of(target);
+        if (!local || !integer(clang_getCursorType(local->declaration)))
+            return std::nullopt;
+        const auto slot = bridge::find_binding(state, local->declaration);
+        if (!slot || state[*slot].external || state[*slot].referent || !state[*slot].assigned)
+            return std::nullopt;
+        return local;
+    };
+    const auto a = address(parts.front());
+    const auto b = address(parts.back());
+    if (!a || !b)
+        return std::nullopt;
+    const bool same = clang_equalCursors(a->declaration, b->declaration);
+    if (op == CXBinaryOperator_EQ || op == CXBinaryOperator_NE)
+        return boolean_literal((same && a->index == b->index) == (op == CXBinaryOperator_EQ), cursor);
+    if (!same)
+        return std::nullopt;
+    if (op == CXBinaryOperator_Sub) {
+        Expr distance;
+        distance.type = convert_type(clang_getCursorType(cursor));
+        if (!distance.type.is_signed || distance.type.width < 16)
+            return std::nullopt;
+        distance.location = bridge::presumed_location(clang_getCursorLocation(cursor));
+        distance.node = IntLiteral{static_cast<std::int64_t>(a->index) - static_cast<std::int64_t>(b->index)};
+        return distance;
+    }
+    if (op == CXBinaryOperator_LT || op == CXBinaryOperator_LE || op == CXBinaryOperator_GT ||
+        op == CXBinaryOperator_GE)
+        return boolean_literal(op == CXBinaryOperator_LT   ? a->index < b->index
+                               : op == CXBinaryOperator_LE ? a->index <= b->index
+                               : op == CXBinaryOperator_GT ? a->index > b->index
+                                                           : a->index >= b->index,
+                               cursor);
+    return std::nullopt;
+}
+
 std::optional<Expr> BodyLowering::allocate_scalar(CXCursor declaration, const Locals& locals, const Branch& rest) {
+    if (const auto array = array_source(declaration)) {
+        const auto first = element_at(locals, {array->declaration, 0});
+        if (!first)
+            return reject("an array address requires live local storage (SPEC.md DEFINEDBEHAVIOR-007)");
+        Locals state = locals;
+        // The binding identifies the array at element zero. Its displacement
+        // is fixed by the initializer and checked again at every access.
+        state.push_back(Local{.declaration = declaration,
+                              .type = locals[*first].type,
+                              .referent = first,
+                              .spelling = take(clang_getCursorSpelling(declaration))});
+        return rest(state);
+    }
     if (const auto source = local_source(declaration)) {
         const bool copy = clang_getCursorType(*source).kind == CXType_Pointer;
         const auto root = copy ? bridge::local_scalar_target(locals, *source) : bridge::find_binding(locals, *source);

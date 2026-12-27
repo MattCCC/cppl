@@ -592,6 +592,16 @@ for name in changed_handle expired no_value discard_const past volatile_handle c
     grep -Fq "error [unsupported-semantics]: verified function '$name'" "$run/local_addresses.err"
 done
 
+# DEFINEDBEHAVIOR-006 through DEFINEDBEHAVIOR-008. Require a live
+# element for each read and a common array for order and subtraction.
+refuse_fixture array_addresses 'error \[proof-failure\]'
+for name in wrong_index bytes same_value; do
+    grep -Fq "error [proof-failure]: verified function '$name' does not satisfy its contract" "$run/array_addresses.err"
+done
+for name in one_past shifted_past formed_outside changed unrelated ordered no_wrap; do
+    grep -Fq "error [unsupported-semantics]: verified function '$name'" "$run/array_addresses.err"
+done
+
 # A member the representation cannot model leaves a gap in its components, and
 # tracking the object anyway put one member's place under another's number: an
 # access to `s.a` read what `s.b` held, and a claim false at run time was
