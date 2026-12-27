@@ -1433,6 +1433,11 @@ by-value ABI in C++17 and later. Its character grant and bounds checks erase
 erases as well. In ordinary C++ code `valid_range` remains an identifier.
 The runtime calls to `first`, `subspan` and `remove_prefix` are unchanged.
 
+`front()`, `back()` and an owning string's `operator[]` also keep
+their native spelling and return types. The verifier checks the index
+against the current length. A value read at that exact length on an
+owning string observes the zero character (STDMODEL-011, STDMODEL-012).
+
 The models of `std::array`, `std::vector`, `std::basic_string<char>` and
 dynamic-extent `std::span` (`SPEC.md` J.17, RFC 0020) state only what the
 standard guarantees of every conforming library: a length, element places

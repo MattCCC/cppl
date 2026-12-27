@@ -63,8 +63,8 @@ body could do ended the lifetime of an object another name still designated.
 
 ## Non-goals
 
-Iterators, `insert`/`erase`/`resize`/`emplace_back`/`at`/`front`/`back`,
-`std::string_view`, static-extent spans, `subspan`, custom allocators,
+Iterators, `insert`/`erase`/`resize`/`emplace_back`/`at`,
+static-extent spans, custom allocators,
 `std::vector<bool>`, element types other than integers and `bool`, concurrency,
 and verifying any library implementation.
 
@@ -106,6 +106,26 @@ written through the ordinary storage model (§3). Reading one yields the value
 its current version holds; it is never a projection of the container's value.
 
 ## 3. Places
+
+### First and last elements
+
+On a nonempty sequence `front()` selects index zero and `back()`
+selects the current length minus one. Both use the ordinary element
+place and its bound. For an unsigned length of zero, subtraction
+wraps to the maximum size and that index fails the strict bound.
+For a fixed array the two indices follow from its extent. A known
+insertion position can identify the last element only at the same
+generation. A span and its owner share their element places. RFC 0072
+specifies the grants for borrowed views.
+
+Only an owning string supplies a zero character through a value read
+at its current length. A value observation creates no writable place.
+The implementation checks that the index is the length observation
+of the very same live root and version. An unrecognized index still
+owes the strict element bound. A view of the string has no such
+terminator guarantee.
+
+### Storage identity
 
 A `vector` or `string` local, or a container parameter, is one tracked place:
 the **root**, whose versions carry the container's abstract value. Its elements

@@ -1547,6 +1547,8 @@ Normative sources: `STDMODEL-010`–`STDMODEL-029` (SPEC Annex J.17),
 ```text
 a subscript                 owes its index below the length current where the
                             element place is formed
+front() and back()          use the same element places and require nonemptiness
+an owning string end mark   reads as zero at the same root's current length
 a modeled operation         is its trusted summary: precondition owed,
                             postcondition over the length supposed
 an operation that may       gives the storage a new generation; an element

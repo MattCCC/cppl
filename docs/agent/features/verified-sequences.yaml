@@ -68,6 +68,7 @@ rules:
   - STDMODEL-027
   - STDMODEL-028
   - STDMODEL-029
+  - STDMODEL-030
   - STDOBL-018
   - VERIFIED-048
   - VERIFIED-049
@@ -95,12 +96,14 @@ implementation:
     - clang/src/aliasing.cpp
     - clang/src/bridge.cpp
     - clang/src/calls.cpp
+    - clang/src/effect_steps.cpp
     - clang/src/expressions.cpp
     - clang/src/formal.cpp
     - clang/src/formed_places.cpp
     - clang/src/lowering.cpp
     - clang/src/range_for.cpp
     - clang/src/refinements.cpp
+    - clang/src/sequence_index.hpp
     - clang/src/sequence_statements.cpp
     - clang/src/sequences.cpp
     - clang/src/types.cpp
@@ -159,6 +162,7 @@ tests:
     - tests/fixtures/pushed_elements.cpp
     - tests/fixtures/container_views.cpp
     - tests/fixtures/character_views.cpp
+    - tests/fixtures/sequence_ends.cpp
     - tests/fixtures/view_range_lookup.cpp
     - tests/fixtures/view_ranges.cpp
     - tests/fixtures/equivalence/containers.cpp
@@ -179,6 +183,7 @@ tests:
     - tests/fixtures/negative/pushed_elements.cpp
     - tests/fixtures/negative/container_views.cpp
     - tests/fixtures/negative/character_views.cpp
+    - tests/fixtures/negative/sequence_ends.cpp
     - tests/fixtures/negative/view_range_lookup.cpp
     - tests/fixtures/negative/view_ranges.cpp
     - tests/fixtures/negative/view_range_count.cpp
@@ -263,6 +268,8 @@ tests:
 
 required_test_categories:
   - array, vector, string and span subscripts proved in bounds, and refused unguarded
+  - front and back alias the selected elements and require nonempty storage
+  - only an owning string has a readable zero character at its current length
   - a bound proved before a shrinking mutator bounds nothing after it
   - every modeled mutator's length, and pop_back's precondition
   - an element reference and a span used after reallocation, clear, a move, a mutable-reference call, a loop and an unsafe block

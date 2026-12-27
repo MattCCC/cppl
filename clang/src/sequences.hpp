@@ -52,6 +52,22 @@ struct ElementRegion {
 };
 
 std::optional<SequenceCall> sequence_call(CXCursor cursor);
+
+bool selects_endpoint(const SequenceCall& call);
+bool selects_element_place(const SequenceCall& call);
+std::optional<std::uint32_t> array_endpoint(const SequenceCall& call);
+
+struct SequenceSelection {
+    std::vector<PlaceStep> path;
+    Expr index;
+};
+
+std::optional<SequenceSelection> sequence_selection(const SequenceCall& call, CXCursor cursor,
+                                                    const ElementRegion& region, const Expr& length,
+                                                    const Signature& signature, const Locals& locals);
+bool reads_string_terminator(const SequenceCall& call, CXCursor cursor, const Signature& signature,
+                             const Locals& locals);
+
 bool shifts_character_view(CXCursor body, CXCursor parameter);
 
 std::string library_name(source::RepresentationKind family, const std::string& member);

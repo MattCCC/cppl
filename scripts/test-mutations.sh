@@ -813,6 +813,12 @@ view-range-length	compiler/obligations/src/library.cpp	SummaryTerms::compare(ker
 view-range-version	clang/src/sequence_statements.cpp	state[*view].version = version;	state[*view].version = state[*view].version + 0U;	^negative_containers$
 view-range-count	compiler/frontend/src/formal_projection.cpp	if (kind == Kind::ValidRange && !capability_pointer(tokens, begin, end))	if (kind == Kind::ValidRange && begin == end)	^unit_resource_intrinsics_projection_test$
 view-range-lookup	compiler/frontend/src/formal_projection.cpp	return at > begin && (tokens[at - 1].is_punctuator("::")	return at > begin && (tokens[at - 1].is_punctuator(":")	^unit_resource_intrinsics_projection_test$
+sequence-end-first	clang/src/sequences.cpp	return fixed(0);	return fixed(1);	^e2e_containers$
+sequence-end-last	clang/src/sequences.cpp	return fixed(known->count - 1);	return fixed(0);	^e2e_containers$
+sequence-end-array	clang/src/sequences.cpp	return call.name == "front" ? 0U : static_cast<std::uint32_t>(*extent - 1);	return call.name == "back" ? 0U : static_cast<std::uint32_t>(*extent - 1);	^negative_containers$
+sequence-end-object	clang/src/sequences.cpp	return same_term(index, region_length(*region, locals, cursor));	return same_term(index, region_length(*region, locals, cursor)) || region->accessed.has_value();	^negative_containers$
+sequence-end-view	clang/src/sequences.cpp	if (call.family != source::RepresentationKind::String || call.name != "operator[]" || call.arguments.size() != 1)	if ((call.family != source::RepresentationKind::String && call.family != source::RepresentationKind::StringView) || call.name != "operator[]" || call.arguments.size() != 1)	^negative_containers$
+sequence-end-index	clang/src/effect_steps.cpp	if (index_call && invalidated.empty() && indexed_length(*value))	if (index_call && !invalidated.empty() && indexed_length(*value))	^e2e_containers$
 container-element-generation	clang/src/storage_reads.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
 container-result-refinement	clang/src/sequence_statements.cpp	if (!element_type.refinements.empty())	if (false)	^negative_containers$
 container-size-decltype	clang/src/refinements.cpp	clang_getCursorKind(children.front()) == CXCursor_UnaryExpr	true	^negative_containers$

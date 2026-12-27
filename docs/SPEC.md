@@ -10708,7 +10708,9 @@ specialization is refused where verified code uses it, with the condition it fai
 [STDMODEL-011] `std::array<T, N>` keeps the product model of 20.4. In a verified body a local
 or a by-value parameter of that type is `N` element places exactly as `T[N]` is (12.10,
 STORAGE-005): `a[i]` owes `i < N` and names the element place `i` selects, `a.size()` is `N`
-and `a.empty()` is `N == 0`. An element of a `std::array` a reference designates is not modeled
+and `a.empty()` is `N == 0`. For `N > 0`, `front()` and `back()` select the places
+at indices zero and `N - 1`. For `N == 0` both are refused.
+An element of a `std::array` a reference designates is not modeled
 and is refused.
 
 [STDMODEL-012] The abstract value of a `vector`, `string`, `string_view` or `span` is its length, of the
@@ -10718,7 +10720,15 @@ Both `size()` and the `length()` of a string or character view denote the length
 length has these meanings in contracts, invariants and measures as in bodies. Elements are
 storage: `v[i]` denotes an element place of the storage the object owns or views, and every
 such subscript owes `i < v.size()`, against the length of the object subscripted, where the
-place is formed.
+place is formed. In a body, `front()` and `back()` require a nonempty sequence.
+They select the same places as `v[0]` and `v[v.size() - 1]` respectively and
+owe the same bound, access, lifetime and generation checks.
+
+[STDMODEL-030] A value read of an owning `std::string` at its own current length by
+`operator[]` yields the zero character. This rule requires a live string
+and the exact length of that object at the read. It supplies no element
+place for a write, reference or escape. It never applies to a view,
+another container or an index past the terminator.
 
 [STDMODEL-024] The length is the one logical scalar observation of a sequence. Which object owns or which
 view designates a storage, that storage's generation (STDMODEL-015) and whether it is alive
@@ -10754,8 +10764,10 @@ v = w, v = std::move(w)           length' == length(w)
 
 [STDMODEL-023] A summary's precondition is owed where the operation is made, exactly as a
 verified callee's (VERIFIED-013), and its facts hold on the operation's normal return only (33).
-A mutator is modeled only as a statement of its own. Every other member of a modeled sequence is
-refused. A sequence handed to a verified call by value is copied into the parameter under the
+A mutator is modeled only as a statement of its own. The observations and element
+selections of STDMODEL-011 and STDMODEL-012 are also admitted. All remaining
+members are subject to STDMODEL-019. A sequence handed to a verified call
+by value is copied into the parameter under the
 copy summary and is unchanged by the call; one handed by `const` reference is unchanged by it.
 Such a call is modeled where its result initializes a local or is returned. A call made as a
 statement of its own is modeled when no temporary it creates runs a user-provided destructor at
@@ -10860,8 +10872,9 @@ assumption-free. A model is a library-model dependency in the sense of TUBOUND-0
 TUBOUND-006, so a function defined in another translation unit carries the models of its body
 to every claim proven through its recorded contract.
 
-[STDMODEL-019] Iterators, element access other than `operator[]`, and every member of a modeled
-sequence not named in STDMODEL-011 to STDMODEL-017 are refused in a verified body by name. An
+[STDMODEL-019] Iterators and every member of a modeled sequence outside
+STDMODEL-011 to STDMODEL-017, STDMODEL-028 and STDMODEL-029 are refused
+in a verified body by name. An
 operation that is refused is never approximated. A range-based `for` is modeled where its range
 is a modeled sequence or a span the body names directly, or an array whose elements a subscript
 forms places of, and its elements are integers, enumerations or Booleans: as C++ iterates it

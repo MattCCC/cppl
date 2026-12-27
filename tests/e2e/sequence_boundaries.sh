@@ -87,6 +87,35 @@ CPP
 
 # --- Bounds at 0, size(), SIZE_MAX and every length a modeled operation leaves (STDMODEL-011, STDMODEL-012, STDMODEL-013, STDMODEL-021, ARITH-003)
 begin bounds
+
+accepted n_front 1 <<'CPP'
+verified unsigned n_front()
+    ensures (result == result)
+{
+    std::vector<unsigned> v{1u};
+    return v.front();
+}
+
+CPP
+accepted n_back 1 <<'CPP'
+verified unsigned n_back()
+    ensures (result == result)
+{
+    std::vector<unsigned> v{1u};
+    return v.back();
+}
+
+CPP
+accepted n_span_first 1 <<'CPP'
+verified unsigned n_span_first()
+    ensures (result == result)
+{
+    std::vector<unsigned> v{1u, 2u};
+    std::span<unsigned> s(v);
+    return s.front();
+}
+
+CPP
 accepted b_array_param_guarded <<'CPP'
 verified unsigned b_array_param_guarded(std::array<unsigned, 4> a, std::size_t i)
     ensures (result == result)

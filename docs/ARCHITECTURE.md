@@ -3158,6 +3158,13 @@ subrange. A library summary checks the count and computes the resulting
 length. Advancing a character view changes its version so an earlier
 element cannot be matched at the same index (STDMODEL-029).
 
+Endpoint selection shares index construction between place formation and
+lookup. A known last index belongs to the tracked storage generation.
+Otherwise the bridge builds the unsigned length minus one and owes its
+strict bound. A value read at an owning string's own length compares the
+typed observation with the live root and version before returning zero.
+Writes and references still require an element place (STDMODEL-012).
+
 ```text
 bridge        recognizes the specialization by its declaration in the
               standard namespace, lowers a body's use to places, versions and

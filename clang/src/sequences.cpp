@@ -12,6 +12,7 @@
 #include "library_functions.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "sequence_index.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 
@@ -21,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -349,6 +351,86 @@ std::optional<Expr> element_index(const ResolvedAccess& access, const Type& leng
     return literal;
 }
 
+bool selects_endpoint(const SequenceCall& call) {
+    return !call.constructor && call.arguments.empty() && (call.name == "front" || call.name == "back");
+}
+
+bool selects_element_place(const SequenceCall& call) {
+    return !call.constructor && source::is_sequence(call.family) &&
+           ((call.name == "operator[]" && call.arguments.size() == 1) || selects_endpoint(call));
+}
+
+std::optional<std::uint32_t> array_endpoint(const SequenceCall& call) {
+    if (call.family != source::RepresentationKind::StdArray || !selects_endpoint(call))
+        return std::nullopt;
+    const auto extent = element_count(clang_getCursorType(call.object));
+    if (!extent || *extent == 0 || *extent > std::numeric_limits<std::uint32_t>::max())
+        return std::nullopt;
+    return call.name == "front" ? 0U : static_cast<std::uint32_t>(*extent - 1);
+}
+
+// STDMODEL-012. Formation and lookup must use exactly the same path and
+// index. Even an index derived from a known length owes the ordinary bound.
+std::optional<SequenceSelection> sequence_selection(const SequenceCall& call, CXCursor cursor,
+                                                    const ElementRegion& region, const Expr& length,
+                                                    const Signature& signature, const Locals& locals) {
+    if (!selects_endpoint(call)) {
+        const auto access = resolve_access(strip_parens(cursor));
+        if (!access)
+            return std::nullopt;
+        auto index = element_index(*access, length.type, signature, locals);
+        if (!index)
+            return std::nullopt;
+        const auto* observed = indexed_length(*index);
+        if (!observed || !std::holds_alternative<Binary>(index->node) || !same_term(*observed, length))
+            return SequenceSelection{access->path, std::move(*index)};
+    }
+    const auto literal = [&](std::uint32_t position) {
+        Expr value;
+        value.location = length.location;
+        value.type = length.type;
+        value.node = IntLiteral{position};
+        return value;
+    };
+    const auto fixed = [&](std::uint32_t position) {
+        return SequenceSelection{{PlaceStep{PlaceStep::Kind::Element, position, 0}}, literal(position)};
+    };
+    if (call.name == "front")
+        return fixed(0);
+    if (region.root) {
+        const auto& owner = locals[*region.root];
+        if (!owner.sequence)
+            return std::nullopt;
+        const auto& known = owner.sequence->length;
+        if (known && known->version == owner.version && known->count != 0)
+            return fixed(known->count - 1);
+    }
+    // Unsigned subtraction at zero produces the largest index, which
+    // fails the strict element bound just as index zero does for front().
+    Expr last;
+    last.type = length.type;
+    last.location = length.location;
+    last.node = Binary{BinaryOp::Sub, {length, literal(1)}};
+    return SequenceSelection{{PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0}}, std::move(last)};
+}
+
+// This is a value observation only. Writes and reference formation always
+// go through resolve_sequence_element and still owe the strict bound.
+bool reads_string_terminator(const SequenceCall& call, CXCursor cursor, const Signature& signature,
+                             const Locals& locals) {
+    if (call.family != source::RepresentationKind::String || call.name != "operator[]" || call.arguments.size() != 1)
+        return false;
+    const auto observation = sequence_call(strip_parens(call.arguments.front()));
+    if (!observation || observation->family != call.family || !observation->arguments.empty() ||
+        (observation->name != "size" && observation->name != "length"))
+        return false;
+    const auto region = element_region(call.object, locals, signature);
+    if (!region || region->family != call.family)
+        return false;
+    const auto index = build_expression(call.arguments.front(), signature, locals, 0);
+    return same_term(index, region_length(*region, locals, cursor));
+}
+
 // The element place of `region` a subscript at `index` names, if this path has
 // already formed it at the current generation.
 std::optional<std::size_t> find_element(const Locals& locals, const ElementRegion& region,
@@ -519,7 +601,7 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
         if (call.name == "empty" && call.arguments.empty() && resolved.kind == TypeKind::Bool) {
             return literal(extent == 0 ? 1 : 0, resolved);
         }
-        if (call.name == "operator[]" && call.arguments.size() == 1) {
+        if ((call.name == "operator[]" && call.arguments.size() == 1) || selects_endpoint(call)) {
             if (extent == 0)
                 return unsupported_expression(cursor, "a zero-extent std::array has no element (SPEC.md STDMODEL-011)");
             if (const auto access = resolve_access(cursor); signature.clause && access && access->receiver) {
@@ -528,7 +610,7 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
                 // A receiver has one parameter per leaf. Supply these to
                 // the ordinary indexed read and its bound (STDMODEL-011,
                 // CLASS-008). The clause selects the entry or exit state.
-                if (access->symbolic_indices.size() != 1 || access->path.empty() ||
+                if (call.arguments.empty() || access->symbolic_indices.size() != 1 || access->path.empty() ||
                     access->path.back().kind != PlaceStep::Kind::SymbolicElement)
                     return unsupported_expression(cursor, "nested symbolic receiver array selection is not modeled");
                 auto fixed = *access;
@@ -573,7 +655,9 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
                 return unsupported_expression(cursor, "this subscript's array is not a value or storage this body "
                                                       "models");
             }
-            if (const auto index = constant_index_of(call.arguments.front())) {
+            const auto index =
+                selects_endpoint(call) ? array_endpoint(call) : constant_index_of(call.arguments.front());
+            if (index) {
                 if (*index >= subject.type.projections.size()) {
                     return unsupported_expression(cursor,
                                                   "proof array index must be a constant within the resolved extent");
@@ -584,6 +668,8 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
                 projected.node = Projection{*index, {std::move(subject)}};
                 return projected;
             }
+            if (call.arguments.empty())
+                return unsupported_expression(cursor, "the array endpoint has no resolved position (STDMODEL-011)");
             return element_observation(std::move(subject), call.arguments.front(), signature, locals, depth, cursor);
         }
         return unsupported_expression(cursor, "'" + qualified +
@@ -646,21 +732,18 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
         empty.node = Binary{BinaryOp::Equal, {std::move(observed), literal(0, size)}};
         return empty;
     }
-    if (call.name == "operator[]" && call.arguments.size() == 1) {
+    if (selects_element_place(call)) {
+        if (reads_string_terminator(call, cursor, signature, locals))
+            return literal(0, resolved);
         auto region = element_region(call.object, locals, signature);
         if (!region) {
             return unsupported_expression(cursor, region.error());
         }
-        const auto access = resolve_access(cursor);
-        const Type size = region_length(*region, locals, cursor).type;
-        if (!access) {
+        const auto bound = region_length(*region, locals, cursor);
+        const auto selection = sequence_selection(call, cursor, *region, bound, signature, locals);
+        if (!selection)
             return unsupported_expression(cursor, "this subscript's index could not be resolved");
-        }
-        const std::optional<Expr> index = element_index(*access, size, signature, locals);
-        if (!index) {
-            return unsupported_expression(cursor, "this subscript's index could not be resolved");
-        }
-        if (const auto element = find_element(locals, *region, access->path, *index)) {
+        if (const auto element = find_element(locals, *region, selection->path, selection->index)) {
             return read_place(locals, *element, cursor);
         }
         return unsupported_expression(cursor, "this element access is not one the statement holding it formed");

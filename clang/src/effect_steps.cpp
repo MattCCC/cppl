@@ -7,6 +7,7 @@
 #include "nested_effects.hpp"
 #include "operand_orders.hpp"
 #include "places.hpp"
+#include "sequence_index.hpp"
 #include "statements.hpp"
 #include "unsafe.hpp"
 
@@ -218,6 +219,8 @@ std::optional<Expr> BodyLowering::lower_effects_from(const SideEffects& effects,
         const bool index_call = event.kind == EffectEvent::Kind::Index;
         const bool member_call = event.kind == EffectEvent::Kind::Member;
         const auto* call = std::get_if<Call>(&value->node);
+        if (index_call && invalidated.empty() && indexed_length(*value))
+            return yielding(state, std::move(*value));
         if (!index_call && !member_call && invalidated.empty() && (!call || call->effects.empty())) {
             return yielding(state, std::move(*value));
         }

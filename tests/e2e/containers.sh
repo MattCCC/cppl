@@ -279,6 +279,23 @@ character_views() {
     "$out.erased"
 }
 
+# SPEC: STDMODEL-011, STDMODEL-012, STDMODEL-015, STDMODEL-016, STDMODEL-030
+sequence_ends() {
+    local standard="$1" out="$run/ends-$1"
+    "$CPPL" "-std=$standard" "$FIXTURES/sequence_ends.cpp" --cppl-trust-report \
+        "--cppl-emit-projection=$out.cpp" -o "$out" > "$out.report"
+    grep -Eq '^Function contracts proven: +11$' "$out.report"
+    grep -Eq '^Library-model-dependent claims: +11$' "$out.report"
+    grep -Eq '^Assumption-free claims: +0$' "$out.report"
+    grep -Eq '^Unresolved obligations: +0$' "$out.report"
+    grep -Fq 'v.front() = 7u' "$out.cpp"
+    grep -Fq 's.back() = 42u' "$out.cpp"
+    grep -Fq 'return s[s.size()]' "$out.cpp"
+    "$out"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$out.cpp" -o "$out.erased"
+    "$out.erased"
+}
+
 # SPEC: WORD-001, VERIFIED-049. Qualified calls retain C++ lookup.
 view_range_lookup() {
     local standard="$1" out="$run/lookup-$1"
@@ -328,6 +345,7 @@ done
 case_run main_program
 case_run crossings
 for standard in c++20 c++23 c++26; do
+    case_run sequence_ends "$standard"
     case_run view_range_lookup "$standard"
     case_run view_ranges "$standard"
     case_run equivalence_in "$standard"

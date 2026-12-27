@@ -639,8 +639,7 @@ std::optional<std::size_t> BodyLowering::find_symbolic(const Locals& locals, CXC
 std::optional<std::size_t> BodyLowering::resolve_sequence_element(CXCursor cursor, Locals& state,
                                                                   Capability::Kind required) {
     const std::optional<SequenceCall> call = sequence_call(strip_parens(cursor));
-    if (!call || call->constructor || call->name != "operator[]" || call->arguments.size() != 1 ||
-        !source::is_sequence(call->family)) {
+    if (!call || !selects_element_place(*call)) {
         return reject("this subscript does not name a modeled container element");
     }
     auto region = element_region(call->object, state, signature);
@@ -651,13 +650,11 @@ std::optional<std::size_t> BodyLowering::resolve_sequence_element(CXCursor curso
     if (!element_capability(state, *region, required)) {
         return std::nullopt;
     }
-    const auto access = resolve_access(strip_parens(cursor));
     Expr length = region_length(*region, state, cursor);
-    std::optional<Expr> index = access ? element_index(*access, length.type, signature, state) : std::nullopt;
-    if (!index) {
+    auto selection = sequence_selection(*call, cursor, *region, length, signature, state);
+    if (!selection)
         return reject("this subscript's index could not be resolved");
-    }
-    return sequence_element_at(state, *region, access->path, std::move(*index), std::move(length),
+    return sequence_element_at(state, *region, selection->path, std::move(selection->index), std::move(length),
                                take(clang_getCursorSpelling(clang_getCursorReferenced(strip_parens(call->object)))) +
                                    "[...]");
 }
@@ -734,10 +731,10 @@ bool BodyLowering::materialize_indices(CXCursor target, Locals& state) {
     });
 }
 
-// Whether `cursor` is a subscript of a vector, a string or a span.
+// A subscript or endpoint of a sequence with a dynamic length.
 bool BodyLowering::is_sequence_subscript(CXCursor cursor) {
     const std::optional<SequenceCall> call = sequence_call(strip_parens(cursor));
-    return call && !call->constructor && call->name == "operator[]" && source::is_sequence(call->family);
+    return call && selects_element_place(*call);
 }
 
 // Form the place of every dereference an expression reads, so the read
@@ -862,6 +859,10 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
         if (subscript && !subscript->arguments.empty() &&
             !materialize_derefs(subscript->arguments.front(), state, depth + 1)) {
             return false;
+        }
+        if (subscript && reads_string_terminator(*subscript, cursor, signature, state)) {
+            library_models.insert(subscript->family);
+            return true;
         }
         return resolve_sequence_element(cursor, state, Capability::Kind::Readable).has_value();
     }

@@ -1067,20 +1067,20 @@ verified unsigned n_at()
 }
 
 CPP
-refused n_front "'std::vector::front' is not a modeled operation of std::vector" <<'CPP'
-verified unsigned n_front()
+refused n_front_empty "law 'n_front_empty element index' is not proven" <<'CPP'
+verified unsigned n_front_empty()
     ensures (result == result)
 {
-    std::vector<unsigned> v{1u};
+    std::vector<unsigned> v;
     return v.front();
 }
 
 CPP
-refused n_back "'std::vector::back' is not a modeled operation of std::vector" <<'CPP'
-verified unsigned n_back()
+refused n_back_empty "law 'n_back_empty element index' is not proven" <<'CPP'
+verified unsigned n_back_empty()
     ensures (result == result)
 {
-    std::vector<unsigned> v{1u};
+    std::vector<unsigned> v;
     return v.back();
 }
 
@@ -1344,11 +1344,11 @@ verified unsigned n_span_subspan()
 }
 
 CPP
-refused n_span_first "'std::span::front' is not a modeled operation of std::span" <<'CPP'
-verified unsigned n_span_first()
+refused n_span_first_empty "law 'n_span_first_empty element index' is not proven" <<'CPP'
+verified unsigned n_span_first_empty()
     ensures (result == result)
 {
-    std::vector<unsigned> v{1u, 2u};
+    std::vector<unsigned> v;
     std::span<unsigned> s(v);
     return s.front();
 }

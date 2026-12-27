@@ -206,6 +206,7 @@ covered	bit_operations_adversarial.cpp	negative/bits_adv_top_width.cpp	negative/
 covered	shift_modes.cpp	negative/bits_wrong_floor.cpp	negative/bit_operations.sh	-	-
 covered	character_types.cpp	negative/chars_narrowed.cpp	negative/character_types.sh	-	-
 covered	character_views.cpp	negative/character_views.cpp	negative/containers.sh	-	-
+covered	sequence_ends.cpp	negative/sequence_ends.cpp	negative/containers.sh	-	-
 covered	view_ranges.cpp	negative/view_ranges.cpp	negative/containers.sh	-	-
 covered	view_range_lookup.cpp	negative/view_range_lookup.cpp	negative/containers.sh	-	-
 covered	enum_casts.cpp	negative/enum_cast_wrong.cpp	negative/enum_casts.sh	-	-

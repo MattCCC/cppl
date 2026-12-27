@@ -683,10 +683,15 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
                 continue;
             }
             const std::optional<SequenceCall> call = sequence_call(cursor);
-            if (!call || call->constructor || call->name != "operator[]" || call->arguments.size() != 1) {
+            if (!call || call->constructor)
                 return std::nullopt;
-            }
-            element(call->arguments.front(), element_count(clang_getCursorType(call->object)));
+            const auto extent = element_count(clang_getCursorType(call->object));
+            if (const auto endpoint = array_endpoint(*call))
+                step(PlaceStep{PlaceStep::Kind::Element, *endpoint, 0}, extent);
+            else if (call->name == "operator[]" && call->arguments.size() == 1)
+                element(call->arguments.front(), extent);
+            else
+                return std::nullopt;
             library_array = library_array || call->family == source::RepresentationKind::StdArray;
             cursor = strip_parens(call->object);
             continue;
@@ -771,13 +776,14 @@ std::optional<CallAccess> call_access(CXCursor cursor) {
         if (kind == CXCursor_CallExpr) {
             const std::optional<SequenceCall> element = sequence_call(cursor);
             if (!element || element->constructor || element->family != source::RepresentationKind::StdArray ||
-                element->name != "operator[]") {
+                (element->name != "operator[]" && !selects_endpoint(*element))) {
                 std::ranges::reverse(access.path);
                 access.call = cursor;
                 return access;
             }
-            const std::optional<std::uint32_t> index =
-                element->arguments.size() == 1 ? constant_index_of(element->arguments.front()) : std::nullopt;
+            const std::optional<std::uint32_t> index = element->arguments.size() == 1
+                                                           ? constant_index_of(element->arguments.front())
+                                                           : array_endpoint(*element);
             if (!index || access.through_pointer) {
                 return std::nullopt;
             }

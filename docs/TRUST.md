@@ -3605,6 +3605,14 @@ omit an embedded bound. The verification semantics advances to
 
 **[TCB-LIB-009]** The capability a contract states over a span or pointer parameter includes, as a precondition the caller owes, that the storage it designates is not element storage of a sequence the function reaches by value or by mutable reference (`SPEC.md` STDMODEL-016). A verified caller discharges it structurally at the call; an unverified caller is trusted to meet it, as it is trusted to meet every other precondition. Reading an `expects` clause that conjoins capabilities with predicates apart, the capabilities on their channel and the predicates as preconditions, is correspondence TCB (`split_conjunction` in `clang/src/formal.cpp`, `elaborate_contract` in `compiler/elaboration/src/elaborate_contracts.cpp`); every other clause that conjoins them is refused whole.
 
+The library observations in TCB-LIB-007 include the identity of
+`front()` with element zero and `back()` with the last element on a
+nonempty sequence. The bridge checks constant extents and the kernel
+checks dynamic bounds. For an owning string the model relies on the
+library guarantee that reading the character at the current length
+gives zero. The bridge checks the root and version and never derives
+a writable or escapable place from that observation (STDMODEL-012).
+
 A by-value `std::string_view` follows the same correspondence boundary.
 The model relies on standard size and character observations, with a
 separate model identity in the report. The caller must supply live,

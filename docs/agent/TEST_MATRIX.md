@@ -913,6 +913,11 @@ call, trust classification and erasure in all four standards. The companion
 wrong view of equal length, end index, revoked grant, write permission,
 explicit count and nonstandard traits (STDOBL-018, STDMODEL-028).
 
+The `sequence_ends.cpp` pair checks endpoint reads, writes and aliases,
+the empty case, invalidation on growth, the current owning string's end
+mark, and refusal of a write, reference, different length or view at the
+end (STDMODEL-011, STDMODEL-012).
+
 The `view_range_lookup.cpp` pair checks a qualified pure function,
 unqualified capability syntax and ordinary calls after erasure (WORD-020).
 

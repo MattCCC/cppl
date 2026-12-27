@@ -67,6 +67,21 @@ case_run refuse character_views \
     "verified function 'unsupported_member'" "a non-owning character view" \
     "only std::string_view with standard character traits is modeled"
 
+# SPEC: STDMODEL-011, STDMODEL-012, STDMODEL-015, STDMODEL-016, STDMODEL-030
+case_run refuse sequence_ends \
+    "law 'no_last element index' is not proven" "law 'no_first element index' is not proven" \
+    "verified function 'no_element'" "a zero-extent std::array has no element" \
+    "verified function 'stale'" "'first' refers to an element of 'v'" \
+    "return path 'one_element path 1' does not satisfy its contract" \
+    "verified function 'changed_array' does not satisfy its contract" \
+    "return path 'nonzero path 1' does not satisfy its contract" \
+    "law 'beyond element index' is not proven" "law 'other element index' is not proven" \
+    "law 'view_end element index' is not proven" "law 'overwrite element index' is not proven" \
+    "law 'by_reference element index' is not proven" \
+    "verified function 'uninitialized'" "reading an element of 's' requires 'readable(s)'" \
+    "verified function 'missing_write'" "writing an element of 's' requires 'writable(s)'" \
+    "law 'empty_span element index' is not proven"
+
 # SPEC: WORD-001, VERIFIED-049
 case_run refuse view_range_lookup \
     "verified function 'wrong' does not satisfy its contract" \
