@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferAccessIntroductions.
+Print Assumptions NativeUnrBufferAccessIntroductions.ordinary_prefix
+  NativeUnrBufferAccessIntroductions.guard_tail
+  NativeUnrBufferAccessIntroductions.introduction_step.

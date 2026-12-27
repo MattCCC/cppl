@@ -330,6 +330,34 @@ Proof.
       intros u GetU. cbn [read_operand] in GetU. rewrite Fetch in GetU. now injection GetU as <-.
 Qed.
 
+Local Abbreviation run_in :=
+  (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables
+    NativeUnrRun.kernel_marks check_scope).
+Theorem guarded_push_in : forall kind cur env deep fn args tail K k ret, known env -> catch K ->
+  safe K (L.then_
+    (run_in kind cur env (SBlock (SReturn (Some (ECall fn args)))) (fun _ => L.done CNext))
+    (run_in kind cur env (SSeq (SExpr (push_checked deep)) tail) k) ret) ->
+  (forall p r s, handle i z p -> gives r -> safe_operand r ->
+    (forall v, read_operand (memory s) r v -> payload v) ->
+    excludes i a n (Running (Invoke (method_number deep) [RLoc p;r]
+      (fun _ => run_in kind cur env tail k ret)) K s)) ->
+  safe K (run_in kind cur env (guarded_statements deep (ECall fn args) tail) k ret).
+Proof.
+  intros * Locals Catch Reject Next s.
+  assert (Safe : at_heap (memory s) K
+    (evaluated check_scope env (rejected deep) (fun r => Text.truth (casts kernel_tables) r
+      (fun bad => L.then_
+        (if bad then run_in kind cur env (SBlock (SReturn (Some (ECall fn args)))) (fun _ => L.done CNext)
+         else L.done CNext)
+        (run_in kind cur env (SSeq (SExpr (push_checked deep)) tail) k) ret)))).
+  { apply accepted_projection; [exact Catch|exact (readable_locals _ _ Locals)|intros t _; apply Reject|].
+    intros b q v Bound Select _ Fetch Tree.
+    eapply selected_push; [exact Catch|exact Locals|exact Bound|exact Select|exact Fetch|exact Tree|].
+    intros p r Held Good Shape All t Mem. apply Next; [exact Held|exact Good|exact Shape|].
+    rewrite Mem. exact All. }
+  exact (Safe s eq_refl).
+Qed.
+
 Theorem guarded_push : forall env deep fn args tail K k ret, known env -> catch K ->
   safe K (evaluated check_scope env (ECall fn args)
     (fun r => Text.finish kernel_layout Selection.source_kind r ret)) ->
@@ -338,20 +366,6 @@ Theorem guarded_push : forall env deep fn args tail K k ret, known env -> catch 
     excludes i a n (Running (Invoke (method_number deep) [RLoc p;r]
       (fun _ => run env tail k ret)) K s)) ->
   safe K (run env (guarded_statements deep (ECall fn args) tail) k ret).
-Proof.
-  intros * Locals Catch Reject Next s.
-  assert (Safe : at_heap (memory s) K
-    (evaluated check_scope env (rejected deep) (fun r => Text.truth (casts kernel_tables) r
-      (fun bad => L.then_
-        (if bad then run env (SBlock (SReturn (Some (ECall fn args)))) (fun _ => L.done CNext)
-         else L.done CNext)
-        (run env (SSeq (SExpr (push_checked deep)) tail) k) ret)))).
-  { apply accepted_projection; [exact Catch|exact (readable_locals _ _ Locals)|intros t _; apply Reject|].
-    intros b q v Bound Select _ Fetch Tree.
-    eapply selected_push; [exact Catch|exact Locals|exact Bound|exact Select|exact Fetch|exact Tree|].
-    intros p r Held Good Shape All t Mem. apply Next; [exact Held|exact Good|exact Shape|].
-    rewrite Mem. exact All. }
-  exact (Safe s eq_refl).
-Qed.
+Proof. exact (guarded_push_in Selection.source_kind None). Qed.
 
 End Statements.

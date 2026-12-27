@@ -16,4 +16,5 @@ Print Assumptions NativeUnrBufferAccessPayloadGuards.heap_choose
   NativeUnrBufferAccessPayloadGuards.introduction_sites
   NativeUnrBufferAccessPayloadGuards.readable_locals
   NativeUnrBufferAccessPayloadGuards.selected_push
+  NativeUnrBufferAccessPayloadGuards.guarded_push_in
   NativeUnrBufferAccessPayloadGuards.guarded_push.
