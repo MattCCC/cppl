@@ -298,6 +298,10 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // A view cannot be returned: it would outlive every storage this body could
     // have formed it over, or designate caller storage no contract says stays
     // valid (SPEC.md STDMODEL-015, RFC 0020 §5).
+    if (executable_state && function.result.representation.kind == source::RepresentationKind::StringView) {
+        function.body_rejection = "returning a string_view requires evidence of the backing lifetime (STDOBL-018)";
+        return;
+    }
     if (executable_state && function.result.representation.kind == source::RepresentationKind::Span) {
         function.body_rejection = "it returns a span, and a view is not returned: it could outlive the storage it "
                                   "views (SPEC.md STDMODEL-015)";
@@ -401,9 +405,11 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                 return;
             }
             lowering.library_models.insert(parameter.type.representation.kind);
-            if (parameter.type.representation.kind == source::RepresentationKind::Span) {
+            if (source::is_sequence_view(parameter.type.representation.kind)) {
                 if (parameter.passing != source::ParameterPassing::Value) {
-                    function.body_rejection = "span parameter '" + name + "' is modeled only by value";
+                    const std::string view =
+                        parameter.type.representation.kind == source::RepresentationKind::Span ? "span" : "string_view";
+                    function.body_rejection = view + " parameter '" + name + "' is modeled only by value";
                     return;
                 }
                 continue;

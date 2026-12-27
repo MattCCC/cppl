@@ -186,7 +186,7 @@ bool selects_viewed_element(CXCursor expression) {
             if (call->constructor || call->name != "operator[]") {
                 return false;
             }
-            if (call->family == source::RepresentationKind::Span) {
+            if (source::is_sequence_view(call->family)) {
                 return true;
             }
             expression = call->object;

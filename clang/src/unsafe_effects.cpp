@@ -242,7 +242,7 @@ bool lends_elements(CXCursor argument, bool by_reference, std::unordered_set<uns
         const CXCursorKind kind = clang_getCursorKind(argument);
         const CXType type = clang_getCanonicalType(clang_getCursorType(argument));
         if (const std::optional<SequenceCall> call = sequence_call(argument)) {
-            const bool view = call->family == source::RepresentationKind::Span;
+            const bool view = source::is_sequence_view(call->family);
             if ((!view && !owns_elements(call->family)) || (call->constructor && (!view || call->arguments.empty()))) {
                 break;
             }
@@ -265,7 +265,7 @@ bool lends_elements(CXCursor argument, bool by_reference, std::unordered_set<uns
         const source::RepresentationKind named = library_kind(clang_getTypeDeclaration(type));
         const CXTypeKind declared = clang_getCanonicalType(clang_getCursorType(declaration)).kind;
         const bool reference = declared == CXType_LValueReference || declared == CXType_RValueReference;
-        const bool view = named == source::RepresentationKind::Span && (elements || !by_reference);
+        const bool view = source::is_sequence_view(named) && (elements || !by_reference);
         if (view || (elements && !reference && owns_elements(named))) {
             lent.insert(clang_hashCursor(declaration));
         }

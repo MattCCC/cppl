@@ -3149,7 +3149,10 @@ library implementation satisfies that model. That correspondence belongs to
 
 The first models, `std::array`, `std::vector`, `std::basic_string<char>` and
 dynamic-extent `std::span` (`SPEC.md` J.17, RFC 0020), live in the stages the
-rest of verified code already uses; nothing about them enters the kernel.
+rest of verified code already uses. RFC 0072 adds a distinct StringView identity
+to the same path. A character read uses the view parameter's storage grant
+and a separate kernel bound. The interface reader preserves the library
+identity across calls.
 
 ```text
 bridge        recognizes the specialization by its declaration in the

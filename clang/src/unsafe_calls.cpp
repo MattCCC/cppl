@@ -213,7 +213,7 @@ std::optional<std::string> ended_capability(const Signature& signature, const Lo
             handed = &lent->arguments.front();
         }
         const auto* named = std::get_if<ParameterRef>(&handed->node);
-        if (named != nullptr && (kind == K::Pointer || kind == K::Span) &&
+        if (named != nullptr && (kind == K::Pointer || source::is_sequence_view(kind)) &&
             signature.unsafe_effects->owes_capability(callee, static_cast<std::uint32_t>(position),
                                                       signature.verified)) {
             return "calling '" + call.callee_name + "' requires the memory capability its contract states of '" +

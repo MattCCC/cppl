@@ -121,9 +121,10 @@ v::Module specimen() {
 CPPL_TEST(vir_archive_preserves_integer_library_models) {
     using Kind = s::RepresentationKind;
     v::Module module;
+    // SPEC: STDMODEL-018, STDOBL-018. A view keeps its own model identity.
     auto& models = module.functions.emplace_back().library_models;
     models = {Kind::RotateLeft, Kind::RotateRight, Kind::ByteSwap, Kind::BitCeil,
-              Kind::Gcd,        Kind::Exchange,    Kind::Swap};
+              Kind::Gcd,        Kind::Exchange,    Kind::Swap,     Kind::StringView};
     const auto restored = round_trip(module);
     CPPL_CHECK_EQ(restored.functions.at(0).library_models, models);
     auto& calls = module.functions.front().object_premises;

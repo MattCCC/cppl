@@ -3494,7 +3494,9 @@ object.
 
 [VERIFIED-048] A capability without a count covers what its subject designates: a pointer's
 `readable(p)` covers one element, and a span's `readable(s)` covers the view's own
-elements, none for an empty one (STDMODEL-016). The same holds for `writable`.
+elements, none for an empty one (STDMODEL-016). The same holds for `writable`
+where the access path permits writing. A `std::string_view` admits only
+`readable(v)`, covering exactly its character range.
 
 `writable(p, n)` means that the corresponding range may be written by the modeled
 operation with valid lifetime, provenance, bounds, alignment and access rights.
@@ -10678,9 +10680,10 @@ header defines or specializes in namespace `std`, and of no function that one of
 ## J.17 The verified sequence subset
 
 [STDMODEL-010] This section states what verified code may do with `std::array`, `std::vector`,
-`std::basic_string<char>` and `std::span`, and how storage those types own or view is kept from
-outliving the facts about it (RFC 0020). A type is a modeled sequence only by its resolved identity: a specialization of
-the class template `array`, `vector`, `basic_string` or `span` declared in namespace `std`,
+`std::basic_string<char>`, `std::string_view` and `std::span`, and how storage those types own
+or view is tracked (RFC 0020 and RFC 0072). A character view MUST specialize
+`std::basic_string_view<char, std::char_traits<char>>`. A modeled sequence is identified
+by its specialization of `array`, `vector`, `basic_string`, `basic_string_view` or `span` in `std`,
 inline namespaces transparent, after alias expansion and substitution. A `vector` MUST use
 `std::allocator` of its element type and MUST NOT be `std::vector<bool>`; a `basic_string` MUST
 be `std::basic_string<char, std::char_traits<char>, std::allocator<char>>`; a `span` MUST have
@@ -10693,9 +10696,10 @@ STORAGE-005): `a[i]` owes `i < N` and names the element place `i` selects, `a.si
 and `a.empty()` is `N == 0`. An element of a `std::array` a reference designates is not modeled
 and is refused.
 
-[STDMODEL-012] The abstract value of a `vector`, `string` or `span` is its length, of the
+[STDMODEL-012] The abstract value of a `vector`, `string`, `string_view` or `span` is its length, of the
 container's `size_type`, and nothing else: not its capacity, its data pointer or its elements.
-`size()`, and `length()` of a string, denote the length; `empty()` denotes `size() == 0`. The
+Both `size()` and the `length()` of a string or character view denote the length.
+`empty()` denotes `size() == 0`. The
 length has these meanings in contracts, invariants and measures as in bodies. Elements are
 storage: `v[i]` denotes an element place of the storage the object owns or views, and every
 such subscript owes `i < v.size()`, against the length of the object subscripted, where the
@@ -10769,7 +10773,16 @@ scope, which STDMODEL-014 enforces by forming a span only from a whole sequence 
 tracks, never returning, assigning or storing one, and refusing a verified function whose
 result is a span.
 
-[STDMODEL-016] A span parameter states a region of caller storage and nothing about its
+[STDMODEL-016] A by-value `std::string_view` parameter designates caller storage.
+A read MUST establish `readable(v)` over the live initialized characters for the call
+and the strict bound of STDMODEL-012. There is no terminator at the length guaranteed
+by the view. A verified caller forwarding a view MUST supply the grant for that very
+view, still in force. Its length or another view's grant cannot supply it. The grant
+takes no count. A writable grant, local construction and escape by return are refused.
+Observing size alone requires no character access. The same lifetime, disjointness
+and revocation rules as for a read-only span apply.
+
+A span parameter states a region of caller storage and nothing about its
 validity. Reading one of its elements requires `readable(s)`, and writing one `writable(s)`,
 in the function's `expects` clause; neither takes a count, since the span states its extent:
 the capability covers the view's own elements, none for an empty one.

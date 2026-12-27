@@ -1508,6 +1508,11 @@ Manifest: `features/standard-library.yaml`
 
 Manifest: `features/verified-sequences.yaml`
 
+For STDOBL-018, `clang/src/formal.cpp` checks the character view's read
+permission and `clang/src/formed_places.cpp` requires it on each access.
+`compiler/obligations/src/contracts_evaluation.cpp` checks the forwarded
+parameter identity. The interface and VIR archive retain the StringView model.
+
 Normative sources: `STDMODEL-010`–`STDMODEL-027` (SPEC Annex J.17),
 `STDMODEL-002`, `STDMODEL-006`, `STDMODEL-007` (Annex J.2, J.7, J.8),
 `STORAGE-008`; `TRUST.md` §28.1; `ARCHITECTURE.md` §66.1; `COMPATIBILITY.md`

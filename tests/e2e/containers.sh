@@ -264,8 +264,24 @@ sequence_results() {
     "$out.erased"
 }
 
+# SPEC: STDOBL-018, STDMODEL-016, STDMODEL-018, ERASE-002
+character_views() {
+    local standard="$1" out="$run/characters-$1"
+    "$CPPL" "-std=$standard" "$FIXTURES/character_views.cpp" --cppl-trust-report \
+        "--cppl-emit-projection=$out.cpp" -o "$out" > "$out.report"
+    grep -Eq '^Function contracts proven: +4$' "$out.report"
+    grep -Eq '^Library-model-dependent claims: +4$' "$out.report"
+    grep -Eq '^Assumption-free claims: +0$' "$out.report"
+    grep -Fq 'rests on the std::basic_string_view<char> model' "$out.report"
+    grep -Fq 'return text[i]' "$out.cpp"
+    "$out"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$out.cpp" -o "$out.erased"
+    "$out.erased"
+}
+
 cases_begin "$run/cases"
 for mode in c++17 c++20 c++23 c++26; do
+    case_run character_views "$mode"
     case_run empty_arrays "$mode"
     case_run member_arrays "$mode"
     case_run sequence_results "$mode" container_results 6

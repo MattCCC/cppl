@@ -94,6 +94,7 @@ std::vector<Observation> spellings_of(const vir::Type& type) {
             case Kind::Vector:
             case Kind::String:
             case Kind::Span:
+            case Kind::StringView:
                 observation.after = ".size()";
                 break;
             case Kind::Optional:

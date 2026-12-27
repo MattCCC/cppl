@@ -58,9 +58,9 @@ std::optional<BodyLowering::HandedStorage> BodyLowering::handed_storage(CXCursor
         stripped = strip_parens(bridge::cast_operand(stripped).value_or(stripped));
     }
     if (const std::optional<SequenceCall> call = sequence_call(stripped)) {
-        if (call->constructor && call->family == source::RepresentationKind::Span && call->arguments.size() == 1) {
+        if (call->constructor && source::is_sequence_view(call->family) && call->arguments.size() == 1) {
             if (const std::optional<std::size_t> root = owning_root(call->arguments.front(), state)) {
-                return HandedStorage{root, std::nullopt, source::RepresentationKind::Span};
+                return HandedStorage{root, std::nullopt, call->family};
             }
             // A span passed by value is a copy of a span local or
             // parameter, and hands on the storage that one designates.
@@ -85,10 +85,10 @@ std::optional<BodyLowering::HandedStorage> BodyLowering::handed_storage(CXCursor
         return HandedStorage{held->views.value_or(storage), std::nullopt, held->kind};
     }
     const Type type = convert_type(clang_getCursorType(declaration));
-    if (type.representation.kind == source::RepresentationKind::Span &&
-        std::ranges::any_of(parameters,
-                            [&](CXCursor candidate) { return clang_equalCursors(candidate, declaration); })) {
-        return HandedStorage{std::nullopt, declaration, source::RepresentationKind::Span};
+    if (source::is_sequence_view(type.representation.kind) && std::ranges::any_of(parameters, [&](CXCursor candidate) {
+            return clang_equalCursors(candidate, declaration);
+        })) {
+        return HandedStorage{std::nullopt, declaration, type.representation.kind};
     }
     return std::nullopt;
 }
@@ -125,7 +125,7 @@ std::optional<std::string> BodyLowering::view_arguments(CXCursor call, const std
         const CXCursor argument = call_argument(call, callee, static_cast<unsigned>(index));
         const CXType written = clang_getCanonicalType(clang_getCursorType(formals[index]));
         const Type formal = convert_type(written);
-        const bool span = formal.representation.kind == source::RepresentationKind::Span;
+        const bool span = source::is_sequence_view(formal.representation.kind);
         const bool pointer = written.kind == CXType_Pointer;
         if (!span && !pointer) {
             continue;
@@ -139,7 +139,8 @@ std::optional<std::string> BodyLowering::view_arguments(CXCursor call, const std
         // non-const elements, or a pointer to non-const, or to elements with
         // a `mutable` member.
         const CXType element = span ? clang_Type_getTemplateArgumentAsType(written, 0) : clang_getPointeeType(written);
-        const bool writes = grants_write(element);
+        const bool writes =
+            formal.representation.kind != source::RepresentationKind::StringView && grants_write(element);
         if (handed->root.has_value()) {
             const std::size_t root = *handed->root;
             for (const std::size_t other : reallocatable) {

@@ -288,6 +288,16 @@ std::optional<std::string> sequence_refusal(CXType canonical, CXCursor declarati
             return "only std::string, std::basic_string<char> with the standard traits and allocator, is modeled";
         }
     }
+    if (kind == K::StringView) {
+        const auto character = clang_getCanonicalType(element);
+        const auto traits = clang_Type_getTemplateArgumentAsType(canonical, 1);
+        if (clang_Type_getNumTemplateArguments(canonical) != 2 ||
+            (character.kind != CXType_Char_S && character.kind != CXType_Char_U) ||
+            !is_standard_template(traits, "char_traits") ||
+            !clang_equalTypes(character, clang_getCanonicalType(
+                                             clang_Type_getTemplateArgumentAsType(clang_getCanonicalType(traits), 0))))
+            return "only std::string_view with standard character traits is modeled";
+    }
     if (kind == K::Span) {
         // `std::dynamic_extent` is the largest value of `std::size_t`. A span
         // of static extent states its length in its type; it is not modeled.
@@ -464,16 +474,17 @@ source::RepresentationKind library_kind(CXCursor declaration) {
     // The standard sequences verified code may use (RFC 0020 §1). Which
     // specializations of them are modeled is decided with their arguments, in
     // `sequence_refusal`.
-    const K kind = name == "variant"        ? K::Variant
-                   : name == "optional"     ? K::Optional
-                   : name == "expected"     ? K::Expected
-                   : name == "pair"         ? K::Pair
-                   : name == "tuple"        ? K::Tuple
-                   : name == "array"        ? K::StdArray
-                   : name == "vector"       ? K::Vector
-                   : name == "basic_string" ? K::String
-                   : name == "span"         ? K::Span
-                                            : K::Record;
+    const K kind = name == "variant"             ? K::Variant
+                   : name == "optional"          ? K::Optional
+                   : name == "expected"          ? K::Expected
+                   : name == "pair"              ? K::Pair
+                   : name == "tuple"             ? K::Tuple
+                   : name == "array"             ? K::StdArray
+                   : name == "vector"            ? K::Vector
+                   : name == "basic_string"      ? K::String
+                   : name == "basic_string_view" ? K::StringView
+                   : name == "span"              ? K::Span
+                                                 : K::Record;
     return kind == K::Record || library_entity(declaration) ? kind : K::Record;
 }
 

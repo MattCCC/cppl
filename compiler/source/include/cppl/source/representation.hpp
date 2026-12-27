@@ -94,13 +94,18 @@ enum class RepresentationKind : std::uint8_t {
     Gcd,
     Exchange,
     Swap,
+    StringView,
 };
+
+constexpr bool is_sequence_view(RepresentationKind kind) {
+    return kind == RepresentationKind::Span || kind == RepresentationKind::StringView;
+}
 
 // Whether a representation is one of the modeled standard sequences whose
 // abstract value is its length (RFC 0020 §2). `std::array` is not: it keeps
 // its product model, one component per element.
 constexpr bool is_sequence(RepresentationKind kind) {
-    return kind == RepresentationKind::Vector || kind == RepresentationKind::String || kind == RepresentationKind::Span;
+    return kind == RepresentationKind::Vector || kind == RepresentationKind::String || is_sequence_view(kind);
 }
 
 // Whether a representation is one of the case-analysis types whose abstract
@@ -295,6 +300,8 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
             return "std::basic_string<char>";
         case RepresentationKind::Span:
             return "std::span";
+        case RepresentationKind::StringView:
+            return "std::basic_string_view<char>";
         case RepresentationKind::Optional:
             return "std::optional";
         case RepresentationKind::Variant:

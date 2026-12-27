@@ -1,8 +1,11 @@
 #include "unmodeled_library.hpp"
 
+#include "cppl/source/representation.hpp"
+#include "implementation_entities.hpp"
 #include "library_functions.hpp"
 #include "places.hpp"
 #include "smart_pointers.hpp"
+#include "types.hpp"
 #include "unsafe.hpp"
 
 #include <algorithm>
@@ -345,6 +348,26 @@ std::optional<Use> use_of(CXCursor cursor) {
     return std::nullopt;
 }
 
+// STDOBL-018. Only the by-value parameter and observations of that
+// same view have a storage model. Keep the whole-body refusal for other
+// uses, including a member in a branch which cannot be reached.
+bool character_view_use(CXCursor cursor) {
+    if (!clang_isExpression(clang_getCursorKind(cursor)))
+        return false;
+    const auto target = clang_getCursorReferenced(cursor);
+    const auto kind = clang_getCursorKind(target);
+    if (kind == CXCursor_ParmDecl)
+        return library_kind(clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(target)))) ==
+               source::RepresentationKind::StringView;
+    if ((kind != CXCursor_CXXMethod && kind != CXCursor_Constructor) || !library_entity(target) ||
+        library_kind(clang_getCursorSemanticParent(target)) != source::RepresentationKind::StringView)
+        return false;
+    if (kind == CXCursor_Constructor)
+        return clang_CXXConstructor_isCopyConstructor(target);
+    const auto name = take(clang_getCursorSpelling(target));
+    return name == "size" || name == "length" || name == "empty" || name == "operator[]";
+}
+
 struct Scan {
     const std::string* prefix = nullptr;
     CXCursor body = clang_getNullCursor();
@@ -386,6 +409,8 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
     }
     if (const std::optional<Use> use = use_of(cursor)) {
         const auto family = use->family->name;
+        if (family == "basic_string_view" && character_view_use(cursor))
+            return CXChildVisit_Recurse;
         if (family == "unique_ptr" || family == "shared_ptr" || family == "weak_ptr") {
             if (!scan.closed_owners)
                 scan.closed_owners = closed_owner_body(scan.body);

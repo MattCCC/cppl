@@ -903,6 +903,12 @@ these checks.
 
 Manifest: `features/verified-sequences.yaml`
 
+For character views, `e2e/containers.sh` exercises the grant, bound, forwarded
+call, trust classification and erasure in all four standards. The companion
+`negative/containers.sh` requires refusal of the original unguarded read,
+wrong view of equal length, end index, revoked grant, write permission,
+explicit count and nonstandard traits (STDOBL-018, STDMODEL-016).
+
 The size alias in `container_crossings.cpp` uses a direct `sizeof` query.
 A call with a hidden result predicate is refused (REFINE-019).
 The `container_results.cpp` fixtures exercise returned owners, the call's

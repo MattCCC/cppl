@@ -147,7 +147,7 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
         // A certified view must still establish its actual extent. Merely
         // certifying generation/aliasing does not prove that its range is
         // nonempty or large enough for the callee's requested count.
-        if (actual.type.representation.kind == source::RepresentationKind::Span && !region) {
+        if (source::is_sequence_view(actual.type.representation.kind) && !region) {
             const auto domain = core_type(actual.type);
             auto lowered = lower(actual, scope);
             if (!domain || !domain->is_value() || !lowered ||
@@ -202,7 +202,7 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
         }
         // A span's capability with no count covers the view's own elements,
         // none for an empty one, and the argument is that same view.
-        if (required.extent.empty() && actual.type.representation.kind == source::RepresentationKind::Span)
+        if (required.extent.empty() && source::is_sequence_view(actual.type.representation.kind))
             continue;
         const auto subject = function_.qualified_name + " -> " + call.callee_name;
         const auto owe = [&](kernel::Proposition goal) {

@@ -298,7 +298,7 @@ inline std::size_t capability_counts(const Declarations& declarations, const vir
             continue;
         }
         const auto* passed = std::get_if<vir::ParameterRef>(&actual.node);
-        bool region = actual.type.representation.kind == source::RepresentationKind::Span;
+        bool region = source::is_sequence_view(actual.type.representation.kind);
         if (region && required.extent.empty())
             continue; // the view's own elements
         if (const auto* handed = std::get_if<vir::Call>(&actual.node);

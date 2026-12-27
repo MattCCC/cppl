@@ -341,7 +341,7 @@ class Auditor {
             } else if (std::holds_alternative<vir::PlaceRef>(actual.node) &&
                        actual.type.representation.kind == source::RepresentationKind::Span)
                 certified = true;
-            if (!extent && actual.type.representation.kind == source::RepresentationKind::Span) {
+            if (!extent && source::is_sequence_view(actual.type.representation.kind)) {
                 auto domain = core_type(actual.type);
                 auto value = lower(actual, state);
                 if (!domain || !domain->is_value() || !value)
@@ -361,7 +361,7 @@ class Auditor {
                     return false;
             }
             // A span's capability with no count covers the view's own elements.
-            if (required.extent.empty() && actual.type.representation.kind == source::RepresentationKind::Span)
+            if (required.extent.empty() && source::is_sequence_view(actual.type.representation.kind))
                 continue;
             if ((!address && !held && !extent) || required.extent.size() > 1 || (held && held->extent.size() > 1))
                 return false;

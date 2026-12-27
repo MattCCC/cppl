@@ -78,7 +78,7 @@ section numbers move and rule IDs do not.
 | Modeled program of a body under the memory safety profile (RFC 0031 C2): the lowering's allow-list | `MEM-047`–`MEM-052`, `MEM-055` | §32.10 | — | Storage, capabilities and framing | §14 (`TCB-MEM-006`) |
 | Bit-fields | `DECLCOVER-011`, `CONSTRUCT-122`, `MEM-007`, `ARITH-008`, `ARITH-013` | §29, §32, Annex S.10, Annex X | — | Machine integer domains, arithmetic normalization and certificates | §17, §21 |
 | Standard library operations in verified functions (`standard-library`) | `STDMODEL-001`, `STDMODEL-003`–`STDMODEL-005`, `STDOBL-019`–`STDOBL-026`, `STDOBL-043` | Annex J, Annex Y | — | Machine arithmetic, storage and framing | §28 |
-| Verified sequences and storage generations (`std::array`, `std::vector`, `std::string`, `std::span`) | `STDMODEL-010`–`STDMODEL-027`, `STDMODEL-002`, `STDMODEL-006`, `STDMODEL-007`, `STORAGE-008` | Annex J.17, J.1, J.2, J.7, J.8 | — | Storage, capabilities and framing | §28.1 |
+| Verified sequences and storage generations (`std::array`, `std::vector`, `std::string`, `std::string_view`, `std::span`) | `STDMODEL-010`–`STDMODEL-027`, `STDMODEL-002`, `STDMODEL-006`, `STDMODEL-007`, `STORAGE-008`, `STDOBL-018`, `VERIFIED-048` | Annex J.17, J.1, J.2, J.7, J.8, J.9 | — | Storage, capabilities and framing | §28.1 |
 | Exceptions (`exceptions`) | `EXCEPT-*`, `EXCEPTCONCUR-*`, `CONSTRUCT-101`–`CONSTRUCT-103` | §33, Annex K, Annex X | Ordinary C++ | — | §23 |
 | Concurrency | `CONCUR-*` | §34 | — | — | — |
 

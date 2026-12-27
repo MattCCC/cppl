@@ -166,8 +166,7 @@ bool may_write_through(CXType written) {
 // constness of what it designates: a pointer, or a span.
 bool designates_storage(CXType written) {
     const auto canonical = clang_getCanonicalType(written);
-    return canonical.kind == CXType_Pointer ||
-           convert_type(canonical).representation.kind == source::RepresentationKind::Span;
+    return canonical.kind == CXType_Pointer || source::is_sequence_view(convert_type(canonical).representation.kind);
 }
 
 // Whether an element place of a sequence is still the place its subscript

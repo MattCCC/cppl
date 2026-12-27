@@ -261,7 +261,7 @@ std::expected<ElementRegion, std::string> element_region(CXCursor object, const 
         parameters, [&](CXCursor candidate) { return clang_equalCursors(candidate, declaration); });
     if (at != parameters.end()) {
         const Type type = convert_type(clang_getCursorType(declaration));
-        if (type.representation.kind == source::RepresentationKind::Span && type.representation.rejection.empty()) {
+        if (source::is_sequence_view(type.representation.kind) && type.representation.rejection.empty()) {
             auto element = sequence_element(declaration, clang_getCursorType(declaration), nullptr);
             if (!element) {
                 return std::unexpected("span parameter '" + spelled + "': " + element.error());
@@ -273,7 +273,7 @@ std::expected<ElementRegion, std::string> element_region(CXCursor object, const 
             region.parameter = signature.position(static_cast<std::size_t>(at - parameters.begin()));
             region.element = std::move(*element);
             region.external = true;
-            region.family = source::RepresentationKind::Span;
+            region.family = type.representation.kind;
             return region;
         }
     }
@@ -417,12 +417,14 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
         // Copying a span copies the view, not the elements: the copy is the
         // same value, and designates the same storage while it lives
         // (SPEC.md J.2).
-        if (call.family == K::Span && call.arguments.size() == 1 && copied.size() == 1 &&
+        if (source::is_sequence_view(call.family) && call.arguments.size() == 1 && copied.size() == 1 &&
             clang_equalCursors(clang_getTypeDeclaration(clang_getCanonicalType(
                                    clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(copied.front()))))),
                                clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(cursor)))) != 0) {
             return build_expression(call.arguments.front(), signature, locals, depth + 1);
         }
+        if (call.family == K::StringView)
+            return unsupported_expression(cursor, "a string_view requires a live caller view (STDOBL-018)");
         if (call.family == K::Span && call.arguments.size() == 1) {
             // A conversion to a read-only view keeps its source. In
             // particular, a parameter still needs its caller's capability.
@@ -563,7 +565,8 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
                                                   "' is not a modeled operation of std::array; size(), empty() and "
                                                   "operator[] are (SPEC.md STDMODEL-011)");
     }
-    const bool length = call.name == "size" || (call.family == K::String && call.name == "length");
+    const bool length =
+        call.name == "size" || ((call.family == K::String || call.family == K::StringView) && call.name == "length");
     if ((length || call.name == "empty") && call.arguments.empty()) {
         Expr subject = build_expression(call.object, signature, locals, depth + 1);
         if (std::holds_alternative<Unsupported>(subject.node)) {

@@ -8,9 +8,9 @@
 feature: verified-sequences
 
 summary: >
-  Verified code uses `std::array`, `std::vector`, `std::string` and
-  dynamic-extent `std::span` through a stated subset (RFC 0020). A `vector`,
-  `string` or `span` is a length and element places at a storage generation; an
+  Verified code uses `std::array`, `std::vector`, `std::string`, `std::string_view`
+  and dynamic-extent `std::span` (RFC 0020, RFC 0072). A `vector`, `string`,
+  `string_view` or `span` is a length and element places at a storage generation. An
   array is its element places. Every subscript owes its bound. Construction and
   the modeled mutators are trusted library summaries over the length, supposed
   at the call as a callee's postcondition is, and `pop_back` owes a non-empty
@@ -35,6 +35,7 @@ normative_sources:
     - "§50.1 The verified sequence models"
   rfc:
     - "docs/rfcs/0020-verified-containers-and-lifetime.md"
+    - "docs/rfcs/0072-borrowed-characters.md"
 
 rule_families:
   - STDMODEL
@@ -64,6 +65,8 @@ rules:
   - STDMODEL-025
   - STDMODEL-026
   - STDMODEL-027
+  - STDOBL-018
+  - VERIFIED-048
   - STORAGE-008
   - ERASE-002
 
@@ -149,6 +152,7 @@ tests:
     - tests/fixtures/container_results.cpp
     - tests/fixtures/pushed_elements.cpp
     - tests/fixtures/container_views.cpp
+    - tests/fixtures/character_views.cpp
     - tests/fixtures/equivalence/containers.cpp
     - tests/fixtures/equivalence/containers.reference.cpp
     - tests/fixtures/cross_tu/sequences.hpp
@@ -166,6 +170,7 @@ tests:
     - tests/fixtures/negative/container_results.cpp
     - tests/fixtures/negative/pushed_elements.cpp
     - tests/fixtures/negative/container_views.cpp
+    - tests/fixtures/negative/character_views.cpp
     - tests/fixtures/negative/container_array_reference_parameter.cpp
     - tests/fixtures/negative/container_by_value_call.cpp
     - tests/fixtures/negative/container_custom_allocator.cpp

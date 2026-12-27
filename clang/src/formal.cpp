@@ -537,7 +537,7 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
 // Decoding it yields the capability's operands, resolved by Clang, and never an
 // `Expr` that could reach the kernel.
 std::expected<Capability, std::string> build_capability(CXCursor cursor, source::ProjectionKind kind,
-                                                        const Signature& signature) {
+                                                        const Signature& signature, bool nullable = false) {
     // Only `readable` and `writable` are capabilities this decodes; any other
     // kind reaching here is refused, never read as one of them.
     if (kind != source::ProjectionKind::Readable && kind != source::ProjectionKind::Writable) {
@@ -575,7 +575,12 @@ std::expected<Capability, std::string> build_capability(CXCursor cursor, source:
     // A span parameter states its own extent, so its capability covers every
     // element it views and takes no count (SPEC.md STDMODEL-016).
     const Type named = convert_type(clang_getCursorType(declaration));
-    const bool span = named.representation.kind == source::RepresentationKind::Span;
+    const bool span = source::is_sequence_view(named.representation.kind);
+    if (span && nullable)
+        return std::unexpected("only a pointer may guard a memory capability by a null test (VERIFIED-046)");
+    if (named.representation.kind == source::RepresentationKind::StringView &&
+        (capability.kind != Capability::Kind::Readable || arguments != 2))
+        return std::unexpected("a string_view permits only readable(view) over its character range (STDOBL-018)");
     if (span && !named.representation.rejection.empty())
         return std::unexpected("'" + named.spelling + "' is not modeled: " + named.representation.rejection);
     if (span && arguments != 2)
@@ -612,7 +617,7 @@ std::expected<std::vector<Capability>, std::string> build_capabilities(CXCursor 
         if (shape.children.size() != 1) {
             return std::unexpected("malformed memory capability conditioned on a null test");
         }
-        auto one = build_capability(cursor, shape.children.front().kind, signature);
+        auto one = build_capability(cursor, shape.children.front().kind, signature, true);
         if (!one) {
             return std::unexpected(one.error());
         }

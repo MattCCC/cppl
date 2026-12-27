@@ -55,6 +55,18 @@ refuse() {
     done
 }
 
+# SPEC: STDOBL-018, STDMODEL-010, STDMODEL-012, STDMODEL-016, VERIFIED-043
+case_run refuse character_views \
+    "strings::true_view_reads_inside" "a string_view does not keep its characters alive" \
+    "law 'past_end element index' is not proven" "calling 'first' requires 'readable(b)'" \
+    "precondition of verified function 'writes' is not modeled by this implementation: a string_view permits only readable(view)" \
+    "precondition of verified function 'count' is not modeled by this implementation: a string_view permits only readable(view)" \
+    "only a pointer may guard a memory capability by a null test" \
+    "verified function 'invalidated'" \
+    "requires 'readable(v)', which no longer holds after the unsafe block" \
+    "verified function 'unsupported_member'" "a non-owning character view" \
+    "only std::string_view with standard character traits is modeled"
+
 # --- Bounds are proved, whatever the container (STDMODEL-011, STDMODEL-012) --
 
 # SPEC: STDMODEL-013, STDMODEL-015, STDMODEL-025

@@ -895,6 +895,7 @@ implementations themselves.
 | Primitive types            | `IMPLEMENTED` | Integer comparisons, representability, unsigned bit queries and floating predicates |
 | `std::array`               | `IMPLEMENTED` | Fixed products, element places, bounds and whole-array reads                        |
 | `std::span`                | `IMPLEMENTED` | Dynamic extent, capabilities and view invalidation                                  |
+| `std::string_view`         | `PARTIAL`     | By-value size and checked reads. Local construction and escaping views remain open. |
 | `std::optional`            | `IMPLEMENTED` | Engagement, payload access and updates, comparisons and `value_or`                  |
 | `std::variant`             | `IMPLEMENTED` | Indexed alternatives, valueless state, payload access and updates, comparisons      |
 | `std::expected`            | `IMPLEMENTED` | Value and error states, guarded access, updates, comparisons and fallbacks          |

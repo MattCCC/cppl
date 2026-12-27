@@ -795,6 +795,12 @@ trust-json-needs-a-compile	compiler/driver/src/driver.cpp	if (!options.emit_trus
 xtu-unsafe-imported	compiler/obligations/src/contracts.cpp	recorded->entry.unsafe, recorded->entry.depends,	std::vector<artifact::UnsafeBlock>{}, recorded->entry.depends,	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
 library-model-closure-through-calls	compiler/obligations/src/trust.cpp	changed = models[index].emplace(model, LibraryDependency{model, false}).second || changed;	changed = (models[index].contains(model) && false) || changed;	^e2e_containers$
 container-stale-view	clang/src/storage_reads.cpp	root.version == entry.borrows->version	true	^negative_containers$|^negative_integration_ledger$|^negative_cross_feature$|^negative_sequence_attacks$
+character-view-backing	clang/src/formed_places.cpp	!region.parameter.has_value() || granted(state, *region.parameter, required)	region.family == source::RepresentationKind::StringView || !region.parameter.has_value() || granted(state, *region.parameter, required)	^negative_containers$
+character-view-count	clang/src/formal.cpp	(capability.kind != Capability::Kind::Readable || arguments != 2)	(capability.kind != Capability::Kind::Readable)	^negative_containers$
+character-view-traits	clang/src/types.cpp	if (kind == K::StringView) {	if (kind == K::None) {	^negative_containers$
+character-view-whole-body	clang/src/unmodeled_library.cpp	family == "basic_string_view" && character_view_use(cursor)	family == "basic_string_view" && (clang_isExpression(clang_getCursorKind(cursor)) || character_view_use(cursor))	^negative_containers$
+character-view-identity	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable)	(candidate.place.root.id == passed->parameter || actual.type.representation.kind == source::RepresentationKind::StringView) && (!candidate.nullable || required.nullable)	^negative_containers$
+character-view-null-guard	clang/src/formal.cpp	if (span && nullable)	if (!span && nullable)	^negative_containers$
 container-element-generation	clang/src/storage_reads.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
 container-result-refinement	clang/src/sequence_statements.cpp	if (!element_type.refinements.empty())	if (false)	^negative_containers$
 container-size-decltype	clang/src/refinements.cpp	clang_getCursorKind(children.front()) == CXCursor_UnaryExpr	true	^negative_containers$

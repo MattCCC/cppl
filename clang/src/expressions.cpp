@@ -876,7 +876,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             // the container's length (RFC 0020 §7, STDMODEL-017).
             if (const std::optional<SequenceCall> data = sequence_call(strip_parens(argument));
                 data && !data->constructor && data->name == "data" && data->arguments.empty() &&
-                source::is_sequence(data->family)) {
+                source::is_sequence(data->family) && data->family != source::RepresentationKind::StringView) {
                 Expr subject = build_expression(data->object, signature, operands, depth + 1);
                 if (std::holds_alternative<Unsupported>(subject.node)) {
                     call.arguments.push_back(std::move(subject));

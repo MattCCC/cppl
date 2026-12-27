@@ -60,7 +60,7 @@ bool known(source::LibraryOperation op) {
     return op <= source::LibraryOperation::Transfer;
 }
 bool known(source::RepresentationKind kind) {
-    return kind <= source::RepresentationKind::Swap;
+    return kind <= source::RepresentationKind::StringView;
 }
 bool known(source::ParameterPassing passing) {
     return passing <= source::ParameterPassing::RvalueReference;

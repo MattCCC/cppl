@@ -674,8 +674,9 @@ bool BodyLowering::element_capability(const Locals& state, const ElementRegion& 
     const std::string kind = required == Capability::Kind::Writable ? "writable(" : "readable(";
     reject(std::string(required == Capability::Kind::Writable ? "writing an element of '" : "reading an element of '") +
            spelled + "' requires '" + kind + spelled + ")', " +
-           (state.revoked.has_value()
-                ? revocation(*state.revoked)
+           (state.revoked.has_value() ? revocation(*state.revoked)
+            : region.family == source::RepresentationKind::StringView
+                ? "which was not established: a string_view does not keep its characters alive (STDOBL-018)"
                 : "which was not established: a span does not make the storage it views valid (SPEC.md "
                   "STDMODEL-016)"));
     return false;
