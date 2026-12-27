@@ -53,7 +53,7 @@ Definition reader_end f :=
   ("combined",WritesHere)::("inserted",ReadsOnly)::("entry",ReadsOnly)::reader_start f.
 Definition reader_rest tail := SSeq Em.entry_binding (sum_sequence tail).
 Definition term_check f ns e :=
-  forallb named_destination (expressions e) && examine (scope_of f) ns e &&
+  forallb ordinary_term (expressions e) && examine (scope_of f) ns e &&
     W.expression (scope_of f) e.
 
 (* The first two guards return early for a zero coefficient or a

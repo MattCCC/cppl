@@ -42,6 +42,24 @@ Module D := NativeUnrBufferUpdateDeclaration.
 
 Module Trace := NativeUnrBufferOperandOrigin.
 
+(* The public entry and its validator take the goal from an identified
+   operand. A receiver call cannot select either free function. *)
+Definition goal_entry k := Pos.eqb k 320 || Pos.eqb k 323.
+
+Lemma receiver_number : forall k f, kernel_function k = Some f ->
+  no_receiver f = false -> goal_entry k = false.
+Proof.
+  intros * Found Method. destruct (goal_entry k) eqn:Test; [|reflexivity].
+  unfold goal_entry in Test. apply orb_true_iff in Test as [Eq|Eq];
+    apply Pos.eqb_eq in Eq; subst k.
+  - assert (Free : match kernel_function 320 with
+      | Some g => no_receiver g = true | None => False end) by (vm_compute; reflexivity).
+    rewrite Found in Free. congruence.
+  - assert (Free : match kernel_function 323 with
+      | Some g => no_receiver g = true | None => False end) by (vm_compute; reflexivity).
+    rewrite Found in Free. congruence.
+Qed.
+
 Section Invocations.
 
 Variable z : O.ghost * drawing.
@@ -71,19 +89,28 @@ Local Abbreviation state_ok := (matches z path i a).
 Local Abbreviation comparative := (comparisons i a n).
 
 Local Abbreviation actual := (observed z path i a n).
-(* For the recursive proof checker only, retain the input reference
-   established at the actual Invoke. All other bodies can still be
-   entered using only their ordinary parameter permissions. *)
-Definition invoked_body m j f :=
+Definition body_with m j f (P : links -> Prop) :=
   forall s kind ls, fn_body f = Some s -> declared_kind f = Some kind ->
     W.statement (scope_of f) s = true -> walk (scope_of f) (fn_names j f) s = true ->
-    named (scope_of f) ls -> state_ok (fn_names j f) ls ->
-    (j = 321%positive -> input_reference i ls "proof") ->
+    named (scope_of f) ls -> state_ok (fn_names j f) ls -> P ls ->
     bound_result i a m (Text.body_in kernel_names kernel_global kernel_layout
       kernel_tables marks (scope_of f) kind s ls) (kind_result i a kind).
 
+Definition parent_input j ls := j = 321%positive -> input_reference i ls "proof".
+Definition invoked_body m j f :=
+  body_with m j f (fun ls => parent_input j ls /\
+    (goal_entry j = true -> input_reference i ls "proposition")).
 Definition shorter_bodies := forall m, m < n -> forall j f, kernel_function j = Some f ->
   invoked_body m j f.
+Definition target_calls j := forall m, m < n -> forall f, kernel_function j = Some f ->
+  body_with m j f (parent_input j).
+
+Lemma other_calls : shorter_bodies -> forall j, goal_entry j = false -> target_calls j.
+Proof.
+  intros Resume j Other m Lt f Found s kind ls Source Kind Valid Use Params State Parent.
+  apply (Resume m Lt j f Found s kind ls Source Kind Valid Use Params State).
+  split; [exact Parent|congruence].
+Qed.
 
 Lemma named_invocation : forall m j f, named_body z path i a m j f -> invoked_body m j f.
 Proof.
@@ -91,11 +118,11 @@ Proof.
   exact (Run s kind ls Source Kind Valid Use Params State).
 Qed.
 
-Lemma ordinary_invocation : forall m j f, invoked_body m j f ->
+Lemma ordinary_invocation : forall m j f, body_with m j f (parent_input j) ->
   j <> 321%positive -> named_body z path i a m j f.
 Proof.
   intros * Run Other s kind ls Source Kind Valid Use Params State.
-  apply (Run s kind ls Source Kind Valid Use Params State). contradiction.
+  apply (Run s kind ls Source Kind Valid Use Params State). unfold parent_input. contradiction.
 Qed.
 
 Lemma passing_arguments : forall ns sc env k g es,
@@ -109,7 +136,7 @@ Proof.
   intros e Here. exact (Each e Here (proj1 (forallb_forall _ _) Plain _ Here)).
 Qed.
 
-Theorem invoke_free : forall ns sc env k g es, shorter_bodies ->
+Theorem invoke_free : forall ns sc env k g es, target_calls k ->
   state_ok ns env -> kernel_function k = Some g ->
   no_receiver g = true \/ fn_body g = None -> W.transfers sc k es = false ->
   passing_at sc ns k es = true -> forallb (W.expression sc) es = true ->
@@ -122,10 +149,10 @@ Proof.
   intros m Less rs Values Targets. unfold W.transfers in Ordinary.
   apply orb_false_iff in Ordinary as [Index _].
   destruct (ordinary_indices k (proj2 (negb_true_iff _) Index)) as [X Y].
-  exact (free_names z path i a m k g rs Called X Y Free Values Targets (ordinary_invocation m k g (Resume m Less k g Called) Y)).
+  exact (free_names z path i a m k g rs Called X Y Free Values Targets (ordinary_invocation m k g (Resume m Less g Called) Y)).
 Qed.
 
-Theorem invoke_shared : forall ns j f env k es, shorter_bodies ->
+Theorem invoke_shared : forall ns j f env k es, target_calls k ->
   kernel_function j = Some f -> In (ECall (EFunction k) es) (function_expressions f) ->
   state_ok ns env -> known (scope_of f) env ->
   W.expression (scope_of f) (ECall (EFunction k) es) = true ->
@@ -140,7 +167,7 @@ Proof.
   - intros e InE Plain. exact (observed_result z path i a n _ _ _ _ (Each e InE Plain)).
   - intros code slots args Selected Len ret K st G sigma Try.
     intros m Less g s kind ls Called Free Source Kind Checked Names Bound Shared Actual.
-    apply (Resume _ Less _ _ Called s kind ls Source Kind Checked
+    apply (Resume _ Less _ Called s kind ls Source Kind Checked
       (function_demands _ _ _ Called Source) Names).
     + exact (planned_environment z path i a k g ls code slots Selected Free Names Bound Shared).
     + intros ->. exact (proof_parent (track:=Via path) i a z n _ _ _ _ _ _ _ _ _ _ Selected Len Try Called Actual).
@@ -182,6 +209,7 @@ Proof.
   eapply method_application; [exact Found|exact Here|exact Called|
     exact (observed_object _ _ _ _ _ _ State (Get Test) Want)|exact Supply|].
   intros m Less p Read Right. exact (method_names z path i a m _ _ _ Called Member Right
-    (ordinary_invocation m k g (Resume m Less k g Called) (proj2 (ordinary_indices _ Number)))).
+    (ordinary_invocation m k g (other_calls Resume k (receiver_number _ _ Called Member) m Less g Called)
+      (proj2 (ordinary_indices _ Number)))).
 Qed.
 End Invocations.

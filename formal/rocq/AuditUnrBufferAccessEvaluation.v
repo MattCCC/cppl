@@ -1,5 +1,8 @@
 From CppL Require NativeUnrBufferAccessEvaluation.
-Print Assumptions NativeUnrBufferAccessEvaluation.ordinary_source
+Print Assumptions NativeUnrBufferAccessEvaluation.client_function
+  NativeUnrBufferAccessEvaluation.ordinary_destinations
+  NativeUnrBufferAccessEvaluation.client_sites
+  NativeUnrBufferAccessEvaluation.ordinary_source
   NativeUnrBufferAccessEvaluation.site_head
   NativeUnrBufferAccessEvaluation.demand_write
   NativeUnrBufferAccessEvaluation.complete_result

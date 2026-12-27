@@ -55,7 +55,7 @@ Definition local_text f s :=
 Definition local_lambda_text f e :=
   match e with ELambda _ _ _ s => local_text f s | _ => true end.
 Definition separate_body (j : positive) :=
-  existsb (Pos.eqb j) [299;301;320;321;462]%positive.
+  existsb (Pos.eqb j) [299;301;462]%positive || goal_client j.
 Definition separated (jf : positive * func) :=
   let f := snd jf in at_heap_level f ||
     (forallb (local_lambda_text f) (function_expressions f) &&
@@ -99,6 +99,7 @@ Proof.
   - eapply function_info; [exact Found|exact Source|exact Kind|].
     apply (ordinary_source j f _ Found).
     + intros ->. discriminate.
+    + exact (proj2 (proj1 (orb_false_iff _ _) Std)).
     + unfold function_expressions. rewrite Source. intros e Here.
       apply in_or_app. right. apply in_or_app. now right.
   - exact (conj All (conj (W.body_uses _ _ _ Found Source) (function_demands _ _ _ Found Source))).

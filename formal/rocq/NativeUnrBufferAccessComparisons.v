@@ -113,7 +113,7 @@ Proof.
     + intros v [<-|H]; [exact I|contradiction].
     + intros _ p Eq. discriminate Eq.
     + intros p Read Right. exact (method_names z path i a m j f p Found Member Right
-        (ordinary_invocation z path i a m j f (Resume m Less j f Found) Source)).
+        (ordinary_invocation z path i a m j f (other_calls z path i a n Resume j (receiver_number _ _ Found Member) m Less f Found) Source)).
   - intros r H. unfold function_result in H. destruct (declared_kind f);
       [eapply kind_permitted; exact H|exact H].
 Qed.

@@ -45,8 +45,15 @@ Module D := NativeUnrBufferUpdateDeclaration.
 Module Trace := NativeUnrBufferOperandOrigin.
 
 
-Lemma ordinary_source : forall j f es, kernel_function j = Some f -> j <> 299%positive ->
-  incl es (function_expressions f) -> source_part f es.
+Lemma client_function : forall j f, kernel_function j = Some f -> at_heap_level f = false.
+Proof.
+  intros * Found. unfold kernel_function in Found.
+  destruct (table_lookup _ kernel_functions) as [g|]; [|discriminate].
+  destruct (at_heap_level g) eqn:Test; [discriminate|]. injection Found as ->. exact Test.
+Qed.
+
+Lemma ordinary_destinations : forall j f es, kernel_function j = Some f -> j <> 299%positive ->
+  incl es (function_expressions f) -> Forall (fun e => In e (function_expressions f) /\ named_destination e = true) es.
 Proof.
   intros * Found Away Sub. apply Forall_forall. intros e H.
   pose proof (Sub _ H) as Here. split; [exact Here|].
@@ -54,6 +61,28 @@ Proof.
   destruct (destination_name _ _ _ _ Found Here Place) as [(x & slot & Name)|[Eq _]].
   - destruct obj; first [reflexivity|discriminate Name].
   - contradiction.
+Qed.
+
+(* The clients that may validate a goal are exactly the validator,
+   the recursive checker and the public entry. All unselected expressions
+   in these bodies still use the ordinary expression induction. *)
+Definition goal_client j := goal_entry j || Pos.eqb j 321.
+Lemma client_sites : forallb (fun jf => at_heap_level (snd jf) || goal_client (fst jf) ||
+    forallb independent_term (function_expressions (snd jf))) kernel_functions = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma ordinary_source : forall j f es, kernel_function j = Some f -> j <> 299%positive ->
+  goal_client j = false -> incl es (function_expressions f) -> source_part f es.
+Proof.
+  intros * Found Away Others Sub.
+  pose proof (proj1 (forallb_forall _ _) client_sites _
+    (proj1 (W.function_uses _ _ Found))) as Check.
+  cbn [snd fst] in Check. rewrite (client_function _ _ Found),Others in Check.
+  pose proof (ordinary_destinations _ _ _ Found Away Sub) as Places.
+  apply Forall_forall. intros e H.
+  destruct (proj1 (Forall_forall _ _) Places e H) as [Here Plain].
+  split; [exact Here|]. apply andb_true_iff. split; [exact Plain|].
+  exact (proj1 (forallb_forall _ _) Check e Here).
 Qed.
 
 Lemma site_head : forall f e, source_term f e -> source_site f e.
@@ -158,7 +187,8 @@ Lemma call_result_at : forall fn es, checked_expression fn -> Forall checked_exp
   traced (ECall fn es).
 Proof.
   intros fn es [_ Base] Values Part Test Plain.
-  pose proof (proj1 (site_head _ _ Part)) as Here.
+  destruct (site_head _ _ Part) as [Here Site].
+  apply andb_prop in Site as [_ Unselected].
   apply Forall_inv_tail in Part. apply andb_prop in Test as [Use Check].
   destruct fn; try solve [split; [apply fault_result|discriminate]].
   - apply andb_prop in Plain as [Head All].
@@ -184,7 +214,9 @@ Proof.
       exact (observed_result z path i a n _ _ _ _ (Base Obj Seen Object))|
       exact (child_values _ Values Sub More All)].
   - pose proof (children es Values Part Check) as Child. split; [|discriminate].
-    eapply invoke_function; [exact Resume|exact Fields|exact Found|exact Here|exact State|
+    apply negb_true_iff in Unselected.
+    eapply invoke_function; [exact (other_calls z path i a n Resume _ Unselected)|
+      exact Fields|exact Found|exact Here|exact State|
       exact Env|exact Plain|exact Use|].
     intros e H. exact (proj2 (proj2 (Child e H))).
   - apply Forall_app in Part as [Obj Sub]. apply andb_prop in Check as [Seen More].
@@ -197,7 +229,8 @@ Qed.
 Lemma unary_result_at : forall op x, traced x -> traced (EUn op x).
 Proof.
   intros op x Child Part Test Plain.
-  destruct (site_head _ _ Part) as [Here Ordinary]. apply Forall_inv_tail in Part.
+  destruct (site_head _ _ Part) as [Here Site]. apply andb_prop in Site as [Ordinary _].
+  apply Forall_inv_tail in Part.
   apply andb_prop in Test as [Use Check]. pose proof (Child Part Check Plain) as Get.
   apply complete_result; [exact Plain|exact I|].
   destruct op.
@@ -270,13 +303,13 @@ Proof.
     destruct (pair_at _ _ Left Right (Forall_inv_tail Part) Check Plain) as [Get Arg].
     split; [|discriminate]. apply assignment_expression; [|exact Arg].
     eapply update_position; [exact Get|].
-    exact (demand_write sc ns _ _ (proj2 (site_head _ _ Part)) eq_refl Use).
+    exact (demand_write sc ns _ _ (proj1 (andb_prop _ _ (proj2 (site_head _ _ Part)))) eq_refl Use).
   - intros op l r [Left _] [Right _]. split; [|exact I]. intros Part Test Plain.
     apply andb_prop in Test as [Use Check].
     destruct (pair_at _ _ Left Right (Forall_inv_tail Part) Check Plain) as [Get Arg].
     split; [|discriminate]. apply A.compound_expression_result; [|exact Arg].
     eapply update_position; [exact Get|].
-    exact (demand_write sc ns _ _ (proj2 (site_head _ _ Part)) eq_refl Use).
+    exact (demand_write sc ns _ _ (proj1 (andb_prop _ _ (proj2 (site_head _ _ Part)))) eq_refl Use).
   - intros c l r [Cond _] [Left _] [Right _]. split; [|exact I]. intros Part Test Plain.
     apply Forall_inv_tail, Forall_app in Part as [C Rest]. apply Forall_app in Rest as [P Q].
     apply andb_prop in Test as [_ Test]. apply andb_prop in Test as [D Y]. apply andb_prop in D as [E X].

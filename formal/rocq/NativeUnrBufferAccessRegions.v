@@ -96,11 +96,7 @@ Local Abbreviation regular := (@respects stack_only unobserved _).
 Local Abbreviation execute := (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Lemma client_code : at_heap_level f = false.
-Proof.
-  unfold kernel_function in Found.
-  destruct (table_lookup _ kernel_functions) as [g|]; [|discriminate].
-  destruct (at_heap_level g) eqn:Test; [discriminate|]. injection Found as ->. exact Test.
-Qed.
+Proof. exact (client_function _ _ Found). Qed.
 
 Lemma lambda_info : forall cap ps r s kind, source_term f (ELambda cap ps r s) ->
   returns_of kind s -> block_info f kind s.

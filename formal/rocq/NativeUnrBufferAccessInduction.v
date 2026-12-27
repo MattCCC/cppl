@@ -62,11 +62,11 @@ Proof.
 Qed.
 
 Definition region_check f ns s :=
-  forallb named_destination (stmt_expressions s) && local_text f s &&
+  forallb ordinary_term (stmt_expressions s) && local_text f s &&
   W.statement (scope_of f) s && walk (scope_of f) ns s.
 
 Lemma region_part : forall f es, incl es (function_expressions f) ->
-  forallb named_destination es = true -> source_part f es.
+  forallb ordinary_term es = true -> source_part f es.
 Proof.
   intros * Here All. apply Forall_forall. intros x H.
   exact (conj (Here x H) (proj1 (forallb_forall _ _) All x H)).
@@ -114,7 +114,9 @@ Proof.
   apply andb_prop in Test as [Valid Walk].
   apply (expression_at z path i a j f Found Linear NoMap n Calls (fn_names j f) env e
     (entry_names _ _ _ Names State)); [|exact Walk|exact Valid].
-  apply (ordinary_source j f _ Found); [intros ->; discriminate|exact Site].
+  apply (ordinary_source j f _ Found); [intros ->; discriminate| |exact Site].
+  unfold value_constructor in Initial. apply existsb_exists in Initial as (k & InK & Eq).
+  apply Pos.eqb_eq in Eq. subst j. destruct InK as [<-|[<-|[<-|[]]]]; reflexivity.
 Qed.
 
 Definition function_permissions n :=

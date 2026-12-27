@@ -74,7 +74,10 @@ Local Abbreviation comparative := (comparisons i a n).
 
 Definition named_destination e :=
   match destination e with Some (EArrow _ _) => false | _ => true end.
-Definition source_site f e := In e (function_expressions f) /\ named_destination e = true.
+Definition independent_term e :=
+  match e with ECall (EFunction k) _ => negb (goal_entry k) | _ => true end.
+Definition ordinary_term e := named_destination e && independent_term e.
+Definition source_site f e := In e (function_expressions f) /\ ordinary_term e = true.
 Definition source_part f es := Forall (source_site f) es.
 Definition source_term f e := source_part f (expressions e).
 

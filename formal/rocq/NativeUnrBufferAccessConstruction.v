@@ -206,7 +206,7 @@ Proof.
     exact Len|exact Defaults|exact Form|exact (proj2 (supply _ _ _ _ _ All))|now apply Resume].
 Qed.
 
-Theorem invoke_function : forall ns j f env k es, shorter_bodies z path i a n ->
+Theorem invoke_function : forall ns j f env k es, target_calls z path i a n k ->
   shorter_initializers -> kernel_function j = Some f ->
   In (ECall (EFunction k) es) (function_expressions f) ->
   state_ok ns env -> known (scope_of f) env ->
