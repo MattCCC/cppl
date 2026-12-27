@@ -1,0 +1,17 @@
+From CppL Require NativeUnrBufferAccessLibrary.
+Print Assumptions NativeUnrBufferAccessLibrary.anchor_result
+  NativeUnrBufferAccessLibrary.iterator_result
+  NativeUnrBufferAccessLibrary.observe_result
+  NativeUnrBufferAccessLibrary.acquire_result
+  NativeUnrBufferAccessLibrary.store_unit_result
+  NativeUnrBufferAccessLibrary.append_result
+  NativeUnrBufferAccessLibrary.emplace_values
+  NativeUnrBufferAccessLibrary.receiver_right
+  NativeUnrBufferAccessLibrary.moved_receiver
+  NativeUnrBufferAccessLibrary.observing_result
+  NativeUnrBufferAccessLibrary.mutation_at
+  NativeUnrBufferAccessLibrary.method_at
+  NativeUnrBufferAccessLibrary.modifies_name
+  NativeUnrBufferAccessLibrary.mutation_temporary
+  NativeUnrBufferAccessLibrary.call_method_result
+  NativeUnrBufferAccessLibrary.library_method_result.
