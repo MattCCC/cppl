@@ -1,0 +1,8 @@
+From CppL Require NativeUnrBufferAccessInduction.
+Print Assumptions NativeUnrBufferAccessInduction.region_sequence
+  NativeUnrBufferAccessInduction.region_part
+  NativeUnrBufferAccessInduction.region_regular
+  NativeUnrBufferAccessInduction.entry_names
+  NativeUnrBufferAccessInduction.ordinary_body
+  NativeUnrBufferAccessInduction.initial_permissions
+  NativeUnrBufferAccessInduction.calls_induction.
