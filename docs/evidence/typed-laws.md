@@ -159,6 +159,22 @@ All twelve logical replay mutations were detected. The scoped audits
 cover 145 module and 110 execution statements. Mixed and dependent
 applications still use native typed reconstruction.
 
+## Sequence equality under natural quantifiers
+
+For SCHEMA-060, the extracted replay driver projects an equation
+from `forall(@N i){ size(s) == size(t) }` when both sequences are
+in the outer context. It may instantiate at zero. It applies the same
+rule to equations of the sequences themselves and to chains of sizes
+through outer natural parameters. The comparisons use the existing
+`sequence_check` and its theorem `sequence_check_sound`. The theorem
+assumes the facts decoded from the schema hold.
+
+The private wire tests in `tests/formal/typed-replay-boundary.sh`
+keep a valid structural proof while changing a sequence, omitting
+the equal reads or shifting a guard out of position. The checker
+refuses each change. The `replay-whole-universal` mutation removes
+the independent check of these equations.
+
 ## Quantified subgoals
 
 The six combinations in `combined.cpp` used to fail even though their

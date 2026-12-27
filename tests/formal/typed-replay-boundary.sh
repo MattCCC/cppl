@@ -207,12 +207,21 @@ whole "$(sizes 2 3) $(everywhere "$(everywhere "$(reads 2 3 8)")")"
 unproven "$(sizes 2 3) $(everywhere "$(everywhere "$(reads 2 3 7)")")"
 whole "$(sizes 2 3) (all 0 (rigid 0) $(everywhere "$(reads 2 3 8)"))"
 whole "$(sizes 2 3) (all 0 (seq 0 (rigid 0)) $(everywhere "$(reads 2 7 8)"))"
-# What may state the sequences or their sizes otherwise is for the reader: an
-# equation behind an implication, an instance of a universal, a contradiction,
-# or a row that two sequences are equal to.
-whole '(imp 0 (ref 1) (eq 0 (ref 2) (ref 3))) (ref 1)'
+# A natural always has a witness. Specializing at zero preserves equations
+# whose two sides belong to the outer context, including a size chain.
 whole "$(everywhere '(eq 0 (ref 2) (ref 3))')"
 whole "$(everywhere "$(sizes 2 3)") $(below 2 3)"
+whole "$(everywhere "(and 0 $(reads 2 3 7) (eq 0 (size 0 (ref 2)) (ref 5)))") (eq 0 (ref 5) (size 0 (ref 3)))"
+# Swapping conjuncts without shifting both witnesses leaves the first
+# read pointing at the size equation instead of its bound.
+unproven "$(everywhere "(and 0 (eq 0 (size 0 (ref 2)) (ref 5)) $(reads 2 3 7))") (eq 0 (ref 5) (size 0 (ref 3)))"
+unproven "$(everywhere '(eq 0 (ref 2) (ref 4))')"
+unproven "$(everywhere "$(sizes 2 3)")"
+unproven "$(everywhere "$(sizes 2 4)") $(below 2 3)"
+unproven "$(everywhere "$(everywhere "$(sizes 2 3)")") $(below 2 4)"
+# Equations under an implication, a contradiction, a binder with no
+# guaranteed witness or a row that two sequences equal are for the reader.
+whole '(imp 0 (ref 1) (eq 0 (ref 2) (ref 3))) (ref 1)'
 whole "$(sizes 2 3) $(everywhere '(bottom 0)')"
 whole "$(sizes 2 3) $(everywhere '(lt 0 (size 0 (ref 2)) (ref 7))')"
 whole '(all 0 (rigid 0) (eq 0 (ref 2) (ref 3)))'

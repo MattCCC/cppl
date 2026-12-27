@@ -4112,6 +4112,7 @@ replay-whole-useless	tools/formal/replay_driver.ml	let useless scope p = if iner
 replay-whole-element	tools/formal/replay_driver.ml	let opaque = function Form [Atom "rigid"; _] -> true | _ -> false in	let opaque = function Form _ -> true | _ -> false in	^formal_coq_typed_replay_boundary$
 replay-whole-sized	tools/formal/replay_driver.ml	| _ -> code n)]	| _ -> size s)]	^formal_coq_typed_replay_boundary$
 replay-whole-linked	tools/formal/replay_driver.ml	[SequenceSame (reference s, reference t)]	[SequenceSame (reference s, reference s)]	^formal_coq_typed_replay_boundary$
+replay-whole-universal	tools/formal/replay_driver.ml	| _ -> equation scope p)	| _ -> useless scope p)	^formal_coq_typed_replay_boundary$
 replay-quotient-check	tools/formal/replay_driver.ml	if not (quotient_check quotients	if false && not (quotient_check quotients	^formal_coq_typed_replay_boundary$
 replay-quotient-relation	tools/formal/replay_driver.ml	SAtom (relation x, operands)	SAtom (intern (head tag (Atom "0") 2), operands)	^formal_coq_typed_replay_boundary$
 replay-quotient-lifts	tools/formal/replay_driver.ml	(lifts (conclusion :: given))	[]	^formal_coq_typed_replay_boundary$

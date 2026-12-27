@@ -20,9 +20,12 @@ whose witness is a guard, and decides a direct Law over finite indices
 linked by the equations of their values.
 It decides a direct Law that concludes the equality of two sequences
 (`sequence_check`): their sizes and their reads below both sizes must be
-equal by its premises. A premise that can state the sequences or their sizes
-in another way, such as an equation behind an implication, leaves the Law to
-the native reader alone.
+equal by its premises. Under universal natural binders it also uses
+equations of sequences or sizes whose terms refer only to the outer
+context. Instantiating each binder at zero preserves those equations.
+An equation that depends on a bound natural, a universal over a type
+without a known witness or an equation behind an implication can still
+leave the Law to the native reader alone.
 It decides an `induction` or `instance` edge again, after the
 `intro` and Law steps before it, when the context, the premises and
 the terms are in its first-order fragment (`terminal_check`). Outside

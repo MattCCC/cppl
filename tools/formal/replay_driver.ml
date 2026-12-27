@@ -461,6 +461,14 @@ let whole_sequence ctx given conclusion =
       | Form [Atom "choice"; Atom "0"; p; Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; _]]; _]
         when compared s && i = at && bound i s p -> Some (reference s)
       | _ -> None in
+    (* Both compared and natural resolve slots in ctx, never in the
+       extended scope. Thus the equation is unchanged at index zero.
+       An equation involving a bound natural stays with the native reader. *)
+    let equation scope = function
+      | Form [Atom ("eq" | "heq"); Atom "0"; s; t] when compared s && compared t ->
+          [SequenceSame (reference s, reference t)]
+      | Form [Atom "eq"; Atom "0"; x; y] as p when not (inert scope p) -> [SequenceSizes (natural x, natural y)]
+      | p -> useless scope p in
     let rec points scope = function
       | Form [Atom "and"; Atom "0"; p; q] -> Stdlib.List.append (points scope p) (points scope q)
       | Form [Atom "all"; Atom "0"; t; body] ->
@@ -476,16 +484,13 @@ let whole_sequence ctx given conclusion =
       | Form [Atom ("eq" | "heq"); Atom "0"; x; y] as p ->
           (match arm (index scope) x, arm (index scope) y with
            | Some s, Some t -> [SequenceTotal (s, t)]
-           | _ -> useless scope p)
+           | _ -> equation scope p)
       | p -> useless scope p in
     let rec facts = function
       | Form [Atom "named"; Atom "0"; p] -> facts p
       | Form [Atom "and"; Atom "0"; p; q] -> Stdlib.List.append (facts p) (facts q)
       | Form (Atom "all" :: _) as p -> points ctx p
-      | Form [Atom ("eq" | "heq"); Atom "0"; s; t] when compared s && compared t ->
-          [SequenceSame (reference s, reference t)]
-      | Form [Atom "eq"; Atom "0"; x; y] as p when not (inert ctx p) -> [SequenceSizes (natural x, natural y)]
-      | p -> useless ctx p in
+      | p -> equation ctx p in
     let lengths = Stdlib.List.concat (Stdlib.List.mapi (fun i t -> match t with
       | Form [Atom "sized"; Atom "0"; _; n] ->
           let s = Form [Atom "ref"; Atom (Stdlib.string_of_int i)] in
