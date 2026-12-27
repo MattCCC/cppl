@@ -1,0 +1,19 @@
+From CppL Require NativeUnrTableRegistrationFlow.
+Print Assumptions NativeUnrTableRegistrationFlow.registration_flow_site
+  NativeUnrTableRegistrationFlow.variable_emplace
+  NativeUnrTableRegistrationFlow.single_emplace
+  NativeUnrTableRegistrationFlow.bound_call
+  NativeUnrTableRegistrationFlow.fill_single
+  NativeUnrTableRegistrationFlow.single_to_bound
+  NativeUnrTableRegistrationFlow.variable_search
+  NativeUnrTableRegistrationFlow.moved_key
+  NativeUnrTableRegistrationFlow.result_writes
+  NativeUnrTableRegistrationFlow.variables_report
+  NativeUnrTableRegistrationFlow.recording_frame
+  NativeUnrTableRegistrationFlow.recorded_count
+  NativeUnrTableRegistrationFlow.retained_fresh
+  NativeUnrTableRegistrationFlow.recording_keeps
+  NativeUnrTableRegistrationFlow.retained_link
+  NativeUnrTableRegistrationFlow.changed_on_suffix
+  NativeUnrTableRegistrationFlow.bound_suffix
+  NativeUnrTableRegistrationFlow.registration_to_bound.
