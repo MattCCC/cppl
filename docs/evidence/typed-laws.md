@@ -216,8 +216,12 @@ The reads must compare the same pair at the quantified key.
 `tests/formal/typed-replay-boundary.sh` checks both orientations and
 rejects a missing inclusion, another map or a fixed key. The
 `replay-set-*` and `replay-map-*` mutations exercise decoding and the final checks.
-These results depend on the decoded facts. A total branch expression
-or a specialized Law can still require the native reader.
+For `mapEq` and `booleanMap` the two reads occur in the true arms of
+total branches. The driver matches each membership guard, key, map
+and witness. `TypedLawReplay.collection_map` permits distinct fallback
+values. The wire tests change the tested map, the key and the witness.
+These results depend on the decoded facts. Specialized Laws can still
+require the native reader.
 
 ## Quantified subgoals
 
