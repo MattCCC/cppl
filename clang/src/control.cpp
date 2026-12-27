@@ -1,3 +1,4 @@
+#include "access.hpp"
 #include "aggregate_values.hpp"
 #include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
@@ -44,6 +45,35 @@ namespace {
 // A condition's operators nest, and each `&&`/`||` places its second operand on
 // a further route, so elaboration is bounded as expression depth is.
 constexpr unsigned kMaxConditionDepth = 64;
+
+// [expr.unary.op], DEFINEDBEHAVIOR-010. Discarding the built-in address
+// of a live automatic scalar neither reads its value nor initializes it.
+// Do not look through conversions, subscripts, dereferences or calls.
+bool discarded_local_address(CXCursor statement, const Locals& locals) {
+    const auto kind = clang_getCursorKind(statement);
+    if ((kind != CXCursor_CStyleCastExpr && kind != CXCursor_CXXStaticCastExpr) ||
+        clang_getCanonicalType(clang_getCursorType(statement)).kind != CXType_Void)
+        return false;
+    const auto cast = children_of(statement);
+    if (cast.size() != 1)
+        return false;
+    const auto address = cast.front();
+    if (clang_getCursorKind(address) != CXCursor_UnaryOperator ||
+        clang_getCursorUnaryOperatorKind(address) != CXUnaryOperator_AddrOf)
+        return false;
+    const auto operands = children_of(address);
+    if (operands.size() != 1)
+        return false;
+    const auto name = operands.front();
+    if (clang_getCursorKind(name) != CXCursor_DeclRefExpr)
+        return false;
+    const auto variable = clang_getCursorReferenced(name);
+    if (clang_getCursorKind(variable) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(variable) != 0 ||
+        !integral(clang_getCursorType(variable)))
+        return false;
+    const auto index = find_local(locals, variable);
+    return index && !locals[*index].referent && !locals[*index].external && !locals[*index].unreadable;
+}
 
 // Whether `leaf`, through parentheses and nodes that keep its value, is a
 // call of the program's own functions that writes what it is handed through
@@ -306,6 +336,17 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
             temporaries_destroy_silently(statement)) {
             return lower_statement_form(inner, next, locals, depth + 1);
         }
+    }
+    if (!signature.clause && discarded_local_address(statement, locals))
+        return lower_statements(next, locals, depth + 1);
+    // EXPR-017. A discarded built-in conditional with two scalar writes
+    // has exactly the continuations of an if/else. Lower each write as a
+    // statement on its own route, before examining any nested effects.
+    if (!signature.clause && kind == CXCursor_ConditionalOperator && integral(clang_getCursorType(statement))) {
+        const auto parts = children_of(statement);
+        if (parts.size() == 3 && effect_of(parts[1]) != Effect::None && effect_of(parts[2]) != Effect::None &&
+            temporaries_destroy_silently(statement))
+            return lower_branch(statement, parts, next, locals, depth);
     }
     if (const auto selected = selection_to_split(statement)) {
         const auto replay = [&](const Locals& state) {
