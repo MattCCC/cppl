@@ -95,7 +95,7 @@ Definition no_local_buffers (f : func) :=
 
 Theorem checked_entries : forallb (fun x => negb (body_selected (fst x)) ||
   (body_ok (snd x) && (all_entries || no_local_buffers (snd x)))) kernel_functions = true.
-Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]| | |? ? [|]], watch as [[[] []]|addr|addr| |base]; vm_compute; reflexivity. Qed.
+Proof. unfold body_ok, no_local_buffers. destruct review as [[[]]| | |? ? [|]|], watch as [[[] []]|addr|addr| |base]; vm_compute; reflexivity. Qed.
 
 Lemma destroy_scope : forall A (last : L.prog unit) (p : L.prog A),
   inspecting_exit (cleanup_call (last (fun _ => Cleaned))) (respects last) ->
@@ -212,7 +212,7 @@ Variable binders : list (string * cty).
 Hypothesis LocalType : forall x t n env, In (x,t) binders ->
   named_class (mk_classes marks) t = Some n ->
   match review with
-  | Inspect _ | SelectProof _ | TraceAt _ _ _ => sc = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
+  | Inspect _ | SelectProof _ | TraceAt _ _ _ | TraceExchange _ => sc = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
   | WithoutCheck => False
   end.
 
@@ -239,8 +239,8 @@ Proof.
     | _ = true => cbn [Text.exec_stmt]; rewrite Ref; apply fault_scope
     | _ = false => pose proof (LocalType x t n (Text.declared env) Binder Class) as TypeHere;
        eapply declared_object;
-       [destruct review; [reflexivity|contradiction|reflexivity|reflexivity]|exact Class|
-        destruct review; [exact (proj2 TypeHere)|contradiction|exact (proj2 TypeHere)|exact (proj2 TypeHere)]|
+       [destruct review; [reflexivity|contradiction|reflexivity|reflexivity|reflexivity]|exact Class|
+        destruct review; [exact (proj2 TypeHere)|contradiction|exact (proj2 TypeHere)|exact (proj2 TypeHere)|exact (proj2 TypeHere)]|
         exact Ref|auto|intros ls L; apply Ret; exact (L Env)]
     end.
   - pose proof (fun u => Unmarked u eq_refl) as Plain. rewrite <- Class in Plain.
@@ -341,7 +341,7 @@ Proof.
       assert (Mark : named_class (mk_classes marks)
           (TyName "FrameBuffer" [TyName "Proposition" []]) = Some "FrameBuffer") by (vm_compute; reflexivity).
       pose proof (LocalType "facts" _ _ [] (I _ (or_introl eq_refl)) Mark) as Local.
-      unfold executes in Tail. destruct review as [r| | |]; [|contradiction|discriminate|discriminate]. destruct Local as [Eq _]. rewrite Eq.
+      unfold executes in Tail. destruct review as [r| | | |]; [|contradiction|discriminate|discriminate|discriminate]. destruct Local as [Eq _]. rewrite Eq.
       apply (facts_scope r); [exact Env|]. intros ls L.
       rewrite <- Eq. exact (Tail J T kind current ls k L Ret). }
     apply andb_prop in T as [M N].
@@ -422,7 +422,7 @@ Proof.
   assert (Typed : forall x t n ls, In (x,t) (stmt_binders s) ->
     named_class (mk_classes marks) t = Some n ->
     match review with
-    | Inspect _ | SelectProof _ | TraceAt _ _ _ => scope_of f = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) ls t = Some (RVec (RClass c))
+    | Inspect _ | SelectProof _ | TraceAt _ _ _ | TraceExchange _ => scope_of f = check_scope /\ n = "FrameBuffer" /\ exists c, local_type kernel_names (scope_of f) ls t = Some (RVec (RClass c))
     | WithoutCheck => False
     end).
   { intros x t n ls Binder Mark.
@@ -437,7 +437,7 @@ Proof.
       pose proof (proj1 (forallb_forall _ _) Names (x,t) B) as Name.
       cbn [fst snd] in Name. rewrite Mark in Name.
       destruct (declared_class _ _ _) as [c|] eqn:Found; [exact (proj1 (local_objects _ _ _ Found))|discriminate]. }
-    destruct review; [exact Local| |exact Local|exact Local].
+    destruct review; [exact Local| |exact Local|exact Local|exact Local].
     unfold no_local_buffers in Plain. rewrite Client, Body in Plain.
       cbn [all_entries orb] in Plain.
       pose proof (proj1 (forallb_forall _ _) Plain (x,t) Binder) as No.

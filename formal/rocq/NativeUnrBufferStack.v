@@ -78,8 +78,10 @@ Definition constructor_root {watch : monitor} (p : place) :=
 Definition subscript_place p :=
   exists prefix last, NativeCxxValue.path p = prefix ++ [last] /\
     ((exists j, last = PIdx j) \/ last = PField s_second).
+Definition swap_home {review : traversal} (a : nat) :=
+  match review with TraceExchange home => home a | _ => True end.
 Definition swap_target {review : traversal} p :=
-  inspect_code = true -> subscript_place p.
+  inspect_code = true -> subscript_place p /\ swap_home (root p).
 
 Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
 | Container : forall p w, container_value w -> store_site fresh true p w
@@ -146,13 +148,16 @@ Proof. unfold inspecting_exit. intros P Q. destruct exits; [apply proj2|auto]. Q
 
 Definition at_install K v k a (P : Prop) :=
   match watch, review with
+  | AfterPlacement _, TraceExchange home => P /\ (container_value v -> home a)
   | BeforeEvidence, TraceAt seen _ _ => P /\ exists s, seen (Running (Begin v k) K s) /\ a = next s
   | _,_ => P end.
 Lemma install_rest : forall K v k a P, at_install K v k a P -> P.
-Proof. unfold at_install. destruct watch, review; try exact (fun _ _ _ _ _ H => H). intros * [H _]. exact H. Qed.
+Proof. unfold at_install. destruct watch, review; intros K v k a P H; first [exact H|exact (proj1 H)]. Qed.
 
 Definition at_operand p k K v (usual : Prop) (project : NativeCxxLogic.heap -> Prop) :=
   match watch, review with
+  | AfterPlacement _, TraceExchange home =>
+      (forall a, p = at_cell a -> home a -> container_value v) -> usual
   | BeforeEvidence, TraceAt seen _ _ => forall s,
       seen (Running (Load p k) K s) -> fetch (memory s) p = Some v ->
       usual \/ project (memory s)
@@ -160,7 +165,8 @@ Definition at_operand p k K v (usual : Prop) (project : NativeCxxLogic.heap -> P
 Lemma ordinary_operand : forall p k K v (P : Prop) Q, P -> at_operand p k K v P Q.
 Proof.
   unfold at_operand. intros * OK. destruct watch, review; try exact OK.
-  intros. left. exact OK.
+  - intros. left. exact OK.
+  - intros. exact OK.
 Qed.
 
 Fixpoint scoped (K : list frame) (fresh : origin) (c : command) {struct c} : Prop :=
@@ -277,6 +283,11 @@ Definition reviewed_at x :=
   | BeforeEvidence, TraceAt seen _ _ =>
       seen x /\ forall p k K s v, x = Running (Load p k) K s ->
         fetch (memory s) p = Some v -> scoped K (loaded p v) (k v)
+  | AfterPlacement _, TraceExchange home =>
+      clear_at x /\
+      (forall v k K s, x = Running (Begin v k) K s -> container_value v -> home (next s)) /\
+      (forall a k K s v, x = Running (Load (at_cell a) k) K s ->
+        home a -> fetch (memory s) (at_cell a) = Some v -> container_value v)
   | _,_ => if picking then avoiding x else clear_at x end.
 Lemma just_read : forall p k K s v, reviewed_at (Running (Load p k) K s) ->
   fetch (memory s) p = Some v ->
@@ -295,6 +306,7 @@ Proof.
   intros p k K s v. destruct watch, review; try exact (fun _ _ C => C).
   - intros Avoid Look [Ok | Sel]; [exact Ok|exact (False_rect _ (Avoid _ _ _ _ _ eq_refl Look Sel))].
   - intros [_ Ok] Look _. exact (Ok _ _ _ _ _ eq_refl Look).
+  - intros [_ [_ Read]] Look H. apply H. intros a -> Home. exact (Read _ _ _ _ _ eq_refl Home Look).
 Qed.
 Lemma just_started : forall v k K s, reviewed_at (Running (Begin v k) K s) ->
   at_begin (when_measuring (preparing (Automatic (next s) :: K) (k (at_cell (next s))))
@@ -302,7 +314,7 @@ Lemma just_started : forall v k K s, reviewed_at (Running (Begin v k) K s) ->
 Proof.
   unfold reviewed_at, at_begin, picking, when_measuring, clear_at, may_open.
   intros v k K s. destruct watch, review; try exact (fun _ => I).
-  all: intro Clear; first [exact (Clear _ _ _ _ eq_refl)|intro; exact (Clear _ _ _ _ eq_refl)].
+  all: intro Clear; first [exact (Clear _ _ _ _ eq_refl)|exact (proj1 Clear _ _ _ _ eq_refl)|intro; exact (Clear _ _ _ _ eq_refl)].
 Qed.
 
 Lemma installed_at : forall v k K s, reviewed_at (Running (Begin v k) K s) ->
@@ -311,7 +323,8 @@ Lemma installed_at : forall v k K s, reviewed_at (Running (Begin v k) K s) ->
 Proof.
   intros * Review. pose proof (just_started _ _ _ _ Review) as Start.
   unfold at_install, reviewed_at in *. destruct watch, review; try exact Start.
-  split; [exact Start|exists s; exact (conj (proj1 Review) eq_refl)].
+  - split; [exact Start|exists s; exact (conj (proj1 Review) eq_refl)].
+  - split; [exact Start|exact (proj1 (proj2 Review) _ _ _ _ eq_refl)].
 Qed.
 
 Fixpoint stacked (K : list frame) : Prop :=

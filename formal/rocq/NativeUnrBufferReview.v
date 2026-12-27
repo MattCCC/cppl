@@ -106,7 +106,8 @@ Qed.
 (* The definition entry can be checked with a smaller set of calls.
    The two original inspections retain every entry. *)
 Inductive traversal := Inspect (r : inspection) | WithoutCheck | SelectProof (allowed_proof : place -> Prop)
-  | TraceAt (seen : config -> Prop) (public : rv -> Prop) (guard : requirement).
+  | TraceAt (seen : config -> Prop) (public : rv -> Prop) (guard : requirement)
+  | TraceExchange (home : nat -> Prop).
 Definition TraceArguments seen public := TraceAt seen public None.
 Definition WithoutPairs := SelectProof (fun _ => True).
 Existing Class traversal.
@@ -114,9 +115,9 @@ Coercion Inspect : inspection >-> traversal.
 #[global] Instance usual {r : inspection} : traversal | 100 := Inspect r.
 
 Definition inspect_code {review : traversal} :=
-  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ | TraceAt _ _ _ => true end.
+  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ | TraceAt _ _ _ | TraceExchange _ => true end.
 Definition all_entries {review : traversal} :=
-  match review with Inspect _ | SelectProof _ | TraceAt _ _ _ => true | WithoutCheck => false end.
+  match review with Inspect _ | SelectProof _ | TraceAt _ _ _ | TraceExchange _ => true | WithoutCheck => false end.
 
 Definition outside_check j := negb (Pos.eqb j 321 || Pos.eqb j 323).
 (* This traversal checks check_under at its actual entry, preserving
@@ -125,6 +126,7 @@ Definition body_selected {review : traversal} j :=
   match review with
   | SelectProof _ => negb (Pos.eqb j 321)
   | TraceAt _ _ _ => outside_check j
+  | TraceExchange _ => negb (Pos.eqb j 321 || Pos.eqb j 305 || Pos.eqb j 367)
   | _ => outside_check j || all_entries
   end.
 Definition entry_number i := fst (entry_of (mk_limit marks) i).
@@ -222,9 +224,13 @@ Definition swap_index e :=
   | EIndex (EId "operands" []) (EInt _ SufNone) => true
   | _ => false end.
 
-Definition push_site (f : expr) (es : list expr) :=
+(* The two bodies with an exchange are inspected at parameter binding
+   when a traversal keeps track of the vector's own allocation. *)
+Definition ordinary_swaps {review : traversal} :=
+  match review with TraceExchange _ => false | _ => true end.
+Definition push_site {review : traversal} (f : expr) (es : list expr) :=
   match f with
-  | EId name _ => if String.eqb name "std::swap" then forallb swap_index es else true
+  | EId name _ => if String.eqb name "std::swap" then ordinary_swaps && forallb swap_index es else true
   | EMember (EId x _) m =>
       if String.eqb m "push_back" && existsb (String.eqb x) ["locals"; "facts"; "assumptions"]
       then match es with [e] => push_form e | _ => false end else true
@@ -261,7 +267,7 @@ Proof.
   intros i args rest InScope Plain Check Ret. unfold calling, noted.
   assert (H : if inspect_code then (pushing i = true -> push_args args) /\ rest else rest).
   { destruct inspect_code; [exact (conj (Check eq_refl) Ret)|exact Ret]. }
-  destruct review as [r| | |seen public guard]; try exact H.
+  destruct review as [r| | |seen public guard|]; try exact H.
   - unfold included in InScope. cbn [all_entries] in InScope.
     rewrite orb_false_r in InScope. exact (conj (conj (Plain eq_refl) InScope) H).
   - unfold included, outside_check in InScope. rewrite orb_false_r in InScope.
@@ -271,13 +277,13 @@ Qed.
 Lemma calling_rest : forall i args rest, calling i args rest -> rest.
 Proof.
   intros i args rest. unfold calling, noted.
-  destruct review as [[[]]| | |]; cbn [noted all_entries inspect_code inspect_bodies]; intuition.
+  destruct review as [[[]]| | | |]; cbn [noted all_entries inspect_code inspect_bodies]; intuition.
 Qed.
 
 Lemma calling_map : forall i args (P Q : Prop), (P -> Q) -> calling i args P -> calling i args Q.
 Proof.
   intros i args P Q Map H. unfold calling, noted in *.
-  destruct review as [[[]]| | |]; cbn [noted all_entries inspect_code inspect_bodies] in *; intuition.
+  destruct review as [[[]]| | | |]; cbn [noted all_entries inspect_code inspect_bodies] in *; intuition.
 Qed.
 
 Definition check_body (s : stmt) (code : bool) :=
@@ -306,7 +312,7 @@ with instructions (s : stmt) : bool :=
   match s with
   | SSeq a b =>
       if paired && inspect_code && pair_site a b then
-        match review with SelectProof _ | TraceAt _ _ _ => false | _ =>
+        match review with SelectProof _ | TraceAt _ _ _ | TraceExchange _ => false | _ =>
           match b with SSeq _ tail => instructions tail | _ => false end end
       else instructions a && instructions b
   | SBlock a => instructions a

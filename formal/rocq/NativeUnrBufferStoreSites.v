@@ -34,8 +34,8 @@ Proof.
     + left. now split.
     + right. left. exact (conj eq_refl (conj (ex_intro _ p (ex_intro _ f eq_refl)) Born)).
     + right. right. left. exists old. exact (conj (Read _ _ Seen) Op).
-    + right. right. right. split; [exact (Index eq_refl)|]. right. exact (conj eq_refl (SecondRead _ _ Seen)).
-  - right. right. right. split; [exact (Index eq_refl)|]. left. exists q,x,r. exact (conj (Read _ _ Seen) (conj Flag Ret)).
+    + right. right. right. split; [exact (proj1 (Index eq_refl))|]. right. exact (conj eq_refl (SecondRead _ _ Seen)).
+  - right. right. right. split; [exact (proj1 (Index eq_refl))|]. left. exists q,x,r. exact (conj (Read _ _ Seen) (conj Flag Ret)).
 Qed.
 
 Theorem reachable_store : forall i G sigma K s b p w k,
