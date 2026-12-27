@@ -34,6 +34,15 @@ case "$(uname -s)" in
     *)
         lower -f "$max_file_kib"
         lower -t "$max_cpu_seconds"
+        # The ASan depth test exercises the full internal recursion limit.
+        # Leave the hard stack limit and every other test unchanged.
+        if [[ ${CPPL_ASAN_DEPTH_TEST:-} == 1 && ${1##*/} == kernel_limits_test ]]; then
+            current=$(ulimit -S -s)
+            maximum=$(ulimit -H -s)
+            stack=32768
+            if [[ $maximum != unlimited && $maximum -lt $stack ]]; then stack=$maximum; fi
+            if [[ $current != unlimited && $current -lt $stack ]]; then ulimit -S -s "$stack"; fi
+        fi
         ;;
 esac
 

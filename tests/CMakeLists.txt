@@ -321,6 +321,12 @@ target_link_libraries(kernel_derived_rules_test PRIVATE cppl_kernel cppl_kernel_
 # ever a reason to accept.
 cppl_add_unit_test(kernel_limits_test kernel/limits_test.cpp)
 target_link_libraries(kernel_limits_test PRIVATE cppl_kernel cppl_kernel_testing)
+if(CPPL_ENABLE_ASAN AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    # With ASan on Linux arm64, the recursive checker needs more than
+    # 8 MiB for the 512-level internal limit. The public document boundary
+    # (unit_evidence_test) still runs with the default process stack.
+    set_property(TEST kernel_limits_test APPEND PROPERTY ENVIRONMENT "CPPL_ASAN_DEPTH_TEST=1")
+endif()
 
 cppl_add_unit_test(unit_digest_test unit/digest_test.cpp)
 target_link_libraries(unit_digest_test PRIVATE cppl_source)
