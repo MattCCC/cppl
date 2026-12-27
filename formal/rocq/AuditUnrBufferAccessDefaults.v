@@ -1,0 +1,7 @@
+From CppL Require NativeUnrBufferAccessDefaults.
+Print Assumptions NativeUnrBufferAccessDefaults.default_sites
+  NativeUnrBufferAccessDefaults.ordinary_formals
+  NativeUnrBufferAccessDefaults.plain_code
+  NativeUnrBufferAccessDefaults.entry_zero
+  NativeUnrBufferAccessDefaults.default_result
+  NativeUnrBufferAccessDefaults.complete_permissions.
