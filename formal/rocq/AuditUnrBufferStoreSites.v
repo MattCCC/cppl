@@ -1,0 +1,11 @@
+From CppL Require NativeUnrBufferStoreSites.
+Print Assumptions NativeUnrBufferStoreSites.reachable_store
+  NativeUnrBufferStoreSites.nonstructural
+  NativeUnrBufferStoreSites.repair_source
+  NativeUnrBufferStoreSites.pointer_change
+  NativeUnrBufferStoreSites.selector_source
+  NativeUnrBufferStoreSites.converted_vector
+  NativeUnrBufferStoreSites.converted_container
+  NativeUnrBufferStoreSites.vector_change
+  NativeUnrBufferStoreSites.whole_client_store
+  NativeUnrBufferStoreSites.reserve_store.
