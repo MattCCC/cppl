@@ -120,7 +120,7 @@ domains-runtime-refused	compiler/frontend/src/domains.cpp	if (proof_only != proj
 natural-induction-binder	kernel/src/proof.cpp	strip_natural_guard(*all->body, index + 1)	strip_natural_guard(*all->body, index)	^kernel_induction_test$
 natural-induction-guard	kernel/src/proof.cpp	return strip_natural_guard(body, 0);	return strip_natural_guard(body, 0).value_or(body);	^kernel_induction_test$
 lookup-exact-key	kernel/src/context.cpp	if (*index != lookup->projections[0])	if (false && *index != lookup->projections[0])	^kernel_value_model_test$
-collection-support-owed	compiler/obligations/src/contracts_membership.cpp	if (!math_collections::finite_key_domain((*signature)[0])) {	if (false) {	^unit_collection_membership_test$
+collection-support-owed	compiler/obligations/src/contracts_membership.cpp	if (sequence || !math_collections::finite_key_domain((*signature)[0])) {	if (false) {	^unit_collection_membership_test$
 collection-support-present	compiler/obligations/src/math_collections.hpp	k::Proposition::conjunction(std::move(covers), std::move(exact))	k::Proposition::conjunction(covers, covers)	^unit_collection_membership_test$
 collection-support-covers	compiler/obligations/src/math_collections.hpp	k::Proposition::conjunction(std::move(covers), std::move(exact))	k::Proposition::conjunction(exact, exact)	^unit_collection_membership_test$
 collection-key-agreement	compiler/obligations/src/math_collections.hpp	!same_verification_type((*mask)[0], (*selected)[0])	false	^unit_collection_membership_test$
@@ -1582,7 +1582,7 @@ typed-law-bool-exact	compiler/driver/src/math_mode.cpp	if (application)	if (appl
 typed-law-bool-binder	compiler/driver/src/math_scalar.cpp	!names.contains(n.text), n, "ambiguous intrinsic"	true, n, "ambiguous intrinsic"	^e2e_typed_laws$
 typed-law-bool-truth	compiler/driver/src/math_scalar.cpp	proposition && (tag == "ref" ||	proposition && (tag == "rigid" ||	^e2e_typed_laws$
 typed-law-bool-value	compiler/driver/src/math_scalar.cpp	!proposition && (tag == "top" ||	!proposition && (tag == "prop" ||	^e2e_typed_laws$
-typed-law-local-premise	compiler/driver/src/math_typed.cpp	pending ? lookup(*arrow->premise, depth + 1, false) : prove(	pending ? std::optional<E>{} : prove(	^e2e_typed_laws$
+typed-law-local-premise	compiler/driver/src/math_typed.cpp	local ? lookup(*arrow->premise, depth + 1, false) : prove(	local ? std::optional<E>{} : prove(	^e2e_typed_laws$
 typed-law-finite-zero	compiler/artifact/src/evidence_quantifiers.cpp	domain.parts.front() == N{"nat_lit"}	domain.parts.front().tag == "nat_lit"	^unit_evidence_test$
 typed-law-finite-kind	compiler/artifact/src/evidence_schema_types.cpp	if (shape(t, "fin", 1))	if (t.tag == "fin" && t.parts.size() == 1)	^unit_evidence_test$
 typed-law-finite-input	compiler/artifact/src/evidence_quantifiers.cpp	formula.tag == "all" ? "top" : "bottom"	formula.tag == "all" ? "bottom" : "top"	^unit_evidence_test$
@@ -1969,7 +1969,7 @@ negative-divisor-remainder-zero	kernel/src/linear.cpp	either(*negative, 0, *uppe
 unsigned-remainder-within-dividend	kernel/src/linear.cpp	return constrain(*within, 0);	return constrain(*within, 1);	^kernel_definedness_test$
 remainder-sign-of-nonnegative-dividend	kernel/src/linear.cpp	either(dividend, 1, *opposite_remainder, 0)	either(dividend, 1, *opposite_remainder, 1)	^kernel_definedness_test$
 refined-binder-membership	compiler/obligations/src/generate_propositions.cpp	suppose_membership(program, quantified->binders, std::move(stated), location,	suppose_membership(program, {}, std::move(stated), location,	^negative_quantified_propositions$|^unit_quantified_propositions_test$
-refined-parameter-membership	compiler/obligations/src/generate_propositions.cpp	auto ranged = suppose_membership(program, types, std::move(body), {}, 0, &unstated);	auto ranged = ((void)program, std::expected<kernel::Proposition, Failure>(std::move(body)));	^negative_quantified_propositions$|^unit_quantified_propositions_test$
+refined-parameter-membership	compiler/obligations/src/generate_propositions.cpp	auto ranged = suppose_membership(program, types, std::move(body), {}, 0, &unstated, nullptr, nullptr, conclusion);	auto ranged = ((void)program, (void)conclusion, std::expected<kernel::Proposition, Failure>(std::move(body)));	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 forall-binder-refinement-kept	clang/src/formal.cpp	binder_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$|^e2e_refined_quantifiers$
 quantified-record-members	clang/src/formal.cpp	convert_type(clang_getCursorType(binder), 0, ReferenceModel::Opaque, &signature.refinements);	convert_type(clang_getCursorType(binder));	^e2e_quantified_propositions$
 equality-operand-refinement-kept	clang/src/formal.cpp	equality.operand_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$
