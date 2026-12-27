@@ -4,5 +4,8 @@ Print Assumptions NativeUnrBufferAccessRegions.matched_type
   NativeUnrBufferAccessRegions.captured_binders
   NativeUnrBufferAccessRegions.client_code
   NativeUnrBufferAccessRegions.lambda_info
+  NativeUnrBufferAccessRegions.function_region
   NativeUnrBufferAccessRegions.function_info
-  NativeUnrBufferAccessRegions.regular_statement.
+  NativeUnrBufferAccessRegions.syntax_scope
+  NativeUnrBufferAccessRegions.regular_statement
+  NativeUnrBufferAccessRegions.region_scope.

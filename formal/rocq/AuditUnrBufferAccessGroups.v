@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferAccessGroups.
+Print Assumptions NativeUnrBufferAccessGroups.execute_switch
+  NativeUnrBufferAccessGroups.execute_try
+  NativeUnrBufferAccessGroups.statement_permissions
+  NativeUnrBufferAccessGroups.regular_body.

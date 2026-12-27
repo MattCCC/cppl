@@ -120,23 +120,40 @@ Proof.
     (conj (Forall_inv_tail Site) Returns)).
 Qed.
 
-Lemma function_info : forall s kind, fn_body f = Some s -> declared_kind f = Some kind ->
-  source_part f (stmt_expressions s) -> block_info f kind s.
+Definition source_region kind s :=
+  incl (stmt_binders s) (function_binders f) /\
+  @instructions stack_only unobserved s = true /\
+  incl (stmt_expressions s) (function_expressions f) /\ returns_of kind s.
+
+Lemma function_region : forall s kind, fn_body f = Some s -> declared_kind f = Some kind ->
+  source_region kind s.
 Proof.
-  intros * Source Kind Part.
+  intros * Source Kind.
   pose proof (proj1 (forallb_forall _ _) (@checked_bodies stack_only unobserved) _
     (proj1 (W.function_uses _ _ Found))) as Check.
   unfold body_ok in Check. cbn [snd] in Check. rewrite client_code, Source in Check.
   pose proof (proj2 (function_returns _ _ _ Found Kind)) as Values. rewrite Source in Values.
-  split; [|exact (conj (proj2 (andb_prop _ _ Check)) (conj Part Values))].
-  unfold function_binders. rewrite Source. intros b Here. apply in_or_app. right.
-  apply in_or_app. right. apply in_or_app. now right.
+  split.
+  - unfold function_binders. rewrite Source. intros b Here. apply in_or_app. right.
+    apply in_or_app. right. apply in_or_app. now right.
+  - split; [exact (proj2 (andb_prop _ _ Check))|]. split; [|exact Values].
+    unfold function_expressions. rewrite Source. intros e Here. apply in_or_app. right.
+    apply in_or_app. now right.
 Qed.
 
-Lemma regular_statement : forall s kind, block_info f kind s ->
+Lemma function_info : forall s kind, fn_body f = Some s -> declared_kind f = Some kind ->
+  source_part f (stmt_expressions s) -> block_info f kind s.
+Proof.
+  intros * Source Kind Part.
+  destruct (function_region s kind Source Kind) as [Names [Test [_ Values]]].
+  exact (conj Names (conj Test (conj Part Values))).
+Qed.
+
+Lemma syntax_scope : forall s kind, incl (stmt_binders s) (function_binders f) ->
+  @instructions stack_only unobserved s = true ->
   forall current env k, (forall ls, regular (k ls)) -> regular (execute sc kind current env s k).
 Proof.
-  intros * [Names [Test _]] current env k Tail.
+  intros * Names Test current env k Tail.
   assert (Typed : forall x t n types, In (x,t) (function_binders f) ->
     named_class (mk_classes marks) t = Some n ->
     sc = check_scope /\ n = "FrameBuffer" /\
@@ -147,5 +164,17 @@ Proof.
     exact (proj1 (local_objects _ _ _ Mark)). }
   eapply (@statements_scope stack_only unobserved sc (function_binders f) Typed s Names Test);
     [apply ordinary_links|intros; apply Tail].
+Qed.
+
+Lemma regular_statement : forall s kind, block_info f kind s ->
+  forall current env k, (forall ls, regular (k ls)) -> regular (execute sc kind current env s k).
+Proof.
+  intros * [Names [Test _]]. exact (syntax_scope s kind Names Test).
+Qed.
+
+Lemma region_scope : forall s kind, source_region kind s ->
+  forall current env k, (forall ls, regular (k ls)) -> regular (execute sc kind current env s k).
+Proof.
+  intros * [Names [Test _]]. exact (syntax_scope s kind Names Test).
 Qed.
 End Blocks.
