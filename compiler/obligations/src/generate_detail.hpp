@@ -171,7 +171,8 @@ std::expected<kernel::Proposition, Failure> lower_applying(const vir::Expr& expr
                                                            const IndexApplications& indices);
 
 std::optional<kernel::Proposition> quantify_over(const Program& program, const std::vector<vir::Parameter>& parameters,
-                                                 kernel::Proposition body, std::string& unrepresented);
+                                                 kernel::Proposition body, std::string& unrepresented,
+                                                 const vir::Expr* conclusion = nullptr);
 
 // Defined in generate_identity.cpp.
 ObligationId identify(const kernel::Context& context, const std::string& law_name, const kernel::Proposition& goal);

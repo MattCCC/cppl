@@ -23,6 +23,26 @@ law signed_bounded(@Set<@Z> s)
     proves (exists (@N b) { forall (@Z x) { s.contains(x) ==> x < @Z(b) } });
 CPP
 
+cat > listed.cpp <<'CPP'
+law set_listed(@Set<@Z> a)
+    proves (exists (@Seq<@Z> s) { forall (@Z x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && at(s, i) == x } } });
+law map_listed(@Map<@Z, @Z> m)
+    proves (exists (@Seq<@Z> s) { forall (@Z k) { m.contains(k) ==>
+        exists (@N i) { i < size(s) && at(s, i) == k } } });
+law naturals(@Set<@N> a)
+    proves (exists (@Seq<@N> s) { forall (@N x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && at(s, i) == x } } });
+law members(@Set<@Z> a)
+    proves (exists (@Seq<@Z> s) { forall (@N i) { i < size(s) ==> contains(a, at(s, i)) } });
+law listed_under_binder()
+    proves (forall (@Set<@Z> a) { exists (@Seq<@Z> s) { forall (@Z x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && at(s, i) == x } } } });
+law finite_keys(@Map<int, @Z> a)
+    proves (exists (@Seq<int> s) { forall (int x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && at(s, i) == x } } });
+CPP
+
 # Finiteness provides neither a particular absent key nor an inhabitant.
 # A finite key domain may itself be covered.
 cat > invalid.cpp <<'CPP'
@@ -34,6 +54,16 @@ law capped(@Set<@N> s) proves (forall (@N x) { s.contains(x) ==> x <= @N(10) });
 law unguarded(@Set<@N> s) proves (exists (@N b) { forall (@N x) { x <= b } });
 law maximum(@Map<@N, int> m)
     proves (exists (@N b) { m.contains(b) && forall (@N x) { m.contains(x) ==> x <= b } });
+law wrong_domain(@Set<@Z> a)
+    proves (exists (@Seq<@N> s) { forall (@Z x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && @Z(at(s, i)) == x } } });
+law too_short(@Map<@Z, int> m)
+    proves (exists (@Seq<@Z> s) { size(s) == @N(0) && forall (@Z k) { m.contains(k) ==>
+        exists (@N i) { i < size(s) && at(s, i) == k } } });
+law all_keys(@Set<@Z> a)
+    proves (exists (@Seq<@Z> s) { forall (@Z x) { exists (@N i) { i < size(s) && at(s, i) == x } } });
+law past_end(@Set<@Z> a)
+    proves (exists (@Seq<@Z> s) { forall (@Z x) { contains(a, x) ==> at(s, size(s)) == x } });
 CPP
 
 for std in c++17 c++20 c++23 c++26; do
@@ -43,11 +73,14 @@ for std in c++17 c++20 c++23 c++26; do
     "$cppl" -std="$std" -fsyntax-only bounded.cpp --cppl-emit-evidence=bounded.ev
     "$recheck" bounded.ev > checked
     grep -Fq '3 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 3 obligations' checked
+    "$cppl" -std="$std" -fsyntax-only listed.cpp --cppl-emit-evidence=listed.ev
+    "$recheck" listed.ev > checked
+    grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 6 obligations' checked
     cp outside.ev stale.ev
     if "$cppl" -std="$std" -fsyntax-only invalid.cpp --cppl-emit-evidence=stale.ev > error 2>&1 || test -s stale.ev; then
         exit 1
     fi
-    for name in fixed present inhabited finite capped unguarded maximum; do
+    for name in fixed present inhabited finite capped unguarded maximum wrong_domain too_short all_keys past_end; do
         grep -Fq "law '$name' is not proven" error || { cat error >&2; exit 1; }
     done
 done

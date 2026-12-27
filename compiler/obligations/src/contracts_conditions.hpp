@@ -83,7 +83,7 @@ std::optional<vir::Expr> index_expression(const Program& program, const source::
 std::expected<std::optional<kernel::Proposition>, Failure> membership(
     const Program& program, const vir::Type& type, const kernel::Term& value, const IndexLowerer* lower = nullptr,
     std::optional<kernel::Proposition>* domains = nullptr, const IndexApplications* applications = nullptr,
-    std::size_t binders = 0);
+    std::size_t binders = 0, const vir::Existential* listing = nullptr);
 
 // What `callee` guarantees of a call, and what a normal return of `function` is
 // charged, at the values its parameters had on entry, the values it leaves

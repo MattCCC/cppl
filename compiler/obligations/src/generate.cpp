@@ -565,7 +565,7 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
         }
         std::string unrepresented;
         std::optional<kernel::Proposition> quantified =
-            quantify_over(program, law.parameters, std::move(*ranged), unrepresented);
+            quantify_over(program, law.parameters, std::move(*ranged), unrepresented, &law.proposition);
         if (!quantified.has_value()) {
             report(engine, diagnostics::Category::UnsupportedSemantics, law.range.begin,
                    "law '" + law.name + "' quantifies over '" + unrepresented +
@@ -951,7 +951,7 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
             continue;
         }
         std::string unrepresented;
-        auto goal = quantify_over(program, proof.parameters, std::move(*ranged), unrepresented);
+        auto goal = quantify_over(program, proof.parameters, std::move(*ranged), unrepresented, &proof.proposition);
         if (!goal) {
             report(engine, diagnostics::Category::UnsupportedSemantics, proof.range.begin,
                    "proof '" + proof.name + "' quantifies over an unsupported type: " + unrepresented);

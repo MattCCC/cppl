@@ -62,10 +62,10 @@ k::Term at(const k::Type& domain, const k::Type& channel, std::uint32_t slot, co
 
 // The support must cover every key and every entry of the support must
 // be a valid, present key. Enumeration order and duplicates are irrelevant.
-P exact_support(const k::Type& collection) {
+P exact_support(const k::Type& collection, std::string_view identity = source::kMathFiniteSupport) {
     const k::Type integer{k::kMathInteger};
     const auto keys = lookup(integer);
-    const auto support = k::Type::value(std::string(source::kMathFiniteSupport), {integer, keys});
+    const auto support = k::Type::value(std::string(identity), {integer, keys});
     const auto present = [&](const k::Term& key) {
         // Both uses are under two binders below the collection.
         return k::predicate(at(collection, lookup(k::Type{k::kBoolean}), 0, variable(2), key), true);
@@ -172,6 +172,20 @@ CPPL_TEST(natural_keys_have_exact_finite_support_and_present_values_have_their_d
         }
         const auto valid = P::for_all(integer, P::implication(present, members));
         CPPL_CHECK(*generated == P::conjunction(exact_support(domain), valid));
+        const auto listing = [&](const v::Type& element) {
+            const auto sequence = carrier(source::kMathSequence, {n, carrier(source::kMathLookup, {n, element})});
+            const v::Existential binder{{sequence}, {}};
+            return membership({}, type, variable(0), nullptr, nullptr, nullptr, 0, &binder);
+        };
+        const auto enumerated = listing(n);
+        CPPL_CHECK(enumerated && *enumerated == P::conjunction(exact_support(domain, source::kMathSequence), valid));
+        // The underlying kernel integer alone cannot identify a source key.
+        const auto signed_elements = listing(v::Type::integer(0, true));
+        CPPL_CHECK(signed_elements && *signed_elements == *generated);
+        auto refined = n;
+        refined.refinements.push_back({"Positive", {}, {}, {}});
+        const auto restricted = listing(refined);
+        CPPL_CHECK(restricted && *restricted == *generated);
     }
 }
 
