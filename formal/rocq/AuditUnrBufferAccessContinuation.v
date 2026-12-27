@@ -1,0 +1,10 @@
+From CppL Require NativeUnrBufferAccessContinuation.
+Print Assumptions NativeUnrBufferAccessContinuation.restored_names
+  NativeUnrBufferAccessContinuation.completed_region
+  NativeUnrBufferAccessContinuation.finish_flowing
+  NativeUnrBufferAccessContinuation.sequence_end
+  NativeUnrBufferAccessContinuation.nested_block
+  NativeUnrBufferAccessContinuation.ordinary_step
+  NativeUnrBufferAccessContinuation.input_local
+  NativeUnrBufferAccessContinuation.validation_declaration
+  NativeUnrBufferAccessContinuation.validation_end.

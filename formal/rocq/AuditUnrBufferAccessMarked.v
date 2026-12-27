@@ -1,0 +1,5 @@
+From CppL Require NativeUnrBufferAccessMarked.
+Print Assumptions NativeUnrBufferAccessMarked.push_step
+  NativeUnrBufferAccessMarked.push_fact
+  NativeUnrBufferAccessMarked.loop_region
+  NativeUnrBufferAccessMarked.arithmetic_rows.
