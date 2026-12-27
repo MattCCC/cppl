@@ -1,0 +1,9 @@
+From CppL Require NativeUnrBufferExchangeParameter.
+Print Assumptions NativeUnrBufferExchangeParameter.local_subscript
+  NativeUnrBufferExchangeParameter.local_index
+  NativeUnrBufferExchangeParameter.local_exchange
+  NativeUnrBufferExchangeParameter.copied_container
+  NativeUnrBufferExchangeParameter.initialized_vector
+  NativeUnrBufferExchangeParameter.vector_binding
+  NativeUnrBufferExchangeParameter.both_parameters
+  NativeUnrBufferExchangeParameter.exchange_entry.
