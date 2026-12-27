@@ -462,7 +462,12 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
         const bool scheduled = std::ranges::any_of(destructions, [&](const Destruction& item) {
             return clang_equalCursors(item.declaration, declaration) != 0;
         });
-        if (!scheduled)
+        // A data-free derived object can still be the source of a base
+        // binding. Keep its lexical lifetime even without a cleanup.
+        const bool base_source = object.representation.kind == source::RepresentationKind::Record &&
+                                 object.projections.empty() &&
+                                 bridge::record_has_base(clang_getCursorType(declaration));
+        if (!scheduled && !base_source)
             return owing_objects(declaring, declaration, rest);
         Locals live = declaring;
         const auto version = next_version++;
@@ -498,7 +503,8 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
     if (object.kind == TypeKind::Value && object.representation.kind == source::RepresentationKind::Record &&
         object.representation.rejection.empty() && object.representation.components.empty() &&
         object.projections.empty() && canonical.kind == CXType_Record && bridge::record_fields(canonical).empty() &&
-        !bridge::record_has_base(canonical)) {
+        (!bridge::record_has_base(canonical) ||
+         (bridge::base_decomposition(canonical).has_value() && !effectful_base_construction(canonical)))) {
         if (!object.refinements.empty())
             return reject("an empty refined record has no modeled whole-value introduction");
         if (!memberwise_default(canonical))
@@ -761,6 +767,29 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     // whole by the summaries of its constructions and writes (SPEC.md
     // STDMODEL-003 to STDMODEL-005).
     const bool sum = source::is_sum(type.representation.kind);
+    // CLASS-016. A direct upcast of a live, named local to a data-free
+    // base needs no leaf mapping. The subsequent call still has the
+    // static contract of the base and the ordinary dispatch checks.
+    if (canonical.kind == CXType_LValueReference && clang_isConstQualifiedType(clang_getPointeeType(canonical)) &&
+        type.kind == TypeKind::Value && type.representation.kind == source::RepresentationKind::Record &&
+        type.representation.rejection.empty() && type.representation.components.empty() && type.projections.empty() &&
+        bridge::record_fields(value_type).empty()) {
+        const auto derived = bridge::upcast_operand(clang_Cursor_getVarDeclInitializer(declaration));
+        if (derived && clang_getCursorKind(strip_parens(*derived)) == CXCursor_DeclRefExpr) {
+            const auto named = clang_getCursorReferenced(strip_parens(*derived));
+            const bool live = std::ranges::any_of(locals, [&](const Local& local) {
+                return local.lifetime_anchor && !local.destroyed && clang_equalCursors(local.declaration, named) != 0;
+            });
+            if (live && bridge::record_fields(clang_getCursorType(named)).empty()) {
+                if (refinements != nullptr) {
+                    const auto stated = value_refinements(declaration, *refinements);
+                    if (!stated || !stated->empty())
+                        return reject("an empty base reference cannot introduce a refinement");
+                }
+                return lower_declaration(declared, index + 1, next, locals, depth);
+            }
+        }
+    }
     if (type.kind == TypeKind::Value && reference && aggregates::structural(type)) {
         return lower_object_reference(
             declaration, name, type, locals,

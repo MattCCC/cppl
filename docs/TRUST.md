@@ -2805,6 +2805,13 @@ Elaboration checks every component for reads of the receiver's members
 before initialization. The `constructor-measure-entry` mutation removes
 this check. A zero descent count cannot justify an invalid entry read.
 
+A derived object with no data members still has a lifetime. For a direct
+binding to a const base reference the front end checks the Clang upcast,
+the complete decomposition and the live declaration of the source. It
+needs no field projections in this case. Default initialization through
+this route requires effect-free base construction. A virtual call through
+the reference still uses the checked base contract (TCB-CALL-007).
+
 **[TCB-OBJ-002]** A refined member or base MUST satisfy its semantic validity obligation on every construction path that creates the corresponding live subobject.
 
 **[TCB-OBJ-003]** Default member initializers, aggregate initialization, delegating constructors, copy/move operations and temporary materialization MUST NOT bypass refinement or lifetime obligations.

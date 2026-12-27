@@ -281,6 +281,7 @@ covered	untracked_members.cpp	negative/member_numbering_gap.cpp	negative/verifie
 covered	verified_methods.cpp	negative/methods_call_through_alias_member.cpp	negative/verified_methods.sh	-	-
 covered	record_operators.cpp	negative/record_operators.cpp	negative/operator_calls.sh	-	-
 covered	library_order.cpp	negative/library_order.cpp	negative/library_members.sh	-	-
+covered	empty_dispatch.cpp	negative/empty_dispatch.cpp	negative/virtual_functions.sh	-	-
 covered	bit_permutations.cpp	negative/bit_permutations.cpp	negative/standard_library.sh	-	-
 covered	entry_aliases.cpp	negative/entry_aliases.cpp	negative/entry_values.sh	-	-
 covered	lambda_updates.cpp	negative/lambda_updates.cpp	negative/lambdas.sh	-	-
