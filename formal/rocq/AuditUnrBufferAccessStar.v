@@ -1,0 +1,18 @@
+From CppL Require NativeUnrBufferAccessStar.
+Print Assumptions NativeUnrBufferAccessStar.star_sites
+  NativeUnrBufferAccessStar.captured_star
+  NativeUnrBufferAccessStar.plain_star
+  NativeUnrBufferAccessStar.located_field
+  NativeUnrBufferAccessStar.borrowed_plain
+  NativeUnrBufferAccessStar.plain_field
+  NativeUnrBufferAccessStar.no_move
+  NativeUnrBufferAccessStar.plain_identifier
+  NativeUnrBufferAccessStar.arrow_projection
+  NativeUnrBufferAccessStar.nested_star
+  NativeUnrBufferAccessStar.row_key
+  NativeUnrBufferAccessStar.map_key
+  NativeUnrBufferAccessStar.sequence_key
+  NativeUnrBufferAccessStar.index_key
+  NativeUnrBufferAccessStar.indexed_facts
+  NativeUnrBufferAccessStar.member_plain
+  NativeUnrBufferAccessStar.star_operand.
