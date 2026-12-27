@@ -7,6 +7,7 @@
 #include "expressions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "refinements.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
 #include "symbols.hpp"
@@ -72,6 +73,21 @@ bool names(CXCursor cursor, CXCursor declaration) {
 }
 
 } // namespace
+
+std::optional<CXCursor> local_construction(CXCursor initializer, const Signature& signature) {
+    if (const auto ordinary = provided_construction(initializer))
+        return ordinary;
+    if (clang_Cursor_isNull(initializer) || !signature.verified)
+        return std::nullopt;
+    const auto call = strip_parens(initializer);
+    const auto target = clang_getCursorReferenced(call);
+    if (clang_getCursorKind(call) != CXCursor_CallExpr || clang_getCursorKind(target) != CXCursor_Constructor ||
+        (!clang_CXXConstructor_isCopyConstructor(target) && !clang_CXXConstructor_isMoveConstructor(target)) ||
+        clang_CXXMethod_isDefaulted(target) || clang_Cursor_isNull(clang_getCursorDefinition(target)) ||
+        !std::ranges::contains(*signature.verified, physical_offset(clang_getCanonicalCursor(target))))
+        return std::nullopt;
+    return call;
+}
 
 // Whether `constructor` takes a parameter by reference to const that its unsafe
 // code may write through (TRUST.md TCB-UNSAFE-004).
@@ -148,12 +164,47 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
     if (!begin_unordered(construction, construction, state, Parts::Operands)) {
         return std::nullopt;
     }
+    const bool move = clang_CXXConstructor_isMoveConstructor(constructor) != 0;
+    const bool transfer = move || clang_CXXConstructor_isCopyConstructor(constructor) != 0;
+    if (transfer && (count != 1 || clang_Cursor_getNumArguments(constructor) != 1 || reference ||
+                     clang_getCursorKind(declaration) != CXCursor_VarDecl || runs_unsafe))
+        return reject(object + " requires a direct copy or move from one live object in a safe body");
+    std::vector<aggregates::ArgumentGroup> sources;
     for (int position = 0; position < count; ++position) {
-        const CXCursor argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(position));
+        CXCursor argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(position));
         if (names(argument, declaration)) {
             return reject(object + " is named in the arguments of its own construction, before its " +
                           "lifetime begins: no member of it holds a value and no member function may be called on " +
                           "it there (SPEC.md CONTRACT-011, DEFINEDBEHAVIOR-010)");
+        }
+        if (transfer) {
+            // Use the same identity-preserving casts as the loop write
+            // scan. A cast making a temporary must never rebind its operand.
+            argument = move ? bridge::designated_object(argument) : strip_parens(argument);
+            const auto source = clang_getCursorReferenced(argument);
+            const auto type = clang_getCanonicalType(clang_getCursorType(source));
+            const auto bound = clang_getPointeeType(
+                clang_getCanonicalType(clang_getCursorType(clang_Cursor_getArgument(constructor, 0))));
+            if (clang_getCursorKind(argument) != CXCursor_DeclRefExpr ||
+                (clang_getCursorKind(source) != CXCursor_VarDecl && clang_getCursorKind(source) != CXCursor_ParmDecl) ||
+                type.kind != CXType_Record || clang_isVolatileQualifiedType(type) ||
+                (move && clang_isConstQualifiedType(type)) || escaped.contains(clang_hashCursor(source)) ||
+                !clang_equalTypes(clang_getUnqualifiedType(type),
+                                  clang_getUnqualifiedType(clang_getCanonicalType(bound))))
+                return reject(object + " needs a direct unescaped copy or move source of its own class");
+            auto group = aggregates::argument_group(argument, bound, state, frame_of(signature));
+            if (!group || group->base || !group->prefix.empty() || !group->others.empty() ||
+                !clang_equalCursors(group->declaration, source) || group->leaves.size() != receiver->leaves.size() ||
+                std::ranges::any_of(group->leaves, [&](std::size_t index) {
+                    const auto& leaf = state[index];
+                    return leaf.external || !leaf.assigned || leaf.captured || !leaf.type.refinements.empty();
+                }))
+                return reject(object + " needs a fully initialized local source with all its members tracked");
+            if (move) {
+                group->argument = static_cast<std::uint32_t>(receiver->leaves.size());
+                group->writable = true;
+                sources.push_back(std::move(*group));
+            }
         }
         if (is_default_argument(argument)) {
             passed.push_back(lower_default_argument(construction, constructor, static_cast<unsigned>(position),
@@ -203,6 +254,16 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
         call.effects.push_back(CallEffect{static_cast<std::uint32_t>(leaf), version, before[entries[leaf]].type});
         declaring[entries[leaf]].version = version;
     }
+    // Unlike the receiver's separate arguments, the moved object is
+    // one reference argument. Rebind every leaf from its one post-state.
+    std::vector<std::size_t> changed;
+    if (!sources.empty()) {
+        const std::vector<std::size_t> targets;
+        const aggregates::GroupCall transfer_call{construction, constructor, false,
+                                                  &sources,     &targets,    [](std::size_t) { return false; }};
+        if (StructHooks hooks(*this); !aggregates::post_states(hooks, transfer_call, declaring, changed, call.effects))
+            return std::nullopt;
+    }
     for (std::size_t leaf = 0; leaf < entries.size(); ++leaf) {
         if (initialized[leaf]) {
             continue;
@@ -239,6 +300,8 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
         body = bind(declaring[flag].version, place_of(declaring, flag), boolean_literal(false, declaration),
                     std::move(*body), declaration, boolean_type());
     }
+    for (const auto leaf : std::ranges::reverse_view(changed))
+        body = unknown(declaring, leaf, std::move(*body), construction);
     Expr value;
     value.type = convert_type(clang_getCursorResultType(constructor));
     value.location = presumed_location(clang_getCursorLocation(construction));

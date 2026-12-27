@@ -560,22 +560,38 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
 
 std::optional<std::string> constructor_refusal(CXCursor constructor, const Receiver& receiver,
                                                const RefinementScope& known) {
-    if (clang_CXXConstructor_isCopyConstructor(constructor) != 0 ||
-        clang_CXXConstructor_isMoveConstructor(constructor) != 0) {
-        return std::string("it is a copy or move constructor, which C++ also runs wherever an object of its class "
-                           "is copied or moved, and a copy is modeled only as the value it copies (SPEC.md "
-                           "CLASS-015, TRUST.md TCB-AGGREGATE-002)");
+    const bool move = clang_CXXConstructor_isMoveConstructor(constructor) != 0;
+    const bool transfer = move || clang_CXXConstructor_isCopyConstructor(constructor) != 0;
+    const CXType record = clang_getCanonicalType(clang_getCursorType(receiver.record));
+    if (transfer) {
+        const auto parameters = parameters_of(constructor);
+        if (parameters.size() != 1 || clang_CXXMethod_isDefaulted(constructor) ||
+            clang_Cursor_isNull(clang_getCursorDefinition(constructor)) || bridge::record_has_base(record) ||
+            receiver.leaves.empty() ||
+            !aggregates::structural(convert_type(record, 0, ReferenceModel::Opaque, &known)) ||
+            std::ranges::any_of(receiver.leaves, [](const ReceiverLeaf& leaf) {
+                return leaf.path.size() != 1 || leaf.mutable_member || !leaf.type.refinements.empty() ||
+                       (leaf.type.kind != TypeKind::Int && leaf.type.kind != TypeKind::Bool);
+            }))
+            return "a copy or move needs a local definition, one source and direct unrefined integer or boolean "
+                   "members without mutable storage or bases (SPEC.md CLASS-015, STORAGE-007, STORAGE-008)";
+        const auto reference = clang_getCanonicalType(clang_getCursorType(parameters.front()));
+        const auto bound = clang_getCanonicalType(clang_getPointeeType(reference));
+        if (reference.kind != (move ? CXType_RValueReference : CXType_LValueReference) ||
+            (clang_isConstQualifiedType(bound) != 0) == move || clang_isVolatileQualifiedType(bound) ||
+            !clang_equalTypes(clang_getUnqualifiedType(bound), record))
+            return "a verified copy takes a reference to const and a verified move takes a writable rvalue "
+                   "reference to the same class (SPEC.md STORAGE-007, STORAGE-008)";
     }
     for (const CXCursor parameter : parameters_of(constructor)) {
         const CXType written = clang_getCursorType(parameter);
-        if (!takes_parameter(written, known)) {
+        if (!transfer && !takes_parameter(written, known)) {
             return "its parameter '" + take(clang_getCursorSpelling(parameter)) + "' has type '" +
                    take(clang_getTypeSpelling(written)) +
                    "', and a verified constructor takes scalars, records, arrays and library sums by value or by "
                    "reference to const only (SPEC.md CLASS-015)";
         }
     }
-    const CXType record = clang_getCanonicalType(clang_getCursorType(receiver.record));
     if (effectful_base_construction(record) && clang_Cursor_isNull(clang_getCursorDefinition(constructor)))
         return "its base construction needs a local resolved definition";
     const CXCursor definition = clang_getCursorDefinition(constructor);
@@ -679,6 +695,15 @@ std::optional<std::string> destructor_refusal(CXCursor destructor) {
 }
 
 bool designates_apart(CXCursor parameter, CXType record) {
+    // A modeled special member takes one live source on entry. Its
+    // only admitted call constructs a different automatic object whose
+    // storage is fresh (lower_constructed). Neither a subobject nor a
+    // reference to the destination can serve as that source.
+    const auto owner = clang_getCursorSemanticParent(parameter);
+    if (clang_getCursorKind(owner) == CXCursor_Constructor &&
+        (clang_CXXConstructor_isCopyConstructor(owner) || clang_CXXConstructor_isMoveConstructor(owner)) &&
+        clang_Cursor_getNumArguments(owner) == 1)
+        return true;
     const CXType designated = clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(parameter)));
     return clang_Type_getSizeOf(designated) > 1 && !holds_object_of(designated, record, 0);
 }

@@ -22,6 +22,17 @@ run=$(mktemp -d "$WORK/constructors.XXXXXX")
 expected=$'40 63\n7 4\n11 42\n12\n7 19\n10'
 
 for standard in c++17 c++20 c++23 c++26; do
+    # SPEC: STORAGE-007, STORAGE-008, CONTRACT-011
+    "$CPPL" "-std=$standard" "$FIXTURES/constructor_transfer.cpp" -o "$run/transfer" \
+        --cppl-trust-report "--cppl-emit-projection=$run/transfer.ii" > "$run/transfer.report"
+    grep -Eq '^Function contracts proven: +5$' "$run/transfer.report"
+    grep -Eq '^Assumption-free claims: +5$' "$run/transfer.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/transfer.report"
+    grep -Fq 'const Ticket to(static_cast<Ticket&&>(from));' "$run/transfer.ii"
+    grep -Fq 'const Ticket to = from;' "$run/transfer.ii"
+    "$run/transfer"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/transfer.ii" -o "$run/transfer-erased"
+    "$run/transfer-erased"
     "$CPPL" "-std=$standard" "$FIXTURES/constructor_measure.cpp" -o "$run/measure" \
         --cppl-trust-report "--cppl-emit-projection=$run/measure.ii" > "$run/measure.report"
     grep -Eq '^Function contracts proven: +5$' "$run/measure.report"
