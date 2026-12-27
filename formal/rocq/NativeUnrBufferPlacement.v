@@ -12,35 +12,43 @@ Local Open Scope nat_scope.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
 Local Abbreviation open := (NativeUnrHost.opened captured).
 
-Inductive placing (target : state) : config -> Prop :=
-| InPlace c K : placing target (Running c K target)
+Inductive installation_path (target : state) (ready : command -> list frame -> Prop) : config -> Prop :=
+| InPlace c K : ready c K -> installation_path target ready (Running c K target)
 | Ahead x e y :
     (forall E pick, NativeUnrMachine.step E enter open pick x = Some (e,y)) ->
-    installs x y -> placing target y -> placing target x.
+    installs x y -> installation_path target ready y -> installation_path target ready x.
+
+Definition placing target := installation_path target (fun _ _ => True).
 
 Lemma placing_extends : forall t x, placing t x -> forall s, O.store_of x = Some s ->
   extends (memory s) (memory t).
 Proof.
-  intros t x Before. induction Before as [c K|x e y Step Ext _ Later].
+  intros t x Before. induction Before as [c K _|x e y Step Ext _ Later].
   - intros s Here. injection Here as <-. apply extends_refl.
   - destruct x as [c K u| |], y as [d J v| |]; try contradiction Ext.
     intros s Here. injection Here as <-. exact (extends_trans _ _ _ Ext (Later v eq_refl)).
 Qed.
 
-Theorem checking_places : forall i, checking i -> owed i ->
-  placing (placed i) (launched i (symbol i)).
+Lemma checking_installation : forall i (ready : command -> list frame -> Prop),
+  checking i -> owed i ->
+  (forall x y z u k K, retiring k K -> ready (bound_body x y z u k) K) ->
+  installation_path (placed i) ready (launched i (symbol i)).
 Proof.
-  intros i Check Ow. pose proof (checking_ready _ Check Ow) as Ready.
+  intros i pre Check Ow Start. pose proof (checking_ready _ Check Ow) as Ready.
   destruct i as [c im|x|c im|x]; try contradiction.
   - destruct Ready as (B & A & C & D & L & _).
-    refine (installed_body (placing _) _ _ _ _ _ _ _ _ _ _ B A C D L _).
+    refine (installed_body (installation_path _ pre) _ _ _ _ _ _ _ _ _ _ B A C D L _).
     + intros. eapply Ahead; eassumption.
-    + intros. apply InPlace.
+    + intros. apply InPlace. apply Start. assumption.
   - destruct Ready as [(B & A & C & D & L & _) _].
-    refine (installed_body (placing _) _ _ _ _ _ _ _ _ _ _ B A C D L _).
+    refine (installed_body (installation_path _ pre) _ _ _ _ _ _ _ _ _ _ B A C D L _).
     + intros. eapply Ahead; eassumption.
-    + intros. apply InPlace.
+    + intros. apply InPlace. apply Start. assumption.
 Qed.
+
+Theorem checking_places : forall i, checking i -> owed i ->
+  placing (placed i) (launched i (symbol i)).
+Proof. intros. apply checking_installation; auto. Qed.
 
 Definition past_placement i target :=
   exists H sigma c K,
@@ -56,7 +64,7 @@ Proof.
   assert (Go : advances i (G,(sigma,x)) (ghosted G x,d)).
   { split; [reflexivity|now exists a,e]. }
   destruct Before as [Early|(H & tau & c & K & Start & Path)].
-  - inversion Early as [c K Eq|u f v Force Init Next Eq]; subst.
+  - inversion Early as [c K _ Eq|u f v Force Init Next Eq]; subst.
     + right. exists G,sigma,c,K. exact (conj Run (rt_step _ _ _ _ Go)).
     + left. unfold stepping,pace in Step. cbn [snd] in Step.
       rewrite Force in Step. injection Step as _ <-. exact Next.

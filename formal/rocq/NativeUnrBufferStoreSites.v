@@ -21,6 +21,23 @@ Definition exchange_at (s : state) b p w k :=
 
 Definition member_store p := exists q f, p = NativeCxxValue.member q f.
 
+Lemma reviewed_store : forall watch K s b p w k,
+  @in_frames watch with_closures (Running (Write b p w k) K s) ->
+  (b = true /\ container_value w) \/
+  (b = false /\ member_store p /\ @constructor_root watch p) \/
+  (exists old, fetch (memory s) p = Some old /\ changed old b w) \/
+  exchange_at s b p w k.
+Proof.
+  intros * (H & _ & fresh & Code & _ & _ & Read & SecondRead).
+  destruct Code as [[Site _]|(q & x & r & Seen & Flag & Ret & _)].
+  - destruct Site as [p w TypeOf|p f w Born|b p old w Seen Op|q x Seen].
+    + left. now split.
+    + right. left. exact (conj eq_refl (conj (ex_intro _ p (ex_intro _ f eq_refl)) Born)).
+    + right. right. left. exists old. exact (conj (Read _ _ Seen) Op).
+    + right. right. right. right. exact (conj eq_refl (SecondRead _ _ Seen)).
+  - right. right. right. left. exists q,x,r. exact (conj (Read _ _ Seen) (conj Flag Ret)).
+Qed.
+
 Theorem reachable_store : forall i G sigma K s b p w k,
   owed i -> led i G (sigma,Running (Write b p w k) K s) ->
   (b = true /\ container_value w) \/
@@ -29,15 +46,11 @@ Theorem reachable_store : forall i G sigma K s b p w k,
   exchange_at s b p w k.
 Proof.
   intros * Ow Run.
-  destruct (frames_along _ _ _ Ow Run) as
-    (H & _ & fresh & Code & _ & _ & Read & SecondRead).
-  destruct Code as [[Site _]|(q & x & r & Seen & Flag & Ret & _)].
-  - destruct Site as [p w TypeOf|p f w|b p old w Seen Op|q x Seen].
-    + left. now split.
-    + right. left. split; [reflexivity|now exists p,f].
-    + right. right. left. exists old. exact (conj (Read _ _ Seen) Op).
-    + right. right. right. right. exact (conj eq_refl (SecondRead _ _ Seen)).
-  - right. right. right. left. exists q,x,r. exact (conj (Read _ _ Seen) (conj Flag Ret)).
+  destruct (reviewed_store _ _ _ _ _ _ _ (frames_along _ _ _ Ow Run))
+    as [Sized|[[Flag [Field _]]|Rest]].
+  - now left.
+  - right. left. now split.
+  - right. now right.
 Qed.
 
 (* Computed integers, reset of a shared owner and every successful

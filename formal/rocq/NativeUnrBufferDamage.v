@@ -10,7 +10,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferWorld NativeUnrBufferOrigins NativeUnrBufferCountOrigin NativeUnrBufferDirect
   NativeUnrBufferOperandOrigin NativeUnrBufferGeneration NativeUnrBufferRecovery
   NativeUnrBufferFactSubject NativeUnrBufferRepairShape NativeUnrBufferMoveView
-  NativeUnrBufferPlacement NativeUnrBufferStoreSites.
+  NativeUnrBufferReview NativeUnrBufferClosures NativeUnrBufferPlacement
+  NativeUnrBufferStoreSites NativeUnrBufferConstruction.
 From CppL Require NativeUnrBufferFields.
 Local Open Scope nat_scope.
 
@@ -89,6 +90,20 @@ Proof.
   - exists G,sigma,p,w,k,K,s,N. exact (conj eq_refl (conj eq_refl (conj Eq Put))).
 Qed.
 
+Lemma reviewed_loss : forall watch K s p w k q P N,
+  @in_frames watch with_closures (Running (Write false p w k) K s) ->
+  test P -> assign false (memory s) p w = Some N ->
+  qualifies P (fetch (memory s) q) = true -> qualifies P (fetch N q) = false ->
+  (member_store p /\ @constructor_root watch p) \/ exchange_at s false p w k.
+Proof.
+  intros * Frame Which Put Before After.
+  destruct (reviewed_store _ _ _ _ _ _ _ Frame)
+    as [[Flag _]|[[_ Field]|[(old & Read & Op)|Swap]]]; [discriminate|now left| |now right].
+  destruct (nonstructural _ _ Op) as [[Leaf Same]|[_ ->]].
+  - rewrite (leaf_qualifies q _ _ _ _ _ _ Which Read Put Leaf Same) in Before. congruence.
+  - pose proof (move_preserves _ _ _ _ _ Which Read Put q Before). congruence.
+Qed.
+
 Lemma damaging_source : forall i G sigma K s p w k q P N,
   owed i -> led i G (sigma,Running (Write false p w k) K s) ->
   test P -> assign false (memory s) p w = Some N ->
@@ -96,14 +111,25 @@ Lemma damaging_source : forall i G sigma K s p w k q P N,
   member_store p \/ exchange_at s false p w k.
 Proof.
   intros * Ow Run Which Put Before After.
-  destruct (successful_fetch _ (Write false p w k) p (ex_intro _ N Put)) as (old & Read).
-  assert (Changed : ~ (leaf w = true /\ same_leaf old w)).
-  { intros [Leaf Same]. rewrite (leaf_qualifies q _ _ _ _ _ _ Which Read Put Leaf Same) in Before.
-    congruence. }
-  destruct (repair_source _ _ _ _ _ _ _ _ _ Ow Run Read Changed) as [Field|[[_ ->]|Swap]].
-  - now left.
-  - pose proof (move_preserves _ _ _ _ _ Which Read Put q Before). congruence.
-  - now right.
+  destruct (reviewed_loss _ _ _ _ _ _ _ _ _ (frames_along _ _ _ Ow Run) Which Put Before After)
+    as [[Field _]|Swap]; [now left|now right].
+Qed.
+
+Theorem argument_exchange : forall i G sigma K s p w k q P N,
+  checking i -> owed i -> led i G (sigma,Running (Write false p w k) K s) ->
+  argument_slot i q -> root p = root q -> test P -> assign false (memory s) p w = Some N ->
+  qualifies P (fetch (memory s) q) = true -> qualifies P (fetch N q) = false ->
+  exchange_at s false p w k.
+Proof.
+  intros * Check Ow Run Slot Root Which Put Good Bad.
+  assert (Diff : ~ extends (memory s) N).
+  { intro Ext. unfold assign in Put. destruct (lookup _ _) as [old|] eqn:Here; [|discriminate].
+    unfold fetch in Good,Bad. rewrite <- Root, Here in Good.
+    rewrite <- Root, (Ext _ _ Here) in Bad. congruence. }
+  pose proof (changed_store _ _ _ _ _ _ _ _ _ Check Ow Run Put Diff) as Frame.
+  destruct (reviewed_loss _ _ _ _ _ _ _ _ _ Frame Which Put Good Bad) as [[_ Fresh]|Swap]; [|exact Swap].
+  change (next (placed i) <= root p) in Fresh.
+  pose proof (argument_clock _ _ Check Ow Slot). lia.
 Qed.
 
 Definition damaging_write i q P endpt :=
@@ -115,7 +141,7 @@ Definition damaging_write i q P endpt :=
     root p = root q /\ assign false (memory s) p w = Some N /\
     qualifies P (fetch (memory s) q) = true /\ qualifies P (fetch N q) = false /\
     advances i write finish /\ follows i finish endpt /\
-    (member_store p \/ exchange_at s false p w k).
+    exchange_at s false p w k.
 
 Theorem projection_loss : forall i G sigma c K s q P w, checking i -> owed i ->
   led i G (sigma,Running c K s) -> argument_slot i q -> test P ->
@@ -138,7 +164,7 @@ Proof.
     exists H,tau,f,J,G',sigma',p,r,k,K',s',N.
     refine (conj Start (conj Earlier (conj Le (conj Root (conj Put (conj Before
       (conj After (conj Edge (conj Rest _))))))))).
-    exact (damaging_source _ _ _ _ _ _ _ _ q P N Ow Le Which Put Before After).
+    exact (argument_exchange _ _ _ _ _ _ _ _ q P N Check Ow Le Slot Root Which Put Before After).
 Qed.
 
 (* Both alternatives precede the same oversized count. A subsequent
