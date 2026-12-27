@@ -1,0 +1,14 @@
+From CppL Require NativeUnrBufferAccessRangeCopy.
+Print Assumptions NativeUnrBufferAccessRangeCopy.copy_capture
+  NativeUnrBufferAccessRangeCopy.copy_program
+  NativeUnrBufferAccessRangeCopy.start_anywhere
+  NativeUnrBufferAccessRangeCopy.initially_then
+  NativeUnrBufferAccessRangeCopy.requested_copy
+  NativeUnrBufferAccessRangeCopy.fresh_copy
+  NativeUnrBufferAccessRangeCopy.sourced_copy
+  NativeUnrBufferAccessRangeCopy.copied_declaration
+  NativeUnrBufferAccessRangeCopy.copy_layout
+  NativeUnrBufferAccessRangeCopy.field_conversion
+  NativeUnrBufferAccessRangeCopy.copied_field
+  NativeUnrBufferAccessRangeCopy.copied_projection
+  NativeUnrBufferAccessRangeCopy.copied_lookup.

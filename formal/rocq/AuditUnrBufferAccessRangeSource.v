@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferAccessRangeSource.
+Print Assumptions NativeUnrBufferAccessRangeSource.original_monomial
+  NativeUnrBufferAccessRangeSource.first_monomials
+  NativeUnrBufferAccessRangeSource.polynomial_iteration.

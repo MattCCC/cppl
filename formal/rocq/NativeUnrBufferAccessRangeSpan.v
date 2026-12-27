@@ -112,8 +112,8 @@ Proof.
   apply Pos.eqb_eq in Eq. right. now rewrite Eq; eexists.
 Qed.
 
-Definition borrowed_monomial z i a :=
-  exists G sigma p k K s q f n c h v,
+Definition borrowed_at z i a p s :=
+  exists G sigma k K q f n c h v,
     led i G (sigma,Running (Load (coefficients p) k) K s) /\
     follows i (G,(sigma,Running (Load (coefficients p) k) K s)) z /\
     write_place i a p /\
@@ -122,6 +122,8 @@ Definition borrowed_monomial z i a :=
     (version q = None \/ version q = Some (generation c)) /\
     led i G (sigma,Running (Peek (first_at q f (generation c)) h) K s) /\
     fetch (memory s) (first_at q f (generation c)) = Some v /\ accepted v.
+
+Definition borrowed_monomial z i a := exists p s, borrowed_at z i a p s.
 
 Local Abbreviation step_at sc x env body :=
   (fun p => Text.declare kernel_names kernel_layout marks sc monomial_ref x (RLoc p) env body).
@@ -169,7 +171,7 @@ Lemma span_start : forall z i a G sigma p K s sc x env (body : links -> L.prog c
   let cmd := Load (coefficients p) (consume p sc x env body k) in
   led i G (sigma,Running cmd K s) -> follows i (G,(sigma,Running cmd K s)) z ->
   fetch (memory s) (coefficients p) = Some (VSpan q f (S count)) ->
-  borrowed_monomial z i a.
+  borrowed_at z i a p s.
 Proof.
   intros * Check Ow Right Same Ty cmd Run Walk Get.
   destruct (read_next _ _ _ _ _ _ _ Check Ow Run) as (v & Read & Next).
@@ -179,7 +181,7 @@ Proof.
     as (c & tail & At & Gen & Head).
   destruct (bound_monomial _ sigma _ _ _ _ x env body k _ _ Check Ow Ty Head)
     as (h & y & Peek & Seen & Valid).
-  exists G,sigma,p,(consume p sc x env body k),K,s,q,f,count,c,h,y.
+  exists G,sigma,(consume p sc x env body k),K,q,f,count,c,h,y.
   exact (conj Run (conj Walk (conj Right (conj Get (conj Same
     (conj At (conj Gen (conj Peek (conj Seen Valid))))))))).
 Qed.
@@ -199,7 +201,7 @@ Lemma monomial_window : forall G sigma K s p sc x env (body : links -> L.prog co
   resolved kernel_names sc monomial_ref = Some (RClass monomial_class) ->
   pending i a n G sigma (Running (Load (coefficients p) (consume p sc x env body k)) K s) ->
   fetch (memory s) (coefficients p) = Some v ->
-  span_window writes v \/ borrowed_monomial z i a.
+  span_window writes v \/ borrowed_at z i a p s.
 Proof.
   intros * Right Ty Try Get.
   destruct v; try solve [left; exact I].
@@ -228,7 +230,7 @@ Lemma loop_alias : forall p sc kind cur env x s P,
   forall t G sigma,
   pending i a n G sigma (Running (Load (coefficients p)
     (consume p sc x env (fun ls => inner sc kind cur ls s) k)) K t) ->
-  borrowed_monomial z i a.
+  borrowed_at z i a p t.
 Proof.
   intros * Right Ty Scope Body K k Catch Return Tail t G sigma Try.
   pose proof Try as (Check & Ow & _ & _ & Run & _).
@@ -259,7 +261,7 @@ Proof.
   { rewrite (result_range _ _ _ Bind). apply done_result. reflexivity. }
   intros r <-.
   unfold Text.range_from. rewrite Plain.
-  intros K k' Catch Return Tail t G sigma Try. apply No.
+  intros K k' Catch Return Tail t G sigma Try. apply No. exists p,t.
   exact (loop_alias p (scope_of f) kind cur env x s P Right Ty Scope Body K k' Catch
     Return Tail t G sigma Try).
 Qed.
