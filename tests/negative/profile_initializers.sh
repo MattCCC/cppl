@@ -4,6 +4,7 @@ set -euo pipefail
 
 cppl="$1"
 source_file="$2/negative/memory_safety/initializers.cpp"
+requirements="$2/negative/memory_safety/initializer_requirements.cpp"
 mkdir -p "$3"
 run=$(mktemp -d "$3/profile-initializers.XXXXXX")
 cd "$run"
@@ -32,5 +33,21 @@ for standard in c++17 c++20 c++23 c++26; do
             grep -Fq "'$variable' is not covered: its initializer contains integer arithmetic" wrong.err ||
                 { cat wrong.err >&2; exit 1; }
         done
+        if [[ $standard != c++17 ]]; then
+            "$cppl" "${flags[@]}" "$requirements" -o requirements.o > requirements.report
+            grep -Eq '^ +claim: +Checked memory safety' requirements.report
+            if "$cppl" "${flags[@]}" -DINVALID "$requirements" --cppl-emit-trust-report=leaked.json \
+                -o leaked.o > leaked.report 2> leaked.err; then
+                echo "accepted an evaluated use next to a requirement in $profile $standard" >&2
+                exit 1
+            fi
+            test ! -e leaked.o
+            test ! -e leaked.json
+            ! grep -q 'Checked memory safety' leaked.report || exit 1
+            grep -Fq "'selected' is not covered: its initializer refers to the function 'read_value'" leaked.err ||
+                { cat leaked.err >&2; exit 1; }
+            grep -Fq "'invoked' is not covered: its initializer calls 'read_value'" leaked.err ||
+                { cat leaked.err >&2; exit 1; }
+        fi
     done
 done
