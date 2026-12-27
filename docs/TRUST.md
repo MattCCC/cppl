@@ -3651,6 +3651,14 @@ full. This extends the erasure TCB to the modeled object types
 (`ghost_objects.cpp`, `negative_ghost_state`), with no new kernel rule,
 axiom or assumption.
 
+The bridge checks the tokens of the body against the markers and names
+resolved by the ghost scan. A hidden marker, a declaration nested in an
+expression, or an unresolved spelling of an in-scope ghost prevents
+verification. This includes operands that libclang can omit after folding.
+The recognizer also refuses ghost declarations in explicitly `constexpr`
+or `consteval` verified functions. Removing an initializer there can
+change whether a call participates in overload resolution.
+
 **[TCB-ERASE-006]** A mismatch between the analyzed program and the runtime program MUST be an internal verification failure, never a successful weaker assurance result.
 
 **[TCB-ERASE-010]** Erasing a claim that a path cannot occur (`SPEC.md` `ERASE-016`) MUST leave its `;` as an empty statement, so that a statement it was the body of keeps one and no control flow changes. Erasing the `;` with the claim's words would silently make the next statement that body.

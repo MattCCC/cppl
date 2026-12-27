@@ -3,8 +3,11 @@
 #include "cppl/clang/ast.hpp"
 
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <optional>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 // Ghost state in a verified body (ghost.cpp and ghost_types.cpp, where each is
@@ -59,7 +62,7 @@ class GhostScan {
 
     [[nodiscard]] bool is_ghost(CXCursor declaration) const;
 
-    void declare(CXCursor cursor, unsigned depth);
+    void declare(CXCursor cursor, unsigned depth, bool in_expression);
 
     void admit(CXCursor declaration);
 
@@ -71,8 +74,17 @@ class GhostScan {
 
     void leaks(CXCursor cursor, bool proof_only, unsigned depth);
 
+    void check_tokens(CXCursor body);
+
     std::string prefix_;
     std::vector<CXCursor> ghosts_;
+    struct Scope {
+        std::size_t begin;
+        std::size_t end;
+    };
+    std::unordered_map<std::string, std::vector<Scope>> scopes_;
+    std::unordered_set<std::size_t> markers_;
+    std::unordered_set<std::size_t> resolved_;
 };
 
 bool ghost_marker_of(CXCursor statement, const std::string& prefix);

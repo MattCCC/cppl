@@ -24,6 +24,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -123,10 +124,12 @@ std::optional<std::string> ghost_effect(CXCursor cursor, unsigned depth) {
 GhostScan::GhostScan(std::string prefix) : prefix_(std::move(prefix)) {}
 
 void GhostScan::run(CXCursor body) {
-    declare(body, 0);
+    declare(body, 0, false);
     if (!ghosts_.empty()) {
         leaks(body, false, 0);
     }
+    if (errors.empty())
+        check_tokens(body);
 }
 
 void GhostScan::error(std::string message, std::string note, CXCursor at) {
@@ -138,7 +141,7 @@ bool GhostScan::is_ghost(CXCursor declaration) const {
     return std::ranges::any_of(ghosts_, [&](CXCursor ghost) { return clang_equalCursors(ghost, declaration) != 0; });
 }
 
-void GhostScan::declare(CXCursor cursor, unsigned depth) {
+void GhostScan::declare(CXCursor cursor, unsigned depth, bool in_expression) {
     if (depth > kMaxExpressionDepth) {
         error("statements nested too deeply to check for ghost state", {}, cursor);
         return;
@@ -149,17 +152,28 @@ void GhostScan::declare(CXCursor cursor, unsigned depth) {
             if (!ghost_marker_of(children[index], prefix_)) {
                 continue;
             }
+            const auto marker = children_of(children[index]).front();
+            if (in_expression) {
+                error(
+                    "a ghost declaration inside an expression can change its type, captures or exception specification",
+                    "declare ghost state in the enclosing verified block (SPEC.md GHOST-002)", marker);
+                return;
+            }
+            markers_.insert(physical_offset(marker));
             if (index + 1 >= children.size() || clang_getCursorKind(children[index + 1]) != CXCursor_DeclStmt) {
                 error("this ghost declaration was not resolved", {}, children[index]);
                 continue;
             }
+            unsigned end = 0;
+            clang_getFileLocation(clang_getRangeEnd(clang_getCursorExtent(cursor)), nullptr, nullptr, nullptr, &end);
             for (const CXCursor declared : children_of(children[index + 1])) {
                 admit(declared);
+                scopes_[take(clang_getCursorSpelling(declared))].push_back({physical_offset(declared), end});
             }
         }
     }
     for (const CXCursor child : children) {
-        declare(child, depth + 1);
+        declare(child, depth + 1, in_expression || clang_isExpression(clang_getCursorKind(cursor)) != 0);
     }
 }
 
@@ -262,6 +276,8 @@ void GhostScan::leaks(CXCursor cursor, bool proof_only, unsigned depth) {
         return;
     }
     const CXCursorKind kind = clang_getCursorKind(cursor);
+    if (kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr || clang_isDeclaration(kind) != 0)
+        resolved_.insert(physical_offset(cursor));
     if (kind == CXCursor_VarDecl) {
         proof_only = proof_only || take(clang_getCursorSpelling(cursor)).starts_with(prefix_) || is_ghost(cursor);
     }
@@ -284,6 +300,57 @@ void GhostScan::leaks(CXCursor cursor, bool proof_only, unsigned depth) {
         }
         leaks(child, proof_only, depth + 1);
     }
+}
+
+// libclang omits some written operands altogether, including lambda default
+// template arguments, alignas and bit widths. Every marker must have been
+// checked as a statement and every possible use must have a resolution.
+void GhostScan::check_tokens(CXCursor body) {
+    const CXTranslationUnit unit = clang_Cursor_getTranslationUnit(body);
+    const auto extent = clang_getCursorExtent(body);
+    const std::string marker = prefix_ + "ghost_";
+    if (ghosts_.empty()) {
+        CXFile first = nullptr;
+        CXFile last = nullptr;
+        unsigned begin = 0;
+        unsigned end = 0;
+        clang_getFileLocation(clang_getRangeStart(extent), &first, nullptr, nullptr, &begin);
+        clang_getFileLocation(clang_getRangeEnd(extent), &last, nullptr, nullptr, &end);
+        std::size_t size = 0;
+        const char* text = first != nullptr ? clang_getFileContents(unit, first, &size) : nullptr;
+        if (text && first == last && begin < end && end <= size &&
+            !std::string_view(text + begin, end - begin).contains(marker))
+            return;
+    }
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, extent, &tokens, &count);
+    if (count == 0)
+        error("the tokens of a body could not be checked for ghost state", {}, body);
+    for (unsigned i = 0; i < count; ++i) {
+        if (clang_getTokenKind(tokens[i]) != CXToken_Identifier)
+            continue;
+        const auto location = clang_getTokenLocation(unit, tokens[i]);
+        unsigned offset = 0;
+        clang_getFileLocation(location, nullptr, nullptr, nullptr, &offset);
+        const std::string name = take(clang_getTokenSpelling(unit, tokens[i]));
+        if (name.starts_with(marker) && !markers_.contains(offset)) {
+            errors.push_back({"a ghost declaration is hidden inside a construct the verifier cannot inspect",
+                              "declare ghost state in the enclosing verified block (SPEC.md GHOST-002)",
+                              presumed_location(location)});
+            break;
+        }
+        const auto found = scopes_.find(name);
+        if (found != scopes_.end() && !resolved_.contains(offset) &&
+            std::ranges::any_of(found->second,
+                                [&](const Scope& scope) { return scope.begin < offset && offset < scope.end; })) {
+            errors.push_back({"the use of '" + name + "' in the scope of a ghost cannot be resolved",
+                              "code that runs must be independent of ghost state (SPEC.md GHOST-002)",
+                              presumed_location(location)});
+            break;
+        }
+    }
+    clang_disposeTokens(unit, tokens, count);
 }
 
 // Whether `statement` is the declaration the projector put just before a ghost

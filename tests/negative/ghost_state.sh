@@ -134,4 +134,31 @@ refuse ghost_refinement_owed \
 
 refuse ghost_presence "loop invariant 'present loop" "is not preserved"
 
+# SPEC: GHOST-002, ERASE-005. Names in operands Clang folds away, and
+# declarations whose mere presence changes an enclosing expression.
+for query in {0..8}; do
+    base="$run/context-$query"
+    status=0
+    "$CPPL" -std=c++20 "-DQUERY=$query" -c "$FIXTURES/ghost_context.cpp" -o "$base.o" \
+        --cppl-trust-report "--cppl-emit-projection=$base.ii" > "$base.log" 2>&1 || status=$?
+    case "$query" in
+        0)
+            if [[ $status != 0 || ! -s $base.o || ! -s $base.ii ]] ||
+                ! grep -Eq '^Function contracts proven: +1$' "$base.log"; then
+                cat "$base.log" >&2
+                exit 1
+            fi
+            continue ;;
+        1|2|3|4) reason="the use of 'x' in the scope of a ghost cannot be resolved" ;;
+        5|7) reason="a ghost declaration inside an expression" ;;
+        6) reason="a ghost declaration is hidden inside a construct" ;;
+        8) reason="erasing ghost state may change whether a call is a constant expression" ;;
+    esac
+    if [[ $status != 1 || -e $base.o || -e $base.ii ]] ||
+        grep -qE 'PROVEN|C\+\+L Trust Report' "$base.log" || ! grep -Fq "$reason" "$base.log"; then
+        cat "$base.log" >&2
+        exit 1
+    fi
+done
+
 echo 'no ghost state reaches the program, and none is declared where the language does not allow it'

@@ -5,6 +5,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "formula_tokens.hpp"
 #include "namespaces.hpp"
 #include "recognizer_state.hpp"
 
@@ -277,6 +278,18 @@ void Recognizer::settle_ghosts() {
                 report(engine, stream, keyword, diagnostics::Category::CpplSyntax,
                        "a ghost declaration names a type and a variable",
                        "without a type, what follows 'ghost' is not a declaration (GRAMMAR.md 21)");
+                continue;
+            }
+            // Removing even a pure call can make a call a constant expression
+            // and change substitution or overload resolution elsewhere.
+            const auto& function = syntax.verified_functions[body->function];
+            const auto [start, end] = detail::token_range(
+                stream, {function.declaration_offset, function.function_offset - function.declaration_offset});
+            if (detail::recognizer::written_between(tokens, start, end, "constexpr") ||
+                detail::recognizer::written_between(tokens, start, end, "consteval")) {
+                report(engine, stream, keyword, diagnostics::Category::UnsupportedSemantics,
+                       "erasing ghost state may change whether a call is a constant expression",
+                       "keep the ghost outside the constant-evaluated function (SPEC.md ERASE-005)");
                 continue;
             }
             GhostDeclaration ghost;
