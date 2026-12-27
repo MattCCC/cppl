@@ -18,7 +18,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAccessPlans NativeUnrBufferAccessNames NativeUnrBufferAccessOperands
   NativeUnrBufferControl NativeUnrBufferAccessFlow NativeUnrBufferAccessCleanup
   NativeUnrBufferExpressions NativeUnrBufferAccessLibrary NativeUnrBufferAccessBuiltins.
-From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic NativeUnrBufferWholeUses NativeUnrMarksSurvey NativeUnrBufferAccessArithmetic
+From CppL Require NativeUnrOrder NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic NativeUnrBufferWholeUses NativeUnrMarksSurvey NativeUnrBufferAccessArithmetic
   NativeUnrCalls NativeUnrArgumentPositions NativeUnrBufferFuel.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -102,6 +102,41 @@ Proof.
   intros * [_ Target] Right. now apply (install_plain _ _ _ _ r).
 Qed.
 
+(* Binding stops with a fault on mismatched arity. Check every
+   actual binding made before either list runs out, including the
+   captured environment of a recursive lambda. *)
+Lemma local_parameters : forall B needs sc ps args env (k : links -> L.prog B) Q,
+  (forall d p r, nth_error ps d = Some p -> nth_error args d = Some r ->
+    supplied_parameter needs p r) ->
+  forallb (fun p => W.plain (par_type p)) ps = true ->
+  matching_names sc ps -> locals z i a sc env -> @linked stack_only unobserved env ->
+  (forall ls, @linked stack_only unobserved ls -> regular (k ls)) ->
+  (forall ls, locals z i a sc ls -> installed i a needs ps env ls ->
+    binds_names (map par_name ps) env ls -> checked (k ls) Q) ->
+  checked (Text.bind_params kernel_names kernel_layout marks sc ps args env k) Q.
+Proof.
+  intros B needs sc ps. induction ps as [|p ps IH];
+    intros [|r rs] env k Q Args Plain Names Env Valid Scope Next; cbn [Text.bind_params];
+    try solve [apply unbound_result, fault_result].
+  - apply Next; [exact Env| |constructor]. intros x Need [[]|H]. exact H.
+  - cbn [forallb] in Plain. apply andb_prop in Plain as [Head Tail].
+    pose proof (Args 0 _ _ eq_refl eq_refl) as Arg.
+    apply ordinary_parameter; [exact Head|exact (proj1 Arg)| |].
+    + intros l Obj. apply params_scope. intros ls Link. apply Scope, Link.
+      apply linked_cons; [exact Valid|]. destruct l; first [exact I|contradiction].
+    + intros l Bound. apply IH; [intro d; exact (Args (S d))|exact Tail|
+        intros u H; apply Names; now right| | |exact Scope|].
+      * pose proof (Names p (or_introl eq_refl)) as Name. rewrite Head in Name.
+        apply locals_cons; [exact Env|destruct l; first [exact I|contradiction]|].
+        destruct l; try contradiction; cbn [local_right]; rewrite Name.
+        -- destruct Bound as (_ & b & _ & Free). exact Free.
+        -- exact (proj1 (proj2 Bound)).
+      * apply linked_cons; [exact Valid|]. destruct l; first [exact I|contradiction].
+      * intros ls Ready Added BoundNames. apply Next; [exact Ready| |].
+        2: { apply AddName with (l:=l); [destruct l; first [exact I|contradiction]|exact BoundNames]. }
+        exact (install_more _ _ _ _ _ _ _ _ (installed_head _ _ _ _ env Arg Bound) Added).
+Qed.
+
 Lemma parameter_result : forall B needs sc ps args env (k : links -> L.prog B) Q,
   Forall2 (supplied_parameter needs) ps args ->
   forallb (fun p => W.plain (par_type p)) ps = true ->
@@ -111,22 +146,20 @@ Lemma parameter_result : forall B needs sc ps args env (k : links -> L.prog B) Q
     binds_names (map par_name ps) env ls -> checked (k ls) Q) ->
   checked (Text.bind_params kernel_names kernel_layout marks sc ps args env k) Q.
 Proof.
-  intros * Args. revert env. induction Args as [|p r ps rs Arg Rest IH];
-    intros env Plain Names Env Scope Next; cbn [Text.bind_params].
-  - apply Next; [exact Env| |constructor]. intros x Need [[]|H]. exact H.
-  - cbn [forallb] in Plain. apply andb_prop in Plain as [Head Tail].
-    apply ordinary_parameter; [exact Head|exact (proj1 Arg)| |].
-    + intros l Obj. apply params_scope. intros ls Link. apply Scope, Link.
-      apply linked_cons; [exact (parameters_linked z i a _ _ Env)|]. destruct l; first [exact I|contradiction].
-    + intros l Bound. apply IH; [exact Tail|intros u H; apply Names; now right| |exact Scope|].
-      * pose proof (Names p (or_introl eq_refl)) as Name. rewrite Head in Name.
-        apply add_parameter; [exact Env|destruct l; first [exact I|contradiction]|].
-        destruct l; try contradiction; cbn [local_right]; rewrite Name.
-        -- destruct Bound as (_ & b & _ & Free). exact Free.
-        -- exact (proj1 (proj2 Bound)).
-      * intros ls Ready Added BoundNames. apply Next; [exact Ready| |].
-        2: { apply AddName with (l:=l); [destruct l; first [exact I|contradiction]|exact BoundNames]. }
-        exact (install_more _ _ _ _ _ _ _ _ (installed_head _ _ _ _ env Arg Bound) Added).
+  intros * Args Plain Names Env Scope Next.
+  assert (At : forall d p r, nth_error ps d = Some p -> nth_error args d = Some r ->
+    supplied_parameter needs p r).
+  { intros d p r F R. destruct (NativeUnrOrder.Forall2_at _ _ _ _ _ Args _ _ F) as (v & V & Right).
+    rewrite R in V. now injection V as <-. }
+  apply (local_parameters _ _ _ _ _ _ _ _ At Plain Names (proj1 Env)
+    (parameters_linked z i a _ _ Env) Scope).
+  intros ls Known Added Bound. apply Next; [split; [exact Known|]|exact Added|exact Bound].
+  clear Known Added Next Scope. destruct Env as [_ Only]. induction Bound as
+    [env|x xs env l ls Obj NamesIn IH].
+  - exact Only.
+  - apply IH. intros y u. cbn [assoc]. destruct (String.eqb y x).
+    + intro Eq. injection Eq as <-. exact Obj.
+    + apply Only.
 Qed.
 
 Definition init_terms v :=

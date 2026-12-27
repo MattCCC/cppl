@@ -2,5 +2,6 @@ From CppL Require NativeUnrBufferAccessFields.
 Print Assumptions NativeUnrBufferAccessFields.reference_sources
   NativeUnrBufferAccessFields.field_source
   NativeUnrBufferAccessFields.installed_head
+  NativeUnrBufferAccessFields.local_parameters
   NativeUnrBufferAccessFields.parameter_result
   NativeUnrBufferAccessFields.fields_result.
