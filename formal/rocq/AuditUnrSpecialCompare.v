@@ -1,0 +1,23 @@
+From CppL Require NativeUnrSpecialCompare.
+Print Assumptions NativeUnrSpecialCompare.pop_test
+  NativeUnrSpecialCompare.test_held
+  NativeUnrSpecialCompare.constant_test
+  NativeUnrSpecialCompare.finish_boxes
+  NativeUnrSpecialCompare.run_boxes
+  NativeUnrSpecialCompare.compare_boxes
+  NativeUnrSpecialCompare.test_next
+  NativeUnrSpecialCompare.compare_object
+  NativeUnrSpecialCompare.fields_in_order
+  NativeUnrSpecialCompare.elements_in_order
+  NativeUnrSpecialCompare.boxes_related
+  NativeUnrSpecialCompare.same_header
+  NativeUnrSpecialCompare.empty_faithful
+  NativeUnrSpecialCompare.full_faithful
+  NativeUnrSpecialCompare.object_faithful
+  NativeUnrSpecialCompare.vector_faithful
+  NativeUnrSpecialCompare.plain_faithful
+  NativeUnrSpecialCompare.optional_faithful
+  NativeUnrSpecialCompare.no_value_faithful
+  NativeUnrSpecialCompare.variant_faithful
+  NativeUnrSpecialCompare.compared_objects
+  NativeUnrSpecialCompare.compare_goal_holds.
