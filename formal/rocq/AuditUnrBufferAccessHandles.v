@@ -1,0 +1,9 @@
+From CppL Require NativeUnrBufferAccessHandles.
+Print Assumptions NativeUnrBufferAccessHandles.materialize
+  NativeUnrBufferAccessHandles.cleanup_result
+  NativeUnrBufferAccessHandles.with_buffer
+  NativeUnrBufferAccessHandles.buffer_declaration
+  NativeUnrBufferAccessHandles.reference_parameter
+  NativeUnrBufferAccessHandles.span_parameter
+  NativeUnrBufferAccessHandles.direct_method
+  NativeUnrBufferAccessHandles.direct_index.
