@@ -1,0 +1,4 @@
+From CppL Require NativeUnrBufferAccessPayloadRows.
+Print Assumptions NativeUnrBufferAccessPayloadRows.selected_rows
+  NativeUnrBufferAccessPayloadRows.forward_rows
+  NativeUnrBufferAccessPayloadRows.selected_range.

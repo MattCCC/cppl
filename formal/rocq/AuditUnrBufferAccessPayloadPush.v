@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessPayloadPush.
+Print Assumptions NativeUnrBufferAccessPayloadPush.only_argument
+  NativeUnrBufferAccessPayloadPush.fact_binding
+  NativeUnrBufferAccessPayloadPush.fact_operand
+  NativeUnrBufferAccessPayloadPush.push_location
+  NativeUnrBufferAccessPayloadPush.input_push.

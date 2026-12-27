@@ -1,0 +1,3 @@
+From CppL Require NativeUnrBufferAccessPayloadScope.
+Print Assumptions NativeUnrBufferAccessPayloadScope.locally_free
+  NativeUnrBufferAccessPayloadScope.input_condition.
