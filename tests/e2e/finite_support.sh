@@ -43,6 +43,19 @@ law finite_keys(@Map<int, @Z> a)
         exists (@N i) { i < size(s) && at(s, i) == x } } });
 CPP
 
+cat > typed.cpp <<'CPP'
+law typed_listed(@Type T, @Set<T> a)
+    expects (t : true)
+    proves (exists (@Seq<T> s) { forall (T x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && at(s, i) == x } } });
+law symmetric(@Type T, @Set<T> a)
+    proves (exists (@Seq<T> s) { forall (T x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && x == at(s, i) } } });
+law keys_listed(@Type T, @Map<@N, @Z> a)
+    proves (exists (@Seq<@N> s) { forall (@N x) { contains(a, x) ==>
+        exists (@N i) { i < size(s) && at(s, i) == x } } });
+CPP
+
 # Finiteness provides neither a particular absent key nor an inhabitant.
 # A finite key domain may itself be covered.
 cat > invalid.cpp <<'CPP'
@@ -76,6 +89,9 @@ for std in c++17 c++20 c++23 c++26; do
     "$cppl" -std="$std" -fsyntax-only listed.cpp --cppl-emit-evidence=listed.ev
     "$recheck" listed.ev > checked
     grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 6 obligations' checked
+    "$cppl" -std="$std" -fsyntax-only typed.cpp --cppl-emit-evidence=typed.ev
+    "$recheck" typed.ev > checked
+    grep -Fq '3 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 3 obligations' checked
     cp outside.ev stale.ev
     if "$cppl" -std="$std" -fsyntax-only invalid.cpp --cppl-emit-evidence=stale.ev > error 2>&1 || test -s stale.ev; then
         exit 1
@@ -83,6 +99,18 @@ for std in c++17 c++20 c++23 c++26; do
     for name in fixed present inhabited finite capped unguarded maximum wrong_domain too_short all_keys past_end; do
         grep -Fq "law '$name' is not proven" error || { cat error >&2; exit 1; }
     done
+done
+
+for name in unrelated unrestricted wrong_sequence; do
+    case "$name" in
+        unrelated) sed 's/Set<T> a)/Set<T> a, T y)/;s/contains(a, x)/contains(a, y)/' typed.cpp ;;
+        unrestricted) sed 's/contains(a, x) ==>//' typed.cpp ;;
+        wrong_sequence) sed 's/Set<T> a)/Set<T> a, @Seq<T> y)/;s/size(s)/size(y)/;s/at(s, i)/at(y, i)/' typed.cpp ;;
+    esac | sed '/^law symmetric/,$d' > "$name.cpp"
+    if "$cppl" -std=c++26 -fsyntax-only "$name.cpp" --cppl-emit-evidence=bad.ev > error 2>&1 || test -s bad.ev; then
+        exit 1
+    fi
+    grep -Fq "mathematical declaration 'typed_listed': typed Law is not proven" error || { cat error >&2; exit 1; }
 done
 
 # Keep the statement intact but subtract one from the newly observed
