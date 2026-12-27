@@ -1,0 +1,26 @@
+From CppL Require NativeUnrBufferAccessPrograms.
+Print Assumptions NativeUnrBufferAccessPrograms.bind_result
+  NativeUnrBufferAccessPrograms.widen_result
+  NativeUnrBufferAccessPrograms.done_result
+  NativeUnrBufferAccessPrograms.fault_result
+  NativeUnrBufferAccessPrograms.given_result
+  NativeUnrBufferAccessPrograms.load_result
+  NativeUnrBufferAccessPrograms.peek_result
+  NativeUnrBufferAccessPrograms.read_result
+  NativeUnrBufferAccessPrograms.copy_result
+  NativeUnrBufferAccessPrograms.obtain_result
+  NativeUnrBufferAccessPrograms.adapted_result
+  NativeUnrBufferAccessPrograms.assign_result
+  NativeUnrBufferAccessPrograms.catching_result
+  NativeUnrBufferAccessPrograms.quiet_result
+  NativeUnrBufferAccessPrograms.destroying_result
+  NativeUnrBufferAccessPrograms.vector_result
+  NativeUnrBufferAccessPrograms.row_result
+  NativeUnrBufferAccessPrograms.range_base
+  NativeUnrBufferAccessPrograms.range_text
+  NativeUnrBufferAccessPrograms.range_vector
+  NativeUnrBufferAccessPrograms.conversion_result
+  NativeUnrBufferAccessPrograms.copied_conversion
+  NativeUnrBufferAccessPrograms.initialize_result
+  NativeUnrBufferAccessPrograms.span_result
+  NativeUnrBufferAccessPrograms.into_result.
