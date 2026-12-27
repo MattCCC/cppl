@@ -1,0 +1,9 @@
+From CppL Require NativeUnrBufferElementLink.
+Print Assumptions NativeUnrBufferElementLink.plain_node_spec
+  NativeUnrBufferElementLink.captured_defaults
+  NativeUnrBufferElementLink.layout_links
+  NativeUnrBufferElementLink.nonlink_other
+  NativeUnrBufferElementLink.conversion_origin
+  NativeUnrBufferElementLink.projection_origin
+  NativeUnrBufferElementLink.operand_link
+  NativeUnrBufferElementLink.element_link.
