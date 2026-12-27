@@ -79,7 +79,15 @@ std::string describe(const Place& place) {
 }
 
 std::string describe(CapabilityKind kind) {
-    return kind == CapabilityKind::Readable ? "readable" : "writable";
+    switch (kind) {
+        case CapabilityKind::Readable:
+            return "readable";
+        case CapabilityKind::Writable:
+            return "writable";
+        case CapabilityKind::ValidRange:
+            return "valid_range";
+    }
+    return "unknown capability";
 }
 
 std::string describe(const Capability& capability) {

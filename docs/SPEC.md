@@ -175,13 +175,14 @@ old
 self
 readable
 writable
+valid_range
 size
 at
 contains
 ```
 
-`readable` and `writable` are the memory propositions of §12.10. `size`, `at`
-and `contains` have proof-intrinsic meaning only for the mathematical domains
+`readable`, `writable` and `valid_range` are the memory propositions of §12.10.
+`size`, `at` and `contains` have proof-intrinsic meaning only for the mathematical domains
 defined in §19.1. Outside those formal contexts, identically spelled names remain
 ordinary C++ identifiers.
 
@@ -3495,9 +3496,19 @@ object.
 [VERIFIED-048] A capability without a count covers what its subject designates: a pointer's
 `readable(p)` covers one element, and a span's `readable(s)` covers the view's own
 elements, none for an empty one (STDMODEL-016). The same holds for `writable`
-where the access path permits writing. A `std::string_view` admits only
-`readable(v)`, covering exactly its character range. A by-value unique owner
+where the access path permits writing. For a `std::string_view`,
+`readable(v)` covers exactly its character range. A by-value unique owner
 uses `readable(p)` for the object it owns, if any, under STDOBL-024.
+
+[VERIFIED-049] For a by-value dynamic span or string view parameter, `valid_range(v)`
+requires a valid contiguous range of the view's own extent for the call.
+The backing objects MUST be live, with the provenance, bounds and alignment
+required to form subranges. An empty view may have a null data pointer.
+No element needs an initialized value. The grant permits neither reading
+nor writing an element. Either `readable(v)` or `writable(v)` entails this
+grant for that same view. A count, a null guard, a trusted law or a
+different view of equal length cannot supply it. The precondition is
+checked at a verified call and is subject to VERIFIED-043.
 
 `writable(p, n)` means that the corresponding range may be written by the modeled
 operation with valid lifetime, provenance, bounds, alignment and access rights.
@@ -10722,6 +10733,12 @@ S v;  S v{e0, ..., ek-1};  S v(n);  S v(n, x);  std::string s = "c...";
 S w = v;   S w = std::move(v);    length(w) == length(v); a move writes v, of which
                                   nothing is known afterwards
 std::span<T> s(v), = v, {v}       length(s) == length(v)
+span.first(n)                     requires valid_range(span), n <= length
+                                  result views [0, n) and has length n
+span.subspan(n)                   requires valid_range(span), n <= length
+                                  result views [n, length) and has length length - n
+view.remove_prefix(n)             requires valid_range(view), n <= length
+                                  view advances n characters and length' == length - n
 v.push_back(x), s += c            length' == length + 1 and length < length'
 v.pop_back()                      requires length != 0; length' == length - 1 and
                                   length' < length
@@ -10782,6 +10799,15 @@ view, still in force. Its length or another view's grant cannot supply it. The g
 takes no count. A writable grant, local construction and escape by return are refused.
 Observing size alone requires no character access. The same lifetime, disjointness
 and revocation rules as for a read-only span apply.
+
+[STDMODEL-029] Forming a subrange without observing its elements requires `valid_range`
+and a proof of the bound at that operation (STDMODEL-013). A subrange
+borrows from the same backing storage and retains its lifetime and
+generation. A changed view has a new origin within that storage. An
+element fact may follow the change only at the corresponding offset.
+Observations of the view's earlier value MUST keep the earlier origin.
+A verified implementation MUST refuse any use for which it cannot track
+these relationships.
 
 [STDMODEL-016] A span parameter states a region of caller storage and nothing about its
 validity. Reading one of its elements requires `readable(s)`, and writing one `writable(s)`,

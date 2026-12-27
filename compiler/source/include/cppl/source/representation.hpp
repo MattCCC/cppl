@@ -219,6 +219,8 @@ enum class LibraryOperation : std::uint8_t {
     Magnitude, // a number without its sign, owing that the type holds it
     ComputeValue,
     Transfer,
+    PrefixView,
+    SuffixView,
 };
 
 constexpr std::string_view describe(LibraryOperation operation) {
@@ -281,6 +283,10 @@ constexpr std::string_view describe(LibraryOperation operation) {
             return "compute";
         case LibraryOperation::Transfer:
             return "transfer";
+        case LibraryOperation::PrefixView:
+            return "prefix_view";
+        case LibraryOperation::SuffixView:
+            return "suffix_view";
     }
     return "operation";
 }

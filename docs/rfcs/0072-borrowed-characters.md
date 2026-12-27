@@ -33,6 +33,22 @@ The bridge checks the standard declaration, character type and traits.
 As in [RFC 0020](0020-verified-containers-and-lifetime.md), the view
 has a distinct model identity in claims and interfaces.
 
+## Forming subranges
+
+A live array of uninitialized scalars supports pointer arithmetic.
+`valid_range(v)` permits that arithmetic within the view, including its
+end, without granting any element access. A read or write grant includes
+range validity for the same view. The converse fails for both grants.
+Revocation applies to all three.
+
+A dynamic span's `first(n)` and `subspan(n)` and a character view's
+`remove_prefix(n)` owe `n <= size()` at the operation (STDMODEL-013,
+STDMODEL-016, STDMODEL-028). The prefix has length `n`. The suffix
+retains the remaining length. Checking the offset before subtraction
+works even at the largest size. Moving the origin of a view creates a
+new version so a read at index zero cannot reuse the previous character.
+The caller's backing storage keeps its lifetime and access requirements.
+
 ## Incoming unique owners
 
 ```cpp

@@ -146,6 +146,50 @@ CPPL_TEST(vir_archive_preserves_integer_library_models) {
     CPPL_CHECK(!v::serialize(module));
 }
 
+// SPEC: VERIFIED-049, STDMODEL-029. A view range must not decode
+// as read permission or be smuggled onto a different kind of storage.
+CPPL_TEST(vir_archive_checks_view_range_grants) {
+    v::Module module;
+    auto& fn = module.functions.emplace_back();
+    auto view = v::Type::value();
+    view.representation.kind = s::RepresentationKind::Span;
+    const auto size = v::Type::integer(64, false);
+    std::get<v::ValueType>(view.node).projections.push_back(size);
+    fn.parameters.push_back({"s", view});
+    fn.result = size;
+    auto& contract = fn.contract.emplace();
+    contract.postcondition = expr(v::Type::boolean(), v::IntLiteral{1});
+    auto& grant = contract.capabilities.emplace_back();
+    grant.kind = v::CapabilityKind::ValidRange;
+    grant.origin = v::CapabilityOrigin::Contract;
+    grant.place.root = {v::PlaceRoot::Kind::Parameter, 0, 0};
+    const auto restored = round_trip(module);
+    const auto& decoded = restored.functions.at(0).contract;
+    if (!decoded) {
+        CPPL_CHECK(decoded.has_value());
+        return;
+    }
+    CPPL_CHECK_EQ(decoded->capabilities.at(0), grant);
+    grant.kind = v::CapabilityKind::Readable;
+    CPPL_CHECK(encode(module).digest != encode(restored).digest);
+    grant.kind = v::CapabilityKind::ValidRange;
+    grant.nullable = true;
+    CPPL_CHECK(!v::serialize(module));
+    grant.nullable = false;
+    grant.extent = {expr(size, v::IntLiteral{0})};
+    CPPL_CHECK(!v::serialize(module));
+    grant.extent.clear();
+    grant.place.root.id = 1;
+    CPPL_CHECK(!v::serialize(module));
+    grant.place.root.id = 0;
+    fn.parameters.front().passing = s::ParameterPassing::MutableReference;
+    CPPL_CHECK(!v::serialize(module));
+    fn.parameters.front().passing = s::ParameterPassing::Value;
+    fn.parameters.front().type = size;
+    fn.parameters.front().type.representation.kind = s::RepresentationKind::StringView;
+    CPPL_CHECK(!v::serialize(module));
+}
+
 CPPL_TEST(vir_archive_preserves_provenance_resource_and_boundary_fields) {
     const auto module = specimen();
     const auto restored = round_trip(module);

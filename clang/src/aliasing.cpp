@@ -51,7 +51,7 @@ void BodyLowering::mark_sequence_writes(CXCursor root, const Locals& locals, std
         }
     };
     const auto container = [&](CXCursor object) {
-        if (const auto found = owning_root(object, locals)) {
+        if (const auto found = owning_root(object, locals, true)) {
             written[*found] = true;
             reach(locals[*found]);
         }

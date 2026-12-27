@@ -420,6 +420,9 @@ struct Locals : std::vector<Local> {
     // storage validity when engaged. Each read still owes engagement.
     std::vector<std::pair<CXCursor, std::uint32_t>> readable_owners;
 
+    // VERIFIED-049. Range formation confers no element access.
+    std::vector<std::uint32_t> valid_ranges;
+
     // Calls that run unsafe code and stand inside the full-expression being
     // lowered, which C++ does not order against what else it evaluates: a read
     // of a place they reach may stand on either side of each, so every read is a

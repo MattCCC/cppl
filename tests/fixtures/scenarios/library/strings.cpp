@@ -101,7 +101,9 @@ verified char false_view_reads_its_length(std::string_view v)
     return v[v.size()];
 }
 
+// SPEC: STDMODEL-029, VERIFIED-049
 verified std::size_t true_view_drops_a_prefix(std::string_view v)
+    expects (valid_range(v))
     expects (v.size() >= 2u)
     ensures (result == old(v.size()) - 2u)
 {

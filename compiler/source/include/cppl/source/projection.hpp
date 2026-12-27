@@ -47,8 +47,13 @@ enum class ProjectionKind : std::uint8_t {
     Aliases,
     Disjoint,
     Borrows,
-    DependentMembership
+    DependentMembership,
+    ValidRange
 };
+
+constexpr bool is_memory_capability(ProjectionKind kind) noexcept {
+    return kind == ProjectionKind::Readable || kind == ProjectionKind::Writable || kind == ProjectionKind::ValidRange;
+}
 
 struct ProjectionShape {
     ProjectionKind kind = ProjectionKind::Expression;

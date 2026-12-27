@@ -862,6 +862,11 @@ expression the value of `Q` alone. A comma expression may be an operand, as in
 between the components of `decreases`, between arguments and between binders
 belongs to the grammar and is no operator.
 
+In a verified precondition the form `valid_range(identifier)` names a
+by-value span or string view (VERIFIED-049). It can be a top-level
+conjunct like `readable(v)`. It takes one identifier, accepts no count
+or null guard and cannot be introduced by a memory evidence statement.
+
 In the memory safety profile (RFC 0031) a contract clause may also state
 resources (SPEC.md 32.8):
 

@@ -279,6 +279,26 @@ character_views() {
     "$out.erased"
 }
 
+# SPEC: VERIFIED-049, STDMODEL-029. Subranges of uninitialized elements.
+view_ranges() {
+    local standard="$1" out="$run/ranges-$1"
+    "$CPPL" "-std=$standard" "$FIXTURES/view_ranges.cpp" --cppl-trust-report \
+        "--cppl-emit-projection=$out.cpp" -o "$out" > "$out.report"
+    grep -Eq '^Function contracts proven: +8$' "$out.report"
+    grep -Eq '^Call preconditions proven: +9$' "$out.report"
+    grep -Eq '^Library-model-dependent claims: +8$' "$out.report"
+    grep -Eq '^Unresolved obligations: +0$' "$out.report"
+    grep -Fq 'v.remove_prefix(n)' "$out.cpp"
+    grep -Fq 's.subspan(n)' "$out.cpp"
+    if grep -Eq '(^|[^[:alnum:]_])valid_range[[:space:]]*\(' "$out.cpp"; then
+        echo "valid_range survived erasure in $standard" >&2
+        exit 1
+    fi
+    "$out"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$out.cpp" -o "$out.erased"
+    "$out.erased"
+}
+
 cases_begin "$run/cases"
 for mode in c++17 c++20 c++23 c++26; do
     case_run character_views "$mode"
@@ -290,6 +310,7 @@ done
 case_run main_program
 case_run crossings
 for standard in c++20 c++23 c++26; do
+    case_run view_ranges "$standard"
     case_run equivalence_in "$standard"
     case_run sequence_results "$standard" container_views 5
 done

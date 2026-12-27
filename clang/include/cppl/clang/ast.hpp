@@ -374,7 +374,7 @@ struct ElementBound {
 // and it is carried apart from `Expr` because it is not a proposition the
 // kernel ever sees (RFC 0014 §10).
 struct Capability {
-    enum class Kind : std::uint8_t { Readable, Writable };
+    enum class Kind : std::uint8_t { Readable, Writable, ValidRange };
 
     Kind kind = Kind::Readable;
 

@@ -52,6 +52,7 @@ struct ElementRegion {
 };
 
 std::optional<SequenceCall> sequence_call(CXCursor cursor);
+bool shifts_character_view(CXCursor body, CXCursor parameter);
 
 std::string library_name(source::RepresentationKind family, const std::string& member);
 
@@ -74,7 +75,7 @@ Expr library_call(source::LibraryCall library, const Type& container, std::strin
 
 std::optional<CXCursor> moved_operand_of(CXCursor cursor);
 
-std::optional<std::size_t> owning_root(CXCursor object, const Locals& locals);
+std::optional<std::size_t> owning_root(CXCursor object, const Locals& locals, bool include_view = false);
 
 bool is_mutator(const SequenceCall& call);
 

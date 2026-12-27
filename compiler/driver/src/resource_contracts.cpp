@@ -45,6 +45,8 @@ std::expected<std::vector<Clause>, std::string> verified_clauses(const vir::Func
             capability.place.root.kind != vir::PlaceRoot::Kind::Parameter || !capability.place.path.empty()) {
             return std::unexpected("its contract states a capability of something other than a parameter");
         }
+        if (capability.kind != vir::CapabilityKind::Readable && capability.kind != vir::CapabilityKind::Writable)
+            return std::unexpected("a pointer resource summary cannot express a view range (VERIFIED-049)");
         clauses.emplace_back(capability.place.root.id, capability.kind == vir::CapabilityKind::Writable,
                              !capability.extent.empty(), capability.nullable);
     }

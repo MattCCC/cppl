@@ -635,8 +635,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
         result.overrides.push_back(std::move(found));
     }
     for (const auto& probe : request.selection.proposition_probes) {
-        if (probe.shape.kind != source::ProjectionKind::Readable &&
-            probe.shape.kind != source::ProjectionKind::Writable &&
+        if (!source::is_memory_capability(probe.shape.kind) &&
             probe.shape.kind != source::ProjectionKind::Capabilities &&
             probe.shape.kind != source::ProjectionKind::NullableCapability && !mixes_capabilities(probe.shape)) {
             continue;

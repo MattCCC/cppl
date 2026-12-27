@@ -365,7 +365,7 @@ bool character_view_use(CXCursor cursor) {
     if (kind == CXCursor_Constructor)
         return clang_CXXConstructor_isCopyConstructor(target);
     const auto name = take(clang_getCursorSpelling(target));
-    return name == "size" || name == "length" || name == "empty" || name == "operator[]";
+    return name == "size" || name == "length" || name == "empty" || name == "operator[]" || name == "remove_prefix";
 }
 
 struct Scan {

@@ -42,12 +42,13 @@ std::size_t quantifier_form(const std::vector<Token>& tokens, std::size_t begin,
 
 // A memory capability word is a built-in specification proposition only in the
 // complete call form `readable(p)` / `readable(p, n)` (SPEC.md 12.10). Anything
-// else spelled `readable` or `writable` is an ordinary C++ identifier and stays
+// else spelled `readable`, `writable` or `valid_range` is a C++ identifier and stays
 // Clang's, so a program that already uses those names keeps its meaning
 // (SPEC.md 3.1). Returns the index one past the closing parenthesis, or `begin`
 // for any other tokens.
 std::size_t capability_form(const std::vector<Token>& tokens, std::size_t begin, std::size_t end) {
-    if (begin >= end || !(tokens[begin].is_identifier("readable") || tokens[begin].is_identifier("writable")))
+    if (begin >= end || !(tokens[begin].is_identifier("readable") || tokens[begin].is_identifier("writable") ||
+                          tokens[begin].is_identifier("valid_range")))
         return begin;
     if (begin + 1 >= end || tokens[begin + 1].text != "(")
         return begin;
@@ -432,6 +433,7 @@ bool states_resource(const source::ProjectionShape& shape, unsigned depth = 0) {
     switch (shape.kind) {
         case Kind::Readable:
         case Kind::Writable:
+        case Kind::ValidRange:
         case Kind::Capabilities:
         case Kind::NullableCapability:
             return true;
@@ -519,7 +521,9 @@ std::string misplaced_form(const TokenStream& stream, source::ByteSpan expressio
         if (quantifier_form(tokens, index, end) != index) {
             written = tokens[index].is_identifier("exists") ? "'exists (...) { ... }'" : "'forall (...) { ... }'";
         } else if (capability_form(tokens, index, end) != index) {
-            written = tokens[index].is_identifier("readable") ? "'readable(...)'" : "'writable(...)'";
+            written = tokens[index].is_identifier("readable")   ? "'readable(...)'"
+                      : tokens[index].is_identifier("writable") ? "'writable(...)'"
+                                                                : "'valid_range(...)'";
         } else if (tokens[index].is_identifier("Eq") && index + 1 < end && tokens[index + 1].text == "<") {
             written = "'Eq<T>(a, b)'";
         } else {
@@ -547,8 +551,8 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
     // not a value, and combines with them only by a top-level `&&` (SPEC.md
     // MEM-028).
     const auto is_capability = [](Kind kind) {
-        return kind == Kind::Readable || kind == Kind::Writable || kind == Kind::Capabilities ||
-               kind == Kind::NullableCapability || is_intrinsic(kind);
+        return source::is_memory_capability(kind) || kind == Kind::Capabilities || kind == Kind::NullableCapability ||
+               is_intrinsic(kind);
     };
     const auto spelled = [](Kind kind) -> std::string {
         return kind == Kind::Conjunction   ? "'&&'"
@@ -708,7 +712,11 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
     // before the ordinary C++ leaf case: `readable(p)` has no meaning as a C++
     // call and must never be projected as one.
     if (capability_form(tokens, begin, end) == end) {
-        const Kind kind = tokens[begin].is_identifier("readable") ? Kind::Readable : Kind::Writable;
+        const Kind kind = tokens[begin].is_identifier("readable")   ? Kind::Readable
+                          : tokens[begin].is_identifier("writable") ? Kind::Writable
+                                                                    : Kind::ValidRange;
+        if (kind == Kind::ValidRange && !capability_pointer(tokens, begin, end))
+            return {{}, {}, "'valid_range' takes one view parameter (VERIFIED-049)"};
         const std::size_t close = end - 1;
         const std::size_t first = begin + 2;
         if (first == close)

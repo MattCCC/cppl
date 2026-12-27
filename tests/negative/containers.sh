@@ -67,6 +67,23 @@ case_run refuse character_views \
     "verified function 'unsupported_member'" "a non-owning character view" \
     "only std::string_view with standard character traits is modeled"
 
+# SPEC: VERIFIED-049, STDMODEL-016, STDMODEL-028, STDMODEL-029
+case_run refuse view_range_count "'valid_range' takes one view parameter (VERIFIED-049)"
+case_run refuse view_ranges \
+    "strings::true_view_drops_a_prefix" "remove_prefix requires valid_range of this string_view" \
+    "views::true_first_part" "views::true_rest_behind_a_part" \
+    "forming a span subrange requires valid_range of this span" \
+    "reading an element of 's' requires 'readable(s)'" \
+    "writing an element of 's' requires 'writable(s)'" \
+    "reading an element of 'v' requires 'readable(v)'" \
+    "return path 'stale path 1' does not satisfy its contract" \
+    "call-site precondition for 'too_long -> std::span::first' is not proven" \
+    "call-site precondition for 'too_far -> std::span::subspan' is not proven" \
+    "call-site precondition for 'past_end -> std::basic_string_view<char>::remove_prefix' is not proven" \
+    "verified function 'invalidated'" "calling 'needs_range' requires 'valid_range(b)'" \
+    "calling 'needs_read' requires 'readable(v)'" \
+    "valid_range requires a by-value span or string_view parameter"
+
 # --- Bounds are proved, whatever the container (STDMODEL-011, STDMODEL-012) --
 
 # SPEC: STDMODEL-013, STDMODEL-015, STDMODEL-025

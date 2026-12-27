@@ -806,6 +806,12 @@ owner-input-dereference	clang/src/smart_pointers.cpp	checked.node = InitializedR
 owner-input-identity	clang/src/smart_pointers.cpp	return clang_equalCursors(call->receiver, bound.first);	return clang_equalCursors(call->receiver, bound.first) || bound.second == 0;	^negative_standard_library$
 owner-input-count	clang/src/formal.cpp	owner && (arguments != 2 || nullable || capability.kind != Capability::Kind::Readable)	owner && (nullable || capability.kind != Capability::Kind::Readable)	^negative_standard_library$
 owner-input-capture	compiler/frontend/src/formal_projection.cpp	states_resource(left.shape) || states_resource(right.shape) ? "[&]" : "[=]"	states_resource(left.shape) || states_resource(right.shape) ? "[=]" : "[&]"	^e2e_standard_library$
+view-range-grant	clang/src/body_entry.cpp	if (lowering.granted(entry, position, Capability::Kind::ValidRange) ||	if (position < parameters.size() ||	^negative_containers$
+view-range-revocation	clang/src/sequences.cpp	if (locals.revoked || !region->parameter || !std::ranges::contains(locals.valid_ranges, *region->parameter))	if (!region->parameter || !std::ranges::contains(locals.valid_ranges, *region->parameter))	^negative_containers$
+view-range-forward	compiler/obligations/src/contracts_evaluation.cpp	return (candidate.kind == required.kind || range) &&	return (candidate.kind == required.kind || range || candidate.kind == vir::CapabilityKind::ValidRange) &&	^negative_containers$
+view-range-length	compiler/obligations/src/library.cpp	SummaryTerms::compare(kernel::PrimOp::LessEqual, *length, pre.variable(1), pre.length(0)));	SummaryTerms::compare(kernel::PrimOp::LessEqual, *length, pre.length(0), pre.length(0)));	^negative_containers$
+view-range-version	clang/src/sequence_statements.cpp	state[*view].version = version;	state[*view].version = state[*view].version + 0U;	^negative_containers$
+view-range-count	compiler/frontend/src/formal_projection.cpp	if (kind == Kind::ValidRange && !capability_pointer(tokens, begin, end))	if (kind == Kind::ValidRange && begin == end)	^unit_resource_intrinsics_projection_test$
 container-element-generation	clang/src/storage_reads.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
 container-result-refinement	clang/src/sequence_statements.cpp	if (!element_type.refinements.empty())	if (false)	^negative_containers$
 container-size-decltype	clang/src/refinements.cpp	clang_getCursorKind(children.front()) == CXCursor_UnaryExpr	true	^negative_containers$

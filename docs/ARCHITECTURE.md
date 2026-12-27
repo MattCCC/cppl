@@ -3152,7 +3152,11 @@ dynamic-extent `std::span` (`SPEC.md` J.17, RFC 0020), live in the stages the
 rest of verified code already uses. RFC 0072 adds a distinct StringView identity
 to the same path. A character read uses the view parameter's storage grant
 and a separate kernel bound. The interface reader preserves the library
-identity across calls.
+identity across calls. The VIR capability `ValidRange` identifies the view
+by parameter position. The bridge checks that grant before forming a
+subrange. A library summary checks the count and computes the resulting
+length. Advancing a character view changes its version so an earlier
+element cannot be matched at the same index (STDMODEL-029).
 
 ```text
 bridge        recognizes the specialization by its declaration in the

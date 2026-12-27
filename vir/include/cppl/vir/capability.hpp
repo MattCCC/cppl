@@ -47,6 +47,7 @@ enum class CapabilityOrigin : std::uint8_t {
 enum class CapabilityKind : std::uint8_t {
     Readable,
     Writable,
+    ValidRange,
 };
 
 // `readable(p)` and `readable(p, n)` differ only in extent, so one node carries

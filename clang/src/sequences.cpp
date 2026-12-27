@@ -16,6 +16,7 @@
 #include "types.hpp"
 
 #include <algorithm>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -176,6 +177,21 @@ std::optional<SequenceCall> sequence_call(CXCursor cursor) {
     return call;
 }
 
+bool shifts_character_view(CXCursor body, CXCursor parameter) {
+    return clang_visitChildren(
+               body,
+               [](CXCursor node, CXCursor, CXClientData data) {
+                   const auto call = sequence_call(node);
+                   if (call && call->family == source::RepresentationKind::StringView &&
+                       call->name == "remove_prefix" &&
+                       clang_equalCursors(clang_getCursorReferenced(strip_parens(call->object)),
+                                          *static_cast<CXCursor*>(data)))
+                       return CXChildVisit_Break;
+                   return CXChildVisit_Recurse;
+               },
+               &parameter) != 0;
+}
+
 // Observe one element of an array value at a symbolic index, with the bounds
 // obligation the subscript owes (FOUNDATIONS.md 45, SPEC.md STORAGE-005).
 //
@@ -253,6 +269,13 @@ std::expected<ElementRegion, std::string> element_region(CXCursor object, const 
         region.element = owner_entry->sequence->element;
         region.external = owner_entry->sequence->external_elements;
         region.family = accessed.sequence->kind;
+        if (region.family == source::RepresentationKind::StringView) {
+            // A changed view carries a new version of its length and
+            // retains the caller's lifetime and access requirements.
+            region.parameter = signature.position_of(region.declaration);
+            if (!region.parameter)
+                return std::unexpected("a shifted string_view must name its parameter");
+        }
         return region;
     }
     // A span parameter is not tracked: it is a value the call fixed, and its
@@ -380,7 +403,7 @@ std::optional<CXCursor> moved_operand_of(CXCursor cursor) {
 // The root of the tracked vector or string `object` names, directly or through
 // a reference, when it names one (RFC 0020 §3). A span is not one: it owns no
 // storage a view could be taken of.
-std::optional<std::size_t> owning_root(CXCursor object, const Locals& locals) {
+std::optional<std::size_t> owning_root(CXCursor object, const Locals& locals, bool include_view) {
     object = strip_parens(object);
     if (clang_getCursorKind(object) != CXCursor_DeclRefExpr) {
         return std::nullopt;
@@ -391,7 +414,8 @@ std::optional<std::size_t> owning_root(CXCursor object, const Locals& locals) {
     }
     const std::size_t storage = locals[*binding].referent.value_or(*binding);
     const Local& root = locals[storage];
-    if (!root.sequence.has_value() || root.sequence->views.has_value() || !root.path.empty()) {
+    if (!root.sequence.has_value() || root.sequence->views.has_value() || !root.path.empty() ||
+        (!include_view && source::is_sequence_view(root.sequence->kind))) {
         return std::nullopt;
     }
     return storage;
@@ -399,7 +423,8 @@ std::optional<std::size_t> owning_root(CXCursor object, const Locals& locals) {
 
 bool is_mutator(const SequenceCall& call) {
     return call.name == "push_back" || call.name == "pop_back" || call.name == "clear" || call.name == "reserve" ||
-           call.name == "append" || call.name == "operator+=" || call.name == "operator=";
+           call.name == "append" || call.name == "operator+=" || call.name == "operator=" ||
+           (call.family == source::RepresentationKind::StringView && call.name == "remove_prefix");
 }
 
 // A member call of `std::array` or of a modeled sequence, read as a value
@@ -564,6 +589,29 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
         return unsupported_expression(cursor, "'" + qualified +
                                                   "' is not a modeled operation of std::array; size(), empty() and "
                                                   "operator[] are (SPEC.md STDMODEL-011)");
+    }
+    if (call.family == K::Span && (call.name == "first" || call.name == "subspan")) {
+        const auto region = element_region(call.object, locals, signature);
+        if (!region)
+            return unsupported_expression(cursor, region.error());
+        if (locals.revoked || !region->parameter || !std::ranges::contains(locals.valid_ranges, *region->parameter))
+            return unsupported_expression(cursor,
+                                          "forming a span subrange requires valid_range of this span (VERIFIED-049)");
+        const bool first = call.name == "first";
+        const bool implicit_count =
+            !first && call.arguments.size() == 2 && clang_getCursorKind(call.arguments[1]) == CXCursor_UnexposedExpr &&
+            clang_equalLocations(clang_getCursorLocation(call.arguments[1]), clang_getNullLocation()) &&
+            children_of(call.arguments[1]).empty();
+        if (call.arguments.size() != 1 && !implicit_count)
+            return unsupported_expression(cursor, "a span subrange requires one written size argument (STDMODEL-013)");
+        Expr view = build_expression(call.object, signature, locals, depth + 1);
+        Expr count = build_expression(call.arguments.front(), signature, locals, depth + 1);
+        if (view.type.projections.size() != 1 || !same_modeled_value(view.type, resolved) ||
+            !same_modeled_value(view.type.projections.front(), count.type))
+            return unsupported_expression(cursor, "the span and subrange must have matching size types (STDMODEL-013)");
+        const auto operation = first ? source::LibraryOperation::PrefixView : source::LibraryOperation::SuffixView;
+        return library_call({K::Span, operation}, resolved, qualified, {std::move(view), std::move(count)}, resolved,
+                            cursor);
     }
     const bool length =
         call.name == "size" || ((call.family == K::String || call.family == K::StringView) && call.name == "length");

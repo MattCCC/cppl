@@ -479,8 +479,7 @@ Generated Projector::emit(std::string_view name, const Generated& parameters, co
         // probe body is a statement: there is nothing to return, and the
         // operands are present only so Clang resolves them (SPEC.md 12.10).
         // So does a resource specification intrinsic (SPEC.md MEM-024).
-        const bool capability = formula.shape.kind == source::ProjectionKind::Readable ||
-                                formula.shape.kind == source::ProjectionKind::Writable ||
+        const bool capability = source::is_memory_capability(formula.shape.kind) ||
                                 formula.shape.kind == source::ProjectionKind::Capabilities ||
                                 formula.shape.kind == source::ProjectionKind::NullableCapability ||
                                 formula.shape.kind == source::ProjectionKind::Owns ||

@@ -3611,6 +3611,14 @@ separate model identity in the report. The caller must supply live,
 initialized characters for a read. Copying a view preserves the same
 backing storage. No view supplies its own permission (RFC 0072).
 
+For subranges, the caller owes valid storage for the view's extent
+(VERIFIED-049). The bridge checks parameter identity and revocation.
+The kernel checks the requested count against the length. The library
+model supplies the length of the resulting prefix or suffix. Neither
+this length nor a range grant implies initialization or element access.
+The model relies on prefix removal advancing only the receiving view
+without changing the borrowed storage (STDMODEL-029).
+
 Passing a view as a span of const elements preserves the original
 parameter or local place in `clang/src/sequences.cpp`. Both the obligation
 generator and the coverage audit require the caller's grant for a parameter.

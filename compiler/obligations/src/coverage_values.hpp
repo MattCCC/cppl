@@ -260,8 +260,14 @@ inline std::size_t count_conditions(const vir::Expr& expr, const Declarations& d
 inline const vir::Capability* held_permission(const vir::Function& caller, const vir::Capability& required,
                                               std::uint32_t parameter) {
     const auto matches = [&](const vir::Capability& candidate) {
-        return candidate.kind == required.kind && candidate.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
-               candidate.place.root.id == parameter && (!candidate.nullable || required.nullable);
+        const bool range =
+            required.kind == vir::CapabilityKind::ValidRange && parameter < caller.parameters.size() &&
+            source::is_sequence_view(caller.parameters[parameter].type.representation.kind) &&
+            candidate.origin == vir::CapabilityOrigin::Contract && candidate.extent.empty() && !candidate.nullable &&
+            (candidate.kind == vir::CapabilityKind::Readable || candidate.kind == vir::CapabilityKind::Writable);
+        return (candidate.kind == required.kind || range) &&
+               candidate.place.root.kind == vir::PlaceRoot::Kind::Parameter && candidate.place.root.id == parameter &&
+               (!candidate.nullable || required.nullable);
     };
     if (caller.contract)
         for (const auto& candidate : caller.contract->capabilities)

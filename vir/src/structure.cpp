@@ -2,6 +2,7 @@
 
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/source/storage.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
@@ -188,9 +189,11 @@ class Check {
                 (!function.contract && !function.redeclared_contracts.empty()))
                 return error("invalid function signature or contract");
             parameters_ = function.parameters.size();
-            if ((function.contract && !contract(*function.contract)) ||
-                !std::ranges::all_of(function.redeclared_contracts,
-                                     [&](const Contract& stated) { return contract(stated); }))
+            const auto checked = [&](const Contract& stated) {
+                return contract(stated, function.parameters);
+            };
+            if ((function.contract && !checked(*function.contract)) ||
+                !std::ranges::all_of(function.redeclared_contracts, checked))
                 return error("invalid contract or capability");
             for (const auto& use : function.memory_uses) {
                 const auto& grant = use.requested;
@@ -222,7 +225,7 @@ class Check {
                 !premise(assumption.premise))
                 return error("invalid memory assumption");
             for (const auto& capability : assumption.capabilities) {
-                if (!expressions(capability.extent))
+                if (capability.kind == CapabilityKind::ValidRange || !expressions(capability.extent))
                     return error("invalid trusted extent");
             }
         }
@@ -249,12 +252,31 @@ class Check {
         return std::ranges::all_of(parameters, [](const Parameter& parameter) { return valid_type(parameter.type); });
     }
 
+    // VERIFIED-049. A view has one unsigned machine length and no
+    // element payload. A model tag alone cannot authorize a range.
+    static bool range_parameter(const Parameter& parameter) {
+        const auto& type = parameter.type;
+        if (parameter.passing != source::ParameterPassing::Value ||
+            !source::is_sequence_view(type.representation.kind) || !type.representation.rejection.empty() ||
+            !type.is_value())
+            return false;
+        const auto& fields = std::get<ValueType>(type.node).projections;
+        return fields.size() == 1 && fields.front().is_integer() && fields.front().integer_type().width != 0 &&
+               !fields.front().integer_type().is_signed;
+    }
+
     // SPEC: VERIFIED-037, VERIFIED-044, TRUSTED-003. A verified
     // precondition cannot supply its own trusted memory assumption.
-    bool contract(const Contract& stated) {
+    bool contract(const Contract& stated, const std::vector<Parameter>& parameters) {
         for (const auto& capability : stated.capabilities) {
+            const auto& root = capability.place.root;
+            const bool range = capability.kind == CapabilityKind::ValidRange &&
+                               root.kind == PlaceRoot::Kind::Parameter && root.id < parameters.size() &&
+                               range_parameter(parameters[root.id]) && root.version == 0 &&
+                               capability.place.path.empty() && capability.extent.empty() && !capability.nullable;
             if (capability.origin != CapabilityOrigin::Contract || !capability.trusted_law.empty() ||
-                (capability.kind != CapabilityKind::Readable && capability.kind != CapabilityKind::Writable)) {
+                (!range && capability.kind != CapabilityKind::Readable &&
+                 capability.kind != CapabilityKind::Writable)) {
                 if (capability.location.is_valid())
                     location_ = capability.location;
                 return false;

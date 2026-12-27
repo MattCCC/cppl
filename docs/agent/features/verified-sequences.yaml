@@ -17,7 +17,8 @@ summary: >
   vector. Every operation that may reallocate, shrink, replace or move a
   container's storage gives it a new generation, and a view or element
   reference used after it is refused. A span parameter holds nothing by
-  existing: `readable(s)` or `writable(s)` is stated and owed. A refined element
+  existing. Its contract states and owes `valid_range(s)` for range formation,
+  `readable(s)` for reads or `writable(s)` for writes. A refined element
   type is owed at every entry. Every claim resting on a model is reported so and
   never assumption-free. The subset erases to the program's own code.
 
@@ -54,7 +55,6 @@ rules:
   - STDMODEL-014
   - STDMODEL-015
   - STDMODEL-016
-  - STDMODEL-028
   - STDMODEL-017
   - STDMODEL-018
   - STDMODEL-019
@@ -66,8 +66,11 @@ rules:
   - STDMODEL-025
   - STDMODEL-026
   - STDMODEL-027
+  - STDMODEL-028
+  - STDMODEL-029
   - STDOBL-018
   - VERIFIED-048
+  - VERIFIED-049
   - STORAGE-008
   - ERASE-002
 
@@ -154,6 +157,7 @@ tests:
     - tests/fixtures/pushed_elements.cpp
     - tests/fixtures/container_views.cpp
     - tests/fixtures/character_views.cpp
+    - tests/fixtures/view_ranges.cpp
     - tests/fixtures/equivalence/containers.cpp
     - tests/fixtures/equivalence/containers.reference.cpp
     - tests/fixtures/cross_tu/sequences.hpp
@@ -172,6 +176,8 @@ tests:
     - tests/fixtures/negative/pushed_elements.cpp
     - tests/fixtures/negative/container_views.cpp
     - tests/fixtures/negative/character_views.cpp
+    - tests/fixtures/negative/view_ranges.cpp
+    - tests/fixtures/negative/view_range_count.cpp
     - tests/fixtures/negative/container_array_reference_parameter.cpp
     - tests/fixtures/negative/container_by_value_call.cpp
     - tests/fixtures/negative/container_custom_allocator.cpp

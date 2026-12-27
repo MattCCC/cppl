@@ -158,8 +158,7 @@ void Projector::project_refinements() {
         // was written; a formal one is rewritten and has no such position. A
         // memory capability is a statement, as in a law's probe, so Clang
         // resolves its operands and elaboration finds it and refuses it by name.
-        const bool capability = formula.shape.kind == source::ProjectionKind::Readable ||
-                                formula.shape.kind == source::ProjectionKind::Writable ||
+        const bool capability = source::is_memory_capability(formula.shape.kind) ||
                                 formula.shape.kind == source::ProjectionKind::Capabilities ||
                                 formula.shape.kind == source::ProjectionKind::NullableCapability;
         if (formula.shape.kind == source::ProjectionKind::Expression) {

@@ -913,6 +913,12 @@ call, trust classification and erasure in all four standards. The companion
 wrong view of equal length, end index, revoked grant, write permission,
 explicit count and nonstandard traits (STDOBL-018, STDMODEL-028).
 
+The `view_ranges.cpp` pair exercises subranges over uninitialized storage,
+exact ends, empty views, forwarded grants, offsets after prefix removal,
+missing or revoked permissions, and attempts to turn validity into access.
+`unit_vir_archive_test` checks grant identity, shape and binding
+(VERIFIED-049, STDMODEL-029).
+
 The size alias in `container_crossings.cpp` uses a direct `sizeof` query.
 A call with a hidden result predicate is refused (REFINE-019).
 The `container_results.cpp` fixtures exercise returned owners, the call's

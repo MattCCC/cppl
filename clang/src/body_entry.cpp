@@ -24,6 +24,7 @@
 #include "refinements.hpp"
 #include "refused_casts.hpp"
 #include "refused_constructs.hpp"
+#include "sequences.hpp"
 #include "signature.hpp"
 #include "smart_pointers.hpp"
 #include "specification_effects.hpp"
@@ -456,7 +457,16 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                         std::string(view).append(" parameter '").append(name).append("' is modeled only by value");
                     return;
                 }
-                continue;
+                const auto position = signature.position(index);
+                if (lowering.granted(entry, position, Capability::Kind::ValidRange) ||
+                    lowering.granted(entry, position, Capability::Kind::Readable) ||
+                    lowering.granted(entry, position, Capability::Kind::Writable))
+                    entry.valid_ranges.push_back(position);
+                // Only a prefix removal can change a character view's
+                // origin. Give that parameter its own versioned root.
+                if (parameter.type.representation.kind != source::RepresentationKind::StringView ||
+                    !shifts_character_view(scanned, parameters[index]))
+                    continue;
             }
             Local root{.declaration = parameters[index],
                        .type = parameter.type,
@@ -465,7 +475,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             root.sequence = Local::Sequence{};
             root.sequence->kind = parameter.type.representation.kind;
             root.sequence->element = std::move(*element);
-            root.sequence->external_elements = source::aliases_storage(parameter.passing);
+            root.sequence->external_elements = source::is_sequence_view(parameter.type.representation.kind) ||
+                                               source::aliases_storage(parameter.passing);
             candidates.push_back(std::move(root));
             continue;
         }

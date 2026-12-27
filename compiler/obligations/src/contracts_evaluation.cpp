@@ -176,7 +176,14 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
             // walk does not know which route tested the pointer (SPEC.md
             // VERIFIED-046).
             const auto found = std::ranges::find_if(held, [&](const vir::Capability& candidate) {
-                return candidate.kind == required.kind &&
+                // Validity of this view is included in either access
+                // permission. The converse would read uninitialized values.
+                const bool range = required.kind == vir::CapabilityKind::ValidRange &&
+                                   source::is_sequence_view(actual.type.representation.kind) &&
+                                   (candidate.kind == vir::CapabilityKind::Readable ||
+                                    candidate.kind == vir::CapabilityKind::Writable) &&
+                                   candidate.extent.empty() && !candidate.nullable;
+                return (candidate.kind == required.kind || range) &&
                        candidate.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
                        candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable) &&
                        candidate.place.root.version == 0 && candidate.place.path.empty() &&

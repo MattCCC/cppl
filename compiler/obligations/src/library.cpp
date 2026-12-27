@@ -660,6 +660,28 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                 SummaryTerms::compare(kernel::PrimOp::Equal, *length, result_length(), post.length(0));
             break;
         }
+        // STDMODEL-013. The grant for forming the range is checked
+        // separately. The subtraction is exact under this precondition.
+        case Op::PrefixView:
+        case Op::SuffixView: {
+            const auto length = sequences({0});
+            const bool prefix = call.library->operation == Op::PrefixView;
+            const auto family = call.library->container;
+            if (count != 2 || !length || !summary.parameters[1].is_integer() ||
+                summary.parameters[1].integer_type() != *length || summary.result != summary.parameters[0] ||
+                (family != source::RepresentationKind::Span &&
+                 (prefix || family != source::RepresentationKind::StringView)) ||
+                call.arguments[0].type.representation.kind != family || site.type.representation.kind != family)
+                return refuse("a subrange needs one view and an offset of its size type");
+            summary.preconditions.push_back(
+                SummaryTerms::compare(kernel::PrimOp::LessEqual, *length, pre.variable(1), pre.length(0)));
+            auto size =
+                prefix ? post.variable(1)
+                       : kernel::Term::primitive(kernel::PrimOp::SubWrap, *length, {post.length(0), post.variable(1)});
+            summary.postcondition =
+                SummaryTerms::compare(kernel::PrimOp::Equal, *length, result_length(), std::move(size));
+            break;
+        }
         // A data pointer states nothing of its own: what it permits is a
         // capability over the sequence's length, owed where it is passed.
         case Op::DataOf: {

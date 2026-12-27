@@ -87,6 +87,12 @@ void lower_stated_resources(Function& function, CXCursor definition, std::string
     }
     if (stated != nullptr) {
         for (const StatedCapability& capability : *stated) {
+            if (capability.kind == Capability::Kind::ValidRange) {
+                function.resource_program.reset();
+                function.resource_refusal = resource_refusal(definition, "VERIFIED-049",
+                                                             "the pointer resource model cannot express a view range");
+                return;
+            }
             contract.clauses.push_back(StatedResourceClause{capability.parameter,
                                                             capability.kind == Capability::Kind::Writable,
                                                             !capability.extent.empty(), capability.nullable});

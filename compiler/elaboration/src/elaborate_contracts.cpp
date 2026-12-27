@@ -188,6 +188,14 @@ std::optional<std::vector<vir::Capability>> convert_stated_capabilities(
             case clangbridge::Capability::Kind::Writable:
                 capability.kind = vir::CapabilityKind::Writable;
                 break;
+            case clangbridge::Capability::Kind::ValidRange:
+                if (origin != vir::CapabilityOrigin::Contract || stated.nullable || !stated.extent.empty()) {
+                    report(engine, diagnostics::Category::UnsupportedSemantics, written,
+                           subject + " may state valid_range only as an unguarded view precondition (VERIFIED-049)");
+                    return std::nullopt;
+                }
+                capability.kind = vir::CapabilityKind::ValidRange;
+                break;
             default:
                 report(engine, diagnostics::Category::UnsupportedSemantics, written,
                        subject + " has an unknown memory capability (SPEC.md VERIFIED-037)");

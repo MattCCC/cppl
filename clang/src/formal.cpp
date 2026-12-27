@@ -539,9 +539,7 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
 // `Expr` that could reach the kernel.
 std::expected<Capability, std::string> build_capability(CXCursor cursor, source::ProjectionKind kind,
                                                         const Signature& signature, bool nullable = false) {
-    // Only `readable` and `writable` are capabilities this decodes; any other
-    // kind reaching here is refused, never read as one of them.
-    if (kind != source::ProjectionKind::Readable && kind != source::ProjectionKind::Writable) {
+    if (!source::is_memory_capability(kind)) {
         return std::unexpected(is_intrinsic(kind) ? intrinsic_refusal(cursor, kind, signature)
                                                   : std::string("malformed memory capability probe"));
     }
@@ -557,8 +555,9 @@ std::expected<Capability, std::string> build_capability(CXCursor cursor, source:
     if (arguments != 2 && arguments != 3)
         return std::unexpected("a memory capability states a pointer and an optional element count");
     Capability capability;
-    capability.kind =
-        kind == source::ProjectionKind::Readable ? Capability::Kind::Readable : Capability::Kind::Writable;
+    capability.kind = kind == source::ProjectionKind::Readable   ? Capability::Kind::Readable
+                      : kind == source::ProjectionKind::Writable ? Capability::Kind::Writable
+                                                                 : Capability::Kind::ValidRange;
     capability.location = presumed_location(clang_getCursorLocation(cursor));
 
     // In a contract the capability's pointer is one of the function's
@@ -579,9 +578,13 @@ std::expected<Capability, std::string> build_capability(CXCursor cursor, source:
     const bool span = source::is_sequence_view(named.representation.kind);
     if (span && nullable)
         return std::unexpected("only a pointer may guard a memory capability by a null test (VERIFIED-046)");
-    if (named.representation.kind == source::RepresentationKind::StringView &&
+    const bool range = capability.kind == Capability::Kind::ValidRange;
+    if (range && (!span || arguments != 2 || nullable ||
+                  clang_getCanonicalType(clang_getCursorType(declaration)).kind != CXType_Record))
+        return std::unexpected("valid_range requires a by-value span or string_view parameter (VERIFIED-049)");
+    if (!range && named.representation.kind == source::RepresentationKind::StringView &&
         (capability.kind != Capability::Kind::Readable || arguments != 2))
-        return std::unexpected("a string_view permits only readable(view) over its character range (STDOBL-018)");
+        return std::unexpected("a string_view permits only readable(view) for element access (STDOBL-018)");
     if (span && !named.representation.rejection.empty())
         return std::unexpected("'" + named.spelling + "' is not modeled: " + named.representation.rejection);
     if (span && arguments != 2)
@@ -662,8 +665,7 @@ std::expected<std::vector<Capability>, std::string> build_capabilities(CXCursor 
 }
 
 bool is_capability_shape(const source::ProjectionShape& shape) {
-    return shape.kind == source::ProjectionKind::Readable || shape.kind == source::ProjectionKind::Writable ||
-           shape.kind == source::ProjectionKind::Capabilities ||
+    return source::is_memory_capability(shape.kind) || shape.kind == source::ProjectionKind::Capabilities ||
            shape.kind == source::ProjectionKind::NullableCapability || is_intrinsic(shape.kind);
 }
 

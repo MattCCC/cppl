@@ -31,7 +31,9 @@ verified unsigned false_reads_the_first_of_none(std::span<const unsigned> s)
     return s.front();
 }
 
+// SPEC: STDMODEL-029, VERIFIED-049
 verified std::size_t true_first_part(std::span<const unsigned> s, std::size_t n)
+    expects (valid_range(s))
     expects (n <= s.size())
     ensures (result == n)
 {
@@ -45,6 +47,7 @@ verified std::size_t false_first_part_is_longer(std::span<const unsigned> s, std
 }
 
 verified std::size_t true_rest_behind_a_part(std::span<const unsigned> s, std::size_t n)
+    expects (valid_range(s))
     expects (n <= s.size())
     ensures (result == s.size() - n)
 {

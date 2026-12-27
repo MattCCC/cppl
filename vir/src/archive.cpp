@@ -57,7 +57,7 @@ bool known(source::IndexOperation op) {
     return op <= source::IndexOperation::GuardedCall && static_cast<std::uint8_t>(op) != 23;
 }
 bool known(source::LibraryOperation op) {
-    return op <= source::LibraryOperation::Transfer;
+    return op <= source::LibraryOperation::SuffixView;
 }
 bool known(source::RepresentationKind kind) {
     return kind <= source::RepresentationKind::StringView;
@@ -78,7 +78,7 @@ bool known(CapabilityOrigin origin) {
     return origin <= CapabilityOrigin::TrustedLaw;
 }
 bool known(CapabilityKind kind) {
-    return kind <= CapabilityKind::Writable;
+    return kind <= CapabilityKind::ValidRange;
 }
 bool known(InitializedRead::Site site) {
     return site <= InitializedRead::Site::Handed;

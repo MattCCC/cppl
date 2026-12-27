@@ -97,6 +97,25 @@ CPPL_TEST(outside_the_profile_intrinsic_names_stay_ordinary_cpp) {
     CPPL_CHECK_EQ(ordinary.projection.runtime, defaulted.runtime);
 }
 
+// SPEC: VERIFIED-049, WORD-001
+CPPL_TEST(range_validity_is_a_proof_only_grant_for_one_name) {
+    for (const auto profile : {MemoryProfile::Ordinary, MemoryProfile::MemorySafe, MemoryProfile::MemorySafeStrict}) {
+        const auto grant = project(unit_with("valid_range(p)"), profile);
+        CPPL_CHECK(grant.projection.diagnostics.empty());
+        const auto* shape = clause_shape(grant.projection);
+        CPPL_CHECK(shape != nullptr);
+        CPPL_CHECK(shape->kind == ProjectionKind::ValidRange);
+        CPPL_CHECK(grant.projection.runtime.find("valid_range") == std::string::npos);
+        for (const auto clause : {"valid_range()", "valid_range(p, n)", "valid_range(p + n)"}) {
+            const auto invalid = project(unit_with(clause), profile);
+            CPPL_CHECK(all_messages(invalid.projection).find("VERIFIED-049") != std::string::npos);
+        }
+    }
+    const auto ordinary = project("bool valid_range(int p) { return p > 0; }\n", MemoryProfile::Ordinary);
+    CPPL_CHECK(ordinary.projection.diagnostics.empty());
+    CPPL_CHECK(ordinary.projection.runtime.find("bool valid_range(int p)") != std::string::npos);
+}
+
 // SPEC: MEM-025, MEM-026
 CPPL_TEST(in_the_profile_each_intrinsic_is_recognized_with_its_arity) {
     const std::vector<std::pair<std::string, ProjectionKind>> cases = {

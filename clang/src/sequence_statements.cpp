@@ -68,6 +68,31 @@ std::optional<Expr> BodyLowering::lower_sequence_statement(const SequenceCall& c
         return reject("'" + qualified + "' is not a modeled statement (SPEC.md STDMODEL-019)");
     }
     Locals state = locals;
+    if (call.family == K::StringView) {
+        const auto view = owning_root(call.object, state, true);
+        if (!view || call.name != "remove_prefix" || call.arguments.size() != 1)
+            return reject("only remove_prefix of a tracked string_view is modeled (STDMODEL-029)");
+        const auto position = signature.position_of(state[*view].declaration);
+        auto count = operand_value(call.arguments.front(), state);
+        if (!count)
+            return std::nullopt;
+        if (!position || state.revoked || !std::ranges::contains(state.valid_ranges, *position))
+            return reject("remove_prefix requires valid_range of this string_view (VERIFIED-049)");
+        const auto type = state[*view].type;
+        if (type.projections.size() != 1 || !same_modeled_value(type.projections.front(), count->type))
+            return reject("remove_prefix requires the view's size type (STDMODEL-029)");
+        library_models.insert(call.family);
+        auto updated = library_call({call.family, Op::SuffixView}, type, qualified,
+                                    {read_root(state, *view, statement), std::move(*count)}, type, statement);
+        // The view advances. The caller's storage is unchanged. Record a
+        // new version so no earlier element place can be used at this index.
+        const auto version = next_version++;
+        state[*view].version = version;
+        auto body = lower_statements(next, state, depth + 1);
+        if (!body)
+            return std::nullopt;
+        return bind(version, place_of(state, *view), std::move(updated), std::move(*body), statement, type);
+    }
     const std::optional<std::size_t> root = owning_root(call.object, state);
     if (!root) {
         return reject("'" + qualified +
