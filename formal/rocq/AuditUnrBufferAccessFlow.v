@@ -1,0 +1,15 @@
+From CppL Require NativeUnrBufferAccessFlow.
+Print Assumptions NativeUnrBufferAccessFlow.open_bind
+  NativeUnrBufferAccessFlow.scoped_bind
+  NativeUnrBufferAccessFlow.control_done
+  NativeUnrBufferAccessFlow.then_flow
+  NativeUnrBufferAccessFlow.throw_flow
+  NativeUnrBufferAccessFlow.handler_flow
+  NativeUnrBufferAccessFlow.try_flow
+  NativeUnrBufferAccessFlow.finish_flow
+  NativeUnrBufferAccessFlow.returned_result
+  NativeUnrBufferAccessFlow.body_flow
+  NativeUnrBufferAccessFlow.run_groups_flow
+  NativeUnrBufferAccessFlow.selected_groups
+  NativeUnrBufferAccessFlow.switch_flow
+  NativeUnrBufferAccessFlow.loop_flow.
