@@ -1,0 +1,13 @@
+From CppL Require NativeUnrTableCallbacks.
+Print Assumptions NativeUnrTableCallbacks.comparator_of
+  NativeUnrTableCallbacks.keep_keys
+  NativeUnrTableCallbacks.key_at_rank
+  NativeUnrTableCallbacks.both_operands
+  NativeUnrTableCallbacks.comparator_runs
+  NativeUnrTableCallbacks.preparing_call
+  NativeUnrTableCallbacks.deliver_reply
+  NativeUnrTableCallbacks.drawn_comparison
+  NativeUnrTableCallbacks.all_comparisons
+  NativeUnrTableCallbacks.replay_comparison
+  NativeUnrTableCallbacks.compare_here
+  NativeUnrTableCallbacks.opens_compare.
