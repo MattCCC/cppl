@@ -31,6 +31,7 @@
 #include "resource_statement.hpp"
 #include "signature.hpp"
 #include "stated_commas.hpp"
+#include "static_storage.hpp"
 #include "symbol_refusals.hpp"
 #include "symbols.hpp"
 #include "types.hpp"
@@ -924,9 +925,10 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                                                    collector.selected);
             if (!special)
                 special = detail::collection_type(written, 0, &definitions.scope, parameter, &parameter_scope);
-            Type parameter_type =
-                special ? std::move(*special)
-                        : convert_type(written, 0, ReferenceModel::Referent, &definitions.scope, lifetime);
+            const auto entry = detail::entry_type(written, executable || projected_expression);
+            Type parameter_type = special
+                                      ? std::move(*special)
+                                      : convert_type(entry, 0, ReferenceModel::Referent, &definitions.scope, lifetime);
             attach_refinements(parameter_type, parameter, detail::value_refinements(parameter, definitions.scope));
             function.parameters.push_back(
                 Parameter{detail::bridge::parameter_spelling(parameter), std::move(parameter_type), passing});

@@ -833,6 +833,16 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     std::optional<Local::Generation> borrows;
     std::optional<std::string> unreadable;
     Locals declaring = locals;
+    const auto fresh = [&]() -> std::optional<Expr> {
+        const auto version = next_version++;
+        declaring.push_back(Local{
+            .declaration = declaration, .version = version, .type = type, .referent = referent, .spelling = name});
+        declaring.back().unreadable = unreadable;
+        auto body = lower_declaration(declared, index + 1, next, declaring, depth);
+        if (!body)
+            return std::nullopt;
+        return unknown(declaring, declaring.size() - 1, std::move(*body), declaration);
+    };
     // A reference bound to a temporary extends the temporary's lifetime to
     // its own: it names a new object holding the initializer's value, which
     // nothing else names, so it is that object as a local is (C++
@@ -891,17 +901,8 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         // bound; a read through the reference is a read of it, and owes what
         // one owes (C++ [dcl.init.ref]).
         unreadable = unreadable_referent(declaring, declaring[*referent]);
-        if (!declaring[*referent].assigned || unreadable.has_value()) {
-            const std::uint32_t version = next_version++;
-            declaring.push_back(Local{
-                .declaration = declaration, .version = version, .type = type, .referent = referent, .spelling = name});
-            declaring.back().unreadable = unreadable;
-            std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
-            if (!body) {
-                return std::nullopt;
-            }
-            return unknown(declaring, declaring.size() - 1, std::move(*body), declaration);
-        }
+        if (!declaring[*referent].assigned || unreadable.has_value())
+            return fresh();
     }
     const bool listed = clang_getCursorKind(initializer) == CXCursor_InitListExpr;
     const bool empty_product =
@@ -910,12 +911,10 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     if (listed) {
         // `T x{}` is the zero of its type, which the list itself evaluates to.
         const std::vector<CXCursor> elements = children_of(initializer);
-        if (elements.size() > 1) {
+        if (elements.size() > 1)
             return reject("the initializer of '" + name + "' is not a single modeled value");
-        }
-        if (elements.size() == 1) {
+        if (elements.size() == 1)
             initializer = elements[0];
-        }
     }
     std::vector<std::size_t> invalidated;
     std::optional<Expr> evaluated;
@@ -924,6 +923,9 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         evaluated->type = type;
         evaluated->location = bridge::presumed_location(clang_getCursorLocation(declaration));
         evaluated->node = Aggregate{};
+    } else if (!reference && executable_state && !runs_unsafe && type.refinements.empty() &&
+               volatile_sample(initializer, written, parameters)) {
+        return fresh();
     } else {
         evaluated = evaluate(initializer, declaring, invalidated);
     }

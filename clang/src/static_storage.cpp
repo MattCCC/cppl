@@ -5,13 +5,48 @@
 #include "places.hpp"
 #include "types.hpp"
 
+#include <algorithm>
 #include <clang-c/Index.h>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace cppl::clangbridge::detail {
 
 using bridge::take;
+
+namespace {
+
+std::optional<CXType> volatile_input(CXType written) {
+    const auto reference = clang_getCanonicalType(written);
+    if (reference.kind != CXType_LValueReference)
+        return std::nullopt;
+    const auto type = clang_getCanonicalType(clang_getPointeeType(reference));
+    if (!clang_isConstQualifiedType(type) || !clang_isVolatileQualifiedType(type) || type.kind <= CXType_Bool ||
+        type.kind > CXType_Int128)
+        return std::nullopt;
+    return clang_getUnqualifiedType(type);
+}
+
+} // namespace
+
+CXType entry_type(CXType written, bool verified) {
+    return verified ? volatile_input(written).value_or(written) : written;
+}
+
+// Only the lvalue-to-rvalue conversion of the actual parameter, with
+// no intervening call, qualification change through a cast, arithmetic
+// conversion, or use of a captured name. Clang controls the runtime load.
+bool volatile_sample(CXCursor initializer, CXType destination, const std::vector<CXCursor>& parameters) {
+    const auto read = bridge::strip_parens(initializer);
+    if (clang_getCursorKind(read) != CXCursor_DeclRefExpr)
+        return false;
+    const auto input = clang_getCursorReferenced(read);
+    const auto value = volatile_input(clang_getCursorType(input));
+    return value && clang_isVolatileQualifiedType(clang_getCanonicalType(clang_getCursorType(read))) &&
+           clang_equalTypes(*value, clang_getUnqualifiedType(clang_getCanonicalType(destination))) &&
+           std::ranges::any_of(parameters, [&](CXCursor p) { return clang_equalCursors(p, input) != 0; });
+}
 
 // A local of static storage a verified body may declare is a constant C++
 // initializes before anything reads it: its initializer is one C++ checks to
@@ -64,6 +99,9 @@ std::optional<std::string> shared_storage_refusal(CXCursor variable) {
 }
 
 std::optional<std::string> hidden_effect_in(CXCursor body, unsigned depth) {
+    if (clang_getCursorKind(body) == CXCursor_DeclRefExpr &&
+        volatile_input(clang_getCursorType(clang_getCursorReferenced(body))))
+        return "it observes volatile storage (SPEC.md PURE-002, COVERAGE-048)";
     if (clang_getCursorKind(body) == CXCursor_CXXNewExpr || clang_getCursorKind(body) == CXCursor_CXXDeleteExpr)
         return "it changes an object lifetime through new or delete (SPEC.md PURE-002)";
     if (clang_getCursorKind(body) == CXCursor_GCCAsmStmt)
