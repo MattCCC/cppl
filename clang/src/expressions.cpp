@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "array_addresses.hpp"
 #include "base_upcasts.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
@@ -52,10 +53,7 @@
 #include <variant>
 #include <vector>
 
-// The lowering of an expression of a verified body or a clause into the term it
-// denotes (SPEC.md 12.8): every form this implementation models is read here,
-// through the one read of tracked storage, and every other is refused naming
-// what the author wrote.
+// Expressions in bodies and clauses share the same storage reads (SPEC.md 12.8).
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -105,6 +103,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     const auto strip = bridge::strip_parens;
     if (const auto same = bridge::type_identity_comparison(cursor))
         return boolean_literal(*same, cursor);
+    if (auto observation = local_address_observation(cursor, locals))
+        return std::move(*observation);
     if (auto comparison = owner_null_test(cursor, locals))
         return std::move(*comparison);
     if (kind == CXCursor_BinaryOperator && (clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_EQ ||

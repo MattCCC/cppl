@@ -3852,11 +3852,23 @@ direct local addresses and copies of them in straight-line scalar blocks.
 The address must name a live initialized automatic integer or boolean of
 the exact unqualified type. Qualification may add const. Each handle is
 fixed at initialization. Its only uses are a direct dereference or the
-initializer of another such handle. The scan excludes calls, volatile
+initializer of another such handle. For scalars the scan excludes calls, volatile
 accesses, pointer arithmetic, rebinding, escaping handles and lifetime
 replacement. The bridge resolves each dereference to the original local
 place before reading or writing its current version. These bindings
 convey no allocation ownership or capability to another function.
+
+For CONSTRUCT-012, CONSTRUCT-023 and DEFINEDBEHAVIOR-006 through
+DEFINEDBEHAVIOR-008 the bridge also tracks a fixed pointer into a local
+constant array of at most 256 const integers or booleans. It matches the
+element type exactly and bounds each nonnegative literal offset before
+addition. Formation permits the one-past position. Dereference requires
+an initialized element strictly inside the same live array. The binding
+retains the place of element zero and the declaration supplies the initial
+offset. The scan excludes rebinding, escape and calls. Equality of direct
+addresses of initialized automatic scalars and array elements uses Clang
+declaration identity and the element index. Ordering and signed distance
+require a common object. Distance counts elements.
 
 For CONTRACTCOMP-012 and EDGECASE-005 an ordinary verified free function
 may directly return its sole const lvalue reference parameter of integer

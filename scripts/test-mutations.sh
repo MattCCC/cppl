@@ -2405,6 +2405,12 @@ return-reference-value	clang/src/call_objects.cpp	!clang_equalTypes(clang_getUnq
 return-reference-slot	clang/src/call_objects.cpp	if (!slot || !locals[*slot].assigned || locals[*slot].external || locals[*slot].is_deref() ||	if (!slot || locals[*slot].external || locals[*slot].is_deref() ||	^negative_reference_results$
 return-reference-follow	clang/src/call_objects.cpp	return slot;	return std::nullopt;	^e2e_reference_results$
 return-reference-template	clang/src/bridge.cpp	const bool executable = std::ranges::contains(request.selection.verified_offsets, function.analysis_offset);	const bool executable = std::ranges::contains(request.selection.verified_offsets, physical_offset(cursor));	^e2e_verified_templates$
+array-address-formation	clang/src/scalar_lifetimes.cpp	from->index > *extent	from->index >= *extent	^e2e_reference_results$
+array-address-step	clang/src/scalar_lifetimes.cpp	base->index + step->index	step->index	^e2e_reference_results$
+array-address-wrap	clang/src/scalar_lifetimes.cpp	if (!step || step->index > kMaxTrackedLeaves)	if (!step)	^negative_verified_storage$
+array-address-provenance	clang/src/scalar_lifetimes.cpp	if (!same)	if (false && !same)	^negative_verified_storage$
+array-address-distance	clang/src/scalar_lifetimes.cpp	static_cast<std::int64_t>(a->index) - static_cast<std::int64_t>(b->index)	static_cast<std::int64_t>(b->index) - static_cast<std::int64_t>(a->index)	^e2e_reference_results$
+array-address-origin	clang/src/scalar_lifetimes.cpp	const bool same = clang_equalCursors(a->declaration, b->declaration);	const bool same = true;	^negative_verified_storage$
 constructor-parameter-byte	clang/src/constructors.cpp	clang_Type_getSizeOf(designated) > 1 &&	clang_Type_getSizeOf(designated) > 0 &&	^negative_constructors$
 constructor-parameter-unsafe	clang/src/constructed_objects.cpp	if (writes_read_only_parameter(unsafe_effects, constructor)) {	if (false) {	^negative_constructors$
 conditional-member-chosen	clang/src/aggregate_values.cpp	member_at(std::move(choice.operands[1]), path);	member_at(choice.operands[2], path);	^negative_constructors$
