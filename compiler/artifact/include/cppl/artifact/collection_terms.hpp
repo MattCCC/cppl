@@ -55,6 +55,10 @@ struct TermOperand {
 // The sequence of the elements of `segments`, in order.
 [[nodiscard]] std::expected<SchemaNode, std::string> sequence_term(SchemaNode element,
                                                                    std::vector<SchemaNode> segments);
+// COLLTERM-005. Instantiate the sole segment of a term built in this
+// scope, under its guard at scope.guards. The reader checks the result.
+[[nodiscard]] std::expected<SchemaNode, std::string> read_single_segment(const SchemaNode& term,
+                                                                         const SchemaNode& index, TermScope scope);
 // The set of the values of type `element` at which `predicate` holds.
 [[nodiscard]] SchemaNode set_term(const SchemaNode& element, SchemaNode predicate);
 // The map that holds `body` at each key at which `domain` holds. `body` is

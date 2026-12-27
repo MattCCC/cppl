@@ -1,5 +1,5 @@
 // SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-025 to SCHEMA-031,
-// SCHEMA-066 through SCHEMA-068, SCHEMA-070 to SCHEMA-073.
+// SCHEMA-066 through SCHEMA-068, SCHEMA-070 to SCHEMA-073, COLLTERM-004.
 // This reduction consumes typed slots, never source names, solver results
 // or a producer's account of which arguments happened to be equal.
 #include "cppl/artifact/evidence.hpp"
@@ -8,6 +8,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/source/digest.hpp"
+#include "evidence_collection_terms.hpp"
 #include "evidence_definitions.hpp"
 #include "evidence_quantifiers.hpp"
 #include "evidence_schema_reader.hpp"
@@ -60,6 +61,7 @@ struct Substitution {
     std::map<std::size_t, N> values;
     std::map<std::size_t, N> levels;
     std::size_t fuel{kNodes * 4};
+    std::map<std::size_t, N> lengths{};
 
     N universe(const N& sort) const {
         if (sort.parts.empty())
@@ -143,6 +145,13 @@ struct Substitution {
     N rewrite(const N& n, Frame frame, std::size_t bound, std::size_t depth) {
         require(fuel != 0 && depth <= 2 * kDepth && frame.target + bound <= kSlots, "typed substitution budget");
         --fuel;
+        // COLLTERM-004. In a Law instance a size only observes the
+        // lengths of the checked argument. Move those lengths under
+        // local binders just as the complete argument would move.
+        if (frame.terms == &values && shape(n, "size", 1) && slot(n.parts[0], "ref", frame.source)) {
+            if (const auto it = lengths.find(n.parts[0].slot); it != lengths.end())
+                return rewrite(it->second, {frame.target, frame.target, frame.target + bound, nullptr}, 0, depth + 1);
+        }
         if (frame.terms == &values && n.tag == "ref" && levels.contains(n.slot)) {
             const auto& level = levels.at(n.slot);
             return level.parts.empty() ? N{"numeral", level.slot} : N{"ref", level.parts[0].slot};
@@ -375,6 +384,9 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
     const auto& formals = prior[0].parts;
     const auto& actuals = law.parts[0].parts;
     auto substitution = arguments(formals, actuals, edge, 1);
+    for (const auto& [index, value] : substitution.values)
+        if (detail::is_sequence_term(value))
+            substitution.lengths.emplace(index, detail::sequence_total(value));
     detail::TypedDefinitions conversions;
     const auto apply = [&](const N& term) {
         auto value = substitution.apply(term);

@@ -117,6 +117,8 @@ struct Encode {
     // observes there is the collection term it denotes.
     artifact::SchemaNode expr(const Node& n, const artifact::SchemaNode& expected);
     artifact::SchemaNode collection_value(const artifact::SchemaNode& value, const Node& n) const;
+    artifact::SchemaNode segment_read(const artifact::SchemaNode& value, const artifact::SchemaNode& at,
+                                      std::size_t guard, const Node& n) const;
 
     // SCHEMA-085 (math_constructions.cpp).
     std::optional<artifact::SchemaNode> function(const artifact::SchemaNode& f) const;

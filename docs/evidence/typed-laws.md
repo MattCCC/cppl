@@ -196,6 +196,26 @@ chain in reverse order, a cycle with no initial fact and reads that
 name another sequence. This step belongs to the replay driver and
 remains part of the correspondence boundary.
 
+## Specializing sequence arguments
+
+When comparing two concatenations, the encoder uses the collection term
+builder for a single segment made by composing `update`, `reverse` and
+`transform` on a parameter. Under the segment bound it substitutes the
+local index into the read function (COLLTERM-005). The reader checks the
+resulting statement against the specialized Law, including the guards of
+both arms. A comparison requiring additional read guards keeps its case
+expansion.
+
+After checking the actual arguments, `instantiate` computes the total of
+each sequence term's segment lengths once. For a direct `size` observation
+it substitutes that expression under the same binders, leaving element
+observations to the ordinary computation rules. This uses COLLTERM-004
+without copying a segment body for every occurrence of its length.
+`CollectionTerms.seq_of_length` and `read_single` establish the two
+model rules. The correspondence of native substitution remains as in
+`docs/TRUST.md`. The sequence algebra clients and
+`construction-segment-*` mutations check index, guard, order and length.
+
 ## Finite domains and map equality
 
 For CXXTYPE-015, `CollectionTerms.covered_reads` expresses coverage by

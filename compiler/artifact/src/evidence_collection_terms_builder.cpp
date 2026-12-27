@@ -1,4 +1,4 @@
-// SPEC: COLLTERM-001, COLLTERM-002, COLLTERM-003 (RFC 0068), SCHEMA-076.
+// SPEC: COLLTERM-001, COLLTERM-002, COLLTERM-003, COLLTERM-005 (RFC 0068), SCHEMA-076.
 // The encoder of collection terms: the three forms as a writer builds them
 // and the term each construction of SCHEMA-085 denotes. A construction is
 // never a rule of its own: it is written as a term and the reader computes
@@ -302,6 +302,15 @@ std::expected<SchemaNode, std::string> sequence_segment(const SchemaNode& length
 
 std::expected<SchemaNode, std::string> sequence_term(SchemaNode element, std::vector<SchemaNode> segments) {
     return built([&] { return sequence_of(element, std::move(segments)); });
+}
+
+std::expected<SchemaNode, std::string> read_single_segment(const SchemaNode& term, const SchemaNode& index,
+                                                           TermScope scope) {
+    return built([&] {
+        const auto parts = detail::term_segments(term);
+        require(parts.size() == 1, "expected exactly one sequence segment");
+        return detail::rebase(*parts.front().body, scope.binders, scope.binders, &index);
+    });
 }
 
 SchemaNode set_term(const SchemaNode& element, SchemaNode predicate) {

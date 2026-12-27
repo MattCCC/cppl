@@ -204,6 +204,22 @@ CPPL_TEST(a_read_of_one_segment_is_its_read_function_at_the_index) {
     CPPL_CHECK(reversed && *reversed == imp(below, eq(choice(lt(mirror, size(s)), at(s, mirror), at(s, i)), x)));
 }
 
+// COLLTERM-005. The comparison already supplies a bound for the
+// segment. Only the mirrored arm opens another one.
+CPPL_TEST(a_composed_segment_preserves_the_outer_and_mirrored_read_guards) {
+    const N s = ref(1), i = ref(3), j = ref(4), x = ref(5);
+    const a::TermScope scope{7, 2};
+    const auto write = built("update", {{s, elements}, {j, natural}, {x, rigid}}, scope);
+    const auto mirrored = built("reverse", {{write, elements}}, scope);
+    const auto observed = a::read_single_segment(mirrored, i, scope);
+    const auto k = less(size(s), add(i, lit(1)));
+    const auto first = choice(eq(k, j), x, read(s, k, 3));
+    const auto fallback = choice(eq(i, j), x, read(s, i, 2));
+    CPPL_CHECK(observed && *observed == choice(lt(k, size(s)), first, fallback));
+    CPPL_CHECK(!a::read_single_segment(concat(2), i, scope));
+    CPPL_CHECK(!a::read_single_segment(sequence_of(rigid, {}), i, scope));
+}
+
 // COLLTERM-006. An atomic proposition about a read of two segments holds
 // in each case of the index: below the first length it is about the first
 // segment and beyond it about the second, at the index less that length.

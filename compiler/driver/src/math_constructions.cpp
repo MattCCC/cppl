@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-085, SCHEMA-076, SCHEMA-030, SCHEMA-086, CXXTYPE-016, COLLECTION-001 to COLLECTION-004
+// SPEC: SCHEMA-085, SCHEMA-076, SCHEMA-030, SCHEMA-086, CXXTYPE-016, COLLECTION-001 to COLLECTION-004, COLLTERM-005
 // Collection constructions in typed Laws. An observed construction never
 // reaches a statement: each observation of it becomes its meaning over
 // observations of its operands, so the reader checks only nodes it already
@@ -564,25 +564,20 @@ N Encode::lift(N p, std::size_t base, const Node& n, bool segments) const {
     };
     const auto& witness = original.parts[2];
     if (tag == "concat") {
-        // COLLTERM-005, SCHEMA-067. Below a segment's own bound, read
-        // a single segment just as substitution of its value does. Keep
-        // the original index for the fallback and the local guard for
-        // the mirrored read. A nested construction still owes its cases.
+        // COLLTERM-005, SCHEMA-067. Length-preserving operations on a
+        // parameter still denote one segment. Its index is bound after
+        // the comparison variable. The segment guard is the last guard
+        // opened by this case. Retain the general expansion when a
+        // dependent read needs more guards or introduces its own.
         const auto segment = [&](std::size_t depth, const N& operand, const N& at, N within) {
-            if (segments && (operand.tag == "reverse" || operand.tag == "update") && operand.parts[0].tag == "ref") {
-                const auto& source = operand.parts[0];
-                check(base + depth < kGuards, n, "more than 32 guards are in scope of one read (SCHEMA-076)");
-                const auto otherwise = read(source, at, std::move(within));
-                if (operand.tag == "update")
-                    return N{
-                        "choice",
-                        0,
-                        {binary("eq", at, operand.parts[1]), shifted(operand.parts[2], base + depth, 1, n), otherwise}};
-                auto mirror = binary("natSub", size_of(source, n), binary("add", at, N{"nat_lit", 1}));
-                auto inside = binary("lt", mirror, size_of(source, n));
-                auto first = read(source, shifted(std::move(mirror), base + depth, 1, n), guard_witness(base + depth));
-                return N{"choice", 0, {std::move(inside), std::move(first), otherwise}};
-            }
+            if (!segments || slots.size() + 1 >= kBinders || within.slot + 1 != base + depth)
+                return read(operand, at, std::move(within));
+            const auto* source = &operand;
+            while (source->tag == "reverse" || source->tag == "update" || source->tag == "transform")
+                source = &source->parts[0];
+            if (source != &operand && source->tag == "ref" && guarded_below(operand) <= within.slot &&
+                guarded_below(at) <= within.slot && !reads_construction(operand))
+                return segment_read(operand, at, within.slot, n);
             return read(operand, at, std::move(within));
         };
         const auto length = [&](std::size_t by) {
