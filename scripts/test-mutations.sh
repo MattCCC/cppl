@@ -799,6 +799,11 @@ container-element-generation	clang/src/storage_reads.cpp	root.version == generat
 container-result-refinement	clang/src/sequence_statements.cpp	if (!element_type.refinements.empty())	if (false)	^negative_containers$
 container-size-decltype	clang/src/refinements.cpp	clang_getCursorKind(children.front()) == CXCursor_UnaryExpr	true	^negative_containers$
 container-assignment-alias	clang/src/sequence_statements.cpp	if (may_alias(state[*root], state[*source])) {	if (false) {	^negative_containers$
+sequence-push-generation	clang/src/sequence_statements.cpp	previous && previous->version == state[*root].version	previous.has_value()	^negative_containers$
+sequence-push-position	clang/src/sequence_statements.cpp	const auto position = previous->count;	const auto position = previous->count + 1u;	^e2e_containers$
+sequence-push-clear	clang/src/sequence_statements.cpp	Local::Sequence::Length{owner.version, 0}	Local::Sequence::Length{owner.version, 1}	^e2e_containers$
+sequence-push-value	clang/src/sequence_statements.cpp	argument.node = PlaceRef{pushed_version, anonymous_place("element pushed into " + name)};	argument.node = IntLiteral{0};	^e2e_containers$
+sequence-push-bound	clang/src/sequence_statements.cpp	bound.node = ElementBound{element.extent, {element.index_value.front(), std::move(*body)}};	bound = std::move(*body);	^e2e_containers$
 container-string-fill-evaluated	clang/src/sequence_statements.cpp	if (count == 2) {	if (count == 2 && family != K::String) {	^negative_containers$
 container-view-grant	compiler/obligations/src/contracts_evaluation.cpp	certified = std::holds_alternative<vir::PlaceRef>(container.node);	certified = true;	^negative_containers$
 container-temporary-data	clang/src/expressions.cpp	if (data->family == source::RepresentationKind::Span &&	if (false && data->family == source::RepresentationKind::Span &&	^negative_containers$

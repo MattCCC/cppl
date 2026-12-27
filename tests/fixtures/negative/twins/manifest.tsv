@@ -283,6 +283,7 @@ covered	record_operators.cpp	negative/record_operators.cpp	negative/operator_cal
 covered	library_order.cpp	negative/library_order.cpp	negative/library_members.sh	-	-
 covered	empty_dispatch.cpp	negative/empty_dispatch.cpp	negative/virtual_functions.sh	-	-
 covered	hidden_members.cpp	negative/hidden_members.cpp	negative/base_conversion.sh	-	-
+covered	pushed_elements.cpp	negative/pushed_elements.cpp	negative/containers.sh	-	-
 covered	bit_permutations.cpp	negative/bit_permutations.cpp	negative/standard_library.sh	-	-
 covered	entry_aliases.cpp	negative/entry_aliases.cpp	negative/entry_values.sh	-	-
 covered	lambda_updates.cpp	negative/lambda_updates.cpp	negative/lambdas.sh	-	-
