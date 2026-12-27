@@ -1,0 +1,6 @@
+From CppL Require NativeUnrBufferAccessPayloadLaunch.
+Print Assumptions NativeUnrBufferAccessPayloadLaunch.placed_goal
+  NativeUnrBufferAccessPayloadLaunch.peek_clock
+  NativeUnrBufferAccessPayloadLaunch.bind_public
+  NativeUnrBufferAccessPayloadLaunch.public_placement
+  NativeUnrBufferAccessPayloadLaunch.input_start.

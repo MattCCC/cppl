@@ -1,2 +1,4 @@
 From CppL Require NativeUnrBufferAccessPayloadDescent.
+Print Assumptions NativeUnrBufferAccessPayloadDescent.prior_descent.
+Print Assumptions NativeUnrBufferAccessPayloadDescent.stays_input.
 Print Assumptions NativeUnrBufferAccessPayloadDescent.stays_descent.
