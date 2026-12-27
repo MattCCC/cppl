@@ -21,7 +21,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAccessLocals NativeUnrBufferAccessVisit NativeUnrBufferAccessDispatch
   NativeUnrBufferAccessDefaults NativeUnrBufferAccessEntry NativeUnrBufferAccessFieldCalls
   NativeUnrBufferAccessApplications NativeUnrBufferAccessTest NativeUnrBufferAccessSyntax NativeUnrBufferAccessTargets
-  NativeUnrBufferAccessContext NativeUnrBufferAccessLaunch NativeUnrBufferAccessLambda NativeUnrBufferAccessRoles NativeUnrBufferAccessSpecial NativeUnrBufferAccessMaps NativeUnrBufferAccessNamed NativeUnrBufferAccessVectorEntry.
+  NativeUnrBufferAccessContext NativeUnrBufferAccessLaunch NativeUnrBufferAccessLambda NativeUnrBufferAccessRoles NativeUnrBufferAccessSpecial NativeUnrBufferAccessMaps NativeUnrBufferAccessNamed NativeUnrBufferAccessVectorEntry NativeUnrBufferAccessPayloadParent.
 From CppL Require NativeUnrOrder NativeUnrLibrary NativeUnrSource NativeUnrRun NativeCxxLogic NativeUnrBufferWholeUses NativeUnrMarksSurvey NativeUnrBufferAccessArithmetic
   NativeUnrBufferUpdateDeclaration NativeUnrBufferOperandOrigin NativeUnrCalls NativeUnrArgumentPositions NativeUnrBufferFuel NativeUnrRunWithin NativeUnrBufferSwap NativeCxxCallPoints.
 Import ListNotations.
@@ -71,8 +71,32 @@ Local Abbreviation state_ok := (matches z path i a).
 Local Abbreviation comparative := (comparisons i a n).
 
 Local Abbreviation actual := (observed z path i a n).
+(* For the recursive proof checker only, retain the input reference
+   established at the actual Invoke. All other bodies can still be
+   entered using only their ordinary parameter permissions. *)
+Definition invoked_body m j f :=
+  forall s kind ls, fn_body f = Some s -> declared_kind f = Some kind ->
+    W.statement (scope_of f) s = true -> walk (scope_of f) (fn_names j f) s = true ->
+    named (scope_of f) ls -> state_ok (fn_names j f) ls ->
+    (j = 321%positive -> input_reference i ls "proof") ->
+    bound_result i a m (Text.body_in kernel_names kernel_global kernel_layout
+      kernel_tables marks (scope_of f) kind s ls) (kind_result i a kind).
+
 Definition shorter_bodies := forall m, m < n -> forall j f, kernel_function j = Some f ->
-  named_body z path i a m j f.
+  invoked_body m j f.
+
+Lemma named_invocation : forall m j f, named_body z path i a m j f -> invoked_body m j f.
+Proof.
+  intros * Run s kind ls Source Kind Valid Use Params State _.
+  exact (Run s kind ls Source Kind Valid Use Params State).
+Qed.
+
+Lemma ordinary_invocation : forall m j f, invoked_body m j f ->
+  j <> 321%positive -> named_body z path i a m j f.
+Proof.
+  intros * Run Other s kind ls Source Kind Valid Use Params State.
+  apply (Run s kind ls Source Kind Valid Use Params State). contradiction.
+Qed.
 
 Lemma passing_arguments : forall ns sc env k g es,
   state_ok ns env -> kernel_function k = Some g -> W.transfers sc k es = false ->
@@ -98,7 +122,7 @@ Proof.
   intros m Less rs Values Targets. unfold W.transfers in Ordinary.
   apply orb_false_iff in Ordinary as [Index _].
   destruct (ordinary_indices k (proj2 (negb_true_iff _) Index)) as [X Y].
-  exact (free_names z path i a m k g rs Called X Y Free Values Targets (Resume _ Less _ _ Called)).
+  exact (free_names z path i a m k g rs Called X Y Free Values Targets (ordinary_invocation m k g (Resume m Less k g Called) Y)).
 Qed.
 
 Theorem invoke_shared : forall ns j f env k es, shorter_bodies ->
@@ -111,15 +135,15 @@ Theorem invoke_shared : forall ns j f env k es, shorter_bodies ->
 Proof.
   intros * Resume Found Here State Env Check Transfer Pass Each.
   unfold passing_at in Pass. rewrite Transfer in Pass.
-  eapply transfer_shared; [exact Found|exact Here|exact Env|exact (shared_rights z path i a _ _ State Pass)|
+  eapply transfer_identified; [exact Found|exact Here|exact Env|exact (shared_rights z path i a _ _ State Pass)|
     exact Check|exact Transfer| |].
   - intros e InE Plain. exact (observed_result z path i a n _ _ _ _ (Each e InE Plain)).
-  - cbn [W.expression] in Check. rewrite Transfer in Check. apply andb_prop in Check as [Plan _].
-    unfold W.passing in Plan. destruct (W.plan k) as [[code slots]|] eqn:Selected; [|discriminate].
-    intros m Less g s kind ls Called Free Source Kind Checked Names Bound Shared.
+  - intros code slots args Selected Len ret K st G sigma Try.
+    intros m Less g s kind ls Called Free Source Kind Checked Names Bound Shared Actual.
     apply (Resume _ Less _ _ Called s kind ls Source Kind Checked
       (function_demands _ _ _ Called Source) Names).
-    exact (planned_environment z path i a k g ls code slots Selected Free Names Bound Shared).
+    + exact (planned_environment z path i a k g ls code slots Selected Free Names Bound Shared).
+    + intros ->. exact (proof_parent (track:=Via path) i a z n _ _ _ _ _ _ _ _ _ _ Selected Len Try Called Actual).
 Qed.
 
 Lemma observed_object : forall ns sc env k (through : bool) obj, state_ok ns env ->
@@ -150,7 +174,7 @@ Proof.
   intros * Resume Found Here State Check Use Get Each.
   pose proof (captured_entry _ _ _ Found Here) as Form. cbn [expected_form] in Form.
   destruct (kernel_function k) as [g|] eqn:Called; [|discriminate Form].
-  apply andb_prop in Form as [_ Method].
+  apply andb_prop in Form as [Number Method].
   apply negb_true_iff, orb_false_iff in Method as [Member _].
   apply andb_prop in Check as [Test Plain]. apply andb_prop in Use as [Both Pass].
   apply andb_prop in Both as [No Want]. apply negb_true_iff in No.
@@ -158,6 +182,6 @@ Proof.
   eapply method_application; [exact Found|exact Here|exact Called|
     exact (observed_object _ _ _ _ _ _ State (Get Test) Want)|exact Supply|].
   intros m Less p Read Right. exact (method_names z path i a m _ _ _ Called Member Right
-    (Resume m Less k g Called)).
+    (ordinary_invocation m k g (Resume m Less k g Called) (proj2 (ordinary_indices _ Number)))).
 Qed.
 End Invocations.

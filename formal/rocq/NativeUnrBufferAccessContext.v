@@ -156,6 +156,19 @@ Qed.
 
 (* This is the recursive entry contract. The call contributes a strict
    decrease, not a bound on the number of recursive calls. *)
+Definition shared_binding j :=
+  forall code slots args, W.plan j = Some (code,slots) -> List.length args = List.length slots ->
+    forall ret K s G sigma, NativeUnrBufferDistance.pending i a n G sigma
+      (Running (Invoke (variant (mk_limit marks) j code) args ret) K s) ->
+  forall m, m < n -> forall f stmt kind env,
+    kernel_function j = Some f -> fn_class f = "" ->
+    fn_body f = Some stmt -> kind_of kernel_names (scope_of f) (fn_return f) = Some kind ->
+    W.statement (scope_of f) stmt = true ->
+    named (scope_of f) env -> binds_names (map par_name (fn_params f)) [] env ->
+    preserved_names i a env -> ordinary_bindings i a slots (fn_params f) args env ->
+    bound_result i a m (Text.body_in kernel_names kernel_global kernel_layout
+      kernel_tables marks (scope_of f) kind stmt env) (kind_result i a kind).
+
 Definition shared_body j :=
   forall m, m < n -> forall f stmt kind env,
     kernel_function j = Some f -> fn_class f = "" ->
@@ -165,6 +178,33 @@ Definition shared_body j :=
     preserved_names i a env ->
     bound_result i a m (Text.body_in kernel_names kernel_global kernel_layout
       kernel_tables marks (scope_of f) kind stmt env) (kind_result i a kind).
+
+Theorem transfer_identified : forall j f env k es, kernel_function j = Some f ->
+  In (ECall (EFunction k) es) (function_expressions f) ->
+  locals z i a (scope_of f) env -> preserved_names i a env ->
+  W.expression (scope_of f) (ECall (EFunction k) es) = true ->
+  W.transfers (scope_of f) k es = true ->
+  (forall e, In e es -> W.expression (scope_of f) e = true ->
+    runs (evaluated (scope_of f) env e) gives) ->
+  shared_binding k -> runs (evaluated (scope_of f) env (ECall (EFunction k) es))
+    (call_result i a (ECall (EFunction k) es)).
+Proof.
+  intros * Found Here Env Names Check Transfer Child Body.
+  pose proof (shared_arguments _ _ _ _ Found Here Transfer) as Sites.
+  apply (bound_expression z i a n shared_name _ (at_shared es) _ _ _ _ Env Check Transfer).
+  - intros d e At Use. apply actual_preserved; [exact Names|exact At|].
+    exact (Child _ (nth_error_In _ _ At) Use).
+  - intros g code slots d p r G Plan At Arg.
+    destruct (Sites _ _ _ G Plan) as [Slots [Actual _]].
+    exact (target_from_position _ _ _ _ _ _ _ _ Slots Actual At Arg).
+  - intros code slots args Plan Len Supply ret K s H sigma Try.
+    intros m Less g stmt kind ls G Class S Kind Uses Params Bind Installed Bound.
+    rewrite (proj1 (call_kind _ _ _ _ _ es G Kind)).
+    apply (Body code slots args Plan Len ret K s H sigma Try m Less g stmt kind ls G Class S Kind Uses Params Bind).
+    + destruct (Sites _ _ _ G Plan) as [_ [_ Present]].
+      intros x Name. apply Installed; [exact Name|left; now apply Present].
+    + exact Bound.
+Qed.
 
 Theorem transfer_shared : forall j f env k es, kernel_function j = Some f ->
   In (ECall (EFunction k) es) (function_expressions f) ->
@@ -177,19 +217,8 @@ Theorem transfer_shared : forall j f env k es, kernel_function j = Some f ->
     (call_result i a (ECall (EFunction k) es)).
 Proof.
   intros * Found Here Env Names Check Transfer Child Body.
-  pose proof (shared_arguments _ _ _ _ Found Here Transfer) as Sites.
-  apply (selected_expression z i a n shared_name _ (at_shared es) _ _ _ _ Env Check Transfer).
-  - intros d e At Use. apply actual_preserved; [exact Names|exact At|].
-    exact (Child _ (nth_error_In _ _ At) Use).
-  - intros g code slots d p r G Plan At Arg.
-    destruct (Sites _ _ _ G Plan) as [Slots [Actual _]].
-    exact (target_from_position _ _ _ _ _ _ _ _ Slots Actual At Arg).
-  - intros m Less g stmt kind ls G Class S Kind Uses Params Bind Installed.
-    rewrite (proj1 (call_kind _ _ _ _ _ es G Kind)).
-    apply (Body m Less g stmt kind ls G Class S Kind Uses Params Bind).
-    cbn [W.expression] in Check. rewrite Transfer in Check. apply andb_prop in Check as [Pass _].
-    unfold W.passing in Pass. destruct (W.plan k) as [[code slots]|] eqn:Plan; [|discriminate].
-    destruct (Sites _ _ _ G eq_refl) as [_ [_ Present]].
-    intros x Name. apply Installed; [exact Name|left; now apply Present].
+  eapply transfer_identified; [exact Found|exact Here|exact Env|exact Names|exact Check|exact Transfer|exact Child|].
+  intros code slots args Plan Len ret K s H sigma Try m Less g stmt kind ls G Class S Kind Uses Params Bind Installed _.
+  exact (Body m Less g stmt kind ls G Class S Kind Uses Params Bind Installed).
 Qed.
 End Transfers.

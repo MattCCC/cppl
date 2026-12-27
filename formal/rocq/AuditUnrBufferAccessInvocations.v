@@ -1,5 +1,7 @@
 From CppL Require NativeUnrBufferAccessInvocations.
-Print Assumptions NativeUnrBufferAccessInvocations.passing_arguments
+Print Assumptions NativeUnrBufferAccessInvocations.named_invocation
+  NativeUnrBufferAccessInvocations.ordinary_invocation
+  NativeUnrBufferAccessInvocations.passing_arguments
   NativeUnrBufferAccessInvocations.invoke_free
   NativeUnrBufferAccessInvocations.invoke_shared
   NativeUnrBufferAccessInvocations.observed_object

@@ -123,8 +123,8 @@ Definition function_permissions n :=
 (* One induction on the distance to the selected client suffices.
    Calls from a lambda and from an initializer use the same smaller
    distance as calls from an ordinary function body. *)
-Theorem calls_induction : forall n,
-  (forall m, m < n -> support m -> function_permissions m) -> support n.
+Theorem invocation_induction : forall n,
+  (forall m, m < n -> support m -> forall j f, kernel_function j = Some f -> invoked_body z path i a m j f) -> support n.
 Proof.
   induction n as [n IH] using lt_wf_ind. intro Step.
   assert (Before : forall m, m < n -> support m).
@@ -135,5 +135,12 @@ Proof.
     exact (regular_body z path i a j f Found Linear NoMap s kind (block_names ps ns)
       (regular_lambda _ _ _ _ _ _ _ _ Found Place Walk Safe Ret) m (Before m Lt)
       ls (conj Known (conj State Functions))).
+Qed.
+
+Theorem calls_induction : forall n,
+  (forall m, m < n -> support m -> function_permissions m) -> support n.
+Proof.
+  intros n Step. apply invocation_induction.
+  intros m Lt Calls j f Found. apply named_invocation. exact (Step m Lt Calls j f Found).
 Qed.
 End Calls.

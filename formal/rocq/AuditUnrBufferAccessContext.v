@@ -5,4 +5,5 @@ Print Assumptions NativeUnrBufferAccessContext.shared_sites
   NativeUnrBufferAccessContext.public_preserved
   NativeUnrBufferAccessContext.actual_preserved
   NativeUnrBufferAccessContext.target_from_position
+  NativeUnrBufferAccessContext.transfer_identified
   NativeUnrBufferAccessContext.transfer_shared.

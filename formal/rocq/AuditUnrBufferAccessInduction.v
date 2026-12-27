@@ -5,4 +5,5 @@ Print Assumptions NativeUnrBufferAccessInduction.region_sequence
   NativeUnrBufferAccessInduction.entry_names
   NativeUnrBufferAccessInduction.ordinary_body
   NativeUnrBufferAccessInduction.initial_permissions
+  NativeUnrBufferAccessInduction.invocation_induction
   NativeUnrBufferAccessInduction.calls_induction.
