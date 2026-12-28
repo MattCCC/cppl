@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableCoefficients.
+Print Assumptions NativeUnrTableCoefficients.coefficient_rank
+  NativeUnrTableCoefficients.coefficient_entry
+  NativeUnrTableCoefficients.coefficient_written
+  NativeUnrTableCoefficients.held_addition
+  NativeUnrTableCoefficients.coefficient_site
+  NativeUnrTableCoefficients.combine_invoke
+  NativeUnrTableCoefficients.after_addition
+  NativeUnrTableCoefficients.combine_turn.
