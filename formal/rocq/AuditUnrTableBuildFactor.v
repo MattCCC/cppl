@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableBuildFactor.
+Print Assumptions NativeUnrTableBuildFactor.insert_factor.

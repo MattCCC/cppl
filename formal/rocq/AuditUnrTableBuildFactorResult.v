@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildFactorResult.
+Print Assumptions NativeUnrTableBuildFactorResult.join_terms
+  NativeUnrTableBuildFactorResult.factor_rejected
+  NativeUnrTableBuildFactorResult.factor_failed
+  NativeUnrTableBuildFactorResult.write_operand.

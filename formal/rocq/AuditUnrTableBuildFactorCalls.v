@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildFactorCalls.
+Print Assumptions NativeUnrTableBuildFactorCalls.single_write
+  NativeUnrTableBuildFactorCalls.exact_write
+  NativeUnrTableBuildFactorCalls.bounded_write.

@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableBuildFactorFlow.
+Print Assumptions NativeUnrTableBuildFactorFlow.chosen_operand
+  NativeUnrTableBuildFactorFlow.factor_before
+  NativeUnrTableBuildFactorFlow.finish_factor
+  NativeUnrTableBuildFactorFlow.store_at
+  NativeUnrTableBuildFactorFlow.single_stored
+  NativeUnrTableBuildFactorFlow.exact_stored
+  NativeUnrTableBuildFactorFlow.centered_stored.

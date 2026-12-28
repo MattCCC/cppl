@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableBuildRunFactor.
+Print Assumptions NativeUnrTableBuildRunFactor.local_tables
+  NativeUnrTableBuildRunFactor.run_factor.
