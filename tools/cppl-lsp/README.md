@@ -569,7 +569,7 @@ The server reports what `cppl-dev lint` reports of the document
 ([rules](../cppl-dev/README.md#rules)), from the compile it runs anyway: the
 rules are one library, `cppl_lint`, which `cppl-dev`, `cppl-mcp` and the server
 share, on every platform the server runs on. The compile is handed to it as the
-document `cppl check --cppl-json` writes (`driver::check_json`), so nothing is
+document `cppl check --json` writes (`driver::check_json`), so nothing is
 compiled a second time, and a stale compile's findings are dropped with its
 diagnostics.
 

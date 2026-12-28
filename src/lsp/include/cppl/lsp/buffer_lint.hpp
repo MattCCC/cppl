@@ -4,7 +4,7 @@
 // the server runs for it anyway (tools/cppl-lsp/README.md, "Lint findings").
 // The rules are the shared library's (cppl/devtools/lint.hpp), the ones
 // `cppl-dev lint` and `cppl-mcp` run. This hands them the compile as the
-// document `cppl check --cppl-json` writes (driver::check_json), and the text
+// document `cppl check --json` writes (driver::check_json), and the text
 // the editor holds, whose suppression comments count before it is saved.
 
 #include "cppl/devtools/lint.hpp"

@@ -22,8 +22,8 @@ struct CheckRequest {
     std::chrono::milliseconds timeout{std::chrono::minutes(5)};
 };
 
-// Runs `cppl check --cppl-json` on one source and, when it verifies,
-// `cppl trust-report --cppl-json` for its report: two compiles of a unit that
+// Runs `cppl check --json` on one source and, when it verifies,
+// `cppl trust-report --json` for its report: two compiles of a unit that
 // verifies, one of a unit that does not. A compile that writes no document
 // gives a unit with a `failure` or a `report_failure`, never an empty result.
 [[nodiscard]] Unit check_unit(const Compiler& compiler, const CheckRequest& request,

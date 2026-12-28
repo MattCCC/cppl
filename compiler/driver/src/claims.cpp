@@ -1,5 +1,6 @@
 #include "claims.hpp"
 
+#include "coverage.hpp"
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/artifact/portable.hpp"
 #include "cppl/driver/buffer_compile.hpp"
@@ -9,6 +10,7 @@
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/vir/module.hpp"
+#include "pipeline.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -212,6 +214,14 @@ std::vector<ClaimRecord> claims_of(const obligations::Program& program, const vi
 
     std::ranges::stable_sort(claims, {}, first_obligation);
     return claims;
+}
+
+void record_claims(const PipelineRequest& request, const obligations::Program& program, const vir::Module& module,
+                   const std::vector<obligations::ObligationResult>& results, PipelineOutcome& outcome) {
+    outcome.claims = claims_of(program, module, results, outcome.counters.closure);
+    if (request.record_coverage) {
+        outcome.coverage = coverage_of(program, module, results, outcome.counters.closure);
+    }
 }
 
 } // namespace cppl::driver::detail

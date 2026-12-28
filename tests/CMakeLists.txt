@@ -953,7 +953,7 @@ target_compile_definitions(lsp_fixtures_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
-# An editor's compile written as `cppl check --cppl-json` writes it, compared
+# An editor's compile written as `cppl check --json` writes it, compared
 # with the command run in the same process over the same fixtures.
 cppl_add_unit_test(unit_driver_check_json_test unit/driver_check_json_test.cpp)
 target_link_libraries(unit_driver_check_json_test PRIVATE cppl_driver cppl_json)
@@ -1012,6 +1012,14 @@ target_compile_definitions(lsp_verification_test PRIVATE
 cppl_add_unit_test(lsp_completion_test unit/lsp_completion_test.cpp)
 target_link_libraries(lsp_completion_test PRIVATE cppl_lsp)
 target_compile_definitions(lsp_completion_test PRIVATE
+    CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
+
+# Law coverage read off a real compile through compile_buffer, the model
+# `cppl check --coverage` prints and an editor reads.
+cppl_add_unit_test(unit_law_coverage_test unit/law_coverage_test.cpp)
+target_link_libraries(unit_law_coverage_test PRIVATE cppl_driver)
+target_compile_definitions(unit_law_coverage_test PRIVATE
+    CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
 cppl_add_unit_test(lsp_signature_help_test unit/lsp_signature_help_test.cpp)
@@ -1187,6 +1195,7 @@ cppl_add_script_test(e2e_invalid_law e2e/invalid_law.sh)
 # `cppl build`, `check`, `prove` and `explain`, and the counterexamples a
 # refused claim's diagnostics name (SPEC.md CEX-001, CEX-002).
 cppl_add_script_test(e2e_cli_commands e2e/cli_commands.sh)
+cppl_add_script_test(e2e_law_coverage e2e/law_coverage.sh)
 cppl_add_script_test(e2e_explain_proofs e2e/explain_proofs.sh)
 # `--help`, `-h` and `--version` of every installed tool.
 add_test(NAME e2e_cli_help
@@ -1959,7 +1968,8 @@ set(cppl_interop_units
     lsp_compile_commands_test lsp_fixtures_test unit_header_erasure_test
     unit_abi_snapshot_test unit_arithmetic_test unit_driver_languages_test unit_driver_options_test
     unit_driver_arguments_test unit_lexer_test unit_words_test unit_objective_cpp_recognition_test
-    unit_projection_test unit_trust_report_test)
+    unit_projection_test unit_trust_report_test
+    unit_law_coverage_test)
 add_custom_target(cppl_cpp_integration DEPENDS cppl cppl-vir cppl-recheck ${cppl_interop_units})
 set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
     e2e_objective_cpp_programs negative_interface_integrity negative_interface_fields

@@ -1,5 +1,5 @@
 // The `cppl-diagnostics-1` document of an editor's compile
-// (cppl::driver::check_json) is the one `cppl check --cppl-json` prints for the
+// (cppl::driver::check_json) is the one `cppl check --json` prints for the
 // same file: the same writer, over what the same pipeline recorded, with
 // nothing compiled again.
 
@@ -32,10 +32,10 @@ std::string read_fixture(const std::string& path) {
     return buffer.str();
 }
 
-// What `cppl check --cppl-json` prints for the fixture, run in this process.
+// What `cppl check --json` prints for the fixture, run in this process.
 std::string from_the_command(const std::string& path) {
     const std::vector<std::string> arguments{
-        "cppl",       "check",          "--cppl-json",
+        "cppl",       "check",          "--json",
         "-std=c++20", "-I" + kFixtures, std::string("--cppl-clang=") + CPPL_TEST_DEFAULT_CLANG,
         path};
     std::vector<const char*> argv;

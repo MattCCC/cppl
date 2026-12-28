@@ -32,7 +32,9 @@ Options:
   --cppl-version                      Print what CPPL's results are bound to, its version first.
   --cppl-clang=<path>                 Use this Clang driver.
   --cppl-trust-report                 Print what the results rest on, beside a compile.
-  --cppl-json                         Print JSON with check, prove, explain or trust-report.
+  --json                              Print JSON, after check, prove, explain or trust-report.
+  --coverage                          Print what each claim covers, after check. Elsewhere
+                                      it is Clang's own option.
   --cppl-profile=<name>               Hold the command to a memory safety profile:
                                       memory-safe or memory-safe-strict.
   --cppl-import-interface=<file>      Read another unit's verification interface.
@@ -63,11 +65,15 @@ the build: those that name an output are dropped, and those of CPPL that write
 a file are refused. Exits 0 only when everything is verified.
 
 Options:
-  --cppl-json   Print verdicts, goals and diagnostics as JSON.
+  --json        Print verdicts, goals and diagnostics as JSON.
+  --coverage    Print which claims reference, exercise and constrain each
+                enumerator, field and verified function; with --json, the
+                cppl-coverage-1 document instead of the diagnostics.
   -h, --help    Print this help. 'cppl --help' lists the other options.
 
-Example:
+Examples:
   cppl check -std=c++20 main.cpp
+  cppl check --coverage -std=c++20 main.cpp
 )";
 
 constexpr std::string_view kProve =
@@ -78,7 +84,7 @@ obligations beneath it, one line for each with its status and what it rests on,
 then a count. Exits 0 only when everything is verified.
 
 Options:
-  --cppl-json   Print verdicts, goals and diagnostics as JSON.
+  --json        Print verdicts, goals and diagnostics as JSON.
   -h, --help    Print this help. 'cppl --help' lists the other options.
 
 Example:
@@ -96,7 +102,7 @@ verified.
 Options:
   --cppl-obligation=<id>    Explain only this obligation, proven or not. Its
                             diagnostic names the id.
-  --cppl-json               Print structured goals and diagnostics on stdout.
+  --json                    Print structured goals and diagnostics on stdout.
   -h, --help                Print this help. 'cppl --help' lists the other options.
 
 Example:
@@ -112,7 +118,7 @@ and imported contracts it depends on, and every assumption by name. Prints no
 report, and fails, unless everything is verified.
 
 Options:
-  --cppl-json   Print the report as JSON, as --cppl-emit-trust-report writes it.
+  --json        Print the report as JSON, as --cppl-emit-trust-report writes it.
   -h, --help    Print this help. 'cppl --help' lists the other options.
 
 Example:
