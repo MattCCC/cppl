@@ -235,4 +235,11 @@ struct BufferCompileOutcome {
 // with `ok` left true, since the pipeline itself still ran to completion.
 [[nodiscard]] BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnostics::Engine& engine);
 
+// The `cppl-diagnostics-1` document `cppl check --cppl-json` prints for the same
+// compile (docs/DEVELOPER_GUIDE.md, "Reading verification results as JSON"):
+// what `compile_buffer` recorded in `outcome` and reported into `engine`,
+// written by the command's own writer, so a tool reads an editor's compile as
+// it reads the command's. Nothing is compiled again.
+[[nodiscard]] std::string check_json(const BufferCompileOutcome& outcome, const diagnostics::Engine& engine);
+
 } // namespace cppl::driver

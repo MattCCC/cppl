@@ -503,6 +503,13 @@ bool mentions(const std::vector<Diagnostic>& diagnostics, std::string_view part)
         diagnostics, [&](const Diagnostic& diagnostic) { return diagnostic.message.find(part) != std::string::npos; });
 }
 
+// Whether only the lint run's note of what it did not judge, which every C++L
+// document carries, is published.
+bool clean(const std::vector<Diagnostic>& diagnostics) {
+    return std::ranges::all_of(diagnostics,
+                               [](const Diagnostic& diagnostic) { return diagnostic.code == "cppl.lint.not-checked"; });
+}
+
 } // namespace
 
 CPPL_TEST(a_split_missing_arms_is_offered_them_and_taking_the_fix_makes_it_exhaustive) {
@@ -624,7 +631,7 @@ CPPL_TEST(a_nested_path_fix_avoids_the_parameter_and_the_outer_binder) {
     const std::string fixed = applied(item.text, actions.front().edits.front());
     CPPL_CHECK(fixed.find("unnamed(value2) => {") != std::string::npos);
     server.text_document_did_change({item.uri, 2}, {TextDocumentContentChangeEvent{std::nullopt, fixed}});
-    CPPL_CHECK(published.empty());
+    CPPL_CHECK(clean(published));
 }
 
 CPPL_TEST(an_arm_written_with_an_alias_is_not_offered_again) {

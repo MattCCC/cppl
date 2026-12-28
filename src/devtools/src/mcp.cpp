@@ -3,8 +3,10 @@
 #include "cppl/devtools/compiler.hpp"
 #include "cppl/devtools/files.hpp"
 #include "cppl/devtools/lint.hpp"
+#include "cppl/devtools/lint_check.hpp"
 #include "cppl/devtools/process.hpp"
 #include "cppl/devtools/report.hpp"
+#include "cppl/devtools/temporary_directory.hpp"
 #include "cppl/json/json.hpp"
 
 #include <algorithm>
@@ -333,7 +335,7 @@ Value McpServer::lint_source(const Value& arguments) const {
     // One source is linted, not the project: what only the whole project can
     // show, a Law nothing uses or a suppression that matches nothing, is not
     // judged here, and the reply names those rules.
-    const lint::Outcome outcome = lint::lint(units, config, workspace_, lint::read_source, lint::Scope::Sources);
+    const lint::Outcome outcome = lint::lint(units, config, workspace_, {.scope = lint::Scope::Sources});
     std::size_t left_out = 0;
     Value document = within_reply(lint::render_json(outcome, workspace_), left_out);
     // What is left without findings is the summary, whose claim statuses are
@@ -347,10 +349,8 @@ Value McpServer::lint_source(const Value& arguments) const {
         out.set("findings_left_out", static_cast<double>(left_out));
     }
     Value not_checked = Value::array();
-    for (const lint::Rule& rule : lint::rules()) {
-        if (rule.project) {
-            not_checked.push_back(std::string(rule.id));
-        }
+    for (const std::string& rule : outcome.not_checked) {
+        not_checked.push_back(rule);
     }
     out.set("not_checked", std::move(not_checked));
     out.set("scope", "this source alone, compiled with no option; the rules in not_checked are judged only over "

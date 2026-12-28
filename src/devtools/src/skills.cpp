@@ -2,6 +2,7 @@
 
 #include "cppl/devtools/files.hpp"
 #include "cppl/devtools/report.hpp"
+#include "cppl/devtools/temporary_directory.hpp"
 #include "cppl/json/json.hpp"
 #include "cppl/source/digest.hpp"
 

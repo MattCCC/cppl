@@ -1,5 +1,6 @@
 #include "explain.hpp"
 
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
@@ -212,6 +213,12 @@ bool unproven(const ObligationRecord& record) {
     // TRUSTED-001: acceptance as an assumption is not proof. Both text and
     // JSON should explain that assumption even without an explicit selection.
     return record.status != obligations::Status::Proven;
+}
+
+bool complete_results(const diagnostics::Engine& engine) {
+    return std::ranges::none_of(engine.diagnostics(), [](const diagnostics::Diagnostic& diagnostic) {
+        return diagnostic.severity == diagnostics::Severity::Error && !diagnostic.proof.has_value();
+    });
 }
 
 void Results::add(const std::vector<ObligationRecord>& unit, const std::vector<ClaimRecord>& stated) {
