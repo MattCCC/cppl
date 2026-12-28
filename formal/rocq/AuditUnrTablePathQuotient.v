@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTablePathQuotient.
+Print Assumptions NativeUnrTablePathQuotient.quotient_hit
+  NativeUnrTablePathQuotient.lookup_quotient
+  NativeUnrTablePathQuotient.render_quotient
+  NativeUnrTablePathQuotient.temporary_registration
+  NativeUnrTablePathQuotient.register_kept
+  NativeUnrTablePathQuotient.register_quotient
+  NativeUnrTablePathQuotient.division_walk
+  NativeUnrTablePathQuotient.recorded_quotient
+  NativeUnrTablePathQuotient.repeated_guard.

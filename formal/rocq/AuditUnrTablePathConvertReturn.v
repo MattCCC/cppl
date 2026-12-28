@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTablePathConvertReturn.
+Print Assumptions NativeUnrTablePathConvertReturn.source_suffix
+  NativeUnrTablePathConvertReturn.nested_turns
+  NativeUnrTablePathConvertReturn.index_clock
+  NativeUnrTablePathConvertReturn.suspended_unit
+  NativeUnrTablePathConvertReturn.conversion_raised
+  NativeUnrTablePathConvertReturn.type_exception
+  NativeUnrTablePathConvertReturn.index_present
+  NativeUnrTablePathConvertReturn.convert_visit
+  NativeUnrTablePathConvertReturn.conversion_walk.

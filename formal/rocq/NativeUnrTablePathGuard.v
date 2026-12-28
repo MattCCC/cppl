@@ -145,9 +145,59 @@ Definition division_exit i origin first own close k K a fuel :=
     NativeKernelLinear.level_at M a fuel /\
     (r = Normal (accepted VUnit) \/ exists err, r = Thrown err).
 
+(* A copy or duplicate exits before an insertion.  Record the actual
+   release assignment, including when a failed allocation unwinds. *)
+Definition division_released i origin first own close k K a fuel (post : NativeCxxLogic.heap -> Prop) :=
+  exists policy history sigma held M f r,
+    gate_end i origin first own close policy history sigma held k K M f r /\
+    NativeKernelLinear.level_at M a fuel /\
+    (r = Normal (accepted VUnit) \/ exists err, r = Thrown err) /\ post M.
+
+Lemma released_exit : forall i origin first own close k K a fuel post,
+  division_released i origin first own close k K a fuel post ->
+  division_exit i origin first own close k K a fuel.
+Proof.
+  intros * (u & es & sigma & h & M & f & r & Done & Level & Case & _).
+  exists u,es,sigma,h,M,f,r. exact (conj Done (conj Level Case)).
+Qed.
+
+Definition refunded a fuel original final :=
+  match fuel with
+  | 0 => final = original
+  | S r => exists body, took_level a original (S r) body /\
+       assign false body (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some final
+  end.
+
 (* The two copy failures, the map failure and the successful duplicate
    all release the same scope before returning to the selector. *)
-Lemma leave_guard : forall i origin first own close k K a fuel M policy history
+Lemma leave_guard_record : forall i origin first own close k K a fuel M policy history
+    sigma held c F L f old answer stamp,
+  let entry := (sigma,ends c F (State L f) old) in
+  let node := response_point (actual i) sigma own held c F old 0 in
+  NativeKernelLinear.level_at M a fuel -> (Z.of_nat (S fuel) < 4294967296)%Z ->
+  following first history node -> through_call i origin (table_reply i policy) history entry ->
+  client_at i node entry -> resumes i origin stamp close -> anchored stamp K ->
+  (answer = Normal (accepted VUnit) \/ exists err, answer = Thrown err) ->
+  (forall N, assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel fuel) = Some N ->
+    passage (actual i) [] (snd entry) (ends k K (State N f) answer)) ->
+  division_released i origin first own close k K a (S fuel)
+    (fun N => assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel fuel) = Some N).
+Proof.
+  intros * Level Small Prior Run At Finish Slot Case Exit.
+  destruct (level_raise _ _ _ Level) as (N & Raise).
+  destruct (response_progress i origin history policy sigma own held c F L f old k K
+    (State N f) answer [] Run At (Exit N Raise))
+    as (es & events & saved & Cost & Paid & Walk & Full & Back).
+  pose proof Raise as Refund.
+  rewrite (fuel_restored _ Small) in Raise.
+  exists policy,(history ++ es),sigma,saved,N,f,answer.
+  split; [|exact (conj (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Raise)) (conj Case Refund))].
+  split; [eapply extend_part; [exact Prior|exact (physical_client _ _ _ Walk)|now rewrite Cost]|].
+  split; [exact Full|]. split; [exact Back|].
+  apply (Finish _ _ _ Full). destruct answer; exact Slot.
+Qed.
+
+Corollary leave_guard : forall i origin first own close k K a fuel M policy history
     sigma held c F L f old answer stamp,
   let entry := (sigma,ends c F (State L f) old) in
   let node := response_point (actual i) sigma own held c F old 0 in
@@ -160,16 +210,8 @@ Lemma leave_guard : forall i origin first own close k K a fuel M policy history
   division_exit i origin first own close k K a (S fuel).
 Proof.
   intros * Level Small Prior Run At Finish Slot Case Exit.
-  destruct (level_raise _ _ _ Level) as (N & Raise).
-  destruct (response_progress i origin history policy sigma own held c F L f old k K
-    (State N f) answer [] Run At (Exit N Raise))
-    as (es & events & saved & Cost & Paid & Walk & Full & Back).
-  rewrite (fuel_restored _ Small) in Raise.
-  exists policy,(history ++ es),sigma,saved,N,f,answer.
-  split; [|exact (conj (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Raise)) Case)].
-  split; [eapply extend_part; [exact Prior|exact (physical_client _ _ _ Walk)|now rewrite Cost]|].
-  split; [exact Full|]. split; [exact Back|].
-  apply (Finish _ _ _ Full). destruct answer; exact Slot.
+  eapply released_exit. exact (leave_guard_record i origin first own close k K a fuel M policy history
+    sigma held c F L f old answer stamp Level Small Prior Run At Finish Slot Case Exit).
 Qed.
 
 (* The lookup selected by the actual comparison script proves both
@@ -381,7 +423,28 @@ Proof.
     Route Before Builder Ty Away Copy Read Bound Finish (or_intror Slot)).
 Qed.
 
-Lemma leave_copy : forall i origin first own close k K a r M plan history
+Lemma leave_copy_record : forall i origin first own close k K a r M plan history
+    sigma held n f err stamp w s x y,
+  let c := S (S n) in let L := quotient_in (frame_heap a M n) c w s x y in
+  let F := Automatic (quotient_cell c) :: division_stack n k K in
+  let result := @Thrown rv err in
+  let dst := (sigma,ends Return F (State L f) result) in
+  let node := response_point (actual i) sigma own held Return F result 0 in
+  a < n -> NativeKernelLinear.level_at M a r -> (Z.of_nat (S r) < 4294967296)%Z ->
+  following first history node -> through_call i origin (table_reply i plan) history dst ->
+  client_at i node dst -> resumes i origin stamp close -> anchored stamp K ->
+  division_released i origin first own close k K a (S r)
+    (fun N => assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N).
+Proof.
+  intros * Low Read Small Prior Run At Finish Slot.
+  eapply leave_guard_record with (old := result) (c := Return) (F := F) (L := L) (f := f) (answer := Thrown err);
+    [exact Read|exact Small|exact Prior|exact Run|exact At|exact Finish|exact Slot|
+     now right; exists err|].
+  intros N Raise. unfold dst, result, L, F. cbn [ends snd].
+  apply pass_drop. exact (release_raised _ _ _ _ _ _ _ _ _ _ Low Read Raise).
+Qed.
+
+Corollary leave_copy : forall i origin first own close k K a r M plan history
     sigma held n f err stamp w s x y,
   let c := S (S n) in let L := quotient_in (frame_heap a M n) c w s x y in
   let F := Automatic (quotient_cell c) :: division_stack n k K in
@@ -394,11 +457,8 @@ Lemma leave_copy : forall i origin first own close k K a r M plan history
   division_exit i origin first own close k K a (S r).
 Proof.
   intros * Low Read Small Prior Run At Finish Slot.
-  eapply leave_guard with (old := result) (c := Return) (F := F) (L := L) (f := f) (answer := Thrown err);
-    [exact Read|exact Small|exact Prior|exact Run|exact At|exact Finish|exact Slot|
-     now right; exists err|].
-  intros N Raise. unfold dst, result, L, F. cbn [ends snd].
-  apply pass_drop. exact (release_raised _ _ _ _ _ _ _ _ _ _ Low Read Raise).
+  eapply released_exit. exact (leave_copy_record i origin first own close k K a r M plan history
+    sigma held n f err stamp w s x y Low Read Small Prior Run At Finish Slot).
 Qed.
 
 Definition quotient_callback a p n ret :=
@@ -454,7 +514,7 @@ Proof.
   - right. right. exists r,H. exact (conj eq_refl (conj (Knows _ _ _ _ Model Good) Ready)).
 Qed.
 
-Lemma guard_kept : forall i origin close pre base sigma own h M n K a p k r w s x y
+Lemma guard_record : forall i origin close pre base sigma own h M n K a p k r w s x y
     cq A B method j gq tree dt g pending D m slot_id root_id vt fields mark,
   variable_link a M D m slot_id root_id vt -> a < n ->
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
@@ -464,13 +524,17 @@ Lemma guard_kept : forall i origin close pre base sigma own h M n K a p k r w s 
   division_use i origin pre base sigma own h M n K a p k r w s x y
     cq A B method j gq tree dt g pending ->
   resumes i origin mark close -> anchored mark K ->
-  guard_progress i origin (at_host i sigma own h (division_entry a p k) K,pre) own close k K a p n r
+  let start := (at_host i sigma own h (division_entry a p k) K,pre) in
+  (r = 0 /\ at_limit i origin start own close) \/
+  division_released i origin start own close k K a r (fun H =>
+    refunded a r M H \/ exists L, insertion_model M a w s x y (Nat.pred r) L) \/
+  first_recursive i origin start own close k K a p n r
     w s x y cq gq tree pending D m slot_id root_id vt
     (fun u L => insertion_model M a w s x y u L /\ fetch L p = fetch M p /\
       exists H, L = quotient_in (frame_heap a H n) (S (S n)) w s x y).
 Proof.
   intros * (Table & Low & Vars) Bound Builder TypeRead Away Prior Fuel Small
-    (N & cmd & es & saved & Put & _ & Walk & Steps & At & AtScope & _ & Tail) Finish Slot.
+    (N & cmd & es & saved & Put & _ & Walk & Steps & At & AtScope & _ & Tail) Finish Slot start.
   pose proof (extend_client _ _ _ _ _ (follow_here _ pre) Walk) as Head.
   destruct r as [|r].
   { destruct Tail as [fail ->]. left. split; [reflexivity|].
@@ -485,19 +549,26 @@ Proof.
   destruct (recursive_site _ _ _ Decl) as (-> & -> & tail & ->).
   change (assign false M (NativeKernelLinearRanges.fuel_place a) (V_index r) = Some N) in Put.
   pose proof (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Put)) as Level.
+  assert (KeptExit : division_released i origin start own close k K a (S r)
+      (fun L => assign false N (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some L) ->
+      division_released i origin start own close k K a (S r) (fun H =>
+        refunded a (S r) M H \/ exists L, insertion_model M a w s x y r L)).
+  { intros (u & history & rho & held & L & f & z & Ready & AtLevel & Case & Back).
+    exists u,history,rho,held,L,f,z. split; [exact Ready|]. split; [exact AtLevel|].
+    split; [exact Case|]. left. exists N. exact (conj Put Back). }
   set (after := frame_at a N n (has_level (S r))).
   change (frame_at a N n (has_level (S r))) with after in Use.
   unfold division_after in Use. cbv zeta in Use.
   destruct (serve (actual i) (S (next after)) 0 (vector_copy x y)) as [err|].
   { destruct Use as (events & entry & _ & Path & Run & Seen & _). left.
-    eapply leave_guard with (old := Thrown err) (c := Return) (F := division_stack n k K)
+    apply KeptExit. eapply leave_guard_record with (old := Thrown err) (c := Return) (F := division_stack n k K)
       (L := memory after) (f := S (S (next after))) (answer := Thrown err);
       [exact Level|exact Small|exact (extend_client _ _ _ _ _ Head Path)|exact Run|
        exact Seen|exact Finish|exact Slot|now right; exists err|].
     intros H Raise. exact (release_raised _ _ _ _ _ _ _ _ _ _ Bound Level Raise). }
   destruct (serve (actual i) (key_clock (next after)) 0 (quotient_copy w s x y)).
   { destruct Use as (events & entry & _ & Path & Run & Seen & _). left.
-    eapply leave_copy with (w := w) (s := s) (x := x) (y := y);
+    apply KeptExit. eapply leave_copy_record with (w := w) (s := s) (x := x) (y := y);
       [exact Bound|exact Level|exact Small|exact (extend_client _ _ _ _ _ Head Path)|
        exact Run|exact Seen|exact Finish|exact Slot]. }
   destruct Use as (before & entry & ns & res & d & result & reply & t' & dt' & L & g' &
@@ -510,13 +581,13 @@ Proof.
   rewrite <- app_assoc in After.
   destruct r' as [v|err].
   2: { pose proof (refused_map _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change) as ->. left.
-       eapply leave_copy with (w := w) (s := s) (x := x) (y := y);
+       apply KeptExit. eapply leave_copy_record with (w := w) (s := s) (x := x) (y := y);
          [exact Bound|exact Level|exact Small|exact After|exact Run|exact Client|exact Finish|exact Slot]. }
   set (q := at_cell (quotient_cell (S (S n)))).
   set (args := quotient_in (memory after) (next after) w s x y).
   destruct (successful_row _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change) as (ix & [|] & -> & Update).
   2: { destruct Update as [-> ->]. left.
-       eapply leave_guard with (answer := Normal (accepted VUnit));
+       apply KeptExit. eapply leave_guard_record with (answer := Normal (accepted VUnit));
          [exact Level|exact Small|exact After|exact Run|exact Client|exact Finish|exact Slot|now left|].
        intros H Raise.
        exact (passed_guard _ a N n H r f p tail k K (quotient_value w s x y) Bound Level Raise). }
@@ -565,12 +636,31 @@ Proof.
     (fun _ => call) w s x y Run Client Text) as (ev & paid & final & Price & Cost1 & Route & Through & End).
   pose proof (extend_part _ _ _ _ _ _ After (physical_client _ _ _ Route)
     (eq_trans Cost1 (eq_sym Price))) as Full.
+  assert (Inserted : insertion_model M a w s x y r L).
+  { intros ds limits G St Model Good.
+    destruct (fresh_search _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Consult Change)
+      as (ks & ms & Search & Marks).
+    assert (Inside : NativeKernelLinear.builder_at (memory after) a ds limits G r St).
+    { exact (builder_scope M a ds limits G (S r) St n N Model ltac:(lia) Put). }
+    assert (CurrentModel : NativeKernelLinear.builder_at args a ds limits G r St).
+    { apply builder_above; [exact Inside|]. change (a < quotient_cell (S (S n))).
+      unfold quotient_cell, arg_cell. lia. }
+    eapply division_at_rank; [exact CurrentModel| |exact Good|exact Search|exact Marks|].
+    - unfold args, quotient_in. rewrite NativeCxxLogic.fetch_there; [exact Map|].
+      change (a <> quotient_cell (S (S n))). unfold quotient_cell, arg_cell. lia.
+    - rewrite <- Rows. exact Write. }
+  assert (FreshExit : division_exit i origin start own close k K a (S r) ->
+      division_released i origin start own close k K a (S r) (fun H =>
+        refunded a (S r) M H \/ exists L, insertion_model M a w s x y r L)).
+  { intros (policy & history & rho & held & Z & clock & z & Ready & AtLevel & Case).
+    exists policy,history,rho,held,Z,clock,z. split; [exact Ready|]. split; [exact AtLevel|].
+    split; [exact Case|]. right. now exists L. }
   unfold recursive_exit, recursive_clock in Through, End, Full.
   destruct (serve (actual i) (S f) 0 (quotient_copy w s x y)) eqn:Cost.
   2: destruct (serve (actual i) (S (S f)) 0 (vector_payment w s x y)) eqn:Vector.
   1,2: assert (Other : a <> root q) by (unfold q,at_cell,quotient_cell,arg_cell; cbn [root]; lia).
   1,2: destruct (inserted_frame a N n r (root q) (quotient_value w s x y) _ _ Bound Other Level Write)
-      as (H & -> & NewLevel); left;
+      as (H & -> & NewLevel); left; apply FreshExit;
     eapply leave_copy with (w := w) (s := s) (x := x) (y := y);
       [exact Bound|exact NewLevel|exact Small|exact Full|exact Through|exact End|exact Finish|exact Slot].
   destruct (registration_link i tau own (at_clock returned f) L f c stack a final L (S (S (S f)))
@@ -599,18 +689,7 @@ Proof.
          - unfold fetch. now rewrite (NativeUnrBufferEvidence.assign_spares _ _ _ _ _ _ Put Away).
          - lia.
          - unfold quotient_cell,arg_cell. lia. }
-    intros ds limits G St Model Good.
-    destruct (fresh_search _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Consult Change)
-      as (ks & ms & Search & Marks).
-    assert (Inside : NativeKernelLinear.builder_at (memory after) a ds limits G r St).
-    { exact (builder_scope M a ds limits G (S r) St n N Model ltac:(lia) Put). }
-    assert (CurrentModel : NativeKernelLinear.builder_at args a ds limits G r St).
-    { apply builder_above; [exact Inside|]. change (a < quotient_cell (S (S n))).
-      unfold quotient_cell, arg_cell. lia. }
-    eapply division_at_rank; [exact CurrentModel| |exact Good|exact Search|exact Marks|].
-    - unfold args, quotient_in. rewrite NativeCxxLogic.fetch_there; [exact Map|].
-      change (a <> quotient_cell (S (S n))). unfold quotient_cell, arg_cell. lia.
-    - rewrite <- Rows. exact Write. }
+    exact Inserted. }
   exists u,(((pre ++ es) ++ before ++ fs) ++ ev).
   exists tau,final,f,t',dt',gen,(autos result),(blocks result),(operation result),(asked result),ix,ret,fields'.
   split; [exact Rows|]. split; [exact Cost|]. split; [exact Vector|].
@@ -626,6 +705,30 @@ Proof.
   split; [exists tail; exact (conj Decl eq_refl)|].
   eapply open_prepared; [exact Full|exact Ready|exact New|exact Type'|exact Away|exact Fit|
     exact ReadFuel|lia|exact Finish|exact Mark].
+Qed.
+
+Corollary guard_kept : forall i origin close pre base sigma own h M n K a p k r w s x y
+    cq A B method j gq tree dt g pending D m slot_id root_id vt fields mark,
+  variable_link a M D m slot_id root_id vt -> a < n ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M (NativeCxxValue.member p F_type) = Some (type_value w s) ->
+  root p <> a -> root p < n ->
+  fetch M (fuel_place a) = Some (enc_fuel r) -> (Z.of_nat r < 4294967296)%Z ->
+  division_use i origin pre base sigma own h M n K a p k r w s x y
+    cq A B method j gq tree dt g pending ->
+  resumes i origin mark close -> anchored mark K ->
+  guard_progress i origin (at_host i sigma own h (division_entry a p k) K,pre) own close k K a p n r
+    w s x y cq gq tree pending D m slot_id root_id vt
+    (fun u L => insertion_model M a w s x y u L /\ fetch L p = fetch M p /\
+      exists H, L = quotient_in (frame_heap a H n) (S (S n)) w s x y).
+Proof.
+  intros * Vars Bound Builder Read Away Prior Fuel Small Use Finish Slot.
+  destruct (guard_record i origin close pre base sigma own h M n K a p k r w s x y
+    cq A B method j gq tree dt g pending D m slot_id root_id vt fields mark
+    Vars Bound Builder Read Away Prior Fuel Small Use Finish Slot) as [Bad|[Done|New]].
+  - now left.
+  - right. left. exact (released_exit _ _ _ _ _ _ _ _ _ _ Done).
+  - now right; right.
 Qed.
 
 Lemma guard_walk : forall i origin close pre base sigma own h M n K a p k r w s x y

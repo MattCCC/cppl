@@ -391,7 +391,7 @@ Definition exhausted := "arithmetic translation recursion limit exceeded".
 Definition report_limit fail :=
   Acquire [Text (String.length exhausted)] (Invoke 426 [RVal (VStr exhausted)] fail).
 
-Lemma opens_division : forall a M n r N p k K op w s x y,
+Lemma opens_division_exact : forall a M n r N p k K op w s x y,
   a < n -> (Z.of_nat r < 4294967296)%Z -> fetch M (fuel_place a) = Some (enc_fuel r) ->
   took_level a M r N ->
   fetch M p = Some (NativeKernelLinear.enc_prim op w s [x;y]) ->
@@ -400,7 +400,9 @@ Lemma opens_division : forall a M n r N p k K op w s x y,
     paired (division_entry a p k) K (State M n)
       cmd (division_stack n k K) (frame_at a N n (has_level r)) /\
     match r with
-    | 0 => exists fail, cmd = report_limit fail
+    | 0 => exists fail, cmd = report_limit fail /\
+        forall fields, let err := VObj C_CoreError fields in
+        fail (RVal (VUnexpected err)) = exit_scope n (CReturn (RVal (VExp RUnit (RClass C_CoreError) false err)))
     | S _ => cmd = live_guard a p n yes no rest
     end.
 Proof.
@@ -423,10 +425,31 @@ Proof.
   control_step. control_step.
   apply paired_rest.
   destruct r as [|r]; [|reflexivity].
-  eexists. unfold report_limit.
+  eexists. split. unfold report_limit.
   lazymatch goal with |- ?x = ?y => let c := eval hnf in x in change (c = y) end.
   f_equal. lazymatch goal with |- ?x = ?y => let c := eval hnf in x in change (c = y) end.
   reflexivity.
+  intros. reflexivity.
+Qed.
+
+Corollary opens_division : forall a M n r N p k K op w s x y,
+  a < n -> (Z.of_nat r < 4294967296)%Z -> fetch M (fuel_place a) = Some (enc_fuel r) ->
+  took_level a M r N ->
+  fetch M p = Some (NativeKernelLinear.enc_prim op w s [x;y]) ->
+  forall yes no rest, kernel_function 449 = Some (division_method (guard_stmt yes no rest)) ->
+  exists cmd,
+    paired (division_entry a p k) K (State M n)
+      cmd (division_stack n k K) (frame_at a N n (has_level r)) /\
+    match r with
+    | 0 => exists fail, cmd = report_limit fail
+    | S _ => cmd = live_guard a p n yes no rest
+    end.
+Proof.
+  intros * Low Bound Read Store Prim yes no rest Decl.
+  destruct (opens_division_exact a M n r N p k K op w s x y Low Bound Read Store Prim yes no rest Decl)
+    as (cmd & Run & Case).
+  exists cmd. split; [exact Run|]. destruct r; [|exact Case].
+  destruct Case as (fail & Code & _). now exists fail.
 Qed.
 
 Lemma level_frame : forall M N a r tree g n pending,

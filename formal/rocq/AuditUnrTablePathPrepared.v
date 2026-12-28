@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTablePathPrepared.
+Print Assumptions NativeUnrTablePathPrepared.prepared_clock
+  NativeUnrTablePathPrepared.prepared_resume.

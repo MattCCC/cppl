@@ -50,47 +50,25 @@ Definition conversion_branch result yes no :=
     result yes no).
 Definition final_index := SReturn (Some (EId "index" [])).
 
-Local Ltac next_command :=
-  lazymatch goal with |- paired ?cmd ?K ?s ?last ?F ?u =>
-    let cmd := eval hnf in cmd in change (paired cmd K s last F u)
-  end.
+Lemma variable_branches : forall test ok bad result yes no,
+  kernel_function 443 = Some (variable_method (SSeq find_stmt
+    (index_code (SSeq (division_selection (conversion_branch test ok bad) result yes no) final_index)))) ->
+  test = definition_test /\ ok = definition_error /\ bad = SSkip /\
+  result = definition_test /\ yes = definition_error /\ no = SSkip.
+Proof.
+  intros * Site.
+  assert (Captured : kernel_function 443 = Some (variable_method (SSeq find_stmt
+    (index_code (SSeq (division_selection (conversion_branch definition_test definition_error SSkip)
+      definition_test definition_error SSkip) final_index))))) by (vm_compute; reflexivity).
+  rewrite Captured in Site. injection Site as <- <- <- <- <- <-. repeat split.
+Qed.
 
-(* Both policies consume a turn, which may have distinct digits.
-   The two scalar orders have exactly the same residual command. *)
-Local Ltac scalar_order :=
-  next_command; apply paired_choice;
-    [let n := fresh "choice" in let H := fresh "Order" in
-      intro n; cbv beta;
-      assert (H : n mod 2 = 0 \/ n mod 2 = 1)
-        by (pose proof (Nat.mod_upper_bound n 2 ltac:(discriminate)); lia);
-      unfold in_any_order; cbn [map List.length NativeCxxOperands.indexed NativeCxxOperands.ordered];
-      destruct H as [-> | ->]; cbn [NativeCxxOperands.taken_out];
-      rewrite Nat.mod_1_r; reflexivity|].
-
-Local Ltac local_pointer :=
-  next_command; eapply paired_load;
-    [unfold fetch; cbn [born memory next tick root at_cell lookup]; rewrite Nat.eqb_refl; reflexivity
-    |reflexivity|intros; discriminate|].
-
-Local Ltac access :=
-  next_command; refine (paired_step _ _ _ (Action Access) _ _ _ _ _ _ _ _ eq_refl _);
-    [split; [reflexivity|intros; exact (conj I eq_refl)]
-    |unfold fixed; intros; cbn [step NativeUnrMachine.perform];
-     try rewrite (proj2 (NativeCxxOperands.heap_same_iff _ _) eq_refl); reflexivity|].
-
-Local Ltac read_pointer ptr :=
-  access; next_command; rewrite ptr; local_pointer; local_pointer; access.
-
-Local Ltac read_operation bound prim :=
-  next_command; eapply paired_load;
-    [cbn [born memory next tick]; rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ bound);
-      eapply NativeCxxLogic.fetch_member; [exact prim|reflexivity]
-    |reflexivity|intros; discriminate|].
+Import SelectorSteps.
 
 Definition convert_entry a ix p k := Invoke convert_index_call [RLoc (at_cell a);RVal (V_index ix);RLoc p] k.
 Definition conversion_clock n := S (S (S n)).
 
-Lemma conversion_crosses : forall a index key frame t ty factors term single kind cur
+Lemma conversion_crosses_exact : forall a index key frame t ty factors term single kind cur
     test ok bad result yes no cont ret M n K cl w s x factor fields ix,
   let c := select_code a index key frame t ty factors term single kind cur
     (conversion_branch test ok bad) result yes no cont ret in
@@ -102,7 +80,8 @@ Lemma conversion_crosses : forall a index key frame t ty factors term single kin
   fetch M index = Some (V_index ix) -> fits_index ix ->
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
   NativeCxxLogic.below n M ->
-  exists j k,
+  exists j,
+    let k := define_after false a index key frame t ty factors term single kind cur test ok bad cont ret n in
     let after := State ((n,Cell 0 (VPtr (Some p))) :: M) (conversion_clock n) in
     crosses_factors factors c K (State M n) (Choose j) (Automatic n :: K) after /\
     forall E, passage E [] (Running (Choose j) (Automatic n :: K) after)
@@ -122,7 +101,7 @@ Proof.
   assert (Valid : current (NativeCxxValue.member term F_node) cl = true).
   { unfold fetch in Node. change (root (NativeCxxValue.member term F_node)) with (root term) in Node.
     rewrite Get in Node. destruct (current _ _); [reflexivity|discriminate]. }
-  do 2 eexists. cbv zeta. split. 1: { do 4 eexists. split.
+  eexists. cbv zeta. split. 1: { do 4 eexists. split.
   { next_command. eapply paired_load; [exact Node|reflexivity|intros; discriminate|].
     next_command. eapply paired_part; [exact Get|exact Valid|].
     next_command. apply paired_begin.
@@ -194,6 +173,31 @@ Proof.
   all: eapply pass_peek; [cbn [memory tick]; rewrite NativeCxxLogic.fetch_there by exact
     (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Builder Low)); exact Builder|reflexivity|].
   all: cbv beta; rewrite (NativeKernelLinearMembers.convert_index ix Fit); apply resting.
+Qed.
+
+Corollary conversion_crosses : forall a index key frame t ty factors term single kind cur
+    test ok bad result yes no cont ret M n K cl w s x factor fields ix,
+  let c := select_code a index key frame t ty factors term single kind cur
+    (conversion_branch test ok bad) result yes no cont ret in
+  let p := prim_at term (generation cl) in
+  lookup (root term) M = Some cl ->
+  fetch M term = Some (enc_of_term (Syntax.Prim Syntax.OConvert w s [x])) ->
+  fetch M factors = Some (VVec (RClass C_Term) [factor]) ->
+  fetch M ty = Some (type_value w s) ->
+  fetch M index = Some (V_index ix) -> fits_index ix ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  NativeCxxLogic.below n M ->
+  exists j k,
+    let after := State ((n,Cell 0 (VPtr (Some p))) :: M) (conversion_clock n) in
+    crosses_factors factors c K (State M n) (Choose j) (Automatic n :: K) after /\
+    forall E, passage E [] (Running (Choose j) (Automatic n :: K) after)
+      (Running (convert_entry a ix p k) (Automatic n :: K) (tick after)).
+Proof.
+  intros * Get Term Factors Ty Index Fit Builder Low.
+  destruct (conversion_crosses_exact a index key frame t ty factors term single kind cur
+    test ok bad result yes no cont ret M n K cl w s x factor fields ix Get Term Factors Ty Index Fit Builder Low)
+    as (j & First & Last).
+  exists j,(define_after false a index key frame t ty factors term single kind cur test ok bad cont ret n). now split.
 Qed.
 
 Definition conversion_started i origin pre base sigma own h H d K a b c ix w s x fuel

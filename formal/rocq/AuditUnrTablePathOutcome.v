@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTablePathOutcome.
+Print Assumptions NativeUnrTablePathOutcome.reported_wp
+  NativeUnrTablePathOutcome.bound_outcome
+  NativeUnrTablePathOutcome.project_member
+  NativeUnrTablePathOutcome.member_response
+  NativeUnrTablePathOutcome.pointed_builder
+  NativeUnrTablePathOutcome.conversion_response
+  NativeUnrTablePathOutcome.division_response.

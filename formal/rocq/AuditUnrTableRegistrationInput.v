@@ -6,6 +6,7 @@ Print Assumptions NativeUnrTableRegistrationInput.variable_selection_site
   NativeUnrTableRegistrationInput.primitive_path
   NativeUnrTableRegistrationInput.level_primitive
   NativeUnrTableRegistrationInput.checked_scope
+  NativeUnrTableRegistrationInput.opens_division_exact
   NativeUnrTableRegistrationInput.opens_division
   NativeUnrTableRegistrationInput.level_frame
   NativeUnrTableRegistrationInput.use_registration

@@ -1,0 +1,13 @@
+From CppL Require NativeUnrTablePathConvertScope.
+Print Assumptions NativeUnrTablePathConvertScope.conversion_site
+  NativeUnrTablePathConvertScope.conversion_binds
+  NativeUnrTablePathConvertScope.indexed_level
+  NativeUnrTablePathConvertScope.opens_conversion
+  NativeUnrTablePathConvertScope.argument_reads
+  NativeUnrTablePathConvertScope.arguments_in_order
+  NativeUnrTablePathConvertScope.load_element
+  NativeUnrTablePathConvertScope.source_reads_with
+  NativeUnrTablePathConvertScope.source_reads
+  NativeUnrTablePathConvertScope.type_response
+  NativeUnrTablePathConvertScope.advance_to_type
+  NativeUnrTablePathConvertScope.conversion_scope.

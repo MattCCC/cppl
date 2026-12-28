@@ -143,14 +143,15 @@ Proof.
   - intros E pick. cbn [step NativeUnrMachine.perform]. rewrite Read. reflexivity.
 Qed.
 
-Local Ltac next_command :=
+Module SelectorSteps.
+Ltac next_command :=
   lazymatch goal with |- paired ?cmd ?K ?s ?last ?F ?u =>
     let cmd := eval hnf in cmd in change (paired cmd K s last F u)
   end.
 
 (* Both policies consume a turn, which may have distinct digits.
    The two scalar orders have exactly the same residual command. *)
-Local Ltac scalar_order :=
+Ltac scalar_order :=
   next_command; apply paired_choice;
     [let n := fresh "choice" in let H := fresh "Order" in
       intro n; cbv beta;
@@ -160,27 +161,58 @@ Local Ltac scalar_order :=
       destruct H as [-> | ->]; cbn [NativeCxxOperands.taken_out];
       rewrite Nat.mod_1_r; reflexivity|].
 
-Local Ltac local_pointer :=
+Ltac local_pointer :=
   next_command; eapply paired_load;
     [unfold fetch; cbn [born memory next tick root at_cell lookup]; rewrite Nat.eqb_refl; reflexivity
     |reflexivity|intros; discriminate|].
 
-Local Ltac access :=
+Ltac access :=
   next_command; refine (paired_step _ _ _ (Action Access) _ _ _ _ _ _ _ _ eq_refl _);
     [split; [reflexivity|intros; exact (conj I eq_refl)]
     |unfold fixed; intros; cbn [step NativeUnrMachine.perform];
      try rewrite (proj2 (NativeCxxOperands.heap_same_iff _ _) eq_refl); reflexivity|].
 
-Local Ltac read_pointer ptr :=
+Ltac read_pointer ptr :=
   access; next_command; rewrite ptr; local_pointer; local_pointer; access.
 
-Local Ltac read_operation bound prim :=
+Ltac read_operation bound prim :=
   next_command; eapply paired_load;
     [cbn [born memory next tick]; rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ bound);
       eapply NativeCxxLogic.fetch_member; [exact prim|reflexivity]
     |reflexivity|intros; discriminate|].
+End SelectorSteps.
+Import SelectorSteps.
 
-Lemma selection_crosses : forall a index key frame t ty factors term single kind cur
+(* Both nested calls have the same test and failure statement.  Keep the
+   continuation with its automatic objects and its enclosing block exits
+   so that a response can resume the same invocation of variable. *)
+Definition definition_test := CExpr (EUn UNot (EId "defined" [])).
+Definition definition_error :=
+  SBlock (SReturn (Some (ECall (EId "std::unexpected" [])
+    [ECall (EMember (EId "defined" []) "error") []]))).
+
+Definition define_after (nested : bool) a index key frame t ty factors term single kind cur
+    result yes no (cont : links -> prog control) ret n (r : rv) : command :=
+  let env := selector_inputs a index key frame t ty factors term single in
+  let inner := ("primitive",LObj RPtr (at_cell n)) :: env in
+  let deref := EUn UDeref (EId "primitive" []) in
+  let init := IEq (if nested then ECall (EMethod EThis true 89 449) [deref]
+                  else ECall (EMethod EThis true 89 448) [EId "index" []; deref]) in
+  let typ := declared_type kernel_names kernel_global kernel_tables division_scope
+    (NativeUnrSource.declared inner) RAny init in
+  into kernel_layout RAny r (fun v =>
+    let body := NativeUnrSource.with_object kernel_tables NativeUnrRun.kernel_marks None RAny v
+      (fun slot => NativeUnrSource.test kernel_names kernel_global kernel_layout kernel_tables
+        NativeUnrRun.kernel_marks division_scope (("defined",LObj typ slot) :: inner) result
+        (fun entries choice =>
+          if choice then run_statement kind cur entries yes (fun _ => done CNext)
+          else run_statement kind cur entries no (fun _ => done CNext))) in
+    let block := then_ (then_ body (done CNext)) (done CNext) in
+    let branch := if nested then then_ block (done CNext) else block in
+    then_ (then_ branch (done CNext)) (done CNext)
+      (fun u => Leave ((match u with CNext => cont env | _ => done u end) ret))).
+
+Lemma selection_crosses_exact : forall a index key frame t ty factors term single kind cur
     conversion result yes no cont ret M n K cl op w s x y factor fields,
   let c := select_code a index key frame t ty factors term single kind cur conversion result yes no cont ret in
   let p := prim_at term (generation cl) in
@@ -191,7 +223,7 @@ Lemma selection_crosses : forall a index key frame t ty factors term single kind
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
   NativeCxxLogic.below n M ->
   (op = Syntax.OQuot \/ op = Syntax.ORem) ->
-  exists k,
+  let k := define_after true a index key frame t ty factors term single kind cur result yes no cont ret n in
     let after := State ((n,Cell 0 (VPtr (Some p))) :: M) (selector_clock n op) in
     crosses_factors factors c K (State M n) (division_entry a p k) (Automatic n :: K) after.
 Proof.
@@ -206,7 +238,7 @@ Proof.
   assert (Valid : current (node_of term) cl = true).
   { unfold fetch in Node. change (root (node_of term)) with (root term) in Node.
     rewrite Get in Node. destruct (current _ _); [reflexivity|discriminate]. }
-  do 5 eexists. split.
+  do 4 eexists. split.
   { next_command. eapply paired_load; [exact Node|reflexivity|intros; discriminate|].
     next_command. eapply paired_part; [exact Get|exact Valid|].
     next_command. apply paired_begin.
@@ -255,6 +287,27 @@ Proof.
     [cbn [born memory next tick]; rewrite NativeCxxLogic.fetch_there by exact
       (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Builder Low)); exact Builder|intros; discriminate|].
   all: next_command; apply paired_rest.
+Qed.
+
+Corollary selection_crosses : forall a index key frame t ty factors term single kind cur
+    conversion result yes no cont ret M n K cl op w s x y factor fields,
+  let c := select_code a index key frame t ty factors term single kind cur conversion result yes no cont ret in
+  let p := prim_at term (generation cl) in
+  lookup (root term) M = Some cl ->
+  fetch M term = Some (enc_of_term (Syntax.Prim op w s [x;y])) ->
+  fetch M factors = Some (VVec (RClass C_Term) [factor]) ->
+  fetch M ty = Some (type_value w s) ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  NativeCxxLogic.below n M ->
+  (op = Syntax.OQuot \/ op = Syntax.ORem) ->
+  exists k,
+    let after := State ((n,Cell 0 (VPtr (Some p))) :: M) (selector_clock n op) in
+    crosses_factors factors c K (State M n) (division_entry a p k) (Automatic n :: K) after.
+Proof.
+  intros * Get Term Factors Ty Builder Low Ops.
+  exists (define_after true a index key frame t ty factors term single kind cur result yes no cont ret n).
+  exact (selection_crosses_exact a index key frame t ty factors term single kind cur
+    conversion result yes no cont ret M n K cl op w s x y factor fields Get Term Factors Ty Builder Low Ops).
 Qed.
 
 Lemma advance_course : forall i pi sigma tau c K s es end_cmd F u,
@@ -320,7 +373,45 @@ Qed.
 (* The concrete trace chosen for the selector must be the one that
    bound_to_selection already produced, with its precise continuation
    and remaining machine picks. *)
-Theorem selection_client : forall i pi sigma own h a index key frame t ty factors term single kind cur
+Theorem selection_client_exact : forall i pi sigma own h a index key frame t ty factors term single kind cur
+    conversion result yes no cont ret M n K cl op w s x y factor fields fuel es tau k,
+  let c := select_code a index key frame t ty factors term single kind cur conversion result yes no cont ret in
+  let p := prim_at term (generation cl) in
+  let u := State ((n,Cell 0 (VPtr (Some p))) :: M) (selector_clock n op) in
+  let call := division_entry a p k in let L := Automatic n :: K in
+  shown i sigma own h c K (State M n) ->
+  lookup (root term) M = Some cl ->
+  fetch M term = Some (enc_of_term (Syntax.Prim op w s [x;y])) ->
+  fetch M factors = Some (VVec (RClass C_Term) [factor]) ->
+  fetch M ty = Some (type_value w s) ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M (fuel_place a) = Some (enc_fuel fuel) ->
+  fetch (memory u) p = Some (NativeKernelLinear.enc_prim op w s [x;y]) ->
+  (op = Syntax.OQuot \/ op = Syntax.ORem) ->
+  source i pi (sigma,Running c K (State M n)) es (tau,Running call L u) ->
+  k = define_after true a index key frame t ty factors term single kind cur result yes no cont ret n /\
+  tau = sigma /\ exists saved, shown i tau own saved call L u /\
+    physical i sigma own h c K factors es saved call L /\
+    (whole own factors = true -> forall policy,
+      NativeUnrBufferCalls.amissed i policy (sigma,Running c K (State M n))).
+Proof.
+  intros * Client Get Term Factors Ty Builder Fuel Prim Ops Path.
+  pose proof (running_below _ _ _ _ _ _ _ _ Client) as Low.
+  assert (After : fetch (memory u) (fuel_place a) = Some (enc_fuel fuel)).
+  { cbn [u memory]. rewrite NativeCxxLogic.fetch_there; [exact Fuel|].
+    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Fuel Low)). }
+  pose proof (selection_crosses_exact a index key frame t ty factors term single kind cur
+    conversion result yes no cont ret M n K cl op w s x y factor fields Get Term Factors Ty Builder Low Ops)
+      as Cross.
+  destruct (read_factors _ _ _ _ _ _ _ Cross _ _ _ _ Client)
+    as (trace & saved & _ & End & Source & Walk & Bad).
+  destruct (compare_paths _ _ _ _ _ Path _ _ (Source pi)) as (rest & [[Eq Tail]|[Eq Tail]]).
+  all: pose proof (division_once _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Prim After Tail) as ->.
+  all: rewrite app_nil_r in Eq; inversion Tail; subst; split; [reflexivity|].
+  all: split; [reflexivity|exists saved; now split].
+Qed.
+
+Corollary selection_client : forall i pi sigma own h a index key frame t ty factors term single kind cur
     conversion result yes no cont ret M n K cl op w s x y factor fields fuel es tau k,
   let c := select_code a index key frame t ty factors term single kind cur conversion result yes no cont ret in
   let p := prim_at term (generation cl) in
@@ -342,18 +433,9 @@ Theorem selection_client : forall i pi sigma own h a index key frame t ty factor
       NativeUnrBufferCalls.amissed i policy (sigma,Running c K (State M n))).
 Proof.
   intros * Client Get Term Factors Ty Builder Fuel Prim Ops Path.
-  pose proof (running_below _ _ _ _ _ _ _ _ Client) as Low.
-  assert (After : fetch (memory u) (fuel_place a) = Some (enc_fuel fuel)).
-  { cbn [u memory]. rewrite NativeCxxLogic.fetch_there; [exact Fuel|].
-    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Fuel Low)). }
-  destruct (selection_crosses a index key frame t ty factors term single kind cur
-    conversion result yes no cont ret M n K cl op w s x y factor fields Get Term Factors Ty Builder Low Ops)
-      as (k' & Cross).
-  destruct (read_factors _ _ _ _ _ _ _ Cross _ _ _ _ Client)
-    as (trace & saved & _ & End & Source & Walk & Bad).
-  destruct (compare_paths _ _ _ _ _ Path _ _ (Source pi)) as (rest & [[Eq Tail]|[Eq Tail]]).
-  all: pose proof (division_once _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Prim After Tail) as ->.
-  all: rewrite app_nil_r in Eq; inversion Tail; subst; split; [reflexivity|exists saved; now split].
+  exact (proj2 (selection_client_exact i pi sigma own h a index key frame t ty factors term single kind cur
+    conversion result yes no cont ret M n K cl op w s x y factor fields fuel es tau k
+    Client Get Term Factors Ty Builder Fuel Prim Ops Path)).
 Qed.
 
 (* Consume the successful branch of bound_to_selection. In particular

@@ -1,0 +1,14 @@
+From CppL Require NativeUnrTablePathContinuation.
+Print Assumptions NativeUnrTablePathContinuation.written_context
+  NativeUnrTablePathContinuation.write_factors_exact
+  NativeUnrTablePathContinuation.write_factors
+  NativeUnrTablePathContinuation.continue_at_local
+  NativeUnrTablePathContinuation.register_factors_exact
+  NativeUnrTablePathContinuation.register_factors
+  NativeUnrTablePathContinuation.continue_registration
+  NativeUnrTablePathContinuation.variable_command
+  NativeUnrTablePathContinuation.allocate_site
+  NativeUnrTablePathContinuation.allocate_missing
+  NativeUnrTablePathContinuation.continue_miss
+  NativeUnrTablePathContinuation.run_product_miss
+  NativeUnrTablePathContinuation.value_continuation.

@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTablePathBound.
+Print Assumptions NativeUnrTablePathBound.selected_operands
+  NativeUnrTablePathBound.select_definition_read
+  NativeUnrTablePathBound.select_definition
+  NativeUnrTablePathBound.advance_bound_read
+  NativeUnrTablePathBound.advance_bound
+  NativeUnrTablePathBound.continue_variable_read
+  NativeUnrTablePathBound.continue_variable.

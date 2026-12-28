@@ -4,9 +4,11 @@ Print Assumptions NativeUnrTableRegistrationClient.factor_step
   NativeUnrTableRegistrationClient.paired_part
   NativeUnrTableRegistrationClient.paired_choice
   NativeUnrTableRegistrationClient.paired_vector
+  NativeUnrTableRegistrationClient.selection_crosses_exact
   NativeUnrTableRegistrationClient.selection_crosses
   NativeUnrTableRegistrationClient.advance_course
   NativeUnrTableRegistrationClient.division_once
+  NativeUnrTableRegistrationClient.selection_client_exact
   NativeUnrTableRegistrationClient.selection_client
   NativeUnrTableRegistrationClient.selected_registration
   NativeUnrTableRegistrationClient.member_selection.

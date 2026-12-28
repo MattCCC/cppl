@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTablePathDuplicate.
+Print Assumptions NativeUnrTablePathDuplicate.no_level_exit
+  NativeUnrTablePathDuplicate.no_level_reply
+  NativeUnrTablePathDuplicate.duplicate_reply
+  NativeUnrTablePathDuplicate.definition_returns
+  NativeUnrTablePathDuplicate.variable_duplicate.

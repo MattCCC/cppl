@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTablePathSelector.
+Print Assumptions NativeUnrTablePathSelector.defined_success
+  NativeUnrTablePathSelector.defined_failure.
