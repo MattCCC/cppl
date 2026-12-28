@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildEmpty.
+Print Assumptions NativeUnrTableBuildEmpty.reads_client
+  NativeUnrTableBuildEmpty.reads_join
+  NativeUnrTableBuildEmpty.empty_at
+  NativeUnrTableBuildEmpty.reads_either_order.
