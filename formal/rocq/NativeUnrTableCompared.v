@@ -719,6 +719,7 @@ Theorem values_put_timed : forall B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q ks
       wanted ns = flat_map (one_by_one E) rq /\
       n1 <= next (autos h') /\ below (next (blocks h')) (memory (blocks h')) /\
       (match r with Normal _ => next (client h') = after ex (after kv (next C)) | Thrown _ => True end) /\
+      (forall donor rows, holds_terms B donor rows -> holds_terms (memory (blocks h')) donor rows) /\
       put_ends values_kept T_values cq gq t rsL g i (kv, ex) p (memory sL) (next s1) h' r s' r').
 Proof.
   intros B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q ks vs w s u te rs x rsL less g sL p kq vq s1 Al G Tb Bl Le Kept h kv ex
@@ -736,10 +737,12 @@ Proof.
       wanted ns0 = flat_map (one_by_one E) rq /\
       n1 <= next (autos h'0) /\ below (next (blocks h'0)) (memory (blocks h'0)) /\
       (match r0 with Normal _ => next (client h'0) = after ex (after kv (next C)) | Thrown _ => True end) /\
+      (forall donor rows, holds_terms B donor rows -> holds_terms (memory (blocks h'0)) donor rows) /\
       put_ends values_kept T_values cq gq t rsL g i (kv, ex) p (memory sL) (next s1) h'0 r0 (State (memory sL) c2) (Thrown e))).
   { intros c2 e ns h2 h' r [a|d] Er Nx Eb Pe Em rq Wn; [discriminate Er|]. injection Er as ->. destruct Pe as (Ec & Ea & Later & Bound & -> & Eb').
     apply OHere. rewrite app_nil_r. exists ns, h', (Thrown e). rewrite Ec. split; [reflexivity|]. split; [reflexivity|]. split; [exact Em|].
     split; [exact Ea|]. split; [exact Wn|]. split; [exact Later|]. split; [exact Bound|]. split; [exact I|].
+    split; [rewrite Eb', Eb; intros; assumption|].
     cbn [put_ends]. rewrite Eb', Eb, Ec. split; [reflexivity|]. split; [exact Tb|]. split; [exact Kept|].
     split; [reflexivity | symmetry; exact Nx]. }
   destruct (refusal E kv (next C)) as [e|] eqn:R1; [|destruct (refusal E ex c1) as [e|] eqn:R2].
@@ -779,6 +782,7 @@ Proof.
     assert (Ht2 : holds_terms (memory (blocks h')) te' rs).
     { apply (holds_frame (memory (blocks h2))); [|exact Ht']. intros c Ic. apply To. pose proof (Up c Ic). intros [E0|I0]; [lia|].
       pose proof (OldT c I0). lia. }
+    split; [exact Same|].
     apply (put_ends_made values_kept T_values cq gq t J A n1 i h2 (kv, expression_at te' x) (kv, ex) h' r rsL g p (memory sL) (next s1) _ Pe Le);
       [|exact As | exact (Mp' (next s1)) | reflexivity].
     intros t' Rw Cl. split.
@@ -813,7 +817,7 @@ Proof.
   destruct (values_put_timed B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q ks vs w s u te rs x rsL less g sL p kq vq s1
     Al G Tb Bl Le Kept Fk Fv Ht Ck FkL FvL Mp Own St) as (rq & t' & r' & Call & Run).
   exists rq, t', r'. split; [exact Call|]. eapply opens_mono; [exact Run|].
-  intros ms y (ns & h' & r & -> & -> & Cl & Au & Cost & _ & _ & _ & Done).
+  intros ms y (ns & h' & r & -> & -> & Cl & Au & Cost & _ & _ & _ & _ & Done).
   exists ns, h', r. exact (conj eq_refl (conj eq_refl (conj Cl (conj Au (conj Cost Done))))).
 Qed.
 End Rows.

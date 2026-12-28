@@ -141,6 +141,7 @@ Theorem values_insert_segment : forall i a ds L G budget st rs M c B m op part c
     ends_alike t' (stamped g' p) physical r /\
     memory (autos full) = A /\ c <= next (autos full) /\
     NativeCxxLogic.below (next (blocks full)) (memory (blocks full)) /\
+    (forall donor ys, holds_terms B donor ys -> holds_terms (memory (blocks full)) donor ys) /\
     outside c f base policy /\ c <= f /\
     NativeUnrTableStack.charged (actual i) r (requests es) /\
     NativeUnrTableStack.charged (actual i) r (requests emitted) /\
@@ -158,7 +159,7 @@ Proof.
   destruct (values_emplace i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g
     x te rows sigma own h k K base Builder Table Depth Kept Map Small Fit Key Phys Expr Physical Terms At)
     as (full & physical & policy & es & fs & tau & clock & saved & N & f & r & rs' & t' & g' &
-        Walk & Safe & Cost & Cause & Same & Autos & Later & Below & Out & Time & Charged & Paid &
+        Walk & Safe & Cost & Cause & Same & Autos & Later & Below & Keep & Out & Time & Charged & Paid &
         Call & Back & Table' & Kept' & Map' & Store).
   pose proof (shown_length _ _ _ _ (proj1 Kept)) as Size.
   destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & View & _).
@@ -180,6 +181,6 @@ Proof.
   split; [unfold copy_cost; rewrite exit_requests; exact Cost|]. split.
   { intros e Bad. eapply causes_transfer; [apply exit_requests|exact (Cause e Bad)]. }
   split; [exact Same|]. split; [exact Autos|]. split; [exact Later|]. split; [exact Below|].
-  split; [exact Out|]. split; [exact Time|]. split; [exact Charged|]. split; [rewrite exit_requests; exact Paid|].
+  split; [exact Keep|]. split; [exact Out|]. split; [exact Time|]. split; [exact Charged|]. split; [rewrite exit_requests; exact Paid|].
   split; [exact Call|]. split; [exact Back|]. exact (conj Table' (conj Kept' (conj Map' Store))).
 Qed.

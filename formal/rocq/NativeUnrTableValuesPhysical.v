@@ -126,6 +126,7 @@ Lemma values_granted : forall E u B m cq gq t c j K J n k1 K1 C A op q addr idx 
     NativeCxxLogic.below (next (blocks final)) (memory (blocks final)) /\
     wanted ns = flat_map (one_by_one E) rq /\
     (match physical with Normal _ => next (client final) = clock | Thrown _ => True end) /\
+    (forall donor ys, holds_terms B donor ys -> holds_terms (memory (blocks final)) donor ys) /\
     put_ends values_kept T_values cq gq t rs g j (kv, ex) p M f final physical (State N d) r.
 Proof.
   intros * Up Table Bound Len Held Fresh Low PhysKey PhysExpr Terms Read Value Map Own Quiet.

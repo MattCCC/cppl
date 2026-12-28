@@ -182,6 +182,7 @@ Theorem values_emplace : forall i a ds L G budget st rs A M c B m op part cq gq 
     ends_alike t' (stamped g' p) physical r /\
     memory (autos full) = A /\ c <= next (autos full) /\
     NativeCxxLogic.below (next (blocks full)) (memory (blocks full)) /\
+    (forall donor ys, holds_terms B donor ys -> holds_terms (memory (blocks full)) donor ys) /\
     outside c f base policy /\ c <= f /\
     NativeUnrTableStack.charged (actual i) r (requests es) /\
     NativeUnrTableStack.charged (actual i) r (requests fs) /\
@@ -200,7 +201,7 @@ Proof.
   destruct (values_body i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows
     Table Depth Kept Names Good Fit Low Bound Key Phys Expr Physical Terms Map Own)
     as (u & ns & tau & N & f & r & fs & clock & full & physical & Run & Walk & Safe & Price & Cost &
-       Autos & Later & Below & rs' & t' & g' & Table' & Kept' & Map' & Alike & Update).
+       Autos & Later & Below & Keep & rs' & t' & g' & Table' & Kept' & Map' & Alike & Update).
   destruct (scheduled_invocation _ _ _ _ _ _ _ _ _ _ Run k K) as [Through Restore].
   set (target := (tau,ends k K (State N f) r)).
   set (es := Action Control :: ns).
@@ -217,7 +218,7 @@ Proof.
   exists full,physical,policy,es,fs,tau,clock,saved,N,f,r,rs',t',g'.
   split; [exact Walk|]. split; [exact Safe|]. split; [exact Cost|]. split; [exact Cause|].
   split; [exact Alike|]. split; [exact Autos|]. split; [exact Later|]. split; [exact Below|].
-  split; [exact Out|]. split; [exact Time|]. split; [exact Price|]. split.
+  split; [exact Keep|]. split; [exact Out|]. split; [exact Time|]. split; [exact Price|]. split.
   - intros e Eq Storage. destruct (Price _ Eq Storage) as (z & j & needs & In & Fail).
     destruct (Cause e (ex_intro _ z (ex_intro _ j (ex_intro _ needs
       (conj (asked_for es z j needs In) Fail))))) as (d & q & ds' & Asked & Denied).

@@ -55,9 +55,10 @@ Definition values_update rs t M p g row rs' t' N g' f h r :=
   | Thrown _ => same
   end.
 
-Definition values_outcome c M A p g cq gq t rs row N f r h physical :=
+Definition values_outcome c M A B p g cq gq t rs row N f r h physical :=
   memory (autos h) = A /\ c <= next (autos h) /\
   NativeCxxLogic.below (next (blocks h)) (memory (blocks h)) /\
+  (forall donor ys, holds_terms B donor ys -> holds_terms (memory (blocks h)) donor ys) /\
   exists rs' t' g',
     table_in (memory (blocks h)) cq gq t' /\
     values_kept (memory (blocks h)) t' rs' /\
@@ -68,7 +69,7 @@ Definition values_outcome c M A p g cq gq t rs row N f r h physical :=
 Definition copy_cost E es fs := exists first copies,
   requests es = first ++ copies /\ requests fs = first ++ flat_map (one_by_one E) copies.
 
-Definition values_run i sigma c M A p g cq gq t rs row addr expr x :=
+Definition values_run i sigma c M A B p g cq gq t rs row addr expr x :=
   let key := at_cell addr in
   exists u fs tau N f r events clock h physical,
     source i (table_reply i u)
@@ -78,7 +79,7 @@ Definition values_run i sigma c M A p g cq gq t rs row addr expr x :=
       (InTable c sigma x) events (InTable clock tau (lands TReturn [] h physical)) /\
     Forall defined events /\ NativeUnrTableStack.charged (actual i) r (requests fs) /\
     copy_cost (actual i) fs events /\
-    values_outcome c M A p g cq gq t rs row N f r h physical.
+    values_outcome c M A B p g cq gq t rs row N f r h physical.
 
 (* Run both sides from the same clock through the exact comparator
    dialogue. The physical receiver can contain trees in the rows. *)
@@ -93,7 +94,7 @@ Lemma values_body : forall i sigma c M A p g cq gq t rs names B m op part addr i
   fetch M key = Some kv -> fetch A key = Some kv ->
   fetch M expr = Some ex -> fetch A expr = Some (expression_at te x) -> holds_terms B te rows ->
   map_at T_values rs g (State M c) p -> own_object p ->
-  values_run i sigma c M A p g cq gq t rs (kv,ex) addr expr start.
+  values_run i sigma c M A B p g cq gq t rs (kv,ex) addr expr start.
 Proof.
   intros i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows
     key expr ks kv ex X start Table Depth Held Names Fit Good Low Bound Key Phys Expr Physical Terms Mp Own.
@@ -112,8 +113,8 @@ Proof.
     (forall j b, res = Normal (j,b) -> NativeUnrTableStack.charged (actual i) r (common ++ copies)) ->
     (forall tau, carries i u tau (ends (values_put p key expr rs) [] (State M d) res)
        (common ++ copies) (tau,at_exit N f r)) ->
-    values_outcome c M A p g cq gq t rs (kv,ex) N f r h physical ->
-    values_run i sigma c M A p g cq gq t rs (kv,ex) addr expr start).
+    values_outcome c M A B p g cq gq t rs (kv,ex) N f r h physical ->
+    values_run i sigma c M A B p g cq gq t rs (kv,ex) addr expr start).
   { intros ms ns h physical u qs last res d N f r common copies Steps Result Script Taken Find
       Price Tail Charge End Outcome.
     pose proof (finish_return _ _ _ _ _ _ _ _ _ _ _ _ _ _ Steps) as Full.
@@ -143,6 +144,7 @@ Proof.
     + intros tau. cbn [ends]. rewrite values_put_is.
       exact (answer_sent i u tau _ _ _ _ _ _ (map_clock _ _ _ _ _ _ Mp) Own).
     + split; [reflexivity|]. split; [exact Le|]. split; [exact Bound|].
+      split; [intros; assumption|].
       exists rs,t,g. split; [exact Table|]. split; [exact Held|].
       split; [exact (map_clock _ _ _ _ _ _ Mp)|].
       split; [exact (proj1 (put_handed _ _ _ _ (descent_here _ _ _ _ _ _ Found)))|].
@@ -159,6 +161,7 @@ Proof.
     + intros ? ? Bad. discriminate.
     + intros tau. eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
     + split; [reflexivity|]. split; [exact Le|]. split; [exact Bound|].
+      split; [intros; assumption|].
       exists rs,t,g. split; [exact Table|]. split; [exact Held|].
       split; [exact (map_clock _ _ _ _ _ _ Mp)|]. repeat split.
   - assert (Missed : search_result ks X t ms (Normal (j,false))) by exact Miss.
@@ -179,6 +182,7 @@ Proof.
       apply acquire_more. rewrite Serve.
       eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
     + split; [reflexivity|]. split; [exact Le|]. split; [exact Bound|].
+      split; [intros; assumption|].
       exists rs,t,g. split; [exact Table|]. split; [exact Held|].
       split; [exact (map_clock _ _ _ _ _ _ Mp)|]. repeat split.
   - assert (Missed : search_result ks X t ms (Normal (j,false))) by exact Miss.
@@ -199,7 +203,7 @@ Proof.
       (NativeUnrTableRank.descent_within _ _ _ _ _ _ Miss) Held Fresh Low Phys Physical
       Terms Key Expr Mp Own Quiet)
       as (rq & N & d & r & events & ns & h & physical & Lib & Run & Safe & Au & Le & Bound' &
-        Cost & Time & Result).
+        Cost & Time & Keep & Result).
     rewrite <- Size in Quiet.
     destruct (replay_copy i u M (S (next C)) key expr p rs j g w s v rows x f rq N d r
       Key Expr (map_clock _ _ _ _ _ _ Mp) Own Quiet Lib) as (Paid & Index & Schedule).
@@ -215,7 +219,7 @@ Proof.
       exists a,q,ds. split; [now right|exact Fail].
     + intros tau. cbn [ends]. rewrite values_put_is. cbn [snd fst library_put sequel acquire].
       apply acquire_more. rewrite Serve. exact (Schedule tau).
-    + split; [exact Au|]. split; [exact Le|]. split; [exact Bound'|].
+    + split; [exact Au|]. split; [exact Le|]. split; [exact Bound'|]. split; [exact Keep|].
       destruct physical as [a|err], r as [b|err']; try contradiction Result.
       * destruct Result as (t' & z & Tbl & Cells & Kept & Map & Write & End & Hand).
         exists (insert_at j (kv,ex) rs),t',(S g).
