@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableVariableInsertion.
+Print Assumptions NativeUnrTableVariableInsertion.full_return
+  NativeUnrTableVariableInsertion.full_variable
+  NativeUnrTableVariableInsertion.insert_variable.

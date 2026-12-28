@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableVariableSearch.
+Print Assumptions NativeUnrTableVariableSearch.variable_refusal
+  NativeUnrTableVariableSearch.key_refused
+  NativeUnrTableVariableSearch.variable_hit
+  NativeUnrTableVariableSearch.variable_search.

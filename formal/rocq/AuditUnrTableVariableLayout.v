@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableVariableLayout.
+Print Assumptions NativeUnrTableVariableLayout.assignment_root
+  NativeUnrTableVariableLayout.recorded_layout
+  NativeUnrTableVariableLayout.completed_layout
+  NativeUnrTableVariableLayout.returned_locals
+  NativeUnrTableVariableLayout.no_later_stop
+  NativeUnrTableVariableLayout.local_path_result.

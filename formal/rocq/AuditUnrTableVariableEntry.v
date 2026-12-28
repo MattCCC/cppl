@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableVariableEntry.
+Print Assumptions NativeUnrTableVariableEntry.variable_entry
+  NativeUnrTableVariableEntry.variable_failed.

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableVariableFailure.
+Print Assumptions NativeUnrTableVariableFailure.returned_temporary
+  NativeUnrTableVariableFailure.handle_rejected
+  NativeUnrTableVariableFailure.returned_scope
+  NativeUnrTableVariableFailure.variable_bound_rejection.

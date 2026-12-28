@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableVariableBound.
+Print Assumptions NativeUnrTableVariableBound.from_variable_write.

@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableVariableSelect.
+Print Assumptions NativeUnrTableVariableSelect.unequal_arity
+  NativeUnrTableVariableSelect.skipped_primitive
+  NativeUnrTableVariableSelect.without_primitive
+  NativeUnrTableVariableSelect.primitive_checks
+  NativeUnrTableVariableSelect.multiple_factors
+  NativeUnrTableVariableSelect.rendered_product
+  NativeUnrTableVariableSelect.direct_selection
+  NativeUnrTableVariableSelect.variable_direct.

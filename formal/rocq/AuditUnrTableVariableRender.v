@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableVariableRender.
+Print Assumptions NativeUnrTableVariableRender.render_path
+  NativeUnrTableVariableRender.render_refused
+  NativeUnrTableVariableRender.variable_key_lookup.

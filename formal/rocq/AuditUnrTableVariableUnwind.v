@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableVariableUnwind.
+Print Assumptions NativeUnrTableVariableUnwind.keeps_exception
+  NativeUnrTableVariableUnwind.local_exception
+  NativeUnrTableVariableUnwind.local_stack
+  NativeUnrTableVariableUnwind.dropping_locals
+  NativeUnrTableVariableUnwind.variable_throw.

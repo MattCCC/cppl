@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableVariableResult.
+Print Assumptions NativeUnrTableVariableResult.carried_tables.

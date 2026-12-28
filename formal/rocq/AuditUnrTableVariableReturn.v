@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableVariableReturn.
+Print Assumptions NativeUnrTableVariableReturn.body_remainder
+  NativeUnrTableVariableReturn.same_local_stack
+  NativeUnrTableVariableReturn.local_ready
+  NativeUnrTableVariableReturn.scoped_remainder
+  NativeUnrTableVariableReturn.invocation_remainder
+  NativeUnrTableVariableReturn.local_suffix
+  NativeUnrTableVariableReturn.variable_finish.

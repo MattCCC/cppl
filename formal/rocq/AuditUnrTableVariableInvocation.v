@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableVariableInvocation.
+Print Assumptions NativeUnrTableVariableInvocation.variable_clean
+  NativeUnrTableVariableInvocation.variable_inserted
+  NativeUnrTableVariableInvocation.factor_invoked.

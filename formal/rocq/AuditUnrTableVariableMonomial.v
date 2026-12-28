@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableVariableMonomial.
+Print Assumptions NativeUnrTableVariableMonomial.variable_found
+  NativeUnrTableVariableMonomial.monomial_variable.
