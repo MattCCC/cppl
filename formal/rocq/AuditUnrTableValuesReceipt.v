@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableValuesReceipt.
+Print Assumptions NativeUnrTableValuesReceipt.claimed_cause
+  NativeUnrTableValuesReceipt.request_start
+  NativeUnrTableValuesReceipt.refused_copy
+  NativeUnrTableValuesReceipt.values_policy
+  NativeUnrTableValuesReceipt.values_written
+  NativeUnrTableValuesReceipt.values_emplace.
