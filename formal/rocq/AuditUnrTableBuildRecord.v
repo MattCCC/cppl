@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildRecord.
+Print Assumptions NativeUnrTableBuildRecord.variables_not_table
+  NativeUnrTableBuildRecord.variable_test
+  NativeUnrTableBuildRecord.register_index
+  NativeUnrTableBuildRecord.register_hint.

@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableBuildWrapMagnitude.
+Print Assumptions NativeUnrTableBuildWrapMagnitude.low_cast
+  NativeUnrTableBuildWrapMagnitude.mag_run
+  NativeUnrTableBuildWrapMagnitude.unsigned_divided
+  NativeUnrTableBuildWrapMagnitude.pure_path
+  NativeUnrTableBuildWrapMagnitude.absolute_given
+  NativeUnrTableBuildWrapMagnitude.absolute_path.

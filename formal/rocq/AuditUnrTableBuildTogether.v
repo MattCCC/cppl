@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableBuildTogether.
+Print Assumptions NativeUnrTableBuildTogether.image_read
+  NativeUnrTableBuildTogether.image_addresses
+  NativeUnrTableBuildTogether.image_nodes
+  NativeUnrTableBuildTogether.image_layout
+  NativeUnrTableBuildTogether.shared_table.

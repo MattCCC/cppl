@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableBuildWrapNumerators.
+Print Assumptions NativeUnrTableBuildWrapNumerators.shifted_add
+  NativeUnrTableBuildWrapNumerators.shift_bounds.

@@ -101,6 +101,25 @@ Qed.
 
 Definition save_heap (idx : nat) tag ys x M := (idx, Cell tag (enc_expression ys x)) :: M.
 
+Lemma returned_head : forall own h saved rs t idx cl M a g row rs' t' N g' f full r,
+  root (values_field a) <> idx ->
+  values_saved own h saved rs t ((idx,cl) :: M) (values_field a) g row rs' t' N g' f full r ->
+  exists L, N = (idx,cl) :: L /\
+    values_saved own h saved rs t M (values_field a) g row rs' t' L g' f full r.
+Proof.
+  intros * Away Saved.
+  destruct r as [v|e].
+  - destruct Saved as (j & [|] & -> & Store).
+    + destruct Store as (Assigned & Rows & Stamp & Write & Clock & Node).
+      rewrite assign_beside in Write by exact Away.
+      destruct (assign true M (values_field a) (map_value T_values rs')) as [L|] eqn:Update; [|discriminate].
+      injection Write as <-. exists L. split; [reflexivity|]. exists j,true.
+      split; [reflexivity|]. exact (conj Assigned (conj Rows (conj Stamp (conj Update (conj Clock Node))))).
+    + destruct Store as (-> & -> & -> & -> & -> & ->).
+      exists M. split; [reflexivity|]. exists j,false. repeat split.
+  - destruct Saved as (-> & -> & -> & -> & -> & ->). exists M. repeat split.
+Qed.
+
 Lemma returned_locals : forall own h saved rs t idx tag ys x M a g row rs' t' N g' f full r c,
   map_at T_values rs g (State (save_heap idx tag ys x M) c) (values_field a) ->
   values_saved own h saved rs t (save_heap idx tag ys x M) (values_field a) g row rs' t' N g' f full r ->
@@ -112,16 +131,7 @@ Proof.
   { change (a <> idx). intro Eq. subst a. pose proof (map_fetch _ _ _ _ _ Map) as Seen.
     unfold save_heap,values_field,NativeCxxValue.member,at_cell in Seen. cbn [memory] in Seen.
     rewrite NativeCxxLogic.fetch_here in Seen. discriminate. }
-  destruct r as [v|e].
-  - destruct Saved as (j & [|] & -> & Store).
-    + destruct Store as (Assigned & Rows & Stamp & Write & Clock & Node).
-      unfold save_heap in Write. rewrite assign_beside in Write by exact Away.
-      destruct (assign true M (values_field a) (map_value T_values rs')) as [L|] eqn:Update; [|discriminate].
-      injection Write as <-. exists L. split; [reflexivity|]. exists j,true.
-      split; [reflexivity|]. exact (conj Assigned (conj Rows (conj Stamp (conj Update (conj Clock Node))))).
-    + destruct Store as (-> & -> & -> & -> & -> & ->).
-      exists M. split; [reflexivity|]. exists j,false. repeat split.
-  - destruct Saved as (-> & -> & -> & -> & -> & ->). exists M. repeat split.
+  exact (returned_head _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Away Saved).
 Qed.
 
 Definition save_storage E full te ys x (r : ending rv) :=
@@ -150,6 +160,83 @@ Lemma save_charge : forall E ys x r es,
 Proof.
   intros * Paid. destruct r; [intros e Bad; discriminate|].
   intros err Eq Storage. injection Eq as <-. exact (Paid _ eq_refl Storage).
+Qed.
+
+Theorem write_cache_ranked : forall i a ds L G budget st rs M c B m (op part : nat) cq gq t w s v key idx g
+    x te ys tag sigma own h ty term frame norm read ft nt rt ret K base count,
+  let p := values_field a in let row := (enc_typed w s v,enc_expression ys x) in
+  let env := save_env a ty term frame norm key read idx ft nt rt in
+  let cmd := save_cache env ret in let F := Automatic idx :: K in
+  let P := save_heap idx tag ys x M in
+  let start := (sigma,Running cmd F (State P c)) in
+  let initial := at_host i sigma own h cmd F in
+  NativeKernelLinear.builder_at P a ds L G budget st ->
+  NativeUnrTablePathCoverage.cache_room count st -> (Z.of_nat count <= 3 * 2 ^ 63)%Z ->
+  table_in B cq gq t -> values_kept B t rs ->
+  map_at T_values rs g (State P c) p -> NativeCxxLogic.below m B ->
+  NativeKernelLinearValues.key_fits (w,s,v) -> fetch P (at_cell key) = Some (fst row) ->
+  holds_terms B te ys -> client_at i initial start ->
+  exists full physical policy es fs tau saved N f r rs' t' g' last,
+    let result := saved_return ys x r in
+    let dest := step_client i tau own last ret K result in
+    let target := (tau,step_finish ret K (State N f) result) in
+    value_position t (enc_typed w s v) r /\
+    (exists first rest back, fs = first ++ rest /\
+      let A := State (expression_locals P idx te x) c in
+      walk segment event segment_step (AtSite (Site p cq A (State B m) op part) initial)
+        first (AtClient (Site p cq A (blocks full) (operation full) (asked full)) back) /\
+      NativeUnrTableRangeSteps.physical_path back rest dest) /\
+    physical_path initial fs dest /\
+    copy_cost (actual i) es fs /\ (forall e, caused (actual i) es e -> caused (actual i) fs e) /\
+    ends_alike t' (stamped g' p) physical r /\
+    NativeCxxLogic.below (next (blocks full)) (memory (blocks full)) /\
+    NativeUnrTableTurns.outside c f base policy /\ c <= f /\
+    charged (actual i) result (requests es) /\ charged (actual i) result (requests fs) /\
+    through_call i start (table_reply i policy) es target /\ client_at i dest target /\
+    table_in (memory (blocks full)) cq gq t' /\ values_kept (memory (blocks full)) t' rs' /\
+    map_at T_values rs' g' (State (save_heap idx tag ys x N) f) p /\
+    values_saved own h saved rs t M p g row rs' t' N g' f full r /\
+    save_storage (actual i) full te ys x r.
+Proof.
+  intros i a ds L G budget st rs M c B m op part cq gq t w s v key idx g
+    x te ys tag sigma own h ty term frame norm read ft nt rt ret K base count
+    p row env cmd F P start initial Builder Room Bound Table Kept Map Small Fit Key Terms At.
+  assert (Open : cmd = save_call a key idx (save_resume env ret)) by apply save_begin.
+  unfold initial,start in *. rewrite Open in At |- *.
+  destruct (values_insert_segment_ranked i a ds L G budget st rs P c B m op part cq gq t w s v key idx g
+    x te ys sigma own h (save_resume env ret) F base count Builder Room Bound Table Kept Map Small Fit Key
+    (NativeCxxLogic.fetch_here _ _ _ [] _) Terms At)
+    as (full & physical & policy & es & fs & tau & saved & Q & f & r & rs' & t' & g' &
+        Position & Walk & Ticks & _ & Price & Cause & Same & _ & _ & Low & Keep & Out & Time & Charged & Paid &
+        Call & Back & Table' & Kept' & Map' & Store).
+  destruct (returned_locals own h saved rs t idx tag ys x M a g row rs' t' Q g' f full r c Map Store) as (N & -> & Store').
+  pose proof (save_end (actual i) N f a ty term frame norm key read idx ft nt rt ret K tag ys x r) as Text.
+  destruct (response_progress i _ es policy tau own _ _ _ _ _ r _ _ _ _ _ Call Back Text)
+    as (more & tail & last & Free & Empty & Steps & Together & End).
+  set (d := next (client full)) in *.
+  set (ticks := List.repeat Tick (f - d)) in *.
+  set (sent := fs ++ exit_event physical :: ticks) in *.
+  assert (TrueCost : requests (es ++ more) = requests es)
+    by (unfold requests in *; now rewrite flat_map_app,Free,app_nil_r).
+  assert (EndCost : requests (sent ++ tail) = requests sent)
+    by (unfold requests in *; now rewrite flat_map_app,Empty,app_nil_r).
+  exists full,physical,policy,(es ++ more),(sent ++ tail),tau,saved,N,f,r,rs',t',g',last. split; [exact Position|].
+  pose proof (physical_join _ _ _ _ _ (physical_client _ _ _ Ticks) (physical_client _ _ _ Steps)) as Rest.
+  split.
+  { exists (fs ++ [exit_event physical]),(ticks ++ tail). eexists.
+    split; [unfold sent; rewrite <- !app_assoc; reflexivity|].
+    split; [exact Walk|destruct r; exact Rest]. }
+  split.
+  { replace (sent ++ tail) with ((fs ++ [exit_event physical]) ++ (ticks ++ tail))
+      by (unfold sent; rewrite <- !app_assoc; reflexivity).
+    eapply physical_join; [exact (physical_member _ _ _ _ _ Walk)|destruct r; exact Rest]. }
+  split; [unfold copy_cost; now rewrite TrueCost,EndCost|].
+  split; [intros e Err; eapply causes_transfer; [exact EndCost|apply Cause; eapply causes_transfer; [symmetry; exact TrueCost|exact Err]]|].
+  split; [exact Same|]. split; [exact Low|]. split; [exact Out|]. split; [exact Time|].
+  split; [rewrite TrueCost; now apply save_charge|]. split; [rewrite EndCost; now apply save_charge|].
+  split; [destruct r; exact Together|]. split; [destruct r; exact End|].
+  split; [exact Table'|]. split; [exact Kept'|]. split; [exact Map'|]. split; [exact Store'|].
+  exact (saved_storage _ _ _ _ _ _ Low (Keep te ys Terms)).
 Qed.
 
 Theorem write_cache : forall i a ds L G budget st rs M c B m (op part : nat) cq gq t w s v key idx g
@@ -187,43 +274,10 @@ Theorem write_cache : forall i a ds L G budget st rs M c B m (op part : nat) cq 
     values_saved own h saved rs t M p g row rs' t' N g' f full r /\
     save_storage (actual i) full te ys x r.
 Proof.
-  intros i a ds L G budget st rs M c B m op part cq gq t w s v key idx g
+  intros * Builder Room Bound Table Kept Map Small Fit Key Terms At.
+  destruct (write_cache_ranked i a ds L G budget st rs M c B m op part cq gq t w s v key idx g
     x te ys tag sigma own h ty term frame norm read ft nt rt ret K base count
-    p row env cmd F P start initial Builder Room Bound Table Kept Map Small Fit Key Terms At.
-  assert (Open : cmd = save_call a key idx (save_resume env ret)) by apply save_begin.
-  unfold initial,start in *. rewrite Open in At |- *.
-  destruct (values_insert_segment i a ds L G budget st rs P c B m op part cq gq t w s v key idx g
-    x te ys sigma own h (save_resume env ret) F base count Builder Room Bound Table Kept Map Small Fit Key
-    (NativeCxxLogic.fetch_here _ _ _ [] _) Terms At)
-    as (full & physical & policy & es & fs & tau & saved & Q & f & r & rs' & t' & g' &
-        Walk & Ticks & _ & Price & Cause & Same & _ & _ & Low & Keep & Out & Time & Charged & Paid &
-        Call & Back & Table' & Kept' & Map' & Store).
-  destruct (returned_locals own h saved rs t idx tag ys x M a g row rs' t' Q g' f full r c Map Store) as (N & -> & Store').
-  pose proof (save_end (actual i) N f a ty term frame norm key read idx ft nt rt ret K tag ys x r) as Text.
-  destruct (response_progress i _ es policy tau own _ _ _ _ _ r _ _ _ _ _ Call Back Text)
-    as (more & tail & last & Free & Empty & Steps & Together & End).
-  set (d := next (client full)) in *.
-  set (ticks := List.repeat Tick (f - d)) in *.
-  set (sent := fs ++ exit_event physical :: ticks) in *.
-  assert (TrueCost : requests (es ++ more) = requests es)
-    by (unfold requests in *; now rewrite flat_map_app,Free,app_nil_r).
-  assert (EndCost : requests (sent ++ tail) = requests sent)
-    by (unfold requests in *; now rewrite flat_map_app,Empty,app_nil_r).
-  exists full,physical,policy,(es ++ more),(sent ++ tail),tau,saved,N,f,r,rs',t',g',last.
-  pose proof (physical_join _ _ _ _ _ (physical_client _ _ _ Ticks) (physical_client _ _ _ Steps)) as Rest.
-  split.
-  { exists (fs ++ [exit_event physical]),(ticks ++ tail). eexists.
-    split; [unfold sent; rewrite <- !app_assoc; reflexivity|].
-    split; [exact Walk|destruct r; exact Rest]. }
-  split.
-  { replace (sent ++ tail) with ((fs ++ [exit_event physical]) ++ (ticks ++ tail))
-      by (unfold sent; rewrite <- !app_assoc; reflexivity).
-    eapply physical_join; [exact (physical_member _ _ _ _ _ Walk)|destruct r; exact Rest]. }
-  split; [unfold copy_cost; now rewrite TrueCost,EndCost|].
-  split; [intros e Err; eapply causes_transfer; [exact EndCost|apply Cause; eapply causes_transfer; [symmetry; exact TrueCost|exact Err]]|].
-  split; [exact Same|]. split; [exact Low|]. split; [exact Out|]. split; [exact Time|].
-  split; [rewrite TrueCost; now apply save_charge|]. split; [rewrite EndCost; now apply save_charge|].
-  split; [destruct r; exact Together|]. split; [destruct r; exact End|].
-  split; [exact Table'|]. split; [exact Kept'|]. split; [exact Map'|]. split; [exact Store'|].
-  exact (saved_storage _ _ _ _ _ _ Low (Keep te ys Terms)).
+    Builder Room Bound Table Kept Map Small Fit Key Terms At)
+    as (full & physical & policy & es & fs & tau & saved & N & f & r & rs' & t' & g' & last & _ & Run).
+  exists full,physical,policy,es,fs,tau,saved,N,f,r,rs',t',g',last. exact Run.
 Qed.

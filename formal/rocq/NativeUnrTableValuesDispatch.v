@@ -111,6 +111,81 @@ Proof.
   - eapply NativeCxxHeapLogic.fetch_cell. eapply NativeCxxHeapLogic.lookup_update_same. exact Here.
 Qed.
 
+Theorem values_insert_segment_ranked : forall i a ds L G budget st rs M c B m op part cq gq t w s v addr idx g
+    x te rows sigma own h k K base count,
+  let p := values_field a in let key := at_cell addr in let expr := at_cell idx in
+  let kv := enc_typed w s v in let ex := enc_expression rows x in
+  let cmd := Invoke 137 [RLoc p;RLoc key;RLoc expr] k in
+  let start := (sigma,Running cmd K (State M c)) in
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  NativeUnrTablePathCoverage.cache_room count st -> (Z.of_nat count <= 3 * 2 ^ 63)%Z ->
+  table_in B cq gq t -> values_kept B t rs ->
+  map_at T_values rs g (State M c) p -> NativeCxxLogic.below m B ->
+  VKeys.key_fits (w,s,v) -> fetch M key = Some kv ->
+  fetch M expr = Some ex -> holds_terms B te rows ->
+  client_at i (at_host i sigma own h cmd K) start ->
+  exists full physical policy es fs tau saved N f r rs' t' g',
+    let A := expression_locals M idx te x in
+    let site_at := Site p cq (State A c) (State B m) op part in
+    let after := Site p cq (State A c) (blocks full) (operation full) (asked full) in
+    let target := (tau,ends k K (State N f) r) in
+    let d := next (client full) in
+    let back := response_point (actual i) tau own (at_clock saved d) k K r (f - d) in
+    let ready := response_point (actual i) tau own (at_clock saved f) k K r 0 in
+    let emitted := fs ++ exit_event physical :: List.repeat Tick (f - d) in
+    value_position t (enc_typed w s v) r /\
+    walk segment event segment_step (AtSite site_at (at_host i sigma own h cmd K))
+      (fs ++ [exit_event physical]) (AtClient after back) /\
+    host_walk back (List.repeat Tick (f - d)) ready /\
+    Forall defined emitted /\ copy_cost (actual i) es emitted /\
+    (forall e, caused (actual i) es e -> caused (actual i) emitted e) /\
+    ends_alike t' (stamped g' p) physical r /\
+    memory (autos full) = A /\ c <= next (autos full) /\
+    NativeCxxLogic.below (next (blocks full)) (memory (blocks full)) /\
+    (forall donor ys, holds_terms B donor ys -> holds_terms (memory (blocks full)) donor ys) /\
+    outside c f base policy /\ c <= f /\
+    NativeUnrTableStack.charged (actual i) r (requests es) /\
+    NativeUnrTableStack.charged (actual i) r (requests emitted) /\
+    through_call i start (table_reply i policy) es target /\
+    client_at i ready target /\
+    table_in (memory (blocks full)) cq gq t' /\
+    values_kept (memory (blocks full)) t' rs' /\
+    map_at T_values rs' g' (State N f) p /\
+    values_saved own h saved rs t M p g (kv,ex) rs' t' N g' f full r.
+Proof.
+  intros * Builder Room Bound Table Kept Map Small Fit Key Expr Terms At.
+  pose proof (values_depth _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Builder Table Kept Map Room Bound) as Depth.
+  destruct (expression_reads _ _ _ _ _ _ _ _ te Key Expr) as [Phys Physical].
+  set (A := expression_locals M idx te x) in *.
+  destruct (values_emplace_ranked i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g
+    x te rows sigma own h k K base Builder Table Depth Kept Map Small Fit Key Phys Expr Physical Terms At)
+    as (full & physical & policy & es & fs & tau & clock & saved & N & f & r & rs' & t' & g' &
+        Position & Walk & Safe & Cost & Cause & Same & Autos & Later & Below & Keep & Out & Time & Charged & Paid &
+        Call & Back & Table' & Kept' & Map' & Store).
+  pose proof (shown_length _ _ _ _ (proj1 Kept)) as Size.
+  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & View & _).
+  destruct (receive_values (actual i) tau own h saved (State A c) p g cq gq t rs addr idx k K
+    c M kv ex full physical rs' t' N g' f r View Map Key Expr Size Table' Same Store) as [Leave Finish].
+  exists full,physical,policy,es,fs,tau,saved,N,f,r,rs',t',g'. split; [exact Position|]. split.
+  { eapply member_complete with (ctx := Context addr t M p key g) (last := clock).
+    - exact (dispatch_values (actual i) sigma p cq (State A c) (State B m) op part g addr idx k K own h M c t rs
+        Size Map View).
+    - unfold context_at,waiting_values.
+      cbn [node_store NativeUnrTableProjection.slot memory saved_call NativeUnrBufferHost.p_store NativeUnrBufferHost.p_args
+           NativeUnrBufferHost.p_held at_cell].
+      rewrite (read_table_exact _ _ _ _ Table),View. reflexivity.
+    - exact Walk.
+    - exact Leave. }
+  split; [exact Finish|]. split.
+  { apply Forall_app. split; [exact Safe|]. constructor; [destruct physical; exact I|].
+    apply Forall_forall. intros ev InTicks. apply repeat_spec in InTicks. subst ev. exact I. }
+  split; [unfold copy_cost; rewrite exit_requests; exact Cost|]. split.
+  { intros e Bad. eapply causes_transfer; [apply exit_requests|exact (Cause e Bad)]. }
+  split; [exact Same|]. split; [exact Autos|]. split; [exact Later|]. split; [exact Below|].
+  split; [exact Keep|]. split; [exact Out|]. split; [exact Time|]. split; [exact Charged|]. split; [rewrite exit_requests; exact Paid|].
+  split; [exact Call|]. split; [exact Back|]. exact (conj Table' (conj Kept' (conj Map' Store))).
+Qed.
+
 Theorem values_insert_segment : forall i a ds L G budget st rs M c B m op part cq gq t w s v addr idx g
     x te rows sigma own h k K base count,
   let p := values_field a in let key := at_cell addr in let expr := at_cell idx in
@@ -153,34 +228,9 @@ Theorem values_insert_segment : forall i a ds L G budget st rs M c B m op part c
     values_saved own h saved rs t M p g (kv,ex) rs' t' N g' f full r.
 Proof.
   intros * Builder Room Bound Table Kept Map Small Fit Key Expr Terms At.
-  pose proof (values_depth _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Builder Table Kept Map Room Bound) as Depth.
-  destruct (expression_reads _ _ _ _ _ _ _ _ te Key Expr) as [Phys Physical].
-  set (A := expression_locals M idx te x) in *.
-  destruct (values_emplace i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g
-    x te rows sigma own h k K base Builder Table Depth Kept Map Small Fit Key Phys Expr Physical Terms At)
-    as (full & physical & policy & es & fs & tau & clock & saved & N & f & r & rs' & t' & g' &
-        Walk & Safe & Cost & Cause & Same & Autos & Later & Below & Keep & Out & Time & Charged & Paid &
-        Call & Back & Table' & Kept' & Map' & Store).
-  pose proof (shown_length _ _ _ _ (proj1 Kept)) as Size.
-  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & View & _).
-  destruct (receive_values (actual i) tau own h saved (State A c) p g cq gq t rs addr idx k K
-    c M kv ex full physical rs' t' N g' f r View Map Key Expr Size Table' Same Store) as [Leave Finish].
-  exists full,physical,policy,es,fs,tau,saved,N,f,r,rs',t',g'. split.
-  { eapply member_complete with (ctx := Context addr t M p key g) (last := clock).
-    - exact (dispatch_values (actual i) sigma p cq (State A c) (State B m) op part g addr idx k K own h M c t rs
-        Size Map View).
-    - unfold context_at,waiting_values.
-      cbn [node_store NativeUnrTableProjection.slot memory saved_call NativeUnrBufferHost.p_store NativeUnrBufferHost.p_args
-           NativeUnrBufferHost.p_held at_cell].
-      rewrite (read_table_exact _ _ _ _ Table),View. reflexivity.
-    - exact Walk.
-    - exact Leave. }
-  split; [exact Finish|]. split.
-  { apply Forall_app. split; [exact Safe|]. constructor; [destruct physical; exact I|].
-    apply Forall_forall. intros ev InTicks. apply repeat_spec in InTicks. subst ev. exact I. }
-  split; [unfold copy_cost; rewrite exit_requests; exact Cost|]. split.
-  { intros e Bad. eapply causes_transfer; [apply exit_requests|exact (Cause e Bad)]. }
-  split; [exact Same|]. split; [exact Autos|]. split; [exact Later|]. split; [exact Below|].
-  split; [exact Keep|]. split; [exact Out|]. split; [exact Time|]. split; [exact Charged|]. split; [rewrite exit_requests; exact Paid|].
-  split; [exact Call|]. split; [exact Back|]. exact (conj Table' (conj Kept' (conj Map' Store))).
+  destruct (values_insert_segment_ranked i a ds L G budget st rs M c B m op part cq gq t w s v addr idx g
+    x te rows sigma own h k K base count
+    Builder Room Bound Table Kept Map Small Fit Key Expr Terms At)
+    as (full & physical & policy & es & fs & tau & saved & N & f & r & rs' & t' & g' & _ & Run).
+  exists full,physical,policy,es,fs,tau,saved,N,f,r,rs',t',g'. exact Run.
 Qed.

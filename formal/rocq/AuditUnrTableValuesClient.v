@@ -1,2 +1,3 @@
 From CppL Require NativeUnrTableValuesClient.
-Print Assumptions NativeUnrTableValuesClient.values_body.
+Print Assumptions NativeUnrTableValuesClient.values_body
+  NativeUnrTableValuesClient.values_body_ranked.

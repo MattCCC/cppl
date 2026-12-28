@@ -1,4 +1,5 @@
 From CppL Require NativeUnrTableValuesDispatch.
 Print Assumptions NativeUnrTableValuesDispatch.receive_values
   NativeUnrTableValuesDispatch.expression_reads
-  NativeUnrTableValuesDispatch.values_insert_segment.
+  NativeUnrTableValuesDispatch.values_insert_segment
+  NativeUnrTableValuesDispatch.values_insert_segment_ranked.

@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableBuildWrapDiv.
+Print Assumptions NativeUnrTableBuildWrapDiv.common_stop
+  NativeUnrTableBuildWrapDiv.checked_answer
+  NativeUnrTableBuildWrapDiv.scalar_segment
+  NativeUnrTableBuildWrapDiv.mag_advance
+  NativeUnrTableBuildWrapDiv.mag_digits.

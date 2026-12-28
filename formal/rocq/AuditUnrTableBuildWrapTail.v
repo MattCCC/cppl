@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildWrapTail.
+Print Assumptions NativeUnrTableBuildWrapTail.finish_divisions
+  NativeUnrTableBuildWrapTail.wrap_tail_returns
+  NativeUnrTableBuildWrapTail.wrap_range_invoked.

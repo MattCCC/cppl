@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildPoly.
+Print Assumptions NativeUnrTableBuildPoly.enter_polynomial
+  NativeUnrTableBuildPoly.polynomial_report
+  NativeUnrTableBuildPoly.polynomial_rejected
+  NativeUnrTableBuildPoly.polynomial_ready.

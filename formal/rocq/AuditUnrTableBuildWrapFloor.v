@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableBuildWrapFloor.
+Print Assumptions NativeUnrTableBuildWrapFloor.divide_floor.

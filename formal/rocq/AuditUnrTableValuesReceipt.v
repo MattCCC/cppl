@@ -4,4 +4,5 @@ Print Assumptions NativeUnrTableValuesReceipt.claimed_cause
   NativeUnrTableValuesReceipt.refused_copy
   NativeUnrTableValuesReceipt.values_policy
   NativeUnrTableValuesReceipt.values_written
-  NativeUnrTableValuesReceipt.values_emplace.
+  NativeUnrTableValuesReceipt.values_emplace
+  NativeUnrTableValuesReceipt.values_emplace_ranked.

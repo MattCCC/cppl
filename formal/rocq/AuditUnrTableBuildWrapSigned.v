@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableBuildWrapSigned.
+Print Assumptions NativeUnrTableBuildWrapSigned.absolute_input
+  NativeUnrTableBuildWrapSigned.magnitude_order
+  NativeUnrTableBuildWrapSigned.SignedSteps.scalar_prefix
+  NativeUnrTableBuildWrapSigned.signed_body
+  NativeUnrTableBuildWrapSigned.signed_division.

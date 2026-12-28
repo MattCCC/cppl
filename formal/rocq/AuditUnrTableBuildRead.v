@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildRead.
+Print Assumptions NativeUnrTableBuildRead.scalar_report
+  NativeUnrTableBuildRead.begin_literal
+  NativeUnrTableBuildRead.literal_stored.

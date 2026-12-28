@@ -160,6 +160,74 @@ Qed.
 
 (* Builder::value calls emplace with two lvalues. The logical expression
    describes the physical terms tree at the second argument. *)
+Theorem values_emplace_ranked : forall i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g
+    x te rows sigma own h k K base,
+  let p := values_field a in let key := at_cell addr in let expr := at_cell idx in
+  let kv := enc_typed w s v in let ex := enc_expression rows x in
+  let cmd := Invoke 137 [RLoc p;RLoc key;RLoc expr] k in
+  let start := (sigma,Running cmd K (State M c)) in
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  table_in B cq gq t -> (depth t < 2 ^ 28)%Z -> values_kept B t rs ->
+  map_at T_values rs g (State M c) p -> NativeCxxLogic.below m B ->
+  VKeys.key_fits (w,s,v) -> fetch M key = Some kv -> fetch A key = Some kv ->
+  fetch M expr = Some ex -> fetch A expr = Some (expression_at te x) -> holds_terms B te rows ->
+  client_at i (at_host i sigma own h cmd K) start ->
+  exists full physical policy es fs tau clock saved N f r rs' t' g',
+    let called := values_start [] A c B m op part cq key expr TReturn [] in
+    let target := (tau,ends k K (State N f) r) in
+    value_position t (enc_typed w s v) r /\
+    walk cursor event (table_step (actual i) (Context addr t M p key g))
+      (InTable c sigma called) fs (InTable clock tau (lands TReturn [] full physical)) /\
+    Forall defined fs /\ copy_cost (actual i) es fs /\
+    (forall e, caused (actual i) es e -> caused (actual i) fs e) /\
+    ends_alike t' (stamped g' p) physical r /\
+    memory (autos full) = A /\ c <= next (autos full) /\
+    NativeCxxLogic.below (next (blocks full)) (memory (blocks full)) /\
+    (forall donor ys, holds_terms B donor ys -> holds_terms (memory (blocks full)) donor ys) /\
+    outside c f base policy /\ c <= f /\
+    NativeUnrTableStack.charged (actual i) r (requests es) /\
+    NativeUnrTableStack.charged (actual i) r (requests fs) /\
+    through_call i start (table_reply i policy) es target /\
+    client_at i (response_point (actual i) tau own (at_clock saved f) k K r 0) target /\
+    table_in (memory (blocks full)) cq gq t' /\
+    values_kept (memory (blocks full)) t' rs' /\
+    map_at T_values rs' g' (State N f) p /\
+    values_saved own h saved rs t M p g (kv,ex) rs' t' N g' f full r.
+Proof.
+  intros i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g x te rows sigma own h k K base
+    p key expr kv ex cmd start Builder Table Depth Kept Map Bound Fit Key Phys Expr Physical Terms At.
+  destruct (proj1 (builder_values _ _ _ _ _ _ _ _ _ _ Builder Map)) as (names & Names & Good).
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  assert (Own : own_object p) by (split; [reflexivity|constructor; [eexists; reflexivity|constructor]]).
+  destruct (values_body_ranked i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows
+    Table Depth Kept Names Good Fit Low Bound Key Phys Expr Physical Terms Map Own)
+    as (u & ns & tau & N & f & r & fs & clock & full & physical & Run & Walk & Safe & Price & Cost & Position &
+       Autos & Later & Below & Keep & rs' & t' & g' & Table' & Kept' & Map' & Alike & Update).
+  destruct (scheduled_invocation _ _ _ _ _ _ _ _ _ _ Run k K) as [Through Restore].
+  set (target := (tau,ends k K (State N f) r)).
+  set (es := Action Control :: ns).
+  assert (Live : ~ lost target) by (intros [Bad|Bad]; destruct r; discriminate).
+  assert (End : count target = f) by (destruct r; reflexivity).
+  destruct (values_policy i u base start es target c f (proj1 Through) Live eq_refl End)
+    as (policy & Out & Time & Call).
+  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (T & View & Tags & ghost & Led & Account).
+  destruct (values_written _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T View Tags
+    (separate_map _ _ _ _ _ _ _ Tags Map Own) Update Time) as (saved & Written & Ready & New & Marked).
+  pose proof (returning _ _ _ _ _ _ _ _ _ Ready New Marked (Restore own ghost Led Account)) as Back.
+  assert (Cause : forall e, caused (actual i) es e -> caused (actual i) fs e).
+  { exact (refused_copy _ _ _ _ _ _ _ _ (course_runs _ _ _ _ _ _ _ (proj1 Through)) Cost). }
+  exists full,physical,policy,es,fs,tau,clock,saved,N,f,r,rs',t',g'. split; [exact Position|].
+  split; [exact Walk|]. split; [exact Safe|]. split; [exact Cost|]. split; [exact Cause|].
+  split; [exact Alike|]. split; [exact Autos|]. split; [exact Later|]. split; [exact Below|].
+  split; [exact Keep|]. split; [exact Out|]. split; [exact Time|]. split; [exact Price|]. split.
+  - intros e Eq Storage. destruct (Price _ Eq Storage) as (z & j & needs & In & Fail).
+    destruct (Cause e (ex_intro _ z (ex_intro _ j (ex_intro _ needs
+      (conj (asked_for es z j needs In) Fail))))) as (d & q & ds' & Asked & Denied).
+    exists d,q,ds'. split; [|exact Denied]. apply in_flat_map. exists (RequestAt d q ds').
+    split; [exact Asked|now left].
+  - exact (conj Call (conj Back (conj Table' (conj Kept' (conj Map' Written))))).
+Qed.
+
 Theorem values_emplace : forall i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g
     x te rows sigma own h k K base,
   let p := values_field a in let key := at_cell addr in let expr := at_cell idx in
@@ -193,36 +261,10 @@ Theorem values_emplace : forall i a ds L G budget st rs A M c B m op part cq gq 
     map_at T_values rs' g' (State N f) p /\
     values_saved own h saved rs t M p g (kv,ex) rs' t' N g' f full r.
 Proof.
-  intros i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g x te rows sigma own h k K base
-    p key expr kv ex cmd start Builder Table Depth Kept Map Bound Fit Key Phys Expr Physical Terms At.
-  destruct (proj1 (builder_values _ _ _ _ _ _ _ _ _ _ Builder Map)) as (names & Names & Good).
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
-  assert (Own : own_object p) by (split; [reflexivity|constructor; [eexists; reflexivity|constructor]]).
-  destruct (values_body i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows
-    Table Depth Kept Names Good Fit Low Bound Key Phys Expr Physical Terms Map Own)
-    as (u & ns & tau & N & f & r & fs & clock & full & physical & Run & Walk & Safe & Price & Cost &
-       Autos & Later & Below & Keep & rs' & t' & g' & Table' & Kept' & Map' & Alike & Update).
-  destruct (scheduled_invocation _ _ _ _ _ _ _ _ _ _ Run k K) as [Through Restore].
-  set (target := (tau,ends k K (State N f) r)).
-  set (es := Action Control :: ns).
-  assert (Live : ~ lost target) by (intros [Bad|Bad]; destruct r; discriminate).
-  assert (End : count target = f) by (destruct r; reflexivity).
-  destruct (values_policy i u base start es target c f (proj1 Through) Live eq_refl End)
-    as (policy & Out & Time & Call).
-  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (T & View & Tags & ghost & Led & Account).
-  destruct (values_written _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T View Tags
-    (separate_map _ _ _ _ _ _ _ Tags Map Own) Update Time) as (saved & Written & Ready & New & Marked).
-  pose proof (returning _ _ _ _ _ _ _ _ _ Ready New Marked (Restore own ghost Led Account)) as Back.
-  assert (Cause : forall e, caused (actual i) es e -> caused (actual i) fs e).
-  { exact (refused_copy _ _ _ _ _ _ _ _ (course_runs _ _ _ _ _ _ _ (proj1 Through)) Cost). }
-  exists full,physical,policy,es,fs,tau,clock,saved,N,f,r,rs',t',g'.
-  split; [exact Walk|]. split; [exact Safe|]. split; [exact Cost|]. split; [exact Cause|].
-  split; [exact Alike|]. split; [exact Autos|]. split; [exact Later|]. split; [exact Below|].
-  split; [exact Keep|]. split; [exact Out|]. split; [exact Time|]. split; [exact Price|]. split.
-  - intros e Eq Storage. destruct (Price _ Eq Storage) as (z & j & needs & In & Fail).
-    destruct (Cause e (ex_intro _ z (ex_intro _ j (ex_intro _ needs
-      (conj (asked_for es z j needs In) Fail))))) as (d & q & ds' & Asked & Denied).
-    exists d,q,ds'. split; [|exact Denied]. apply in_flat_map. exists (RequestAt d q ds').
-    split; [exact Asked|now left].
-  - exact (conj Call (conj Back (conj Table' (conj Kept' (conj Map' Written))))).
+  intros * Builder Table Depth Kept Map Bound Fit Key Phys Expr Physical Terms At.
+  destruct (values_emplace_ranked i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g
+    x te rows sigma own h k K base
+    Builder Table Depth Kept Map Bound Fit Key Phys Expr Physical Terms At)
+    as (full & physical & policy & es & fs & tau & clock & saved & N & f & r & rs' & t' & g' & _ & Run).
+  exists full,physical,policy,es,fs,tau,clock,saved,N,f,r,rs',t',g'. exact Run.
 Qed.

@@ -69,7 +69,8 @@ Definition values_outcome c M A B p g cq gq t rs row N f r h physical :=
 Definition copy_cost E es fs := exists first copies,
   requests es = first ++ copies /\ requests fs = first ++ flat_map (one_by_one E) copies.
 
-Definition values_run i sigma c M A B p g cq gq t rs row addr expr x :=
+Definition values_capture i sigma c M p g t addr expr x
+    (post : NativeCxxLogic.heap -> nat -> ending rv -> hstore -> ending hrv -> Prop) :=
   let key := at_cell addr in
   exists u fs tau N f r events clock h physical,
     source i (table_reply i u)
@@ -79,11 +80,26 @@ Definition values_run i sigma c M A B p g cq gq t rs row addr expr x :=
       (InTable c sigma x) events (InTable clock tau (lands TReturn [] h physical)) /\
     Forall defined events /\ NativeUnrTableStack.charged (actual i) r (requests fs) /\
     copy_cost (actual i) fs events /\
-    values_outcome c M A B p g cq gq t rs row N f r h physical.
+    post N f r h physical.
+
+Definition values_run i sigma c M A B p g cq gq t rs row addr expr x :=
+  values_capture i sigma c M p g t addr expr x (values_outcome c M A B p g cq gq t rs row).
+
+(* The returned iterator's rank and insertion flag are those of the
+   actual comparison dialogue, including a key already in the table. *)
+Definition value_position t kv (r : ending rv) :=
+  forall p j made, r = Normal (put_answer p j made) ->
+  exists ks ms, search_result ks (eq (Some kv)) t ms (Normal (j,negb made)) /\
+    Forall typed_mark ms.
+
+Definition values_ranked i sigma c M A B p g cq gq t rs row addr expr x :=
+  values_capture i sigma c M p g t addr expr x
+    (fun N f r h physical => value_position t (fst row) r /\
+      values_outcome c M A B p g cq gq t rs row N f r h physical).
 
 (* Run both sides from the same clock through the exact comparator
    dialogue. The physical receiver can contain trees in the rows. *)
-Lemma values_body : forall i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows,
+Lemma values_body_ranked : forall i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows,
   let key := at_cell addr in let expr := at_cell idx in
   let ks := Auto key in let kv := enc_typed w s v in let ex := enc_expression rows x in
   let X := eq (Some kv) in
@@ -94,7 +110,7 @@ Lemma values_body : forall i sigma c M A p g cq gq t rs names B m op part addr i
   fetch M key = Some kv -> fetch A key = Some kv ->
   fetch M expr = Some ex -> fetch A expr = Some (expression_at te x) -> holds_terms B te rows ->
   map_at T_values rs g (State M c) p -> own_object p ->
-  values_run i sigma c M A B p g cq gq t rs (kv,ex) addr expr start.
+  values_ranked i sigma c M A B p g cq gq t rs (kv,ex) addr expr start.
 Proof.
   intros i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows
     key expr ks kv ex X start Table Depth Held Names Fit Good Low Bound Key Phys Expr Physical Terms Mp Own.
@@ -113,18 +129,22 @@ Proof.
     (forall j b, res = Normal (j,b) -> NativeUnrTableStack.charged (actual i) r (common ++ copies)) ->
     (forall tau, carries i u tau (ends (values_put p key expr rs) [] (State M d) res)
        (common ++ copies) (tau,at_exit N f r)) ->
+    (forall q i made, r = Normal (put_answer q i made) -> res = Normal (i,negb made)) ->
     values_outcome c M A B p g cq gq t rs (kv,ex) N f r h physical ->
-    values_run i sigma c M A B p g cq gq t rs (kv,ex) addr expr start).
+    values_ranked i sigma c M A B p g cq gq t rs (kv,ex) addr expr start).
   { intros ms ns h physical u qs last res d N f r common copies Steps Result Script Taken Find
-      Price Tail Charge End Outcome.
+      Price Tail Charge End Position Outcome.
     pose proof (finish_return _ _ _ _ _ _ _ _ _ _ _ _ _ _ Steps) as Full.
     destruct (values_scheduled i u t addr expr c M p g w s v rs start _ _ Full ms ns qs last
       res d _ N f r Unique Low Key Size Mp eq_refl Result Script Taken Find Tail Charge End sigma)
       as (events & fs & tau & clock & Walk & Safe & Paid & (first & Bill & Cost) & Source).
     exists u,fs,tau,N,f,r,events,clock,h,physical.
     split; [exact Source|]. split; [exact Walk|]. split; [exact Safe|]. split; [exact Paid|].
-    split; [|exact Outcome]. exists (first ++ common),copies.
-    now rewrite Bill, Price, Cost, !app_assoc. }
+    split; [exists (first ++ common),copies;now rewrite Bill, Price, Cost, !app_assoc|].
+    split; [|exact Outcome]. intros q rank made Answer.
+    exists ks,ms. split; [rewrite <- (Position _ _ _ Answer);exact Result|].
+    pose proof (walk_marks _ _ _ _ _ _ _ _ _ _ _ Steps) as Typed.
+    apply Forall_app in Typed. exact (proj1 Typed). }
   destruct (values_started (actual i) [] M A c B m op part cq gq t rs names w s v p addr expr g
     TReturn [] Table Depth Held Names Fit Good Low Key Phys Mp) as (ms & y & Stop & Walk & Leads).
   destruct Stop as [ms j b C n Found Le _|ms e C n Failed Le _|ms j C n e Miss Le Serve _|
@@ -136,13 +156,14 @@ Proof.
     destruct (Use u (fun _ _ => eq_refl)) as [Taken Find].
     refine (Join ms [] (HStore C (State A n) (State B m) op part)
       (Normal (NativeUnrTableInsertCalls.present b)) u qs last _ (next C) M (next C)
-      (Normal (put_answer (stamped g p) j false)) [] [] _ Hit Script Taken Find eq_refl _ _ _ _).
+      (Normal (put_answer (stamped g p) j false)) [] [] _ Hit Script Taken Find eq_refl _ _ _ _ _).
     + now rewrite app_nil_r.
     + exact (library_put_there _ _ _ T_values compare_key p (RLoc key) (obtain (RLoc expr))
         rs j g (State M (next C)) (map_clock _ _ _ _ _ _ Mp)).
     + intros ? ? ? ? Bad. discriminate.
     + intros tau. cbn [ends]. rewrite values_put_is.
       exact (answer_sent i u tau _ _ _ _ _ _ (map_clock _ _ _ _ _ _ Mp) Own).
+    + intros q rank made Eq. destruct made;[discriminate Eq|]. injection Eq as _ <-. reflexivity.
     + split; [reflexivity|]. split; [exact Le|]. split; [exact Bound|].
       split; [intros; assumption|].
       exists rs,t,g. split; [exact Table|]. split; [exact Held|].
@@ -155,11 +176,12 @@ Proof.
     destruct (Pick (fun _ => 0)) as (u & _ & Use).
     destruct (Use u (fun _ _ => eq_refl)) as [Taken Find].
     refine (Join ms [] (HStore C (State A n) (State B m) op part) (Thrown e)
-      u qs last _ (next C) M (next C) (Thrown e) [] [] _ Fail Script Taken Find eq_refl _ _ _ _).
+      u qs last _ (next C) M (next C) (Thrown e) [] [] _ Fail Script Taken Find eq_refl _ _ _ _ _).
     + now rewrite app_nil_r.
     + repeat split.
     + intros ? ? Bad. discriminate.
     + intros tau. eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
+    + intros q rank made Eq;discriminate Eq.
     + split; [reflexivity|]. split; [exact Le|]. split; [exact Bound|].
       split; [intros; assumption|].
       exists rs,t,g. split; [exact Table|]. split; [exact Held|].
@@ -173,7 +195,7 @@ Proof.
     refine (Join ms [Acquired (next C) row_need (Some e)]
       (HStore (tick C) (State A n) (State B m) op part) (Thrown e) u qs last _
       (next C) M (S (next C)) (Thrown e) [(next C,0,row_need)] []
-      Walk Missed Script Taken Find eq_refl _ _ _ _).
+      Walk Missed Script Taken Find eq_refl _ _ _ _ _).
     + exact (library_put_refused (turning (actual i) u) entry opening T_values compare_key p
         (RLoc key) (obtain (RLoc expr)) rs j (State M (next C)) e Serve).
     + intros ? ? ? exc Eq _. injection Eq as <-. exists (next C),0,row_need.
@@ -181,6 +203,7 @@ Proof.
     + intros tau. cbn [ends]. rewrite values_put_is. cbn [snd fst library_put sequel acquire].
       apply acquire_more. rewrite Serve.
       eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
+    + intros q rank made Eq;discriminate Eq.
     + split; [reflexivity|]. split; [exact Le|]. split; [exact Bound|].
       split; [intros; assumption|].
       exists rs,t,g. split; [exact Table|]. split; [exact Held|].
@@ -208,7 +231,7 @@ Proof.
     destruct (replay_copy i u M (S (next C)) key expr p rs j g w s v rows x f rq N d r
       Key Expr (map_clock _ _ _ _ _ _ Mp) Own Quiet Lib) as (Paid & Index & Schedule).
     refine (Join ms (Acquired (next C) row_need None :: ns) h physical u qs last _
-      (next C) N d r [(next C,0,row_need)] rq _ Missed Script Taken Find _ _ _ _ _).
+      (next C) N d r [(next C,0,row_need)] rq _ Missed Script Taken Find _ _ _ _ _ _).
     + pose proof (finish_notes _ _ _ _ _ _ _ _ _ _ _ Walk _ _ _ Run Safe) as Done.
       now rewrite <- app_assoc in Done.
     + exact (f_equal (cons (next C,0,row_need)) Cost).
@@ -219,6 +242,8 @@ Proof.
       exists a,q,ds. split; [now right|exact Fail].
     + intros tau. cbn [ends]. rewrite values_put_is. cbn [snd fst library_put sequel acquire].
       apply acquire_more. rewrite Serve. exact (Schedule tau).
+    + intros q rank made Eq. pose proof (Index _ Eq) as Rank.
+      destruct made;[|discriminate Rank]. injection Rank as _ ->. reflexivity.
     + split; [exact Au|]. split; [exact Le|]. split; [exact Bound'|]. split; [exact Keep|].
       destruct physical as [a|err], r as [b|err']; try contradiction Result.
       * destruct Result as (t' & z & Tbl & Cells & Kept & Map & Write & End & Hand).
@@ -232,4 +257,26 @@ Proof.
         exists rs,t,g. split; [exact Tbl|]. split; [exact Kept|].
         split; [exact (map_clock _ _ _ _ _ _ Mp)|]. split; [exact Eq|].
         repeat split; exact Clock.
+Qed.
+
+Lemma values_body : forall i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows,
+  let key := at_cell addr in let expr := at_cell idx in
+  let ks := Auto key in let kv := enc_typed w s v in let ex := enc_expression rows x in
+  let X := eq (Some kv) in
+  let start := values_start [] A c B m op part cq key expr TReturn [] in
+  table_in B cq gq t -> (depth t < 2 ^ 28)%Z -> values_kept B t rs ->
+  map fst rs = map VKeys.enc_key names -> every VKeys.key_fits names -> VKeys.key_fits (w,s,v) ->
+  NativeCxxLogic.below c M -> NativeCxxLogic.below m B ->
+  fetch M key = Some kv -> fetch A key = Some kv ->
+  fetch M expr = Some ex -> fetch A expr = Some (expression_at te x) -> holds_terms B te rows ->
+  map_at T_values rs g (State M c) p -> own_object p ->
+  values_run i sigma c M A B p g cq gq t rs (kv,ex) addr expr start.
+Proof.
+  intros i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows
+    key expr ks kv ex X start Table Depth Held Names Fit Good Low Bound Key Phys Expr Physical Terms Mp Own.
+  destruct (values_body_ranked i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows
+    Table Depth Held Names Fit Good Low Bound Key Phys Expr Physical Terms Mp Own)
+    as (u & fs & tau & N & f & r & events & clock & h & physical & Run & Walk & Safe & Paid & Cost & _ & Outcome).
+  exists u,fs,tau,N,f,r,events,clock,h,physical.
+  exact (conj Run (conj Walk (conj Safe (conj Paid (conj Cost Outcome))))).
 Qed.

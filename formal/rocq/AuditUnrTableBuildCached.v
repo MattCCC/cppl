@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildCached.
+Print Assumptions NativeUnrTableBuildCached.cache_retire
+  NativeUnrTableBuildCached.cache_frame
+  NativeUnrTableBuildCached.carried_cache
+  NativeUnrTableBuildCached.store_after_read.

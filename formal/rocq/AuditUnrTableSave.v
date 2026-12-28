@@ -8,4 +8,6 @@ Print Assumptions NativeUnrTableSave.save_site
   NativeUnrTableSave.returned_locals
   NativeUnrTableSave.saved_storage
   NativeUnrTableSave.save_charge
-  NativeUnrTableSave.write_cache.
+  NativeUnrTableSave.write_cache
+  NativeUnrTableSave.returned_head
+  NativeUnrTableSave.write_cache_ranked.
