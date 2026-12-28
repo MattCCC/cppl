@@ -102,7 +102,7 @@ Definition value_closed i own origin first k K M n a ds limits G r St cq gq :=
         (forall B m slot gen t, range_link a M B m slot gen t -> range_link a R B m slot gen t) /\
         fetch R (divisions_field a) = fetch M (divisions_field a)).
 
-Theorem value_open : forall i sigma own h k K M n a term ty ds limits G r St x w s
+Theorem value_open_width : forall i sigma own h k K M n a term ty ds limits G r St x w s
     B m (op part : nat) cq gq t extra,
   let cmd := builder_value a term ty k in
   let origin := (sigma,Running cmd K (State M n)) in
@@ -110,16 +110,16 @@ Theorem value_open : forall i sigma own h k K M n a term ty ds limits G r St x w
   owed i -> fit (environment i) -> client_at i first origin ->
   NativeKernelLinear.builder_at M a ds limits G r St ->
   fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
-  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> fits_width w ->
   cache_link a M B m cq gq t ->
   NativeUnrTablePathCoverage.cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
   value_closed i own origin first k K M n a ds limits G r St cq gq \/
   waiting_terms i own origin first k K M n a term ty ds limits G r St x w s B m cq gq t.
 Proof.
   intros i sigma own h k K M n a term ty ds limits G r St x w s B m op part cq gq t extra
-    cmd origin first Ow Fit At Builder Read Apart Size TypeAt Other OK Link Room Bound.
-  destruct (lookup_operand i (turn (actual i)) sigma own h k K M n a term ty ds limits G r St x w s
-    (State [] 0) B m op part cq gq t At Builder Read Apart Size TypeAt Other OK Link)
+    cmd origin first Ow Fit At Builder Read Apart Size TypeAt Other Width Link Room Bound.
+  destruct (lookup_operand_width i (turn (actual i)) sigma own h k K M n a term ty ds limits G r St x w s
+    (State [] 0) B m op part cq gq t At Builder Read Apart Size TypeAt Other Width Link)
     as [Hit|Miss].
   - destruct Hit as (policy & es & tau & d & result & last & Later & Run & End & Price &
       (prefix & tail & site & point & fs & -> & _ & _ & _ & Cost & before & Paid & Physical) & Done).
@@ -164,8 +164,8 @@ Proof.
       (proj2 (close_local a n f w s v N Early Later))) as Keep.
     destruct (miss_branches i tau own last L d a term ty n f key F v w s ds limits G budget St
       extra B m op part cq gq t Ow Fit Current Normalized VFit TyNow
-      (NativeKernelLinearConstraints.type_width _ _ OK) Room Bound Key Linked End)
-      as [Bad|(_ & Items & Branches)].
+      Width Room Bound Key Linked End)
+      as [Bad|(OK & Items & Branches)].
     + destruct Bad as (final & c & answer & Time & Fail & Cache).
       destruct (join_cache i plan tau own last (value_miss a term ty n f key) F L d
         (turn (actual i)) origin first final (prepared_exit n) F L c (cache_answer answer)
@@ -256,4 +256,25 @@ Proof.
           unfold range_link,ranges. rewrite (proj2 Frame F_ranges_ ltac:(now right;left)).
           exact (RangeL _ _ _ _ _ Token). }
         exact (eq_trans DivR (eq_trans (proj2 Frame F_divisions_ ltac:(now right;right;left)) DivL)).
+Qed.
+
+Corollary value_open : forall i sigma own h k K M n a term ty ds limits G r St x w s
+    B m (op part : nat) cq gq t extra,
+  let cmd := builder_value a term ty k in
+  let origin := (sigma,Running cmd K (State M n)) in
+  let first := at_host i sigma own h cmd K in
+  owed i -> fit (environment i) -> client_at i first origin ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  cache_link a M B m cq gq t ->
+  NativeUnrTablePathCoverage.cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
+  value_closed i own origin first k K M n a ds limits G r St cq gq \/
+  waiting_terms i own origin first k K M n a term ty ds limits G r St x w s B m cq gq t.
+Proof.
+  intros i sigma own h k K M n a term ty ds limits G r St x w s B m op part cq gq t extra
+    cmd origin first Ow Fit At Builder Read Apart Size TypeAt Other OK Link Room Bound.
+  exact (value_open_width i sigma own h k K M n a term ty ds limits G r St x w s
+    B m op part cq gq t extra Ow Fit At Builder Read Apart Size TypeAt Other
+    (NativeKernelLinearValues.int_ty_ok_width w s OK) Link Room Bound).
 Qed.

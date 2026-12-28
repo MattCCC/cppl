@@ -190,13 +190,13 @@ Definition cache_progress i origin history first own M N n a term ty ds limits G
         | Thrown _ => True
         end)).
 
-Lemma consult_cache : forall i origin u history first sigma own M N n a term ty ds limits G r St f w s v k K
+Lemma consult_cache_width : forall i origin u history first sigma own M N n a term ty ds limits G r St f w s v k K
     A B m op j cq gq t,
   a < n -> S (S n) <= f ->
   NativeKernelLinear.builder_at M a ds limits G (S r) St ->
   took_level a M (S r) N ->
   cache_link a M B m cq gq t ->
-  Syntax.int_ty_ok w s = true -> NativeKernelTrees.term_fits v ->
+  fits_width w -> NativeKernelTrees.term_fits v ->
   key_ready i u origin history first sigma own N n a term ty ds limits G r St f w s v k K ->
   cache_progress i origin history first own M N n a term ty ds limits G r St f w s v k K A B m op j cq gq t.
 Proof.
@@ -214,7 +214,7 @@ Proof.
   destruct (inspect_cache i a ds limits G r St rs A L (S key) B m op j cq gq t w s v key g
     sigma own mid ty term (at_cell (S n)) (at_cell f) (RClass 9%positive)
     (normalized_type (frame_env a term ty n)) (prepared_exit n) F u Builder Table Kept Small Map
-    (conj (NativeKernelLinearValues.int_ty_ok_width w s Ty) Fit) Key At)
+    (conj Ty Fit) Key At)
     as (full & physical & res & policy & tau & es & fs & last & d & result &
         (prefix & suffix & Cut & Lookup) & Blocks & Autos & Range & Begun & Clock & Same & Case &
         Cost & Walk & Paid & Run & Linked).
@@ -246,16 +246,31 @@ Proof.
       (undo_level _ _ _ _ _ _ _ _ Model Take) Emit All Bill Joined Linked (paid_tail _ _ _ pre _ Cost)).
 Qed.
 
+Corollary consult_cache : forall i origin u history first sigma own M N n a term ty ds limits G r St f w s v k K
+    A B m op j cq gq t,
+  a < n -> S (S n) <= f ->
+  NativeKernelLinear.builder_at M a ds limits G (S r) St ->
+  took_level a M (S r) N ->
+  cache_link a M B m cq gq t ->
+  Syntax.int_ty_ok w s = true -> NativeKernelTrees.term_fits v ->
+  key_ready i u origin history first sigma own N n a term ty ds limits G r St f w s v k K ->
+  cache_progress i origin history first own M N n a term ty ds limits G r St f w s v k K A B m op j cq gq t.
+Proof.
+  intros * Low Later Model Take Link Ty Fit Ready.
+  exact (consult_cache_width i origin u history first sigma own M N n a term ty ds limits G r St f w s v k K
+    A B m op j cq gq t Low Later Model Take Link (NativeKernelLinearValues.int_ty_ok_width w s Ty) Fit Ready).
+Qed.
+
 (* On the path that returned from normal, every successful key
    construction reaches the physical lookup. *)
-Theorem value_lookup : forall i u sigma own h k K M n a term ty ds limits G r St x w s
+Theorem value_lookup_width : forall i u sigma own h k K M n a term ty ds limits G r St x w s
     A B m op j cq gq t,
   let cmd := builder_value a term ty k in let origin := (sigma,Running cmd K (State M n)) in
   let start := at_host i sigma own h cmd K in let F := division_stack n k K in
   let next := after_frame a term ty n r in
   client_at i start origin -> NativeKernelLinear.builder_at M a ds limits G r St ->
   fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
-  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> fits_width w ->
   cache_link a M B m cq gq t ->
   exists N pre events held,
     let target := (sigma,Running next F (frame_at a N n (has_level r))) in
@@ -305,6 +320,47 @@ Proof.
   right. exists v. split; [reflexivity|]. split; [exact Valid|]. split; [exact Exact|]. split; [exact Copy|].
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Obj].
-  exact (consult_cache i origin u (pre ++ es) _ tau own M N n a term ty ds limits G r St f w s v k K
+  exact (consult_cache_width i origin u (pre ++ es) _ tau own M N n a term ty ds limits G r St f w s v k K
     A B m op j cq gq t (NativeCxxLogic.fetch_root _ _ _ _ Obj Below) Later Model Take Cache Ok Valid Step).
+Qed.
+
+Corollary value_lookup : forall i u sigma own h k K M n a term ty ds limits G r St x w s
+    A B m op j cq gq t,
+  let cmd := builder_value a term ty k in let origin := (sigma,Running cmd K (State M n)) in
+  let start := at_host i sigma own h cmd K in let F := division_stack n k K in
+  let next := after_frame a term ty n r in
+  client_at i start origin -> NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  cache_link a M B m cq gq t ->
+  exists N pre events held,
+    let target := (sigma,Running next F (frame_at a N n (has_level r))) in
+    let point := at_host i sigma own held next F in
+    took_level a M r N /\ physical_path start events point /\ requests pre = [] /\ requests events = [] /\
+    through_call i origin (table_reply i u) pre target /\ client_at i point target /\
+    match r with
+    | 0 => let c := S (S n) in
+        value_exited i u origin pre point sigma own M n k K (diagnostic_cost c exhausted)
+          (diagnostic_clock (actual i) c exhausted) (exhausted_answer (actual i) c)
+    | S d =>
+      exists es tau f prior returned,
+        let resume := normalized_after a term ty n in
+        let src := (tau,ends resume F (State (frame_heap a N n) f) prior) in
+        let p := response_point (actual i) tau own returned resume F prior 0 in
+        through_call i target (table_reply i u) es src /\
+        through_call i origin (table_reply i u) (pre ++ es) src /\ client_at i p src /\
+        (owed i -> fit (environment i) -> u = turn (actual i) ->
+          physical_path start (events ++ es) p) /\
+        S (S n) <= f /\ charged (actual i) prior (requests es) /\
+        ((exists cost e answer, value_exited i u origin (pre ++ es) p tau own M n k K cost e answer) \/
+         (exists v, prior = Normal (RVal (norm_value v)) /\ NativeKernelTrees.term_fits v /\
+           v = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
+           refusal (actual i) (enc_of_term v) (S f) = None /\
+           cache_progress i origin (pre ++ es) p own M N n a term ty ds limits G d St f w s v k K
+             A B m op j cq gq t))
+    end.
+Proof.
+  intros * At Model Term T Fit Ty Y Ok Cache.
+  exact (value_lookup_width i u sigma own h k K M n a term ty ds limits G r St x w s
+    A B m op j cq gq t At Model Term T Fit Ty Y (NativeKernelLinearValues.int_ty_ok_width w s Ok) Cache).
 Qed.

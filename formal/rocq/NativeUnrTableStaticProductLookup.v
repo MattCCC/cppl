@@ -71,13 +71,13 @@ Definition operand_miss i u origin initial own k K M n a arg ty ds limits G r St
 
 (* Preserve both argument reads without a separation requirement between
    them. Each argument must be external to the mutated Builder cell. *)
-Lemma lookup_operand : forall i u sigma own h k K M n a arg ty ds limits G r St x w s
+Lemma lookup_operand_width : forall i u sigma own h k K M n a arg ty ds limits G r St x w s
     (A : state) B m (op j : nat) cq gq t,
   let cmd := builder_value a arg ty k in let origin := (sigma,Running cmd K (State M n)) in
   client_at i (at_host i sigma own h cmd K) origin ->
   NativeKernelLinear.builder_at M a ds limits G r St ->
   fetch M arg = Some (enc_of_term x) -> root arg <> a -> NativeKernelTrees.term_fits x ->
-  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> fits_width w ->
   cache_link a M B m cq gq t ->
   (exists policy events tau d result final,
     let target := (tau,ends k K (State M d) result) in
@@ -101,7 +101,7 @@ Proof.
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as [fields Obj].
   assert (Early : a < n) by exact (NativeCxxLogic.fetch_root _ _ _ _ Obj
     (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ At)).
-  destruct (value_lookup i u sigma own h k K M n a arg ty ds limits G r St x w s A B m op j cq gq t
+  destruct (value_lookup_width i u sigma own h k K M n a arg ty ds limits G r St x w s A B m op j cq gq t
     At Builder Read Apart Fit TypeAt Other OK Linked)
     as (N & pre & before & held & Took & Opened & Pre & Init & Before & Live & Cases).
   destruct r as [|budget].
@@ -144,6 +144,38 @@ Proof.
              as (rs & z & copy & dc & fresh & -> & Table).
            exists rs,z,copy,dc,fresh. exact (conj eq_refl Table).
         -- right. left. exists e. reflexivity.
+Qed.
+
+Corollary lookup_operand : forall i u sigma own h k K M n a arg ty ds limits G r St x w s
+    (A : state) B m (op j : nat) cq gq t,
+  let cmd := builder_value a arg ty k in let origin := (sigma,Running cmd K (State M n)) in
+  client_at i (at_host i sigma own h cmd K) origin ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M arg = Some (enc_of_term x) -> root arg <> a -> NativeKernelTrees.term_fits x ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  cache_link a M B m cq gq t ->
+  (exists policy events tau d result final,
+    let target := (tau,ends k K (State M d) result) in
+    let response := response_point (actual i) tau own final k K result 0 in
+    n <= d /\ through_call i origin (table_reply i policy) events target /\
+    client_at i response target /\ charged (actual i) result (requests events) /\
+    (exists prefix suffix site point fs, events = prefix ++ suffix /\
+       through_call i origin (table_reply i u) prefix site /\ client_at i point site /\
+       physical_path point fs response /\ requests fs = requests suffix /\
+       exists before, requests before = requests prefix /\
+         (owed i -> fit (environment i) -> u = turn (actual i) ->
+          physical_path (at_host i sigma own h cmd K) (before ++ fs) response)) /\
+    (early_value result \/ (exists e, result = Thrown e) \/
+       exists rs z full dc fresh,
+         result = Normal (successful rs z) /\ natural_table T_terms full dc 0 fresh (map fst rs) /\
+         rows fresh = enc_terms rs /\ rows_fit rs /\ fits_wide z)) \/
+  operand_miss i u origin (at_host i sigma own h cmd K) own k K M n a arg ty ds limits G r St x w s B m cq gq t.
+Proof.
+  intros i u sigma own h k K M n a arg ty ds limits G r St x w s A B m op j cq gq t
+    cmd origin At Builder Read Apart Fit TypeAt Other OK Linked.
+  exact (lookup_operand_width i u sigma own h k K M n a arg ty ds limits G r St x w s
+    A B m op j cq gq t At Builder Read Apart Fit TypeAt Other
+    (NativeKernelLinearValues.int_ty_ok_width w s OK) Linked).
 Qed.
 
 

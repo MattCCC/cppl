@@ -3,5 +3,7 @@ Print Assumptions NativeUnrTableValueLookup.cache_birth
   NativeUnrTableValueLookup.scoped_cache
   NativeUnrTableValueLookup.answered_cache
   NativeUnrTableValueLookup.release_cached
+  NativeUnrTableValueLookup.consult_cache_width
   NativeUnrTableValueLookup.consult_cache
+  NativeUnrTableValueLookup.value_lookup_width
   NativeUnrTableValueLookup.value_lookup.

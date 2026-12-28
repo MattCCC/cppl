@@ -80,7 +80,7 @@ Local Abbreviation progress_at ds L G prior w s ms :=
 
 (* An invocation either returns to its caller, including unwind, or reaches
    the selection of a conversion or a first division in a nested variable. *)
-Theorem value_progress : forall i sigma own h k K M n a term ty ds limits G r St x w s
+Theorem value_progress_width : forall i sigma own h k K M n a term ty ds limits G r St x w s
     D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra,
   let cmd := builder_value a term ty k in
   let origin := (sigma,Running cmd K (State M n)) in
@@ -88,7 +88,7 @@ Theorem value_progress : forall i sigma own h k K M n a term ty ds limits G r St
   owed i -> fit (environment i) -> client_at i first origin ->
   NativeKernelLinear.builder_at M a ds limits G r St -> accounted St ->
   fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
-  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> fits_width w ->
   variable_link a M D m slot gen vt -> table_in (memory B) cq gq tree ->
   NativeCxxLogic.below (next B) (memory B) ->
   fetch M (divisions_field a) = Some (map_value T_divisions (rows tree)) ->
@@ -107,9 +107,9 @@ Theorem value_progress : forall i sigma own h k K M n a term ty ds limits G r St
     recursive_factor i origin first own F n a term ty f key d (prepared_exit n) w s poly
       ds limits G budget St slot gen cq gq A method part xc xg rc rg).
 Proof.
-  intros * Ow Fit At Start Account Input Apart Size TypeAt Away OK Vars Table Low Div Cache Ranges Room Max.
-  destruct (value_open i sigma own h k K M n a term ty ds limits G r St x w s
-    X mx 0 0 xc xg xt extra Ow Fit At Start Input Apart Size TypeAt Away OK Cache Room Max)
+  intros * Ow Fit At Start Account Input Apart Size TypeAt Away Width Vars Table Low Div Cache Ranges Room Max.
+  destruct (value_open_width i sigma own h k K M n a term ty ds limits G r St x w s
+    X mx 0 0 xc xg xt extra Ow Fit At Start Input Apart Size TypeAt Away Width Cache Room Max)
     as [Done|Waiting].
   { left. destruct Done as (policy & tau & R & c & result & Exit & Later & Moved & Level & Outcome).
     exists policy,tau,R,c,result. split; [exact Exit|]. split; [exact Later|]. split; [exact Moved|].
@@ -122,7 +122,7 @@ Proof.
     split; [exact (Var _ _ _ _ _ Vars)|]. split; [exact Table|]. split; [exact Low|].
     split; [exact (eq_trans Same Div)|]. exact (conj Link (Range _ _ _ _ _ Ranges)). }
   destruct Waiting as (budget & N & f & v & poly & d & base & tau & es & events & last &
-    -> & Took & Early & Later & KeyBound & VFit & Norm & _ & Read & Nonempty & Poly & Below &
+    -> & Took & Early & Later & KeyBound & VFit & Norm & OK & Read & Nonempty & Poly & Below &
     (_ & RangeL & VarL & _ & DivL) & Current & Link & Key & Saved & Ty & Walk & Price & Through & Here).
   destruct poly as [[|[fs cf] ms] z]; [now destruct Nonempty|].
   set (poly := (((fs,cf)::ms,z) : Normalize.poly)) in *.
@@ -245,4 +245,38 @@ Proof.
       full 0 t ts Ow Fit Early Later eq_refl Start Took Moved Bound New Account Good Growth
       Ty' Away OK Room Max VFit Key' Saved' Read Nonempty Poly One Natural Held Gather Var Table'
       Low' Div' Cache' Range Exit).
+Qed.
+
+Corollary value_progress : forall i sigma own h k K M n a term ty ds limits G r St x w s
+    D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra,
+  let cmd := builder_value a term ty k in
+  let origin := (sigma,Running cmd K (State M n)) in
+  let first := at_host i sigma own h cmd K in
+  owed i -> fit (environment i) -> client_at i first origin ->
+  NativeKernelLinear.builder_at M a ds limits G r St -> accounted St ->
+  fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  variable_link a M D m slot gen vt -> table_in (memory B) cq gq tree ->
+  NativeCxxLogic.below (next B) (memory B) ->
+  fetch M (divisions_field a) = Some (map_value T_divisions (rows tree)) ->
+  cache_link a M X mx xc xg xt -> range_link a M C mc rc rg ct ->
+  cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
+  value_result i own origin first k K M n a ds limits G r St slot gen cq gq xc xg rc rg \/
+  (exists budget N f v poly d,
+    let key := key_cell v f in let L := local_heap a N n f w s v in
+    let F := expression_stack d (local_stack n f v k K) in
+    r = S budget /\ took_level a M r N /\ a < n /\ S (S n) <= f /\ S key < d /\
+    NativeKernelTrees.term_fits v /\
+    v = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
+    poly = Normalize.read w s v /\ fst poly <> [] /\ NativeKernelLinear.polynomial_fits w s poly /\
+    NativeKernelLinear.builder_at L a ds limits G budget St /\
+    fetch L (at_cell key) = Some (enc_typed w s v) /\ fetch L (at_cell f) = Some (norm_value v) /\
+    recursive_factor i origin first own F n a term ty f key d (prepared_exit n) w s poly
+      ds limits G budget St slot gen cq gq A method part xc xg rc rg).
+Proof.
+  intros * Ow Fit At Start Account Input Apart Size TypeAt Away OK Vars Table Low Div Cache Ranges Room Max.
+  exact (value_progress_width i sigma own h k K M n a term ty ds limits G r St x w s
+    D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra
+    Ow Fit At Start Account Input Apart Size TypeAt Away (NativeKernelLinearValues.int_ty_ok_width w s OK)
+    Vars Table Low Div Cache Ranges Room Max).
 Qed.

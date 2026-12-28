@@ -1,3 +1,4 @@
 From CppL Require NativeUnrTableStaticProductLookup.
-Print Assumptions NativeUnrTableStaticProductLookup.lookup_operand
+Print Assumptions NativeUnrTableStaticProductLookup.lookup_operand_width
+  NativeUnrTableStaticProductLookup.lookup_operand
   NativeUnrTableStaticProductLookup.product_operand.
