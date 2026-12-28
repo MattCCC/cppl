@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildCacheScalar.
+Print Assumptions NativeUnrTableBuildCacheScalar.failed_scalar
+  NativeUnrTableBuildCacheScalar.literal_saved
+  NativeUnrTableBuildCacheScalar.centered_saved.

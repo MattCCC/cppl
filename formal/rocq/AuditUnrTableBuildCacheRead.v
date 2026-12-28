@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildCacheRead.
+Print Assumptions NativeUnrTableBuildCacheRead.same_cost
+  NativeUnrTableBuildCacheRead.ordinary_cache_path
+  NativeUnrTableBuildCacheRead.read_miss.

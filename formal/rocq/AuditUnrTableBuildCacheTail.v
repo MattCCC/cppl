@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildCacheTail.
+Print Assumptions NativeUnrTableBuildCacheTail.before_copy
+  NativeUnrTableBuildCacheTail.no_store
+  NativeUnrTableBuildCacheTail.stored_range.

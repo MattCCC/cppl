@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildWrapInsert.
+Print Assumptions NativeUnrTableBuildWrapInsert.wrap_operand
+  NativeUnrTableBuildWrapInsert.term_under
+  NativeUnrTableBuildWrapInsert.wrap_replaced
+  NativeUnrTableBuildWrapInsert.wrap_insert.

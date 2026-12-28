@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableBuildWrapEnd.
+Print Assumptions NativeUnrTableBuildWrapEnd.finite_expression
+  NativeUnrTableBuildWrapEnd.registered_wrapped
+  NativeUnrTableBuildWrapEnd.normal_publication
+  NativeUnrTableBuildWrapEnd.finite_tail
+  NativeUnrTableBuildWrapEnd.published_field
+  NativeUnrTableBuildWrapEnd.wrapped_room
+  NativeUnrTableBuildWrapEnd.builder_registered_count
+  NativeUnrTableBuildWrapEnd.wrapped_registration.

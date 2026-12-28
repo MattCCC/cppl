@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableBuildCacheOpen.
+Print Assumptions NativeUnrTableBuildCacheOpen.value_open.

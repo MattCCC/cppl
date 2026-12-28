@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableBuildWrapBound.
+Print Assumptions NativeUnrTableBuildWrapBound.bound_body
+  NativeUnrTableBuildWrapBound.builder_arranged
+  NativeUnrTableBuildWrapBound.wrapped_control
+  NativeUnrTableBuildWrapBound.wrapped_prefix
+  NativeUnrTableBuildWrapBound.wrap_expression_read
+  NativeUnrTableBuildWrapBound.wrap_type_read
+  NativeUnrTableBuildWrapBound.wrap_bounded.

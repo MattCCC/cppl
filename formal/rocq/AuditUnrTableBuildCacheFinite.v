@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildCacheFinite.
+Print Assumptions NativeUnrTableBuildCacheFinite.cache_time
+  NativeUnrTableBuildCacheFinite.cache_preserved
+  NativeUnrTableBuildCacheFinite.finite_saved.

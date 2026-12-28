@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildMonomials.
+Print Assumptions NativeUnrTableBuildMonomials.begin_monomials
+  NativeUnrTableBuildMonomials.begin_range
+  NativeUnrTableBuildMonomials.first_monomial
+  NativeUnrTableBuildMonomials.first_factor_call.

@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableBuildPublish.
+Print Assumptions NativeUnrTableBuildPublish.drop_published
+  NativeUnrTableBuildPublish.centered_published.

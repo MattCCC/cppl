@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildCacheExact.
+Print Assumptions NativeUnrTableBuildCacheExact.failed_terms
+  NativeUnrTableBuildCacheExact.exact_stored
+  NativeUnrTableBuildCacheExact.exact_saved.

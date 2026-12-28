@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTableBuildCacheRestore.
+Print Assumptions NativeUnrTableBuildCacheRestore.retain_fields
+  NativeUnrTableBuildCacheRestore.retain_fuel
+  NativeUnrTableBuildCacheRestore.retain_next
+  NativeUnrTableBuildCacheRestore.close_local
+  NativeUnrTableBuildCacheRestore.caller_cell
+  NativeUnrTableBuildCacheRestore.returned_level
+  NativeUnrTableBuildCacheRestore.returned_model
+  NativeUnrTableBuildCacheRestore.resume_prepared
+  NativeUnrTableBuildCacheRestore.cache_to_caller
+  NativeUnrTableBuildCacheRestore.resumed_divisions.

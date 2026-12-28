@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTableBuildLimitRun.
+Print Assumptions NativeUnrTableBuildLimitRun.failed_limit
+  NativeUnrTableBuildLimitRun.attach_limit
+  NativeUnrTableBuildLimitRun.finish_limit
+  NativeUnrTableBuildLimitRun.constraint_effect
+  NativeUnrTableBuildLimitRun.limit_upper_run
+  NativeUnrTableBuildLimitRun.limit_updated
+  NativeUnrTableBuildLimitRun.limit_lower_run
+  NativeUnrTableBuildLimitRun.limit_invoked
+  NativeUnrTableBuildLimitRun.limit_cons
+  NativeUnrTableBuildLimitRun.limit_model.

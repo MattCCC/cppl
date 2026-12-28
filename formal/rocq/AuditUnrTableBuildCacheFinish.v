@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildCacheFinish.
+Print Assumptions NativeUnrTableBuildCacheFinish.join_cache
+  NativeUnrTableBuildCacheFinish.completed_terms
+  NativeUnrTableBuildCacheFinish.single_saved.
