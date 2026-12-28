@@ -1,0 +1,34 @@
+From CppL Require NativeUnrTablePathCoverage.
+Print Assumptions NativeUnrTablePathCoverage.prior
+  NativeUnrTablePathCoverage.account_next
+  NativeUnrTablePathCoverage.accounted_empty
+  NativeUnrTablePathCoverage.variable_prefix
+  NativeUnrTablePathCoverage.accounted_bound
+  NativeUnrTablePathCoverage.growth_same
+  NativeUnrTablePathCoverage.growth_next
+  NativeUnrTablePathCoverage.growth_wrap
+  NativeUnrTablePathCoverage.value_stored
+  NativeUnrTablePathCoverage.each_accounts
+  NativeUnrTablePathCoverage.value_additions
+  NativeUnrTablePathCoverage.variable_additions
+  NativeUnrTablePathCoverage.conversion_additions
+  NativeUnrTablePathCoverage.quotient_prefix
+  NativeUnrTablePathCoverage.division_additions
+  NativeUnrTablePathCoverage.translation_accounts
+  NativeUnrTablePathCoverage.accounted_value
+  NativeUnrTablePathCoverage.accounted_variable
+  NativeUnrTablePathCoverage.accounted_pair
+  NativeUnrTablePathCoverage.accounted_each
+  NativeUnrTablePathCoverage.value_count
+  NativeUnrTablePathCoverage.truth_count
+  NativeUnrTablePathCoverage.fact_count
+  NativeUnrTablePathCoverage.facts_count
+  NativeUnrTablePathCoverage.prefix_count
+  NativeUnrTablePathCoverage.accounted_truth
+  NativeUnrTablePathCoverage.accounted_fact
+  NativeUnrTablePathCoverage.accounted_facts
+  NativeUnrTablePathCoverage.prefix_accounts
+  NativeUnrTablePathCoverage.value_rows_bound
+  NativeUnrTablePathCoverage.cache_after
+  NativeUnrTablePathCoverage.cache_bound
+  NativeUnrTablePathCoverage.prefix_variable_room.

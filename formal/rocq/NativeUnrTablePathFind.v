@@ -24,7 +24,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeCxxOrderBridge NativeKernelCells NativeUnrTableSource NativeCxxInteger.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse.
 From CppL Require Import NativeUnrTableQueries.
-From CppL Require NativeUnrCalls.
+From CppL Require NativeUnrCalls Linear NativeUnrTablePathCoverage NativeUnrTableBound.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -346,6 +346,67 @@ Qed.
    physical node and the iterator to its rank in the caller's map. *)
 Definition values_field a := NativeCxxValue.member (at_cell a) F_values_.
 
+Lemma builder_values : forall M a ds L G budget st c g rs,
+  let p := values_field a in
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  map_at T_values rs g (State M c) p ->
+  (exists keys, map fst rs = map NativeKernelLinearValues.enc_key keys /\
+    every NativeKernelLinearValues.key_fits keys) /\
+  List.length rs <= List.length (Linear.svalues st) /\
+  (Z.of_nat (List.length (Linear.svars st)) <= 2 ^ 32)%Z.
+Proof.
+  intros * Builder Mp.
+  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Builder)
+    as (gen & pc & pl & lv & hints & vt & xt & dt & rt & Obj & Parts & _).
+  destruct Parts as (_ & _ & Values & _ & _ & Numeric & Fits & _).
+  assert (Names : map_at T_values (map value_row xt) gen (State M c) p).
+  { eexists. split; [exact Obj|]. split; [left; reflexivity|reflexivity]. }
+  assert (Rows : rs = map value_row xt).
+  { pose proof (map_fetch _ _ _ _ _ Names) as R. rewrite (map_fetch _ _ _ _ _ Mp) in R.
+    now injection R. }
+  split.
+  - exists (map key_of xt). split.
+    + rewrite Rows. exact (NativeKernelLinearValues.value_rows_keys xt).
+    + exact (NativeKernelLinearValues.value_keys_fit _ _ _ _ Fits).
+  - rewrite Rows, map_length. exact (conj (NativeUnrTablePathCoverage.value_rows_bound _ _ Values) (proj1 Numeric)).
+Qed.
+
+(* Check the height guard of the physical insertion from the cache
+   actually held by the Builder, even when expressions own nested trees. *)
+Theorem values_depth : forall M a ds L G budget st c g rs B slot_id root_id t k,
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  table_in B slot_id root_id t -> values_kept B t rs ->
+  map_at T_values rs g (State M c) (values_field a) ->
+  NativeUnrTablePathCoverage.cache_room k st -> (Z.of_nat k <= 3 * 2 ^ 63)%Z ->
+  (depth t < 2 ^ 28)%Z.
+Proof.
+  intros * Builder (_ & _ & _ & Heights & Balance) Kept Mp Space Top.
+  destruct (builder_values _ _ _ _ _ _ _ _ _ _ Builder Mp) as (_ & Rows & Vars).
+  assert (Len : List.length (rows t) <= 2 ^ 66).
+  { rewrite NativeUnrTableInsert.rows_cells, <- (shown_length _ _ _ _ (proj1 Kept)).
+    unfold NativeUnrTablePathCoverage.cache_room in Space.
+    apply Nat2Z.inj_le. rewrite Nat2Z.inj_pow. change (Z.of_nat (List.length rs) <= 2 ^ 66)%Z. lia. }
+  pose proof (NativeUnrTableBound.depth_bounded t 66 Heights Balance Len) as Height.
+  clear - Height. lia.
+Qed.
+
+Theorem values_after_prefix : forall M a ds L G budget st c g rs B slot_id root_id t
+    sig body nf Fs before n w s fs ix,
+  fits_size (List.length Fs) ->
+  (exists d, forall r, d <= r -> Linear.facts sig body G nf r Linear.empty Fs = Some before) ->
+  Linear.variable sig body G nf n before w s fs = Some (st,ix) ->
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  table_in B slot_id root_id t -> values_kept B t rs ->
+  map_at T_values rs g (State M c) (values_field a) ->
+  NativeUnrTablePathCoverage.accounted st /\ (depth t < 2 ^ 28)%Z.
+Proof.
+  intros * Size Prior Run Builder Table Kept Mp.
+  destruct (NativeUnrTablePathCoverage.prefix_variable_room _ _ _ _ _ _ _ _ _ _ _ _ Prior Run)
+    as [Done Space].
+  split; [exact Done|]. eapply values_depth; [exact Builder|exact Table|exact Kept|exact Mp|exact Space|].
+  unfold fits_size in Size. rewrite Nat2Z.inj_mul. lia.
+Qed.
+
 Theorem values_find : forall i a ds L G budget st rs C M c B m op j slot_id root_id t w s v n g
     sigma own h k K base,
   let p := values_field a in let key := at_cell n in
@@ -376,18 +437,10 @@ Theorem values_find : forall i a ds L G budget st rs C M c B m op j slot_id root
         fetch M (row_at (stamped g p) index) = Some (VPair name encoded).
 Proof.
   intros * Builder Table Kept Mp Fit Read At.
-  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Builder)
-    as (gen & pc & pl & lv & hints & vt & xt & dt & rt & Obj & Parts & _).
-  destruct Parts as (_ & _ & _ & _ & _ & _ & Fits & _).
-  assert (Names : map_at T_values (map value_row xt) gen (State M c) p).
-  { eexists. split; [exact Obj|]. split; [left; reflexivity|reflexivity]. }
-  assert (Rows : rs = map value_row xt).
-  { pose proof (map_fetch _ _ _ _ _ Names) as R. rewrite (map_fetch _ _ _ _ _ Mp) in R.
-    now injection R. }
+  pose proof (proj1 (builder_values _ _ _ _ _ _ _ _ _ _ Builder Mp)) as Keys.
   destruct (borrowed_find i T_values expression_shown rs C M c B m op j slot_id root_id t
     w s v p n g TReturn [] sigma own h k K base eq_refl eq_refl Table (proj1 Kept)
-    (ex_intro _ (map key_of xt) (conj (eq_trans (f_equal (map fst) Rows)
-        (NativeKernelLinearValues.value_rows_keys xt)) (NativeKernelLinearValues.value_keys_fit _ _ _ _ Fits)))
+    Keys
     Fit Read Mp At)
     as (ms & full & physical & res & policy & qs & last & es & fs & tau & clock & Result & Walk &
         Blocks & Autos & Found & Same & Out & Time & Script & Price & Cost & Path & Back & Run & Safe & Paid).

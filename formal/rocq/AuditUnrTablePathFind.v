@@ -9,6 +9,9 @@ Print Assumptions NativeUnrTablePathFind.inserted_keys
   NativeUnrTablePathFind.scheduled_lookup
   NativeUnrTablePathFind.resume_read
   NativeUnrTablePathFind.borrowed_find
+  NativeUnrTablePathFind.builder_values
+  NativeUnrTablePathFind.values_depth
+  NativeUnrTablePathFind.values_after_prefix
   NativeUnrTablePathFind.values_find
   NativeUnrTablePathFind.lookup_segment
   NativeUnrTablePathFind.values_segment
