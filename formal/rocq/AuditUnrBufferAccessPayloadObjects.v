@@ -20,5 +20,11 @@ Print Assumptions NativeUnrBufferAccessPayloadObjects.existential_program
   NativeUnrBufferAccessPayloadObjects.heap_memory
   NativeUnrBufferAccessPayloadObjects.heap_end
   NativeUnrBufferAccessPayloadObjects.heap_box
+  NativeUnrBufferAccessPayloadObjects.factory_copy
+  NativeUnrBufferAccessPayloadObjects.heap_supplied
+  NativeUnrBufferAccessPayloadObjects.existential_program_given
+  NativeUnrBufferAccessPayloadObjects.heap_exists_given
+  NativeUnrBufferAccessPayloadObjects.equality_program_given
+  NativeUnrBufferAccessPayloadObjects.heap_equality_given
   NativeUnrBufferAccessPayloadObjects.heap_exists
   NativeUnrBufferAccessPayloadObjects.heap_equality.

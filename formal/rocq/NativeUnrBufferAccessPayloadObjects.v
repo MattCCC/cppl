@@ -40,6 +40,16 @@ Local Ltac maker n args :=
   cbn [NativeUnrMarks.variant] in Loaded;
   rewrite Loaded; reflexivity.
 
+Lemma existential_program_given : forall p q,
+  enter 205 [p;q] =
+  L.into kernel_layout (RClass C_Type) p (fun v =>
+    Begin v (fun x =>
+      L.into kernel_layout (RClass C_Proposition) q (fun w =>
+        Begin w (fun y =>
+          Invoke 10 [RMove y] (fun r =>
+            made C_Exists [RMove x;r] (fun res => Leave (Leave (Return res)))))))).
+Proof. intros p q. maker 205%positive ([p;q]). Qed.
+
 Lemma existential_program : forall p q,
   enter 205 [RLoc p;RLoc q] =
   L.into kernel_layout (RClass C_Type) (RLoc p) (fun v =>
@@ -48,7 +58,18 @@ Lemma existential_program : forall p q,
         Begin w (fun y =>
           Invoke 10 [RMove y] (fun r =>
             made C_Exists [RMove x;r] (fun res => Leave (Leave (Return res)))))))).
-Proof. intros p q. maker 205%positive ([RLoc p;RLoc q]). Qed.
+Proof. intros. exact (existential_program_given (RLoc p) (RLoc q)). Qed.
+
+Lemma equality_program_given : forall p q r,
+  enter 199 [p;q;r] =
+  L.into kernel_layout (RClass C_Type) p (fun v =>
+    Begin v (fun x =>
+      L.into kernel_layout (RClass C_Term) q (fun w =>
+        Begin w (fun y =>
+          L.into kernel_layout (RClass C_Term) r (fun u =>
+            Begin u (fun z =>
+              made C_Eq [RMove x;RMove y;RMove z] (fun res => Leave (Leave (Leave (Return res)))))))))).
+Proof. intros p q r. maker 199%positive ([p;q;r]). Qed.
 
 Lemma equality_program : forall p q r,
   enter 199 [RLoc p;RLoc q;RLoc r] =
@@ -59,7 +80,7 @@ Lemma equality_program : forall p q r,
           L.into kernel_layout (RClass C_Term) (RLoc r) (fun u =>
             Begin u (fun z =>
               made C_Eq [RMove x;RMove y;RMove z] (fun res => Leave (Leave (Leave (Return res)))))))))).
-Proof. intros p q r. maker 199%positive ([RLoc p;RLoc q;RLoc r]). Qed.
+Proof. intros. exact (equality_program_given (RLoc p) (RLoc q) (RLoc r)). Qed.
 
 Definition fresh_box := VObj C_Box [(F_own,VMoved)].
 Lemma box_program : forall p,
@@ -297,18 +318,47 @@ Proof.
           (at_cell this) = _) in Get.
         injection Get as <-. apply heap_end,heap_end,heap_return. exact Next.
 Qed.
-Theorem heap_exists : forall M K p q k,
-  catch K -> slot i a p -> slot i a q ->
+Definition factory_value (r : rv) :=
+  match r with
+  | RLoc p => slot i a p
+  | RVal v => local_data v /\ results v
+  | RMove _ => False
+  end.
+
+Lemma heap_supplied : forall M K r c k, catch K -> factory_value r ->
+  (forall fs, local_data (VObj c fs) -> results (VObj c fs) -> at_heap M K (k (VObj c fs))) ->
+  at_heap M K (L.into kernel_layout (RClass c) r k).
+Proof.
+  intros M K [v|p|p] c k Catch Given Next; [|exact (heap_input M K p c k Catch Given Next)|contradiction].
+  destruct Given as [Data Value].
+  change (at_heap M K (L.initialize kernel_layout (RClass c) v k)).
+  unfold L.initialize, L.given.
+  destruct (coerce kernel_layout conversion_depth (RClass c) v) as [w|] eqn:Convert; [|apply heap_fault].
+  destruct (class_identity _ _ _ _ _ Data Convert) as [fs [-> ->]].
+  exact (Next _ Data Value).
+Qed.
+
+Lemma factory_copy : forall c p, slot i a p ->
+  delivers i a n (L.sequel (L.into kernel_layout (RClass c) (RLoc p))
+    (fun v => L.done (RVal v))) factory_value.
+Proof.
+  intros * Slot K k Catch Next s.
+  refine (heap_input (memory s) K p c (fun v => k (RVal v)) Catch Slot _ s eq_refl).
+  intros fs X PX u _. exact (Next (RVal (VObj c fs)) (conj X PX) u).
+Qed.
+
+Theorem heap_exists_given : forall M K p q k,
+  catch K -> factory_value p -> factory_value q ->
   (forall fs gs, local_data (VObj C_Type fs) -> local_data (VObj C_Proposition gs) ->
     results (VObj C_Type fs) -> results (VObj C_Proposition gs) ->
     at_heap M K (k (RVal (generated_goal 6 C_Exists
       [(F_binder,VObj C_Type fs);(F_body,box (VObj C_Proposition gs))])))) ->
-  at_heap M K (Invoke 205 [RLoc p;RLoc q] k).
+  at_heap M K (Invoke 205 [p;q] k).
 Proof.
-  intros * Catch Binder Body Next. apply heap_call. rewrite existential_program.
-  apply heap_input; [now apply catch_caller|exact Binder|].
+  intros * Catch Binder Body Next. apply heap_call. rewrite existential_program_given.
+  apply heap_supplied; [now apply catch_caller|exact Binder|].
   intros fs X PX. apply heap_object; [exact PX|].
-  intros x Fresh Access. apply heap_input; [now apply catch_automatic,catch_caller|exact Body|].
+  intros x Fresh Access. apply heap_supplied; [now apply catch_automatic,catch_caller|exact Body|].
   intros gs Y PY. apply heap_object; [exact PY|].
   intros y Open Other. pose proof (distinct_cell _ _ _ _ Open) as Apart.
   apply heap_box; [now apply catch_automatic,catch_automatic,catch_caller|exact Other|].
@@ -318,22 +368,31 @@ Proof.
   exact (Next fs gs X Y PX PY).
 Qed.
 
-Theorem heap_equality : forall M K p q r k,
-  catch K -> slot i a p -> slot i a q -> slot i a r ->
+Theorem heap_exists : forall M K p q k,
+  catch K -> slot i a p -> slot i a q ->
+  (forall fs gs, local_data (VObj C_Type fs) -> local_data (VObj C_Proposition gs) ->
+    results (VObj C_Type fs) -> results (VObj C_Proposition gs) ->
+    at_heap M K (k (RVal (generated_goal 6 C_Exists
+      [(F_binder,VObj C_Type fs);(F_body,box (VObj C_Proposition gs))])))) ->
+  at_heap M K (Invoke 205 [RLoc p;RLoc q] k).
+Proof. intros M K p q k. exact (heap_exists_given M K (RLoc p) (RLoc q) k). Qed.
+
+Theorem heap_equality_given : forall M K p q r k,
+  catch K -> factory_value p -> factory_value q -> factory_value r ->
   (forall fs gs hs, local_data (VObj C_Type fs) -> local_data (VObj C_Term gs) ->
     local_data (VObj C_Term hs) ->
     results (VObj C_Type fs) -> results (VObj C_Term gs) -> results (VObj C_Term hs) ->
     at_heap M K (k (RVal (generated_goal 0 C_Eq
       [(F_type,VObj C_Type fs);(F_lhs,VObj C_Term gs);(F_rhs,VObj C_Term hs)])))) ->
-  at_heap M K (Invoke 199 [RLoc p;RLoc q;RLoc r] k).
+  at_heap M K (Invoke 199 [p;q;r] k).
 Proof.
-  intros * Catch TypeArg Lhs Rhs Next. apply heap_call. rewrite equality_program.
-  apply heap_input; [now apply catch_caller|exact TypeArg|].
+  intros * Catch TypeArg Lhs Rhs Next. apply heap_call. rewrite equality_program_given.
+  apply heap_supplied; [now apply catch_caller|exact TypeArg|].
   intros fs X PX. apply heap_object; [exact PX|].
-  intros x Start Access. apply heap_input; [now apply catch_automatic,catch_caller|exact Lhs|].
+  intros x Start Access. apply heap_supplied; [now apply catch_automatic,catch_caller|exact Lhs|].
   intros gs Y PY. apply heap_object; [exact PY|].
   intros y Fresh Other. pose proof (distinct_cell _ _ _ _ Fresh) as Apart.
-  apply heap_input; [now apply catch_automatic,catch_automatic,catch_caller|exact Rhs|].
+  apply heap_supplied; [now apply catch_automatic,catch_automatic,catch_caller|exact Rhs|].
   intros hs Z PZ. apply heap_object; [exact PZ|].
   intros z Open Last. pose proof (distinct_cell _ _ _ _ Open) as Upper.
   cbn [pushed_cell lookup] in Open.
@@ -349,5 +408,15 @@ Proof.
   injection SetAt as <-. apply heap_end,heap_end,heap_end,heap_return.
   exact (Next fs gs hs X Y Z PX PY PZ).
 Qed.
+
+Theorem heap_equality : forall M K p q r k,
+  catch K -> slot i a p -> slot i a q -> slot i a r ->
+  (forall fs gs hs, local_data (VObj C_Type fs) -> local_data (VObj C_Term gs) ->
+    local_data (VObj C_Term hs) ->
+    results (VObj C_Type fs) -> results (VObj C_Term gs) -> results (VObj C_Term hs) ->
+    at_heap M K (k (RVal (generated_goal 0 C_Eq
+      [(F_type,VObj C_Type fs);(F_lhs,VObj C_Term gs);(F_rhs,VObj C_Term hs)])))) ->
+  at_heap M K (Invoke 199 [RLoc p;RLoc q;RLoc r] k).
+Proof. intros M K p q r k. exact (heap_equality_given M K (RLoc p) (RLoc q) (RLoc r) k). Qed.
 
 End LocalObjects.

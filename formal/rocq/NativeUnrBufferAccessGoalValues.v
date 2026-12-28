@@ -63,11 +63,11 @@ Proof.
   constructor; [|constructor]. intros w [<-|Inside]; [exact I|exact (Safe w Inside)].
 Qed.
 
-Lemma made_exists : forall p q, slot i a p -> slot i a q ->
-  runs (Text.call 205 [RLoc p;RLoc q]) made_proposition.
+Lemma made_exists_given : forall p q, factory_value i a p -> factory_value i a q ->
+  runs (Text.call 205 [p;q]) made_proposition.
 Proof.
   intros * Binder Body K k Catch Next s.
-  refine (heap_exists i a n (memory s) K p q k Catch Binder Body _ s eq_refl).
+  refine (heap_exists_given i a n (memory s) K p q k Catch Binder Body _ s eq_refl).
   intros fs gs X Y PX PY u _. apply Next, generated_result.
   - right. now split.
   - apply object_local; [reflexivity|]. constructor; [exact X|].
@@ -77,11 +77,15 @@ Proof.
     + constructor; [exact PX|]. constructor; [apply boxed_result; exact PY|constructor].
 Qed.
 
-Lemma made_equality : forall p q r, slot i a p -> slot i a q -> slot i a r ->
-  runs (Text.call 199 [RLoc p;RLoc q;RLoc r]) made_proposition.
+Lemma made_exists : forall p q, slot i a p -> slot i a q ->
+  runs (Text.call 205 [RLoc p;RLoc q]) made_proposition.
+Proof. intros p q. exact (made_exists_given (RLoc p) (RLoc q)). Qed.
+
+Lemma made_equality_given : forall p q r, factory_value i a p -> factory_value i a q -> factory_value i a r ->
+  runs (Text.call 199 [p;q;r]) made_proposition.
 Proof.
   intros * Ty Left Right K k Catch Next s.
-  refine (heap_equality i a n (memory s) K p q r k Catch Ty Left Right _ s eq_refl).
+  refine (heap_equality_given i a n (memory s) K p q r k Catch Ty Left Right _ s eq_refl).
   intros fs gs hs X Y Z PX PY PZ u _. apply Next, generated_result.
   - left. now split.
   - apply object_local; [reflexivity|]. constructor; [exact X|].
@@ -91,6 +95,10 @@ Proof.
       constructor; [intros _; reflexivity|constructor].
     + constructor; [exact PX|]. constructor; [exact PY|]. constructor; [exact PZ|constructor].
 Qed.
+
+Lemma made_equality : forall p q r, slot i a p -> slot i a q -> slot i a r ->
+  runs (Text.call 199 [RLoc p;RLoc q;RLoc r]) made_proposition.
+Proof. intros p q r. exact (made_equality_given (RLoc p) (RLoc q) (RLoc r)). Qed.
 
 Theorem made_value : forall env deep, Trace.linear i z path -> known env ->
   input_at i a path (SelectorName (made_source deep)) env ->
