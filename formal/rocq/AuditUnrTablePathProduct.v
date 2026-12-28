@@ -1,0 +1,26 @@
+From CppL Require NativeUnrTablePathProduct.
+Print Assumptions NativeUnrTablePathProduct.factors_entry
+  NativeUnrTablePathProduct.factors_client
+  NativeUnrTablePathProduct.render_factors_return
+  NativeUnrTablePathProduct.factors_to_key
+  NativeUnrTablePathProduct.marked_lt
+  NativeUnrTablePathProduct.ordered_asym
+  NativeUnrTablePathProduct.sorted_keys
+  NativeUnrTablePathProduct.key_parts
+  NativeUnrTablePathProduct.typed_position
+  NativeUnrTablePathProduct.variable_position
+  NativeUnrTablePathProduct.register_prefix
+  NativeUnrTablePathProduct.local_prefix
+  NativeUnrTablePathProduct.joint_step
+  NativeUnrTablePathProduct.joint_copy_on_exact
+  NativeUnrTablePathProduct.joint_copy_on
+  NativeUnrTablePathProduct.joint_copy
+  NativeUnrTablePathProduct.joint_push
+  NativeUnrTablePathProduct.attempted_raise
+  NativeUnrTablePathProduct.joint_attempt
+  NativeUnrTablePathProduct.joint_local
+  NativeUnrTablePathProduct.register_factors
+  NativeUnrTablePathProduct.factor_miss
+  NativeUnrTablePathProduct.factor_registration
+  NativeUnrTablePathProduct.registered_result
+  NativeUnrTablePathProduct.value_product.

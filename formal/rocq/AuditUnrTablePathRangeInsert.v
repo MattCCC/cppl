@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTablePathRangeInsert.
+Print Assumptions NativeUnrTablePathRangeInsert.range_arguments
+  NativeUnrTablePathRangeInsert.range_effect
+  NativeUnrTablePathRangeInsert.range_segment.

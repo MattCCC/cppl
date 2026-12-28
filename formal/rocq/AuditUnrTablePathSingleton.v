@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTablePathSingleton.
+Print Assumptions NativeUnrTablePathSingleton.stopped_table
+  NativeUnrTablePathSingleton.closed_term
+  NativeUnrTablePathSingleton.singleton_member.

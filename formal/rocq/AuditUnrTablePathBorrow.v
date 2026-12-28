@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTablePathBorrow.
+Print Assumptions NativeUnrTablePathBorrow.borrow_entry
+  NativeUnrTablePathBorrow.borrow_client
+  NativeUnrTablePathBorrow.reached_registration
+  NativeUnrTablePathBorrow.matching_names
+  NativeUnrTablePathBorrow.registered_from
+  NativeUnrTablePathBorrow.borrow_miss
+  NativeUnrTablePathBorrow.return_reference
+  NativeUnrTablePathBorrow.borrow_hit
+  NativeUnrTablePathBorrow.borrow_lookup
+  NativeUnrTablePathBorrow.borrowed_registration.

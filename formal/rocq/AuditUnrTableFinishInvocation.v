@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableFinishInvocation.
+Print Assumptions NativeUnrTableFinishInvocation.plan_correct
+  NativeUnrTableFinishInvocation.retained_clock
+  NativeUnrTableFinishInvocation.prepend_finish
+  NativeUnrTableFinishInvocation.read_finish
+  NativeUnrTableFinishInvocation.map_under_constraint
+  NativeUnrTableFinishInvocation.finish_rest
+  NativeUnrTableFinishInvocation.finish_live
+  NativeUnrTableFinishInvocation.finish_invoked.

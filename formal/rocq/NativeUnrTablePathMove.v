@@ -106,6 +106,53 @@ Definition before_index a arg n f tail :=
     (fun _ => done CNext) (fun u => Leave (leave_scope (after_args arg) n u)).
 Definition index_start a p q := before_index a (temporary p q).
 
+(* The overflowing branch returns this same CoreError to the variable
+   caller after destroying its key and running the scope destructor. *)
+Definition full_exit arg n (fail : rv -> command) :=
+  forall fields, fail (RVal (VUnexpected (VObj C_CoreError fields))) =
+    Leave (leave_scope (after_args arg) n
+      (CReturn (RVal (VExp (RInt (KU 32)) (RClass C_CoreError) false (VObj C_CoreError fields))))).
+
+Lemma try_index_exact : forall E a arg n f tail M c K xs,
+  fetch M (variables_at a) = Some (variables xs) ->
+  (Z.of_nat (List.length xs) <= difference_max)%Z ->
+  exists fail,
+    passage E [] (Running (on_miss a arg n f (index_code tail)) K (State M c))
+      (Running (if (2^32 - 1 <? Z.of_nat (List.length xs))%Z
+        then report_full fail else before_index a arg n f tail) K (State M (S c))) /\
+    full_exit arg n fail.
+Proof.
+  intros * Get Short. destruct (variable_system _ _ _ Get) as (cl & fields & Read). eexists. split.
+  { unfold on_miss, run_statement.
+    remember NativeUnrRun.kernel_marks as marks eqn:Marks.
+    assert (Mark : NativeUnrMarks.table_here marks division_scope
+      (EMember (EId "system_" []) "variables") = false)
+      by (rewrite Marks; vm_compute; reflexivity).
+    first_command. apply pass_order.
+    intro pick. cbv beta.
+      assert (Order : pick mod 2 = 0 \/ pick mod 2 = 1)
+        by (pose proof (Nat.mod_upper_bound pick 2 ltac:(discriminate)); lia).
+      unfold in_any_order. cbn [map List.length NativeCxxOperands.indexed NativeCxxOperands.ordered].
+      destruct Order as [-> | ->]; cbn [NativeCxxOperands.taken_out];
+        rewrite Nat.mod_1_r; first_command.
+    all: access_step; first_command.
+    2: unchanged_step; first_command; access_step; first_command.
+    all: eapply pass_peek; [exact Read|reflexivity|].
+    all: first_command; rewrite Mark; first_command.
+    all: eapply pass_inside_load; [exact Get|reflexivity|intros; discriminate|].
+    all: first_command.
+    all: unchanged_step; first_command.
+    1: access_step; first_command; unchanged_step; first_command.
+    all: rewrite (NativeCxxInteger.convert_in_kind (KU (Z.max 64 32)) (2^32 - 1)
+      ltac:(vm_compute; reflexivity)).
+    all: assert (Safe : NativeCxxInteger.in_kind (KU (Z.max 64 32)) (Z.of_nat (List.length xs)) = true)
+      by (change (Z.of_nat (List.length xs) <= 2^63-1)%Z in Short;
+          apply andb_true_iff; split; [apply Z.leb_le|apply Z.ltb_lt; change (Z.of_nat (List.length xs) < 2 ^ 64)%Z]; lia).
+    all: rewrite (NativeCxxInteger.convert_in_kind _ _ Safe).
+    all: destruct (2^32 - 1 <? Z.of_nat (List.length xs))%Z; subst marks; apply resting. }
+  unfold full_exit. intros. reflexivity.
+Qed.
+
 Lemma try_index : forall E a arg n f tail M c K xs,
   fetch M (variables_at a) = Some (variables xs) ->
   (Z.of_nat (List.length xs) <= difference_max)%Z ->
@@ -114,34 +161,9 @@ Lemma try_index : forall E a arg n f tail M c K xs,
       (Running (if (2^32 - 1 <? Z.of_nat (List.length xs))%Z
         then report_full fail else before_index a arg n f tail) K (State M (S c))).
 Proof.
-  intros * Get Short. destruct (variable_system _ _ _ Get) as (cl & fields & Read). eexists.
-  unfold on_miss, run_statement.
-  remember NativeUnrRun.kernel_marks as marks eqn:Marks.
-  assert (Mark : NativeUnrMarks.table_here marks division_scope
-    (EMember (EId "system_" []) "variables") = false)
-    by (rewrite Marks; vm_compute; reflexivity).
-  first_command. apply pass_order.
-  intro pick. cbv beta.
-    assert (Order : pick mod 2 = 0 \/ pick mod 2 = 1)
-      by (pose proof (Nat.mod_upper_bound pick 2 ltac:(discriminate)); lia).
-    unfold in_any_order. cbn [map List.length NativeCxxOperands.indexed NativeCxxOperands.ordered].
-    destruct Order as [-> | ->]; cbn [NativeCxxOperands.taken_out];
-      rewrite Nat.mod_1_r; first_command.
-  all: access_step; first_command.
-  2: unchanged_step; first_command; access_step; first_command.
-  all: eapply pass_peek; [exact Read|reflexivity|].
-  all: first_command; rewrite Mark; first_command.
-  all: eapply pass_inside_load; [exact Get|reflexivity|intros; discriminate|].
-  all: first_command.
-  all: unchanged_step; first_command.
-  1: access_step; first_command; unchanged_step; first_command.
-  all: rewrite (NativeCxxInteger.convert_in_kind (KU (Z.max 64 32)) (2^32 - 1)
-    ltac:(vm_compute; reflexivity)).
-  all: assert (Safe : NativeCxxInteger.in_kind (KU (Z.max 64 32)) (Z.of_nat (List.length xs)) = true)
-    by (change (Z.of_nat (List.length xs) <= 2^63-1)%Z in Short;
-        apply andb_true_iff; split; [apply Z.leb_le|apply Z.ltb_lt; change (Z.of_nat (List.length xs) < 2 ^ 64)%Z]; lia).
-  all: rewrite (NativeCxxInteger.convert_in_kind _ _ Safe).
-  all: destruct (2^32 - 1 <? Z.of_nat (List.length xs))%Z; subst marks; apply resting.
+  intros * Get Short.
+  destruct (try_index_exact E a arg n f tail M c K xs Get Short) as (fail & Run & _).
+  now exists fail.
 Qed.
 
 Lemma start_index : forall E a p q n f tail M c K xs,
@@ -273,6 +295,59 @@ Definition new_local (M : list (nat * cell)) ix xs :=
 
 (* The lookup of a borrowed monomial reaches the registration site.
    A recursive temporary additionally reads the operands for push_back. *)
+Lemma index_path_exact : forall i origin plan history sigma own h K M c
+    a pending D m slot gen vt cq gq t dt g A B method j arg n f tail xs charge,
+  let cmd := on_miss a arg n f (index_code tail) in
+  let ix := S c in let N := new_local M ix xs in let F := Automatic ix :: K in
+  carrying i origin plan history sigma own h cmd K M c a pending D m slot gen vt cq gq t dt g A B method j ->
+  fetch M (variables_at a) = Some (variables xs) ->
+  ((forall place v, fetch M place = Some v -> fetch N place = Some v) ->
+    passage (actual i) [] (Running (registered_at a arg n f tail ix) F (State N (S ix)))
+      (Running charge F (State N (S ix)))) ->
+  (exists es events held fail,
+    let target := (sigma,Running (report_full fail) K (State M (S c))) in
+    let final := at_host i sigma own held (report_full fail) K in
+    requests es = [] /\ requests events = [] /\ host_walk (at_host i sigma own h cmd K) events final /\
+    through_call i origin (table_reply i plan) (history ++ es) target /\ client_at i final target /\
+    full_exit arg n fail) \/
+  (fits_index (List.length xs) /\ fetch N (variables_at a) = Some (variables xs) /\
+   exists es events saved,
+     requests es = [] /\ requests events = [] /\
+     host_walk (at_host i sigma own h cmd K) events (at_host i sigma own saved charge F) /\
+     carrying i origin plan (history ++ es) sigma own saved charge F N (S ix)
+       a pending D m slot gen vt cq gq t dt g A B method j).
+Proof.
+  intros * (Path & At & Link & Count & Table & Low & Vars) Get Continue.
+  assert (Short : (Z.of_nat (List.length xs) <= difference_max)%Z).
+  { destruct Count as (ys & Fetch & _ & Bound). rewrite Get in Fetch.
+    injection Fetch as ->. exact Bound. }
+  destruct (try_index_exact (actual i) a arg n f tail M c K xs Get Short) as (fail & Test & Exit).
+  destruct (2^32 - 1 <? Z.of_nat (List.length xs))%Z eqn:Full.
+  { left. destruct (client_progress i origin history plan sigma own h cmd K M c
+      (fun _ => report_full fail) K (State M (S c)) (Normal (RVal VUnit)) [] Path At Test)
+      as (es & evs & final & Free & Quiet & Walk & Through & Reached).
+    exists es,evs,final,fail. split; [exact Free|]. split; [exact Quiet|].
+    exact (conj Walk (conj Through (conj Reached Exit))). }
+  apply Z.ltb_ge in Full.
+  assert (Fits : fits_index (List.length xs)) by (unfold fits_index; lia).
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
+  assert (Same : forall place v, fetch M place = Some v -> fetch N place = Some v).
+  { intros * Read. unfold N,new_local. rewrite NativeCxxLogic.fetch_there; [exact Read|].
+    pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Below). lia. }
+  pose proof (Same _ _ Get) as Fresh.
+  pose proof (Continue Same) as Last.
+  pose proof (declare_index (actual i) a arg n f tail M ix K xs Get Fits) as Born.
+  pose proof (passage_join _ _ _ _ _ _ Test (passage_join _ _ _ _ _ _ Born Last)) as Reach.
+  destruct (client_progress i origin history plan sigma own h cmd K M c (fun _ => charge) F
+    (State N (S ix)) (Normal (RVal VUnit)) [] Path At Reach)
+    as (es & evs & final & Silent & Quiet & Walk & Through & Reached).
+  right. split; [exact Fits|]. split; [exact Fresh|]. exists es,evs,final.
+  split; [exact Silent|]. split; [exact Quiet|]. split; [exact Walk|].
+  exact (fresh_client i origin plan history sigma own h K M c cmd
+    a pending D m slot gen vt cq gq t dt g A B method j es sigma final charge F ix (V_index (List.length xs))
+    At Link Count (conj Table (conj Low Vars)) (Nat.le_succ_diag_r _) Through Reached).
+Qed.
+
 Lemma index_path : forall i origin plan history sigma own h K M c
     a pending D m slot gen vt cq gq t dt g A B method j arg n f tail xs charge,
   let cmd := on_miss a arg n f (index_code tail) in
@@ -294,35 +369,13 @@ Lemma index_path : forall i origin plan history sigma own h K M c
      carrying i origin plan (history ++ es) sigma own saved charge F N (S ix)
        a pending D m slot gen vt cq gq t dt g A B method j).
 Proof.
-  intros * (Path & At & Link & Count & Table & Low & Vars) Get Continue.
-  assert (Short : (Z.of_nat (List.length xs) <= difference_max)%Z).
-  { destruct Count as (ys & Fetch & _ & Bound). rewrite Get in Fetch.
-    injection Fetch as ->. exact Bound. }
-  destruct (try_index (actual i) a arg n f tail M c K xs Get Short) as [fail Test].
-  destruct (2^32 - 1 <? Z.of_nat (List.length xs))%Z eqn:Full.
-  { left. destruct (client_progress i origin history plan sigma own h cmd K M c
-      (fun _ => report_full fail) K (State M (S c)) (Normal (RVal VUnit)) [] Path At Test)
-      as (es & evs & final & Free & Quiet & Walk & Through & Reached).
-    exists es,evs,final,fail. split; [exact Free|]. split; [exact Quiet|].
-    exact (conj Walk (conj Through Reached)). }
-  apply Z.ltb_ge in Full.
-  assert (Fits : fits_index (List.length xs)) by (unfold fits_index; lia).
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
-  assert (Same : forall place v, fetch M place = Some v -> fetch N place = Some v).
-  { intros * Read. unfold N,new_local. rewrite NativeCxxLogic.fetch_there; [exact Read|].
-    pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Below). lia. }
-  pose proof (Same _ _ Get) as Fresh.
-  pose proof (Continue Same) as Last.
-  pose proof (declare_index (actual i) a arg n f tail M ix K xs Get Fits) as Born.
-  pose proof (passage_join _ _ _ _ _ _ Test (passage_join _ _ _ _ _ _ Born Last)) as Reach.
-  destruct (client_progress i origin history plan sigma own h cmd K M c (fun _ => charge) F
-    (State N (S ix)) (Normal (RVal VUnit)) [] Path At Reach)
-    as (es & evs & final & Silent & Quiet & Walk & Through & Reached).
-  right. split; [exact Fits|]. split; [exact Fresh|]. exists es,evs,final.
-  split; [exact Silent|]. split; [exact Quiet|]. split; [exact Walk|].
-  exact (fresh_client i origin plan history sigma own h K M c cmd
-    a pending D m slot gen vt cq gq t dt g A B method j es sigma final charge F ix (V_index (List.length xs))
-    At Link Count (conj Table (conj Low Vars)) (Nat.le_succ_diag_r _) Through Reached).
+  intros * Input Read Later.
+  destruct (index_path_exact i origin plan history sigma own h K M c
+    a pending D m slot gen vt cq gq t dt g A B method j arg n f tail xs charge Input Read Later)
+    as [(es & events & held & fail & Cost & Free & Walk & Run & Seen & _)|Proceed].
+  - left. exists es,events,held,fail.
+    exact (conj Cost (conj Free (conj Walk (conj Run Seen)))).
+  - now right.
 Qed.
 
 Lemma index_prefix : forall i origin plan history sigma own h K M c

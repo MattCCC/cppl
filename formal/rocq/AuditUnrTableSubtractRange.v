@@ -5,4 +5,6 @@ Print Assumptions NativeUnrTableSubtractRange.prepend_result
   NativeUnrTableSubtractRange.subtract_rest
   NativeUnrTableSubtractRange.receiver_terms
   NativeUnrTableSubtractRange.subtract_range
-  NativeUnrTableSubtractRange.close_range.
+  NativeUnrTableSubtractRange.close_range
+  NativeUnrTableSubtractRange.prepend_for
+  NativeUnrTableSubtractRange.terms_rest_for.

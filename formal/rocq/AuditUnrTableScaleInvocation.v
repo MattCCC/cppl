@@ -1,4 +1,6 @@
 From CppL Require NativeUnrTableScaleInvocation.
 Print Assumptions NativeUnrTableScaleInvocation.product_headers
   NativeUnrTableScaleInvocation.scale_rows
-  NativeUnrTableScaleInvocation.scaled_invoked.
+  NativeUnrTableScaleInvocation.scaled_invoked
+  NativeUnrTableScaleInvocation.scale_rows_spec
+  NativeUnrTableScaleInvocation.scaled_invoked_rows.

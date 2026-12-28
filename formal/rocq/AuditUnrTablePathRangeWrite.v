@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTablePathRangeWrite.
+Print Assumptions NativeUnrTablePathRangeWrite.range_rank
+  NativeUnrTablePathRangeWrite.range_keys
+  NativeUnrTablePathRangeWrite.range_updated
+  NativeUnrTablePathRangeWrite.builder_ranged.

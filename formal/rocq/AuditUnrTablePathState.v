@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTablePathState.
+Print Assumptions NativeUnrTablePathState.accounted_rows
+  NativeUnrTablePathState.builder_accounts
+  NativeUnrTablePathState.active_tables
+  NativeUnrTablePathState.builder_ready
+  NativeUnrTablePathState.projected_factors
+  NativeUnrTablePathState.monomial_registration.

@@ -1,0 +1,16 @@
+From CppL Require NativeUnrTablePathValue.
+Print Assumptions NativeUnrTablePathValue.value_sites
+  NativeUnrTablePathValue.loop_variable_call
+  NativeUnrTablePathValue.loop_reaches_variable
+  NativeUnrTablePathValue.after_arrow
+  NativeUnrTablePathValue.read_items
+  NativeUnrTablePathValue.read_item
+  NativeUnrTablePathValue.value_locals
+  NativeUnrTablePathValue.front_variable_call
+  NativeUnrTablePathValue.front_reaches_variable
+  NativeUnrTablePathValue.variable_response_body
+  NativeUnrTablePathValue.variable_response
+  NativeUnrTablePathValue.variable_returns
+  NativeUnrTablePathValue.restore_local
+  NativeUnrTablePathValue.value_entry_text
+  NativeUnrTablePathValue.value_registration.

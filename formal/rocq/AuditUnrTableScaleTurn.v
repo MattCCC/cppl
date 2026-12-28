@@ -1,4 +1,7 @@
 From CppL Require NativeUnrTableScaleTurn.
 Print Assumptions NativeUnrTableScaleTurn.finish_product
   NativeUnrTableScaleTurn.store_product
-  NativeUnrTableScaleTurn.scale_turn.
+  NativeUnrTableScaleTurn.scale_turn
+  NativeUnrTableScaleTurn.finish_with_rows
+  NativeUnrTableScaleTurn.store_product_rows
+  NativeUnrTableScaleTurn.scale_turn_rows.

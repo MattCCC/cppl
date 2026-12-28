@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTablePathWrapTerm.
+Print Assumptions NativeUnrTablePathWrapTerm.beyond_rank
+  NativeUnrTablePathWrapTerm.place_missing
+  NativeUnrTablePathWrapTerm.reduced_append
+  NativeUnrTablePathWrapTerm.reduced_arguments
+  NativeUnrTablePathWrapTerm.reduced_insert.
