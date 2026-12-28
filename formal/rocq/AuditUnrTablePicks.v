@@ -39,6 +39,7 @@ Print Assumptions NativeUnrTablePicks.scheduled_step
   NativeUnrTablePicks.runs_question
   NativeUnrTablePicks.followed_driver
   NativeUnrTablePicks.segment_body
+  NativeUnrTablePicks.after_launch
   NativeUnrTablePicks.member_complete
   NativeUnrTablePicks.segment_complete
   NativeUnrTablePicks.context_lookup

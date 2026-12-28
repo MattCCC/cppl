@@ -14,6 +14,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrTableCompared NativeUnrTableTurns NativeUnrSpecialSource NativeUnrTableCallbacks NativeUnrTableQuestions
   NativeUnrTablePicked NativeUnrTablePickedWalk NativeUnrTablePickedPolicy NativeUnrTablePickedDivisions
   NativeUnrTablePickedHost.
+From CppL Require NativeUnrSource.
 From CppL Require NativeCxxMaps NativeKernelLinearValues NativeCxxHeap NativeCxxLogic NativeKernelOrderedTableRotate
   NativeKernelOrderedTableInsert NativeKernelOrderedTableRemovePure ResourceCall NativeKernelCells
   NativeUnrBufferSource NativeUnrBufferHost NativeUnrBufferClient NativeUnrBufferEndpoint
@@ -201,8 +202,41 @@ Definition query_site (s : site) (id : positive) p k K own h :=
   | _, _ => None
   end.
 
+(* A client iterator is represented by its node for the duration of a
+   member call. Its storage is distinct from the nodes and is released
+   before projecting the result. *)
+Definition cursor_call T id ci :=
+  TCall false T id [HLoc (Slot (at_cell ci))] (fun v =>
+    if Pos.eqb id 125 then TLoad (Slot (at_cell ci)) (fun it => TDrop ci (TReturn (HVal it)))
+    else TDrop ci (TReturn v)).
+
+Definition iterator_member T id node :=
+  TPlace (NativeUnrTableTree.iterator (Some node)) (cursor_call T id).
+
+Definition iterator_site (s : site) (m : paused) (v : option value) :=
+  let src := caller_view (NativeUnrBufferHost.p_held m) (NativeUnrBufferHost.p_store m) in
+  let p := receiver s in
+  match v, lookup (root p) (memory src), fetch (memory src) p, read_table (memory (node_store s)) (slot s) with
+  | Some (VIter q i), Some cl, Some (VMap order key mapped rs), Some t =>
+    if same_place (stamped (generation cl) p) q then
+      match nth_error (cells t) i with
+      | Some node =>
+        let h := HStore (State [] (next src)) src (node_store s) (call_number s) (claim_number s) in
+        Some (Waiting m p (slot s) (generation cl) (List.length rs) (Some (local_store s)),
+          TRunning (iterator_member (Instance key mapped order) (NativeUnrBufferHost.p_index m) node) [] h)
+      | None => None end
+    else None
+  | _, _, _, _ => None
+  end.
+
 Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
   match snd (snd y) with
+  | running (Invoke 123 [RVal it] k) K own h =>
+    iterator_site s (pending 123 [RVal it] k K own h) (Some it)
+  | running (Invoke 124 [RLoc it] k) K own h =>
+    iterator_site s (pending 124 [RLoc it] k K own h) (fetch (memory (caller_view own h)) it)
+  | running (Invoke 125 [RVal it] k) K own h =>
+    iterator_site s (pending 125 [RVal it] k K own h) (Some it)
   | running (Invoke 132 [RLoc p] k) K own h => query_site s 132 p k K own h
   | running (Invoke 133 [RLoc p] k) K own h => query_site s 133 p k K own h
   | running (Invoke 134 [RLoc p] k) K own h => query_site s 134 p k K own h
@@ -296,9 +330,20 @@ Definition read_end (w : waiting) (h : hstore) (r : ending hrv) : option (hstore
   | Normal v =>
     match read_table (memory (blocks h)) (header w) with
     | Some t =>
-      if Pos.eqb (NativeUnrBufferHost.p_index m) 132 then
+      if Pos.eqb (NativeUnrBufferHost.p_index m) 123 || Pos.eqb (NativeUnrBufferHost.p_index m) 124 then
+        match v with
+        | HLoc (Slot (Place node None [PField row]))
+        | HVal (VPtr (Some (Place node None [PField row]))) =>
+          if Pos.eqb row s_row then
+            match ResourceCall.index_of node (cells t) with
+            | Some i => Some (entry, Normal (RLoc (NativeUnrSource.row_at (stamped g p) i)), 0)
+            | None => None end
+          else None
+        | _ => None end
+      else if Pos.eqb (NativeUnrBufferHost.p_index m) 132 then
         match v with HVal (VInt KBool b) => Some (entry, Normal (RVal (VInt KBool b)), 0) | _ => None end
-      else if Pos.eqb (NativeUnrBufferHost.p_index m) 133 ||
+      else if Pos.eqb (NativeUnrBufferHost.p_index m) 125 ||
+              Pos.eqb (NativeUnrBufferHost.p_index m) 133 ||
               Pos.eqb (NativeUnrBufferHost.p_index m) 134 ||
               Pos.eqb (NativeUnrBufferHost.p_index m) 135 then
         match read_iterator t v with

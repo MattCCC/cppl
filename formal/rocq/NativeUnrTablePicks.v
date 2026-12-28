@@ -640,6 +640,7 @@ Definition context_at (s : site) (w : waiting) :=
   | Some t, [RLoc p; RVal key; RVal (VInt KBool 1)] =>
     Some (Context (next (local_store s)) t ((c,Cell 0 key) :: M) p (at_cell c) (old_generation w))
   | Some t, [RLoc p] => Some (Context (root p) t M p p (old_generation w))
+  | Some t, [RVal (VIter p _)] => Some (Context (root p) t M p p (old_generation w))
   | Some t, [RLoc p; RLoc (Place q None [])]
   | Some t, [RLoc p; RMove (Place q None []); RLoc (Place _ None [])] =>
     Some (Context q t M p (at_cell q) (old_generation w))
@@ -840,6 +841,26 @@ Proof.
   cbn [segment_step]. rewrite Step. reflexivity.
 Qed.
 
+Lemma after_launch : forall s y e w ctx code stack initial es last tau h r,
+  launch_site s y = Some (e,w,TRunning code stack initial) -> context_at s w = Some ctx ->
+  runs_table (fst y) ctx (InTable (next (client initial)) (fst (snd y)) (TRunning code stack initial))
+    es (InTable last tau (lands TReturn [] h r)) ->
+  forall s' y', receive_site (fst y) tau w (exit_state h r) = Some (s',y') ->
+  segment_run (AtSite s y) (e :: es ++ [exit_event r]) (AtClient s' y').
+Proof.
+  intros * Start ContextAt Run s' y' Leave.
+  assert (End : runs_table (fst y) ctx (InTable last tau (lands TReturn [] h r))
+      [exit_event r] (InTable last tau (exit_state h r))).
+  { eapply Move; [cbn [table_step]; rewrite exit_step; reflexivity|constructor]. }
+  pose proof (runs_join _ _ _ _ _ _ _ Run End) as Entire.
+  pose proof (segment_body _ _ _ _ _ Entire w) as Rest.
+  assert (Done : deliver (fst y) w ctx (InTable last tau (exit_state h r)) = AtClient s' y').
+  { unfold deliver,receive. rewrite Leave. reflexivity. }
+  rewrite Done in Rest.
+  eapply Move; [|exact Rest].
+  cbn [segment_step]. rewrite Start, ContextAt. reflexivity.
+Qed.
+
 Lemma member_complete : forall s y w ctx T id args initial es last tau h r,
   dispatch_site s y = Some (w,TRunning (TCall false T id args TReturn) [] initial) -> context_at s w = Some ctx ->
   runs_table (fst y) ctx (InTable (next (client initial)) (fst (snd y)) (TRunning (TCall false T id args TReturn) [] initial))
@@ -848,21 +869,16 @@ Lemma member_complete : forall s y w ctx T id args initial es last tau h r,
   segment_run (AtSite s y) (es ++ [exit_event r]) (AtClient s' y').
 Proof.
   intros s y w ctx T id args initial es last tau h r Send ContextAt Run s' y' Leave.
-  assert (End : runs_table (fst y) ctx (InTable last tau (lands TReturn [] h r))
-      [exit_event r] (InTable last tau (exit_state h r))).
-  { eapply Move; [cbn [table_step]; rewrite exit_step; reflexivity|constructor]. }
-  pose proof (runs_join _ _ _ _ _ _ _ Run End) as Entire.
-  inversion Entire as [|x e z fs t First Tail]; subst.
+  destruct es as [|e fs]; [destruct r; inversion Run|].
+  inversion Run as [|x e0 z fs0 t First Tail]; subst.
   change (Some (Action Control,InTable (next (client initial)) (fst (snd y)) (TRunning (kernel_special false T id args) [TCaller TReturn] initial)) =
           Some (e,z)) in First.
   injection First as <- <-.
-  pose proof (segment_body _ _ _ _ _ Tail w) as Rest.
-  assert (Done : deliver (fst y) w ctx (InTable last tau (exit_state h r)) = AtClient s' y').
-  { unfold deliver,receive. rewrite Leave. reflexivity. }
-  rewrite Done in Rest.
-  eapply Move; [|exact Rest].
-  cbn [segment_step]. unfold launch_site. rewrite Send. cbn [tstep tperform table_clock].
-  rewrite ContextAt. reflexivity.
+  eapply after_launch.
+  - unfold launch_site. rewrite Send. reflexivity.
+  - exact ContextAt.
+  - exact Tail.
+  - exact Leave.
 Qed.
 
 Lemma segment_complete : forall s y w ctx args initial es last tau h r,
@@ -874,7 +890,7 @@ Lemma segment_complete : forall s y w ctx args initial es last tau h r,
 Proof.
   intros s y w ctx args initial es last tau h r Send Setup Run.
   assert (Clock : next (client initial) = S (root (key_place ctx))).
-  { unfold dispatch_site,query_site in Send.
+  { unfold dispatch_site,query_site,iterator_site in Send.
     repeat lazymatch type of Send with
     | (match ?z with _ => _ end) = Some _ => destruct z eqn:?; try discriminate Send
     end.

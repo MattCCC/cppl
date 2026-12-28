@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableIterators.
+Print Assumptions NativeUnrTableIterators.iterator_text
+  NativeUnrTableIterators.dispatch_iterator
+  NativeUnrTableIterators.iterator_back
+  NativeUnrTableIterators.scheduled_iterator
+  NativeUnrTableIterators.iterator_segment.
