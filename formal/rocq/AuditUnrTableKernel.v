@@ -133,7 +133,7 @@ Print Assumptions NativeUnrTableCompared.values_kept_over.
 Print Assumptions NativeUnrTableCompared.variables_put_agrees.
 Print Assumptions NativeUnrTableCompared.divisions_put_agrees.
 Print Assumptions NativeUnrTableCompared.expression_copy_agrees.
-Print Assumptions NativeUnrTableCompared.values_put_agrees.
+Print Assumptions NativeUnrTableCompared.values_put_timed NativeUnrTableCompared.values_put_agrees.
 
 (* What the text of the kernel does with its tables. *)
 Print Assumptions NativeUnrTableUses.text_complete.

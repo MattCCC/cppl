@@ -705,7 +705,7 @@ Proof.
 Qed.
 
 (* values_.emplace(key, expression). *)
-Theorem values_put_agrees : forall B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q ks vs w s u te rs x rsL less g sL p kq vq s1, alike E E' ->
+Theorem values_put_timed : forall B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q ks vs w s u te rs x rsL less g sL p kq vq s1, alike E E' ->
   ascends E T_values made_answer B cq gq s_table [] [] s_root None t J n1 i k K J1 n2 k1 K1 ->
   table_in B cq gq t -> below m B -> i <= List.length (cells t) -> values_kept B t rsL ->
   let h := HStore C (State (J1 ++ A) n2) (State B m) op q in
@@ -717,6 +717,8 @@ Theorem values_put_agrees : forall B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q k
     opens E kernel_table T_values (TRunning (row_of false T_values (HLoc ks) [HLoc vs] k1) K1 h) (fun ms y => exists ns h' r,
       ms = noting ns /\ y = lands k K h' r /\ memory (client h') = memory C /\ memory (autos h') = J ++ A /\
       wanted ns = flat_map (one_by_one E) rq /\
+      n1 <= next (autos h') /\ below (next (blocks h')) (memory (blocks h')) /\
+      (match r with Normal _ => next (client h') = after ex (after kv (next C)) | Thrown _ => True end) /\
       put_ends values_kept T_values cq gq t rsL g i (kv, ex) p (memory sL) (next s1) h' r s' r').
 Proof.
   intros B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q ks vs w s u te rs x rsL less g sL p kq vq s1 Al G Tb Bl Le Kept h kv ex
@@ -732,10 +734,13 @@ Proof.
     opens E kernel_table T_values (lands k K h' r) (fun ms' y => exists ns0 h'0 r0,
       noting ns ++ ms' = noting ns0 /\ y = lands k K h'0 r0 /\ memory (client h'0) = memory C /\ memory (autos h'0) = J ++ A /\
       wanted ns0 = flat_map (one_by_one E) rq /\
+      n1 <= next (autos h'0) /\ below (next (blocks h'0)) (memory (blocks h'0)) /\
+      (match r0 with Normal _ => next (client h'0) = after ex (after kv (next C)) | Thrown _ => True end) /\
       put_ends values_kept T_values cq gq t rsL g i (kv, ex) p (memory sL) (next s1) h'0 r0 (State (memory sL) c2) (Thrown e))).
-  { intros c2 e ns h2 h' r [a|d] Er Nx Eb Pe Em rq Wn; [discriminate Er|]. injection Er as ->. destruct Pe as (Ec & Ea & _ & _ & -> & Eb').
+  { intros c2 e ns h2 h' r [a|d] Er Nx Eb Pe Em rq Wn; [discriminate Er|]. injection Er as ->. destruct Pe as (Ec & Ea & Later & Bound & -> & Eb').
     apply OHere. rewrite app_nil_r. exists ns, h', (Thrown e). rewrite Ec. split; [reflexivity|]. split; [reflexivity|]. split; [exact Em|].
-    split; [exact Ea|]. split; [exact Wn|]. cbn [put_ends]. rewrite Eb', Eb, Ec. split; [reflexivity|]. split; [exact Tb|]. split; [exact Kept|].
+    split; [exact Ea|]. split; [exact Wn|]. split; [exact Later|]. split; [exact Bound|]. split; [exact I|].
+    cbn [put_ends]. rewrite Eb', Eb, Ec. split; [reflexivity|]. split; [exact Tb|]. split; [exact Kept|].
     split; [reflexivity | symmetry; exact Nx]. }
   destruct (refusal E kv (next C)) as [e|] eqn:R1; [|destruct (refusal E ex c1) as [e|] eqn:R2].
   - exists (copy_request kv (next C)), (State (memory sL) c1), (Thrown e). split; [exact (arrives_out E' enter open _ _ _ _ _ _ _ _ Lib)|].
@@ -757,9 +762,10 @@ Proof.
     destruct Alt as (Nx & Wn & te' & L & Er & Ht' & Eb & Le2 & UpL & Up & Ue).
     assert (E0 : e0 = Normal (kv, expression_at te' x)).
     { destruct e0 as [[a b]|d]; [|discriminate Er]. cbn [fst snd] in Er. unfold VPair in Er. injection Er as -> ->. reflexivity. }
-    subst e0. pose proof Pe as (Ec & Ea & _ & _ & _ & _ & _ & To & _).
+    subst e0. pose proof Pe as (Ec & Ea & Later & Bound & Ans & _ & _ & To & _).
     apply OHere. rewrite app_nil_r. exists ns, h', r. split; [reflexivity|]. split; [reflexivity|]. rewrite Ec.
     split; [exact Em|]. split; [exact Ea|]. split; [exact Wn|].
+    split; [exact Later|]. split; [exact Bound|]. split; [rewrite Ans; exact Nx|].
     (* Where the cells of the tables lie: those of the store before the copy are older than the ones of the copy. *)
     assert (Old : forall c y, lookup c B = Some y -> c < m) by exact Bl.
     assert (Fr : forall c, c < m -> lookup c (memory (blocks h2)) = lookup c B).
@@ -786,5 +792,28 @@ Proof.
       * intros c Ic. destruct (lookup c B) as [y|] eqn:Ly; [|reflexivity]. exfalso. pose proof (Old _ _ Ly).
         destruct Ic as [<-|Ic]; [lia|]. pose proof (Up c Ic). lia.
       * intros a te0 _ [Ka (es & k0 & X1 & H0)]. split; [exact Ka|]. exists es, k0. split; [exact X1 | exact (Same te0 es H0)].
+Qed.
+
+Theorem values_put_agrees : forall B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q ks vs w s u te rs x rsL less g sL p kq vq s1, alike E E' ->
+  ascends E T_values made_answer B cq gq s_table [] [] s_root None t J n1 i k K J1 n2 k1 K1 ->
+  table_in B cq gq t -> below m B -> i <= List.length (cells t) -> values_kept B t rsL ->
+  let h := HStore C (State (J1 ++ A) n2) (State B m) op q in
+  let kv := enc_typed w s u in let ex := enc_expression rs x in
+  spot_fetch h ks = Some kv -> spot_fetch h vs = Some (expression_at te x) -> holds_terms B te rs ->
+  next sL = next C -> fetch (memory sL) kq = Some kv -> fetch (memory sL) vq = Some ex -> map_at T_values rsL g sL p -> own_object p ->
+  settles (List.length (cells t)) (State (memory sL) (after ex (after kv (next sL)))) s1 ->
+  exists rq s' r', arrives (r <- library_row T_values (RLoc kq) (obtain (RLoc vq)) ; library_rest T_values less p rsL i r) sL rq s' r' /\
+    opens E kernel_table T_values (TRunning (row_of false T_values (HLoc ks) [HLoc vs] k1) K1 h) (fun ms y => exists ns h' r,
+      ms = noting ns /\ y = lands k K h' r /\ memory (client h') = memory C /\ memory (autos h') = J ++ A /\
+      wanted ns = flat_map (one_by_one E) rq /\
+      put_ends values_kept T_values cq gq t rsL g i (kv, ex) p (memory sL) (next s1) h' r s' r').
+Proof.
+  intros B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q ks vs w s u te rs x rsL less g sL p kq vq s1 Al G Tb Bl Le Kept h kv ex
+    Fk Fv Ht Ck FkL FvL Mp Own St.
+  destruct (values_put_timed B m cq gq t J n1 i k K J1 n2 k1 K1 C A op q ks vs w s u te rs x rsL less g sL p kq vq s1
+    Al G Tb Bl Le Kept Fk Fv Ht Ck FkL FvL Mp Own St) as (rq & t' & r' & Call & Run).
+  exists rq, t', r'. split; [exact Call|]. eapply opens_mono; [exact Run|].
+  intros ms y (ns & h' & r & -> & -> & Cl & Au & Cost & _ & _ & _ & Done).
+  exists ns, h', r. exact (conj eq_refl (conj eq_refl (conj Cl (conj Au (conj Cost Done))))).
 Qed.
 End Rows.
