@@ -23,6 +23,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
   NativeCxxInteger NativeCxxMaps NativeUnrTableBound.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse NativeUnrTablePathFind NativeUnrTablePathMove.
+From CppL Require Import NativeUnrTableIterators.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -304,6 +305,43 @@ Proof.
   exact (part_arrives E NativeUnrRun.kernel_enter NativeUnrRun.kernel_open _ _ _ _ _ z (map_stamped _ _ _ _ _ Now)).
 Qed.
 
+Lemma variable_arrow : forall i origin history plan sigma own h k K M d z vg a pending
+    D m slot gen vt cq gq t dt g A B method j node,
+  let c := S (S d) in let L := holding M d z vg a in let F := Automatic d :: K in
+  let row := RLoc (row_at (stamped vg (vars a)) z) in
+  let cmd := found_key d k in
+  map_at T_variables (rows vt) vg (State M d) (vars a) -> a <> d ->
+  nth_error (cells vt) z = Some node ->
+  carrying i origin plan history sigma own h cmd F L c
+    a pending D m slot gen vt cq gq t dt g A B method j ->
+  forall locals op part, exists events es,
+    walk segment event segment_step
+      (AtSite (Site (vars a) slot locals (State D m) op part) (at_host i sigma own h cmd F)) events
+      (AtClient (Site (vars a) slot locals (State D (S m)) op part)
+        (response_point (actual i) sigma own (at_clock h c) k F (Normal row) 0)) /\
+    Forall NativeUnrTarget.defined events /\ requests events = [] /\ requests es = [] /\
+    read_return i origin plan (history ++ es) sigma own (at_clock h c) k F L c (Normal row)
+      a pending D m slot gen vt cq gq t dt g A B method j /\
+    variable_link a L D (S m) slot gen vt.
+Proof.
+  intros * Map Apart Here Before locals op part.
+  pose proof Before as (_ & At & _ & _ & Table & Low & Vars).
+  assert (Latest : map_at T_variables (rows vt) vg (State L c) (vars a)).
+  { unfold L,holding. eapply fresh_map; [exact Apart|exact Map]. }
+  destruct (iterator_segment i plan sigma T_variables (rows vt) vg (vars a) L c 124 vt
+    slot gen locals D m op part k F own h (at_cell d) z node (or_intror (or_introl eq_refl))
+    (NativeUnrTableInsert.rows_cells vt) Latest Low Table Here
+    (fun _ => NativeCxxLogic.fetch_here _ _ _ [] _) At)
+    as (events & es & Walk & Safe & Physical & Source & Through & Back).
+  exists events,es. split; [exact Walk|]. split; [exact Safe|].
+  split; [exact Physical|]. split; [exact Source|]. split.
+  - eapply (resume_read i origin history plan sigma own h 124 [RLoc (at_cell d)]
+      k F L c a pending D m slot gen vt cq gq t dt g A B method j c (Normal row) plan es sigma);
+      [exact Before|
+       exact (fun _ _ => eq_refl)|exact Through|exact Back].
+  - exact (conj Table (conj (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _)) Vars)).
+Qed.
+
 Definition at_variable_row i origin a pending D m slot gen vt cq gq t :=
   exists plan history sigma own h k K M d dt g A B method j z vg node,
     let p := vars a in let selected := row_at (stamped vg p) z in
@@ -332,11 +370,10 @@ Proof.
     intro Eq. subst a. unfold holding,fetch,vars in Vars.
     cbn [root at_cell member lookup] in Vars. rewrite Nat.eqb_refl in Vars. discriminate. }
   set (F := Automatic d :: K). set (L := holding M d z vg a). set (c := S (S d)).
-  destruct (member_read i origin history plan sigma own h 124 [RLoc (at_cell d)] k F L c
-    a pending D m slot gen vt cq gq t dt g A B method j _ c _ plan Before
-    (fun _ _ => eq_refl) (le_n _) (arrow_report _ _ _ _ _ _ _ Map Apart))
-    as (es & tau & _ & _ & Return).
-  exists plan,(history ++ es),tau,own,(at_clock h c),k,K,M,d,dt,g,A,B,method,j,z,vg,node.
+  destruct (variable_arrow i origin history plan sigma own h k K M d z vg a pending
+    D m slot gen vt cq gq t dt g A B method j node Map Apart Here Before A method j)
+    as (events & es & Walk & Safe & Empty & Price & Return & Live).
+  exists plan,(history ++ es),sigma,own,(at_clock h c),k,K,M,d,dt,g,A,B,method,j,z,vg,node.
   split; [exact Here|]. split; [exact (HandedRow _ _ _ _ Here)|].
   split; [intros; apply physical_arrow|exact (conj Apart (conj Context (conj Map Return)))].
 Qed.
