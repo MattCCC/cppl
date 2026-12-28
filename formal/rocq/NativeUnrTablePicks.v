@@ -641,7 +641,7 @@ Definition context_at (s : site) (w : waiting) :=
     Some (Context (next (local_store s)) t ((c,Cell 0 key) :: M) p (at_cell c) (old_generation w))
   | Some t, [RLoc p] => Some (Context (root p) t M p p (old_generation w))
   | Some t, [RVal (VIter p _)] => Some (Context (root p) t M p p (old_generation w))
-  | Some t, [RLoc p; RLoc (Place q None [])]
+  | Some t, [RLoc p; RLoc q] => Some (Context (root q) t M p q (old_generation w))
   | Some t, [RLoc p; RMove (Place q None []); RLoc (Place _ None [])] =>
     Some (Context q t M p (at_cell q) (old_generation w))
   | _, _ => None
@@ -901,17 +901,24 @@ Proof.
   eapply member_complete; [exact Send|exact Setup|rewrite Clock; exact Run].
 Qed.
 
+Lemma context_key : forall p cq A B m op j gq t g key k K own entry M c,
+  table_in B cq gq t ->
+  view NativeUnrBufferSource.kernel_anatomy own entry = State M c ->
+  context_at (Site p cq A (State B m) op j) (waiting_key p cq g t A key k K own entry) =
+    Some (Context (root key) t M p key g).
+Proof.
+  intros * Table View. unfold context_at,waiting_key.
+  cbn [node_store slot memory saved_call NativeUnrBufferHost.p_store NativeUnrBufferHost.p_args
+       NativeUnrBufferHost.p_held at_cell].
+  rewrite (read_table_exact _ _ _ _ Table), View. reflexivity.
+Qed.
+
 Lemma context_lookup : forall p cq A B m op j gq t g key k K own entry M c,
   table_in B cq gq t ->
   view NativeUnrBufferSource.kernel_anatomy own entry = State M c ->
   context_at (Site p cq A (State B m) op j) (waiting_lookup p cq g t A key k K own entry) =
     Some (Context key t M p (at_cell key) g).
-Proof.
-  intros * Table View. unfold context_at,waiting_lookup.
-  cbn [node_store slot memory saved_call NativeUnrBufferHost.p_store NativeUnrBufferHost.p_args
-       NativeUnrBufferHost.p_held at_cell].
-  rewrite (read_table_exact _ _ _ _ Table), View. reflexivity.
-Qed.
+Proof. intros. exact (context_key _ _ _ _ _ _ _ _ _ _ (at_cell key) _ _ _ _ _ _ H H0). Qed.
 
 Lemma find_segment : forall i T rs p cq A B m op j g gq t key k K own entry M c sigma tau es last h r r',
   i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->

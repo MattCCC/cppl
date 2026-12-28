@@ -42,6 +42,7 @@ Print Assumptions NativeUnrTablePicks.scheduled_step
   NativeUnrTablePicks.after_launch
   NativeUnrTablePicks.member_complete
   NativeUnrTablePicks.segment_complete
+  NativeUnrTablePicks.context_key
   NativeUnrTablePicks.context_lookup
   NativeUnrTablePicks.find_segment
   NativeUnrTablePicks.context_exact

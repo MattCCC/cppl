@@ -240,15 +240,21 @@ Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
   | running (Invoke 132 [RLoc p] k) K own h => query_site s 132 p k K own h
   | running (Invoke 133 [RLoc p] k) K own h => query_site s 133 p k K own h
   | running (Invoke 134 [RLoc p] k) K own h => query_site s 134 p k K own h
-  | running (Invoke 135 [RLoc p; RLoc (Place q None [])] k) K own h =>
+  | running (Invoke 135 [RLoc p; RLoc arg] k) K own h =>
     let M := memory (caller_view own h) in
-    match lookup (root p) M, fetch M p with
-    | Some cl, Some (VMap (Some order) (RClass key) mapped rs) =>
+    match lookup (root p) M, fetch M p, arg with
+    | Some cl, Some (VMap (Some order) (RClass key) mapped rs), Place q None [] =>
       if same_place (receiver s) p && Pos.eqb order C_TypedTermOrder && Pos.eqb key C_TypedTerm then
         let m := pending 135 [RLoc p; RLoc (at_cell q)] k K own h in
         Some (borrow s m (Instance (RClass key) mapped (Some order)) (generation cl) (List.length rs) q)
       else None
-    | _, _ => None
+    | Some cl, Some (VMap None (RInt (KU 32)) mapped rs), _ =>
+      if same_place (receiver s) p then
+        let m := pending 135 [RLoc p; RLoc arg] k K own h in
+        Some (borrow_args s m (Instance (RInt (KU 32)) mapped None) (generation cl) (List.length rs) 135
+          [HLoc (Auto arg)])
+      else None
+    | _, _, _ => None
     end
   | running (Invoke 137 [RLoc p; RMove (Place q None []); RLoc (Place idx None [])] k) K own h =>
     let M := memory (caller_view own h) in
@@ -550,9 +556,12 @@ Proof.
   unfold requests in *. rewrite flat_map_app. destruct r; cbn [flat_map exit_event question]; rewrite No, app_nil_r; reflexivity.
 Qed.
 
-Definition waiting_lookup p cq g t A key k K own entry :=
-  Waiting (pending 135 [RLoc p; RLoc (at_cell key)] k K own entry)
+Definition waiting_key p cq g t A key k K own entry :=
+  Waiting (pending 135 [RLoc p; RLoc key] k K own entry)
     p cq g (List.length (cells t)) (Some A).
+
+Definition waiting_lookup p cq g t A key k K own entry :=
+  waiting_key p cq g t A (at_cell key) k K own entry.
 
 Lemma dispatch_lookup : forall E sigma T rs p cq A B op j g key k K own entry M c t,
   i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
@@ -593,10 +602,10 @@ Proof.
   cbn [NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held]. rewrite View. reflexivity.
 Qed.
 
-Lemma receive_lookup : forall E tau p cq g t A key k K own entry h r r' gq,
+Lemma receive_key : forall E tau p cq g t A key k K own entry h r r' gq,
   table_in (memory (blocks h)) cq gq t -> ends_alike t (stamped g p) r r' ->
   (forall v, r' = Normal v -> exists i, v = RVal (VIter (stamped g p) i)) ->
-  receive_site E tau (waiting_lookup p cq g t A key k K own entry) (exit_state h r) =
+  receive_site E tau (waiting_key p cq g t A key k K own entry) (exit_state h r) =
     Some (Site p cq A (blocks h) (operation h) (asked h),
           response_point E tau own (at_clock entry (next (client h))) k K r' 0).
 Proof.
@@ -604,11 +613,19 @@ Proof.
   destruct r as [v|e],r' as [x|f]; [|contradiction|contradiction|].
   - destruct (Result x eq_refl) as (index & ->).
     pose proof (proj2 (proj1 (NoDup_cons_iff _ _) (proj1 (proj2 (proj2 Tb))))) as Unique.
-    cbn [receive_site exit_state]. unfold resume_site. cbn [read_end waiting_lookup saved_call
+    cbn [receive_site exit_state]. unfold resume_site. cbn [read_end waiting_key saved_call
          NativeUnrBufferHost.p_index header].
     rewrite (read_table_exact _ _ _ _ Tb), (read_iterator_exact _ _ _ _ Unique Same). reflexivity.
   - cbn [ends_alike] in Same. subst f. reflexivity.
 Qed.
+
+Lemma receive_lookup : forall E tau p cq g t A key k K own entry h r r' gq,
+  table_in (memory (blocks h)) cq gq t -> ends_alike t (stamped g p) r r' ->
+  (forall v, r' = Normal v -> exists i, v = RVal (VIter (stamped g p) i)) ->
+  receive_site E tau (waiting_lookup p cq g t A key k K own entry) (exit_state h r) =
+    Some (Site p cq A (blocks h) (operation h) (asked h),
+          response_point E tau own (at_clock entry (next (client h))) k K r' 0).
+Proof. intros. eapply receive_key; eassumption. Qed.
 
 (* The dispatching step is the first step of the table text. The
    projection below removes exactly this step from the witnessed run. *)

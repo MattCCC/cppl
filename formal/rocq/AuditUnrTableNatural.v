@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableNatural.
+Print Assumptions NativeUnrTableNatural.dispatch_natural
+  NativeUnrTableNatural.scheduled_natural
+  NativeUnrTableNatural.natural_segment.
