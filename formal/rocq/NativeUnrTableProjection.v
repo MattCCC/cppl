@@ -165,7 +165,7 @@ Record waiting := Waiting {
   header : nat;
   old_generation : nat;
   old_count : nat;
-  saved_locals : option state
+  suspended_locals : option state
 }.
 
 Definition send (s : site) (m : paused) (g n : nat) (v : value) : waiting * tconfig :=
@@ -271,7 +271,7 @@ Definition resume_site (E : platform) (tau : nat -> nat) (w : waiting) (h : hsto
   match read_end w h r with
   | Some (saved,a,width) =>
     let m := saved_call w in
-    let after := match saved_locals w with
+    let after := match suspended_locals w with
       | Some locals => Site (object w) (header w) locals (blocks h) (operation h) (asked h)
       | None => stored_at (object w) (header w) h end in
     Some (after,
