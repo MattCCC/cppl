@@ -179,15 +179,33 @@ Definition send (s : site) (m : paused) (g n : nat) (v : value) : waiting * tcon
 (* A borrowed key remains in the caller's store. Its address and the
    generation of the receiver reach each real comparison unchanged.
    Only the private automatic cells belong to the table machine. *)
-Definition borrow (s : site) (m : paused) (T : instance) (g n key : nat) : waiting * tconfig :=
+Definition borrow_args (s : site) (m : paused) (T : instance) (g n : nat) (id : positive)
+    (args : list hrv) : waiting * tconfig :=
   let entry := NativeUnrBufferHost.p_store m in
   let src := caller_view (NativeUnrBufferHost.p_held m) entry in
   let h := HStore (State [] (next src)) src (node_store s) (call_number s) (claim_number s) in
   (Waiting m (receiver s) (slot s) g n (Some (local_store s)),
-   TRunning (TCall false T 135 [HLoc (Slot (at_cell (slot s))); HLoc (Auto (at_cell key))] TReturn) [] h).
+   TRunning (TCall false T id (HLoc (Slot (at_cell (slot s))) :: args) TReturn) [] h).
+
+Definition borrow (s : site) (m : paused) (T : instance) (g n key : nat) :=
+  borrow_args s m T g n 135 [HLoc (Auto (at_cell key))].
+
+Definition query_site (s : site) (id : positive) p k K own h :=
+  let M := memory (caller_view own h) in
+  match lookup (root p) M, fetch M p with
+  | Some cl, Some (VMap order key mapped rs) =>
+    if same_place (receiver s) p then
+      let m := pending id [RLoc p] k K own h in
+      Some (borrow_args s m (Instance key mapped order) (generation cl) (List.length rs) id [])
+    else None
+  | _, _ => None
+  end.
 
 Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
   match snd (snd y) with
+  | running (Invoke 132 [RLoc p] k) K own h => query_site s 132 p k K own h
+  | running (Invoke 133 [RLoc p] k) K own h => query_site s 133 p k K own h
+  | running (Invoke 134 [RLoc p] k) K own h => query_site s 134 p k K own h
   | running (Invoke 135 [RLoc p; RLoc (Place q None [])] k) K own h =>
     let M := memory (caller_view own h) in
     match lookup (root p) M, fetch M p with
@@ -195,6 +213,17 @@ Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
       if same_place (receiver s) p && Pos.eqb order C_TypedTermOrder && Pos.eqb key C_TypedTerm then
         let m := pending 135 [RLoc p; RLoc (at_cell q)] k K own h in
         Some (borrow s m (Instance (RClass key) mapped (Some order)) (generation cl) (List.length rs) q)
+      else None
+    | _, _ => None
+    end
+  | running (Invoke 137 [RLoc p; RMove (Place q None []); RLoc (Place idx None [])] k) K own h =>
+    let M := memory (caller_view own h) in
+    match lookup (root p) M, fetch M p with
+    | Some cl, Some (VMap (Some order) (RClass key) (RInt (KU 32)) rs) =>
+      if same_place (receiver s) p && Pos.eqb order C_TypedTermOrder && Pos.eqb key C_TypedTerm then
+        let m := pending 137 [RLoc p; RMove (at_cell q); RLoc (at_cell idx)] k K own h in
+        Some (borrow_args s m T_variables (generation cl) (List.length rs) 137
+          [HMove (Auto (at_cell q)); HLoc (Auto (at_cell idx))])
       else None
     | _, _ => None
     end
@@ -236,6 +265,25 @@ Proof.
   rewrite NativeKernelCells.same_place_refl, Free, rows_cells. unfold send. rewrite <- Clock. reflexivity.
 Qed.
 
+(* A successful variables_.emplace moves the caller's key before
+   installing the new rows. Duplicate keys and exceptions bypass both
+   writes. The divisions_ call owns its copy of the argument. *)
+Definition write_rows (m : paused) p t :=
+  let entry := NativeUnrBufferHost.p_store m in
+  let own := NativeUnrBufferHost.p_held m in
+  match NativeUnrBufferHost.p_args m with
+  | [RLoc _; RMove key; RLoc _] =>
+    match fetch (memory (caller_view own entry)) key with
+    | Some kv =>
+      match NativeUnrBufferClient.assigned own false entry key (moved_from kv) with
+      | Some moved => NativeUnrBufferClient.assigned own true moved p (map_value T_variables (rows t))
+      | None => None end
+    | None => None end
+  | [RLoc _; RVal _; RVal _] =>
+    NativeUnrBufferClient.assigned own true entry p (map_value T_divisions (rows t))
+  | _ => None
+  end.
+
 (* The caller projection is computed from what the physical run
    returned. No post-state, proposed index or proposed row is supplied. *)
 Definition read_end (w : waiting) (h : hstore) (r : ending hrv) : option (hstore * ending rv * nat) :=
@@ -248,14 +296,17 @@ Definition read_end (w : waiting) (h : hstore) (r : ending hrv) : option (hstore
   | Normal v =>
     match read_table (memory (blocks h)) (header w) with
     | Some t =>
-      if Pos.eqb (NativeUnrBufferHost.p_index m) 135 then
+      if Pos.eqb (NativeUnrBufferHost.p_index m) 132 then
+        match v with HVal (VInt KBool b) => Some (entry, Normal (RVal (VInt KBool b)), 0) | _ => None end
+      else if Pos.eqb (NativeUnrBufferHost.p_index m) 133 ||
+              Pos.eqb (NativeUnrBufferHost.p_index m) 134 ||
+              Pos.eqb (NativeUnrBufferHost.p_index m) 135 then
         match read_iterator t v with
         | Some i => Some (entry, Normal (RVal (VIter (stamped g p) i)), 0)
         | None => None end
       else match read_put t v with
       | Some (i,true) =>
-        match NativeUnrBufferClient.assigned (NativeUnrBufferHost.p_held m) true entry p
-                (map_value T_divisions (rows t)) with
+        match write_rows m p t with
         | Some saved => Some (saved,Normal (put_answer (stamped (S g) p) i true),digits (old_count w))
         | None => None
         end
@@ -312,7 +363,7 @@ Proof.
     + destruct Change as (-> & _ & _ & -> & -> & _).
       destruct r as [value|]; [|contradiction].
       cbn [read_end waiting_for saved_call NativeUnrBufferHost.p_index header object NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held].
-      cbn [writeback] in Write. rewrite Tree, (read_put_exact _ _ _ _ _ Unique Match), Write. reflexivity.
+      cbn [write_rows NativeUnrBufferHost.p_args NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held]. cbn [writeback] in Write. rewrite Tree, (read_put_exact _ _ _ _ _ Unique Match), Write. reflexivity.
   - destruct Change as (-> & _ & _ & -> & _).
     cbn [writeback] in Write. injection Write as <-.
     destruct r as [|u]; [contradiction|]. cbn [ends_alike] in Match. subst u. reflexivity.
@@ -473,7 +524,28 @@ Proof.
   destruct T as [kt vt ord]. cbn [i_order i_key] in Order,TypeKey. subst ord kt.
   unfold dispatch_site. cbn [snd]. rewrite View, CellAt, Read.
   cbn [map_value i_order i_key i_value receiver]. rewrite NativeKernelCells.same_place_refl, Size.
-  unfold borrow. cbn [NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held]. rewrite View. reflexivity.
+  unfold borrow,borrow_args. cbn [NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held]. rewrite View. reflexivity.
+Qed.
+
+Definition waiting_variable p cq g t A key idx k K own entry :=
+  Waiting (pending 137 [RLoc p; RMove (at_cell key); RLoc (at_cell idx)] k K own entry)
+    p cq g (List.length (cells t)) (Some A).
+
+Lemma dispatch_variable : forall E sigma p cq A B op j g key idx k K own entry M c t,
+  map_at T_variables (rows t) g (State M c) p -> caller_view own entry = State M c ->
+  dispatch_site (Site p cq A B op j)
+    (E,(sigma,running (Invoke 137 [RLoc p; RMove (at_cell key); RLoc (at_cell idx)] k) K own entry)) =
+    Some (waiting_variable p cq g t A key idx k K own entry,
+      TRunning (TCall false T_variables 137
+        [HLoc (Slot (at_cell cq)); HMove (Auto (at_cell key)); HLoc (Auto (at_cell idx))] TReturn) []
+        (HStore (State [] c) (State M c) B op j)).
+Proof.
+  intros * Mp View.
+  pose proof (map_fetch _ _ _ _ _ Mp) as Read. destruct Mp as (w & CellAt & _).
+  unfold dispatch_site. cbn [snd]. rewrite View, CellAt, Read.
+  cbn [map_value T_variables i_order i_key i_value receiver].
+  rewrite NativeKernelCells.same_place_refl,rows_cells. unfold borrow_args.
+  cbn [NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held]. rewrite View. reflexivity.
 Qed.
 
 Lemma receive_lookup : forall E tau p cq g t A key k K own entry h r r' gq,

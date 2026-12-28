@@ -639,7 +639,9 @@ Definition context_at (s : site) (w : waiting) :=
   match read_table (memory (node_store s)) (slot s), NativeUnrBufferHost.p_args m with
   | Some t, [RLoc p; RVal key; RVal (VInt KBool 1)] =>
     Some (Context (next (local_store s)) t ((c,Cell 0 key) :: M) p (at_cell c) (old_generation w))
-  | Some t, [RLoc p; RLoc (Place q None [])] =>
+  | Some t, [RLoc p] => Some (Context (root p) t M p p (old_generation w))
+  | Some t, [RLoc p; RLoc (Place q None [])]
+  | Some t, [RLoc p; RMove (Place q None []); RLoc (Place _ None [])] =>
     Some (Context q t M p (at_cell q) (old_generation w))
   | _, _ => None
   end.
@@ -872,7 +874,7 @@ Lemma segment_complete : forall s y w ctx args initial es last tau h r,
 Proof.
   intros s y w ctx args initial es last tau h r Send Setup Run.
   assert (Clock : next (client initial) = S (root (key_place ctx))).
-  { unfold dispatch_site in Send.
+  { unfold dispatch_site,query_site in Send.
     repeat lazymatch type of Send with
     | (match ?z with _ => _ end) = Some _ => destruct z eqn:?; try discriminate Send
     end.
