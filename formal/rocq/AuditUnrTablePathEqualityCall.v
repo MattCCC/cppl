@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTablePathEqualityCall.
+Print Assumptions NativeUnrTablePathEqualityCall.builder_arranged
+  NativeUnrTablePathEqualityCall.changed_constraints
+  NativeUnrTablePathEqualityCall.equality_frame
+  NativeUnrTablePathEqualityCall.view_at
+  NativeUnrTablePathEqualityCall.run_comparison.

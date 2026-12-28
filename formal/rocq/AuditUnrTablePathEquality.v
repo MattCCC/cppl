@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTablePathEquality.
+Print Assumptions NativeUnrTablePathEquality.equality_leave
+  NativeUnrTablePathEquality.second_comparison
+  NativeUnrTablePathEquality.equality_invoked.

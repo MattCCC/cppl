@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTablePathConvertMachine.
+Print Assumptions NativeUnrTablePathConvertMachine.machine_site
+  NativeUnrTablePathConvertMachine.machine_start
+  NativeUnrTablePathConvertMachine.within_test
+  NativeUnrTablePathConvertMachine.pair_bounds
+  NativeUnrTablePathConvertMachine.machine_suffix.

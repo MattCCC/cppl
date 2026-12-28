@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTablePathConvertInsert.
+Print Assumptions NativeUnrTablePathConvertInsert.write_converted
+  NativeUnrTablePathConvertInsert.delivered_operand
+  NativeUnrTablePathConvertInsert.operand_values
+  NativeUnrTablePathConvertInsert.conversion_writes.

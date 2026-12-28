@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTablePathWrapText.
+Print Assumptions NativeUnrTablePathWrapText.wrap_site
+  NativeUnrTablePathWrapText.start_reduced
+  NativeUnrTablePathWrapText.negative_modulus_fits
+  NativeUnrTablePathWrapText.reduced_factor
+  NativeUnrTablePathWrapText.call_reduced
+  NativeUnrTablePathWrapText.reduced_prefix.

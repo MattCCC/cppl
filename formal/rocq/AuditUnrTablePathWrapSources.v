@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTablePathWrapSources.
+Print Assumptions NativeUnrTablePathWrapSources.returned_copy.

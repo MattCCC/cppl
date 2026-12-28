@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTablePathConvertValue.
+Print Assumptions NativeUnrTablePathConvertValue.value_links
+  NativeUnrTablePathConvertValue.value_query
+  NativeUnrTablePathConvertValue.leave_type
+  NativeUnrTablePathConvertValue.examine_type
+  NativeUnrTablePathConvertValue.conversion_values.

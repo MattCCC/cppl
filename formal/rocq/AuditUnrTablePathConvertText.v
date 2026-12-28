@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTablePathConvertText.
+Print Assumptions NativeUnrTablePathConvertText.operand_site
+  NativeUnrTablePathConvertText.test_call
+  NativeUnrTablePathConvertText.test_answer
+  NativeUnrTablePathConvertText.read_source_type
+  NativeUnrTablePathConvertText.operand_call
+  NativeUnrTablePathConvertText.reject_source
+  NativeUnrTablePathConvertText.refuse_other
+  NativeUnrTablePathConvertText.conversion_return
+  NativeUnrTablePathConvertText.integer_source.

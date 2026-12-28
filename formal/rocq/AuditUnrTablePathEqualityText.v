@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTablePathEqualityText.
+Print Assumptions NativeUnrTablePathEqualityText.equality_enter
+  NativeUnrTablePathEqualityText.equality_reverse
+  NativeUnrTablePathEqualityText.equality_declined
+  NativeUnrTablePathEqualityText.equality_throw
+  NativeUnrTablePathEqualityText.equality_exit.

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTablePathBefore.
+Print Assumptions NativeUnrTablePathBefore.before_diagnostic
+  NativeUnrTablePathBefore.before_continue
+  NativeUnrTablePathBefore.before_recorded
+  NativeUnrTablePathBefore.before_invoked.

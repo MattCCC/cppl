@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTablePathWrapDonor.
+Print Assumptions NativeUnrTablePathWrapDonor.copied_handoff
+  NativeUnrTablePathWrapDonor.saved_handoff
+  NativeUnrTablePathWrapDonor.use_operand.

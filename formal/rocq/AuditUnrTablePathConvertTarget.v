@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTablePathConvertTarget.
+Print Assumptions NativeUnrTablePathConvertTarget.target_site
+  NativeUnrTablePathConvertTarget.registered_width
+  NativeUnrTablePathConvertTarget.machine_test
+  NativeUnrTablePathConvertTarget.target_decision
+  NativeUnrTablePathConvertTarget.lift_bounds
+  NativeUnrTablePathConvertTarget.finish_equal
+  NativeUnrTablePathConvertTarget.target_passage.

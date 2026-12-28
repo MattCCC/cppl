@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTablePathConvertLift.
+Print Assumptions NativeUnrTablePathConvertLift.ranges_equality.

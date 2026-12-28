@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTablePathConverted.
+Print Assumptions NativeUnrTablePathConverted.converted_site
+  NativeUnrTablePathConverted.converted_call
+  NativeUnrTablePathConverted.reject_operand
+  NativeUnrTablePathConverted.operand_update
+  NativeUnrTablePathConverted.operand_return
+  NativeUnrTablePathConverted.operand_ends.

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTablePathConvertEqual.
+Print Assumptions NativeUnrTablePathConvertEqual.completed_update
+  NativeUnrTablePathConvertEqual.finish_converted
+  NativeUnrTablePathConvertEqual.equal_operands
+  NativeUnrTablePathConvertEqual.equality_return.
