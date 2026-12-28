@@ -1,0 +1,13 @@
+From CppL Require NativeUnrTableIndexGuard.
+Print Assumptions NativeUnrTableIndexGuard.pass_remember
+  NativeUnrTableIndexGuard.pass_unchanged
+  NativeUnrTableIndexGuard.vector_unmarked
+  NativeUnrTableIndexGuard.active_unmarked
+  NativeUnrTableIndexGuard.size_converted
+  NativeUnrTableIndexGuard.more_indices
+  NativeUnrTableIndexGuard.next_index
+  NativeUnrTableIndexGuard.read_multiplier
+  NativeUnrTableIndexGuard.take_multiplier
+  NativeUnrTableIndexGuard.invalid_position
+  NativeUnrTableIndexGuard.previous_position
+  NativeUnrTableIndexGuard.check_indices.
