@@ -1,6 +1,7 @@
 From CppL Require NativeUnrTableSubtractRange.
 Print Assumptions NativeUnrTableSubtractRange.prepend_result
   NativeUnrTableSubtractRange.lifted_terms
+  NativeUnrTableSubtractRange.terms_rest
   NativeUnrTableSubtractRange.subtract_rest
   NativeUnrTableSubtractRange.receiver_terms
   NativeUnrTableSubtractRange.subtract_range

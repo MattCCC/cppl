@@ -78,12 +78,21 @@ Local Abbreviation item q idx := (RVal (VIter q idx)).
 Local Abbreviation turns := (NativeUnrSource.turns_over 123 125).
 
 
-(* Both arguments are references. Read the donor through its iterator
-   at every step. Only the local copy changes between the read and ++. *)
-Theorem subtract_rest : forall i u sigma own K M a k p q cq gq B (op part : nat) addr gen donor rhs g,
+(* Traverse the donor at its unchanged address. The body of scaled or
+   subtract may update the local result, return a diagnostic or throw. *)
+Theorem terms_rest : forall i u sigma own K M a k q cq gq B (op part : nat) addr gen donor rhs g,
   let ps := enc_terms rhs in let n := List.length ps in
   let base := terms_member q in let stamped_base := stamped g base in
-  let body := sub_body a p q in let ret := range_ret a p q in
+  forall (body : place -> (control -> command) -> command) ret,
+  (forall h c full t keys v rs elt cont ix y,
+    let N := working a M v rs k in
+    let cmd := body elt cont in
+    let start := (sigma,Running cmd K (State N c)) in
+    let initial := at_host i sigma own h cmd K in
+    natural_table T_terms full cq gq t keys -> rows t = enc_terms rs -> rows_fit rs ->
+    root elt <> a -> fetch N elt = Some (VPair (V_index ix) (V_wide y)) ->
+    fits_index ix -> fits_wide y -> client_at i initial start ->
+    result_ready i u sigma own K a M k cq gq cont start initial) ->
   NativeCxxLogic.below a M -> map_at T_terms ps g (State M a) base ->
   table_in B addr gen donor -> rows donor = ps -> rows_fit rhs ->
   forall remaining index h c full t keys v rs m,
@@ -96,8 +105,8 @@ Theorem subtract_rest : forall i u sigma own K M a k p q cq gq B (op part : nat)
   client_at i initial start ->
   result_ready i u sigma own K a M k cq gq ret start initial.
 Proof.
-  intros i u sigma own K M a k p q cq gq B op part addr gen donor rhs g
-    ps n base stamped_base body ret Low Map Input Rows Fit.
+  intros i u sigma own K M a k q cq gq B op part addr gen donor rhs g
+    ps n base stamped_base body ret Turn Low Map Input Rows Fit.
   assert (Len : n = List.length (cells donor)).
   { unfold n. rewrite <- Rows. apply NativeUnrTableInsert.rows_cells. }
   assert (Size : n = List.length rhs) by (unfold n,ps,enc_terms; now rewrite length_map).
@@ -130,8 +139,8 @@ Proof.
       as (fs & es & Walk & Defined & FreeF & FreeE & Run & Linked).
     eapply prepend_result; [exact (physical_member _ _ _ _ _ Walk)|exact (eq_trans FreeF (eq_sym FreeE))|exact Run|].
     set (cont := turn_cont stamped_base index n rem body ret).
-    destruct (result_turn i u sigma own h K M c full cq gq t keys v rs a (sub_env p q)
-      elt cont ix y k Table Enc Valid Other Current (proj1 Good) (proj2 Good) Linked)
+    destruct (Turn h c full t keys v rs
+      elt cont ix y Table Enc Valid Other Current (proj1 Good) (proj2 Good) Linked)
       as (steps & events & after & f & saved & t' & keys' & g' & ys & r &
           Next & Written & Values & End & Charged & Path & Paid & Through & Back).
     destruct r as [ctl|err].
@@ -152,6 +161,30 @@ Proof.
     eapply prepend_result; [exact (physical_member _ _ _ _ _ Again)|exact (eq_trans NoF (eq_sym NoE))|exact Continued|].
     exact (IH (S index) after f saved t' keys' g' ys (S (S m)) ltac:(lia)
       (NativeCxxLogic.below_later _ _ _ Later (Nat.le_succ_diag_r _)) Next Written Values Client).
+Qed.
+
+(* Both arguments are references. Read the donor through its iterator
+   at every step. Only the local copy changes between the read and ++. *)
+Theorem subtract_rest : forall i u sigma own K M a k p q cq gq B (op part : nat) addr gen donor rhs g,
+  let ps := enc_terms rhs in let n := List.length ps in
+  let base := terms_member q in let stamped_base := stamped g base in
+  let body := sub_body a p q in let ret := range_ret a p q in
+  NativeCxxLogic.below a M -> map_at T_terms ps g (State M a) base ->
+  table_in B addr gen donor -> rows donor = ps -> rows_fit rhs ->
+  forall remaining index h c full t keys v rs m,
+  let N := working a M v rs k in
+  let cmd := turns remaining (item stamped_base index) (item stamped_base n) body ret in
+  let start := (sigma,Running cmd K (State N c)) in
+  let initial := at_host i sigma own h cmd K in
+  index + remaining = n -> NativeCxxLogic.below m B ->
+  natural_table T_terms full cq gq t keys -> rows t = enc_terms rs -> rows_fit rs ->
+  client_at i initial start ->
+  result_ready i u sigma own K a M k cq gq ret start initial.
+Proof.
+  intros i u sigma own K M a k p q cq gq B op part addr gen donor rhs g
+    ps n base stamped_base body ret.
+  eapply (terms_rest i u sigma own K M a k q cq gq B op part addr gen donor rhs g body ret).
+  intros. eapply result_turn; eassumption.
 Qed.
 
 Lemma receiver_terms : forall M q rhs y c,
