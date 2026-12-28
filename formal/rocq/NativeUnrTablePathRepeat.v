@@ -1,5 +1,5 @@
 (* The quotient path repeats only after two successful fuel debits. *)
-From Stdlib Require Import List String Bool ZArith Arith Lia.
+From Stdlib Require Import List String Bool ZArith Arith Lia Sorting.Sorted.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxSemantics
   NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeKernelProgram NativeKernelObjects NativeKernelEncoding
@@ -255,21 +255,53 @@ Definition lookup_result (Q : tree -> tree -> Prop) i origin a pending m slot ge
 
 (* A recursive miss registers the very same quotient as its caller.
    Hold on to that fact until the next concrete builder read. *)
+(* The variable key of a quotient or remainder identifies exactly one
+   division row. No injectivity of this direction is needed. A sorted
+   division table cannot use a given row twice. *)
+Definition division_of (key : value) :=
+  match path_set [PField F_term; PField F_node; PAlt 3; PField F_op] operation_value key with
+  | Some v => (v,VBool true)
+  | None => (key,VBool true)
+  end.
+Definition division_names_for vt := map division_of (map fst (rows vt)).
+Definition covered vt t := incl (rows t) (division_names_for vt).
+
+Lemma registered_name : forall vt w s op x y,
+  key_present (enc_typed w s (Syntax.Prim op w s [x;y])) vt ->
+  rows vt <> [] /\ In (division_row (quotient_key w s x y)) (division_names_for vt).
+Proof.
+  intros * [Size Member]. split; [exact Size|].
+  apply in_map_iff. exists (enc_typed w s (Syntax.Prim op w s [x;y])).
+  split; [reflexivity|exact Member].
+Qed.
+
+Lemma more_names : forall vt v, incl (rows vt) (rows v) ->
+  incl (division_names_for vt) (division_names_for v).
+Proof.
+  intros * More row Seen. unfold division_names_for in *.
+  apply in_map_iff in Seen as (name & <- & Seen). apply in_map.
+  apply in_map_iff in Seen as (entry & <- & Seen). now apply in_map, More.
+Qed.
+
 Definition in_batch row previous v t :=
-  rows v <> [] /\ incl (rows t) (row :: previous).
+  (rows v <> [] /\ In row (division_names_for v)) /\ incl (rows t) (row :: previous).
 Definition ends_lookup i origin a pending m slot gen vt cq gq t :=
-  lookup_result (fun v t' => rows v <> [] /\ exists row, incl (rows t') (row :: rows t))
+  lookup_result (fun v t' => rows v <> [] /\ (exists row, incl (rows t') (row :: rows t)) /\
+      (covered vt t -> covered v t'))
     i origin a pending m slot gen vt cq gq t.
 
 Lemma completed_batch : forall row i origin a pending m slot gen vt cq gq t,
   lookup_result (in_batch row (rows t)) i origin a pending m slot gen vt cq gq t ->
   ends_lookup i origin a pending m slot gen vt cq gq t.
 Proof.
-  intros * [Early|[Full|(D & k & v & u & More & (Size & Known) & Final)]].
+  intros * [Early|[Full|(D & k & v & u & More & ((Size & Member) & Known) & Final)]].
   - now left.
   - right. now left.
   - right. right. exists D,k,v,u. split; [exact More|]. split; [|exact Final].
-    split; [exact Size|now exists row].
+    split; [exact Size|]. split; [now exists row|]. intros Old item At.
+    destruct (Known _ At) as [->|Earlier]; [exact Member|].
+    destruct More as (_ & _ & Names & _).
+    exact (more_names _ _ Names _ (Old item Earlier)).
 Qed.
 
 Lemma batch_insert : forall t t' pos row previous,
@@ -357,7 +389,7 @@ Proof.
   destruct (nested_level _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ OK X Y Small At)
     as [Early|[Hit|(t' & pos & Added & Lookup)]].
   { left. now apply finish_exit. }
-  { apply (finish_lookup _ _ _ _ _ D' _ _ _ _ _ _ _); [exact (conj Size Prior)|]. now left. }
+  { apply (finish_lookup _ _ _ _ _ D' _ _ _ _ _ _ _); [exact (conj (registered_name _ _ _ _ _ _ Size) Prior)|]. now left. }
   pose proof (extend_division m' vt' _ _ _ _ Added) as Next.
   eapply preserve_end; [exact Next|].
   pose proof (batch_insert _ _ _ _ _ Prior Added) as After.
@@ -371,7 +403,7 @@ Proof.
     as [Early|[Full|[Found|(remaining & Debit & Entry)]]].
   { left. now apply finish_exit. }
   { right. left. now apply finish_full. }
-  { apply (finish_lookup _ _ _ _ _ D' _ _ _ _ _ _ _); [exact (conj Size After)|]. right. split; [eapply follow_hit; exact Found|].
+  { apply (finish_lookup _ _ _ _ _ D' _ _ _ _ _ _ _); [exact (conj (registered_name _ _ _ _ _ _ Size) After)|]. right. split; [eapply follow_hit; exact Found|].
     destruct Budget as (names & Rows & _). now exists names. }
   assert (Credit : variable_budget vt' (S remaining)).
   { exact (advance_budget _ _ _ _ 0 0 vt' r (S remaining) Budget Fits (or_introl eq_refl) ltac:(lia)). }
@@ -424,12 +456,12 @@ Proof.
     destruct Change as [(_ & Same)|Fresh]; [now left|now right]. }
   eapply preserve_end; [exact Growth|].
   destruct Done as [Hit|(t' & pos & Added & Choice)].
-  { apply (finish_lookup _ _ _ _ _ D' _ _ _ _ _ _ _); [exact (conj Size Prior)|now left]. }
+  { apply (finish_lookup _ _ _ _ _ D' _ _ _ _ _ _ _); [exact (conj (registered_name _ _ _ _ _ _ Size) Prior)|now left]. }
   pose proof (extend_division m' vt' _ _ _ _ Added) as Next.
   eapply preserve_end; [exact Next|].
   pose proof (batch_insert _ _ _ _ _ Prior Added) as After.
   destruct Choice as [Found|(r & Debit & Moved)].
-  { apply (finish_lookup _ _ _ _ _ D' _ _ _ _ _ _ _); [exact (conj Size After)|now right]. }
+  { apply (finish_lookup _ _ _ _ _ D' _ _ _ _ _ _ _); [exact (conj (registered_name _ _ _ _ _ _ Size) After)|now right]. }
   destruct (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Builder) as (_ & _ & Bound).
   change (fuel <= 4096) in Bound.
   eapply moved_batch; [exact OK|exact X|exact Y| |exact Moved|exact After]. lia.
@@ -520,39 +552,40 @@ Lemma row_identity : forall k l,
   NativeKernelLinearValues.key_fits k -> NativeKernelLinearValues.key_fits l ->
   division_row k = division_row l -> k = l.
 Proof.
-  intros [[w s] t] [[w' s'] t'] [_ Fit] [_ Fit'] Row.
-  unfold division_row,enc_typed,enc_int in Row.
-  injection Row as Width Sign Tree. apply Nat2Z.inj in Width. subst w'.
-  assert (Eq : s = s') by (destruct s,s'; reflexivity || discriminate Sign).
-  subst s'.
-  destruct (NativeKernelTrees.tree_compares t t Fit Fit) as (p & Self & Holds).
-  destruct (NativeKernelTrees.tree_compares t t' Fit Fit') as (q & Other & Same).
-  assert (Terms : enc_of_term t = enc_of_term t') by (unfold enc_of_term,enc_term; now rewrite Tree).
-  rewrite <- Terms, Self in Other. injection Other as <-.
-  rewrite (proj1 Same (proj2 Holds eq_refl)). reflexivity.
+  intros [[w s] t] [[w' s'] t'] Fit Fit' Row.
+  apply encoded_key_identity; [exact Fit|exact Fit'|exact (f_equal fst Row)].
+Qed.
+
+Lemma unique_rows : forall dt,
+  StronglySorted ValueKeys.key_lt dt -> every ValueKeys.key_fits dt ->
+  NoDup (map division_row dt).
+Proof.
+  intros dt Sort. induction Sort as [|u dt _ IH After]; [intros; constructor|].
+  intros [Fit Fits]. constructor; [|exact (IH Fits)].
+  intros Also. apply in_map_iff in Also as (v & Same & Found).
+  apply Forall_forall with (x := v) in After; [|exact Found].
+  apply every_forall in Fits. apply Forall_forall with (x := v) in Fits; [|exact Found].
+  rewrite (row_identity _ _ Fits Fit Same) in After.
+  exact (ValueKeys.key_lt_irrefl _ After).
+Qed.
+
+Lemma division_capacity : forall M a ds L G fuel St t names,
+  NativeKernelLinear.builder_at M a ds L G fuel St ->
+  fetch M (divisions_field a) = Some (map_value T_divisions (rows t)) ->
+  incl (rows t) names -> List.length (rows t) <= List.length names.
+Proof.
+  intros * Builder Read Listed. apply NoDup_incl_length; [|exact Listed].
+  destruct (builder_divisions _ _ _ _ _ _ _ 0 Builder) as (g & dt & [Sorted _] & Fits & Map).
+  pose proof (map_fetch _ _ _ _ _ Map) as View.
+  cbn [memory] in View. rewrite Read in View. injection View as Rows. rewrite Rows.
+  exact (unique_rows _ (ValueKeys.division_rows_sorted _ Sorted) Fits).
 Qed.
 
 Lemma one_division : forall M a ds L G fuel St t item,
   NativeKernelLinear.builder_at M a ds L G fuel St ->
   fetch M (divisions_field a) = Some (map_value T_divisions (rows t)) ->
   incl (rows t) [item] -> List.length (rows t) <= 1.
-Proof.
-  intros * Builder Read Only.
-  destruct (builder_divisions _ _ _ _ _ _ _ 0 Builder) as (g & dt & [Sorted _] & Fits & Map).
-  pose proof (map_fetch _ _ _ _ _ Map) as View.
-  cbn [memory] in View. rewrite Read in View. injection View as Rows. rewrite Rows in Only |- *.
-  apply NativeKernelLinearValues.division_rows_sorted in Sorted.
-  rewrite map_length.
-  destruct dt as [|u [|v rest]]; [apply Nat.le_0_l|apply Nat.le_refl|].
-  inversion Sorted as [|? ? _ All]; subst.
-  inversion All as [|? ? Less _]; subst.
-  destruct Fits as (Fit & Next & _).
-  assert (Same : division_row u = division_row v).
-  { destruct (Only (division_row u) ltac:(now left)) as [S|[]].
-    destruct (Only (division_row v) ltac:(right; now left)) as [T|[]]. congruence. }
-  rewrite (row_identity _ _ Fit Next Same) in Less.
-  exact (False_rect _ (NativeKernelLinearValues.key_lt_irrefl _ Less)).
-Qed.
+Proof. intros * B Read Only. exact (division_capacity _ _ _ _ _ _ _ _ _ B Read Only). Qed.
 
 Definition map_change i pi begin pre reached T rows p M :=
   fetch M p <> Some (map_value T rows) /\
@@ -616,16 +649,16 @@ Definition next_registration i origin begin a D m slot_id root_id vars_tree cq g
 
 (* Start at the precise post-return command rather than choosing an
    arbitrary historical registration_pair with the same variable nodes. *)
-Lemma next_after_first : forall i origin plan history rho owned old cmd frames P b a
+Lemma next_with_names : forall i origin plan history rho owned old cmd frames P b a
     D m slot_id root_id vars_tree cq gq tree dt gen A B method j,
   let begin := (rho,Running cmd frames (State P b)) in
   owed i ->
   carrying i origin plan history rho owned old cmd frames P b
     a 0 D m slot_id root_id vars_tree cq gq tree dt gen A B method j ->
-  rows vars_tree <> [] -> (exists item, incl (rows tree) [item]) ->
+  (exists names, incl (rows tree) names /\ List.length names <= List.length (rows vars_tree)) ->
   next_registration i origin begin a D m slot_id root_id vars_tree cq gq tree dt A B method j.
 Proof.
-  intros * Ow (Through & At & Link & Count & Table & Below & Old) Nonempty (item & Only).
+  intros * Ow (Through & At & Link & Count & Table & Below & Old) (names & Listed & Fits).
   unfold next_registration.
   intros * Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey OK X Y Ops.
   pose proof (read_or_change i rho owned old cmd frames P b a (table_reply i base) pre
@@ -646,8 +679,7 @@ Proof.
   - contradiction.
   - destruct (builder_variables _ _ _ _ _ _ _ _ Builder Vars)
       as (ys & keys & fields & _ & _ & _ & _ & Size & Limit & _).
-    pose proof (one_division _ _ _ _ _ _ _ _ _ Builder Same Only) as Bound.
-    destruct (rows vars_tree); [contradiction|cbn [List.length] in Limit; lia].
+    pose proof (division_capacity _ _ _ _ _ _ _ _ _ Builder Same Listed) as Bound. lia.
   - exists xs. split; [exact Len|].
     assert (Input : variable_link a M D m slot_id root_id vars_tree) by exact (conj Table (conj Below Vars)).
     split; [exact Input|]. split; [exact Run|]. split.
@@ -658,23 +690,46 @@ Proof.
         exact OK|exact X|exact Y|exact Run].
 Qed.
 
-Definition follows_first i origin a m slot gen cq gq :=
+Lemma next_after_first : forall i origin plan history rho owned old cmd frames P b a
+    D m slot_id root_id vars_tree cq gq tree dt gen A B method j,
+  let begin := (rho,Running cmd frames (State P b)) in
+  owed i ->
+  carrying i origin plan history rho owned old cmd frames P b
+    a 0 D m slot_id root_id vars_tree cq gq tree dt gen A B method j ->
+  rows vars_tree <> [] -> (exists item, incl (rows tree) [item]) ->
+  next_registration i origin begin a D m slot_id root_id vars_tree cq gq tree dt A B method j.
+Proof.
+  intros * Ow Active Nonempty (item & Only).
+  eapply next_with_names; [exact Ow|exact Active|].
+  exists [item]. split; [exact Only|]. destruct (rows vars_tree); [contradiction|cbn; lia].
+Qed.
+
+Definition follows i origin a m slot gen vt cq gq t :=
   ended_early i origin \/ delivered i origin full_message \/
   exists D' m' vt' t' plan history rho owned old cmd frames P b dt g A B method j,
     let start := (rho,Running cmd frames (State P b)) in
-    extends_tables m Leaf Leaf m' vt' t' /\
+    extends_tables m vt t m' vt' t' /\ covered vt' t' /\
     carrying i origin plan history rho owned old cmd frames P b
       a 0 D' m' slot gen vt' cq gq t' dt g A B method j /\
     next_registration i origin start a D' m' slot gen vt' cq gq t' dt A B method j.
 
-Lemma follow_first : forall i origin a m slot gen cq gq,
-  owed i -> ends_lookup i origin a 0 m slot gen Leaf cq gq Leaf ->
-  follows_first i origin a m slot gen cq gq.
+Definition follows_first i origin a m slot gen cq gq :=
+  follows i origin a m slot gen Leaf cq gq Leaf.
+
+(* A successful continuation retains coverage for the next use. The
+   same argument then applies at any subsequent returned command. *)
+Lemma follow_lookup : forall i origin a m slot gen vt cq gq t,
+  owed i -> covered vt t -> ends_lookup i origin a 0 m slot gen vt cq gq t ->
+  follows i origin a m slot gen vt cq gq t.
 Proof.
-  intros * Ow [Early|[Full|(D' & m' & vt' & t' & Ext & (Size & Only) & _ & Found)]].
+  intros * Ow Before [Early|[Full|(D' & m' & vt' & t' & Ext & (_ & _ & Next) & _ & Found)]].
   - now left.
   - right. now left.
   - right. right. exists D',m',vt',t'.
+    specialize (Next Before).
+    assert (Ledger : exists names, incl (rows t') names /\ List.length names <= List.length (rows vt')).
+    { exists (division_names_for vt'). split; [exact Next|].
+      unfold division_names_for. rewrite !map_length. apply Nat.le_refl. }
     destruct Found as [(plan & history & sigma & own & h & k & K & M & f & p & n & dt & g & A &
         B & method & j & rest & _ & L & value & fuel & N & es & events & final &
         _ & _ & _ & _ & _ & _ & Active)|
@@ -682,11 +737,19 @@ Proof.
         j & z & vg & node & ix & saved & fuel & N & es & events & final & ret & F &
         _ & _ & _ & _ & _ & _ & _ & _ & _ & Active)].
     + exists plan,(history ++ es),sigma,own,final,(k (accepted VUnit)),K,N,f,dt,g,A,B,method,j.
-      split; [exact Ext|]. split; [exact Active|].
-      eapply next_after_first; [exact Ow|exact Active|exact Size|exact Only].
+      split; [exact Ext|]. split; [exact Next|]. split; [exact Active|].
+      eapply next_with_names; [exact Ow|exact Active|exact Ledger].
     + exists plan,(history ++ es),sigma,own,final,(ret (as_index ix)),F,N,(S (S d)),dt,g,A,B,method,j.
-      split; [exact Ext|]. split; [exact Active|].
-      eapply next_after_first; [exact Ow|exact Active|exact Size|exact Only].
+      split; [exact Ext|]. split; [exact Next|]. split; [exact Active|].
+      eapply next_with_names; [exact Ow|exact Active|exact Ledger].
+Qed.
+
+Lemma follow_first : forall i origin a m slot gen cq gq,
+  owed i -> ends_lookup i origin a 0 m slot gen Leaf cq gq Leaf ->
+  follows_first i origin a m slot gen cq gq.
+Proof.
+  intros * Ow End. eapply follow_lookup; [exact Ow| |exact End].
+  exact (incl_refl []).
 Qed.
 
 Theorem first_lookup_complete : forall i rho owned old resume finish stack P b pc pl ps goal facts

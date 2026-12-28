@@ -117,12 +117,85 @@ Definition variable_link a C D m slot gen t :=
   table_in D slot gen t /\ NativeCxxLogic.below m D /\
   fetch C (vars a) = Some (map_value T_variables (rows t)).
 
+(* The marked comparison supplies the two concrete values it read.
+   Agreement in both directions therefore identifies a stored key,
+   including when emplace returned an existing row. *)
+Module ValueKeys := NativeKernelLinearValues.
+
+Lemma encoded_key_identity : forall k l,
+  ValueKeys.key_fits k -> ValueKeys.key_fits l ->
+  ValueKeys.enc_key k = ValueKeys.enc_key l -> k = l.
+Proof.
+  intros [[w s] t] [[w' s'] t'] [_ Fit] [_ Fit'] Row.
+  unfold ValueKeys.enc_key,enc_typed,enc_int in Row.
+  injection Row as Width Sign Tree. apply Nat2Z.inj in Width. subst w'.
+  assert (Eq : s = s') by (destruct s,s'; reflexivity || discriminate Sign).
+  subst s'.
+  destruct (NativeKernelTrees.tree_compares t t Fit Fit) as (p & Self & Holds).
+  destruct (NativeKernelTrees.tree_compares t t' Fit Fit') as (q & Other & Same).
+  assert (Terms : enc_of_term t = enc_of_term t') by (unfold enc_of_term,enc_term; now rewrite Tree).
+  rewrite <- Terms, Self in Other. injection Other as <-.
+  rewrite (proj1 Same (proj2 Holds eq_refl)). reflexivity.
+Qed.
+
+Definition typed_mark m :=
+  match m with
+  | Asked _ _ u v bit =>
+      exists x y, u = Some (ValueKeys.enc_key x) /\ v = Some (ValueKeys.enc_key y) /\
+        ValueKeys.key_fits x /\ ValueKeys.key_fits y /\ bit = ValueKeys.key_ltb x y
+  | _ => True
+  end.
+
+Lemma walk_marks : forall E ks t M p q g c start ms out,
+  picked_walk E ks t M p q g c start ms out -> Forall typed_mark ms.
+Proof.
+  intros * Walk. induction Walk.
+  - unfold noting. apply Forall_forall. intros a InList.
+    apply in_map_iff in InList as (n & <- & _). exact I.
+  - constructor; [|exact IHWalk]. destruct r; [|exact I].
+    match goal with H : typed_reply _ _ _ _ |- _ => exact H end.
+Qed.
+
+Lemma two_answers : forall a b x y,
+  typed_mark (Asked a b (Some x) (Some y) false) ->
+  typed_mark (Asked b a (Some y) (Some x) false) ->
+  x = y.
+Proof.
+  intros * (u & v & X & Y & U & V & Before) (v' & u' & Y' & X' & V' & U' & After).
+  assert (Eq : u = u') by (apply encoded_key_identity; congruence).
+  assert (Eq' : v = v') by (apply encoded_key_identity; congruence).
+  subst u' v'. symmetry in Before,After.
+  apply ValueKeys.key_ltb_false in Before,After.
+  destruct (ValueKeys.key_lt_total u v) as [Less|[->|Greater]]; congruence.
+Qed.
+
+Lemma found_key : forall ks kv t ms i a,
+  descent ks (eq (Some kv)) t ms i (Some a) ->
+  Forall typed_mark ms -> In kv (map fst (rows t)).
+Proof.
+  intros * Found. remember (Some a) as stop eqn:Here.
+  induction Found; intros Marks; [discriminate| | |].
+  - cbn [rows]. rewrite map_app. apply in_or_app. left.
+    exact (IHFound Here (proj2 (proj1 (Forall_cons_iff _ _ _) Marks))).
+  - cbn [rows]. rewrite map_app. apply in_or_app. right. right.
+    apply IHFound; [exact Here|]. apply Forall_cons_iff in Marks as [_ Rest].
+    exact (proj2 (proj1 (Forall_cons_iff _ _ _) Rest)).
+  - cbn [rows]. rewrite map_app. apply in_or_app. right. left.
+    subst x x'. apply Forall_cons_iff in Marks as [First Rest].
+    apply Forall_cons_iff in Rest as [Second _].
+    symmetry. exact (two_answers _ _ _ _ First Second).
+Qed.
+
+Definition key_present kv t := rows t <> [] /\ In kv (map fst (rows t)).
+Lemma present_from_rows : forall kv t, In kv (map fst (rows t)) -> key_present kv t.
+Proof. intros * Inside. split; [intros E; rewrite E in Inside; contradiction|exact Inside]. Qed.
+
 Definition variable_exit E t M a addr ix kv g n start ms K D m slot gen N f r :=
   exists final t' reply stamp,
     picked_walk E (key_by addr) t M (vars a) (at_cell addr) g n start ms (lands TReturn K final reply) /\
     ends_alike t' (stamped stamp (vars a)) reply r /\
     variable_link a N (memory (blocks final)) (next (blocks final)) slot gen t' /\
-    (forall value, r = Normal value -> rows t' <> []) /\
+    (forall value, r = Normal value -> key_present kv t') /\
     ((blocks final = State D m /\ t' = t /\ N = M /\ f = next (client final)) \/
      (exists j, next (blocks final) = S m /\ cells t' = insert_at j m (cells t) /\
        rows t' = insert_at j (kv,V_index ix) (rows t) /\
@@ -174,9 +247,8 @@ Proof.
     exists (given C M n2 D m op j),t,(Normal (NativeUnrTableInsertCalls.present b)),g.
     split; [exact Walk|]. split; [exact (proj1 (put_handed _ _ _ _ (descent_here _ _ _ _ _ _ Found)))|].
     split; [exact Input|]. split; [|left; repeat split].
-    intros value _ Empty. pose proof (descent_here _ _ _ _ _ _ Found) as At.
-    assert (Lt : i < List.length (cells t)) by (apply nth_error_Some; rewrite At; discriminate).
-    rewrite <- NativeUnrTableInsert.rows_cells, Empty in Lt. exact (Nat.nlt_0_r _ Lt).
+    intros value _. apply present_from_rows.
+    exact (found_key _ _ _ _ _ _ Found (walk_marks _ _ _ _ _ _ _ _ _ _ _ Walk)).
   - assert (Fail : search_result ks X t ms (Thrown e)) by exact Failed.
     destruct (selected_result _ _ _ _ _ _ _ _ _ Which ms [] _ (next C)
       (conj (eq_sym (app_nil_r _)) (conj Fail (or_introl (conj eq_refl eq_refl))))) as [<- <-].
@@ -214,11 +286,9 @@ Proof.
       * split; [exact Site|]. split; [exact Bound|]. rewrite Rows.
         exact (record_updated _ _ _ _ _ _ _ _ _ Map Apart Move Commit).
       * split.
-        -- intros value _ Empty.
-           pose proof (NativeUnrTableRank.descent_within _ _ _ _ _ _ Miss) as Rank.
-           rewrite <- NativeUnrTableInsert.rows_cells in Rank.
-           apply (f_equal (@List.length _)) in Rows. rewrite Empty, NativeCxxMaps.length_insert_at in Rows;
-             [discriminate|exact Rank].
+        -- intros value _. apply present_from_rows. rewrite Rows.
+           apply in_map_iff. exists (kv,V_index ix). split; [reflexivity|].
+           apply NativeCxxMaps.in_insert_at. now left.
         -- right. exists i. split; [exact Next|]. split; [exact Cells|]. split; [exact Rows|]. now rewrite Client.
 Qed.
 
@@ -441,7 +511,7 @@ Proof.
   do 18 eexists. split; [exact Path|]. split; [exact Seen|]. split; [exact Steps|].
   split; [exact End|]. split; [exact Link|]. split; [exact (Credit _ (proj2 (proj2 Link)))|].
   split; [exact More|]. destruct r as [v|e].
-  - split; [exact (Nonempty v eq_refl)|]. destruct Exit as (stamp' & layout' & New & Call).
+  - split; [exact (proj1 (Nonempty v eq_refl))|]. destruct Exit as (stamp' & layout' & New & Call).
     pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Bound.
     eapply insertion_pair; [exact Link|exact (Bound _ _ New)|exact New|exact Call].
   - left. do 6 eexists. exact Path.

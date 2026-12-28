@@ -75,7 +75,7 @@ Definition emplace_reply i origin plan history sigma own h k K M c
     through_call i start (table_reply i policy) es target /\
     read_return i origin policy (history ++ es) tau own (at_clock saved f) (fun _ => k) K N f r
       a (S pending) (memory (blocks final)) (next (blocks final)) slot gen vt' cq gq t dt g' A B method j /\
-    (forall value, r = Normal value -> rows vt' <> []) /\
+    (forall value, r = Normal value -> key_present kv vt') /\
     ((blocks final = State D m /\ vt' = vt /\ N = M /\ f = next (client final)) \/
      (exists j', next (blocks final) = S m /\ cells vt' = insert_at j' m (cells vt) /\
        rows vt' = insert_at j' (kv,V_index ix) (rows vt) /\
@@ -170,7 +170,7 @@ Definition at_second_bound i origin a pending D m slot gen vt cq gq t w s x y r 
 Definition moved i origin a pending D m slot gen vt cq gq t w s x y r C op part resume stack :=
   let u := quotient w s x y in
   exists D' m' vt',
-    rows vt' <> [] /\ variable_budget vt' r /\
+    key_present (enc_typed w s u) vt' /\ variable_budget vt' r /\
     ((D' = D /\ m' = m /\ vt' = vt) \/
      exists at_ix count, fits_index count /\ m' = S m /\ cells vt' = insert_at at_ix m (cells vt) /\
        rows vt' = insert_at at_ix (enc_typed w s u,V_index count) (rows vt)) /\
@@ -515,7 +515,7 @@ Theorem registration_emplace : forall i origin pre base sigma own h M n K a idx 
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ->
   client_exit i origin \/ full_at i origin \/
   exists D' m' vt',
-    rows vt' <> [] /\
+    key_present (enc_typed w s u) vt' /\
     ((D' = D /\ m' = m /\ vt' = vt) \/
      exists at_ix, m' = S m /\ cells vt' = insert_at at_ix m (cells vt) /\
        rows vt' = insert_at at_ix (enc_typed w s u,V_index ix) (rows vt)) /\

@@ -2,6 +2,11 @@ From CppL Require NativeUnrTableRegistrationNext.
 Print Assumptions NativeUnrTableRegistrationNext.selected_result
   NativeUnrTableRegistrationNext.assign_outer
   NativeUnrTableRegistrationNext.record_allocated
+  NativeUnrTableRegistrationNext.encoded_key_identity
+  NativeUnrTableRegistrationNext.walk_marks
+  NativeUnrTableRegistrationNext.two_answers
+  NativeUnrTableRegistrationNext.found_key
+  NativeUnrTableRegistrationNext.present_from_rows
   NativeUnrTableRegistrationNext.record_updated
   NativeUnrTableRegistrationNext.record_return
   NativeUnrTableRegistrationNext.variable_sibling

@@ -669,7 +669,7 @@ Theorem registration_move : forall i origin pre base sigma own h M n K a idx add
     cq A B method j gq tree dt pending C D m action part slot gen vt resume stack xs ->
   client_exit i origin \/ full_at i origin \/
   exists D' m' vt',
-    rows vt' <> [] /\
+    key_present (enc_typed w s u) vt' /\
     ((D' = D /\ m' = m /\ vt' = vt) \/
      exists at_ix, m' = S m /\ cells vt' = insert_at at_ix m (cells vt) /\
        rows vt' = insert_at at_ix (enc_typed w s u,V_index ix) (rows vt)) /\
