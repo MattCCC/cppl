@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableStaticProductEntry.
+Print Assumptions NativeUnrTableStaticProductEntry.first_operand_call
+  NativeUnrTableStaticProductEntry.second_operand_call
+  NativeUnrTableStaticProductEntry.product_skip
+  NativeUnrTableStaticProductEntry.product_ranges.

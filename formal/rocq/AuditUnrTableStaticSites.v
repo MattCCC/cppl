@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableStaticSites.
+Print Assumptions NativeUnrTableStaticSites.static_rank_stands
+  NativeUnrTableStaticSites.static_rank_case
+  NativeUnrTableStaticSites.static_find
+  NativeUnrTableStaticSites.static_end
+  NativeUnrTableStaticSites.static_arrow.

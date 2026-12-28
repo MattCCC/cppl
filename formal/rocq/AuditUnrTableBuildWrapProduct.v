@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildWrapProduct.
+Print Assumptions NativeUnrTableBuildWrapProduct.bound_operand
+  NativeUnrTableBuildWrapProduct.measured_product
+  NativeUnrTableBuildWrapProduct.prepared_add
+  NativeUnrTableBuildWrapProduct.measured_add.

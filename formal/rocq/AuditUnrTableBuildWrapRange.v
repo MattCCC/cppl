@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildWrapRange.
+Print Assumptions NativeUnrTableBuildWrapRange.terms_above_pair
+  NativeUnrTableBuildWrapRange.wrapping_rows
+  NativeUnrTableBuildWrapRange.begin_wrap
+  NativeUnrTableBuildWrapRange.wrap_to_tail.

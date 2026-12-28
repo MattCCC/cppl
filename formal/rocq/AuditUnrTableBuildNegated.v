@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildNegated.
+Print Assumptions NativeUnrTableBuildNegated.negate_entry
+  NativeUnrTableBuildNegated.negate_exit
+  NativeUnrTableBuildNegated.negated_invoked
+  NativeUnrTableBuildNegated.negated_invoked_rows.

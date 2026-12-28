@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableStaticProductFailure.
+Print Assumptions NativeUnrTableStaticProductFailure.product_rejected
+  NativeUnrTableStaticProductFailure.product_failed.

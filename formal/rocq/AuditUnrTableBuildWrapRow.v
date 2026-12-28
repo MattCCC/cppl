@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableBuildWrapRow.
+Print Assumptions NativeUnrTableBuildWrapRow.bound_setup
+  NativeUnrTableBuildWrapRow.bound_at_row.

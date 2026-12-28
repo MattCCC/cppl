@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableStaticEntry.
+Print Assumptions NativeUnrTableStaticEntry.static_entry
+  NativeUnrTableStaticEntry.static_gate
+  NativeUnrTableStaticEntry.static_leave.

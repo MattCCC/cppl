@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableBuildContinue.
+Print Assumptions NativeUnrTableBuildContinue.complete_prefix
+  NativeUnrTableBuildContinue.finish_slot
+  NativeUnrTableBuildContinue.finish_subtraction
+  NativeUnrTableBuildContinue.finish_product
+  NativeUnrTableBuildContinue.finish_addition
+  NativeUnrTableBuildContinue.finish_multiplication
+  NativeUnrTableBuildContinue.unbounded_operands
+  NativeUnrTableBuildContinue.unbounded_from_values.

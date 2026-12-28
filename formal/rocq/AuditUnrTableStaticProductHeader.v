@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableStaticProductHeader.
+Print Assumptions NativeUnrTableStaticProductHeader.selected_constant
+  NativeUnrTableStaticProductHeader.copied_operand
+  NativeUnrTableStaticProductHeader.operand_header.

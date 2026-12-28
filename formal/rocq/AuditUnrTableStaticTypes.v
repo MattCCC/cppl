@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableStaticTypes.
+Print Assumptions NativeUnrTableStaticTypes.unbounded_passage.

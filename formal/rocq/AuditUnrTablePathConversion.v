@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTablePathConversion.
+Print Assumptions NativeUnrTablePathConversion.conversion_crosses
+  NativeUnrTablePathConversion.factor_field
+  NativeUnrTablePathConversion.activate_conversion_read
+  NativeUnrTablePathConversion.activate_conversion.

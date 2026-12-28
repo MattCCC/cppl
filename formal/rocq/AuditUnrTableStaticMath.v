@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableStaticMath.
+Print Assumptions NativeUnrTableStaticMath.static_operand
+  NativeUnrTableStaticMath.static_multiply
+  NativeUnrTableStaticMath.static_sum
+  NativeUnrTableStaticMath.static_math_runs.

@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableStaticProductCalls.
+Print Assumptions NativeUnrTableStaticProductCalls.product_calls.

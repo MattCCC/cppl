@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTablePathReturn.
+Print Assumptions NativeUnrTablePathReturn.constructor_clock
+  NativeUnrTablePathReturn.constructor_report
+  NativeUnrTablePathReturn.variable_clock
+  NativeUnrTablePathReturn.common_prefix
+  NativeUnrTablePathReturn.not_past
+  NativeUnrTablePathReturn.finish_prefix
+  NativeUnrTablePathReturn.variable_resume.

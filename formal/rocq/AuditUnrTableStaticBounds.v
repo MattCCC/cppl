@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableStaticBounds.
+Print Assumptions NativeUnrTableStaticBounds.narrowed_guard
+  NativeUnrTableStaticBounds.static_bounds
+  NativeUnrTableStaticBounds.static_adjust.

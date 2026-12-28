@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildInvocation.
+Print Assumptions NativeUnrTableBuildInvocation.linear_diagnostic
+  NativeUnrTableBuildInvocation.linear_continue
+  NativeUnrTableBuildInvocation.linear_invoked.

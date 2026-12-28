@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableBuildResult.
+Print Assumptions NativeUnrTableBuildResult.local_throw
+  NativeUnrTableBuildResult.local_success
+  NativeUnrTableBuildResult.local_error
+  NativeUnrTableBuildResult.loan_shown
+  NativeUnrTableBuildResult.calculation_shape
+  NativeUnrTableBuildResult.optional_transfer.

@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableBuildOperands.
+Print Assumptions NativeUnrTableBuildOperands.rhs_returned
+  NativeUnrTableBuildOperands.ub_left
+  NativeUnrTableBuildOperands.ub_right
+  NativeUnrTableBuildOperands.varying_selected
+  NativeUnrTableBuildOperands.opposite_operands
+  NativeUnrTableBuildOperands.difference_operands
+  NativeUnrTableBuildOperands.sum_operands
+  NativeUnrTableBuildOperands.varying_none
+  NativeUnrTableBuildOperands.product_operands.

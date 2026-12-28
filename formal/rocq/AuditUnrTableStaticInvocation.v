@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableStaticInvocation.
+Print Assumptions NativeUnrTableStaticInvocation.static_terms
+  NativeUnrTableStaticInvocation.static_none
+  NativeUnrTableStaticInvocation.static_range_table
+  NativeUnrTableStaticInvocation.static_range_run
+  NativeUnrTableStaticInvocation.static_range_site.

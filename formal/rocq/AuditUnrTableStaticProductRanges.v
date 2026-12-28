@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableStaticProductRanges.
+Print Assumptions NativeUnrTableStaticProductRanges.first_range
+  NativeUnrTableStaticProductRanges.second_range
+  NativeUnrTableStaticProductRanges.both_ranges.

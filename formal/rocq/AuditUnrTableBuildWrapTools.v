@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildWrapTools.
+Print Assumptions NativeUnrTableBuildWrapTools.factor_bounds
+  NativeUnrTableBuildWrapTools.wide_input
+  NativeUnrTableBuildWrapTools.bound_order
+  NativeUnrTableBuildWrapTools.two_inputs.
