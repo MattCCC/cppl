@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableAccumulate.
+Print Assumptions NativeUnrTableAccumulate.sum_prefix
+  NativeUnrTableAccumulate.sum_each
+  NativeUnrTableAccumulate.term_visits
+  NativeUnrTableAccumulate.terms_vector
+  NativeUnrTableAccumulate.fetch_terms
+  NativeUnrTableAccumulate.checked_constraint.
