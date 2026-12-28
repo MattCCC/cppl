@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableContradiction.
+Print Assumptions NativeUnrTableContradiction.before_contradiction
+  NativeUnrTableContradiction.complete_scan
+  NativeUnrTableContradiction.early_close
+  NativeUnrTableContradiction.fetch_in_sum
+  NativeUnrTableContradiction.sum_turns
+  NativeUnrTableContradiction.contradiction_in_store
+  NativeUnrTableContradiction.contradiction_invoked.
