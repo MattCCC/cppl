@@ -1,0 +1,12 @@
+From CppL Require NativeUnrSpecialRecovery.
+Print Assumptions NativeUnrSpecialRecovery.payload_copy
+  NativeUnrSpecialRecovery.emptied_alike
+  NativeUnrSpecialRecovery.owning_local
+  NativeUnrSpecialRecovery.placed_cell
+  NativeUnrSpecialRecovery.replaced_arm
+  NativeUnrSpecialRecovery.copy_back
+  NativeUnrSpecialRecovery.recover_run
+  NativeUnrSpecialRecovery.recovered_claim
+  NativeUnrSpecialRecovery.dispose_result
+  NativeUnrSpecialRecovery.caller_observed
+  NativeUnrSpecialRecovery.checked_recovery.
