@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildPrefixExit.
+Print Assumptions NativeUnrTableBuildPrefixExit.release_inactive
+  NativeUnrTableBuildPrefixExit.exhausted_exit
+  NativeUnrTableBuildPrefixExit.rejected_exit
+  NativeUnrTableBuildPrefixExit.undo_level.

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildPrefixFlow.
+Print Assumptions NativeUnrTableBuildPrefixFlow.copied_error_charge
+  NativeUnrTableBuildPrefixFlow.no_value_level
+  NativeUnrTableBuildPrefixFlow.normalized_continuation
+  NativeUnrTableBuildPrefixFlow.value_prefix.

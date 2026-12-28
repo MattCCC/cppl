@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableBuildPrefix.
+Print Assumptions NativeUnrTableBuildPrefix.builder_above
+  NativeUnrTableBuildPrefix.builder_scope
+  NativeUnrTableBuildPrefix.enter_value
+  NativeUnrTableBuildPrefix.call_normal
+  NativeUnrTableBuildPrefix.activate_value
+  NativeUnrTableBuildPrefix.normal_response.
