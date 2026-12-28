@@ -32,7 +32,7 @@ From CppL Require NativeUnrTablePathValue NativeKernelLinearVariable NativeKerne
   NativeKernelLinearValueModel NativeKernelLinearConversion.
 From CppL Require Import NativeUnrTablePathConversion NativeUnrTableRangeSteps NativeUnrTablePathSingleton
   NativeUnrTablePathReturn NativeUnrTablePathRank NativeUnrTablePathGuard.
-From CppL Require NativeCxxOrder NativeUnrOrder Typing.
+From CppL Require NativeCxxOrder NativeUnrOrder Typing NativeUnrTableClientCalls.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -366,6 +366,66 @@ Definition type_reply ds G x := expects (RClass C_Type) enc_ty
 
 (* type_of is pure. Its report determines the unchanged heap, return or
    throw, and the clock on the suspended caller for every suffix policy. *)
+Lemma type_response_client : forall i origin pre base sigma own h k K M n a ds limits G r St
+    ctx locals operand limit x mark close,
+  let args := [ctx; locals; operand; limit] in let c := Invoke type_of_call args k in
+  let entry := (sigma,Running c K (State M n)) in
+  through_call i origin (table_reply i base) pre entry ->
+  client_at i (at_host i sigma own h c K) entry ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  NativeKernelInterface.context_at M ctx ds -> NativeKernelInterface.locals_at M locals G ->
+  NativeCxxLogic.gives M operand (enc_of_term x) -> NativeKernelTrees.term_fits x ->
+  NativeKernelInterface.limits_at M limit limits -> resumes i origin mark close -> anchored mark K ->
+  forall policy, exists es tau f answer held,
+    let target := (tau,ends k K (State M f) answer) in
+    let final := response_point (actual i) tau own held k K answer 0 in
+    let picks := combine_turns entry base policy in
+    through_call i entry (table_reply i policy) es target /\
+    through_call i origin (table_reply i picks) (pre ++ es) target /\
+    client_at i final target /\ n <= f /\ close picks (pre ++ es) target /\
+    (owed i -> fit (environment i) -> policy = turn (actual i) ->
+       host_walk (at_host i sigma own h c K) es final) /\
+    match answer with
+    | Normal v => type_reply ds G x v
+    | Thrown e => NativeCxxLogic.only_allocation e /\ caused (actual i) es e
+    end.
+Proof.
+  intros * Before At Model Ctx Locals Given Fit Limits Finish Slot policy.
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Obj].
+  pose proof (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Model) as Same.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  set (pi := table_reply i policy). set (E := replying (environment i) pi).
+  pose proof (NativeKernelCheckRefinement.type_of_ok (NativeUnrRun.choosing_as E)
+    _ _ _ _ ds G (native_of_term x) limits M n Low Ctx Locals Given
+    (proj2 (NativeKernelTrees.term_fits_iff _) Fit) Limits) as Text.
+  destruct Text as ([[N f] v|[N f] e| |] & (depth & Stop) & Post); try contradiction.
+  - destruct Post as (Eq & Later & Good). change (N = M) in Eq. subst N.
+    pose proof (evaluated_report E type_of_call args depth (State M n)
+      (State M f) (Normal v) (Stop depth (le_n depth))) as Report.
+    destruct (NativeUnrTableClientCalls.project_client i pi sigma own h type_of_call args k K M n _ a _ _ M f _
+      At Obj Same Later ltac:(vm_compute; reflexivity) Report) as (es & tau & cl & _ & Run & Back & Moves).
+    exists es,tau,f,(Normal v),(replaced a cl f h).
+    pose proof (join_same _ _ _ _ _ _ _ _ Before Run ltac:(intros [Lost|Lost]; discriminate)) as Whole.
+    split; [exact Run|]. split; [exact Whole|]. split; [exact Back|]. split; [exact Later|].
+    split; [exact (Finish _ _ _ Whole Slot)|].
+    split; [intros Ow Ready ->;exact (Moves Ow Ready eq_refl)|].
+    destruct Good as [(t & -> & Valid & u & Eq & Typed)|Bad]; [|now right].
+    rewrite term_of_encoded in Eq. injection Eq as <-.
+    left. exists t. exact (conj eq_refl (conj Valid Typed)).
+  - destruct Post as (Eq & Later & Raised). change (N = M) in Eq. subst N.
+    pose proof (evaluated_report E type_of_call args depth (State M n)
+      (State M f) (Thrown e) (Stop depth (le_n depth))) as Report.
+    destruct (NativeUnrTableClientCalls.project_client i pi sigma own h type_of_call args k K M n _ a _ _ M f _
+      At Obj Same Later ltac:(vm_compute; reflexivity) Report) as (es & tau & cl & Cost & Run & Back & Moves).
+    exists es,tau,f,(Thrown e),(replaced a cl f h).
+    pose proof (join_same _ _ _ _ _ _ _ _ Before Run ltac:(intros [Lost|Lost]; discriminate)) as Whole.
+    split; [exact Run|]. split; [exact Whole|]. split; [exact Back|]. split; [exact Later|].
+    split; [exact (Finish _ _ _ Whole Slot)|].
+    split; [intros Ow Ready ->;exact (Moves Ow Ready eq_refl)|]. split; [exact Raised|].
+    destruct (Cost e eq_refl Raised) as (clock & j & ns & In & Fault).
+    exists clock,j,ns. exact (conj (asked_for _ _ _ _ In) Fault).
+Qed.
+
 Lemma type_response : forall i origin pre base sigma own h k K M n a ds limits G r St
     ctx locals operand limit x mark close,
   let args := [ctx; locals; operand; limit] in let c := Invoke type_of_call args k in
@@ -389,37 +449,11 @@ Lemma type_response : forall i origin pre base sigma own h k K M n a ds limits G
     end.
 Proof.
   intros * Before At Model Ctx Locals Given Fit Limits Finish Slot policy.
-  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Obj].
-  pose proof (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Model) as Same.
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
-  set (pi := table_reply i policy). set (E := replying (environment i) pi).
-  pose proof (NativeKernelCheckRefinement.type_of_ok (NativeUnrRun.choosing_as E)
-    _ _ _ _ ds G (native_of_term x) limits M n Low Ctx Locals Given
-    (proj2 (NativeKernelTrees.term_fits_iff _) Fit) Limits) as Text.
-  destruct Text as ([[N f] v|[N f] e| |] & (depth & Stop) & Post); try contradiction.
-  - destruct Post as (Eq & Later & Good). change (N = M) in Eq. subst N.
-    pose proof (evaluated_report E type_of_call args depth (State M n)
-      (State M f) (Normal v) (Stop depth (le_n depth))) as Report.
-    destruct (project_call i pi sigma own h type_of_call args k K M n _ a _ _ M f _
-      At Obj Same Later Report) as (es & tau & cl & _ & Run & Back).
-    exists es,tau,f,(Normal v),(replaced a cl f h).
-    pose proof (join_same _ _ _ _ _ _ _ _ Before Run ltac:(intros [Lost|Lost]; discriminate)) as Whole.
-    split; [exact Run|]. split; [exact Whole|]. split; [exact Back|]. split; [exact Later|].
-    split; [exact (Finish _ _ _ Whole Slot)|].
-    destruct Good as [(t & -> & Valid & u & Eq & Typed)|Bad]; [|now right].
-    rewrite term_of_encoded in Eq. injection Eq as <-.
-    left. exists t. exact (conj eq_refl (conj Valid Typed)).
-  - destruct Post as (Eq & Later & Raised). change (N = M) in Eq. subst N.
-    pose proof (evaluated_report E type_of_call args depth (State M n)
-      (State M f) (Thrown e) (Stop depth (le_n depth))) as Report.
-    destruct (project_call i pi sigma own h type_of_call args k K M n _ a _ _ M f _
-      At Obj Same Later Report) as (es & tau & cl & Cost & Run & Back).
-    exists es,tau,f,(Thrown e),(replaced a cl f h).
-    pose proof (join_same _ _ _ _ _ _ _ _ Before Run ltac:(intros [Lost|Lost]; discriminate)) as Whole.
-    split; [exact Run|]. split; [exact Whole|]. split; [exact Back|]. split; [exact Later|].
-    split; [exact (Finish _ _ _ Whole Slot)|]. split; [exact Raised|].
-    destruct (Cost e eq_refl Raised) as (clock & j & ns & In & Fault).
-    exists clock,j,ns. exact (conj (asked_for _ _ _ _ In) Fault).
+  destruct (type_response_client i origin pre base sigma own h k K M n a ds limits G r St
+    ctx locals operand limit x mark close Before At Model Ctx Locals Given Fit Limits Finish Slot policy)
+    as (es & tau & f & answer & held & Local & Through & End & Time & Done & _ & Answer).
+  exists es,tau,f,answer,held. split; [exact Local|]. split; [exact Through|].
+  split; [exact End|]. split; [exact Time|]. exact (conj Done Answer).
 Qed.
 
 Definition selecting_type i origin pre base sigma own h K M n a p rest x r

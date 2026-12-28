@@ -66,7 +66,7 @@ From CppL Require Import NativeUnrTableVariableResult NativeUnrTableVariableUnwi
   NativeUnrTableVariableReturn NativeUnrTableVariableFailure NativeUnrTableVariableSelect
   NativeUnrTableVariableBound NativeUnrTableVariableEntry NativeUnrTableVariableInsertion
   NativeUnrTableVariableMonomial NativeUnrTableVariableRender NativeUnrTableBuildPrefixExit.
-From CppL Require NativeUnrTablePathDuplicate NativeUnrTableVariableLimit
+From CppL Require NativeUnrTablePathDuplicate NativeUnrTableVariableLimit NativeUnrTableVariableConversion
   NativeUnrTableBuildCacheRestore NativeUnrTablePathRanges NativeUnrTableValueLookup.
 Local Abbreviation cache_link := NativeUnrTableValueLookup.cache_link.
 Local Abbreviation range_link := NativeUnrTablePathRanges.range_link.
@@ -160,7 +160,9 @@ Definition variable_nested i site first own a M n k K ty q ds limits G budget St
     budget = S r /\ 0 < r /\
     (match branch w s fs with
      | Direct => False
-     | Convert _ => True
+     | Convert val => NativeUnrTableVariableConversion.conversion_pending i site first own
+        H d F a n f idx b sf ty q Return ix w s val r ds limits G U
+        D m slot gen vt cq gq tree dt A B method j
      | Divide _ lhs rhs => Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs) = false
      end) /\ a < n /\ n < f /\ f < idx /\ a <> b /\ a <> sf /\
     H = (sf,single) :: (b,x) :: (idx,y) :: (f,z) :: frame_heap a R n /\
@@ -295,16 +297,24 @@ Proof.
              NativeUnrTablePathDuplicate.index_answer i site first own H Return n stack ix \/
              (0 < r /\ match branch w s fs with
               | Direct => False
-              | Convert _ => True
+              | Convert val => NativeUnrTableVariableConversion.conversion_pending i site first own
+                  H d stack a n f idx b sf ty q Return ix w s val r ds limits G U
+                  D' m' slot gen vt' cq gq tree dt A B method j
               | Divide _ lhs rhs => Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs) = false
               end)).
            { pose proof (selected_operands w s fs) as Shape.
              destruct (branch w s fs) as [|val|op lhs rhs] eqn:Which; [contradiction| |].
-             - destruct r as [|r]; [left|right;split;[lia|exact I]].
-               subst fs.
-               exact (NativeUnrTableVariableLimit.variable_at_limit i site first trace policy tau own held
-                 H d stack a n f idx b sf ty q Return ix w s val ds limits G U
-                 Walk Run Seen (proj1 (proj2 Kept)) Idx Size GotTy Terms Proper Current).
+             - subst fs.
+               pose proof (proj1 (proj2 (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly))) Position))) as Fits.
+               cbn [fst every NativeKernelTrees.term_fits] in Fits.
+               destruct Fits as ((_ & _ & Good & _) & _).
+               destruct (NativeUnrTableVariableConversion.variable_conversion i site first trace policy tau own held
+                 H d stack a n f idx b sf ty q Return ix w s val r ds limits G U D' m' slot gen vt'
+                 cq gq tree dt A B method j initial past close
+                 Ow Fit Walk Run Seen Kept Idx Size GotTy Terms Proper Current Good Vars Choice)
+                 as [Closed|Open].
+               + now left.
+               + right. split; [destruct Open as (r' & cl & -> & _);lia|exact Open].
              - destruct Shape as [Shape Ops]. subst fs.
                assert (Skip : (r = 0 \/ Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs) = true) \/
                  (0 < r /\ Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs) = false)).
