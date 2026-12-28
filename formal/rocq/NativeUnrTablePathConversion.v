@@ -222,6 +222,58 @@ Proof.
     [contradiction|apply andb_false_r].
 Qed.
 
+(* Retain the actual continuation of the conversion call. Both argument
+   orders must reach this same callback. *)
+Lemma conversion_selected : forall i origin pre base sigma own h H d K a b index key frame t ty factors single
+    kind cur test ok bad result yes no cont ret ix w s x factor fields,
+  let c := select_code a index key frame t ty factors (at_cell b) single kind cur
+    (conversion_branch test ok bad) result yes no cont ret in
+  let k := define_after false a index key frame t ty factors (at_cell b) single kind cur test ok bad cont ret d in
+  source i (table_reply i base) origin pre (sigma,Running c K (State H d)) ->
+  client_at i (at_host i sigma own h c K) (sigma,Running c K (State H d)) ->
+  fetch H (at_cell b) = Some (enc_of_term (Syntax.Prim Syntax.OConvert w s [x])) ->
+  fetch H factors = Some (VVec (RClass C_Term) [factor]) -> NativeUnrBufferHost.whole own factors = false ->
+  fetch H ty = Some (type_value w s) -> fetch H index = Some (V_index ix) -> fits_index ix ->
+  fetch H (at_cell a) = Some (VObj C_Builder fields) ->
+  exists cl es events saved,
+    let p := prim_at (at_cell b) (generation cl) in
+    let N := (d,Cell 0 (VPtr (Some p))) :: H in
+    let L := Automatic d :: K in let call := convert_entry a ix p k in
+    let target := (sigma,Running call L (State N (S (conversion_clock d)))) in
+    lookup b H = Some cl /\ requests es = [] /\ requests events = [] /\
+    host_walk (at_host i sigma own h c K) events (at_host i sigma own saved call L) /\
+    through_call i origin (table_reply i base) (pre ++ es) target /\
+    client_at i (at_host i sigma own saved call L) target.
+Proof.
+  intros * Before Client Term Factors Proper Ty Index Fit Builder.
+  pose proof (running_below _ _ _ _ _ _ _ _ Client) as Low.
+  assert (Cell : exists cl, lookup b H = Some cl).
+  { unfold fetch in Term. cbn [root at_cell] in Term.
+    destruct (lookup b H); [eauto|discriminate]. }
+  destruct Cell as (cl & Look).
+  destruct (conversion_crosses_exact a index key frame t ty factors (at_cell b) single kind cur
+    test ok bad result yes no cont ret H d K cl w s x factor fields ix
+    Look Term Factors Ty Index Fit Builder Low) as (order & Cross & Tail).
+  destruct (read_factors _ _ _ _ _ _ _ Cross _ _ _ _ Client)
+    as (es & saved & Cost & At & Path & Walk & _).
+  pose proof Proper as Inside.
+  unfold physical in Walk. rewrite Inside in Walk.
+  set (p := prim_at (at_cell b) (generation cl)).
+  set (N := (d,Cell 0 (VPtr (Some p))) :: H).
+  set (F := Automatic d :: K).
+  set (call := convert_entry a ix p k).
+  pose proof (course_app _ _ _ _ _ _ _ _ _ _ _ Before (Path _)) as Steps.
+  destruct (response_progress i origin (pre ++ es) base sigma own saved (fun _ => Choose order) F
+    N (conversion_clock d) (Normal (RVal VUnit)) (fun _ => call) F (State N (S (conversion_clock d)))
+    (Normal (RVal VUnit)) [] (keep_course _ _ _ _ _ Steps ltac:(intros [Bad|Bad]; discriminate)) At
+    (Tail _)) as (fs & events & final & Quiet & Free & After & Through & End).
+  exists cl,(es ++ fs),(es ++ events),final. split; [exact Look|].
+  split; [unfold requests in *; now rewrite flat_map_app,Cost,Quiet|].
+  split; [unfold requests in *; now rewrite flat_map_app,Cost,Free|].
+  split; [eapply walks_together; [exact Walk|exact After]|].
+  rewrite app_assoc. exact (conj Through End).
+Qed.
+
 Lemma activate_conversion_read : forall i origin pre base sigma own h H d K a b index key frame t ty factors single
     kind cur test ok bad result yes no cont ret ix w s x fuel factor fields
     cq A B method j gq tree dt pending D m slot gen vt old g,
@@ -242,35 +294,20 @@ Proof.
   intros * Before Client Keep Link (Table & Bound & Vars) Factors Proper Ty Index Fit Builder Fuel.
   pose proof (running_below _ _ _ _ _ _ _ _ Client) as Low.
   pose proof (proj1 (proj2 Keep)) as Term.
-  assert (Cell : exists cl, lookup b H = Some cl).
-  { unfold fetch in Term. cbn [root at_cell] in Term.
-    destruct (lookup b H); [eauto|discriminate]. }
-  destruct Cell as (cl & Look).
-  destruct (conversion_crosses a index key frame t ty factors (at_cell b) single kind cur
-    test ok bad result yes no cont ret H d K cl w s x factor fields ix
-    Look Term Factors Ty Index Fit Builder Low) as (order & k & Cross & Tail).
-  destruct (read_factors _ _ _ _ _ _ _ Cross _ _ _ _ Client)
-    as (es & saved & Cost & At & Path & Walk & _).
-  pose proof Proper as Inside.
-  unfold physical in Walk. rewrite Inside in Walk.
+  destruct (conversion_selected i origin pre base sigma own h H d K a b index key frame t ty factors single
+    kind cur test ok bad result yes no cont ret ix w s x factor fields Before Client Term Factors Proper
+    Ty Index Fit Builder) as (cl & es & events & final & Look & Quiet & Free & Walk & Through & End).
+  set (k := define_after false a index key frame t ty factors (at_cell b) single kind cur test ok bad cont ret d).
   set (p := prim_at (at_cell b) (generation cl)).
   set (N := (d,Cell 0 (VPtr (Some p))) :: H).
   set (F := Automatic d :: K).
   set (call := convert_entry a ix p k).
-  pose proof (course_app _ _ _ _ _ _ _ _ _ _ _ Before (Path _)) as Steps.
-  destruct (response_progress i origin (pre ++ es) base sigma own saved (fun _ => Choose order) F
-    N (conversion_clock d) (Normal (RVal VUnit)) (fun _ => call) F (State N (S (conversion_clock d)))
-    (Normal (RVal VUnit)) [] (keep_course _ _ _ _ _ Steps ltac:(intros [Bad|Bad]; discriminate)) At
-    (Tail _)) as (fs & events & final & Quiet & Free & After & Through & End).
   pose proof (retained_fresh _ _ _ _ _ _ _ (Cell 0 (VPtr (Some p))) Low Keep) as Still.
   destruct (retained_link i area old gq tree dt g sigma own final call F N (S (conversion_clock d))
     a pending b _ eq_refl Link Still End) as (new & Here).
-  exists cl,k,(es ++ fs),(es ++ events),final,new. split; [exact Look|].
-  split; [unfold requests in *; now rewrite flat_map_app,Cost,Quiet|].
-  split; [unfold requests in *; now rewrite flat_map_app,Cost,Free|].
-  split; [eapply walks_together; [exact Walk|exact After]|].
-  split.
-  { unfold carrying. rewrite app_assoc. split; [exact Through|]. split; [exact End|].
+  exists cl,k,es,events,final,new. split; [exact Look|].
+  split; [exact Quiet|]. split; [exact Free|]. split; [exact Walk|]. split.
+  { unfold carrying. split; [exact Through|]. split; [exact End|].
     split; [exact Here|]. split; [exact (proj1 Still)|].
     split; [exact Table|]. split; [exact Bound|].
     unfold N. rewrite NativeCxxLogic.fetch_there; [exact Vars|].

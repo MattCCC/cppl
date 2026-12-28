@@ -66,7 +66,8 @@ From CppL Require Import NativeUnrTableVariableResult NativeUnrTableVariableUnwi
   NativeUnrTableVariableReturn NativeUnrTableVariableFailure NativeUnrTableVariableSelect
   NativeUnrTableVariableBound NativeUnrTableVariableEntry NativeUnrTableVariableInsertion
   NativeUnrTableVariableMonomial NativeUnrTableVariableRender NativeUnrTableBuildPrefixExit.
-From CppL Require NativeUnrTablePathDuplicate NativeUnrTableBuildCacheRestore NativeUnrTablePathRanges NativeUnrTableValueLookup.
+From CppL Require NativeUnrTablePathDuplicate NativeUnrTableVariableLimit
+  NativeUnrTableBuildCacheRestore NativeUnrTablePathRanges NativeUnrTableValueLookup.
 Local Abbreviation cache_link := NativeUnrTableValueLookup.cache_link.
 Local Abbreviation range_link := NativeUnrTablePathRanges.range_link.
 
@@ -156,7 +157,7 @@ Definition variable_nested i site first own a M n k K ty q ds limits G budget St
       (conversion_branch definition_test definition_error SSkip) definition_test definition_error SSkip
       (fun env => run_statement variable_kind None env SSkip cont) (fun v => Leave (Leave (ret v))) in
     let node := (tau,Running cmd F (State H (S d))) in let point := at_host i tau own held cmd F in
-    budget = S r /\
+    budget = S r /\ 0 < r /\
     (match branch w s fs with
      | Direct => False
      | Convert _ => True
@@ -275,11 +276,11 @@ Proof.
         -- exact (Unwind policy es tau saved [sf;b;idx;f] e (State H (after err (S d))) Taken Path End).
       * assert (Which : branch w s fs = Direct \/ branch w s fs <> Direct)
           by (destruct (branch w s fs); [now left|right;discriminate|right;discriminate]).
+        assert (Proper : NativeUnrBufferHost.whole own q = false).
+        { unfold NativeUnrBufferHost.whole,q,factor_slot,member.
+          cbn [NativeCxxValue.path]. destruct (NativeCxxValue.path p);now rewrite andb_false_r. }
         destruct Which as [Selected|Nested].
         -- left.
-           assert (Proper : NativeUnrBufferHost.whole own q = false).
-           { unfold NativeUnrBufferHost.whole,q,factor_slot,member.
-             cbn [NativeCxxValue.path]. destruct (NativeCxxValue.path p);now rewrite andb_false_r. }
            destruct (variable_direct i site first trace policy tau own held a ty q n f idx b sf Return
              cv result yes no H (S d) stack w s fs ix Walk Run Seen Proper
              (proj1 (proj2 Kept)) Terms Idx GotTy Size Nonempty
@@ -291,31 +292,37 @@ Proof.
         -- destruct (variable_branches _ _ _ _ _ _ Code) as (-> & -> & -> & -> & -> & ->).
            set (U := NativeKernelLinearVariable.variable_registered St w s u) in *.
            assert (Case :
-             (exists op lhs rhs, branch w s fs = Divide op lhs rhs /\
-                Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs) = true) \/
-             match branch w s fs with
-             | Direct => False
-             | Convert _ => True
-             | Divide _ lhs rhs => Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs) = false
-             end).
-           { destruct (branch w s fs) as [|val|op lhs rhs]; [contradiction|now right|].
-             destruct (Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs)) eqn:Found.
-             - left. exists op,lhs,rhs. now split.
-             - now right. }
-           destruct Case as [(op & lhs & rhs & Which & Known)|NextCall].
-           { left. pose proof (selected_operands w s fs) as Shape.
-             rewrite Which in Shape. destruct Shape as [Shape Ops]. subst fs.
-             destruct (NativeUnrTablePathDuplicate.variable_duplicate i site first trace policy tau own held
-               H d stack a n f idx b sf ty q Return ix op w s lhs rhs r cq A B method j gq tree dt
-               0 D' m' slot gen vt' ds limits G U initial past close
-               Walk Run Seen Vars Idx GotTy Terms Current Ops Known Choice)
-               as (base & es & rho & saved & endc & [v|e] & Taken & Path & End & _).
+             NativeUnrTablePathDuplicate.index_answer i site first own H Return n stack ix \/
+             (0 < r /\ match branch w s fs with
+              | Direct => False
+              | Convert _ => True
+              | Divide _ lhs rhs => Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs) = false
+              end)).
+           { pose proof (selected_operands w s fs) as Shape.
+             destruct (branch w s fs) as [|val|op lhs rhs] eqn:Which; [contradiction| |].
+             - destruct r as [|r]; [left|right;split;[lia|exact I]].
+               subst fs.
+               exact (NativeUnrTableVariableLimit.variable_at_limit i site first trace policy tau own held
+                 H d stack a n f idx b sf ty q Return ix w s val ds limits G U
+                 Walk Run Seen (proj1 (proj2 Kept)) Idx Size GotTy Terms Proper Current).
+             - destruct Shape as [Shape Ops]. subst fs.
+               assert (Skip : (r = 0 \/ Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs) = true) \/
+                 (0 < r /\ Linear.mem_div (Linear.sdivs U) w s (quotient w s lhs rhs) = false)).
+               { destruct (Linear.mem_div _ _ _ _); [left;now right|].
+                 destruct r; [left;now left|right;split;[lia|reflexivity]]. }
+               destruct Skip as [Known|Live]; [left|now right].
+               exact (NativeUnrTablePathDuplicate.variable_without_division i site first trace policy tau own held
+                 H d stack a n f idx b sf ty q Return ix op w s lhs rhs r cq A B method j gq tree dt
+                 0 D' m' slot gen vt' ds limits G U initial past close
+                 Walk Run Seen Vars Idx GotTy Terms Current Ops Known Choice). }
+           destruct Case as [Ready|[Live NextCall]].
+           { left. destruct Ready as (base & es & rho & saved & endc & [v|e] & Taken & Path & End & _).
              - exact (Clean es base rho saved endc v
                  (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Current) Taken Path End).
              - exact (Unwind base es rho saved [sf;b;idx;f] e (State H endc) Taken Path End). }
            right. exists r,policy,trace,tau,held,H,d,R,f,idx,b,sf,single,x,y,z,ix,D',m',vt',
              X,mx,xt,C,mc,ct,history,past,initial.
-           split; [exact Budget|]. split; [exact NextCall|]. split; [exact Low|].
+           split; [exact Budget|]. split; [exact Live|]. split; [exact NextCall|]. split; [exact Low|].
            split; [exact High|]. split; [exact Next|]. split; [exact Old|]. split; [exact Early|].
            split; [exact Layout|]. split; [exact Moved|]. split; [exact Current|].
            split; [exact Size|]. split; [exact Small|]. split; [exact XR|]. split; [exact CR|].

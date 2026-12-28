@@ -129,7 +129,7 @@ Proof.
   apply NativeCxxLogic.assign_there; [exact (Nat.lt_neq _ _ Low)|exact Store].
 Qed.
 
-Lemma opens_conversion : forall a M n r N p k K ix w s x,
+Lemma opens_conversion_exact : forall a M n r N p k K ix w s x,
   a < n -> (Z.of_nat r < 4294967296)%Z -> fetch M (NativeCxxValue.member (at_cell a) F_fuel_) = Some (enc_fuel r) ->
   took_level a M r N -> root p < n ->
   fetch M p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x]) -> fits_index ix ->
@@ -138,7 +138,9 @@ Lemma opens_conversion : forall a M n r N p k K ix w s x,
     paired (convert_entry a ix p k) K (State M n)
       cmd (conversion_stack n k K) (conversion_frame a N n ix r) /\
     match r with
-    | 0 => exists fail, cmd = report_limit fail
+    | 0 => exists fail, cmd = report_limit fail /\
+        forall fields, let err := VObj C_CoreError fields in
+        fail (RVal (VUnexpected err)) = after_conversion n (CReturn (RVal (VExp RUnit (RClass C_CoreError) false err)))
     | S _ => cmd = conversion_code a n p rest
     end.
 Proof.
@@ -171,11 +173,32 @@ Proof.
   control_step. control_step.
   apply paired_rest.
   destruct r as [|r].
-  - eexists. unfold report_limit.
+  - eexists. split. unfold report_limit.
     lazymatch goal with |- ?x = ?y => let c := eval hnf in x in change (c = y) end.
     f_equal. lazymatch goal with |- ?x = ?y => let c := eval hnf in x in change (c = y) end.
     reflexivity.
+    intros. reflexivity.
   - reflexivity.
+Qed.
+
+Corollary opens_conversion : forall a M n r N p k K ix w s x,
+  a < n -> (Z.of_nat r < 4294967296)%Z -> fetch M (NativeCxxValue.member (at_cell a) F_fuel_) = Some (enc_fuel r) ->
+  took_level a M r N -> root p < n ->
+  fetch M p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x]) -> fits_index ix ->
+  exists cmd rest,
+    kernel_function 448 = Some (conversion_method type_of_call rest) /\
+    paired (convert_entry a ix p k) K (State M n)
+      cmd (conversion_stack n k K) (conversion_frame a N n ix r) /\
+    match r with
+    | 0 => exists fail, cmd = report_limit fail
+    | S _ => cmd = conversion_code a n p rest
+    end.
+Proof.
+  intros * Low Bound Read Store Older Prim Fit.
+  destruct (opens_conversion_exact a M n r N p k K ix w s x Low Bound Read Store Older Prim Fit)
+    as (cmd & rest & Body & Run & Case).
+  exists cmd,rest. split; [exact Body|]. split; [exact Run|]. destruct r; [|exact Case].
+  destruct Case as (fail & Code & _). now exists fail.
 Qed.
 
 (* Every operand here only reads the same heap. Evaluate the live picks

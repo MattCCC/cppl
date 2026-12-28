@@ -2,6 +2,7 @@ From CppL Require NativeUnrTablePathConvertScope.
 Print Assumptions NativeUnrTablePathConvertScope.conversion_site
   NativeUnrTablePathConvertScope.conversion_binds
   NativeUnrTablePathConvertScope.indexed_level
+  NativeUnrTablePathConvertScope.opens_conversion_exact
   NativeUnrTablePathConvertScope.opens_conversion
   NativeUnrTablePathConvertScope.argument_reads
   NativeUnrTablePathConvertScope.arguments_in_order

@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableVariableLimit.
+Print Assumptions NativeUnrTableVariableLimit.empty_conversion
+  NativeUnrTableVariableLimit.conversion_at_limit
+  NativeUnrTableVariableLimit.variable_at_limit.

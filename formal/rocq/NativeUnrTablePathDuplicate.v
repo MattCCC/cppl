@@ -88,6 +88,36 @@ Definition definition_answer i origin first own M k K :=
     (r = Normal (accepted VUnit) \/ (exists err, r = Normal (rejected err) /\ core_error err) \/
        exists e, r = Thrown e).
 
+Lemma definition_limit : forall i origin first pre base sigma own h cmd M n K k fail F L d,
+  let node := at_host i sigma own h cmd K in let site := (sigma,Running cmd K (State M n)) in
+  followed first pre node -> through_call i origin (table_reply i base) pre site ->
+  client_at i node site ->
+  paired cmd K (State M n) (report_limit fail) F (State L d) ->
+  passage (actual i) (diagnostic_cost d exhausted)
+    (Running (report_limit fail) F (State L d))
+    (ends k K (State M (diagnostic_clock (actual i) d exhausted)) (no_level (actual i) d)) ->
+  definition_answer i origin first own M k K.
+Proof.
+  intros * Prior Before Seen Run Text.
+  destruct (Run i sigma own h Seen) as (es & saved & _ & Walk & Course & At).
+  pose proof (keep_course _ _ _ _ _ (course_app _ _ _ _ _ _ _ _ _ _ _ (proj1 Before) (Course _))
+    ltac:(intros [Lost|Lost]; discriminate)) as Full.
+  set (result := no_level (actual i) d).
+  set (clock := diagnostic_clock (actual i) d exhausted).
+  destruct (client_progress i origin (pre ++ es) base sigma own saved (report_limit fail)
+    F L d k K (State M clock) result _
+    Full At Text)
+    as (fs & events & final & Cost & Paid & Next & Through & End).
+  exists base,((pre ++ es) ++ fs),sigma,final,clock,result. split.
+  { eapply follow_part; [exact (follow_client _ _ _ _ _ Prior Walk)|exact (physical_client _ _ _ Next)|].
+    now rewrite Cost. }
+  split; [exact Through|]. split; [exact End|]. right.
+  unfold result,no_level. destruct (serve (actual i) d 0 _) as [err|].
+  - right. now exists err.
+  - left. exists (NativeKernelSubtractDiagnostic.malformed exhausted). split; [reflexivity|].
+    exists 6%Z,exhausted. split; [lia|reflexivity].
+Qed.
+
 Lemma no_level_reply : forall i origin first pre base sigma own h M n K a p k op w s x y,
   let c := division_entry a p k in let node := at_host i sigma own h c K in
   let site := (sigma,Running c K (State M n)) in
@@ -103,23 +133,9 @@ Proof.
   destruct (opens_division_exact a M n 0 M p k K op w s x y
     (NativeCxxLogic.fetch_root _ _ _ _ Fuel Low) ltac:(lia) Fuel eq_refl Prim yes no rest Decl)
     as (cmd & Run & fail & -> & Callback).
-  destruct (Run i sigma own h Seen) as (es & saved & _ & Walk & Course & At).
-  pose proof (keep_course _ _ _ _ _ (course_app _ _ _ _ _ _ _ _ _ _ _ (proj1 Before) (Course _))
-    ltac:(intros [Lost|Lost]; discriminate)) as Full.
-  set (d := S (S n)). set (result := no_level (actual i) d).
-  set (clock := diagnostic_clock (actual i) d exhausted).
-  destruct (client_progress i origin (pre ++ es) base sigma own saved (report_limit fail)
-    (division_stack n k K) (memory (frame_at a M n false)) d k K (State M clock) result _
-    Full At (no_level_exit (actual i) a M n k K fail (Callback _)))
-    as (fs & events & final & Cost & Paid & Next & Through & End).
-  exists base,((pre ++ es) ++ fs),sigma,final,clock,result. split.
-  { eapply follow_part; [exact (follow_client _ _ _ _ _ Prior Walk)|exact (physical_client _ _ _ Next)|].
-    now rewrite Cost. }
-  split; [exact Through|]. split; [exact End|]. right.
-  unfold result,no_level. destruct (serve (actual i) d 0 _) as [err|].
-  - right. now exists err.
-  - left. exists (NativeKernelSubtractDiagnostic.malformed exhausted). split; [reflexivity|].
-    exists 6%Z,exhausted. split; [lia|reflexivity].
+  exact (definition_limit i origin first pre base sigma own h c M n K k fail
+    (division_stack n k K) (memory (frame_at a M n false)) (S (S n)) Prior Before Seen Run
+    (no_level_exit (actual i) a M n k K fail (Callback _))).
 Qed.
 
 Lemma duplicate_reply : forall i origin first pre base sigma own h M n K a p k op w s x y
@@ -206,7 +222,7 @@ Qed.
 (* Keep both quotient and remainder selections. The trace prefix from bound
    fixes the callback of the real Invoke. The untouched automatic index
    and the restored heap are then read on precisely that execution. *)
-Theorem variable_duplicate : forall i origin first pre base sigma own h H d F a n f c b sf ty q finish ix
+Theorem variable_without_division : forall i origin first pre base sigma own h H d F a n f c b sf ty q finish ix
     op w s x y fuel cq A B method j gq tree dt pending D m slot gen vt ds limits G St initial past close,
   let arg := ArgumentsAt ty q finish in
   let cont := after_selected a arg n f final_index c in
@@ -224,7 +240,7 @@ Theorem variable_duplicate : forall i origin first pre base sigma own h H d F a 
   fetch H ty = Some (type_value w s) -> fetch H q = Some (factor_vector terms) ->
   NativeKernelLinear.builder_at H a ds limits G fuel St ->
   (op = Syntax.OQuot \/ op = Syntax.ORem) ->
-  Linear.mem_div (Linear.sdivs St) w s (quotient w s x y) = true ->
+  (fuel = 0 \/ Linear.mem_div (Linear.sdivs St) w s (quotient w s x y) = true) ->
   selected_call i origin pre base sigma own h H (S d) F a b cmd q ix w s terms fuel
     cq A B method j gq tree dt pending D m slot gen vt ds limits G St initial past close ->
   index_answer i origin first own H finish n F ix.
@@ -249,9 +265,42 @@ Proof.
     Seen Look Term Factors Ty Obj Fuel Prim Ops Taken) as (-> & _).
   refine (definition_returns i origin first own true a ty q finish n f c b sf (S d)
     (Cell 0 (VPtr (Some (prim_at (at_cell b) (generation cl))))) H F ix Read _).
+  destruct Recorded as [->|Recorded].
+  { exact (no_level_reply _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      (follow_client _ _ _ _ _ Prior Walk) Full At Prim
+      (proj1 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Built))). }
   eapply duplicate_reply with (mark := d) (D := D) (m := m) (slot := slot) (gen := gen) (vt := vt);
     [exact (follow_client _ _ _ _ _ Prior Walk)|exact Full|exact At| |exact Prim|exact Away|exact Built|
      exact Fit|exact Recorded|exact (or_introl eq_refl)|exact Use].
   destruct Vars as (Table & Bound & Earlier). split; [exact Table|]. split; [exact Bound|].
   now rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Older).
+Qed.
+
+Theorem variable_duplicate : forall i origin first pre base sigma own h H d F a n f c b sf ty q finish ix
+    op w s x y fuel cq A B method j gq tree dt pending D m slot gen vt ds limits G St initial past close,
+  let arg := ArgumentsAt ty q finish in
+  let cont := after_selected a arg n f final_index c in
+  let resume := fun env => run_statement variable_kind None env SSkip cont in
+  let ret := fun v => Leave (Leave (index_exit finish n v)) in
+  let cv := conversion_branch definition_test definition_error SSkip in
+  let cmd := select_code a (at_cell c) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
+    (at_cell b) (at_cell sf) variable_kind None cv definition_test definition_error SSkip resume ret in
+  let entry := (sigma,Running cmd F (State H (S d))) in
+  let node := at_host i sigma own h cmd F in
+  let terms := [Syntax.Prim op w s [x;y]] in
+  followed first pre node -> through_call i origin (table_reply i base) pre entry ->
+  client_at i node entry -> variable_link a H D m slot gen vt ->
+  fetch H (at_cell c) = Some (V_index ix) ->
+  fetch H ty = Some (type_value w s) -> fetch H q = Some (factor_vector terms) ->
+  NativeKernelLinear.builder_at H a ds limits G fuel St ->
+  (op = Syntax.OQuot \/ op = Syntax.ORem) ->
+  Linear.mem_div (Linear.sdivs St) w s (quotient w s x y) = true ->
+  selected_call i origin pre base sigma own h H (S d) F a b cmd q ix w s terms fuel
+    cq A B method j gq tree dt pending D m slot gen vt ds limits G St initial past close ->
+  index_answer i origin first own H finish n F ix.
+Proof.
+  intros * Prior Before Seen Vars Read Ty Factors Model Ops Recorded Select.
+  exact (variable_without_division i origin first pre base sigma own h H d F a n f c b sf ty q finish ix
+    op w s x y fuel cq A B method j gq tree dt pending D m slot gen vt ds limits G St initial past close
+    Prior Before Seen Vars Read Ty Factors Model Ops (or_intror Recorded) Select).
 Qed.

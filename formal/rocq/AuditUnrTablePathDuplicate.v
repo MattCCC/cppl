@@ -1,6 +1,8 @@
 From CppL Require NativeUnrTablePathDuplicate.
 Print Assumptions NativeUnrTablePathDuplicate.no_level_exit
+  NativeUnrTablePathDuplicate.definition_limit
   NativeUnrTablePathDuplicate.no_level_reply
   NativeUnrTablePathDuplicate.duplicate_reply
   NativeUnrTablePathDuplicate.definition_returns
+  NativeUnrTablePathDuplicate.variable_without_division
   NativeUnrTablePathDuplicate.variable_duplicate.

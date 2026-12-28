@@ -3,5 +3,6 @@ Print Assumptions NativeUnrTablePathConversion.variable_branches
   NativeUnrTablePathConversion.conversion_crosses_exact
   NativeUnrTablePathConversion.conversion_crosses
   NativeUnrTablePathConversion.factor_field
+  NativeUnrTablePathConversion.conversion_selected
   NativeUnrTablePathConversion.activate_conversion_read
   NativeUnrTablePathConversion.activate_conversion.
