@@ -9,15 +9,23 @@ Print Assumptions NativeUnrTablePathRepeat.recursive_tail
   NativeUnrTablePathRepeat.deliver
   NativeUnrTablePathRepeat.finish_exit
   NativeUnrTablePathRepeat.finish_full
+  NativeUnrTablePathRepeat.completed_batch
+  NativeUnrTablePathRepeat.batch_insert
   NativeUnrTablePathRepeat.preserve_end
   NativeUnrTablePathRepeat.running_pair
   NativeUnrTablePathRepeat.finish_lookup
   NativeUnrTablePathRepeat.extend_division
+  NativeUnrTablePathRepeat.moved_batch
   NativeUnrTablePathRepeat.moved_complete
   NativeUnrTablePathRepeat.registration_complete
   NativeUnrTablePathRepeat.join_same
   NativeUnrTablePathRepeat.join_choices
   NativeUnrTablePathRepeat.delivered_prefix
   NativeUnrTablePathRepeat.lookup_prefix
+  NativeUnrTablePathRepeat.row_identity
+  NativeUnrTablePathRepeat.one_division
+  NativeUnrTablePathRepeat.read_or_change
+  NativeUnrTablePathRepeat.next_after_first
+  NativeUnrTablePathRepeat.follow_first
   NativeUnrTablePathRepeat.first_lookup_complete
   NativeUnrTablePathRepeat.next_lookup_complete.
