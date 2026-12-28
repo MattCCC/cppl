@@ -298,7 +298,11 @@ Theorem insert_segment : forall i u A T sigma own h k K M c B m op part cq gq t 
     truns (actual i) kernel_special (TRunning (TCall false T id (insertion cq q args) TReturn) [] stored)
       body ns (lands TReturn [] full physical) /\
     put_natural (actual i) T ix x (fun a => HVal (emplaced (Some (at_cell a)) 0))
-      (fun a => HVal (emplaced (Some (at_cell a)) 1)) stored cq gq t keys ns full physical.
+      (fun a => HVal (emplaced (Some (at_cell a)) 1)) stored cq gq t keys ns full physical /\
+    (exists tail, es = Action Control :: tail /\
+      course drawing reply event count (stepping i) (table_reply i u)
+        (sigma,Running (NativeUnrRun.kernel_enter id (inserting p q args)) [] (State M c))
+        tail (sigma,Stopped (NativeUnrTableStack.returned (State N f) r))).
 Proof.
   intros * Table Mp Own Key Fit Args Coerce At.
   destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (Tidy & View & Tags & G & Led & Accounts).
@@ -333,5 +337,5 @@ Proof.
   split; [exact Op|]. split; [exact Part|]. split; [exact Clock|]. split; [exact Time|].
   split; [exact Charged|]. split; [exact Through|]. split; [exact Back|].
   split; [exact Tbl|]. split; [exact Next|]. split; [exact Written|].
-  exact (conj Run Put).
+  split; [exact Run|]. split; [exact Put|]. exists es. exact (conj eq_refl Steps).
 Qed.
