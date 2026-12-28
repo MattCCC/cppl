@@ -44,7 +44,7 @@ Proof.
   pose proof (proj2 (proj1 (NoDup_cons_iff _ _) (proj1 (proj2 (proj2 Table))))) as Unique.
   assert (Fresh : (S g =? g) = false) by (apply Nat.eqb_neq; lia).
   destruct Change as [j b Rank Here|j b t' Rank Ticket Rows Cells Here|j err Rank Fail|j Rank|j b t' Rank Here Rows Cells];
-    unfold term_saved in Written; rewrite ?Nat.eqb_refl,?Fresh in Written;
+    unfold term_saved,row_saved in Written; rewrite ?Nat.eqb_refl,?Fresh in Written;
     destruct Written as [Store _]; cbn [receive_site exit_state]; unfold resume_site;
     cbn [read_end waiting_term saved_call term_id NativeUnrBufferHost.p_index header];
     rewrite ?(read_table_exact _ _ _ _ Table),Clock.

@@ -50,9 +50,11 @@ Proof.
   - eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
 Qed.
 
-Definition term_write M N p g g' t' :=
+Definition row_written U M N p g g' t' :=
   if Nat.eqb g' g then N = M
-  else assign true M p (map_value T_terms (rows t')) = Some N.
+  else assign true M p (map_value U (rows t')) = Some N.
+
+Definition term_write M N p g g' t' := row_written T_terms M N p g g' t'.
 
 Lemma term_body : forall i u sigma M c p g t keys v q erase f t' keys' g' physical r reqs,
   map_at T_terms (rows t) g (State M c) p -> own_object p ->
@@ -71,7 +73,7 @@ Proof.
   - exists M. split.
     + eapply scheduled_rank; [exact Map|exact Key|exact Fit|exact Indexed|exact Rank|].
       exact (reference_reply i u sigma _ _ _ _ _ Map).
-    + unfold term_write. rewrite Nat.eqb_refl. now split.
+    + unfold term_write,row_written. rewrite Nat.eqb_refl. now split.
   - destruct (map_written _ _ _ _ _ Map Own (rows t')) as (N & Put & Next).
     exists N. split.
     + eapply scheduled_rank; [exact Map|exact Key|exact Fit|exact Indexed|exact Rank|].
@@ -79,16 +81,16 @@ Proof.
       eapply (carries_step _ _ _ _ (ChangeCell true p (map_value T_terms (rows t'))));
         [reflexivity| |reflexivity|exact (reference_reply i u sigma _ _ _ _ _ (Next (S c)))].
       cbn [NativeUnrMachine.step NativeUnrMachine.perform memory]. cbn [memory] in Put. rewrite Put. reflexivity.
-    + unfold term_write. rewrite New. exact (conj Put (Next (S c))).
+    + unfold term_write,row_written. rewrite New. exact (conj Put (Next (S c))).
   - exists M. split.
     + eapply scheduled_rank; [exact Map|exact Key|exact Fit|exact Indexed|exact Rank|].
       cbn [term_cont fst snd]. apply scheduled_acquire. rewrite Serve.
       eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
-    + unfold term_write. rewrite Nat.eqb_refl. now split.
+    + unfold term_write,row_written. rewrite Nat.eqb_refl. now split.
   - exists M. split.
     + eapply scheduled_rank; [exact Map|exact Key|exact Fit|exact Indexed|exact Rank|].
       eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
-    + unfold term_write. rewrite Nat.eqb_refl. now split.
+    + unfold term_write,row_written. rewrite Nat.eqb_refl. now split.
   - destruct (map_written _ _ _ _ _ Map Own (rows t')) as (N & Put & Next).
     exists N. split.
     + eapply scheduled_rank; [exact Map|exact Key|exact Fit|exact Indexed|exact Rank|].
@@ -97,7 +99,7 @@ Proof.
         [reflexivity| |reflexivity|].
       * cbn [NativeUnrMachine.step NativeUnrMachine.perform memory]. cbn [memory] in Put. rewrite Put. reflexivity.
       * eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
-    + unfold term_write. rewrite New. exact (conj Put (Next c)).
+    + unfold term_write,row_written. rewrite New. exact (conj Put (Next c)).
 Qed.
 
 Lemma term_delivery : forall E c p g t keys v erase f t' keys' g' physical r reqs,
@@ -118,26 +120,28 @@ Proof.
   - intros e Bad. discriminate.
 Qed.
 
-Definition term_saved own h saved M N p g g' t' :=
+Definition row_saved U own h saved M N p g g' t' :=
   if Nat.eqb g' g then saved = h /\ N = M
-  else NativeUnrBufferClient.assigned own true h p (map_value T_terms (rows t')) = Some saved /\
-       assign true M p (map_value T_terms (rows t')) = Some N.
+  else NativeUnrBufferClient.assigned own true h p (map_value U (rows t')) = Some saved /\
+       assign true M p (map_value U (rows t')) = Some N.
+
+Definition term_saved own h saved M N p g g' t' := row_saved T_terms own h saved M N p g g' t'.
 
 Local Abbreviation client_view := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy).
 
-Lemma write_term : forall E own h M c N f p g g' t',
+Lemma write_rows_at : forall U E own h M c N f p g g' t',
   NativeUnrBufferHost.tidy E own h -> client_view own h = State M c ->
   NativeUnrBufferTags.tagged own M -> own (root p) = false ->
-  term_write M N p g g' t' -> c <= f ->
-  exists saved, term_saved own h saved M N p g g' t' /\
+  row_written U M N p g g' t' -> c <= f ->
+  exists saved, row_saved U own h saved M N p g g' t' /\
     NativeUnrBufferHost.tidy E own (at_clock saved f) /\
     client_view own (at_clock saved f) = State N f /\ NativeUnrBufferTags.tagged own N.
 Proof.
   intros * T View Tags Free Update Time.
-  assert (Write : exists saved, term_saved own h saved M N p g g' t' /\
+  assert (Write : exists saved, row_saved U own h saved M N p g g' t' /\
       NativeUnrBufferHost.tidy E own saved /\ client_view own saved = State N c /\
       NativeUnrBufferTags.tagged own N).
-  { unfold term_saved, term_write in *. destruct (Nat.eqb g' g).
+  { unfold row_saved, row_written in *. destruct (Nat.eqb g' g).
     - subst N. exists h. exact (conj (conj eq_refl eq_refl) (conj T (conj View Tags))).
     - destruct (plain_store _ _ _ _ _ _ _ _ _ T View Tags Free Update) as (saved & Written & Done).
       exists saved. exact (conj (conj Written Update) Done). }
@@ -149,6 +153,15 @@ Proof.
   rewrite Clock in End, Last. rewrite Same in Last.
   exists saved. exact (conj Change (conj End (conj Last Marked))).
 Qed.
+
+Lemma write_term : forall E own h M c N f p g g' t',
+  NativeUnrBufferHost.tidy E own h -> client_view own h = State M c ->
+  NativeUnrBufferTags.tagged own M -> own (root p) = false ->
+  term_write M N p g g' t' -> c <= f ->
+  exists saved, term_saved own h saved M N p g g' t' /\
+    NativeUnrBufferHost.tidy E own (at_clock saved f) /\
+    client_view own (at_clock saved f) = State N f /\ NativeUnrBufferTags.tagged own N.
+Proof. exact (write_rows_at T_terms). Qed.
 
 (* Natural order leaves the source's stream of argument choices intact.
    A missing coefficient requests precisely one new row. *)

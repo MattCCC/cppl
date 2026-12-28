@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableNaturalInsert.
+Print Assumptions NativeUnrTableNaturalInsert.insert_physical
+  NativeUnrTableNaturalInsert.insert_start
+  NativeUnrTableNaturalInsert.insert_rank
+  NativeUnrTableNaturalInsert.insert_body
+  NativeUnrTableNaturalInsert.dispatch_insert
+  NativeUnrTableNaturalInsert.receive_insert
+  NativeUnrTableNaturalInsert.insert_segment.

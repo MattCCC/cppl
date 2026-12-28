@@ -65,8 +65,8 @@ Proof.
   split; [apply in_or_app; right; now left|exact Refused].
 Qed.
 
-Lemma answer_sent : forall i u sigma s rs g p j b,
-  map_at T_values rs g s p -> own_object p ->
+Lemma answer_sent_for : forall T i u sigma s rs g p j b,
+  map_at T rs g s p -> own_object p ->
   carries i u sigma
     (Running (NativeUnrLibrary.iterator p j (fun it => Return (RVal (VPair it (VBool b))))) [] s)
     [] (sigma,Stopped (NativeUnrTableStack.returned s (Normal (put_answer (stamped g p) j b)))).
@@ -77,6 +77,13 @@ Proof.
     rewrite Look,Cur,Plain,Gen. reflexivity.
   - eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
 Qed.
+
+Lemma answer_sent : forall i u sigma s rs g p j b,
+  map_at T_values rs g s p -> own_object p ->
+  carries i u sigma
+    (Running (NativeUnrLibrary.iterator p j (fun it => Return (RVal (VPair it (VBool b))))) [] s)
+    [] (sigma,Stopped (NativeUnrTableStack.returned s (Normal (put_answer (stamped g p) j b)))).
+Proof. exact (answer_sent_for T_values). Qed.
 
 Lemma same_delivery : forall i u (m : prog rv) M c rq N d r qs P f x sigma,
   arrives (turning (actual i) u) entry opening m (State M c) rq (State N d) r ->
