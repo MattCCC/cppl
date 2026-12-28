@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTableSave.
+Print Assumptions NativeUnrTableSave.save_site
+  NativeUnrTableSave.save_mark
+  NativeUnrTableSave.save_move
+  NativeUnrTableSave.save_give
+  NativeUnrTableSave.save_begin
+  NativeUnrTableSave.save_end
+  NativeUnrTableSave.returned_locals
+  NativeUnrTableSave.saved_storage
+  NativeUnrTableSave.save_charge
+  NativeUnrTableSave.write_cache.
