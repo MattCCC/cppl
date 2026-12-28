@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTableNonzero.
+Print Assumptions NativeUnrTableNonzero.diagnostic_step
+  NativeUnrTableNonzero.diagnostic_choose
+  NativeUnrTableNonzero.diagnostic_pay
+  NativeUnrTableNonzero.diagnostic_read
+  NativeUnrTableNonzero.diagnostic_mark
+  NativeUnrTableNonzero.diagnostic_check
+  NativeUnrTableNonzero.diagnostic_done
+  NativeUnrTableNonzero.nonzero_diagnostic
+  NativeUnrTableNonzero.reported_diagnostic
+  NativeUnrTableNonzero.scan_checked.
