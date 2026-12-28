@@ -12,7 +12,7 @@ From CppL Require Import NativeCxxSyntax NativeCxxSemantics NativeExecution Nati
   NativeUnrSpecialSource NativeUnrTableCallbacks
   NativeUnrTablePickedHost NativeUnrTableProjection NativeUnrTablePicks
   NativeUnrSpecialCode NativeUnrTableRead NativeUnrTableRegistrationConstrain.
-From CppL Require NativeUnrTablePathFind NativeUnrSource NativeKernelCells.
+From CppL Require NativeUnrBufferJoin NativeUnrSource NativeKernelCells.
 From CppL Require NativeUnrRun NativeUnrMarks NativeUnrBufferHost NativeUnrBufferSource NativeUnrBufferEndpoint.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -140,6 +140,27 @@ Proof.
   all: eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
 Qed.
 
+Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
+
+Lemma read_back : forall i sigma own h id args k K M c d r tau,
+  let start := (sigma,Running (Invoke id args k) K (State M c)) in
+  let target := (tau,ends k K (State M d) r) in
+  client_at i (at_host i sigma own h (Invoke id args k) K) start -> c <= d ->
+  (forall held G, NativeUnrBufferJoin.led i G start -> NativeUnrBufferEndpoint.accounts held G ->
+    exists H, NativeUnrBufferJoin.led i H target /\ NativeUnrBufferEndpoint.accounts held H) ->
+  client_at i (response_point (actual i) tau own (at_clock h d) k K r 0) target.
+Proof.
+  intros * At Later Restore.
+  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (Tidy & View & Tags & G & Led & Accounts).
+  destruct (digits_preserve h (d-c)) as (_ & End & Last).
+  specialize (End (actual i) own Tidy). specialize (Last own).
+  rewrite digits_store in End, Last. rewrite View in Last.
+  assert (Clock : next (client h) + (d-c) = d).
+  { rewrite <- (NativeUnrBufferHost.view_next own h), View. cbn [next]. lia. }
+  rewrite Clock in End, Last. cbn [memory] in Last.
+  exact (returning _ _ _ _ _ _ _ _ _ End Last Tags (Restore own G Led Accounts)).
+Qed.
+
 Theorem query_segment : forall i u sigma T rs g p M c id t cq gq A B m op j k K own h,
   let s := Site p cq A (State B m) op j in
   let cmd := Invoke id [RLoc p] k in
@@ -180,5 +201,5 @@ Proof.
     + exact (eq_trans (exit_requests fs (Normal (query_value id t)) 0)
         (truns_questions _ _ _ _ _ _ Steps)).
     + split; [exact Cost|]. split; [exact Through|].
-      exact (NativeUnrTablePathFind.read_back _ _ _ _ _ _ _ _ _ _ _ _ _ At (le_n c) Restore).
+      exact (read_back _ _ _ _ _ _ _ _ _ _ _ _ _ At (le_n c) Restore).
 Qed.

@@ -23,6 +23,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
   NativeCxxOrderBridge NativeKernelCells NativeUnrTableSource NativeCxxInteger.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse.
+From CppL Require Import NativeUnrTableQueries.
 From CppL Require NativeUnrCalls.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -282,25 +283,6 @@ Proof.
     Order TypeKey Size Mp Read (carries_app _ _ _ _ _ _ _ _ _ Search Finish)) as (fs & Call & Cost').
   exists es,fs,tau. split; [exact Follow|]. split; [rewrite Cost'; exact Cost|exact Call].
 Qed.
-Lemma read_back : forall i sigma own h id args k K M c d r tau,
-  let start := (sigma,Running (Invoke id args k) K (State M c)) in
-  let target := (tau,ends k K (State M d) r) in
-  client_at i (at_host i sigma own h (Invoke id args k) K) start -> c <= d ->
-  (forall held G, NativeUnrBufferJoin.led i G start -> NativeUnrBufferEndpoint.accounts held G ->
-    exists H, NativeUnrBufferJoin.led i H target /\ NativeUnrBufferEndpoint.accounts held H) ->
-  client_at i (response_point (actual i) tau own (at_clock h d) k K r 0) target.
-Proof.
-  intros * At Later Restore.
-  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (Tidy & View & Tags & G & Led & Accounts).
-  destruct (digits_preserve h (d-c)) as (_ & End & Last).
-  specialize (End (actual i) own Tidy). specialize (Last own).
-  rewrite digits_store in End, Last. rewrite View in Last.
-  assert (Clock : next (client h) + (d-c) = d).
-  { rewrite <- (NativeUnrBufferHost.view_next own h), View. cbn [next]. lia. }
-  rewrite Clock in End, Last. cbn [memory] in Last.
-  exact (returning _ _ _ _ _ _ _ _ _ End Last Tags (Restore own G Led Accounts)).
-Qed.
-
 (* For a borrowed key the physical text and the library consult the same
    comparator stream. The stream remaining on return or unwinding is the
    actual suffix consumed by those calls, not a fresh choice. *)
@@ -504,6 +486,32 @@ Definition read_return i origin policy history tau own h k K M d r
   linked (Site (divisions_field a) cq A B method j) h gq tree dt gen /\
   registered a tree M pending /\ variable_link a M D m slot_id root_id vt.
 
+Lemma resume_read : forall i origin pre base sigma own h id args k K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j d r policy es tau,
+  let cmd := Invoke id args k in let start := (sigma,Running cmd K (State M c)) in
+  let target := (tau,ends k K (State M d) r) in
+  carrying i origin base pre sigma own h cmd K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j ->
+  outside c d base policy ->
+  through_call i start (table_reply i policy) es target ->
+  client_at i (response_point (actual i) tau own (at_clock h d) k K r 0) target ->
+  read_return i origin policy (pre ++ es) tau own (at_clock h d) k K M d r
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j.
+Proof.
+  intros * (Before & At & Link & Count & Table) Out Call Back.
+  assert (Prior : source i (table_reply i policy) origin pre start).
+  { eapply (proj2 (proj2 (course_interval _ _ _ _ _ (proj1 Before)
+      ltac:(intros [Bad|Bad]; discriminate)))).
+    intros z [_ Bound]. unfold table_reply,reply_at. cbn [turning turn].
+    rewrite Out; [reflexivity|left; exact Bound]. }
+  split.
+  { apply keep_course; [eapply course_app; [exact Prior|exact (proj1 Call)]|].
+    destruct r; intros [Bad|Bad]; discriminate. }
+  split; [exact Back|]. split; [|exact (conj Count Table)].
+  destruct Link as (In & Below & Rows & Fit & Map & Owned).
+  exact (conj In (conj Below (conj Rows (conj Fit (conj (map_clock _ _ _ _ _ d Map) Owned))))).
+Qed.
+
 Lemma member_read : forall i origin pre base sigma own h id args k K M c
     a pending D m slot_id root_id vt cq gq tree dt gen A B method j P d r policy,
   let cmd := Invoke id args k in let start := (sigma,Running cmd K (State M c)) in
@@ -517,23 +525,13 @@ Lemma member_read : forall i origin pre base sigma own h id args k K M c
     read_return i origin policy (pre ++ es) tau own (at_clock h d) k K M d r
       a pending D m slot_id root_id vt cq gq tree dt gen A B method j.
 Proof.
-  intros * (Before & At & Link & Count & Table) Out Later Method.
+  intros * Before Out Later Method. pose proof (proj1 (proj2 Before)) as At.
   rewrite <- (reply_table i policy) in Method.
   destruct (invocation_course _ _ _ _ _ _ _ _ Method sigma k K)
     as (notes & tau & _ & Price & Call & Restore).
   pose proof (read_back _ _ _ _ _ _ _ _ _ _ _ _ _ At Later Restore) as Back.
-  assert (Prior : source i (table_reply i policy) origin pre start).
-  { eapply (proj2 (proj2 (course_interval _ _ _ _ _ (proj1 Before)
-      ltac:(intros [Bad|Bad]; discriminate)))).
-    intros z [_ Bound]. unfold table_reply,reply_at. cbn [turning turn].
-    rewrite Out; [reflexivity|left; exact Bound]. }
   exists (Action Control :: notes),tau. split; [exact Price|]. split; [exact Call|].
-  split.
-  { apply keep_course; [eapply course_app; [exact Prior|exact (proj1 Call)]|].
-    destruct r; intros [Bad|Bad]; discriminate. }
-  split; [exact Back|]. split; [|exact (conj Count Table)].
-  destruct Link as (In & Below & Rows & Fit & Map & Owned).
-  exact (conj In (conj Below (conj Rows (conj Fit (conj (map_clock _ _ _ _ _ d Map) Owned))))).
+  eapply resume_read; [exact Before|exact Out|exact Call|exact Back].
 Qed.
 
 Definition lookup_response i origin pre base sigma own h k K M c
@@ -573,7 +571,7 @@ Lemma variable_find : forall i origin pre base sigma own h k K M c
     w s u f C op part resume stack.
 Proof.
   intros * Before Get Keys Fit.
-  destruct Before as (Through & At & Link & Count & Table & Low & Vars).
+  pose proof Before as (_ & At & _ & _ & Table & _ & Vars).
   destruct (NativeUnrTableStable.current_map T_variables (rows vt) (State M c) (vars a) eq_refl)
     as [[vg Map]|Gone]; [|contradiction].
   destruct (borrowed_find i T_variables plain_shown (rows vt) C M c D m op part slot_id root_id vt
@@ -581,24 +579,13 @@ Proof.
     (proj2 (shown_plain D vt (rows vt)) eq_refl) Keys Fit Get Map At)
     as (ms & full & physical & res & policy & qs & last & es & fs & tau & clock & Result & Walk &
         Blocks & Autos & Search & Same & Out & Time & Script & Price & Cost & Path & Back & Run & Safe & Paid).
-  set (start := (sigma,Running (find_call a f k) K (State M c))).
-  assert (Prior : source i (table_reply i policy) origin pre start).
-  { eapply (proj2 (proj2 (course_interval _ _ _ _ _ (proj1 Through)
-      ltac:(intros [Bad|Bad]; discriminate)))).
-    intros z [_ Bound]. unfold table_reply,reply_at. cbn [turning turn].
-    rewrite Out; [reflexivity|left; exact Bound]. }
   exists vg,ms,full,physical,res,policy,qs,last,es,tau.
   split; [exact Map|]. split; [exact Result|]. split; [exact Walk|]. split; [exact Blocks|].
   split; [exact Autos|]. split; [exact Search|]. split; [exact Same|].
   split; [exact Out|]. split; [exact Time|]. split; [exact Script|]. split; [exact Price|].
   split; [exact Cost|]. split; [exact Path|].
   split; [exists fs,clock; exact (conj Run (conj Safe Paid))|].
-  split.
-  { apply keep_course; [eapply course_app; [exact Prior|exact (proj1 Path)]|].
-    destruct (found_at vt vg (vars a) res); intros [Bad|Bad]; discriminate. }
-  split; [exact Back|]. split; [|exact (conj Count (conj Table (conj Low Vars)))].
-  destruct Link as (In & Below' & Rows & Fit' & Map' & Owned).
-  exact (conj In (conj Below' (conj Rows (conj Fit' (conj (map_clock _ _ _ _ _ _ Map') Owned))))).
+  eapply resume_read; [exact Before|exact Out|exact Path|exact Back].
 Qed.
 
 Theorem variables_segment : forall i origin pre base sigma own h k K M c
@@ -839,30 +826,31 @@ Proof.
     - split; [apply registered_fresh; [exact Earlier|exact Count]|].
       split; [exact Table|]. split; [exact Low|].
       unfold N,holding. rewrite NativeCxxLogic.fetch_there; [exact Vars|exact (Nat.lt_neq _ _ Earlier)]. }
-  set (past := RVal (VIter (stamped vg (vars a)) (List.length (rows vt)))).
-  assert (Method : reports (turning (actual i) policy) (Invoke 134 [RLoc (vars a)]) (State N d)
-    (fun rs => rs = []) (State N d) (Normal past)).
-  { eapply reports_table; [exact (NativeUnrMarks.table_entry_found _ _ _ _
-      (proj1 (proj2 (proj2 (proj2 range_marks)))))|].
-    assert (Latest : map_at T_variables (rows vt) vg (State N d) (vars a)).
-    { unfold N,holding. eapply fresh_map; [exact (Nat.lt_neq _ _ Earlier)|exact Map]. }
-    exact (end_arrives (turning (actual i) policy) NativeUnrRun.kernel_enter NativeUnrRun.kernel_open
-      _ _ _ _ _ Latest). }
-  destruct (member_read i origin (history ++ es) policy sigma own saved 134 [RLoc (vars a)]
-    k O N d a pending D m slot_id root_id vt cq gq tree dt gen A B method j _ d _ policy
-    Next (fun _ _ => eq_refl) (le_n _) Method)
-    as (more & tau & _ & _ & Through & Back & Last & Final).
+  assert (Latest : map_at T_variables (rows vt) vg (State N d) (vars a)).
+  { unfold N,holding. eapply fresh_map; [exact (Nat.lt_neq _ _ Earlier)|exact Map]. }
+  destruct (query_segment i policy sigma T_variables (rows vt) vg (vars a) N d 134 vt
+    slot_id root_id A D m method j k O own saved (or_intror (or_intror eq_refl))
+    (NativeUnrTableInsert.rows_cells vt) Latest Table Ready)
+    as (actions & more & Segment & Safe & Costs & Quiet & Call & Returned).
+  pose proof (resume_read i origin (history ++ es) policy sigma own saved 134 [RLoc (vars a)]
+    k O N d a pending D m slot_id root_id vt cq gq tree dt gen A B method j d
+    (Normal (query_result 134 vt vg (vars a))) policy more sigma
+    Next (fun _ _ => eq_refl) Call Returned) as Finished.
+  change (query_result 134 vt vg (vars a)) with
+    (RVal (VIter (stamped vg (vars a)) (List.length (cells vt)))) in Finished.
+  rewrite <- (NativeUnrTableInsert.rows_cells vt) in Finished.
+  destruct Finished as (Through & Back & Last & Final).
   unfold chosen. cbv zeta in End. destruct (Nat.eqb z (List.length (rows vt))).
-  - destruct (End i tau own _ Back) as (fs & final & _ & _ & Go & Seen).
-    exists (((history ++ es) ++ more) ++ fs),tau,final. split.
+  - destruct (End i sigma own _ Back) as (fs & final & _ & _ & Go & Seen).
+    exists (((history ++ es) ++ more) ++ fs),sigma,final. split.
     { apply keep_course; [|intros [Bad|Bad]; discriminate].
       eapply course_app; [exact (proj1 Through)|exact (Go _)]. }
     split; [exact Seen|]. split.
     + eapply running_link with (c := missing_key a p q n f tail) (K := K) (M := M) (n := d);
         [exact Last|exact Seen|exact (map_clock _ _ _ _ _ d Old)].
     + exact (conj Count (conj Table (conj Low Vars))).
-  - destruct End as (further & End & Result). destruct (End i tau own _ Back) as (fs & final & _ & _ & Go & Seen).
-    exists (((history ++ es) ++ more) ++ fs),tau,final,further. split; [exact Result|]. split.
+  - destruct End as (further & End & Result). destruct (End i sigma own _ Back) as (fs & final & _ & _ & Go & Seen).
+    exists (((history ++ es) ++ more) ++ fs),sigma,final,further. split; [exact Result|]. split.
     { apply keep_course; [|intros [Bad|Bad]; discriminate].
       eapply course_app; [exact (proj1 Through)|exact (Go _)]. }
     split; [exact Seen|]. split; [|exact Final].
