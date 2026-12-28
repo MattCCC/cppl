@@ -90,7 +90,7 @@ Lemma constructed_scope_at : forall j f s b env,
   @linked stack_only unobserved env -> regular (constructed_in f s (at_cell b) env).
 Proof.
   intros * Found Source Ctor Links.
-  pose proof (@pieces_from_body stack_only unobserved j f Found
+  pose proof (@pieces_from_body stack_only unobserved j f Found ltac:(discriminate 1)
     (fun s => @all_bodies stack_only unobserved j f s Found)) as Pieces.
   unfold pieces in Pieces. rewrite Source in Pieces. destruct Pieces as [_ [Block Init]].
   unfold constructed_in. apply bind_scope; [apply Init; [exact Ctor|split; [exact I|reflexivity]|exact Links]|].

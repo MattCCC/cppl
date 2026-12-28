@@ -58,7 +58,7 @@ Proof.
   destruct i as [|e|es|es]; try solve [destruct u; discriminate Ty].
   - destruct u; try discriminate Ty; apply Ret; intros; discriminate.
   - cbn [Text.init_value]. unfold L.sequel.
-    apply (@eval_scope focus record e Checked sc env (local_linked _ _ _ _ _ _ Env)).
+    apply (@eval_scope focus record e Checked sc env ltac:(discriminate 1) (local_linked _ _ _ _ _ _ Env)).
     intro r. apply (@into_object writable check base u r); [destruct u; exact Ty|exact Ret].
 Qed.
 
@@ -151,12 +151,12 @@ Proof.
   rewrite declaration_form by exact Data. unfold decl_program.
   destruct (is_reference t).
   - destruct i; try apply fault_scope. apply bind_scope.
-    + apply eval_scope; [exact Init|exact (local_linked _ _ _ _ _ _ Env)].
+    + apply eval_scope; [exact Init|discriminate 1|exact (local_linked _ _ _ _ _ _ Env)].
     + intro. apply declared_links. intros ls Add. apply Ret.
       eapply keep_names; [|exact Add|exact Env]. cbn [separate_names forallb]. now rewrite Fresh.
   - destruct (local_type _ _ _ _) as [u|]; [|apply fault_scope].
     destruct (Text.constructed_class _ _ _) eqn:C; [discriminate|].
-    apply bind_scope; [apply init_scope; [exact Init|exact (local_linked _ _ _ _ _ _ Env)]|].
+    apply bind_scope; [apply init_scope; [exact Init|discriminate 1|exact (local_linked _ _ _ _ _ _ Env)]|].
     intro. apply plain_object. intro. apply Ret. eapply keep_local; [exact Env|exact Fresh|exact I].
 Qed.
 
@@ -188,7 +188,7 @@ Proof.
       repeat lazymatch type of String with
       | (match ?t with _ => _ end) = _ => destruct t; try discriminate String end.
       apply String.eqb_eq in String. subst. exact (fresh_string _ _ _ _ _ (local_linked _ _ _ _ _ _ Env) Look Finish).
-  - apply bind_scope; [apply init_scope; [exact Init|exact (local_linked _ _ _ _ _ _ Env)]|].
+  - apply bind_scope; [apply init_scope; [exact Init|discriminate 1|exact (local_linked _ _ _ _ _ _ Env)]|].
     intro v. apply begin_object; [intros; apply different_head; exact Head|exact Body].
 Qed.
 End Declarations.

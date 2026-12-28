@@ -130,7 +130,7 @@ Proof.
   destruct (branch_regions _ _ _ _ _ _ _ Info) as (F & T & E & Y & N).
   cbn [Text.exec_stmt]. eapply then_flow; [|exact (Scope env)|exact (Tail env Env Origin)].
   apply (First kind F cur env _ Env Origin).
-  - intro ls. apply test_scope; [exact T|apply ordinary_links|]. intros ls' [|] _.
+  - intro ls. apply test_scope; [discriminate 1|exact T|apply ordinary_links|]. intros ls' [|] _.
     + apply (region_scope j f Found _ kind Y). intros. apply done_scope.
     + apply (region_scope j f Found _ kind N). intros. apply done_scope.
   - intros ls Next Source. cbn [Text.test].

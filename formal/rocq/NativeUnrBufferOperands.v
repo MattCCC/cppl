@@ -85,10 +85,12 @@ Proof.
   cbn [Text.roles_in]. destruct (skip e); [exact IH|]. constructor; assumption.
 Qed.
 
-Lemma passing_scope : forall code modes j r,
+Definition valid_units code := match code with Some n => valid_code n | None => True end.
+
+Lemma passing_scope : forall code modes j r, valid_units code ->
   respects (fun h => NativeUnrArgumentPositions.passing kernel_layout marks code modes j r h).
 Proof.
-  intros code [ms|] j r; [|exact (done_scope _ r)].
+  intros code [ms|] j r Valid; [|exact (done_scope _ r)].
   unfold NativeUnrArgumentPositions.passing.
   destruct (nth_error ms j) as [[|t]|]; try exact (done_scope _ r).
   destruct t; try (apply bind_scope; [apply into_scope|intro; apply done_scope]).
@@ -96,19 +98,19 @@ Proof.
   destruct code as [code|]; [destruct (spanning marks code j) as [id|] eqn:Span|];
     try (apply bind_scope; [apply into_scope|intro; apply done_scope]).
   destruct r; try (apply bind_scope; [apply into_scope|intro; apply done_scope]).
-  apply ordinary_call. exact (conversion_number _ _ _ Span).
+  apply ordinary_call. exact (conversion_number _ _ _ Valid Span).
 Qed.
 
 Lemma units_scope : forall A code modes us (k : list rv -> L.prog A),
-  actions us -> (forall rs, respects (k rs)) ->
+  valid_units code -> actions us -> (forall rs, respects (k rs)) ->
   respects (Text.parameter_units kernel_layout marks code modes us k).
 Proof.
-  intros * Acts Enter K ret Next.
+  intros * Valid Acts Enter K ret Next.
   apply (NativeUnrArgumentPositions.unit_positions (fun _ _ => True) (scoped K closed)
       _ _ _ _ _ _ _ _ I (fun _ H => H) (fun _ H => H)).
   - intros j u At h Then. apply nth_error_In in At.
     apply (proj1 (Forall_forall _ _) Acts u At K). intro r.
-    apply (passing_scope _ _ _ _ K). intro v. exact (Then v I).
+    apply (passing_scope _ _ _ _ Valid K). intro v. exact (Then v I).
   - intros rs _ _. exact (Enter rs K ret Next).
 Qed.
 
@@ -166,7 +168,7 @@ Lemma truth_scope : forall r, respects (Text.truth (casts kernel_tables) r).
 Proof.
   intro. unfold Text.truth. apply bind_scope; [apply read_scope|]. intro v.
   destruct v; try apply truthy_scope. destruct (for_class _ _) eqn:Look; [|apply fault_scope].
-  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
+  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; destruct review; vm_compute; reflexivity|].
   intro. apply bind_scope; [apply read_scope|apply truthy_scope].
 Qed.
 
@@ -175,7 +177,7 @@ Proof.
   intro r. unfold Text.dereference. apply bind_scope; [apply read_scope|]. intro v.
   destruct v; try solve [apply bind_scope; [apply pointee_scope|intro; apply done_scope]].
   destruct (for_class _ _) eqn:Look; [|apply fault_scope].
-  apply ordinary_call. eapply ordinary_user; [|exact Look]; vm_compute; reflexivity.
+  apply ordinary_call. eapply ordinary_user; [|exact Look]; destruct review; vm_compute; reflexivity.
 Qed.
 
 Lemma equality_scope : forall a b, respects (L.equality a b).

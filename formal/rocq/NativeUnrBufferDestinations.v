@@ -129,7 +129,7 @@ Proof.
   intros * Ret. unfold S.arrow, L.sequel.
   apply read_scope. intro v. destruct v; try solve [apply pointee_scope; exact Ret].
   destruct (for_class _ _) eqn:Look; [|exact I].
-  apply ordinary_call; [eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
+  apply ordinary_call; [eapply ordinary_user; [|exact Look]; destruct review; vm_compute; reflexivity|].
   intro a. apply pointee_scope. exact Ret.
 Qed.
 

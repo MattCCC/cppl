@@ -106,8 +106,8 @@ Lemma binary_value_at : forall op a b sc env K k, linked env ->
   scoped K closed (evaluate sc env (EBin op a b) k).
 Proof.
   intros * Links A B Op Ret.
-  pose proof (eval_scope a A sc env Links) as Left.
-  pose proof (eval_scope b B sc env Links) as Right.
+  pose proof (eval_scope a A sc env ltac:(discriminate 1) Links) as Left.
+  pose proof (eval_scope b B sc env ltac:(discriminate 1) Links) as Right.
   assert (Bin : forall op x y, scoped K closed (L.binary op x y (fun v => k (RVal v)))).
   { intros. apply binary_scoped. intros v Kind. apply Ret. intros p.
     destruct v; try contradiction Kind; repeat split; discriminate. }
@@ -139,7 +139,7 @@ Proof.
   - apply Ret. intro. repeat split; discriminate.
   - apply Ret. intro. repeat split; discriminate.
   - destruct u; try discriminate Plain. cbn [Text.eval]. unfold L.sequel.
-    cbn [numbers] in Numbers. apply (@eval_scope focus record b Numbers sc env Links). intro. apply truth_scope.
+    cbn [numbers] in Numbers. apply (@eval_scope focus record b Numbers sc env ltac:(discriminate 1) Links). intro. apply truth_scope.
     intro. apply Ret. intro. repeat split; discriminate.
   - cbn [numbers] in Numbers. apply andb_prop in Numbers as [A B].
     exact (binary_value_at _ _ _ _ _ _ _ Links A B Plain Ret).
@@ -151,12 +151,12 @@ Proof.
   intros * Env Test K k Ret. unfold update_site in Test.
   apply andb_prop in Test as [N Check]. apply andb_prop in N as [A B].
   cbn [Text.eval]. unfold L.sequel. apply orb_prop in Check as [Target|Value].
-  - apply (eval_scope _ B sc env (proj1 Env)). intro r.
+  - apply (eval_scope _ B sc env ltac:(discriminate 1) (proj1 Env)). intro r.
     apply (assign_target _ _ _ _ _ _ Env Target). intros [v|p|p] Place; [exact I| |exact I].
     apply assign_at; [|exact Ret]. destruct r; unfold allowed_source,allowed_value;
       intros; apply (Place p eq_refl); assumption.
   - apply (permitted_rhs _ _ _ _ _ (proj1 Env) B Value). intros r Scalar.
-    apply (eval_scope _ A sc env (proj1 Env)). intros [v|p|p]; [exact I| |exact I].
+    apply (eval_scope _ A sc env ltac:(discriminate 1) (proj1 Env)). intros [v|p|p]; [exact I| |exact I].
     apply assign_at; [|exact Ret]. destruct r as [v|q|q].
     + intros q Eq. subst. exact (False_rect _ (proj1 (Scalar q) eq_refl)).
     + exact (False_rect _ (proj1 (proj2 (Scalar q)) eq_refl)).

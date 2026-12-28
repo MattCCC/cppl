@@ -31,8 +31,8 @@ Proof.
   destruct x as [c K s| |]; try exact I. destruct c; try exact I.
   - intros f _ _ Look.
     destruct (restricted_invoke _ _ _ _ _ Frames) as [_ Scope].
-    apply (@function_scope WithoutCheck unobserved); [|intros; exact I].
-    apply (@pieces_from_body WithoutCheck unobserved _ _ Look).
+    apply (@function_scope WithoutCheck unobserved); [discriminate 1| |intros; exact I].
+    apply (@pieces_from_body WithoutCheck unobserved _ _ Look); [discriminate 1|].
     intros code. apply (@body_in_scope WithoutCheck unobserved _ _ _ Look).
     cbn [body_selected all_entries]. rewrite orb_false_r. exact Scope.
   - destruct f as [self sc kind ps body env].
@@ -41,7 +41,7 @@ Proof.
     change (unmarked_locals body && @instructions WithoutCheck unobserved body = true) in Test.
     apply andb_prop in Test as [Plain Pass].
     apply (@lambda_scope WithoutCheck unobserved).
-    + exact (closure_program WithoutCheck sc body Plain Pass).
+    + exact (closure_program WithoutCheck sc body ltac:(discriminate 1) Plain Pass).
     + intros _. exact A.
     + intro. exact I.
 Qed.

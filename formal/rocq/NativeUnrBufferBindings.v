@@ -78,32 +78,35 @@ Lemma declare_scope : forall A sc t x r env (body : links -> L.prog A),
   respects (Text.declare kernel_names kernel_layout marks sc t x r env body).
 Proof. intros. apply declared_links. intros ls L. apply H. exact (names_linked _ _ _ L). Qed.
 
-Lemma conversion_number : forall code pos i, spanning marks code pos = Some i -> call_number i = true.
+Lemma conversion_number : forall code pos i, valid_code code -> spanning marks code pos = Some i -> call_number i = true.
 Proof.
-  intros code pos i Sp. destruct (spanning_found _ _ _ _ Sp) as (mk & Mark & R).
+  intros code pos i Valid Sp.
+  assert (Out : client_only = false).
+  { unfold valid_code in Valid. destruct client_only eqn:Mode; [|reflexivity]. rewrite (Valid eq_refl), spanning_none in Sp. discriminate. }
+  unfold call_number, included. rewrite Out. destruct (spanning_found _ _ _ _ Sp) as (mk & Mark & R).
   apply marked_in in Mark. unfold mark_table in Mark. cbn [In] in Mark.
   repeat (destruct Mark as [Mark|Mark]; [injection Mark as <- <-|]); try contradiction;
     try discriminate; vm_compute; reflexivity.
 Qed.
 
-Lemma handed_names : forall A sc code pos t x r env (body : links -> L.prog A),
+Lemma handed_names : forall A sc code pos t x r env (body : links -> L.prog A), valid_code code ->
   (forall ls, binds_names [x] env ls -> respects (body ls)) ->
   respects (Text.declare_handed kernel_names kernel_layout marks sc (spanning marks code pos) t x r env body).
 Proof.
-  intros A sc code pos t x r env body B. unfold Text.declare_handed.
+  intros A sc code pos t x r env body Valid B. unfold Text.declare_handed.
   destruct (spanning marks code pos) as [i|] eqn:Sp; [|apply declared_links; exact B].
   destruct r; [apply declared_links; exact B| |apply declared_links; exact B].
   destruct (resolved _ _ _) as [[]|]; try lazymatch goal with
     | |- respects (Text.declare _ _ _ _ _ _ _ _ _) => apply declared_links; exact B end.
   destruct (is_reference t); [apply declared_links; exact B|].
-  apply bind_scope; [apply ordinary_call; exact (conversion_number _ _ _ Sp)|].
+  apply bind_scope; [apply ordinary_call; exact (conversion_number _ _ _ Valid Sp)|].
   intros [v|p'|p']; [apply cell_scope; intro; apply B; (econstructor; [|constructor]; exact I)|apply fault_scope|apply fault_scope].
 Qed.
 
-Lemma handed_scope : forall A sc code pos t x r env (body : links -> L.prog A),
+Lemma handed_scope : forall A sc code pos t x r env (body : links -> L.prog A), valid_code code ->
   (forall ls, (linked env -> linked ls) -> respects (body ls)) ->
   respects (Text.declare_handed kernel_names kernel_layout marks sc (spanning marks code pos) t x r env body).
-Proof. intros. apply handed_names. intros ls L. apply H. exact (names_linked _ _ _ L). Qed.
+Proof. intros * Valid After. apply handed_names; [exact Valid|]. intros ls L. apply After. exact (names_linked _ _ _ L). Qed.
 
 Lemma params_names : forall A sc ps args env (body : links -> L.prog A),
   (forall ls, binds_names (map par_name ps) env ls -> respects (body ls)) ->
@@ -123,23 +126,23 @@ Lemma params_scope : forall A sc ps args env (body : links -> L.prog A),
   respects (Text.bind_params kernel_names kernel_layout marks sc ps args env body).
 Proof. intros. apply params_names. intros ls L. apply H. exact (names_linked _ _ _ L). Qed.
 
-Lemma bind_entry_names : forall A sc code ps pos args env (body : links -> L.prog A),
+Lemma bind_entry_names : forall A sc code ps pos args env (body : links -> L.prog A), valid_code code ->
   (forall ls, binds_names (map par_name ps) env ls -> respects (body ls)) ->
   respects (Text.bind_entry kernel_names kernel_layout marks sc code pos ps args env body).
 Proof.
-  intros A sc code ps. induction ps as [|p ps IH]; intros pos [|a args] env body B; cbn [Text.bind_entry].
+  intros A sc code ps. induction ps as [|p ps IH]; intros pos [|a args] env body Valid B; cbn [Text.bind_entry].
   - apply B. constructor.
   - apply fault_scope.
   - apply fault_scope.
-  - apply handed_names. intros ls L. apply IH. intros out M. apply B.
+  - apply handed_names; [exact Valid|]. intros ls L. apply IH; [exact Valid|]. intros out M. apply B.
     inversion L; subst. match goal with H : binds_names [] _ _ |- _ => inversion H; subst end.
     econstructor; [|exact M]; assumption.
 Qed.
 
-Lemma bind_entry_scope : forall A sc code ps pos args env (body : links -> L.prog A),
+Lemma bind_entry_scope : forall A sc code ps pos args env (body : links -> L.prog A), valid_code code ->
   (forall ls, (linked env -> linked ls) -> respects (body ls)) ->
   respects (Text.bind_entry kernel_names kernel_layout marks sc code pos ps args env body).
-Proof. intros. apply bind_entry_names. intros ls L. apply H. exact (names_linked _ _ _ L). Qed.
+Proof. intros * Valid After. apply bind_entry_names; [exact Valid|]. intros ls L. apply After. exact (names_linked _ _ _ L). Qed.
 
 Local Abbreviation run_stmt :=
   (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
@@ -239,10 +242,10 @@ Proof.
   - intro. apply Ret.
 Qed.
 
-Theorem function_scope : forall f code args, pieces f ->
+Theorem function_scope : forall f code args, valid_code code -> pieces f ->
   respects (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks code f args).
 Proof.
-  intros f code args P. unfold pieces in P. destruct (fn_body f) as [body|] eqn:Body.
+  intros f code args Valid P. unfold pieces in P. destruct (fn_body f) as [body|] eqn:Body.
   2: { apply defaulted_scope. exact Body. }
   destruct P as (Defaults & Block & Init).
   unfold Text.run_function. rewrite Body. destruct (kind_of _ _ _) as [kind|]; [|apply fault_scope].
@@ -250,7 +253,7 @@ Proof.
   assert (Run : forall env args, linked env -> respects (complete_args (scope_of f) f args (fun rs =>
       Text.bind_entry kernel_names kernel_layout marks (scope_of f) code 0 (fn_params f) rs env
         (Text.body_in kernel_names kernel_global kernel_layout kernel_tables marks (scope_of f) kind body)))).
-  { intros env rs E. apply complete_scope; [exact Defaults|]. intros. apply bind_entry_scope.
+  { intros env rs E. apply complete_scope; [exact Defaults|]. intros. apply bind_entry_scope; [exact Valid|].
     intros ls L. apply body_scope; [exact Block|exact (L E)]. }
   destruct (_ || _); [apply Run; apply linked_empty|].
   destruct (String.eqb (fn_name f) _).
@@ -272,11 +275,11 @@ Definition lambda_checked (x : config) :=
       applying (Lambda self sc kind ps body env) (block_scope sc body)
   | _ => True
   end.
-Theorem source_checked : functions_checked -> forall x, lambda_checked x -> source_body x.
+Theorem source_checked : client_only = false -> functions_checked -> forall x, lambda_checked x -> source_body x.
 Proof.
-  intros Fs [c K s| |] Lamb; try exact I. destruct c; try exact I.
+  intros Out Fs [c K s| |] Lamb; try exact I. destruct c; try exact I.
   - cbn [source_body]. intros f _ _ Look.
-    apply (function_scope _ _ _ (Fs _ _ Look)). intro. exact I.
+    apply (function_scope _ _ _ (fun E => False_rect _ (diff_true_false (eq_trans (eq_sym E) Out))) (Fs _ _ Look)). intro. exact I.
   - destruct f. cbn [source_body]. cbn [lambda_checked] in Lamb.
     apply lambda_scope; [exact (applying_rest _ _ Lamb)| |intro; exact I].
     intro On. unfold applying in Lamb. rewrite On in Lamb. exact (proj1 Lamb).
@@ -290,5 +293,5 @@ Definition use_sites := forall i G d, owed i -> NativeUnrKernelMembers.fit (envi
 Theorem after_bindings : functions_checked -> use_sites -> reserve_origin -> m7 host.
 Proof.
   intros Fs Uses. apply after_library. intros i G d Ow Fit Le.
-  destruct (Uses i G d Ow Fit Le) as [L P]. exact (conj (source_checked Fs _ L) P).
+  destruct (Uses i G d Ow Fit Le) as [L P]. exact (conj (source_checked eq_refl Fs _ L) P).
 Qed.

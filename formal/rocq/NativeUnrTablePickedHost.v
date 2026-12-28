@@ -292,12 +292,14 @@ Qed.
 (* Choose the course of the body before suspending it on the caller's
    stack. This keeps the actual sequence of unused picks, including on
    exception, and restores accounts for every held FrameBuffer. *)
-Lemma invocation_course : forall i pi j args s P t r,
+Lemma invocation_body : forall i pi j args s P t r,
   reports (replying (environment i) pi) (Invoke j args) s P t r ->
   forall sigma k K,
   let start := (sigma,Running (Invoke j args k) K s) in
   exists fs tau, fs <> [] /\ P (requests (Action Control :: fs)) /\
     through_call i start pi (Action Control :: fs) (tau, ends k K t r) /\
+    host_course i pi (sigma,Running (run_entry j args) [] s) fs
+      (tau,Stopped (NativeUnrTableStack.returned t r)) /\
     forall own G, led i G start -> accounts own G -> exists H, led i H (tau, ends k K t r) /\ accounts own H.
 Proof.
   intros i pi j args s P t r Body sigma k K start.
@@ -316,11 +318,25 @@ Proof.
     + eapply keep_course.
       * eapply NativeUnrAdaptive.Go; [exact First|exact Moves].
       * intros [Bad|Bad]; destruct r; discriminate.
-    + intros own G Before Prior. unfold accounts in Prior |- *.
+    + split; [exact C|]. intros own G Before Prior. unfold accounts in Prior |- *.
       pose proof (NativeUnrBufferJoin.LedNext _ _ _ (pi (count start)) _ _ Before First) as Entered.
       assert (Cover : covered own (ghosted G (snd start)) 1).
       { apply (covered_after _ _ 0); [unfold ghosted, start; cbn [snd]; rewrite invoke_grants; apply incl_refl|exact Prior]. }
       destruct (Keep own _ Entered Cover) as (H & After & Free). exists H. exact (conj After Free).
+Qed.
+
+Lemma invocation_course : forall i pi j args s P t r,
+  reports (replying (environment i) pi) (Invoke j args) s P t r ->
+  forall sigma k K,
+  let start := (sigma,Running (Invoke j args k) K s) in
+  exists fs tau, fs <> [] /\ P (requests (Action Control :: fs)) /\
+    through_call i start pi (Action Control :: fs) (tau, ends k K t r) /\
+    forall own G, led i G start -> accounts own G -> exists H, led i H (tau, ends k K t r) /\ accounts own H.
+Proof.
+  intros * Run sigma k K.
+  destruct (invocation_body _ _ _ _ _ _ _ _ Run sigma k K)
+    as (es & tau & More & Paid & Path & _ & Restore).
+  exists es,tau. exact (conj More (conj Paid (conj Path Restore))).
 Qed.
 
 Lemma separate_map : forall own M c T rows g p, NativeUnrBufferTags.tagged own M ->

@@ -22,7 +22,7 @@ From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
 From CppL Require Import NativeUnrTableSubtractResult NativeUnrTableSubtractText NativeUnrTableRangeSteps NativeUnrTableBuildEmpty.
 From CppL Require NativeUnrTablePathRepeat NativeKernelSubtractDiagnostic.
 From CppL Require Linear Normalize NativeKernelLinearTranslation NativeKernelCheckRefinement NativeKernelLinearConstraints NativeUnrTablePathRecurse NativeUnrBufferFuel.
-From CppL Require Import NativeUnrTableRegistrationInput.
+From CppL Require Import NativeUnrTableRegistrationInput NativeUnrTableClientCalls.
 Import BodySteps NativeUnrRun.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -206,6 +206,8 @@ Lemma normal_response : forall i u sigma own h a term ty n K M c ds limits G r S
     let target := (tau,ends k K (State M f) result) in
     let final := response_point (actual i) tau own held k K result 0 in
     through_call i origin (table_reply i u) es target /\ client_at i final target /\
+    (owed i -> fit (environment i) -> u = turn (actual i) ->
+      physical_path (at_host i sigma own h cmd K) es final) /\
     c <= f /\ charged (actual i) result (requests es) /\
     match result with
     | Normal v => normal_reply ds limits x v
@@ -224,14 +226,18 @@ Proof.
   all: destruct Post as (Eq & Later & Good); change (N = M) in Eq; subst N.
   - pose proof (evaluated_report E 438 [RLoc (at_cell a);RLoc term] depth (State M c)
        (State M f) (Normal v) (Stop depth (le_n depth))) as Report.
-    destruct (project_call i pi sigma own h 438 _ k K M c _ a _ _ M f _
-       At Obj Same Later Report) as (es & tau & cl & Cost & Run & Back).
+    destruct (project_local i pi sigma own h 438 _ k K M c _ a _ _ M f _
+       At Obj Same Later (conj eq_refl eq_refl) (normal_entry a term) Report)
+      as (es & tau & cl & Cost & Run & Back & Moves).
     exists es,tau,f,(Normal v),(replaced a cl f h).
-    exact (conj Run (conj Back (conj Later (conj Cost Good)))).
+    split; [exact Run|]. split; [exact Back|]. split; [|exact (conj Later (conj Cost Good))].
+    intros Ow Ready ->. apply physical_client, Moves; [exact Ow|exact Ready|reflexivity].
   - pose proof (evaluated_report E 438 [RLoc (at_cell a);RLoc term] depth (State M c)
        (State M f) (Thrown e) (Stop depth (le_n depth))) as Report.
-    destruct (project_call i pi sigma own h 438 _ k K M c _ a _ _ M f _
-       At Obj Same Later Report) as (es & tau & cl & Cost & Run & Back).
+    destruct (project_local i pi sigma own h 438 _ k K M c _ a _ _ M f _
+       At Obj Same Later (conj eq_refl eq_refl) (normal_entry a term) Report)
+      as (es & tau & cl & Cost & Run & Back & Moves).
     exists es,tau,f,(Thrown e),(replaced a cl f h).
-    exact (conj Run (conj Back (conj Later (conj Cost Good)))).
+    split; [exact Run|]. split; [exact Back|]. split; [|exact (conj Later (conj Cost Good))].
+    intros Ow Ready ->. apply physical_client, Moves; [exact Ow|exact Ready|reflexivity].
 Qed.

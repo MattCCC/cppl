@@ -273,6 +273,8 @@ Theorem value_lookup : forall i u sigma own h k K M n a term ty ds limits G r St
         let p := response_point (actual i) tau own returned resume F prior 0 in
         through_call i target (table_reply i u) es src /\
         through_call i origin (table_reply i u) (pre ++ es) src /\ client_at i p src /\
+        (owed i -> fit (environment i) -> u = turn (actual i) ->
+          physical_path start (events ++ es) p) /\
         S (S n) <= f /\ charged (actual i) prior (requests es) /\
         ((exists cost e answer, value_exited i u origin (pre ++ es) p tau own M n k K cost e answer) \/
          (exists v, prior = Normal (RVal (norm_value v)) /\ NativeKernelTrees.term_fits v /\
@@ -289,9 +291,9 @@ Proof.
   split; [exact Take|]. split; [exact Walk|]. split; [exact Free|]. split; [exact Empty|].
   split; [exact Run|]. split; [exact Linked|].
   destruct r as [|r]; [exact After|].
-  destruct After as (es & tau & f & prior & returned & Called & Combined & End & Later & Charge & Done).
+  destruct After as (es & tau & f & prior & returned & Called & Combined & End & Physical & Later & Charge & Done).
   exists es,tau,f,prior,returned.
-  split; [exact Called|]. split; [exact Combined|]. split; [exact End|].
+  split; [exact Called|]. split; [exact Combined|]. split; [exact End|]. split; [exact Physical|].
   split; [exact Later|]. split; [exact Charge|].
   unfold after_normal in Done. cbv zeta in Done.
   destruct prior as [value|err].

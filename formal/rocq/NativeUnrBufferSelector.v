@@ -81,6 +81,7 @@ Proof.
 Qed.
 Section Stage.
 Context {review : traversal} {watch:monitor}.
+Hypothesis InScope : valid_scope under_scope.
 Lemma exact_entry : forall code args,
   (forall c l a p k d b, respects (at_body (names c l a p k d b))) ->
   respects (under_run code args).
@@ -120,8 +121,8 @@ Proof.
   intros s tail env k Tests Names Rest. apply andb_prop in Tests as [Ok Form].
   apply andb_prop in Ok as [Locals Checked].
   assert (Go : executes under_scope (stmt_binders s) s).
-  { apply statements_scope. intros x t n types InScope Class.
-    pose proof (proj1 (forallb_forall _ _) Locals (x,t) InScope) as L.
+  { apply statements_scope; [exact InScope|]. intros x t n types Here Class.
+    pose proof (proj1 (forallb_forall _ _) Locals (x,t) Here) as L.
     cbn [snd] in L. rewrite Class in L. discriminate. }
   destruct s; try discriminate Form.
   exact (Go (incl_refl _) Checked source_kind None env (fun _ => run env tail k) Names (fun _ _ => Rest)).
@@ -163,7 +164,7 @@ Lemma plain_return : forall s env, plain s = true -> linked env ->
   respects (run env s (fun _ => L.done CNext)).
 Proof.
   intros s env Pass Linked. apply andb_prop in Pass as [Local Good].
-  exact (closure_program review under_scope s Local Good source_kind env Linked).
+  exact (closure_program review under_scope s InScope Local Good source_kind env Linked).
 Qed.
 Lemma branch_scope : forall env p, test_names env p -> linked env ->
   first_tests = true -> plain after_guard = true ->
@@ -271,6 +272,7 @@ End Reads.
 
 Section Reject.
 Context {review : traversal} {watch:monitor}.
+Hypothesis InScope : valid_scope under_scope.
 Lemma reject_closed : forall c l h g e z d a test K ret, numbers (snd test) = true ->
   (forall x, scoped K closed (ret x)) ->
   scoped K closed (reject_branch c l h g e z d a test ret).
@@ -279,7 +281,7 @@ Proof.
   assert (Names : linked (site c l h g e z d a)).
   { unfold site, arithmetic_names, bound_pointer, names.
     repeat (apply linked_cons; [|exact I]). apply linked_empty. }
-  apply (@NativeUnrBufferExpressions.eval_scope review watch _ Pass under_scope _ Names).
+  apply (@NativeUnrBufferExpressions.eval_scope review watch _ Pass under_scope _ InScope Names).
   intros r. apply (@into_scope review watch). intros. apply Finish.
 Qed.
 End Reject.
@@ -305,11 +307,11 @@ Lemma finish_reserve : forall K a c l h g e z d ret u,
       (site c l h g e z d (at_cell u)) (at_cell a) onward ret (RVal VUnit)).
 Proof.
   intros * Done. unfold NativeUnrBufferFactSource.following, onward.
-  destruct first_part as [_ [_ [_ [_ After]]]]. apply (@plain_return view observe after_reserve _ After).
+  destruct first_part as [_ [_ [_ [_ After]]]]. apply (@plain_return view observe ltac:(discriminate 1) after_reserve _ After).
   - unfold with_facts, site, arithmetic_names, bound_pointer, names.
     repeat (apply linked_cons; [|exact I]). apply linked_empty.
   - intros x. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
-    exact (@NativeUnrBufferDecl.cleanup view observe (at_cell a) (Noexcept :: Automatic a :: K)
+    exact (@NativeUnrBufferDecl.cleanup view observe eq_refl (at_cell a) (Noexcept :: Automatic a :: K)
       (fun _ => Leave (Leave (ret x))) (or_intror (or_introl eq_refl)) (fun _ => Done x)).
 Qed.
 
@@ -319,7 +321,7 @@ Lemma declaration_ready : forall K a q c l h g e z d ret,
 Proof.
   intros * Done. unfold measure. rewrite opening_shape. right. intros last b.
   split; [reflexivity|]. split; [eexists; reflexivity|]. split; [exact I|]. split.
-  - intros ex. exact (@NativeUnrBufferDecl.cleanup view observe (at_cell b)
+  - intros ex. exact (@NativeUnrBufferDecl.cleanup view observe eq_refl (at_cell b)
       (Unwinding ex :: Automatic b :: K) (fun _ => Cleaned) (or_intror (or_introl eq_refl)) (fun _ => I)).
   - set (ls := with_facts (site c l h g e z d (at_cell a)) (at_cell b)).
     rewrite (reserve_eval ls (RVec element) (at_cell b) _ eq_refl),
@@ -351,8 +353,8 @@ Proof.
   - intros k Test. right. intros last n. apply ptr_code. exact (Test n).
   - intros k Test. right. intros last M. apply ptr_code. exact (Test M).
   - intros M k Test. right. intros last. apply ptr_code. exact Test.
-  - left. apply reject_closed; [exact F|intros []; apply Done].
-  - left. apply reject_closed; [exact S|intros []; apply Done].
+  - left. apply reject_closed; [discriminate 1|exact F|intros []; apply Done].
+  - left. apply reject_closed; [discriminate 1|exact S|intros []; apply Done].
   - apply declaration_ready. intros []; apply Done.
 Qed.
 Lemma certified_node : forall c l h g e z d, certified e ->
@@ -374,8 +376,8 @@ Lemma checked_other : forall j f code args,
   kernel_function j = Some f -> j <> 321%positive ->
   respects (Text.run_function kernel_names kernel_global kernel_layout kernel_tables marks code f args).
 Proof.
-  intros j f code args Lookup Other. apply function_scope.
-  apply (@NativeUnrBufferExpressions.pieces_from_body view observe j f Lookup).
+  intros j f code args Lookup Other. apply function_scope; [discriminate 1|].
+  apply (@NativeUnrBufferExpressions.pieces_from_body view observe j f Lookup); [discriminate 1|].
   intros s. apply (@body_in_scope view observe j f s Lookup).
   apply negb_true_iff, Pos.eqb_neq. exact Other.
 Qed.
@@ -406,7 +408,7 @@ Proof.
     change (unmarked_locals body && instructions body = true) in Test.
     apply andb_prop in Test as [Plain Pass].
     apply (@lambda_scope view observe).
-    + exact (closure_program view sc body Plain Pass).
+    + exact (closure_program view sc body ltac:(discriminate 1) Plain Pass).
     + intros _. exact A.
     + intro. exact I.
 Qed.
@@ -612,7 +614,7 @@ Proof.
   - assert (Under : kernel_function 321 = Some under_tree) by (vm_compute; reflexivity).
     rewrite Under in Lookup. injection Lookup as <-.
     destruct (first_part (fun _ => True) addr) as [Tests [After _]].
-    exact (@choose_proof unrestricted scan code args Tests After choose_node).
+    exact (@choose_proof unrestricted scan ltac:(discriminate 1) code args Tests After choose_node).
   - exact (checked_other (fun _ => True) addr j f code args Lookup Other).
 Qed.
 Lemma scoped_call : forall j args k K s,
@@ -755,7 +757,7 @@ Lemma body_certified : forall c l h g e z d,
 Proof.
   intros * Cert.
   destruct (first_part (proof_parameter i target) addr) as [Tests [After _]].
-  refine (@branch_scope focus review_slot _ e (selection_names c l h g e z d)
+  refine (@branch_scope focus review_slot ltac:(discriminate 1) _ e (selection_names c l h g e z d)
     _ Tests After (certified_node _ _ _ _ _ _ _ _ _ Cert)).
   unfold names. repeat (apply linked_cons; [|exact I]). apply linked_empty.
 Qed.

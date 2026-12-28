@@ -55,7 +55,7 @@ Proof. unfold checked_parts, plain, focus. destruct guard; vm_compute; repeat sp
 
 Lemma plain_text : forall s, plain s = true -> executes check_scope (stmt_binders s) s.
 Proof.
-  intros s Test. apply andb_prop in Test as [Local _]. apply statements_scope.
+  intros s Test. apply andb_prop in Test as [Local _]. apply statements_scope; [discriminate 1|].
   intros x t n types InScope Class.
   pose proof (proj1 (forallb_forall _ _) Local (x,t) InScope) as L.
   cbn [snd] in L. rewrite Class in L. discriminate.
@@ -82,11 +82,11 @@ Lemma public_operand : forall env p es, List.length es = 7 -> nth_error es 4 = S
   respects (evaluated check_scope env (ECall (EFunction 321) es)).
 Proof.
   intros * Size Fifth Test Names Bound ProofAt K k Ret.
-  pose proof (at_env check_scope env _ Names (list_scope_checked _ Test)) as Values.
+  pose proof (@at_env focus record check_scope env _ ltac:(discriminate 1) Names (list_scope_checked _ Test)) as Values.
   unfold evaluated. cbn [Text.eval].
   apply (source_unit_position _ _ _ _ _ (scoped K closed) 4 public _ _ _ _ _ _
     I (fun _ H => H) (fun _ H => H)).
-  - intros j r h Next. exact (passing_scope _ _ _ _ K h Next).
+  - intros j r h Next. refine (passing_scope _ _ _ _ _ K h Next). first [exact I|intro; discriminate].
   - intro Full. rewrite (kept_roles _ _ _ _ Full).
     exact (proof_kept _ es _ Size Fifth (fun _ E => ltac:(discriminate E))).
   - intros e Here h Next. exact (proj1 (Forall_forall _ _) Values e Here _ h Next).
@@ -109,7 +109,7 @@ Proof.
   apply bind_scope.
   - cbn [Text.init_value]. apply bind_scope; [|apply into_scope].
     exact (public_operand env p actuals eq_refl eq_refl Args Names Bound ProofAt).
-  - intro v. apply plain_object. intro a. apply test_scope; [exact Test|apply linked_cons; [exact Names|exact I]|].
+  - intro v. apply plain_object. intro a. apply test_scope; [discriminate 1|exact Test|apply linked_cons; [exact Names|exact I]|].
     intros ls [|] L; [apply plain_run; [exact Reject|exact L]|apply done_scope].
 Qed.
 

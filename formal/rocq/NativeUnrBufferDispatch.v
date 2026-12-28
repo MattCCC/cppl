@@ -20,11 +20,62 @@ Local Abbreviation marks := NativeUnrRun.kernel_marks.
 Section Inspection.
 Context {review : traversal} {watch : monitor}.
 
-Lemma table_number : forall u forms i, table_entry marks u forms = Some i -> call_number i = true.
+(* A scope with no marked name also has no conversion digit. This
+   treats the source and the prepared parameter units together. *)
+Lemma none_listed : forall A (eqb : A -> A -> bool) sc v (xs : list (scope * A)),
+  existsb (fun row => scope_eqb sc (fst row)) xs = false -> listed eqb sc v xs = false.
 Proof.
-  intros u forms i Look. pose proof (table_entry_found _ _ _ _ Look) as At.
+  intros A eqb sc v xs. induction xs as [|[s x] xs Tail]; [reflexivity|].
+  cbn [existsb fst listed]. intro NoneHere. apply orb_false_iff in NoneHere as [Now Later].
+  rewrite Now. destruct (eqb v x); exact (Tail Later).
+Qed.
+
+Lemma no_dispatch : forall sc, plain_scope sc = true ->
+  (forall env a, Text.object_class marks sc env a = None) /\
+  (forall e, table_here marks sc e = false) /\ (forall e, iterator_here marks sc e = false) /\
+  (forall x, given_here marks sc x = false).
+Proof.
+  intros sc Plain. unfold plain_scope in Plain. apply negb_true_iff in Plain.
+  apply orb_false_iff in Plain as [Plain Given]. apply orb_false_iff in Plain as [Plain Iter].
+  apply orb_false_iff in Plain as [Objects Tabs].
+  split.
+  - intros env a. destruct a; try reflexivity. cbn [Text.object_class].
+    destruct (assoc _ _) as [[| | | |]|]; try reflexivity.
+    all: unfold declared_class; revert Objects; generalize (mk_objects marks); intros objects;
+      induction objects as [|[[s0 x] c] rest Tail]; [reflexivity|];
+      cbn [existsb fst declared_in]; intro Absent; apply orb_false_iff in Absent as [Gone Later];
+      rewrite Gone, andb_false_r; exact (Tail Later).
+  - split; [intro e; unfold table_here; destruct (path_of e); [apply none_listed; exact Tabs|reflexivity]|].
+    split; [intro e; destruct e; try reflexivity; match goal with |- iterator_here _ _ (EId _ ?ts) = _ => destruct ts end; [apply none_listed; exact Iter|reflexivity]|].
+    intro. apply none_listed. exact Given.
+Qed.
+
+Lemma plain_code : forall sc env i es, valid_scope sc -> valid_code (Text.handed marks sc env i es).
+Proof.
+  intros sc env i es Scope Client. pose proof (proj1 (no_dispatch sc (Scope Client)) env) as Names.
+  unfold Text.handed. generalize (spans_of marks i). generalize (filter (fun a => negb (Text.drops_self env a)) es).
+  intros xs. induction xs as [|a xs IH]; intros [|b bs]; try reflexivity.
+  cbn [encode]. rewrite Names. destruct b; cbn [encode]; rewrite IH, N.mul_0_r; reflexivity.
+Qed.
+
+Lemma plain_units : forall sc env i es, valid_scope sc ->
+  valid_units (Text.conversion_code marks sc env i es).
+Proof.
+  intros * Scope. unfold Text.conversion_code. destruct (existsb _ _); [apply plain_code; exact Scope|exact I].
+Qed.
+
+Lemma method_name : forall sc env a c, valid_scope sc ->
+  Text.object_class marks sc env a = Some c -> client_only = false.
+Proof.
+  intros * Scope Selected. destruct client_only eqn:Client; [|reflexivity].
+  rewrite (proj1 (no_dispatch _ (Scope Client))) in Selected. discriminate.
+Qed.
+
+Lemma table_number : forall u forms i, client_only = false -> table_entry marks u forms = Some i -> call_number i = true.
+Proof.
+  intros u forms i Client Look. pose proof (table_entry_found _ _ _ _ Look) as At.
   assert (Test : forallb (fun x => call_number (fst x)) (tb_members (mk_tables marks)) = true)
-    by (vm_compute; reflexivity).
+    by (unfold call_number, included; rewrite Client; vm_compute; reflexivity).
   unfold table_at in At. revert Test At. generalize (tb_members (mk_tables marks)) as ms.
   intros ms Test At. destruct (table_lookup i ms) as [m|] eqn:Found; [|discriminate At].
   exact (proj1 (forallb_forall _ _) Test (i,m) (lookup_in _ _ _ _ Found)).
@@ -44,9 +95,9 @@ Proof.
   rewrite D. destruct r; try contradiction; reflexivity.
 Qed.
 
-Lemma marked_included : forall j mk, mark_at marks j = Some mk -> included j = true.
+Lemma marked_included : forall j mk, client_only = false -> mark_at marks j = Some mk -> included j = true.
 Proof.
-  intros j mk H. apply marked_in in H. unfold mark_table in H. cbn [In] in H.
+  intros j mk Client H. unfold included. rewrite Client. apply marked_in in H. unfold mark_table in H. cbn [In] in H.
   repeat (destruct H as [H|H]; [injection H as <- <-; reflexivity|]). contradiction.
 Qed.
 
@@ -58,10 +109,12 @@ Proof.
   rewrite N.mul_comm, N.Div0.mod_add. destruct (Npos i mod Npos (mk_limit marks))%N; reflexivity.
 Qed.
 
-Lemma variant_number : forall i code, call_number i = true ->
+Lemma variant_number : forall i code, valid_code code -> call_number i = true ->
   call_number (variant (mk_limit marks) i code) = true.
 Proof.
-  intros i [|c] H; [exact H|].
+  intros i [|c] Valid H; [exact H|].
+  assert (Out : client_only = false).
+  { unfold valid_code in Valid. destruct client_only; [specialize (Valid eq_refl); discriminate|reflexivity]. }
   assert (N : mark_at marks (variant (mk_limit marks) i (Npos c)) = None)
     by (exact (variant_unmarked marked_classes kernel_functions i c)).
   unfold call_number in H |- *. apply andb_prop in H as [_ Included].
@@ -74,14 +127,15 @@ Proof.
   { intro Eq. rewrite Eq in N.
     assert (SomeMark : mark_at marks 95 <> None) by (vm_compute; discriminate).
     exact (SomeMark N). }
-  rewrite (proj2 (Pos.eqb_neq _ _) D), (proj2 (Pos.eqb_neq _ _) R). unfold included. rewrite entry_variant_number. exact Included.
+  rewrite (proj2 (Pos.eqb_neq _ _) D), (proj2 (Pos.eqb_neq _ _) R). unfold included in Included |- *. rewrite Out in Included |- *. rewrite entry_variant_number. exact Included.
 Qed.
 
-Lemma table_call_scope : forall here u r args library, respects library ->
+Lemma table_call_scope : forall here u r args library, (client_only = true -> here = false) -> respects library ->
   respects (Text.table_call marks here u r args library).
 Proof.
-  intros [|] u r args library H; [|exact H]. unfold Text.table_call.
-  destruct (table_entry _ _ _) eqn:E; [apply ordinary_call; exact (table_number _ _ _ E)|exact H].
+  intros [|] u r args library Scope H; [|exact H]. unfold Text.table_call.
+  assert (Out : client_only = false) by (destruct client_only; [specialize (Scope eq_refl); discriminate|reflexivity]).
+  destruct (table_entry _ _ _) eqn:E; [apply ordinary_call; exact (table_number _ _ _ Out E)|exact H].
 Qed.
 
 Lemma any_method_scope : forall la m r args, respects (L.call_method la m r args).
@@ -103,24 +157,24 @@ Proof.
   destruct (assoc _ _); [apply any_method_scope|apply fault_scope].
 Qed.
 
-Lemma selected_use : forall la c m r args,
+Lemma selected_use : forall la c m r args, client_only = false ->
   (tracing = true -> m <> "reserve") ->
   (inspect_code = true -> m = "push_back" -> push_args (r :: args)) ->
   respects (Text.marked_method la kernel_tables marks c m r args).
 Proof.
-  intros la c m r args No H. unfold Text.marked_method. destruct (chosen _ _ _ _) eqn:E; [|apply library_scope].
+  intros la c m r args Client No H. unfold Text.marked_method. destruct (chosen _ _ _ _) eqn:E; [|apply library_scope].
   apply guarded_use; [refine (chosen_number _ _ _ _ _ _ E); discriminate| | |].
-  { destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _). exact (marked_included _ _ Mark). }
+  { destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _). exact (marked_included _ _ Client Mark). }
   all: destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _ & Role).
   2: { unfold pushing. rewrite Mark, Role. intros On P. apply H; [exact On|apply String.eqb_eq; exact P]. }
   intros T Eq. subst. rewrite reserve_marked in Mark. injection Mark as <-. apply (No T). cbn [reserve_mark mark_role] in Role. now injection Role.
 Qed.
 
-Lemma selected_index_scope : forall la c r i, respects (Text.marked_index la kernel_tables marks c r i).
+Lemma selected_index_scope : forall la c r i, client_only = false -> respects (Text.marked_index la kernel_tables marks c r i).
 Proof.
-  intros. unfold Text.marked_index. destruct (chosen _ _ _ _) eqn:E; [|apply index_scope].
+  intros la c r i Client. unfold Text.marked_index. destruct (chosen _ _ _ _) eqn:E; [|apply index_scope].
   apply guarded_use; [refine (chosen_number _ _ _ _ _ _ E); discriminate| | |].
-  { destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _). exact (marked_included _ _ Mark). }
+  { destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _). exact (marked_included _ _ Client Mark). }
   all: destruct (chosen_found _ _ _ _ _ E) as (mk & Mark & _ & Role).
   2: { unfold pushing. rewrite Mark, Role. intros _. discriminate. }
   intros _ Eq. subst. rewrite reserve_marked in Mark. injection Mark as <-. discriminate.
@@ -206,10 +260,10 @@ Qed.
 Definition instance_ok (e : expr) :=
   match e with ELambda _ _ _ body => checked_text body = true | _ => True end.
 
-Lemma visit_scope : forall sc env es r, linked env -> Forall instance_ok es ->
+Lemma visit_scope : forall sc env es r, valid_scope sc -> linked env -> Forall instance_ok es ->
   respects (Text.visit_instances (map (Text.instance kernel_names sc env) es) r).
 Proof.
-  intros sc env es r Env Test. unfold Text.visit_instances. apply located_scope. intro.
+  intros sc env es r Scope Env Test. unfold Text.visit_instances. apply located_scope. intro.
   apply bind_scope; [apply load_scope|]. intro v. destruct v; try apply fault_scope.
   rewrite nth_error_map. destruct (nth_error _ _) as [e|] eqn:At; [|apply fault_scope].
   apply bind_scope; [intros ? ? R g; apply R|]. intro.
@@ -243,14 +297,14 @@ Qed.
 
 End Inspection.
 
-Lemma selected_checked : forall {review : traversal} la c m r args,
+Lemma selected_checked : forall {review : traversal} la c m r args, client_only = false ->
   (inspect_code = true -> m = "push_back" -> push_args (r :: args)) ->
   respects (Text.marked_method la kernel_tables marks c m r args).
 Proof.
-  intros rev la c m r args. apply selected_use. unfold tracing.
+  intros rev la c m r args Client. apply selected_use; [exact Client|]. unfold tracing.
   cbn [records record_sizes unobserved]. rewrite andb_false_r. discriminate.
 Qed.
 
 Lemma selected_scope : forall la c m r args,
   respects (Text.marked_method la kernel_tables marks c m r args).
-Proof. intros. apply selected_checked. discriminate. Qed.
+Proof. intros. apply selected_checked; [reflexivity|discriminate]. Qed.

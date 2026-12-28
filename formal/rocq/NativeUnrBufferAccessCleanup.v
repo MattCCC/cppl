@@ -147,7 +147,7 @@ Lemma held_cleanup_scope : forall b K c,
   scoped_at (Automatic b::K) closed (L.quiet (release 88 (at_cell b)) (fun _ => c)).
 Proof.
   intros * Tail. split; [exact I|]. split; [exact I|].
-  apply cleanup; [now right; left|intro; exact Tail].
+  apply cleanup; [reflexivity|now right; left|intro; exact Tail].
 Qed.
 
 Lemma marked_object : forall B cl (body : place -> L.prog B) Q,

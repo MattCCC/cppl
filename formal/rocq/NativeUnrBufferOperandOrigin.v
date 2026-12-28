@@ -109,11 +109,11 @@ Proof.
   - assert (Under : kernel_function 321 = Some Selection.under_tree) by (vm_compute; reflexivity).
     rewrite Under in Found. injection Found as <-. unfold entry_view. destruct trace.
     + exact (at_entry seen public code args (Start eq_refl eq_refl)).
-    + apply function_scope.
-      apply (@pieces_from_body (TraceArguments seen public) entry_watch 321 Selection.under_tree Under).
-      intros s Body. refine (@body_with_test (TraceArguments seen public) entry_watch 321 _ s Under _ Body).
+    + apply function_scope; [discriminate 1|].
+      apply (@pieces_from_body (TraceArguments seen public) entry_watch 321 Selection.under_tree Under); [discriminate 1|].
+      intros s Body. refine (@body_with_test (TraceArguments seen public) entry_watch 321 _ s Under ltac:(discriminate 1) _ Body).
       vm_compute. reflexivity.
-  - apply function_scope. apply (@pieces_from_body entry_view entry_watch j f Found).
+  - apply function_scope; [discriminate 1|]. apply (@pieces_from_body entry_view entry_watch j f Found); [discriminate 1|].
     intros s Body. refine (@body_in_scope entry_view entry_watch j f s Found _ Body).
     unfold body_selected, entry_view, outside_check.
     rewrite (proj2 (Pos.eqb_neq _ _) Other), (proj2 (Pos.eqb_neq _ _) Else). reflexivity.
@@ -133,7 +133,7 @@ Proof.
     change (unmarked_locals body && instructions body = true) in Test.
     apply andb_prop in Test as [Plain Pass].
     apply (@lambda_scope entry_view entry_watch).
-    + exact (closure_program entry_view sc body Plain Pass).
+    + exact (closure_program entry_view sc body ltac:(discriminate 1) Plain Pass).
     + intros _. exact A.
     + intro. exact I.
 Qed.

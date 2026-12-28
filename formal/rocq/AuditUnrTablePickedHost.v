@@ -14,6 +14,7 @@ Print Assumptions NativeUnrTablePickedHost.emitted_safe
   NativeUnrTablePickedHost.covered_after
   NativeUnrTablePickedHost.invoke_grants
   NativeUnrTablePickedHost.suspend_course
+  NativeUnrTablePickedHost.invocation_body
   NativeUnrTablePickedHost.invocation_course
   NativeUnrTablePickedHost.separate_map
   NativeUnrTablePickedHost.division_tags

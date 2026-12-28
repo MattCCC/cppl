@@ -70,7 +70,7 @@ Proof.
   intro r. unfold Text.arrow. apply bind_scope; [apply read_scope|].
   intros v. destruct v; try solve [apply bind_scope; [apply pointee_scope|intro; apply done_scope]].
   destruct (for_class _ _) eqn:Look; [|apply fault_scope].
-  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
+  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; destruct review; vm_compute; reflexivity|].
   intro. apply bind_scope; [apply pointee_scope|intro; apply done_scope].
 Qed.
 

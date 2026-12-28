@@ -148,13 +148,34 @@ Definition step_client i sigma own h ret K (r : ending control) : NativeUnrBuffe
   | Thrown e => (actual i,(sigma,NativeUnrBufferHost.PUnwound e K own h))
   end.
 
-Definition result_ready i u sigma own K a M k cq gq ret origin initial :=
+Definition result_for (post : list (nat * Z) -> ending control -> Prop) i u sigma own K a M k cq gq ret origin initial :=
   exists es events h f full t keys g rs r,
     let target := (sigma,step_finish ret K (State (working a M g rs k) f) r) in
     natural_table T_terms full cq gq t keys /\ rows t = enc_terms rs /\ rows_fit rs /\
-    step_result r /\ charged (actual i) r (requests es) /\
+    post rs r /\ charged (actual i) r (requests es) /\
     physical_path initial events (step_client i sigma own h ret K r) /\ requests events = requests es /\
     through_call i origin (table_reply i u) es target /\ client_at i (step_client i sigma own h ret K r) target.
+
+Definition result_ready := result_for (fun _ => step_result).
+
+Definition rows_on_next (P : list (nat * Z) -> Prop) rs r :=
+  step_result r /\ (r = Normal CNext -> P rs).
+
+Lemma result_weaken : forall (P Q : list (nat * Z) -> ending control -> Prop)
+    i u sigma own K a M k cq gq ret origin initial,
+  (forall rs r, P rs r -> Q rs r) ->
+  result_for P i u sigma own K a M k cq gq ret origin initial ->
+  result_for Q i u sigma own K a M k cq gq ret origin initial.
+Proof.
+  intros * Step (es & events & h & f & full & t & keys & g & rs & r & Table & Rows & Fit & Post & After).
+  exists es,events,h,f,full,t,keys,g,rs,r.
+  exact (conj Table (conj Rows (conj Fit (conj (Step _ _ Post) After)))).
+Qed.
+
+Lemma result_plain : forall P i u sigma own K a M k cq gq ret origin initial,
+  result_for (rows_on_next P) i u sigma own K a M k cq gq ret origin initial ->
+  result_ready i u sigma own K a M k cq gq ret origin initial.
+Proof. intros *. apply result_weaken. intros * OK. exact (proj1 OK). Qed.
 
 Lemma paid_tail : forall (X : Type) (E : platform) (r : ending X) es fs,
   charged E r (requests fs) -> charged E r (requests (es ++ fs)).

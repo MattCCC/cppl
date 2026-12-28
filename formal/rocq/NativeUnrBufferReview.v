@@ -108,7 +108,8 @@ Qed.
 Inductive traversal := Inspect (r : inspection) | WithoutCheck | SelectProof (allowed_proof : place -> Prop)
   | TraceAt (seen : config -> Prop) (public : rv -> Prop) (guard : requirement)
   | TraceExchange (home : nat -> Prop)
-  | TraceUpdates (writable : nat -> Prop) (local_check : stmt -> bool).
+  | TraceUpdates (writable : nat -> Prop) (local_check : stmt -> bool)
+  | ClientRegion.
 Definition TraceArguments seen public := TraceAt seen public None.
 Definition WithoutPairs := SelectProof (fun _ => True).
 Existing Class traversal.
@@ -116,15 +117,38 @@ Coercion Inspect : inspection >-> traversal.
 #[global] Instance usual {r : inspection} : traversal | 100 := Inspect r.
 
 Definition inspect_code {review : traversal} :=
-  match review with Inspect r => @inspect_bodies r | WithoutCheck | SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ => true end.
+  match review with Inspect r => @inspect_bodies r | WithoutCheck | ClientRegion | SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ => true end.
 Definition all_entries {review : traversal} :=
-  match review with Inspect _ | SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ => true | WithoutCheck => false end.
+  match review with Inspect _ | SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ => true | WithoutCheck | ClientRegion => false end.
+
+(* Check a call tree without container dispatch. A helper may enter only
+   functions in plain scopes. The two boundary functions call into the
+   container clients. Closure of the selected bodies is checked below
+   by the same traversal as the public entries. *)
+Definition plain_scope (sc : scope) :=
+  let t := mk_tables marks in
+  negb (existsb (fun row => scope_eqb sc (fst (fst row))) (mk_objects marks) ||
+        existsb (fun row => scope_eqb sc (fst row)) (tb_places t) ||
+        existsb (fun row => scope_eqb sc (fst row)) (tb_iterators t) ||
+        existsb (fun row => scope_eqb sc (fst row)) (tb_given t)).
+Definition client_number (i : positive) :=
+  match mark_at marks i, table_at marks i, kernel_function i with
+  | None,None,Some f => negb (Pos.eqb i 318 || Pos.eqb i 465) &&
+      Pos.ltb i (mk_limit marks) && plain_scope (scope_of f)
+  | _,_,_ => false
+  end.
+Definition client_only {review : traversal} := match review with ClientRegion => true | _ => false end.
+Definition valid_scope {review : traversal} (sc : scope) := client_only = true -> plain_scope sc = true.
+Definition valid_code {review : traversal} (code : N) := client_only = true -> code = 0%N.
+Lemma unrestricted {review : traversal} : all_entries = true -> client_only = false.
+Proof. destruct review; reflexivity || discriminate. Qed.
 
 Definition outside_check j := negb (Pos.eqb j 321 || Pos.eqb j 323).
 (* This traversal checks check_under at its actual entry, preserving
    the source_binding of proof, instead of abstracting over all lexical scopes. *)
 Definition body_selected {review : traversal} j :=
   match review with
+  | ClientRegion => client_number j
   | SelectProof _ => negb (Pos.eqb j 321)
   | TraceAt _ _ _ => outside_check j
   | TraceUpdates _ _ => Pos.eqb j KernelEntry.entry_point
@@ -132,10 +156,11 @@ Definition body_selected {review : traversal} j :=
   | _ => outside_check j || all_entries
   end.
 Definition entry_number i := fst (entry_of (mk_limit marks) i).
-Definition included {review : traversal} i := outside_check (entry_number i) ||
+Definition included {review : traversal} i :=
+  if client_only then client_number i else outside_check (entry_number i) ||
   match review with TraceAt _ _ _ => false | _ => all_entries end.
 Lemma include_all : forall (r : inspection) i, @included r i = true.
-Proof. intros. unfold included. apply orb_true_r. Qed.
+Proof. intros. unfold included. cbn [client_only]. apply orb_true_r. Qed.
 
 Class observation := { record_sizes : bool; record_exits : bool }.
 #[global] Instance unobserved : observation | 100 := {| record_sizes := false; record_exits := false |}.
@@ -258,11 +283,12 @@ Definition noted i args (rest : Prop) :=
   match review with
   | TraceAt seen public guard => (entry_number i = 321%positive -> recorded_argument guard seen public args) /\
       (entry_number i <> 323%positive) /\ rest
+  | ClientRegion => client_number i = true /\ rest
   | _ => rest end.
 Definition calling i args (rest : Prop) :=
   let check := if inspect_code then (pushing i = true -> push_args args) /\ rest else rest in
   noted i args (if all_entries then check else
-    (mark_begins marks i = false /\ outside_check (entry_number i) = true) /\ check).
+    (mark_begins marks i = false /\ (client_only || outside_check (entry_number i)) = true) /\ check).
 
 Lemma calling_valid : forall i args (rest : Prop),
   included i = true -> (all_entries = false -> mark_begins marks i = false) ->
@@ -271,23 +297,24 @@ Proof.
   intros i args rest InScope Plain Check Ret. unfold calling, noted.
   assert (H : if inspect_code then (pushing i = true -> push_args args) /\ rest else rest).
   { destruct inspect_code; [exact (conj (Check eq_refl) Ret)|exact Ret]. }
-  destruct review as [r| | |seen public guard| |]; try exact H.
-  - unfold included in InScope. cbn [all_entries] in InScope.
+  destruct review as [r| | |seen public guard| | |]; try exact H.
+  - unfold included in InScope. cbn [client_only all_entries] in InScope.
     rewrite orb_false_r in InScope. exact (conj (conj (Plain eq_refl) InScope) H).
-  - unfold included, outside_check in InScope. rewrite orb_false_r in InScope.
+  - unfold included, outside_check in InScope. cbn [client_only] in InScope. rewrite orb_false_r in InScope.
     split; [|split; [|exact H]]; intro Eq; rewrite Eq in InScope; discriminate.
+  - split; [exact InScope|]. split; [|exact H]. split; [apply Plain; reflexivity|reflexivity].
 Qed.
 
 Lemma calling_rest : forall i args rest, calling i args rest -> rest.
 Proof.
   intros i args rest. unfold calling, noted.
-  destruct review as [[[]]| | | | |]; cbn [noted all_entries inspect_code inspect_bodies]; intuition.
+  destruct review as [[[]]| | | | | |]; cbn [noted all_entries inspect_code inspect_bodies]; intuition.
 Qed.
 
 Lemma calling_map : forall i args (P Q : Prop), (P -> Q) -> calling i args P -> calling i args Q.
 Proof.
   intros i args P Q Map H. unfold calling, noted in *.
-  destruct review as [[[]]| | | | |]; cbn [noted all_entries inspect_code inspect_bodies] in *; intuition.
+  destruct review as [[[]]| | | | | |]; cbn [noted all_entries inspect_code inspect_bodies] in *; intuition.
 Qed.
 
 Definition check_body (s : stmt) (code : bool) :=
@@ -321,7 +348,7 @@ with instructions (s : stmt) : bool :=
   match s with
   | SSeq a b =>
       if paired && inspect_code && pair_site a b then
-        match review with SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ => false | _ =>
+        match review with SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ | ClientRegion => false | _ =>
           match b with SSeq _ tail => instructions tail | _ => false end end
       else instructions a && instructions b
   | SBlock a => instructions a
@@ -355,7 +382,7 @@ Inductive authorized : lambda -> Prop :=
     checked_text body = true ->
     ((forall x f, assoc x env = Some (LFun f) -> inspect_code = true -> authorized f) /\
      (forall x t, assoc x env = Some (LType t) -> tracking_updates = false)) ->
-    authorized (Lambda self sc kind ps body env).
+    valid_scope sc -> authorized (Lambda self sc kind ps body env).
 
 Definition allowed f := inspect_code = true -> authorized f.
 

@@ -168,7 +168,7 @@ Proof.
   - eapply checked_local with (b:=b) (t:=t);
       [exact (generated_validator _ _ _ _ _ Linear NoMap Calls)|exact New|
        unfold ls; cbn [assoc]; now rewrite String.eqb_refl|exact Goal|exact C|exact Lim| |].
-    + intro ls'. apply test_scope; [exact T|apply ordinary_links|]. intros ls'' [|] _; rewrite <- Here.
+    + intro ls'. apply test_scope; [discriminate 1|exact T|apply ordinary_links|]. intros ls'' [|] _; rewrite <- Here.
       * apply (region_scope 321 f Found _ kind Y). intros. apply done_scope.
       * apply (region_scope 321 f Found _ kind N). intros. apply done_scope.
     + intros l Checked.

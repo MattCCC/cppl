@@ -134,7 +134,7 @@ Proof.
     destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y]|] eqn:One; [|discriminate].
     injection Step as <- <-.
     destruct IH as [Prefix|Fail]; [|right; exact (failing_step _ _ _ _ _ Fail One)].
-    pose proof (body_checked _ (libraries_checked _ (source_checked captured_functions _
+    pose proof (body_checked _ (libraries_checked _ (source_checked eq_refl captured_functions _
       (applied_along i G d Ow Run)))) as Body.
     destruct (entry_or_failure _ _ _ _ _ _ _ Prefix Body One) as [Entry|Fail];
       [left; exact (history_step _ _ _ _ _ _ _ Prefix Entry One)|right; exact Fail].

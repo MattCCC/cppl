@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableRegistrationHost.
 Print Assumptions NativeUnrTableRegistrationHost.replace_client
+  NativeUnrTableRegistrationHost.project_body
   NativeUnrTableRegistrationHost.project_call
   NativeUnrTableRegistrationHost.project_walk
   NativeUnrTableRegistrationHost.evaluated_report

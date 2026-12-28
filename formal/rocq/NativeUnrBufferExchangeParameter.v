@@ -22,7 +22,7 @@ Lemma ordinary_call_head : forall sc env k,
 Proof.
   intros *.
   assert (Safe : forall code, mark_begins marks (variant (mk_limit marks) 503 code) = false).
-  { intros code. pose proof (@variant_number with_closures unobserved 503 code eq_refl) as Q.
+  { intros code. pose proof (@variant_number with_closures unobserved 503 code ltac:(discriminate 1) eq_refl) as Q.
     unfold call_number in Q. repeat (apply andb_prop in Q as [Q _]).
     unfold ordinary in Q. rewrite Bool.negb_true_iff, orb_false_iff in Q. exact (proj1 Q). }
   assert (Mode : modes_for (param_kinds kernel_tables) 503
@@ -127,7 +127,7 @@ Proof.
   destruct (assoc "std::swap" env) as [[| | | |]|] eqn:Std.
   all: try solve [unfold evaluated,Sw.exchange; cbn [Text.eval]; rewrite Std; apply fault_scope].
   - unfold evaluated,Sw.exchange. cbn [Text.eval]. rewrite Std.
-    apply actual_scope; [exact Links| |].
+    apply actual_scope; [discriminate 1|exact Links| |].
     + constructor; [exact (eval_scope (Sw.item 0) eq_refl)|].
       constructor; [exact (eval_scope (Sw.item 1) eq_refl)|constructor].
     + intros rs K k Ret. apply applying_checked; [exact (proj1 Links _ _ Std)|exact Ret].
@@ -226,18 +226,18 @@ Proof.
   destruct Data as (Free & Defaults & Params & TypeOf & Pass).
   destruct (kind_of _ _ _) as [kind|]; [|apply fault_scope]. apply guarded_scope.
   rewrite Free. apply complete_scope.
-  - intros e H. apply (eval_scope e (proj1 (forallb_forall _ _) Defaults (Some e) H)), linked_empty.
+  - intros e H. apply (eval_scope e (proj1 (forallb_forall _ _) Defaults (Some e) H)); [discriminate 1|apply linked_empty].
   - intros rs. destruct (fn_params f) as [|p [|q [|u [|last tail]]]]; try discriminate Params.
     injection Params as Name T.
     destruct rs as [|r rs]; [apply fault_scope|].
-    cbn [Text.bind_entry]. apply handed_scope. intros ls First.
+    cbn [Text.bind_entry]. apply handed_scope; [discriminate 1|]. intros ls First.
     destruct rs as [|r' rs]; [apply fault_scope|].
-    apply handed_scope. intros ys Second.
+    apply handed_scope; [discriminate 1|]. intros ys Second.
     destruct rs as [|z rs]; [apply fault_scope|]. rewrite Name,T.
     apply vector_binding; [exact (Second (First linked_empty))|exact TypeOf| |].
     { intros a k. destruct rs; [exact (body_head _ _ _ _ _ _ _ Site Found Body)|exact I]. }
     intros a Home Env. destruct rs; [|apply fault_scope].
-    refine (NativeUnrBufferExchangeBody.exchange_body_scope j f body kind _ a
+    refine (NativeUnrBufferExchangeBody.exchange_body_scope eq_refl j f body kind _ a
       Site Found Body Pass Env eq_refl _).
     intros next Next Bound _. exact (local_exchange _ _ a Next Home Bound).
 Qed.

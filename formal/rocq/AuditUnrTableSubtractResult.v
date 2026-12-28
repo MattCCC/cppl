@@ -8,4 +8,6 @@ Print Assumptions NativeUnrTableSubtractResult.working_map
   NativeUnrTableSubtractResult.paid_tail
   NativeUnrTableSubtractResult.failed_turn
   NativeUnrTableSubtractResult.charges_app
-  NativeUnrTableSubtractResult.result_turn.
+  NativeUnrTableSubtractResult.result_turn
+  NativeUnrTableSubtractResult.result_weaken
+  NativeUnrTableSubtractResult.result_plain.

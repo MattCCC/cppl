@@ -66,7 +66,7 @@ Qed.
 
 Lemma eval_strict : forall clean xs env sc e, known clean xs env ->
   @numbers strict record e = true -> respects (evaluate sc env e).
-Proof. intros * Env N. exact (eval_scope e (lift_numbers e N) sc env (local_linked _ _ _ _ _ _ Env)). Qed.
+Proof. intros * Env N. exact (eval_scope e (lift_numbers e N) sc env ltac:(discriminate 1) (local_linked _ _ _ _ _ _ Env)). Qed.
 
 Lemma value_pass : forall clean fixed sc xs env e,
   (clean = true -> fixed = sc) -> known clean xs env ->
@@ -114,7 +114,7 @@ Proof.
     pose proof (local_linked _ _ _ _ _ _ Env) as Links.
     cbn [Text.exec_stmt]. destruct (Text.lambda_result _ _ _); [|apply fault_scope].
     repeat match goal with |- respects (match ?v with _ => _ end) => destruct v end.
-    all: apply Ret; apply keep_other; [exact Env|exact Fresh|intro; constructor; assumption|intros; exact I].
+    all: apply Ret; apply keep_other; [exact Env|exact Fresh|intro; constructor; first [assumption|discriminate 1]|intros; exact I].
 Qed.
 
 Lemma selected_decl : forall clean fixed sc a b x, (clean = true -> fixed = sc) ->
@@ -170,7 +170,7 @@ Proof.
   apply andb_prop in Test as [T Ta]. apply andb_prop in T as [E Fresh].
   pose proof (lift_numbers _ E) as N. pose proof (local_linked _ _ _ _ _ _ Env) as Links.
   cbn [Text.exec_stmt]. apply then_scope; [|apply Ret; exact Env].
-  apply reversed_scope; [exact N|exact Links| |apply bind_scope; [apply (eval_scope e N); exact Links|intro; apply range_scope]].
+  apply reversed_scope; [discriminate 1|exact N|exact Links| |apply bind_scope; [apply (eval_scope e N); [discriminate 1|exact Links]|intro; apply range_scope; [discriminate 1|]]].
   all: intro; destruct ys as [|x [|y ys]]; [apply binding_names|apply declared_links|apply binding_names];
     intros ls Add; exact (inner_pass a A clean fixed sc xs kind current ls Scope
       (keep_names _ _ _ _ _ _ _ _ Fresh Add Env) Ta).
@@ -211,11 +211,12 @@ Proof.
     all: apply Ret; apply keep_other; [exact Env|exact Fresh|exact I|intro Eq; rewrite Eq in Dirty; discriminate].
   - intros clean fixed sc xs kind current env k Scope Env Test Ret. apply Ret. exact Env.
   - intros o _ clean fixed sc xs kind current env k Scope Env Test Ret. apply return_scope.
+    + discriminate 1.
     + destruct o; [apply lift_numbers; exact Test|reflexivity].
     + exact (local_linked _ _ _ _ _ _ Env).
   - intros es _ clean fixed sc xs kind current env k Scope Env Test Ret. destruct kind; [|apply fault_scope].
     cbn [Text.exec_stmt]. apply bind_scope.
-    + apply arguments_scope, at_env; [exact (local_linked _ _ _ _ _ _ Env)|exact (list_scope_checked es (lift_list _ Test))].
+    + apply arguments_scope, at_env; [discriminate 1|exact (local_linked _ _ _ _ _ _ Env)|exact (list_scope_checked es (lift_list _ Test))].
     + intro. apply bind_scope; [apply initialize_scope|intro; apply done_scope].
   - intros flag first c a b First _ A B clean fixed sc xs kind current env k Scope Env Test Ret.
     cbn [scan] in Test. apply andb_prop in Test as [T Tb]. apply andb_prop in T as [T Ta].

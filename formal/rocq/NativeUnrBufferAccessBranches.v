@@ -101,7 +101,7 @@ Proof.
       (fun H => Values (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror H)))))))). }
   cbn [Text.exec_stmt]. eapply then_flow; [|exact (Scope env)|exact (Tail env Env)].
   apply (First kind ns F n Calls cur env _ Env).
-  - intro ls. apply test_scope; [exact Tc|apply ordinary_links|].
+  - intro ls. apply test_scope; [discriminate 1|exact Tc|apply ordinary_links|].
     intros ls' [|] _; [exact (simple _ _ _ Y cur ls')|exact (simple _ _ _ N cur ls')].
   - intros ls New. destruct Calls as [R [I B]].
     eapply (source_test z path i a n j f ns' ls Found New Linear NoMap R I B c);
@@ -168,13 +168,13 @@ Proof.
   cbn [Text.exec_stmt]. eapply then_flow; [|exact (Scope env)|exact (Tail env Env)].
   apply (First kind ns F n Calls cur env _ Env).
   - intro ls. apply loop_scope; [|exact (simple _ _ _ Code cur ls)|].
-    + apply bind_scope; [apply (@eval_scope stack_only unobserved c Tc); apply ordinary_links|apply NativeUnrBufferOperands.truth_scope].
-    + apply bind_scope; [apply (@eval_scope stack_only unobserved inc Ti); apply ordinary_links|intro; apply done_scope].
+    + apply bind_scope; [apply (@eval_scope stack_only unobserved c Tc); [discriminate 1|apply ordinary_links]|apply NativeUnrBufferOperands.truth_scope].
+    + apply bind_scope; [apply (@eval_scope stack_only unobserved inc Ti); [discriminate 1|apply ordinary_links]|intro; apply done_scope].
   - intros ls Next. apply loop_flow.
     + intros m Le. eapply bind_result; [exact (eval_here m (earlier_calls _ _ _ _ _ _ Le Calls)
         ns' ls c Next Sc Uc Vc)|intros r Good; now apply A.truth_result].
     + intros m Le. exact (inside s Step kind ns' Code m (earlier_calls _ _ _ _ _ _ Le Calls) cur _ Next).
-    + apply bind_scope; [apply (@eval_scope stack_only unobserved inc Ti); apply ordinary_links|intro; apply done_scope].
+    + apply bind_scope; [apply (@eval_scope stack_only unobserved inc Ti); [discriminate 1|apply ordinary_links]|intro; apply done_scope].
     + intros m Le. eapply open_bind; [exact (eval_here m (earlier_calls _ _ _ _ _ _ Le Calls)
         ns' ls inc Next Si Ui Vi)|intros; apply control_done; exact I].
 Qed.

@@ -53,20 +53,20 @@ Qed.
 Section Tracking.
 Context {watch : monitor}.
 
-Lemma closure_program : forall (r : traversal) sc s, unmarked_locals s = true ->
+Lemma closure_program : forall (r : traversal) sc s, @valid_scope r sc -> unmarked_locals s = true ->
   @instructions r watch s = true -> @block_scope r watch sc s.
 Proof.
-  intros r sc s Plain Test.
+  intros r sc s Scope Plain Test.
   assert (LocalType : forall x t n env, In (x,t) (stmt_binders s) ->
     named_class (mk_classes marks) t = Some n ->
     match r with
     | Inspect _ | SelectProof _ | TraceAt _ _ _ | TraceExchange _ | TraceUpdates _ _ => sc = check_scope /\ n = "FrameBuffer"%string /\ exists c, local_type kernel_names sc env t = Some (RVec (RClass c))
-    | WithoutCheck => False end).
+    | WithoutCheck | ClientRegion => False end).
   { intros x t n env B Class.
     pose proof (proj1 (forallb_forall _ _) Plain (x,t) B) as E.
     cbn [snd] in E. rewrite Class in E. discriminate. }
   intros kind env Env.
-  apply (@statements_scope r watch sc (stmt_binders s) LocalType s (incl_refl _) Test); [exact Env|].
+  apply (@statements_scope r watch sc Scope (stmt_binders s) LocalType s (incl_refl _) Test); [exact Env|].
   intros. apply done_scope.
 Qed.
 
@@ -80,7 +80,7 @@ Proof.
   apply andb_prop in Pass as [Plain Deep].
   assert (Test : @instructions r unobserved s = true).
   { destruct r as [[]]; [exact Deep|exact (checked_instructions _ Deep)]. }
-  exact (closure_program r sc s Plain Test).
+  exact (closure_program r sc s ltac:(discriminate 1) Plain Test).
 Qed.
 
 Section Tracking.
@@ -107,14 +107,14 @@ Lemma entry_reviewed : forall x, in_frames with_closures x ->
   @scoped_body with_closures watch x.
 Proof.
   intros x H. apply (@body_checked with_closures watch), (@libraries_checked with_closures watch).
-  apply (@source_checked with_closures watch (@captured_functions with_closures watch)).
+  apply (@source_checked with_closures watch eq_refl (@captured_functions with_closures watch)).
   destruct x as [c K s| |]; try exact I. destruct c; try exact I.
   destruct f as [self sc kind ps body env].
   destruct H as (G & _ & fresh & [A _] & _).
   inversion A as [self' sc' kind' ps' body' env' Test Links]; subst.
   change (unmarked_locals body && @instructions with_closures watch body = true) in Test.
   apply andb_prop in Test as [Plain Deep].
-  exact (conj A (closure_program with_closures sc body Plain Deep)).
+  exact (conj A (closure_program with_closures sc body ltac:(discriminate 1) Plain Deep)).
 Qed.
 
 End Tracking.

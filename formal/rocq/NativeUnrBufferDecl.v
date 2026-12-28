@@ -58,14 +58,14 @@ Context {review : traversal} {watch : monitor}.
 Definition respects {A} (p : L.prog A) :=
   forall K (k : A -> command), (forall a, scoped K closed (k a)) -> scoped K closed (p k).
 
-Lemma cleanup : forall p K k, In (Automatic (root p)) K ->
+Lemma cleanup : client_only = false -> forall p K k, In (Automatic (root p)) K ->
   (forall r, scoped K closed (k r)) -> scoped K closed (Invoke 88 [RLoc p] k).
 Proof.
-  intros p K k H Ret. cbn [scoped]. split.
+  intros Client p K k H Ret. cbn [scoped]. split.
   - assert (B : mark_begins marks 88 = false) by (vm_compute; reflexivity).
     rewrite B. discriminate.
   - split; [intros _ q Eq; injection Eq as <-; exact H|].
-    apply calling_valid; [reflexivity|intros; reflexivity|intros; exact I|]. split; [intros _; discriminate|exact Ret].
+    apply calling_valid; [unfold included; rewrite Client; reflexivity|intros; reflexivity|intros; exact I|]. split; [intros _; discriminate|exact Ret].
 Qed.
 
 End Inspection.
@@ -94,16 +94,16 @@ Proof.
   cbn [scoped]. intros a May. split.
   - intros _. exists (at_cell a). split; [reflexivity|]. split; [reflexivity|exists c; reflexivity].
   - split; [discriminate|]. apply calling_valid;
-      [reflexivity|rewrite All; discriminate|intros; exact I|].
+      [unfold included; rewrite (unrestricted All); reflexivity|rewrite All; discriminate|intros; exact I|].
     split; [intros _; discriminate|]. intros _. split; [exact I|].
     assert (Last : saved (Automatic a :: K)
       (Destructor (Invoke 88 [RLoc (at_cell a)] (fun _ => Cleaned)))).
     { cbn [saved]. unfold inspecting_exit. destruct exits; [split; [exists 88%positive,(at_cell a); auto|]|].
-      all: intros e; exact (@cleanup review watch (at_cell a) (Unwinding e :: Automatic a :: K)
+      all: intros e; exact (@cleanup review watch (unrestricted All) (at_cell a) (Unwinding e :: Automatic a :: K)
         (fun _ => Cleaned) (or_intror (or_introl eq_refl)) (fun _ => I)). }
     split; [exact Last|]. apply Body.
     + intros u. cbn [scoped tl]. split; [exact I|]. split; [exact I|].
-      exact (@cleanup review watch (at_cell a) (Noexcept :: Automatic a :: K)
+      exact (@cleanup review watch (unrestricted All) (at_cell a) (Noexcept :: Automatic a :: K)
         (fun _ => Leave (Leave (k u))) (or_intror (or_introl eq_refl)) (fun _ => Ret u)).
     + refine (at_begin_map _ _ _ (install_rest _ _ _ _ _ May)). clear May. intros May -> Read. destruct watch as [o|addr|addr| |base| ]; [exact I| | |exact I|exact I|exact I]; intros q Eq; injection Eq as <-.
       * exact (May eq_refl _ eq_refl).

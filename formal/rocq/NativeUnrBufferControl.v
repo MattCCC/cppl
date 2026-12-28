@@ -113,20 +113,23 @@ Proof.
   all: apply bind_scope; [apply ordinary_call; exact Step|intro; apply IH; assumption].
 Qed.
 
-Lemma range_scope : forall sc e r body, (forall p, respects (body p)) ->
+Lemma range_scope : forall sc e r body, valid_scope sc -> (forall p, respects (body p)) ->
   respects (Text.range_from marks sc e r body).
 Proof.
-  intros sc e r body B. unfold Text.range_from.
-  destruct (table_here _ _ _); [|apply over_scope; exact B].
+  intros sc e r body Scope B. unfold Text.range_from.
+  destruct (table_here _ _ _) eqn:Takes; [|apply over_scope; exact B].
+  assert (Out : client_only = false).
+  { destruct client_only eqn:Here; [|reflexivity].
+    rewrite (proj1 (proj2 (no_dispatch _ (Scope Here)))) in Takes. discriminate. }
   destruct (table_entry marks (Calls "begin") []) eqn:F; [|apply over_scope; exact B].
   destruct (table_entry marks (Calls "end") []) eqn:P; [|apply over_scope; exact B].
   destruct (table_entry marks Reads []) eqn:S; [|apply over_scope; exact B].
   destruct (table_entry marks Advances []) eqn:T; [|apply over_scope; exact B].
   destruct r; try solve [apply over_scope; exact B].
   apply bind_scope; [first [apply load_scope|intros ? ? Ret; exact Ret]|]. intro v. destruct v; try solve [apply over_scope; exact B].
-  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ F)|]. intro.
-  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ P)|]. intro.
-  apply turns_scope; [exact (table_number _ _ _ S)|exact (table_number _ _ _ T)|exact B].
+  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ Out F)|]. intro.
+  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ Out P)|]. intro.
+  apply turns_scope; [exact (table_number _ _ _ Out S)|exact (table_number _ _ _ Out T)|exact B].
 Qed.
 
 End Inspection.

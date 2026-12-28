@@ -741,7 +741,7 @@ Proof.
   change (@scoped_body full watch (Running (Invoke 95 args k) K s)).
   apply (@NativeUnrBufferPrograms.body_checked full watch),
     (@NativeUnrBufferTableScope.libraries_checked full watch).
-  apply (@NativeUnrBufferBindings.source_checked full watch (@captured_functions with_closures watch)).
+  apply (@NativeUnrBufferBindings.source_checked full watch eq_refl (@captured_functions with_closures watch)).
   exact I.
 Qed.
 Lemma after_read : forall E pick c K s e y, fresh_facts s -> stacked K ->

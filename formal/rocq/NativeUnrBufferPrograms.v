@@ -177,7 +177,7 @@ Lemma order_scope : forall o a b, respects (Text.map_order (functors kernel_tabl
 Proof.
   intros [c|] a b; [|unfold Text.map_order, L.natural_order; basic].
   unfold Text.map_order. destruct (for_class c (functors kernel_tables)) eqn:Look; [|primitive].
-  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
+  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; destruct review; vm_compute; reflexivity|].
   intros r. apply bind_scope; [primitive|]. intros v. unfold L.truthy. basic.
 Qed.
 
@@ -238,7 +238,7 @@ Local Abbreviation compare_at := (Text.map_compare (functors kernel_tables)).
 Lemma comparison_scope : forall c a b, respects (compare_at c a b).
 Proof.
   intros c a b. unfold Text.map_compare. destruct (for_class _ _) eqn:Look; [|apply fault_scope].
-  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; vm_compute; reflexivity|].
+  apply bind_scope; [apply ordinary_call; eapply ordinary_user; [|exact Look]; destruct review; vm_compute; reflexivity|].
   intro. apply bind_scope; [apply read_scope|]. intros v.
   destruct v; first [apply done_scope|apply fault_scope|destruct k; first [apply done_scope|apply fault_scope]].
 Qed.

@@ -224,6 +224,8 @@ Theorem value_prefix : forall i u sigma own h k K M n a term ty ds limits G r St
         let p := response_point (actual i) tau own returned resume F prior 0 in
         through_call i target (table_reply i u) es src /\
         through_call i origin (table_reply i u) (pre ++ es) src /\ client_at i p src /\
+        (owed i -> fit (environment i) -> u = turn (actual i) ->
+          physical_path start (events ++ es) p) /\
         S (S n) <= f /\ charged (actual i) prior (requests es) /\
         after_normal i u origin (pre ++ es) tau own returned M N n a term ty ds limits G d St f x w s k K prior
     end.
@@ -240,13 +242,15 @@ Proof.
     exact (no_value_level i u origin pre sigma own held M n a term ty k K Through Seen).
   - destruct (normal_response i u sigma own held a term ty n F (frame_heap a N n) (S (S n))
         ds limits G r St x Seen Current (Away term _ T Term) Fit)
-      as (es & tau & f & prior & returned & Run & Back & Later & Charge & Result).
+      as (es & tau & f & prior & returned & Run & Back & Physical & Later & Charge & Result).
     exists es,tau,f,prior,returned. split; [exact Run|].
     assert (Full : through_call i origin (table_reply i u) (pre ++ es)
         (tau,ends (normalized_after a term ty n) F (State (frame_heap a N n) f) prior)).
     { apply keep_course; [eapply course_app; [exact (proj1 Through)|exact (proj1 Run)]|].
       destruct prior; intros [Bad|Bad]; discriminate Bad. }
-    split; [exact Full|]. split; [exact Back|]. split; [exact Later|]. split; [exact Charge|].
+    split; [exact Full|]. split; [exact Back|]. split.
+    { intros Ow Ready Turn. eapply physical_join; [exact Walk|exact (Physical Ow Ready Turn)]. }
+    split; [exact Later|]. split; [exact Charge|].
     destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Obj].
     pose proof (NativeCxxLogic.fetch_root _ _ _ _ Ty Below) as Early.
     apply normalized_continuation.

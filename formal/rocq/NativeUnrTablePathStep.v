@@ -80,21 +80,33 @@ Definition recursive_clock E n w s x y :=
   match serve E (S n) 0 (quotient_copy w s x y) with
   | Some _ => S (S n) | None => S (S (S n)) end.
 
+Definition quotient_continuation a p frame ty q rest ret (r : rv) :=
+  let env := division_names a p frame (NativeCxxValue.member p F_type) q ty in
+  let init := IEq (ECall (EMethod EThis true C_Builder 443)
+    [EId "type" []; EList [EId "quotient_term" []]]) in
+  let t := declared_type kernel_names kernel_global kernel_tables division_scope
+    (NativeUnrSource.declared env) RAny init in
+  NativeUnrLibrary.into kernel_layout RAny r (fun v =>
+    NativeUnrSource.with_object kernel_tables NativeUnrRun.kernel_marks None RAny v
+      (fun slot => run_statement division_kind None (("quotient",LObj t slot)::env) rest
+        (fun _ => done CNext))
+      (fun c => Leave (ret c))).
+
 (* Either argument can be evaluated first. Only the list argument
    reads the quotient and initializes the vector. Both requests
    precede the call, including when the vector request is refused. *)
-Lemma recurse_text : forall E a p frame ty q rest ret M n K w s x y fields,
+Lemma recurse_exact : forall E a p frame ty q rest ret M n K w s x y fields,
   fetch M q = Some (quotient_value w s x y) ->
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
   copying (quotient_value w s x y) = CopyOk ->
-  exists k,
+  let k := quotient_continuation a p frame ty q rest ret in
     let invoke := Invoke 443 (prepared_args a p w s x y) k in
     passage E (recursive_cost E n w s x y)
       (Running (recursive_code a p frame ty q rest ret) K (State M n))
       (ends (fun _ => invoke) K (State M (recursive_clock E n w s x y)) (recursive_exit E n w s x y)).
 Proof.
   intros * Get Builder Fit.
-  eexists. cbv zeta.
+  cbv zeta.
   lazymatch goal with |- passage _ _ (Running ?cmd _ _) _ =>
     let c := eval hnf in cmd in change cmd with c end.
   eapply pass_order. intro pick.
@@ -122,6 +134,21 @@ Proof.
   all: eapply pass_acquire; cbn [tick next memory];
     destruct (serve E (S (S n)) 0 (vector_payment w s x y)); [apply resting|].
   all: eapply pass_peek; [exact Builder|reflexivity|apply resting].
+Qed.
+
+Lemma recurse_text : forall E a p frame ty q rest ret M n K w s x y fields,
+  fetch M q = Some (quotient_value w s x y) ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  copying (quotient_value w s x y) = CopyOk ->
+  exists k,
+    let invoke := Invoke 443 (prepared_args a p w s x y) k in
+    passage E (recursive_cost E n w s x y)
+      (Running (recursive_code a p frame ty q rest ret) K (State M n))
+      (ends (fun _ => invoke) K (State M (recursive_clock E n w s x y)) (recursive_exit E n w s x y)).
+Proof.
+  intros * Get Builder Fit.
+  exists (quotient_continuation a p frame ty q rest ret).
+  exact (recurse_exact E a p frame ty q rest ret M n K w s x y fields Get Builder Fit).
 Qed.
 
 Local Abbreviation fuel_place a := (NativeCxxValue.member (at_cell a) F_fuel_).

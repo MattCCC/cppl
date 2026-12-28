@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableClientRoute.
+Print Assumptions NativeUnrTableClientRoute.admitted_client
+  NativeUnrTableClientRoute.picked_client
+  NativeUnrTableClientRoute.still_running
+  NativeUnrTableClientRoute.client_route.

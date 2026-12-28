@@ -1,5 +1,10 @@
 From CppL Require NativeUnrBufferDispatch.
 Print Assumptions NativeUnrBufferDispatch.selected_checked
+  NativeUnrBufferDispatch.none_listed
+  NativeUnrBufferDispatch.no_dispatch
+  NativeUnrBufferDispatch.plain_code
+  NativeUnrBufferDispatch.plain_units
+  NativeUnrBufferDispatch.method_name
   NativeUnrBufferDispatch.table_number
   NativeUnrBufferDispatch.chosen_number
   NativeUnrBufferDispatch.variant_number

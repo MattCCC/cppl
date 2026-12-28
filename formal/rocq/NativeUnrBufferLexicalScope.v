@@ -129,11 +129,11 @@ Lemma expression : forall p xs env e, alive p xs env -> inspected xs e = true ->
 Proof.
   intros * Live Test. unfold inspected in Test.
   pose proof (proj1 (proj2 Live)) as Links.
-  destruct (numbers e) eqn:Plain; [exact (eval_scope e Plain _ _ Links)|].
+  destruct (numbers e) eqn:Plain; [exact (eval_scope e Plain _ _ ltac:(discriminate 1) Links)|].
   destruct e; try discriminate Test. destruct e; try discriminate Test.
   apply andb_prop in Test as [Args Site]. apply andb_prop in Args as [Call Parts].
   apply andb_prop in Call as [J Form]. apply Pos.eqb_eq in J. subst.
-  apply guarded_call_scope; [exact Form| |exact (at_env _ _ _ Links (list_scope_checked _ Parts))].
+  apply guarded_call_scope; [exact Form| |exact (@at_env focus record _ _ _ ltac:(discriminate 1) Links (list_scope_checked _ Parts))].
   intros pf At. rewrite At in Site. exact (indexed _ _ _ _ Live Site).
 Qed.
 Lemma chosen_key : forall t x e n, selected t x e = Some n ->
@@ -296,7 +296,7 @@ Lemma returns : forall e, accepted (SReturn (Some e)).
 Proof.
   intros e p xs env k Live Test Rest.
   destruct (numbers e) eqn:Plain.
-  - exact (return_scope check_scope Selection.source_kind None env (Some e) k Plain (proj1 (proj2 Live))).
+  - exact (@return_scope focus record check_scope Selection.source_kind None env (Some e) k ltac:(discriminate 1) Plain (proj1 (proj2 Live))).
   - pose proof (expression p xs env e Live Test) as Eval.
     change (inspected xs e = true) in Test. unfold inspected in Test. rewrite Plain in Test.
     destruct e; try discriminate Test. apply bind_scope; [exact Eval|apply finish_scope].
@@ -349,7 +349,7 @@ Proof.
   - intros p xs env k Live Bad. discriminate Bad.
   - intros [e|] _; [apply returns|]. intros p xs env k Live Bad. discriminate Bad.
   - intros es _ p xs env k Live Test Rest. cbn [Text.exec_stmt].
-    apply bind_scope; [apply arguments_scope; apply at_env; [exact (proj1 (proj2 Live))|exact (list_scope_checked _ Test)]|].
+    apply bind_scope; [apply arguments_scope; apply at_env; [discriminate 1|exact (proj1 (proj2 Live))|exact (list_scope_checked _ Test)]|].
     intro. apply bind_scope; [apply initialize_scope|intro; apply done_scope].
   - intros flag first c a b First _ A B p xs env k Live Test Rest. cbn [scan] in Test.
     apply andb_prop in Test as [Test Tb]. apply andb_prop in Test as [Test Ta].

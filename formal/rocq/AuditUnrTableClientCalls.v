@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableClientCalls.
+Print Assumptions NativeUnrTableClientCalls.helper_entry
+  NativeUnrTableClientCalls.local_invoke
+  NativeUnrTableClientCalls.helper_body
+  NativeUnrTableClientCalls.helper_start
+  NativeUnrTableClientCalls.local_step
+  NativeUnrTableClientCalls.body_without_members
+  NativeUnrTableClientCalls.project_local
+  NativeUnrTableClientCalls.project_client
+  NativeUnrTableClientCalls.normal_entry.

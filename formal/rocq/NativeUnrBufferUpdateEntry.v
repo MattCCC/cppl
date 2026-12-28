@@ -45,8 +45,8 @@ Proof.
         Text.bind_entry kernel_names kernel_layout marks (scope_of f) code 0 (fn_params f) vs env
           (Text.body_in kernel_names kernel_global kernel_layout kernel_tables marks (scope_of f) kind s)))).
   { intros env rs Env. apply complete_scope.
-    - intros e H. apply (eval_scope e (proj1 (forallb_forall _ _) Defaults (Some e) H)). apply linked_empty.
-    - intros. apply bind_entry_names. intros ls Add. unfold Text.body_in.
+    - intros e H. apply (eval_scope e (proj1 (forallb_forall _ _) Defaults (Some e) H)); [discriminate 1|apply linked_empty].
+    - intros. apply bind_entry_names; [discriminate 1|]. intros ls Add. unfold Text.body_in.
       apply bind_scope; [|apply result_scope].
       exact (inner_pass writable base s (program_pass _ _ _) true (scope_of f) _ fields _ _ _
         (fun _ => eq_refl) (keep_names _ _ _ _ _ _ _ _ Names Add Env) Scan). }
@@ -63,9 +63,9 @@ Proof.
   pose proof (proj1 (forallb_forall _ _) (captured_assignments writable base) (j,f) Listed) as T.
   unfold captured_row in T. cbn [snd] in T. rewrite Client, Body in T. cbn [orb] in T.
   apply orb_prop in T as [Normal|Local]; [|exact (assigned_call _ _ _ _ _ Found Body Local)].
-  apply function_scope, (@pieces_from_body focus record j f Found).
+  apply function_scope; [discriminate 1|]. apply (@pieces_from_body focus record j f Found); [discriminate 1|].
   intros other Same. rewrite Body in Same. injection Same as <-.
-  apply (@body_with_test focus record j f s Found); [|exact Body].
+  apply (@body_with_test focus record j f s Found); [discriminate 1| |exact Body].
   pose proof (proj1 (forallb_forall _ _) (@checked_bodies with_closures record) (j,f) Listed) as Usual.
   cbn [snd] in Usual. unfold body_ok in *. rewrite Client, Body in Usual |- *.
   cbn [orb] in Usual. apply andb_prop in Usual as [Class _].
@@ -76,7 +76,7 @@ Lemma checked_closure : forall sc s, checked_text s = true -> block_scope sc s.
 Proof.
   intros sc s T. change (unmarked_locals s && (instructions s || alternative writable base s) = true) in T.
   apply andb_prop in T as [Plain Pass]. apply orb_prop in Pass as [Normal|Local].
-  - exact (closure_program focus sc s Plain Normal).
+  - exact (closure_program focus sc s ltac:(discriminate 1) Plain Normal).
   - intros kind env Env.
     assert (L : known false [] env).
     { split; [split; [exact Env|intros x H; contradiction]|discriminate]. }

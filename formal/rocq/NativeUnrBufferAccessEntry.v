@@ -128,10 +128,10 @@ Definition run_plain f kind s env args :=
 Lemma plain_scope : forall j f kind s env args, kernel_function j = Some f ->
   fn_body f = Some s -> regular (run_plain f kind s env args).
 Proof.
-  intros * Found Source. pose proof (@pieces_from_body stack_only unobserved j f Found
+  intros * Found Source. pose proof (@pieces_from_body stack_only unobserved j f Found ltac:(discriminate 1)
     (fun s => @all_bodies stack_only unobserved j f s Found)) as Pieces.
   unfold pieces in Pieces. rewrite Source in Pieces. destruct Pieces as [Defaults [Block _]].
-  apply complete_scope; [exact Defaults|]. intro. apply bind_entry_scope.
+  apply complete_scope; [exact Defaults|]. intro. apply bind_entry_scope; [discriminate 1|].
   intros ls _. apply body_scope; [exact Block|apply ordinary_links].
 Qed.
 

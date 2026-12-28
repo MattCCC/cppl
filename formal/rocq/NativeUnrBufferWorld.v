@@ -29,7 +29,7 @@ Lemma scoped_entry : forall i G sigma x, owed i -> led i G (sigma,x) -> scoped_b
 Proof.
   intros * Ow Run.
   exact (NativeUnrBufferPrograms.body_checked _ (NativeUnrBufferTableScope.libraries_checked _
-    (NativeUnrBufferBindings.source_checked NativeUnrBufferStatements.captured_functions _
+    (NativeUnrBufferBindings.source_checked eq_refl NativeUnrBufferStatements.captured_functions _
       (applied_along i G _ Ow Run)))).
 Qed.
 

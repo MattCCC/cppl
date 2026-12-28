@@ -61,6 +61,9 @@ Proof. vm_compute. repeat split. Qed.
 
 Section Inspection.
 Context {review : traversal} {watch : monitor}.
+Hypothesis Client : client_only = false.
+Local Lemma all_scopes : forall sc, valid_scope sc.
+Proof. intros sc In. rewrite Client in In. discriminate. Qed.
 
 Definition checked s :=
   match dissect s with
@@ -74,7 +77,7 @@ Lemma plain_scope : forall sc kind s env k,
   respects (statement sc kind None env s k).
 Proof.
   intros * Plain Code Env Ret.
-  refine (@statements_scope review watch sc (stmt_binders s) _
+  refine (@statements_scope review watch sc (all_scopes sc) (stmt_binders s) _
     s (incl_refl _) Code kind None env k Env Ret).
   intros x t n ls Binder Mark.
   pose proof (proj1 (forallb_forall _ _) Plain (x,t) Binder) as No.
@@ -124,8 +127,8 @@ Lemma exchange_sequence : forall xs flag e r sc kind env a,
 Proof.
   induction xs as [|first xs IH]; intros flag e r sc kind env a Plain Code Test Finish Env Bound Call.
   - cbn [fold_right swap_guard Text.exec_stmt Text.test].
-    apply then_scope; [|exact (return_scope sc kind None env r (fun _ => L.done CNext) Finish Env)].
-    apply bind_scope; [exact (eval_scope e Test sc env Env)|].
+    apply then_scope; [|exact (return_scope sc kind None env r (fun _ => L.done CNext) (all_scopes sc) Finish Env)].
+    apply bind_scope; [exact (eval_scope e Test sc env (all_scopes sc) Env)|].
     intro. apply bind_scope; [apply truth_scope|]. intros [|]; [|apply done_scope].
     apply then_scope; [|apply done_scope]. apply bind_scope.
     + exact (Call env Env Bound eq_refl).

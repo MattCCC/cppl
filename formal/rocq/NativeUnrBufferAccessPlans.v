@@ -287,7 +287,7 @@ Proof.
         r env (fun ls => Text.bind_entry kernel_names kernel_layout marks sc code (S pos) ps rs ls k)) Q).
     { clear Codes. intros Codes Plain Given. rewrite Plain in Name.
       apply ordinary_parameter; [exact Plain|exact Given| |].
-      * intros l Obj. apply bind_entry_scope. intros ls Link. apply Scoped. apply Link.
+      * intros l Obj. apply bind_entry_scope; [discriminate 1|]. intros ls Link. apply Scoped. apply Link.
         apply linked_cons; [exact (parameters_linked _ _ Env)|].
         destruct l; first [exact I|contradiction].
       * intros l Bound. apply IH; [exact Tail|exact Codes|exact Rest| |exact Remaining|exact Scoped|].

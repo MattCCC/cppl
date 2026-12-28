@@ -73,6 +73,34 @@ Qed.
 (* The same projection applies to the single-term map and to bound.
    Suspend the actual caller stack so that local grants disappear on
    either exit. A changed generation is part of the replacement cell. *)
+Lemma project_body : forall i pi sigma own entry j args k K M n P a cls fields N d r,
+  let c := Invoke j args k in let start := (sigma,Running c K (State M n)) in
+  shown i sigma own entry c K (State M n) ->
+  fetch M (at_cell a) = Some (VObj cls fields) ->
+  (exists cl, N = update a cl M) -> n <= d ->
+  reports (replying (environment i) pi) (Invoke j args) (State M n) P (State N d) r ->
+  exists es tau cl,
+    let target := (tau, ends k K (State N d) r) in
+    let h := replaced a cl d entry in
+    P (requests es) /\ through_call i start pi es target /\
+    client_at i (response_point (actual i) tau own h k K r 0) target /\
+    exists fs, es = Action Control :: fs /\
+      source i pi (sigma,Running (NativeUnrRun.kernel_enter j args) [] (State M n)) fs
+        (tau,Stopped (NativeUnrTableStack.returned (State N d) r)).
+Proof.
+  intros * Client Read [cl ->] Time Run.
+  destruct (entering _ _ _ _ _ _ _ _ _ _ Client) as (T & View & Tags & G & Led & Accounts).
+  assert (Free : own a = false).
+  { pose proof (reads_value _ _ _ _ Tags Read ltac:(intros; discriminate)) as Plain.
+    change (own a && true = false) in Plain. now rewrite andb_true_r in Plain. }
+  destruct (invocation_body _ _ _ _ _ _ _ _ Run sigma k K)
+    as (es & tau & _ & Paid & Path & Body & Restore).
+  destruct (replace_client _ _ _ _ _ _ cl _ T View Tags Free Time) as (Ready & Same & Marked).
+  exists (Action Control :: es),tau,cl. split; [exact Paid|]. split; [exact Path|].
+  split; [|exists es; exact (conj eq_refl Body)].
+  exact (returning _ _ _ _ _ _ _ _ _ Ready Same Marked (Restore own G Led Accounts)).
+Qed.
+
 Lemma project_call : forall i pi sigma own entry j args k K M n P a cls fields N d r,
   let c := Invoke j args k in let start := (sigma,Running c K (State M n)) in
   shown i sigma own entry c K (State M n) ->
@@ -85,16 +113,10 @@ Lemma project_call : forall i pi sigma own entry j args k K M n P a cls fields N
     P (requests es) /\ through_call i start pi es target /\
     client_at i (response_point (actual i) tau own h k K r 0) target.
 Proof.
-  intros * Client Read [cl ->] Time Run.
-  destruct (entering _ _ _ _ _ _ _ _ _ _ Client) as (T & View & Tags & G & Led & Accounts).
-  assert (Free : own a = false).
-  { pose proof (reads_value _ _ _ _ Tags Read ltac:(intros; discriminate)) as Plain.
-    change (own a && true = false) in Plain. now rewrite andb_true_r in Plain. }
-  destruct (invocation_course _ _ _ _ _ _ _ _ Run sigma k K)
-    as (es & tau & _ & Paid & Path & Restore).
-  destruct (replace_client _ _ _ _ _ _ cl _ T View Tags Free Time) as (Ready & Same & Marked).
-  exists (Action Control :: es),tau,cl. split; [exact Paid|]. split; [exact Path|].
-  exact (returning _ _ _ _ _ _ _ _ _ Ready Same Marked (Restore own G Led Accounts)).
+  intros * Client Read Update Time Run.
+  destruct (project_body i pi sigma own entry j args k K M n P a cls fields N d r
+    Client Read Update Time Run) as (es & tau & cl & Paid & Path & Back & _).
+  exists es,tau,cl. exact (conj Paid (conj Path Back)).
 Qed.
 
 (* Realize the actual call on the same held store as its caller.

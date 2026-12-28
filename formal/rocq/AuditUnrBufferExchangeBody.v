@@ -1,5 +1,6 @@
 From CppL Require NativeUnrBufferExchangeBody.
 Print Assumptions NativeUnrBufferExchangeBody.both_entries
+  NativeUnrBufferExchangeBody.all_scopes
   NativeUnrBufferExchangeBody.plain_scope
   NativeUnrBufferExchangeBody.local_scope
   NativeUnrBufferExchangeBody.exchange_sequence

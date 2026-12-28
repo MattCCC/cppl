@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTablePathStep.
 Print Assumptions NativeUnrTablePathStep.recursive_site
+  NativeUnrTablePathStep.recurse_exact
   NativeUnrTablePathStep.recurse_text
   NativeUnrTablePathStep.fuel_restored
   NativeUnrTablePathStep.level_raise

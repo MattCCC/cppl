@@ -88,7 +88,7 @@ Definition client_sites := forall i G d, owed i -> NativeUnrKernelMembers.fit (e
 Lemma checked_entry : forall G x, lambda_checked x -> permitted G x -> entry x.
 Proof.
   intros G x L P.
-  pose proof (body_checked _ (libraries_checked _ (source_checked captured_functions _ L))) as Code.
+  pose proof (body_checked _ (libraries_checked _ (source_checked eq_refl captured_functions _ L))) as Code.
   destruct x as [c K s| |]; try exact I. destruct c; cbn [entry]; try exact I.
   all: cbn [scoped_body] in Code.
   - split; [exact Code|]. intros M a R. exact (borrowed_before _ _ _ _ _ (P (or_intror M)) M R).

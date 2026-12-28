@@ -37,12 +37,12 @@ Proof.
   { exact (exchange_entry home base _ _ _ _ (or_introl eq_refl) Found). }
   destruct (Pos.eqb_spec j 367) as [->|B].
   { exact (exchange_entry home base _ _ _ _ (or_intror eq_refl) Found). }
-  apply function_scope. apply (@pieces_from_body inspect post j f Found).
+  apply function_scope; [discriminate 1|]. apply (@pieces_from_body inspect post j f Found); [discriminate 1|].
   intros s Body. destruct (Pos.eqb_spec j 321) as [->|Other].
   - assert (Look : kernel_function 321 = Some NativeUnrBufferSelector.AtSelection.under_tree)
       by (vm_compute; reflexivity).
     rewrite Look in Found. injection Found as <-.
-    refine (@body_with_test inspect post 321 _ s Look _ Body). vm_compute. reflexivity.
+    refine (@body_with_test inspect post 321 _ s Look ltac:(discriminate 1) _ Body). vm_compute. reflexivity.
   - refine (@body_in_scope inspect post j f s Found _ Body).
     unfold body_selected, inspect.
     rewrite (proj2 (Pos.eqb_neq _ _) Other), (proj2 (Pos.eqb_neq _ _) A),
@@ -63,7 +63,7 @@ Proof.
     change (unmarked_locals body && instructions body = true) in Test.
     apply andb_prop in Test as [Plain Pass].
     apply (@lambda_scope inspect post).
-    + exact (closure_program inspect sc body Plain Pass).
+    + exact (closure_program inspect sc body ltac:(discriminate 1) Plain Pass).
     + intros _. exact A.
     + intro. exact I.
 Qed.

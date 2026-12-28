@@ -331,7 +331,7 @@ Proof.
   unfold evaluated. cbn [Text.eval].
   apply (source_unit_position _ _ _ _ _ (scoped K closed) 4 (protected_origin seen env sc pf)
     _ _ _ _ _ _ I (fun _ H => H) (fun _ H => H)).
-  - intros j r h Next. exact (passing_scope _ _ _ _ K h Next).
+  - intros j r h Next. refine (passing_scope _ _ _ _ _ K h Next). first [exact I|intro; discriminate].
   - intro Full. rewrite (kept_roles _ _ _ _ Full).
     eapply proof_kept; [reflexivity|reflexivity|]. intros fields ->. discriminate Test.
   - intros e Here h Next. exact (proj1 (Forall_forall _ _) All e Here _ h Next).

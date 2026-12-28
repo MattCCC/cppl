@@ -158,7 +158,7 @@ Proof.
     split; [|exact (marked_local _ _ _ _ _ _ Member Heap Here Mark)].
     rewrite <- (W.exact_name _ _ _ _ Found Here) in Mark.
     exact (proj1 (local_objects _ _ _ Mark)). }
-  eapply (@statements_scope stack_only unobserved sc (function_binders f) Typed s Names Test);
+  eapply (@statements_scope stack_only unobserved sc ltac:(discriminate 1) (function_binders f) Typed s Names Test);
     [apply ordinary_links|intros; apply Tail].
 Qed.
 
