@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableConstant.
+Print Assumptions NativeUnrTableConstant.constant_steps
+  NativeUnrTableConstant.checked_constant.
