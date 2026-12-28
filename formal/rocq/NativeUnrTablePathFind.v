@@ -423,6 +423,79 @@ Qed.
 
 (* A method with an unchanged caller heap can resume with every
    allocator request and pick consumed by the actual method. *)
+(* Project the very same comparator schedule back into the suspended
+   client. The exit of a borrowed lookup spends no further digit. *)
+Lemma lookup_segment : forall i T rs B m op j slot_id root_id t p n g M c sigma own h k K
+    full physical res fs tau clock,
+  let key := at_cell n in let cmd := Invoke 135 [RLoc p;RLoc key] k in
+  let r := found_at t g p res in
+  let x := table_lookup_start T [] M c B m op j slot_id key TReturn [] in
+  i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
+  List.length rs = List.length (cells t) -> map_at T rs g (State M c) p ->
+  table_in B slot_id root_id t ->
+  client_at i (at_host i sigma own h cmd K) (sigma,Running cmd K (State M c)) ->
+  blocks full = State B m -> ends_alike t (stamped g p) physical r ->
+  walk cursor event (table_step (actual i) (Context n t M p key g)) (InTable c sigma x) fs
+    (InTable clock tau (lands TReturn [] full physical)) ->
+  forall A, walk segment event segment_step
+    (AtSite (Site p slot_id A (State B m) op j) (at_host i sigma own h cmd K))
+    (fs ++ [exit_event physical])
+    (AtClient (Site p slot_id A (blocks full) (operation full) (asked full))
+      (response_point (actual i) tau own (at_clock h (next (client full))) k K r 0)).
+Proof.
+  intros * Order TypeKey Count Map Table At Blocks Alike Run A.
+  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & View & _).
+  eapply find_segment; [exact Order|exact TypeKey|exact Count|exact Map|exact Table|exact View|
+    exact Blocks|exact Alike| |exact Run].
+  unfold r,found_at. destruct (location t res); intros v Same; [injection Same as <-; eexists; reflexivity|discriminate].
+Qed.
+
+Theorem values_segment : forall i a ds L G budget st rs A M c B m op j slot_id root_id t w s v n g
+    sigma own h k K base,
+  let p := values_field a in let key := at_cell n in
+  let cmd := Invoke 135 [RLoc p;RLoc key] k in
+  let start := (sigma,Running cmd K (State M c)) in
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  table_in B slot_id root_id t -> values_kept B t rs ->
+  map_at T_values rs g (State M c) p ->
+  NativeKernelLinearValues.key_fits (w,s,v) -> fetch M key = Some (enc_typed w s v) ->
+  client_at i (at_host i sigma own h cmd K) start ->
+  exists full physical res policy es fs tau,
+    let d := next (client full) in let r := found_at t g p res in
+    let target := (tau,ends k K (State M d) r) in
+    walk segment event segment_step
+      (AtSite (Site p slot_id A (State B m) op j) (at_host i sigma own h cmd K)) fs
+      (AtClient (Site p slot_id A (blocks full) (operation full) (asked full))
+        (response_point (actual i) tau own (at_clock h d) k K r 0)) /\
+    Forall defined fs /\ requests fs = requests es /\
+    ends_alike t (stamped g p) physical r /\
+    blocks full = State B m /\ memory (autos full) = M /\
+    outside c d base policy /\ c <= d /\ NativeUnrTableStack.charged (actual i) r (requests fs) /\
+    through_call i start (table_reply i policy) es target /\
+    client_at i (response_point (actual i) tau own (at_clock h d) k K r 0) target /\
+    values_kept (memory (blocks full)) t rs /\
+    forall index, res = Normal (index,true) ->
+      exists node name raw encoded, nth_error (cells t) index = Some node /\
+        expression_shown B raw encoded /\
+        fetch B (NativeCxxValue.member (at_cell node) s_row) = Some (VPair name raw) /\
+        fetch M (row_at (stamped g p) index) = Some (VPair name encoded).
+Proof.
+  intros * Builder Table Kept Mp Fit Row At.
+  destruct (values_find i a ds L G budget st rs [] M c B m op j slot_id root_id t w s v n g
+    sigma own h k K base Builder Table Kept Mp Fit Row At)
+    as (full & physical & res & policy & es & fs & tau & clock & Run & Safe & Same & Alike &
+        Blocks & Autos & Range & Later & Charge & Through & Back & Holds & Hit).
+  exists full,physical,res,policy,es,(fs ++ [exit_event physical]),tau.
+  split.
+  { eapply (lookup_segment i T_values rs B m op j slot_id root_id t p n g M c sigma own h k K
+      full physical res fs tau clock eq_refl eq_refl (shown_length _ _ _ _ (proj1 Kept))
+      Mp Table At Blocks Alike Run A). }
+  split; [apply Forall_app; split; [exact Safe|constructor; [destruct physical; exact I|constructor]]|].
+  rewrite (exit_requests fs physical 0 : requests (fs ++ [exit_event physical]) = requests fs).
+  exact (conj Same (conj Alike (conj Blocks (conj Autos (conj Range (conj Later
+    (conj Charge (conj Through (conj Back (conj Holds Hit)))))))))).
+Qed.
+
 Definition read_return i origin policy history tau own h k K M d r
     a pending D m slot_id root_id vt cq gq tree dt gen A B method j :=
   let target := (tau, ends k K (State M d) r) in
@@ -483,6 +556,8 @@ Definition lookup_response i origin pre base sigma own h k K M c
     search_trace (actual i) M (List.length (cells vt)) p key vg c qs last d (requests es) /\
     NativeUnrTableStack.charged (actual i) r (requests es) /\
     through_call i start (table_reply i policy) es target /\
+    (exists fs clock, walk cursor event (table_step (actual i) (Context f vt M p key vg)) (InTable c sigma x) fs
+       (InTable clock tau y) /\ Forall defined fs /\ requests fs = requests es) /\
     read_return i origin policy (pre ++ es) tau own (at_clock h d) k K M d r
       a pending D m slot_id root_id vt cq gq tree dt gen A B method j.
 
@@ -517,12 +592,54 @@ Proof.
   split; [exact Autos|]. split; [exact Search|]. split; [exact Same|].
   split; [exact Out|]. split; [exact Time|]. split; [exact Script|]. split; [exact Price|].
   split; [exact Cost|]. split; [exact Path|].
+  split; [exists fs,clock; exact (conj Run (conj Safe Paid))|].
   split.
   { apply keep_course; [eapply course_app; [exact Prior|exact (proj1 Path)]|].
     destruct (found_at vt vg (vars a) res); intros [Bad|Bad]; discriminate. }
   split; [exact Back|]. split; [|exact (conj Count (conj Table (conj Low Vars)))].
   destruct Link as (In & Below' & Rows & Fit' & Map' & Owned).
   exact (conj In (conj Below' (conj Rows (conj Fit' (conj (map_clock _ _ _ _ _ _ Map') Owned))))).
+Qed.
+
+Theorem variables_segment : forall i origin pre base sigma own h k K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j w s u f
+    saved op part,
+  carrying i origin base pre sigma own h (find_call a f k) K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j ->
+  fetch M (at_cell f) = Some (enc_typed w s u) ->
+  lookup_keys vt -> NativeKernelLinearValues.key_fits (w,s,u) ->
+  let p := vars a in let cmd := find_call a f k in
+  let start := (sigma,Running cmd K (State M c)) in
+  exists vg full physical res policy es fs tau,
+    let d := next (client full) in let r := found_at vt vg p res in
+    let target := (tau,ends k K (State M d) r) in
+    walk segment event segment_step
+      (AtSite (Site p slot_id saved (State D m) op part) (at_host i sigma own h cmd K)) fs
+      (AtClient (Site p slot_id saved (blocks full) (operation full) (asked full))
+        (response_point (actual i) tau own (at_clock h d) k K r 0)) /\
+    Forall defined fs /\ requests fs = requests es /\
+    ends_alike vt (stamped vg p) physical r /\ blocks full = State D m /\
+    outside c d base policy /\ c <= d /\ NativeUnrTableStack.charged (actual i) r (requests fs) /\
+    through_call i start (table_reply i policy) es target /\
+    read_return i origin policy (pre ++ es) tau own (at_clock h d) k K M d r
+      a pending D m slot_id root_id vt cq gq tree dt gen A B method j.
+Proof.
+  intros * Before Get Keys Fit.
+  destruct (variable_find i origin pre base sigma own h k K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j w s u f [] op part TReturn []
+    Before Get Keys Fit)
+    as (vg & ms & full & physical & res & policy & qs & last & es & tau &
+        Map & Result & Walk & Blocks & Autos & Found & Match & Out & Earlier & Script & Charge &
+        Paid & Path & (fs & clock & Run & Safe & Costs) & Back).
+  destruct Before as (_ & At & _ & _ & Table & _).
+  exists vg,full,physical,res,policy,es,(fs ++ [exit_event physical]),tau.
+  split.
+  { exact (lookup_segment i T_variables (rows vt) D m op part slot_id root_id vt (vars a) f vg M c
+      sigma own h k K full physical res fs tau clock eq_refl eq_refl (NativeUnrTableInsert.rows_cells vt)
+      Map Table At Blocks Match Run saved). }
+  split; [apply Forall_app; split; [exact Safe|constructor; [destruct physical; exact I|constructor]]|].
+  rewrite (exit_requests fs physical 0 : requests (fs ++ [exit_event physical]) = requests fs),Costs.
+  exact (conj eq_refl (conj Match (conj Blocks (conj Out (conj Earlier (conj Paid (conj Path Back))))))).
 Qed.
 
 Definition read_value c v := match c with Load _ k => k v | _ => c end.
@@ -801,7 +918,7 @@ Proof.
     a pending D m slot_id root_id vt cq gq tree dt g A B method j w s (quotient w s x y) f
     C op part (test_key slot_id resume) stack Before (NativeCxxLogic.fetch_here _ _ _ [] _) Keys Fit)
     as (vg & ms & full & physical & res & policy & qs & last & es & tau &
-      Map & Result & Walk & Blocks & Autos & Found & Match & Out & Earlier & Script & Charge & Paid & Run & Return).
+      Map & Result & Walk & Blocks & Autos & Found & Match & Out & Earlier & Script & Charge & Paid & Run & _ & Return).
   unfold found_at in Match,Return.
   destruct (location vt res) as [z|e] eqn:Loc.
   2: { left. eapply client_thrown; [exact (proj1 Return)|exact (proj1 (proj2 Return))]. }

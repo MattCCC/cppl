@@ -10,8 +10,11 @@ Print Assumptions NativeUnrTablePathFind.inserted_keys
   NativeUnrTablePathFind.read_back
   NativeUnrTablePathFind.borrowed_find
   NativeUnrTablePathFind.values_find
+  NativeUnrTablePathFind.lookup_segment
+  NativeUnrTablePathFind.values_segment
   NativeUnrTablePathFind.member_read
   NativeUnrTablePathFind.variable_find
+  NativeUnrTablePathFind.variables_segment
   NativeUnrTablePathFind.exact_find
   NativeUnrTablePathFind.find_branch
   NativeUnrTablePathFind.physical_test
