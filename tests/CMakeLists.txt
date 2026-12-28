@@ -953,7 +953,7 @@ target_compile_definitions(lsp_fixtures_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
-# An editor's compile written as `cppl check --cppl-json` writes it, compared
+# An editor's compile written as `cppl check --json` writes it, compared
 # with the command run in the same process over the same fixtures.
 cppl_add_unit_test(unit_driver_check_json_test unit/driver_check_json_test.cpp)
 target_link_libraries(unit_driver_check_json_test PRIVATE cppl_driver cppl_json)

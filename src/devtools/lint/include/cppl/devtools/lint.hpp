@@ -2,7 +2,7 @@
 
 // `cppl-dev lint`: findings about a project's C++L, read from what the compiler
 // already wrote of it (tools/cppl-dev/README.md, "Linting"). A client of the
-// compiler's documents: `cppl check --cppl-json` (docs/DEVELOPER_GUIDE.md,
+// compiler's documents: `cppl check --json` (docs/DEVELOPER_GUIDE.md,
 // "Reading verification results as JSON") and the trust report
 // (docs/TRUST.md 36). It parses no C++L and decides nothing about a proof. A
 // finding restates what a document records, with a stable code, a level a
