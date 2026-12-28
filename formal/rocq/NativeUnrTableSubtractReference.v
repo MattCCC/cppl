@@ -39,44 +39,54 @@ Local Abbreviation term_need := ([Row (i_key T_terms) (i_value T_terms)]).
 
 Local Abbreviation at_exit M f r := (Stopped (NativeUnrTableStack.returned (State M f) r)).
 
-(* The actual subtraction writes even on overflow. A false result
-   returns to the caller before it can test the converted zero. *)
-Local Abbreviation converted x y := (NativeCxxInteger.convert (KI 128) (x-y)).
-Local Abbreviation fits x y := (NativeCxxInteger.in_kind (KI 128) (x-y)).
+(* These helpers have the same pointer arguments and overflow rule.
+   Both write the converted result even when the arithmetic overflows. *)
+Definition helper (subtract : bool) := if subtract then 427%positive else 424%positive.
+Definition arithmetic (subtract : bool) (x y : Z) := if subtract then (x-y)%Z else (x+y)%Z.
+Local Abbreviation converted op x y := (NativeCxxInteger.convert (KI 128) (arithmetic op x y)).
+Local Abbreviation fits op x y := (NativeCxxInteger.in_kind (KI 128) (arithmetic op x y)).
+
+Lemma arithmetic_reference : forall subtract E M n a root_value x arg y N,
+  NativeCxxLogic.below n M -> fetch M (at_cell (root a)) = Some root_value ->
+  nonvector root_value = true -> fetch M a = Some (V_wide x) ->
+  NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
+  assign false M a (V_wide (converted subtract x y)) = Some N ->
+  table_path E (helper subtract) [RLoc a;arg] (State M n) [] (State N (S (S n)))
+    (Normal (RVal (VBool (fits subtract x y)))).
+Proof.
+  intros * Low Root Plain Read Arg Fit Put k K.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Low) as Below.
+  pose proof (proj2 (NativeKernelLinear.wide_in_kind y) Fit) as Wide.
+  destruct subtract; cbn [helper arithmetic] in *.
+  all: refine (passage_join E [] _ (Running (Begin (V_wide y) _) _ (State M n)) _ _ _ _).
+  all: try solve [destruct arg as [v|q|q]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction];
+    (nested_call; expose_source; eapply pass_peek; [exact Read|reflexivity|];
+    expose_source; try (eapply pass_load; [exact Arg|reflexivity|reflexivity|]; expose_source);
+    rewrite (NativeCxxInteger.convert_in_kind _ _ Wide); apply resting)].
+  all: apply pass_begin; expose_source; apply pass_order; intro digit; cbv beta; triple_arguments.
+  all: assert (Other : root a <> n) by lia.
+  all: expose_source; eapply pass_load;
+    [cbn [tick born memory next]; rewrite NativeCxxLogic.fetch_there by exact Other; exact Read
+    |reflexivity|reflexivity|].
+  all: expose_source; eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+  all: expose_source; eapply pass_peek;
+    [cbn [tick born memory next]; rewrite NativeCxxLogic.fetch_there by exact Other; exact Read|reflexivity|].
+  all: expose_source; eapply pass_write;
+    [cbn [tick born memory next]; rewrite NativeCxxLogic.fetch_there by exact Other; exact Root
+    |exact Plain|exact (NativeCxxLogic.assign_there _ _ _ _ _ _ _ Other Put)|].
+  all: expose_source; apply pass_leave; expose_source; step_control.
+  all: match goal with |- context [NativeCxxInteger.in_kind (KI 128) ?z] =>
+    destruct (NativeCxxInteger.in_kind (KI 128) z); apply resting end.
+Qed.
 
 Lemma wide_reference : forall E M n a root_value x arg y N,
   NativeCxxLogic.below n M -> fetch M (at_cell (root a)) = Some root_value ->
   nonvector root_value = true -> fetch M a = Some (V_wide x) ->
   NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
-  assign false M a (V_wide (converted x y)) = Some N ->
+  assign false M a (V_wide (NativeCxxInteger.convert (KI 128) (x-y))) = Some N ->
   table_path E 427 [RLoc a;arg] (State M n) [] (State N (S (S n)))
-    (Normal (RVal (VBool (fits x y)))).
-Proof.
-  intros * Low Root Plain Read Arg Fit Put k K.
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Low) as Below.
-  pose proof (proj2 (NativeKernelLinear.wide_in_kind y) Fit) as Wide.
-  refine (passage_join E [] _ (Running (Begin (V_wide y) _) _ (State M n)) _ _ _ _).
-  { destruct arg as [v|q|q]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction].
-    all: nested_call; expose_source; eapply pass_peek; [exact Read|reflexivity|].
-    2: expose_source; eapply pass_load; [exact Arg|reflexivity|reflexivity|].
-    all: expose_source; rewrite (NativeCxxInteger.convert_in_kind _ _ Wide); apply resting. }
-  apply pass_begin.
-  expose_source. apply pass_order. intro digit. cbv beta. triple_arguments.
-  assert (Other : root a <> n) by lia.
-  expose_source. eapply pass_load.
-  { cbn [tick born memory next]. rewrite NativeCxxLogic.fetch_there by exact Other. exact Read. }
-  { reflexivity. } { reflexivity. }
-  expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-  expose_source. eapply pass_peek.
-  { cbn [tick born memory next]. rewrite NativeCxxLogic.fetch_there by exact Other. exact Read. }
-  { reflexivity. }
-  expose_source. eapply pass_write.
-  { cbn [tick born memory next]. rewrite NativeCxxLogic.fetch_there by exact Other. exact Root. }
-  { exact Plain. }
-  { exact (NativeCxxLogic.assign_there _ _ _ _ _ _ _ Other Put). }
-  expose_source. apply pass_leave. expose_source. step_control.
-  destruct (fits x y); apply resting.
-Qed.
+    (Normal (RVal (VBool (NativeCxxInteger.in_kind (KI 128) (x-y))))).
+Proof. exact (arithmetic_reference true). Qed.
 
 Lemma term_selected : forall E c p g t keys v f t' keys' g' physical a reqs rs,
   term_change E c p g t keys v false f t' keys' g' physical (Normal a) reqs ->
@@ -138,7 +148,7 @@ Qed.
    The structural generation stays fixed during the scalar write.
    The physical key, the row rank and the reference remain live even
    if the signed result overflows. *)
-Theorem held_subtraction : forall E c p g t keys v f t' keys' g' physical a reqs rs full cq gq M,
+Theorem held_arithmetic : forall subtract E c p g t keys v f t' keys' g' physical a reqs rs full cq gq M,
   term_change E c p g t keys v false f t' keys' g' physical (Normal a) reqs ->
   indexed t keys -> rows t = enc_terms rs ->
   natural_table T_terms full cq gq t' keys' -> map_at T_terms (rows t') g' (State M f) p ->
@@ -150,10 +160,10 @@ Theorem held_subtraction : forall E c p g t keys v f t' keys' g' physical a reqs
     spot_fetch full (mapped_spot b) = Some (V_wide x) /\
     fetch M (referenced_term p g' j) = Some (V_wide x) /\
     forall arg y, NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
-    let z := converted x y in let adjusted := remapped b (V_wide z) t' in
+    let z := converted subtract x y in let adjusted := remapped b (V_wide z) t' in
     exists saved N,
-      table_path E 427 [a;arg] (State M f) [] (State N (S (S f)))
-        (Normal (RVal (VBool (fits x y)))) /\
+      table_path E (helper subtract) [a;arg] (State M f) [] (State N (S (S f)))
+        (Normal (RVal (VBool (fits subtract x y)))) /\
       spot_assign false full (mapped_spot b) (V_wide z) = Some saved /\
       assign false M (referenced_term p g' j) (V_wide z) = Some N /\
       natural_table T_terms saved cq gq adjusted keys' /\
@@ -181,11 +191,37 @@ Proof.
   { rewrite Written. apply NativeCxxMaps.nth_replace_at. apply nth_error_Some. now rewrite Row. }
   assert (Here : nth_error (cells adjusted) j = Some b) by (unfold adjusted; rewrite Cells; exact At).
   exists saved,N. split.
-  - exact (wide_reference _ _ _ (referenced_term p g' j) _ _ _ _ _ Low Root Plain Read Arg Fit Put).
+  - exact (arithmetic_reference subtract _ _ _ (referenced_term p g' j) _ _ _ _ _ Low Root Plain Read Arg Fit Put).
   - split; [exact Store|]. split; [exact Put|]. split; [exact Tbl|]. split; [exact Next|].
     split; [now rewrite Written, Enc, NativeKernelLinear.replace_terms|].
     split; [exact Here|]. exact (term_reads _ _ _ _ _ _ _ _ _ _ _ _ _ Tbl Next Here New).
 Qed.
+
+Theorem held_subtraction : forall E c p g t keys v f t' keys' g' physical a reqs rs full cq gq M,
+  term_change E c p g t keys v false f t' keys' g' physical (Normal a) reqs ->
+  indexed t keys -> rows t = enc_terms rs ->
+  natural_table T_terms full cq gq t' keys' -> map_at T_terms (rows t') g' (State M f) p ->
+  own_object p -> NativeCxxLogic.below f M ->
+  exists j b x rs',
+    a = RLoc (referenced_term p g' j) /\ physical = Normal (HLoc (mapped_spot b)) /\
+    nth_error (cells t') j = Some b /\ stands keys' v j true /\
+    rows t' = enc_terms rs' /\ nth_error (rows t') j = Some (V_index v,V_wide x) /\
+    spot_fetch full (mapped_spot b) = Some (V_wide x) /\
+    fetch M (referenced_term p g' j) = Some (V_wide x) /\
+    forall arg y, NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
+    let z := NativeCxxInteger.convert (KI 128) (x-y) in let adjusted := remapped b (V_wide z) t' in
+    exists saved N,
+      table_path E 427 [a;arg] (State M f) [] (State N (S (S f)))
+        (Normal (RVal (VBool (NativeCxxInteger.in_kind (KI 128) (x-y))))) /\
+      spot_assign false full (mapped_spot b) (V_wide z) = Some saved /\
+      assign false M (referenced_term p g' j) (V_wide z) = Some N /\
+      natural_table T_terms saved cq gq adjusted keys' /\
+      map_at T_terms (rows adjusted) g' (State N (S (S f))) p /\
+      rows adjusted = enc_terms (NativeCxxMaps.replace_at j (v,z) rs') /\
+      nth_error (cells adjusted) j = Some b /\
+      spot_fetch saved (mapped_spot b) = Some (V_wide z) /\
+      fetch N (referenced_term p g' j) = Some (V_wide z).
+Proof. exact (held_arithmetic true). Qed.
 
 Lemma rank_again : forall keys v j i there,
   stands keys v j true -> stands keys v i there -> j = i /\ there = true.

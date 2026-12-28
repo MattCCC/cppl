@@ -1,8 +1,10 @@
 From CppL Require NativeUnrTableSubtractReference.
-Print Assumptions NativeUnrTableSubtractReference.wide_reference
+Print Assumptions NativeUnrTableSubtractReference.arithmetic_reference
+  NativeUnrTableSubtractReference.wide_reference
   NativeUnrTableSubtractReference.term_selected
   NativeUnrTableSubtractReference.term_reads
   NativeUnrTableSubtractReference.term_container
+  NativeUnrTableSubtractReference.held_arithmetic
   NativeUnrTableSubtractReference.held_subtraction
   NativeUnrTableSubtractReference.rank_again
   NativeUnrTableSubtractReference.erased_reference.

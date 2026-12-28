@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTableSubtractResult.
+Print Assumptions NativeUnrTableSubtractResult.working_map
+  NativeUnrTableSubtractResult.saved_working
+  NativeUnrTableSubtractResult.written_working
+  NativeUnrTableSubtractResult.terms_inj
+  NativeUnrTableSubtractResult.terms_after
+  NativeUnrTableSubtractResult.converted_wide
+  NativeUnrTableSubtractResult.paid_tail
+  NativeUnrTableSubtractResult.failed_turn
+  NativeUnrTableSubtractResult.charges_app
+  NativeUnrTableSubtractResult.result_turn.
