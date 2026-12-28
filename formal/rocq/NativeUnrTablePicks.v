@@ -639,6 +639,8 @@ Definition context_at (s : site) (w : waiting) :=
   match read_table (memory (node_store s)) (slot s), NativeUnrBufferHost.p_args m with
   | Some t, [RLoc p; RVal key; RVal (VInt KBool 1)] =>
     Some (Context (next (local_store s)) t ((c,Cell 0 key) :: M) p (at_cell c) (old_generation w))
+  | Some t, [RLoc p; RLoc (Place q None [])] =>
+    Some (Context q t M p (at_cell q) (old_generation w))
   | _, _ => None
   end.
 
@@ -810,9 +812,9 @@ Definition segment_step x : option (event * segment) :=
   | AtSite s y =>
     match launch_site s y with
     | Some (e,w,z) =>
-      match context_at s w with
-      | Some ctx => Some (e,AtText (fst y) w ctx (InTable (S (root (key_place ctx))) (fst (snd y)) z))
-      | None => None
+      match context_at s w, table_clock z with
+      | Some ctx, Some c => Some (e,AtText (fst y) w ctx (InTable c (fst (snd y)) z))
+      | _, _ => None
       end
     | None => None
     end
@@ -836,20 +838,20 @@ Proof.
   cbn [segment_step]. rewrite Step. reflexivity.
 Qed.
 
-Lemma segment_complete : forall s y w ctx args initial es last tau h r,
-  dispatch_site s y = Some (w,entering_table args initial) -> context_at s w = Some ctx ->
-  runs_table (fst y) ctx (InTable (S (root (key_place ctx))) (fst (snd y)) (entering_table args initial))
+Lemma member_complete : forall s y w ctx T id args initial es last tau h r,
+  dispatch_site s y = Some (w,TRunning (TCall false T id args TReturn) [] initial) -> context_at s w = Some ctx ->
+  runs_table (fst y) ctx (InTable (next (client initial)) (fst (snd y)) (TRunning (TCall false T id args TReturn) [] initial))
     es (InTable last tau (lands TReturn [] h r)) ->
   forall s' y', receive_site (fst y) tau w (exit_state h r) = Some (s',y') ->
   segment_run (AtSite s y) (es ++ [exit_event r]) (AtClient s' y').
 Proof.
-  intros s y w ctx args initial es last tau h r Send ContextAt Run s' y' Leave.
+  intros s y w ctx T id args initial es last tau h r Send ContextAt Run s' y' Leave.
   assert (End : runs_table (fst y) ctx (InTable last tau (lands TReturn [] h r))
       [exit_event r] (InTable last tau (exit_state h r))).
   { eapply Move; [cbn [table_step]; rewrite exit_step; reflexivity|constructor]. }
   pose proof (runs_join _ _ _ _ _ _ _ Run End) as Entire.
   inversion Entire as [|x e z fs t First Tail]; subst.
-  change (Some (Action Control,InTable (S (root (key_place ctx))) (fst (snd y)) (in_table args initial)) =
+  change (Some (Action Control,InTable (next (client initial)) (fst (snd y)) (TRunning (kernel_special false T id args) [TCaller TReturn] initial)) =
           Some (e,z)) in First.
   injection First as <- <-.
   pose proof (segment_body _ _ _ _ _ Tail w) as Rest.
@@ -857,8 +859,64 @@ Proof.
   { unfold deliver,receive. rewrite Leave. reflexivity. }
   rewrite Done in Rest.
   eapply Move; [|exact Rest].
-  cbn [segment_step]. unfold launch_site. rewrite Send. cbn [entering_table tstep tperform].
+  cbn [segment_step]. unfold launch_site. rewrite Send. cbn [tstep tperform table_clock].
   rewrite ContextAt. reflexivity.
+Qed.
+
+Lemma segment_complete : forall s y w ctx args initial es last tau h r,
+  dispatch_site s y = Some (w,entering_table args initial) -> context_at s w = Some ctx ->
+  runs_table (fst y) ctx (InTable (S (root (key_place ctx))) (fst (snd y)) (entering_table args initial))
+    es (InTable last tau (lands TReturn [] h r)) ->
+  forall s' y', receive_site (fst y) tau w (exit_state h r) = Some (s',y') ->
+  segment_run (AtSite s y) (es ++ [exit_event r]) (AtClient s' y').
+Proof.
+  intros s y w ctx args initial es last tau h r Send Setup Run.
+  assert (Clock : next (client initial) = S (root (key_place ctx))).
+  { unfold dispatch_site in Send.
+    repeat lazymatch type of Send with
+    | (match ?z with _ => _ end) = Some _ => destruct z eqn:?; try discriminate Send
+    end.
+    unfold send in Send. injection Send as <- _ <-.
+    unfold context_at in Setup.
+    cbn [saved_call NativeUnrBufferHost.p_args NativeUnrBufferHost.p_store VBool Z.b2z] in Setup.
+    destruct (read_table _ _); [injection Setup as <-; reflexivity|discriminate]. }
+  eapply member_complete; [exact Send|exact Setup|rewrite Clock; exact Run].
+Qed.
+
+Lemma context_lookup : forall p cq A B m op j gq t g key k K own entry M c,
+  table_in B cq gq t ->
+  view NativeUnrBufferSource.kernel_anatomy own entry = State M c ->
+  context_at (Site p cq A (State B m) op j) (waiting_lookup p cq g t A key k K own entry) =
+    Some (Context key t M p (at_cell key) g).
+Proof.
+  intros * Table View. unfold context_at,waiting_lookup.
+  cbn [node_store slot memory saved_call NativeUnrBufferHost.p_store NativeUnrBufferHost.p_args
+       NativeUnrBufferHost.p_held at_cell].
+  rewrite (read_table_exact _ _ _ _ Table), View. reflexivity.
+Qed.
+
+Lemma find_segment : forall i T rs p cq A B m op j g gq t key k K own entry M c sigma tau es last h r r',
+  i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
+  List.length rs = List.length (cells t) -> map_at T rs g (State M c) p ->
+  table_in B cq gq t -> view NativeUnrBufferSource.kernel_anatomy own entry = State M c ->
+  blocks h = State B m -> ends_alike t (stamped g p) r r' ->
+  (forall v, r' = Normal v -> exists n, v = RVal (VIter (stamped g p) n)) ->
+  runs_table (actual i) (Context key t M p (at_cell key) g)
+    (InTable c sigma (TRunning (TCall false T 135 [HLoc (Slot (at_cell cq)); HLoc (Auto (at_cell key))] TReturn)
+      [] (HStore (State [] c) (State M c) (State B m) op j))) es
+    (InTable last tau (lands TReturn [] h r)) ->
+  segment_run (AtSite (Site p cq A (State B m) op j)
+    (actual i,(sigma,NativeUnrBufferHost.PRunning (Invoke 135 [RLoc p;RLoc (at_cell key)] k) K own entry)))
+    (es ++ [exit_event r]) (AtClient (Site p cq A (blocks h) (operation h) (asked h))
+      (response_point (actual i) tau own (at_clock entry (next (client h))) k K r' 0)).
+Proof.
+  intros * Order Key Count Map Table View Blocks Alike Iter Run.
+  eapply member_complete.
+  - exact (dispatch_lookup (actual i) sigma T rs p cq A (State B m) op j g key k K own entry M c t
+             Order Key Count Map View).
+  - eapply context_lookup; [exact Table|exact View].
+  - exact Run.
+  - eapply receive_lookup; [rewrite Blocks; exact Table|exact Alike|exact Iter].
 Qed.
 
 Lemma context_exact : forall p cq A n B m op j gq t g key k K own entry M c,

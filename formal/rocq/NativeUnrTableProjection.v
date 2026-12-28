@@ -1,4 +1,4 @@
-(* The marked divisions_.try_emplace call at the boundary between the
+(* Marked table insertions and lookups at the boundary between the
    client and the OrderedTable text. The existing typed call witness
    supplies the policy and each drawing's event trace. Dispatch takes
    the first table-machine step. Reception reads the stopped result
@@ -113,9 +113,31 @@ Proof.
   cbn [read_put emplaced iterator_at at_cell]. rewrite Eq. destruct b, b0; first [reflexivity|discriminate].
 Qed.
 
+Definition read_iterator (t : tree) (v : hrv) : option nat :=
+  match v with
+  | HVal (VObj it [(pos,VPtr q)]) =>
+    if Pos.eqb it s_iterator && Pos.eqb pos s_position then
+      match q with
+      | Some (Place a None []) => ResourceCall.index_of a (cells t)
+      | None => Some (List.length (cells t))
+      | _ => None
+      end
+    else None
+  | _ => None
+  end.
+
+Lemma read_iterator_exact : forall t q i v, NoDup (cells t) ->
+  handed t q v (RVal (VIter q i)) -> read_iterator t v = Some i.
+Proof.
+  intros t q i v Unique Hand. inversion Hand; subst.
+  destruct (nth_error (cells t) i) as [node|] eqn:Here.
+  - exact (ResourceCall.index_of_nth _ _ _ Unique Here).
+  - apply nth_error_None in Here. replace i with (List.length (cells t)) by lia. reflexivity.
+Qed.
+
 (* The caller holds its FrameBuffers in its existing store. The table
-   object at p has a slot in the store of the table text. The value
-   arguments cross this boundary by value; no Raw address is passed.
+   object at p has a slot in the store of the table text. A value
+   crosses by value. For a lookup the key stays in caller storage.
    The table starts at the caller's clock after the key declaration. *)
 Local Abbreviation point := NativeUnrBufferEndpoint.point.
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
@@ -142,21 +164,40 @@ Record waiting := Waiting {
   object : place;
   header : nat;
   old_generation : nat;
-  old_count : nat
+  old_count : nat;
+  saved_locals : option state
 }.
 
 Definition send (s : site) (m : paused) (g n : nat) (v : value) : waiting * tconfig :=
   let h := NativeUnrBufferHost.p_store m in
   let body := HStore (State [] (S (next (client h)))) (local_store s) (node_store s)
                        (call_number s) (claim_number s) in
-  (Waiting m (receiver s) (slot s) g n,
+  (Waiting m (receiver s) (slot s) g n None,
    TRunning (TCall false T_divisions 136 [HLoc (Slot (at_cell (slot s))); HVal v; HVal (VBool true)] TReturn)
      [] body).
 
-(* A partial dispatch for the marked divisions_.try_emplace site.
-   Other commands have no transition by this rule. *)
+(* A borrowed key remains in the caller's store. Its address and the
+   generation of the receiver reach each real comparison unchanged.
+   Only the private automatic cells belong to the table machine. *)
+Definition borrow (s : site) (m : paused) (T : instance) (g n key : nat) : waiting * tconfig :=
+  let entry := NativeUnrBufferHost.p_store m in
+  let src := caller_view (NativeUnrBufferHost.p_held m) entry in
+  let h := HStore (State [] (next src)) src (node_store s) (call_number s) (claim_number s) in
+  (Waiting m (receiver s) (slot s) g n (Some (local_store s)),
+   TRunning (TCall false T 135 [HLoc (Slot (at_cell (slot s))); HLoc (Auto (at_cell key))] TReturn) [] h).
+
 Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
   match snd (snd y) with
+  | running (Invoke 135 [RLoc p; RLoc (Place q None [])] k) K own h =>
+    let M := memory (caller_view own h) in
+    match lookup (root p) M, fetch M p with
+    | Some cl, Some (VMap (Some order) (RClass key) mapped rs) =>
+      if same_place (receiver s) p && Pos.eqb order C_TypedTermOrder && Pos.eqb key C_TypedTerm then
+        let m := pending 135 [RLoc p; RLoc (at_cell q)] k K own h in
+        Some (borrow s m (Instance (RClass key) mapped (Some order)) (generation cl) (List.length rs) q)
+      else None
+    | _, _ => None
+    end
   | running (Invoke 136 [RLoc p; RVal v; RVal (VInt KBool 1)] k) K own h =>
     match version p, lookup (root p) (memory (client h)), fetch (memory (client h)) p with
     | None, Some cl, Some (VMap (Some order) (RClass key) (RInt KBool) rs) =>
@@ -171,7 +212,7 @@ Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
   end.
 
 Definition waiting_for p cq g t v k K own entry :=
-  Waiting (pending 136 [RLoc p; RVal v; RVal (VBool true)] k K own entry) p cq g (List.length (cells t)).
+  Waiting (pending 136 [RLoc p; RVal v; RVal (VBool true)] k K own entry) p cq g (List.length (cells t)) None.
 
 Definition invoked E sigma p v k K own entry : point :=
   (E,(sigma,running (Invoke 136 [RLoc p; RVal v; RVal (VBool true)] k) K own entry)).
@@ -207,7 +248,11 @@ Definition read_end (w : waiting) (h : hstore) (r : ending hrv) : option (hstore
   | Normal v =>
     match read_table (memory (blocks h)) (header w) with
     | Some t =>
-      match read_put t v with
+      if Pos.eqb (NativeUnrBufferHost.p_index m) 135 then
+        match read_iterator t v with
+        | Some i => Some (entry, Normal (RVal (VIter (stamped g p) i)), 0)
+        | None => None end
+      else match read_put t v with
       | Some (i,true) =>
         match NativeUnrBufferClient.assigned (NativeUnrBufferHost.p_held m) true entry p
                 (map_value T_divisions (rows t)) with
@@ -226,7 +271,10 @@ Definition resume_site (E : platform) (tau : nat -> nat) (w : waiting) (h : hsto
   match read_end w h r with
   | Some (saved,a,width) =>
     let m := saved_call w in
-    Some (stored_at (object w) (header w) h,
+    let after := match saved_locals w with
+      | Some locals => Site (object w) (header w) locals (blocks h) (operation h) (asked h)
+      | None => stored_at (object w) (header w) h end in
+    Some (after,
       response_point E tau (NativeUnrBufferHost.p_held m) (at_clock saved (next (client h)))
         (NativeUnrBufferHost.p_next m) (NativeUnrBufferHost.p_frames m) a width)
   | None => None
@@ -255,7 +303,7 @@ Proof.
   - destruct Change as (-> & _ & _ & -> & _ & _ & ->).
     cbn [writeback] in Write. injection Write as <-.
     destruct r as [value|]; [|contradiction].
-    cbn [read_end waiting_for saved_call header].
+    cbn [read_end waiting_for saved_call NativeUnrBufferHost.p_index header].
     rewrite Tree, (read_put_exact _ _ _ _ _ Unique Match). reflexivity.
   - destruct (serve E d 0 _) as [ex|].
     + destruct Change as (-> & _ & _ & -> & _).
@@ -263,7 +311,7 @@ Proof.
       destruct r as [|u]; [contradiction|]. cbn [ends_alike] in Match. subst u. reflexivity.
     + destruct Change as (-> & _ & _ & -> & -> & _).
       destruct r as [value|]; [|contradiction].
-      cbn [read_end waiting_for saved_call header object NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held].
+      cbn [read_end waiting_for saved_call NativeUnrBufferHost.p_index header object NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held].
       cbn [writeback] in Write. rewrite Tree, (read_put_exact _ _ _ _ _ Unique Match), Write. reflexivity.
   - destruct Change as (-> & _ & _ & -> & _).
     cbn [writeback] in Write. injection Write as <-.
@@ -404,6 +452,45 @@ Proof.
   intros es r width. assert (No : requests (List.repeat Tick width) = []).
   { induction width as [|w IH]; [reflexivity|exact IH]. }
   unfold requests in *. rewrite flat_map_app. destruct r; cbn [flat_map exit_event question]; rewrite No, app_nil_r; reflexivity.
+Qed.
+
+Definition waiting_lookup p cq g t A key k K own entry :=
+  Waiting (pending 135 [RLoc p; RLoc (at_cell key)] k K own entry)
+    p cq g (List.length (cells t)) (Some A).
+
+Lemma dispatch_lookup : forall E sigma T rs p cq A B op j g key k K own entry M c t,
+  i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
+  List.length rs = List.length (cells t) -> map_at T rs g (State M c) p ->
+  caller_view own entry = State M c ->
+  dispatch_site (Site p cq A B op j)
+    (E,(sigma,running (Invoke 135 [RLoc p; RLoc (at_cell key)] k) K own entry)) =
+    Some (waiting_lookup p cq g t A key k K own entry,
+      TRunning (TCall false T 135 [HLoc (Slot (at_cell cq)); HLoc (Auto (at_cell key))] TReturn) []
+        (HStore (State [] c) (State M c) B op j)).
+Proof.
+  intros * Order TypeKey Size Mp View.
+  pose proof (map_fetch _ _ _ _ _ Mp) as Read. destruct Mp as (w & CellAt & _).
+  destruct T as [kt vt ord]. cbn [i_order i_key] in Order,TypeKey. subst ord kt.
+  unfold dispatch_site. cbn [snd]. rewrite View, CellAt, Read.
+  cbn [map_value i_order i_key i_value receiver]. rewrite NativeKernelCells.same_place_refl, Size.
+  unfold borrow. cbn [NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held]. rewrite View. reflexivity.
+Qed.
+
+Lemma receive_lookup : forall E tau p cq g t A key k K own entry h r r' gq,
+  table_in (memory (blocks h)) cq gq t -> ends_alike t (stamped g p) r r' ->
+  (forall v, r' = Normal v -> exists i, v = RVal (VIter (stamped g p) i)) ->
+  receive_site E tau (waiting_lookup p cq g t A key k K own entry) (exit_state h r) =
+    Some (Site p cq A (blocks h) (operation h) (asked h),
+          response_point E tau own (at_clock entry (next (client h))) k K r' 0).
+Proof.
+  intros * Tb Same Result.
+  destruct r as [v|e],r' as [x|f]; [|contradiction|contradiction|].
+  - destruct (Result x eq_refl) as (index & ->).
+    pose proof (proj2 (proj1 (NoDup_cons_iff _ _) (proj1 (proj2 (proj2 Tb))))) as Unique.
+    cbn [receive_site exit_state]. unfold resume_site. cbn [read_end waiting_lookup saved_call
+         NativeUnrBufferHost.p_index header].
+    rewrite (read_table_exact _ _ _ _ Tb), (read_iterator_exact _ _ _ _ Unique Same). reflexivity.
+  - cbn [ends_alike] in Same. subst f. reflexivity.
 Qed.
 
 (* The dispatching step is the first step of the table text. The
