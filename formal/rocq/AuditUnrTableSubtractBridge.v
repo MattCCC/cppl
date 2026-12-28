@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableSubtractBridge.
+Print Assumptions NativeUnrTableSubtractBridge.reference_reply
+  NativeUnrTableSubtractBridge.term_body
+  NativeUnrTableSubtractBridge.term_delivery
+  NativeUnrTableSubtractBridge.write_term
+  NativeUnrTableSubtractBridge.term_call.

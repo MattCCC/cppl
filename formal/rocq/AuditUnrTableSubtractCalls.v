@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableSubtractCalls.
+Print Assumptions NativeUnrTableSubtractCalls.subtract_entries
+  NativeUnrTableSubtractCalls.schedule_index
+  NativeUnrTableSubtractCalls.scheduled_rank
+  NativeUnrTableSubtractCalls.term_contract
+  NativeUnrTableSubtractCalls.term_physical.

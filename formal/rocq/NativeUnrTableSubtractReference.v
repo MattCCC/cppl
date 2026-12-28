@@ -1,0 +1,234 @@
+From Stdlib Require Import List String Bool ZArith Arith Lia Sorting.Permutation.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxSemantics
+  NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeKernelProgram NativeKernelObjects NativeKernelEncoding
+  NativeKernelInterface NativeKernelLinearState NativeKernelOrderedTable
+  NativeUnrTarget NativeUnrMachine NativeUnrLibrary NativeUnrHost NativeUnrAdaptive NativeUnrEveryPlatform
+  NativeUnrKernelMembers NativeUnrPlatforms NativeUnrBufferMachine NativeUnrTableStored
+  NativeUnrTableMachine NativeUnrTableTree NativeUnrTableLogic NativeUnrTableSearch NativeUnrTableAgreement
+  NativeUnrTableCompared NativeUnrTablePickedPolicy NativeUnrTablePickedWalk NativeUnrTableCallbacks
+  NativeUnrTablePickedDivisions NativeUnrTablePickedHost NativeUnrTableProjection NativeUnrTablePicks
+  NativeUnrSpecialSource NativeUnrSpecialCode NativeUnrTableQuestions NativeUnrTableMembers
+  NativeUnrTableSites NativeUnrTableCode NativeUnrTableTurns.
+From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees NativeKernelValues NativeKernelLinearMembers
+  NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferEvidence NativeKernelLinearRanges
+  NativeUnrBufferJoin NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferClient
+  NativeCxxOperands NativeUnrMarks NativeUnrRun NativeUnrRunWithin NativeUnrSource
+  NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
+  NativeUnrTableRank NativeUnrTableValues NativeCxxInteger NativeCxxMaps NativeUnrTableBound NativeCxxOrderBridge NativeUnrCalls NativeUnrBufferTags.
+From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
+  NativeUnrTableBirth NativeUnrTableRegistrationHost NativeUnrTableSubtractCalls
+  NativeUnrTableSubtractBridge NativeUnrTableClientPath NativeUnrTableRegistrationConstrain.
+Import BodySteps.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+
+Local Abbreviation actual i := (allocator (environment i)).
+Local Abbreviation at_host i sigma own h cmd K :=
+  ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
+Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
+Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
+
+Local Abbreviation kernel_marks := NativeUnrRun.kernel_marks.
+Local Abbreviation turning := NativeCxxOrderBridge.turning.
+Local Abbreviation entry := NativeUnrRun.kernel_enter.
+Local Abbreviation opening := NativeUnrRun.kernel_open.
+Local Abbreviation term_need := ([Row (i_key T_terms) (i_value T_terms)]).
+
+Local Abbreviation at_exit M f r := (Stopped (NativeUnrTableStack.returned (State M f) r)).
+
+(* The actual subtraction writes even on overflow. A false result
+   returns to the caller before it can test the converted zero. *)
+Local Abbreviation converted x y := (NativeCxxInteger.convert (KI 128) (x-y)).
+Local Abbreviation fits x y := (NativeCxxInteger.in_kind (KI 128) (x-y)).
+
+Lemma wide_reference : forall E M n a root_value x arg y N,
+  NativeCxxLogic.below n M -> fetch M (at_cell (root a)) = Some root_value ->
+  nonvector root_value = true -> fetch M a = Some (V_wide x) ->
+  NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
+  assign false M a (V_wide (converted x y)) = Some N ->
+  table_path E 427 [RLoc a;arg] (State M n) [] (State N (S (S n)))
+    (Normal (RVal (VBool (fits x y)))).
+Proof.
+  intros * Low Root Plain Read Arg Fit Put k K.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Low) as Below.
+  pose proof (proj2 (NativeKernelLinear.wide_in_kind y) Fit) as Wide.
+  refine (passage_join E [] _ (Running (Begin (V_wide y) _) _ (State M n)) _ _ _ _).
+  { destruct arg as [v|q|q]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction].
+    all: nested_call; expose_source; eapply pass_peek; [exact Read|reflexivity|].
+    2: expose_source; eapply pass_load; [exact Arg|reflexivity|reflexivity|].
+    all: expose_source; rewrite (NativeCxxInteger.convert_in_kind _ _ Wide); apply resting. }
+  apply pass_begin.
+  expose_source. apply pass_order. intro digit. cbv beta. triple_arguments.
+  assert (Other : root a <> n) by lia.
+  expose_source. eapply pass_load.
+  { cbn [tick born memory next]. rewrite NativeCxxLogic.fetch_there by exact Other. exact Read. }
+  { reflexivity. } { reflexivity. }
+  expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+  expose_source. eapply pass_peek.
+  { cbn [tick born memory next]. rewrite NativeCxxLogic.fetch_there by exact Other. exact Read. }
+  { reflexivity. }
+  expose_source. eapply pass_write.
+  { cbn [tick born memory next]. rewrite NativeCxxLogic.fetch_there by exact Other. exact Root. }
+  { exact Plain. }
+  { exact (NativeCxxLogic.assign_there _ _ _ _ _ _ _ Other Put). }
+  expose_source. apply pass_leave. expose_source. step_control.
+  destruct (fits x y); apply resting.
+Qed.
+
+Lemma term_selected : forall E c p g t keys v f t' keys' g' physical a reqs rs,
+  term_change E c p g t keys v false f t' keys' g' physical (Normal a) reqs ->
+  indexed t keys -> rows t = enc_terms rs ->
+  exists j b x rs', a = RLoc (referenced_term p g' j) /\
+    physical = Normal (HLoc (mapped_spot b)) /\ nth_error (cells t') j = Some b /\
+    stands keys' v j true /\ rows t' = enc_terms rs' /\
+    nth_error (rows t') j = Some (V_index v,V_wide x).
+Proof.
+  intros * Change. inversion Change as [j b Rank At |j b t1 Rank Serve Rows Cells At| | |];
+    subst; intros Index Rows0.
+  - destruct Rank as (Le & Bef & Hit). cbn in Hit.
+    assert (K : nth_error (map fst (rows t')) j = Some (V_index v)).
+    { unfold indexed in Index. rewrite Index, nth_error_map, Hit. reflexivity. }
+    rewrite nth_error_map,Rows0 in K. unfold enc_terms in K. rewrite nth_error_map in K.
+    destruct (nth_error rs j) as [[ix x]|] eqn:J; [|discriminate].
+    cbn [option_map fst] in K. injection K as Key.
+    exists j,b,x,rs. split; [reflexivity|]. split; [reflexivity|]. split; [exact At|].
+    split; [exact (conj Le (conj Bef Hit))|]. split; [exact Rows0|].
+    rewrite Rows0, (NativeKernelLinear.nth_terms _ _ _ J). cbn [fst snd]. now rewrite Key.
+  - destruct Rank as (Le & Bef & _).
+    exists j,b,0%Z,(insert_at j (v,0%Z) rs).
+    split; [reflexivity|]. split; [reflexivity|]. split; [exact At|].
+    split.
+    + split; [rewrite NativeCxxMaps.length_insert_at by exact Le; lia|].
+      split; [|exact (NativeCxxMaps.nth_insert_at _ _ _ _ Le)].
+      unfold insert_at. rewrite firstn_app, firstn_firstn, Nat.min_id, length_firstn, Nat.min_l by exact Le.
+      rewrite Nat.sub_diag. cbn [firstn]. now rewrite app_nil_r.
+    + split; [now rewrite Rows,Rows0,NativeKernelLinear.insert_terms|].
+      rewrite Rows. apply NativeCxxMaps.nth_insert_at.
+      rewrite NativeUnrTableInsert.rows_cells, <- (indexed_length _ _ Index). exact Le.
+Qed.
+
+Lemma term_reads : forall full cq gq t keys g p M c j b v x,
+  natural_table T_terms full cq gq t keys -> map_at T_terms (rows t) g (State M c) p ->
+  nth_error (cells t) j = Some b -> nth_error (rows t) j = Some (V_index v,V_wide x) ->
+  spot_fetch full (mapped_spot b) = Some (V_wide x) /\
+  fetch M (referenced_term p g j) = Some (V_wide x).
+Proof.
+  intros * (_ & _ & (_ & Nodes & _) & _) Map At Row.
+  destruct (handed_reads _ _ _ _ _ _ _ _ Nodes Map At) as (k & value & Here & Phys & Log).
+  rewrite Row in Here. injection Here as <- <-.
+  split; [exact (NativeCxxLogic.fetch_member _ _ s_second _ _ Phys eq_refl)|].
+  exact (NativeCxxLogic.fetch_member _ _ s_second _ _ Log eq_refl).
+Qed.
+
+Lemma term_container : forall rs g M c p,
+  map_at T_terms rs g (State M c) p -> own_object p ->
+  exists w, fetch M (at_cell (root p)) = Some w /\ nonvector w = true.
+Proof.
+  intros * (w & CellAt & _ & Get) (_ & Paths).
+  exists w. split; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ CellAt)|].
+  destruct w; try reflexivity.
+  destruct (NativeCxxValue.path p) as [|st tail]; [discriminate Get|].
+  destruct (Forall_inv Paths) as [field ->]. discriminate Get.
+Qed.
+
+(* Use the two mapped lvalues from the actual successful subscript.
+   The structural generation stays fixed during the scalar write.
+   The physical key, the row rank and the reference remain live even
+   if the signed result overflows. *)
+Theorem held_subtraction : forall E c p g t keys v f t' keys' g' physical a reqs rs full cq gq M,
+  term_change E c p g t keys v false f t' keys' g' physical (Normal a) reqs ->
+  indexed t keys -> rows t = enc_terms rs ->
+  natural_table T_terms full cq gq t' keys' -> map_at T_terms (rows t') g' (State M f) p ->
+  own_object p -> NativeCxxLogic.below f M ->
+  exists j b x rs',
+    a = RLoc (referenced_term p g' j) /\ physical = Normal (HLoc (mapped_spot b)) /\
+    nth_error (cells t') j = Some b /\ stands keys' v j true /\
+    rows t' = enc_terms rs' /\ nth_error (rows t') j = Some (V_index v,V_wide x) /\
+    spot_fetch full (mapped_spot b) = Some (V_wide x) /\
+    fetch M (referenced_term p g' j) = Some (V_wide x) /\
+    forall arg y, NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
+    let z := converted x y in let adjusted := remapped b (V_wide z) t' in
+    exists saved N,
+      table_path E 427 [a;arg] (State M f) [] (State N (S (S f)))
+        (Normal (RVal (VBool (fits x y)))) /\
+      spot_assign false full (mapped_spot b) (V_wide z) = Some saved /\
+      assign false M (referenced_term p g' j) (V_wide z) = Some N /\
+      natural_table T_terms saved cq gq adjusted keys' /\
+      map_at T_terms (rows adjusted) g' (State N (S (S f))) p /\
+      rows adjusted = enc_terms (NativeCxxMaps.replace_at j (v,z) rs') /\
+      nth_error (cells adjusted) j = Some b /\
+      spot_fetch saved (mapped_spot b) = Some (V_wide z) /\
+      fetch N (referenced_term p g' j) = Some (V_wide z).
+Proof.
+  intros * Change Index Rows Table Map Own Low.
+  destruct (term_selected _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Index Rows)
+    as (j & b & x & rs' & -> & Th & At & Rank & Enc & Row).
+  destruct (term_reads _ _ _ _ _ _ _ _ _ _ _ _ _ Table Map At Row) as [Phys Read].
+  exists j,b,x,rs'. split; [reflexivity|]. split; [exact Th|]. split; [exact At|].
+  split; [exact Rank|]. split; [exact Enc|]. split; [exact Row|]. split; [exact Phys|].
+  split; [exact Read|]. intros arg y Arg Fit z adjusted.
+  destruct (mapped_write_agrees _ _ _ _ _ _ _ _ _ _ _ (V_wide z) Table Map Own At)
+    as (saved & N & Store & _ & _ & Tbl & Cells & Put & Next).
+  destruct (term_container _ _ _ _ _ Map Own) as (base & Root & Plain).
+  pose proof (proj2 (proj1 (NoDup_cons_iff _ _)
+    (proj1 (proj2 (proj2 (proj1 (proj2 (proj2 Table)))))))) as Unique.
+  assert (Written : rows adjusted = NativeCxxMaps.replace_at j (V_index v,V_wide z) (rows t')).
+  { unfold adjusted. rewrite (remapped_rows _ _ _ j Unique At). unfold row_set. now rewrite Row. }
+  assert (New : nth_error (rows adjusted) j = Some (V_index v,V_wide z)).
+  { rewrite Written. apply NativeCxxMaps.nth_replace_at. apply nth_error_Some. now rewrite Row. }
+  assert (Here : nth_error (cells adjusted) j = Some b) by (unfold adjusted; rewrite Cells; exact At).
+  exists saved,N. split.
+  - exact (wide_reference _ _ _ (referenced_term p g' j) _ _ _ _ _ Low Root Plain Read Arg Fit Put).
+  - split; [exact Store|]. split; [exact Put|]. split; [exact Tbl|]. split; [exact Next|].
+    split; [now rewrite Written, Enc, NativeKernelLinear.replace_terms|].
+    split; [exact Here|]. exact (term_reads _ _ _ _ _ _ _ _ _ _ _ _ _ Tbl Next Here New).
+Qed.
+
+Lemma rank_again : forall keys v j i there,
+  stands keys v j true -> stands keys v i there -> j = i /\ there = true.
+Proof.
+  induction keys as [|a keys IH]; intros v [|j] [|i] there (L & Pre & Found) (L' & Pre' & Search);
+    cbn [List.length firstn nth_error] in *; try lia; try discriminate.
+  - destruct there; [now split|]. injection Found as ->.
+    pose proof (Forall_inv Search) as X. cbn in X. lia.
+  - injection Found as ->. pose proof (Forall_inv Pre') as X. cbn in X. lia.
+  - pose proof (Forall_inv Pre) as X. cbn in X. destruct there.
+    + injection Search as ->. lia.
+    + pose proof (Forall_inv Search) as Y. cbn in Y. lia.
+  - assert (First : stands keys v j true).
+    { split; [lia|exact (conj (Forall_inv_tail Pre) Found)]. }
+    assert (Second : stands keys v i there).
+    { split; [lia|exact (conj (Forall_inv_tail Pre') Search)]. }
+    destruct (IH _ _ _ _ First Second) as [-> ->]. now split.
+Qed.
+
+(* Once the zero coefficient is erased, the returned reference is
+   invalid in both representations. No source write can use its old
+   generation, and the node is absent from the new physical tree. *)
+Lemma erased_reference : forall E c p g t keys v f t' keys' g' physical r reqs j b M,
+  term_change E c p g t keys v true f t' keys' g' physical r reqs ->
+  stands keys v j true -> nth_error (cells t) j = Some b -> NoDup (cells t) ->
+  map_at T_terms (rows t') g' (State M f) p ->
+  f = c /\ g' = S g /\ r = Normal (RVal (VSize 1)) /\
+  rows t' = remove_at j (rows t) /\ ~ In b (cells t') /\
+  fetch M (referenced_term p g j) = None /\
+  forall w, assign false M (referenced_term p g j) w = None.
+Proof.
+  intros * Change Rank At Unique. inversion Change as [| | |i Miss|i a u Found Here Removed Cells]; subst.
+  { discriminate (proj2 (rank_again _ _ _ _ _ Rank Miss)). }
+  intros (object & Lookup & _). destruct (rank_again _ _ _ _ _ Rank Found) as [-> _].
+  rewrite At in Here. injection Here as <-.
+  split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|]. split; [exact Removed|].
+  split.
+  - exact (proj1 (proj1 (NoDup_cons_iff _ _) (Permutation_NoDup (Permutation_sym Cells) Unique))).
+  - assert (Old : fetch M (referenced_term p g i) = None).
+    { unfold fetch, referenced_term, NativeCxxValue.member, row_at, stamped, current.
+      cbn [root version]. cbn [memory] in Lookup. rewrite Lookup. cbn [generation].
+      now rewrite (proj2 (Nat.eqb_neq g (S g)) ltac:(lia)). }
+    split; [exact Old|]. intros w. destruct (assign false M (referenced_term p g i) w) eqn:Write;
+      [|reflexivity]. destruct (NativeCxxLogic.assign_reads _ _ _ _ _ Write) as [old Read].
+    rewrite Old in Read. discriminate.
+Qed.

@@ -229,6 +229,45 @@ Definition iterator_site (s : site) (m : paused) (v : option value) :=
   | _, _, _, _ => None
   end.
 
+Definition table_arg r :=
+  match r with RVal v => HVal v | RLoc p => HLoc (Auto p) | RMove p => HMove (Auto p) end.
+
+Definition insert_site (s : site) (id : positive) p q args k K own h :=
+  let src := caller_view own h in
+  let M := memory src in
+  let m := pending id (RLoc p :: RLoc q :: args) k K own h in
+  match lookup (root p) M, fetch M p with
+  | Some cl, Some (VMap None (RInt (KU 32)) mapped rs) =>
+    if same_place (receiver s) p then
+      Some (borrow_args s m (Instance (RInt (KU 32)) mapped None) (generation cl) (List.length rs)
+        id (HLoc (Auto q) :: map table_arg args))
+    else None
+  | Some cl, Some (VMap (Some order) (RClass key) (RClass mapped) rs) =>
+    match id,q,args with
+    | 137%positive, Place _ None [], [RLoc (Place e None [])] =>
+      if same_place (receiver s) p && Pos.eqb order C_TypedTermOrder &&
+         Pos.eqb key C_TypedTerm && Pos.eqb mapped C_Expression then
+        let cq := slot s in let A := local_store s in
+        Some (Waiting m p cq (generation cl) (List.length rs) (Some A),
+          TRunning (TCall false T_values 137
+            [HLoc (Slot (at_cell cq)); HLoc (Auto q); HLoc (Auto (at_cell e))] TReturn) []
+            (HStore (State [] (next src)) (State (memory A) (next src))
+              (node_store s) (call_number s) (claim_number s)))
+      else None
+    | _, _, _ => None end
+  | _, _ => None end.
+
+Definition term_site (s : site) (id : positive) p key k K own h :=
+  let M := memory (caller_view own h) in
+  match lookup (root p) M, fetch M p with
+  | Some cl, Some (VMap None (RInt (KU 32)) (RInt (KI 128)) rs) =>
+    if same_place (receiver s) p then
+      let m := pending id [RLoc p; RLoc key] k K own h in
+      Some (borrow_args s m T_terms (generation cl) (List.length rs) id [HLoc (Auto key)])
+    else None
+  | _, _ => None
+  end.
+
 Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
   match snd (snd y) with
   | running (Invoke 123 [RVal it] k) K own h =>
@@ -240,6 +279,8 @@ Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
   | running (Invoke 132 [RLoc p] k) K own h => query_site s 132 p k K own h
   | running (Invoke 133 [RLoc p] k) K own h => query_site s 133 p k K own h
   | running (Invoke 134 [RLoc p] k) K own h => query_site s 134 p k K own h
+  | running (Invoke 138 [RLoc p; RLoc key] k) K own h => term_site s 138 p key k K own h
+  | running (Invoke 139 [RLoc p; RLoc key] k) K own h => term_site s 139 p key k K own h
   | running (Invoke 135 [RLoc p; RLoc arg] k) K own h =>
     let M := memory (caller_view own h) in
     match lookup (root p) M, fetch M p, arg with
@@ -256,23 +297,12 @@ Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
       else None
     | _, _, _ => None
     end
-  | running (Invoke 137 [RLoc p; RLoc (Place q None []); RLoc (Place e None [])] k) K own h =>
-    let src := caller_view own h in
-    let M := memory src in
-    match lookup (root p) M, fetch M p with
-    | Some cl, Some (VMap (Some order) (RClass key) (RClass mapped) rs) =>
-      if same_place (receiver s) p && Pos.eqb order C_TypedTermOrder &&
-         Pos.eqb key C_TypedTerm && Pos.eqb mapped C_Expression then
-        let m := pending 137 [RLoc p; RLoc (at_cell q); RLoc (at_cell e)] k K own h in
-        let cq := slot s in let A := local_store s in
-        Some (Waiting m p cq (generation cl) (List.length rs) (Some A),
-          TRunning (TCall false T_values 137
-            [HLoc (Slot (at_cell cq)); HLoc (Auto (at_cell q)); HLoc (Auto (at_cell e))] TReturn) []
-            (HStore (State [] (next src)) (State (memory A) (next src))
-              (node_store s) (call_number s) (claim_number s)))
-      else None
-    | _, _ => None
-    end
+  | running (Invoke 136 [RLoc p; RLoc q; RVal x] k) K own h =>
+    insert_site s 136 p q [RVal x] k K own h
+  | running (Invoke 136 [RLoc p; RLoc q; RVal x; RVal y] k) K own h =>
+    insert_site s 136 p q [RVal x; RVal y] k K own h
+  | running (Invoke 137 [RLoc p; RLoc q; arg] k) K own h =>
+    insert_site s 137 p q [arg] k K own h
   | running (Invoke 137 [RLoc p; RMove (Place q None []); RLoc (Place idx None [])] k) K own h =>
     let M := memory (caller_view own h) in
     match lookup (root p) M, fetch M p with
@@ -349,6 +379,40 @@ Definition write_rows (m : paused) p t i :=
   | _ => None
   end.
 
+Definition term_result (m : paused) p t (changed : bool) (result : rv) :=
+  let entry := NativeUnrBufferHost.p_store m in
+  let own := NativeUnrBufferHost.p_held m in
+  if changed then
+    match NativeUnrBufferClient.assigned own true entry p (map_value T_terms (rows t)) with
+    | Some saved => Some (saved,Normal result,0)
+    | None => None end
+  else Some (entry,Normal result,0).
+
+Definition read_term (w : waiting) (t : tree) (v : hrv) :=
+  let m := saved_call w in let p := object w in
+  match v with
+  | HLoc (Slot (Place node None [PField row; PField snd])) =>
+    if Pos.eqb row s_row && Pos.eqb snd s_second then
+      match ResourceCall.index_of node (cells t) with
+      | Some i =>
+        let made := negb (Nat.eqb (List.length (cells t)) (old_count w)) in
+        let g := old_generation w in
+        let key := stamped (if made then S g else g) p in
+        term_result m p t made (RLoc (NativeCxxValue.member (NativeUnrSource.row_at key i) s_second))
+      | None => None end
+    else None
+  | _ => None
+  end.
+
+Definition read_erasure (w : waiting) (t : tree) (v : hrv) :=
+  match v with
+  | HVal (VInt KBool b) =>
+    if Z.eqb b 0 then term_result (saved_call w) (object w) t false (RVal (VSize 0))
+    else if Z.eqb b 1 then term_result (saved_call w) (object w) t true (RVal (VSize 1))
+    else None
+  | _ => None
+  end.
+
 (* The caller projection is computed from what the physical run
    returned. No post-state, proposed index or proposed row is supplied. *)
 Definition read_end (w : waiting) (h : hstore) (r : ending hrv) : option (hstore * ending rv * nat) :=
@@ -380,11 +444,23 @@ Definition read_end (w : waiting) (h : hstore) (r : ending hrv) : option (hstore
         match read_iterator t v with
         | Some i => Some (entry, Normal (RVal (VIter (stamped g p) i)), 0)
         | None => None end
+      else if Pos.eqb (NativeUnrBufferHost.p_index m) 138 then read_term w t v
+      else if Pos.eqb (NativeUnrBufferHost.p_index m) 139 then read_erasure w t v
       else match read_put t v with
       | Some (i,true) =>
-        match write_rows m p t i with
-        | Some saved => Some (saved,Normal (put_answer (stamped (S g) p) i true),digits (old_count w))
-        | None => None
+        let answer := put_answer (stamped (S g) p) i true in
+        let compared := match write_rows m p t i with
+          | Some saved => Some (saved,Normal answer,digits (old_count w)) | None => None end in
+        match NativeUnrBufferHost.p_args m with
+        | RLoc _ :: RLoc _ :: _ =>
+          match fetch (memory (caller_view (NativeUnrBufferHost.p_held m) entry)) p with
+          | Some (VMap None kt vt _) =>
+            match NativeUnrBufferClient.assigned (NativeUnrBufferHost.p_held m) true entry p
+              (VMap None kt vt (rows t)) with
+            | Some saved => Some (saved,Normal answer,0)
+            | None => None end
+          | _ => compared end
+        | _ => compared
         end
       | Some (i,false) => Some (entry,Normal (put_answer (stamped g p) i false),0)
       | None => None
@@ -606,6 +682,26 @@ Proof.
   unfold borrow,borrow_args. cbn [NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held]. rewrite View. reflexivity.
 Qed.
 
+Definition waiting_term id p cq g t A key k K own entry :=
+  Waiting (pending id [RLoc p; RLoc key] k K own entry) p cq g (List.length (cells t)) (Some A).
+
+Lemma dispatch_term : forall E sigma id p cq A B op j g key k K own entry M c t,
+  id = 138%positive \/ id = 139%positive ->
+  map_at T_terms (rows t) g (State M c) p -> caller_view own entry = State M c ->
+  dispatch_site (Site p cq A B op j)
+    (E,(sigma,running (Invoke id [RLoc p; RLoc key] k) K own entry)) =
+    Some (waiting_term id p cq g t A key k K own entry,
+      TRunning (TCall false T_terms id [HLoc (Slot (at_cell cq)); HLoc (Auto key)] TReturn) []
+        (HStore (State [] c) (State M c) B op j)).
+Proof.
+  intros * Id Mp View.
+  pose proof (map_fetch _ _ _ _ _ Mp) as Read. destruct Mp as (w & CellAt & _).
+  destruct Id as [-> | ->]; unfold dispatch_site; cbn [snd]; unfold term_site;
+    rewrite View,CellAt,Read; cbn [map_value T_terms i_order i_key i_value receiver];
+    rewrite NativeKernelCells.same_place_refl,rows_cells;
+    unfold borrow_args; cbn [NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held]; rewrite View; reflexivity.
+Qed.
+
 Definition waiting_values p cq g t A key expr k K own entry :=
   Waiting (pending 137 [RLoc p; RLoc (at_cell key); RLoc (at_cell expr)] k K own entry)
     p cq g (List.length (cells t)) (Some A).
@@ -622,8 +718,8 @@ Lemma dispatch_values : forall E sigma p cq A B op j g key expr k K own entry M 
 Proof.
   intros * Size Mp View.
   pose proof (map_fetch _ _ _ _ _ Mp) as Read. destruct Mp as (w & CellAt & _).
-  unfold dispatch_site. cbn [snd]. rewrite View, CellAt, Read.
-  cbn [map_value T_values i_order i_key i_value receiver].
+  unfold dispatch_site. cbn [snd]. unfold insert_site. rewrite View, CellAt, Read.
+  cbn [map_value T_values i_order i_key i_value receiver at_cell].
   rewrite NativeKernelCells.same_place_refl,Size. reflexivity.
 Qed.
 

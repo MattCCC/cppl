@@ -642,7 +642,8 @@ Definition context_at (s : site) (w : waiting) :=
   | Some t, [RLoc p] => Some (Context (root p) t M p p (old_generation w))
   | Some t, [RVal (VIter p _)] => Some (Context (root p) t M p p (old_generation w))
   | Some t, [RLoc p; RLoc q] => Some (Context (root q) t M p q (old_generation w))
-  | Some t, [RLoc p; RLoc q; RLoc _] => Some (Context (root q) t M p q (old_generation w))
+  | Some t, [RLoc p; RLoc q; _]
+  | Some t, [RLoc p; RLoc q; _; _] => Some (Context (root q) t M p q (old_generation w))
   | Some t, [RLoc p; RMove (Place q None []); RLoc (Place _ None [])] =>
     Some (Context q t M p (at_cell q) (old_generation w))
   | _, _ => None
@@ -891,7 +892,7 @@ Lemma segment_complete : forall s y w ctx args initial es last tau h r,
 Proof.
   intros s y w ctx args initial es last tau h r Send Setup Run.
   assert (Clock : next (client initial) = S (root (key_place ctx))).
-  { unfold dispatch_site,query_site,iterator_site in Send.
+  { unfold dispatch_site,query_site,iterator_site,term_site,insert_site in Send.
     repeat lazymatch type of Send with
     | (match ?z with _ => _ end) = Some _ => destruct z eqn:?; try discriminate Send
     end.

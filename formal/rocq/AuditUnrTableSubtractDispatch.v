@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableSubtractDispatch.
+Print Assumptions NativeUnrTableSubtractDispatch.receive_term
+  NativeUnrTableSubtractDispatch.term_segment.

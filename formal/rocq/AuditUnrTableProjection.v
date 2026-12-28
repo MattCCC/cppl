@@ -6,6 +6,7 @@ Print Assumptions NativeUnrTableProjection.read_nodes_exact
   NativeUnrTableProjection.dispatch_exact
   NativeUnrTableProjection.read_end_exact
   NativeUnrTableProjection.dispatch_lookup
+  NativeUnrTableProjection.dispatch_term
   NativeUnrTableProjection.dispatch_values
   NativeUnrTableProjection.dispatch_variable
   NativeUnrTableProjection.receive_key
