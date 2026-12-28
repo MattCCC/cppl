@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTableValuesSource.
+Print Assumptions NativeUnrTableValuesSource.acquire_more
+  NativeUnrTableValuesSource.copy_schedule
+  NativeUnrTableValuesSource.copy_denied
+  NativeUnrTableValuesSource.answer_sent
+  NativeUnrTableValuesSource.same_delivery
+  NativeUnrTableValuesSource.copied_schedule
+  NativeUnrTableValuesSource.replay_copy
+  NativeUnrTableValuesSource.values_put_is
+  NativeUnrTableValuesSource.values_call
+  NativeUnrTableValuesSource.values_scheduled.

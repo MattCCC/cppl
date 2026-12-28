@@ -256,6 +256,23 @@ Definition dispatch_site (s : site) (y : point) : option (waiting * tconfig) :=
       else None
     | _, _, _ => None
     end
+  | running (Invoke 137 [RLoc p; RLoc (Place q None []); RLoc (Place e None [])] k) K own h =>
+    let src := caller_view own h in
+    let M := memory src in
+    match lookup (root p) M, fetch M p with
+    | Some cl, Some (VMap (Some order) (RClass key) (RClass mapped) rs) =>
+      if same_place (receiver s) p && Pos.eqb order C_TypedTermOrder &&
+         Pos.eqb key C_TypedTerm && Pos.eqb mapped C_Expression then
+        let m := pending 137 [RLoc p; RLoc (at_cell q); RLoc (at_cell e)] k K own h in
+        let cq := slot s in let A := local_store s in
+        Some (Waiting m p cq (generation cl) (List.length rs) (Some A),
+          TRunning (TCall false T_values 137
+            [HLoc (Slot (at_cell cq)); HLoc (Auto (at_cell q)); HLoc (Auto (at_cell e))] TReturn) []
+            (HStore (State [] (next src)) (State (memory A) (next src))
+              (node_store s) (call_number s) (claim_number s)))
+      else None
+    | _, _ => None
+    end
   | running (Invoke 137 [RLoc p; RMove (Place q None []); RLoc (Place idx None [])] k) K own h =>
     let M := memory (caller_view own h) in
     match lookup (root p) M, fetch M p with
@@ -308,10 +325,18 @@ Qed.
 (* A successful variables_.emplace moves the caller's key before
    installing the new rows. Duplicate keys and exceptions bypass both
    writes. The divisions_ call owns its copy of the argument. *)
-Definition write_rows (m : paused) p t :=
+Definition write_rows (m : paused) p t i :=
   let entry := NativeUnrBufferHost.p_store m in
   let own := NativeUnrBufferHost.p_held m in
   match NativeUnrBufferHost.p_args m with
+  | [RLoc _; RLoc key; RLoc expr] =>
+    (* A copied Expression owns a fresh tree. Only its client encoding
+       may enter the caller's map, at the rank of the returned node. *)
+    let M := memory (caller_view own entry) in
+    match fetch M p, fetch M key, fetch M expr with
+    | Some (VMap _ _ _ rs), Some kv, Some ev =>
+      NativeUnrBufferClient.assigned own true entry p (map_value T_values (insert_at i (kv,ev) rs))
+    | _, _, _ => None end
   | [RLoc _; RMove key; RLoc _] =>
     match fetch (memory (caller_view own entry)) key with
     | Some kv =>
@@ -357,7 +382,7 @@ Definition read_end (w : waiting) (h : hstore) (r : ending hrv) : option (hstore
         | None => None end
       else match read_put t v with
       | Some (i,true) =>
-        match write_rows m p t with
+        match write_rows m p t i with
         | Some saved => Some (saved,Normal (put_answer (stamped (S g) p) i true),digits (old_count w))
         | None => None
         end
@@ -579,6 +604,27 @@ Proof.
   unfold dispatch_site. cbn [snd]. rewrite View, CellAt, Read.
   cbn [map_value i_order i_key i_value receiver]. rewrite NativeKernelCells.same_place_refl, Size.
   unfold borrow,borrow_args. cbn [NativeUnrBufferHost.p_store NativeUnrBufferHost.p_held]. rewrite View. reflexivity.
+Qed.
+
+Definition waiting_values p cq g t A key expr k K own entry :=
+  Waiting (pending 137 [RLoc p; RLoc (at_cell key); RLoc (at_cell expr)] k K own entry)
+    p cq g (List.length (cells t)) (Some A).
+
+Lemma dispatch_values : forall E sigma p cq A B op j g key expr k K own entry M c t rs,
+  List.length rs = List.length (cells t) ->
+  map_at T_values rs g (State M c) p -> caller_view own entry = State M c ->
+  dispatch_site (Site p cq A B op j)
+    (E,(sigma,running (Invoke 137 [RLoc p; RLoc (at_cell key); RLoc (at_cell expr)] k) K own entry)) =
+    Some (waiting_values p cq g t A key expr k K own entry,
+      TRunning (TCall false T_values 137
+        [HLoc (Slot (at_cell cq)); HLoc (Auto (at_cell key)); HLoc (Auto (at_cell expr))] TReturn) []
+        (HStore (State [] c) (State (memory A) c) B op j)).
+Proof.
+  intros * Size Mp View.
+  pose proof (map_fetch _ _ _ _ _ Mp) as Read. destruct Mp as (w & CellAt & _).
+  unfold dispatch_site. cbn [snd]. rewrite View, CellAt, Read.
+  cbn [map_value T_values i_order i_key i_value receiver].
+  rewrite NativeKernelCells.same_place_refl,Size. reflexivity.
 Qed.
 
 Definition waiting_variable p cq g t A key idx k K own entry :=

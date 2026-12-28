@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableValuesPhysical.
+Print Assumptions NativeUnrTableValuesPhysical.values_started
+  NativeUnrTableValuesPhysical.recorded_tail
+  NativeUnrTableValuesPhysical.finish_notes
+  NativeUnrTableValuesPhysical.values_granted.

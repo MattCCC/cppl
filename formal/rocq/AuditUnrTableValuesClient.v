@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableValuesClient.
+Print Assumptions NativeUnrTableValuesClient.values_body.

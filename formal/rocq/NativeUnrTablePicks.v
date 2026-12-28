@@ -642,6 +642,7 @@ Definition context_at (s : site) (w : waiting) :=
   | Some t, [RLoc p] => Some (Context (root p) t M p p (old_generation w))
   | Some t, [RVal (VIter p _)] => Some (Context (root p) t M p p (old_generation w))
   | Some t, [RLoc p; RLoc q] => Some (Context (root q) t M p q (old_generation w))
+  | Some t, [RLoc p; RLoc q; RLoc _] => Some (Context (root q) t M p q (old_generation w))
   | Some t, [RLoc p; RMove (Place q None []); RLoc (Place _ None [])] =>
     Some (Context q t M p (at_cell q) (old_generation w))
   | _, _ => None
