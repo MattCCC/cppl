@@ -58,24 +58,27 @@ Qed.
 (* The separate table header contains the same owner stored as
    the unique row of a table nested in a value. Moving that owner
    vacates the header before its destructor runs. *)
-Definition delivered root :=
+Definition delivered_at (constant : Z) root :=
   VExp (RClass C_Expression) (RClass C_CoreError) true
     (VObj C_Expression
       [(F_terms, planted (i_order T_terms) (i_key T_terms) (i_value T_terms) root);
-       (F_constant, V_wide 0)]).
+       (F_constant, V_wide constant)]).
+Definition delivered := delivered_at 0.
 
-Definition carry r :=
+Definition carry_at constant r :=
   match r with
   | HLoc (Slot p) =>
       into_own NativeUnrTableSource.kernel_shape kernel_layout false
         (RUniq (RClass s_node)) (HMove (Slot (NativeCxxValue.member p s_root)))
         (fun root => TLoad (Slot p) (fun left =>
-           TDelete left (TDrop (NativeCxxValue.root p) (TReturn (HVal (delivered root))))))
+           TDelete left (TDrop (NativeCxxValue.root p) (TReturn (HVal (delivered_at constant root))))))
   | _ => TStuck Access
   end.
 
-Definition returned_value out h :=
-  TRunning (TReturn (HLoc (Slot (at_cell out)))) [TCaller carry] h.
+Definition carry := carry_at 0.
+Definition returning_expression constant out h :=
+  TRunning (TReturn (HLoc (Slot (at_cell out)))) [TCaller (carry_at constant)] h.
+Definition returned_value := returning_expression 0.
 
 Lemma vacate_header : forall h out u,
   lookup out (memory (blocks h)) = Some (Cell 0 (table_object u)) ->
@@ -94,23 +97,23 @@ Proof.
       [(s_root,VUniq None)] Read eq_refl).
 Qed.
 
-Lemma move_header : forall E h out u,
+Lemma move_header_at : forall E h out u constant,
   let N := update out (Cell 0 (table_object Leaf)) (memory (blocks h)) in
   let after := old (drop out N) h in
   lookup out (memory (blocks h)) = Some (Cell 0 (table_object u)) ->
-  exists events, truns E kernel_special (returned_value out h) events []
-      (TRunning (TReturn (HVal (delivered (owner_of u)))) [] after).
+  exists events, truns E kernel_special (returning_expression constant out h) events []
+      (TRunning (TReturn (HVal (delivered_at constant (owner_of u)))) [] after).
 Proof.
   intros * Get.
   pose proof (NativeCxxHeapLogic.lookup_update_same out (Cell 0 (table_object Leaf)) _ _ Get) as Empty.
   destruct (vacate_header h out u Get) as [Read Write].
-  set (next := TRunning (TReturn (HVal (delivered (owner_of u)))) [] after).
+  set (next := TRunning (TReturn (HVal (delivered_at constant (owner_of u)))) [] after).
   set (Q := fun ns y => ns = @nil note /\ y = next).
-  assert (Go : reach E kernel_special (returned_value out h) Q).
-  { apply reach_return. cbn [carry].
+  assert (Go : reach E kernel_special (returning_expression constant out h) Q).
+  { apply reach_return. cbn [carry_at].
     assert (Ready : forall o, owner_of u = VUniq o -> reach E kernel_special
-      (TRunning (carry (HLoc (Slot (at_cell out)))) [] h) Q).
-    { intros o Eq. rewrite Eq in Read. cbn [carry].
+      (TRunning (carry_at constant (HLoc (Slot (at_cell out)))) [] h) Q).
+    { intros o Eq. rewrite Eq in Read. cbn [carry_at].
       eapply NativeUnrTableHeights.reach_into_unique_move; [exact Read|exact Write|].
       eapply reach_load; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Empty)|reflexivity|].
       apply reach_delete_object. cbn [parts map rev app snd delete_all owner_of].
@@ -122,6 +125,14 @@ Proof.
   destruct Go as (events & ns & y & Steps & _ & -> & ->).
   exists events. exact Steps.
 Qed.
+
+Lemma move_header : forall E h out u,
+  let N := update out (Cell 0 (table_object Leaf)) (memory (blocks h)) in
+  let after := old (drop out N) h in
+  lookup out (memory (blocks h)) = Some (Cell 0 (table_object u)) ->
+  exists events, truns E kernel_special (returned_value out h) events []
+      (TRunning (TReturn (HVal (delivered (owner_of u)))) [] after).
+Proof. intros. exact (move_header_at E h out u 0 H). Qed.
 
 Lemma singleton_held : forall h out u ix z,
   actual_table T_terms h out 0 u [ix] -> rows u = [(V_index ix,V_wide z)] -> fits_wide z ->
@@ -138,34 +149,43 @@ Qed.
 Local Abbreviation logical ix := (VExp (RClass C_Expression) (RClass C_CoreError) true
   (enc_expression [(ix,(-1)%Z)] 0)).
 
-Lemma delivery_shown : forall M u ix a, holds_terms M u [(ix,(-1)%Z)] -> cells u = [a] ->
-  NativeUnrSpecialValues.lies eq M (logical ix) (delivered (owner_of u)) [a].
+Lemma expression_delivery : forall M u rs constant, holds_terms M u rs ->
+  NativeUnrSpecialValues.lies eq M (VExp (RClass C_Expression) (RClass C_CoreError) true
+    (enc_expression rs constant)) (delivered_at constant (owner_of u)) (NativeKernelOrderedTableCopy.preorder u).
 Proof.
-  intros * Hold Cells. pose proof (holds_depth _ _ _ Hold) as Depth.
+  intros * Hold. pose proof (holds_depth _ _ _ Hold) as Depth.
   destruct Hold as (Nodes & Heights & Balance & Rows & _).
-  assert (Member : NativeUnrSpecialValues.lies eq M (VMap None (RInt (KU 32)) (RInt (KI 128))
-      [(V_index ix,V_wide (-1))])
-      (planted None (RInt (KU 32)) (RInt (KI 128)) (owner_of u)) [a]).
-  { pose proof (NativeKernelOrderedTableCopy.preorder_cells u) as Perm. rewrite Cells in Perm.
-    pose proof (Permutation_length_1_inv (Permutation_sym Perm)) as Order.
-    pose proof (NativeUnrSpecialValues.LTable eq M None (RInt (KU 32)) (RInt (KI 128))
-      [(V_index ix,V_wide (-1))] u [] Nodes Heights Balance ltac:(lia)) as Map.
-    rewrite Order, Rows in Map. apply Map.
+  assert (Member : NativeUnrSpecialValues.lies eq M (VMap None (RInt (KU 32)) (RInt (KI 128)) (enc_terms rs))
+      (planted None (RInt (KU 32)) (RInt (KI 128)) (owner_of u))
+      (NativeKernelOrderedTableCopy.preorder u)).
+  { pose proof (NativeUnrSpecialValues.LTable eq M None (RInt (KU 32)) (RInt (KI 128))
+      (enc_terms rs) u [] Nodes Heights Balance ltac:(lia)) as Map.
+    rewrite app_nil_r, Rows in Map. apply Map.
+    clear - rs. induction rs as [|[i x] tail IH]; [constructor|].
     apply (NativeUnrSpecialValues.RMore _ _ _ _ _ _ _ [] [] []).
     - apply NativeUnrSpecialValues.LPlain. exact I.
     - apply NativeUnrSpecialValues.LPlain. exact I.
-    - constructor. }
+    - exact IH. }
   apply NativeUnrSpecialValues.LExpected. eapply NativeUnrSpecialValues.LObject.
   - discriminate.
   - split.
     + cbn [map fst]. constructor; [intros [Bad|[]]; discriminate|].
       constructor; [intros []|constructor].
     + split; discriminate.
-  - apply (NativeUnrSpecialValues.MMore _ _ _ _ _ _ [a] []).
+  - rewrite <- (app_nil_r (NativeKernelOrderedTableCopy.preorder u)).
+    apply (NativeUnrSpecialValues.MMore _ _ _ _ _ _ (NativeKernelOrderedTableCopy.preorder u) []).
     + exact Member.
     + apply (NativeUnrSpecialValues.MMore _ _ _ _ _ _ [] []).
       * apply NativeUnrSpecialValues.LPlain. exact I.
       * constructor.
+Qed.
+
+Lemma delivery_shown : forall M u ix a, holds_terms M u [(ix,(-1)%Z)] -> cells u = [a] ->
+  NativeUnrSpecialValues.lies eq M (logical ix) (delivered (owner_of u)) [a].
+Proof.
+  intros * Hold Cells. pose proof (NativeKernelOrderedTableCopy.preorder_cells u) as Perm.
+  rewrite Cells in Perm. pose proof (Permutation_length_1_inv (Permutation_sym Perm)) as Order.
+  pose proof (expression_delivery M u _ 0 Hold) as Shown. now rewrite Order in Shown.
 Qed.
 
 (* A pending exception resumes after the destructor. On the other
@@ -184,6 +204,25 @@ Proof.
   rewrite (Permutation_length_1_inv (Permutation_sym Perm)). reflexivity.
 Qed.
 
+Lemma finish_expression : forall E h u rs constant result,
+  holds_terms (memory (blocks h)) u rs -> NoDup (cells u) ->
+  let after := old (NativeKernelOrderedTable.dropped u (memory (blocks h))) h in
+  exists events, truns E kernel_special (cleaning (delivered_at constant (owner_of u)) h result)
+    events [] (lands TReturn [] after result).
+Proof.
+  intros * Hold ND after.
+  destruct Hold as (Nodes & _ & _ & Rows & _).
+  set (Q := fun ns y => ns = @nil note /\ y = lands TReturn [] after result).
+  assert (Go : reach E run (cleaning (delivered_at constant (owner_of u)) h result) Q).
+  { unfold Q. destruct result.
+    all: cbn [cleaning]; eapply reach_step; [reflexivity|exact I|];
+      apply (NativeUnrTableEnds.expression_deleted E u constant _ _ h _ Nodes ND (terms_inert _ _ _ Rows)).
+    - apply reach_here. split; reflexivity.
+    - apply reach_resume. apply reach_here. split; reflexivity. }
+  destruct Go as (events & ns & y & Steps & Defined & -> & ->).
+  exists events. apply table_run; [exact Steps|exact Defined|destruct result; exact I].
+Qed.
+
 Lemma finish_delivery : forall E h u ix a result,
   holds_terms (memory (blocks h)) u [(ix,(-1)%Z)] -> cells u = [a] ->
   let after := old (drop a (memory (blocks h))) h in
@@ -191,18 +230,9 @@ Lemma finish_delivery : forall E h u ix a result,
     events [] (lands TReturn [] after result).
 Proof.
   intros * Hold Cells after.
-  destruct Hold as (Nodes & _ & _ & Rows & _).
   assert (ND : NoDup (cells u)) by (rewrite Cells; constructor; [intros []|constructor]).
-  set (Q := fun ns y => ns = @nil note /\ y = lands TReturn [] after result).
-  assert (Go : reach E run (cleaning (delivered (owner_of u)) h result) Q).
-  { unfold Q. destruct result.
-    all: cbn [cleaning]; eapply reach_step; [reflexivity|exact I|];
-      apply (NativeUnrTableEnds.expression_deleted E u 0 _ _ h _ Nodes ND (terms_inert _ _ _ Rows));
-      rewrite (dropped_one _ _ _ Cells).
-    - apply reach_here. split; reflexivity.
-    - apply reach_resume. apply reach_here. split; reflexivity. }
-  destruct Go as (events & ns & y & Steps & Defined & -> & ->).
-  exists events. apply table_run; [exact Steps|exact Defined|destruct result; exact I].
+  pose proof (finish_expression E h u _ 0 result Hold ND) as Clean.
+  rewrite (dropped_one _ _ _ Cells) in Clean. exact Clean.
 Qed.
 
 Definition same_cells (M N : list (nat * cell)) :=

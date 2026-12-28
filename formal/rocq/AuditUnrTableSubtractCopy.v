@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableSubtractCopy.
+Print Assumptions NativeUnrTableSubtractCopy.local_header
+  NativeUnrTableSubtractCopy.entered_header
+  NativeUnrTableSubtractCopy.copy_result
+  NativeUnrTableSubtractCopy.unique_terms
+  NativeUnrTableSubtractCopy.held_table.

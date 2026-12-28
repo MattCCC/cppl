@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableSubtractInvocation.
+Print Assumptions NativeUnrTableSubtractInvocation.final_storage
+  NativeUnrTableSubtractInvocation.subtract_invoked.

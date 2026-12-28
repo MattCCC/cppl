@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableSubtractRelease.
+Print Assumptions NativeUnrTableSubtractRelease.transfer_result
+  NativeUnrTableSubtractRelease.release_result.
